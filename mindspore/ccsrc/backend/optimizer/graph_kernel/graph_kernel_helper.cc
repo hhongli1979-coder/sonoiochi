@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -19,15 +19,16 @@
 #include <map>
 #include <set>
 #include <tuple>
-#include <unordered_set>
 #include <utility>
 
+#include "utils/hash_set.h"
 #include "backend/kernel_compiler/common_utils.h"
 #include "backend/kernel_compiler/akg/akg_kernel_json_generator.h"
 #include "backend/kernel_compiler/akg/akg_kernel_json_decoder.h"
 #include "backend/kernel_compiler/kernel.h"
 #include "backend/session/anf_runtime_algorithm.h"
 #include "backend/optimizer/common/const_input_to_attr_registry.h"
+#include "backend/optimizer/graph_kernel/adapter/fake_abstract_shape.h"
 #include "backend/optimizer/graph_kernel/core/graph_builder.h"
 #include "ir/func_graph_cloner.h"
 #include "ir/func_graph.h"
@@ -67,37 +68,6 @@ bool IsMakeTupleOut(const AnfNodePtr &out, AnfNodePtrList *real_outs) {
   return false;
 }
 
-AnfNodePtrList EliminateMakeTuple(const FuncGraphPtr &fg, const FuncGraphManagerPtr &mng) {
-  AnfNodePtrList outs;
-  auto out_node = fg->output();
-  if (IsPrimitiveCNode(out_node, prim::kPrimMakeTuple)) {
-    std::vector<AnfNodePtr> output_args;
-    auto out_cnode = out_node->cast<CNodePtr>();
-    for (auto out : out_cnode->inputs()) {
-      if (IsPrimitiveCNode(out, prim::kPrimMakeTuple)) {
-        auto inputs = out->cast<CNodePtr>()->inputs();
-        for (size_t i = 1; i < inputs.size(); ++i) {
-          output_args.push_back(inputs[i]);
-        }
-      } else {
-        output_args.push_back(out);
-      }
-    }
-    if (output_args.size() != out_cnode->inputs().size()) {
-      auto new_out = fg->NewCNode(output_args);
-      mng->Replace(out_node, new_out);
-    }
-
-    for (size_t i = 1; i < output_args.size(); ++i) {
-      outs.push_back(output_args[i]);
-    }
-    return outs;
-  }
-
-  outs.push_back(out_node);
-  return outs;
-}
-
 bool GenJson(const AnfNodePtrList &op_nodes, const std::pair<AnfNodePtrList, AnfNodePtrList> &in_and_out,
              const DumpOption &dump_option, nlohmann::json *op_desc,
              std::map<std::string, AnfNodePtr> *address_node_map = nullptr) {
@@ -126,100 +96,6 @@ AbstractBasePtr GetOutputAbstract(const AnfNodePtr &node, size_t output_idx) {
     return out_spec->cast<abstract::AbstractTuplePtr>()->elements()[output_idx];
   }
   return out_spec;
-}
-
-bool ConvertNonscalarTensorToParameter(const FuncGraphPtr &fg, AnfNodePtrList *inputs_ptr) {
-  MS_EXCEPTION_IF_NULL(inputs_ptr);
-  auto nodes = TopoSort(fg->get_return());
-
-  std::vector<std::pair<tensor::TensorPtr, AnfNodePtrList>> v_replace;
-  for (const auto &node : nodes) {
-    if (!node->isa<CNode>()) {
-      continue;
-    }
-    auto &inputs = node->cast<CNodePtr>()->inputs();
-    for (size_t i = 1; i < inputs.size(); ++i) {
-      const auto &tnode = inputs[i];
-      auto tensor = GetValueNode<tensor::TensorPtr>(tnode);
-      if (tensor == nullptr || tensor->DataSize() == 1) {
-        continue;
-      }
-      auto tensor_iter = std::find_if(
-        v_replace.begin(), v_replace.end(),
-        [&tensor](const std::pair<tensor::TensorPtr, AnfNodePtrList> &vl) { return vl.first->ValueEqual(*tensor); });
-      if (tensor_iter == v_replace.end()) {
-        (void)v_replace.emplace_back(tensor, AnfNodePtrList{tnode});
-      } else {
-        tensor_iter->second.push_back(tnode);
-      }
-    }
-  }
-
-  if (v_replace.empty()) {
-    return false;
-  }
-
-  auto mng = fg->manager();
-  if (mng == nullptr) {
-    mng = Manage(fg, false);
-    fg->set_manager(mng);
-  }
-
-  auto &inputs = *inputs_ptr;
-  for (auto iter : v_replace) {
-    auto value_nodes = iter.second;
-    if (value_nodes.empty()) {
-      MS_LOG(EXCEPTION) << "Invalid value in map!";
-    }
-
-    auto vnode = value_nodes[0];
-    auto parameter = fg->add_parameter();
-    parameter->set_abstract(vnode->abstract());
-    parameter->set_kernel_info(vnode->kernel_info_ptr());
-    for (const auto &value_node : value_nodes) {
-      mng->Replace(value_node, parameter);
-    }
-
-    inputs.push_back(vnode);
-  }
-
-  return true;
-}
-
-// Transform nodes(including basic and composite node) to a new graph, and collect their inputs and outputs.
-std::tuple<FuncGraphPtr, AnfNodePtrList, AnfNodePtrList> MixedNodesTransToGraph(const AnfNodePtrList &fuse_nodes,
-                                                                                AnfNodePtrList *src_outputs) {
-  FuncGraphPtr fg;
-  AnfNodePtrList inputs;
-  AnfNodePtrList outputs;
-  AnfNodePtrList *soutputs = (src_outputs != nullptr) ? src_outputs : &outputs;
-  std::tie(fg, inputs, *soutputs) = BuildGraphFromNodes(fuse_nodes);
-
-  FuncGraphManagerPtr mng = fg->manager();
-  if (mng == nullptr) {
-    mng = Manage(fg, false);
-    fg->set_manager(mng);
-  }
-
-  // Inline origin graphkernel
-  auto cnodes = fg->GetOrderedCnodes();
-  for (const auto &n : cnodes) {
-    if (!AnfAlgo::IsGraphKernel(n)) {
-      continue;
-    }
-    auto graph_kernel_g = GetValueNode<FuncGraphPtr>(n->input(0));
-    AnfNodePtrList ins;
-    ins.insert(ins.end(), n->inputs().begin() + 1, n->inputs().end());
-    auto out = InlineClone(graph_kernel_g, fg, ins, n->input(0)->scope());
-    mng->Replace(n, out);
-  }
-
-  EliminateMakeTuple(fg, mng);
-  ConvertNonscalarTensorToParameter(fg, &inputs);
-
-  outputs.clear();
-  kernel::GetFuncGraphOutputNodes(fg, &outputs);
-  return std::make_tuple(fg, inputs, outputs);
 }
 
 // Rebuild as node inputs or outputs have changed, processor comes from node itself
@@ -254,6 +130,7 @@ kernel::KernelBuildInfoPtr BuildSelectKernelBuildInfo(const std::vector<std::str
   return graph_info_builder.Build();
 }
 
+// Deprecated. use Callback->SetGraphKernelNodeKernelInfo.
 void SetNewKernelInfo(const AnfNodePtr &new_node, const FuncGraphPtr &fg, const AnfNodePtrList &inputs,
                       const AnfNodePtrList &outputs) {
   std::vector<std::string> graph_input_format;
@@ -265,13 +142,13 @@ void SetNewKernelInfo(const AnfNodePtr &new_node, const FuncGraphPtr &fg, const 
     if (kernel_with_index.first->isa<ValueNode>()) {
       auto tensor = GetValueNode<tensor::TensorPtr>(kernel_with_index.first);
       MS_EXCEPTION_IF_NULL(tensor);
-      (void)graph_input_format.emplace_back(kOpFormat_DEFAULT);
       (void)graph_input_type.emplace_back(tensor->data_type());
+      (void)graph_input_format.emplace_back(kOpFormat_DEFAULT);
     } else {
-      auto input_format = AnfAlgo::GetOutputFormat(kernel_with_index.first, kernel_with_index.second);
-      (void)graph_input_format.emplace_back(std::move(input_format));
       auto input_type = AnfAlgo::GetOutputDeviceDataType(kernel_with_index.first, kernel_with_index.second);
       (void)graph_input_type.emplace_back(input_type);
+      auto input_format = AnfAlgo::GetOutputFormat(kernel_with_index.first, kernel_with_index.second);
+      (void)graph_input_format.emplace_back(std::move(input_format));
     }
     auto input_abs = GetOutputAbstract(kernel_with_index.first, kernel_with_index.second);
     fg->parameters()[i]->set_abstract(input_abs);
@@ -307,127 +184,6 @@ void SetNewKernelInfo(const AnfNodePtr &new_node, const FuncGraphPtr &fg, const 
   graph_info_builder.SetFusionType(kernel::FusionType::OPAQUE);
   auto graph_selected_info = graph_info_builder.Build();
   AnfAlgo::SetSelectKernelBuildInfo(graph_selected_info, new_node.get());
-}
-
-AnfNodePtr CreateNewFuseCNode(const FuncGraphPtr &func_graph, const FuncGraphPtr &fg, const AnfNodePtrList &inputs,
-                              const AnfNodePtrList &outputs) {
-  auto func_node = NewValueNode(fg);
-  std::vector<AnfNodePtr> fn_inputs;
-  fn_inputs.push_back(func_node);
-  fn_inputs.insert(fn_inputs.end(), inputs.begin(), inputs.end());
-  auto fuse_cnode = func_graph->NewCNode(fn_inputs);
-  // Set output abstract
-  if (outputs.size() > 1) {
-    std::vector<AbstractBasePtr> out_specs;
-    for (size_t i = 0; i < outputs.size(); ++i) {
-      out_specs.push_back(outputs[i]->abstract());
-    }
-    auto out_spec = std::make_shared<abstract::AbstractTuple>(out_specs);
-    fuse_cnode->set_abstract(out_spec);
-  } else {
-    fuse_cnode->set_abstract(outputs[0]->abstract());
-  }
-  // Set parameter abstract.
-  for (size_t i = 0; i < inputs.size(); ++i) {
-    auto kernel_with_index = AnfAlgo::VisitKernel(inputs[i], 0);
-    auto input_abs = GetOutputAbstract(kernel_with_index.first, kernel_with_index.second);
-    fg->parameters()[i]->set_abstract(input_abs);
-  }
-  return fuse_cnode;
-}
-
-void ReplaceNewFuseCNode(const FuncGraphPtr &func_graph, const AnfNodePtr &new_fuse_cnode,
-                         const AnfNodePtrList &outputs) {
-  MS_EXCEPTION_IF_NULL(func_graph);
-  auto mng = func_graph->manager();
-  MS_EXCEPTION_IF_NULL(mng);
-  // single out
-  if (outputs.size() == 1) {
-    mng->Replace(outputs[0], new_fuse_cnode);
-    return;
-  }
-
-  std::vector<AnfNodePtr> fn_inputs;
-  size_t offset = 0;
-  for (size_t out_idx = 0; out_idx < outputs.size(); out_idx++) {
-    AnfNodePtrList real_outs;
-    // not make tuple out, replace
-    if (!IsMakeTupleOut(outputs[out_idx], &real_outs)) {
-      fn_inputs.clear();
-      fn_inputs.push_back(NewValueNode(prim::kPrimTupleGetItem));
-      fn_inputs.push_back(new_fuse_cnode);
-      fn_inputs.push_back(NewValueNode(MakeValue(SizeToLong(out_idx + offset))));
-      auto new_out = func_graph->NewCNode(fn_inputs);
-      new_out->set_abstract(outputs[out_idx]->abstract());
-      mng->Replace(outputs[out_idx], new_out);
-      continue;
-    }
-
-    // the out is make tuple , modify the get_item node's value
-    auto users = mng->node_users()[outputs[out_idx]];
-    for (auto &user : users) {
-      auto use_node = user.first;
-      if (!use_node->isa<CNode>() || !IsPrimitiveCNode(use_node, prim::kPrimTupleGetItem)) {
-        continue;
-      }
-      auto get_item_cnode = use_node->cast<CNodePtr>();
-      auto value_input = get_item_cnode->input(kInputNodeOutputIndexInTupleGetItem);
-      MS_EXCEPTION_IF_NULL(value_input);
-      auto value_node = value_input->cast<ValueNodePtr>();
-      MS_EXCEPTION_IF_NULL(value_node);
-      auto item_idx = GetValue<int64_t>(value_node->value());
-      int64_t new_item_idx = SizeToLong(out_idx + offset) + item_idx;
-      fn_inputs.clear();
-      fn_inputs.push_back(NewValueNode(prim::kPrimTupleGetItem));
-      fn_inputs.push_back(new_fuse_cnode);
-      fn_inputs.push_back(NewValueNode(new_item_idx));
-      auto new_out = func_graph->NewCNode(fn_inputs);
-      new_out->set_abstract(get_item_cnode->abstract());
-      mng->Replace(get_item_cnode, new_out);
-    }
-
-    offset += real_outs.size() - 1;
-  }
-}
-
-std::tuple<AnfNodePtr, AnfNodePtrList> FuseNodesToSubGraph(const std::vector<AnfNodePtr> &fuse_nodes,
-                                                           const FuncGraphPtr &kernel_graph,
-                                                           const std::string &postfix) {
-  auto mng = kernel_graph->manager();
-  if (mng == nullptr) {
-    mng = Manage(kernel_graph, true);
-    kernel_graph->set_manager(mng);
-  }
-
-  FuncGraphPtr fg;
-  AnfNodePtrList inputs;
-  AnfNodePtrList src_outputs;
-  AnfNodePtrList outputs;
-
-  std::tie(fg, inputs, outputs) = MixedNodesTransToGraph(fuse_nodes, &src_outputs);
-  auto fuse_new_node = CreateNewFuseCNode(kernel_graph, fg, inputs, outputs);
-  SetNewKernelInfo(fuse_new_node, fg, inputs, outputs);
-  // Handle get-item probleam.
-  ReplaceNewFuseCNode(kernel_graph, fuse_new_node, src_outputs);
-
-  // set graphKernel attr
-  std::string fuse_op_name = "";
-  for (auto &fuse_node : fuse_nodes) {
-    if (IsPrimitiveCNode(fuse_node)) {
-      fuse_op_name += AnfAlgo::GetCNodePrimitive(fuse_node)->name() + "_";
-    } else if (AnfAlgo::IsGraphKernel(fuse_node)) {
-      auto fuse_cnode = fuse_node->cast<CNodePtr>();
-      MS_EXCEPTION_IF_NULL(fuse_cnode);
-      auto graph_kernel_fg = GetValueNode<FuncGraphPtr>(fuse_cnode->input(kAnfPrimitiveIndex));
-      auto fg_flag_val = graph_kernel_fg->get_attr(FUNC_GRAPH_ATTR_GRAPH_KERNEL);
-      auto fuse_fg_name = GetValue<std::string>(fg_flag_val);
-      fuse_op_name += fuse_fg_name + "_";
-    }
-  }
-  fuse_op_name += postfix;
-  fg->set_attr(FUNC_GRAPH_ATTR_GRAPH_KERNEL, MakeValue(fuse_op_name));
-
-  return std::make_tuple(fuse_new_node, src_outputs);
 }
 
 bool AnfToJsonDesc(const AnfNodePtrList &nodes, const DumpOption &dump_option, nlohmann::json *op_desc,
@@ -466,15 +222,14 @@ bool AnfToJsonDesc(const AnfNodePtrList &nodes, const DumpOption &dump_option, n
   }
 
   FuncGraphPtr fg;
-  AnfNodePtrList op_nodes, inputs, outputs;
+
   if (nodes.size() == 1 && AnfAlgo::IsGraphKernel(nodes[0])) {
     fg = AnfAlgo::GetCNodeFuncGraphPtr(nodes[0]);
   } else {
-    std::tie(fg, inputs, outputs) = MixedNodesTransToGraph(nodes);
-    inputs.clear();
-    outputs.clear();
+    std::tie(fg, std::ignore, std::ignore) = BuildSingleGraphFromNodes(nodes);
   }
 
+  AnfNodePtrList op_nodes, inputs, outputs;
   kernel::GetValidKernelNodes(fg, &op_nodes, &inputs, &outputs);
 
   auto mng = fg->manager();
@@ -518,26 +273,10 @@ FuncGraphPtr JsonDescToAnf(const std::string &json_desc) {
   kernel::AkgKernelJsonDecoder akg_kernel_json_decoder;
   auto fg = akg_kernel_json_decoder.DecodeFusedNodes(json_desc);
   if (fg == nullptr) {
-    MS_LOG(ERROR) << "Akg decode json to graph failed.";
+    MS_LOG(ERROR) << "Akg decode json to graph failed. json is: " << json_desc;
     return nullptr;
   }
   return fg;
-}
-
-std::string ExtractGraphKernelName(const AnfNodePtrList &cnodes, const string &prefix, const string &postfix) {
-  std::stringstream name;
-  if (prefix != "") {
-    name << prefix << "_";
-  }
-  for (const auto &node : cnodes) {
-    if (node->isa<CNode>() && AnfAlgo::IsRealKernel(node)) {
-      name << AnfAlgo::GetCNodeName(node) << "_";
-    }
-  }
-  if (postfix != "") {
-    name << postfix;
-  }
-  return name.str();
 }
 
 void ResetKernelInfo(const AnfNodePtr &node, KernelType kernel_type) {
@@ -592,9 +331,9 @@ std::vector<int64_t> GetReduceAxis(const AnfNodePtr &node) {
   auto prim = GetCNodePrimitive(node);
   MS_EXCEPTION_IF_NULL(prim);
   const auto &attrs = prim->attrs();
-  auto iter = attrs.find("axis");
+  auto iter = attrs.find(kAttrAxis);
   if (iter == attrs.end()) {
-    MS_LOG(EXCEPTION) << "Origin node have no attributes!";
+    MS_LOG(EXCEPTION) << "Can not find attribute " << kAttrAxis << " in node " << node->fullname_with_scope();
   }
 
   std::vector<int64_t> axis;
@@ -606,18 +345,20 @@ std::vector<int64_t> GetReduceAxis(const AnfNodePtr &node) {
       if (value->isa<Int64Imm>()) {
         axis.push_back(GetValue<int64_t>(value));
       } else {
-        MS_LOG(EXCEPTION) << "Reduce axis type should be int64!";
+        MS_LOG(EXCEPTION) << "Element in attribute axis should be of type int64 in node "
+                          << node->fullname_with_scope();
       }
     }
   } else if (v->isa<Int64Imm>()) {
     axis.push_back(GetValue<int64_t>(v));
   } else {
-    MS_LOG(EXCEPTION) << "Reduce axis should be a list or tuple!";
+    MS_LOG(EXCEPTION) << "Attribute axis should be a list or tuple in node " << node->fullname_with_scope();
   }
 
   return axis;
 }
 
+// Deprecated. use GkUtils::NewRealCNode
 CNodePtr CreateCNode(const std::vector<AnfNodePtr> &inputs, const FuncGraphPtr &func_graph, const DataInfo &out_info,
                      bool use_fake_abstract) {
   // Limitation: 1. Node's attributes should be set out of this function; 2. only one output.
@@ -633,7 +374,7 @@ CNodePtr CreateCNode(const std::vector<AnfNodePtr> &inputs, const FuncGraphPtr &
 
   // Setup abstract.
   if (use_fake_abstract) {
-    auto abs_shape = kernel::GetFakeAbstractShape(out_info.shape, out_info.format);
+    auto abs_shape = GetFakeAbstractShape(out_info.shape, out_info.format);
     auto abs_tensor = std::make_shared<abstract::AbstractTensor>(out_type, abs_shape);
     cnode->set_abstract(abs_tensor);
   } else {
@@ -655,7 +396,7 @@ CNodePtr CreateCNode(const std::vector<AnfNodePtr> &inputs, const FuncGraphPtr &
   if (inputs.size() == 1) {
     kernel_info->set_feature_map_flag(true);
   }
-  if (AnfAlgo::IsRealKernel(cnode)) {
+  if (AnfUtils::IsRealKernel(cnode)) {
     // if the node only has the primitive(such as getNext) or the node's input has a feature map input
     // then the node's output is a feature map output
     SetNodeAttrSafely(kIsFeatureMapOutput, MakeValue(kernel_info->is_feature_map()), cnode);
@@ -706,51 +447,6 @@ void SetNodeAttrSafely(const std::string &key, const ValuePtr &value, const AnfN
   AnfAlgo::SetNodeAttr(key, value, node);
 }
 
-bool IsKeepBasicNode(const AnfNodePtr &node) {
-  MS_EXCEPTION_IF_NULL(node);
-  if (!node->isa<CNode>()) {
-    return false;
-  }
-  auto cnode = node->cast<CNodePtr>();
-  MS_EXCEPTION_IF_NULL(cnode);
-
-  // Dynamic shape is unsupported yet.
-  if (AnfAlgo::HasDynamicShapeFlag(AnfAlgo::GetCNodePrimitive(cnode))) {
-    return true;
-  }
-
-  static const std::vector<std::string> contagious_attrs = {"inplace_group", "inplace_algo", "inplace_output_index",
-                                                            "aggregate", "aggregate_input_indexx"};
-  // If node contain attribute in contagious_attrs, it have to keep basic no matter what the value is.
-  if (std::any_of(contagious_attrs.cbegin(), contagious_attrs.cend(),
-                  [&cnode](const std::string &attr_name) -> bool { return AnfAlgo::HasNodeAttr(attr_name, cnode); })) {
-    return true;
-  }
-  if (AnfAlgo::GetBooleanAttr(cnode, "skip")) {
-    return true;
-  }
-  return false;
-}
-
-void OpListFilter(std::vector<PrimitivePtr> *ops, const std::vector<std::string> &enable_ops_only,
-                  const std::vector<std::string> &enable_ops, const std::vector<std::string> &disable_ops) {
-  auto new_prim = [](const std::string &name) { return std::make_shared<Primitive>(name); };
-  if (!enable_ops_only.empty()) {
-    ops->clear();
-    (void)std::transform(enable_ops_only.begin(), enable_ops_only.end(), std::back_inserter(*ops), new_prim);
-  } else {
-    if (!enable_ops.empty()) {
-      (void)std::transform(enable_ops.begin(), enable_ops.end(), std::back_inserter(*ops), new_prim);
-    }
-    if (!disable_ops.empty()) {
-      auto iter = std::remove_if(ops->begin(), ops->end(), [&disable_ops](const PrimitivePtr &p) {
-        return std::find(disable_ops.begin(), disable_ops.end(), p->name()) != disable_ops.end();
-      });
-      (void)ops->erase(iter, ops->end());
-    }
-  }
-}
-
 inner::LiteGraphPtr AnfGraph2LiteGraph(const FuncGraphPtr &func_graph) {
   inner::LiteGraph::GraphBuilder gb(GetValue<std::string>(func_graph->get_attr(FUNC_GRAPH_ATTR_GRAPH_KERNEL)));
   std::map<AnfNodePtr, inner::NodePtr> node_map;
@@ -763,8 +459,8 @@ inner::LiteGraphPtr AnfGraph2LiteGraph(const FuncGraphPtr &func_graph) {
     return inner::NodeBase({shape, type, format});
   };
   // set inputs
-  for (size_t i = 0; i < params.size(); i++) {
-    node_map[params[i]] = gb.Parameter(ExtractBuildInfo(params[i]), std::string("input_") + std::to_string(i));
+  for (auto &p : params) {
+    node_map[p] = gb.Parameter(ExtractBuildInfo(p));
   }
   // set ops
   for (auto node : todos) {
@@ -799,129 +495,5 @@ inner::LiteGraphPtr AnfGraph2LiteGraph(const FuncGraphPtr &func_graph) {
     gb.SetOutputs({node_map[output_node]});
   }
   return gb.Get();
-}
-
-FuncGraphPtr LiteGraph2AnfGraph(const inner::LiteGraphPtr &lite_graph, AnfNodePtrList *outputs) {
-  auto func_graph = std::make_shared<FuncGraph>();
-  std::map<inner::NodePtr, AnfNodePtr> node_map;
-  for (const auto &inp : lite_graph->inputs()) {
-    auto param = func_graph->add_parameter();
-    node_map[inp] = param;
-    auto abs_shape = kernel::GetFakeAbstractShape(inp->shape, inp->format);
-    param->set_abstract(std::make_shared<abstract::AbstractTensor>(TypeIdToType(inp->type), abs_shape));
-    param->set_kernel_info(std::make_shared<device::KernelInfo>());
-    auto build_info = BuildSelectKernelBuildInfo({}, {}, {inp->format}, {inp->type});
-    AnfAlgo::SetSelectKernelBuildInfo(build_info, param.get());
-  }
-  // Create CNodes.
-  for (const auto &op_node : lite_graph->GetOrderedNodes()) {
-    if (op_node->NodeType() != inner::NType::Primitive) {
-      MS_LOG(EXCEPTION) << "Node " << op_node->name() << "should be a Primitive node";
-    }
-    auto op = std::static_pointer_cast<inner::PrimOp>(op_node);
-    AnfNodePtrList inputs = {NewValueNode(std::make_shared<Primitive>(op->op(), op->attrs()))};
-    (void)std::transform(op->inputs().begin(), op->inputs().end(), std::back_inserter(inputs),
-                         [&node_map](const inner::NodePtr &inp) -> AnfNodePtr {
-                           auto iter = node_map.find(inp);
-                           if (iter != node_map.end()) {
-                             return iter->second;
-                           } else {
-                             if (inp->NodeType() != inner::NType::Value) {
-                               MS_LOG(EXCEPTION) << "Node " << inp->name() << "should be a Value node";
-                             }
-                             auto inp_value = inp->As<inner::ConstTensorNode>()->data();
-                             auto value_node = NewValueNode(inp_value);
-                             value_node->set_abstract(inp_value->ToAbstract());
-                             value_node->set_kernel_info(std::make_shared<device::KernelInfo>());
-                             auto build_info = BuildSelectKernelBuildInfo({}, {}, {inp->format}, {inp->type});
-                             AnfAlgo::SetSelectKernelBuildInfo(build_info, value_node.get());
-                             return value_node;
-                           }
-                         });
-    auto cnode = CreateCNode(inputs, func_graph, {op->format, op->shape, TypeIdToType(op->type)}, true);
-    MS_EXCEPTION_IF_NULL(cnode);
-    node_map[op_node] = cnode;
-  }
-  if (lite_graph->GetOutputs().empty()) {
-    MS_LOG(EXCEPTION) << "The output of LiteGraph " << lite_graph->name() << " is empty.";
-  } else if (lite_graph->GetOutputs().size() == 1) {
-    func_graph->set_output(node_map[lite_graph->GetOutputs()[0]]);
-    if (outputs != nullptr) {
-      (void)outputs->emplace_back(func_graph->output());
-    }
-  } else {
-    AnfNodePtrList mt_inputs;
-    AbstractBasePtrList out_abs_list;
-    (void)std::transform(lite_graph->GetOutputs().begin(), lite_graph->GetOutputs().end(),
-                         std::back_inserter(mt_inputs), [&node_map, &out_abs_list](const inner::NodePtr &out) {
-                           auto out_node = node_map[out];
-                           MS_EXCEPTION_IF_NULL(out_node);
-                           (void)out_abs_list.emplace_back(out_node->abstract());
-                           return out_node;
-                         });
-    auto mt = func_graph->NewCNode(prim::kPrimMakeTuple, mt_inputs);
-    mt->set_abstract(std::make_shared<abstract::AbstractTuple>(out_abs_list));
-    mt->set_kernel_info(std::make_shared<device::KernelInfo>());
-    func_graph->AddNode(mt);
-    func_graph->set_output(mt);
-    if (outputs != nullptr) {
-      *outputs = std::move(mt_inputs);
-    }
-  }
-  return func_graph;
-}
-
-void EliminateRedundantParameters(const FuncGraphPtr &func_graph, AnfNodePtrList *inputs) {
-  const auto &ori_parameter = func_graph->parameters();
-  auto todos = TopoSort(func_graph->get_return());
-  std::set<AnfNodePtr> used_param;
-  for (auto node : todos) {
-    if (node->isa<Parameter>()) {
-      (void)used_param.insert(node);
-    }
-  }
-  if (used_param.size() == ori_parameter.size()) {
-    return;
-  }
-  AnfNodePtrList new_parameter, new_inputs;
-  for (size_t i = 0; i < ori_parameter.size(); ++i) {
-    if (used_param.count(ori_parameter[i])) {
-      new_parameter.push_back(ori_parameter[i]);
-      new_inputs.push_back((*inputs)[i]);
-    }
-  }
-  func_graph->set_parameters(new_parameter);
-  *inputs = std::move(new_inputs);
-}
-
-std::vector<PrimitivePtr> GetValidOps(
-  const std::vector<std::tuple<std::string, unsigned int, PrimitivePtr>> &ops_with_level, unsigned int level) {
-  auto context_ptr = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context_ptr);
-  std::string target = context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-  std::vector<PrimitivePtr> valid_ops;
-  for (const auto &[op_target, op_level, op] : ops_with_level) {
-    if (op_target == kAllTarget || op_target == target) {
-      if (level >= op_level) {
-        (void)valid_ops.emplace_back(op);
-      }
-    }
-  }
-  return valid_ops;
-}
-
-FuncGraphManagerPtr GetFuncGraphManager(const FuncGraphPtr &func_graph) {
-  MS_EXCEPTION_IF_NULL(func_graph);
-  FuncGraphManagerPtr manager = func_graph->manager();
-  if (manager == nullptr) {
-    manager = Manage(func_graph, true);
-    func_graph->set_manager(manager);
-  }
-  return manager;
-}
-
-void UpdateMng(const FuncGraphManagerPtr &mng, const FuncGraphPtr &func_graph) {
-  mng->RemoveRoots();
-  mng->KeepRoots({func_graph});
 }
 }  // namespace mindspore::graphkernel

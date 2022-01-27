@@ -30,7 +30,7 @@ namespace {
 void CheckSliceType(const AbstractBasePtr &input_arg, const std::string &arg_name, const std::string &prim_name) {
   if (input_arg->isa<abstract::AbstractTuple>()) {
     auto temp_value = input_arg->BuildValue();
-    (void)CheckAndConvertUtils::CheckAttrTupleInt(arg_name, temp_value, prim_name);
+    (void)CheckAndConvertUtils::CheckTupleInt(arg_name, temp_value, prim_name);
     return;
   } else if (input_arg->isa<abstract::AbstractTensor>()) {
     (void)CheckAndConvertUtils::CheckTensorTypeValid(arg_name, input_arg->BuildType(), {kInt64}, prim_name);
@@ -52,7 +52,7 @@ abstract::ShapePtr StridedSliceGradInferShape(const PrimitivePtr &primitive,
   abstract::ShapePtr ret_shape;
 
   if (shapex->isa<abstract::AbstractTuple>()) {
-    out_shape = CheckAndConvertUtils::CheckAttrTupleInt("shapex", shape_value, prim_name);
+    out_shape = CheckAndConvertUtils::CheckTupleInt("input[shapex]", shape_value, prim_name);
     return std::make_shared<abstract::Shape>(out_shape);
   }
 
@@ -118,10 +118,11 @@ TypePtr StridedSliceGradInferType(const PrimitivePtr &primitive, const std::vect
 AbstractBasePtr StridedSliceGradInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                       const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
-  const int64_t input_num = 5;
+  constexpr int64_t input_num = 5;
   CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, input_num, primitive->name());
-  return abstract::MakeAbstract(StridedSliceGradInferShape(primitive, input_args),
-                                StridedSliceGradInferType(primitive, input_args));
+  auto res = abstract::MakeAbstract(StridedSliceGradInferShape(primitive, input_args),
+                                    StridedSliceGradInferType(primitive, input_args));
+  return res;
 }
 
 void StridedSliceGrad::set_begin_mask(int64_t begin_mask) {

@@ -18,7 +18,7 @@
 #include <set>
 #include <string>
 #include "base/base.h"
-#include "common/trans.h"
+#include "utils/ms_device_shape_transfer.h"
 #include "backend/session/anf_runtime_algorithm.h"
 
 namespace mindspore {
@@ -67,7 +67,7 @@ std::vector<int64_t> HostCheck::GetFinalInferShape(const AnfNodePtr &node, const
   auto temp_shape = infer_shape;
   if (kNoPaddingFormatSet.find(format) == kNoPaddingFormatSet.end() && format != kOpFormat_FRACTAL_ZN_LSTM &&
       infer_shape.size() < kShape4dDims && k3DFormatSet.find(format) == k3DFormatSet.end()) {
-    MS_LOG(WARNING) << "Get Device Shape using a shape size is less than 4 ,should be Padding shape by Default firstly";
+    MS_LOG(DEBUG) << "Get Device Shape using a shape size is less than 4 ,should be Padding shape by Default firstly";
     temp_shape = trans::PaddingShapeTo4dDefault(infer_shape);
   }
   if (infer_shape.size() != trans::kNcdhw && k3DFormatSet.find(format) != k3DFormatSet.end()) {
@@ -79,7 +79,6 @@ std::vector<int64_t> HostCheck::GetFinalInferShape(const AnfNodePtr &node, const
 bool HostCheck::CheckValidOutputDeviceShape(const AnfNodePtr &node, const size_t output_idx,
                                             const std::string &format) {
   auto infer_shape = GetFinalInferShape(node, output_idx, format);
-
   if (infer_shape.empty()) {
     return true;
   }
@@ -109,6 +108,5 @@ bool HostCheck::CheckValidOutputDeviceShape(const AnfNodePtr &node, const size_t
   }
   return true;
 }
-
 }  // namespace kernel
 }  // namespace mindspore

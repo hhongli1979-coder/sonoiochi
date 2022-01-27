@@ -64,6 +64,7 @@ class PIsEqual {
 template <typename T = AnfNodePtr>
 class PatternNode : public PBase<PatternNode<T> > {
  public:
+  virtual ~PatternNode() = default;
   T GetNode(const AnfNodePtr &) const {
     if (!captured_) {
       MS_EXCEPTION(ValueError) << "A Pattern wasn't captured for this Token before the call to GetNode.";
@@ -153,49 +154,6 @@ class PBinOperation : public PBase<PBinOperation<T, T2> > {
   mutable AnfNodePtr captured_binop_node_{nullptr};
 };
 
-template <typename T>
-class PUnaryOperation : public PBase<PUnaryOperation<T> > {
- public:
-  PUnaryOperation(const PrimitivePtr &prim, const T &x) : prim_(prim), x_(x) {}
-  ~PUnaryOperation() = default;
-
-  AnfNodePtr GetNode(const AnfNodePtr &node) const {
-    AnfNodePtrList list = {NewValueNode(prim_), x_.GetNode(node)};
-    return NewCNode(list, node->func_graph());
-  }
-
-  bool TryCapture_(const AnfNodePtr &node) const {
-    if (IsPrimitiveCNode(node, prim_)) {
-      auto cnode = node->cast<CNodePtr>();
-      auto inputs = cnode->inputs();
-      if (inputs.size() == 2 && x_.TryCapture(inputs[1])) {
-        captured_unaryop_node_ = node;
-        return true;
-      }
-    }
-    return false;
-  }
-
-  AnfNodePtr GetOriginalNode() const {
-    if (captured_unaryop_node_ == nullptr) {
-      MS_EXCEPTION(ValueError) << "A Node wasn't captured for this Pattern before attempting to get it.";
-    }
-    return captured_unaryop_node_;
-  }
-
-  void Reset() const {
-    x_.Reset();
-    captured_unaryop_node_ = nullptr;
-  }
-
-  using Internal = const PUnaryOperation<T> &;
-
- private:
-  const PrimitivePtr prim_;
-  typename T::Internal x_;
-  mutable AnfNodePtr captured_unaryop_node_{nullptr};
-};
-
 ///
 /// Helper functions to apply a pattern function on all elements of a tuple
 ///
@@ -212,7 +170,7 @@ struct apply_func_tuple_item {
 template <size_t Index, typename Func>
 struct apply_func_tuple_item<true, Index, Func> {
   template <typename TTuple>
-  static void apply(Func *func, const TTuple &tuple) {}
+  static void apply(Func *, const TTuple &) {}
 };
 
 template <typename Func, typename TTuple>
@@ -222,7 +180,7 @@ inline void apply_func_tuple(Func *func, const TTuple &tuple) {
 
 struct PTupleResetCapture {
   template <typename T>
-  void operator()(size_t i, const T &pattern) const {
+  void operator()(size_t, const T &pattern) const {
     pattern.Reset();
   }
 };
@@ -264,7 +222,7 @@ template <typename... TArgs>
 class PCNode : public PBase<PCNode<TArgs...> > {
  public:
   explicit PCNode(const TArgs &... args) : args_(args...) {}
-  ~PCNode() = default;
+  virtual ~PCNode() = default;
 
   AnfNodePtr GetNode(const AnfNodePtr &node) const {
     tuple_utils::PTupleGetNode get_node(node);
@@ -303,13 +261,13 @@ class PCNode : public PBase<PCNode<TArgs...> > {
       // Pattern may accept extra (non specified) nodes at the end of the CNode
       // There must be at least `min_extra_nodes` additional nodes in the inputs.
       if (inputs.size() >= pattern_arg_len + min_extra_nodes_) {
-        AnfNodePtrList tokens(inputs.begin(), inputs.begin() + pattern_arg_len);
+        AnfNodePtrList tokens(inputs.begin(), inputs.begin() + SizeToLong(pattern_arg_len));
         tuple_utils::PTupleCapture capture_func(tokens);
         tuple_utils::apply_func_tuple(&capture_func, args_);
         // If it could capture the initial set of nodes specified in the Pattern
         // and there are enough extra inputs to add
         if (capture_func.captured_ && inputs.size() > pattern_arg_len) {
-          extra_nodes_.insert(extra_nodes_.end(), inputs.begin() + pattern_arg_len, inputs.end());
+          (void)extra_nodes_.insert(extra_nodes_.end(), inputs.begin() + SizeToLong(pattern_arg_len), inputs.end());
           return true;
         }
         return capture_func.captured_;
@@ -347,7 +305,7 @@ template <typename... TArgs>
 class PPrimitive : public PBase<PPrimitive<TArgs...> > {
  public:
   explicit PPrimitive(const PrimitivePtr &prim, const TArgs &... args) : prim_(prim), args_(args...) {}
-  ~PPrimitive() = default;
+  virtual ~PPrimitive() = default;
 
   AnfNodePtr GetNode(const AnfNodePtr &node) const {
     tuple_utils::PTupleGetNode get_node(node);
@@ -391,7 +349,7 @@ class PPrimitive : public PBase<PPrimitive<TArgs...> > {
       // Pattern may accept extra (non specified) nodes at the end of the Primitive
       // There must be at least `min_extra_nodes` additional nodes in the inputs.
       if ((inputs.size() - 1) >= pattern_arg_len + min_extra_nodes_) {
-        AnfNodePtrList tokens(inputs.begin() + 1, inputs.begin() + 1 + pattern_arg_len);
+        AnfNodePtrList tokens(inputs.begin() + 1, inputs.begin() + 1 + SizeToLong(pattern_arg_len));
         tuple_utils::PTupleCapture capture_func(tokens);
         tuple_utils::apply_func_tuple(&capture_func, args_);
         // If it could capture the initial set of nodes specified in the Pattern
@@ -399,7 +357,8 @@ class PPrimitive : public PBase<PPrimitive<TArgs...> > {
         if (capture_func.captured_) {
           captured_prim_node_ = node;
           if (inputs.size() > pattern_arg_len + 1) {
-            extra_nodes_.insert(extra_nodes_.end(), inputs.begin() + 1 + pattern_arg_len, inputs.end());
+            (void)extra_nodes_.insert(extra_nodes_.end(), inputs.begin() + 1 + SizeToLong(pattern_arg_len),
+                                      inputs.end());
           }
         }
         return capture_func.captured_;
@@ -474,7 +433,7 @@ class PConstant : public PBase<PConstant<T> > {
         check_value_(check_value),
         is_scalar_(is_scalar) {}
 
-  ~PConstant() = default;
+  virtual ~PConstant() = default;
   // Sets as_node_ as the node received as argument to produce a same-shape node with GetNode
   const PConstant<T> &WithShapeAs(const AnfNodePtr &node) const {
     if (node == nullptr) {
@@ -522,7 +481,7 @@ class PConstant : public PBase<PConstant<T> > {
     return *this;
   }
 
-  AnfNodePtr GetNode(const AnfNodePtr &node) const {
+  AnfNodePtr GetNode(const AnfNodePtr &) const {
     // If a NewValueNode was requested (using NewValue function) then return that created node.
     if (is_new_value_node_) {
       return captured_node_;
@@ -582,7 +541,7 @@ class PConstant : public PBase<PConstant<T> > {
     if ((tensor_type == TypeId::kNumberTypeFloat32) || (tensor_type == TypeId::kNumberTypeFloat)) {
       float *data2 = reinterpret_cast<float *>(tensor_ptr->data_c());
       auto threshold = FLT_MIN;
-      for (int i = 0; i < tensor_ptr->DataSize(); i++) {
+      for (size_t i = 0; i < tensor_ptr->DataSize(); i++) {
         if (fabs(data2[i] - check_value_) > threshold) {
           return false;
         }
@@ -591,7 +550,7 @@ class PConstant : public PBase<PConstant<T> > {
     } else if (tensor_type == TypeId::kNumberTypeFloat64) {
       double *data2 = reinterpret_cast<double *>(tensor_ptr->data_c());
       auto threshold = DBL_MIN;
-      for (int i = 0; i < tensor_ptr->DataSize(); i++) {
+      for (size_t i = 0; i < tensor_ptr->DataSize(); i++) {
         if (fabs(data2[i] - check_value_) > threshold) {
           return false;
         }
@@ -599,7 +558,7 @@ class PConstant : public PBase<PConstant<T> > {
       return true;
     } else if ((tensor_type == TypeId::kNumberTypeInt32) || (tensor_type == TypeId::kNumberTypeInt)) {
       int *data2 = reinterpret_cast<int *>(tensor_ptr->data_c());
-      for (int i = 0; i < tensor_ptr->DataSize(); i++) {
+      for (size_t i = 0; i < tensor_ptr->DataSize(); i++) {
         if (data2[i] != check_value_) {
           return false;
         }
@@ -621,7 +580,7 @@ class PConstant : public PBase<PConstant<T> > {
     return IsTensorConstant(value);
   }
 
-  void *GetPointerToTensorData(const AnfNodePtr &node, bool writable = false) const {
+  void *GetPointerToTensorData(const AnfNodePtr &node) const {
     if (!node->isa<ValueNode>()) {
       return nullptr;
     }
@@ -646,13 +605,10 @@ class PConstant : public PBase<PConstant<T> > {
     auto tensor_abstract = node->abstract()->cast<abstract::AbstractTensorPtr>();
     TypePtr tensor_type_ptr = tensor_abstract->element()->BuildType();
     ShapeVector tensor_shape = tensor_abstract->shape()->shape();
-
-    auto new_tensor_ptr = std::make_shared<tensor::Tensor>(tensor_type_ptr->type_id(), tensor_shape);
-    size_t mem_size = GetTypeByte(tensor_type_ptr) * IntToSize(new_tensor_ptr->ElementsNum());
-    char *data = reinterpret_cast<char *>(new_tensor_ptr->data_c());
-
     if (x == nullptr) {
-      if (memset_s(data, mem_size, 0, mem_size) != 0) {
+      auto new_tensor_ptr = std::make_shared<tensor::Tensor>(tensor_type_ptr->type_id(), tensor_shape);
+      char *data = reinterpret_cast<char *>(new_tensor_ptr->data_c());
+      if (memset_s(data, new_tensor_ptr->Size(), 0, new_tensor_ptr->Size()) != 0) {
         return nullptr;
       }
       auto new_vnode = NewValueNode(new_tensor_ptr);
@@ -679,7 +635,7 @@ class PConstant : public PBase<PConstant<T> > {
     if (!x_value->isa<tensor::Tensor>()) {
       return nullptr;
     }
-
+    auto new_tensor_ptr = std::make_shared<tensor::Tensor>(tensor_type_ptr->type_id(), tensor_shape);
     auto x_tensor_ptr = dyn_cast<tensor::Tensor>(x_value);
     if ((x_tensor_ptr->DataSize() > 1) && (x_tensor_ptr->DataSize() != new_tensor_ptr->DataSize())) {
       return nullptr;
@@ -689,18 +645,20 @@ class PConstant : public PBase<PConstant<T> > {
     MS_EXCEPTION_IF_NULL(source_data);
     if (x_tensor_ptr->DataSize() == 1) {
       auto tensor_type_byte = GetTypeByte(tensor_type_ptr);
+      char *data = reinterpret_cast<char *>(new_tensor_ptr->data_c());
       for (int i = 0; i < new_tensor_ptr->ElementsNum(); i++) {
-        ret = memcpy_s(data + i * tensor_type_byte, tensor_type_byte, source_data, tensor_type_byte);
+        ret = memcpy_s(data + IntToSize(i) * tensor_type_byte, tensor_type_byte, source_data, tensor_type_byte);
         if (ret != 0) {
           MS_LOG(INFO) << "memcpy_s error, error no " << ret << ", source size " << tensor_type_byte << ", dest size "
                        << tensor_type_byte;
         }
       }
     } else {
-      ret = memcpy_s(data, mem_size, source_data, mem_size);
+      char *data = reinterpret_cast<char *>(new_tensor_ptr->data_c());
+      ret = memcpy_s(data, new_tensor_ptr->Size(), source_data, new_tensor_ptr->Size());
       if (ret != 0) {
-        MS_LOG(INFO) << "memcpy_s error, error no " << ret << ", source size " << mem_size << ", dest size "
-                     << new_tensor_ptr->DataSize();
+        MS_LOG(INFO) << "memcpy_s error, error no " << ret << ", source size " << new_tensor_ptr->Size()
+                     << ", dest size " << new_tensor_ptr->DataSize();
         return nullptr;
       }
     }
@@ -728,85 +686,6 @@ class PConstant : public PBase<PConstant<T> > {
     auto new_vnode = NewValueNode(new_tensor_ptr);
     new_vnode->set_abstract(new_tensor_ptr->ToAbstract());
     return new_vnode;
-  }
-
-  template <typename TD>
-  TD CalcuConstant(const TD &data, const PrimitivePtr &calcu_type) {
-    TD tmp_data = data;
-    if (calcu_type == prim::kPrimReciprocal) {
-      if (data == 0) {
-        MS_EXCEPTION(ValueError);
-      } else {
-        tmp_data = 1 / data;
-      }
-    }
-    if (calcu_type == prim::kPrimNeg) {
-      tmp_data = -data;
-    }
-    return tmp_data;
-  }
-
-  template <typename TD>
-  bool TensorCopyData(const tensor::TensorPtr &src_tensor_ptr, const tensor::TensorPtr &dst_tensor_ptr,
-                      const PrimitivePtr &calcu_type, size_t mem_size) {
-    auto *data = reinterpret_cast<TD *>(src_tensor_ptr->data_c());
-    auto *data2 = reinterpret_cast<TD *>(dst_tensor_ptr->data_c());
-    if (memcpy_s(data2, mem_size, data, mem_size) != 0) {
-      return false;
-    }
-    for (int i = 0; i < src_tensor_ptr->DataSize(); i++) {
-      if (data2[i] == 0 && calcu_type == prim::kPrimReciprocal) {
-        return false;
-      }
-      data2[i] = CalcuConstant(data2[i], calcu_type);
-    }
-    return true;
-  }
-
-  // calculate const with different operations
-  AnfNodePtr CalcuConstantTensor(const AnfNodePtr &node, const ValuePtr &value, const PrimitivePtr &calcu_type) {
-    tensor::TensorPtr tensor_ptr = dyn_cast<tensor::Tensor>(value);
-    TypeId tensor_type = tensor_ptr->Dtype()->type_id();
-    auto tensor_abstract = node->abstract()->cast<abstract::AbstractTensorPtr>();
-    TypePtr tensor_type_ptr = tensor_abstract->element()->BuildType();
-    ShapeVector tensor_shape = tensor_abstract->shape()->shape();
-    auto new_tensor_ptr = std::make_shared<tensor::Tensor>(tensor_type_ptr->type_id(), tensor_shape);
-    size_t mem_size = GetTypeByte(tensor_type_ptr) * IntToSize(new_tensor_ptr->ElementsNum());
-    if (new_tensor_ptr->DataSize() < tensor_ptr->DataSize()) {
-      MS_EXCEPTION(ValueError) << "DataSize of new_tensor_ptr is smaller than DataSize of tensor_ptr";
-    }
-    if ((tensor_type == TypeId::kNumberTypeFloat32) || (tensor_type == TypeId::kNumberTypeFloat) ||
-        (tensor_type == TypeId::kNumberTypeFloat64)) {
-      if (!TensorCopyData<float>(tensor_ptr, new_tensor_ptr, calcu_type, mem_size)) {
-        return nullptr;
-      }
-    }
-    if ((tensor_type == TypeId::kNumberTypeInt32) || (tensor_type == TypeId::kNumberTypeInt)) {
-      if (!TensorCopyData<int>(tensor_ptr, new_tensor_ptr, calcu_type, mem_size)) {
-        return nullptr;
-      }
-    }
-    if (tensor_type == TypeId::kNumberTypeFloat64) {
-      if (!TensorCopyData<double>(tensor_ptr, new_tensor_ptr, calcu_type, mem_size)) {
-        return nullptr;
-      }
-    }
-    auto new_vnode = NewValueNode(new_tensor_ptr);
-    new_vnode->set_abstract(tensor_ptr->ToAbstract());
-    return new_vnode;
-  }
-
-  // calculate const with different operations
-  AnfNodePtr ValueNodeWithOprations(const PrimitivePtr &calcu_type) {
-    AnfNodePtr node = this->GetNode(captured_node_);
-    if (!node->isa<ValueNode>()) {
-      MS_EXCEPTION(ValueError) << "CalcuValue is trying to use a not ValueNode.";
-    }
-    auto value = node->cast<ValueNodePtr>()->value();
-    if (value->isa<tensor::Tensor>()) {
-      return CalcuConstantTensor(node, value, calcu_type);
-    }
-    return nullptr;
   }
 
   enum BinOperator {
@@ -866,12 +745,6 @@ class PConstant : public PBase<PConstant<T> > {
     }
     *out_data = reinterpret_cast<void *>(data_out);
     return;
-  }
-
-  AnfNodePtr AddByPatternConst(const PConstant<T> &vpnode_2, const AnfNodePtr &node_3) const {
-    AnfNodePtr vnode_1 = this->GetNode(captured_node_);
-    AnfNodePtr vnode_2 = vpnode_2.GetNode(captured_node_);
-    return CalcConstantTensors(vnode_1, vnode_2, node_3, ADD);
   }
 
   AnfNodePtr MulByPatternConst(const PConstant<T> &vpnode_2, const AnfNodePtr &node_3) const {
@@ -982,7 +855,8 @@ class PConstant : public PBase<PConstant<T> > {
         return nullptr;
       }
       auto tensor_out_shape = tensor_3_abstract->shape()->shape();
-      int data_out_size = std::accumulate(tensor_out_shape.begin(), tensor_out_shape.end(), 1, std::multiplies<int>());
+      size_t data_out_size =
+        std::accumulate(tensor_out_shape.begin(), tensor_out_shape.end(), 1, std::multiplies<size_t>());
       if ((tensor_ptr_1->DataSize() > 1) && (tensor_ptr_1->DataSize() != data_out_size)) {
         return nullptr;
       }
@@ -1024,21 +898,6 @@ BIN_OPERATION_PATTERN(operator-, prim::kPrimSub, false);
     }                                                                   \
   }
 
-#define MATCH_REPLACE_IF_ELSE(OrigNode, CaptureNode, ReplaceWith, Condition, ElseNode) \
-  if ((CaptureNode).TryCapture(OrigNode)) {                                            \
-    if ((Condition)) {                                                                 \
-      auto rep = (ReplaceWith).GetNode(OrigNode);                                      \
-      if (rep != nullptr) {                                                            \
-        return (ReplaceWith).GetNode(OrigNode);                                        \
-      }                                                                                \
-    } else {                                                                           \
-      auto rep = (ElseNode).GetNode(OrigNode);                                         \
-      if (rep != nullptr) {                                                            \
-        return (ElseNode).GetNode(OrigNode);                                           \
-      }                                                                                \
-    }                                                                                  \
-  }
-
 #define MATCH_REPLACE_LAMBDA(OrigNode, CaptureNode, Lambda) \
   if ((CaptureNode).TryCapture(OrigNode)) {                 \
     auto rep = (Lambda)();                                  \
@@ -1053,14 +912,6 @@ BIN_OPERATION_PATTERN(operator-, prim::kPrimSub, false);
     if (rep != nullptr) {                                                 \
       return rep;                                                         \
     }                                                                     \
-  }
-
-#define MATCH_REPLACE_LAMBDA_FLAG(OrigNode, CaptureNode, Lambda, Flag) \
-  if ((CaptureNode).TryCapture(OrigNode)) {                            \
-    auto rep = (Lambda)(Flag);                                         \
-    if (rep != nullptr) {                                              \
-      return rep;                                                      \
-    }                                                                  \
   }
 }  // namespace mindspore
 

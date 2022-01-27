@@ -26,7 +26,7 @@ namespace mindspore {
 namespace lite {
 namespace acl {
 struct AclModelOptionCfg {
-  int32_t device_id;
+  int32_t device_id = 0;
   DataType output_type;
   std::vector<size_t> dynamic_batch_size;
   std::map<int32_t, std::vector<int32_t>> input_shape_map;
@@ -37,6 +37,7 @@ struct AclModelOptionCfg {
   std::string fusion_switch_config_file_path;
   std::string buffer_optimize;
   std::string insert_op_config_file_path;
+  std::string dynamic_image_size;
 };
 
 constexpr auto kOutputShapes = "outputs_shape";

@@ -60,6 +60,7 @@ int DeconvolutionTensorRT::AddInnerOp(nvinfer1::INetworkDefinition *network) {
       return RET_ERROR;
     }
     transpose_layer_in->setName((op_name_ + "_transpose2NCHW").c_str());
+    tensor_name_map_[transpose_layer_in->getOutput(0)->getName()] = op_name_;
     deconv_input = transpose_layer_in->getOutput(0);
   }
 
@@ -80,7 +81,10 @@ int DeconvolutionTensorRT::AddInnerOp(nvinfer1::INetworkDefinition *network) {
     return RET_ERROR;
   }
   nvinfer1::Dims kernelSize = lite::ConvertCudaDims(std::vector<int64_t>(kernel_size->begin(), kernel_size->end()));
-
+  if (kernelSize.nbDims == -1) {
+    MS_LOG(ERROR) << "ConvertCudaDims failed for " << op_name_;
+    return RET_ERROR;
+  }
   // bias
   nvinfer1::Weights biasWeights{};
   if (in_tensors_.size() >= INPUT_SIZE3) {
@@ -100,6 +104,8 @@ int DeconvolutionTensorRT::AddInnerOp(nvinfer1::INetworkDefinition *network) {
   }
   deconv_layer->setName((op_name_ + "_deconv").c_str());
 
+  // add tensor name mapping
+  tensor_name_map_[deconv_layer->getOutput(0)->getName()] = op_name_;
   // set extra params
   SetAttributes(deconv_op, deconv_layer);
 
@@ -109,7 +115,7 @@ int DeconvolutionTensorRT::AddInnerOp(nvinfer1::INetworkDefinition *network) {
     activation_layer = deconv_layer;
   } else {
     activation_layer =
-      ActivationTensorRT::AddActivation(network, deconv_op->activation_type(), 0, deconv_layer->getOutput(0));
+      ActivationTensorRT::AddActivation(network, deconv_op->activation_type(), 0, 0, 0, deconv_layer->getOutput(0));
     if (activation_layer == nullptr) {
       MS_LOG(ERROR) << "addActivation for conv failed";
       return RET_ERROR;
@@ -117,7 +123,8 @@ int DeconvolutionTensorRT::AddInnerOp(nvinfer1::INetworkDefinition *network) {
     activation_layer->setName((op_name_ + "_activation").c_str());
   }
   activation_layer->getOutput(0)->setName((op_name_ + "_output").c_str());
-  this->AddInnerOutTensors(ITensorHelper{activation_layer->getOutput(0), Format::NCHW});
+  this->AddInnerOutTensors(ITensorHelper{activation_layer->getOutput(0), Format::NCHW, false});
+  tensor_name_map_[activation_layer->getOutput(0)->getName()] = op_name_;
   return RET_OK;
 }
 
@@ -125,9 +132,15 @@ void DeconvolutionTensorRT::SetAttributes(const schema::Conv2dTransposeFusion *m
                                           nvinfer1::IDeconvolutionLayer *decon_layer) {
   // kernel_size
   auto kernel_size = ms_op->kernel_size();
-  auto kernel_size_val = std::vector<int64_t>(kernel_size->begin(), kernel_size->end());
-  nvinfer1::Dims kernel_size_dims = lite::ConvertCudaDims(kernel_size_val);
-  decon_layer->setKernelSizeNd(kernel_size_dims);
+  if (kernel_size != nullptr) {
+    auto kernel_size_val = std::vector<int64_t>(kernel_size->begin(), kernel_size->end());
+    nvinfer1::Dims kernel_size_dims = lite::ConvertCudaDims(kernel_size_val);
+    if (kernel_size_dims.nbDims == -1) {
+      MS_LOG(ERROR) << "ConvertCudaDims failed for " << op_name_;
+      return;
+    }
+    decon_layer->setKernelSizeNd(kernel_size_dims);
+  }
 
   // nbOutputMaps
   int32_t nbOutputMaps = static_cast<int32_t>(ms_op->out_channel());
@@ -135,9 +148,15 @@ void DeconvolutionTensorRT::SetAttributes(const schema::Conv2dTransposeFusion *m
 
   // stride
   auto stride = ms_op->stride();
-  auto stride_val = std::vector<int64_t>(stride->begin(), stride->end());
-  nvinfer1::Dims stride_dims = lite::ConvertCudaDims(stride_val);
-  decon_layer->setStrideNd(stride_dims);
+  if (stride != nullptr) {
+    auto stride_val = std::vector<int64_t>(stride->begin(), stride->end());
+    nvinfer1::Dims stride_dims = lite::ConvertCudaDims(stride_val);
+    if (stride_dims.nbDims == -1) {
+      MS_LOG(ERROR) << "ConvertCudaDims failed for " << op_name_;
+      return;
+    }
+    decon_layer->setStrideNd(stride_dims);
+  }
 
   // nbGroups
   int32_t nbGroups = static_cast<int32_t>(ms_op->group());
@@ -161,12 +180,12 @@ void DeconvolutionTensorRT::SetAttributes(const schema::Conv2dTransposeFusion *m
       return;
     }
     nvinfer1::Dims dims_pre{};
-    dims_pre.nbDims = 2;
+    dims_pre.nbDims = DIMENSION_2D;
     dims_pre.d[0] = padding_val[0];  // up
     dims_pre.d[1] = padding_val[2];  // left
     decon_layer->setPrePadding(dims_pre);
     nvinfer1::Dims dims_post{};
-    dims_post.nbDims = 2;
+    dims_post.nbDims = DIMENSION_2D;
     dims_post.d[0] = padding_val[1] - out_pad_val[0];  // down
     dims_post.d[1] = padding_val[3] - out_pad_val[1];  // right
     decon_layer->setPostPadding(dims_post);

@@ -19,12 +19,15 @@
 #include <string>
 #include <vector>
 #include <unordered_map>
+#include <map>
+#include <utility>
 #include "tools/converter/quant_param_holder.h"
 #include "tools/optimizer/common/gllo_utils.h"
 #include "utils/check_convert_utils.h"
+#include "utils/ms_utils_secure.h"
 #include "tools/optimizer/common/format_utils.h"
 #include "nnacl/op_base.h"
-#include "tools/anf_exporter/anf_exporter.h"
+#include "tools/common/node_util.h"
 #include "src/ops/ops_utils.h"
 #include "src/ops/populate/populate_register.h"
 
@@ -115,7 +118,7 @@ STATUS GetDataTypeAndShape(const ParameterPtr &param_node, TypeId *data_type, Sh
 }
 
 int FetchFromTensorValue(const ValueNodePtr &value_node, const PrimitivePtr &primitive, converter::FmkType fmk_type,
-                         bool train_flag, DataInfo *data_info) {
+                         bool train_flag, DataInfo *data_info, bool copy_data) {
   MS_ASSERT(value_node != nullptr && primitive != nullptr && data_info != nullptr);
   auto valueAbstract = value_node->abstract();
   MS_CHECK_TRUE_MSG(valueAbstract != nullptr, RET_ERROR, "valueAbstract is nullptr");
@@ -137,16 +140,20 @@ int FetchFromTensorValue(const ValueNodePtr &value_node, const PrimitivePtr &pri
   MS_CHECK_TRUE_MSG(value != nullptr, RET_ERROR, "value is nullptr");
   auto data = value->cast<tensor::TensorPtr>();
   MS_CHECK_TRUE_MSG(data != nullptr, RET_ERROR, "data is invalid");
-  data_info->data_.resize(data->Size());
   if (data_info->format_ != mindspore::NHWC && data_info->format_ != mindspore::NCHW) {
     MS_LOG(ERROR) << "schema tensor format is wrong, " << data_info->format_;
     return RET_ERROR;
   }
 
   // process weight tensor
-  if (data->Size() > 0 && memcpy_s(data_info->data_.data(), data->Size(), data->data_c(), data->Size()) != EOK) {
-    MS_LOG(ERROR) << "memcpy_s error.";
-    return RET_ERROR;
+  if (copy_data) {
+    data_info->data_.resize(data->Size());
+    if (data->Size() > 0 && memcpy_s(data_info->data_.data(), data->Size(), data->data_c(), data->Size()) != EOK) {
+      MS_LOG(ERROR) << "memcpy_s error.";
+      return RET_ERROR;
+    }
+  } else {
+    data_info->data_ptr_ = data->data_c();
   }
   return RET_OK;
 }
@@ -207,7 +214,7 @@ int FetchFromSequenceValue(const ValueNodePtr &value_node, const PrimitivePtr &p
   auto value = value_node->value();
   MS_CHECK_TRUE_MSG(value != nullptr, RET_ERROR, "value is nullptr");
   std::vector<int32_t> shape;
-  auto value_seq = value->cast<ValueSequeuePtr>();
+  auto value_seq = value->cast<ValueSequencePtr>();
   MS_CHECK_TRUE_MSG(value_seq != nullptr, RET_ERROR, "value_seq is nullptr");
   if (!value_seq->value().empty()) {
     if (value_seq->value().front()->type()->number_type() == kNumberTypeInt32 ||
@@ -234,7 +241,8 @@ int FetchFromSequenceValue(const ValueNodePtr &value_node, const PrimitivePtr &p
 }
 }  // namespace
 
-int FetchFromDefaultParam(const ParameterPtr &param_node, const converter::FmkType &fmk_type, DataInfo *data_info) {
+int FetchFromDefaultParam(const ParameterPtr &param_node, const converter::FmkType &fmk_type, DataInfo *data_info,
+                          bool copy_data) {
   MS_ASSERT(param_node != nullptr && data_info != nullptr);
   ShapeVector shape_vector;
   TypeId data_type = kTypeUnknown;
@@ -256,12 +264,28 @@ int FetchFromDefaultParam(const ParameterPtr &param_node, const converter::FmkTy
   std::vector<int32_t> dims(shape_vector.begin(), shape_vector.end());
   data_info->shape_ = dims;
   if (tensor_info != nullptr && tensor_info->Size() != 0) {
-    if (data_type != kObjectTypeTensorType || tensor_info->Size() >= kTensorListMinSize) {
+    // tensor_list tensor
+    if (data_type == kObjectTypeTensorType && tensor_info->Size() >= kTensorListMinSize) {
       data_info->data_.resize(tensor_info->Size() - offset);
-      if (EOK != memcpy_s(data_info->data_.data(), data_info->data_.size(),
-                          static_cast<uint8_t *>(tensor_info->data_c()) + offset, tensor_info->Size() - offset)) {
+      if (EOK != common::huge_memcpy_s(data_info->data_.data(), data_info->data_.size(),
+                                       static_cast<uint8_t *>(tensor_info->data_c()) + offset,
+                                       tensor_info->Size() - offset)) {
         MS_LOG(ERROR) << "memcpy_s failed.";
         return RET_ERROR;
+      }
+    }
+    // common node with const data
+    if (data_type != kObjectTypeTensorType) {
+      if (copy_data) {
+        data_info->data_.resize(tensor_info->Size() - offset);
+        if (EOK != common::huge_memcpy_s(data_info->data_.data(), data_info->data_.size(),
+                                         static_cast<uint8_t *>(tensor_info->data_c()) + offset,
+                                         tensor_info->Size() - offset)) {
+          MS_LOG(ERROR) << "memcpy_s failed.";
+          return RET_ERROR;
+        }
+      } else {
+        data_info->data_ptr_ = static_cast<uint8_t *>(tensor_info->data_c()) + offset;
       }
     }
   }
@@ -270,12 +294,12 @@ int FetchFromDefaultParam(const ParameterPtr &param_node, const converter::FmkTy
   return RET_OK;
 }
 
-int FetchDataFromParameterNode(const CNodePtr &cnode, size_t index, converter::FmkType fmk_type, bool train_flag,
-                               DataInfo *data_info) {
+int FetchDataFromParameterNode(const CNodePtr &cnode, size_t index, converter::FmkType fmk_type, DataInfo *data_info,
+                               bool copy_data) {
   MS_ASSERT(cnode != nullptr && data_info != nullptr);
   auto param_node = cnode->input(index)->cast<ParameterPtr>();
   MS_CHECK_TRUE_MSG(param_node != nullptr, RET_ERROR, "input node is not parameter node.");
-  if (FetchFromDefaultParam(param_node, fmk_type, data_info) != RET_OK) {
+  if (FetchFromDefaultParam(param_node, fmk_type, data_info, copy_data) != RET_OK) {
     MS_LOG(ERROR) << "fetch information from default param failed.";
     return RET_ERROR;
   }
@@ -301,7 +325,7 @@ int FetchDataFromParameterNode(const CNodePtr &cnode, size_t index, converter::F
 }
 
 int FetchDataFromValueNode(const CNodePtr &cnode, size_t index, converter::FmkType fmk_type, bool train_flag,
-                           DataInfo *data_info) {
+                           DataInfo *data_info, bool copy_data) {
   MS_ASSERT(cnode != nullptr && data_info != nullptr);
   auto value_node = cnode->input(index)->cast<ValueNodePtr>();
   MS_CHECK_TRUE_MSG(value_node != nullptr, RET_ERROR, "input node is not value node.");
@@ -311,7 +335,7 @@ int FetchDataFromValueNode(const CNodePtr &cnode, size_t index, converter::FmkTy
   auto prim = GetValueNode<PrimitivePtr>(cnode->input(0));
   MS_CHECK_TRUE_MSG(prim != nullptr, RET_ERROR, "prim is nullptr");
   if (value->isa<tensor::Tensor>()) {
-    ret = FetchFromTensorValue(value_node, prim, fmk_type, train_flag, data_info);
+    ret = FetchFromTensorValue(value_node, prim, fmk_type, train_flag, data_info, copy_data);
     if (index == kNumWeightIndex && prim->GetAttr(mindspore::ops::kFormat) != nullptr) {
       data_info->format_ = GetValue<int64_t>(prim->GetAttr(mindspore::ops::kFormat));
     }
@@ -319,7 +343,7 @@ int FetchDataFromValueNode(const CNodePtr &cnode, size_t index, converter::FmkTy
     ret = FetchFromInt32OrInt64ImmValue(value_node, prim, data_info);
   } else if (value->isa<mindspore::BoolImm>()) {
     ret = FetchFromBoolImmValue(value_node, prim, data_info);
-  } else if (value->isa<mindspore::ValueSequeue>()) {
+  } else if (value->isa<mindspore::ValueSequence>()) {
     ret = FetchFromSequenceValue(value_node, prim, data_info);
   } else if (value->isa<Number>()) {
     ret = FetchFromNumberValue(value_node, prim, data_info);
@@ -337,40 +361,7 @@ int FetchDataFromValueNode(const CNodePtr &cnode, size_t index, converter::FmkTy
   return ret;
 }
 
-int SetFormatForCnode(const CNodePtr &cnode, size_t index, converter::FmkType fmk_type, bool train_flag,
-                      DataInfo *data_info) {
-  data_info->format_ = mindspore::NHWC;
-  MS_CHECK_TRUE_MSG(cnode->input(index) != nullptr, RET_ERROR, "input is nullptr");
-  auto input_node_prim = GetValueNode<PrimitivePtr>((cnode->input(index)->cast<CNodePtr>()->input(0)));
-  MS_CHECK_TRUE_MSG(input_node_prim != nullptr, RET_ERROR, "GetValueNode failed");
-  if (input_node_prim->GetAttr(mindspore::ops::kFormat) != nullptr) {
-    auto value = input_node_prim->GetAttr(mindspore::ops::kFormat);
-    if (value->isa<mindspore::Int64Imm>()) {
-      data_info->format_ = GetValue<int64_t>(value);
-    }
-  }
-  if (opt::CheckPrimitiveType(cnode->input(index), prim::kPrimTranspose)) {
-    std::vector<int> perm;
-    if (opt::GetTransposePerm(cnode->input(index)->cast<CNodePtr>(), &perm) != RET_OK) {
-      return RET_ERROR;
-    }
-    if (perm.size() < kNumTransposePermSize) {
-      return RET_OK;
-    }
-    // NHWC to NCHW: perm is {0, 3, 1, 2}
-    // NCHW to NHWC: perm is {0, 2, 3, 1}
-    if (perm[0] == 0 && perm[1] == 3 && perm[2] == 1 && perm[3] == 2 &&
-        (data_info->format_ == NHWC || data_info->format_ == KHWC)) {
-      data_info->format_ = NCHW;
-    } else if (perm[0] == 0 && perm[1] == 2 && perm[2] == 3 && perm[3] == 1 && data_info->format_ == NCHW) {
-      data_info->format_ = NHWC;
-    }
-  }
-  return RET_OK;
-}
-
-int FetchDataFromCNode(const CNodePtr &cnode, size_t index, converter::FmkType fmk_type, bool train_flag,
-                       DataInfo *data_info) {
+int FetchDataFromCNode(const CNodePtr &cnode, size_t index, converter::FmkType fmk_type, DataInfo *data_info) {
   MS_ASSERT(cnode != nullptr && data_info != nullptr);
   auto abstract = opt::GetCNodeInputAbstract(cnode, index);
   if (abstract == nullptr) {
@@ -391,11 +382,13 @@ int FetchDataFromCNode(const CNodePtr &cnode, size_t index, converter::FmkType f
   }
   auto shape_vector = utils::cast<abstract::ShapePtr>(abstract_tensor->BuildShape())->shape();
   std::vector<int32_t> dims(shape_vector.begin(), shape_vector.end());
-  auto ret = SetFormatForCnode(cnode, index, fmk_type, train_flag, data_info);
+  Format format{mindspore::NHWC};
+  auto ret = opt::DetermineCertainVarInputFormat(cnode, index, &format);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "set format for cnode failed";
     return RET_ERROR;
   }
+  data_info->format_ = format;
   data_info->data_type_ = type_ptr->type_id();
   data_info->shape_ = dims;
   data_info->node_type_ = NodeType_CNode;
@@ -521,6 +514,25 @@ int FetchOpParameterFromNode(const AnfNodePtr &node, OpParameter **op_parameter)
   if (*op_parameter == nullptr) {
     MS_LOG(ERROR) << "parameter is nullptr.";
     return RET_ERROR;
+  }
+  return RET_OK;
+}
+
+int FetchOpParameterFromFuncGraph(const FuncGraphPtr &func_graph, std::map<std::string, OpParameter *> *op_parameters) {
+  auto cnodes = func_graph->GetOrderedCnodes();
+  for (auto &cnode : cnodes) {
+    if (opt::IsSpecialType(cnode)) {
+      continue;
+    }
+    auto primitive = cnode->input(0);
+    OpParameter *parameter = nullptr;
+    auto ret = lite::FetchOpParameterFromNode(primitive, &parameter);
+    if (ret != lite::RET_OK) {
+      MS_LOG(ERROR) << cnode->fullname_with_scope() << " FetchOpParameterFromNode failed. ";
+      return ret;
+    }
+    parameter->thread_num_ = 1;
+    op_parameters->insert(std::pair<std::string, OpParameter *>(cnode->fullname_with_scope(), parameter));
   }
   return RET_OK;
 }

@@ -80,6 +80,11 @@ struct LocationInfo {
   const char *func_;
 };
 
+template <class T, typename std::enable_if<std::is_enum<T>::value, int>::type = 0>
+constexpr std::ostream &operator<<(std::ostream &stream, const T &value) {
+  return stream << static_cast<typename std::underlying_type<T>::type>(value);
+}
+
 class LogStream {
  public:
   LogStream() { sstream_ = std::make_shared<std::stringstream>(); }
@@ -101,11 +106,6 @@ class LogStream {
  private:
   std::shared_ptr<std::stringstream> sstream_;
 };
-
-template <class T, typename std::enable_if<std::is_enum<T>::value, int>::type = 0>
-constexpr std::ostream &operator<<(std::ostream &stream, const T &value) {
-  return stream << static_cast<typename std::underlying_type<T>::type>(value);
-}
 
 enum MsLogLevel : int { DEBUG = 0, INFO, WARNING, ERROR, EXCEPTION };
 
@@ -141,6 +141,7 @@ enum SubModuleId : int {
   SM_HCCL_ADPT,          // Hccl Adapter
   SM_RUNTIME_FRAMEWORK,  // Runtime framework
   SM_GE,                 // GraphEngine
+  SM_API,                // MindAPI
   NUM_SUBMODUES          // number of submodules
 };
 
@@ -206,8 +207,10 @@ class LogWriter {
   /// \param[in] stream The input log stream.
   MS_CORE_API void operator^(const LogStream &stream) const __attribute__((noreturn));
 
-  static void set_exception_handler(ExceptionHandler exception_handler) { exception_handler_ = exception_handler; }
-  static void set_trace_provider(TraceProvider trace_provider) { trace_provider_ = trace_provider; }
+  static void set_exception_handler(const ExceptionHandler &exception_handler) {
+    exception_handler_ = exception_handler;
+  }
+  static void set_trace_provider(const TraceProvider &trace_provider) { trace_provider_ = trace_provider; }
   static TraceProvider trace_provider() { return trace_provider_; }
 
  private:
@@ -253,6 +256,13 @@ class LogWriter {
     }                                                                \
   } while (0)
 
+#define MS_EXCEPTION_IF_CHECK_FAIL(condition, error_info)              \
+  do {                                                                 \
+    if (!(condition)) {                                                \
+      MS_LOG(EXCEPTION) << ": Failure info [" << (error_info) << "]."; \
+    }                                                                  \
+  } while (0)
+
 #define MS_EXCEPTION_IF_ZERO(name, value)                   \
   do {                                                      \
     if (value == 0) {                                       \
@@ -283,6 +293,21 @@ class LogWriter {
       return;                                                    \
     }                                                            \
   } while (0)
+
+#define RETURN_IF_FALSE(condition) \
+  do {                             \
+    if (!(condition)) {            \
+      return false;                \
+    }                              \
+  } while (false)
+
+#define RETURN_IF_FALSE_WITH_LOG(condition, message) \
+  do {                                               \
+    if (!(condition)) {                              \
+      MS_LOG(ERROR) << message;                      \
+      return false;                                  \
+    }                                                \
+  } while (false)
 
 #ifdef DEBUG
 #include <cassert>

@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -34,14 +34,10 @@ static const std::map<std::string, ScatterFunctorType> kScatterFunctorTypeMap = 
 };
 
 template <typename T, typename S>
-class ScatterFunctorKernel : public GpuKernel {
+class ScatterFunctorKernelMod : public NativeGpuKernelMod {
  public:
-  ScatterFunctorKernel() { ResetResource(); }
-  ~ScatterFunctorKernel() override = default;
-
-  const std::vector<size_t> &GetInputSizeList() const override { return input_size_list_; }
-  const std::vector<size_t> &GetOutputSizeList() const override { return output_size_list_; }
-  const std::vector<size_t> &GetWorkspaceSizeList() const override { return workspace_size_list_; }
+  ScatterFunctorKernelMod() { ResetResource(); }
+  ~ScatterFunctorKernelMod() override = default;
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs, void *stream_ptr) override {
@@ -63,20 +59,21 @@ class ScatterFunctorKernel : public GpuKernel {
     std::string kernel_name = AnfAlgo::GetCNodeName(kernel_node);
     auto iter = kScatterFunctorTypeMap.find(kernel_name);
     if (iter == kScatterFunctorTypeMap.end()) {
-      MS_LOG(EXCEPTION) << "Scatter functor " << kernel_name << " is not supported.";
+      MS_LOG(EXCEPTION)
+        << "For '" << kernel_name
+        << "Only support these scatter functors: ScatterUpdate, ScatterAdd or ScatterSub currently, but got "
+        << kernel_name;
     } else {
       scatter_functor_type_ = iter->second;
     }
     kernel_node_ = kernel_node;
     size_t input_num = AnfAlgo::GetInputTensorNum(kernel_node);
     if (input_num != 3) {
-      MS_LOG(ERROR) << "Input number is " << input_num << ", but " << kernel_name << " needs 3 inputs.";
-      return false;
+      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of inputs should be 3, but got " << input_num;
     }
     size_t output_num = AnfAlgo::GetOutputTensorNum(kernel_node);
     if (output_num != 1) {
-      MS_LOG(ERROR) << "Output number is " << output_num << ", but " << kernel_name << " has 1 output.";
-      return false;
+      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of outputs should be 1, but got " << output_num;
     }
     auto input_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
     input_size_ = 1;
@@ -119,9 +116,6 @@ class ScatterFunctorKernel : public GpuKernel {
   size_t inner_size_;
   size_t indices_size_;
   size_t updates_size_;
-  std::vector<size_t> input_size_list_;
-  std::vector<size_t> output_size_list_;
-  std::vector<size_t> workspace_size_list_;
 };
 }  // namespace kernel
 }  // namespace mindspore

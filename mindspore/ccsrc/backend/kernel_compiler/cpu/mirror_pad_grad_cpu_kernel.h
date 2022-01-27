@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -25,10 +25,10 @@
 #include "backend/kernel_compiler/cpu/cpu_kernel_factory.h"
 namespace mindspore {
 namespace kernel {
-class MirrorPadGradCPUKernel : public CPUKernel {
+class MirrorPadGradCpuKernelMod : public NativeCpuKernelMod {
  public:
-  MirrorPadGradCPUKernel() = default;
-  ~MirrorPadGradCPUKernel() override = default;
+  MirrorPadGradCpuKernelMod() = default;
+  ~MirrorPadGradCpuKernelMod() override = default;
 
   void InitKernel(const CNodePtr &kernel_node) override;
   void InitInputOutputSize(const CNodePtr &kernel_node) override;
@@ -40,21 +40,21 @@ class MirrorPadGradCPUKernel : public CPUKernel {
   template <typename T>
   void InitWorkspaceSize();
 
-  template <typename T>
+  template <typename T1, typename T2>
   void LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
                     const std::vector<AddressPtr> &outputs) const;
 
-  template <typename T>
-  void MirrorPadGrad_Width_Height(const size_t size, const T *interim_dy, const int64_t dx_height,
+  template <typename T1, typename T2>
+  void MirrorPadGrad_Width_Height(const size_t size, const T1 *interim_dy, const int64_t dx_height,
                                   const int64_t dx_width, const int64_t dy_height, const int64_t dy_width,
-                                  const int64_t padd_dim, const int64_t *paddings_arg, int64_t mode, T *dx) const;
+                                  const int64_t padd_dim, const T2 *paddings_arg, int64_t mode, T1 *dx) const;
 
-  template <typename T>
-  void MirrorPadGradBatchChannel(const size_t size, T *dy, T *interim_dy, const int64_t dx_batches,
+  template <typename T1, typename T2>
+  void MirrorPadGradBatchChannel(const size_t size, T1 *dy, T1 *interim_dy, const int64_t dx_batches,
                                  const int64_t dx_channels, const int64_t dy_height, const int64_t dy_width,
-                                 const int64_t padd_dim, const int64_t *paddings_arg, int64_t mode) const;
-
+                                 const int64_t padd_dim, const T2 *paddings_arg, int64_t mode) const;
   TypeId dtype_{kTypeUnknown};
+  TypeId pad_dtype_{kTypeUnknown};
   size_t tensor_size_{1};
   size_t shape_size_{1};
   size_t output_size_{1};
@@ -68,42 +68,42 @@ class MirrorPadGradCPUKernel : public CPUKernel {
 MS_REG_CPU_KERNEL(
   MirrorPadGrad,
   KernelAttr().AddInputAttr(kNumberTypeFloat16).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeFloat16),
-  MirrorPadGradCPUKernel);
+  MirrorPadGradCpuKernelMod);
 
 MS_REG_CPU_KERNEL(
   MirrorPadGrad,
   KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeFloat32),
-  MirrorPadGradCPUKernel);
+  MirrorPadGradCpuKernelMod);
 
 MS_REG_CPU_KERNEL(
   MirrorPadGrad,
   KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeFloat64),
-  MirrorPadGradCPUKernel);
+  MirrorPadGradCpuKernelMod);
 
 MS_REG_CPU_KERNEL(
   MirrorPadGrad,
   KernelAttr().AddInputAttr(kNumberTypeInt32).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt32),
-  MirrorPadGradCPUKernel);
+  MirrorPadGradCpuKernelMod);
 
 MS_REG_CPU_KERNEL(
   MirrorPadGrad,
   KernelAttr().AddInputAttr(kNumberTypeFloat16).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeFloat16),
-  MirrorPadGradCPUKernel);
+  MirrorPadGradCpuKernelMod);
 
 MS_REG_CPU_KERNEL(
   MirrorPadGrad,
   KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeFloat32),
-  MirrorPadGradCPUKernel);
+  MirrorPadGradCpuKernelMod);
 
 MS_REG_CPU_KERNEL(
   MirrorPadGrad,
   KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeFloat64),
-  MirrorPadGradCPUKernel);
+  MirrorPadGradCpuKernelMod);
 
 MS_REG_CPU_KERNEL(
   MirrorPadGrad,
   KernelAttr().AddInputAttr(kNumberTypeInt32).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32),
-  MirrorPadGradCPUKernel);
+  MirrorPadGradCpuKernelMod);
 }  // namespace kernel
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_MIRROR_PAD_CPU_KERNEL_H_

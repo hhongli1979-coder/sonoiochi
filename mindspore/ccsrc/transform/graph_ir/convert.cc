@@ -35,7 +35,7 @@
 #include "ops/array_ops.h"
 #include "ops/elewise_calculation_ops.h"
 #include "ops/math_ops.h"
-#ifdef ENABLE_GE
+#ifdef ENABLE_D
 #include "ops/save_ops.h"
 #endif
 
@@ -156,8 +156,7 @@ void DfGraphConvertor::InitLoopVar(std::vector<ge::Operator> *init_input) {
       value = ConfigManager::GetInstance().iter_num();
     } else {
       MS_LOG(INFO) << "Run with normal(non-sink) mode, the iterator number will always be 1";
-      value = 1;
-      ConfigManager::GetInstance().set_iter_num(value);
+      ConfigManager::GetInstance().ResetIterNum();
     }
     value -= 1;  // iteration start from 0, the max iteration number for n loop should be n-1
     (void)const_iter_num->set_attr_value(GeTensor(desc, reinterpret_cast<uint8_t *>(&value), sizeof(int64_t)));
@@ -423,7 +422,7 @@ DfGraphConvertor &DfGraphConvertor::InitParam(const TensorOrderMap &tensors) {
   return *this;
 }
 
-#if (defined ENABLE_GE)
+#if (defined ENABLE_D)
 void DfGraphConvertor::BuildSaveCheckpointGraph() {
   std::vector<Operator> graph_inputs;
   ge::op::Save save_op("save_parms");
@@ -431,7 +430,7 @@ void DfGraphConvertor::BuildSaveCheckpointGraph() {
   size_t index = 0;
   string name;
 
-  int32_t count_size = std::count_if(vars_.begin(), vars_.end(), [](const std::pair<std::string, OperatorPtr> &it) {
+  int32_t count_size = std::count_if(vars_.begin(), vars_.end(), [](const auto &it) {
     return (it.second == nullptr || it.first.find("/") != std::string::npos);
   });
 
@@ -546,9 +545,13 @@ DfGraphConvertor &DfGraphConvertor::GenerateCheckpointGraph() {
     MS_LOG(ERROR) << "Invalid AnfGraph in GenerateCheckpointGraph";
     return *this;
   }
-#if (defined ENABLE_GE)
-  BuildSaveCheckpointGraph();
-  // Restoring from checkpoint file is done by pyfront, not in graph now.
+#ifdef ENABLE_D
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  if (ms_context->backend_policy() == "ge") {
+    BuildSaveCheckpointGraph();
+    // Restoring from checkpoint file is done by pyfront, not in graph now.
+  }
 #endif
   return *this;
 }
@@ -567,9 +570,13 @@ DfGraphConvertor &DfGraphConvertor::ConvertAllNode() {
   compute_sout_ << "digraph {" << endl;
   init_sout_.clear();
   init_sout_ << "digraph {" << endl;
-#if (defined ENABLE_GE)
-  checkpoint_sout_.clear();
-  checkpoint_sout_ << "digraph {" << endl;
+#ifdef ENABLE_D
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  if (ms_context->backend_policy() == "ge") {
+    checkpoint_sout_.clear();
+    checkpoint_sout_ << "digraph {" << endl;
+  }
 #endif
   restore_checkpoint_sout_.clear();
   restore_checkpoint_sout_ << "digraph {" << endl;
@@ -609,7 +616,7 @@ void DfGraphConvertor::TraceOutputFromTupleGetItem(const AnfNodePtr &anf_out) {
     auto op = handle.op;
     if (op != nullptr) {
       MS_LOG(INFO) << "op name: " << op->GetName() << ", op type: " << op->GetOpType() << ", out_name: " << handle.out;
-      graph_outputs_.emplace_back(std::make_pair(*op, handle.out));
+      (void)graph_outputs_.emplace_back(*op, handle.out);
     } else {
       MS_LOG(EXCEPTION) << "tuple_getitem: " << anf_out->fullname_with_scope() << " is not converted";
     }
@@ -628,7 +635,7 @@ void DfGraphConvertor::TraceOutput(const AnfNodePtr node) {
   if (node->isa<ValueNode>()) {
     auto op = Convert(anf_out);
     if (op != nullptr) {
-      graph_outputs_.emplace_back(std::make_pair(*op, ""));
+      (void)graph_outputs_.emplace_back(*op, "");
       AddGraphConstInput(op);
     }
     return;
@@ -678,7 +685,7 @@ void DfGraphConvertor::TraceOutput(const AnfNodePtr node) {
         }
       }
       MS_LOG(INFO) << "Add graph output: " << anf_out->fullname_with_scope() << ":" << index;
-      graph_outputs_.emplace_back(make_pair(*op, index));
+      (void)graph_outputs_.emplace_back(*op, index);
     }
   }
 }
@@ -693,13 +700,13 @@ void DfGraphConvertor::TraceOutputFromParameter(const AnfNodePtr &anf_out) {
       OutHandler handle = it->second;
       auto op = handle.op;
       MS_LOG(INFO) << "op name: " << op->GetName() << ", op type: " << op->GetOpType() << ", out_name: " << handle.out;
-      graph_outputs_.emplace_back(make_pair(*op, handle.out));
+      (void)graph_outputs_.emplace_back(*op, handle.out);
     } else {
       // common parameter case
       auto op = Convert(anf_out);
       if (op != nullptr) {
         MS_LOG(INFO) << "op name: " << op->GetName() << ", op type: " << op->GetOpType();
-        graph_outputs_.emplace_back(std::make_pair(*op, ""));
+        (void)graph_outputs_.emplace_back(*op, "");
       }
     }
   }
@@ -1525,8 +1532,8 @@ std::vector<int64_t> DfGraphConvertor::CastToInt(const ValuePtr &value) {
     return {};
   }
   std::vector<int64_t> cur_value = {};
-  if (utils::isa<ValueSequeuePtr>(value)) {
-    auto val_seq_ptr = value->cast<ValueSequeuePtr>();
+  if (utils::isa<ValueSequencePtr>(value)) {
+    auto val_seq_ptr = value->cast<ValueSequencePtr>();
     MS_EXCEPTION_IF_NULL(val_seq_ptr);
     if (!val_seq_ptr->value().empty()) {
       auto first_val = val_seq_ptr->value().front();
@@ -1792,7 +1799,8 @@ bool DfGraphConvertor::CheckCNode(const std::string &name, const CNodePtr node) 
   }
 
   // Add attr pad mode to Conv2D
-  if (name == prim::kPrimConv2D->name() || name == prim::kPrimDepthwiseConv2dNative->name()) {
+  if (name == prim::kPrimConv2D->name() || name == prim::kPrimDepthwiseConv2dNative->name() ||
+      name == kNameConv2DBackpropInputV2) {
     ConvertConv2D(node);
     return true;
   }
@@ -1839,7 +1847,7 @@ OperatorPtr DfGraphConvertor::ConvertCNode(const CNodePtr node) {
   (void)adpt->setAttr(op, node);
 
   // add into cache
-  (void)op_cache_.insert(std::make_pair(node.get(), op));
+  (void)op_cache_.emplace(node.get(), op);
 
   DrawCNode(node, adpt);
 
@@ -1876,7 +1884,11 @@ void DfGraphConvertor::SaveParamFormat(const CNodePtr node) {
           bool converted = CheckAndConvertUtils::ConvertAttrValueToString(prim->name(), "format", &attr.second);
           if (converted) {
             format = attr.second->ToString();
+          } else {
+            CheckAndConvertUtils::GetFormatStringVal(prim, &format);
           }
+        } else if (attr.second->isa<StringImm>()) {
+          format = attr.second->ToString();
         }
         if (format != "NCDHW" && format != "NHWC") {
           break;

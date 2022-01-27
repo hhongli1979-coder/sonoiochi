@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -37,11 +37,15 @@ namespace device {
 namespace gpu {
 bool GPUDeviceAddress::SyncDeviceToHost(size_t size, void *host_ptr) const {
   // The input or output may be empty.
-  bool need_sync = (size != 0) && (size_ != 0) && (size <= size_);
-  if (!need_sync) {
+  if ((size == 0) || (size_ == 0)) {
     MS_LOG(INFO) << "No need sync, host size: " << size << ", device size: " << size_;
     return true;
   }
+  if (size > size_) {
+    MS_LOG(WARNING) << "Please check whether need sync data, host size: " << size << ", device size: " << size_;
+    return true;
+  }
+
   MS_EXCEPTION_IF_NULL(host_ptr);
   if (ptr_ == nullptr) {
     MS_LOG(ERROR) << "The device address is null!";
@@ -67,9 +71,12 @@ bool GPUDeviceAddress::SyncDeviceToHost(size_t size, void *host_ptr) const {
 
 bool GPUDeviceAddress::SyncHostToDevice(size_t size, const void *host_ptr) const {
   // The input or output may be empty.
-  bool need_sync = (size != 0) && (size_ != 0) && (size <= size_);
-  if (!need_sync) {
+  if ((size == 0) || (size_ == 0)) {
     MS_LOG(INFO) << "No need sync, host size: " << size << ", device size: " << size_;
+    return true;
+  }
+  if (size > size_) {
+    MS_LOG(WARNING) << "Please check whether need sync data, host size: " << size << ", device size: " << size_;
     return true;
   }
   MS_EXCEPTION_IF_NULL(host_ptr);
@@ -139,10 +146,16 @@ void GPUDeviceAddress::ClearDeviceMemory() {
 
 GPUDeviceAddress::~GPUDeviceAddress() { ClearDeviceMemory(); }
 
+/*
+ * Feature group: Dump, Online debugger.
+ * Target device group: GPU.
+ * Runtime category: Old runtime, MindRT.
+ * Description: Load tensor to host and create tensor_data object for the loaded tensor.
+ */
 #ifdef ENABLE_DEBUGGER
 bool GPUDeviceAddress::LoadMemToHost(const std::string &tensor_name, int execution_order, const std::string &host_fmt,
-                                     const ShapeVector &host_shape, TypeId host_type, size_t slot,
-                                     bool keep_prev) const {
+                                     const ShapeVector &host_shape, TypeId host_type, size_t slot, bool keep_prev,
+                                     uint32_t root_graph_id) const {
   bool ret = false;
   if (size_ == 0) {
     return true;
@@ -154,6 +167,10 @@ bool GPUDeviceAddress::LoadMemToHost(const std::string &tensor_name, int executi
     return true;
   }
 
+  if (host_type > TypeId::kNumberTypeEnd || host_type < TypeId::kNumberTypeBegin || host_type == kNumberTypeComplex64) {
+    MS_LOG(INFO) << "Cannot create tensor with type: " << TypeIdLabel(host_type);
+    return false;
+  }
   mindspore::tensor::TensorPtr out_tensor = std::make_shared<tensor::Tensor>(host_type, host_shape);
   size_t host_size = out_tensor->data().nbytes();
   auto ret_rt_memcpy = SyncDeviceToHost(host_shape, host_size, host_type, out_tensor->data_c());
@@ -171,6 +188,7 @@ bool GPUDeviceAddress::LoadMemToHost(const std::string &tensor_name, int executi
   tensor_data->SetByteSize(out_tensor->data().nbytes());
   tensor_data->SetType((unsigned int)host_type);
   tensor_data->SetShape(out_tensor->shape());
+  tensor_data->SetRootGraphId(root_graph_id);
   ret = Debugger::GetInstance()->LoadNewTensor(tensor_data, keep_prev);
   MS_LOG(INFO) << "E2E tensor name is " << tensor_name;
   return ret;

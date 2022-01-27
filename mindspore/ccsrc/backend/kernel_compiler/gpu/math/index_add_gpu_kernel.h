@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -24,9 +24,9 @@
 namespace mindspore {
 namespace kernel {
 template <typename T>
-class IndexAddGpuKernel : public GpuKernel {
+class IndexAddGpuKernelMod : public NativeGpuKernelMod {
  public:
-  IndexAddGpuKernel()
+  IndexAddGpuKernelMod()
       : dst_size_(0),
         index_size_(0),
         src_size_(0),
@@ -37,11 +37,7 @@ class IndexAddGpuKernel : public GpuKernel {
         inner_size_(0),
         use_lock_(true),
         is_null_input_(false) {}
-  ~IndexAddGpuKernel() override = default;
-
-  const std::vector<size_t> &GetInputSizeList() const override { return input_size_list_; }
-  const std::vector<size_t> &GetOutputSizeList() const override { return output_size_list_; }
-  const std::vector<size_t> &GetWorkspaceSizeList() const override { return workspace_size_list_; }
+  ~IndexAddGpuKernelMod() override = default;
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs, void *stream_ptr) override {
@@ -62,18 +58,20 @@ class IndexAddGpuKernel : public GpuKernel {
   }
 
   bool Init(const CNodePtr &kernel_node) override {
+    auto kernel_name = AnfAlgo::GetCNodeName(kernel_node);
     kernel_node_ = kernel_node;
     size_t input_num = AnfAlgo::GetInputTensorNum(kernel_node);
     if (input_num != 3) {
-      MS_LOG(ERROR) << "Input number is " << input_num << ", but index add needs 3 inputs.";
-      return false;
+      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of inputs should be 3, but got " << input_num;
     }
     std::vector<size_t> dst_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
     std::vector<size_t> index_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 1);
     std::vector<size_t> src_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 2);
-    is_null_input_ = CHECK_NULL_INPUT(dst_shape) || CHECK_NULL_INPUT(index_shape) || CHECK_NULL_INPUT(src_shape);
+    is_null_input_ = CHECK_SHAPE_NULL(dst_shape, kernel_name, "x") ||
+                     CHECK_SHAPE_NULL(index_shape, kernel_name, "indices") ||
+                     CHECK_SHAPE_NULL(src_shape, kernel_name, "y");
+
     if (is_null_input_) {
-      MS_LOG(WARNING) << "For 'IndexAddGpuKernel', input is null";
       InitSizeLists();
       return true;
     }
@@ -91,8 +89,8 @@ class IndexAddGpuKernel : public GpuKernel {
       inner_size_ *= src_shape[i];
     }
     if (axis < 0 || axis >= SizeToInt(src_shape.size()) || axis >= SizeToInt(dst_shape.size())) {
-      MS_LOG(EXCEPTION) << "Init axis size failed, actual src axis size is " << src_axis_size_
-                        << ", actual dst axis size is " << dst_axis_size_;
+      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the size of 'axis' cannot be greater than or equal to "
+                        << SizeToInt(src_shape.size()) << " or " << SizeToInt(dst_shape.size()) << ", but got " << axis;
     }
     src_axis_size_ = src_shape[axis];
     dst_axis_size_ = dst_shape[axis];
@@ -133,9 +131,6 @@ class IndexAddGpuKernel : public GpuKernel {
   size_t inner_size_;
   bool use_lock_;
   bool is_null_input_;
-  std::vector<size_t> input_size_list_;
-  std::vector<size_t> output_size_list_;
-  std::vector<size_t> workspace_size_list_;
 };
 }  // namespace kernel
 }  // namespace mindspore

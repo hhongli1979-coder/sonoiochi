@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -30,7 +30,7 @@ void GetModelKernel::InitKernel(size_t) {
   if (LocalMetaStore::GetInstance().has_value(kCtxTotalTimeoutDuration)) {
     iteration_time_window_ = LocalMetaStore::GetInstance().value<size_t>(kCtxTotalTimeoutDuration);
   }
-
+  InitClientVisitedNum();
   executor_ = &Executor::GetInstance();
   MS_EXCEPTION_IF_NULL(executor_);
   if (!executor_->initialized()) {
@@ -39,48 +39,40 @@ void GetModelKernel::InitKernel(size_t) {
   }
 }
 
-bool GetModelKernel::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
-                            const std::vector<AddressPtr> &outputs) {
-  if (inputs.size() != 1 || outputs.size() != 1) {
-    std::string reason = "inputs or outputs size is invalid.";
-    MS_LOG(ERROR) << reason;
-    GenerateOutput(outputs, reason.c_str(), reason.size());
-    return true;
-  }
-
-  void *req_data = inputs[0]->addr;
+bool GetModelKernel::Launch(const uint8_t *req_data, size_t len,
+                            const std::shared_ptr<ps::core::MessageHandler> &message) {
   std::shared_ptr<FBBuilder> fbb = std::make_shared<FBBuilder>();
   if (fbb == nullptr || req_data == nullptr) {
     std::string reason = "FBBuilder builder or req_data is nullptr.";
     MS_LOG(ERROR) << reason;
-    GenerateOutput(outputs, reason.c_str(), reason.size());
+    GenerateOutput(message, reason.c_str(), reason.size());
     return true;
   }
 
-  flatbuffers::Verifier verifier(reinterpret_cast<uint8_t *>(req_data), inputs[0]->size);
+  flatbuffers::Verifier verifier(req_data, len);
   if (!verifier.VerifyBuffer<schema::RequestGetModel>()) {
     std::string reason = "The schema of RequestGetModel is invalid.";
     BuildGetModelRsp(fbb, schema::ResponseCode_RequestError, reason, LocalMetaStore::GetInstance().curr_iter_num(), {},
                      "");
     MS_LOG(ERROR) << reason;
-    GenerateOutput(outputs, fbb->GetBufferPointer(), fbb->GetSize());
+    GenerateOutput(message, fbb->GetBufferPointer(), fbb->GetSize());
     return true;
   }
 
-  (void)++retry_count_;
+  retry_count_ += 1;
   if (retry_count_.load() % kPrintGetModelForEveryRetryTime == 1) {
-    MS_LOG(INFO) << "Launching GetModelKernel retry count is " << retry_count_.load();
+    MS_LOG(DEBUG) << "Launching GetModelKernel kernel. Retry count is " << retry_count_.load();
   }
 
   const schema::RequestGetModel *get_model_req = flatbuffers::GetRoot<schema::RequestGetModel>(req_data);
   if (get_model_req == nullptr) {
     std::string reason = "Building flatbuffers schema failed for RequestGetModel.";
     MS_LOG(ERROR) << reason;
-    GenerateOutput(outputs, reason.c_str(), reason.size());
+    GenerateOutput(message, reason.c_str(), reason.size());
     return true;
   }
   GetModel(get_model_req, fbb);
-  GenerateOutput(outputs, fbb->GetBufferPointer(), fbb->GetSize());
+  GenerateOutput(message, fbb->GetBufferPointer(), fbb->GetSize());
   return true;
 }
 
@@ -99,29 +91,29 @@ void GetModelKernel::GetModel(const schema::RequestGetModel *get_model_req, cons
   const auto &iter_to_model = ModelStore::GetInstance().iteration_to_model();
   size_t latest_iter_num = iter_to_model.rbegin()->first;
   // If this iteration is not finished yet, return ResponseCode_SucNotReady so that clients could get model later.
-  if ((current_iter == get_model_iter && latest_iter_num != current_iter)) {
+  if (current_iter == get_model_iter && latest_iter_num != current_iter) {
     std::string reason = "The model is not ready yet for iteration " + std::to_string(get_model_iter) +
-                         ". Maybe this is because\n" + "1.Client doesn't send enough update model requests.\n" +
-                         "2. Worker has not push all the weights to servers.";
+                         ". Maybe this is because\n" + "1. Client doesn't not send enough update model request.\n" +
+                         "2. Worker has not push weights to server.";
     BuildGetModelRsp(fbb, schema::ResponseCode_SucNotReady, reason, current_iter, feature_maps,
                      std::to_string(next_req_time));
     if (retry_count_.load() % kPrintGetModelForEveryRetryTime == 1) {
-      MS_LOG(WARNING) << reason;
+      MS_LOG(DEBUG) << reason;
     }
     return;
   }
 
   if (iter_to_model.count(get_model_iter) == 0) {
     // If the model of get_model_iter is not stored, return the latest version of model and current iteration number.
-    MS_LOG(WARNING) << "The iteration of GetModel request " << std::to_string(get_model_iter)
-                    << " is invalid. Current iteration is " << std::to_string(current_iter);
+    MS_LOG(DEBUG) << "The iteration of GetModel request " << std::to_string(get_model_iter)
+                  << " is invalid. Current iteration is " << std::to_string(current_iter);
     feature_maps = ModelStore::GetInstance().GetModelByIterNum(latest_iter_num);
   } else {
     feature_maps = ModelStore::GetInstance().GetModelByIterNum(get_model_iter);
   }
-
-  MS_LOG(INFO) << "GetModel last iteration is valid or not: " << Iteration::GetInstance().is_last_iteration_valid()
-               << ", next request time is " << next_req_time << ", current iteration is " << current_iter;
+  IncreaseAcceptClientNum();
+  MS_LOG(DEBUG) << "GetModel last iteratin is valid or not: " << Iteration::GetInstance().is_last_iteration_valid()
+                << ", next request time is " << next_req_time << ", current iteration is " << current_iter;
   BuildGetModelRsp(fbb, schema::ResponseCode_SUCCEED, "Get model for iteration " + std::to_string(get_model_iter),
                    current_iter, feature_maps, std::to_string(next_req_time));
   return;

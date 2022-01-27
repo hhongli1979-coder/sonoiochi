@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -80,6 +80,9 @@ class AscendDeviceContext : public DeviceContext {
   // Relevant function to allocate and free device memory.
   bool AllocateMemory(DeviceAddress *const &address, size_t size) const override;
   void FreeMemory(DeviceAddress *const &address) const override;
+  // Relevant function to allocate and free device memory of raw ptr.
+  void *AllocateMemory(size_t size) const override;
+  void FreeMemory(void *const ptr) const override;
 
   // Allocate continuous device memory end to end into 'addr_list'.
   // Communication operators may need continuous memory for input and output
@@ -105,6 +108,8 @@ class AscendDeviceContext : public DeviceContext {
                     const std::vector<AddressPtr> &workspace, const std::vector<AddressPtr> &outputs,
                     bool is_dynamic_shape = false) const override;
 
+  bool LaunchCustomFunc(const AnfNodePtr &kernel) const override;
+
   // Synchronize stream, device such as GPU and Ascend need stream to launch kernel asynchronously,
   // using 'SyncStream' to block thread and wait for completing all tasks in stream.
   // Devices that do not need stream could ignore the implementation of this function.
@@ -124,7 +129,7 @@ class AscendDeviceContext : public DeviceContext {
   bool IsLoopCountSink(const KernelGraphPtr &graph) const override;
 
   // set rt_context_ to this thread to control device
-  bool BindDeviceToCurrentThread() const;
+  void BindDeviceToCurrentThread() const;
 
  private:
   // Graph loader interface
@@ -132,6 +137,14 @@ class AscendDeviceContext : public DeviceContext {
   void AssignInputMemory(const NotNull<KernelGraphPtr> &graph, NotNull<std::set<KernelGraphPtr> *> memo) const;
   void LoadModel(const NotNull<KernelGraphPtr> &root_graph) const;
   void UpdateExecOrder(const KernelGraphPtr &graph) const;
+  static bool IsGraphMode();
+  bool PySyncRuning() const;
+  bool MemoryCopyAsync(const CNodePtr &node, const vector<AddressPtr> &inputs, const vector<AddressPtr> &outputs) const;
+  void GenKernelEvents(const NotNull<KernelGraphPtr> &root_graph) const;
+  void InsertEventBeforeRunTask(const KernelGraphPtr &graph) const;
+
+  void ReportErrorMessage() const;
+  void ReportWarningMessage() const;
 
   // Kernel Runtime  --- only for task sink
   AscendKernelRuntime *runtime_instance_{nullptr};
@@ -150,6 +163,22 @@ class AscendDeviceContext : public DeviceContext {
   mutable std::set<KernelGraphPtr> memo_;
   // Using node to get it's atomics
   mutable std::map<CNodePtr, std::vector<CNodePtr>> node_atomics_;
+  // Persistent cache for single op execution.
+  // node_atomics_ will be cleaned up in CompileGraph.
+  mutable std::map<CNodePtr, std::vector<CNodePtr>> node_atomics_persistent_cache_;
+  mutable std::set<CNodePtr> nop_op_to_memcpy_;
+  // Event for multi-stream
+  mutable std::map<uint32_t, std::shared_ptr<DeviceEvent>> graph_event_;
+  // Some NOP nodes have be hide in execution order, it doesn't have output device address, this function creates
+  // output device address for these nodes, and the output device address is the same with input device address.
+  void AssignOutputNopNodeDeviceAddress(const KernelGraphPtr &graph) const;
+  bool LaunchAtomicClean(const CNodePtr &node, const std::vector<AddressPtr> &workspace,
+                         const std::vector<AddressPtr> &outputs) const;
+  void *compute_stream_;
+  void *communication_stream_;
+  void *GetKernelStream(const CNodePtr &node) const;
+  bool GetKernelRealInputs(const CNodePtr &kernel, const vector<AddressPtr> &inputs,
+                           std::vector<AddressPtr> *real_inputs) const;
 };
 }  // namespace ascend
 }  // namespace device

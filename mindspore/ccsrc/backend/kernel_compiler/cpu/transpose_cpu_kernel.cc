@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -31,7 +31,7 @@ constexpr size_t kTransposeOutputsNum = 1;
 constexpr size_t kMaxTransposeSerialSize = 50331648;
 }  // namespace
 
-void TransposeCPUFwdKernel::InitKernel(const CNodePtr &kernel_node) {
+void TransposeFwdCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
   kernel_name_ = AnfAlgo::GetCNodeName(kernel_node);
   input_shape_ = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
@@ -40,8 +40,8 @@ void TransposeCPUFwdKernel::InitKernel(const CNodePtr &kernel_node) {
   axes_ = {tmp.begin(), tmp.end()};
   dtype_ = AnfAlgo::GetInputDeviceDataType(kernel_node, 0);
   if (axes_.size() > MAX_TRANSPOSE_DIM_SIZE) {
-    MS_LOG(EXCEPTION) << "Transpose support max dimension is " << MAX_TRANSPOSE_DIM_SIZE << "D, but got "
-                      << axes_.size() << "D.";
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the max dimension of input is " << MAX_TRANSPOSE_DIM_SIZE
+                      << "D, but got " << axes_.size() << "D.";
   }
 
   for (size_t i = 0; i < axes_.size(); ++i) {
@@ -56,35 +56,37 @@ void TransposeCPUFwdKernel::InitKernel(const CNodePtr &kernel_node) {
     transpose_param_.strides_[i] = SizeToInt(input_shape_[i + 1]) * transpose_param_.strides_[i + 1];
     transpose_param_.out_strides_[i] = SizeToInt(output_shape_[i + 1]) * transpose_param_.out_strides_[i + 1];
   }
-  launch_map_[kNumberTypeInt8] = &TransposeCPUFwdKernel::LaunchKernel<int8_t>;
-  launch_map_[kNumberTypeInt16] = &TransposeCPUFwdKernel::LaunchKernel<int16_t>;
-  launch_map_[kNumberTypeInt32] = &TransposeCPUFwdKernel::LaunchKernel<int>;
-  launch_map_[kNumberTypeInt64] = &TransposeCPUFwdKernel::LaunchKernel<int64_t>;
-  launch_map_[kNumberTypeUInt8] = &TransposeCPUFwdKernel::LaunchKernel<uint8_t>;
-  launch_map_[kNumberTypeUInt16] = &TransposeCPUFwdKernel::LaunchKernel<uint16_t>;
-  launch_map_[kNumberTypeUInt32] = &TransposeCPUFwdKernel::LaunchKernel<uint32_t>;
-  launch_map_[kNumberTypeUInt64] = &TransposeCPUFwdKernel::LaunchKernel<uint64_t>;
-  launch_map_[kNumberTypeFloat32] = &TransposeCPUFwdKernel::LaunchKernel<float>;
-  launch_map_[kNumberTypeBool] = &TransposeCPUFwdKernel::LaunchKernel<bool>;
+  launch_map_[kNumberTypeInt8] = &TransposeFwdCpuKernelMod::LaunchKernel<int8_t>;
+  launch_map_[kNumberTypeInt16] = &TransposeFwdCpuKernelMod::LaunchKernel<int16_t>;
+  launch_map_[kNumberTypeInt32] = &TransposeFwdCpuKernelMod::LaunchKernel<int>;
+  launch_map_[kNumberTypeInt64] = &TransposeFwdCpuKernelMod::LaunchKernel<int64_t>;
+  launch_map_[kNumberTypeUInt8] = &TransposeFwdCpuKernelMod::LaunchKernel<uint8_t>;
+  launch_map_[kNumberTypeUInt16] = &TransposeFwdCpuKernelMod::LaunchKernel<uint16_t>;
+  launch_map_[kNumberTypeUInt32] = &TransposeFwdCpuKernelMod::LaunchKernel<uint32_t>;
+  launch_map_[kNumberTypeUInt64] = &TransposeFwdCpuKernelMod::LaunchKernel<uint64_t>;
+  launch_map_[kNumberTypeFloat32] = &TransposeFwdCpuKernelMod::LaunchKernel<float>;
+  launch_map_[kNumberTypeFloat64] = &TransposeFwdCpuKernelMod::LaunchKernel<double>;
+  launch_map_[kNumberTypeBool] = &TransposeFwdCpuKernelMod::LaunchKernel<bool>;
 
   auto iter = launch_map_.find(dtype_);
   if (iter != launch_map_.end()) {
     launch_func_ = iter->second;
   } else {
-    MS_LOG(EXCEPTION) << "Unsupported input data type: " << dtype_;
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the dtype of input should be bool, int, float or uint, but got "
+                      << TypeIdToType(dtype_)->ToString();
   }
 }
 
-bool TransposeCPUFwdKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
-                                   const std::vector<kernel::AddressPtr> &,
-                                   const std::vector<kernel::AddressPtr> &outputs) {
+bool TransposeFwdCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs,
+                                      const std::vector<kernel::AddressPtr> &,
+                                      const std::vector<kernel::AddressPtr> &outputs) {
   launch_func_(this, inputs, outputs);
   return true;
 }
 
 template <typename T>
-void TransposeCPUFwdKernel::LaunchKernel(const std::vector<AddressPtr> &inputs,
-                                         const std::vector<AddressPtr> &outputs) {
+void TransposeFwdCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs,
+                                            const std::vector<AddressPtr> &outputs) {
   const auto *input_addr = reinterpret_cast<T *>(inputs[0]->addr);
   auto *output_addr = reinterpret_cast<T *>(outputs[0]->addr);
   transpose_param_.data_num_ = SizeToInt(inputs[0]->size / sizeof(T));
@@ -116,25 +118,22 @@ void TransposeCPUFwdKernel::LaunchKernel(const std::vector<AddressPtr> &inputs,
     res = DoTransposeUInt64(input_addr, output_addr, output_shape, &transpose_param_);
   } else if constexpr (std::is_same_v<T, float>) {
     res = DoTransposeFp32(input_addr, output_addr, output_shape, &transpose_param_);
+  } else if constexpr (std::is_same_v<T, double>) {
+    res = DoTransposeFloat64(input_addr, output_addr, output_shape, &transpose_param_);
   } else if constexpr (std::is_same_v<T, bool>) {
     res = DoTransposeBool(input_addr, output_addr, output_shape, &transpose_param_);
   } else {
-    MS_LOG(EXCEPTION) << "Transpose not support the type: " << typeid(T).name();
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the dtype of input should be bool, int, float or uint, but got "
+                      << typeid(T).name();
   }
   if (res != static_cast<int>(NNACL_OK)) {
-    MS_LOG(EXCEPTION) << "Transpose run failed.";
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', run failed, error no: " << res;
   }
 }
 
 template <typename T>
-void TransposeCPUFwdKernel::ParallelRun(const T *input_addr, T *output_addr, const int *output_shape, size_t count) {
-  auto max_thread_num = common::ThreadPool::GetInstance().GetSyncRunThreadNum();
-  const float block_size = 128.0;
-  const size_t thread_num =
-    count < block_size * max_thread_num ? FloatToSize(std::ceil(count / block_size)) : max_thread_num;
-  std::vector<common::Task> tasks;
+void TransposeFwdCpuKernelMod::ParallelRun(const T *input_addr, T *output_addr, const int *output_shape, size_t count) {
   std::function<void(const T *, T *, const int *, TransposeParameter *, int, int)> TransposeDims;
-
   if constexpr (std::is_same_v<T, int8_t>) {
     TransposeDims = &TransposeDimsInt8;
   } else if constexpr (std::is_same_v<T, int16_t>) {
@@ -153,17 +152,19 @@ void TransposeCPUFwdKernel::ParallelRun(const T *input_addr, T *output_addr, con
     TransposeDims = &TransposeDimsUInt64;
   } else if constexpr (std::is_same_v<T, float>) {
     TransposeDims = &TransposeDimsFp32;
+  } else if constexpr (std::is_same_v<T, double>) {
+    TransposeDims = &TransposeDimsFloat64;
   } else if constexpr (std::is_same_v<T, bool>) {
     TransposeDims = &TransposeDimsBool;
   }
-  for (int task_id = 0; task_id < SizeToInt(thread_num); ++task_id) {
-    auto task = [this, &TransposeDims, &input_addr, &output_addr, &output_shape, task_id, thread_num]() {
-      TransposeDims(input_addr, output_addr, output_shape, &transpose_param_, task_id, SizeToInt(thread_num));
-      return common::SUCCESS;
-    };
-    (void)tasks.emplace_back(task);
-  }
-  (void)common::ThreadPool::GetInstance().SyncRun(tasks);
+  auto thread_pool = GetActorMgrInnerThreadPool();
+  size_t thread_num = thread_pool->GetKernelThreadNum();
+  auto task = [this, &TransposeDims, input_addr, output_addr, output_shape, thread_num](size_t start, size_t end) {
+    for (size_t idx = start; idx < end; idx++) {
+      TransposeDims(input_addr, output_addr, output_shape, &transpose_param_, SizeToInt(idx), SizeToInt(thread_num));
+    }
+  };
+  ParallelLaunchAutoSearch(task, thread_num, this, &parallel_search_info_);
 }
 }  // namespace kernel
 }  // namespace mindspore

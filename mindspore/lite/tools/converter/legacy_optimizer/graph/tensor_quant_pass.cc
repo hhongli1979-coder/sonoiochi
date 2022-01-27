@@ -42,7 +42,7 @@ bool TensorNeedQuant(const std::unique_ptr<TensorT> &tensor) {
 }
 
 namespace {
-#define kHalfUInt 128
+constexpr int kHalfUInt = 128;
 }  // namespace
 
 STATUS ComputeDataToInt8(const std::unique_ptr<TensorT> &tensor) {
@@ -199,7 +199,7 @@ STATUS TensorQuantPass::Run(schema::MetaGraphT *graph) {
         return RET_ERROR;
       }
       int bit_num = tensor->quantParams.front()->numBits;
-      if (DoBitPack(bit_num, tensor.get()) != RET_OK) {
+      if (quant::DoBitPack(bit_num, tensor.get()) != RET_OK) {
         MS_LOG(ERROR) << "bit pack failed.";
         return RET_ERROR;
       }
@@ -212,7 +212,7 @@ STATUS TensorQuantPass::Run(schema::MetaGraphT *graph) {
         quantParam->dstDtype == TypeId::kNumberTypeFloat32 || quantParam->dstDtype == TypeId::kNumberTypeFloat) {
       status = ComputeDataToInt8(tensor);
       int bit_num = tensor->quantParams.front()->numBits;
-      if (DoBitPack(bit_num, tensor.get()) != RET_OK) {
+      if (quant::DoBitPack(bit_num, tensor.get()) != RET_OK) {
         MS_LOG(ERROR) << "bit pack failed.";
         return RET_ERROR;
       }

@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -15,7 +15,6 @@
  */
 
 #include "backend/kernel_compiler/cpu/mkldnn/assignadd_cpu_kernel.h"
-#include "backend/kernel_compiler/cpu/mkldnn/mkl_kernel_engine.h"
 #include "runtime/device/cpu/cpu_device_address.h"
 #include "utils/ms_utils.h"
 
@@ -26,7 +25,7 @@ constexpr size_t kAssignAddInputsNum = 2;
 constexpr size_t kAssignAddOutputsNum = 1;
 }  // namespace
 
-void AssignAddCPUKernel::InitKernel(const CNodePtr &kernel_node) {
+void AssignAddCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
   kernel_name_ = AnfAlgo::GetCNodeName(kernel_node);
   std::vector<size_t> src0_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
@@ -46,16 +45,17 @@ void AssignAddCPUKernel::InitKernel(const CNodePtr &kernel_node) {
   }
   dnnl::memory::desc src0_desc = GetDefaultMemDesc(src0_shape);
   dnnl::memory::desc src1_desc = GetDefaultMemDesc(src1_shape);
-  dnnl::binary::desc desc = dnnl::binary::desc(dnnl::algorithm::binary_add, src0_desc, src1_desc, src0_desc);
-  auto prim_desc = dnnl::binary::primitive_desc(desc, MKLKernelEngine::Get().engine());
-  primitive_ = std::make_shared<dnnl::binary>(prim_desc);
+  auto desc = CreateDesc<dnnl::binary::desc>(dnnl::algorithm::binary_add, src0_desc, src1_desc, src0_desc);
+  auto prim_desc = CreateDesc<dnnl::binary::primitive_desc>(desc, engine_);
+  primitive_ = CreatePrimitive<dnnl::binary>(prim_desc);
   AddArgument(DNNL_ARG_SRC_0, src0_desc);
   AddArgument(DNNL_ARG_SRC_1, src1_desc);
   AddArgument(DNNL_ARG_DST, src0_desc);
 }
 
-bool AssignAddCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &,
-                                const std::vector<kernel::AddressPtr> &outputs) {
+bool AssignAddCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs,
+                                   const std::vector<kernel::AddressPtr> &,
+                                   const std::vector<kernel::AddressPtr> &outputs) {
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kAssignAddInputsNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kAssignAddOutputsNum, kernel_name_);
   SetArgumentHandle(DNNL_ARG_SRC_0, inputs[0]->addr);

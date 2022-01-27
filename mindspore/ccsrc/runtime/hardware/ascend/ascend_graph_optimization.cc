@@ -16,9 +16,10 @@
 
 #include "runtime/hardware/ascend/ascend_graph_optimization.h"
 #include <set>
+#include <string>
 #include "backend/optimizer/common/common_backend_optimization.h"
 #include "backend/optimizer/ascend/ascend_backend_optimization.h"
-#include "backend/optimizer/graph_kernel/graph_kernel_optimization.h"
+#include "backend/optimizer/graph_kernel/adapter/graph_kernel_optimization.h"
 #include "backend/session/ascend_auto_monad.h"
 #include "utils/context/graph_kernel_flags.h"
 #include "runtime/device/ascend/kernel_select_ascend.h"
@@ -33,6 +34,12 @@ namespace mindspore {
 namespace device {
 namespace ascend {
 using AscendAutoMonad = mindspore::session::AscendAutoMonad;
+
+void AscendGraphOptimization::Reset() {
+  MS_LOG(INFO) << "Clear Ascend Graph Optimization Resource.";
+  memo_.clear();
+  graph_manager_->Clear();
+}
 
 void AscendGraphOptimization::OptimizeGraph(const KernelGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(graph);
@@ -51,17 +58,39 @@ void AscendGraphOptimization::OptimizeGraph(const KernelGraphPtr &graph) {
   OptimizeGraphWithDeviceInfo(graph);
   OptimizeExecutionOrder(graph);
   PostOptimization(graph);
+  // must clear memo_ which holds kernelgraph after using AscendGraphOptimization class.
+  memo_.clear();
+  // clear and reset graph_manager_ after optimization
+  graph_manager_ = MakeManager();
   MS_LOG(INFO) << "Status record: end optimize graph. graph id: " << graph->graph_id();
+}
+
+void AscendGraphOptimization::OptimizeSingleOpGraph(const KernelGraphPtr &graph) {
+  MS_EXCEPTION_IF_NULL(graph);
+  opt::RunOpAscendBackendIRFusionOptimization(graph);
+  SelectKernel(graph);
+  opt::RunOpAscendBackendOptimization(graph);
+
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  // Cannot Hide nop node in PyNative mode.
+  // If there is more than one node in the graph,
+  // and one of the nodes is a nop node, the node will be hidden.
+  // The DAG of Actors will be invalid(lack an input edge).
 }
 
 void AscendGraphOptimization::OptimizeGraphWithoutDeviceInfo(const KernelGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(graph);
-  HandleControlFlow(NOT_NULL(graph));
+  CheckControlFlowDynamicShape(graph);
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  if (context_ptr->get_param<bool>(MS_CTX_IS_MULTI_GRAPH_SINK)) {
+    HandleControlFlow(NOT_NULL(graph));
+  }
 
   // add all graphs to manager first, so that don't have to make new manager in following passes.
-  auto manager = Manage(graph, true);
   memo_.clear();
-  AddGraphToManager(NOT_NULL(graph), NOT_NULL(manager));
+  AddGraphToManager(NOT_NULL(graph), NOT_NULL(graph_manager_));
 
   memo_.clear();
   IRFusionOptimization(graph);
@@ -71,12 +100,16 @@ void AscendGraphOptimization::OptimizeGraphWithDeviceInfo(const KernelGraphPtr &
   MS_EXCEPTION_IF_NULL(graph);
   memo_.clear();
   HardWareOptimization(graph);
+  // copy child graph ref output map to father graph ref output map
+  memo_.clear();
+  UpdateRefOutputMap(graph);
   AnfAlgo::InsertMakeTupleForOutput(NOT_NULL(graph));
 }
 
 void AscendGraphOptimization::OptimizeExecutionOrder(const KernelGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(graph);
   MS_LOG(INFO) << "Status record: start optimize execution order. graph id: " << graph->graph_id();
+  PROF_START(optimize_execution_order);
   // root root_graph validate,include generate execute order and so on
   RootGraphExecutorValidate(NOT_NULL(graph));
 
@@ -89,16 +122,14 @@ void AscendGraphOptimization::OptimizeExecutionOrder(const KernelGraphPtr &graph
   }
 #endif
 
-  opt::HideNopNode(graph.get());
+  // TODO(sida): do not hide nop op in kernel_by_kernel mode
+  if (graph->is_executing_sink()) {
+    opt::HideNopNode(graph.get());
+  }
 
   auto execution_order = graph->execution_order();
   AnfAlgo::ReorderExecList(NOT_NULL(&execution_order));
   graph->set_execution_order(execution_order);
-
-#ifndef ENABLE_SECURITY
-  // insert profiling point
-  device::KernelAdjust::GetInstance().Profiling(NOT_NULL(graph.get()));
-#endif
 
   device::KernelAdjust::GetInstance().InsertOverflowCheckOperations(NOT_NULL(graph));
 
@@ -107,15 +138,12 @@ void AscendGraphOptimization::OptimizeExecutionOrder(const KernelGraphPtr &graph
     DumpIR("after_adjust_kernel.ir", graph);
   }
 #endif
+  PROF_END(optimize_execution_order);
   MS_LOG(INFO) << "Status record: end optimize execution order. graph id: " << graph->graph_id();
 }
 
 void AscendGraphOptimization::PostOptimization(const KernelGraphPtr &graph) {
   MS_LOG(INFO) << "Status record: start post optimization. graph id: " << graph->graph_id();
-  // copy child graph ref output map to father graph ref output map
-  memo_.clear();
-  UpdateRefOutputMap(graph);
-  graph->SetInputNodes();
   graph->SetOptimizerFlag();
   MS_LOG(INFO) << "Status record: end post optimization. graph id: " << graph->graph_id();
 }
@@ -141,15 +169,15 @@ void AscendGraphOptimization::HardWareOptimization(const KernelGraphPtr &graph) 
 }
 
 void AscendGraphOptimization::AddGraphToManager(const NotNull<KernelGraphPtr> graph,
-                                                NotNull<FuncGraphManagerPtr> manager) {
+                                                NotNull<FuncGraphManagerPtr> manager, bool is_root) {
   if (memo_.find(graph) != memo_.end()) {
     return;
   }
   memo_.insert(graph.get());
-  manager->AddFuncGraph(graph.get(), false);
+  manager->AddFuncGraph(graph.get(), is_root);
 
   for (auto &child_graph : graph->child_graph_order()) {
-    AddGraphToManager(NOT_NULL(child_graph.lock()), manager);
+    AddGraphToManager(NOT_NULL(child_graph.lock()), manager, false);
   }
 }
 
@@ -179,8 +207,10 @@ void AscendGraphOptimization::IRFusionOptimization(const KernelGraphPtr &graph) 
 
 void AscendGraphOptimization::HandleControlFlow(const NotNull<KernelGraphPtr> graph) {
   MS_LOG(INFO) << "Status record: start handle control flow. graph id: " << graph->graph_id();
+  PROF_START(handle_control_flow);
   AscendAutoMonad auto_monad(graph);
   auto_monad.Run();
+  PROF_END(handle_control_flow);
   MS_LOG(INFO) << "Status record: end handle control flow. graph id: " << graph->graph_id();
 }
 
@@ -218,6 +248,7 @@ void AscendGraphOptimization::RecurseSelectKernelInfo(const KernelGraphPtr &grap
 
 void AscendGraphOptimization::SelectKernel(const KernelGraphPtr &graph) {
   MS_LOG(INFO) << "Status record: start select kernel info. graph id: " << graph->graph_id();
+  PROF_START(select_kernel);
   raise_precision_count_ = 0;
   reduce_precision_count_ = 0;
   memo_.clear();
@@ -234,6 +265,7 @@ void AscendGraphOptimization::SelectKernel(const KernelGraphPtr &graph) {
                       << " node/nodes used reduce precision to selected the kernel!";
     }
   }
+  PROF_END(select_kernel);
   MS_LOG(INFO) << "Status record: end select kernel info. graph id: " << graph->graph_id();
 }
 
@@ -252,8 +284,8 @@ void AscendGraphOptimization::UpdateRefOutputMap(const KernelGraphPtr &graph) {
     auto child_ref_map = child_graph_ptr->GetRefMap();
     for (auto &item : child_ref_map) {
       if (graph->IsInRefOutputMap(item.first)) {
-        MS_LOG(WARNING) << "The ref pair <" << item.first.first->DebugString() << ", " << item.first.second
-                        << "> is already in " << graph->ToString();
+        MS_LOG(DEBUG) << "The ref pair <" << item.first.first->DebugString() << ", " << item.first.second
+                      << "> is already in " << graph->ToString();
         continue;
       }
       graph->AddRefCorrespondPairs(item.first, item.second);
@@ -264,8 +296,10 @@ void AscendGraphOptimization::UpdateRefOutputMap(const KernelGraphPtr &graph) {
 void AscendGraphOptimization::UnifyMindIR(const KernelGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(graph);
   MS_LOG(INFO) << "Status record: start unify mindir. graph id: " << graph->graph_id();
+  PROF_START(unify_mindir);
   opt::CommonUnifyMindIR(graph);
   opt::AscendUnifyMindIR(graph);
+  PROF_END(unify_mindir);
   MS_LOG(INFO) << "Status record: end unify mindir. graph id: " << graph->graph_id();
 }
 
@@ -283,6 +317,41 @@ void AscendGraphOptimization::SetOperatorInfo(const std::vector<CNodePtr> &nodes
   }
 }
 
+void AscendGraphOptimization::GetAllGraphs(const KernelGraphPtr &root_graph) {
+  if (memo_.find(root_graph) != memo_.end()) {
+    return;
+  }
+  memo_.insert(root_graph);
+  auto node_list = TopoSort(root_graph->get_return());
+  for (auto node : node_list) {
+    if (!IsValueNode<FuncGraph>(node)) {
+      continue;
+    }
+    auto child_graph = GetValueNode<FuncGraphPtr>(node);
+    MS_EXCEPTION_IF_NULL(child_graph);
+    auto child_kernel_graph = child_graph->cast<KernelGraphPtr>();
+    MS_EXCEPT_CHECK_NULL(child_kernel_graph);
+    GetAllGraphs(child_kernel_graph);
+  }
+}
+
+void AscendGraphOptimization::CheckControlFlowDynamicShape(const KernelGraphPtr &root_graph) {
+  MS_EXCEPT_CHECK_NULL(root_graph);
+  memo_.clear();
+  GetAllGraphs(root_graph);
+  if (memo_.size() <= 1) {
+    memo_.clear();
+    return;
+  }
+
+  for (auto &graph : memo_) {
+    if (graph->is_dynamic_shape()) {
+      MS_LOG(EXCEPTION) << "Dynamic shape is not supported with control flow(loop control statements and conditions "
+                           "control statements).";
+    }
+  }
+  memo_.clear();
+}
 }  // namespace ascend
 }  // namespace device
 }  // namespace mindspore

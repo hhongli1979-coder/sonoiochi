@@ -154,8 +154,9 @@ int NetTrain::ReadInputFile(std::vector<mindspore::tensor::MSTensor *> *ms_input
       auto tensor_data_size = cur_tensor->Size();
       if (size != tensor_data_size) {
         std::cerr << "Input binary file size error, required: " << tensor_data_size << ", in fact: " << size
-                  << std::endl;
-        MS_LOG(ERROR) << "Input binary file size error, required: " << tensor_data_size << ", in fact: " << size;
+                  << " ,file_name: " << file_name.c_str() << std::endl;
+        MS_LOG(ERROR) << "Input binary file size error, required: " << tensor_data_size << ", in fact: " << size
+                      << " ,file_name: " << file_name.c_str();
         delete bin_buf;
         return RET_ERROR;
       }
@@ -270,7 +271,7 @@ int NetTrain::MarkPerformance(const std::unique_ptr<session::LiteSession> &sessi
   }
 
   if (flags_->epochs_ > 0) {
-    time_avg /= flags_->epochs_;
+    time_avg /= static_cast<size_t>(flags_->epochs_);
     MS_LOG(INFO) << "Model = " << flags_->model_file_.substr(flags_->model_file_.find_last_of(DELIM_SLASH) + 1).c_str()
                  << ", NumThreads = " << flags_->num_threads_ << ", MinRunTime = " << time_min / 1000.0f
                  << ", MaxRuntime = " << time_max / 1000.0f << ", AvgRunTime = " << time_avg / 1000.0f;
@@ -344,13 +345,11 @@ std::unique_ptr<session::LiteSession> NetTrain::CreateAndRunNetworkForTrain(cons
       session::TrainSession::CreateTransferSession(bb_filename, filename, &context, true, &train_cfg));
     if (session == nullptr) {
       MS_LOG(ERROR) << "RunNetTrain CreateTranferSession failed while running " << model_name.c_str();
-      std::cout << "RunNetTrain CreateTranferSession failed while running " << model_name.c_str() << std::endl;
       return nullptr;
     }
   } else {
     MS_LOG(INFO) << "CreateTrainSession from model file" << filename.c_str();
-    std::cout << "CreateTrainSession from model file " << filename.c_str() << std::endl;
-    std::cout << "Is raw mix precision model: " << train_cfg.mix_precision_cfg_.is_raw_mix_precision_ << std::endl;
+    std::cout << "CreateTrainSession from model file" << filename.c_str() << std::endl;
     session = std::unique_ptr<session::LiteSession>(
       session::TrainSession::CreateTrainSession(filename, &context, true, &train_cfg));
     if (session == nullptr) {
@@ -422,12 +421,11 @@ int NetTrain::CreateAndRunNetwork(const std::string &filename, const std::string
     }
     if (!(flags_->loss_name_.empty())) train_cfg.loss_name_.emplace_back(flags_->loss_name_);
   }
-  train_cfg.mix_precision_cfg_.is_raw_mix_precision_ = flags_->is_raw_mix_precision_;
   std::unique_ptr<session::LiteSession> session;
   if (train_session) {
     session = CreateAndRunNetworkForTrain(filename, bb_filename, context, train_cfg, epochs);
     if (session == nullptr) {
-      MS_LOG(ERROR) << "CreateAndRunNetworkForInference failed.";
+      MS_LOG(ERROR) << "CreateAndRunNetworkForTrain failed.";
       return RET_ERROR;
     }
   } else {
@@ -483,7 +481,8 @@ int NetTrain::CreateAndRunNetwork(const std::string &filename, const std::string
 }
 
 int NetTrain::RunNetTrain() {
-  bool isTrain = (flags_->model_file_.find("train") != std::string::npos) || !flags_->bb_model_file_.empty();
+  auto file_name = flags_->model_file_.substr(flags_->model_file_.find_last_of(DELIM_SLASH) + 1);
+  bool isTrain = (file_name.find("train") != std::string::npos) || !flags_->bb_model_file_.empty();
   auto status = CreateAndRunNetwork(flags_->model_file_, flags_->bb_model_file_, isTrain, flags_->epochs_);
   if (status != RET_OK) {
     MS_LOG(ERROR) << "CreateAndRunNetwork failed for model " << flags_->model_file_ << ". Status is " << status;
@@ -583,9 +582,12 @@ void NetTrain::CheckSum(mindspore::tensor::MSTensor *tensor, std::string node_ty
     case kNumberTypeFloat32:
       TensorNan(reinterpret_cast<float *>(data), tensor_size);
       std::cout << TensorSum<float>(data, tensor_size) << std::endl;
-      std::cout << "data: " << static_cast<float>(fdata[0]) << ", " << static_cast<float>(fdata[1]) << ", "
-                << static_cast<float>(fdata[2]) << ", " << static_cast<float>(fdata[3]) << ", "
-                << static_cast<float>(fdata[4]) << std::endl;
+      std::cout << "tensor name: " << tensor->tensor_name() << std::endl;
+      std::cout << "data: ";
+      for (int i = 0; i <= kPrintOffset && i < tensor_size; i++) {
+        std::cout << static_cast<float>(fdata[i]) << ", ";
+      }
+      std::cout << std::endl;
       break;
     case kNumberTypeInt32:
       std::cout << TensorSum<int>(data, tensor_size) << std::endl;
@@ -593,6 +595,7 @@ void NetTrain::CheckSum(mindspore::tensor::MSTensor *tensor, std::string node_ty
 #ifdef ENABLE_FP16
     case kNumberTypeFloat16:
       std::cout << TensorSum<float16_t>(data, tensor_size) << std::endl;
+      TensorNan(reinterpret_cast<float16_t *>(data), tensor_size);
       break;
 #endif
     default:

@@ -16,9 +16,12 @@
 
 #include "minddata/dataset/engine/ir/datasetops/zip_node.h"
 
+#include <algorithm>
+
 #include "minddata/dataset/engine/datasetops/zip_op.h"
 #include "minddata/dataset/engine/opt/pass.h"
 #include "minddata/dataset/util/status.h"
+
 namespace mindspore {
 namespace dataset {
 
@@ -41,14 +44,12 @@ Status ZipNode::ValidateParams() {
   RETURN_IF_NOT_OK(DatasetNode::ValidateParams());
   if (children_.size() < kMinChildrenSize) {
     std::string err_msg = "ZipNode: input datasets are not specified.";
-    MS_LOG(ERROR) << err_msg;
-    RETURN_STATUS_SYNTAX_ERROR(err_msg);
+    LOG_AND_RETURN_STATUS_SYNTAX_ERROR(err_msg);
   }
 
   if (find(children_.begin(), children_.end(), nullptr) != children_.end()) {
     std::string err_msg = "ZipNode: input datasets should not be null.";
-    MS_LOG(ERROR) << err_msg;
-    RETURN_STATUS_SYNTAX_ERROR(err_msg);
+    LOG_AND_RETURN_STATUS_SYNTAX_ERROR(err_msg);
   }
   return Status::OK();
 }

@@ -55,7 +55,7 @@
 #include "ops/grad/max_pool_grad.h"
 #include "ops/gelu.h"
 #include "ops/leaky_relu.h"
-#include "ops/mat_mul.h"
+#include "ops/fusion/mat_mul_fusion.h"
 #include "ops/reduce_all.h"
 #include "ops/reduce_asum.h"
 #include "ops/reduce_max.h"
@@ -72,8 +72,10 @@
 #include "ops/sigmoid.h"
 #include "ops/stack.h"
 #include "ops/tanh.h"
+#include "ops/softplus.h"
 #include "ops/sparse_softmax_cross_entropy_with_logits.h"
 #include "ops/grad/resize_grad.h"
+#include "ops/random_standard_normal.h"
 #include "tools/converter/parser/parser_utils.h"
 #include "nnacl/op_base.h"
 using mindspore::ops::kNameAdd;
@@ -102,6 +104,7 @@ using mindspore::ops::kNamePartial;
 using mindspore::ops::kNamePartialFusion;
 using mindspore::ops::kNamePow;
 using mindspore::ops::kNamePReLU;
+using mindspore::ops::kNameRandomStandardNormal;
 using mindspore::ops::kNameReduceAll;
 using mindspore::ops::kNameReduceASum;
 using mindspore::ops::kNameReduceMax;
@@ -116,6 +119,7 @@ using mindspore::ops::kNameResizeBilinear;
 using mindspore::ops::kNameResizeNearestNeighbor;
 using mindspore::ops::kNameScale;
 using mindspore::ops::kNameSigmoid;
+using mindspore::ops::kNameSoftplus;
 using mindspore::ops::kNameSparseSoftmaxCrossEntropyWithLogits;
 using mindspore::ops::kNameSub;
 using mindspore::ops::kNameTanh;
@@ -128,6 +132,7 @@ namespace {
 constexpr auto kNameArgMaxWithValue = "ArgMaxWithValue";
 constexpr auto kNameArgMinWithValue = "ArgMinWithValue";
 constexpr auto kNameBatchMatMul = "BatchMatMul";
+constexpr auto kNameMatMul = "MatMul";
 constexpr auto kNameFusedBatchNormEx = "FusedBatchNormEx";
 constexpr auto kNameFusedBatchNormGradEx = "FusedBatchNormGradEx";
 constexpr auto kNameFusedBatchNormGradCPU = "FusedBatchNormGradCPU";
@@ -146,6 +151,7 @@ constexpr auto kNameAvgPoolGradCpu = "AvgPoolGradCpu";
 constexpr auto kNameTanhGrad = "TanhGrad";
 constexpr auto kNameResizeBilinearGrad = "ResizeBilinearGrad";
 constexpr auto kNameResizeNearestNeighborGrad = "ResizeNearestNeighborGrad";
+constexpr auto kNameStandardNormal = "StandardNormal";
 constexpr int kNCHW_H = 2;
 constexpr int kNCHW_W = 3;
 
@@ -156,6 +162,7 @@ std::map<std::string, mindspore::ActivationType> activation_map = {{ops::kNameEl
                                                                    {ops::kNameReLU6, mindspore::RELU6},
                                                                    {ops::kNameSigmoid, mindspore::SIGMOID},
                                                                    {ops::kNameTanh, mindspore::TANH},
+                                                                   {ops::kNameSoftplus, mindspore::SOFTPLUS},
                                                                    {kNameHSigmoid, mindspore::HSIGMOID},
                                                                    {kNameHSigmoidGrad, mindspore::HSIGMOID},
                                                                    {kNameHSwish, mindspore::HSWISH},
@@ -179,9 +186,9 @@ int AttrAdjust(const PrimitivePtr &prim, const std::string &name, const std::vec
     return lite::RET_OK;
   }
   auto value_ptr = prim->GetAttr(name);
-  if (utils::isa<ValueSequeuePtr>(value_ptr)) {
-    MS_CHECK_TRUE_MSG(value_ptr->cast<ValueSequeuePtr>()->value().size() > 0, RET_ERROR, "value is empty.");
-    if (value_ptr->cast<ValueSequeuePtr>()->value().front()->type()->number_type() != kNumberTypeInt64) {
+  if (utils::isa<ValueSequencePtr>(value_ptr)) {
+    MS_CHECK_TRUE_MSG(value_ptr->cast<ValueSequencePtr>()->value().size() > 0, RET_ERROR, "value is empty.");
+    if (value_ptr->cast<ValueSequencePtr>()->value().front()->type()->number_type() != kNumberTypeInt64) {
       MS_LOG(ERROR) << "the func is to adjust attr which is array, please check the attr.";
       return lite::RET_ERROR;
     }
@@ -225,6 +232,7 @@ int MoveAttrMapCommon(const CNodePtr &cnode) {
 }
 
 int MoveAttrMapActivation(const CNodePtr &cnode) {
+  MS_ASSERT(cnode != nullptr);
   auto value_node = cnode->input(0)->cast<ValueNodePtr>();
   auto src_prim = GetValueNode<PrimitivePtr>(value_node);
   if (src_prim == nullptr) {
@@ -245,6 +253,7 @@ int MoveAttrMapActivation(const CNodePtr &cnode) {
 }
 
 int MoveAttrMapActivationGrad(const CNodePtr &cnode) {
+  MS_ASSERT(cnode != nullptr);
   auto value_node = cnode->input(0)->cast<ValueNodePtr>();
   auto src_prim = GetValueNode<PrimitivePtr>(value_node);
   if (src_prim == nullptr) {
@@ -607,7 +616,8 @@ REGIST_PRIMITIVE_ADJUST(kNameAvgPool, MoveAttrPool)
 REGIST_PRIMITIVE_ADJUST(kNameAvgPoolGrad, MoveAttrPoolGrad)
 REGIST_PRIMITIVE_ADJUST(kNameAvgPoolGradGpu, MoveAttrPoolGrad)
 REGIST_PRIMITIVE_ADJUST(kNameAvgPoolGradCpu, MoveAttrPoolGrad)
-REGIST_PRIMITIVE_ADJUST(kNameBatchMatMul, MoveAttrMapCommon<ops::MatMul>)
+REGIST_PRIMITIVE_ADJUST(kNameBatchMatMul, MoveAttrMapCommon<ops::MatMulFusion>)
+REGIST_PRIMITIVE_ADJUST(kNameMatMul, MoveAttrMapCommon<ops::MatMulFusion>)
 REGIST_PRIMITIVE_ADJUST(kNameBatchNorm, MoveAttrMapCommon<ops::FusedBatchNorm>)
 REGIST_PRIMITIVE_ADJUST(kNameConv2DBackpropFilter, MoveAttrMapCommon<ops::Conv2DBackpropFilterFusion>)
 REGIST_PRIMITIVE_ADJUST(kNameConv2DBackpropInput, MoveAttrMapCommon<ops::Conv2DBackpropInputFusion>)
@@ -655,6 +665,7 @@ REGIST_PRIMITIVE_ADJUST(kNameScale, MoveAttrMapCommon<ops::ScaleFusion>)
 REGIST_PRIMITIVE_ADJUST(kNameSigmoid, MoveAttrMapActivation)
 REGIST_PRIMITIVE_ADJUST(kNameSigmoidGrad, MoveAttrMapActivationGrad)
 REGIST_PRIMITIVE_ADJUST(kNameSlice, MoveAttrSlice)
+REGIST_PRIMITIVE_ADJUST(kNameStandardNormal, MoveAttrMapCommon<ops::RandomStandardNormal>)
 REGIST_PRIMITIVE_ADJUST(kNameSub, MoveAttrMapCommon<ops::SubFusion>)
 REGIST_PRIMITIVE_ADJUST(kNameTanh, MoveAttrMapActivation)
 REGIST_PRIMITIVE_ADJUST(kNameTile, MoveAttrMapCommon<ops::TileFusion>)
@@ -663,5 +674,6 @@ REGIST_PRIMITIVE_ADJUST(kNameSparseSoftmaxCrossEntropyWithLogits,
                         MoveAttrMapCommon<ops::SparseSoftmaxCrossEntropyWithLogits>)
 REGIST_PRIMITIVE_ADJUST(kNameResizeBilinearGrad, MoveAttrMapResizeGrad)
 REGIST_PRIMITIVE_ADJUST(kNameResizeNearestNeighborGrad, MoveAttrMapResizeGrad)
+REGIST_PRIMITIVE_ADJUST(kNameSoftplus, MoveAttrMapActivation)
 }  // namespace lite
 }  // namespace mindspore

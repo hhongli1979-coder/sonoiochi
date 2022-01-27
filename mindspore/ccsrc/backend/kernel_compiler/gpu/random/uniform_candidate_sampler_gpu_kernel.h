@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -20,6 +20,7 @@
 #include <cmath>
 #include <set>
 #include <vector>
+#include <string>
 #include <random>
 #include <limits>
 #include "backend/kernel_compiler/gpu/gpu_kernel.h"
@@ -29,9 +30,9 @@
 namespace mindspore {
 namespace kernel {
 template <typename T, typename S>
-class UniformCandidateSamplerGpuKernel : public GpuKernel {
+class UniformCandidateSamplerGpuKernelMod : public NativeGpuKernelMod {
  public:
-  UniformCandidateSamplerGpuKernel()
+  UniformCandidateSamplerGpuKernelMod()
       : num_true_(0),
         num_sampled_(0),
         unique_(false),
@@ -39,11 +40,7 @@ class UniformCandidateSamplerGpuKernel : public GpuKernel {
         input_size_(0),
         remove_accidental_hits_(false),
         is_null_input_(false) {}
-  ~UniformCandidateSamplerGpuKernel() override = default;
-
-  const std::vector<size_t> &GetInputSizeList() const override { return input_size_list_; }
-  const std::vector<size_t> &GetOutputSizeList() const override { return output_size_list_; }
-  const std::vector<size_t> &GetWorkspaceSizeList() const override { return workspace_size_list_; }
+  ~UniformCandidateSamplerGpuKernelMod() override = default;
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspaces,
               const std::vector<AddressPtr> &outputs, void *stream_ptr) override {
@@ -85,17 +82,16 @@ class UniformCandidateSamplerGpuKernel : public GpuKernel {
   }
 
   bool Init(const CNodePtr &kernel_node) override {
+    kernel_name_ = AnfAlgo::GetCNodeName(kernel_node);
     MS_EXCEPTION_IF_NULL(kernel_node);
     kernel_node_ = kernel_node;
     size_t input_num = AnfAlgo::GetInputTensorNum(kernel_node);
     if (input_num != 1) {
-      MS_LOG(ERROR) << "Input number is " << input_num << ", but UniformCandidateSampler needs 1 input.";
-      return false;
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of inputs should be 1, but got " << input_num;
     }
     size_t output_num = AnfAlgo::GetOutputTensorNum(kernel_node);
     if (output_num != 3) {
-      MS_LOG(ERROR) << "Output number is " << output_num << ", but UniformCandidateSampler has 3 outputs.";
-      return false;
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of outputs should be 3, but got " << output_num;
     }
     // getting attrs
     num_true_ = GetAttr<int64_t>(kernel_node, "num_true");
@@ -112,15 +108,14 @@ class UniformCandidateSamplerGpuKernel : public GpuKernel {
     }
 
     auto input_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
-    is_null_input_ = CHECK_NULL_INPUT(input_shape);
+    is_null_input_ = CHECK_SHAPE_NULL(input_shape, kernel_name_, "input");
     if (is_null_input_) {
-      MS_LOG(WARNING) << "For 'UniformCandidateSamplerGpuKernel', input is null";
       InitSizeLists();
       return true;
     }
     if (input_shape.size() != 2) {
-      MS_LOG(ERROR) << "Input is " << input_shape.size() << "-D, but UniformCandidateSampler supports only 2-D inputs.";
-      return false;
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the dimension of input should be 2, but got "
+                        << input_shape.size();
     }
     input_size_ = input_shape[0] * input_shape[1];
     if (num_sampled_ + static_cast<int64_t>(input_size_) > range_max_) {
@@ -157,7 +152,7 @@ class UniformCandidateSamplerGpuKernel : public GpuKernel {
     // pick between [0, range_max_-1]
     T range;
     if (range_max_ > static_cast<int64_t>(std::numeric_limits<T>::max())) {
-      MS_LOG(EXCEPTION) << "range_max_ failed to cast";
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', range_max_ failed to cast";
     }
     range = static_cast<T>(range_max_);
     std::uniform_int_distribution<T> distribution(0, range - 1);
@@ -186,7 +181,7 @@ class UniformCandidateSamplerGpuKernel : public GpuKernel {
   S Probability() {
     S range;
     if (range_max_ > static_cast<int64_t>(std::numeric_limits<S>::max())) {
-      MS_LOG(EXCEPTION) << "range_max_ failed to cast";
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', range_max_ failed to cast";
     }
     range = static_cast<S>(range_max_);
     MS_EXCEPTION_IF_ZERO("range", range);
@@ -210,9 +205,7 @@ class UniformCandidateSamplerGpuKernel : public GpuKernel {
   std::set<T> set_input_;
   std::default_random_engine generator_;
   std::vector<T> sampled_candidates_;
-  std::vector<size_t> input_size_list_;
-  std::vector<size_t> output_size_list_;
-  std::vector<size_t> workspace_size_list_;
+
   int64_t init_seed_{0};
   int64_t cur_seed_{0};
 };

@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -22,21 +22,20 @@
 #include <string>
 #include <utility>
 #include <vector>
+
 #include "include/api/status.h"
 #include "include/dataset/constants.h"
 #include "include/dataset/transforms.h"
 
 namespace mindspore {
 namespace dataset {
-
 // Transform operations for performing computer vision.
 namespace vision {
-
 // Forward Declarations
 class RotateOperation;
 
 /// \brief Apply affine transform on the input image.
-class Affine final : public TensorTransform {
+class MS_API Affine final : public TensorTransform {
  public:
   /// \brief Constructor.
   /// \param[in] degrees The degrees to rotate the image.
@@ -56,7 +55,7 @@ class Affine final : public TensorTransform {
   /// \code
   ///     /* Define operations */
   ///     auto decode_op = vision::Decode();
-  ///     auto affine_op = vision::Affine({30, 60}, {0.0, 0.0}, 0.8);
+  ///     auto affine_op = vision::Affine(30, {0.0, 0.0}, 0.8);
   ///
   ///     /* dataset is an instance of Dataset object */
   ///     dataset = dataset->Map({decode_op, affine_op},  // operations
@@ -80,7 +79,7 @@ class Affine final : public TensorTransform {
 };
 
 /// \brief Crop the input image at the center to the given size.
-class CenterCrop final : public TensorTransform {
+class MS_API CenterCrop final : public TensorTransform {
  public:
   /// \brief Constructor.
   /// \param[in] size A vector representing the output size of the cropped image.
@@ -96,7 +95,7 @@ class CenterCrop final : public TensorTransform {
   ///     dataset = dataset->Map({decode_op, crop_op},  // operations
   ///                            {"image"});            // input columns
   /// \endcode
-  explicit CenterCrop(std::vector<int32_t> size);
+  explicit CenterCrop(const std::vector<int32_t> &size);
 
   /// \brief Destructor.
   ~CenterCrop() = default;
@@ -114,7 +113,7 @@ class CenterCrop final : public TensorTransform {
 };
 
 /// \brief Crop an image based on location and crop size.
-class Crop final : public TensorTransform {
+class MS_API Crop final : public TensorTransform {
  public:
   /// \brief Constructor.
   /// \param[in] coordinates Starting location of crop. Must be a vector of two values, in the form of {x_coor, y_coor}.
@@ -131,7 +130,7 @@ class Crop final : public TensorTransform {
   ///     dataset = dataset->Map({decode_op, crop_op},  // operations
   ///                            {"image"});            // input columns
   /// \endcode
-  Crop(std::vector<int32_t> coordinates, std::vector<int32_t> size);
+  Crop(const std::vector<int32_t> &coordinates, const std::vector<int32_t> &size);
 
   /// \brief Destructor.
   ~Crop() = default;
@@ -147,7 +146,7 @@ class Crop final : public TensorTransform {
 };
 
 /// \brief Decode the input image in RGB mode.
-class Decode final : public TensorTransform {
+class MS_API Decode final : public TensorTransform {
  public:
   /// \brief Constructor.
   /// \param[in] rgb A boolean indicating whether to decode the image in RGB mode or not.
@@ -178,7 +177,7 @@ class Decode final : public TensorTransform {
 };
 
 /// \brief Blur the input image with the specified Gaussian kernel.
-class GaussianBlur final : public TensorTransform {
+class MS_API GaussianBlur final : public TensorTransform {
  public:
   /// \brief Constructor.
   /// \param[in] kernel_size A vector of Gaussian kernel size for width and height. The value must be positive and odd.
@@ -194,7 +193,7 @@ class GaussianBlur final : public TensorTransform {
   ///     dataset = dataset->Map({decode_op, gaussian_op},  // operations
   ///                            {"image"});                // input columns
   /// \endcode
-  GaussianBlur(const std::vector<int32_t> &kernel_size, const std::vector<float> &sigma = {0., 0.});
+  explicit GaussianBlur(const std::vector<int32_t> &kernel_size, const std::vector<float> &sigma = {0., 0.});
 
   /// \brief Destructor.
   ~GaussianBlur() = default;
@@ -210,7 +209,7 @@ class GaussianBlur final : public TensorTransform {
 };
 
 /// \brief Normalize the input image with respect to mean and standard deviation.
-class Normalize final : public TensorTransform {
+class MS_API Normalize final : public TensorTransform {
  public:
   /// \brief Constructor.
   /// \param[in] mean A vector of mean values for each channel, with respect to channel order.
@@ -227,7 +226,7 @@ class Normalize final : public TensorTransform {
   ///     dataset = dataset->Map({decode_op, normalize_op},  // operations
   ///                            {"image"});                 // input columns
   /// \endcode
-  Normalize(std::vector<float> mean, std::vector<float> std);
+  Normalize(const std::vector<float> &mean, const std::vector<float> &std);
 
   /// \brief Destructor.
   ~Normalize() = default;
@@ -245,7 +244,7 @@ class Normalize final : public TensorTransform {
 };
 
 /// \brief Apply a Random Affine transformation on the input image in RGB or Greyscale mode.
-class RandomAffine final : public TensorTransform {
+class MS_API RandomAffine final : public TensorTransform {
  public:
   /// \brief Constructor.
   /// \param[in] degrees A float vector of size 2, representing the starting and ending degree.
@@ -296,7 +295,7 @@ class RandomAffine final : public TensorTransform {
 };
 
 /// \brief Resize the input image to the given size.
-class Resize final : public TensorTransform {
+class MS_API Resize final : public TensorTransform {
  public:
   /// \brief Constructor.
   /// \param[in] size A vector representing the output size of the resized image.
@@ -318,7 +317,7 @@ class Resize final : public TensorTransform {
   ///     dataset = dataset->Map({decode_op, resize_op},  // operations
   ///                            {"image"});              // input columns
   /// \endcode
-  explicit Resize(std::vector<int32_t> size, InterpolationMode interpolation = InterpolationMode::kLinear);
+  explicit Resize(const std::vector<int32_t> &size, InterpolationMode interpolation = InterpolationMode::kLinear);
 
   /// \brief Destructor.
   ~Resize() = default;
@@ -336,7 +335,7 @@ class Resize final : public TensorTransform {
 };
 
 /// \brief Keep the original picture ratio and fills the rest.
-class ResizePreserveAR final : public TensorTransform {
+class MS_API ResizePreserveAR final : public TensorTransform {
  public:
   /// \brief Constructor.
   /// \param[in] height The height of image output value after resizing.
@@ -377,7 +376,7 @@ class ResizePreserveAR final : public TensorTransform {
 
 /// \brief RGB2BGR TensorTransform.
 /// \notes Convert the format of input image from RGB to BGR.
-class RGB2BGR final : public TensorTransform {
+class MS_API RGB2BGR final : public TensorTransform {
  public:
   /// \brief Constructor.
   /// \par Example
@@ -404,7 +403,7 @@ class RGB2BGR final : public TensorTransform {
 /// \brief RGB2GRAY TensorTransform.
 /// \note Convert RGB image or color image to grayscale image.
 /// \brief Convert a RGB image or color image to a grayscale one.
-class RGB2GRAY final : public TensorTransform {
+class MS_API RGB2GRAY final : public TensorTransform {
  public:
   /// \brief Constructor.
   /// \par Example
@@ -429,7 +428,7 @@ class RGB2GRAY final : public TensorTransform {
 };
 
 /// \brief Rotate the input image according to parameters.
-class Rotate final : public TensorTransform {
+class MS_API Rotate final : public TensorTransform {
  public:
   /// \brief Constructor.
   /// \note This api is only used in Lite, the interpolation mode is bilinear.
@@ -477,8 +476,8 @@ class Rotate final : public TensorTransform {
   ///     dataset = dataset->Map({decode_op, rotate_op},  // operations
   ///                            {"image"});              // input columns
   /// \endcode
-  Rotate(float degrees, InterpolationMode resample = InterpolationMode::kNearestNeighbour, bool expand = false,
-         std::vector<float> center = {}, std::vector<uint8_t> fill_value = {0, 0, 0});
+  explicit Rotate(float degrees, InterpolationMode resample = InterpolationMode::kNearestNeighbour, bool expand = false,
+                  const std::vector<float> &center = {}, const std::vector<uint8_t> &fill_value = {0, 0, 0});
 
   /// \brief Destructor.
   ~Rotate() = default;
@@ -493,7 +492,6 @@ class Rotate final : public TensorTransform {
   struct Data;
   std::shared_ptr<Data> data_;
 };
-
 }  // namespace vision
 }  // namespace dataset
 }  // namespace mindspore

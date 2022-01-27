@@ -18,8 +18,6 @@
  */
 
 #include "frontend/operator/composite/multitype_funcgraph.h"
-#include <utility>
-#include <sstream>
 
 #include "abstract/abstract_function.h"
 #include "abstract/dshape.h"
@@ -132,33 +130,34 @@ FuncGraphPtr MultitypeFuncGraph::GenerateFromTypes(const TypePtrList &types) {
   if (!py_fn.is_none()) {
     FuncGraphPtr func_graph = parse::ParsePythonCode(py_fn);
     if (func_graph == nullptr) {
-      MS_LOG(EXCEPTION) << "Fail to parse overload function " << buffer.str();
+      MS_LOG(EXCEPTION) << "Fail to parse overload function " << buffer.str() << ".";
     }
-    MS_LOG(DEBUG) << "Find overload function " << buffer.str() << ", function: " << func_graph->ToString();
+    MS_LOG(DEBUG) << "Find overload function " << buffer.str() << ", function: " << func_graph->ToString() << ".";
     if (py_fn_pair.second) {
-      MS_LOG(DEBUG) << "Add extra UMoand type for func_graph: " << func_graph->ToString();
+      MS_LOG(DEBUG) << "Add extra UMoand type for func_graph: " << func_graph->ToString() << ".";
       func_graph->add_parameter();
     }
     return func_graph;
   }
   auto stub = GenerateStubFunc(types);
   if (stub != nullptr) {
-    MS_LOG(DEBUG) << "GenerateStubFunc " << buffer.str() << ", function: " << stub->ToString();
+    MS_LOG(DEBUG) << "GenerateStubFunc " << buffer.str() << ", function: " << stub->ToString() << ".";
     return stub;
   }
   std::ostringstream oss;
-  oss << "There are " << fn_cache_py_.size() << " prototypes for overload function `" << name_
-      << "`, corresponding location info:\n";
-  int64_t idx = 0;
+  oss << "The supported types of overload function `" << name_ << "` is: ";
+  size_t idx = 0;
   for (auto &item : fn_cache_py_) {
-    FuncGraphPtr func_graph = parse::ParsePythonCode(item.second);
-    if (func_graph == nullptr) {
-      MS_LOG(WARNING) << "Fail to parse Python code for function `" << name_ << "`.";
-      continue;
+    oss << item.first;
+    if (idx != fn_cache_py_.size() - 1) {
+      oss << ", ";
+    } else {
+      oss << ".";
     }
-    oss << ++idx << ". " << item.first << "\n  " << trace::GetDebugInfo(func_graph->debug_info()) << "\n";
+    idx++;
   }
-  MS_LOG(EXCEPTION) << "The '" << name_ << "' operation does not support the type " << buffer.str() << "\n"
+  oss << "\n";
+  MS_LOG(EXCEPTION) << "The '" << name_ << "' operation does not support the type " << buffer.str() << ".\n"
                     << oss.str();
 }
 

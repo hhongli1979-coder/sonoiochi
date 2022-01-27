@@ -22,11 +22,11 @@
 #include <string>
 #include <queue>
 #include <map>
-#include <unordered_map>
 #include <set>
-#include <unordered_set>
 #include <stack>
 #include <atomic>
+#include "utils/hash_map.h"
+#include "utils/hash_set.h"
 #include "ir/func_graph.h"
 #include "ir/anf.h"
 #include "ir/graph_utils.h"
@@ -49,6 +49,7 @@ struct KernelWithIndexCmp {
   }
 };
 
+using DeviceAddressType = device::DeviceAddressType;
 using KernelMapTensor = std::map<session::KernelWithIndex, BaseRef, session::KernelWithIndexCmp>;
 
 class KernelGraph : public FuncGraph {
@@ -60,6 +61,7 @@ class KernelGraph : public FuncGraph {
     executable_ = true;
     summary_node_exist_ = false;
     stream_distinction_label_ = kInvalidDistincLabel;
+    device_target_ = DeviceAddressType::kUnknown;
   }
 
   KernelGraph(const KernelGraph &graph) : FuncGraph(graph) {
@@ -68,6 +70,7 @@ class KernelGraph : public FuncGraph {
     execution_order_ = graph.execution_order_;
     mem_reuse_exec_order_ = graph.mem_reuse_exec_order_;
     graph_id_ = graph.graph_id_;
+    device_target_ = graph.device_target_;
     stream_distinction_label_ = graph.stream_distinction_label_;
     front_backend_anf_map_ = graph.front_backend_anf_map_;
     backend_front_anf_map_ = graph.backend_front_anf_map_;
@@ -90,6 +93,7 @@ class KernelGraph : public FuncGraph {
     end_goto_ = graph.end_goto_;
     internal_parameter_to_front_node_map_ = graph.internal_parameter_to_front_node_map_;
     graph_output_to_front_node_map_ = graph.graph_output_to_front_node_map_;
+    front_node_to_graph_output_map_ = graph.front_node_to_graph_output_map_;
     front_to_internal_outputs_map_ = graph.front_to_internal_outputs_map_;
     internal_outputs_to_front_map_ = graph.internal_outputs_to_front_map_;
     internal_outputs_tensor_map_ = graph.internal_outputs_tensor_map_;
@@ -147,15 +151,18 @@ class KernelGraph : public FuncGraph {
   void set_graph_id(uint32_t graph_id) { graph_id_ = graph_id; }
   uint32_t root_graph_id() const { return root_graph_id_; }
   void set_root_graph_id(uint32_t root_graph_id) { root_graph_id_ = root_graph_id; }
+  DeviceAddressType device_target() const { return device_target_; }
+  void set_device_target(DeviceAddressType target) { device_target_ = target; }
 
   // and a new front to backend anf relation to maop
-  void FrontBackendlMapAdd(const AnfNodePtr &front_anf, const AnfNodePtr &backend_anf);
+  void FrontBackendMapAdd(const AnfNodePtr &front_anf, const AnfNodePtr &backend_anf);
   // replace old backend anf with new backend anf
   void FrontBackendlMapUpdate(const AnfNodePtr &old_backend_anf, const AnfNodePtr &new_backend_anf);
   // get backend anf by front anf
   AnfNodePtr GetBackendAnfByFrontAnf(const AnfNodePtr &front_anf);
   // get front anf by backend anf
-  AnfNodePtr GetFrontAnfByBackendAnf(const AnfNodePtr &backend_anf);
+  AnfNodePtr GetFrontAnfByBackendAnf(const AnfNodePtr &backend_anf) const;
+  const mindspore::HashMap<AnfNodePtr, AnfNodePtr> &backend_front_anf_map() const { return backend_front_anf_map_; }
   // check backend node whether exist in map
   bool BackendNodeExistInFrontBackendMap(const AnfNodePtr &backend_anf);
   // get value node by tensor
@@ -163,7 +170,7 @@ class KernelGraph : public FuncGraph {
   // add value node tensor relation map
   void TensorValueNodeMapAdd(const tensor::TensorPtr &tensor, const ValueNodePtr &value_node);
   // get all value nodes of graph
-  const std::unordered_set<ValueNodePtr> graph_value_nodes() const { return graph_value_nodes_; }
+  const mindspore::HashSet<ValueNodePtr> graph_value_nodes() const { return graph_value_nodes_; }
   // add value node to graph
   void AddValueNodeToGraph(const ValueNodePtr &value_node);
   // ref output is in map
@@ -174,6 +181,10 @@ class KernelGraph : public FuncGraph {
   void AddRefCorrespondPairs(const AnfWithOutIndex &final_pair, const AnfWithOutIndex &origin_pair);
   // get map
   std::map<AnfWithOutIndex, AnfWithOutIndex> GetRefMap() const { return ref_out_in_map_; }
+  // update ref map
+  void set_ref_out_in_map(const std::map<AnfWithOutIndex, AnfWithOutIndex> &ref_out_in_map) {
+    ref_out_in_map_ = ref_out_in_map;
+  }
   // check whether graph is executable
   bool executable() const { return executable_; }
   // set executable of graph
@@ -242,6 +253,7 @@ class KernelGraph : public FuncGraph {
   bool IsUniqueTargetInternalOutput(const AnfNodePtr &node, size_t output_idx) const;
   void AddInternalOutputTensor(const AnfNodePtr &node, size_t output_idx, const tensor::TensorPtr &tensor);
   tensor::TensorPtr GetInternalOutputTensor(const AnfNodePtr &node, size_t output_idx);
+  AnfWithOutIndex GetGraphOutputByFrontNode(const AnfWithOutIndex &front_node) const;
 
   // Cache the internal parameter and corresponding to front node into internal_parameter_to_front_node_map_.
   void CacheInternalParameterToFrontNode(const AnfNodePtr &parameter, const AnfWithOutIndex &front_node_with_index);
@@ -279,6 +291,7 @@ class KernelGraph : public FuncGraph {
     }
   }
   void RemoveNodeFromGraph(const AnfNodePtr &node);
+  void EnableRuntimeCache();
   void UpdateGraphDynamicAttr();
   void SetGraphDynamicAttr(bool is_dynamic_shape) { is_dynamic_shape_ = is_dynamic_shape; }
   bool is_dynamic_shape() const { return is_dynamic_shape_; }
@@ -289,22 +302,26 @@ class KernelGraph : public FuncGraph {
   void SetInputTensors(const std::vector<tensor::TensorPtr> &input_tensors) { input_tensors_ = input_tensors; }
   const std::vector<tensor::TensorPtr> &input_tensors() const { return input_tensors_; }
 
-  void SetOutputNodeToTensor(const KernelMapTensor &node_to_tensor) { output_node_to_tensor_ = node_to_tensor; }
+  void SetOutputNodeToTensor(const KernelMapTensor &node_to_tensor);
 
   tensor::TensorPtr GetNodeOutputTensor(const session::KernelWithIndex &output_index) const {
     auto iter = output_node_to_tensor_.find(output_index);
     if (iter != output_node_to_tensor_.end()) {
       return utils::cast<tensor::TensorPtr>(iter->second);
     }
+    auto nop_node_output_iter = nop_node_output_map_.find(output_index);
+    if (nop_node_output_iter != nop_node_output_map_.end()) {
+      iter = output_node_to_tensor_.find(nop_node_output_iter->second);
+      if (iter != output_node_to_tensor_.end()) {
+        return utils::cast<tensor::TensorPtr>(iter->second);
+      }
+    }
     return nullptr;
   }
 
   bool has_optimizer() const { return has_optimizer_; }
   bool IsUpdatedParameter(const ParameterPtr &param) const {
-    if (updated_parameters_.find(param) != updated_parameters_.end()) {
-      return true;
-    }
-    return false;
+    return updated_parameters_.find(param) != updated_parameters_.end();
   }
   // handle graph dependency
   void AddPreGraph(const std::shared_ptr<session::KernelGraph> &graph) {
@@ -312,6 +329,8 @@ class KernelGraph : public FuncGraph {
       pre_graphs_[graph->graph_id()] = graph;
     }
   }
+
+  mindspore::HashMap<uint32_t, std::weak_ptr<session::KernelGraph>> get_pre_graphs() const { return pre_graphs_; }
   void AddPostGraph(const std::shared_ptr<session::KernelGraph> &graph) {
     if (graph != nullptr) {
       post_graphs_[graph->graph_id()] = graph;
@@ -358,10 +377,10 @@ class KernelGraph : public FuncGraph {
   void InsertToSendRecvPair(const CNodePtr &allreduce, const std::pair<CNodePtr, CNodePtr> &send_recv_pair) {
     allreduce_to_send_recv_pairs_[allreduce] = send_recv_pair;
   }
-  const std::unordered_map<CNodePtr, std::pair<CNodePtr, CNodePtr>> &allreduce_from_send_recv_pairs() const {
+  const mindspore::HashMap<CNodePtr, std::pair<CNodePtr, CNodePtr>> &allreduce_from_send_recv_pairs() const {
     return allreduce_from_send_recv_pairs_;
   }
-  const std::unordered_map<CNodePtr, std::pair<CNodePtr, CNodePtr>> &allreduce_to_send_recv_pairs() const {
+  const mindspore::HashMap<CNodePtr, std::pair<CNodePtr, CNodePtr>> &allreduce_to_send_recv_pairs() const {
     return allreduce_to_send_recv_pairs_;
   }
 
@@ -379,6 +398,9 @@ class KernelGraph : public FuncGraph {
   bool is_all_nop_node() const { return is_all_nop_node_; }
   void set_is_all_nop_node(bool is_all_nop_node) { is_all_nop_node_ = is_all_nop_node; }
   std::map<AnfWithOutIndex, AnfWithOutIndex> graph_output_map() { return graph_output_to_front_node_map_; }
+  std::map<AnfWithOutIndex, AnfWithOutIndex> front_node_to_graph_output_map() {
+    return front_node_to_graph_output_map_;
+  }
 
   // The interface to set/get the graph GIL flag.
   void set_is_need_gil(bool flag) { is_need_gil_ = flag; }
@@ -390,14 +412,23 @@ class KernelGraph : public FuncGraph {
   void set_is_executing_sink(bool is_executing_sink) { is_executing_sink_ = is_executing_sink; }
   bool is_loop_count_sink() const { return is_loop_count_sink_; }
   void set_is_loop_count_sink(bool is_loop_count_sink) { is_loop_count_sink_ = is_loop_count_sink; }
+  const mindspore::HashMap<AnfNodePtr, AnfNodePtr> &front_backend_anf_map() { return front_backend_anf_map_; }
+
+  AnfWithOutIndex GetElementInTupleBackendFrontIndexMap(const AnfNodePtr &back_node) const {
+    auto iter = tuple_backend_front_anf_index_map_.find(back_node);
+    if (iter == tuple_backend_front_anf_index_map_.end()) {
+      return AnfWithOutIndex(nullptr, 0);
+    }
+    return iter->second;
+  }
 
  private:
   // remove value node form graph
   bool RemoveValueNodeFromGraph(const ValueNodePtr &value_node);
   void SetKernelInfoForNode(const AnfNodePtr &node) const;
   AnfNodePtr MakeValueNode(const AnfNodePtr &node) const;
-  void EnqueueActiveNodes(const AnfNodePtr &node, std::queue<AnfNodePtr> *visit_queue,
-                          std::unordered_set<AnfNodePtr> *visited_nodes, bool comm_first = true);
+  void EnqueueReadyNodes(const AnfNodePtr &node, std::queue<AnfNodePtr> *visit_queue,
+                         mindspore::HashSet<AnfNodePtr> *visited_nodes, bool comm_first = true);
   // update node edge list
   void UpdateNodeEdgeList(std::queue<AnfNodePtr> *seed_nodes);
   // add node depend edge by data edge
@@ -421,23 +452,25 @@ class KernelGraph : public FuncGraph {
   std::vector<CNodePtr> mem_reuse_exec_order_;
   uint32_t graph_id_;
   uint32_t stream_distinction_label_;
+  DeviceAddressType device_target_;
   uint32_t root_graph_id_{0};
 
   // record map bettween front anf and backend anf,use two map implement bidirectional map
-  std::unordered_map<AnfNodePtr, AnfNodePtr> front_backend_anf_map_;
-  std::unordered_map<AnfNodePtr, AnfNodePtr> backend_front_anf_map_;
+  mindspore::HashMap<AnfNodePtr, AnfNodePtr> front_backend_anf_map_;
+  mindspore::HashMap<AnfNodePtr, AnfNodePtr> backend_front_anf_map_;
+  mindspore::HashMap<AnfNodePtr, AnfWithOutIndex> tuple_backend_front_anf_index_map_;
   // there may be a tensor from ME backend ,a value ndoe will be create according the tensor,map record
-  std::unordered_map<tensor::TensorPtr, ValueNodePtr> tensor_to_value_node_map_;
+  mindspore::HashMap<tensor::TensorPtr, ValueNodePtr> tensor_to_value_node_map_;
   // include all value nodes
-  std::unordered_set<ValueNodePtr> graph_value_nodes_;
-  std::unordered_map<AnfNodePtr, size_t> node_input_num_;
-  std::unordered_map<AnfNodePtr, std::vector<std::pair<AnfNodePtr, size_t>>> node_input_edges_;
+  mindspore::HashSet<ValueNodePtr> graph_value_nodes_;
+  mindspore::HashMap<AnfNodePtr, size_t> node_input_num_;
+  mindspore::HashMap<AnfNodePtr, std::vector<std::pair<AnfNodePtr, size_t>>> node_input_edges_;
   // record map between ref final output anf with index and ref origin input with index
   std::map<AnfWithOutIndex, AnfWithOutIndex> ref_out_in_map_;
-  std::unordered_map<AnfNodePtr, std::vector<std::pair<AnfNodePtr, size_t>>> node_output_edges_;
+  mindspore::HashMap<AnfNodePtr, std::vector<std::pair<AnfNodePtr, size_t>>> node_output_edges_;
   std::map<std::string, std::pair<AnfNodePtr, int>> summary_nodes_;
   // parameters that will be updated when graph is executed
-  std::unordered_set<ParameterPtr> updated_parameters_;
+  mindspore::HashSet<ParameterPtr> updated_parameters_;
   // graph needn't execute
   bool executable_{false};
   // exist summary node in graph
@@ -462,29 +495,31 @@ class KernelGraph : public FuncGraph {
   // Internal parameter is not the origin parameter of func graph, it is the output of previous kernel graph which is
   // related to the input of this kernel graph. The first of unordered map is the input of this kernel graph, the second
   // of unordered map is front node corresponding to the output of previous kernel graph.
-  std::unordered_map<AnfNodePtr, AnfWithOutIndex> internal_parameter_to_front_node_map_;
+  mindspore::HashMap<AnfNodePtr, AnfWithOutIndex> internal_parameter_to_front_node_map_;
   // The first of map is the backend graph output of this kernel graph, the second of map is front node corresponding to
   // the backend node with index.
   std::map<AnfWithOutIndex, AnfWithOutIndex> graph_output_to_front_node_map_;
+  std::map<AnfWithOutIndex, AnfWithOutIndex> front_node_to_graph_output_map_;
 
-  std::unordered_map<AnfNodePtr, AnfNodePtr> front_to_internal_outputs_map_;
-  std::unordered_map<AnfNodePtr, std::unordered_map<size_t, std::pair<AnfNodePtr, bool>>>
+  mindspore::HashMap<AnfNodePtr, AnfNodePtr> front_to_internal_outputs_map_;
+  mindspore::HashMap<AnfNodePtr, mindspore::HashMap<size_t, std::pair<AnfNodePtr, bool>>>
     internal_outputs_to_front_map_;
-  std::unordered_map<AnfNodePtr, std::unordered_map<size_t, tensor::TensorPtr>> internal_outputs_tensor_map_;
+  mindspore::HashMap<AnfNodePtr, mindspore::HashMap<size_t, tensor::TensorPtr>> internal_outputs_tensor_map_;
   uint32_t current_epoch_;
-  std::unordered_map<AnfNodePtr, AnfNodePtr> tuple_parameter_to_make_tuple_map_;
+  mindspore::HashMap<AnfNodePtr, AnfNodePtr> tuple_parameter_to_make_tuple_map_;
   std::set<AnfNodePtr> visited_nodes_;
   std::map<AnfNodePtr, AnfNodePtr> edge_to_;
   std::stack<AnfNodePtr> loop_nodes_;
   std::vector<AnfNodePtr> input_nodes_;
   std::vector<tensor::TensorPtr> input_tensors_;
   KernelMapTensor output_node_to_tensor_;
-  std::unordered_map<uint32_t, std::weak_ptr<session::KernelGraph>> pre_graphs_;
-  std::unordered_map<uint32_t, std::weak_ptr<session::KernelGraph>> post_graphs_;
+  std::map<session::KernelWithIndex, session::KernelWithIndex, session::KernelWithIndexCmp> nop_node_output_map_;
+  mindspore::HashMap<uint32_t, std::weak_ptr<session::KernelGraph>> pre_graphs_;
+  mindspore::HashMap<uint32_t, std::weak_ptr<session::KernelGraph>> post_graphs_;
   // The send/recv pairs inserted for allreduce, the key is allreduce kernel, the first of pair is send node, the second
   // of pair is recv node.
-  std::unordered_map<CNodePtr, std::pair<CNodePtr, CNodePtr>> allreduce_from_send_recv_pairs_;
-  std::unordered_map<CNodePtr, std::pair<CNodePtr, CNodePtr>> allreduce_to_send_recv_pairs_;
+  mindspore::HashMap<CNodePtr, std::pair<CNodePtr, CNodePtr>> allreduce_from_send_recv_pairs_;
+  mindspore::HashMap<CNodePtr, std::pair<CNodePtr, CNodePtr>> allreduce_to_send_recv_pairs_;
   std::atomic<size_t> pre_graph_finished_count_{0};
   std::atomic<size_t> post_graph_finished_count_{0};
   bool first_step_{true};

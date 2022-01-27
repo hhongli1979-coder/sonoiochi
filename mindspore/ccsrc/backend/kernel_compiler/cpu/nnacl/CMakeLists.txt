@@ -19,7 +19,7 @@ if(NOT MSVC)
         set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -msse4.1 -mavx -mavx2 -mfma")
     endif()
     if("${X86_64_SIMD}" STREQUAL "avx512")
-        set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -msse4.1 -mavx -mavx2 -mfma")
+        set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -msse4.1 -mavx -mavx2 -mfma -mavx512f")
     endif()
     if("${X86_64_SIMD}" STREQUAL "sse")
         set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -msse4.1")
@@ -30,11 +30,27 @@ endif()
 file(GLOB KERNEL_SRC
     ${NNACL_DIR}/*.c
     ${NNACL_DIR}/fp32/*.c
-    ${NNACL_DIR}/int8/*.c
     ${NNACL_DIR}/infer/*.c
     ${NNACL_DIR}/base/*.c
     ${NNACL_DIR}/fp32_grad/*.c
+    #${NNACL_DIR}/experiment/HPC-generator/*.c
 )
+
+if((NOT DEFINED MSLITE_ENABLE_INT8) OR MSLITE_ENABLE_INT8)
+    file(GLOB KERNEL_SRC_INT8
+            ${NNACL_DIR}/int8/*.c
+            )
+    set(KERNEL_SRC
+            ${KERNEL_SRC}
+            ${KERNEL_SRC_INT8}
+            )
+else()
+    set(KERNEL_SRC
+            ${KERNEL_SRC}
+            ${NNACL_DIR}/int8/pack_int8.c
+            ${NNACL_DIR}/int8/quantize.c
+            )
+endif()
 
 if(MSLITE_ENABLE_SPARSE_COMPUTE)
     file(GLOB KERNEL_SRC_SPARSE
@@ -91,6 +107,9 @@ if("${X86_64_SIMD}" STREQUAL "avx512")
             ${NNACL_DIR}/intrinsics/avx/*.c
             ${NNACL_DIR}/assembly/avx/*.S)
     set_property(SOURCE ${ASSEMBLY_SRC} PROPERTY LANGUAGE C)
+
+    file(GLOB HPC_SRC ${NNACL_DIR}/experiment/HPC-generator/gemm_avx512/*.c)
+    set_property(SOURCE ${ASSEMBLY_SRC} PROPERTY LANGUAGE C)
 endif()
 
 if(APPLE)
@@ -100,7 +119,7 @@ endif()
 ########################### build nnacl library ########################
 string(REPLACE "-fvisibility=hidden" "-fvisibility=default" CMAKE_C_FLAGS "${CMAKE_C_FLAGS}")
 
-add_library(nnacl_mid OBJECT ${KERNEL_SRC} ${TRAIN_SRC} ${ASSEMBLY_SRC})
+add_library(nnacl_mid OBJECT ${KERNEL_SRC} ${TRAIN_SRC} ${ASSEMBLY_SRC} ${HPC_SRC})
 
 if("${CMAKE_BUILD_TYPE}" STREQUAL "Debug")
     target_compile_definitions(nnacl_mid PRIVATE ENABLE_DEBUG)
@@ -115,13 +134,15 @@ if(ENABLE_CPU)
     elseif("${X86_64_SIMD}" STREQUAL "avx")
         target_compile_definitions(nnacl_mid PRIVATE ENABLE_SSE ENABLE_AVX)
     elseif("${X86_64_SIMD}" STREQUAL "avx512")
-        target_compile_definitions(nnacl_mid PRIVATE ENABLE_AVX512)
+        target_compile_definitions(nnacl_mid PRIVATE ENABLE_SSE ENABLE_AVX ENABLE_AVX512)
         target_compile_options(nnacl_mid PRIVATE -mavx512f)
     endif()
     target_compile_options(nnacl_mid PRIVATE -fPIC)
     add_library(nnacl SHARED $<TARGET_OBJECTS:nnacl_mid>)
     if(NOT CMAKE_SYSTEM_NAME MATCHES "Windows")
-        target_link_options(nnacl PRIVATE -Wl,-z,relro,-z,now,-z,noexecstack)
+        if(NOT CMAKE_SYSTEM_NAME MATCHES "Darwin")
+            target_link_options(nnacl PRIVATE -Wl,-z,relro,-z,now,-z,noexecstack)
+        endif()
         if("${CMAKE_BUILD_TYPE}" STREQUAL "Release")
             target_link_options(nnacl PRIVATE -s)
         endif()

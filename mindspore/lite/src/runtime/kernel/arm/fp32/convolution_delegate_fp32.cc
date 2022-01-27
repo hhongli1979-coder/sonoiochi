@@ -109,6 +109,19 @@ int ConvolutionDelegateCPUKernel::GetBiasData() {
 int ConvolutionDelegateCPUKernel::Prepare() {
   CHECK_LESS_RETURN(in_tensors_.size(), C2NUM);
   CHECK_LESS_RETURN(out_tensors_.size(), 1);
+  CHECK_NULL_RETURN(in_tensors_.at(SECOND_INPUT));
+
+  if (in_tensors_.at(SECOND_INPUT)->data_type() != kNumberTypeFloat32 &&
+      in_tensors_.at(SECOND_INPUT)->data_type() != kNumberTypeFloat16) {
+    MS_LOG(ERROR) << "conv weight data type invalid. " << in_tensors_.at(SECOND_INPUT)->data_type();
+    return RET_ERROR;
+  }
+  if (in_tensors_.size() == DIMENSION_3D && in_tensors_.at(THIRD_INPUT) != nullptr &&
+      in_tensors_.at(THIRD_INPUT)->data_type() != kNumberTypeFloat32) {
+    MS_LOG(ERROR) << "conv bias data type invalid. " << in_tensors_.at(THIRD_INPUT)->data_type();
+    return RET_ERROR;
+  }
+
   auto ret = GetWeightAndBias();
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Get weight and bias failed.";
@@ -226,6 +239,16 @@ kernel::InnerKernel *ConvolutionDelegateCPUKernel::CpuConvFp32KernelSelect() {
 
   kernel->set_name("act_" + name_);
   return kernel;
+}
+
+bool ConvolutionDelegateCPUKernel::CheckInputsValid() const {
+  // the data type of input and weight must be the same, while the bias data type of int8 convolution is int32.
+  MS_CHECK_TRUE_RET(in_tensors_.size() >= kInputSize1, false);
+  auto input_tensor = in_tensors_.at(kInputIndex);
+  auto weight_tensor = in_tensors_.at(kWeightIndex);
+  MS_CHECK_TRUE_RET(input_tensor != nullptr && weight_tensor != nullptr, false);
+  MS_CHECK_TRUE_RET(input_tensor->data() != nullptr, false);
+  return input_tensor->data_type() == weight_tensor->data_type();
 }
 
 kernel::InnerKernel *CpuConvDwFp32KernelCreator(const std::vector<lite::Tensor *> &inputs,

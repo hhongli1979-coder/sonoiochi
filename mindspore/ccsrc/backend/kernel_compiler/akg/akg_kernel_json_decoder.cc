@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -15,8 +15,10 @@
  */
 #include "backend/kernel_compiler/akg/akg_kernel_json_decoder.h"
 
+#include <memory>
 #include "backend/kernel_compiler/akg/akg_kernel_json_generator.h"
 #include "backend/kernel_compiler/common_utils.h"
+#include "backend/optimizer/graph_kernel/adapter/fake_abstract_shape.h"
 #include "backend/session/anf_runtime_algorithm.h"
 #include "debug/anf_ir_dump.h"
 #include "frontend/operator/ops.h"
@@ -50,62 +52,6 @@ using graphkernel::kJsonKeyValue;
 
 constexpr auto kIsFeatureMapOutput = "IsFeatureMapOutput";
 constexpr auto kIsFeatureMapInputList = "IsFeatureMapInputList";
-
-class AbstractShapeCreator {
- public:
-  using AbstractShapeTransferFunc = std::function<ShapeVector(const ShapeVector &)>;
-  /**
-   * Get an abstract shape.
-   * For a given device_shape and format, the available abstract_shape is not unique,
-   * this interface only returns a legal abstract_shape without considering padding
-   * so that the AnfAlgo's get device shape interface can get the right device_shape.
-   */
-  static ShapeVector GetFakeAbstractShape(const ShapeVector &device_shape, const std::string &format) {
-    const std::map<std::string, AbstractShapeTransferFunc> fmap{
-      {kOpFormat_NCHW, NchwAbstractShape},
-      {kOpFormat_NHWC, NhwcAbstractShape},
-      {kOpFormat_FRAC_NZ, FractalNzAbstractShape},
-    };
-    if (format == kOpFormat_ND || format == kOpFormat_DEFAULT) {
-      return device_shape;
-    }
-    auto iter = fmap.find(format);
-    if (iter == fmap.end()) {
-      MS_LOG(WARNING) << "Unexpected format[" << format << "]";
-      return device_shape;
-    }
-    return iter->second(device_shape);
-  }
-
- private:
-  static ShapeVector NchwAbstractShape(const ShapeVector &device_shape) { return device_shape; }
-  static ShapeVector NhwcAbstractShape(const ShapeVector &device_shape) {
-    if (device_shape.size() != 4) {
-      MS_LOG(EXCEPTION) << "Shape size of NHWC should be 4, but got " << device_shape.size();
-    }
-    return {device_shape[0], device_shape[3], device_shape[1], device_shape[2]};
-  }
-  static ShapeVector FractalNzAbstractShape(const ShapeVector &device_shape) {
-    if (device_shape.size() == 1 && (device_shape[0] == 1 || static_cast<size_t>(device_shape[0]) % kCubeSize == 0)) {
-      return device_shape;
-    }
-    if (device_shape.size() < 4) {
-      MS_LOG(EXCEPTION) << "Shape size of FRACTAL_NZ should >= 4, but got " << device_shape.size();
-    }
-    ShapeVector shape;
-    size_t dims = device_shape.size();
-    size_t batch = dims - 4;
-    for (size_t i = 0; i < batch; ++i) {
-      shape.push_back(device_shape[i]);
-    }
-    int64_t m = device_shape[dims - 3] * device_shape[dims - 2];
-    int64_t n = device_shape[dims - 4] * device_shape[dims - 1];
-    shape.push_back(m);
-    shape.push_back(n);
-
-    return shape;
-  }
-};
 
 class CNodeDecoder {
  public:
@@ -152,7 +98,8 @@ class CNodeDecoder {
       std::vector<std::string> value = attr_json[kJsonKeyValue];
       return MakeValue(value);
     } else {
-      MS_LOG(ERROR) << "Unknown type of attr: " << type << ", json: \n" << attr_json;
+      MS_LOG(ERROR) << "Fail to parse attr " << attr_json[kJsonKeyName] << " in json, because its type: " << type
+                    << " is not in supported list: [str, int, bool, float, listInt, listStr]. json is: " << attr_json;
       return nullptr;
     }
   }
@@ -211,7 +158,7 @@ class CNodeDecoder {
   bool DecodeOutputDesc(const nlohmann::json &cnode_json, const FuncGraphPtr &func_graph) {
     std::vector<nlohmann::json> output_descs = cnode_json[kJsonKeyOutputDesc];
     if (output_descs.empty()) {
-      MS_LOG(ERROR) << "No outputs found.";
+      MS_LOG(ERROR) << "No outputs found in json: " << cnode_json << ", " << kJsonKeyOutputDesc << " is empty.";
       return false;
     } else if (output_descs.size() == 1) {
       // single output.
@@ -262,7 +209,7 @@ class CNodeDecoder {
     if (inputs.size() == 1 || !feature_map_input_indexs.empty()) {
       kernel_info->set_feature_map_flag(true);
     }
-    if (AnfAlgo::IsRealCNodeKernel(cnode_)) {
+    if (AnfUtils::IsRealCNodeKernel(cnode_)) {
       AnfAlgo::SetNodeAttr(kIsFeatureMapOutput, MakeValue(kernel_info->is_feature_map()), cnode_);
       AnfAlgo::SetNodeAttr(kIsFeatureMapInputList, MakeValue(feature_map_input_indexs), cnode_);
     }
@@ -280,7 +227,7 @@ class CNodeDecoder {
   }
 
   void CreateAbstract() const {
-    auto shape = AbstractShapeCreator::GetFakeAbstractShape(output_shapes_[0], output_formats_[0]);
+    auto shape = graphkernel::GetFakeAbstractShape(output_shapes_[0], output_formats_[0]);
     auto abstract = std::make_shared<abstract::AbstractTensor>(TypeIdToType(output_types_[0]), shape);
     cnode_->set_abstract(abstract);
   }
@@ -303,7 +250,9 @@ class CNodeDecoder {
       case kNumberTypeInt32:
         return std::make_shared<tensor::Tensor>(static_cast<int64_t>(scalar_json[kJsonKeyValue]), kInt32);
       default:
-        MS_LOG(ERROR) << "Unknown type: " << scalar_json[kJsonKeyDataType];
+        MS_LOG(ERROR) << "Fail to parse scalar " << scalar_json[kJsonKeyValue]
+                      << " in json, because its type: " << scalar_json[kJsonKeyDataType]
+                      << " is not in supported list: [float16, float32, int32]. json is: " << scalar_json;
         break;
     }
     return nullptr;
@@ -341,10 +290,6 @@ class CNodeDecoder {
 };
 }  // namespace
 
-ShapeVector GetFakeAbstractShape(const ShapeVector &device_shape, const std::string &format) {
-  return AbstractShapeCreator::GetFakeAbstractShape(device_shape, format);
-}
-
 ParameterPtr AkgKernelJsonDecoder::DecodeParameter(const nlohmann::json &parameter_json,
                                                    const FuncGraphPtr &func_graph) {
   MS_LOG(DEBUG) << "start decode parameter, " << parameter_json;
@@ -353,7 +298,7 @@ ParameterPtr AkgKernelJsonDecoder::DecodeParameter(const nlohmann::json &paramet
   new_parameter->set_name(name);
   std::string format = parameter_json[kJsonKeyFormat];
   TypeId dtype = StringToTypeId(parameter_json[kJsonKeyDataType]);
-  ShapeVector shape = AbstractShapeCreator::GetFakeAbstractShape(parameter_json[kJsonKeyShape], format);
+  ShapeVector shape = graphkernel::GetFakeAbstractShape(parameter_json[kJsonKeyShape], format);
   auto abstract = std::make_shared<abstract::AbstractTensor>(TypeIdToType(dtype), shape);
   new_parameter->set_abstract(abstract);
   auto kernel_info = std::make_shared<device::KernelInfo>();
@@ -398,14 +343,15 @@ AnfNodePtr AkgKernelJsonDecoder::DecodeOutput(const std::vector<nlohmann::json> 
 }
 
 FuncGraphPtr AkgKernelJsonDecoder::DecodeFusedNodes(const nlohmann::json &kernel_json) {
-  MS_LOG(DEBUG) << "start decode, " << kernel_json;
+  MS_LOG(DEBUG) << "Start decoding json: " << kernel_json;
   nodes_map_.clear();
   auto graph = std::make_shared<FuncGraph>();
 
   // decode parameters.
   std::vector<nlohmann::json> input_descs = kernel_json[kJsonKeyInputDesc];
   if (input_descs.empty()) {
-    MS_LOG(ERROR) << "Error decode parameter, no inputs for graph.";
+    MS_LOG(ERROR) << "Error decoding parameter: no inputs for graph. Because " << kJsonKeyInputDesc
+                  << " is empty in json: " << kernel_json;
     return nullptr;
   }
   for (size_t i = 0; i < input_descs.size(); ++i) {
@@ -413,29 +359,31 @@ FuncGraphPtr AkgKernelJsonDecoder::DecodeFusedNodes(const nlohmann::json &kernel
     auto parameter = DecodeParameter(input_desc[0], graph);
     MS_EXCEPTION_IF_NULL(parameter);
   }
-  MS_LOG(DEBUG) << "decode parameters success.";
+  MS_LOG(DEBUG) << "Decode parameters successfully.";
 
   // decode cnodes in graph.
   std::vector<nlohmann::json> op_node_descs = kernel_json[kJsonKeyOpDesc];
   if (op_node_descs.empty()) {
-    MS_LOG(ERROR) << "Error decode cnodes, no cnodes for graph.";
+    MS_LOG(ERROR) << "Error decoding cnodes: no cnodes for graph. Because " << kJsonKeyOpDesc
+                  << " is empty in json: " << kernel_json;
     return nullptr;
   }
   for (const auto &op_desc : op_node_descs) {
     auto op_node = DecodeCNode(op_desc, graph, kernel_json[kJsonKeyProcess]);
     MS_EXCEPTION_IF_NULL(op_node);
   }
-  MS_LOG(DEBUG) << "decode cnodes success.";
+  MS_LOG(DEBUG) << "Decode cnodes successfully.";
 
   // decode outputs of graph.
   std::vector<nlohmann::json> output_descs = kernel_json[kJsonKeyOutputDesc];
   if (output_descs.empty()) {
-    MS_LOG(ERROR) << "Error decode outputs, no outputs for graph.";
+    MS_LOG(ERROR) << "Error decoding outputs: no outputs for graph. Because " << kJsonKeyOutputDesc
+                  << " is empty in json: " << kernel_json;
     return nullptr;
   }
   auto output = DecodeOutput(output_descs, graph);
   MS_EXCEPTION_IF_NULL(output);
-  MS_LOG(DEBUG) << "decode success, " << kernel_json;
+  MS_LOG(DEBUG) << "Decode json successfully, json: " << kernel_json;
   return graph;
 }
 

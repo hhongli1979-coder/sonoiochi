@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -27,33 +27,36 @@ constexpr size_t kScatterArithmeticOutputsNum = 1;
 }  // namespace
 
 template <typename T>
-void ScatterArithmeticCPUKernel<T>::InitComputeFunc() {
+void ScatterArithmeticCpuKernelMod<T>::InitComputeFunc() {
   static const std::map<std::string, TypeComputeFunc> scatterArithmeticFuncMap{
-    {prim::kPrimScatterAdd->name(), &ScatterArithmeticCPUKernel<T>::ScatterAdd},
-    {prim::kPrimScatterSub->name(), &ScatterArithmeticCPUKernel<T>::ScatterSub},
-    {prim::kPrimScatterMul->name(), &ScatterArithmeticCPUKernel<T>::ScatterMul},
-    {prim::kPrimScatterDiv->name(), &ScatterArithmeticCPUKernel<T>::ScatterDiv},
-    {prim::kPrimScatterMax->name(), &ScatterArithmeticCPUKernel<T>::ScatterMax},
-    {prim::kPrimScatterMin->name(), &ScatterArithmeticCPUKernel<T>::ScatterMin},
-    {prim::kPrimScatterUpdate->name(), &ScatterArithmeticCPUKernel<T>::ScatterUpdate}};
+    {prim::kPrimScatterAdd->name(), &ScatterArithmeticCpuKernelMod<T>::ScatterAdd},
+    {prim::kPrimScatterSub->name(), &ScatterArithmeticCpuKernelMod<T>::ScatterSub},
+    {prim::kPrimScatterMul->name(), &ScatterArithmeticCpuKernelMod<T>::ScatterMul},
+    {prim::kPrimScatterDiv->name(), &ScatterArithmeticCpuKernelMod<T>::ScatterDiv},
+    {prim::kPrimScatterMax->name(), &ScatterArithmeticCpuKernelMod<T>::ScatterMax},
+    {prim::kPrimScatterMin->name(), &ScatterArithmeticCpuKernelMod<T>::ScatterMin},
+    {prim::kPrimScatterUpdate->name(), &ScatterArithmeticCpuKernelMod<T>::ScatterUpdate}};
   if (scatterArithmeticFuncMap.find(kernel_name_) == scatterArithmeticFuncMap.end()) {
-    MS_LOG(EXCEPTION) << "ScatterArithmeticCPUKernel does not support " << kernel_name_;
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the current operator does not support this operation.";
   }
   compute_func_ = scatterArithmeticFuncMap.at(kernel_name_);
 }
 
 template <typename T>
-void ScatterArithmeticCPUKernel<T>::InitKernel(const CNodePtr &kernel_node) {
+void ScatterArithmeticCpuKernelMod<T>::InitKernel(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
   kernel_name_ = AnfAlgo::GetCNodeName(kernel_node);
   auto input_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
   if (input_shape.size() < 1) {
-    MS_LOG(EXCEPTION) << "Input shape size should not be less than 1";
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_
+                      << "', the dimension of 'input_x' should be greater than or equal to 1, but got "
+                      << input_shape.size() << ".";
   }
+  input_shape_0 = SizeToInt(input_shape[0]);
   input_size_ = 1;
   inner_size_ = 1;
   if (input_shape.empty()) {
-    MS_LOG(EXCEPTION) << "Input shape is empty";
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the shape of 'input_x' should be not empty.";
   }
 
   for (size_t i = 1; i < input_shape.size(); i++) {
@@ -69,9 +72,9 @@ void ScatterArithmeticCPUKernel<T>::InitKernel(const CNodePtr &kernel_node) {
 }
 
 template <typename T>
-bool ScatterArithmeticCPUKernel<T>::Launch(const std::vector<kernel::AddressPtr> &inputs,
-                                           const std::vector<kernel::AddressPtr> &,
-                                           const std::vector<kernel::AddressPtr> &outputs) {
+bool ScatterArithmeticCpuKernelMod<T>::Launch(const std::vector<kernel::AddressPtr> &inputs,
+                                              const std::vector<kernel::AddressPtr> &,
+                                              const std::vector<kernel::AddressPtr> &outputs) {
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kScatterArithmeticInputsNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kScatterArithmeticOutputsNum, kernel_name_);
   auto *input = reinterpret_cast<T *>(inputs[INPUT_INDEX_]->addr);
@@ -82,14 +85,17 @@ bool ScatterArithmeticCPUKernel<T>::Launch(const std::vector<kernel::AddressPtr>
   auto bufferSize = outputs[OUTPUT_INDEX_]->size;
   auto ret = memcpy_s(output, bufferSize, input, input_size_ * sizeof(T));
   if (ret != EOK) {
-    MS_LOG(EXCEPTION) << "Memory copy failed!";
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', memory copy failed. Error no: " << ret;
   }
   return true;
 }
 
 template <typename T>
-void ScatterArithmeticCPUKernel<T>::ScatterAdd(T *input, const int *indices, const T *updates) const {
+void ScatterArithmeticCpuKernelMod<T>::ScatterAdd(T *input, const int *indices, const T *updates) const {
   for (size_t i = 0; i < indices_size_; i++) {
+    if (indices[i] >= input_shape_0) {
+      continue;
+    }
     auto base_index_updates = i * inner_size_;
     auto base_index_input = indices[i] * inner_size_;
     for (size_t j = 0; j < inner_size_; j++) {
@@ -99,8 +105,11 @@ void ScatterArithmeticCPUKernel<T>::ScatterAdd(T *input, const int *indices, con
 }
 
 template <typename T>
-void ScatterArithmeticCPUKernel<T>::ScatterSub(T *input, const int *indices, const T *updates) const {
+void ScatterArithmeticCpuKernelMod<T>::ScatterSub(T *input, const int *indices, const T *updates) const {
   for (size_t i = 0; i < indices_size_; i++) {
+    if (indices[i] >= input_shape_0) {
+      continue;
+    }
     auto base_index_updates = i * inner_size_;
     auto base_index_input = indices[i] * inner_size_;
     for (size_t j = 0; j < inner_size_; j++) {
@@ -110,7 +119,7 @@ void ScatterArithmeticCPUKernel<T>::ScatterSub(T *input, const int *indices, con
 }
 
 template <typename T>
-void ScatterArithmeticCPUKernel<T>::ScatterMul(T *input, const int *indices, const T *updates) const {
+void ScatterArithmeticCpuKernelMod<T>::ScatterMul(T *input, const int *indices, const T *updates) const {
   for (size_t i = 0; i < indices_size_; i++) {
     auto base_index_updates = i * inner_size_;
     auto base_index_input = indices[i] * inner_size_;
@@ -121,7 +130,7 @@ void ScatterArithmeticCPUKernel<T>::ScatterMul(T *input, const int *indices, con
 }
 
 template <typename T>
-void ScatterArithmeticCPUKernel<T>::ScatterDiv(T *input, const int *indices, const T *updates) const {
+void ScatterArithmeticCpuKernelMod<T>::ScatterDiv(T *input, const int *indices, const T *updates) const {
   for (size_t i = 0; i < indices_size_; i++) {
     for (size_t j = 0; j < inner_size_; j++) {
       auto dividend = input[indices[i] * inner_size_ + j];
@@ -146,7 +155,7 @@ void ScatterArithmeticCPUKernel<T>::ScatterDiv(T *input, const int *indices, con
 }
 
 template <typename T>
-void ScatterArithmeticCPUKernel<T>::ScatterMax(T *input, const int *indices, const T *updates) const {
+void ScatterArithmeticCpuKernelMod<T>::ScatterMax(T *input, const int *indices, const T *updates) const {
   for (size_t i = 0; i < indices_size_; i++) {
     auto base_index_updates = i * inner_size_;
     auto base_index_input = indices[i] * inner_size_;
@@ -159,7 +168,7 @@ void ScatterArithmeticCPUKernel<T>::ScatterMax(T *input, const int *indices, con
 }
 
 template <typename T>
-void ScatterArithmeticCPUKernel<T>::ScatterMin(T *input, const int *indices, const T *updates) const {
+void ScatterArithmeticCpuKernelMod<T>::ScatterMin(T *input, const int *indices, const T *updates) const {
   for (size_t i = 0; i < indices_size_; i++) {
     auto base_index_updates = i * inner_size_;
     auto base_index_input = indices[i] * inner_size_;
@@ -172,7 +181,7 @@ void ScatterArithmeticCPUKernel<T>::ScatterMin(T *input, const int *indices, con
 }
 
 template <typename T>
-void ScatterArithmeticCPUKernel<T>::ScatterUpdate(T *input, const int *indices, const T *updates) const {
+void ScatterArithmeticCpuKernelMod<T>::ScatterUpdate(T *input, const int *indices, const T *updates) const {
   for (size_t i = 0; i < indices_size_; i++) {
     auto base_index_updates = i * inner_size_;
     auto base_index_input = indices[i] * inner_size_;

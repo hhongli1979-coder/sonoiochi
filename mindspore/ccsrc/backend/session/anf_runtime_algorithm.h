@@ -23,8 +23,8 @@
 #include <tuple>
 #include <utility>
 #include <memory>
-#include <unordered_set>
 #include <map>
+#include <optional>
 #include "ir/anf.h"
 #include "ir/dtype.h"
 #include "base/base.h"
@@ -35,11 +35,11 @@
 #include "backend/kernel_compiler/kernel_build_info.h"
 #include "base/core_ops.h"
 #include "utils/contract.h"
+#include "utils/anf_utils.h"
 #include "backend/session/kernel_graph.h"
 
 namespace mindspore {
 namespace session {
-using PrimitiveSet = std::unordered_set<PrimitivePtr, PrimitiveHasher, PrimitiveEqual>;
 using AnfVisitFuncion = std::function<Any(const AnfNodePtr &node, int index)>;
 using DeviceAddress = device::DeviceAddress;
 using DeviceAddressPtr = device::DeviceAddressPtr;
@@ -77,14 +77,13 @@ class AnfRuntimeAlgorithm {
   static size_t GetTupleGetItemOutIndex(const CNodePtr &tuple_get_item);
   // get input_anf_node's real kernel by recurse
   static KernelWithIndex VisitKernel(const AnfNodePtr &input_anf_node, size_t output_index);
-  static KernelWithIndex VisitKernelWithReturnType(const AnfNodePtr &input_anf_node, size_t output_index,
-                                                   bool skip_nop_node = false,
-                                                   const std::vector<PrimitivePtr> &return_types = {
-                                                     prim::kPrimMakeTuple});
+  static KernelWithIndex VisitKernelWithReturnType(
+    const AnfNodePtr &input_anf_node, size_t output_index, bool skip_nop_node = false,
+    const std::vector<PrimitivePtr> &return_types = {prim::kPrimMakeTuple},
+    abstract::AbstractBasePtr *abstract = nullptr);
   static std::vector<AnfNodePtr> GetAllOutput(const AnfNodePtr &node,
                                               const std::vector<PrimitivePtr> &return_types = {});
-  static std::vector<KernelWithIndex> GetAllOutputWithIndex(const AnfNodePtr &node,
-                                                            std::set<AnfNodePtr> *visited_call_nodes = nullptr);
+  static std::vector<KernelWithIndex> GetAllOutputWithIndex(const AnfNodePtr &node);
   // get cnode primitive
   static AnfNodePtr GetCNodePrimitiveNode(const CNodePtr &node);
   static void SetNodeInput(const CNodePtr &node, const AnfNodePtr &input_node, size_t index);
@@ -169,6 +168,9 @@ class AnfRuntimeAlgorithm {
   // get output shapes for tbe build
   static std::vector<int64_t> GetOutputDeviceShapeForTbeBuild(const AnfNodePtr &node, const size_t output_idx,
                                                               const std::string &format);
+  // get input shapes for tbe build
+  static std::vector<int64_t> GetInputDeviceShapeForTbeBuild(const AnfNodePtr &node, const size_t input_idx,
+                                                             const std::string &format);
   // Get Input Padding Axis
   static std::string GetInputReshapeType(const AnfNodePtr &node, size_t output_idx);
   // Get Output Padding Axis
@@ -188,6 +190,9 @@ class AnfRuntimeAlgorithm {
   static const DeviceAddress *GetOutputAddr(const AnfNodePtr &node, size_t output_idx, bool skip_nop_node = true);
   // get mutable output device addr of anf_node
   static DeviceAddressPtr GetMutableOutputAddr(const AnfNodePtr &node, size_t output_idx, bool skip_nop_node = true);
+  static DeviceAddressPtr GetMutableOutputAddr(const KernelWithIndex &node_output_index, bool skip_nop_node) {
+    return GetMutableOutputAddr(node_output_index.first, node_output_index.second, skip_nop_node);
+  }
   // check whether output addr is exist or not
   static bool OutputAddrExist(const AnfNodePtr &node, size_t output_idx, bool skip_nop_node = false);
   // check whether workspace addr is exist or not
@@ -197,6 +202,7 @@ class AnfRuntimeAlgorithm {
                                                     bool skip_nop_node = true);
   static DeviceAddressPtr GetPrevNodeMutableOutputAddr(const AnfNodePtr &anf_node, size_t input_idx,
                                                        bool skip_nop_node = true);
+  static size_t GetOutputAddressNum(const AnfNodePtr &node);
   // set output device addr of anf_node
   static void SetOutputAddr(const DeviceAddressPtr &addr, size_t output_idx, AnfNode *node);
   // set workspace device addr of anf_node
@@ -233,10 +239,6 @@ class AnfRuntimeAlgorithm {
   static kernel::KernelMod *GetKernelMod(const AnfNodePtr &node);
   // set kernel mod
   static void SetKernelMod(const kernel::KernelModPtr &kernel_mod, AnfNode *node);
-  // checkout whether the anf node is a real kernel that can run on device,parameter and constant is real kernel too
-  static bool IsRealKernel(const AnfNodePtr &node);
-  // checkout whether the anf node is a real kernel that is a cnode and can run on device
-  static bool IsRealCNodeKernel(const AnfNodePtr &node);
   // checkout whether the anf node is a graph kernel.
   static bool IsGraphKernel(const AnfNodePtr &node);
   // checkout whether the anf node is an inner node of graph kernel.
@@ -247,6 +249,8 @@ class AnfRuntimeAlgorithm {
   static bool IsParameterWeight(const ParameterPtr &node);
   // checkout whether the anf node is include the label_index.
   static bool IsLabelIndexInNode(const AnfNodePtr &node, size_t label_index);
+  // Check whether the cnode update parameter
+  static bool IsUpdateParameterKernel(const CNodePtr &node);
   // set stream id of kernel,which will be set in stream assign and be used in stream generate
   static void SetStreamId(uint32_t stream_id, AnfNode *node);
   // get stream id
@@ -284,18 +288,24 @@ class AnfRuntimeAlgorithm {
   static TypeId GetCNodeOutputPrecision(const AnfNodePtr &node);
   // get fix output precision from prev node, input_idx is the input index of current node related to prev node.
   static TypeId GetPrevNodeOutputPrecision(const AnfNodePtr &node, size_t input_idx);
+  static bool IsNodeInputDynamicShape(const CNodePtr &anf_node_ptr);
   static bool IsDynamicShape(const AnfNodePtr &node);
   static bool HasDynamicShapeFlag(const PrimitivePtr &prim);
   static bool IsCondControlKernel(const CNodePtr &node);
   static bool IsIndependentNode(const CNodePtr &node);
   static bool GetBooleanAttr(const AnfNodePtr &node, const std::string &attr);
+  static std::optional<string> GetDumpFlag(const AnfNodePtr &node);
   static void GetRealDynamicShape(const std::vector<size_t> &shape, NotNull<std::vector<int64_t> *> dynamic_shape);
   static std::vector<int64_t> GetInputMaxShape(const AnfNodePtr &anf_node, size_t index);
   static std::vector<int64_t> GetInputMinShape(const AnfNodePtr &anf_node, size_t index);
   static std::vector<int64_t> GetOutputMaxShape(const AnfNodePtr &anf_node, size_t index);
   static std::vector<int64_t> GetOutputMinShape(const AnfNodePtr &anf_node, size_t index);
   static bool IsNodeDynamicShape(const AnfNodePtr &node);
+  static bool IsHostKernel(const CNodePtr &node);
   static void InferShape(const CNodePtr &node, std::map<uint32_t, tensor::TensorPtr> *depend_tensors = nullptr);
+  // return true if use cnode_input's abstract, false if use real_input's abstract
+  static bool AddArgList(AbstractBasePtrList *args_spec_list, const AnfNodePtr &cnode_input,
+                         const AnfNodePtr &real_input, size_t index);
   static std::vector<size_t> GetInputRealDeviceShapeIfExist(const AnfNodePtr &anf_node, size_t index);
   static std::vector<size_t> GetOutputRealDeviceShapeIfExist(const AnfNodePtr &anf_node, size_t index);
   // Find real input nodes.
@@ -303,6 +313,7 @@ class AnfRuntimeAlgorithm {
                                    std::set<AnfNodePtr> *visited);
   static void GetAllVisitedCNode(const CNodePtr &cnode, std::vector<AnfNodePtr> *used_kernels,
                                  std::set<AnfNodePtr> *visited);
+  static AnfNodePtr FetchFrontNodeByBackendNode(const AnfNodePtr &backend_node, const KernelGraph &graph);
   static void InsertMakeTupleForOutput(const NotNull<KernelGraphPtr> &root_graph);
   static AnfNodeIndexSet GetUpdateStateUsers(const FuncGraphManagerPtr &manager, const AnfNodePtr &node);
   // Get node real inputs, skip `MakeTuple`, `TupleGetItem`, `Depend`, `Load`, `UpdateState` etc.
@@ -318,7 +329,6 @@ class AnfRuntimeAlgorithm {
     }
     return result;
   }
-  static bool IsOneOfPrimitiveCNode(const AnfNodePtr &node, const PrimitiveSet &prim_set);
 
   // Judge a control operator need be compiled into kernel graph rather than be cut into single op and
   // executed in vm. For example, the operator "bprop_cut" will be compiled into kernel graph and be launch
@@ -326,24 +336,40 @@ class AnfRuntimeAlgorithm {
   static bool IsControlOpExecInBackend(const AnfNodePtr &node);
 
   static bool IsNodeInputContainMonad(const AnfNodePtr &node);
+  // Check if node is non-task op.
+  static bool IsNonTaskOp(const CNodePtr &node);
+  // Check if node has none input after IR fusion.
+  static bool IsNoneInput(const AnfNodePtr &node, size_t index);
   // Save inputs/outputs/workspace address in kernel_mod.
   static void CacheAddrForGraph(const KernelGraphPtr &kernel_graph);
   static void CacheAddrForKernel(const AnfNodePtr &node, kernel::KernelMod *kernel_mod);
   static void CacheAddrForAtomicClean(const AnfNodePtr &node, kernel::KernelMod *kernel_mod);
-  // Check whether node is a call node, there are two types of call nodes:
-  // 1. First input of node is a cnode.
-  // 2. First input of node is a funcgraph value node.
+  // Check whether node is a call node, call nodes are those cnodes whose first input is not primitive node.
   static bool IsCallNode(const AnfNodePtr &node);
-  // Find all funcgraphs that the call node will call.
-  static std::set<FuncGraphPtr> GetFuncGraphbyCallNode(const AnfNodePtr &node, size_t call_depth = 1);
-  // Check whether node has a partial structure, a node is a partial structure whicih:
-  // 1. a partial cnode.
-  // 2. a funcgraph value node.
-  static bool IsPartial(const AnfNodePtr &node);
-  // Get funcgraph in partial structure.
-  // Depth represents the number of layers of the call. When the first input of the call node is a call node,
-  // the funcgraph in the return value of the inner call needs to be returned.
-  static FuncGraphPtr GetFuncGraphFromPartial(const AnfNodePtr &node, size_t depth = 1);
+  // Get the output number according to abstract, when there is a tuple in abstract, it needs to get recursively.
+  static size_t GetOutputNumByAbstract(const AbstractBasePtr &node_abstract);
+  // Get attr groups
+  static int64_t GetAttrGroups(const AnfNodePtr &node, size_t index);
+
+  static inline bool IsAllgather(const CNodePtr &cnode) { return GetCNodeName(cnode) == kAllGatherOpName; }
+
+  static inline bool IsFusion(const CNodePtr &cnode) {
+    return HasNodeAttr(kAttrFusion, cnode) && GetNodeAttr<int64_t>(cnode, kAttrFusion) > 0;
+  }
+
+  static inline bool IsFromParallelOptimizer(const CNodePtr &cnode) {
+    auto primitive = GetCNodePrimitive(cnode);
+    return (primitive != nullptr) && primitive->instance_name().find("parallel_optimizer") != std::string::npos;
+  }
+
+  static inline bool IsRecompute(const CNodePtr &cnode) {
+    auto attr_dup = cnode->GetAttr(kAttrDuplicated);
+    return attr_dup != nullptr && GetValue<bool>(attr_dup);
+  }
+
+  static void UpdateGraphValidRefPair(const KernelGraphPtr &graph);
+  // Get the real output node and indexes of get item, make tuple, depend, load.
+  static AnfNodePtr GetTupleIndexes(const AnfNodePtr &node, std::vector<size_t> *index_stack);
 };
 }  // namespace session
 using AnfAlgo = session::AnfRuntimeAlgorithm;

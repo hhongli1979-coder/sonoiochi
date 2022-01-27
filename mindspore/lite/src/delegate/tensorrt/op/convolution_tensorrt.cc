@@ -63,6 +63,7 @@ int ConvolutionTensorRT::AddInnerOp(nvinfer1::INetworkDefinition *network) {
       return RET_ERROR;
     }
     transpose_layer_in->setName((op_name_ + "_transpose2NCHW").c_str());
+    tensor_name_map_[transpose_layer_in->getOutput(0)->getName()] = op_name_;
     conv_input = transpose_layer_in->getOutput(0);
   }
 
@@ -83,7 +84,10 @@ int ConvolutionTensorRT::AddInnerOp(nvinfer1::INetworkDefinition *network) {
     return RET_ERROR;
   }
   nvinfer1::Dims kernelSize = lite::ConvertCudaDims(std::vector<int64_t>(kernel_size->begin(), kernel_size->end()));
-
+  if (kernelSize.nbDims == -1) {
+    MS_LOG(ERROR) << "ConvertCudaDims failed for " << op_name_;
+    return RET_ERROR;
+  }
   // bias
   nvinfer1::Weights biasWeights{};
   if (in_tensors_.size() >= INPUT_SIZE3) {
@@ -102,6 +106,7 @@ int ConvolutionTensorRT::AddInnerOp(nvinfer1::INetworkDefinition *network) {
     return RET_ERROR;
   }
   conv_layer->setName((op_name_ + "_conv").c_str());
+  tensor_name_map_[conv_layer->getOutput(0)->getName()] = op_name_;
 
   // add params
   SetAttributes(conv_op, conv_layer);
@@ -112,7 +117,7 @@ int ConvolutionTensorRT::AddInnerOp(nvinfer1::INetworkDefinition *network) {
     activation_layer = conv_layer;
   } else {
     activation_layer =
-      ActivationTensorRT::AddActivation(network, conv_op->activation_type(), 0, conv_layer->getOutput(0));
+      ActivationTensorRT::AddActivation(network, conv_op->activation_type(), 0, 0, 0, conv_layer->getOutput(0));
     if (activation_layer == nullptr) {
       MS_LOG(ERROR) << "addActivation for conv failed";
       return RET_ERROR;
@@ -120,7 +125,9 @@ int ConvolutionTensorRT::AddInnerOp(nvinfer1::INetworkDefinition *network) {
     activation_layer->setName((op_name_ + "_activation").c_str());
   }
   activation_layer->getOutput(0)->setName((op_name_ + "_output").c_str());
-  this->AddInnerOutTensors(ITensorHelper{activation_layer->getOutput(0), Format::NCHW});
+  this->AddInnerOutTensors(ITensorHelper{activation_layer->getOutput(0), Format::NCHW, false});
+  // add tensor name mapping
+  tensor_name_map_[activation_layer->getOutput(0)->getName()] = op_name_;
   return RET_OK;
 }
 
@@ -129,6 +136,10 @@ void ConvolutionTensorRT::SetAttributes(const schema::Conv2DFusion *conv_op, nvi
   if (stride != nullptr) {
     auto stride_val = std::vector<int64_t>(stride->begin(), stride->end());
     auto dims = ConvertCudaDims(stride_val);
+    if (dims.nbDims == -1) {
+      MS_LOG(ERROR) << "ConvertCudaDims failed for " << op_name_;
+      return;
+    }
     conv_layer->setStrideNd(dims);
   }
 
@@ -136,6 +147,10 @@ void ConvolutionTensorRT::SetAttributes(const schema::Conv2DFusion *conv_op, nvi
   if (dilation != nullptr) {
     auto dilation_val = std::vector<int64_t>(dilation->begin(), dilation->end());
     auto dims = ConvertCudaDims(dilation_val);
+    if (dims.nbDims == -1) {
+      MS_LOG(ERROR) << "ConvertCudaDims failed for " << op_name_;
+      return;
+    }
     conv_layer->setDilationNd(dims);
   }
   int nbGroups = conv_op->group();
@@ -148,13 +163,15 @@ void ConvolutionTensorRT::SetAttributes(const schema::Conv2DFusion *conv_op, nvi
     conv_layer->setPaddingMode(nvinfer1::PaddingMode::kSAME_UPPER);
   } else {
     auto padding = conv_op->pad_list();
-    if (padding != nullptr) {
+    if (padding != nullptr && padding->size() == DIMENSION_4D) {
       auto padding_val = std::vector<int64_t>(padding->begin(), padding->end());
       nvinfer1::Dims dims{};
-      dims.nbDims = 2;
+      dims.nbDims = DIMENSION_2D;
       dims.d[0] = padding_val[0];
       dims.d[1] = padding_val[2];
       conv_layer->setPaddingNd(dims);
+    } else {
+      MS_LOG(WARNING) << "pad list is invalid for " << op_name_;
     }
   }
 }

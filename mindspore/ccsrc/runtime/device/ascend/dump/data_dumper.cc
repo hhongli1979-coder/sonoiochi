@@ -23,7 +23,9 @@
 #include "utility"
 #include "backend/session/anf_runtime_algorithm.h"
 #include "utils/convert_utils_base.h"
+#include "runtime/dev.h"
 #include "runtime/mem.h"
+#include "acl/acl_rt.h"
 #include "runtime/kernel.h"
 #include "runtime/rt_model.h"
 #include "runtime/device/ascend/ge_types_convert.h"
@@ -258,7 +260,11 @@ void DataDumper::ConstructDumpTask(NotNull<const CNodePtr &> kernel, NotNull<aic
   dump_task->set_end_graph(false);
   auto iter = runtime_info_map_.find(kernel->UniqueName());
   if (iter == runtime_info_map_.end()) {
-    MS_LOG(EXCEPTION) << "[DataDump] kernel name not found in runtime_info_map";
+    if (AnfAlgo::IsNonTaskOp(kernel.get())) {
+      MS_LOG(INFO) << "[DataDump] kernel [" << kernel->UniqueName() << "] is a non-task node, skip dump.";
+      return;
+    }
+    MS_LOG(EXCEPTION) << "[DataDump] kernel name not found in runtime_info_map, kernel name: " << kernel->UniqueName();
   }
   MS_EXCEPTION_IF_NULL(iter->second);
   auto task_id = std::get<kTupleTaskId>(*iter->second);
@@ -324,9 +330,15 @@ void DataDumper::OpDebugRegister() {
     return;
   }
 
-  rtError_t rt_ret = rtMalloc(&op_debug_buffer_addr_, kOpDebugHostMemSize, RT_MEMORY_DDR);
+  int64_t value = 0;
+  rtError_t rt_ret = rtGetRtCapability(FEATURE_TYPE_MEMORY, MEMORY_INFO_TS_LIMITED, &value);
   if (rt_ret != RT_ERROR_NONE) {
-    MS_LOG(EXCEPTION) << "[DataDump] Call rtMalloc failed, ret = " << rt_ret;
+    MS_LOG(EXCEPTION) << "[DataDump] Call rt api rtGetRtCapability failed, ret = " << rt_ret;
+  }
+  auto memory_type = (value == static_cast<int64_t>(RT_CAPABILITY_SUPPORT)) ? RT_MEMORY_TS : RT_MEMORY_HBM;
+  rt_ret = rtMalloc(&op_debug_buffer_addr_, kOpDebugHostMemSize, memory_type);
+  if (rt_ret != RT_ERROR_NONE) {
+    MS_LOG(EXCEPTION) << "[DataDump] Call rt api rtMalloc failed, ret = " << rt_ret;
   }
 
   rt_ret = rtMalloc(&op_debug_dump_args_, kOpDebugDevMemSize, RT_MEMORY_HBM);
@@ -335,9 +347,9 @@ void DataDumper::OpDebugRegister() {
   }
 
   rt_ret =
-    rtMemcpy(op_debug_dump_args_, sizeof(void *), &op_debug_buffer_addr_, sizeof(void *), RT_MEMCPY_HOST_TO_DEVICE);
+    aclrtMemcpy(op_debug_dump_args_, sizeof(void *), &op_debug_buffer_addr_, sizeof(void *), ACL_MEMCPY_HOST_TO_DEVICE);
   if (rt_ret != RT_ERROR_NONE) {
-    MS_LOG(EXCEPTION) << "[DataDump] Call rtMemcpy failed, ret = " << rt_ret;
+    MS_LOG(EXCEPTION) << "[DataDump] Call aclrtMemcpy failed, ret = " << rt_ret;
   }
 
   rt_ret = rtDebugRegister(model_handle_(), op_debug_mode, op_debug_buffer_addr_, &debug_stream_id_, &debug_task_id_);
@@ -359,7 +371,8 @@ void DataDumper::OpDebugUnregister() {
   MS_LOG(INFO) << "[DataDump] Start.";
   rtError_t rt_ret = rtDebugUnRegister(model_handle_());
   if (rt_ret != RT_ERROR_NONE) {
-    MS_LOG(EXCEPTION) << "[DataDump] Call rtDebugUnRegister failed, ret = " << rt_ret;
+    MS_LOG(ERROR) << "[DataDump] Call rtDebugUnRegister failed, ret = " << rt_ret;
+    return;
   }
 }
 #endif
@@ -381,9 +394,9 @@ void DataDumper::RtLoadDumpData(const aicpu::dump::OpMappingInfo &dump_info, voi
   if (rt_ret != RT_ERROR_NONE) {
     MS_LOG(EXCEPTION) << "[DataDump] Call rtMalloc failed";
   }
-  rt_ret = rtMemcpy(*ptr, proto_size, proto_str.c_str(), proto_size, RT_MEMCPY_HOST_TO_DEVICE);
+  rt_ret = aclrtMemcpy(*ptr, proto_size, proto_str.c_str(), proto_size, ACL_MEMCPY_HOST_TO_DEVICE);
   if (rt_ret != RT_ERROR_NONE) {
-    MS_LOG(EXCEPTION) << "[DataDump] Call rtMemcpy failed";
+    MS_LOG(EXCEPTION) << "[DataDump] Call aclrtMemcpy failed";
   }
 
   MS_LOG(INFO) << "[DataDump] rtDatadumpInfoLoad start";
@@ -452,6 +465,9 @@ void DataDumper::DumpKernelInput(const CNodePtr &kernel, void *args, NotNull<aic
   auto input_size = AnfAlgo::GetInputTensorNum(kernel);
   uint64_t offset = 0;
   for (size_t i = 0; i < input_size; ++i) {
+    if (AnfAlgo::IsNoneInput(kernel, i)) {
+      continue;
+    }
     aicpu::dump::Input input;
     auto input_node_with_index = AnfAlgo::GetPrevNodeOutput(kernel, i);
     auto input_node = input_node_with_index.first;

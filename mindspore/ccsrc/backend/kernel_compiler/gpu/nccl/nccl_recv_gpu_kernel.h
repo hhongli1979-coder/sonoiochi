@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -25,14 +25,10 @@
 namespace mindspore {
 namespace kernel {
 template <typename T>
-class NcclRecvGpuKernel : public NcclGpuKernel {
+class NcclRecvGpuKernel : public NcclGpuKernelMod {
  public:
-  NcclRecvGpuKernel() : src_rank_(-1), collective_handle_(nullptr) {}
+  NcclRecvGpuKernel() : src_rank_(-1) {}
   ~NcclRecvGpuKernel() override = default;
-
-  const std::vector<size_t> &GetInputSizeList() const override { return input_size_list_; }
-  const std::vector<size_t> &GetOutputSizeList() const override { return output_size_list_; }
-  const std::vector<size_t> &GetWorkspaceSizeList() const override { return workspace_size_list_; }
 
   bool Launch(const std::vector<AddressPtr> &, const std::vector<AddressPtr> &, const std::vector<AddressPtr> &outputs,
               void *stream_ptr) override {
@@ -40,31 +36,26 @@ class NcclRecvGpuKernel : public NcclGpuKernel {
       return true;
     }
     T *output_addr = GetDeviceAddress<T>(outputs, 0);
-    auto nccl_recv_func = reinterpret_cast<Recv>(dlsym(const_cast<void *>(collective_handle_), "Recv"));
-    MS_EXCEPTION_IF_NULL(nccl_recv_func);
-    CHECK_NCCL_RET_WITH_EXCEPT(kernel_node_,
-                               (*nccl_recv_func)(output_addr, output_size_list_[0] / sizeof(T), nccl_data_type_,
-                                                 src_rank_, reinterpret_cast<cudaStream_t>(stream_ptr), group_name_),
-                               "ncclRecv failed");
+    (void)Recv(output_addr, output_size_list_[0] / sizeof(T), nccl_data_type_, src_rank_,
+               reinterpret_cast<cudaStream_t>(stream_ptr), group_name_);
     return true;
   }
 
   bool Init(const CNodePtr &kernel_node) override {
+    auto kernel_name = AnfAlgo::GetCNodeName(kernel_node);
     MS_EXCEPTION_IF_NULL(kernel_node);
     kernel_node_ = kernel_node;
     size_t output_num = AnfAlgo::GetOutputTensorNum(kernel_node);
     if (output_num != 1) {
-      MS_LOG(ERROR) << "Output number is " << output_num << ", but NCCL receive needs 1 output.";
-      return false;
+      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of outputs should be 1, but got " << output_num;
     }
     src_rank_ = static_cast<int>(GetAttr<int64_t>(kernel_node, "src_rank"));
     group_name_ = GetAttr<std::string>(kernel_node, kAttrGroup);
     nccl_data_type_ = nccl_dtype(AnfAlgo::GetOutputDeviceDataType(kernel_node, 0));
 
     auto output_shape = AnfAlgo::GetOutputInferShape(kernel_node, 0);
-    is_null_input_ = CHECK_NULL_INPUT(output_shape);
+    is_null_input_ = CHECK_SHAPE_NULL(output_shape, kernel_name, "output");
     if (is_null_input_) {
-      MS_LOG(WARNING) << "For 'NcclRecvGpuKernel', output is null";
       InitSizeLists();
       return true;
     }
@@ -73,8 +64,7 @@ class NcclRecvGpuKernel : public NcclGpuKernel {
     output_size_list_.push_back(output_size);
     MS_LOG(INFO) << "NcclRecv source rank is " << src_rank_ << ", group name is " << group_name_;
 
-    collective_handle_ = device::gpu::CollectiveInitializer::instance().collective_handle();
-    MS_EXCEPTION_IF_NULL(collective_handle_);
+    SelectCollectiveHandle();
     return true;
   }
 
@@ -82,12 +72,8 @@ class NcclRecvGpuKernel : public NcclGpuKernel {
   void InitSizeLists() override {}
 
  private:
-  std::vector<size_t> input_size_list_;
-  std::vector<size_t> output_size_list_;
-  std::vector<size_t> workspace_size_list_;
   int src_rank_;
   bool is_null_input_;
-  const void *collective_handle_;
 };
 }  // namespace kernel
 }  // namespace mindspore

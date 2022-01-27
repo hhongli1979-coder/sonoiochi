@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -40,11 +40,10 @@ struct PyFuncArgumentInfo {
   std::vector<PythonOjectType> object_types;
 };
 
-class PyFuncCpuKernel : public CPUKernel {
+class PyFuncCpuKernelMod : public NativeCpuKernelMod {
  public:
-  PyFuncCpuKernel()
-      : is_custom_(false), init_(false), fake_output_(false), single_scalar_output_(false), func_id_(-1) {}
-  ~PyFuncCpuKernel() = default;
+  PyFuncCpuKernelMod() : init_(false), fake_output_(false), single_scalar_output_(false), func_id_(-1) {}
+  ~PyFuncCpuKernelMod() = default;
 
   // Init kernel including analyse PyFunc input and output info.
   void InitKernel(const CNodePtr &kernel_node) override;
@@ -59,10 +58,6 @@ class PyFuncCpuKernel : public CPUKernel {
   py::function GetPythonFunc();
   bool ExecuteKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &outputs);
 
-  // both mindspore.ops.operations.custom_ops.Custom and mindspore.ops.operations.PyFunc will launch
-  // this kernel (these two have similar features, will further be unified);if is_custom_ is true, then it's
-  // launched from Custom; if not, it's from PyFunc
-  bool is_custom_;
   bool init_;
   bool fake_output_;
   bool single_scalar_output_;

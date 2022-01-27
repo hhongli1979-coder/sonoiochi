@@ -76,7 +76,11 @@ lite::Tensor *CreateConstTensor(const lite::Tensor *tensor, const std::vector<in
     return nullptr;
   }
 
-  MS_CHECK_FALSE(new_tensor->Size() == 0, nullptr);
+  if (new_tensor->Size() == 0) {
+    delete new_tensor;
+    MS_LOG(ERROR) << "Tensor data size should not be 0.";
+    return nullptr;
+  }
   uint8_t *new_tensor_data = reinterpret_cast<uint8_t *>(tensor->data()) + index * new_tensor->Size();
   memcpy(new_tensor->data(), reinterpret_cast<void *>(new_tensor_data), new_tensor->Size());
   return new_tensor;
@@ -84,7 +88,7 @@ lite::Tensor *CreateConstTensor(const lite::Tensor *tensor, const std::vector<in
 
 lite::Tensor *CreateVarTensor(const TensorInfo &tensor_info, bool inferred) {
   auto tensor = new (std::nothrow) lite::Tensor();
-  if (!tensor) {
+  if (tensor == nullptr) {
     MS_LOG(ERROR) << "new tensor failed.";
     return nullptr;
   }
@@ -166,7 +170,10 @@ int GroupConvCreator::NewConstTensor(std::vector<lite::Tensor *> *tensors, int g
 
 void GroupConvCreator::SetShapeOfTensors() {
   int new_in_channel = origin_inputs_.at(kWeightIndex)->Channel();
-  int new_out_channel;
+  int new_out_channel = 0;
+  if (conv_param_ == nullptr) {
+    return;
+  }
   if (conv_param_->group_ == 0) {
     MS_LOG(ERROR) << "Divisor 'group' cannot be 0.";
     return;

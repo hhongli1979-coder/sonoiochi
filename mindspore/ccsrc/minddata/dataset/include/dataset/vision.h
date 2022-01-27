@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -31,15 +31,13 @@
 
 namespace mindspore {
 namespace dataset {
-
 class TensorOperation;
 
 // Transform operations for performing computer vision.
 namespace vision {
-
 /// \brief AdjustGamma TensorTransform.
 /// \note Apply gamma correction on input image.
-class AdjustGamma final : public TensorTransform {
+class MS_API AdjustGamma final : public TensorTransform {
  public:
   /// \brief Constructor.
   /// \param[in] gamma Non negative real number, which makes the output image pixel value
@@ -49,10 +47,10 @@ class AdjustGamma final : public TensorTransform {
   /// \code
   ///     /* Define operations */
   ///     auto decode_op = vision::Decode();
-  ///     auto adjustgamma_op = vision::AdjustGamma(10.0);
+  ///     auto adjust_gamma_op = vision::AdjustGamma(10.0);
   ///
   ///     /* dataset is an instance of Dataset object */
-  ///     dataset = dataset->Map({decode_op, adjustgamma_op},  // operations
+  ///     dataset = dataset->Map({decode_op, adjust_gamma_op},  // operations
   ///                            {"image"});                   // input columns
   /// \endcode
   explicit AdjustGamma(float gamma, float gain = 1);
@@ -70,8 +68,48 @@ class AdjustGamma final : public TensorTransform {
   std::shared_ptr<Data> data_;
 };
 
+/// \brief Apply AutoAugment data augmentation method.
+class MS_API AutoAugment final : public TensorTransform {
+ public:
+  /// \brief Constructor.
+  /// \param[in] policy An enum for the data auto augmentation policy (default=AutoAugmentPolicy::kImageNet).
+  ///     - AutoAugmentPolicy::kIMAGENET, AutoAugment policy learned on the ImageNet dataset.
+  ///     - AutoAugmentPolicy::kCIFAR10, AutoAugment policy learned on the Cifar10 dataset.
+  ///     - AutoAugmentPolicy::kSVHN, AutoAugment policy learned on the SVHN dataset.
+  /// \param[in] interpolation An enum for the mode of interpolation (default=InterpolationMode::kNearestNeighbour).
+  ///     - InterpolationMode::kLinear, Interpolation method is blinear interpolation.
+  ///     - InterpolationMode::kNearestNeighbour, Interpolation method is nearest-neighbor interpolation.
+  ///     - InterpolationMode::kCubic, Interpolation method is bicubic interpolation.
+  /// \param[in] fill_value A vector representing the pixel intensity of the borders (default={0, 0, 0}).
+  /// \par Example
+  /// \code
+  ///     /* Define operations */
+  ///     auto decode_op = vision::Decode();
+  ///     auto auto_augment_op = vision::AutoAugment(AutoAugmentPolicy::kImageNet,
+  ///                                                InterpolationMode::kNearestNeighbour, {0, 0, 0});
+  ///     /* dataset is an instance of Dataset object */
+  ///     dataset = dataset->Map({decode_op, auto_augment_op}, // operations
+  ///                            {"image"});                   // input columns
+  /// \endcode
+  explicit AutoAugment(AutoAugmentPolicy policy = AutoAugmentPolicy::kImageNet,
+                       InterpolationMode interpolation = InterpolationMode::kNearestNeighbour,
+                       const std::vector<uint8_t> &fill_value = {0, 0, 0});
+
+  /// \brief Destructor.
+  ~AutoAugment() = default;
+
+ protected:
+  /// \brief The function to convert a TensorTransform object into a TensorOperation object.
+  /// \return Shared pointer to TensorOperation object.
+  std::shared_ptr<TensorOperation> Parse() override;
+
+ private:
+  struct Data;
+  std::shared_ptr<Data> data_;
+};
+
 /// \brief Apply automatic contrast on the input image.
-class AutoContrast final : public TensorTransform {
+class MS_API AutoContrast final : public TensorTransform {
  public:
   /// \brief Constructor.
   /// \param[in] cutoff Percent of pixels to cut off from the histogram, the valid range of cutoff value is 0 to 50.
@@ -79,14 +117,14 @@ class AutoContrast final : public TensorTransform {
   /// \par Example
   /// \code
   ///     /* Define operations */
-  ///     std::shared_ptr<TensorTransform> decode_op = std::make_shared<vision::Decode>();
-  ///     std::shared_ptr<TensorTransform> autocontrast_op = std::make_shared<vision::AutoContrast>(10.0, {10, 20});
+  ///     auto decode_op = vision::Decode();
+  ///     auto autocontrast_op = vision::AutoContrast(10.0, {10, 20});
   ///
   ///     /* dataset is an instance of Dataset object */
   ///     dataset = dataset->Map({decode_op, autocontrast_op},  // operations
   ///                            {"image"});                    // input columns
   /// \endcode
-  explicit AutoContrast(float cutoff = 0.0, std::vector<uint32_t> ignore = {});
+  explicit AutoContrast(float cutoff = 0.0, const std::vector<uint32_t> &ignore = {});
 
   /// \brief Destructor.
   ~AutoContrast() = default;
@@ -103,7 +141,7 @@ class AutoContrast final : public TensorTransform {
 
 /// \brief BoundingBoxAugment TensorTransform.
 /// \note  Apply a given image transform on a random selection of bounding box regions of a given image.
-class BoundingBoxAugment final : public TensorTransform {
+class MS_API BoundingBoxAugment final : public TensorTransform {
  public:
   /// \brief Constructor.
   /// \param[in] transform Raw pointer to the TensorTransform operation.
@@ -112,7 +150,7 @@ class BoundingBoxAugment final : public TensorTransform {
   /// \code
   ///     /* Define operations */
   ///     TensorTransform *rotate_op = new vision::RandomRotation({-180, 180});
-  ///     TensorTransform bbox_aug_op = vision::BoundingBoxAugment(rotate_op, 0.5);
+  ///     auto bbox_aug_op = vision::BoundingBoxAugment(rotate_op, 0.5);
   ///
   ///     /* dataset is an instance of Dataset object */
   ///     dataset = dataset->Map({bbox_aug_op},       // operations
@@ -148,7 +186,7 @@ class BoundingBoxAugment final : public TensorTransform {
   ///     dataset = dataset->Map({bbox_aug_op},       // operations
   ///                            {"image", "bbox"});  // input columns
   /// \endcode
-  explicit BoundingBoxAugment(const std::reference_wrapper<TensorTransform> transform, float ratio = 0.3);
+  explicit BoundingBoxAugment(const std::reference_wrapper<TensorTransform> &transform, float ratio = 0.3);
 
   /// \brief Destructor.
   ~BoundingBoxAugment() = default;
@@ -164,7 +202,7 @@ class BoundingBoxAugment final : public TensorTransform {
 };
 
 /// \brief Change the color space of the image.
-class ConvertColor final : public TensorTransform {
+class MS_API ConvertColor final : public TensorTransform {
  public:
   /// \brief Constructor.
   /// \param[in] convert_mode The mode of image channel conversion.
@@ -192,7 +230,7 @@ class ConvertColor final : public TensorTransform {
 
 /// \brief Mask a random section of each image with the corresponding part of another randomly
 ///     selected image in that batch.
-class CutMixBatch final : public TensorTransform {
+class MS_API CutMixBatch final : public TensorTransform {
  public:
   /// \brief Constructor.
   /// \param[in] image_batch_format The format of the batch.
@@ -221,7 +259,7 @@ class CutMixBatch final : public TensorTransform {
 };
 
 /// \brief Randomly cut (mask) out a given number of square patches from the input image.
-class CutOut final : public TensorTransform {
+class MS_API CutOut final : public TensorTransform {
  public:
   /// \brief Constructor.
   /// \param[in] length Integer representing the side length of each square patch.
@@ -249,7 +287,7 @@ class CutOut final : public TensorTransform {
 };
 
 /// \brief Apply histogram equalization on the input image.
-class Equalize final : public TensorTransform {
+class MS_API Equalize final : public TensorTransform {
  public:
   /// \brief Constructor.
   /// \par Example
@@ -271,7 +309,7 @@ class Equalize final : public TensorTransform {
 };
 
 /// \brief Flip the input image horizontally.
-class HorizontalFlip final : public TensorTransform {
+class MS_API HorizontalFlip final : public TensorTransform {
  public:
   /// \brief Constructor.
   /// \par Example
@@ -293,7 +331,7 @@ class HorizontalFlip final : public TensorTransform {
 };
 
 /// \brief Transpose the input image; shape (H, W, C) to shape (C, H, W).
-class HWC2CHW final : public TensorTransform {
+class MS_API HWC2CHW final : public TensorTransform {
  public:
   /// \brief Constructor.
   /// \par Example
@@ -315,7 +353,7 @@ class HWC2CHW final : public TensorTransform {
 };
 
 /// \brief Apply invert on the input image in RGB mode.
-class Invert final : public TensorTransform {
+class MS_API Invert final : public TensorTransform {
  public:
   /// \brief Constructor.
   /// \par Example
@@ -338,7 +376,7 @@ class Invert final : public TensorTransform {
 
 /// \brief Apply MixUp transformation on an input batch of images and labels. The labels must be in
 ///     one-hot format and Batch must be called before calling this function.
-class MixUpBatch final : public TensorTransform {
+class MS_API MixUpBatch final : public TensorTransform {
  public:
   /// \brief Constructor.
   /// \param[in] alpha hyperparameter of beta distribution (default = 1.0).
@@ -366,7 +404,7 @@ class MixUpBatch final : public TensorTransform {
 
 /// \brief Normalize the input image with respect to mean and standard deviation and pads an extra
 ///     channel with value zero.
-class NormalizePad final : public TensorTransform {
+class MS_API NormalizePad final : public TensorTransform {
  public:
   /// \brief Constructor.
   /// \param[in] mean A vector of mean values for each channel, with respect to channel order.
@@ -404,7 +442,7 @@ class NormalizePad final : public TensorTransform {
 };
 
 /// \brief Pad the image according to padding parameters.
-class Pad final : public TensorTransform {
+class MS_API Pad final : public TensorTransform {
  public:
   /// \brief Constructor.
   /// \param[in] padding A vector representing the number of pixels to pad the image.
@@ -433,7 +471,7 @@ class Pad final : public TensorTransform {
   ///     dataset = dataset->Map({decode_op, pad_op},  // operations
   ///                            {"image"});           // input columns
   /// \endcode
-  explicit Pad(std::vector<int32_t> padding, std::vector<uint8_t> fill_value = {0},
+  explicit Pad(const std::vector<int32_t> &padding, const std::vector<uint8_t> &fill_value = {0},
                BorderType padding_mode = BorderType::kConstant);
 
   /// \brief Destructor.
@@ -450,7 +488,7 @@ class Pad final : public TensorTransform {
 };
 
 /// \brief Automatically adjust the contrast of the image with a given probability.
-class RandomAutoContrast final : public TensorTransform {
+class MS_API RandomAutoContrast final : public TensorTransform {
  public:
   /// \brief Constructor.
   /// \param[in] cutoff Percent of the lightest and darkest pixels to be cut off from
@@ -469,7 +507,7 @@ class RandomAutoContrast final : public TensorTransform {
   ///     dataset = dataset->Map({decode_op, random_auto_contrast_op},  // operations
   ///                            {"image"});                            // input columns
   /// \endcode
-  explicit RandomAutoContrast(float cutoff = 0.0, std::vector<uint32_t> ignore = {}, float prob = 0.5);
+  explicit RandomAutoContrast(float cutoff = 0.0, const std::vector<uint32_t> &ignore = {}, float prob = 0.5);
 
   /// \brief Destructor.
   ~RandomAutoContrast() = default;
@@ -485,7 +523,7 @@ class RandomAutoContrast final : public TensorTransform {
 };
 
 /// \brief Randomly adjust the sharpness of the input image with a given probability.
-class RandomAdjustSharpness final : public TensorTransform {
+class MS_API RandomAdjustSharpness final : public TensorTransform {
  public:
   /// \brief Constructor.
   /// \param[in] degree A float representing sharpness adjustment degree, which must be non negative.
@@ -519,7 +557,7 @@ class RandomAdjustSharpness final : public TensorTransform {
 /// \brief Blend an image with its grayscale version with random weights
 ///        t and 1 - t generated from a given range. If the range is trivial
 ///        then the weights are determinate and t equals to the bound of the interval.
-class RandomColor final : public TensorTransform {
+class MS_API RandomColor final : public TensorTransform {
  public:
   /// \brief Constructor.
   /// \param[in] t_lb Lower bound random weights.
@@ -550,7 +588,7 @@ class RandomColor final : public TensorTransform {
 };
 
 /// \brief Randomly adjust the brightness, contrast, saturation, and hue of the input image.
-class RandomColorAdjust final : public TensorTransform {
+class MS_API RandomColorAdjust final : public TensorTransform {
  public:
   /// \brief Constructor.
   /// \param[in] brightness Brightness adjustment factor. Must be a vector of one or two values
@@ -566,14 +604,16 @@ class RandomColorAdjust final : public TensorTransform {
   /// \code
   ///     /* Define operations */
   ///     auto decode_op = vision::Decode();
-  ///     auto random_color_adjust_op = vision::RandomColorAdjust({1.0, 5.0}, {10.0, 20.0, {40.0, 40.0}});
+  ///     auto random_color_adjust_op = vision::RandomColorAdjust({1.0, 5.0}, {10.0, 20.0}, {40.0, 40.0});
   ///
   ///     /* dataset is an instance of Dataset object */
   ///     dataset = dataset->Map({decode_op, random_color_adjust_op},  // operations
   ///                            {"image"});                           // input columns
   /// \endcode
-  explicit RandomColorAdjust(std::vector<float> brightness = {1.0, 1.0}, std::vector<float> contrast = {1.0, 1.0},
-                             std::vector<float> saturation = {1.0, 1.0}, std::vector<float> hue = {0.0, 0.0});
+  explicit RandomColorAdjust(const std::vector<float> &brightness = {1.0, 1.0},
+                             const std::vector<float> &contrast = {1.0, 1.0},
+                             const std::vector<float> &saturation = {1.0, 1.0},
+                             const std::vector<float> &hue = {0.0, 0.0});
 
   /// \brief Destructor.
   ~RandomColorAdjust() = default;
@@ -589,7 +629,7 @@ class RandomColorAdjust final : public TensorTransform {
 };
 
 /// \brief Crop the input image at a random location.
-class RandomCrop final : public TensorTransform {
+class MS_API RandomCrop final : public TensorTransform {
  public:
   /// \brief Constructor.
   /// \param[in] size A vector representing the output size of the cropped image.
@@ -617,14 +657,14 @@ class RandomCrop final : public TensorTransform {
   /// \code
   ///     /* Define operations */
   ///     auto decode_op = vision::Decode();
-  ///     auto random_crop_op = vision::RandomCrop({255, 255}, {10, 10, 10, 10}});
+  ///     auto random_crop_op = vision::RandomCrop({255, 255}, {10, 10, 10, 10});
   ///
   ///     /* dataset is an instance of Dataset object */
   ///     dataset = dataset->Map({decode_op, random_crop_op},  // operations
   ///                            {"image"});                   // input columns
   /// \endcode
-  explicit RandomCrop(std::vector<int32_t> size, std::vector<int32_t> padding = {0, 0, 0, 0},
-                      bool pad_if_needed = false, std::vector<uint8_t> fill_value = {0, 0, 0},
+  explicit RandomCrop(const std::vector<int32_t> &size, const std::vector<int32_t> &padding = {0, 0, 0, 0},
+                      bool pad_if_needed = false, const std::vector<uint8_t> &fill_value = {0, 0, 0},
                       BorderType padding_mode = BorderType::kConstant);
 
   /// \brief Destructor.
@@ -641,7 +681,7 @@ class RandomCrop final : public TensorTransform {
 };
 
 /// \brief Equivalent to RandomResizedCrop TensorTransform, but crop the image before decoding.
-class RandomCropDecodeResize final : public TensorTransform {
+class MS_API RandomCropDecodeResize final : public TensorTransform {
  public:
   /// \brief Constructor.
   /// \param[in] size A vector representing the output size of the cropped image.
@@ -662,14 +702,14 @@ class RandomCropDecodeResize final : public TensorTransform {
   /// \par Example
   /// \code
   ///     /* Define operations */
-  ///     auto random_op = vision::RandomCropDecodeResize({255, 255}, {0.1, 0.5}});
+  ///     auto random_op = vision::RandomCropDecodeResize({255, 255}, {0.1, 0.5});
   ///
   ///     /* dataset is an instance of Dataset object */
   ///     dataset = dataset->Map({random_op},  // operations
   ///                            {"image"});              // input columns
   /// \endcode
-  explicit RandomCropDecodeResize(std::vector<int32_t> size, std::vector<float> scale = {0.08, 1.0},
-                                  std::vector<float> ratio = {3. / 4, 4. / 3},
+  explicit RandomCropDecodeResize(const std::vector<int32_t> &size, const std::vector<float> &scale = {0.08, 1.0},
+                                  const std::vector<float> &ratio = {3. / 4, 4. / 3},
                                   InterpolationMode interpolation = InterpolationMode::kLinear,
                                   int32_t max_attempts = 10);
 
@@ -688,7 +728,7 @@ class RandomCropDecodeResize final : public TensorTransform {
 
 /// \brief Crop the input image at a random location and adjust bounding boxes accordingly.
 ///        If the cropped area is out of bbox, the returned bbox will be empty.
-class RandomCropWithBBox final : public TensorTransform {
+class MS_API RandomCropWithBBox final : public TensorTransform {
  public:
   /// \brief Constructor.
   /// \param[in] size A vector representing the output size of the cropped image.
@@ -714,14 +754,14 @@ class RandomCropWithBBox final : public TensorTransform {
   /// \par Example
   /// \code
   ///     /* Define operations */
-  ///     auto random_op = vision::RandomCropWithBBox({224, 224}, {0, 0, 0, 0}});
+  ///     auto random_op = vision::RandomCropWithBBox({224, 224}, {0, 0, 0, 0});
   ///
   ///     /* dataset is an instance of Dataset object */
-  ///     dataset = dataset->Map({decode_op, random_op},  // operations
+  ///     dataset = dataset->Map({random_op},             // operations
   ///                            {"image", "bbox"});      // input columns
   /// \endcode
-  explicit RandomCropWithBBox(std::vector<int32_t> size, std::vector<int32_t> padding = {0, 0, 0, 0},
-                              bool pad_if_needed = false, std::vector<uint8_t> fill_value = {0, 0, 0},
+  explicit RandomCropWithBBox(const std::vector<int32_t> &size, const std::vector<int32_t> &padding = {0, 0, 0, 0},
+                              bool pad_if_needed = false, const std::vector<uint8_t> &fill_value = {0, 0, 0},
                               BorderType padding_mode = BorderType::kConstant);
 
   /// \brief Destructor.
@@ -738,7 +778,7 @@ class RandomCropWithBBox final : public TensorTransform {
 };
 
 /// \brief Randomly apply histogram equalization on the input image with a given probability.
-class RandomEqualize final : public TensorTransform {
+class MS_API RandomEqualize final : public TensorTransform {
  public:
   /// \brief Constructor.
   /// \param[in] prob A float representing the probability of equalization, which
@@ -769,7 +809,7 @@ class RandomEqualize final : public TensorTransform {
 };
 
 /// \brief Randomly flip the input image horizontally with a given probability.
-class RandomHorizontalFlip final : public TensorTransform {
+class MS_API RandomHorizontalFlip final : public TensorTransform {
  public:
   /// \brief Constructor.
   /// \param[in] prob A float representing the probability of flip.
@@ -799,7 +839,7 @@ class RandomHorizontalFlip final : public TensorTransform {
 };
 
 /// \brief Randomly flip the input image horizontally with a given probability and adjust bounding boxes accordingly.
-class RandomHorizontalFlipWithBBox final : public TensorTransform {
+class MS_API RandomHorizontalFlipWithBBox final : public TensorTransform {
  public:
   /// \brief Constructor.
   /// \param[in] prob A float representing the probability of flip.
@@ -809,7 +849,7 @@ class RandomHorizontalFlipWithBBox final : public TensorTransform {
   ///     auto random_op = vision::RandomHorizontalFlipWithBBox(1.0);
   ///
   ///     /* dataset is an instance of Dataset object */
-  ///     dataset = dataset->Map({decode_op, random_op},  // operations
+  ///     dataset = dataset->Map({random_op},             // operations
   ///                            {"image", "bbox"});      // input columns
   /// \endcode
   explicit RandomHorizontalFlipWithBBox(float prob = 0.5);
@@ -828,7 +868,7 @@ class RandomHorizontalFlipWithBBox final : public TensorTransform {
 };
 
 /// \brief Randomly invert the input image with a given probability.
-class RandomInvert final : public TensorTransform {
+class MS_API RandomInvert final : public TensorTransform {
  public:
   /// \brief Constructor.
   /// \param[in] prob A float representing the probability of the image being inverted, which
@@ -859,7 +899,7 @@ class RandomInvert final : public TensorTransform {
 };
 
 /// \brief Add AlexNet-style PCA-based noise to an image.
-class RandomLighting final : public TensorTransform {
+class MS_API RandomLighting final : public TensorTransform {
  public:
   /// \brief Constructor.
   /// \param[in] alpha A float representing the intensity of the image (default=0.05).
@@ -889,7 +929,7 @@ class RandomLighting final : public TensorTransform {
 };
 
 /// \brief Reduce the number of bits for each color channel randomly.
-class RandomPosterize final : public TensorTransform {
+class MS_API RandomPosterize final : public TensorTransform {
  public:
   /// \brief Constructor.
   /// \param[in] bit_range Range of random posterize to compress image.
@@ -920,7 +960,7 @@ class RandomPosterize final : public TensorTransform {
 };
 
 /// \brief Resize the input image using a randomly selected interpolation mode.
-class RandomResize final : public TensorTransform {
+class MS_API RandomResize final : public TensorTransform {
  public:
   /// \brief Constructor.
   /// \param[in] size A vector representing the output size of the resized image.
@@ -936,7 +976,7 @@ class RandomResize final : public TensorTransform {
   ///     dataset = dataset->Map({decode_op, random_op},  // operations
   ///                            {"image"});              // input columns
   /// \endcode
-  explicit RandomResize(std::vector<int32_t> size);
+  explicit RandomResize(const std::vector<int32_t> &size);
 
   /// \brief Destructor.
   ~RandomResize() = default;
@@ -953,7 +993,7 @@ class RandomResize final : public TensorTransform {
 
 /// \brief Resize the input image using a randomly selected interpolation mode and adjust
 ///     bounding boxes accordingly.
-class RandomResizeWithBBox final : public TensorTransform {
+class MS_API RandomResizeWithBBox final : public TensorTransform {
  public:
   /// \brief Constructor.
   /// \param[in] size A vector representing the output size of the resized image.
@@ -965,10 +1005,10 @@ class RandomResizeWithBBox final : public TensorTransform {
   ///     auto random_op = vision::RandomResizeWithBBox({50, 50});
   ///
   ///     /* dataset is an instance of Dataset object */
-  ///     dataset = dataset->Map({decode_op, random_op},  // operations
+  ///     dataset = dataset->Map({random_op},             // operations
   ///                            {"image", "bbox"});      // input columns
   /// \endcode
-  explicit RandomResizeWithBBox(std::vector<int32_t> size);
+  explicit RandomResizeWithBBox(const std::vector<int32_t> &size);
 
   /// \brief Destructor.
   ~RandomResizeWithBBox() = default;
@@ -984,7 +1024,7 @@ class RandomResizeWithBBox final : public TensorTransform {
 };
 
 /// \brief Crop the input image to a random size and aspect ratio.
-class RandomResizedCrop final : public TensorTransform {
+class MS_API RandomResizedCrop final : public TensorTransform {
  public:
   /// \brief Constructor.
   /// \param[in] size A vector representing the output size of the cropped image.
@@ -1013,8 +1053,8 @@ class RandomResizedCrop final : public TensorTransform {
   ///     dataset = dataset->Map({decode_op, random_op},  // operations
   ///                            {"image"});              // input columns
   /// \endcode
-  explicit RandomResizedCrop(std::vector<int32_t> size, std::vector<float> scale = {0.08, 1.0},
-                             std::vector<float> ratio = {3. / 4., 4. / 3.},
+  explicit RandomResizedCrop(const std::vector<int32_t> &size, const std::vector<float> &scale = {0.08, 1.0},
+                             const std::vector<float> &ratio = {3. / 4., 4. / 3.},
                              InterpolationMode interpolation = InterpolationMode::kLinear, int32_t max_attempts = 10);
 
   /// \brief Destructor.
@@ -1032,7 +1072,7 @@ class RandomResizedCrop final : public TensorTransform {
 
 /// \brief Crop the input image to a random size and aspect ratio.
 ///        If cropped area is out of bbox, the return bbox will be empty.
-class RandomResizedCropWithBBox final : public TensorTransform {
+class MS_API RandomResizedCropWithBBox final : public TensorTransform {
  public:
   /// \brief Constructor.
   /// \param[in] size A vector representing the output size of the cropped image.
@@ -1053,15 +1093,17 @@ class RandomResizedCropWithBBox final : public TensorTransform {
   /// \par Example
   /// \code
   ///     /* Define operations */
-  ///     auto random_op = vision::RandomResizeWithBBox({50, 50}, {0.05, 0.5}, {0.2, 0.4}, InterpolationMode::kCubic);
+  ///     auto random_op = vision::RandomResizedCropWithBBox({50, 50}, {0.05, 0.5}, {0.2, 0.4},
+  ///                                                        InterpolationMode::kCubic);
   ///
   ///     /* dataset is an instance of Dataset object */
-  ///     dataset = dataset->Map({decode_op, random_op},  // operations
+  ///     dataset = dataset->Map({random_op},             // operations
   ///                            {"image", "bbox"});      // input columns
   /// \endcode
-  RandomResizedCropWithBBox(std::vector<int32_t> size, std::vector<float> scale = {0.08, 1.0},
-                            std::vector<float> ratio = {3. / 4., 4. / 3.},
-                            InterpolationMode interpolation = InterpolationMode::kLinear, int32_t max_attempts = 10);
+  explicit RandomResizedCropWithBBox(const std::vector<int32_t> &size, const std::vector<float> &scale = {0.08, 1.0},
+                                     const std::vector<float> &ratio = {3. / 4., 4. / 3.},
+                                     InterpolationMode interpolation = InterpolationMode::kLinear,
+                                     int32_t max_attempts = 10);
 
   /// \brief Destructor.
   ~RandomResizedCropWithBBox() = default;
@@ -1077,7 +1119,7 @@ class RandomResizedCropWithBBox final : public TensorTransform {
 };
 
 /// \brief Rotate the image according to parameters.
-class RandomRotation final : public TensorTransform {
+class MS_API RandomRotation final : public TensorTransform {
  public:
   /// \brief Constructor.
   /// \param[in] degrees A float vector of size 2, representing the starting and ending degrees.
@@ -1103,8 +1145,9 @@ class RandomRotation final : public TensorTransform {
   ///     dataset = dataset->Map({decode_op, random_op},  // operations
   ///                            {"image"});              // input columns
   /// \endcode
-  RandomRotation(std::vector<float> degrees, InterpolationMode resample = InterpolationMode::kNearestNeighbour,
-                 bool expand = false, std::vector<float> center = {}, std::vector<uint8_t> fill_value = {0, 0, 0});
+  explicit RandomRotation(const std::vector<float> &degrees,
+                          InterpolationMode resample = InterpolationMode::kNearestNeighbour, bool expand = false,
+                          const std::vector<float> &center = {}, const std::vector<uint8_t> &fill_value = {0, 0, 0});
 
   /// \brief Destructor.
   ~RandomRotation() = default;
@@ -1123,7 +1166,7 @@ class RandomRotation final : public TensorTransform {
 ///     (operation, prob), where operation is a TensorTransform operation and prob is the probability that this
 ///     operation will be applied. Once a sub-policy is selected, each operation within the sub-policy with be
 ///     applied in sequence according to its probability.
-class RandomSelectSubpolicy final : public TensorTransform {
+class MS_API RandomSelectSubpolicy final : public TensorTransform {
  public:
   /// \brief Constructor.
   /// \param[in] policy Vector of sub-policies to choose from, in which the TensorTransform objects are raw pointers.
@@ -1151,8 +1194,10 @@ class RandomSelectSubpolicy final : public TensorTransform {
   ///     std::shared_ptr<TensorTransform> equalize_op(new vision::Equalize());
   ///     std::shared_ptr<TensorTransform> resize_op(new vision::Resize({15, 15}));
   ///
-  ///     auto policy = {{&invert_op, 0.5}, {&equalize_op, 0.4}, {&resize_op, 0.1}};
-  ///     vision::RandomSelectSubpolicy random_select_subpolicy_op = vision::RandomSelectSubpolicy({policy});
+  ///     auto random_select_subpolicy_op = vision::RandomSelectSubpolicy({
+  ///                                          {{invert_op, 0.5}, {equalize_op, 0.4}},
+  ///                                          {{resize_op, 0.1}}
+  ///                                       });
   ///
   ///     /* dataset is an instance of Dataset object */
   ///     dataset = dataset->Map({random_select_subpolicy_op},    // operations
@@ -1170,8 +1215,10 @@ class RandomSelectSubpolicy final : public TensorTransform {
   ///     vision::Equalize equalize_op = vision::Equalize();
   ///     vision::Resize resize_op = vision::Resize({15, 15});
   ///
-  ///     auto policy = {{invert_op, 0.5}, {equalize_op, 0.4}, {resize_op, 0.1}};
-  ///     vision::RandomSelectSubpolicy random_select_subpolicy_op = vision::RandomSelectSubpolicy({policy});
+  ///     auto random_select_subpolicy_op = vision::RandomSelectSubpolicy({
+  ///                                          {{invert_op, 0.5}, {equalize_op, 0.4}},
+  ///                                          {{resize_op, 0.1}}
+  ///                                       });
   ///
   ///     /* dataset is an instance of Dataset object */
   ///     dataset = dataset->Map({random_select_subpolicy_op},    // operations
@@ -1194,7 +1241,7 @@ class RandomSelectSubpolicy final : public TensorTransform {
 };
 
 /// \brief Adjust the sharpness of the input image by a fixed or random degree.
-class RandomSharpness final : public TensorTransform {
+class MS_API RandomSharpness final : public TensorTransform {
  public:
   /// \brief Constructor.
   /// \param[in] degrees A float vector of size 2, representing the range of random sharpness
@@ -1210,7 +1257,7 @@ class RandomSharpness final : public TensorTransform {
   ///     dataset = dataset->Map({decode_op, random_op},  // operations
   ///                            {"image"});              // input columns
   /// \endcode
-  explicit RandomSharpness(std::vector<float> degrees = {0.1, 1.9});
+  explicit RandomSharpness(const std::vector<float> &degrees = {0.1, 1.9});
 
   /// \brief Destructor.
   ~RandomSharpness() = default;
@@ -1226,7 +1273,7 @@ class RandomSharpness final : public TensorTransform {
 };
 
 /// \brief Invert pixels randomly within a specified range.
-class RandomSolarize final : public TensorTransform {
+class MS_API RandomSolarize final : public TensorTransform {
  public:
   /// \brief Constructor.
   /// \param[in] threshold A vector with two elements specifying the pixel range to invert.
@@ -1242,7 +1289,7 @@ class RandomSolarize final : public TensorTransform {
   ///     dataset = dataset->Map({decode_op, random_op},  // operations
   ///                            {"image"});              // input columns
   /// \endcode
-  explicit RandomSolarize(std::vector<uint8_t> threshold = {0, 255});
+  explicit RandomSolarize(const std::vector<uint8_t> &threshold = {0, 255});
 
   /// \brief Destructor.
   ~RandomSolarize() = default;
@@ -1258,7 +1305,7 @@ class RandomSolarize final : public TensorTransform {
 };
 
 /// \brief Randomly flip the input image vertically with a given probability.
-class RandomVerticalFlip final : public TensorTransform {
+class MS_API RandomVerticalFlip final : public TensorTransform {
  public:
   /// \brief Constructor.
   /// \param[in] prob A float representing the probability of flip.
@@ -1288,7 +1335,7 @@ class RandomVerticalFlip final : public TensorTransform {
 };
 
 /// \brief Randomly flip the input image vertically with a given probability and adjust bounding boxes accordingly.
-class RandomVerticalFlipWithBBox final : public TensorTransform {
+class MS_API RandomVerticalFlipWithBBox final : public TensorTransform {
  public:
   /// \brief Constructor.
   /// \param[in] prob A float representing the probability of flip.
@@ -1298,7 +1345,7 @@ class RandomVerticalFlipWithBBox final : public TensorTransform {
   ///     auto random_op = vision::RandomVerticalFlipWithBBox();
   ///
   ///     /* dataset is an instance of Dataset object */
-  ///     dataset = dataset->Map({decode_op, random_op},  // operations
+  ///     dataset = dataset->Map({random_op},             // operations
   ///                            {"image", "bbox"});      // input columns
   /// \endcode
   explicit RandomVerticalFlipWithBBox(float prob = 0.5);
@@ -1317,7 +1364,7 @@ class RandomVerticalFlipWithBBox final : public TensorTransform {
 };
 
 /// \brief Rescale the pixel value of input image.
-class Rescale final : public TensorTransform {
+class MS_API Rescale final : public TensorTransform {
  public:
   /// \brief Constructor.
   /// \param[in] rescale Rescale factor.
@@ -1348,7 +1395,7 @@ class Rescale final : public TensorTransform {
 };
 
 /// \brief Resize the input image to the given size and adjust bounding boxes accordingly.
-class ResizeWithBBox final : public TensorTransform {
+class MS_API ResizeWithBBox final : public TensorTransform {
  public:
   /// \brief Constructor.
   /// \param[in] size The output size of the resized image.
@@ -1363,13 +1410,14 @@ class ResizeWithBBox final : public TensorTransform {
   /// \par Example
   /// \code
   ///     /* Define operations */
-  ///     auto random_op = vision::ResizeWithBBox({100, 0100}, InterpolationMode::kNearestNeighbour);
+  ///     auto random_op = vision::ResizeWithBBox({100, 100}, InterpolationMode::kNearestNeighbour);
   ///
   ///     /* dataset is an instance of Dataset object */
-  ///     dataset = dataset->Map({decode_op, random_op},  // operations
+  ///     dataset = dataset->Map({random_op},             // operations
   ///                            {"image", "bbox"});      // input columns
   /// \endcode
-  explicit ResizeWithBBox(std::vector<int32_t> size, InterpolationMode interpolation = InterpolationMode::kLinear);
+  explicit ResizeWithBBox(const std::vector<int32_t> &size,
+                          InterpolationMode interpolation = InterpolationMode::kLinear);
 
   /// \brief Destructor.
   ~ResizeWithBBox() = default;
@@ -1385,7 +1433,7 @@ class ResizeWithBBox final : public TensorTransform {
 };
 
 /// \brief Change the format of input tensor from 4-channel RGBA to 3-channel BGR.
-class RGBA2BGR final : public TensorTransform {
+class MS_API RGBA2BGR final : public TensorTransform {
  public:
   /// \brief Constructor.
   /// \par Example
@@ -1410,7 +1458,7 @@ class RGBA2BGR final : public TensorTransform {
 };
 
 /// \brief Change the input 4 channel RGBA tensor to 3 channel RGB.
-class RGBA2RGB final : public TensorTransform {
+class MS_API RGBA2RGB final : public TensorTransform {
  public:
   /// \brief Constructor.
   /// \par Example
@@ -1435,7 +1483,7 @@ class RGBA2RGB final : public TensorTransform {
 };
 
 /// \note Slice the tensor to multiple patches in horizontal and vertical directions.
-class SlicePatches final : public TensorTransform {
+class MS_API SlicePatches final : public TensorTransform {
  public:
   /// \brief Constructor.
   /// \param[in] num_height The number of patches in vertical direction (default=1).
@@ -1455,8 +1503,8 @@ class SlicePatches final : public TensorTransform {
   ///     dataset = dataset->Map({decode_op, slice_patch_op},  // operations
   ///                            {"image"});                   // input columns
   /// \endcode
-  SlicePatches(int32_t num_height = 1, int32_t num_width = 1, SliceMode slice_mode = SliceMode::kPad,
-               uint8_t fill_value = 0);
+  explicit SlicePatches(int32_t num_height = 1, int32_t num_width = 1, SliceMode slice_mode = SliceMode::kPad,
+                        uint8_t fill_value = 0);
 
   /// \brief Destructor.
   ~SlicePatches() = default;
@@ -1476,7 +1524,7 @@ class SlicePatches final : public TensorTransform {
 ///     The input image size should be in range [32*32, 8192*8192].
 ///     The zoom-out and zoom-in multiples of the image length and width should be in the range [1/32, 16].
 ///     Only images with an even resolution can be output. The output of odd resolution is not supported.
-class SoftDvppDecodeRandomCropResizeJpeg final : public TensorTransform {
+class MS_API SoftDvppDecodeRandomCropResizeJpeg final : public TensorTransform {
  public:
   /// \brief Constructor.
   /// \param[in] size A vector representing the output size of the resized image.
@@ -1497,8 +1545,10 @@ class SoftDvppDecodeRandomCropResizeJpeg final : public TensorTransform {
   ///     dataset = dataset->Map({dvpp_op},   // operations
   ///                            {"image"});  // input columns
   /// \endcode
-  SoftDvppDecodeRandomCropResizeJpeg(std::vector<int32_t> size, std::vector<float> scale = {0.08, 1.0},
-                                     std::vector<float> ratio = {3. / 4., 4. / 3.}, int32_t max_attempts = 10);
+  explicit SoftDvppDecodeRandomCropResizeJpeg(const std::vector<int32_t> &size,
+                                              const std::vector<float> &scale = {0.08, 1.0},
+                                              const std::vector<float> &ratio = {3. / 4., 4. / 3.},
+                                              int32_t max_attempts = 10);
 
   /// \brief Destructor.
   ~SoftDvppDecodeRandomCropResizeJpeg() = default;
@@ -1521,7 +1571,7 @@ class SoftDvppDecodeRandomCropResizeJpeg final : public TensorTransform {
 ///     and the input image size should be in range [32*32, 8192*8192].
 ///     The zoom-out and zoom-in multiples of the image length and width should be in the range [1/32, 16].
 ///     Only images with an even resolution can be output. The output of odd resolution is not supported.
-class SoftDvppDecodeResizeJpeg final : public TensorTransform {
+class MS_API SoftDvppDecodeResizeJpeg final : public TensorTransform {
  public:
   /// \brief Constructor.
   /// \param[in] size A vector representing the output size of the resized image.
@@ -1536,7 +1586,7 @@ class SoftDvppDecodeResizeJpeg final : public TensorTransform {
   ///     dataset = dataset->Map({dvpp_op},    // operations
   ///                            {"image"});   // input columns
   /// \endcode
-  explicit SoftDvppDecodeResizeJpeg(std::vector<int32_t> size);
+  explicit SoftDvppDecodeResizeJpeg(const std::vector<int32_t> &size);
 
   /// \brief Destructor.
   ~SoftDvppDecodeResizeJpeg() = default;
@@ -1552,7 +1602,7 @@ class SoftDvppDecodeResizeJpeg final : public TensorTransform {
 };
 
 /// \brief Swap the red and blue channels of the input image.
-class SwapRedBlue final : public TensorTransform {
+class MS_API SwapRedBlue final : public TensorTransform {
  public:
   /// \brief Constructor.
   /// \par Example
@@ -1577,7 +1627,7 @@ class SwapRedBlue final : public TensorTransform {
 };
 
 /// \brief Randomly perform transformations, as selected from input transform list, on the input tensor.
-class UniformAugment final : public TensorTransform {
+class MS_API UniformAugment final : public TensorTransform {
  public:
   /// \brief Constructor.
   /// \param[in] transforms Raw pointer to vector of TensorTransform operations.
@@ -1644,7 +1694,7 @@ class UniformAugment final : public TensorTransform {
 };
 
 /// \brief Flip the input image vertically.
-class VerticalFlip final : public TensorTransform {
+class MS_API VerticalFlip final : public TensorTransform {
  public:
   /// \brief Constructor.
   /// \par Example
@@ -1667,7 +1717,6 @@ class VerticalFlip final : public TensorTransform {
   /// \return Shared pointer to TensorOperation object.
   std::shared_ptr<TensorOperation> Parse() override;
 };
-
 }  // namespace vision
 }  // namespace dataset
 }  // namespace mindspore

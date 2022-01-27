@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -25,23 +25,32 @@
 #include "minddata/dataset/audio/ir/kernels/bass_biquad_ir.h"
 #include "minddata/dataset/audio/ir/kernels/biquad_ir.h"
 #include "minddata/dataset/audio/ir/kernels/complex_norm_ir.h"
+#include "minddata/dataset/audio/ir/kernels/compute_deltas_ir.h"
 #include "minddata/dataset/audio/ir/kernels/contrast_ir.h"
+#include "minddata/dataset/audio/ir/kernels/db_to_amplitude_ir.h"
 #include "minddata/dataset/audio/ir/kernels/dc_shift_ir.h"
 #include "minddata/dataset/audio/ir/kernels/deemph_biquad_ir.h"
 #include "minddata/dataset/audio/ir/kernels/detect_pitch_frequency_ir.h"
+#include "minddata/dataset/audio/ir/kernels/dither_ir.h"
 #include "minddata/dataset/audio/ir/kernels/equalizer_biquad_ir.h"
 #include "minddata/dataset/audio/ir/kernels/fade_ir.h"
 #include "minddata/dataset/audio/ir/kernels/flanger_ir.h"
 #include "minddata/dataset/audio/ir/kernels/frequency_masking_ir.h"
+#include "minddata/dataset/audio/ir/kernels/gain_ir.h"
 #include "minddata/dataset/audio/ir/kernels/highpass_biquad_ir.h"
 #include "minddata/dataset/audio/ir/kernels/lfilter_ir.h"
 #include "minddata/dataset/audio/ir/kernels/lowpass_biquad_ir.h"
 #include "minddata/dataset/audio/ir/kernels/magphase_ir.h"
+#include "minddata/dataset/audio/ir/kernels/mel_scale_ir.h"
 #include "minddata/dataset/audio/ir/kernels/mu_law_decoding_ir.h"
 #include "minddata/dataset/audio/ir/kernels/mu_law_encoding_ir.h"
 #include "minddata/dataset/audio/ir/kernels/overdrive_ir.h"
+#include "minddata/dataset/audio/ir/kernels/phase_vocoder_ir.h"
 #include "minddata/dataset/audio/ir/kernels/phaser_ir.h"
 #include "minddata/dataset/audio/ir/kernels/riaa_biquad_ir.h"
+#include "minddata/dataset/audio/ir/kernels/sliding_window_cmn_ir.h"
+#include "minddata/dataset/audio/ir/kernels/spectral_centroid_ir.h"
+#include "minddata/dataset/audio/ir/kernels/spectrogram_ir.h"
 #include "minddata/dataset/audio/ir/kernels/time_masking_ir.h"
 #include "minddata/dataset/audio/ir/kernels/time_stretch_ir.h"
 #include "minddata/dataset/audio/ir/kernels/treble_biquad_ir.h"
@@ -85,9 +94,10 @@ std::shared_ptr<TensorOperation> AmplitudeToDB::Parse() {
 }
 
 // Angle Transform Operation.
-Angle::Angle() {}
+Angle::Angle() = default;
 
 std::shared_ptr<TensorOperation> Angle::Parse() { return std::make_shared<AngleOperation>(); }
+
 // BandBiquad Transform Operation.
 struct BandBiquad::Data {
   Data(int32_t sample_rate, float central_freq, float Q, bool noise)
@@ -185,6 +195,20 @@ ComplexNorm::ComplexNorm(float power) : data_(std::make_shared<Data>(power)) {}
 
 std::shared_ptr<TensorOperation> ComplexNorm::Parse() { return std::make_shared<ComplexNormOperation>(data_->power_); }
 
+// ComputeDeltas Transform Operation.
+struct ComputeDeltas::Data {
+  Data(int32_t win_length, BorderType pad_mode) : win_length_(win_length), pad_mode_(pad_mode) {}
+  int32_t win_length_;
+  BorderType pad_mode_;
+};
+
+ComputeDeltas::ComputeDeltas(int32_t win_length, BorderType pad_mode)
+    : data_(std::make_shared<Data>(win_length, pad_mode)) {}
+
+std::shared_ptr<TensorOperation> ComputeDeltas::Parse() {
+  return std::make_shared<ComputeDeltasOperation>(data_->win_length_, data_->pad_mode_);
+}
+
 // Contrast Transform Operation.
 struct Contrast::Data {
   explicit Data(float enhancement_amount) : enhancement_amount_(enhancement_amount) {}
@@ -195,6 +219,19 @@ Contrast::Contrast(float enhancement_amount) : data_(std::make_shared<Data>(enha
 
 std::shared_ptr<TensorOperation> Contrast::Parse() {
   return std::make_shared<ContrastOperation>(data_->enhancement_amount_);
+}
+
+// DBToAmplitude Transform Operation.
+struct DBToAmplitude::Data {
+  explicit Data(float ref, float power) : ref_(ref), power_(power) {}
+  float ref_;
+  float power_;
+};
+
+DBToAmplitude::DBToAmplitude(float ref, float power) : data_(std::make_shared<Data>(ref, power)) {}
+
+std::shared_ptr<TensorOperation> DBToAmplitude::Parse() {
+  return std::make_shared<DBToAmplitudeOperation>(data_->ref_, data_->power_);
 }
 
 // DCShift Transform Operation.
@@ -258,6 +295,21 @@ DetectPitchFrequency::DetectPitchFrequency(int32_t sample_rate, float frame_time
 std::shared_ptr<TensorOperation> DetectPitchFrequency::Parse() {
   return std::make_shared<DetectPitchFrequencyOperation>(data_->sample_rate_, data_->frame_time_, data_->win_length_,
                                                          data_->freq_low_, data_->freq_high_);
+}
+
+// Dither Transform Operation.
+struct Dither::Data {
+  Data(DensityFunction density_function, bool noise_shaping)
+      : density_function_(density_function), noise_shaping_(noise_shaping) {}
+  DensityFunction density_function_;
+  bool noise_shaping_;
+};
+
+Dither::Dither(DensityFunction density_function, bool noise_shaping)
+    : data_(std::make_shared<Data>(density_function, noise_shaping)) {}
+
+std::shared_ptr<TensorOperation> Dither::Parse() {
+  return std::make_shared<DitherOperation>(data_->density_function_, data_->noise_shaping_);
 }
 
 // EqualizerBiquad Transform Operation.
@@ -348,6 +400,16 @@ std::shared_ptr<TensorOperation> FrequencyMasking::Parse() {
                                                      data_->mask_start_, data_->mask_value_);
 }
 
+// Gain Transform Operation.
+struct Gain::Data {
+  explicit Data(float gain_db) : gain_db_(gain_db) {}
+  float gain_db_;
+};
+
+Gain::Gain(float gain_db) : data_(std::make_shared<Data>(gain_db)) {}
+
+std::shared_ptr<TensorOperation> Gain::Parse() { return std::make_shared<GainOperation>(data_->gain_db_); }
+
 // HighpassBiquad Transform Operation.
 struct HighpassBiquad::Data {
   Data(int32_t sample_rate, float cutoff_freq, float Q) : sample_rate_(sample_rate), cutoff_freq_(cutoff_freq), Q_(Q) {}
@@ -372,7 +434,7 @@ struct LFilter::Data {
   bool clamp_;
 };
 
-LFilter::LFilter(std::vector<float> a_coeffs, std::vector<float> b_coeffs, bool clamp)
+LFilter::LFilter(const std::vector<float> &a_coeffs, const std::vector<float> &b_coeffs, bool clamp)
     : data_(std::make_shared<Data>(a_coeffs, b_coeffs, clamp)) {}
 
 std::shared_ptr<TensorOperation> LFilter::Parse() {
@@ -403,6 +465,58 @@ struct Magphase::Data {
 Magphase::Magphase(float power) : data_(std::make_shared<Data>(power)) {}
 
 std::shared_ptr<TensorOperation> Magphase::Parse() { return std::make_shared<MagphaseOperation>(data_->power_); }
+
+// MelScale Transform Operation.
+struct MelScale::Data {
+  Data(int32_t n_mels, int32_t sample_rate, float f_min, float f_max, int32_t n_stft, NormType norm, MelType mel_type)
+      : n_mels_(n_mels),
+        sample_rate_(sample_rate),
+        f_min_(f_min),
+        f_max_(f_max),
+        n_stft_(n_stft),
+        norm_(norm),
+        mel_type_(mel_type) {}
+  int32_t n_mels_;
+  int32_t sample_rate_;
+  float f_min_;
+  float f_max_;
+  int32_t n_stft_;
+  NormType norm_;
+  MelType mel_type_;
+};
+
+MelScale::MelScale(int32_t n_mels, int32_t sample_rate, float f_min, float f_max, int32_t n_stft, NormType norm,
+                   MelType mel_type)
+    : data_(std::make_shared<Data>(n_mels, sample_rate, f_min, f_max, n_stft, norm, mel_type)) {}
+
+std::shared_ptr<TensorOperation> MelScale::Parse() {
+  return std::make_shared<MelScaleOperation>(data_->n_mels_, data_->sample_rate_, data_->f_min_, data_->f_max_,
+                                             data_->n_stft_, data_->norm_, data_->mel_type_);
+}
+
+// MelscaleFbanks Function.
+Status MelscaleFbanks(MSTensor *output, int32_t n_freqs, float f_min, float f_max, int32_t n_mels, int32_t sample_rate,
+                      NormType norm, MelType mel_type) {
+  RETURN_UNEXPECTED_IF_NULL(output);
+  CHECK_FAIL_RETURN_UNEXPECTED(n_freqs > 0,
+                               "MelscaleFbanks: n_freqs must be greater than 0, got: " + std::to_string(n_freqs));
+
+  CHECK_FAIL_RETURN_UNEXPECTED(f_min >= 0, "MelscaleFbanks: f_min must be non negative, got: " + std::to_string(f_min));
+  CHECK_FAIL_RETURN_UNEXPECTED(f_max > 0,
+                               "MelscaleFbanks: f_max must be greater than 0, got: " + std::to_string(f_max));
+  CHECK_FAIL_RETURN_UNEXPECTED(n_mels > 0,
+                               "MelscaleFbanks: n_mels must be greater than 0, got: " + std::to_string(n_mels));
+  CHECK_FAIL_RETURN_UNEXPECTED(
+    sample_rate > 0, "MelscaleFbanks: sample_rate must be greater than 0, got: " + std::to_string(sample_rate));
+  CHECK_FAIL_RETURN_UNEXPECTED(f_max > f_min, "MelscaleFbanks: f_max must be greater than f_min, got: f_min = " +
+                                                std::to_string(f_min) + ", while f_max = " + std::to_string(f_max));
+  std::shared_ptr<dataset::Tensor> fb;
+  RETURN_IF_NOT_OK(CreateFbanks(&fb, n_freqs, f_min, f_max, n_mels, sample_rate, norm, mel_type));
+  CHECK_FAIL_RETURN_UNEXPECTED(fb->HasData(),
+                               "MelscaleFbanks: get an empty tensor with shape " + fb->shape().ToString());
+  *output = mindspore::MSTensor(std::make_shared<DETensor>(fb));
+  return Status::OK();
+}
 
 // MuLawDecoding Transform Operation.
 struct MuLawDecoding::Data {
@@ -470,6 +584,26 @@ std::shared_ptr<TensorOperation> Phaser::Parse() {
                                            data_->decay_, data_->mod_speed_, data_->sinusoidal_);
 }
 
+// PhaseVocoder Transofrm Operation.
+struct PhaseVocoder::Data {
+  Data(float rate, const MSTensor &phase_advance) : rate_(rate), phase_advance_(phase_advance) {}
+  float rate_;
+  MSTensor phase_advance_;
+};
+
+PhaseVocoder::PhaseVocoder(float rate, const MSTensor &phase_advance)
+    : data_(std::make_shared<Data>(rate, phase_advance)) {}
+
+std::shared_ptr<TensorOperation> PhaseVocoder::Parse() {
+  std::shared_ptr<Tensor> phase_advance;
+  Status rc = Tensor::CreateFromMSTensor(data_->phase_advance_, &phase_advance);
+  if (rc.IsError()) {
+    MS_LOG(ERROR) << "Error creating phase_vocoder constant tensor." << rc;
+    return nullptr;
+  }
+  return std::make_shared<PhaseVocoderOperation>(data_->rate_, phase_advance);
+}
+
 // RiaaBiquad Transform Operation.
 struct RiaaBiquad::Data {
   explicit Data(int32_t sample_rate) : sample_rate_(sample_rate) {}
@@ -480,6 +614,87 @@ RiaaBiquad::RiaaBiquad(int32_t sample_rate) : data_(std::make_shared<Data>(sampl
 
 std::shared_ptr<TensorOperation> RiaaBiquad::Parse() {
   return std::make_shared<RiaaBiquadOperation>(data_->sample_rate_);
+}
+
+// SlidingWindowCmn Transform Operation.
+struct SlidingWindowCmn::Data {
+  Data(int32_t cmn_window, int32_t min_cmn_window, bool center, bool norm_vars)
+      : cmn_window_(cmn_window), min_cmn_window_(min_cmn_window), center_(center), norm_vars_(norm_vars) {}
+  int32_t cmn_window_;
+  int32_t min_cmn_window_;
+  bool center_;
+  bool norm_vars_;
+};
+
+SlidingWindowCmn::SlidingWindowCmn(int32_t cmn_window, int32_t min_cmn_window, bool center, bool norm_vars)
+    : data_(std::make_shared<Data>(cmn_window, min_cmn_window, center, norm_vars)) {}
+
+std::shared_ptr<TensorOperation> SlidingWindowCmn::Parse() {
+  return std::make_shared<SlidingWindowCmnOperation>(data_->cmn_window_, data_->min_cmn_window_, data_->center_,
+                                                     data_->norm_vars_);
+}
+
+// Spectrogram Transform Operation.
+struct Spectrogram::Data {
+  Data(int32_t n_fft, int32_t win_length, int32_t hop_length, int32_t pad, WindowType window, float power,
+       bool normalized, bool center, BorderType pad_mode, bool onesided)
+      : n_fft_(n_fft),
+        win_length_(win_length),
+        hop_length_(hop_length),
+        pad_(pad),
+        window_(window),
+        power_(power),
+        normalized_(normalized),
+        center_(center),
+        pad_mode_(pad_mode),
+        onesided_(onesided) {}
+  int32_t n_fft_;
+  int32_t win_length_;
+  int32_t hop_length_;
+  int32_t pad_;
+  WindowType window_;
+  float power_;
+  bool normalized_;
+  bool center_;
+  BorderType pad_mode_;
+  bool onesided_;
+};
+
+Spectrogram::Spectrogram(int32_t n_fft, int32_t win_length, int32_t hop_length, int32_t pad, WindowType window,
+                         float power, bool normalized, bool center, BorderType pad_mode, bool onesided)
+    : data_(std::make_shared<Data>(n_fft, win_length, hop_length, pad, window, power, normalized, center, pad_mode,
+                                   onesided)) {}
+
+std::shared_ptr<TensorOperation> Spectrogram::Parse() {
+  return std::make_shared<SpectrogramOperation>(data_->n_fft_, data_->win_length_, data_->hop_length_, data_->pad_,
+                                                data_->window_, data_->power_, data_->normalized_, data_->center_,
+                                                data_->pad_mode_, data_->onesided_);
+}
+
+// SpectralCentroid Transform Operation.
+struct SpectralCentroid::Data {
+  Data(int32_t sample_rate, int32_t n_fft, int32_t win_length, int32_t hop_length, int32_t pad, WindowType window)
+      : sample_rate_(sample_rate),
+        n_fft_(n_fft),
+        win_length_(win_length),
+        hop_length_(hop_length),
+        pad_(pad),
+        window_(window) {}
+  int32_t sample_rate_;
+  int32_t n_fft_;
+  int32_t win_length_;
+  int32_t hop_length_;
+  int32_t pad_;
+  WindowType window_;
+};
+
+SpectralCentroid::SpectralCentroid(int32_t sample_rate, int32_t n_fft, int32_t win_length, int32_t hop_length,
+                                   int32_t pad, WindowType window)
+    : data_(std::make_shared<Data>(sample_rate, n_fft, win_length, hop_length, pad, window)) {}
+
+std::shared_ptr<TensorOperation> SpectralCentroid::Parse() {
+  return std::make_shared<SpectralCentroidOperation>(data_->sample_rate_, data_->n_fft_, data_->win_length_,
+                                                     data_->hop_length_, data_->pad_, data_->window_);
 }
 
 // TimeMasking Transform Operation.

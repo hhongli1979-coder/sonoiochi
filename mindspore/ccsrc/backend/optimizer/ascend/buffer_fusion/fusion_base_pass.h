@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -15,11 +15,11 @@
  */
 #ifndef MINDSPORE_CCSRC_BACKEND_OPTIMIZER_ASCEND_BUFFER_FUSION_PASS_FUSION_BASE_PASS_H_
 #define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_ASCEND_BUFFER_FUSION_PASS_FUSION_BASE_PASS_H_
-#include <unordered_map>
-#include <unordered_set>
 #include <vector>
 #include <string>
 #include <utility>
+#include "utils/hash_map.h"
+#include "utils/hash_set.h"
 #include "ir/anf.h"
 #include "backend/optimizer/common/pass.h"
 #include "backend/optimizer/common/fusion_id_allocator.h"
@@ -30,22 +30,22 @@
 
 namespace mindspore {
 namespace opt {
-const int8_t MAX_ELTWISE_NUM = 3;
-const int8_t MIN_ELTWISE_SIZE = 2;
-const int8_t ELTWISE_INPUT_SIZE = 2;
-const int8_t ELTWISE_DOUBLE_IN_INPUT_SIZE = 3;
-const int8_t ELTWISE_SINGLE_OUTPUT_SIZE = 1;
-const int8_t ELTWISE_DOUBLE_OUTPUT_SIZE = 2;
-const int8_t CONV_DOUBLE_IN_INPUT_SIZE = 3;
-const int8_t CONV_QUART_IN_INPUT_SIZE = 5;
-const int8_t ELTWISE_USE = 1;
-const int8_t ELTWISE_MULTI_USE = 2;
-const int8_t MAX_ELTWISE_SIZE = 6;
-const int8_t MULTI_ELTWISE_SIZE = 4;
+const size_t MAX_ELTWISE_NUM = 3;
+const size_t MIN_ELTWISE_SIZE = 2;
+const size_t ELTWISE_INPUT_SIZE = 2;
+const size_t ELTWISE_DOUBLE_IN_INPUT_SIZE = 3;
+const size_t ELTWISE_SINGLE_OUTPUT_SIZE = 1;
+const size_t ELTWISE_DOUBLE_OUTPUT_SIZE = 2;
+const size_t CONV_DOUBLE_IN_INPUT_SIZE = 3;
+const size_t CONV_QUART_IN_INPUT_SIZE = 5;
+const size_t ELTWISE_USE = 1;
+const size_t ELTWISE_MULTI_USE = 2;
+const size_t MAX_ELTWISE_SIZE = 6;
+const size_t MULTI_ELTWISE_SIZE = 4;
 
 constexpr int64_t kBNTrainingUpdateOutputUsedTotalNum = 5;
 constexpr int64_t kConvOutputUsedTotalNum = 4;
-using FusedNodeRecord = std::vector<std::unordered_set<AnfNodePtr>>;
+using FusedNodeRecord = std::vector<mindspore::HashSet<AnfNodePtr>>;
 
 struct BufferFusionInfo_t {
   std::string full_name;
@@ -53,6 +53,8 @@ struct BufferFusionInfo_t {
   std::vector<AnfNodePtr> inputs_list;
   std::vector<AnfNodePtr> outputs_list;
   kernel::KernelBuildInfoPtr kernel_build_info;
+  bool all_inputs_to_first_node = true;
+  bool all_outputs_from_last_node = true;
 };
 
 class FusionBasePass : public PassWithSwitch {
@@ -66,7 +68,7 @@ class FusionBasePass : public PassWithSwitch {
   bool RunPass(const FuncGraphPtr &graph) override;
   virtual void MatchSingleFusionPattern(const session::KernelGraph &kernel_graph,
                                         FusedNodeRecord *candidate_fusion) = 0;
-  void SetRecordFusionId(const std::unordered_set<AnfNodePtr> &record);
+  void SetRecordFusionId(const mindspore::HashSet<AnfNodePtr> &record);
   bool CheckEltWiseNode(const session::KernelGraph &kernel_graph, const AnfNodePtr &node);
   bool CheckDoubleInEltWiseNode(const session::KernelGraph &kernel_graph, const AnfNodePtr &node);
   bool CheckMultiOutputEltWiseNode(const session::KernelGraph &kernel_graph, const AnfNodePtr &node);

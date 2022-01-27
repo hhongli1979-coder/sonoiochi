@@ -49,7 +49,7 @@ void ComputeReduceIndex(const std::vector<int> &reverse_x, const std::vector<int
     MS_LOG_ERROR << "The size of reverse_y is less than the size of reverse_x.";
   }
   for (size_t i = 0; i < n; ++i) {
-    State curr;
+    State curr = State::SAME;
     const int x_i = reverse_x[i];
     const int y_i = reverse_y[i];
     const int reduce_idx = (n - 1 - i);

@@ -95,8 +95,10 @@ int GroupConvolutionBaseCPUKernel::PreProcess() {
     for (int i = 0; i < group_num_; ++i) {
       // in
       auto in_tensor = in_tensors_.front();
+      CHECK_NULL_RETURN(in_tensor);
       in_shape = {in_tensor->Batch(), in_tensor->Height(), in_tensor->Width(), conv_param_->input_channel_};
       auto sub_kernel_in_tensor = group_convs_.at(i)->in_tensors().front();
+      CHECK_NULL_RETURN(sub_kernel_in_tensor);
       sub_kernel_in_tensor->set_shape(in_shape);
       ret = sub_kernel_in_tensor->MallocData();
       if (ret != RET_OK) {
@@ -106,9 +108,11 @@ int GroupConvolutionBaseCPUKernel::PreProcess() {
       }
       // out
       auto out_tensor = out_tensors_.front();
+      CHECK_NULL_RETURN(out_tensor);
       out_shape = {out_tensor->Batch(), out_tensor->Height(), out_tensor->Width(), conv_param_->output_channel_};
       auto sub_kernel_out_tensors = group_convs_.at(i)->out_tensors();
       for (auto tensor : sub_kernel_out_tensors) {
+        CHECK_NULL_RETURN(tensor);
         tensor->set_shape(out_shape);
         ret = tensor->MallocData();
         if (ret != RET_OK) {
@@ -127,7 +131,7 @@ int GroupConvolutionBaseCPUKernel::PreProcess() {
 
   auto outputs = this->out_tensors_;
   for (auto *output : outputs) {
-    MS_ASSERT(output != nullptr);
+    CHECK_NULL_RETURN(output);
     auto ret = output->MallocData();
     if (ret != RET_OK) {
       FreeSubKernel();
@@ -139,12 +143,45 @@ int GroupConvolutionBaseCPUKernel::PreProcess() {
   return RET_OK;
 }
 
+int GroupConvolutionBaseCPUKernel::InitGroupParam() {
+  auto in_tensor = in_tensors_.front();
+  CHECK_NULL_RETURN(in_tensor);
+  in_plane_ = in_tensor->Height() * in_tensor->Width() * in_tensor->Batch();
+  if (in_plane_ < 0) {
+    MS_LOG(ERROR) << "get in_plane_ from in_tensor failed.";
+    return RET_ERROR;
+  }
+  sub_in_channel_ = conv_param_->input_channel_;
+  ori_in_channel_ = sub_in_channel_ * group_num_;
+  in_thread_num_ = MSMIN(MSMAX(1, ctx_->thread_num_), in_plane_);
+
+  auto out_tensor = out_tensors_.front();
+  CHECK_NULL_RETURN(out_tensor);
+  out_plane_ = out_tensor->Height() * out_tensor->Width() * out_tensor->Batch();
+  if (out_plane_ < 0) {
+    MS_LOG(ERROR) << "get out_plane_ from out_tensor failed.";
+    return RET_ERROR;
+  }
+  sub_out_channel_ = conv_param_->output_channel_;
+  ori_out_channel_ = sub_out_channel_ * group_num_;
+  out_thread_num_ = MSMIN(MSMAX(1, ctx_->thread_num_), out_plane_);
+  return RET_OK;
+}
+
 int GroupConvolutionBaseCPUKernel::Run() {
+  auto ret = InitGroupParam();
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Init group parameter for inference failed.";
+    return ret;
+  }
+
   ori_in_data_ = in_tensors_[0]->data();
+  CHECK_NULL_RETURN(ori_in_data_);
   ori_out_data_ = out_tensors_[0]->data();
+  CHECK_NULL_RETURN(ori_out_data_);
   for (int i = 0; i < group_num_; ++i) {
     // first, separate group conv input into several parts. This step must be in runtime stage.
-    auto ret = SeparateInput(i);
+    ret = SeparateInput(i);
     if (ret != RET_OK) {
       MS_LOG(ERROR) << "Separate input failed.";
       return ret;

@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -19,20 +19,17 @@
 
 #include <cuda_runtime_api.h>
 #include <vector>
+#include <string>
 #include "backend/kernel_compiler/gpu/gpu_kernel.h"
 #include "backend/kernel_compiler/gpu/gpu_kernel_factory.h"
 
 namespace mindspore {
 namespace kernel {
 template <typename T>
-class FlattenGpuFwdKernel : public GpuKernel {
+class FlattenFwdGpuKernelMod : public NativeGpuKernelMod {
  public:
-  FlattenGpuFwdKernel() : input_size_(0), is_null_input_(false) {}
-  ~FlattenGpuFwdKernel() override = default;
-
-  const std::vector<size_t> &GetInputSizeList() const override { return input_size_list_; }
-  const std::vector<size_t> &GetOutputSizeList() const override { return output_size_list_; }
-  const std::vector<size_t> &GetWorkspaceSizeList() const override { return workspace_size_list_; }
+  FlattenFwdGpuKernelMod() : input_size_(0), is_null_input_(false) {}
+  ~FlattenFwdGpuKernelMod() override = default;
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
               const std::vector<AddressPtr> &outputs, void *stream_ptr) override {
@@ -44,16 +41,16 @@ class FlattenGpuFwdKernel : public GpuKernel {
     cudaError_t ret =
       cudaMemcpyAsync(output, input, input_size_, cudaMemcpyDeviceToDevice, reinterpret_cast<cudaStream_t>(stream_ptr));
     if (ret) {
-      MS_LOG(ERROR) << "cudaMemcpyAsync error in FlattenGpuFwdKernel::Launch, error code is " << ret;
+      MS_LOG(ERROR) << "cudaMemcpyAsync error in FlattenFwdGpuKernelMod::Launch, error code is " << ret;
       return false;
     }
     return true;
   }
   bool Init(const CNodePtr &kernel_node) override {
+    kernel_name_ = AnfAlgo::GetCNodeName(kernel_node);
     auto shape = AnfAlgo::GetInputRealDeviceShapeIfExist(kernel_node, 0);
-    is_null_input_ = CHECK_NULL_INPUT(shape);
+    is_null_input_ = CHECK_SHAPE_NULL(shape, kernel_name_, "input");
     if (is_null_input_) {
-      MS_LOG(WARNING) << "For 'FlattenGpuKernel', input is null.";
       InitSizeLists();
       return true;
     }
@@ -67,6 +64,7 @@ class FlattenGpuFwdKernel : public GpuKernel {
   void ResetResource() noexcept override {
     input_size_ = 0;
     is_null_input_ = false;
+    kernel_name_ = "Flatten";
     input_size_list_.clear();
     output_size_list_.clear();
     workspace_size_list_.clear();
@@ -79,12 +77,9 @@ class FlattenGpuFwdKernel : public GpuKernel {
   }
 
  private:
-  std::vector<size_t> input_size_list_;
-  std::vector<size_t> output_size_list_;
-  std::vector<size_t> workspace_size_list_;
-
   size_t input_size_;
   bool is_null_input_;
+  std::string kernel_name_;
 };
 }  // namespace kernel
 }  // namespace mindspore

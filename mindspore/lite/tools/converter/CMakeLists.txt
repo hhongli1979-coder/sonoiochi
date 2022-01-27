@@ -43,25 +43,23 @@ file(GLOB_RECURSE CONVERTER_SRC RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         ${CMAKE_CURRENT_SOURCE_DIR}/parser/conv1d_inout_adjust.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/parser/inputs_adjust.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/parser/unify_format.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/parser/lstm_adjust_pass.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/import/cast_op_adjust.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/import/mindspore_importer.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/import/primitive_adjust.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/import/mindir_adjust.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/import/mindir_control_flow_adjust.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/adapter/acl_pass.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/adapter/acl/acl_pass.cc
 
         ${SRC_DIR}/common/quant_utils.cc
         ${SRC_DIR}/common/dynamic_library_loader.cc
         ${SRC_DIR}/train/train_populate_parameter.cc
 
-        ../optimizer/common/*.cc
-        ../optimizer/format/*.cc
-        ../optimizer/fusion/*.cc
-        ../optimizer/fisson/*.cc
-        ../optimizer/parallel/*.cc
-        ../optimizer/graph/*.cc
+        ../optimizer/*.cc
         )
 
+if((NOT WIN32) AND MSLITE_ENABLE_DPICO_ATC_ADAPTER)
+    add_subdirectory(adapter/dpico)
+endif()
 add_subdirectory(../anf_exporter anf_exporter)
 add_subdirectory(parser/caffe)
 add_subdirectory(parser/tflite)
@@ -82,6 +80,9 @@ if(MSLITE_ENABLE_ACL)
 endif()
 
 set(API_SRC ${SRC_DIR}/cxx_api/context.cc)
+if(MSLITE_ENABLE_ACL)
+    list(APPEND API_SRC ${SRC_DIR}/cxx_api/kernel.cc)
+endif()
 set(LITE_SRC ${API_SRC}
         ${SRC_DIR}/ops/ops_def.cc
         ${SRC_DIR}/ops/ops_utils.cc
@@ -94,16 +95,19 @@ set(LITE_SRC ${API_SRC}
         ${SRC_DIR}/common/log.cc
         ${SRC_DIR}/common/prim_util.cc
         ${SRC_DIR}/common/tensor_util.cc
+        ${SRC_DIR}/runtime/allocator.cc
         ${SRC_DIR}/runtime/inner_allocator.cc
         ${SRC_DIR}/runtime/runtime_allocator.cc
         ${SRC_DIR}/runtime/infer_manager.cc
         ${SRC_DIR}/runtime/runtime_pass.cc
         ${SRC_DIR}/inner_context.cc
         ${SRC_DIR}/tensor.cc
+        ${SRC_DIR}/tensor_category.cc
         ${SRC_DIR}/schema_tensor_wrapper.cc
         ${SRC_DIR}/ms_tensor.cc
         ${SRC_DIR}/tensorlist.cc
         ${SRC_DIR}/kernel_registry.cc
+        ${SRC_DIR}/registry/register_kernel_impl.cc
         ${SRC_DIR}/inner_kernel.cc
         ${SRC_DIR}/lite_kernel.cc
         ${SRC_DIR}/lite_kernel_util.cc
@@ -116,7 +120,23 @@ set(LITE_SRC ${API_SRC}
         ${SRC_DIR}/errorcode.cc
         ${SRC_DIR}/weight_decoder.cc
         ${SRC_DIR}/huffman_decode.cc
+        ${SRC_DIR}/pack_weight_manager.cc
+        ${SRC_DIR}/delegate/tensorrt/distribution/distribution_base.cc
         )
+if(MSLITE_ENABLE_SERVER_INFERENCE)
+set(LITE_SRC
+        ${LITE_SRC}
+        ${SRC_DIR}/runtime/dynamic_mem_allocator.cc
+        ${SRC_DIR}/runtime/dynamic_mem_manager.cc
+        )
+endif()
+
+if(MSLITE_ENABLE_CONTROLFLOW)
+    file(GLOB CONTROL_FLOW_SRC
+            ${SRC_DIR}/control_flow/*.cc
+            )
+    set(LITE_SRC ${LITE_SRC} ${CONTROL_FLOW_SRC})
+endif()
 
 if(MSLITE_ENABLE_MINDRT)
     add_compile_definitions(ENABLE_MINDRT)
@@ -138,6 +158,13 @@ if(MSLITE_ENABLE_MINDRT)
             ${SRC_DIR}/lite_mindrt.cc
             ${SRC_DIR}/mindrt_executor.cc
             )
+
+    if(MSLITE_ENABLE_CONTROLFLOW)
+        file(GLOB CONTROL_FLOW_ACTOR_SRC
+                ${SRC_DIR}/control_flow/actor/*.cc
+                )
+        set(LITE_SRC ${LITE_SRC} ${CONTROL_FLOW_ACTOR_SRC})
+    endif()
 endif()
 
 if(MSLITE_GPU_BACKEND STREQUAL opencl)
@@ -181,7 +208,9 @@ add_executable(converter_lite
         ${LITE_SRC}
         )
 add_dependencies(converter_lite fbs_src fbs_inner_src)
-
+if((NOT WIN32) AND MSLITE_ENABLE_DPICO_ATC_ADAPTER)
+    add_dependencies(converter_lite dpico_atc_adapter)
+endif()
 
 if(MSLITE_GPU_BACKEND STREQUAL opencl)
     include_directories(${SRC_DIR}/runtime/kernel/opencl)
@@ -204,7 +233,6 @@ target_link_libraries(converter_lite PRIVATE
         proto_mid
         ${SECUREC_LIBRARY}
         mindspore::json
-        mindspore::eigen
         -Wl,--whole-archive mindspore_core -Wl,--no-whole-archive
         mslite_converter_plugin
         mindspore::glog
@@ -216,6 +244,7 @@ target_link_libraries(converter_lite PRIVATE
 if(MSLITE_ENABLE_ACL)
     target_link_libraries(converter_lite PRIVATE
             lite_acl_mid
+            ascend_kernel_mid
             mindspore_shared_lib)
 endif()
 

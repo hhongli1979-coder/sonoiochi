@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -28,7 +28,9 @@ bool SaveOutputShape::Run(const FuncGraphPtr &func_graph) {
     return false;
   }
   auto output = func_graph->output()->cast<CNodePtr>()->input(1)->cast<CNodePtr>();
-  MS_EXCEPTION_IF_NULL(output);
+  if (output == nullptr) {
+    return false;
+  }
   if (IsPrimitiveCNode(output, prim::kPrimMakeTuple)) {
     // the MakeTuple of multi output
     return false;
@@ -54,8 +56,8 @@ void RewriteOutputShape::Process(const AnfNodePtr &node, size_t index, const Abs
   if (node->abstract()->isa<abstract::AbstractTuple>()) {
     auto node_abstracts = node->abstract()->cast<abstract::AbstractTuplePtr>()->elements();
     if (index >= node_abstracts.size()) {
-      MS_LOG(EXCEPTION) << "Index " << index << " is out of the range of node_abstracts " << node_abstracts.size()
-                        << ". node: " << node->fullname_with_scope();
+      MS_LOG(EXCEPTION) << "Index " << index << " is out of the range of node_abstracts [0, " << node_abstracts.size()
+                        << ") in node " << node->fullname_with_scope();
     }
     node_abstracts[index] = abstract;
     node->set_abstract(std::make_shared<abstract::AbstractTuple>(node_abstracts));
@@ -64,7 +66,7 @@ void RewriteOutputShape::Process(const AnfNodePtr &node, size_t index, const Abs
   }
 
   // do not process from real kernel
-  if (AnfAlgo::IsRealKernel(node)) return;
+  if (AnfUtils::IsRealKernel(node)) return;
   auto cnode = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
   if (cnode->size() <= 1) return;
@@ -82,7 +84,9 @@ bool RewriteOutputShape::Run(const FuncGraphPtr &func_graph) {
     return false;
   }
   auto output = func_graph->output()->cast<CNodePtr>()->input(1)->cast<CNodePtr>();
-  MS_EXCEPTION_IF_NULL(output);
+  if (output == nullptr) {
+    return false;
+  }
   if (!IsPrimitiveCNode(output, prim::kPrimMakeTuple)) {
     return false;
   }

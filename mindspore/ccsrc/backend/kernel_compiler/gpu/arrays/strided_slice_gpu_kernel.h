@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -28,13 +28,10 @@
 namespace mindspore {
 namespace kernel {
 template <typename T>
-class StridedSliceGpuKernel : public GpuKernel, public StridedSliceGpuCommon {
+class StridedSliceGpuKernelMod : public NativeGpuKernelMod, public StridedSliceGpuCommon {
  public:
-  StridedSliceGpuKernel() = default;
-  ~StridedSliceGpuKernel() override = default;
-  const std::vector<size_t> &GetInputSizeList() const override { return input_size_list_; }
-  const std::vector<size_t> &GetOutputSizeList() const override { return output_size_list_; }
-  const std::vector<size_t> &GetWorkspaceSizeList() const override { return workspace_size_list_; }
+  StridedSliceGpuKernelMod() = default;
+  ~StridedSliceGpuKernelMod() override = default;
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
               const std::vector<AddressPtr> &outputs, void *stream_ptr) override {
@@ -50,17 +47,16 @@ class StridedSliceGpuKernel : public GpuKernel, public StridedSliceGpuCommon {
   }
 
   bool Init(const CNodePtr &kernel_node) override {
+    auto kernel_name = AnfAlgo::GetCNodeName(kernel_node);
     input_shape_ = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
-    null_output_ = CHECK_NULL_INPUT(input_shape_);
+    null_output_ = CHECK_SHAPE_NULL(input_shape_, kernel_name, "input");
     if (null_output_) {
-      MS_LOG(WARNING) << "For 'StridedSliceGpuKernel', input is null";
       InitSizeLists();
       return true;
     }
     if (input_shape_.size() > MAX_DIMS) {
-      MS_LOG(ERROR) << "StridedSlice support dims no more than " << MAX_DIMS << ", but the input shape is "
-                    << input_shape_.size();
-      return false;
+      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the dimension of input cannot be greater than " << MAX_DIMS
+                        << ", but got " << input_shape_.size();
     }
 
     CollectInfo(kernel_node);

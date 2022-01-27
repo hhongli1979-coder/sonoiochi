@@ -33,7 +33,7 @@ void ConvolutionFP16CPUKernel::PackWeight() {
   int out_channel = filter_tensor->Batch();
   int kernel_plane = filter_tensor->Height() * filter_tensor->Width();
   void *weight_origin = (op_parameter_->is_train_session_) ? filter_tensor->data() : origin_weight_;
-  MS_ASSERT(weight_origin != nullptr);
+  CHECK_NULL_RETURN_VOID(weight_origin);
   RowMajor2Col8MajorFp16(weight_origin, reinterpret_cast<float16_t *>(packed_weight_), out_channel,
                          in_channel * kernel_plane, false);
 }
@@ -95,7 +95,12 @@ int ConvolutionFP16CPUKernel::InitTmpBuffer() {
 int ConvolutionFP16CPUKernel::Prepare() {
   CHECK_LESS_RETURN(in_tensors_.size(), 2);
   CHECK_LESS_RETURN(out_tensors_.size(), 1);
-  UpdateOriginWeightAndBias();
+#ifdef ENABLE_ARM64
+  row_tile_ = C16NUM;
+#else
+  row_tile_ = C12NUM;
+#endif
+  col_tile_ = C8NUM;
   if (op_parameter_->is_train_session_) {
     auto filter_tensor = in_tensors_.at(kWeightIndex);
     CHECK_NULL_RETURN(filter_tensor);
@@ -106,12 +111,6 @@ int ConvolutionFP16CPUKernel::Prepare() {
     int pack_weight_size = oc8 * in_channel * kernel_plane;
     set_workspace_size(pack_weight_size * sizeof(float16_t));
   }
-#ifdef ENABLE_ARM64
-  row_tile_ = C16NUM;
-#else
-  row_tile_ = C12NUM;
-#endif
-  col_tile_ = C8NUM;
   auto ret = InitConvWeightBias();
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Init weight bias failed.";
@@ -179,6 +178,7 @@ int ConvolutionFP16CPUKernel::Run() {
   }
   if (RepackWeight() != RET_OK) {
     MS_LOG(ERROR) << "Repack weight failed.";
+    FreeTmpBuffer();
     return RET_ERROR;
   }
   ret = ParallelLaunch(this->ms_context_, ConvolutionFp16Impl, this, thread_count_);

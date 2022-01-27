@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -45,17 +45,17 @@ enum CommType { HTTP = 0, TCP };
 enum AggregationType { FedAvg = 0, FedAdam, FedAdagarg, FedMeta, qffl, DenseGradAccum, SparseGradAccum };
 
 struct RoundConfig {
-  // The name of round. Please refer to round kernel *.cc files.
+  // The name of the round. Please refer to round kernel *.cc files.
   std::string name;
   // Whether this round has the time window limit.
   bool check_timeout = false;
   // The length of the time window. Only used when check_timeout is set to true.
   size_t time_window = 3000;
-  // Whether this round has to check the request count has reached the threshold.
+  // Whether this round has to check the request count has reach the threshold.
   bool check_count = false;
-  // This round's request threshold count. Only used when check_count is set to true.
+  // This round's request threshold count. Only used when threshold_count is set to true.
   size_t threshold_count = 0;
-  // Whether this round uses the server as threshold count. This is vital for some rounds in elastic scaling scenario.
+  // Whether this round uses the server number as threshold. This is vital for some rounds in elastic scaling scenario.
   bool server_num_as_threshold = false;
 };
 
@@ -67,7 +67,9 @@ struct CipherConfig {
   size_t share_secrets_threshold = 0;
   size_t get_secrets_threshold = 0;
   size_t client_list_threshold = 0;
-  size_t reconstruct_secrets_threshold = 0;
+  size_t push_list_sign_threshold = 0;
+  size_t get_list_sign_threshold = 0;
+  size_t minimum_clients_for_reconstruct = 0;
 };
 
 // Every instance is one training loop that runs fl_iteration_num iterations of federated learning.
@@ -84,9 +86,16 @@ enum class InstanceState {
   kFinish
 };
 
+enum class IterationResult {
+  // The iteration is timeout because of startfljob or updatemodel timeout.
+  kTimeout,
+  // The iteration is successful aggregation.
+  kSuccess
+};
+
 using mindspore::kernel::Address;
 using mindspore::kernel::AddressPtr;
-using mindspore::kernel::CPUKernel;
+using mindspore::kernel::NativeCpuKernelMod;
 using FBBuilder = flatbuffers::FlatBufferBuilder;
 using TimeOutCb = std::function<void(bool, const std::string &)>;
 using StopTimerCb = std::function<void(void)>;
@@ -131,6 +140,15 @@ constexpr auto kFtrlLinear = "linear";
 constexpr auto kDataSize = "data_size";
 constexpr auto kNewDataSize = "new_data_size";
 constexpr auto kStat = "stat";
+constexpr auto kStartFLJobTotalClientNum = "startFLJobTotalClientNum";
+constexpr auto kStartFLJobAcceptClientNum = "startFLJobAcceptClientNum";
+constexpr auto kStartFLJobRejectClientNum = "startFLJobRejectClientNum";
+constexpr auto kUpdateModelTotalClientNum = "updateModelTotalClientNum";
+constexpr auto kUpdateModelAcceptClientNum = "updateModelAcceptClientNum";
+constexpr auto kUpdateModelRejectClientNum = "updateModelRejectClientNum";
+constexpr auto kGetModelTotalClientNum = "getModelTotalClientNum";
+constexpr auto kGetModelAcceptClientNum = "getModelAcceptClientNum";
+constexpr auto kGetModelRejectClientNum = "getModelRejectClientNum";
 
 // OptimParamNameToIndex represents every inputs/workspace/outputs parameter's offset when an optimizer kernel is
 // launched.
@@ -191,6 +209,9 @@ constexpr size_t kCipherMgrThreadPoolSize = 32;
 constexpr size_t kCipherMgrMaxTaskNum = 64;
 constexpr size_t kExecutorThreadPoolSize = 32;
 constexpr size_t kExecutorMaxTaskNum = 32;
+constexpr size_t kNumberTypeFloat16Type = 2;
+constexpr size_t kNumberTypeFloat32Type = 4;
+constexpr size_t kNumberTypeUInt64Type = 8;
 constexpr int kHttpSuccess = 200;
 constexpr uint32_t kThreadSleepTime = 50;
 constexpr auto kPBProtocol = "PB";
@@ -215,9 +236,12 @@ constexpr auto kCtxGetSecretsClientList = "get_secrets_client_list";
 constexpr auto kCtxReconstructClientList = "reconstruct_client_list";
 constexpr auto kCtxExChangeKeysClientList = "exchange_keys_client_list";
 constexpr auto kCtxGetUpdateModelClientList = "get_update_model_client_list";
+constexpr auto kCtxClientListSigns = "client_list_signs";
+constexpr auto kCtxClientKeyAttestation = "client_key_attestation";
 constexpr auto kCtxGetKeysClientList = "get_keys_client_list";
 constexpr auto kCtxFedAvgTotalDataSize = "fed_avg_total_data_size";
 constexpr auto kCtxCipherPrimer = "cipher_primer";
+constexpr auto kCurrentIteration = "current_iteration";
 
 // This macro the current timestamp in milliseconds.
 #define CURRENT_TIME_MILLI \
@@ -227,12 +251,12 @@ constexpr auto kCtxCipherPrimer = "cipher_primer";
 inline size_t GetTypeIdByte(const TypeId &type) {
   switch (type) {
     case kNumberTypeFloat16:
-      return 2;
+      return kNumberTypeFloat16Type;
     case kNumberTypeUInt32:
     case kNumberTypeFloat32:
-      return 4;
+      return kNumberTypeFloat32Type;
     case kNumberTypeUInt64:
-      return 8;
+      return kNumberTypeUInt64Type;
     default:
       MS_LOG(EXCEPTION) << "TypeId " << type << " not supported.";
       return 0;
@@ -250,6 +274,14 @@ inline AddressPtr GenerateParameterNodeAddrPtr(const CNodePtr &kernel_node, size
   addr->addr = param_tensor->data_c();
   addr->size = param_tensor->data().nbytes();
   return addr;
+}
+
+template <typename T>
+inline T JsonGetKeyWithException(const nlohmann::json &json, const std::string &key) {
+  if (!json.contains(key)) {
+    MS_LOG(EXCEPTION) << "The key " << key << "does not exist in json " << json.dump();
+  }
+  return json[key].get<T>();
 }
 
 // Definitions for Federated Learning.
@@ -281,7 +313,6 @@ bool inline ConvertResultCode(ResultCode result_code) {
 }
 
 // Definitions for Parameter Server.
-
 }  // namespace server
 }  // namespace fl
 }  // namespace mindspore

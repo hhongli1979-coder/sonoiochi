@@ -109,6 +109,8 @@ using TensorDataPtr = std::shared_ptr<TensorData>;
 
 class WaitEvent : public ExceptionListener {
  public:
+  ~WaitEvent() = default;
+
   void OnException() override { set_need_wait(false); }
 
   void Wait() const {
@@ -259,7 +261,7 @@ class MS_CORE_API Tensor final : public MetaTensor {
   /// \brief Getting tensor data size.
   ///
   /// \return The total number of elements of the tensor data.
-  int DataSize() const { return static_cast<int>(data().size()); }
+  size_t DataSize() const { return data().size(); }
 
   /// \brief Get the data type of the tensor for C++
   ///
@@ -314,7 +316,7 @@ class MS_CORE_API Tensor final : public MetaTensor {
   ///
   /// \param[in] limit_size The limit size.
   /// \return The display information of limit size.
-  std::string ToStringInternal(int limit_size) const;
+  std::string ToStringInternal(size_t limit_size) const;
 
   /// \brief Get display information with unlimited size.
   ///
@@ -399,7 +401,7 @@ class MS_CORE_API Tensor final : public MetaTensor {
   /// \brief Set the cast dtype of this Tensor.
   ///
   /// \param[in] dtype The input cast dtype.
-  void set_cast_dtype(TypePtr dtype = nullptr) { cast_dtype_ = dtype; }
+  void set_cast_dtype(const TypePtr &dtype = nullptr) { cast_dtype_ = dtype; }
 
   /// \brief Used cache_enable to update the tensor from the cache to the host.
   ///
@@ -419,7 +421,7 @@ class MS_CORE_API Tensor final : public MetaTensor {
   /// \brief Set the pointer of hashmap tensor.
   ///
   /// \param[in] hashmap_tensor_ptr The input pointer of hashmap tensor.
-  void set_hashmap_tensor_ptr(std::shared_ptr<Tensor> hashmap_tensor_ptr = nullptr) {
+  void set_hashmap_tensor_ptr(const std::shared_ptr<Tensor> &hashmap_tensor_ptr = nullptr) {
     hashmap_tensor_ptr_ = hashmap_tensor_ptr;
   }
 
@@ -431,7 +433,7 @@ class MS_CORE_API Tensor final : public MetaTensor {
   /// \brief Set the pointer of cache tensor.
   ///
   /// \param[in] cache_tensor_ptr The input pointer of cache tensor.
-  void set_cache_tensor_ptr(std::shared_ptr<Tensor> cache_tensor_ptr = nullptr) {
+  void set_cache_tensor_ptr(const std::shared_ptr<Tensor> &cache_tensor_ptr = nullptr) {
     cache_tensor_ptr_ = cache_tensor_ptr;
   }
 
@@ -488,7 +490,7 @@ class MS_CORE_API Tensor final : public MetaTensor {
   /// \brief Set synchronization status.
   ///
   /// \param[in] sync_status The input synchronization status.
-  void set_sync_status(TensorSyncStatus sync_status) { sync_status_ = sync_status; }
+  void set_sync_status(TensorSyncStatus sync_status) const { sync_status_ = sync_status; }
 
   /// \brief Get synchronization status.
   ///
@@ -513,7 +515,7 @@ class MS_CORE_API Tensor final : public MetaTensor {
   /// \brief Check if this Tensor is the output of graph.
   ///
   /// \return Whether this Tensor is the output of graph
-  bool IsGraphOutput() { return graph_output_; }
+  bool IsGraphOutput() const { return graph_output_; }
 
   /// \brief Set whether this Tensor is the output of graph.
   void SetIsGraphOutput() { graph_output_ = true; }
@@ -521,7 +523,7 @@ class MS_CORE_API Tensor final : public MetaTensor {
   /// \brief Get whether this Tensor is updated by the device.
   ///
   /// \return Whether this Tensor is updated by the device.
-  bool IsUpdatedByDevice() { return updated_by_device_; }
+  bool IsUpdatedByDevice() const { return updated_by_device_; }
 
   /// \brief Set whether this Tensor is updated by the device.
   void SetIsUpdateByDevice() { updated_by_device_ = true; }
@@ -547,6 +549,114 @@ class MS_CORE_API Tensor final : public MetaTensor {
 };
 using TensorPtr = std::shared_ptr<Tensor>;
 using TensorPtrList = std::vector<std::shared_ptr<Tensor>>;
+
+// CSRTensor entity class
+class MS_CORE_API CSRTensor : public MetaSparseTensor {
+ public:
+  abstract::AbstractBasePtr ToAbstract() override;
+
+  /// \brief Create CSRTensor with given data type from another tensor.
+  ///
+  /// \param[in] indptr [Tensor] The indices pointer.
+  /// \param[in] indices [Tensor] The indices.
+  /// \param[in] values [Tensor] The values.
+  /// \param[in] shape The shape represented by ShapeVector of the CSRensor.
+  CSRTensor(const TensorPtr indptr, const TensorPtr indices, const TensorPtr values, const ShapeVector &shape);
+
+  /// Destructor of CSRTensor.
+  ~CSRTensor() override = default;
+
+  /// \brief Gets CSRTensor's indptr.
+  ///
+  /// \return [TensorPtr] The indices pointer.
+  TensorPtr GetIndptr() { return indptr_; }
+
+  /// \brief Gets CSRTensor's indices.
+  ///
+  /// \return [TensorPtr] The indices.
+  TensorPtr GetIndices() { return indices_; }
+
+  /// \brief Gets CSRTensor's values.
+  ///
+  /// \return [TensorPtr] The values.
+  TensorPtr GetValues() { return values_; }
+
+  /// \brief Compare two tensor objects to see if they have same data type, shape and data address.
+  ///
+  /// \param[in] tensor The Tensor object to be compared.
+  /// \return True if having same type, shape and data address, otherwise false.
+  bool operator==(const CSRTensor &csr_tensor) const;
+
+  bool operator==(const Value &other) const override {
+    if (other.isa<CSRTensor>()) {
+      auto &other_ = static_cast<const CSRTensor &>(other);
+      return *this == other_;
+    }
+    return false;
+  }
+
+  /// \brief Get display information of this Tensor.
+  ///
+  /// \return The display information of this Tensor.
+  std::string ToString() const override;
+
+ private:
+  TensorPtr indptr_;
+  TensorPtr indices_;
+  TensorPtr values_;
+};
+using CSRTensorPtr = std::shared_ptr<CSRTensor>;
+
+// COOTensor entity class
+class MS_CORE_API COOTensor : public MetaSparseTensor {
+ public:
+  abstract::AbstractBasePtr ToAbstract() override;
+
+  /// \brief Create COOTensor with given data type from another tensor.
+  ///
+  /// \param[in] indices [Tensor] The indices.
+  /// \param[in] values [Tensor] The values.
+  /// \param[in] shape The shape represented by ShapeVector of the COOTensor.
+  COOTensor(const TensorPtr indices, const TensorPtr values, const ShapeVector &shape)
+      : MetaSparseTensor(values->data_type(), shape), indices_(indices), values_(values) {}
+
+  /// Destructor of COOTensor.
+  ~COOTensor() override = default;
+
+  /// \brief Gets COOTensor's indices.
+  ///
+  /// \return [TensorPtr] The indices.
+  TensorPtr GetIndices() { return indices_; }
+
+  /// \brief Gets COOTensor's values.
+  ///
+  /// \return [TensorPtr] The values.
+  TensorPtr GetValues() { return values_; }
+
+  /// \brief Compare two tensor objects to see if they have same data type, shape and data address.
+  ///
+  /// \param[in] tensor The Tensor object to be compared.
+  /// \return True if having same type, shape and data address, otherwise false.
+  bool operator==(const COOTensor &sparse_tensor) const { return &sparse_tensor == this; }
+
+  bool operator==(const Value &other) const override {
+    if (other.isa<COOTensor>()) {
+      auto &other_ = static_cast<const COOTensor &>(other);
+      return *this == other_;
+    }
+    return false;
+  }
+
+  /// \brief Get display information of this Tensor.
+  ///
+  /// \return The display information of this Tensor.
+  std::string ToString() const override;
+
+ private:
+  TensorPtr indices_;
+  TensorPtr values_;
+};
+using COOTensorPtr = std::shared_ptr<COOTensor>;
 }  // namespace tensor
 }  // namespace mindspore
 

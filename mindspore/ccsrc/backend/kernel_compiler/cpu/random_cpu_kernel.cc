@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -26,6 +26,8 @@ constexpr size_t kUniformRealInputsNum = 1;
 constexpr size_t kUniformIntOutputsNum = 1;
 constexpr size_t kUniformRealOutputsNum = 1;
 constexpr size_t kStandardNormalOutputsNum = 1;
+constexpr float kRandomBlockSize = 128.0;
+constexpr char kKernelName[] = "Random";
 }  // namespace
 void StandardNormal(float *output, std::normal_distribution<float> distribution,
                     std::default_random_engine random_generator, size_t start, size_t end) {
@@ -34,35 +36,21 @@ void StandardNormal(float *output, std::normal_distribution<float> distribution,
   }
 }
 
-void LaunchStandardNormal(unsigned int seed, const std::vector<AddressPtr> &outputs) {
+void LaunchStandardNormal(RandomCpuKernelMod *content, unsigned int seed, const std::vector<AddressPtr> &outputs) {
   auto output = reinterpret_cast<float *>(outputs[0]->addr);
   // multithreading
   size_t lens = outputs[0]->size / sizeof(float);
-  auto max_thread_num = std::thread::hardware_concurrency();
-  size_t thread_num = lens < 128 * max_thread_num ? std::ceil(lens / 128.0) : max_thread_num;
-  if (thread_num < 1) {
-    MS_LOG(ERROR) << "Invalid value: thread_num " << thread_num;
-    return;
-  }
-  std::vector<std::thread> threads;
-  threads.reserve(thread_num);
-  size_t start = 0;
+  auto thread_pool = GetActorMgrInnerThreadPool();
+  size_t max_thread_num = thread_pool->GetKernelThreadNum();
+  size_t thread_num = lens < kRandomBlockSize * max_thread_num ? std::ceil(lens / kRandomBlockSize) : max_thread_num;
   size_t once_compute_size = (lens + thread_num - 1) / thread_num;
-  if (once_compute_size < 1) {
-    MS_LOG(ERROR) << "Invalid value: once_compute_size " << once_compute_size;
-    return;
-  }
   std::normal_distribution<float> distribution;
-  while (start < lens) {
-    // avoid different threads using the same seed to generate the same random number
-    std::default_random_engine random_generator(++seed);
-    size_t end = (start + once_compute_size) > lens ? lens : (start + once_compute_size);
-    (void)threads.emplace_back(std::thread(StandardNormal, output, distribution, random_generator, start, end));
-    start += once_compute_size;
-  }
-  for (size_t i = 0; i < threads.size(); ++i) {
-    threads[i].join();
-  }
+  auto task = [&](size_t start, size_t end) {
+    auto task_id = start / once_compute_size;
+    std::default_random_engine random_generator(seed + task_id);
+    StandardNormal(output, distribution, random_generator, start, end);
+  };
+  ParallelLaunch(task, lens, kRandomBlockSize, content);
 }
 
 void LaunchUniformInt(unsigned int seed, const std::vector<AddressPtr> &inputs,
@@ -71,7 +59,7 @@ void LaunchUniformInt(unsigned int seed, const std::vector<AddressPtr> &inputs,
   int min_val = reinterpret_cast<int *>(inputs[1]->addr)[0];
   int max_val = reinterpret_cast<int *>(inputs[2]->addr)[0];
   if (max_val <= min_val) {
-    MS_LOG(EXCEPTION) << "Invalid min/max values: (" << min_val << "/" << max_val << ")";
+    MS_LOG(EXCEPTION) << "For '" << kKernelName << "', invalid min/max values: (" << min_val << "/" << max_val << ")";
   }
 
   // Init output address.
@@ -90,8 +78,7 @@ void LaunchUniformInt(unsigned int seed, const std::vector<AddressPtr> &inputs,
   }
 }
 
-void LaunchUniformReal(unsigned int seed, const std::vector<AddressPtr> &inputs,
-                       const std::vector<AddressPtr> &outputs) {
+void LaunchUniformReal(unsigned int seed, const std::vector<AddressPtr> &, const std::vector<AddressPtr> &outputs) {
   // Init output address.
   auto output = reinterpret_cast<float *>(outputs[0]->addr);
 
@@ -104,16 +91,18 @@ void LaunchUniformReal(unsigned int seed, const std::vector<AddressPtr> &inputs,
 
   // Generate random real values.
   for (size_t i = 0; i < num_sample; ++i) {
-    output[i] = distrib(gen);
+    output[i] = static_cast<float>(distrib(gen));
   }
 }
 
-void RandomCPUKernel::InitKernel(const CNodePtr &kernel_node) {
+void RandomCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
   kernel_name_ = AnfAlgo::GetCNodeName(kernel_node);
   auto iter = kRandomOpTypeMap.find(kernel_name_);
   if (iter == kRandomOpTypeMap.end()) {
-    MS_LOG(EXCEPTION) << "Random operation " << kernel_name_ << " is not supported.";
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_
+                      << ", only support these types: StandardNormal, UniformInt or UniformReal currently, but got "
+                      << kernel_name_;
   } else {
     random_op_type_ = iter->second;
   }
@@ -124,8 +113,8 @@ void RandomCPUKernel::InitKernel(const CNodePtr &kernel_node) {
   seed2_ = LongToInt(GetValue<int64_t>(prim->GetAttr("seed2")));
 }
 
-bool RandomCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &,
-                             const std::vector<kernel::AddressPtr> &outputs) {
+bool RandomCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &,
+                                const std::vector<kernel::AddressPtr> &outputs) {
   unsigned int RNG_seed = 0;
   std::random_device rd;
   if (seed2_ != 0) {
@@ -138,7 +127,7 @@ bool RandomCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs, cons
 
   if (random_op_type_ == RANDOM_OP_NORMAL) {
     CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kStandardNormalOutputsNum, kernel_name_);
-    LaunchStandardNormal(RNG_seed, outputs);
+    LaunchStandardNormal(this, RNG_seed, outputs);
   } else if (random_op_type_ == RANDOM_OP_UNIFORM_INT) {
     CHECK_KERNEL_INPUTS_NUM(inputs.size(), kUniformIntInputsNum, kernel_name_);
     CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kUniformIntOutputsNum, kernel_name_);
@@ -148,7 +137,9 @@ bool RandomCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs, cons
     CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kUniformRealOutputsNum, kernel_name_);
     LaunchUniformReal(RNG_seed, inputs, outputs);
   } else {
-    MS_LOG(EXCEPTION) << "Random operation " << random_op_type_ << " is not supported.";
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_
+                      << ", only support these types: StandardNormal, UniformInt or UniformReal currently, but got "
+                      << random_op_type_;
   }
   return true;
 }

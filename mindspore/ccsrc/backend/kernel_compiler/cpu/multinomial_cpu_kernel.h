@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -19,13 +19,14 @@
 #include <memory>
 #include <unordered_map>
 #include <vector>
+#include <random>
 #include "backend/kernel_compiler/cpu/cpu_kernel.h"
 #include "backend/kernel_compiler/cpu/cpu_kernel_factory.h"
 #include "nnacl/base/tile_base.h"
 
 namespace mindspore {
 namespace kernel {
-class MultinomialCpuKernel : public CPUKernel {
+class MultinomialCpuKernel : public NativeCpuKernelMod {
  public:
   MultinomialCpuKernel() = default;
   ~MultinomialCpuKernel() override = default;
@@ -39,6 +40,7 @@ class MultinomialCpuKernel : public CPUKernel {
   std::vector<size_t> input_shape_;
   int seed_{0};
   int seed2_{0};
+  std::default_random_engine rng_;
 };
 
 MS_REG_CPU_KERNEL(

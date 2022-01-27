@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -27,10 +27,19 @@
 
 namespace mindspore {
 namespace kernel {
+constexpr size_t kXDimLowerLimit = 4;
+constexpr size_t kDyDimLowerLimit = 4;
+constexpr size_t kXIndexForN = 0;
+constexpr size_t kXIndexForC = 1;
+constexpr size_t kXIndexForH = 2;
+constexpr size_t kXIndexForW = 3;
+constexpr size_t kDyIndexForH = 2;
+constexpr size_t kDyIndexForW = 3;
+
 template <typename T, typename S>
-class MaxPoolWithArgmaxGradGpuKernel : public GpuKernel {
+class MaxPoolWithArgmaxGradGpuKernelMod : public NativeGpuKernelMod {
  public:
-  MaxPoolWithArgmaxGradGpuKernel()
+  MaxPoolWithArgmaxGradGpuKernelMod()
       : n_(0),
         c_(0),
         x_height_(0),
@@ -42,11 +51,8 @@ class MaxPoolWithArgmaxGradGpuKernel : public GpuKernel {
         dy_size_(0),
         index_size_(0),
         dx_size_(0) {}
-  ~MaxPoolWithArgmaxGradGpuKernel() override = default;
+  ~MaxPoolWithArgmaxGradGpuKernelMod() override = default;
 
-  const std::vector<size_t> &GetInputSizeList() const override { return input_size_list_; }
-  const std::vector<size_t> &GetOutputSizeList() const override { return output_size_list_; }
-  const std::vector<size_t> &GetWorkspaceSizeList() const override { return workspace_size_list_; }
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs, void *stream_ptr) {
     if (is_null_input_) {
@@ -61,24 +67,23 @@ class MaxPoolWithArgmaxGradGpuKernel : public GpuKernel {
   }
 
   bool Init(const CNodePtr &kernel_node) {
+    auto kernel_name = AnfAlgo::GetCNodeName(kernel_node);
     size_t input_num = AnfAlgo::GetInputTensorNum(kernel_node);
     if (input_num != 3) {
-      MS_LOG(ERROR) << "Input number is " << input_num << ", but MaxPoolGradWithArgmax needs 3 inputs.";
-      return false;
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of inputs should be 3, but got " << input_num;
     }
     size_t output_num = AnfAlgo::GetOutputTensorNum(kernel_node);
     if (output_num != 1) {
-      MS_LOG(ERROR) << "Output number is " << output_num << ", but MaxPoolGradWithArgmax needs 1 output.";
-      return false;
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of outputs should be 1, but got " << output_num;
     }
     auto x_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
     auto dy_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 1);
     auto index_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 2);
     auto dx_shape = AnfAlgo::GetOutputInferShape(kernel_node, 0);
-    is_null_input_ = CHECK_NULL_INPUT(x_shape) || CHECK_NULL_INPUT(dy_shape) || CHECK_NULL_INPUT(index_shape) ||
-                     CHECK_NULL_INPUT(dx_shape);
+    is_null_input_ = CHECK_SHAPE_NULL(x_shape, kernel_name, "x") || CHECK_SHAPE_NULL(dy_shape, kernel_name, "dy") ||
+                     CHECK_SHAPE_NULL(index_shape, kernel_name, "index") ||
+                     CHECK_SHAPE_NULL(dx_shape, kernel_name, "dx");
     if (is_null_input_) {
-      MS_LOG(WARNING) << "For 'MaxPoolWithArgmaxGradGpuKernel', input or output is null.";
       InitSizeLists();
       return true;
     }
@@ -98,17 +103,16 @@ class MaxPoolWithArgmaxGradGpuKernel : public GpuKernel {
     for (auto x : dx_shape) {
       dx_size_ *= x;
     }
-    if (x_shape.size() < 4 || dy_shape.size() < 4) {
-      MS_LOG(EXCEPTION) << "For 'MaxPoolWithArgmaxGradGpuKernel', the rank of x or dy should be greater than "
-                        << "or equal to 4, but got the rank of x: " << x_shape.size()
-                        << ", the rank of dy: " << dy_shape.size();
+    if (x_shape.size() < kXDimLowerLimit || dy_shape.size() < kDyDimLowerLimit) {
+      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the dimension of x and dy cannot be less than 4, but got "
+                        << "the dimension of x: " << x_shape.size() << ", the dimension of dy: " << dy_shape.size();
     }
-    n_ = SizeToInt(x_shape[0]);
-    c_ = SizeToInt(x_shape[1]);
-    x_height_ = SizeToInt(x_shape[2]);
-    x_width_ = SizeToInt(x_shape[3]);
-    dy_height_ = SizeToInt(dy_shape[2]);
-    dy_width_ = SizeToInt(dy_shape[3]);
+    n_ = SizeToInt(x_shape[kXIndexForN]);
+    c_ = SizeToInt(x_shape[kXIndexForC]);
+    x_height_ = SizeToInt(x_shape[kXIndexForH]);
+    x_width_ = SizeToInt(x_shape[kXIndexForW]);
+    dy_height_ = SizeToInt(dy_shape[kDyIndexForH]);
+    dy_width_ = SizeToInt(dy_shape[kDyIndexForW]);
 
     InitSizeLists();
     return true;
@@ -122,10 +126,6 @@ class MaxPoolWithArgmaxGradGpuKernel : public GpuKernel {
   }
 
  private:
-  std::vector<size_t> input_size_list_;
-  std::vector<size_t> output_size_list_;
-  std::vector<size_t> workspace_size_list_;
-
   int n_;
   int c_;
   int x_height_;

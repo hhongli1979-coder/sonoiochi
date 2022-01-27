@@ -21,7 +21,7 @@
 #include <utility>
 #include <string>
 #include <set>
-#include <unordered_set>
+#include "utils/hash_set.h"
 #include "ir/func_graph.h"
 #include "backend/session/kernel_graph.h"
 #include "utils/ms_utils.h"
@@ -132,10 +132,18 @@ std::vector<int64_t> Convert2Long(const std::vector<size_t> &v);
 
 // check whether node depends on either of nodes or not
 bool IsDepend(const FuncGraph &graph, const AnfNodePtr &node, const std::vector<AnfNodePtr> &nodes);
+bool IsDepend(const FuncGraph &graph, const AnfNodePtr &node, const std::vector<AnfNodePtr> &nodes,
+              mindspore::HashSet<AnfNodePtr> *visited_nodes);
 
 bool UnVisited(const BaseRef &n);
 
 bool Visited(const BaseRef &n);
+
+// Create new cnode with dump flag and trace info maintained
+CNodePtr NewCNode(const std::vector<AnfNodePtr> &inputs, const FuncGraphPtr &fg,
+                  const std::vector<AnfNodePtr> &orig_nodes);
+
+CNodePtr NewCNode(const CNodePtr &cnode, const KernelGraphPtr &fg, const std::vector<AnfNodePtr> &orig_nodes);
 
 // check if the input node is CNode, then check it's input_size, return CNodePtr if check success.
 CNodePtr CheckAnfNodeIfCNodeAndInputSize(const AnfNodePtr &node, size_t input_size);
@@ -189,7 +197,7 @@ std::shared_ptr<std::vector<std::pair<AnfNodePtr, int>>> GetRealNodeUsedListByOu
                                                                                         size_t output_index);
 bool IsNotRealUsedByOthers(const FuncGraphPtr &graph, const AnfNodePtr &node);
 
-void ConstInputToAttr(const CNodePtr &cnode, const std::unordered_set<size_t> &input_attrs);
+void ConstInputToAttr(const CNodePtr &cnode, const mindspore::HashSet<size_t> &input_attrs);
 
 bool AnfEqual(const BaseRef &a, const BaseRef &b);
 
@@ -213,7 +221,7 @@ bool GetBoolAttr(const AnfNodePtr &node, const std::string &attr_name);
 // Check node's data type is in supported data type set
 bool CheckSupportDataType(const AnfNodePtr &node, const std::set<TypeId> &supported_data_type_set);
 
-// Create a new value node of func graph,not kernel graph
+// Create a new value node of func graph, not kernel graph
 ValueNodePtr MakeValueNode(const ValueNodePtr &value_node);
 
 // Transfer depend or updatestate to the new node
@@ -231,7 +239,7 @@ std::vector<int64_t> GetNodeOutputUsedNum(const session::KernelGraph &kernel_gra
 int64_t GetNodeOutputTotalUsedNum(const session::KernelGraph &kernel_graph, const AnfNodePtr &node);
 
 // Get custom operator attr input indexes
-void GetCustomOpAttrIndex(const PrimitivePtr &primitive, std::unordered_set<size_t> *indexes);
+void GetCustomOpAttrIndex(const PrimitivePtr &primitive, mindspore::HashSet<size_t> *indexes);
 }  // namespace opt
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_BACKEND_OPTIMIZER_COMMON_HELPER_H_

@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -29,22 +29,20 @@
 
 namespace mindspore {
 namespace kernel {
+constexpr size_t kDimLowerLimit = 2;
+constexpr size_t kDimOffset2 = 2;
+
 template <typename T, typename S>
-class MatMulGpuKernel : public GpuKernel {
+class MatMulGpuKernelMod : public NativeGpuKernelMod {
  public:
-  MatMulGpuKernel() { ResetResource(); }
-  ~MatMulGpuKernel() = default;
-  const std::vector<size_t> &GetInputSizeList() const override { return input_size_list_; }
-  const std::vector<size_t> &GetOutputSizeList() const override { return output_size_list_; }
-  const std::vector<size_t> &GetWorkspaceSizeList() const override { return workspace_size_list_; }
+  MatMulGpuKernelMod() { ResetResource(); }
+  ~MatMulGpuKernelMod() = default;
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs, void *stream_ptr) override {
-    if (is_null_input_) {
-      return true;
-    }
+    CHECK_CUBLAS_RET_WITH_ERROR(cublasSetStream(handle_, reinterpret_cast<cudaStream_t>(stream_ptr)),
+                                "cublasSetStream failed");
     VARIABLE_NOT_USED(workspace);
-    VARIABLE_NOT_USED(stream_ptr);
     if (is_null_input_) {
       return true;
     }
@@ -90,13 +88,14 @@ class MatMulGpuKernel : public GpuKernel {
           "cublasGemmStridedBatchedEx failed. Possible reasons: the GPU is occupied by other processes.");
       }
     } catch (const std::exception &e) {
-      MS_LOG(EXCEPTION) << "Encountered an exception: " << e.what() << " when invoke cublas "
-                        << (batch_ == 1 ? "cublasGemmEx" : "cublasGemmStridedBatchedEx");
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', encountered an exception: " << e.what() << " when invoke "
+                        << "cublas " << (batch_ == 1 ? "cublasGemmEx" : "cublasGemmStridedBatchedEx");
     }
     return true;
   }
 
   bool Init(const CNodePtr &kernel_node) override {
+    kernel_name_ = AnfAlgo::GetCNodeName(kernel_node);
     kernel_node_ = kernel_node;
     handle_ = device::gpu::GPUDeviceManager::GetInstance().GetCublasHandle();
     dtype_a_ = GetCudaDataType(TypeIdLabel(AnfAlgo::GetInputDeviceDataType(kernel_node, 0)));
@@ -104,7 +103,7 @@ class MatMulGpuKernel : public GpuKernel {
     dtype_c_ = GetCudaDataType(TypeIdLabel(AnfAlgo::GetOutputDeviceDataType(kernel_node, 0)));
     auto node_name = AnfAlgo::GetCNodeName(kernel_node);
     if (dtype_a_ != dtype_b_ || dtype_a_ != dtype_c_) {
-      MS_LOG(EXCEPTION) << "input and output types are not the same in " << node_name;
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', input and output types are not the same in " << node_name;
     }
     if (dtype_a_ == CUDA_R_16F && dtype_b_ == CUDA_R_16F && dtype_c_ == CUDA_R_16F) {
       MS_LOG(INFO) << "input and output type is float16, allow to use Tensor Core operations if possible";
@@ -112,33 +111,34 @@ class MatMulGpuKernel : public GpuKernel {
     }
     auto output_shape = AnfAlgo::GetOutputInferShape(kernel_node, 0);
     auto input1_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
-    is_null_input_ = CHECK_NULL_INPUT(output_shape) || CHECK_NULL_INPUT(input1_shape);
+    is_null_input_ =
+      CHECK_SHAPE_NULL(input1_shape, kernel_name_, "input") || CHECK_SHAPE_NULL(output_shape, kernel_name_, "output");
     if (is_null_input_) {
-      MS_LOG(WARNING) << "For 'MatmulGpuKernel', input or output is null";
       InitSizeLists();
       return true;
     }
     auto dims = output_shape.size();
-    if (dims < 2) {
-      MS_LOG(EXCEPTION) << "Output dims " << dims << " not support.";
+    if (dims < kDimLowerLimit) {
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the dimension of output cannot be less than 2, but got "
+                        << dims;
     }
 
-    m_ = output_shape[dims - 2];
+    m_ = output_shape[dims - kDimOffset2];
     n_ = output_shape[dims - 1];
     batch_ = 1;
-    for (size_t i = 0; i < dims - 2; i++) {
+    for (size_t i = 0; i < dims - kDimOffset2; i++) {
       batch_ *= output_shape[i];
     }
 
     bool transpose = GetAttr<bool>(kernel_node, "transpose_x1");
     transpose_x1_ = transpose ? CUBLAS_OP_T : CUBLAS_OP_N;
 
-    if (transpose && input1_shape.size() > (dims - 2)) {
-      k_ = input1_shape[dims - 2];
+    if (transpose && input1_shape.size() > (dims - kDimOffset2)) {
+      k_ = input1_shape[dims - kDimOffset2];
     } else if (!transpose && input1_shape.size() > (dims - 1)) {
       k_ = input1_shape[dims - 1];
     } else {
-      MS_LOG(EXCEPTION) << "Init k_ via input1_shape failed.";
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', init k_ via input1_shape failed.";
     }
 
     transpose = GetAttr<bool>(kernel_node, "transpose_x2");
@@ -199,10 +199,6 @@ class MatMulGpuKernel : public GpuKernel {
   cudaDataType_t dtype_b_;
   cudaDataType_t dtype_c_;
   cublasGemmAlgo_t algo_;
-
-  std::vector<size_t> input_size_list_;
-  std::vector<size_t> output_size_list_;
-  std::vector<size_t> workspace_size_list_;
 
   bool is_fused_matmul_biasadd_;
 };

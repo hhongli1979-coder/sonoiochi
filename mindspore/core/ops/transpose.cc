@@ -33,6 +33,9 @@ abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<A
   auto x_max_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kMaxShape];
   ShapeVector p_value;
   if (input_args.size() == 1) {
+    if (!primitive->HasAttr("perm")) {
+      MS_EXCEPTION(ValueError) << "For '" << op_name << "', the value of input_perm is required!";
+    }
     ValuePtr perm = primitive->GetAttr("perm");
     auto perm_val = perm->cast<ValueTuplePtr>();
     MS_EXCEPTION_IF_NULL(perm_val);
@@ -43,9 +46,9 @@ abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<A
     auto perm_value = input_args[1]->BuildValue();
     MS_EXCEPTION_IF_NULL(perm_value);
     if (perm_value->isa<tensor::Tensor>()) {
-      p_value = CheckAndConvertUtils::CheckTensorIntValue("perm value", perm_value, op_name);
+      p_value = CheckAndConvertUtils::CheckTensorIntValue("perm", perm_value, op_name);
     } else {
-      p_value = CheckAndConvertUtils::CheckAttrTupleInt("perm value", perm_value, op_name);
+      p_value = CheckAndConvertUtils::CheckTupleInt("input[perm]", perm_value, op_name);
     }
   }
   if (x_shape.size() != p_value.size()) {
@@ -90,7 +93,9 @@ TypePtr InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &
 AbstractBasePtr TransposeInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
-  (void)CheckAndConvertUtils::CheckInteger("Transpose infer", SizeToLong(input_args.size()), kGreaterEqual, 1,
+  // The second input is optional.
+  constexpr size_t input_size1 = 1;
+  (void)CheckAndConvertUtils::CheckInteger("Transpose infer", SizeToLong(input_args.size()), kGreaterEqual, input_size1,
                                            primitive->name());
   auto type = InferType(primitive, input_args);
   auto shape = InferShape(primitive, input_args);

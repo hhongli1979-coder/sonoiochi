@@ -7,7 +7,6 @@ file(REMOVE_RECURSE ${CMAKE_SOURCE_DIR}/output)
 file(MAKE_DIRECTORY ${CMAKE_SOURCE_DIR}/output)
 
 # cpack variables
-file(READ ${CMAKE_SOURCE_DIR}/version.txt VERSION_NUMBER)
 string(TOLOWER linux_${CMAKE_HOST_SYSTEM_PROCESSOR} PLATFORM_NAME)
 set(CPACK_PACKAGE_FILE_NAME mindspore_ascend-${VERSION_NUMBER}-${PLATFORM_NAME})
 set(CPACK_GENERATOR "TGZ")
@@ -139,6 +138,14 @@ endif()
 install(
         DIRECTORY ${CMAKE_SOURCE_DIR}/include
         DESTINATION ${INSTALL_BASE_DIR}
+        COMPONENT mindspore
+)
+
+## Public header files for mindapi
+install(
+        DIRECTORY ${CMAKE_SOURCE_DIR}/mindspore/core/mindapi/base
+        ${CMAKE_SOURCE_DIR}/mindspore/core/mindapi/ir
+        DESTINATION ${INSTALL_BASE_DIR}/include/mindapi
         COMPONENT mindspore
 )
 

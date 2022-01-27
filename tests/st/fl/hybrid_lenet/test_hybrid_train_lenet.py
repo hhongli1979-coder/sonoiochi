@@ -47,6 +47,12 @@ parser.add_argument("--client_learning_rate", type=float, default=0.1)
 parser.add_argument("--worker_step_num_per_iteration", type=int, default=65)
 parser.add_argument("--scheduler_manage_port", type=int, default=11202)
 parser.add_argument("--config_file_path", type=str, default="")
+parser.add_argument("--pki_verify", type=ast.literal_eval, default=False)
+# parameters used for pki_verify=True
+parser.add_argument("--root_first_ca_path", type=str, default="")
+parser.add_argument("--root_second_ca_path", type=str, default="")
+parser.add_argument("--equip_crl_path", type=str, default="")
+parser.add_argument("--replay_attack_time_diff", type=int, default=600000)
 parser.add_argument("--encrypt_type", type=str, default="NOT_ENCRYPT")
 # parameters for encrypt_type='DP_ENCRYPT'
 parser.add_argument("--dp_eps", type=float, default=50.0)
@@ -59,6 +65,12 @@ parser.add_argument("--reconstruct_secrets_threshold", type=int, default=3)
 parser.add_argument("--client_password", type=str, default="")
 parser.add_argument("--server_password", type=str, default="")
 parser.add_argument("--enable_ssl", type=ast.literal_eval, default=False)
+# parameters for 'SIGNDS'
+parser.add_argument("--sign_k", type=float, default=0.01)
+parser.add_argument("--sign_eps", type=float, default=100)
+parser.add_argument("--sign_thr_ratio", type=float, default=0.6)
+parser.add_argument("--sign_global_lr", type=float, default=0.1)
+parser.add_argument("--sign_dim_out", type=int, default=0)
 
 args, _ = parser.parse_known_args()
 device_target = args.device_target
@@ -91,6 +103,16 @@ dp_norm_clip = args.dp_norm_clip
 client_password = args.client_password
 server_password = args.server_password
 enable_ssl = args.enable_ssl
+pki_verify = args.pki_verify
+root_first_ca_path = args.root_first_ca_path
+root_second_ca_path = args.root_second_ca_path
+equip_crl_path = args.equip_crl_path
+replay_attack_time_diff = args.replay_attack_time_diff
+sign_k = args.sign_k
+sign_eps = args.sign_eps
+sign_thr_ratio = args.sign_thr_ratio
+sign_global_lr = args.sign_global_lr
+sign_dim_out = args.sign_dim_out
 
 ctx = {
     "enable_fl": True,
@@ -113,6 +135,11 @@ ctx = {
     "worker_step_num_per_iteration": worker_step_num_per_iteration,
     "scheduler_manage_port": scheduler_manage_port,
     "config_file_path": config_file_path,
+    "pki_verify": pki_verify,
+    "root_first_ca_path": root_first_ca_path,
+    "root_second_ca_path": root_second_ca_path,
+    "equip_crl_path": equip_crl_path,
+    "replay_attack_time_diff": replay_attack_time_diff,
     "share_secrets_ratio": share_secrets_ratio,
     "cipher_time_window": cipher_time_window,
     "reconstruct_secrets_threshold": reconstruct_secrets_threshold,
@@ -122,7 +149,12 @@ ctx = {
     "encrypt_type": encrypt_type,
     "client_password": client_password,
     "server_password": server_password,
-    "enable_ssl": enable_ssl
+    "enable_ssl": enable_ssl,
+    "sign_k": sign_k,
+    "sign_eps": sign_eps,
+    "sign_thr_ratio": sign_thr_ratio,
+    "sign_global_lr": sign_global_lr,
+    "sign_dim_out": sign_dim_out
 }
 
 context.set_context(mode=context.GRAPH_MODE, device_target=device_target)

@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -48,7 +48,7 @@ const AnfNodePtr InsertPlaceholderForDynamicGRUV2::Process(const FuncGraphPtr &f
   }
 
   std::vector<AnfNodePtr> new_inputs = {AnfAlgo::GetCNodePrimitiveNode(cnode)};
-  auto none_index = AnfAlgo::GetNodeAttr<std::vector<int64_t>>(cnode, "placeholder_index");
+  auto none_index = AnfAlgo::GetNodeAttr<std::vector<int64_t>>(cnode, kAttrPlaceHolderIndex);
   size_t real_input_index = 0;
   for (size_t in_idx = 0; in_idx < input_num + none_index.size(); in_idx++) {
     auto item = find(none_index.begin(), none_index.end(), in_idx);
@@ -71,7 +71,7 @@ const AnfNodePtr InsertPlaceholderForDynamicGRUV2::Process(const FuncGraphPtr &f
   if (kernel_graph == nullptr) {
     new_node = std::make_shared<CNode>(*cnode);
   } else {
-    new_node = kernel_graph->NewCNode(cnode);
+    new_node = NewCNode(cnode, kernel_graph);
   }
   MS_EXCEPTION_IF_NULL(new_node);
   new_node->set_inputs(new_inputs);

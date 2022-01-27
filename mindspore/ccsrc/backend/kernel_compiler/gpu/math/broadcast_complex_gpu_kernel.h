@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -32,14 +32,10 @@ namespace mindspore {
 namespace kernel {
 constexpr int MAX_DIMS = 7;
 template <typename T, typename S, typename G>
-class BroadcastComplexOpGpuKernel : public GpuKernel {
+class BroadcastComplexOpGpuKernelMod : public NativeGpuKernelMod {
  public:
-  BroadcastComplexOpGpuKernel() { ResetResource(); }
-  ~BroadcastComplexOpGpuKernel() override = default;
-
-  const std::vector<size_t> &GetInputSizeList() const override { return input_size_list_; }
-  const std::vector<size_t> &GetOutputSizeList() const override { return output_size_list_; }
-  const std::vector<size_t> &GetWorkspaceSizeList() const override { return workspace_size_list_; }
+  BroadcastComplexOpGpuKernelMod() { ResetResource(); }
+  ~BroadcastComplexOpGpuKernelMod() override = default;
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
               const std::vector<AddressPtr> &outputs, void *stream_ptr) override {
@@ -57,13 +53,15 @@ class BroadcastComplexOpGpuKernel : public GpuKernel {
     return true;
   }
   bool Init(const CNodePtr &kernel_node) override {
+    kernel_name_ = AnfAlgo::GetCNodeName(kernel_node);
     GetOpType(kernel_node);
     auto shape1 = AnfAlgo::GetInputRealDeviceShapeIfExist(kernel_node, 0);
     auto shape2 = AnfAlgo::GetInputRealDeviceShapeIfExist(kernel_node, 1);
     auto shape3 = AnfAlgo::GetOutputRealDeviceShapeIfExist(kernel_node, 0);
     need_broadcast_ = AnfAlgo::IsTensorBroadcast(shape1, shape2);
     if (need_broadcast_ && shape1.size() > MAX_DIMS) {
-      MS_LOG(EXCEPTION) << "Broadcast operation not support dim greater than " << MAX_DIMS;
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the dimension of input cannot be greater than " << MAX_DIMS
+                        << ", but got " << shape1.size();
     }
 
     lhs_shape_.resize(MAX_DIMS, 1);
@@ -128,7 +126,9 @@ class BroadcastComplexOpGpuKernel : public GpuKernel {
       return;
     }
 
-    MS_LOG(EXCEPTION) << "operation " << kernel_name << " is not supported.";
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_
+                      << ", only support these types: RealDiv, Mul, Sub, Add, Div or Complex currently, but got "
+                      << kernel_name;
   }
 
   BroadcastOpType op_type_;
@@ -139,10 +139,6 @@ class BroadcastComplexOpGpuKernel : public GpuKernel {
   std::vector<size_t> lhs_shape_;
   std::vector<size_t> rhs_shape_;
   std::vector<size_t> output_shape_;
-
-  std::vector<size_t> input_size_list_;
-  std::vector<size_t> output_size_list_;
-  std::vector<size_t> workspace_size_list_;
 };  // namespace kernel
 }  // namespace kernel
 }  // namespace mindspore

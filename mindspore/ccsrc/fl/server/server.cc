@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -32,7 +32,7 @@
 namespace mindspore {
 namespace fl {
 namespace server {
-// The handler to capture the signal of SIGTERM. Normally this signal is triggered by cloud cluster managers like K8S.
+// The handler to capture the signal of SIGTERM. Normally this signal is triggered by cloud cluster manager like K8S.
 std::shared_ptr<ps::core::CommunicatorBase> g_communicator_with_server = nullptr;
 std::vector<std::shared_ptr<ps::core::CommunicatorBase>> g_communicators_with_worker = {};
 void SignalHandler(int signal) {
@@ -45,7 +45,6 @@ void SignalHandler(int signal) {
 
   MS_ERROR_IF_NULL_WO_RET_VAL(g_communicator_with_server);
   (void)g_communicator_with_server->Stop();
-  return;
 }
 
 void Server::Initialize(bool use_tcp, bool use_http, uint16_t http_port, const std::vector<RoundConfig> &rounds_config,
@@ -68,24 +67,10 @@ void Server::Initialize(bool use_tcp, bool use_http, uint16_t http_port, const s
   return;
 }
 
-// Each step of the server pipeline may have dependency on other steps, which includes:
-
-// InitServerContext must be the first step to set contexts for later steps.
-
-// Server Running relies on URL or Message Type Register:
-// StartCommunicator---->InitIteration
-
-// Metadata Register relies on Hash Ring of Servers which relies on Network Building Completion:
-// RegisterRoundKernel---->StartCommunicator
-
-// Kernel Initialization relies on Executor Initialization:
-// RegisterRoundKernel---->InitExecutor
-
-// Getting Model Size relies on ModelStorage Initialization which relies on Executor Initialization:
-// InitCipher---->InitExecutor
 void Server::Run() {
   std::unique_lock<std::mutex> lock(scaling_mtx_);
   InitServerContext();
+  InitPkiCertificate();
   InitCluster();
   InitIteration();
   RegisterCommCallbacks();
@@ -98,6 +83,7 @@ void Server::Run() {
   }
   RegisterRoundKernel();
   InitMetrics();
+  Recover();
   MS_LOG(INFO) << "Server started successfully.";
   safemode_ = false;
   lock.unlock();
@@ -111,7 +97,23 @@ void Server::Run() {
   MS_EXCEPTION_IF_NULL(communicator_with_server_);
   communicator_with_server_->Join();
   MsException::Instance().CheckException();
-  return;
+}
+
+void Server::InitPkiCertificate() {
+  if (ps::PSContext::instance()->pki_verify()) {
+    root_first_ca_path_ = ps::PSContext::instance()->root_first_ca_path();
+    root_second_ca_path_ = ps::PSContext::instance()->root_second_ca_path();
+    equip_crl_path_ = ps::PSContext::instance()->equip_crl_path();
+    replay_attack_time_diff_ = ps::PSContext::instance()->replay_attack_time_diff();
+
+    bool ret = mindspore::ps::server::CertVerify::initRootCertAndCRL(root_first_ca_path_, root_second_ca_path_,
+                                                                     equip_crl_path_, replay_attack_time_diff_);
+    if (!ret) {
+      MS_LOG(EXCEPTION) << "init root cert and crl failed.";
+      return;
+    }
+    return;
+  }
 }
 
 void Server::SwitchToSafeMode() {
@@ -138,11 +140,6 @@ void Server::InitServerContext() {
   scheduler_port_ = ps::PSContext::instance()->scheduler_port();
   worker_num_ = ps::PSContext::instance()->initial_worker_num();
   server_num_ = ps::PSContext::instance()->initial_server_num();
-  std::string encrypt_type = ps::PSContext::instance()->encrypt_type();
-  if (encrypt_type == ps::kPWEncryptType && server_num_ > 1) {
-    MS_LOG(EXCEPTION) << "Only single server is supported for PW_ENCRYPT now, but got server_num is:." << server_num_;
-    return;
-  }
   return;
 }
 
@@ -218,8 +215,10 @@ void Server::InitIteration() {
     cipher_share_secrets_cnt_ = cipher_config_.share_secrets_threshold;
     cipher_get_secrets_cnt_ = cipher_config_.get_secrets_threshold;
     cipher_get_clientlist_cnt_ = cipher_config_.client_list_threshold;
-    cipher_reconstruct_secrets_up_cnt_ = cipher_config_.reconstruct_secrets_threshold;
-    cipher_reconstruct_secrets_down_cnt_ = cipher_config_.reconstruct_secrets_threshold - 1;
+    cipher_push_list_sign_cnt_ = cipher_config_.push_list_sign_threshold;
+    cipher_get_list_sign_cnt_ = cipher_config_.get_list_sign_threshold;
+    minimum_clients_for_reconstruct = cipher_config_.minimum_clients_for_reconstruct;
+    minimum_secret_shares_for_reconstruct = cipher_config_.minimum_clients_for_reconstruct - 1;
     cipher_time_window_ = cipher_config_.cipher_time_window;
 
     MS_LOG(INFO) << "Initializing cipher:";
@@ -228,8 +227,10 @@ void Server::InitIteration() {
                  << " cipher_share_secrets_cnt_: " << cipher_share_secrets_cnt_;
     MS_LOG(INFO) << " cipher_get_secrets_cnt_: " << cipher_get_secrets_cnt_
                  << " cipher_get_clientlist_cnt_: " << cipher_get_clientlist_cnt_
-                 << " cipher_reconstruct_secrets_up_cnt_: " << cipher_reconstruct_secrets_up_cnt_
-                 << " cipher_reconstruct_secrets_down_cnt_: " << cipher_reconstruct_secrets_down_cnt_
+                 << " cipher_push_list_sign_cnt_: " << cipher_push_list_sign_cnt_
+                 << " cipher_get_list_sign_cnt_: " << cipher_get_list_sign_cnt_
+                 << " minimum_clients_for_reconstruct: " << minimum_clients_for_reconstruct
+                 << " minimum_secret_shares_for_reconstruct: " << minimum_secret_shares_for_reconstruct
                  << " cipher_time_window_: " << cipher_time_window_;
   }
 #endif
@@ -239,32 +240,44 @@ void Server::InitIteration() {
   FinishIterCb finish_iter_cb =
     std::bind(&Iteration::NotifyNext, iteration_, std::placeholders::_1, std::placeholders::_2);
   iteration_->InitRounds(communicators_with_worker_, time_out_cb, finish_iter_cb);
+
+  iteration_->InitGlobalIterTimer(time_out_cb);
   return;
 }
 
 void Server::InitCipher() {
 #ifdef ENABLE_ARMOUR
   cipher_init_ = &armour::CipherInit::GetInstance();
-  int cipher_t = SizeToInt(cipher_reconstruct_secrets_down_cnt_);
+
+  int cipher_t = SizeToInt(minimum_secret_shares_for_reconstruct);
   unsigned char cipher_p[SECRET_MAX_LEN] = {0};
   const int cipher_g = 1;
   float dp_eps = ps::PSContext::instance()->dp_eps();
   float dp_delta = ps::PSContext::instance()->dp_delta();
   float dp_norm_clip = ps::PSContext::instance()->dp_norm_clip();
   std::string encrypt_type = ps::PSContext::instance()->encrypt_type();
+  float sign_k = ps::PSContext::instance()->sign_k();
+  float sign_eps = ps::PSContext::instance()->sign_eps();
+  float sign_thr_ratio = ps::PSContext::instance()->sign_thr_ratio();
+  float sign_global_lr = ps::PSContext::instance()->sign_global_lr();
+  int sign_dim_out = ps::PSContext::instance()->sign_dim_out();
 
   mindspore::armour::CipherPublicPara param;
   param.g = cipher_g;
   param.t = cipher_t;
   int ret = memcpy_s(param.p, SECRET_MAX_LEN, cipher_p, sizeof(cipher_p));
   if (ret != 0) {
-    MS_LOG(EXCEPTION) << "memcpy_s error, errorno(" << ret << ")";
-    return;
+    MS_LOG(EXCEPTION) << "Memcpy_s error, errorno" << ret;
   }
   param.dp_delta = dp_delta;
   param.dp_eps = dp_eps;
   param.dp_norm_clip = dp_norm_clip;
   param.encrypt_type = encrypt_type;
+  param.sign_k = sign_k;
+  param.sign_eps = sign_eps;
+  param.sign_thr_ratio = sign_thr_ratio;
+  param.sign_global_lr = sign_global_lr;
+  param.sign_dim_out = sign_dim_out;
 
   BIGNUM *prim = BN_new();
   if (prim == NULL) {
@@ -281,10 +294,11 @@ void Server::InitCipher() {
   if (prim != NULL) {
     BN_clear_free(prim);
   }
-
-  (void)cipher_init_->Init(param, 0, cipher_exchange_keys_cnt_, cipher_get_keys_cnt_, cipher_share_secrets_cnt_,
-                           cipher_get_secrets_cnt_, cipher_get_clientlist_cnt_, cipher_reconstruct_secrets_down_cnt_,
-                           cipher_reconstruct_secrets_up_cnt_);
+  if (!cipher_init_->Init(param, 0, cipher_exchange_keys_cnt_, cipher_get_keys_cnt_, cipher_share_secrets_cnt_,
+                          cipher_get_secrets_cnt_, cipher_get_clientlist_cnt_, cipher_push_list_sign_cnt_,
+                          cipher_get_list_sign_cnt_, minimum_clients_for_reconstruct)) {
+    MS_LOG(EXCEPTION) << "cipher init fail.";
+  }
 #endif
 }
 
@@ -366,18 +380,21 @@ void Server::RegisterMessageCallback(const std::shared_ptr<ps::core::TcpCommunic
                                     std::bind(&Server::HandleNewInstanceRequest, this, std::placeholders::_1));
   communicator->RegisterMsgCallBack("queryInstance",
                                     std::bind(&Server::HandleQueryInstanceRequest, this, std::placeholders::_1));
+  communicator->RegisterMsgCallBack("syncAfterRecover",
+                                    std::bind(&Server::HandleSyncAfterRecoveryRequest, this, std::placeholders::_1));
 }
 
 void Server::InitExecutor() {
-  MS_EXCEPTION_IF_NULL(func_graph_);
   if (executor_threshold_ == 0) {
-    MS_LOG(EXCEPTION) << "The executor's threshold should be greater than 0.";
+    MS_LOG(EXCEPTION) << "The executor's threshold should greater than 0.";
     return;
   }
+  auto func_graph = func_graph_.lock();
+  MS_EXCEPTION_IF_NULL(func_graph);
   // The train engine instance is used in both push-type and pull-type kernels,
   // so the required_cnt of these kernels must be the same as executor_threshold_.
   MS_LOG(INFO) << "Required count for push-type and pull-type kernels is " << executor_threshold_;
-  Executor::GetInstance().Initialize(func_graph_, executor_threshold_);
+  Executor::GetInstance().Initialize(func_graph, executor_threshold_);
   ModelStore::GetInstance().Initialize();
   return;
 }
@@ -430,7 +447,6 @@ void Server::StartCommunicator() {
   MS_LOG(INFO) << "Start communicator with server.";
   if (!communicator_with_server_->Start()) {
     MS_LOG(EXCEPTION) << "Starting communicator with server failed.";
-    return;
   }
   DistributedMetadataStore::GetInstance().Initialize(server_node_);
   CollectiveOpsImpl::GetInstance().Initialize(server_node_);
@@ -445,6 +461,36 @@ void Server::StartCommunicator() {
                           MS_LOG(EXCEPTION) << "Starting communicator with worker failed.";
                         }
                       });
+}
+
+void Server::Recover() {
+  server_recovery_ = std::make_shared<ServerRecovery>();
+  MS_EXCEPTION_IF_NULL(server_recovery_);
+
+  // Try to recovery from persistent storage.
+  if (!server_recovery_->Initialize(ps::PSContext::instance()->config_file_path())) {
+    MS_LOG(WARNING) << "Initializing server recovery failed. Do not recover for this server.";
+    return;
+  }
+
+  if (server_recovery_->Recover()) {
+    // If this server recovers, need to notify cluster to reach consistency.
+    auto tcp_comm = std::dynamic_pointer_cast<ps::core::TcpCommunicator>(communicator_with_server_);
+    MS_ERROR_IF_NULL_WO_RET_VAL(tcp_comm);
+    MS_LOG(INFO) << "Synchronize with leader server after recovery.";
+    if (!server_recovery_->SyncAfterRecovery(tcp_comm, server_node_->rank_id())) {
+      MS_LOG(EXCEPTION) << "Failed to reach consistency of the cluster after recovery.";
+      return;
+    }
+    if (server_node_->rank_id() == kLeaderServerRank) {
+      MS_EXCEPTION_IF_NULL(iteration_);
+      iteration_->NotifyNext(false, "Move to next iteration after server 0 recovery.");
+    }
+  }
+
+  // Set the recovery handler to Iteration.
+  MS_EXCEPTION_IF_NULL(iteration_);
+  iteration_->set_recovery_handler(server_recovery_);
 }
 
 void Server::ProcessBeforeScalingOut() {
@@ -471,7 +517,7 @@ void Server::ProcessAfterScalingOut() {
   if (!DistributedCountService::GetInstance().ReInitForScaling()) {
     MS_LOG(WARNING) << "DistributedCountService reinitializing failed.";
   }
-  if (!iteration_->ReInitForScaling(IntToUint(server_node_->server_num()), server_node_->rank_id())) {
+  if (!iteration_->ReInitForScaling(server_node_->server_num(), server_node_->rank_id())) {
     MS_LOG(WARNING) << "Iteration reinitializing failed.";
   }
   if (!Executor::GetInstance().ReInitForScaling()) {
@@ -499,7 +545,7 @@ void Server::ProcessAfterScalingIn() {
   if (!DistributedCountService::GetInstance().ReInitForScaling()) {
     MS_LOG(WARNING) << "DistributedCountService reinitializing failed.";
   }
-  if (!iteration_->ReInitForScaling(IntToUint(server_node_->server_num()), server_node_->rank_id())) {
+  if (!iteration_->ReInitForScaling(server_node_->server_num(), server_node_->rank_id())) {
     MS_LOG(WARNING) << "Iteration reinitializing failed.";
   }
   if (!Executor::GetInstance().ReInitForScaling()) {
@@ -510,7 +556,6 @@ void Server::ProcessAfterScalingIn() {
 }
 
 void Server::HandleEnableServerRequest(const std::shared_ptr<ps::core::MessageHandler> &message) {
-  MS_ERROR_IF_NULL_WO_RET_VAL(message);
   MS_ERROR_IF_NULL_WO_RET_VAL(iteration_);
   MS_ERROR_IF_NULL_WO_RET_VAL(communicator_with_server_);
   auto tcp_comm = std::dynamic_pointer_cast<ps::core::TcpCommunicator>(communicator_with_server_);
@@ -528,7 +573,6 @@ void Server::HandleEnableServerRequest(const std::shared_ptr<ps::core::MessageHa
 }
 
 void Server::HandleDisableServerRequest(const std::shared_ptr<ps::core::MessageHandler> &message) {
-  MS_ERROR_IF_NULL_WO_RET_VAL(message);
   MS_ERROR_IF_NULL_WO_RET_VAL(iteration_);
   MS_ERROR_IF_NULL_WO_RET_VAL(communicator_with_server_);
   auto tcp_comm = std::dynamic_pointer_cast<ps::core::TcpCommunicator>(communicator_with_server_);
@@ -552,7 +596,6 @@ void Server::HandleNewInstanceRequest(const std::shared_ptr<ps::core::MessageHan
   auto tcp_comm = std::dynamic_pointer_cast<ps::core::TcpCommunicator>(communicator_with_server_);
   MS_ERROR_IF_NULL_WO_RET_VAL(tcp_comm);
 
-  MS_ERROR_IF_NULL_WO_RET_VAL(message->data());
   std::string hyper_params_str(static_cast<const char *>(message->data()), message->len());
   nlohmann::json new_instance_json;
   nlohmann::json response;
@@ -588,11 +631,37 @@ void Server::HandleQueryInstanceRequest(const std::shared_ptr<ps::core::MessageH
   response["client_epoch_num"] = ps::PSContext::instance()->client_epoch_num();
   response["client_batch_size"] = ps::PSContext::instance()->client_batch_size();
   response["client_learning_rate"] = ps::PSContext::instance()->client_learning_rate();
+  response["global_iteration_time_window"] = ps::PSContext::instance()->global_iteration_time_window();
   auto tcp_comm = std::dynamic_pointer_cast<ps::core::TcpCommunicator>(communicator_with_server_);
   MS_ERROR_IF_NULL_WO_RET_VAL(tcp_comm);
   if (!tcp_comm->SendResponse(response.dump().c_str(), response.dump().size(), message)) {
     MS_LOG(ERROR) << "Sending response failed.";
     return;
+  }
+}
+
+void Server::HandleSyncAfterRecoveryRequest(const std::shared_ptr<ps::core::MessageHandler> &message) {
+  MS_ERROR_IF_NULL_WO_RET_VAL(message);
+  MS_ERROR_IF_NULL_WO_RET_VAL(iteration_);
+  MS_ERROR_IF_NULL_WO_RET_VAL(communicator_with_server_);
+  auto tcp_comm = std::dynamic_pointer_cast<ps::core::TcpCommunicator>(communicator_with_server_);
+  MS_ERROR_IF_NULL_WO_RET_VAL(tcp_comm);
+
+  MS_LOG(INFO) << "Receive SyncAfterRecover request from other server.";
+  std::string response = "success";
+  if (!tcp_comm->SendResponse(response.c_str(), response.size(), message)) {
+    MS_LOG(ERROR) << "Sending response of SyncAfterRecoverRequest failed.";
+    return;
+  }
+
+  if (!safemode_.load()) {
+    MS_LOG(INFO) << "Need to synchronize for other server's recovery";
+    SyncAfterRecover sync_after_recovery_req;
+    (void)sync_after_recovery_req.ParseFromArray(message->data(), SizeToInt(message->len()));
+    if (!iteration_->SyncAfterRecovery(sync_after_recovery_req.current_iter_num())) {
+      MS_LOG(ERROR) << "Sync after recovery failed.";
+      return;
+    }
   }
 }
 }  // namespace server

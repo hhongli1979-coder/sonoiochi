@@ -31,7 +31,7 @@
 #define EXT_ARM_IMPORT_MEMORY_HOST "cl_arm_import_memory_host"
 
 namespace mindspore::lite::opencl {
-enum GpuType { OTHER = 0, ADRENO = 1, MALI = 2, MALI_T = 3, MALI_G = 4 };
+enum GpuType { OTHER = 0, ADRENO = 1, MALI = 2, MALI_T = 3, MALI_G = 4, MALI_G78 = 5 };
 enum TuningMode { DEFAULT = 0, FAST = 1, EXTREME = 2 };
 enum InitState { UnInit = 0, InitSuccess = 1, InitFailed = 2 };
 
@@ -68,6 +68,20 @@ class OpenCLRuntime {
   GpuInfo GetGpuInfo();
   bool GetFp16Enable() const;
   bool SetFp16Enable(bool enable);
+#ifdef ENABLE_OPENGL_TEXTURE
+  bool GetGLTextureEnable() const;
+  bool SetGLTextureEnable(bool enable);
+
+  void SetGLContext(void *gl_context) { gl_context_ = reinterpret_cast<EGLContext *>(gl_context); }
+  EGLContext *GetGLContext() const { return gl_context_; }
+  bool CheckGLContext() const { return (GetGLContext() != nullptr && *GetGLContext() != EGL_NO_CONTEXT); }
+
+  void SetGLDisplay(void *gl_display) { gl_display_ = reinterpret_cast<EGLDisplay *>(gl_display); }
+  EGLDisplay *GetGLDisplay() const { return gl_display_; }
+  bool CheckGLDisplay() const { return (GetGLDisplay() != nullptr && *GetGLDisplay() != EGL_NO_DISPLAY); }
+
+  int InitGLQueue() { return InitQueue(nullptr); }
+#endif
   bool GetSVMEnable() const { return svm_enable_; }
   void SetSVMEnable(bool enable) { svm_enable_ = enable; }
   const std::vector<size_t> &GetWorkItemSize() const { return max_work_item_sizes_; }
@@ -190,6 +204,11 @@ class OpenCLRuntime {
   cl_uint image_pitch_align_{0};
   std::vector<size_t> max_work_item_sizes_;
   void *handle_{nullptr};
+#ifdef ENABLE_OPENGL_TEXTURE
+  bool enable_gl_texture_{false};
+  EGLContext *gl_context_{nullptr};
+  EGLDisplay *gl_display_{nullptr};
+#endif
   TuningMode tuning_mode_{TuningMode::DEFAULT};
 #if MS_OPENCL_PROFILE
   bool profiling_{true};

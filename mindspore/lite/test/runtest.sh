@@ -15,7 +15,13 @@ cp ${BUILD_DIR}/test/lite-test ./
 cp ${BUILD_DIR}/googletest/googlemock/gtest/libgtest.so ./
 cp ${BUILD_DIR}/googletest/googlemock/gtest/libgmock.so ./
 ls -l *.so*
-export LD_LIBRARY_PATH=./:${TENSORRT_PATH}/lib:${CUDA_HOME}/lib64:${LD_LIBRARY_PATH}
+if [[ "X${CUDA_HOME}" != "X" ]]; then
+  export LD_LIBRARY_PATH=${CUDA_HOME}/lib64:${LD_LIBRARY_PATH}
+fi
+if [[ "X${TENSORRT_PATH}" != "X" ]]; then
+  export LD_LIBRARY_PATH=${TENSORRT_PATH}/lib:${LD_LIBRARY_PATH}
+fi
+export LD_LIBRARY_PATH=./:${LD_LIBRARY_PATH}
 
 cp -r ${CUR_DIR}/ut/test_data/* ./
 cp -r ${CUR_DIR}/ut/src/runtime/kernel/arm/test_data/* ./
@@ -32,7 +38,13 @@ echo 'run common ut tests'
 
 # test cases of Converter
 ## ./lite-test --gtest_filter="TestTfliteParser*"
-
+./lite-test --gtest_filter="ConvActFusionInoutTest*"
+./lite-test --gtest_filter="ConvBiasFusionInoutTest*"
+./lite-test --gtest_filter="ConcatActFusionInoutTest*"
+./lite-test --gtest_filter="MatmulMulFusionInoutTest*"
+./lite-test --gtest_filter="MatMulActivationFusionInoutTest*"
+./lite-test --gtest_filter="ActivationFusionInoutTest*"
+./lite-test --gtest_filter="TransMatMulFusionInoutTest*"
 # test cases of framework
 
 # test cases of FP32 OP
@@ -45,25 +57,6 @@ echo 'run common ut tests'
 ## ./lite-test --gtest_filter=TestPadInt8.*
 ./lite-test --gtest_filter=TestDeconvInt8.*
 
-# test cases of GPU OpenCL
-./lite-test --gtest_filter="TestConvolutionOpenCL.simple_test*"
-./lite-test --gtest_filter="TestArithmeticSelfOpenCLCI.ArithmeticSelfRound*"
-./lite-test --gtest_filter="TestConcatOpenCLCI.ConcatFp32_2inputforCI*"
-./lite-test --gtest_filter="TestSliceOpenCLfp32.Slicefp32CI*"
-./lite-test --gtest_filter="TestBatchnormOpenCLCI.Batchnormfp32CI*"
-./lite-test --gtest_filter="TestAvgPoolingOpenCL*"
-./lite-test --gtest_filter="TestConv2dTransposeOpenCL*"
-./lite-test --gtest_filter="TestMatMulOpenCL*"
-./lite-test --gtest_filter="TestMaxPoolingOpenCL*"
-./lite-test --gtest_filter="TestReduceOpenCL*"
-./lite-test --gtest_filter="TestReshapeOpenCL*"
-./lite-test --gtest_filter="TestSoftmaxOpenCL*"
-./lite-test --gtest_filter="TestTransposeOpenCL*"
-./lite-test --gtest_filter="TestArithmeticOpenCL*"
-./lite-test --gtest_filter="TestScaleOpenCL*"
-./lite-test --gtest_filter="TestFullConnectionOpenCL*"
-./lite-test --gtest_filter="TestResizeOpenCL*"
-./lite-test --gtest_filter="TestSwishOpenCLCI.Fp32CI"
 ./lite-test --gtest_filter="ModelParserRegistryTest.TestRegistry"
 ./lite-test --gtest_filter="NodeParserRegistryTest.TestRegistry"
 ./lite-test --gtest_filter="PassRegistryTest.TestRegistry"
@@ -109,3 +102,7 @@ echo 'Optimize Allocator'
 
 echo 'Runtime config file test'
 ./lite-test --gtest_filter="MixDataTypeTest.Config1"
+
+echo 'run c api ut test'
+./lite-test --gtest_filter="TensorCTest.*"
+./lite-test --gtest_filter="ContextCTest.*"

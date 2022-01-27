@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -13,22 +13,25 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#include "pybind11/numpy.h"
 #include "pybind11/pybind11.h"
 #include "pybind11/stl_bind.h"
 
 #include "minddata/dataset/api/python/pybind_register.h"
-#include "minddata/dataset/core/global_context.h"
+
 #include "minddata/dataset/core/client.h"  // DE client
-#include "minddata/dataset/util/status.h"
-#include "pybind11/numpy.h"
+#include "minddata/dataset/core/global_context.h"
+
 #include "minddata/dataset/include/dataset/constants.h"
+#include "minddata/dataset/util/status.h"
 
 namespace mindspore {
 namespace dataset {
-
 PYBIND_REGISTER(GlobalContext, 0, ([](const py::module *m) {
                   (void)py::class_<GlobalContext>(*m, "GlobalContext")
-                    .def_static("config_manager", &GlobalContext::config_manager, py::return_value_policy::reference);
+                    .def_static("config_manager", &GlobalContext::config_manager, py::return_value_policy::reference)
+                    .def_static("profiling_manager", &GlobalContext::profiling_manager,
+                                py::return_value_policy::reference);
                 }));
 
 PYBIND_REGISTER(ConfigManager, 0, ([](const py::module *m) {
@@ -48,8 +51,6 @@ PYBIND_REGISTER(ConfigManager, 0, ([](const py::module *m) {
                     .def("set_auto_worker_config", &ConfigManager::set_auto_worker_config_)
                     .def("set_callback_timeout", &ConfigManager::set_callback_timeout)
                     .def("set_monitor_sampling_interval", &ConfigManager::set_monitor_sampling_interval)
-                    .def("stop_dataset_profiler", &ConfigManager::stop_dataset_profiler)
-                    .def("get_profiler_file_status", &ConfigManager::get_profiler_file_status)
                     .def("set_num_parallel_workers",
                          [](ConfigManager &c, int32_t num) { THROW_IF_ERROR(c.set_num_parallel_workers(num)); })
                     .def("set_op_connector_size", &ConfigManager::set_op_connector_size)
@@ -58,12 +59,18 @@ PYBIND_REGISTER(ConfigManager, 0, ([](const py::module *m) {
                     .def("set_worker_connector_size", &ConfigManager::set_worker_connector_size)
                     .def("set_enable_shared_mem", &ConfigManager::set_enable_shared_mem)
                     .def("get_enable_shared_mem", &ConfigManager::enable_shared_mem)
-                    .def("load", [](ConfigManager &c, std::string s) { THROW_IF_ERROR(c.LoadFile(s)); });
+                    .def("set_auto_offload", &ConfigManager::set_auto_offload)
+                    .def("get_auto_offload", &ConfigManager::get_auto_offload)
+                    .def("set_enable_autotune", &ConfigManager::set_enable_autotune)
+                    .def("get_enable_autotune", &ConfigManager::enable_autotune)
+                    .def("set_autotune_interval", &ConfigManager::set_autotune_interval)
+                    .def("get_autotune_interval", &ConfigManager::autotune_interval)
+                    .def("load", [](ConfigManager &c, const std::string &s) { THROW_IF_ERROR(c.LoadFile(s)); });
                 }));
 
 PYBIND_REGISTER(Tensor, 0, ([](const py::module *m) {
                   (void)py::class_<Tensor, std::shared_ptr<Tensor>>(*m, "Tensor", py::buffer_protocol())
-                    .def(py::init([](py::array arr) {
+                    .def(py::init([](const py::array &arr) {
                       std::shared_ptr<Tensor> out;
                       THROW_IF_ERROR(Tensor::CreateFromNpArray(arr, &out));
                       return out;
@@ -102,7 +109,15 @@ PYBIND_REGISTER(DataType, 0, ([](const py::module *m) {
                     .def(py::init<std::string>())
                     .def(py::self == py::self)
                     .def("__str__", &DataType::ToString)
-                    .def("__deepcopy__", [](py::object &t, py::dict memo) { return t; });
+                    .def("__deepcopy__", [](py::object &t, const py::dict &memo) { return t; });
+                }));
+
+PYBIND_REGISTER(AutoAugmentPolicy, 0, ([](const py::module *m) {
+                  (void)py::enum_<AutoAugmentPolicy>(*m, "AutoAugmentPolicy", py::arithmetic())
+                    .value("DE_AUTO_AUGMENT_POLICY_IMAGENET", AutoAugmentPolicy::kImageNet)
+                    .value("DE_AUTO_AUGMENT_POLICY_CIFAR10", AutoAugmentPolicy::kCifar10)
+                    .value("DE_AUTO_AUGMENT_POLICY_SVHN", AutoAugmentPolicy::kSVHN)
+                    .export_values();
                 }));
 
 PYBIND_REGISTER(BorderType, 0, ([](const py::module *m) {
@@ -162,6 +177,5 @@ PYBIND_REGISTER(ConvertMode, 0, ([](const py::module *m) {
                     .value("DE_COLOR_RGBA2GRAY", ConvertMode::COLOR_RGBA2GRAY)
                     .export_values();
                 }));
-
 }  // namespace dataset
 }  // namespace mindspore

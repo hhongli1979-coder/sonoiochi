@@ -49,7 +49,8 @@ if [[ $backend == "all" || $backend == "arm32_cpu" || $backend == "arm32_fp32" |
     fi
 fi
 
-if [[ $backend == "all" || $backend == "gpu" ]]; then
+if [[ $backend == "all" || $backend == "gpu" || $backend == "gpu_onnx_mindir" || $backend == "gpu_tf_caffe" || \
+      $backend == "gpu_tflite" || $backend == "gpu_gl_texture" ]]; then
     sh $cur_path/scripts/run_benchmark_gpu.sh -r $release_path -m $models_path -d $device_id -e $backend -p $fail_not_return
     gpu_status=$?
     if [[ $gpu_status -ne 0 ]]; then
@@ -77,7 +78,17 @@ if [[ $backend == "all" || $backend == "x86-all" || $backend == "x86_onnx" || $b
     fi
 fi
 
-if [[ $backend == "all" || $backend == "codegen_and_train" ]]; then
+if [[ $backend == "all" || $backend == "x86-all" || $backend == "x86_avx512" || $backend == "x86_avx512_onnx" || $backend == "x86_avx512_tf" || \
+      $backend == "x86_avx512_tflite" || $backend == "x86_avx512_caffe" || $backend == "x86_avx512_mindir" ]]; then
+    sh $cur_path/scripts/run_benchmark_x86.sh -r $release_path -m $models_path -e $backend -p $fail_not_return
+    x86_status=$?
+    if [[ $x86_status -ne 0 ]]; then
+      echo "Run x86 failed"
+      exit 1
+    fi
+fi
+
+if [[ $backend == "all" || $backend == "codegen" ]]; then
     # run codegen
     sh $cur_path/scripts/run_benchmark_codegen.sh -r $release_path -m $models_path -d $device_id -e $backend
     x86_status=$?
@@ -85,6 +96,9 @@ if [[ $backend == "all" || $backend == "codegen_and_train" ]]; then
       echo "Run codegen failed"
       exit 1
     fi
+fi
+
+if [[ $backend == "all" || $backend == "train" ]]; then
     # run train
     sh $cur_path/scripts/run_net_train.sh -r $release_path -m ${models_path}/../../models_train -d $device_id -e $backend
     x86_status=$?
@@ -112,6 +126,15 @@ if [[ $backend == "all" || $backend == "arm32_3516D" ]]; then
     fi
 fi
 
+if [[ $backend == "all" || $backend == "simulation_sd3403" ]]; then
+    sh $cur_path/scripts/dpico/run_simulation_3403.sh -r $release_path -m $models_path -e $backend
+    simulation_sd3403_status=$?
+    if [[ simulation_sd3403_status -ne 0 ]]; then
+      echo "Run dpico simulation_sd3403 failed."
+      exit 1
+    fi
+fi
+
 if [[ $backend == "all" || $backend == "arm64_cpu_cropping" ]]; then
     sh $cur_path/scripts/run_benchmark_cropping_size.sh -r $release_path -m $models_path -d $device_id -e $backend
     cpu_cropping_status=$?
@@ -126,6 +149,15 @@ if [[ $backend == "all" || $backend == "x86_gpu" ]]; then
     tensorrt_status=$?
     if [[ $tensorrt_status -ne 0 ]]; then
       echo "Run x86 tensorrt gpu failed"
+      exit 1
+    fi
+fi
+
+if [[ $backend == "all" || $backend == "x86_ascend310" || $backend == "x86_ascend710" ]]; then
+    sh $cur_path/scripts/ascend/run_ascend.sh -r $release_path -m $models_path -d $device_id -e $backend
+    ascend_status=$?
+    if [[ ascend_status -ne 0 ]]; then
+      echo "Run ${backend} failed"
       exit 1
     fi
 fi

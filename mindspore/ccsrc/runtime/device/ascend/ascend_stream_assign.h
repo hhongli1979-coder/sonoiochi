@@ -62,10 +62,13 @@ class AscendStreamAssign {
   void AssignStreamForNonTaskSink(const std::vector<CNodePtr> &kernels);
   const std::vector<std::vector<uint32_t>> &get_stream_group() const { return stream_groups_; }
   const std::map<CNodePtr, CNodePtr> &get_event_map() const { return event_map_; }
+  uint32_t max_stream_count();
+  uint32_t max_task_count();
 
  private:
   AscendStreamAssign() = default;
   ~AscendStreamAssign() = default;
+  void GetMaxStreamTaskNum();
   void Reset();
   CNodePtr CreateSendApplyKernel(const NotNull<KernelGraphPtr> &graph_ptr, uint32_t event_id, uint32_t stream_id);
   CNodePtr CreateRecvApplyKernel(const NotNull<KernelGraphPtr> &graph_ptr, uint32_t event_id, uint32_t stream_id);
@@ -93,6 +96,7 @@ class AscendStreamAssign {
   void InsertEventForIndependentParallel(const NotNull<KernelGraphPtr> &graph_ptr);
   void InsertCtrlForIndependentParallel(const NotNull<KernelGraphPtr> &graph_ptr);
   void InsertEventForHcomParallel(const NotNull<KernelGraphPtr> &graph_ptr);
+  void InsertEventForIndependentHcom(const NotNull<KernelGraphPtr> &graph_ptr);
   void InsertEventCommonDependHcom(const NotNull<KernelGraphPtr> &graph_ptr);
   void InsertEventHcomDependCommon(const NotNull<KernelGraphPtr> &graph_ptr);
   void InsertEventHcomDependCommonBak(const NotNull<KernelGraphPtr> &graph_ptr);
@@ -151,6 +155,12 @@ class AscendStreamAssign {
   bool IsSatisfiedEvent(uint32_t send_stream_id, uint32_t recv_stream_id) const;
   vector<CNodePtr> GetInputKernels(const CNodePtr &cnode);
 
+  bool ExistStreamSendAfterLastHcomNode(const NotNull<KernelGraphPtr> &graph_ptr, uint32_t graph_id);
+  void GetAllGraphID(const NotNull<KernelGraphPtr> &graph_ptr, std::vector<uint32_t> *graphs_id);
+  void GraphLoopSync(const NotNull<KernelGraphPtr> &root_graph, uint32_t graph_id);
+
+  void InsertEventForMicroBatchIndependent(const NotNull<KernelGraphPtr> &graph_ptr);
+
   bool independent_stream_activated_{false};
   bool hcom_stream_activated_{false};
   bool loop_sink_{false};
@@ -180,6 +190,9 @@ class AscendStreamAssign {
   // new policy end
   bool IsAllOutGraphOut(const KernelGraphPtr &graph, const CNodePtr &cnode);
   vector<CNodePtr>::iterator FindGraphEnd(vector<CNodePtr>::iterator begin, vector<CNodePtr>::iterator end);
+
+  uint32_t max_stream_count_ = 0;
+  uint32_t max_task_count_ = 0;
 };
 }  // namespace ascend
 }  // namespace device

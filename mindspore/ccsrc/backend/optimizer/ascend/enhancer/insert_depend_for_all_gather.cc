@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+#include <map>
 #include "backend/optimizer/ascend/enhancer/insert_depend_for_all_gather.h"
 #include "utils/utils.h"
 #include "backend/session/anf_runtime_algorithm.h"
@@ -27,7 +28,7 @@ bool InsertDependForAllGather::Run(const FuncGraphPtr &graph) {
   std::map<int64_t, AnfNodePtr> all_gather_node;
   for (auto &node : node_list) {
     MS_EXCEPTION_IF_NULL(node);
-    if (!node->cast<CNodePtr>() || !AnfAlgo::IsRealKernel(node)) {
+    if (!node->cast<CNodePtr>() || !AnfUtils::IsRealKernel(node)) {
       continue;
     }
     auto cnode = node->cast<CNodePtr>();

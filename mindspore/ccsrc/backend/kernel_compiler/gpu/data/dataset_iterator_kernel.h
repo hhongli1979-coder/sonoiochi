@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -23,39 +23,35 @@
 #include "backend/kernel_compiler/gpu/data/dataset_profiling.h"
 #include "backend/kernel_compiler/gpu/gpu_kernel.h"
 #include "backend/kernel_compiler/gpu/gpu_kernel_factory.h"
-
+#include "runtime/device/gpu/blocking_queue.h"
 namespace mindspore {
 namespace kernel {
-class DatasetIteratorKernel : public GpuKernel {
- public:
-  DatasetIteratorKernel();
-  ~DatasetIteratorKernel();
+using mindspore::device::DataItemGpu;
 
-  const std::vector<size_t> &GetInputSizeList() const override;
-  const std::vector<size_t> &GetOutputSizeList() const override;
-  const std::vector<size_t> &GetWorkspaceSizeList() const override;
+class DatasetIteratorKernelMod : public NativeGpuKernelMod {
+ public:
+  DatasetIteratorKernelMod();
+  ~DatasetIteratorKernelMod();
+
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs, void *stream_ptr) override;
   bool Init(const CNodePtr &kernel_node) override;
-  void ReleaseResource() override;
+  void PostExecute() override;
 
  protected:
   void InitSizeLists() override;
 
  private:
-  bool ReadDevice(void **addr, size_t *len);
+  bool ReadDevice(std::vector<DataItemGpu> *data);
   std::string queue_name_;
   unsigned int handle_;
-  size_t total_bytes_;
   bool profiling_enable_;
   std::shared_ptr<GetNextProfiling> profiling_op_;
-
-  std::vector<size_t> input_size_list_;
-  std::vector<size_t> output_size_list_;
-  std::vector<size_t> workspace_size_list_;
+  std::vector<TypeId> types_;
+  std::vector<DataItemGpu> output_data_;
 };
 
-MS_REG_GPU_KERNEL(GetNext, DatasetIteratorKernel)
+MS_REG_GPU_KERNEL(GetNext, DatasetIteratorKernelMod)
 }  // namespace kernel
 }  // namespace mindspore
 

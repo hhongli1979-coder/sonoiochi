@@ -20,11 +20,11 @@
 #include <map>
 #include <memory>
 #include <string>
-#include <unordered_map>
-#include <unordered_set>
 #include <utility>
 #include <vector>
 
+#include "utils/hash_map.h"
+#include "utils/hash_set.h"
 #include "backend/kernel_compiler/tbe/tbe_utils.h"
 #include "backend/optimizer/somas/somas_node.h"
 #include "backend/optimizer/somas/somas_solver_pre.h"
@@ -64,7 +64,7 @@ class Somas {
   // hash id
   std::string hash_id_;
   // Maps
-  std::unordered_map<size_t, SomasTensorPtr> tensors_map_;
+  mindspore::HashMap<size_t, SomasTensorPtr> tensors_map_;
   std::map<void *, std::vector<SomasNodePtr>> nodes_map_;
   std::map<void *, vector<SomasParameterPtr>> parameters_map_;
 
@@ -76,6 +76,9 @@ class Somas {
 
   // Stream groups
   std::vector<vector<uint32_t>> streams_groups_;
+
+  // event info map
+  std::map<size_t, std::pair<CNodePtr, CNodePtr>> event_map_;
 
   // Solver
   TensorsDescMap solver_tensor_desc_map_;
@@ -113,6 +116,7 @@ class Somas {
   void InitSomasStreamAndNode(const session::KernelGraph *graph);
   void InitSomasOutputAndWorkspaceTensors(const session::KernelGraph *graph);
   void InitSomasInputTensors(const session::KernelGraph *graph);
+  void InitSomasEventInfos();
   void GetNextOutputProcess(const session::KernelGraph *graph);
   void IndependentNodeOutputProcess(const session::KernelGraph *graph);
 #ifndef ENABLE_SECURITY

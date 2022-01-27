@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -25,9 +25,9 @@
 namespace mindspore {
 namespace kernel {
 template <typename T>
-class ROIAlignGpuFwdKernel : public GpuKernel {
+class ROIAlignFwdGpuKernelMod : public NativeGpuKernelMod {
  public:
-  ROIAlignGpuFwdKernel()
+  ROIAlignFwdGpuKernelMod()
       : pooled_height_(0),
         pooled_width_(0),
         spatial_scale_(),
@@ -43,11 +43,8 @@ class ROIAlignGpuFwdKernel : public GpuKernel {
         x_size_(0),
         rois_size_(0),
         output_size_(0) {}
-  ~ROIAlignGpuFwdKernel() = default;
+  ~ROIAlignFwdGpuKernelMod() = default;
 
-  const std::vector<size_t> &GetInputSizeList() const override { return input_size_list_; }
-  const std::vector<size_t> &GetOutputSizeList() const override { return output_size_list_; }
-  const std::vector<size_t> &GetWorkspaceSizeList() const override { return workspace_size_list_; }
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs, void *stream_ptr) override {
     if (is_null_input_) {
@@ -64,34 +61,33 @@ class ROIAlignGpuFwdKernel : public GpuKernel {
   }
 
   bool Init(const CNodePtr &kernel_node) override {
+    auto kernel_name = AnfAlgo::GetCNodeName(kernel_node);
     // Get the number of input args
     size_t input_num = AnfAlgo::GetInputTensorNum(kernel_node);
     if (input_num != 2) {
-      MS_LOG(ERROR) << "Input number is " << input_num << ", but ROIAlign needs 2 input.";
-      return false;
+      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of inputs should be 2, but got " << input_num;
     }
 
     // Get the number of output args
     size_t output_num = AnfAlgo::GetOutputTensorNum(kernel_node);
     if (output_num != 1) {
-      MS_LOG(ERROR) << "Output number is " << output_num << ", but ROIAlign needs 1 output.";
-      return false;
+      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of outputs should be 1, but got " << output_num;
     }
 
     // Get the input shapes
     auto x_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
     auto rois_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 1);
-    is_null_input_ = CHECK_NULL_INPUT(x_shape) || CHECK_NULL_INPUT(rois_shape);
+    is_null_input_ =
+      CHECK_SHAPE_NULL(x_shape, kernel_name, "features") || CHECK_SHAPE_NULL(rois_shape, kernel_name, "rois");
     if (is_null_input_) {
-      MS_LOG(WARNING) << "For 'ROIAlignGpuKernel', input is null.";
       InitSizeLists();
       return true;
     }
 
     auto x_shape_size = x_shape.size();
     if (x_shape_size != 4) {
-      MS_LOG(ERROR) << "x shape size is " << x_shape_size << ", but should be 4.";
-      return false;
+      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the dimension of features should be equal to 4, but got "
+                        << x_shape_size;
     }
 
     // Get channels, height & width
@@ -103,8 +99,8 @@ class ROIAlignGpuFwdKernel : public GpuKernel {
     x_size_ = batch_N_ * channels_ * height_ * width_ * sizeof(T);
 
     if (rois_shape.size() < 2) {
-      MS_LOG(EXCEPTION) << "For 'ROIAlignGpuKernel', the rank of rois_shape should be greater than or equal to 2, "
-                        << "but got the rank of rois_shape: " << rois_shape.size();
+      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the dimension of rois cannot be less than 2, but got "
+                        << rois_shape.size();
     }
     // Get rois rows and cols
     roi_rows_ = rois_shape[0];
@@ -152,10 +148,6 @@ class ROIAlignGpuFwdKernel : public GpuKernel {
   int height_;
   int width_;
   bool is_null_input_;
-
-  std::vector<size_t> input_size_list_;
-  std::vector<size_t> output_size_list_;
-  std::vector<size_t> workspace_size_list_;
 
   std::vector<int> x_shape_;
   std::vector<int> rois_shape_;

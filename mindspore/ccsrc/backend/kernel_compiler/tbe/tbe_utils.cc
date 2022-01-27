@@ -58,7 +58,6 @@ constexpr auto kJOpTuneList = "op_tune_list";
 constexpr auto kJPassList = "pass_list";
 constexpr auto kRankID = "RANK_ID";
 constexpr auto kCOMPILER_OP_LEVEL = "MS_COMPILER_OP_LEVEL";
-constexpr auto kCOMPILER_CACHE_PATH = "MS_COMPILER_CACHE_PATH";
 
 uintptr_t KernelManager::kernel_stub_gen_ = 0;
 std::unordered_map<string, KernelMetaPtr> KernelManager::info_table_ = {};
@@ -81,7 +80,7 @@ std::string TbeUtils::GetBankPath() {
       save_path = real_path;
       return save_path;
     }
-    MS_LOG(EXCEPTION) << "Invalid environment variable 'TUNE_BANK_PATH', the path is " << save_path
+    MS_LOG(EXCEPTION) << "Invalid environment variable '" << kTUNE_BANK_PATH << "', the path is " << save_path
                       << ". Please check (1) whether the path exists, (2) whether the path has the access "
                          "permission, (3) whether the path is too long. ";
   }
@@ -97,7 +96,7 @@ std::string TbeUtils::GetTuneDumpPath() {
       save_path = real_path;
       return save_path;
     }
-    MS_LOG(EXCEPTION) << "Invalid environment variable 'TUNE_DUMP_PATH', the path is " << save_path
+    MS_LOG(EXCEPTION) << "Invalid environment variable '" << kTUNE_DUMP_PATH << "', the path is " << save_path
                       << ". Please check (1) whether the path exists, (2) whether the path has the access "
                          "permission, (3) whether the path is too long. ";
   }
@@ -109,24 +108,20 @@ std::string TbeUtils::GetOpDebugPath() {
   if (debug_path != "") {
     return debug_path;
   }
-  auto config_path = GetCompilerCachePath();
-  std::string rank_id_str = common::GetEnv(kRankID);
-  if (rank_id_str.empty()) {
-    MS_LOG(DEBUG) << "Environment variable 'RANK_ID' is empty, using the default value: 0";
-    rank_id_str = "0";
-  }
-  debug_path = config_path + "rank_" + rank_id_str + "/";
+  debug_path = Common::GetCompilerCachePath();
   return debug_path;
 }
 
 std::string GetOpDebugLevel() {
-  const std::set<std::string> exp = {"0", "1"};
-  std::string op_debug_level = "0";
+  static const std::set<int> value_ranges = {OP_DEBUG_LEVEL_0, OP_DEBUG_LEVEL_1, OP_DEBUG_LEVEL_2, OP_DEBUG_LEVEL_3,
+                                             OP_DEBUG_LEVEL_4};
+  std::string op_debug_level = std::to_string(OP_DEBUG_LEVEL_3);
   auto env_level = common::GetEnv(kCOMPILER_OP_LEVEL);
   if (!env_level.empty()) {
-    if (exp.find(env_level) == exp.end()) {
-      MS_LOG(WARNING) << "Invalid MS_COMPILER_OP_LEVEL env:" << env_level
-                      << ", the value should be 0 or 1, now using the default value 0";
+    if (!TbeUtils::IsOneOf(value_ranges, std::atoi(env_level.c_str()))) {
+      MS_LOG(WARNING) << "Invalid environment variable '" << kCOMPILER_OP_LEVEL << "': " << env_level
+                      << ", the value should be in [0, 1, 2, 3, 4], now using the default value 3."
+                         "Get more detail info at https://www.mindspore.cn/docs/note/zh-CN/master/env_var_list.html";
     } else {
       op_debug_level = env_level;
     }
@@ -178,7 +173,9 @@ void TbeUtils::SaveJsonInfo(const std::string &json_name, const std::string &inf
   std::string path = config_path + kCceKernelMeta + json_name + kInfoSuffix;
   auto realpath = Common::CreatePrefixPath(path);
   if (!realpath.has_value()) {
-    MS_LOG(WARNING) << "Get real path failed, invalid path: " << realpath.value();
+    MS_LOG(WARNING) << "Invalid environment variable '" << kCOMPILER_CACHE_PATH
+                    << "', the path is: " << realpath.value() << ". Please check (1) whether the path exists, "
+                    << "(2) whether the path has the access permission, (3) whether the path is too long. ";
     return;
   }
   ChangeFileMode(realpath.value(), S_IWUSR);
@@ -340,6 +337,10 @@ bool KernelMeta::ReadIndex(const std::string &bin_dir) {
       return false;
     }
     dir = opendir(bin_dir.c_str());
+    if (dir == nullptr) {
+      MS_LOG(INFO) << "Open dir failed. Dir:" << bin_dir;
+      return false;
+    }
   }
   struct dirent *entry;
   constexpr size_t SUFFIX_LENS = 5;
@@ -351,6 +352,10 @@ bool KernelMeta::ReadIndex(const std::string &bin_dir) {
     }
     std::string suffix = cce_json.substr(cce_json.length() - SUFFIX_LENS);
     if (suffix != kJsonSuffix) {
+      continue;
+    }
+    if (cce_json.rfind("_loc") != std::string::npos || cce_json.rfind("_compute") != std::string::npos) {
+      // op debug file no need load into cache
       continue;
     }
     auto sp = cce_json.rfind('/');
@@ -375,24 +380,32 @@ bool KernelMeta::ReadIndex(const std::string &bin_dir) {
 void TbeUtils::GetCompileInfo(const AnfNodePtr &node, std::string *compile_info, bool *get_flag) {
   MS_EXCEPTION_IF_NULL(node);
   MS_LOG(INFO) << "Get compile info from json file start. [" << node->fullname_with_scope() << "]";
-  auto json_creator = std::make_shared<kernel::BuildTbeJsonCreator>();
-  MS_EXCEPTION_IF_NULL(json_creator);
-  nlohmann::json kernel_json;
-  if (!json_creator->GenJson(node, &kernel_json)) {
-    MS_LOG(WARNING) << "Gen kernel json failed [" << node->fullname_with_scope() << "]";
-    *get_flag = false;
-    return;
+  std::string json_name;
+  if (AnfAlgo::HasNodeAttr(kAttrJsonFileName, node->cast<CNodePtr>())) {
+    json_name = AnfAlgo::GetNodeAttr<std::string>(node, kAttrJsonFileName);
+  } else {
+    auto json_creator = std::make_shared<kernel::BuildTbeJsonCreator>();
+    MS_EXCEPTION_IF_NULL(json_creator);
+    nlohmann::json kernel_json;
+    if (!json_creator->GenJson(node, &kernel_json)) {
+      MS_LOG(WARNING) << "Gen kernel json failed [" << node->fullname_with_scope() << "]";
+      *get_flag = false;
+      return;
+    }
+    json_name = json_creator->GetJsonName();
   }
-  auto json_name = json_creator->GetJsonName();
   auto config_path = TbeUtils::GetOpDebugPath();
   std::string path = config_path + kCceKernelMeta + json_name + kJsonSuffix;
   if (path.size() > PATH_MAX) {
-    MS_LOG(WARNING) << "File path: " << path << "is too long.";
+    MS_LOG(WARNING) << "File path length should be smaller than " << PATH_MAX << ", but got " << path;
     *get_flag = false;
     return;
   }
   nlohmann::json read_new_json;
   std::ifstream file(path.c_str());
+  if (!file.is_open()) {
+    MS_LOG(EXCEPTION) << "File is not open. File: " << path;
+  }
   std::string ori_file = std::string((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
   if (!ParseJson(ori_file, &read_new_json)) {
     MS_LOG(EXCEPTION) << "Parse compile info error :" << ori_file;
@@ -413,12 +426,15 @@ void TbeUtils::SaveCompileInfo(const std::string &json_name, const std::string &
   auto config_path = TbeUtils::GetOpDebugPath();
   std::string path = config_path + kCceKernelMeta + json_name + kJsonSuffix;
   if (path.size() > PATH_MAX) {
-    MS_LOG(WARNING) << "File path: " << path << "is too long.";
+    MS_LOG(WARNING) << "File path length should be smaller than " << PATH_MAX << ", but got " << path;
     *save_flag = false;
     return;
   }
   nlohmann::json save_new_json;
   std::ifstream file(path.c_str());
+  if (!file.is_open()) {
+    MS_LOG(EXCEPTION) << "File is not open. File: " << path;
+  }
   std::string ori_file = std::string((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
   if (!ParseJson(ori_file, &save_new_json)) {
     MS_LOG(EXCEPTION) << "Parse compile info error.";

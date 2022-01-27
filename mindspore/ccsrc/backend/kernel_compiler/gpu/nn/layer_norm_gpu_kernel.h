@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -25,14 +25,10 @@
 namespace mindspore {
 namespace kernel {
 template <typename T>
-class LayerNormGpuKernel : public GpuKernel {
+class LayerNormGpuKernelMod : public NativeGpuKernelMod {
  public:
-  LayerNormGpuKernel() : input_row_(1), input_col_(1), param_dim_(1), is_null_input_(false) {}
-  ~LayerNormGpuKernel() override = default;
-
-  const std::vector<size_t> &GetInputSizeList() const override { return input_size_list_; }
-  const std::vector<size_t> &GetOutputSizeList() const override { return output_size_list_; }
-  const std::vector<size_t> &GetWorkspaceSizeList() const override { return workspace_size_list_; }
+  LayerNormGpuKernelMod() : input_row_(1), input_col_(1), param_dim_(1), is_null_input_(false) {}
+  ~LayerNormGpuKernelMod() override = default;
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
               const std::vector<AddressPtr> &outputs, void *stream_ptr) override {
@@ -52,13 +48,13 @@ class LayerNormGpuKernel : public GpuKernel {
     return true;
   }
   bool Init(const CNodePtr &kernel_node) override {
+    auto kernel_name = AnfAlgo::GetCNodeName(kernel_node);
     int begin_norm_axis = static_cast<int>(GetAttr<int64_t>(kernel_node, "begin_norm_axis"));
     int begin_params_axis = static_cast<int>(GetAttr<int64_t>(kernel_node, "begin_params_axis"));
 
     auto input_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
-    is_null_input_ = CHECK_NULL_INPUT(input_shape);
+    is_null_input_ = CHECK_SHAPE_NULL(input_shape, kernel_name, "input_x");
     if (is_null_input_) {
-      MS_LOG(WARNING) << "For 'LayerNormGpuKernel', input is null.";
       InitSizeLists();
       return true;
     }
@@ -71,9 +67,9 @@ class LayerNormGpuKernel : public GpuKernel {
     }
 
     if (IntToSize(begin_norm_axis) > input_shape.size()) {
-      MS_LOG(EXCEPTION) << "For 'LayerNormGpuKernel', begin_norm_axis should be less than or equal to "
-                        << "the rank of input, but got begin_norm_axis: " << IntToSize(begin_norm_axis)
-                        << ", rank of input: " << input_shape.size();
+      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the value of 'begin_norm_axis' should be less than or equal "
+                        << "to the dimension of input_x, but got begin_norm_axis: " << IntToSize(begin_norm_axis)
+                        << ", the dimension of input_x: " << input_shape.size();
     }
     for (size_t i = 0; i < IntToSize(begin_norm_axis); i++) {
       input_row_ *= input_shape[i];
@@ -103,10 +99,6 @@ class LayerNormGpuKernel : public GpuKernel {
   }
 
  private:
-  std::vector<size_t> input_size_list_;
-  std::vector<size_t> output_size_list_;
-  std::vector<size_t> workspace_size_list_;
-
   int input_row_;
   int input_col_;
   int param_dim_;

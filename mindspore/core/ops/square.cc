@@ -43,7 +43,8 @@ abstract::ShapePtr SquareInferShape(const PrimitivePtr &primitive, const std::ve
 
 TypePtr SquareInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
   auto x_dtype = input_args[kInputIndex0]->BuildType();
-  (void)CheckAndConvertUtils::CheckTensorTypeValid("x", x_dtype, common_valid_types, prim->name());
+  const std::set<TypePtr> valid_types = {kInt16, kInt32, kInt64, kFloat16, kFloat32, kFloat64, kComplex64, kComplex128};
+  (void)CheckAndConvertUtils::CheckTensorTypeValid("x", x_dtype, valid_types, prim->name());
   return x_dtype;
 }
 
@@ -52,8 +53,9 @@ AbstractBasePtr SquareInfer(const abstract::AnalysisEnginePtr &, const Primitive
   MS_EXCEPTION_IF_NULL(primitive);
   const int64_t input_num = 1;
   CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, input_num, primitive->name());
-
-  return abstract::MakeAbstract(SquareInferShape(primitive, input_args), SquareInferType(primitive, input_args));
+  auto types = SquareInferType(primitive, input_args);
+  auto shapes = SquareInferShape(primitive, input_args);
+  return abstract::MakeAbstract(shapes, types);
 }
 
 ValuePtr SquareInferValue(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
@@ -79,47 +81,47 @@ ValuePtr SquareInferValue(const PrimitivePtr &prim, const std::vector<AbstractBa
   auto result_datac = result_tensor->data_c();
   switch (dtype) {
     case kNumberTypeInt8: {
-      ImpleSquare<int8_t>(x_datac, result_datac, IntToSize(data_size));
+      ImpleSquare<int8_t>(x_datac, result_datac, data_size);
       break;
     }
     case kNumberTypeInt16: {
-      ImpleSquare<int16_t>(x_datac, result_datac, IntToSize(data_size));
+      ImpleSquare<int16_t>(x_datac, result_datac, data_size);
       break;
     }
     case kNumberTypeInt32: {
-      ImpleSquare<int32_t>(x_datac, result_datac, IntToSize(data_size));
+      ImpleSquare<int32_t>(x_datac, result_datac, data_size);
       break;
     }
     case kNumberTypeInt64: {
-      ImpleSquare<int64_t>(x_datac, result_datac, IntToSize(data_size));
+      ImpleSquare<int64_t>(x_datac, result_datac, data_size);
       break;
     }
     case kNumberTypeUInt8: {
-      ImpleSquare<uint8_t>(x_datac, result_datac, IntToSize(data_size));
+      ImpleSquare<uint8_t>(x_datac, result_datac, data_size);
       break;
     }
     case kNumberTypeUInt16: {
-      ImpleSquare<uint16_t>(x_datac, result_datac, IntToSize(data_size));
+      ImpleSquare<uint16_t>(x_datac, result_datac, data_size);
       break;
     }
     case kNumberTypeUInt32: {
-      ImpleSquare<uint32_t>(x_datac, result_datac, IntToSize(data_size));
+      ImpleSquare<uint32_t>(x_datac, result_datac, data_size);
       break;
     }
     case kNumberTypeUInt64: {
-      ImpleSquare<uint64_t>(x_datac, result_datac, IntToSize(data_size));
+      ImpleSquare<uint64_t>(x_datac, result_datac, data_size);
       break;
     }
     case kNumberTypeFloat16: {
-      ImpleSquare<float16>(x_datac, result_datac, IntToSize(data_size));
+      ImpleSquare<float16>(x_datac, result_datac, data_size);
       break;
     }
     case kNumberTypeFloat32: {
-      ImpleSquare<float>(x_datac, result_datac, IntToSize(data_size));
+      ImpleSquare<float>(x_datac, result_datac, data_size);
       break;
     }
     case kNumberTypeFloat64: {
-      ImpleSquare<double>(x_datac, result_datac, IntToSize(data_size));
+      ImpleSquare<double>(x_datac, result_datac, data_size);
       break;
     }
     default: {

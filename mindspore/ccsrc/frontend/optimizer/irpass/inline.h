@@ -20,8 +20,8 @@
 #include <vector>
 #include <utility>
 #include <algorithm>
-#include <unordered_map>
 
+#include "utils/hash_map.h"
 #include "frontend/optimizer/irpass.h"
 #include "frontend/parallel/context.h"
 #include "frontend/optimizer/optimizer.h"
@@ -100,7 +100,7 @@ bool IsForceInline(InlinerBase *, const FuncGraphPtr &fg, const AnfNodePtr &) {
 // {G, Xs}
 class InlinerBase : public AnfVisitor {
  public:
-  explicit InlinerBase(std::vector<std::vector<CriterionFuncType>> criterions, bool use_move = true)
+  explicit InlinerBase(const std::vector<std::vector<CriterionFuncType>> &criterions, bool use_move = true)
       : use_move_(use_move), criterions_(criterions) {}
   ~InlinerBase() override = default;
   AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override {
@@ -146,9 +146,8 @@ class InlinerBase : public AnfVisitor {
     if (IsForceInline(this, fg, node)) {
       if (IsUniqueUse(nullptr, fg, nullptr)) {
         return InlineMove(node, fg, args, inputs);
-      } else {
-        return InlineClone(fg, node->func_graph(), args, inputs[0]->scope());
       }
+      return InlineClone(fg, node->func_graph(), args, inputs[0]->scope());
     }
 
     if (IsUniqueUse(nullptr, fg, nullptr)) {
@@ -172,7 +171,7 @@ class InlinerBase : public AnfVisitor {
       }
     }
     // Or, just make a clone for not single used fg.
-    MS_LOG(INFO) << "Run InlineClone in inline pass, subgraph number may increase.";
+    MS_LOG(DEBUG) << "Run InlineClone in inline pass, subgraph number may increase.";
     return InlineClone(fg, node->func_graph(), args, inputs[0]->scope());
   }
 
@@ -297,8 +296,8 @@ class InlinerBase : public AnfVisitor {
   }
 
   bool CheckSwitchInputs(const std::vector<AnfNodePtr> &sw_inputs) {
-    auto true_branch_abstract = sw_inputs[kSwitchTrueKernelGraphIndex]->abstract();
-    auto false_branch_abstract = sw_inputs[kSwitchFalseKernelGraphIndex]->abstract();
+    auto true_branch_abstract = sw_inputs[kSwitchTrueBranchIndex]->abstract();
+    auto false_branch_abstract = sw_inputs[kSwitchFalseBranchIndex]->abstract();
     // When branch has dead node or poly node, do not perform inline.
     if (CheckSwitchBranchAbstract(true_branch_abstract) || CheckSwitchBranchAbstract(false_branch_abstract)) {
       return true;
@@ -308,7 +307,7 @@ class InlinerBase : public AnfVisitor {
 
   // This is a try-best algorithm to find a graph which may generate branch call.
   // It does not handle high-order function call. For high-orderer call branch, it still may be inlined.
-  bool GraphHasBranch(FuncGraphPtr fg) {
+  bool GraphHasBranch(const FuncGraphPtr &fg) {
     if (graph_branch_cache_.find(fg) != graph_branch_cache_.end()) {
       return graph_branch_cache_[fg];
     }
@@ -359,7 +358,7 @@ class InlinerBase : public AnfVisitor {
   bool is_checked_{false}, is_recursive_{false};
   bool use_move_;
   std::vector<std::vector<CriterionFuncType>> criterions_;
-  std::unordered_map<FuncGraphPtr, bool> graph_branch_cache_;
+  mindspore::HashMap<FuncGraphPtr, bool> graph_branch_cache_;
 };
 
 bool IsUniqueUse(InlinerBase *, const FuncGraphPtr &fg, const AnfNodePtr &) {

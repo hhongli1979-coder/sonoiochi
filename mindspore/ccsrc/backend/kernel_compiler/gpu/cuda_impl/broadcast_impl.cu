@@ -88,7 +88,7 @@ struct LessEqualFunc<half> {
 template <>
 struct LessEqualFunc<float> {
   __device__ __host__ __forceinline__ bool operator()(const float &lhs, const float &rhs) {
-    return std::abs(lhs - rhs) < 1e-9 ? true : (lhs < rhs);
+    return lhs <= rhs;
   }
 };
 
@@ -1204,3 +1204,6 @@ template void BroadcastTo(const size_t &i0, const size_t &i1, const size_t &i2, 
 template void BroadcastTo(const size_t &i0, const size_t &i1, const size_t &i2, const size_t &i3, const size_t &o0,
                           const size_t &o1, const size_t &o2, const size_t &o3, const int64_t *input_addr,
                           int64_t *output_addr, cudaStream_t stream);
+template void BroadcastTo(const size_t &i0, const size_t &i1, const size_t &i2, const size_t &i3, const size_t &o0,
+                          const size_t &o1, const size_t &o2, const size_t &o3, const bool *input_addr,
+                          bool *output_addr, cudaStream_t stream);

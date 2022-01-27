@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -27,11 +27,11 @@
 
 namespace mindspore {
 namespace kernel {
-class BufferCPUSampleKernel : public CPUKernel {
+class BufferCPUSampleKernelMod : public NativeCpuKernelMod {
  public:
-  BufferCPUSampleKernel() : element_nums_(0), capacity_(0), batch_size_(0), exp_size_(0), seed_(0), unique_(false) {}
+  BufferCPUSampleKernelMod() : element_nums_(0), capacity_(0), batch_size_(0), exp_size_(0), seed_(0), unique_(false) {}
 
-  ~BufferCPUSampleKernel() override = default;
+  ~BufferCPUSampleKernelMod() override = default;
   void Init(const CNodePtr &kernel_node) {
     auto shapes = AnfAlgo::GetNodeAttr<std::vector<int64_t>>(kernel_node, "buffer_elements");
     auto types = AnfAlgo::GetNodeAttr<std::vector<TypePtr>>(kernel_node, "buffer_dtype");
@@ -81,7 +81,11 @@ class BufferCPUSampleKernel : public CPUKernel {
       for (size_t i = 0; i < IntToSize(count_addr[0]); ++i) {
         (void)indexes.emplace_back(i);
       }
+#if !defined(__APPLE__)
       random_shuffle(indexes.begin(), indexes.end(), [&](int i) { return std::rand() % i; });
+#else
+      std::shuffle(indexes.begin(), indexes.end(), generator_);
+#endif
     } else {
       std::uniform_int_distribution<> distrib(0, count_addr[0]);
       for (size_t i = 0; i < batch_size_; ++i) {
@@ -104,7 +108,7 @@ class BufferCPUSampleKernel : public CPUKernel {
         }
       }
     };
-    CPUKernelUtils::ParallelFor(task, batch_size_);
+    ParallelLaunchAutoSearch(task, batch_size_, this, &parallel_search_info_);
     return true;
   }
 

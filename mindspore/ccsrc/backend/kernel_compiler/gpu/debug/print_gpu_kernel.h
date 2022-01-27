@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -33,14 +33,10 @@ using mindspore::tensor::Tensor;
 
 namespace mindspore {
 namespace kernel {
-class PrintGpuKernel : public GpuKernel {
+class PrintGpuKernelMod : public NativeGpuKernelMod {
  public:
-  PrintGpuKernel() { ResetResource(); }
-  ~PrintGpuKernel() override = default;
-
-  const std::vector<size_t> &GetInputSizeList() const override { return input_size_list_; }
-  const std::vector<size_t> &GetOutputSizeList() const override { return output_size_list_; }
-  const std::vector<size_t> &GetWorkspaceSizeList() const override { return workspace_size_list_; }
+  PrintGpuKernelMod() { ResetResource(); }
+  ~PrintGpuKernelMod() override = default;
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs, void *stream_ptr) override {
@@ -90,6 +86,7 @@ class PrintGpuKernel : public GpuKernel {
   }
 
   bool Init(const CNodePtr &kernel_node) override {
+    kernel_name_ = AnfAlgo::GetCNodeName(kernel_node);
     MS_EXCEPTION_IF_NULL(kernel_node);
     kernel_node_ = kernel_node;
     if (AnfAlgo::HasNodeAttr("string_pos", kernel_node)) {
@@ -105,9 +102,8 @@ class PrintGpuKernel : public GpuKernel {
     input_flag_ = SetInputFlag(&string_pos_, input_tensor_num);
     for (size_t i = 0; i < input_tensor_num; i++) {
       auto input_shape = AnfAlgo::GetInputDeviceShape(kernel_node, i);
-      is_null_input_ = CHECK_NULL_INPUT(input_shape);
+      is_null_input_ = CHECK_SHAPE_NULL(input_shape, kernel_name_, "input");
       if (is_null_input_) {
-        MS_LOG(WARNING) << "For 'PrintGpuKernel', input is null";
         InitSizeLists();
         return true;
       }
@@ -183,7 +179,7 @@ class PrintGpuKernel : public GpuKernel {
           input_device_data->push_back(GetDeviceAddress<double>(inputs, i));
           break;
         default:
-          MS_LOG(EXCEPTION) << "TypeId: " << type_id << " is not supported in Print.";
+          MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the typeid cannot be " << type_id;
       }
     }
   }
@@ -200,7 +196,7 @@ class PrintGpuKernel : public GpuKernel {
     }
     for (size_t i = 0; i < string_pos->size(); i++) {
       if ((*string_pos)[i] < 0) {
-        MS_LOG(EXCEPTION) << "string_pos cannot be a negative value";
+        MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', string_pos cannot be a negative value";
       }
       auto index = IntToSize((*string_pos)[i]);
       res[index] = -1;
@@ -242,9 +238,7 @@ class PrintGpuKernel : public GpuKernel {
   // size_in_byte, typeid
   std::vector<std::tuple<size_t, TypeId>> input_info_;
   std::vector<std::vector<size_t>> input_shape_;
-  std::vector<size_t> input_size_list_;
-  std::vector<size_t> output_size_list_;
-  std::vector<size_t> workspace_size_list_;
+
   bool is_null_input_;
 };
 }  // namespace kernel

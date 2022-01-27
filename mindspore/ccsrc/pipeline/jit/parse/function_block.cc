@@ -136,8 +136,9 @@ AnfNodePtr FunctionBlock::ReadVariable(const std::string &var_name) {
       static const auto use_fallback = (parser_.support_fallback() != "0");
       if (use_fallback) {
         MS_LOG(DEBUG) << "Update global params of block: " << ToString()
-                      << ", with previous block: " << block->ToString() << ",\nCurrent: " << py::str(global_py_params())
-                      << "\nInsert: " << py::str(block->global_py_params());
+                      << ", with previous block: " << block->ToString()
+                      << ",\nCurrent: " << py::str(const_cast<py::dict &>(global_py_params()))
+                      << "\nInsert: " << py::str(const_cast<py::dict &>(block->global_py_params()));
         UpdateGlobalPyParam(block->global_py_params());
       }
       return res;
@@ -188,6 +189,14 @@ AnfNodePtr FunctionBlock::MakeResolveAstOp(const py::object &op) {
 AnfNodePtr FunctionBlock::MakeResolveClassMember(const std::string &attr) {
   auto ast = parser_.ast();
   MS_EXCEPTION_IF_NULL(ast);
+  // The fallback feature is enabled in default.
+  // Not support change the flag during the process is alive.
+  static const auto use_fallback = (parser_.support_fallback() != "0");
+  if (use_fallback && !global_py_params().contains("self")) {
+    py::object self_namespace = ast->CallParseModFunction(PYTHON_MOD_GET_ATTR_NAMESPACE_SYMBOL, ast->obj());
+    AddGlobalPyParam("self", self_namespace);
+  }
+
   py::object namespace_var = ast->CallParseModFunction(PYTHON_MOD_GET_MEMBER_NAMESPACE_SYMBOL, ast->obj());
   NameSpacePtr name_space = std::make_shared<NameSpace>(RESOLVE_NAMESPACE_NAME_CLASS_MEMBER, namespace_var);
   SymbolPtr symbol = std::make_shared<Symbol>(attr);
@@ -195,39 +204,73 @@ AnfNodePtr FunctionBlock::MakeResolveClassMember(const std::string &attr) {
   return MakeResolve(name_space, symbol);
 }
 
-AnfNodePtr FunctionBlock::HandleNamespaceInfo(const py::tuple &namespace_info) {
-  const size_t namespace_info_size = 2;
-  const size_t namespace_more_info_size = 3;
-  if (namespace_info.size() != namespace_info_size && namespace_info.size() != namespace_more_info_size) {
-    MS_EXCEPTION(NameError) << "namespace info size should be 2 or 3, but got " << namespace_info.size();
+AnfNodePtr FunctionBlock::GetResolveNode(const py::tuple &info) {
+  constexpr size_t namespace_index = 0;
+  constexpr size_t symbol_index = 1;
+  NameSpacePtr name_space = std::make_shared<NameSpace>(RESOLVE_NAMESPACE_NAME_SYMBOL_STR, info[namespace_index]);
+  SymbolPtr symbol = std::make_shared<Symbol>(info[symbol_index].cast<std::string>());
+  return MakeResolve(name_space, symbol);
+}
+
+AnfNodePtr FunctionBlock::HandleNamespaceInfo(const py::tuple &info) {
+  constexpr size_t namespace_index = 0;
+  constexpr size_t symbol_index = 1;
+  constexpr size_t namespace_info_size = 2;
+  if (info.size() != namespace_info_size) {
+    MS_EXCEPTION(NameError) << "namespace info size should be 2, but got " << info.size();
   }
-  bool unsupported = false;
-  py::object py_obj;
-  if (namespace_info.size() == namespace_more_info_size) {
-    if (namespace_info[0].is_none()) {  // If namespace is None, the symbol is an undefined name.
-      MS_EXCEPTION(NameError) << namespace_info[namespace_more_info_size - 1].cast<std::string>();
-    } else {  // Or, the symbol is an unsupported builtin symbol in Graph mode.
-      unsupported = true;
-      py_obj = namespace_info[namespace_more_info_size - 1];
+
+  // If namespace is None, the symbol is an undefined name.
+  if (info[namespace_index].is_none()) {
+    MS_EXCEPTION(NameError) << info[symbol_index].cast<std::string>();
+  }
+  return GetResolveNode(info);
+}
+
+AnfNodePtr FunctionBlock::HandleBuiltinNamespaceInfo(const py::tuple &info) {
+  constexpr size_t closure_info_size = 2;
+  constexpr size_t namespace_info_size = 4;
+  constexpr size_t namespace_index = 0;
+  constexpr size_t symbol_index = 1;
+  constexpr size_t value_index = 2;
+  constexpr size_t flag_index = 3;
+  if (info.size() != closure_info_size && info.size() != namespace_info_size) {
+    MS_EXCEPTION(NameError) << "namespace info size should be 2 or 4, but got " << info.size();
+  }
+
+  // Handle closure namespace info.
+  if (info.size() == closure_info_size) {
+    // If namespace is None, the symbol is an undefined name.
+    if (info[namespace_index].is_none()) {
+      MS_EXCEPTION(NameError) << info[symbol_index].cast<std::string>();
+    }
+    return GetResolveNode(info);
+  }
+
+  // Handle global namespace info.
+  auto resolved_node = GetResolveNode(info);
+  auto syntax_support = info[flag_index].cast<int32_t>();
+  if (syntax_support != SYNTAX_SUPPORTED) {
+    resolved_node->set_interpret(true);
+    if (syntax_support == SYNTAX_UNSUPPORTED_INTERNAL_TYPE) {
+      resolved_node->set_interpret_internal_type(true);
+    }
+    if (syntax_support == SYNTAX_UNSUPPORTED_SPECIAL_TYPE) {
+      resolved_node->set_interpret_special_type(true);
     }
   }
-  NameSpacePtr name_space = std::make_shared<NameSpace>(RESOLVE_NAMESPACE_NAME_SYMBOL_STR, namespace_info[0]);
-  SymbolPtr symbol = std::make_shared<Symbol>(namespace_info[1].cast<std::string>());
-  MS_LOG(DEBUG) << "[" << func_graph()->ToString() << "] name_space: " << name_space->ToString()
-                << ", symbol: " << symbol->ToString() << ", unsupported: " << unsupported;
-  auto resolved_node = MakeResolve(name_space, symbol);
-  if (unsupported) {
-    resolved_node->set_interpret(true);
-    AddGlobalPyParam(symbol->name(), py_obj);
-    MS_LOG(INFO) << "[" << func_graph()->ToString() << "] Added global python symbol: {" << symbol->name() << " : "
-                 << py::str(py_obj) << "}";
-  }
+  SymbolPtr symbol = std::make_shared<Symbol>(info[symbol_index].cast<std::string>());
+  py::object py_obj = info[value_index];
+  AddGlobalPyParam(symbol->name(), py_obj);
+  MS_LOG(INFO) << "[" << func_graph()->ToString() << "] Added global python symbol: {" << symbol->name() << " : "
+               << py::str(py_obj) << "}";
   return resolved_node;
 }
 
 // Make a resolve node for symbol string
 AnfNodePtr FunctionBlock::MakeResolveSymbol(const std::string &value) {
   MS_LOG(DEBUG) << "value: " << value;
+  // The prefix of value is "self.".
   if (value.compare(0, strlen("self"), "self") == 0) {
     auto start = value.find_first_of('.') + 1;
     if (start >= value.size()) {
@@ -248,7 +291,7 @@ AnfNodePtr FunctionBlock::MakeResolveSymbol(const std::string &value) {
     return HandleNamespaceInfo(namespace_info);
   } else {
     py::tuple namespace_info = ast->CallParserObjMethod(PYTHON_PARSE_GET_BUILTIN_NAMESPACE_SYMBOL, value);
-    return HandleNamespaceInfo(namespace_info);
+    return HandleBuiltinNamespaceInfo(namespace_info);
   }
 }
 
@@ -283,6 +326,7 @@ AnfNodePtr FunctionBlock::MakeInterpret(const std::string &script_text, const An
   auto node = func_graph_->NewCNodeInOrder(
     {NewValueNode(prim::kPrimPyInterpret), script_node, global_dict_node, local_dict_node});
   node->set_interpreted_node(orig_node);
+  node->set_interpret_internal_type(orig_node->interpret_internal_type());
   return node;
 }
 
@@ -412,7 +456,6 @@ void FunctionBlock::Mature() {
 // Force the condition node to bool using bool operation
 CNodePtr FunctionBlock::ForceToBoolNode(const AnfNodePtr &cond) {
   MS_EXCEPTION_IF_NULL(cond);
-  TraceGuard trace_guard(std::make_shared<TraceForceBool>(cond->debug_info()));
   CNodePtr op_apply_node = func_graph_->NewCNodeInOrder({MakeResolveOperation(NAMED_PRIMITIVE_BOOL), cond});
   return op_apply_node;
 }
@@ -448,19 +491,25 @@ void FunctionBlock::Jump(const FunctionBlockPtr &target_block, const std::vector
 
 // Perform a conditional jump using switch operation.
 // The first CNode select graph with condition, and than execute this graph
-void FunctionBlock::ConditionalJump(AnfNodePtr condNode, const FunctionBlockPtr &true_block,
-                                    const FunctionBlockPtr &false_block, bool) {
-  MS_EXCEPTION_IF_NULL(true_block);
-  MS_EXCEPTION_IF_NULL(false_block);
+void FunctionBlock::ConditionalJump(AnfNodePtr cond_node, const AnfNodePtr &true_block_call,
+                                    const AnfNodePtr &false_block_call) {
+  MS_EXCEPTION_IF_NULL(true_block_call);
+  MS_EXCEPTION_IF_NULL(false_block_call);
   if (func_graph_->get_return() != nullptr) {
     MS_LOG(EXCEPTION) << "Failure: have return node! NodeInfo: "
                       << trace::GetDebugInfo(func_graph_->get_return()->debug_info());
   }
   CNodePtr switch_app =
-    func_graph_->NewCNodeInOrder({NewValueNode(prim::kPrimSwitch), condNode, NewValueNode(true_block->func_graph()),
-                                  NewValueNode(false_block->func_graph())});
+    func_graph_->NewCNodeInOrder({NewValueNode(prim::kPrimSwitch), cond_node, true_block_call, false_block_call});
   CNodePtr switch_app_new = func_graph_->NewCNodeInOrder({switch_app});
   func_graph_->set_output(switch_app_new);
+}
+
+void FunctionBlock::ConditionalJump(AnfNodePtr cond_node, const FunctionBlockPtr &true_block,
+                                    const FunctionBlockPtr &false_block) {
+  MS_EXCEPTION_IF_NULL(true_block);
+  MS_EXCEPTION_IF_NULL(false_block);
+  ConditionalJump(cond_node, NewValueNode(true_block->func_graph()), NewValueNode(false_block->func_graph()));
 }
 
 // Create cnode for the assign statement like 'self.target = source'.
@@ -470,8 +519,9 @@ void FunctionBlock::SetStateAssign(const AnfNodePtr &target, const AnfNodePtr &s
   const std::string module_name("mindspore.ops.functional");
   ValueNodePtr assign_op = NewValueNode(prim::GetPythonOps(primitive_name, module_name, true));
   auto assign_node = func_graph_->NewCNodeInOrder({assign_op, target, source});
-  MS_LOG(DEBUG) << "Isolated node found(Assign), assign_node: " << assign_node->DebugString(2) << ", block: " << this
-                << "/" << func_graph_->ToString()
+  const int recursive_level = 2;
+  MS_LOG(DEBUG) << "Isolated node found(Assign), assign_node: " << assign_node->DebugString(recursive_level)
+                << ", block: " << this << "/" << func_graph_->ToString()
                 << ", Line: " << trace::GetDebugInfo(assign_node->debug_info(), "", kSourceLineTipDiscard);
   AddIsolatedNode(assign_node);
 }
@@ -506,8 +556,10 @@ void FunctionBlock::FindIsolatedNodes() {
     }
     auto &var_name = var.first;
     if (used.find(node) == used.end() && CanBeIsolatedNode(var_name, node)) {
-      MS_LOG(INFO) << "Isolated node found(NoUse), node: " << node->DebugString(2) << ", var_name: " << var_name
-                   << ", block: " << this << "/" << (func_graph() ? func_graph()->ToString() : "FG(Null)")
+      const int recursive_level = 2;
+      MS_LOG(INFO) << "Isolated node found(NoUse), node: " << node->DebugString(recursive_level)
+                   << ", var_name: " << var_name << ", block: " << this << "/"
+                   << (func_graph() ? func_graph()->ToString() : "FG(Null)")
                    << ", Line: " << trace::GetDebugInfo(node->debug_info(), "", kSourceLineTipDiscard);
       AddIsolatedNode(node);
     }
@@ -537,15 +589,20 @@ void FunctionBlock::AttachIsolatedNodesBeforeReturn() {
   isolated_nodes_.clear();
 
   AnfNodePtr state = nullptr;
-  if (states.size() == 1) {
+  constexpr size_t no_state_size = 1;
+  constexpr size_t only_one_state_size = 2;
+  if (states.size() == no_state_size) {
     // Only MakeTuple, no state left.
     return;
-  } else if (states.size() == 2) {
+  } else if (states.size() == only_one_state_size) {
     // If there are only MakeTuple and another node in states(the states size is 2),
     // do not need to MakeTuple, just use the node.
     state = states[1];
   } else {
     state = func_graph_->NewCNode(std::move(states));
+    if (state->debug_info()) {
+      state->debug_info()->set_location(nullptr);
+    }
   }
 
   AnfNodePtr old_output = nullptr;
@@ -561,13 +618,23 @@ void FunctionBlock::AttachIsolatedNodesBeforeReturn() {
   }
   AnfNodePtr stop_grad_node = func_graph_->NewCNode({NewValueNode(prim::kPrimStopGradient), state});
   CNodePtr depend_node = func_graph_->NewCNode({NewValueNode(prim::kPrimDepend), old_output, stop_grad_node});
+  if (stop_grad_node->debug_info()) {
+    stop_grad_node->debug_info()->set_location(nullptr);
+  }
+  if (depend_node->debug_info()) {
+    depend_node->debug_info()->set_location(nullptr);
+  }
   // We add this attribute for @constexpr use scene, since we must infer them before other nodes.
   // That means isolated nodes will be evaluated first. It's not complete, but works in most scenes.
   depend_node->AddAttr(kAttrTopoSortRhsFirst, MakeValue(true));
   MS_EXCEPTION_IF_NULL(state);
   MS_LOG(INFO) << "Attached for side-effect nodes, depend_node: " << depend_node->DebugString()
-               << ", state: " << state->DebugString(2);
+               << ", state: " << state->DebugString(recursive_level);
   func_graph_->set_output(depend_node, true);
+  if (return_node && return_node->debug_info()) {
+    auto new_return = func_graph_->get_return();
+    new_return->set_debug_info(return_node->debug_info());
+  }
 }
 
 void FunctionBlock::SetAsDeadBlock() { is_dead_block_ = true; }

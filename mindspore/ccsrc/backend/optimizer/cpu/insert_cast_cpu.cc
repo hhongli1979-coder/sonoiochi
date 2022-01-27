@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -20,6 +20,7 @@
 #include <string>
 #include <vector>
 #include <utility>
+#include <algorithm>
 #include "backend/optimizer/common/helper.h"
 #include "backend/kernel_compiler/kernel_build_info.h"
 #include "backend/kernel_compiler/cpu/cpu_kernel_factory.h"
@@ -61,7 +62,8 @@ AnfNodePtr AddCastOpNodeToGraph(const FuncGraphPtr &func_graph, const AnfNodePtr
   AnfAlgo::SetSelectKernelBuildInfo(builder.Build(), cast.get());
   AnfAlgo::SetOutputTypeAndDetailShape({origin_type}, {origin_shape}, cast.get());
   AnfAlgo::SetNodeAttr(kIsBackendCast, MakeValue(true), cast);
-  std::shared_ptr<kernel::CPUKernel> cpu_kernel = kernel::CPUKernelFactory::GetInstance().Create(kCastOpName, cast);
+  std::shared_ptr<kernel::NativeCpuKernelMod> cpu_kernel =
+    kernel::NativeCpuKernelModFactory::GetInstance().Create(kCastOpName, cast);
   if (cpu_kernel == nullptr) {
     MS_LOG(EXCEPTION) << "Operator[Cast] " << cast->kernel_info() << " is not support.";
   }
@@ -72,15 +74,46 @@ AnfNodePtr AddCastOpNodeToGraph(const FuncGraphPtr &func_graph, const AnfNodePtr
     MS_EXCEPTION_IF_NULL(cpu_dynamic_kernel);
     cpu_dynamic_kernel->Initialize();
   } catch (std::exception &e) {
-    MS_LOG(EXCEPTION) << e.what() << "\nTrace: " << trace::DumpSourceLines(cast);
+    MS_LOG(EXCEPTION) << e.what() << trace::DumpSourceLines(cast);
   }
   AnfAlgo::SetKernelMod(cpu_kernel, cast.get());
   return cast;
 }
 
+std::shared_ptr<std::vector<std::pair<AnfNodePtr, int>>> GetNodeUserList(const FuncGraphPtr &graph,
+                                                                         const AnfNodePtr &node) {
+  auto output_node_list = std::make_shared<std::vector<std::pair<AnfNodePtr, int>>>();
+  MS_EXCEPTION_IF_NULL(graph);
+  auto manager = graph->manager();
+  MS_EXCEPTION_IF_NULL(manager);
+  auto iter = manager->node_users().find(node);
+  if (iter == manager->node_users().end()) {
+    return output_node_list;
+  }
+  auto output_info_list = iter->second;
+  std::copy(output_info_list.begin(), output_info_list.end(), std::back_inserter(*output_node_list));
+  return output_node_list;
+}
+
+void SyncWeightNodeWithCast(const FuncGraphPtr &func_graph, const CNodePtr &cnode, const AnfNodePtr &cur_input,
+                            const AnfNodePtr &cast, const std::string &format, const TypeId &device_type,
+                            const TypeId &origin_type, const abstract::BaseShapePtr &origin_shape,
+                            std::vector<AnfNodePtr> *make_tuple_inputs) {
+  auto first_depend_node =
+    func_graph->NewCNode({NewValueNode(std::make_shared<Primitive>(prim::kPrimDepend->name())), cast, cnode});
+  first_depend_node->set_abstract(cast->abstract());
+  auto post_cast =
+    AddCastOpNodeToGraph(func_graph, first_depend_node, format, device_type, origin_type, origin_shape, origin_type);
+  auto kernel_graph = func_graph->cast<KernelGraphPtr>();
+  MS_EXCEPTION_IF_NULL(kernel_graph);
+  kernel_graph->AddRefCorrespondPairs(std::make_pair(post_cast, 0), AnfAlgo::VisitKernel(cur_input, 0));
+  make_tuple_inputs->push_back(post_cast);
+}
+
 void InsertCast(const FuncGraphPtr &func_graph, const CNodePtr &cnode) {
   MS_EXCEPTION_IF_NULL(cnode);
   size_t in_num = AnfAlgo::GetInputTensorNum(cnode);
+  std::vector<AnfNodePtr> make_tuple_inputs{NewValueNode(std::make_shared<Primitive>(prim::kPrimMakeTuple->name()))};
   for (size_t input_index = 0; input_index < in_num; ++input_index) {
     auto prev_node = AnfAlgo::GetPrevNodeOutput(cnode, input_index);
     auto origin_type = AnfAlgo::GetOutputDeviceDataType(prev_node.first, prev_node.second);
@@ -89,18 +122,37 @@ void InsertCast(const FuncGraphPtr &func_graph, const CNodePtr &cnode) {
     }
     auto cur_input = AnfAlgo::GetInputNode(cnode, input_index);
     MS_EXCEPTION_IF_NULL(cur_input);
-    if (cur_input->isa<Parameter>() && AnfAlgo::IsParameterWeight(cur_input->cast<ParameterPtr>())) {
-      continue;
-    }
     const std::string dev_fmt = AnfAlgo::GetInputFormat(cnode, input_index);
     const abstract::BaseShapePtr origin_shape = AnfAlgo::GetOutputDetailShape(prev_node.first, prev_node.second);
-
     if (TypeId device_type = AnfAlgo::GetInputDeviceDataType(cnode, input_index); origin_type != device_type) {
       auto cast =
         AddCastOpNodeToGraph(func_graph, cur_input, dev_fmt, origin_type, device_type, origin_shape, device_type);
       MS_EXCEPTION_IF_NULL(cast);
       cast->set_scope(cnode->scope());
       cnode->set_input(input_index + 1, cast);
+      auto real_input = AnfAlgo::VisitKernel(cur_input, 0).first;
+      if (AnfAlgo::IsUpdateParameterKernel(cnode) && real_input->isa<Parameter>() &&
+          AnfAlgo::IsParameterWeight(real_input->cast<ParameterPtr>())) {
+        SyncWeightNodeWithCast(func_graph, cnode, cur_input, cast, dev_fmt, device_type, origin_type, origin_shape,
+                               &make_tuple_inputs);
+      }
+    }
+    if (make_tuple_inputs.size() > 1) {
+      auto make_tuple = func_graph->NewCNode(make_tuple_inputs);
+      auto second_depend_node =
+        func_graph->NewCNode({NewValueNode(std::make_shared<Primitive>(prim::kPrimDepend->name())), cnode, make_tuple});
+      second_depend_node->set_abstract(cnode->abstract());
+      auto used_node_list = GetRealNodeUsedList(func_graph, cnode);
+      if (used_node_list != nullptr && used_node_list->empty()) {
+        used_node_list = GetNodeUserList(func_graph, cnode);
+      }
+      for (size_t j = 0; j < used_node_list->size(); j++) {
+        auto used_node = used_node_list->at(j).first;
+        if (!used_node->isa<CNode>()) {
+          continue;
+        }
+        utils::cast<CNodePtr>(used_node)->set_input(used_node_list->at(j).second, second_depend_node);
+      }
     }
   }
 }
@@ -127,7 +179,7 @@ void InsertCastForGraphOutput(const FuncGraphPtr &func_graph, const CNodePtr &cn
         auto used_node_index = static_cast<size_t>(used_node_list->at(j).second - 1);
         auto cur_input = AnfAlgo::GetInputNode(utils::cast<CNodePtr>(used_node), used_node_index);
         const abstract::BaseShapePtr origin_shape =
-          AnfAlgo::GetPrevNodeOutputDetailShape(utils::cast<CNodePtr>(used_node), i);
+          AnfAlgo::GetPrevNodeOutputDetailShape(utils::cast<CNodePtr>(used_node), used_node_index);
         auto cast =
           AddCastOpNodeToGraph(func_graph, cur_input, dev_fmt, device_type, infer_type, origin_shape, infer_type);
         MS_EXCEPTION_IF_NULL(cast);
@@ -143,7 +195,7 @@ bool InsertCastCPU::Run(const FuncGraphPtr &func_graph) {
   MS_EXCEPTION_IF_NULL(func_graph);
   std::vector<AnfNodePtr> node_list = TopoSort(func_graph->get_return());
   for (auto node : node_list) {
-    if (node != nullptr && node->isa<CNode>() && AnfAlgo::IsRealKernel(node)) {
+    if (node != nullptr && node->isa<CNode>() && AnfUtils::IsRealKernel(node)) {
       CNodePtr cnode = node->cast<CNodePtr>();
       InsertCast(func_graph, cnode);
     }
@@ -155,7 +207,7 @@ bool InsertCastCPU::Run(const FuncGraphPtr &func_graph) {
     kernel::GetFuncGraphOutputNodes(func_graph, &outputs);
     auto func_output = func_graph->output();
     for (auto node : outputs) {
-      if (node != nullptr && node->isa<CNode>() && AnfAlgo::IsRealKernel(node)) {
+      if (node != nullptr && node->isa<CNode>() && AnfUtils::IsRealKernel(node)) {
         auto cnode = node->cast<CNodePtr>();
         InsertCastForGraphOutput(func_graph, cnode, func_output);
       }

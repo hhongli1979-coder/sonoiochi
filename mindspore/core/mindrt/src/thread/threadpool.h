@@ -27,10 +27,16 @@
 #include <functional>
 #include "thread/threadlog.h"
 #include "thread/core_affinity.h"
-
+#ifndef _WIN32
+#if defined(__x86_64__) || defined(__amd64__) || defined(_M_IX86) || defined(_M_X64)
+#define PLATFORM_86
+#include <pmmintrin.h>
+#endif
+#endif
 namespace mindspore {
 constexpr int kDefaultSpinCount = 300000;
 constexpr int kMaxCount = 30000;
+constexpr int kDefaultKernelSpinCount = 3000;
 constexpr int kMinSpinCount = 1;
 constexpr int kDefaultFrequency = 1;
 constexpr float kMaxScale = 1.;
@@ -70,6 +76,7 @@ class Worker {
   bool RunLocalKernelTask();
   // set max spin count before running
   void SetMaxSpinCount(int max_spin_count) { max_spin_count_ = max_spin_count; }
+  void InitWorkerMask(const std::vector<int> &core_list, size_t workers_size);
 
   void set_frequency(int frequency) { frequency_ = frequency; }
   int frequency() const { return frequency_; }
@@ -79,7 +86,10 @@ class Worker {
   float rhs_scale() const { return rhs_scale_; }
 
   std::thread::id thread_id() const { return thread_.get_id(); }
-#ifdef BIND_CORE
+
+#ifdef _WIN32
+  uint64_t core_id() { return core_id_; }
+#elif defined(BIND_CORE)
   void set_mask(const cpu_set_t &mask) { mask_ = mask; }
   pthread_t handle() { return thread_.native_handle(); }
 #endif
@@ -92,7 +102,9 @@ class Worker {
 
   bool alive_{true};
   std::thread thread_;
-#ifdef BIND_CORE
+#ifdef _WIN32
+  uint64_t core_id_;
+#elif defined(BIND_CORE)
   cpu_set_t mask_;
 #endif
   std::atomic_int status_{kThreadBusy};
@@ -126,6 +138,7 @@ class ThreadPool {
   void SetActorThreadNum(size_t actor_thread_num) { actor_thread_num_ = actor_thread_num; }
   void SetKernelThreadNum(size_t kernel_thread_num) { kernel_thread_num_ = kernel_thread_num; }
   size_t GetKernelThreadNum() const { return kernel_thread_num_; }
+  void SetKernelThreadMaxSpinCount(int spin_count);
   void SetSpinCountMaxValue();
   void SetSpinCountMinValue();
   void SetMaxSpinCount(int spin_count);
@@ -156,6 +169,5 @@ class ThreadPool {
   int max_spin_count_{kDefaultSpinCount};
   int min_spin_count_{kMinSpinCount};
 };
-
 }  // namespace mindspore
 #endif  // MINDSPORE_CORE_MINDRT_RUNTIME_THREADPOOL_H_

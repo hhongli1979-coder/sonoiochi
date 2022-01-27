@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -81,6 +81,7 @@ constexpr auto kBNTrainingReduceOpName = "BNTrainingReduce";
 constexpr auto kBNTrainingUpdateOpName = "BNTrainingUpdate";
 constexpr auto kBNTrainingUpdateV2OpName = "BNTrainingUpdateV2";
 constexpr auto kBNTrainingUpdateV3OpName = "BNTrainingUpdateV3";
+constexpr auto kNonMaxSuppressionV3OpName = "NonMaxSuppressionV3";
 constexpr auto kSimpleMeanGradOpName = "SimpleMeanGrad";
 constexpr auto kMeanGradOpName = "MeanGrad";
 constexpr auto kSliceOpName = "Slice";
@@ -170,6 +171,7 @@ constexpr auto kSendOpName = "StreamSend";
 constexpr auto kRecvOpName = "StreamRecv";
 constexpr auto kReluV2OpName = "ReLUV2";
 constexpr auto kReluGradV2OpName = "ReluGradV2";
+constexpr auto kAddOpName = "Add";
 constexpr auto kAddNOpName = "AddN";
 constexpr auto kResizeNearestNeighborV2OpName = "ResizeNearestNeighborV2";
 constexpr auto kResizeNearestNeighborV2GradOpName = "ResizeNearestNeighborV2Grad";
@@ -212,6 +214,8 @@ constexpr auto kFusedAdamWeightDecayName = "FusedAdamWeightDecay";
 constexpr auto kAdamWeightDecayName = "AdamWeightDecay";
 constexpr auto kFusedCastAdamWeightDecayName = "FusedCastAdamWeightDecay";
 constexpr auto kFusedAdamName = "FusedAdam";
+constexpr auto kFusedAdaFactorName = "FusedAdaFactor";
+constexpr auto kFusedAdaFactorWithGlobalNormName = "FusedAdaFactorWithGlobalNorm";
 constexpr auto kFusedSparseAdamName = "FusedSparseAdam";
 constexpr auto kFusedMatMulBiasAddName = "FusedMatMulBiasAdd";
 constexpr auto kDeadNodeName = "DeadNode";
@@ -298,13 +302,23 @@ constexpr auto kBasicLSTMCellCStateGradV2OpName = "BasicLSTMCellCStateGradV2";
 constexpr auto kMatMulOpName = "MatMul";
 constexpr auto kMatMulV2OpName = "MatMulV2";
 constexpr auto kBatchMatMulOpName = "BatchMatMul";
+constexpr auto kBatchMatMulV2OpName = "BatchMatMulV2";
 constexpr auto kBroadcastToOpName = "BroadcastTo";
 constexpr auto kFusedAddReluV2Name = "FusedAddReluV2";
 constexpr auto kFusedAddReluGradV2Name = "FusedAddReluGradV2";
 constexpr auto kDropoutOpName = "Dropout";
 constexpr auto kDropoutGradOpName = "DropoutGrad";
 constexpr auto kDropoutGenMaskOpName = "DropoutGenMask";
+constexpr auto kDropoutGenMaskV3OpName = "DropoutGenMaskV3";
 constexpr auto kDropoutDoMaskOpName = "DropoutDoMask";
+constexpr auto kDropoutDoMaskV3OpName = "DropoutDoMaskV3";
+constexpr auto kSoftmaxV2WithDropoutDoMaskV3OpName = "SoftmaxV2WithDropoutDoMaskV3";
+constexpr auto kGammaOpName = "Gamma";
+constexpr auto kPoissonOpName = "Poisson";
+constexpr auto kStandardLaplaceOpName = "StandardLaplace";
+constexpr auto kStandardNormalOpName = "StandardNormal";
+constexpr auto kUniformIntOpName = "UniformInt";
+constexpr auto kUniformRealOpName = "UniformReal";
 constexpr auto kSubAndFilterOpName = "SubAndFilter";
 constexpr auto kPadAndShiftOpName = "PadAndShift";
 constexpr auto kSparseSoftmaxCrossEntropyWithLogitsOpName = "SparseSoftmaxCrossEntropyWithLogits";
@@ -320,6 +334,8 @@ constexpr auto kNPUAllocFloatStatusOpName = "NPUAllocFloatStatus";
 constexpr auto kNPUGetFloatStatusOpName = "NPUGetFloatStatus";
 constexpr auto kNPUClearFloatStatusOpName = "NPUClearFloatStatus";
 constexpr auto kAssignOpName = "Assign";
+constexpr auto kScatterAddOpName = "ScatterAdd";
+constexpr auto kScatterUpdateOpName = "ScatterUpdate";
 
 // Communication world group
 constexpr auto kNcclWorldGroup = "nccl_world_group";
@@ -337,10 +353,11 @@ constexpr auto kHcomOpTypeReduceScatter = "HcomReduceScatter";
 // attr key name
 constexpr auto kAttrInputNames = "input_names";
 constexpr auto kAttrAttrNames = "attr_names";
-constexpr auto kAttrIsAICPUKernel = "is_AICPU_kernel";
+constexpr auto kAttrIsAiCpuKernel = "is_AICPU_kernel";
 constexpr auto kIsBackendCast = "is_backed_cast";
 constexpr auto kAttrOutputNames = "output_names";
 constexpr auto kAttrAsync = "async";
+constexpr auto kAttrOffload = "offload";
 constexpr auto kAttrVisited = "visited";
 constexpr auto kAttrShape = "shape";
 constexpr auto kAttrMomentum = "momentum";
@@ -387,6 +404,7 @@ constexpr auto kAttrN = "n";
 constexpr auto kAttrLabelForInsertStreamActive = "label_for_insert_stream_active";
 constexpr auto kAttrFpBpEnd = "fpbp_end";
 constexpr auto kAttrFusion = "fusion";
+constexpr auto kAttrNotDelayFusion = "not_delay_fusion";
 constexpr auto kAttrGroup = "group";
 constexpr auto kAttrGroups = "groups";
 constexpr auto kAttrGroupBack = "group_back";
@@ -404,6 +422,9 @@ constexpr auto kAttrBucketId = "bucket_id";
 constexpr auto kAttrGradOutputIndex = "grad_output_index";
 constexpr auto kAttrLabelIndex = "label_index";
 constexpr auto kAttrLabelSwitchList = "label_switch_list";
+constexpr auto kAttrBeginMask = "begin_mask";
+constexpr auto kAttrEndMask = "end_mask";
+constexpr auto kAttrEllipsisMask = "ellipsis_mask";
 constexpr auto kAttrNewAxisMask = "new_axis_mask";
 constexpr auto kAttrShrinkAxisMask = "shrink_axis_mask";
 constexpr auto kAttrDatadumpOriginalNames = "_datadump_original_names";
@@ -437,6 +458,8 @@ constexpr auto kAttrConcatDim = "concat_dim";
 constexpr auto kAttrSplitCount = "split_count";
 constexpr auto kAttrSendRankIds = "send_rank_ids";
 constexpr auto kAttrRecvRankIds = "recv_rank_ids";
+constexpr auto kAttrSendLens = "send_lens";
+constexpr auto kAttrRecvLens = "recv_lens";
 constexpr auto kAttrRankSize = "rank_size";
 constexpr auto kAttrPadDimSize = "pad_dim_size";
 constexpr auto kAttrPaddings = "paddings";
@@ -462,6 +485,7 @@ constexpr auto kAttrPadding = "padding";
 constexpr auto kAttrNonTask = "non_task";
 constexpr auto kAttrIsGrad = "is_grad";
 constexpr auto kAttrRecompute = "recompute";
+constexpr auto kAttrSliceActivation = "slice_activation";
 constexpr auto kAttrNeedCseAfterRecompute = "need_cse_after_recompute";
 constexpr auto kAttrParallelDimInfo = "parallel_dim_info";
 constexpr auto kAttrParallelFusionType = "parallel_fusion_type";
@@ -480,13 +504,29 @@ constexpr auto kAttrProfilingIterEnd = "PROFILING_ITER_END";
 constexpr auto kAttrHiddenSize = "hidden_size";
 constexpr auto kAttrInputSize = "input_size";
 constexpr auto kAttrDstType = "dst_type";
+constexpr auto kAttrDump = "dump";
 constexpr auto kAttrSkipNopOpAddr = "skip_nop_op_addr";
+constexpr auto kAttrFixedInputFormat = "fixed_input_format";
+constexpr auto kAttrFixedOutputFormat = "fixed_output_format";
+constexpr auto kAttrFixedInputDeviceShape = "fixed_input_device_shape";
+constexpr auto kAttrFixedOutputDeviceShape = "fixed_output_device_shape";
 constexpr auto kAttrFuncType = "func_type";
+constexpr auto kAttrCustAicpu = "cust_aicpu";
+constexpr auto kAttrIsInternalOutputNopNode = "is_internal_output_nop_node";
+constexpr auto kAttrIsUBFusionOp = "is_ub_fusion_op";
+constexpr auto kAttrNopOp = "nop_op";
+constexpr auto kAttrPlaceHolderIndex = "placeholder_index";
+constexpr auto kAttrMicro = "micro";
+constexpr auto kAttrJsonFileName = "json_file_name";
+constexpr auto kAttrNeedDropInput = "need_drop_input";
 
 // custom operator func type
 constexpr auto kCustomTypeAOT = "aot";
+constexpr auto kCustomTypeJULIA = "julia";
 constexpr auto kCustomTypePyfunc = "pyfunc";
 constexpr auto kCustomTypeTbe = "tbe";
+constexpr auto kCustomTypeAICPU = "aicpu";
+const std::set<std::string> kCustomTypeAkg = {"ir_builder", "tvm_compute", "hybrid"};
 
 // primal attr key name
 constexpr auto kPrimalAttrForwardNodeName = "forward_node_name";
@@ -494,10 +534,10 @@ constexpr auto kPrimalAttrForwardNodeName = "forward_node_name";
 // attr value
 constexpr auto kValueTargetSwitch = "target_switch";
 constexpr auto kValueTargetOther = "target_other";
+constexpr auto kValueTrue = "true";
 
 // env key
 constexpr auto kGraphOpRun = "GRAPH_OP_RUN";
-constexpr auto kEnableMemScheduler = "ENABLE_MEM_SCHEDULER";
 
 // some size
 const size_t kShape4dDims = 4;
@@ -524,18 +564,21 @@ constexpr auto kFirstDataInputIndex = 1;
 constexpr auto kRealInputNodeIndexInTupleGetItem = 1;
 constexpr auto kInputNodeOutputIndexInTupleGetItem = 2;
 constexpr auto kTupleGetItemInputSize = 3;
+// index define of partial
+constexpr auto kPartialMinInputSize = 2;
+constexpr auto kPartialGraphIndex = 1;
+
+// index define of switch
 constexpr auto kSwitchInputSize = 4;
-constexpr auto kFirstBranchInSwitch = 2;
-constexpr auto kCallKernelGraphIndex = 1;
-constexpr auto kSwitchTrueKernelGraphIndex = 2;
-constexpr auto kSwitchFalseKernelGraphIndex = 3;
-constexpr auto kMakeTupleInSwitchLayerIndex = 2;
+constexpr auto kSwitchTrueBranchIndex = 2;
+constexpr auto kSwitchFalseBranchIndex = 3;
+constexpr auto kSwitchBranchesNum = 2;
+
+// index define of switch_layer
 constexpr auto kSwitchLayerInputSize = 3;
-// index define of control depend
-constexpr auto kControlDependPriorIndex = 1;
-constexpr auto kControlDependBehindIndex = 2;
-constexpr auto kControlDependInputSize = 3;
-constexpr auto kControlDependMode = "depend_mode";
+constexpr auto kSwitchLayerSelectIndex = 1;
+constexpr auto kSwitchLayerBranchesIndex = 2;
+
 // index define of depend
 constexpr auto kRealInputIndexInDepend = 1;
 constexpr auto kDependAttachNodeIndex = 2;
@@ -577,6 +620,7 @@ enum Dim : size_t {
   kDim3,
   kDim4,
   kDim5,
+  kDim6,
 };
 
 // format
@@ -657,6 +701,8 @@ const std::set<std::string> kOptOperatorSet = {kMomentumOpName,
                                                kAdamWeightDecayName,
                                                kFusedCastAdamWeightDecayName,
                                                kFusedAdamName,
+                                               kFusedAdaFactorName,
+                                               kFusedAdaFactorWithGlobalNormName,
                                                kFusedSparseAdamName,
                                                kFusedMulApplyMomentumOpName,
                                                kFusedWeightScaleApplyMomentum,
@@ -671,14 +717,16 @@ const std::set<std::string> kOptOperatorSet = {kMomentumOpName,
                                                kLARSUpdateName,
                                                kCombineMomentumWeightOpName,
                                                kCombineMomentumOpName,
+                                               kScatterAddOpName,
+                                               kScatterUpdateOpName,
                                                kSparseApplyProximalAdagradOpName};
 
+const std::set<std::string> kNodeWithSeedOperators = {kGammaOpName,          kPoissonOpName,    kStandardLaplaceOpName,
+                                                      kStandardNormalOpName, kUniformIntOpName, kUniformRealOpName};
 const std::set<std::string> kPosteriorOperatorSet = {kPullOpName};
 
 const std::set<std::string> kOpCacheBlackList = {kUniformCandidateSamplerOpName, kInitDatasetQueueOpName,
                                                  kGetNextOpName};
-
-const std::set<std::string> kOpNeedSetFlushZeroModeList = {kLSTMOpName, kLSTMGradOpName};
 
 const std::set<std::string> kOpNotSupportMultiThreadExecList = {kAvgPoolOpName, kAvgPoolGradOpName, kMaxPoolOpName,
                                                                 kBatchNorm, kBatchNormGradOpName};
@@ -690,9 +738,10 @@ const std::set<std::string> kHWSpecialFormatSet = {
 
 const std::set<TypeId> kFloatDataTypeSet = {kNumberTypeFloat16, kNumberTypeFloat32};
 
-const std::set<std::string> kComputeDepend = {kUniqueOpName,       kComputeAccidentalHitsOpName, kSubAndFilterOpName,
-                                              kPadAndShiftOpName,  kCTCGreedyDecoderOpName,      kDropoutGenMaskOpName,
-                                              kMaskedSelectOpName, kDynamicStitchOpName,         kGetNextOpName};
+const std::set<std::string> kComputeDepend = {
+  kUniqueOpName,           kComputeAccidentalHitsOpName, kSubAndFilterOpName, kPadAndShiftOpName,
+  kCTCGreedyDecoderOpName, kDropoutGenMaskOpName,        kMaskedSelectOpName, kDynamicStitchOpName,
+  kGetNextOpName,          kNonMaxSuppressionV3OpName};
 
 const std::set<std::string> k3DFormatSet = {kOpFormat_NCDHW, kOpFormat_NDC1HWC0, kOpFormat_FRACTAL_Z_3D,
                                             kOpFormat_NDHWC, kOpFormat_DHWCN,    kOpFormat_DHWNC};
@@ -700,9 +749,9 @@ const std::set<std::string> k3DFormatSet = {kOpFormat_NCDHW, kOpFormat_NDC1HWC0,
 const std::set<std::string> kNoPaddingFormatSet = {kOpFormat_ChannelLast, kOpFormat_FRAC_NZ, kOpFormat_FRACTAL_ZN_RNN,
                                                    kOpFormat_ND_RNN_BIAS};
 
-const std::set<std::string> DynamicShapeConstInputToAttr = {
-  kCastOpName,       kExpandDimsOpName, kReshapeOpName,   kEmbeddingLookupOpName, kReduceMinOpName,
-  kReduceMeanOpName, kReduceMaxOpName,  kReduceAllOpName, kReduceAnyOpName,       kConcatOpName};
+const std::set<std::string> DynamicShapeConstInputToAttr = {kCastOpName,      kExpandDimsOpName, kEmbeddingLookupOpName,
+                                                            kReduceMinOpName, kReduceMeanOpName, kReduceMaxOpName,
+                                                            kReduceAllOpName, kReduceAnyOpName,  kConcatOpName};
 
 const std::set<std::string> DynamicShapeConstInputToAttrCPU = {
   kCastOpName,      kExpandDimsOpName, kEmbeddingLookupOpName, kReduceMinOpName, kReduceMeanOpName,
@@ -735,10 +784,10 @@ static inline uint64_t GetCurrentUSec() {
 }
 
 #define PROF_START(stage) uint64_t start_usec_##stage = mindspore::GetCurrentUSec()
-#define PROF_END(stage)                                                                         \
-  do {                                                                                          \
-    uint64_t end_usec_##stage = mindspore::GetCurrentUSec();                                    \
-    MS_LOG(INFO) << #stage << " costs " << (end_usec_##stage - start_usec_##stage) << " usec."; \
+#define PROF_END(stage)                                                                                     \
+  do {                                                                                                      \
+    uint64_t end_usec_##stage = mindspore::GetCurrentUSec();                                                \
+    MS_LOG(INFO) << "[PROF]" << #stage << " costs " << (end_usec_##stage - start_usec_##stage) << " usec."; \
   } while (0)
 
 #define PROF_MULTI_DEFINE(stage)     \

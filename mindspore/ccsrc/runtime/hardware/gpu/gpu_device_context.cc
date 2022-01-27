@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License"){}
  * you may not use this file except in compliance with the License.
@@ -17,7 +17,6 @@
 #include "runtime/hardware/gpu/gpu_device_context.h"
 #include <dlfcn.h>
 #include <utility>
-#include "pipeline/pynative/pynative_profiling.h"
 #include "runtime/device/gpu/kernel_info_setter.h"
 #include "runtime/device/gpu/gpu_kernel_build.h"
 #include "runtime/device/gpu/gpu_device_address.h"
@@ -29,11 +28,9 @@
 #include "runtime/device/gpu/gpu_buffer_mgr.h"
 #include "backend/kernel_compiler/common_utils.h"
 #include "runtime/device/gpu/gpu_common.h"
+#include "runtime/device/gpu/cuda_common.h"
 #include "runtime/hardware/gpu/optimizer.h"
-#ifdef ENABLE_MPI
-#include "runtime/hardware/gpu/nvidia_collective_comm_lib.h"
-#endif
-#include "common/trans.h"
+#include "utils/ms_device_shape_transfer.h"
 #include "utils/context/graph_kernel_flags.h"
 #include "runtime/device/gpu/gpu_bucket.h"
 #include "profiler/device/gpu/gpu_profiling.h"
@@ -66,14 +63,9 @@ void GPUDeviceContext::Initialize() {
   }
 
   // Set device id
-  const void *collective_handle_ = CollectiveInitializer::instance().collective_handle();
-  bool collective_inited = CollectiveInitializer::instance().collective_inited();
-  if (collective_inited && collective_handle_ != nullptr) {
+  if (CollectiveInitializer::instance().collective_inited()) {
     DeviceContextKey old_key = device_context_key_;
-    auto get_local_rank_funcptr =
-      reinterpret_cast<GetLocalRankId>(dlsym(const_cast<void *>(collective_handle_), "local_rank_id"));
-    MS_EXCEPTION_IF_NULL(get_local_rank_funcptr);
-    device_context_key_.device_id_ = IntToUint((*get_local_rank_funcptr)());
+    device_context_key_.device_id_ = CollectiveInitializer::instance().local_rank_id();
 
     DeviceContextManager::GetInstance().UpdateDeviceContextKey(old_key, device_context_key_);
 
@@ -91,16 +83,19 @@ void GPUDeviceContext::Initialize() {
   // Initialize memory pool.
   mem_manager_ = std::make_shared<GPUMemoryManager>();
   MS_EXCEPTION_IF_NULL(mem_manager_);
-  mem_manager_->MallocDeviceMemory();
+  mem_manager_->Initialize();
 
   // Initialize NCCL.
-  if (collective_inited && collective_handle_ != nullptr) {
-    MS_LOG(INFO) << "Start initializing NCCL communicator for device " << device_context_key_.device_id_;
-    auto init_nccl_comm_funcptr =
-      reinterpret_cast<InitNCCLComm>(dlsym(const_cast<void *>(collective_handle_), "InitNCCLComm"));
-    MS_EXCEPTION_IF_NULL(init_nccl_comm_funcptr);
-    (*init_nccl_comm_funcptr)();
-    MS_LOG(INFO) << "End initializing NCCL communicator.";
+  if (CollectiveInitializer::instance().collective_inited()) {
+    auto collective_handle = CollectiveInitializer::instance().collective_handle();
+    if (collective_handle != nullptr) {
+      MS_LOG(INFO) << "Start initializing NCCL communicator for device " << device_context_key_.device_id_;
+      auto init_nccl_comm_funcptr =
+        reinterpret_cast<InitNCCLComm>(dlsym(const_cast<void *>(collective_handle), "InitNCCLComm"));
+      MS_EXCEPTION_IF_NULL(init_nccl_comm_funcptr);
+      (*init_nccl_comm_funcptr)();
+      MS_LOG(INFO) << "End initializing NCCL communicator.";
+    }
   }
 
 #ifndef ENABLE_SECURITY
@@ -125,6 +120,16 @@ bool GPUDeviceContext::InitDevice() {
       MS_LOG(ERROR) << "Failed to set current device id: " << SizeToInt(device_context_key_.device_id_);
       return false;
     }
+  }
+  // Check the Cuda capability
+  const float cuda_cap = GET_CUDA_CAP;
+  if (cuda_cap < SUPPORTED_CAP) {
+    MS_LOG(WARNING) << "The device with Cuda compute capability " << cuda_cap
+                    << " is lower than the minimum required capability " << SUPPORTED_CAP
+                    << ", this may cause some unexpected problems and severely affect the results. "
+                    << "Eg: the outputs are all zeros.\n"
+                    << "Device with a compute capability > " << SUPPORTED_CAP << " is required, "
+                    << "and it is recommended to use devices with a compute capability >= " << RECOMMEND_SM;
   }
 
   // Initialize device resource, such as stream, cudnn and cublas handle.
@@ -164,7 +169,7 @@ void GPUDeviceContext::Destroy() {
 
   // Release device memory
   if (mem_manager_ != nullptr) {
-    mem_manager_->FreeDeviceMemory();
+    mem_manager_->Finalize();
     mem_manager_ = nullptr;
   }
 }
@@ -178,7 +183,7 @@ bool GPUDeviceContext::AllocateMemory(DeviceAddress *const &address, size_t size
   if (!BindDeviceToCurrentThread()) {
     return false;
   }
-  auto device_ptr = mem_manager_->MallocMemFromMemPool(size);
+  auto device_ptr = mem_manager_->MallocMemFromMemPool(size, address->from_persistent_mem_);
   if (!device_ptr) {
     return false;
   }
@@ -208,6 +213,20 @@ bool GPUDeviceContext::AllocateContinuousMemory(const std::vector<DeviceAddressP
     return false;
   }
   return mem_manager_->MallocContinuousMemFromMemPool(addr_list, total_size, size_list);
+}
+
+void *GPUDeviceContext::AllocateMemory(size_t size) const {
+  MS_EXCEPTION_IF_NULL(mem_manager_);
+  if (!BindDeviceToCurrentThread()) {
+    return nullptr;
+  }
+  return mem_manager_->MallocMemFromMemPool(size, false);
+}
+
+void GPUDeviceContext::FreeMemory(void *const ptr) const {
+  MS_EXCEPTION_IF_NULL(mem_manager_);
+  MS_EXCEPTION_IF_NULL(ptr);
+  mem_manager_->FreeMemFromMemPool(ptr);
 }
 
 DeviceAddressPtr GPUDeviceContext::CreateDeviceAddress(void *const device_ptr, size_t device_size, const string &format,
@@ -273,8 +292,7 @@ void GPUDeviceContext::OptimizeGraphWithDeviceInfo(const KernelGraphPtr &graph) 
   pm->AddPass(std::make_shared<opt::AddReluV2Fusion>());
   pm->AddPass(std::make_shared<opt::AddReluGradV2Fusion>());
   pm->AddPass(std::make_shared<opt::AllReduceFusion>());
-  pm->AddPass(std::make_shared<opt::AdjustDependForParallelOptimizerRecomputeAllGatherFusion>(
-    "adjust_depend_for_parallel_optimizer_recompute_all_gather_fusion"));
+  pm->AddPass(std::make_shared<opt::AdjustDependForParallelOptimizerRecomputeAllGather>());
   pm->AddPass(std::make_shared<opt::AllGatherFusion>());
   pm->AddPass(std::make_shared<opt::ConcatOutputsForAllGather>());
   pm->AddPass(std::make_shared<opt::GetitemTuple>());
@@ -304,6 +322,8 @@ void GPUDeviceContext::FuseOperators(const KernelGraphPtr &graph) const {
   pm->AddPass(std::make_shared<opt::PrintReduceFusion>("print_reduce"));
   pm->AddPass(std::make_shared<opt::BCEWithLogitsLossFusion>());
   pm->AddPass(std::make_shared<opt::InsertCastGPU>("insert_cast_gpu"));
+  pm->AddPass(std::make_shared<opt::NeighborExchangeV2Fusion>());
+  pm->AddPass(std::make_shared<opt::NeighborExchangeV2GradFusion>());
   optimizer->AddPassManager(pm);
   (void)optimizer->Optimize(graph);
   graph->SetExecOrderByDefault();
@@ -375,7 +395,7 @@ void GPUDeviceContext::UpdateDynamicShape(const CNodePtr &kernel) const {
   MS_EXCEPTION_IF_NULL(ms_context);
   bool is_pynative_infer = ms_context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER);
   bool is_pynative_mode = ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode;
-  std::vector<int64_t> dynamic_shape_depends = abstract::GetDependsFormMap(kernel);
+  auto dynamic_shape_depends = abstract::GetDependsFormMap(kernel);
   if ((is_pynative_infer || is_pynative_mode) && dynamic_shape_depends.empty()) {
     return;
   }
@@ -387,7 +407,7 @@ void GPUDeviceContext::UpdateDynamicShape(const CNodePtr &kernel) const {
     MS_LOG(EXCEPTION) << "Akg kernel do not support dynamic shape: " << kernel->fullname_with_scope();
   }
 
-  kernel::GpuKernel *gpu_kernel = dynamic_cast<kernel::GpuKernel *>(kernel_mod);
+  kernel::NativeGpuKernelMod *gpu_kernel = dynamic_cast<kernel::NativeGpuKernelMod *>(kernel_mod);
   MS_EXCEPTION_IF_NULL(gpu_kernel);
   device::DynamicKernelPtr dynamic_kernel = gpu_kernel->DynamicKernel();
   MS_EXCEPTION_IF_NULL(dynamic_kernel);
@@ -400,7 +420,6 @@ bool GPUDeviceContext::LaunchKernel(const CNodePtr &kernel, const std::vector<Ad
                                     const std::vector<AddressPtr> &workspace, const std::vector<AddressPtr> &outputs,
                                     bool is_dynamic_shape) const {
   MS_EXCEPTION_IF_NULL(kernel);
-  MS_LOG(DEBUG) << "Launch kernel: " << kernel->fullname_with_scope();
   if (!BindDeviceToCurrentThread()) {
     return false;
   }
@@ -415,10 +434,12 @@ bool GPUDeviceContext::LaunchKernel(const CNodePtr &kernel, const std::vector<Ad
   if (!profiler_inst->GetEnableFlag()) {
 #endif
     std::lock_guard<std::mutex> locker(launch_mutex_);
+    MS_LOG(DEBUG) << "Launch kernel: " << kernel->fullname_with_scope();
     ret = DoLaunchKernel(kernel_mod, inputs, workspace, outputs);
 #ifndef ENABLE_SECURITY
   } else {
     std::lock_guard<std::mutex> locker(launch_mutex_);
+    MS_LOG(DEBUG) << "Launch kernel: " << kernel->fullname_with_scope();
     ret = LaunchKernelWithProfiling(kernel, inputs, workspace, outputs);
   }
 #endif
@@ -437,7 +458,7 @@ bool GPUDeviceContext::LaunchKernel(const CNodePtr &kernel, const std::vector<Ad
 
   // Processing after execution of dynamic kernel to update output shape.
   if (is_dynamic_shape) {
-    kernel::GpuKernel *gpu_kernel = dynamic_cast<kernel::GpuKernel *>(kernel_mod);
+    kernel::NativeGpuKernelMod *gpu_kernel = dynamic_cast<kernel::NativeGpuKernelMod *>(kernel_mod);
     MS_EXCEPTION_IF_NULL(gpu_kernel);
     gpu_kernel->PostExecute();
   }
@@ -469,10 +490,8 @@ bool GPUDeviceContext::LaunchKernelWithProfiling(const CNodePtr &kernel, const s
   profiler_inst->OpDataProducerEnd();
 
   auto op_launch_start_end_time = profiler_inst->GetSingleOpLaunchTime();
-  std::string op_name = kernel->fullname_with_scope();
-  PynativeProfiler::SetDeviceOpNameAndLaunchTimePoint(std::make_pair(op_name, op_launch_start_end_time));
-  PynativeProfiler::SetDeviceOpNameAndLaunchCostTime(
-    std::make_pair(op_name, op_launch_start_end_time.second - op_launch_start_end_time.first));
+  MS_LOG(DEBUG) << "Launch kernel:" << kernel->fullname_with_scope() << " cost:"
+                << (op_launch_start_end_time.second - op_launch_start_end_time.first) / kBasicTimeTransferUnit;
 
   if (profiler_inst->GetSyncEnableFlag()) {
     CHECK_RET_WITH_RETURN_ERROR(SyncStream(), "Profiler SyncStream failed.");
@@ -503,10 +522,9 @@ bool GPUDeviceContext::SyncStream(size_t stream_id) const {
 }
 
 uint32_t GPUDeviceContext::GetRankID() const {
-  const void *collective_handle_ = CollectiveInitializer::instance().collective_handle();
   bool collective_inited = CollectiveInitializer::instance().collective_inited();
   uint32_t rank_id = 0;
-  if (collective_inited && collective_handle_ != nullptr) {
+  if (collective_inited) {
     if (!CommManager::GetInstance().GetRankID(kNcclWorldGroup, &rank_id)) {
       MS_LOG(EXCEPTION) << "Failed to get rank id.";
     }
@@ -527,10 +545,21 @@ std::shared_ptr<Bucket> GPUDeviceContext::CreateBucket(uint32_t bucket_id, uint3
   return bucket;
 }
 
-bool GPUDeviceContext::InitCollectiveCommLib() {
+bool GPUDeviceContext::LoadCollectiveCommLib() {
 #ifdef ENABLE_MPI
-  collective_comm_lib_ = &NvidiaCollectiveCommLib::GetInstance();
-  collective_comm_lib_->Initialize();
+  std::string nvidia_comm_lib_name = "libnvidia_collective.so";
+  auto loader = std::make_shared<CollectiveCommLibLoader>(nvidia_comm_lib_name);
+  MS_EXCEPTION_IF_NULL(loader);
+  if (!loader->Initialize()) {
+    MS_LOG(EXCEPTION) << "Loading NCCL collective library failed.";
+    return false;
+  }
+  void *collective_comm_lib_handle = loader->collective_comm_lib_ptr();
+  MS_EXCEPTION_IF_NULL(collective_comm_lib_handle);
+
+  auto instance_func = DlsymFuncObj(communication_lib_instance, collective_comm_lib_handle);
+  collective_comm_lib_ = instance_func();
+  MS_EXCEPTION_IF_NULL(collective_comm_lib_);
   return true;
 #else
   return false;

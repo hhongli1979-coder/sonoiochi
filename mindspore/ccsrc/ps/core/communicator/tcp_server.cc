@@ -141,10 +141,6 @@ void TcpServer::SetServerCallback(const OnConnected &client_conn, const OnDiscon
   this->client_accept_ = client_accept;
 }
 
-void TcpServer::set_timer_once_callback(const OnTimerOnce &timer) { on_timer_once_callback_ = timer; }
-
-void TcpServer::set_timer_callback(const OnTimer &timer) { on_timer_callback_ = timer; }
-
 void TcpServer::Init() {
   int result = evthread_use_pthreads();
   if (result != 0) {
@@ -175,8 +171,9 @@ void TcpServer::Init() {
   listener_ = evconnlistener_new_bind(base_, ListenerCallback, reinterpret_cast<void *>(this),
                                       LEV_OPT_REUSEABLE | LEV_OPT_CLOSE_ON_FREE, -1,
                                       reinterpret_cast<struct sockaddr *>(&sin), sizeof(sin));
-
-  MS_EXCEPTION_IF_NULL(listener_);
+  if (listener_ == nullptr) {
+    MS_LOG(EXCEPTION) << "bind ip & port failed. please check.";
+  }
 
   if (server_port_ == 0) {
     struct sockaddr_in sin_bound {};
@@ -206,17 +203,6 @@ void TcpServer::Start() {
     << "Event base dispatch failed with no events pending or active!";
   MSLOG_IF(mindspore::ERROR, ret == -1, NoExceptionType) << "Event base dispatch failed with error occurred!";
   MSLOG_IF(mindspore::EXCEPTION, ret < -1, AbortedError) << "Event base dispatch with unexpected error code!";
-}
-
-void TcpServer::StartWithNoBlock() {
-  std::lock_guard<std::mutex> lock(connection_mutex_);
-  MS_LOG(INFO) << "Start tcp server with no block!";
-  MS_EXCEPTION_IF_NULL(base_);
-  int ret = event_base_loop(base_, EVLOOP_NONBLOCK);
-  MSLOG_IF(INFO, ret == 0, NoExceptionType) << "Event base loop success!";
-  MSLOG_IF(mindspore::ERROR, ret == 1, NoExceptionType) << "Event base loop failed with no events pending or active!";
-  MSLOG_IF(mindspore::ERROR, ret == -1, NoExceptionType) << "Event base loop failed with error occurred!";
-  MSLOG_IF(mindspore::EXCEPTION, ret < -1, AbortedError) << "Event base loop with unexpected error code!";
 }
 
 void TcpServer::Stop() {
@@ -253,13 +239,22 @@ void TcpServer::AddConnection(const evutil_socket_t &fd, std::shared_ptr<TcpConn
 
 void TcpServer::RemoveConnection(const evutil_socket_t &fd) {
   std::lock_guard<std::mutex> lock(connection_mutex_);
+  MS_LOG(INFO) << "Remove connection fd: " << fd;
   connections_.erase(fd);
 }
 
 std::shared_ptr<TcpConnection> TcpServer::GetConnectionByFd(const evutil_socket_t &fd) { return connections_[fd]; }
 
 void TcpServer::ListenerCallback(struct evconnlistener *, evutil_socket_t fd, struct sockaddr *sockaddr, int,
-                                 void *data) {
+                                 void *const data) {
+  try {
+    ListenerCallbackInner(fd, sockaddr, data);
+  } catch (const std::exception &e) {
+    MS_LOG(ERROR) << "Catch exception: " << e.what();
+  }
+}
+
+void TcpServer::ListenerCallbackInner(evutil_socket_t fd, struct sockaddr *sockaddr, void *const data) {
   auto server = reinterpret_cast<class TcpServer *>(data);
   MS_EXCEPTION_IF_NULL(server);
   auto base = reinterpret_cast<struct event_base *>(server->base_);
@@ -306,6 +301,7 @@ void TcpServer::ListenerCallback(struct evconnlistener *, evutil_socket_t fd, st
     });
   bufferevent_setcb(bev, TcpServer::ReadCallback, nullptr, TcpServer::EventCallback,
                     reinterpret_cast<void *>(conn.get()));
+  MS_LOG(INFO) << "A client is connected, fd is " << fd;
   if (bufferevent_enable(bev, EV_READ | EV_WRITE) == -1) {
     MS_LOG(EXCEPTION) << "Buffer event enable read and write failed!";
   }
@@ -325,7 +321,15 @@ std::shared_ptr<TcpConnection> TcpServer::onCreateConnection(struct bufferevent 
 
 OnServerReceiveMessage TcpServer::GetServerReceive() const { return message_callback_; }
 
-void TcpServer::SignalCallback(evutil_socket_t, std::int16_t, void *data) {
+void TcpServer::SignalCallback(evutil_socket_t, std::int16_t, void *const data) {
+  try {
+    SignalCallbackInner(data);
+  } catch (const std::exception &e) {
+    MS_LOG(ERROR) << "Catch exception: " << e.what();
+  }
+}
+
+void TcpServer::SignalCallbackInner(void *const data) {
   MS_EXCEPTION_IF_NULL(data);
   auto server = reinterpret_cast<class TcpServer *>(data);
   struct event_base *base = server->base_;
@@ -337,7 +341,15 @@ void TcpServer::SignalCallback(evutil_socket_t, std::int16_t, void *data) {
   }
 }
 
-void TcpServer::ReadCallback(struct bufferevent *bev, void *connection) {
+void TcpServer::ReadCallback(struct bufferevent *bev, void *const connection) {
+  try {
+    ReadCallbackInner(bev, connection);
+  } catch (const std::exception &e) {
+    MS_LOG(ERROR) << "Catch exception: " << e.what();
+  }
+}
+
+void TcpServer::ReadCallbackInner(struct bufferevent *bev, void *const connection) {
   MS_EXCEPTION_IF_NULL(bev);
   MS_EXCEPTION_IF_NULL(connection);
 
@@ -354,7 +366,15 @@ void TcpServer::ReadCallback(struct bufferevent *bev, void *connection) {
   }
 }
 
-void TcpServer::EventCallback(struct bufferevent *bev, std::int16_t events, void *data) {
+void TcpServer::EventCallback(struct bufferevent *bev, std::int16_t events, void *const data) {
+  try {
+    EventCallbackInner(bev, events, data);
+  } catch (const std::exception &e) {
+    MS_LOG(ERROR) << "Catch exception: " << e.what();
+  }
+}
+
+void TcpServer::EventCallbackInner(struct bufferevent *bev, std::int16_t events, void *const data) {
   MS_EXCEPTION_IF_NULL(bev);
   MS_EXCEPTION_IF_NULL(data);
   struct evbuffer *output = bufferevent_get_output(bev);
@@ -364,7 +384,7 @@ void TcpServer::EventCallback(struct bufferevent *bev, std::int16_t events, void
   MS_EXCEPTION_IF_NULL(srv);
 
   if (events & BEV_EVENT_EOF) {
-    MS_LOG(INFO) << "Event buffer end of file, a client is disconnected from this server!";
+    MS_LOG(INFO) << "BEV_EVENT_EOF event is trigger!";
     // Notify about disconnection
     if (srv->client_disconnection_) {
       srv->client_disconnection_(*srv, *conn);
@@ -372,7 +392,7 @@ void TcpServer::EventCallback(struct bufferevent *bev, std::int16_t events, void
     // Free connection structures
     srv->RemoveConnection(conn->GetFd());
   } else if (events & BEV_EVENT_ERROR) {
-    MS_LOG(WARNING) << "Connect to server error.";
+    MS_LOG(WARNING) << "BEV_EVENT_ERROR event is trigger!";
     if (PSContext::instance()->enable_ssl()) {
       uint64_t err = bufferevent_get_openssl_error(bev);
       MS_LOG(WARNING) << "The error number is:" << err;
@@ -390,22 +410,6 @@ void TcpServer::EventCallback(struct bufferevent *bev, std::int16_t events, void
     }
   } else {
     MS_LOG(WARNING) << "Unhandled event:" << events;
-  }
-}
-
-void TcpServer::TimerCallback(evutil_socket_t, int16_t, void *arg) {
-  MS_EXCEPTION_IF_NULL(arg);
-  auto tcp_server = reinterpret_cast<TcpServer *>(arg);
-  if (tcp_server->on_timer_callback_) {
-    tcp_server->on_timer_callback_();
-  }
-}
-
-void TcpServer::TimerOnceCallback(evutil_socket_t, int16_t, void *arg) {
-  MS_EXCEPTION_IF_NULL(arg);
-  auto tcp_server = reinterpret_cast<TcpServer *>(arg);
-  if (tcp_server->on_timer_once_callback_) {
-    tcp_server->on_timer_once_callback_(*tcp_server);
   }
 }
 

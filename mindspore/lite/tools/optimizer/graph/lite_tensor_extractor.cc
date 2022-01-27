@@ -19,6 +19,7 @@
 #include <vector>
 #include "src/tensorlist.h"
 #include "tools/optimizer/common/format_utils.h"
+#include "utils/ms_utils_secure.h"
 #include "nnacl/op_base.h"
 
 namespace mindspore {
@@ -100,7 +101,7 @@ int ConvertToLiteTensor(const std::vector<lite::DataInfo> &data_infos, std::vect
           return lite::RET_ERROR;
         }
       } else {
-        auto tensor_data = reinterpret_cast<char *>(malloc(tensor_size));
+        auto tensor_data = malloc(tensor_size);
         if (tensor_data == nullptr) {
           MS_LOG(ERROR) << "tensor_data is nullptr.";
           return lite::RET_ERROR;
@@ -112,6 +113,11 @@ int ConvertToLiteTensor(const std::vector<lite::DataInfo> &data_infos, std::vect
         }
         tensor->set_data(tensor_data);
       }
+    }
+
+    if (tensor_size == 0 && data_info.data_ptr_ != nullptr) {
+      tensor->set_data(data_info.data_ptr_);
+      tensor->set_own_data(false);
     }
     tensors->emplace_back(tensor);
   }
@@ -140,7 +146,7 @@ TensorPtr GetCNodeTensorListVarInput(const lite::DataInfo &data_info) {
 }
 
 int GetCNodeConstInput(const CNodePtr &cnode, std::vector<TensorPtr> *const_ms_inputs, converter::FmkType fmk_type,
-                       bool train_flag) {
+                       bool train_flag, bool copy_data) {
   MS_ASSERT(cnode != nullptr && const_ms_inputs != nullptr);
   std::vector<lite::DataInfo> data_infos;
   for (size_t i = 1; i < cnode->size(); ++i) {
@@ -150,9 +156,9 @@ int GetCNodeConstInput(const CNodePtr &cnode, std::vector<TensorPtr> *const_ms_i
     STATUS status;
     lite::DataInfo data_info;
     if (utils::isa<ParameterPtr>(cnode->input(i))) {
-      status = lite::FetchDataFromParameterNode(cnode, i, fmk_type, train_flag, &data_info);
+      status = lite::FetchDataFromParameterNode(cnode, i, fmk_type, &data_info, copy_data);
     } else {
-      status = lite::FetchDataFromValueNode(cnode, i, fmk_type, train_flag, &data_info);
+      status = lite::FetchDataFromValueNode(cnode, i, fmk_type, train_flag, &data_info, copy_data);
     }
     if (status == lite::RET_NO_CHANGE) {
       continue;
@@ -166,8 +172,7 @@ int GetCNodeConstInput(const CNodePtr &cnode, std::vector<TensorPtr> *const_ms_i
   return ConvertToLiteTensor(data_infos, const_ms_inputs);
 }
 
-int GetCNodeVarInput(const CNodePtr &cnode, std::vector<TensorPtr> *var_ms_inputs, converter::FmkType fmk_type,
-                     bool train_flag) {
+int GetCNodeVarInput(const CNodePtr &cnode, std::vector<TensorPtr> *var_ms_inputs, converter::FmkType fmk_type) {
   MS_ASSERT(cnode != nullptr);
   MS_ASSERT(var_ms_inputs != nullptr);
   for (size_t i = 1; i < cnode->size(); ++i) {
@@ -175,7 +180,7 @@ int GetCNodeVarInput(const CNodePtr &cnode, std::vector<TensorPtr> *var_ms_input
       continue;
     }
     lite::DataInfo data_info;
-    if (lite::FetchDataFromCNode(cnode, i, fmk_type, train_flag, &data_info) != lite::RET_OK) {
+    if (lite::FetchDataFromCNode(cnode, i, fmk_type, &data_info) != lite::RET_OK) {
       MS_LOG(ERROR) << "parse cnode failed.";
       return lite::RET_ERROR;
     }
@@ -190,18 +195,10 @@ int GetCNodeVarInput(const CNodePtr &cnode, std::vector<TensorPtr> *var_ms_input
       return lite::RET_ERROR;
     }
     tensor->set_format((Format)(data_info.format_));
-    MS_ASSERT(cnode->input(i) != nullptr);
-    auto input_cnode = cnode->input(i)->cast<CNodePtr>();
-    MS_ASSERT(input_cnode != nullptr);
-    auto input_prim = GetValueNode<PrimitivePtr>(input_cnode->input(0));
-    if (CheckPrimitiveType(input_cnode, prim::kPrimTupleGetItem)) {
-      MS_CHECK_TRUE_RET(input_cnode->input(1) != nullptr, lite::RET_NULL_PTR);
-      auto item_input_cnode = input_cnode->input(1)->cast<CNodePtr>();
-      MS_CHECK_TRUE_RET(item_input_cnode != nullptr, lite::RET_NULL_PTR);
-      input_prim = GetValueNode<PrimitivePtr>(item_input_cnode->input(0));
-    }
-    MS_CHECK_TRUE_RET(input_prim != nullptr, lite::RET_NULL_PTR);
-    if (input_prim->GetAttr(kInferDone) == nullptr || !GetValue<bool>(input_prim->GetAttr(kInferDone))) {
+    bool has_inferred{false};
+    auto ret = DetermineCertainVarInputHasInferred(cnode, i, &has_inferred);
+    MS_CHECK_TRUE_MSG(ret == RET_OK, RET_ERROR, "determine infer flag failed.");
+    if (!has_inferred) {
       tensor->set_shape({-1});
     }
     var_ms_inputs->emplace_back(tensor);
@@ -211,7 +208,7 @@ int GetCNodeVarInput(const CNodePtr &cnode, std::vector<TensorPtr> *var_ms_input
 }  // namespace
 
 int LiteTensorExtractor::GetCNodeInputTensors(const CNodePtr &cnode, std::vector<TensorPtr> *inputs,
-                                              converter::FmkType fmk_type, bool train_flag) {
+                                              converter::FmkType fmk_type, bool train_flag, bool copy_data) {
   MS_ASSERT(cnode != nullptr);
   MS_ASSERT(inputs != nullptr);
   auto origin_inputs = cnode->inputs();
@@ -219,13 +216,13 @@ int LiteTensorExtractor::GetCNodeInputTensors(const CNodePtr &cnode, std::vector
   lite::RemoveIfMakeTuple(cnode);
   RemoveIfMonad(cnode);
   std::vector<TensorPtr> const_inputs;
-  if (GetCNodeConstInput(cnode, &const_inputs, fmk_type, train_flag) != lite::RET_OK) {
+  if (GetCNodeConstInput(cnode, &const_inputs, fmk_type, train_flag, copy_data) != lite::RET_OK) {
     MS_LOG(ERROR) << "get const inputs failed.";
     cnode->set_inputs(origin_inputs);
     return lite::RET_ERROR;
   }
   std::vector<TensorPtr> var_inputs;
-  if (GetCNodeVarInput(cnode, &var_inputs, fmk_type, train_flag) != lite::RET_OK) {
+  if (GetCNodeVarInput(cnode, &var_inputs, fmk_type) != lite::RET_OK) {
     MS_LOG(ERROR) << "get var inputs failed.";
     cnode->set_inputs(origin_inputs);
     return lite::RET_ERROR;

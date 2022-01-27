@@ -22,14 +22,19 @@
 #include <sstream>
 #include <vector>
 #include <queue>
-#include <unordered_map>
 
+#include "utils/hash_map.h"
 #include "base/core_ops.h"
 #include "ir/func_graph.h"
 #include "ir/primitive.h"
 #include "utils/ms_context.h"
+#include "utils/anf_utils.h"
 
 namespace mindspore {
+const AbstractBasePtr &AnfNode::abstract() const { return abstract_; }
+
+void AnfNode::set_abstract(const AbstractBasePtr &abs) { abstract_ = abs; }
+
 // namespace to support intermediate representation definition
 CNode::CNode(const std::vector<AnfNodePtr> &inputs, const FuncGraphPtr &func_graph)
     : AnfNode(func_graph),
@@ -124,6 +129,55 @@ std::string CNode::DebugString(int recursive_level) const {
   }
   return buffer.str();
 }
+
+void CNode::AddFusedDebugInfo(const AnfNodePtr &node) {
+  if (node == nullptr || !node->isa<CNode>()) {
+    return;
+  }
+  if (shared_from_this() == node) {
+    this->AddFusedDebugInfo(node->debug_info());
+    return;
+  }
+  auto cnode = node->cast<CNodePtr>();
+  auto node_fused_debug_infos = cnode->fused_debug_infos();
+  if (!node_fused_debug_infos.empty()) {
+    std::for_each(node_fused_debug_infos.begin(), node_fused_debug_infos.end(),
+                  [this](const NodeDebugInfoPtr &debug_info) { this->AddFusedDebugInfo(debug_info); });
+  } else {
+    this->AddFusedDebugInfo(cnode->debug_info());
+  }
+
+  auto primal_debug_infos = cnode->primal_debug_infos();
+  if (!primal_debug_infos.empty()) {
+    std::for_each(primal_debug_infos.begin(), primal_debug_infos.end(),
+                  [this](const NodeDebugInfoPtr &debug_info) { this->AddPrimalDebugInfo(debug_info); });
+  }
+}
+
+void CNode::AddFusedDebugInfoList(const std::vector<AnfNodePtr> &nodes) {
+  std::for_each(nodes.begin(), nodes.end(), [this](const AnfNodePtr &node) { this->AddFusedDebugInfo(node); });
+}
+
+void CNode::AddFusedDebugInfo(const NodeDebugInfoPtr &debug_info) {
+  if (debug_info == nullptr) {
+    return;
+  }
+  (void)fused_debug_infos_.emplace(debug_info);
+}
+
+void CNode::AddFusedDebugInfoList(const std::vector<NodeDebugInfoPtr> &debug_infos) {
+  std::for_each(debug_infos.begin(), debug_infos.end(),
+                [this](const NodeDebugInfoPtr &debug_info) { this->AddFusedDebugInfo(debug_info); });
+}
+
+NodeDebugInfoSet CNode::primal_debug_infos() const { return primal_debug_infos_; }
+
+void CNode::set_primal_debug_infos(const NodeDebugInfoSet &debug_infos) {
+  std::for_each(debug_infos.begin(), debug_infos.end(),
+                [this](const NodeDebugInfoPtr &debug_info) { this->AddPrimalDebugInfo(debug_info); });
+}
+
+void CNode::AddPrimalDebugInfo(const NodeDebugInfoPtr &debug_info) { (void)primal_debug_infos_.emplace(debug_info); }
 
 std::string Parameter::DebugString(int recursive_level) const {
   std::ostringstream buffer;
@@ -282,57 +336,6 @@ EffectInfo GetPrimEffectInfo(const PrimitivePtr &prim) {
   return {EffectInfo::kDetected, mem, io, false};
 }
 
-MonadState GetMonadState(const AnfNodePtr &node, const AnfNodePtr &skip_input) {
-  if (node == nullptr) {
-    return {};
-  }
-  MonadState state;
-  size_t seen = NewSeenGeneration();
-  std::queue<AnfNodePtr> que;
-  que.push(node);
-  while (!que.empty()) {
-    auto n = que.front();
-    que.pop();
-
-    // check whether this node has been matched or should be skipped.
-    if (n == nullptr || n->seen_ == seen || n == skip_input) {
-      continue;
-    }
-    n->seen_ = seen;
-
-    // check whether this node has monad abstract.
-    if (state.u == nullptr && HasAbstractUMonad(n)) {
-      state.u = n;
-    } else if (state.io == nullptr && HasAbstractIOMonad(n)) {
-      state.io = n;
-    } else {
-      auto cnode = dyn_cast<CNode>(n);
-      if (cnode != nullptr) {
-        for (auto it = cnode->inputs().rbegin(); it != cnode->inputs().rend(); ++it) {
-          que.push(*it);
-        }
-      }
-      continue;
-    }
-
-    if (state.u != nullptr && state.io != nullptr) {
-      return state;
-    }
-  }
-  return state;
-}
-
-bool IsStateEquivalent(const MonadState &state1, const MonadState &state2) {
-  return (state1.u == nullptr || state2.u == nullptr || state1.u == state2.u) &&
-         (state1.io == nullptr || state2.io == nullptr || state1.io == state2.io);
-}
-
-bool IsStateStrictEquivalent(const AnfNodePtr &outer, const AnfNodePtr &inner) {
-  MonadState state_matmul = GetMonadState(inner);
-  MonadState state_node = GetMonadState(outer, inner);
-  return IsStateEquivalent(state_matmul, state_node);
-}
-
 std::set<CNodePtr> GetLoadInputs(const AnfNodePtr &node) {
   std::set<CNodePtr> loads;
   auto cnode = dyn_cast<CNode>(node);
@@ -373,7 +376,7 @@ size_t NewSeenGeneration() {
 }
 
 namespace id_generator {
-static std::unordered_map<std::string, int> node_ids;
+static mindspore::HashMap<std::string, int> node_ids;
 std::string get_id(const AnfNodePtr &node) {
   auto type_name = node->type_name();
   if (node_ids.find(type_name) == node_ids.end()) {
@@ -404,14 +407,48 @@ PrimitivePtr GetPrimitiveFromValueNode(const AnfNodePtr &node) {
   return value->cast<PrimitivePtr>();
 }
 
+static std::string GetNodeTargetForVarInputNode(const CNodePtr &cnode) {
+  auto &inputs = cnode->inputs();
+  std::vector<AnfNodePtr> real_inputs;
+  const size_t update_state_valid_input_index = 2;
+  const size_t make_tuple_valid_input_index = 1;
+  if (cnode->IsApply(prim::kPrimUpdateState) && inputs.size() > update_state_valid_input_index) {
+    (void)std::copy(inputs.begin() + SizeToLong(update_state_valid_input_index), inputs.end(),
+                    std::back_inserter(real_inputs));
+  } else if (cnode->IsApply(prim::kPrimMakeTuple) && inputs.size() > make_tuple_valid_input_index) {
+    (void)std::copy(inputs.begin() + SizeToLong(make_tuple_valid_input_index), inputs.end(),
+                    std::back_inserter(real_inputs));
+  }
+  std::string first_input_target = kTargetUnDefined;
+  bool has_diff_target =
+    std::any_of(std::rbegin(real_inputs), std::rend(real_inputs), [&first_input_target](const AnfNodePtr &n) {
+      auto target = GetOriginNodeTarget(n);
+      if (target == kTargetUnDefined) {
+        return false;
+      }
+      if (first_input_target == kTargetUnDefined) {
+        first_input_target = target;
+      }
+      return target != first_input_target;
+    });
+  if (!has_diff_target) {
+    return first_input_target;
+  }
+  return kTargetUnDefined;
+}
+
+static inline bool IsSummaryPrimitiveCNode(const AnfNodePtr &node) {
+  return IsPrimitiveCNode(node, prim::kPrimImageSummary) || IsPrimitiveCNode(node, prim::kPrimScalarSummary) ||
+         IsPrimitiveCNode(node, prim::kPrimTensorSummary) || IsPrimitiveCNode(node, prim::kPrimHistogramSummary);
+}
+
 std::string GetVirtualNodeTargetFromInputs(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   auto cnode = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
   auto &inputs = cnode->inputs();
 #ifndef ENABLE_SECURITY
-  if (IsPrimitiveCNode(node, prim::kPrimImageSummary) || IsPrimitiveCNode(node, prim::kPrimScalarSummary) ||
-      IsPrimitiveCNode(node, prim::kPrimTensorSummary) || IsPrimitiveCNode(node, prim::kPrimHistogramSummary)) {
+  if (IsSummaryPrimitiveCNode(node)) {
     if (inputs.size() > 1) {
       return GetOriginNodeTarget(inputs[1]);
     }
@@ -428,31 +465,7 @@ std::string GetVirtualNodeTargetFromInputs(const AnfNodePtr &node) {
       return GetOriginNodeTarget(inputs[use_index]);
     }
   } else if (IsPrimitiveCNode(node, prim::kPrimMakeTuple) || IsPrimitiveCNode(node, prim::kPrimUpdateState)) {
-    std::vector<AnfNodePtr> real_inputs;
-    const size_t update_state_valid_input_index = 2;
-    const size_t make_tuple_valid_input_index = 1;
-    if (IsPrimitiveCNode(node, prim::kPrimUpdateState) && inputs.size() > update_state_valid_input_index) {
-      (void)std::copy(inputs.begin() + SizeToLong(update_state_valid_input_index), inputs.end(),
-                      std::back_inserter(real_inputs));
-    } else if (IsPrimitiveCNode(node, prim::kPrimMakeTuple) && inputs.size() > make_tuple_valid_input_index) {
-      (void)std::copy(inputs.begin() + SizeToLong(make_tuple_valid_input_index), inputs.end(),
-                      std::back_inserter(real_inputs));
-    }
-    std::string first_input_target = kTargetUnDefined;
-    bool has_diff_target =
-      std::any_of(std::rbegin(real_inputs), std::rend(real_inputs), [&first_input_target](const AnfNodePtr &n) {
-        auto target = GetOriginNodeTarget(n);
-        if (target == kTargetUnDefined) {
-          return false;
-        }
-        if (first_input_target == kTargetUnDefined) {
-          first_input_target = target;
-        }
-        return target != first_input_target;
-      });
-    if (!has_diff_target) {
-      return first_input_target;
-    }
+    return GetNodeTargetForVarInputNode(node->cast<CNodePtr>());
   } else if (IsPrimitiveCNode(node, prim::kPrimTupleGetItem)) {
     return GetOriginNodeTarget(cnode->input(1));
   }
@@ -563,14 +576,34 @@ std::string GetOriginNodeTarget(const AnfNodePtr &node) {
 }
 
 std::string GetCNodeTarget(const AnfNodePtr &node) {
-  auto context_ptr = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context_ptr);
-  std::string default_target = context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-  auto target = GetOriginNodeTarget(node);
-  if (target != kTargetUnDefined) {
-    return target;
+  auto kernel_info = node->kernel_info();
+  if (kernel_info != nullptr) {
+    auto runtime_cache = kernel_info->runtime_cache();
+    if (runtime_cache.runtime_cache().is_valid()) {
+      auto tmp_target = runtime_cache.runtime_cache().device_target();
+      if (!tmp_target.empty()) {
+        return tmp_target;
+      }
+    }
   }
-  return default_target;
+
+  std::string target;
+  auto ori_target = GetOriginNodeTarget(node);
+  if (ori_target != kTargetUnDefined) {
+    target = ori_target;
+  } else {
+    auto context_ptr = MsContext::GetInstance();
+    MS_EXCEPTION_IF_NULL(context_ptr);
+    target = context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  }
+
+  if (kernel_info != nullptr) {
+    auto runtime_cache = kernel_info->runtime_cache();
+    if (runtime_cache.runtime_cache().is_valid()) {
+      runtime_cache.runtime_cache().set_device_target(target);
+    }
+  }
+  return target;
 }
 
 bool ContainMultiTarget(const std::vector<AnfNodePtr> &nodes) {
@@ -587,5 +620,101 @@ bool ContainMultiTarget(const std::vector<AnfNodePtr> &nodes) {
     }
   }
   return false;
+}
+
+bool IsOneOfPrimitive(const AnfNodePtr &node, const PrimitiveSet &prim_set) {
+  PrimitivePtr prim = GetValueNode<PrimitivePtr>(node);
+  return (prim && prim_set.find(prim) != prim_set.end());
+}
+
+bool IsOneOfPrimitiveCNode(const AnfNodePtr &node, const PrimitiveSet &prim_set) {
+  MS_EXCEPTION_IF_NULL(node);
+  auto cnode = node->cast<CNodePtr>();
+  if (cnode == nullptr || cnode->size() == 0) {
+    return false;
+  }
+  return IsOneOfPrimitive(cnode->input(0), prim_set);
+}
+
+// Set the sequence nodes' elements use flags to 'new_flag' at specific 'index' position.
+void SetSequenceElementsUseFlags(const AbstractBasePtr &abs, std::size_t index, bool new_flag) {
+  static const auto enable_eliminate_unused_element = (common::GetEnv("MS_DEV_ENABLE_DDE") != "0");
+  if (!enable_eliminate_unused_element) {
+    return;
+  }
+
+  auto sequence_abs = dyn_cast<abstract::AbstractSequence>(abs);
+  if (sequence_abs == nullptr) {
+    return;
+  }
+  if (sequence_abs->sequence_nodes() == nullptr || sequence_abs->sequence_nodes()->empty()) {
+    return;
+  }
+  for (auto &node : *sequence_abs->sequence_nodes()) {
+    auto sequence_node = node.lock();
+    if (sequence_node == nullptr) {
+      MS_LOG(DEBUG) << "The node in sequence_nodes is free.";
+      continue;
+    }
+    auto flags = GetSequenceNodeElementsUseFlags(sequence_node);
+    if (flags == nullptr) {
+      continue;
+    }
+    if (index >= flags->size()) {
+      MS_LOG(ERROR) << "The index " << index << " is out of range, size is " << flags->size() << ", for "
+                    << sequence_node->DebugString();
+      return;
+    }
+    (*flags)[index] = new_flag;
+    MS_LOG(DEBUG) << "Set item[" << index << "] use flag as " << new_flag << ", for " << sequence_node->DebugString();
+  }
+}
+
+// Set the sequence nodes' elements use flags all to 'new_flag'.
+void SetSequenceElementsUseFlags(const AbstractBasePtr &abs, bool new_flag) {
+  static const auto enable_eliminate_unused_element = (common::GetEnv("MS_DEV_ENABLE_DDE") != "0");
+  if (!enable_eliminate_unused_element) {
+    return;
+  }
+
+  auto sequence_abs = dyn_cast<abstract::AbstractSequence>(abs);
+  if (sequence_abs == nullptr) {
+    return;
+  }
+  if (sequence_abs->sequence_nodes() == nullptr || sequence_abs->sequence_nodes()->empty()) {
+    return;
+  }
+  for (auto &weak_node : *sequence_abs->sequence_nodes()) {
+    auto sequence_node = weak_node.lock();
+    if (sequence_node == nullptr) {
+      MS_LOG(DEBUG) << "The node in sequence_nodes is free.";
+      continue;
+    }
+    auto flags = GetSequenceNodeElementsUseFlags(sequence_node);
+    if (flags != nullptr) {
+      auto &all_flags = (*flags);
+      std::transform(all_flags.begin(), all_flags.end(), all_flags.begin(),
+                     [&new_flag](bool) -> bool { return new_flag; });
+    }
+  }
+}
+
+// Set the sequence nodes' elements use flags all to 'new_flag' recursively.
+void SetSequenceElementsUseFlagsRecursively(const AbstractBasePtr &abs, bool new_flag) {
+  static const auto enable_eliminate_unused_element = (common::GetEnv("MS_DEV_ENABLE_DDE") != "0");
+  if (!enable_eliminate_unused_element) {
+    return;
+  }
+
+  SetSequenceElementsUseFlags(abs, new_flag);
+
+  // Check its elements if it's sequence node.
+  auto sequence_abs = dyn_cast<abstract::AbstractSequence>(abs);
+  if (sequence_abs == nullptr) {
+    return;
+  }
+  for (auto &element : sequence_abs->elements()) {
+    SetSequenceElementsUseFlagsRecursively(element, new_flag);
+  }
 }
 }  // namespace mindspore

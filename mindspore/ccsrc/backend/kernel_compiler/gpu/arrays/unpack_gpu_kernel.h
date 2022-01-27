@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -18,6 +18,7 @@
 #define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_GPU_UNPACK_GPU_KERNEL_H
 
 #include <vector>
+#include <string>
 #include <memory>
 #include "backend/kernel_compiler/gpu/gpu_kernel.h"
 #include "backend/kernel_compiler/gpu/gpu_kernel_factory.h"
@@ -26,14 +27,11 @@
 namespace mindspore {
 namespace kernel {
 template <typename T>
-class UnpackGpuFwdKernel : public GpuKernel {
+class UnpackFwdGpuKernelMod : public NativeGpuKernelMod {
  public:
-  UnpackGpuFwdKernel()
+  UnpackFwdGpuKernelMod()
       : axis_(0), is_null_input_(false), output_num_(0), input_size_(1), dims_after_axis_(1), outputs_host_(nullptr) {}
-  ~UnpackGpuFwdKernel() override = default;
-  const std::vector<size_t> &GetInputSizeList() const override { return input_size_list_; }
-  const std::vector<size_t> &GetOutputSizeList() const override { return output_size_list_; }
-  const std::vector<size_t> &GetWorkspaceSizeList() const override { return workspace_size_list_; }
+  ~UnpackFwdGpuKernelMod() override = default;
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs, void *stream_ptr) override {
@@ -55,10 +53,9 @@ class UnpackGpuFwdKernel : public GpuKernel {
     return true;
   }
   bool Init(const CNodePtr &kernel_node) override {
+    kernel_name_ = AnfAlgo::GetCNodeName(kernel_node);
     kernel_node_ = kernel_node;
-    if (!CheckParam(kernel_node)) {
-      return false;
-    }
+    (void)CheckParam(kernel_node);
     axis_ = static_cast<int32_t>(GetAttr<int64_t>(kernel_node, "axis"));
     if (axis_ < 0) {
       auto input_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
@@ -73,9 +70,8 @@ class UnpackGpuFwdKernel : public GpuKernel {
     for (size_t i = 0; i < output_num_; i++) {
       size_t _size = 1;
       auto _shape = AnfAlgo::GetOutputDeviceShape(kernel_node, i);
-      is_null_input_ = CHECK_NULL_INPUT(_shape);
+      is_null_input_ = CHECK_SHAPE_NULL(_shape, kernel_name_, "output");
       if (is_null_input_) {
-        MS_LOG(WARNING) << "For 'UnpackGpuKernel', output is null";
         InitSizeLists();
         return true;
       }
@@ -87,9 +83,8 @@ class UnpackGpuFwdKernel : public GpuKernel {
     workspace_size_list_.push_back(sizeof(T *) * output_num_);
 
     auto input_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
-    is_null_input_ = CHECK_NULL_INPUT(input_shape);
+    is_null_input_ = CHECK_SHAPE_NULL(input_shape, kernel_name_, "input");
     if (is_null_input_) {
-      MS_LOG(WARNING) << "For 'UnpackGpuKernel', input is null";
       InitSizeLists();
       return true;
     }
@@ -108,13 +103,11 @@ class UnpackGpuFwdKernel : public GpuKernel {
   void InitSizeLists() override {}
 
  private:
-  bool CheckParam(const CNodePtr &kernel_node) {
+  void CheckParam(const CNodePtr &kernel_node) {
     size_t input_num = AnfAlgo::GetInputTensorNum(kernel_node);
     if (input_num != 1) {
-      MS_LOG(ERROR) << "input number is " << input_num << ", but UnpackGpuFwdKernel needs 1 input.";
-      return false;
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of inputs should be 1, but got " << input_num;
     }
-    return true;
   }
   int axis_;
   bool is_null_input_;
@@ -122,9 +115,6 @@ class UnpackGpuFwdKernel : public GpuKernel {
   size_t input_size_;
   size_t dims_after_axis_;
   std::unique_ptr<T *[]> outputs_host_;
-  std::vector<size_t> input_size_list_;
-  std::vector<size_t> output_size_list_;
-  std::vector<size_t> workspace_size_list_;
 };
 }  // namespace kernel
 }  // namespace mindspore

@@ -54,6 +54,7 @@ typedef struct MatMulParameter {
   int deep_;
   int deep_4_;
   int deep_16_;
+  int deep_align_;
   int batch;
   bool a_transpose_; /* false :  row-major  */
   bool b_transpose_; /* true  :  col-major  */
@@ -76,5 +77,12 @@ typedef struct MatmulQuantParameter {
   int32_t *right_shift_;
   int32_t *quant_multiplier_;
 } MatmulQuantParameter;
+
+typedef struct MatmulDynamicQuantParameter {
+  float input_scale_;
+  int32_t input_zp_;
+  float *filter_scale_;
+  int32_t *filter_zp_;
+} MatmulDynamicQuantParameter;
 
 #endif  // MINDSPORE_NNACL_MATMUL_H_

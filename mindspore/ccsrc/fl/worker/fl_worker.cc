@@ -19,6 +19,7 @@
 #include <vector>
 #include <utility>
 #include "fl/worker/fl_worker.h"
+#include "fl/armour/secure_protocol/key_agreement.h"
 #include "utils/ms_exception.h"
 
 namespace mindspore {
@@ -102,24 +103,9 @@ bool FLWorker::SendToServer(uint32_t server_rank, const void *data, size_t size,
   while (safemode_.load()) {
     std::this_thread::yield();
   }
-
-  std::shared_ptr<unsigned char[]> message;
-  std::unique_ptr<unsigned char[]> message_addr = std::make_unique<unsigned char[]>(size);
-  MS_EXCEPTION_IF_NULL(message_addr);
-  message = std::move(message_addr);
-  MS_EXCEPTION_IF_NULL(message);
-
-  uint64_t src_size = size;
-  uint64_t dst_size = size;
-  int ret = memcpy_s(message.get(), dst_size, data, src_size);
-  if (ret != 0) {
-    MS_LOG(EXCEPTION) << "memcpy_s error, errorno(" << ret << ")";
-    return false;
-  }
-
   if (output != nullptr) {
     while (true) {
-      if (!worker_node_->Send(ps::core::NodeRole::SERVER, server_rank, message, size, static_cast<int>(command), output,
+      if (!worker_node_->Send(ps::core::NodeRole::SERVER, server_rank, data, size, static_cast<int>(command), output,
                               kWorkerTimeout)) {
         MS_LOG(ERROR) << "Sending message to server " << server_rank << " failed.";
         return false;
@@ -138,7 +124,7 @@ bool FLWorker::SendToServer(uint32_t server_rank, const void *data, size_t size,
       }
     }
   } else {
-    if (!worker_node_->Send(ps::core::NodeRole::SERVER, server_rank, message, size, static_cast<int>(command),
+    if (!worker_node_->Send(ps::core::NodeRole::SERVER, server_rank, data, size, static_cast<int>(command), nullptr,
                             kWorkerTimeout)) {
       MS_LOG(ERROR) << "Sending message to server " << server_rank << " failed.";
       return false;
@@ -173,7 +159,25 @@ uint64_t FLWorker::fl_iteration_num() const { return iteration_num_.load(); }
 
 void FLWorker::set_data_size(int data_size) { data_size_ = data_size; }
 
+void FLWorker::set_secret_pk(armour::PrivateKey *secret_pk) { secret_pk_ = secret_pk; }
+
+void FLWorker::set_pw_salt(const std::vector<uint8_t> pw_salt) { pw_salt_ = pw_salt; }
+
+void FLWorker::set_pw_iv(const std::vector<uint8_t> pw_iv) { pw_iv_ = pw_iv; }
+
+void FLWorker::set_public_keys_list(const std::vector<EncryptPublicKeys> public_keys_list) {
+  public_keys_list_ = public_keys_list;
+}
+
 int FLWorker::data_size() const { return data_size_; }
+
+armour::PrivateKey *FLWorker::secret_pk() const { return secret_pk_; }
+
+std::vector<uint8_t> FLWorker::pw_salt() const { return pw_salt_; }
+
+std::vector<uint8_t> FLWorker::pw_iv() const { return pw_iv_; }
+
+std::vector<EncryptPublicKeys> FLWorker::public_keys_list() const { return public_keys_list_; }
 
 std::string FLWorker::fl_name() const { return ps::kServerModeFL; }
 
@@ -197,9 +201,9 @@ void FLWorker::InitializeFollowerScaler() {
                                                            std::bind(&FLWorker::ProcessAfterScalingOut, this));
   worker_node_->RegisterFollowerScalerHandlerAfterScaleIn("WorkerPipeline",
                                                           std::bind(&FLWorker::ProcessAfterScalingIn, this));
-  worker_node_->RegisterCustomEventCallback(static_cast<uint32_t>(ps::CustomEvent::kIterationRunning),
+  worker_node_->RegisterCustomEventCallback(static_cast<uint32_t>(ps::UserDefineEvent::kIterationRunning),
                                             std::bind(&FLWorker::HandleIterationRunningEvent, this));
-  worker_node_->RegisterCustomEventCallback(static_cast<uint32_t>(ps::CustomEvent::kIterationCompleted),
+  worker_node_->RegisterCustomEventCallback(static_cast<uint32_t>(ps::UserDefineEvent::kIterationCompleted),
                                             std::bind(&FLWorker::HandleIterationCompletedEvent, this));
 }
 
@@ -239,8 +243,8 @@ void FLWorker::ProcessBeforeScalingIn() {
 void FLWorker::ProcessAfterScalingOut() {
   MS_ERROR_IF_NULL_WO_RET_VAL(worker_node_);
   MS_LOG(INFO) << "Cluster scaling out completed. Reinitialize for worker.";
-  server_num_ = IntToUint(worker_node_->server_num());
-  worker_num_ = IntToUint(worker_node_->worker_num());
+  server_num_ = worker_node_->server_num();
+  worker_num_ = worker_node_->worker_num();
   MS_LOG(INFO) << "After scheduler scaling out, worker number is " << worker_num_ << ", server number is "
                << server_num_ << ". Exit safemode.";
   std::this_thread::sleep_for(std::chrono::milliseconds(kWorkerSleepTimeForNetworking));
@@ -250,8 +254,8 @@ void FLWorker::ProcessAfterScalingOut() {
 void FLWorker::ProcessAfterScalingIn() {
   MS_ERROR_IF_NULL_WO_RET_VAL(worker_node_);
   MS_LOG(INFO) << "Cluster scaling in completed. Reinitialize for worker.";
-  server_num_ = IntToUint(worker_node_->server_num());
-  worker_num_ = IntToUint(worker_node_->worker_num());
+  server_num_ = worker_node_->server_num();
+  worker_num_ = worker_node_->worker_num();
   MS_LOG(INFO) << "After scheduler scaling in, worker number is " << worker_num_ << ", server number is " << server_num_
                << ". Exit safemode.";
   std::this_thread::sleep_for(std::chrono::milliseconds(kWorkerSleepTimeForNetworking));

@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -19,6 +19,7 @@
 #include <cublas_v2.h>
 #include <cuda_runtime_api.h>
 #include <vector>
+#include <string>
 #include <type_traits>
 #include "backend/kernel_compiler/gpu/gpu_kernel.h"
 #include "backend/kernel_compiler/gpu/gpu_kernel_factory.h"
@@ -27,20 +28,19 @@
 namespace mindspore {
 namespace kernel {
 template <typename T>
-class MatrixInverseGpuKernel : public GpuKernel {
+class MatrixInverseGpuKernelMod : public NativeGpuKernelMod {
  public:
-  MatrixInverseGpuKernel()
+  MatrixInverseGpuKernelMod()
       : input_size_(0), adjoint_(false), is_null_input_(false), handle_(nullptr), batch_size_(1), size_(1) {}
-  ~MatrixInverseGpuKernel() override = default;
-  const std::vector<size_t> &GetInputSizeList() const override { return input_size_list_; }
-  const std::vector<size_t> &GetOutputSizeList() const override { return output_size_list_; }
-  const std::vector<size_t> &GetWorkspaceSizeList() const override { return workspace_size_list_; }
+  ~MatrixInverseGpuKernelMod() override = default;
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs, void *stream_ptr) override {
     if (is_null_input_) {
       return true;
     }
+    CHECK_CUBLAS_RET_WITH_ERROR(cublasSetStream(handle_, reinterpret_cast<cudaStream_t>(stream_ptr)),
+                                "cublasSetStream failed");
     T *input_addr = GetDeviceAddress<T>(inputs, 0);
     T *output_addr = GetDeviceAddress<T>(outputs, 0);
     auto compute_input_addr = GetDeviceAddress<T>(workspace, 0);
@@ -88,28 +88,30 @@ class MatrixInverseGpuKernel : public GpuKernel {
                             reinterpret_cast<double **>(inv_batch_addr), len, info_addr, batchsize),
         "cublas trsm batched Fail");
     } else {
-      MS_LOG(EXCEPTION) << "The data type entered must be float or double.";
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the data type entered must be float or double.";
     }
 
     return true;
   }
 
   bool Init(const CNodePtr &kernel_node) override {
+    kernel_name_ = AnfAlgo::GetCNodeName(kernel_node);
     kernel_node_ = kernel_node;
     handle_ = device::gpu::GPUDeviceManager::GetInstance().GetCublasHandle();
     auto input_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
-    is_null_input_ = CHECK_NULL_INPUT(input_shape);
+    is_null_input_ = CHECK_SHAPE_NULL(input_shape, kernel_name_, "input");
     if (is_null_input_) {
-      MS_LOG(WARNING) << "For 'MatrixInverseGpuKernel', input is null";
       InitSizeLists();
       return true;
     }
     if (input_shape.size() < 2) {
-      MS_LOG(EXCEPTION) << "The dim entered needs to be greater than 2, but " << input_shape.size() << " was taken";
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the dimension of input cannot be less than 2, but got "
+                        << input_shape.size();
     }
     size_t last_index = input_shape.size() - 1;
     if (input_shape[last_index] != input_shape[last_index - 1]) {
-      MS_LOG(EXCEPTION) << "The last two dimensions of the input matrix should be equal!";
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the last two dimensions of the input matrix should be equal, "
+                        << "but got one: " << input_shape[last_index] << ", another: " << input_shape[last_index - 1];
     }
     size_ = input_shape[last_index];
     for (size_t i = 0; i < last_index - 1; i++) {
@@ -143,9 +145,6 @@ class MatrixInverseGpuKernel : public GpuKernel {
   }
 
  private:
-  std::vector<size_t> input_size_list_;
-  std::vector<size_t> output_size_list_;
-  std::vector<size_t> workspace_size_list_;
   size_t input_size_;
   bool adjoint_;
   bool is_null_input_;

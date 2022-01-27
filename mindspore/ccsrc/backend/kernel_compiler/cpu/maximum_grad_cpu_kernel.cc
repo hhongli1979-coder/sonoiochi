@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -32,7 +32,7 @@ void CheckShape(std::vector<size_t> *shape) {
 }
 }  // namespace
 
-void MaximumGradCPUKernel::InitKernel(const CNodePtr &kernel_node) {
+void MaximumGradCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
   kernel_name_ = AnfAlgo::GetCNodeName(kernel_node);
   x_shape_ = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
@@ -46,9 +46,9 @@ void MaximumGradCPUKernel::InitKernel(const CNodePtr &kernel_node) {
   CheckShape(&dout_shape);
 }
 
-bool MaximumGradCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
-                                  const std::vector<kernel::AddressPtr> &,
-                                  const std::vector<kernel::AddressPtr> &outputs) {
+bool MaximumGradCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs,
+                                     const std::vector<kernel::AddressPtr> &,
+                                     const std::vector<kernel::AddressPtr> &outputs) {
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kMaximumGradInputsNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kMaximumGradOutputsNum, kernel_name_);
   if (dtype_ == kNumberTypeInt32) {
@@ -121,7 +121,8 @@ void GetShape(std::vector<size_t> *shape, const std::vector<size_t> &shape_, con
 }
 
 template <typename T>
-void MaximumGradCPUKernel::LaunchKernel(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &outputs) {
+void MaximumGradCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs,
+                                           const std::vector<AddressPtr> &outputs) {
   auto x_addr = reinterpret_cast<T *>(inputs[0]->addr);
   auto y_addr = reinterpret_cast<T *>(inputs[1]->addr);
   auto dout_addr = reinterpret_cast<T *>(inputs[2]->addr);
@@ -135,7 +136,8 @@ void MaximumGradCPUKernel::LaunchKernel(const std::vector<AddressPtr> &inputs, c
   auto res_dx = memset_s(dx_addr, x_tensor_size, 0, x_tensor_size);
   auto res_dy = memset_s(dy_addr, y_tensor_size, 0, y_tensor_size);
   if (res_dx != EOK || res_dy != EOK) {
-    MS_LOG(EXCEPTION) << "MaximumGradCPUKernel LaunchKernel task memset failed.";
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', memset failed. Error no of x: " << res_dx
+                      << " and y: " << res_dy;
   }
   std::vector<size_t> x_shape(dout_shape.size(), 1);
   std::vector<size_t> y_shape(dout_shape.size(), 1);

@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -17,6 +17,8 @@
 #include "backend/kernel_compiler/akg/cpu/akg_cpu_kernel_mod.h"
 
 #include <dlfcn.h>
+#include <omp.h>
+#include <thread>
 #include <algorithm>
 #include <memory>
 #include <utility>
@@ -28,24 +30,16 @@
 
 namespace mindspore {
 namespace kernel {
-namespace {
-using AkgParallelLambda = int (*)(int task_id, int num_task, void *cdata);
-int AkgLaunchFunc(AkgParallelLambda flambda, void *cdata, int num_task) {
-  size_t num_workers =
-    std::min(mindspore::common::ThreadPool::GetInstance().GetSyncRunThreadNum(), static_cast<size_t>(num_task));
-  std::vector<mindspore::common::Task> tasks;
-  size_t thread_index = 0;
-  while (thread_index < num_workers) {
-    auto block = [&, thread_index]() {
-      flambda(thread_index, num_workers, cdata);
-      return mindspore::common::SUCCESS;
-    };
-    tasks.emplace_back(block);
-    thread_index++;
+class AkgParallelLaunch {
+ public:
+  using AkgParallelLambda = int (*)(int task_id, int num_task, void *cdata);
+  static int AkgLaunchFunc(AkgParallelLambda flambda, void *cdata, int num_task) {
+    auto nthreads = omp_get_max_threads();
+#pragma omp parallel num_threads(nthreads)
+    { flambda(omp_get_thread_num(), nthreads, cdata); }
+    return 0;
   }
-  mindspore::common::ThreadPool::GetInstance().SyncRun(tasks);
-  return 0;
-}
+};
 
 struct AkgCallBack {
   void *parallel_launch_func;
@@ -53,16 +47,16 @@ struct AkgCallBack {
   void (*free_func)(void *);
 
   AkgCallBack() {
-    parallel_launch_func = reinterpret_cast<void *>(&AkgLaunchFunc);
+    parallel_launch_func = reinterpret_cast<void *>(&AkgParallelLaunch::AkgLaunchFunc);
     malloc_func = &malloc;
     free_func = &free;
   }
   ~AkgCallBack() = default;
 };
-}  // namespace
-CpuKernelManagerPtr CpuKernelMod::kernelmanager_ = std::make_shared<CpuKernelManager>();
 
-CpuKernelManager::~CpuKernelManager() {
+AkgCpuKernelManagerPtr AkgCpuKernelMod::kernel_manager_ = std::make_shared<AkgCpuKernelManager>();
+
+AkgCpuKernelManager::~AkgCpuKernelManager() {
   for (auto &cpu_func_pair : cpu_func_map_) {
     if (cpu_func_pair.second.second != nullptr) {
       (void)dlclose(cpu_func_pair.second.second);
@@ -70,7 +64,7 @@ CpuKernelManager::~CpuKernelManager() {
   }
 }
 
-void *CpuKernelManager::SearchFunc(const std::string &kernel_name) const {
+void *AkgCpuKernelManager::SearchFunc(const std::string &kernel_name) const {
   auto iter = cpu_func_map_.find(kernel_name);
   if (iter == cpu_func_map_.end()) {
     return nullptr;
@@ -79,12 +73,12 @@ void *CpuKernelManager::SearchFunc(const std::string &kernel_name) const {
   }
 }
 
-void *CpuKernelManager::SearchFuncWithSharedLock(const std::string &kernel_name) const {
+void *AkgCpuKernelManager::SearchFuncWithSharedLock(const std::string &kernel_name) const {
   std::shared_lock lock(mutex_);
   return SearchFunc(kernel_name);
 }
 
-void *CpuKernelManager::GetFunction(const std::string &kernel_name) {
+void *AkgCpuKernelManager::GetFunction(const std::string &kernel_name) {
   if (auto func = SearchFuncWithSharedLock(kernel_name); func != nullptr) {
     return func;
   }
@@ -105,7 +99,7 @@ void *CpuKernelManager::GetFunction(const std::string &kernel_name) {
   }
   KernelMeta *bin_map = KernelMeta::GetInstance();
   auto fn_so = bin_map->kernel_meta_path();
-  fn_so.append(fn + ".so");
+  (void)fn_so.append(fn + ".so");
   auto handle = dlopen(fn_so.c_str(), RTLD_LAZY | RTLD_LOCAL);
   if (handle == nullptr) {
     MS_LOG(ERROR) << "Load " << fn_so << " failed. kernel: " << kernel_name;
@@ -120,25 +114,27 @@ void *CpuKernelManager::GetFunction(const std::string &kernel_name) {
   return launch_func;
 }
 
-bool CpuKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
-                          const std::vector<AddressPtr> &outputs, void *stream_ptr) {
-  auto js = nlohmann::json::parse(kernel_pack_->GetJson()->contents,
-                                  kernel_pack_->GetJson()->contents + kernel_pack_->GetJson()->len);
-  std::string kernel_name = js["kernelName"];
-  auto launch_func = kernelmanager_->GetFunction(kernel_name);
-  if (launch_func == nullptr) {
-    MS_LOG(ERROR) << "GetFunction failed. kernel: " << kernel_name;
+AkgCpuKernelMod::AkgCpuKernelMod(const KernelPackPtr &kp) {
+  auto js = nlohmann::json::parse(kp->GetJson()->contents, kp->GetJson()->contents + kp->GetJson()->len);
+  kernel_name_ = js["kernelName"];
+  launch_func_ = kernel_manager_->GetFunction(kernel_name_);
+}
+
+bool AkgCpuKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
+                             const std::vector<AddressPtr> &outputs, void *stream_ptr) {
+  if (launch_func_ == nullptr) {
+    MS_LOG(ERROR) << "GetFunction failed. kernel: " << kernel_name_;
     return false;
   }
   std::vector<void *> runtimeargs;
   (void)std::transform(std::begin(inputs), std::end(inputs), std::back_inserter(runtimeargs),
-                       [](const AddressPtr &input) -> void * { return input->addr; });
+                       [](const AddressPtr &input) { return input->addr; });
   (void)std::transform(std::begin(outputs), std::end(outputs), std::back_inserter(runtimeargs),
-                       [](const AddressPtr &output) -> void * { return output->addr; });
-  AkgCallBack akg_callback;
-  runtimeargs.emplace_back(reinterpret_cast<void *>(&akg_callback));
+                       [](const AddressPtr &output) { return output->addr; });
+  static AkgCallBack akg_callback;
+  (void)runtimeargs.emplace_back(reinterpret_cast<void *>(&akg_callback));
   using AkgCpuKernelFunction = void (*)(void *);
-  reinterpret_cast<AkgCpuKernelFunction>(launch_func)(reinterpret_cast<void *>(runtimeargs.data()));
+  reinterpret_cast<AkgCpuKernelFunction>(launch_func_)(reinterpret_cast<void *>(runtimeargs.data()));
   return true;
 }
 }  // namespace kernel

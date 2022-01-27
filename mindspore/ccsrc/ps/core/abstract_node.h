@@ -44,13 +44,16 @@ class AbstractNode : public Node {
       : heart_beat_thread_(nullptr),
         client_to_scheduler_thread_(nullptr),
         client_to_scheduler_(nullptr),
+        client_to_server_(nullptr),
         server_(nullptr),
         server_thread_(nullptr),
-        worker_num_(-1),
-        server_num_(-1),
+        worker_num_(0),
+        server_num_(0),
+        is_connected_to_scheduler_(false),
         is_current_node_scale_in_(false),
         follower_scaler_(nullptr),
         node_recovery_(nullptr),
+        persistent_state_(PersistentState::NOT_ENABLE_PERSIST),
         scheduler_ip_(""),
         scheduler_port_(0) {}
   ~AbstractNode() override = default;
@@ -61,13 +64,11 @@ class AbstractNode : public Node {
                                               const std::shared_ptr<MessageMeta> &meta, const Protos &protos,
                                               const void *data, size_t size);
 
-  using DataPtr = std::shared_ptr<unsigned char[]>;
   using VectorPtr = std::shared_ptr<std::vector<unsigned char>>;
-  using RequestHandler =
-    std::function<void(const std::shared_ptr<TcpConnection> &conn, const std::shared_ptr<MessageMeta> &meta,
-                       const DataPtr &data, size_t size)>;
+  using RequestHandler = std::function<void(const std::shared_ptr<TcpConnection> &conn,
+                                            const std::shared_ptr<MessageMeta> &meta, const void *data, size_t size)>;
 
-  bool Broadcast(const NodeRole &node_role, const DataPtr &message, size_t size, int command,
+  bool Broadcast(const NodeRole &node_role, const std::string &message, int command,
                  const uint32_t &timeout = kCommTimeoutInSeconds);
 
   // When the business layer finish scale out, it should call this function
@@ -89,15 +90,13 @@ class AbstractNode : public Node {
   // Set the callback corresponding to the custom event.
   void RegisterCustomEventCallback(const uint32_t &event, const EventCallback &event_cb);
 
-  bool Send(const NodeRole &node_role, const uint32_t &rank_id, const DataPtr &data, size_t len, int command,
-            const uint32_t &timeout = kTimeoutInSeconds);
-  bool Send(const NodeRole &node_role, const std::vector<uint32_t> &rank_ids, const std::vector<DataPtr> &data,
-            const std::vector<size_t> &lens, int command, const uint32_t &timeout = kTimeoutInSeconds);
-  bool Send(const NodeRole &node_role, const uint32_t &rank_id, const DataPtr &message, size_t len, int command,
-            VectorPtr *output, const uint32_t &timeout = kTimeoutInSeconds);
-  bool Send(const NodeRole &node_role, const std::vector<uint32_t> &rank_ids, const std::vector<DataPtr> &data,
-            const std::vector<size_t> &data_lens, int command, std::vector<VectorPtr> *output,
-            const uint32_t &timeout = kTimeoutInSeconds);
+  bool Send(const NodeRole &node_role, const uint32_t &rank_id, const void *message, size_t len, int command,
+            VectorPtr *output = nullptr, const uint32_t &timeout = kCommTimeoutInSeconds);
+
+  bool Send(const NodeRole &node_role, const uint32_t &rank_id, const std::string &msg, int command,
+            VectorPtr *output = nullptr, const uint32_t &timeout = kCommTimeoutInSeconds);
+  bool Send(const NodeRole &node_role, const std::vector<uint32_t> &rank_ids, const std::vector<std::string> &msgs,
+            int command, std::vector<VectorPtr> *output = nullptr, const uint32_t &timeout = kCommTimeoutInSeconds);
 
   uint64_t CollectiveSendAsync(const NodeRole &node_role, const uint32_t &rank_id, const void *data, size_t size);
   std::pair<uint32_t, uint64_t> CollectiveReceiveAsync(const NodeRole &node_role, const uint32_t &rank_id,
@@ -115,11 +114,14 @@ class AbstractNode : public Node {
   void RegisterFollowerScalerHandlerAfterScaleOut(const std::string &module, const HandlerAfterScaleOut &handler);
   void RegisterFollowerScalerHandlerAfterScaleIn(const std::string &module, const HandlerAfterScaleIn &handler);
 
-  int32_t worker_num() const;
-  int32_t server_num() const;
+  PersistentState persistent_state() const;
+  void set_persistent_state(PersistentState persistent_state);
 
-  void set_worker_num(const int32_t &worker_num);
-  void set_server_num(const int32_t &server_num);
+  uint32_t worker_num() const;
+  uint32_t server_num() const;
+
+  void set_worker_num(const uint32_t &worker_num);
+  void set_server_num(const uint32_t &server_num);
 
   std::string scheduler_ip() const;
   void set_scheduler_ip(const std::string &scheduler_ip);
@@ -140,7 +142,7 @@ class AbstractNode : public Node {
                                                        const std::shared_ptr<TaskExecutor> &task_executor);
 
  protected:
-  void Register(const std::shared_ptr<TcpClient> &client);
+  virtual void Register(const std::shared_ptr<TcpClient> &client);
   bool Heartbeat(const std::shared_ptr<TcpClient> &client);
   void FetchServers(const std::shared_ptr<TcpClient> &client);
 
@@ -166,6 +168,10 @@ class AbstractNode : public Node {
   void ProcessScaleInDone(const std::shared_ptr<TcpConnection> &conn, const std::shared_ptr<MessageMeta> &meta,
                           const Protos &protos, const void *data, size_t size);
 
+  // The worker/server processes the scheduler recovery message from scheduelr
+  void ProcessSchedulerRecovery(const std::shared_ptr<TcpConnection> &conn, const std::shared_ptr<MessageMeta> &meta,
+                                const Protos &, const void *data, size_t size);
+
   // The worker/server processes the SEND_EVENT message from scheduelr
   void ProcessEvent(const std::shared_ptr<TcpConnection> &conn, const std::shared_ptr<MessageMeta> &meta,
                     const Protos &protos, const void *data, size_t size);
@@ -176,6 +182,7 @@ class AbstractNode : public Node {
   bool Disconnect(const std::shared_ptr<TcpClient> &client, const uint32_t &timeout);
   bool WaitForDisconnect(const uint32_t &timeout);
   bool InitClientToScheduler();
+  void InitClientToServer();
   const std::shared_ptr<TcpClient> &GetOrCreateTcpClient(const uint32_t &rank_id,
                                                          const NodeRole &role = NodeRole::SERVER);
   bool SendMessageSync(const std::shared_ptr<TcpClient> &client, const CommMessage &message,
@@ -212,10 +219,18 @@ class AbstractNode : public Node {
 
   void CreateTcpServer();
 
+  void UpdateClusterState(const ClusterState &state);
+
+  void PersistMetaData();
+
+  void ProcessPrepareBuildingNetwork(const std::shared_ptr<TcpConnection> &conn,
+                                     const std::shared_ptr<MessageMeta> &meta, const Protos &protos, const void *data,
+                                     size_t size);
+
   std::unique_ptr<std::thread> heart_beat_thread_;
   std::unique_ptr<std::thread> client_to_scheduler_thread_;
   std::shared_ptr<TcpClient> client_to_scheduler_;
-
+  std::shared_ptr<TcpClient> client_to_server_;
   // the key is: <node_role,rank_id>, the value is: <ip, port>
   std::map<std::pair<NodeRole, uint32_t>, std::pair<std::string, uint16_t>> nodes_address_;
   // the map's key is: rank_id
@@ -241,9 +256,9 @@ class AbstractNode : public Node {
   std::shared_ptr<TcpServer> server_;
   std::unique_ptr<std::thread> server_thread_;
 
-  int32_t worker_num_;
-  int32_t server_num_;
-
+  uint32_t worker_num_;
+  uint32_t server_num_;
+  std::atomic<bool> is_connected_to_scheduler_;
   // Identify whether the current node is a scale in node.
   std::atomic<bool> is_current_node_scale_in_;
 
@@ -263,6 +278,10 @@ class AbstractNode : public Node {
   // Recovery for worker/server node.
   std::unique_ptr<RecoveryBase> node_recovery_;
 
+  // The state of the persistent storage, such as ready to be persisted, in the process of being persisted, has
+  // completed the persistence, etc.
+  std::atomic<PersistentState> persistent_state_;
+
   // The ip of scheduler.
   std::string scheduler_ip_;
   // The port of scheduler.
@@ -274,6 +293,7 @@ class AbstractNode : public Node {
 
   std::unordered_map<std::string, std::shared_ptr<CommunicatorBase>> communicators_;
   std::mutex communicator_mutex_;
+  std::mutex cluster_state_mutex_;
 };
 }  // namespace core
 }  // namespace ps

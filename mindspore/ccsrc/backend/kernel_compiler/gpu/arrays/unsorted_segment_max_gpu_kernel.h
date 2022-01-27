@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -26,14 +26,10 @@
 namespace mindspore {
 namespace kernel {
 template <typename T, typename S>
-class UnsortedSegmentMaxGpuKernel : public GpuKernel {
+class UnsortedSegmentMaxGpuKernelMod : public NativeGpuKernelMod {
  public:
-  UnsortedSegmentMaxGpuKernel() { ResetResource(); }
-  ~UnsortedSegmentMaxGpuKernel() override = default;
-
-  const std::vector<size_t> &GetInputSizeList() const override { return input_size_list_; }
-  const std::vector<size_t> &GetOutputSizeList() const override { return output_size_list_; }
-  const std::vector<size_t> &GetWorkspaceSizeList() const override { return workspace_size_list_; }
+  UnsortedSegmentMaxGpuKernelMod() { ResetResource(); }
+  ~UnsortedSegmentMaxGpuKernelMod() override = default;
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
               const std::vector<AddressPtr> &outputs, void *stream_ptr) override {
@@ -54,14 +50,15 @@ class UnsortedSegmentMaxGpuKernel : public GpuKernel {
   }
 
   bool Init(const CNodePtr &kernel_node) override {
+    auto kernel_name = AnfAlgo::GetCNodeName(kernel_node);
     kernel_node_ = kernel_node;
     auto input_shapes = AnfAlgo::GetInputRealDeviceShapeIfExist(kernel_node, 0);
     auto segment_ids_shapes = AnfAlgo::GetInputRealDeviceShapeIfExist(kernel_node, 1);
     auto output_shapes = AnfAlgo::GetOutputRealDeviceShapeIfExist(kernel_node, 0);
-    is_null_input_ =
-      CHECK_NULL_INPUT(input_shapes) || CHECK_NULL_INPUT(segment_ids_shapes) || CHECK_NULL_INPUT(output_shapes);
+    is_null_input_ = CHECK_SHAPE_NULL(input_shapes, kernel_name, "input") ||
+                     CHECK_SHAPE_NULL(segment_ids_shapes, kernel_name, "segment_ids") ||
+                     CHECK_SHAPE_NULL(output_shapes, kernel_name, "output");
     if (is_null_input_) {
-      MS_LOG(WARNING) << "For 'UnsortedSegmentMaxGpuKernel', input or output is null";
       InitSizeLists();
       return true;
     }
@@ -73,9 +70,8 @@ class UnsortedSegmentMaxGpuKernel : public GpuKernel {
       MS_LOG(INFO) << "UnsortedSegmentMax Kernel Input count is 2";
     }
     if (output_shapes.size() < 1) {
-      MS_LOG(EXCEPTION)
-        << "For UnsortedSegmentMax, output shape incorrect rank. Expect Rank at least rank 1, got Rank: "
-        << output_shapes.size() << ".";
+      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the dimension of output cannot be less than 1, but got "
+                        << output_shapes.size();
     }
     num_segments_ = output_shapes[0];
     input_size_ = 1;
@@ -131,10 +127,6 @@ class UnsortedSegmentMaxGpuKernel : public GpuKernel {
   size_t segment_ids_size_;
   size_t output_size_;
   bool is_null_input_;
-
-  std::vector<size_t> input_size_list_;
-  std::vector<size_t> output_size_list_;
-  std::vector<size_t> workspace_size_list_;
 };
 }  // namespace kernel
 }  // namespace mindspore

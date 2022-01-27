@@ -106,7 +106,7 @@ union PrimitiveType {
     LshProjection,
     LSTM,
     L2NormalizeFusion,
-    MatMul,
+    MatMulFusion,
     Maximum,
     MaximumGrad,
     MaxPoolFusion,
@@ -218,6 +218,9 @@ union PrimitiveType {
     TensorArrayRead,
     TensorArrayWrite,
     Affine,
+    AllGather,
+    ReduceScatter,
+    DynamicQuant,
 }
 
 table Abs {
@@ -681,9 +684,10 @@ table L2NormalizeFusion {
     activation_type: ActivationType = 0;
 }
 
-table MatMul {
+table MatMulFusion {
     transpose_a: bool = false;
     transpose_b: bool = false;
+    activation_type: ActivationType = 0;
 }
 
 table Maximum {
@@ -1116,6 +1120,7 @@ table LogSoftmax {
 }
 
 table Call {
+    is_tail_call: bool = true;
 }
 
 table CumSum {
@@ -1200,4 +1205,20 @@ table Affine {
 }
 
 table ScatterNdUpdate {
+}
+
+table AllGather {
+    group: string;
+    rank_size: int;
+}
+
+table ReduceScatter {
+    group: string;
+    mode: ReduceMode;
+    rank_size: int;
+}
+
+table DynamicQuant {
+    symmetric: bool = false;
+    dst_type: long = 32;
 }

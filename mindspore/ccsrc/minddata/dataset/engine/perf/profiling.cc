@@ -25,10 +25,8 @@
 #include "minddata/dataset/core/global_context.h"
 #endif
 #include "minddata/dataset/engine/perf/monitor.h"
-#include "minddata/dataset/engine/perf/device_queue_tracing.h"
 #include "minddata/dataset/engine/perf/connector_size.h"
 #include "minddata/dataset/engine/perf/cpu_sampler.h"
-#include "minddata/dataset/engine/perf/dataset_iterator_tracing.h"
 #include "minddata/dataset/engine/execution_tree.h"
 #include "minddata/dataset/engine/tree_adapter.h"
 #include "minddata/dataset/util/log_adapter.h"
@@ -36,16 +34,39 @@
 namespace mindspore {
 namespace dataset {
 
-Status Tracing::SaveToFile() {
+constexpr int32_t PUSH_TIME_OFFSET = 0;
+constexpr int32_t BATCH_TIME_OFFSET = 1;
+constexpr int32_t PIPELINE_TIME_OFFSET = 2;
+constexpr int32_t CONNECTOR_DEPTH_OFFSET = 3;
+
+Status Profiling::Start() {
+  CHECK_FAIL_RETURN_UNEXPECTED(active_ == false, "Profiling node is already active.");
+  active_ = true;
+  return Status::OK();
+}
+
+Status Profiling::Stop() {
+  CHECK_FAIL_RETURN_UNEXPECTED(active_ == true, "Profiling node is already deactivated.");
+  active_ = false;
+  return Status::OK();
+}
+
+Status Tracing::SaveToFile(const std::string &dir_path, const std::string &rank_id) {
   if (value_.empty()) {
     return Status::OK();
   }
 
-  std::ofstream handle(file_path_, std::ios::trunc);
+  Path path = GetFileName(dir_path, rank_id);
+  // Remove the file if it exists (from prior profiling usage)
+  RETURN_IF_NOT_OK(path.Remove());
+  std::string file_path = path.ToString();
+
+  MS_LOG(INFO) << "Start to save profiling data for a tracing node.";
+  std::ofstream handle(file_path, std::ios::trunc);
   if (!handle.is_open()) {
     RETURN_STATUS_UNEXPECTED("Profiling file can not be opened.");
   }
-  for (auto value : value_) {
+  for (const auto &value : value_) {
     handle << value << "\n";
   }
   handle.close();
@@ -53,13 +74,15 @@ Status Tracing::SaveToFile() {
   return Status::OK();
 }
 
-Status Tracing::ChangeFileMode() {
+Status Tracing::ChangeFileMode(const std::string &dir_path, const std::string &rank_id) {
   if (value_.empty()) {
     return Status::OK();
   }
 
-  if (chmod(common::SafeCStr(file_path_), S_IRUSR | S_IWUSR) == -1) {
-    std::string err_str = "Change file mode failed," + file_path_;
+  Path path = GetFileName(dir_path, rank_id);
+  std::string file_path = path.ToString();
+  if (chmod(common::SafeCStr(file_path), S_IRUSR | S_IWUSR) == -1) {
+    std::string err_str = "Change file mode failed," + file_path;
     return Status(StatusCode::kMDUnexpectedError, err_str);
   }
   return Status::OK();
@@ -78,12 +101,16 @@ void Tracing::Record(const int32_t type, const int32_t extra_info, const int32_t
   // Examples:
   // 0 0 20 10 xxx- The 20th batch took 10ms to get data from pipeline.
   // 1 64 20 5 xxx- Connector size is 5 when get the 20th batch.Connector capacity is 64.
+  if (!active_) {
+    return;
+  }
   TracingRecord record = {type, extra_info, batch_num, value, time_stamp};
   std::lock_guard<std::mutex> guard(lock_);
   (void)records_.emplace_back(record);
   (void)value_.emplace_back(record.ToString());
   // save timestamp per batch
-  if (records_.size() % records_per_step_ == 0) {
+  const constexpr int32_t RECORDS_PER_STEP = 4;
+  if (records_.size() % RECORDS_PER_STEP == 0) {
     (void)ts_.emplace_back(time_stamp);
   }
 }
@@ -127,9 +154,10 @@ Status Tracing::StepIntervalForTimeRange(uint64_t start_ts, uint64_t end_ts, int
 }
 
 Status Tracing::GetRecordEntryFieldValue(int32_t start_step, int32_t end_step, int32_t record_offset,
-                                         const std::string field, std::vector<int32_t> *result) {
+                                         const std::string &field, std::vector<int32_t> *result) {
   std::lock_guard<std::mutex> guard(lock_);
-  auto total_steps = records_.size() / records_per_step_;
+  const constexpr int32_t RECORDS_PER_STEP = 4;
+  auto total_steps = records_.size() / RECORDS_PER_STEP;
   MS_LOG(DEBUG) << "start_step: " << start_step << " end_step: " << end_step;
   CHECK_FAIL_RETURN_UNEXPECTED(start_step <= total_steps,
                                "Expected start_step <= total_steps. Got start_step: " + std::to_string(start_step) +
@@ -142,7 +170,7 @@ Status Tracing::GetRecordEntryFieldValue(int32_t start_step, int32_t end_step, i
                                  " end_step: " + std::to_string(end_step));
 
   for (auto step_num = start_step; step_num <= end_step; step_num++) {
-    auto idx = (step_num - 1) * records_per_step_ + record_offset;
+    auto idx = (step_num - 1) * RECORDS_PER_STEP + record_offset;
     if (field == "value") {
       (void)result->emplace_back(records_[idx].value);
     } else if (field == "extra_info") {
@@ -155,92 +183,78 @@ Status Tracing::GetRecordEntryFieldValue(int32_t start_step, int32_t end_step, i
   return Status::OK();
 }
 
-Tracing::Tracing(int32_t records_per_step) : records_per_step_(records_per_step) {}
+Status Tracing::GetPipelineTime(int32_t start_step, int32_t end_step, std::vector<int32_t> *result) {
+  return GetRecordEntryFieldValue(start_step, end_step, PIPELINE_TIME_OFFSET, "value", result);
+}
 
-Status Sampling::ReadJson(nlohmann::json *output) {
-  RETURN_UNEXPECTED_IF_NULL(output);
-  Path path = Path(file_path_);
-  if (path.Exists()) {
-    MS_LOG(DEBUG) << file_path_ << " exists";
-    try {
-      std::ifstream file(file_path_);
-      file >> (*output);
-    } catch (const std::exception &err) {
-      RETURN_STATUS_UNEXPECTED("Invalid file, failed to open json file: " + file_path_ +
-                               ", please delete it and try again!");
-    }
-  } else {
-    (*output)["sampling_interval"] = GlobalContext::config_manager()->monitor_sampling_interval();
-  }
+Status Tracing::GetPushTime(int32_t start_step, int32_t end_step, std::vector<int32_t> *result) {
+  return GetRecordEntryFieldValue(start_step, end_step, PUSH_TIME_OFFSET, "value", result);
+}
+
+Status Tracing::GetBatchTime(int32_t start_step, int32_t end_step, std::vector<int32_t> *result) {
+  return GetRecordEntryFieldValue(start_step, end_step, BATCH_TIME_OFFSET, "value", result);
+}
+
+Status Tracing::GetConnectorSize(int32_t start_step, int32_t end_step, std::vector<int32_t> *result) {
+  return GetRecordEntryFieldValue(start_step, end_step, CONNECTOR_DEPTH_OFFSET, "value", result);
+}
+
+Status Tracing::GetConnectorCapacity(int32_t start_step, int32_t end_step, std::vector<int32_t> *result) {
+  return GetRecordEntryFieldValue(start_step, end_step, CONNECTOR_DEPTH_OFFSET, "extra_info", result);
+}
+
+Status Tracing::GetEmptyQueueFrequency(int32_t start_step, int32_t end_step, float_t *empty_queue_freq) {
+  std::vector<int32_t> sizes;
+  RETURN_IF_NOT_OK(GetConnectorSize(start_step, end_step, &sizes));
+  int32_t total = end_step - start_step + 1;
+  CHECK_FAIL_RETURN_UNEXPECTED(total > 0, "Start step is greater than end step.");
+  uint32_t count = std::count(sizes.begin(), sizes.end(), 0);
+  *empty_queue_freq = static_cast<float_t>(count) / static_cast<float_t>(total);
   return Status::OK();
 }
 
-// Constructor
-ProfilingManager::ProfilingManager() : enabled_(true) {}
+Status Tracing::Init() {
+  (void)ts_.emplace_back(0);
+  return Status::OK();
+}
 
-bool ProfilingManager::IsProfilingEnable() const { return common::GetEnv("PROFILING_MODE") == "true" && enabled_; }
+size_t Tracing::GetNumberSteps() { return ts_.size(); }
+
+void Tracing::Clear() {
+  value_.clear();
+  records_.clear();
+  ts_.clear();
+}
+
+// Constructor
+ProfilingManager::ProfilingManager()
+    : profiling_state_(ProfilingState::kProfilingStateUnBegun), tree_(nullptr), autotuning_(false), profiling_(false) {}
+
+bool ProfilingManager::IsProfilingEnable(const ExecutionTree *tree) const {
+  auto external_state = GetProfilerTreeState(tree);
+  return (external_state == kEnabledTreeNotRegistered || external_state == kEnabledTreeRegistered);
+}
 
 Status ProfilingManager::RegisterTree(TreeAdapter *tree_adapter) {
-  Reset();
-  if (IsProfilingEnable()) {
-    tree_ = tree_adapter->tree_.get();
-
-    perf_monitor_ = std::make_unique<Monitor>(this);
-
-    // Register nodes based on config
-    std::string dir = common::GetEnv("MINDDATA_PROFILING_DIR");
-    CHECK_FAIL_RETURN_UNEXPECTED(!dir.empty(), "Invalid parameter, Profiling directory is not set.");
-    CHECK_FAIL_RETURN_UNEXPECTED(dir.size() < PATH_MAX, "Invalid file, Profiling directory is invalid.");
-
-    char real_path[PATH_MAX] = {0};
-#if defined(_WIN32) || defined(_WIN64)
-    if (_fullpath(real_path, common::SafeCStr(dir), PATH_MAX) == nullptr) {
-      RETURN_STATUS_UNEXPECTED("Profiling dir is invalid.");
-    }
-#else
-    if (realpath(common::SafeCStr(dir), real_path) == nullptr) {
-      RETURN_STATUS_UNEXPECTED("Invalid file, can not get realpath of Profiling directory.");
-    }
-#endif
-    dir_path_ = real_path;
-
-#ifdef ENABLE_GPUQUE
-    std::shared_ptr<ConfigManager> cfg = GlobalContext::config_manager();
-    int32_t rank_id = cfg->rank_id();
-    // If DEVICE_ID is not set, default value is 0
-    if (rank_id < 0) {
-      device_id_ = common::GetEnv("DEVICE_ID");
-    } else {
-      device_id_ = std::to_string(rank_id);
-    }
-#else
-    device_id_ = common::GetEnv("RANK_ID");
-#endif
-    // If RANK_ID is not set, default value is 0
-    if (device_id_.empty()) {
-      device_id_ = "0";
-    }
-    // Register all profiling node.
-    // device_queue node is used for graph mode
-    std::shared_ptr<Tracing> device_queue_tracing = std::make_shared<DeviceQueueTracing>();
-    RETURN_IF_NOT_OK(RegisterTracingNode(device_queue_tracing));
-
-    // dataset_iterator node is used for graph mode
-    std::shared_ptr<Tracing> dataset_iterator_tracing = std::make_shared<DatasetIteratorTracing>();
-    RETURN_IF_NOT_OK(RegisterTracingNode(dataset_iterator_tracing));
-
-    std::shared_ptr<Sampling> connector_size_sampling = std::make_shared<ConnectorSize>(tree_);
-    RETURN_IF_NOT_OK(RegisterSamplingNode(connector_size_sampling));
+  CHECK_FAIL_RETURN_UNEXPECTED(tree_ == nullptr, "Another tree is already registered.");
+  CHECK_FAIL_RETURN_UNEXPECTED((autotuning_ || profiling_) == true,
+                               "MD Profiler is disabled. Cannot register the tree.");
+  tree_ = tree_adapter->tree_.get();
+  MS_LOG(INFO) << "Registering tree: " + tree_->GetUniqueId();
+  perf_monitor_ = std::make_unique<Monitor>(this);
+  // Register all sampling nodes here.
+  // Tracing node registration is the responsibility of the Consumer
+  std::shared_ptr<Sampling> connector_size_sampling = std::make_shared<ConnectorSize>(tree_);
+  RETURN_IF_NOT_OK(RegisterSamplingNode(connector_size_sampling));
 
 #ifndef ENABLE_ANDROID
-    std::shared_ptr<Sampling> cpu_sampler = std::make_shared<CpuSampler>(tree_);
-    RETURN_IF_NOT_OK(RegisterSamplingNode(cpu_sampler));
+  std::shared_ptr<Sampling> cpu_sampler = std::make_shared<CpuSampler>(tree_);
+  RETURN_IF_NOT_OK(RegisterSamplingNode(cpu_sampler));
 #endif
-    // can insert a correct timestamp so that we can ignore the samples that were taken
-    // during start up of the pipeline.
-    (void)epoch_end_ts_.emplace_back(0);
-    (void)epoch_end_step_.emplace_back(0);
-  }
+  // can insert a correct timestamp so that we can ignore the samples that were taken
+  // during start up of the pipeline.
+  (void)epoch_end_ts_.emplace_back(0);
+  (void)epoch_end_step_.emplace_back(0);
   return Status::OK();
 }
 
@@ -251,15 +265,20 @@ Status ProfilingManager::LaunchMonitor() {
 }
 
 // Profiling node registration
-Status ProfilingManager::RegisterTracingNode(std::shared_ptr<Tracing> node) {
+Status ProfilingManager::RegisterTracingNode(const std::shared_ptr<Tracing> &node) {
   // Check if node with the same name has already been registered.
   auto exist = tracing_nodes_.find(node->Name());
   if (exist != tracing_nodes_.end()) {
     return Status(StatusCode::kMDProfilingError, "Profiling node already exist: " + node->Name());
   }
   // Register the node with its name as key.
-  RETURN_IF_NOT_OK(node->Init(dir_path_, device_id_));
+  RETURN_IF_NOT_OK(node->Init());
   tracing_nodes_[node->Name()] = node;
+
+  // the user may have already started profiling.
+  if (profiling_state_ == ProfilingState::kProfilingStateRunning) {
+    RETURN_IF_NOT_OK(node->Start());
+  }
   return Status::OK();
 }
 
@@ -276,15 +295,20 @@ Status ProfilingManager::GetTracingNode(const std::string &name, std::shared_ptr
 }
 
 // Profiling node registration
-Status ProfilingManager::RegisterSamplingNode(std::shared_ptr<Sampling> node) {
+Status ProfilingManager::RegisterSamplingNode(const std::shared_ptr<Sampling> &node) {
   // Check if node with the same name has already been registered.
   auto exist = sampling_nodes_.find(node->Name());
   if (exist != sampling_nodes_.end()) {
     return Status(StatusCode::kMDProfilingError, "Profiling node already exist: " + node->Name());
   }
   // Register the node with its name as key.
-  RETURN_IF_NOT_OK(node->Init(dir_path_, device_id_));
+  RETURN_IF_NOT_OK(node->Init());
   sampling_nodes_[node->Name()] = node;
+
+  // the user may have already started profiling.
+  if (profiling_state_ == ProfilingState::kProfilingStateRunning) {
+    RETURN_IF_NOT_OK(node->Start());
+  }
   return Status::OK();
 }
 
@@ -300,42 +324,25 @@ Status ProfilingManager::GetSamplingNode(const std::string &name, std::shared_pt
   return Status::OK();
 }
 
-Status ProfilingManager::SaveProfilingData() {
-  if (!IsProfilingEnable()) {
-    return Status::OK();
-  }
+Status ProfilingManager::SaveProfilingData(const std::string &dir_path, const std::string &rank_id) {
   MS_LOG(INFO) << "Start to save profiling data.";
-  for (auto node : tracing_nodes_) {
-    RETURN_IF_NOT_OK(node.second->SaveToFile());
+  for (const auto &node : tracing_nodes_) {
+    RETURN_IF_NOT_OK(node.second->SaveToFile(dir_path, rank_id));
   }
-  for (auto node : sampling_nodes_) {
-    RETURN_IF_NOT_OK(node.second->SaveToFile());
+  for (const auto &node : sampling_nodes_) {
+    RETURN_IF_NOT_OK(node.second->SaveToFile(dir_path, rank_id));
   }
   MS_LOG(INFO) << "Save profiling data end.";
   return Status::OK();
 }
 
-Status ProfilingManager::Analyze() {
-  if (!IsProfilingEnable()) {
-    return Status::OK();
-  }
-  MS_LOG(INFO) << "Start to analyze profiling data.";
-  for (auto node : sampling_nodes_) {
-    RETURN_IF_NOT_OK(node.second->Analyze());
-  }
-  return Status::OK();
-}
-
-Status ProfilingManager::ChangeFileMode() {
-  if (!IsProfilingEnable()) {
-    return Status::OK();
-  }
+Status ProfilingManager::ChangeFileMode(const std::string &dir_path, const std::string &rank_id) {
   MS_LOG(INFO) << "Start to change file mode.";
-  for (auto node : tracing_nodes_) {
-    RETURN_IF_NOT_OK(node.second->ChangeFileMode());
+  for (const auto &node : tracing_nodes_) {
+    RETURN_IF_NOT_OK(node.second->ChangeFileMode(dir_path, rank_id));
   }
-  for (auto node : sampling_nodes_) {
-    RETURN_IF_NOT_OK(node.second->ChangeFileMode());
+  for (const auto &node : sampling_nodes_) {
+    RETURN_IF_NOT_OK(node.second->ChangeFileMode(dir_path, rank_id));
   }
   MS_LOG(INFO) << "Change file mode end.";
   return Status::OK();
@@ -343,13 +350,13 @@ Status ProfilingManager::ChangeFileMode() {
 
 #ifndef ENABLE_ANDROID
 Status ProfilingManager::GetUserCpuUtilByEpoch(int32_t epoch_num, std::vector<uint8_t> *result) {
-  uint64_t start_ts, end_ts;
+  uint64_t start_ts = 0, end_ts = 0;
   RETURN_IF_NOT_OK(EpochToTimeInterval(epoch_num, &start_ts, &end_ts));
   return GetUserCpuUtilByTime(start_ts, end_ts, result);
 }
 
 Status ProfilingManager::GetUserCpuUtilByStep(int32_t start_step, int32_t end_step, std::vector<uint8_t> *result) {
-  uint64_t start_ts, end_ts;
+  uint64_t start_ts = 0, end_ts = 0;
   RETURN_IF_NOT_OK(StepToTimeInterval(start_step, end_step, &start_ts, &end_ts));
   return GetUserCpuUtilByTime(start_ts, end_ts, result);
 }
@@ -362,13 +369,13 @@ Status ProfilingManager::GetUserCpuUtilByTime(uint64_t start_ts, uint64_t end_ts
 }
 
 Status ProfilingManager::GetSysCpuUtilByEpoch(int32_t epoch_num, std::vector<uint8_t> *result) {
-  uint64_t start_ts, end_ts;
+  uint64_t start_ts = 0, end_ts = 0;
   RETURN_IF_NOT_OK(EpochToTimeInterval(epoch_num, &start_ts, &end_ts));
   return GetSysCpuUtilByTime(start_ts, end_ts, result);
 }
 
 Status ProfilingManager::GetSysCpuUtilByStep(int32_t start_step, int32_t end_step, std::vector<uint8_t> *result) {
-  uint64_t start_ts, end_ts;
+  uint64_t start_ts = 0, end_ts = 0;
   RETURN_IF_NOT_OK(StepToTimeInterval(start_step, end_step, &start_ts, &end_ts));
   return GetSysCpuUtilByTime(start_ts, end_ts, result);
 }
@@ -381,14 +388,14 @@ Status ProfilingManager::GetSysCpuUtilByTime(uint64_t start_ts, uint64_t end_ts,
 }
 
 Status ProfilingManager::GetUserCpuUtilByEpoch(int32_t op_id, int32_t epoch_num, std::vector<uint16_t> *result) {
-  uint64_t start_ts, end_ts;
+  uint64_t start_ts = 0, end_ts = 0;
   RETURN_IF_NOT_OK(EpochToTimeInterval(epoch_num, &start_ts, &end_ts));
   return GetUserCpuUtilByTime(op_id, start_ts, end_ts, result);
 }
 
 Status ProfilingManager::GetUserCpuUtilByStep(int32_t op_id, int32_t start_step, int32_t end_step,
                                               std::vector<uint16_t> *result) {
-  uint64_t start_ts, end_ts;
+  uint64_t start_ts = 0, end_ts = 0;
   RETURN_IF_NOT_OK(StepToTimeInterval(start_step, end_step, &start_ts, &end_ts));
   return GetUserCpuUtilByTime(op_id, start_ts, end_ts, result);
 }
@@ -402,14 +409,14 @@ Status ProfilingManager::GetUserCpuUtilByTime(int32_t op_id, uint64_t start_ts, 
 }
 
 Status ProfilingManager::GetSysCpuUtilByEpoch(int32_t op_id, int32_t epoch_num, std::vector<uint16_t> *result) {
-  uint64_t start_ts, end_ts;
+  uint64_t start_ts = 0, end_ts = 0;
   RETURN_IF_NOT_OK(EpochToTimeInterval(epoch_num, &start_ts, &end_ts));
   return GetSysCpuUtilByTime(op_id, start_ts, end_ts, result);
 }
 
 Status ProfilingManager::GetSysCpuUtilByStep(int32_t op_id, int32_t start_step, int32_t end_step,
                                              std::vector<uint16_t> *result) {
-  uint64_t start_ts, end_ts;
+  uint64_t start_ts = 0, end_ts = 0;
   RETURN_IF_NOT_OK(StepToTimeInterval(start_step, end_step, &start_ts, &end_ts));
   return GetSysCpuUtilByTime(op_id, start_ts, end_ts, result);
 }
@@ -437,7 +444,6 @@ Status ProfilingManager::EpochToTimeInterval(int32_t epoch_num, uint64_t *start_
 Status ProfilingManager::EpochToStepInterval(int32_t epoch_num, uint32_t *start_step, uint32_t *end_step) {
   if (epoch_num <= 0 || epoch_num >= epoch_end_step_.size()) {
     std::string err = "Epoch: " + std::to_string(epoch_num) + " is invalid.";
-    MS_LOG(INFO) << err;
     return {StatusCode::kMDUnexpectedError, err};
   }
   *start_step = epoch_end_step_[epoch_num - 1] + 1;
@@ -465,19 +471,19 @@ Status ProfilingManager::TimeToStepInterval(uint64_t start_ts, uint64_t end_ts, 
     return node->StepIntervalForTimeRange(start_ts, end_ts, start_step, end_step);
   } else {
     return {StatusCode::kMDUnexpectedError,
-            "Cannot find appropriate tracing node to convert step range to time interval."};
+            "Cannot find appropriate tracing node to convert time interval to step range."};
   }
 }
 
 Status ProfilingManager::GetConnectorSizeByEpoch(int32_t op_id, int32_t epoch_num, std::vector<int32_t> *result) {
-  uint64_t start_ts, end_ts;
+  uint64_t start_ts = 0, end_ts = 0;
   RETURN_IF_NOT_OK(EpochToTimeInterval(epoch_num, &start_ts, &end_ts));
   return GetConnectorSizeByTime(op_id, start_ts, end_ts, result);
 }
 
 Status ProfilingManager::GetConnectorSizeByStep(int32_t op_id, int32_t start_step, int32_t end_step,
                                                 std::vector<int32_t> *result) {
-  uint64_t start_ts, end_ts;
+  uint64_t start_ts = 0, end_ts = 0;
   RETURN_IF_NOT_OK(StepToTimeInterval(start_step, end_step, &start_ts, &end_ts));
   return GetConnectorSizeByTime(op_id, start_ts, end_ts, result);
 }
@@ -491,7 +497,7 @@ Status ProfilingManager::GetConnectorSizeByTime(int32_t op_id, uint64_t start_ts
 }
 
 Status ProfilingManager::GetPipelineTimeByEpoch(int32_t epoch_num, std::vector<int32_t> *result) {
-  uint32_t start_step, end_step;
+  uint32_t start_step = 0, end_step = 0;
   RETURN_IF_NOT_OK(EpochToStepInterval(epoch_num, &start_step, &end_step));
   return GetPipelineTimeByStep(start_step, end_step, result);
 }
@@ -507,13 +513,13 @@ Status ProfilingManager::GetPipelineTimeByStep(int32_t start_step, int32_t end_s
 }
 
 Status ProfilingManager::GetPipelineTimeByTime(uint64_t start_ts, uint64_t end_ts, std::vector<int32_t> *result) {
-  int32_t start_step, end_step;
+  int32_t start_step = 0, end_step = 0;
   RETURN_IF_NOT_OK(TimeToStepInterval(start_ts, end_ts, &start_step, &end_step));
   return GetPipelineTimeByStep(start_step, end_step, result);
 }
 
 Status ProfilingManager::GetPushTimeByEpoch(int32_t epoch_num, std::vector<int32_t> *result) {
-  uint32_t start_step, end_step;
+  uint32_t start_step = 0, end_step = 0;
   RETURN_IF_NOT_OK(EpochToStepInterval(epoch_num, &start_step, &end_step));
   return GetPushTimeByStep(start_step, end_step, result);
 }
@@ -529,13 +535,13 @@ Status ProfilingManager::GetPushTimeByStep(int32_t start_step, int32_t end_step,
 }
 
 Status ProfilingManager::GetPushTimeByTime(uint64_t start_ts, uint64_t end_ts, std::vector<int32_t> *result) {
-  int32_t start_step, end_step;
+  int32_t start_step = 0, end_step = 0;
   RETURN_IF_NOT_OK(TimeToStepInterval(start_ts, end_ts, &start_step, &end_step));
   return GetPushTimeByStep(start_step, end_step, result);
 }
 
 Status ProfilingManager::GetBatchTimeByEpoch(int32_t epoch_num, std::vector<int32_t> *result) {
-  uint32_t start_step, end_step;
+  uint32_t start_step = 0, end_step = 0;
   RETURN_IF_NOT_OK(EpochToStepInterval(epoch_num, &start_step, &end_step));
   return GetBatchTimeByStep(start_step, end_step, result);
 }
@@ -551,13 +557,13 @@ Status ProfilingManager::GetBatchTimeByStep(int32_t start_step, int32_t end_step
 }
 
 Status ProfilingManager::GetBatchTimeByTime(uint64_t start_ts, uint64_t end_ts, std::vector<int32_t> *result) {
-  int32_t start_step, end_step;
+  int32_t start_step = 0, end_step = 0;
   RETURN_IF_NOT_OK(TimeToStepInterval(start_ts, end_ts, &start_step, &end_step));
   return GetBatchTimeByStep(start_step, end_step, result);
 }
 
 Status ProfilingManager::GetConnectorSizeByEpoch(int32_t epoch_num, std::vector<int32_t> *result) {
-  uint32_t start_step, end_step;
+  uint32_t start_step = 0, end_step = 0;
   RETURN_IF_NOT_OK(EpochToStepInterval(epoch_num, &start_step, &end_step));
   return GetConnectorSizeByStep(start_step, end_step, result);
 }
@@ -573,13 +579,13 @@ Status ProfilingManager::GetConnectorSizeByStep(int32_t start_step, int32_t end_
 }
 
 Status ProfilingManager::GetConnectorSizeByTime(uint64_t start_ts, uint64_t end_ts, std::vector<int32_t> *result) {
-  int32_t start_step, end_step;
+  int32_t start_step = 0, end_step = 0;
   RETURN_IF_NOT_OK(TimeToStepInterval(start_ts, end_ts, &start_step, &end_step));
   return GetConnectorSizeByStep(start_step, end_step, result);
 }
 
 Status ProfilingManager::GetEmptyQueueFrequencyByEpoch(int32_t epoch_num, float_t *result) {
-  uint32_t start_step, end_step;
+  uint32_t start_step = 0, end_step = 0;
   RETURN_IF_NOT_OK(EpochToStepInterval(epoch_num, &start_step, &end_step));
   return GetEmptyQueueFrequencyByStep(start_step, end_step, result);
 }
@@ -595,13 +601,13 @@ Status ProfilingManager::GetEmptyQueueFrequencyByStep(int32_t start_step, int32_
 }
 
 Status ProfilingManager::GetEmptyQueueFrequencyByTime(uint64_t start_ts, uint64_t end_ts, float_t *result) {
-  int32_t start_step, end_step;
+  int32_t start_step = 0, end_step = 0;
   RETURN_IF_NOT_OK(TimeToStepInterval(start_ts, end_ts, &start_step, &end_step));
   return GetEmptyQueueFrequencyByStep(start_step, end_step, result);
 }
 
 Status ProfilingManager::GetConnectorCapacityByEpoch(int32_t epoch_num, std::vector<int32_t> *result) {
-  uint32_t start_step, end_step;
+  uint32_t start_step = 0, end_step = 0;
   RETURN_IF_NOT_OK(EpochToStepInterval(epoch_num, &start_step, &end_step));
   return GetConnectorCapacityByStep(start_step, end_step, result);
 }
@@ -618,24 +624,173 @@ Status ProfilingManager::GetConnectorCapacityByStep(int32_t start_step, int32_t 
 }
 
 Status ProfilingManager::GetConnectorCapacityByTime(uint64_t start_ts, uint64_t end_ts, std::vector<int32_t> *result) {
-  int32_t start_step, end_step;
+  int32_t start_step = 0, end_step = 0;
   RETURN_IF_NOT_OK(TimeToStepInterval(start_ts, end_ts, &start_step, &end_step));
   return GetConnectorCapacityByStep(start_step, end_step, result);
 }
 
+Status ProfilingManager::GetNumberOfProfiledSteps(int32_t *steps) {
+  std::shared_ptr<Tracing> node;
+  if (GetTracingNode(kDeviceQueueTracingName, &node).IsOk() ||
+      GetTracingNode(kDatasetIteratorTracingName, &node).IsOk()) {
+    *steps = node->GetNumberSteps();
+    return Status::OK();
+  } else {
+    return {StatusCode::kMDUnexpectedError, "Cannot find appropriate tracing node"};
+  }
+}
+
 void ProfilingManager::RecordEndOfEpoch(uint32_t step_num) {
+  if (profiling_state_ != ProfilingState::kProfilingStateRunning) {
+    return;
+  }
   MS_LOG(INFO) << "Recording end of epoch. step_num: " << step_num;
   (void)epoch_end_ts_.emplace_back(ProfilingTime::GetCurMilliSecond());
   (void)epoch_end_step_.emplace_back(step_num);
 }
+
 Status ProfilingManager::Reset() {
-  tracing_nodes_.clear();
-  sampling_nodes_.clear();
+  for (const auto &node : tracing_nodes_) {
+    node.second->Clear();
+  }
+  for (const auto &node : sampling_nodes_) {
+    node.second->Clear();
+  }
   epoch_end_ts_.clear();
   epoch_end_step_.clear();
-  perf_monitor_.reset();
-  tree_ = nullptr;
+  profiling_state_ = ProfilingState::kProfilingStateUnBegun;
+  autotuning_ = false;
+  profiling_ = false;
   return Status::OK();
+}
+
+Status ProfilingManager::Init(const bool for_autotune) {
+  // Reinitialization should only be done in case of UT with sequential pipelines and should not be used externally.
+  // Reinitialization with parallel data pipelines can have unexpected consequences.
+  CHECK_FAIL_RETURN_UNEXPECTED(!autotuning_, "Stop MD Autotune before initializing the MD Profiler.");
+  CHECK_FAIL_RETURN_UNEXPECTED(!profiling_, "Stop MD Profiler before initializing it.");
+  CHECK_FAIL_RETURN_UNEXPECTED(profiling_state_ != ProfilingState::kProfilingStateRunning,
+                               "Stop MD Profiler before reinitializing it.");
+  Reset();
+  tracing_nodes_.clear();
+  sampling_nodes_.clear();
+  tree_ = nullptr;
+  CHECK_FAIL_RETURN_UNEXPECTED(profiling_state_ == ProfilingState::kProfilingStateUnBegun,
+                               "MD Profiler is in an unexpected state.");
+  if (for_autotune) {
+    autotuning_ = true;
+    MS_LOG(INFO) << "MD profiler is initialized successfully for autotuning.";
+  } else {
+    profiling_ = true;
+    MS_LOG(INFO) << "MD profiler is initialized successfully for profiling.";
+  }
+  return Status::OK();
+}
+
+Status ProfilingManager::Start() {
+  CHECK_FAIL_RETURN_UNEXPECTED(profiling_state_ != ProfilingState::kProfilingStateRunning,
+                               "MD ProfilingManager is already running.");
+  if (profiling_state_ == ProfilingState::kProfilingStateFinished) {
+    // This scenario (start, stop, and then start again) only happens in profiling, not autotune.
+    MS_LOG(INFO) << "MD ProfilingManager had already stopped. Resetting...";
+    Reset();
+    for (const auto &node : sampling_nodes_) {
+      RETURN_IF_NOT_OK(node.second->Init());
+    }
+    for (const auto &node : tracing_nodes_) {
+      RETURN_IF_NOT_OK(node.second->Init());
+    }
+    profiling_ = true;
+    MS_LOG(INFO) << "MD profiler is reset successfully for profiling.";
+  }
+
+  profiling_state_ = ProfilingState::kProfilingStateRunning;
+  for (const auto &node : tracing_nodes_) {
+    RETURN_IF_NOT_OK(node.second->Start());
+  }
+  for (const auto &node : sampling_nodes_) {
+    RETURN_IF_NOT_OK(node.second->Start());
+  }
+  MS_LOG(INFO) << "MD profiler is started.";
+  return Status::OK();
+}
+
+Status ProfilingManager::Stop() {
+  CHECK_FAIL_RETURN_UNEXPECTED(profiling_state_ != ProfilingState::kProfilingStateUnBegun,
+                               "MD ProfilingManager has not started yet.");
+  // It's OK if we are in kProfilingStateFinished state. We allow user to call Stop twice.
+  if (profiling_state_ == ProfilingState::kProfilingStateFinished) {
+    MS_LOG(WARNING) << "MD ProfilingManager had already stopped.";
+    return Status::OK();
+  }
+
+  for (const auto &node : tracing_nodes_) {
+    RETURN_IF_NOT_OK(node.second->Stop());
+  }
+  for (const auto &node : sampling_nodes_) {
+    RETURN_IF_NOT_OK(node.second->Stop());
+  }
+  profiling_state_ = ProfilingState::kProfilingStateFinished;
+  if (autotuning_) {
+    autotuning_ = false;
+    MS_LOG(INFO) << "MD Autotune is stopped.";
+  }
+  if (profiling_) {
+    profiling_ = false;
+    MS_LOG(INFO) << "MD Profiler is stopped.";
+  }
+  return Status::OK();
+}
+
+Status ProfilingManager::Save(const std::string &profile_data_path) {
+  // Validate input profile data path
+  CHECK_FAIL_RETURN_UNEXPECTED(!profile_data_path.empty(), "Invalid parameter, Profiling directory is not set.");
+  CHECK_FAIL_RETURN_UNEXPECTED(profile_data_path.size() < PATH_MAX, "Invalid file, Profiling directory is invalid.");
+
+  //  profiling file: <profile_data_path>/filename_rank_id.suffix
+  char real_path[PATH_MAX] = {0};
+#if defined(_WIN32) || defined(_WIN64)
+  if (_fullpath(real_path, common::SafeCStr(profile_data_path), PATH_MAX) == nullptr) {
+    RETURN_STATUS_UNEXPECTED("Profiling dir is invalid.");
+  }
+#else
+  if (realpath(common::SafeCStr(profile_data_path), real_path) == nullptr) {
+    RETURN_STATUS_UNEXPECTED("Invalid file, can not get realpath of Profiling directory.");
+  }
+#endif
+
+  std::string rank_id;
+#ifdef ENABLE_GPUQUE
+  std::shared_ptr<ConfigManager> cfg = GlobalContext::config_manager();
+  int32_t rank_id_int = cfg->rank_id();
+  // If DEVICE_ID is not set, default value is 0
+  if (rank_id_int < 0) {
+    rank_id = common::GetEnv("DEVICE_ID");
+  } else {
+    rank_id = std::to_string(rank_id_int);
+  }
+#else
+  rank_id = common::GetEnv("RANK_ID");
+#endif
+  // If RANK_ID is not set, default value is 0
+  if (rank_id.empty()) {
+    rank_id = "0";
+  }
+
+  // Output all profiling data upon request.
+  RETURN_IF_NOT_OK(SaveProfilingData(std::string(profile_data_path), rank_id));
+  RETURN_IF_NOT_OK(ChangeFileMode(std::string(profile_data_path), rank_id));
+  return Status::OK();
+}
+
+ProfilingManager::ProfilingRegistrationState ProfilingManager::GetProfilerTreeState(const ExecutionTree *tree) const {
+  auto enabled = (profiling_ || autotuning_);
+  if (!enabled) return kNotEnabled;
+  if (tree_ == nullptr) {
+    return kEnabledTreeNotRegistered;
+  } else {
+    return tree_ == tree ? kEnabledTreeRegistered : kEnabledDifferentTreeRegistered;
+  }
 }
 
 uint64_t ProfilingTime::GetCurMilliSecond() {

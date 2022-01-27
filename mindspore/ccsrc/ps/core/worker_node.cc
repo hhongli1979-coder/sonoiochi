@@ -34,7 +34,6 @@ bool WorkerNode::Start(const uint32_t &timeout) {
     MS_LOG(ERROR) << "Start Worker node timeout!";
     return false;
   }
-
   MsException::Instance().CheckException();
   MS_LOG(INFO) << "[Worker start]: 6. Successfully start worker node!";
   return true;
@@ -61,6 +60,7 @@ void WorkerNode::Initialize() {
   if (!InitClientToScheduler()) {
     MS_LOG(EXCEPTION) << "Worker node connect to scheduler timeout!";
   }
+  InitClientToServer();
   is_already_stopped_ = false;
   MS_LOG(INFO) << "[Worker start]: 3. Worker node crete tcp client to scheduler successful!";
 }

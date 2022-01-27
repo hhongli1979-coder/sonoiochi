@@ -19,9 +19,9 @@
 #include <fstream>
 #include <map>
 #include <memory>
-#include <unordered_map>
 #include <algorithm>
 #include <iomanip>
+#include "utils/hash_map.h"
 #include "ir/graph_utils.h"
 #include "utils/symbolic.h"
 #include "ir/meta_func_graph.h"
@@ -41,11 +41,13 @@
 #include "frontend/operator/ops.h"
 #include "pipeline/jit/base.h"
 #include "debug/common.h"
+#include "debug/anf_dump_utils.h"
 
 using mindspore::tensor::TensorPy;
 
 namespace mindspore {
 std::string GetKernelNodeName(const AnfNodePtr &anf_node) {
+  MS_EXCEPTION_IF_NULL(anf_node);
   std::string kernel_name = anf_node->fullname_with_scope();
   if (kernel_name.empty()) {
     kernel_name = anf_node->ToString();
@@ -55,8 +57,8 @@ std::string GetKernelNodeName(const AnfNodePtr &anf_node) {
 }
 
 // ============================================= MindSpore IR Exporter =============================================
-
 std::string AnfExporter::GetNodeType(const AnfNodePtr &nd) {
+  MS_EXCEPTION_IF_NULL(nd);
   ValuePtr tensor_value = nullptr;
   auto abstract = nd->abstract();
   if (abstract != nullptr && abstract->isa<abstract::AbstractTensor>()) {
@@ -164,7 +166,7 @@ inline bool Skip(const MetaFuncGraphPtr &meta_func_graph) {
          meta_func_graph->isa<prim::MakeListGradient>() || meta_func_graph->isa<prim::TupleAdd>() ||
          meta_func_graph->isa<prim::TupleSlice>() || meta_func_graph->isa<prim::UnpackCall>() ||
          meta_func_graph->isa<prim::ZipOperation>() || meta_func_graph->isa<prim::ListAppend>() ||
-         meta_func_graph->isa<prim::DoSignatureMetaFuncGraph>();
+         meta_func_graph->isa<prim::ListInsert>() || meta_func_graph->isa<prim::DoSignatureMetaFuncGraph>();
 }
 
 /* inherit relation of MetaFuncGraph
@@ -294,7 +296,7 @@ std::string AnfExporter::GetSymbolicKeyInstanceText(const FuncGraphPtr &func_gra
 std::string AnfExporter::GetSequenceText(const FuncGraphPtr &func_graph, const ValuePtr &value) {
   std::ostringstream oss;
   // Output ValueList, ValueTuple
-  ValueSequeuePtr seq = dyn_cast<ValueSequeue>(value);
+  ValueSequencePtr seq = dyn_cast<ValueSequence>(value);
   MS_EXCEPTION_IF_NULL(seq);
   MS_EXCEPTION_IF_NULL(value);
   bool is_tuple = value->isa<ValueTuple>();
@@ -340,49 +342,42 @@ std::string AnfExporter::GetOtherValueText(const FuncGraphPtr &, const ValuePtr 
   return oss.str();
 }
 
+static bool CanUseDumpText(const ValuePtr &value) {
+  return (value->isa<RefKey>() || value->isa<Scalar>() || value->isa<StringImm>() || value->isa<tensor::Tensor>() ||
+          value->isa<parse::Symbol>() || value->isa<None>() || value->isa<Null>() || value->isa<ValueSlice>() ||
+          value->isa<Type>() || value->isa<KeywordArg>());
+}
+
 std::string AnfExporter::GetValueText(const FuncGraphPtr &func_graph, const ValuePtr &value) {
-  std::ostringstream oss;
-  bool is_null_ptr = (func_graph == nullptr || value == nullptr);
-  if (is_null_ptr) {
-    return oss.str();
+  if (func_graph == nullptr || value == nullptr) {
+    return "";
   }
-
   if (value->isa<Primitive>()) {
-    oss << GetPrimitiveText(value->cast<PrimitivePtr>());
-  } else if (value->isa<MetaFuncGraph>()) {
-    MetaFuncGraphPtr meta_func_graph = value->cast<MetaFuncGraphPtr>();
-    oss << GetMetaFuncGraphText(meta_func_graph);
-  } else if (value->isa<SymbolicKeyInstance>()) {
-    oss << GetSymbolicKeyInstanceText(func_graph, value->cast<SymbolicKeyInstancePtr>());
-  } else if (value->isa<RefKey>()) {
-    oss << value->DumpText();
-  } else if (value->isa<Scalar>() || value->isa<StringImm>()) {
-    oss << value->DumpText();
-  } else if (value->isa<tensor::Tensor>()) {
-    oss << value->DumpText();
-  } else if (value->isa<parse::Symbol>() || value->isa<None>() || value->isa<Null>()) {
-    oss << value->DumpText();
-  } else if (value->isa<ValueSequeue>()) {
-    oss << GetSequenceText(func_graph, value);
-  } else if (value->isa<ValueDictionary>()) {
-    oss << GetDictText(func_graph, value);
-  } else if (value->isa<ValueSlice>()) {
-    ValueSlicePtr slice = value->cast<ValueSlicePtr>();
-    oss << slice->DumpText();
-  } else if (value->isa<Type>()) {
-    oss << value->DumpText();
-  } else if (value->isa<parse::NameSpace>()) {
-    oss << GetNameSpaceText(value->cast<parse::NameSpacePtr>());
-  } else if (value->isa<parse::PyObjectWrapper>()) {
-    oss << value->type_name();
-  } else if (value->isa<KeywordArg>()) {
-    KeywordArgPtr keyword_arg = value->cast<KeywordArgPtr>();
-    oss << keyword_arg->DumpText();
-  } else {
-    return GetOtherValueText(func_graph, value);
+    return GetPrimitiveText(value->cast<PrimitivePtr>());
   }
-
-  return oss.str();
+  if (value->isa<MetaFuncGraph>()) {
+    MetaFuncGraphPtr meta_func_graph = value->cast<MetaFuncGraphPtr>();
+    return GetMetaFuncGraphText(meta_func_graph);
+  }
+  if (value->isa<SymbolicKeyInstance>()) {
+    return GetSymbolicKeyInstanceText(func_graph, value->cast<SymbolicKeyInstancePtr>());
+  }
+  if (value->isa<ValueSequence>()) {
+    return GetSequenceText(func_graph, value);
+  }
+  if (value->isa<ValueDictionary>()) {
+    return GetDictText(func_graph, value);
+  }
+  if (value->isa<parse::NameSpace>()) {
+    return GetNameSpaceText(value->cast<parse::NameSpacePtr>());
+  }
+  if (value->isa<parse::PyObjectWrapper>()) {
+    return value->type_name();
+  }
+  if (CanUseDumpText(value)) {
+    return value->DumpText();
+  }
+  return GetOtherValueText(func_graph, value);
 }
 
 // This function is used to output node in CNode's inputs
@@ -419,7 +414,7 @@ std::string AnfExporter::GetAnfNodeText(const FuncGraphPtr &func_graph, const An
 }
 
 void AnfExporter::OutputParameters(std::ofstream &ofs, const std::vector<AnfNodePtr> &parameters,
-                                   OrderedMap<AnfNodePtr, int, ParamPtrHasher, ParamPtrEqual> *param_map) {
+                                   ParamIndexMap *param_map) {
   bool first_flag = true;
   for (const AnfNodePtr &param : parameters) {
     if (first_flag) {
@@ -486,6 +481,9 @@ void AnfExporter::OutputStatementComment(std::ofstream &ofs, const CNodePtr &nod
 
 void AnfExporter::OutputCNodeText(std::ofstream &ofs, const CNodePtr &cnode, const FuncGraphPtr &func_graph, int *idx,
                                   std::map<AnfNodePtr, int> *const apply_map) {
+  if (cnode == nullptr || func_graph == nullptr || idx == nullptr || apply_map == nullptr) {
+    return;
+  }
   auto &inputs = cnode->inputs();
   std::string op_text = GetAnfNodeText(func_graph, inputs[0], *apply_map);
   std::string fv_text = (cnode->func_graph() != func_graph) ? ("$(" + cnode->func_graph()->ToString() + "):") : "";
@@ -494,10 +492,17 @@ void AnfExporter::OutputCNodeText(std::ofstream &ofs, const CNodePtr &cnode, con
     int apply_idx = (*idx)++;
     (*apply_map)[cnode] = apply_idx;
     std::string type_info = GetNodeType(cnode);
+    std::string func_str = GetNodeFuncStr(inputs[0]);
     if (type_info == "Undefined") {
-      ofs << "    %" << apply_idx << " = " << fv_text << op_text << "(";
+      ofs << "    %" << apply_idx << " = " << fv_text << op_text;
     } else {
-      ofs << "    %" << apply_idx << " : " << fv_text << type_info << " = " << op_text << "(";
+      ofs << "    %" << apply_idx << " : " << fv_text << type_info << " = " << op_text;
+    }
+    if (!func_str.empty()) {
+      ofs << "[" << func_str << "]"
+          << "(";
+    } else {
+      ofs << "(";
     }
   } else {
     ofs << "    " << fv_text << op_text << "(";
@@ -526,7 +531,7 @@ void AnfExporter::OutputCNodes(std::ofstream &ofs, const std::vector<AnfNodePtr>
   if (func_graph == nullptr) {
     return;
   }
-
+  MS_LOG_TRY_CATCH_SCOPE;
   int idx = 1;
   std::map<AnfNodePtr, int> apply_map;
   for (const AnfNodePtr &node : nodes) {
@@ -576,7 +581,7 @@ void AnfExporter::ExportOneFuncGraph(std::ofstream &ofs, const FuncGraphPtr &fun
 
   std::vector<AnfNodePtr> nodes = TopoSort(func_graph->get_return(), SuccIncoming, AlwaysInclude);
   std::vector<AnfNodePtr> parameters = func_graph->parameters();
-  OrderedMap<AnfNodePtr, int, ParamPtrHasher, ParamPtrEqual> param_map;
+  ParamIndexMap param_map;
 
   if (*(func_graph->switch_input())) {
     ofs << "switch_input: " << *(func_graph->switch_input()) << "\n";

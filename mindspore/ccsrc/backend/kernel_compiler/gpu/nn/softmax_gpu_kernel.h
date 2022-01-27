@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -18,6 +18,7 @@
 #define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_GPU_NN_SOFTMAX_GPU_KERNEL_H_
 
 #include <vector>
+#include <string>
 #include <algorithm>
 #include "backend/kernel_compiler/gpu/gpu_kernel.h"
 #include "backend/kernel_compiler/gpu/gpu_kernel_factory.h"
@@ -27,9 +28,9 @@
 namespace mindspore {
 namespace kernel {
 template <typename T>
-class SoftmaxGpuKernel : public GpuKernel {
+class SoftmaxGpuKernelMod : public NativeGpuKernelMod {
  public:
-  SoftmaxGpuKernel()
+  SoftmaxGpuKernelMod()
       : cudnn_handle_(nullptr),
         input_descriptor_(nullptr),
         output_descriptor_(nullptr),
@@ -37,6 +38,7 @@ class SoftmaxGpuKernel : public GpuKernel {
         mode_(CUDNN_SOFTMAX_MODE_INSTANCE),
         cudnn_data_type_(CUDNN_DATA_FLOAT),
         is_null_input_(false),
+        kernel_name_("Softmax"),
         input_size_(0),
         output_size_(0),
         workspace_size_(0),
@@ -46,11 +48,7 @@ class SoftmaxGpuKernel : public GpuKernel {
         channel_size_(0),
         height_(0),
         width_(0) {}
-  ~SoftmaxGpuKernel() override { DestroyResource(); }
-
-  const std::vector<size_t> &GetInputSizeList() const override { return input_size_list_; }
-  const std::vector<size_t> &GetOutputSizeList() const override { return output_size_list_; }
-  const std::vector<size_t> &GetWorkspaceSizeList() const override { return workspace_size_list_; }
+  ~SoftmaxGpuKernelMod() override { DestroyResource(); }
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs, void *stream_ptr) override {
@@ -100,23 +98,21 @@ class SoftmaxGpuKernel : public GpuKernel {
   }
 
   bool Init(const CNodePtr &kernel_node) override {
+    kernel_name_ = AnfAlgo::GetCNodeName(kernel_node);
     kernel_node_ = kernel_node;
     InitResource();
     cudnn_data_type_ = GetCudnnDataType(TypeIdLabel(AnfAlgo::GetInputDeviceDataType(kernel_node, 0)));
     size_t input_num = AnfAlgo::GetInputTensorNum(kernel_node);
     if (input_num != 1) {
-      MS_LOG(ERROR) << "Input number is " << input_num << ", but softmax needs 1 input.";
-      return false;
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of inputs should be 1, but got " << input_num;
     }
     size_t output_num = AnfAlgo::GetOutputTensorNum(kernel_node);
     if (output_num != 1) {
-      MS_LOG(ERROR) << "Output number is " << output_num << ", but softmax needs 1 output.";
-      return false;
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of outputs should be 1, but got " << output_num;
     }
     auto input_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
-    is_null_input_ = CHECK_NULL_INPUT(input_shape);
+    is_null_input_ = CHECK_SHAPE_NULL(input_shape, kernel_name_, "input");
     if (is_null_input_) {
-      MS_LOG(WARNING) << "SoftmaxGpuKernel input is null";
       InitSizeLists();
       return true;
     }
@@ -133,8 +129,8 @@ class SoftmaxGpuKernel : public GpuKernel {
       (void)std::transform(axis_me.begin(), axis_me.end(), std::back_inserter(axis),
                            [](const int64_t &value) { return LongToInt(value); });
       if (axis.size() < 1) {
-        MS_LOG(EXCEPTION) << "For 'SoftmaxGpuKernel', the rank of axis should be greater than or equal to 1, "
-                          << "but got the rank of axis: " << axis.size();
+        MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the length of 'axis' cannot be equal to 0, but got "
+                          << axis.size();
       }
       InitSizeByAxis(input_shape, axis[0]);
     }
@@ -217,7 +213,8 @@ class SoftmaxGpuKernel : public GpuKernel {
       transpose_axis_.push_back(0);
       need_transpose_ = true;
     } else {
-      MS_LOG(EXCEPTION) << "Input is " << shape_size_ << "-D, but axis(" << axis << ") is invalid.";
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the value of 'axis' should be in range [-" << shape_size_
+                        << ", " << shape_size_ << "), but got " << axis;
     }
 
     height_ = 1;
@@ -234,7 +231,8 @@ class SoftmaxGpuKernel : public GpuKernel {
     }
     // axis should be -1 with ND
     if (axis_pos != SizeToInt(input_shape.size() - 1)) {
-      MS_LOG(EXCEPTION) << "Input is " << shape_size_ << "-D, but axis(" << axis << ") is invalid.";
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the value of 'axis' should be equal to -1 or "
+                        << (input_shape.size() - 1) << ", but got " << axis;
     }
     // squeeze to 2d, then invoke cudnn
     size_t n = 1;
@@ -260,8 +258,8 @@ class SoftmaxGpuKernel : public GpuKernel {
     }
 
     if (axis_pos >= input_shape.size()) {
-      MS_LOG(EXCEPTION) << "For 'SoftmaxGpuKernel', the axis_pos should be less than the rank of input_shape, "
-                        << "but got axis_pos: " << axis_pos << ", the rank of input_shape: " << input_shape.size();
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the value of 'axis' should be in range [-"
+                        << input_shape.size() << ", " << input_shape.size() << "), but got " << axis;
     }
     // n keep tracks of squeezed size
     size_t n = 1;
@@ -299,12 +297,10 @@ class SoftmaxGpuKernel : public GpuKernel {
   cudnnSoftmaxMode_t mode_;
   cudnnDataType_t cudnn_data_type_;
   bool is_null_input_;
+  std::string kernel_name_;
   size_t input_size_;
   size_t output_size_;
   size_t workspace_size_;
-  std::vector<size_t> input_size_list_;
-  std::vector<size_t> output_size_list_;
-  std::vector<size_t> workspace_size_list_;
 
   std::vector<size_t> input_shape_;
   std::vector<size_t> transpose_shape_;

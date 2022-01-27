@@ -111,7 +111,7 @@ std::set<Node *> Net::trainable_params() {
 }
 
 int Net::BuildGrad(Node *optimizer) {
-  std::set<Node *> learn = std::move(optimizer->trainable_params());
+  std::set<Node *> learn = optimizer->trainable_params();
   auto NetOrder = Sort();
   optimizer_.reset(optimizer);
   optimizer->AddNetOutput(output_);

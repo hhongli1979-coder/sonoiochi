@@ -21,9 +21,11 @@
 #include <string>
 #include <memory>
 #include <utility>
+#include <set>
 #include "mindrt/include/actor/op_actor.h"
 #include "runtime/framework/actor/actor_common.h"
 #include "runtime/framework/device_tensor_store.h"
+#include "runtime/framework/device_tensor_copy_store.h"
 #include "runtime/hardware/device_context.h"
 
 namespace mindspore {
@@ -57,8 +59,6 @@ class AbstractActor : public OpActor<DeviceTensor> {
   KernelTransformType type() const { return type_; }
   const std::vector<const DeviceContext *> &device_contexts() const { return device_contexts_; }
   const std::vector<AnfNodePtr> &output_data_nodes() const { return output_data_nodes_; }
-  const std::vector<AnfNodePtr> &output_result_nodes() const { return output_result_nodes_; }
-  const std::vector<DataArrowPtr> &output_result_arrows() const { return output_result_arrows_; }
   const std::vector<std::pair<size_t, AnfNodePtr>> &device_tensor_store_keys() const {
     return device_tensor_store_keys_;
   }
@@ -67,14 +67,15 @@ class AbstractActor : public OpActor<DeviceTensor> {
 
  protected:
   friend class GraphScheduler;
+  friend class ControlNodeScheduler;
 
   // Check whether satisfy the actor running condition.
-  bool CheckRunningCondition(const OpContext<DeviceTensor> *context) const;
+  virtual bool CheckRunningCondition(const OpContext<DeviceTensor> *context) const;
   // The actor run really when satisfy the actor running condition.
   virtual void Run(OpContext<DeviceTensor> *const context) {}
 
   // Erase input data and input controls when finish actor running.
-  void EraseInput(const OpContext<DeviceTensor> *context);
+  virtual void EraseInput(const OpContext<DeviceTensor> *context);
 
   // Update the output data before send output data.
   virtual void UpdateOutputData(OpData<DeviceTensor> *const output_data, const DataArrowPtr &data_arrow,
@@ -96,13 +97,11 @@ class AbstractActor : public OpActor<DeviceTensor> {
   std::vector<AnfNodePtr> output_data_nodes_;
   std::vector<OpDataUniquePtr<DeviceTensor>> output_data_;
 
-  // The output result nodes and output result arrows of graph output.
-  std::vector<AnfNodePtr> output_result_nodes_;
-  std::vector<DataArrowPtr> output_result_arrows_;
-
-  // The dependent device tensor stores,  the dependent expression is pair<index, AnfNode>.
+  // The dependent device tensor stores, the dependent expression is pair<index, AnfNode>.
   // Index is the input position, AnfNode is the key of the device tensor store.
   std::vector<std::pair<size_t, AnfNodePtr>> device_tensor_store_keys_;
+  // The device tensor stores which have the auto monad attribute.
+  std::set<AnfNodePtr> auto_monad_device_tensor_stores_;
 
   // The dependent input actors.
   std::vector<AID> input_data_arrow_aids_;

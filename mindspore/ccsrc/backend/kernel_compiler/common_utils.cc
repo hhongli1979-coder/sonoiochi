@@ -17,6 +17,7 @@
 #include "backend/kernel_compiler/common_utils.h"
 #include <unordered_map>
 #include <map>
+#include <bitset>
 #include <iostream>
 #include <utility>
 #include <fstream>
@@ -24,19 +25,21 @@
 #include <thread>
 #include "nlohmann/json.hpp"
 #include "backend/session/anf_runtime_algorithm.h"
+#include "utils/file_utils.h"
 #include "utils/ms_utils.h"
 #include "ir/manager.h"
 #include "ir/meta_tensor.h"
 #include "base/core_ops.h"
 #include "ir/graph_utils.h"
 #include "utils/ms_context.h"
+#include "utils/trace_base.h"
 #include "mindspore/ccsrc/debug/common.h"
 
 namespace mindspore {
 namespace kernel {
 constexpr char kAxis[] = "axis";
 constexpr char kTypeInt32[] = "Int32";
-
+constexpr auto kStridedSliceMaxDims = 8;
 const std::unordered_map<std::string, std::string> dtype_shortdtype_map_ = {
   {"float16", "f16"}, {"float32", "f32"}, {"float64", "f64"}, {"int8", "i8"},    {"int16", "i16"},  {"int32", "i32"},
   {"int64", "i64"},   {"uint8", "u8"},    {"uint16", "u16"},  {"uint32", "u32"}, {"uint64", "u64"}, {"bool", "bool"},
@@ -96,7 +99,28 @@ const std::unordered_map<FusionType, std::string> fusion_type_name_maps = {
   {FusionType::BROAD_CAST, "Broadcast"},
   {FusionType::BATCH_MATMUL, "BatchMatmul"},
   {FusionType::CONFUSION_TRANSPOSE, "confusiontranspose"},
+  {FusionType::DROPOUT_DOMASKV3D, "DropOutDoMaskV3D"},
   {FusionType::UNKNOWN_FUSION_TYPE, ""}};
+
+std::pair<MatrixDiag::Alignment, MatrixDiag::Alignment> GetAlignments(const std::string &alignment) {
+  auto alignment_iter = MatrixDiag::AlignmentMap.find(alignment);
+  if (alignment_iter == MatrixDiag::AlignmentMap.end()) {
+    MS_LOG(EXCEPTION) << "For  current kernel, input alignment is invalid: " << alignment
+                      << ". please limit it to {RIGHT_LEFT, LEFT_RIGHT, RIGHT_RIGHT, LEFT_LEFT}";
+  }
+  return alignment_iter->second;
+}
+
+int CalDiagOffset(int diag_index, int max_diag_len, int inner_rows, int inner_cols,
+                  const std::pair<MatrixDiag::Alignment, MatrixDiag::Alignment> &alignment) {
+  bool right_align_super_diagonal = (alignment.first == MatrixDiag::RIGHT);
+  bool right_align_sub_diagonal = (alignment.second == MatrixDiag::RIGHT);
+  const bool right_align =
+    (diag_index >= 0 && right_align_super_diagonal) || (diag_index <= 0 && right_align_sub_diagonal);
+  const int diag_len = std::min(inner_rows + std::min(0, diag_index), inner_cols - std::max(0, diag_index));
+  const int offset = (right_align) ? (max_diag_len - diag_len) : 0;
+  return offset;
+}
 
 std::string GetFusionNameByType(const kernel::FusionType &type) {
   auto iter = fusion_type_name_maps.find(type);
@@ -126,14 +150,15 @@ std::string GetCompilerCachePath() {
   if (config_path != "") {
     return config_path;
   }
-  if (!Common::CommonFuncForConfigPath("./", common::GetEnv(kCOMPILER_CACHE_PATH), &config_path)) {
-    MS_LOG(EXCEPTION) << "Invalid environment variable 'MS_COMPILER_CACHE_PATH', the path is "
-                      << common::GetEnv(kCOMPILER_CACHE_PATH)
-                      << ". Please check (1) whether the path exists, (2) whether the path has the access "
-                         "permission, (3) whether the path is too long. ";
-  }
-  if (config_path[config_path.length() - 1] != '/') {
-    config_path += "/";
+  const char *value = ::getenv(kCOMPILER_CACHE_PATH);
+  if (value == nullptr) {
+    config_path = "./";
+  } else {
+    config_path = std::string(value);
+    FileUtils::CreateNotExistDirs(config_path);
+    if (config_path[config_path.length() - 1] != '/') {
+      config_path += "/";
+    }
   }
   return config_path;
 }
@@ -141,18 +166,7 @@ std::string GetCompilerCachePath() {
 void KernelMeta::Initialize() {
   auto config_path = GetCompilerCachePath();
   kernel_meta_path_ = config_path + std::string(kAkgKernelMeta);
-  if (access(kernel_meta_path_.c_str(), R_OK | W_OK | X_OK) == -1) {
-#if defined(_WIN32) || defined(_WIN64)
-    auto ret = mkdir(kernel_meta_path_.c_str());
-#else
-    auto ret = mkdir(kernel_meta_path_.c_str(), S_IRWXG | S_IRWXU);
-#endif
-    if (ret != 0) {
-      MS_LOG(INFO) << "kernel dir [" << kernel_meta_path_ << "], will be created later";
-    }
-  } else {
-    MS_LOG(DEBUG) << "kernel dir [" << kernel_meta_path_ << "] found";
-  }
+  FileUtils::CreateNotExistDirs(kernel_meta_path_);
   initialized_ = true;
 }
 
@@ -221,8 +235,7 @@ KernelPackPtr SearchCache(const std::string &kernel_name, const std::string &pro
 KernelPackPtr InsertCache(const std::string &kernel_name, const std::string &processor) {
   MS_LOG(INFO) << "Insert cache for kernel:" << kernel_name << ", processr:" << processor;
   KernelMeta *bin_map = KernelMeta::GetInstance();
-  std::string kernel_json;
-  kernel_json = bin_map->kernel_meta_path();
+  std::string kernel_json = bin_map->kernel_meta_path();
   (void)kernel_json.append(kernel_name).append(kJsonSuffix);
   KernelPackPtr kernel_pack = std::make_shared<KernelPack>();
   if (!kernel_pack->ReadFromJsonFile(kernel_json, processor)) {
@@ -243,6 +256,9 @@ KernelPackPtr InsertCache(const std::string &kernel_name, const std::string &pro
 TypeId DtypeToTypeId(const std::string &dtypes) {
   if (dtypes == "float") {
     return TypeId::kNumberTypeFloat32;
+  }
+  if (dtypes.empty()) {
+    return TypeId::kMetaTypeNone;
   }
   return StringToTypeId(dtypes);
 }
@@ -536,97 +552,6 @@ int Sign(float x) {
   return 0;
 }
 
-int GetReductionInt(const std::string &reduction) {
-  if (reduction == "none") {
-    return 0;
-  } else if (reduction == "sum") {
-    return 2;
-  } else {
-    // reduction = 'mean'
-    return 1;
-  }
-}
-
-std::pair<AnfNodePtr, size_t> GetKernelInput(const AnfNodePtr &anf_node, size_t index) {
-  MS_EXCEPTION_IF_NULL(anf_node);
-
-  if (index >= AnfAlgo::GetInputTensorNum(anf_node)) {
-    MS_EXCEPTION(ArgumentError) << "Index is out of the size of anf_node inputs. Node info : ["
-                                << anf_node->DebugString() << "]";
-  }
-
-  auto cnode = anf_node->cast<CNodePtr>();
-  if (cnode == nullptr) {
-    return AnfAlgo::VisitKernel(anf_node, 0);
-  } else {
-    return AnfAlgo::VisitKernel(anf_node->cast<CNodePtr>()->input(index + 1), 0);
-  }
-}
-
-std::vector<std::pair<AnfNodePtr, std::pair<size_t, size_t>>> GetInputIndex(const std::vector<AnfNodePtr> &node_list,
-                                                                            const std::vector<AnfNodePtr> &input_list) {
-  std::vector<std::pair<AnfNodePtr, std::pair<size_t, size_t>>> input_index;
-  for (size_t i = 0; i < input_list.size(); ++i) {
-    auto const &input = input_list[i];
-    MS_EXCEPTION_IF_NULL(input);
-    bool found = false;
-    auto mng = input->func_graph()->manager();
-    MS_EXCEPTION_IF_NULL(mng);
-    const NodeUsersMap &users = mng->node_users();
-    auto input_users = users.find(input);
-    if (input_users == users.end() || input_users->second.empty()) {
-      MS_EXCEPTION(ArgumentError) << "Input [" << i << "][" << input->DebugString(2) << "] of ["
-                                  << input->func_graph()->ToString() << "] has no users.";
-    }
-
-    for (auto const &input_user : input_users->second) {
-      for (auto const &anf_node : node_list) {
-        if (anf_node != input_user.first) {
-          continue;
-        }
-
-        std::vector<int64_t> dyn_input_sizes;
-        auto prim = AnfAlgo::GetCNodePrimitive(anf_node);
-        MS_EXCEPTION_IF_NULL(prim);
-        if (prim->GetAttr(kAttrDynInputSizes) != nullptr) {
-          dyn_input_sizes = GetValue<const std::vector<int64_t>>(prim->GetAttr(kAttrDynInputSizes));
-        }
-
-        if (dyn_input_sizes.empty()) {
-          input_index.push_back(std::make_pair(anf_node, std::make_pair(IntToSize(input_user.second - 1), 0)));
-          found = true;
-          break;
-        } else {
-          int used_as_idx = input_user.second - 1;
-          int accum_idx = 0;
-          size_t dyn_i = 0;
-          for (; dyn_i < dyn_input_sizes.size(); ++dyn_i) {
-            accum_idx += LongToInt(dyn_input_sizes[dyn_i]);
-            if (used_as_idx < accum_idx) {
-              input_index.push_back(std::make_pair(
-                anf_node, std::make_pair(dyn_i, IntToSize(used_as_idx - (accum_idx - dyn_input_sizes[dyn_i])))));
-              break;
-            }
-          }
-          if (dyn_i != dyn_input_sizes.size()) {
-            found = true;
-            break;
-          }
-        }
-      }
-      if (found) {
-        break;
-      }
-    }
-
-    if (!found) {
-      MS_EXCEPTION(ArgumentError) << "Input [" << i << "][" << input->DebugString(2) << "] of ["
-                                  << input->func_graph()->ToString() << "] found no related kernel info.";
-    }
-  }
-  return input_index;
-}
-
 std::vector<std::pair<AnfNodePtr, size_t>> GetOutputIndex(const std::vector<AnfNodePtr> &node_list,
                                                           const std::vector<AnfNodePtr> &input_list,
                                                           const std::vector<AnfNodePtr> &output_list) {
@@ -659,7 +584,7 @@ void GetValidKernelNodes(const FuncGraphPtr &func_graph, std::vector<AnfNodePtr>
   MS_EXCEPTION_IF_NULL(func_graph);
   std::vector<AnfNodePtr> node_lists = TopoSort(func_graph->get_return());
   for (auto const &node : node_lists) {
-    if (!AnfAlgo::IsRealKernel(node) || !node->isa<CNode>()) {
+    if (!AnfUtils::IsRealKernel(node) || !node->isa<CNode>()) {
       continue;
     }
     auto cnode = node->cast<CNodePtr>();
@@ -726,7 +651,8 @@ bool IsWeightBoundary(const AnfNodePtr &node) {
 
 std::vector<int64_t> GetReduceAttrAxis(const CNodePtr &cnode) {
   if (AnfAlgo::GetInputTensorNum(cnode) != 1 || AnfAlgo::GetOutputTensorNum(cnode) != 1) {
-    MS_LOG(EXCEPTION) << "The reduce node [" << cnode->DebugString() << "] is not single input or single output.";
+    MS_LOG(EXCEPTION) << "The reduce node [" << cnode->DebugString() << "] is not single input or single output."
+                      << trace::DumpSourceLines(cnode);
   }
   std::vector<int64_t> axis;
   auto input_shape = AnfAlgo::GetPrevNodeOutputInferShape(cnode, 0);
@@ -752,6 +678,138 @@ std::vector<int64_t> GetReduceAttrAxis(const CNodePtr &cnode) {
   }
   AnfAlgo::SetNodeAttr(kAttrAxis, MakeValue(axis), cnode);
   return axis;
+}
+
+void FillEmptyDims(const CNodePtr &kernel_node, std::vector<int64_t> *begin, std::vector<int64_t> *end,
+                   std::vector<int64_t> *stride, std::vector<size_t> *input_shape) {
+  std::vector<int64_t> &_begin = *begin;
+  std::vector<int64_t> &_end = *end;
+  std::vector<int64_t> &_stride = *stride;
+  std::vector<size_t> &_input_shape = *input_shape;
+  if (_begin.size() != _end.size() || _begin.size() != _stride.size() || _begin.size() > _input_shape.size()) {
+    MS_LOG(EXCEPTION) << "For '" << AnfAlgo::GetCNodeName(kernel_node)
+                      << "', the length of 'begin', 'stride' and 'end' should be equal "
+                         "and less than or equal to the dimension of 'input_x', but got the length of 'begin': "
+                      << _begin.size() << ", the length of 'stride': " << _stride.size()
+                      << ", the length of 'end': " << _end.size()
+                      << ", the dimension of 'input_x': " << _input_shape.size();
+  }
+
+  for (size_t i = 0; i < kStridedSliceMaxDims; i++) {
+    if (i >= _input_shape.size()) {
+      _input_shape.push_back(1);
+    }
+
+    if (i < _begin.size()) {
+      int64_t dim = SizeToLong(_input_shape[i]);
+      _begin[i] = std::min(_begin[i] < 0 ? std::max(_begin[i] + dim, static_cast<int64_t>(0)) : _begin[i], dim - 1);
+    } else {
+      _begin.push_back(0);
+    }
+
+    if (i < _end.size()) {
+      int64_t dim = SizeToLong(_input_shape[i]);
+      _end[i] = std::max(_end[i] < 0 ? _end[i] + dim : std::min(_end[i], dim), static_cast<int64_t>(-1));
+    } else {
+      _end.push_back(i < _input_shape.size() ? SizeToLong(_input_shape[i]) : 1);
+    }
+
+    if (i >= _stride.size()) {
+      _stride.push_back(1);
+    }
+  }
+}
+
+std::vector<bool> Dec2Bin(const int64_t &mask) {
+  auto mask_str = std::bitset<kStridedSliceMaxDims>(mask).to_string();
+  int64_t dim_idx = 0;
+  std::vector<bool> result(kStridedSliceMaxDims, false);
+  for (int64_t i = mask_str.size() - 1; i >= 0; i--) {
+    if (mask_str[i] == '1') {
+      result[dim_idx] = true;
+    }
+    dim_idx++;
+  }
+  return result;
+}
+
+void ComputeBeginMask(const CNodePtr &kernel_node, std::vector<int64_t> *begin, const std::vector<int64_t> &stride,
+                      const std::vector<size_t> &input_shape) {
+  std::vector<int64_t> &_begin = *begin;
+  auto begin_mask_int = AnfAlgo::GetNodeAttr<int64_t>(kernel_node, kAttrBeginMask);
+  auto begin_mask = Dec2Bin(begin_mask_int);
+  for (size_t i = 0; i < begin_mask.size(); i++) {
+    if (i < kStridedSliceMaxDims && begin_mask[i]) {
+      _begin[i] = stride[i] < 0 ? SizeToLong(input_shape[i]) - 1 : 0;
+    }
+  }
+}
+
+void ComputeEndMask(const CNodePtr &kernel_node, std::vector<int64_t> *end, const std::vector<int64_t> &stride,
+                    const std::vector<size_t> &input_shape) {
+  std::vector<int64_t> &_end = *end;
+  auto end_mask_int = AnfAlgo::GetNodeAttr<int64_t>(kernel_node, kAttrEndMask);
+  auto end_mask = Dec2Bin(end_mask_int);
+  for (size_t j = 0; j < end_mask.size(); j++) {
+    if (j < kStridedSliceMaxDims && end_mask[j]) {
+      _end[j] = stride[j] < 0 ? -1 : SizeToLong(input_shape[j]);
+    }
+  }
+}
+
+void ComputeEllipsisMask(const CNodePtr &kernel_node, std::vector<int64_t> *begin, std::vector<int64_t> *end,
+                         std::vector<int64_t> *stride, const std::vector<size_t> &input_shape) {
+  std::vector<int64_t> &_begin = *begin;
+  std::vector<int64_t> &_end = *end;
+  std::vector<int64_t> &_stride = *stride;
+  auto ellipsis_mask_int = AnfAlgo::GetNodeAttr<int64_t>(kernel_node, kAttrEllipsisMask);
+  auto ellipsis_mask = Dec2Bin(ellipsis_mask_int);
+  for (size_t k = 0; k < ellipsis_mask.size(); k++) {
+    if (k < kStridedSliceMaxDims && ellipsis_mask[k]) {
+      _begin[k] = 0;
+      _end[k] = SizeToLong(input_shape[k]);
+      _stride[k] = 1;
+    }
+  }
+}
+
+void ComputNewAxisMask(const CNodePtr &kernel_node, std::vector<int64_t> *begin, std::vector<int64_t> *end,
+                       std::vector<int64_t> *stride, const std::vector<size_t> &input_shape) {
+  std::vector<int64_t> &_begin = *begin;
+  std::vector<int64_t> &_end = *end;
+  std::vector<int64_t> &_stride = *stride;
+  auto new_axis_mask_int = AnfAlgo::GetNodeAttr<int64_t>(kernel_node, kAttrNewAxisMask);
+  auto new_axis_mask = Dec2Bin(new_axis_mask_int);
+  for (size_t l = 0; l < new_axis_mask.size(); l++) {
+    if (l < kStridedSliceMaxDims && new_axis_mask[l]) {
+      _begin[l] = 0;
+      _end[l] = SizeToLong(input_shape[l]);
+      _stride[l] = 1;
+    }
+  }
+}
+
+void ComputShrinkAxisMask(const CNodePtr &kernel_node, const std::vector<int64_t> &begin, std::vector<int64_t> *end,
+                          std::vector<int64_t> *stride) {
+  std::vector<int64_t> &_end = *end;
+  std::vector<int64_t> &_stride = *stride;
+  auto shrink_axis_mask_int = AnfAlgo::GetNodeAttr<int64_t>(kernel_node, kAttrShrinkAxisMask);
+  auto shrink_axis_mask = Dec2Bin(shrink_axis_mask_int);
+  for (size_t m = 0; m < shrink_axis_mask.size(); m++) {
+    if (m < kStridedSliceMaxDims && shrink_axis_mask[m]) {
+      _end[m] = _end[m] > begin[m] ? begin[m] + 1 : begin[m] - 1;
+      _stride[m] = _end[m] > begin[m] ? 1 : -1;
+    }
+  }
+}
+
+void ParseStrideSliceMasks(const CNodePtr &kernel_node, std::vector<int64_t> *begin, std::vector<int64_t> *end,
+                           std::vector<int64_t> *stride, const std::vector<size_t> &input_shape) {
+  ComputeBeginMask(kernel_node, begin, *stride, input_shape);
+  ComputeEndMask(kernel_node, end, *stride, input_shape);
+  ComputeEllipsisMask(kernel_node, begin, end, stride, input_shape);
+  ComputNewAxisMask(kernel_node, begin, end, stride, input_shape);
+  ComputShrinkAxisMask(kernel_node, *begin, end, stride);
 }
 
 std::string GetProcessorStr(const AnfNodePtr &anf_node) {

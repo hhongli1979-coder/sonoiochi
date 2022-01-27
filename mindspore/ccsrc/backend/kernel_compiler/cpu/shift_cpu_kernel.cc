@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -19,15 +19,19 @@
 namespace mindspore {
 namespace kernel {
 template <typename T>
-void ShiftCpuKernel<T>::InitKernel(const CNodePtr &kernel_node) {
+void ShiftCpuKernelMod<T>::InitKernel(const CNodePtr &kernel_node) {
+  MS_EXCEPTION_IF_NULL(kernel_node);
+  kernel_name_ = AnfAlgo::GetCNodeName(kernel_node);
   size_t input_count = AnfAlgo::GetInputTensorNum(kernel_node);
   if (input_count != 2) {
-    MS_LOG(EXCEPTION) << input_count << " inputs were provided, but Shift expects 2.";
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of inputs should be 2, but got " << input_count
+                      << " input(s).";
   }
 
   size_t output_count = AnfAlgo::GetOutputTensorNum(kernel_node);
   if (output_count != 1) {
-    MS_LOG(EXCEPTION) << "Number of outputs is " << output_count << ", but should be 1 for Shift.";
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of outputs should be 1, but got " << output_count
+                      << " output(s).";
   }
 
   auto input_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, kInputIndex);
@@ -36,7 +40,7 @@ void ShiftCpuKernel<T>::InitKernel(const CNodePtr &kernel_node) {
   auto axis = AnfAlgo::GetNodeAttr<int64_t>(kernel_node, AXIS);
   size_t axis_t = axis < 0 ? LongToSize(axis + SizeToLong(input_shape.size())) : LongToSize(axis);
   if (axis_t >= input_shape.size()) {
-    MS_LOG(EXCEPTION) << "the evaluated axis should be smaller than the dimension of input tensor "
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the 'axis' should be less than the dimension of input tensor "
                       << input_shape.size() << "D, but got " << axis_t;
   }
 
@@ -61,18 +65,26 @@ void ShiftCpuKernel<T>::InitKernel(const CNodePtr &kernel_node) {
 }
 
 template <typename T>
-bool ShiftCpuKernel<T>::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
-                               const std::vector<AddressPtr> &outputs) {
-  if (inputs.size() != 2 || outputs.size() != 1) {
-    MS_LOG(EXCEPTION) << "Sort needs 2 input and 1 outputs, but get inputs: " << inputs.size()
-                      << "outputs: " << outputs.size();
+bool ShiftCpuKernelMod<T>::Launch(const std::vector<AddressPtr> &inputs,
+                                  const std::vector<AddressPtr> & /* workspace */,
+                                  const std::vector<AddressPtr> &outputs) {
+  if (inputs.size() != 2) {
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of inputs should be 2, but got " << inputs.size()
+                      << " input(s).";
+  }
+  if (outputs.size() != 1) {
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of outputs should be 1, but got " << outputs.size()
+                      << " output(s).";
   }
   auto input = reinterpret_cast<T *>(inputs[0]->addr);
   const auto fill_value = reinterpret_cast<T *>(inputs[1]->addr)[0];
   auto output = reinterpret_cast<T *>(outputs[0]->addr);
 
   if (outputs[0]->size != inputs[0]->size) {
-    MS_LOG(EXCEPTION) << "Error output data size!";
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_
+                      << "', the memory size of output should be equal to the memory size "
+                         "of the first input, but got the memory size of output: "
+                      << outputs[0]->size << " and the memory size of the first input: " << inputs[0]->size;
   }
 
   // if periods_ is 0, do nothing
@@ -92,8 +104,8 @@ bool ShiftCpuKernel<T>::Launch(const std::vector<AddressPtr> &inputs, const std:
     return true;
   }
 
-  if (inputs[0]->size != outer_size * axis_size * inner_size * sizeof(T)) {
-    MS_LOG(EXCEPTION) << "Error input data size!";
+  if (inputs[0]->size != LongToSize(outer_size * axis_size * inner_size) * sizeof(T)) {
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the memory size of inputs error.";
   }
 
   // check if the tensor is linear
@@ -108,21 +120,21 @@ bool ShiftCpuKernel<T>::Launch(const std::vector<AddressPtr> &inputs, const std:
 
   // normal procedure
   std::vector<common::Task> tasks;
-  tasks.reserve(outer_size);
+  tasks.reserve(LongToSize(outer_size));
   for (int i = 0; i < outer_size; ++i) {
     (void)tasks.emplace_back([this, i, fill_value, axis_size, inner_size, input, output, outputs] {
-      size_t offset = i * axis_size * inner_size;
-      size_t input_offset = offset + copy_src_begin_ * inner_size;
-      size_t output_offset = offset + copy_dst_begin_ * inner_size;
+      size_t offset = LongToSize(i * axis_size * inner_size);
+      size_t input_offset = offset + LongToSize(copy_src_begin_ * inner_size);
+      size_t output_offset = offset + LongToSize(copy_dst_begin_ * inner_size);
       size_t copy_size = copy_size_ * inner_size * sizeof(T);
       size_t dst_max_size = outputs[0]->size - output_offset;
       (void)memcpy_s(output + output_offset, dst_max_size, input + input_offset, copy_size);
-      size_t fill_offset = offset + fill_begin_ * inner_size;
+      size_t fill_offset = offset + LongToSize(fill_begin_ * inner_size);
       (void)std::fill_n(output + fill_offset, fill_size_ * inner_size, fill_value);
       return common::SUCCESS;
     });
   }
-  (void)common::ThreadPool::GetInstance().SyncRun(tasks);
+  ParallelLaunch(tasks);
   return true;
 }
 }  // namespace kernel

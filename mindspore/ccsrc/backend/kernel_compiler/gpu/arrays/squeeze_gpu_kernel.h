@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -27,13 +27,10 @@
 namespace mindspore {
 namespace kernel {
 template <typename T>
-class SqueezeGpuKernel : public GpuKernel {
+class SqueezeGpuKernelMod : public NativeGpuKernelMod {
  public:
-  SqueezeGpuKernel() { ResetResource(); }
-  ~SqueezeGpuKernel() override = default;
-  const std::vector<size_t> &GetInputSizeList() const override { return input_size_list_; }
-  const std::vector<size_t> &GetOutputSizeList() const override { return output_size_list_; }
-  const std::vector<size_t> &GetWorkspaceSizeList() const override { return workspace_size_list_; }
+  SqueezeGpuKernelMod() { ResetResource(); }
+  ~SqueezeGpuKernelMod() override = default;
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
               const std::vector<AddressPtr> &outputs, void *stream_ptr) override {
@@ -45,31 +42,27 @@ class SqueezeGpuKernel : public GpuKernel {
     cudaError_t ret =
       cudaMemcpyAsync(output, input, input_size_, cudaMemcpyDeviceToDevice, reinterpret_cast<cudaStream_t>(stream_ptr));
     if (ret) {
-      MS_LOG(ERROR) << "cudaMemcpyAsync error in SqueezeGpuKernel::Launch, error code is " << ret;
+      MS_LOG(ERROR) << "cudaMemcpyAsync error in SqueezeGpuKernelMod::Launch, error code is " << ret;
       return false;
     }
     return true;
   }
 
   bool Init(const CNodePtr &kernel_node) override {
+    auto kernel_name = AnfAlgo::GetCNodeName(kernel_node);
     kernel_node_ = kernel_node;
     auto axis = GetAttr<std::vector<int64_t>>(kernel_node, "axis");
     auto input_shape = AnfAlgo::GetInputRealDeviceShapeIfExist(kernel_node, 0);
-    is_null_input_ = CHECK_NULL_INPUT(input_shape);
+    is_null_input_ = CHECK_SHAPE_NULL(input_shape, kernel_name, "input");
     if (is_null_input_) {
-      MS_LOG(WARNING) << "For 'SqueezeGpuKernel', input is null";
       InitSizeLists();
       return true;
     }
     int64_t dims = SizeToLong(input_shape.size());
-    if (dims == 0) {
-      MS_LOG(ERROR) << "Squeeze requires input tensor's dimension can't be 0, but got 0.";
-      return false;
-    }
     for (const auto i : axis) {
-      if (i < -dims || i >= dims) {
-        MS_LOG(ERROR) << "Squeeze requires axis should be in [" << -dims << ", " << dims << "), but got " << i << ".";
-        return false;
+      if (dims != 0 && (i < -dims || i >= dims)) {
+        MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the 'axis' should be in the range [-" << dims << "," << dims
+                          << "), but got " << i;
       }
     }
     input_size_ = std::accumulate(input_shape.begin(), input_shape.end(), sizeof(T), std::multiplies<size_t>());
@@ -94,9 +87,6 @@ class SqueezeGpuKernel : public GpuKernel {
  private:
   size_t input_size_;
   bool is_null_input_;
-  std::vector<size_t> input_size_list_;
-  std::vector<size_t> output_size_list_;
-  std::vector<size_t> workspace_size_list_;
 };
 }  // namespace kernel
 }  // namespace mindspore

@@ -101,7 +101,7 @@ AUX_SOURCE_DIRECTORY(${MINDDATA_DIR}/kernels/image/lite_cv  MINDDATA_KERNELS_IMA
 
 AUX_SOURCE_DIRECTORY(${MINDDATA_DIR}/kernels/ir MINDDATA_KERNELS_IR_SRC_FILES)
 
-if(BUILD_MINDDATA STREQUAL "full")
+if(MSLITE_MINDDATA_IMPLEMENT STREQUAL "full")
     include_directories("${MINDDATA_DIR}")
     include_directories("${MINDDATA_DIR}/kernels/image")
     include_directories("${MINDDATA_DIR}/liteapi")
@@ -112,6 +112,7 @@ if(BUILD_MINDDATA STREQUAL "full")
         ${TOP_DIR}/mindspore/lite/src/cxx_api/tensor_utils.cc
         ${TOP_DIR}/mindspore/lite/src/cxx_api/tensor/tensor_impl.cc
         ${TOP_DIR}/mindspore/lite/src/tensor.cc
+        ${TOP_DIR}/mindspore/lite/src/common/utils.cc
         ${TOP_DIR}/mindspore/lite/src/ms_tensor.cc
         ${TOP_DIR}/mindspore/lite/src/common/string_util.cc
         ${TOP_DIR}/mindspore/lite/src/common/lite_utils.cc
@@ -132,6 +133,7 @@ if(BUILD_MINDDATA STREQUAL "full")
         ${MINDDATA_DIR}/core/global_context.cc
         ${MINDDATA_DIR}/core/client.cc
         ${MINDDATA_DIR}/engine/tree_adapter_lite.cc
+        ${MINDDATA_DIR}/engine/tree_modifier.cc
         ${MINDDATA_DIR}/engine/consumers/pull_based_tree_consumer.cc
         ${MINDDATA_DIR}/engine/consumers/tree_consumer.cc
         ${MINDDATA_DIR}/engine/ir/datasetops/dataset_node.cc
@@ -176,6 +178,7 @@ if(BUILD_MINDDATA STREQUAL "full")
         ${MINDDATA_DIR}/engine/opt/pre/deep_copy_pass.cc
         ${MINDDATA_DIR}/engine/opt/post/auto_worker_pass.cc
         ${MINDDATA_DIR}/engine/opt/pass.cc
+        ${MINDDATA_DIR}/engine/perf/auto_tune.cc
         ${MINDDATA_DIR}/engine/perf/profiling.cc
         ${MINDDATA_DIR}/engine/perf/monitor.cc
         ${MINDDATA_DIR}/engine/perf/device_queue_tracing.cc
@@ -329,7 +332,7 @@ if(BUILD_MINDDATA STREQUAL "full")
         target_link_libraries(minddata-lite_static log)
     elseif()
 endif()
-elseif(BUILD_MINDDATA STREQUAL "wrapper")
+elseif(MSLITE_MINDDATA_IMPLEMENT STREQUAL "wrapper")
     include_directories("${MINDDATA_DIR}/kernels/image")
     include_directories("${MINDDATA_DIR}/util")
     include_directories(${CMAKE_CURRENT_SOURCE_DIR}/wrapper)
@@ -424,6 +427,7 @@ elseif(BUILD_MINDDATA STREQUAL "wrapper")
             ${CORE_DIR}/utils/status.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/../src/cxx_api/types.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/../src/tensor.cc
+            ${CMAKE_CURRENT_SOURCE_DIR}/../src/common/utils.cc
             )
 
     add_library(minddata-lite SHARED
@@ -457,7 +461,7 @@ elseif(BUILD_MINDDATA STREQUAL "wrapper")
     if(PLATFORM_ARM32 OR PLATFORM_ARM64)
         target_link_libraries(minddata-lite log)
     endif()
-elseif(BUILD_MINDDATA STREQUAL "lite")
+elseif(MSLITE_MINDDATA_IMPLEMENT STREQUAL "lite")
     list(REMOVE_ITEM MINDDATA_CORE_SRC_FILES "${MINDDATA_DIR}/core/client.cc")
     list(REMOVE_ITEM MINDDATA_KERNELS_SRC_FILES "${MINDDATA_DIR}/kernels/py_func_op.cc")
     add_library(minddata_eager_mid OBJECT
@@ -593,7 +597,7 @@ elseif(BUILD_MINDDATA STREQUAL "lite")
         endif()
         target_link_libraries(minddata-lite ${LIBCLANG_RT_LIB})
     endif()
-elseif(BUILD_MINDDATA STREQUAL "lite_cv")
+elseif(MSLITE_MINDDATA_IMPLEMENT STREQUAL "lite_cv")
     include_directories(${MINDDATA_DIR}/kernels/image)
     message(STATUS ${MINDDATA_DIR}/kernels/image)
     add_library(minddata-lite SHARED

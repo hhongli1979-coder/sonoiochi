@@ -147,6 +147,7 @@ set(LITE_SRC
         ${LITE_DIR}/src/schema_tensor_wrapper.cc
         ${LITE_DIR}/src/tensorlist.cc
         ${LITE_DIR}/src/tensor.cc
+        ${LITE_DIR}/src/tensor_category.cc
         ${LITE_DIR}/src/weight_decoder.cc
         ${LITE_DIR}/src/huffman_decode.cc
         ${LITE_DIR}/src/common/log.cc
@@ -154,7 +155,15 @@ set(LITE_SRC
         ${LITE_DIR}/../core/utils/status.cc
         ### tools
         ${LITE_DIR}/tools/common/flag_parser.cc
+        ${LITE_DIR}/tools/converter/quantizer/fse_decoder.cc
+        ${LITE_DIR}/tools/converter/quantizer/fse_bit_stream.cc
         )
+if(MSLITE_ENABLE_SERVER_INFERENCE)
+    set(LITE_SRC
+            ${LITE_SRC}
+            ${LITE_DIR}/src/pack_weight_manager.cc
+            )
+endif()
 
 set(REGISTRY_SRC
         ${MICRO_DIR}/coder/opcoders/kernel_registry.cc

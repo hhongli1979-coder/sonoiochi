@@ -142,6 +142,20 @@ void RowMajor2Row32Major(const float *src_ptr, float *dst_ptr, int col, int row)
   }
 }
 
+void RowMajor2Row64Major(const float *src_ptr, float *dst_ptr, int col, int row) {
+  // Not exactly aligned to 32, but aligned to 24 or 16 or 8 If 32 is not met.
+  int row_block_num = UP_DIV(row, C16NUM);
+  int row_block = C4NUM;
+  for (int i = 0; i < row_block_num; i += row_block) {
+    row_block = MSMIN(C4NUM, row_block_num - i);  // max_tile = 4
+    int row_remainder = MSMIN(row_block * C16NUM, row - i * C16NUM);
+    for (int oc = 0; oc < col; ++oc) {
+      memcpy(dst_ptr, src_ptr + oc * row + i * C16NUM, row_remainder * sizeof(float));
+      dst_ptr += row_block * C16NUM;
+    }
+  }
+}
+
 #ifdef ENABLE_ARM64
 void RowMajor2Col12Major_arm64(const float *src_c, float *dst_c, size_t col) {
   size_t stride = col * sizeof(float);
@@ -283,7 +297,7 @@ void RowMajor2Col12Major(const float *src_ptr, float *dst_ptr, int row, int col)
       __m128 src2 = _mm_loadu_ps(src_c + col);
       __m128 src3 = _mm_loadu_ps(src_c + 2 * col);
       __m128 src4 = _mm_loadu_ps(src_c + 3 * col);
-      src_c += 4 * col;
+      src_c += C4NUM * col;
       __m128 src12L = _mm_unpacklo_ps(src1, src2);
       __m128 src12H = _mm_unpackhi_ps(src1, src2);
       __m128 src34L = _mm_unpacklo_ps(src3, src4);
@@ -298,7 +312,7 @@ void RowMajor2Col12Major(const float *src_ptr, float *dst_ptr, int row, int col)
       __m128 src6 = _mm_loadu_ps(src_c + col);
       __m128 src7 = _mm_loadu_ps(src_c + 2 * col);
       __m128 src8 = _mm_loadu_ps(src_c + 3 * col);
-      src_c += 4 * col;
+      src_c += C4NUM * col;
       __m128 src56L = _mm_unpacklo_ps(src5, src6);
       __m128 src56H = _mm_unpackhi_ps(src5, src6);
       __m128 src78L = _mm_unpacklo_ps(src7, src8);
@@ -312,7 +326,7 @@ void RowMajor2Col12Major(const float *src_ptr, float *dst_ptr, int row, int col)
       __m128 src10 = _mm_loadu_ps(src_c + col);
       __m128 src11 = _mm_loadu_ps(src_c + 2 * col);
       __m128 src12 = _mm_loadu_ps(src_c + 3 * col);
-      src_c += 4 * col;
+      src_c += C4NUM * col;
       __m128 src910L = _mm_unpacklo_ps(src9, src10);
       __m128 src910H = _mm_unpackhi_ps(src9, src10);
       __m128 src1112L = _mm_unpacklo_ps(src11, src12);
@@ -563,27 +577,27 @@ void RowMajor2Col8Major(const float *src_ptr, float *dst_ptr, int row, int col) 
       __m128 src2 = _mm_loadu_ps(src_c + col);
       __m128 src3 = _mm_loadu_ps(src_c + 2 * col);
       __m128 src4 = _mm_loadu_ps(src_c + 3 * col);
-      src_c += 4 * col;
+      src_c += C4NUM * col;
       __m128 src12L = _mm_unpacklo_ps(src1, src2);  // x5
       __m128 src12H = _mm_unpackhi_ps(src1, src2);  // x1
       __m128 src34L = _mm_unpacklo_ps(src3, src4);  // x
       __m128 src34H = _mm_unpackhi_ps(src3, src4);
       _mm_storeu_ps(dst_c, _mm_movelh_ps(src12L, src34L));
-      _mm_storeu_ps(dst_c + 8, _mm_movehl_ps(src34L, src12L));
-      _mm_storeu_ps(dst_c + 16, _mm_movelh_ps(src12H, src34H));
-      _mm_storeu_ps(dst_c + 24, _mm_movehl_ps(src34H, src12H));
+      _mm_storeu_ps(dst_c + C8NUM, _mm_movehl_ps(src34L, src12L));
+      _mm_storeu_ps(dst_c + C16NUM, _mm_movelh_ps(src12H, src34H));
+      _mm_storeu_ps(dst_c + C24NUM, _mm_movehl_ps(src34H, src12H));
 
       __m128 src5 = _mm_loadu_ps(src_c);
       __m128 src6 = _mm_loadu_ps(src_c + col);
       __m128 src7 = _mm_loadu_ps(src_c + 2 * col);
       __m128 src8 = _mm_loadu_ps(src_c + 3 * col);
-      src_c += 4 * col;
+      src_c += C4NUM * col;
       __m128 src56L = _mm_unpacklo_ps(src5, src6);
       __m128 src56H = _mm_unpackhi_ps(src5, src6);
       __m128 src78L = _mm_unpacklo_ps(src7, src8);
       __m128 src78H = _mm_unpackhi_ps(src7, src8);
-      _mm_storeu_ps(dst_c + 4, _mm_movelh_ps(src56L, src78L));
-      _mm_storeu_ps(dst_c + 12, _mm_movehl_ps(src78L, src56L));
+      _mm_storeu_ps(dst_c + C4NUM, _mm_movelh_ps(src56L, src78L));
+      _mm_storeu_ps(dst_c + C12NUM, _mm_movehl_ps(src78L, src56L));
       _mm_storeu_ps(dst_c + 20, _mm_movelh_ps(src56H, src78H));
       _mm_storeu_ps(dst_c + 28, _mm_movehl_ps(src78H, src56H));
 #else
@@ -632,12 +646,13 @@ void RowMajor2Col16Major(const float *src_ptr, float *dst_ptr, int row, int col)
 #ifdef ENABLE_AVX
       Transpose8X8Fp32Avx(src_c, dst_c, col, C16NUM);
       Transpose8X8Fp32Avx(src_c + C8NUM * col, dst_c + C8NUM, col, C16NUM);
-#endif
+#else
       for (int tr = 0; tr < C16NUM; tr++) {
         for (int tc = 0; tc < C8NUM; tc++) {
           dst_c[tc * C16NUM + tr] = src_c[tr * col + tc];
         }
       }
+#endif
     }
     for (; ci < col; ci++) {
       const float *src_c = src_r + ci;
@@ -666,20 +681,59 @@ void RowMajor2Col16Major(const float *src_ptr, float *dst_ptr, int row, int col)
   }
 }
 
-void RowMajor2Col32Major(const float *src_ptr, float *dst_ptr, int col, int row) {
+void RowMajor2Col32Major(const float *src_ptr, float *dst_ptr, int row, int col) {
   // Not exactly aligned to 32, but aligned to 24 or 16 or 8 If 32 is not met.
-  int col_block_num = UP_DIV(col, C8NUM);
-  int col_block = C4NUM;
-  for (int i = 0; i < col_block_num; i += col_block) {
-    col_block = MSMIN(C4NUM, col_block_num - i);  // max_tile = 4
-    int index = i * row * C8NUM;
-    int col_remainder = MSMIN(C8NUM * col_block, col - i * C8NUM);
-    for (int ir = 0; ir < row; ++ir) {
-      for (int oc = 0; oc < col_remainder; ++oc) {
-        int oc_index = oc * row + ir + index;
-        dst_ptr[oc] = src_ptr[oc_index];
+#ifdef ENABLE_AVX
+  int col8 = col / C8NUM * C8NUM;
+#endif
+  int all_block_num = UP_DIV(row, C8NUM);
+  int cur_block = C4NUM;
+  for (int i = 0; i < all_block_num; i += cur_block) {
+    cur_block = MSMIN(C4NUM, all_block_num - i);  // max_tile = 4
+    int dst_stride = cur_block * C8NUM;
+    int row_num = MSMIN(dst_stride, row - i * C8NUM);
+#ifdef ENABLE_AVX
+    int row8_num = row_num / C8NUM * C8NUM;
+#endif
+    const float *src = src_ptr + i * C8NUM * col;
+    float *dst = dst_ptr + i * C8NUM * col;
+    int r = 0;
+#ifdef ENABLE_AVX
+    for (; r < row8_num; r += C8NUM) {
+      int c = 0;
+      for (; c < col8; c += C8NUM) {
+        Transpose8X8Fp32Avx(src + r * col + c, dst + c * dst_stride + r, col, dst_stride);
       }
-      dst_ptr += col_block * C8NUM;
+      for (; c < col; ++c) {
+        for (int k = 0; k < C8NUM; ++k) {
+          dst[c * dst_stride + r + k] = src[r * col + c + k * col];
+        }
+      }
+    }
+#endif
+    for (; r < row_num; r++) {
+      for (int c = 0; c < col; ++c) {
+        dst[c * dst_stride + r] = src[r * col + c];
+      }
+    }
+  }
+}
+
+void RowMajor2Col64Major(const float *src_ptr, float *dst_ptr, int row, int col) {
+  // Not exactly aligned to 64, but aligned to 48 or 32 or 16 If 64 is not met.
+  int all_block_num = UP_DIV(row, C16NUM);
+  int cur_block = C4NUM;
+  for (int i = 0; i < all_block_num; i += cur_block) {
+    cur_block = MSMIN(C4NUM, all_block_num - i);  // max_tile = 4
+    int dst_stride = cur_block * C16NUM;
+    int row_num = MSMIN(dst_stride, row - i * C8NUM);
+    const float *src = src_ptr + i * C16NUM * col;
+    float *dst = dst_ptr + i * C16NUM * col;
+    int r = 0;
+    for (; r < row_num; r++) {
+      for (int c = 0; c < col; ++c) {
+        dst[c * dst_stride + r] = src[r * col + c];
+      }
     }
   }
 }
@@ -828,7 +882,7 @@ void RowMajor2Col4Major(const float *src_ptr, float *dst_ptr, int row, int col) 
       __m128 src2 = _mm_loadu_ps(src_c + col);
       __m128 src3 = _mm_loadu_ps(src_c + 2 * col);
       __m128 src4 = _mm_loadu_ps(src_c + 3 * col);
-      src_c += 4 * col;
+      src_c += C4NUM * col;
       __m128 src12L = _mm_unpacklo_ps(src1, src2);
       __m128 src12H = _mm_unpackhi_ps(src1, src2);
       __m128 src34L = _mm_unpacklo_ps(src3, src4);
@@ -2117,4 +2171,428 @@ void MatVecMulRowxColKernel(float *dst, const float *src, const float *weight, c
   }
 }
 #endif
+#endif
+
+void GemmIsNotPack(const float *a, const float *b, float *c, const float *bias, int row, int deep) {
+  int index = 0;
+#ifdef ENABLE_AVX512
+  __m512 b_data16 = _mm512_set1_ps(b[0]);
+  __m512 bias_data16 = _mm512_set1_ps(bias[0]);
+#endif
+#ifdef ENABLE_AVX
+  __m256 b_data8 = _mm256_set1_ps(b[0]);
+  __m256 bias_data8 = _mm256_set1_ps(bias[0]);
+#endif
+#if defined(ENABLE_SSE) || defined(ENABLE_ARM)
+  MS_FLOAT32X4 b_data4 = MS_MOVQ_F32(b[0]);
+  MS_FLOAT32X4 bias_data4 = MS_MOVQ_F32(bias[0]);
+#endif
+
+#ifdef ENABLE_AVX512
+  for (; index < row - C16NUM; index += C16NUM) {
+    __m512 a_data = _mm512_loadu_ps(a + index);
+    _mm512_storeu_ps(c + index, b_data16 * a_data + bias_data16);
+  }
+#endif
+
+#ifdef ENABLE_AVX
+  for (; index < row - C8NUM; index += C8NUM) {
+    __m256 a_data = _mm256_loadu_ps(a + index);
+    _mm256_storeu_ps(c + index, b_data8 * a_data + bias_data8);
+  }
+#endif
+
+#if defined(ENABLE_SSE) || defined(ENABLE_ARM)
+  for (; index < row - C4NUM; index += C4NUM) {
+    MS_FLOAT32X4 a_data = MS_LDQ_F32(a + index);
+    MS_STQ_F32(c + index, MS_ADD128_F32(MS_MUL128_F32(b_data4, a_data), bias_data4));
+  }
+#endif
+
+  for (; index < row; ++index) {
+    c[index] = a[index] * b[0] + bias[0];
+  }
+}
+
+void GemmIsNotPackOptimize(const float *a, const float *b, float *c, const float *bias, int m, int k) {
+  // gemm dot is [m, k] * [k, 1] ==>> [m, 1]
+  int m_index = 0;
+#ifdef ENABLE_AVX512
+  // block 8
+  for (; m_index <= m - C8NUM; m_index += C8NUM) {
+    int k_index = 0;
+    MS_FLOAT32X8 dst = MS_MOV256_F32(bias[0]);
+    MS_SET_ZERO512X8_F32(dst16_)
+    for (; k_index <= k - C16NUM; k_index += C16NUM) {
+      __m512 weight = _mm512_loadu_ps(b + k_index);
+      MS_LOAD512X8_F32(src, a + m_index * k + k_index, k)
+      MS_FMADD512X8_F32(src, weight, dst16_)
+    }
+    MS_F32X8_GETI(dst, 0) += _mm512_reduce_add_ps(dst16_1);
+    MS_F32X8_GETI(dst, 1) += _mm512_reduce_add_ps(dst16_2);
+    MS_F32X8_GETI(dst, 2) += _mm512_reduce_add_ps(dst16_3);
+    MS_F32X8_GETI(dst, 3) += _mm512_reduce_add_ps(dst16_4);
+    MS_F32X8_GETI(dst, 4) += _mm512_reduce_add_ps(dst16_5);
+    MS_F32X8_GETI(dst, 5) += _mm512_reduce_add_ps(dst16_6);
+    MS_F32X8_GETI(dst, 6) += _mm512_reduce_add_ps(dst16_7);
+    MS_F32X8_GETI(dst, 7) += _mm512_reduce_add_ps(dst16_8);
+    for (; k_index < k; k_index++) {
+      MS_F32X8_GETI(dst, 0) += b[k_index] * a[m_index * k + k_index];
+      MS_F32X8_GETI(dst, 1) += b[k_index] * a[m_index * k + k_index + k];
+      MS_F32X8_GETI(dst, 2) += b[k_index] * a[m_index * k + k_index + 2 * k];
+      MS_F32X8_GETI(dst, 3) += b[k_index] * a[m_index * k + k_index + 3 * k];
+      MS_F32X8_GETI(dst, 4) += b[k_index] * a[m_index * k + k_index + 4 * k];
+      MS_F32X8_GETI(dst, 5) += b[k_index] * a[m_index * k + k_index + 5 * k];
+      MS_F32X8_GETI(dst, 6) += b[k_index] * a[m_index * k + k_index + 6 * k];
+      MS_F32X8_GETI(dst, 7) += b[k_index] * a[m_index * k + k_index + 7 * k];
+    }
+    MS_ST256_F32(c + m_index, dst);
+  }
+#endif
+
+  // block 1
+  for (; m_index < m; m_index++) {
+    c[m_index] = bias[0];
+    int k_index = 0;
+#ifdef ENABLE_AVX512
+    __m512 dst1 = _mm512_setzero_ps();
+    for (; k_index <= k - C16NUM; k_index += C16NUM) {
+      __m512 weight = _mm512_loadu_ps(b + k_index);
+      __m512 a1 = _mm512_loadu_ps(a + m_index * k + k_index);
+      dst1 = _mm512_fmadd_ps(weight, a1, dst1);
+    }
+    c[m_index] += _mm512_reduce_add_ps(dst1);
+#endif
+    for (; k_index < k; k_index++) {
+      c[m_index] += b[k_index] * a[m_index * k + k_index];
+    }
+  }
+}
+
+#ifdef ENABLE_ARM64
+void MatMul4x1Kernel(const float *input, const float *weight, float *output, const float *bias, size_t deep) {
+  // 1: LoopD16, 2: LoopD12, 3: LoopD8, 4: LoopD4, 5: LoopD1, 6: LoopDEnd, 7: LoopDTail, 8: LoopDTailCompute
+  // 9: WriteBack
+  asm volatile(
+    "mov x8, %[input]\n"
+    "mov x9, %[weight]\n"
+    "mov x10, %[deep]\n"
+    "add x5, %[input], %[deep], LSL #2\n"
+    "add x6, %[input], %[deep], LSL #3\n"
+    "add x7, x5, %[deep], LSL #3\n"
+    "dup v0.2d, xzr\n"
+    "dup v1.2d, xzr\n"
+    "dup v2.2d, xzr\n"
+    "dup v3.2d, xzr\n"
+    "subs x10, x10, #16\n"
+    "blt 2f\n"
+    "1:\n"  // LoopD16
+    "ld1 {v4.4s, v5.4s, v6.4s, v7.4s}, [x8], #64\n"
+    "ld1 {v16.4s, v17.4s, v18.4s, v19.4s}, [x5], #64\n"
+    "ld1 {v20.4s, v21.4s, v22.4s, v23.4s}, [x6], #64\n"
+    "ld1 {v24.4s, v25.4s, v26.4s, v27.4s}, [x7], #64\n"
+    "ld1 {v28.4s, v29.4s, v30.4s, v31.4s}, [x9], #64\n"
+    "fmla v0.4s, v4.4s, v28.4s\n"
+    "fmla v1.4s, v16.4s, v28.4s\n"
+    "fmla v2.4s, v20.4s, v28.4s\n"
+    "fmla v3.4s, v24.4s, v28.4s\n"
+    "fmla v0.4s, v5.4s, v29.4s\n"
+    "fmla v1.4s, v17.4s, v29.4s\n"
+    "fmla v2.4s, v21.4s, v29.4s\n"
+    "fmla v3.4s, v25.4s, v29.4s\n"
+    "fmla v0.4s, v6.4s, v30.4s\n"
+    "fmla v1.4s, v18.4s, v30.4s\n"
+    "fmla v2.4s, v22.4s, v30.4s\n"
+    "fmla v3.4s, v26.4s, v30.4s\n"
+    "fmla v0.4s, v7.4s, v31.4s\n"
+    "fmla v1.4s, v19.4s, v31.4s\n"
+    "fmla v2.4s, v23.4s, v31.4s\n"
+    "fmla v3.4s, v27.4s, v31.4s\n"
+    "subs x10, x10, #16\n"
+    "bge 1b\n"
+    "2:\n"  // LoopD12
+    "adds x10, x10, #16\n"
+    "cbz x10, 6f\n"
+    "cmp x10, #12\n"
+    "blt 3f\n"
+    "ld1 {v4.4s, v5.4s, v6.4s}, [x8], #48\n"
+    "ld1 {v16.4s, v17.4s, v18.4s}, [x5], #48\n"
+    "ld1 {v20.4s, v21.4s, v22.4s}, [x6], #48\n"
+    "ld1 {v24.4s, v25.4s, v26.4s}, [x7], #48\n"
+    "ld1 {v28.4s, v29.4s, v30.4s}, [x9], #48\n"
+    "fmla v0.4s, v4.4s, v28.4s\n"
+    "fmla v1.4s, v16.4s, v28.4s\n"
+    "fmla v2.4s, v20.4s, v28.4s\n"
+    "fmla v3.4s, v24.4s, v28.4s\n"
+    "fmla v0.4s, v5.4s, v29.4s\n"
+    "fmla v1.4s, v17.4s, v29.4s\n"
+    "fmla v2.4s, v21.4s, v29.4s\n"
+    "fmla v3.4s, v25.4s, v29.4s\n"
+    "fmla v0.4s, v6.4s, v30.4s\n"
+    "fmla v1.4s, v18.4s, v30.4s\n"
+    "fmla v2.4s, v22.4s, v30.4s\n"
+    "fmla v3.4s, v26.4s, v30.4s\n"
+    "sub x10, x10, #12\n"
+    "b 7f\n"
+    "3:\n"  // LoopD8
+    "cmp x10, #8\n"
+    "blt 4f\n"
+    "ld1 {v4.4s, v5.4s}, [x8], #32\n"
+    "ld1 {v16.4s, v17.4s}, [x5], #32\n"
+    "ld1 {v20.4s, v21.4s}, [x6], #32\n"
+    "ld1 {v24.4s, v25.4s}, [x7], #32\n"
+    "ld1 {v28.4s, v29.4s}, [x9], #32\n"
+    "fmla v0.4s, v4.4s, v28.4s\n"
+    "fmla v1.4s, v16.4s, v28.4s\n"
+    "fmla v2.4s, v20.4s, v28.4s\n"
+    "fmla v3.4s, v24.4s, v28.4s\n"
+    "fmla v0.4s, v5.4s, v29.4s\n"
+    "fmla v1.4s, v17.4s, v29.4s\n"
+    "fmla v2.4s, v21.4s, v29.4s\n"
+    "fmla v3.4s, v25.4s, v29.4s\n"
+    "sub x10, x10, #8\n"
+    "b 7f\n"
+    "4:\n"  // LoopD4
+    "cmp x10, #4\n"
+    "blt 7f\n"
+    "ld1 {v4.4s}, [x8], #16\n"
+    "ld1 {v16.4s}, [x5], #16\n"
+    "ld1 {v20.4s}, [x6], #16\n"
+    "ld1 {v24.4s}, [x7], #16\n"
+    "ld1 {v28.4s}, [x9], #16\n"
+    "fmla v0.4s, v4.4s, v28.4s\n"
+    "fmla v1.4s, v16.4s, v28.4s\n"
+    "fmla v2.4s, v20.4s, v28.4s\n"
+    "fmla v3.4s, v24.4s, v28.4s\n"
+    "sub x10, x10, #4\n"
+    "7:\n"
+    "cbz x10, 6f\n"
+    "dup v4.2d, xzr\n"
+    "dup v16.2d, xzr\n"
+    "dup v20.2d, xzr\n"
+    "dup v24.2d, xzr\n"
+    "dup v28.2d, xzr\n"
+    "subs x10, x10, #2\n"
+    "blt 5f\n"
+    "ld1 {v4.d}[0], [x8], #8\n"  // LoopD2
+    "ld1 {v16.d}[0], [x5], #8\n"
+    "ld1 {v20.d}[0], [x6], #8\n"
+    "ld1 {v24.d}[0], [x7], #8\n"
+    "ld1 {v28.d}[0], [x9], #8\n"
+    "cbz x10, 8f\n"
+    "5:\n"  // LoopD1
+    "ld1 {v4.s}[2], [x8]\n"
+    "ld1 {v16.s}[2], [x5]\n"
+    "ld1 {v20.s}[2], [x6]\n"
+    "ld1 {v24.s}[2], [x7]\n"
+    "ld1 {v28.s}[2], [x9]\n"
+    "8:\n"
+    "fmla v0.4s, v4.4s, v28.4s\n"
+    "fmla v1.4s, v16.4s, v28.4s\n"
+    "fmla v2.4s, v20.4s, v28.4s\n"
+    "fmla v3.4s, v24.4s, v28.4s\n"
+    "6:\n"
+    "faddp v4.4s, v0.4s, v1.4s\n"
+    "faddp v5.4s, v2.4s, v3.4s\n"
+    "faddp v0.4s, v4.4s, v5.4s\n"
+    "cbz %[bias], 9f\n"
+    "ld1r {v1.4s}, [%[bias]]\n"
+    "fadd v0.4s, v0.4s, v1.4s\n"
+    "9:\n"
+    "st1 {v0.4s}, [%[output]]\n"
+
+    :
+    : [ input ] "r"(input), [ weight ] "r"(weight), [ output ] "r"(output), [ bias ] "r"(bias), [ deep ] "r"(deep)
+    : "cc", "x5", "x6", "x7", "x8", "x9", "x10", "v0", "v1", "v2", "v3", "v4", "v5", "v6", "v7", "v16", "v17", "v18",
+      "v19", "v20", "v21", "v22", "v23", "v24", "v25", "v26", "v27", "v28", "v29", "v30", "v31");
+}
+
+void MatMul2x1Kernel(const float *input, const float *weight, float *output, const float *bias, size_t deep) {
+  // 1: LoopD16, 2: LoopD12, 3: LoopD8, 4: LoopD4, 5: LoopD1, 6: LoopDEnd, 7: LoopDTail, 8: LoopDTailCompute
+  // 9: WriteBack
+  asm volatile(
+    "mov x8, %[input]\n"
+    "mov x9, %[weight]\n"
+    "mov x10, %[deep]\n"
+    "add x5, %[input], %[deep], LSL #2\n"
+    "dup v0.2d, xzr\n"
+    "dup v1.2d, xzr\n"
+    "subs x10, x10, #16\n"
+    "blt 2f\n"
+    "1:\n"  // LoopD16
+    "ld1 {v4.4s, v5.4s, v6.4s, v7.4s}, [x8], #64\n"
+    "ld1 {v16.4s, v17.4s, v18.4s, v19.4s}, [x5], #64\n"
+    "ld1 {v28.4s, v29.4s, v30.4s, v31.4s}, [x9], #64\n"
+    "fmla v0.4s, v4.4s, v28.4s\n"
+    "fmla v1.4s, v16.4s, v28.4s\n"
+    "fmla v0.4s, v5.4s, v29.4s\n"
+    "fmla v1.4s, v17.4s, v29.4s\n"
+    "fmla v0.4s, v6.4s, v30.4s\n"
+    "fmla v1.4s, v18.4s, v30.4s\n"
+    "fmla v0.4s, v7.4s, v31.4s\n"
+    "fmla v1.4s, v19.4s, v31.4s\n"
+    "subs x10, x10, #16\n"
+    "bge 1b\n"
+    "2:\n"  // LoopD12
+    "adds x10, x10, #16\n"
+    "cbz x10, 6f\n"
+    "cmp x10, #12\n"
+    "blt 3f\n"
+    "ld1 {v4.4s, v5.4s, v6.4s}, [x8], #48\n"
+    "ld1 {v16.4s, v17.4s, v18.4s}, [x5], #48\n"
+    "ld1 {v28.4s, v29.4s, v30.4s}, [x9], #48\n"
+    "fmla v0.4s, v4.4s, v28.4s\n"
+    "fmla v1.4s, v16.4s, v28.4s\n"
+    "fmla v0.4s, v5.4s, v29.4s\n"
+    "fmla v1.4s, v17.4s, v29.4s\n"
+    "fmla v0.4s, v6.4s, v30.4s\n"
+    "fmla v1.4s, v18.4s, v30.4s\n"
+    "sub x10, x10, #12\n"
+    "b 7f\n"
+    "3:\n"  // LoopD8
+    "cmp x10, #8\n"
+    "blt 4f\n"
+    "ld1 {v4.4s, v5.4s}, [x8], #32\n"
+    "ld1 {v16.4s, v17.4s}, [x5], #32\n"
+    "ld1 {v28.4s, v29.4s}, [x9], #32\n"
+    "fmla v0.4s, v4.4s, v28.4s\n"
+    "fmla v1.4s, v16.4s, v28.4s\n"
+    "fmla v0.4s, v5.4s, v29.4s\n"
+    "fmla v1.4s, v17.4s, v29.4s\n"
+    "sub x10, x10, #8\n"
+    "b 7f\n"
+    "4:\n"  // LoopD4
+    "cmp x10, #4\n"
+    "blt 7f\n"
+    "ld1 {v4.4s}, [x8], #16\n"
+    "ld1 {v16.4s}, [x5], #16\n"
+    "ld1 {v28.4s}, [x9], #16\n"
+    "fmla v0.4s, v4.4s, v28.4s\n"
+    "fmla v1.4s, v16.4s, v28.4s\n"
+    "sub x10, x10, #4\n"
+    "7:\n"
+    "cbz x10, 6f\n"
+    "dup v4.2d, xzr\n"
+    "dup v16.2d, xzr\n"
+    "subs x10, x10, #2\n"
+    "blt 5f\n"
+    "ld1 {v4.d}[0], [x8], #8\n"  // LoopD2
+    "ld1 {v16.d}[0], [x5], #8\n"
+    "ld1 {v28.d}[0], [x9], #8\n"
+    "cbz x10, 8f\n"
+    "5:\n"  // LoopD1
+    "ld1 {v4.s}[2], [x8]\n"
+    "ld1 {v16.s}[2], [x5]\n"
+    "ld1 {v28.s}[2], [x9]\n"
+    "8:\n"
+    "fmla v0.4s, v4.4s, v28.4s\n"
+    "fmla v1.4s, v16.4s, v28.4s\n"
+    "6:\n"
+    "faddp v4.4s, v0.4s, v1.4s\n"
+    "faddp v0.4s, v4.4s, v4.4s\n"
+    "cbz %[bias], 9f\n"
+    "ld1r {v1.4s}, [%[bias]]\n"
+    "fadd v0.2s, v0.2s, v1.2s\n"
+    "9:\n"
+    "st1 {v0.2s}, [%[output]]\n"
+
+    :
+    : [ input ] "r"(input), [ weight ] "r"(weight), [ output ] "r"(output), [ bias ] "r"(bias), [ deep ] "r"(deep)
+    : "cc", "x5", "x8", "x9", "x10", "v0", "v1", "v4", "v5", "v6", "v7", "v16", "v17", "v18", "v19", "v28", "v29",
+      "v30", "v31", "memory");
+}
+
+void MatMul1x1Kernel(const float *input, const float *weight, float *output, const float *bias, size_t deep) {
+  // 1: LoopD16, 2: LoopD12, 3: LoopD8, 4: LoopD4, 5: LoopD1, 6: LoopDEnd, 7: LoopDTail, 8: LoopDTailCompute
+  // 9: WriteBack
+  asm volatile(
+    "mov x8, %[input]\n"
+    "mov x9, %[weight]\n"
+    "mov x10, %[deep]\n"
+    "dup v0.2d, xzr\n"
+    "subs x10, x10, #16\n"
+    "blt 2f\n"
+    "1:\n"  // LoopD16
+    "ld1 {v4.4s, v5.4s, v6.4s, v7.4s}, [x8], #64\n"
+    "ld1 {v28.4s, v29.4s, v30.4s, v31.4s}, [x9], #64\n"
+    "fmla v0.4s, v4.4s, v28.4s\n"
+    "fmla v0.4s, v5.4s, v29.4s\n"
+    "fmla v0.4s, v6.4s, v30.4s\n"
+    "fmla v0.4s, v7.4s, v31.4s\n"
+    "subs x10, x10, #16\n"
+    "bge 1b\n"
+    "2:\n"  // LoopD12
+    "adds x10, x10, #16\n"
+    "cbz x10, 6f\n"
+    "cmp x10, #12\n"
+    "blt 3f\n"
+    "ld1 {v4.4s, v5.4s, v6.4s}, [x8], #48\n"
+    "ld1 {v28.4s, v29.4s, v30.4s}, [x9], #48\n"
+    "fmla v0.4s, v4.4s, v28.4s\n"
+    "fmla v0.4s, v5.4s, v29.4s\n"
+    "fmla v0.4s, v6.4s, v30.4s\n"
+    "sub x10, x10, #12\n"
+    "b 7f\n"
+    "3:\n"  // LoopD8
+    "cmp x10, #8\n"
+    "blt 4f\n"
+    "ld1 {v4.4s, v5.4s}, [x8], #32\n"
+    "ld1 {v28.4s, v29.4s}, [x9], #32\n"
+    "fmla v0.4s, v4.4s, v28.4s\n"
+    "fmla v0.4s, v5.4s, v29.4s\n"
+    "sub x10, x10, #8\n"
+    "b 7f\n"
+    "4:\n"  // LoopD4
+    "cmp x10, #4\n"
+    "blt 7f\n"
+    "ld1 {v4.4s}, [x8], #16\n"
+    "ld1 {v28.4s}, [x9], #16\n"
+    "fmla v0.4s, v4.4s, v28.4s\n"
+    "sub x10, x10, #4\n"
+    "7:\n"
+    "cbz x10, 6f\n"
+    "dup v4.2d, xzr\n"
+    "subs x10, x10, #2\n"
+    "blt 5f\n"
+    "ld1 {v4.d}[0], [x8], #8\n"  // LoopD2
+    "ld1 {v28.d}[0], [x9], #8\n"
+    "cbz x10, 8f\n"
+    "5:\n"  // LoopD1
+    "ld1 {v4.s}[3], [x8]\n"
+    "ld1 {v28.s}[3], [x9]\n"
+    "8:\n"
+    "fmla v0.4s, v4.4s, v28.4s\n"
+    "6:\n"
+    "faddp v4.4s, v0.4s, v0.4s\n"
+    "faddp v0.4s, v4.4s, v4.4s\n"
+    "cbz %[bias], 9f\n"
+    "ld1 {v1.s}[0], [%[bias]]\n"
+    "fadd s0, s0, s1\n"
+    "9:\n"
+    "st1 {v0.s}[0], [%[output]]\n"
+
+    :
+    : [ input ] "r"(input), [ weight ] "r"(weight), [ output ] "r"(output), [ bias ] "r"(bias), [ deep ] "r"(deep)
+    : "cc", "x8", "x9", "x10", "v0", "v4", "v5", "v6", "v7", "v16", "v17", "v18", "v19", "v28", "v29", "v30", "v31");
+}
+
+void GemmIsNotPackByRow(const float *a, const float *b, float *c, const float *bias, int start_row, int end_row,
+                        int deep) {
+  const float *input = a + start_row * deep;
+  float *output = c + start_row;
+  const int step = C4NUM * deep;
+  for (; start_row <= end_row - C4NUM; start_row += C4NUM) {
+    MatMul4x1Kernel(input, b, output, bias, deep);
+    input += step;
+    output += C4NUM;
+  }
+  for (; start_row <= end_row - C2NUM; start_row += C2NUM) {
+    MatMul2x1Kernel(input, b, output, bias, deep);
+    input += C2NUM * deep;
+    output += C2NUM;
+  }
+  if (start_row == end_row - 1) {
+    MatMul1x1Kernel(input, b, output, bias, deep);
+  }
+}
 #endif

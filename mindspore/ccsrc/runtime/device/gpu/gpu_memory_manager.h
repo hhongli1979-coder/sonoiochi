@@ -26,10 +26,10 @@ class GPUMemoryManager : public MemoryManager {
   GPUMemoryManager() = default;
   virtual ~GPUMemoryManager() = default;
 
-  void MallocDeviceMemory() override;
-  void FreeDeviceMemory() override;
+  void Initialize() override;
+  void Finalize() override;
 
-  void *MallocMemFromMemPool(size_t size) override;
+  void *MallocMemFromMemPool(size_t size, bool from_persistent_mem) override;
   void FreeMemFromMemPool(void *device_ptr) override;
   std::vector<void *> MallocContinuousMemFromMemPool(size_t total_size, std::vector<size_t> size_list) override;
   bool MallocContinuousMemFromMemPool(const DeviceAddressPtrList &addr_list, size_t total_size,

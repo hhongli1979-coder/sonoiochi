@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -24,16 +24,22 @@
 namespace mindspore {
 namespace kernel {
 template <typename T>
-class LUCPUKernel : public CPUKernel {
+class LUCpuKernelMod : public NativeCpuKernelMod {
  public:
-  LUCPUKernel() = default;
-  ~LUCPUKernel() override = default;
+  LUCpuKernelMod() = default;
+  ~LUCpuKernelMod() override = default;
   void InitKernel(const CNodePtr &kernel_node) override;
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs) override;
 
  private:
   void InitMatrixInfo(const std::vector<size_t> &shape, size_t *row, size_t *col);
+  void InitPivotVecInfo(const std::vector<size_t> &shape, size_t *row, size_t *col);
+  void InitInputOutputSize(const CNodePtr &kernel_node) override;
+  T GetPermutatedValue(const T *lu_value, const std::vector<int> &per_value, size_t i, size_t j);
+  bool UpdateMajorPermutation(T *lu_value, std::vector<int> *const per_value, int *pivots, size_t k, size_t rows);
+  void SetPermutatedValue(T *lu_value, const std::vector<int> &per_value, size_t i, size_t j, const T &value);
+  size_t batch_size_{1};
   size_t a_row_{1};
   size_t a_col_{1};
   size_t lu_row_{1};
@@ -43,6 +49,7 @@ class LUCPUKernel : public CPUKernel {
   size_t permutation_row_{1};
   size_t permutation_col_{1};
   TypeId dtype_{kNumberTypeFloat32};
+  int *batch_pivots_{nullptr};
 };
 
 MS_REG_CPU_KERNEL_T(LU,
@@ -51,14 +58,14 @@ MS_REG_CPU_KERNEL_T(LU,
                       .AddOutputAttr(kNumberTypeFloat32)
                       .AddOutputAttr(kNumberTypeInt32)
                       .AddOutputAttr(kNumberTypeInt32),
-                    LUCPUKernel, float);
+                    LUCpuKernelMod, float);
 MS_REG_CPU_KERNEL_T(LU,
                     KernelAttr()
                       .AddInputAttr(kNumberTypeFloat64)
                       .AddOutputAttr(kNumberTypeFloat64)
                       .AddOutputAttr(kNumberTypeInt32)
                       .AddOutputAttr(kNumberTypeInt32),
-                    LUCPUKernel, double);
+                    LUCpuKernelMod, double);
 }  // namespace kernel
 }  // namespace mindspore
 

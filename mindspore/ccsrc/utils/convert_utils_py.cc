@@ -30,17 +30,30 @@
 #include "pipeline/jit/parse/parse_base.h"
 #include "pipeline/jit/parse/resolve.h"
 #include "ir/value.h"
+#include "ir/anf.h"
 #include "ir/tensor.h"
 #include "ir/param_info.h"
 #include "pybind_api/ir/base_ref_py.h"
+#include "ir/dtype/tensor_type.h"
 #include "utils/ms_context.h"
+#include "utils/convert_utils.h"
+#include "backend/session/anf_runtime_algorithm.h"
 
 namespace mindspore {
 py::object BuiltinsToPyData(const Any &value);
 py::object BuiltinsToPyData(const BaseRef &value);
 py::object VectorToPyData(const Any &value);
-py::object VectorRefToPyData(const VectorRef &value);
-
+py::object VectorRefToPyData(const VectorRef &value_list);
+py::object VectorRefToPyData(const VectorRef &value_list, const AbstractBasePtr &output);
+// Wrap VectorRef to CSRTensor
+py::object MakeCSRTensor(const VectorRef &value_list);
+py::object MakeCOOTensor(const VectorRef &value_list);
+ShapeVector ConvertToShapeVector(const ValuePtr &shape_ptr, const VectorRef &value_list, size_t shape_idx);
+py::object CSRTensorToPyData(const tensor::CSRTensorPtr &csr_tensor) {
+  auto ref = py::tuple(1);
+  ref[0] = csr_tensor;
+  return ref[0];
+}
 py::object TensorToPyData(const tensor::TensorPtr &tensor) {
   MS_EXCEPTION_IF_NULL(tensor);
   if (tensor->NeedWait()) {
@@ -128,6 +141,12 @@ static ValueNameToConverterVector value_name_to_converter = {
      tuple_container[0] = value->cast<tensor::MetaTensorPtr>();
      return tuple_container[0];
    }},
+  // CSRTensor
+  {tensor::CSRTensor::kTypeId,
+   [](const ValuePtr &value) -> py::object {
+     auto csr_tensor_ptr = value->cast<tensor::CSRTensorPtr>();
+     return CSRTensorToPyData(csr_tensor_ptr);
+   }},
   // RefKey
   {RefKey::kTypeId,
    [](const ValuePtr &value) -> py::object {
@@ -148,10 +167,10 @@ static ValueNameToConverterVector value_name_to_converter = {
      py::str res = value->cast<StringImmPtr>()->value();
      return res;
    }},
-  // ValueSequeue
-  {ValueSequeue::kTypeId,
+  // ValueSequence
+  {ValueSequence::kTypeId,
    [](const ValuePtr &value) -> py::object {
-     auto value_sequeue = value->cast<ValueSequeuePtr>()->value();
+     auto value_sequeue = value->cast<ValueSequencePtr>()->value();
      py::tuple res_sequeue(value_sequeue.size());
      for (size_t i = 0; i < value_sequeue.size(); i++) {
        res_sequeue[i] = ValueToPyData(value_sequeue[i]);
@@ -276,6 +295,19 @@ py::object AnyToPyData(const Any &value) {
   return ret;
 }
 
+py::object BaseRefToPyData(const BaseRef &value, const AbstractBasePtr &output) {
+  py::object ret;
+  // If output value is a tuple, check if abstract is a COOTensor in funcgraph output
+  if (utils::isa<VectorRef>(value)) {
+    MS_LOG(DEBUG) << "BaseRefToPyData, value is tuple: " << value.ToString();
+    auto vec_ref = utils::cast<VectorRef>(value);
+    ret = VectorRefToPyData(vec_ref, output);
+  } else {
+    ret = BaseRefToPyData(value);
+  }
+  return ret;
+}
+
 py::object BaseRefToPyData(const BaseRef &value) {
   py::object ret;
   MS_LOG(DEBUG) << "BaseRefToPyData " << value.ToString();
@@ -383,6 +415,32 @@ py::object VectorRefToPyData(const VectorRef &value_list) {
   return ret;
 }
 
+py::object VectorRefToPyData(const VectorRef &value_list, const AbstractBasePtr &output) {
+  MS_LOG(DEBUG) << "vector_ref";
+  // Current VectorRef reflects a COOTensor type
+  if (output->isa<abstract::AbstractCSRTensor>()) {
+    return MakeCSRTensor(value_list);
+  }
+  if (output->isa<abstract::AbstractCOOTensor>()) {
+    return MakeCOOTensor(value_list);
+  }
+  py::object ret;
+  size_t value_size = value_list.size();
+  auto ref_tuple = py::tuple(value_size);
+  abstract::AbstractTuplePtr tuple_output = output->cast<abstract::AbstractTuplePtr>();
+  bool is_abstract_tuple = tuple_output != nullptr;
+  for (size_t i = 0; i < value_size; i++) {
+    if (!is_abstract_tuple || i >= tuple_output->size()) {
+      // Fall back to original process
+      ref_tuple[i] = BaseRefToPyData(value_list[i]);
+    } else {
+      ref_tuple[i] = BaseRefToPyData(value_list[i], (*tuple_output)[i]);
+    }
+  }
+  ret = ref_tuple;
+  return ret;
+}
+
 void SetValueRange(const AbstractBasePtr &tensor, const py::object &output) {
   if (output.is_none()) {
     return;
@@ -455,8 +513,29 @@ static AbstractBasePtr ToMonadAbstract(const py::object &type_obj) {
   MS_LOG(EXCEPTION) << "Not a type object: " << py::str(type_obj);
 }
 
-AbstractBasePtr MakePyInferRes2Abstract(const py::object &shape_obj, const py::object &type_obj,
-                                        const py::object &output) {
+static py::object GetPyAbsItemOfTupleOut(const py::object &output, const size_t index) {
+  auto out_dict = output.cast<py::dict>();
+  auto type_obj = out_dict[ATTR_DTYPE];
+  auto shape_obj = out_dict[ATTR_SHAPE];
+  auto out_item = py::dict();
+  auto shape_tuple = shape_obj.cast<py::tuple>();
+  auto typeid_tuple = type_obj.cast<py::tuple>();
+  out_item[ATTR_DTYPE] = typeid_tuple[index];
+  out_item[ATTR_SHAPE] = shape_tuple[index];
+  if (output.contains(py::str(ATTR_MIN_SHAPE))) {
+    out_item[ATTR_MIN_SHAPE] = output[ATTR_MIN_SHAPE].cast<py::tuple>()[index];
+  }
+  if (output.contains(py::str(ATTR_MAX_SHAPE))) {
+    out_item[ATTR_MAX_SHAPE] = output[ATTR_MAX_SHAPE].cast<py::tuple>()[index];
+  }
+  out_item[ATTR_VALUE] = py::none();
+  return out_item;
+}
+
+AbstractBasePtr MakePyInferRes2Abstract(const py::object &output) {
+  auto out_dict = output.cast<py::dict>();
+  auto type_obj = out_dict[ATTR_DTYPE];
+  auto shape_obj = out_dict[ATTR_SHAPE];
   if ((py::isinstance<py::list>(shape_obj) || py::isinstance<py::tuple>(shape_obj)) && py::isinstance<Type>(type_obj)) {
     auto ret_vec = shape_obj.cast<ShapeVector>();
     auto ret_dtype = type_obj.cast<TypePtr>();
@@ -468,21 +547,21 @@ AbstractBasePtr MakePyInferRes2Abstract(const py::object &shape_obj, const py::o
     }
     return MakePyInferRes2AbstractTensor(shape_obj, type_obj, output);
   } else if (py::isinstance<py::tuple>(shape_obj) && py::isinstance<py::tuple>(type_obj)) {
-    auto shape_tuple = shape_obj.cast<py::tuple>();
     auto typeid_tuple = type_obj.cast<py::tuple>();
     AbstractBasePtrList ptr_list;
-    for (size_t it = 0; it < shape_tuple.size(); ++it) {
-      auto tensor_it = MakePyInferRes2Abstract(shape_tuple[it], typeid_tuple[it]);
+    for (size_t it = 0; it < typeid_tuple.size(); ++it) {
+      auto output_it = GetPyAbsItemOfTupleOut(output, it);
+      auto tensor_it = MakePyInferRes2Abstract(output_it);
       ptr_list.push_back(tensor_it);
     }
     auto tuple = std::make_shared<abstract::AbstractTuple>(ptr_list);
     return tuple;
   } else if (py::isinstance<py::list>(shape_obj) && py::isinstance<py::list>(type_obj)) {
-    auto shape_list = shape_obj.cast<py::list>();
     auto typeid_list = type_obj.cast<py::list>();
     AbstractBasePtrList ptr_list;
-    for (size_t it = 0; it < shape_list.size(); ++it) {
-      auto tensor_it = MakePyInferRes2Abstract(shape_list[it], typeid_list[it]);
+    for (size_t it = 0; it < typeid_list.size(); ++it) {
+      auto output_it = GetPyAbsItemOfTupleOut(output, it);
+      auto tensor_it = MakePyInferRes2Abstract(output_it);
       ptr_list.push_back(tensor_it);
     }
     auto list = std::make_shared<abstract::AbstractList>(ptr_list);
@@ -550,5 +629,72 @@ bool IsGraphOutputValueNodeOrParameter(const AnfNodePtr &output, const py::tuple
     return true;
   }
   return false;
+}
+
+ShapeVector ConvertToShapeVector(const ValuePtr &shape_ptr, const VectorRef &value_list, size_t shape_idx) {
+  MS_EXCEPTION_IF_NULL(shape_ptr);
+  ShapeVector shape;
+  ValueTuplePtr shape_tuple = shape_ptr->cast<ValueTuplePtr>();
+  if (shape_tuple) {
+    for (const auto &v : shape_tuple->value()) {
+      MS_EXCEPTION_IF_NULL(v);
+      ScalarPtr scalar = v->cast<ScalarPtr>();
+      MS_EXCEPTION_IF_NULL(scalar);
+      shape.push_back(GetValue<int64_t>(scalar));
+    }
+  } else {
+    auto shape_ref = utils::cast<VectorRef>(value_list[shape_idx]);
+    MS_EXCEPTION_IF_NULL(shape_ref);
+    for (const auto &v : shape_ref) {
+      MS_EXCEPTION_IF_NULL(v);
+      auto tensorptr = utils::cast<tensor::TensorPtr>(v);
+      MS_EXCEPTION_IF_NULL(tensorptr);
+      if (tensorptr->DataDim() != 0) {
+        MS_LOG(EXCEPTION) << "Element in COOTensor's shape must be scalar!";
+      }
+      shape.push_back(*(static_cast<int64_t *>(tensorptr->data_c())));
+    }
+  }
+  return shape;
+}
+
+py::object MakeCSRTensor(const VectorRef &value_list) {
+  constexpr size_t kCSRTensorInputSize{4};
+  if (value_list.size() != kCSRTensorInputSize) {
+    MS_LOG(EXCEPTION) << "CSRTensor must have 4 inputs.";
+  }
+  using TensorPtr = tensor::TensorPtr;
+  using CSRTensor = tensor::CSRTensor;
+  constexpr size_t kIndptrIdx{0};
+  constexpr size_t kIndicesIdx{1};
+  constexpr size_t kValuesIdx{2};
+  constexpr size_t kShapeIdx{3};
+  TensorPtr indptr = utils::cast<TensorPtr>(value_list[kIndptrIdx]);
+  TensorPtr indices = utils::cast<TensorPtr>(value_list[kIndicesIdx]);
+  TensorPtr values = utils::cast<TensorPtr>(value_list[kValuesIdx]);
+  ValuePtr shape_ptr = utils::cast<ValuePtr>(value_list[kShapeIdx]);
+
+  ShapeVector shape = ConvertToShapeVector(shape_ptr, value_list, kShapeIdx);
+  auto csr_tensor_ptr = std::make_shared<CSRTensor>(indptr, indices, values, shape);
+  return CSRTensorToPyData(csr_tensor_ptr);
+}
+
+py::object MakeCOOTensor(const VectorRef &value_list) {
+  constexpr size_t kCOOTensorInputSize{3};
+  constexpr size_t kIndicesIdx{0};
+  constexpr size_t kValuesIdx{1};
+  constexpr size_t kShapeIdx{2};
+  if (value_list.size() != kCOOTensorInputSize) {
+    MS_LOG(EXCEPTION) << "COOTensor must have " << kCOOTensorInputSize << "inputs.";
+  }
+  tensor::TensorPtr indices = utils::cast<tensor::TensorPtr>(value_list[kIndicesIdx]);
+  tensor::TensorPtr values = utils::cast<tensor::TensorPtr>(value_list[kValuesIdx]);
+  ValuePtr shape_ptr = utils::cast<ValuePtr>(value_list[kShapeIdx]);
+
+  ShapeVector shape = ConvertToShapeVector(shape_ptr, value_list, kShapeIdx);
+  auto ref = py::tuple(1);
+  auto coo_tensor_ptr = std::make_shared<tensor::COOTensor>(indices, values, shape);
+  ref[0] = coo_tensor_ptr;
+  return ref[0];
 }
 }  // namespace mindspore

@@ -1,7 +1,7 @@
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -23,6 +23,7 @@
 #include "pipeline/jit/parse/data_converter.h"
 #include "frontend/operator/ops.h"
 #include "frontend/optimizer/ad/dfunctor.h"
+#include "frontend/parallel/context.h"
 
 namespace mindspore {
 // namespace to support opmap definition
@@ -38,9 +39,8 @@ BuiltInTypeMap &GetMethodMap() {
                                          {"__bool__", std::string("none_bool")}  // C.none_bool
                                        }},
                                       {kObjectTypeFunction,
-                                       {
-                                         {"__bool__", std::string("func_bool")}  // C.str_bool
-                                       }},
+                                       {{"__bool__", std::string("func_bool")},  // C.str_bool
+                                        {"__is_csr_func__", prim::kPrimIsCSRFunc}}},
                                       {kNumberTypeBool,
                                        {
                                          {"__and__", prim::kPrimBoolAnd},     // P.bool_and
@@ -135,6 +135,7 @@ BuiltInTypeMap &GetMethodMap() {
                                          {"append", std::string("list_append")},     // C.list_next
                                          {"__bool__", std::string("list_bool")},     // C.list_bool
                                          {"__ms_hasnext__", std::string("list_hasnext")},
+                                         {"insert", std::string("list_insert")},
                                        }},
                                       {kObjectTypeDictionary,
                                        {
@@ -183,6 +184,9 @@ BuiltInTypeMap &GetMethodMap() {
                                          {"reshape", std::string("reshape")},             // P.reshape()
                                          {"ravel", std::string("ravel")},                 // P.reshape(,(-1,))
                                          {"swapaxes", std::string("swapaxes")},           // P.transpose()
+                                         {"narrow", std::string("narrow")},               // narrow()
+                                         {"masked_fill", std::string("masked_fill")},     // masked_fill()
+                                         {"expand_dims", std::string("expand_dims")},     // P.expand_dims()
                                          {"squeeze", std::string("squeeze")},             // P.squeeze()
                                          {"astype", std::string("astype")},               // P.cast()
                                          {"cumsum", std::string("cumsum")},               // P.cumsum()
@@ -235,11 +239,18 @@ BuiltInTypeMap &GetAttrMap() {
        {"indices", prim::kPrimRowTensorGetIndices},         // F.row_tensor_get_indices
        {"dense_shape", prim::kPrimRowTensorGetDenseShape},  // F.row_tensor_get_dense_shape
      }},
-    {kObjectTypeSparseTensorType,
+    {kObjectTypeCOOTensorType,
      {
-       {"values", prim::kPrimSparseTensorGetValues},           // F.sparse_tensor_get_values
-       {"indices", prim::kPrimSparseTensorGetIndices},         // F.sparse_tensor_get_indices
-       {"dense_shape", prim::kPrimSparseTensorGetDenseShape},  // F.sparse_tensor_get_dense_shape
+       {"values", prim::kPrimCOOTensorGetValues},     // F.coo_tensor_get_values
+       {"indices", prim::kPrimCOOTensorGetIndices},   // F.coo_tensor_get_indices
+       {"shape", prim::kPrimCOOTensorGetDenseShape},  // F.coo_tensor_get_dense_shape
+     }},
+    {kObjectTypeCSRTensorType,
+     {
+       {"indptr", prim::kPrimCSRTensorGetIndptr},     // F.csr_tensor_get_indptr
+       {"values", prim::kPrimCSRTensorGetValues},     // F.csr_tensor_get_values
+       {"indices", prim::kPrimCSRTensorGetIndices},   // F.csr_tensor_get_indices
+       {"shape", prim::kPrimCSRTensorGetDenseShape},  // F.csr_tensor_get_shape
      }},
   };
   return attr_map;
@@ -253,7 +264,7 @@ Resource::Resource(const py::object &obj)
 Resource::~Resource() {
   MS_LOG(DEBUG) << "Resource clear";
 
-  std::unordered_map<std::string, Any>().swap(results_);
+  mindspore::HashMap<std::string, Any>().swap(results_);
   // If exit normally, these global variables will be cleaned
   // in Resource::Clean call by MsPipeline::Compile, but if exit with MS_LOGEXCEPTION,
   // these global variables may not being cleaned, it may
@@ -311,6 +322,24 @@ Any Resource::GetAttrPtr(const TypeId &type, const std::string &name) {
   return GetMethodOrAttr(name, type_id, attr_map);
 }
 
+void Resource::GetCompileCacheResource(const py::list &compile_cache_dep_files, const py::dict &weights,
+                                       const std::string &queue_name, size_t compile_cache_id) {
+  compile_cache_manager_ = std::make_shared<CompileCacheManager>(compile_cache_id);
+  compile_cache_manager_->InitCompileCacheHash(compile_cache_dep_files);
+  func_graph_ = compile_cache_manager_->GetCachedFuncGraph(manager_, weights, queue_name);
+  layout_map_ = compile_cache_manager_->layout_map();
+}
+
+void Resource::CacheFuncGraph() const {
+  FuncGraphPtr layout_fg = nullptr;
+  std::string parallel_mode = parallel::ParallelContext::GetInstance()->parallel_mode();
+  if (func_graph_->has_flag(parallel::AUTO_PARALLEL) &&
+      ((parallel_mode == parallel::AUTO_PARALLEL) || (parallel_mode == parallel::SEMI_AUTO_PARALLEL))) {
+    layout_fg = GetResult(kStepParallelGraph).cast<FuncGraphPtr>();
+  }
+  compile_cache_manager_->CacheFuncGraph(func_graph_, layout_fg);
+}
+
 void Resource::Clean() {
   // AbstractTensor->elements() will be saved in AbstractBasePtrList
   args_spec_.clear();
@@ -320,7 +349,7 @@ void Resource::Clean() {
   // it should be cleaned before Python Interpreter destructed.
   MS_EXCEPTION_IF_NULL(engine_);
   engine_->ClearEvaluatorCache();
-  // clean static variable to prevent from crash. As static variable is released after
+  // Clean cache used for parse. As static variable is released after
   // Python threads is released.
   parse::data_converter::ClearObjectCache();
   parse::Parser::CleanParserResource();

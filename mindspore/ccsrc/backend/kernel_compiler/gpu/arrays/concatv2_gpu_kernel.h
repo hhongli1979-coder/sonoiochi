@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -18,6 +18,7 @@
 #define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_GPU_ARRAYS_CONCATV2_GPU_KERNEL_H_
 
 #include <vector>
+#include <string>
 #include <memory>
 #include "backend/kernel_compiler/gpu/gpu_kernel.h"
 #include "backend/kernel_compiler/gpu/gpu_kernel_factory.h"
@@ -26,20 +27,18 @@
 namespace mindspore {
 namespace kernel {
 template <typename T>
-class ConcatV2GpuFwdKernel : public GpuKernel {
+class ConcatV2FwdGpuKernelMod : public NativeGpuKernelMod {
  public:
-  ConcatV2GpuFwdKernel()
+  ConcatV2FwdGpuKernelMod()
       : axis_(0),
         input_num_(1),
         output_size_(0),
         all_size_before_axis_(1),
         all_size_axis_(1),
+        kernel_name_("ConcatV2"),
         inputs_host_(nullptr),
         len_axis_(nullptr) {}
-  ~ConcatV2GpuFwdKernel() override = default;
-  const std::vector<size_t> &GetInputSizeList() const override { return input_size_list_; }
-  const std::vector<size_t> &GetOutputSizeList() const override { return output_size_list_; }
-  const std::vector<size_t> &GetWorkspaceSizeList() const override { return workspace_size_list_; }
+  ~ConcatV2FwdGpuKernelMod() override = default;
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs, void *stream_ptr) override {
@@ -71,6 +70,7 @@ class ConcatV2GpuFwdKernel : public GpuKernel {
     return true;
   }
   bool Init(const CNodePtr &kernel_node) override {
+    kernel_name_ = AnfAlgo::GetCNodeName(kernel_node);
     kernel_node_ = kernel_node;
     if (!CheckParam(kernel_node)) {
       return false;
@@ -79,8 +79,8 @@ class ConcatV2GpuFwdKernel : public GpuKernel {
     int dims = SizeToInt(input_shape.size());
     axis_ = static_cast<int>(GetAttr<int64_t>(kernel_node, "axis"));
     if (axis_ < -dims || axis_ >= dims) {
-      MS_LOG(ERROR) << "axis must be in the range [-rank, rank)";
-      return false;
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the 'axis' should be in the range [-" << dims << "," << dims
+                        << "), but got " << axis_;
     }
     if (axis_ < 0) {
       axis_ += dims;
@@ -135,8 +135,7 @@ class ConcatV2GpuFwdKernel : public GpuKernel {
   bool CheckParam(const CNodePtr &kernel_node) {
     size_t output_num = AnfAlgo::GetOutputTensorNum(kernel_node);
     if (output_num != 1) {
-      MS_LOG(ERROR) << "Output number is " << output_num << ", but ConcatV2GpuFwdKernel needs 1 output.";
-      return false;
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of outputs should be 1, but got " << output_num;
     }
     return true;
   }
@@ -145,11 +144,9 @@ class ConcatV2GpuFwdKernel : public GpuKernel {
   size_t output_size_;
   int all_size_before_axis_;
   int all_size_axis_;
+  std::string kernel_name_;
   std::unique_ptr<T *[]> inputs_host_;
   std::unique_ptr<int[]> len_axis_;
-  std::vector<size_t> input_size_list_;
-  std::vector<size_t> output_size_list_;
-  std::vector<size_t> workspace_size_list_;
 };
 }  // namespace kernel
 }  // namespace mindspore

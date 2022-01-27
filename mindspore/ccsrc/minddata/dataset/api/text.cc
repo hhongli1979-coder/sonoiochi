@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -13,23 +13,21 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#include "minddata/dataset/include/dataset/text.h"
 
 #include <unistd.h>
 #include <fstream>
 #include <regex>
 
-#include "utils/file_utils.h"
-#include "minddata/dataset/include/dataset/text.h"
 #include "minddata/dataset/core/type_id.h"
 #include "minddata/dataset/text/ir/kernels/text_ir.h"
 #include "mindspore/core/ir/dtype/type_id.h"
+#include "utils/file_utils.h"
 
 namespace mindspore {
 namespace dataset {
-
 // Transform operations for text.
 namespace text {
-
 constexpr size_t size_two = 2;
 constexpr size_t size_three = 3;
 constexpr int64_t value_one = 1;
@@ -104,7 +102,7 @@ std::shared_ptr<TensorOperation> BertTokenizer::Parse() {
 }
 
 // CaseFold
-CaseFold::CaseFold() {}
+CaseFold::CaseFold() = default;
 
 std::shared_ptr<TensorOperation> CaseFold::Parse() { return std::make_shared<CaseFoldOperation>(); }
 #endif
@@ -144,13 +142,11 @@ std::shared_ptr<TensorOperation> JiebaTokenizer::Parse() {
 Status JiebaTokenizer::AddWordChar(const std::vector<char> &word, int64_t freq) {
   if (word.empty()) {
     std::string err_msg = "JiebaTokenizer : The parameter word is empty or not provided.";
-    MS_LOG(ERROR) << err_msg;
-    RETURN_STATUS_SYNTAX_ERROR(err_msg);
+    LOG_AND_RETURN_STATUS_SYNTAX_ERROR(err_msg);
   }
   if (freq < 0) {
     std::string err_msg = "JiebaTokenizer : The parameter freq must be greater than or equal to 0.";
-    MS_LOG(ERROR) << err_msg;
-    RETURN_STATUS_SYNTAX_ERROR(err_msg);
+    LOG_AND_RETURN_STATUS_SYNTAX_ERROR(err_msg);
   }
   (void)data_->words_list_.emplace_back(CharToString(word), freq);
   return Status::OK();
@@ -172,17 +168,17 @@ Status JiebaTokenizer::AddDictChar(const std::vector<char> &file_path) {
 
 Status JiebaTokenizer::ParserFile(const std::string &file_path,
                                   std::vector<std::pair<std::string, int64_t>> *const user_dict) {
-  auto realpath = FileUtils::GetRealPath(file_path.data());
+  RETURN_UNEXPECTED_IF_NULL(user_dict);
+  auto realpath = FileUtils::GetRealPath(file_path.c_str());
   if (!realpath.has_value()) {
-    MS_LOG(ERROR) << "Get real path failed, path=" << file_path;
-    RETURN_STATUS_SYNTAX_ERROR("Get real path failed, path=" + file_path);
+    std::string err_msg = "Get real path failed, path: " + file_path;
+    LOG_AND_RETURN_STATUS_SYNTAX_ERROR(err_msg);
   }
 
   std::ifstream ifs(realpath.value());
   if (!ifs) {
     std::string err_msg = "JiebaTokenizer : Fail to load dictionary from the input file, check the file path.";
-    MS_LOG(ERROR) << err_msg;
-    RETURN_STATUS_SYNTAX_ERROR(err_msg);
+    LOG_AND_RETURN_STATUS_SYNTAX_ERROR(err_msg);
   }
 
   std::string line;
@@ -196,7 +192,7 @@ Status JiebaTokenizer::ParserFile(const std::string &file_path,
       if (tokens.size() == size_two) {
         (void)user_dict->emplace_back(tokens.str(value_one), 0);
       } else if (tokens.size() == size_three) {
-        (void)user_dict->emplace_back(tokens.str(value_one), strtoll(tokens.str(value_two).c_str(), NULL, 0));
+        (void)user_dict->emplace_back(tokens.str(value_one), strtoll(tokens.str(value_two).c_str(), nullptr, 0));
       } else {
         continue;
       }
@@ -204,6 +200,7 @@ Status JiebaTokenizer::ParserFile(const std::string &file_path,
       continue;
     }
   }
+  ifs.close();
   MS_LOG(INFO) << "JiebaTokenizer::AddDict: The size of user input dictionary is: " << user_dict->size();
   MS_LOG(INFO) << "Valid rows in input dictionary (Maximum of first 10 rows are shown.):";
   for (std::size_t i = 0; i != user_dict->size(); ++i) {
@@ -360,6 +357,23 @@ ToNumber::ToNumber(mindspore::DataType data_type) : data_(std::make_shared<Data>
 }
 
 std::shared_ptr<TensorOperation> ToNumber::Parse() { return std::make_shared<ToNumberOperation>(data_->data_type_); }
+
+// ToVectors
+struct ToVectors::Data {
+  Data(const std::shared_ptr<Vectors> &vectors, const std::vector<float> &unk_init, bool lower_case_backup)
+      : vectors_(vectors), unk_init_(unk_init), lower_case_backup_(lower_case_backup) {}
+  std::shared_ptr<Vectors> vectors_;
+  std::vector<float> unk_init_;
+  bool lower_case_backup_;
+};
+
+ToVectors::ToVectors(const std::shared_ptr<Vectors> &vectors, const std::vector<float> &unk_init,
+                     bool lower_case_backup)
+    : data_(std::make_shared<Data>(vectors, unk_init, lower_case_backup)) {}
+
+std::shared_ptr<TensorOperation> ToVectors::Parse() {
+  return std::make_shared<ToVectorsOperation>(data_->vectors_, data_->unk_init_, data_->lower_case_backup_);
+}
 
 // TruncateSequencePair
 struct TruncateSequencePair::Data {

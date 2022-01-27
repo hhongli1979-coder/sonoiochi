@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -29,20 +29,21 @@ namespace {
 const std::set<std::string> same_op_name = {"Concat", "Pack", "Stack",        "Split",        "Transpose",
                                             "Unpack", "AddN", "ConcatOffset", "DynamicStitch"};
 }
-CPUKernelFactory &CPUKernelFactory::GetInstance() {
-  static CPUKernelFactory instance;
+NativeCpuKernelModFactory &NativeCpuKernelModFactory::GetInstance() {
+  static NativeCpuKernelModFactory instance;
   return instance;
 }
 
-void CPUKernelFactory::Register(const std::string &kernel_name, const KernelAttr &kernel_attr,
-                                CPUKernelCreator &&kernel_creator) {
+void NativeCpuKernelModFactory::Register(const std::string &kernel_name, const KernelAttr &kernel_attr,
+                                         NativeCpuKernelModCreator &&kernel_creator) {
   (void)name_to_attr_creator_[kernel_name].emplace_back(kernel_attr, kernel_creator);
-#if !defined(_WIN32) && !defined(_WIN64)
-  MS_LOG(DEBUG) << "CPUKernelFactory register operator: " << kernel_name;
+#if !defined(_WIN32) && !defined(_WIN64) && !defined(__APPLE__)
+  MS_LOG(DEBUG) << "NativeCpuKernelModFactory register operator: " << kernel_name;
 #endif
 }
 
-std::shared_ptr<CPUKernel> CPUKernelFactory::Create(const std::string &kernel_name, const CNodePtr &apply_kernel) {
+std::shared_ptr<NativeCpuKernelMod> NativeCpuKernelModFactory::Create(const std::string &kernel_name,
+                                                                      const CNodePtr &apply_kernel) {
   MS_EXCEPTION_IF_NULL(apply_kernel);
   auto kernel_info = dynamic_cast<device::KernelInfo *>(apply_kernel->kernel_info());
   MS_EXCEPTION_IF_NULL(kernel_info);
@@ -55,24 +56,22 @@ std::shared_ptr<CPUKernel> CPUKernelFactory::Create(const std::string &kernel_na
   return nullptr;
 }
 
-void CPUKernelFactory::SetKernelAttrs(const std::shared_ptr<kernel::OpInfo> op_info,
-                                      std::vector<KernelAttr> *kernel_attrs) {
+void NativeCpuKernelModFactory::SetKernelAttrs(const std::shared_ptr<kernel::OpInfo> op_info,
+                                               std::vector<KernelAttr> *kernel_attrs) {
   MS_EXCEPTION_IF_NULL(kernel_attrs);
   MS_EXCEPTION_IF_NULL(op_info);
   auto inputs_ptr = op_info->inputs_ptr();
   auto outputs_ptr = op_info->outputs_ptr();
-  if (inputs_ptr.empty()) {
-    MS_LOG(EXCEPTION) << "op " << op_info->op_name() << " input size is zero.";
+  if (outputs_ptr.empty()) {
+    MS_LOG(EXCEPTION) << "The output dimension of operator '" << op_info->op_name() << "' should not be zero.";
   }
-  auto first_input_dtypes = inputs_ptr[0]->dtypes();
-  auto input_formats = inputs_ptr[0]->formats();
+  auto first_output_dtypes = outputs_ptr[0]->dtypes();
 
-  for (size_t i = 0; i < first_input_dtypes.size(); i++) {
+  for (size_t i = 0; i < first_output_dtypes.size(); i++) {
     KernelAttr kernel_attr;
-    (void)kernel_attr.AddInputAttr(kernel::DtypeToTypeId(first_input_dtypes[i]), input_formats[i]);
-    for (size_t j = 1; j < inputs_ptr.size(); j++) {
+    for (size_t j = 0; j < inputs_ptr.size(); j++) {
       auto input_dtypes = inputs_ptr[j]->dtypes();
-      input_formats = inputs_ptr[j]->formats();
+      auto input_formats = inputs_ptr[j]->formats();
       (void)kernel_attr.AddInputAttr(kernel::DtypeToTypeId(input_dtypes[i]), input_formats[i]);
     }
     for (size_t j = 0; j < outputs_ptr.size(); j++) {
@@ -87,12 +86,16 @@ void CPUKernelFactory::SetKernelAttrs(const std::shared_ptr<kernel::OpInfo> op_i
   }
 }
 
-void CPUKernelFactory::UpdateKernelAttrs(const std::string &kernel_name, const std::vector<KernelAttr> &kernel_attrs) {
+void NativeCpuKernelModFactory::UpdateKernelAttrs(const std::string &kernel_name,
+                                                  const std::vector<KernelAttr> &kernel_attrs) {
   size_t attr_size = kernel_attrs.size();
-  std::vector<std::pair<KernelAttr, CPUKernelCreator>> attr_creators(attr_size);
+  std::vector<std::pair<KernelAttr, NativeCpuKernelModCreator>> attr_creators(attr_size);
   auto iter = name_to_attr_creator_.find(kernel_name);
   if (iter == name_to_attr_creator_.end()) {
-    MS_LOG(EXCEPTION) << "CPUKernelFactory has not registered operator: " << kernel_name;
+    MS_LOG(EXCEPTION) << "For '" << kernel_name
+                      << ", only support these types: Concat, Pack, Stack, Split, Transpose, Unpack, AddN, "
+                         "ConcatOffset or DynamicStitch currently, but got "
+                      << kernel_name;
   }
 
   if (attr_size <= iter->second.size()) {
@@ -111,8 +114,8 @@ void CPUKernelFactory::UpdateKernelAttrs(const std::string &kernel_name, const s
   name_to_attr_creator_[kernel_name] = attr_creators;
 }
 
-std::pair<bool, size_t> CPUKernelFactory::CPUKernelAttrCheck(const std::string &kernel_name,
-                                                             const KernelBuildInfo &kernel_info) {
+std::pair<bool, size_t> NativeCpuKernelModFactory::CPUKernelAttrCheck(const std::string &kernel_name,
+                                                                      const KernelBuildInfo &kernel_info) {
   auto iter = name_to_attr_creator_.find(kernel_name);
   if (iter == name_to_attr_creator_.end()) {
     MS_LOG(INFO) << "Not registered CPU kernel: op[" << kernel_name << "]!";
@@ -127,11 +130,12 @@ std::pair<bool, size_t> CPUKernelFactory::CPUKernelAttrCheck(const std::string &
   if (kernel_attrs[0].GetInputSize() == 0 && kernel_attrs[0].GetOutputSize() == 0) {
     auto op_info_ptr = mindspore::kernel::OpLib::FindOp(kernel_name, kernel::OpImplyType::kCPU);
     if (op_info_ptr == nullptr) {
-      MS_LOG(EXCEPTION) << "Not find op[" << kernel_name << "] in cpu";
+      MS_LOG(EXCEPTION) << "Not find op[" << kernel_name << "] in cpu. For more details, "
+                        << "please refer to the list of supported cpu operations at https://www.mindspore.cn.";
     }
     kernel_attrs.clear();
     SetKernelAttrs(op_info_ptr, &kernel_attrs);
-    kernel::CPUKernelFactory::GetInstance().UpdateKernelAttrs(kernel_name, kernel_attrs);
+    kernel::NativeCpuKernelModFactory::GetInstance().UpdateKernelAttrs(kernel_name, kernel_attrs);
   }
   for (size_t index = 0; index < kernel_attrs.size(); ++index) {
     if (CPUKernelSingleAttrCheck(kernel_attrs[index], kernel_info)) {
@@ -141,8 +145,8 @@ std::pair<bool, size_t> CPUKernelFactory::CPUKernelAttrCheck(const std::string &
   return std::make_pair(false, 0);
 }
 
-bool CPUKernelFactory::CPUKernelSingleAttrCheck(const KernelAttr &kernel_attr,
-                                                const KernelBuildInfo &kernel_info) const {
+bool NativeCpuKernelModFactory::CPUKernelSingleAttrCheck(const KernelAttr &kernel_attr,
+                                                         const KernelBuildInfo &kernel_info) const {
   for (size_t i = 0; i < kernel_info.GetInputNum(); ++i) {
     auto dtype = kernel_attr.GetAllSame() ? kernel_attr.GetInputAttr(0).first : kernel_attr.GetInputAttr(i).first;
     if (kernel_info.GetInputDeviceType(i) != dtype) {
@@ -162,11 +166,11 @@ bool CPUKernelFactory::CPUKernelSingleAttrCheck(const KernelAttr &kernel_attr,
   return true;
 }
 
-std::vector<KernelAttr> CPUKernelFactory::GetSupportedKernelAttrList(const std::string &kernel_name) {
+std::vector<KernelAttr> NativeCpuKernelModFactory::GetSupportedKernelAttrList(const std::string &kernel_name) {
   std::vector<KernelAttr> result;
   auto iter = name_to_attr_creator_.find(kernel_name);
   if (iter == name_to_attr_creator_.end()) {
-    MS_LOG(EXCEPTION) << "Not registered CPU kernel: op[" << kernel_name << "]!";
+    MS_LOG(EXCEPTION) << "Not register CPU kernel of operator: " << kernel_name;
   }
   auto creators = iter->second;
   result.reserve(creators.size());
@@ -177,7 +181,7 @@ std::vector<KernelAttr> CPUKernelFactory::GetSupportedKernelAttrList(const std::
   return result;
 }
 
-bool CPUKernelFactory::SearchRegisteredOp(const std::string &kernel_name) const {
+bool NativeCpuKernelModFactory::SearchRegisteredOp(const std::string &kernel_name) const {
   auto iter = name_to_attr_creator_.find(kernel_name);
   return iter != name_to_attr_creator_.end();
 }

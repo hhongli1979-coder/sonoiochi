@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -19,7 +19,7 @@
 
 namespace mindspore {
 namespace kernel {
-FakeQuantPerChannelGradGpuKernel::FakeQuantPerChannelGradGpuKernel()
+FakeQuantPerChannelGradGpuKernelMod::FakeQuantPerChannelGradGpuKernelMod()
     : input_size_(0),
       num_bits_(0),
       quant_min_(0),
@@ -31,36 +31,31 @@ FakeQuantPerChannelGradGpuKernel::FakeQuantPerChannelGradGpuKernel()
       is_null_input_(false),
       symmetric_(false) {}
 
-const std::vector<size_t> &FakeQuantPerChannelGradGpuKernel::GetInputSizeList() const { return input_size_list_; }
-
-const std::vector<size_t> &FakeQuantPerChannelGradGpuKernel::GetOutputSizeList() const { return output_size_list_; }
-
-const std::vector<size_t> &FakeQuantPerChannelGradGpuKernel::GetWorkspaceSizeList() const {
-  return workspace_size_list_;
-}
-
-bool FakeQuantPerChannelGradGpuKernel::Init(const CNodePtr &kernel_node) {
+bool FakeQuantPerChannelGradGpuKernelMod::Init(const CNodePtr &kernel_node) {
+  auto kernel_name = AnfAlgo::GetCNodeName(kernel_node);
   kernel_node_ = kernel_node;
   size_t input_num = AnfAlgo::GetInputTensorNum(kernel_node);
   if (input_num != 4) {
-    MS_LOG(EXCEPTION) << "Input number is " << input_num << ", but FakeQuantGrad GpuKernel OP needs 4 output.";
+    MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of inputs should be 4, but got " << input_num;
   }
 
   size_t output_num = AnfAlgo::GetOutputTensorNum(kernel_node);
   if (output_num != 1) {
-    MS_LOG(EXCEPTION) << "Output number is " << output_num << ", but FakeQuantGrad GpuKernel OP needs 1 output.";
+    MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of outputs should be 1, but got " << output_num;
   }
 
   auto prim = AnfAlgo::GetCNodePrimitive(kernel_node);
   MS_EXCEPTION_IF_NULL(prim);
   num_bits_ = static_cast<unsigned int>(GetValue<int64_t>(prim->GetAttr("num_bits")));
   if (num_bits_ <= 2 || num_bits_ >= 16) {
-    MS_LOG(EXCEPTION) << "Attr \'num_bits\' " << num_bits_ << " is out of range, expected between 2 and 16.";
+    MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the value of num_bits should be in (2, 16), but got "
+                      << num_bits_;
   }
 
   quant_delay_ = static_cast<int>(GetValue<int64_t>(prim->GetAttr("quant_delay")));
   if (quant_delay_ < 0) {
-    MS_LOG(EXCEPTION) << "Attr \'quant_delay_\' " << quant_delay_ << " is less then 0, require larger than 0.";
+    MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the value of quant_delay_ cannot be less than 0, but got "
+                      << quant_delay_;
   }
 
   symmetric_ = GetValue<bool>(prim->GetAttr("symmetric"));
@@ -74,14 +69,13 @@ bool FakeQuantPerChannelGradGpuKernel::Init(const CNodePtr &kernel_node) {
   }
 
   auto input_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
-  is_null_input_ = CHECK_NULL_INPUT(input_shape);
+  is_null_input_ = CHECK_SHAPE_NULL(input_shape, kernel_name, "input");
   if (is_null_input_) {
-    MS_LOG(WARNING) << "For 'FakeQuantPerchannelGradGpuKernel', input is null";
     InitSizeLists();
     return true;
   }
   if (input_shape.empty()) {
-    MS_LOG(EXCEPTION) << "For 'FakeQuantPerchannelGradGpuKernel', input_shape is empty.";
+    MS_LOG(EXCEPTION) << "For '" << kernel_name << "', input cannot be empty, but got empty";
   }
   num_channels_ = SizeToInt(input_shape[0]);
   input_size_ = sizeof(float);
@@ -92,7 +86,7 @@ bool FakeQuantPerChannelGradGpuKernel::Init(const CNodePtr &kernel_node) {
   return true;
 }
 
-void FakeQuantPerChannelGradGpuKernel::InitSizeLists() {
+void FakeQuantPerChannelGradGpuKernelMod::InitSizeLists() {
   input_size_list_.push_back(input_size_);                        // gradient
   input_size_list_.push_back(input_size_);                        // input
   input_size_list_.push_back(sizeof(float) * num_channels_);      // min
@@ -103,9 +97,9 @@ void FakeQuantPerChannelGradGpuKernel::InitSizeLists() {
   workspace_size_list_.push_back(sizeof(float) * num_channels_);  // max in channel
 }
 
-bool FakeQuantPerChannelGradGpuKernel::Launch(const std::vector<AddressPtr> &inputs,
-                                              const std::vector<AddressPtr> &workspace,
-                                              const std::vector<AddressPtr> &outputs, void *stream_ptr) {
+bool FakeQuantPerChannelGradGpuKernelMod::Launch(const std::vector<AddressPtr> &inputs,
+                                                 const std::vector<AddressPtr> &workspace,
+                                                 const std::vector<AddressPtr> &outputs, void *stream_ptr) {
   if (is_null_input_) {
     return true;
   }
@@ -135,6 +129,6 @@ bool FakeQuantPerChannelGradGpuKernel::Launch(const std::vector<AddressPtr> &inp
   return true;
 }
 
-MS_REG_GPU_KERNEL(FakeQuantPerChannelGrad, FakeQuantPerChannelGradGpuKernel)
+MS_REG_GPU_KERNEL(FakeQuantPerChannelGrad, FakeQuantPerChannelGradGpuKernelMod)
 }  // namespace kernel
 }  // namespace mindspore

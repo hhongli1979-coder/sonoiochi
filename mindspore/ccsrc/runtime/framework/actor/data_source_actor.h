@@ -20,9 +20,9 @@
 #include <vector>
 #include <string>
 #include <memory>
-#include <unordered_map>
 #include <queue>
 #include <utility>
+#include "utils/hash_map.h"
 #include "runtime/framework/actor/actor_common.h"
 #include "runtime/framework/actor/debug_aware_actor.h"
 #include "runtime/hardware/device_context.h"
@@ -50,6 +50,7 @@ class DataSourceActor : public DebugAwareActor {
 
  protected:
   friend class GraphScheduler;
+  friend class ControlNodeScheduler;
 
   void Run(OpContext<DeviceTensor> *const context) override { FetchData(context); }
 
@@ -96,6 +97,7 @@ class DeviceQueueDataSourceActor : public DataSourceActor {
 
  private:
   friend class GraphScheduler;
+  friend class ControlNodeScheduler;
 
   // Input data kernel(for example GetNext) fetches data from device queue.
   CNodePtr data_kernel_{nullptr};
@@ -130,6 +132,7 @@ class HostQueueDataSourceActor : public DataSourceActor {
 
  private:
   friend class GraphScheduler;
+  friend class ControlNodeScheduler;
 
   // Judge all the data_nodes_ is from the same device.
   bool IsSameDeviceType() const;
@@ -139,7 +142,7 @@ class HostQueueDataSourceActor : public DataSourceActor {
   std::vector<AnfNodePtr> data_nodes_;
 
   // The location of the data node in the data source actor.
-  std::unordered_map<AnfNodePtr, size_t> data_node_position_map_;
+  mindspore::HashMap<AnfNodePtr, size_t> data_node_position_map_;
 };
 
 using DataSourceActorPtr = std::shared_ptr<DataSourceActor>;

@@ -16,18 +16,10 @@
 
 #include "ir/tensor.h"
 
-#include <atomic>
-#include <functional>
-#include <numeric>
-#include <vector>
-#include <memory>
-#include <sstream>
-#include <string>
-#include <utility>
 #include <iomanip>
+#include <functional>
+#include <utility>
 #include <algorithm>
-#include <type_traits>
-#include <typeinfo>
 
 #include "abstract/utils.h"
 #include "abstract/abstract_value.h"
@@ -73,6 +65,10 @@ std::unique_ptr<T[]> NewData(const U *input, size_t size) {
   if (input == nullptr || size == 0) {
     return nullptr;
   }
+  if (size > INT32_MAX) {
+    MS_LOG(WARNING) << "Try to alloca a large memory, size is:" << size * sizeof(T);
+  }
+
   auto data = std::make_unique<T[]>(size);
   if constexpr (!std::is_same<T, U>::value &&
                 (std::is_same<T, float16>::value || std::is_same<U, float16>::value ||
@@ -209,6 +205,9 @@ class TensorDataImpl : public TensorData {
 
   void *data() override {
     if (data_ == nullptr) {
+      if (data_size_ > INT32_MAX) {
+        MS_LOG(WARNING) << "Try to alloca a large memory, size is:" << data_size_ * sizeof(T);
+      }
       // Lazy allocation.
       data_ = std::make_unique<T[]>(data_size_);
     }
@@ -402,7 +401,7 @@ class TensorDataImpl : public TensorData {
     ss << ']';
   }
 
-  std::string ProcessPlaceholder(std::ostringstream &ss, int max_width) const {
+  std::string ProcessPlaceholder(const std::ostringstream &ss, int max_width) const {
     std::string str = ss.str();
     if constexpr (std::is_same<T, bool>::value || std::is_same<T, float16>::value || std::is_same<T, float>::value ||
                   std::is_same<T, double>::value) {
@@ -529,7 +528,7 @@ Tensor::Tensor(TypeId data_type, const ShapeVector &shape, void *data, TypeId sr
     : Tensor(data_type, shape, MakeTensorData(data_type, shape, data, src_data_type)) {}
 
 Tensor::Tensor(const std::vector<int64_t> &input, const TypePtr &data_type)
-    : MetaTensor(TypeIdOf(data_type, kNumberTypeInt32), {static_cast<int>(input.size())}),
+    : MetaTensor(TypeIdOf(data_type, kNumberTypeInt64), {static_cast<int>(input.size())}),
       data_(MakeTensorData(data_type_, shape_, input.data(), input.size())),
       id_(MakeId()) {}
 
@@ -539,7 +538,7 @@ Tensor::Tensor(const std::vector<double> &input, const TypePtr &data_type)
       id_(MakeId()) {}
 
 Tensor::Tensor(int64_t input, const TypePtr &data_type)
-    : MetaTensor(TypeIdOf(data_type, kNumberTypeInt32), {}),
+    : MetaTensor(TypeIdOf(data_type, kNumberTypeInt64), {}),
       data_(MakeTensorData(data_type_, {}, input)),
       id_(MakeId()) {}
 
@@ -615,16 +614,16 @@ std::string Tensor::GetShapeAndDataTypeInfo() const {
   return buf.str();
 }
 
-std::string Tensor::ToStringInternal(int limit_size) const {
+std::string Tensor::ToStringInternal(size_t limit_size) const {
   std::ostringstream buf;
   auto dtype = Dtype();
   MS_EXCEPTION_IF_NULL(dtype);
   buf << "Tensor(shape=" << ShapeToString(shape_) << ", dtype=" << dtype->ToString() << ", value=";
-  if (limit_size <= 0 || DataSize() < limit_size) {
+  if (limit_size == 0 || DataSize() < limit_size) {
     // Only print data for small tensor.
-    buf << ((data().ndim() > 1) ? '\n' : ' ') << data().ToString(data_type_, shape_, false);
+    buf << ((data().ndim() > 1) ? "\n" : "") << data().ToString(data_type_, shape_, false);
   } else {
-    buf << " [...]";
+    buf << "[...]";
   }
   if (is_parameter_) {
     buf << ", name=" << param_info_->name();
@@ -634,7 +633,7 @@ std::string Tensor::ToStringInternal(int limit_size) const {
 }
 
 std::string Tensor::ToString() const {
-  constexpr int small_tensor_size = 30;
+  constexpr size_t small_tensor_size = 30;
   return ToStringInternal(small_tensor_size);
 }
 
@@ -672,6 +671,72 @@ TypeId Tensor::set_data_type(const TypeId data_type) {
     return MetaTensor::set_data_type(data_type);
   }
   return data_type;
+}
+
+CSRTensor::CSRTensor(const TensorPtr indptr, const TensorPtr indices, const TensorPtr values, const ShapeVector &shape)
+    : MetaSparseTensor(values->data_type(), shape), indptr_(indptr), indices_(indices), values_(values) {}
+
+bool CSRTensor::operator==(const CSRTensor &csr_tensor) const { return (&csr_tensor == this); }
+
+std::string CSRTensor::ToString() const {
+  std::ostringstream buf;
+  MS_EXCEPTION_IF_NULL(values_);
+  MS_EXCEPTION_IF_NULL(indices_);
+  MS_EXCEPTION_IF_NULL(indptr_);
+  auto dtype = values_->Dtype();
+  buf << "CSRTensor(shape=" << ShapeToString(shape_) << ", dtype=" << dtype->ToString() << ", indptr=";
+  buf << indptr_->ToString() << ", indices=" << indices_->ToString() << ", values=";
+  buf << values_->ToString() << ")";
+  return buf.str();
+}
+
+abstract::AbstractBasePtr CSRTensor::ToAbstract() {
+  auto dtype = values_->Dtype();
+  if (!IsSubType(dtype, kNumber) && !IsSubType(dtype, kString) && !IsSubType(dtype, kTensorType)) {
+    MS_LOG(EXCEPTION) << "Expect tensor type kNumber or kString or kTensor but got: " << dtype->ToString() << ".";
+  }
+  auto abs_csr_tensor = std::make_shared<abstract::AbstractCSRTensor>(dtype, shape_);
+
+  abs_csr_tensor->set_indptr(indptr_->ToAbstract()->cast<abstract::AbstractTensorPtr>());
+  abs_csr_tensor->set_indices(indices_->ToAbstract()->cast<abstract::AbstractTensorPtr>());
+  abs_csr_tensor->set_values(values_->ToAbstract()->cast<abstract::AbstractTensorPtr>());
+
+  std::vector<abstract::AbstractBasePtr> abstract_shape;
+  std::transform(
+    shape_.begin(), shape_.end(), std::back_inserter(abstract_shape),
+    [](auto shp) -> abstract::AbstractScalarPtr { return std::make_shared<abstract::AbstractScalar>(shp); });
+  abs_csr_tensor->set_dense_shape(std::make_shared<abstract::AbstractTuple>(abstract_shape));
+
+  return abs_csr_tensor;
+}
+
+std::string COOTensor::ToString() const {
+  std::ostringstream buf;
+  MS_EXCEPTION_IF_NULL(indices_);
+  MS_EXCEPTION_IF_NULL(values_);
+  auto dtype = values_->Dtype();
+  buf << "COOTensor(shape=" << ShapeToString(shape_) << ", dtype=" << dtype->ToString()
+      << ", indices=" << indices_->ToString() << ", values=" << values_->ToString() << ")";
+  return buf.str();
+}
+
+abstract::AbstractBasePtr COOTensor::ToAbstract() {
+  auto dtype = values_->Dtype();
+  if (!IsSubType(dtype, kNumber) && !IsSubType(dtype, kString) && !IsSubType(dtype, kTensorType)) {
+    MS_LOG(EXCEPTION) << "Expect tensor type kNumber or kString or kTensor but got: " << dtype->ToString() << ".";
+  }
+  auto abs_sparse_tensor = std::make_shared<abstract::AbstractCOOTensor>(dtype, shape_);
+
+  abs_sparse_tensor->set_indices(indices_->ToAbstract()->cast<abstract::AbstractTensorPtr>());
+  abs_sparse_tensor->set_values(values_->ToAbstract()->cast<abstract::AbstractTensorPtr>());
+
+  std::vector<abstract::AbstractBasePtr> abstract_shape;
+  std::transform(
+    shape_.begin(), shape_.end(), std::back_inserter(abstract_shape),
+    [](auto shp) -> abstract::AbstractScalarPtr { return std::make_shared<abstract::AbstractScalar>(shp); });
+  abs_sparse_tensor->set_dense_shape(std::make_shared<abstract::AbstractTuple>(abstract_shape));
+
+  return abs_sparse_tensor;
 }
 }  // namespace tensor
 }  // namespace mindspore

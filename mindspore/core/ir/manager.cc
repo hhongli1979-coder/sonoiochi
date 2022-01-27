@@ -349,7 +349,7 @@ void FuncGraphManager::AddFuncGraph(const FuncGraphPtr &func_graph, bool is_root
 }
 
 // Clear the all information in manager
-void FuncGraphManager::Clear() {
+void FuncGraphManager::Clear() noexcept {
   for (auto graph : func_graphs_) {
     graph->DecAttachedMngCnt();
     if (graph->attached_mng_cnt() == 0) {
@@ -636,6 +636,19 @@ bool FuncGraphManager::Replace(const AnfNodePtr &old_node, const AnfNodePtr &new
   return success;
 }
 
+bool FuncGraphManager::Replace(const AnfNodePtr &old_node, const AnfNodePtr &new_node, const AnfNodePtr &mask_node) {
+  auto func_graph = old_node->func_graph();
+  auto tr = Transact();
+  bool success = tr.Replace(old_node, new_node, mask_node);
+  if (success) {
+    tr.Commit();
+    if (func_graph != nullptr) {
+      func_graph->ReplaceInOrder(old_node, new_node);
+    }
+  }
+  return success;
+}
+
 void FuncGraphManager::SetEdge(const AnfNodePtr &node, int index, const AnfNodePtr &value) {
   auto tr = Transact();
   tr.SetEdge(node, index, value);
@@ -799,6 +812,26 @@ bool FuncGraphTransaction::Replace(const AnfNodePtr &old_node, const AnfNodePtr 
   return true;
 }
 
+bool FuncGraphTransaction::Replace(const AnfNodePtr &old_node, const AnfNodePtr &new_node,
+                                   const AnfNodePtr &mask_node) {
+  MS_EXCEPTION_IF_NULL(old_node);
+  MS_EXCEPTION_IF_NULL(new_node);
+  FuncGraphPtr old_func_graph = old_node->func_graph();
+  if (old_func_graph != nullptr && old_func_graph->get_return() == old_node) {
+    MS_LOG(WARNING) << "Cannot replace the return node of a func graph " << old_func_graph->ToString();
+    return false;
+  }
+  auto &users = manager_->node_users()[old_node];
+  int counter = 0;
+  for (auto &node : users) {
+    if (node.first == mask_node) {
+      SetEdge(node.first, node.second, new_node);
+    }
+    counter++;
+  }
+  return true;
+}
+
 void FuncGraphTransaction::SetEdge(const AnfNodePtr &src_node, int k, const AnfNodePtr &v) {
   if (k < 0) {
     MS_LOG(EXCEPTION) << "Invalid value k = " << k;
@@ -843,7 +876,7 @@ void DepComputer::Recompute(const FuncGraphPtr &fg) {
 }
 
 FuncGraphSetPtr FuncGraphParentsTotalComputer::SeekParents(
-  const FuncGraphPtr &fg, std::unordered_map<FuncGraphPtr, FuncGraphSetPtr> *seen_fgs) {
+  const FuncGraphPtr &fg, mindspore::HashMap<FuncGraphPtr, FuncGraphSetPtr> *seen_fgs) {
   auto iter = seen_fgs->find(fg);
   if (iter != seen_fgs->end()) {
     return iter->second;
@@ -874,7 +907,7 @@ FuncGraphSetPtr FuncGraphParentsTotalComputer::SeekParents(
 
 void FuncGraphParentsTotalComputer::RealRecompute(FuncGraphPtr fg) {
   MS_EXCEPTION_IF_NULL(fg);
-  std::unordered_map<FuncGraphPtr, FuncGraphSetPtr> seen_fgs;
+  mindspore::HashMap<FuncGraphPtr, FuncGraphSetPtr> seen_fgs;
   fg->seen_ = 1;
   func_graph_parents_total_analysis_[fg].update(SeekParents(fg, &seen_fgs));
   fg->seen_ = 0;
@@ -1065,20 +1098,19 @@ bool FuncGraphJTotalComputer::SeekJ(const FuncGraphPtr &fg, size_t seen_num) {
   // Check J FuncGraph input.
   const auto &j_values = fg->j_value_nodes();
   if (!j_values.empty()) {
-    auto contains_j =
-      std::find_if(j_values.begin(), j_values.end(), [seen_num](const std::pair<AnfNodePtr, int> &iter) {
-        // Check g1->J(fg)->g2->g cycle.
-        if (IsValueNode<FuncGraph>(iter.first)) {
-          auto func_graph = GetValueNode<FuncGraphPtr>(iter.first);
-          return func_graph->seen_ != seen_num;
-        }
-        if (IsValueNode<Primitive>(iter.first)) {
-          // Exclude the primitive of J itself.
-          auto prim = GetValueNode<PrimitivePtr>(iter.first);
-          return prim->name() != prim::kPrimJ->name();
-        }
-        return false;
-      });
+    auto contains_j = std::find_if(j_values.begin(), j_values.end(), [seen_num](const auto &iter) {
+      // Check g1->J(fg)->g2->g cycle.
+      if (IsValueNode<FuncGraph>(iter.first)) {
+        auto func_graph = GetValueNode<FuncGraphPtr>(iter.first);
+        return func_graph->seen_ != seen_num;
+      }
+      if (IsValueNode<Primitive>(iter.first)) {
+        // Exclude the primitive of J itself.
+        auto prim = GetValueNode<PrimitivePtr>(iter.first);
+        return prim->name() != prim::kPrimJ->name();
+      }
+      return false;
+    });
     if (contains_j != j_values.end()) {
       MS_LOG(DEBUG) << fg->ToString() << " contains J(" << contains_j->first->DebugString() << ")";
       return true;
@@ -1088,14 +1120,13 @@ bool FuncGraphJTotalComputer::SeekJ(const FuncGraphPtr &fg, size_t seen_num) {
   // Check J CNode as FV.
   const auto &fv_nodes = fg->free_variables();
   if (!fv_nodes.empty()) {
-    auto contains_j_cnode =
-      std::find_if(fv_nodes.begin(), fv_nodes.end(), [seen_num](const std::pair<AnfNodePtr, int> &iter) {
-        // Check if the FV is a J call CNode.
-        if (IsPrimitiveCNode(iter.first, prim::kPrimJ)) {
-          return true;
-        }
-        return false;
-      });
+    auto contains_j_cnode = std::find_if(fv_nodes.begin(), fv_nodes.end(), [seen_num](const auto &iter) {
+      // Check if the FV is a J call CNode.
+      if (IsPrimitiveCNode(iter.first, prim::kPrimJ)) {
+        return true;
+      }
+      return false;
+    });
     if (contains_j_cnode != fv_nodes.end()) {
       MS_LOG(DEBUG) << fg->ToString() << " contains FV J(" << contains_j_cnode->first->DebugString() << ")";
       return true;

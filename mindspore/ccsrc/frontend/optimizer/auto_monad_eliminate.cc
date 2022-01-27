@@ -17,22 +17,20 @@
 #include "frontend/optimizer/auto_monad_eliminate.h"
 
 #include <vector>
-#include <unordered_set>
-#include <unordered_map>
 #include <algorithm>
 #include <memory>
 #include <string>
 #include <optional>
 
+#include "utils/hash_map.h"
+#include "utils/ordered_map.h"
 #include "base/core_ops.h"
 #include "abstract/abstract_value.h"
-#include "utils/ordered_map.h"
 
 namespace mindspore {
 namespace opt {
 namespace {
-
-using ParamUserMap = std::unordered_map<std::string, std::vector<size_t>>;
+using ParamUserMap = mindspore::HashMap<std::string, std::vector<size_t>>;
 using LoadGraphMap = OrderedMap<std::string, std::vector<size_t>>;
 
 std::optional<std::string> GetRefKey(const AnfNodePtr &node) {
@@ -87,7 +85,7 @@ LoadGraphMap GenerateLoadGroups(const FuncGraphPtr &fg, const std::vector<AnfNod
     if (cnode->IsApply(prim::kPrimLoad)) {
       auto ref_key = GetRefKey(cnode->input(1));
       if (!ref_key.has_value()) {
-        MS_LOG(WARNING) << "Load without ref key: " << cnode->DebugString();
+        MS_LOG(INFO) << "Load without ref key: " << cnode->DebugString();
         continue;
       }
       // Group load nodes by their input ref key.
@@ -180,7 +178,7 @@ void DeleteLoadUserUpdateState(const FuncGraphManagerPtr &manager, const AnfNode
 // b = Load(para1, u2)
 // t = make_tuple(x, b)
 // u3 = UpdateState(u2, t)
-//==>
+// ==>
 // a = Load(para1, u1)
 // ...
 // b = Load(para1, u2)
@@ -204,7 +202,7 @@ void DeleteLoadUserMakeTuple(const FuncGraphManagerPtr &manager, const CNodePtr 
 // b = Load(para1, u2)
 // t = make_tuple(x, y, b, z)
 // u3 = UpdateState(u2, t)
-//==>
+// ==>
 // a = Load(para1, u1)
 // ...
 // b = Load(para1, u2)

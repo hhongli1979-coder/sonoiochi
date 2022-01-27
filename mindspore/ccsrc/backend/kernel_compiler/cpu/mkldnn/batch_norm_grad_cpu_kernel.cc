@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -15,7 +15,6 @@
  */
 
 #include "backend/kernel_compiler/cpu/mkldnn/batch_norm_grad_cpu_kernel.h"
-#include "backend/kernel_compiler/cpu/mkldnn/mkl_kernel_engine.h"
 #include "runtime/device/cpu/cpu_device_address.h"
 #include "utils/ms_utils.h"
 
@@ -28,8 +27,8 @@ constexpr size_t kBatchNormGradInputShapeSize = 4;
 constexpr size_t kBatchNormGradInputShapeSize2 = 2;
 }  // namespace
 
-void BatchNormGradCPUKernel::InitInputOutputSize(const CNodePtr &kernel_node) {
-  CPUKernel::InitInputOutputSize(kernel_node);
+void BatchNormGradCpuKernelMod::InitInputOutputSize(const CNodePtr &kernel_node) {
+  NativeCpuKernelMod::InitInputOutputSize(kernel_node);
   size_t type_size = sizeof(float);
   std::vector<size_t> shape = AnfAlgo::GetInputDeviceShape(kernel_node, Y_BACKPROP);
   size_t tensor_size = shape[C] * SCALE_SHIFT_NUM * type_size;
@@ -40,7 +39,7 @@ void BatchNormGradCPUKernel::InitInputOutputSize(const CNodePtr &kernel_node) {
   (void)workspace_size_list_.emplace_back(tensor_size);
 }
 
-void BatchNormGradCPUKernel::InitKernel(const CNodePtr &kernel_node) {
+void BatchNormGradCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
   kernel_name_ = AnfAlgo::GetCNodeName(kernel_node);
   std::vector<size_t> x_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
@@ -65,30 +64,32 @@ void BatchNormGradCPUKernel::InitKernel(const CNodePtr &kernel_node) {
   }
 
   // fused Batch Normalization forward description
-  dnnl::batch_normalization_forward::desc desc =
-    dnnl::batch_normalization_forward::desc(prop_kind, x_desc, epsilon, normalization_flags);
-  auto forward_prim_desc = dnnl::batch_normalization_forward::primitive_desc(desc, MKLKernelEngine::Get().engine());
+  auto desc = CreateDesc<dnnl::batch_normalization_forward::desc>(prop_kind, x_desc, epsilon, normalization_flags);
+  auto forward_prim_desc = CreateDesc<dnnl::batch_normalization_forward::primitive_desc>(desc, engine_);
 
   // fused Batch Normalization backward description
-  dnnl::batch_normalization_backward::desc backward_desc =
-    dnnl::batch_normalization_backward::desc(dnnl::prop_kind::backward, x_desc, x_desc, epsilon, normalization_flags);
-  auto backward_prim_desc = dnnl::batch_normalization_backward::primitive_desc(
-    backward_desc, MKLKernelEngine::Get().engine(), forward_prim_desc);
-  primitive_ = std::make_shared<dnnl::batch_normalization_backward>(backward_prim_desc);
+  auto backward_desc = CreateDesc<dnnl::batch_normalization_backward::desc>(dnnl::prop_kind::backward, x_desc, x_desc,
+                                                                            epsilon, normalization_flags);
+  auto backward_prim_desc =
+    CreateDesc<dnnl::batch_normalization_backward::primitive_desc>(backward_desc, engine_, forward_prim_desc);
+  auto wksp_desc = GetWorkspaceDesc(forward_prim_desc);
+  auto mean = GetMeanDesc(forward_prim_desc);
+  auto variance = GetVarianceDesc(forward_prim_desc);
+  primitive_ = CreatePrimitive<dnnl::batch_normalization_backward>(backward_prim_desc);
   AddArgument(DNNL_ARG_SRC, x_desc);
-  AddArgument(DNNL_ARG_MEAN, forward_prim_desc.mean_desc());
-  AddArgument(DNNL_ARG_VARIANCE, forward_prim_desc.variance_desc());
+  AddArgument(DNNL_ARG_MEAN, mean);
+  AddArgument(DNNL_ARG_VARIANCE, variance);
   AddArgument(DNNL_ARG_SCALE_SHIFT, scale_bias_desc);
-  AddArgument(DNNL_ARG_WORKSPACE, forward_prim_desc.workspace_desc());
+  AddArgument(DNNL_ARG_WORKSPACE, wksp_desc);
   AddArgument(DNNL_ARG_DST, x_desc);
   AddArgument(DNNL_ARG_DIFF_DST, x_desc);
   AddArgument(DNNL_ARG_DIFF_SRC, x_desc);
   AddArgument(DNNL_ARG_DIFF_SCALE_SHIFT, scale_bias_desc);
 }
 
-bool BatchNormGradCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
-                                    const std::vector<kernel::AddressPtr> &workspace,
-                                    const std::vector<kernel::AddressPtr> &outputs) {
+bool BatchNormGradCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs,
+                                       const std::vector<kernel::AddressPtr> &workspace,
+                                       const std::vector<kernel::AddressPtr> &outputs) {
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kBatchNormGradInputsNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kBatchNormGradOutputsNum, kernel_name_);
 

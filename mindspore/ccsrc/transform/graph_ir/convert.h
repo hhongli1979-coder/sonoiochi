@@ -19,23 +19,25 @@
 
 #define DRAW_GE_GRAPH
 
+#include <cstdlib>
 #include <memory>
 #include <map>
 #include <set>
 #include <vector>
-#include <unordered_map>
 #include <string>
 #include <utility>
 #include <stack>
 #include <fstream>
 #include <sstream>
 
+#include "utils/config_manager.h"
+#include "utils/hash_map.h"
+#include "utils/ms_context.h"
 #include "ir/anf.h"
 #include "ir/func_graph.h"
 #include "transform/graph_ir/util.h"
 #include "ir/tensor.h"
 #include "transform/graph_ir/df_graph_manager.h"
-#include "utils/config_manager.h"
 #include "transform/graph_ir/op_adapter.h"
 #include "graph/operator_reg.h"
 #ifdef OPEN_SOURCE
@@ -55,11 +57,13 @@ class DfGraphConvertor {
   explicit DfGraphConvertor(const AnfGraphPtr &anf_graph) : anf_graph_(anf_graph) {
     MS_EXCEPTION_IF_NULL(anf_graph);
     df_graph_ = std::make_shared<DfGraph>(anf_graph_->ToString());
-#if (!defined ENABLE_GE) || (defined ENABLE_INFER)
-    training_ = anf_graph->has_flag("training");
-#else
-    training_ = ENABLE_TRAIN;
-#endif
+    auto env_ge = mindspore::common::GetEnv("MS_ENABLE_GE");
+    auto env_training = mindspore::common::GetEnv("MS_GE_TRAIN");
+    if (env_ge == "1" && env_training == "1") {
+      training_ = true;
+    } else {
+      training_ = anf_graph->has_flag("training");
+    }
     distribute_ = anf_graph->has_flag("broadcast_flag");
     if (anf_graph->has_flag("broadcast_flag")) {
       ConfigManager::GetInstance().set_parallel_strategy(ParallelStrategy::DISTRIBUTION);
@@ -140,7 +144,7 @@ class DfGraphConvertor {
   std::ostringstream init_sout_;
   std::ostringstream checkpoint_sout_;
   std::ostringstream restore_checkpoint_sout_;
-  std::unordered_map<AnfNode *, std::string> op_draw_name_;
+  mindspore::HashMap<AnfNode *, std::string> op_draw_name_;
   std::map<std::string, std::string> param_format_;
 
   AnfNodePtr TraceTupleGetItem(const CNodePtr &node, uint64_t *index);
@@ -198,17 +202,17 @@ class DfGraphConvertor {
   std::shared_ptr<DfGraph> save_ckp_graph_{nullptr};
   std::shared_ptr<DfGraph> restore_ckp_graph_{nullptr};
   std::shared_ptr<DfGraph> broadcast_graph_{nullptr};
-  std::unordered_map<AnfNode *, DfGraph> branches_map_;
-  std::unordered_map<AnfNode *, OperatorPtr> op_cache_;
-  std::unordered_map<AnfNode *, std::vector<ControlEdge>> control_edge_cache_;
-  std::unordered_map<AnfNodePtr, std::set<AnfNodePtr>> monad_control_edge_cache_;
+  mindspore::HashMap<AnfNode *, DfGraph> branches_map_;
+  mindspore::HashMap<AnfNode *, OperatorPtr> op_cache_;
+  mindspore::HashMap<AnfNode *, std::vector<ControlEdge>> control_edge_cache_;
+  mindspore::HashMap<AnfNodePtr, std::set<AnfNodePtr>> monad_control_edge_cache_;
   /* record "tuple_getitem"<->"out_handler" mapping */
-  std::unordered_map<AnfNode *, OutHandler> out_handle_cache_;
+  mindspore::HashMap<AnfNode *, OutHandler> out_handle_cache_;
   /* record "make_tuple"<->"out_handler vector" mapping */
-  std::unordered_map<AnfNode *, std::shared_ptr<std::vector<OutHandler>>> tuple_out_handle_cache_;
-  std::unordered_map<AnfNode *, std::shared_ptr<std::vector<AnfNodePtr>>> case_input_handle_cache_;
-  std::unordered_map<std::string, AnfNodePtr> params_;
-  std::unordered_map<std::string, OperatorPtr> vars_;
+  mindspore::HashMap<AnfNode *, std::shared_ptr<std::vector<OutHandler>>> tuple_out_handle_cache_;
+  mindspore::HashMap<AnfNode *, std::shared_ptr<std::vector<AnfNodePtr>>> case_input_handle_cache_;
+  mindspore::HashMap<std::string, AnfNodePtr> params_;
+  mindspore::HashMap<std::string, OperatorPtr> vars_;
   std::vector<std::pair<ge::Operator, std::string>> graph_outputs_;
   std::vector<OperatorPtr> graph_const_inputs_;
   std::vector<OperatorPtr> init_ops_;

@@ -36,8 +36,8 @@
 
 namespace mindspore {
 namespace ad {
-std::unordered_map<FuncGraphPtr, DFunctorPtr> DFunctor::func_graph_to_functor_;
-std::unordered_map<AnfNodePtr, AdjointPtr> DFunctor::anfnode_to_adjoin_definition_;
+mindspore::HashMap<FuncGraphPtr, DFunctorPtr> DFunctor::func_graph_to_functor_;
+mindspore::HashMap<AnfNodePtr, AdjointPtr> DFunctor::anfnode_to_adjoin_definition_;
 
 bool lift_fv_before_grad = true;
 
@@ -128,7 +128,7 @@ void DFunctor::BackPropagateFv(const AnfNodePtr &fv, const AnfNodePtr &din) {
     fv_adjoint->second->RegisterKUser(default_val_node, 1);
     anfnode_to_envitem_[fv_node] = std::make_pair(embed_node, default_val_node);
   }
-  auto dfv = tape_->NewCNode({NewValueNode(prim::kPrimEnvGetItem), din, embed_node, default_val_node});
+  auto dfv = tape_->NewCNode({NewValueNode(prim::kPrimEnvironGet), din, embed_node, default_val_node});
   MS_LOG(DEBUG) << "BackPropagateFv find adjoint in anfnode_to_adjoin_ or anfnode_to_adjoin_indirect_fv_ fv "
                 << fv->func_graph()->ToString() << " " << fv->ToString() << ".";
   MS_LOG(DEBUG) << "BackPropagateFv get item from " << din->ToString() << " key " << embed_node->ToString() << ".";
@@ -142,7 +142,7 @@ void DFunctor::BackPropagateSwitchLayer(const CNodePtr &cnode_morph, const CNode
   if (!IsPrimitiveCNode(input, prim::kPrimMakeTuple)) {
     MS_LOG(EXCEPTION) << "The 2th input of switch_layer expect a tuple of graphs, but got " << input->ToString() << ".";
   }
-  std::unordered_map<AnfNodePtr, FuncGraphPtr> node_to_fg;
+  mindspore::HashMap<AnfNodePtr, FuncGraphPtr> node_to_fg;
   auto tuple_graphs = input->cast<CNodePtr>();
   for (size_t i = 1; i < tuple_graphs->size(); ++i) {
     auto graph = tuple_graphs->input(i);
@@ -203,7 +203,7 @@ AnfNodePtr HandleRealToComplex(const AnfNodePtr &input, const CNodePtr &din, Fun
   // and eliminate it in "real_op_elimiate" pass.
   MS_EXCEPTION_IF_NULL(fg);
   if (din->abstract() == nullptr) {
-    return fg->NewCNode({NewValueNode(prim::kPrimReal), din});
+    return fg->NewCNode({NewValueNode(prim::kPrimRealInner), din});
   }
 
   TypePtr din_type = din->Type();
@@ -344,7 +344,6 @@ AdjointPtr DFunctor::MapMorphism(const AnfNodePtr &morph) {
   // Do forward computation
   auto forward_app =
     k_graph_->NewCNode({NewValueNode(prim::kPrimTupleGetItem), k_app, NewValueNode(static_cast<int64_t>(0))});
-  forward_app->set_user_data<abstract::AbstractBase>("primal_abstract", cnode_morph->abstract());
   // K:: cnode -> forward_app
   auto node_adjoint = std::make_shared<Adjoint>(morph, forward_app, tape_);
   UpdateAdjoint(node_adjoint);
@@ -421,12 +420,7 @@ AnfNodePtr DFunctor::AttachFvDoutToTape(const AnfNodePtr &grad_fv) {
     auto node = tape_->NewCNode({NewValueNode(prim::kPrimEmbed), fv_adjoint->second->k()});
     fv_adjoint->second->RegisterKUser(node, 1);
     auto sens = fv_adjoint->second->dout();
-    new_grad_fv = tape_->NewCNode({
-      NewValueNode(prim::kPrimEnvSetItem),
-      new_grad_fv,
-      node,
-      sens,
-    });
+    new_grad_fv = tape_->NewCNode({NewValueNode(prim::kPrimEnvironSet), new_grad_fv, node, sens});
     constexpr size_t sens_index = 3;
     fv_adjoint->second->RegisterDoutUser(new_grad_fv->cast<CNodePtr>(), sens_index);
     MS_LOG(DEBUG) << "AttachFvDoutToTape add fv sens " << sens->ToString() << " to " << new_grad_fv->ToString() << " "
@@ -448,12 +442,7 @@ AnfNodePtr DFunctor::AttachIndirectFvDoutToTape(const AnfNodePtr &grad_fv) {
     auto node = tape_->NewCNode({NewValueNode(prim::kPrimEmbed), fv_adjoint.second->k()});
     fv_adjoint.second->RegisterKUser(node, 1);
     auto sens = fv_adjoint.second->dout();
-    new_grad_fv = tape_->NewCNode({
-      NewValueNode(prim::kPrimEnvSetItem),
-      new_grad_fv,
-      node,
-      sens,
-    });
+    new_grad_fv = tape_->NewCNode({NewValueNode(prim::kPrimEnvironSet), new_grad_fv, node, sens});
     constexpr size_t sens_index = 3;
     fv_adjoint.second->RegisterDoutUser(new_grad_fv->cast<CNodePtr>(), sens_index);
     MS_LOG(DEBUG) << "AttachIndirectFvDoutToTape add indirect fv sens " << sens->ToString() << " to "
@@ -487,9 +476,9 @@ void DFunctor::MapMorphism() {
   // Set output for tape closure.
   AnfNodePtr grad_fv;
   if (lift_fv_before_grad) {
-    grad_fv = AttachFvDoutToTape(NewValueNode(newenv));
+    grad_fv = AttachFvDoutToTape(NewEnviron(tape_));
   } else {
-    grad_fv = AttachIndirectFvDoutToTape(AttachFvDoutToTape(NewValueNode(newenv)));
+    grad_fv = AttachIndirectFvDoutToTape(AttachFvDoutToTape(NewEnviron(tape_)));
   }
 
   std::vector<AnfNodePtr> inputs{NewValueNode(prim::kPrimMakeTuple), grad_fv};
@@ -511,8 +500,8 @@ void DFunctor::MapMorphism() {
   auto output = k_graph_->NewCNode({NewValueNode(prim::kPrimMakeTuple), forward_app, NewValueNode(tape_)});
   output_adjoint->second->RegisterKUser(output, 1);
   k_graph_->set_output(output);
-  (void)primal_graph_->transforms().insert(std::make_pair("grad", FuncGraphTransform(k_graph_)));
-  (void)k_graph_->transforms().insert(std::make_pair("primal", FuncGraphTransform(primal_graph_)));
+  (void)primal_graph_->transforms().emplace("grad", FuncGraphTransform(k_graph_));
+  (void)k_graph_->transforms().emplace("primal", FuncGraphTransform(primal_graph_));
 }
 
 FuncGraphPtr DFunctor::KUserDefined(const FuncGraphPtr &primal) {
@@ -537,8 +526,8 @@ FuncGraphPtr DFunctor::KUserDefined(const FuncGraphPtr &primal) {
     }
 
     // Cache the grad func
-    (void)primal->transforms().insert(std::make_pair("grad", FuncGraphTransform(fg)));
-    (void)fg->transforms().insert(std::make_pair("primal", FuncGraphTransform(primal)));
+    (void)primal->transforms().emplace("grad", FuncGraphTransform(fg));
+    (void)fg->transforms().emplace("primal", FuncGraphTransform(primal));
     // Reset defer_inline to enable successive inlining
     primal->set_flag(FUNC_GRAPH_FLAG_DEFER_INLINE, false);
 
@@ -836,12 +825,16 @@ CNodePtr GetJUser(const NodeUsersMap &node_user_map, const CNodePtr &cnode, int 
 }
 
 CNodePtr GetPrimalUser(const CNodePtr &j_user, const std::map<FuncGraphPtr, std::vector<CNodePtr>> &primal_map) {
-  // Check if J operation has relevant primal call in the same graph.
+  // Check if the forward network and the gradient of it are called in the same graph.
   auto graph = j_user->func_graph();
   auto iter = primal_map.find(graph);
   if (iter == primal_map.end()) {
-    MS_LOG(WARNING) << "J operation has no relevant primal call in the same graph. Func graph: " << graph->ToString()
-                    << ", J user: " << j_user->DebugString();
+    // The CNode using the forward graph result and the gradient of the forward graph are not in the same graph.
+    // The EliminatePrimalGraph optimization can not be done. If the code use the forward network and its gradient,
+    // the forward network can not be eliminated. This may cause the decrease of the compilation and running efficiency.
+    MS_LOG(INFO) << "The gradient operation of forward network and the forward network are not called in the same"
+                 << " graph. The CNode to use the gradient result is: " << j_user->DebugString()
+                 << " This CNode is in graph: " << graph->ToString();
     return nullptr;
   }
 
@@ -854,7 +847,7 @@ CNodePtr GetPrimalUser(const CNodePtr &j_user, const std::map<FuncGraphPtr, std:
                  << ", J operation: " << j_user->DebugString() << ", Primal call: ";
     size_t count = 0;
     for (const auto &user : primal_users) {
-      MS_LOG(INFO) << "[ " << ++count << " ] : " << user->DebugString(2) << ", trace: " << trace::DumpSourceLines(user);
+      MS_LOG(INFO) << "[ " << ++count << " ] : " << user->DebugString(2) << trace::DumpSourceLines(user);
     }
     return nullptr;
   }
@@ -869,7 +862,7 @@ CNodePtr GetPrimalUser(const CNodePtr &j_user, const std::map<FuncGraphPtr, std:
   return primal_user;
 }
 
-static std::unordered_map<CNodePtr, std::vector<CNodePtr>> FindPrimalJPair(const FuncGraphManagerPtr &manager,
+static mindspore::HashMap<CNodePtr, std::vector<CNodePtr>> FindPrimalJPair(const FuncGraphManagerPtr &manager,
                                                                            const FuncGraphPtr &primal_graph) {
   std::vector<CNodePtr> j_users;
   std::map<FuncGraphPtr, std::vector<CNodePtr>> primal_map;
@@ -894,7 +887,7 @@ static std::unordered_map<CNodePtr, std::vector<CNodePtr>> FindPrimalJPair(const
     }
   }
 
-  std::unordered_map<CNodePtr, std::vector<CNodePtr>> primal_user_to_j_users;
+  mindspore::HashMap<CNodePtr, std::vector<CNodePtr>> primal_user_to_j_users;
   for (const auto &j_user : j_users) {
     MS_EXCEPTION_IF_NULL(j_user);
     auto primal = GetPrimalUser(j_user, primal_map);

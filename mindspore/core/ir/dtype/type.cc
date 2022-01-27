@@ -1,7 +1,7 @@
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
- * Copyright 2019-2020 Huawei Technologies Co., Ltd
+ * Copyright 2019-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -20,7 +20,6 @@
 
 #include <algorithm>
 #include <cstdlib>
-#include <string>
 #include <climits>
 
 #include "ir/dtype/number.h"
@@ -29,7 +28,7 @@
 
 namespace mindspore {
 #define MS_TYPE2LABLE(type_id) #type_id
-static std::unordered_map<TypeId, std::string> g_type_2_lable{
+static mindspore::HashMap<TypeId, std::string> g_type_2_lable{
   {kTypeUnknown, MS_TYPE2LABLE(kTypeUnknown)},
   {kMetaTypeType, MS_TYPE2LABLE(kMetaTypeType)},
   {kMetaTypeAnything, MS_TYPE2LABLE(kMetaTypeAnything)},
@@ -49,7 +48,8 @@ static std::unordered_map<TypeId, std::string> g_type_2_lable{
   {kObjectTypeKeyword, MS_TYPE2LABLE(kObjectTypeKeyword)},
   {kObjectTypeTensorType, MS_TYPE2LABLE(kObjectTypeTensorType)},
   {kObjectTypeRowTensorType, MS_TYPE2LABLE(kObjectTypeRowTensorType)},
-  {kObjectTypeSparseTensorType, MS_TYPE2LABLE(kObjectTypeSparseTensorType)},
+  {kObjectTypeCOOTensorType, MS_TYPE2LABLE(kObjectTypeCOOTensorType)},
+  {kObjectTypeCSRTensorType, MS_TYPE2LABLE(kObjectTypeCSRTensorType)},
   {kObjectTypeUndeterminedType, MS_TYPE2LABLE(kObjectTypeUndeterminedType)},
   {kObjectTypeClass, MS_TYPE2LABLE(kObjectTypeClass)},
   {kObjectTypeDictionary, MS_TYPE2LABLE(kObjectTypeDictionary)},
@@ -76,6 +76,7 @@ static std::unordered_map<TypeId, std::string> g_type_2_lable{
   {kNumberTypeFloat32, MS_TYPE2LABLE(kNumberTypeFloat32)},
   {kNumberTypeFloat64, MS_TYPE2LABLE(kNumberTypeFloat64)},
   {kNumberTypeComplex64, MS_TYPE2LABLE(kNumberTypeComplex64)},
+  {kNumberTypeComplex128, MS_TYPE2LABLE(kNumberTypeComplex128)},
   {kNumberTypeEnd, MS_TYPE2LABLE(kNumberTypeEnd)},
   {kObjectTypeMonad, MS_TYPE2LABLE(kObjectTypeMonad)},
   {kObjectTypeUMonad, MS_TYPE2LABLE(kObjectTypeUMonad)},
@@ -93,7 +94,8 @@ TypeId IntBitsToTypeId(const int nbits) {
     case static_cast<int>(BitsNum::eBits64):
       return kNumberTypeInt64;
     default:
-      MS_LOG(EXCEPTION) << "Wrong number of bits:" << nbits;
+      MS_LOG(EXCEPTION) << "For Int type only support number of 8bits, 16bits, 32bits and 64bits, but got " << nbits
+                        << "bits";
   }
 }
 
@@ -108,7 +110,8 @@ TypeId UIntBitsToTypeId(const int nbits) {
     case static_cast<int>(BitsNum::eBits64):
       return kNumberTypeUInt64;
     default:
-      MS_LOG(EXCEPTION) << "Wrong number of bits:" << nbits;
+      MS_LOG(EXCEPTION) << "For UInt type only support number of 8bits, 16bits, 32bits and 64bits, but got " << nbits
+                        << "bits";
   }
 }
 
@@ -121,7 +124,8 @@ TypeId FloatBitsToTypeId(const int nbits) {
     case static_cast<int>(BitsNum::eBits64):
       return kNumberTypeFloat64;
     default:
-      MS_LOG(EXCEPTION) << "Wrong number of bits:" << nbits;
+      MS_LOG(EXCEPTION) << "For Float type only support number of 16bits, 32bits and 64bits, but got " << nbits
+                        << "bits";
   }
 }
 
@@ -132,7 +136,7 @@ TypeId ComplexBitsToTypeId(const int nbits) {
     case static_cast<int>(BitsNum::eBits128):
       return kNumberTypeComplex128;
     default:
-      MS_LOG(EXCEPTION) << "Wrong number of bits:" << nbits;
+      MS_LOG(EXCEPTION) << "For Complex type only support number of 64bits and 128bits, but got " << nbits << "bits";
   }
 }
 

@@ -1,6 +1,6 @@
 #!/bin/bash
 source ./scripts/base_functions.sh
-version=1.3.0
+version=1.5.0
 
 # Run Export on x86 platform and create output test files:
 docker_image=mindspore_build:210301
@@ -185,7 +185,6 @@ function parse_line() {
     done
     return $ret
 }
-
 
 # Run on x86 platform:
 function Run_x86() {
@@ -412,6 +411,10 @@ function Run_CodeExamples() {
       cd ${basepath}/../../examples/train_lenet_java || exit 1
       chmod 777 ./prepare_and_run.sh
       ./prepare_and_run.sh -D ${datasets_path}/mnist -r ${tarball_path} -m ${models_path}/code_example.mindir >> ${run_code_examples_log_file}
+      if [ "$?" != "0" ]; then
+          echo "train_lenet_java prepare_and_run.sh failed"
+          exit 1
+      fi
       accurate=$(tail -10 ${run_code_examples_log_file} | awk -F= 'NF==2 && /accuracy/ { sum += $2} END { print (sum > 0.80) }')
       if [ $accurate -eq 1 ]; then
         echo "Lenet Java Trained  and reached accuracy" >> ${run_code_examples_log_file}
@@ -431,6 +434,10 @@ function Run_CodeExamples() {
         chmod 777 ./prepare_and_run.sh
         chmod 777 ./*/*.sh
         ./prepare_and_run.sh -D ${datasets_path}/mnist -r ${tarball_path} -t ${target} -m ${models_path}/code_example.mindir -e 1 >> ${run_code_examples_log_file}
+        if [ "$?" != "0" ]; then
+          echo "Unified API prepare_and_run.sh failed"
+          exit 1
+        fi
         accurate=$(tail -20 ${run_code_examples_log_file} | awk 'NF==3 && /Accuracy is/ { sum += $3} END { print (sum > 1.6) }')
         if [ $accurate -eq 1 ]; then
           echo "Unified API Trained and reached accuracy" >> ${run_code_examples_log_file}
@@ -451,6 +458,10 @@ function Run_CodeExamples() {
         chmod 777 ./prepare_and_run.sh
         chmod 777 ./*/*.sh
         ./prepare_and_run.sh -D ${datasets_path}/mnist -r ${tarball_path} -t ${target} -m ${models_path}/code_example.mindir -e 1 >> ${run_code_examples_log_file}
+        if [ "$?" != "0" ]; then
+          echo "train_lenet prepare_and_run.sh failed"
+          exit 1
+        fi
         accurate=$(tail -10 ${run_code_examples_log_file} | awk 'NF==3 && /Accuracy is/ { sum += $3} END { print (sum > 1.6) }')
         if [ $accurate -eq 1 ]; then
           echo "Lenet Trained and reached accuracy" >> ${run_code_examples_log_file}
@@ -556,7 +567,7 @@ file_name="${file##*/}"
 IFS="-" read -r -a file_name_array <<< "$file_name"
 version_arm32=${file_name_array[2]}
 
-x86_path=${release_path}/ubuntu_x86
+x86_path=${release_path}/centos_x86
 file=$(ls ${x86_path}/*linux-x64.tar.gz)
 file_name="${file##*/}"
 IFS="-" read -r -a file_name_array <<< "$file_name"
@@ -630,28 +641,28 @@ run_code_examples_log_file=${logs_path}/run_code_examples_log.txt
 echo 'run code examlpe logs: ' > ${run_code_examples_log_file}
 
 isFailed=0
-if [[ $backend == "all" || $backend == "train" || $backend == "x86_train" || $backend == "codegen_and_train" ]]; then
+if [[ $backend == "all" || $backend == "train" || $backend == "x86_train" ]]; then
     # Run on x86
     echo "Start Run x86 ..."
     Run_x86 &
     Run_x86_PID=$!
     sleep 1
 fi
-if [[ $backend == "all" || $backend == "train" || $backend == "x86_train" || $backend == "x86-java" || $backend == "codegen_and_train" || $backend == "arm64_train" ]]; then
+if [[ $backend == "all" || $backend == "train" || $backend == "x86_train" || $backend == "x86-java" || $backend == "arm64_train" ]]; then
     # Run Code Examples 
     echo "Start Code Examples ..."
     Run_CodeExamples &
     Run_CodeExamples_PID=$!
     sleep 1
 fi
-if [[ $backend == "all" || $backend == "train" || $backend == "arm64_train" || $backend == "codegen_and_train" ]]; then
+if [[ $backend == "all" || $backend == "train" || $backend == "arm64_train" ]]; then
     # Run on arm64
     echo "Start Run arm64 ..."
     Run_arm arm64 &
     Run_arm64_PID=$!
     sleep 1
 fi
-if [[ $backend == "all" || $backend == "train" || $backend == "arm32_train" || $backend == "codegen_and_train" ]]; then
+if [[ $backend == "all" || $backend == "train" || $backend == "arm32_train" ]]; then
     # Run on arm32
     echo "Start Run arm32 ..."
     Run_arm arm32 &
@@ -659,7 +670,7 @@ if [[ $backend == "all" || $backend == "train" || $backend == "arm32_train" || $
     sleep 1
 fi
 
-if [[ $backend == "all" || $backend == "train" || $backend == "x86_train" || $backend == "codegen_and_train" ]]; then
+if [[ $backend == "all" || $backend == "train" || $backend == "x86_train" ]]; then
     wait ${Run_x86_PID}
     Run_x86_status=$?
     if [[ ${Run_x86_status} != 0 ]];then
@@ -668,7 +679,7 @@ if [[ $backend == "all" || $backend == "train" || $backend == "x86_train" || $ba
         isFailed=1
     fi
 fi
-if [[ $backend == "all" || $backend == "train" || $backend == "x86_train" || $backend == "x86-java" || $backend == "codegen_and_train" || $backend == "arm64_train" ]]; then
+if [[ $backend == "all" || $backend == "train" || $backend == "x86_train" || $backend == "x86-java" || $backend == "arm64_train" ]]; then
     wait ${Run_CodeExamples_PID}
     Run_CodeExamples_status=$?
     if [[ ${Run_CodeExamples_status} != 0 ]];then
@@ -677,7 +688,7 @@ if [[ $backend == "all" || $backend == "train" || $backend == "x86_train" || $ba
         isFailed=1
     fi
 fi
-if [[ $backend == "all" || $backend == "train" || $backend == "arm64_train" || $backend == "codegen_and_train" ]]; then
+if [[ $backend == "all" || $backend == "train" || $backend == "arm64_train" ]]; then
     wait ${Run_arm64_PID}
     Run_arm64_status=$?
     if [[ ${Run_arm64_status} != 0 ]];then
@@ -686,7 +697,7 @@ if [[ $backend == "all" || $backend == "train" || $backend == "arm64_train" || $
         isFailed=1
     fi
 fi
-if [[ $backend == "all" || $backend == "train" || $backend == "arm32_train" || $backend == "codegen_and_train" ]]; then
+if [[ $backend == "all" || $backend == "train" || $backend == "arm32_train" ]]; then
     wait ${Run_arm32_PID}
     Run_arm32_status=$?
     if [[ ${Run_arm32_status} != 0 ]];then

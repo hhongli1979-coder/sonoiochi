@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -33,6 +33,11 @@ bool HcomAllToAllKernel::Init(const AnfNodePtr &anf_node) {
   if (!ret) {
     return ret;
   }
+  auto cnode = anf_node->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(cnode);
+  if (AnfAlgo::HasNodeAttr(kAttrNeedDropInput, cnode)) {
+    need_drop_input_ = AnfAlgo::GetNodeAttr<bool>(cnode, kAttrNeedDropInput);
+  }
 
   if (hccl_data_type_list_.empty()) {
     auto recv_type = AnfAlgo::GetNodeAttr<TypePtr>(anf_node, kAttrRecvType);
@@ -42,22 +47,22 @@ bool HcomAllToAllKernel::Init(const AnfNodePtr &anf_node) {
     data_type_ = hccl_data_type_list_[0];
   }
 
-  workspace_size_list_ = {LongToSize(hccl::HcclAdapter::GetInstance().CalcWorkspaceSize(anf_node, data_type_))};
+  mutable_workspace_size_list_ = {LongToSize(hccl::HcclAdapter::GetInstance().CalcWorkspaceSize(anf_node, data_type_))};
   return true;
 }
 
 const std::vector<size_t> &HcomAllToAllKernel::GetOutputSizeList() const {
-  if (!output_size_list_.empty()) {
-    return output_size_list_;
+  if (!mutable_output_size_list_.empty()) {
+    return mutable_output_size_list_;
   }
   for (size_t i = 0; i < hccl_kernel_output_shape_list_.size(); ++i) {
     size_t size = 0;
     if (!HcomUtil::GetHcclOpSize(data_type_, hccl_kernel_output_shape_list_[i], &size)) {
       MS_LOG(EXCEPTION) << "AllToAllv get output size failed.";
     }
-    output_size_list_.push_back(size);
+    mutable_output_size_list_.push_back(size);
   }
-  return output_size_list_;
+  return mutable_output_size_list_;
 }
 
 std::vector<TaskInfoPtr> HcomAllToAllKernel::GenTask(const std::vector<AddressPtr> &inputs,
@@ -71,6 +76,11 @@ std::vector<TaskInfoPtr> HcomAllToAllKernel::GenTask(const std::vector<AddressPt
   stream_id_ = stream_id;
   void *input_data_addr = inputs.empty() ? nullptr : inputs.at(0)->addr;
   void *output_data_addr = outputs.empty() ? nullptr : outputs.at(0)->addr;
+
+  // if send empty, remove the input that added for depend
+  if (need_drop_input_) {
+    input_data_addr = nullptr;
+  }
 
   std::vector<uint8_t> private_def;
   std::vector<hccl::HcclTaskInfo> task_info;

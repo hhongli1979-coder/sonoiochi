@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -26,26 +26,26 @@ namespace kernel {
 constexpr size_t kSizeFloat32 = sizeof(float);
 constexpr size_t kSizeFloat16 = sizeof(float16);
 constexpr size_t kScalarIndex = 0;
-constexpr size_t kFusedCastAdamWeightDecayInputNum = 9;
+constexpr size_t kFusedCastAdamWeightDecayInputNum = 10;
 constexpr size_t kFusedCastAdamWeightDecayOutputNum = 3;
 
-class FusedCastAdamWeightDecayCPUKernel : public CPUKernel {
+class FusedCastAdamWeightDecayCpuKernelMod : public NativeCpuKernelMod {
  public:
-  FusedCastAdamWeightDecayCPUKernel() = default;
-  ~FusedCastAdamWeightDecayCPUKernel() override = default;
+  FusedCastAdamWeightDecayCpuKernelMod() = default;
+  ~FusedCastAdamWeightDecayCpuKernelMod() override = default;
   void InitKernel(const CNodePtr &kernel_node) override;
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
               const std::vector<AddressPtr> &outputs) override;
 
  private:
-  void CheckParam(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &outputs);
+  void CheckParam(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &outputs) const;
   void LaunchFusedCastAdamFp32(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &outputs);
   void LaunchFusedCastAdamFp16(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &outputs);
 
   size_t elem_num_{0};
   TypeId var_dtype_{kTypeUnknown};
   TypeId gradient_dtype_{kTypeUnknown};
-  enum input_list_ { VAR, M, V, LR, BETA1, BETA2, EPSILON, DECAY, GRAD };
+  enum input_list_ { VAR, M, V, LR, BETA1, BETA2, EPSILON, DECAY, GRAD, GLOBAL_NORM };
 };
 
 MS_REG_CPU_KERNEL(FusedCastAdamWeightDecay,
@@ -59,10 +59,11 @@ MS_REG_CPU_KERNEL(FusedCastAdamWeightDecay,
                     .AddInputAttr(kNumberTypeFloat32)
                     .AddInputAttr(kNumberTypeFloat32)
                     .AddInputAttr(kNumberTypeFloat16)
+                    .AddInputAttr(kNumberTypeFloat32)
                     .AddOutputAttr(kNumberTypeFloat32)
                     .AddOutputAttr(kNumberTypeFloat32)
                     .AddOutputAttr(kNumberTypeFloat32),
-                  FusedCastAdamWeightDecayCPUKernel)
+                  FusedCastAdamWeightDecayCpuKernelMod)
 
 MS_REG_CPU_KERNEL(FusedCastAdamWeightDecay,
                   KernelAttr()
@@ -75,10 +76,11 @@ MS_REG_CPU_KERNEL(FusedCastAdamWeightDecay,
                     .AddInputAttr(kNumberTypeFloat32)
                     .AddInputAttr(kNumberTypeFloat32)
                     .AddInputAttr(kNumberTypeFloat16)
+                    .AddInputAttr(kNumberTypeFloat32)
                     .AddOutputAttr(kNumberTypeFloat16)
                     .AddOutputAttr(kNumberTypeFloat32)
                     .AddOutputAttr(kNumberTypeFloat32),
-                  FusedCastAdamWeightDecayCPUKernel)
+                  FusedCastAdamWeightDecayCpuKernelMod)
 }  // namespace kernel
 }  // namespace mindspore
 

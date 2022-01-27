@@ -17,7 +17,7 @@
 #include "src/expression/export.h"
 #include "src/expression/ops.h"
 #include "src/common/utils.h"
-#include "tools/common/node_util.h"
+// #include "tools/common/node_util.h"
 #include "nnacl/conv_parameter.h"
 #include "include/errorcode.h"
 

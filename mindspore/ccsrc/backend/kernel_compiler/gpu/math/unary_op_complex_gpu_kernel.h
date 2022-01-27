@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -27,70 +27,61 @@
 
 namespace mindspore {
 namespace kernel {
-template <typename T>
-using Complex = mindspore::utils::Complex<T>;
-template <typename T>
-class UnaryOpComplexGpuKernel : public GpuKernel {
+template <typename T, typename S>
+class UnaryOpComplexGpuKernelMod : public NativeGpuKernelMod {
  public:
-  UnaryOpComplexGpuKernel() { ResetResource(); }
-  ~UnaryOpComplexGpuKernel() override = default;
-
-  const std::vector<size_t> &GetInputSizeList() const override { return input_size_list_; }
-  const std::vector<size_t> &GetOutputSizeList() const override { return output_size_list_; }
-  const std::vector<size_t> &GetWorkspaceSizeList() const override { return workspace_size_list_; }
+  UnaryOpComplexGpuKernelMod() { ResetResource(); }
+  ~UnaryOpComplexGpuKernelMod() override = default;
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
               const std::vector<AddressPtr> &outputs, void *stream_ptr) override {
-    Complex<T> *input_addr = GetDeviceAddress<Complex<T>>(inputs, 0);
-    if (is_c2r_op_) {
-      T *output_addr = GetDeviceAddress<T>(outputs, 0);
-      switch (unary_op_type_) {
-        case UNARY_OP_REAL: {
-          Real(input_addr, output_addr, inputs[0]->size / sizeof(Complex<T>),
-               reinterpret_cast<cudaStream_t>(stream_ptr));
-          break;
+    T *input_addr = GetDeviceAddress<T>(inputs, 0);
+
+    S *output_addr = GetDeviceAddress<S>(outputs, 0);
+    switch (unary_op_type_) {
+      case UNARY_OP_REAL: {
+        if constexpr (!std::is_same<S, utils::Complex<float>>::value &&
+                      !std::is_same<S, utils::Complex<double>>::value) {
+          Real(input_addr, output_addr, inputs[0]->size / sizeof(T), reinterpret_cast<cudaStream_t>(stream_ptr));
         }
-        case UNARY_OP_IMAG: {
-          Imag(input_addr, output_addr, inputs[0]->size / sizeof(Complex<T>),
-               reinterpret_cast<cudaStream_t>(stream_ptr));
-          break;
-        }
-        default: {
-          MS_LOG(EXCEPTION) << "Unary operation " << unary_op_type_ << " is not supported.";
-        }
+        break;
       }
-    } else {
-      Complex<T> *output_addr = GetDeviceAddress<Complex<T>>(outputs, 0);
-      switch (unary_op_type_) {
-        case UNARY_OP_CONJ: {
-          Conj(input_addr, output_addr, inputs[0]->size / sizeof(Complex<T>),
-               reinterpret_cast<cudaStream_t>(stream_ptr));
-          break;
+      case UNARY_OP_IMAG: {
+        if constexpr (!std::is_same<S, utils::Complex<float>>::value &&
+                      !std::is_same<S, utils::Complex<double>>::value) {
+          Imag(input_addr, output_addr, inputs[0]->size / sizeof(T), reinterpret_cast<cudaStream_t>(stream_ptr));
         }
-        default: {
-          MS_LOG(EXCEPTION) << "Unary operation " << unary_op_type_ << " is not supported.";
+        break;
+      }
+      case UNARY_OP_CONJ: {
+        if constexpr (std::is_same<T, S>::value && !std::is_same<T, bool>::value) {
+          Conj(input_addr, output_addr, inputs[0]->size / sizeof(T), reinterpret_cast<cudaStream_t>(stream_ptr));
         }
+        break;
+      }
+      default: {
+        MS_LOG(EXCEPTION) << "For '" << kernel_name_ << ", only support these types: Real, Imag, Conj currently, "
+                          << "but got " << unary_op_type_;
       }
     }
+
     return true;
   }
   bool Init(const CNodePtr &kernel_node) override {
+    kernel_name_ = AnfAlgo::GetCNodeName(kernel_node);
     GetOpType(kernel_node);
     std::string kernel_name = AnfAlgo::GetCNodeName(kernel_node);
     size_t input_num = AnfAlgo::GetInputTensorNum(kernel_node);
     if (input_num != 1) {
-      MS_LOG(ERROR) << "Input number is " << input_num << ", but unary op needs 1 inputs.";
-      return false;
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of inputs should be 1, but got " << input_num;
     }
     size_t output_num = AnfAlgo::GetOutputTensorNum(kernel_node);
     if (output_num != 1) {
-      MS_LOG(ERROR) << "Output number is " << output_num << ", but unary op needs 1 output.";
-      return false;
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of outputs should be 3, but got " << output_num;
     }
     auto input_shape = AnfAlgo::GetInputRealDeviceShapeIfExist(kernel_node, 0);
-    is_null_input_ = CHECK_NULL_INPUT(input_shape);
+    is_null_input_ = CHECK_SHAPE_NULL(input_shape, kernel_name_, "input");
     if (is_null_input_) {
-      MS_LOG(WARNING) << "UnaryOpGpuKernel input is null";
       InitSizeLists();
       return true;
     }
@@ -98,18 +89,14 @@ class UnaryOpComplexGpuKernel : public GpuKernel {
       input_size_ *= input_shape[i];
       output_size_ *= input_shape[i];
     }
-    if (is_c2r_op_) {
-      output_size_ /= 2;
-    }
     InitSizeLists();
     return true;
   }
   void ResetResource() noexcept override {
-    input_size_ = sizeof(Complex<T>);
-    output_size_ = sizeof(Complex<T>);
+    input_size_ = 1;
+    output_size_ = 1;
     workspace_size_ = 0;
     is_null_input_ = false;
-    is_c2r_op_ = false;
     input_size_list_.clear();
     output_size_list_.clear();
     workspace_size_list_.clear();
@@ -117,30 +104,22 @@ class UnaryOpComplexGpuKernel : public GpuKernel {
 
  protected:
   void InitSizeLists() override {
-    input_size_list_.push_back(input_size_);
-    output_size_list_.push_back(output_size_);
+    input_size_list_.push_back(input_size_ * sizeof(T));
+    output_size_list_.push_back(output_size_ * sizeof(S));
   }
 
  private:
   void GetOpType(const CNodePtr &kernel_node) {
     std::string kernel_name = AnfAlgo::GetCNodeName(kernel_node);
-    static std::map<std::string, UnaryOptype> kComplexSupportedC2RTypeMap = {{"Real", UNARY_OP_REAL},
-                                                                             {"Imag", UNARY_OP_IMAG}};
-    auto iter = kComplexSupportedC2RTypeMap.find(kernel_name);
-    if (iter != kComplexSupportedC2RTypeMap.end()) {
+    static std::map<std::string, UnaryOptype> kComplexSupportedTypeMap = {
+      {"Real", UNARY_OP_REAL}, {"Imag", UNARY_OP_IMAG}, {"Conj", UNARY_OP_CONJ}};
+    auto iter = kComplexSupportedTypeMap.find(kernel_name);
+    if (iter != kComplexSupportedTypeMap.end()) {
       unary_op_type_ = iter->second;
-      is_c2r_op_ = true;
       return;
     }
-    static std::map<std::string, UnaryOptype> kComplexSupportedC2CTypeMap = {{"Conj", UNARY_OP_CONJ}};
-    iter = kComplexSupportedC2CTypeMap.find(kernel_name);
-    if (iter != kComplexSupportedC2RTypeMap.end()) {
-      unary_op_type_ = iter->second;
-      is_c2r_op_ = false;
-      return;
-    }
-
-    MS_LOG(EXCEPTION) << "operation " << kernel_name << " is not supported.";
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << ", only support these types: Real, Imag, Conj currently, but got "
+                      << kernel_name;
   }
 
  private:
@@ -148,11 +127,7 @@ class UnaryOpComplexGpuKernel : public GpuKernel {
   size_t output_size_;
   size_t workspace_size_;
   bool is_null_input_;
-  bool is_c2r_op_;
   UnaryOptype unary_op_type_;
-  std::vector<size_t> input_size_list_;
-  std::vector<size_t> output_size_list_;
-  std::vector<size_t> workspace_size_list_;
 };
 }  // namespace kernel
 }  // namespace mindspore

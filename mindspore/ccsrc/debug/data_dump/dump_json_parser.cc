@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -31,6 +31,7 @@ constexpr auto kE2eDumpSettings = "e2e_dump_settings";
 constexpr auto kDumpMode = "dump_mode";
 constexpr auto kPath = "path";
 constexpr auto kNetName = "net_name";
+constexpr auto kSavedData = "saved_data";
 constexpr auto kIteration = "iteration";
 constexpr auto kInputOutput = "input_output";
 constexpr auto kKernels = "kernels";
@@ -38,6 +39,10 @@ constexpr auto kSupportDevice = "support_device";
 constexpr auto kEnable = "enable";
 constexpr auto kOpDebugMode = "op_debug_mode";
 constexpr auto kTransFlag = "trans_flag";
+constexpr auto kStatisticDump = "statistic";
+constexpr auto kTensorDump = "tensor";
+constexpr auto kFullDump = "full";
+constexpr auto kFileFormat = "file_format";
 constexpr auto kDumpInputAndOutput = 0;
 constexpr auto kDumpInputOnly = 1;
 constexpr auto kDumpOutputOnly = 2;
@@ -65,9 +70,15 @@ bool DumpJsonParser::IsDumpEnabled() {
   if (config_path.empty()) {
     return false;
   }
-  if (!single_op.empty() && single_op == "1") {
-    MS_LOG(WARNING) << "Dump is not supported when task is not sink. Please set env GRAPH_OP_RUN to 0 to enable task "
-                       "sink, so that the data can be dumped.";
+  // Dump is supported with Ascend kernel-by-kernel mode (mindRT) when kGraphOpRun is set.
+  if (!single_op.empty() && single_op == "1" && !MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_MINDRT)) {
+    if (!dump_enabled_warning_printed_) {
+      MS_LOG(WARNING) << "Dump is not supported when task is not sink. Please set env GRAPH_OP_RUN to 0 to enable task "
+                         "sink, so that the data can be dumped.";
+      // Only print the warning once.
+      dump_enabled_warning_printed_ = true;
+    }
+
     return false;
   }
   MS_LOG(INFO) << "Dump config path is " << config_path;
@@ -80,6 +91,12 @@ bool DumpJsonParser::IsDumpEnabled() {
   return true;
 }
 
+/*
+ * Feature group: Dump.
+ * Target device group: Ascend, GPU and CPU.
+ * Runtime category: Old runtime, MindRT.
+ * Description: Parse the configuration option in dump json file pointed by environment variable MINDSPORE_DUMP_CONFIG.
+ */
 void DumpJsonParser::Parse() {
   std::lock_guard<std::mutex> guard(lock_);
   if (already_parsed_) {
@@ -133,6 +150,12 @@ void WriteJsonFile(const std::string &file_path, const std::ifstream &json_file)
   ChangeFileMode(file_path, S_IRUSR);
 }
 
+/*
+ * Feature group: Dump.
+ * Target device group: Ascend, GPU and CPU.
+ * Runtime category: Old runtime, MindRT.
+ * Description: Copy the dump configuration file to the root directory of dump path.
+ */
 void DumpJsonParser::CopyDumpJsonToDir(uint32_t rank_id) {
   this->Parse();
   if (!IsDumpEnabled()) {
@@ -154,6 +177,12 @@ void DumpJsonParser::CopyDumpJsonToDir(uint32_t rank_id) {
   }
 }
 
+/*
+ * Feature group: Dump.
+ * Target device group: Ascend.
+ * Runtime category: Old runtime, MindRT.
+ * Description: Copy the hccl configuration file to the root directory of dump path.
+ */
 void DumpJsonParser::CopyHcclJsonToDir(uint32_t rank_id) {
   if (!IsDumpEnabled()) {
     return;
@@ -175,6 +204,13 @@ void DumpJsonParser::CopyHcclJsonToDir(uint32_t rank_id) {
   }
 }
 
+/*
+ * Feature group: Dump.
+ * Target device group: Ascend, GPU and CPU.
+ * Runtime category: Old runtime, MindRT.
+ * Description: Copy the mindspore configuration file to the root directory of dump path. It provides the device and
+ * ms_version information.
+ */
 void DumpJsonParser::CopyMSCfgJsonToDir(uint32_t rank_id) {
   if (!IsDumpEnabled()) {
     return;
@@ -202,6 +238,16 @@ void DumpJsonParser::CopyMSCfgJsonToDir(uint32_t rank_id) {
 
 bool DumpJsonParser::GetIterDumpFlag() const { return e2e_dump_enabled_ && IsDumpIter(cur_dump_iter_); }
 
+bool DumpJsonParser::DumpEnabledForIter() const {
+  return ((e2e_dump_enabled_ || async_dump_enabled_) && IsDumpIter(cur_dump_iter_));
+}
+
+/*
+ * Feature group: Dump.
+ * Target device group: Ascend, GPU and CPU.
+ * Runtime category: Old runtime, MindRT.
+ * Description: Dump data in the given address into npy file.
+ */
 bool DumpJsonParser::DumpToFile(const std::string &filename, const void *data, size_t len, const ShapeVector &shape,
                                 TypeId type) {
   if (filename.empty() || data == nullptr || len == 0) {
@@ -269,7 +315,10 @@ void DumpJsonParser::ParseCommonDumpSetting(const nlohmann::json &content) {
   ParseSupportDevice(*support_device);
   if (!e2e_dump_enabled_) {
     ParseOpDebugMode(*op_debug_mode);
+    ParseFileFormat(
+      *common_dump_settings);  // Pass in the whole json string to parse because file_format field is optional.
   }
+  ParseSavedData(*common_dump_settings);  // saved data optional
 }
 
 void DumpJsonParser::ParseE2eDumpSetting(const nlohmann::json &content) {
@@ -310,10 +359,17 @@ void CheckJsonArrayType(const nlohmann::json &content, const std::string &key) {
 }
 
 void DumpJsonParser::ParseDumpMode(const nlohmann::json &content) {
+  auto context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context);
   CheckJsonUnsignedType(content, kDumpMode);
   dump_mode_ = content;
-  if (dump_mode_ != 0 && dump_mode_ != 1) {
-    MS_LOG(EXCEPTION) << "Dump config parse failed, dump_mode should be 0 or 1, but got " << dump_mode_;
+  if (dump_mode_ < DUMP_ALL || dump_mode_ > DUMP_KERNELS_WITH_FLAG) {
+    MS_LOG(EXCEPTION) << "Dump config parse failed, dump_mode should be 0, 1 or 2, but got " << dump_mode_;
+  }
+  if (dump_mode_ == DUMP_KERNELS_WITH_FLAG) {
+    if (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) != kAscendDevice || e2e_dump_enabled_) {
+      MS_LOG(EXCEPTION) << "Cell dump is only supported in Ascend async dump. Please set dump_mode to 0 or 1.";
+    }
   }
 }
 
@@ -352,6 +408,34 @@ void DumpJsonParser::ParseNetName(const nlohmann::json &content) {
   if (net_name_.empty() || !std::all_of(net_name_.begin(), net_name_.end(),
                                         [](char c) { return ::isalpha(c) || ::isdigit(c) || c == '-' || c == '_'; })) {
     MS_LOG(EXCEPTION) << "net_name only supports alphabetic, digit, or {'-', '_'}, but got: " << net_name_;
+  }
+}
+
+void DumpJsonParser::ParseSavedData(const nlohmann::json &content) {
+  saved_data_ = kTensorDump;  // default to tensor data dump
+  auto json_iter = content.find(kSavedData);
+  if (json_iter != content.end()) {
+    CheckJsonStringType(*json_iter, kSavedData);
+    saved_data_ = *json_iter;
+  }
+  if (saved_data_ != kStatisticDump && saved_data_ != kTensorDump && saved_data_ != kFullDump) {
+    MS_LOG(EXCEPTION) << "Dump Json parse failed, saved_data only supports statistic, tensor, or full, but got: "
+                      << saved_data_ << ". Please set saved_data to either statistic, tensor, or full";
+  }
+  auto context = MsContext::GetInstance();
+  if (IsStatisticDump() && context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kCPUDevice) {
+    MS_LOG(EXCEPTION) << "Dump Json parse failed, storing statistic dump is only supported on GPU and Ascend, please "
+                         "set saved_data to tensor or use a GPU or Ascend device";
+  }
+  if (IsStatisticDump() && context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice) {
+    if (file_format_ != JsonFileFormat::FORMAT_NPY) {
+      MS_LOG(EXCEPTION) << "Dump Json parse failed, storing statistic dump is only supported on Ascend when "
+                           "file_format is set to 'npy'.";
+    }
+    if (e2e_dump_enabled_) {
+      MS_LOG(EXCEPTION)
+        << "Dump Json parse failed, storing statistic dump is only supported on Ascend asynchronous mode.";
+    }
   }
 }
 
@@ -397,6 +481,12 @@ bool IsIterInRange(uint32_t iteration, const std::string &range) {
   return (low_range <= iteration) && (iteration <= high_range);
 }
 
+bool DumpJsonParser::IsStatisticDump() const { return saved_data_ == kStatisticDump || IsFullDump(); }
+
+bool DumpJsonParser::IsTensorDump() const { return saved_data_ == kTensorDump || IsFullDump(); }
+
+bool DumpJsonParser::IsFullDump() const { return saved_data_ == kFullDump; }
+
 bool DumpJsonParser::IsDumpIter(uint32_t iteration) const {
   // bool DumpJsonParser::IsDumpIter(uint32_t iteration) --> checks if iteration should be dumped or not.
   if (iteration_ == "all") {
@@ -429,7 +519,10 @@ void DumpJsonParser::ParseInputOutput(const nlohmann::json &content) {
 
 void DumpJsonParser::ParseKernels(const nlohmann::json &content) {
   CheckJsonArrayType(content, kKernels);
-
+  if (dump_mode_ != DUMP_KERNEL) {
+    MS_LOG(INFO) << "Dump config field <" << kKernels << "> is not used as the dump mode is not 1.";
+    return;
+  }
   for (const auto &kernel : content) {
     auto kernel_str = kernel.dump();
     kernel_str.erase(std::remove(kernel_str.begin(), kernel_str.end(), '\"'), kernel_str.end());
@@ -466,6 +559,23 @@ void DumpJsonParser::ParseOpDebugMode(const nlohmann::json &content) {
   const size_t max_mode = 3;
   if (op_debug_mode_ < 0 || op_debug_mode_ > max_mode) {
     MS_LOG(EXCEPTION) << "Dump Json Parse Failed. op_debug_mode should be 0, 1, 2, 3";
+  }
+}
+
+void DumpJsonParser::ParseFileFormat(const nlohmann::json &content) {
+  auto iter = content.find(kFileFormat);
+  if (iter == content.end()) {
+    file_format_ = JsonFileFormat::FORMAT_BIN;
+  } else {
+    CheckJsonStringType(*iter, kFileFormat);
+    std::string file_format = *iter;
+    const std::map<std::string, JsonFileFormat> str_to_fmt_enum = {{"bin", JsonFileFormat::FORMAT_BIN},
+                                                                   {"npy", JsonFileFormat::FORMAT_NPY}};
+    if (str_to_fmt_enum.find(file_format) == str_to_fmt_enum.end()) {
+      MS_LOG(EXCEPTION) << "Dump Json Parse Failed. 'file_format' should be either 'npy' or 'bin', but got: "
+                        << file_format;
+    }
+    file_format_ = str_to_fmt_enum.at(file_format);
   }
 }
 
@@ -516,14 +626,40 @@ void DumpJsonParser::JudgeDumpEnabled() {
   JsonConfigToString();
 }
 
+/*
+ * Feature group: Dump.
+ * Target device group: Ascend, GPU and CPU.
+ * Runtime category: Old runtime, MindRT.
+ * Description: Check if the given op needs to be dumped based the configuration option.
+ */
 bool DumpJsonParser::NeedDump(const std::string &op_full_name) const {
-  if (dump_mode_ == 0) {
-    return true;
+  bool need_dump = false;
+  switch (dump_mode_) {
+    case DUMP_ALL:
+      need_dump = true;
+      break;
+    case DUMP_KERNEL:
+      if (kernels_.find(op_full_name) != kernels_.end()) {
+        need_dump = true;
+      }
+      break;
+    case DUMP_KERNELS_WITH_FLAG:
+      if (std::find(cell_dump_kernels_.begin(), cell_dump_kernels_.end(), op_full_name) != cell_dump_kernels_.end()) {
+        need_dump = true;
+      }
+      break;
+    default:
+      break;
   }
-  auto iter = kernels_.find(op_full_name);
-  return iter != kernels_.end();
+  return need_dump;
 }
 
+/*
+ * Feature group: Dump.
+ * Target device group: Ascend, GPU and CPU.
+ * Runtime category: Old runtime, MindRT.
+ * Description: Increment the count of dumping for given kernel.
+ */
 void DumpJsonParser::MatchKernel(const std::string &kernel_name) {
   auto iter = kernels_.find(kernel_name);
   if (iter == kernels_.end()) {
@@ -534,7 +670,7 @@ void DumpJsonParser::MatchKernel(const std::string &kernel_name) {
 }
 
 void DumpJsonParser::PrintUnusedKernel() {
-  if (!e2e_dump_enabled_ && !async_dump_enabled_) {
+  if ((!e2e_dump_enabled_ && !async_dump_enabled_) || dump_mode_ != DUMP_KERNEL) {
     return;
   }
   for (const auto &iter : kernels_) {
@@ -544,6 +680,12 @@ void DumpJsonParser::PrintUnusedKernel() {
   }
 }
 
+/*
+ * Feature group: Online debugger.
+ * Target device group: Ascend.
+ * Runtime category: Old runtime, MindRT.
+ * Description: Generate the directory path where overflow bin file locates.
+ */
 std::string DumpJsonParser::GetOpOverflowBinPath(uint32_t graph_id) const {
   std::string bin_path;
   bin_path.append(path_);
@@ -581,10 +723,34 @@ bool DumpJsonParser::OutputNeedDump() const {
   return input_output_ == kDumpInputAndOutput || input_output_ == kDumpOutputOnly;
 }
 
+/*
+ * Feature group: Dump.
+ * Target device group: Ascend.
+ * Runtime category: Old runtime, MindRT.
+ * Description: Obtain the cell dump flag of each operators in the given kernel graph.
+ */
+void DumpJsonParser::GetCellDumpFlag(const session::KernelGraph &kernel_graph) {
+  if (dump_mode_ != DUMP_KERNELS_WITH_FLAG) {
+    return;
+  }
+  for (const auto &kernel : kernel_graph.execution_order()) {
+    MS_EXCEPTION_IF_NULL(kernel);
+    auto dump_flag = AnfAlgo::GetDumpFlag(kernel);
+    if (dump_flag.has_value() && dump_flag.value().compare("true") == 0) {
+      MS_LOG(DEBUG) << "Dump flag is true for " << GetKernelNodeName(kernel);
+      cell_dump_kernels_.push_back(GetKernelNodeName(kernel));
+    }
+  }
+}
+
 void DumpJsonParser::UpdateNeedDumpKernels(const session::KernelGraph &kernel_graph) {
   if (!async_dump_enabled_) {
     return;
   }
+
+  MS_LOG(INFO) << "Get async kernel dump flag";
+  GetCellDumpFlag(kernel_graph);
+
   MS_LOG(INFO) << "Update async dump kernel list for hccl";
   std::map<std::string, uint32_t> update_kernels;
   for (const auto &kernel : kernel_graph.execution_order()) {

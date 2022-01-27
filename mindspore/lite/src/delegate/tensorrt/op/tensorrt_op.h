@@ -20,10 +20,12 @@
 #include <NvInfer.h>
 #include <string>
 #include <vector>
+#include <unordered_map>
 #include "include/api/kernel.h"
 #include "src/common/log_adapter.h"
 #include "include/errorcode.h"
 #include "src/delegate/tensorrt/tensorrt_utils.h"
+#include "src/common/log_util.h"
 
 namespace mindspore::lite {
 constexpr int INPUT_SIZE2 = 2;
@@ -32,8 +34,24 @@ constexpr int INPUT_SIZE4 = 4;
 
 struct ITensorHelper {
   nvinfer1::ITensor *trt_tensor_{nullptr};
-  mindspore::Format format_;
+  mindspore::Format format_{Format::NHWC};
+  bool same_format_{true};
 };
+
+struct BindingHelper {
+  std::string name_;
+  void *data_{nullptr};
+  nvinfer1::DataType data_type_;
+  size_t size_;
+  bool is_input_binding_{false};
+};
+
+struct DynamicShapeParams {
+  bool support_dynamic_{true};
+  bool support_hw_dynamic_{true};
+};
+
+class TensorRTRuntime;
 
 class TensorRTOp {
  public:
@@ -54,6 +72,8 @@ class TensorRTOp {
                         const std::vector<mindspore::MSTensor> &out_tensors) = 0;
 
   virtual int AddInnerOp(nvinfer1::INetworkDefinition *network) = 0;
+
+  virtual int Prepare(void **network_tensor_bindings, nvinfer1::ICudaEngine *engine);
 
   const schema::Primitive *GetPrimitive();
 
@@ -81,12 +101,16 @@ class TensorRTOp {
 
   const std::vector<TensorRTOp *> &out_ops() const;
 
+  void SetRuntime(TensorRTRuntime *runtime);
+
+  DynamicShapeParams GetDynamicShapeParams() const;
+
+  std::unordered_map<std::string, std::string> GetTensorNameMap();
+
  protected:
   bool IsShapeKnown();
 
-  std::vector<nvinfer1::ILayer *> layers_;
-
-  const schema::Primitive *op_primitive_;
+  const schema::Primitive *op_primitive_{nullptr};
 
   std::vector<mindspore::MSTensor> in_tensors_;
 
@@ -103,6 +127,14 @@ class TensorRTOp {
   std::string op_name_;
 
   schema::PrimitiveType type_ = schema::PrimitiveType_NONE;
+
+  std::vector<BindingHelper> op_binding_tensor_;
+
+  TensorRTRuntime *runtime_{nullptr};
+
+  DynamicShapeParams dynamic_shape_params_;
+
+  std::unordered_map<std::string, std::string> tensor_name_map_;
 };
 
 template <class T>
@@ -110,13 +142,13 @@ TensorRTOp *GetTensorRTOp(const schema::Primitive *primitive, const std::vector<
                           const std::vector<mindspore::MSTensor> &out_tensors, const std::string &name) {
   auto *op = new (std::nothrow) T(primitive, in_tensors, out_tensors, name);
   if (op == nullptr) {
-    MS_LOG(ERROR) << "TensorRT is nullptr.";
+    MS_LOG(WARNING) << "TensorRT is nullptr.";
     return nullptr;
   }
 
   auto ret = op->IsSupport(primitive, in_tensors, out_tensors);
   if (ret != RET_OK) {
-    MS_LOG(ERROR) << "TensorRT op is not supported.";
+    MS_LOG(WARNING) << "TensorRT op is not supported: " << name;
     delete op;
     return nullptr;
   }

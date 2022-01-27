@@ -29,6 +29,7 @@ set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -DMS_VERSION_MAJOR=${MS_VERSION_MAJOR} -DMS_
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -DMS_VERSION_MAJOR=${MS_VERSION_MAJOR} -DMS_VERSION_MINOR=${MS_VERSION_MINOR} \
   -DMS_VERSION_REVISION=${MS_VERSION_REVISION}")
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -std=c++17")
+set(CMAKE_SKIP_BUILD_RPATH on)
 
 #set for cross-compiling toolchain
 set(CMAKE_FIND_ROOT_PATH_MODE_LIBRARY BOTH)
@@ -48,6 +49,7 @@ endif()
 
 set(TOP_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../../../..)
 set(LITE_DIR ${TOP_DIR}/mindspore/lite)
+set(NEW_NATIVE_DIR ${LITE_DIR}/java/src/main/native)
 
 include_directories(${CMAKE_CURRENT_SOURCE_DIR})
 include_directories(${LITE_DIR}) ## lite include
@@ -69,6 +71,11 @@ set(JNI_SRC
         ${CMAKE_CURRENT_SOURCE_DIR}/runtime/ms_tensor.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/runtime/lite_session.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/common/jni_utils.cpp
+        ${NEW_NATIVE_DIR}/graph.cpp
+        ${NEW_NATIVE_DIR}/model.cpp
+        ${NEW_NATIVE_DIR}/ms_context.cpp
+        ${NEW_NATIVE_DIR}/ms_tensor.cpp
+        ${NEW_NATIVE_DIR}/version.cpp
   )
 
 set(LITE_SO_NAME mindspore-lite)
@@ -83,8 +90,11 @@ else()
 endif()
 
 if(SUPPORT_TRAIN)
-    set(LITE_TRAIN_SO_NAME mindspore-lite-train minddata-lite)
-    set(JNI_TRAIN_SRC ${CMAKE_CURRENT_SOURCE_DIR}/runtime/train_session.cpp)
+    set(LITE_TRAIN_SO_NAME mindspore-lite-train)
+    set(JNI_TRAIN_SRC
+        ${CMAKE_CURRENT_SOURCE_DIR}/runtime/train_session.cpp
+        ${NEW_NATIVE_DIR}/train_config.cpp
+    )
     add_library(mindspore-lite-train-jni SHARED ${JNI_TRAIN_SRC})
     if(PLATFORM_ARM64 OR PLATFORM_ARM32)
         find_library(log-lib log)

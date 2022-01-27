@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -24,16 +24,20 @@ constexpr size_t kOneHotInputsNum = 3;
 constexpr size_t kOneHotOutputsNum = 1;
 }  // namespace
 
-void OneHotCPUKernel::InitKernel(const CNodePtr &kernel_node) {
+void OneHotCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
   kernel_name_ = AnfAlgo::GetCNodeName(kernel_node);
   auto output_shape = AnfAlgo::GetOutputInferShape(kernel_node, 0);
   if (output_shape.size() < 2) {
-    MS_LOG(EXCEPTION) << "Invalid output shape size: " << output_shape.size();
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_
+                      << "', the dimension of output should be greater than or equal to 2, but got "
+                      << output_shape.size() << ".";
   }
   int64_t axis = AnfAlgo::GetNodeAttr<int64_t>(kernel_node, AXIS);
   if (axis != -1 && LongToSize(axis) >= output_shape.size()) {
-    MS_LOG(EXCEPTION) << "Invalid axis: " << axis;
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_
+                      << "', the 'axis' should be -1, or an int which is less than the dimension of output, but got "
+                      << axis << ", got the dimension of output " << output_shape.size();
   }
 
   if (axis == -1) {
@@ -48,8 +52,8 @@ void OneHotCPUKernel::InitKernel(const CNodePtr &kernel_node) {
   }
 }
 
-bool OneHotCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &,
-                             const std::vector<kernel::AddressPtr> &outputs) {
+bool OneHotCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &,
+                                const std::vector<kernel::AddressPtr> &outputs) {
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kOneHotInputsNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kOneHotOutputsNum, kernel_name_);
   const auto *indices = reinterpret_cast<int *>(inputs[0]->addr);

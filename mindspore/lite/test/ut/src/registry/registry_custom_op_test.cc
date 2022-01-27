@@ -129,12 +129,15 @@ std::shared_ptr<Kernel> TestCustomAddCreator(const std::vector<MSTensor> &inputs
 std::shared_ptr<KernelInterface> CustomAddInferCreator() { return std::make_shared<TestCustomOpInfer>(); }
 }  // namespace
 
-REGISTER_CUSTOM_KERNEL(CPU, BuiltInTest, kFloat32, Add, TestCustomAddCreator)
-REGISTER_CUSTOM_KERNEL_INTERFACE(BuiltInTest, Add, CustomAddInferCreator)
-
 class TestRegistryCustomOp : public mindspore::CommonTest {
  public:
   TestRegistryCustomOp() = default;
+  void SetUp() override {
+    static mindspore::registry::KernelReg g_CPUBuiltInTestkFloat32AddkernelReg("CPU", "BuiltInTest", kFloat32, "Add",
+                                                                               TestCustomAddCreator);
+    static mindspore::registry::KernelInterfaceReg g_BuiltInTestAdd_custom_inter_reg("BuiltInTest", "Add",
+                                                                                     CustomAddInferCreator);
+  }
 };
 
 TEST_F(TestRegistryCustomOp, TestCustomAdd) {
@@ -203,7 +206,7 @@ TEST_F(TestRegistryCustomOp, TestCustomAdd) {
 
   // build a model
   auto model = std::make_shared<mindspore::Model>();
-  auto ret = model->Build(content, size, kFlatBuffer, context);
+  auto ret = model->Build(content, size, kMindIR_Opt, context);
   ASSERT_EQ(kSuccess, ret.StatusCode());
   auto inputs = model->GetInputs();
   ASSERT_EQ(inputs.size(), 2);

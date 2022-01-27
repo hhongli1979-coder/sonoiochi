@@ -1,7 +1,7 @@
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -23,10 +23,11 @@
 #include <string>
 #include <vector>
 #include <memory>
-#include <unordered_map>
 #include <utility>
 #include <set>
 
+#include "utils/hash_map.h"
+#include "utils/hash_set.h"
 #include "base/base.h"
 #include "base/user_data.h"
 #include "base/effect_info.h"
@@ -35,6 +36,7 @@
 #include "ir/primal_attr.h"
 #include "ir/primal_debug_info.h"
 #include "utils/info.h"
+#include "utils/hashing.h"
 #include "utils/ms_utils.h"
 
 // A MindSpore ANF IR defined here.
@@ -54,6 +56,7 @@ class AbstractBase;
 using BaseShapePtr = std::shared_ptr<abstract::BaseShape>;
 using AbstractBasePtr = std::shared_ptr<abstract::AbstractBase>;
 using AbstractBasePtrList = std::vector<AbstractBasePtr>;
+using NodeDebugInfoSet = std::set<NodeDebugInfoPtr, DebugInfoCompare>;
 
 class Value;
 using ValuePtr = std::shared_ptr<Value>;
@@ -73,6 +76,9 @@ using FuncGraphVector = std::vector<FuncGraphPtr>;
 
 class Primitive;
 using PrimitivePtr = std::shared_ptr<Primitive>;
+struct PrimitiveHasher;
+struct PrimitiveEqual;
+using PrimitiveSet = mindspore::HashSet<PrimitivePtr, PrimitiveHasher, PrimitiveEqual>;
 
 class BaseRef;
 
@@ -91,7 +97,6 @@ using ParamInfoPtr = std::shared_ptr<ParamInfo>;
 // scope: return the scope namespace of this AnfNode. Set it using set_scope.
 // abstract: return the cached inferred abstract value. It contains type, shape
 // value. Set New cache using set_abstract.
-// intermediate_abstract: return the cached inferring abstract value.
 // Type/Shape: return the related info of this AnfNode. When this AnfNode is an
 // input of other CNodes, you can get the related info by this method.
 // debug_info: return the information retrieved from parser. Set it using set_debug_info.
@@ -107,13 +112,13 @@ class MS_CORE_API AnfNode : public Base {
   AnfNode(const FuncGraphPtr &func_graph, NodeDebugInfoPtr &&debug_info)
       : func_graph_(FuncGraphWeakPtr(func_graph)),
         abstract_(nullptr),
-        intermediate_abstract_(nullptr),
         debug_info_(std::move(debug_info)),
         fullname_with_scope_(""),
-        hash_(std::hash<const AnfNode *>()),
         scope_(ScopeManager::GetInstance().GetCurrentScope()),
         kernel_info_(nullptr),
         interpret_(false),
+        interpret_internal_type_(false),
+        interpret_special_type_(false),
         interpreted_node_(nullptr) {}
 
   /// \brief Constructor.
@@ -161,7 +166,7 @@ class MS_CORE_API AnfNode : public Base {
   /// \brief Obtain the pointer of KernelInfoDevice.
   ///
   /// \return The pointer of KernelInfoDevice.
-  const KernelInfoDevicePtr &kernel_info_ptr() { return kernel_info_; }
+  const KernelInfoDevicePtr &kernel_info_ptr() const { return kernel_info_; }
 
   /// \brief Set device kernel program information.
   ///
@@ -171,22 +176,12 @@ class MS_CORE_API AnfNode : public Base {
   /// \brief Obtain the inferred abstract value of this AnfNode.
   ///
   /// \return The inferred abstract value.
-  const AbstractBasePtr &abstract() const { return abstract_; }
+  const AbstractBasePtr &abstract() const;
 
   /// \brief Set the abstract value of this AnfNode.
   ///
   /// \param[in] abs New abstract value.
-  void set_abstract(const AbstractBasePtr &abs) { abstract_ = abs; }
-
-  /// \brief Obtain the intermediate abstract value of this AnfNode.
-  ///
-  /// \return The intermediate abstract value.
-  AbstractBasePtr intermediate_abstract() { return intermediate_abstract_; }
-
-  /// \brief Set the intermediate abstract value of this AnfNode.
-  ///
-  /// \param[in] abs New intermediate abstract value.
-  void set_intermediate_abstract(const AbstractBasePtr &abs) { intermediate_abstract_ = abs; }
+  void set_abstract(const AbstractBasePtr &abs);
 
   /// \brief Obtain the debugging information of this AnfNode.
   ///
@@ -220,7 +215,7 @@ class MS_CORE_API AnfNode : public Base {
   /// \return The shape of the element.
   BaseShapePtr Shape() const;
 
-  std::size_t hash() const override { return this->hash_(this); }
+  std::size_t hash() const final { return PointerHash<AnfNode>{}(this); }
 
   /// \brief Obtain detailed information about scope namespace.
   ///
@@ -294,7 +289,7 @@ class MS_CORE_API AnfNode : public Base {
     user_data_.set<T>(T::key, value);
   }
 
-  /// \brief Set user data.
+  /// \brief Get user data.
   ///
   /// \param[in] key The key of user data.
   /// \return Pointer to user data.
@@ -333,12 +328,36 @@ class MS_CORE_API AnfNode : public Base {
   /// \brief Check if there is an interpret node.
   ///
   /// \return True if there is an interpret node, otherwise false.
-  bool interpret() { return interpret_; }
+  bool interpret() const { return interpret_; }
 
   /// \brief Whether to use interpretation
   ///
   /// \param[in] interpret Boolean.
   void set_interpret(const bool &interpret) { interpret_ = interpret; }
+
+  /// \brief Check if there is an interpret node related to the unsupported internal type.
+  ///
+  /// \return True if there is an interpret node related to the unsupported internal type, otherwise false.
+  bool interpret_internal_type() { return interpret_internal_type_; }
+
+  /// \brief Whether there is an interpret node with unsupported internal type.
+  ///
+  /// \param[in] interpret_internal_type Boolean.
+  void set_interpret_internal_type(const bool &interpret_internal_type) {
+    interpret_internal_type_ = interpret_internal_type;
+  }
+
+  /// \brief Check if there is an interpret node related to the unsupported special type.
+  ///
+  /// \return True if there is an interpret node related to the unsupported special type, otherwise false.
+  bool interpret_special_type() { return interpret_special_type_; }
+
+  /// \brief Whether there is an interpret node with unsupported internal type.
+  ///
+  /// \param[in] interpret_special_type Boolean.
+  void set_interpret_special_type(const bool &interpret_special_type) {
+    interpret_special_type_ = interpret_special_type;
+  }
 
   /// \brief Get interpreted node.
   ///
@@ -355,16 +374,16 @@ class MS_CORE_API AnfNode : public Base {
   // Otherwise, func_graph_ and AnfNode will make a reference cycle.
   FuncGraphWeakPtr func_graph_;
   AbstractBasePtr abstract_;
-  AbstractBasePtr intermediate_abstract_;
   NodeDebugInfoPtr debug_info_;
   std::string fullname_with_scope_;
 
  private:
-  std::hash<const AnfNode *> hash_;
   ScopePtr scope_;
   KernelInfoDevicePtr kernel_info_;
   UserData user_data_;
   bool interpret_;
+  bool interpret_internal_type_;
+  bool interpret_special_type_;
   AnfNodePtr interpreted_node_;
 };
 
@@ -526,7 +545,7 @@ class MS_CORE_API CNode final : public AnfNode, public EffectInfoHolder {
   /// \brief Check if is_load_ is set.
   ///
   /// \return True if is_load_ is set, otherwise false.
-  bool get_load_flag() { return is_load_; }
+  bool get_load_flag() const { return is_load_; }
 
   /// \brief Get func_graph_as_var of this CNode.
   ///
@@ -536,8 +555,8 @@ class MS_CORE_API CNode final : public AnfNode, public EffectInfoHolder {
   /// \brief Get all attributes of this CNode.
   ///
   /// \return Attributes of this CNode.
-  const std::unordered_map<std::string, ValuePtr> &attrs() const { return attrs_; }
-  void set_attrs(const std::unordered_map<std::string, ValuePtr> &attrs) {
+  const mindspore::HashMap<std::string, ValuePtr> &attrs() const { return attrs_; }
+  void set_attrs(const mindspore::HashMap<std::string, ValuePtr> &attrs) {
     attrs_.insert(attrs.cbegin(), attrs.cend());
   }
 
@@ -575,12 +594,12 @@ class MS_CORE_API CNode final : public AnfNode, public EffectInfoHolder {
   /// \brief Get the primal attributes of this CNode.
   ///
   /// \return The primal attributes.
-  const std::unordered_map<std::string, ValuePtr> &primal_attrs() const { return primal_attrs_; }
+  const mindspore::HashMap<std::string, ValuePtr> &primal_attrs() const { return primal_attrs_; }
 
   /// \brief Set the primal attributes of this CNode.
   ///
   /// \param[in] attrs The primal attributes.
-  void set_primal_attrs(const std::unordered_map<std::string, ValuePtr> &attrs) {
+  void set_primal_attrs(const mindspore::HashMap<std::string, ValuePtr> &attrs) {
     primal_attrs_.insert(attrs.cbegin(), attrs.cend());
   }
 
@@ -608,33 +627,23 @@ class MS_CORE_API CNode final : public AnfNode, public EffectInfoHolder {
   ///
   /// \param[in] name The name of the attribute.
   /// \return True if it exists, otherwise false.
-  bool HasPrimalAttr(const std::string &name) const { return primal_attrs_.find(name) != attrs_.cend(); }
+  bool HasPrimalAttr(const std::string &name) const { return primal_attrs_.find(name) != primal_attrs_.end(); }
 
   /// \brief Get primal debug information.
   ///
   /// \return The primal debug information.
-  std::vector<NodeDebugInfoPtr> primal_debug_infos() { return primal_debug_infos_; }
+  NodeDebugInfoSet primal_debug_infos() const;
 
   /// \brief Set primal debug information.
   ///
   /// \param[in] debug_infos Debug information of this CNode.
-  void set_primal_debug_infos(const std::vector<NodeDebugInfoPtr> &debug_infos) {
-    primal_debug_infos_.insert(primal_debug_infos_.end(), debug_infos.begin(), debug_infos.end());
-  }
+  void set_primal_debug_infos(const NodeDebugInfoSet &debug_infos);
 
-  /// \brief Add primal debug information to this CNode.
+  /// \brief Add a primal debug information.
   ///
-  /// \param[in] debug_infos The primal debug information.
-  void AddPrimalDebugInfo(const NodeDebugInfoPtr debug_info) {
-    if (std::find(primal_debug_infos_.begin(), primal_debug_infos_.end(), debug_info) != primal_debug_infos_.end()) {
-      MS_LOG(EXCEPTION) << "Debug_info already in primal_debug_infos_ vector";
-    }
-    primal_debug_infos_.push_back(debug_info);
-  }
+  /// \param[in] debug_info A debug information.
+  void AddPrimalDebugInfo(const NodeDebugInfoPtr &debug_info);
 
-  /// \brief Clone node information from a given Cnode.
-  ///
-  /// \param[in] node Another node.
   void CloneCNodeInfo(const CNodePtr &node) {
     MS_EXCEPTION_IF_NULL(node);
     set_abstract(node->abstract());
@@ -646,6 +655,7 @@ class MS_CORE_API CNode final : public AnfNode, public EffectInfoHolder {
     CloneUserData(node);
     set_kernel_info(node->kernel_info_ptr());
     set_primal_debug_infos(node->primal_debug_infos());
+    set_fused_debug_infos(node->fused_debug_infos());
   }
 
   /// \brief Set the number of input tensors.
@@ -663,6 +673,36 @@ class MS_CORE_API CNode final : public AnfNode, public EffectInfoHolder {
   /// \param[in] handled Boolean.
   void SetEffectHandled(bool handled) { effect_handled_ = handled; }
 
+  /// \brief Get the debug infos of fused nodes.
+  ///
+  /// \return A vector of debug infos.
+  NodeDebugInfoSet fused_debug_infos() const { return fused_debug_infos_; }
+
+  /// \brief Set the debug infos for CNode.
+  ///
+  /// \param fused_debug_infos The debug infos to be set.
+  void set_fused_debug_infos(const NodeDebugInfoSet &fused_debug_infos) { fused_debug_infos_ = fused_debug_infos; }
+
+  /// \brief Add a node's debug info or fused debug info.
+  ///
+  /// \param node An anf node.
+  void AddFusedDebugInfo(const AnfNodePtr &node);
+
+  /// \brief Add a vector of nodes' debug info or fused debug info.
+  ///
+  /// \param nodes A vector of anf nodes.
+  void AddFusedDebugInfoList(const std::vector<AnfNodePtr> &nodes);
+
+  /// \brief Add a node debug info.
+  ///
+  /// \param node A node debug info of an anf node.
+  void AddFusedDebugInfo(const NodeDebugInfoPtr &debug_info);
+
+  /// \brief Add a list of node debug infos.
+  ///
+  /// \param node A node debug info of an anf node.
+  void AddFusedDebugInfoList(const std::vector<NodeDebugInfoPtr> &debug_infos);
+
  private:
   std::vector<AnfNodePtr> inputs_;
   VarPtr func_graph_as_var_;
@@ -674,9 +714,10 @@ class MS_CORE_API CNode final : public AnfNode, public EffectInfoHolder {
   // output_value_ store cnode value and id in pynative mode
   std::vector<std::pair<ValuePtr, std::string>> inputs_value_;
   std::pair<ValueNodePtr, std::string> output_value_;
-  std::unordered_map<std::string, ValuePtr> attrs_;
-  std::unordered_map<std::string, ValuePtr> primal_attrs_;
-  std::vector<NodeDebugInfoPtr> primal_debug_infos_;
+  mindspore::HashMap<std::string, ValuePtr> attrs_;
+  mindspore::HashMap<std::string, ValuePtr> primal_attrs_;
+  NodeDebugInfoSet primal_debug_infos_;
+  NodeDebugInfoSet fused_debug_infos_;
   ssize_t input_tensor_num_ = -1;
 };
 
@@ -751,7 +792,7 @@ class MS_CORE_API Parameter final : public ANode {
   /// \brief Set the default parameter.
   ///
   /// \param[in] param The default parameter.
-  void set_default_param(ValuePtr param) {
+  void set_default_param(const ValuePtr &param) {
     default_param_ = param;
     has_default_ = true;
   }
@@ -817,14 +858,39 @@ class MS_CORE_API Parameter final : public ANode {
   /// \brief Set groups attr in FracZ format.
   ///
   /// \param[in] fracz_group Groups attr in FracZ format.
-  void set_fracz_group(int64_t fracz_group) { fracz_group_ = fracz_group; }
+  void set_fracz_group(int64_t fracz_group) { format_attrs_.fracz_group = fracz_group; }
 
   /// \brief Get groups attr in FracZ format.
   ///
   /// \return Groups attr in FracZ format.
-  int64_t fracz_group() { return fracz_group_; }
+  int64_t fracz_group() const { return format_attrs_.fracz_group; }
+
+  /// \brief Set input_size attr in FracNZ_RNN or ND_RNN_Bias format.
+  ///
+  /// \param[in] input_size input_size attr in FracNZ_RNN or ND_RNN_Bias format.
+  void set_input_size(int64_t input_size) { format_attrs_.input_size = input_size; }
+
+  /// \brief Get input_size attr in FracNZ_RNN or ND_RNN_Bias format.
+  ///
+  /// \return input_size attr in FracNZ_RNN or ND_RNN_Bias format.
+  int64_t input_size() const { return format_attrs_.input_size; }
+
+  /// \brief Set hidden_size attr in FracNZ_RNN or ND_RNN_Bias format.
+  ///
+  /// \param[in] hidden_size hidden_size attr in FracNZ_RNN or ND_RNN_Bias format.
+  void set_hidden_size(int64_t hidden_size) { format_attrs_.hidden_size = hidden_size; }
+
+  /// \brief Get hidden_size attr in FracNZ_RNN or ND_RNN_Bias format.
+  ///
+  /// \return hidden_size attr in FracNZ_RNN or ND_RNN_Bias format.
+  int64_t hidden_size() const { return format_attrs_.hidden_size; }
 
  private:
+  struct FormatAttr {
+    int64_t fracz_group = 1;
+    int64_t input_size = 0;
+    int64_t hidden_size = 0;
+  };
   std::string name_;
   bool has_default_;
   std::set<uint32_t> not_used_in_graphs_;
@@ -832,8 +898,8 @@ class MS_CORE_API Parameter final : public ANode {
   ValuePtr default_param_;
   // The count of graphs using the parameter.
   int used_graph_count_;
-  // groups attr in FracZ format
-  int64_t fracz_group_ = 1;
+  // some attrs used in special format
+  FormatAttr format_attrs_;
   bool is_top_graph_param_ = false;
 };
 using ParameterPtr = std::shared_ptr<Parameter>;
@@ -867,11 +933,7 @@ class MS_CORE_API Value : public Base {
   /// \brief Get the abstract value of Value.
   ///
   /// \return Abstract value of Value.
-  virtual abstract::AbstractBasePtr ToAbstract() {
-    MS_LOG(EXCEPTION) << "ToAbstract error";
-    abstract::AbstractBasePtr result;
-    return result;
-  }
+  virtual abstract::AbstractBasePtr ToAbstract() { MS_LOG(EXCEPTION) << "ToAbstract error"; }
 
   /// \brief Check whether the input is the current Value object.
   ///
@@ -915,7 +977,7 @@ class MS_CORE_API ValueNode final : public ANode {
   ~ValueNode() override = default;
   MS_DECLARE_PARENT(ValueNode, ANode);
 
-  void set_func_graph(const FuncGraphPtr &func_graph) override {
+  void set_func_graph(const FuncGraphPtr &) override {
     MS_EXCEPTION(ValueError) << "ValueNode should not set its func_graph.";
   }
 
@@ -1032,6 +1094,16 @@ PrimitivePtr GetCNodePrimitive(const AnfNodePtr &node);
 /// \return Whether the given node is a ValueNode with some Primitive value.
 MS_CORE_API bool IsPrimitive(const AnfNodePtr &node, const PrimitivePtr &value);
 
+// Check whether the given node is a ValueNode belonging to a primitive set.
+bool IsOneOfPrimitive(const AnfNodePtr &node, const PrimitiveSet &prim_set);
+
+/// \brief Used to check whether the given node is a CNode belonging to a primitive set.
+///
+/// \param[in] node The input node.
+/// \param[in] prim_set Primitive set.
+/// \return Whether the given node is a CNode belonging to a primitive set.
+MS_CORE_API bool IsOneOfPrimitiveCNode(const AnfNodePtr &node, const PrimitiveSet &prim_set);
+
 // Check whether two primitives are same.
 bool IsPrimitiveEquals(const PrimitivePtr &prim1, const PrimitivePtr &prim2);
 
@@ -1052,20 +1124,6 @@ bool GetPrimitiveFlag(const PrimitivePtr &prim, const std::string &attr);
 
 // Gets effect info from a primitive by its attributes.
 EffectInfo GetPrimEffectInfo(const PrimitivePtr &prim);
-
-struct MonadState {
-  AnfNodePtr u{nullptr};
-  AnfNodePtr io{nullptr};
-};
-
-// Get Memory/IO monad state from node.
-MonadState GetMonadState(const AnfNodePtr &node, const AnfNodePtr &skip_input = nullptr);
-
-// Check if two state is equivalent.
-bool IsStateEquivalent(const MonadState &state1, const MonadState &state2);
-
-// Check if monad state is strict equivalent for the connected two nodes.
-bool IsStateStrictEquivalent(const AnfNodePtr &outer, const AnfNodePtr &inner);
 
 // Check if monad state is equivalent for the connected two nodes, not strict but more faster.
 bool IsStateEquivalent(const AnfNodePtr &outer, const AnfNodePtr &inner);
@@ -1111,7 +1169,7 @@ namespace id_generator {
 std::string get_id(const AnfNodePtr &node);
 void reset_id();
 }  // namespace id_generator
-using TaggedNodeMap = std::unordered_map<AnfNodePtr, size_t>;
+using TaggedNodeMap = mindspore::HashMap<AnfNodePtr, size_t>;
 using TaggedGraph = std::pair<FuncGraphPtr, TaggedNodeMap>;
 std::string GetCNodeTarget(const AnfNodePtr &node);
 std::string GetOriginNodeTarget(const AnfNodePtr &node);
@@ -1125,6 +1183,22 @@ struct GraphSegment {
   uint32_t graph_id_{0};
 };
 using GraphSegmentPtr = std::shared_ptr<GraphSegment>;
+
+constexpr auto kElementsUseFlagsKey = "elements_use_flags";
+inline std::shared_ptr<std::vector<bool>> GetSequenceNodeElementsUseFlags(const AnfNodePtr &node) {
+  return node->template user_data<std::vector<bool>>(kElementsUseFlagsKey);
+}
+
+inline void SetSequenceNodeElementsUseFlags(const AnfNodePtr &node, const std::shared_ptr<std::vector<bool>> &flags) {
+  node->set_user_data(kElementsUseFlagsKey, flags);
+}
+
+// Set the sequence nodes' elements use flags to 'new_flag' at specific 'index' position.
+void SetSequenceElementsUseFlags(const AbstractBasePtr &abs, std::size_t index, bool new_flag);
+// Set the sequence nodes' elements use flags all to 'new_flag'.
+void SetSequenceElementsUseFlags(const AbstractBasePtr &abs, bool new_flag);
+// Set the sequence nodes' elements use flags all to 'new_flag' recursively.
+void SetSequenceElementsUseFlagsRecursively(const AbstractBasePtr &abs, bool new_flag);
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_IR_ANF_H_

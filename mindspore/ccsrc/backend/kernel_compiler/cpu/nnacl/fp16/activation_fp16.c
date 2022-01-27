@@ -55,18 +55,19 @@ int Relu6Fp16(const float16_t *data, float16_t *dst, int ele_num) {
 }
 
 int LReluFp16(const float16_t *src, float16_t *dst, int ele_num, float16_t alpha) {
-  int i = 0;
+  int offset = 0;
 #ifdef ENABLE_NEON
-  int ele_c8 = DOWN_ROUND(ele_num, C8NUM);
-  for (; i < ele_c8; i += C8NUM) {
-    float16x8_t src_tmp = vld1q_f16(src + i);
-    float16x8_t mul_tmp = vmulq_n_f16(src_tmp, alpha);
-    uint16x8_t mask = vcgtq_f16(src_tmp, vdupq_n_f16(0.0f));
-    vst1q_f16(dst + i, vbslq_f16(mask, src_tmp, mul_tmp));
+  float16x8_t zero_data = vdupq_n_f16(0);
+  float16x8_t alpha_data = vdupq_n_f16(alpha);
+  for (; offset <= ele_num - C8NUM; offset += C8NUM) {
+    float16x8_t src_tmp = vld1q_f16(src + offset);
+    float16x8_t mul_tmp = vmulq_f16(src_tmp, alpha_data);
+    uint16x8_t mask = vcleq_f16(src_tmp, zero_data);
+    vst1q_f16(dst + offset, vbslq_f16(mask, mul_tmp, src_tmp));
   }
 #endif
-  for (; i < ele_num; ++i) {
-    dst[i] = src[i] > (float16_t)0.0f ? src[i] : (src[i] * alpha);
+  for (; offset < ele_num; ++offset) {
+    dst[offset] = src[offset] > (float16_t)0.0f ? src[offset] : (src[offset] * alpha);
   }
   return NNACL_OK;
 }
@@ -77,13 +78,13 @@ int SigmoidFp16(const float16_t *src, float16_t *dst, int ele_num) {
   int count = (ele_num / C4NUM) * C4NUM;
   for (; i < count; i += C4NUM) {
     float32x4_t tmp;
-    simd_exp(vnegq_f32(vcvt_f32_f16(vld1_f16(src + i))), (float *)&tmp);
+    simd_exp128(vnegq_f32(vcvt_f32_f16(vld1_f16(src + i))), (float *)&tmp);
     vst1_f16(dst + i, vcvt_f16_f32(MS_DIVQ_F32(vdupq_n_f32(1.0f), vaddq_f32(vdupq_n_f32(1.0f), tmp))));
   }
 #endif
   for (; i < ele_num; ++i) {
     float temp;
-    single_exp(-src[i], &temp);
+    simd_exp32(-src[i], &temp);
     dst[i] = (float16_t)1.0f / ((float16_t)1.0f + temp);
   }
   return NNACL_OK;
@@ -222,12 +223,11 @@ int GeluFp16(const float16_t *src, int length, float16_t *dst, bool approximate)
   if (approximate) {
     // dst = 0.5 * x * (1 + tanh((2 / pi) ^ 0.5 * (x + 0.044715x^3)))
 #ifdef ENABLE_NEON
-    int C8 = DOWN_ROUND(length, C8NUM);
-    for (; i < C8; i += C8NUM) {
-      float16x8_t in = vld1q_f16(src + i);
-      float16x8_t res =
-        0.5f * in * (1.0f + MS_TANHX8_F16(((float16_t)0.79788456080287f + (float16_t)0.035677408136f * in * in) * in));
-      vst1q_f16(dst + i, res);
+    int C4 = DOWN_ROUND(length, C4NUM);
+    for (; i < C4; i += C4NUM) {
+      float32x4_t in = MS_CVT_F32_F16(vld1_f16(src + i));
+      float32x4_t res = 0.5f * in * (1.0f + MS_TANHX4_F32((0.79788456080287f + 0.035677408136f * in * in) * in));
+      vst1_f16(dst + i, MS_CVT_F16_F32(res));
     }
 #endif
     for (; i < length; i++) {
@@ -251,6 +251,15 @@ int GeluFp16(const float16_t *src, int length, float16_t *dst, bool approximate)
   return NNACL_OK;
 }
 
+int SoftplusFp16(const float16_t *src, int length, float16_t *dst) {
+  int i = 0;
+  for (; i < length; ++i) {
+    single_exp_fp16(src[i], dst + i);
+    dst[i] = log1p(dst[i]);
+  }
+  return NNACL_OK;
+}
+
 int EluFp16(const float16_t *src, int length, float16_t *dst, float16_t alpha) {
   int i = 0;
 #ifdef ENABLE_NEON
@@ -260,8 +269,8 @@ int EluFp16(const float16_t *src, int length, float16_t *dst, float16_t alpha) {
     float16x8_t exp_tmp = VexpFp16(src_tmp);  // exp(x)
     exp_tmp = MS_SUBQ_F16(exp_tmp, one);      // exp(x) - 1
     float16x8_t elu_tmp = MS_MULQ_N_F16(exp_tmp, alpha);
-    uint16x8_t mask = MS_CMPGTQ_F16(src_tmp, MS_MOVQ_F16(0.0f));
-    MS_STQ_F16(dst + i, vbslq_f16(elu_tmp, src_tmp, mask));
+    uint16x8_t mask = vcleq_f16(src_tmp, MS_MOVQ_F16(0.0f));
+    MS_STQ_F16(dst + i, vbslq_f16(mask, elu_tmp, src_tmp));
   }
 #endif
   for (; i < length; ++i) {

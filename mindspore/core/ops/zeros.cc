@@ -31,7 +31,14 @@ abstract::ShapePtr ZerosInferShape(const PrimitivePtr &primitive, const std::vec
   auto prim_name = primitive->name();
   // check
   auto shape_value = input_args[0]->BuildValue();
-  std::vector<int64_t> out_shape = CheckAndConvertUtils::CheckAttrIntOrTupleInt("shape", shape_value, prim_name);
+  MS_EXCEPTION_IF_NULL(shape_value);
+  if (shape_value->isa<ValueList>()) {
+    MS_EXCEPTION(TypeError) << "For primitive[" << prim_name
+                            << "], the input"
+                               " must be a Int or a tuple with all Int elements, but got "
+                            << shape_value->ToString();
+  }
+  std::vector<int64_t> out_shape = CheckAndConvertUtils::CheckIntOrTupleInt("input[shape]", shape_value, prim_name);
   (void)CheckAndConvertUtils::CheckPositiveVector("shape", out_shape, prim_name);
   return std::make_shared<abstract::Shape>(out_shape);
 }

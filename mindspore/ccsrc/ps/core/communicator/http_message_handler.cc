@@ -202,17 +202,24 @@ std::string HttpMessageHandler::GetUriFragment() const {
   return std::string(fragment);
 }
 
-uint64_t HttpMessageHandler::GetPostMsg(unsigned char **buffer) {
+bool HttpMessageHandler::GetPostMsg(size_t *len, uint8_t **buffer) {
   MS_EXCEPTION_IF_NULL(event_request_);
-  MS_EXCEPTION_IF_NULL(buffer);
-
-  size_t len = evbuffer_get_length(event_request_->input_buffer);
-  if (len == 0) {
-    MS_LOG(EXCEPTION) << "The post message is empty!";
+  if (len == nullptr || buffer == nullptr) {
+    MS_LOG(ERROR) << "Input parameter len or buffer cannot be nullptr";
+    return false;
+  }
+  *len = evbuffer_get_length(event_request_->input_buffer);
+  const size_t max_http_bytes_len = UINT32_MAX;  // 4GB
+  if (*len == 0 || *len > max_http_bytes_len) {
+    MS_LOG(ERROR) << "The post message length " << max_http_bytes_len << " is invalid!";
+    return false;
   }
   *buffer = evbuffer_pullup(event_request_->input_buffer, -1);
-  MS_EXCEPTION_IF_NULL(*buffer);
-  return len;
+  if (*buffer == nullptr) {
+    MS_LOG(ERROR) << "Failed to pull post message buffer!";
+    return false;
+  }
+  return true;
 }
 
 void HttpMessageHandler::AddRespHeadParam(const std::string &key, const std::string &val) {
@@ -246,7 +253,7 @@ void HttpMessageHandler::SendResponse() {
   evhttp_send_reply(event_request_, resp_code_, "Client", resp_buf_);
 }
 
-void HttpMessageHandler::QuickResponse(int code, const unsigned char *body, size_t len) {
+void HttpMessageHandler::QuickResponse(int code, const void *body, size_t len) {
   MS_EXCEPTION_IF_NULL(event_request_);
   MS_EXCEPTION_IF_NULL(body);
   MS_EXCEPTION_IF_NULL(resp_buf_);
@@ -265,7 +272,7 @@ void HttpMessageHandler::SimpleResponse(int code, const HttpHeaders &headers, co
 }
 
 void HttpMessageHandler::ErrorResponse(int code, const RequestProcessResult &result) {
-  nlohmann::json error_json = {{"error_message", result.StatusMessage()}};
+  nlohmann::json error_json = {{"error_message", result.StatusMessage()}, {"code", kErrorCode}};
   std::string out_error = error_json.dump();
   AddRespString(out_error);
   SetRespCode(code);
@@ -322,7 +329,7 @@ void HttpMessageHandler::set_body(const std::shared_ptr<std::vector<char>> &body
 
 nlohmann::json HttpMessageHandler::request_message() const { return request_message_; }
 
-RequestProcessResult HttpMessageHandler::ParseValueFromKey(const std::string &key, int32_t *const value) {
+RequestProcessResult HttpMessageHandler::ParseValueFromKey(const std::string &key, uint32_t *const value) {
   MS_EXCEPTION_IF_NULL(value);
   RequestProcessResult result(RequestProcessResultCode::kSuccess);
   if (!request_message_.contains(key)) {
@@ -331,7 +338,7 @@ RequestProcessResult HttpMessageHandler::ParseValueFromKey(const std::string &ke
     return result;
   }
 
-  int32_t res = request_message_.at(key);
+  int32_t res = IntToUint(request_message_.at(key));
   if (res < 0) {
     std::string message = "The value should not be less than 0.";
     ERROR_STATUS(result, RequestProcessResultCode::kInvalidInputs, message);

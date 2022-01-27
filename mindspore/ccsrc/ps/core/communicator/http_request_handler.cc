@@ -56,14 +56,18 @@ bool HttpRequestHandler::Initialize(int fd, const std::unordered_map<std::string
 
   for (const auto &handler : handlers) {
     auto TransFunc = [](struct evhttp_request *req, void *arg) {
-      MS_EXCEPTION_IF_NULL(req);
-      MS_EXCEPTION_IF_NULL(arg);
-      auto httpReq = std::make_shared<HttpMessageHandler>();
-      MS_EXCEPTION_IF_NULL(httpReq);
-      httpReq->set_request(req);
-      httpReq->InitHttpMessage();
-      OnRequestReceive *func = reinterpret_cast<OnRequestReceive *>(arg);
-      (*func)(httpReq);
+      try {
+        MS_EXCEPTION_IF_NULL(req);
+        MS_EXCEPTION_IF_NULL(arg);
+        auto httpReq = std::make_shared<HttpMessageHandler>();
+        MS_EXCEPTION_IF_NULL(httpReq);
+        httpReq->set_request(req);
+        httpReq->InitHttpMessage();
+        OnRequestReceive *func = reinterpret_cast<OnRequestReceive *>(arg);
+        (*func)(httpReq);
+      } catch (const std::exception &e) {
+        MS_LOG(ERROR) << "Catch exception: " << e.what();
+      }
     };
 
     // O SUCCESS,-1 ALREADY_EXIST,-2 FAILURE
@@ -115,8 +119,7 @@ bufferevent *HttpRequestHandler::BuffereventCallback(event_base *base, void *arg
   SSL_CTX *ctx = reinterpret_cast<SSL_CTX *>(arg);
   SSL *ssl = SSL_new(ctx);
   MS_EXCEPTION_IF_NULL(ssl);
-  bufferevent *bev =
-    bufferevent_openssl_socket_new(base, -1, ssl, BUFFEREVENT_SSL_ACCEPTING, static_cast<int>(BEV_OPT_CLOSE_ON_FREE));
+  bufferevent *bev = bufferevent_openssl_socket_new(base, -1, ssl, BUFFEREVENT_SSL_ACCEPTING, BEV_OPT_CLOSE_ON_FREE);
   MS_EXCEPTION_IF_NULL(bev);
   return bev;
 }

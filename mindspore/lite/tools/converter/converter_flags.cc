@@ -82,7 +82,6 @@ Flags::Flags() {
           "");
   AddFlag(&Flags::graphInputFormatStr, "inputDataFormat",
           "Assign the input format of exported model. Only Valid for 4-dimensional input. NHWC | NCHW", "NHWC");
-  AddFlag(&Flags::device, "device", "Set the target device. Only valid when device is Ascend310.", "");
 }
 
 int Flags::InitInputOutputDataType() {
@@ -168,7 +167,7 @@ int Flags::InitTrainModel() {
   return RET_OK;
 }
 
-int Flags::InitInTensorShape() {
+int Flags::InitInTensorShape() const {
   if (this->inTensorShape.empty()) {
     return RET_OK;
   }
@@ -183,11 +182,14 @@ int Flags::InitInTensorShape() {
     auto string_split = lite::StrSplit(shape_str, std::string(":"));
     CHECK_LESS_RETURN(string_split.size(), kMinShapeSizeInStr);
     auto name = string_split[0];
+    for (size_t i = 1; i < string_split.size() - 1; ++i) {
+      name += ":" + string_split[i];
+    }
     if (name.empty()) {
       MS_LOG(ERROR) << "input tensor name is empty";
       return lite::RET_ERROR;
     }
-    auto dim_strs = string_split[1];
+    auto dim_strs = string_split[string_split.size() - 1];
     if (dim_strs.empty()) {
       MS_LOG(ERROR) << "input tensor dim string is empty";
       return lite::RET_ERROR;
@@ -451,10 +453,6 @@ bool CheckOfflineParallelConfig(const std::string &file, ParallelSplitConfig *pa
   parallel_split_config->parallel_devices_.push_back(device1_result);
   // parall_split_type will extend by other user's attr
   parallel_split_config->parallel_split_type_ = SplitByUserRatio;
-  // unsuitable rate
-  if (smaller_rate == 0) {
-    return false;
-  }
   return bigger_rate / smaller_rate <= kMaxSplitRatio;
 }
 

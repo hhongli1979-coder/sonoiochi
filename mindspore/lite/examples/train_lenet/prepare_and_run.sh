@@ -125,7 +125,6 @@ cp scripts/*.sh ${PACKAGE}/
 # Copy the shared MindSpore ToD library
 tar -xzf ${TARBALL}
 mv mindspore-*/runtime/lib ${PACKAGE}/
-mv mindspore-*/runtime/third_party/glog/* ${PACKAGE}/lib/
 mv mindspore-*/runtime/third_party/libjpeg-turbo/lib/* ${PACKAGE}/lib/
 cd mindspore-*
 if [[ "${TARGET}" == "arm64" ]] && [[ -d "runtime/third_party/hiai_ddk/lib" ]]; then
@@ -200,10 +199,17 @@ else
   cd ${PACKAGE} || exit 1
   echo "======Training Locally========="
   ./train.sh ${EPOCHS}
+  if [ "$?" != "0" ]; then
+    echo "Training Model failed"
+    exit 1
+  fi
 
   echo "===Evaluating trained Model====="
   ./eval.sh
-  
+  if [ "$?" != "0" ]; then
+    echo "Eval Model failed"
+    exit 1
+  fi
   cd ..
 fi
 END=$(date +%s.%N)

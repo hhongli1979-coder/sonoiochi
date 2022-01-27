@@ -28,9 +28,10 @@
 #include <cstdlib>
 #include "securec/include/securec.h"
 
-#if defined(_WIN32) && defined(SUPPORT_MSVC)
+#ifdef _MSC_VER
 #define PATH_MAX 1024
 #define F_OK 0
+#define R_OK 4
 #endif
 
 namespace mindspore {
@@ -74,11 +75,6 @@ bool IsCharEndWith(const char *src, const char *end) {
 
 // do not call RealPath function in OpenFile, because OpenFile may open a non-exist file
 std::fstream *OpenFile(const std::string &file_path, std::ios_base::openmode open_mode) {
-#ifndef _MSC_VER
-  if (access(file_path.c_str(), F_OK) == 0) {
-    chmod(file_path.c_str(), S_IWUSR | S_IRUSR);
-  }
-#endif
   auto fs = new (std::nothrow) std::fstream();
   if (fs == nullptr) {
     MS_LOG(DEBUG) << "Create file stream failed";
@@ -100,9 +96,10 @@ std::fstream *OpenFile(const std::string &file_path, std::ios_base::openmode ope
 
 // read file in [offset, offset + len)
 char *ReadFileSegment(const std::string &file, int64_t offset, int64_t len) {
-  if (len == 0) {
+  if (len <= 0) {
     return nullptr;
   }
+  auto len_pos = static_cast<size_t>(len);
   if (offset < 0) {
     MS_LOG(DEBUG) << "offset is invalid, offset: " << offset;
     return nullptr;
@@ -126,19 +123,13 @@ char *ReadFileSegment(const std::string &file, int64_t offset, int64_t len) {
 
   ifs.seekg(0, std::ios::end);
   size_t total_size = ifs.tellg();
-  size_t len_pos;
-  if (len < 0) {
-    len_pos = total_size - offset_pos;
-  } else {
-    len_pos = static_cast<size_t>(len);
-  }
   if (offset_pos + len_pos > total_size) {
     MS_LOG(ERROR) << "file segment out of range";
     ifs.close();
     return nullptr;
   }
 
-  auto buf = std::make_unique<char[]>(len);
+  auto buf = reinterpret_cast<char *>(malloc(len));
   if (buf == nullptr) {
     MS_LOG(ERROR) << "malloc buf failed, file: " << real_path;
     ifs.close();
@@ -146,15 +137,15 @@ char *ReadFileSegment(const std::string &file, int64_t offset, int64_t len) {
   }
 
   ifs.seekg(offset, std::ios::beg);
-  ifs.read(buf.get(), len);
+  ifs.read(buf, len);
   ifs.close();
 
-  return buf.release();
+  return buf;
 }
 
 char *ReadFile(const char *file, size_t *size) {
   if (file == nullptr) {
-    MS_LOG(ERROR) << "file is nullptr";
+    MS_LOG(ERROR) << "File path is nullptr";
     return nullptr;
   }
   MS_ASSERT(size != nullptr);
@@ -163,8 +154,19 @@ char *ReadFile(const char *file, size_t *size) {
     MS_LOG(DEBUG) << "File path not regular: " << file;
     return nullptr;
   }
+#ifndef _MSC_VER
+  if (access(real_path.c_str(), F_OK) != 0) {
+    MS_LOG(ERROR) << "File is not exist: " << real_path;
+    return nullptr;
+  }
+  if (access(real_path.c_str(), R_OK) != 0) {
+    MS_LOG(ERROR) << "File " << real_path << " can't be read. Please change the file permission.";
+    return nullptr;
+  }
+#endif
   auto ifs = OpenFile(real_path, std::ifstream::in | std::ifstream::binary);
   if (ifs == nullptr) {
+    MS_LOG(ERROR) << "Open file failed.";
     return nullptr;
   }
 
@@ -263,6 +265,18 @@ int CreateOutputDir(std::string *file_path) {
     return RET_ERROR;
   }
   return RET_OK;
+}
+
+std::string GetDirectory(const std::string &path) {
+  auto pos = path.find_last_of('/');
+  if (pos == std::string::npos) {
+    pos = path.find_last_of('\\');
+  }
+  std::string dir;
+  if (pos != std::string::npos) {
+    dir = path.substr(0, pos + 1);
+  }
+  return dir;
 }
 }  // namespace lite
 }  // namespace mindspore

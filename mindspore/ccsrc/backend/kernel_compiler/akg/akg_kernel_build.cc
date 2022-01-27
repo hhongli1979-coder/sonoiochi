@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -22,6 +22,7 @@
 #include <fcntl.h>
 #include <unistd.h>
 
+#include <chrono>
 #include <algorithm>
 #include <map>
 #include <memory>
@@ -44,6 +45,8 @@ constexpr int32_t MAX_ERROR_LEN = 1024;
 constexpr int32_t PROCESS_NUM = 16;
 constexpr int32_t TIME_OUT = 300;
 
+#define ACQUIRE_LOCK LockMng lock(fd_, __func__, __LINE__)
+
 inline std::string GetErrorInfo() {
   char buf[MAX_ERROR_LEN + 1] = {0};
   auto ret = strerror_r(errno, buf, MAX_ERROR_LEN);
@@ -59,8 +62,9 @@ inline std::string GetErrorInfo() {
 }
 
 bool AkgKernelPool::LockMng::TryLock() const {
-  // Try to lock 100 times. Return errno if lock unsuccessfully
-  uint32_t trial = 100;
+  // Try to lock trial times. Return errno if lock unsuccessfully
+  uint32_t trial = 2000;
+  const uint32_t sleep_time_us = 5000;
 
   int32_t ret = -1;
   while (trial > 0) {
@@ -70,14 +74,15 @@ bool AkgKernelPool::LockMng::TryLock() const {
     }
 
     trial--;
-    (void)usleep(5000);
+    (void)usleep(sleep_time_us);
   }
 
   if (ret == -1) {
-    MS_LOG(ERROR) << "Failed to acquire the lock, error msg:" << GetErrorInfo() << ".";
+    MS_LOG(ERROR) << "Failed to acquire the lock, error msg:" << GetErrorInfo() << ", left trying times: " << trial;
     return false;
   }
 
+  MS_LOG(INFO) << "AkgKernelBuild successfully acquire lock called at " << calling_position_;
   return true;
 }
 
@@ -86,6 +91,7 @@ void AkgKernelPool::LockMng::Unlock() const {
   if (ret == -1) {
     MS_LOG(ERROR) << "Failed to release the lock, error msg:" << GetErrorInfo();
   }
+  MS_LOG(INFO) << "AkgKernelBuild successfully release lock called at " << calling_position_;
 }
 
 std::string AkgKernelPool::GetCurrentPath() const {
@@ -114,7 +120,7 @@ void *AkgKernelPool::CreateSharedMem(const std::string &path) {
   auto mem_size = sizeof(size_t) * kListNum_ * (kMaxKernelNum_ + 1) + 512;
 
   {
-    LockMng lock(fd_);
+    ACQUIRE_LOCK;
     if (!lock.locked_) {
       MS_LOG(ERROR) << "Failed to acquire lock.";
       return nullptr;
@@ -134,13 +140,13 @@ void *AkgKernelPool::CreateSharedMem(const std::string &path) {
       if (buf.shm_nattch == 0) {
         ret = shmctl(id, IPC_RMID, nullptr);
         if (ret < 0) {
-          MS_LOG(EXCEPTION) << "Realse shared_mem failed, error msg:" << GetErrorInfo();
+          MS_LOG(EXCEPTION) << "Release shared_mem failed, error msg:" << GetErrorInfo();
         }
       }
     }
   }
 
-  LockMng lock(fd_);
+  ACQUIRE_LOCK;
   if (!lock.locked_) {
     MS_LOG(ERROR) << "Failed to acquire lock.";
     return nullptr;
@@ -203,7 +209,7 @@ int32_t AkgKernelPool::Init(const std::vector<JsonNodePair> &build_args) {
 
 int32_t AkgKernelPool::Release() const {
   {
-    LockMng lock(fd_);
+    ACQUIRE_LOCK;
     if (!lock.locked_) {
       MS_LOG(ERROR) << "Failed to acquire lock.";
       return -1;
@@ -230,11 +236,11 @@ int32_t AkgKernelPool::Release() const {
       return -1;
     }
 
-    // Realse shared_memroy
+    // Release shared memory
     if (is_creator_ || need_delete_by_last) {
       ret = shmctl(shm_id_, IPC_RMID, nullptr);
       if (ret < 0) {
-        MS_LOG(ERROR) << "Realse shared_mem failed, error msg:" << GetErrorInfo();
+        MS_LOG(ERROR) << "Release shared_mem failed, error msg:" << GetErrorInfo();
         return -1;
       }
     }
@@ -244,7 +250,7 @@ int32_t AkgKernelPool::Release() const {
 }
 
 int32_t AkgKernelPool::AddKernels(const std::vector<JsonNodePair> &build_args) {
-  LockMng lock(fd_);
+  ACQUIRE_LOCK;
   if (!lock.locked_) {
     MS_LOG(ERROR) << "Failed to acquire lock.";
     return -1;
@@ -260,7 +266,7 @@ int32_t AkgKernelPool::AddKernels(const std::vector<JsonNodePair> &build_args) {
 
     auto hash_id = std::hash<std::string>()(kernel_name);
     if (self_kernel_ids_.count(hash_id) != 0) {
-      MS_LOG(ERROR) << "Duplicated hash_id in list.";
+      MS_LOG(ERROR) << "Duplicated kernel found in the kernel compiling list. kernel_name[" << kernel_name << "]";
       return -1;
     }
 
@@ -293,7 +299,7 @@ int32_t AkgKernelPool::AddKernels(const std::vector<JsonNodePair> &build_args) {
 }
 
 int32_t AkgKernelPool::FetchKernels(std::set<size_t> *out) {
-  LockMng lock(fd_);
+  ACQUIRE_LOCK;
   if (!lock.locked_) {
     MS_LOG(ERROR) << "Failed to acquire lock.";
     return -1;
@@ -301,7 +307,7 @@ int32_t AkgKernelPool::FetchKernels(std::set<size_t> *out) {
 
   std::set<size_t> left_in_todo_list;
 
-  // filter out kernels which belongs to other processes
+  // filter out kernels which does not belongs to this process
   auto FilterBySelfList = [&left_in_todo_list, &out, this](size_t id) {
     if (this->self_kernel_ids_.count(id) != 0) {
       (void)out->emplace(id);
@@ -323,7 +329,7 @@ int32_t AkgKernelPool::FetchKernels(std::set<size_t> *out) {
 
 int32_t AkgKernelPool::UpdateAndWait(const std::set<size_t> &ids) {
   if (!ids.empty()) {
-    LockMng lock(fd_);
+    ACQUIRE_LOCK;
     if (!lock.locked_) {
       MS_LOG(ERROR) << "Failed to acquire lock.";
       return -1;
@@ -355,10 +361,11 @@ int32_t AkgKernelPool::UpdateAndWait(const std::set<size_t> &ids) {
 int32_t AkgKernelPool::Wait() const {
   // wait until all the kernels which belong to this process finish compiling
   uint32_t trials = 1000;
+  const uint32_t sleep_time_us = 1000000;
 
   while (trials > 0) {
     {
-      LockMng lock(fd_);
+      ACQUIRE_LOCK;
       if (!lock.locked_) {
         MS_LOG(ERROR) << "Failed to acquire lock.";
         return -1;
@@ -372,7 +379,7 @@ int32_t AkgKernelPool::Wait() const {
       }
     }
 
-    (void)usleep(1000000);
+    (void)usleep(sleep_time_us);
     trials--;
   }
 
@@ -436,11 +443,11 @@ bool AkgKernelBuilder::HandleRepeatNodes() {
     auto kernel_name = json_generator.kernel_name();
     auto cached_kernel_pack = AkgSearchCache(kernel_name);
     if (cached_kernel_pack == nullptr) {
-      MS_LOG(ERROR) << "Use cached kernel failed, kernel_name[" << kernel_name << "], fullname_with_scope["
+      MS_LOG(ERROR) << "Kernel is not found in cache, kernel_name[" << kernel_name << "], fullname_with_scope["
                     << anf_node->fullname_with_scope() << "].";
       return false;
     }
-    MS_LOG(DEBUG) << "Use just compiled kernel, kernel_name[" << kernel_name << "], fullname_with_scope["
+    MS_LOG(DEBUG) << "Use the cached kernel found in cache, kernel_name[" << kernel_name << "], fullname_with_scope["
                   << anf_node->fullname_with_scope() << "].";
     AkgSetKernelMod(cached_kernel_pack, json_generator, anf_node);
   }
@@ -562,9 +569,10 @@ void AkgKernelBuilder::LoadCache() {
       continue;
     }
     auto kernel_name = kernel_json.substr(0, kernel_json.length() - SUFFIX_LENS);
-    bin_map->Insert(kernel_name, kernel_dir + kernel_json);
+    (void)bin_map->Insert(kernel_name, kernel_dir + kernel_json);
   }
   has_load = true;
+  (void)closedir(dir);
   return;
 }
 
@@ -577,7 +585,7 @@ bool AkgKernelBuilder::AkgKernelParallelBuild(const std::vector<AnfNodePtr> &anf
     AkgKernelJsonGenerator akg_kernel_json_generator(option);
     auto cnode = anf_node->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(cnode);
-    bool is_custom_node = IsPrimitiveCNode(cnode, prim::kPrimCustom);
+    bool is_custom_node = IsPrimitiveCNode(cnode, prim::kPrimCustom) || IsCustomCSROP(cnode);
     // Graph kernel node and Custom node need to generate composite json
     if (AnfAlgo::IsGraphKernel(cnode) || is_custom_node) {
       FuncGraphPtr func_graph = is_custom_node ? cnode->func_graph() : AnfAlgo::GetCNodeFuncGraphPtr(cnode);
@@ -587,16 +595,20 @@ bool AkgKernelBuilder::AkgKernelParallelBuild(const std::vector<AnfNodePtr> &anf
         mng = Manage(func_graph, true);
         func_graph->set_manager(mng);
       }
-      std::vector<AnfNodePtr> node_list, input_list, output_list;
       if (is_custom_node) {
-        node_list.push_back(cnode);
-        (void)input_list.insert(input_list.begin(), cnode->inputs().begin() + 1, cnode->inputs().end());
-        output_list.push_back(cnode);
+        // in this case, the cnode is a CustomOp (no matter whether graph kernel mode is enabled or not)
+        // generate the fused json for the single kernel cnode
+        if (!akg_kernel_json_generator.CollectFusedJsonWithSingleKernel(cnode)) {
+          MS_EXCEPTION(UnknownError) << "Collect op info failed. op[" << anf_node->fullname_with_scope() << "].";
+        }
       } else {
+        // in this case, the cnode is a IsGraphKernel when graph kernel mode is enabled
+        // generate the fused json for the graph kernel subgraph
+        std::vector<AnfNodePtr> node_list, input_list, output_list;
         GetValidKernelNodes(func_graph, &node_list, &input_list, &output_list);
-      }
-      if (!akg_kernel_json_generator.CollectFusedJson(node_list, input_list, output_list)) {
-        MS_EXCEPTION(UnknownError) << "Collect op info failed. op[" << anf_node->fullname_with_scope() << "].";
+        if (!akg_kernel_json_generator.CollectFusedJson(node_list, input_list, output_list)) {
+          MS_EXCEPTION(UnknownError) << "Collect op info failed. op[" << anf_node->fullname_with_scope() << "].";
+        }
       }
     } else {
       if (!akg_kernel_json_generator.CollectJson(anf_node)) {

@@ -69,11 +69,7 @@ class MS_CORE_API AbstractFuncUnion final : public AbstractFunction {
 
   std::string ToString() const override;
 
-  AbstractFunctionPtr GetUnique() override {
-    MS_LOG(EXCEPTION) << "Cannot get unique from AbstractFuncUnion";
-    AbstractFunctionPtr result;
-    return result;
-  }
+  AbstractFunctionPtr GetUnique() override { MS_LOG(EXCEPTION) << "Cannot get unique from AbstractFuncUnion"; }
 
   /// \brief Check whether the input AbstractFunction is in AbstractFuncUnion.
   ///
@@ -90,11 +86,7 @@ class MS_CORE_API AbstractFuncUnion final : public AbstractFunction {
 
   std::size_t hash() const override;
 
-  AbstractFunctionPtr Copy() const override {
-    MS_LOG(EXCEPTION) << "Cannot Copy from AbstractFuncUnion";
-    AbstractFunctionPtr result;
-    return result;
-  }
+  AbstractFunctionPtr Copy() const override { MS_LOG(EXCEPTION) << "Cannot Copy from AbstractFuncUnion"; }
 
  private:
   AbstractFuncAtomPtrList func_list_;
@@ -150,8 +142,11 @@ class MS_CORE_API FuncGraphAbstractClosure final : public AbstractFuncAtom {
   /// \param[in] context The context that func_graph corresponding to.
   /// \param[in] tracking_id A Node identifies different uses of the func_graph.
   FuncGraphAbstractClosure(const FuncGraphPtr &func_graph, const AnalysisContextPtr &context,
-                           const AnfNodePtr &tracking_id = nullptr)
-      : func_graph_(func_graph), context_(context), tracking_id_(AnfNodeWeakPtr(tracking_id)) {
+                           const AnfNodePtr &tracking_id = nullptr, const bool specialized = false)
+      : func_graph_(func_graph),
+        context_(context),
+        tracking_id_(AnfNodeWeakPtr(tracking_id)),
+        specialized_(specialized) {
     MS_EXCEPTION_IF_NULL(func_graph);
     MS_EXCEPTION_IF_NULL(context);
   }
@@ -171,8 +166,10 @@ class MS_CORE_API FuncGraphAbstractClosure final : public AbstractFuncAtom {
 
   void set_tracking_id(AnfNodePtr node) override { tracking_id_ = AnfNodeWeakPtr(node); }
 
+  bool specialized() const { return specialized_; }
+
   AbstractFunctionPtr Copy() const override {
-    return std::make_shared<FuncGraphAbstractClosure>(func_graph_, context_, tracking_id());
+    return std::make_shared<FuncGraphAbstractClosure>(func_graph_, context_, tracking_id(), specialized_);
   }
 
   bool operator==(const AbstractFunction &other) const override;
@@ -192,6 +189,9 @@ class MS_CORE_API FuncGraphAbstractClosure final : public AbstractFuncAtom {
   // Notes: Be careful to use nullptr for this variable.
   // store it as weak_ptr to break reference cycle.
   AnfNodeWeakPtr tracking_id_;
+  // If the func_graph_ member is the specialized func_graph_ in current IR or
+  // it's a old func_graph of IR before renormalized.
+  bool specialized_{false};
 };
 using FuncGraphAbstractClosurePtr = std::shared_ptr<FuncGraphAbstractClosure>;
 
@@ -268,14 +268,12 @@ class MS_CORE_API PartialAbstractClosure final : public AbstractFuncAtom {
   /// \brief Get the pre-provided arguments.
   ///
   /// \return The pre-provided arguments.
-  const AbstractBasePtrList &args() { return args_spec_list_; }
-
-  ValuePtr RealBuildValue() const override { return fn_->BuildValue(); }
+  const AbstractBasePtrList &args() const { return args_spec_list_; }
 
   /// \brief Get the CNode this PartialAbstractClosure evaluated from.
   ///
   /// \return The CNode this PartialAbstractClosure evaluated from.
-  AnfNodePtr node() { return node_.lock(); }
+  AnfNodePtr node() const { return node_.lock(); }
 
   /// \brief Set the CNode this PartialAbstractClosure evaluated from.
   ///
@@ -291,6 +289,9 @@ class MS_CORE_API PartialAbstractClosure final : public AbstractFuncAtom {
   std::size_t hash() const override;
 
   std::string ToString() const override;
+
+ protected:
+  ValuePtr RealBuildValue() const override { return fn_->BuildValue(); }
 
  private:
   AbstractFuncAtomPtr fn_;
@@ -325,6 +326,36 @@ class MS_CORE_API JTransformedAbstractClosure final : public AbstractFuncAtom {
   std::size_t hash() const override;
 
   std::string ToString() const override { return "J(" + fn_->ToString() + ")"; }
+
+ private:
+  AbstractFuncAtomPtr fn_;
+};
+
+/// \brief ShardTransformedAbstractClosure defines interface for abstract of Function
+/// transformed through the application of Shard.
+class MS_CORE_API ShardTransformedAbstractClosure final : public AbstractFuncAtom {
+ public:
+  /// \brief Constructor of ShardTransformedAbstractClosure
+  ///
+  /// \param[in] fn The AbstractFuncAtom transformed through the application of Shard.
+  explicit ShardTransformedAbstractClosure(const AbstractFuncAtomPtr &fn) : fn_(fn) {}
+
+  /// \brief Destructor of ShardTransformedAbstractClosure
+  ~ShardTransformedAbstractClosure() override = default;
+  MS_DECLARE_PARENT(ShardTransformedAbstractClosure, AbstractFuncAtom)
+
+  /// \brief Get the AbstractFuncAtom ShardTransformedAbstractClosure corresponding to.
+  ///
+  /// \return The AbstractFuncAtom ShardTransformedAbstractClosure corresponding to.
+  AbstractFuncAtomPtr fn() { return fn_; }
+
+  AbstractFunctionPtr Copy() const override { return std::make_shared<ShardTransformedAbstractClosure>(fn_); }
+
+  bool operator==(const AbstractFunction &other) const override;
+
+  std::size_t hash() const override;
+
+  std::string ToString() const override { return "Shard(" + fn_->ToString() + ")"; }
 
  private:
   AbstractFuncAtomPtr fn_;

@@ -136,7 +136,6 @@ void Convolution1x1FP16CPUKernel::PackWeight() {
 int Convolution1x1FP16CPUKernel::Prepare() {
   CHECK_LESS_RETURN(in_tensors_.size(), 2);
   CHECK_LESS_RETURN(out_tensors_.size(), 1);
-  UpdateOriginWeightAndBias();
 #ifdef ENABLE_ARM64
   if (out_tensors_.front()->format() == NC4HW4) {
     row_tile_ = C16NUM;
@@ -159,10 +158,10 @@ int Convolution1x1FP16CPUKernel::Prepare() {
   }
   if (matmul_param_ == nullptr) {
     matmul_param_ = new (std::nothrow) MatMulParameter();
-  }
-  if (matmul_param_ == nullptr) {
-    MS_LOG(ERROR) << "Init matmul_param_ failed.";
-    return RET_ERROR;
+    if (matmul_param_ == nullptr) {
+      MS_LOG(ERROR) << "Init matmul_param_ failed.";
+      return RET_ERROR;
+    }
   }
   int ret = InitConvWeightBias();
   if (ret != RET_OK) {
@@ -295,6 +294,7 @@ int Convolution1x1FP16CPUKernel::Run() {
   }
   if (RepackWeight() != RET_OK) {
     MS_LOG(ERROR) << "Repack weight failed.";
+    ctx_->allocator->Free(pack_input_);
     return RET_ERROR;
   }
 

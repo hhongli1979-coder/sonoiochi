@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -16,10 +16,11 @@
 
 #include "backend/kernel_compiler/cpu/arithmetic_self_cpu_kernel.h"
 
+#include <algorithm>
 #include <cmath>
+#include <complex>
 #include <string>
 #include <thread>
-#include <algorithm>
 #include <unordered_map>
 
 #include "runtime/device/cpu/cpu_device_address.h"
@@ -33,17 +34,17 @@ constexpr size_t kInputsNum = 1;
 constexpr size_t kOutputsNum = 1;
 
 template <typename T>
-void Square(const T *in, T *out, size_t size) {
+void Square(ArithmeticSelfCpuKernelMod *content, const T *in, T *out, size_t size) {
   auto task = [&in, &out](size_t start, size_t end) {
     for (size_t i = start; i < end; i++) {
       out[i] = in[i] * in[i];
     }
   };
-  ParallelLaunch(task, size, kMaxSquareSerialSize);
+  ParallelLaunchAutoSearch(task, size, content, &content->parallel_search_info_);
 }
 
 template <typename T>
-void Sign(const T *in, T *out, size_t size) {
+void Sign(ArithmeticSelfCpuKernelMod *content, const T *in, T *out, size_t size) {
   auto task = [&in, &out](size_t start, size_t end) {
     for (size_t i = start; i < end; i++) {
       if (in[i] < 0) {
@@ -55,11 +56,11 @@ void Sign(const T *in, T *out, size_t size) {
       }
     }
   };
-  CPUKernelUtils::ParallelFor(task, size);
+  ParallelLaunchAutoSearch(task, size, content, &content->parallel_search_info_);
 }
 
 template <typename T>
-void Neg(const T *in, T *out, size_t size) {
+void Neg(ArithmeticSelfCpuKernelMod *content, const T *in, T *out, size_t size) {
   auto task = [&in, &out](size_t start, size_t end) {
     for (size_t i = start; i < end; i++) {
       out[i] = -in[i];
@@ -68,77 +69,77 @@ void Neg(const T *in, T *out, size_t size) {
   ParallelLaunch(task, size, kMaxNegSerialSize);
 }
 
-void LogicalNot(const bool *in, bool *out, size_t size) {
+void LogicalNot(ArithmeticSelfCpuKernelMod *content, const bool *in, bool *out, size_t size) {
   auto task = [&in, &out](size_t start, size_t end) {
     for (size_t i = start; i < end; i++) {
       out[i] = !in[i];
     }
   };
-  CPUKernelUtils::ParallelFor(task, size);
+  ParallelLaunchAutoSearch(task, size, content, &content->parallel_search_info_);
 }
 
 template <typename T>
-void OnesLike(const T *, T *out, size_t size) {
+void OnesLike(ArithmeticSelfCpuKernelMod *content, const T *, T *out, size_t size) {
   auto task = [&out](size_t start, size_t end) {
     for (size_t i = start; i < end; i++) {
       out[i] = static_cast<T>(1);
     }
   };
-  CPUKernelUtils::ParallelFor(task, size);
+  ParallelLaunchAutoSearch(task, size, content, &content->parallel_search_info_);
 }
 
 template <typename T>
-void ZerosLike(const T *, T *out, size_t size) {
+void ZerosLike(ArithmeticSelfCpuKernelMod *content, const T *, T *out, size_t size) {
   auto task = [&out](size_t start, size_t end) {
     for (size_t i = start; i < end; i++) {
       out[i] = static_cast<T>(0);
     }
   };
-  CPUKernelUtils::ParallelFor(task, size);
+  ParallelLaunchAutoSearch(task, size, content, &content->parallel_search_info_);
 }
 
 template <typename T>
-void Floor(const T *in, T *out, size_t size) {
+void Floor(ArithmeticSelfCpuKernelMod *content, const T *in, T *out, size_t size) {
   auto task = [&in, &out](size_t start, size_t end) {
     for (size_t i = start; i < end; i++) {
       out[i] = static_cast<T>(floor(in[i]));
     }
   };
-  CPUKernelUtils::ParallelFor(task, size);
+  ParallelLaunchAutoSearch(task, size, content, &content->parallel_search_info_);
 }
 
 template <typename T>
-void Rint(const T *in, T *out, size_t size) {
+void Rint(ArithmeticSelfCpuKernelMod *content, const T *in, T *out, size_t size) {
   auto task = [&](size_t start, size_t end) {
     for (size_t i = start; i < end; i++) {
       out[i] = static_cast<T>(rint(in[i]));
     }
   };
-  CPUKernelUtils::ParallelFor(task, size);
+  ParallelLaunchAutoSearch(task, size, content, &content->parallel_search_info_);
 }
 
 template <typename T>
-void Round(const T *in, T *out, size_t size) {
+void Round(ArithmeticSelfCpuKernelMod *content, const T *in, T *out, size_t size) {
   auto task = [&](size_t start, size_t end) {
     for (size_t i = start; i < end; i++) {
       out[i] = static_cast<T>(nearbyint(in[i]));
     }
   };
-  CPUKernelUtils::ParallelFor(task, size);
+  ParallelLaunchAutoSearch(task, size, content, &content->parallel_search_info_);
 }
 
 template <typename T>
-void Reciprocal(const T *in, T *out, size_t size) {
+void Reciprocal(ArithmeticSelfCpuKernelMod *content, const T *in, T *out, size_t size) {
   auto task = [&in, &out](size_t start, size_t end) {
     for (size_t i = start; i < end; i++) {
       out[i] = static_cast<T>(1.0 / in[i]);
     }
   };
-  CPUKernelUtils::ParallelFor(task, size);
+  ParallelLaunchAutoSearch(task, size, content, &content->parallel_search_info_);
 }
 
 template <typename T>
-void Gelu(const T *in, T *out, size_t size) {
+void Gelu(ArithmeticSelfCpuKernelMod *content, const T *in, T *out, size_t size) {
   auto task = [&in, &out](size_t start, size_t end) {
     auto factor_a = static_cast<T>(0.7978845608);
     auto factor_b = static_cast<T>(0.044715);
@@ -149,137 +150,147 @@ void Gelu(const T *in, T *out, size_t size) {
       out[i] = x * (static_cast<T>(1.0) + tanh_res) / static_cast<T>(2.0);
     }
   };
-  CPUKernelUtils::ParallelFor(task, size);
+  ParallelLaunchAutoSearch(task, size, content, &content->parallel_search_info_);
 }
 
 template <typename T>
-void Asin(const T *in, T *out, size_t size) {
+void Asin(ArithmeticSelfCpuKernelMod *content, const T *in, T *out, size_t size) {
   auto task = [&in, &out](size_t start, size_t end) {
     for (size_t i = start; i < end; i++) {
       out[i] = static_cast<T>(asin(static_cast<double>(in[i])));
     }
   };
-  CPUKernelUtils::ParallelFor(task, size);
+  ParallelLaunchAutoSearch(task, size, content, &content->parallel_search_info_);
 }
 
 template <typename T>
-void ACos(const T *in, T *out, size_t size) {
+void ACos(ArithmeticSelfCpuKernelMod *content, const T *in, T *out, size_t size) {
   auto task = [&in, &out](size_t start, size_t end) {
     for (size_t i = start; i < end; i++) {
       out[i] = static_cast<T>(acos(static_cast<double>(in[i])));
     }
   };
-  CPUKernelUtils::ParallelFor(task, size);
+  ParallelLaunchAutoSearch(task, size, content, &content->parallel_search_info_);
 }
 
 template <typename T>
-void Atan(const T *in, T *out, size_t size) {
+void Atan(ArithmeticSelfCpuKernelMod *content, const T *in, T *out, size_t size) {
   auto task = [&in, &out](size_t start, size_t end) {
     for (size_t i = start; i < end; i++) {
       out[i] = static_cast<T>(atan(static_cast<double>(in[i])));
     }
   };
-  CPUKernelUtils::ParallelFor(task, size);
+  ParallelLaunchAutoSearch(task, size, content, &content->parallel_search_info_);
 }
 
 template <typename T>
-void Sin(const T *in, T *out, size_t size) {
+void Sin(ArithmeticSelfCpuKernelMod *content, const T *in, T *out, size_t size) {
   auto task = [&in, &out](size_t start, size_t end) {
     for (size_t i = start; i < end; i++) {
       out[i] = static_cast<T>(sin(static_cast<double>(in[i])));
     }
   };
-  CPUKernelUtils::ParallelFor(task, size);
+  ParallelLaunchAutoSearch(task, size, content, &content->parallel_search_info_);
 }
 
 template <typename T>
-void Cos(const T *in, T *out, size_t size) {
+void Cos(ArithmeticSelfCpuKernelMod *content, const T *in, T *out, size_t size) {
   auto task = [&in, &out](size_t start, size_t end) {
     for (size_t i = start; i < end; i++) {
       out[i] = static_cast<T>(cos(static_cast<double>(in[i])));
     }
   };
-  CPUKernelUtils::ParallelFor(task, size);
+  ParallelLaunchAutoSearch(task, size, content, &content->parallel_search_info_);
 }
 
 template <typename T>
-void Tan(const T *in, T *out, size_t size) {
+void Tan(ArithmeticSelfCpuKernelMod *content, const T *in, T *out, size_t size) {
   auto task = [&in, &out](size_t start, size_t end) {
     for (size_t i = start; i < end; i++) {
       out[i] = static_cast<T>(tan(static_cast<double>(in[i])));
     }
   };
-  CPUKernelUtils::ParallelFor(task, size);
+  ParallelLaunchAutoSearch(task, size, content, &content->parallel_search_info_);
 }
 
 template <typename T>
-void Sinh(const T *in, T *out, size_t size) {
+void Sinh(ArithmeticSelfCpuKernelMod *content, const T *in, T *out, size_t size) {
   auto task = [&in, &out](size_t start, size_t end) {
     for (size_t i = start; i < end; i++) {
       out[i] = static_cast<T>(sinh(static_cast<double>(in[i])));
     }
   };
-  CPUKernelUtils::ParallelFor(task, size);
+  ParallelLaunchAutoSearch(task, size, content, &content->parallel_search_info_);
 }
 
 template <typename T>
-void Cosh(const T *in, T *out, size_t size) {
+void Cosh(ArithmeticSelfCpuKernelMod *content, const T *in, T *out, size_t size) {
   auto task = [&in, &out](size_t start, size_t end) {
     for (size_t i = start; i < end; i++) {
       out[i] = static_cast<T>(cosh(static_cast<double>(in[i])));
     }
   };
-  CPUKernelUtils::ParallelFor(task, size);
+  ParallelLaunchAutoSearch(task, size, content, &content->parallel_search_info_);
 }
 
 template <typename T>
-void Asinh(const T *in, T *out, size_t size) {
+void Asinh(ArithmeticSelfCpuKernelMod *content, const T *in, T *out, size_t size) {
   auto task = [&in, &out](size_t start, size_t end) {
     for (size_t i = start; i < end; i++) {
       out[i] = static_cast<T>(asinh(static_cast<double>(in[i])));
     }
   };
-  CPUKernelUtils::ParallelFor(task, size);
+  ParallelLaunchAutoSearch(task, size, content, &content->parallel_search_info_);
 }
 
 template <typename T>
-void Acosh(const T *in, T *out, size_t size) {
+void ComplexAcosh(ArithmeticSelfCpuKernelMod *content, const T *in, T *out, size_t size) {
+  auto task = [&in, &out](size_t start, size_t end) {
+    for (size_t i = start; i < end; i++) {
+      out[i] = static_cast<T>(acosh(in[i]));
+    }
+  };
+  ParallelLaunchAutoSearch(task, size, content, &content->parallel_search_info_);
+}
+
+template <typename T>
+void Acosh(ArithmeticSelfCpuKernelMod *content, const T *in, T *out, size_t size) {
   auto task = [&in, &out](size_t start, size_t end) {
     for (size_t i = start; i < end; i++) {
       out[i] = static_cast<T>(acosh(static_cast<double>(in[i])));
     }
   };
-  CPUKernelUtils::ParallelFor(task, size);
+  ParallelLaunchAutoSearch(task, size, content, &content->parallel_search_info_);
 }
 
 template <typename T>
-void Atanh(const T *in, T *out, size_t size) {
+void Atanh(ArithmeticSelfCpuKernelMod *content, const T *in, T *out, size_t size) {
   auto task = [&in, &out](size_t start, size_t end) {
     for (size_t i = start; i < end; i++) {
       out[i] = static_cast<T>(atanh(static_cast<double>(in[i])));
     }
   };
-  CPUKernelUtils::ParallelFor(task, size);
+  ParallelLaunchAutoSearch(task, size, content, &content->parallel_search_info_);
 }
 
 template <typename T>
-void Abs(const T *in, T *out, size_t size) {
+void Abs(ArithmeticSelfCpuKernelMod *content, const T *in, T *out, size_t size) {
   auto task = [&in, &out](size_t start, size_t end) {
     for (size_t i = start; i < end; i++) {
       out[i] = abs(in[i]);
     }
   };
-  CPUKernelUtils::ParallelFor(task, size);
+  ParallelLaunchAutoSearch(task, size, content, &content->parallel_search_info_);
 }
 
 template <typename T>
-void Sqrt(const T *in, T *out, size_t size) {
+void Sqrt(ArithmeticSelfCpuKernelMod *content, const T *in, T *out, size_t size) {
   auto task = [&in, &out](size_t start, size_t end) {
     for (size_t i = start; i < end; i++) {
-      out[i] = sqrt(in[i]);
+      out[i] = static_cast<T>(sqrt(in[i]));
     }
   };
-  CPUKernelUtils::ParallelFor(task, size);
+  ParallelLaunchAutoSearch(task, size, content, &content->parallel_search_info_);
 }
 
 template <typename T>
@@ -288,21 +299,25 @@ void Identity(const T *in, T *out, size_t size) {
 }
 }  // namespace
 
-void ArithmeticSelfCPUKernel::InitKernel(const CNodePtr &kernel_node) {
+void ArithmeticSelfCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
   kernel_name_ = AnfAlgo::GetCNodeName(kernel_node);
   dtype_ = AnfAlgo::GetInputDeviceDataType(kernel_node, 0);
 }
 
-bool ArithmeticSelfCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
-                                     const std::vector<kernel::AddressPtr> &,
-                                     const std::vector<kernel::AddressPtr> &outputs) {
+bool ArithmeticSelfCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs,
+                                        const std::vector<kernel::AddressPtr> &,
+                                        const std::vector<kernel::AddressPtr> &outputs) {
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kInputsNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kOutputsNum, kernel_name_);
   if (dtype_ == kNumberTypeFloat32 || dtype_ == kNumberTypeFloat16) {
     LaunchKernel<float>(inputs, outputs);
   } else if (dtype_ == kNumberTypeFloat64) {
     LaunchKernel<double>(inputs, outputs);
+  } else if (dtype_ == kNumberTypeComplex64) {
+    LaunchKernelComplex<std::complex<float>>(inputs, outputs);
+  } else if (dtype_ == kNumberTypeComplex128) {
+    LaunchKernelComplex<std::complex<double>>(inputs, outputs);
   } else if (dtype_ == kNumberTypeInt32 || dtype_ == kNumberTypeInt16) {
     LaunchKernel<int>(inputs, outputs);
   } else if (dtype_ == kNumberTypeInt64) {
@@ -310,61 +325,84 @@ bool ArithmeticSelfCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inpu
   } else if (dtype_ == kNumberTypeBool) {
     LaunchLogicalNot(inputs, outputs);
   } else {
-    MS_LOG(EXCEPTION) << "Data type is " << TypeIdLabel(dtype_) << "is not support.";
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_
+                      << "', the type of 'x' should be float16, float32, float64, int16, int32, int64, or bool, "
+                         "but got "
+                      << TypeIdLabel(dtype_);
   }
   return true;
 }
 
-void ArithmeticSelfCPUKernel::LaunchLogicalNot(const std::vector<AddressPtr> &inputs,
-                                               const std::vector<AddressPtr> &outputs) const {
+void ArithmeticSelfCpuKernelMod::LaunchLogicalNot(const std::vector<AddressPtr> &inputs,
+                                                  const std::vector<AddressPtr> &outputs) {
   auto *input = reinterpret_cast<bool *>(inputs[0]->addr);
   auto *output = reinterpret_cast<bool *>(outputs[0]->addr);
   size_t lens = outputs[0]->size / sizeof(bool);
-  LogicalNot(input, output, lens);
+  LogicalNot(this, input, output, lens);
 }
 
 template <typename T>
-void ArithmeticSelfCPUKernel::LaunchKernel(const std::vector<AddressPtr> &inputs,
-                                           const std::vector<AddressPtr> &outputs) const {
+void ArithmeticSelfCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs,
+                                              const std::vector<AddressPtr> &outputs) {
   const auto *input = reinterpret_cast<T *>(inputs[0]->addr);
   auto *output = reinterpret_cast<T *>(outputs[0]->addr);
   const size_t lens = outputs[0]->size / sizeof(T);
-  static const std::unordered_map<std::string, std::function<void(const T *, T *, size_t)>> arithmeticSelfFuncMap{
-    {prim::kPrimSquare->name(), Square<T>},
-    {prim::kPrimSign->name(), Sign<T>},
-    {prim::kPrimNeg->name(), Neg<T>},
-    {prim::kPrimAtanh->name(), Atanh<T>},
-    {prim::kPrimAcosh->name(), Acosh<T>},
-    {prim::kPrimFloor->name(), Floor<T>},
-    {prim::kPrimSin->name(), Sin<T>},
-    {prim::kPrimGeLU->name(), Gelu<T>},
-    {prim::kPrimCos->name(), Cos<T>},
-    {prim::kPrimTan->name(), Tan<T>},
-    {prim::kPrimAsin->name(), Asin<T>},
-    {prim::kPrimACos->name(), ACos<T>},
-    {prim::kPrimAtan->name(), Atan<T>},
-    {prim::kPrimSinh->name(), Sinh<T>},
-    {prim::kPrimCosh->name(), Cosh<T>},
-    {prim::kPrimAsinh->name(), Asinh<T>},
-    {prim::kPrimZerosLike->name(), ZerosLike<T>},
-    {prim::kPrimOnesLike->name(), OnesLike<T>},
-    {prim::kPrimReciprocal->name(), Reciprocal<T>},
-    {prim::kPrimRint->name(), Rint<T>},
-    {prim::kPrimRound->name(), Round<T>},
-    {prim::kPrimAbs->name(), Abs<T>},
-    {prim::kPrimSqrt->name(), Sqrt<T>}};
+  static const std::unordered_map<std::string,
+                                  std::function<void(ArithmeticSelfCpuKernelMod *, const T *, T *, size_t)>>
+    arithmeticSelfFuncMap{{prim::kPrimSquare->name(), Square<T>},
+                          {prim::kPrimSign->name(), Sign<T>},
+                          {prim::kPrimNeg->name(), Neg<T>},
+                          {prim::kPrimAtanh->name(), Atanh<T>},
+                          {prim::kPrimAcosh->name(), Acosh<T>},
+                          {prim::kPrimFloor->name(), Floor<T>},
+                          {prim::kPrimSin->name(), Sin<T>},
+                          {prim::kPrimGeLU->name(), Gelu<T>},
+                          {prim::kPrimCos->name(), Cos<T>},
+                          {prim::kPrimTan->name(), Tan<T>},
+                          {prim::kPrimAsin->name(), Asin<T>},
+                          {prim::kPrimACos->name(), ACos<T>},
+                          {prim::kPrimAtan->name(), Atan<T>},
+                          {prim::kPrimSinh->name(), Sinh<T>},
+                          {prim::kPrimCosh->name(), Cosh<T>},
+                          {prim::kPrimAsinh->name(), Asinh<T>},
+                          {prim::kPrimZerosLike->name(), ZerosLike<T>},
+                          {prim::kPrimOnesLike->name(), OnesLike<T>},
+                          {prim::kPrimReciprocal->name(), Reciprocal<T>},
+                          {prim::kPrimRint->name(), Rint<T>},
+                          {prim::kPrimRound->name(), Round<T>},
+                          {prim::kPrimAbs->name(), Abs<T>},
+                          {prim::kPrimSqrt->name(), Sqrt<T>}};
 
   const auto func_pair = arithmeticSelfFuncMap.find(kernel_name_);
   if (arithmeticSelfFuncMap.find(kernel_name_) == arithmeticSelfFuncMap.end()) {
-    MS_LOG(EXCEPTION) << "ArithmeticSelfCPUKernel does not support " << kernel_name_;
+    MS_LOG(EXCEPTION) << "For 'Arithmetic', only supports operators in " << Unorderedmap2Str(arithmeticSelfFuncMap)
+                      << ", but got " << kernel_name_;
   }
-  func_pair->second(input, output, lens);
+  func_pair->second(this, input, output, lens);
 }
 
 template <typename T>
-bool IdentityCPUKernel<T>::Launch(const std::vector<kernel::AddressPtr> &inputs,
-                                  const std::vector<kernel::AddressPtr> &,
-                                  const std::vector<kernel::AddressPtr> &outputs) {
+void ArithmeticSelfCpuKernelMod::LaunchKernelComplex(const std::vector<AddressPtr> &inputs,
+                                                     const std::vector<AddressPtr> &outputs) {
+  const auto *input = reinterpret_cast<T *>(inputs[0]->addr);
+  auto *output = reinterpret_cast<T *>(outputs[0]->addr);
+  const size_t lens = outputs[0]->size / sizeof(T);
+  static const std::unordered_map<std::string,
+                                  std::function<void(ArithmeticSelfCpuKernelMod *, const T *, T *, size_t)>>
+    arithmeticSelfFuncMap{{prim::kPrimSquare->name(), Square<T>},
+                          {prim::kPrimAcosh->name(), ComplexAcosh<T>},
+                          {prim::kPrimNeg->name(), Neg<T>}};
+  const auto func_pair = arithmeticSelfFuncMap.find(kernel_name_);
+  if (arithmeticSelfFuncMap.find(kernel_name_) == arithmeticSelfFuncMap.end()) {
+    MS_LOG(EXCEPTION) << "ArithmeticSelfCpuKernelMod does not support " << kernel_name_;
+  }
+  func_pair->second(this, input, output, lens);
+}
+
+template <typename T>
+bool IdentityCpuKernelMod<T>::Launch(const std::vector<kernel::AddressPtr> &inputs,
+                                     const std::vector<kernel::AddressPtr> &,
+                                     const std::vector<kernel::AddressPtr> &outputs) {
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kInputsNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kOutputsNum, kernel_name_);
   T *input = reinterpret_cast<T *>(inputs[0]->addr);

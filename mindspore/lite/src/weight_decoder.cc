@@ -17,10 +17,14 @@
 #include <string>
 #include "src/weight_decoder.h"
 #include "src/huffman_decode.h"
+#include "tools/converter/quantizer/fse_decoder.h"
+#include "nnacl/conv_parameter.h"
 
 namespace mindspore::lite {
+namespace {
 constexpr int kBit8 = 8;
 constexpr int kBit32 = 32;
+}  // namespace
 std::vector<bool> StringToBitVector(const std::string &str) {
   std::vector<bool> vec(str.size() * kBit8);
   size_t index = 0;
@@ -42,7 +46,7 @@ STATUS IndexingDecompress(const SchemaTensorWrapper &src_tensor, Tensor *dst_ten
   MS_CHECK_TRUE_MSG(src_tensor.handler()->quantParams()->Get(0) != nullptr, RET_ERROR, "quant param is nullptr");
   auto bit_num = src_tensor.handler()->quantParams()->Get(0)->numBits();
 
-  std::string str(reinterpret_cast<const char *>(src_tensor.data()->data_), src_tensor.data()->length_);
+  std::string str(reinterpret_cast<const char *>(src_tensor.data()), src_tensor.length());
   auto bit_vec = StringToBitVector(str);
   size_t index = 0;
   // parse unique_value_cnt
@@ -110,7 +114,7 @@ STATUS SparseDecompress(const SchemaTensorWrapper &src_tensor, Tensor *dst_tenso
   MS_CHECK_TRUE_MSG(src_tensor.handler()->quantParams()->Get(0) != nullptr, RET_ERROR, "quant param is nullptr");
   size_t bit_num = src_tensor.handler()->quantParams()->Get(0)->numBits();
 
-  std::string str(reinterpret_cast<const char *>(src_tensor.data()->data_), src_tensor.data()->length_);
+  std::string str(reinterpret_cast<const char *>(src_tensor.data()), src_tensor.length());
   auto bit_vec = StringToBitVector(str);
   size_t index = 0;
   // parse coor_best_bit
@@ -274,14 +278,14 @@ int WeightDecoder::DecodeHuffmanCode(const SchemaTensorWrapper &src_tensor, lite
   if (!dst_tensor->IsConst() || !src_tensor.handler()->enableHuffmanCode()) {
     return RET_NO_CHANGE;
   }
-  if (src_tensor.data()->data_ == nullptr) {
+  if (src_tensor.data() == nullptr) {
     return RET_NO_CHANGE;
   }
-  auto data = reinterpret_cast<const char *>(src_tensor.data()->data_);
+  auto data = reinterpret_cast<const char *>(src_tensor.data());
   if (data == nullptr) {
     return RET_NO_CHANGE;
   }
-  std::string encode_str(data, src_tensor.data()->length_);
+  std::string encode_str(data, src_tensor.length());
   dst_tensor->FreeData();
   dst_tensor->set_data(nullptr);
   auto ret = dst_tensor->MallocData();
@@ -389,10 +393,11 @@ int WeightDecoder::DequantTensor(Tensor *tensor, int preferred_dim, TypeId dst_d
   return RET_OK;
 }
 
-int WeightDecoder::GetMatMulPreferredDim(OpParameter *op_parameter, int input_index, const std::vector<int> &dims) {
+int WeightDecoder::GetMatMulPreferredDim(const OpParameter *op_parameter, int input_index,
+                                         const std::vector<int> &dims) {
   int last_first_index = dims.size() - 1;
   int last_second_index = dims.size() - 2;
-  auto matmul_parameter = reinterpret_cast<MatMulParameter *>(op_parameter);
+  auto matmul_parameter = reinterpret_cast<const MatMulParameter *>(op_parameter);
   MS_ASSERT(matmul_parameter != nullptr);
   // For MatMul A
   if (input_index == 0) {
@@ -413,11 +418,60 @@ int WeightDecoder::GetMatMulPreferredDim(OpParameter *op_parameter, int input_in
   return 0;
 }
 
-int WeightDecoder::GetPreferredDim(OpParameter *op_parameter, int index, const std::vector<int> &dims) {
-  if (op_parameter->type_ == schema::PrimitiveType_MatMul) {
+int WeightDecoder::GetDeConvPreferredDim(const OpParameter *op_parameter, const std::vector<int> &dims) {
+  MS_ASSERT(op_parameter != nullptr);
+  auto parameter = reinterpret_cast<const ConvParameter *>(op_parameter);
+  if (parameter->input_channel_ == parameter->group_ && parameter->output_channel_ == parameter->group_) {
+    // DepthWise-DeConv (CO\CI) KH KW 1
+    return 0;
+  } else {
+    // DeConv:CI KH KW CO
+    return dims.size() - 1;
+  }
+}
+
+int WeightDecoder::GetPreferredDim(const OpParameter *op_parameter, int index, const std::vector<int> &dims) {
+  MS_ASSERT(op_parameter != nullptr);
+  if (op_parameter->type_ == schema::PrimitiveType_MatMulFusion) {
     return GetMatMulPreferredDim(op_parameter, index, dims);
+  } else if (op_parameter->type_ == schema::PrimitiveType_Conv2dTransposeFusion) {
+    return 0;
   }
   // The first index.
   return 0;
+}
+
+bool NeedBitUppackCheck(const SchemaTensorWrapper &src_tensor) {
+  MS_ASSERT(src_tensor.handler() != nullptr);
+  MS_ASSERT(src_tensor.data() != nullptr);
+  if (src_tensor.handler()->enableHuffmanCode()) {
+    return true;
+  }
+  bool need_bit_unpack = src_tensor.handler()->quantParams() != nullptr &&
+                         src_tensor.handler()->quantParams()->size() > 0 &&
+                         src_tensor.handler()->quantParams()->Get(0) != nullptr;
+  if (need_bit_unpack) {
+    auto num_bits = src_tensor.handler()->quantParams()->Get(0)->numBits();
+    need_bit_unpack = ((num_bits >= kBitNum1 && num_bits < kBitNum8) || (num_bits > kBitNum8 && num_bits < kBitNum16));
+  }
+
+  return need_bit_unpack;
+}
+
+int WeightDecoder::DecompressTensor(const SchemaTensorWrapper &src_tensor, Tensor *dst_tensor) {
+  MS_ASSERT(src_tensor.handler() != nullptr);
+  MS_ASSERT(dst_tensor != nullptr);
+  if (src_tensor.handler()->weightQunatCompressType() == schema::WeightQunatCompressType_FSE) {
+    return quant::FSEDecoder::DeCompress(src_tensor, dst_tensor);
+  } else if (src_tensor.handler()->weightQunatCompressType() == schema::WeightQunatCompressType_INDEXING) {
+    return IndexingDecompress(src_tensor, dst_tensor);
+  } else if (src_tensor.handler()->weightQunatCompressType() == schema::WeightQunatCompressType_SPARSE) {
+    return SparseDecompress(src_tensor, dst_tensor);
+  }
+  if (!NeedBitUppackCheck(src_tensor)) {
+    return RET_NO_CHANGE;
+  } else {
+    return WeightDecoder::UnPack(src_tensor, dst_tensor);
+  }
 }
 }  // namespace mindspore::lite

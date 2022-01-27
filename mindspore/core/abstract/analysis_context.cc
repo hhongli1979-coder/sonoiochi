@@ -20,6 +20,7 @@
 
 #include "utils/symbolic.h"
 #include "utils/trace_base.h"
+#include "abstract/abstract_function.h"
 
 namespace mindspore {
 namespace abstract {
@@ -137,7 +138,17 @@ bool AnalysisContext::operator==(const AnalysisContext &other) const {
     return false;
   }
   for (std::size_t i = 0; i < args_spec_list_.size(); i++) {
-    if (!(*args_spec_list_[i] == *other.args_spec_list_[i])) {
+    if (func_graph_->has_flag(GRAPH_FLAG_IS_WHILE_HEADER) &&
+        args_spec_list_[i]->isa<abstract::FuncGraphAbstractClosure>() &&
+        other.args_spec_list_[i]->isa<abstract::FuncGraphAbstractClosure>()) {
+      auto temp_this = args_spec_list_[i]->cast<abstract::FuncGraphAbstractClosurePtr>()->Copy();
+      auto temp_other = other.args_spec_list_[i]->cast<abstract::FuncGraphAbstractClosurePtr>()->Copy();
+      temp_this->set_tracking_id(nullptr);
+      temp_other->set_tracking_id(nullptr);
+      if (!(*temp_this == *temp_other)) {
+        return false;
+      }
+    } else if (!(*args_spec_list_[i] == *other.args_spec_list_[i])) {
       return false;
     }
   }
@@ -149,9 +160,6 @@ bool AnalysisContext::operator==(const AnalysisContext &other) const {
 // for different context, which means the graph is called from different node with different arguments and different
 // free values. In order to decrease the number of cloned graphs, we add this `SpecializeKey` method to control what
 // graph can be reused.
-// The graph called with different SymbolicKey will be reused. The abstract of SymbolicKey parameter will be joined
-// and stored in the intermediate_abstract. The joined SymbolicKey would cause Poly Code in eval, thus the reused
-// graph with SymbolicKey parameter should be inlined in `opt` pipeline before the next renormalize.
 // The graph called with different shape should not be reused, because the combination of `shape` and `Fill` relies
 // on correct shape to specialize a tensor constant.
 AnalysisContextPtr AnalysisContext::SpecializeKey() const {
@@ -159,16 +167,6 @@ AnalysisContextPtr AnalysisContext::SpecializeKey() const {
   (void)std::transform(args_spec_list_.begin(), args_spec_list_.end(), std::back_inserter(args_broad_shp),
                        [](const AbstractBasePtr &arg) -> AbstractBasePtr {
                          MS_EXCEPTION_IF_NULL(arg);
-                         if (arg->isa<AbstractScalar>()) {
-                           auto val = arg->GetValueTrack();
-                           MS_EXCEPTION_IF_NULL(val);
-                           if (val->isa<SymbolicKeyInstance>()) {
-                             auto scalar_spec = dyn_cast<AbstractScalar>(arg);
-                             MS_EXCEPTION_IF_NULL(scalar_spec);
-                             auto ret_spec = scalar_spec->Broaden();
-                             return ret_spec;
-                           }
-                         }
                          if (arg->isa<AbstractRef>()) {
                            MS_LOG(DEBUG) << "refkey broaden";
                            return arg->Broaden();
@@ -196,7 +194,7 @@ std::string AnalysisContext::ToString() const {
   std::ostringstream buffer;
   buffer << "{";
   if (func_graph_ != nullptr) {
-    buffer << "Func Graph: " << func_graph_->ToString();
+    buffer << "FuncGraph: " << func_graph_->ToString();
   }
   buffer << " Args: ";
   int64_t i = 0;

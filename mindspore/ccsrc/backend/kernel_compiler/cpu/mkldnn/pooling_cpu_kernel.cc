@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -17,7 +17,6 @@
 #include <string>
 #include <algorithm>
 #include "utils/ms_utils.h"
-#include "backend/kernel_compiler/cpu/mkldnn/mkl_kernel_engine.h"
 #include "runtime/device/cpu/cpu_device_address.h"
 
 namespace mindspore {
@@ -27,12 +26,12 @@ constexpr size_t kPoolingMaxDim = 5;
 constexpr size_t kPoolingOffsetDim = 2;
 constexpr size_t kPoolingInputsNum = 1;
 constexpr size_t kPoolingOutputsNum = 1;
-void PoolingCPUKernel::InitInputOutputSize(const CNodePtr &kernel_node) {
-  CPUKernel::InitInputOutputSize(kernel_node);
+void PoolingCpuKernelMod::InitInputOutputSize(const CNodePtr &kernel_node) {
+  NativeCpuKernelMod::InitInputOutputSize(kernel_node);
   (void)workspace_size_list_.emplace_back(workspace_size_);
 }
 
-void PoolingCPUKernel::InitKernel(const CNodePtr &kernel_node) {
+void PoolingCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
   kernel_name_ = AnfAlgo::GetCNodeName(kernel_node);
   std::vector<size_t> src_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
@@ -77,24 +76,27 @@ void PoolingCPUKernel::InitKernel(const CNodePtr &kernel_node) {
     (void)padding_l.emplace_back(int_padding_l[i]);
     (void)padding_r.emplace_back(int_padding_r[i]);
   }
-  dnnl::pooling_forward::desc desc =
-    dnnl::pooling_forward::desc(dnnl::prop_kind::forward_training, dnnl::algorithm::pooling_max, src_desc, dst_desc,
-                                strides_dims, kernels_dims, padding_l, padding_r);
+  auto desc =
+    CreateDesc<dnnl::pooling_forward::desc>(dnnl::prop_kind::forward_training, dnnl::algorithm::pooling_max, src_desc,
+                                            dst_desc, strides_dims, kernels_dims, padding_l, padding_r);
   if (kernel_name_ == prim::kPrimAvgPool->name()) {
-    desc = dnnl::pooling_forward::desc(dnnl::prop_kind::forward_training, dnnl::algorithm::pooling_avg, src_desc,
-                                       dst_desc, strides_dims, kernels_dims, padding_l, padding_r);
+    desc =
+      CreateDesc<dnnl::pooling_forward::desc>(dnnl::prop_kind::forward_training, dnnl::algorithm::pooling_avg, src_desc,
+                                              dst_desc, strides_dims, kernels_dims, padding_l, padding_r);
   }
-  auto prim_desc = dnnl::pooling_forward::primitive_desc(desc, MKLKernelEngine::Get().engine());
-  workspace_size_ = prim_desc.workspace_desc().get_size();
-  primitive_ = std::make_shared<dnnl::pooling_forward>(prim_desc);
+
+  auto prim_desc = CreateDesc<dnnl::pooling_forward::primitive_desc>(desc, engine_);
+  auto wksp_desc = GetWorkspaceDesc(prim_desc);
+  workspace_size_ = GetSize(wksp_desc);
+  primitive_ = CreatePrimitive<dnnl::pooling_forward>(prim_desc);
   AddArgument(DNNL_ARG_SRC, src_desc);
   AddArgument(DNNL_ARG_DST, dst_desc);
-  AddArgument(DNNL_ARG_WORKSPACE, prim_desc.workspace_desc());
+  AddArgument(DNNL_ARG_WORKSPACE, wksp_desc);
 }
 
-bool PoolingCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
-                              const std::vector<kernel::AddressPtr> &workspace,
-                              const std::vector<kernel::AddressPtr> &outputs) {
+bool PoolingCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs,
+                                 const std::vector<kernel::AddressPtr> &workspace,
+                                 const std::vector<kernel::AddressPtr> &outputs) {
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kPoolingInputsNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kPoolingOutputsNum, kernel_name_);
   SetArgumentHandle(DNNL_ARG_SRC, inputs[0]->addr);

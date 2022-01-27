@@ -21,6 +21,7 @@
 #include "src/expression/ops.h"
 #include "nnacl/matmul_parameter.h"
 #include "src/expression/import.h"
+#include "inner/model_generated.h"
 
 namespace mindspore {
 namespace lite {
@@ -33,7 +34,7 @@ DenseM::DenseM(DenseConfig &cfg) : Node() {
   set_name(UniqueName("Dense"));
   SetOpParam(op_param);
   expr()->SetSize(2);
-  set_primitive(schema::PrimitiveType_MatMul);
+  set_primitive(schema::PrimitiveType_MatMulFusion);
   auto param = reinterpret_cast<MatMulParameter *>(opParam_.get());
   param->row_ = cfg.out_channels_;
   param->col_ = cfg.in_channels_;
@@ -69,7 +70,7 @@ std::vector<EXPR *> DenseM::Grad(EXPR *yt) {
   auto dxGrad = new DenseM();
   PushOp(dxGrad);
   dxGrad->CloneOpParam<MatMulParameter>(opParam_);
-  dxGrad->set_primitive(schema::PrimitiveType_MatMul);
+  dxGrad->set_primitive(schema::PrimitiveType_MatMulFusion);
   auto dxGradParam = reinterpret_cast<MatMulParameter *>(dxGrad->OpParam());
   dxGradParam->a_transpose_ = (ta && tb);
   dxGradParam->b_transpose_ = (ta || !tb);
@@ -89,7 +90,7 @@ std::vector<EXPR *> DenseM::Grad(EXPR *yt) {
   auto dwGrad = new DenseM();
   PushOp(dwGrad);
   dwGrad->CloneOpParam<MatMulParameter>(opParam_);
-  dwGrad->set_primitive(schema::PrimitiveType_MatMul);
+  dwGrad->set_primitive(schema::PrimitiveType_MatMulFusion);
   auto dwGradParam = reinterpret_cast<MatMulParameter *>(dwGrad->OpParam());
   dwGradParam->a_transpose_ = (!ta || tb);
   dwGradParam->b_transpose_ = ta && tb;
@@ -105,7 +106,7 @@ std::vector<EXPR *> DenseM::Grad(EXPR *yt) {
 }
 int DenseM::UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) {
   auto dense_param = reinterpret_cast<const MatMulParameter *>(OpParam());
-  auto prim = new schema::MatMulT;
+  auto prim = new schema::MatMulFusionT;
   prim->transpose_a = dense_param->a_transpose_;
   prim->transpose_b = dense_param->b_transpose_;
   cnode->primitive->value.value = prim;
@@ -116,7 +117,7 @@ void DenseM::SetLearn() {
   AddLearn(input(1)->node());
 }
 
-static ImportReg reg(schema::PrimitiveType_MatMul,ReturnNode<DenseM>);
+static ImportReg reg(schema::PrimitiveType_MatMulFusion,ReturnNode<DenseM>);
 
 namespace NN {
  Node *Dense(int in, int out, bool has_bias) {

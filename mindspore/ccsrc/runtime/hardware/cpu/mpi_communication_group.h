@@ -20,24 +20,31 @@
 #include <mpi.h>
 #include <string>
 #include <vector>
-#include "runtime/hardware/communication_group.h"
+#include <memory>
+#include "runtime/hardware/collective/communication_group.h"
+#include "utils/dlopen_macro.h"
 
 namespace mindspore {
 namespace device {
 namespace cpu {
 class MPICommunicationGroup : public CommunicationGroup {
  public:
-  explicit MPICommunicationGroup(uint32_t size, const std::string name, const std::vector<uint32_t> &group_ranks)
-      : CommunicationGroup(size, name, group_ranks) {}
+  explicit MPICommunicationGroup(const std::string &name, const std::vector<uint32_t> &group_ranks,
+                                 uint32_t global_rank);
 
-  ~MPICommunicationGroup() = default;
+  ~MPICommunicationGroup() override = default;
 
-  void Initialize() override;
-  void Finalize() override;
+  bool Initialize(void *root_info) override { return true; }
+  bool Finalize() override;
+
+  // The OpenMPI groups should be created from the world group.
+  bool Initialize(const MPI_Group &world_group);
 
  private:
-  MPI_Group mpi_group_;
+  MPI_Group group_;
+  MPI_Comm group_communicator_;
 };
+using MPICommunicationGroupPtr = std::shared_ptr<MPICommunicationGroup>;
 }  // namespace cpu
 }  // namespace device
 }  // namespace mindspore

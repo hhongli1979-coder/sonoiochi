@@ -1,6 +1,6 @@
 
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -47,7 +47,8 @@ class ParallelInfo {
 
   size_t GetSize() const {
     if (nodes_.size() != dims_.size()) {
-      MS_LOG(EXCEPTION) << "Internal error in parallel info!";
+      MS_LOG(EXCEPTION) << "Internal error in parallel info! nodes' size is different from dims' size: "
+                        << nodes_.size() << " vs " << dims_.size();
     }
     return nodes_.size();
   }
@@ -120,6 +121,7 @@ class ParallelOpFusion : public opt::Pass {
   ParallelCostModelPtr cost_model_ptr_;
   std::set<AnfNodePtr> virtual_noout_nodes_;
   std::set<AnfNodePtr> ignore_noin_nodes_;
+  unsigned int parallel_level_{0};
 };
 using ParallelOpFusionPtr = std::shared_ptr<ParallelOpFusion>;
 }  // namespace mindspore::graphkernel

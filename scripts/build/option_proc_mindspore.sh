@@ -18,7 +18,7 @@ set -e
 
 build_option_proc_b()
 {
-  if [[ "X$OPTARG" != "Xge" && "X$OPTARG" != "Xcpu" ]]; then
+  if [ "X$OPTARG" != "Xcpu" ]; then
     echo "Invalid value ${OPTARG} for option -b"
     usage
     exit 1
@@ -33,16 +33,6 @@ build_option_proc_l()
 {
   check_on_off $OPTARG l
   export ENABLE_PYTHON="$OPTARG"
-}
-
-build_option_proc_m()
-{
-  if [[ "X$OPTARG" != "Xinfer" && "X$OPTARG" != "Xtrain" ]]; then
-    echo "Invalid value ${OPTARG} for option -m"
-    usage
-    exit 1
-  fi
-  export TRAIN_MODE=$(echo "$OPTARG" | tr '[a-z]' '[A-Z]')  
 }
 
 build_option_proc_s()
@@ -71,6 +61,12 @@ build_option_proc_upper_s()
   check_on_off $OPTARG S
   export ENABLE_GITEE="$OPTARG"
   echo "enable download from gitee"  
+}
+
+build_option_proc_upper_f()
+{
+  check_on_off $OPTARG F
+  export ENABLE_FAST_HASH_TABLE="$OPTARG"
 }
 
 build_option_proc_z()

@@ -33,12 +33,15 @@ bool CollectiveOpsImpl::RingAllReduce(const void *sendbuff, void *recvbuff, size
   MS_ERROR_IF_NULL_W_RET_VAL(sendbuff, false);
   MS_ERROR_IF_NULL_W_RET_VAL(recvbuff, false);
 
-  size_t src_size = count * sizeof(T);
-  size_t dst_size = count * sizeof(T);
-  int ret = memcpy_s(recvbuff, dst_size, sendbuff, src_size);
-  if (ret != 0) {
-    MS_LOG(ERROR) << "memcpy_s error, errorno(" << ret << ")";
-    return false;
+  int ret;
+  if (recvbuff != sendbuff) {
+    size_t src_size = count * sizeof(T);
+    size_t dst_size = count * sizeof(T);
+    ret = memcpy_s(recvbuff, dst_size, sendbuff, src_size);
+    if (ret != 0) {
+      MS_LOG(ERROR) << "memcpy_s error, errorno(" << ret << ")";
+      return false;
+    }
   }
 
   uint32_t rank_size = server_num_;
@@ -67,35 +70,35 @@ bool CollectiveOpsImpl::RingAllReduce(const void *sendbuff, void *recvbuff, size
 
   // Ring ReduceScatter.
   MS_LOG(DEBUG) << "Start Ring ReduceScatter.";
-  std::unique_ptr<T[]> tmp_recv_chunk = std::make_unique<T[]>(chunk_sizes[0]);
-  MS_EXCEPTION_IF_NULL(tmp_recv_chunk);
   for (size_t i = 0; i < rank_size - 1; i++) {
     // Step 1: Async send data to next rank.
     size_t send_chunk_index = (rank_id_ - i + rank_size) % rank_size;
     T *send_chunk = output_buff + chunk_offset[send_chunk_index];
+    auto send_chunk_count = chunk_sizes[send_chunk_index];
     auto send_req_id = server_node_->CollectiveSendAsync(ps::core::NodeRole::SERVER, send_to_rank, send_chunk,
-                                                         chunk_sizes[send_chunk_index] * sizeof(T));
+                                                         send_chunk_count * sizeof(T));
     // Step 2: Async receive data to next rank and wait until it's done.
     size_t recv_chunk_index = (rank_id_ - i - 1 + rank_size) % rank_size;
     T *recv_chunk = output_buff + chunk_offset[recv_chunk_index];
+    auto recv_chunk_count = chunk_sizes[recv_chunk_index];
     MS_LOG(DEBUG) << "Ring ReduceScatter send_to_rank:" << send_to_rank << ", recv_from_rank:" << recv_from_rank
-                  << ", send count:" << chunk_sizes[send_chunk_index]
-                  << ", recv count:" << chunk_sizes[recv_chunk_index] << ", iteration:" << i;
+                  << ", send count:" << send_chunk_count << ", recv count:" << recv_chunk_count << ", iteration:" << i;
 
-    std::shared_ptr<std::vector<unsigned char>> recv_str;
+    std::shared_ptr<std::vector<uint8_t>> recv_str;
     auto recv_req_id = server_node_->CollectiveReceiveAsync(ps::core::NodeRole::SERVER, recv_from_rank, &recv_str);
     if (!server_node_->CollectiveWait(recv_req_id, kCollectiveCommTimeout)) {
       MS_LOG(ERROR) << "CollectiveWait " << recv_req_id << " failed.";
       return false;
     }
-    ret = memcpy_s(tmp_recv_chunk.get(), chunk_sizes[recv_chunk_index] * sizeof(T), recv_str->data(), recv_str->size());
-    if (ret != 0) {
-      MS_LOG(ERROR) << "memcpy_s error, errorno(" << ret << ")";
+    if (recv_chunk_count * sizeof(T) != recv_str->size()) {
+      MS_LOG(ERROR) << "Expect receive chunk size " << recv_chunk_count * sizeof(T) << " from rank " << recv_from_rank
+                    << " != real receive chunk size " << recv_str->size() << ", current rank: " << rank_id_
+                    << ", total data size " << count * sizeof(T);
       return false;
     }
-
+    auto tmp_recv_chunk = reinterpret_cast<T *>(recv_str->data());
     // Step 3: Reduce the data so we can overlap the time cost of send.
-    for (size_t j = 0; j < chunk_sizes[recv_chunk_index]; j++) {
+    for (size_t j = 0; j < recv_chunk_count; j++) {
       recv_chunk[j] += tmp_recv_chunk[j];
     }
     // Step 4: Wait until send is done.
@@ -159,30 +162,30 @@ bool CollectiveOpsImpl::ReduceBroadcastAllReduce(const void *sendbuff, void *rec
   // Reduce data to rank 0 process.
   MS_LOG(DEBUG) << "Start Reduce to rank 0 process.";
   if (rank_id_ == 0) {
-    std::unique_ptr<T[]> tmp_recv_buff = std::make_unique<T[]>(count);
-    MS_EXCEPTION_IF_NULL(tmp_recv_buff);
     for (uint32_t i = 1; i < rank_size; i++) {
       std::shared_ptr<std::vector<unsigned char>> recv_str;
       MS_LOG(DEBUG) << "Reduce rank 0 receive from rank " << i;
-      auto recv_req_id = server_node_->CollectiveReceiveAsync(ps::core::NodeRole::SERVER, i, &recv_str);
-      if (!server_node_->CollectiveWait(recv_req_id, kCollectiveCommTimeout)) {
-        MS_LOG(ERROR) << "CollectiveWait " << recv_req_id << " failed.";
+      auto recv_req_id1 = server_node_->CollectiveReceiveAsync(ps::core::NodeRole::SERVER, i, &recv_str);
+      if (!server_node_->CollectiveWait(recv_req_id1, kCollectiveCommTimeout)) {
+        MS_LOG(ERROR) << "CollectiveWait " << recv_req_id1 << " failed.";
         return false;
       }
-      ret = memcpy_s(tmp_recv_buff.get(), count * sizeof(T), recv_str->data(), recv_str->size());
-      if (ret != 0) {
-        MS_LOG(ERROR) << "memcpy_s error, errorno(" << ret << ")";
+      if (count * sizeof(T) != recv_str->size()) {
+        MS_LOG(ERROR) << "Expect receive chunk size " << count * sizeof(T) << " from rank " << i
+                      << " != real receive chunk size " << recv_str->size() << ", current rank: " << rank_id_
+                      << ", total data size " << count * sizeof(T);
         return false;
       }
+      auto tmp_recv_chunk = reinterpret_cast<T *>(recv_str->data());
       for (size_t j = 0; j < count; j++) {
-        output_buff[j] += tmp_recv_buff[j];
+        output_buff[j] += tmp_recv_chunk[j];
       }
     }
   } else {
     MS_LOG(DEBUG) << "Reduce send data to rank 0 process.";
-    auto send_req_id = server_node_->CollectiveSendAsync(ps::core::NodeRole::SERVER, 0, sendbuff, count * sizeof(T));
-    if (!server_node_->Wait(send_req_id, kCollectiveCommTimeout)) {
-      MS_LOG(ERROR) << "CollectiveWait " << send_req_id << " failed.";
+    auto send_req_id1 = server_node_->CollectiveSendAsync(ps::core::NodeRole::SERVER, 0, sendbuff, count * sizeof(T));
+    if (!server_node_->Wait(send_req_id1, kCollectiveCommTimeout)) {
+      MS_LOG(ERROR) << "CollectiveWait " << send_req_id1 << " failed.";
       return false;
     }
   }
@@ -193,19 +196,19 @@ bool CollectiveOpsImpl::ReduceBroadcastAllReduce(const void *sendbuff, void *rec
   if (rank_id_ == 0) {
     for (uint32_t i = 1; i < rank_size; i++) {
       MS_LOG(DEBUG) << "Broadcast data to process " << i;
-      auto send_req_id =
+      auto send_req_id2 =
         server_node_->CollectiveSendAsync(ps::core::NodeRole::SERVER, i, output_buff, count * sizeof(T));
-      if (!server_node_->Wait(send_req_id, kCollectiveCommTimeout)) {
-        MS_LOG(ERROR) << "CollectiveWait " << send_req_id << " failed.";
+      if (!server_node_->Wait(send_req_id2, kCollectiveCommTimeout)) {
+        MS_LOG(ERROR) << "CollectiveWait " << send_req_id2 << " failed.";
         return false;
       }
     }
   } else {
     MS_LOG(DEBUG) << "Broadcast receive from rank 0.";
     std::shared_ptr<std::vector<unsigned char>> recv_str;
-    auto recv_req_id = server_node_->CollectiveReceiveAsync(ps::core::NodeRole::SERVER, 0, &recv_str);
-    if (!server_node_->CollectiveWait(recv_req_id, kCollectiveCommTimeout)) {
-      MS_LOG(ERROR) << "CollectiveWait " << recv_req_id << " failed.";
+    auto recv_req_id2 = server_node_->CollectiveReceiveAsync(ps::core::NodeRole::SERVER, 0, &recv_str);
+    if (!server_node_->CollectiveWait(recv_req_id2, kCollectiveCommTimeout)) {
+      MS_LOG(ERROR) << "CollectiveWait " << recv_req_id2 << " failed.";
       return false;
     }
     ret = memcpy_s(output_buff, count * sizeof(T), recv_str->data(), recv_str->size());
@@ -219,7 +222,7 @@ bool CollectiveOpsImpl::ReduceBroadcastAllReduce(const void *sendbuff, void *rec
 }
 
 template <typename T>
-bool CollectiveOpsImpl::RingAllGather(const void *sendbuff, void *recvbuff, size_t send_count) {
+bool CollectiveOpsImpl::RingAllGather(const void *sendbuff, void *const recvbuff, size_t send_count) {
   MS_ERROR_IF_NULL_W_RET_VAL(node_, false);
   MS_ERROR_IF_NULL_W_RET_VAL(sendbuff, false);
   MS_ERROR_IF_NULL_W_RET_VAL(recvbuff, false);
@@ -230,8 +233,8 @@ bool CollectiveOpsImpl::RingAllGather(const void *sendbuff, void *recvbuff, size
   // Store offsets to get every data chunk's address.
   std::vector<size_t> chunk_offset;
   for (size_t i = 0; i < rank_size_; i++) {
-    size_t ofs =
-      std::accumulate(chunk_sizes.begin(), chunk_sizes.begin() + i, static_cast<size_t>(0), std::plus<size_t>());
+    size_t ofs = std::accumulate(chunk_sizes.begin(), chunk_sizes.begin() + SizeToLong(i), static_cast<size_t>(0),
+                                 std::plus<size_t>());
     chunk_offset.push_back(ofs);
   }
 
@@ -251,7 +254,6 @@ bool CollectiveOpsImpl::RingAllGather(const void *sendbuff, void *recvbuff, size
   }
 
   // Ring AllGather.
-  MS_LOG(DEBUG) << "Start Ring AllGather.";
   for (size_t i = 0; i < rank_size_ - 1; i++) {
     size_t send_chunk_index = (rank_id_ - i + rank_size_) % rank_size_;
     T *send_chunk = output_buff + chunk_offset[send_chunk_index];
@@ -295,7 +297,7 @@ bool CollectiveOpsImpl::Broadcast(const void *sendbuff, void *recvbuff, size_t c
     MS_LOG(ERROR) << "The group is empty.";
     return false;
   }
-  uint32_t group_rank_size = group_info.group_ranks.size();
+  uint32_t group_rank_size = SizeToUint(group_info.group_ranks.size());
   uint32_t global_root_rank = group_to_global_ranks[root];
 
   // Broadcast data to processes which are not the root.
@@ -340,6 +342,10 @@ bool CollectiveOpsImpl::AllReduce(const void *sendbuff, void *recvbuff, size_t c
     MS_LOG(ERROR) << "Rank size should not be 0.";
     return false;
   }
+  if (rank_size_ == 1) {
+    MS_LOG(WARNING) << "Rank size is 1. Do nothing.";
+    return true;
+  }
 
   if (count >= rank_size) {
     return RingAllReduce<T>(sendbuff, recvbuff, count);
@@ -349,7 +355,7 @@ bool CollectiveOpsImpl::AllReduce(const void *sendbuff, void *recvbuff, size_t c
 }
 
 template <typename T>
-bool CollectiveOpsImpl::AllGather(const void *sendbuff, void *recvbuff, size_t send_count,
+bool CollectiveOpsImpl::AllGather(const void *sendbuff, void *const recvbuff, size_t send_count,
                                   const std::shared_ptr<ps::core::AbstractNode> &node) {
   std::unique_lock<std::mutex> lock(mtx_);
   MS_ERROR_IF_NULL_W_RET_VAL(node, false);
@@ -375,12 +381,16 @@ bool CollectiveOpsImpl::AllGather(const void *sendbuff, void *recvbuff, size_t s
     MS_LOG(ERROR) << "Rank size should not be 0.";
     return false;
   }
+  if (rank_size_ == 1) {
+    MS_LOG(WARNING) << "Rank size is 1. Do nothing.";
+    return true;
+  }
 
   return RingAllGather<T>(sendbuff, recvbuff, send_count);
 }
 
 template <typename T>
-bool CollectiveOpsImpl::Broadcast(const void *sendbuff, void *recvbuff, size_t count, uint32_t root,
+bool CollectiveOpsImpl::Broadcast(const void *sendbuff, void *const recvbuff, size_t count, uint32_t root,
                                   const std::shared_ptr<ps::core::AbstractNode> &node,
                                   const CommunicationGroupInfo &group_info) {
   std::unique_lock<std::mutex> lock(mtx_);
@@ -397,6 +407,11 @@ bool CollectiveOpsImpl::Broadcast(const void *sendbuff, void *recvbuff, size_t c
     MS_LOG(ERROR) << "Rank size should not be 0.";
     return false;
   }
+  if (rank_size_ == 1) {
+    MS_LOG(WARNING) << "Rank size is 1. Do nothing.";
+    return true;
+  }
+
   return Broadcast<T>(sendbuff, recvbuff, count, root, group_info);
 }
 
@@ -408,7 +423,7 @@ bool CollectiveOpsImpl::ReInitForScaling() {
 
   MS_LOG(INFO) << "Cluster scaling out completed. Reinitialize ring for collective communication.";
   rank_id_ = server_node_->rank_id();
-  server_num_ = IntToUint(server_node_->server_num());
+  server_num_ = server_node_->server_num();
   MS_LOG(INFO) << "After scheduler scaling out, this server's rank is " << rank_id_ << ", server number is "
                << server_num_;
   return true;
@@ -428,24 +443,24 @@ template bool CollectiveOpsImpl::AllReduce<int>(const void *sendbuff, void *recv
 
 template bool CollectiveOpsImpl::AllGather<float>(const void *sendbuff, void *recvbuff, size_t send_count,
                                                   const std::shared_ptr<ps::core::AbstractNode> &node);
-template bool CollectiveOpsImpl::AllGather<size_t>(const void *sendbuff, void *recvbuff, size_t send_count,
-                                                   const std::shared_ptr<ps::core::AbstractNode> &node);
+template bool CollectiveOpsImpl::AllGather<uint64_t>(const void *sendbuff, void *recvbuff, size_t send_count,
+                                                     const std::shared_ptr<ps::core::AbstractNode> &node);
 template bool CollectiveOpsImpl::AllGather<int>(const void *sendbuff, void *recvbuff, size_t send_count,
                                                 const std::shared_ptr<ps::core::AbstractNode> &node);
 template bool CollectiveOpsImpl::AllGather<char>(const void *sendbuff, void *recvbuff, size_t send_count,
                                                  const std::shared_ptr<ps::core::AbstractNode> &node);
 
 template bool CollectiveOpsImpl::RingAllGather<float>(const void *sendbuff, void *recvbuff, size_t send_count);
-template bool CollectiveOpsImpl::RingAllGather<size_t>(const void *sendbuff, void *recvbuff, size_t send_count);
+template bool CollectiveOpsImpl::RingAllGather<uint64_t>(const void *sendbuff, void *recvbuff, size_t send_count);
 template bool CollectiveOpsImpl::RingAllGather<int>(const void *sendbuff, void *recvbuff, size_t send_count);
 template bool CollectiveOpsImpl::RingAllGather<char>(const void *sendbuff, void *recvbuff, size_t send_count);
 
 template bool CollectiveOpsImpl::Broadcast<float>(const void *sendbuff, void *recvbuff, size_t count, uint32_t root,
                                                   const std::shared_ptr<ps::core::AbstractNode> &node,
                                                   const CommunicationGroupInfo &group_info);
-template bool CollectiveOpsImpl::Broadcast<size_t>(const void *sendbuff, void *recvbuff, size_t count, uint32_t root,
-                                                   const std::shared_ptr<ps::core::AbstractNode> &node,
-                                                   const CommunicationGroupInfo &group_info);
+template bool CollectiveOpsImpl::Broadcast<uint64_t>(const void *sendbuff, void *recvbuff, size_t count, uint32_t root,
+                                                     const std::shared_ptr<ps::core::AbstractNode> &node,
+                                                     const CommunicationGroupInfo &group_info);
 template bool CollectiveOpsImpl::Broadcast<int>(const void *sendbuff, void *recvbuff, size_t count, uint32_t root,
                                                 const std::shared_ptr<ps::core::AbstractNode> &node,
                                                 const CommunicationGroupInfo &group_info);
@@ -455,8 +470,8 @@ template bool CollectiveOpsImpl::Broadcast<char>(const void *sendbuff, void *rec
 
 template bool CollectiveOpsImpl::Broadcast<float>(const void *sendbuff, void *recvbuff, size_t count, uint32_t root,
                                                   const CommunicationGroupInfo &group_info);
-template bool CollectiveOpsImpl::Broadcast<size_t>(const void *sendbuff, void *recvbuff, size_t count, uint32_t root,
-                                                   const CommunicationGroupInfo &group_info);
+template bool CollectiveOpsImpl::Broadcast<uint64_t>(const void *sendbuff, void *recvbuff, size_t count, uint32_t root,
+                                                     const CommunicationGroupInfo &group_info);
 template bool CollectiveOpsImpl::Broadcast<int>(const void *sendbuff, void *recvbuff, size_t count, uint32_t root,
                                                 const CommunicationGroupInfo &group_info);
 template bool CollectiveOpsImpl::Broadcast<char>(const void *sendbuff, void *recvbuff, size_t count, uint32_t root,

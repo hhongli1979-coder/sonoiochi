@@ -45,7 +45,7 @@ class MS_API Model {
   Model(const Model &) = delete;
   void operator=(const Model &) = delete;
 
-  /// \brief Builds a model so that it can run on a device.
+  /// \brief Builds a model
   ///
   /// \param[in] graph GraphCell is a derivative of Cell. Cell is not available currently. GraphCell can be constructed
   /// from Graph, for example, model.Build(GraphCell(graph), context).
@@ -56,6 +56,17 @@ class MS_API Model {
   Status Build(GraphCell graph, const std::shared_ptr<Context> &model_context = nullptr,
                const std::shared_ptr<TrainCfg> &train_cfg = nullptr);
 
+  /// \brief Builds a Transfer Learning model where the backbone weights are fixed and the head weights are trainable
+  ///
+  /// \param[in] backbone The static, non-learnable part of the graph
+  /// \param[in] head The trainable part of the graph
+  /// \param[in] context A context used to store options during execution
+  /// \param[in] cfg A config used by training
+  ///
+  /// \return Status
+  Status BuildTransferLearning(GraphCell backbone, GraphCell head, const std::shared_ptr<Context> &context,
+                               const std::shared_ptr<TrainCfg> &train_cfg = nullptr);
+
   /// \brief Resizes the shapes of inputs.
   ///
   /// \param[in] inputs A vector that includes all input tensors in order.
@@ -63,6 +74,14 @@ class MS_API Model {
   ///
   /// \return Status.
   Status Resize(const std::vector<MSTensor> &inputs, const std::vector<std::vector<int64_t>> &dims);
+
+  /// \brief Change the size and or content of weight tensors
+  ///
+  /// \param[in] new_weights a vector of tensors with new shapes and data to use in the model
+  ///            If data pointer is null, the data of the original tensors will be copied to the new ones
+  ///
+  /// \return Status.
+  Status UpdateWeights(const std::vector<MSTensor> &new_weights);
 
   /// \brief Inference model.
   ///
@@ -75,6 +94,14 @@ class MS_API Model {
   Status Predict(const std::vector<MSTensor> &inputs, std::vector<MSTensor> *outputs,
                  const MSKernelCallBack &before = nullptr, const MSKernelCallBack &after = nullptr);
 
+  /// \brief Train model by step.
+  ///
+  /// \param[in] before CallBack before predict.
+  /// \param[in] after CallBack after predict.
+  ///
+  /// \return Status.
+  Status RunStep(const MSKernelCallBack &before = nullptr, const MSKernelCallBack &after = nullptr);
+
   /// \brief Inference model with preprocess in model.
   ///
   /// \param[in] inputs A vector where model inputs are arranged in sequence.
@@ -84,7 +111,7 @@ class MS_API Model {
   /// \param[in] after CallBack after predict.
   ///
   /// \return Status.
-  Status PredictWithPreprocess(const std::vector<MSTensor> &inputs, std::vector<MSTensor> *outputs,
+  Status PredictWithPreprocess(const std::vector<std::vector<MSTensor>> &inputs, std::vector<MSTensor> *outputs,
                                const MSKernelCallBack &before = nullptr, const MSKernelCallBack &after = nullptr);
 
   /// \brief Apply data preprocess if it exits in model.
@@ -93,7 +120,7 @@ class MS_API Model {
   /// \param[out] outputs Which is a pointer to a vector. The model outputs are filled in the container in sequence.
   ///
   /// \return Status.
-  Status Preprocess(const std::vector<MSTensor> &inputs, std::vector<MSTensor> *outputs);
+  Status Preprocess(const std::vector<std::vector<MSTensor>> &inputs, std::vector<MSTensor> *outputs);
 
   /// \brief Check if data preprocess exists in model.
   /// \return true if data preprocess exists.
@@ -105,6 +132,14 @@ class MS_API Model {
   ///
   /// \return Status.
   inline Status LoadConfig(const std::string &config_path);
+
+  /// \brief Update config.
+  ///
+  /// \param[in] section define the config section.
+  /// \param[in] config define the config will be updated.
+  ///
+  /// \return Status.
+  inline Status UpdateConfig(const std::string &section, const std::pair<std::string, std::string> &config);
 
   /// \brief Obtains all input tensors of the model.
   ///
@@ -127,7 +162,18 @@ class MS_API Model {
   /// \return Status of operation
   Status ApplyGradients(const std::vector<MSTensor> &gradients);
 
-  /// \brief Obtains optimizer params tensors of the model.
+  /// \brief Obtains all weights tensors of the model.
+  ///
+  /// \return The vector that includes all gradient tensors.
+  std::vector<MSTensor> GetFeatureMaps() const;
+
+  /// \brief update weights tensors of the model.
+  ///
+  /// \param[in] inputs A vector new weights.
+  /// \return Status of operation
+  Status UpdateFeatureMaps(const std::vector<MSTensor> &new_weights);
+
+    /// \brief Obtains optimizer params tensors of the model.
   ///
   /// \return The vector that includes all params tensors.
   std::vector<MSTensor> GetOptimizerParams() const;
@@ -137,6 +183,25 @@ class MS_API Model {
   /// \param[in] inputs A vector new optimizer params.
   /// \return Status of operation
   Status SetOptimizerParams(const std::vector<MSTensor> &params);
+
+  /// \brief Setup training with virtual batches
+  ///
+  /// \param[in] virtual_batch_multiplier - virtual batch multiplier, use any number < 1 to disable
+  /// \param[in] lr - learning rate to use for virtual batch, -1 for internal configuration
+  /// \param[in] momentum - batch norm momentum to use for virtual batch, -1 for internal configuration
+  /// \return Status of operation
+  Status SetupVirtualBatch(int virtual_batch_multiplier, float lr = -1.0f, float momentum = -1.0f);
+
+  /// \brief Sets the Learning Rate of the training
+  ///
+  /// \param[in] learning_rate to set
+  /// \return Status of operation
+  Status SetLearningRate(float learning_rate);
+
+  /// \brief Gets the Learning Rate of the optimizer
+  ///
+  /// \return learning rate. 0.0 if no optimizer was found
+  float GetLearningRate();
 
   Status InitMetrics(std::vector<Metrics *> metrics);
   std::vector<Metrics *> GetMetrics();
@@ -165,9 +230,19 @@ class MS_API Model {
   /// \return The vector of output MSTensor.
   inline std::vector<MSTensor> GetOutputsByNodeName(const std::string &node_name);
 
+  /// \brief Bind GLTexture2D object to cl Memory.
+  ///
+  /// \param[in] inputGlTexture The input GLTexture id for Model.
+  /// \param[in] outputGLTexture The output GLTexture id for Model.
+  ///
+  /// \return Status of operation.
+
+  Status BindGLTexture2DMemory(const std::map<std::string, unsigned int> &inputGLTexture,
+                               std::map<std::string, unsigned int> *outputGLTexture);
+
   /// \brief Inference model.
   ///
-  /// \param[in] device_type Device type，options are kGPU, kAscend910, etc.
+  /// \param[in] device_type Device type，options are kGPU, kAscend etc.
   /// \param[in] model_type The type of model file, options are ModelType::kMindIR, ModelType::kOM.
   ///
   /// \return Is supported or not.
@@ -215,6 +290,7 @@ class MS_API Model {
   MSTensor GetOutputByTensorName(const std::vector<char> &tensor_name);
   std::vector<MSTensor> GetOutputsByNodeName(const std::vector<char> &node_name);
   Status LoadConfig(const std::vector<char> &config_path);
+  Status UpdateConfig(const std::vector<char> &section, const std::pair<std::vector<char>, std::vector<char>> &config);
   Status Build(const void *model_data, size_t data_size, ModelType model_type,
                const std::shared_ptr<Context> &model_context, const Key &dec_key, const std::vector<char> &dec_mode);
   Status Build(const std::vector<char> &model_path, ModelType model_type, const std::shared_ptr<Context> &model_context,
@@ -237,8 +313,12 @@ std::vector<MSTensor> Model::GetOutputsByNodeName(const std::string &node_name) 
   return GetOutputsByNodeName(StringToChar(node_name));
 }
 
-Status Model::LoadConfig(const std::string &config_path) {
-  return LoadConfig(StringToChar(config_path));
+Status Model::LoadConfig(const std::string &config_path) { return LoadConfig(StringToChar(config_path)); }
+
+Status Model::UpdateConfig(const std::string &section, const std::pair<std::string, std::string> &config) {
+  std::pair<std::vector<char>, std::vector<char>> config_pair = {StringToChar(config.first),
+                                                                 StringToChar(config.second)};
+  return UpdateConfig(StringToChar(section), config_pair);
 }
 
 Status Model::Build(const void *model_data, size_t data_size, ModelType model_type,

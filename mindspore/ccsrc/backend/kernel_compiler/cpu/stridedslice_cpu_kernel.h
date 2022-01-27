@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -25,10 +25,10 @@
 
 namespace mindspore {
 namespace kernel {
-class StridedSliceCPUKernel : public CPUKernel {
+class StridedSliceCpuKernelMod : public NativeCpuKernelMod {
  public:
-  StridedSliceCPUKernel() = default;
-  ~StridedSliceCPUKernel() override = default;
+  StridedSliceCpuKernelMod() = default;
+  ~StridedSliceCpuKernelMod() override = default;
 
   void InitKernel(const CNodePtr &kernel_node) override;
 
@@ -37,13 +37,14 @@ class StridedSliceCPUKernel : public CPUKernel {
 
  private:
   enum ParallelStrategy { kOnSplitAxis, kOnOuter };
-  void InitSliceParam(const std::vector<int64_t> &begin, const std::vector<int64_t> &end,
-                      const std::vector<int64_t> &stride);
+  void InitSliceParam(const CNodePtr &kernel_node, std::vector<int64_t> *begin, std::vector<int64_t> *end,
+                      std::vector<int64_t> *stride);
   bool MatchParallelPattern();
   void InitParallelParam();
   void ParallelRun(const uint8_t *input_addr, uint8_t *output_addr, int thread_num);
   int RunTaskOnOuter(const uint8_t *input_addr, uint8_t *output_addr, int start_pos);
   int RunTaskOnSplitAxis(const uint8_t *input_addr, uint8_t *output_addr, int start_pos);
+  void ParseMasks(const CNodePtr &kernel_node);
 
   TypeId dtype_;
   int data_size_{4};
@@ -59,13 +60,13 @@ class StridedSliceCPUKernel : public CPUKernel {
 };
 
 MS_REG_CPU_KERNEL(StridedSlice, KernelAttr().AddInputAttr(kNumberTypeBool).AddOutputAttr(kNumberTypeBool),
-                  StridedSliceCPUKernel);
+                  StridedSliceCpuKernelMod);
 MS_REG_CPU_KERNEL(StridedSlice, KernelAttr().AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32),
-                  StridedSliceCPUKernel);
+                  StridedSliceCpuKernelMod);
 MS_REG_CPU_KERNEL(StridedSlice, KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
-                  StridedSliceCPUKernel);
+                  StridedSliceCpuKernelMod);
 MS_REG_CPU_KERNEL(StridedSlice, KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64),
-                  StridedSliceCPUKernel);
+                  StridedSliceCpuKernelMod);
 
 MS_REG_CPU_KERNEL(StridedSlice,
                   KernelAttr()
@@ -74,7 +75,7 @@ MS_REG_CPU_KERNEL(StridedSlice,
                     .AddInputAttr(kNumberTypeInt64)
                     .AddInputAttr(kNumberTypeInt64)
                     .AddOutputAttr(kNumberTypeBool),
-                  StridedSliceCPUKernel);
+                  StridedSliceCpuKernelMod);
 MS_REG_CPU_KERNEL(StridedSlice,
                   KernelAttr()
                     .AddInputAttr(kNumberTypeInt32)
@@ -82,7 +83,7 @@ MS_REG_CPU_KERNEL(StridedSlice,
                     .AddInputAttr(kNumberTypeInt64)
                     .AddInputAttr(kNumberTypeInt64)
                     .AddOutputAttr(kNumberTypeInt32),
-                  StridedSliceCPUKernel);
+                  StridedSliceCpuKernelMod);
 MS_REG_CPU_KERNEL(StridedSlice,
                   KernelAttr()
                     .AddInputAttr(kNumberTypeFloat32)
@@ -90,7 +91,7 @@ MS_REG_CPU_KERNEL(StridedSlice,
                     .AddInputAttr(kNumberTypeInt64)
                     .AddInputAttr(kNumberTypeInt64)
                     .AddOutputAttr(kNumberTypeFloat32),
-                  StridedSliceCPUKernel);
+                  StridedSliceCpuKernelMod);
 MS_REG_CPU_KERNEL(StridedSlice,
                   KernelAttr()
                     .AddInputAttr(kNumberTypeFloat64)
@@ -98,7 +99,7 @@ MS_REG_CPU_KERNEL(StridedSlice,
                     .AddInputAttr(kNumberTypeInt64)
                     .AddInputAttr(kNumberTypeInt64)
                     .AddOutputAttr(kNumberTypeFloat64),
-                  StridedSliceCPUKernel);
+                  StridedSliceCpuKernelMod);
 }  // namespace kernel
 }  // namespace mindspore
 

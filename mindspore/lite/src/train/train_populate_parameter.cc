@@ -17,25 +17,26 @@
 #include <algorithm>
 #include "src/ops/populate/populate_register.h"
 #include "src/ops/populate/default_populate.h"
-#include "src/ops/populate/strided_slice_populate.h"
+#include "nnacl/strided_slice_parameter.h"
 #include "nnacl/arithmetic.h"
 #include "nnacl/conv_parameter.h"
 #include "nnacl/lstm_parameter.h"
 #include "nnacl/pooling_parameter.h"
 #include "nnacl/power_parameter.h"
-#include "nnacl/fp32/activation_fp32.h"
-#include "nnacl/fp32_grad/softmax_grad.h"
+#include "nnacl/activation_parameter.h"
+#include "nnacl/fp32_grad/softmax_crossentropy_parameter.h"
 #include "nnacl/fp32_grad/optimizer.h"
-#include "nnacl/fp32_grad/batch_norm.h"
+#include "nnacl/fp32_grad/batch_norm_parameter.h"
 #include "nnacl/fp32_grad/dropout_parameter.h"
 #include "nnacl/fp32_grad/smooth_l1_loss.h"
-#include "nnacl/fp32_grad/resize_grad.h"
+#include "nnacl/fp32_grad/resize_grad_parameter.h"
 
 using mindspore::lite::Registry;
 
 namespace mindspore {
 namespace kernel {
 namespace {
+constexpr int kInputIndexOne = 1;
 constexpr int kInputIndexTwo = 2;
 constexpr int kInputIndexThree = 3;
 }  // namespace
@@ -170,7 +171,7 @@ OpParameter *PopulateSoftmaxCrossEntropyParameter(const void *prim) {
   memset(sce_param, 0, sizeof(SoftmaxCrossEntropyParameter));
   auto primitive = static_cast<const schema::Primitive *>(prim);
   sce_param->op_parameter_.type_ = primitive->value_type();
-  sce_param->is_grad_ = 0;
+  sce_param->is_grad_ = false;
   return reinterpret_cast<OpParameter *>(sce_param);
 }
 
@@ -282,8 +283,8 @@ OpParameter *PopulateConvolutionGradFilterParameter(const void *prim) {
 
   param->kernel_h_ = value->kernel_size()->Get(0);
   param->kernel_w_ = value->kernel_size()->Get(1);
-  param->stride_h_ = value->stride()->Get((value->stride()->size())-2);
-  param->stride_w_ = value->stride()->Get((value->stride()->size())-1);
+  param->stride_h_ = value->stride()->Get((value->stride()->size()) - kInputIndexTwo);
+  param->stride_w_ = value->stride()->Get((value->stride()->size()) - kInputIndexOne);
   param->dilation_h_ = value->dilation()->Get(0);
   param->dilation_w_ = value->dilation()->Get(1);
   param->pad_u_ = value->pad_list()->Get(0);
@@ -331,8 +332,8 @@ OpParameter *PopulateConvolutionGradInputParameter(const void *prim) {
 
   param->kernel_h_ = value->kernel_size()->Get(0);
   param->kernel_w_ = value->kernel_size()->Get(1);
-  param->stride_h_ = value->stride()->Get((value->stride()->size())-2);
-  param->stride_w_ = value->stride()->Get((value->stride()->size())-1);
+  param->stride_h_ = value->stride()->Get((value->stride()->size()) - kInputIndexTwo);
+  param->stride_w_ = value->stride()->Get((value->stride()->size()) - kInputIndexOne);
   param->dilation_h_ = value->dilation()->Get(0);
   param->dilation_w_ = value->dilation()->Get(1);
   param->pad_u_ = value->pad_list()->Get(0);
@@ -525,16 +526,21 @@ OpParameter *PopulateLstmGradParameter(const void *prim) {
 }
 
 void PopulateTrainParameters() {
-  Registry ApplyMomentumParameterRegistry(schema::PrimitiveType_ApplyMomentum, PopulateApplyMomentumParameter, lite::SCHEMA_CUR);
+  Registry ApplyMomentumParameterRegistry(schema::PrimitiveType_ApplyMomentum, PopulateApplyMomentumParameter,
+                                          lite::SCHEMA_CUR);
   Registry BiasGradParameterRegistry(schema::PrimitiveType_BiasAddGrad, PopulateBiasGradParameter, lite::SCHEMA_CUR);
-  Registry SoftmaxCrossEntropyParameterRegistry(schema::PrimitiveType_SoftmaxCrossEntropyWithLogits, PopulateSoftmaxCrossEntropyParameter, lite::SCHEMA_CUR);
+  Registry SoftmaxCrossEntropyParameterRegistry(schema::PrimitiveType_SoftmaxCrossEntropyWithLogits,
+                                                PopulateSoftmaxCrossEntropyParameter, lite::SCHEMA_CUR);
   Registry SparseSoftmaxCrossEntropyParameterRegistry(schema::PrimitiveType_SparseSoftmaxCrossEntropyWithLogits,
-                                                            PopulateSparseSoftmaxCrossEntropyWithLogitsParameter,
-                                                            lite::SCHEMA_CUR);
-  Registry ActivationParameterRegistry(schema::PrimitiveType_ActivationGrad, PopulateActivationGradParameter, lite::SCHEMA_CUR);
+                                                      PopulateSparseSoftmaxCrossEntropyWithLogitsParameter,
+                                                      lite::SCHEMA_CUR);
+  Registry ActivationParameterRegistry(schema::PrimitiveType_ActivationGrad, PopulateActivationGradParameter,
+                                       lite::SCHEMA_CUR);
   Registry DependParameterRegistry(schema::PrimitiveType_Depend, lite::DefaultPopulateParameter, lite::SCHEMA_CUR);
-  Registry Conv2DGradFilterParameterRegistry(schema::PrimitiveType_Conv2DBackpropFilterFusion, PopulateConvolutionGradFilterParameter, lite::SCHEMA_CUR);
-  Registry Conv2DGradInputParameterRegistry(schema::PrimitiveType_Conv2DBackpropInputFusion, PopulateConvolutionGradInputParameter, lite::SCHEMA_CUR);
+  Registry Conv2DGradFilterParameterRegistry(schema::PrimitiveType_Conv2DBackpropFilterFusion,
+                                             PopulateConvolutionGradFilterParameter, lite::SCHEMA_CUR);
+  Registry Conv2DGradInputParameterRegistry(schema::PrimitiveType_Conv2DBackpropInputFusion,
+                                            PopulateConvolutionGradInputParameter, lite::SCHEMA_CUR);
   Registry avgPoolParameterRegistry(schema::PrimitiveType_AvgPoolGrad, PopulateAvgPoolGradParameter, lite::SCHEMA_CUR);
   Registry maxPoolParameterRegistry(schema::PrimitiveType_MaxPoolGrad, PopulateMaxPoolGradParameter, lite::SCHEMA_CUR);
   Registry PowerGradParameterRegistry(schema::PrimitiveType_PowerGrad, PopulatePowerGradParameter, lite::SCHEMA_CUR);
@@ -542,23 +548,35 @@ void PopulateTrainParameters() {
   Registry BNGradParameterRegistry(schema::PrimitiveType_BatchNormGrad, PopulateBNGradParameter, lite::SCHEMA_CUR);
   Registry AdamParameterRegistry(schema::PrimitiveType_Adam, PopulateAdamParameter, lite::SCHEMA_CUR);
   Registry AssignParameterRegistry(schema::PrimitiveType_Assign, lite::DefaultPopulateParameter, lite::SCHEMA_CUR);
-  Registry AssignAddParameterRegistry(schema::PrimitiveType_AssignAdd, lite::DefaultPopulateParameter, lite::SCHEMA_CUR);
-  Registry BinaryCrossEntropyParameterRegistry(schema::PrimitiveType_BinaryCrossEntropy, PopulateBCEParameter, lite::SCHEMA_CUR);
-  Registry BinaryCrossEntropyGradParameterRegistry(schema::PrimitiveType_BinaryCrossEntropyGrad, PopulateBCEGradParameter, lite::SCHEMA_CUR);
+  Registry AssignAddParameterRegistry(schema::PrimitiveType_AssignAdd, lite::DefaultPopulateParameter,
+                                      lite::SCHEMA_CUR);
+  Registry BinaryCrossEntropyParameterRegistry(schema::PrimitiveType_BinaryCrossEntropy, PopulateBCEParameter,
+                                               lite::SCHEMA_CUR);
+  Registry BinaryCrossEntropyGradParameterRegistry(schema::PrimitiveType_BinaryCrossEntropyGrad,
+                                                   PopulateBCEGradParameter, lite::SCHEMA_CUR);
   Registry OnesLikeParameterRegistry(schema::PrimitiveType_OnesLike, lite::DefaultPopulateParameter, lite::SCHEMA_CUR);
-  Registry UnsortedSegmentSumParameterRegistry(schema::PrimitiveType_UnsortedSegmentSum, lite::DefaultPopulateParameter, lite::SCHEMA_CUR);
+  Registry UnsortedSegmentSumParameterRegistry(schema::PrimitiveType_UnsortedSegmentSum, lite::DefaultPopulateParameter,
+                                               lite::SCHEMA_CUR);
   Registry DropoutParameterRegistry(schema::PrimitiveType_Dropout, PopulateDropoutParameter, lite::SCHEMA_CUR);
   Registry DropGradParameterRegistry(schema::PrimitiveType_DropoutGrad, PopulateDropoutGradParameter, lite::SCHEMA_CUR);
-  Registry MaximumGradParameterRegistry(schema::PrimitiveType_MaximumGrad, PopulateArithmeticGradParameter, lite::SCHEMA_CUR);
-  Registry MinimumGradParameterRegistry(schema::PrimitiveType_MinimumGrad, PopulateArithmeticGradParameter, lite::SCHEMA_CUR);
+  Registry MaximumGradParameterRegistry(schema::PrimitiveType_MaximumGrad, PopulateArithmeticGradParameter,
+                                        lite::SCHEMA_CUR);
+  Registry MinimumGradParameterRegistry(schema::PrimitiveType_MinimumGrad, PopulateArithmeticGradParameter,
+                                        lite::SCHEMA_CUR);
   Registry SmoothL1LossRegistry(schema::PrimitiveType_SmoothL1Loss, PopulateSmoothL1LossParameter, lite::SCHEMA_CUR);
-  Registry SmoothL1LossGradRegistry(schema::PrimitiveType_SmoothL1LossGrad, PopulateSmoothL1LossGradParameter, lite::SCHEMA_CUR);
-  Registry SigmoidCrossEntropyWithLogitsRegistry(schema::PrimitiveType_SigmoidCrossEntropyWithLogits, lite::DefaultPopulateParameter, lite::SCHEMA_CUR);
-  Registry SigmoidCrossEntropyWithLogitsGradRegistry(schema::PrimitiveType_SigmoidCrossEntropyWithLogitsGrad, lite::DefaultPopulateParameter, lite::SCHEMA_CUR);
-  Registry FlattenGradParameterRegistry(schema::PrimitiveType_FlattenGrad, lite::DefaultPopulateParameter, lite::SCHEMA_CUR);
-  Registry StridedSliceGradParameterRegistry(schema::PrimitiveType_StridedSliceGrad, PopulateStridedSliceGradParameter, lite::SCHEMA_CUR);
+  Registry SmoothL1LossGradRegistry(schema::PrimitiveType_SmoothL1LossGrad, PopulateSmoothL1LossGradParameter,
+                                    lite::SCHEMA_CUR);
+  Registry SigmoidCrossEntropyWithLogitsRegistry(schema::PrimitiveType_SigmoidCrossEntropyWithLogits,
+                                                 lite::DefaultPopulateParameter, lite::SCHEMA_CUR);
+  Registry SigmoidCrossEntropyWithLogitsGradRegistry(schema::PrimitiveType_SigmoidCrossEntropyWithLogitsGrad,
+                                                     lite::DefaultPopulateParameter, lite::SCHEMA_CUR);
+  Registry FlattenGradParameterRegistry(schema::PrimitiveType_FlattenGrad, lite::DefaultPopulateParameter,
+                                        lite::SCHEMA_CUR);
+  Registry StridedSliceGradParameterRegistry(schema::PrimitiveType_StridedSliceGrad, PopulateStridedSliceGradParameter,
+                                             lite::SCHEMA_CUR);
   Registry SqrtGradParameterRegistry(schema::PrimitiveType_SqrtGrad, lite::DefaultPopulateParameter, lite::SCHEMA_CUR);
-  Registry RsqrtGradParameterRegistry(schema::PrimitiveType_RsqrtGrad, lite::DefaultPopulateParameter, lite::SCHEMA_CUR);
+  Registry RsqrtGradParameterRegistry(schema::PrimitiveType_RsqrtGrad, lite::DefaultPopulateParameter,
+                                      lite::SCHEMA_CUR);
   Registry ResizeGradParameterRegistry(schema::PrimitiveType_ResizeGrad, PopulateResizeGradParameter, lite::SCHEMA_CUR);
   Registry AbsGradParameterRegistry(schema::PrimitiveType_AbsGrad, lite::DefaultPopulateParameter, lite::SCHEMA_CUR);
   Registry LSTMGradParameterRegistry(schema::PrimitiveType_LSTMGrad, PopulateLstmGradParameter, lite::SCHEMA_CUR);

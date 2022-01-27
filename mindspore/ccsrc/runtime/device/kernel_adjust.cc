@@ -24,7 +24,7 @@
 
 #include "backend/session/anf_runtime_algorithm.h"
 #include "utils/ms_context.h"
-#include "common/trans.h"
+#include "utils/ms_device_shape_transfer.h"
 #include "utils/config_manager.h"
 #include "utils/ms_utils.h"
 #include "backend/kernel_compiler/kernel_build_info.h"
@@ -33,6 +33,9 @@
 #include "runtime/base.h"
 #include "runtime/device/ascend/ascend_stream_manager.h"
 #include "utils/shape_utils.h"
+#ifndef ENABLE_SECURITY
+#include "debug/data_dump/dump_json_parser.h"
+#endif
 
 namespace {
 constexpr auto kGradients = "Gradients";
@@ -524,7 +527,7 @@ CNodePtr KernelAdjust::CreateStreamSwitchOp(const std::shared_ptr<session::Kerne
   AnfAlgo::SetSelectKernelBuildInfo(selected_kernel_builder.Build(), stream_switch_app.get());
   stream_switch_app->set_abstract(typeNone_abstract);
   // set attr: cond_ RT_LESS
-  int condition = static_cast<int>(RT_LESS);
+  int condition = static_cast<int>(RT_LESS_OR_EQUAL);
   ValuePtr cond = MakeValue(condition);
   AnfAlgo::SetNodeAttr(kAttrSwitchCondition, cond, stream_switch_app);
   // set attr:data_type
@@ -639,7 +642,7 @@ CNodePtr KernelAdjust::CreateStreamAssignAddnOP(const std::shared_ptr<session::K
 
 #ifndef ENABLE_SECURITY
 void KernelAdjust::Profiling(NotNull<session::KernelGraph *> kernel_graph_ptr) {
-  if (!ascend::ProfilingManager::GetInstance().IsProfiling()) {
+  if (!ascend::ProfilingManager::GetInstance().IsProfilingInitialized()) {
     MS_LOG(INFO) << "No need to profiling";
     return;
   }
@@ -955,7 +958,8 @@ void KernelAdjust::InsertDeviceLoopCtrl(const std::shared_ptr<session::KernelGra
   // constant loop num in epoch tensor
   int32_t initial_value = 0;
   if (NeedLoopSink()) {
-    initial_value = SizeToInt(LongToSize(ConfigManager::GetInstance().iter_num()));
+    // iter_num minus one because the device side counts from 0
+    initial_value = SizeToInt(LongToSize(ConfigManager::GetInstance().iter_num() - 1));
   } else {
     MS_LOG(INFO) << "Tensor const_loop_num_in_epoch only used in loop sink mode.";
     initial_value = 0;
@@ -994,6 +998,7 @@ void KernelAdjust::AssignLoopCtrlTensorMem(const session::KernelGraph &kernel_gr
     auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
     device_address =
       std::make_shared<device::ascend::AscendDeviceAddress>(nullptr, size, format, type_id, kAscendDevice, device_id);
+    device_address->set_is_ptr_persisted(true);
 
     if (runtime_instance->MallocMem(kStaticMem, size, device_address) == nullptr) {
       MS_LOG(EXCEPTION) << "Cannot alloc static memory for device loop control parameter " << name
@@ -1062,7 +1067,12 @@ void KernelAdjust::LoadDeviceLoopCtrlParameters(const std::shared_ptr<session::K
   MS_LOG(INFO) << "Load device loop control data";
   SetDeviceLoopCtrlTensor(kernel_graph_ptr, kCurLoopCountName, 0);
   SetDeviceLoopCtrlTensor(kernel_graph_ptr, kNextLoopCountName, 0);
-  SetDeviceLoopCtrlTensor(kernel_graph_ptr, kCurEpochCountName, SizeToInt(kernel_graph_ptr->current_epoch()));
+#ifndef ENABLE_SECURITY
+  SetDeviceLoopCtrlTensor(kernel_graph_ptr, kCurEpochCountName,
+                          SizeToInt(DumpJsonParser::GetInstance().cur_dump_iter()));
+#else
+  SetDeviceLoopCtrlTensor(kernel_graph_ptr, kCurEpochCountName, 0);
+#endif
 
   kernel_graph_ptr->set_current_epoch(kernel_graph_ptr->current_epoch() + 1);
 }

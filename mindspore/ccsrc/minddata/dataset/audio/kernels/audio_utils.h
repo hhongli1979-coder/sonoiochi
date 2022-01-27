@@ -16,6 +16,8 @@
 #ifndef MINDSPORE_CCSRC_MINDDATA_DATASET_AUDIO_KERNELS_AUDIO_UTILS_H_
 #define MINDSPORE_CCSRC_MINDDATA_DATASET_AUDIO_KERNELS_AUDIO_UTILS_H_
 
+#include <Eigen/Dense>
+
 #include <algorithm>
 #include <cmath>
 #include <complex>
@@ -29,12 +31,15 @@
 #include "minddata/dataset/kernels/data/data_utils.h"
 #include "minddata/dataset/kernels/tensor_op.h"
 #include "minddata/dataset/util/status.h"
+#include "minddata/dataset/util/validators.h"
 
 constexpr double PI = 3.141592653589793;
+constexpr int kMinAudioDim = 1;
+constexpr int kDefaultAudioDim = 2;
+constexpr int TWO = 2;
 
 namespace mindspore {
 namespace dataset {
-
 /// \brief Turn a tensor from the power/amplitude scale to the decibel scale.
 /// \param input/output: Tensor of shape <..., freq, time>.
 /// \param multiplier: power - 10, amplitude - 20.
@@ -106,6 +111,8 @@ Status Angle(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *outp
   return Status::OK();
 }
 
+Status Bartlett(std::shared_ptr<Tensor> *output, int len);
+
 /// \brief Perform a biquad filter of input tensor.
 /// \param input/output: Tensor of shape <..., time>.
 /// \param a0: denominator coefficient of current output y[n], typically 1.
@@ -143,9 +150,28 @@ Status Contrast(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *o
   auto itr_out = out->begin<T>();
   for (auto itr_in = input->begin<T>(); itr_in != input->end<T>(); itr_in++) {
     T temp1, temp2 = 0;
-    temp1 = static_cast<T>(*itr_in) * (PI / 2);
+    // PI / 2 is half of the constant PI
+    temp1 = static_cast<T>(*itr_in) * (PI / TWO);
     temp2 = enhancement_amount_value * std::sin(temp1 * 4);
     *itr_out = std::sin(temp1 + temp2);
+    itr_out++;
+  }
+  *output = out;
+  return Status::OK();
+}
+
+/// \brief Apply DBToAmplitude effect.
+/// \param input/output: Tensor of shape <...,time>
+/// \param ref: Reference which the output will be scaled by.
+/// \param power: If power equals 1, will compute DB to power. If 0.5, will compute DB to amplitude.
+/// \return Status code
+template <typename T>
+Status DBToAmplitude(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, T ref, T power) {
+  std::shared_ptr<Tensor> out;
+  RETURN_IF_NOT_OK(Tensor::CreateEmpty(input->shape(), input->type(), &out));
+  auto itr_out = out->begin<T>();
+  for (auto itr_in = input->begin<T>(); itr_in != input->end<T>(); itr_in++) {
+    *itr_out = ref * pow(pow(10, (*itr_in) * 0.1), power);
     itr_out++;
   }
   *output = out;
@@ -186,6 +212,25 @@ Status DCShift(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *ou
   return Status::OK();
 }
 
+/// \brief Apply amplification or attenuation to the whole waveform.
+/// \param input/output: Tensor of shape <..., time>.
+/// \param gain_db: Gain adjustment in decibels (dB).
+/// \return Status code.
+template <typename T>
+Status Gain(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, T gain_db) {
+  if (gain_db == 0) {
+    *output = input;
+    return Status::OK();
+  }
+
+  T radio = pow(10, gain_db / 20);
+  for (auto itr = input->begin<T>(); itr != input->end<T>(); ++itr) {
+    *itr = (*itr) * radio;
+  }
+  *output = input;
+  return Status::OK();
+}
+
 /// \brief Perform an IIR filter by evaluating difference equation.
 /// \param input/output: Tensor of shape <..., time>
 /// \param a_coeffs: denominator coefficients of difference equation of dimension of (n_order + 1).
@@ -208,6 +253,8 @@ Status LFilter(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *ou
   size_t channel_idx = 1;
   size_t m_num_order = b_coeffs.size() - 1;
   size_t m_den_order = a_coeffs.size() - 1;
+  CHECK_FAIL_RETURN_UNEXPECTED(a_coeffs[0] != static_cast<T>(0),
+                               "Invalid data, the first value of 'a_coeffs' should not be 0, but got 0.");
   // init A_coeffs and B_coeffs by div(a0)
   for (size_t i = 1; i < a_coeffs.size(); i++) {
     a_coeffs[i] /= a_coeffs[0];
@@ -243,10 +290,10 @@ Status LFilter(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *ou
         m_py[m_num_order] -= a_coeffs[j] * m_py[m_num_order - j];
       }
       if (clamp) {
-        if (m_py[m_num_order] > static_cast<T>(1.))
-          out_vect[i] = static_cast<T>(1.);
-        else if (m_py[m_num_order] < static_cast<T>(-1.))
-          out_vect[i] = static_cast<T>(-1.);
+        if (m_py[m_num_order] > static_cast<T>(1))
+          out_vect[i] = static_cast<T>(1);
+        else if (m_py[m_num_order] < static_cast<T>(-1))
+          out_vect[i] = static_cast<T>(-1);
         else
           out_vect[i] = m_py[m_num_order];
       } else {
@@ -273,6 +320,122 @@ Status LFilter(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *ou
   return Status::OK();
 }
 
+/// \brief Generate linearly spaced vector.
+/// \param[in] start Value of the startpoint.
+/// \param[in] end Value of the endpoint.
+/// \param[in] n N points in the output tensor.
+/// \param[out] output Tensor has n points with linearly space.
+///     The spacing between the points is (end - start) / (n - 1).
+/// \return Status return code.
+template <typename T>
+Status Linspace(std::shared_ptr<Tensor> *output, T start, T end, int n) {
+  if (start > end) {
+    std::string err = "Linspace: input param end must be greater than start.";
+    RETURN_STATUS_UNEXPECTED(err);
+  }
+  int hundred = 100;
+  n = std::isnan(n) ? hundred : n;
+  CHECK_FAIL_RETURN_UNEXPECTED(n >= 0, "Linspace: input param n must be non-negative.");
+
+  TensorShape out_shape({n});
+  std::vector<T> linear_vect(n);
+  T interval = (n == 1) ? 0 : ((end - start) / (n - 1));
+  for (auto i = 0; i < linear_vect.size(); ++i) {
+    linear_vect[i] = start + i * interval;
+  }
+  std::shared_ptr<Tensor> out_t;
+  RETURN_IF_NOT_OK(Tensor::CreateFromVector(linear_vect, out_shape, &out_t));
+  linear_vect.clear();
+  linear_vect.shrink_to_fit();
+  *output = out_t;
+  return Status::OK();
+}
+
+/// \brief Convert normal STFT to STFT at the Mel scale.
+/// \param input: Input audio tensor.
+/// \param output: Mel scale audio tensor.
+/// \param n_mels: Number of mel filter.
+/// \param sample_rate: Sample rate of the signal.
+/// \param f_min: Minimum frequency.
+/// \param f_max: Maximum frequency.
+/// \param n_stft: Number of bins in STFT.
+/// \param norm: Enum, NormType::kSlaney or NormType::kNone. If norm is NormType::kSlaney, divide the triangle mel
+///     weight by the width of the mel band.
+/// \param mel_type: Type of calculate mel type, value should be MelType::kHtk or MelType::kSlaney.
+/// \return Status code.
+template <typename T>
+Status MelScale(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, int32_t n_mels,
+                int32_t sample_rate, T f_min, T f_max, int32_t n_stft, NormType norm, MelType mel_type) {
+  // pack
+  TensorShape input_shape = input->shape();
+  TensorShape input_reshape({input->Size() / input_shape[-1] / input_shape[-2], input_shape[-2], input_shape[-1]});
+  RETURN_IF_NOT_OK(input->Reshape(input_reshape));
+  // gen freq bin mat
+  std::shared_ptr<Tensor> freq_bin_mat;
+  RETURN_IF_NOT_OK(CreateFbanks(&freq_bin_mat, n_stft, f_min, f_max, n_mels, sample_rate, norm, mel_type));
+  auto data_ptr = &*freq_bin_mat->begin<T>();
+  Eigen::Map<Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic>> matrix_fb(data_ptr, n_mels, n_stft);
+
+  // input vector
+  std::vector<T> in_vect(input->Size());
+  size_t ind = 0;
+  for (auto itr = input->begin<T>(); itr != input->end<T>(); itr++, ind++) {
+    in_vect[ind] = (*itr);
+  }
+  int rows = input_reshape[1];
+  int cols = input_reshape[2];
+
+  std::vector<T> mel_specgram;
+
+  for (int c = 0; c < input_reshape[0]; c++) {
+    std::vector<T> mat_c = std::vector<T>(in_vect.begin() + rows * cols * c, in_vect.begin() + rows * cols * (c + 1));
+    Eigen::Map<Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic>> matrix_c(mat_c.data(), cols, rows);
+    Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic> mat_res = (matrix_c * matrix_fb.transpose());
+    std::vector<T> vec_c(mat_res.data(), mat_res.data() + mat_res.size());
+    mel_specgram.insert(mel_specgram.end(), vec_c.begin(), vec_c.end());
+  }
+
+  // unpack
+  std::vector<int64_t> out_shape_vec = input_shape.AsVector();
+  out_shape_vec[input_shape.Size() - 1] = cols;
+  out_shape_vec[input_shape.Size() - TWO] = n_mels;
+  TensorShape output_shape(out_shape_vec);
+  std::shared_ptr<Tensor> out;
+  RETURN_IF_NOT_OK(Tensor::CreateFromVector(mel_specgram, output_shape, &out));
+  *output = out;
+  return Status::OK();
+}
+
+/// \brief Transform audio signal into spectrogram.
+/// \param[in] n_fft Size of FFT, creates n_fft / 2 + 1 bins.
+/// \param[in] win_length Window size.
+/// \param[in] hop_length Length of hop between STFT windows.
+/// \param[in] pad Two sided padding of signal.
+/// \param[in] window A function to create a window tensor
+///     that is applied/multiplied to each frame/window.
+/// \param[in] power Exponent for the magnitude spectrogram.
+/// \param[in] normalized Whether to normalize by magnitude after stft.
+/// \param[in] center Whether to pad waveform on both sides.
+/// \param[in] pad_mode Controls the padding method used when center is true.
+/// \param[in] onesided Controls whether to return half of results to avoid redundancy.
+/// \return Status code.
+Status Spectrogram(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, int pad, WindowType window,
+                   int n_fft, int hop_length, int win_length, float power, bool normalized, bool center,
+                   BorderType pad_mode, bool onesided);
+
+/// \brief Transform audio signal into spectrogram.
+/// \param[in] input Tensor of shape <..., time>.
+/// \param[out] output Tensor of shape <..., time>.
+/// \param[in] sample_rate The sample rate of input tensor.
+/// \param[in] n_fft Size of FFT, creates n_fft / 2 + 1 bins.
+/// \param[in] win_length Window size.
+/// \param[in] hop_length Length of hop between STFT windows.
+/// \param[in] pad Two sided padding of signal.
+/// \param[in] window A function to create a window tensor that is applied/multiplied to each frame/window.
+/// \return Status code.
+Status SpectralCentroid(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, int sample_rate,
+                        int n_fft, int win_length, int hop_length, int pad, WindowType window);
+
 /// \brief Stretch STFT in time at a given rate, without changing the pitch.
 /// \param input: Tensor of shape <..., freq, time>.
 /// \param rate: Stretch factor.
@@ -281,6 +444,15 @@ Status LFilter(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *ou
 /// \return Status code.
 Status TimeStretch(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, float rate, float hop_length,
                    float n_freq);
+
+/// \brief Stretch STFT in time at a given rate, without changing the pitch.
+/// \param[in] input Tensor of shape <..., freq, time, 2>.
+/// \param[in] output Tensor of shape <..., freq, ceil(time/rate), 2>.
+/// \param[in] rate Speed-up factor.
+/// \param[in] phase_advance Expected phase advance in each bin in shape of (freq, 1).
+/// \return Status code.
+Status PhaseVocoder(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, float rate,
+                    const std::shared_ptr<Tensor> &phase_advance);
 
 /// \brief Apply a mask along axis.
 /// \param input: Tensor of shape <..., freq, time>.
@@ -304,6 +476,19 @@ Status RandomMaskAlongAxis(const std::shared_ptr<Tensor> &input, std::shared_ptr
 /// \return Status code.
 Status MaskAlongAxis(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, int32_t mask_width,
                      int32_t mask_start, float mask_value, int32_t axis);
+
+/// \brief Create a frequency transformation matrix with shape (n_freqs, n_mels).
+/// \param output Tensor of the frequency transformation matrix.
+/// \param n_freqs: Number of frequency.
+/// \param f_min: Minimum of frequency in Hz.
+/// \param f_max: Maximum of frequency in Hz.
+/// \param n_mels: Number of mel filterbanks.
+/// \param sample_rate: Sample rate.
+/// \param norm: Norm to use, can be NormTyppe::kSlaney or NormTyppe::kNone.
+/// \param mel_type: Scale to use, can be MelTyppe::kSlaney or MelTyppe::kHtk.
+/// \return Status code.
+Status CreateFbanks(std::shared_ptr<Tensor> *output, int32_t n_freqs, float f_min, float f_max, int32_t n_mels,
+                    int32_t sample_rate, NormType norm, MelType mel_type);
 
 /// \brief Create a DCT transformation matrix with shape (n_mels, n_mfcc), normalized depending on norm.
 /// \param n_mfcc: Number of mfc coefficients to retain, the value must be greater than 0.
@@ -368,8 +553,10 @@ Status Overdrive(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *
     T temp_fp2 = temp_fp * gain_ex + color;
     // 0.5 + 2/3 * 0.75 = 1, zoom and shift the sound.
     if (temp_fp2 < -1) {
+      // -2.0 / 3.0 is -2/3 in the formula.
       temp.push_back(-2.0 / 3.0);
     } else if (temp_fp2 > 1) {
+      // 2.0 / 3.0 is 2/3 in the formula.
       temp.push_back(2.0 / 3.0);
     } else {
       temp.push_back(temp_fp2 - temp_fp2 * temp_fp2 * temp_fp2 / 3.0);
@@ -806,6 +993,7 @@ std::vector<std::vector<T>> FlangerInterpolation(const std::shared_ptr<Tensor> &
       for (int k = 0; k < n_channels; k++) {
         delayed_value_c[j][k] = delayed_value_c[j][k] - delayed_value_a[j][k];
         delayed_value_b[j][k] = delayed_value_b[j][k] - delayed_value_a[j][k];
+        // delayed_value_c[j][k] * 0.5 is half of the delayed_value_c[j][k]
         frac_delay_coefficient[j][k] = delayed_value_c[j][k] * 0.5 - delayed_value_b[j][k];
         frac_delay_value[j][k] = delayed_value_b[j][k] * 2 - delayed_value_c[j][k] * 0.5;
         // the next delay is obtained by delaying the data in the buffer
@@ -914,7 +1102,7 @@ Status Flanger(const std::shared_ptr<Tensor> input, std::shared_ptr<Tensor> *out
       cur_channel_phase[j] = static_cast<int>(j * lfo_length * channel_phase + 0.5);
       // through the current channel phase and lfo arrays to get the delay
       auto iter_lfo = lfo->begin<float>();
-      delay_tensor[j] = *(iter_lfo + (lfo_pos + cur_channel_phase[j]) % lfo_length);
+      delay_tensor[j] = *(iter_lfo + static_cast<ptrdiff_t>((lfo_pos + cur_channel_phase[j]) % lfo_length));
       // the frac delay is obtained by using the frac function
       frac_delay[j] = delay_tensor[j] - static_cast<int>(delay_tensor[j]);
       delay_tensor[j] = floor(delay_tensor[j]);
@@ -971,6 +1159,319 @@ Status Flanger(const std::shared_ptr<Tensor> input, std::shared_ptr<Tensor> *out
   RETURN_IF_NOT_OK(TypeCast(output_waveform, output, input->type()));
   return Status::OK();
 }
+
+// A brief structure of wave file header.
+struct WavHeader {
+  int8_t chunk_id[4] = {0};
+  int32_t chunk_size = 0;
+  int8_t format[4] = {0};
+  int8_t sub_chunk1_id[4] = {0};
+  int32_t sub_chunk1_size = 0;
+  int16_t audio_format = 0;
+  int16_t num_channels = 0;
+  int32_t sample_rate = 0;
+  int32_t byte_rate = 0;
+  int16_t byte_align = 0;
+  int16_t bits_per_sample = 0;
+  int8_t sub_chunk2_id[4] = {0};
+  int32_t sub_chunk2_size = 0;
+  WavHeader() {}
+};
+
+/// \brief Get an audio data from a wav file and store into a vector.
+/// \param wav_file_dir: wave file dir.
+/// \param waveform_vec: vector of waveform.
+/// \param sample_rate: sample rate.
+/// \return Status code.
+Status ReadWaveFile(const std::string &wav_file_dir, std::vector<float> *waveform_vec, int32_t *sample_rate);
+
+/// \brief Apply sliding-window cepstral mean and variance (optional) normalization per utterance.
+/// \param input: Tensor of shape <..., freq, time>.
+/// \param output: Tensor of shape <..., frame>.
+/// \param cmn_window: Window in frames for running average CMN computation.
+/// \param min_cmn_window: Minimum CMN window used at start of decoding.
+/// \param center: If true, use a window centered on the current frame. If false, window is to the left.
+/// \param norm_vars: If true, normalize variance to one.
+/// \return Status code.
+Status SlidingWindowCmn(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, int32_t cmn_window,
+                        int32_t min_cmn_window, bool center, bool norm_vars);
+/// \brief Compute delta coefficients of a tensor, usually a spectrogram.
+/// \param input: Tensor of shape <...,freq,time>.
+/// \param output: Tensor of shape <...,freq,time>.
+/// \param win_length: The window length used for computing delta.
+/// \param mode: Padding mode.
+/// \return Status code.
+Status ComputeDeltas(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, int32_t win_length,
+                     const BorderType &mode);
+
+template <typename T>
+Status Mul(const std::shared_ptr<Tensor> input, std::shared_ptr<Tensor> *output, T value) {
+  RETURN_UNEXPECTED_IF_NULL(output);
+  RETURN_IF_NOT_OK(Tensor::CreateEmpty(input->shape(), input->type(), output));
+  auto iter_in = input->begin<T>();
+  auto iter_out = (*output)->begin<T>();
+  for (; iter_in != input->end<T>(); ++iter_in, ++iter_out) {
+    *iter_out = (*iter_in) * value;
+  }
+  return Status::OK();
+}
+
+template <typename T>
+Status Div(const std::shared_ptr<Tensor> input, std::shared_ptr<Tensor> *output, T value) {
+  RETURN_UNEXPECTED_IF_NULL(output);
+  RETURN_IF_NOT_OK(Tensor::CreateEmpty(input->shape(), input->type(), output));
+  CHECK_FAIL_RETURN_UNEXPECTED(value != 0, "Div: invalid parameter, 'value' can not be zero.");
+  auto iter_in = input->begin<T>();
+  auto iter_out = (*output)->begin<T>();
+  for (; iter_in != input->end<T>(); ++iter_in, ++iter_out) {
+    *iter_out = (*iter_in) / value;
+  }
+  return Status::OK();
+}
+
+template <typename T>
+Status Add(const std::shared_ptr<Tensor> input, std::shared_ptr<Tensor> *output, T value) {
+  RETURN_UNEXPECTED_IF_NULL(output);
+  RETURN_IF_NOT_OK(Tensor::CreateEmpty(input->shape(), input->type(), output));
+  auto iter_in = input->begin<T>();
+  auto iter_out = (*output)->begin<T>();
+  for (; iter_in != input->end<T>(); ++iter_in, ++iter_out) {
+    *iter_out = (*iter_in) + value;
+  }
+  return Status::OK();
+}
+
+template <typename T>
+Status SubTensor(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, int len) {
+  RETURN_UNEXPECTED_IF_NULL(output);
+  RETURN_IF_NOT_OK(Tensor::CreateEmpty(TensorShape({len}), input->type(), output));
+  RETURN_IF_NOT_OK(
+    ValidateNoGreaterThan("SubTensor", "len", len, "size of input tensor", static_cast<int>(input->Size())));
+  auto iter_in = input->begin<T>();
+  auto iter_out = (*output)->begin<T>();
+  for (; iter_out != (*output)->end<T>(); ++iter_in, ++iter_out) {
+    *iter_out = *iter_in;
+  }
+  return Status::OK();
+}
+
+template <typename T>
+Status TensorAdd(const std::shared_ptr<Tensor> &input, const std::shared_ptr<Tensor> &other,
+                 std::shared_ptr<Tensor> *output) {
+  RETURN_UNEXPECTED_IF_NULL(output);
+  CHECK_FAIL_RETURN_UNEXPECTED(input->shape() == other->shape(), "TensorAdd: input tensor shape must be the same.");
+  CHECK_FAIL_RETURN_UNEXPECTED(input->type() == other->type(), "TensorAdd: input tensor type must be the same.");
+
+  RETURN_IF_NOT_OK(Tensor::CreateEmpty(input->shape(), input->type(), output));
+  auto iter_in1 = input->begin<T>();
+  auto iter_in2 = other->begin<T>();
+  auto iter_out = (*output)->begin<T>();
+  for (; iter_out != (*output)->end<T>(); ++iter_in1, ++iter_in2, ++iter_out) {
+    *iter_out = (*iter_in1) + (*iter_in2);
+  }
+  return Status::OK();
+}
+
+template <typename T>
+Status TensorSub(const std::shared_ptr<Tensor> &input, const std::shared_ptr<Tensor> &other,
+                 std::shared_ptr<Tensor> *output) {
+  RETURN_UNEXPECTED_IF_NULL(output);
+  CHECK_FAIL_RETURN_UNEXPECTED(input->shape() == other->shape(), "TensorSub: input tensor shape must be the same.");
+  CHECK_FAIL_RETURN_UNEXPECTED(input->type() == other->type(), "TensorSub: input tensor type must be the same.");
+
+  RETURN_IF_NOT_OK(Tensor::CreateEmpty(input->shape(), input->type(), output));
+  auto iter_in1 = input->begin<T>();
+  auto iter_in2 = other->begin<T>();
+  auto iter_out = (*output)->begin<T>();
+  for (; iter_out != (*output)->end<T>(); ++iter_in1, ++iter_in2, ++iter_out) {
+    *iter_out = (*iter_in1) - (*iter_in2);
+  }
+  return Status::OK();
+}
+
+template <typename T>
+Status TensorCat(const std::shared_ptr<Tensor> &input, const std::shared_ptr<Tensor> &other,
+                 std::shared_ptr<Tensor> *output) {
+  RETURN_UNEXPECTED_IF_NULL(output);
+  CHECK_FAIL_RETURN_UNEXPECTED(input->type() == other->type(), "TensorCat: input tensor type must be the same.");
+  RETURN_IF_NOT_OK(Tensor::CreateEmpty(TensorShape({input->shape()[-1] + other->shape()[-1]}), input->type(), output));
+  auto iter_in1 = input->begin<T>();
+  auto iter_in2 = other->begin<T>();
+  auto iter_out = (*output)->begin<T>();
+  for (; iter_in1 != input->end<T>(); ++iter_in1, ++iter_out) {
+    *iter_out = *iter_in1;
+  }
+  for (; iter_in2 != other->end<T>(); ++iter_in2, ++iter_out) {
+    *iter_out = *iter_in2;
+  }
+  return Status::OK();
+}
+
+template <typename T>
+Status TensorRepeat(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, int rank_repeat) {
+  RETURN_UNEXPECTED_IF_NULL(output);
+
+  RETURN_IF_NOT_OK(Tensor::CreateEmpty(TensorShape({rank_repeat, (input->shape()[-1])}), input->type(), output));
+  auto iter_in = input->begin<T>();
+  auto iter_out = (*output)->begin<T>();
+  for (int i = 0; i < rank_repeat; i++) {
+    auto iter_in = input->begin<T>();
+    for (; iter_in != input->end<T>(); ++iter_in, ++iter_out) {
+      *iter_out = *iter_in;
+    }
+  }
+  return Status::OK();
+}
+
+template <typename T>
+Status TensorRowReplace(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, int row) {
+  RETURN_UNEXPECTED_IF_NULL(output);
+  auto iter_in = input->begin<T>();
+  auto iter_out = (*output)->begin<T>() + static_cast<ptrdiff_t>((*output)->shape()[-1] * row);
+  CHECK_FAIL_RETURN_UNEXPECTED(iter_out <= (*output)->end<T>(), "TensorRowReplace: pointer out of bounds");
+  CHECK_FAIL_RETURN_UNEXPECTED(input->Size() <= (*output)->shape()[-1], "TensorRowReplace: pointer out of bounds");
+  for (; iter_in != input->end<T>(); ++iter_in, ++iter_out) {
+    *iter_out = *iter_in;
+  }
+  return Status::OK();
+}
+
+template <typename T>
+Status TensorRowAt(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, int rank_index) {
+  RETURN_UNEXPECTED_IF_NULL(output);
+  RETURN_IF_NOT_OK(Tensor::CreateEmpty(TensorShape({input->shape()[-1]}), input->type(), output));
+  auto iter_in = input->begin<T>() + static_cast<ptrdiff_t>(input->shape()[-1] * rank_index);
+  auto iter_out = (*output)->begin<T>();
+  CHECK_FAIL_RETURN_UNEXPECTED(iter_in <= input->end<T>(), "TensorRowAt: pointer out of bounds");
+  for (; iter_out != (*output)->end<T>(); ++iter_in, ++iter_out) {
+    *iter_out = *iter_in;
+  }
+  return Status::OK();
+}
+
+template <typename T>
+Status TensorRound(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output) {
+  RETURN_UNEXPECTED_IF_NULL(output);
+
+  RETURN_IF_NOT_OK(Tensor::CreateEmpty(input->shape(), input->type(), output));
+  auto iter_in = input->begin<T>();
+  auto iter_out = (*output)->begin<T>();
+  for (; iter_in != input->end<T>(); ++iter_in, ++iter_out) {
+    *iter_out = round(*iter_in);
+  }
+  return Status::OK();
+}
+
+template <typename T>
+Status ApplyProbabilityDistribution(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output,
+                                    DensityFunction density_function, std::mt19937 rnd) {
+  int channel_size = input->shape()[0] - 1;
+  int time_size = input->shape()[-1] - 1;
+  std::uniform_int_distribution<> dis_channel(0, channel_size);
+  int random_channel = channel_size > 0 ? dis_channel(rnd) : 0;
+  std::uniform_int_distribution<> dis_time(0, time_size);
+  int random_time = time_size > 0 ? dis_time(rnd) : 0;
+  int number_of_bits = 16;
+  int up_scaling = static_cast<int>(pow(2, number_of_bits - 1) - 2);
+  int down_scaling = static_cast<int>(pow(2, number_of_bits - 1));
+
+  std::shared_ptr<Tensor> signal_scaled;
+  RETURN_IF_NOT_OK(Mul<T>(input, &signal_scaled, up_scaling));
+
+  std::shared_ptr<Tensor> signal_scaled_dis;
+  RETURN_IF_NOT_OK(Tensor::CreateFromTensor(input, &signal_scaled_dis));
+
+  if (density_function == DensityFunction::kRPDF) {
+    auto iter_in = input->begin<T>();
+    iter_in += (time_size + 1) * random_channel + random_time;
+    auto RPDF = *(iter_in);
+    RETURN_IF_NOT_OK(Add<T>(signal_scaled, &signal_scaled_dis, RPDF));
+  } else if (density_function == DensityFunction::kGPDF) {
+    int num_rand_variables = 6;
+    auto iter_in = input->begin<T>();
+    iter_in += (time_size + 1) * random_channel + random_time;
+    auto gaussian = *(iter_in);
+    for (int i = 0; i < num_rand_variables; i++) {
+      int rand_channel = channel_size > 0 ? dis_channel(rnd) : 0;
+      int rand_time = time_size > 0 ? dis_time(rnd) : 0;
+
+      auto iter_in_rand = input->begin<T>();
+      iter_in_rand += (time_size + 1) * rand_channel + rand_time;
+      gaussian += *(iter_in_rand);
+      *(iter_in_rand) = gaussian;
+    }
+    RETURN_IF_NOT_OK(Add<T>(signal_scaled, &signal_scaled_dis, gaussian));
+  } else {
+    int window_length = time_size + 1;
+    std::shared_ptr<Tensor> float_bartlett;
+    RETURN_IF_NOT_OK(Bartlett(&float_bartlett, window_length));
+    std::shared_ptr<Tensor> type_convert_bartlett;
+    RETURN_IF_NOT_OK(TypeCast(float_bartlett, &type_convert_bartlett, input->type()));
+
+    int rank_repeat = channel_size + 1;
+    std::shared_ptr<Tensor> TPDF;
+    RETURN_IF_NOT_OK(TensorRepeat<T>(type_convert_bartlett, &TPDF, rank_repeat));
+    RETURN_IF_NOT_OK(TensorAdd<T>(signal_scaled, TPDF, &signal_scaled_dis));
+  }
+  std::shared_ptr<Tensor> quantised_signal_scaled;
+  RETURN_IF_NOT_OK(TensorRound<T>(signal_scaled_dis, &quantised_signal_scaled));
+
+  std::shared_ptr<Tensor> quantised_signal;
+  RETURN_IF_NOT_OK(Div<T>(quantised_signal_scaled, &quantised_signal, down_scaling));
+  *output = quantised_signal;
+  return Status::OK();
+}
+
+template <typename T>
+Status AddNoiseShaping(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output) {
+  std::shared_ptr<Tensor> dithered_waveform;
+  RETURN_IF_NOT_OK(Tensor::CreateFromTensor(*output, &dithered_waveform));
+  std::shared_ptr<Tensor> waveform;
+  RETURN_IF_NOT_OK(Tensor::CreateFromTensor(input, &waveform));
+
+  std::shared_ptr<Tensor> error;
+  RETURN_IF_NOT_OK(TensorSub<T>(dithered_waveform, waveform, &error));
+  for (int i = 0; i < error->shape()[0]; i++) {
+    std::shared_ptr<Tensor> err;
+    RETURN_IF_NOT_OK(TensorRowAt<T>(error, &err, i));
+    std::shared_ptr<Tensor> tensor_zero;
+    std::vector<T> vector_zero(1, 0);
+    RETURN_IF_NOT_OK(Tensor::CreateFromVector(vector_zero, TensorShape({1}), &tensor_zero));
+    std::shared_ptr<Tensor> error_offset;
+    RETURN_IF_NOT_OK(TensorCat<T>(tensor_zero, err, &error_offset));
+    int k = error->shape()[-1];
+    std::shared_ptr<Tensor> fresh_error_offset;
+    RETURN_IF_NOT_OK(SubTensor<T>(error_offset, &fresh_error_offset, k));
+    RETURN_IF_NOT_OK(TensorRowReplace<T>(fresh_error_offset, &error, i));
+  }
+  std::shared_ptr<Tensor> noise_shaped;
+  RETURN_IF_NOT_OK(TensorAdd<T>(dithered_waveform, error, &noise_shaped));
+  *output = noise_shaped;
+  return Status::OK();
+}
+
+/// \brief Apply dither effect.
+/// \param input/output: Tensor of shape <..., time>.
+/// \param density_function: The density function of a continuous random variable.
+/// \param noise_shaing: A filtering process that shapes the spectral energy of quantisation error.
+/// \return Status code.
+template <typename T>
+Status Dither(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, DensityFunction density_function,
+              bool noise_shaping, std::mt19937 rnd) {
+  TensorShape shape = input->shape();
+  TensorShape new_shape({input->Size() / shape[-1], shape[-1]});
+  RETURN_IF_NOT_OK(input->Reshape(new_shape));
+
+  RETURN_IF_NOT_OK(ApplyProbabilityDistribution<T>(input, output, density_function, rnd));
+  if (noise_shaping) {
+    RETURN_IF_NOT_OK(AddNoiseShaping<T>(input, output));
+  }
+
+  RETURN_IF_NOT_OK((*output)->Reshape(shape));
+  RETURN_IF_NOT_OK(input->Reshape(shape));
+  return Status::OK();
+}
+
 }  // namespace dataset
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_MINDDATA_DATASET_AUDIO_KERNELS_AUDIO_UTILS_H_

@@ -26,16 +26,16 @@
 #include <algorithm>
 #include <map>
 #include <mutex>
-#include <unordered_set>
-#include <unordered_map>
 
+#include "utils/hash_map.h"
+#include "utils/hash_set.h"
 #include "utils/log_adapter.h"
 #include "ir/tensor.h"
 #include "ps/util.h"
 #include "ps/constants.h"
 #include "utils/shape_utils.h"
 #include "ps/ps_cache/ps_data/ps_data_prefetch.h"
-#include "ps/core/worker_node.h"
+#include "ps/core/ps_worker_node.h"
 #include "ps/embedding_table_shard_metadata.h"
 #include "proto/comm.pb.h"
 #include "proto/ps.pb.h"
@@ -70,7 +70,7 @@ class Worker {
   void AddEmbeddingTable(const Key &key, const size_t &row_count);
   bool InitPSEmbeddingTable(const size_t &key, const std::vector<size_t> &input_shape,
                             const std::vector<size_t> &indices_shape, const std::vector<size_t> &output_shape,
-                            const ParamInitInfoMessage &info);
+                            const ParamInitInfoMessage &info, uint32_t timeout = core::kCommTimeoutInSeconds);
   void InitPSParamAndOptim(const AnfNodePtr &input_node, const tensor::TensorPtr &tensor);
   bool DoPSEmbeddingLookup(const Key &key, const std::vector<int> &lookup_ids, std::vector<float> *lookup_result,
                            int64_t cmd);
@@ -95,7 +95,7 @@ class Worker {
   void InitPSParamData(const std::vector<size_t> &keys, void *const origin_addr, size_t size);
   bool IsReadyForPush(const Key &key);
   bool IsReadyForPull(const Key &key);
-  void PrepareSparseGradient(const size_t begin, const size_t end, const std::unordered_set<int> &distinct_ids,
+  void PrepareSparseGradient(const size_t begin, const size_t end, const mindspore::HashSet<int> &distinct_ids,
                              const std::vector<std::pair<int, float *>> &indice_to_grads, const int *all_indice,
                              const size_t segment_size, float *gradient, int *indices);
   void BuildSparseValue(const std::vector<int> &lengths, const size_t grad_index, const size_t indice_index,
@@ -135,7 +135,7 @@ class Worker {
   std::map<size_t, int64_t> key_to_optimId_;
   std::map<size_t, std::vector<ShapeVector>> key_to_optim_shapes_;
   std::map<std::string, bool> param_to_init_in_server_;
-  core::WorkerNode worker_node_;
+  core::PSWorkerNode worker_node_;
 
   EmbeddingPartitioner lookup_partitioner_;
   KVPartitioner sparse_partitioner_;
@@ -143,10 +143,10 @@ class Worker {
   KVPartitioner worker_init_embedding_partitioner_;
   KVPartitioner update_embedding_partitioner_;
   KVPartitioner broadcast_partitioner_;
-  std::unordered_map<Key, int64_t> key_to_server_id_;
-  std::unordered_map<Key, size_t> embedding_row_cnt_;
+  mindspore::HashMap<Key, int64_t> key_to_server_id_;
+  mindspore::HashMap<Key, size_t> embedding_row_cnt_;
 
-  std::unordered_map<Key, std::shared_ptr<std::vector<EmbeddingTableShardMetadata>>> embedding_table_ranges_;
+  mindspore::HashMap<Key, std::shared_ptr<std::vector<EmbeddingTableShardMetadata>>> embedding_table_ranges_;
 };
 }  // namespace ps
 }  // namespace mindspore

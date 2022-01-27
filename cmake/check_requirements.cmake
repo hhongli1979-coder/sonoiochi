@@ -17,6 +17,10 @@ endfunction()
 
 
 ## find python, quit if the found python is static
+if(CMAKE_SYSTEM_NAME MATCHES "Windows")
+  set(Python3_FIND_REGISTRY LAST)
+  set(Python3_FIND_STRATEGY LOCATION)
+endif()
 set(Python3_USE_STATIC_LIBS FALSE)
 set(Python3_FIND_VIRTUALENV ONLY)
 find_package(Python3 COMPONENTS Interpreter Development)
@@ -50,6 +54,15 @@ message(PATCH_EXECUTABLE = ${Patch_EXECUTABLE})
 
 find_required_package(Threads)
 
+# add openmp if the onednn use ms threadpool
+if(USE_MS_THREADPOOL_FOR_DNNL)
+    find_package(OpenMP)
+    if(OPENMP_FOUND)
+        set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -fopenmp")
+    else()
+        message(WARNING "OpenMP not found")
+    endif()
+endif()
 
 ## packages used on Linux
 if(NOT CMAKE_SYSTEM_NAME MATCHES "Windows")

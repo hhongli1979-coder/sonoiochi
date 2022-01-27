@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -26,15 +26,10 @@
 namespace mindspore {
 namespace kernel {
 template <typename T>
-class IOUGpuKernel : public GpuKernel {
+class IOUGpuKernelMod : public NativeGpuKernelMod {
  public:
-  IOUGpuKernel() : gt_boxes_size_(0), anchor_boxes_size_(0), iou_size_(0), mode_(0), is_null_input_(false) {}
-
-  ~IOUGpuKernel() override = default;
-
-  const std::vector<size_t> &GetInputSizeList() const override { return input_size_list_; }
-  const std::vector<size_t> &GetOutputSizeList() const override { return output_size_list_; }
-  const std::vector<size_t> &GetWorkspaceSizeList() const override { return workspace_size_list_; }
+  IOUGpuKernelMod() : gt_boxes_size_(0), anchor_boxes_size_(0), iou_size_(0), mode_(0), is_null_input_(false) {}
+  ~IOUGpuKernelMod() override = default;
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs, void *stream_ptr) override {
@@ -50,7 +45,7 @@ class IOUGpuKernel : public GpuKernel {
     const size_t block_size_0 = inputs[0]->size / sizeof(T);
     const size_t block_size_1 = inputs[1]->size / sizeof(T);
     if ((block_size_0 % coordinate) != 0 || (block_size_1 % coordinate) != 0) {
-      MS_LOG(ERROR) << "The size of the box must be a multiple of 4.";
+      MS_LOG(ERROR) << "For '" << kernel_name_ << ", the size of the box should be a multiple of 4.";
       return false;
     }
 
@@ -65,8 +60,7 @@ class IOUGpuKernel : public GpuKernel {
     MS_EXCEPTION_IF_NULL(kernel_node);
     size_t input_num = AnfAlgo::GetInputTensorNum(kernel_node);
     if (input_num != 2) {
-      MS_LOG(ERROR) << "Input number is " << input_num << ", but IOU needs 2 inputs.";
-      return false;
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of inputs should be 2, but got " << input_num;
     }
     gt_boxes_size_ = sizeof(T);
     anchor_boxes_size_ = sizeof(T);
@@ -75,10 +69,10 @@ class IOUGpuKernel : public GpuKernel {
     auto gt_boxes_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
     auto anchor_boxes_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 1);
     auto iou_shape = AnfAlgo::GetOutputInferShape(kernel_node, 0);
-    is_null_input_ =
-      CHECK_NULL_INPUT(gt_boxes_shape) || CHECK_NULL_INPUT(anchor_boxes_shape) || CHECK_NULL_INPUT(iou_shape);
+    is_null_input_ = CHECK_SHAPE_NULL(gt_boxes_shape, kernel_name_, "anchor_boxes") ||
+                     CHECK_SHAPE_NULL(anchor_boxes_shape, kernel_name_, "gt_boxes") ||
+                     CHECK_SHAPE_NULL(iou_shape, kernel_name_, "output");
     if (is_null_input_) {
-      MS_LOG(WARNING) << "For 'IOUGpuKernel', input or output is null";
       InitSizeLists();
       return true;
     }
@@ -103,8 +97,7 @@ class IOUGpuKernel : public GpuKernel {
     } else if (mode == "iof") {
       mode_ = 1;
     } else {
-      MS_LOG(ERROR) << "Mode only support 'iou' or 'iof'.";
-      return false;
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', mode only support 'iou' or 'iof'.";
     }
 
     return true;
@@ -123,10 +116,6 @@ class IOUGpuKernel : public GpuKernel {
   size_t iou_size_;
   size_t mode_;
   bool is_null_input_;
-
-  std::vector<size_t> input_size_list_;
-  std::vector<size_t> output_size_list_;
-  std::vector<size_t> workspace_size_list_;
 };
 }  // namespace kernel
 }  // namespace mindspore

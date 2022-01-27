@@ -24,7 +24,7 @@ function Run_Converter() {
 function Run_x86_asan() {
     echo 'cd  '${x86_path}'/mindspore-lite-'${version}'-linux-x64' >> "${run_x86_asan_log_file}"
     cd ${x86_path}/mindspore-lite-${version}-linux-x64 || return 1
-    export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:./runtime/lib:./runtime/third_party/glog
+    export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:./runtime/lib
     cp tools/benchmark/benchmark ./ || exit 1
     # Prepare the config file list
     local asan_cfg_file_list=("$models_asan_config")
@@ -57,10 +57,12 @@ while getopts "r:m:e:" opt; do
     esac
 done
 
-x86_path=${release_path}/ubuntu_x86/asan
-file_name=$(ls ${x86_path}/*-linux-x64.tar.gz)
+x86_path=${release_path}/centos_x86/asan
+cd ${x86_path}
+file_name=$(ls *-linux-x64.tar.gz)
 IFS="-" read -r -a file_name_array <<< "$file_name"
 version=${file_name_array[2]}
+cd -
 
 # Set models config filepath
 models_asan_config=${basepath}/../config/models_asan.cfg

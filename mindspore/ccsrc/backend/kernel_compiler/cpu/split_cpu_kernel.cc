@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -26,34 +26,34 @@ constexpr size_t kSplitInputsNum = 1;
 }  // namespace
 
 template <typename T>
-void SplitCPUKernel<T>::InitKernel(const CNodePtr &kernel_node) {
+void SplitCpuKernelMod<T>::InitKernel(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
   kernel_name_ = AnfAlgo::GetCNodeName(kernel_node);
   axis_ = AnfAlgo::GetNodeAttr<int64_t>(kernel_node, AXIS);
   output_num_ = LongToSize(AnfAlgo::GetNodeAttr<int64_t>(kernel_node, "output_num"));
   if (output_num_ == 0) {
-    MS_LOG(EXCEPTION) << "Attr output_num is equal to 0";
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the 'output_num' should be positive int, but got 0.";
   }
   auto input_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
   (void)std::transform(input_shape.begin(), input_shape.end(), std::back_inserter(input_shape_),
                        [](const size_t &value) { return SizeToInt(value); });
   if (input_shape_.size() < 1 || input_shape_.size() > SPLIT_STRIDES_SIZE) {
-    MS_LOG(EXCEPTION) << "Inpu shape size should not be less than 1 or greater than " << SPLIT_STRIDES_SIZE
-                      << ", but got " << input_shape_.size();
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the dimension of input tensor should be in range [1, "
+                      << SPLIT_STRIDES_SIZE << "], but got " << input_shape_.size();
   }
   CheckParam(kernel_node);
 }
 
 template <typename T>
-void SplitCPUKernel<T>::InitInputOutputSize(const CNodePtr &kernel_node) {
-  CPUKernel::InitInputOutputSize(kernel_node);
+void SplitCpuKernelMod<T>::InitInputOutputSize(const CNodePtr &kernel_node) {
+  NativeCpuKernelMod::InitInputOutputSize(kernel_node);
   (void)workspace_size_list_.emplace_back((sizeof(T *) * LongToSize(output_num_)));
 }
 
 template <typename T>
-bool SplitCPUKernel<T>::Launch(const std::vector<kernel::AddressPtr> &inputs,
-                               const std::vector<kernel::AddressPtr> &workspace,
-                               const std::vector<kernel::AddressPtr> &outputs) {
+bool SplitCpuKernelMod<T>::Launch(const std::vector<kernel::AddressPtr> &inputs,
+                                  const std::vector<kernel::AddressPtr> &workspace,
+                                  const std::vector<kernel::AddressPtr> &outputs) {
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kSplitInputsNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), output_num_, kernel_name_);
   LaunchKernel(inputs, workspace, outputs);
@@ -61,7 +61,7 @@ bool SplitCPUKernel<T>::Launch(const std::vector<kernel::AddressPtr> &inputs,
 }
 
 template <typename T>
-void SplitCPUKernel<T>::LaunchSplit(T *input, T **output, size_t /* size */) {
+void SplitCpuKernelMod<T>::LaunchSplit(T *input, T **output, size_t /* size */) {
   SplitParameter param;
   param.num_split_ = SizeToInt(output_num_);
   param.split_dim_ = LongToInt(axis_);
@@ -88,9 +88,9 @@ void SplitCPUKernel<T>::LaunchSplit(T *input, T **output, size_t /* size */) {
 }
 
 template <typename T>
-void SplitCPUKernel<T>::LaunchKernel(const std::vector<AddressPtr> &inputs,
-                                     const std::vector<kernel::AddressPtr> &workspace,
-                                     const std::vector<AddressPtr> &outputs) {
+void SplitCpuKernelMod<T>::LaunchKernel(const std::vector<AddressPtr> &inputs,
+                                        const std::vector<kernel::AddressPtr> &workspace,
+                                        const std::vector<AddressPtr> &outputs) {
   T *input = reinterpret_cast<T *>(inputs[0]->addr);
   T **output = reinterpret_cast<T **>(workspace[0]->addr);
   for (size_t i = 0; i < outputs.size(); i++) {
@@ -102,19 +102,22 @@ void SplitCPUKernel<T>::LaunchKernel(const std::vector<AddressPtr> &inputs,
 }
 
 template <typename T>
-void SplitCPUKernel<T>::CheckParam(const CNodePtr &kernel_node) {
+void SplitCpuKernelMod<T>::CheckParam(const CNodePtr &kernel_node) {
   int64_t dims = SizeToLong(input_shape_.size());
   if (dims == 0 || dims > SPLIT_STRIDES_SIZE) {
-    MS_LOG(EXCEPTION) << "Input dims is " << dims << ", scalar is not supported.";
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the dimension of input tensor should be in range [1, "
+                      << SPLIT_STRIDES_SIZE << "], but got " << dims;
   }
   if (axis_ < -dims || axis_ >= dims) {
-    MS_LOG(EXCEPTION) << "Attr axis_ " << axis_ << " must be in " << -dims << "~" << dims;
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the 'axis' should be in range [" << -dims << ", " << dims
+                      << "), but got " << axis_;
   }
   if (axis_ < 0) {
     axis_ += SizeToLong(input_shape_.size());
   }
   if (output_num_ > IntToSize(input_shape_[LongToUlong(axis_)])) {
-    MS_LOG(EXCEPTION) << "Attr output_num " << output_num_ << " must be less than " << input_shape_[axis_];
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the 'output_num' should be less than or equal to "
+                      << input_shape_[axis_] << ", but got " << output_num_;
   }
 }
 }  // namespace kernel

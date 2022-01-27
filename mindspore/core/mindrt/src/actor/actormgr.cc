@@ -76,6 +76,7 @@ int ActorMgr::Initialize(bool use_inner_pool, size_t actor_thread_num, size_t ma
     if (inner_pool_ != nullptr) {
       inner_pool_->SetMaxSpinCount(kDefaultSpinCount);
       inner_pool_->SetSpinCountMaxValue();
+      inner_pool_->SetKernelThreadMaxSpinCount(kDefaultKernelSpinCount);
     }
   }
   return MINDRT_OK;
@@ -136,9 +137,10 @@ void ActorMgr::TerminateAll() {
     (*actorIt)->Terminate();
   }
 
-  // wait actor's thread to finish.
+  // wait actor's thread to finish and remove actor.
   for (auto actorIt = actorsWaiting.begin(); actorIt != actorsWaiting.end(); ++actorIt) {
     (*actorIt)->Await();
+    RemoveActor((*actorIt)->GetAID().Name());
   }
 }
 
@@ -152,7 +154,7 @@ void ActorMgr::Finalize() {
   // stop iomgr thread
   for (auto mgrIt = ioMgrs.begin(); mgrIt != ioMgrs.end(); ++mgrIt) {
     MS_LOG(INFO) << "finalize IOMgr=" << mgrIt->first.c_str();
-    mgrIt->second->Finish();
+    mgrIt->second->Finalize();
   }
 
   // delete actor thread pool if use_inner_pool
@@ -242,19 +244,15 @@ AID ActorMgr::Spawn(const ActorReference &actor, bool shareThread) {
     // actor
     mailbox->SetNotifyHook(std::move(hook));
     actor->Spawn(actor, std::move(mailbox));
-
   } else {
     auto mailbox = std::unique_ptr<MailBox>(new (std::nothrow) BlockingMailBox());
     actor->Spawn(actor, std::move(mailbox));
     ActorMgr::GetActorMgrRef()->SetActorReady(actor);
   }
-
   (void)this->actors.emplace(actor->GetAID().Name(), actor);
   actorsMutex.unlock();
-
   // long time
   actor->Init();
-
   return actor->GetAID();
 }
 

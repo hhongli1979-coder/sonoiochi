@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -41,7 +41,7 @@ constexpr size_t kFedAvgInputsNum = 4;
 // Pay attention that this kernel is the distributed version of federated average, which means each server node in the
 // cluster in invalved in the aggragation process. So the DistributedCountService and CollectiveOpsImpl are called.
 template <typename T, typename S>
-class FedAvgKernel : public AggregationKernel {
+class FedAvgKernel : public AggregationKernelMod {
  public:
   FedAvgKernel()
       : cnode_weight_idx_(0),
@@ -86,6 +86,7 @@ class FedAvgKernel : public AggregationKernel {
       MS_ERROR_IF_NULL_WO_RET_VAL(data_size_addr_);
       MS_ERROR_IF_NULL_WO_RET_VAL(weight_addr_->addr);
       MS_ERROR_IF_NULL_WO_RET_VAL(data_size_addr_->addr);
+      std::unique_lock<std::mutex> lock(weight_mutex_);
       T *weight_addr = reinterpret_cast<T *>(weight_addr_->addr);
       size_t weight_size = weight_addr_->size;
       S *data_size_addr = reinterpret_cast<S *>(data_size_addr_->addr);
@@ -108,8 +109,8 @@ class FedAvgKernel : public AggregationKernel {
       done_ = true;
       return;
     };
-    GenerateReuseKernelNodeInfo();
     DistributedCountService::GetInstance().RegisterCounter(name_, done_count_, {first_cnt_handler_, last_cnt_handler_});
+    GenerateReuseKernelNodeInfo();
     return;
   }
 
@@ -119,14 +120,9 @@ class FedAvgKernel : public AggregationKernel {
       MS_LOG(ERROR) << "The inputs number of FedAvgKernel should be 4, but got " << inputs.size();
       return false;
     }
-    MS_ERROR_IF_NULL_W_RET_VAL(inputs[0], false);
-    MS_ERROR_IF_NULL_W_RET_VAL(inputs[1], false);
-    MS_ERROR_IF_NULL_W_RET_VAL(inputs[2], false);
-    MS_ERROR_IF_NULL_W_RET_VAL(inputs[3], false);
-    MS_ERROR_IF_NULL_W_RET_VAL(inputs[0]->addr, false);
-    MS_ERROR_IF_NULL_W_RET_VAL(inputs[1]->addr, false);
-    MS_ERROR_IF_NULL_W_RET_VAL(inputs[2]->addr, false);
-    MS_ERROR_IF_NULL_W_RET_VAL(inputs[3]->addr, false);
+    for (size_t i = 0; i < inputs.size(); i++) {
+      MS_ERROR_IF_NULL_W_RET_VAL(inputs[i]->addr, false);
+    }
 
     std::unique_lock<std::mutex> lock(weight_mutex_);
     // The weight and new_weight values should be multiplied by clients already, so we don't need to do multiplication
@@ -165,7 +161,7 @@ class FedAvgKernel : public AggregationKernel {
   bool IsAggregationDone() override { return done_; }
 
   void SetParameterAddress(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
-                           const std::vector<AddressPtr> &outputs) {
+                           const std::vector<AddressPtr> &outputs) override {
     weight_addr_ = inputs[0];
     data_size_addr_ = inputs[1];
     new_weight_addr_ = inputs[2];
@@ -181,7 +177,7 @@ class FedAvgKernel : public AggregationKernel {
   bool ReInitForUpdatingHyperParams(size_t aggr_threshold) override {
     done_count_ = aggr_threshold;
     if (!DistributedCountService::GetInstance().ReInitCounter(name_, done_count_)) {
-      MS_LOG(ERROR) << "Reinitializing counter for " << name_ << " failed.";
+      MS_LOG(ERROR) << "Reinitializing count for " << name_ << " failed.";
       return false;
     }
     return true;

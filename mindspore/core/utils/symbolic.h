@@ -1,7 +1,7 @@
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
- * Copyright 2019-2020 Huawei Technologies Co., Ltd
+ * Copyright 2019-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -19,29 +19,35 @@
 #ifndef MINDSPORE_CORE_UTILS_SYMBOLIC_H_
 #define MINDSPORE_CORE_UTILS_SYMBOLIC_H_
 
-#include <unordered_map>
 #include <memory>
 #include <algorithm>
 #include <utility>
 #include <string>
 
+#include "utils/hash_map.h"
 #include "ir/anf.h"
+#include "ir/func_graph.h"
 #include "abstract/abstract_value.h"
+#include "base/core_ops.h"
 
 namespace mindspore {
 class SymbolicKeyInstance : public Value {
  public:
-  SymbolicKeyInstance(const AnfNodePtr &node, const abstract::AbstractBasePtr &abstract)
-      : node_(node), abstract_(abstract) {}
+  SymbolicKeyInstance(const AnfNodePtr &node, const abstract::AbstractBasePtr &abstract, const int64_t index = -1)
+      : node_(node), abstract_(abstract), index_(index) {}
   ~SymbolicKeyInstance() override = default;
   MS_DECLARE_PARENT(SymbolicKeyInstance, Value);
   AnfNodePtr node() const { return node_; }
   abstract::AbstractBasePtr abstract() const { return abstract_; }
   bool operator==(const SymbolicKeyInstance &other) const {
-    return (*node_ == *other.node_) && (*abstract_ == *other.abstract_);
+    return (*node_ == *other.node_) && (*abstract_ == *other.abstract_) && (index_ == other.index_);
   }
 
-  std::size_t hash() const override { return std::hash<AnfNodePtr>{}(node_); }
+  std::size_t hash() const override {
+    auto hash_value = hash_combine(std::hash<AnfNodePtr>{}(node_), std::hash<int64_t>{}(index_));
+    return hash_value;
+  }
+
   friend std::ostream &operator<<(std::ostream &os, const std::shared_ptr<SymbolicKeyInstance> &inst) {
     if (inst == nullptr) {
       os << "[Key]["
@@ -53,8 +59,17 @@ class SymbolicKeyInstance : public Value {
     return os;
   }
   std::string ToString() const override {
-    return node_ == nullptr ? "Invalid node" : "[Key][" + node_->type_name() + "]" + node_->ToString();
+    std::ostringstream oss;
+    if (node_ == nullptr) {
+      return "Invalid node";
+    }
+    oss << "[Key][" << node_->type_name() + "]" << node_->ToString();
+    if (index_ != -1) {
+      oss << "[" << index_ << "]";
+    }
+    return oss.str();
   }
+
   bool operator==(const Value &other) const override {
     if (other.isa<SymbolicKeyInstance>()) {
       auto other_ = static_cast<const SymbolicKeyInstance &>(other);
@@ -71,21 +86,25 @@ class SymbolicKeyInstance : public Value {
  private:
   AnfNodePtr node_;
   abstract::AbstractBasePtr abstract_;
+  // If the Value in EnvironGet/EnvironSet of one SymbolicKey is Tuple, that SymbolicKey will be split
+  // to multiple SymbolicKey, this index is used to discriminate those SymbolicKey derived from the same
+  // one.
+  int64_t index_{-1};
 };
 
 using SymbolicKeyInstancePtr = std::shared_ptr<SymbolicKeyInstance>;
 
 struct SymbolicKeyInstanceHash {
-  std::size_t operator()(const SymbolicKeyInstancePtr s) const {
+  std::size_t operator()(const SymbolicKeyInstancePtr &s) const {
     if (s == nullptr) {
       return 0;
     }
-    return s->abstract()->hash();
+    return s->hash();
   }
 };
 
 struct SymbolicKeyInstanceEqual {
-  bool operator()(const SymbolicKeyInstancePtr lhs, const SymbolicKeyInstancePtr rhs) const {
+  bool operator()(const SymbolicKeyInstancePtr &lhs, const SymbolicKeyInstancePtr &rhs) const {
     if (lhs == nullptr || rhs == nullptr) {
       return false;
     }
@@ -93,80 +112,19 @@ struct SymbolicKeyInstanceEqual {
     MS_EXCEPTION_IF_NULL(rhs->node());
     MS_EXCEPTION_IF_NULL(lhs->abstract());
     MS_EXCEPTION_IF_NULL(rhs->abstract());
-    return (*lhs->node() == *rhs->node()) && (*lhs->abstract() == *rhs->abstract());
+    return *lhs == *rhs;
   }
 };
 
-using EnvInstanceContentsMap =
-  std::unordered_map<SymbolicKeyInstancePtr, Any, SymbolicKeyInstanceHash, SymbolicKeyInstanceEqual>;
+static inline AnfNodePtr NewEnviron(const FuncGraphPtr &fg) {
+  return fg->NewCNode({NewValueNode(prim::kPrimEnvironCreate)});
+}
 
-// Environment mapping keys to values.
-// Keys are SymbolicKeyInstances, which represent nodes in the graph along
-// with inferred properties.
-class EnvInstance : public Value {
- public:
-  friend std::ostream &operator<<(std::ostream &out, const std::shared_ptr<EnvInstance> &env);
+static inline bool IsNewEnvironNode(const AnfNodePtr &node) { return IsPrimitiveCNode(node, prim::kPrimEnvironCreate); }
 
-  explicit EnvInstance(const EnvInstanceContentsMap &contents = {}) : contents_(contents) {}
-  ~EnvInstance() override = default;
-  MS_DECLARE_PARENT(EnvInstance, Value);
-  abstract::AbstractBasePtr ToAbstract() override {
-    return std::make_shared<abstract::AbstractScalar>(shared_from_base<EnvInstance>(), std::make_shared<EnvType>());
-  }
-  bool operator==(const EnvInstance &other) const;
-  bool operator==(const Value &other) const override;
-  EnvInstance(const EnvInstance &v) : Value(v), contents_(v.contents_) {}
-  EnvInstance(EnvInstance &&v) = default;
-  EnvInstance &operator=(EnvInstance &&src) noexcept {
-    if (&src != this) {
-      contents_ = src.contents_;
-    }
-    return *this;
-  };
-
-  // Get the sensitivity list for the given key
-  const Any &Get(const SymbolicKeyInstancePtr &key, const Any &def) const {
-    auto iterator = contents_.find(key);
-    if (iterator != contents_.end()) {
-      return iterator->second;
-    }
-    return def;
-  }
-
-  // Set a value for the given key.
-  EnvInstance Set(const SymbolicKeyInstancePtr &key, const Any &value) const {
-    EnvInstance rval(contents_);
-    rval.contents_[key] = value;
-    return rval;
-  }
-
-  // Add two EnvInstances.
-  EnvInstance Add(const EnvInstance &other) const {
-    EnvInstance rval(contents_);
-    for (auto iter_other : other.contents_) {
-      auto item_self = contents_.find(iter_other.first);
-      if (item_self != contents_.end()) {
-        MS_LOG(DEBUG) << "Need to use add";
-      } else {
-        rval.contents_[iter_other.first] = iter_other.second;
-      }
-    }
-    return rval;
-  }
-
-  size_t Len() const { return contents_.size(); }
-  std::size_t hash() const override {
-    // deterministic characteristic of member variables.
-    return Len();
-  }
-
- private:
-  EnvInstanceContentsMap contents_;
-};
-
-using EnvInstancePtr = std::shared_ptr<EnvInstance>;
-
-extern std::shared_ptr<EnvInstance> newenv;
+static inline abstract::AbstractBasePtr MakeEnvironAbstract() {
+  return std::make_shared<abstract::AbstractScalar>(kAnyValue, std::make_shared<EnvType>());
+}
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_UTILS_SYMBOLIC_H_

@@ -19,9 +19,6 @@
 #include "include/errorcode.h"
 #include "src/common/config_file.h"
 #include "schema/inner/model_generated.h"
-#include "schema/inner/ops_generated.h"
-#include "schema/ops_generated.h"
-#include "schema/model_generated.h"
 #include "src/lite_kernel.h"
 #include "src/lite_session.h"
 #include "include/api/model.h"
@@ -51,10 +48,10 @@ TEST_F(MixDataTypeTest, Config1) {
 
   std::string filename = "MixDataTypeTestConfig";
   std::string sectionname = "execution_plan";
-  std::map<std::string, std::string> config_info;
-  ret = lite::GetSectionInfoFromConfigFile(filename, sectionname, &config_info);
+  std::map<std::string, std::map<std::string, std::string>> configs;
+  ret = lite::GetAllSectionInfoFromConfigFile(filename, &configs);
   ASSERT_EQ(ret, 0);
-
+  std::map<std::string, std::string> config_info = configs[sectionname];
   ASSERT_EQ(config_info.size(), 2);
 
   auto info0 = config_info.at("op1");
@@ -207,7 +204,7 @@ TEST_F(MixDataTypeTest, mix1) {
   auto status = impl->LoadConfig("MixDataTypeTestConfig");
   ASSERT_EQ(status, kSuccess);
 
-  status = impl->Build(flat_model, size, kFlatBuffer, context);
+  status = impl->Build(flat_model, size, kMindIR_Opt, context);
   ASSERT_EQ(status, kSuccess);
 
   /* check */

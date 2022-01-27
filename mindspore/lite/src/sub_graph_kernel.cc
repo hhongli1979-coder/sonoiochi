@@ -27,6 +27,7 @@
 #include "src/runtime/infer_manager.h"
 #include "src/common/tensor_util.h"
 #include "src/common/utils.h"
+#include "src/common/prim_inner.h"
 
 namespace mindspore::kernel {
 using mindspore::lite::RET_ERROR;
@@ -92,7 +93,7 @@ int SubGraphKernel::ReSize() {
     int ret;
 #ifndef CUSTOM_KERNEL_REGISTRY_CLIP
     ret = lite::KernelInferShape(inputs, outputs, kernel->kernel()->primitive(), kernel->Context()->GetProviders(),
-                                 schema_version_);
+                                 schema_version_, kernel->kernel());
     if (ret == lite::RET_NOT_SUPPORT) {
 #endif
       auto parameter = kernel->op_parameter();
@@ -100,6 +101,17 @@ int SubGraphKernel::ReSize() {
         MS_LOG(ERROR) << "kernel(" << kernel->name() << ")'s op_parameter is nullptr!";
         return RET_ERROR;
       }
+#ifndef CONTROLFLOW_TENSORLIST_CLIP
+      // replace with custom op in the future.
+      if (parameter->type_ == static_cast<int>(lite::PRIM_IDENTITY)) {
+        ret = kernel->ReSize();
+        if (ret != RET_OK) {
+          MS_LOG(ERROR) << "kernel " << kernel->name() << " resize fail!ret = " << ret;
+          return ret;
+        }
+        continue;
+      }
+#endif
       ret = lite::KernelInferShape(inputs, outputs, parameter);
 #ifndef CUSTOM_KERNEL_REGISTRY_CLIP
     }
@@ -123,14 +135,18 @@ int SubGraphKernel::ReSize() {
   }
   return RET_OK;
 }
-void SubGraphKernel::InitInputTensorInitRefCount() {
+void SubGraphKernel::InitInputOutputTensorInitRefCount() {
   for (auto &input : this->in_tensors()) {
-    int input_init_ref_count = input->init_ref_count();
+    int input_init_refcount = input->init_ref_count();
     for (auto *node : nodes_) {
-      input_init_ref_count += std::count_if(node->in_tensors().begin(), node->in_tensors().end(),
-                                            [&input](lite::Tensor *item) { return item == input; });
+      input_init_refcount += std::count_if(node->in_tensors().begin(), node->in_tensors().end(),
+                                           [&input](const lite::Tensor *item) { return item == input; });
     }
-    input->set_init_ref_count(input_init_ref_count);
+    input->set_init_ref_count(input_init_refcount);
+  }
+  for (auto &output : this->out_tensors()) {
+    int output_init_refcount = output->init_ref_count();
+    output->set_init_ref_count(output_init_refcount + 1);
   }
 }
 
@@ -167,14 +183,18 @@ int CustomSubGraph::Prepare() {
     auto node = nodes_[i];
     for (auto tensor : node->out_tensors()) {
       MS_ASSERT(tensor != nullptr);
-      tensor->set_allocator(allocator);
+      if (tensor->allocator() == nullptr) {
+        tensor->set_allocator(allocator);
+      }
     }
   }
 
   auto node = nodes_[nodes_.size() - 1];
   for (auto tensor : node->out_tensors()) {
     MS_ASSERT(tensor != nullptr);
-    tensor->set_allocator(context->allocator);
+    if (tensor->allocator() == nullptr) {
+      tensor->set_allocator(context->allocator);
+    }
   }
   return RET_OK;
 }
@@ -200,11 +220,15 @@ int CpuSubGraph::Prepare() {
   for (auto node : nodes_) {
     for (auto tensor : node->out_tensors()) {
       MS_ASSERT(tensor != nullptr);
-      tensor->set_allocator(this->Context()->allocator);
+      if (tensor->allocator() == nullptr) {
+        tensor->set_allocator(this->Context()->allocator);
+      }
     }
   }
   for (auto &out : this->out_tensors()) {
-    out->set_allocator(this->Context()->allocator);
+    if (out->allocator() == nullptr) {
+      out->set_allocator(this->Context()->allocator);
+    }
   }
   return RET_OK;
 }

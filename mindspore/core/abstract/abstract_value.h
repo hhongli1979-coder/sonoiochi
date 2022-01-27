@@ -22,13 +22,13 @@
 #include <utility>
 #include <vector>
 #include <string>
-#include <unordered_map>
 #include <memory>
 
 #include "utils/log_adapter.h"
 #include "utils/hashing.h"
 #include "utils/any.h"
 #include "utils/flags.h"
+#include "utils/hash_map.h"
 #include "base/base.h"
 #include "ir/dtype.h"
 #include "ir/value.h"
@@ -147,7 +147,7 @@ class MS_CORE_API AbstractBase : public Base {
   /// \brief Set the function, which prints the debug info.
   ///
   /// \param[in] trace_node_provider The function.
-  static void set_trace_node_provider(TraceNodeProvider trace_node_provider) {
+  static void set_trace_node_provider(const TraceNodeProvider &trace_node_provider) {
     trace_node_provider_ = trace_node_provider;
   }
 
@@ -164,6 +164,7 @@ class MS_CORE_API AbstractBase : public Base {
   ///
   /// \return A pointer to the combined abstract.
   virtual AbstractBasePtr Join(const AbstractBasePtr &) { return shared_from_base<AbstractBase>(); }
+  bool IsBroaden() const { return value_ == kAnyValue; }
 
   /// \brief Write the abstract's string to the std::ostream.
   ///
@@ -664,13 +665,10 @@ class MS_CORE_API AbstractTensor : public AbstractUndetermined {
   std::string ToString() const override;
 
   std::size_t hash() const override {
-    auto value = GetValueTrack();
     auto hash_sum = hash_combine(tid(), element_->hash());
-    if (value != nullptr) {
-      auto tensor = value->cast<tensor::TensorPtr>();
-      if (tensor != nullptr) {
-        hash_sum = hash_combine(hash_sum, LongToSize(tensor->DataSize()));
-      }
+    auto shape = GetShapeTrack();
+    if (shape != nullptr) {
+      hash_sum = hash_combine(hash_sum, shape->hash());
     }
     return hash_sum;
   }
@@ -685,17 +683,19 @@ class MS_CORE_API AbstractTensor : public AbstractUndetermined {
 using AbstractTensorPtr = std::shared_ptr<AbstractTensor>;
 using AbstractTensorPtrList = std::vector<AbstractTensorPtr>;
 
-/// \brief Class AbstractSequeue describes the abstract value of a tuple or list.
-class MS_CORE_API AbstractSequeue : public AbstractBase {
+/// \brief Class AbstractSequence describes the abstract value of a tuple or list.
+class MS_CORE_API AbstractSequence : public AbstractBase {
  public:
-  /// \brief Constructor of AbstractSequeue.
+  /// \brief Constructor of AbstractSequence.
   ///
   /// \param[in] elements A list of abstracts.
-  explicit AbstractSequeue(const AbstractBasePtrList &elements) : elements_(elements) {}
+  /// \param[in] sequence_nodes The nodes of tuple/list, usually are MakeTuple/MakeList CNodes or tuple/list ValueNodes.
+  explicit AbstractSequence(const AbstractBasePtrList &elements,
+                            const std::shared_ptr<AnfNodeWeakPtrList> &sequence_nodes);
 
-  /// \brief Destructor of AbstractSequeue.
-  ~AbstractSequeue() override = default;
-  MS_DECLARE_PARENT(AbstractSequeue, AbstractBase)
+  /// \brief Destructor of AbstractSequence.
+  ~AbstractSequence() override = default;
+  MS_DECLARE_PARENT(AbstractSequence, AbstractBase)
 
   /// \brief Get the all of types.
   ///
@@ -737,6 +737,12 @@ class MS_CORE_API AbstractSequeue : public AbstractBase {
   template <typename T>
   AbstractBasePtr ElementsJoin(const AbstractBasePtr &other);
 
+  /// \brief Combine other sequence nodes with this one.
+  ///
+  /// \param[in] other The other abstract to be joined.
+  /// \return A sequence nodes list combined.
+  AnfNodeWeakPtrList SequenceNodesJoin(const AbstractBasePtr &other);
+
   /// \brief Get the size of the stored elements.
   ///
   /// \return A size_t.
@@ -747,8 +753,42 @@ class MS_CORE_API AbstractSequeue : public AbstractBase {
   /// \return A vector of elements.
   const AbstractBasePtrList &elements() const { return elements_; }
 
+  /// \brief Purify the elements list, and clean unused elements.
+  ///
+  /// \return A boolean, which indicates whether success.
+  bool PurifyElements();
+
+  /// \brief Get the sequence nodes where these 'AbstractSequence' evaluated from.
+  ///
+  /// \return The nodes of tuple/list, usually are MakeTuple/MakeList CNodes or tuple/list ValueNodes.
+  const std::shared_ptr<AnfNodeWeakPtrList> &sequence_nodes() const { return sequence_nodes_; }
+
+  /// \brief Set the sequence nodes where these 'AbstractSequence' evaluated from.
+  ///
+  /// \param[in] sequence_nodes The nodes of tuple/list, usually are MakeTuple/MakeList CNodes or tuple/list ValueNodes.
+  void set_sequence_nodes(const std::shared_ptr<AnfNodeWeakPtrList> &sequence_nodes) {
+    sequence_nodes_ = sequence_nodes;
+  }
+
+  /// \brief Insert a node into the sequence nodes.
+  ///
+  /// \param[in] sequence_node The node to intert into sequence nodes.
+  void InsertSequenceNode(const AnfNodePtr &sequence_node);
+
+  /// \brief Insert nodes into the sequence nodes.
+  ///
+  /// \param[in] sequence_nodes The nodes to intert into sequence nodes.
+  void InsertSequenceNodes(const AnfNodeWeakPtrList &sequence_nodes);
+
+  /// \brief Update the sequence nodes.
+  ///
+  /// \param[in] old_sequence_node The old node in sequence nodes.
+  /// \param[in] new_sequence_node The new node to replace old node in sequence nodes.
+  void UpdateSequenceNode(const AnfNodePtr &old_sequence_node, const AnfNodePtr &new_sequence_node);
+
   std::size_t hash() const override;
 
+  std::string ToStringInternal() const;
   std::string ToString() const override;
 
   /// \brief Overwrite the operator '[]' to get an element.
@@ -759,41 +799,58 @@ class MS_CORE_API AbstractSequeue : public AbstractBase {
 
   /// \brief Overwrite the operator '==' to compare other abstract sequence.
   ///
-  /// \param[in] other The other instance of AbstractSequeue.
+  /// \param[in] other The other instance of AbstractSequence.
   ///
   /// \return A boolean, which indicates whether the other abstract is same.
-  virtual bool operator==(const AbstractSequeue &other) const;
+  virtual bool operator==(const AbstractSequence &other) const;
 
  protected:
   AbstractBasePtrList elements_;
+  // Since there're not too many nodes, we just use vector here.
+  std::shared_ptr<AnfNodeWeakPtrList> sequence_nodes_;
 };
-using AbstractSequeuePtr = std::shared_ptr<AbstractSequeue>;
+using AbstractSequencePtr = std::shared_ptr<AbstractSequence>;
 
 /// \brief Class AbstractTuple describes a tuple.
-class MS_CORE_API AbstractTuple final : public AbstractSequeue {
+class MS_CORE_API AbstractTuple final : public AbstractSequence {
  public:
   /// \brief Constructor of AbstractTuple.
   ///
   /// \param[in] elements A list of abstracts.
-  explicit AbstractTuple(const AbstractBasePtrList &elements) : AbstractSequeue(elements) {}
+  /// \param[in] tuple_node The nodes of tuple, usually are MakeTuple CNodes or tuple ValueNodes.
+  explicit AbstractTuple(const AbstractBasePtrList &elements,
+                         const std::shared_ptr<AnfNodeWeakPtrList> &tuple_nodes = nullptr)
+      : AbstractSequence(elements, tuple_nodes) {}
 
   /// \brief Destructor of AbstractTuple.
   ~AbstractTuple() override = default;
-  MS_DECLARE_PARENT(AbstractTuple, AbstractSequeue)
+  MS_DECLARE_PARENT(AbstractTuple, AbstractSequence)
 
   TypePtr BuildType() const override { return std::make_shared<Tuple>(ElementsType()); }
 
   BaseShapePtr BuildShape() const override { return std::make_shared<TupleShape>(ElementsShape()); }
 
-  AbstractBasePtr Clone() const override { return std::make_shared<AbstractTuple>(ElementsClone()); }
+  AbstractBasePtr Clone() const override { return std::make_shared<AbstractTuple>(ElementsClone(), sequence_nodes()); }
 
-  AbstractBasePtr Broaden() const override { return std::make_shared<AbstractTuple>(ElementsBroaden()); }
+  AbstractBasePtr Broaden() const override {
+    return std::make_shared<AbstractTuple>(ElementsBroaden(), sequence_nodes());
+  }
 
-  AbstractBasePtr PartialBroaden() const override { return std::make_shared<AbstractTuple>(ElementsPartialBroaden()); }
+  AbstractBasePtr PartialBroaden() const override {
+    return std::make_shared<AbstractTuple>(ElementsPartialBroaden(), sequence_nodes());
+  }
 
-  AbstractBasePtr Join(const AbstractBasePtr &other) override { return ElementsJoin<AbstractTuple>(other); }
+  AbstractBasePtr Join(const AbstractBasePtr &other) override {
+    auto res = dyn_cast<AbstractSequence>(ElementsJoin<AbstractTuple>(other));
+    MS_EXCEPTION_IF_NULL(res);
+    res->InsertSequenceNodes(SequenceNodesJoin(other));
+    return res;
+  }
 
-  std::string ToString() const override { return type_name() + "(" + AbstractSequeue::ToString() + ")"; }
+  /// \brief Check whether all elements of the tuple are tensors.
+  ///
+  /// \return Whether all elements of the tuple are tensors.
+  bool ContainsAllBroadenTensors() const;
 
   /// \brief Overwrite the operator '==' to compare other abstract tuple.
   ///
@@ -810,30 +867,40 @@ class MS_CORE_API AbstractTuple final : public AbstractSequeue {
 using AbstractTuplePtr = std::shared_ptr<AbstractTuple>;
 
 /// \brief Class AbstractList describes a list.
-class MS_CORE_API AbstractList final : public AbstractSequeue {
+class MS_CORE_API AbstractList final : public AbstractSequence {
  public:
   /// \brief Constructor of AbstractList.
   ///
   /// \param[in] elements A list of abstracts.
-  explicit AbstractList(const AbstractBasePtrList &elements) : AbstractSequeue(elements) {}
+  /// \param[in] list_node The nodes of list, usually are MakeList CNodes or list ValueNodes.
+  explicit AbstractList(const AbstractBasePtrList &elements,
+                        const std::shared_ptr<AnfNodeWeakPtrList> &list_nodes = nullptr)
+      : AbstractSequence(elements, list_nodes) {}
 
   /// \brief Destructor of AbstractList.
   ~AbstractList() override = default;
-  MS_DECLARE_PARENT(AbstractList, AbstractSequeue)
+  MS_DECLARE_PARENT(AbstractList, AbstractSequence)
 
   TypePtr BuildType() const override { return std::make_shared<List>(ElementsType()); }
 
   BaseShapePtr BuildShape() const override { return std::make_shared<ListShape>(ElementsShape()); }
 
-  AbstractBasePtr Clone() const override { return std::make_shared<AbstractList>(ElementsClone()); }
+  AbstractBasePtr Clone() const override { return std::make_shared<AbstractList>(ElementsClone(), sequence_nodes()); }
 
-  AbstractBasePtr Broaden() const override { return std::make_shared<AbstractList>(ElementsBroaden()); }
+  AbstractBasePtr Broaden() const override {
+    return std::make_shared<AbstractList>(ElementsBroaden(), sequence_nodes());
+  }
 
-  AbstractBasePtr PartialBroaden() const override { return std::make_shared<AbstractList>(ElementsPartialBroaden()); }
+  AbstractBasePtr PartialBroaden() const override {
+    return std::make_shared<AbstractList>(ElementsPartialBroaden(), sequence_nodes());
+  }
 
-  AbstractBasePtr Join(const AbstractBasePtr &other) override { return ElementsJoin<AbstractList>(other); }
-
-  std::string ToString() const override { return type_name() + "[" + AbstractSequeue::ToString() + "]"; }
+  AbstractBasePtr Join(const AbstractBasePtr &other) override {
+    auto res = dyn_cast<AbstractSequence>(ElementsJoin<AbstractList>(other));
+    MS_EXCEPTION_IF_NULL(res);
+    res->InsertSequenceNodes(SequenceNodesJoin(other));
+    return res;
+  }
 
   /// \brief Overwrite the operator '==' to compare other abstract list.
   ///
@@ -858,7 +925,7 @@ class MS_CORE_API AbstractClass final : public AbstractBase {
   /// \param[in] attributes The abstracts of the attributes of the class.
   /// \param[in] methods The methods of the class.
   AbstractClass(const Named &tag, const std::vector<AbstractAttribute> &attributes,
-                const std::unordered_map<std::string, ValuePtr> &methods)
+                const mindspore::HashMap<std::string, ValuePtr> &methods)
       : attributes_(attributes), tag_(tag), methods_(methods) {}
 
   /// \brief Destructor of AbstractClass.
@@ -884,7 +951,7 @@ class MS_CORE_API AbstractClass final : public AbstractBase {
   /// \brief get the methods of the class.
   ///
   /// \return A map of the method names and methods.
-  std::unordered_map<std::string, ValuePtr> methods() { return methods_; }
+  mindspore::HashMap<std::string, ValuePtr> methods() { return methods_; }
 
   /// \brief Get a attribute by name.
   ///
@@ -917,7 +984,7 @@ class MS_CORE_API AbstractClass final : public AbstractBase {
  private:
   std::vector<AbstractAttribute> attributes_;
   Named tag_;
-  std::unordered_map<std::string, ValuePtr> methods_;
+  mindspore::HashMap<std::string, ValuePtr> methods_;
 };
 using AbstractClassPtr = std::shared_ptr<AbstractClass>;
 
@@ -1302,10 +1369,6 @@ class MS_CORE_API AbstractRef final : public AbstractTensor {
 
   AbstractBasePtr Join(const AbstractBasePtr &other) override;
 
-  std::size_t hash() const override {
-    return AbstractTensor::hash() ^ (std::hash<uint32_t>{}(this->tid()) << 1);  // ref_key_->hash() ^
-  }
-
   AbstractBasePtr PartialBroaden() const override;
 
  private:
@@ -1314,17 +1377,6 @@ class MS_CORE_API AbstractRef final : public AbstractTensor {
   RefKeyPtr ref_key_value_;
 };
 using AbstractRefPtr = std::shared_ptr<AbstractRef>;
-
-/// \brief Struct AbstractBasePtrListHasher provides a function to compute the hash of a list of abstracts.
-struct MS_CORE_API AbstractBasePtrListHasher {
-  std::size_t operator()(const AbstractBasePtrList &args_spec_list) const;
-};
-
-/// \brief Struct AbstractBasePtrListEqual provides a function to determine whether a list of abstracts is equal to
-///        another.
-struct MS_CORE_API AbstractBasePtrListEqual {
-  bool operator()(const AbstractBasePtrList &lhs, const AbstractBasePtrList &rhs) const;
-};
 
 /// \brief Compute the hash of a list of abstracts.
 ///
@@ -1338,6 +1390,21 @@ MS_CORE_API std::size_t AbstractBasePtrListHash(const AbstractBasePtrList &args_
 /// \param[in] rhs The second list of abstracts.
 /// \return A boolean.
 MS_CORE_API bool AbstractBasePtrListDeepEqual(const AbstractBasePtrList &lhs, const AbstractBasePtrList &rhs);
+
+/// \brief Struct AbstractBasePtrListHasher provides a function to compute the hash of a list of abstracts.
+struct AbstractBasePtrListHasher {
+  std::size_t operator()(const AbstractBasePtrList &args_spec_list) const {
+    return AbstractBasePtrListHash(args_spec_list);
+  }
+};
+
+/// \brief Struct AbstractBasePtrListEqual provides a function to determine whether a list of abstracts is equal to
+///        another.
+struct AbstractBasePtrListEqual {
+  bool operator()(const AbstractBasePtrList &lhs, const AbstractBasePtrList &rhs) const {
+    return AbstractBasePtrListDeepEqual(lhs, rhs);
+  }
+};
 
 /// \brief Class AbstractRowTensor describes a RowTensor's abstract value.
 class MS_CORE_API AbstractRowTensor final : public AbstractUndetermined {
@@ -1409,28 +1476,28 @@ class MS_CORE_API AbstractRowTensor final : public AbstractUndetermined {
   AbstractTuplePtr dense_shape_;
 };
 
-/// \brief Class AbstractSparseTensor describes a SparseTensor's abstract value.
-class MS_CORE_API AbstractSparseTensor final : public AbstractUndetermined {
+/// \brief Class AbstractCOOTensor describes a COOTensor's abstract value.
+class MS_CORE_API AbstractCOOTensor final : public AbstractUndetermined {
  public:
-  /// \brief Constructor of AbstractSparseTensor.
+  /// \brief Constructor of AbstractCOOTensor.
   ///
-  /// \param[in] element The abstract which is wrapped to be the abstract value of SparseTensor.
+  /// \param[in] element The abstract which is wrapped to be the abstract value of COOTensor.
   /// \param[in] shape The dimension of the abstract.
-  explicit AbstractSparseTensor(const AbstractBasePtr &element, const BaseShapePtr &shape = std::make_shared<Shape>())
+  explicit AbstractCOOTensor(const AbstractBasePtr &element, const BaseShapePtr &shape = std::make_shared<Shape>())
       : AbstractUndetermined(element, shape) {}
 
-  /// \brief Constructor of AbstractSparseTensor.
+  /// \brief Constructor of AbstractCOOTensor.
   ///
-  /// \param[in] element_type The type of SparseTensor.
-  /// \param[in] shape The dimension of SparseTensor.
-  AbstractSparseTensor(const TypePtr &element_type, const ShapeVector &shape)
+  /// \param[in] element_type The type of COOTensor.
+  /// \param[in] shape The dimension of COOTensor.
+  AbstractCOOTensor(const TypePtr &element_type, const ShapeVector &shape)
       : AbstractUndetermined(element_type, shape) {}
 
-  /// \brief Destructor of AbstractSparseTensor.
-  ~AbstractSparseTensor() override = default;
-  MS_DECLARE_PARENT(AbstractSparseTensor, AbstractUndetermined)
+  /// \brief Destructor of AbstractCOOTensor.
+  ~AbstractCOOTensor() override = default;
+  MS_DECLARE_PARENT(AbstractCOOTensor, AbstractUndetermined)
 
-  /// \brief Get the indices of SparseTensor.
+  /// \brief Get the indices of COOTensor.
   ///
   /// \return A pointer to the abstract tensor.
   const AbstractTensorPtr indices() const { return indices_; }
@@ -1447,7 +1514,7 @@ class MS_CORE_API AbstractSparseTensor final : public AbstractUndetermined {
 
   /// \brief Set the values.
   ///
-  /// \param[in] values The values of SparseTensor.
+  /// \param[in] values The values of COOTensor.
   void set_values(const AbstractTensorPtr &values) { values_ = values; }
 
   /// \brief Get the dense shape.
@@ -1457,7 +1524,7 @@ class MS_CORE_API AbstractSparseTensor final : public AbstractUndetermined {
 
   /// \brief Set the dense shape.
   ///
-  /// \param[in] dense_shape The dense shape of SparseTensor.
+  /// \param[in] dense_shape The dense shape of COOTensor.
   void set_dense_shape(const AbstractTuplePtr &dense_shape) { dense_shape_ = dense_shape; }
 
   TypePtr BuildType() const override;
@@ -1478,6 +1545,39 @@ class MS_CORE_API AbstractSparseTensor final : public AbstractUndetermined {
   AbstractTensorPtr values_;
   AbstractTuplePtr dense_shape_;
 };
+
+// CSRTensor
+class MS_CORE_API AbstractCSRTensor : public AbstractUndetermined {
+ public:
+  explicit AbstractCSRTensor(const AbstractBasePtr &element, const BaseShapePtr &shape = std::make_shared<Shape>())
+      : AbstractUndetermined(element, shape) {}
+  AbstractCSRTensor(const TypePtr &element_type, const ShapeVector &shape)
+      : AbstractUndetermined(element_type, shape) {}
+  ~AbstractCSRTensor() override = default;
+  MS_DECLARE_PARENT(AbstractCSRTensor, AbstractUndetermined)
+
+  const AbstractTensorPtr indptr() const { return indptr_; }
+  void set_indptr(const AbstractTensorPtr &indptr) { indptr_ = indptr; }
+  const AbstractTensorPtr indices() const { return indices_; }
+  void set_indices(const AbstractTensorPtr &indices) { indices_ = indices; }
+  const AbstractTensorPtr values() const { return values_; }
+  void set_values(const AbstractTensorPtr &values) { values_ = values; }
+  const AbstractTuplePtr dense_shape() const { return dense_shape_; }
+  void set_dense_shape(const AbstractTuplePtr &dense_shape) { dense_shape_ = dense_shape; }
+  TypePtr BuildType() const override;
+  AbstractBasePtr Clone() const override;
+  AbstractBasePtr Broaden() const override;
+  AbstractBasePtr BroadenWithShape() const;
+
+  std::string ToString() const override;
+
+ private:
+  AbstractTensorPtr indptr_;
+  AbstractTensorPtr indices_;
+  AbstractTensorPtr values_;
+  AbstractTuplePtr dense_shape_;
+};
+using AbstractCSRTensorPtr = std::shared_ptr<AbstractCSRTensor>;
 
 class AbstractMonad : public AbstractBase {
  public:
@@ -1527,6 +1627,9 @@ using AbstractIOMonadPtr = std::shared_ptr<AbstractIOMonad>;
 
 AnfNodePtr GetTraceNode(const AbstractBasePtr &abs);
 std::string ExtractLoggingInfo(const std::string &info);
+
+void SynchronizeSequenceElementsUseFlagsRecursively(const AbstractSequencePtr &lhs_sequence,
+                                                    const AbstractSequencePtr &rhs_sequence);
 }  // namespace abstract
 }  // namespace mindspore
 #endif  // MINDSPORE_CORE_ABSTRACT_ABSTRACT_VALUE_H_

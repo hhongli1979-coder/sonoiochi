@@ -16,15 +16,32 @@
 
 namespace mindspore.schema;
 
-table CipherPublicParams {
+table PWParams {
   t:int;
   p:[ubyte];
   g:int;
   prime:[ubyte];
+}
+
+table DPParams {
   dp_eps:float;
   dp_delta:float;
   dp_norm_clip:float;
+}
+
+table DSParams {
+  sign_k:float;
+  sign_eps:float;
+  sign_thr_ratio:float;
+  sign_global_lr:float;
+  sign_dim_out:int;
+}
+
+table CipherPublicParams {
   encrypt_type:string;
+  pw_params:PWParams;
+  dp_params:DPParams;
+  ds_params:DSParams;
 }
 
 table ClientPublicKeys {
@@ -33,6 +50,10 @@ table ClientPublicKeys {
   s_pk: [ubyte];
   pw_iv: [ubyte];
   pw_salt: [ubyte];
+  timestamp: string;
+  iteration: int;
+  signature: [ubyte];
+  certificate_chain: [string];
 }
 
 table ClientShare {
@@ -50,6 +71,8 @@ table RequestExchangeKeys{
   ind_iv:[ubyte];
   pw_iv:[ubyte];
   pw_salt:[ubyte];
+  signature:[ubyte];
+  certificate_chain:[string];
 }
 
 table ResponseExchangeKeys{
@@ -63,6 +86,7 @@ table GetExchangeKeys{
   fl_id:string;
   iteration:int;
   timestamp:string;
+  signature:[ubyte];
 }
 
 table ReturnExchangeKeys{
@@ -72,11 +96,13 @@ table ReturnExchangeKeys{
   next_req_time:string;
 }
 
+
 table RequestShareSecrets{
   fl_id:string;
   encrypted_shares:[ClientShare];
   iteration:int;
   timestamp:string;
+  signature:[ubyte];
 }
 
 table ResponseShareSecrets{
@@ -90,6 +116,7 @@ table GetShareSecrets{
   fl_id:string;
   iteration:int;
   timestamp:string;
+  signature:[ubyte];
 }
 
 table ReturnShareSecrets{
@@ -103,6 +130,7 @@ table GetClientList{
   fl_id:string;
   iteration:int;
   timestamp:string;
+  signature:[ubyte];
 }
 
 table ReturnClientList{
@@ -113,11 +141,47 @@ table ReturnClientList{
   next_req_time:string;
 }
 
+table ClientListSign {
+  fl_id:string;
+  signature:[ubyte];
+}
+
+table SendClientListSign{
+  fl_id:string;
+  iteration:int;
+  timestamp:string;
+  signature:[ubyte];
+  req_signature:[ubyte];
+}
+
+table ResponseClientListSign{
+  retcode:int;
+  reason:string;
+  iteration:int;
+  next_req_time:string;
+}
+
+table RequestAllClientListSign{
+  fl_id:string;
+  iteration:int;
+  timestamp:string;
+  signature:[ubyte];
+}
+
+table ReturnAllClientListSign{
+  retcode:int;
+  reason:string;
+  client_list_sign:[ClientListSign];
+  iteration:int;
+  next_req_time:string;
+}
+
 table SendReconstructSecret{
   fl_id:string;
   reconstruct_secret_shares:[ClientShare];
   iteration:int;
   timestamp:string;
+  signature:[ubyte];
 }
 
 table ReconstructSecret{

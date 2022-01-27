@@ -30,14 +30,23 @@
 
 namespace mindspore::lite {
 namespace {
-constexpr size_t kModelSizeLimit = 2 * 1024 * 1024;
+constexpr size_t kModelSizeLimit = static_cast<size_t>(2) * 1024 * 1024 * 1024;
 constexpr size_t kExternalDataHeadSize = 4096;
 constexpr size_t kMagicNumberSize = 4;
 constexpr size_t kFlatbuffersBuilderInitSize = 1024;
 
+void ChangeMod(const std::string &file_path) {
+#ifndef _MSC_VER
+  if (access(file_path.c_str(), F_OK) == 0) {
+    chmod(file_path.c_str(), S_IWUSR | S_IRUSR);
+  }
+#endif
+}
+
 std::fstream *ReopenFile(const std::string &file_path, std::ios_base::openmode open_mode = std::ios::in | std::ios::out,
                          std::fstream *fs = nullptr) {
   if (fs == nullptr) {
+    ChangeMod(file_path);
     return OpenFile(file_path, open_mode);
   } else {
     fs->close();
@@ -105,6 +114,7 @@ bool MetaGraphSerializer::Init(const schema::MetaGraphT &graph, const std::strin
     return false;
   }
   // init file streams
+  ChangeMod(save_model_path_);
   model_fs_ = OpenFile(save_model_path_, std::ios::out | std::ios::binary | std::ios::trunc);
   if (model_fs_ == nullptr) {
     MS_LOG(ERROR) << "Open " << save_model_path_ << " failed";
@@ -113,6 +123,8 @@ bool MetaGraphSerializer::Init(const schema::MetaGraphT &graph, const std::strin
   if (save_together) {
     return true;
   }
+
+  ChangeMod(save_data_path_);
   data_fs_ = OpenFile(save_data_path_, std::ios::out | std::ios::binary | std::ios::trunc);
   if (data_fs_ == nullptr) {
     MS_LOG(ERROR) << "Open " << save_data_path_ << " failed";
@@ -124,12 +136,7 @@ bool MetaGraphSerializer::Init(const schema::MetaGraphT &graph, const std::strin
     MS_LOG(ERROR) << "Malloc data for file head failed";
     return false;
   }
-  auto ret = memset_s(head_data, kExternalDataHeadSize, 0, kExternalDataHeadSize);
-  if (ret != EOK) {
-    MS_LOG(ERROR) << "memset failed: " << ret;
-    free(head_data);
-    return false;
-  }
+  memset(head_data, 0, kExternalDataHeadSize);
   // magic number of weight file: 0x12345678
   auto sum_data = reinterpret_cast<uint32_t *>(head_data);
   sum_data[0] = 0x12345678;
@@ -151,7 +158,7 @@ schema::ExternalDataT *MetaGraphSerializer::AddExternalData(const char *data, si
     MS_LOG(ERROR) << "Create ExternalDataT failed";
     return nullptr;
   }
-  external_data->location = save_data_path_;
+  external_data->location = model_name_ + ".msw";
   external_data->offset = cur_offset_;
   external_data->length = static_cast<int64_t>(size);
   if (data == nullptr || size == 0) {
@@ -241,7 +248,7 @@ int MetaGraphSerializer::Save(const schema::MetaGraphT &graph, const std::string
   builder.Finish(offset);
   schema::FinishMetaGraphBuffer(builder, offset);
   size_t size = builder.GetSize();
-  auto save_together = (size < kModelSizeLimit) || true;
+  auto save_together = (size < kModelSizeLimit);
   MetaGraphSerializer meta_graph_serializer;
   if (!meta_graph_serializer.Init(graph, output_path, save_together)) {
     MS_LOG(ERROR) << "Init MetaGraphSerializer failed";

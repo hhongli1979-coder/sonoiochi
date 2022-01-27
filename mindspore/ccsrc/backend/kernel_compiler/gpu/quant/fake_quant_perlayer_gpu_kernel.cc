@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -23,7 +23,7 @@
 
 namespace mindspore {
 namespace kernel {
-FakeQuantPerLayerGpuKernel::FakeQuantPerLayerGpuKernel()
+FakeQuantPerLayerGpuKernelMod::FakeQuantPerLayerGpuKernelMod()
     : input_size_(0),
       quant_min_(0),
       quant_max_(0),
@@ -36,22 +36,17 @@ FakeQuantPerLayerGpuKernel::FakeQuantPerLayerGpuKernel()
       is_null_input_(false),
       symmetric_(false) {}
 
-const std::vector<size_t> &FakeQuantPerLayerGpuKernel::GetInputSizeList() const { return input_size_list_; }
-
-const std::vector<size_t> &FakeQuantPerLayerGpuKernel::GetOutputSizeList() const { return output_size_list_; }
-
-const std::vector<size_t> &FakeQuantPerLayerGpuKernel::GetWorkspaceSizeList() const { return workspace_size_list_; }
-
-bool FakeQuantPerLayerGpuKernel::Init(const CNodePtr &kernel_node) {
+bool FakeQuantPerLayerGpuKernelMod::Init(const CNodePtr &kernel_node) {
+  auto kernel_name = AnfAlgo::GetCNodeName(kernel_node);
   kernel_node_ = kernel_node;
   size_t input_num = AnfAlgo::GetInputTensorNum(kernel_node);
   if (input_num != 3) {
-    MS_LOG(EXCEPTION) << "Input number is " << input_num << ", but FakeQuant GpuKernel OP needs 3 output.";
+    MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of inputs should be 3, but got " << input_num;
   }
 
   size_t output_num = AnfAlgo::GetOutputTensorNum(kernel_node);
   if (output_num != 1) {
-    MS_LOG(EXCEPTION) << "Output number is " << output_num << ", but FakeQuant GpuKernel OP needs 1 output.";
+    MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of outputs should be 1, but got " << output_num;
   }
 
   auto prim = AnfAlgo::GetCNodePrimitive(kernel_node);
@@ -63,13 +58,14 @@ bool FakeQuantPerLayerGpuKernel::Init(const CNodePtr &kernel_node) {
   narrow_range_ = GetValue<bool>(prim->GetAttr("narrow_range"));
 
   if (num_bits_ <= 2 || num_bits_ >= 16) {
-    MS_LOG(EXCEPTION) << "Attr \'num_bits\' " << num_bits_ << " is out of range, expected between 2 and 16.";
+    MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the value of num_bits should be in (2, 16), but got "
+                      << num_bits_;
   }
 
   if (quant_delay_ < 0) {
-    MS_LOG(EXCEPTION) << "Attr \'quant_delay\' " << num_bits_ << "is less then 0, require larger than 0.";
+    MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the value of quant_delay_ cannot be less than 0, but got "
+                      << quant_delay_;
   }
-
   // quant min and max value
   quant_min_ = 0;
   quant_max_ = (1 << num_bits_) - 1;
@@ -79,9 +75,8 @@ bool FakeQuantPerLayerGpuKernel::Init(const CNodePtr &kernel_node) {
 
   // init size
   auto input_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
-  is_null_input_ = CHECK_NULL_INPUT(input_shape);
+  is_null_input_ = CHECK_SHAPE_NULL(input_shape, kernel_name, "input");
   if (is_null_input_) {
-    MS_LOG(WARNING) << "For 'FakeQuantPerlayerGpuKernel', input is null";
     InitSizeLists();
     return true;
   }
@@ -96,7 +91,7 @@ bool FakeQuantPerLayerGpuKernel::Init(const CNodePtr &kernel_node) {
   return true;
 }
 
-void FakeQuantPerLayerGpuKernel::InitSizeLists() {
+void FakeQuantPerLayerGpuKernelMod::InitSizeLists() {
   input_size_list_.push_back(input_size_);        // x
   input_size_list_.push_back(sizeof(float));      // min
   input_size_list_.push_back(sizeof(float));      // max
@@ -106,8 +101,9 @@ void FakeQuantPerLayerGpuKernel::InitSizeLists() {
   workspace_size_list_.push_back(sizeof(float));  // nudge_max
 }
 
-bool FakeQuantPerLayerGpuKernel::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
-                                        const std::vector<AddressPtr> &outputs, void *stream_ptr) {
+bool FakeQuantPerLayerGpuKernelMod::Launch(const std::vector<AddressPtr> &inputs,
+                                           const std::vector<AddressPtr> &workspace,
+                                           const std::vector<AddressPtr> &outputs, void *stream_ptr) {
   if (is_null_input_) {
     return true;
   }
@@ -145,6 +141,6 @@ bool FakeQuantPerLayerGpuKernel::Launch(const std::vector<AddressPtr> &inputs, c
   return true;
 }
 
-MS_REG_GPU_KERNEL(FakeQuantPerLayer, FakeQuantPerLayerGpuKernel)
+MS_REG_GPU_KERNEL(FakeQuantPerLayer, FakeQuantPerLayerGpuKernelMod)
 }  // namespace kernel
 }  // namespace mindspore

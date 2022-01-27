@@ -1,7 +1,7 @@
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -25,11 +25,12 @@
 #include <vector>
 #include <list>
 #include <memory>
-#include <unordered_map>
-#include <unordered_set>
 #include <functional>
 #include <utility>
+#include <unordered_map>
 
+#include "utils/hash_map.h"
+#include "utils/hash_set.h"
 #include "ir/anf.h"
 #include "ir/manager.h"
 #include "utils/ordered_set.h"
@@ -39,6 +40,8 @@
 #include "ir/func_graph_cloner.h"
 #include "abstract/abstract_value.h"
 #include "api/ir/func_graph.h"
+#include "ir/func_graph_transform.h"
+#include "ir/func_graph_base.h"
 
 namespace mindspore {
 using BaseRefCounterMap = OrderedMap<BaseRef, int, BaseRefHash>;
@@ -81,6 +84,7 @@ const char FUNC_GRAPH_FLAG_IGNORE_VALUES[] = "ignore_values";
 const char FUNC_GRAPH_FLAG_DEFER_INLINE[] = "defer_inline";
 const char FUNC_GRAPH_FLAG_AFTER_BLOCK[] = "after_block";
 const char FUNC_GRAPH_FLAG_CORE[] = "core";
+const char FUNC_GRAPH_FLAG_K_GRAPH[] = "k_graph";
 const char FUNC_GRAPH_ATTR_GRAPH_KERNEL[] = "graph_kernel";
 const char FUNC_GRAPH_FLAG_SPECIALIZE_PARAMETER[] = "spec_param";
 const char FUNC_GRAPH_OUTPUT_NO_RECOMPUTE[] = "output_no_recompute";
@@ -91,68 +95,7 @@ const char kFuncGraphFlagBackPropEntry[] = "BackPropEntry";
 const char kFuncGraphFlagReAutoMonad[] = "ReAutoMonad";
 const char kFuncGraphFlagRecursive[] = "Recursive";
 
-namespace abstract {
-class AbstractKeywordArg;
-using AbstractKeywordArgPtr = std::shared_ptr<AbstractKeywordArg>;
-class AbstractFunction;
-using AbstractFunctionPtr = std::shared_ptr<AbstractFunction>;
-}  // namespace abstract
-
-// ANF transform class.
-// Either a primitive or a func_graph.
-class FuncGraphTransform {
- public:
-  enum Type { kGtPrimitive, kGtFuncGraph };
-
-  explicit FuncGraphTransform(const PrimitivePtr prim, const FuncGraphPtr func_graph = nullptr)
-      : prim_(prim), func_graph_(FuncGraphWeakPtr(func_graph)) {}
-
-  explicit FuncGraphTransform(const FuncGraphPtr &func_graph, const PrimitivePtr &prim = func_graph_prim_)
-      : prim_(prim), func_graph_(FuncGraphWeakPtr(func_graph)) {}
-
-  FuncGraphTransform(const FuncGraphTransform &t) : prim_(t.prim_), func_graph_(t.func_graph_) {}
-
-  ~FuncGraphTransform() = default;
-
-  Type type() const {
-    if (IsFuncGraph()) {
-      return kGtFuncGraph;
-    } else {
-      return kGtPrimitive;
-    }
-  }
-
-  bool IsPrimitive() const { return (func_graph_.lock() == nullptr); }
-  bool IsFuncGraph() const { return (func_graph_.lock() != nullptr); }
-  FuncGraphPtr func_graph() const { return func_graph_.lock(); }
-  PrimitivePtr primitive() const { return prim_; }
-
-  FuncGraphTransform &operator=(const FuncGraphTransform &t) {
-    if (this != &t) {
-      prim_ = t.prim_;
-      func_graph_ = t.func_graph_;
-    }
-    return *this;
-  }
-
- private:
-  PrimitivePtr prim_;
-  // FuncGraph will be hold by FuncGraphManager, so weak_ptr is enough here.
-  // And use weak_ptr can break the reference cycle between "primal" and "grad" graph in
-  // FPropRemapper::FinalizeGraph().
-  FuncGraphWeakPtr func_graph_;
-  static const PrimitivePtr func_graph_prim_;
-};
-
-class FuncGraphBase : public Value {
- public:
-  FuncGraphBase() = default;
-
-  ~FuncGraphBase() override = default;
-  MS_DECLARE_PARENT(FuncGraphBase, Value);
-};
-
-class FuncGraph : public api::FuncGraph, public FuncGraphBase, public EffectInfoHolder {
+class FuncGraph : public deprecated::api::FuncGraph, public FuncGraphBase, public EffectInfoHolder {
  public:
   using Drawer = std::function<void(const std::string &, const FuncGraphPtr &)>;
 
@@ -160,6 +103,8 @@ class FuncGraph : public api::FuncGraph, public FuncGraphBase, public EffectInfo
   explicit FuncGraph(GraphDebugInfoPtr &&debug_info);
   ~FuncGraph() override = default;
   MS_DECLARE_PARENT(FuncGraph, FuncGraphBase);
+
+  void DoBreakLoop() override;
 
   // Get the graph's abstract.
   abstract::AbstractFunctionPtr abstract();
@@ -236,8 +181,8 @@ class FuncGraph : public api::FuncGraph, public FuncGraphBase, public EffectInfo
   void set_is_bprop(bool is_brop) { is_bprop_ = is_brop; }
   bool is_bprop() const { return is_bprop_; }
 
-  std::unordered_map<std::string, ValuePtr> &attrs() { return attrs_; }
-  void set_attrs(const std::unordered_map<std::string, ValuePtr> &attrs) {
+  mindspore::HashMap<std::string, ValuePtr> &attrs() { return attrs_; }
+  void set_attrs(const mindspore::HashMap<std::string, ValuePtr> &attrs) {
     for (auto &attr : attrs) {
       attrs_[attr.first] = attr.second;
     }
@@ -250,8 +195,8 @@ class FuncGraph : public api::FuncGraph, public FuncGraphBase, public EffectInfo
   ValuePtr get_attr(const std::string &key) const final;
   void set_attr(const std::string &key, const ValuePtr &value) final { attrs_[key] = value; }
 
-  std::unordered_map<std::string, FuncGraphTransform> &transforms() { return transforms_; }
-  void set_transforms(const std::unordered_map<std::string, FuncGraphTransform> &transforms) {
+  mindspore::HashMap<std::string, FuncGraphTransform> &transforms() { return transforms_; }
+  void set_transforms(const mindspore::HashMap<std::string, FuncGraphTransform> &transforms) {
     transforms_ = transforms;
   }
 
@@ -262,7 +207,7 @@ class FuncGraph : public api::FuncGraph, public FuncGraphBase, public EffectInfo
   FuncGraphManagerPtr manager() const { return manager_.lock(); }
   void set_manager(const FuncGraphManagerPtr &m) { manager_ = std::weak_ptr<FuncGraphManager>(m); }
 
-  api::FuncGraphManagerPtr get_manager() const final { return manager_.lock(); }
+  deprecated::api::FuncGraphManagerPtr get_manager() const final { return manager_.lock(); }
 
   std::string ToString() const override;
   GraphDebugInfoPtr debug_info();
@@ -310,7 +255,7 @@ class FuncGraph : public api::FuncGraph, public FuncGraphBase, public EffectInfo
   bool DropFuncGraphUsed(const FuncGraphPtr &fg);
 
   // Get all value nodes in the inputs of J directly used by this func graph.
-  const std::unordered_map<AnfNodePtr, int> &j_value_nodes() const;
+  const mindspore::HashMap<AnfNodePtr, int> &j_value_nodes() const;
   void CopyJValueNodes(const FuncGraphPtr &source);
   void ClearJValueNodes();
   void AddJValueNode(const AnfNodePtr &value_node, int count = 1);
@@ -354,22 +299,22 @@ class FuncGraph : public api::FuncGraph, public FuncGraphBase, public EffectInfo
   }
   void GenerateVarParams(const FuncGraphPtr &specialized_graph, int variable_args_count, int pos_args_input_count,
                          std::vector<AnfNodePtr> *specialized_parameter_list,
-                         std::unordered_map<AnfNodePtr, AnfNodePtr> *repl_nodes) const;
+                         mindspore::HashMap<AnfNodePtr, AnfNodePtr> *repl_nodes) const;
 
   void GenerateKwParams(const FuncGraphPtr &specialized_graph,
                         const std::vector<abstract::AbstractKeywordArgPtr> &kwarg_list,
                         std::vector<AnfNodePtr> *specialized_parameter_list,
-                        std::unordered_map<AnfNodePtr, AnfNodePtr> *repl_nodes) const;
+                        mindspore::HashMap<AnfNodePtr, AnfNodePtr> *repl_nodes) const;
 
   void GenerateDefaultValue(const FuncGraphPtr &specialized_graph,
                             const std::vector<AnfNodePtr> &specialized_parameter_list,
-                            std::unordered_map<AnfNodePtr, AnfNodePtr> *repl_nodes) const;
+                            mindspore::HashMap<AnfNodePtr, AnfNodePtr> *repl_nodes) const;
 
   const std::vector<AnfNodePtr> &paramter_obj_nodes() const { return paramter_obj_nodes_; }
   void add_parameter_obj_node(const AnfNodePtr &p) { paramter_obj_nodes_.push_back(p); }
 
-  std::unordered_map<std::string, ValuePtr> attrs_;
-  std::unordered_map<std::string, FuncGraphTransform> transforms_;
+  mindspore::HashMap<std::string, ValuePtr> attrs_;
+  mindspore::HashMap<std::string, FuncGraphTransform> transforms_;
   // Parameter default value.
   std::map<std::string, AnfNodePtr> parameter_default_value_;
   size_t seen_;
@@ -396,13 +341,16 @@ class FuncGraph : public api::FuncGraph, public FuncGraphBase, public EffectInfo
 
   bool stub() const { return stub_; }
   void set_stub(bool stub) { stub_ = stub; }
-  static void set_drawer(Drawer drawer) { drawer_ = drawer; }
+  static void set_drawer(const Drawer &drawer) { drawer_ = drawer; }
   std::shared_ptr<bool> switch_input() const { return switch_input_; }
-  void set_switch_input(std::shared_ptr<bool> switch_input) { switch_input_ = switch_input; }
+  void set_switch_input(const std::shared_ptr<bool> &switch_input) { switch_input_ = switch_input; }
   std::shared_ptr<bool> switch_layer_input() const { return switch_layer_input_; }
-  void set_switch_layer_input(std::shared_ptr<bool> switch_layer_input) { switch_layer_input_ = switch_layer_input; }
-  bool ContainMultiTarget() const;
-  int64_t stage() { return stage_; }
+  void set_switch_layer_input(const std::shared_ptr<bool> &switch_layer_input) {
+    switch_layer_input_ = switch_layer_input;
+  }
+  bool ContainMultiTarget();
+  bool IsMultiTarget() const { return exist_multi_target_; }
+  int64_t stage() const { return stage_; }
   void set_stage(int64_t stage) { stage_ = stage; }
 
   bool dropped() const { return dropped_; }
@@ -413,7 +361,7 @@ class FuncGraph : public api::FuncGraph, public FuncGraphBase, public EffectInfo
 
   bool modify_output() const { return modify_output_; }
   void set_modify_output(bool modify_output) { modify_output_ = modify_output; }
-  const std::unordered_set<AnfNodePtr> &used_forward_nodes() const { return used_forward_nodes_; }
+  const mindspore::HashSet<AnfNodePtr> &used_forward_nodes() const { return used_forward_nodes_; }
   void set_used_forward_nodes(const std::vector<AnfNodePtr> &used_forward_nodes);
   void ClearUsedForwardNodes() { used_forward_nodes_.clear(); }
 
@@ -441,7 +389,7 @@ class FuncGraph : public api::FuncGraph, public FuncGraphBase, public EffectInfo
   AnfNodeCounterMap free_variables_;
 
   // All value nodes calling J in the function.
-  std::unordered_map<AnfNodePtr, int> j_value_nodes_;
+  mindspore::HashMap<AnfNodePtr, int> j_value_nodes_;
 
   // All user value nodes of this func graph, recording by CNode and its input's index.
   CNodeIndexCounterMap func_graph_cnodes_index_;
@@ -453,6 +401,7 @@ class FuncGraph : public api::FuncGraph, public FuncGraphBase, public EffectInfo
   // Whether there is a *args and **kwargs, and count kwonlyargs'number.
   bool has_vararg_;
   bool has_kwarg_;
+  bool exist_multi_target_;
   int kwonlyargs_count_;
   // Hyper param is placed on the top graph,
   // and positioned in the end of the param list, so we record the number to trace the position.
@@ -481,7 +430,7 @@ class FuncGraph : public api::FuncGraph, public FuncGraphBase, public EffectInfo
   void GenerateKwargReplNode(const FuncGraphPtr &specialized_graph,
                              const std::vector<AnfNodePtr> &kwarg_keys_tuple_nodes,
                              const std::vector<AnfNodePtr> &kwarg_values_tuple_nodes,
-                             std::unordered_map<AnfNodePtr, AnfNodePtr> *repl_nodes) const;
+                             mindspore::HashMap<AnfNodePtr, AnfNodePtr> *repl_nodes) const;
 
   // CNode order which relates to origin code order.
   OrderedSet<CNodePtr> order_;
@@ -505,7 +454,7 @@ class FuncGraph : public api::FuncGraph, public FuncGraphBase, public EffectInfo
   // If the graph is decorated by @ms_function and runs grad process in pynative mode,
   // forward nodes used in grad graph will be added to output for holding output values.
   bool modify_output_ = false;
-  std::unordered_set<AnfNodePtr> used_forward_nodes_;
+  mindspore::HashSet<AnfNodePtr> used_forward_nodes_;
 };
 
 inline CNodePtr NewCNode(const std::vector<AnfNodePtr> &inputs, const FuncGraphPtr &fg) {

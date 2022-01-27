@@ -20,20 +20,27 @@
 #include <nccl.h>
 #include <string>
 #include <vector>
-#include "runtime/hardware/communication_group.h"
+#include <memory>
+#include "runtime/hardware/collective/communication_group.h"
+#include "utils/dlopen_macro.h"
 
 namespace mindspore {
 namespace device {
 namespace gpu {
 class NvidiaCommunicationGroup : public CommunicationGroup {
  public:
-  explicit NvidiaCommunicationGroup(uint32_t size, const std::string name, const std::vector<uint32_t> &group_ranks)
-      : CommunicationGroup(size, name, group_ranks) {}
+  explicit NvidiaCommunicationGroup(const std::string &name, const std::vector<uint32_t> &group_ranks,
+                                    uint32_t global_rank);
 
-  ~NvidiaCommunicationGroup() = default;
+  ~NvidiaCommunicationGroup() override = default;
 
-  void Initialize() override;
-  void Finalize() override;
+  bool Initialize(void *root_info) override;
+  bool Finalize() override;
+
+  void *GenerateRootInfo(size_t *root_info_size) override;
+
+  // Return NCCL communicator because collective operations need it as a input.
+  const ncclComm_t &nccl_communicator() const;
 
  private:
   // The NCCL unique id for this group. Used to initialize this group's communicator.
@@ -42,6 +49,7 @@ class NvidiaCommunicationGroup : public CommunicationGroup {
   // NCCL communicator of this group.
   ncclComm_t comm_;
 };
+using NvidiaCommunicationGroupPtr = std::shared_ptr<NvidiaCommunicationGroup>;
 }  // namespace gpu
 }  // namespace device
 }  // namespace mindspore

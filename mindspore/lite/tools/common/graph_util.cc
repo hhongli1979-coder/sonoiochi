@@ -27,13 +27,12 @@
 #include "tools/common/node_util.h"
 #include "src/common/log_adapter.h"
 #include "src/common/utils.h"
-#include "tools/converter/ops/ops_def.h"
 #include "nnacl/op_base.h"
+#include "ops/make_tuple.h"
 
 namespace mindspore {
 namespace lite {
 namespace {
-enum QuantBitNum { QuantBitNum_INT8 = 8, QuantBitNum_INT16 = 16 };
 const int kZeroPointGap = 128;
 }  // namespace
 int SetFuncGraphOutput(const FuncGraphPtr &graph, const std::vector<AnfNodePtr> &outputs) {
@@ -45,7 +44,7 @@ int SetFuncGraphOutput(const FuncGraphPtr &graph, const std::vector<AnfNodePtr> 
     graph->set_output(outputs.front(), false);
     return RET_OK;
   }
-  auto make_tuple_prim_ptr = std::make_shared<lite::MakeTuple>();
+  auto make_tuple_prim_ptr = std::make_shared<ops::MakeTuple>();
   if (make_tuple_prim_ptr == nullptr) {
     MS_LOG(DEBUG) << "new MakeTuple failed";
     return lite::RET_NULL_PTR;
@@ -61,16 +60,16 @@ int SetFuncGraphOutput(const FuncGraphPtr &graph, const std::vector<AnfNodePtr> 
 }
 
 OpDefCopyer GetSimpleOpCopyer() {
-  return [](CNodeT *inCNode) -> std::unique_ptr<CNodeT> {
+  return [](const CNodeT &inCNode) -> std::unique_ptr<CNodeT> {
     std::unique_ptr<CNodeT> newCNode = std::make_unique<CNodeT>();
     if (newCNode == nullptr) {
       return nullptr;
     }
 
-    newCNode->name = inCNode->name;
-    newCNode->quantType = inCNode->quantType;
+    newCNode->name = inCNode.name;
+    newCNode->quantType = inCNode.quantType;
     newCNode->primitive = std::make_unique<schema::PrimitiveT>();
-    newCNode->primitive->value.type = inCNode->primitive->value.type;
+    newCNode->primitive->value.type = inCNode.primitive->value.type;
     return newCNode;
   };
 }
@@ -111,47 +110,6 @@ STATUS ReplaceTensorOfNode(schema::MetaGraphT *graphT, uint32_t nodeIdx, uint32_
     return RET_PARAM_INVALID;
   }
   graphT->allTensors.at(inTensorIdx).swap(tensor);
-  return RET_OK;
-}
-
-int DoBitPack(const int &bit_num, schema::TensorT *tensor_input) {
-  if (bit_num > 0 && bit_num < 8) {
-    std::vector<int8_t> origin_data(tensor_input->data.size());
-    auto status = memcpy_s(origin_data.data(), origin_data.size() * sizeof(int8_t), tensor_input->data.data(),
-                           tensor_input->data.size() * sizeof(uint8_t));
-    if (status != EOK) {
-      MS_LOG(ERROR) << "memcpy failed. " << status;
-      return RET_ERROR;
-    }
-    std::vector<uint8_t> pack_data{};
-    BitPack::BitPacking<int8_t, uint8_t>(bit_num, origin_data, &pack_data);
-    tensor_input->data.resize(pack_data.size() * sizeof(uint8_t));
-    status = memcpy_s(tensor_input->data.data(), tensor_input->data.size() * sizeof(uint8_t), pack_data.data(),
-                      pack_data.size() * sizeof(uint8_t));
-    if (status != EOK) {
-      MS_LOG(ERROR) << "memcpy_s failed. " << status;
-      return RET_ERROR;
-    }
-  } else if (bit_num > QuantBitNum_INT8 && bit_num < QuantBitNum_INT16) {
-    auto shape_size =
-      std::accumulate(tensor_input->dims.begin(), tensor_input->dims.end(), size_t(1), std::multiplies<size_t>());
-    std::vector<int16_t> origin_data(shape_size);
-    auto status = memcpy_s(origin_data.data(), origin_data.size() * sizeof(int16_t), tensor_input->data.data(),
-                           tensor_input->data.size() * sizeof(uint8_t));
-    if (status != EOK) {
-      MS_LOG(ERROR) << "memcpy failed. " << status;
-      return RET_ERROR;
-    }
-    std::vector<uint16_t> pack_data{};
-    BitPack::BitPacking<int16_t, uint16_t>(bit_num, origin_data, &pack_data);
-    tensor_input->data.resize(pack_data.size() * sizeof(uint16_t));
-    status = memcpy_s(tensor_input->data.data(), tensor_input->data.size() * sizeof(uint8_t), pack_data.data(),
-                      pack_data.size() * sizeof(uint16_t));
-    if (status != EOK) {
-      MS_LOG(ERROR) << "memcpy_s failed. " << status;
-      return RET_ERROR;
-    }
-  }
   return RET_OK;
 }
 
@@ -236,7 +194,7 @@ NodeIter InsertNodeBefore(schema::MetaGraphT *graphT, NodeIter existNodeIter, si
     }
     graphT->allTensors.emplace_back(std::move(toAddTensor));
     size_t toAddTensorIdx = graphT->allTensors.size() - 1;
-    auto toAddNode = opDefCopyer(toAddNodeIn.get());
+    auto toAddNode = opDefCopyer(*toAddNodeIn);
     if (toAddNode == nullptr) {
       MS_LOG(ERROR) << "copy toAddNodeIn failed";
       *errorCode = RET_NULL_PTR;
@@ -314,7 +272,7 @@ NodeIter InsertNodeAfter(schema::MetaGraphT *graphT, NodeIter existNodeIter, siz
     }
     graphT->allTensors.emplace_back(std::move(toAddTensor));
     size_t toAddTensorIdx = graphT->allTensors.size() - 1;
-    auto toAddNode = opDefCopyer(toAddNodeIn.get());
+    auto toAddNode = opDefCopyer(*toAddNodeIn);
     if (toAddNode == nullptr) {
       MS_LOG(ERROR) << "copy toAddNodeIn failed";
       *errorCode = RET_NULL_PTR;
@@ -415,25 +373,6 @@ std::vector<int> GetTransposePerm(MetaGraphT *graph, const std::unique_ptr<CNode
   return perm;
 }
 
-namespace {
-constexpr size_t kBitNumPerByte = 8;
-}
-
-std::string BoolVectorToString(const std::vector<bool> &bool_vec) {
-  size_t size_in_byte = ceil(bool_vec.size() / kBitNumPerByte);
-  std::string str(size_in_byte, '\0');
-  auto iter = str.begin();
-  size_t shift = kBitNumPerByte;
-  for (bool bit : bool_vec) {
-    *iter |= bit << (shift - 1);
-    if (--shift == 0) {
-      iter++;
-      shift = kBitNumPerByte;
-    }
-  }
-  return str;
-}
-
 TypeId GetAbstractTensorDtype(const abstract::AbstractTensorPtr &tensor) {
   if (tensor == nullptr || tensor->element() == nullptr) {
     MS_LOG(ERROR) << "abstract_tensor or abstract_tensor->element() is nullptr";
@@ -528,7 +467,7 @@ int TransferMetaGraph(const schema::MetaGraphT &graph, void **model_buf, size_t 
     MS_LOG(ERROR) << "GetBufferPointer nullptr";
     return RET_ERROR;
   }
-  *model_buf = malloc(*size);
+  *model_buf = new char[*size];
   if (*model_buf == nullptr) {
     MS_LOG(ERROR) << "malloc model_buf failed";
     return RET_ERROR;

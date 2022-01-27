@@ -6,6 +6,7 @@ file(GLOB_RECURSE _PIPELINE_SRC_FILES RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
     "validator.cc"
     "remove_value_node_dup.cc"
     "pipeline_split.cc"
+    "compile_cache_manager.cc"
     "parse/*.cc"
     "static_analysis/*.cc"
 )
@@ -20,7 +21,7 @@ set_property(SOURCE ${PARSER_SRC_FILES} PROPERTY COMPILE_DEFINITIONS SUBMODULE_I
 file(GLOB_RECURSE ANALYZER_SRC_FILES "static_analysis/*.cc")
 set_property(SOURCE ${ANALYZER_SRC_FILES} PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_ANALYZER)
 
-if(ENABLE_GE OR ENABLE_D)
+if(ENABLE_D)
     file(GLOB_RECURSE _PIPELINE_GE_SRC_FILES RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "pipeline_ge.cc")
     list(APPEND _PIPELINE_SRC_FILES ${_PIPELINE_GE_SRC_FILES})
 endif()

@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -27,13 +27,10 @@
 namespace mindspore {
 namespace kernel {
 template <typename T, typename S>
-class CastAllGpuFwdKernel : public GpuKernel {
+class CastAllFwdGpuKernelMod : public NativeGpuKernelMod {
  public:
-  CastAllGpuFwdKernel() : max_(0), input_size_(0), output_size_(0), num_input_(0), is_null_input_(false) {}
-  ~CastAllGpuFwdKernel() override = default;
-  const std::vector<size_t> &GetInputSizeList() const override { return input_size_list_; }
-  const std::vector<size_t> &GetOutputSizeList() const override { return output_size_list_; }
-  const std::vector<size_t> &GetWorkspaceSizeList() const override { return workspace_size_list_; }
+  CastAllFwdGpuKernelMod() : max_(0), input_size_(0), output_size_(0), num_input_(0), is_null_input_(false) {}
+  ~CastAllFwdGpuKernelMod() override = default;
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs, void *stream_ptr) override {
@@ -66,14 +63,14 @@ class CastAllGpuFwdKernel : public GpuKernel {
   }
 
   bool Init(const CNodePtr &kernel_node) override {
+    auto kernel_name = AnfAlgo::GetCNodeName(kernel_node);
     kernel_node_ = kernel_node;
     num_input_ = GetAttr<size_t>(kernel_node, "n");
     size_ = std::make_unique<size_t[]>(num_input_);
     for (size_t i = 0; i < num_input_; i++) {
       auto shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, i);
-      is_null_input_ = CHECK_NULL_INPUT(shape);
+      is_null_input_ = CHECK_SHAPE_NULL(shape, kernel_name, "input");
       if (is_null_input_) {
-        MS_LOG(WARNING) << "For 'CastAllGpuKernel', input is null";
         InitSizeLists();
         return true;
       }
@@ -101,9 +98,6 @@ class CastAllGpuFwdKernel : public GpuKernel {
     output_size_list_.push_back(output_size_);
   }
 
-  std::vector<size_t> input_size_list_;
-  std::vector<size_t> output_size_list_;
-  std::vector<size_t> workspace_size_list_;
   std::unique_ptr<size_t[]> size_;
   size_t max_;
   size_t input_size_;

@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -28,15 +28,36 @@
 
 namespace mindspore {
 namespace kernel {
-template <typename T>
-class Conv3dGradInputGpuKernel : public GpuKernel {
- public:
-  Conv3dGradInputGpuKernel() { ResetResource(); }
-  ~Conv3dGradInputGpuKernel() override { DestroyResource(); }
+constexpr int kNumDims = 5;
+constexpr int kConvDims = 3;
 
-  const std::vector<size_t> &GetInputSizeList() const override { return input_size_list_; }
-  const std::vector<size_t> &GetOutputSizeList() const override { return output_size_list_; }
-  const std::vector<size_t> &GetWorkspaceSizeList() const override { return workspace_size_list_; }
+constexpr size_t k3DPadSize = 6;
+constexpr size_t kHead3DPadIndex = 0;
+constexpr size_t kTail3DPadIndex = 1;
+constexpr size_t kTop3DPadIndex = 2;
+constexpr size_t kBottom3DPadIndex = 3;
+constexpr size_t kLeft3DPadIndex = 4;
+constexpr size_t kRight3DPadIndex = 5;
+
+constexpr size_t kPadIdxDepth = 0;
+constexpr size_t kPadIdxHeight = 1;
+constexpr size_t kPadIdxWidth = 2;
+
+constexpr size_t k3DStrideSize = 5;
+constexpr size_t kDepth3DStrideIndex = 2;
+constexpr size_t kHeight3DStrideIndex = 3;
+constexpr size_t kWidth3DStrideIndex = 4;
+
+constexpr size_t k3DDilationSize = 5;
+constexpr size_t kDepth3DDilationIndex = 2;
+constexpr size_t kHeight3DDilationIndex = 3;
+constexpr size_t kWidth3DDilationIndex = 4;
+
+template <typename T>
+class Conv3dGradInputGpuKernelMod : public NativeGpuKernelMod {
+ public:
+  Conv3dGradInputGpuKernelMod() { ResetResource(); }
+  ~Conv3dGradInputGpuKernelMod() override { DestroyResource(); }
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs, void *stream_ptr) override {
@@ -70,36 +91,33 @@ class Conv3dGradInputGpuKernel : public GpuKernel {
     return true;
   }
 
-  bool CheckNull(const std::vector<size_t> dy_shape, const std::vector<size_t> filter_shape) {
-    is_null_input_ = CHECK_NULL_INPUT(dy_shape) || CHECK_NULL_INPUT(filter_shape);
-    if (is_null_input_) {
-      MS_LOG(WARNING) << "For 'Conv3dGradInputGpuKernel', input is null.";
-      InitSizeLists();
-      return true;
+  void CheckSize(const size_t value, const size_t expect_value, const string arg_name) {
+    if (value != expect_value) {
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the dimension of " << arg_name << " should be "
+                        << expect_value << ", but got " << value;
     }
-    return false;
   }
 
   bool Init(const CNodePtr &kernel_node) override {
+    kernel_name_ = AnfAlgo::GetCNodeName(kernel_node);
     kernel_node_ = kernel_node;
     InitResource();
-    if (!CheckParam(kernel_node)) {
-      return false;
-    }
+    (void)CheckParam(kernel_node);
     cudnn_data_type_ = GetCudnnDataType(TypeIdLabel(AnfAlgo::GetInputDeviceDataType(kernel_node, 0)));
     data_format_ = kOpFormat_NCDHW;
     auto filter_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
     auto dy_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 1);
-    if (CheckNull(dy_shape, filter_shape)) {
+    is_null_input_ =
+      CHECK_SHAPE_NULL(filter_shape, kernel_name_, "weight") || CHECK_SHAPE_NULL(dy_shape, kernel_name_, "dy");
+    if (is_null_input_) {
+      InitSizeLists();
       return true;
     }
     std::vector<size_t> input_shape;
     GetInputShape(kernel_node, &input_shape);
     compute_format_ = CUDNN_TENSOR_NCHW;
     CheckTensorSize({input_shape});
-    if (input_shape.size() != 5) {
-      MS_LOG(EXCEPTION) << "For 'Conv3dGradInputGpuBkwKernel', the dimension of input must be 5.";
-    }
+    (void)CheckSize(input_shape.size(), 5, "input");
     n_ = SizeToInt(input_shape[0]);
     c_ = SizeToInt(input_shape[1]);
     old_depth_ = SizeToInt(input_shape[2]);
@@ -113,63 +131,9 @@ class Conv3dGradInputGpuKernel : public GpuKernel {
     std::vector<int64_t> pad_list_me = GetAttr<std::vector<int64_t>>(kernel_node, "pad_list");
     (void)std::transform(pad_list_me.begin(), pad_list_me.end(), std::back_inserter(pad_list),
                          [](const int64_t &value) { return static_cast<int>(value); });
-    if (pad_list.size() != 6) {
-      MS_LOG(EXCEPTION) << "For 'Conv3dGradInputGpuBkwKernel', the length of pad_list must be 6.";
-    }
-    pad_depth_ = pad_list[0];
-    pad_height_ = pad_list[2];
-    pad_width_ = pad_list[4];
-    use_pad_ = !((pad_depth_ == pad_list[1]) && (pad_height_ == pad_list[3]) && (pad_width_ == pad_list[5]));
-    pad_mode_ = GetAttr<std::string>(kernel_node, "pad_mode");
+    SetPad(kernel_node, pad_list);
     SetStrideAndDilation(kernel_node);
-    cudnnTensorDescriptor_t dx_desc_real = nullptr;
-    const int kNumDims = 5;
-    const int kConvDims = 3;
-    int padA[kConvDims];
-    int strideA[kConvDims] = {stride_[2], stride_[3], stride_[4]};
-    int dilaA[kConvDims] = {dilation_[2], dilation_[3], dilation_[4]};
-    if (use_pad_) {
-      pad_depth_ = pad_list[0] + pad_list[1];
-      pad_height_ = pad_list[2] + pad_list[3];
-      pad_width_ = pad_list[4] + pad_list[5];
-      pad_head_ = pad_list[0];
-      pad_top_ = pad_list[2];
-      pad_left_ = pad_list[4];
-      int dimA[kNumDims];
-      int strideApadded[kNumDims];
-      if (data_format_ != kOpFormat_NCDHW) {
-        MS_LOG(EXCEPTION) << "Conv3dGradInputGpuKernel only support NCDHW format right now.";
-      }
-      auto padded_shape = {IntToSize(n_), IntToSize(c_), IntToSize(old_depth_ + pad_depth_),
-                           IntToSize(old_height_ + pad_height_), IntToSize(old_width_ + pad_width_)};
-      SetDimA(padded_shape, dimA, kNumDims, data_format_);
-      SetStrideA(padded_shape, strideApadded, kNumDims, data_format_);
-      CHECK_CUDNN_RET_WITH_EXCEPT(
-        kernel_node_, cudnnSetTensorNdDescriptor(padded_descriptor_, cudnn_data_type_, kNumDims, dimA, strideApadded),
-        "cudnnSetTensorNdDescriptor failed");
-      padA[0] = 0;
-      padA[1] = 0;
-      padA[2] = 0;
-      CHECK_CUDNN_RET_WITH_EXCEPT(kernel_node_,
-                                  cudnnSetConvolutionNdDescriptor(conv_desc_, kConvDims, padA, strideA, dilaA,
-                                                                  CUDNN_CROSS_CORRELATION, CUDNN_DATA_FLOAT),
-                                  "cudnnSetConvolutionNdDescriptor failed");
-      dx_desc_real = padded_descriptor_;
-    } else {
-      if (pad_mode_ == kValidPadModeUpperCase || pad_mode_ == kValidPadModeLowerCase) {
-        pad_depth_ = 0;
-        pad_height_ = 0;
-        pad_width_ = 0;
-      }
-      padA[0] = pad_depth_;
-      padA[1] = pad_height_;
-      padA[2] = pad_width_;
-      CHECK_CUDNN_RET_WITH_EXCEPT(kernel_node_,
-                                  cudnnSetConvolutionNdDescriptor(conv_desc_, kConvDims, padA, strideA, dilaA,
-                                                                  CUDNN_CROSS_CORRELATION, CUDNN_DATA_FLOAT),
-                                  "cudnnSetConvolution2dDescriptor failed");
-      dx_desc_real = dx_desc_;
-    }
+    auto dx_desc_real = GetDxDescReal(pad_list);
     if (cudnn_data_type_ == CUDNN_DATA_HALF) {
       CHECK_CUDNN_RET_WITH_EXCEPT(kernel_node_, cudnnSetConvolutionMathType(conv_desc_, CUDNN_TENSOR_OP_MATH),
                                   "cudnnSetConvolutionMathType failed.")
@@ -203,6 +167,7 @@ class Conv3dGradInputGpuKernel : public GpuKernel {
     c_ = 0;
     group_ = 1;
     is_null_input_ = false;
+    kernel_name_ = "Conv3dGradInput";
     dy_size_ = 0;
     w_size_ = 0;
     output_size_ = 0;
@@ -276,25 +241,15 @@ class Conv3dGradInputGpuKernel : public GpuKernel {
   }
 
  private:
-  bool CheckParam(const CNodePtr &kernel_node) {
+  void CheckParam(const CNodePtr &kernel_node) {
     size_t input_num = AnfAlgo::GetInputTensorNum(kernel_node);
     if (input_num != 2) {
-      MS_LOG(ERROR) << "Input number is " << input_num << ", but Conv3dGradInputGpuKernel needs 2 inputs.";
-      return false;
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of inputs should be 2, but got " << input_num;
     }
     size_t output_num = AnfAlgo::GetOutputTensorNum(kernel_node);
     if (output_num != 1) {
-      MS_LOG(ERROR) << "Output number is " << output_num << ", but Conv3dGradInputGpuKernel needs 1 output.";
-      return false;
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of outputs should be 1, but got " << output_num;
     }
-    return true;
-  }
-
-  void SetPad(const std::vector<int> &input_shape, const CNodePtr &kernel_node) {
-    std::vector<int> pad_list;
-    std::vector<int64_t> pad_list_me = GetAttr<std::vector<int64_t>>(kernel_node, "pad_list");
-    (void)std::transform(pad_list_me.begin(), pad_list_me.end(), std::back_inserter(pad_list),
-                         [](const int64_t &value) { return static_cast<int>(value); });
   }
 
   void SelectAlgorithm(cudnnTensorDescriptor_t dx_desc_real) {
@@ -349,18 +304,87 @@ class Conv3dGradInputGpuKernel : public GpuKernel {
                          [](const int64_t &value) { return static_cast<int>(value); });
     (void)std::transform(dilation_me.begin(), dilation_me.end(), std::back_inserter(dilation_),
                          [](const int64_t &value) { return static_cast<int>(value); });
-    if (stride_.size() != 5) {
-      MS_LOG(EXCEPTION) << "Conv3dGradInputGpuKernel stride must be 5d, but got " << stride_.size();
+    if (stride_.size() != k3DStrideSize) {
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the length of 'stride' should be 5, but got "
+                        << stride_.size();
     }
     if (stride_[0] != 1 || stride_[1] != 1) {
-      MS_LOG(EXCEPTION) << "Conv3dGradInputGpuKernel stride only support 1 in N axis and C axis!";
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the value of 'stride' at 0 and 1 axis should be 1, but got "
+                        << "stride[0]: " << stride_[0] << ", stride[1]: " << stride_[1];
     }
-    if (dilation_.size() != 5) {
-      MS_LOG(EXCEPTION) << "Conv3dGradInputGpuKernel dilation must be 5d!";
+    if (dilation_.size() != k3DDilationSize) {
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the length of 'dilation' should be 5, but got "
+                        << dilation_.size();
     }
     if (dilation_[0] != 1 || dilation_[1] != 1) {
-      MS_LOG(EXCEPTION) << "Conv3dGradInputGpuKernel dilation only support 1 in N axis and C axis!";
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the value of 'dilation' at 0 and 1 axis should be 1, but got "
+                        << "dilation[0]: " << dilation_[0] << ", dilation[1]: " << dilation_[1];
     }
+  }
+
+  void SetPad(const CNodePtr &kernel_node, const std::vector<int> &pad_list) {
+    if (pad_list.size() != k3DPadSize) {
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the length of 'pad' should be 6, but got " << pad_list.size();
+    }
+    pad_depth_ = pad_list[kHead3DPadIndex];
+    pad_height_ = pad_list[kTop3DPadIndex];
+    pad_width_ = pad_list[kLeft3DPadIndex];
+    use_pad_ = !((pad_depth_ == pad_list[1]) && (pad_height_ == pad_list[3]) && (pad_width_ == pad_list[5]));
+    pad_mode_ = GetAttr<std::string>(kernel_node, "pad_mode");
+  }
+
+  cudnnTensorDescriptor_t GetDxDescReal(const std::vector<int> &pad_list) {
+    cudnnTensorDescriptor_t dx_desc_real = nullptr;
+    int padA[kConvDims];
+    int strideA[kConvDims] = {stride_[kDepth3DStrideIndex], stride_[kHeight3DStrideIndex],
+                              stride_[kWidth3DStrideIndex]};
+    int dilaA[kConvDims] = {dilation_[kDepth3DDilationIndex], dilation_[kHeight3DDilationIndex],
+                            dilation_[kWidth3DDilationIndex]};
+    if (use_pad_) {
+      pad_depth_ = pad_list[kHead3DPadIndex] + pad_list[kTail3DPadIndex];
+      pad_height_ = pad_list[kTop3DPadIndex] + pad_list[kBottom3DPadIndex];
+      pad_width_ = pad_list[kLeft3DPadIndex] + pad_list[kRight3DPadIndex];
+      pad_head_ = pad_list[kHead3DPadIndex];
+      pad_top_ = pad_list[kTop3DPadIndex];
+      pad_left_ = pad_list[kLeft3DPadIndex];
+      int dimA[kNumDims];
+      int strideApadded[kNumDims];
+      if (data_format_ != kOpFormat_NCDHW) {
+        MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the value of 'data_format' only support 'NCDHW' right now "
+                          << ", but got " << data_format_;
+      }
+      auto padded_shape = {IntToSize(n_), IntToSize(c_), IntToSize(old_depth_ + pad_depth_),
+                           IntToSize(old_height_ + pad_height_), IntToSize(old_width_ + pad_width_)};
+      SetDimA(padded_shape, dimA, kNumDims, data_format_);
+      SetStrideA(padded_shape, strideApadded, kNumDims, data_format_);
+      CHECK_CUDNN_RET_WITH_EXCEPT(
+        kernel_node_, cudnnSetTensorNdDescriptor(padded_descriptor_, cudnn_data_type_, kNumDims, dimA, strideApadded),
+        "cudnnSetTensorNdDescriptor failed");
+      padA[kPadIdxDepth] = 0;
+      padA[kPadIdxHeight] = 0;
+      padA[kPadIdxWidth] = 0;
+      CHECK_CUDNN_RET_WITH_EXCEPT(kernel_node_,
+                                  cudnnSetConvolutionNdDescriptor(conv_desc_, kConvDims, padA, strideA, dilaA,
+                                                                  CUDNN_CROSS_CORRELATION, CUDNN_DATA_FLOAT),
+                                  "cudnnSetConvolutionNdDescriptor failed");
+      dx_desc_real = padded_descriptor_;
+    } else {
+      if (pad_mode_ == kValidPadModeUpperCase || pad_mode_ == kValidPadModeLowerCase) {
+        pad_depth_ = 0;
+        pad_height_ = 0;
+        pad_width_ = 0;
+      }
+      padA[kPadIdxDepth] = pad_depth_;
+      padA[kPadIdxHeight] = pad_height_;
+      padA[kPadIdxWidth] = pad_width_;
+      CHECK_CUDNN_RET_WITH_EXCEPT(kernel_node_,
+                                  cudnnSetConvolutionNdDescriptor(conv_desc_, kConvDims, padA, strideA, dilaA,
+                                                                  CUDNN_CROSS_CORRELATION, CUDNN_DATA_FLOAT),
+                                  "cudnnSetConvolution2dDescriptor failed");
+      dx_desc_real = dx_desc_;
+    }
+
+    return dx_desc_real;
   }
 
   cudnnHandle_t cudnn_handle_;
@@ -372,9 +396,7 @@ class Conv3dGradInputGpuKernel : public GpuKernel {
   cudnnConvolutionBwdDataAlgo_t algo_;
   std::string pad_mode_;
   std::string data_format_ = kOpFormat_NCDHW;
-  std::vector<size_t> input_size_list_;
-  std::vector<size_t> output_size_list_;
-  std::vector<size_t> workspace_size_list_;
+
   cudnnDataType_t cudnn_data_type_;
   cudnnTensorFormat_t compute_format_;
   int old_depth_;
@@ -392,6 +414,7 @@ class Conv3dGradInputGpuKernel : public GpuKernel {
   std::vector<int> dilation_;
   int group_;
   bool is_null_input_;
+  std::string kernel_name_;
   size_t dy_size_;
   size_t w_size_;
   size_t output_size_;

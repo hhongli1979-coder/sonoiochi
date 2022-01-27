@@ -117,21 +117,21 @@ int TrainExport::QuantTensorData(schema::TensorT *dest_tensor, const lite::Tenso
     MS_LOG(ERROR) << "Quant Params is empty";
     return RET_ERROR;
   }
-  int quant_max = QuantMax(bit_num, kNumberTypeInt8);
-  int quant_min = QuantMin(bit_num, kNumberTypeInt8);
+  int quant_max = QuantMax(bit_num, false);
+  int quant_min = QuantMin(bit_num, false);
   std::vector<int8_t> data(src_tensor->ElementsNum());
   std::vector<schema::QuantParamT> quant_params;
 
   STATUS ret = RET_OK;
   if (channels == kPerTensor) {
     ret = DoPerLayerQuant<int8_t>(reinterpret_cast<float *>(src_tensor->data()), src_tensor->ElementsNum(),
-                                  &(quant_params), quant_max, quant_min, bit_num, false, &data);
+                                  &(quant_params), quant_max, quant_min, bit_num, &data, false, false);
   } else {
     ret = DoPerChannelQuant<int8_t>(reinterpret_cast<float *>(src_tensor->data()), src_tensor->ElementsNum(),
                                     schema::QuantType_QUANT_WEIGHT, &(quant_params), quant_max, quant_min, bit_num,
-                                    false, &data, dest_tensor->dims, preferred_dim);
+                                    &data, dest_tensor->dims, preferred_dim, false, false);
   }
-  if (ret == RET_QUANT_CONTINUE) {
+  if (ret == RET_NO_CHANGE) {
     MS_LOG(DEBUG) << "No Need to quant per channel";
     return RET_OK;
   }
@@ -350,7 +350,7 @@ int TrainExport::ExportTensor(const Model *model, const std::vector<mindspore::l
                               const std::vector<std::string> &output_names, const std::set<size_t> &out_set) {
   for (auto index : map_index) {
     auto id = index.first;
-    size_t pid = id - offset;
+    size_t pid = id - static_cast<size_t>(offset);
     mindspore::lite::Tensor *tensor = tensors.at(pid);
     schema::Tensor *scTensor = model->all_tensors_.at(pid);
     auto preferred_dim =
@@ -389,22 +389,22 @@ int TrainExport::ExportNet(const std::vector<mindspore::kernel::LiteKernel *> &k
                            QuantizationType quant_type) {
   std::vector<std::pair<size_t, tensor_info>> map_index;
   std::set<size_t> out_set;
-  int offset = meta_graph_->allTensors.size();
-  int tensor_idx = offset;
-  quant_type_ = quant_type;
   if (meta_graph_ == nullptr) {
     int status = ExportInit(model->name_, model->version_);
     if (status != RET_OK) {
       return status;
     }
   }
+  int offset = meta_graph_->allTensors.size();
+  int tensor_idx = offset;
+  quant_type_ = quant_type;
   PrepareRemap(offset);
 
   for (const auto kernel : kernels) {
     std::vector<uint32_t> in_idx, out_idx;
     size_t input_index = 0;
     for (const auto tensor : kernel->in_tensors()) {
-      size_t id = TSFindTensor(tensors, tensor) + offset;
+      size_t id = TSFindTensor(tensors, tensor) + static_cast<size_t>(offset);
       if (id == tensors.size()) {
         MS_LOG(ERROR) << "cannot find tensor " + tensor->ToString() + " in model";
         return RET_ERROR;
@@ -543,7 +543,7 @@ int TrainExport::ExportInit(const std::string model_name, std::string version) {
 
 int TrainExport::SaveToFile() { return MetaGraphSerializer::Save(*meta_graph_, file_name_); }
 
-int TrainExport::IsInputTensor(const schema::TensorT &t) {
+bool TrainExport::IsInputTensor(const schema::TensorT &t) {
   int total_dims = std::accumulate(t.dims.begin(), t.dims.end(), 1, std::multiplies<int>());
   return ((t.data.size() == 0) && (total_dims != 0));
 }

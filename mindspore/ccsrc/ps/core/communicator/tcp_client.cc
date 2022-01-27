@@ -37,14 +37,14 @@ event_base *TcpClient::event_base_ = nullptr;
 std::mutex TcpClient::event_base_mutex_;
 bool TcpClient::is_started_ = false;
 
-TcpClient::TcpClient(const std::string &address, std::uint16_t port, Configuration *const config)
+TcpClient::TcpClient(const std::string &address, std::uint16_t port, NodeRole peer_role)
     : event_timeout_(nullptr),
       buffer_event_(nullptr),
       server_address_(std::move(address)),
       server_port_(port),
+      peer_role_(peer_role),
       is_stop_(true),
-      is_connected_(false),
-      config_(config) {
+      is_connected_(false) {
   message_handler_.SetCallback(
     [this](const std::shared_ptr<MessageMeta> &meta, const Protos &protos, const void *data, size_t size) {
       if (message_callback_) {
@@ -70,6 +70,19 @@ void TcpClient::set_disconnected_callback(const OnDisconnected &disconnected) { 
 
 void TcpClient::set_connected_callback(const OnConnected &connected) { connected_callback_ = connected; }
 
+std::string TcpClient::PeerRoleName() const {
+  switch (peer_role_) {
+    case SERVER:
+      return "Server";
+    case WORKER:
+      return "Worker";
+    case SCHEDULER:
+      return "Scheduler";
+    default:
+      return "RoleUndefined";
+  }
+}
+
 bool TcpClient::WaitConnected(const uint32_t &connected_timeout) {
   std::unique_lock<std::mutex> lock(connection_mutex_);
   bool res = connection_cond_.wait_for(lock, std::chrono::seconds(connected_timeout),
@@ -94,7 +107,6 @@ void TcpClient::Init() {
   if (event_base_ == nullptr) {
     event_base_ = event_base_new();
     MS_EXCEPTION_IF_NULL(event_base_);
-    is_stop_ = false;
   }
 
   sockaddr_in sin{};
@@ -166,22 +178,34 @@ void TcpClient::SetTcpNoDelay(const evutil_socket_t &fd) {
   }
 }
 
-void TcpClient::TimeoutCallback(evutil_socket_t, std::int16_t, void *arg) {
-  MS_EXCEPTION_IF_NULL(arg);
-  auto tcp_client = reinterpret_cast<TcpClient *>(arg);
-  tcp_client->Init();
+void TcpClient::TimeoutCallback(evutil_socket_t, std::int16_t, void *const arg) {
+  try {
+    MS_EXCEPTION_IF_NULL(arg);
+    auto tcp_client = reinterpret_cast<TcpClient *>(arg);
+    tcp_client->Init();
+  } catch (const std::exception &e) {
+    MS_LOG(ERROR) << "Catch exception: " << e.what();
+  }
 }
 
-void TcpClient::ReadCallback(struct bufferevent *bev, void *ctx) {
+void TcpClient::ReadCallback(struct bufferevent *bev, void *const ctx) {
+  try {
+    MS_EXCEPTION_IF_NULL(ctx);
+    auto tcp_client = reinterpret_cast<TcpClient *>(ctx);
+    tcp_client->ReadCallbackInner(bev);
+  } catch (const std::exception &e) {
+    MS_LOG(ERROR) << "Catch exception: " << e.what();
+  }
+}
+
+void TcpClient::ReadCallbackInner(struct bufferevent *bev) {
   MS_EXCEPTION_IF_NULL(bev);
-  MS_EXCEPTION_IF_NULL(ctx);
-  auto tcp_client = reinterpret_cast<TcpClient *>(ctx);
 
   char read_buffer[kMessageChunkLength];
   size_t read = 0;
 
   while ((read = bufferevent_read(bev, &read_buffer, sizeof(read_buffer))) > 0) {
-    tcp_client->OnReadHandler(read_buffer, read);
+    OnReadHandler(read_buffer, read);
   }
 }
 
@@ -202,7 +226,8 @@ void TcpClient::TimerCallback(evutil_socket_t, int16_t, void *arg) {
 }
 
 void TcpClient::NotifyConnected() {
-  MS_LOG(INFO) << "Client connected to the server!";
+  MS_LOG(INFO) << "Client connected to the server! Peer " << PeerRoleName() << " ip: " << server_address_
+               << ", port: " << server_port_;
   is_connected_ = true;
   connection_cond_.notify_all();
 }
@@ -219,26 +244,40 @@ bool TcpClient::EstablishSSL() {
   return true;
 }
 
-void TcpClient::EventCallback(struct bufferevent *bev, std::int16_t events, void *ptr) {
+void TcpClient::EventCallback(struct bufferevent *bev, std::int16_t events, void *const ptr) {
+  try {
+    MS_EXCEPTION_IF_NULL(ptr);
+    auto tcp_client = reinterpret_cast<TcpClient *>(ptr);
+    tcp_client->EventCallbackInner(bev, events);
+  } catch (const std::exception &e) {
+    MS_LOG(ERROR) << "Catch exception: " << e.what();
+  }
+}
+
+void TcpClient::EventCallbackInner(struct bufferevent *bev, std::int16_t events) {
   MS_EXCEPTION_IF_NULL(bev);
-  MS_EXCEPTION_IF_NULL(ptr);
-  auto tcp_client = reinterpret_cast<TcpClient *>(ptr);
   if (events & BEV_EVENT_CONNECTED) {
     // Connected
-    if (tcp_client->connected_callback_) {
-      tcp_client->connected_callback_();
+    if (connected_callback_) {
+      connected_callback_();
     }
-    tcp_client->NotifyConnected();
+    NotifyConnected();
     evutil_socket_t fd = bufferevent_getfd(bev);
     SetTcpNoDelay(fd);
-    MS_LOG(INFO) << "Client connected!";
+    MS_LOG(INFO) << "Client connected! Peer " << PeerRoleName() << " ip: " << server_address_
+                 << ", port: " << server_port_;
   } else if (events & BEV_EVENT_ERROR) {
-    MS_LOG(WARNING) << "The client will retry to connect to the server!";
-    if (tcp_client->disconnected_callback_) {
-      tcp_client->disconnected_callback_();
+    MS_LOG(WARNING) << "The client will retry to connect to the server! Peer " << PeerRoleName()
+                    << " ip: " << server_address_ << ", port: " << server_port_;
+    if (disconnected_callback_) {
+      disconnected_callback_();
     }
   } else if (events & BEV_EVENT_EOF) {
-    MS_LOG(WARNING) << "Client connected end of file";
+    MS_LOG(WARNING) << "Client connected end of file! Peer " << PeerRoleName() << " ip: " << server_address_
+                    << ", port: " << server_port_;
+    if (disconnected_callback_) {
+      disconnected_callback_();
+    }
   }
 }
 
@@ -252,6 +291,8 @@ void TcpClient::Start() {
   event_base_mutex_.unlock();
   MS_EXCEPTION_IF_NULL(event_base_);
   int ret = event_base_dispatch(event_base_);
+  // is_started_ should be false when finish dispatch
+  is_started_ = false;
   MSLOG_IF(INFO, ret == 0, NoExceptionType) << "Event base dispatch success!";
   MSLOG_IF(mindspore::ERROR, ret == 1, NoExceptionType)
     << "Event base dispatch failed with no events pending or active!";

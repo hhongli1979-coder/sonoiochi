@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -27,7 +27,7 @@ constexpr size_t kGatherNdOutputsNum = 1;
 }  // namespace
 
 template <typename T>
-void GatherNdCPUKernel<T>::InitKernel(const CNodePtr &kernel_node) {
+void GatherNdCpuKernelMod<T>::InitKernel(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
   kernel_name_ = AnfAlgo::GetCNodeName(kernel_node);
   input_shapes_ = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
@@ -45,7 +45,8 @@ void GatherNdCPUKernel<T>::InitKernel(const CNodePtr &kernel_node) {
   size_t dim_after_indices = 1;
   size_t dim_indices_last = indices_shapes_[indices_shapes_.size() - IntToSize(1)];
   if (dim_indices_last == 0) {
-    MS_LOG(EXCEPTION) << "Value of indices_shapes_[" << indices_shapes_.size() << " - 1] should not be 0";
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the value of indices_shapes_[" << indices_shapes_.size()
+                      << " - 1] should not be 0.";
   }
   for (size_t i = dim_indices_last; i < input_shapes_.size(); i++) {
     dim_after_indices *= input_shapes_[i];
@@ -70,9 +71,9 @@ void GatherNdCPUKernel<T>::InitKernel(const CNodePtr &kernel_node) {
 }
 
 template <typename T>
-bool GatherNdCPUKernel<T>::Launch(const std::vector<kernel::AddressPtr> &inputs,
-                                  const std::vector<kernel::AddressPtr> &,
-                                  const std::vector<kernel::AddressPtr> &outputs) {
+bool GatherNdCpuKernelMod<T>::Launch(const std::vector<kernel::AddressPtr> &inputs,
+                                     const std::vector<kernel::AddressPtr> &,
+                                     const std::vector<kernel::AddressPtr> &outputs) {
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kGatherNdInputsNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kGatherNdOutputsNum, kernel_name_);
   const auto *input_addr = reinterpret_cast<T *>(inputs[0]->addr);
@@ -85,7 +86,8 @@ bool GatherNdCPUKernel<T>::Launch(const std::vector<kernel::AddressPtr> &inputs,
 
   size_t num = output_dim0 * output_dim1;
   if (num > MAX_INT) {
-    MS_LOG(EXCEPTION) << "Exceed MAX_INT: " << MAX_INT << ", dim0: " << output_dim0 << ", dim1: " << output_dim1;
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', exceed MAX_INT: " << MAX_INT << ", dim0: " << output_dim0
+                      << ", dim1: " << output_dim1;
   }
 
   for (size_t write_index = 0; write_index < num; write_index++) {

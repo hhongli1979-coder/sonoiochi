@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -30,19 +30,18 @@ namespace kernel {
 constexpr auto kAVectorxDimNum = 1;
 constexpr auto kAMatrixDimNum = 2;
 template <typename T>
-class TrsmGpuKernel : public GpuKernel {
+class TrsmGpuKernelMod : public NativeGpuKernelMod {
  public:
-  TrsmGpuKernel() = default;
-  ~TrsmGpuKernel() = default;
-  const std::vector<size_t> &GetInputSizeList() const override { return input_size_list_; }
-  const std::vector<size_t> &GetOutputSizeList() const override { return output_size_list_; }
-  const std::vector<size_t> &GetWorkspaceSizeList() const override { return workspace_size_list_; }
+  TrsmGpuKernelMod() = default;
+  ~TrsmGpuKernelMod() = default;
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs, void *stream_ptr) override {
     if (is_null_input_) {
       return true;
     }
+    CHECK_CUBLAS_RET_WITH_ERROR(cublasSetStream(blas_handle_, reinterpret_cast<cudaStream_t>(stream_ptr)),
+                                "cublasSetStream failed");
     auto inputA_addr = GetDeviceAddress<T>(inputs, 0);
     auto inputb_addr = GetDeviceAddress<T>(inputs, 1);
     auto output_addr = GetDeviceAddress<T>(outputs, 0);
@@ -116,29 +115,32 @@ class TrsmGpuKernel : public GpuKernel {
     return true;
   }
   bool Init(const CNodePtr &kernel_node) override {
+    auto kernel_name = AnfAlgo::GetCNodeName(kernel_node);
     kernel_node_ = kernel_node;
     blas_handle_ = device::gpu::GPUDeviceManager::GetInstance().GetCublasHandle();
     auto A_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
     auto b_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 1);
-    is_null_input_ = CHECK_NULL_INPUT(A_shape) || CHECK_NULL_INPUT(b_shape);
+    is_null_input_ =
+      CHECK_SHAPE_NULL(A_shape, kernel_name, "input_A") || CHECK_SHAPE_NULL(b_shape, kernel_name, "input_b");
     if (is_null_input_) {
-      MS_LOG(WARNING) << "For 'TrsmGpuKernel', input is null";
       InitSizeLists();
       return true;
     }
 
     if (A_shape[kDim0] != A_shape[kDim1]) {
-      MS_LOG(EXCEPTION) << "wrong array shape, A should be a squre matrix, but got [" << A_shape[kDim0] << " X "
-                        << A_shape[kDim1] << "]";
+      MS_LOG(EXCEPTION) << "For '" << kernel_name
+                        << "', the shape of input matrix A should be square matrix like [N X N], but got ["
+                        << A_shape[kDim0] << " X " << A_shape[kDim1] << "].";
     }
     m_ = A_shape[kDim0];
 
     if (b_shape.size() != kAVectorxDimNum && b_shape.size() != kAMatrixDimNum) {
-      MS_LOG(EXCEPTION) << "wrong array shape, b should be 1D or 2D, but got [" << b_shape.size() << "] dimensions";
+      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', b should be 1D or 2D,  but got [" << b_shape.size()
+                        << "] dimensions.";
     }
     if (b_shape[kDim0] != m_) {
-      MS_LOG(EXCEPTION) << "wrong array shape, b should match the shape of A, excepted [" << m_ << "] but got ["
-                        << b_shape[kDim0] << "]";
+      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the shape of input should be [" << m_ << "], but got ["
+                        << b_shape[kDim0] << "].";
     }
     if (b_shape.size() == kAVectorxDimNum || (b_shape.size() == kAMatrixDimNum && b_shape[kDim1] == 1)) {
       n_ = 1;
@@ -155,8 +157,10 @@ class TrsmGpuKernel : public GpuKernel {
       trans_ = CUBLAS_OP_T;
     } else if (trans == "T") {
       trans_ = CUBLAS_OP_N;
+    } else if (trans == "C") {
+      trans_ = CUBLAS_OP_N;
     } else {
-      MS_LOG(EXCEPTION) << "trans should be in [N, T], but got [" << trans << "]";
+      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', trans should be in [N, T, C], but got [" << trans << "].";
     }
 
     bool lower = AnfAlgo::GetNodeAttr<bool>(kernel_node, "lower");
@@ -201,9 +205,6 @@ class TrsmGpuKernel : public GpuKernel {
   cublasFillMode_t uplo_{CUBLAS_FILL_MODE_UPPER};
   cublasOperation_t trans_{CUBLAS_OP_N};
   cublasDiagType_t unit_diagonal_{CUBLAS_DIAG_NON_UNIT};
-  std::vector<size_t> input_size_list_;
-  std::vector<size_t> output_size_list_;
-  std::vector<size_t> workspace_size_list_;
 };
 }  // namespace kernel
 }  // namespace mindspore

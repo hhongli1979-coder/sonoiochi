@@ -19,10 +19,10 @@
 
 #include <algorithm>
 #include <memory>
-#include <unordered_map>
 #include <utility>
 #include <vector>
 
+#include "utils/hash_map.h"
 #include "frontend/optimizer/irpass.h"
 #include "frontend/optimizer/optimizer.h"
 #include "frontend/optimizer/anf_visitor.h"
@@ -31,6 +31,7 @@
 namespace mindspore {
 namespace opt {
 namespace irpass {
+const auto kMinInputSizeOfCallWithArgs = 2;
 // {{prim::kPrimPartial, X, Xs}, Ys} -> {X, Xs, Ys} or {X, Ys, Xs}
 class PartialEliminater : public AnfVisitor {
  public:
@@ -85,8 +86,10 @@ class PartialEliminater : public AnfVisitor {
 
     // reorder the formal parameter of fg.
     AnfNodePtrList new_params;
-    std::copy(fg->parameters().cbegin() + xs_size, fg->parameters().cend(), std::back_inserter(new_params));
-    std::copy(fg->parameters().cbegin(), fg->parameters().cbegin() + xs_size, std::back_inserter(new_params));
+    (void)std::copy(fg->parameters().cbegin() + SizeToLong(xs_size), fg->parameters().cend(),
+                    std::back_inserter(new_params));
+    (void)std::copy(fg->parameters().cbegin(), fg->parameters().cbegin() + SizeToLong(xs_size),
+                    std::back_inserter(new_params));
     fg->manager()->SetParameters(fg, new_params);
     return new_node;
   }
@@ -98,7 +101,7 @@ class PartialEliminater : public AnfVisitor {
 
     auto &inputs = node->cast<CNodePtr>()->inputs();
     // {prim::kPrimPartial, X, Xs}
-    if (inputs.size() < 2) {
+    if (inputs.size() <= 1) {
       return;
     }
 
@@ -116,24 +119,19 @@ class ChoicePartialEliminater : public AnfVisitor {
  public:
   virtual ~ChoicePartialEliminater() = default;
 
- protected:
-  AnfNodePtrList fg_list_{};
-  std::vector<AnfNodePtrList> args_list_{};
-
   void Visit(const AnfNodePtr &node) override {
     if (!IsPrimitiveCNode(node, prim::kPrimPartial)) {
       if (IsValueNode<FuncGraph>(node)) {
         fg_list_.push_back(node);
-        args_list_.push_back(AnfNodePtrList{});
+        (void)args_list_.emplace_back(AnfNodePtrList{});
       }
       return;
     }
 
     auto &inputs = node->cast<CNodePtr>()->inputs();
-    // {prim::kPrimPartial, G, Xs}
-    if (inputs.size() < 3) {
+    // {prim::kPrimPartial, G}
+    if (inputs.size() < kPartialMinInputSize) {
       MS_LOG(EXCEPTION) << "Node should be Partial CNode, but: " << node->DebugString();
-      return;
     }
     if (IsValueNode<FuncGraph>(inputs[1])) {
       fg_list_.push_back(inputs[1]);
@@ -143,6 +141,10 @@ class ChoicePartialEliminater : public AnfVisitor {
     }
     return;
   }
+
+ protected:
+  AnfNodePtrList fg_list_{};
+  std::vector<AnfNodePtrList> args_list_{};
 
   // return value: true -- continue replace; false -- return nullptr;
   bool CheckFuncGraphAndArgs() {
@@ -181,43 +183,12 @@ class ChoicePartialEliminater : public AnfVisitor {
   AnfNodePtrList UnifyParameters(const size_t &anchor_index, const AnfNodePtrList &fg_list,
                                  const std::vector<AnfNodePtrList> args_list) {
     std::vector<size_t> inputs_index_list[args_list.size()];
-    size_t extra_input_counter = 0;
     AnfNodePtrList extra_inputs;
     const auto &anchor_args = args_list[anchor_index];
     size_t anchor_args_size = anchor_args.size();
     auto anchor_fg = GetValueNode<FuncGraphPtr>(fg_list[anchor_index]);
     MS_EXCEPTION_IF_NULL(anchor_fg);
-    // Find the new location of the old_inputs except Zs;
-    for (size_t i = 0; i < args_list.size(); ++i) {
-      if (i == anchor_index) {
-        continue;
-      }
-      const auto &another_args = args_list[i];
-      auto &curr_inputs_index = inputs_index_list[i];
-      for (size_t j = 0; j < another_args.size(); ++j) {
-        size_t k;
-        for (k = 0; k < anchor_args_size; ++k) {
-          if (another_args[j] == anchor_args[k]) {
-            curr_inputs_index.push_back(k);
-            break;
-          }
-        }
-        if (k == anchor_args_size) {
-          // check if used by another func_graph;
-          for (k = 0; k < extra_input_counter; ++k) {
-            if (another_args[j] == extra_inputs[k]) {
-              curr_inputs_index.push_back(anchor_args_size + k);
-              break;
-            }
-          }
-          if (k == extra_input_counter) {
-            extra_inputs.push_back(another_args[j]);
-            curr_inputs_index.push_back(anchor_args_size + extra_input_counter);
-            extra_input_counter++;
-          }
-        }
-      }
-    }
+    size_t extra_input_counter = FindNewLocation(args_list, anchor_index, inputs_index_list, &extra_inputs);
 
     auto manager = anchor_fg->manager();
     MS_EXCEPTION_IF_NULL(manager);
@@ -249,6 +220,9 @@ class ChoicePartialEliminater : public AnfVisitor {
         if (new_params[j] == nullptr) {
           TraceGuard guard(std::make_shared<TraceCopy>(anchor_fg_params[j]->debug_info()));
           ParameterPtr param = std::make_shared<Parameter>(another_fg);
+          auto new_abs =
+            anchor_fg_params[j]->abstract() == nullptr ? nullptr : anchor_fg_params[j]->abstract()->Clone();
+          param->set_abstract(new_abs);
           new_params[j] = param;
         }
       }
@@ -257,6 +231,8 @@ class ChoicePartialEliminater : public AnfVisitor {
         if (new_params[anchor_args_size + j] == nullptr) {
           TraceGuard guard(std::make_shared<TraceCopy>(extra_inputs[j]->debug_info()));
           ParameterPtr param = std::make_shared<Parameter>(another_fg);
+          auto new_abs = extra_inputs[j]->abstract() == nullptr ? nullptr : extra_inputs[j]->abstract()->Clone();
+          param->set_abstract(new_abs);
           new_params[anchor_args_size + j] = param;
         }
       }
@@ -268,11 +244,14 @@ class ChoicePartialEliminater : public AnfVisitor {
     AnfNodePtrList new_params;
     new_params.reserve(anchor_params_size + extra_input_counter);
     // reuse parameters for anchor_args;
-    std::copy(anchor_fg_params.cbegin(), anchor_fg_params.cbegin() + anchor_args_size, std::back_inserter(new_params));
+    (void)std::copy(anchor_fg_params.cbegin(), anchor_fg_params.cbegin() + SizeToLong(anchor_args_size),
+                    std::back_inserter(new_params));
     // Extra parameters;
     for (size_t i = 0; i < extra_inputs.size(); ++i) {
       TraceGuard guard(std::make_shared<TraceCopy>(extra_inputs[i]->debug_info()));
       ParameterPtr param = std::make_shared<Parameter>(anchor_fg);
+      auto new_abs = extra_inputs[i]->abstract() == nullptr ? nullptr : extra_inputs[i]->abstract()->Clone();
+      param->set_abstract(new_abs);
       new_params.push_back(param);
     }
     // Reorder Zs_ to last;
@@ -283,6 +262,46 @@ class ChoicePartialEliminater : public AnfVisitor {
     txn.Commit();
 
     return extra_inputs;
+  }
+
+  // Find the new location of the old_inputs except Zs.
+  size_t FindNewLocation(const std::vector<AnfNodePtrList> &args_list, size_t anchor_index,
+                         std::vector<size_t> *inputs_index_list, AnfNodePtrList *extra_inputs_ptr) {
+    const auto &anchor_args = args_list[anchor_index];
+    auto &extra_inputs = *extra_inputs_ptr;
+    size_t extra_input_counter = 0;
+    size_t anchor_args_size = anchor_args.size();
+    for (size_t i = 0; i < args_list.size(); ++i) {
+      if (i == anchor_index) {
+        continue;
+      }
+      const auto &another_args = args_list[i];
+      auto &curr_inputs_index = inputs_index_list[i];
+      for (size_t j = 0; j < another_args.size(); ++j) {
+        size_t k;
+        for (k = 0; k < anchor_args_size; ++k) {
+          if (another_args[j] == anchor_args[k]) {
+            curr_inputs_index.push_back(k);
+            break;
+          }
+        }
+        if (k == anchor_args_size) {
+          // check if used by another func_graph;
+          for (k = 0; k < extra_input_counter; ++k) {
+            if (another_args[j] == extra_inputs[k]) {
+              curr_inputs_index.push_back(anchor_args_size + k);
+              break;
+            }
+          }
+          if (k == extra_input_counter) {
+            extra_inputs.push_back(another_args[j]);
+            curr_inputs_index.push_back(anchor_args_size + extra_input_counter);
+            extra_input_counter++;
+          }
+        }
+      }
+    }
+    return extra_input_counter;
   }
 };
 
@@ -303,19 +322,19 @@ class SwitchPartialEliminater : public ChoicePartialEliminater {
       return nullptr;
     }
     auto input0_cnode = cnode->input(0)->cast<CNodePtr>();
-    if (input0_cnode->size() != 4) {
+    if (input0_cnode->size() != kSwitchInputSize) {
       return nullptr;
     }
 
     fg_list_.clear();
     args_list_.clear();
-    auto &maybe_partial_1 = input0_cnode->input(2);
+    auto &maybe_partial_1 = input0_cnode->input(kSwitchTrueBranchIndex);
     Visit(maybe_partial_1);
-    auto &maybe_partial_2 = input0_cnode->input(3);
+    auto &maybe_partial_2 = input0_cnode->input(kSwitchFalseBranchIndex);
     Visit(maybe_partial_2);
 
     // Either one should be {Partial, G, X}
-    if (fg_list_.size() != 2 && args_list_.size() != 2) {
+    if (fg_list_.size() != kSwitchBranchesNum && args_list_.size() != kSwitchBranchesNum) {
       return nullptr;
     }
     // Should not continue;
@@ -350,11 +369,12 @@ class SwitchPartialEliminater : public ChoicePartialEliminater {
     TraceGuard guard1(std::make_shared<TraceCopy>(input0_cnode->debug_info()));
     // {Switch, cond, G1, G2}
     auto switch_cnode = old_cnode->func_graph()->NewCNode({input0_cnode->input(0), input0_cnode->input(1), G1, G2});
+    switch_cnode->set_abstract(input0_cnode->abstract());
     AnfNodePtrList args{switch_cnode};
     (void)std::copy(partial_args.begin(), partial_args.end(), std::back_inserter(args));
     (void)std::copy(extra_args.begin(), extra_args.end(), std::back_inserter(args));
     // Zs
-    if (old_cnode->size() >= 2) {
+    if (old_cnode->size() >= kMinInputSizeOfCallWithArgs) {
       (void)std::copy(old_cnode->inputs().begin() + 1, old_cnode->inputs().end(), std::back_inserter(args));
     }
     TraceGuard guard2(std::make_shared<TraceCopy>(old_cnode->debug_info()));
@@ -383,14 +403,14 @@ class SwitchLayerPartialEliminater : public ChoicePartialEliminater {
     }
     auto switch_layer_cnode = cnode->input(0)->cast<CNodePtr>();
     // {SwitchLayer, cond, MakeTuple{}}
-    if (switch_layer_cnode->size() != 3) {
+    if (switch_layer_cnode->size() != kSwitchLayerInputSize) {
       return nullptr;
     }
-    if (!IsPrimitiveCNode(switch_layer_cnode->input(2), prim::kPrimMakeTuple)) {
+    if (!IsPrimitiveCNode(switch_layer_cnode->input(kSwitchLayerBranchesIndex), prim::kPrimMakeTuple)) {
       return nullptr;
     }
-    auto make_tuple_cnode = switch_layer_cnode->input(2)->cast<CNodePtr>();
-    if (make_tuple_cnode->size() < 2) {
+    auto make_tuple_cnode = switch_layer_cnode->input(kSwitchLayerBranchesIndex)->cast<CNodePtr>();
+    if (make_tuple_cnode->size() <= 1) {
       return nullptr;
     }
 
@@ -428,7 +448,7 @@ class SwitchLayerPartialEliminater : public ChoicePartialEliminater {
  private:
   AnfNodePtr BuildNewSwitchLayerNode(const CNodePtr &old_cnode, const CNodePtr switch_layer_cnode,
                                      const AnfNodePtrList &anchor_partial_args, const AnfNodePtrList &extra_args) {
-    auto make_tuple_cnode = switch_layer_cnode->input(2)->cast<CNodePtr>();
+    auto make_tuple_cnode = switch_layer_cnode->input(kSwitchLayerBranchesIndex)->cast<CNodePtr>();
     AnfNodePtrList make_tuple_args{make_tuple_cnode->input(0)};
     make_tuple_args.insert(make_tuple_args.end(), fg_list_.begin(), fg_list_.end());
     TraceGuard guard1(std::make_shared<TraceCopy>(make_tuple_cnode->debug_info()));
@@ -443,7 +463,7 @@ class SwitchLayerPartialEliminater : public ChoicePartialEliminater {
     (void)std::copy(anchor_partial_args.begin(), anchor_partial_args.end(), std::back_inserter(args));
     (void)std::copy(extra_args.begin(), extra_args.end(), std::back_inserter(args));
     // Zs
-    if (old_cnode->size() >= 2) {
+    if (old_cnode->size() >= kMinInputSizeOfCallWithArgs) {
       (void)std::copy(old_cnode->inputs().begin() + 1, old_cnode->inputs().end(), std::back_inserter(args));
     }
     TraceGuard guard3(std::make_shared<TraceCopy>(old_cnode->debug_info()));

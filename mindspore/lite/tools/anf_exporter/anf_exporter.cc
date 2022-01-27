@@ -29,8 +29,10 @@
 #include "ops/call.h"
 #include "ops/control_depend.h"
 #include "ops/depend.h"
-#include "tools/converter/ops/ops_def.h"
 #include "ops/quant_dtype_cast.h"
+#include "ops/make_tuple.h"
+#include "ops/return.h"
+#include "ops/tuple_get_item.h"
 #include "tools/converter/quant_param_holder.h"
 #include "tools/optimizer/common/gllo_utils.h"
 #include "tools/converter/quantizer/bitpacking.h"
@@ -47,6 +49,14 @@
 #include "nnacl/op_base.h"
 
 using mindspore::ops::PrimitiveC;
+
+namespace {
+constexpr const int kMainGraphIndex = 0;
+constexpr const int kFirstDataIndex = 1;
+constexpr const int kSecondDataIndex = 2;
+constexpr const int kThirdDataIndex = 3;
+constexpr const int kPrimIndex = 0;
+};  // namespace
 
 namespace mindspore::lite {
 namespace {
@@ -131,14 +141,14 @@ static STATUS CompressTensor(schema::TensorT *tensor_input, const std::unique_pt
           return RET_ERROR;
         }
       } else if (bit_num <= kBitNum8) {
-        repetition_packed = PackRepetition<int8_t>(bit_num, tensor_input);
+        repetition_packed = quant::PackRepetition<int8_t>(bit_num, tensor_input);
       } else {
-        repetition_packed = PackRepetition<int16_t>(bit_num, tensor_input);
+        repetition_packed = quant::PackRepetition<int16_t>(bit_num, tensor_input);
       }
     }
-    if (bit_num != kBitNum8 && bit_num != kBitNum16 && !repetition_packed &&
+    if (!tensor_input->data.empty() && bit_num != kBitNum8 && bit_num != kBitNum16 && !repetition_packed &&
         dst_node->quantType != schema::QuantType_QUANT_NONE) {
-      auto status = DoBitPack(bit_num, tensor_input);
+      auto status = quant::DoBitPack(bit_num, tensor_input);
       if (status != RET_OK) {
         MS_LOG(ERROR) << "do bit pack failed. " << status;
         return RET_ERROR;
@@ -228,7 +238,7 @@ int AnfExporter::CreateNewTensorForParameter(const std::unique_ptr<schema::MetaG
   lite::DataInfo data_info;
   auto param_node = input->cast<ParameterPtr>();
   MS_CHECK_TRUE_MSG(param_node != nullptr, RET_NULL_PTR, "cast ptr failed");
-  if (FetchFromDefaultParam(param_node, converter::FmkType(meta_graphT->fmkType), &data_info) != RET_OK) {
+  if (FetchFromDefaultParam(param_node, converter::FmkType(meta_graphT->fmkType), &data_info, true) != RET_OK) {
     MS_LOG(ERROR) << "FetchFromDefaultParam failed.";
     return RET_ERROR;
   }
@@ -338,7 +348,7 @@ int AnfExporter::ExportPartialNode(const std::unique_ptr<schema::MetaGraphT> &me
   auto fg = vnode->value()->cast<FuncGraphPtr>();
   MS_CHECK_TRUE_MSG(fg != nullptr, RET_NULL_PTR, "func graph is nullptr.");
   if (fg_subgraph_map_.find(fg) != fg_subgraph_map_.end()) {
-    partial_fusion_primc->sub_graph_index = fg_subgraph_map_.at(fg);
+    partial_fusion_primc->sub_graph_index = static_cast<int>(fg_subgraph_map_.at(fg));
     return RET_OK;
   }
 
@@ -360,7 +370,7 @@ std::list<CNodePtr> AnfExporter::InsertCallNode(const FuncGraphPtr &func_graph) 
       if (fg != nullptr) {
         auto partial_cnode = CreatePartialCnode(fg, (*it));
         auto call_cnode = CreateCallCnode(fg, partial_cnode);
-        it++;
+        ++it;
         it = cnodes.insert(it, call_cnode);
         continue;
       } else {
@@ -370,9 +380,58 @@ std::list<CNodePtr> AnfExporter::InsertCallNode(const FuncGraphPtr &func_graph) 
         (*it)->set_inputs(cnode_input);
       }
     }
-    it++;
+    ++it;
   }
   return cnodes;
+}
+
+void AnfExporter::SetNonTailCall(const CNodePtr &cnode, schema::CNodeT *node) {
+  if (!opt::CheckPrimitiveType(cnode, prim::kPrimCall)) {
+    return;
+  }
+  node->primitive->value.AsCall()->is_tail_call = false;
+  call_node_map_[cnode] = node;
+  return;
+}
+
+int AnfExporter::SetTailCallForReturn(const CNodePtr &return_cnode) {
+  auto return_cnode_input_size = return_cnode->inputs().size();
+  for (size_t i = 1; i < return_cnode_input_size; ++i) {
+    if (!utils::isa<CNodePtr>(return_cnode->input(i))) {
+      continue;
+    }
+    if (!opt::CheckPrimitiveType(return_cnode->input(i), prim::kPrimCall)) {
+      continue;
+    }
+    auto call_cnode = return_cnode->input(i)->cast<CNodePtr>();
+    if (call_node_map_.find(call_cnode) == call_node_map_.end()) {
+      MS_LOG(ERROR) << "Not found call cnode in call_node_map.";
+      return RET_ERROR;
+    }
+    call_node_map_[call_cnode]->primitive->value.AsCall()->is_tail_call = true;
+  }
+  return RET_OK;
+}
+
+int AnfExporter::SetTailCallForNonOutput() {
+  for (auto item : call_node_map_) {
+    auto call_cnode = item.first;
+    auto mg = call_cnode->func_graph()->manager();
+    if (mg == nullptr) {
+      MS_LOG(ERROR) << "manager is nullptr.";
+      return RET_NULL_PTR;
+    }
+    auto node_user = mg->node_users()[call_cnode];
+    if (node_user.empty()) {
+      (item.second)->primitive->value.AsCall()->is_tail_call = true;
+    }
+  }
+  return RET_OK;
+}
+
+bool AnfExporter::CaseToContinue(const string &prim_name) {
+  return prim_name == mindspore::ops::kNameDepend || prim_name == mindspore::ops::kNameTupleGetItem ||
+         prim_name == mindspore::ops::kNameMakeTuple || prim_name == "make_tuple";
 }
 
 int AnfExporter::Anf2Fb(const FuncGraphPtr &func_graph, const std::unique_ptr<schema::MetaGraphT> &meta_graphT,
@@ -381,6 +440,10 @@ int AnfExporter::Anf2Fb(const FuncGraphPtr &func_graph, const std::unique_ptr<sc
   auto cnodes = InsertCallNode(func_graph);
   for (const auto &cnode : cnodes) {
     auto prim = GetValueNode<std::shared_ptr<mindspore::Primitive>>(cnode->input(kPrimIndex));
+    if (prim == nullptr) {
+      MS_LOG(ERROR) << "get prim from value node failed.";
+      return RET_ERROR;
+    }
     std::unique_ptr<schema::PrimitiveT> primT;
 
     ret = RemoveIfDepend(cnode);
@@ -388,11 +451,7 @@ int AnfExporter::Anf2Fb(const FuncGraphPtr &func_graph, const std::unique_ptr<sc
       MS_LOG(ERROR) << "RemoveIfDepend failed";
       break;
     }
-    if (prim->name() == mindspore::ops::kNameDepend || prim->name() == mindspore::lite::kNameTupleGetItem ||
-        prim->name() == mindspore::lite::kNameMakeTuple) {
-      continue;
-    }
-    if (prim->name() == "make_tuple") {
+    if (CaseToContinue(prim->name())) {
       continue;
     }
     ret = RemoveIfMakeTuple(cnode);
@@ -407,12 +466,18 @@ int AnfExporter::Anf2Fb(const FuncGraphPtr &func_graph, const std::unique_ptr<sc
       break;
     }
     if (opt::CheckPrimitiveType(cnode, prim::kPrimReturn)) {
-      node->name = mindspore::lite::kNameReturn;
+      node->name = mindspore::ops::kNameReturn;
       ret = SetSubGraphOutputIndex(cnode, subgraph_index, meta_graphT, node.get());
       if (ret != RET_OK) {
         MS_LOG(ERROR) << "SetOpOutputN failed";
         break;
       }
+      ret = SetTailCallForReturn(cnode);
+      if (ret != RET_OK) {
+        MS_LOG(ERROR) << "SetTailCallForReturn failed";
+        return ret;
+      }
+
       continue;
     }
     primT = GetPrimitiveT(cnode->input(kPrimIndex));
@@ -425,6 +490,8 @@ int AnfExporter::Anf2Fb(const FuncGraphPtr &func_graph, const std::unique_ptr<sc
       MS_LOG(ERROR) << "SetOpInputNode failed";
       break;
     }
+    // set all call op to non tail call
+    SetNonTailCall(cnode, node.get());
 
     ret = ExportPartialNode(meta_graphT, keep_graph, copy_primitive, cnode, node);
     if (ret != RET_OK) {
@@ -508,20 +575,23 @@ FuncGraphPtr GetFinalGraph(const FuncGraphPtr &func_graph, int i) {
 
   // if call input is switch, meta output is call switch false partial's fg'output!
   auto cnode = call_cnode->input(kFirstDataIndex)->cast<CNodePtr>();
-  if (opt::CheckPrimitiveType(cnode, prim::kPrimSwitch)) {
-    auto false_cnode = cnode->input(kSwitchFalseIndex)->cast<CNodePtr>();
+  if (IsSwitch(cnode)) {
+    auto false_cnode = cnode->input(kThirdDataIndex)->cast<CNodePtr>();
     MS_CHECK_TRUE_MSG(false_cnode != nullptr, nullptr, "cast failed");
     auto false_fg = GetValueNode<FuncGraphPtr>(false_cnode->input(kFirstDataIndex));
     MS_CHECK_TRUE_MSG(false_fg != nullptr, nullptr, "GetValueNode failed");
     return GetFinalGraph(false_fg, i);
+  } else if (IsSwitchLayer(cnode)) {
+    auto first_partial_cnode = cnode->input(kSecondDataIndex)->cast<CNodePtr>();
+    MS_CHECK_TRUE_MSG(first_partial_cnode != nullptr, nullptr, "cast failed");
+    auto next_fg = GetValueNode<FuncGraphPtr>(first_partial_cnode->input(kFirstDataIndex));
+    MS_CHECK_TRUE_MSG(next_fg != nullptr, nullptr, "GetValueNode failed");
+    return GetFinalGraph(next_fg, i);
   } else {
     auto fg = GetValueNode<FuncGraphPtr>(cnode->input(kFirstDataIndex));
     MS_CHECK_TRUE_MSG(fg != nullptr, nullptr, "GetValueNode failed");
     return GetFinalGraph(fg, i);
   }
-
-  MS_LOG(ERROR) << "Can not find final graph.";
-  return nullptr;
 }
 
 int AnfExporter::SetMetaGraphInput(const FuncGraphPtr &func_graph,
@@ -540,8 +610,13 @@ int AnfExporter::SetMetaGraphInput(const FuncGraphPtr &func_graph,
 
 int AnfExporter::SetMetaGraphOutput(const FuncGraphPtr &func_graph,
                                     const std::unique_ptr<schema::MetaGraphT> &meta_graphT) {
-  int i = 0;
-  auto final_fg = GetFinalGraph(func_graph, i);
+  FuncGraphPtr final_fg = nullptr;
+  if (meta_graphT->fmkType == converter::kFmkTypeMs) {
+    final_fg = func_graph;
+  } else {
+    int i = 0;
+    final_fg = GetFinalGraph(func_graph, i);
+  }
   MS_CHECK_TRUE_MSG(final_fg != nullptr, RET_ERROR, "GetFinalGraph failed.");
   auto final_meta_graph_index = fg_subgraph_map_.at(final_fg);
   auto &final_meta_graph = meta_graphT->subGraph.at(final_meta_graph_index);
@@ -571,6 +646,13 @@ schema::MetaGraphT *AnfExporter::Export(const FuncGraphPtr &func_graph, bool kee
   int ret = ExportSubgraph(func_graph, meta_graphT, keep_graph, copy_primitive);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Export subgraph failed.";
+    ReturnCode::GetSingleReturnCode()->UpdateReturnCode(ret);
+    return nullptr;
+  }
+
+  ret = SetTailCallForNonOutput();
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "SetTailCallForNonOutput failed.";
     ReturnCode::GetSingleReturnCode()->UpdateReturnCode(ret);
     return nullptr;
   }
@@ -684,8 +766,7 @@ int AnfExporter::ConvertInputParameter(const CNodePtr &cnode, size_t index, cons
     return RET_OK;
   }
   DataInfo data_info;
-  if (FetchDataFromParameterNode(cnode, index, converter::FmkType(meta_graphT->fmkType), train_flag_, &data_info) !=
-      RET_OK) {
+  if (FetchDataFromParameterNode(cnode, index, converter::FmkType(meta_graphT->fmkType), &data_info, true) != RET_OK) {
     MS_LOG(ERROR) << "parse const node failed.";
     return RET_ERROR;
   }
@@ -713,7 +794,8 @@ int AnfExporter::ConvertInputValueNode(const CNodePtr &cnode, size_t index, cons
                                        const std::unique_ptr<schema::MetaGraphT> &meta_graphT,
                                        schema::CNodeT *op_node) {
   DataInfo data_info;
-  auto status = FetchDataFromValueNode(cnode, index, converter::FmkType(meta_graphT->fmkType), train_flag_, &data_info);
+  auto status =
+    FetchDataFromValueNode(cnode, index, converter::FmkType(meta_graphT->fmkType), train_flag_, &data_info, true);
   if (status == RET_NO_CHANGE) {
     return RET_OK;
   }

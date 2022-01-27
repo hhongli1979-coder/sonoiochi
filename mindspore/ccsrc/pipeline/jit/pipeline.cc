@@ -1,7 +1,7 @@
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -21,11 +21,12 @@
 #include <memory>
 #include <sstream>
 #include <map>
-#include <unordered_map>
 #include <cstdlib>
 #include <algorithm>
 #include <iomanip>
+#include <unordered_map>
 
+#include "utils/hash_map.h"
 #include "pybind_api/pybind_patch.h"
 #include "ir/param_info.h"
 #include "pipeline/jit/pass.h"
@@ -37,6 +38,7 @@
 #include "frontend/optimizer/ad/prim_bprop_optimizer.h"
 #include "frontend/parallel/context.h"
 #include "frontend/parallel/graph_util/get_parallel_info.h"
+#include "frontend/parallel/auto_parallel/graph_costmodel.h"
 #include "utils/config_manager.h"
 #include "utils/convert_utils.h"
 #include "utils/convert_utils_py.h"
@@ -58,6 +60,12 @@
 #include "runtime/hardware/device_context_manager.h"
 #include "runtime/device/kernel_runtime_manager.h"
 
+#ifndef ENABLE_SECURITY
+#ifdef ENABLE_D
+#include "mindspore/ccsrc/profiler/device/ascend/parallel_strategy_profiling.h"
+#endif
+#endif
+
 #if ((defined ENABLE_CPU) && (!defined _WIN32))
 #include "ps/constants.h"
 #include "ps/util.h"
@@ -66,9 +74,10 @@
 #include "ps/ps_cache/ps_cache_manager.h"
 #include "fl/server/server.h"
 #include "fl/worker/fl_worker.h"
+#include "distributed/cluster/cluster_context.h"
 #endif
 
-#if ((defined ENABLE_GE) || (defined ENABLE_D))
+#ifdef ENABLE_D
 #include "pipeline/jit/pipeline_ge.h"
 #include "transform/graph_ir/convert.h"
 #include "transform/graph_ir/df_graph_manager.h"
@@ -76,6 +85,7 @@
 #include "runtime/device/ascend/profiling/profiling_manager.h"
 #include "runtime/device/ascend/distribute/ascend_collective.h"
 #endif
+
 #ifdef ENABLE_DUMP_IR
 #include "debug/rdr/running_data_recorder.h"
 #include "debug/rdr/recorder_manager.h"
@@ -86,6 +96,7 @@ namespace mindspore {
 namespace pipeline {
 using Tensor = mindspore::tensor::Tensor;
 using MetaTensor = mindspore::tensor::MetaTensor;
+using CSRTensor = mindspore::tensor::CSRTensor;
 using TensorOrderMap = std::map<std::string, std::shared_ptr<Tensor>>;
 using mindspore::abstract::AbstractTensor;
 using mindspore::abstract::AbstractTensorPtr;
@@ -115,7 +126,6 @@ std::unordered_map<abstract::AbstractBasePtrList, uint64_t, abstract::AbstractBa
   g_args_cache;
 
 namespace {
-constexpr char kCompileCacheFilePath[] = "compile_cache.mindir";
 #ifdef ENABLE_DUMP_IR
 std::string GetBaseNameForIR(int64_t stage_idx, const std::string &action_name) {
   std::ostringstream oss;
@@ -125,9 +135,21 @@ std::string GetBaseNameForIR(int64_t stage_idx, const std::string &action_name) 
 }
 #endif
 
-AbstractBasePtr ArgsToAbstract(const ValuePtr &value) {
+bool CheckAllTensor(const ValueTuplePtr &value_tuple) {
+  auto elements = value_tuple->value();
+  for (auto element : elements) {
+    if (!(element->isa<ValueTuple>() && CheckAllTensor(element->cast<ValueTuplePtr>())) &&
+        !(element->isa<MetaTensor>())) {
+      return false;
+    }
+  }
+  return true;
+}
+
+AbstractBasePtr ArgsToAbstract(const ValuePtr &value, bool enable_tuple_broaden = false) {
   MS_EXCEPTION_IF_NULL(value);
   bool broaden = value->isa<MetaTensor>() ||
+                 (enable_tuple_broaden && value->isa<ValueTuple>() && CheckAllTensor(value->cast<ValueTuplePtr>())) ||
                  (MsContext::GetInstance()->get_param<bool>(MS_CTX_GRAD_FOR_SCALAR) && value->isa<Scalar>());
 
   return abstract::FromValue(value, broaden);
@@ -144,8 +166,18 @@ bool CheckArgValid(const py::handle &arg) {
     return std::all_of(dict_arg.begin(), dict_arg.end(), [](const auto &pair) { return CheckArgValid(pair.second); });
   }
 
+  if (py::isinstance<Tensor>(arg)) {
+    auto tensor = py::cast<TensorPtr>(arg);
+    if (tensor->data_type() == kNumberTypeBool) {
+      MS_LOG(WARNING) << "The data types of Tensor:" << py::str(arg)
+                      << " is bool, which may cause SelectKernelInfo failure for operator [AddN]. "
+                         "For more details, please refer to the FAQ at https://www.mindspore.cn.";
+    }
+  }
+
   return py::isinstance<py::int_>(arg) || py::isinstance<py::float_>(arg) || py::isinstance<py::none>(arg) ||
-         py::isinstance<Number>(arg) || (py::isinstance<Tensor>(arg) && !py::hasattr(arg, "__parameter__"));
+         py::isinstance<Number>(arg) ||
+         ((py::isinstance<Tensor>(arg) || py::isinstance<CSRTensor>(arg)) && !py::hasattr(arg, "__parameter__"));
 }
 
 std::string GetCompileExceptionInfo() {
@@ -162,83 +194,36 @@ void SetLoopCount(const ResourcePtr &resource) {
     size_t graph_nums = manager->func_graphs().size();
     int64_t loop_size = ConfigManager::GetInstance().iter_num();
     const auto context_ptr = MsContext::GetInstance();
+    bool enable_mind_rt = context_ptr->get_param<bool>(MS_CTX_ENABLE_MINDRT);
     if (context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice) {
-      resource->set_vm_loop(!context_ptr->get_param<bool>(MS_CTX_IS_MULTI_GRAPH_SINK), loop_size);
+      resource->set_vm_loop(!(context_ptr->get_param<bool>(MS_CTX_IS_MULTI_GRAPH_SINK) || enable_mind_rt), loop_size);
     } else if (context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kGPUDevice) {
-      bool run_with_mind_rt = graph_nums == 1 || context_ptr->get_param<bool>(MS_CTX_ENABLE_MINDRT);
+      bool run_with_mind_rt = graph_nums == 1 || enable_mind_rt;
       resource->set_vm_loop(!run_with_mind_rt, loop_size);
     }
     MS_LOG(INFO) << "Change vm_loop_flag to " << resource->vm_loop_flag() << ", set loop_size to " << loop_size;
   }
 }
 
-void GetCachedFuncGraph(const ResourcePtr &resource, const std::string &queue_name) {
-  MS_EXCEPTION_IF_NULL(resource);
-  auto realpath = Common::CreatePrefixPath(kCompileCacheFilePath);
-  if (!realpath.has_value()) {
-    MS_LOG(EXCEPTION) << "Get real path failed. filename=" << kCompileCacheFilePath;
+std::map<string, string> GenerateJitConfigMap(const py::dict &jit_config) {
+  std::map<string, string> ret{};
+  for (auto jit_param = jit_config.begin(); jit_param != jit_config.end(); ++jit_param) {
+    auto param_name = py::cast<std::string>(jit_param->first);
+    auto param_value = py::cast<std::string>(jit_param->second);
+    ret[param_name] = param_value;
   }
-  std::ifstream f(realpath.value());
-  bool cache_file_existed = f.good();
-  f.close();
-  if (!cache_file_existed) {
-    MS_LOG(WARNING) << "The compilation cache file '" << realpath.value()
-                    << "' dose not exist. Execute all the compilation actions.";
-    return;
-  }
-  MS_LOG(INFO) << "Use the compilation cache \"" << realpath.value() << "\" and execute the backend actions only.";
-  FuncGraphPtr fg = mindspore::LoadMindIR(realpath.value());
-  if (fg == nullptr) {
-    MS_LOG(ERROR) << "Failed to load the compilation cache file: " << realpath.value();
-    return;
-  }
-  FuncGraphManagerPtr mng = fg->manager();
-  if (mng == nullptr) {
-    auto res_mng = resource->manager();
-    MS_EXCEPTION_IF_NULL(res_mng);
-    res_mng->AddFuncGraph(fg);
-    fg->set_manager(res_mng);
-  }
-  auto cnodes = fg->GetOrderedCnodes();
-  for (auto cnode : cnodes) {
-    auto prim = GetValueNode<PrimitivePtr>(cnode->input(0));
-    if (prim != nullptr && prim->HasAttr("shared_name")) {
-      prim->set_attr("shared_name", MakeValue(queue_name));
-      break;
-    }
-  }
-  resource->set_func_graph(fg);
+  return ret;
 }
 
-void CacheFuncGraph(const ResourcePtr &resource) {
-  MS_EXCEPTION_IF_NULL(resource);
-  auto realpath = Common::CreatePrefixPath(kCompileCacheFilePath);
-  if (!realpath.has_value()) {
-    MS_LOG(ERROR) << "Get real path failed. filename=" << kCompileCacheFilePath;
-    return;
+void RecordInitStatus() {
+  static bool printed = false;
+  if (!printed) {
+    MS_LOG(INFO) << "Status record: system init.";
+    printed = true;
   }
-
-  ChangeFileMode(realpath.value(), S_IRWXU);
-  std::ofstream fout(realpath.value());
-  if (!fout.is_open()) {
-    MS_LOG(ERROR) << "Open cache file '" << realpath.value() << "' failed!" << ErrnoToString(errno);
-    return;
-  }
-  FuncGraphPtr fg = resource->func_graph();
-  ModelProtoPtr fg_model = GetBinaryProto(fg, true);
-  if (fg_model == nullptr) {
-    MS_LOG(ERROR) << "Get binary proto for graph " << fg->ToString() << " failed.";
-    fout.close();
-    return;
-  }
-  if (!fg_model->SerializeToOstream(&fout)) {
-    MS_LOG(ERROR) << "Failed to cache the graph to file " << realpath.value();
-    fout.close();
-    return;
-  }
-  fout.close();
-  ChangeFileMode(realpath.value(), S_IRUSR);
 }
+
+void RecordExitStatus() { MS_LOG(INFO) << "Status record: system exit."; }
 }  // namespace
 
 void CheckArgsValid(const py::tuple &args) {
@@ -253,33 +238,33 @@ void CheckArgsValid(const py::tuple &args) {
   }
 }
 
-py::object GenerateArgumentsKey(const std::unordered_map<std::string, py::object> &args) {
+py::object GraphExecutorPy::GenerateArgumentsKey(const py::tuple &args, bool enable_tuple_broaden) {
   MS_LOG(DEBUG) << "GenerateArgumentsKey args size:" << args.size();
+
   abstract::AbstractBasePtrList args_spec;
-
-  for (const auto &arg : args) {
-    if (py::isinstance<py::module>(arg.second)) {
-      MS_LOG(EXCEPTION) << "GenerateArgumentsKey failed, argument input should not be py::module";
-    }
+  cur_convert_input_.clear();
+  std::size_t size = args.size();
+  for (std::size_t i = 0; i < size; i++) {
     ValuePtr converted = nullptr;
-    if (!parse::ConvertData(arg.second, &converted)) {
-      MS_LOG(EXCEPTION) << "GenerateArgumentsKey convert arg failed";
+    if (!parse::ConvertData(args[i], &converted)) {
+      MS_EXCEPTION(TypeError) << "parse::ConvertData for " << i << "th argument failed, the argument type is "
+                              << args[i].get_type() << ", value is '" << py::str(args[i]) << "'.";
     }
-    args_spec.push_back(ArgsToAbstract(converted));
+    AbstractBasePtr ptr = ArgsToAbstract(converted, enable_tuple_broaden);
+    args_spec.push_back(ptr);
+    cur_convert_input_.emplace(args[i].ptr(), ptr);
   }
 
-  uint64_t key;
+  // If cache matched no need CheckArgsValid
   auto iter = g_args_cache.find(args_spec);
-  if (iter == g_args_cache.end()) {
-    static uint64_t key_counter = 0;
-    key = key_counter;
-    ++key_counter;
-    g_args_cache[args_spec] = key;
-    MS_LOG(INFO) << "Generate a new compile key for new args, key: " << key;
-  } else {
-    key = iter->second;
+  if (iter != g_args_cache.end()) {
+    return py::int_(iter->second);
   }
-  return py::int_(key);
+
+  static uint64_t key_counter = 0;
+  g_args_cache[args_spec] = key_counter;
+  MS_LOG(INFO) << "Generate a new compile key for new args, key: " << key_counter;
+  return py::int_(key_counter++);
 }
 
 py::bool_ VerifyInputSignature(const py::list &input_signature, const py::tuple &inputs) {
@@ -332,7 +317,8 @@ ResourcePtr GraphExecutorPy::GetResource(const std::string &phase) {
 
 FuncGraphPtr GraphExecutorPy::GetFuncGraph(const std::string &phase) {
   if (info_.count(phase) == 0) {
-    MS_LOG(EXCEPTION) << "No executor info. found for phase: " << phase;
+    MS_LOG(INFO) << "No executor info. found for phase: " << phase;
+    return nullptr;
   }
   return info_[phase]->func_graph;
 }
@@ -372,8 +358,8 @@ void GraphExecutorPy::SetGradGraph(const FuncGraphPtr &grad_graph, const std::st
 compile::VmEvalFuncPtr GraphExecutorPy::GetVmEvalFunc(const std::string &phase) {
   ResourcePtr res = GetResource(phase);
   MS_EXCEPTION_IF_NULL(res);
-  if (res->results().find(kOutput) != res->results().end() && res->results()[kOutput].is<compile::VmEvalFuncPtr>()) {
-    return res->results()[kOutput].cast<compile::VmEvalFuncPtr>();
+  if (res->HasResult(kOutput) && res->GetResult(kOutput).is<compile::VmEvalFuncPtr>()) {
+    return res->GetResult(kOutput).cast<compile::VmEvalFuncPtr>();
   }
   MS_LOG(ERROR) << "GetVmEvalFunc vm model can't find kOutput:" << kOutput;
   return nullptr;
@@ -422,11 +408,33 @@ py::bytes GraphExecutorPy::GetFuncGraphProto(const std::string &phase, const std
   MS_LOG(EXCEPTION) << "Unknown ir type: " << ir_type;
 }
 
+py::bytes GraphExecutorPy::GetOptimizeGraphProto(const std::string &phase) {
+  if (info_.count(phase) == 0) {
+    MS_LOG(EXCEPTION) << "No phase in executor: " << phase;
+  }
+  FuncGraphPtr fg_ptr = info_[phase]->resource->optimize_graph();
+  if (fg_ptr == nullptr) {
+    MS_LOG(WARNING) << "Can not find optimize graph.";
+    return "";
+  }
+  std::string proto_str = GetFuncGraphProtoString(fg_ptr);
+  if (proto_str.empty()) {
+    MS_LOG(EXCEPTION) << "Export optimize graph proto string failed.";
+  }
+  return proto_str;
+}
+
+void GraphExecutorPy::SetJitConfig(const py::dict &jit_config) { jit_config_ = GenerateJitConfigMap(jit_config); }
+
 py::dict GraphExecutorPy::GetParameterLayout(const std::string &phase) {
   MS_LOG(DEBUG) << "GetParameterLayout!";
   std::string layout_graph = phase + kStepParallelGraph;
   auto graph = GetFuncGraph(layout_graph);
-  return mindspore::parallel::GetParameterLayout(graph);
+  if (graph == nullptr) {
+    auto resource = info_[phase]->resource;
+    return mindspore::parallel::GetParameterLayoutFromResource(resource);
+  }
+  return mindspore::parallel::GetParameterLayoutFromGraph(graph);
 }
 
 py::dict GraphExecutorPy::GetCNodeStrategy(const std::string &phase) {
@@ -437,7 +445,11 @@ py::dict GraphExecutorPy::GetCNodeStrategy(const std::string &phase) {
 py::list GraphExecutorPy::GetParallelParameterNameList(const std::string &phase) {
   std::string param_graph = phase + kStepParallelGraph;
   auto graph = GetFuncGraph(param_graph);
-  return mindspore::parallel::GetParallelParameterNameList(graph);
+  if (graph == nullptr) {
+    auto resource = info_[phase]->resource;
+    return mindspore::parallel::GetParallelParameterNameListFromResource(resource);
+  }
+  return mindspore::parallel::GetParallelParameterNameListFromGraph(graph);
 }
 
 void GraphExecutorPy::SetCNodeStrategy(const std::string &name, const parallel::Strategys &strategy) {
@@ -464,29 +476,49 @@ py::dict GraphExecutorPy::GetAllreduceFusion(const std::string &phase) {
 // Not support multi thread, not support nested call too.
 // Here using nested_called flg to avoid nested call.
 void GraphExecutorPy::DelNetRes(const py::set &id) {
-#ifdef ENABLE_GE
-  FinalizeBackend();
+#ifdef ENABLE_D
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  std::string backend = ms_context->backend_policy();
+  if (backend == "ge") {
+    FinalizeBackend();
+  } else {
+    ConfigManager::GetInstance().ResetIterNum();
+  }
 #else
   ConfigManager::GetInstance().ResetIterNum();
 #endif
   for (auto item : id) {
-    if (py::isinstance<py::str>(item)) {
-      auto phase = py::cast<std::string>(item);
-      info_.erase(phase);
-      MS_LOG(DEBUG) << "Delete phase: " << phase << ", info size: " << info_.size();
-    } else {
-      MS_LOG(ERROR) << "Expect string phase, but got " << py::str(item);
-    }
+    DelOneNetRes(item);
   }
-
-#ifdef ENABLE_GE
-  if (!id.empty() && info_.size() == 0) {
+#ifdef ENABLE_D
+  if (backend == "ge" && !id.empty() && info_.size() == 0) {
     // because Ge only support one Session exist at the same time ,so we delete the old one
     transform::DfGraphManager::GetInstance().DeleteGraphRunner();
     transform::DfGraphManager::GetInstance().EraseAnfGraph();
     transform::DfGraphManager::GetInstance().DeleteGeSession();
   }
 #endif
+}
+void GraphExecutorPy::DelOneNetRes(const py::handle &py_phase) {
+  if (!pybind11::isinstance<py::str>(py_phase)) {
+    MS_LOG(ERROR) << "Expect string phase, but got " << py::str(py_phase);
+    return;
+  }
+  auto phase = pybind11::cast<std::string>(py_phase);
+  auto iter = info_.find(phase);
+  if (iter == info_.end()) {
+    MS_LOG(ERROR) << "ExecutorInfo for phase:" << phase << " not exist.";
+    return;
+  }
+
+  auto res = iter->second->resource;
+  if (res->HasResult(kStepParallelGraph)) {
+    std::string layout_graph = phase + kStepParallelGraph;
+    info_.erase(layout_graph);
+  }
+  info_.erase(phase);
+  MS_LOG(DEBUG) << "Delete phase: " << phase << ", info size: " << info_.size();
 }
 
 void GraphExecutorPy::ClearRes() {
@@ -626,14 +658,19 @@ void GraphExecutorPy::SaveCompiledGraph(const std::string &phase) {
 
   MS_LOG(INFO) << "Save compiled func graph(" << func_graph->ToString() << ") phase(" << phase << ")!";
   info_[phase]->func_graph = func_graph;
+
   if ((func_graph != nullptr) && func_graph->has_flag(parallel::AUTO_PARALLEL) &&
       ((parallel_mode == parallel::AUTO_PARALLEL) || (parallel_mode == parallel::SEMI_AUTO_PARALLEL))) {
     MS_LOG(DEBUG) << "Save model parallel parameter layout graph!";
-    func_graph = info_[phase]->resource->results()[kStepParallelGraph].cast<FuncGraphPtr>();
-    ExecutorInfoPtr executor_info = std::make_shared<ExecutorInfo>();
-    std::string layout_graph = phase + kStepParallelGraph;
-    executor_info->func_graph = func_graph;
-    info_[layout_graph] = executor_info;
+    auto res = info_[phase]->resource;
+    // When using frontend compile cache, model parallel parameter layout graph is not saved.
+    if (res->HasResult(kStepParallelGraph)) {
+      func_graph = res->GetResult(kStepParallelGraph).cast<FuncGraphPtr>();
+      ExecutorInfoPtr executor_info = std::make_shared<ExecutorInfo>();
+      std::string layout_graph = phase + kStepParallelGraph;
+      executor_info->func_graph = func_graph;
+      info_[layout_graph] = executor_info;
+    }
   } else {
     MS_LOG(DEBUG) << "Save model parallel parameter layout graph null!";
   }
@@ -674,42 +711,59 @@ std::vector<ActionItem> GetPipeline(const ResourcePtr &resource, const std::stri
   const std::string &server_mode = ps::PSContext::instance()->server_mode();
   if ((server_mode == ps::kServerModeFL || server_mode == ps::kServerModeHybrid) &&
       ps::PSContext::instance()->is_server()) {
-    return ServerPipeline();
+    return ServerPipeline(resource);
   }
   if (ps::PSContext::instance()->is_server()) {
-    resource->results()[kBackend] = compile::CreateBackend();
-    return PServerPipeline();
+    resource->SetResult(kBackend, compile::CreateBackend());
+    return PServerPipeline(resource);
   }
   if (ps::PSContext::instance()->is_scheduler()) {
-    return PSchedulerPipeline();
+    return PSchedulerPipeline(resource);
+  }
+  if (distributed::cluster::ClusterContext::instance()->initialized()) {
+    auto node = distributed::cluster::ClusterContext::instance()->node();
+    MS_EXCEPTION_IF_NULL(node);
+    MS_LOG(INFO) << "Cluster is initialized. This node role is " << node->role();
+    switch (node->role()) {
+      case ps::core::NodeRole::SERVER:
+        return PServerPipeline(resource);
+      case ps::core::NodeRole::SCHEDULER:
+        return PSchedulerPipeline(resource);
+      default:
+        break;
+    }
   }
 #endif
 
   if (use_vm && backend != "ge" && !is_air) {
     compile::SetMindRTEnable();
-    // Create backend.
-    auto backend_ptr = compile::CreateBackend();
-#ifdef ENABLE_DEBUGGER
-    // Connect session to debugger
-    backend_ptr->SetDebugger();
-#endif
-    resource->results()[kBackend] = backend_ptr;
-    // If the 'use_frontend_compile_cache' context has been set true and the cache is read successfully,
-    // do the backend actions only.
-    if (IsPhaseTrain(phase) && MsContext::GetInstance()->get_param<bool>(MS_CTX_LOAD_COMPILE_CACHE) &&
-        resource->func_graph() != nullptr) {
-      return BackendPipeline();
-    }
     if (IsPhaseLoadFromMindIR(phase)) {
       return MindIRPipeline();
     }
-    return VmPipeline();
+    return VmPipeline(resource);
   }
   return GePipeline();
 }
 
+void GraphExecutorPy::InitCompileCacheInfo(const ResourcePtr &resource, const std::string &phase) {
+  // The compilation cache only support for training currently.
+  // If enable compilation cache, it will get a non-empty dependent files list from python.
+  if (!IsPhaseTrain(phase) || compile_cache_dep_files_.empty()) {
+    return;
+  }
+#ifdef ENABLE_PROFILE
+  double t1 = GetTime();
+#endif
+  static size_t idx = 0;
+  resource->GetCompileCacheResource(compile_cache_dep_files_, weights_, queue_name_, idx++);
+#ifdef ENABLE_PROFILE
+  double t2 = GetTime();
+  MsProfile::StatTime("LoadCachedFuncGraph", t2 - t1);
+#endif
+}
+
 bool GraphExecutorPy::CompileInner(const py::object &source_obj, const py::tuple &args, const py::object &phase_obj,
-                                   bool use_vm, const std::string &queue_name) {
+                                   bool use_vm) {
   // Check if the phase is valid.
   if ((!py::isinstance<py::str>(phase_obj))) {
     MS_LOG(ERROR) << "The `phase` must be string.";
@@ -724,46 +778,51 @@ bool GraphExecutorPy::CompileInner(const py::object &source_obj, const py::tuple
   CheckArgsValid(args);
 
   auto phase = py::cast<std::string>(phase_obj);
+  phase_ = phase;
   MS_LOG(INFO) << "Start compiling, phase: " << phase;
   MS_LOG(DEBUG) << "source: {" << py::str(source_obj) << "}\nargs: " << py::str(const_cast<py::tuple &>(args));
 
-#ifdef ENABLE_GE
-  GetGeBackendPolicy();
-#endif
   ExecutorInfoPtr executor_info = std::make_shared<ExecutorInfo>();
   ResourcePtr resource = std::make_shared<Resource>(source_obj);
+  InitCompileCacheInfo(resource, phase);
+  ConfigManager::GetInstance().ResetQueue(queue_name_);
 
-  if (MsContext::GetInstance()->get_param<bool>(MS_CTX_LOAD_COMPILE_CACHE)) {
-#ifdef ENABLE_PROFILE
-    double t1 = GetTime();
-#endif
-    GetCachedFuncGraph(resource, queue_name);
-#ifdef ENABLE_PROFILE
-    double t2 = GetTime();
-    MsProfile::StatTime("LoadCachedFuncGraph", t2 - t1);
-#endif
-  }
-
-  phase_ = phase;
   auto actions = GetPipeline(resource, phase, use_vm);
   std::shared_ptr<Pipeline> pip = std::make_shared<Pipeline>(resource, FilterActions(actions, phase));
+
+  if (pip->NeedCreateBackend()) {
+    // Create backend.
+    auto backend_ptr = compile::CreateBackend();
+#ifdef ENABLE_DEBUGGER
+    // Connect session to debugger
+    backend_ptr->SetDebugger();
+#endif
+    resource->SetResult(kBackend, backend_ptr);
+  }
 
   // Get the parameters items and add the value to args_spec.
   abstract::AbstractBasePtrList args_spec;
   std::size_t size = args.size();
   for (std::size_t i = 0; i < size; i++) {
     ValuePtr converted = nullptr;
+    // In some parallel mode need full_tensor which cause the args of GenerateArgumentsKey not same to compile,
+    // So can't use cur_convert_input_ directly.
+    auto iter = cur_convert_input_.find(args[i].ptr());
+    if (iter != cur_convert_input_.end()) {
+      args_spec.push_back(iter->second);
+      continue;
+    }
     bool succ = parse::ConvertData(args[i], &converted);
     if (!succ) {
       MS_LOG(EXCEPTION) << "Fail to convert the " << i << "th argument, args[" << i << "]: " << py::str(args[i]);
     }
-    args_spec.push_back(ArgsToAbstract(converted));
+    args_spec.push_back(ArgsToAbstract(converted, enable_tuple_broaden_));
   }
   resource->set_args_spec(args_spec);
   executor_info->arg_list_size = size;
   executor_info->resource = resource;
   info_[phase] = executor_info;
-  pip->Run(phase);
+  pip->Run();
 
   // Save the compiled graph to MsPipeLine.
   SaveCompiledGraph(phase);
@@ -772,8 +831,8 @@ bool GraphExecutorPy::CompileInner(const py::object &source_obj, const py::tuple
   abstract::AnalysisContext::ClearContext();
   // Reclaim all resource used by optimizer.
   ReclaimOptimizer();
+  // Clean cache used while compile
   resource->Clean();
-
   MS_LOG(INFO) << "Finish compiling.";
   return true;
 }
@@ -799,22 +858,31 @@ void GraphExecutorPy::ReleaseResource(const py::object &phase) {
   ResourcePtr res = GetResource(py::cast<std::string>(phase));
   if (res != nullptr) {
     res->Clean();
+    // Because executor_info is used in EliminateForwardCNode, need cache executor_info before compile
+    // and delete while compile failed.
+    DelOneNetRes(phase);
   }
+  // Clean cache used for parse. As static variable is released after
+  // Python threads is released.
+  parse::data_converter::ClearObjectCache();
+  parse::Parser::CleanParserResource();
+  parse::CleanDataClassToClassMap();
+  trace::ClearTraceStack();
   // Reclaim all resource used by optimizer;
   ReclaimOptimizer();
 }
 
-bool GraphExecutorPy::Compile(const py::object &source_obj, const py::tuple &args, const py::object &phase, bool use_vm,
-                              const std::string &queue_name) {
+bool GraphExecutorPy::Compile(const py::object &source_obj, const py::tuple &args, const py::object &phase,
+                              bool use_vm) {
   bool ret_value = false;
   try {
-    ret_value = CompileInner(source_obj, args, phase, use_vm, queue_name);
+    ret_value = CompileInner(source_obj, args, phase, use_vm);
   } catch (const py::error_already_set &ex) {
     if (!StaticAnalysisException::Instance().HasException()) {
       // print function call stack info before release
-      std::string exception_info = GetCompileExceptionInfo();
-      if (!exception_info.empty()) {
-        MS_LOG(ERROR) << exception_info;
+      std::string compile_exception_info = GetCompileExceptionInfo();
+      if (!compile_exception_info.empty()) {
+        MS_LOG(ERROR) << compile_exception_info;
       }
     }
     ReleaseResource(phase);
@@ -851,17 +919,18 @@ bool GraphExecutorPy::Compile(const py::object &source_obj, const py::tuple &arg
   return ret_value;
 }
 
-void CacheValidateFuncGraph(const std::string &phase, const ResourcePtr &resource) {
-  if (IsPhaseTrain(phase) && MsContext::GetInstance()->get_param<bool>(MS_CTX_SAVE_COMPILE_CACHE)) {
-#ifdef ENABLE_PROFILE
-    double t1 = GetTime();
-#endif
-    CacheFuncGraph(resource);
-#ifdef ENABLE_PROFILE
-    double t2 = GetTime();
-    MsProfile::StatTime("SaveCacheFuncGraph", t2 - t1);
-#endif
+void CacheValidateFuncGraph(const ResourcePtr &resource) {
+  if (!resource->EnableCompileCache()) {
+    return;
   }
+#ifdef ENABLE_PROFILE
+  double t1 = GetTime();
+#endif
+  resource->CacheFuncGraph();
+#ifdef ENABLE_PROFILE
+  double t2 = GetTime();
+  MsProfile::StatTime("SaveCacheFuncGraph", t2 - t1);
+#endif
 }
 
 void CheckInterpretNodeLineInfos() {
@@ -882,12 +951,70 @@ void CheckInterpretNodeLineInfos() {
   InterpretNodeRecorder::GetInstance().Clear();
 }
 
-void Pipeline::Run(const std::string &phase) {
+#ifdef ENABLE_DUMP_IR
+void RDRRecordGraph(const size_t action_index, const size_t action_size, const std::string &filename,
+                    const FuncGraphPtr graph) {
+  if (mindspore::RecorderManager::Instance().RdrEnable()) {
+    MS_LOG(INFO) << "Recording FuncGraph in pipeline using RDR.";
+    if (graph != nullptr) {
+      auto graph_clone = BasicClone(graph);
+      if (graph_clone != nullptr) {
+        DumpGraphParams dump_params = {false, static_cast<int>(kTopStack)};
+        if (action_index == action_size) {
+          dump_params.dump_mode = static_cast<int>(kWholeStack);
+        }
+        (void)mindspore::RDR::RecordAnfGraph(SUBMODULE_ID, filename, graph_clone, dump_params, ".ir");
+      } else {
+        MS_LOG(WARNING) << "Clone FuncGraph failed in pipeline, no FuncGraph recording in RDR.";
+      }
+    } else {
+      MS_LOG(WARNING) << "Pipeline Resource has no FuncGraph, no FuncGraph recording in RDR";
+    }
+    MS_LOG(INFO) << "Recording FuncGraph in pipeline end.";
+  }
+}
+#endif
+
+#ifdef ENABLE_DUMP_IR
+void RecordIR(const size_t action_index, const size_t action_size, const std::string &action_name,
+              const FuncGraphPtr graph, FuncGraphPtr *user_graph) {
+  if (MsContext::GetInstance()->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG) && graph != nullptr) {
+    *user_graph = graph;
+    std::string base_name = GetBaseNameForIR(SizeToLong(action_index), action_name);
+
+    // Generate IR file in human readable format
+    if (action_index == action_size - 1) {
+      DumpIR(base_name + ".ir", graph, false, kWholeStack);
+    } else {
+      DumpIR(base_name + ".ir", graph, false, kTopStack);
+    }
+    // Generate IR file in a heavily commented format, which can also be reloaded
+    ExportIR(base_name + ".dat", graph);
+    // Generate IR file in dot format, which can be converted to svg file using graphviz dot command
+    draw::Draw(base_name + ".dot", graph);
+  }
+}
+#endif
+
+#ifndef ENABLE_SECURITY
+void SaveGraphForReadability(const std::string &action_name, const FuncGraphPtr graph, const ResourcePtr resource) {
+  if (graph != nullptr && action_name.find("optimize") != string::npos) {
+#ifdef ENABLE_DUMP_IR
+    if (MsContext::GetInstance()->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG)) {
+      DumpIRProto(graph, action_name);
+    }
+#endif
+    resource->set_optimize_graph(graph);
+  }
+}
+#endif
+
+void Pipeline::Run() {
   MS_LOG(INFO) << "Pipeline run";
   MS_EXCEPTION_IF_NULL(resource_);
   FuncGraphPtr user_graph = nullptr;
 
-  WITH(MsProfile::GetProfile())[&user_graph, &phase, this]() {
+  WITH(MsProfile::GetProfile())[&user_graph, this]() {
     size_t i = 0;
     for (auto &action : actions_) {
 #ifdef ENABLE_TIMELINE
@@ -896,15 +1023,21 @@ void Pipeline::Run(const std::string &phase) {
 #endif
       bool result = true;
       WITH(MsProfile::GetProfile()->Step(action.first))[&result, &action, this]() {
-        MS_LOG(DEBUG) << "Action " << action.first << " start ...";
+        MS_LOG(INFO) << "Status record: start " << action.first << " action.";
         result = action.second(resource_);
-        MS_LOG(DEBUG) << "Action " << action.first << " end.";
+        MS_LOG(INFO) << "Status record: end " << action.first << " action.";
       };
       if (action.first == "task_emit") {
         SetLoopCount(resource_);
       } else if (action.first == "validate") {
         CheckInterpretNodeLineInfos();
-        CacheValidateFuncGraph(phase, resource_);
+        CacheValidateFuncGraph(resource_);
+#ifndef ENABLE_SECURITY
+#ifdef ENABLE_D
+        FuncGraphPtr graph = resource_->func_graph();
+        profiler::ascend::DumpProfileParallelStrategy(graph);
+#endif
+#endif
       }
       if (!result) {
         MS_LOG(EXCEPTION) << "Pipeline running to end, failed in step:" << action.first;
@@ -912,41 +1045,12 @@ void Pipeline::Run(const std::string &phase) {
 
       FuncGraphPtr graph = resource_->func_graph();
 #ifdef ENABLE_DUMP_IR
-      if (mindspore::RecorderManager::Instance().RdrEnable()) {
-        MS_LOG(INFO) << "Recording FuncGraph in pipeline using RDR.";
-        std::string name = GetBaseNameForIR(SizeToLong(i), action.first);
-        if (graph != nullptr) {
-          auto graph_clone = BasicClone(graph);
-          if (graph_clone != nullptr) {
-            DumpGraphParams dump_params = {false, static_cast<int>(kTopStack)};
-            if (i == actions_.size()) {
-              dump_params.dump_mode = static_cast<int>(kWholeStack);
-            }
-            (void)mindspore::RDR::RecordAnfGraph(SUBMODULE_ID, name, graph_clone, dump_params, ".ir");
-          } else {
-            MS_LOG(WARNING) << "Clone FuncGraph failed in pipeline, no FuncGraph recording in RDR.";
-          }
-        } else {
-          MS_LOG(WARNING) << "Pipeline Resource has no FuncGraph, no FuncGraph recording in RDR";
-        }
-        MS_LOG(INFO) << "Recording FuncGraph in pipeline end.";
-      }
-
-      if (MsContext::GetInstance()->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG) && graph != nullptr) {
-        user_graph = graph;
-        std::string base_name = GetBaseNameForIR(SizeToLong(i), action.first);
-
-        // generate IR file in dot format, which can be converted to svg file using graphviz dot command
-        draw::Draw(base_name + ".dot", graph);
-        // generate IR file in human readable format
-        if (i == actions_.size() - 1) {
-          DumpIR(base_name + ".ir", graph, false, kWholeStack);
-        } else {
-          DumpIR(base_name + ".ir", graph, false, kTopStack);
-        }
-        // generate IR file in a heavily commented format, which can also be reloaded
-        ExportIR(base_name + ".dat", graph);
-      }
+      std::string filename = GetBaseNameForIR(SizeToLong(i), action.first);
+      RDRRecordGraph(i, actions_.size(), filename, graph);
+      RecordIR(i, actions_.size(), action.first, graph, &user_graph);
+#endif
+#ifndef ENABLE_SECURITY
+      SaveGraphForReadability(action.first, graph, resource_);
 #endif
       i++;
 #ifdef ENABLE_TIMELINE
@@ -967,16 +1071,17 @@ void Pipeline::Run(const std::string &phase) {
   MS_LOG(INFO) << "End";
 }
 
+bool Pipeline::NeedCreateBackend() {
+  return std::any_of(actions_.begin(), actions_.end(),
+                     [](ActionItem action) { return action.first == "task_emit" || action.first == "execute"; });
+}
+
 void ProcessVmArgInner(const py::tuple &args, const ResourcePtr &res, VectorRef *const arg_list) {
   MS_EXCEPTION_IF_NULL(arg_list);
   std::size_t size = args.size();
   bool arg_list_inited = !arg_list->empty();
   for (std::size_t i = 0; i < size; i++) {
     py::object arg = args[i];
-    auto ms_context = MsContext::GetInstance();
-    if (ms_context->backend_policy() == kMsConvert && py::isinstance<py::array>(arg)) {
-      MS_LOG(EXCEPTION) << "The " << i << "th arg is numpy array, not tensor.";
-    }
     ValuePtr converted = nullptr;
     bool succ = parse::ConvertData(arg, &converted);
     if (!succ) {
@@ -1043,35 +1148,25 @@ py::object GraphExecutorPy::Run(const py::tuple &args, const py::object &phase_o
     MS_LOG(EXCEPTION) << "Run failed, phase input is not a str";
   }
   auto phase = py::cast<std::string>(phase_obj);
-  std::string backend = MsContext::GetInstance()->backend_policy();
-#ifdef ENABLE_GE
-  if (backend == "ge") {
+  auto ms_context = MsContext::GetInstance();
+#ifdef ENABLE_D
+  if (ms_context->backend_policy() == "ge") {
     return ExecDFGraph(info_, args, phase);
   }
-#else
+#endif
   auto ret_val = std::make_shared<py::object>();
   if (info_.count(phase) != 0 && info_[phase]->func_graph != nullptr) {
     if (IsGraphOutputValueNodeOrParameter(info_[phase]->func_graph->output(), args, ret_val)) {
-      // Check the input arg must be Tensor when backend is "ms".
-      if (MsContext::GetInstance()->backend_policy() == kMsConvert) {
-        for (std::size_t i = 0; i < size; i++) {
-          ValuePtr converted = nullptr;
-          if (!parse::ConvertData(args[i], &converted)) {
-            MS_LOG(EXCEPTION) << "The " << i << "th arg convert failed.";
-          }
-        }
-      }
       return *ret_val;
     }
   }
-  if (backend == "ge") {
+  if (ms_context->backend_policy() == "ge") {
     // Virtual output constructed for test cases.
     if (!args.empty()) {
       return args[0];
     }
     return args;
   }
-#endif
   auto iter = info_.find(phase);
   if (iter == info_.end()) {
     MS_LOG(EXCEPTION) << "No executor info. found for phase: " << phase;
@@ -1100,18 +1195,20 @@ py::object GraphExecutorPy::Run(const py::tuple &args, const py::object &phase_o
   }
   MS_LOG(INFO) << "VM loop size " << vm_loop << ", loopsink size " << vm_loop;
   py::object ret;
-  MS_LOG(DEBUG) << "Eval run" << backend;
+  MS_LOG(DEBUG) << "Eval run" << ms_context->backend_policy();
+  auto output = execute_info->func_graph->output()->abstract();
+  MS_EXCEPTION_IF_NULL(output);
   for (int64_t i = 0; i < vm_loop; i++) {
     BaseRef value = (*run)(execute_info->arg_list);
-    ret = BaseRefToPyData(value);
+    ret = BaseRefToPyData(value, output);
   }
   MS_LOG(DEBUG) << "Run end";
   return ret;
-}
+}  // namespace pipeline
 
 FuncGraphPtr GraphExecutorPy::BuildGraph(const py::dict &init_params, const std::string &phase,
-                                         const py::object &broadcast_params) {
-#if ((defined ENABLE_GE) || (defined ENABLE_D))
+                                         const py::object &broadcast_params) const {
+#ifdef ENABLE_D
   return BuildDFGraph(info_, init_params, phase, broadcast_params);
 #else
   return nullptr;
@@ -1137,8 +1234,13 @@ void GraphExecutorPy::UpdataParamNodeDefaultInput(
 }
 
 void GraphExecutorPy::RunInitGraph(const py::dict &init_params, const std::string &phase) const {
-#ifdef ENABLE_GE
-  RunGEInitGraph(init_params, phase);
+#ifdef ENABLE_D
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto backend = ms_context->backend_policy();
+  if (backend == "ge") {
+    RunGEInitGraph(init_params, phase);
+  }
 #endif
 }
 
@@ -1164,9 +1266,9 @@ bool InitExecDataset(const std::string &queue_name, int64_t iter_num, int64_t ba
                      const std::vector<TypePtr> &types, const std::vector<std::vector<int64_t>> &shapes,
                      const std::vector<int64_t> &input_indexes, const std::string &phase, bool need_run) {
   std::string name = MsContext::GetInstance()->backend_policy();
-#ifndef NO_DLIB
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
+#ifndef NO_DLIB
   if (!context::IsTsdOpened(ms_context) || !context::IsGeInited(ms_context)) {
     InitPipeline();
   }
@@ -1177,15 +1279,13 @@ bool InitExecDataset(const std::string &queue_name, int64_t iter_num, int64_t ba
   if (name == kMsConvert || name == kMsVm) {
     return InitExecDatasetVm(queue_name, iter_num, batch_size, types, shapes, input_indexes, need_run);
   }
-#ifdef ENABLE_GE
-  return InitExecDatasetGe(queue_name, iter_num, batch_size, types, shapes, input_indexes, phase);
-#else
-  std::string backend = MsContext::GetInstance()->backend_policy();
+  std::string backend = ms_context->backend_policy();
+#ifdef ENABLE_D
   if (backend == "ge") {
-    return true;
+    return InitExecDatasetGe(queue_name, iter_num, batch_size, types, shapes, input_indexes, phase);
   }
 #endif
-  return false;
+  return backend == "ge" ? true : false;
 }
 
 bool InitExecDatasetVm(const std::string &queue_name, int64_t size, int64_t batch_size,
@@ -1249,7 +1349,7 @@ bool InitExecDatasetVm(const std::string &queue_name, int64_t size, int64_t batc
       VectorRef outputs;
       mindrt_backend->RunGraph(actor_info, args, &outputs);
     }
-    ConfigManager::GetInstance().set_iter_num(size);
+    ConfigManager::GetInstance().set_iter_num(queue_name, size);
     return true;
   }
 
@@ -1258,12 +1358,12 @@ bool InitExecDatasetVm(const std::string &queue_name, int64_t size, int64_t batc
   // Convert CNodeList to LinConvertResult.
   auto segment = std::make_shared<GraphSegment>(std::vector<AnfNodePtr>{app_init}, false);
   auto runner = convert_fn(segment, "");
-  ConfigManager::GetInstance().set_iter_num(size);
+  ConfigManager::GetInstance().set_iter_num(queue_name, size);
   // PS cache does not support loop sink.
-#if ((defined ENABLE_CPU) && (!defined _WIN32))
+#if ((defined ENABLE_CPU) && (!defined _WIN32) && !defined(__APPLE__))
   if (ps::PSContext::instance()->is_worker() && ps::PsDataPrefetch::GetInstance().cache_enable()) {
     ps::PsDataPrefetch::GetInstance().CreateDataChannel(queue_name, LongToSize(size));
-    ConfigManager::GetInstance().set_iter_num(1);
+    ConfigManager::GetInstance().set_iter_num(queue_name, 1);
   }
 #endif
 
@@ -1282,21 +1382,34 @@ bool InitExecDatasetVm(const std::string &queue_name, int64_t size, int64_t batc
   return true;
 }  // namespace pipeline
 
+std::string GetJitLevel() {
+  auto jit_config = GraphExecutorPy::GetInstance()->jit_config();
+  auto iter = jit_config.find("jit_level");
+  if (iter != jit_config.end()) {
+    return iter->second;
+  }
+  return "";
+}
+
 void ResetOpId() { mindspore::id_generator::reset_id(); }
 
 void InitHccl() {
-#ifdef ENABLE_GE
-  (void)InitPipeline();
-#else
-  mindspore::parse::python_adapter::set_python_env_flag(true);
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
+#ifdef ENABLE_D
+  auto backend = ms_context->backend_policy();
+  if (backend == "ge") {
+    (void)InitPipeline();
+    return;
+  }
+#endif
+
+  mindspore::parse::python_adapter::set_python_env_flag(true);
   uint32_t device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
 #if ENABLE_D
   bool task_sink = true;
   auto single_op = common::GetEnv(kGraphOpRun);
-  auto enable_mem_scheduler = common::GetEnv(kEnableMemScheduler);
-  if (single_op == "1" || enable_mem_scheduler == "1") {
+  if (single_op == "1") {
     task_sink = false;
   }
   auto mode = ms_context->get_param<int>(MS_CTX_EXECUTION_MODE);
@@ -1326,23 +1439,21 @@ void InitHccl() {
   } else {
     (void)context::OpenTsd(ms_context);
   }
-#endif
-#if (defined ENABLE_D)
-#ifndef ENABLE_SECURITY
-  if (!ProfilingManager::GetInstance().IsProfiling()) {
-    ProfilingManager::GetInstance().SetHcclEnabledBefProfilingEnabled();
-  }
-#endif
-#endif
 }
 
 void FinalizeHccl() {
-#ifdef ENABLE_GE
-  (void)FinalizeBackend();
-#else
-  session::ExecutorManager::Instance().Clear();
-  device::KernelRuntimeManager::Instance().ClearRuntimeResource();
+#ifdef ENABLE_D
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto backend = ms_context->backend_policy();
+  if (backend == "ge") {
+    (void)FinalizeBackend();
+    return;
+  }
 #endif
+  session::ExecutorManager::Instance().Clear();
+  device::DeviceContextManager::GetInstance().ClearDeviceContexts();
+  device::KernelRuntimeManager::Instance().ClearRuntimeResource();
 }
 
 uint32_t GetHcclRankId() {
@@ -1364,7 +1475,7 @@ uint32_t GetHcclRankSize() {
 }
 
 void ExportGraph(const std::string &file_name, const std::string &, const std::string &phase) {
-#if ((defined ENABLE_GE) || (defined ENABLE_D))
+#ifdef ENABLE_D
   ExportDFGraph(file_name, phase);
 #else
   MS_EXCEPTION(ValueError) << "Only support export file in 'AIR' format with Ascend backend.";
@@ -1373,8 +1484,8 @@ void ExportGraph(const std::string &file_name, const std::string &, const std::s
 
 FuncGraphPtr LoadMindIR(const std::string &file_name, char *dec_key, const size_t key_len,
                         const std::string &dec_mode) {
-  auto func_graph =
-    mindspore::LoadMindIR(file_name, false, reinterpret_cast<unsigned char *>(dec_key), key_len, dec_mode);
+  MindIRLoader mindir_loader(false, reinterpret_cast<unsigned char *>(dec_key), key_len, dec_mode, false);
+  auto func_graph = mindir_loader.LoadMindIR(file_name);
 #ifdef ENABLE_DUMP_IR
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
@@ -1394,37 +1505,10 @@ void ReleaseGeTsd() {
   }
 }
 
-#ifndef ENABLE_SECURITY
-void StartUpProfiling() {
-#ifdef ENABLE_D
-  if (!ProfilingManager::GetInstance().IsProfiling()) {
-    return;
-  }
-
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
-
-  MS_LOG(INFO) << "Startup profiling";
-  // Start up profiling before OpenTsd
-  uint32_t device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
-  std::string device_name = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-  if (ms_context->backend_policy() == "ms" &&
-      ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice) {
-    auto runtime_instance = device::KernelRuntimeManager::Instance().GetKernelRuntime(device_name, device_id);
-    MS_EXCEPTION_IF_NULL(runtime_instance);
-    runtime_instance->PreInit();
-  }
-#endif
-}
-#endif
-
 void InitPipeline() {
   // set python env flag
+  RecordInitStatus();
   mindspore::parse::python_adapter::set_python_env_flag(true);
-#ifndef ENABLE_SECURITY
-  // Startup profiling before open tsd
-  StartUpProfiling();
-#endif
   // open tsd before ge initialize
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
@@ -1441,8 +1525,34 @@ void FinalizeBackend() {
   (void)context::CloseTsd(context_ptr);
 }
 
+void MemoryRecycle() {
+#ifdef ENABLE_DUMP_IR
+  mindspore::RDR::ResetRecorder();
+#endif
+  ReclaimOptimizer();
+  session::ExecutorManager::Instance().ClearDoneTasks();
+  ad::g_k_prims.clear();
+  ad::ClearKPynativeCellStaticRes();
+  ad::PrimBpropOptimizer::GetPrimBpropOptimizerInst().Clear();
+  abstract::AnalysisResultCacheMgr::GetInstance().Clear();
+  abstract::AnalysisContext::ClearContext();
+  g_args_cache.clear();
+  // clean static variable to prevent from crash. As static variable is released after
+  // Python threads is released.
+  parse::data_converter::ClearObjectCache();
+  parse::Parser::CleanParserResource();
+  parse::CleanDataClassToClassMap();
+  trace::ClearTraceStack();
+  FuncGraphLoopBreaker::Inst().BreakLoop();
+}
+
 void ClearResAtexit() {
-  MS_LOG(DEBUG) << "Pipeline clear all resource";
+  MS_LOG(INFO) << "Pipeline clear all resource";
+  // When the python process exits, the kernels on the device may not have finished executing.
+  device::KernelRuntimeManager::Instance().WaitTaskFinishOnDevice();
+  device::DeviceContextManager::GetInstance().WaitTaskFinishOnDevice();
+
+  RecordExitStatus();
 #if ((defined ENABLE_CPU) && (!defined _WIN32))
   if (ps::PSContext::instance()->is_ps_mode() && ps::PSContext::instance()->is_worker()) {
     if (ps::PsDataPrefetch::GetInstance().cache_enable()) {
@@ -1456,14 +1566,26 @@ void ClearResAtexit() {
       ps::Worker::GetInstance().Finalize();
     }
   }
+  if (distributed::cluster::ClusterContext::instance()->initialized()) {
+    (void)distributed::cluster::ClusterContext::instance()->Finalize();
+  }
 #endif
 #ifdef ENABLE_DUMP_IR
+  mindspore::RDR::Snapshot();
   mindspore::RDR::ResetRecorder();
 #endif
   session::ExecutorManager::Instance().Clear();
-  device::KernelRuntimeManager::Instance().ClearRuntimeResource();
   runtime::GraphScheduler::GetInstance().Clear();
+
+  MS_LOG(INFO) << "Start clear device context...";
   device::DeviceContextManager::GetInstance().ClearDeviceContexts();
+  MS_LOG(INFO) << "End clear device context.";
+
+  MS_LOG(INFO) << "Start clear kernel runtime...";
+  device::KernelRuntimeManager::Instance().ClearRuntimeResource();
+  MS_LOG(INFO) << "End clear kernel runtime.";
+
+  PrimitivePy::ClearHookRes();
   ad::g_k_prims.clear();
   ad::ClearKPynativeCellStaticRes();
   ad::PrimBpropOptimizer::GetPrimBpropOptimizerInst().Clear();
@@ -1473,30 +1595,81 @@ void ClearResAtexit() {
   pipeline::GetAttrMap().clear();
   pipeline::GraphExecutorPy::ClearRes();
   pipeline::ReclaimOptimizer();
+
+  MS_LOG(INFO) << "Start clear PynativeExecutor...";
   pynative::PynativeExecutor::GetInstance()->ClearRes();
+  MS_LOG(INFO) << "End clear PynativeExecutor.";
+
+  MS_LOG(INFO) << "Start clear PyPassManager...";
   opt::python_pass::PyPassManager::GetInstance()->ClearRes();
-#ifdef ENABLE_GE
-  transform::DfGraphManager::GetInstance().ClearGraph();
-  transform::OpAdapterMap::get().clear();
+  MS_LOG(INFO) << "End clear PyPassManager.";
+
+#ifdef ENABLE_D
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  if (ms_context->backend_policy() == "ge") {
+    transform::DfGraphManager::GetInstance().ClearGraph();
+    transform::OpAdapterMap::get().clear();
+  } else {
+    MS_LOG(INFO) << "Start clear ConfigManager...";
+    ConfigManager::GetInstance().ResetIterNum();
+    MS_LOG(INFO) << "End clear ConfigManager.";
+  }
 #else
+  MS_LOG(INFO) << "Start clear ConfigManager...";
   ConfigManager::GetInstance().ResetIterNum();
+  MS_LOG(INFO) << "End clear ConfigManager.";
 #endif
+
   ReleaseGeTsd();
+  MS_LOG(INFO) << "Start clear python_adapter...";
   parse::python_adapter::ResetPythonScope();
+  MS_LOG(INFO) << "End clear python_adapter.";
+
+  MS_LOG(INFO) << "Start clear AnalysisResultCacheMgr...";
   abstract::AnalysisResultCacheMgr::GetInstance().Clear();
+  MS_LOG(INFO) << "End clear AnalysisResultCacheMgr.";
+
+  MS_LOG(INFO) << "Start clear AnalysisContext...";
   abstract::AnalysisContext::ClearContext();
+  MS_LOG(INFO) << "End clear AnalysisContext...";
+
+  MS_LOG(INFO) << "Start clear AnalysisSchedule...";
   abstract::AnalysisSchedule::GetInstance().Stop();
+  MS_LOG(INFO) << "End clear AnalysisSchedule...";
 #ifdef ENABLE_DEBUGGER
   Debugger::GetInstance()->Reset();
 #endif
   g_args_cache.clear();
   // clean static variable to prevent from crash. As static variable is released after
   // Python threads is released.
+  MS_LOG(INFO) << "Start clear ClearObjectCache...";
   parse::data_converter::ClearObjectCache();
+  MS_LOG(INFO) << "End clear ClearObjectCache...";
+
+  MS_LOG(INFO) << "Start clear Parser...";
   parse::Parser::CleanParserResource();
+  MS_LOG(INFO) << "End clear Parser...";
+
+  MS_LOG(INFO) << "Start CleanDataClassToClassMap...";
   parse::CleanDataClassToClassMap();
+  MS_LOG(INFO) << "End CleanDataClassToClassMap...";
+
+  MS_LOG(INFO) << "Start ClearTraceStack...";
   trace::ClearTraceStack();
+  MS_LOG(INFO) << "End ClearTraceStack...";
+
+  MS_LOG(INFO) << "Start clear InterpretNodeRecorder...";
   InterpretNodeRecorder::GetInstance().Clear();
+  MS_LOG(INFO) << "End clear InterpretNodeRecorder...";
+
+  MS_LOG(INFO) << "Start clear parallel::entire_costgraph...";
+  parallel::entire_costgraph.reset();
+  MS_LOG(INFO) << "End clear parallel::entire_costgraph...";
+
+  MS_LOG(INFO) << "Start clear ProtobufLibrary...";
+  google::protobuf::ShutdownProtobufLibrary();
+  MS_LOG(INFO) << "End clear ProtobufLibrary...";
 }
 
 py::bytes PyEncrypt(char *plain_data, size_t plain_len, char *key, size_t key_len, const std::string &enc_mode) {

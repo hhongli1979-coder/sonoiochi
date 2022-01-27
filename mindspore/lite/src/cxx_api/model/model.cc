@@ -16,14 +16,20 @@
 
 #include "include/api/model.h"
 #include <mutex>
-#include "include/api/types.h"
-#include "include/api/context.h"
+#ifdef GPU_TENSORRT
+#include <cuda_runtime.h>
+#endif
+#ifdef ENABLE_LITE_ACL
+#include "acl/acl_base.h"
+#endif
 #include "include/api/callback/callback.h"
+#include "include/api/context.h"
 #include "include/api/dual_abi_helper.h"
-#include "src/cxx_api/model/model_impl.h"
-#include "src/cxx_api/callback/callback_impl.h"
-#include "src/cxx_api/callback/callback_adapter.h"
+#include "include/api/types.h"
 #include "src/common/log_adapter.h"
+#include "src/cxx_api/callback/callback_adapter.h"
+#include "src/cxx_api/callback/callback_impl.h"
+#include "src/cxx_api/model/model_impl.h"
 
 namespace mindspore {
 std::mutex g_impl_init_lock;
@@ -102,6 +108,24 @@ Status Model::Resize(const std::vector<MSTensor> &inputs, const std::vector<std:
   return impl_->Resize(inputs, dims);
 }
 
+Status Model::UpdateWeights(const std::vector<MSTensor> &new_weights) {
+  if (impl_ == nullptr) {
+    MS_LOG(ERROR) << "Model implement is null.";
+    return kLiteNullptr;
+  }
+  return impl_->UpdateWeights(new_weights);
+}
+
+Status Model::RunStep(const MSKernelCallBack &before, const MSKernelCallBack &after) {
+  if (impl_ == nullptr) {
+    MS_LOG(ERROR) << "Model implement is null.";
+    return kLiteNullptr;
+  }
+  auto inputs = impl_->GetInputs();
+  auto outputs = impl_->GetOutputs();
+  return impl_->Predict(inputs, &outputs, before, after);
+}
+
 Status Model::Predict(const std::vector<MSTensor> &inputs, std::vector<MSTensor> *outputs,
                       const MSKernelCallBack &before, const MSKernelCallBack &after) {
   if (impl_ == nullptr) {
@@ -111,13 +135,13 @@ Status Model::Predict(const std::vector<MSTensor> &inputs, std::vector<MSTensor>
   return impl_->Predict(inputs, outputs, before, after);
 }
 
-Status Model::PredictWithPreprocess(const std::vector<MSTensor> &inputs, std::vector<MSTensor> *outputs,
+Status Model::PredictWithPreprocess(const std::vector<std::vector<MSTensor>> &inputs, std::vector<MSTensor> *outputs,
                                     const MSKernelCallBack &before, const MSKernelCallBack &after) {
   MS_LOG(ERROR) << "Unsupported Feature.";
   return kLiteNotSupport;
 }
 
-Status Model::Preprocess(const std::vector<MSTensor> &inputs, std::vector<MSTensor> *outputs) {
+Status Model::Preprocess(const std::vector<std::vector<MSTensor>> &inputs, std::vector<MSTensor> *outputs) {
   MS_LOG(ERROR) << "Unsupported Feature.";
   return kLiteNotSupport;
 }
@@ -132,7 +156,35 @@ Model::Model() : impl_(nullptr) {}
 Model::~Model() {}
 
 bool Model::CheckModelSupport(enum DeviceType device_type, ModelType model_type) {
-  MS_LOG(ERROR) << "Unsupported feature.";
+  if (device_type == kCPU) {
+    return true;
+  }
+#ifdef GPU_TENSORRT
+  if (device_type == kGPU) {
+    int driver_version = 0;
+    int ret = cudaDriverGetVersion(&driver_version);
+    if (ret != cudaSuccess || driver_version == 0) {
+      MS_LOG(ERROR) << "No nvidia GPU driver.";
+      return false;
+    }
+    return true;
+  }
+#endif
+#ifdef ENABLE_LITE_ACL
+  if (device_type == kAscend || device_type == kAscend310) {
+    const char *soc_name_c = aclrtGetSocName();
+    if (soc_name_c == nullptr) {
+      MS_LOG(ERROR) << "aclrtGetSocName failed.";
+      return false;
+    }
+    std::string soc_name(soc_name_c);
+    if (soc_name.find("910") != std::string::npos) {
+      MS_LOG(ERROR) << "Device not support, aclrtGetSocName: " << soc_name;
+      return false;
+    }
+    return true;
+  }
+#endif
   return false;
 }
 
@@ -153,6 +205,17 @@ std::vector<MSTensor> Model::GetOutputs() {
   }
   return impl_->GetOutputs();
 }
+
+#ifdef ENABLE_OPENGL_TEXTURE
+Status Model::BindGLTexture2DMemory(const std::map<std::string, GLuint> &inputGLTexture,
+                                    std::map<std::string, GLuint> *outputGLTexture) {
+  if (impl_ == nullptr) {
+    MS_LOG(ERROR) << "Model implement is null.";
+    return kLiteError;
+  }
+  return impl_->BindGLTexture2DMemory(inputGLTexture, outputGLTexture);
+}
+#endif
 
 MSTensor Model::GetInputByTensorName(const std::vector<char> &name) {
   if (impl_ == nullptr) {
@@ -209,6 +272,19 @@ Status Model::LoadConfig(const std::vector<char> &config_path) {
   return kSuccess;
 }
 
+Status Model::UpdateConfig(const std::vector<char> &section,
+                           const std::pair<std::vector<char>, std::vector<char>> &config) {
+  std::unique_lock<std::mutex> impl_lock(g_impl_init_lock);
+  if (impl_ == nullptr) {
+    impl_ = std::shared_ptr<ModelImpl>(new (std::nothrow) ModelImpl());
+  }
+  if (impl_ != nullptr) {
+    return impl_->UpdateConfig(CharToString(section), {CharToString(config.first), CharToString(config.second)});
+  }
+  MS_LOG(ERROR) << "Model implement is null!";
+  return kLiteFileError;
+}
+
 Status Model::SetTrainMode(bool train) {
   if ((impl_ == nullptr) || (impl_->session_ == nullptr)) {
     MS_LOG(ERROR) << "Model is null.";
@@ -235,6 +311,23 @@ Status Model::ApplyGradients(const std::vector<MSTensor> &gradients) {
     return kLiteUninitializedObj;
   }
   return impl_->ApplyGradients(gradients);
+}
+
+std::vector<MSTensor> Model::GetFeatureMaps() const {
+  std::vector<MSTensor> empty;
+  if (impl_ == nullptr) {
+    MS_LOG(ERROR) << "Model implement is null.";
+    return empty;
+  }
+  return impl_->GetFeatureMaps();
+}
+
+Status Model::UpdateFeatureMaps(const std::vector<MSTensor> &new_weights) {
+  if ((impl_ == nullptr) || (impl_->session_ == nullptr)) {
+    MS_LOG(ERROR) << "Model is null.";
+    return kLiteUninitializedObj;
+  }
+  return impl_->UpdateFeatureMaps(new_weights);
 }
 
 std::vector<MSTensor> Model::GetOptimizerParams() const {
@@ -270,6 +363,30 @@ std::vector<Metrics *> Model::GetMetrics() {
     return empty;
   }
   return impl_->GetMetrics();
+}
+
+Status Model::SetupVirtualBatch(int virtual_batch_multiplier, float lr, float momentum) {
+  if (impl_ == nullptr) {
+    MS_LOG(ERROR) << "Model implement is null.";
+    return kLiteUninitializedObj;
+  }
+  return impl_->SetupVirtualBatch(virtual_batch_multiplier, lr, momentum);
+}
+
+Status Model::SetLearningRate(float learning_rate) {
+  if (impl_ == nullptr) {
+    MS_LOG(ERROR) << "Model implement is null.";
+    return kLiteUninitializedObj;
+  }
+  return impl_->SetLearningRate(learning_rate);
+}
+
+float Model::GetLearningRate() {
+  if (impl_ == nullptr) {
+    MS_LOG(WARNING) << "Model implement is null.";
+    return 0.0;
+  }
+  return impl_->GetLearningRate();
 }
 
 }  // namespace mindspore

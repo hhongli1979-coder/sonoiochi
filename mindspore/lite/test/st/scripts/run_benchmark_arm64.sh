@@ -72,7 +72,7 @@ while getopts "r:m:d:e:p:" opt; do
 done
 
 # package info
-x86_path=${release_path}/ubuntu_x86
+x86_path=${release_path}/centos_x86
 arm64_path=${release_path}/android_aarch64/npu
 file_name=$(ls ${x86_path}/*-linux-x64.tar.gz)
 IFS="-" read -r -a file_name_array <<< "$file_name"
@@ -93,7 +93,7 @@ models_mindspore_config=${basepath}/../config/models_mindspore.cfg
 models_mindspore_train_config=${basepath}/../config/models_mindspore_train.cfg
 models_weightquant_7bit_config=${basepath}/../config/models_weightquant_7bit.cfg
 models_weightquant_9bit_config=${basepath}/../config/models_weightquant_9bit.cfg
-models_weightquant_config=${basepath}/../config/models_weightquant.cfg
+models_weightquant_8bit_config=${basepath}/../config/models_weightquant_8bit.cfg
 models_compatibility_config=${basepath}/../config/models_compatibility.cfg
 models_process_only_config=${basepath}/../config/models_process_only.cfg
 models_process_only_fp16_config=${basepath}/../config/models_process_only_fp16.cfg
@@ -115,12 +115,12 @@ elif [[ $backend == "arm64_onnx" ]]; then
   fp16_cfg_file_list=("$models_onnx_fp16_config")
 elif [[ $backend == "arm64_mindir" ]]; then
   fp32_cfg_file_list=("$models_mindspore_train_config" "$models_posttraining_config" "$models_process_only_config"\
-                      "$models_weightquant_config" "$models_weightquant_7bit_config" "$models_weightquant_9bit_config")
+                      "$models_weightquant_8bit_config" "$models_weightquant_7bit_config" "$models_weightquant_9bit_config")
   fp16_cfg_file_list=("$models_process_only_fp16_config")
 else
   fp32_cfg_file_list=("$models_tf_config" "$models_tflite_config" "$models_caffe_config" "$models_onnx_config" "$models_mindspore_config" \
                        "$models_mindspore_train_config" "$models_posttraining_config" "$models_process_only_config"\
-                       "$models_tflite_awaretraining_config" "$models_weightquant_config" "$models_weightquant_7bit_config" \
+                       "$models_tflite_awaretraining_config" "$models_weightquant_8bit_config" "$models_weightquant_7bit_config" \
                        "$models_weightquant_9bit_config")
   fp16_cfg_file_list=("$models_onnx_fp16_config" "$models_caffe_fp16_config" "$models_tflite_fp16_config" "$models_tf_fp16_config" \
                       "$models_process_only_fp16_config")

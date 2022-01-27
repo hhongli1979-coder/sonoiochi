@@ -49,7 +49,7 @@ struct HashTableInfo {
   size_t embedding_size{0};
   size_t vocab_size{0};
   Address device_address{nullptr, 0};
-  std::shared_ptr<float[]> host_address{nullptr};
+  std::shared_ptr<float> host_address{nullptr};
   ParamInitInfo param_init_info_;
 };
 

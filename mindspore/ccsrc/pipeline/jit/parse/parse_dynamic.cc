@@ -16,22 +16,22 @@
  * limitations under the License.
  */
 
-#include <unordered_set>
 #include <set>
 #include <vector>
 #include <string>
 #include <memory>
+#include "utils/hash_set.h"
 #include "pipeline/jit/parse/parse_dynamic.h"
 #include "mindspore/core/ir/cell.h"
 
 namespace mindspore::parse {
-static std::unordered_set<std::string> cell_input_args_ = {};
+static mindspore::HashSet<std::string> cell_input_args_ = {};
 static const std::set<std::string> ignore_judge_dynamic_cell = {
   "Cell mindspore.nn.layer.basic.Dense", "Cell mindspore.nn.probability.distribution.normal.Normal",
   "Cell src.transformer.create_attn_mask.CreateAttentionMaskFromInputMask", "Cell mindspore.nn.layer.math.MatMul"};
-static const std::set<std::string> unchanged_named_primitive = {parse::NAMED_PRIMITIVE_ATTRIBUTE,
-                                                                parse::NAMED_PRIMITIVE_NAMECONSTANT,
-                                                                parse::NAMED_PRIMITIVE_NUM, parse::NAMED_PRIMITIVE_STR};
+static const std::set<std::string> unchanged_named_primitive = {
+  parse::NAMED_PRIMITIVE_ATTRIBUTE, parse::NAMED_PRIMITIVE_NAMECONSTANT, parse::NAMED_PRIMITIVE_CONSTANT,
+  parse::NAMED_PRIMITIVE_NUM, parse::NAMED_PRIMITIVE_STR};
 
 std::string DynamicParser::ParseNodeName(const std::shared_ptr<parse::ParseFunctionAst> &ast, const py::object &node,
                                          parse::AstMainType type) {
@@ -246,8 +246,7 @@ bool DynamicParser::IsDynamicCell(const py::object &cell) {
   // get the name of input args as the initialize of dynamic_variables
   ParseInputArgs(ast, fn_node);
   // parse body context
-  bool ret = false;
-  ret = ParseBodyContext(ast, fn_node);
+  bool ret = ParseBodyContext(ast, fn_node);
   cell_input_args_.clear();
   return ret;
 }

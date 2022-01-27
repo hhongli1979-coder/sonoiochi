@@ -17,12 +17,14 @@
 #define MINDSPORE_LITE_SRC_DELEGATE_TENSORRT_TENSORRT_UTILS_H_
 #include <vector>
 #include <NvInfer.h>
+#include <NvInferVersion.h>
 #include <memory>
 #include <string>
 #include "src/delegate/tensorrt/op/tensorrt_op.h"
 #include "mindspore/core/ir/dtype/type_id.h"
 #include "schema/ops_generated.h"
 #include "nnacl/pack.h"
+#include "src/delegate/tensorrt/distribution/distribution_collective.h"
 
 #define kNCHW_N 0
 #define kNCHW_C 1
@@ -34,6 +36,9 @@
 #define kNHWC_C 3
 
 namespace mindspore::lite {
+#define TRT_VERSION_GE(major, minor) \
+  (NV_TENSORRT_MAJOR > major) || ((NV_TENSORRT_MAJOR == major && NV_TENSORRT_MINOR >= minor))
+struct ITensorHelper;
 struct ActivationParams {
   nvinfer1::ActivationType activation_type;
   bool has_alpha;
@@ -82,7 +87,9 @@ nvinfer1::Weights TransposeWeightFP32(const mindspore::MSTensor &ms_tensor, void
 
 nvinfer1::Weights ConvertWeight(const mindspore::MSTensor &ms_tensor);
 
-void SetCudaDevice(std::shared_ptr<GPUDeviceInfo> device_info_);
+int SetCudaDevice(std::shared_ptr<GPUDeviceInfo> device_info_);
+
+int SetCudaDevice(int device_id);
 
 Format GetOutputFormat(Format input_format, nvinfer1::Permutation perm);
 
@@ -91,9 +98,24 @@ int ConvertAxisFromNHWC2NCHW(int nhwc_axis);
 void PackNHWCToNCHWFp16(const void *src, void *dst, size_t batch, size_t plane, size_t channel, size_t task_id,
                         size_t thread_count);
 
-std::string GetTensorFormat(nvinfer1::ITensor *trt_tensor, mindspore::Format format);
+std::string GetTensorFormat(nvinfer1::ITensor *trt_tensor, mindspore::Format format, bool is_same);
+
+std::string GetTensorFormat(ITensorHelper tensor_helper);
+
+std::string GetTensorFormat(nvinfer1::ITensor *trt_tensors);
 
 nvinfer1::ReduceOperation ConvertTRTReduceMode(schema::ReduceMode mode);
+
+int PreprocessInputs2SameDim(nvinfer1::INetworkDefinition *network, const ITensorHelper &input_tensor_helper,
+                             ITensorHelper *out_tensor_helper);
+
+int GetDimsVolume(const nvinfer1::Dims &dims);
+
+int GetDimsVolume(const std::vector<int64_t> &shape);
+
+void SerializeValue(void **buffer, const void *value, size_t cpy_size);
+
+void DeserializeValue(void const **buffer, size_t *buffer_size, void *value, size_t cpy_size);
 
 template <typename T1, typename T2>
 bool SameDims(const std::vector<T1> &shape1, const std::vector<T2> &shape2) {
@@ -111,13 +133,14 @@ bool SameDims(const std::vector<T1> &shape1, const std::vector<T2> &shape2) {
 template <typename T>
 nvinfer1::Dims ConvertCudaDims(const std::vector<T> &shape) {
   nvinfer1::Dims dims{};
+  dims.nbDims = -1;
   if (!shape.empty() && shape.size() <= static_cast<size_t>(dims.MAX_DIMS)) {
     dims.nbDims = shape.size();
     for (int i = 0; i < dims.nbDims; i++) {
       dims.d[i] = static_cast<int>(shape[i]);
     }
   } else {
-    MS_LOG(ERROR) << "invalid shape.";
+    MS_LOG(WARNING) << "ms shape is invalid or empty.";
   }
   return dims;
 }

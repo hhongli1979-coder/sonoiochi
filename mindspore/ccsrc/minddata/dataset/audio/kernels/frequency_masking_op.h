@@ -30,12 +30,14 @@ namespace dataset {
 
 class FrequencyMaskingOp : public TensorOp {
  public:
-  explicit FrequencyMaskingOp(bool iid_masks = false, int32_t frequency_mask_param = 0, int32_t mask_start = 0,
-                              float mask_value_ = 0.0);
+  FrequencyMaskingOp(bool iid_masks = false, int32_t frequency_mask_param = 0, int32_t mask_start = 0,
+                     float mask_value_ = 0.0);
 
   ~FrequencyMaskingOp() override = default;
 
   Status Compute(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output) override;
+
+  Status OutputType(const std::vector<DataType> &inputs, std::vector<DataType> &outputs) override;
 
   std::string Name() const override { return kFrequencyMaskingOp; }
 

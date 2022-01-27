@@ -20,6 +20,8 @@
 #include <memory>
 #include <string>
 #include <unordered_map>
+#include <set>
+#include <utility>
 #include "actor/op_actor.h"
 #include "src/lite_kernel.h"
 #include "actor/actor.h"
@@ -34,16 +36,10 @@
 namespace mindspore::lite {
 
 typedef enum { GRAPH, OP_BY_OP } MindRTMode;
-const constexpr int kSwitchMaxInputKernelSize = 3;
-const constexpr int kSwitchMinInputKernelSize = 2;
-const constexpr int kSwitchTruePartialInputIndex = 1;
-const constexpr int kSwitchFalsePartialInputIndex = 2;
-const constexpr int kSwitchMinInputTensorSize = 3;
-const constexpr int kSwitchCondTensorIndex = 0;
-
 class LiteOpActor : public OpActor<lite::Tensor> {
  public:
-  explicit LiteOpActor(kernel::LiteKernel *kernel) : OpActor<lite::Tensor>(kernel->name()), kernel_(kernel) {
+  explicit LiteOpActor(kernel::LiteKernel *kernel, lite::InnerContext *ctx)
+      : OpActor<lite::Tensor>(kernel->name()), kernel_(kernel), ctx_(ctx) {
     inputs_data_.resize(kernel_->in_tensors().size());
 #if defined(ENABLE_ARM) && defined(ENABLE_FP16)
     CpuInfo cpu_info;
@@ -55,7 +51,7 @@ class LiteOpActor : public OpActor<lite::Tensor> {
     delete partial_node_;
   }
   void RunOpData(OpData<lite::Tensor> *input_data, OpContext<lite::Tensor> *context = nullptr) override;
-  virtual int CompileArrow();
+  virtual int CompileArrow(const std::unordered_map<void *, std::set<std::pair<AID, size_t>>> &receivers_map);
   int RunKernel(const KernelCallBack &before, const KernelCallBack &after) {
     auto ret = kernel_->Execute(before, after);
     if (RET_OK != ret) {
@@ -64,99 +60,69 @@ class LiteOpActor : public OpActor<lite::Tensor> {
     }
     return ret;
   }
-  int LiteActorInit(std::vector<std::shared_ptr<LiteOpActor>> *actors,
-                    std::unordered_map<Tensor *, Tensor *> *input_map);
+  virtual int PreInit(std::vector<std::shared_ptr<LiteOpActor>> *actors,
+                      std::unordered_map<Tensor *, Tensor *> *input_map);
+  virtual int PostInit();
   int ResizeGraphInput(const std::vector<mindspore::tensor::MSTensor *> &inputs,
                        const std::vector<std::vector<int>> &dims);
 
  public:
   void AddResultIndex(size_t index);
-  void SetSubgraphAIDMap(const std::unordered_map<kernel::LiteKernel *, AID> &partial_map) {
-    subgraph_to_actor_ = partial_map;
+  const kernel::LiteKernel *GetKernel() { return kernel_; }
+#ifndef CONTROLFLOW_TENSORLIST_CLIP
+  // call this function after CompileArrow
+  virtual std::set<kernel::LiteKernel *> GetPartialKernels() const {
+    if (partial_node_ == nullptr) {
+      return {};
+    }
+    std::set<kernel::LiteKernel *> ret{partial_node_};
+    return ret;
   }
+#endif
 
  protected:
-  void SetInputShape();
-  int InitInputData();
+  virtual void SetInputShape();
+  virtual void InitInputData();
   void SetOutputData(OpContext<Tensor> *context);
-  void AsyncOutput(OpContext<Tensor> *context);
-  int CompileArrowThroughPartialCall();
-  int CompileArrowThroughOutputKernels();
+  virtual void AsyncOutput(OpContext<Tensor> *context);
+
+  int CompileArrowThroughOutputTensors(
+    const std::unordered_map<void *, std::set<std::pair<AID, size_t>>> &receivers_map);
+  int IsolateInputData(std::vector<std::shared_ptr<LiteOpActor>> *actors,
+                       std::unordered_map<Tensor *, Tensor *> *input_map);
   virtual int PrepareOutputData();
+#ifndef CONTROLFLOW_TENSORLIST_CLIP
+  virtual int UpdateActorOutput();
+#endif
 
   kernel::LiteKernel *kernel_;
   std::vector<size_t> results_index_{};
-  std::unordered_map<kernel::LiteKernel *, AID> subgraph_to_actor_{};
   std::vector<OpDataPtr<Tensor>> outputs_data_{};
   std::vector<Tensor *> inputs_data_{};
   std::unordered_map<Tensor *, Tensor *> *isolate_input_map_ = nullptr; /* real obj in session */
+  lite::InnerContext *ctx_ = nullptr;
 
  private:
-  void ReplaceNodeInTensor(kernel::LiteKernel *kernel, const Tensor *old_tensor, Tensor *new_tensor);
-  int IsolateInputData(std::vector<std::shared_ptr<LiteOpActor>> *actors);
-  void MoveTensorInputData(Tensor *dst_tensor, Tensor *src_tensor);
-  void MoveInputData(Tensor *dst_tensor, Tensor *src_tensor);
-  void SetInputData(Tensor *dst_tensor, Tensor *src_tensor);
-  int CastInputData(Tensor *dst_tensor, Tensor *src_tensor);
-  bool NeedCastData(Tensor *dst_tensor, Tensor *src_tensor);
-  int CastTensorInputData(Tensor *dst_tensor, Tensor *src_tensor);
-#ifndef CONTROLFLOW_TENSORLIST_CLIP
-  void MoveTensorListInputData(TensorList *dst_tensor, TensorList *src_tensor);
-  int CastTensorListInputData(TensorList *dst_tensor, TensorList *src_tensor);
-#endif
+  int CreateCommonArrow(const std::unordered_map<void *, std::set<std::pair<AID, size_t>>> &receivers_map,
+                        const std::set<void *> &receiver_tensors, const size_t &output_index,
+                        std::unordered_map<AID, std::set<size_t>> *receiver_index_set);
+  int CreateEmptyArrow(const size_t &output_index);
+  bool ArrowHasCompiled(const AID &actor_name, const size_t &to_index,
+                        const std::unordered_map<AID, std::set<size_t>> &receiver_index_set);
+  void MarkArrowAsCompiled(const AID *actor_name, const size_t *to_index,
+                           std::unordered_map<AID, std::set<size_t>> *receiver_index_set);
 
  private:
   kernel::LiteKernel *partial_node_ = nullptr;
   kernel::LiteKernel *call_node_ = nullptr;
-#if defined(ENABLE_ARM) && defined(ENABLE_FP16)
   bool support_fp16_ = false;
-#endif
 };
-
-#ifndef CONTROLFLOW_TENSORLIST_CLIP
-class LiteSwitchOpActor : public LiteOpActor {
- public:
-  explicit LiteSwitchOpActor(kernel::LiteKernel *kernel) : LiteOpActor(kernel) {}
-  ~LiteSwitchOpActor() override {
-    delete call_node_;
-    delete switch_node_;
-    delete true_partial_node_;
-    delete false_partial_node_;
-  };
-  void RunOpData(OpData<Tensor> *inputs, OpContext<Tensor> *context = nullptr) override;
-  int CompileArrow() override;
-  int PrepareOutputData() override;
-
- private:
-  void AsyncTrueBranchOutput(OpContext<Tensor> *context);
-  void AsyncFalseBranchOutput(OpContext<Tensor> *context);
-  void DecreaseTrueBranchInputTensor();
-  void DecreaseFalseBranchInputTensor();
-  int GetSwitchAndCallNode(kernel::SubGraphKernel *subgraph_kernel);
-  void AppendOutputTensors();
-  int CompileTrueBranchArrow();
-  int CompileFalseBranchArrow();
-  int CompileArrowThroughSwitchCall();
-
-  std::vector<DataArrowPtr> true_branch_output_data_arrows_;
-  std::vector<DataArrowPtr> false_branch_output_data_arrows_;
-
-  kernel::LiteKernel *true_partial_node_ = nullptr;
-  kernel::LiteKernel *false_partial_node_ = nullptr;
-  kernel::LiteKernel *switch_node_ = nullptr;
-  kernel::LiteKernel *call_node_ = nullptr;
-  std::vector<lite::Tensor *> output_tensors_{};
-
-  std::vector<OpDataPtr<Tensor>> true_branch_outputs_data_;
-  std::vector<OpDataPtr<Tensor>> false_branch_outputs_data_;
-};
-#endif
 
 int MindrtInit();
 void MindrtTerminate(const std::vector<std::shared_ptr<LiteOpActor>> &);
-
 static std::atomic_int64_t actor_count = 0;
+
 std::vector<std::shared_ptr<LiteOpActor>> CreateOpActor(const std::vector<kernel::LiteKernel *> &kernels,
-                                                        const lite::InnerContext *ctx);
+                                                        lite::InnerContext *ctx);
 }  // namespace mindspore::lite
 #endif  // MINDSPORE_LITE_SRC_LITE_MINDRT_H_

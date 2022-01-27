@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -42,10 +42,10 @@ struct UniqueParam {
   bool need_sort_{true};
 };
 
-class UniqueCPUKernel : public CPUKernel {
+class UniqueCpuKernelMod : public NativeCpuKernelMod {
  public:
-  UniqueCPUKernel() = default;
-  ~UniqueCPUKernel() override = default;
+  UniqueCpuKernelMod() = default;
+  ~UniqueCpuKernelMod() override = default;
 
   void InitKernel(const CNodePtr &kernel_node) override;
   void InitInputOutputSize(const CNodePtr &kernel_node) override;
@@ -102,7 +102,7 @@ class UniqueCPUKernel : public CPUKernel {
     IndexType input_size = params->input_size_;
     size_t thread_num = params->thread_num_;
     if (thread_num < 1) {
-      MS_LOG(EXCEPTION) << "Thread num must > 0 !";
+      MS_LOG(EXCEPTION) << "For 'Unique', thread num should be greater than 0, but got " << thread_num;
     }
     IndexType thread_data_size = input_size / thread_num;
     size_t left_data_size = input_size % thread_num;
@@ -128,7 +128,7 @@ class UniqueCPUKernel : public CPUKernel {
       (void)tasks.emplace_back(task);
       current_offset += data_size;
     }
-    (void)common::ThreadPool::GetInstance().SyncRun(tasks);
+    ParallelLaunch(tasks);
   }
 
   template <typename DataType, typename IndexType>
@@ -148,13 +148,15 @@ class UniqueCPUKernel : public CPUKernel {
       auto bucket_id = BucketId(data, segment->thread_num_);
       auto bucket_index = bucket_data_num[bucket_id];
       if (bucket_id >= bucket_size) {
-        MS_LOG(ERROR) << "Error bucket id!";
+        MS_LOG(ERROR) << "For 'Unique', bucket id should be less than bucket size, but got 'bucket_id': " << bucket_id
+                      << "and 'bucket_size': " << bucket_size;
         continue;
       }
       auto &bucket = buckets[bucket_id];
       MS_EXCEPTION_IF_NULL(bucket);
       if (bucket_index >= bucket->input_size_) {
-        MS_LOG(ERROR) << "Error bucket index!";
+        MS_LOG(ERROR) << "For 'Unique', bucket index should be less than input size, but got bucket index: "
+                      << bucket_index << "and input size: " << bucket->input_size_;
         continue;
       }
       bucket->input_[bucket_index] = data;
@@ -229,7 +231,7 @@ class UniqueCPUKernel : public CPUKernel {
       (void)tasks.emplace_back(task);
       current_offset += segments[i]->input_size_;
     }
-    (void)common::ThreadPool::GetInstance().SyncRun(tasks);
+    ParallelLaunch(tasks);
     MS_LOG(DEBUG) << "End";
   }
 
@@ -301,7 +303,7 @@ class UniqueCPUKernel : public CPUKernel {
       };
       (void)tasks.emplace_back(task);
     }
-    (void)common::ThreadPool::GetInstance().SyncRun(tasks);
+    ParallelLaunch(tasks);
     MS_LOG(DEBUG) << "End";
   }
 
@@ -342,7 +344,7 @@ class UniqueCPUKernel : public CPUKernel {
       auto ret_code = memcpy_s(result->output_ + current_size, (result->input_size_ - current_size) * sizeof(DataType),
                                bucket->output_, bucket->output_size_ * sizeof(DataType));
       if (ret_code != EOK) {
-        MS_LOG(EXCEPTION) << "Failed to copy data!";
+        MS_LOG(EXCEPTION) << "For 'Unique', copy data failed, error no: " << ret_code;
       }
       current_size += bucket->output_size_;
     }
@@ -357,7 +359,7 @@ class UniqueCPUKernel : public CPUKernel {
       };
       (void)tasks.emplace_back(task);
     }
-    (void)common::ThreadPool::GetInstance().SyncRun(tasks);
+    ParallelLaunch(tasks);
     MS_LOG(DEBUG) << "End";
   }
 
@@ -376,16 +378,16 @@ class UniqueCPUKernel : public CPUKernel {
 
 MS_REG_CPU_KERNEL(
   Unique, KernelAttr().AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32),
-  UniqueCPUKernel);
+  UniqueCpuKernelMod);
 
 MS_REG_CPU_KERNEL(
   Unique, KernelAttr().AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt64),
-  UniqueCPUKernel);
+  UniqueCpuKernelMod);
 
 MS_REG_CPU_KERNEL(
   Unique,
   KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeInt32),
-  UniqueCPUKernel);
+  UniqueCpuKernelMod);
 }  // namespace kernel
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_UNIQUE_CPU_KERNEL_H_

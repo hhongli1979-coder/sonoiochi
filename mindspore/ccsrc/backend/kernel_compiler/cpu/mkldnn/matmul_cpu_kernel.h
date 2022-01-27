@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -23,37 +23,25 @@
 
 namespace mindspore {
 namespace kernel {
-class MatMulCPUKernel : public MKLCPUKernel {
+class MatMulCpuKernelMod : public MKLCpuKernelMod {
  public:
-  MatMulCPUKernel() = default;
-  ~MatMulCPUKernel() override = default;
+  MatMulCpuKernelMod() = default;
+  ~MatMulCpuKernelMod() override = default;
 
   void InitKernel(const CNodePtr &kernel_node) override;
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs) override;
-
- private:
-  dnnl_dim_t dim_m_{0};
-  dnnl_dim_t dim_n_{0};
-  dnnl_dim_t dim_k_{0};
-  size_t batch_{0};
-  size_t rank_{0};
-  size_t size_mat_a_{0};
-  size_t size_mat_b_{0};
-  size_t size_mat_o_{0};
-  char trans_a_{TRANSPOSE_NO};
-  char trans_b_{TRANSPOSE_NO};
 };
 MS_REG_CPU_KERNEL(
   MatMul,
   KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
-  MatMulCPUKernel);
+  MatMulCpuKernelMod);
 
 MS_REG_CPU_KERNEL(
   BatchMatMul,
   KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
-  MatMulCPUKernel);
+  MatMulCpuKernelMod);
 }  // namespace kernel
 }  // namespace mindspore
 

@@ -19,9 +19,10 @@
 #include <map>
 #include <queue>
 #include <vector>
-#include <unordered_map>
-#include <unordered_set>
 #include <utility>
+#include "utils/hash_map.h"
+#include "utils/hash_set.h"
+#include "utils/utils.h"
 #include "base/core_ops.h"
 
 namespace mindspore::pipeline {
@@ -44,6 +45,15 @@ class OrderEnforcer {
         // So need special treatment in order to ensure the exec_order of MakeTuple users.
         HandleMakeTupleUsers(node);
       }
+    }
+    // After ensuring the correct control edge relationship, then insert the TensorMove operator.
+    // In order to store current value of parameter, insert TensorMove for Load:
+    // whose refkey appears more than once,
+    // or the load is input of call or partial,
+    // or the first input of load is call or partial.
+    std::vector<CNodePtr> need_insert_loads = GetNeedInsertLoads();
+    for (auto &node : need_insert_loads) {
+      InsertTensorMoveForLoad(node->cast<CNodePtr>());
     }
   }
 
@@ -203,7 +213,7 @@ class OrderEnforcer {
       for (auto &load : loads) {
         // Find user nodes of the Load.
         auto load_users = FindLoadUsers(load);
-        std::unordered_set<AnfNodePtr> real_users;
+        mindspore::HashSet<AnfNodePtr> real_users;
         for (auto &load_user : load_users) {
           // Check the special operator, only one level of user is considered for now.
           if (IsSpecialPrimitive(load_user)) {
@@ -223,7 +233,7 @@ class OrderEnforcer {
     const size_t attach_index = 2;
     const size_t input_size = update_state->inputs().size();
     for (size_t index = attach_index; index < input_size; index++) {
-      auto &attach = update_state->input(attach_index);
+      auto &attach = update_state->input(index);
       if (attach == load_user) {
         return true;
       }
@@ -240,7 +250,7 @@ class OrderEnforcer {
   }
 
   // Add load users as input edges of the update_state node.
-  void AddInputEdges(const CNodePtr &update_state, const std::unordered_set<AnfNodePtr> &load_users) {
+  void AddInputEdges(const CNodePtr &update_state, const mindspore::HashSet<AnfNodePtr> &load_users) {
     auto sorted_load_users = SortLoadUsers(load_users);
     for (auto &load_user : sorted_load_users) {
       if (IsPrimitiveCNode(load_user, prim::kPrimMakeTuple) || IsPrimitiveCNode(load_user, prim::kPrimUpdateState)) {
@@ -256,7 +266,7 @@ class OrderEnforcer {
   }
 
   // Sort load users by their topo sort order.
-  std::vector<AnfNodePtr> SortLoadUsers(const std::unordered_set<AnfNodePtr> &load_users) {
+  std::vector<AnfNodePtr> SortLoadUsers(const mindspore::HashSet<AnfNodePtr> &load_users) {
     std::vector<AnfNodePtr> vec{load_users.begin(), load_users.end()};
     std::sort(vec.begin(), vec.end(), [this](const AnfNodePtr &a, const AnfNodePtr &b) { return IsBefore(a, b); });
     return vec;
@@ -309,13 +319,13 @@ class OrderEnforcer {
   using PredFunc = std::function<bool(const AnfNodePtr &)>;
 
   // Find user nodes for the given node.
-  std::unordered_set<AnfNodePtr> FindNodeUsers(const AnfNodePtr &node, PredFunc pred = nullptr) {
+  mindspore::HashSet<AnfNodePtr> FindNodeUsers(const AnfNodePtr &node, PredFunc pred = nullptr) {
     auto &node_users = manager_->node_users();
     auto iter = node_users.find(node);
     if (iter == node_users.end()) {
       return {};
     }
-    std::unordered_set<AnfNodePtr> users;
+    mindspore::HashSet<AnfNodePtr> users;
     for (auto &user : iter->second) {
       auto &user_node = user.first;
       if (pred == nullptr || pred(user_node)) {
@@ -326,7 +336,7 @@ class OrderEnforcer {
   }
 
   // Find Load or parameter users as the candidate nodes to enforce order of execution.
-  std::unordered_set<AnfNodePtr> FindLoadUsers(const AnfNodePtr &load_or_param) {
+  mindspore::HashSet<AnfNodePtr> FindLoadUsers(const AnfNodePtr &load_or_param) {
     return FindNodeUsers(load_or_param, [this](const AnfNodePtr &user_node) {
       // Skip processed nodes.
       return processed_nodes_.find(user_node) == processed_nodes_.end();
@@ -334,17 +344,149 @@ class OrderEnforcer {
   }
 
   // Find Load nodes for a parameter.
-  std::unordered_set<AnfNodePtr> FindLoadNodes(const AnfNodePtr &param) {
+  mindspore::HashSet<AnfNodePtr> FindLoadNodes(const AnfNodePtr &param) {
     return FindNodeUsers(param, [this](const AnfNodePtr &user_node) {
       // Search for Load nodes only.
       return IsPrimitiveCNode(user_node, prim::kPrimLoad);
     });
   }
 
+  std::string GetRefKey(const AnfNodePtr &node) {
+    auto abs = node->abstract();
+    if (abs == nullptr) {
+      if (IsPrimitiveCNode(node, prim::kPrimDepend)) {
+        return GetRefKey(node->cast<CNodePtr>()->input(1));
+      }
+      return "";
+    }
+    auto abs_ref = abs->cast<abstract::AbstractRefPtr>();
+    if (abs_ref == nullptr) {
+      return "";
+    }
+    auto ref_key = abs_ref->ref_key_value();
+    if (ref_key == nullptr) {
+      return "";
+    }
+    return ref_key->name();
+  }
+
+  std::vector<CNodePtr> GetAllLoads(const AnfNodePtrList &check_nodes) {
+    std::vector<CNodePtr> need_insert_loads;
+    for (auto &node : check_nodes) {
+      if (IsPrimitiveCNode(node, prim::kPrimLoad)) {
+        auto load = node->cast<CNodePtr>();
+        (void)need_insert_loads.emplace_back(load);
+      }
+    }
+    return need_insert_loads;
+  }
+
+  std::vector<CNodePtr> GetSpecialLoads(const std::map<std::string, std::vector<CNodePtr>> &loads_map1,
+                                        const std::map<std::string, std::vector<CNodePtr>> &loads_map2,
+                                        const std::map<std::string, std::vector<CNodePtr>> &loads_map3) {
+    std::vector<CNodePtr> need_insert_loads;
+    for (auto &refkey_load : loads_map1) {
+      auto &loads = refkey_load.second;
+      if (loads.size() > 1) {
+        (void)std::transform(loads.begin(), loads.end(), std::back_inserter(need_insert_loads),
+                             [](const CNodePtr &load) { return load; });
+      }
+    }
+    for (auto &refkey_load_special : loads_map2) {
+      auto &loads = refkey_load_special.second;
+      // If loads size > 1, mean has exist in refkey_loads.
+      if (loads.size() == 1) {
+        (void)need_insert_loads.emplace_back(loads[0]);
+      }
+    }
+    for (auto &refkey_load_special : loads_map3) {
+      auto &loads = refkey_load_special.second;
+      // If loads size > 1, mean has exist in refkey_loads.
+      if (loads.size() == 1) {
+        (void)need_insert_loads.emplace_back(loads[0]);
+      }
+    }
+    return need_insert_loads;
+  }
+
+  bool CheckLoadInput(const AnfNodePtr &input) {
+    return IsPrimitiveCNode(input, prim::kPrimCall) || IsPrimitiveCNode(input, prim::kPrimPartial) ||
+           (input->isa<CNode>() && (IsValueNode<FuncGraph>(input->cast<CNodePtr>()->input(0)) ||
+                                    IsPrimitiveCNode(input->cast<CNodePtr>()->input(0), prim::kPrimSwitch) ||
+                                    IsPrimitiveCNode(input->cast<CNodePtr>()->input(0), prim::kPrimSwitchLayer)));
+  }
+
+  std::vector<CNodePtr> GetNeedInsertLoads() {
+    auto check_nodes = TopoSort(func_graph_->get_return());
+    static bool enable_all_load = common::GetEnv("MS_DEV_ENABLE_LOAD_INSERT_TENSORMOVE") == "1";
+    // Insert TensorMove for all Load nodes
+    if (enable_all_load) {
+      return GetAllLoads(check_nodes);
+    }
+    std::map<std::string, std::vector<CNodePtr>> refkey_loads;
+    std::map<std::string, std::vector<CNodePtr>> refkey_loads_in_call_or_partial;
+    std::map<std::string, std::vector<CNodePtr>> refkey_loads_input_is_call_or_partial;
+    for (auto &node : check_nodes) {
+      // Record load refkey
+      if (IsPrimitiveCNode(node, prim::kPrimLoad)) {
+        auto load = node->cast<CNodePtr>();
+        auto input = load->input(1);
+        auto refkey = GetRefKey(input);
+        if (refkey == "") {
+          MS_LOG(INFO) << "Load without ref key:" << load->DebugString();
+          continue;
+        }
+        (void)refkey_loads[refkey].emplace_back(load);
+        while (IsPrimitiveCNode(input, prim::kPrimDepend)) {
+          input = input->cast<CNodePtr>()->input(1);
+        }
+        // If Load(call/partial, monad), we should insert TensorMove for the load node.
+        if (CheckLoadInput(input)) {
+          (void)refkey_loads_input_is_call_or_partial[refkey].emplace_back(load);
+        }
+      }
+      // Find special load which is in call or partial
+      if (!IsPrimitiveCNode(node, prim::kPrimCall) && !IsPrimitiveCNode(node, prim::kPrimPartial) &&
+          !(node->isa<CNode>() && IsValueNode<FuncGraph>(node->cast<CNodePtr>()->input(0)))) {
+        continue;
+      }
+      auto cnode = node->cast<CNodePtr>();
+      for (size_t index = 1; index < cnode->inputs().size(); ++index) {
+        auto input = cnode->input(index);
+        if (IsPrimitiveCNode(input, prim::kPrimLoad)) {
+          auto load = input->cast<CNodePtr>();
+          auto refkey = GetRefKey(load->input(1));
+          if (refkey == "") {
+            MS_LOG(INFO) << "Load without ref key:" << load->DebugString();
+            continue;
+          }
+          if (refkey_loads[refkey].size() > 1) {
+            continue;
+          }
+          (void)refkey_loads_in_call_or_partial[refkey].emplace_back(load);
+        }
+      }
+    }
+    return GetSpecialLoads(refkey_loads, refkey_loads_in_call_or_partial, refkey_loads_input_is_call_or_partial);
+  }
+
+  void InsertTensorMoveForLoad(const CNodePtr &node) {
+    if (!IsPrimitiveCNode(node, prim::kPrimLoad)) {
+      return;
+    }
+    auto prim = std::make_shared<Primitive>(kTensorMoveOpName);
+    std::vector<AnfNodePtr> new_inputs{NewValueNode(prim)};
+    (void)new_inputs.emplace_back(node);
+    auto real_load = func_graph_->NewCNode(new_inputs);
+    real_load->set_abstract(node->abstract());
+    MS_LOG(DEBUG) << "Insert TensorMove " << real_load->DebugString() << " for load " << node->DebugString();
+    manager_->Replace(node, real_load);
+  }
+
   const FuncGraphPtr &func_graph_;
   FuncGraphManagerPtr manager_;
-  std::unordered_map<AnfNodePtr, size_t> topo_sort_map_;
-  std::unordered_set<AnfNodePtr> processed_nodes_;
+  mindspore::HashMap<AnfNodePtr, size_t> topo_sort_map_;
+  mindspore::HashSet<AnfNodePtr> processed_nodes_;
 };
 }  // namespace
 

@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -21,6 +21,7 @@
 #include <unordered_map>
 #include "common/thread_pool.h"
 #include "runtime/device/cpu/cpu_device_address.h"
+#include "backend/kernel_compiler/common_utils.h"
 
 namespace mindspore {
 namespace kernel {
@@ -41,14 +42,16 @@ int NormalizePos(int pos, int dim_len, PosType pos_type) {
   return std::max(pos + dim_len, min_pos);
 }
 
-void StridedSliceCPUKernel::InitKernel(const CNodePtr &kernel_node) {
+void StridedSliceCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
   kernel_name_ = AnfAlgo::GetCNodeName(kernel_node);
   cnode_ptr_ = kernel_node;
   input_shape_ = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
   output_shape_ = AnfAlgo::GetOutputInferShape(kernel_node, 0);
   if (input_shape_.size() > DIMENSION_8D || input_shape_.empty()) {
-    MS_LOG(EXCEPTION) << "StridedSlice only support 1D to 8D input tensor, but got " << input_shape_.size() << "D.";
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_
+                      << "', the dimension of 'input_x' should be in range [1D, 8D], but got " << input_shape_.size()
+                      << "D.";
   }
   dtype_ = AnfAlgo::GetInputDeviceDataType(kernel_node, 0);
   size_t input_num = AnfAlgo::GetInputTensorNum(kernel_node);
@@ -56,22 +59,18 @@ void StridedSliceCPUKernel::InitKernel(const CNodePtr &kernel_node) {
     return;
   }
   // for begin, end, stride are const input
-  auto begin = AnfAlgo::GetNodeAttr<std::vector<int64_t>>(kernel_node, BEGIN);
-  auto end = AnfAlgo::GetNodeAttr<std::vector<int64_t>>(kernel_node, END);
-  auto stride = AnfAlgo::GetNodeAttr<std::vector<int64_t>>(kernel_node, STRIDES);
-  if (begin.size() != end.size() || begin.size() != stride.size() || begin.size() > input_shape_.size()) {
-    MS_LOG(EXCEPTION)
-      << "StridedSLice requires the length of begin, stride and end must be equal and less than input dimension.";
-  }
+  auto begin = AnfAlgo::GetNodeAttr<std::vector<int64_t>>(kernel_node, kAttrBegin);
+  auto end = AnfAlgo::GetNodeAttr<std::vector<int64_t>>(kernel_node, kAttrEnd);
+  auto stride = AnfAlgo::GetNodeAttr<std::vector<int64_t>>(kernel_node, kAttrStrides);
+  InitSliceParam(kernel_node, &begin, &end, &stride);
 
-  InitSliceParam(begin, end, stride);
   parallel_ = MatchParallelPattern();
   if (parallel_) {
     InitParallelParam();
   }
 }
 
-bool StridedSliceCPUKernel::MatchParallelPattern() {
+bool StridedSliceCpuKernelMod::MatchParallelPattern() {
   // This function is seeking if that the number of only one dimension
   // is different between input and output. If so, we can do some trick.
   // Example 1:
@@ -95,7 +94,7 @@ bool StridedSliceCPUKernel::MatchParallelPattern() {
   return false;
 }
 
-void StridedSliceCPUKernel::InitParallelParam() {
+void StridedSliceCpuKernelMod::InitParallelParam() {
   outer_ = SizeToInt(
     std::accumulate(input_shape_.begin(), input_shape_.begin() + split_axis_, size_t(1), std::multiplies<size_t>()));
   inner_ = SizeToInt(
@@ -115,8 +114,8 @@ void StridedSliceCPUKernel::InitParallelParam() {
   slice_param_.op_parameter_.thread_num_ = thread_num;
 }
 
-void StridedSliceCPUKernel::InitSliceParam(const std::vector<int64_t> &begin, const std::vector<int64_t> &end,
-                                           const std::vector<int64_t> &stride) {
+void StridedSliceCpuKernelMod::InitSliceParam(const CNodePtr &kernel_node, std::vector<int64_t> *begin,
+                                              std::vector<int64_t> *end, std::vector<int64_t> *stride) {
   static const std::unordered_map<TypeId, std::pair<LiteDataType, int>> type_convert_map = {
     {kNumberTypeBool, {kDataTypeBool, sizeof(bool)}},
     {kNumberTypeInt32, {kDataTypeInt, sizeof(int)}},
@@ -125,50 +124,30 @@ void StridedSliceCPUKernel::InitSliceParam(const std::vector<int64_t> &begin, co
 
   auto type_pair = type_convert_map.find(dtype_);
   if (type_pair == type_convert_map.end()) {
-    MS_LOG(EXCEPTION) << "StridedSlice supports bool, int32, float32 and float64 input tensor, but got "
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_
+                      << "', the dtype of 'input_x' should be bool, int32, float32 or float64, but got "
                       << TypeIdToType(dtype_)->ToString();
   }
   data_size_ = type_pair->second.second;
   slice_param_.data_type = type_pair->second.first;
+  std::vector<size_t> input_shape_pad = input_shape_;
+  FillEmptyDims(kernel_node, begin, end, stride, &input_shape_pad);
+  ParseStrideSliceMasks(kernel_node, begin, end, stride, input_shape_pad);
 
+  std::vector<int64_t> &_begin = *begin;
+  std::vector<int64_t> &_end = *end;
+  std::vector<int64_t> &_stride = *stride;
   for (size_t i = 0; i < DIMENSION_8D; i++) {
-    int dim_len;
-    if (i < begin.size()) {
-      dim_len = SizeToInt(input_shape_[i]);
-      int begin_pos = LongToInt(begin[i]);
-      int end_pos = LongToInt(end[i]);
-      int stride_size = LongToInt(stride[i]);
-      if (stride_size == 0) {
-        MS_LOG(EXCEPTION) << "StridedSlice requires the each dimension slice stride can't be 0.";
-      }
-      slice_param_.in_shape_[i] = dim_len;
-      slice_param_.strides_[i] = stride_size;
-      slice_param_.begins_[i] = NormalizePos(begin_pos, dim_len, kBegin);
-      slice_param_.ends_[i] = NormalizePos(end_pos, dim_len, kEnd);
-      if (slice_param_.ends_[i] <= slice_param_.begins_[i] && slice_param_.strides_[i] > 0) {
-        slice_param_.ends_[i] = slice_param_.begins_[i] + 1;
-      }
-      if (slice_param_.ends_[i] >= slice_param_.begins_[i] && slice_param_.strides_[i] < 0) {
-        slice_param_.ends_[i] = slice_param_.begins_[i] - 1;
-      }
-    } else if (i < input_shape_.size()) {
-      dim_len = SizeToInt(input_shape_[i]);
-      slice_param_.in_shape_[i] = dim_len;
-      slice_param_.begins_[i] = 0;
-      slice_param_.ends_[i] = dim_len;
-      slice_param_.strides_[i] = 1;
-    } else {
-      slice_param_.in_shape_[i] = 1;
-      slice_param_.begins_[i] = 0;
-      slice_param_.ends_[i] = 1;
-      slice_param_.strides_[i] = 1;
-    }
+    slice_param_.in_shape_[i] = SizeToInt(input_shape_pad[i]);
+    slice_param_.begins_[i] = LongToInt(_begin[i]);
+    slice_param_.ends_[i] = LongToInt(_end[i]);
+    slice_param_.strides_[i] = LongToInt(_stride[i]);
   }
   slice_param_.in_shape_length_ = DIMENSION_8D;
   slice_param_.num_axes_ = DIMENSION_8D;
 }
 
-int StridedSliceCPUKernel::RunTaskOnOuter(const uint8_t *input_addr, uint8_t *output_addr, int start_pos) {
+int StridedSliceCpuKernelMod::RunTaskOnOuter(const uint8_t *input_addr, uint8_t *output_addr, int start_pos) {
   int begin_index = slice_param_.begins_[split_axis_];
   int inner_size = inner_ * data_size_;
   const uint8_t *cur_in_ptr = input_addr + (start_pos * input_shape_[split_axis_] + begin_index) * inner_size;
@@ -183,7 +162,7 @@ int StridedSliceCPUKernel::RunTaskOnOuter(const uint8_t *input_addr, uint8_t *ou
   return common::SUCCESS;
 }
 
-int StridedSliceCPUKernel::RunTaskOnSplitAxis(const uint8_t *input_addr, uint8_t *output_addr, int start_pos) {
+int StridedSliceCpuKernelMod::RunTaskOnSplitAxis(const uint8_t *input_addr, uint8_t *output_addr, int start_pos) {
   int begin_index = slice_param_.begins_[split_axis_];
   int inner_size = inner_ * data_size_;
   const uint8_t *cur_in_ptr = input_addr + (start_pos * slice_param_.strides_[split_axis_] + begin_index) * inner_size;
@@ -197,16 +176,16 @@ int StridedSliceCPUKernel::RunTaskOnSplitAxis(const uint8_t *input_addr, uint8_t
   return common::SUCCESS;
 }
 
-void StridedSliceCPUKernel::ParallelRun(const uint8_t *input_addr, uint8_t *output_addr, int thread_num) {
+void StridedSliceCpuKernelMod::ParallelRun(const uint8_t *input_addr, uint8_t *output_addr, int thread_num) {
   int thread_index = 0;
   std::vector<common::Task> tasks;
-  std::function<int(StridedSliceCPUKernel *, const uint8_t *, uint8_t *, int)> execute_func;
+  std::function<int(StridedSliceCpuKernelMod *, const uint8_t *, uint8_t *, int)> execute_func;
   if (parallel_strategy_ == kOnOuter) {
-    execute_func = &StridedSliceCPUKernel::RunTaskOnOuter;
+    execute_func = &StridedSliceCpuKernelMod::RunTaskOnOuter;
   } else if (parallel_strategy_ == kOnSplitAxis) {
-    execute_func = &StridedSliceCPUKernel::RunTaskOnSplitAxis;
+    execute_func = &StridedSliceCpuKernelMod::RunTaskOnSplitAxis;
   } else {
-    MS_LOG(EXCEPTION) << "Not supported parallel execute strategy for StridedSlice.";
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', not supports parallel execute strategy.";
   }
 
   while (thread_index < thread_num) {
@@ -214,15 +193,15 @@ void StridedSliceCPUKernel::ParallelRun(const uint8_t *input_addr, uint8_t *outp
       std::bind(execute_func, this, input_addr, output_addr, thread_index * cal_num_per_thread_));
     thread_index++;
   }
-  (void)common::ThreadPool::GetInstance().SyncRun(tasks);
+  ParallelLaunch(tasks);
 }
 
-bool StridedSliceCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
-                                   const std::vector<kernel::AddressPtr> & /* workspace */,
-                                   const std::vector<kernel::AddressPtr> &outputs) {
+bool StridedSliceCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs,
+                                      const std::vector<kernel::AddressPtr> & /* workspace */,
+                                      const std::vector<kernel::AddressPtr> &outputs) {
   if (inputs.size() != kStridedSliceInputsNum && inputs.size() != kStridedSliceDynamicInputsNum) {
-    MS_LOG(EXCEPTION) << "Input num should be " << kStridedSliceInputsNum << " or " << kStridedSliceDynamicInputsNum
-                      << ", but got " << inputs.size();
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of inputs should be " << kStridedSliceInputsNum
+                      << " or " << kStridedSliceDynamicInputsNum << ", but got " << inputs.size();
   }
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kStridedSliceOutputsNum, kernel_name_);
   auto input_addr = reinterpret_cast<uint8_t *>(inputs[0]->addr);
@@ -236,7 +215,11 @@ bool StridedSliceCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs
     auto end_shape = AnfAlgo::GetPrevNodeOutputInferShape(cnode, 2);
     auto stride_shape = AnfAlgo::GetPrevNodeOutputInferShape(cnode, 3);
     if (begin_shape.size() != 1 || end_shape.size() != 1 || stride_shape.size() != 1) {
-      MS_LOG(EXCEPTION) << "StridedSliceGrad requires the dimension of begin, end, strides must be equal to 1.";
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_
+                        << "', the dimension of 'begin', 'end', 'strides' should be equal "
+                           "to 1, but got the dimension of 'begin': "
+                        << begin_shape.size() << ", the dimension of 'end': " << end_shape.size()
+                        << ", and the dimension of 'strides': " << stride_shape.size();
     }
     auto begin_ptr = reinterpret_cast<int64_t *>(inputs[1]->addr);
     auto end_ptr = reinterpret_cast<int64_t *>(inputs[2]->addr);
@@ -244,11 +227,7 @@ bool StridedSliceCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs
     std::vector<int64_t> begin{begin_ptr, begin_ptr + begin_shape[0]};
     std::vector<int64_t> end{end_ptr, end_ptr + end_shape[0]};
     std::vector<int64_t> stride{strides_ptr, strides_ptr + stride_shape[0]};
-    if (begin.size() != end.size() || begin.size() != stride.size() || begin.size() > input_shape_.size()) {
-      MS_LOG(EXCEPTION)
-        << "StridedSLice requires the length of begin, stride and end must be equal and less than input dimension.";
-    }
-    InitSliceParam(begin, end, stride);
+    InitSliceParam(cnode, &begin, &end, &stride);
     parallel_ = MatchParallelPattern();
     if (parallel_) {
       InitParallelParam();

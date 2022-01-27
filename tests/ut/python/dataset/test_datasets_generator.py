@@ -16,11 +16,13 @@ import copy
 import numpy as np
 import pytest
 
+import mindspore
 import mindspore.common.dtype as mstype
 import mindspore.dataset as ds
 import mindspore.dataset.engine.iterators as it
 from mindspore import log as logger
 from mindspore import Tensor
+import mindspore.ops as ops
 
 
 # Generate 1d int numpy array from 0 - 63
@@ -46,6 +48,20 @@ class DatasetGeneratorLarge:
 
     def __getitem__(self, item):
         return (self.data + item, self.data *10)
+
+    def __len__(self):
+        return 10
+
+
+class DatasetGeneratorMixed:
+    def __init__(self):
+        pass
+
+    def __getitem__(self, item):
+        flatten = ops.Flatten()
+        x = Tensor(np.ones(shape=[2, 3]), mindspore.float32)
+        output = flatten(x)
+        return (output.asnumpy(),)
 
     def __len__(self):
         return 10
@@ -638,7 +654,7 @@ def test_generator_error_2():
         for _ in data1:
             pass
     print("========", str(info.value))
-    assert "Generator should return a tuple of NumPy arrays" in str(info.value)
+    assert "'GeneratorDataset' should return a tuple of NumPy arrays" in str(info.value)
 
 
 def test_generator_error_3():
@@ -663,7 +679,8 @@ def test_generator_error_4():
 
         for _ in data1:
             pass
-    assert "Unexpected error. Result of a tensorOp doesn't match output column names" in str(info.value)
+    assert "the number of columns returned in 'map' operations should match the number of 'output_columns'"\
+           in str(info.value)
 
 
 def test_generator_sequential_sampler():
@@ -922,6 +939,56 @@ def test_func_generator_dataset_005():
         i += 1
     assert i == 2
 
+def test_func_generator_dataset_with_zip_source():
+    """
+    Feature: verify the source is zip
+    Description: the source input is zip
+    Expectation: success
+    """
+    def synthetic_data(w, b, num_examples):
+        """生成 y = Xw + b + 噪声。"""
+        X = np.random.normal(0, 1, (num_examples, len(w)))
+        y = np.matmul(X, w) + b
+        y += np.random.normal(0, 0.01, y.shape)
+        return X.astype(np.float32), y.reshape((-1, 1)).astype(np.float32)
+
+    true_w = np.array([2, -3.4])
+    true_b = 4.2
+    features, labels = synthetic_data(true_w, true_b, 10)
+
+    def load_array(data_arrays, column_names, batch_size, is_train=True):
+        """构造一个MindSpore数据迭代器。"""
+        dataset = ds.GeneratorDataset(data_arrays, column_names, shuffle=is_train)
+        dataset = dataset.batch(batch_size)
+        return dataset
+
+    batch_size = 2
+    dataset = load_array(zip(features, labels), ['features', 'labels'], batch_size)
+
+    count = 0
+    epochs = 10
+    dataset_iter = dataset.create_dict_iterator(num_epochs=epochs, output_numpy=True)
+    for _ in range(epochs):
+        for _ in dataset_iter:
+            count += 1
+    assert count == 50
+
+
+def test_generator_mixed_operator():
+    """
+    Feature: Test adding computing operator into user defined dataset
+    Description: will decrease num_parallel_worker into 1
+    Expectation: success
+    """
+    logger.info("Test adding computing operator into user defined dataset.")
+
+    # create dataset
+    data1 = ds.GeneratorDataset(DatasetGeneratorMixed(), ["col0"], shuffle=False, python_multiprocessing=False)
+    assert data1.num_parallel_workers == 1
+
+    for _ in data1.create_tuple_iterator(num_epochs=1):
+        pass
+
 
 if __name__ == "__main__":
     test_generator_0()
@@ -962,3 +1029,5 @@ if __name__ == "__main__":
     test_generator_dataset_size_5()
     test_explicit_deepcopy()
     test_func_generator_dataset_005()
+    test_func_generator_dataset_with_zip_source()
+    test_generator_mixed_operator()

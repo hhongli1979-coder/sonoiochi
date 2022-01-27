@@ -115,7 +115,7 @@ int TensorRTAllocator::SyncMemInHostAndDevice(void *host_data, const std::string
   cudaMemcpyKind kind = is_host2device ? cudaMemcpyHostToDevice : cudaMemcpyDeviceToHost;
   auto cuda_ret = cudaMemcpy(dst_ptr, src_ptr, data_size, kind);
   if (cuda_ret != cudaSuccess) {
-    MS_LOG(ERROR) << "copy mem failed.";
+    MS_LOG(ERROR) << "copy mem failed,ret " << cudaGetErrorName(cuda_ret);
     return RET_ERROR;
   }
   MS_LOG(INFO) << "cuda memcpy success for " << device_tensor_name;
@@ -133,4 +133,5 @@ int TensorRTAllocator::ClearDeviceMem() {
   }
   return RET_OK;
 }
+std::map<std::string, CudaTensorParam> TensorRTAllocator::GetAllDevicePtr() { return this->cuda_tensor_map_; }
 }  // namespace mindspore::lite

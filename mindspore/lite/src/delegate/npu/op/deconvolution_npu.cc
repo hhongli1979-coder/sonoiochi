@@ -41,8 +41,10 @@ int DeconvolutionNPUOp::SetDeconvParam(const schema::Conv2dTransposeFusion *conv
   CHECK_NULL_RETURN(deconv_);
 
   auto group = static_cast<int>(conv_prim->group());
+  CHECK_NULL_RETURN(conv_prim->stride());
   auto stride_h = static_cast<int>(*(conv_prim->stride()->begin()));
   auto stride_w = static_cast<int>(*(conv_prim->stride()->begin() + 1));
+  CHECK_NULL_RETURN(conv_prim->dilation());
   auto dilation_h = static_cast<int>(*(conv_prim->dilation()->begin()));
   auto dilation_w = static_cast<int>(*(conv_prim->dilation()->begin() + 1));
   deconv_->set_attr_strides(ge::AttrValue::LIST_INT({stride_h, stride_w}));
@@ -57,6 +59,7 @@ int DeconvolutionNPUOp::SetDeconvParam(const schema::Conv2dTransposeFusion *conv
     deconv_->set_attr_pads(ge::AttrValue::LIST_INT({0, 0, 0, 0}));
   } else {
     deconv_->set_attr_pad_mode(ge::AttrValue::STR{"SPECIFIC"});
+    CHECK_NULL_RETURN(conv_prim->pad_list());
     auto pad_u = static_cast<int>(*(conv_prim->pad_list()->begin() + PAD_UP));
     auto pad_d = static_cast<int>(*(conv_prim->pad_list()->begin() + PAD_DOWN));
     auto pad_l = static_cast<int>(*(conv_prim->pad_list()->begin() + PAD_LEFT));
@@ -95,6 +98,13 @@ int DeconvolutionNPUOp::Init(const schema::Primitive *primitive, const std::vect
       return RET_ERROR;
     }
   }
+  // The shape should be specified not after op Init method since the tensor shape and format may be changed after pass.
+  auto output_shape = out_tensors.at(0).Shape();
+  auto output_batch = static_cast<int32_t>(output_shape.at(NHWC_N));
+  auto output_channel = static_cast<int32_t>(output_shape.at(NHWC_C));
+  auto output_height = static_cast<int32_t>(output_shape.at(NHWC_H));
+  auto output_width = static_cast<int32_t>(output_shape.at(NHWC_W));
+  out_shape_value_ = {output_batch, output_channel, output_height, output_width};
   return RET_OK;
 }
 
@@ -110,6 +120,18 @@ int DeconvolutionNPUOp::SetNPUInputs(const std::vector<mindspore::MSTensor> &in_
   }
   CHECK_NULL_RETURN(weight_);
   deconv_->set_input_filter(*weight_);
+
+  ge::TensorDesc out_shape_desc(ge::Shape({NPU_SHAPE_SIZE}), ge::FORMAT_NCHW, ge::DT_INT32);
+  ge::TensorPtr out_shape_tensor = std::make_shared<hiai::Tensor>(out_shape_desc);
+  out_shape_tensor->SetData(reinterpret_cast<uint8_t *>(out_shape_value_.data()), NPU_SHAPE_SIZE * sizeof(int32_t));
+  out_shape_ = new (std::nothrow) hiai::op::Const(name_ + "_output_shape");
+  if (out_shape_ == nullptr) {
+    MS_LOG(ERROR) << "create const NPU op failed for " << name_ + "_output_shape";
+    return RET_ERROR;
+  }
+  out_shape_->set_attr_value(out_shape_tensor);
+  deconv_->set_input_output_shape(*out_shape_);
+
   if (in_tensors.size() == CONV_INPUT_SIZE) {
     ret = InitBiasConst(in_tensors);
     if (ret != RET_OK) {
@@ -135,6 +157,10 @@ DeconvolutionNPUOp::~DeconvolutionNPUOp() {
   if (deconv_ != nullptr) {
     delete deconv_;
     deconv_ = nullptr;
+  }
+  if (out_shape_ != nullptr) {
+    delete out_shape_;
+    out_shape_ = nullptr;
   }
 }
 }  // namespace mindspore

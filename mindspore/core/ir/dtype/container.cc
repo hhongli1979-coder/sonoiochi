@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -15,7 +15,6 @@
  */
 
 #include "ir/dtype/container.h"
-#include <string>
 #include <cstdlib>
 #include <algorithm>
 #include "utils/log_adapter.h"
@@ -70,7 +69,7 @@ TypePtr List::DeepCopy() const {
 
 const TypePtr List::operator[](std::size_t dim) const {
   if (dim >= size()) {
-    MS_LOG(EXCEPTION) << "Out of the size of the List.";
+    MS_LOG(EXCEPTION) << "Index " << dim << " is out range of the List size " << size() << ".";
   }
   return elements_[dim];
 }
@@ -92,7 +91,7 @@ bool List::operator==(const Type &other) const {
 }
 
 Class::Class(const Named &tag, const ClassAttrVector &attributes,
-             const std::unordered_map<std::string, ValuePtr> &methods)
+             const mindspore::HashMap<std::string, ValuePtr> &methods)
     : Object(kObjectTypeClass, false), attributes_(attributes), tag_(tag), methods_(methods) {}
 
 std::string List::DumpContent(bool is_dumptext) const {
@@ -172,7 +171,7 @@ bool Tuple::operator==(const Type &other) const {
 
 const TypePtr Tuple::operator[](std::size_t dim) const {
   if (dim >= size()) {
-    MS_LOG(EXCEPTION) << "Out of the size of the tuple.";
+    MS_LOG(EXCEPTION) << "Index " << dim << " is out range of the Tuple size " << size() << ".";
   }
   return elements_[dim];
 }

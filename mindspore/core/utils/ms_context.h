@@ -60,6 +60,8 @@ const unsigned int MAX_CALL_DEPTH_DEFAULT = 1000;
 const std::set<std::string> kTargetSet = {kCPUDevice, kGPUDevice, kAscendDevice, kDavinciDevice};
 // The default max available device memory is 1024GB.
 const float kDefaultMaxDeviceMemory = 1024;
+// The default memory pool block size is 1.0G.
+const float kDefaultMempoolBlockSize = 1.0;
 
 // enum definition for MindSpore Context Parameter
 enum MsCtxParam : unsigned {
@@ -72,7 +74,6 @@ enum MsCtxParam : unsigned {
   MS_CTX_ENABLE_GRAPH_KERNEL,
   MS_CTX_ENABLE_HCCL,
   MS_CTX_ENABLE_LOOP_SINK,
-  MS_CTX_ENABLE_MEM_SCHEDULER,
   MS_CTX_ENABLE_PYNATIVE_HOOK,
   MS_CTX_ENABLE_PYNATIVE_INFER,
   MS_CTX_ENABLE_REDUCE_PRECISION,
@@ -87,12 +88,11 @@ enum MsCtxParam : unsigned {
   MS_CTX_ENABLE_PARALLEL_SPLIT,
   MS_CTX_ENABLE_INFER_OPT,
   MS_CTX_GRAD_FOR_SCALAR,
-  MS_CTX_SAVE_COMPILE_CACHE,
-  MS_CTX_LOAD_COMPILE_CACHE,
   MS_CTX_ENABLE_MINDRT,
   MS_CTX_ALREADY_SET_ENABLE_MINDRT,
   MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE,
   MS_CTX_ENABLE_PYNATIVE_OP_GRAPH_CACHE,
+  MS_CTX_ENABLE_MEM_SCHEDULER,
   MS_CTX_TYPE_BOOL_END,
 
   // parameter of type int
@@ -103,6 +103,7 @@ enum MsCtxParam : unsigned {
   // parameter of type uint32
   MS_CTX_TYPE_UINT32_BEGIN = MS_CTX_TYPE_INT_END,
   MS_CTX_DEVICE_ID = MS_CTX_TYPE_UINT32_BEGIN,
+  MS_CTX_RUNTIME_NUM_THREADS,
   MS_CTX_GE_REF,
   MS_CTX_MAX_CALL_DEPTH,
   MS_CTX_TSD_REF,
@@ -111,6 +112,7 @@ enum MsCtxParam : unsigned {
   // parameter of type float
   MS_CTX_TYPE_FLOAT_BEGIN = MS_CTX_TYPE_UINT32_END,
   MS_CTX_MAX_DEVICE_MEMORY = MS_CTX_TYPE_FLOAT_BEGIN,
+  MS_CTX_MEMPOOL_BLOCK_SIZE,
   MS_CTX_TYPE_FLOAT_END,
 
   // parameter of type string
@@ -121,6 +123,7 @@ enum MsCtxParam : unsigned {
   MS_CTX_PROFILING_OPTIONS,
   MS_CTX_SAVE_DUMP_PATH,
   MS_CTX_SAVE_GRAPHS_PATH,
+  MS_CTX_COMPILE_CACHE_PATH,
   MS_CTX_VARIABLE_MEMORY_MAX_SIZE,
   MS_CTX_PYTHON_EXE_PATH,
   MS_CTX_KERNEL_BUILD_SERVER_DIR,
@@ -156,26 +159,26 @@ class MsContext {
   void CreateTensorPrintThread(const PrintThreadCrt &ctr);
   void DestroyTensorPrintThread();
 #endif
-  static void device_seter(DeviceSeter device) { seter_ = device; }
-  static void device_type_seter(DeviceTypeSeter device_type) { device_type_seter_ = device_type; }
+  static void device_seter(const DeviceSeter &device) { seter_ = device; }
+  static void device_type_seter(const DeviceTypeSeter &device_type) { device_type_seter_ = device_type; }
 
   template <typename T>
-  void set_param(MsCtxParam param, const T &value) {
+  void set_param(MsCtxParam, const T &) {
     MS_LOG(EXCEPTION) << "Need to implement " << __FUNCTION__ << " for type " << typeid(T).name() << ".";
   }
 
   template <typename T>
-  const T &get_param(MsCtxParam param) const {
+  const T &get_param(MsCtxParam) const {
     MS_LOG(EXCEPTION) << "Need to implement " << __FUNCTION__ << " for type " << typeid(T).name() << ".";
   }
 
   template <typename T>
-  void increase_param(MsCtxParam param) {
+  void increase_param(MsCtxParam) {
     MS_LOG(EXCEPTION) << "Need to implement " << __FUNCTION__ << " for type " << typeid(T).name() << ".";
   }
 
   template <typename T>
-  void decrease_param(MsCtxParam param) {
+  void decrease_param(MsCtxParam) {
     MS_LOG(EXCEPTION) << "Need to implement " << __FUNCTION__ << " for type " << typeid(T).name() << ".";
   }
 

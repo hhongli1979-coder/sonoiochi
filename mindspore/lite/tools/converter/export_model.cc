@@ -30,6 +30,7 @@
 #include "tools/converter/optimizer_manager.h"
 #include "tools/converter/parser/parser_utils.h"
 #include "tools/optimizer/graph/control_flow_pass.h"
+#include "tools/optimizer/graph/clip_convert_activation_pass.h"
 #include "nnacl/op_base.h"
 #include "src/common/log_util.h"
 
@@ -90,9 +91,9 @@ AnfNodePtr CloneParameterAndValueNode(const CNodePtr &cnode, size_t index, const
   DataInfo data_info;
   STATUS status;
   if (utils::isa<Parameter>(node)) {
-    status = FetchDataFromParameterNode(cnode, index, flags->fmk, flags->trainModel, &data_info);
+    status = FetchDataFromParameterNode(cnode, index, flags->fmk, &data_info, true);
   } else if (utils::isa<ValueNode>(node)) {
-    status = FetchDataFromValueNode(cnode, index, flags->fmk, flags->trainModel, &data_info);
+    status = FetchDataFromValueNode(cnode, index, flags->fmk, flags->trainModel, &data_info, true);
   } else {
     status = RET_ERROR;
   }
@@ -159,7 +160,7 @@ FuncGraphPtr CloneFuncGraph(const FuncGraphPtr &graph, const converter::Flags *f
   }
   auto mirror_graph = std::make_shared<FuncGraph>();
   MS_CHECK_TRUE_RET(mirror_graph != nullptr, nullptr);
-  cloned_func_graph->insert({graph, mirror_graph});
+  cloned_func_graph->emplace(graph, mirror_graph);
   mirror_graph->set_attrs(graph->attrs());
   NodesMap origin_nodes;
   NodesMap mirror_nodes;
@@ -234,6 +235,9 @@ STATUS ExportModel(const FuncGraphPtr &graph, const converter::Flags *flags) {
   for (auto &func_graph : all_func_graphs) {
     manager->AddFuncGraph(func_graph);
   }
+  auto clip_transfer = std::make_shared<opt::ClipConvertActivationPass>();
+  CHECK_NULL_RETURN(clip_transfer);
+  (void)clip_transfer->Run(mirror_graph);
   if (!RunOptimizerPass(mirror_graph, {"ToNHWCFormat", "InferShapePass", "SpecialNodePostProcess"})) {
     MS_LOG(ERROR) << "Run transpose opt pass failed.";
     return RET_ERROR;

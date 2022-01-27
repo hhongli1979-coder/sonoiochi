@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -26,14 +26,10 @@
 namespace mindspore {
 namespace kernel {
 template <typename T, typename S>
-class ArgMaxAndMinWithValueGpuKernel : public GpuKernel {
+class ArgMaxAndMinWithValueGpuKernelMod : public NativeGpuKernelMod {
  public:
-  ArgMaxAndMinWithValueGpuKernel() { ResetResource(); }
-  ~ArgMaxAndMinWithValueGpuKernel() override = default;
-
-  const std::vector<size_t> &GetInputSizeList() const override { return input_size_list_; }
-  const std::vector<size_t> &GetOutputSizeList() const override { return output_size_list_; }
-  const std::vector<size_t> &GetWorkspaceSizeList() const override { return workspace_size_list_; }
+  ArgMaxAndMinWithValueGpuKernelMod() { ResetResource(); }
+  ~ArgMaxAndMinWithValueGpuKernelMod() override = default;
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
               const std::vector<AddressPtr> &outputs, void *stream_ptr) override {
@@ -53,17 +49,17 @@ class ArgMaxAndMinWithValueGpuKernel : public GpuKernel {
     small_ = (kernel_name == "ArgMinWithValue") ? true : false;
     std::vector<size_t> shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
     auto output_shape = AnfAlgo::GetOutputInferShape(kernel_node, 1);
-    is_null_input_ = CHECK_NULL_INPUT(shape) || CHECK_NULL_INPUT(output_shape);
+    is_null_input_ =
+      CHECK_SHAPE_NULL(shape, kernel_name, "input") || CHECK_SHAPE_NULL(output_shape, kernel_name, "output");
     if (is_null_input_) {
-      MS_LOG(WARNING) << "For 'ArgmaxwithvalueGpuKernel', input or output is null.";
       InitSizeLists();
       return true;
     }
     int64_t dims = SizeToLong(shape.size());
     int64_t axis = GetAttr<int64_t>(kernel_node, "axis");
     if (axis < -dims || axis >= dims) {
-      MS_LOG(ERROR) << "axis must be in the range [-rank, rank)";
-      return false;
+      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the 'axis' should be in the range [-" << dims << "," << dims
+                        << "), but got " << axis;
     }
     if (axis < 0) {
       axis += dims;
@@ -78,7 +74,8 @@ class ArgMaxAndMinWithValueGpuKernel : public GpuKernel {
     }
     bound_ = static_cast<S>(shape[axis]);
     if (shape[axis] != static_cast<size_t>(bound_)) {
-      MS_LOG(EXCEPTION) << "bound's shape is larger than index type and overflows when casting.";
+      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the value of shape[axis] should be "
+                        << static_cast<size_t>(bound_) << ", but got " << shape[axis];
     }
     outerSize_ = 1;
     for (int64_t i = axis - 1; i >= 0; i--) {
@@ -115,9 +112,6 @@ class ArgMaxAndMinWithValueGpuKernel : public GpuKernel {
   bool small_ = false;
   size_t input_size_;
   size_t output_size_;
-  std::vector<size_t> input_size_list_;
-  std::vector<size_t> output_size_list_;
-  std::vector<size_t> workspace_size_list_;
   S bound_;
   size_t outerSize_;
   size_t innerSize_;

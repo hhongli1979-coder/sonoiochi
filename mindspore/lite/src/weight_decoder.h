@@ -136,7 +136,24 @@ class WeightDecoder {
 
   static int UnPack(const SchemaTensorWrapper &src_tensor, lite::Tensor *dst_tensor);
 
-  static int GetPreferredDim(OpParameter *op_parameter, int index, const std::vector<int> &dims);
+  static int GetPreferredDim(const OpParameter *op_parameter, int index, const std::vector<int> &dims);
+
+  template <typename ST, typename DT = float>
+  static DT *DequantData(const lite::Tensor *input_tensor, int preferred_dim) {
+    const auto *quant_datas = static_cast<const ST *>(input_tensor->data());
+    if (quant_datas == nullptr) {
+      MS_LOG(ERROR) << "Get quant tensor failed.";
+      return nullptr;
+    }
+    auto quant_param = input_tensor->quant_params();
+    if (quant_param.size() != kPerTensor) {
+      return DequantPerChannelData<ST, DT>(input_tensor, quant_datas, preferred_dim);
+    } else {
+      return DequantPerLayerData<ST, DT>(input_tensor, quant_datas);
+    }
+  }
+
+  static int DecompressTensor(const SchemaTensorWrapper &src_tensor, Tensor *dst_tensor);
 
  private:
   static int DequantTensor(Tensor *tensor, int preferred_dim, TypeId dst_data_type = kNumberTypeFloat32);
@@ -223,23 +240,8 @@ class WeightDecoder {
     return dequant_datas;
   }
 
-  template <typename ST, typename DT = float>
-  static DT *DequantData(const lite::Tensor *input_tensor, int preferred_dim = true) {
-    const auto *quant_datas = static_cast<const ST *>(input_tensor->data());
-    if (quant_datas == nullptr) {
-      MS_LOG(ERROR) << "Get quant tensor failed.";
-      return nullptr;
-    }
-    auto quant_param = input_tensor->quant_params();
-    if (quant_param.size() != kPerTensor) {
-      return DequantPerChannelData<ST, DT>(input_tensor, quant_datas, preferred_dim);
-    } else {
-      return DequantPerLayerData<ST, DT>(input_tensor, quant_datas);
-    }
-  }
-
-  static int GetMatMulPreferredDim(OpParameter *op_parameter, int input_index, const std::vector<int> &dims);
-
+  static int GetMatMulPreferredDim(const OpParameter *op_parameter, int input_index, const std::vector<int> &dims);
+  static int GetDeConvPreferredDim(const OpParameter *op_parameter, const std::vector<int> &dims);
   static int DequantWeight(lite::Tensor *input_tensor, int preferred_dim, TypeId dst_data_type = kNumberTypeFloat32);
 
   template <typename T1, typename T2>
@@ -276,13 +278,13 @@ class WeightDecoder {
                         void *unpack_int_data) {
     MS_ASSERT(src_tensor.handler() != nullptr);
     MS_ASSERT(src_tensor.data() != nullptr);
-    if (src_tensor.data()->data_ == nullptr) {
+    if (src_tensor.data() == nullptr) {
       MS_LOG(ERROR) << "tensor data is null";
       return RET_NULL_PTR;
     }
-    auto weight_data = src_tensor.data()->data_;
+    auto weight_data = src_tensor.data();
     size_t pack_size =
-      src_tensor.handler()->dataType() == kNumberTypeInt8 ? src_tensor.data()->length_ : src_tensor.data()->length_ / 2;
+      src_tensor.handler()->dataType() == kNumberTypeInt8 ? src_tensor.length() : src_tensor.length() / 2;
     std::queue<bool> unpack_bit_data;
     size_t count = 0;
     for (size_t i = 0; i < pack_size; ++i) {

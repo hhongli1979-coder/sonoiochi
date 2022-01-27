@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -30,17 +30,16 @@
 namespace mindspore {
 namespace kernel {
 template <typename T, typename S, typename G>
-class SyncBatchNormGpuKernel : public NcclGpuKernel {
+class SyncBatchNormGpuKernel : public NcclGpuKernelMod {
  public:
   SyncBatchNormGpuKernel() { ResetResource(); }
   ~SyncBatchNormGpuKernel() override = default;
 
-  const std::vector<size_t> &GetInputSizeList() const override { return input_size_list_; }
-  const std::vector<size_t> &GetOutputSizeList() const override { return output_size_list_; }
-  const std::vector<size_t> &GetWorkspaceSizeList() const override { return workspace_size_list_; }
-
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs, void *stream_ptr) override {
+    if (is_null_input_) {
+      return true;
+    }
     T *x = GetDeviceAddress<T>(inputs, 0);
     S *scale = GetDeviceAddress<S>(inputs, 1);
     S *bias = GetDeviceAddress<S>(inputs, 2);
@@ -78,6 +77,7 @@ class SyncBatchNormGpuKernel : public NcclGpuKernel {
   }
 
   bool Init(const CNodePtr &kernel_node) override {
+    auto kernel_name = AnfAlgo::GetCNodeName(kernel_node);
     auto root_rank = AnfAlgo::GetCNodePrimitive(kernel_node)->GetAttr(kAttrRootRank);
     if (root_rank) {
       root_ = static_cast<int>(GetValue<int64_t>(root_rank));
@@ -86,24 +86,22 @@ class SyncBatchNormGpuKernel : public NcclGpuKernel {
     group_name_ = GetAttr<std::string>(kernel_node, kAttrGroup);
     size_t input_num = AnfAlgo::GetInputTensorNum(kernel_node);
     if (input_num != 5) {
-      MS_LOG(ERROR) << "Input number is " << input_num << ", but SyncBatchNorm needs 5 inputs.";
-      return false;
+      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of inputs should be 5, but got " << input_num;
     }
     size_t output_num = AnfAlgo::GetOutputTensorNum(kernel_node);
     if (output_num != 5) {
-      MS_LOG(ERROR) << "Output number is " << output_num << ", but SyncBatchNorm needs 5 output.";
-      return false;
+      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of outputs should be 5, but got " << output_num;
     }
     auto input_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
-    if (CHECK_NULL_INPUT(input_shape)) {
-      MS_LOG(WARNING) << "SyncBatchNorm input is null";
+    is_null_input_ = CHECK_SHAPE_NULL(input_shape, kernel_name, "input");
+    if (is_null_input_) {
       InitSizeLists();
       return true;
     }
     auto input_shape_dims = input_shape.size();
     if (input_shape_dims != 4 && input_shape_dims != 2) {
-      MS_LOG(EXCEPTION) << "Tensor shape is " << input_shape.size()
-                        << ", SyncBatchNormGpuKernel input should be 2D or 4D";
+      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the dimension of input only should be 2 or 4, but got "
+                        << input_shape_dims;
     }
     input_size_ = 1;
     for (auto dim : input_shape) {
@@ -137,20 +135,11 @@ class SyncBatchNormGpuKernel : public NcclGpuKernel {
       comm_stream_ = reinterpret_cast<cudaStream_t>(GetValue<uintptr_t>(comm_stream_attr));
       MS_EXCEPTION_IF_NULL(comm_stream_);
     }
-    collective_handle_ = device::gpu::CollectiveInitializer::instance().collective_handle();
-    MS_EXCEPTION_IF_NULL(collective_handle_);
+    SelectCollectiveHandle();
     // Get group size
-    auto get_group_size_funcptr =
-      reinterpret_cast<GetGroupRanks>(dlsym(const_cast<void *>(collective_handle_), "GetGroupRanks"));
-    MS_EXCEPTION_IF_NULL(get_group_size_funcptr);
-    std::vector<int> group_ranks = (*get_group_size_funcptr)(group_name_);
-    group_size_ = group_ranks.size();
+    group_size_ = device::gpu::CollectiveInitializer::instance().GetGroupSize(group_name_);
     // // Get device rank ID in group
-    using GetLocalRankId = device::gpu::GetLocalRankId;
-    auto get_local_rank_funcptr =
-      reinterpret_cast<GetLocalRankId>(dlsym(const_cast<void *>(collective_handle_), "local_rank_id"));
-    MS_EXCEPTION_IF_NULL(get_local_rank_funcptr);
-    group_rank_ = IntToUint((*get_local_rank_funcptr)());
+    group_rank_ = device::gpu::CollectiveInitializer::instance().local_rank_id();
     InitSizeLists();
     return true;
   }
@@ -176,6 +165,7 @@ class SyncBatchNormGpuKernel : public NcclGpuKernel {
     input_size_list_.clear();
     output_size_list_.clear();
     workspace_size_list_.clear();
+    is_null_input_ = false;
   }
 
  protected:
@@ -208,12 +198,7 @@ class SyncBatchNormGpuKernel : public NcclGpuKernel {
   template <typename gather_type>
   void LaunchAllGather(gather_type *input_addr, gather_type *output_addr, void *stream_ptr) {
     cudaStream_t stream = comm_stream_ ? comm_stream_ : reinterpret_cast<cudaStream_t>(stream_ptr);
-    auto all_gather_funcptr = reinterpret_cast<AllGather>(dlsym(const_cast<void *>(collective_handle_), "AllGather"));
-    MS_EXCEPTION_IF_NULL(all_gather_funcptr);
-    CHECK_NCCL_RET_WITH_EXCEPT(
-      kernel_node_,
-      (*all_gather_funcptr)(input_addr, output_addr, C_, nccl_dtype(GetTypeID(input_addr)), stream, group_name_),
-      "ncclAllGather failed");
+    (void)AllGather(input_addr, output_addr, C_, nccl_dtype(GetTypeID(input_addr)), stream, group_name_);
   }
 
   size_t input_size_;
@@ -232,14 +217,12 @@ class SyncBatchNormGpuKernel : public NcclGpuKernel {
   size_t group_size_;
   size_t group_rank_;
   ncclRedOp_t nccl_reduce_type_;
-  std::vector<size_t> input_size_list_;
-  std::vector<size_t> output_size_list_;
-  std::vector<size_t> workspace_size_list_;
+
   // NCCL
   string group_name_;
   int root_;
-  const void *collective_handle_;
   cudaStream_t comm_stream_;
+  bool is_null_input_;
 };
 }  // namespace kernel
 }  // namespace mindspore

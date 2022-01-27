@@ -51,9 +51,11 @@ int PoolingCPUKernel::ReSize() {
 }
 
 int PoolingCPUKernel::RunImpl(int task_id) const {
-  auto input_ptr = reinterpret_cast<float *>(in_tensors_.at(kInputIndex)->MutableData());
+  CHECK_NULL_RETURN(in_tensors_.at(kInputIndex));
+  CHECK_NULL_RETURN(out_tensors_.at(kOutputIndex));
+  auto input_ptr = reinterpret_cast<float *>(in_tensors_.at(kInputIndex)->data());
   CHECK_NULL_RETURN(input_ptr);
-  auto output_ptr = reinterpret_cast<float *>(out_tensors_.at(kOutputIndex)->MutableData());
+  auto output_ptr = reinterpret_cast<float *>(out_tensors_.at(kOutputIndex)->data());
   CHECK_NULL_RETURN(output_ptr);
   float minf = -FLT_MAX;
   float maxf = FLT_MAX;
@@ -64,11 +66,23 @@ int PoolingCPUKernel::RunImpl(int task_id) const {
     maxf = 6.f;
   }
   int ret = 0;
-  if (pooling_param_->pool_mode_ == PoolMode_MaxPool) {
-    ret = MaxPooling(input_ptr, output_ptr, pooling_param_, task_id, minf, maxf);
+
+  if (in_tensors_[0]->format() == NC4HW4) {
+    if (pooling_param_->pool_mode_ == PoolMode_MaxPool) {
+      ret = MaxPoolingFromNC4HW4ToNHWC(input_ptr, output_ptr, pooling_param_, task_id, minf, maxf);
+    } else {
+      ret = AvgPoolingFromNC4HW4ToNHWC(input_ptr, output_ptr, pooling_param_, task_id, minf, maxf);
+    }
+  } else if (in_tensors_[0]->format() == NHWC) {
+    if (pooling_param_->pool_mode_ == PoolMode_MaxPool) {
+      ret = MaxPooling(input_ptr, output_ptr, pooling_param_, task_id, minf, maxf);
+    } else {
+      ret = AvgPooling(input_ptr, output_ptr, pooling_param_, task_id, minf, maxf);
+    }
   } else {
-    ret = AvgPooling(input_ptr, output_ptr, pooling_param_, task_id, minf, maxf);
+    MS_LOG(ERROR) << "Do not support Pooling input format, only support NC4HW4 and NHWC.";
   }
+
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "AcgPooling run failed.";
     return ret;

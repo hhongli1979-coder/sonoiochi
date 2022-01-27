@@ -207,31 +207,9 @@ ReplaceGraphPtr OneHotInfo::replace_graph(const CNodePtr &cnode) {
   return replace_graph_;
 }
 
-Status OneHotInfo::Init(const StrategyPtr &strategy) {
-  if (InitWithAutoRepeatCalc(strategy) != SUCCESS) {
-    MS_LOG(ERROR) << name_ << ": Init failed.";
-    return FAILED;
-  }
-  Status status = ComputeReplaceGraph(cnode_);
-  if (status != SUCCESS) {
-    MS_LOG(ERROR) << name_ << ": ComputeReplaceGraph failed.";
-    return status;
-  }
-  MS_LOG(INFO) << name_ << ": Init success.";
-  return SUCCESS;
-}
-
-Status OneHotInfo::InitForCostModel(const StrategyPtr &strategy) {
-  if (InitForCostModelWithAutoRepeatCalc(strategy) != SUCCESS) {
-    MS_LOG(ERROR) << name_ << ": Init for cost model failed.";
-    return FAILED;
-  }
-  MS_LOG(INFO) << name_ << ": Init for cost model success.";
-  return SUCCESS;
-}
-
 std::vector<StrategyPtr> OneHotInfo::GenerateOpStrategies(int64_t stage_id) {
-  Shapes splittable_inputs = {{1, 1}, {}, {}};
+  Shape input0_split(outputs_shape_[0].size(), 1);
+  Shapes splittable_inputs = {input0_split, {}, {}};
   std::vector<StrategyPtr> sp_vector;
   if (inputs_shape_.size() != 3) {
     MS_LOG(EXCEPTION) << name_ << ": inputs_shape_ size must be 3, but is " << inputs_shape_.size();

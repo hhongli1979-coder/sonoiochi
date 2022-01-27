@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+#include <algorithm>
 #include "runtime/device/ascend/executor/tiling/op_tiling_adapter.h"
 #include "backend/kernel_compiler/tbe/tbe_kernel_build.h"
 #include "backend/kernel_compiler/tbe/tbe_dynaminc_shape_util.h"
@@ -44,11 +45,15 @@ std::string OpTilingCalculateAdapter::GetRealOpType(const std::string &op_type) 
     {"SparseApplyProximalAdagrad", "SparseApplyProximalAdagradD"},
     {"SparseGatherV2", "Gather"},
     {"Pad", "PadD"},
+    {"Split", "SplitD"},
     {"Concat", "ConcatD"},
     {"Softmax", "SoftmaxV2"},
     {"DropoutDoMask", "DropOutDoMask"},
     {"IOU", "Iou"},
     {"DynamicBroadcastTo", "BroadcastTo"},
+    {"DynamicResizeNearestNeighbor", "ResizeNearestNeighborV2"},
+    {"ParallelResizeBilinear", "SyncResizeBilinearV2"},
+    {"ParallelResizeBilinearGrad", "SyncResizeBilinearV2Grad"},
   };
   auto iter = kOpTypeMap.find(op_type);
   if (iter == kOpTypeMap.end()) {
@@ -59,7 +64,7 @@ std::string OpTilingCalculateAdapter::GetRealOpType(const std::string &op_type) 
 
 std::string OpTilingCalculateAdapter::GetOutputName(const CNodePtr &node, size_t index) {
   MS_EXCEPTION_IF_NULL(node);
-  if (output_names_.size() < index) {
+  if (output_names_.size() <= index) {
     return "unknown_name";
   }
   return output_names_[index];
@@ -67,7 +72,7 @@ std::string OpTilingCalculateAdapter::GetOutputName(const CNodePtr &node, size_t
 
 std::string OpTilingCalculateAdapter::GetInputName(const CNodePtr &node, size_t index) {
   MS_EXCEPTION_IF_NULL(node);
-  if (input_names_.size() < index) {
+  if (input_names_.size() <= index) {
     return "unknown_name";
   }
   return input_names_[index];
@@ -270,7 +275,7 @@ void OpTilingCalculateAdapter::InitOpIoName(const CNodePtr &node) {
   }
 }
 
-ge::NodePtr OpTilingCalculateAdapter::AnfNodeToGeNodeAdapter(
+ge::Operator OpTilingCalculateAdapter::AnfNodeToGeNodeAdapter(
   const CNodePtr &node, ge::ComputeGraphPtr *ge_graph, const std::map<uint32_t, tensor::TensorPtr> &depend_tensor_map,
   const std::string &op_compile_info) {
   MS_EXCEPTION_IF_NULL(node);
@@ -290,7 +295,8 @@ ge::NodePtr OpTilingCalculateAdapter::AnfNodeToGeNodeAdapter(
   auto ge_node = (*ge_graph)->AddNode(op_desc);
   MS_EXCEPTION_IF_NULL(ge_node);
   AddEdge(ge_node, constant_ops);
-  return ge_node;
+  auto op = ge::OpDescUtils::CreateOperatorFromNode(ge_node);
+  return op;
 }
 }  // namespace tiling
 }  // namespace device

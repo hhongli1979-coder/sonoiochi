@@ -20,6 +20,7 @@ import mindspore.nn as nn
 from mindspore import Tensor, ms_function, context
 from mindspore.ops import operations as P
 from mindspore.ops import functional as F
+from mindspore.nn.probability import distribution
 import mindspore.common.dtype as mstype
 import mindspore.common._monad as monad
 
@@ -55,19 +56,33 @@ def test_use_monad():
 
 
 @ms_function
-def use_tensor_with_mstype():
-    me_x = Tensor(1, mstype.int32)
+def use_tuple_of_tensor():
+    me_x = (Tensor(1), Tensor(1))
     return me_x
 
 
-@pytest.mark.skip(reason='Not support graph fallback feature yet')
-def test_tensor_with_mstype():
+def test_tuple_of_tensor():
     """
     Feature: JIT Fallback
-    Description: Test tensor with mstype in graph mode.
+    Description: Test tuple of tensor in graph mode.
     Expectation: No exception.
     """
-    print(use_tensor_with_mstype())
+    print(use_tuple_of_tensor())
+
+
+@ms_function
+def use_list_of_tensor():
+    me_x = [Tensor(1), Tensor(1)]
+    return me_x
+
+
+def test_list_of_tensor():
+    """
+    Feature: JIT Fallback
+    Description: Test list of tensor in graph mode.
+    Expectation: No exception.
+    """
+    print(use_list_of_tensor())
 
 
 class Net(nn.Cell):
@@ -141,7 +156,6 @@ def test_div_mod_func2_tensor():
     assert "Not support Tensor or variable type as input during running JIT Fallback, but got" in str(err.value)
 
 
-# NameError: name 'Tensor' is not defined.
 @ms_function
 def select_func(cond, x, y):
     if isinstance(cond, (tuple, list)):
@@ -160,7 +174,6 @@ def test_select_func():
     print(select_func(cond, x, y))
 
 
-# Not interpret 'Tensor'.
 @ms_function
 def select_func2(cond, x, y):
     if isinstance(cond, (tuple, list)):
@@ -179,7 +192,6 @@ def test_select_func2():
     print(select_func2(cond, x, y))
 
 
-# NameError: name 'Tensor' is not defined.
 @ms_function
 def slice_func(a, b):
     a[1:3, ::] = b
@@ -192,108 +204,165 @@ def test_slice_func():
     print(slice_func(a, b))
 
 
-@ms_function
-def np_fallback_func_tensor_index(x):
-    array_x = tuple([2, 3, 4, 5])
-    np_x = np.array(array_x).astype(np.float32)
-    me_x = Tensor(np_x)
-    me_x = me_x + me_x
-    return me_x[x]
-
-
-# NameError: name 'array_x' is not defined.
-@pytest.mark.skip(reason='Not support graph fallback feature yet')
-def test_np_fallback_func_tensor_index():
+def test_context():
     """
-    Feature: Fallback feature: support Tensor index.
-    Description: Fallback feature: support Tensor index.
-    Expectation: Fallback feature: support Tensor index.
-    """
-    x = Tensor(1, mstype.int32)
-    output = np_fallback_func_tensor_index(x)
-    output_expect = Tensor(6, mstype.float32)
-    assert output == output_expect
-
-
-class ControlNet(nn.Cell):
-    def __init__(self):
-        super(ControlNet, self).__init__()
-
-    def inner_function_1(self, a, b):
-        return a + b
-
-    def inner_function_2(self, a, b):
-        return a - b
-
-    def construct(self, x):
-        a = Tensor(np.array(4), mstype.int32)
-        b = Tensor(np.array(5), mstype.int32)
-        if a + b > x:
-            return self.inner_function_1(a, b)
-        return self.inner_function_2(a, b)
-
-
-# NameError: name 'mstype' is not defined.
-@pytest.mark.skip(reason='Not support graph fallback feature yet')
-def test_fallback_control_sink_tensor():
-    """
-    Feature: Fallback feature: support define Tensor in Class construct.
-    Description: Fallback feature: support define Tensor in Class construct.
-    Expectation: Fallback feature: support define Tensor in Class construct.
-    """
-    x = Tensor(np.array(1), mstype.int32)
-    net = ControlNet()
-    output = net(x)
-    output_expect = Tensor(9, mstype.int32)
-    assert output == output_expect
-
-
-# NameError: name 'mytype' is not defined
-@pytest.mark.skip(reason='Not support graph fallback feature yet')
-def test_np_tensor_list():
-    """
-    Feature: Fallback feature
-    Description: support Basic method of Tensor list.
+    Feature: JIT Fallback
+    Description: Test context in graph.
     Expectation: No exception.
     """
-    @ms_function
-    def np_tensor_list():
-        a = Tensor(np.array(4), mstype.int32)
-        b = Tensor(np.array(5), mstype.int32)
-        c = Tensor(np.array(6), mstype.int32)
-        tensor_list = [a, b]
-        for tensor in tensor_list:
-            print(tensor)
-        tensor_list.append(tensor_list[-1] + c)
-        return tensor_list
+    class ContextNet(nn.Cell):
+        def __init__(self):
+            super(ContextNet, self).__init__()
+            self.mode = context.get_context("mode")
 
-    tensor_list = np_tensor_list()
-    print("tensor_list:", tensor_list)
-    assert len(tensor_list) == 3
+        def construct(self):
+            out = 1
+            if self.mode == context.GRAPH_MODE:
+                out = 2
+            return out
+
+    net = ContextNet()
+    out = net()
+    print(out)
 
 
-# EvalCNode: This may be not defined, or it can't be a operator.
-@pytest.mark.skip(reason='Not support graph fallback feature yet')
-def test_np_tensor_add():
+def test_self_attr():
     """
-    Feature: Fallback feature
-    Description: support Tensor add.
+    Feature: JIT Fallback
+    Description: Test self.attr in graph.
     Expectation: No exception.
     """
-    @ms_function
-    def np_tensor_add():
-        a = Tensor(np.array(4))
-        b = Tensor(np.array(5))
-        tensor_list = [a, b]
-        for tensor in tensor_list:
-            print(tensor)
-        x = 6
-        np_x = np.array(x)
-        c = Tensor(np_x)
-        d = tensor_list[-1] + c
-        tensor_list.append(d)
-        return tensor_list
+    class Network(nn.Cell):
+        def __init__(self):
+            super(Network, self).__init__()
+            self.dim = 1
 
-    tensor_list = np_tensor_add()
-    print("tensor_list:", tensor_list)
-    assert tensor_list[-1] == 11
+        def construct(self, x):
+            batch = x.shape[0]
+            one = Tensor(np.ones([batch, self.dim]), mstype.float16)
+            return one * x
+
+    net = Network()
+    x = Tensor([1, 2], mstype.float32)
+    out = net(x)
+    print(out)
+
+
+def test_self_attr_2():
+    """
+    Feature: JIT Fallback
+    Description: Test self.attr in graph.
+    Expectation: No exception.
+    """
+    class Network(nn.Cell):
+        def __init__(self, fn):
+            super(Network, self).__init__()
+            self.fn = fn
+
+        def construct(self):
+            x = np.array([1, 2, 3])
+            y = np.array([3, 4, 5])
+            out = Tensor(self.fn(x, y))
+            return out
+
+    def fn(x, y):
+        return x + y
+
+    net = Network(fn)
+    out = net()
+    print(out)
+
+
+def test_self_attr_3():
+    """
+    Feature: JIT Fallback
+    Description: Test self.attr in graph.
+    Expectation: No exception.
+    """
+    class Network(nn.Cell):
+        def __init__(self):
+            super(Network, self).__init__()
+            self.value = [2, 2, 3]
+
+        def construct(self):
+            x = np.array(self.value.count(2))
+            return Tensor(x)
+
+    net = Network()
+    out = net()
+    print(out)
+
+
+def test_self_method():
+    """
+    Feature: JIT Fallback
+    Description: Test self.method in graph.
+    Expectation: No exception.
+    """
+    class Network(nn.Cell):
+        def construct(self):
+            x = np.array([1, 2, 3])
+            y = np.array([3, 4, 5])
+            out = Tensor(self.fn(x, y))
+            return out
+
+        def fn(self, x, y):
+            return x + y
+
+    net = Network()
+    out = net()
+    print(out)
+
+
+@pytest.mark.skip(reason='Not support in graph jit fallback feature yet')
+def test_self_method_2():
+    """
+    Feature: JIT Fallback
+    Description: Test self.method in graph.
+    Expectation: No exception.
+    """
+    class Network(nn.Cell):
+        def construct(self):
+            x = np.array([1, 2, 3])
+            y = np.array([3, 4, 5])
+            z = self.fn(x, y)
+            out = Tensor(z)
+            return out
+
+        def fn(self, x, y):
+            return x + y
+
+    net = Network()
+    out = net()
+    print(out)
+
+
+def test_probability_cauchy():
+    """
+    Feature: JIT Fallback
+    Description: NumPy method is called in probability cauchy.
+    Expectation: No exception.
+    """
+    class CauchyProb(nn.Cell):
+        def __init__(self, loc, scale, seed=10, dtype=mstype.float32, name='Cauchy'):
+            super().__init__()
+            self.b = distribution.Cauchy(loc, scale, seed, dtype, name)
+
+        def construct(self, value, loc=None, scale=None):
+            out1 = self.b.prob(value, loc, scale)
+            out2 = self.b.log_prob(value, loc, scale)
+            out3 = self.b.cdf(value, loc, scale)
+            out4 = self.b.log_cdf(value, loc, scale)
+            out5 = self.b.survival_function(value, loc, scale)
+            out6 = self.b.log_survival(value, loc, scale)
+            return out1, out2, out3, out4, out5, out6
+
+
+    loc = np.random.randn(1024, 512, 7, 7).astype(np.float32)
+    scale = np.random.uniform(0.0001, 100, size=(1024, 512, 7, 7)).astype(np.float32)
+    loc_a = np.random.randn(1024, 512, 7, 7).astype(np.float32)
+    scale_a = np.random.uniform(0.0001, 100, size=(1024, 512, 7, 7)).astype(np.float32)
+    value = np.random.randn(1024, 512, 7, 7).astype(np.float32)
+
+    net = CauchyProb(loc, scale)
+    net(Tensor(value), Tensor(loc_a), Tensor(scale_a))

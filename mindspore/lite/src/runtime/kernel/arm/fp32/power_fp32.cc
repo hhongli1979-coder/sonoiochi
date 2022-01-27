@@ -54,6 +54,8 @@ int PowerCPUKernel::Run() {
 }
 
 int PowerCPUKernel::RunImpl(int task_id) const {
+  CHECK_NULL_RETURN(in_tensors_.at(kInputIndex));
+  CHECK_NULL_RETURN(out_tensors_.at(kOutputIndex));
   auto x_addr = reinterpret_cast<float *>(in_tensors_.at(0)->MutableData());
   CHECK_NULL_RETURN(x_addr);
   auto output_addr = reinterpret_cast<float *>(out_tensors_.at(0)->MutableData());
@@ -64,12 +66,10 @@ int PowerCPUKernel::RunImpl(int task_id) const {
   if (len <= 0) {
     return RET_OK;
   }
-  float *exp_addr = nullptr;
-  bool broadcast = true;
   MS_ASSERT(in_tensors_.size() == 2);
-  exp_addr = reinterpret_cast<float *>(in_tensors_[1]->data());
+  float *exp_addr = reinterpret_cast<float *>(in_tensors_[1]->data());
   CHECK_NULL_RETURN(exp_addr);
-  broadcast = in_tensors_[0]->shape() == in_tensors_[1]->shape() ? false : true;
+  bool broadcast = in_tensors_[0]->shape() == in_tensors_[1]->shape() ? false : true;
 
   float *cur_exp = nullptr;
   if (broadcast) {

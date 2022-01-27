@@ -28,7 +28,6 @@
 #include "include/api/format.h"
 #include "src/runtime/inner_allocator.h"
 #include "src/common/log_adapter.h"
-#include "schema/model_generated.h"
 #include "src/common/utils.h"
 #include "src/tensor_category.h"
 
@@ -49,6 +48,9 @@ struct LiteQuantParam {
   int roundType{1};
   int multiplier{1};
   int dstDtype{32};
+  // dynamic range
+  double min{-255.0};
+  double max{255.0};
 };
 
 class Tensor : public mindspore::tensor::MSTensor {
@@ -88,7 +90,7 @@ class Tensor : public mindspore::tensor::MSTensor {
 
   int DimensionSize(size_t index) const;
 
-  int ElementsNum() const override;
+  int64_t ElementsNum() const override;
 
   int32_t Batch() const;
 
@@ -98,7 +100,7 @@ class Tensor : public mindspore::tensor::MSTensor {
 
   int32_t Width() const;
 
-  int32_t ElementsC4Num() const;
+  int64_t ElementsC4Num() const;
 
   size_t Size() const override;
 
@@ -118,6 +120,7 @@ class Tensor : public mindspore::tensor::MSTensor {
 
   virtual void *data() const { return data_; }
 
+  // tensor will hold this data, and free this data in destructor
   void set_data(void *data) override {
     this->data_ = data;
     this->own_data_ = true;
@@ -143,7 +146,7 @@ class Tensor : public mindspore::tensor::MSTensor {
     return;
   }
 
-  void set_init_ref_count(int ref_count) { this->init_ref_count_ = ref_count; }
+  virtual void set_init_ref_count(int ref_count) { this->init_ref_count_ = ref_count; }
 
   virtual void ResetRefCount() { set_ref_count(static_cast<int>(this->init_ref_count_)); }
 

@@ -48,8 +48,8 @@ DeviceContext *DeviceContextManager::GetOrCreateDeviceContext(const DeviceContex
     MS_EXCEPTION_IF_NULL(device_context);
     device_contexts_[device_context_key_str] = device_context;
   } else {
-    MS_LOG(EXCEPTION) << "There is no device context creator for " << device_context_key.device_name_
-                      << " with device id " << device_context_key.device_id_;
+    MS_LOG(EXCEPTION) << "Create device context failed, please make sure target device:"
+                      << device_context_key.device_name_ << " is available.";
   }
   return device_context.get();
 }
@@ -65,6 +65,21 @@ void DeviceContextManager::UpdateDeviceContextKey(const DeviceContextKey &old_ke
 
   handle.key() = new_key_str;
   (void)device_contexts_.insert(std::move(handle));
+}
+
+void DeviceContextManager::WaitTaskFinishOnDevice() const {
+  for (const auto &item : device_contexts_) {
+    auto device_context = item.second;
+    try {
+      if (device_context != nullptr && !device_context->SyncStream()) {
+        MS_LOG(ERROR) << "SyncStream failed";
+        return;
+      }
+    } catch (const std::exception &ex) {
+      MS_LOG(ERROR) << "SyncStream failed, exception:" << ex.what();
+      return;
+    }
+  }
 }
 }  // namespace device
 }  // namespace mindspore

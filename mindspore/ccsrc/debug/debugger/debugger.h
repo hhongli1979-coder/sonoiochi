@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -25,7 +25,10 @@
 #include "backend/session/kernel_graph.h"
 #include "debug/debugger/grpc_client.h"
 #include "debug/debug_services.h"
-#include "common/trans.h"
+#include "utils/ms_device_shape_transfer.h"
+#ifdef ENABLE_D
+#include "debug/dump_data_builder.h"
+#endif
 
 using debugger::Chunk;
 using debugger::DataType;
@@ -80,6 +83,12 @@ class Debugger : public std::enable_shared_from_this<Debugger> {
   // do nothing if graph is set already
   void PreExecute(const KernelGraphPtr &graph_ptr);
 
+  void SetCurrentAndPrevRootGraph(uint32_t root_graph_id);
+
+  void SetAscendKernelByKernelFlag(bool value) { ascend_kernel_by_kernel_ = value; }
+
+  void StoreRunGraphIdList(uint32_t graph_id);
+
   // analyze tensors and wait for command
   // don't need a graph_ptr because it is saved during pre_execute
   void PostExecute();
@@ -90,9 +99,9 @@ class Debugger : public std::enable_shared_from_this<Debugger> {
 
   void Dump(const KernelGraphPtr &kernel_graph) const;
 
-  void DumpSingleNode(const CNodePtr &node, uint32_t graph_id);
+  void DumpConstantDataAscend(const KernelGraphPtr &graph);
 
-  void DumpSetup(const KernelGraphPtr &kernel_graph) const;
+  void DumpSingleNode(const CNodePtr &node, uint32_t graph_id);
 
   void DumpInGraphCompiler(const KernelGraphPtr &kernel_graph);
 
@@ -107,6 +116,8 @@ class Debugger : public std::enable_shared_from_this<Debugger> {
                         TypeId device_type, const std::string &addr_format, size_t slot) const;
 
   bool LoadNewTensor(const std::shared_ptr<TensorData> &tensor, bool keep_prev);
+
+  std::shared_ptr<TensorData> GetTensor(const std::string &tensor_name) const;
 
   bool debugger_enabled() const;
 
@@ -123,9 +134,11 @@ class Debugger : public std::enable_shared_from_this<Debugger> {
 
   void SetTrainingDone(bool training_done);
 
-  // returns true if reply received and mindspore version matched with mindinsight version
-  // version_check should be true if you want the function to do backend compatibility check with Mindinsight
+  // returns true if reply received and mindspore version matched with mindInsight version
+  // version_check should be true if you want the function to do backend compatibility check with MindInsight
   bool SendMetadata(bool version_check);
+
+  bool CheckSendMetadata();
 
   void LoadParametersAndConst();
 
@@ -139,11 +152,15 @@ class Debugger : public std::enable_shared_from_this<Debugger> {
 
   void LoadGraphOutputs();
 
-  void CheckDatasetSinkMode();
+  void CheckDatasetSinkMode(const KernelGraphPtr &graph_ptr);
 
   void LoadGraphs(const KernelGraphPtr &graph_ptr);
 
   uint32_t GetFirstRunGraphId() const;
+
+  uint32_t GetCurrentRootGraphId() const { return cur_root_graph_id_; }
+
+  uint32_t GetPrevRootGraphId() const { return prev_root_graph_id_; }
 
   void SetGraphPtr(const KernelGraphPtr &graph_ptr) { graph_ptr_ = graph_ptr; }
 
@@ -156,6 +173,19 @@ class Debugger : public std::enable_shared_from_this<Debugger> {
   // check if dump using debugger backend is enabled
   bool CheckDebuggerDumpEnabled() const;
 
+  // check if debugger is enabled
+  bool CheckDebuggerEnabled() const;
+
+  std::map<uint32_t, int32_t> GetGraphIterMap() { return graph_iter_num_map_; }
+
+  void UpdateGraphIterMap(uint32_t graph_id, int32_t iter_num);
+
+#ifdef ENABLE_D
+  std::shared_ptr<DumpDataBuilder> LoadDumpDataBuilder(const std::string &node_name);
+
+  void ClearDumpDataBuilder(const std::string &node_name);
+#endif
+
  private:
   // private constructor for singleton
   Debugger();
@@ -164,9 +194,6 @@ class Debugger : public std::enable_shared_from_this<Debugger> {
   // instantiate class members
   // read env variable for grpc client
   void EnableDebugger();
-
-  // check if debugger enabled
-  bool CheckDebuggerEnabled() const;
 
   void CheckDebuggerEnabledParam() const;
 
@@ -242,7 +269,7 @@ class Debugger : public std::enable_shared_from_this<Debugger> {
   // Check if the IP is valid
   bool CheckIp(const std::string &host) const;
 
-  void LoadSingleAnfnode(const AnfNodePtr &anf_node, const size_t output_index);
+  void LoadSingleAnfnode(const AnfNodePtr &anf_node, const size_t output_index, uint32_t root_graph_id);
 
   // class members
 
@@ -259,9 +286,13 @@ class Debugger : public std::enable_shared_from_this<Debugger> {
   std::string node_name_;
   std::string cur_name_;
   bool training_done_;
+  bool send_metadata_done_;
+  bool received_new_graph_;
   bool is_dataset_graph_;
   bool partial_memory_;
   std::mutex access_lock_;
+  uint32_t cur_root_graph_id_ = UINT32_MAX;
+  uint32_t prev_root_graph_id_ = UINT32_MAX;
   // flag to keep track of the very first suspension of debugger
   bool initial_suspend_;
   bool enable_heartbeat_;
@@ -271,11 +302,20 @@ class Debugger : public std::enable_shared_from_this<Debugger> {
   // The vector of graph pointers that have been run in the current step.
   std::vector<KernelGraphPtr> graph_ptr_step_vec_;
 
+  // map to store iter num in each epoch when dataset_sink_mode is true
+  std::map<uint32_t, int32_t> graph_iter_num_map_;
+
+#ifdef ENABLE_D
+  // to construct kernel data for async dump, key is the dump path to the node
+  std::map<std::string, std::shared_ptr<DumpDataBuilder>> dump_data_construct_map_;
+#endif
+
   // singleton
   static std::mutex instance_lock_;
   static std::shared_ptr<Debugger> debugger_;
   uint32_t not_dataset_graph_sum_;
   std::list<uint32_t> rungraph_id_list_;
+  bool ascend_kernel_by_kernel_;
   std::string version_;
 };
 

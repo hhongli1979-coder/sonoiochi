@@ -15,9 +15,11 @@
  */
 
 #include "utils/ms_context.h"
+#include <cstdlib>
 #include <thread>
 #include <atomic>
 #include <fstream>
+#include <algorithm>
 #include "ir/tensor.h"
 #include "utils/ms_utils.h"
 
@@ -35,6 +37,7 @@ MsContext::MsContext(const std::string &policy, const std::string &target) {
 #ifndef ENABLE_SECURITY
   set_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG, false);
   set_param<std::string>(MS_CTX_SAVE_GRAPHS_PATH, ".");
+  set_param<std::string>(MS_CTX_COMPILE_CACHE_PATH, "");
 #else
   // Need set a default value for arrays even if running in the security mode.
   bool_params_[MS_CTX_SAVE_GRAPHS_FLAG - MS_CTX_TYPE_BOOL_BEGIN] = false;
@@ -81,22 +84,26 @@ MsContext::MsContext(const std::string &policy, const std::string &target) {
   set_param<std::string>(MS_CTX_VARIABLE_MEMORY_MAX_SIZE, "0");
   set_param<bool>(MS_CTX_ENABLE_LOOP_SINK, target == kAscendDevice || target == kDavinciDevice);
   set_param<bool>(MS_CTX_ENABLE_PROFILING, false);
-  set_param<bool>(MS_CTX_ENABLE_MEM_SCHEDULER, false);
   set_param<std::string>(MS_CTX_PROFILING_OPTIONS, "training_trace");
   set_param<bool>(MS_CTX_CHECK_BPROP_FLAG, false);
   set_param<float>(MS_CTX_MAX_DEVICE_MEMORY, kDefaultMaxDeviceMemory);
+  set_param<float>(MS_CTX_MEMPOOL_BLOCK_SIZE, kDefaultMempoolBlockSize);
   set_param<std::string>(MS_CTX_PRINT_FILE_PATH, "");
   set_param<bool>(MS_CTX_ENABLE_GRAPH_KERNEL, false);
   set_param<bool>(MS_CTX_ENABLE_SPARSE, false);
   set_param<bool>(MS_CTX_ENABLE_PARALLEL_SPLIT, false);
   set_param<bool>(MS_CTX_ENABLE_INFER_OPT, false);
   set_param<bool>(MS_CTX_GRAD_FOR_SCALAR, false);
-  set_param<bool>(MS_CTX_SAVE_COMPILE_CACHE, false);
-  set_param<bool>(MS_CTX_LOAD_COMPILE_CACHE, false);
   set_param<bool>(MS_CTX_ENABLE_MINDRT, false);
   set_param<bool>(MS_CTX_ALREADY_SET_ENABLE_MINDRT, false);
   set_param<bool>(MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE, false);
   set_param<bool>(MS_CTX_ENABLE_PYNATIVE_OP_GRAPH_CACHE, true);
+  set_param<bool>(MS_CTX_ENABLE_MEM_SCHEDULER, false);
+
+  size_t cpu_core_num = std::thread::hardware_concurrency() - 1;
+  constexpr float kCpuUsage = 0.6;
+  uint32_t runtime_num_threads = std::max(static_cast<int>(std::floor(cpu_core_num * kCpuUsage)), 1);
+  set_param<uint32_t>(MS_CTX_RUNTIME_NUM_THREADS, runtime_num_threads);
 
   backend_policy_ = policy_map_[policy];
 }
@@ -112,12 +119,19 @@ std::shared_ptr<MsContext> MsContext::GetInstance() {
 }
 
 bool MsContext::set_backend_policy(const std::string &policy) {
-  if (policy_map_.find(policy) == policy_map_.end()) {
-    MS_LOG(ERROR) << "invalid backend policy name: " << policy;
+  auto policy_new = policy;
+#if defined(ENABLE_D)
+  auto enable_ge = std::getenv("MS_ENABLE_GE");
+  if (enable_ge != nullptr && std::string(enable_ge) == "1") {
+    policy_new = "ge";
+  }
+#endif
+  if (policy_map_.find(policy_new) == policy_map_.end()) {
+    MS_LOG(ERROR) << "invalid backend policy name: " << policy_new;
     return false;
   }
-  backend_policy_ = policy_map_[policy];
-  MS_LOG(INFO) << "ms set context backend policy:" << policy;
+  backend_policy_ = policy_map_[policy_new];
+  MS_LOG(INFO) << "ms set context backend policy:" << policy_new;
   return true;
 }
 
@@ -190,5 +204,4 @@ bool MsContext::enable_dump_ir() const {
   return false;
 #endif
 }
-
 }  // namespace mindspore

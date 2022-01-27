@@ -1,7 +1,7 @@
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -21,13 +21,16 @@
 #include <regex>
 #include <algorithm>
 
-#include "utils/symbolic.h"
+#include "utils/hash_map.h"
+#include "utils/ms_utils.h"
 #include "abstract/utils.h"
 #include "utils/ms_context.h"
 #include "utils/trace_base.h"
 
 namespace mindspore {
 namespace abstract {
+using mindspore::common::IsEqual;
+
 AnfNodePtr GetTraceNode(const AbstractBasePtr &abs) {
   AnfNodePtr node = nullptr;
   if (mindspore::abstract::AbstractBase::trace_node_provider_ != nullptr) {
@@ -43,7 +46,7 @@ inline void AbstractTypeJoinLogging(const AbstractBasePtr &abstract1, const Abst
       << "this: " << abstract1->ToString() << ", other: " << abstract2->ToString();
   auto node = GetTraceNode(abstract1);
   if (node != nullptr) {
-    oss << ". Please check the node " << node->DebugString() << ". trace: " << trace::DumpSourceLines(node);
+    oss << ". Please check the node " << node->DebugString() << trace::DumpSourceLines(node);
   }
   MS_EXCEPTION(TypeError) << oss.str();
 }
@@ -56,7 +59,7 @@ inline void TypeJoinLogging(const TypePtr &type1, const TypePtr &type2, const Ab
       << "this: " << abstract1->ToString() << ", other: " << abstract2->ToString();
   auto node = GetTraceNode(abstract1);
   if (node != nullptr) {
-    oss << ". Please check the node " << node->DebugString() << ". trace: " << trace::DumpSourceLines(node);
+    oss << ". Please check the node " << node->DebugString() << trace::DumpSourceLines(node);
   }
   MS_EXCEPTION(TypeError) << oss.str();
 }
@@ -69,7 +72,7 @@ inline void ShapeJoinLogging(const BaseShapePtr &shape1, const BaseShapePtr &sha
       << "this: " << abstract1->ToString() << ", other: " << abstract2->ToString();
   auto node = GetTraceNode(abstract1);
   if (node != nullptr) {
-    oss << ". Please check the node " << node->DebugString() << ". trace: " << trace::DumpSourceLines(node);
+    oss << ". Please check the node " << node->DebugString() << trace::DumpSourceLines(node);
   }
   MS_EXCEPTION(ValueError) << oss.str();
 }
@@ -85,45 +88,25 @@ std::string ExtractLoggingInfo(const std::string &info) {
   return "";
 }
 
+static inline bool IsUndeterminedType(const TypePtr &type) {
+  return (type != nullptr) && (type->type_id() == kObjectTypeUndeterminedType);
+}
+
 bool AbstractBase::operator==(const AbstractBase &other) const {
+  if (this == &other) {
+    // Same object.
+    return true;
+  }
+  // Check C++ type.
   if (tid() != other.tid()) {
     return false;
   }
-  auto type = BuildType();
-  auto other_type = BuildType();
-  MS_EXCEPTION_IF_NULL(other_type);
-  MS_EXCEPTION_IF_NULL(type);
-  if (type->type_id() == kObjectTypeUndeterminedType && other_type->type_id() == kObjectTypeUndeterminedType) {
+  // If both are "undetermined" type, they are considered equal.
+  if (IsUndeterminedType(BuildType()) && IsUndeterminedType(other.BuildType())) {
     return true;
   }
-  if (value_ == nullptr || other.value_ == nullptr) {
-    MS_LOG(EXCEPTION) << "If value_ is nullptr, AbstractBase::operator== should not be called. this: "
-                      << this->ToString() << ", other: " << other.ToString();
-  }
-
-  bool value_equal = false;
-  if (value_ == other.value_) {
-    value_equal = true;
-  } else if (*value_ == *other.value_) {
-    value_equal = true;
-  }
-  bool type_equal = false;
-  MS_EXCEPTION_IF_NULL(type_);
-  MS_EXCEPTION_IF_NULL(other.type_);
-  if (type_ == other.type_) {
-    type_equal = true;
-  } else if (*type_ == *other.type_) {
-    type_equal = true;
-  }
-  bool shape_equal = false;
-  MS_EXCEPTION_IF_NULL(shape_);
-  MS_EXCEPTION_IF_NULL(other.shape_);
-  if (shape_ == other.shape_) {
-    shape_equal = true;
-  } else if (*shape_ == *other.shape_) {
-    shape_equal = true;
-  }
-  return value_equal && type_equal && shape_equal;
+  // Check data type, shape and value.
+  return IsEqual(type_, other.type_) && IsEqual(shape_, other.shape_) && IsEqual(value_, other.value_);
 }
 
 ValuePtr AbstractBase::BuildValue() const {
@@ -198,23 +181,10 @@ AbstractBasePtr AbstractType::Clone() const {
 }
 
 bool AbstractType::operator==(const AbstractBase &other) const {
-  if (tid() != other.tid()) {
-    return false;
+  if (this == &other) {
+    return true;
   }
-  // Have to compare TypePtr with value;
-  ValuePtr value_self = GetValueTrack();
-  ValuePtr value_other = other.GetValueTrack();
-  if (value_self == nullptr || value_other == nullptr) {
-    MS_LOG(EXCEPTION) << "AbstractType value should not be nullptr. this: " << this->ToString()
-                      << ", other: " << other.ToString();
-  }
-  if (!value_self->isa<Type>() || !value_other->isa<Type>()) {
-    return false;
-  }
-  TypePtr type_self = value_self->cast<TypePtr>();
-  TypePtr type_other = value_other->cast<TypePtr>();
-  bool value_equal = *type_self == *type_other;
-  return value_equal;
+  return tid() == other.tid() && IsEqual(dyn_cast<Type>(GetValueTrack()), dyn_cast<Type>(other.GetValueTrack()));
 }
 
 std::string AbstractType::ToString() const {
@@ -254,28 +224,181 @@ AbstractBasePtr AbstractFunction::Join(const AbstractBasePtr &other) {
 }
 
 bool AbstractFunction::operator==(const AbstractBase &other) const {
+  if (this == &other) {
+    return true;
+  }
   if (!other.isa<AbstractFunction>()) {
     return false;
   }
-  const auto &other_func = static_cast<const AbstractFunction &>(other);
-  bool value_equal = (*this == other_func);
-  return value_equal;
+  return *this == static_cast<const AbstractFunction &>(other);
 }
 
-const AbstractBasePtr AbstractSequeue::operator[](const std::size_t &dim) const {
+namespace {
+void CollectSequenceNodes(const AnfNodeWeakPtrList &source_sequence_nodes, AnfNodeWeakPtrList *sequence_nodes_ptr) {
+  AnfNodeWeakPtrList &sequence_nodes = *sequence_nodes_ptr;
+  auto sequence_nodes_size = source_sequence_nodes.size();
+  for (size_t i = 0; i < sequence_nodes_size; ++i) {
+    // Lock sequence nodes of this.
+    auto &source_weak_node = source_sequence_nodes[i];
+    auto source_sequence_node = source_weak_node.lock();
+    if (source_sequence_node == nullptr) {
+      continue;
+    }
+    // Check and emplace sequence node for this.
+    auto this_iter = std::find_if(
+      sequence_nodes.begin(), sequence_nodes.end(),
+      [&source_sequence_node](const AnfNodeWeakPtr &weak_node) { return source_sequence_node == weak_node.lock(); });
+    if (this_iter == sequence_nodes.end()) {
+      sequence_nodes.emplace_back(AnfNodeWeakPtr(source_sequence_node));
+    }
+  }
+}
+
+void SynchronizeSequenceNodesElementsUseFlagsInner(const AnfNodeWeakPtrList &sequence_nodes) {
+  // Choose the candidate sequence node, that we use its flags as unique one.
+  AnfNodePtr candidate_sequence_node = sequence_nodes[0].lock();
+  MS_EXCEPTION_IF_NULL(candidate_sequence_node);
+  size_t candidate_index = 0;
+  for (size_t i = 1; i < sequence_nodes.size(); ++i) {
+    auto current_sequence_node = sequence_nodes[i].lock();
+    MS_EXCEPTION_IF_NULL(current_sequence_node);
+    if (candidate_sequence_node == current_sequence_node) {
+      continue;
+    }
+    auto candidate_flags = GetSequenceNodeElementsUseFlags(candidate_sequence_node);
+    MS_EXCEPTION_IF_NULL(candidate_flags);
+    auto current_flags = GetSequenceNodeElementsUseFlags(current_sequence_node);
+    MS_EXCEPTION_IF_NULL(current_flags);
+    if (candidate_flags == current_flags) {
+      continue;
+    }
+
+    // Find the sequence node whose flags are most used.
+    auto candidate_count = candidate_flags.use_count();
+    auto current_count = current_flags.use_count();
+    if (candidate_count < current_count) {
+      candidate_sequence_node = current_sequence_node;
+      candidate_index = i;
+    }
+  }
+
+  // Synchronize the elements use flags for all sequence nodes with candidate sequence node.
+  // We set the same 'elements_use_flags' for them after here.
+  auto candidate_flags = GetSequenceNodeElementsUseFlags(candidate_sequence_node);
+  MS_LOG(DEBUG) << "Sequence nodes size: " << sequence_nodes.size() << ", candidate node index: " << candidate_index
+                << ", candidate node: " << candidate_sequence_node->DebugString() << ", flags: " << candidate_flags;
+  for (size_t i = 0; i < sequence_nodes.size(); ++i) {
+    auto current_sequence_node = sequence_nodes[i].lock();
+    MS_EXCEPTION_IF_NULL(current_sequence_node);
+    if (candidate_sequence_node == current_sequence_node) {
+      continue;
+    }
+    auto current_flags = GetSequenceNodeElementsUseFlags(current_sequence_node);
+    if (candidate_flags == current_flags) {
+      continue;
+    }
+
+    // Merge the use flags, set true if either is true.
+    for (size_t j = 0; j < candidate_flags->size(); ++j) {
+      MS_LOG(DEBUG) << "Check elements_use_flags[" << j << "], this_flag: " << (*candidate_flags)[j]
+                    << ", other_flag: " << (*current_flags)[j];
+      (*candidate_flags)[j] = ((*candidate_flags)[j] || (*current_flags)[j]);
+    }
+    // Use the candidate sequence node flags.
+    SetSequenceNodeElementsUseFlags(current_sequence_node, candidate_flags);
+    MS_LOG(DEBUG) << "Reset flags for sequence node[" << i << "]: " << current_sequence_node->DebugString()
+                  << ", flags: " << candidate_flags;
+  }
+}
+
+void CheckSequenceNodesValid(const AnfNodeWeakPtrList &sequence_nodes) {
+  if (!IS_OUTPUT_ON(DEBUG)) {
+    return;
+  }
+  if (sequence_nodes.size() <= 1) {
+    return;
+  }
+  AnfNodePtr candidate_sequence_node = sequence_nodes[0].lock();
+  MS_EXCEPTION_IF_NULL(candidate_sequence_node);
+  auto candidate_flags = GetSequenceNodeElementsUseFlags(candidate_sequence_node);
+  if (candidate_flags == nullptr) {
+    MS_LOG(ERROR) << "The candidate_flags is null, sequence_nodes[0]: " << candidate_sequence_node->DebugString();
+    return;
+  }
+  for (size_t i = 0; i < sequence_nodes.size(); ++i) {
+    auto current_sequence_node = sequence_nodes[i].lock();
+    MS_EXCEPTION_IF_NULL(current_sequence_node);
+    MS_LOG(ERROR) << "sequence_nodes[" << i << "]: " << current_sequence_node << "/"
+                  << current_sequence_node->DebugString()
+                  << ", flags: " << GetSequenceNodeElementsUseFlags(current_sequence_node);
+  }
+  for (size_t i = 1; i < sequence_nodes.size(); ++i) {
+    auto current_sequence_node = sequence_nodes[i].lock();
+    MS_EXCEPTION_IF_NULL(current_sequence_node);
+    if (candidate_sequence_node == current_sequence_node) {
+      continue;
+    }
+    candidate_flags = GetSequenceNodeElementsUseFlags(candidate_sequence_node);
+    MS_EXCEPTION_IF_NULL(candidate_flags);
+    auto current_flags = GetSequenceNodeElementsUseFlags(current_sequence_node);
+    MS_EXCEPTION_IF_NULL(current_flags);
+    if (candidate_flags == current_flags) {
+      continue;
+    }
+    MS_LOG(ERROR) << "Should use same flags pointer, candidate_node: " << candidate_sequence_node->DebugString()
+                  << ", current_node: " << current_sequence_node->DebugString();
+
+    if (candidate_flags->size() != current_flags->size()) {
+      MS_LOG(EXCEPTION) << "Flag not same size";
+    }
+    for (size_t j = 0; j < candidate_flags->size(); ++j) {
+      if ((*candidate_flags)[j] != (*current_flags)[j]) {
+        MS_LOG(EXCEPTION) << "Not equal elements_use_flags[" << j << "], this_flag: " << (*candidate_flags)[j]
+                          << ", other_flag: " << (*current_flags)[j];
+      }
+    }
+  }
+}
+
+AnfNodeWeakPtrList SynchronizeSequenceNodesElementsUseFlags(const AnfNodeWeakPtrList &lhs_sequence_nodes,
+                                                            const AnfNodeWeakPtrList &rhs_sequence_nodes) {
+  // Collect this and other sequence nodes.
+  AnfNodeWeakPtrList sequence_nodes;
+  CollectSequenceNodes(lhs_sequence_nodes, &sequence_nodes);
+  CollectSequenceNodes(rhs_sequence_nodes, &sequence_nodes);
+  if (sequence_nodes.size() <= 1) {
+    MS_LOG(DEBUG) << "Sequence nodes size should exceed 1.";
+    return sequence_nodes;
+  }
+  // Synchronize the elements use flags for all sequence nodes.
+  SynchronizeSequenceNodesElementsUseFlagsInner(sequence_nodes);
+  CheckSequenceNodesValid(sequence_nodes);
+  return sequence_nodes;
+}
+}  // namespace
+
+AbstractSequence::AbstractSequence(const AbstractBasePtrList &elements,
+                                   const std::shared_ptr<AnfNodeWeakPtrList> &sequence_nodes)
+    : elements_(elements), sequence_nodes_(sequence_nodes) {
+  if (sequence_nodes != nullptr) {
+    CheckSequenceNodesValid(*sequence_nodes);
+  }
+}
+
+const AbstractBasePtr AbstractSequence::operator[](const std::size_t &dim) const {
   if (dim >= size()) {
     MS_LOG(EXCEPTION) << "Index [" << dim << "] Out of the size [" << size() << "] of the list.";
   }
   return elements_[dim];
 }
 
-std::string AbstractSequeue::ToString() const {
+std::string AbstractSequence::ToStringInternal() const {
   std::ostringstream buffer;
   size_t i = 0;
   size_t size = elements_.size();
-  for (const auto &ele : elements_) {
-    MS_EXCEPTION_IF_NULL(ele);
-    buffer << "element[" << i << "]: " << ele->ToString();
+  for (const auto &element : elements_) {
+    MS_EXCEPTION_IF_NULL(element);
+    buffer << "element[" << i << "]: " << element->ToString();
     if (i < size - 1) {
       buffer << ", ";
     }
@@ -284,62 +407,245 @@ std::string AbstractSequeue::ToString() const {
   return buffer.str();
 }
 
-TypePtrList AbstractSequeue::ElementsType() const {
+std::string AbstractSequence::ToString() const {
+  std::stringstream ss;
+  ss << type_name();
+  ss << "{";
+  ss << ToStringInternal();
+  if (sequence_nodes() != nullptr && !sequence_nodes()->empty()) {
+    ss << ", sequence_nodes: {";
+    for (size_t i = 0; i < sequence_nodes()->size(); ++i) {
+      auto sequence_node = (*sequence_nodes())[i].lock();
+      if (sequence_node == nullptr) {
+        ss << "<freed node>";
+        continue;
+      } else {
+        ss << sequence_node->DebugString();
+      }
+      auto flags = GetSequenceNodeElementsUseFlags(sequence_node);
+      if (flags != nullptr) {
+        ss << ", elements_use_flags: {ptr: " << flags << ", value: " << (*flags) << "}";
+      }
+      if (i != sequence_nodes()->size() - 1) {
+        ss << ", ";
+      }
+    }
+    ss << "}";
+  }
+  ss << "}";
+  return ss.str();
+}
+
+AnfNodeWeakPtrList AbstractSequence::SequenceNodesJoin(const AbstractBasePtr &other) {
+  AnfNodeWeakPtrList sequence_nodes;
+  static const auto enable_eliminate_unused_element = (common::GetEnv("MS_DEV_ENABLE_DDE") != "0");
+  if (!enable_eliminate_unused_element || this->sequence_nodes() == nullptr) {
+    return sequence_nodes;
+  }
+  auto other_sequence = dyn_cast<AbstractSequence>(other);
+  if (other_sequence == nullptr) {
+    return sequence_nodes;
+  }
+  auto this_sequence_nodes_size = (this->sequence_nodes() == nullptr ? 0 : this->sequence_nodes()->size());
+  auto other_sequence_nodes_size =
+    (other_sequence->sequence_nodes() == nullptr ? 0 : other_sequence->sequence_nodes()->size());
+  if (this_sequence_nodes_size == 0 || other_sequence_nodes_size == 0) {
+    return sequence_nodes;
+  }
+  // Collect this and other sequence nodes.
+  if (this->sequence_nodes() != nullptr) {
+    CollectSequenceNodes(*this->sequence_nodes(), &sequence_nodes);
+  }
+  if (other_sequence->sequence_nodes() != nullptr) {
+    CollectSequenceNodes(*other_sequence->sequence_nodes(), &sequence_nodes);
+  }
+  if (sequence_nodes.empty()) {
+    MS_LOG(INFO) << "Sequence nodes size should not be empty.";
+    return sequence_nodes;
+  }
+  // Synchronize the elements use flags for all sequence nodes.
+  SynchronizeSequenceNodesElementsUseFlagsInner(sequence_nodes);
+
+  CheckSequenceNodesValid(sequence_nodes);
+  this->InsertSequenceNodes(sequence_nodes);
+  other_sequence->InsertSequenceNodes(sequence_nodes);
+  return sequence_nodes;
+}
+
+void SynchronizeSequenceElementsUseFlagsRecursively(const AbstractSequencePtr &lhs_sequence,
+                                                    const AbstractSequencePtr &rhs_sequence) {
+  if (lhs_sequence->sequence_nodes() == nullptr || rhs_sequence->sequence_nodes() == nullptr) {
+    return;
+  }
+  auto sequence_nodes =
+    SynchronizeSequenceNodesElementsUseFlags(*lhs_sequence->sequence_nodes(), *rhs_sequence->sequence_nodes());
+  lhs_sequence->InsertSequenceNodes(sequence_nodes);
+  rhs_sequence->InsertSequenceNodes(sequence_nodes);
+  if (lhs_sequence->elements().size() != rhs_sequence->elements().size()) {
+    MS_LOG(EXCEPTION) << "The elements size should be equal, " << lhs_sequence->ToString() << ", "
+                      << rhs_sequence->ToString();
+  }
+  for (size_t i = 0; i < lhs_sequence->elements().size(); ++i) {
+    auto lhs_inner_sequence = dyn_cast<AbstractSequence>(lhs_sequence->elements()[i]);
+    if (lhs_inner_sequence == nullptr) {
+      continue;
+    }
+    auto rhs_inner_sequence = dyn_cast<AbstractSequence>(rhs_sequence->elements()[i]);
+    if (rhs_inner_sequence == nullptr) {
+      continue;
+    }
+    SynchronizeSequenceElementsUseFlagsRecursively(lhs_inner_sequence, rhs_inner_sequence);
+  }
+}
+
+void AbstractSequence::InsertSequenceNodes(const AnfNodeWeakPtrList &sequence_nodes) {
+  if (sequence_nodes_ == nullptr) {
+    MS_LOG(DEBUG) << "The sequence_nodes is null.";
+    sequence_nodes_ = std::make_shared<AnfNodeWeakPtrList>();
+  }
+  for (auto &weak_node : sequence_nodes) {
+    auto sequence_node = weak_node.lock();
+    InsertSequenceNode(sequence_node);
+  }
+}
+
+void AbstractSequence::InsertSequenceNode(const AnfNodePtr &sequence_node) {
+  if (sequence_nodes_ == nullptr) {
+    MS_LOG(DEBUG) << "The sequence_nodes is null.";
+    sequence_nodes_ = std::make_shared<AnfNodeWeakPtrList>();
+  }
+  auto iter =
+    std::find_if(sequence_nodes_->begin(), sequence_nodes_->end(),
+                 [&sequence_node](const AnfNodeWeakPtr &weak_node) { return sequence_node == weak_node.lock(); });
+  if (iter == sequence_nodes_->end()) {
+    sequence_nodes_->emplace_back(sequence_node);
+  } else {
+    MS_LOG(INFO) << "Fail to insert node \'" << sequence_node->DebugString() << "\' into sequence nodes.";
+  }
+  CheckSequenceNodesValid(*sequence_nodes_);
+}
+
+void AbstractSequence::UpdateSequenceNode(const AnfNodePtr &old_sequence_node, const AnfNodePtr &new_sequence_node) {
+  if (sequence_nodes_ == nullptr) {
+    MS_LOG(DEBUG) << "The sequence_nodes is null.";
+    sequence_nodes_ = std::make_shared<AnfNodeWeakPtrList>();
+  }
+  auto iter = std::find_if(
+    sequence_nodes_->begin(), sequence_nodes_->end(),
+    [&old_sequence_node](const AnfNodeWeakPtr &weak_node) { return old_sequence_node == weak_node.lock(); });
+  if (iter != sequence_nodes_->end()) {
+    *iter = new_sequence_node;
+    CheckSequenceNodesValid(*sequence_nodes_);
+    return;
+  }
+  MS_LOG(EXCEPTION) << "Not found old node \'" << old_sequence_node->DebugString() << "\' in sequence nodes.";
+}
+
+bool AbstractSequence::PurifyElements() {
+  if (sequence_nodes_ == nullptr || sequence_nodes_->empty()) {
+    return true;
+  }
+  // Just use any sequence node's elements_use_flags.
+  AnfNodePtr not_free_node = nullptr;
+  std::shared_ptr<std::vector<bool>> elements_use_flags_ptr = nullptr;
+  for (auto &weak_node : *sequence_nodes_) {
+    auto sequence_node = weak_node.lock();
+    if (sequence_node == nullptr) {
+      MS_LOG(DEBUG) << "The node in sequence_nodes is free.";
+      continue;
+    }
+    not_free_node = sequence_node;
+    auto flags = GetSequenceNodeElementsUseFlags(sequence_node);
+    if (flags != nullptr) {
+      elements_use_flags_ptr = flags;
+      break;
+    }
+  }
+  if (elements_use_flags_ptr == nullptr) {
+    if (not_free_node == nullptr) {
+      MS_LOG(INFO) << "Check if all sequence nodes are released, or none elements use flags in them. nodes size: "
+                   << sequence_nodes_->size();
+    } else {
+      MS_LOG(INFO) << "Check if none elements use flags in sequence ndoes. one of node: "
+                   << not_free_node->DebugString();
+    }
+    return false;
+  }
+
+  // Purify the elements.
+  auto &elements_use_flags = *elements_use_flags_ptr;
+  if (elements_use_flags.size() != elements_.size()) {
+    MS_LOG(EXCEPTION) << "Elements size should be equal to elements use flags size. " << ToString();
+  }
+  for (size_t i = 0; i < elements_use_flags.size(); ++i) {
+    MS_EXCEPTION_IF_NULL(elements_[i]);
+    if (!elements_use_flags[i]) {
+      const auto unuse_node_none = std::make_shared<AbstractScalar>(std::make_shared<Int32Imm>(0));
+      elements_[i] = unuse_node_none;
+      MS_LOG(DEBUG) << "Erase elements[" << i << "] abstract as Zero for " << ToString();
+    } else {
+      MS_LOG(DEBUG) << "Keep elements[" << i << "] abstract as " << elements_[i]->ToString();
+    }
+  }
+  return true;
+}
+
+TypePtrList AbstractSequence::ElementsType() const {
   TypePtrList element_type_list;
-  for (const auto &ele : elements_) {
-    MS_EXCEPTION_IF_NULL(ele);
-    TypePtr element_type = ele->BuildType();
+  for (const auto &element : elements_) {
+    MS_EXCEPTION_IF_NULL(element);
+    TypePtr element_type = element->BuildType();
     element_type_list.push_back(element_type);
   }
   return element_type_list;
 }
 
-BaseShapePtrList AbstractSequeue::ElementsShape() const {
+BaseShapePtrList AbstractSequence::ElementsShape() const {
   BaseShapePtrList element_shape_list;
-  for (const auto &ele : elements_) {
-    MS_EXCEPTION_IF_NULL(ele);
-    BaseShapePtr element_shape = ele->BuildShape();
+  for (const auto &element : elements_) {
+    MS_EXCEPTION_IF_NULL(element);
+    BaseShapePtr element_shape = element->BuildShape();
     element_shape_list.push_back(element_shape);
   }
   return element_shape_list;
 }
 
-AbstractBasePtrList AbstractSequeue::ElementsClone() const {
-  AbstractBasePtrList ele_list;
-  for (const auto &ele : elements_) {
-    MS_EXCEPTION_IF_NULL(ele);
-    AbstractBasePtr clone = ele->Clone();
-    ele_list.push_back(clone);
+AbstractBasePtrList AbstractSequence::ElementsClone() const {
+  AbstractBasePtrList element_list;
+  for (const auto &element : elements_) {
+    MS_EXCEPTION_IF_NULL(element);
+    AbstractBasePtr clone = element->Clone();
+    element_list.push_back(clone);
   }
-  return ele_list;
+  return element_list;
 }
 
-AbstractBasePtrList AbstractSequeue::ElementsBroaden() const {
-  AbstractBasePtrList ele_list;
-  for (const auto &ele : elements_) {
-    MS_EXCEPTION_IF_NULL(ele);
-    AbstractBasePtr broadend = ele->Broaden();
-    ele_list.push_back(broadend);
+AbstractBasePtrList AbstractSequence::ElementsBroaden() const {
+  AbstractBasePtrList element_list;
+  for (const auto &element : elements_) {
+    MS_EXCEPTION_IF_NULL(element);
+    AbstractBasePtr broadend = element->Broaden();
+    element_list.push_back(broadend);
   }
-  return ele_list;
+  return element_list;
 }
 
-AbstractBasePtrList AbstractSequeue::ElementsPartialBroaden() const {
-  AbstractBasePtrList ele_list;
-  for (const auto &ele : elements_) {
-    MS_EXCEPTION_IF_NULL(ele);
-    AbstractBasePtr broadend = ele->PartialBroaden();
-    ele_list.push_back(broadend);
+AbstractBasePtrList AbstractSequence::ElementsPartialBroaden() const {
+  AbstractBasePtrList element_list;
+  for (const auto &element : elements_) {
+    MS_EXCEPTION_IF_NULL(element);
+    AbstractBasePtr broadend = element->PartialBroaden();
+    element_list.push_back(broadend);
   }
-  return ele_list;
+  return element_list;
 }
 
 template <typename T>
-ValuePtr AbstractSequeue::ElementsBuildValue() const {
+ValuePtr AbstractSequence::ElementsBuildValue() const {
   std::vector<ValuePtr> element_value_list;
-  for (const auto &ele : elements_) {
-    MS_EXCEPTION_IF_NULL(ele);
-    ValuePtr element_value = ele->BuildValue();
+  for (const auto &element : elements_) {
+    MS_EXCEPTION_IF_NULL(element);
+    ValuePtr element_value = element->BuildValue();
     MS_EXCEPTION_IF_NULL(element_value);
     if (element_value->isa<AnyValue>()) {
       return kAnyValue;
@@ -348,11 +654,11 @@ ValuePtr AbstractSequeue::ElementsBuildValue() const {
   }
   return std::make_shared<T>(element_value_list);
 }
-template ValuePtr AbstractSequeue::ElementsBuildValue<ValueTuple>() const;
-template ValuePtr AbstractSequeue::ElementsBuildValue<ValueList>() const;
+template ValuePtr AbstractSequence::ElementsBuildValue<ValueTuple>() const;
+template ValuePtr AbstractSequence::ElementsBuildValue<ValueList>() const;
 
 template <typename T>
-AbstractBasePtr AbstractSequeue::ElementsJoin(const AbstractBasePtr &other) {
+AbstractBasePtr AbstractSequence::ElementsJoin(const AbstractBasePtr &other) {
   MS_EXCEPTION_IF_NULL(other);
   auto other_sequeue = dyn_cast<T>(other);
   if (other_sequeue == nullptr) {
@@ -371,10 +677,10 @@ AbstractBasePtr AbstractSequeue::ElementsJoin(const AbstractBasePtr &other) {
   }
   return std::make_shared<T>(joined_list);
 }
-template AbstractBasePtr AbstractSequeue::ElementsJoin<AbstractList>(const AbstractBasePtr &);
-template AbstractBasePtr AbstractSequeue::ElementsJoin<AbstractTuple>(const AbstractBasePtr &);
+template AbstractBasePtr AbstractSequence::ElementsJoin<AbstractList>(const AbstractBasePtr &);
+template AbstractBasePtr AbstractSequence::ElementsJoin<AbstractTuple>(const AbstractBasePtr &);
 
-std::size_t AbstractSequeue::hash() const {
+std::size_t AbstractSequence::hash() const {
   std::size_t hash_sum = hash_combine(tid(), std::hash<size_t>{}(elements_.size()));
   // Hashing all elements is costly, so only take at most 4 elements into account based on
   // some experiments.
@@ -385,51 +691,54 @@ std::size_t AbstractSequeue::hash() const {
   return hash_sum;
 }
 
-bool AbstractSequeue::operator==(const AbstractSequeue &other) const {
-  if (&other == this) {
+bool AbstractSequence::operator==(const AbstractSequence &other) const {
+  if (this == &other) {
     return true;
   }
-
   if (elements_.size() != other.elements_.size()) {
     return false;
   }
-  for (size_t i = 0; i < elements_.size(); i++) {
-    MS_EXCEPTION_IF_NULL(elements_[i]);
-    MS_EXCEPTION_IF_NULL(other.elements_[i]);
-    if (!(*(elements_[i]) == *(other.elements_[i]))) {
+  for (size_t i = 0; i < elements_.size(); ++i) {
+    if (!IsEqual(elements_[i], other.elements_[i])) {
       return false;
     }
   }
   return true;
 }
 
-bool AbstractTuple::operator==(const AbstractTuple &other) const { return AbstractSequeue::operator==(other); }
+bool AbstractTuple::operator==(const AbstractTuple &other) const { return AbstractSequence::operator==(other); }
 
 bool AbstractTuple::operator==(const AbstractBase &other) const {
-  if (&other == this) {
+  if (this == &other) {
     return true;
   }
-
-  if (other.isa<AbstractTuple>()) {
-    auto other_tuple = static_cast<const AbstractTuple *>(&other);
-    return *this == *other_tuple;
+  if (!other.isa<AbstractTuple>()) {
+    return false;
   }
-
-  return false;
+  return AbstractSequence::operator==(static_cast<const AbstractSequence &>(other));
 }
 
-bool AbstractList::operator==(const AbstractList &other) const { return AbstractSequeue::operator==(other); }
+bool AbstractTuple::ContainsAllBroadenTensors() const {
+  for (size_t i = 0; i < elements_.size(); ++i) {
+    if (!(elements_[i]->isa<abstract::AbstractUndetermined>() && elements_[i]->IsBroaden()) &&
+        !(elements_[i]->isa<abstract::AbstractTuple>() &&
+          elements_[i]->cast<abstract::AbstractTuplePtr>()->ContainsAllBroadenTensors())) {
+      return false;
+    }
+  }
+  return true;
+}
+
+bool AbstractList::operator==(const AbstractList &other) const { return AbstractSequence::operator==(other); }
 
 bool AbstractList::operator==(const AbstractBase &other) const {
-  if (&other == this) {
+  if (this == &other) {
     return true;
   }
-
-  if (other.isa<AbstractList>()) {
-    auto other_list = static_cast<const AbstractList *>(&other);
-    return *this == *other_list;
+  if (!other.isa<AbstractList>()) {
+    return false;
   }
-  return false;
+  return AbstractSequence::operator==(static_cast<const AbstractSequence &>(other));
 }
 
 TypePtr AbstractSlice::BuildType() const {
@@ -443,21 +752,20 @@ TypePtr AbstractSlice::BuildType() const {
 }
 
 bool AbstractSlice::operator==(const AbstractSlice &other) const {
-  if (&other == this) {
+  if (this == &other) {
     return true;
   }
-  return (*start_ == *other.start_ && *stop_ == *other.stop_ && *step_ == *other.step_);
+  return IsEqual(start_, other.start_) && IsEqual(stop_, other.stop_) && IsEqual(step_, other.step_);
 }
 
 bool AbstractSlice::operator==(const AbstractBase &other) const {
-  if (&other == this) {
+  if (this == &other) {
     return true;
   }
   if (!other.isa<AbstractSlice>()) {
     return false;
   }
-  auto other_slice = static_cast<const AbstractSlice *>(&other);
-  return *this == *other_slice;
+  return *this == static_cast<const AbstractSlice &>(other);
 }
 
 AbstractBasePtr AbstractSlice::Clone() const {
@@ -585,38 +893,37 @@ AbstractBasePtr AbstractTensor::Join(const AbstractBasePtr &other) {
 }
 
 bool AbstractTensor::equal_to(const AbstractTensor &other) const {
-  if (&other == this) {
+  if (this == &other) {
     return true;
   }
-
+  // Check value. for AbstractTensor, both value should be AnyValue.
   auto v1 = GetValueTrack();
   auto v2 = other.GetValueTrack();
-  if (v1 == nullptr || v2 == nullptr) {
-    MS_LOG(EXCEPTION) << "The value of AbstractTensor is nullptr";
+  if (v1 != v2 && (v1 == nullptr || !v1->isa<AnyValue>() || v2 == nullptr || !v2->isa<AnyValue>())) {
+    return false;
   }
-
-  bool is_value_equal = (v1 == v2);
-  if (v1->isa<AnyValue>() && v2->isa<AnyValue>()) {
-    is_value_equal = true;
+  // Check element type.
+  if (!IsEqual(element_, other.element_)) {
+    return false;
   }
-  MS_EXCEPTION_IF_NULL(element_);
-  MS_EXCEPTION_IF_NULL(other.element_);
-  return (*element_ == *other.element_) && (*shape() == *other.shape()) && is_value_equal;
+  // Check shape.
+  if (!IsEqual(shape(), other.shape())) {
+    return false;
+  }
+  // Check min and max values.
+  return IsEqual(get_min_value(), other.get_min_value()) && IsEqual(get_max_value(), other.get_max_value());
 }
 
 bool AbstractTensor::operator==(const AbstractTensor &other) const { return equal_to(other); }
 
 bool AbstractTensor::operator==(const AbstractBase &other) const {
-  if (&other == this) {
+  if (this == &other) {
     return true;
   }
-
-  if (other.tid() == tid()) {
-    auto other_tensor = static_cast<const AbstractTensor *>(&other);
-    return *this == *other_tensor;
-  } else {
+  if (tid() != other.tid()) {
     return false;
   }
+  return equal_to(static_cast<const AbstractTensor &>(other));
 }
 
 AbstractBasePtr AbstractTensor::Clone() const {
@@ -679,14 +986,10 @@ bool AbstractDictionary::operator==(const AbstractDictionary &other) const {
   if (key_values_.size() != other.key_values_.size()) {
     return false;
   }
-
-  for (size_t index = 0; index < key_values_.size(); index++) {
-    if (key_values_[index].first != other.key_values_[index].first) {
-      return false;
-    }
-    MS_EXCEPTION_IF_NULL(key_values_[index].second);
-    MS_EXCEPTION_IF_NULL(other.key_values_[index].second);
-    if (!(*key_values_[index].second == *other.key_values_[index].second)) {
+  for (size_t index = 0; index < key_values_.size(); ++index) {
+    auto &kv1 = key_values_[index];
+    auto &kv2 = other.key_values_[index];
+    if (kv1.first != kv2.first || !IsEqual(kv1.second, kv2.second)) {
       return false;
     }
   }
@@ -694,14 +997,13 @@ bool AbstractDictionary::operator==(const AbstractDictionary &other) const {
 }
 
 bool AbstractDictionary::operator==(const AbstractBase &other) const {
-  if (&other == this) {
+  if (this == &other) {
     return true;
   }
-  if (other.isa<AbstractDictionary>()) {
-    auto other_class = static_cast<const AbstractDictionary *>(&other);
-    return *this == *other_class;
+  if (!other.isa<AbstractDictionary>()) {
+    return false;
   }
-  return false;
+  return *this == static_cast<const AbstractDictionary &>(other);
 }
 
 AbstractBasePtr AbstractDictionary::Clone() const {
@@ -776,40 +1078,20 @@ bool AbstractClass::operator==(const AbstractClass &other) const {
   if (!(tag_ == other.tag_)) {
     return false;
   }
-  if (attributes_.size() != other.attributes_.size()) {
+  if (!common::IsAttrsEqual(attributes_, other.attributes_)) {
     return false;
   }
-  for (size_t i = 0; i < attributes_.size(); i++) {
-    MS_EXCEPTION_IF_NULL(attributes_[i].second);
-    MS_EXCEPTION_IF_NULL(other.attributes_[i].second);
-    if (!(*attributes_[i].second == *other.attributes_[i].second)) {
-      MS_LOG(DEBUG) << "attr " << attributes_[i].first << " not equal, arg1:" << attributes_[i].second->ToString()
-                    << " arg2:" << other.attributes_[i].second->ToString();
-      return false;
-    }
-  }
-  // method compare;
-  if (methods_.size() != other.methods_.size()) {
-    return false;
-  }
-  for (const auto &iter : methods_) {
-    auto iter_other = other.methods_.find(iter.first);
-    if (iter_other == other.methods_.end()) {
-      return false;
-    }
-    if (!(*iter.second == *iter_other->second)) {
-      return false;
-    }
-  }
-  return true;
+  return common::IsAttrsEqual(methods_, other.methods_);
 }
 
 bool AbstractClass::operator==(const AbstractBase &other) const {
-  if (other.isa<AbstractClass>()) {
-    auto other_class = static_cast<const AbstractClass *>(&other);
-    return *this == *other_class;
+  if (this == &other) {
+    return true;
   }
-  return false;
+  if (!other.isa<AbstractClass>()) {
+    return false;
+  }
+  return *this == static_cast<const AbstractClass &>(other);
 }
 
 AbstractBasePtr AbstractClass::GetAttribute(const std::string &name) {
@@ -893,7 +1175,7 @@ ValuePtr AbstractClass::RealBuildValue() const {
   auto type = BuildType();
   MS_EXCEPTION_IF_NULL(type);
   auto cls = type->cast<ClassPtr>();
-  std::unordered_map<std::string, ValuePtr> attributes_value_map;
+  mindspore::HashMap<std::string, ValuePtr> attributes_value_map;
   for (const auto &attr : attributes_) {
     MS_EXCEPTION_IF_NULL(attr.second);
     ValuePtr value = attr.second->BuildValue();
@@ -924,18 +1206,16 @@ AbstractBasePtr AbstractJTagged::Join(const AbstractBasePtr &other) {
   return std::make_shared<AbstractJTagged>(joined_elem);
 }
 
-bool AbstractJTagged::operator==(const AbstractJTagged &other) const {
-  MS_EXCEPTION_IF_NULL(element_);
-  MS_EXCEPTION_IF_NULL(other.element_);
-  return (*element_ == *other.element_);
-}
+bool AbstractJTagged::operator==(const AbstractJTagged &other) const { return IsEqual(element_, other.element_); }
 
 bool AbstractJTagged::operator==(const AbstractBase &other) const {
-  if (other.isa<AbstractJTagged>()) {
-    auto other_jtagged = static_cast<const AbstractJTagged *>(&other);
-    return *this == *other_jtagged;
+  if (this == &other) {
+    return true;
   }
-  return false;
+  if (!other.isa<AbstractJTagged>()) {
+    return false;
+  }
+  return *this == static_cast<const AbstractJTagged &>(other);
 }
 
 std::string AbstractJTagged::ToString() const {
@@ -962,15 +1242,20 @@ TypePtr AbstractRef::BuildType() const {
 }
 
 bool AbstractRef::operator==(const AbstractRef &other) const {
-  return AbstractTensor::equal_to(other) && (*ref_key_ == *other.ref_key_);
+  if (this == &other) {
+    return true;
+  }
+  return IsEqual(ref_key_, other.ref_key_) && AbstractTensor::equal_to(other);
 }
 
 bool AbstractRef::operator==(const AbstractBase &other) const {
-  if (other.isa<AbstractRef>()) {
-    auto other_conf = static_cast<const AbstractRef *>(&other);
-    return *this == *other_conf;
+  if (this == &other) {
+    return true;
   }
-  return false;
+  if (!other.isa<AbstractRef>()) {
+    return false;
+  }
+  return *this == static_cast<const AbstractRef &>(other);
 }
 
 AbstractBasePtr AbstractRefKey::Join(const AbstractBasePtr &other) {
@@ -1032,11 +1317,10 @@ AbstractBasePtr AbstractRef::PartialBroaden() const { return Clone(); }
 bool AbstractNone::operator==(const AbstractNone &) const { return true; }
 
 bool AbstractNone::operator==(const AbstractBase &other) const {
-  if (other.isa<AbstractNone>()) {
-    auto other_none = static_cast<const AbstractNone *>(&other);
-    return *this == *other_none;
+  if (this == &other) {
+    return true;
   }
-  return false;
+  return other.isa<AbstractNone>();
 }
 
 std::string AbstractNone::ToString() const {
@@ -1048,31 +1332,28 @@ std::string AbstractNone::ToString() const {
 ValuePtr AbstractNone::RealBuildValue() const { return kNone; }
 
 bool AbstractRefKey::operator==(const AbstractRefKey &other) const {
-  ValuePtr value_self = GetValueTrack();
-  ValuePtr value_other = other.GetValueTrack();
-  if (value_self != nullptr && value_other != nullptr) {
-    if (value_self->isa<AnyValue>() && value_other->isa<AnyValue>()) {
-      return true;
-    }
-    if (!value_self->isa<RefKey>() || !value_other->isa<RefKey>()) {
-      return false;
-    }
-    RefKeyPtr type_self = value_self->cast<RefKeyPtr>();
-    RefKeyPtr type_other = value_other->cast<RefKeyPtr>();
-    return *type_self == *type_other;
-  } else if (value_self != nullptr || value_other != nullptr) {
+  ValuePtr v1 = GetValueTrack();
+  ValuePtr v2 = other.GetValueTrack();
+  if (v1 == v2) {
+    return true;
+  }
+  if (v1 == nullptr || v2 == nullptr) {
     return false;
   }
-  return true;
+  if (v1->isa<AnyValue>() && v2->isa<AnyValue>()) {
+    return true;
+  }
+  return IsEqual(dyn_cast<RefKey>(v1), dyn_cast<RefKey>(v2));
 }
 
 bool AbstractRefKey::operator==(const AbstractBase &other) const {
-  if (other.isa<AbstractRefKey>()) {
-    auto other_confkey = static_cast<const AbstractRefKey *>(&other);
-    return *this == *other_confkey;
-  } else {
+  if (this == &other) {
+    return true;
+  }
+  if (!other.isa<AbstractRefKey>()) {
     return false;
   }
+  return *this == static_cast<const AbstractRefKey &>(other);
 }
 
 std::string AbstractRefKey::ToString() const {
@@ -1088,15 +1369,10 @@ std::string AbstractRefKey::ToString() const {
 bool AbstractNull::operator==(const AbstractNull &) const { return true; }
 
 bool AbstractNull::operator==(const AbstractBase &other) const {
-  if (&other == this) {
+  if (this == &other) {
     return true;
   }
-  if (other.isa<AbstractNull>()) {
-    auto other_none = static_cast<const AbstractNull *>(&other);
-    return *this == *other_none;
-  } else {
-    return false;
-  }
+  return other.isa<AbstractNull>();
 }
 
 std::string AbstractNull::ToString() const {
@@ -1108,15 +1384,10 @@ std::string AbstractNull::ToString() const {
 bool AbstractTimeOut::operator==(const AbstractTimeOut &) const { return true; }
 
 bool AbstractTimeOut::operator==(const AbstractBase &other) const {
-  if (&other == this) {
+  if (this == &other) {
     return true;
   }
-  if (other.isa<AbstractTimeOut>()) {
-    auto other_none = static_cast<const AbstractTimeOut *>(&other);
-    return *this == *other_none;
-  } else {
-    return false;
-  }
+  return other.isa<AbstractTimeOut>();
 }
 
 std::string AbstractTimeOut::ToString() const {
@@ -1129,15 +1400,10 @@ std::string AbstractTimeOut::ToString() const {
 bool AbstractEllipsis::operator==(const AbstractEllipsis &) const { return true; }
 
 bool AbstractEllipsis::operator==(const AbstractBase &other) const {
-  if (&other == this) {
+  if (this == &other) {
     return true;
   }
-  if (other.isa<AbstractEllipsis>()) {
-    auto other_none = static_cast<const AbstractEllipsis *>(&other);
-    return *this == *other_none;
-  } else {
-    return false;
-  }
+  return other.isa<AbstractEllipsis>();
 }
 
 std::string AbstractEllipsis::ToString() const {
@@ -1178,24 +1444,20 @@ std::string AbstractKeywordArg::ToString() const {
 }
 
 bool AbstractKeywordArg::operator==(const AbstractBase &other) const {
-  if (&other == this) {
+  if (this == &other) {
     return true;
   }
-
-  if (other.isa<AbstractKeywordArg>()) {
-    auto other_tuple = static_cast<const AbstractKeywordArg *>(&other);
-    return *this == *other_tuple;
+  if (!other.isa<AbstractKeywordArg>()) {
+    return false;
   }
-  return false;
+  return *this == static_cast<const AbstractKeywordArg &>(other);
 }
 
 bool AbstractKeywordArg::operator==(const AbstractKeywordArg &other) const {
-  if (&other == this) {
+  if (this == &other) {
     return true;
   }
-  MS_EXCEPTION_IF_NULL(arg_value_);
-  MS_EXCEPTION_IF_NULL(other.arg_value_);
-  return other.arg_name_ == arg_name_ && *other.arg_value_ == *arg_value_;
+  return other.arg_name_ == arg_name_ && IsEqual(other.arg_value_, arg_value_);
 }
 
 ValuePtr AbstractKeywordArg::RealBuildValue() const {
@@ -1209,41 +1471,34 @@ ValuePtr AbstractKeywordArg::RealBuildValue() const {
 }
 
 std::size_t AbstractBasePtrListHash(const AbstractBasePtrList &args_spec_list) {
+  // Hashing all elements is costly, we only calculate hash from
+  // the first few elements base on some experiments.
+  constexpr size_t kMaxElementsNum = 4;
+  const size_t n_args = args_spec_list.size();
+  const size_t num = std::min(n_args, kMaxElementsNum);
   std::size_t hash_value = 0;
-  // Hashing all elements is costly, so only take at most 4 elements into account based on
-  // some experiments.
-  constexpr auto kMaxElementsNum = 4;
-  for (size_t i = 0; (i < args_spec_list.size()) && (i < kMaxElementsNum); i++) {
-    MS_EXCEPTION_IF_NULL(args_spec_list[i]);
-    hash_value = hash_combine(hash_value, args_spec_list[i]->hash());
+  for (size_t i = 0; i < num; ++i) {
+    const auto &arg = args_spec_list[i];
+    MS_EXCEPTION_IF_NULL(arg);
+    hash_value = hash_combine(hash_value, arg->hash());
+  }
+  if (n_args > kMaxElementsNum) {
+    hash_value = hash_combine(hash_value, n_args);
   }
   return hash_value;
 }
 
 bool AbstractBasePtrListDeepEqual(const AbstractBasePtrList &lhs, const AbstractBasePtrList &rhs) {
-  if (lhs.size() != rhs.size()) {
+  const std::size_t size = lhs.size();
+  if (size != rhs.size()) {
     return false;
   }
-  std::size_t size = lhs.size();
-  for (std::size_t i = 0; i < size; i++) {
-    MS_EXCEPTION_IF_NULL(lhs[i]);
-    MS_EXCEPTION_IF_NULL(rhs[i]);
-    if (lhs[i] == rhs[i]) {
-      continue;
-    }
-    if (!(*lhs[i] == *rhs[i])) {
+  for (std::size_t i = 0; i < size; ++i) {
+    if (!IsEqual(lhs[i], rhs[i])) {
       return false;
     }
   }
   return true;
-}
-
-std::size_t AbstractBasePtrListHasher::operator()(const AbstractBasePtrList &args_spec_list) const {
-  return AbstractBasePtrListHash(args_spec_list);
-}
-
-bool AbstractBasePtrListEqual::operator()(const AbstractBasePtrList &lhs, const AbstractBasePtrList &rhs) const {
-  return AbstractBasePtrListDeepEqual(lhs, rhs);
 }
 
 // RowTensor
@@ -1338,16 +1593,16 @@ std::string AbstractRowTensor::ToString() const {
   return buffer.str();
 }
 
-// SparseTensor
-TypePtr AbstractSparseTensor::BuildType() const {
+// COOTensor
+TypePtr AbstractCOOTensor::BuildType() const {
   MS_EXCEPTION_IF_NULL(element());
   TypePtr element_type = element()->BuildType();
-  return std::make_shared<SparseTensorType>(element_type);
+  return std::make_shared<COOTensorType>(element_type);
 }
 
-AbstractBasePtr AbstractSparseTensor::Clone() const {
+AbstractBasePtr AbstractCOOTensor::Clone() const {
   MS_EXCEPTION_IF_NULL(element());
-  auto clone = std::make_shared<AbstractSparseTensor>(element()->Clone());
+  auto clone = std::make_shared<AbstractCOOTensor>(element()->Clone());
   ShapePtr shp = shape();
   MS_EXCEPTION_IF_NULL(shp);
   clone->set_shape(shp->Clone());
@@ -1367,9 +1622,9 @@ AbstractBasePtr AbstractSparseTensor::Clone() const {
   return clone;
 }
 
-AbstractBasePtr AbstractSparseTensor::Broaden() const {
+AbstractBasePtr AbstractCOOTensor::Broaden() const {
   MS_EXCEPTION_IF_NULL(element());
-  auto broaden = std::make_shared<AbstractSparseTensor>(element()->Broaden());
+  auto broaden = std::make_shared<AbstractCOOTensor>(element()->Broaden());
   auto shp = shape();
   MS_EXCEPTION_IF_NULL(shp);
   MS_EXCEPTION_IF_NULL(indices_);
@@ -1389,9 +1644,9 @@ AbstractBasePtr AbstractSparseTensor::Broaden() const {
   return broaden;
 }
 
-AbstractBasePtr AbstractSparseTensor::BroadenWithShape() const {
+AbstractBasePtr AbstractCOOTensor::BroadenWithShape() const {
   MS_EXCEPTION_IF_NULL(element());
-  auto broaden = std::make_shared<AbstractSparseTensor>(element()->Broaden());
+  auto broaden = std::make_shared<AbstractCOOTensor>(element()->Broaden());
   auto this_shape = shape();
   MS_EXCEPTION_IF_NULL(this_shape);
   auto shp = this_shape->Clone();
@@ -1414,7 +1669,7 @@ AbstractBasePtr AbstractSparseTensor::BroadenWithShape() const {
   return broaden;
 }
 
-std::string AbstractSparseTensor::ToString() const {
+std::string AbstractCOOTensor::ToString() const {
   std::ostringstream buffer;
   BaseShapePtr shape_track = GetShapeTrack();
   MS_EXCEPTION_IF_NULL(shape_track);
@@ -1429,6 +1684,113 @@ std::string AbstractSparseTensor::ToString() const {
          << ", value_ptr: " << value_track << ", value: " << value_track->ToString() << ")"
          << ", indices: " << indices_->ToString() << ", values" << values_->ToString()
          << ", dense_shape: " << dense_shape_->ToString();
+  return buffer.str();
+}
+
+// CSRTensor
+TypePtr AbstractCSRTensor::BuildType() const {
+  MS_EXCEPTION_IF_NULL(element());
+  TypePtr element_type = element()->BuildType();
+  return std::make_shared<CSRTensorType>(element_type);
+}
+
+AbstractBasePtr AbstractCSRTensor::Clone() const {
+  MS_EXCEPTION_IF_NULL(element());
+  auto clone = std::make_shared<AbstractCSRTensor>(element()->Clone());
+  ShapePtr shp = shape();
+  MS_EXCEPTION_IF_NULL(shp);
+  MS_EXCEPTION_IF_NULL(indptr_);
+  MS_EXCEPTION_IF_NULL(indices_);
+  MS_EXCEPTION_IF_NULL(values_);
+  MS_EXCEPTION_IF_NULL(dense_shape_);
+  auto indptr_clone = indptr_->Clone();
+  auto indices_clone = indices_->Clone();
+  auto value_clone = values_->Clone();
+  auto dense_clone = dense_shape_->Clone();
+  MS_EXCEPTION_IF_NULL(indptr_clone);
+  MS_EXCEPTION_IF_NULL(indices_clone);
+  MS_EXCEPTION_IF_NULL(value_clone);
+  MS_EXCEPTION_IF_NULL(dense_clone);
+  clone->set_shape(shp->Clone());
+  clone->set_value(GetValueTrack());
+  clone->set_indptr(indptr_clone->cast<AbstractTensorPtr>());
+  clone->set_indices(indices_clone->cast<AbstractTensorPtr>());
+  clone->set_values(value_clone->cast<AbstractTensorPtr>());
+  clone->set_dense_shape(dense_clone->cast<AbstractTuplePtr>());
+  return clone;
+}
+
+AbstractBasePtr AbstractCSRTensor::Broaden() const {
+  MS_EXCEPTION_IF_NULL(element());
+  auto broaden = std::make_shared<AbstractCSRTensor>(element()->Broaden());
+  auto shp = shape();
+  MS_EXCEPTION_IF_NULL(shp);
+  MS_EXCEPTION_IF_NULL(indptr_);
+  MS_EXCEPTION_IF_NULL(indices_);
+  MS_EXCEPTION_IF_NULL(values_);
+  MS_EXCEPTION_IF_NULL(dense_shape_);
+  auto indptr_clone = indptr_->Clone();
+  auto indices_clone = indices_->Clone();
+  auto value_clone = values_->Clone();
+  auto dense_clone = dense_shape_->Clone();
+  MS_EXCEPTION_IF_NULL(indptr_clone);
+  MS_EXCEPTION_IF_NULL(indices_clone);
+  MS_EXCEPTION_IF_NULL(value_clone);
+  MS_EXCEPTION_IF_NULL(dense_clone);
+  broaden->set_shape(shp->Clone());
+  broaden->set_value(kAnyValue);
+  broaden->set_indptr(indptr_clone->cast<AbstractTensorPtr>());
+  broaden->set_indices(indices_clone->cast<AbstractTensorPtr>());
+  broaden->set_values(value_clone->cast<AbstractTensorPtr>());
+  broaden->set_dense_shape(dense_clone->cast<AbstractTuplePtr>());
+  return broaden;
+}
+
+AbstractBasePtr AbstractCSRTensor::BroadenWithShape() const {
+  MS_EXCEPTION_IF_NULL(element());
+  auto broaden = std::make_shared<AbstractCSRTensor>(element()->Broaden());
+  auto this_shape = shape();
+  MS_EXCEPTION_IF_NULL(this_shape);
+  auto shp = this_shape->Clone();
+  MS_EXCEPTION_IF_NULL(shp);
+  shp->Broaden();
+  broaden->set_shape(shp);
+  broaden->set_value(kAnyValue);
+  MS_EXCEPTION_IF_NULL(indptr_);
+  MS_EXCEPTION_IF_NULL(indices_);
+  MS_EXCEPTION_IF_NULL(values_);
+  MS_EXCEPTION_IF_NULL(dense_shape_);
+  auto indptr_clone = indptr_->Clone();
+  auto indices_clone = indices_->Clone();
+  auto value_clone = values_->Clone();
+  auto dense_clone = dense_shape_->Clone();
+  MS_EXCEPTION_IF_NULL(indptr_clone);
+  MS_EXCEPTION_IF_NULL(indices_clone);
+  MS_EXCEPTION_IF_NULL(value_clone);
+  MS_EXCEPTION_IF_NULL(dense_clone);
+  broaden->set_indptr(indptr_clone->cast<AbstractTensorPtr>());
+  broaden->set_indices(indices_clone->cast<AbstractTensorPtr>());
+  broaden->set_values(value_clone->cast<AbstractTensorPtr>());
+  broaden->set_dense_shape(dense_clone->cast<AbstractTuplePtr>());
+  return broaden;
+}
+
+std::string AbstractCSRTensor::ToString() const {
+  std::ostringstream buffer;
+  BaseShapePtr shape_track = GetShapeTrack();
+  MS_EXCEPTION_IF_NULL(shape_track);
+  MS_EXCEPTION_IF_NULL(element());
+  auto value_track = GetValueTrack();
+  MS_EXCEPTION_IF_NULL(value_track);
+  MS_EXCEPTION_IF_NULL(indptr_);
+  MS_EXCEPTION_IF_NULL(indices_);
+  MS_EXCEPTION_IF_NULL(values_);
+  MS_EXCEPTION_IF_NULL(dense_shape_);
+  buffer << type_name() << "("
+         << "shape: " << shape_track->ToString() << ", element: " << element()->ToString()
+         << ", value_ptr: " << value_track << ", value: " << value_track->ToString() << ")"
+         << ", indptr: " << indptr_->ToString() << ", indices: " << indices_->ToString() << ", values"
+         << values_->ToString() << ", dense_shape: " << dense_shape_->ToString();
   return buffer.str();
 }
 
@@ -1447,7 +1809,7 @@ AbstractBasePtr AbstractUMonad::Join(const AbstractBasePtr &other) {
 bool AbstractUMonad::operator==(const AbstractUMonad &) const { return true; }
 
 bool AbstractUMonad::operator==(const AbstractBase &other) const {
-  if (&other == this) {
+  if (this == &other) {
     return true;
   }
   return other.isa<AbstractUMonad>();
@@ -1468,7 +1830,7 @@ AbstractBasePtr AbstractIOMonad::Join(const AbstractBasePtr &other) {
 bool AbstractIOMonad::operator==(const AbstractIOMonad &) const { return true; }
 
 bool AbstractIOMonad::operator==(const AbstractBase &other) const {
-  if (&other == this) {
+  if (this == &other) {
     return true;
   }
   return other.isa<AbstractIOMonad>();

@@ -18,6 +18,7 @@
 #define MINDSPORE_LITE_SRC_LITE_MODEL_H_
 
 #include <string>
+#include <utility>
 #include <vector>
 #include "include/errorcode.h"
 #include "include/model.h"
@@ -27,6 +28,8 @@
 #include "src/common/log_adapter.h"
 #include "src/common/version_manager.h"
 #include "src/schema_tensor_wrapper.h"
+#include "nnacl/op_base.h"
+#include "src/common/prim_util.h"
 #ifdef ENABLE_V0
 #include "schema/model_v0_generated.h"
 #endif
@@ -38,7 +41,9 @@ namespace mindspore {
 namespace lite {
 class LiteModel : public Model {
  public:
-  int ConstructModel();
+  explicit LiteModel(std::string model_path = "") : model_path_(std::move(model_path)) {}
+
+  int ConstructModel(const char *model_buf, size_t size, bool take_buf);
 
   bool ModelVerify() const;
 
@@ -56,6 +61,8 @@ class LiteModel : public Model {
 
   SchemaTensorWrapper *GetSchemaTensor(const size_t &tensor_index) const;
 
+  static int VersionVerify(flatbuffers::Verifier *verify);
+
  private:
 #ifdef ENABLE_V0
   int ConvertAttrs(Model::Node *node, std::vector<schema::Tensor *> *dst_tensor);
@@ -65,23 +72,66 @@ class LiteModel : public Model {
 
   bool PrepareInnerTensors();
 
+  bool CheckQuantAllInit(const flatbuffers::Vector<flatbuffers::Offset<mindspore::schema::QuantParam>> *quant_params);
+
   template <typename T = schema::MetaGraph, typename U = schema::CNode>
-  bool ConvertNodes(const T &meta_graph) {
-    if (meta_graph.nodes() == nullptr) {
-      MS_LOG(ERROR) << "meta_graph is invalid, please check your model file.";
+  int SetQuantType(const T &meta_graph, const U *c_node, Node *node) {
+    node->quant_type_ = c_node->quantType();
+    if (node->quant_type_ < schema::QuantType_MIN || node->quant_type_ > schema::QuantType_MAX) {
+      MS_LOG(ERROR) << "node->quant_type_:" << node->quant_type_ << " is invalid.";
+      delete node;
+      return RET_ERROR;
+    }
+    if (schema_version_ == SCHEMA_VERSION::SCHEMA_CUR) {
+      SetNodeDeviceType(node, *c_node);
+    }
+#ifdef ENABLE_V0
+    if (schema_version_ == SCHEMA_VERSION::SCHEMA_V0) {
+      SetNodeDeviceType(node, *c_node);
+    }
+#endif
+    bool old_version_weight_quant =
+      ((meta_graph.version() == nullptr || meta_graph.version()->str() < "1.3.0") &&
+       node->quant_type_ == schema::QuantType_QUANT_NONE && CheckNeedWeightQuant(meta_graph, c_node->inputIndex()));
+    if (node->quant_type_ == schema::QuantType_PostTraining || node->quant_type_ == schema::QuantType_AwareTraining) {
+      node->quant_type_ = schema::QuantType_QUANT_ALL;
+    } else if (node->quant_type_ == schema::QuantType_WeightQuant || old_version_weight_quant) {
+      node->quant_type_ = schema::QuantType_QUANT_WEIGHT;
+    }
+    return RET_OK;
+  }
+
+  template <typename T>
+  bool CheckNeedWeightQuant(const T &meta_graph, const flatbuffers::Vector<uint32_t> *in_tensor_index) {
+    const size_t min_quant_size = 2;
+    if (in_tensor_index->size() < min_quant_size) {
       return false;
     }
+    bool global_init_flag = false;
+    for (size_t i = 0; i < in_tensor_index->size(); i++) {
+      auto index = size_t(in_tensor_index->template GetAs<uint32_t>(i));
+      auto tensor = meta_graph.allTensors()->template GetAs<schema::Tensor>(index);
+      bool cur_tensor_init_flag = CheckQuantAllInit(tensor->quantParams());
+      global_init_flag = global_init_flag || cur_tensor_init_flag;
+      if (tensor->data() == nullptr && cur_tensor_init_flag) {
+        MS_LOG(DEBUG) << tensor->name()->c_str()
+                      << " is a non-const tensor, but there are quantization parameters, which may belong to full "
+                         "quantization.";
+        return false;
+      }
+    }
+    return global_init_flag;
+  }
+
+  template <typename T = schema::MetaGraph, typename U = schema::CNode>
+  bool ConvertNodes(const T &meta_graph) {
+    MS_CHECK_TRUE_MSG(meta_graph.nodes() != nullptr, false, "meta_graph is invalid, please check your model file.");
     for (size_t i = 0; i < meta_graph.nodes()->size(); ++i) {
       auto *node = new (std::nothrow) Model::Node();
-      if (node == nullptr) {
-        MS_LOG(ERROR) << "new node fail!";
-        return false;
-      }
+      MS_CHECK_TRUE_MSG(node != nullptr, false, "new node fail!");
       auto c_node = meta_graph.nodes()->template GetAs<U>(i);
-      if (c_node == nullptr) {
-        MS_LOG(ERROR) << "get as cnode fail!";
-        return false;
-      }
+      MS_CHECK_TRUE_MSG(c_node != nullptr, false, "get as cnode fail!");
+      node->node_type_ = GetPrimitiveType(c_node->primitive(), schema_version_);
 #ifdef ENABLE_MODEL_OBF
       auto src_prim = reinterpret_cast<const schema::Primitive *>(c_node->primitive());
       auto src_prim_type = src_prim->value_type();
@@ -106,19 +156,9 @@ class LiteModel : public Model {
 #else
       node->primitive_ = c_node->primitive();
 #endif
-      node->quant_type_ = c_node->quantType();
-      if (schema_version_ == SCHEMA_VERSION::SCHEMA_CUR) {
-        SetNodeDeviceType(node, *c_node);
-      }
-#ifdef ENABLE_V0
-      if (schema_version_ == SCHEMA_VERSION::SCHEMA_V0) {
-        SetNodeDeviceType(node, *c_node);
-      }
-#endif
-      if (node->quant_type_ == schema::QuantType_PostTraining || node->quant_type_ == schema::QuantType_AwareTraining) {
-        node->quant_type_ = schema::QuantType_QUANT_ALL;
-      } else if (node->quant_type_ == schema::QuantType_WeightQuant) {
-        node->quant_type_ = schema::QuantType_QUANT_WEIGHT;
+      auto status = SetQuantType(meta_graph, c_node, node);
+      if (status == RET_ERROR) {
+        return false;
       }
       if (c_node->name() == nullptr) {
         node->name_ = "";
@@ -262,17 +302,15 @@ class LiteModel : public Model {
   void SetNodeDeviceType(Node *node, const schema::v0::CNode &c_node) { node->device_type_ = -1; }
 #endif
 
-  int VersionVerify(flatbuffers::Verifier *verify) const;
-
-  const void *GetMetaGraphByVerison() const;
-
-  int GenerateModelByVersion(const void *meta_graph);
+  int GenerateModelByVersion();
 
   int ConvertSubGraph(const schema::SubGraph &sub_graph);
 
   int NodeVerify() const;
 
   int SubGraphVerify() const;
+
+  int SubGraphInOutVerify(const Model::SubGraph *graph) const;
 
  public:
   size_t buf_size_ = 0;
@@ -284,9 +322,12 @@ class LiteModel : public Model {
   int schema_version_ = SCHEMA_VERSION::SCHEMA_CUR;
   // tensor_index --- external_data
   std::vector<SchemaTensorWrapper *> inner_all_tensors_;
+  const std::string model_path_;
 };
 
 Model *ImportFromBuffer(const char *model_buf, size_t size, bool take_buf);
+LiteModel *LiteImportFromPath(const char *model_path);
+Model *ImportFromPath(const char *model_path);
 }  // namespace lite
 }  // namespace mindspore
 

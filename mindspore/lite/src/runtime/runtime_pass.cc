@@ -33,7 +33,7 @@ void Nc4hw4PassReplace(std::vector<kernel::LiteKernel *> *kernels, std::vector<T
   {
     /* transpose_kernel */
     Tensor *transpose_param_tensor = transpose_kernel->in_tensors().at(1);
-    VectorSetNull(tensors, transpose_param_tensor);
+    (void)VectorSetNull(tensors, transpose_param_tensor);
     delete transpose_param_tensor;
     transpose_param_tensor = nullptr;
 
@@ -41,14 +41,14 @@ void Nc4hw4PassReplace(std::vector<kernel::LiteKernel *> *kernels, std::vector<T
     conv_out_tensor->set_format(NC4HW4);
     Tensor *c4_input_tensor = c4_kernel->in_tensors().front();
     c4_kernel->set_in_tensor(conv_out_tensor, 0);
-    VectorSetNull(tensors, c4_input_tensor);
+    (void)VectorSetNull(tensors, c4_input_tensor);
     delete c4_input_tensor;
     c4_input_tensor = nullptr;
   }
   {
     /* transpose2_kernel */
     Tensor *transpose_param_tensor = transpose2_kernel->in_tensors().at(1);
-    VectorSetNull(tensors, transpose_param_tensor);
+    (void)VectorSetNull(tensors, transpose_param_tensor);
     delete transpose_param_tensor;
     transpose_param_tensor = nullptr;
 
@@ -61,13 +61,13 @@ void Nc4hw4PassReplace(std::vector<kernel::LiteKernel *> *kernels, std::vector<T
       end->set_in_tensor(nwhc_tensor, 0);
     }
     Tensor *trans_out = transpose2_kernel->out_tensors().front();
-    VectorSetNull(tensors, trans_out);
+    (void)VectorSetNull(tensors, trans_out);
     delete trans_out;
     trans_out = nullptr;
   }
 
   /* kernel */
-  VectorErase(kernels, transpose_kernel);
+  (void)VectorErase(kernels, transpose_kernel);
   delete transpose_kernel;
   transpose_kernel = nullptr;
   conv_kernel->set_out_kernels({c4_kernel});
@@ -77,7 +77,7 @@ void Nc4hw4PassReplace(std::vector<kernel::LiteKernel *> *kernels, std::vector<T
   for (auto end : end_kernels) {
     end->set_in_kernels({c4_kernel});
   }
-  VectorErase(kernels, transpose2_kernel);
+  (void)VectorErase(kernels, transpose2_kernel);
   delete transpose2_kernel;
   transpose2_kernel = nullptr;
 
@@ -227,7 +227,61 @@ void ConvNormC4PassAct(std::vector<kernel::LiteKernel *> *kernels) {
   return;
 }
 
-void RuntimePass(std::vector<kernel::LiteKernel *> *subgraphs, std::vector<Tensor *> *tensors) {
+STATUS DeleteRedundantTrans(std::vector<kernel::LiteKernel *> *kernels) {
+  for (auto *pre_kernel : *kernels) {
+    if (pre_kernel->subgraph_type() != kernel::kNotSubGraph) {
+      auto sub_graph = reinterpret_cast<kernel::SubGraphKernel *>(pre_kernel);
+      auto &partial = sub_graph->nodes();
+      if (DeleteRedundantTrans(&partial) != RET_OK) {
+        MS_LOG(ERROR) << "DeleteRedundantTrans failed in subgraph.";
+        return RET_ERROR;
+      }
+    }
+    if (pre_kernel->type() != schema::PrimitiveType_Transpose) {
+      continue;
+    }
+    if (pre_kernel->in_tensors().size() < 1 || pre_kernel->out_tensors().size() < 1) {
+      MS_LOG(ERROR) << "kernel input or output is empty.";
+      return RET_ERROR;
+    }
+    auto pre_kernel_in_tensor_shape = pre_kernel->in_tensors().at(0)->shape();
+    auto pre_kernel_out_tensor_shape = pre_kernel->out_tensors().at(0)->shape();
+    for (size_t i = 0; i < pre_kernel_out_tensor_shape.size(); i++) {
+      if (pre_kernel_out_tensor_shape[i] == -1) {
+        MS_LOG(DEBUG) << " input need do resize.";
+        return RET_OK;
+      }
+      if (pre_kernel_out_tensor_shape[i] != pre_kernel_in_tensor_shape[i] && pre_kernel_out_tensor_shape[i] != 1) {
+        MS_LOG(DEBUG) << "transpose do not delete.";
+        return RET_OK;
+      }
+    }
+    auto post_kernel_size = pre_kernel->out_kernels().size();
+    if (post_kernel_size != 1) {
+      continue;
+    }
+    auto post_kernel = pre_kernel->out_kernels().front();
+    if (post_kernel->type() != schema::PrimitiveType_Reshape) {
+      continue;
+    }
+    if (pre_kernel->in_kernels().size() != 1) {
+      continue;
+    }
+    auto pre_in_kernel = pre_kernel->in_kernels().front();
+    pre_in_kernel->set_out_kernels({post_kernel});
+    std::vector<kernel::LiteKernel *> post_in_kernels = {pre_in_kernel};
+    if (post_kernel->in_kernels().size() == kInputSize1) {
+      post_in_kernels.push_back(post_kernel->in_kernels()[1]);
+    }
+    post_kernel->set_in_kernels(post_in_kernels);
+    post_kernel->set_in_tensor(pre_kernel->in_tensors()[0], 0);
+    kernels->erase(find(kernels->begin(), kernels->end(), pre_kernel));
+    delete pre_kernel;
+  }
+  return RET_OK;
+}
+
+STATUS RuntimePass(std::vector<kernel::LiteKernel *> *subgraphs, std::vector<Tensor *> *tensors) {
   for (auto subgraph : *subgraphs) {
     auto sub = reinterpret_cast<kernel::SubGraphKernel *>(subgraph);
     if (RuntimePassValid(sub) == false) {
@@ -238,6 +292,28 @@ void RuntimePass(std::vector<kernel::LiteKernel *> *subgraphs, std::vector<Tenso
     auto &kernels = sub->nodes();
     Nc4hw4PassAct(&kernels, tensors, i);
     ConvNormC4PassAct(&kernels);
+    auto status = DeleteRedundantTrans(&kernels);
+    if (status != RET_OK) {
+      MS_LOG(ERROR) << "DeleteRedundantTrans failed.";
+      return RET_ERROR;
+    }
   }
+  return RET_OK;
+}
+
+STATUS GraphOptimizePass(std::vector<kernel::LiteKernel *> *sub_graphs) {
+  for (auto subgraph : *sub_graphs) {
+    auto sub_graph = reinterpret_cast<kernel::SubGraphKernel *>(subgraph);
+    if (RuntimePassValid(sub_graph) == false) {
+      continue;
+    }
+    auto &kernels = sub_graph->nodes();
+    auto status = DeleteRedundantTrans(&kernels);
+    if (status != RET_OK) {
+      MS_LOG(ERROR) << "DeleteRedundantTrans failed.";
+      return RET_ERROR;
+    }
+  }
+  return RET_OK;
 }
 }  // namespace mindspore::lite

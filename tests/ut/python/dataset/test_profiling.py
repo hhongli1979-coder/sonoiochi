@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2020-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -18,154 +18,157 @@ Testing profiling support in DE
 import json
 import os
 import numpy as np
+import pytest
 import mindspore.common.dtype as mstype
 import mindspore.dataset as ds
 import mindspore.dataset.transforms.c_transforms as C
 import mindspore.dataset.vision.c_transforms as vision
+import mindspore._c_dataengine as cde
 
 FILES = ["../data/dataset/testTFTestAllTypes/test.data"]
 DATASET_ROOT = "../data/dataset/testTFTestAllTypes/"
 SCHEMA_FILE = "../data/dataset/testTFTestAllTypes/datasetSchema.json"
 
-PIPELINE_FILE = "./pipeline_profiling"
-CPU_UTIL_FILE = "./minddata_cpu_utilization"
-DATASET_ITERATOR_FILE = "./dataset_iterator_profiling"
 
-# add file name to rank id mapping to avoid file writing crash
-file_name_map_rank_id = {"test_profiling_simple_pipeline": "0",
-                         "test_profiling_complex_pipeline": "1",
-                         "test_profiling_inline_ops_pipeline1": "2",
-                         "test_profiling_inline_ops_pipeline2": "3",
-                         "test_profiling_sampling_interval": "4",
-                         "test_profiling_basic_pipeline": "5",
-                         "test_profiling_cifar10_pipeline": "6",
-                         "test_profiling_seq_pipelines_epochctrl3": "7",
-                         "test_profiling_seq_pipelines_epochctrl2": "8",
-                         "test_profiling_seq_pipelines_repeat": "9"}
-
-
-def set_profiling_env_var(index='0'):
+@pytest.mark.forked
+class TestMinddataProfilingManager:
     """
-    Set the MindData Profiling environment variables
+    Test MinddataProfilingManager
+    Note: Use pytest fixture tmp_path to create files within this temporary directory,
+    which is automatically created for each test and deleted at the end of the test.
     """
-    os.environ['PROFILING_MODE'] = 'true'
-    os.environ['MINDDATA_PROFILING_DIR'] = '.'
-    os.environ['DEVICE_ID'] = index
-    os.environ['RANK_ID'] = index
 
+    def setup_class(self):
+        """
+        Run once for the class
+        """
+        # Get instance pointer for MindData profiling manager
+        self.md_profiler = cde.GlobalContext.profiling_manager()
 
-def delete_profiling_files(index='0'):
-    """
-    Delete the MindData profiling files generated from the test.
-    Also disable the MindData Profiling environment variables.
-    """
-    # Delete MindData profiling files
-    pipeline_file = PIPELINE_FILE + "_" + index + ".json"
-    cpu_util_file = CPU_UTIL_FILE + "_" + index + ".json"
-    dataset_iterator_file = DATASET_ITERATOR_FILE + "_" + index + ".txt"
+    def setup_method(self):
+        """
+        Run before each test function.
+        """
 
-    os.remove(pipeline_file)
-    os.remove(cpu_util_file)
-    os.remove(dataset_iterator_file)
+        # Set the MindData Profiling related environment variables
+        os.environ['RANK_ID'] = "1"
+        os.environ['DEVICE_ID'] = "1"
 
-    # Disable MindData Profiling environment variables
-    del os.environ['PROFILING_MODE']
-    del os.environ['MINDDATA_PROFILING_DIR']
-    del os.environ['DEVICE_ID']
-    del os.environ['RANK_ID']
+        # Initialize MindData profiling manager
+        self.md_profiler.init()
 
+        # Start MindData Profiling
+        self.md_profiler.start()
 
-def confirm_cpuutil(num_pipeline_ops, cpu_uti_file):
-    """
-    Confirm CPU utilization JSON file with <num_pipeline_ops> in the pipeline
-    """
-    with open(cpu_uti_file) as file1:
-        data = json.load(file1)
-        op_info = data["op_info"]
-        assert len(op_info) == num_pipeline_ops
+    def teardown_method(self):
+        """
+        Run after each test function.
+        """
 
+        # Disable MindData Profiling related environment variables
+        del os.environ['RANK_ID']
+        del os.environ['DEVICE_ID']
 
-def confirm_ops_in_pipeline(num_ops, op_list, pipeline_file):
-    """
-    Confirm pipeline JSON file with <num_ops> are in the pipeline and the given list of ops
-    """
-    with open(pipeline_file) as file1:
-        data = json.load(file1)
-        op_info = data["op_info"]
-        # Confirm ops in pipeline file
-        assert len(op_info) == num_ops
-        for i in range(num_ops):
-            assert op_info[i]["op_type"] in op_list
+    def confirm_cpuutil(self, cpu_util_file, num_pipeline_ops):
+        """
+        Confirm CPU utilization JSON file with <num_pipeline_ops> in the pipeline
+        """
+        with open(cpu_util_file) as file1:
+            data = json.load(file1)
+            op_info = data["op_info"]
+            assert len(op_info) == num_pipeline_ops
 
+    def confirm_ops_in_pipeline(self, pipeline_file, num_ops, op_list):
+        """
+        Confirm pipeline JSON file with <num_ops> are in the pipeline and the given list of ops
+        """
+        with open(pipeline_file) as file1:
+            data = json.load(file1)
+            op_info = data["op_info"]
+            # Confirm ops in pipeline file
+            assert len(op_info) == num_ops
+            for i in range(num_ops):
+                assert op_info[i]["op_type"] in op_list
 
-def test_profiling_simple_pipeline():
-    """
-    Generator -> Shuffle -> Batch
-    """
-    file_name = os.environ.get('PYTEST_CURRENT_TEST').split(':')[-1].split(' ')[0]
-    file_id = file_name_map_rank_id[file_name]
-    set_profiling_env_var(file_id)
-    pipeline_file = PIPELINE_FILE + "_" + file_id + ".json"
-    cpu_util_file = CPU_UTIL_FILE + "_" + file_id + ".json"
-    dataset_iterator_file = DATASET_ITERATOR_FILE + "_" + file_id + ".txt"
+    def confirm_dataset_iterator_file(self, dataset_iterator_file, num_batches):
+        """
+        Confirm dataset iterator file exists with the correct number of rows in the file
+        """
+        assert os.path.exists(dataset_iterator_file)
+        actual_num_lines = sum(1 for _ in open(dataset_iterator_file))
+        # Confirm there are 4 lines for each batch in the dataset iterator file
+        assert actual_num_lines == 4 * num_batches
 
-    source = [(np.array([x]),) for x in range(1024)]
-    data1 = ds.GeneratorDataset(source, ["data"])
-    data1 = data1.shuffle(64)
-    data1 = data1.batch(32)
-    # try output shape type and dataset size and make sure no profiling file is generated
-    assert data1.output_shapes() == [[32, 1]]
-    assert [str(tp) for tp in data1.output_types()] == ["int64"]
-    assert data1.get_dataset_size() == 32
+    def test_profiling_simple_pipeline(self, tmp_path):
+        """
+        Generator -> Shuffle -> Batch
+        """
 
-    # Confirm profiling files do not (yet) exist
-    assert os.path.exists(pipeline_file) is False
-    assert os.path.exists(cpu_util_file) is False
-    assert os.path.exists(dataset_iterator_file) is False
+        source = [(np.array([x]),) for x in range(1024)]
+        data1 = ds.GeneratorDataset(source, ["data"])
+        data1 = data1.shuffle(64)
+        data1 = data1.batch(32)
+        # Check output shape type and dataset size
+        assert data1.output_shapes() == [[32, 1]]
+        assert [str(tp) for tp in data1.output_types()] == ["int64"]
+        assert data1.get_dataset_size() == 32
 
-    try:
+        # Stop MindData Profiling and save output files to tmp_path
+        self.md_profiler.stop()
+        self.md_profiler.save(str(tmp_path))
+
+        pipeline_file = str(tmp_path) + "/pipeline_profiling_1.json"
+        cpu_util_file = str(tmp_path) + "/minddata_cpu_utilization_1.json"
+        dataset_iterator_file = str(tmp_path) + "/dataset_iterator_profiling_1.txt"
+
+        # Confirm no profiling files are produced (since no MindData pipeline has been executed)
+        assert os.path.exists(pipeline_file) is False
+        assert os.path.exists(cpu_util_file) is False
+        assert os.path.exists(dataset_iterator_file) is False
+
+        # Start MindData Profiling
+        self.md_profiler.start()
+
+        # Execute MindData Pipeline
         for _ in data1:
             pass
+
+        # Stop MindData Profiling and save output files to tmp_path
+        self.md_profiler.stop()
+        self.md_profiler.save(str(tmp_path))
 
         # Confirm profiling files now exist
         assert os.path.exists(pipeline_file) is True
         assert os.path.exists(cpu_util_file) is True
         assert os.path.exists(dataset_iterator_file) is True
 
-    except Exception as error:
-        delete_profiling_files(file_id)
-        raise error
+    def test_profiling_complex_pipeline(self, tmp_path):
+        """
+        Generator -> Map     ->
+                                 -> Zip
+        TFReader  -> Shuffle ->
+        """
 
-    else:
-        delete_profiling_files(file_id)
+        source = [(np.array([x]),) for x in range(1024)]
+        data1 = ds.GeneratorDataset(source, ["gen"])
+        data1 = data1.map(operations=[(lambda x: x + 1)], input_columns=["gen"])
 
+        pattern = DATASET_ROOT + "/test.data"
+        data2 = ds.TFRecordDataset(pattern, SCHEMA_FILE, shuffle=ds.Shuffle.FILES)
+        data2 = data2.shuffle(4)
 
-def test_profiling_complex_pipeline():
-    """
-    Generator -> Map     ->
-                             -> Zip
-    TFReader  -> Shuffle ->
-    """
+        data3 = ds.zip((data1, data2))
 
-    file_name = os.environ.get('PYTEST_CURRENT_TEST').split(':')[-1].split(' ')[0]
-    file_id = file_name_map_rank_id[file_name]
-    set_profiling_env_var(file_id)
-    pipeline_file = PIPELINE_FILE + "_" + file_id + ".json"
-    cpu_util_file = CPU_UTIL_FILE + "_" + file_id + ".json"
-
-    source = [(np.array([x]),) for x in range(1024)]
-    data1 = ds.GeneratorDataset(source, ["gen"])
-    data1 = data1.map(operations=[(lambda x: x + 1)], input_columns=["gen"])
-
-    pattern = DATASET_ROOT + "/test.data"
-    data2 = ds.TFRecordDataset(pattern, SCHEMA_FILE, shuffle=ds.Shuffle.FILES)
-    data2 = data2.shuffle(4)
-
-    data3 = ds.zip((data1, data2))
-
-    try:
         for _ in data3:
             pass
+
+        # Stop MindData Profiling and save output files to tmp_path
+        self.md_profiler.stop()
+        self.md_profiler.save(str(tmp_path))
+
+        pipeline_file = str(tmp_path) + "/pipeline_profiling_1.json"
+        cpu_util_file = str(tmp_path) + "/minddata_cpu_utilization_1.json"
+        dataset_iterator_file = str(tmp_path) + "/dataset_iterator_profiling_1.txt"
 
         with open(pipeline_file) as f:
             data = json.load(f)
@@ -180,44 +183,33 @@ def test_profiling_complex_pipeline():
                     assert op_info[i]["metrics"] is None
 
         # Confirm CPU util JSON file content, when 5 ops are in the pipeline JSON file
-        confirm_cpuutil(5, cpu_util_file)
+        self.confirm_cpuutil(cpu_util_file, 5)
 
-    except Exception as error:
-        delete_profiling_files(file_id)
-        raise error
+        # Confirm dataset iterator file content
+        self.confirm_dataset_iterator_file(dataset_iterator_file, 12)
 
-    else:
-        delete_profiling_files(file_id)
+    def test_profiling_inline_ops_pipeline1(self, tmp_path):
+        """
+        Test pipeline with inline ops: Concat and EpochCtrl
+        Generator ->
+                     Concat -> EpochCtrl
+        Generator ->
+        """
 
+        # In source1 dataset: Number of rows is 3; its values are 0, 1, 2
+        def source1():
+            for i in range(3):
+                yield (np.array([i]),)
 
-def test_profiling_inline_ops_pipeline1():
-    """
-    Test pipeline with inline ops: Concat and EpochCtrl
-    Generator ->
-                 Concat -> EpochCtrl
-    Generator ->
-    """
-    file_name = os.environ.get('PYTEST_CURRENT_TEST').split(':')[-1].split(' ')[0]
-    file_id = file_name_map_rank_id[file_name]
-    set_profiling_env_var(file_id)
-    pipeline_file = PIPELINE_FILE + "_" + file_id + ".json"
-    cpu_util_file = CPU_UTIL_FILE + "_" + file_id + ".json"
+        # In source2 dataset: Number of rows is 7; its values are 3, 4, 5 ... 9
+        def source2():
+            for i in range(3, 10):
+                yield (np.array([i]),)
 
-    # In source1 dataset: Number of rows is 3; its values are 0, 1, 2
-    def source1():
-        for i in range(3):
-            yield (np.array([i]),)
+        data1 = ds.GeneratorDataset(source1, ["col1"])
+        data2 = ds.GeneratorDataset(source2, ["col1"])
+        data3 = data1.concat(data2)
 
-    # In source2 dataset: Number of rows is 7; its values are 3, 4, 5 ... 9
-    def source2():
-        for i in range(3, 10):
-            yield (np.array([i]),)
-
-    data1 = ds.GeneratorDataset(source1, ["col1"])
-    data2 = ds.GeneratorDataset(source2, ["col1"])
-    data3 = data1.concat(data2)
-
-    try:
         num_iter = 0
         # Note: set num_epochs=2 in create_tuple_iterator(), so that EpochCtrl op is added to the pipeline
         # Here i refers to index, d refers to data element
@@ -227,6 +219,14 @@ def test_profiling_inline_ops_pipeline1():
             assert i == t[0][0]
 
         assert num_iter == 10
+
+        # Stop MindData Profiling and save output files to tmp_path
+        self.md_profiler.stop()
+        self.md_profiler.save(str(tmp_path))
+
+        pipeline_file = str(tmp_path) + "/pipeline_profiling_1.json"
+        cpu_util_file = str(tmp_path) + "/minddata_cpu_utilization_1.json"
+        dataset_iterator_file = str(tmp_path) + "/dataset_iterator_profiling_1.txt"
 
         # Confirm pipeline is created with EpochCtrl op
         with open(pipeline_file) as f:
@@ -243,41 +243,38 @@ def test_profiling_inline_ops_pipeline1():
                     assert "length" in op_info[i]["metrics"]["output_queue"]
 
         # Confirm CPU util JSON file content, when 4 ops are in the pipeline JSON file
-        confirm_cpuutil(4, cpu_util_file)
+        self.confirm_cpuutil(cpu_util_file, 4)
 
-    except Exception as error:
-        delete_profiling_files(file_id)
-        raise error
+        # Confirm dataset iterator file content
+        self.confirm_dataset_iterator_file(dataset_iterator_file, 10)
 
-    else:
-        delete_profiling_files(file_id)
+    def test_profiling_inline_ops_pipeline2(self, tmp_path):
+        """
+        Test pipeline with many inline ops
+        Generator -> Rename -> Skip -> Repeat -> Take
+        """
 
+        # In source1 dataset: Number of rows is 10; its values are 0, 1, 2, 3, 4, 5 ... 9
+        def source1():
+            for i in range(10):
+                yield (np.array([i]),)
 
-def test_profiling_inline_ops_pipeline2():
-    """
-    Test pipeline with many inline ops
-    Generator -> Rename -> Skip -> Repeat -> Take
-    """
-    file_name = os.environ.get('PYTEST_CURRENT_TEST').split(':')[-1].split(' ')[0]
-    file_id = file_name_map_rank_id[file_name]
-    set_profiling_env_var(file_id)
-    pipeline_file = PIPELINE_FILE + "_" + file_id + ".json"
-    cpu_util_file = CPU_UTIL_FILE + "_" + file_id + ".json"
+        data1 = ds.GeneratorDataset(source1, ["col1"])
+        data1 = data1.rename(input_columns=["col1"], output_columns=["newcol1"])
+        data1 = data1.skip(2)
+        data1 = data1.repeat(2)
+        data1 = data1.take(12)
 
-    # In source1 dataset: Number of rows is 10; its values are 0, 1, 2, 3, 4, 5 ... 9
-    def source1():
-        for i in range(10):
-            yield (np.array([i]),)
-
-    data1 = ds.GeneratorDataset(source1, ["col1"])
-    data1 = data1.rename(input_columns=["col1"], output_columns=["newcol1"])
-    data1 = data1.skip(2)
-    data1 = data1.repeat(2)
-    data1 = data1.take(12)
-
-    try:
         for _ in data1:
             pass
+
+        # Stop MindData Profiling and save output files to tmp_path
+        self.md_profiler.stop()
+        self.md_profiler.save(str(tmp_path))
+
+        pipeline_file = str(tmp_path) + "/pipeline_profiling_1.json"
+        cpu_util_file = str(tmp_path) + "/minddata_cpu_utilization_1.json"
+        dataset_iterator_file = str(tmp_path) + "/dataset_iterator_profiling_1.txt"
 
         with open(pipeline_file) as f:
             data = json.load(f)
@@ -293,80 +290,79 @@ def test_profiling_inline_ops_pipeline2():
                     assert "length" in op_info[i]["metrics"]["output_queue"]
 
         # Confirm CPU util JSON file content, when 5 ops are in the pipeline JSON file
-        confirm_cpuutil(5, cpu_util_file)
+        self.confirm_cpuutil(cpu_util_file, 5)
 
-    except Exception as error:
-        delete_profiling_files(file_id)
-        raise error
+        # Confirm dataset iterator file content
+        self.confirm_dataset_iterator_file(dataset_iterator_file, 12)
 
-    else:
-        delete_profiling_files(file_id)
+    def test_profiling_sampling_interval(self, tmp_path):
+        """
+        Test non-default monitor sampling interval
+        """
+        interval_origin = ds.config.get_monitor_sampling_interval()
 
+        ds.config.set_monitor_sampling_interval(30)
+        interval = ds.config.get_monitor_sampling_interval()
+        assert interval == 30
 
-def test_profiling_sampling_interval():
-    """
-    Test non-default monitor sampling interval
-    """
-    file_name = os.environ.get('PYTEST_CURRENT_TEST').split(':')[-1].split(' ')[0]
-    file_id = file_name_map_rank_id[file_name]
-    set_profiling_env_var(file_id)
+        source = [(np.array([x]),) for x in range(1024)]
+        data1 = ds.GeneratorDataset(source, ["data"])
+        data1 = data1.shuffle(64)
+        data1 = data1.batch(32)
 
-    interval_origin = ds.config.get_monitor_sampling_interval()
-
-    ds.config.set_monitor_sampling_interval(30)
-    interval = ds.config.get_monitor_sampling_interval()
-    assert interval == 30
-
-    source = [(np.array([x]),) for x in range(1024)]
-    data1 = ds.GeneratorDataset(source, ["data"])
-    data1 = data1.shuffle(64)
-    data1 = data1.batch(32)
-
-    try:
         for _ in data1:
             pass
 
-    except Exception as error:
         ds.config.set_monitor_sampling_interval(interval_origin)
-        delete_profiling_files(file_id)
-        raise error
 
-    else:
-        ds.config.set_monitor_sampling_interval(interval_origin)
-        delete_profiling_files(file_id)
+        # Stop MindData Profiling and save output files to tmp_path
+        self.md_profiler.stop()
+        self.md_profiler.save(str(tmp_path))
 
+        pipeline_file = str(tmp_path) + "/pipeline_profiling_1.json"
+        cpu_util_file = str(tmp_path) + "/minddata_cpu_utilization_1.json"
+        dataset_iterator_file = str(tmp_path) + "/dataset_iterator_profiling_1.txt"
 
-def test_profiling_basic_pipeline():
-    """
-    Test with this basic pipeline
-    Generator -> Map -> Batch -> Repeat -> EpochCtrl
-    """
-    file_name = os.environ.get('PYTEST_CURRENT_TEST').split(':')[-1].split(' ')[0]
-    file_id = file_name_map_rank_id[file_name]
-    set_profiling_env_var(file_id)
-    pipeline_file = PIPELINE_FILE + "_" + file_id + ".json"
-    cpu_util_file = CPU_UTIL_FILE + "_" + file_id + ".json"
+        # Confirm pipeline file and CPU util file each have 3 ops
+        self.confirm_ops_in_pipeline(pipeline_file, 3, ["GeneratorOp", "BatchOp", "ShuffleOp"])
+        self.confirm_cpuutil(cpu_util_file, 3)
 
-    def source1():
-        for i in range(8000):
-            yield (np.array([i]),)
+        # Confirm dataset iterator file content
+        self.confirm_dataset_iterator_file(dataset_iterator_file, 32)
 
-    # Create this basic and common pipeline
-    # Leaf/Source-Op -> Map -> Batch -> Repeat
-    data1 = ds.GeneratorDataset(source1, ["col1"])
+    def test_profiling_basic_pipeline(self, tmp_path):
+        """
+        Test with this basic pipeline
+        Generator -> Map -> Batch -> Repeat -> EpochCtrl
+        """
 
-    type_cast_op = C.TypeCast(mstype.int32)
-    data1 = data1.map(operations=type_cast_op, input_columns="col1")
-    data1 = data1.batch(16)
-    data1 = data1.repeat(2)
+        def source1():
+            for i in range(8000):
+                yield (np.array([i]),)
 
-    try:
+        # Create this basic and common pipeline
+        # Leaf/Source-Op -> Map -> Batch -> Repeat
+        data1 = ds.GeneratorDataset(source1, ["col1"])
+
+        type_cast_op = C.TypeCast(mstype.int32)
+        data1 = data1.map(operations=type_cast_op, input_columns="col1")
+        data1 = data1.batch(16)
+        data1 = data1.repeat(2)
+
         num_iter = 0
         # Note: If create_dict_iterator() is called with num_epochs>1, then EpochCtrlOp is added to the pipeline
         for _ in data1.create_dict_iterator(num_epochs=2):
             num_iter += 1
 
         assert num_iter == 1000
+
+        # Stop MindData Profiling and save output files to tmp_path
+        self.md_profiler.stop()
+        self.md_profiler.save(str(tmp_path))
+
+        pipeline_file = str(tmp_path) + "/pipeline_profiling_1.json"
+        cpu_util_file = str(tmp_path) + "/minddata_cpu_utilization_1.json"
+        dataset_iterator_file = str(tmp_path) + "/dataset_iterator_profiling_1.txt"
 
         with open(pipeline_file) as f:
             data = json.load(f)
@@ -382,47 +378,44 @@ def test_profiling_basic_pipeline():
                     assert "length" in op_info[i]["metrics"]["output_queue"]
 
         # Confirm CPU util JSON file content, when 5 ops are in the pipeline JSON file
-        confirm_cpuutil(5, cpu_util_file)
+        self.confirm_cpuutil(cpu_util_file, 5)
 
-    except Exception as error:
-        delete_profiling_files(file_id)
-        raise error
+        # Confirm dataset iterator file content
+        self.confirm_dataset_iterator_file(dataset_iterator_file, 1000)
 
-    else:
-        delete_profiling_files(file_id)
+    def test_profiling_cifar10_pipeline(self, tmp_path):
+        """
+        Test with this common pipeline with Cifar10
+        Cifar10 -> Map -> Map -> Batch -> Repeat
+        """
 
+        # Create this common pipeline
+        # Cifar10 -> Map -> Map -> Batch -> Repeat
+        DATA_DIR_10 = "../data/dataset/testCifar10Data"
+        data1 = ds.Cifar10Dataset(DATA_DIR_10, num_samples=8000)
 
-def test_profiling_cifar10_pipeline():
-    """
-    Test with this common pipeline with Cifar10
-    Cifar10 -> Map -> Map -> Batch -> Repeat
-    """
-    file_name = os.environ.get('PYTEST_CURRENT_TEST').split(':')[-1].split(' ')[0]
-    file_id = file_name_map_rank_id[file_name]
-    set_profiling_env_var(file_id)
-    pipeline_file = PIPELINE_FILE + "_" + file_id + ".json"
-    cpu_util_file = CPU_UTIL_FILE + "_" + file_id + ".json"
+        type_cast_op = C.TypeCast(mstype.int32)
+        data1 = data1.map(operations=type_cast_op, input_columns="label")
+        random_horizontal_op = vision.RandomHorizontalFlip()
+        data1 = data1.map(operations=random_horizontal_op, input_columns="image")
 
-    # Create this common pipeline
-    # Cifar10 -> Map -> Map -> Batch -> Repeat
-    DATA_DIR_10 = "../data/dataset/testCifar10Data"
-    data1 = ds.Cifar10Dataset(DATA_DIR_10, num_samples=8000)
+        data1 = data1.batch(32)
+        data1 = data1.repeat(3)
 
-    type_cast_op = C.TypeCast(mstype.int32)
-    data1 = data1.map(operations=type_cast_op, input_columns="label")
-    random_horizontal_op = vision.RandomHorizontalFlip()
-    data1 = data1.map(operations=random_horizontal_op, input_columns="image")
-
-    data1 = data1.batch(32)
-    data1 = data1.repeat(3)
-
-    try:
         num_iter = 0
         # Note: If create_dict_iterator() is called with num_epochs=1, then EpochCtrlOp is NOT added to the pipeline
         for _ in data1.create_dict_iterator(num_epochs=1):
             num_iter += 1
 
         assert num_iter == 750
+
+        # Stop MindData Profiling and save output files to tmp_path
+        self.md_profiler.stop()
+        self.md_profiler.save(str(tmp_path))
+
+        pipeline_file = str(tmp_path) + "/pipeline_profiling_1.json"
+        cpu_util_file = str(tmp_path) + "/minddata_cpu_utilization_1.json"
+        dataset_iterator_file = str(tmp_path) + "/dataset_iterator_profiling_1.txt"
 
         with open(pipeline_file) as f:
             data = json.load(f)
@@ -438,34 +431,23 @@ def test_profiling_cifar10_pipeline():
                     assert "length" in op_info[i]["metrics"]["output_queue"]
 
         # Confirm CPU util JSON file content, when 5 ops are in the pipeline JSON file
-        confirm_cpuutil(5, cpu_util_file)
+        self.confirm_cpuutil(cpu_util_file, 5)
 
-    except Exception as error:
-        delete_profiling_files(file_id)
-        raise error
+        # Confirm dataset iterator file content
+        self.confirm_dataset_iterator_file(dataset_iterator_file, 750)
 
-    else:
-        delete_profiling_files(file_id)
+    def test_profiling_seq_pipelines_epochctrl3(self, tmp_path):
+        """
+        Test with these 2 sequential pipelines:
+        1) Generator -> Batch -> EpochCtrl
+        2) Generator -> Batch
+        Note: This is a simplification of the user scenario to use the same pipeline for training and then evaluation.
+        """
 
+        source = [(np.array([x]),) for x in range(64)]
+        data1 = ds.GeneratorDataset(source, ["data"])
+        data1 = data1.batch(32)
 
-def test_profiling_seq_pipelines_epochctrl3():
-    """
-    Test with these 2 sequential pipelines:
-    1) Generator -> Batch -> EpochCtrl
-    2) Generator -> Batch
-    Note: This is a simplification of the user scenario to use the same pipeline for training and then evaluation.
-    """
-    file_name = os.environ.get('PYTEST_CURRENT_TEST').split(':')[-1].split(' ')[0]
-    file_id = file_name_map_rank_id[file_name]
-    set_profiling_env_var(file_id)
-    pipeline_file = PIPELINE_FILE + "_" + file_id + ".json"
-    cpu_util_file = CPU_UTIL_FILE + "_" + file_id + ".json"
-
-    source = [(np.array([x]),) for x in range(64)]
-    data1 = ds.GeneratorDataset(source, ["data"])
-    data1 = data1.batch(32)
-
-    try:
         # Test A - Call create_dict_iterator with num_epochs>1
         num_iter = 0
         # Note: If create_dict_iterator() is called with num_epochs>1, then EpochCtrlOp is added to the pipeline
@@ -473,11 +455,24 @@ def test_profiling_seq_pipelines_epochctrl3():
             num_iter += 1
         assert num_iter == 2
 
+        # Stop MindData Profiling and save output files to tmp_path
+        self.md_profiler.stop()
+        self.md_profiler.save(str(tmp_path))
+
+        pipeline_file = str(tmp_path) + "/pipeline_profiling_1.json"
+        cpu_util_file = str(tmp_path) + "/minddata_cpu_utilization_1.json"
+        dataset_iterator_file = str(tmp_path) + "/dataset_iterator_profiling_1.txt"
+
         # Confirm pipeline file and CPU util file each have 3 ops
-        confirm_ops_in_pipeline(3, ["GeneratorOp", "BatchOp", "EpochCtrlOp"], pipeline_file)
-        confirm_cpuutil(3, cpu_util_file)
+        self.confirm_ops_in_pipeline(pipeline_file, 3, ["GeneratorOp", "BatchOp", "EpochCtrlOp"])
+        self.confirm_cpuutil(cpu_util_file, 3)
 
         # Test B - Call create_dict_iterator with num_epochs=1
+
+        # Initialize and Start MindData profiling manager
+        self.md_profiler.init()
+        self.md_profiler.start()
+
         num_iter = 0
         # Note: If create_dict_iterator() is called with num_epochs=1,
         # then EpochCtrlOp should not be NOT added to the pipeline
@@ -485,35 +480,28 @@ def test_profiling_seq_pipelines_epochctrl3():
             num_iter += 1
         assert num_iter == 2
 
+        # Stop MindData Profiling and save output files to tmp_path
+        self.md_profiler.stop()
+        self.md_profiler.save(str(tmp_path))
+
         # Confirm pipeline file and CPU util file each have 2 ops
-        confirm_ops_in_pipeline(2, ["GeneratorOp", "BatchOp"], pipeline_file)
-        confirm_cpuutil(2, cpu_util_file)
+        self.confirm_ops_in_pipeline(pipeline_file, 2, ["GeneratorOp", "BatchOp"])
+        self.confirm_cpuutil(cpu_util_file, 2)
 
-    except Exception as error:
-        delete_profiling_files(file_id)
-        raise error
+        # Confirm dataset iterator file content
+        self.confirm_dataset_iterator_file(dataset_iterator_file, 2)
 
-    else:
-        delete_profiling_files(file_id)
+    def test_profiling_seq_pipelines_epochctrl2(self, tmp_path):
+        """
+        Test with these 2 sequential pipelines:
+        1) Generator -> Batch
+        2) Generator -> Batch -> EpochCtrl
+        """
 
+        source = [(np.array([x]),) for x in range(64)]
+        data2 = ds.GeneratorDataset(source, ["data"])
+        data2 = data2.batch(16)
 
-def test_profiling_seq_pipelines_epochctrl2():
-    """
-    Test with these 2 sequential pipelines:
-    1) Generator -> Batch
-    2) Generator -> Batch -> EpochCtrl
-    """
-    file_name = os.environ.get('PYTEST_CURRENT_TEST').split(':')[-1].split(' ')[0]
-    file_id = file_name_map_rank_id[file_name]
-    set_profiling_env_var(file_id)
-    pipeline_file = PIPELINE_FILE + "_" + file_id + ".json"
-    cpu_util_file = CPU_UTIL_FILE + "_" + file_id + ".json"
-
-    source = [(np.array([x]),) for x in range(64)]
-    data2 = ds.GeneratorDataset(source, ["data"])
-    data2 = data2.batch(16)
-
-    try:
         # Test A - Call create_dict_iterator with num_epochs=1
         num_iter = 0
         # Note: If create_dict_iterator() is called with num_epochs=1, then EpochCtrlOp is NOT added to the pipeline
@@ -521,11 +509,24 @@ def test_profiling_seq_pipelines_epochctrl2():
             num_iter += 1
         assert num_iter == 4
 
+        # Stop MindData Profiling and save output files to tmp_path
+        self.md_profiler.stop()
+        self.md_profiler.save(str(tmp_path))
+
+        pipeline_file = str(tmp_path) + "/pipeline_profiling_1.json"
+        cpu_util_file = str(tmp_path) + "/minddata_cpu_utilization_1.json"
+        dataset_iterator_file = str(tmp_path) + "/dataset_iterator_profiling_1.txt"
+
         # Confirm pipeline file and CPU util file each have 2 ops
-        confirm_ops_in_pipeline(2, ["GeneratorOp", "BatchOp"], pipeline_file)
-        confirm_cpuutil(2, cpu_util_file)
+        self.confirm_ops_in_pipeline(pipeline_file, 2, ["GeneratorOp", "BatchOp"])
+        self.confirm_cpuutil(cpu_util_file, 2)
 
         # Test B - Call create_dict_iterator with num_epochs>1
+
+        # Initialize and Start MindData profiling manager
+        self.md_profiler.init()
+        self.md_profiler.start()
+
         num_iter = 0
         # Note: If create_dict_iterator() is called with num_epochs>1,
         # then EpochCtrlOp should be added to the pipeline
@@ -533,72 +534,65 @@ def test_profiling_seq_pipelines_epochctrl2():
             num_iter += 1
         assert num_iter == 4
 
+        # Stop MindData Profiling and save output files to tmp_path
+        self.md_profiler.stop()
+        self.md_profiler.save(str(tmp_path))
+
         # Confirm pipeline file and CPU util file each have 3 ops
-        confirm_ops_in_pipeline(3, ["GeneratorOp", "BatchOp", "EpochCtrlOp"], pipeline_file)
-        confirm_cpuutil(3, cpu_util_file)
+        self.confirm_ops_in_pipeline(pipeline_file, 3, ["GeneratorOp", "BatchOp", "EpochCtrlOp"])
+        self.confirm_cpuutil(cpu_util_file, 3)
 
-    except Exception as error:
-        delete_profiling_files(file_id)
-        raise error
+        # Confirm dataset iterator file content
+        self.confirm_dataset_iterator_file(dataset_iterator_file, 4)
 
-    else:
-        delete_profiling_files(file_id)
+    def test_profiling_seq_pipelines_repeat(self, tmp_path):
+        """
+        Test with these 2 sequential pipelines:
+        1) Generator -> Batch
+        2) Generator -> Batch -> Repeat
+        """
 
+        source = [(np.array([x]),) for x in range(64)]
+        data2 = ds.GeneratorDataset(source, ["data"])
+        data2 = data2.batch(16)
 
-def test_profiling_seq_pipelines_repeat():
-    """
-    Test with these 2 sequential pipelines:
-    1) Generator -> Batch
-    2) Generator -> Batch -> Repeat
-    """
-    file_name = os.environ.get('PYTEST_CURRENT_TEST').split(':')[-1].split(' ')[0]
-    file_id = file_name_map_rank_id[file_name]
-    set_profiling_env_var(file_id)
-    pipeline_file = PIPELINE_FILE + "_" + file_id + ".json"
-    cpu_util_file = CPU_UTIL_FILE + "_" + file_id + ".json"
-
-    source = [(np.array([x]),) for x in range(64)]
-    data2 = ds.GeneratorDataset(source, ["data"])
-    data2 = data2.batch(16)
-
-    try:
         # Test A - Call create_dict_iterator with 2 ops in pipeline
         num_iter = 0
         for _ in data2.create_dict_iterator(num_epochs=1):
             num_iter += 1
         assert num_iter == 4
 
+        # Stop MindData Profiling and save output files to tmp_path
+        self.md_profiler.stop()
+        self.md_profiler.save(str(tmp_path))
+
+        pipeline_file = str(tmp_path) + "/pipeline_profiling_1.json"
+        cpu_util_file = str(tmp_path) + "/minddata_cpu_utilization_1.json"
+        dataset_iterator_file = str(tmp_path) + "/dataset_iterator_profiling_1.txt"
+
         # Confirm pipeline file and CPU util file each have 2 ops
-        confirm_ops_in_pipeline(2, ["GeneratorOp", "BatchOp"], pipeline_file)
-        confirm_cpuutil(2, cpu_util_file)
+        self.confirm_ops_in_pipeline(pipeline_file, 2, ["GeneratorOp", "BatchOp"])
+        self.confirm_cpuutil(cpu_util_file, 2)
 
         # Test B - Add repeat op to pipeline.  Call create_dict_iterator with 3 ops in pipeline
+
+        # Initialize and Start MindData profiling manager
+        self.md_profiler.init()
+        self.md_profiler.start()
+
         data2 = data2.repeat(5)
         num_iter = 0
         for _ in data2.create_dict_iterator(num_epochs=1):
             num_iter += 1
         assert num_iter == 20
 
+        # Stop MindData Profiling and save output files to tmp_path
+        self.md_profiler.stop()
+        self.md_profiler.save(str(tmp_path))
+
         # Confirm pipeline file and CPU util file each have 3 ops
-        confirm_ops_in_pipeline(3, ["GeneratorOp", "BatchOp", "RepeatOp"], pipeline_file)
-        confirm_cpuutil(3, cpu_util_file)
+        self.confirm_ops_in_pipeline(pipeline_file, 3, ["GeneratorOp", "BatchOp", "RepeatOp"])
+        self.confirm_cpuutil(cpu_util_file, 3)
 
-    except Exception as error:
-        delete_profiling_files(file_id)
-        raise error
-
-    else:
-        delete_profiling_files(file_id)
-
-
-if __name__ == "__main__":
-    test_profiling_simple_pipeline()
-    test_profiling_complex_pipeline()
-    test_profiling_inline_ops_pipeline1()
-    test_profiling_inline_ops_pipeline2()
-    test_profiling_sampling_interval()
-    test_profiling_basic_pipeline()
-    test_profiling_cifar10_pipeline()
-    test_profiling_seq_pipelines_epochctrl3()
-    test_profiling_seq_pipelines_epochctrl2()
-    test_profiling_seq_pipelines_repeat()
+        # Confirm dataset iterator file content
+        self.confirm_dataset_iterator_file(dataset_iterator_file, 20)

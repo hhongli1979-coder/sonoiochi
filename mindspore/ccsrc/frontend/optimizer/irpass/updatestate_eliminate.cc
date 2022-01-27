@@ -167,11 +167,24 @@ AnfNodePtr EliminateUpdateStateWithDepend(const CNodePtr &update_state) {
   return input_monad;
 }
 
+bool ExistEnvironGet(FuncGraphManagerPtr manager) {
+  const FuncGraphSet &fgs = manager->func_graphs();
+  for (auto &fg : fgs) {
+    auto &nodes = fg->value_nodes();
+    bool exist = std::any_of(nodes.begin(), nodes.end(),
+                             [](const auto &node) { return IsPrimitive(node.first, prim::kPrimEnvironGet); });
+    if (exist) {
+      return true;
+    }
+  }
+  return false;
+}
+
 // Convert:
-// cnode1 = env_setitem(EnvInstance, para1, attach1)
-// cnode2 = env_setitem(cnode1, para2, attach2)
+// cnode1 = EnvironSet(EnvCreate(), para1, attach1)
+// cnode2 = EnvironSet(cnode1, para2, attach2)
 // ...
-// cnode_n = env_setitem(cnode_n-1, para_n-1, attach_n-1)
+// cnode_n = EnvironSet(cnode_n-1, para_n-1, attach_n-1)
 // maketuple = maketuple(cnode_n, ...)
 // updatestate = updatestate(umonad, maketuple)
 // To:
@@ -181,17 +194,26 @@ AnfNodePtr EliminateUpdateStateMakeTupleWithUselessEnv(const CNodePtr &update_st
   std::vector<AnfNodePtr> env_nodes;
   std::vector<AnfNodePtr> new_maketuple_inputs{NewValueNode(prim::kPrimMakeTuple)};
   size_t input_size = make_tuple->inputs().size();
-  bool has_env_node = false;
+  bool has_environ_set = false;
   for (size_t i = 1; i < input_size; i++) {
     auto node = make_tuple->input(i);
-    if (IsPrimitiveCNode(node, prim::kPrimEnvSetItem) && OnlyUsedByOneNode(node, make_tuple)) {
+    if (IsPrimitiveCNode(node, prim::kPrimEnvironSet) && OnlyUsedByOneNode(node, make_tuple)) {
       env_nodes.emplace_back(node);
-      has_env_node = true;
+      has_environ_set = true;
     } else if (node->isa<CNode>() && !IsPrimitiveCNode(node, prim::kPrimUpdateState)) {
       new_maketuple_inputs.emplace_back(node);
     }
   }
-  if (!has_env_node) {
+  if (!has_environ_set) {
+    return nullptr;
+  }
+  // Check EnvironSet in MakeTuple
+  auto mgr = GetManager(update_state);
+  if (mgr == nullptr) {
+    return nullptr;
+  }
+  // If exist EnvironGet, don't eliminate EnvironSet.
+  if (ExistEnvironGet(mgr)) {
     return nullptr;
   }
   const size_t first_index = 1;
@@ -206,7 +228,7 @@ AnfNodePtr EliminateUpdateStateMakeTupleWithUselessEnv(const CNodePtr &update_st
     auto env_cnode = env->cast<CNodePtr>();
     auto env_input = env_cnode->input(first_index);
     auto attach = env_cnode->input(attach_index);
-    if (IsPrimitiveCNode(env_input, prim::kPrimEnvSetItem) && OnlyUsedByOneNode(env_input, env_cnode)) {
+    if (IsPrimitiveCNode(env_input, prim::kPrimEnvironSet) && OnlyUsedByOneNode(env_input, env_cnode)) {
       env_nodes.emplace_back(env_input);
       new_maketuple_inputs.insert(new_maketuple_inputs.begin() + no_env_node_size, attach);
     }
@@ -231,11 +253,6 @@ AnfNodePtr EliminateUpdateStateMakeTupleWithUselessEnv(const CNodePtr &update_st
 }
 
 AnfNodePtr EliminateUpdateStateMakeTupleWithUselessNode(const CNodePtr &update_state, const CNodePtr &make_tuple) {
-  // Check env_setitem in MakeTuple
-  auto check_env = EliminateUpdateStateMakeTupleWithUselessEnv(update_state, make_tuple);
-  if (check_env != nullptr) {
-    return check_env;
-  }
   if (make_tuple->size() != kMakeTupleSize) {
     return nullptr;
   }
@@ -718,7 +735,11 @@ AnfNodePtr UpdatestateUselessNodeEliminater::operator()(const OptimizerPtr &, co
   // UpdateState(u, MakeTuple(Function, input) -> UpdateState(u, input)
   // UpdateState(u, MakeTuple(input, Function) -> UpdateState(u, input)
   if (IsPrimitiveCNode(attach, prim::kPrimMakeTuple)) {
-    return EliminateUpdateStateMakeTupleWithUselessNode(update_state_node, attach->cast<CNodePtr>());
+    auto node = EliminateUpdateStateMakeTupleWithUselessNode(update_state_node, attach->cast<CNodePtr>());
+    if (node != nullptr) {
+      return node;
+    }
+    return EliminateUpdateStateMakeTupleWithUselessEnv(update_state_node, attach->cast<CNodePtr>());
   }
   return nullptr;
 }
@@ -931,6 +952,8 @@ AnfNodePtr SwitchCallMonadParameterEliminater::operator()(const OptimizerPtr &, 
     for (size_t i = args_start_index; i < switch_call->inputs().size(); i++) {
       new_node->add_input(switch_call->input(i));
     }
+    // partial's abstract is same with first input.
+    new_node->set_abstract(new_node->input(1)->abstract());
     return new_node;
   };
   fg1_node = build_partial(fg1_node);
@@ -938,6 +961,8 @@ AnfNodePtr SwitchCallMonadParameterEliminater::operator()(const OptimizerPtr &, 
   auto cond = switch_cnode->input(condition_index);
   auto new_switch_cnode = fg->NewCNode({NewValueNode(prim::kPrimSwitch), cond, fg1_node, fg2_node});
   auto new_switch_call = fg->NewCNode({new_switch_cnode});
+  new_switch_cnode->set_abstract(switch_node->abstract());
+  new_switch_call->set_abstract(switch_call->abstract());
   return new_switch_call;
 }
 }  // namespace mindspore::opt::irpass

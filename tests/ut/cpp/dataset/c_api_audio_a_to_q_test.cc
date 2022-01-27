@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 #include "common/common.h"
 #include "include/api/types.h"
 #include "utils/log_adapter.h"
@@ -842,6 +841,46 @@ TEST_F(MindDataTestPipeline, TestDeemphBiquadWrongArgs) {
   EXPECT_EQ(iter01, nullptr);
 }
 
+/// Feature: Dither
+/// Description: test basic usage of Dither in pipeline mode
+/// Expectation: the data is processed successfully
+TEST_F(MindDataTestPipeline, TestDitherBasic) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestDitherBasic.";
+  // Original waveform
+  std::shared_ptr<SchemaObj> schema = Schema();
+  ASSERT_OK(schema->add_column("waveform", mindspore::DataType::kNumberTypeFloat32, {2, 200}));
+  std::shared_ptr<Dataset> ds = RandomData(50, schema);
+  EXPECT_NE(ds, nullptr);
+
+  ds = ds->SetNumWorkers(2);
+  EXPECT_NE(ds, nullptr);
+
+  auto DitherOp = audio::Dither();
+
+  ds = ds->Map({DitherOp});
+  EXPECT_NE(ds, nullptr);
+
+  // Filtered waveform by Dither
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_NE(ds, nullptr);
+
+  std::unordered_map<std::string, mindspore::MSTensor> row;
+  ASSERT_OK(iter->GetNextRow(&row));
+
+  std::vector<int64_t> expected = {2, 200};
+
+  int i = 0;
+  while (row.size() != 0) {
+    auto col = row["waveform"];
+    ASSERT_EQ(col.Shape(), expected);
+    ASSERT_EQ(col.Shape().size(), 2);
+    ASSERT_OK(iter->GetNextRow(&row));
+    i++;
+  }
+  EXPECT_EQ(i, 50);
+  iter->Stop();
+}
+
 TEST_F(MindDataTestPipeline, TestHighpassBiquadSuccess) {
   MS_LOG(INFO) << "Doing MindDataTestPipeline-TestHighpassBiquadSuccess.";
 
@@ -895,6 +934,34 @@ TEST_F(MindDataTestPipeline, TestHighpassBiquadWrongArgs) {
 
   std::shared_ptr<Iterator> iter02 = ds02->CreateIterator();
   EXPECT_EQ(iter02, nullptr);
+}
+
+/// Feature: MelscaleFbanks.
+/// Description: Test normal operation.
+/// Expectation: As expected.
+TEST_F(MindDataTestPipeline, TestMelscaleFbanksNormal) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-MelscaleFbanksNormal.";
+  mindspore::MSTensor output;
+  NormType norm = NormType::kSlaney;
+  MelType mel_type = MelType::kHtk;
+  Status s01 = audio::MelscaleFbanks(&output, 1024, 0, 1000, 40, 16000, norm, mel_type);
+  EXPECT_TRUE(s01.IsOk());
+}
+
+/// Feature: MelscaleFbanks.
+/// Description: Test operation with invalid input.
+/// Expectation: Throw exception as expected.
+TEST_F(MindDataTestPipeline, TestMelscaleFbanksWithInvalidInput) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestMelscaleFbanksWithInvalidInput.";
+  mindspore::MSTensor output;
+  MS_LOG(INFO) << "n_freqs is too low.";
+  NormType norm = NormType::kNone;
+  MelType mel_type = MelType::kHtk;
+  Status s01 = audio::MelscaleFbanks(&output, 1, 50, 1000, 20, 16000, norm, mel_type);
+  EXPECT_FALSE(s01.IsOk());
+  MS_LOG(INFO) << "n_mels is too high.";
+  Status s02 = audio::MelscaleFbanks(&output, 100, 50, 1000, 40, 16000, norm, mel_type);
+  EXPECT_FALSE(s02.IsOk());
 }
 
 TEST_F(MindDataTestPipeline, TestMuLawDecodingBasic) {
@@ -1065,12 +1132,12 @@ TEST_F(MindDataTestPipeline, TestOverdriveBasic) {
 
   int i = 0;
   while (row.size() != 0) {
-  auto col = row["waveform"];
-  ASSERT_EQ(col.Shape(), expected);
-  ASSERT_EQ(col.Shape().size(), 2);
-  ASSERT_EQ(col.DataType(), mindspore::DataType::kNumberTypeFloat32);
-  ASSERT_OK(iter->GetNextRow(&row));
-  i++;
+    auto col = row["waveform"];
+    ASSERT_EQ(col.Shape(), expected);
+    ASSERT_EQ(col.Shape().size(), 2);
+    ASSERT_EQ(col.DataType(), mindspore::DataType::kNumberTypeFloat32);
+    ASSERT_OK(iter->GetNextRow(&row));
+    i++;
   }
   EXPECT_EQ(i, 50);
   iter->Stop();
@@ -1136,12 +1203,12 @@ TEST_F(MindDataTestPipeline, TestPhaserBasic) {
 
   int i = 0;
   while (row.size() != 0) {
-  auto col = row["waveform"];
-  ASSERT_EQ(col.Shape(), expected);
-  ASSERT_EQ(col.Shape().size(), 2);
-  ASSERT_EQ(col.DataType(), mindspore::DataType::kNumberTypeFloat32);
-  ASSERT_OK(iter->GetNextRow(&row));
-  i++;
+    auto col = row["waveform"];
+    ASSERT_EQ(col.Shape(), expected);
+    ASSERT_EQ(col.Shape().size(), 2);
+    ASSERT_EQ(col.DataType(), mindspore::DataType::kNumberTypeFloat32);
+    ASSERT_OK(iter->GetNextRow(&row));
+    i++;
   }
   EXPECT_EQ(i, 50);
   iter->Stop();
@@ -1915,4 +1982,362 @@ TEST_F(MindDataTestPipeline, TestCreateDctWrongArg) {
   MS_LOG(INFO) << "n_mels is negative.";
   Status s04 = audio::CreateDct(&output, 200, -400, NormMode::kOrtho);
   EXPECT_FALSE(s04.IsOk());
+}
+
+/// Feature: DBToAmplitude
+/// Description: test DBToAmplitude in pipeline mode
+/// Expectation: the data is processed successfully
+TEST_F(MindDataTestPipeline, TestDBToAmplitudePipeline) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestDBToAmplitudePipeline.";
+  // Original waveform
+  std::shared_ptr<SchemaObj> schema = Schema();
+  ASSERT_OK(schema->add_column("waveform", mindspore::DataType::kNumberTypeFloat32, {2, 200}));
+  std::shared_ptr<Dataset> ds = RandomData(50, schema);
+  EXPECT_NE(ds, nullptr);
+
+  ds = ds->SetNumWorkers(4);
+  EXPECT_NE(ds, nullptr);
+
+  auto db_to_amplitude_op = audio::DBToAmplitude(2, 2);
+
+  ds = ds->Map({db_to_amplitude_op});
+  EXPECT_NE(ds, nullptr);
+
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_NE(ds, nullptr);
+
+  std::unordered_map<std::string, mindspore::MSTensor> row;
+  ASSERT_OK(iter->GetNextRow(&row));
+
+  std::vector<int64_t> expected = {2, 200};
+
+  int i = 0;
+  while (row.size() != 0) {
+    auto col = row["waveform"];
+    ASSERT_EQ(col.Shape(), expected);
+    ASSERT_EQ(col.Shape().size(), 2);
+    ASSERT_EQ(col.DataType(), mindspore::DataType::kNumberTypeFloat32);
+    ASSERT_OK(iter->GetNextRow(&row));
+    i++;
+  }
+  EXPECT_EQ(i, 50);
+
+  iter->Stop();
+}
+
+/// Feature: ComputeDeltas
+/// Description: test basic function of ComputeDeltas
+/// Expectation: get correct number of data
+TEST_F(MindDataTestPipeline, TestComputeDeltas) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestComputeDeltas.";
+  // Original waveform
+  std::shared_ptr<SchemaObj> schema = Schema();
+  ASSERT_OK(schema->add_column("inputData", mindspore::DataType::kNumberTypeFloat32, {2, 200}));
+  std::shared_ptr<Dataset> ds = RandomData(50, schema);
+  EXPECT_NE(ds, nullptr);
+
+  ds = ds->SetNumWorkers(4);
+  EXPECT_NE(ds, nullptr);
+
+  auto compute_deltas_op = audio::ComputeDeltas();
+
+  ds = ds->Map({compute_deltas_op});
+  EXPECT_NE(ds, nullptr);
+
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_NE(ds, nullptr);
+
+  std::unordered_map<std::string, mindspore::MSTensor> row;
+  ASSERT_OK(iter->GetNextRow(&row));
+
+  std::vector<int64_t> expected = {2, 200};
+
+  int i = 0;
+  while (row.size() != 0) {
+    auto col = row["inputData"];
+    ASSERT_EQ(col.Shape(), expected);
+    ASSERT_EQ(col.Shape().size(), 2);
+    ASSERT_EQ(col.DataType(), mindspore::DataType::kNumberTypeFloat32);
+    ASSERT_OK(iter->GetNextRow(&row));
+    i++;
+  }
+  EXPECT_EQ(i, 50);
+
+  iter->Stop();
+}
+
+/// Feature: ComputeDeltas
+/// Description: test wrong input args of ComputeDeltas
+/// Expectation: get nullptr of iterator
+TEST_F(MindDataTestPipeline, TestComputeDeltasWrongArgs) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestComputeDeltasWrongArgs.";
+  // Original waveform
+  std::shared_ptr<SchemaObj> schema = Schema();
+  ASSERT_OK(schema->add_column("inputData", mindspore::DataType::kNumberTypeFloat32, {2, 200}));
+  std::shared_ptr<Dataset> ds = RandomData(50, schema);
+  EXPECT_NE(ds, nullptr);
+
+  ds = ds->SetNumWorkers(4);
+  EXPECT_NE(ds, nullptr);
+  auto compute_deltas_op = audio::ComputeDeltas(2, mindspore::dataset::BorderType::kEdge);
+  ds = ds->Map({compute_deltas_op});
+  EXPECT_NE(ds, nullptr);
+
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  // Expect failure
+  EXPECT_EQ(iter, nullptr);
+}
+
+/// Feature: Gain
+/// Description: test Gain in pipeline mode
+/// Expectation: the data is processed successfully
+TEST_F(MindDataTestPipeline, TestGainPipeline) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestGainPipeline.";
+  // Original waveform
+  std::shared_ptr<SchemaObj> schema = Schema();
+  ASSERT_OK(schema->add_column("waveform", mindspore::DataType::kNumberTypeFloat32, {2, 200}));
+  std::shared_ptr<Dataset> ds = RandomData(50, schema);
+  EXPECT_NE(ds, nullptr);
+
+  ds = ds->SetNumWorkers(4);
+  EXPECT_NE(ds, nullptr);
+
+  auto GainOp = audio::Gain();
+
+  ds = ds->Map({GainOp});
+  EXPECT_NE(ds, nullptr);
+
+  // Filtered waveform by Gain
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_NE(ds, nullptr);
+
+  std::unordered_map<std::string, mindspore::MSTensor> row;
+  ASSERT_OK(iter->GetNextRow(&row));
+
+  std::vector<int64_t> expected = {2, 200};
+
+  int i = 0;
+  while (row.size() != 0) {
+    auto col = row["waveform"];
+    ASSERT_EQ(col.Shape(), expected);
+    ASSERT_EQ(col.Shape().size(), 2);
+    ASSERT_EQ(col.DataType(), mindspore::DataType::kNumberTypeFloat32);
+    ASSERT_OK(iter->GetNextRow(&row));
+    i++;
+  }
+  EXPECT_EQ(i, 50);
+
+  iter->Stop();
+}
+
+/// Feature: MelScale
+/// Description: test basic usage of MelScale
+/// Expectation: get correct number of data
+TEST_F(MindDataTestPipeline, TestMelScalePipeline) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestMelScalePipeline.";
+  // Original waveform
+  std::shared_ptr<SchemaObj> schema = Schema();
+  ASSERT_OK(schema->add_column("waveform", mindspore::DataType::kNumberTypeFloat32, {2, 4, 3}));
+  std::shared_ptr<Dataset> ds = RandomData(10, schema);
+  EXPECT_NE(ds, nullptr);
+
+  ds = ds->SetNumWorkers(4);
+  EXPECT_NE(ds, nullptr);
+
+  auto mel_scale_op1 = audio::MelScale(2, 10, 0, 0, 4);
+  ds = ds->Map({mel_scale_op1});
+  EXPECT_NE(ds, nullptr);
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_NE(ds, nullptr);
+  std::unordered_map<std::string, mindspore::MSTensor> row;
+  ASSERT_OK(iter->GetNextRow(&row));
+  std::vector<int64_t> expected = {2, 2, 3};
+  int i = 0;
+  while (row.size() != 0) {
+    auto col = row["waveform"];
+    ASSERT_EQ(col.Shape(), expected);
+    ASSERT_EQ(col.Shape().size(), 3);
+    ASSERT_EQ(col.DataType(), mindspore::DataType::kNumberTypeFloat32);
+    ASSERT_OK(iter->GetNextRow(&row));
+    i++;
+  }
+  EXPECT_EQ(i, 10);
+  iter->Stop();
+
+  std::shared_ptr<SchemaObj> schema2 = Schema();
+  ASSERT_OK(schema2->add_column("waveform", mindspore::DataType::kNumberTypeFloat64, {4, 20}));
+  ds = RandomData(10, schema2);
+  EXPECT_NE(ds, nullptr);
+  auto mel_scale_op2 = audio::MelScale(2, 10, -50, 100, 4);
+  ds = ds->Map({mel_scale_op2});
+  EXPECT_NE(ds, nullptr);
+  iter = ds->CreateIterator();
+  EXPECT_NE(ds, nullptr);
+  ASSERT_OK(iter->GetNextRow(&row));
+  expected = {2, 20};
+  i = 0;
+  while (row.size() != 0) {
+    auto col = row["waveform"];
+    ASSERT_EQ(col.Shape(), expected);
+    ASSERT_EQ(col.Shape().size(), 2);
+    ASSERT_EQ(col.DataType(), mindspore::DataType::kNumberTypeFloat64);
+    ASSERT_OK(iter->GetNextRow(&row));
+    i++;
+  }
+  EXPECT_EQ(i, 10);
+  iter->Stop();
+
+  std::shared_ptr<SchemaObj> schema3 = Schema();
+  ASSERT_OK(schema3->add_column("waveform", mindspore::DataType::kNumberTypeInt16, {8, 50}));
+  ds = RandomData(10, schema3);
+  EXPECT_NE(ds, nullptr);
+  auto mel_scale_op3 =
+    audio::MelScale(2, 100, 10, 100, 8, NormType::kSlaney, MelType::kHtk);
+  ds = ds->Map({mel_scale_op3});
+  EXPECT_NE(ds, nullptr);
+  iter = ds->CreateIterator();
+  EXPECT_NE(ds, nullptr);
+  ASSERT_OK(iter->GetNextRow(&row));
+  expected = {2, 50};
+  i = 0;
+  while (row.size() != 0) {
+    auto col = row["waveform"];
+    ASSERT_EQ(col.Shape(), expected);
+    ASSERT_EQ(col.Shape().size(), 2);
+    ASSERT_EQ(col.DataType(), mindspore::DataType::kNumberTypeFloat32);
+    ASSERT_OK(iter->GetNextRow(&row));
+    i++;
+  }
+  EXPECT_EQ(i, 10);
+  iter->Stop();
+}
+
+/// Feature: MelScale
+/// Description: test WrongArg of MelScale
+/// Expectation: return error
+TEST_F(MindDataTestPipeline, TestMelScaleWrongArgs) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestMelScaleWrongArgs.";
+
+  // MelScale: f_max must be greater than f_min.
+  std::shared_ptr<SchemaObj> schema = Schema();
+  ASSERT_OK(schema->add_column("waveform", mindspore::DataType::kNumberTypeFloat32, {2, 200}));
+  std::shared_ptr<Dataset> ds = RandomData(50, schema);
+  EXPECT_NE(ds, nullptr);
+  ds = ds->SetNumWorkers(4);
+  EXPECT_NE(ds, nullptr);
+  auto mel_scale_op = audio::MelScale(128, 16000, 1000, -100, -100, NormType::kSlaney, MelType::kSlaney);
+  ds = ds->Map({mel_scale_op});
+  EXPECT_NE(ds, nullptr);
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_EQ(iter, nullptr);
+
+  // MelScale: n_mels must be greater than 0.
+  mel_scale_op = audio::MelScale(-128, 16000, 1000, 10, 100, NormType::kSlaney, MelType::kSlaney);
+  ds = ds->Map({mel_scale_op});
+  EXPECT_NE(ds, nullptr);
+  iter = ds->CreateIterator();
+  EXPECT_EQ(iter, nullptr);
+
+  // MelScale: sample_rate must be greater than f_min.
+  mel_scale_op = audio::MelScale(128, -16000, 1000, 10, 100, NormType::kSlaney, MelType::kSlaney);
+  ds = ds->Map({mel_scale_op});
+  EXPECT_NE(ds, nullptr);
+  iter = ds->CreateIterator();
+  EXPECT_EQ(iter, nullptr);
+}
+
+/// Feature: PhaseVocoder
+/// Description: test PhaseVocoder in pipeline mode
+/// Expectation: the data is processed successfully
+TEST_F(MindDataTestPipeline, TestPhaseVocoderPipeline) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestPhaseVocoderPipeline.";
+  std::shared_ptr<SchemaObj> schema = Schema();
+
+  int freq = 1025;
+  int hop_length = 512;
+  ASSERT_OK(schema->add_column("waveform", mindspore::DataType::kNumberTypeFloat32, {2, freq, 30, 2}));
+
+  std::vector<float> phase_advance;
+  float tpnum = 0;
+  float step = (1.0 * M_PI * hop_length / (freq - 1));
+  for (int i = 0; i < freq; i++) {
+    phase_advance.push_back(tpnum);
+    tpnum += step;
+  }
+
+  std::shared_ptr<Dataset> ds = RandomData(5, schema);
+  EXPECT_NE(ds, nullptr);
+
+  ds = ds->SetNumWorkers(4);
+  EXPECT_NE(ds, nullptr);
+
+  std::shared_ptr<Tensor> phase_advance_tensor;
+  Tensor::CreateFromVector(phase_advance, TensorShape({1025, 1}), &phase_advance_tensor);
+  auto input_ms = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(phase_advance_tensor));
+
+  float rate = 1.3;
+  auto PhaseVocoder = audio::PhaseVocoder(rate, input_ms);
+
+  ds = ds->Map({PhaseVocoder});
+  EXPECT_NE(ds, nullptr);
+
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_NE(ds, nullptr);
+
+  std::unordered_map<std::string, mindspore::MSTensor> row;
+  ASSERT_OK(iter->GetNextRow(&row));
+
+  std::vector<int64_t> expected = {2, 1025, 24, 2};
+
+  int i = 0;
+  while (row.size() != 0) {
+    auto col = row["waveform"];
+    ASSERT_EQ(col.Shape(), expected);
+    ASSERT_EQ(col.Shape().size(), 4);
+    ASSERT_EQ(col.DataType(), mindspore::DataType::kNumberTypeFloat32);
+    ASSERT_OK(iter->GetNextRow(&row));
+    i++;
+  }
+  EXPECT_EQ(i, 5);
+
+  iter->Stop();
+}
+
+/// Feature: PhaseVocoder
+/// Description: test PhaseVocoder with wrong input
+/// Expectation: Throw exception as expected.
+TEST_F(MindDataTestPipeline, TestPhaseVocoderWrongArgs) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestPhaseVocoderWrongArgs.";
+  std::shared_ptr<SchemaObj> schema = Schema();
+
+  int freq = 1025;
+  int hop_length = 512;
+  ASSERT_OK(schema->add_column("waveform", mindspore::DataType::kNumberTypeFloat32, {2, freq, 30, 2}));
+
+  std::vector<float> phase_advance;
+  float tpnum = 0;
+  float step = (1.0 * M_PI * hop_length / (freq - 1));
+  for (int i = 0; i < freq; i++) {
+    phase_advance.push_back(tpnum);
+    tpnum += step;
+  }
+
+  std::shared_ptr<Tensor> phase_advance_tensor;
+  Tensor::CreateFromVector(phase_advance, TensorShape({1025, 1}), &phase_advance_tensor);
+  auto input_ms = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(phase_advance_tensor));
+
+  std::shared_ptr<Dataset> ds = RandomData(50, schema);
+  EXPECT_NE(ds, nullptr);
+
+  ds = ds->SetNumWorkers(4);
+  EXPECT_NE(ds, nullptr);
+
+  float rate = -2.0;
+  auto PhaseVocoder = audio::PhaseVocoder(rate, input_ms);
+
+  ds = ds->Map({PhaseVocoder});
+  EXPECT_NE(ds, nullptr);
+
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_EQ(iter, nullptr);
 }

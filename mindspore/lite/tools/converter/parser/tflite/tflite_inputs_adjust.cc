@@ -26,7 +26,6 @@
 #include "ops/space_to_batch_nd.h"
 #include "ops/space_to_depth.h"
 #include "tools/converter/quant_param_holder.h"
-#include "tools/converter/quantizer/quant_cast.h"
 #include "nnacl/op_base.h"
 #include "src/common/log_util.h"
 
@@ -173,7 +172,11 @@ bool TfliteInputsAdjust::Run(const FuncGraphPtr &graph) {
 
     if (opt::CheckPrimitiveType(cnode, prim::kPrimConv2dTransposeFusion)) {
       // output_shape, weights, input => input, weight
-      if (RET_OK != ReorderCnodeInputs(cnode.get(), {3, 2})) {
+      std::vector<size_t> perm = {3, 2};
+      for (size_t i = 4; i < cnode->size(); i++) {
+        perm.push_back(i);  // insert bias
+      }
+      if (RET_OK != ReorderCnodeInputs(cnode.get(), perm)) {
         MS_LOG(ERROR) << "Reorder deconv inputs failed";
         return false;
       }

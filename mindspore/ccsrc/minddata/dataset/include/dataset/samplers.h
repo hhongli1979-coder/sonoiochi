@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -20,22 +20,25 @@
 #include <memory>
 #include <vector>
 
+#include "include/api/types.h"
+
 namespace mindspore {
 namespace dataset {
-
 // Forward declare
 class SamplerObj;
 
 // Abstract class to represent a sampler in the data pipeline.
 /// \class Sampler samplers.h
 /// \brief An abstract base class to represent a sampler in the data pipeline.
-class Sampler : std::enable_shared_from_this<Sampler> {
+class MS_API Sampler : std::enable_shared_from_this<Sampler> {
   friend class AlbumDataset;
+  friend class Caltech256Dataset;
   friend class CelebADataset;
   friend class Cifar10Dataset;
   friend class Cifar100Dataset;
   friend class CityscapesDataset;
   friend class CLUEDataset;
+  friend class CMUArcticDataset;
   friend class CocoDataset;
   friend class CSVDataset;
   friend class DIV2KDataset;
@@ -43,7 +46,12 @@ class Sampler : std::enable_shared_from_this<Sampler> {
   friend class FakeImageDataset;
   friend class FashionMnistDataset;
   friend class FlickrDataset;
+  friend class GTZANDataset;
   friend class ImageFolderDataset;
+  friend class IMDBDataset;
+  friend class KMnistDataset;
+  friend class LibriTTSDataset;
+  friend class LJSpeechDataset;
   friend class ManifestDataset;
   friend class MindDataDataset;
   friend class MnistDataset;
@@ -52,22 +60,28 @@ class Sampler : std::enable_shared_from_this<Sampler> {
   friend class QMnistDataset;
   friend class RandomDataDataset;
   friend class SBUDataset;
+  friend class SemeionDataset;
+  friend class SpeechCommandsDataset;
+  friend class STL10Dataset;
+  friend class TedliumDataset;
   friend class TextFileDataset;
   friend class TFRecordDataset;
   friend class USPSDataset;
   friend class VOCDataset;
+  friend class WIDERFaceDataset;
+  friend class YesNoDataset;
   friend std::shared_ptr<SamplerObj> SelectSampler(int64_t, bool, int32_t, int32_t);
 
  public:
   /// \brief Constructor
-  Sampler() {}
+  Sampler() = default;
 
   /// \brief Destructor
   ~Sampler() = default;
 
   /// \brief A virtual function to add a child sampler.
   /// \param[in] child The child sampler to be added as a children of this sampler.
-  virtual void AddChild(std::shared_ptr<Sampler> child) { children_.push_back(child); }
+  virtual void AddChild(const std::shared_ptr<Sampler> &child) { children_.push_back(child); }
 
  protected:
   /// \brief Pure virtual function to convert a Sampler class into an IR Sampler object.
@@ -79,7 +93,7 @@ class Sampler : std::enable_shared_from_this<Sampler> {
 
 /// \brief A class to represent a Distributed Sampler in the data pipeline.
 /// \note A Sampler that accesses a shard of the dataset.
-class DistributedSampler final : public Sampler {
+class MS_API DistributedSampler final : public Sampler {
   friend std::shared_ptr<SamplerObj> SelectSampler(int64_t, bool, int32_t, int32_t);
 
  public:
@@ -121,7 +135,7 @@ class DistributedSampler final : public Sampler {
 /// \brief A class to represent a PK Sampler in the data pipeline.
 /// \note Samples K elements for each P class in the dataset.
 ///        This will sample all classes.
-class PKSampler final : public Sampler {
+class MS_API PKSampler final : public Sampler {
   friend std::shared_ptr<SamplerObj> SelectSampler(int64_t, bool, int32_t, int32_t);
 
  public:
@@ -153,7 +167,7 @@ class PKSampler final : public Sampler {
 
 /// \brief A class to represent a Random Sampler in the data pipeline.
 /// \note Samples the elements randomly.
-class RandomSampler final : public Sampler {
+class MS_API RandomSampler final : public Sampler {
   friend std::shared_ptr<SamplerObj> SelectSampler(int64_t, bool, int32_t, int32_t);
 
  public:
@@ -183,7 +197,7 @@ class RandomSampler final : public Sampler {
 
 /// \brief A class to represent a Sequential Sampler in the data pipeline.
 /// \note Samples the dataset elements sequentially, same as not having a sampler.
-class SequentialSampler final : public Sampler {
+class MS_API SequentialSampler final : public Sampler {
   friend std::shared_ptr<SamplerObj> SelectSampler(int64_t, bool, int32_t, int32_t);
 
  public:
@@ -213,7 +227,7 @@ class SequentialSampler final : public Sampler {
 
 /// \brief A class to represent a Subset Sampler in the data pipeline.
 /// \note Samples the elements from a sequence of indices.
-class SubsetSampler : public Sampler {
+class MS_API SubsetSampler : public Sampler {
   friend std::shared_ptr<SamplerObj> SelectSampler(int64_t, bool, int32_t, int32_t);
 
  public:
@@ -226,7 +240,7 @@ class SubsetSampler : public Sampler {
   ///      std::string folder_path = "/path/to/image/folder";
   ///      std::shared_ptr<Dataset> ds = ImageFolder(folder_path, false, std::make_shared<SubsetSampler>({0, 2, 5}));
   /// \endcode
-  explicit SubsetSampler(std::vector<int64_t> indices, int64_t num_samples = 0);
+  explicit SubsetSampler(const std::vector<int64_t> &indices, int64_t num_samples = 0);
 
   /// \brief Destructor.
   ~SubsetSampler() = default;
@@ -242,7 +256,7 @@ class SubsetSampler : public Sampler {
 
 /// \brief A class to represent a Subset Random Sampler in the data pipeline.
 /// \note Samples the elements randomly from a sequence of indices.
-class SubsetRandomSampler final : public SubsetSampler {
+class MS_API SubsetRandomSampler final : public SubsetSampler {
   friend std::shared_ptr<SamplerObj> SelectSampler(int64_t, bool, int32_t, int32_t);
 
  public:
@@ -255,7 +269,7 @@ class SubsetRandomSampler final : public SubsetSampler {
   ///      std::string folder_path = "/path/to/image/folder";
   ///      std::shared_ptr<Dataset> ds = ImageFolder(folder_path, false, std::make_shared<SubsetRandomSampler>({2, 7}));
   /// \endcode
-  explicit SubsetRandomSampler(std::vector<int64_t> indices, int64_t num_samples = 0);
+  explicit SubsetRandomSampler(const std::vector<int64_t> &indices, int64_t num_samples = 0);
 
   /// \brief Destructor.
   ~SubsetRandomSampler() = default;
@@ -269,7 +283,7 @@ class SubsetRandomSampler final : public SubsetSampler {
 /// \brief A class to represent a Weighted Random Sampler in the data pipeline.
 /// \note Samples the elements from [0, len(weights) - 1] randomly with the given
 ///        weights (probabilities).
-class WeightedRandomSampler final : public Sampler {
+class MS_API WeightedRandomSampler final : public Sampler {
   friend std::shared_ptr<SamplerObj> SelectSampler(int64_t, bool, int32_t, int32_t);
 
  public:
@@ -285,7 +299,7 @@ class WeightedRandomSampler final : public Sampler {
   ///      std::string folder_path = "/path/to/image/folder";
   ///      std::shared_ptr<Dataset> ds = ImageFolder(folder_path, false, sampler);
   /// \endcode
-  explicit WeightedRandomSampler(std::vector<double> weights, int64_t num_samples = 0, bool replacement = true);
+  explicit WeightedRandomSampler(const std::vector<double> &weights, int64_t num_samples = 0, bool replacement = true);
 
   /// \brief Destructor.
   ~WeightedRandomSampler() = default;
@@ -300,7 +314,6 @@ class WeightedRandomSampler final : public Sampler {
   int64_t num_samples_;
   bool replacement_;
 };
-
 }  // namespace dataset
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_MINDDATA_DATASET_INCLUDE_DATASET_SAMPLERS_H_

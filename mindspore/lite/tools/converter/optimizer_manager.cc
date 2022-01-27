@@ -16,19 +16,33 @@
 
 #include "tools/converter/optimizer_manager.h"
 #include <map>
+#include <set>
 #include <string>
 #include <vector>
 #include "backend/optimizer/common/pass.h"
 #include "src/common/log_util.h"
+#include "tools/converter/parser/parser_utils.h"
 #include "include/registry/pass_base.h"
+#include "nnacl/op_base.h"
 
 namespace mindspore {
 namespace lite {
 std::map<std::string, opt::PassPtr> PassStorage::pass_storage_;
+std::set<std::string> PassStorage::inaccessible_for_outer_;
 bool RunOptimizerPass(const FuncGraphPtr &func_graph, const std::vector<std::string> &pass_names) {
   if (func_graph == nullptr) {
     MS_LOG(ERROR) << "func graph is nullptr.";
     return false;
+  }
+  auto manager = func_graph->manager();
+  if (manager == nullptr) {
+    manager = Manage(func_graph, true);
+    MS_CHECK_TRUE_RET(manager != nullptr, false);
+    std::set<FuncGraphPtr> all_func_graphs;
+    GetAllFuncGraph(func_graph, &all_func_graphs);
+    for (auto &graph : all_func_graphs) {
+      manager->AddFuncGraph(graph);
+    }
   }
   for (auto &pass_name : pass_names) {
     auto pass_outer = registry::PassRegistry::GetPassFromStoreRoom(pass_name);
@@ -45,7 +59,7 @@ bool RunOptimizerPass(const FuncGraphPtr &func_graph, const std::vector<std::str
       return false;
     }
     if (!pass_builtin->Run(func_graph)) {
-      MS_LOG(ERROR) << "run pass failed, pass name is " << pass_name;
+      MS_LOG(WARNING) << "run pass failed, pass name is " << pass_name;
       return false;
     }
   }
@@ -58,6 +72,12 @@ bool RunExternalPass(const FuncGraphPtr &func_graph, registry::PassPosition posi
     return false;
   }
   auto schedule_task = registry::PassRegistry::GetOuterScheduleTask(position);
+  for (const auto &pass_name : schedule_task) {
+    if (!PassStorage::IsAccessibleForOuter(pass_name)) {
+      MS_LOG(ERROR) << pass_name << " is an inaccessible pass for outer calling.";
+      return false;
+    }
+  }
   if (!RunOptimizerPass(func_graph, schedule_task)) {
     MS_LOG(WARNING) << "run external scheduled task failed.";
     return false;

@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -25,15 +25,12 @@
 namespace mindspore {
 namespace kernel {
 template <typename T, typename S>
-class OneHotGpuFwdKernel : public GpuKernel {
+class OneHotFwdGpuKernelMod : public NativeGpuKernelMod {
  public:
-  OneHotGpuFwdKernel()
+  OneHotFwdGpuKernelMod()
       : input_size_(1), output_size_(1), depth_(0), left_dim_size_(1), right_dim_size_(1), is_null_input_(false) {}
-  ~OneHotGpuFwdKernel() = default;
+  ~OneHotFwdGpuKernelMod() = default;
 
-  const std::vector<size_t> &GetInputSizeList() const override { return input_size_list_; }
-  const std::vector<size_t> &GetOutputSizeList() const override { return output_size_list_; }
-  const std::vector<size_t> &GetWorkspaceSizeList() const override { return workspace_size_list_; }
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs, void *stream_ptr) override {
     if (is_null_input_) {
@@ -49,21 +46,23 @@ class OneHotGpuFwdKernel : public GpuKernel {
     return true;
   }
   bool Init(const CNodePtr &kernel_node) override {
+    auto kernel_name = AnfAlgo::GetCNodeName(kernel_node);
     int64_t axis = GetAttr<int64_t>(kernel_node, "axis");
     auto input_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
     auto output_shape = AnfAlgo::GetOutputInferShape(kernel_node, 0);
-    is_null_input_ = CHECK_NULL_INPUT(input_shape) || CHECK_NULL_INPUT(output_shape);
+    is_null_input_ =
+      CHECK_SHAPE_NULL(input_shape, kernel_name, "input") || CHECK_SHAPE_NULL(output_shape, kernel_name, "output");
     if (is_null_input_) {
-      MS_LOG(WARNING) << "For 'OneHotGpuKernel', input or output is null";
       InitSizeLists();
       return true;
     }
     int64_t input_dims = static_cast<int64_t>(input_shape.size());
     int64_t output_dims = static_cast<int64_t>(output_shape.size());
     if (axis >= input_dims || axis >= output_dims) {
-      MS_LOG(ERROR) << "invalid one hot axis value: " << axis << " for input dims size: " << input_shape.size()
-                    << " or output dims size: " << output_dims;
-      return false;
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_
+                        << "', the 'axis' should be less than the dimension of input and output"
+                        << ", but got 'axis': " << axis << ", the dimension of input: " << input_dims
+                        << ", the dimension of output: " << output_dims;
     }
     const int64_t default_axis = -1;
 
@@ -100,10 +99,6 @@ class OneHotGpuFwdKernel : public GpuKernel {
   }
 
  private:
-  std::vector<size_t> input_size_list_;
-  std::vector<size_t> output_size_list_;
-  std::vector<size_t> workspace_size_list_;
-
   size_t input_size_;
   size_t output_size_;
 

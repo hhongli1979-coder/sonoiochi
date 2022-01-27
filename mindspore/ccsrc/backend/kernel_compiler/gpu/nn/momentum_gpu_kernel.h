@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -25,9 +25,9 @@ namespace mindspore {
 namespace kernel {
 constexpr size_t INPUT_NUM = 5;
 template <typename T, typename S, typename G>
-class MomentumGpuKernel : public GpuKernel {
+class MomentumGpuKernelMod : public NativeGpuKernelMod {
  public:
-  MomentumGpuKernel()
+  MomentumGpuKernelMod()
       : use_nesterov_(false),
         is_null_input_(false),
         variable_size_(0),
@@ -35,10 +35,7 @@ class MomentumGpuKernel : public GpuKernel {
         learning_rate_size_(0),
         gradient_size_(0),
         momentum_size_(0) {}
-  ~MomentumGpuKernel() override = default;
-  const std::vector<size_t> &GetInputSizeList() const override { return input_size_list_; }
-  const std::vector<size_t> &GetOutputSizeList() const override { return output_size_list_; }
-  const std::vector<size_t> &GetWorkspaceSizeList() const override { return workspace_size_list_; }
+  ~MomentumGpuKernelMod() override = default;
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &, const std::vector<AddressPtr> &,
               void *stream_ptr) override {
@@ -55,10 +52,11 @@ class MomentumGpuKernel : public GpuKernel {
     return true;
   }
   bool Init(const CNodePtr &kernel_node) override {
+    auto kernel_name = AnfAlgo::GetCNodeName(kernel_node);
     size_t input_num = AnfAlgo::GetInputTensorNum(kernel_node);
     if (input_num != INPUT_NUM) {
-      MS_LOG(ERROR) << "Input number is " << input_num << ", but momentum needs " << INPUT_NUM << " inputs.";
-      return false;
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of inputs should be " << INPUT_NUM << ", but got "
+                        << input_num;
     }
     use_nesterov_ = GetAttr<bool>(kernel_node, "use_nesterov");
 
@@ -71,10 +69,10 @@ class MomentumGpuKernel : public GpuKernel {
     auto variable_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
     auto accumulation_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 1);
     auto gradient_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 3);
-    is_null_input_ =
-      CHECK_NULL_INPUT(variable_shape) || CHECK_NULL_INPUT(accumulation_shape) || CHECK_NULL_INPUT(gradient_shape);
+    is_null_input_ = CHECK_SHAPE_NULL(variable_shape, kernel_name, "variable") ||
+                     CHECK_SHAPE_NULL(accumulation_shape, kernel_name, "accumulation") ||
+                     CHECK_SHAPE_NULL(gradient_shape, kernel_name, "gradient");
     if (is_null_input_) {
-      MS_LOG(WARNING) << "For 'MomentumGpuKernel', input is null.";
       InitSizeLists();
       return true;
     }
@@ -111,10 +109,6 @@ class MomentumGpuKernel : public GpuKernel {
   size_t learning_rate_size_;
   size_t gradient_size_;
   size_t momentum_size_;
-
-  std::vector<size_t> input_size_list_;
-  std::vector<size_t> output_size_list_;
-  std::vector<size_t> workspace_size_list_;
 };
 }  // namespace kernel
 }  // namespace mindspore

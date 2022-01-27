@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the
  * "License");
@@ -31,14 +31,10 @@ namespace mindspore {
 namespace kernel {
 constexpr size_t INPUT_NUM = 7;
 template <typename T>
-class SparseApplyProximalAdagradKernel : public GpuKernel {
+class SparseApplyProximalAdagradKernelMod : public NativeGpuKernelMod {
  public:
-  SparseApplyProximalAdagradKernel() { ResetResource(); }
-  ~SparseApplyProximalAdagradKernel() override = default;
-
-  const std::vector<size_t> &GetInputSizeList() const override { return input_size_list_; }
-  const std::vector<size_t> &GetOutputSizeList() const override { return output_size_list_; }
-  const std::vector<size_t> &GetWorkspaceSizeList() const override { return workspace_size_list_; }
+  SparseApplyProximalAdagradKernelMod() { ResetResource(); }
+  ~SparseApplyProximalAdagradKernelMod() override = default;
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
               const std::vector<AddressPtr> &outputs, void *stream_ptr) override {
@@ -62,11 +58,11 @@ class SparseApplyProximalAdagradKernel : public GpuKernel {
   }
 
   bool Init(const CNodePtr &kernel_node) override {
+    auto kernel_name = AnfAlgo::GetCNodeName(kernel_node);
     size_t input_num = AnfAlgo::GetInputTensorNum(kernel_node);
     if (input_num != INPUT_NUM) {
-      MS_LOG(ERROR) << "Input number is " << input_num << ", but SparseApplyProximalAdagrad needs " << INPUT_NUM
-                    << " inputs.";
-      return false;
+      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of inputs should be " << INPUT_NUM << ", but got "
+                        << input_num;
     }
 
     variable_size_ = sizeof(T);
@@ -82,11 +78,12 @@ class SparseApplyProximalAdagradKernel : public GpuKernel {
     auto learning_rate_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 2);
     auto gradient_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 5);
     auto indices_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 6);
-    is_null_input_ = CHECK_NULL_INPUT(variable_shape) || CHECK_NULL_INPUT(accumulation_shape) ||
-                     CHECK_NULL_INPUT(learning_rate_shape) || CHECK_NULL_INPUT(gradient_shape) ||
-                     CHECK_NULL_INPUT(indices_shape);
+    is_null_input_ = CHECK_SHAPE_NULL(variable_shape, kernel_name, "var") ||
+                     CHECK_SHAPE_NULL(accumulation_shape, kernel_name, "accum") ||
+                     CHECK_SHAPE_NULL(learning_rate_shape, kernel_name, "lr") ||
+                     CHECK_SHAPE_NULL(gradient_shape, kernel_name, "grad") ||
+                     CHECK_SHAPE_NULL(indices_shape, kernel_name, "indices");
     if (is_null_input_) {
-      MS_LOG(WARNING) << "For 'SparseApplyProximalAdagradGpuKernel', input is null";
       InitSizeLists();
       return true;
     }
@@ -149,10 +146,6 @@ class SparseApplyProximalAdagradKernel : public GpuKernel {
   size_t l2_regularization_size_;
   size_t gradient_size_;
   size_t indices_size_;
-
-  std::vector<size_t> input_size_list_;
-  std::vector<size_t> output_size_list_;
-  std::vector<size_t> workspace_size_list_;
 };
 }  // namespace kernel
 }  // namespace mindspore

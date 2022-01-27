@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -16,9 +16,9 @@
 #include "backend/session/kernel_graph.h"
 #include <algorithm>
 #include <queue>
-#include <unordered_set>
 #include <set>
 #include <exception>
+#include "utils/hash_set.h"
 #include "base/core_ops.h"
 #include "ir/param_info.h"
 #include "utils/utils.h"
@@ -28,6 +28,8 @@
 #include "backend/kernel_compiler/kernel_build_info.h"
 #include "runtime/device/kernel_runtime_manager.h"
 #include "backend/kernel_compiler/common_utils.h"
+#include "backend/optimizer/common/helper.h"
+#include "utils/anf_utils.h"
 
 namespace mindspore {
 namespace session {
@@ -39,7 +41,7 @@ const std::set<std::string> kOpAssignKernelNameList = {prim::kPrimAssign->name()
                                                        prim::kPrimAssignSub->name()};
 
 void PushNoVisitedNode(const AnfNodePtr &node, std::queue<AnfNodePtr> *que,
-                       std::unordered_set<AnfNodePtr> *visited_nodes) {
+                       mindspore::HashSet<AnfNodePtr> *visited_nodes) {
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(que);
   MS_EXCEPTION_IF_NULL(visited_nodes);
@@ -136,6 +138,31 @@ std::string GetNodeGroup(const AnfNodePtr &node) {
   }
   return "";
 }
+
+void SetInternalOutputAttr(const AnfNodePtr &node) {
+  if (!opt::IsNopNode(node)) {
+    return;
+  }
+  auto p = GetCNodePrimitive(node);
+  if (p == nullptr) return;
+  auto prim_node = NewValueNode(p->Clone());
+  node->cast<CNodePtr>()->set_input(kAnfPrimitiveIndex, prim_node);
+  AnfAlgo::SetNodeAttr(kAttrIsInternalOutputNopNode, MakeValue(true), node);
+}
+
+bool NeedOptimize(const AnfNodePtr &node, const std::string &optimized_comm_group) {
+  bool is_fused_comm = AnfAlgo::IsFusedCommunicationOp(node);
+  if (!is_fused_comm) {
+    return false;
+  }
+  auto node_group = GetNodeGroup(node);
+  if (node_group.find(kSyncBnGroup) == string::npos) {
+    if (optimized_comm_group.empty() || node_group == optimized_comm_group) {
+      return true;
+    }
+  }
+  return false;
+}
 }  // namespace
 
 AnfNodePtr KernelGraph::MakeValueNode(const AnfNodePtr &node) const {
@@ -162,8 +189,8 @@ std::vector<AnfNodePtr> KernelGraph::outputs() const {
   return std::vector<AnfNodePtr>(1, graph_output);
 }
 
-void KernelGraph::EnqueueActiveNodes(const AnfNodePtr &node, std::queue<AnfNodePtr> *visit_queue,
-                                     std::unordered_set<AnfNodePtr> *visited_nodes, bool comm_first) {
+void KernelGraph::EnqueueReadyNodes(const AnfNodePtr &node, std::queue<AnfNodePtr> *visit_queue,
+                                    mindspore::HashSet<AnfNodePtr> *visited_nodes, bool comm_first) {
   MS_EXCEPTION_IF_NULL(visit_queue);
   MS_EXCEPTION_IF_NULL(visited_nodes);
   auto it = node_output_edges_.find(node);
@@ -195,7 +222,7 @@ void KernelGraph::EnqueueActiveNodes(const AnfNodePtr &node, std::queue<AnfNodeP
       (void)visited_nodes->insert(next_node);
       bool is_comm_node = AnfAlgo::IsCommunicationOp(next_node);
       if (AnfAlgo::CheckPrimitiveType(next_node, prim::kPrimLoad)) {
-        EnqueueActiveNodes(next_node, visit_queue, visited_nodes);
+        EnqueueReadyNodes(next_node, visit_queue, visited_nodes);
       } else if ((is_comm_node && comm_first) || (!is_comm_node && !comm_first)) {
         MS_LOG(DEBUG) << "Visit node:" << next_node->DebugString();
         visit_queue->push(next_node);
@@ -213,59 +240,56 @@ void KernelGraph::SetExecOrderByDefault() {
   std::queue<AnfNodePtr> seed_nodes;
   UpdateNodeEdgeList(&seed_nodes);
   execution_order_.clear();
-  std::unordered_set<AnfNodePtr> visited_nodes;
-  std::queue<AnfNodePtr> zero_input_nodes;
+  mindspore::HashSet<AnfNodePtr> visited_nodes;
+  std::queue<AnfNodePtr> ready_nodes;
   std::queue<AnfNodePtr> delay_comm_stack;
-  std::queue<AnfNodePtr> communication_descendants;
+  std::queue<AnfNodePtr> ready_comm_descendants;
+  std::queue<AnfNodePtr> *handle_queue_ptr;
   std::string optimized_comm_group;
   while (!seed_nodes.empty() || !delay_comm_stack.empty()) {
     // seed nodes first, then delay comm nodes
     if (seed_nodes.empty()) {
-      EnqueueActiveNodes(delay_comm_stack.front(), &communication_descendants, &visited_nodes, false);
+      EnqueueReadyNodes(delay_comm_stack.front(), &ready_comm_descendants, &visited_nodes, false);
       delay_comm_stack.pop();
     } else {
-      zero_input_nodes.push(seed_nodes.front());
+      ready_nodes.push(seed_nodes.front());
       seed_nodes.pop();
     }
     // comm descendant first, then common queue
-    while (!zero_input_nodes.empty() || !communication_descendants.empty()) {
+    while (!ready_nodes.empty() || !ready_comm_descendants.empty()) {
       AnfNodePtr node = nullptr;
-      bool is_communication_descendant = false;
-      if (communication_descendants.empty()) {
-        node = zero_input_nodes.front();
-        zero_input_nodes.pop();
+      if (ready_comm_descendants.empty()) {
+        handle_queue_ptr = &ready_nodes;
+        node = ready_nodes.front();
+        ready_nodes.pop();
       } else {
-        node = communication_descendants.front();
-        communication_descendants.pop();
-        is_communication_descendant = true;
+        handle_queue_ptr = &ready_comm_descendants;
+        node = ready_comm_descendants.front();
+        ready_comm_descendants.pop();
       }
       // add execute node
       MS_EXCEPTION_IF_NULL(node);
-      if (node->isa<CNode>() && AnfAlgo::IsRealKernel(node)) {
+      if (node->isa<CNode>() && AnfUtils::IsRealKernel(node)) {
         execution_order_.push_back(node->cast<CNodePtr>());
       }
       // delay execute comm ops that need optimize
-      bool is_fused_comm = AnfAlgo::IsFusedCommunicationOp(node);
-      bool optimize_comm = false;
-      if (is_fused_comm && optimized_comm_group.empty()) {
-        auto node_group = GetNodeGroup(node);
-        if (node_group.find(kSyncBnGroup) == string::npos) {
-          optimized_comm_group = node_group;
-          optimize_comm = true;
-        }
-      }
+      bool is_comm = AnfAlgo::IsCommunicationOp(node);
+      bool optimize_comm = NeedOptimize(node, optimized_comm_group);
       if (optimize_comm) {
+        optimized_comm_group = GetNodeGroup(node);
         while (!delay_comm_stack.empty()) {
-          EnqueueActiveNodes(delay_comm_stack.front(), &communication_descendants, &visited_nodes, false);
+          EnqueueReadyNodes(delay_comm_stack.front(), &ready_comm_descendants, &visited_nodes, false);
           delay_comm_stack.pop();
         }
         delay_comm_stack.push(node);
-      } else if (is_fused_comm) {
+      } else if (is_comm) {
+        if (delay_comm_stack.size() > 1) {
+          EnqueueReadyNodes(delay_comm_stack.front(), &ready_comm_descendants, &visited_nodes, false);
+          delay_comm_stack.pop();
+        }
         delay_comm_stack.push(node);
-      } else if (is_communication_descendant) {
-        EnqueueActiveNodes(node, &communication_descendants, &visited_nodes);
       } else {
-        EnqueueActiveNodes(node, &zero_input_nodes, &visited_nodes);
+        EnqueueReadyNodes(node, handle_queue_ptr, &visited_nodes);
       }
     }
   }
@@ -527,7 +551,7 @@ void KernelGraph::SetKernelInfoForNode(const AnfNodePtr &node) const {
     if (AnfAlgo::GetInputTensorNum(node) == 0) {
       kernel_info->set_feature_map_flag(true);
     }
-    if (AnfAlgo::IsRealKernel(node)) {
+    if (AnfUtils::IsRealKernel(node)) {
       // if the node only has the primitive(such as getNext) or the node's input has a feature map input
       // then the node's output is a feature map output
       AnfAlgo::SetNodeAttr(kIsFeatureMapOutput, MakeValue(kernel_info->is_feature_map()), node);
@@ -618,7 +642,7 @@ ValueNodePtr KernelGraph::NewValueNode(const tensor::TensorPtr &input_tensor) {
   ValueNodePtr value_node = nullptr;
   if (input_tensor->data_type() == kObjectTypeString) {
     std::string value_string;
-    value_string.assign(reinterpret_cast<char *>(input_tensor->data_c()), input_tensor->data().size());
+    value_string.assign(reinterpret_cast<char *>(input_tensor->data_c()), LongToSize(input_tensor->data().size()));
     StringImmPtr string_imm_value = std::make_shared<StringImm>(value_string);
     value_node = std::make_shared<ValueNode>(string_imm_value);
   } else {
@@ -738,7 +762,7 @@ const std::vector<AnfNodePtr> &KernelGraph::inputs() const {
   return *inputs_;
 }
 
-void KernelGraph::FrontBackendlMapAdd(const AnfNodePtr &front_anf, const AnfNodePtr &backend_anf) {
+void KernelGraph::FrontBackendMapAdd(const AnfNodePtr &front_anf, const AnfNodePtr &backend_anf) {
   MS_EXCEPTION_IF_NULL(front_anf);
   MS_EXCEPTION_IF_NULL(backend_anf);
   if (front_backend_anf_map_.find(front_anf) != front_backend_anf_map_.end()) {
@@ -764,35 +788,40 @@ void KernelGraph::FrontBackendlMapUpdate(const AnfNodePtr &old_backend_anf, cons
     MS_LOG(DEBUG) << "Old same with new:" << old_backend_anf->DebugString();
     return;
   }
-  if (backend_front_anf_map_.find(old_backend_anf) == backend_front_anf_map_.end()) {
+  auto bf_iter = backend_front_anf_map_.find(old_backend_anf);
+  if (bf_iter == backend_front_anf_map_.end()) {
     MS_LOG(DEBUG) << "Old_backend_anf " << old_backend_anf->DebugString() << " is not exist in the map";
     return;
   }
-  if (front_backend_anf_map_.find(backend_front_anf_map_[old_backend_anf]) == front_backend_anf_map_.end()) {
+  auto front_anf = bf_iter->second;
+  auto fb_iter = front_backend_anf_map_.find(front_anf);
+  if (fb_iter == front_backend_anf_map_.end()) {
     MS_LOG(EXCEPTION) << "Anf is not exist in the map ,old " << old_backend_anf->DebugString();
   }
+  fb_iter->second = new_backend_anf;
+  // Delete old kernel, should be called before add new item to map.
+  (void)backend_front_anf_map_.erase(bf_iter);
+  backend_front_anf_map_[new_backend_anf] = front_anf;
   if (IsInternalOutput(old_backend_anf)) {
     ReplaceInternalOutput(old_backend_anf, new_backend_anf);
   }
-  front_backend_anf_map_[backend_front_anf_map_[old_backend_anf]] = new_backend_anf;
-  backend_front_anf_map_[new_backend_anf] = backend_front_anf_map_[old_backend_anf];
-  // delete old kernel
-  (void)backend_front_anf_map_.erase(old_backend_anf);
 }
 
 // get kernel by anf
 AnfNodePtr KernelGraph::GetBackendAnfByFrontAnf(const AnfNodePtr &front_anf) {
-  if (front_backend_anf_map_.find(front_anf) == front_backend_anf_map_.end()) {
+  auto iter = front_backend_anf_map_.find(front_anf);
+  if (iter == front_backend_anf_map_.end()) {
     return nullptr;
   }
-  return front_backend_anf_map_[front_anf];
+  return iter->second;
 }
 
-AnfNodePtr KernelGraph::GetFrontAnfByBackendAnf(const AnfNodePtr &backend_anf) {
-  if (backend_front_anf_map_.find(backend_anf) == backend_front_anf_map_.end()) {
+AnfNodePtr KernelGraph::GetFrontAnfByBackendAnf(const AnfNodePtr &backend_anf) const {
+  auto iter = backend_front_anf_map_.find(backend_anf);
+  if (iter == backend_front_anf_map_.end()) {
     return nullptr;
   }
-  return backend_front_anf_map_[backend_anf];
+  return iter->second;
 }
 
 bool KernelGraph::BackendNodeExistInFrontBackendMap(const AnfNodePtr &backend_anf) {
@@ -800,10 +829,11 @@ bool KernelGraph::BackendNodeExistInFrontBackendMap(const AnfNodePtr &backend_an
 }
 
 ValueNodePtr KernelGraph::GetValueNodeByTensor(const mindspore::tensor::TensorPtr &tensor) {
-  if (tensor_to_value_node_map_.find(tensor) == tensor_to_value_node_map_.end()) {
+  auto iter = tensor_to_value_node_map_.find(tensor);
+  if (iter == tensor_to_value_node_map_.end()) {
     return nullptr;
   }
-  return tensor_to_value_node_map_[tensor];
+  return iter->second;
 }
 
 void KernelGraph::TensorValueNodeMapAdd(const tensor::TensorPtr &tensor, const ValueNodePtr &value_node) {
@@ -816,29 +846,12 @@ void KernelGraph::AddDependEdge(const AnfNodePtr &node, const AnfNodePtr &input,
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(input);
   MS_LOG(DEBUG) << "Input:" << input->DebugString() << ",  node:" << node->DebugString() << ",num:" << depend_edge_num;
-  auto output_depend_edge = std::pair<AnfNodePtr, size_t>(node, depend_edge_num);
   // add output depend edge of input
-  auto output_it = node_output_edges_.find(input);
-  if (output_it == node_output_edges_.end()) {
-    node_output_edges_[input] = std::vector<std::pair<AnfNodePtr, size_t>>{output_depend_edge};
-  } else {
-    output_it->second.push_back(output_depend_edge);
-  }
+  node_output_edges_[input].emplace_back(node, depend_edge_num);
   // add input depend edge of output
-  auto input_depend_edge = std::pair<AnfNodePtr, size_t>(input, depend_edge_num);
-  auto input_it = node_input_edges_.find(node);
-  if (input_it == node_input_edges_.end()) {
-    node_input_edges_[node] = std::vector<std::pair<AnfNodePtr, size_t>>{input_depend_edge};
-  } else {
-    input_it->second.push_back(input_depend_edge);
-  }
+  node_input_edges_[node].emplace_back(input, depend_edge_num);
   // add node input depend num
-  auto depend_it = node_input_num_.find(node);
-  if (depend_it == node_input_num_.end()) {
-    node_input_num_[node] = depend_edge_num;
-  } else {
-    depend_it->second += depend_edge_num;
-  }
+  node_input_num_[node] += depend_edge_num;
 }
 
 std::vector<AnfNodePtr> KernelGraph::GetOutputNodes(const AnfNodePtr &node) {
@@ -848,8 +861,9 @@ std::vector<AnfNodePtr> KernelGraph::GetOutputNodes(const AnfNodePtr &node) {
     MS_LOG(EXCEPTION) << "Can't find node[" << node->DebugString() << "]";
   }
   std::vector<AnfNodePtr> output_nodes;
-  auto trans = [](const std::pair<AnfNodePtr, size_t> &pair) -> AnfNodePtr { return pair.first; };
-  (void)std::transform(it->second.begin(), it->second.end(), std::back_inserter(output_nodes), trans);
+  output_nodes.reserve(it->second.size());
+  (void)std::transform(it->second.begin(), it->second.end(), std::back_inserter(output_nodes),
+                       [](const auto &p) { return p.first; });
   return output_nodes;
 }
 
@@ -858,14 +872,14 @@ void KernelGraph::UpdateNodeEdgeList(std::queue<AnfNodePtr> *seed_nodes) {
   node_output_edges_.clear();
   node_input_num_.clear();
   node_input_edges_.clear();
-  std::unordered_set<AnfNodePtr> visited_nodes;
+  mindspore::HashSet<AnfNodePtr> visited_nodes;
   std::queue<AnfNodePtr> que;
   que.push(get_return());
   while (!que.empty()) {
     auto node = que.front();
     que.pop();
     MS_EXCEPTION_IF_NULL(node);
-    if (node->isa<Parameter>() || node->isa<ValueNode>()) {
+    if (node->isa<Parameter>() || node->isa<ValueNode>() || AnfUtils::IsCustomActorNode(node)) {
       seed_nodes->push(node);
       continue;
     }
@@ -900,15 +914,29 @@ void KernelGraph::AddRefCorrespondPairs(const AnfWithOutIndex &final_pair, const
     MS_LOG(EXCEPTION) << "Out_pair is already in RefOutputMap, node is " << final_pair.first->DebugString()
                       << ", index is " << final_pair.second;
   }
-  (void)ref_out_in_map_.insert(std::make_pair(final_pair, origin_pair));
+  (void)ref_out_in_map_.emplace(final_pair, origin_pair);
 }
 
 bool KernelGraph::RemoveValueNodeFromGraph(const ValueNodePtr &value_node) {
-  if (graph_value_nodes_.find(value_node) != graph_value_nodes_.end()) {
-    (void)graph_value_nodes_.erase(value_node);
-    return true;
+  return graph_value_nodes_.erase(value_node) != 0;
+}
+
+void KernelGraph::SetOutputNodeToTensor(const KernelMapTensor &node_to_tensor) {
+  output_node_to_tensor_ = node_to_tensor;
+  for (const auto &item : output_node_to_tensor_) {
+    auto node = item.first.first;
+    auto out_index = item.first.second;
+    if (!opt::IsNopNode(node)) {
+      continue;
+    }
+    while (opt::IsNopNode(node)) {
+      const auto kernel_with_index = AnfAlgo::GetPrevNodeOutput(node, 0);
+      node = kernel_with_index.first;
+      out_index = kernel_with_index.second;
+    }
+    KernelWithIndex real_output{node, out_index};
+    nop_node_output_map_.emplace(real_output, item.first);
   }
-  return false;
 }
 
 void KernelGraph::ReplaceGraphInput(const AnfNodePtr &old_parameter, const AnfNodePtr &new_parameter) {
@@ -923,6 +951,7 @@ void KernelGraph::ReplaceGraphInput(const AnfNodePtr &old_parameter, const AnfNo
       MS_LOG(INFO) << "Replace input of graph:" << graph_id_ << ", old graph input: " << old_parameter->DebugString()
                    << ",new graph input:" << new_parameter->DebugString();
       (*inputs_)[i] = new_parameter;
+      FrontBackendlMapUpdate(old_parameter, new_parameter);
       break;
     }
   }
@@ -1050,6 +1079,7 @@ void KernelGraph::AddInternalOutput(const AnfNodePtr &front_node, const AnfNodeP
   }
   MS_LOG(INFO) << "Add internal node " << node->DebugString() << " with front node " << front_node->DebugString();
   front_to_internal_outputs_map_[front_node] = node;
+  SetInternalOutputAttr(node);
   if (AnfAlgo::CheckPrimitiveType(front_node, prim::kPrimTupleGetItem)) {
     output_idx = AnfAlgo::GetTupleGetItemOutIndex(front_node->cast<CNodePtr>());
   }
@@ -1093,13 +1123,28 @@ void KernelGraph::ReplaceInternalOutput(const AnfNodePtr &node, const AnfNodePtr
     return;
   }
   MS_LOG(INFO) << "Replace internal node " << node->DebugString() << " To " << new_node->DebugString();
-  auto &front_nodes = iter->second;
-  // Move all front nodes to new node mapping
-  internal_outputs_to_front_map_[new_node] = front_nodes;
+  auto front_nodes = std::move(iter->second);
+  // We should do 'erase(iter)' before modify 'internal_outputs_to_front_map_',
+  // since the 'iter' may be invalidated after new item added.
+  internal_outputs_to_front_map_.erase(iter);
+  // Move all front nodes to new node mapping.
   for (const auto &front_node_iter : front_nodes) {
     front_to_internal_outputs_map_[front_node_iter.second.first] = new_node;
   }
-  internal_outputs_to_front_map_.erase(iter);
+  internal_outputs_to_front_map_[new_node] = std::move(front_nodes);
+  SetInternalOutputAttr(new_node);
+}
+
+void KernelGraph::EnableRuntimeCache() {
+  auto node_list = TopoSort(get_return());
+  for (auto &node : node_list) {
+    auto kernel_info = node->kernel_info();
+    if (!kernel_info) {
+      continue;
+    }
+    auto runtime_cache = kernel_info->runtime_cache();
+    runtime_cache.runtime_cache().set_valid();
+  }
 }
 
 void KernelGraph::ReplaceInternalOutput(const AnfNodePtr &node, const AnfNodePtr &new_node, size_t src_output_idx,
@@ -1125,13 +1170,15 @@ void KernelGraph::ReplaceInternalOutput(const AnfNodePtr &node, const AnfNodePtr
     MS_LOG(INFO) << "The output " << src_output_idx << " of node " << node->DebugString() << " is not an internal node";
     return;
   }
-  auto front_node_pair = front_node_iter->second;
-  internal_outputs_to_front_map_[new_node][dst_output_idx] = front_node_pair;
-  front_to_internal_outputs_map_[front_node_pair.first] = new_node;
-  front_nodes.erase(src_output_idx);
+  auto front_node_pair = std::move(front_node_iter->second);
+  (void)front_nodes.erase(front_node_iter);
   if (front_nodes.empty()) {
-    internal_outputs_to_front_map_.erase(iter);
+    (void)internal_outputs_to_front_map_.erase(iter);
   }
+  // We should do 'erase' before 'insert', since the 'iter' may be invalidated after new item added.
+  front_to_internal_outputs_map_[front_node_pair.first] = new_node;
+  internal_outputs_to_front_map_[new_node][dst_output_idx] = std::move(front_node_pair);
+  SetInternalOutputAttr(new_node);
 }
 
 void KernelGraph::CacheInternalParameterToFrontNode(const AnfNodePtr &parameter,
@@ -1160,7 +1207,7 @@ void KernelGraph::CacheInternalParameterToFrontNode(const AnfNodePtr &parameter,
 }
 
 AnfWithOutIndex KernelGraph::GetFrontNodeByInternalParameter(const AnfNodePtr &parameter) const {
-  const auto &iter = internal_parameter_to_front_node_map_.find(parameter);
+  auto iter = internal_parameter_to_front_node_map_.find(parameter);
   if (iter != internal_parameter_to_front_node_map_.end()) {
     return iter->second;
   }
@@ -1168,10 +1215,6 @@ AnfWithOutIndex KernelGraph::GetFrontNodeByInternalParameter(const AnfNodePtr &p
 }
 
 FuncGraphPtr KernelGraph::GetFuncGraph() {
-  if (front_backend_anf_map_.empty()) {
-    return nullptr;
-  }
-
   for (const auto &front_backend_anf : front_backend_anf_map_) {
     const auto &front_node = front_backend_anf.first;
     const auto &func_graph = front_node->func_graph();
@@ -1188,14 +1231,15 @@ void KernelGraph::CacheGraphOutputToFrontNodeWithIndex(const std::vector<AnfNode
   std::vector<KernelWithIndex> backend_output_nodes;
   for (auto &backend_output : backend_outputs) {
     auto temp_backend_outputs = AnfAlgo::GetAllOutputWithIndex(backend_output);
-    backend_output_nodes.insert(backend_output_nodes.end(), temp_backend_outputs.begin(), temp_backend_outputs.end());
+    (void)backend_output_nodes.insert(backend_output_nodes.end(), temp_backend_outputs.begin(),
+                                      temp_backend_outputs.end());
   }
 
   MS_LOG(INFO) << "Get graph front output nodes.";
   std::vector<KernelWithIndex> front_output_nodes;
   for (auto &front_output : front_outputs) {
     auto temp_front_outputs = AnfAlgo::GetAllOutputWithIndex(front_output);
-    front_output_nodes.insert(front_output_nodes.end(), temp_front_outputs.begin(), temp_front_outputs.end());
+    (void)front_output_nodes.insert(front_output_nodes.end(), temp_front_outputs.begin(), temp_front_outputs.end());
   }
 
   if (backend_output_nodes.size() != front_output_nodes.size()) {
@@ -1208,6 +1252,7 @@ void KernelGraph::CacheGraphOutputToFrontNodeWithIndex(const std::vector<AnfNode
     auto backend_output_node = backend_output_nodes[i];
     auto front_output_node = front_output_nodes[i];
     graph_output_to_front_node_map_[backend_output_node] = front_output_node;
+    front_node_to_graph_output_map_[front_output_node] = backend_output_node;
     MS_LOG(INFO) << "Backend output: " << backend_output_node.first->fullname_with_scope()
                  << " with index: " << backend_output_node.second
                  << " map to front node: " << front_output_node.first->fullname_with_scope()
@@ -1217,7 +1262,7 @@ void KernelGraph::CacheGraphOutputToFrontNodeWithIndex(const std::vector<AnfNode
 
 AnfWithOutIndex KernelGraph::GetFrontNodeWithIndexByGraphOutput(
   const AnfWithOutIndex &backend_graph_output_with_index) const {
-  const auto &iter = graph_output_to_front_node_map_.find(backend_graph_output_with_index);
+  auto iter = graph_output_to_front_node_map_.find(backend_graph_output_with_index);
   if (iter != graph_output_to_front_node_map_.end()) {
     return iter->second;
   }
@@ -1232,12 +1277,16 @@ AnfNodePtr KernelGraph::GetInternalOutputByFrontNode(const AnfNodePtr &front_nod
   return nullptr;
 }
 
-bool KernelGraph::IsInternalOutput(const AnfNodePtr &node) const {
-  auto front_nodes_iter = internal_outputs_to_front_map_.find(node);
-  if (front_nodes_iter == internal_outputs_to_front_map_.end()) {
-    return false;
+AnfWithOutIndex KernelGraph::GetGraphOutputByFrontNode(const AnfWithOutIndex &front_node) const {
+  auto iter = front_node_to_graph_output_map_.find(front_node);
+  if (iter != front_node_to_graph_output_map_.end()) {
+    return iter->second;
   }
-  return true;
+  return AnfWithOutIndex(nullptr, 0);
+}
+
+bool KernelGraph::IsInternalOutput(const AnfNodePtr &node) const {
+  return internal_outputs_to_front_map_.find(node) != internal_outputs_to_front_map_.end();
 }
 
 bool KernelGraph::IsInternalOutput(const AnfNodePtr &node, size_t output_idx) const {
@@ -1246,10 +1295,7 @@ bool KernelGraph::IsInternalOutput(const AnfNodePtr &node, size_t output_idx) co
     return false;
   }
   auto &front_nodes = front_nodes_iter->second;
-  if (front_nodes.find(output_idx) == front_nodes.end()) {
-    return false;
-  }
-  return true;
+  return front_nodes.find(output_idx) != front_nodes.end();
 }
 
 bool KernelGraph::IsUniqueTargetInternalOutput(const AnfNodePtr &node, size_t output_idx) const {
@@ -1295,15 +1341,13 @@ void KernelGraph::UpdateChildGraphOrder() {
 
 void KernelGraph::RemoveNodeFromGraph(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
-  if (backend_front_anf_map_.find(node) != backend_front_anf_map_.end()) {
-    auto front_node = backend_front_anf_map_[node];
-    (void)backend_front_anf_map_.erase(node);
-    (void)front_backend_anf_map_.erase(front_node);
+  auto iter = backend_front_anf_map_.find(node);
+  if (iter != backend_front_anf_map_.end()) {
+    (void)front_backend_anf_map_.erase(iter->second);
+    (void)backend_front_anf_map_.erase(iter);
   }
   if (node->isa<ValueNode>()) {
-    if (graph_value_nodes_.find(node->cast<ValueNodePtr>()) != graph_value_nodes_.end()) {
-      (void)graph_value_nodes_.erase(node->cast<ValueNodePtr>());
-    }
+    (void)graph_value_nodes_.erase(node->cast<ValueNodePtr>());
   }
 }
 
@@ -1322,13 +1366,27 @@ void KernelGraph::SetInputNodes() {
   input_nodes_.clear();
   for (const auto &input_node : inputs()) {
     auto params = AnfAlgo::GetAllOutput(input_node);
+    if (params.size() == 1) {
+      FrontBackendlMapUpdate(input_node, params[0]);
+    } else {
+      if (backend_front_anf_map_.find(input_node) == backend_front_anf_map_.end()) {
+        MS_EXCEPTION_IF_NULL(input_node);
+        MS_LOG(WARNING) << "Cannot find input_node: " << input_node->DebugString() << " in backend_front_anf_map.";
+        continue;
+      }
+      auto front_node = backend_front_anf_map_[input_node];
+      for (size_t i = 0; i < params.size(); ++i) {
+        FrontBackendlMapUpdate(input_node, params[i]);
+        tuple_backend_front_anf_index_map_[params[i]] = AnfWithOutIndex(front_node, i);
+      }
+    }
     std::copy(params.begin(), params.end(), std::back_inserter(input_nodes_));
   }
 }
 
 void KernelGraph::UpdateGraphAquireGilAttr() {
   for (const auto &cnode : execution_order_) {
-    if (AnfAlgo::CheckPrimitiveType(cnode, prim::kPyFunc)) {
+    if (AnfAlgo::CheckPrimitiveType(cnode, prim::kPrimPyFunc)) {
       MS_LOG(INFO) << "The Graph require GIL. Graph id: " << graph_id_;
       is_need_gil_ = true;
       return;
@@ -1340,13 +1398,7 @@ void KernelGraph::SetOptimizerFlag() {
   has_optimizer_ = false;
   for (const auto &cnode : execution_order_) {
     MS_EXCEPTION_IF_NULL(cnode);
-    auto node_name = AnfAlgo::GetCNodeName(cnode);
-    if (AnfAlgo::HasNodeAttr(kAttrAsync, cnode) && AnfAlgo::GetNodeAttr<bool>(cnode, kAttrAsync)) {
-      continue;
-    }
-    if (kOptOperatorSet.find(node_name) != kOptOperatorSet.end()) {
-      has_optimizer_ = true;
-    } else if (node_name.find("Assign") == string::npos) {
+    if (!AnfAlgo::IsUpdateParameterKernel(cnode)) {
       continue;
     }
     for (auto &input : cnode->inputs()) {
@@ -1385,14 +1437,8 @@ bool KernelGraph::IsChildGraphResult(const AnfNodePtr &node) {
   std::vector<AnfNodePtr> child_graph_results;
   for (const auto &child_graph_result : child_graph_result_) {
     MS_EXCEPTION_IF_NULL(child_graph_result);
-    if (AnfAlgo::CheckPrimitiveType(child_graph_result, prim::kPrimMakeTuple)) {
-      const auto cnode = child_graph_result->cast<CNodePtr>();
-      MS_EXCEPTION_IF_NULL(cnode);
-      const auto &inputs = cnode->inputs();
-      child_graph_results.insert(child_graph_results.end(), inputs.begin(), inputs.end());
-    } else {
-      child_graph_results.emplace_back(child_graph_result);
-    }
+    auto outputs = AnfAlgo::GetAllOutput(child_graph_result);
+    (void)child_graph_results.insert(child_graph_results.end(), outputs.begin(), outputs.end());
   }
 
   return find(child_graph_results.begin(), child_graph_results.end(), node) != child_graph_results.end();

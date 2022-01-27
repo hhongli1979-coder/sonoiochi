@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -42,23 +42,24 @@ enum NaOption : int {
 };
 }  // namespace rank
 template <typename T>
-class RankCpuKernel : public CPUKernel {
+class RankCpuKernelMod : public NativeCpuKernelMod {
  public:
-  RankCpuKernel() = default;
-  ~RankCpuKernel() override = default;
+  RankCpuKernelMod() = default;
+  ~RankCpuKernelMod() override = default;
 
   void InitKernel(const CNodePtr &kernel_node) override;
-  void InitInputOutputSize(const CNodePtr &kernel_node) override;
 
   void SetFunc();
 
-  void Launch1DInt(const T *input_addr, size_t *sort_idx, T *values, const AxisIterator &iter,
-                   float *output_addr) const;
-  void Launch1DFloat(const T *input_addr, size_t *sort_idx, T *values, bool *is_nan, const AxisIterator &iter,
-                     float *output_addr) const;
+  void Launch1D(const T *input_addr, size_t *sort_idx, T *values, const AxisIterator &iter, float *output_addr) const;
+  void Launch1D(const T *input_addr, size_t *sort_idx, T *values, bool *is_nan, const AxisIterator &iter,
+                float *output_addr) const;
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs) override;
+
+ protected:
+  void InitInputOutputSize(const CNodePtr &kernel_node) override;
 
  private:
   inline void SortIndex(size_t *sort_idx, const T *values, const AxisIterator &iter) const {
@@ -71,35 +72,37 @@ class RankCpuKernel : public CPUKernel {
                        [values](size_t lhs, size_t rhs) { return values[lhs] > values[rhs]; });
     }
   }
-  inline T get_padding_value() const {
+  inline T GetPaddingValue() const {
     if (ascending_ != (option_ == rank::NaOption::Top)) {
       return std::numeric_limits<T>::max();
     } else {
       return std::numeric_limits<T>::min();
     }
   }
+  void PctConvert(float *output_addr, const AxisIterator &iter, int culmutive_rank, int nans_count) const;
+  void PctConvert(float *output_addr, const AxisIterator &iter, int culmutive_rank) const;
   // shape info
   AxisIterator axisIterator_{};
   // parameters
   size_t axis_{0};
   rank::Method method_{rank::MethodNotDefined};
-  std::function<void(size_t, int, int, const AxisIterator &, const size_t *const, float *const)> func_;
+  std::function<void(size_t, size_t, int, const AxisIterator &, const size_t *const, float *const)> func_;
   rank::NaOption option_{rank::OptionNotDefined};
   bool ascending_{true};
   bool pct_{false};
 };
 
 MS_REG_CPU_KERNEL_T(Rank, KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
-                    RankCpuKernel, float)
+                    RankCpuKernelMod, float)
 
 MS_REG_CPU_KERNEL_T(Rank, KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat32),
-                    RankCpuKernel, double)
+                    RankCpuKernelMod, double)
 
-MS_REG_CPU_KERNEL_T(Rank, KernelAttr().AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeFloat32), RankCpuKernel,
-                    int32_t)
+MS_REG_CPU_KERNEL_T(Rank, KernelAttr().AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeFloat32),
+                    RankCpuKernelMod, int32_t)
 
-MS_REG_CPU_KERNEL_T(Rank, KernelAttr().AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeFloat32), RankCpuKernel,
-                    int64_t)
+MS_REG_CPU_KERNEL_T(Rank, KernelAttr().AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeFloat32),
+                    RankCpuKernelMod, int64_t)
 
 }  // namespace kernel
 }  // namespace mindspore

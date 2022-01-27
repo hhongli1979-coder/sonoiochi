@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-#include <cmath>
 #include "abstract/infer_functions.h"
 #include "abstract/utils.h"
 #include "abstract/param_validator.h"
@@ -23,16 +22,12 @@
 
 namespace mindspore {
 namespace abstract {
-const size_t stride_num_element = 2;
-const size_t stride_start_idx = 2;
-const size_t dilation_num_element = 2;
-const size_t dilation_start_idx = 2;
-const size_t padding_num_element = 4;
-const size_t padding_start_idx = 0;
 int64_t GetAndCheckFormat(const ValuePtr &value) {
   int64_t data_format;
   bool result = CheckAndConvertUtils::GetDataFormatEnumValue(value, &data_format);
-  if (!result || (data_format != Format::NHWC && data_format != Format::NCHW && data_format != Format::NCDHW)) {
+  if (!result ||
+      (data_format != static_cast<int64_t>(Format::NHWC) && data_format != static_cast<int64_t>(Format::NCHW) &&
+       data_format != static_cast<int64_t>(Format::NCDHW))) {
     MS_LOG(EXCEPTION) << "data format is invalid, only support NCHW, NHWC and NCDHW";
   }
   return data_format;
@@ -80,11 +75,12 @@ AbstractBasePtr InferImplPooling(const AnalysisEnginePtr &, const PrimitivePtr &
   auto pad_mode_ptr = primitive->GetAttr("pad_mode");
   if (pad_mode_ptr != nullptr) {
     int64_t pad_mode;
+    const int64_t middle = 2;
     CheckAndConvertUtils::GetPadModEnumValue(pad_mode_ptr, &pad_mode, true);
-    if (pad_mode == PadMode::VALID) {
+    if (pad_mode == static_cast<int64_t>(PadMode::VALID)) {
       padding = 0;
-    } else if (pad_mode == PadMode::SAME) {
-      padding = (window - 1) / 2;
+    } else if (pad_mode == static_cast<int64_t>(PadMode::SAME)) {
+      padding = (window - 1) / middle;
     }
   }
   std::set<std::string> available_mode{"max", "avg"};
@@ -95,9 +91,9 @@ AbstractBasePtr InferImplPooling(const AnalysisEnginePtr &, const PrimitivePtr &
       MS_LOG(EXCEPTION) << "Unsupported pooling mode: " << mode << ".";
     }
   }
-
-  int64_t h_out = ((h_input + 2 * padding - (window - 1) - 1) / stride) + 1;
-  int64_t w_out = ((w_input + 2 * padding - (window - 1) - 1) / stride) + 1;
+  const int64_t twice = 2;
+  int64_t h_out = (((h_input + twice * padding - (window - 1)) - 1) / stride) + 1;
+  int64_t w_out = (((w_input + twice * padding - (window - 1)) - 1) / stride) + 1;
   ShapeVector shape_out = {input_shape->shape()[0], input_shape->shape()[1], h_out, w_out};
   AbstractBasePtr ret = input_tensor->Broaden();
   ret->set_shape(std::make_shared<Shape>(shape_out));
@@ -139,21 +135,21 @@ AbstractBasePtr InferImplBatchNorm(const AnalysisEnginePtr &, const PrimitivePtr
   CheckMinMaxShape(x_shape, &x_min_shape, &x_max_shape);
 
   auto input_tensor = CheckArg<AbstractTensor>(op_name, args_spec_list, 0);
-  (void)CheckTensorDType(input_tensor, {kFloat16, kFloat32}, "param x of BatchNorm should be");
+  (void)CheckTensorDType(input_tensor, {kFloat16, kFloat32}, "For 'BatchNorm', input argument \'input_x\'");
   AbstractTensorPtrList tensorPtrList = std::vector<AbstractTensorPtr>();
   for (size_t i = 1; i < args_spec_list.size(); ++i) {
     auto param = CheckArg<AbstractTensor>(op_name, args_spec_list, i);
     tensorPtrList.push_back(param);
   }
   (void)CheckTensorsDTypeSame(tensorPtrList, {kFloat16, kFloat32},
-                              "param  gamma, beta, mean, variance of Batchnorm should be");
+                              "For 'BatchNorm',the type of arguments['scale', 'bias', 'mean', 'variance']");
 
   auto data_format_ptr = primitive->GetAttr("format");
   MS_EXCEPTION_IF_NULL(data_format_ptr);
   int64_t data_format = GetAndCheckFormat(data_format_ptr);
 
   size_t c_axis = 1;
-  if (data_format == Format::NHWC) {
+  if (data_format == static_cast<int64_t>(Format::NHWC)) {
     c_axis = 3;
   }
   for (size_t i = 1; i < args_spec_list.size(); ++i) {
@@ -198,153 +194,6 @@ AbstractBasePtr InferImplFusedSparseAdam(const AnalysisEnginePtr &, const Primit
 
   AbstractBasePtrList rets = {dx, dscale, dbias};
   return std::make_shared<AbstractTuple>(rets);
-}
-
-void Conv2DPadFunction(std::vector<int64_t> *output_hw, std::vector<int64_t> *pad_list, const int64_t x_h,
-                       const int64_t x_w, const std::vector<int64_t> &kernel, const std::vector<int64_t> &stride,
-                       const std::vector<int64_t> &dilation, const int64_t &pad_mode,
-                       const std::vector<int64_t> &padding) {
-  if (pad_mode == PadMode::VALID) {
-    output_hw->push_back(static_cast<int64_t>(std::ceil(((x_h * 1.0) - dilation[0] * (kernel[0] - 1)) / stride[0])));
-    output_hw->push_back(static_cast<int64_t>(std::ceil(((x_w * 1.0) - dilation[1] * (kernel[1] - 1)) / stride[1])));
-    const size_t nhwc = 4;
-    (void)pad_list->insert(pad_list->begin(), nhwc, 0);
-  } else if (pad_mode == PadMode::SAME) {
-    output_hw->push_back(static_cast<int64_t>(std::ceil((x_h * 1.0) / stride[0])));
-    output_hw->push_back(static_cast<int64_t>(std::ceil((x_w * 1.0) / stride[1])));
-    int64_t pad_needed_h = (output_hw->at(0) - 1) * stride[0] + dilation[0] * (kernel[0] - 1) + 1 - x_h;
-    pad_needed_h = std::max((int64_t)0, pad_needed_h);
-    pad_list->push_back(static_cast<int64_t>(std::floor(pad_needed_h / 2)));
-    pad_list->push_back(pad_needed_h - pad_list->at(0));
-    int64_t pad_needed_w = (output_hw->at(1) - 1) * stride[1] + dilation[1] * (kernel[1] - 1) + 1 - x_w;
-    pad_needed_w = std::max((int64_t)0, pad_needed_w);
-    pad_list->push_back(static_cast<int64_t>(std::floor(pad_needed_w / 2)));
-    pad_list->push_back(pad_needed_w - pad_list->at(2));
-  } else if (pad_mode == PadMode::PAD) {
-    (void)pad_list->insert(pad_list->begin(), padding.begin(), padding.end());
-    output_hw->push_back(static_cast<int64_t>(std::floor(
-      1 + ((x_h * 1.0) + pad_list->at(0) + pad_list->at(1) - kernel[0] - (kernel[0] - 1) * (dilation[0] - 1)) /
-            stride[0])));
-    output_hw->push_back(static_cast<int64_t>(std::floor(
-      1 + ((x_w * 1.0) + pad_list->at(2) + pad_list->at(3) - kernel[1] - (kernel[1] - 1) * (dilation[1] - 1)) /
-            stride[1])));
-  }
-}
-
-void CheckShape(const std::string &op_name, const ShapeVector &w_shape, const AbstractTensorPtr &input_w) {
-  ShapeVector w_min_shape = input_w->shape()->min_shape();
-  ShapeVector w_max_shape = input_w->shape()->max_shape();
-  CheckMinMaxShape(w_shape, &w_min_shape, &w_max_shape);
-  CheckShapeAnyAndPositive(op_name + " w_shape", w_shape);
-  CheckShapeAllPositive(op_name + " w_min_shape", w_min_shape);
-  CheckShapeAllPositive(op_name + " w_max_shape", w_max_shape);
-}
-
-AbstractBasePtr InferImplConv2D(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                const AbstractBasePtrList &args_spec_list) {
-  constexpr auto kConv2DInputNum = 2;
-  const std::string op_name = primitive->name();
-  CheckArgsSize(op_name, args_spec_list, kConv2DInputNum);
-  AbstractTensorPtr input_x = CheckArg<AbstractTensor>(op_name, args_spec_list, 0);
-  MS_EXCEPTION_IF_NULL(input_x);
-  MS_EXCEPTION_IF_NULL(input_x->shape());
-  ShapeVector x_shape = input_x->shape()->shape();
-  ShapeVector x_min_shape = input_x->shape()->min_shape();
-  ShapeVector x_max_shape = input_x->shape()->max_shape();
-  CheckMinMaxShape(x_shape, &x_min_shape, &x_max_shape);
-  CheckShapeAnyAndPositive(op_name + " x_shape", x_shape);
-  CheckShapeAllPositive(op_name + " x_min_shape", x_min_shape);
-  CheckShapeAllPositive(op_name + " x_max_shape", x_max_shape);
-  AbstractTensorPtr input_w = CheckArg<AbstractTensor>(op_name, args_spec_list, 1);
-  MS_EXCEPTION_IF_NULL(input_w);
-  MS_EXCEPTION_IF_NULL(input_w->shape());
-  ShapeVector w_shape = input_w->shape()->shape();
-  CheckShape(op_name, w_shape, input_w);
-  const uint64_t n_axis = 0;
-  uint64_t c_axis = 1;
-  uint64_t h_axis = 2;
-  uint64_t w_axis = 3;
-
-  int64_t data_format = GetAndCheckFormat(primitive->GetAttr("format"));
-  if (data_format == Format::NHWC) {
-    c_axis = 3;
-    h_axis = 1;
-    w_axis = 2;
-  }
-  int64_t group = CheckAttrPositiveInt64(op_name, primitive->GetAttr("group"), "group");
-  if ((x_shape[c_axis] != Shape::SHP_ANY) && (w_shape[c_axis] != Shape::SHP_ANY) &&
-      ((x_shape[c_axis] / group) != w_shape[c_axis])) {
-    MS_LOG(EXCEPTION) << "x_shape[C_in] / group must be equal to w_shape[C_in]: " << w_shape[c_axis] << ", but got "
-                      << (x_shape[c_axis] / group);
-  }
-
-  int64_t out_channel = CheckAttrPositiveInt64(op_name, primitive->GetAttr("out_channel"), "out_channel");
-  if ((w_shape[n_axis] != Shape::SHP_ANY) && (w_shape[n_axis] != out_channel)) {
-    MS_LOG(EXCEPTION) << "w_shape[" << n_axis << "] = " << w_shape[n_axis] << " must be equal to " << out_channel;
-  }
-
-  const size_t kernel_size_num_element = 2;
-  std::vector<int64_t> kernel_size =
-    CheckAttrIntOrTuple(op_name, primitive->GetAttr("kernel_size"), 0, kernel_size_num_element);
-  if ((w_shape[h_axis] != Shape::SHP_ANY) && (w_shape[h_axis] != kernel_size[0])) {
-    MS_LOG(EXCEPTION) << "weight height: " << w_shape[h_axis] << " must be equal to " << kernel_size[0];
-  }
-  if ((w_shape[w_axis] != Shape::SHP_ANY) && (w_shape[w_axis] != kernel_size[1])) {
-    MS_LOG(EXCEPTION) << "weight width: " << w_shape[w_axis] << " must be equal to " << kernel_size[1];
-  }
-
-  std::vector<int64_t> stride =
-    CheckAttrIntOrTuple(op_name, primitive->GetAttr("stride"), stride_start_idx, stride_num_element);
-  std::vector<int64_t> dilation =
-    CheckAttrIntOrTuple(op_name, primitive->GetAttr("dilation"), dilation_start_idx, dilation_num_element);
-  std::vector<int64_t> padding =
-    CheckAttrIntOrTuple(op_name, primitive->GetAttr("pad"), padding_start_idx, padding_num_element);
-  int64_t pad_mode;
-  CheckAndConvertUtils::GetPadModEnumValue(primitive->GetAttr("pad_mode"), &pad_mode);
-  std::vector<int64_t> output_hw;
-  std::vector<int64_t> pad_list;
-  std::vector<int64_t> output_hw_min;
-  std::vector<int64_t> pad_list_min;
-  std::vector<int64_t> output_hw_max;
-  std::vector<int64_t> pad_list_max;
-  Conv2DPadFunction(&output_hw, &pad_list, x_shape[h_axis], x_shape[w_axis], kernel_size, stride, dilation, pad_mode,
-                    padding);
-  if (x_shape[h_axis] == Shape::SHP_ANY) {
-    output_hw[0] = Shape::SHP_ANY;
-  }
-  if (x_shape[w_axis] == Shape::SHP_ANY) {
-    output_hw[1] = Shape::SHP_ANY;
-  }
-  Conv2DPadFunction(&output_hw_min, &pad_list_min, x_min_shape[h_axis], x_min_shape[w_axis], kernel_size, stride,
-                    dilation, pad_mode, padding);
-  Conv2DPadFunction(&output_hw_max, &pad_list_max, x_max_shape[h_axis], x_max_shape[w_axis], kernel_size, stride,
-                    dilation, pad_mode, padding);
-  std::vector<ValuePtr> pad_list_val = {MakeValue(pad_list[0]), MakeValue(pad_list[1]), MakeValue(pad_list[2]),
-                                        MakeValue(pad_list[3])};
-  primitive->set_attr("pad_list", MakeValue(pad_list_val));
-
-  ShapeVector output_shape;
-  ShapeVector output_shape_min;
-  ShapeVector output_shape_max;
-  if (data_format == Format::NHWC) {
-    output_shape = {x_shape[n_axis], output_hw[0], output_hw[1], out_channel};
-    output_shape_min = {x_min_shape[n_axis], output_hw_min[0], output_hw_min[1], out_channel};
-    output_shape_max = {x_max_shape[n_axis], output_hw_max[0], output_hw_max[1], out_channel};
-  } else {
-    output_shape = {x_shape[n_axis], out_channel, output_hw[0], output_hw[1]};
-    output_shape_min = {x_min_shape[n_axis], out_channel, output_hw_min[0], output_hw_min[1]};
-    output_shape_max = {x_max_shape[n_axis], out_channel, output_hw_max[0], output_hw_max[1]};
-  }
-  CheckShapeAnyAndPositive(op_name + " output_shape", output_shape);
-  CheckShapeAllPositive(op_name + " output_shape_min", output_shape_min);
-  CheckShapeAllPositive(op_name + " output_shape_max", output_shape_max);
-
-  TypePtr x_type = input_x->element()->GetTypeTrack();
-  if (x_type->type_id() == TypeId::kNumberTypeInt8) {
-    x_type = kInt32;
-  }
-  ShapePtr output_shape_ptr = std::make_shared<Shape>(output_shape, output_shape_min, output_shape_max);
-  return std::make_shared<AbstractTensor>(x_type, output_shape_ptr);
 }
 
 AbstractBasePtr InferImplBiasAddGrad(const AnalysisEnginePtr &, const PrimitivePtr &primitive,

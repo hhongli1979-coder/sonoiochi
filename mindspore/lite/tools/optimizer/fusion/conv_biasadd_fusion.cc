@@ -107,6 +107,7 @@ bool ConvBiasaddFusion::CheckCanFusion(const FuncGraphPtr &func_graph, const Anf
   auto add_act_ptr = prim_add->GetAttr(ops::kActivationType);
   auto add_act = add_act_ptr == nullptr ? mindspore::NO_ACTIVATION
                                         : static_cast<mindspore::ActivationType>(GetValue<int64_t>(add_act_ptr));
+  MS_CHECK_TRUE_RET(add_cnode->size() == kInputSizeThree && add_cnode->input(1) != nullptr, false);
   auto conv_cnode = add_cnode->input(1)->cast<CNodePtr>();
   if (conv_cnode == nullptr || IsMarkedTrainOp(conv_cnode)) {
     return false;
@@ -156,9 +157,10 @@ int ConvBiasaddFusion::DoFuison(const FuncGraphPtr &func_graph, const AnfNodePtr
   lite::DataInfo add_bias_info;
   int status = lite::RET_ERROR;
   if (add_bias->isa<Parameter>()) {
-    status = lite::FetchDataFromParameterNode(add_cnode, kInputIndexTwo, converter::kFmkTypeMs, false, &add_bias_info);
+    status = lite::FetchDataFromParameterNode(add_cnode, kInputIndexTwo, converter::kFmkTypeMs, &add_bias_info, true);
   } else if (add_bias->isa<ValueNode>()) {
-    status = lite::FetchDataFromValueNode(add_cnode, kInputIndexTwo, converter::kFmkTypeMs, false, &add_bias_info);
+    status =
+      lite::FetchDataFromValueNode(add_cnode, kInputIndexTwo, converter::kFmkTypeMs, false, &add_bias_info, true);
   }
   if (status != lite::RET_OK) {
     MS_LOG(DEBUG) << "conv and add do fusion failed, please check";
@@ -171,10 +173,10 @@ int ConvBiasaddFusion::DoFuison(const FuncGraphPtr &func_graph, const AnfNodePtr
     auto conv_bias = conv_cnode->input(kInputIndexThree);
     if (conv_bias->isa<Parameter>()) {
       status =
-        lite::FetchDataFromParameterNode(conv_cnode, kInputIndexThree, converter::kFmkTypeMs, false, &conv_bias_info);
+        lite::FetchDataFromParameterNode(conv_cnode, kInputIndexThree, converter::kFmkTypeMs, &conv_bias_info, true);
     } else if (conv_bias->isa<ValueNode>()) {
       status =
-        lite::FetchDataFromValueNode(conv_cnode, kInputIndexThree, converter::kFmkTypeMs, false, &conv_bias_info);
+        lite::FetchDataFromValueNode(conv_cnode, kInputIndexThree, converter::kFmkTypeMs, false, &conv_bias_info, true);
     }
     if (status != lite::RET_OK) {
       MS_LOG(DEBUG) << "conv and add do fusion failed, please check";

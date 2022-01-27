@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -21,25 +21,26 @@
 
 namespace mindspore {
 namespace kernel {
-void IsInfCPUKernel::InitKernel(const CNodePtr &kernelNode) {
+void IsInfCpuKernelMod::InitKernel(const CNodePtr &kernelNode) {
   MS_EXCEPTION_IF_NULL(kernelNode);
+  kernel_name_ = AnfAlgo::GetCNodeName(kernelNode);
   size_t input_num = AnfAlgo::GetInputTensorNum(kernelNode);
   if (input_num != 1) {
-    MS_LOG(EXCEPTION) << "Input number is " << input_num << ", but IsInfCPUKernel needs 1 inputs.";
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of inputs should be 1, but got: " << input_num;
   }
   size_t output_num = AnfAlgo::GetOutputTensorNum(kernelNode);
   if (output_num != 1) {
-    MS_LOG(EXCEPTION) << "Output number is " << output_num << ", but IsInfCPUKernel needs 1 output.";
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of outputs should be 1, but got: " << output_num;
   }
 
   input_dtype_ = AnfAlgo::GetInputDeviceDataType(kernelNode, 0);
   if (dtype_map_.find(input_dtype_) == dtype_map_.end()) {
-    MS_LOG(EXCEPTION) << "Unsupported input type found.";
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the dtype of 'x' should be float, but got: " << input_dtype_;
   }
 }
 
-bool IsInfCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &,
-                            const std::vector<kernel::AddressPtr> &outputs) {
+bool IsInfCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &,
+                               const std::vector<kernel::AddressPtr> &outputs) {
   if (input_dtype_ == kNumberTypeFloat16) {
     LaunchKernelFloat16(inputs, outputs);
   } else if (input_dtype_ == kNumberTypeFloat32 || input_dtype_ == kNumberTypeFloat) {
@@ -47,13 +48,14 @@ bool IsInfCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs, const
   } else if (input_dtype_ == kNumberTypeFloat64) {
     LaunchKernelFloat<double>(inputs, outputs);
   } else {
-    MS_LOG(EXCEPTION) << "Only support float, but actual data type is " << TypeIdLabel(input_dtype_);
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the dtype of 'x' should be float, but got "
+                      << TypeIdLabel(input_dtype_);
   }
   return true;
 }
 
-void IsInfCPUKernel::LaunchKernelFloat16(const std::vector<AddressPtr> &inputs,
-                                         const std::vector<kernel::AddressPtr> &outputs) {
+void IsInfCpuKernelMod::LaunchKernelFloat16(const std::vector<AddressPtr> &inputs,
+                                            const std::vector<kernel::AddressPtr> &outputs) {
   float16 *input = reinterpret_cast<float16 *>(inputs[0]->addr);
   bool *output = reinterpret_cast<bool *>(outputs[0]->addr);
 
@@ -66,8 +68,8 @@ void IsInfCPUKernel::LaunchKernelFloat16(const std::vector<AddressPtr> &inputs,
 }
 
 template <typename T>
-void IsInfCPUKernel::LaunchKernelFloat(const std::vector<AddressPtr> &inputs,
-                                       const std::vector<kernel::AddressPtr> &outputs) {
+void IsInfCpuKernelMod::LaunchKernelFloat(const std::vector<AddressPtr> &inputs,
+                                          const std::vector<kernel::AddressPtr> &outputs) {
   T *input = reinterpret_cast<T *>(inputs[0]->addr);
   bool *output = reinterpret_cast<bool *>(outputs[0]->addr);
 

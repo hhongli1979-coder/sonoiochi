@@ -34,7 +34,6 @@ bool ServerNode::Start(const uint32_t &timeout) {
     MS_LOG(ERROR) << "Start server node timeout!";
     return false;
   }
-
   MsException::Instance().CheckException();
   MS_LOG(INFO) << "[Server start]: 6. Successfully start server node!";
   return true;
@@ -61,6 +60,7 @@ void ServerNode::Initialize() {
   if (!InitClientToScheduler()) {
     MS_LOG(EXCEPTION) << "Server node connect to scheduler timedout!";
   }
+  InitClientToServer();
   is_already_stopped_ = false;
   MS_LOG(INFO) << "[Server start]: 3. Server node crete tcp client to scheduler successful!";
 }

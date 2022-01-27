@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -70,7 +70,7 @@ void MatrixFromVector(uint32_t row, uint32_t col, std::vector<std::vector<T>> *a
 }
 }  // namespace
 
-void CTCLossCPUKernel::InitKernel(const CNodePtr &kernel_node) {
+void CTCLossCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
   kernel_name_ = AnfAlgo::GetCNodeName(kernel_node);
   probs_shape_ = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
@@ -79,13 +79,16 @@ void CTCLossCPUKernel::InitKernel(const CNodePtr &kernel_node) {
   dtype_ = AnfAlgo::GetInputDeviceDataType(kernel_node, 0);
 
   if (probs_shape_.size() != 3) {
-    MS_LOG(EXCEPTION) << "Probs dims: " << probs_shape_.size() << " not support.";
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the 'probs' should be 3-D, but got " << probs_shape_.size()
+                      << "-D.";
   }
   if (labels_dims_.size() != 1) {
-    MS_LOG(EXCEPTION) << "Labels dims: " << labels_dims_.size() << " not support.";
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the 'labels' should be 1-D, but got " << labels_dims_.size()
+                      << "-D.";
   }
   if (indices_dims_.size() != 2) {
-    MS_LOG(EXCEPTION) << "Labels indice dims: " << indices_dims_.size() << " not support.";
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the 'labels_indices' should be 2-D, but got "
+                      << indices_dims_.size() << "-D.";
   }
 
   preprocess_collapse_repeated_ = AnfAlgo::GetNodeAttr<bool>(kernel_node, PCR);
@@ -97,8 +100,8 @@ void CTCLossCPUKernel::InitKernel(const CNodePtr &kernel_node) {
   blank_index_ = num_class_ - 1;
 }
 
-bool CTCLossCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &,
-                              const std::vector<kernel::AddressPtr> &outputs) {
+bool CTCLossCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &,
+                                 const std::vector<kernel::AddressPtr> &outputs) {
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kCTCLossInputsNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kCTCLossOutputsNum, kernel_name_);
   if (dtype_ == kNumberTypeFloat16) {
@@ -106,16 +109,17 @@ bool CTCLossCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs, con
   } else if (dtype_ == kNumberTypeFloat32) {
     LaunchKernel<float>(inputs, outputs);
   } else {
-    MS_LOG(EXCEPTION) << kernel_name_ << " only support float16 and float32 on CPU, but got "
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_
+                      << "', the dtype of input 'x' should be float16 or float32 on CPU, but got "
                       << TypeIdToType(dtype_)->ToString();
   }
   return true;
 }
 
 template <typename TT>
-void CTCLossCPUKernel::CalculateFwdVar(const std::vector<uint32_t> &label_with_blank,
-                                       const std::vector<std::vector<TT>> &y,
-                                       std::vector<std::vector<TT>> *log_alpha_b) const {
+void CTCLossCpuKernelMod::CalculateFwdVar(const std::vector<uint32_t> &label_with_blank,
+                                          const std::vector<std::vector<TT>> &y,
+                                          std::vector<std::vector<TT>> *log_alpha_b) const {
   int U = label_with_blank.size();
   int T = (*log_alpha_b)[0].size();
   TT kLogZero_ = -std::numeric_limits<TT>::infinity();
@@ -153,9 +157,9 @@ void CTCLossCPUKernel::CalculateFwdVar(const std::vector<uint32_t> &label_with_b
 }
 
 template <typename TT>
-void CTCLossCPUKernel::CalculateBwdVar(const std::vector<uint32_t> &label_with_blank,
-                                       const std::vector<std::vector<TT>> &y,
-                                       std::vector<std::vector<TT>> *log_beta_b) const {
+void CTCLossCpuKernelMod::CalculateBwdVar(const std::vector<uint32_t> &label_with_blank,
+                                          const std::vector<std::vector<TT>> &y,
+                                          std::vector<std::vector<TT>> *log_beta_b) const {
   int T = (*log_beta_b)[0].size();
   int U = label_with_blank.size();
   if (U > 1) {
@@ -193,11 +197,11 @@ void CTCLossCPUKernel::CalculateBwdVar(const std::vector<uint32_t> &label_with_b
 }
 
 template <typename TT>
-void CTCLossCPUKernel::CalculateGrad(const std::vector<uint32_t> &label_with_blank,
-                                     const std::vector<std::vector<TT>> &y,
-                                     const std::vector<std::vector<TT>> &log_alpha_b,
-                                     const std::vector<std::vector<TT>> &log_beta_b, const TT log_pzx,
-                                     std::vector<std::vector<TT>> *dy) const {
+void CTCLossCpuKernelMod::CalculateGrad(const std::vector<uint32_t> &label_with_blank,
+                                        const std::vector<std::vector<TT>> &y,
+                                        const std::vector<std::vector<TT>> &log_alpha_b,
+                                        const std::vector<std::vector<TT>> &log_beta_b, const TT log_pzx,
+                                        std::vector<std::vector<TT>> *dy) const {
   auto dy_b = dy;
   TT kLogZero_ = -std::numeric_limits<TT>::infinity();
   if (log_pzx <= kLogZero_) {
@@ -222,8 +226,9 @@ void CTCLossCPUKernel::CalculateGrad(const std::vector<uint32_t> &label_with_bla
   }
 }
 
-void CTCLossCPUKernel::GenLabelWithBlank(const uint32_t *seq_len, const std::vector<std::vector<uint32_t>> &batch_label,
-                                         std::vector<std::vector<uint32_t>> *label_with_blank) const {
+void CTCLossCpuKernelMod::GenLabelWithBlank(const uint32_t *seq_len,
+                                            const std::vector<std::vector<uint32_t>> &batch_label,
+                                            std::vector<std::vector<uint32_t>> *label_with_blank) const {
   for (size_t b = 0; b < batch_size_; ++b) {
     std::vector<uint32_t> l;
     const std::vector<uint32_t> &label = batch_label[b];
@@ -234,15 +239,18 @@ void CTCLossCPUKernel::GenLabelWithBlank(const uint32_t *seq_len, const std::vec
           has_blank = true;
         } else {
           if (has_blank) {
-            MS_LOG(EXCEPTION) << "Invalid labels(index >= num_class - 1) should not appear between two valid labels";
+            MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the value of labels_values[" << i
+                              << "] should be in the range of [0, num_classes), but got " << label[i];
           }
           l.push_back(label[i]);
         }
       }
     }
     if (!ignore_longer_outputs_than_inputs_ && l.size() > seq_len[b]) {
-      MS_LOG(EXCEPTION) << "Input time(sequence length) should be greater than output size(label length), but gets "
-                        << seq_len[b] << "< " << l.size();
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_
+                        << ", input time(sequence length) should be greater than "
+                           "output size(label length), but got sequence length: "
+                        << seq_len[b] << " and label length: " << l.size();
     }
 
     (*label_with_blank)[b].reserve(2 * l.size() + 1);
@@ -255,8 +263,8 @@ void CTCLossCPUKernel::GenLabelWithBlank(const uint32_t *seq_len, const std::vec
 }
 
 template <typename T>
-void CTCLossCPUKernel::LaunchKernel(const std::vector<AddressPtr> &inputs,
-                                    const std::vector<AddressPtr> &outputs) const {
+void CTCLossCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs,
+                                       const std::vector<AddressPtr> &outputs) const {
   const auto *inputs_addr = reinterpret_cast<T *>(inputs[0]->addr);
   const auto *labels_indices_addr = reinterpret_cast<uint64_t *>(inputs[1]->addr);
   const auto *labels_values_addr = reinterpret_cast<uint32_t *>(inputs[2]->addr);
@@ -276,18 +284,23 @@ void CTCLossCPUKernel::LaunchKernel(const std::vector<AddressPtr> &inputs,
   // check validation of sequence length
   for (size_t b = 0; b < batch_size_; ++b) {
     if (sequence_length_addr[b] == static_cast<uint32_t>(0)) {
-      MS_LOG(EXCEPTION) << "Sequence length should > 0, but gets " << sequence_length_addr[b];
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << ", the 'sequence_length' should be greater than 0, but got "
+                        << sequence_length_addr[b] << ".";
     }
     if (sequence_length_addr[b] > max_time_) {
-      MS_LOG(EXCEPTION) << "Max time should be greater than sequence length, but gets " << max_time_ << " < "
-                        << sequence_length_addr[b];
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_
+                        << ", the 'max_time'(the 1st dimension value of 'probs') should be "
+                           "greater than or equal to 'sequence_length', but got 'max_time': "
+                        << max_time_ << " and 'sequence_length': " << sequence_length_addr[b];
     }
   }
   for (size_t i = 0; i < indices_dims_[0]; ++i) {
     const size_t factor = 2;
     auto index = labels_indices_addr[i * factor];
     if (index >= SizeToUlong(each_label_length.size())) {
-      MS_LOG(EXCEPTION) << "Index: " << index << "out of the bounds of the vector.";
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_
+                        << ", 'index' should be less than the length of 'label', but got 'index': " << index
+                        << " and the length of 'label': " << SizeToUlong(each_label_length.size());
     }
     each_label_length[index]++;
   }

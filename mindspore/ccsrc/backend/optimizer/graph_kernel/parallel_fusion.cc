@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -19,12 +19,16 @@
 #include <algorithm>
 #include <list>
 #include <queue>
+#include <unordered_map>
 #include <utility>
+#include "utils/context/graph_kernel_flags.h"
 #include "backend/kernel_compiler/kernel.h"
 #include "backend/optimizer/graph_kernel/graph_kernel_helper.h"
+#include "backend/kernel_compiler/common_utils.h"
 #include "frontend/operator/ops.h"
 #include "ir/func_graph_cloner.h"
-#include "backend/optimizer/graph_kernel/update_state_formatter.h"
+#include "backend/optimizer/graph_kernel/core/update_state_formatter.h"
+#include "backend/optimizer/graph_kernel/core/graph_builder.h"
 
 namespace mindspore::graphkernel {
 namespace {
@@ -36,7 +40,7 @@ bool IsOneOf(const AnfNodePtr &node, const std::vector<PrimitivePtr> &ops_prim) 
 }
 
 void ProcessThroughPassCNode(const std::function<bool(const AnfNodePtr &)> &pass_fn,
-                             OrderedMap<AnfNodePtr, NodeRelation> *node_rels) {
+                             OrderedMap<AnfNodePtr, NodeRelation> *const node_rels) {
   std::set<AnfNodePtr> latter_to_be_erased;
   for (const auto &[node, node_rel] : (*node_rels)) {
     if (!pass_fn(node) || latter_to_be_erased.count(node) != 0) {
@@ -86,7 +90,7 @@ void ProcessThroughPassCNode(const std::function<bool(const AnfNodePtr &)> &pass
   }
 }
 
-void ProcessTailMakeTupleCNode(OrderedMap<AnfNodePtr, NodeRelation> *node_rels) {
+void ProcessTailMakeTupleCNode(OrderedMap<AnfNodePtr, NodeRelation> *const node_rels) {
   AnfNodePtrList latter_to_be_erased;
   for (auto &[node, node_rel] : (*node_rels)) {
     if (!IsPrimitiveCNode(node, prim::kPrimMakeTuple)) {
@@ -173,8 +177,8 @@ bool IsNoOutputsNode(const OrderedMap<AnfNodePtr, NodeRelation> &node_rels, cons
   return false;
 }
 
-void ProcessLocalStructure(OrderedMap<AnfNodePtr, NodeRelation> *node_rels, std::set<AnfNodePtr> *virtual_noout_nodes,
-                           std::set<AnfNodePtr> *ignore_noin_nodes) {
+void ProcessLocalStructure(OrderedMap<AnfNodePtr, NodeRelation> *node_rels,
+                           std::set<AnfNodePtr> *const virtual_noout_nodes, std::set<AnfNodePtr> *ignore_noin_nodes) {
   // 1. Local relation
   // Graph as following left part, relation D->B and D->E(D is a no input node)
   // will make B and E to be multiply inputs node.
@@ -269,10 +273,36 @@ bool WhiteOpsFilter(const AnfNodePtr &node) {
   return session::AnfRuntimeAlgorithm::IsGraphKernel(node) || IsOneOf(node, whiteable_ops);
 }
 
+bool Unfavorable(const AnfNodePtr &node) {
+  // Parallel cannot work with stitching for now.
+  auto cnode = node->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(cnode);
+  auto input = cnode->input(kAnfPrimitiveIndex);
+  if (!IsValueNode<FuncGraph>(input)) {
+    return AnfAlgo::HasNodeAttr(kAttrStitch, cnode);
+  }
+
+  auto func_graph = GetValueNode<FuncGraphPtr>(input);
+  MS_EXCEPTION_IF_NULL(func_graph);
+  AnfNodePtrList sub_nodes;
+  kernel::GetValidKernelNodes(func_graph, &sub_nodes);
+  for (auto sub_node : sub_nodes) {
+    auto sub_cnode = sub_node->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(sub_cnode);
+    if (AnfAlgo::HasNodeAttr(kAttrStitch, sub_cnode)) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+bool Parallelizable(const AnfNodePtr &node) { return WhiteOpsFilter(node) && !Unfavorable(node); }
+
 std::vector<AnfNodePtrList> SearchFromNodes(const AnfNodePtrList &nodes,
                                             const std::function<bool(const AnfNodePtr &)> &filter_func,
                                             const OrderedMap<AnfNodePtr, NodeRelation> &node_rels, bool is_backward,
-                                            std::set<AnfNodePtr> *seen) {
+                                            std::set<AnfNodePtr> *const seen) {
   // Start from multi-inputs node, stop on seen node or multi-inputs or multi-outputs nodes.
   // For backward search, the other multi-inputs node can be contained in.
   // For forward search, the other multi-outputs node can be contained in.
@@ -313,14 +343,15 @@ std::vector<AnfNodePtrList> SearchFromNodes(const AnfNodePtrList &nodes,
 
 void SearchStreamFromMultiRelationNode(const AnfNodePtrList &multi_nodes,
                                        const OrderedMap<AnfNodePtr, NodeRelation> &node_rels, bool is_backward,
-                                       std::vector<std::vector<AnfNodePtrList>> *groups, std::set<AnfNodePtr> *seen) {
+                                       std::vector<std::vector<AnfNodePtrList>> *groups,
+                                       std::set<AnfNodePtr> *const seen) {
   auto get_related_nodes = is_backward ? [](const NodeRelation &info) { return info.pres; }
                                        : [](const NodeRelation &info) { return info.nexts; };
   for (const auto &node : multi_nodes) {
     if (auto iter = node_rels.find(node); iter != node_rels.end()) {
       const auto &pre_nodes = get_related_nodes(iter->second);
       AnfNodePtrList related_nodes(pre_nodes.begin(), pre_nodes.end());
-      groups->push_back(SearchFromNodes(related_nodes, WhiteOpsFilter, node_rels, is_backward, seen));
+      groups->push_back(SearchFromNodes(related_nodes, Parallelizable, node_rels, is_backward, seen));
     }
   }
 
@@ -336,8 +367,9 @@ void SearchStreamFromMultiRelationNode(const AnfNodePtrList &multi_nodes,
 
 void SearchStreamFromUnidirectionalNode(const AnfNodePtrList &ud_nodes,
                                         const OrderedMap<AnfNodePtr, NodeRelation> &node_rels, bool is_backward,
-                                        std::vector<std::vector<AnfNodePtrList>> *groups, std::set<AnfNodePtr> *seen) {
-  groups->push_back(SearchFromNodes(ud_nodes, WhiteOpsFilter, node_rels, is_backward, seen));
+                                        std::vector<std::vector<AnfNodePtrList>> *groups,
+                                        std::set<AnfNodePtr> *const seen) {
+  groups->push_back(SearchFromNodes(ud_nodes, Parallelizable, node_rels, is_backward, seen));
 
   // Erase empty groups.
   for (auto iter = groups->begin(); iter != groups->end();) {
@@ -358,8 +390,9 @@ std::string DumpNode(const AnfNodePtr &node) {
   return buf.str();
 }
 
-void DumpParallelGroups(const std::vector<std::vector<AnfNodePtrList>> &groups) {
-  MS_LOG(INFO) << "There are " << groups.size() << " parallel groups, their detail is: ";
+void DumpParallelGroups(const std::vector<std::vector<AnfNodePtrList>> &groups, const std::string &title = "") {
+  MS_LOG(INFO) << "[" << title << "]"
+               << "There are " << groups.size() << " parallel groups, their detail is: ";
   int i = 0;
   for (const auto group : groups) {
     std::stringstream buf;
@@ -465,7 +498,7 @@ std::vector<std::vector<AnfNodePtrList>> ParallelOpFusion::SearchParallelGroups(
   SearchStreamFromMultiRelationNode(mul_outs_nodes, node_rels, false, &groups, &seen);
   SearchStreamFromUnidirectionalNode(no_in_nodes, node_rels, false, &groups, &seen);
 
-  DumpParallelGroups(groups);
+  DumpParallelGroups(groups, "Dependency Analyze");
   return groups;
 }
 
@@ -475,7 +508,8 @@ std::tuple<AnfNodePtrList, std::vector<int>> ParallelOpFusion::GetAvaliableNodes
   // Get unused nodes by offset index, the result will contain the node with start index.
   int node_limit = static_cast<int>(nodes.size());
   if (start >= node_limit) {
-    MS_LOG(EXCEPTION) << "Index offset is exceed the limit of given nodes.";
+    MS_LOG(EXCEPTION) << "Index offset should be less than the limit of given nodes " << node_limit << ", but got "
+                      << start;
   }
   AnfNodePtrList target_nodes = {nodes[IntToSize(start)]};
   std::vector<int> valid_indices;
@@ -488,10 +522,12 @@ std::tuple<AnfNodePtrList, std::vector<int>> ParallelOpFusion::GetAvaliableNodes
   size_t limit = unused.size();
   for (auto offset : offsets) {
     if (offset >= limit) {
-      MS_LOG(EXCEPTION) << "Index offset is exceed the limit of unused nodes.";
+      MS_LOG(EXCEPTION) << "Index offset should be less than the limit of unused nodes " << limit << ", but got "
+                        << offset;
     }
     if (SizeToInt(unused[offset]) >= node_limit) {
-      MS_LOG(EXCEPTION) << "Index offset is exceed the limit of nodes.";
+      MS_LOG(EXCEPTION) << "Index offset should be less than the limit of nodes " << node_limit << ", but got "
+                        << unused[offset];
     }
     valid_indices.push_back(unused[offset]);
     target_nodes.push_back(nodes[unused[offset]]);
@@ -559,7 +595,8 @@ std::tuple<std::vector<bool>, std::vector<ParallelInfo>> ParallelOpFusion::DoSea
         GetAvaliableNodesByOffset(SizeToInt(i), tc, sorted_candidates_used, candidates, std::set<int>());
       auto [dim_infos, benefit, fusion_info] = cost_model_ptr_->CalFuseInfo(other_candidates);
       if (benefit <= 0) {
-        MS_LOG(EXCEPTION) << "Internal error in candidate search!";
+        MS_LOG(EXCEPTION) << "Internal error in candidate search! benefit should be greater than 0, but got "
+                          << benefit;
       }
       max_benefit = benefit;
       best_parallel_info = ParallelInfo(other_candidates, dim_infos, fusion_info);
@@ -632,7 +669,8 @@ void ParallelOpFusion::SearchFuseNodesInParallelGroup(const std::vector<AnfNodeP
   };
   auto update_tails = [&tails](const std::vector<bool> &used) {
     if (used.size() != tails.size()) {
-      MS_LOG(EXCEPTION) << "Judged nodes size is not equal to left ones!";
+      MS_LOG(EXCEPTION) << "Judged nodes size is different from left ones size: " << used.size() << " vs "
+                        << tails.size();
     }
     for (size_t id = 0; id < used.size(); ++id) {
       if (used[id]) {
@@ -716,8 +754,7 @@ bool ParallelOpFusion::CreateParallelOpSubGraphs(const std::vector<ParallelInfo>
     }
     changed = true;
     SetFusedParallelOpAttrToReturnNode(parallel_infos[i]);
-    AnfNodePtr sg_node;
-    std::tie(sg_node, std::ignore) = FuseNodesToSubGraph(fuse_nodes, kernel_graph, "parallel");
+    auto sg_node = ReplaceNodesWithGraphKernelNode(fuse_nodes, kernel_graph, "parallel");
     AnfAlgo::SetNodeAttr(kAttrCompositeType, MakeValue("parallel_fusion"), sg_node);
     DumpParallelFusionDetail(fuse_nodes, sg_node);
   }
@@ -725,8 +762,64 @@ bool ParallelOpFusion::CreateParallelOpSubGraphs(const std::vector<ParallelInfo>
   return changed;
 }
 
+std::set<AnfNodePtr> CollectCapturedNodes(const std::vector<ParallelInfo> &infos) {
+  std::set<AnfNodePtr> captured;
+  (void)std::for_each(infos.cbegin(), infos.cend(), [&captured](const ParallelInfo &info) {
+    captured.insert(info.nodes().begin(), info.nodes().end());
+  });
+  return captured;
+}
+
+std::vector<std::vector<AnfNodePtrList>> GetParallelGroupsByBfs(const OrderedMap<AnfNodePtr, NodeRelation> &node_rels,
+                                                                const std::set<AnfNodePtr> &exclude) {
+  std::vector<std::vector<AnfNodePtrList>> groups;
+  // BFS
+  std::queue<AnfNodePtr> node_que;
+  std::unordered_map<AnfNodePtr, int> outdegrees;
+  for (const auto &[node, ref] : node_rels) {
+    outdegrees[node] = SizeToInt(ref.nexts.size());
+    if (outdegrees[node] == 0) {
+      node_que.push(node);
+    }
+  }
+
+  int total_node_num = SizeToInt(node_rels.size());
+  while (!node_que.empty()) {
+    std::vector<AnfNodePtrList> group;
+    int node_size = SizeToInt(node_que.size());
+    while (node_size--) {
+      auto node = node_que.front();
+      node_que.pop();
+      if (exclude.count(node) == 0 && Parallelizable(node)) {
+        group.push_back({node});
+      }
+      --total_node_num;
+      auto iter = node_rels.find(node);
+      if (iter == node_rels.end()) {
+        MS_LOG(EXCEPTION) << "Internal error in node relationship!";
+      }
+      for (const auto &pre : iter->second.pres) {
+        if (--outdegrees[pre] == 0) {
+          node_que.push(pre);
+        }
+      }
+    }
+    if (!group.empty()) {
+      groups.push_back(group);
+    }
+  }
+
+  if (total_node_num > 0) {
+    MS_LOG(EXCEPTION) << "There is circle in analyze graph!";
+  }
+  DumpParallelGroups(groups, "BFS");
+  return groups;
+}
+
 bool ParallelOpFusion::Run(const FuncGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(graph);
+  parallel_level_ = GraphKernelFlags::GetInstance().parallel_ops_level;
+
   (void)std::make_shared<ShrinkUpdateState>()->Run(graph);
   auto kernel_graph = graph->cast<std::shared_ptr<session::KernelGraph>>();
   MS_EXCEPTION_IF_NULL(kernel_graph);
@@ -740,6 +833,15 @@ bool ParallelOpFusion::Run(const FuncGraphPtr &graph) {
   auto node_rels = GenAnalysisGraph(nodes);
   auto groups = SearchParallelGroups(node_rels);
   auto parallel_infos = SearchFusableParallelCNodes(groups);
+
+  // Search in BFS for left nodes.
+  if (parallel_level_ > 0) {
+    auto exclued_nodes = CollectCapturedNodes(parallel_infos);
+    auto groups_bfs = GetParallelGroupsByBfs(node_rels, exclued_nodes);
+    auto bfs_parallel_infos = SearchFusableParallelCNodes(groups_bfs);
+
+    (void)parallel_infos.insert(parallel_infos.end(), bfs_parallel_infos.begin(), bfs_parallel_infos.end());
+  }
 
   // Create core-fuse subgraph and change origin graph.
   bool changed = CreateParallelOpSubGraphs(parallel_infos, kernel_graph);

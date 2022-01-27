@@ -44,9 +44,11 @@ class AscendKernelRuntime : public KernelRuntime {
   bool LoadData(const session::KernelGraph &graph) override;
   bool GenTask(const session::KernelGraph &graph);
   void GenKernelEvents(const session::KernelGraph &graph) override;
+  std::pair<vector<std::function<void()>>, vector<std::function<void()>>> GetKernelEventFuncs(
+    const CNodePtr &kernel) const;
   void SetKernelModStream(const std::vector<CNodePtr> &kernels, std::vector<size_t> *last_stream_nodes);
   void ProcessBoundaryEvent(const std::vector<CNodePtr> &kernels,
-                            std::vector<std::vector<std::function<void()>>> *kernel_run_events,
+                            std::map<AnfNodePtr, std::vector<std::function<void()>>> *kernel_run_events,
                             const std::vector<size_t> &last_stream_nodes);
   bool GenDynamicKernel(const session::KernelGraph &graph) override;
   bool RunDynamicKernelAsync(const session::KernelGraph &graph) override;
@@ -61,6 +63,9 @@ class AscendKernelRuntime : public KernelRuntime {
   void SetContext() override;
   void CreateContext() override;
   const void *context() const override { return rt_context_; }
+  DeviceAddressPtr GetInternalDeviceAddress(const session::KernelGraph &graph, const AnfNodePtr &node) override;
+  void GetShadowBackendNodeMap(const session::KernelGraph &graph,
+                               std::map<AnfNodePtr, AnfNodePtr> *shadow_backend_node_map) override;
 #ifndef ENABLE_SECURITY
   void PreInit() override;
 #endif
@@ -73,7 +78,7 @@ class AscendKernelRuntime : public KernelRuntime {
   void *GetModelStream(uint32_t graph_id) const override;
   // add for MindRT
   void ReleaseDeviceRes() override;
-  void SetCurrentContext();
+  uint64_t GetMsUsedHbmSize() const;
 
  protected:
   DeviceAddressPtr CreateDeviceAddress(void *device_ptr, size_t device_size, const string &format,
@@ -90,6 +95,7 @@ class AscendKernelRuntime : public KernelRuntime {
   static bool HcclInit();
   static bool NeedDestroyHccl();
   static bool DestroyHccl();
+  void SetCurrentContext();
 
   void ClearGraphModelMap();
   bool GraphWithEmptyTaskList(const session::KernelGraph &graph) const;
@@ -97,7 +103,6 @@ class AscendKernelRuntime : public KernelRuntime {
 #ifndef ENABLE_SECURITY
   void DistributeDebugTask(const session::KernelGraph &graph, const NotNull<std::function<void *()>> &model_handle);
   void LaunchDataDump(GraphId graph_id);
-  void ReportProfilingData();
 #endif
   static CNodePtr GetErrorNodeName(uint32_t streamid, uint32_t taskid);
   static std::string GetDumpPath();

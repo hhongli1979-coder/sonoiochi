@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -77,11 +77,14 @@ Debugger::Debugger()
       node_name_(""),
       cur_name_(""),
       training_done_(false),
+      send_metadata_done_(false),
+      received_new_graph_(false),
       is_dataset_graph_(false),
       partial_memory_(false),
       initial_suspend_(true),
       enable_heartbeat_(false),
       not_dataset_graph_sum_(0),
+      ascend_kernel_by_kernel_(false),
       version_("") {
   CheckDebuggerEnabledParam();
   auto ms_context = MsContext::GetInstance();
@@ -195,13 +198,14 @@ void Debugger::EnableDebugger() {
   debug_services_ = std::make_unique<DebugServices>();
 }
 
-void Debugger::CheckDatasetSinkMode() {
-  if (CheckDebuggerDumpEnabled() && ConfigManager::GetInstance().dataset_mode() == DS_SINK_MODE) {
+void Debugger::CheckDatasetSinkMode(const KernelGraphPtr &graph_ptr) {
+  bool sink_mode = ConfigManager::GetInstance().dataset_mode() || graph_ptr->IsDatasetGraph();
+  if (CheckDebuggerDumpEnabled() && sink_mode && device_target_ == kGPUDevice) {
     MS_EXCEPTION(NotSupportError)
-      << "e2e_dump not supported on GPU with dataset_sink_mode=True. Please set dataset_sink_mode=False";
+      << "e2e_dump is not supported on GPU with dataset_sink_mode=True. Please set dataset_sink_mode=False";
   }
 
-  if (CheckDebuggerEnabled() && ConfigManager::GetInstance().dataset_mode() == DS_SINK_MODE) {
+  if (CheckDebuggerEnabled() && sink_mode) {
     MS_EXCEPTION(NotSupportError)
       << "Debugger is not supported with dataset_sink_mode=True. Please set dataset_sink_mode=False";
   }
@@ -209,8 +213,11 @@ void Debugger::CheckDatasetSinkMode() {
 
 bool Debugger::CheckDebuggerDumpEnabled() const {
   // see if dump is enabled
+  auto &dump_json_parser = DumpJsonParser::GetInstance();
   if (device_target_ == kGPUDevice) {
-    return device::KernelRuntime::DumpDataEnabled();
+    return dump_json_parser.e2e_dump_enabled();
+  } else if (device_target_ == kAscendDevice) {
+    return dump_json_parser.async_dump_enabled() || dump_json_parser.e2e_dump_enabled();
   }
   return false;
 }
@@ -250,6 +257,12 @@ bool Debugger::CheckDebuggerPartialMemoryEnabled() const {
   return false;
 }
 
+/*
+ * Feature group: Dump, Online debugger.
+ * Target device group: Ascend, GPU.
+ * Runtime category: Old runtime, MindRT
+ * Description: Returns true if online debugger or dump is enabled.
+ */
 bool Debugger::DebuggerBackendEnabled() const { return CheckDebuggerDumpEnabled() || CheckDebuggerEnabled(); }
 
 void Debugger::Reset() {
@@ -277,30 +290,76 @@ void Debugger::Reset() {
   MS_LOG(INFO) << "Release Debugger resource.";
 }
 
+/*
+ * Feature group: Dump, Online debugger.
+ * Target device group: Ascend, GPU.
+ * Runtime category: MindRT.
+ * Description: Sets root_graph_id for all the graphs in the compiled graph list. Sets cur_root_graph_id_ and
+ * prev_root_graph_id_ and calls PreExecute function for all the graphs.
+ */
 void Debugger::PreExecuteGraphDebugger(const std::vector<KernelGraphPtr> &graphs) {
-  // Only GPU is supported for MindRTBackend
-  if (device_target_ != kGPUDevice) {
+  // MindRTBackend for GPU and Ascend
+  if (device_target_ == kCPUDevice) {
     return;
   }
-  E2eDump::UpdateIterGPUDump();
   // Store graphs that are run in one step.
   graph_ptr_step_vec_ = graphs;
+  prev_root_graph_id_ = cur_root_graph_id_;
+  // set first run graph as the root graph
+  cur_root_graph_id_ = graph_ptr_step_vec_[0]->graph_id();
+  MS_LOG(DEBUG) << "Current root graph id: " << cur_root_graph_id_ << " prev_root_graph_id_: " << prev_root_graph_id_
+                << " for step: " << num_step_ << ".";
+  MS_LOG(DEBUG) << "Set root graph for all the subgraphs:";
   for (size_t graph_index = 0; graph_index < graphs.size(); ++graph_index) {
     const auto &graph = graphs[graph_index];
+    // set root graph id for GPU mindrt runtime.
+    MS_LOG(DEBUG) << "Set root graph for graph: " << graph->graph_id() << " to: " << cur_root_graph_id_ << ".";
+    graph->set_root_graph_id(cur_root_graph_id_);
     if (debugger_) {
       debugger_->PreExecute(graph);
     }
-    DumpSetup(graph);
   }
 }
 
-void Debugger::PreExecute(const KernelGraphPtr &graph_ptr) {
-  MS_EXCEPTION_IF_NULL(graph_ptr);
-  // access lock for public method
-  std::lock_guard<std::mutex> a_lock(access_lock_);
-  CheckDatasetSinkMode();
-  auto graph_id = graph_ptr->graph_id();
-  // collect rungrap_ids to update step number in multigraph case
+/*
+ * Feature group: Dump.
+ * Target device group: Ascend.
+ * Runtime category: Old runtime, MindRT.
+ * Description: When async dump is enabled and dataset_sink_mode is true, graph_iter_num_map_ stores the number of
+ * iterations per epoch for each running graph.
+ */
+void Debugger::UpdateGraphIterMap(uint32_t graph_id, int32_t iter_num) {
+  if (graph_iter_num_map_.find(graph_id) == graph_iter_num_map_.end()) {
+    graph_iter_num_map_[graph_id] = iter_num;
+  }
+}
+
+/*
+ * Feature group: Dump, Online debugger.
+ * Target device group: Ascend.
+ * Runtime category: Old runtime.
+ * Description: For Ascend old runtime, this function sets the current and previous root graph id.
+ */
+void Debugger::SetCurrentAndPrevRootGraph(uint32_t root_graph_id) {
+  // for GPU and ascend MindRT root graphs are set in PreExecuteGraphDebugger.
+  if (device_target_ != kAscendDevice || MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_MINDRT)) {
+    return;
+  }
+  prev_root_graph_id_ = cur_root_graph_id_;
+  cur_root_graph_id_ = root_graph_id;
+  MS_LOG(DEBUG) << "Current root graph id: " << cur_root_graph_id_ << " prev_root_graph_id_: " << prev_root_graph_id_
+                << " for step: " << num_step_ << ".";
+}
+
+/*
+ * Feature group: Dump, Online debugger.
+ * Target device group: GPU.
+ * Runtime category: Old runtime.
+ * Description: In the case of GPU old runtime and when we have multiple subgraphs, we use the first run graph id to
+ * update the step number.
+ */
+void Debugger::StoreRunGraphIdList(uint32_t graph_id) {
+  // collect rungrap_ids to update step number in multigraph case for GPU old runtime
   if (!rungraph_id_list_.size()) {
     rungraph_id_list_.push_back(graph_id);
 
@@ -309,6 +368,27 @@ void Debugger::PreExecute(const KernelGraphPtr &graph_ptr) {
       rungraph_id_list_.push_back(graph_id);
     }
   }
+}
+
+/*
+ * Feature group: Dump, Online debugger.
+ * Target device group: Ascend, GPU.
+ * Runtime category: Old runtime, MindRT.
+ * Description: Sets previous and current root_graph_id for Ascend old runtime, sends graphs to online debugger when
+ * debugger_enabled_ is true.
+ */
+void Debugger::PreExecute(const KernelGraphPtr &graph_ptr) {
+  MS_EXCEPTION_IF_NULL(graph_ptr);
+  // access lock for public method
+  std::lock_guard<std::mutex> a_lock(access_lock_);
+  if (!MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_MINDRT)) {
+    // Checking dataset_sink_mode for mindRT is done in debug_actor
+    CheckDatasetSinkMode(graph_ptr);
+  }
+  auto graph_id = graph_ptr->graph_id();
+  MS_LOG(DEBUG) << "PreExecute for graph: " << graph_id << " in step: " << num_step_ << ".";
+  StoreRunGraphIdList(graph_id);
+  SetCurrentAndPrevRootGraph(graph_ptr->root_graph_id());
   // multiple graphs
   if (graph_proto_list_.size() > 1) {
     // there are more than one graphs are not dataset_graph
@@ -317,20 +397,22 @@ void Debugger::PreExecute(const KernelGraphPtr &graph_ptr) {
     }
   } else if (graph_proto_list_.size() == 1) {
     // single graph, and not the initial step
-    if (device_target_ == kGPUDevice && num_step_ != 0) {
+    if (device_target_ == kGPUDevice && !MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_MINDRT) &&
+        num_step_ != 0) {
       if (debugger_enabled_ && !(run_level_ == "node" && suspended_at_last_kernel_)) {
         CommandLoop();
       }
       debug_services_->ResetLoadedTensors();
     }
-    // In single graph case, reset graph_ptr_ to be nullptr for the initial step
-    if (num_step_ == 0) {
+    // In single graph case, reset graph_ptr_ to be nullptr when debugger receives a new graph
+    if (received_new_graph_) {
       graph_ptr_ = nullptr;
       CheckGraphPtr(graph_ptr);
     }
-  } else if (debugger_enabled_ && graph_id == rungraph_id_list_.front() && device_target_ == kGPUDevice) {
+  } else if (debugger_enabled_ && graph_id == rungraph_id_list_.front() && device_target_ == kGPUDevice &&
+             !MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_MINDRT)) {
     // Multiple graph, and not the initial step,
-    // stop only when receive the first sub run graph for each step
+    // stop only when receive the first sub run graph for each step for old runtime
     // if we have stopped for the last kernel before, no need to stop again
     if (pipeline::GraphExecutorPy::GetDebugTerminate()) {
       return;
@@ -344,6 +426,12 @@ void Debugger::PreExecute(const KernelGraphPtr &graph_ptr) {
   suspended_at_last_kernel_ = false;
 }
 
+/*
+ * Feature group: Online debugger.
+ * Target device group: Ascend, GPU.
+ * Runtime category: Old runtime, MindRT.
+ * Description: Sends all the subgraphs to online debugger when debugger_enabled_ is true.
+ */
 void Debugger::SendMultiGraphsAndClear(const KernelGraphPtr &graph_ptr) {
   // only try to enable debugger if they are not all dataset graphs
   if (!debugger_enabled_) {
@@ -361,22 +449,16 @@ void Debugger::SendMultiGraphsAndClear(const KernelGraphPtr &graph_ptr) {
     SendMultiGraphsAndSuspend(graph_proto_list_);
 
     graph_proto_list_.clear();
+    received_new_graph_ = false;
   }
 }
 
-bool Debugger::DumpDataEnabledIteration() const {
-  auto &dump_json_parser = DumpJsonParser::GetInstance();
-  if (!dump_json_parser.e2e_dump_enabled()) {
-    return false;
-  }
-
-  auto cur_iter = dump_json_parser.cur_dump_iter();
-  if (dump_json_parser.IsDumpIter(cur_iter)) {
-    return true;
-  }
-  return false;
-}
-
+/*
+ * Feature group: Dump.
+ * Target device group: Ascend, GPU.
+ * Runtime category: MindRT.
+ * Description: Returns the rank_id for GPU and Ascend kernel-bykernel mindRT.
+ */
 uint32_t Debugger::GetRankID() {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
@@ -388,16 +470,47 @@ uint32_t Debugger::GetRankID() {
   return rank_id;
 }
 
+/*
+ * Feature group: Dump.
+ * Target device group: Ascend, GPU.
+ * Runtime category: MindRT.
+ * Description: Dumps graph history and parameters for GPU and Ascend kernel-by-kernel MindRT. DumpConstantData for GPU.
+ */
 void Debugger::Dump(const KernelGraphPtr &kernel_graph) const {
+  if (!(ascend_kernel_by_kernel_ || device_target_ == kGPUDevice)) {
+    return;
+  }
   uint32_t rank_id = GetRankID();
+  E2eDump::DumpRunIter(kernel_graph, rank_id);
   if (debugger_ && debugger_->DebuggerBackendEnabled()) {
     MS_EXCEPTION_IF_NULL(kernel_graph);
-    (void)E2eDump::DumpParametersAndConstData(kernel_graph.get(), rank_id, debugger_.get());
+    (void)E2eDump::DumpParametersData(kernel_graph.get(), rank_id, debugger_.get());
+    // Dump constant data for GPU mindRT.
+    E2eDump::DumpConstantData(kernel_graph.get(), rank_id, debugger_.get());
   } else {
     DumpJsonParser::GetInstance().UpdateDumpIter();
   }
 }
 
+void Debugger::DumpConstantDataAscend(const KernelGraphPtr &graph) {
+  if (device_target_ != kAscendDevice) {
+    return;
+  }
+  auto &json_parser = DumpJsonParser::GetInstance();
+  if (json_parser.e2e_dump_enabled() || json_parser.async_dump_enabled()) {
+    // Dump constant data for ascend mindRT, for old runtime constant data is dumped in session_basic.
+    uint32_t rank_id = GetRankID();
+    std::string cst_file_dir = GenerateDumpPath(graph->root_graph_id(), rank_id, true);
+    DumpConstantInfo(graph, cst_file_dir);
+  }
+}
+
+/*
+ * Feature group: Dump.
+ * Target device group: Ascend, GPU.
+ * Runtime category: MindRT.
+ * Description: Dumps a single node for given graph_id.
+ */
 void Debugger::DumpSingleNode(const CNodePtr &node, uint32_t graph_id) {
   if (debugger_ && debugger_->DebuggerBackendEnabled()) {
     uint32_t rank_id = GetRankID();
@@ -405,15 +518,17 @@ void Debugger::DumpSingleNode(const CNodePtr &node, uint32_t graph_id) {
   }
 }
 
-void Debugger::DumpSetup(const KernelGraphPtr &kernel_graph) const {
-  MS_LOG(INFO) << "Start!";
-  MS_EXCEPTION_IF_NULL(kernel_graph);
-  E2eDump::DumpSetup(kernel_graph.get());
-  MS_LOG(INFO) << "Finish!";
-}
-
+/*
+ * Feature group: Dump.
+ * Target device group: GPU.
+ * Runtime category: MindRT.
+ * Description: This function is used for new GPU runtime using MindRTBackend, on Ascend platform, graphs are saved in
+ * session_basic.
+ */
 void Debugger::DumpInGraphCompiler(const KernelGraphPtr &kernel_graph) {
-  // This function will be called for new GPU runtime using MindRTBackend
+  if (device_target_ == kAscendDevice) {
+    return;
+  }
   auto &json_parser = DumpJsonParser::GetInstance();
   if (json_parser.e2e_dump_enabled()) {
     uint32_t rank_id = GetRankID();
@@ -429,18 +544,20 @@ void Debugger::DumpInGraphCompiler(const KernelGraphPtr &kernel_graph) {
   }
 }
 
+/*
+ * Feature group: Dump, Online debugger.
+ * Target device group: Ascend, GPU and CPU.
+ * Runtime category: MindRT.
+ * Description: Load and dump parameters and constant data, call postExecute and update dump iter.
+ */
 void Debugger::PostExecuteGraphDebugger() {
   // On CPU, update dump iteration， Parameters and consts are not dumped here
   if (device_target_ == kCPUDevice) {
     DumpJsonParser::GetInstance().UpdateDumpIter();
     return;
   }
-  // Only GPU is supported for MindRTBackend
-  if (device_target_ != kGPUDevice) {
-    return;
-  }
   // LoadParametersAndConst for all the graphs that have been run in the current step
-  if (debugger_) {
+  if (debugger_ && device_target_ == kGPUDevice) {
     for (auto graph : graph_ptr_step_vec_) {
       debugger_->LoadParametersAndConst(graph);
     }
@@ -450,6 +567,7 @@ void Debugger::PostExecuteGraphDebugger() {
     // Dump Parameters and consts
     for (auto graph : graph_ptr_step_vec_) {
       debugger_->Dump(graph);
+      DumpConstantDataAscend(graph);
       if (!debugger_->debugger_enabled()) {
         debugger_->ClearCurrentData();
       }
@@ -458,8 +576,17 @@ void Debugger::PostExecuteGraphDebugger() {
   if (debugger_) {
     debugger_->PostExecute();
   }
+  if (ascend_kernel_by_kernel_ || device_target_ == kGPUDevice) {
+    E2eDump::UpdateIterMindRTDump();
+  }
 }
 
+/*
+ * Feature group: Online debugger.
+ * Target device group: Ascend, GPU.
+ * Runtime category: Old runtime, MindRT.
+ * Description: Send hit watchpoints, update the step number and reset loaded tensors.
+ */
 void Debugger::PostExecute() {
   // access lock for public method
   std::lock_guard<std::mutex> a_lock(access_lock_);
@@ -469,20 +596,28 @@ void Debugger::PostExecute() {
   if (debugger_ && debugger_->DebuggerBackendEnabled()) {
     // analyze tensor data and send the watchpoints been hit
     if (debugger_enabled_ && !is_dataset_graph_) {
+      SendWatchpoints(CheckWatchpoints());
+      // no need to suspend at each graph for GPU old runtime, suspension happens in preExecute
+      if (device_target_ == kAscendDevice) {
+        CommandLoop();
+      } else if (device_target_ == kGPUDevice && MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_MINDRT)) {
+        if (!(run_level_ == "node" && suspended_at_last_kernel_)) {
+          CommandLoop();
+        }
+      }
       if (device_target_ != kGPUDevice) {
         num_step_++;
       }
-      SendWatchpoints(CheckWatchpoints());
-
-      // no need to suspend at each graph for GPU, suspension happens in preExecute
-      if (device_target_ != kGPUDevice) {
-        CommandLoop();
-      }
     }
-    // Only keep parameters in the current map
-    // GPU ResetLoadedTensors happens in preExecute
-    if (device_target_ != kGPUDevice) {
-      debug_services_->ResetLoadedTensors();
+    // Only keep parameters in th current map
+    // GPU ResetLoadedTensors for old runtime happens in preExecute
+    if ((device_target_ == kGPUDevice && MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_MINDRT)) ||
+        device_target_ == kAscendDevice) {
+      if (debug_services_ != nullptr) {
+        debug_services_->ResetLoadedTensors();
+      } else {
+        MS_LOG(DEBUG) << "debug_services_ is nullptr";
+      }
     }
   }
 }
@@ -498,6 +633,13 @@ bool Debugger::ReadNodeDataRequired(const CNodePtr &kernel) const {
   return false;
 }
 
+/*
+ * Feature group: Online debugger.
+ * Target device group: GPU.
+ * Runtime category: Old runtime, MindRT.
+ * Description: Check and send watchpoint hit for a single node, suspend if a watchpoint is hit or we are continuing
+ * in node level.
+ */
 void Debugger::PostExecuteNode(const CNodePtr &kernel, bool last_kernel) {
   // access lock for public method
   std::lock_guard<std::mutex> a_lock(access_lock_);
@@ -530,10 +672,17 @@ void Debugger::PostExecuteNode(const CNodePtr &kernel, bool last_kernel) {
   }
 }
 
+/*
+ * Feature group: Dump, Online debugger.
+ * Target device group: Ascend, GPU.
+ * Runtime category: Old runtime, MindRT.
+ * Description: Get graph proto and add it to graph proto list and add loaded graph pointers to a list.
+ */
 void Debugger::LoadGraphs(const KernelGraphPtr &graph_ptr) {
   MS_EXCEPTION_IF_NULL(graph_ptr);
   if (graph_ptr_ != graph_ptr) {
     MS_LOG(INFO) << "LoadGraphs Debugger got new graph: " << graph_ptr->graph_id();
+    received_new_graph_ = true;
     // save new graph_ptr
     graph_ptr_ = graph_ptr;
     CheckDatasetGraph();
@@ -559,12 +708,16 @@ void Debugger::CheckGraphPtr(const KernelGraphPtr &graph_ptr) {
     graph_ptr_ = graph_ptr;
     if (!is_dataset_graph_) {
       // only try to enable debugger if it is not a dataset graph
-      EnableDebugger();
+      if (!debugger_enabled_) {
+        EnableDebugger();
+      }
       if (debugger_enabled_) {
         LoadParametersAndConst();
-        // get graph proto and send to Mindinsight
+        // get graph proto and send to MindInsight
         auto graph_proto = graph_proto_list_.front();
         SendGraphAndSuspend(graph_proto);
+        graph_proto_list_.clear();
+        received_new_graph_ = false;
       }
     }
   }
@@ -598,6 +751,12 @@ GraphProto Debugger::GetGraphProto(const KernelGraphPtr &graph_ptr) const {
   return model.graph();
 }
 
+/*
+ * Feature group: Online debugger.
+ * Target device group: Ascend, GPU.
+ * Runtime category: Old runtime, MindRT.
+ * Description: Send debugger backend heartbeat to online debugger every few seconds.
+ */
 void Debugger::SendHeartbeat(int32_t period) {
   int num_heartbeat_fail = 0;
   const int max_num_heartbeat_fail = 5;
@@ -636,16 +795,17 @@ void Debugger::SendHeartbeat(int32_t period) {
 }
 
 void Debugger::SendGraphAndSuspend(const GraphProto &graph_proto) {
-  if (SendMetadata(true)) {
-    // send graph to Mindinsight server
-    MS_EXCEPTION_IF_NULL(grpc_client_);
-    EventReply reply = grpc_client_->SendGraph(graph_proto);
-    if (reply.status() != reply.OK) {
-      MS_LOG(ERROR) << "Error: SendGraph failed";
-    }
-    // enter command loop, wait and process commands
-    CommandLoop();
+  if (!CheckSendMetadata()) {
+    return;
   }
+  // send graph to MindInsight server
+  MS_EXCEPTION_IF_NULL(grpc_client_);
+  EventReply reply = grpc_client_->SendGraph(graph_proto);
+  if (reply.status() != reply.OK) {
+    MS_LOG(ERROR) << "Error: SendGraph failed";
+  }
+  // enter command loop, wait and process commands
+  CommandLoop();
 }
 
 bool Debugger::SendMetadata(bool version_check) {
@@ -695,7 +855,7 @@ bool Debugger::SendMetadata(bool version_check) {
 }
 
 void Debugger::SendMultiGraphsAndSuspend(const std::list<GraphProto> &graph_proto_list) {
-  if (!SendMetadata(true)) {
+  if (!CheckSendMetadata()) {
     return;
   }
   MS_EXCEPTION_IF_NULL(grpc_client_);
@@ -732,10 +892,20 @@ void Debugger::SendMultiGraphsAndSuspend(const std::list<GraphProto> &graph_prot
   CommandLoop();
 }
 
+bool Debugger::CheckSendMetadata() {
+  if (!send_metadata_done_) {
+    if (!SendMetadata(true)) {
+      return false;
+    }
+    send_metadata_done_ = true;
+  }
+  return true;
+}
+
 void Debugger::CommandLoop() {
   // prepare metadata
   MS_EXCEPTION_IF_NULL(graph_ptr_);
-  std::string device_name = std::to_string(device_id_) + ":" + std::to_string(graph_ptr_->graph_id());
+  std::string device_name = std::to_string(device_id_) + ":" + std::to_string(cur_root_graph_id_);
   Metadata metadata;
 
   metadata.set_device_name(device_name);
@@ -802,11 +972,11 @@ void Debugger::CommandLoop() {
         ProcessKViewCMD(reply);
         break;
       case DebuggerCommand::kVersionMatchedCMD:
-        MS_LOG(ERROR) << "Received unexpected Version Matched CMD from Mindinsight.";
+        MS_LOG(ERROR) << "Received unexpected Version Matched CMD from MindInsight.";
         Exit();
         break;
       default:
-        MS_LOG(ERROR) << "Received unknown CMD from Mindinsight";
+        MS_LOG(ERROR) << "Received unknown CMD from MindInsight";
         Exit();
         break;
     }
@@ -1051,8 +1221,9 @@ std::list<TensorBase> Debugger::LoadTensorsBase(const ProtoVector<TensorProto> &
   debug_services_->SearchNodesTensors(name, &result_list);
   for (auto result : result_list) {
     auto tensor = std::get<1>(result);
-    if (!tensor) {
-      // tensor was not found, creating empty tensor base.
+    if (!tensor || ((cur_root_graph_id_ != tensor->GetRootGraphId()) &&
+                    MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_MINDRT))) {
+      // tensor was not found or tensor's graph was not executed in the current step, creating empty tensor base.
       TensorBase tensor_base_item;
       tensor_base_item.set_data_size(0);
       tensor_base_item.set_data_type(0);
@@ -1080,17 +1251,22 @@ std::list<TensorSummary> Debugger::LoadTensorsStat(const ProtoVector<TensorProto
   debug_services_->SearchNodesTensors(name, &result_list);
   for (auto result : result_list) {
     auto tensor = std::get<1>(result);
-    if (!tensor) {
-      // tensor was not found, creating empty tensor summary.
+    if (!tensor || ((cur_root_graph_id_ != tensor->GetRootGraphId()) &&
+                    MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_MINDRT))) {
+      // tensor was not found or tensor's graph was not executed in the current step, creating empty tensor summary.
       DebugServices::TensorStat tensor_stat;
       AddTensorStatInfo(tensor_stat, &tensor_summary_list);
       continue;
     }
     // tensor was found creating tensor summary object.
-    DebugServices::TensorStat tensor_stat = debug_services_->GetTensorStatistics(tensor);
+    DebugServices::TensorStat tensor_stat = DebugServices::GetTensorStatistics(tensor);
     AddTensorStatInfo(tensor_stat, &tensor_summary_list);
   }
   return tensor_summary_list;
+}
+
+std::shared_ptr<TensorData> Debugger::GetTensor(const std::string &tensor_name) const {
+  return debug_services_->GetTensor(tensor_name);
 }
 
 void Debugger::Exit(bool exit_success) {
@@ -1115,7 +1291,7 @@ std::list<WatchpointHit> Debugger::CheckWatchpoints(const std::string &watchnode
   } else {
     tensor_list = debug_services_->GetNodeTensor(kernel);
   }
-  std::vector<std::string> file_list;
+  DebugServices::AsyncFilePool file_list;
   MS_LOG(INFO) << "checkwatchpoints call for step " << num_step_;
   debug_services_->CheckWatchpoints(&name, &slot, &condition, &watchpoint_id, &parameters, &error_codes, overflow_ops,
                                     file_list, &tensor_list, initial_suspend_, watchnode.empty(), recheck);
@@ -1318,13 +1494,19 @@ bool Debugger::CheckIp(const std::string &host) const {
 
 uint32_t Debugger::GetFirstRunGraphId() const { return rungraph_id_list_.front(); }
 
-void Debugger::LoadSingleAnfnode(const AnfNodePtr &anf_node, const size_t output_index) {
+/*
+ * Feature group: Dump.
+ * Target device group: Ascend, GPU.
+ * Runtime category: Old runtime, MindRT.
+ * Description: Load a single parameter or value node.
+ */
+void Debugger::LoadSingleAnfnode(const AnfNodePtr &anf_node, const size_t output_index, uint32_t root_graph_id) {
   MS_EXCEPTION_IF_NULL(anf_node);
   if (!anf_node->isa<Parameter>() && !anf_node->isa<ValueNode>()) {
     return;
   }
   // When MindRT is used, only ValueNodes and ParameterWeights can be loaded from device to host
-  if (MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_MINDRT) && (device_target_ == kGPUDevice)) {
+  if (MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_MINDRT)) {
     if (!anf_node->isa<ValueNode>() &&
         !(anf_node->isa<Parameter>() && AnfAlgo::IsParameterWeight(anf_node->cast<ParameterPtr>()))) {
       return;
@@ -1354,54 +1536,74 @@ void Debugger::LoadSingleAnfnode(const AnfNodePtr &anf_node, const size_t output
   } else {
     keep_prev = false;
   }
-  bool ret = addr->LoadMemToHost(tensor_name, exec_order, format, int_shapes, type, 0, keep_prev);
+  bool ret = addr->LoadMemToHost(tensor_name, exec_order, format, int_shapes, type, 0, keep_prev, root_graph_id);
   if (!ret) {
     MS_LOG(ERROR) << "LoadMemToHost:"
                   << ", tensor_name:" << tensor_name << ", host_format:" << format << ".!";
   }
 }
 
+/*
+ * Feature group: Dump, Online debugger.
+ * Target device group: Ascend, GPU.
+ * Runtime category: Old runtime, MindRT.
+ * Description: Load all the parameters and value nodes for the last loaded graph.
+ */
 void Debugger::LoadParametersAndConst() {
   if (!(debugger_enabled_ || CheckDebuggerDumpEnabled())) return;
   MS_EXCEPTION_IF_NULL(graph_ptr_);
   // load parameters
   MS_LOG(INFO) << "Start to load Parameters for graph " << graph_ptr_->graph_id() << ".";
+  auto root_graph_id = graph_ptr_->root_graph_id();
   const auto &parameters = graph_ptr_->inputs();
   for (auto &item : parameters) {
-    LoadSingleAnfnode(item, PARAMETER_OUTPUT_INDEX);
+    LoadSingleAnfnode(item, PARAMETER_OUTPUT_INDEX, root_graph_id);
   }
   // load value nodes
   // get all constant values from the graph
   MS_LOG(INFO) << "Start to load value nodes for graph " << graph_ptr_->graph_id() << ".";
   const auto value_nodes = graph_ptr_->graph_value_nodes();
   for (auto &item : value_nodes) {
-    LoadSingleAnfnode(item, VALUE_NODE_OUTPUT_INDEX);
+    LoadSingleAnfnode(item, VALUE_NODE_OUTPUT_INDEX, root_graph_id);
   }
 }
 
+/*
+ * Feature group: Dump, Online debugger.
+ * Target device group: Ascend, GPU.
+ * Runtime category: Old runtime, MindRT.
+ * Description: Load all the parameters and value nodes for the given graph.
+ */
 void Debugger::LoadParametersAndConst(const KernelGraphPtr &graph) {
   if (!(debugger_enabled_ || CheckDebuggerDumpEnabled())) return;
   MS_EXCEPTION_IF_NULL(graph);
-  MS_EXCEPTION_IF_NULL(graph_ptr_);
   // load parameters
   MS_LOG(INFO) << "Start to load Parameters for graph " << graph->graph_id() << ".";
-  const auto &parameters = graph_ptr_->inputs();
+  auto root_graph_id = graph->root_graph_id();
+  const auto &parameters = graph->inputs();
   for (auto &item : parameters) {
-    LoadSingleAnfnode(item, PARAMETER_OUTPUT_INDEX);
+    LoadSingleAnfnode(item, PARAMETER_OUTPUT_INDEX, root_graph_id);
   }
   // load value nodes
   // get all constant values from the graph
   MS_LOG(INFO) << "Start to load value nodes for graph " << graph->graph_id() << ".";
-  const auto value_nodes = graph_ptr_->graph_value_nodes();
+  const auto value_nodes = graph->graph_value_nodes();
   for (auto &item : value_nodes) {
-    LoadSingleAnfnode(item, VALUE_NODE_OUTPUT_INDEX);
+    LoadSingleAnfnode(item, VALUE_NODE_OUTPUT_INDEX, root_graph_id);
   }
 }
 
+/*
+ * Feature group: Online debugger.
+ * Target device group: Ascend.
+ * Runtime category: Old runtime, MindRT.
+ * Description: Load all the kernels for the last loaded graph.
+ */
 void Debugger::LoadGraphOutputs() {
   if (!(debugger_enabled() && device_target_ == kAscendDevice)) return;
   MS_EXCEPTION_IF_NULL(graph_ptr_);
   const auto &apply_kernels = graph_ptr_->execution_order();
+  auto root_graph_id = graph_ptr_->root_graph_id();
   // for kernels, execution order starts from 1
   int exec_order = 1;
   for (const auto &node : apply_kernels) {
@@ -1427,7 +1629,7 @@ void Debugger::LoadGraphOutputs() {
       auto format = kOpFormat_DEFAULT;
       string tensor_name = kernel_name + ':' + std::to_string(j);
       ShapeVector int_shapes = trans::GetRuntimePaddingShape(node, j);
-      auto ret = addr->LoadMemToHost(tensor_name, exec_order, format, int_shapes, type, j, false);
+      auto ret = addr->LoadMemToHost(tensor_name, exec_order, format, int_shapes, type, j, false, root_graph_id);
       if (!ret) {
         MS_LOG(ERROR) << "LoadMemToHost:"
                       << ", tensor_name:" << tensor_name << ", host_format:" << format << ".!";
@@ -1437,10 +1639,15 @@ void Debugger::LoadGraphOutputs() {
   }
 }
 
+/*
+ * Feature group: Online debugger.
+ * Target device group: GPU.
+ * Runtime category: Old runtime.
+ * Description: Update step number if we are processing the first graph (to support multigraph).
+ */
 void Debugger::UpdateStepNum(const session::KernelGraph *graph) {
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(debugger_);
-  // update step number if we are processing the first graph (to support multigraph)
   if (device_target_ == kGPUDevice && (debugger_enabled_ || device::KernelRuntime::DumpDataEnabledIteration()) &&
       (graph->graph_id() == debugger_->GetFirstRunGraphId())) {
     // access lock for public method
@@ -1449,12 +1656,19 @@ void Debugger::UpdateStepNum(const session::KernelGraph *graph) {
   }
 }
 
+/*
+ * Feature group: Online debugger.
+ * Target device group: GPU.
+ * Runtime category: MindRT.
+ * Description: Update step number when DebugActor::DebugOnStepEnd is called at the end of each step.
+ */
 void Debugger::UpdateStepNumGPU() {
-  // UpdateStepNum with DebugActor::DebugOnStepEnd
-  if (device_target_ == kGPUDevice && (debugger_enabled_ || DumpDataEnabledIteration())) {
+  auto &dump_json_parser = DumpJsonParser::GetInstance();
+  if (device_target_ == kGPUDevice && (debugger_enabled_ || dump_json_parser.DumpEnabledForIter())) {
     // access lock for public method
     std::lock_guard<std::mutex> a_lock(access_lock_);
     ++num_step_;
+    MS_LOG(DEBUG) << "Update step for GPU, current step: " << num_step_;
   }
 }
 
@@ -1471,5 +1685,24 @@ void Debugger::ClearCurrentData() {
 bool Debugger::TensorExistsInCurrent(const std::string &tensor_name) {
   return debug_services_->TensorExistsInCurrent(tensor_name);
 }
+
+#ifdef ENABLE_D
+/*
+ * Feature group: Dump.
+ * Target device group: Ascend.
+ * Runtime category: Old runtime, MindRT.
+ * Description: Load DumpDataBuilder object from dump_data_construct_map_ for tracking data chunks of node_name. It's
+ * for Ascend a + m dump. If not found, create a new one for it and add to dump_data_construct_map_.
+ */
+std::shared_ptr<DumpDataBuilder> Debugger::LoadDumpDataBuilder(const std::string &node_name) {
+  auto iter = dump_data_construct_map_.find(node_name);
+  if (iter == dump_data_construct_map_.end()) {
+    dump_data_construct_map_[node_name] = std::make_shared<DumpDataBuilder>();
+  }
+  return dump_data_construct_map_[node_name];
+}
+
+void Debugger::ClearDumpDataBuilder(const std::string &node_name) { dump_data_construct_map_.erase(node_name); }
+#endif
 
 }  // namespace mindspore

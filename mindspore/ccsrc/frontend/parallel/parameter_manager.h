@@ -26,16 +26,12 @@
 
 namespace mindspore {
 namespace parallel {
-constexpr char EXP_AVG[] = "exp_avg_";
+constexpr char EXP_AVG[] = "exp_avg";
 constexpr char EXP_AVG_SQ_ROW[] = "exp_avg_sq_row_";
 constexpr char EXP_AVG_SQ_COL[] = "exp_avg_sq_col_";
 constexpr char EXP_AVG_SQ[] = "exp_avg_sq_";
 using RefKeyPair = std::pair<AnfNodePtr, std::vector<AnfNodePtr>>;
 using ParameterUsersInfo = std::pair<std::string, std::pair<AnfNodePtr, AnfNodeIndexSet>>;
-struct ParameterSliceInfo {
-  Shape slice_shape;
-  RankList group_ranks;
-};
 
 ParameterUsersInfo FindParameterUsers(const AnfNodePtr &node, bool (*IsCareNode)(const CNodePtr &));
 void CheckParameterSplit(const std::vector<AnfNodePtr> &all_nodes);
@@ -45,6 +41,7 @@ void HandleFullySplitParameters(const FuncGraphPtr &root);
 void SetClonedTensorShapeForOptimizer(const FuncGraphPtr &root);
 void HandleAdaFactorOpt(const FuncGraphPtr &root);
 bool ParameterIsCloned(const AnfNodePtr &parameter_node);
+bool IsFullySplitParameter(const ParameterPtr &param_ptr, size_t allow_repeat_num = 1);
 }  // namespace parallel
 }  // namespace mindspore
 

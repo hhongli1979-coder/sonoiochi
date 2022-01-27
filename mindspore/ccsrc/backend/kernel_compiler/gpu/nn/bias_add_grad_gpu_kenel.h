@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -29,10 +29,12 @@
 namespace mindspore {
 namespace kernel {
 template <typename T>
-class BiasAddGradGpuKernel : public GpuKernel {
+class BiasAddGradGpuKernelMod : public NativeGpuKernelMod {
  public:
-  BiasAddGradGpuKernel()
+  BiasAddGradGpuKernelMod()
       : same_dims_(true),
+        is_null_input_(false),
+        kernel_name_("BiasAddGrad"),
         use_cudnn_(false),
         dy_num_(1),
         db_num_(1),
@@ -43,11 +45,8 @@ class BiasAddGradGpuKernel : public GpuKernel {
         dy_desc_(nullptr),
         db_desc_(nullptr),
         op_desc_(nullptr) {}
-  ~BiasAddGradGpuKernel() override { DestroyResource(); }
+  ~BiasAddGradGpuKernelMod() override { DestroyResource(); }
 
-  const std::vector<size_t> &GetInputSizeList() const override { return input_size_list_; }
-  const std::vector<size_t> &GetOutputSizeList() const override { return output_size_list_; }
-  const std::vector<size_t> &GetWorkspaceSizeList() const override { return workspace_size_list_; }
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs, void *stream_ptr) override {
     if (is_null_input_) {
@@ -83,11 +82,11 @@ class BiasAddGradGpuKernel : public GpuKernel {
     return true;
   }
   bool Init(const CNodePtr &kernel_node) override {
+    kernel_name_ = AnfAlgo::GetCNodeName(kernel_node);
     kernel_node_ = kernel_node;
     auto dy_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
-    is_null_input_ = CHECK_NULL_INPUT(dy_shape);
+    is_null_input_ = CHECK_SHAPE_NULL(dy_shape, kernel_name_, "input");
     if (is_null_input_) {
-      MS_LOG(WARNING) << "For 'BiasAddGradGpuKernel', input is null";
       InitSizeLists();
       return true;
     }
@@ -96,12 +95,13 @@ class BiasAddGradGpuKernel : public GpuKernel {
     cudnn_compute_format_ = (input_device_format == kOpFormat_NHWC) ? CUDNN_TENSOR_NHWC : CUDNN_TENSOR_NCHW;
     num_dims_ = dy_shape.size();
     if (num_dims_ < 2) {
-      MS_LOG(EXCEPTION) << "input dims must be at least 2, but got " << num_dims_;
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the dimension of input cannot be less than 2, but got "
+                        << num_dims_;
     }
     std::string format = GetAttr<std::string>(kernel_node, "format");
     string::size_type pos = format.find("C");
     if (pos == std::string::npos || pos >= num_dims_) {
-      MS_LOG(EXCEPTION) << "format '" << format << "' invalid";
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', 'C' character should be in 'format', but got " << format;
     }
     bias_size_ = dy_shape[pos];
     auto num_dims_fix = std::max(num_dims_, 4UL);
@@ -215,6 +215,7 @@ class BiasAddGradGpuKernel : public GpuKernel {
  private:
   bool same_dims_;
   bool is_null_input_;
+  std::string kernel_name_;
   bool use_cudnn_;
   size_t dy_num_;  // for own implementation
   size_t db_num_;
@@ -230,9 +231,6 @@ class BiasAddGradGpuKernel : public GpuKernel {
   cudnnTensorDescriptor_t dy_desc_;
   cudnnTensorDescriptor_t db_desc_;
   cudnnReduceTensorDescriptor_t op_desc_;
-  std::vector<size_t> input_size_list_;
-  std::vector<size_t> output_size_list_;
-  std::vector<size_t> workspace_size_list_;
 };
 }  // namespace kernel
 }  // namespace mindspore
