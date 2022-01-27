@@ -230,6 +230,24 @@ bool DynamicTbeKernelMod::Launch(const std::vector<AddressPtr> &inputs, const st
       KernelLaunchInfo kernel_launch_info;
       auto kernel_mod = AnfAlgo::GetKernelMod(atomic_clean_node);
       MS_EXCEPTION_IF_NULL(kernel_mod);
+
+      // set output dtype&shape
+      std::vector<TypeId> dtypes;
+      std::vector<std::vector<size_t>> shapes;
+      if (AnfAlgo::HasNodeAttr(kAttrAtomicOutputIndexs, cnode)) {
+        auto clean_output_indexes = AnfAlgo::GetNodeAttr<std::vector<size_t>>(pre_node, kAttrAtomicOutputIndexs);
+
+        for (auto index : clean_output_indexes) {
+          TypeId dtype = AnfAlgo::GetOutputInferDataType(cnode, index);
+          std::vector<size_t> shape = AnfAlgo::GetOutputInferShape(cnode, index);
+          dtypes.push_back(dtype);
+          shapes.push_back(shape);
+        }
+      }
+      AnfAlgo::SetOutputInferTypeAndShape(dtypes, shapes, atomic_clean_node.get());
+      // init
+      kernel_mod->InitOp();
+      // launch
       device::KernelRuntime::GenLaunchArgs(*kernel_mod, atomic_clean_node, &kernel_launch_info);
       auto atomic_inputs = kernel_launch_info.inputs_;
       std::vector<AddressPtr> atomic_outputs;

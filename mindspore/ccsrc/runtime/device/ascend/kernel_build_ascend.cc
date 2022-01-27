@@ -271,6 +271,9 @@ void InsertAtomicOpForNormalOp(const mindspore::CNodePtr &pre_node, CleanOpsMap 
   auto clear_zero = NewAtomicOp(pre_node, {pre_node});
   auto clean_size = GetClearSize(pre_node);
   AnfAlgo::SetNodeAttr(kAttrAtomicAddMemSize, MakeValue(clean_size), clear_zero);
+  if (AnfAlgo::IsDynamicShape(pre_node)) {
+    AnfAlgo::SetNodeAttr(kAttrIsDynamicShape, MakeValue(true), clear_zero);
+  }
   AnfAlgo::SetStreamDistinctionLabel(AnfAlgo::GetStreamDistinctionLabel(pre_node.get()), clear_zero.get());
   (*clean_ops)[pre_node].emplace_back(clear_zero);
 }
