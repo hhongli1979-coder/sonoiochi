@@ -19,6 +19,9 @@
 #include "src/common/log.h"
 #include "include/lite_types.h"
 #include "src/common/config_file.h"
+#include "src/runtime/numa_adapter.h"
+
+using namespace mindspore::numa;
 namespace mindspore {
 namespace {
 constexpr int32_t kNumThreads = 4;
@@ -56,6 +59,23 @@ void ModelPool::SetBindStrategy(std::vector<std::vector<int>> *all_model_bind_li
   }
 }
 
+void SetNumaBindStrategy(std::vector<std::vector<int>> *all_model_bind_list, int thread_num, int node_id) {
+  std::vector<int> cpu_list = NUMAAdapter::GetInstance()->GetCPUList(node_id);
+  auto cpu_num = cpu_list.size();
+  if (cpu_num == 0) {
+    return;
+  }
+  std::vector<int> bind_id;
+  bind_id.emplace_back(cpu_list[0]);
+  for (size_t i = 1; i < cpu_num; ++i) {
+    if (i % thread_num == 0) {
+      all_model_bind_list->emplace_back(bind_id);
+      bind_id.clear();
+    }
+    bind_id.emplace_back(i);
+  }
+}
+
 ModelPool *ModelPool::GetInstance() {
   static ModelPool instance;
   return &instance;
@@ -89,7 +109,7 @@ std::shared_ptr<Context> ModelPool::InitContext(const std::shared_ptr<RunnerConf
   } else {
     MS_LOG(DEBUG) << "use default config.";
     model_context->SetThreadNum(kNumThreads);
-    model_context->SetEnableParallel(false);
+    model_context->SetEnableParallel(true);
     model_context->SetThreadAffinity(lite::NO_BIND);
     auto &device_list = model_context->MutableDeviceInfo();
     auto device_info = std::shared_ptr<CPUDeviceInfo>();
@@ -105,15 +125,25 @@ ModelPoolContex ModelPool::CreateModelContext(const std::shared_ptr<RunnerConfig
     MS_LOG(ERROR) << "context is nullptr.";
     return {};
   }
-  if (model_context->GetThreadNum() == 0) {
-    MS_LOG(ERROR) << "thread num is zero.";
+  if (model_context->GetThreadNum() < 1) {
+    MS_LOG(ERROR) << "Invalid thread num " << model_context->GetThreadNum();
     return {};
   }
-  num_models_ = GetCoreNum() / static_cast<int>(model_context->GetThreadNum());
+  int node_id = 0;
+  if (NUMAAdapter::GetInstance()->Available()) {
+    num_models_ = NUMAAdapter::GetInstance()->GetCPUList(node_id).size() / static_cast<int>(model_context->GetThreadNum());
+  } else {
+    num_models_ = GetCoreNum() / static_cast<int>(model_context->GetThreadNum());
+  }
+
   ModelPoolContex model_pool_context;
   std::vector<std::vector<int>> all_model_bind_list;
   if (model_context->GetThreadAffinityMode() == lite::HIGHER_CPU) {
-    SetBindStrategy(&all_model_bind_list, static_cast<int>(model_context->GetThreadNum()));
+    if (NUMAAdapter::GetInstance()->Available()) {
+      SetNumaBindStrategy(&all_model_bind_list, static_cast<int>(model_context->GetThreadNum()), node_id);
+    } else {
+      SetBindStrategy(&all_model_bind_list, static_cast<int>(model_context->GetThreadNum()));
+    }
   } else if (model_context->GetThreadAffinityMode() == lite::MID_CPU) {
     MS_LOG(ERROR) << "not support bind MID_CPU.";
     return {};
@@ -168,7 +198,7 @@ Status ModelPool::Init(const std::string &model_path, const std::shared_ptr<Runn
   std::shared_ptr<ModelThread> model_thread = nullptr;
   for (size_t i = 0; i < num_models_; i++) {
     model_thread = std::make_shared<ModelThread>();
-    auto status = model_thread->Init(model_path, model_pool_context[i], dec_key, dec_mode);
+    auto status = model_thread->Init(model_path, model_pool_context[i], dec_key, dec_mode, 0);
     model_thread_vec_.push_back(std::thread(&ModelThread::Run, model_thread));
   }
   if (model_thread != nullptr) {

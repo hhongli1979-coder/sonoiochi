@@ -21,6 +21,7 @@
 #include <map>
 #include <unordered_map>
 #include "include/api/allocator.h"
+#include "src/runtime/dynamic_mem_manager.h"
 
 namespace mindspore {
 class DynamicMemAllocator : public Allocator {
