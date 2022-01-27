@@ -41,7 +41,7 @@ size_t ConvPackWeightSize(int input_channel, int output_channel, int kernel_plan
 
 int ConvInit(int8_t *origin_weight, const int32_t *ori_bias, const int32_t *filter_quant_zps, int kernel_h,
              int kernel_w, int input_channel, int output_channel, int32_t input_zp, bool filter_peroc,
-             bool support_optimize, int8_t **packed_weight, int32_t **bias_data, unsigned char *buf, size_t *offset,
+             bool support_optimize, int8_t **packed_weight, int32_t **bias_data, uint8_t *buf, size_t *offset,
              size_t buf_size) {
   int32_t *bias_data_ = NULL;
   int kernel_plane = kernel_h * kernel_w;

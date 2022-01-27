@@ -137,17 +137,20 @@ int LstmFP32Coder::InitParam() {
 }
 
 int LstmFP32Coder::MallocRunBuffer(CoderContext *const context) {
+  constexpr int kMultiply = 4;
+  constexpr int kThirdInput = 2;
+
   buffer_[0] = reinterpret_cast<float *>(allocator_->Malloc(
     kNumberTypeFloat32, lstm_param_->input_row_align_ * lstm_param_->input_size_ * sizeof(float), kWorkspace));
   MS_CHECK_PTR(buffer_[0]);
   buffer_[1] = reinterpret_cast<float *>(allocator_->Malloc(
-    kNumberTypeFloat32, 4 * lstm_param_->seq_len_ * lstm_param_->batch_ * lstm_param_->hidden_size_ * sizeof(float),
-    kWorkspace));
+    kNumberTypeFloat32,
+    kMultiply * lstm_param_->seq_len_ * lstm_param_->batch_ * lstm_param_->hidden_size_ * sizeof(float), kWorkspace));
   MS_CHECK_PTR(buffer_[1]);
   if (!is_vec_) {
-    buffer_[2] = reinterpret_cast<float *>(allocator_->Malloc(
+    buffer_[kThirdInput] = reinterpret_cast<float *>(allocator_->Malloc(
       kNumberTypeFloat32, lstm_param_->state_row_align_ * lstm_param_->hidden_size_ * sizeof(float), kWorkspace));
-    MS_CHECK_PTR(buffer_[2]);
+    MS_CHECK_PTR(buffer_[kThirdInput]);
   }
   buffer_[3] = reinterpret_cast<float *>(allocator_->Malloc(
     kNumberTypeFloat32, 4 * lstm_param_->batch_ * lstm_param_->hidden_size_ * sizeof(float), kWorkspace));

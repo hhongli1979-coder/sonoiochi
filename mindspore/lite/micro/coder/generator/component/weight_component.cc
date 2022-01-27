@@ -29,9 +29,10 @@ void CodeWeightFileHeader(std::ofstream &ofs, const std::unique_ptr<CoderContext
     ofs << "#include \"" << h_file << "\"\n";
   }
   ofs << "#include <stdlib.h>\n"
+      << "#include <stdint.h>\n"
       << "#include <string.h>\n"
       << "extern unsigned char *" << ctx->buffer_name() << ";\n"
-      << "extern unsigned char *" << ctx->weight_name() << ";\n";
+      << "extern uint8_t *" << ctx->weight_name() << ";\n";
   ofs << "enum STATUS {\n"
          "  RET_OK = 0,\n"
          "  RET_ERROR = 1,\n"

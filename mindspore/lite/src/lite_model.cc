@@ -233,8 +233,8 @@ int LiteModel::NodeVerify() const {
       MS_LOG(ERROR) << "Index of node->output_indices_ is beyond size.";
       return RET_ERROR;
     }
-    if (std::any_of(node->output_indices_.begin(), node->output_indices_.end(), [&](const uint32_t &idx) {
-          return this->all_tensors_[idx]->nodeType() == NodeType_ValueNode &&
+    if (std::any_of(node->output_indices_.begin(), node->output_indices_.end(), [&, this](const uint32_t &idx) {
+          return this->all_tensors_[idx]->nodeType() == static_cast<int>(NodeType_ValueNode) &&
                  this->all_tensors_[idx]->data() != nullptr;
         })) {
       MS_LOG(ERROR) << "node output tensor node type is ValueNode, node name: " << node->name_;
@@ -312,7 +312,7 @@ int LiteModel::SubGraphVerify() const {
 }
 
 int LiteModel::SubGraphInOutVerify(const Model::SubGraph *graph) const {
-  auto from_node = [&](uint32_t cur_idx) -> bool {
+  auto from_node = [&, this](uint32_t cur_idx) -> bool {
     for (auto node_idx : graph->node_indices_) {
       auto node = this->all_nodes_.at(node_idx);
       if (std::any_of(node->output_indices_.begin(), node->output_indices_.end(),
@@ -380,6 +380,10 @@ bool LiteModel::ModelVerify() const {
       MS_LOG(ERROR) << "The data type is not supported to malloc.";
       return false;
     }
+  }
+  if (sub_graphs_.size() == 1 && sub_graphs_[0]->output_indices_.size() != output_indices_.size()) {
+    MS_LOG(ERROR) << "should be equal";
+    return false;
   }
 
   if (std::any_of(output_indices_.begin(), output_indices_.end(),

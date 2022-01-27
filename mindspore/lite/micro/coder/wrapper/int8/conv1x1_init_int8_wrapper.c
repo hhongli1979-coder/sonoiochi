@@ -35,7 +35,7 @@ size_t Conv1x1PackWeightSize(int32_t input_channel, int32_t output_channel, bool
 
 int Conv1x1Init(int8_t *src_weight, int32_t *src_bias, int32_t *filter_zps, int32_t input_channel,
                 int32_t output_channel, int32_t input_zp, bool support_optimize, bool filter_peroc,
-                int8_t **packed_weight, int32_t **bias_data, unsigned char *buf, size_t *offset, size_t buf_size) {
+                int8_t **packed_weight, int32_t **bias_data, uint8_t *buf, size_t *offset, size_t buf_size) {
   if (packed_weight == NULL || bias_data == NULL) {
     return NNACL_ERR;
   }
@@ -52,7 +52,7 @@ int Conv1x1Init(int8_t *src_weight, int32_t *src_bias, int32_t *filter_zps, int3
   RowMajor2Row2x16MajorInt8(src_weight, packed_weight_, output_channel, input_channel);
   /* bias */
   size = (size_t)UP_ROUND(output_channel, C2NUM);
-  if ((*offset + size * (int32_t)) > buf_size) {
+  if ((*offset + size * sizeof(int32_t)) > buf_size) {
     return NNACL_ERR;
   }
   int32_t *bias_data_ = (int32_t *)(buf + *offset);

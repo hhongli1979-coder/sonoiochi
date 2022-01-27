@@ -117,6 +117,7 @@ constexpr auto kDynamicBroadcastTo = "DynamicBroadcastTo";
 constexpr auto kReshape = "Reshape";
 constexpr auto kLstsq = "Lstsq";
 constexpr auto kLowerBound = "LowerBound";
+constexpr auto kUpperBound = "UpperBound";
 
 // NN
 constexpr auto kCTCLoss = "CTCLoss";
@@ -140,6 +141,7 @@ constexpr auto kCSRTensorGetValues = "CSRTensorGetValues";
 constexpr auto kCSRTensorGetIndptr = "CSRTensorGetIndptr";
 constexpr auto kCSRTensorGetIndices = "CSRTensorGetIndices";
 constexpr auto kCSRTensorGetDenseShape = "CSRTensorGetDenseShape";
+constexpr auto kIsCSRFunc = "IsCSRFunc";
 
 // COOTensor
 constexpr auto kMakeCOOTensor = "MakeCOOTensor";
@@ -345,6 +347,7 @@ MS_CORE_API inline const PrimitivePtr kPrimConj = std::make_shared<Primitive>(kC
 MS_CORE_API inline const PrimitivePtr kPrimExtractVolumePatches = std::make_shared<Primitive>("ExtractVolumePatches");
 MS_CORE_API inline const PrimitivePtr kPrimLstsq = std::make_shared<Primitive>(kLstsq);
 MS_CORE_API inline const PrimitivePtr kPrimLowerBound = std::make_shared<Primitive>(kLowerBound);
+MS_CORE_API inline const PrimitivePtr kPrimUpperBound = std::make_shared<Primitive>(kUpperBound);
 
 // NN
 MS_CORE_API inline const PrimitivePtr kPrimCeLU = std::make_shared<Primitive>("CeLU");
@@ -589,6 +592,7 @@ MS_CORE_API inline const PrimitivePtr kPrimCSRTensorGetIndptr = std::make_shared
 MS_CORE_API inline const PrimitivePtr kPrimCSRTensorGetIndices = std::make_shared<Primitive>(kCSRTensorGetIndices);
 MS_CORE_API inline const PrimitivePtr kPrimCSRTensorGetDenseShape =
   std::make_shared<Primitive>(kCSRTensorGetDenseShape);
+MS_CORE_API inline const PrimitivePtr kPrimIsCSRFunc = std::make_shared<Primitive>(kIsCSRFunc);
 
 // Sparse ops
 MS_CORE_API inline const PrimitivePtr kPrimSparseTensorDenseMatmul =

@@ -34,5 +34,4 @@ void CoderContext::AppendInitCode(const std::string &codeBlock) { this->initialC
 void CoderContext::AppendInitWeightSizeCode(const std::string &codeBlock) {
   this->weight_buffer_size_code_blocks_.push_back(codeBlock);
 }
-
 }  // namespace mindspore::lite::micro
