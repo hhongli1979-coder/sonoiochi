@@ -111,3 +111,7 @@ class FunctionFactory:
     @classmethod
     def transpose(cls, **kwargs):
         return cls.ff_.Transpose(**kwargs)
+
+    @classmethod
+    def astype(cls, **kwargs):
+        return cls.ff_.AsType(**kwargs)
