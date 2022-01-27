@@ -597,12 +597,12 @@ public class FLLiteClient {
         float acc = 0;
         if (localFLParameter.getServerMod().equals(ServerMod.HYBRID_TRAINING.toString())) {
             LOGGER.info(Common.addTag("[evaluate] evaluateModel by " + localFLParameter.getServerMod()));
-            client.initSessionAndInputs(flParameter.getInferModelPath(), localFLParameter.getMsConfig());
+            client.initSessionAndInputs(flParameter.getInferModelPath(), localFLParameter.getMsConfig(), null);
             LOGGER.info(Common.addTag("[evaluate] modelPath: " + flParameter.getInferModelPath()));
             acc = client.evalModel();
         } else {
             LOGGER.info(Common.addTag("[evaluate] evaluateModel by " + localFLParameter.getServerMod()));
-            client.initSessionAndInputs(flParameter.getTrainModelPath(), localFLParameter.getMsConfig());
+            client.initSessionAndInputs(flParameter.getTrainModelPath(), localFLParameter.getMsConfig(), null);
             LOGGER.info(Common.addTag("[evaluate] modelPath: " + flParameter.getTrainModelPath()));
             acc = client.evalModel();
         }

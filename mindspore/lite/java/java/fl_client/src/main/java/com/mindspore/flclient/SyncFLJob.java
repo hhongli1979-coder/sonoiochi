@@ -290,7 +290,7 @@ public class SyncFLJob {
             LOGGER.severe("[model inference] initDataSets failed, please check");
             return new int[0];
         }
-        Status tag = client.initSessionAndInputs(flParameter.getInferModelPath(), localFLParameter.getMsConfig());
+        Status tag = client.initSessionAndInputs(flParameter.getInferModelPath(), localFLParameter.getMsConfig(), null);
         if (!Status.SUCCESS.equals(tag)) {
             LOGGER.severe(Common.addTag("[model inference] unsolved error code in <initSessionAndInputs>: the return " +
                     " status is: " + tag));
