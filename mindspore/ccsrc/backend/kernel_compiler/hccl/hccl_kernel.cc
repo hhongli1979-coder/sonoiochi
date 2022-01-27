@@ -327,6 +327,7 @@ bool HcclKernel::Launch(const std::vector<AddressPtr> &inputs, const std::vector
   }
 
   MS_EXCEPTION_IF_NULL(stream_ptr);
+  stream_ = stream_ptr;
 
   MS_LOG(INFO) << "Start Execute: " << cnode->DebugString();
   std::string hccl_type = MsOpNameToHcomOpType(AnfAlgo::GetCNodeName(anf_node_.lock()));

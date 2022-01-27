@@ -372,12 +372,36 @@ void AscendDeviceContext::GenKernelEvents(const NotNull<KernelGraphPtr> &root_gr
 
 void AscendDeviceContext::SetAtomicCleanToNodes(const KernelGraphPtr &graph) const {
   MS_EXCEPTION_IF_NULL(graph);
+
   auto nodes = graph->execution_order();
   for (const auto &node : nodes) {
     if (node_atomics_.find(node) != node_atomics_.end()) {
-      auto atomics = node_atomics_[node];
       auto kernel_mod = AnfAlgo::GetKernelMod(node);
-      kernel_mod->SetAtomicCleanNodes(atomics);
+      auto atomics = node_atomics_[node];
+      std::map<CNodePtr, std::vector<std::unique_ptr<tensor::Tensor>>> Atomic_zeros;
+      for (const auto &ato_node : atomics) {
+        std::vector<size_t> maxsizes = AnfAlgo::GetNodeAttr(ato_node, kAttrAtomicAddMemSize);
+        auto clean_output_indexes = AnfAlgo::GetNodeAttr<std::vector<size_t>>(node, kAttrAtomicOutputIndexs);
+        if (maxsizes.size() != clean_output_indexes.size()) {
+          MS_LOG(EXCEPTION) << "AtomicClean memsize and AtomicOutputIndexs size not match.";
+        }
+        for (size_t i = 0; i < maxsizes.size(); ++i) {
+          auto maxsize = maxsizes[i];
+          auto index = clean_output_indexes[i];
+          TypeId dtype = AnfAlgo::GetOutputInferDataType(node, index);
+          std::vector<size_t> shape = AnfAlgo::GetOutputInferShape(node, index);
+          auto zero = std::make_unique<tensor::Tensor>(dtype, shape);
+          MS_EXCEPTION_IF_NULL(zero);
+          auto data_ptr = static_cast<TypeIdToType(dtype) *>(zero->data_c());
+          for (size_t i = 0; i < shape.size(); ++i) {
+            MS_LOG(INFO) << "DEBUG prev_output_shape[" << i << "]:" << prev_output_shape[i];
+            *(data_ptr + i) = 0;
+          }
+          Atomic_zeros[ato_node].push_back(zero);
+        }
+      }
+
+      kernel_mod->SetAtomicCleanNodes(Atomic_zeros);
     }
   }
   node_atomics_.clear();

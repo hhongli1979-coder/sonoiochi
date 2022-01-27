@@ -226,33 +226,23 @@ bool DynamicTbeKernelMod::Launch(const std::vector<AddressPtr> &inputs, const st
   }
 
   if (!atomic_clean_nodes_.empty()) {
-    for (auto atomic_clean_node : atomic_clean_nodes_) {
+    for (auto &atomic_clean_node : atomic_clean_nodes_) {
       KernelLaunchInfo kernel_launch_info;
-      auto kernel_mod = AnfAlgo::GetKernelMod(atomic_clean_node);
+      auto kernel_mod = AnfAlgo::GetKernelMod(atomic_clean_node.first);
       MS_EXCEPTION_IF_NULL(kernel_mod);
+      device::KernelRuntime::GenLaunchArgs(*kernel_mod, atomic_clean_node.first, &kernel_launch_info);
+      auto atomic_inputs = kernel_launch_info.inputs_;
 
-      // set output dtype&shape
-      std::vector<TypeId> dtypes;
-      std::vector<std::vector<size_t>> shapes;
-      if (AnfAlgo::HasNodeAttr(kAttrAtomicOutputIndexs, cnode)) {
-        auto clean_output_indexes = AnfAlgo::GetNodeAttr<std::vector<size_t>>(pre_node, kAttrAtomicOutputIndexs);
-
-        for (auto index : clean_output_indexes) {
-          TypeId dtype = AnfAlgo::GetOutputInferDataType(cnode, index);
-          std::vector<size_t> shape = AnfAlgo::GetOutputInferShape(cnode, index);
-          dtypes.push_back(dtype);
-          shapes.push_back(shape);
+      for (size_t i = 0; i < atomic_inputs.size(); ++i) {
+        // cppcheck-suppress unreadVariable
+        auto lock = device::KernelRuntime::LockRuntime();
+        rtError_t status =
+          aclrtMemcpyAsync(atomic_inputs[i]->addr, atomic_inputs[i]->size, atomic_clean_node.second[i]->data_c(),
+                           atomic_inputs[i]->size, ACL_MEMCPY_DEVICE_TO_HOST, stream_);
+        if (status != RT_ERROR_NONE) {
+          MS_LOG(EXCEPTION) << "Execute AtomicClean rtMemcpyAsync failed!";
         }
       }
-      AnfAlgo::SetOutputInferTypeAndShape(dtypes, shapes, atomic_clean_node.get());
-      // init
-      kernel_mod->InitOp();
-      // launch
-      device::KernelRuntime::GenLaunchArgs(*kernel_mod, atomic_clean_node, &kernel_launch_info);
-      auto atomic_inputs = kernel_launch_info.inputs_;
-      std::vector<AddressPtr> atomic_outputs;
-      std::vector<AddressPtr> atomic_workspace;
-      kernel_mod->Launch(atomic_inputs, atomic_workspace, atomic_outputs, stream_ptr);
     }
   }
 

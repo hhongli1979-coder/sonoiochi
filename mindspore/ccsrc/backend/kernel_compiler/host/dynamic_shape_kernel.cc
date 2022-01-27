@@ -97,6 +97,8 @@ void DynamicShapeKernel::Execute(const std::vector<AddressPtr> &inputs, const st
   if (outputs.empty()) {
     MS_LOG(EXCEPTION) << "Output address of DynamicShape is empty";
   }
+  // cppcheck-suppress unreadVariable
+  auto lock = device::KernelRuntime::LockRuntime();
   auto status = rtMemcpyAsync(outputs[0]->addr, outputs[0]->size, output_tensor_for_sync->data_c(),
                               LongToSize(output_tensor_for_sync->data().nbytes()), RT_MEMCPY_HOST_TO_DEVICE, stream_);
   if (status != RT_ERROR_NONE) {
