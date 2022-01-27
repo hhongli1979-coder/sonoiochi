@@ -60,6 +60,88 @@ void InputTransform4x4Unit(const float *src_data, float *dst_data, int src_step,
   if (real_c == 4) {
     MS_FLOAT32X4 src[16];
     MS_FLOAT32X4 t[16];
+
+    src[0] = MS_LDQ_F32(src_data);
+    src[1] = MS_LDQ_F32(src_data + src_step);
+    src[2] = MS_LDQ_F32(src_data + 2 * src_step);
+    src[3] = MS_LDQ_F32(src_data + 3 * src_step);
+
+    for (int l = 0; l < 3; ++l) {
+      int offset = l * 4;
+      t[l] = MS_SUBQ_F32(src[offset], src[2 + offset]);
+      src[offset + 4] = MS_LDQ_F32(src_data + (offset + 4) * src_step);
+      t[4 + l] = MS_ADDQ_F32(src[1 + offset], src[2 + offset]);
+      src[offset + 5] = MS_LDQ_F32(src_data + (offset + 5) * src_step);
+      t[8 + l] = MS_SUBQ_F32(src[2 + offset], src[1 + offset]);
+      src[offset + 6] = MS_LDQ_F32(src_data + (offset + 6) * src_step);
+      t[12 + l] = MS_SUBQ_F32(src[3 + offset], src[1 + offset]);
+      src[offset + 7] = MS_LDQ_F32(src_data + (offset + 7) * src_step);
+    }
+
+    int offset = 3 * 4;
+    t[3] = MS_SUBQ_F32(src[offset], src[2 + offset]);
+    t[7] = MS_ADDQ_F32(src[1 + offset], src[2 + offset]);
+    t[11] = MS_SUBQ_F32(src[2 + offset], src[1 + offset]);
+    t[15] = MS_SUBQ_F32(src[3 + offset], src[1 + offset]);
+
+    src[0] = MS_SUBQ_F32(t[0], t[2]);
+    src[1] = MS_ADDQ_F32(t[1], t[2]);
+    src[2] = MS_SUBQ_F32(t[2], t[1]);
+    src[3] = MS_SUBQ_F32(t[3], t[1]);
+
+    for (int l = 1; l < 3; ++l) {
+      offset = l * 4;
+      src[offset] = MS_SUBQ_F32(t[offset], t[2 + offset]);
+      MS_STQ_F32(dst_data + (l - 1) * dst_step, src[offset - 4]);
+      src[offset + 1] = MS_ADDQ_F32(t[1 + offset], t[2 + offset]);
+      MS_STQ_F32(dst_data + (3 + l) * dst_step, src[offset - 3]);
+      src[offset + 2] = MS_SUBQ_F32(t[2 + offset], t[1 + offset]);
+      MS_STQ_F32(dst_data + (7 + l) * dst_step, src[offset - 2]);
+      src[offset + 3] = MS_SUBQ_F32(t[3 + offset], t[1 + offset]);
+      MS_STQ_F32(dst_data + (11 + l) * dst_step, src[offset - 1]);
+    }
+
+    MS_STQ_F32(dst_data + 3 * dst_step, src[12]);
+    MS_STQ_F32(dst_data + dst_step * 7, src[13]);
+    MS_STQ_F32(dst_data + dst_step * 11, src[14]);
+    MS_STQ_F32(dst_data + dst_step * 15, src[15]);
+  } else {
+#endif
+    float src[16];
+    float t[16];
+    float m[16];
+    for (int i = 0; i < real_c; ++i) {
+      for (int j = 0; j < 16; ++j) {
+        src[j] = src_data[i + j * src_step];
+      }
+      for (int l = 0; l < 4; ++l) {
+        int offset = l * 4;
+        t[l] = src[offset] - src[2 + offset];
+        t[4 + l] = src[1 + offset] + src[2 + offset];
+        t[8 + l] = src[2 + offset] - src[1 + offset];
+        t[12 + l] = src[3 + offset] - src[1 + offset];
+      }
+      for (int l = 0; l < 4; ++l) {
+        int offset = l * 4;
+        m[l] = t[offset] - t[2 + offset];
+        m[4 + l] = t[1 + offset] + t[2 + offset];
+        m[8 + l] = t[2 + offset] - t[1 + offset];
+        m[12 + l] = t[3 + offset] - t[1 + offset];
+      }
+      for (int k = 0; k < 16; ++k) {
+        dst_data[i + k * dst_step] = m[k];
+      }
+    }
+#if defined(ENABLE_ARM) || defined(ENABLE_SSE)
+  }
+#endif
+}
+
+void InputTransform4x4Unit_old_(const float *src_data, float *dst_data, int src_step, int dst_step, int real_c) {
+#if defined(ENABLE_ARM) || defined(ENABLE_SSE)
+  if (real_c == 4) {
+    MS_FLOAT32X4 src[16];
+    MS_FLOAT32X4 t[16];
     MS_FLOAT32X4 m[16];
     Load16Data;
     for (int l = 0; l < 4; ++l) {
@@ -190,8 +272,9 @@ void InputTransform6x6Unit(const float *src_data, float *dst_data, int src_step,
 #endif
 }
 
-#if defined(ENABLE_ARM) || defined(ENABLE_SSE)
-void InputTransform8x8Unit_block4(const float *src_data, float *dst_data, int src_step, int dst_step) {
+#if 1  // defined(ENABLE_ARM) || defined(ENABLE_SSE)
+
+void InputTransform8x8Unit_block4_old(const float *src_data, float *dst_data, int src_step, int dst_step) {
   MS_FLOAT32X4 src[64];
   MS_FLOAT32X4 t[64];
   MS_FLOAT32X4 m[64];
@@ -248,6 +331,178 @@ void InputTransform8x8Unit_block4(const float *src_data, float *dst_data, int sr
   for (int i = 0; i < 64; i++) {
     MS_STQ_F32(dst_data + i * dst_step, m[i]);
   }
+}
+
+void InputTransform8x8Unit_block4(const float *src_data, float *dst_data, int src_step, int dst_step) {
+  MS_FLOAT32X4 src[64];
+  MS_FLOAT32X4 t[64];
+  // MS_FLOAT32X4 m[64];
+  src[0] = MS_LDQ_F32(src_data);
+  src[1] = MS_LDQ_F32(src_data + src_step);
+  src[2] = MS_LDQ_F32(src_data + 2 * src_step);
+  src[3] = MS_LDQ_F32(src_data + 3 * src_step);
+  src[4] = MS_LDQ_F32(src_data + 4 * src_step);
+  src[5] = MS_LDQ_F32(src_data + 5 * src_step);
+  src[6] = MS_LDQ_F32(src_data + 6 * src_step);
+  src[7] = MS_LDQ_F32(src_data + 7 * src_step);
+
+  for (int l = 0; l < 7; ++l) {
+    int offset = l * 8;
+    int src_offset1 = 8;
+    int src_offset2 = 0;
+    if (l % 2 == 0) {
+      src_offset1 = 0;
+      src_offset2 = -8;
+    }
+
+    t[l] = MS_SUBQ_F32(
+      MS_ADDQ_F32(MS_SUBQ_F32(MS_MULQ_N_F32(src[src_offset1], 0.5625), MS_MULQ_N_F32(src[2 + src_offset1], 3.0625)),
+                  MS_MULQ_N_F32(src[4 + src_offset1], 3.5)),
+      src[6 + src_offset1]);
+    src[src_offset2 + 8] = MS_LDQ_F32(src_data + (offset + 8) * src_step);
+    MS_FLOAT32X4 tmp1 =
+      MS_ADDQ_F32(MS_MULQ_N_F32(src[1 + src_offset1], 1.125), MS_MULQ_N_F32(src[5 + src_offset1], 0.5));
+    MS_FLOAT32X4 tmp2 =
+      MS_SUBQ_F32(MS_MULQ_N_F32(src[2 + src_offset1], 2.25), MS_MULQ_N_F32(src[4 + src_offset1], 3.25));
+    t[8 + l] = MS_ADDQ_F32(MS_SUBQ_F32(MS_ADDQ_F32(tmp1, tmp2), MS_MULQ_N_F32(src[3 + src_offset1], 1.625)),
+                           src[6 + src_offset1]);
+    src[src_offset2 + 9] = MS_LDQ_F32(src_data + (offset + 9) * src_step);
+
+    t[16 + l] =
+      MS_ADDQ_F32(MS_ADDQ_F32(MS_SUBQ_F32(tmp2, tmp1), MS_MULQ_N_F32(src[3 + src_offset1], 1.625)), src[6 + src_offset1]);
+    src[src_offset2 + 10] = MS_LDQ_F32(src_data + (offset + 10) * src_step);
+
+    tmp1 = MS_ADDQ_F32(MS_MULQ_N_F32(src[1 + src_offset1], 0.5625), src[5 + src_offset1]);
+    tmp2 = MS_SUBQ_F32(MS_MULQ_N_F32(src[2 + src_offset1], 0.5625), MS_MULQ_N_F32(src[4 + src_offset1], 2.5));
+    t[24 + l] = MS_ADDQ_F32(MS_SUBQ_F32(MS_ADDQ_F32(tmp1, tmp2), MS_MULQ_N_F32(src[3 + src_offset1], 2.5)), src[6 + src_offset1]);
+    src[src_offset2 + 11] = MS_LDQ_F32(src_data + (offset + 11) * src_step);
+
+    t[32 + l] = MS_ADDQ_F32(MS_ADDQ_F32(MS_SUBQ_F32(tmp2, tmp1), MS_MULQ_N_F32(src[3 + src_offset1], 2.5)), src[6 + src_offset1]);
+    src[src_offset2 + 12] = MS_LDQ_F32(src_data + (offset + 12) * src_step);
+
+    tmp1 = MS_ADDQ_F32(MS_MULQ_N_F32(src[1 + src_offset1], 0.375), MS_MULQ_N_F32(src[5 + src_offset1], 1.5));
+    tmp2 = MS_SUBQ_F32(MS_MULQ_N_F32(src[2 + src_offset1], 0.25), MS_MULQ_N_F32(src[4 + src_offset1], 1.25));
+    src[src_offset2 + 13] = MS_LDQ_F32(src_data + (offset + 13) * src_step);
+
+    t[40 + l] =
+      MS_ADDQ_F32(MS_SUBQ_F32(MS_ADDQ_F32(tmp1, tmp2), MS_MULQ_N_F32(src[3 + src_offset1], 1.875)), src[6 + src_offset1]);
+
+    t[48 + l] =
+      MS_ADDQ_F32(MS_ADDQ_F32(MS_SUBQ_F32(tmp2, tmp1), MS_MULQ_N_F32(src[3 + src_offset1], 1.875)), src[6 + src_offset1]);
+    src[src_offset2 + 14] = MS_LDQ_F32(src_data + (offset + 14) * src_step);
+
+    t[56 + l] = MS_ADDQ_F32(
+      MS_SUBQ_F32(MS_ADDQ_F32(MS_MULQ_N_F32(src[1 + src_offset1], -0.5625), MS_MULQ_N_F32(src[3 + src_offset1], 3.0625)),
+                  MS_MULQ_N_F32(src[5 + src_offset1], 3.5)),
+      src[7 + src_offset1]);
+    src[src_offset2 + 15] = MS_LDQ_F32(src_data + (offset + 15) * src_step);
+  }
+  int l = 7;
+  int offset = l * 8;
+  t[l] =
+    MS_SUBQ_F32(MS_ADDQ_F32(MS_SUBQ_F32(MS_MULQ_N_F32(src[offset], 0.5625), MS_MULQ_N_F32(src[2 + offset], 3.0625)),
+                            MS_MULQ_N_F32(src[4 + offset], 3.5)),
+                src[6 + offset]);
+  MS_FLOAT32X4 tmp1 = MS_ADDQ_F32(MS_MULQ_N_F32(src[1 + offset], 1.125), MS_MULQ_N_F32(src[5 + offset], 0.5));
+  MS_FLOAT32X4 tmp2 = MS_SUBQ_F32(MS_MULQ_N_F32(src[2 + offset], 2.25), MS_MULQ_N_F32(src[4 + offset], 3.25));
+  t[8 + l] = MS_ADDQ_F32(MS_SUBQ_F32(MS_ADDQ_F32(tmp1, tmp2), MS_MULQ_N_F32(src[3 + offset], 1.625)), src[6 + offset]);
+
+  t[16 + l] = MS_ADDQ_F32(MS_ADDQ_F32(MS_SUBQ_F32(tmp2, tmp1), MS_MULQ_N_F32(src[3 + offset], 1.625)), src[6 + offset]);
+
+  tmp1 = MS_ADDQ_F32(MS_MULQ_N_F32(src[1 + offset], 0.5625), src[5 + offset]);
+  tmp2 = MS_SUBQ_F32(MS_MULQ_N_F32(src[2 + offset], 0.5625), MS_MULQ_N_F32(src[4 + offset], 2.5));
+  t[24 + l] = MS_ADDQ_F32(MS_SUBQ_F32(MS_ADDQ_F32(tmp1, tmp2), MS_MULQ_N_F32(src[3 + offset], 2.5)), src[6 + offset]);
+
+  t[32 + l] = MS_ADDQ_F32(MS_ADDQ_F32(MS_SUBQ_F32(tmp2, tmp1), MS_MULQ_N_F32(src[3 + offset], 2.5)), src[6 + offset]);
+
+  tmp1 = MS_ADDQ_F32(MS_MULQ_N_F32(src[1 + offset], 0.375), MS_MULQ_N_F32(src[5 + offset], 1.5));
+  tmp2 = MS_SUBQ_F32(MS_MULQ_N_F32(src[2 + offset], 0.25), MS_MULQ_N_F32(src[4 + offset], 1.25));
+
+  t[40 + l] = MS_ADDQ_F32(MS_SUBQ_F32(MS_ADDQ_F32(tmp1, tmp2), MS_MULQ_N_F32(src[3 + offset], 1.875)), src[6 + offset]);
+
+  t[48 + l] = MS_ADDQ_F32(MS_ADDQ_F32(MS_SUBQ_F32(tmp2, tmp1), MS_MULQ_N_F32(src[3 + offset], 1.875)), src[6 + offset]);
+
+  t[56 + l] = MS_ADDQ_F32(
+    MS_SUBQ_F32(MS_ADDQ_F32(MS_MULQ_N_F32(src[1 + offset], -0.5625), MS_MULQ_N_F32(src[3 + offset], 3.0625)),
+                MS_MULQ_N_F32(src[5 + offset], 3.5)),
+    src[7 + offset]);
+
+  l = 0;
+  offset = 0;
+
+  src[0] = MS_SUBQ_F32(MS_ADDQ_F32(MS_SUBQ_F32(MS_MULQ_N_F32(t[offset], 0.5625), MS_MULQ_N_F32(t[2 + offset], 3.0625)),
+                                   MS_MULQ_N_F32(t[4 + offset], 3.5)),
+                       t[6 + offset]);
+  tmp1 = MS_ADDQ_F32(MS_MULQ_N_F32(t[1 + offset], 1.125), MS_MULQ_N_F32(t[5 + offset], 0.5));
+  tmp2 = MS_SUBQ_F32(MS_MULQ_N_F32(t[2 + offset], 2.25), MS_MULQ_N_F32(t[4 + offset], 3.25));
+  src[1] = MS_ADDQ_F32(MS_SUBQ_F32(MS_ADDQ_F32(tmp1, tmp2), MS_MULQ_N_F32(t[3 + offset], 1.625)), t[6 + offset]);
+  src[2] = MS_ADDQ_F32(MS_ADDQ_F32(MS_SUBQ_F32(tmp2, tmp1), MS_MULQ_N_F32(t[3 + offset], 1.625)), t[6 + offset]);
+  tmp1 = MS_ADDQ_F32(MS_MULQ_N_F32(t[1 + offset], 0.5625), t[5 + offset]);
+  tmp2 = MS_SUBQ_F32(MS_MULQ_N_F32(t[2 + offset], 0.5625), MS_MULQ_N_F32(t[4 + offset], 2.5));
+  src[3] = MS_ADDQ_F32(MS_SUBQ_F32(MS_ADDQ_F32(tmp1, tmp2), MS_MULQ_N_F32(t[3 + offset], 2.5)), t[6 + offset]);
+  src[4] = MS_ADDQ_F32(MS_ADDQ_F32(MS_SUBQ_F32(tmp2, tmp1), MS_MULQ_N_F32(t[3 + offset], 2.5)), t[6 + offset]);
+  tmp1 = MS_ADDQ_F32(MS_MULQ_N_F32(t[1 + offset], 0.375), MS_MULQ_N_F32(t[5 + offset], 1.5));
+  tmp2 = MS_SUBQ_F32(MS_MULQ_N_F32(t[2 + offset], 0.25), MS_MULQ_N_F32(t[4 + offset], 1.25));
+  src[5] = MS_ADDQ_F32(MS_SUBQ_F32(MS_ADDQ_F32(tmp1, tmp2), MS_MULQ_N_F32(t[3 + offset], 1.875)), t[6 + offset]);
+  src[6] = MS_ADDQ_F32(MS_ADDQ_F32(MS_SUBQ_F32(tmp2, tmp1), MS_MULQ_N_F32(t[3 + offset], 1.875)), t[6 + offset]);
+  src[7] =
+    MS_ADDQ_F32(MS_SUBQ_F32(MS_ADDQ_F32(MS_MULQ_N_F32(t[1 + offset], -0.5625), MS_MULQ_N_F32(t[3 + offset], 3.0625)),
+                            MS_MULQ_N_F32(t[5 + offset], 3.5)),
+                t[7 + offset]);
+
+  for (int l = 1; l < 8; ++l) {
+    int offset = l * 8;
+    src[offset] =
+      MS_SUBQ_F32(MS_ADDQ_F32(MS_SUBQ_F32(MS_MULQ_N_F32(t[offset], 0.5625), MS_MULQ_N_F32(t[2 + offset], 3.0625)),
+                              MS_MULQ_N_F32(t[4 + offset], 3.5)),
+                  t[6 + offset]);
+    MS_STQ_F32(dst_data + (l - 1) * dst_step, src[offset - 8]);
+    MS_FLOAT32X4 tmp1 = MS_ADDQ_F32(MS_MULQ_N_F32(t[1 + offset], 1.125), MS_MULQ_N_F32(t[5 + offset], 0.5));
+    MS_FLOAT32X4 tmp2 = MS_SUBQ_F32(MS_MULQ_N_F32(t[2 + offset], 2.25), MS_MULQ_N_F32(t[4 + offset], 3.25));
+    src[offset + 1] =
+      MS_ADDQ_F32(MS_SUBQ_F32(MS_ADDQ_F32(tmp1, tmp2), MS_MULQ_N_F32(t[3 + offset], 1.625)), t[6 + offset]);
+    MS_STQ_F32(dst_data + (7 + l) * dst_step, src[offset - 7]);
+
+    src[offset + 2] =
+      MS_ADDQ_F32(MS_ADDQ_F32(MS_SUBQ_F32(tmp2, tmp1), MS_MULQ_N_F32(t[3 + offset], 1.625)), t[6 + offset]);
+
+    MS_STQ_F32(dst_data + (15 + l) * dst_step, src[offset - 6]);
+
+    tmp1 = MS_ADDQ_F32(MS_MULQ_N_F32(t[1 + offset], 0.5625), t[5 + offset]);
+    tmp2 = MS_SUBQ_F32(MS_MULQ_N_F32(t[2 + offset], 0.5625), MS_MULQ_N_F32(t[4 + offset], 2.5));
+    src[offset + 3] =
+      MS_ADDQ_F32(MS_SUBQ_F32(MS_ADDQ_F32(tmp1, tmp2), MS_MULQ_N_F32(t[3 + offset], 2.5)), t[6 + offset]);
+    MS_STQ_F32(dst_data + (23 + l) * dst_step, src[offset - 5]);
+    src[offset + 4] =
+      MS_ADDQ_F32(MS_ADDQ_F32(MS_SUBQ_F32(tmp2, tmp1), MS_MULQ_N_F32(t[3 + offset], 2.5)), t[6 + offset]);
+    MS_STQ_F32(dst_data + (31 + l) * dst_step, src[offset - 4]);
+    tmp1 = MS_ADDQ_F32(MS_MULQ_N_F32(t[1 + offset], 0.375), MS_MULQ_N_F32(t[5 + offset], 1.5));
+    tmp2 = MS_SUBQ_F32(MS_MULQ_N_F32(t[2 + offset], 0.25), MS_MULQ_N_F32(t[4 + offset], 1.25));
+    src[offset + 5] =
+      MS_ADDQ_F32(MS_SUBQ_F32(MS_ADDQ_F32(tmp1, tmp2), MS_MULQ_N_F32(t[3 + offset], 1.875)), t[6 + offset]);
+    MS_STQ_F32(dst_data + (39 + l) * dst_step, src[offset - 3]);
+    src[offset + 6] =
+      MS_ADDQ_F32(MS_ADDQ_F32(MS_SUBQ_F32(tmp2, tmp1), MS_MULQ_N_F32(t[3 + offset], 1.875)), t[6 + offset]);
+    MS_STQ_F32(dst_data + (47 + l) * dst_step, src[offset - 2]);
+    src[offset + 7] =
+      MS_ADDQ_F32(MS_SUBQ_F32(MS_ADDQ_F32(MS_MULQ_N_F32(t[1 + offset], -0.5625), MS_MULQ_N_F32(t[3 + offset], 3.0625)),
+                              MS_MULQ_N_F32(t[5 + offset], 3.5)),
+                  t[7 + offset]);
+    MS_STQ_F32(dst_data + (55 + l) * dst_step, src[offset - 1]);
+  }
+
+  l = 7;
+  offset = l * 8;
+  MS_STQ_F32(dst_data + (l - 1) * dst_step, src[offset - 8]);
+  MS_STQ_F32(dst_data + (7 + l) * dst_step, src[offset - 7]);
+
+  MS_STQ_F32(dst_data + (15 + l) * dst_step, src[offset - 6]);
+
+  MS_STQ_F32(dst_data + (23 + l) * dst_step, src[offset - 5]);
+  MS_STQ_F32(dst_data + (31 + l) * dst_step, src[offset - 4]);
+  MS_STQ_F32(dst_data + (39 + l) * dst_step, src[offset - 3]);
+  MS_STQ_F32(dst_data + (47 + l) * dst_step, src[offset - 2]);
+  MS_STQ_F32(dst_data + (55 + l) * dst_step, src[offset - 1]);
 }
 #endif
 
