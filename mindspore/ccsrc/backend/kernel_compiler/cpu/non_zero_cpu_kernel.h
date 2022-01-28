@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -17,11 +17,11 @@
 #ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_NON_ZERO_CPU_KERNEL_H_
 #define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_NON_ZERO_CPU_KERNEL_H_
 
+#include <complex>
 #include <vector>
 #include <memory>
 #include "backend/kernel_compiler/cpu/cpu_kernel.h"
 #include "backend/kernel_compiler/cpu/cpu_kernel_factory.h"
-#include <complex>
 
 namespace mindspore {
 namespace kernel {
@@ -40,13 +40,11 @@ class NonZeroCpuKernelMod : public NativeCpuKernelMod {
               const std::vector<AddressPtr> &outputs) override;
 
  private:
-  bool NonZeroCompute(const T* input, auto* output);
-  CNodePtr node_wpt_;
+  size_t NonZeroCompute(const T* input, int64_t* output, size_t input_num);
+  CNodeWeakPtr node_wpt_;
   std::vector<size_t> input_shape_;
   std::vector<size_t> output_shape_;
-  size_t num_axis;
-  size_t non_zero_nums;
-
+  size_t input_rank_{0};
 };
 
 MS_REG_CPU_KERNEL_T(NonZero,

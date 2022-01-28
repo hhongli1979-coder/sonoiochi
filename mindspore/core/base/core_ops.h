@@ -121,7 +121,6 @@ constexpr auto kLowerBound = "LowerBound";
 constexpr auto kUpperBound = "UpperBound";
 constexpr auto kNonZero = "NonZero";
 constexpr auto kCummax = "Cummax";
-constexpr auto kNonZero = "NonZero";
 
 // NN
 constexpr auto kCTCLoss = "CTCLoss";
@@ -345,7 +344,7 @@ MS_CORE_API inline const PrimitivePtr kPrimMaskedFill = std::make_shared<Primiti
 MS_CORE_API inline const PrimitivePtr kPrimMaskedSelect = std::make_shared<Primitive>("MaskedSelect");
 MS_CORE_API inline const PrimitivePtr kPrimDiag = std::make_shared<Primitive>(kDiag);
 MS_CORE_API inline const PrimitivePtr kPrimDiagPart = std::make_shared<Primitive>(kDiagPart);
-MS_CORE_API inline const PrimitivePtr kPrimNonZero = std::make_shared<Primitive>("NonZero");
+MS_CORE_API inline const PrimitivePtr kPrimNonZero = std::make_shared<Primitive>(kNonZero);
 MS_CORE_API inline const PrimitivePtr kPrimRealInner = std::make_shared<Primitive>(kRealInner);
 MS_CORE_API inline const PrimitivePtr kPrimReal = std::make_shared<Primitive>(kReal);
 MS_CORE_API inline const PrimitivePtr kPrimImag = std::make_shared<Primitive>(kImag);

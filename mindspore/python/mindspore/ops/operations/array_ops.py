@@ -6972,47 +6972,6 @@ class LowerBound(Primitive):
         self.init_prim_io_names(inputs=['sorted_x', 'values'], outputs=['y'])
 
 
-class NonZero(Primitive):
-    """
-    Return a tensor of the positions of all non-zero values.
-
-    Args:
-        out_type (:class:`mindspore.dtype`):  `mindspore.dtype.int64`.
-
-    Inputs:
-        - **x** (Tensor) - The target tensor.
-
-    Outputs:
-        - **y** (Tensor), The data is the positions of all non-zero values.
-
-    Raises:
-       TypeError: If the dtype of input is not one of: uint16, uint32, uint64, int8, uint8,
-                  int32, float16, float32, float64, complex64, complex128.
-       TypeError: If `x` is not Tensor.
-
-    Supported Platforms:
-       ``Ascend`` ``CPU``
-
-    Examples:
-        >>> x = Tensor(np.array([[[1.5,  0.0]
-                                  [-0.5, 0.0]]
-                                 [[0.0,  0.25]
-                                  [0.0,  0.75]]
-                                 [[0.0,  0.0]
-                                  [0.0,  0.01]]]))
-        >>> y = ops.NonZero(x)
-        >>>print(y)
-        tensor([[0, 0, 0],
-                [0, 1, 0],
-                [1, 0, 1],
-                [1, 1, 1],
-                [2, 1, 1]])
-    """
-    @prim_attr_register
-    def __init__(self):
-        self.add_prim_attr("cust_aicpu", "Where")
-
-
 class UpperBound(Primitive):
     """
     Returns a tensor that contains the index for finding the upper bound of the value of
@@ -7076,6 +7035,7 @@ class NonZero(Primitive):
 
     Raises:
        TypeError: If `x` is not Tensor.
+       ValueError: If 'x' dim equal to 0.
 
     Supported Platforms:
        ``Ascend`` ``CPU``
@@ -7098,7 +7058,7 @@ class NonZero(Primitive):
     @prim_attr_register
     def __init__(self):
         self.add_prim_attr("cust_aicpu", "Where")
-
+        self.init_prim_io_names(inputs=['x'], outputs=['y'])
 
 
 class Cummax(Primitive):
@@ -7159,39 +7119,3 @@ class Cummax(Primitive):
         """Initialize Cummax"""
         validator.check_value_type("dim", dim, [int], self.name)
         self.init_prim_io_names(inputs=['x'], outputs=['y', 'indices'])
-
-
-class NonZero(Primitive):
-    """
-    Return a tensor of the positions of all non-zero values.
-
-    Inputs:
-        - **x** (Tensor) - The shape of tensor is :math:`(x_1, x_2, ..., x_R)`. The data type is Number or Bool.
-
-    Outputs:
-        - **y** (Tensor), The shape of tensor is 2-D. The data type is int64.
-
-    Raises:
-       TypeError: If `x` is not Tensor.
-
-    Supported Platforms:
-       ``Ascend`` ``CPU``
-
-    Examples:
-        >>> x = Tensor(np.array([[[1.5,  0.0]
-                                  [-0.5, 0.0]]
-                                 [[0.0,  0.25]
-                                  [0.0,  0.75]]
-                                 [[0.0,  0.0]
-                                  [0.0,  0.01]]]))
-        >>> y = ops.NonZero(x)
-        >>>print(y)
-        tensor([[0, 0, 0],
-                [0, 1, 0],
-                [1, 0, 1],
-                [1, 1, 1],
-                [2, 1, 1]])
-    """
-    @prim_attr_register
-    def __init__(self):
-        self.add_prim_attr("cust_aicpu", "Where")

@@ -20,101 +20,86 @@
 namespace mindspore {
 namespace kernel {
 namespace {
-constexpr size_t kNonZeroInputsNum = 1;
-constexpr size_t kNonZeroOutputsNum = 1;
-constexpr size_t kNonZeroInputMinDim = 1;
-constexpr size_t kNonZeroOutputsDim = 2;
+constexpr size_t kInputNum = 1;
+constexpr size_t kOutputNum = 1;
+constexpr size_t kInputMinDim = 1;
+constexpr size_t kOutputDim = 2;
 }  // namespace
-
-size_t get_element_num_non_Zero(const std::vector<size_t> &shape) {
-  size_t size = 1;
-  for (size_t i = 0; i < shape.size(); i++) {
-    size *= shape[i];
-  }
-  return size;
-}
-
-template <typename T>
-size_t CountNonZero(const T *begin, const T *end) {
-  if constexpr (std::is_same_v<T, bool>) {
-    return std::accumulate(begin, end, 0);
-  } else {
-    return std::count_if(begin, end,
-                         [](const T &val) {return val != static_cast<T>(0);});
-  }
-}
 
 template <typename T>
 void NonZeroCpuKernelMod<T>::InitKernel(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
-  auto kernel_name_ = AnfAlgo::GetCNodeName(kernel_node);
-  std::vector<size_t> input_shape_ = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
-  std::vector<size_t> output_shape_ = AnfAlgo::GetOutputInferShape(kernel_node, 0);
-  size_t num_axis = output_shape_[1];
-  size_t non_zero_nums = output_shape_[1];
-  std::cout<<num_axis<<std::endl;
-  std::cout<<non_zero_nums<<std::endl;
+  kernel_name_ = AnfAlgo::GetCNodeName(kernel_node);
+  input_shape_ = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
+  output_shape_ = AnfAlgo::GetOutputInferShape(kernel_node, 0);
+  input_rank_ = input_shape_.size();
   node_wpt_ = kernel_node;
-  if (input_shape_.size() < kNonZeroInputMinDim) {
+
+  if (input_shape_.size() < kInputMinDim) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_
-                      << "', the dimension of input should be greater than or equal to " << kNonZeroInputMinDim
+                      << "', the dimension of input should be greater than or equal to " << kInputMinDim
                       << ", but got " << input_shape_.size() << ".";
   }
  
-  if (output_shape_.size() != kNonZeroOutputsDim) {
+  if (output_shape_.size() != kOutputDim) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_
-                      << "', the dimension of output should be equal to " << kNonZeroOutputsDim
+                      << "', the dimension of output should be equal to " << kOutputDim
                       << ", but got " << output_shape_.size() << ".";
   }
 
-  if (output_shape_[1] != input_shape_.size()) {
+  if (output_shape_[1] != input_rank_) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_
-                      << "', the axis 1 of output should be equal to " << input_shape_.size()
-                      << ", but got " << output_shape_[1] << ".";
+                      << "', the shape[1] of output should be equal to rank of input"
+                      << ", but got output_shape[1]=" << output_shape_[1]
+                      << " and x_rank=" << input_rank_ << ".";
   }
 }
 
 template <typename T>
-bool NonZeroCpuKernelMod<T>::Launch(const std::vector<kernel::AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &,
-                                 const std::vector<kernel::AddressPtr> &outputs) {
-  CHECK_KERNEL_INPUTS_NUM(inputs.size(), kNonZeroInputsNum, kernel_name_);
-  CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kNonZeroOutputsNum, kernel_name_);
-  const auto* input_addr = reinterpret_cast<T *>(inputs[0]->addr);
-  auto* output_addr = reinterpret_cast<int64_t*>(outputs[0]->addr);
-  size_t elem_num = inputs[0]->size / sizeof(T);
-  auto num_nonzero = CountNonZero<T>(input_addr, input_addr + elem_num);
-//  auto num_axis = output_shape_[1];
-  NonZeroCompute(input_addr, output_addr);
-  std::vector<size_t> output_shape = {num_nonzero, num_axis};
-  std::vector<TypeId> dtype = {AnfAlgo::GetOutputDeviceDataType(node_wpt_, 0)};
-  AnfAlgo::SetOutputInferTypeAndShape(dtype, {output_shape}, node_wpt_.get());
+bool NonZeroCpuKernelMod<T>::Launch(const std::vector<kernel::AddressPtr> &inputs,
+                                    const std::vector<kernel::AddressPtr> &,
+                                    const std::vector<kernel::AddressPtr> &outputs) {
+  CHECK_KERNEL_INPUTS_NUM(inputs.size(), kInputNum, kernel_name_);
+  CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kOutputNum, kernel_name_);
+  auto input_addr = reinterpret_cast<T *>(inputs[0]->addr);
+  auto output_addr = reinterpret_cast<int64_t*>(outputs[0]->addr);
+
+  size_t input_num = inputs[0]->size / sizeof(T);
+  size_t non_zero_num = NonZeroCompute(input_addr, output_addr, input_num);
+
+  auto node_ = node_wpt_.lock();
+  if (!node_) {
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', node_wpt_(kernel_node) is expired. Error no: "
+                      << node_ << ".";
+  }
+  std::vector<size_t> output_shape = {non_zero_num, input_rank_};
+  std::vector<TypeId> dtype = {AnfAlgo::GetOutputDeviceDataType(node_, 0)};
+  AnfAlgo::SetOutputInferTypeAndShape(dtype, {output_shape}, node_.get());
+
   return true;
 }
 
 template <typename T>
-bool NonZeroCpuKernelMod<T>::NonZeroCompute(const T* input, auto* output) {
-//  size_t non_zero_nums = output_shape_[1];
+size_t NonZeroCpuKernelMod<T>::NonZeroCompute(const T* input, int64_t* output, size_t input_num) {
   size_t non_zero_count = 0;
-  size_t input_dim_size = input_shape_.size();
-  auto input_0_Shape = AnfAlgo::GetInputDeviceShape(node_wpt_, 0);
-  int input_element_num = get_element_num_non_Zero(input_0_Shape);
-  std::vector<size_t> coordiate_values(input_dim_size, 0);
-  for (int i = 0; i < input_element_num; i += 1) {
-    if (input[i] != T(0)) {
-      for (size_t j = 0; j < input_dim_size; j++) {
-        output[non_zero_count + j * non_zero_nums] = coordiate_values[j];
+
+  std::vector<size_t> dim_strides(input_rank_, 1);
+  for(size_t i = input_rank_ - 1; i >= 1; --i) {
+    dim_strides[i - 1] = dim_strides[i] * input_shape_[i];
+  }
+
+  for(size_t elem_i = 0; elem_i < input_num; ++elem_i) {
+    if(input[elem_i] != static_cast<T>(0)) {
+      size_t index = elem_i;
+      for (size_t pos_j = 0; pos_j < input_rank_; ++pos_j) {
+        output[non_zero_count * input_rank_ + pos_j] = index / dim_strides[pos_j];
+        index %= dim_strides[pos_j];
       }
       non_zero_count++;
     }
-    for (size_t idx = input_dim_size; idx >= 1; --idx) {
-      if (coordiate_values[idx - 1] != input_shape_[idx - 1] - 1) {
-        coordiate_values[idx - 1] = coordiate_values[idx - 1] + 1;
-        break;
-      }
-      coordiate_values[idx - 1] = 0;
-    }
   }
-  return true;
+
+  return non_zero_count;
 }
 }  // namespace kernel
 }  // namespace mindspore
