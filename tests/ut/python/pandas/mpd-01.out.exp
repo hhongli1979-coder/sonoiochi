@@ -1,0 +1,225 @@
+=======================
+Run in original Pandas:
+=======================
+   B
+0  2
+1  2
+2  2
+
+
+   B
+A   
+a  2
+b  1
+c  0
+
+
+A    aabbcc
+B         3
+dtype: object
+
+
+    B      
+  sum count
+A          
+a   2     2
+b   1     2
+c   0     2
+
+
+==================
+Run in eager mode:
+==================
+mdf1.index = RangeIndex(start=0, stop=6, step=1)
+mdf2.groups = {'a': [0, 1], 'b': [2, 3], 'c': [4, 5]}
+mdf3.columns = Index(['B'], dtype='object')
+   B
+0  2
+1  2
+2  2
+
+
+   B
+A   
+a  2
+b  1
+c  0
+
+
+B    3
+dtype: int64
+
+
+=================
+Run in lazy mode:
+=================
+======================================================
+TC#1: Show the original plan without the detailed info
+======================================================
+Plan:
+=====
++- [5] Join(merge)
+|  +- [3] AggregateFn(count)
+|  |  *- [2] Groupby(groupby)
+|  |  |  *- [1] Read(read_csv)
+|  +- [4] AggregateFn(sum)
+|  |  *- [2] Groupby(groupby)
+|  |  |  *- [1] Read(read_csv)
+== End ==
+
+===================================================
+TC#2: Show the original plan with the detailed info
+===================================================
+Plan:
+=====
++- [5] Join(merge) args={'how': 'inner', 'on': ['B'], 'left_on': None, 'right_on': None, 'left_index': False, 'right_index': False, 'sort': False, 'suffixes': ('_x', '_y'), 'copy': True, 'indicator': False, 'validate': None}
+|  +- [3] AggregateFn(count)
+|  |  *- [2] Groupby(groupby) args={'by': 'A', 'axis': 0, 'level': None, 'as_index': True, 'sort': True, 'group_keys': True, 'squeeze': False, 'observed': False, 'dropna': True}
+|  |  |  *- [1] Read(read_csv) args={'sep': <no_default>, 'delimiter': ',', 'header': 'infer', 'names': <no_default>, 'index_col': None, 'usecols': None, 'squeeze': False, 'prefix': <no_default>, 'mangle_dupe_cols': True, 'dtype': None, 'engine': None, 'converters': None, 'true_values': None, 'false_values': None, 'skipinitialspace': False, 'skiprows': None, 'nrows': None, 'na_values': None, 'keep_default_na': True, 'na_filter': True, 'verbose': False, 'skip_blank_lines': True, 'parse_dates': False, 'infer_datetime_format': False, 'keep_date_col': False, 'date_parser': None, 'dayfirst': False, 'cache_dates': True, 'iterator': False, 'chunksize': None, 'compression': 'infer', 'thousands': None, 'decimal': '.', 'lineterminator': None, 'quotechar': '"', 'quoting': 0, 'escapechar': None, 'comment': None, 'encoding': None, 'encoding_errors': 'strict', 'dialect': None, 'error_bad_lines': None, 'warn_bad_lines': None, 'on_bad_lines': None, 'skipfooter': 0, 'doublequote': True, 'delim_whitespace': False, 'low_memory': True, 'memory_map': False, 'float_precision': None, 'storage_options': None, 'filepath': '../data/dataset/testCSV/mpd-01.csv'}
+|  +- [4] AggregateFn(sum)
+|  |  *- [2] Groupby(groupby) args={'by': 'A', 'axis': 0, 'level': None, 'as_index': True, 'sort': True, 'group_keys': True, 'squeeze': False, 'observed': False, 'dropna': True}
+|  |  |  *- [1] Read(read_csv) args={'sep': <no_default>, 'delimiter': ',', 'header': 'infer', 'names': <no_default>, 'index_col': None, 'usecols': None, 'squeeze': False, 'prefix': <no_default>, 'mangle_dupe_cols': True, 'dtype': None, 'engine': None, 'converters': None, 'true_values': None, 'false_values': None, 'skipinitialspace': False, 'skiprows': None, 'nrows': None, 'na_values': None, 'keep_default_na': True, 'na_filter': True, 'verbose': False, 'skip_blank_lines': True, 'parse_dates': False, 'infer_datetime_format': False, 'keep_date_col': False, 'date_parser': None, 'dayfirst': False, 'cache_dates': True, 'iterator': False, 'chunksize': None, 'compression': 'infer', 'thousands': None, 'decimal': '.', 'lineterminator': None, 'quotechar': '"', 'quoting': 0, 'escapechar': None, 'comment': None, 'encoding': None, 'encoding_errors': 'strict', 'dialect': None, 'error_bad_lines': None, 'warn_bad_lines': None, 'on_bad_lines': None, 'skipfooter': 0, 'doublequote': True, 'delim_whitespace': False, 'low_memory': True, 'memory_map': False, 'float_precision': None, 'storage_options': None, 'filepath': '../data/dataset/testCSV/mpd-01.csv'}
+== End ==
+
+=========================================================================
+TC#3: Run the plan with debug mode showing the logical and physical plans
+=========================================================================
+=== Logical Plan (after Checker) ===
++- [5] Join(merge)
+|  +- [3] AggregateFn(count)
+|  |  *- [2] Groupby(groupby)
+|  |  |  +- [1] Read(read_csv)
+|  +- [4] AggregateFn(sum)
+|  |  *- [2] Groupby(groupby)
+|  |  |  +- [1] Read(read_csv)
+
+=== Logical Plan (after Rewrite) ===
++- [1] Join(merge) nrows(unknown)= nan, ncols(unknown)= nan
+|  +- [2] AggregateFn(count) nrows(unknown)= nan, ncols(inferred)= 8
+|  |  *- [3] Groupby(groupby) nrows(unknown)= nan, ncols(inferred)= 8
+|  |  |  +- [4] Read(read_csv) nrows(estimate)= 101, ncols(estimate)= 8
+|  +- [5] AggregateFn(sum) nrows(unknown)= nan, ncols(inferred)= 8
+|  |  *- [3] Groupby(groupby) nrows(unknown)= nan, ncols(inferred)= 8
+|  |  |  +- [4] Read(read_csv) nrows(estimate)= 101, ncols(estimate)= 8
+
+=== Physical Plan (after Optimizer) ===
++- [1] Join(merge) nrows(unknown)= nan, ncols(unknown)= nan
+|  +- [2] AggregateFn(count) nrows(unknown)= nan, ncols(inferred)= 8
+|  |  *- [3] Groupby(groupby) nrows(unknown)= nan, ncols(inferred)= 8
+|  |  |  +- [4] Read(read_csv) nrows(estimate)= 101, ncols(estimate)= 8
+|  +- [5] AggregateFn(sum) nrows(unknown)= nan, ncols(inferred)= 8
+|  |  *- [3] Groupby(groupby) nrows(unknown)= nan, ncols(inferred)= 8
+|  |  |  +- [4] Read(read_csv) nrows(estimate)= 101, ncols(estimate)= 8
+
+========
+mdf5 is 
+========
+   B
+0  2
+1  2
+2  2
+================================================================================
+TC#4: Show the original plan of a node in the middle (without the detailed info)
+================================================================================
+Plan:
+=====
++- [4] AggregateFn(sum)
+|  *- [2] Groupby(groupby)
+|  |  *- [1] Read(read_csv)
+== End ==
+
+========
+mdf4 is 
+========
+   B
+A   
+a  2
+b  1
+c  0
+==============================
+TC#5: Show the plan of sum(df)
+==============================
+Plan:
+=====
++- [6] AggregateFn(sum) args={'axis': 0, 'skipna': True, 'numeric_only': True, 'min_count': 0}
+|  *- [1] Read(read_csv) args={'sep': <no_default>, 'delimiter': ',', 'header': 'infer', 'names': <no_default>, 'index_col': None, 'usecols': None, 'squeeze': False, 'prefix': <no_default>, 'mangle_dupe_cols': True, 'dtype': None, 'engine': None, 'converters': None, 'true_values': None, 'false_values': None, 'skipinitialspace': False, 'skiprows': None, 'nrows': None, 'na_values': None, 'keep_default_na': True, 'na_filter': True, 'verbose': False, 'skip_blank_lines': True, 'parse_dates': False, 'infer_datetime_format': False, 'keep_date_col': False, 'date_parser': None, 'dayfirst': False, 'cache_dates': True, 'iterator': False, 'chunksize': None, 'compression': 'infer', 'thousands': None, 'decimal': '.', 'lineterminator': None, 'quotechar': '"', 'quoting': 0, 'escapechar': None, 'comment': None, 'encoding': None, 'encoding_errors': 'strict', 'dialect': None, 'error_bad_lines': None, 'warn_bad_lines': None, 'on_bad_lines': None, 'skipfooter': 0, 'doublequote': True, 'delim_whitespace': False, 'low_memory': True, 'memory_map': False, 'float_precision': None, 'storage_options': None, 'filepath': '../data/dataset/testCSV/mpd-01.csv'}
+== End ==
+
+===========
+mdf_sum is 
+===========
+B    3
+dtype: int64
+============================================
+TC#6: Create a DataFrame from a dict of data
+============================================
+========
+mdf6 is 
+========
+         2016  2017  2018  2019  2020
+cost      100   110   120   150   200
+revenue   120   215   135   180   240
+==========================================================================
+TC#7: Sum on columns and show the inferred cardinality from a rewrite rule
+==========================================================================
+=== Logical Plan (after Checker) ===
++- [8] AggregateFn(sum)
+|  +- [7] Read(DataFrame) nrows(actual)= 2, ncols(actual)= 5
+
+=== Logical Plan (after Rewrite) ===
++- [1] AggregateFn(sum) nrows(inferred)= 5, ncols(inferred)= 1
+|  +- [2] Read(DataFrame) nrows(actual)= 2, ncols(actual)= 5
+
+=== Physical Plan (after Optimizer) ===
++- [1] AggregateFn(sum) nrows(inferred)= 5, ncols(inferred)= 1
+|  +- [2] Read(DataFrame) nrows(actual)= 2, ncols(actual)= 5
+
+========
+mdf7 is 
+========
+2016    220
+2017    325
+2018    255
+2019    330
+2020    440
+dtype: int64
+=======================================================================
+TC#8: Sum on rows and show the inferred cardinality from a rewrite rule
+=======================================================================
+=== Logical Plan (after Checker) ===
++- [9] AggregateFn(sum)
+|  +- [7] Read(DataFrame) nrows(actual)= 2, ncols(actual)= 5
+
+=== Logical Plan (after Rewrite) ===
++- [1] AggregateFn(sum) nrows(inferred)= 2, ncols(inferred)= 1
+|  +- [2] Read(DataFrame) nrows(actual)= 2, ncols(actual)= 5
+
+=== Physical Plan (after Optimizer) ===
++- [1] AggregateFn(sum) nrows(inferred)= 2, ncols(inferred)= 1
+|  +- [2] Read(DataFrame) nrows(actual)= 2, ncols(actual)= 5
+
+========
+mdf8 is 
+========
+cost       680
+revenue    890
+dtype: int64
+=========================================
+TC#9: Create a Series from a list of data
+=========================================
+Plan:
+=====
++- [10] Read(Series) args={'index': RangeIndex(start=0, stop=6, step=1)}
+== End ==
+
+0    100
+1    110
+2    120
+3    150
+4    200
+5    225
+dtype: int64
+====================================================================
+TC#10: Test one of the checker rule on invalid groupby's "by" column
+====================================================================
+Error msg: Groupby columns "a" not in the input DataFrame

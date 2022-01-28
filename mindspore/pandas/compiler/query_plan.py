@@ -20,7 +20,7 @@ from pandas._libs.lib import no_default
 
 import mindspore.pandas as mpd
 from .query_compiler import QueryCompiler as qc
-from .graph import DirectedGraph
+from .graph import DirectedGraph, ValidatedPlan, LogicalPlan, PhysicalPlan
 
 
 class PlanOpMixin:
@@ -130,15 +130,15 @@ class StatSource(Enum):
 
     def __str__(self):
         str_map: dict = {
-            StatSource.ESTIMATE: 'Estimate',
-            StatSource.INFERRED: 'Inferred',
-            StatSource.ACTUAL: 'Actual',
-            StatSource.UNKNOWN: 'Unknown',
+            StatSource.ESTIMATE: 'estimate',
+            StatSource.INFERRED: 'inferred',
+            StatSource.ACTUAL: 'actual',
+            StatSource.UNKNOWN: 'unknown',
         }
         try:
             str = str_map[self]
         except KeyError:
-            return "Unknown"
+            return 'unknown'
         else:
             return str
 
@@ -178,22 +178,44 @@ class Statistics:
     def ncolumns(self, ncolumns):
         self._ncolumns: tuple = ncolumns
 
+    def actual(self, nrows=None, ncolumns=None):
+        if nrows is not None:
+            self._nrows = (nrows, StatSource.ACTUAL)
+        if ncolumns is not None:
+            self._ncolumns = (ncolumns, StatSource.ACTUAL)
+
+    def estimate(self, nrows=None, ncolumns=None):
+        if nrows is not None:
+            self._nrows = (nrows, StatSource.ESTIMATE)
+        if ncolumns is not None:
+            self._ncolumns = (ncolumns, StatSource.ESTIMATE)
+
+    def infer(self, nrows=None, ncolumns=None):
+        if nrows is not None:
+            self._nrows = (nrows, StatSource.INFERRED)
+        if ncolumns is not None:
+            self._ncolumns = (ncolumns, StatSource.INFERRED)
+
 
 class Checker:
-    @classmethod
-    def check_read(cls, graph, node_id):
+    def __init__(self, workspace, root, debug):
+        plan = ValidatedPlan(workspace, root)
+        self.plan = plan
+        self.graph = plan.graph
+        self.root = plan.root
+        self.debug = debug
+
+    def check_read(self, node_id):
         pass
 
-    @classmethod
-    def check_map(cls, graph, node_id):
+    def check_map(self, node_id):
         raise NotImplementedError("Map function is not yet supported in lazy mode.")
 
-    @classmethod
-    def check_groupby(cls, graph, node_id):
-        node = graph.node(node_id)
+    def check_groupby(self, node_id):
+        node = self.graph.nodes[node_id]
         assert node['name'] == Operator.GROUPBY
-        child_node_id = graph.children(node_id)[0]
-        child = graph.node(child_node_id)
+        child_node_id = self.plan.children(node_id)[0]
+        child = self.graph.nodes[child_node_id]
         if child['func'] == Function.DATAFRAME:
             axis = node['args']['axis']
             groupby_columns = node['args']['by']
@@ -203,34 +225,211 @@ class Checker:
                     if groupby_columns not in columns:
                         raise RuntimeError('Groupby columns "{0}" not in the input DataFrame'.format(groupby_columns))
 
-    @classmethod
-    def check_afunc(cls, graph, node_id):
+    def check_afunc(self, node_id):
         pass
 
-    @classmethod
-    def check_join(cls, graph, node_id):
+    def check_join(self, node_id):
         pass
 
-    @classmethod
-    def check_filter(cls, graph, node_id):
+    def check_filter(self, node_id):
         pass
+
+    def run(self):
+        # A collection of semantics checking rules
+        rule_map = {
+            Operator.SOURCE: self.check_read,
+            Operator.SCALARF: self.check_map,
+            Operator.GROUPBY: self.check_groupby,
+            Operator.AGGF: self.check_afunc,
+            Operator.JOIN: self.check_join,
+            Operator.FILTER: self.check_filter,
+        }
+        node_ids = self.plan.postorder_nodes(self.root)
+        for node_id in node_ids:
+            name = self.graph.nodes[node_id]['name']
+            try:
+                checker = rule_map[name]
+            except KeyError:
+                continue
+            else:
+                # Run the checker on the current node
+                checker(node_id)
+
+        if self.debug:
+            print("=== Logical Plan (after Checker) ===")
+            print(self.plan.print(self.root, concise=True))
+
+        # If no semantics error found, return the validated plan
+        return self.plan
+
+
+class Rewrite:
+    def __init__(self, plan, debug):
+        # Create a new logical plan
+        rwr_plan = LogicalPlan()
+
+        in_graph = plan.graph
+        in_root = plan.root
+        dfs_nodes = plan.preorder_nodes(plan.root)
+        old_new_map = dict()
+        # walk DFS
+        for node_id in dfs_nodes:
+            node = in_graph.nodes[node_id]
+            new_node_id = rwr_plan.clone_node(node)
+            res = plan.result(node_id)
+            if res is not None:
+                rwr_plan.cache(new_node_id, res)
+
+            old_new_map[node_id] = new_node_id
+            if node_id == in_root:
+                rwr_plan.root = new_node_id
+
+        for node_id in dfs_nodes:
+            edges = plan.edges(node_id)
+            for edge in edges:
+                new_src_node = old_new_map[edge[0]]
+                new_dest_node = old_new_map[edge[1]]
+                rwr_plan.add_edge(new_src_node, new_dest_node)
+
+        self.rwr_plan = rwr_plan
+        self.rwr_graph = rwr_plan.graph
+        self.rwr_root = rwr_plan.root
+        self.debug = debug
+
+    def infer_groupby_cardinality(self, node_id):
+        stats = Statistics()
+        child_ids = self.rwr_plan.children(node_id)
+        assert len(child_ids) == 1
+        child_id = child_ids[0]
+        child_stats = self.rwr_plan.stats(child_id)
+        assert child_stats is not None
+        if child_stats.ncolumns[0] is not math.nan:
+            stats.infer(ncolumns=child_stats.ncolumns[0])
+        self.rwr_plan.set_stats(node_id, stats)
+
+    def infer_aggfn_cardinality(self, node_id):
+        stats = Statistics()
+        cur_node = self.rwr_graph.nodes[node_id]
+        child_ids = self.rwr_plan.children(node_id)
+        assert len(child_ids) == 1
+        child_id = child_ids[0]
+        child_stats = self.rwr_plan.stats(child_id)
+        assert child_stats is not None
+        if self.rwr_graph.nodes[child_id]['func'] == Function.GROUPBY:
+            if child_stats.ncolumns[0] is not math.nan:
+                stats.infer(ncolumns=child_stats.ncolumns[0])
+        else:
+            axis = cur_node['args']['axis']
+            if axis == 0 and child_stats.ncolumns[0] is not math.nan:
+                stats.infer(nrows=child_stats.ncolumns[0], ncolumns=1)
+            elif axis == 1 and child_stats.nrows[0] is not math.nan:
+                stats.infer(nrows=child_stats.nrows[0], ncolumns=1)
+        self.rwr_plan.set_stats(node_id, stats)
+
+    def leaf_node_stats(self, node_id):
+        stats = self.rwr_plan.stats(node_id)
+
+        if stats.ncolumns[0] is math.nan and stats.nrows[0] is math.nan:
+            # If the leaf node has no statistics, do an estimate
+            stats = Statistics()
+            # Just set some fake numbers
+            stats.estimate(nrows=101, ncolumns=8)
+            self.rwr_plan.set_stats(node_id, stats)
+
+    def add_statistics_object(self, node_id):
+        if self.rwr_plan.stats(node_id) is None:
+            self.rwr_plan.set_stats(node_id, Statistics())
+
+    def bottom_up_rewrite(self):
+        # A collection of rewrite rules that work by traversing post-order
+        # These rules do not change the structure of the input plan
+        rule_map = {
+            Operator.SOURCE: self.leaf_node_stats,
+            Operator.GROUPBY: self.infer_groupby_cardinality,
+            Operator.AGGF: self.infer_aggfn_cardinality,
+        }
+        node_ids = self.rwr_plan.postorder_nodes(self.rwr_root)
+        for node_id in node_ids:
+            # Add statistics object to each node in the logical plan if there is one
+            # This must be done first as subsequent rules assume there is a stat object
+            # in each node of the plan.
+            self.add_statistics_object(node_id)
+
+            name = self.rwr_graph.nodes[node_id]['name']
+            try:
+                rule = rule_map[name]
+            except KeyError:
+                continue
+            else:
+                # Run the rewrite rule on the current node
+                rule(node_id)
+
+        return self.rwr_plan
+
+    def top_down_rewrite(self):
+        # A collection of rewrite rules that work by traversing depth-first-search
+        # These rules do not change the structure of the input plan
+        rule_map = {
+            # TODO: add actual rewrites requires top-down walk
+            Operator.GROUPBY: self.infer_groupby_cardinality,
+            Operator.AGGF: self.infer_aggfn_cardinality,
+        }
+        node_ids = self.rwr_plan.preorder_nodes(self.rwr_root)
+        for node_id in node_ids:
+            name = self.rwr_graph.nodes[node_id]['name']
+            try:
+                rule = rule_map[name]
+            except KeyError:
+                continue
+            else:
+                # Run the checker on the current node
+                rule(node_id)
+
+        return self.rwr_plan
+
+    def run(self):
+        # Work on a bottom-up analysis and rewrite
+        self.bottom_up_rewrite()
+
+        if self.debug:
+            print("=== Logical Plan (after Rewrite) ===")
+            print(self.rwr_plan.print(self.rwr_root, concise=True))
+
+        return self.rwr_plan
+
+
+class Optimizer:
+    def __init__(self, plan, debug):
+        self.opt_plan = plan
+        self.opt_graph = plan.graph
+        self.opt_root = plan.root
+        self.debug = debug
+
+    def run(self):
+        # Done nothing at this time
+        if self.debug:
+            print("=== Physical Plan (after Optimizer) ===")
+            print(self.opt_plan.print(self.opt_root, concise=True))
+
+        return self.opt_plan
 
 
 class Executor:
-    @classmethod
-    def run_read_csv(cls, node_id, **kwargs):
+    def __init__(self, plan, debug):
+        self.plan = plan
+        self.graph = plan.graph
+        self.root = plan.root
+        self.debug = debug
+
+    def run_read_csv(self, node_id, **kwargs):
         # Input argument 'node_id' is not used.
         # To conform to the convention of the signature of all "run-time" functions,
         # node_id is passed along with the keyword arguments.
         filepath = kwargs.pop('filepath')
         result_df = qc.read_csv(filepath, **kwargs)
-        Plan.cache(node_id, result_df)
         return result_df
 
-    @classmethod
-    def run_groupby(cls, node_id, **kwargs):
-        plan = Plan.graph()
-
+    def run_groupby(self, node_id, **kwargs):
         axis = kwargs.pop('axis')
         by = kwargs.pop('by')
         level = kwargs.pop('level')
@@ -240,35 +439,34 @@ class Executor:
         squeeze = kwargs.pop('squeeze')
         observed = kwargs.pop('observed')
         dropna = kwargs.pop('dropna')
-        input_node = plan.children(node_id)
+        input_node = self.plan.children(node_id)
 
         # Groupby expects only 1 input
         assert len(input_node) == 1
         # Also check the input dataframe is valid
-        input_dataframe = Plan.cached_result(input_node[0])
+        input_dataframe = self.plan.result(input_node[0])
+
         from ..dataframe import DataFrame
         assert isinstance(input_dataframe, DataFrame)
 
         result = qc.groupby(input_dataframe,
                             by, axis, level, as_index, sort, group_keys,
                             squeeze, observed, dropna)
-        Plan.cache(node_id, result)
         return result
 
-    @classmethod
-    def run_sum(cls, node_id, **kwargs):
-        plan = Plan.graph()
-
-        # Sum expects only 1 input
-        input_node = plan.children(node_id)
-        assert len(input_node) == 1
-        input_dataframe = Plan.cached_result(input_node[0])
-        if plan.graph.nodes[input_node[0]]['func'] == Function.GROUPBY:
+    def run_aggfn(self, node_id, fn, **kwargs):
+        # Aggregate function expects exactly 1 input
+        child_ids = self.plan.children(node_id)
+        assert len(child_ids) == 1
+        child_id = child_ids[0]
+        child = self.graph.nodes[child_id]
+        input_dataframe = self.plan.result(child_id)
+        if child['func'] == Function.GROUPBY:
             # If its input is a Groupby, the input must be a DataFrameGroupBy object
             from ..groupby import DataFrameGroupBy
             assert isinstance(input_dataframe, DataFrameGroupBy)
-            kwargs['op_name'] = 'sum'
-            result = cls.run_groupby_reduce(node_id, **kwargs)
+            kwargs['op_name'] = fn
+            result = self.run_groupby_reduce(node_id, **kwargs)
         else:
             # Input must be a DataFrame
             from ..dataframe import DataFrame
@@ -279,48 +477,22 @@ class Executor:
             min_count = kwargs.pop('min_count')
             result = qc.sum(input_dataframe, axis, skipna, numeric_only, min_count, **kwargs)
 
-        Plan.cache(node_id, result)
         return result
 
-    @classmethod
-    def run_count(cls, node_id, **kwargs):
-        plan = Plan.graph()
-
-        # Count expects only 1 input, add code to check
-        input_node = plan.children(node_id)
-        assert len(input_node) == 1
-        input_dataframe = Plan.cached_result(input_node[0])
-        if plan.graph.nodes[input_node[0]]['func'] == Function.GROUPBY:
-            # If its input is a Groupby, the input must be a DataFrameGroupBy object
-            from ..groupby import DataFrameGroupBy
-            assert isinstance(input_dataframe, DataFrameGroupBy)
-            kwargs['op_name'] = 'count'
-            result = cls.run_groupby_reduce(node_id, **kwargs)
-        else:
-            raise NotImplementedError("Function not yet supported.")
-            """
-            Input must be a DataFrame
-
-            from ..dataframe import DataFrame
-            assert isinstance(input_dataframe, DataFrame)
-
-            axis = kwargs.pop('axis')
-            skipna = kwargs.pop('skipna')
-            numeric_only = kwargs.pop('numeric_only')
-            min_count - kwargs.pop('min_count')
-            result = qc.count(input_dataframe, axis, skipna, numeric_only, min_count, **kwargs)
-            """
-
-        Plan.cache(node_id, result)
+    def run_sum(self, node_id, **kwargs):
+        result = self.run_aggfn(node_id, 'sum', **kwargs)
         return result
 
-    @classmethod
-    def run_groupby_reduce(cls, node_id, **kwargs):
-        plan = Plan.graph()
+    def run_count(self, node_id, **kwargs):
+        result = self.run_aggfn(node_id, 'count', **kwargs)
+        return result
 
+    def run_groupby_reduce(self, node_id, **kwargs):
+        child_ids = self.plan.children(node_id)
+        assert len(child_ids) == 1
+        child_id = child_ids[0]
         from ..groupby import DataFrameGroupBy
-        input_node = plan.children(node_id)
-        input_dataframe: DataFrameGroupBy = Plan.cached_result(input_node[0])
+        input_dataframe: DataFrameGroupBy = self.plan.result(child_id)
 
         """
         These five arguments below are not set in the logical plan, they're fetched from its Groupby child.
@@ -338,14 +510,13 @@ class Executor:
         result = qc.groupby_reduce(op_name, input_dataframe, drop, by, axis, by_dataframe, by_names)
         return result
 
-    @classmethod
-    def run_merge(cls, node_id, **kwargs):
-        plan = Plan.graph()
-        [left_node, right_node] = plan.children(node_id)
+    def run_merge(self, node_id, **kwargs):
+        child_ids = self.plan.children(node_id)
         # Check that merge is a binary operator
-        assert len(plan.children(node_id)) == 2
-        left_dataframe = Plan.cached_result(left_node)
-        right_dataframe = Plan.cached_result(right_node)
+        assert len(child_ids) == 2
+        [left_node, right_node] = child_ids
+        left_dataframe = self.plan.result(left_node)
+        right_dataframe = self.plan.result(right_node)
         how = kwargs.get('how')
         left_index = kwargs.get('left_index')
         right_index = kwargs.get('right_index')
@@ -356,119 +527,30 @@ class Executor:
             kwargs['right'] = right_dataframe
             result = qc.merge(**kwargs)
 
-        Plan.cache(node_id, result)
         return result
 
-
-class Plan:
-    _dag = DirectedGraph()
-    _cache_results = dict()  # { node_id: return_value }
-
-    @classmethod
-    def graph(cls):
-        return cls._dag
-
-    @classmethod
-    def cache(cls, node_id, result):
-        result.node_id = node_id
-        cls._cache_results[node_id] = result
-
-    @classmethod
-    def cached_result(cls, node_id):
-        try:
-            result = cls._cache_results[node_id]
-        except KeyError:
-            raise RuntimeError("Cached result not found.")
-        else:
-            return result
-
-    @classmethod
-    def explain(cls, plan, concise=True):
-        out: str = ""
-        out += "Plan:" + '\n'
-        out += "=====" + '\n'
-        out += cls._dag.print(plan, concise)
-        out += "== End ==" + '\n'
-
-        """
-        import networkx as nx
-        import matplotlib.pyplot as plt
-        nx.draw_networkx(cls._dag.graph, pos=nx.bipartite_layout(cls._dag.graph, set(cls._dag.graph[node])),
-                         node_shape='s', node_size=450, node_color=None,
-                         edge_color='y', arrows=True)
-        plt.show()
-        """
-
-        return out
-
-    @classmethod
-    def check(cls, plan):
-        # A list of checker rules
-        rule_map = {
-            Operator.SOURCE: Checker.check_read,
-            Operator.SCALARF: Checker.check_map,
-            Operator.GROUPBY: Checker.check_groupby,
-            Operator.AGGF: Checker.check_afunc,
-            Operator.JOIN: Checker.check_join,
-            Operator.FILTER: Checker.check_filter,
-        }
-        graph = Plan.graph()
-        node_ids = graph.postorder_nodes(plan)
-        for node_id in node_ids:
-            name = graph.node(node_id)['name']
-            try:
-                checker = rule_map[name]
-            except KeyError:
-                continue
-            else:
-                # Run the checker on the current node
-                checker(graph, node_id)
-
-    @classmethod
-    def rewrite(cls, plan):
-        graph = Plan.graph()
-        # new graph
-        graph2 = DirectedGraph()
-        node_id = graph.node(plan)
-        dfs_nodes = graph.preorder_nodes(plan)
-        """
-        # walk DFS
-        for node in dfs_nodes:
-            graph2.add_op_node()
-            children = graph.children(node_id)
-            graph2.add_node()
-        """
-
-        return plan
-
-    @classmethod
-    def optimize(cls, graph_obj, plan):
-        return plan
-
-    @classmethod
-    def execute(cls, plan):
-        graph = Plan.graph()
-        order_of_exec = graph.postorder_nodes(plan)
+    def run(self):
         func_map: dict = {
-            Function.READ_CSV: Executor.run_read_csv,
-            Function.GROUPBY: Executor.run_groupby,
-            Function.SUM: Executor.run_sum,
-            Function.COUNT: Executor.run_count,
-            Function.MERGE: Executor.run_merge,
+            Function.READ_CSV: self.run_read_csv,
+            Function.GROUPBY: self.run_groupby,
+            Function.SUM: self.run_sum,
+            Function.COUNT: self.run_count,
+            Function.MERGE: self.run_merge,
         }
+
+        order_of_exec = self.plan.postorder_nodes(self.root)
 
         for node_id in order_of_exec:
-            name = graph.node(node_id)['name']
-            func = graph.node(node_id)['func']
-            node_id = graph.node(node_id)['id']
+            func = self.graph.nodes[node_id]['func']
+            node_id = self.graph.nodes[node_id]['id']
 
-            if node_id in cls._cache_results:
-                # If the result is already computed and stored in the cache, return it.
-                result = cls._cache_results[node_id]
-            else:
-                args = graph.node(node_id)['args']
+            result = self.plan.result(node_id)
+            if result is None:
+                # This node has not yet processed. Process it.
+                args = self.graph.nodes[node_id]['args']
                 # Preserve the original plan
                 # Make a copy of the plan arguments
+                # TODO: Do we need to preserve the internal rewr plan/opt plan?
                 kwargs = copy.deepcopy(args)
 
                 try:
@@ -477,15 +559,71 @@ class Plan:
                     raise NotImplementedError("Function not yet supported.")
                 else:
                     result = func_call(node_id, **kwargs)
+                    result.node_id = node_id
+                    self.plan.cache(node_id, result)
 
             if result is None:
                 raise RuntimeError("Result of an intermediate operator is None.")
 
-        final_result = cls._cache_results[plan]
+        final_result = self.plan.result(self.root)
         return final_result
 
+
+class WorkSpace:
+    dag = DirectedGraph()
+
     @classmethod
-    def run(cls, plan):
+    def _cache(cls, node_id, result):
+        result.node_id = node_id
+        cls.dag.cache(node_id, result)
+
+    @classmethod
+    def explain(cls, plan, concise=True):
+        node_id = plan.node_id
+        out: str = ""
+        out += "Plan:" + '\n'
+        out += "=====" + '\n'
+        out += cls.dag.print(node_id, concise)
+        out += "== End ==" + '\n'
+
+        """
+        import networkx as nx
+        import matplotlib.pyplot as plt
+        nx.draw_networkx(cls.dag.graph, pos=nx.bipartite_layout(cls.dag.graph, set(cls.dag.graph[node])),
+                         node_shape='s', node_size=450, node_color=None,
+                         edge_color='y', arrows=True)
+        plt.show()
+        """
+
+        return out
+
+    @classmethod
+    def _check(cls, workspace, root, debug):
+        checker = Checker(workspace, root, debug)
+        validated_plan = checker.run()
+        return validated_plan
+
+    @classmethod
+    def _rewrite(cls, plan, debug):
+        rewrite = Rewrite(plan, debug)
+        logical_plan = rewrite.run()
+        return logical_plan
+
+    @classmethod
+    def _optimize(cls, plan, debug):
+        # TODO: Generate a physical plan from the logical plan
+        optimizer = Optimizer(plan, debug)
+        physical_plan = optimizer.run()
+        return physical_plan
+
+    @classmethod
+    def _execute(cls, plan, debug):
+        executor = Executor(plan, debug)
+        result = executor.run()
+        return result
+
+    @classmethod
+    def run(cls, node, debug=False):
         """
         pandas script
             |
@@ -516,53 +654,59 @@ class Plan:
         from .. import config
 
         config.mode = 'eager'
+        node_id = node.node_id
         # Perform semantic checking
         # This phase does not modify the input plan. It only flags the first error, if any.
-        cls.check(plan)
-        # Run the rule-based optimizer to rewrite the normalized plan into an optimal plan
-        optimal_plan = cls.rewrite(plan)
+        validated_plan = cls._check(cls.dag, node_id, debug)
+        # Run the rule-based optimizer to rewrite the validated plan into an optimal logical plan
+        logical_plan = cls._rewrite(validated_plan, debug)
         # Run the cost-based optimizer to pick the lowest cost physical plan
-        graph3 = DirectedGraph()
-        physical_plan = cls.optimize(graph3, optimal_plan)
+        physical_plan = cls._optimize(logical_plan, debug)
         # No "Build" phase yet.
         # We run the plan by processing each operator in the plan in post-order
-        result = cls.execute(physical_plan)
+        result = cls._execute(physical_plan, debug)
         config.mode = 'lazy'
 
+        # cache the result?
+        cls._cache(node_id, result)
         return result
 
 
 class LogicalPlanBuilder:
+    dag = WorkSpace.dag
+
+    @classmethod
+    def cross_reference(cls, node_id, pd_object, materialized=False):
+        pd_object.node_id = node_id
+        if materialized:
+            cls.dag.cache(node_id, pd_object)
+
     @classmethod
     def leaf_dataframe(cls, df, index, columns):
         stats = Statistics(len(index), len(columns))
         kwargs: dict = {'index': index, 'columns': columns}
-        node_id = Plan.graph().add_source_node(name=fn_op_map[Function.DATAFRAME], func=Function.DATAFRAME,
-                                               stats=stats, **kwargs)
-        df.node_id = node_id
-
-        Plan.cache(node_id, df)
+        node_id = cls.dag.add_source_node(name=fn_op_map[Function.DATAFRAME], func=Function.DATAFRAME,
+                                          stats=stats, **kwargs)
+        # Attach the materialized DataFrame object to the node
+        cls.cross_reference(node_id, df, materialized=True)
         return df
 
     @classmethod
     def leaf_series(cls, s, index):
         stats = Statistics(len(index))
         kwargs: dict = {'index': index}
-        node_id = Plan.graph().add_source_node(name=fn_op_map[Function.SERIES], func=Function.SERIES,
-                                               stats=stats, **kwargs)
-        s.node_id = node_id
-        Plan.cache(node_id, s)
+        node_id = cls.dag.add_source_node(name=fn_op_map[Function.SERIES], func=Function.SERIES,
+                                          stats=stats, **kwargs)
+        # Attach the materialized Series object to the node
+        cls.cross_reference(node_id, s, materialized=True)
         return s
 
     @classmethod
     def read_csv(cls, filepath, **kwargs):
-        stats = Statistics()
-        stats.ncolumns = (101, StatSource.ACTUAL)
         kwargs['filepath'] = filepath
-        node_id = Plan.graph().add_source_node(name=fn_op_map[Function.READ_CSV], func=Function.READ_CSV,
-                                               stats=stats, **kwargs)
+        node_id = cls.dag.add_source_node(name=fn_op_map[Function.READ_CSV], func=Function.READ_CSV, **kwargs)
         df = mpd.DataFrame()
-        df.node_id = node_id
+        cls.cross_reference(node_id, df)
         return df
 
     @classmethod
@@ -572,62 +716,29 @@ class LogicalPlanBuilder:
             squeeze: bool = no_default, observed=False, dropna=True
     ):
         # Build a logical operator to represent the groupby()
-        stats = Statistics()
-        stats.nrows = (math.nan, StatSource.UNKNOWN)
-        child_node = Plan.graph().node(input_dataframe.node_id)
-        try:
-            child_stats = child_node['stats']
-        except KeyError:
-            raise RuntimeError('Attribute "stats" is missing')
-        else:
-            if child_stats is None:
-                stats.ncolumns = None
-            else:
-                stats.ncolumns = (child_stats.ncolumns[0], StatSource.INFERRED)
         kwargs: dict = {'by': by, 'axis': axis, 'level': level, 'as_index': as_index, 'sort': sort,
                         'group_keys': group_keys, 'squeeze': squeeze, 'observed': observed, 'dropna': dropna}
-        node_id = Plan.graph().add_1op_node(name=fn_op_map[Function.GROUPBY], func=Function.GROUPBY,
-                                            stats=stats, child=input_dataframe.node_id, **kwargs)
+        node_id = cls.dag.add_1op_node(name=fn_op_map[Function.GROUPBY], func=Function.GROUPBY,
+                                       child=input_dataframe.node_id, **kwargs)
 
         from ..groupby import DataFrameGroupBy
 
-        result = DataFrameGroupBy(input_dataframe)
-        # Attach the logical operator (id) to the result
-        result.node_id = node_id
-        return result
+        df = DataFrameGroupBy(input_dataframe)
+        cls.cross_reference(node_id, df)
+        return df
 
     @classmethod
     def sum(cls, input_dataframe, axis=0, skipna=True, numeric_only=False, min_count=0, **kwargs):
         # Build a logical operator to represent the sum()
-        stats = Statistics()
-        stats.nrows = (1, StatSource.INFERRED)
-        child_node = Plan.graph().node(input_dataframe.node_id)
-        try:
-            child_stats = child_node['stats']
-        except KeyError:
-            raise RuntimeError('Attribute "stats" is missing')
-        else:
-            if child_stats is None:
-                stats.ncolumns = None
-            else:
-                if axis == 0:
-                    stats.ncolumns = (1, StatSource.INFERRED)
-                    stats.nrows = (child_stats.ncolumns[0], StatSource.INFERRED)
-                elif axis == 1:
-                    stats.ncolumns = (1, StatSource.INFERRED)
-                    stats.nrows = (child_stats.nrows[0], StatSource.INFERRED)
-
         kwargs['axis'] = axis
         kwargs['skipna'] = skipna
         kwargs['numeric_only'] = numeric_only
         kwargs['min_count'] = min_count
-        node_id = Plan.graph().add_1op_node(name=fn_op_map[Function.SUM], func=Function.SUM,
-                                            stats=stats, child=input_dataframe.node_id, **kwargs)
-
-        result = mpd.DataFrame()
-        # Attach the logical operator (id) to the result
-        result.node_id = node_id
-        return result
+        node_id = cls.dag.add_1op_node(name=fn_op_map[Function.SUM], func=Function.SUM,
+                                       child=input_dataframe.node_id, **kwargs)
+        df = mpd.DataFrame()
+        cls.cross_reference(node_id, df)
+        return df
 
     @classmethod
     def count(cls):
@@ -635,19 +746,6 @@ class LogicalPlanBuilder:
 
     @classmethod
     def groupby_reduce(cls, op_name, input_dataframe, drop, by, axis, by_dataframe, by_names, **kwargs):
-        stats = Statistics()
-        stats.nrows = (math.nan, StatSource.UNKNOWN)
-        child_node = Plan.graph().node(input_dataframe.node_id)
-        try:
-            child_stats = child_node['stats']
-        except KeyError:
-            raise RuntimeError('Attribute "stats" is missing')
-        else:
-            if child_stats is None:
-                stats.ncolumns = None
-            else:
-                stats.ncolumns = (child_stats.ncolumns[0], StatSource.INFERRED)
-
         if op_name == 'count':
             func = Function.COUNT
         elif op_name == 'sum':
@@ -655,24 +753,21 @@ class LogicalPlanBuilder:
         else:
             raise NotImplementedError("Aggregate function that is not yet supported.")
 
-        node_id = Plan.graph().add_1op_node(name=fn_op_map[func], func=func,
-                                            stats=stats, child=input_dataframe.node_id)
+        node_id = cls.dag.add_1op_node(name=fn_op_map[func], func=func, child=input_dataframe.node_id)
         if isinstance(input_dataframe, mpd.groupby.SeriesGroupBy):
-            result = mpd.Series()
+            df = mpd.Series()
         else:
-            result = mpd.DataFrame()
-        result.node_id = node_id
-        return result
+            df = mpd.DataFrame()
+        cls.cross_reference(node_id, df)
+        return df
 
     @classmethod
     def merge(cls, **kwargs):
         left = kwargs.pop('left')
         right = kwargs.pop('right')
         operands = [left.node_id, right.node_id]
-        node_id = Plan.graph().add_op_node(name=fn_op_map[Function.MERGE], func=Function.MERGE,
-                                           children=operands, **kwargs)
-        result = mpd.DataFrame()
-        result.node_id = node_id
-        return result
-
-
+        node_id = cls.dag.add_op_node(name=fn_op_map[Function.MERGE], func=Function.MERGE,
+                                      children=operands, **kwargs)
+        df = mpd.DataFrame()
+        cls.cross_reference(node_id, df)
+        return df

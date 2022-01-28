@@ -16,6 +16,9 @@ import networkx as nx
 
 
 class DirectedGraph:
+    """
+    This class holds the nodes of all the pandas objects in the session.
+    """
     def __init__(self):
         self.graph = nx.MultiDiGraph()
         self._node_id = 0
@@ -29,49 +32,55 @@ class DirectedGraph:
         # TODO: Need a lock to make the increment thread safe
         self._edge_id += 1
 
-    def _add_node(self, name, func, stats, **kwargs):
+    def add_node(self, name, func, stats, **kwargs):
         self._incr_node_id()
         self.graph.add_node(self._node_id, id=self._node_id, name=name, func=func, stats=stats, args=kwargs)
         return self._node_id
 
-    def _add_edge(self, src, dest):
+    def clone_node(self, src_node):
+        self._incr_node_id()
+        self.graph.add_node(self._node_id, id=self._node_id, name=src_node['name'], func=src_node['func'],
+                            stats=src_node['stats'], args=src_node['args'])
+        return self._node_id
+
+    def add_edge(self, src, dest):
         self._incr_edge_id()
         self.graph.add_edge(src, dest, id=self._edge_id, args={'from': src, 'to': dest})
 
     def add_source_node(self, name, func, stats=None, **kwargs):
-        return self._add_node(name, func, stats, **kwargs)
+        return self.add_node(name, func, stats, **kwargs)
 
     def add_1op_node(self, name, func, child, stats=None, **kwargs):
-        new_node = self._add_node(name, func, stats, **kwargs)
-        self._add_edge(new_node, child)
-        return new_node
+        new_node_id = self.add_node(name, func, stats, **kwargs)
+        self.add_edge(new_node_id, child)
+        return new_node_id
 
     def add_2op_node(self, name, func, left_child, right_child, stats=None, **kwargs):
-        new_node = self._add_node(name, func, stats, **kwargs)
-        self._add_edge(new_node, left_child)
-        self._add_edge(new_node, right_child)
-        return new_node
+        new_node_id = self.add_node(name, func, stats, **kwargs)
+        self.add_edge(new_node_id, left_child)
+        self.add_edge(new_node_id, right_child)
+        return new_node_id
 
     def add_op_node(self, name, func, children: list, stats=None, **kwargs):
-        new_node = self._add_node(name, func, stats, **kwargs)
-        for node in children:
-            self._add_edge(new_node, node)
-        return new_node
+        new_node_id = self.add_node(name, func, stats, **kwargs)
+        for node_id in children:
+            self.add_edge(new_node_id, node_id)
+        return new_node_id
 
-    def node(self, node_id):
-        return self.graph.nodes[node_id]
+    def edges(self, node_id):
+        return self.graph.edges(node_id)
 
     def number_of_nodes(self):
         self.graph.number_of_nodes
 
-    def postorder_nodes(self, node):
-        return list(nx.dfs_postorder_nodes(self.graph, node))
+    def postorder_nodes(self, node_id):
+        return list(nx.dfs_postorder_nodes(self.graph, node_id))
 
-    def preorder_nodes(self, node):
-        return list(nx.dfs_preorder_nodes(self.graph, node))
+    def preorder_nodes(self, node_id):
+        return list(nx.dfs_preorder_nodes(self.graph, node_id))
 
-    def children(self, node):
-        return nx.dfs_successors(self.graph, source=node, depth_limit=1)[node]
+    def children(self, node_id):
+        return nx.dfs_successors(self.graph, source=node_id, depth_limit=1)[node_id]
 
     def print(self, node_id, concise):
         return self._print_op(node_id, level=0, concise=concise)
@@ -113,3 +122,54 @@ class DirectedGraph:
 
         return out
 
+    def set_stats(self, node_id, stats):
+        self.graph.nodes[node_id]['stats'] = stats
+
+    def stats(self, node_id):
+        try:
+            stats = self.graph.nodes[node_id]['stats']
+        except KeyError:
+            raise Warning("Statistics of node {0} has not yet populated.".format(node_id))
+        else:
+            return stats
+
+    def cache(self, node_id, result):
+        self.graph.nodes[node_id]['result'] = result
+
+    def result(self, node_id):
+        try:
+            result = self.graph.nodes[node_id]['result']
+        except KeyError:
+            return None
+        else:
+            return result
+
+class ValidatedPlan(DirectedGraph):
+    """
+    This class is a view of a subgraph of the nodes reachable from the input root node
+    """
+    def __init__(self, workspace, root_id):
+        # Do NOT call super().__init__
+        # We want to reuse a subgraph from its parent
+        graph = workspace.graph
+        self.root = root_id
+        nodes = workspace.preorder_nodes(root_id)
+        self.graph = graph.subgraph(nodes)
+
+
+class LogicalPlan(DirectedGraph):
+    """
+    This class represents a logical plan in the rewrite phase
+    """
+    def __init__(self):
+        super().__init__()
+        self.root = None
+
+
+class PhysicalPlan(DirectedGraph):
+    """
+    This class represents a physical plan in the optimize phase
+    """
+    def __init__(self):
+        super().__init__()
+        self.root = None

@@ -12,17 +12,22 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-from .compiler.query_plan import Plan as plan
+from .compiler.query_plan import WorkSpace as ws
 
 
 def explain(node):
-    print(plan.explain(node.node_id))
+    print(ws.explain(node))
 
 
 def explain_detail(node):
-    print(plan.explain(node.node_id, concise=False))
+    print(ws.explain(node, concise=False))
 
 
 def run(node):
-    result = plan.run(node.node_id)
+    result = ws.run(node)
+    return result
+
+
+def debug(node):
+    result = ws.run(node, debug=True)
     return result
