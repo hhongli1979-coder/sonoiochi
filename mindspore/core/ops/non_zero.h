@@ -16,10 +16,12 @@
 
 #ifndef MINDSPORE_CORE_OPS_NON_ZERO_H_
 #define MINDSPORE_CORE_OPS_NON_ZERO_H_
+#include <map>
 #include <memory>
 #include "ops/primitive_c.h"
 #include "abstract/abstract_value.h"
 #include "utils/check_convert_utils.h"
+#include <vector>
 
 namespace mindspore {
 namespace ops {
@@ -29,11 +31,14 @@ constexpr auto kNameNonZero = "NonZero";
 class MS_CORE_API NonZero : public PrimitiveC {
  public:
   /// \brief Constructor.
-  NonZero() : PrimitiveC(kNameNonZero) {}
+  NonZero() : PrimitiveC(kNameNonZero) { InitIOName({"x"}, {"output"}); }
   /// \brief Destructor.
   ~NonZero() = default;
   MS_DECLARE_PARENT(NonZero, PrimitiveC);
 };
+AbstractBasePtr NonZeroInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                             const std::vector<AbstractBasePtr> &input_args);
+using PrimNonZeroPtr = std::shared_ptr<NonZero>;
 }  // namespace ops
 }  // namespace mindspore
 

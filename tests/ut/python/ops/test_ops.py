@@ -2796,6 +2796,10 @@ test_case_array_ops = [
         'desc_inputs': [Tensor(np.arange(20).reshape(4, 5), mstype.int8),
                         Tensor([[3], [5], [7], [8]], mstype.int8)],
         'skip': ['backward'],
+    ('NonZero', {
+        'block': P.NonZero(),
+        'desc_inputs': [Tensor([[1, 2]], mstype.float32)],
+        'skip': ['backward']}
     }),
     ('UpperBound', {
         'block': P.UpperBound(),
