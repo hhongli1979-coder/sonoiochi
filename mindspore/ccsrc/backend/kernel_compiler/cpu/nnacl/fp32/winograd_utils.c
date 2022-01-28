@@ -333,7 +333,7 @@ void InputTransform8x8Unit_block4_old(const float *src_data, float *dst_data, in
   }
 }
 
-void InputTransform8x8Unit_block4(const float *src_data, float *dst_data, int src_step, int dst_step) {
+void InputTransform8x8Unit_block4__(const float *src_data, float *dst_data, int src_step, int dst_step) {
   MS_FLOAT32X4 src[64];
   MS_FLOAT32X4 t[64];
   // MS_FLOAT32X4 m[64];
@@ -503,7 +503,7 @@ void InputTransform8x8Unit_block4(const float *src_data, float *dst_data, int sr
 
   l = 8;
   offset = l * 8;
-  MS_STQ_F32(dst_data , src[8]);
+  MS_STQ_F32(dst_data, src[8]);
   MS_STQ_F32(dst_data + 8 * dst_step, src[9]);
 
   MS_STQ_F32(dst_data + 16 * dst_step, src[10]);
@@ -514,6 +514,225 @@ void InputTransform8x8Unit_block4(const float *src_data, float *dst_data, int sr
   MS_STQ_F32(dst_data + 48 * dst_step, src[14]);
   MS_STQ_F32(dst_data + 56 * dst_step, src[15]);
 }
+
+void InputTransform8x8Unit_block4(const float *src_data, float *dst_data, int src_step, int dst_step) {
+  // static void _sourceUnrollTransformUnit8x8(const ElementType* src_data, ElementType* dstStart, size_t srcRowStep,
+  // size_t dstRowStep, size_t src_step, size_t dstStep) {
+#define MS_FMA_F32_(add_num, mul_num1, mul_num2) MS_ADDQ_F32(add_num, MS_MULQ_N_F32(mul_num1, mul_num2))
+  int srcUnit = 8;  // srcUnit
+  float tmp_buf[256];
+  int tmp_row_step = 4;
+  int tmp_step = 8 * 4;
+
+  MS_FLOAT32X4 buf0 = MS_LDQ_F32(src_data + 0 * src_step);
+  MS_FLOAT32X4 buf1 = MS_LDQ_F32(src_data + 1 * src_step);
+  MS_FLOAT32X4 buf2 = MS_LDQ_F32(src_data + 2 * src_step);
+  MS_FLOAT32X4 buf3 = MS_LDQ_F32(src_data + 3 * src_step);
+  MS_FLOAT32X4 buf4 = MS_LDQ_F32(src_data + 4 * src_step);
+  MS_FLOAT32X4 buf5 = MS_LDQ_F32(src_data + 5 * src_step);
+  MS_FLOAT32X4 buf6 = MS_LDQ_F32(src_data + 6 * src_step);
+  MS_FLOAT32X4 buf7 = MS_LDQ_F32(src_data + 7 * src_step);
+  // #pragma unroll(srcUnit - 1)
+  for (int i = 0; i < srcUnit - 1; ++i) {  // Nw iteration
+    src_data = src_data + 8 * src_step;
+    float *dstFloatPtr = tmp_buf + i * tmp_row_step;
+
+    MS_FLOAT32X4 mid0, mid1, mid2;
+    mid0 = MS_ADDQ_F32(MS_ADDQ_F32(buf6, MS_MULQ_N_F32(buf2, 36)), MS_MULQ_N_F32(buf4, -13));
+    // mid0     = VecType::fma(VecType::fma(buf6, buf2, VecType(36)), buf4, VecType(-13));
+    mid1 = MS_ADDQ_F32(MS_ADDQ_F32(buf4, MS_MULQ_N_F32(buf0, 36)), MS_MULQ_N_F32(buf2, -13));
+    // mid1     = VecType::fma(VecType::fma(buf4, buf0, VecType(36)), buf2, VecType(-13));
+    MS_FLOAT32X4 m0 = MS_SUBQ_F32(mid1, mid0);
+
+    mid2 = MS_ADDQ_F32(MS_ADDQ_F32(buf5, MS_MULQ_N_F32(buf1, 36)), MS_MULQ_N_F32(buf3, -13));
+    // mid2     = VecType::fma(VecType::fma(buf5, buf1, VecType(36)), buf3, VecType(-13));
+    MS_FLOAT32X4 m1 = MS_ADDQ_F32(mid0, mid2);
+    MS_FLOAT32X4 m2 = MS_SUBQ_F32(mid0, mid2);
+    // VecType m1 = mid0 + mid2;
+    // VecType m2 = mid0 - mid2;
+
+    mid1 = MS_ADDQ_F32(MS_ADDQ_F32(buf7, MS_MULQ_N_F32(buf3, 36)), MS_MULQ_N_F32(buf5, -13));
+    // mid1 = VecType::fma(VecType::fma(buf7, buf3, VecType(36)), buf5, VecType(-13));
+    MS_FLOAT32X4 m7 = MS_SUBQ_F32(mid1, mid2);
+
+    mid0 = MS_ADDQ_F32(MS_ADDQ_F32(buf6, MS_MULQ_N_F32(buf2, 9)), MS_MULQ_N_F32(buf4, -10));
+    mid1 = MS_ADDQ_F32(MS_FMA_F32_(buf5, buf1, 18), MS_FMA_F32_(buf5, buf3, -20));
+    mid1 = MS_FMA_F32_(MS_MULQ_N_F32(buf5, 3), buf1, 12);
+    MS_FLOAT32X4 m3 = MS_ADDQ_F32(mid0, mid1);
+    MS_FLOAT32X4 m4 = MS_SUBQ_F32(mid0, mid1);
+
+    // mid0 = VecType::fma(VecType::fma(buf6, buf2, VecType(9)), buf4, VecType(-10));
+    // mid1 = VecType::fma(buf5, buf1, VecType(18)) + VecType::fma(buf5, buf3, VecType(-20));
+    // mid2 = VecType::fma(buf5 * 3, buf1, VecType(12));
+    // VecType m3 = mid0 + mid1;
+    // VecType m4 = mid0 - mid1;
+
+    mid0 = MS_FMA_F32_(MS_FMA_F32_(buf6, buf2, 4), buf4, -5);
+    mid1 = MS_FMA_F32_(mid2, buf3, -15);
+    MS_FLOAT32X4 m5 = MS_ADDQ_F32(mid0, mid1);
+    MS_FLOAT32X4 m6 = MS_SUBQ_F32(mid0, mid1);
+
+    // mid0 = VecType::fma(VecType::fma(buf6, buf2, VecType(4)), buf4, VecType(-5));
+    // mid1 = VecType::fma(mid2, buf3, VecType(-15));
+    // VecType m5 = mid0 + mid1;
+    // VecType m6 = mid0 - mid1;
+
+    buf0 = MS_LDQ_F32(src_data + 0 * src_step);
+    MS_STQ_F32(dstFloatPtr + 0 * tmp_step, m0);
+    buf1 = MS_LDQ_F32(src_data + 1 * src_step);
+    MS_STQ_F32(dstFloatPtr + 1 * tmp_step, m1);
+    buf2 = MS_LDQ_F32(src_data + 2 * src_step);
+    MS_STQ_F32(dstFloatPtr + 2 * tmp_step, m2);
+    buf3 = MS_LDQ_F32(src_data + 3 * src_step);
+    MS_STQ_F32(dstFloatPtr + 3 * tmp_step, m3);
+    buf4 = MS_LDQ_F32(src_data + 4 * src_step);
+    MS_STQ_F32(dstFloatPtr + 4 * tmp_step, m4);
+    buf5 = MS_LDQ_F32(src_data + 5 * src_step);
+    MS_STQ_F32(dstFloatPtr + 5 * tmp_step, m5);
+    buf6 = MS_LDQ_F32(src_data + 6 * src_step);
+    MS_STQ_F32(dstFloatPtr + 6 * tmp_step, m6);
+    buf7 = MS_LDQ_F32(src_data + 7 * src_step);
+    MS_STQ_F32(dstFloatPtr + 7 * tmp_step, m7);
+  }
+
+  float *dstFloatPtr = tmp_buf + 7 * tmp_row_step;
+  MS_FLOAT32X4 mid0, mid1, mid2;
+  mid0 = MS_ADDQ_F32(MS_ADDQ_F32(buf6, MS_MULQ_N_F32(buf2, 36)), MS_MULQ_N_F32(buf4, -13));
+  mid1 = MS_ADDQ_F32(MS_ADDQ_F32(buf4, MS_MULQ_N_F32(buf0, 36)), MS_MULQ_N_F32(buf2, -13));
+  MS_FLOAT32X4 m0 = MS_SUBQ_F32(mid1, mid0);
+
+  mid2 = MS_ADDQ_F32(MS_ADDQ_F32(buf5, MS_MULQ_N_F32(buf1, 36)), MS_MULQ_N_F32(buf3, -13));
+  MS_FLOAT32X4 m1 = MS_ADDQ_F32(mid0, mid2);
+  MS_FLOAT32X4 m2 = MS_SUBQ_F32(mid0, mid2);
+
+  mid1 = MS_ADDQ_F32(MS_ADDQ_F32(buf7, MS_MULQ_N_F32(buf3, 36)), MS_MULQ_N_F32(buf5, -13));
+  MS_FLOAT32X4 m7 = MS_SUBQ_F32(mid1, mid2);
+
+  mid0 = MS_ADDQ_F32(MS_ADDQ_F32(buf6, MS_MULQ_N_F32(buf2, 9)), MS_MULQ_N_F32(buf4, -10));
+  mid1 = MS_ADDQ_F32(MS_FMA_F32_(buf5, buf1, 18), MS_FMA_F32_(buf5, buf3, -20));
+  mid1 = MS_FMA_F32_(MS_MULQ_N_F32(buf5, 3), buf1, 12);
+  MS_FLOAT32X4 m3 = MS_ADDQ_F32(mid0, mid1);
+  MS_FLOAT32X4 m4 = MS_SUBQ_F32(mid0, mid1);
+
+  mid0 = MS_FMA_F32_(MS_FMA_F32_(buf6, buf2, 4), buf4, -5);
+  mid1 = MS_FMA_F32_(mid2, buf3, -15);
+  MS_FLOAT32X4 m5 = MS_ADDQ_F32(mid0, mid1);
+  MS_FLOAT32X4 m6 = MS_SUBQ_F32(mid0, mid1);
+
+  MS_STQ_F32(dstFloatPtr + 0 * tmp_step, m0);
+  MS_STQ_F32(dstFloatPtr + 1 * tmp_step, m1);
+  MS_STQ_F32(dstFloatPtr + 2 * tmp_step, m2);
+  MS_STQ_F32(dstFloatPtr + 3 * tmp_step, m3);
+  MS_STQ_F32(dstFloatPtr + 4 * tmp_step, m4);
+  MS_STQ_F32(dstFloatPtr + 5 * tmp_step, m5);
+  MS_STQ_F32(dstFloatPtr + 6 * tmp_step, m6);
+  MS_STQ_F32(dstFloatPtr + 7 * tmp_step, m7);
+
+  buf0 = MS_LDQ_F32(src_data + 0 * 4);
+  buf1 = MS_LDQ_F32(src_data + 1 * 4);
+  buf2 = MS_LDQ_F32(src_data + 2 * 4);
+  buf3 = MS_LDQ_F32(src_data + 3 * 4);
+  buf4 = MS_LDQ_F32(src_data + 4 * 4);
+  buf5 = MS_LDQ_F32(src_data + 5 * 4);
+  buf6 = MS_LDQ_F32(src_data + 6 * 4);
+  buf7 = MS_LDQ_F32(src_data + 7 * 4);
+
+  src_step = 4;
+  tmp_step = dst_step * 8;
+  for (int i = 0; i < srcUnit - 1; ++i) {  // Nw iteration
+    src_data = src_data + 8 * src_step;
+    dstFloatPtr = dst_data + i * dst_step;
+
+    mid0 = MS_ADDQ_F32(MS_ADDQ_F32(buf6, MS_MULQ_N_F32(buf2, 36)), MS_MULQ_N_F32(buf4, -13));
+    // mid0     = VecType::fma(VecType::fma(buf6, buf2, VecType(36)), buf4, VecType(-13));
+    mid1 = MS_ADDQ_F32(MS_ADDQ_F32(buf4, MS_MULQ_N_F32(buf0, 36)), MS_MULQ_N_F32(buf2, -13));
+    // mid1     = VecType::fma(VecType::fma(buf4, buf0, VecType(36)), buf2, VecType(-13));
+    m0 = MS_SUBQ_F32(mid1, mid0);
+
+    mid2 = MS_ADDQ_F32(MS_ADDQ_F32(buf5, MS_MULQ_N_F32(buf1, 36)), MS_MULQ_N_F32(buf3, -13));
+    // mid2     = VecType::fma(VecType::fma(buf5, buf1, VecType(36)), buf3, VecType(-13));
+    m1 = MS_ADDQ_F32(mid0, mid2);
+    m2 = MS_SUBQ_F32(mid0, mid2);
+    // VecType m1 = mid0 + mid2;
+    // VecType m2 = mid0 - mid2;
+
+    mid1 = MS_ADDQ_F32(MS_ADDQ_F32(buf7, MS_MULQ_N_F32(buf3, 36)), MS_MULQ_N_F32(buf5, -13));
+    // mid1 = VecType::fma(VecType::fma(buf7, buf3, VecType(36)), buf5, VecType(-13));
+    m7 = MS_SUBQ_F32(mid1, mid2);
+
+    mid0 = MS_ADDQ_F32(MS_ADDQ_F32(buf6, MS_MULQ_N_F32(buf2, 9)), MS_MULQ_N_F32(buf4, -10));
+    mid1 = MS_ADDQ_F32(MS_FMA_F32_(buf5, buf1, 18), MS_FMA_F32_(buf5, buf3, -20));
+    mid1 = MS_FMA_F32_(MS_MULQ_N_F32(buf5, 3), buf1, 12);
+    m3 = MS_ADDQ_F32(mid0, mid1);
+    m4 = MS_SUBQ_F32(mid0, mid1);
+
+    // mid0 = VecType::fma(VecType::fma(buf6, buf2, VecType(9)), buf4, VecType(-10));
+    // mid1 = VecType::fma(buf5, buf1, VecType(18)) + VecType::fma(buf5, buf3, VecType(-20));
+    // mid2 = VecType::fma(buf5 * 3, buf1, VecType(12));
+    // VecType m3 = mid0 + mid1;
+    // VecType m4 = mid0 - mid1;
+
+    mid0 = MS_FMA_F32_(MS_FMA_F32_(buf6, buf2, 4), buf4, -5);
+    mid1 = MS_FMA_F32_(mid2, buf3, -15);
+    m5 = MS_ADDQ_F32(mid0, mid1);
+    m6 = MS_SUBQ_F32(mid0, mid1);
+
+    // mid0 = VecType::fma(VecType::fma(buf6, buf2, VecType(4)), buf4, VecType(-5));
+    // mid1 = VecType::fma(mid2, buf3, VecType(-15));
+    // VecType m5 = mid0 + mid1;
+    // VecType m6 = mid0 - mid1;
+
+    buf0 = MS_LDQ_F32(src_data + 0 * src_step);
+    MS_STQ_F32(dstFloatPtr + 0 * tmp_step, m0);
+    buf1 = MS_LDQ_F32(src_data + 1 * src_step);
+    MS_STQ_F32(dstFloatPtr + 1 * tmp_step, m1);
+    buf2 = MS_LDQ_F32(src_data + 2 * src_step);
+    MS_STQ_F32(dstFloatPtr + 2 * tmp_step, m2);
+    buf3 = MS_LDQ_F32(src_data + 3 * src_step);
+    MS_STQ_F32(dstFloatPtr + 3 * tmp_step, m3);
+    buf4 = MS_LDQ_F32(src_data + 4 * src_step);
+    MS_STQ_F32(dstFloatPtr + 4 * tmp_step, m4);
+    buf5 = MS_LDQ_F32(src_data + 5 * src_step);
+    MS_STQ_F32(dstFloatPtr + 5 * tmp_step, m5);
+    buf6 = MS_LDQ_F32(src_data + 6 * src_step);
+    MS_STQ_F32(dstFloatPtr + 6 * tmp_step, m6);
+    buf7 = MS_LDQ_F32(src_data + 7 * src_step);
+    MS_STQ_F32(dstFloatPtr + 7 * tmp_step, m7);
+  }
+
+  dstFloatPtr = dst_data + 7 * dst_step;
+  mid0 = MS_ADDQ_F32(MS_ADDQ_F32(buf6, MS_MULQ_N_F32(buf2, 36)), MS_MULQ_N_F32(buf4, -13));
+  mid1 = MS_ADDQ_F32(MS_ADDQ_F32(buf4, MS_MULQ_N_F32(buf0, 36)), MS_MULQ_N_F32(buf2, -13));
+  m0 = MS_SUBQ_F32(mid1, mid0);
+
+  mid2 = MS_ADDQ_F32(MS_ADDQ_F32(buf5, MS_MULQ_N_F32(buf1, 36)), MS_MULQ_N_F32(buf3, -13));
+  m1 = MS_ADDQ_F32(mid0, mid2);
+  m2 = MS_SUBQ_F32(mid0, mid2);
+
+  mid1 = MS_ADDQ_F32(MS_ADDQ_F32(buf7, MS_MULQ_N_F32(buf3, 36)), MS_MULQ_N_F32(buf5, -13));
+  m7 = MS_SUBQ_F32(mid1, mid2);
+
+  mid0 = MS_ADDQ_F32(MS_ADDQ_F32(buf6, MS_MULQ_N_F32(buf2, 9)), MS_MULQ_N_F32(buf4, -10));
+  mid1 = MS_ADDQ_F32(MS_FMA_F32_(buf5, buf1, 18), MS_FMA_F32_(buf5, buf3, -20));
+  mid1 = MS_FMA_F32_(MS_MULQ_N_F32(buf5, 3), buf1, 12);
+  m3 = MS_ADDQ_F32(mid0, mid1);
+  m4 = MS_SUBQ_F32(mid0, mid1);
+
+  mid0 = MS_FMA_F32_(MS_FMA_F32_(buf6, buf2, 4), buf4, -5);
+  mid1 = MS_FMA_F32_(mid2, buf3, -15);
+  m5 = MS_ADDQ_F32(mid0, mid1);
+  m6 = MS_SUBQ_F32(mid0, mid1);
+
+  MS_STQ_F32(dstFloatPtr + 0 * tmp_step, m0);
+  MS_STQ_F32(dstFloatPtr + 1 * tmp_step, m1);
+  MS_STQ_F32(dstFloatPtr + 2 * tmp_step, m2);
+  MS_STQ_F32(dstFloatPtr + 3 * tmp_step, m3);
+  MS_STQ_F32(dstFloatPtr + 4 * tmp_step, m4);
+  MS_STQ_F32(dstFloatPtr + 5 * tmp_step, m5);
+  MS_STQ_F32(dstFloatPtr + 6 * tmp_step, m6);
+  MS_STQ_F32(dstFloatPtr + 7 * tmp_step, m7);
+}
+
 #endif
 
 void InputTransform8x8Unit(const float *src_data, float *dst_data, int src_step, int dst_step, int real_c) {
