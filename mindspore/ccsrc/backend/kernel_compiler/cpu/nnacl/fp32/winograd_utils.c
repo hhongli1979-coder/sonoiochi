@@ -735,7 +735,7 @@ void InputTransform8x8Unit_block4(const float *src_data, float *dst_data, int sr
 
 #endif
 
-void InputTransform8x8Unit(const float *src_data, float *dst_data, int src_step, int dst_step, int real_c) {
+void InputTransform8x8Unit_(const float *src_data, float *dst_data, int src_step, int dst_step, int real_c) {
 #if defined(ENABLE_ARM) || defined(ENABLE_SSE)
   if (real_c == 4) {
     InputTransform8x8Unit_block4(src_data, dst_data, src_step, dst_step);
@@ -781,6 +781,104 @@ void InputTransform8x8Unit(const float *src_data, float *dst_data, int src_step,
         m[40 + l] = tmp1 + tmp2 - 1.875f * t[3 + offset] + t[6 + offset];
         m[48 + l] = tmp2 - tmp1 + 1.875f * t[3 + offset] + t[6 + offset];
         m[56 + l] = -0.5625f * t[1 + offset] + 3.0625f * t[3 + offset] - 3.5f * t[5 + offset] + t[7 + offset];
+      }
+      for (int k = 0; k < 64; ++k) {
+        dst_data[i + k * dst_step] = m[k];
+      }
+    }
+#if defined(ENABLE_ARM) || defined(ENABLE_SSE)
+  }
+#endif
+}
+
+void InputTransform8x8Unit(const float *src_data, float *dst_data, int src_step, int dst_step, int real_c) {
+#if defined(ENABLE_ARM) || defined(ENABLE_SSE)
+  if (real_c == 4) {
+    InputTransform8x8Unit_block4(src_data, dst_data, src_step, dst_step);
+  } else {
+#endif
+
+#define MS_FMA1_F32_(add_num, mul_num1, mul_num2) (add_num + mul_num1 * mul_num2)
+#define MS_SUB1_F32(mul_num1, mul_num2) (mul_num1- mul_num2)
+#define MS_ADD1_F32(mul_num1, mul_num2) (mul_num1+ mul_num2)
+#define MS_MUL1_F32(mul_num1, mul_num2) (mul_num1* mul_num2)
+
+
+
+      float src[64];
+    float t[64];
+    float m[64];
+    for (int i = 0; i < real_c; ++i) {
+      for (int j = 0; j < 64; ++j) {
+        src[j] = src_data[i + j * src_step];
+      }
+      for (int l = 0; l < 8; ++l) {
+        int offset = l * 8;
+        float buf0 = src[0 + offset];
+        float buf1 = src[1 + offset];
+        float buf2 = src[2 + offset];
+        float buf3 = src[3 + offset];
+        float buf4 = src[4 + offset];
+        float buf5 = src[5 + offset];
+        float buf6 = src[6 + offset];
+        float buf7 = src[7 + offset];
+
+        MS_FLOAT32X1 mid0, mid1, mid2;
+        mid0 = MS_FMA1_F32_(MS_FMA1_F32_(buf6, buf2, 36), buf4, -13);
+        mid1 = MS_FMA1_F32_(MS_FMA1_F32_(buf4, buf0, 36), buf2, -13);
+        t[l] = MS_SUB1_F32(mid1, mid0);
+
+        mid2 = MS_FMA1_F32_(MS_FMA1_F32_(buf5, buf1, 36), buf3, -13);
+        t[8 + l] = MS_ADD1_F32(mid0, mid2);
+        t[16 + l] = MS_SUB1_F32(mid0, mid2);
+
+        mid1 = MS_FMA1_F32_(MS_FMA1_F32_(buf7, buf3, 36), buf5, -13);
+        t[56 + l] = MS_SUB1_F32(mid1, mid2);
+
+        mid0 = MS_FMA1_F32_(MS_FMA1_F32_(buf6, buf2, 9), buf4, -10);
+        mid1 = MS_ADD1_F32(MS_FMA1_F32_(buf5, buf1, 18), MS_FMA1_F32_(buf5, buf3, -20));
+        mid1 = MS_FMA1_F32_(MS_MUL1_F32(buf5, 3), buf1, 12);
+        t[24 + l] = MS_ADD1_F32(mid0, mid1);
+        t[32 + l] = MS_SUB1_F32(mid0, mid1);
+
+        mid0 = MS_FMA1_F32_(MS_FMA1_F32_(buf6, buf2, 4), buf4, -5);
+        mid1 = MS_FMA1_F32_(mid2, buf3, -15);
+        t[40 + l] = MS_ADD1_F32(mid0, mid1);
+        t[48 + l] = MS_SUB1_F32(mid0, mid1);
+      }
+      for (int l = 0; l < 8; ++l) {
+        int offset = l * 8;
+        float buf0 = t[0 + offset];
+        float buf1 = t[1 + offset];
+        float buf2 = t[2 + offset];
+        float buf3 = t[3 + offset];
+        float buf4 = t[4 + offset];
+        float buf5 = t[5 + offset];
+        float buf6 = t[6 + offset];
+        float buf7 = t[7 + offset];
+
+        MS_FLOAT32X1 mid0, mid1, mid2;
+        mid0 = MS_FMA1_F32_(MS_FMA1_F32_(buf6, buf2, 36), buf4, -13);
+        mid1 = MS_FMA1_F32_(MS_FMA1_F32_(buf4, buf0, 36), buf2, -13);
+        m[l] = MS_SUB1_F32(mid1, mid0);
+
+        mid2 = MS_FMA1_F32_(MS_FMA1_F32_(buf5, buf1, 36), buf3, -13);
+        m[8 + l] = MS_ADD1_F32(mid0, mid2);
+        m[16 + l] = MS_SUB1_F32(mid0, mid2);
+
+        mid1 = MS_FMA1_F32_(MS_FMA1_F32_(buf7, buf3, 36), buf5, -13);
+        m[56 + l] = MS_SUB1_F32(mid1, mid2);
+
+        mid0 = MS_FMA1_F32_(MS_FMA1_F32_(buf6, buf2, 9), buf4, -10);
+        mid1 = MS_ADD1_F32(MS_FMA1_F32_(buf5, buf1, 18), MS_FMA1_F32_(buf5, buf3, -20));
+        mid1 = MS_FMA1_F32_(MS_MUL1_F32(buf5, 3), buf1, 12);
+        m[24 + l] = MS_ADD1_F32(mid0, mid1);
+        m[32 + l] = MS_SUB1_F32(mid0, mid1);
+
+        mid0 = MS_FMA1_F32_(MS_FMA1_F32_(buf6, buf2, 4), buf4, -5);
+        mid1 = MS_FMA1_F32_(mid2, buf3, -15);
+        m[40 + l] = MS_ADD1_F32(mid0, mid1);
+        m[48 + l] = MS_SUB1_F32(mid0, mid1);
       }
       for (int k = 0; k < 64; ++k) {
         dst_data[i + k * dst_step] = m[k];
