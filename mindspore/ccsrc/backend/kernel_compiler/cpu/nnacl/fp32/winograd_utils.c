@@ -348,7 +348,6 @@ void InputTransform8x8Unit_block4__(const float *src_data, float *dst_data, int 
 
   for (int l = 0; l < 7; ++l) {
     src_data = src_data + 8 * src_step;
-    int offset = l * 8;
     int src_offset1 = 8;
     int src_offset2 = 0;
     if (l % 2 == 0) {
