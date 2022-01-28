@@ -312,8 +312,8 @@ int Tensor::MallocData(const AllocatorPtr allocator) {
   }
   auto data_size = this->Size();
 
-  if (data_size > GetMaxMallocSize()) {
-    MS_LOG(ERROR) << "Malloc size is too big while coping data, " << data_size << " bytes";
+  if (data_size > GetMaxMallocSize() || data_size <= 0) {
+    MS_LOG(ERROR) << "Malloc size is too big or invalid while coping data, " << data_size << " bytes";
     return RET_ERROR;
   }
   if (allocator_ == nullptr) {
