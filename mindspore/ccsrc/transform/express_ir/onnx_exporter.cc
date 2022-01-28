@@ -227,10 +227,8 @@ OPERATOR_ONNX_CONVERT_DEFINE(
 OPERATOR_ONNX_CONVERT_DEFINE(BiasAdd, Add, OpNameInfo())
 OPERATOR_ONNX_CONVERT_DEFINE(MatMul, Gemm,
                              OpNameInfo()
-                               .Attr("transpose_a", "transA", onnx::AttributeProto_AttributeType_INT,
-                                     SetAttrValueToProto<BoolImm>)
-                               .Attr("transpose_b", "transB", onnx::AttributeProto_AttributeType_INT,
-                                     SetAttrValueToProto<BoolImm>))
+                               .Attr("transpose_a", "transA", onnx::AttributeProto::INT, SetAttrValueToProto<BoolImm>)
+                               .Attr("transpose_b", "transB", onnx::AttributeProto::INT, SetAttrValueToProto<BoolImm>))
 
 OPERATOR_ONNX_CONVERT_DEFINE(BatchNorm, BatchNormalization,
                              OpNameInfo().Attr("epsilon", "epsilon", onnx::AttributeProto_AttributeType_FLOAT,
