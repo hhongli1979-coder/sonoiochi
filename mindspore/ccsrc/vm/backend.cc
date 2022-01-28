@@ -1248,7 +1248,7 @@ void MindRTBackend::RunSingleOpGraph(const KernelGraphPtr &graph,
   }
 }
 
-void MindRTBackend::CompileSingleOpGraphs(const std::vector<std::shared_ptr<runtime::OpTask>> &build_tasks) {
+void MindRTBackend::CompileSingleOpGraphs(const std::vector<std::shared_ptr<runtime::OpBuildTask>> &build_tasks) {
   if (build_tasks.empty()) {
     return;
   }
@@ -1279,6 +1279,21 @@ void MindRTBackend::CompileSingleOpGraphs(const std::vector<std::shared_ptr<runt
   }
 }
 
+void MindRTBackend::OpRunCallback(const std::shared_ptr<runtime::OpLazyBuilderContext> &context) {
+  MS_LOG(DEBUG) << "OpRunCallback start";
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto infer_flag = ms_context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER);
+  ms_context->set_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER, context->is_pynative_infer());
+  RunSingleOpGraph(context->graph(), context->output_nodes(), context->op_run_info(), context->graph_compiler_info(),
+                   context->device_context());
+  ClearGraphDeviceAddress(context->graph(), context->device_context(), context->op_run_info().is_gradient_out);
+  UpdateInputDeviceAddress(context->graph());
+  // Reset PyNative infer flag.
+  ms_context->set_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER, infer_flag);
+  MS_LOG(DEBUG) << "OpRunCallback end";
+}
+
 void MindRTBackend::LazyExecuteTaskCallback() {
   auto &op_lazy_builder = runtime::OpLazyBuilder::GetInstance();
   if (op_lazy_builder.QueueEmpty()) {
@@ -1294,20 +1309,22 @@ void MindRTBackend::LazyExecuteTaskCallback() {
     CompileSingleOpGraphs(op_lazy_builder.GetOpBuildTasks());
     op_lazy_builder.ClearOpBuildTasks();
 
-    // Run op one by one
-    auto &op_run_tasks = op_lazy_builder.GetOpRunTasks();
-    while (!op_run_tasks.empty()) {
-      auto &op_run_task = op_run_tasks.front();
-      const auto &context = op_run_task->context();
-      ms_context->set_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER, context->is_pynative_infer());
-      RunSingleOpGraph(context->graph(), context->output_nodes(), context->op_run_info(),
-                       context->graph_compiler_info(), context->device_context());
-      ClearGraphDeviceAddress(context->graph(), context->device_context(), context->op_run_info().is_gradient_out);
-
-      UpdateInputDeviceAddress(context->graph());
-
-      op_lazy_builder.PopOpRunTask();
-    }
+    // Run op task in another thread
+    //    // Run op one by one
+    //    auto &op_run_tasks = op_lazy_builder.GetOpRunTasks();
+    //    while (!op_run_tasks.empty()) {
+    //      auto &op_run_task = op_run_tasks.front();
+    //      const auto &context = op_run_task->context();
+    //      ms_context->set_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER, context->is_pynative_infer());
+    //      RunSingleOpGraph(context->graph(), context->output_nodes(), context->op_run_info(),
+    //                       context->graph_compiler_info(), context->device_context());
+    //      ClearGraphDeviceAddress(context->graph(), context->device_context(),
+    //      context->op_run_info().is_gradient_out);
+    //
+    //      UpdateInputDeviceAddress(context->graph());
+    //
+    //      op_lazy_builder.PopOpRunTask();
+    //    }
 
     ms_context->set_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER, infer_flag);
     MS_LOG(DEBUG) << "End";
@@ -1367,6 +1384,65 @@ void MindRTBackend::RunOpInternal(bool single_op_cache_hit, GraphCompilerInfo *g
       EraseSingleOpCache(graph_compiler_info->name_, graph);
     }
   } else {
+    //    UpdateOutput(output_nodes, outputs);
+    //    auto ms_context = MsContext::GetInstance();
+    //    MS_EXCEPTION_IF_NULL(ms_context);
+    //    auto infer_flag = ms_context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER);
+    //    auto run_op_context =
+    //      std::make_shared<runtime::OpLazyBuilderContext>(graph_compiler_info, graph, output_nodes, *op_run_info,
+    //                                                      graph_compiler_info->device_contexts_.front(), infer_flag);
+    //    if (!single_op_cache_hit) {
+    //      op_lazy_builder.PushOpBuildTask(std::make_shared<runtime::OpBuildTask>(run_op_context));
+    //    }
+    //
+    //    op_lazy_builder.PushOpRunTask(std::make_shared<runtime::OpRunTask>(run_op_context,
+    //                                                                       [this](const
+    //                                                                       std::shared_ptr<runtime::OpLazyBuilderContext>
+    //                                                                       &ctx){ OpRunCallback(ctx); }));
+    //    op_lazy_builder.Register([this]() { LazyExecuteTaskCallback(); });
+    //    if (op_lazy_builder.QueueFull()) {
+    //      op_lazy_builder.ExecuteRemainingTasks();
+    //    }
+  }
+}
+
+void MindRTBackend::RunOpInternalAsync(bool single_op_cache_hit, GraphCompilerInfo *graph_compiler_info,
+                                       OpRunInfo *op_run_info, VectorRef *outputs) {
+  MS_EXCEPTION_IF_NULL(op_run_info);
+  MS_EXCEPTION_IF_NULL(graph_compiler_info);
+  // Fetch outputs.
+  const auto &graph = graph_compiler_info->graphs_.front();
+  MS_EXCEPTION_IF_NULL(graph);
+  MS_EXCEPTION_IF_NULL(graph_compiler_);
+  const auto &output_nodes = graph_compiler_->GetGraphOutputNodes(graph->graph_id());
+  MS_EXCEPTION_IF_NULL(outputs);
+
+  auto device_context = graph_compiler_info->device_contexts_.front();
+  auto &op_lazy_builder = runtime::OpLazyBuilder::GetInstance();
+
+  bool lazy_exec_disabled = graph_compiler_info->need_erase_ || !op_run_info->lazy_build ||
+                            OpInBlackList(*op_run_info) || GetExecutionMode() == kGraphMode ||
+                            EnablePyNativeSyncRunning();
+  if (lazy_exec_disabled) {
+    MS_LOG(DEBUG) << "lazy exec disabled";
+    if (!op_lazy_builder.QueueEmpty()) {
+      op_lazy_builder.ExecuteRemainingTasks();
+    }
+    if (!single_op_cache_hit) {
+      CompileSingleOpGraph(graph, device_context, graph_compiler_info);
+    }
+    RunSingleOpGraph(graph, output_nodes, *op_run_info, graph_compiler_info, device_context);
+    UpdateOutput(output_nodes, outputs);
+    ClearGraphDeviceAddress(graph, device_context, op_run_info->is_gradient_out);
+    UpdateInputDeviceAddress(graph);
+    if (op_run_info->is_dynamic_shape) {
+      UpdateOutputAbstract(graph, op_run_info);
+    }
+    if (graph_compiler_info->need_erase_) {
+      EraseSingleOpCache(graph_compiler_info->name_, graph);
+    }
+  } else {
+    MS_LOG(DEBUG) << "lazy exec enabled";
     UpdateOutput(output_nodes, outputs);
     auto ms_context = MsContext::GetInstance();
     MS_EXCEPTION_IF_NULL(ms_context);
@@ -1374,11 +1450,16 @@ void MindRTBackend::RunOpInternal(bool single_op_cache_hit, GraphCompilerInfo *g
     auto run_op_context =
       std::make_shared<runtime::OpLazyBuilderContext>(graph_compiler_info, graph, output_nodes, *op_run_info,
                                                       graph_compiler_info->device_contexts_.front(), infer_flag);
+    std::promise<bool> promise;
+    auto future = promise.get_future();
     if (!single_op_cache_hit) {
-      op_lazy_builder.PushOpBuildTask(std::make_shared<runtime::OpBuildTask>(run_op_context));
+      op_lazy_builder.PushOpBuildTask(std::make_shared<runtime::OpBuildTask>(run_op_context, std::move(promise)));
+    } else {
+      promise.set_value(true);
     }
-    op_lazy_builder.PushOpRunTask(std::make_shared<runtime::OpRunTask>(run_op_context));
-    // Callbacks need to be re-registered in heterogeneous scenarios.
+    op_lazy_builder.PushOpRunTask(std::make_shared<runtime::OpRunTask>(
+      run_op_context, [this](const std::shared_ptr<runtime::OpLazyBuilderContext> &ctx) { OpRunCallback(ctx); },
+      std::move(future)));
     op_lazy_builder.Register([this]() { LazyExecuteTaskCallback(); });
     if (op_lazy_builder.QueueFull()) {
       op_lazy_builder.ExecuteRemainingTasks();
@@ -1421,7 +1502,7 @@ void MindRTBackend::RunOp(OpRunInfo *op_run_info, VectorRef *outputs) {
     }
   }
 
-  RunOpInternal(single_op_cache_hit, graph_compiler_info_ptr, op_run_info, outputs);
+  RunOpInternalAsync(single_op_cache_hit, graph_compiler_info_ptr, op_run_info, outputs);
 }
 
 void MindRTBackend::CompileSingleOpGraph(const KernelGraphPtr &graph, const DeviceContext *device_context,
