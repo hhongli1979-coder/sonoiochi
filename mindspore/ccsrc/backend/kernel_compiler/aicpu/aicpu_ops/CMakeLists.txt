@@ -24,6 +24,10 @@ if(${CMAKE_HOST_SYSTEM_PROCESSOR} MATCHES "aarch64" AND EXISTS ${CMAKE_C_COMPILE
         ${CMAKE_CURRENT_SOURCE_DIR}/aicpu_sharder/aicpu_pulse.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/aicpu_sharder/aicpu_sharder.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/random_choice_with_mask_kernels.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/environ/environ_create.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/environ/environ_set.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/environ/environ_get.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/environ/environ_destroy_all.cc
     )
 
     add_library(aicpu_kernels SHARED
