@@ -16,6 +16,7 @@
 
 #include "src/runtime/kernel/cpu/int8/convolution_int8_creator.h"
 #include "src/runtime/kernel/cpu/int8/convolution_int8.h"
+#include "src/runtime/kernel/cpu/int8/convolution_int8_bolt.h"
 #include "src/runtime/kernel/cpu/int8/convolution_1x1_int8.h"
 #include "src/runtime/kernel/cpu/int8/convolution_3x3_int8.h"
 #include "src/runtime/kernel/cpu/int8/convolution_depthwise_int8.h"
@@ -78,6 +79,11 @@ kernel::LiteKernel *CpuConvInt8KernelSelect(const std::vector<lite::Tensor *> &i
                                             const InnerContext *ctx) {
   auto conv_param = reinterpret_cast<ConvParameter *>(op_parameter);
   kernel::LiteKernel *kernel = nullptr;
+#if defined(ENABLE_BOLT) && defined(ENABLE_ARM64) && (defined(_ANDROID_) || defined(ANDROID))
+  if (mindspore::lite::IsSupportSDot() && (conv_param->input_channel_ % BOLT_CONV_INC_TILE == 0)) {
+    return new (std::nothrow) ConvolutionInt8BoltCPUKernel(op_parameter, inputs, outputs, ctx);
+  }
+#endif
   if (conv_param->kernel_h_ == kWinogradConvHW && conv_param->kernel_w_ == kWinogradConvHW &&
       conv_param->stride_h_ == 1 && conv_param->stride_w_ == 1 && conv_param->dilation_h_ == 1 &&
       conv_param->dilation_w_ == 1) {
