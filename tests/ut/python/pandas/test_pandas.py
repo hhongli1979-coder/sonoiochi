@@ -186,6 +186,68 @@ def test_min():
 
     TESTUTIL.compare(test_min_fn, TESTUTIL.create_df_gaussian)
 
+def test_align():
+    """
+    Test align(df1, df2, combine_func)
+    """
+    def create_align_test(module):
+        np.random.seed(100)
+        x = np.random.randint(100, size=(500,100))
+        y = np.random.randint(100, size=(500,50))
+        df1 = module.DataFrame(x, columns=np.random.shuffle(list(range(x.shape[1]))))
+        df2 = module.DataFrame(y, columns=np.random.shuffle(list(range(y.shape[1]))))
+        return (df1, df2)
+    
+    def test_align_fn(dfs):
+        df1 = dfs[0]
+        df2 = dfs[1]
+        df1, df2 = df1.align(df2)
+        return (df1, df2)
+
+    default_compare_fn = TESTUTIL.default_compare_fn
+    TESTUTIL.default_compare_fn = TESTUTIL.run_compare_multiple_df
+    TESTUTIL.compare(test_align_fn, create_align_test)
+    TESTUTIL.default_compare_fn = default_compare_fn
+
+def test_combine():
+    """
+    Test combine(df1, df2, combine_func)
+    """
+    def create_combine_test_df1_more_cols(module):
+        np.random.seed(100)
+        x = np.random.randint(100, size=(500,100))
+        y = np.random.randint(100, size=(500,50))
+        df1 = module.DataFrame(x, columns=np.random.shuffle(list(range(x.shape[1]))))
+        df2 = module.DataFrame(y, columns=np.random.shuffle(list(range(y.shape[1]))))
+        return (df1, df2)
+
+    def create_combine_test_df2_more_cols(module):
+        np.random.seed(100)
+        x = np.random.randint(100, size=(500,50))
+        y = np.random.randint(100, size=(500,100))
+        df1 = module.DataFrame(x, columns=np.random.shuffle(list(range(x.shape[1]))))
+        df2 = module.DataFrame(y, columns=np.random.shuffle(list(range(y.shape[1]))))
+        return (df1, df2)
+
+    def create_combine_test_equal_cols(module):
+        np.random.seed(100)
+        x = np.random.randint(100, size=(500,75))
+        y = np.random.randint(100, size=(500,75))
+        df1 = module.DataFrame(x, columns=np.random.shuffle(list(range(x.shape[1]))))
+        df2 = module.DataFrame(y, columns=np.random.shuffle(list(range(y.shape[1]))))
+        return (df1, df2)
+    
+    def test_combine_fn(dfs):
+        df1 = dfs[0]
+        df2 = dfs[1]
+        take_smaller = lambda s1, s2: s1 if s1.sum() < s2.sum() else s2
+        df = df1.combine(df2, take_smaller)
+        return df
+
+    TESTUTIL.compare(test_combine_fn, create_combine_test_df1_more_cols)
+    TESTUTIL.compare(test_combine_fn, create_combine_test_df2_more_cols)
+    TESTUTIL.compare(test_combine_fn, create_combine_test_equal_cols)
+
 def test_cumsum():
     """
     Test cumsum
@@ -634,6 +696,7 @@ if __name__ == "__main__":
     parser.add_argument("--materialize", default=False, type=bool)
 
     args = parser.parse_args()
+
     if args.use_csv:
         print("when runing manual read from csv by default.  in pytest this is false")
         TESTUTIL.set_use_csv()
@@ -682,3 +745,5 @@ if __name__ == "__main__":
     test_transpose()
     test_astype()
     test_setitem()
+    test_align()
+    test_combine()

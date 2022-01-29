@@ -159,6 +159,32 @@ class DataFrame(PlanOpMixin):
     def to_pandas(self):
         return self.backend_frame.to_pandas()
 
+    def align(self,
+              other,
+              join='outer',
+              axis=None,
+              level=None,
+              copy=True,
+              fill_value=None,
+              method=None,
+              limit=None,
+              fill_axis=0,
+              broadcast_axis=None,
+    ):
+        output_dataframe = self._qc.default_to_pandas(df=self,
+                                                      df_method="align",
+                                                      other=other,
+                                                      join=join,
+                                                      axis=None,
+                                                      level=None,
+                                                      copy=True,
+                                                      fill_value=None,
+                                                      method=None,
+                                                      limit=None,
+                                                      fill_axis=0,
+                                                      broadcast_axis=None)
+        return output_dataframe
+
     def all(self, axis=0, bool_only=None, skipna=True, level=None, **kwargs):
         result = self._qc.all(self, axis=axis, bool_only=bool_only, skipna=skipna, level=level, **kwargs)
         return result
@@ -448,6 +474,26 @@ class DataFrame(PlanOpMixin):
         indices = duplicates.values.nonzero()[0]
         masked_dataframe = self._qc.drop(self, index=self.index[indices])
         return masked_dataframe
+
+    def combine(self, other, func, fill_value=None, overwrite=True):
+        '''
+        Align the two dataframes' columns first
+
+        Then combine columnwise using func to merge columns
+        '''
+        if fill_value is not None or not overwrite:
+            raise NotImplementedError("mindspore.DataFrame.combine() does not support optional args yet")
+
+        df1, df2 = self.align(other=other)
+        df_shapes = (df1.shape, df2.shape)
+
+        output_dataframe = self._qc.combine(df1,
+                                            df2,
+                                            df_shapes,
+                                            func,
+                                            fill_value=fill_value,
+                                            overwrite=overwrite)
+        return output_dataframe
 
     def cumsum(self, axis=None, skipna=True, *args, **kwargs):
         axis = self._get_axis_number(axis)

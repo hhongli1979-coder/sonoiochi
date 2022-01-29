@@ -236,6 +236,43 @@ class Min:
                                     **self.kwargs)
 
 
+class Combine:
+    def __init__(self, func, fill_value=None, overwrite=True, **kwargs):
+        self.func = func
+        self.fill_value = fill_value
+        self.overwrite = overwrite
+        self.kwargs = kwargs
+
+    def __call__(self, df, other):
+        '''
+        Custom Combine call based on Pandas API's Combine
+
+        Removes redundant calls such as align and union from the Pandas version
+        '''
+
+        #df is a populated DataFrame while other may be empty
+        if other.empty:
+            return df.copy()
+
+        #Due to earlier align and repartitioning, df will contain itself and other's columns
+        new_columns = df.columns
+        do_fill = self.fill_value is not None
+        
+        result = {}
+        for col in new_columns:
+            series = df[col]
+            otherSeries = other[col]
+
+            '''
+            TODO: Implement usage of optional arguments fill_value and overwrite
+            '''
+
+            arr = self.func(series, otherSeries)
+            result[col] = arr
+        
+        return pandas.DataFrame.from_dict(result)
+
+
 class CumMin:
     def __init__(self, axis=0, skipna=True, *args, **kwargs):
         self.axis = axis
