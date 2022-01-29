@@ -48,7 +48,6 @@
 #include "utils/ms_context.h"
 #include "utils/symbolic.h"
 #include "mindspore/core/utils/parallel_node_check.h"
-#include "mindspore/ccsrc/pybind_api/ir/primitive_py.h"
 #if ((defined ENABLE_CPU) && (!defined _WIN32))
 #include "ps/util.h"
 #include "ps/ps_context.h"
@@ -61,6 +60,18 @@ namespace parallel {
 static const std::set<std::string> COMMUNICATION_OPS = {ALL_REDUCE, ALL_GATHER, ALL_TO_ALL, REDUCE_SCATTER};
 static const std::set<std::string> INVALID_LOSS_OPS = {GET_NEXT, VIRTUALLOSS, LOAD, UPDATESTATE};
 static const std::set<std::string> NO_INPUT_TENSOR_OPS = {UNIFORM_REAL};
+static const std::vector<std::pair<const std::string, int64_t>> NON_PIPELINE_NORM_PATTERN = {
+  std::make_pair(LOAD, 1),   std::make_pair(ZEROSLIKE, 1),  std::make_pair(ENVIRONGET, 3), std::make_pair(MUL, 1),
+  std::make_pair(SQUARE, 1), std::make_pair(REDUCE_SUM, 1), std::make_pair(EXPAND_DIMS, 1)};
+static const std::vector<std::pair<const std::string, int64_t>> PIPELINE_NORM_PATTERN = {
+  std::make_pair(LOAD, 1),       std::make_pair(ZEROSLIKE, 1),  std::make_pair(ENVIRONGET, 3),
+  std::make_pair(MUL, 1),        std::make_pair(DEPEND, 1),     std::make_pair(SQUARE, 1),
+  std::make_pair(REDUCE_SUM, 1), std::make_pair(EXPAND_DIMS, 1)};
+static const std::vector<std::pair<const std::string, int64_t>> NO_SENSE_NORM_PATTERN = {
+  std::make_pair(LOAD, 1),   std::make_pair(ZEROSLIKE, 1),  std::make_pair(ENVIRONGET, 3),
+  std::make_pair(SQUARE, 1), std::make_pair(REDUCE_SUM, 1), std::make_pair(EXPAND_DIMS, 1)};
+static const std::vector<std::pair<const std::string, int64_t>> REDUCE_SUM_MATCH_PATTERN = {
+  std::make_pair(MAKE_TUPLE, 1), std::make_pair(ADDN, 1), std::make_pair(SQRT, 1)};
 // g_RefMap, for CNode B input i is a RefKey[Parameter C],
 // it will be one item in map with key: C, and value: (B, i)
 std::map<AnfNodePtr, std::pair<AnfNodePtr, int64_t>> g_RefMap;
@@ -419,12 +430,6 @@ TensorLayout GetTensorInLayout(const CNodePtr &middle_node, const PrimitivePtr &
     tensorinfo_in = distribute_operator->outputs_tensor_info()[0];
   }
   return tensorinfo_in.tensor_layout();
-}
-
-std::string GetPrimName(const CNodePtr &node) {
-  auto prim = GetCNodePrimitive(node);
-  MS_EXCEPTION_IF_NULL(prim);
-  return prim->name();
 }
 
 OperatorInfoPtr GetDistributeOperator(const CNodePtr &node) {
@@ -881,6 +886,55 @@ void InsertVirtualDivOp(const VirtualDivOp &virtual_div_op, const CNodePtr &node
       InsertNode(virtual_div_op[pos], node, index, node->input(index), func_graph, instance_name);
     }
     MS_LOG(INFO) << "insert div op for input index  " << index << "  of node";
+  }
+}
+
+void InsertRealDivOpToNodeInput(const CNodePtr &node, int64_t scale, const string &instance_name) {
+  MS_EXCEPTION_IF_NULL(node);
+  if (scale == 0) {
+    MS_LOG(EXCEPTION) << "Find the scale value is 0, you should check the mirror operators's group size.";
+  }
+  size_t node_size = node->inputs().size();
+  FuncGraphPtr func_graph = node->func_graph();
+  MS_EXCEPTION_IF_NULL(func_graph);
+  FuncGraphManagerPtr manager = func_graph->manager();
+  MS_EXCEPTION_IF_NULL(manager);
+  // instance the real div opeartor
+  Operator div_op = CreateDivOp(scale);
+
+  // Insert it as the input of the node
+  for (size_t index = 1; index < node_size; ++index) {
+    AnfNodePtr input = node->input(index);
+    MS_EXCEPTION_IF_NULL(input);
+    // if it is not a tensor, continue
+    if ((!input->isa<CNode>() && !input->isa<Parameter>()) || HasAbstractMonad(input)) {
+      continue;
+    }
+    InsertNode(div_op, node, index, node->input(index), func_graph, instance_name);
+  }
+}
+
+void InsertAllReduceToNodeInput(const CNodePtr &node, std::string group, const std::string &instance_name) {
+  MS_EXCEPTION_IF_NULL(node);
+  size_t node_size = node->inputs().size();
+  FuncGraphPtr func_graph = node->func_graph();
+  MS_EXCEPTION_IF_NULL(func_graph);
+  FuncGraphManagerPtr manager = func_graph->manager();
+  MS_EXCEPTION_IF_NULL(manager);
+  // instance the real div opeartor
+  CheckGlobalDeviceManager();
+  Operator allreduce_op = CreateAllReduceOp(REDUCE_OP_SUM, group);
+
+  // Insert it as the input of the node
+  for (size_t index = 1; index < node_size; ++index) {
+    AnfNodePtr input = node->input(index);
+    MS_EXCEPTION_IF_NULL(input);
+    // if it is not a tensor, continue
+    if ((!input->isa<CNode>() && !input->isa<Parameter>()) || HasAbstractMonad(input)) {
+      continue;
+    }
+
+    InsertNode(allreduce_op, node, index, node->input(index), func_graph, instance_name);
   }
 }
 
@@ -3155,6 +3209,94 @@ static void PipelinePostProcess(const FuncGraphPtr &root, const std::vector<AnfN
   }
 }
 
+static void InsertAllReduceForNormValue(const NodeUsersMap &node_user_map, const AnfNodePtr &res_node) {
+  auto cnode = res_node->cast<CNodePtr>();
+  if (!IsSomePrimitive(cnode, {EXPAND_DIMS})) {
+    MS_LOG(ERROR) << "Expected the operator expand_dims, but found the " << GetPrimName(cnode)
+                  << "This may cause the calculation of the global norm incorrect";
+    return;
+  }
+  auto pipeline_stages = ParallelContext::GetInstance()->pipeline_stage_split_num();
+  auto expand_dims_node = node_user_map.at(res_node).front().first;
+  auto sqrt_node = MatchPattern(expand_dims_node, node_user_map, REDUCE_SUM_MATCH_PATTERN);
+  MS_EXCEPTION_IF_NULL(sqrt_node);
+  auto cur_stage_rank_list = g_device_manager->GetDeviceListInThisStage();
+  Group cur_stage_device_list = g_device_manager->CreateGroup(cur_stage_rank_list);
+  InsertAllReduceToNodeInput(sqrt_node->cast<CNodePtr>(), cur_stage_device_list.name(), PARALLEL_GLOBALNORM);
+  MS_LOG(INFO) << "Insert the AllReduce for global norm value in stages succeed.";
+  if (pipeline_stages > 1) {
+    MS_LOG(INFO) << "Insert the AllReduce for global norm value between stages succeed.";
+    auto ranks_between_stages = g_device_manager->GetDeviceListBetweenStage();
+    Group group_between_stages = g_device_manager->CreateGroup(ranks_between_stages);
+    InsertAllReduceToNodeInput(sqrt_node->cast<CNodePtr>(), group_between_stages.name(), PARALLEL_GLOBALNORM_BETWEEN);
+  }
+}
+
+static void InsertDivAndAllReduceForNorm(const NodeUsersMap &node_user_map,
+                                         std::shared_ptr<mindspore::AnfNode> parameter, uint32_t dev_num,
+                                         bool &is_inserted_allreduce) {
+  std::shared_ptr<AnfNode> expand_dims_node = nullptr;
+  const std::vector<std::pair<const std::string, int64_t>> *pattern_ptr = nullptr;
+  auto pipeline_stages = ParallelContext::GetInstance()->pipeline_stage_split_num();
+  auto params_user_set = node_user_map.at(parameter);
+  pattern_ptr = (pipeline_stages > 1) ? &PIPELINE_NORM_PATTERN : &NON_PIPELINE_NORM_PATTERN;
+  for (auto &param_pair : params_user_set) {
+    expand_dims_node = nullptr;
+    auto cnode = param_pair.first->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(cnode);
+    if (cnode->in_forward_flag()) {
+      continue;
+    }
+    for (auto &ptr : {*pattern_ptr, NO_SENSE_NORM_PATTERN}) {
+      expand_dims_node = MatchPattern(cnode, node_user_map, ptr);
+      if (expand_dims_node) {
+        break;
+      }
+    }
+    if (!expand_dims_node) {
+      continue;
+    }
+    auto value = GetAttrsFromAnfNode(expand_dims_node, GRAD_SCALE);
+    if (!value || !GetValue<bool>(value)) {
+      continue;
+    }
+    InsertRealDivOpToNodeInput(expand_dims_node->cast<CNodePtr>(), dev_num, PARALLEL_GLOBALNORM_DIV);
+    MS_LOG(INFO) << "Insert the realdiv with " << dev_num << " for the parameter " << parameter->DebugString()
+                 << "succeed!";
+    // If already inserted allreduce, the pattern will not be matched and thus no allreduce will be inserted.
+    InsertAllReduceForNormValue(node_user_map, expand_dims_node);
+  }
+}
+
+static void HandlGlobalNormScale(const FuncGraphPtr &root, const std::vector<AnfNodePtr> &all_nodes,
+                                 const FuncGraphManagerPtr &manager) {
+  auto parameters = root->parameters();
+  auto node_user_map = manager->node_users();
+  bool is_inserted_allreduce = false;
+  for (auto &parameter : parameters) {
+    if (!ParameterRequireGrad(parameter)) {
+      continue;
+    }
+    auto params_user_set = node_user_map.at(parameter);
+    uint32_t dev_num = 0;
+    for (auto &param_pair : params_user_set) {
+      auto node = param_pair.first;
+      node = SkipTrivialNodesMoveDown(manager, node->cast<CNodePtr>());
+      if (!IsPrimitiveCNode(node, prim::kPrimMirror) && !IsPrimitiveCNode(node, prim::kPrimMirrorMicroStep) &&
+          !IsPrimitiveCNode(node, prim::kPrimMirrorMiniStep)) {
+        continue;
+      }
+      auto device_num_ptr = GetAttrsFromAnfNode(node, DEV_NUM);
+      MS_EXCEPTION_IF_NULL(device_num_ptr);
+      dev_num = device_num_ptr->cast<Int64ImmPtr>()->value();
+    }
+    if (dev_num == 0) {
+      continue;
+    }
+    InsertDivAndAllReduceForNorm(node_user_map, parameter, dev_num, is_inserted_allreduce);
+  }
+}
+
 bool StepParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &optimizer) {
 #if ((defined ENABLE_CPU) && (!defined _WIN32) && !defined(__APPLE__))
   if (ps::PSContext::instance()->is_server() || ps::PSContext::instance()->is_scheduler()) {
@@ -3259,6 +3401,8 @@ bool StepParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &optimizer) 
 
   // handle full split parammeters in grad accumulation, do not contain optimizer-sharding's parameter
   HandleFullySplitParameters(root);
+
+  HandlGlobalNormScale(root, all_nodes, manager);
 
   DumpGraph(root, std::string(STEP_PARALLEL_END));
 

@@ -82,11 +82,14 @@ def clip_by_value(x, clip_value_min, clip_value_max):
     return x_max
 
 
+expand_dims = P.ExpandDims().add_prim_attr("grad_scale", True)
+
+
 get_square_sum = C.MultitypeFuncGraph("get_square_sum")
 @get_square_sum.register("Tensor")
 def _get_square_sum(x):
     norm = P.ReduceSum(False)(F.square(x), ())
-    norm = F.expand_dims(F.cast(norm, mstype.float32), 0)
+    norm = expand_dims(F.cast(norm, mstype.float32), 0)
     return norm
 
 
