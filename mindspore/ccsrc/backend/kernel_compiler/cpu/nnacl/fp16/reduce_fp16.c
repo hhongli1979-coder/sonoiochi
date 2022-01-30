@@ -88,25 +88,25 @@ int ReduceMeanFp16(int outer_size, int inner_size, int axis_size, const float16_
     }
   }*/
   int inter = outer_size / thread_num;
-  for (int i = tid * inter; i < (tid +1) * inter; ++i) {
+  for (int i = tid * inter; i < (tid + 1) * inter; ++i) {
     const float16_t *outer_src = src_data + i * axis_size * inner_size;
-    float16_t *outer_dst = dst_data +i * inner_size;
+    float16_t *outer_dst = dst_data + i * inner_size;
 
     ReduceMeanCalcFp16(inner_size, axis_size, outer_src, outer_dst, inner_size);
 
-//    int j = 0;
-//    for (; j < inner_size; ++j) {
-//      const float16_t *inner_src = outer_src + k;
-//      float16_t *inner_dst = outer_dst + k;
-//      float tmp = 0.0;
-//      for (int k = 0; k < axis_size; k++) {
-//        tmp += inner_src[k * inner_size];
-//      }
-//      *inner_dst = (float16_t)(tmp / axis_size);
-//    }
+    //    int j = 0;
+    //    for (; j < inner_size; ++j) {
+    //      const float16_t *inner_src = outer_src + k;
+    //      float16_t *inner_dst = outer_dst + k;
+    //      float tmp = 0.0;
+    //      for (int k = 0; k < axis_size; k++) {
+    //        tmp += inner_src[k * inner_size];
+    //      }
+    //      *inner_dst = (float16_t)(tmp / axis_size);
+    //    }
   }
 
-  //opt outer_size == 1
+  // opt outer_size == 1
   int stride = UP_DIV(inner_size, thread_num);
   int count = MSMIN(stride, inner_size - stride * tid);
   for (int i = inter * thread_num; i < outer_size; ++i) {
@@ -115,16 +115,16 @@ int ReduceMeanFp16(int outer_size, int inner_size, int axis_size, const float16_
 
     ReduceMeanCalcFp16(inner_size, axis_size, outer_src, outer_dst, count);
 
-//    int j = 0;
-//    for (; j < count; ++j) {
-//      const float16_t *inner_src = outer_src + k;
-//      float16_t *inner_dst = outer_dst + k;
-//      float tmp = 0.0;
-//      for (int k = 0; k < axis_size; k++) {
-//        tmp += inner_src[k * inner_size];
-//      }
-//      *inner_dst = (float16_t)(tmp / axis_size);
-//    }
+    //    int j = 0;
+    //    for (; j < count; ++j) {
+    //      const float16_t *inner_src = outer_src + k;
+    //      float16_t *inner_dst = outer_dst + k;
+    //      float tmp = 0.0;
+    //      for (int k = 0; k < axis_size; k++) {
+    //        tmp += inner_src[k * inner_size];
+    //      }
+    //      *inner_dst = (float16_t)(tmp / axis_size);
+    //    }
   }
   return NNACL_OK;
 }
