@@ -25,9 +25,11 @@
 #include <vector>
 #include <set>
 #include <map>
+#include <unordered_map>
 
 #include "utils/log_adapter.h"
 #include "ir/dtype/type.h"
+#include "utils/ms_context.h"
 
 namespace mindspore {
 // op name. Op which not exists in operator/ops.h, so define it's name here
@@ -750,17 +752,34 @@ const std::set<std::string> k3DFormatSet = {kOpFormat_NCDHW, kOpFormat_NDC1HWC0,
 const std::set<std::string> kNoPaddingFormatSet = {kOpFormat_ChannelLast, kOpFormat_FRAC_NZ, kOpFormat_FRACTAL_ZN_RNN,
                                                    kOpFormat_ND_RNN_BIAS};
 
-const std::set<std::string> DynamicShapeConstInputToAttr = {kCastOpName,      kExpandDimsOpName, kEmbeddingLookupOpName,
-                                                            kReduceMinOpName, kReduceMeanOpName, kReduceMaxOpName,
-                                                            kReduceAllOpName, kReduceAnyOpName,  kConcatOpName};
+// if op match the following rules, return True
+// 0: op that temporary not support dynamic shape
+// 1: for different backend, op may have different interface, which cause the const input must be convert to attrs
+static inline bool IsSpecialDynamicOp(const std::string &device, const std::string &op_name) {
+  const std::set<std::string> DynamicShapeConstInputToAttr = {
+    kCastOpName,      kExpandDimsOpName, kEmbeddingLookupOpName, kReduceMinOpName, kReduceMeanOpName,
+    kReduceMaxOpName, kReduceAllOpName,  kReduceAnyOpName,       kConcatOpName};
+  const std::set<std::string> DynamicShapeConstInputToAttrCPU = {
+    kCastOpName,      kExpandDimsOpName, kEmbeddingLookupOpName, kReduceMinOpName, kReduceMeanOpName,
+    kReduceMaxOpName, kReduceAllOpName,  kReduceAnyOpName,       kConcatOpName,    kReduceSumOpName};
 
-const std::set<std::string> DynamicShapeConstInputToAttrCPU = {
-  kCastOpName,      kExpandDimsOpName, kEmbeddingLookupOpName, kReduceMinOpName, kReduceMeanOpName,
-  kReduceMaxOpName, kReduceAllOpName,  kReduceAnyOpName,       kConcatOpName,    kReduceSumOpName};
+  const std::set<std::string> DynamicShapeConstInputToAttrGPU = {
+    kCastOpName,      kExpandDimsOpName, kReshapeOpName,   kEmbeddingLookupOpName, kTransposeOpName, kReduceSumOpName,
+    kReduceMinOpName, kReduceMeanOpName, kReduceMaxOpName, kReduceAllOpName,       kReduceAnyOpName, kConcatOpName};
 
-const std::set<std::string> DynamicShapeConstInputToAttrGPU = {
-  kCastOpName,      kExpandDimsOpName, kReshapeOpName,   kEmbeddingLookupOpName, kTransposeOpName, kReduceSumOpName,
-  kReduceMinOpName, kReduceMeanOpName, kReduceMaxOpName, kReduceAllOpName,       kReduceAnyOpName, kConcatOpName};
+  const std::unordered_map<std::string, const std::set<std::string> &> device_to_list = {
+    {kAscendDevice, DynamicShapeConstInputToAttr},
+    {kGPUDevice, DynamicShapeConstInputToAttrGPU},
+    {kCPUDevice, DynamicShapeConstInputToAttrCPU},
+  };
+
+  auto iter = device_to_list.find(device);
+  if (iter == device_to_list.end()) {
+    return false;
+  }
+
+  return iter->second.find(op_name) != iter->second.end();
+}
 
 static inline void ChangeFileMode(const std::string &file_name, mode_t mode) {
   if (access(file_name.c_str(), F_OK) == -1) {

@@ -33,7 +33,7 @@
 #include "runtime/device/kernel_info.h"
 #include "utils/ms_context.h"
 #include "utils/trace_base.h"
-#include "backend/optimizer/common/const_input_to_attr_registry.h"
+#include "abstract/const_input_to_attr_registry.h"
 #include "abstract/primitive_infer_map.h"
 
 namespace mindspore {
@@ -776,8 +776,8 @@ AnfNodePtr HandleSexpVector(const BaseRef &sexp, const BaseRef &graph, Primitive
 AbstractBasePtrList RectifyAbstractFromRegAttr(const PrimitivePtr &primitive,
                                                const AbstractBasePtrList &input_abstract) {
   MS_EXCEPTION_IF_NULL(primitive);
-  opt::ConstInputToAttrInfoRegister reg;
-  if (!opt::ConstInputToAttrInfoRegistry::Instance().GetRegisterByOpName(primitive->name(), &reg)) {
+  abstract::ConstInputToAttrInfoRegister reg;
+  if (!abstract::ConstInputToAttrInfoRegistry::Instance().GetRegisterByOpName(primitive->name(), &reg)) {
     return input_abstract;
   }
   if (AnfAlgo::HasDynamicShapeFlag(primitive)) {
@@ -786,13 +786,10 @@ AbstractBasePtrList RectifyAbstractFromRegAttr(const PrimitivePtr &primitive,
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   auto device = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-  if (device == kGPUDevice) {
-    if (DynamicShapeConstInputToAttrGPU.find(primitive->name()) != DynamicShapeConstInputToAttrGPU.end()) {
-      return input_abstract;
-    }
-  } else if (DynamicShapeConstInputToAttr.find(primitive->name()) != DynamicShapeConstInputToAttr.end()) {
+  if (IsSpecialDynamicOp(device, primitive->name())) {
     return input_abstract;
   }
+
   auto convert_input_list = reg.GetConstInputAttrInfo();
   auto input_names = primitive->GetAttr(kAttrInputNames);
   if (input_names == nullptr) {

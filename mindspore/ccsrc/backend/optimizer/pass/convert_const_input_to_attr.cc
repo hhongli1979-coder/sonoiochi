@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 #include "backend/optimizer/pass/convert_const_input_to_attr.h"
-#include "backend/optimizer/common/const_input_to_attr_registry.h"
+#include "abstract/const_input_to_attr_registry.h"
 #include "backend/optimizer/common/helper.h"
 #include "utils/utils.h"
 #include "utils/ms_context.h"
@@ -32,12 +32,12 @@ const AnfNodePtr ConvertConstInputToAttr::Process(const FuncGraphPtr &, const An
 
   auto cnode = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
-  ConstInputToAttrInfoRegister reg;
-  if (!ConstInputToAttrInfoRegistry::Instance().GetRegisterByOpName(AnfAlgo::GetCNodeName(cnode), &reg)) {
+  auto node_name = AnfUtils::GetCNodeName(cnode);
+  abstract::ConstInputToAttrInfoRegister reg;
+  if (!abstract::ConstInputToAttrInfoRegistry::Instance().GetRegisterByOpName(node_name, &reg)) {
     return nullptr;
   }
-  if (AnfAlgo::GetCNodeName(cnode) == prim::kPrimEmbeddingLookup->name() ||
-      AnfAlgo::GetCNodeName(cnode) == prim::kPrimEmbeddingLookupCommGrad->name()) {
+  if (node_name == prim::kPrimEmbeddingLookup->name() || node_name == prim::kPrimEmbeddingLookupCommGrad->name()) {
     if (!AnfAlgo::HasNodeAttr(kAttrPrimitiveTarget, cnode)) {
       return nullptr;
     }
@@ -45,27 +45,15 @@ const AnfNodePtr ConvertConstInputToAttr::Process(const FuncGraphPtr &, const An
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   auto device = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-  if (AnfAlgo::GetCNodeName(cnode) == prim::kPrimGatherD->name()) {
+  if (node_name == prim::kPrimGatherD->name()) {
     if (device != kGPUDevice) {
       return nullptr;
     }
   }
   if (AnfAlgo::IsDynamicShape(cnode)) {
-    if (device == kGPUDevice) {
-      if (DynamicShapeConstInputToAttrGPU.find(AnfAlgo::GetCNodeName(cnode)) == DynamicShapeConstInputToAttrGPU.end()) {
-        MS_LOG(INFO) << "current node is dynamic shape " << cnode->fullname_with_scope();
-        return nullptr;
-      }
-    } else if (device == kCPUDevice) {
-      if (DynamicShapeConstInputToAttrCPU.find(AnfAlgo::GetCNodeName(cnode)) == DynamicShapeConstInputToAttrCPU.end()) {
-        MS_LOG(INFO) << "current node is dynamic shape " << cnode->fullname_with_scope();
-        return nullptr;
-      }
-    } else {
-      if (DynamicShapeConstInputToAttr.find(AnfAlgo::GetCNodeName(cnode)) == DynamicShapeConstInputToAttr.end()) {
-        MS_LOG(INFO) << "current node is dynamic shape " << cnode->fullname_with_scope();
-        return nullptr;
-      }
+    if (!IsSpecialDynamicOp(device, node_name)) {
+      MS_LOG(DEBUG) << "Node " << cnode->fullname_with_scope() << " is dynamic shape, so no need to convert";
+      return nullptr;
     }
   }
   ConstInputToAttr(cnode, reg.GetConstInputAttrInfo());

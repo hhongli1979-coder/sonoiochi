@@ -48,7 +48,7 @@ void DynamicKernel::Initialize() {
   }
   MS_LOG(INFO) << "Have depends";
   (void)std::transform(ret.begin(), ret.end(), std::inserter(depend_list_, depend_list_.begin()),
-                       [](const int64_t &value) { return static_cast<int>(value); });
+                       [](const size_t &value) { return static_cast<int>(value); });
   MS_LOG(INFO) << "Init End";
 }
 

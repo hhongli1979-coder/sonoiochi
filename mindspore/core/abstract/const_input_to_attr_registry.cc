@@ -13,49 +13,54 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "backend/optimizer/common/const_input_to_attr_registry.h"
+#include "abstract/const_input_to_attr_registry.h"
 
 #include "utils/utils.h"
 #include "utils/log_adapter.h"
 #include "base/core_ops.h"
 
 namespace mindspore {
-namespace opt {
+namespace abstract {
 ConstInputToAttrInfoRegistry::ConstInputToAttrInfoRegistry() {
-  Register(prim::kPrimCast->name(), {1});
-  Register(prim::kPrimAvgPoolGradVm->name(), {0});
-  Register(prim::kPrimAvgPool3DGrad->name(), {0});
+  Register(prim::kPrimCast, {1});
+  Register(prim::kPrimAvgPoolGradVm, {0});
+  Register(prim::kPrimAvgPool3DGrad, {0});
   Register(kConv2DTransposeOpName, {2});
-  Register(prim::kPrimConv3DTranspose->name(), {2});
-  Register(prim::kPrimConv2DBackpropInput->name(), {2});
-  Register(prim::kPrimParallelResizeBilinearGrad->name(), {2});
-  Register(prim::kPrimConv2DBackpropFilter->name(), {2});
-  Register(prim::kPrimConv3DBackpropInput->name(), {2});
-  Register(prim::kPrimConv3DBackpropFilter->name(), {2});
-  Register(prim::kPrimDepthwiseConv2dNativeBackpropFilter->name(), {1});
-  Register(prim::kPrimDepthwiseConv2dNativeBackpropInput->name(), {0});
-  Register(prim::kPrimReshape->name(), {1});
-  Register(prim::kPrimReduceMax->name(), {1});
-  Register(prim::kPrimReduceMin->name(), {1});
-  Register(prim::kPrimReduceSum->name(), {1});
-  Register(prim::kPrimReduceMean->name(), {1});
-  Register(prim::kPrimCentralization->name(), {1});
-  Register(prim::kPrimGather->name(), {2});
-  Register(prim::kPrimGatherD->name(), {1});
-  Register(prim::kPrimEmbeddingLookup->name(), {2, 3, 4, 5});
-  Register(prim::kPrimEmbeddingLookupCommGrad->name(), {1});
-  Register(prim::kPrimSubscalar->name(), {1});
-  Register(prim::kPrimTranspose->name(), {1});
-  Register(prim::kPrimUnsortedSegmentSum->name(), {2});
-  Register(prim::kPrimOneHot->name(), {1});
-  Register(prim::kPrimConcat->name(), {0});
-  Register(prim::kPrimCumSum->name(), {1});
-  Register(prim::kPrimCumProd->name(), {1});
-  Register(prim::kPrimReduceAll->name(), {1});
-  Register(prim::kPrimReduceAny->name(), {1});
-  Register(prim::kPrimUnsortedSegmentMin->name(), {2});
-  Register(prim::kPrimUnsortedSegmentMax->name(), {2});
-  Register(prim::kPrimCSRReduceSum->name(), {1});
+  Register(prim::kPrimConv3DTranspose, {2});
+  Register(prim::kPrimParallelResizeBilinearGrad, {2});
+  Register(prim::kPrimConv2DBackpropInput, {2});
+  Register(prim::kPrimConv2DBackpropFilter, {2});
+  Register(prim::kPrimConv3DBackpropInput, {2});
+  Register(prim::kPrimConv3DBackpropFilter, {2});
+  Register(prim::kPrimDepthwiseConv2dNativeBackpropFilter, {1});
+  Register(prim::kPrimDepthwiseConv2dNativeBackpropInput, {0});
+  Register(prim::kPrimReshape, {1});
+  Register(prim::kPrimReduceMax, {1});
+  Register(prim::kPrimReduceMin, {1});
+  Register(prim::kPrimReduceSum, {1});
+  Register(prim::kPrimReduceMean, {1});
+  Register(prim::kPrimCentralization, {1});
+  Register(prim::kPrimGather, {2});
+  Register(prim::kPrimGatherV2, {2});
+  Register(prim::kPrimGatherD, {1});
+  Register(prim::kPrimEmbeddingLookup, {2, 3, 4, 5});
+  Register(prim::kPrimEmbeddingLookupCommGrad, {1});
+  Register(prim::kPrimSubscalar, {1});
+  Register(prim::kPrimTranspose, {1});
+  Register(prim::kPrimOneHot, {1, 3});  // why {1, 3}
+  Register(prim::kPrimConcat, {0});
+  Register(prim::kPrimCumSum, {1});
+  Register(prim::kPrimCumProd, {1});
+  Register(prim::kPrimReduceAll, {1});
+  Register(prim::kPrimReduceAny, {1});
+  Register(prim::kPrimUnsortedSegmentSum, {2});
+  Register(prim::kPrimUnsortedSegmentMin, {2});
+  Register(prim::kPrimUnsortedSegmentMax, {2});
+  Register(prim::kPrimCSRReduceSum, {1});
+  Register(prim::kPrimRange, {0, 1, 2});
+  Register(prim::kPrimDropoutGenMask, {0});
+  Register(prim::kPrimDynamicBroadcastTo, {1});
+  Register(prim::kTranspose, {1});
   Register(kSparseGatherV2OpName, {2});
   Register(kUnsortedSegmentProdOpName, {2});
   Register(kSimpleMeanGradOpName, {1});
@@ -111,6 +116,13 @@ void ConstInputToAttrInfoRegistry::Register(const std::string &op_name,
   }
 }
 
+void ConstInputToAttrInfoRegistry::Register(const PrimitivePtr &prim,
+                                            const mindspore::HashSet<size_t> &input_attr_set) {
+  if (prim != nullptr) {
+    Register(prim->name(), input_attr_set);
+  }
+}
+
 bool ConstInputToAttrInfoRegistry::GetRegisterByOpName(const std::string &op_name,
                                                        ConstInputToAttrInfoRegister *reg) const {
   if (op_input_to_attr_map_.find(op_name) != op_input_to_attr_map_.end()) {
@@ -120,5 +132,5 @@ bool ConstInputToAttrInfoRegistry::GetRegisterByOpName(const std::string &op_nam
   }
   return false;
 }
-}  // namespace opt
+}  // namespace abstract
 }  // namespace mindspore
