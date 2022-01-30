@@ -112,10 +112,14 @@ void DynamicQuantCPUKernel::ReduceMinMaxFp32() {
 
 void DynamicQuantCPUKernel::CalculateScaleZp() {
   lite::LiteQuantParam quant_parm;
-  double scale = (real_max_ - real_min_) / (INT8_MAX - INT8_MIN);
+  double scale;
   int zp = 0;
   if (!symmetric_) {
+    scale = (real_max_ - real_min_) / 255;  // -128 ~ 127
     zp = static_cast<int>(std::round(INT8_MIN - real_min_ / scale));
+  } else {
+    auto max = std::max(abs(real_max_), abs(real_min_));
+    scale = 2 * max / 254;  // -127 ~ 127
   }
   quant_parm.scale = scale;
   quant_parm.zeroPoint = zp;
