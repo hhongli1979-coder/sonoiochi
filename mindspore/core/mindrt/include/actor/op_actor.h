@@ -48,6 +48,11 @@ struct OpData {
   int index_;
 };
 
+enum ActStatus {
+  ACT_FETCH_COUNT = 0x00000001, /* 0B 00000000 00000000 00000000 00000001 */
+  ACT_FETCH_FLASE = 0x80000000, /* 0B 10000000 00000000 00000000 00000000 */
+};
+
 class RandInt {
  public:
   int Get() { return rand(); }
@@ -74,6 +79,7 @@ struct OpContext {
   std::vector<Promise<int>> *results_;
   // Record the error info for print.
   std::string error_info_{""};
+  std::atomic_int32_t act_count{0x0};
   const void *kernel_call_back_before_;
   const void *kernel_call_back_after_;
 
@@ -81,6 +87,7 @@ struct OpContext {
     if (code == MindrtStatus::KINIT) {
       code = MindrtStatus::KERROR;
     }
+
     results_->front().SetFailed(code);
   }
 
@@ -91,6 +98,29 @@ struct OpContext {
   }
 
   void SetResult(size_t index, int value) { results_->at(index).SetValue(value); }
+
+  void SetSuccess(std::vector<size_t> *results) {
+    for (auto promise : *results) {
+      results_->at(promise).SetValue(MindrtStatus::KOK);
+    }
+  }
+
+  void ActCountCheckCountAndSetFailed() {
+    if (!(act_count ^ ACT_FETCH_FLASE)) {
+      SetFailed(MindrtStatus::KERROR);
+    }
+  }
+
+  void ActCountCheckFailedStatus() {
+    if ((act_count ^ ACT_FETCH_FLASE)) {
+      return ActCountCheckCountAndSetFailed();
+    }
+  }
+
+  void ActCountFetchSubAndCheck() {
+    act_count.fetch_sub(ACT_FETCH_COUNT);
+    return ActCountCheckFailedStatus();
+  }
 };
 
 template <typename T>
