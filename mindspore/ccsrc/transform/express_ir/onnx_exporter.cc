@@ -190,11 +190,13 @@ class OpNameInfo {
 #define OPERATOR_ONNX_CONVERT_DEFINE(name, onnx_name, impl) \
   OpNameInfo GetOpOnnxConvertInfo_##name() { return impl.set_op_type(#name).set_onnx_type(#onnx_name); }
 
-OPERATOR_ONNX_CONVERT_DEFINE(Add, Add, OpNameInfo())
 OPERATOR_ONNX_CONVERT_DEFINE(Mul, Mul, OpNameInfo())
+OPERATOR_ONNX_CONVERT_DEFINE(Add, Add, OpNameInfo())
 
 OPERATOR_ONNX_CONVERT_DEFINE(ReLU, Relu, OpNameInfo())
 OPERATOR_ONNX_CONVERT_DEFINE(Sigmoid, Sigmoid, OpNameInfo())
+
+OPERATOR_ONNX_CONVERT_DEFINE(Less, Less, OpNameInfo())
 
 OPERATOR_ONNX_CONVERT_DEFINE(Flatten, Flatten, OpNameInfo())
 OPERATOR_ONNX_CONVERT_DEFINE(Squeeze, Squeeze,
@@ -227,10 +229,8 @@ OPERATOR_ONNX_CONVERT_DEFINE(
 OPERATOR_ONNX_CONVERT_DEFINE(BiasAdd, Add, OpNameInfo())
 OPERATOR_ONNX_CONVERT_DEFINE(MatMul, Gemm,
                              OpNameInfo()
-                               .Attr("transpose_a", "transA", onnx::AttributeProto_AttributeType_INT,
-                                     SetAttrValueToProto<BoolImm>)
-                               .Attr("transpose_b", "transB", onnx::AttributeProto_AttributeType_INT,
-                                     SetAttrValueToProto<BoolImm>))
+                               .Attr("transpose_a", "transA", onnx::AttributeProto::INT, SetAttrValueToProto<BoolImm>)
+                               .Attr("transpose_b", "transB", onnx::AttributeProto::INT, SetAttrValueToProto<BoolImm>))
 
 OPERATOR_ONNX_CONVERT_DEFINE(BatchNorm, BatchNormalization,
                              OpNameInfo().Attr("epsilon", "epsilon", onnx::AttributeProto_AttributeType_FLOAT,
@@ -287,15 +287,15 @@ OPERATOR_ONNX_CONVERT_DEFINE(Softplus, Softplus, OpNameInfo())
 OPERATOR_ONNX_CONVERT_DEFINE(Tanh, Tanh, OpNameInfo())
 OPERATOR_ONNX_CONVERT_DEFINE(Abs, Abs, OpNameInfo())
 
-// MindSpore Softmax axis(int, Tuple)
-OPERATOR_ONNX_CONVERT_DEFINE(Softmax, Softmax,
-                             OpNameInfo().Attr("axis", "axis", onnx::AttributeProto_AttributeType_INT,
-                                               SetAttrTupleValueToProto<0>))
-
 // MindSpore LogSoftmax axis(int)
 OPERATOR_ONNX_CONVERT_DEFINE(LogSoftmax, LogSoftmax,
                              OpNameInfo().Attr("axis", "axis", onnx::AttributeProto_AttributeType_INT,
                                                SetAttrValueToProto<Int64Imm>))
+
+// MindSpore Softmax axis(int, Tuple)
+OPERATOR_ONNX_CONVERT_DEFINE(Softmax, Softmax,
+                             OpNameInfo().Attr("axis", "axis", onnx::AttributeProto_AttributeType_INT,
+                                               SetAttrTupleValueToProto<0>))
 
 OPERATOR_ONNX_CONVERT_DEFINE(Softsign, Softsign, OpNameInfo())
 OPERATOR_ONNX_CONVERT_DEFINE(Sqrt, Sqrt, OpNameInfo())
@@ -338,6 +338,8 @@ void RegisterOpConverters(const std::function<void(OpNameInfo &&)> &fn) {
   fn(OP_CONVERT_FUNCTION_NAME(Equal)());
   fn(OP_CONVERT_FUNCTION_NAME(Floor)());
   fn(OP_CONVERT_FUNCTION_NAME(ACos)());
+
+  fn(OP_CONVERT_FUNCTION_NAME(Less)());
 }
 
 class OpConvertRegistry {
