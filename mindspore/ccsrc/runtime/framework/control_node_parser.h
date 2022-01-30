@@ -60,7 +60,11 @@ constexpr size_t kCsrTensorIndPtrIndex = 0;
 constexpr size_t kCsrTensorIndicesIndex = 1;
 constexpr size_t kCsrTensorValuesIndex = 2;
 constexpr size_t kCsrTensorDenseShapeIndex = 3;
+constexpr size_t kCooTensorIndicesIndex = 0;
+constexpr size_t kCooTensorValuesIndex = 1;
+constexpr size_t kCooTensorDenseShapeIndex = 2;
 constexpr size_t kMakeCSRTensorInputStartPos = 1;
+constexpr size_t kMakeTensorInputStartPos = 1;
 constexpr size_t kMakeCSRTensorInputNum = 4;
 
 const char kEntranceActorNameSuffix[] = "_EntranceActor";
@@ -80,6 +84,7 @@ using FrontNodeToKernelGraph = mindspore::HashMap<AnfNodePtr, KernelGraphPtr>;
 using FuncGraphCallRelation = mindspore::HashMap<FuncGraphPtr, std::vector<std::set<FuncGraphPtr>>>;
 using CallNodeToFuncGraph = mindspore::HashMap<AnfNodePtr, std::set<FuncGraphPtr>>;
 using KernelGraphToDeviceContext = mindspore::HashMap<KernelGraphPtr, DeviceContext *>;
+using GroupNameToCommuNodes = std::unordered_map<std::string, std::vector<CNodePtr>>;
 // In the control flow, heterogeneous kernel graphs need to be reconnected in the same group, and the kernel graph
 // group info is used to store the inputs and outputs of the group.
 // Need stack indicates whether a stack actor needs to be created for the group.
@@ -96,6 +101,7 @@ using KernelGraphGroupInfoPtr = std::shared_ptr<KernelGraphGroupInfo>;
 
 // Check whether the node is a csr node.
 bool IsCsrNode(const AnfNodePtr &node);
+bool IsCooNode(const AnfNodePtr &node);
 // Get the front node corresponding to the backend node, if the front node is not a parameter node, return the
 // corresponding cnode.
 KernelWithIndex GetFrontNodeByKernelGraph(const AnfNodePtr &backend_node, const KernelGraph *const graph);
@@ -108,6 +114,8 @@ KernelWithIndex FetchRealNodeByGetItem(const KernelWithIndex &node_with_index);
 // ControlNodeParser is used to parse control nodes, and get the edges between nodes.
 class ControlNodeParser {
  public:
+  ControlNodeParser() : is_inited_(false), root_func_graph_(nullptr) {}
+
   // Parse the control node and put the results of the parsing into member variables.
   void Parse(const std::vector<AnfNodePtr> &control_nodes, const std::vector<KernelGraphPtr> &graphs,
              const std::vector<DeviceContext *> &device_contexts, const FuncGraphPtr &root_graph,
@@ -219,6 +227,7 @@ class ControlNodeParser {
   // Get the control nodes and kernel graphs which need to add a stack actor for them.
   // When a control node or kernel graph has input that is a call node, you need to add a stack actor for it.
   void ParseNeedStackControlNode(const std::vector<AnfNodePtr> &control_nodes);
+  bool IsCallNodeNeedStack(const AnfNodePtr &node);
   void ParseNeedStackKernelGraph(const KernelGraphToDeviceContext &kernel_graph_to_device_contexts);
   // Parse the level of inputs and outputs of graphs and all control nodes.
   void ParseNodeLevel(const std::vector<AnfNodePtr> &control_nodes);
@@ -298,7 +307,7 @@ class ControlNodeParser {
   mindspore::HashMap<KernelGraphPtr, KernelGraphGroupInfoPtr> kernel_graphs_to_group_info_;
 
   // Is control flow enable.
-  bool is_inited_{false};
+  bool is_inited_;
 
   // Root funcgraph and its parameters.
   FuncGraphPtr root_func_graph_;
