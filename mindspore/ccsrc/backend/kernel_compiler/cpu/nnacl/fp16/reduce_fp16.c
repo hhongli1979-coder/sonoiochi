@@ -19,7 +19,7 @@
 #include "nnacl/errorcode.h"
 #include "nnacl/intrinsics/ms_simd_instructions_fp16.h"
 
-#define SIMD_FP16_OFFSET 8
+#define SIMD_ELEMENTT_NUM 8
 int ReduceMeanCalcFp16(const int inner_size, const int axis_size, const float16_t *src_data, float16_t *dst_data,
                        int count) {
   if (src_data == NULL || dst_data == NULL || axis_size == 0) {
@@ -35,11 +35,11 @@ int ReduceMeanCalcFp16(const int inner_size, const int axis_size, const float16_
 
     for (int j = 0; j < axis_size; ++j) {
       const float16_t *in_ptr = src_data + j * inner_size + i;
-      MS_LOAD128X8_F16(in, in_ptr, SIMD_FP16_OFFSET);
+      MS_LOAD128X8_F16(in, in_ptr, SIMD_ELEMENTT_NUM);
       MS_ADD128X8_F16(sum, in, sum);
     }
     MS_DIV_S128X8_F16(sum, axis_dim, sum);
-    STORE128X8_F16(outer_dst, SIMD_FP16_OFFSET, sum);
+    STORE128X8_F16(outer_dst, SIMD_ELEMENTT_NUM, sum);
   }
 #endif
 
@@ -64,6 +64,7 @@ int ReduceMeanFp16(int outer_size, int inner_size, int axis_size, const float16_
     return NNACL_ERR;
   }
 
+  /*
   if (outer_size == 1) {
     int stride = UP_DIV(inner_size, thread_num);
     int count = MSMIN(stride, inner_size - stride * tid);
@@ -85,6 +86,45 @@ int ReduceMeanFp16(int outer_size, int inner_size, int axis_size, const float16_
       }
       *inner_dst = (float16_t)(tmp / axis_size);
     }
+  }*/
+  int inter = outer_size / thread_num;
+  for (int i = tid * inter; i < (tid +1) * inter; ++i) {
+    const float16_t *outer_src = src_data + i * axis_size * inner_size;
+    float16_t *outer_dst = dst_data +i * inner_size;
+
+    ReduceMeanCalcFp16(inner_size, axis_size, outer_src, outer_dst, inner_size);
+
+//    int j = 0;
+//    for (; j < inner_size; ++j) {
+//      const float16_t *inner_src = outer_src + k;
+//      float16_t *inner_dst = outer_dst + k;
+//      float tmp = 0.0;
+//      for (int k = 0; k < axis_size; k++) {
+//        tmp += inner_src[k * inner_size];
+//      }
+//      *inner_dst = (float16_t)(tmp / axis_size);
+//    }
+  }
+
+  //opt outer_size == 1
+  int stride = UP_DIV(inner_size, thread_num);
+  int count = MSMIN(stride, inner_size - stride * tid);
+  for (int i = inter * thread_num; i < outer_size; ++i) {
+    const float16_t *outer_src = src_data + i * axis_size * inner_size + tid * stride;
+    float16_t *outer_dst = dst_data + i * inner_size + tid * stride;
+
+    ReduceMeanCalcFp16(inner_size, axis_size, outer_src, outer_dst, count);
+
+//    int j = 0;
+//    for (; j < count; ++j) {
+//      const float16_t *inner_src = outer_src + k;
+//      float16_t *inner_dst = outer_dst + k;
+//      float tmp = 0.0;
+//      for (int k = 0; k < axis_size; k++) {
+//        tmp += inner_src[k * inner_size];
+//      }
+//      *inner_dst = (float16_t)(tmp / axis_size);
+//    }
   }
   return NNACL_OK;
 }
