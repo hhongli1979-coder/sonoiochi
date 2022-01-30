@@ -84,8 +84,7 @@ std::vector<EXPR *> ReduceM::Grad(EXPR *yt) {
     PushOp(div_op);
     auto d = div_op->CreateConstTensor(1, {1}, kNumberTypeFloat32, KHWC, "div_shape", &div_shape);
     auto dx = (*div_op)({sum_grad, d->expr()});
-    return {dx};
-
+    return dx;
   } else {
     return {};
   }

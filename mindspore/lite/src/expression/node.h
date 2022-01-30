@@ -97,7 +97,7 @@ class Node {
   EXPR *CreateWeights(std::vector<int> dims, TypeId data_type, int format, Param::Mode mode, std::string name);
   Node *CreateConstTensor(int index, std::vector<int> dims, TypeId data_type, int format, std::string name,
                           const void *data);
-  virtual std::vector<EXPR *> Grad(EXPR *expr) { return {expr}; }
+  virtual std::vector<EXPR *> Grad(EXPR *expr);
   virtual Param *data() { return nullptr; }
   bool IsLearn(Node *node) { return learnable_.find(node) != learnable_.end(); }
   virtual void SetLearn() {}

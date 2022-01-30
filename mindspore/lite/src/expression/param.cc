@@ -35,6 +35,7 @@ int Param::Fill(Mode mode) {
   return RET_OK;
 }
 
+
 Param::Mode Param::String2Enum(std::string mode) {
   std::transform(mode.begin(), mode.end(), mode.begin(), ::tolower);
   if (mode == "normal") return NORMAL;

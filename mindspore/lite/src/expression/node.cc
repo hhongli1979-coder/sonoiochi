@@ -42,6 +42,12 @@ std::vector<EXPR *> Node::construct(const std::vector<EXPR *> &inputs) {
   return res;
 }
 
+ std::vector<EXPR *> Node::Grad(EXPR *expr) {
+   MS_LOG(ERROR) << name() << " (" << schema::EnumNamePrimitiveType(primitive()) <<") does not have grad defined";
+   return {};
+ }
+
+
 int Node::CreateTensorFromExpr(const std::vector<EXPR *> &expr, std::vector<Tensor *> *tensors) {
   MS_ASSERT(tensors != nullptr);
   int ret = RET_OK;
@@ -183,7 +189,7 @@ int Node::MakeEntry(ExportSession *session) {
     auto format = expr(i)->format();
     std::string footer = (i > 0) ? ("-" + std::to_string(i)) : "";
     auto otensor = CreateTensor(name() + footer, type, data_type, odims, format, data);
-    std::cout << "tensor -" << last_id + idx << ": " << name() + footer << std::endl;
+    // std::cout << "tensor -" << last_id + idx << ": " << name() + footer << std::endl;
     idx++;
     session->meta_graph()->allTensors.emplace_back(std::move(otensor));
   }
@@ -199,7 +205,7 @@ int Node::MakeEntry(ExportSession *session) {
       MS_LOG(ERROR) << "failed to populate cnode";
       return RET_ERROR;
     }
-    std::cout << "node:" << cnode->name << " " << input_idx << " " << output_idx << std::endl;
+    // std::cout << "node:" << cnode->name << " " << input_idx << " " << output_idx << std::endl;
     session->meta_graph()->nodes.emplace_back(std::move(cnode));
   }
 

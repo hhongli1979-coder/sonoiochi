@@ -31,8 +31,7 @@ SoftmaxCrossEntropyM::SoftmaxCrossEntropyM() {
 }
 
 std::vector<EXPR *> SoftmaxCrossEntropyM::Grad(EXPR *expr) {
-  std::vector<EXPR *> res = {this->expr(1)};
-  return res;
+  return {this->expr(1)};
 }
 
 int SoftmaxCrossEntropyM::UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) {

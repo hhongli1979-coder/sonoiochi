@@ -23,14 +23,39 @@ namespace mindspore {
 namespace lite {
 
 TransposeM::TransposeM(const std::vector<int> &vector) {
-    auto param = malloc(sizeof(TransposeParameter));
-    memset(param,0,sizeof(TransposeParameter));
-    SetOpParam(param);
-    expr()->SetSize(2);
-    set_primitive(schema::PrimitiveType_Transpose);
-    std::vector<int>dims = {static_cast<int>(vector.size())};
-    set_name(UniqueName("Transpose"));
-    CreateConstTensor(1, dims, kNumberTypeInt32, KHWC, "axis",vector.data());
+  auto param = malloc(sizeof(TransposeParameter));
+  memset(param, 0, sizeof(TransposeParameter));
+  SetOpParam(param);
+  expr()->SetSize(2);
+  set_primitive(schema::PrimitiveType_Transpose);
+  std::vector<int> dims = {static_cast<int>(vector.size())};
+  set_name(UniqueName("Transpose"));
+  CreateConstTensor(1, dims, kNumberTypeInt32, KHWC, "axis", vector.data());
+}
+
+std::vector<int> TransposeM::Invert(const std::vector<int> &vector) {
+  std::vector<int> res;
+  for (size_t i = 0; i < vector.size(); i++) {
+    int idx = static_cast<int>(i);
+    auto val = std::find_if(vector.begin(), vector.end(), [idx](int x) { return (x == idx) ? true : false; });
+    if (val == vector.end()) {
+      MS_LOG(ERROR) << "Wrong index for " << idx;
+      return {};
+    }
+    res.push_back(std::distance(vector.begin(), val));
+  }
+  return res;
+}
+
+std::vector<EXPR *> TransposeM::Grad(EXPR *yt) {
+  auto tensor = input(1)->node();
+  auto data = tensor->data();
+  auto vec = data->Extract<int>();
+  auto invert = Invert(vec);
+  auto tran = new TransposeM(invert);
+  PushOp(tran);
+  auto grad = (*tran)({yt});
+  return grad;
 }
 
 int TransposeM::UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) {
@@ -39,11 +64,9 @@ int TransposeM::UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) {
   return RET_OK;
 }
 
+static ImportReg reg(schema::PrimitiveType_Transpose, ReturnNode<TransposeM>);
 
-static ImportReg reg(schema::PrimitiveType_Transpose,ReturnNode<TransposeM>);
+namespace NN {}
 
-namespace NN { 
-}
-
-}
-}
+}  // namespace lite
+}  // namespace mindspore

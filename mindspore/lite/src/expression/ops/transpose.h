@@ -34,6 +34,9 @@ class TransposeM : public Node {
     return (*trans)({in}).front();
   }
  int UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) override;
+ std::vector<EXPR *> Grad(EXPR *yt) override;
+ private:
+ std::vector<int> Invert(const std::vector<int> &vec);
 };
 
 }

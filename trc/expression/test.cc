@@ -19,9 +19,18 @@ int main(int argc, char **argv) {
     auto input = inputM->create("input");
     auto loss_fn = NN::SoftmaxCrossEntropy();
     AdamConfig cfg;
+    cfg.beta1_ = 0.5;
+    cfg.beta2_ = 0.7;
+    cfg.eps_=1e-2;
+    cfg.learning_rate_ = 1e-2;
     auto optimizer = NN::Adam(net->trainable_params(), cfg);
     auto train = net->TrainNet(optimizer,loss_fn,{input,label});
+    if (train == nullptr) {
+        std::cout << "failed to run network";
+        return -1;
+    }
     train->MakeMs("mobile_export_train.ms");
     delete train;
+    return 0;
 #endif
 }

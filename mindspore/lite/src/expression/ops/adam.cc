@@ -71,8 +71,8 @@ AdamM::AdamM(std::set<Node *> && learn, AdamConfig &cfg) {
   mul1->CreateConstTensor(1, {1}, kNumberTypeFloat32, KHWC, "beta1-data", &cfg.beta1_);
   auto o1 = (*mul1)({});
   assign1_ = (*assign1)({mul1->input(0), o1.front()}).front();
-  mul2->CreateConstTensor(0, {1}, kNumberTypeFloat32, KHWC, "beta1-power", &tmp);
-  mul2->CreateConstTensor(1, {1}, kNumberTypeFloat32, KHWC, "beta1-data", &cfg.beta2_);
+  mul2->CreateConstTensor(0, {1}, kNumberTypeFloat32, KHWC, "beta2-power", &tmp);
+  mul2->CreateConstTensor(1, {1}, kNumberTypeFloat32, KHWC, "beta2-data", &cfg.beta2_);
   auto o2 = (*mul2)({});
   assign2_ = (*assign2)({mul2->input(0),o2.front()}).front();
   expr()->set_params(3, o1.front());

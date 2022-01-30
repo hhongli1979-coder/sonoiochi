@@ -136,15 +136,19 @@ int Net::BuildGrad(Node *optimizer) {
     }
     auto inGrads = node->Grad(yt);
     for (size_t i = 0; i < node->inputs().size(); i++) {
-      EXPR *inGrad;
+      EXPR *inGrad ;
       if (i < inGrads.size()) {
         inGrad = inGrads[i];
       } else {
-        inGrad = yt;
+        inGrad = nullptr;
       }
       auto input = node->input(i);
       if (learn.find(input->node()) != learn.end()) {
         auto opt = optimizer->Clone(inGrad, input);
+        if (inGrad == nullptr) {
+          MS_LOG(ERROR) << "illegal null value for grad";
+          return RET_ERROR;
+        }
         if (opt.size() == 0) {
           MS_LOG(ERROR) << "optimizer for " << input->node()->name() << " failure";
           return RET_ERROR;
@@ -170,7 +174,11 @@ std::vector<EXPR *> Net::add(const std::vector<EXPR *> &input) {
 Net *Net::TrainNet(Node *optimizer, Node *loss_fn, std::vector<EXPR *> inputs) {
   auto net = new NetWithLoss(this, loss_fn);
   auto x = (*net)(inputs);
-  net->BuildGrad(optimizer);
+  auto res = net->BuildGrad(optimizer);
+  if (res != RET_OK) {
+    MS_LOG(ERROR) << "Build gradient network failed";
+    return nullptr;
+  }
   net->real_output_ = {loss_fn->output(0)};
   return net;
 }

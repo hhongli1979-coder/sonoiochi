@@ -81,8 +81,10 @@ std::vector<EXPR *> BatchNorm2dM::Grad(EXPR *yt) {
 
 int BatchNorm2dM::UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) {
   auto bn_param = reinterpret_cast<const BatchNormParameter *>(OpParam());
-  auto prim = new schema::BatchNormT;
+  auto prim = new schema::FusedBatchNormT;
   prim->epsilon = bn_param->epsilon_;
+  prim->momentum = bn_param->momentum_;
+  prim->mode = 0;
   cnode->primitive->value.value = prim;
   return RET_OK;
 }

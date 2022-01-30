@@ -26,6 +26,15 @@ class Param {
   void Copy(const std::vector<T> data) {
     Copy<T>(data.data(), data.size());
   }
+  
+  template<typename T>
+  std::vector<T> Extract() {
+    T *num = reinterpret_cast<T *>(data_.data());
+    std::vector<T> res(num,num+data_.size()/sizeof(T));
+    return res;
+  }
+
+
 
  private:
   size_t size_;
