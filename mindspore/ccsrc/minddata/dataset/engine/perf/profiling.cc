@@ -428,6 +428,28 @@ Status ProfilingManager::GetSysCpuUtilByTime(int32_t op_id, uint64_t start_ts, u
   auto node = std::dynamic_pointer_cast<CpuSampler>(sampling_node);
   return node->GetOpSysCpuUtil(op_id, start_ts, end_ts, result);
 }
+
+Status ProfilingManager::GetMainProcessMemoryInfo(std::string metric, std::vector<float> *result) {
+  if (metric != "VSS" && metric != "RSS" && metric != "PSS") {
+    return Status(StatusCode::kMDUnexpectedError,
+                  "Expected VSS, RSS or PSS but received invalid metric string:" + metric);
+  }
+  std::shared_ptr<Sampling> sampling_node;
+  RETURN_IF_NOT_OK(GetSamplingNode(kCpuSamplerName, &sampling_node));
+  auto node = std::dynamic_pointer_cast<CpuSampler>(sampling_node);
+  return node->GetProcessMemoryInfo(metric, result);
+}
+
+Status ProfilingManager::GetSystemMemoryInfo(std::string value, std::vector<float> *result) {
+  if (value != "TOTAL" && value != "AVAILABLE" && value != "USED") {
+    return Status(StatusCode::kMDUnexpectedError,
+                  "Expected TOTAL, AVAILABLE or USED but received invalid value string:" + value);
+  }
+  std::shared_ptr<Sampling> sampling_node;
+  RETURN_IF_NOT_OK(GetSamplingNode(kCpuSamplerName, &sampling_node));
+  auto node = std::dynamic_pointer_cast<CpuSampler>(sampling_node);
+  return node->GetSystemMemoryInfo(value, result);
+}
 #endif
 
 Status ProfilingManager::EpochToTimeInterval(int32_t epoch_num, uint64_t *start_ts, uint64_t *end_ts) {

@@ -273,6 +273,21 @@ class ProfilingManager {
   /// \param [out] result A vector with the sampled System CPU Utilization of the operator.
   /// \return Status object with the error code
   Status GetSysCpuUtilByTime(int32_t op_id, uint64_t start_ts, uint64_t end_ts, std::vector<uint16_t> *result);
+
+  /// \brief API to get information on main process mem usgae
+  /// \param [in] metric The desired memory usage metric - "VSS", "RSS" or "PSS"
+  /// VSS - virtual set size, virtual memory usage
+  /// RSS - resident set size, physical memory usage (includes shared libraries)
+  /// PSS - proportional set size, physical memory usage with proportional allocation of shared libraries
+  /// \param [out] result The desired value in MB
+  /// \return Status object with the error code
+  Status GetMainProcessMemoryInfo(std::string metric, std::vector<float> *result);
+
+  /// \brief API to get information on system mem usgae
+  /// \param [in] metric The desired memory value - "TOTAL", "AVAILABLE" or "USED"
+  /// \param [out] result The desired value in MB
+  /// \return Status object with the error code
+  Status GetSystemMemoryInfo(std::string value, std::vector<float> *result);
 #endif
 
   /// \brief API to get the connector size of an MD operator
