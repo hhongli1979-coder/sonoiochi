@@ -1,10 +1,13 @@
+import multiprocessing
 import ray
 
 class RayScheduler():
+    num_cpus = multiprocessing.cpu_count()
+
     @classmethod
     def init(cls):
         if not ray.is_initialized():
-            ray.init(num_cpus=32)
+            ray.init(num_cpus=cls.num_cpus)
 
 
     @classmethod

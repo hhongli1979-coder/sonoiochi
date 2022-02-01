@@ -44,6 +44,22 @@ def _remote_set_index(data, labels):
         meta_data = partition.RemoteMetaData(len(data.index), len(data.columns), type(data))
     return data, meta_data
 
+
+@ray.remote(num_returns=2)
+def _remote_squeeze(data, axis):
+    if axis == None or axis == 1 and len(data.columns) == 1:
+        output = data.squeeze(axis=1)
+    elif axis == None or axis == 0 and len(data.index) == 1:
+        output = data.squeeze(axis=0)
+    else:
+        output = data
+    if isinstance(output, pandas.Series):
+        meta_data = partition.RemoteMetaData(len(output.index), 1, type(output))
+    else:
+        meta_data = partition.RemoteMetaData(len(output.index), len(output.columns), type(output))
+    return output, meta_data
+
+
 #-------------------------------
 # Multiple data remote functions
 #-------------------------------

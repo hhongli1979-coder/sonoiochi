@@ -114,6 +114,12 @@ class DSPartition(object):
         return self._container_type
 
 
+    def squeeze(self, axis):
+        future_id, meta_data_id = Scheduler.remote(rf._remote_squeeze, self.data_id, axis)
+        output_partition = DSPartition(future_id, meta_data_id, coord=self.coord)
+        return output_partition
+
+
 class RemoteMetaData(object):
     def __init__(self, num_rows, num_cols, container_type):
         self.num_rows = num_rows
