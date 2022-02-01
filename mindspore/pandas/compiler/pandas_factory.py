@@ -354,3 +354,24 @@ class AsType:
             return df.astype({k: v for k, v in self.dtype.items() if k in df}, self.copy, self.errors)
         else:
             return df.astype(self.dtype, self.copy, self.errors)
+
+
+class SetItemPartition:
+    def __init__(self, axis, value, **kwargs):
+        self.axis = axis
+        self.value = value
+        self.kwargs = kwargs
+
+    def __call__(self, df, internal_indices=[]):
+        df = df.copy()
+        if len(internal_indices) == 1:
+            if self.axis == 0:
+                df[df.columns[internal_indices[0]]] = self.value
+            else:
+                df.iloc[internal_indices[0]] = self.value
+        else:
+            if self.axis == 0:
+                df[df.columns[internal_indices]] = self.value
+            else:
+                df.iloc[internal_indices] = self.value
+        return df

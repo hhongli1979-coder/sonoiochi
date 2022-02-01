@@ -16,7 +16,7 @@ import numpy as np
 import pandas
 from pandas.core.common import is_bool_indexer
 from pandas.core.indexing import check_bool_indexer
-from pandas._libs.lib import no_default
+from pandas._libs.lib import no_default, is_list_like
 
 import mindspore.pandas as mpd
 from mindspore.pandas.util import *
@@ -599,6 +599,19 @@ class QueryCompiler:
         else:
             frame = df.backend_frame.map(func)
         return mpd.DataFrame(frame)
+
+    @classmethod
+    def setitem(cls, input_dataframe, axis, key, value):
+        setitem_part_func = ff.setitem_part_func(axis=axis, value=value)
+        new_dataframe = input_dataframe.backend_frame.apply_select_indice(
+            axis,
+            setitem_part_func,
+            [key],
+            None,
+            new_index = input_dataframe.backend_frame.index,
+            new_columns = input_dataframe.backend_frame.columns,
+            keep_reminding = True)
+        return mpd.DataFrame(new_dataframe)
 
 
 def get_groupby_reduce_functions(groupby_method_name, by_names):

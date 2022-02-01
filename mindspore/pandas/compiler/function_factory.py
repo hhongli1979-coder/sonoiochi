@@ -115,3 +115,7 @@ class FunctionFactory:
     @classmethod
     def astype(cls, **kwargs):
         return cls.ff_.AsType(**kwargs)
+
+    @classmethod
+    def setitem_part_func(cls, axis, value, **kwargs):
+        return cls.ff_.SetItemPartition(axis=axis, value=value, **kwargs)

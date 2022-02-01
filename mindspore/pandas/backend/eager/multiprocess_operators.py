@@ -5,7 +5,7 @@ import pandas
 
 from .ds_partition import DSPartition as Partition
 from .multithread_operators import to_csv
-from .partition_operators import to_numpy, to_pandas, get_column_widths, get_row_lengths, get_dict_of_partition_index
+from .partition_operators import to_numpy, to_pandas
 
 import mindspore.pandas as mpd
 if mpd.config.concurrency == "multiprocess":
@@ -225,22 +225,14 @@ def axis_partition(partitions, axis):
     return output_partitions
 
 
-def mask(partitions, rows_index, columns_index):
-    partition_column_widths = get_column_widths(partitions)
-    partition_row_lengths = get_row_lengths(partitions)
+def mask(partitions, rows_index, columns_index, rows_partition_index_dict, columns_partition_index_dict):
     num_rows, num_cols = partitions.shape
-
+    
     if rows_index is not None:
-        rows_partition_index_dict = get_dict_of_partition_index(partitions, partition_row_lengths, rows_index)
         num_rows = len(rows_partition_index_dict)
-    else:
-        rows_partition_index_dict = {i: slice(None) for i in range(num_rows)}
 
     if columns_index is not None:
-        columns_partition_index_dict = get_dict_of_partition_index(partitions, partition_column_widths, columns_index)
         num_cols = len(columns_partition_index_dict)
-    else:
-        columns_partition_index_dict = {i: slice(None) for i in range(num_cols)}
 
     output_shape = (num_rows, num_cols)
     output_partitions = np.ndarray(output_shape, dtype=object)

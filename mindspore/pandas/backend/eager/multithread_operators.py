@@ -103,6 +103,43 @@ def axis_partition(partitions, axis):
     return output_parts
 
 
+def axis_partition_to_selected_indices(partitions, axis, func, indices, keep_reminding=False):
+    if partitions.size == 0:
+        return np.array([[]])
+    if keep_reminding:
+        selected_partitions = partitions
+    else:
+        selected_partitions = partitions if axis else partitions.T
+        selected_partitions = np.array([selected_partitions[i] for i in indices])
+        selected_partitions = selected_partitions if axis else selected_partitions.T
+    if axis == 0:
+        reminded_partitions = axis_partition(partitions, axis)[0]
+        applied_partitions = axis_partition(selected_partitions, axis)[0]
+    else:
+        reminded_partitions = axis_partition(partitions, axis)[:, 0]
+        applied_partitions = axis_partition(selected_partitions, axis)[:, 0]
+    if not keep_reminding:
+        output_partitions = np.ndarray((len(applied_partitions), 1), dtype=object)
+        with concurrent.futures.ThreadPoolExecutor() as executor:
+            future_parts = {executor.submit(part.apply, func, internal_indices=indices[i]) : j for i, j, part in zip(indices, range(len(indices)), applied_partitions)}
+            for future in concurrent.futures.as_completed(future_parts):
+                idx = future_parts[future]
+                output_partitions[idx] = future.result()
+    else:
+        output_partitions = np.ndarray((len(reminded_partitions), 1), dtype=object)
+        with concurrent.futures.ThreadPoolExecutor() as executor:
+            future_parts = {executor.submit(part.apply, func, internal_indices=indices[i]) : i for i, part in zip(indices, applied_partitions)}
+            for future in concurrent.futures.as_completed(future_parts):
+                idx = future_parts[future]
+                output_partitions[idx] = future.result()
+        ##fill up the output_partitions with the reminded_partitions
+        for i in range(len(reminded_partitions)):
+            if i not in indices:
+                output_partitions[i] = reminded_partitions[i]
+    result = output_partitions if axis else output_partitions.T
+    return result
+
+
 def groupby_map(partitions, axis, keys_partitions, map_func):
     """Perform repartitioning along given axis
 
@@ -191,6 +228,7 @@ def to_csv_row(a, i, row_parts, path_or_buf, **kwargs):
                     f.write(csv_str)
         # proc is done writing, so indicate this to all procs after current proc.
         a[i] = True
+
 
 def to_csv(parts, path_or_buf, **kwargs):
     '''

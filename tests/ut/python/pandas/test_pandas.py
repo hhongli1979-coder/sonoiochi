@@ -614,6 +614,14 @@ def test_astype():
     TESTUTIL.compare(test_category, create_fn=create_df_astype)
 
 
+def test_setitem():
+    def test_setitem_column_wise(df):
+        df['A'] = [0, 0, 0, 0, 0, 0]
+        return df
+
+    TESTUTIL.compare(test_setitem_column_wise, create_fn=TESTUTIL.create_df_small)
+
+
 if __name__ == "__main__":
     import argparse
     parser = argparse.ArgumentParser()
@@ -673,3 +681,4 @@ if __name__ == "__main__":
     test_getitem()
     test_transpose()
     test_astype()
+    test_setitem()

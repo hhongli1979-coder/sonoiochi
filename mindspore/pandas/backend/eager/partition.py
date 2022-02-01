@@ -14,8 +14,8 @@ class Partition(object):
         else:
             self.valid = False
 
-    def apply(self, apply_func):
-        output_data = apply_func(self.data)
+    def apply(self, apply_func, *args, **kwargs):
+        output_data = apply_func(self.data, *args, **kwargs)
         new_num_rows, new_num_columns = len(output_data.index), len(output_data.columns)
         output_partition = Partition(output_data, coord=self.coord, num_rows=new_num_rows, num_cols=new_num_columns)
         return output_partition
@@ -50,11 +50,11 @@ class Partition(object):
         return self.data.columns
 
     def mask(self, row_indices, column_indices):
-        if row_indices is None:
+        if row_indices is None or isinstance(row_indices, slice):
             new_data = self.data.iloc[:, column_indices]
             new_num_rows = len(self.data)
             new_num_cols = len(column_indices)
-        elif column_indices is None:
+        elif column_indices is None or isinstance(column_indices, slice):
             new_data = self.data.iloc[row_indices, :]
             new_num_rows = len(row_indices)
             new_num_cols = len(self.data.columns)

@@ -1,3 +1,4 @@
+from collections import OrderedDict
 import pandas
 import numpy as np
 import mindspore.pandas as mpd
@@ -40,6 +41,10 @@ class EagerFrame(BaseFrame):
     @property
     def columns(self):
         return self.columns_from_partitions()
+
+    @property
+    def axes(self):
+        return [self.index, self.columns]
 
     def index_from_partitions(self):
         index0 = self.partitions[0, 0].index
@@ -170,8 +175,81 @@ class EagerFrame(BaseFrame):
     def to_csv(self, path_or_buf=None, **kwargs):
         return self.ops.to_csv(self.partitions, path_or_buf, **kwargs)
 
+    def get_column_widths_of_partitions(self):
+        col_widths = [part.num_cols for part in self.partitions[0]]
+        return col_widths
+
+    def get_row_lengths_of_partitions(self):
+        row_lengths = [part.num_rows for part in self.partitions[:, 0]]
+        return row_lengths
+
+    def get_dict_of_partition_index(self, axis, indices):
+        ###NOTE: reference of Modin source code
+        """
+        Parameters:
+        axis (int, {0 or 1}): get indices along the rows or columns (0 - rows, 1 - columns)
+        indices (list-like): the global indices to convert
+        """
+        # Sort and convert negative indices to positive
+        indices = np.sort(
+            [i if i >= 0 else max(0, len(self.axes[axis]) + i) for i in indices]
+        )
+        if axis == 0:
+            bins = np.array(self.get_row_lengths_of_partitions())
+        else:
+            bins = np.array(self.get_column_widths_of_partitions())
+        cumulative = np.append(bins[:-1].cumsum(), np.iinfo(bins.dtype).max)
+        partition_ids = np.digitize(indices, cumulative)
+        count_for_each_partition = np.array([(partition_ids == i).sum() for i in range(len(cumulative))]).cumsum()
+
+        def internal(block_idx, global_index):
+            """Transform global index to internal one for given block (identified by its index)."""
+            return (
+                global_index
+                if not block_idx
+                else np.subtract(
+                    global_index, cumulative[min(block_idx, len(cumulative) - 1) - 1]
+                )
+            )
+
+        if count_for_each_partition[0] > 0:
+            first_partition_indices = [
+                (0, internal(0, indices[slice(count_for_each_partition[0])]))
+            ]
+        else:
+            first_partition_indices = []
+        partition_ids_with_indices = first_partition_indices + [
+            (
+                i,
+                internal(
+                    i,
+                    indices[
+                        slice(
+                            count_for_each_partition[i - 1],
+                            count_for_each_partition[i],
+                        )
+                    ],
+                ),
+            )
+            for i in range(1, len(count_for_each_partition))
+            if count_for_each_partition[i] > count_for_each_partition[i - 1]
+        ]
+
+        return OrderedDict(partition_ids_with_indices)
+
     def mask(self, rows_index, columns_index):
-        output_partitions = self.ops.mask(self.partitions, rows_index, columns_index)
+        num_rows, num_cols = self.partitions.shape
+        if rows_index is not None:
+            rows_partition_index_dict = self.get_dict_of_partition_index(0, rows_index)
+        else:
+            rows_partition_index_dict = {i: slice(None) for i in range(num_rows)}
+
+        if columns_index is not None:
+            columns_partition_index_dict = self.get_dict_of_partition_index(1, columns_index)
+        else:
+            columns_partition_index_dict = {i: slice(None) for i in range(num_cols)}
+
+        output_partitions = self.ops.mask(self.partitions, rows_index, columns_index, rows_partition_index_dict, columns_partition_index_dict)
         return EagerFrame(output_partitions)
 
     def groupby_reduce(self, axis, keys, map_func, reduce_func, **kwargs):
@@ -232,7 +310,7 @@ class EagerFrame(BaseFrame):
 
         Args:
             func (callable): The function to apply.
-            indice (int): The indice of the partition on thi given axis.
+            indice (int): The indice of the partition on this given axis.
             axis (int, {0, 1}): 0 for column partition, 1 for row partition.
 
         Returns:
@@ -277,6 +355,39 @@ class EagerFrame(BaseFrame):
                 self.partitions[indice, i] = Partition(data, coord=(indice, i), num_rows=data_r, num_cols=data_c)
                 pos += row_df_lens[i]
         return self
+
+    def apply_select_indice(self, axis, func, labels, indices, new_index, new_columns, keep_reminding=False):
+        """
+        Apply a function across an entire axis for a subset of the data
+
+        Parameters:
+        axis (int, {0,1}): 0 for column partition, 1 for row partition
+        func (callable): The function to apply
+        labels (list-like): the index/columns keys to apply over, default: None
+        indices (list-like): the numeric indices to apply over, default: None
+        new_index (list-like): the new index of the result
+        new_columns (list-like): the new columns of the result
+        keep_reminding (boolean): whetheror not to drop the data that is not applied over, default: False
+
+        Returns:
+            EagerFrame: a new EagerFrame
+
+        """
+        assert labels is not None or indices is not None
+        old_index = self.index if axis else self.columns
+        if labels is not None:
+            indices = old_index.get_indexer_for(labels)
+        dict_indices = self.get_dict_of_partition_index(axis^1, indices)
+        output_partitions = self.ops.axis_partition_to_selected_indices(self.partitions, axis, func, dict_indices, keep_reminding=keep_reminding)
+        #overwrite self.partitions
+        self.partitions = output_partitions
+        ## need to be added when we can initialize eager_frame with index and column
+        # if new_index is None:
+        #     new_index = self.index if axis == 1 else None
+        # if new_columns is None:
+        #     new_columns = self.columns if axis == 0 else None
+        return EagerFrame(self.partitions)
+
 
     def to_labels(self, column_list: list, drop: bool = True):
         extracted_columns = self.get_columns(column_list).to_pandas()
@@ -327,6 +438,6 @@ class EagerFrame(BaseFrame):
                                          axis=1)
 
         return EagerFrame(view_parts)
-    
+
     def transpose(self):
         self.partitions = self.partitions.T
