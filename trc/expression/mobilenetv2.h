@@ -24,7 +24,7 @@ class ConvBNReLU : public Net {
 
 class InvertedResidual : public Net {
  public:
-  InvertedResidual(int inp, int oup, int stride, float expand_ratio);
+  InvertedResidual(int inp, int oup, int stride, int expand_ratio);
   std::vector<EXPR *> construct(const std::vector<EXPR *> &input) override;
 
  private:
@@ -34,7 +34,7 @@ class InvertedResidual : public Net {
 
 class MobileNetV2Backbone : public Net {
  public:
-  MobileNetV2Backbone(float width_mult = 1., int round_nearest = 8, int input_channel = 3, int last_channel = 1280);
+  MobileNetV2Backbone(float width_mult = 1., int round_nearest = 8, int input_channel = 32, int last_channel = 1280);
   std::vector<EXPR *> construct(const std::vector<EXPR *> &input) override;
   int out_channels_;
  private:

@@ -64,9 +64,13 @@ int main(int argc, char *argv[]) {
   EXPR *input = inputM->create("input");
   auto loss = NN::SoftmaxCrossEntropy();
   Net *mnv2 = MobileNetV2();
-  // auto x = (*mnv2)({input});
-  // mnv2->PrintDot();
+  auto x = (*mnv2)({input});
+  mnv2->MakeMs("mnv2.ms");
   AdamConfig cfg;
+  cfg.beta1_ = 0.5;
+  cfg.beta2_ = 0.7;
+  cfg.eps_= 1e-2;
+  cfg.learning_rate_ = 1e-2;
   auto optimizer = NN::Adam(mnv2->trainable_params(), cfg);
   auto trained = mnv2->TrainNet(optimizer, loss, {input,label});
   trained->MakeMs("mnv2_train.ms");

@@ -49,11 +49,11 @@ Node *Mul();
 Node *Neg();
 Node *SoftmaxCrossEntropy();
 Net *Sequential();
-Node *Adam(std::set<Node *> &&learn, AdamConfig &cfg);
+Node *Adam(std::set<Node *> &&learn, const AdamConfig &cfg);
 
 // TODO
 Node *Softmax();
-Node *BatchNorm2D(int outp, float momentum = 0.9, float epsilon = 1e-5f);
+Node *BatchNorm2D(int outp, float momentum = 0.1, float epsilon = 1e-5f);
 Node *Sigmoid();
 Node *DropOut();
 Node *ReLU6();

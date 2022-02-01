@@ -28,7 +28,7 @@ namespace lite {
 class AdamM: public Node {
   public:
   AdamM() = default;
-  AdamM(std::set<Node *> && learn, AdamConfig &cfg);
+  AdamM(std::set<Node *> && learn, const AdamConfig &cfg);
   std::vector<EXPR *> Clone(EXPR* grad, EXPR* weight) override;
   void AddNetOutput(std::vector<EXPR *> &output) override { 
     output.push_back(assign1_);

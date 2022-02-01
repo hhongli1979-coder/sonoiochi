@@ -9,7 +9,8 @@ CFLAGS = -g
 CFLAGS += -I $(BASE)/mindspore/lite  \
           -I $(BASE)/mindspore/lite/build \
           -I $(BASE)/mindspore/lite/build/_deps/flatbuffers-src/include/ \
-          -I $(BASE)/mindspore
+          -I $(BASE)/mindspore \
+		  -I $(BASE)/mindspore/core
 
 LDFLAGS += $(BASE)/mindspore/lite/build/_deps/flatbuffers-src/_build/libflatbuffers.a
 

@@ -53,7 +53,7 @@ ConvM::ConvM(const ConvConfig &cfg) : Node() {
   set_name(UniqueName("Conv"));
   Param::Mode mode = Param::String2Enum(cfg.weight_init_);
   std::vector<int> dims = {conv_param->output_channel_, conv_param->kernel_h_, conv_param->kernel_w_,
-                           conv_param->input_channel_};
+                           conv_param->input_channel_/conv_param->group_};
   auto w = CreateWeights(dims, kNumberTypeFloat32, KHWC, mode, "weights");
   expr()->set_params(1,w);
   if (cfg.has_bias) {
@@ -116,6 +116,7 @@ int ConvM::UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) {
   prim->group = conv_param->group_;
   prim->pad_mode = static_cast<schema::PadMode>(conv_param->pad_mode_);
   prim->pad_list = {conv_param->pad_u_, conv_param->pad_d_, conv_param->pad_l_, conv_param->pad_r_};
+  prim->mode = 1;
   cnode->primitive->value.value = prim;
   return RET_OK;
 }

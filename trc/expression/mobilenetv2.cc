@@ -28,14 +28,17 @@ ConvBNReLU::ConvBNReLU(int in_planes, int out_planes, int kernel_size, int strid
   Node *conv;
   features_ = NN::Sequential();
   int padding = (kernel_size - 1) / 2;
-  cfg.padding_ = {padding, padding, 0, 0};
+  cfg.padding_ = {padding, padding, padding, padding};
   cfg.in_channel_ = in_planes;
   cfg.out_channel_ = out_planes;
   cfg.stride_ = {stride, stride};
+  cfg.kernel_size_={kernel_size,kernel_size};
+  cfg.pad_mode_ = Pad_pad;
   if (groups == 1) {
     conv = NN::Conv2D(cfg);
   } else {
     cfg.out_channel_ = in_planes;
+    cfg.group_ = groups;
     conv = NN::Conv2D(cfg);
   }
   features_->Add(conv);
@@ -49,11 +52,11 @@ std::vector<EXPR *> ConvBNReLU::construct(const std::vector<EXPR *> &input) {
   return x;
 }
 
-InvertedResidual::InvertedResidual(int inp, int oup, int stride, float expand_ratio) {
-  int hidden_dim = static_cast<int>(std::round(inp * expand_ratio));
+InvertedResidual::InvertedResidual(int inp, int oup, int stride, int expand_ratio) {
+  int hidden_dim = inp * expand_ratio;
   use_res_connect_ = (stride == 1) && (inp == oup);
   residual_ = NN::Sequential();
-  if (expand_ratio != 1.f) {
+  if (expand_ratio != 1 ) {
     auto conv_relu = new ConvBNReLU(inp, hidden_dim, 1);
     residual_->Add(conv_relu);
   }
@@ -65,7 +68,6 @@ InvertedResidual::InvertedResidual(int inp, int oup, int stride, float expand_ra
   residual_->Add(conv_relu);
   residual_->Add(NN::Conv2D(cfg));
   residual_->Add(NN::BatchNorm2D(oup));
-  residual_->Add(NN::ReLU6());
   REG(residual_);
 }
 
@@ -86,7 +88,7 @@ MobileNetV2Backbone::MobileNetV2Backbone(float width_mult, int round_nearest, in
   features_ = NN::Sequential();
   features_->Add(convBNReLU);
   for (auto &itr : cfg) {
-    float t = static_cast<float>(itr.at(0));
+    int t = itr.at(0);
     int c = itr.at(1);
     int n = itr.at(2);
     int s = itr.at(3);

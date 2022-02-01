@@ -50,6 +50,7 @@ BatchNorm2dM::BatchNorm2dM(int outp, float momentum, float epsilon) {
   auto var = Node::CreateWeights(dims, kNumberTypeFloat32, KHWC, Param::Mode::ONES,"var");
   expr()->set_params(4,var);
   SetOutputs(bn_outputs);
+  SetLearn();
 }
 
 BatchNorm2dGradM::BatchNorm2dGradM(BatchNorm2dM &bn_node) : Node() {

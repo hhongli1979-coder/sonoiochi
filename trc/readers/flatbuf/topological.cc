@@ -2,20 +2,20 @@
 // sorting of a DAG
 #include "topological.h"
 
-TGraph::TGraph(int V)
+TopoGraph::TopoGraph(int V)
 {
     this->V = V;
     adj = new std::list<int>[V];
 }
  
-void TGraph::addEdge(int v, int w)
+void TopoGraph::addEdge(int v, int w)
 {
     // Add w to v’s list.
     adj[v].push_back(w);
 }
  
 // A recursive function used by topologicalSort
-void TGraph::topologicalSortUtil(int v, bool visited[],
+void TopoGraph::topologicalSortUtil(int v, bool visited[],
                                 std::stack<int>& Stack)
 {
     // Mark the current node as visited.
@@ -35,7 +35,7 @@ void TGraph::topologicalSortUtil(int v, bool visited[],
  
 // The function to do Topological Sort.
 // It uses recursive topologicalSortUtil()
-std::vector<int> TGraph::topologicalSort()
+std::vector<int> TopoGraph::topologicalSort()
 {
     std::stack<int> Stack;
  

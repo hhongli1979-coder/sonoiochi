@@ -16,6 +16,7 @@
 
 #include "src/expression/ops/adam.h"
 #include <memory>
+#include <set>
 #include "src/expression/ops.h"
 #include "src/expression/ops/assign.h"
 #include "nnacl/fp32_grad/optimizer.h"
@@ -23,18 +24,19 @@
 namespace mindspore {
 namespace lite {
 
-std::vector<EXPR *> AdamM::Clone(EXPR* grad, EXPR* weight) {
+std::vector<EXPR *> AdamM::Clone(EXPR *grad, EXPR *weight) {
   auto adam = new AdamM();
+  adam->set_name("optimizer-Adam");
   adam->CloneOpParam<AdamParameter>(OpParam());
-  adam->set_name(UniqueName(name()));
+  adam->update_name(weight->node()->name());
   adam->set_primitive(primitive());
   adam->expr()->SetSize(10);
   // setup weight and momentum
   adam->expr()->set_params(0, weight);
   auto dims = grad->dims();
-  auto m = adam->CreateWeights(dims, kNumberTypeFloat32, KHWC,Param::ZEROS, "m");
+  auto m = adam->CreateWeights(dims, kNumberTypeFloat32, KHWC, Param::ZEROS, "m");
   adam->expr()->set_params(1, m);
-  auto v = adam->CreateWeights(dims, kNumberTypeFloat32, KHWC,Param::ZEROS,"v");
+  auto v = adam->CreateWeights(dims, kNumberTypeFloat32, KHWC, Param::ZEROS, "v");
   adam->expr()->set_params(2, v);
   // copy parameters
   for (int i = 3; i < 9; i++) {
@@ -44,8 +46,8 @@ std::vector<EXPR *> AdamM::Clone(EXPR* grad, EXPR* weight) {
   return (*adam)(adam->inputs());
 }
 
-AdamM::AdamM(std::set<Node *> && learn, AdamConfig &cfg) {
-  auto op_param = reinterpret_cast<AdamParameter*>(malloc(sizeof(AdamParameter)));
+AdamM::AdamM(std::set<Node *> &&learn, const AdamConfig &cfg) {
+  auto op_param = reinterpret_cast<AdamParameter *>(malloc(sizeof(AdamParameter)));
   if (op_param == nullptr) {
     MS_LOG(ERROR) << " cannot allocate ActivationParameter";
     return;
@@ -74,7 +76,7 @@ AdamM::AdamM(std::set<Node *> && learn, AdamConfig &cfg) {
   mul2->CreateConstTensor(0, {1}, kNumberTypeFloat32, KHWC, "beta2-power", &tmp);
   mul2->CreateConstTensor(1, {1}, kNumberTypeFloat32, KHWC, "beta2-data", &cfg.beta2_);
   auto o2 = (*mul2)({});
-  assign2_ = (*assign2)({mul2->input(0),o2.front()}).front();
+  assign2_ = (*assign2)({mul2->input(0), o2.front()}).front();
   expr()->set_params(3, o1.front());
   expr()->set_params(4, o2.front());
   CreateConstTensor(5, {1}, kNumberTypeFloat32, KHWC, "learning-rate", &cfg.learning_rate_);
@@ -93,7 +95,7 @@ int AdamM::UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) {
 }
 
 namespace NN {
-Node *Adam(std::set<Node *> && learn, AdamConfig &cfg) {
+Node *Adam(std::set<Node *> &&learn, const AdamConfig &cfg) {
   auto a = new AdamM(std::move(learn), cfg);
   return a;
 }
@@ -101,4 +103,3 @@ Node *Adam(std::set<Node *> && learn, AdamConfig &cfg) {
 
 }  // namespace lite
 }  // namespace mindspore
-
