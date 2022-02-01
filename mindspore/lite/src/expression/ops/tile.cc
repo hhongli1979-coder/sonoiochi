@@ -22,7 +22,7 @@ namespace mindspore {
 namespace lite {
 TileM::TileM(const std::vector<int> &multiples) : Node() {
   expr()->SetSize(2);
-  TileParameter *param = reinterpret_cast<TileParameter *>(malloc(sizeof(TileParameter)));
+  TileParameter *param = reinterpret_cast<TileParameter *>(calloc(1, sizeof(TileParameter)));
   if (param == nullptr) {
     MS_LOG(ERROR) << " cannot allocate ConvParameter";
     return;
@@ -37,7 +37,11 @@ TileM::TileM(const std::vector<int> &multiples) : Node() {
 
 int TileM::UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) {
   auto tile_param = reinterpret_cast<const TileParameter *>(OpParam());
-  auto prim = new schema::TileFusionT;
+  auto prim = new (std::nothrow) schema::TileFusionT;
+  if (prim == nullptr) {
+  MS_LOG(ERROR) << "Cannot allocate primitive";
+  return RET_ERROR;
+  }
   for (size_t i = 0; i < tile_param->dims_size_; i++) {
     prim->dims.push_back(tile_param->dims_[i]);
   }
@@ -47,7 +51,10 @@ int TileM::UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) {
 
 namespace NN {
 Node *Tile(const std::vector<int> &multiples) {
-  auto node = new TileM(multiples);
+  auto node = new (std::nothrow) TileM(multiples);
+  if (node == nullptr) {
+  MS_LOG(ERROR) << "Cannot allocate tile node";
+  }
   return node;
 }
 }  // namespace NN

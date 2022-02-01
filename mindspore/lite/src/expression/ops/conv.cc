@@ -25,7 +25,7 @@
 namespace mindspore {
 namespace lite {
 ConvM::ConvM(const ConvConfig &cfg) : Node() {
-  auto op_param = malloc(sizeof(ConvParameter));
+  auto op_param = calloc(1, sizeof(ConvParameter));
   if (op_param == nullptr) {
     MS_LOG(ERROR) << " cannot allocate ConvParameter";
     return;
@@ -55,7 +55,7 @@ ConvM::ConvM(const ConvConfig &cfg) : Node() {
   std::vector<int> dims = {conv_param->output_channel_, conv_param->kernel_h_, conv_param->kernel_w_,
                            conv_param->input_channel_/conv_param->group_};
   auto w = CreateWeights(dims, kNumberTypeFloat32, KHWC, mode, "weights");
-  expr()->set_params(1,w);
+  expr()->set_params(1, w);
   if (cfg.has_bias) {
     bias_ = new BiasAddM(KHWC);
     bias_->update_name(name());
@@ -105,7 +105,11 @@ std::vector<EXPR *> ConvM::Grad(EXPR *yt) {
 
 int ConvM::UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) {
   auto conv_param = reinterpret_cast<const ConvParameter *>(OpParam());
-  auto prim = new schema::Conv2DFusionT;
+  auto prim = new (std::nothrow) schema::Conv2DFusionT;
+  if (prim == nullptr) {
+  MS_LOG(ERROR) << "Cannot allocate primitive";
+  return RET_ERROR;
+  }
   prim->activation_type = static_cast<schema::ActivationType>(conv_param->act_type_);
   prim->format = static_cast<schema::Format>(conv_param->out_format_);
   prim->stride = {conv_param->stride_h_, conv_param->stride_w_};
@@ -183,7 +187,11 @@ static ImportReg reg(schema::PrimitiveType_Conv2DFusion, ReturnNode<ConvM>);
 
 namespace NN {
 Node *Conv2D(const ConvConfig &cfg) {
-  auto c = new ConvM(cfg);
+  auto c = new (std::nothrow) ConvM(cfg);
+  if (c == nullptr) {
+  MS_LOG(ERROR) << "Cannot allocate Convolution object";
+  return nullptr;
+  }
   return c;
 }
 }  // namespace NN

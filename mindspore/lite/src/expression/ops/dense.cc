@@ -15,6 +15,7 @@
  */
 
 #include "src/expression/ops/dense.h"
+#include <memory>
 #include "src/expression/cfg.h"
 #include "src/expression/ops/biasadd.h"
 #include "src/expression/ops/depend.h"
@@ -26,7 +27,7 @@
 namespace mindspore {
 namespace lite {
 DenseM::DenseM(DenseConfig &cfg) : Node() {
-  auto op_param = malloc(sizeof(MatMulParameter));
+  auto op_param = calloc(1, sizeof(MatMulParameter));
   if (op_param == nullptr) {
     MS_LOG(ERROR) << " cannot allocate MatMulParameter";
     return;
@@ -41,8 +42,8 @@ DenseM::DenseM(DenseConfig &cfg) : Node() {
   param->a_transpose_ = false;
   param->b_transpose_ = true;
   std::vector<int> dims = {param->row_, param->col_};
-  auto w = Node::CreateWeights(dims, kNumberTypeFloat32, KHWC,  Param::Mode::NORMAL,"weights");
-  expr()->set_params(1,w);
+  auto w = Node::CreateWeights(dims, kNumberTypeFloat32, KHWC, Param::Mode::NORMAL, "weights");
+  expr()->set_params(1, w);
   if (cfg.has_bias_) {
     wbias_ = CreateWeights({cfg.out_channels_}, kNumberTypeFloat32, KHWC, Param::Mode::ZEROS, "bias_weights");
     bias_ = new BiasAddM(KHWC);
@@ -53,12 +54,12 @@ DenseM::DenseM(DenseConfig &cfg) : Node() {
   SetLearn();
 }
 
-std::vector <EXPR *> DenseM::construct(const std::vector<EXPR *> &inputs) {
-   auto x = Node::construct(inputs);
-   if (bias_ != nullptr) {
-    x = (*bias_)({x.front(),wbias_});
-   }
-   return x;
+std::vector<EXPR *> DenseM::construct(const std::vector<EXPR *> &inputs) {
+  auto x = Node::construct(inputs);
+  if (bias_ != nullptr) {
+    x = (*bias_)({x.front(), wbias_});
+  }
+  return x;
 }
 
 std::vector<EXPR *> DenseM::Grad(EXPR *yt) {
@@ -67,14 +68,18 @@ std::vector<EXPR *> DenseM::Grad(EXPR *yt) {
   bool tb = src_param->b_transpose_;
 
   // dx grad op
-  auto dxGrad = new DenseM();
+  auto dxGrad = new (std::nothrow) DenseM();
+  if (dxGrad == nullptr) {
+    MS_LOG(ERROR) << "Cannot allocate dxGrad ";
+    return {};
+  }
   PushOp(dxGrad);
   dxGrad->CloneOpParam<MatMulParameter>(opParam_);
   dxGrad->set_primitive(schema::PrimitiveType_MatMulFusion);
   auto dxGradParam = reinterpret_cast<MatMulParameter *>(dxGrad->OpParam());
   dxGradParam->a_transpose_ = (ta && tb);
   dxGradParam->b_transpose_ = (ta || !tb);
-  dxGrad->set_name(name() + kGradName+"/dxGrad");
+  dxGrad->set_name(name() + kGradName + "/dxGrad");
   EXPR *dx = nullptr;
   if (ta) {
     dx = (*dxGrad)({input(1), yt}).front();
@@ -94,15 +99,14 @@ std::vector<EXPR *> DenseM::Grad(EXPR *yt) {
   auto dwGradParam = reinterpret_cast<MatMulParameter *>(dwGrad->OpParam());
   dwGradParam->a_transpose_ = (!ta || tb);
   dwGradParam->b_transpose_ = ta && tb;
-  dwGrad->set_name(name() + kGradName+"/dwGrad");
+  dwGrad->set_name(name() + kGradName + "/dwGrad");
   EXPR *dw = nullptr;
   if (tb) {
     dw = (*dwGrad)({yt, input(0), de}).front();
   } else {
     dw = (*dwGrad)({input(0), yt, de}).front();
   }
-  std::vector<EXPR *> res = {dx, dw};
-  return res;
+  return {dx, dw};
 }
 int DenseM::UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) {
   auto dense_param = reinterpret_cast<const MatMulParameter *>(OpParam());
@@ -113,21 +117,22 @@ int DenseM::UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) {
   return RET_OK;
 }
 
-void DenseM::SetLearn() {
-  AddLearn(input(1)->node());
-}
+void DenseM::SetLearn() { AddLearn(input(1)->node()); }
 
-static ImportReg reg(schema::PrimitiveType_MatMulFusion,ReturnNode<DenseM>);
+static ImportReg reg(schema::PrimitiveType_MatMulFusion, ReturnNode<DenseM>);
 
 namespace NN {
- Node *Dense(int in, int out, bool has_bias) {
+Node *Dense(int in, int out, bool has_bias) {
   DenseConfig cfg;
   cfg.in_channels_ = in;
   cfg.out_channels_ = out;
   cfg.has_bias_ = has_bias;
-  auto l = new DenseM(cfg);
+  auto l = new (std::nothrow) DenseM(cfg);
+  if (l == nullptr) {
+    MS_LOG(ERROR) << "Cannot allocate Dense object";
+  }
   return l;
 }
-}
-}
-}
+}  // namespace NN
+}  // namespace lite
+}  // namespace mindspore

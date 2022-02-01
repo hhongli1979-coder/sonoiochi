@@ -15,6 +15,7 @@
  */
 
 #include "src/expression/ops/reduce.h"
+#include <functional>
 #include "src/expression/ops/tile.h"
 #include "src/expression/ops/reshape.h"
 #include "src/expression/ops.h"
@@ -23,15 +24,19 @@
 #include "nnacl/reduce_parameter.h"
 #include "src/expression/import.h"
 
-
 namespace mindspore {
 namespace lite {
 ReduceM::ReduceM(schema::ReduceMode mode, bool keep_dims, const std::vector<int> &axis) : Node() {
   expr()->SetSize(2);
-  ReduceParameter *param = reinterpret_cast<ReduceParameter *>(malloc(sizeof(ReduceParameter)));
+  ReduceParameter *param = reinterpret_cast<ReduceParameter *>(calloc(1, sizeof(ReduceParameter)));
+  if (param == nullptr) {
+    MS_LOG(ERROR) << "Cannot allocate parameter";
+    return;
+  }
   param->mode_ = mode;
   param->keep_dims_ = keep_dims;
   param->reduce_to_end_ = false;  // TODO what is it?
+  param->coeff = 1.f;
   SetOpParam(param);
   set_name(UniqueName("Reduce"));
   set_primitive(schema::PrimitiveType_ReduceFusion);
@@ -40,7 +45,11 @@ ReduceM::ReduceM(schema::ReduceMode mode, bool keep_dims, const std::vector<int>
 
 int ReduceM::UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) {
   auto reduce_param = reinterpret_cast<const ReduceParameter *>(OpParam());
-  auto prim = new schema::ReduceFusionT;
+  auto prim = new (std::nothrow) schema::ReduceFusionT;
+  if (prim == nullptr) {
+    MS_LOG(ERROR) << "Cannot allocate primitive";
+    return RET_ERROR;
+  }
   prim->keep_dims = reduce_param->keep_dims_;
   prim->mode = static_cast<schema::ReduceMode>(reduce_param->mode_);
   prim->coeff = reduce_param->coeff;
@@ -55,7 +64,7 @@ std::vector<EXPR *> ReduceM::Grad(EXPR *yt) {
 
   auto data = input(1)->node()->data()->data().data();
   int size = input(1)->dims().at(0);
-  auto int_data = reinterpret_cast<int*>(data);
+  auto int_data = reinterpret_cast<int *>(data);
   for (int i = 0; i < size; i++) {
     shape_of_axis.push_back(int_data[i]);
   }
@@ -90,21 +99,28 @@ std::vector<EXPR *> ReduceM::Grad(EXPR *yt) {
   }
 }
 
-static ImportReg reg(schema::PrimitiveType_ReduceFusion,ReturnNode<ReduceM>);
-
+static ImportReg reg(schema::PrimitiveType_ReduceFusion, ReturnNode<ReduceM>);
 
 namespace NN {
 Node *ReduceSum(bool keep_dims, const std::vector<int> &axis) {
-  auto node = new ReduceM(schema::ReduceMode_ReduceSum, keep_dims, axis);
+  auto node = new (std::nothrow) ReduceM(schema::ReduceMode_ReduceSum, keep_dims, axis);
+  if (node == nullptr) {
+    MS_LOG(ERROR) << "Cannot allocate  reduce sum node";
+    return nullptr;
+  }
   node->set_name(Node::UniqueName("ReduceSum"));
   return node;
 }
 Node *ReduceMean(bool keep_dims, const std::vector<int> &axis) {
-  auto node = new ReduceM(schema::ReduceMode_ReduceMean, keep_dims, axis);
+  auto node = new (std::nothrow) ReduceM(schema::ReduceMode_ReduceMean, keep_dims, axis);
+  if (node == nullptr) {
+    MS_LOG(ERROR) << "Cannot allocate reduce mean node";
+    return nullptr;
+  }
   node->set_name(Node::UniqueName("ReduceMean"));
   return node;
 }
-}
+}  // namespace NN
 
-}
-}
+}  // namespace lite
+}  // namespace mindspore

@@ -22,7 +22,7 @@
 namespace mindspore {
 namespace lite {
 AssignM::AssignM(int dummy) {
-  auto op_param = malloc(sizeof(OpParameter));
+  auto op_param = calloc(1, sizeof(OpParameter));
   if (op_param == nullptr) {
     MS_LOG(ERROR) << " cannot allocate ReshapeParameter";
     return;
@@ -35,6 +35,10 @@ AssignM::AssignM(int dummy) {
 
 int AssignM::UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) {
   auto prim = new schema::AssignT;
+  if (prim == nullptr){
+  MS_LOG(ERROR) << "Cannot allocate primitive";
+  return RET_ERROR;
+  }
   cnode->primitive->value.value = prim;
   return RET_OK;
 }
@@ -43,7 +47,11 @@ static ImportReg reg(schema::PrimitiveType_Reshape, ReturnNode<AssignM>);
 
 namespace NN {
 Node *Assign() {
-  auto node = new AssignM(0);
+  auto node = new (std::nothrow) AssignM(0);
+  if (node == nullptr) {
+  MS_LOG(ERROR) << "Cannot allocate node";
+  return nullptr;
+  }
   node->set_name(Node::UniqueName("Assign"));
   return node;
 }

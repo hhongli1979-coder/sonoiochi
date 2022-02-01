@@ -80,7 +80,11 @@ std::vector<Node *> Net::Sort() {
 
 std::unique_ptr<schema::MetaGraphT> Net::MakeMs() {
   auto nodes = Sort();
-  auto s = new ExportSession(outmap_);
+  auto s = new (std::nothrow) ExportSession(outmap_);
+  if (s == nullptr) {
+    MS_LOG(ERROR) << "Cannot allocate export session";
+    return nullptr;
+  }
   session_.reset(s);
   session_->Init(name(), Version());
   for (auto node : nodes) {
@@ -92,7 +96,6 @@ std::unique_ptr<schema::MetaGraphT> Net::MakeMs() {
   }
   session_->InOut(input_, real_output_);
   auto res = session_->meta_graph();
-  session_.release();
   return std::unique_ptr<schema::MetaGraphT>(res);
 }
 
@@ -154,6 +157,7 @@ int Net::BuildGrad(Node *optimizer) {
           return RET_ERROR;
         }
         auto opt_op = opt.at(0)->node();
+        PushOp(opt_op);
         opt_op->update_name(node->name());
         output_.push_back(opt.at(0));
       }

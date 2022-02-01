@@ -20,7 +20,11 @@ namespace mindspore {
 namespace lite {
 
 SoftmaxCrossEntropyM::SoftmaxCrossEntropyM() {
-  auto param = malloc(sizeof(OpParameter));  // TODO what is the parameter?
+  auto param = calloc(1, sizeof(OpParameter));  // TODO what is the parameter?
+  if (param == nullptr) {
+    MS_LOG(ERROR) << "Cannot allocate parameter";
+    return;
+  }
   expr()->SetSize(2);
   SetOpParam(param);
   set_name("SoftmaxCrossEntropy");
@@ -30,19 +34,24 @@ SoftmaxCrossEntropyM::SoftmaxCrossEntropyM() {
   expr_.emplace_back(e);
 }
 
-std::vector<EXPR *> SoftmaxCrossEntropyM::Grad(EXPR *expr) {
-  return {this->expr(1)};
-}
+std::vector<EXPR *> SoftmaxCrossEntropyM::Grad(EXPR *expr) { return {this->expr(1)}; }
 
 int SoftmaxCrossEntropyM::UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) {
-  auto prim = new schema::SoftmaxCrossEntropyWithLogitsT;
+  auto prim = new (std::nothrow) schema::SoftmaxCrossEntropyWithLogitsT;
+  if (prim == nullptr) {
+    MS_LOG(ERROR) << "Cannot allocate primitive";
+    return RET_ERROR;
+  }
   cnode->primitive->value.value = prim;
   return RET_OK;
 }
 
 namespace NN {
 Node *SoftmaxCrossEntropy() {
-  auto s = new SoftmaxCrossEntropyM();
+  auto s = new (std::nothrow) SoftmaxCrossEntropyM();
+  if (s == nullptr) {
+    MS_LOG(ERROR) << "Cannot allocate softmax node";
+  }
   return s;
 }
 }  // namespace NN

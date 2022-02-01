@@ -15,6 +15,7 @@
  */
 
 #include "src/expression/ops/transpose.h"
+#include <memory>
 #include "nnacl/transpose.h"
 #include "inner/model_generated.h"
 #include "src/expression/import.h"
@@ -23,8 +24,11 @@ namespace mindspore {
 namespace lite {
 
 TransposeM::TransposeM(const std::vector<int> &vector) {
-  auto param = malloc(sizeof(TransposeParameter));
-  memset(param, 0, sizeof(TransposeParameter));
+  auto param = calloc(1, sizeof(TransposeParameter));
+  if (param == nullptr) {
+  MS_LOG(ERROR) << "Cannot allocate transpose parameter";
+  return;
+  }
   SetOpParam(param);
   expr()->SetSize(2);
   set_primitive(schema::PrimitiveType_Transpose);
@@ -59,7 +63,11 @@ std::vector<EXPR *> TransposeM::Grad(EXPR *yt) {
 }
 
 int TransposeM::UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) {
-  auto prim = new schema::TransposeT;
+  auto prim = new (std::nothrow) schema::TransposeT;
+  if (prim == nullptr) {
+  MS_LOG(ERROR) << "Cannot allocate primitive";
+  return RET_ERROR;
+  }
   cnode->primitive->value.value = prim;
   return RET_OK;
 }

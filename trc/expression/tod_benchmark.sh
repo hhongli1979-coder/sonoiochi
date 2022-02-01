@@ -1,8 +1,8 @@
 base=`git rev-parse --show-toplevel`
 system_test=${base}/trc/system_test
 app_path=${base}/mindspore/lite/build/tools/benchmark_train/benchmark_train
-#model_path=mnv2_train.ms
-model_path=mobile_export_train.ms
+model_path=mnv2_train.ms
+#model_path=mobile_export_train.ms
 #model_path=../system_test/models_train/mobilenetv2_train.mindir.ms
 epoch_num=1
 threads=2

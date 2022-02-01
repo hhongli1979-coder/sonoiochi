@@ -22,7 +22,7 @@ namespace mindspore {
 namespace lite {
 
 BiasAddM::BiasAddM(Format data_format) {
-  auto op_param = malloc(sizeof(ArithmeticParameter));
+  auto op_param = calloc(1,sizeof(ArithmeticParameter));
   if (op_param == nullptr) {
     MS_LOG(ERROR) << " cannot allocate ConvParameter";
     return;
@@ -42,26 +42,41 @@ std::vector<EXPR *> BiasAddM::construct(const std::vector<EXPR *> &inputs) {
 void BiasAddM::SetLearn() { AddLearn(input(1)->node()); }
 
 std::vector<EXPR *> BiasAddM::Grad(EXPR *yt) {
-  auto grad_node = new BiasAddGradM(*this);
+  auto grad_node = new (std::nothrow) BiasAddGradM(*this);
+  if (grad_node == nullptr) {
+    MS_LOG(ERROR) << "Cannon allocate Bias Grad";
+    return {};
+  }
+  PushOp(grad_node);
   auto bias_grad = (*grad_node)({yt});
   return {yt,bias_grad.front()};
 }
 int BiasAddM::UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) {
-  auto prim = new schema::BiasAddT;
+  auto prim = new (std::nothrow) schema::BiasAddT;
+  if (prim == nullptr) {
+    MS_LOG(ERROR) << "cannot allocate prim";
+    return RET_ERROR;
+  }
   prim->format = static_cast<schema::Format>(KHWC);
   cnode->primitive->value.value = prim;
   return RET_OK;
 }
 
 BiasAddGradM::BiasAddGradM(const BiasAddM &bias) {
-  auto op_param = malloc(sizeof(OpParameter));
+  auto op_param = calloc(1,sizeof(OpParameter));
+  if (op_param == nullptr) {
+    MS_LOG(ERROR) << "Cannot allocate op_param";
+  }
   SetOpParam(op_param);
-  memset(&op_param, 0, sizeof(op_param));
   set_primitive(schema::PrimitiveType_BiasAddGrad);
 }
 
 int BiasAddGradM::UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) {
-  auto prim = new schema::BiasAddGradT;
+  auto prim = new (std::nothrow) schema::BiasAddGradT;
+  if ( prim == nullptr){
+    MS_LOG(ERROR) << "Cannot allocate primitive";
+    return RET_ERROR;
+  }
   cnode->primitive->value.value = prim;
   return RET_OK;
 }

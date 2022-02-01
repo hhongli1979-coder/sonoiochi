@@ -15,13 +15,14 @@
  */
 
 #include "src/expression/ops/reshape.h"
+#include <memory>
 #include "nnacl/reshape_parameter.h"
 #include "src/expression/import.h"
 
 namespace mindspore {
 namespace lite {
 ReshapeM::ReshapeM(const std::vector<int> &shape) : Node() {
-  auto op_param = malloc(sizeof(ReshapeParameter));
+  auto op_param = calloc(1, sizeof(ReshapeParameter));
   if (op_param == nullptr) {
     MS_LOG(ERROR) << " cannot allocate ReshapeParameter";
     return;
@@ -33,27 +34,35 @@ ReshapeM::ReshapeM(const std::vector<int> &shape) : Node() {
 
   ReshapeParameter *reshape_param = reinterpret_cast<ReshapeParameter *>(opParam_.get());
   reshape_param->shape_dim_ = shape.size();
-  for (int i =0; i < reshape_param->shape_dim_; i++) {
+  for (int i = 0; i < reshape_param->shape_dim_; i++) {
     reshape_param->shape_[i] = shape.at(i);
   }
   Node::CreateConstTensor(1, {static_cast<int32_t>(shape.size())}, kNumberTypeInt32, KHWC, "shape", shape.data());
 }
 
 int ReshapeM::UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) {
-   auto prim = new schema::ReshapeT;
-   cnode->primitive->value.value = prim;
-   return RET_OK;
+  auto prim = new (std::nothrow) schema::ReshapeT;
+  if (prim == nullptr) {
+    MS_LOG(ERROR) << "Cannot allocate primitive";
+    return RET_ERROR;
+  }
+  cnode->primitive->value.value = prim;
+  return RET_OK;
 }
 
-static ImportReg reg(schema::PrimitiveType_Reshape,ReturnNode<ReshapeM>);
+static ImportReg reg(schema::PrimitiveType_Reshape, ReturnNode<ReshapeM>);
 
 namespace NN {
 Node *Reshape(const std::vector<int> &shape) {
-  auto node = new ReshapeM(shape);
+  auto node = new (std::nothrow) ReshapeM(shape);
+  if (node == nullptr) {
+  MS_LOG(ERROR) << "Cannot allocate reshape node";
+  return nullptr;
+  }
   node->set_name(Node::UniqueName("Reshape"));
   return node;
 }
-}
+}  // namespace NN
 
-}
-}
+}  // namespace lite
+}  // namespace mindspore

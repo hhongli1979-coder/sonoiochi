@@ -29,7 +29,6 @@ namespace lite {
 
 class ExportSession {
  public:
-  ~ExportSession() { std::cout << "call destructor " << std::endl; }
   ExportSession(std::map<EXPR *, std::list<EXPR *>> &outmap) : outmap_(outmap) {}
   int Init(const std::string model_name, std::string version);
   void UpdateOutput(EXPR *expr, int id) { output_tensors_[expr] = id; }
