@@ -114,6 +114,7 @@ class EagerFrame(BaseFrame):
         output_eagerframe = self.mask(indices_ids, None)
         return output_eagerframe
 
+
     def map(self, map_func):
         output_partitions = self.ops.map(self.partitions, map_func)
         return EagerFrame(output_partitions)
@@ -411,7 +412,6 @@ class EagerFrame(BaseFrame):
         #     new_columns = self.columns if axis == 0 else None
         return EagerFrame(self.partitions)
 
-
     def to_labels(self, column_list: list, drop: bool = True):
         extracted_columns = self.get_columns(column_list).to_pandas()
         if len(column_list) == 1:
@@ -464,3 +464,13 @@ class EagerFrame(BaseFrame):
 
     def transpose(self):
         self.partitions = self.partitions.T
+
+    def update(self, new_dataframe):
+        partition = Partition.put(new_dataframe, (0, 0), container_type=type(new_dataframe))
+        partition_array = np.array([[partition]])  # single partition
+        new_partitions = self.ops.repartition(partition_array, self.partitions.shape, mpd.config.mblock_size)
+        try:
+            assert self.partitions.shape == new_partitions.shape
+        except:
+            raise ValueError("Cannot update backend partitons with different shape")
+        self.ops.update(self.partitions, new_partitions)

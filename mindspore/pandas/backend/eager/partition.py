@@ -75,3 +75,9 @@ class Partition(object):
 
     def set_index(self, labels):
         self.data.index = labels
+
+    def update(self, new_part):
+        self.data = new_part.data
+        self.coord = new_part.coord
+        self.num_rows = new_part.num_rows
+        self.num_cols = new_part.num_cols

@@ -393,33 +393,64 @@ def repartition(parts, output_shape, mblock_size):
         if row_len == 0:
             # If dataframe is empty, there is no need to repartition it
             return parts
-        row_quot = row_len // row_size
-        row_remain = row_len % row_size
-        row_block_size = row_quot if row_remain == 0 else row_quot + 1
-        part_row_size = max(row_block_size, mblock_size)
-        row_size = row_len // part_row_size if row_len % part_row_size == 0 else row_len // part_row_size + 1
-        row_slices = [slice(start, start + part_row_size) for start in [i * part_row_size for i in range(row_size)]]
 
-        if not is_series:
-            col_quot = col_len // col_size
+        row_quot = row_len // row_size
+        col_quot = col_len // col_size if not is_series else None
+        if row_quot == 0 and col_quot == 0:
+            # small dataframe, there is no need to repartition it
+            return parts
+
+        if row_quot != 0:
+            row_remain = row_len % row_size
+            row_block_size = row_quot
+            last_row_block_size = row_quot if row_remain == 0 else row_quot + row_remain
+            part_row_size = max(row_block_size, mblock_size)
+            last_part_row_size = max(last_row_block_size, mblock_size)
+            if part_row_size < mblock_size:
+                row_size = row_len // part_row_size if row_len % part_row_size == 0 else row_len // part_row_size + 1
+                row_slices = [slice(start, start + part_row_size) for start in [i * part_row_size for i in range(row_size)]]
+            else:
+                row_slices = [slice(start, start + part_row_size) for start in [i * part_row_size for i in range(row_size-1)]]
+                row_slices.append(slice(part_row_size*(row_size-1), part_row_size*(row_size-1)+last_part_row_size))
+        else:
+            row_size = mblock_size
+            row_slices = [slice(0, row_len)]
+
+        if col_quot is not None and col_quot != 0:
             col_remain = col_len % col_size
-            col_block_size = col_quot if col_remain == 0 else col_quot + 1
+            col_block_size = col_quot
+            last_col_block_size = col_quot if col_remain == 0 else col_quot + col_remain
             part_col_size = max(col_block_size, mblock_size)
-            col_size = col_len // part_col_size if col_len % part_col_size == 0 else col_len // part_col_size + 1
-            col_slices = [slice(start, start + part_col_size) for start in [j * part_col_size for j in range(col_size)]]
+            last_part_col_size = max(last_col_block_size, mblock_size)
+            if part_col_size < mblock_size:
+                col_size = col_len // part_col_size if col_len % part_col_size == 0 else col_len // part_col_size + 1
+                col_slices = [slice(start, start + part_col_size) for start in [j * part_col_size for j in range(col_size)]]
+            else:
+                col_slices = [slice(start, start + part_col_size) for start in [j * part_col_size for j in range(col_size-1)]]
+                col_slices.append(slice(part_col_size*(col_size-1), part_col_size*(col_size-1)+last_part_col_size))
+        else:
+            col_size = mblock_size
+            col_slices = [slice(0, col_len)]
 
         def slice_task(df, i, j, row_slice, col_slice, is_series=False):
             if is_series:
                 return Partition.put(df.iloc[row_slice].copy(), (i, j), container_type=pandas.Series)
+            elif col_slice is None:
+                return Partition.put(df.iloc[row_slice].copy(), (i, j))
+            elif row_slice is None:
+                return Partition.put(df.iloc[:, col_slice].copy(), (i, j))
             else:
                 return Partition.put(df.iloc[row_slice, col_slice].copy(), (i, j))
 
         output_parts = np.ndarray((row_size, col_size), dtype=object)
         with concurrent.futures.ThreadPoolExecutor() as executor:
             future_parts = {}
-            if is_series:
+            if is_series or col_quot == 0:
                 for rs, i in zip(row_slices, range(row_size)):
-                    future_parts[executor.submit(slice_task, df, i, 0, rs, None, True)] = (i, 0)
+                    future_parts[executor.submit(slice_task, df, i, 0, rs, None, is_series)] = (i, 0)
+            elif row_quot == 0:
+                for cs, j in zip(col_slices, range(col_size)):
+                    future_parts[executor.submit(slice_task, df, 0, j, None, cs)] = (0, j)
             else:
                 for rs, i in zip(row_slices, range(row_size)):
                     for cs, j in zip(col_slices, range(col_size)):
@@ -494,3 +525,11 @@ def set_index(partitions, labels):
             start = end
         for future in concurrent.futures.as_completed(future_parts):
             continue # loop through all futures make sure all parts have set their index
+
+
+def update(partitions, new_partitions):
+    with concurrent.futures.ThreadPoolExecutor() as executor:
+        future_parts = {executor.submit(part.update, new_part) : part
+            for row_parts, new_row_parts in zip(partitions, new_partitions) for part, new_part in zip(row_parts, new_row_parts)}
+        for future in concurrent.futures.as_completed(future_parts):
+            continue
