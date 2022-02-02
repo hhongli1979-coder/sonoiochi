@@ -363,6 +363,8 @@ class QueryCompiler:
         except AttributeError:
             raise RuntimeError(f"{func_name} not supported")
 
+        if isinstance(result, tuple):
+            return (mpd.DataFrame(df) for df in result)
         return mpd.DataFrame(result)
 
     @classmethod
@@ -391,6 +393,15 @@ class QueryCompiler:
         if isinstance(result, pandas.Series):
             return mpd.Series(result)
         return mpd.DataFrame(result)
+
+    @classmethod
+    def combine(cls, input_dataframe, other_dataframe, df_shapes, func, fill_value=None, overwrite=True, **kwargs):
+        fold_func = ff.combine(func=func,
+                               fill_value=fill_value,
+                               overwrite=overwrite,
+                               **kwargs)
+        frame = input_dataframe.backend_frame.combine_fold(other_dataframe.backend_frame, fold_func, df_shapes)
+        return mpd.DataFrame(backend_frame=frame)
 
     @classmethod
     def cumsum(cls, input_dataframe, axis=0, skipna=True, *args, **kwargs):

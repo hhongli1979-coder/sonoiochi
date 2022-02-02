@@ -63,6 +63,62 @@ def reduce(partitions, reduce_func, axis=0):
 
     return output_parts
 
+def combine_reduce(partitions, other_df_partitions, reduce_func):
+    num_cols = partitions.shape[1]
+    other_cols = other_df_partitions.shape[1]
+
+    max_cols = max(num_cols, other_cols)
+
+    def combine_partitions(idx):
+        '''
+        No axis argument since pandas df.combine only applies to columns i.e. axis=0
+
+        Since one of the dfs may have more partitions columns, check if idx surpasses the smaller df
+
+        If yes, apply reduce_func with the smaller df as empty df 
+        '''
+        if idx >= num_cols:
+            data = pandas.DataFrame([])
+            data2 = pandas.concat([part.get() for part in other_df_partitions[:, idx]], axis=0)
+            coord = (0, idx)
+            if isinstance(data, pandas.Series):
+                data = data.to_frame()
+            if isinstance(data2, pandas.Series):
+                data2 = data2.to_frame()
+            data_r, data_c = data.shape
+        elif idx >= other_cols:
+            data = pandas.concat([part.get() for part in partitions[:, idx]], axis=0)
+            data2 = pandas.DataFrame([])
+            coord = (0, idx)
+            if isinstance(data, pandas.Series):
+                data = data.to_frame()
+            if isinstance(data2, pandas.Series):
+                data2 = data2.to_frame()
+            data_r, data_c = data.shape
+        else:   
+            data = pandas.concat([part.get() for part in partitions[:, idx]], axis=0)
+            data2 = pandas.concat([part.get() for part in other_df_partitions[:, idx]], axis=0)
+            coord = (0, idx)
+            if isinstance(data, pandas.Series):
+                data = data.to_frame()
+            if isinstance(data2, pandas.Series):
+                data2 = data2.to_frame()
+            data_r, data_c = data.shape
+
+        if idx >= num_cols:
+            data = reduce_func(data2, data)
+        else:
+            data = reduce_func(data, data2)
+        return Partition.put(data=data, coord=coord, num_rows=data_r, num_cols=data_c)
+
+    with concurrent.futures.ThreadPoolExecutor() as executor:
+        output_parts = np.ndarray((1, max_cols), dtype=object)
+        future_parts = {executor.submit(combine_partitions, j): j for j in range(max_cols)}
+        for future in concurrent.futures.as_completed(future_parts):
+            idx = future_parts[future]
+            output_parts[0][idx] = future.result()
+
+    return output_parts
 
 def axis_partition(partitions, axis):
     """Perform repartitioning along given axis

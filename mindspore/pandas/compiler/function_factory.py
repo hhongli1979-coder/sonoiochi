@@ -53,6 +53,13 @@ class FunctionFactory:
         return cls.ff_.Merge(other, **kwargs)
 
     @classmethod
+    def combine(cls, func, fill_value=None, overwrite=True, **kwargs):
+        return cls.ff_.Combine(func=func,
+                               fill_value=fill_value,
+                               overwrite=overwrite,
+                               **kwargs)
+
+    @classmethod
     def cumsum(cls, axis=0, skipna=True, *args, **kwargs):
         return cls.ff_.CumSum(axis=axis, skipna=skipna, *args, **kwargs)
 

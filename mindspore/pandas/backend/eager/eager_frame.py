@@ -1,6 +1,7 @@
 from collections import OrderedDict
 import pandas
 import numpy as np
+import math
 import mindspore.pandas as mpd
 from mindspore.pandas.util import *
 from mindspore.pandas.backend.base_frame import BaseFrame
@@ -255,6 +256,28 @@ class EagerFrame(BaseFrame):
     def groupby_reduce(self, axis, keys, map_func, reduce_func, **kwargs):
         mapped_partitions = self.ops.groupby_map(self.partitions, axis, keys.partitions, map_func)
         output_partitions = self.ops.reduce(mapped_partitions, reduce_func, axis)
+        return EagerFrame(output_partitions)
+
+    def combine_fold(self, other_dataframe, fold_func, df_shapes):
+        '''
+        Repartitions one of the dfs if they do not have the same number of columns
+
+        Then call reduce function on both dataframes
+        '''
+        if df_shapes[0][1] > df_shapes[1][1]:
+            other_part_col_size = other_dataframe.partitions[0][0].get().shape[1]
+            output_cols = math.ceil(df_shapes[0][1] / other_part_col_size)
+
+            output_shape = (self.partitions.shape[0], output_cols)
+            self.partitions = self.ops.repartition(self.partitions, output_shape, mpd.config.mblock_size)
+        elif df_shapes[0][1] < df_shapes[1][1]:
+            this_part_col_size = self.partitions[0][0].get().shape[1]
+            output_cols = math.ceil(df_shapes[1][1] / this_part_col_size)
+
+            output_shape = (other_dataframe.partitions.shape[0], output_cols)
+            other_dataframe.partitions = self.ops.repartition(other_dataframe.partitions, output_shape, mpd.config.mblock_size)
+
+        output_partitions = self.ops.combine_reduce(self.partitions, other_dataframe.partitions, fold_func)
         return EagerFrame(output_partitions)
 
     def fold(self, fold_func, axis=0):

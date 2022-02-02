@@ -390,4 +390,25 @@ class TestUtil:
                     have_orig_df = True
                     df_orig = df
 
+    def run_compare_multiple_df(self, function, create_fn=None, prep_fn=None):
+        if create_fn == None:
+            create_fn = self.default_create_fn
+
+        module = pd
+        df = create_fn(module)
+        if prep_fn != None:
+            df = prep_fn(df)
+        df_list = function(df)
+
+        module = ms_pd
+        df_ms = create_fn(module)
+        if prep_fn != None:
+            df_ms = prep_fn(df_ms)
+        df_ms_list = function(df_ms)
+
+        for i in range(len(df_list)):
+            df = df_list[i]
+            df_ms = df_ms_list[i]
+            assert df.equals(df_ms.to_pandas())
+
 TESTUTIL = TestUtil()
