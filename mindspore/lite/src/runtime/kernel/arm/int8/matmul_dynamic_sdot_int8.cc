@@ -76,6 +76,10 @@ int MatMulDynamicSdotInt8Kernel::MatMulDynamicArm64SdotImpl(int task_id) {
   int cur_stride = task_id * stride;
   int res_stride = param_->col_ - cur_stride;
   int cur_oc = MSMIN(stride, res_stride);
+  if (task_id == 1) {
+    std::cout << cur_oc << "\n";
+  }
+
   if (cur_oc <= 0) {
     return RET_OK;
   }
@@ -100,7 +104,7 @@ int MatMulDynamicSdotInt8Kernel::MatMulDynamicArm64SdotImpl(int task_id) {
   for (int r = 0; r < r4div; ++r) {
     auto a_ptr = pack_a_ptr_ + r * param_->deep_align_ * C4NUM;
     for (int c = 0; c < c16div; ++c) {
-      auto col_offset = (c + cur_stride) * C16NUM;
+      auto col_offset = cur_stride + c * C16NUM;
       auto b_ptr = batch_b_ptr_ + col_offset * param_->deep_align_;
       auto out_ptr = batch_c_ptr_ + r * C4NUM * param_->deep_align_ + col_offset;
       MatMulAssembly(a_ptr, b_ptr, out_ptr, param_->deep_align_ * C4NUM, multi_scale + col_offset,
