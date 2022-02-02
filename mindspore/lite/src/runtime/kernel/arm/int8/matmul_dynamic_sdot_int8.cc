@@ -17,6 +17,7 @@
 #include "src/runtime/kernel/arm/int8/matmul_dynamic_sdot_int8.h"
 #include "src/runtime/kernel/arm/int8/opt_op_handler.h"
 #include "src/common/file_utils.h"
+#include "nnacl/assembly/opt/assembly.h"
 
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_MEMORY_FAILED;
@@ -97,13 +98,23 @@ int MatMulDynamicSdotInt8Kernel::MatMulDynamicArm64SdotImpl(int task_id) {
   if (filter_per_channel_) {
     filter_scale += cur_stride;
   }
-  DynamicMatmul4x16AIWI(pack_a_ptr_, batch_b_ptr_ + cur_stride * param_->deep_align_, bias_ptr,
-                        batch_c_ptr_ + cur_stride, param_->row_, cur_oc, param_->deep_align_, param_->col_,
-                        quant_param_->input_scale_, filter_scale, filter_per_channel_);
-  for (int i = 0; i < 16; ++i) {
-    std::cout << bias_ptr[i] << ",";
+  int c16div = cur_oc / C16NUM;
+  int r4div = param_->row_ / C4NUM;
+  for (int r = 0; r < r4div; ++r) {
+    auto a_ptr = pack_a_ptr_ + r * param_->deep_align_ * C4NUM;
+    for (int c = 0; c < c16div; ++c) {
+      auto b_ptr = (batch_b_ptr_ + cur_stride * param_->deep_align_) + c * param_->deep_align_ * C16NUM;
+      MatMulAssembly(a_ptr, b_ptr + cur_stride * param_->deep_align_, batch_c_ptr_ + cur_stride, param_->deep_4_,
+                     filter_scale, bias_ptr);
+    }
   }
-  std::cout << std::endl;
+  //  DynamicMatmul4x16AIWI(pack_a_ptr_, batch_b_ptr_ + cur_stride * param_->deep_align_, bias_ptr,
+  //                        batch_c_ptr_ + cur_stride, param_->row_, cur_oc, param_->deep_align_, param_->col_,
+  //                        quant_param_->input_scale_, filter_scale, filter_per_channel_);
+  //  for (int i = 0; i < 16; ++i) {
+  //    std::cout << bias_ptr[i] << ",";
+  //  }
+  //  std::cout << std::endl;
   //    lite::WriteToBin("/home/yeyunpeng/PycharmProjects/tf_model/output/a_pakc",pack_a_ptr_,16);
   //    lite::WriteToBin("/home/yeyunpeng/PycharmProjects/tf_model/output/b_pack",pack_b_ptr_,64);
   //    lite::WriteToBin("/home/yeyunpeng/PycharmProjects/tf_model/output/a", in_tensors_.at(0)->data(), 16);

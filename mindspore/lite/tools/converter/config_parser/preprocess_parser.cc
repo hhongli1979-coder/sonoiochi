@@ -86,7 +86,7 @@ int PreprocessParser::ParsePreprocess(const DataPreProcessString &data_pre_proce
         preprocess::ConvertColorConversionCodes(data_pre_process->image_pre_process.image_to_format);
     }
   }
-  if (!data_pre_process_str.calibrate_path.empty() & !data_pre_process_str.calibrate_path.size()) {
+  if (!data_pre_process_str.calibrate_path.empty() & !data_pre_process_str.calibrate_size.empty()) {
     ret = ParseImagePreProcess(data_pre_process_str, &data_pre_process->image_pre_process);
     if (ret != RET_OK) {
       MS_LOG(ERROR) << "image preprocess parse failed.";

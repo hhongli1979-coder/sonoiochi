@@ -3,16 +3,13 @@
 .text
 .align 5
 
-// void MatMulAssembly(const int8_t *a, const int8_t *b, float *out, size_t r4div, size_t c16div, size_t deep4,
-//                     float *multi_scales, float *bias);
+// void MatMulAssembly(const int8_t *a, const int8_t *b, float *out, size_t deep4, float *multi_scales, float *bias);
 // x0: a(left matrix ptr)
 // x1: b(right matrix ptr)
 // x2: out ptr
-// x3: row
-// x4: col
-// x5: deep4
-// x6: multi_scales
-// x7: bias
+// x3: deep4
+// x4: multi_scales
+// x5: bias
 
 asm_function MatMulAssembly
     sub sp, sp, #224
@@ -44,7 +41,7 @@ asm_function MatMulAssembly
 
     mov x16, x1 // reload rhs ptr
     mov x20, x0 // reload lhs ptr
-    mov x21, x5 // reload depth
+    mov x21, x3 // reload depth
 
     LoopDepth:
         ld1 {v0.16b}, [x20], #16
@@ -88,7 +85,7 @@ asm_function MatMulAssembly
     scvtf v31.4s, v31.4s
 
     // multi_scale * input_matrix
-    ld1 {v1.4s, v2.4s, v3.4s, v4.4s}, [x6], #64
+    ld1 {v1.4s, v2.4s, v3.4s, v4.4s}, [x4], #64
 
     fmul v16.4s,v16.4s,v1.4s
     fmul v17.4s,v17.4s,v1.4s
@@ -111,7 +108,7 @@ asm_function MatMulAssembly
     fmul v31.4s,v31.4s,v4.4s
 
     // +bias
-    ld1 {v1.4s, v2.4s, v3.4s, v4.4s}, [x7], #64
+    ld1 {v1.4s, v2.4s, v3.4s, v4.4s}, [x5], #64
 
     fadd v16.4s,v16.4s,v1.4s
     fadd v17.4s,v17.4s,v1.4s

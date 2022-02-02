@@ -111,7 +111,7 @@ TEST_F(DynamicMatmulTest, 4x16) {
   float bias[16] = {
     1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16,
   };
-  MatMulAssembly(a, b, out, 1, 4, 4, multi_scales, bias);
+  MatMulAssembly(a, b, out, 4, multi_scales, bias);
   for (int i = 0; i < 16; ++i) {
     for (int j = 0; j < 4; ++j) {
       printf("%f ", out[i * 4 + j]);
