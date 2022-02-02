@@ -16,6 +16,7 @@
 
 #include "src/runtime/kernel/arm/int8/matmul_dynamic_sdot_int8.h"
 #include "src/runtime/kernel/arm/int8/opt_op_handler.h"
+#include "src/common/file_utils.h"
 
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_MEMORY_FAILED;
@@ -69,6 +70,7 @@ int MatMulDynamicSdotInt8Kernel::MatMulDynamicArm64SdotPre(int task_id) {
 }
 
 int MatMulDynamicSdotInt8Kernel::MatMulDynamicArm64SdotImpl(int task_id) {
+  // Multi-thread split by col.
   int stride = thread_stride_ * col_tile_;
   int cur_stride = task_id * stride;
   int res_stride = param_->col_ - cur_stride;
@@ -98,7 +100,14 @@ int MatMulDynamicSdotInt8Kernel::MatMulDynamicArm64SdotImpl(int task_id) {
   DynamicMatmul4x16AIWI(pack_a_ptr_, batch_b_ptr_ + cur_stride * param_->deep_align_, bias_ptr,
                         batch_c_ptr_ + cur_stride, param_->row_, cur_oc, param_->deep_align_, param_->col_,
                         quant_param_->input_scale_, filter_scale, filter_per_channel_);
-
+  for (int i = 0; i < 16; ++i) {
+    std::cout << bias_ptr[i] << ",";
+  }
+  std::cout << std::endl;
+  //    lite::WriteToBin("/home/yeyunpeng/PycharmProjects/tf_model/output/a_pakc",pack_a_ptr_,16);
+  //    lite::WriteToBin("/home/yeyunpeng/PycharmProjects/tf_model/output/b_pack",pack_b_ptr_,64);
+  //    lite::WriteToBin("/home/yeyunpeng/PycharmProjects/tf_model/output/a", in_tensors_.at(0)->data(), 16);
+  //    lite::WriteToBin("/home/yeyunpeng/PycharmProjects/tf_model/output/b", in_tensors_.at(1)->data(), 64);
   return RET_OK;
 }
 
