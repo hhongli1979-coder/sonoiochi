@@ -104,8 +104,9 @@ int MatMulDynamicSdotInt8Kernel::MatMulDynamicArm64SdotImpl(int task_id) {
     auto a_ptr = pack_a_ptr_ + r * param_->deep_align_ * C4NUM;
     for (int c = 0; c < c16div; ++c) {
       auto b_ptr = (batch_b_ptr_ + cur_stride * param_->deep_align_) + c * param_->deep_align_ * C16NUM;
-      MatMulAssembly(a_ptr, b_ptr + cur_stride * param_->deep_align_, batch_c_ptr_ + cur_stride, param_->deep_4_,
-                     filter_scale, bias_ptr);
+      MatMulAssembly(a_ptr, b_ptr + cur_stride * param_->deep_align_,
+                     batch_c_ptr_ + cur_stride + r * c * C4NUM * C16NUM, param_->deep_4_, filter_scale,
+                     bias_ptr);
     }
   }
   //  DynamicMatmul4x16AIWI(pack_a_ptr_, batch_b_ptr_ + cur_stride * param_->deep_align_, bias_ptr,
