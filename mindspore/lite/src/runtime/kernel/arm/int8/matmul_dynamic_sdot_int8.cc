@@ -90,36 +90,23 @@ int MatMulDynamicSdotInt8Kernel::MatMulDynamicArm64SdotImpl(int task_id) {
     }
   }
 
-  float *bias_ptr = fp32_bias_ptr_;
-  if (fp32_bias_ptr_ != nullptr) {
-    bias_ptr += cur_stride;
-  }
-  float *filter_scale = quant_param_->filter_scale_;
-  if (filter_per_channel_) {
-    filter_scale += cur_stride;
+  // TODO optimize
+  float multi_scale[param_->col_align_];
+  for (int i = 0; i < param_->col_align_; ++i) {
+    multi_scale[i] = quant_param_->input_scale_ * quant_param_->filter_scale_[i];
   }
   int c16div = cur_oc / C16NUM;
   int r4div = param_->row_ / C4NUM;
   for (int r = 0; r < r4div; ++r) {
     auto a_ptr = pack_a_ptr_ + r * param_->deep_align_ * C4NUM;
     for (int c = 0; c < c16div; ++c) {
-      auto b_ptr = (batch_b_ptr_ + cur_stride * param_->deep_align_) + c * param_->deep_align_ * C16NUM;
-      MatMulAssembly(a_ptr, b_ptr + cur_stride * param_->deep_align_,
-                     batch_c_ptr_ + cur_stride + r * c * C4NUM * C16NUM, param_->deep_4_, filter_scale,
-                     bias_ptr);
+      auto col_offset = (c + cur_stride) * C16NUM;
+      auto b_ptr = batch_b_ptr_ + col_offset * param_->deep_align_;
+      auto out_ptr = batch_c_ptr_ + r * C4NUM * param_->deep_align_ + col_offset;
+      MatMulAssembly(a_ptr, b_ptr, out_ptr, param_->deep_align_ * C4NUM, multi_scale + col_offset,
+                     fp32_bias_ptr_ + col_offset);
     }
   }
-  //  DynamicMatmul4x16AIWI(pack_a_ptr_, batch_b_ptr_ + cur_stride * param_->deep_align_, bias_ptr,
-  //                        batch_c_ptr_ + cur_stride, param_->row_, cur_oc, param_->deep_align_, param_->col_,
-  //                        quant_param_->input_scale_, filter_scale, filter_per_channel_);
-  //  for (int i = 0; i < 16; ++i) {
-  //    std::cout << bias_ptr[i] << ",";
-  //  }
-  //  std::cout << std::endl;
-  //    lite::WriteToBin("/home/yeyunpeng/PycharmProjects/tf_model/output/a_pakc",pack_a_ptr_,16);
-  //    lite::WriteToBin("/home/yeyunpeng/PycharmProjects/tf_model/output/b_pack",pack_b_ptr_,64);
-  //    lite::WriteToBin("/home/yeyunpeng/PycharmProjects/tf_model/output/a", in_tensors_.at(0)->data(), 16);
-  //    lite::WriteToBin("/home/yeyunpeng/PycharmProjects/tf_model/output/b", in_tensors_.at(1)->data(), 64);
   return RET_OK;
 }
 

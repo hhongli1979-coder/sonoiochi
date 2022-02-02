@@ -64,7 +64,7 @@ asm_function MatMulAssembly
         sdot v30.4s, v3.16b, v0.4b[3]
         sdot v31.4s, v4.16b, v0.4b[3]
 
-        subs x21, x21, #4
+        subs x21, x21, #16
         bgt LoopDepth
 
     scvtf v16.4s, v16.4s
@@ -88,52 +88,52 @@ asm_function MatMulAssembly
     ld1 {v1.4s, v2.4s, v3.4s, v4.4s}, [x4], #64
 
     fmul v16.4s,v16.4s,v1.4s
-    fmul v17.4s,v17.4s,v1.4s
-    fmul v18.4s,v18.4s,v1.4s
-    fmul v19.4s,v19.4s,v1.4s
+    fmul v17.4s,v17.4s,v2.4s
+    fmul v18.4s,v18.4s,v3.4s
+    fmul v19.4s,v19.4s,v4.4s
 
-    fmul v20.4s,v20.4s,v2.4s
+    fmul v20.4s,v20.4s,v1.4s
     fmul v21.4s,v21.4s,v2.4s
-    fmul v22.4s,v22.4s,v2.4s
-    fmul v23.4s,v23.4s,v2.4s
+    fmul v22.4s,v22.4s,v3.4s
+    fmul v23.4s,v23.4s,v4.4s
 
-    fmul v24.4s,v24.4s,v3.4s
-    fmul v25.4s,v25.4s,v3.4s
+    fmul v24.4s,v24.4s,v1.4s
+    fmul v25.4s,v25.4s,v2.4s
     fmul v26.4s,v26.4s,v3.4s
-    fmul v27.4s,v27.4s,v3.4s
+    fmul v27.4s,v27.4s,v4.4s
 
-    fmul v28.4s,v28.4s,v4.4s
-    fmul v29.4s,v29.4s,v4.4s
-    fmul v30.4s,v30.4s,v4.4s
+    fmul v28.4s,v28.4s,v1.4s
+    fmul v29.4s,v29.4s,v2.4s
+    fmul v30.4s,v30.4s,v3.4s
     fmul v31.4s,v31.4s,v4.4s
 
     // +bias
     ld1 {v1.4s, v2.4s, v3.4s, v4.4s}, [x5], #64
 
     fadd v16.4s,v16.4s,v1.4s
-    fadd v17.4s,v17.4s,v1.4s
-    fadd v18.4s,v18.4s,v1.4s
-    fadd v19.4s,v19.4s,v1.4s
+    fadd v17.4s,v17.4s,v2.4s
+    fadd v18.4s,v18.4s,v3.4s
+    fadd v19.4s,v19.4s,v4.4s
 
-    fadd v20.4s,v20.4s,v2.4s
+    fadd v20.4s,v20.4s,v1.4s
     fadd v21.4s,v21.4s,v2.4s
-    fadd v22.4s,v22.4s,v2.4s
-    fadd v23.4s,v23.4s,v2.4s
+    fadd v22.4s,v22.4s,v3.4s
+    fadd v23.4s,v23.4s,v4.4s
 
-    fadd v24.4s,v24.4s,v3.4s
-    fadd v25.4s,v25.4s,v3.4s
+    fadd v24.4s,v24.4s,v1.4s
+    fadd v25.4s,v25.4s,v2.4s
     fadd v26.4s,v26.4s,v3.4s
-    fadd v27.4s,v27.4s,v3.4s
+    fadd v27.4s,v27.4s,v4.4s
 
-    fadd v28.4s,v28.4s,v4.4s
-    fadd v29.4s,v29.4s,v4.4s
-    fadd v30.4s,v30.4s,v4.4s
+    fadd v28.4s,v28.4s,v1.4s
+    fadd v29.4s,v29.4s,v2.4s
+    fadd v30.4s,v30.4s,v3.4s
     fadd v31.4s,v31.4s,v4.4s
 
-    st1 {v16.4s,v17.4s,v18.4s,v19.4s}, [x2], #64
-    st1 {v20.4s,v21.4s,v22.4s,v23.4s}, [x2], #64
-    st1 {v24.4s,v25.4s,v26.4s,v27.4s}, [x2], #64
-    st1 {v28.4s,v29.4s,v30.4s,v31.4s}, [x2], #64
+    st1 {v16.4s,v17.4s,v18.4s,v19.4s}, [x2], x3
+    st1 {v20.4s,v21.4s,v22.4s,v23.4s}, [x2], x3
+    st1 {v24.4s,v25.4s,v26.4s,v27.4s}, [x2], x3
+    st1 {v28.4s,v29.4s,v30.4s,v31.4s}, [x2]
 
 LoopRowEnd:
   sub sp, sp, #224
