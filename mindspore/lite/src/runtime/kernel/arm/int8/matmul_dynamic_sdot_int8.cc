@@ -76,9 +76,6 @@ int MatMulDynamicSdotInt8Kernel::MatMulDynamicArm64SdotImpl(int task_id) {
   int cur_stride = task_id * stride;
   int res_stride = param_->col_ - cur_stride;
   int cur_oc = MSMIN(stride, res_stride);
-  if (task_id == 1) {
-    std::cout << cur_oc << "\n";
-  }
 
   if (cur_oc <= 0) {
     return RET_OK;
