@@ -15,8 +15,9 @@
  */
 
 #include "nnacl/int8/dynamic_quant_int8.h"
-
+#ifdef PLATFORM_ARM64
 void CalculateMinMaxFp32(const float *data, int count, float *real_min, float *real_max) {
+
   for (int i = 0; i < count; ++i) {
     if (data[i] < *real_min) {
       *real_min = data[i];
@@ -26,3 +27,4 @@ void CalculateMinMaxFp32(const float *data, int count, float *real_min, float *r
     }
   }
 }
+#endif
