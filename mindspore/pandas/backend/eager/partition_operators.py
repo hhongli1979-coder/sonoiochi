@@ -23,6 +23,8 @@ def reduce(partitions, reduce_func, axis=0):
         for j in range(num_cols):
             data = pandas.concat([part.get() for part in partitions[:, j]], axis=axis)
             coord = (0, j)
+            if isinstance(data, pandas.Series):
+                data = data.to_frame()
             data_r, data_c = data.shape
             data = reduce_func(data)
             output_parts[0][j] = Partition.put(data=data, coord=coord, num_rows=data_r, num_cols=data_c)
@@ -31,6 +33,8 @@ def reduce(partitions, reduce_func, axis=0):
         for i in range(num_rows):
             data = pandas.concat([part.get() for part in partitions[i, :]], axis=axis)
             coord = (i, 0)
+            if isinstance(data, pandas.Series):
+                data = data.to_frame()
             data_r, data_c = data.shape
             data = reduce_func(data)
             output_parts[i][0] = Partition.put(data=data, coord=coord, num_rows=data_r, num_cols=data_c)
@@ -259,25 +263,54 @@ def repartition(parts, output_shape, mblock_size):
         if row_len == 0:
             # Don't repartition an empty dataframe
             return parts
+
         row_quot = row_len // row_size
-        row_remain = row_len % row_size
-        row_block_size = row_quot if row_remain == 0 else row_quot + 1
-        part_row_size = max(row_block_size, mblock_size)
-        row_size = row_len // part_row_size if row_len % part_row_size == 0 else row_len // part_row_size + 1
-        row_slices = [slice(start, start + part_row_size) for start in [i * part_row_size for i in range(row_size)]]
+        col_quot = col_len // col_size if not is_series else None
+        if row_quot == 0 and col_quot == 0:
+            # small dataframe, there is no need to repartition it
+            return parts
 
-        if not is_series:
-            col_quot = col_len // col_size
+        if row_quot != 0:
+            row_remain = row_len % row_size
+            row_block_size = row_quot
+            last_row_block_size = row_quot if row_remain == 0 else row_quot + row_remain
+            part_row_size = max(row_block_size, mblock_size)
+            last_part_row_size = max(last_row_block_size, mblock_size)
+            if part_row_size < mblock_size:
+                row_size = row_len // part_row_size if row_len % part_row_size == 0 else row_len // part_row_size + 1
+                row_slices = [slice(start, start + part_row_size) for start in [i * part_row_size for i in range(row_size)]]
+            else:
+                row_slices = [slice(start, start + part_row_size) for start in [i * part_row_size for i in range(row_size-1)]]
+                row_slices.append(slice(part_row_size*(row_size-1), part_row_size*(row_size-1)+last_part_row_size))
+        else:
+            row_size = mblock_size
+            row_slices = [slice(0, row_len)]
+
+        if col_quot is not None and col_quot != 0:
             col_remain = col_len % col_size
-            col_block_size = col_quot if col_remain == 0 else col_quot + 1
+            col_block_size = col_quot
+            last_col_block_size = col_quot if col_remain == 0 else col_quot + col_remain
             part_col_size = max(col_block_size, mblock_size)
-            col_size = col_len // part_col_size if col_len % part_col_size == 0 else col_len // part_col_size + 1
-            col_slices = [slice(start, start + part_col_size) for start in [j * part_col_size for j in range(col_size)]]
+            last_part_col_size = max(last_col_block_size, mblock_size)
+            if part_col_size < mblock_size:
+                col_size = col_len // part_col_size if col_len % part_col_size == 0 else col_len // part_col_size + 1
+                col_slices = [slice(start, start + part_col_size) for start in [j * part_col_size for j in range(col_size)]]
+            else:
+                col_slices = [slice(start, start + part_col_size) for start in [j * part_col_size for j in range(col_size-1)]]
+                col_slices.append(slice(part_col_size*(col_size-1), part_col_size*(col_size-1)+last_part_col_size))
+        else:
+            col_size = mblock_size
+            col_slices = [slice(0, col_len)]
 
-        if is_series:
+        if is_series or col_quot == 0:
             output_parts = np.array(
                 [[Partition.put(df.iloc[rs].copy(), (i, 0), container_type=pandas.Series)]
+                 if is_series else [Partition.put(df.iloc[rs].copy(), (i, 0))]
                  for i, rs in zip(range(row_size), row_slices)]
+            )
+        elif row_quot == 0:
+            output_parts = np.array(
+                [[Partition.put(df.iloc[:, cs].copy(), (0, j))  for j, cs in zip(range(col_size), col_slices)]]
             )
         else:
             output_parts = np.array(
@@ -427,3 +460,13 @@ def axis_partition_to_selected_indices(partitions, axis, func, indices, keep_rem
             ]
         )
     return result if axis else result.T
+
+
+def update(partitions, new_partitions):
+    output_partitions = np.array(
+        [
+            [part.update(new_part) for part, new_part in zip(row_parts, new_row_parts)]
+            for row_parts, new_row_parts in zip(partitions, new_partitions)
+        ]
+    )
+    return output_partitions

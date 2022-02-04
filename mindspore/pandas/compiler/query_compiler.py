@@ -365,8 +365,14 @@ class QueryCompiler:
         except AttributeError:
             raise RuntimeError(f"{func_name} not supported")
 
+        ## setitem does the inplace changes
+        if func_name in ['__setitem__']:
+            df.backend_frame.update(pandas_df)
+            return
+
         if isinstance(result, tuple):
             return (mpd.DataFrame(df) for df in result)
+            
         return mpd.DataFrame(result)
 
     @classmethod

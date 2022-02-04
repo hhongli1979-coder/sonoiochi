@@ -882,9 +882,46 @@ class DataFrame(PlanOpMixin):
         key = apply_if_callable(key, self)
         indexer = convert_to_index_sliceable(self.to_pandas(), key)
         if indexer is not None:
-            raise NotImplementedError("slice object as the indexer is not supported yet.")
-            # self.iloc[indexer] = value
-            # return
-        if isinstance(value, mpd.Series):
-            value = value.values
+            ### _ILoc object doesn't support getitem
+            ### self.iloc[indexer] = value
+            self._qc.default_to_pandas(self, pandas.DataFrame.__setitem__, key=key, value=value)
+            return
+
+        if hashable(key) and key not in self.columns:
+            if isinstance(value, (pandas.DataFrame, mpd.DataFrame)) and value.shape[1] != 1:
+                raise ValueError(f"Wrong number of items passed {value.shape[1]}, placement implies 1")
+            elif isinstance(value, np.ndarray) and len(value.shape) > 1:
+                if value.shape[1] == 1:
+                    value = value.copy().T[0]
+                else:
+                    raise ValueError(f"Wrong number of items passed {value.shape[1]}, placement implies 1")
+            ### insert function has limitation which does not support the current scenario
+            ### self.insert(loc=len(self.columns), column=key, value=value)
+            self._qc.default_to_pandas(self, pandas.DataFrame.__setitem__, key=key, value=value)
+            return
+
+        if not hashable(key):
+            ### would use self.mask when key is mpd.DataFrame
+            self._qc.default_to_pandas(self, pandas.DataFrame.__setitem__, key=key, value=value)
+            return
+
+        if is_list_like(value):
+            if isinstance(value, (pandas.DataFrame, mpd.DataFrame)):
+                value = value[value.columns[0]].values
+            elif isinstance(value, np.ndarray):
+                try:
+                    assert len(value.shape) < 3
+                except:
+                    print("Shape of new values must be compartible with manager shape")
+                value = value.T.reshape(-1)
+                if len(self.index) > 0:
+                    value = value[: len(self.index)]
+            elif isinstance(value, mpd.Series):
+                value = value.values
+            if not isinstance(value, pandas.Series):
+                value = list(value)
+
         self._set_item(0, key, value)
+
+    def __iter__(self):
+        return self.to_pandas().__iter__()
