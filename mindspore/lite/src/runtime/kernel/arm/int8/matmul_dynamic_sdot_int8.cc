@@ -104,8 +104,11 @@ int MatMulDynamicSdotInt8Kernel::MatMulDynamicArm64SdotImpl(int task_id) {
       auto col_offset = cur_stride + col_16;
       auto b_ptr = batch_b_ptr_ + col_offset * param_->deep_align_;
       auto out_ptr = batch_c_ptr_ + r * C4NUM * param_->deep_align_ + col_offset;
-      MatMulAssembly(a_ptr, b_ptr, out_ptr, param_->deep_align_ * C4NUM, multi_scale + col_16,
-                     fp32_bias_ptr_ + col_offset);
+      auto bias = fp32_bias_ptr_;
+      if (bias != nullptr) {
+        bias += col_offset;
+      }
+      MatMulAssembly(a_ptr, b_ptr, out_ptr, param_->deep_align_ * C4NUM, multi_scale + col_16, bias);
     }
   }
   return RET_OK;

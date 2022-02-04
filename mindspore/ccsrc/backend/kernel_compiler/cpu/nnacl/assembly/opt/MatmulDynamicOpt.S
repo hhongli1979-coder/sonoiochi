@@ -108,6 +108,7 @@ asm_function MatMulAssembly
     fmul v31.4s,v31.4s,v4.4s
 
     // +bias
+    cbz x5, StoreData
     ld1 {v1.4s, v2.4s, v3.4s, v4.4s}, [x5], #64
 
     fadd v16.4s,v16.4s,v1.4s
@@ -130,6 +131,7 @@ asm_function MatMulAssembly
     fadd v30.4s,v30.4s,v3.4s
     fadd v31.4s,v31.4s,v4.4s
 
+StoreData:
     st1 {v16.4s,v17.4s,v18.4s,v19.4s}, [x2], x3
     st1 {v20.4s,v21.4s,v22.4s,v23.4s}, [x2], x3
     st1 {v24.4s,v25.4s,v26.4s,v27.4s}, [x2], x3
