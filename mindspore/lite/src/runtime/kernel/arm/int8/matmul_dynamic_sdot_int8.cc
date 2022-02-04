@@ -91,20 +91,20 @@ int MatMulDynamicSdotInt8Kernel::MatMulDynamicArm64SdotImpl(int task_id) {
     }
   }
 
-  // TODO optimize
-  float multi_scale[param_->col_align_];
-  for (int i = 0; i < param_->col_align_; ++i) {
-    multi_scale[i] = quant_param_->input_scale_ * quant_param_->filter_scale_[i];
+  float multi_scale[cur_oc];
+  for (int i = 0; i < cur_oc; ++i) {
+    multi_scale[i] = quant_param_->input_scale_ * quant_param_->filter_scale_[cur_stride + i];
   }
   int c16div = cur_oc / C16NUM;
   int r4div = param_->row_ / C4NUM;
   for (int r = 0; r < r4div; ++r) {
     auto a_ptr = pack_a_ptr_ + r * param_->deep_align_ * C4NUM;
     for (int c = 0; c < c16div; ++c) {
-      auto col_offset = cur_stride + c * C16NUM;
+      auto col_16 = c * C16NUM;
+      auto col_offset = cur_stride + col_16;
       auto b_ptr = batch_b_ptr_ + col_offset * param_->deep_align_;
       auto out_ptr = batch_c_ptr_ + r * C4NUM * param_->deep_align_ + col_offset;
-      MatMulAssembly(a_ptr, b_ptr, out_ptr, param_->deep_align_ * C4NUM, multi_scale + col_offset,
+      MatMulAssembly(a_ptr, b_ptr, out_ptr, param_->deep_align_ * C4NUM, multi_scale + col_16,
                      fp32_bias_ptr_ + col_offset);
     }
   }
