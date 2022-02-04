@@ -242,8 +242,10 @@ class QueryCompiler:
     def getitem_array(cls, input_dataframe, key):
         index = input_dataframe.backend_frame.index
         columns = input_dataframe.backend_frame.columns
+        if isinstance(key, mpd.Series):
+            key = key.values
         if is_bool_indexer(key):
-            if isinstance(key, (pandas.Series, mpd.Series)) and not key.index.equals(index):
+            if isinstance(key, pandas.Series) and not key.index.equals(index):
                 warning.warn(
                 "Boolean Series key will be reindexed to match DataFrame index.",
                 PendingDeprecationWarning,
