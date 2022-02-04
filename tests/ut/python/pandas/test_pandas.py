@@ -643,6 +643,46 @@ def test_getitem():
     TESTUTIL.compare(test_getitem_by_series_boolean_all_false, create_fn=TESTUTIL.create_df_small)
 
 
+def test_getattr():
+    """
+    This test covers the usage of `df.<col>` to select a single column out of the input dataframe.
+    This is equivalent to the projection operator in SQL.
+    """
+    def test_get_id(df):
+        output = df.id
+        return output
+
+    def test_get_docid(df):
+        output = df.docid
+        return output
+
+    def test_get_column_not_exist(df):
+        try:
+            output = df.x
+        except AttributeError:
+            return pd.DataFrame({'test': ['passed']})
+        else:
+            return pd.DataFrame({'test': ['failed']})
+
+    def create_df(module):
+        df = module.DataFrame({'id': [1, 2, 3, 4], 'docid': [101, 102, 110, 123]})
+        return df
+
+    TESTUTIL.compare(test_get_id, create_df)
+    TESTUTIL.compare(test_get_docid, create_df)
+    TESTUTIL.compare(test_get_column_not_exist, create_df)
+
+def test_filter_with_series():
+    def result(df):
+        return df
+
+    def df_filter(module):
+        df = module.DataFrame({'id': [1, 2, 3, 4], 'docid': [101, 102, 110, 123]})
+        s = module.Series([True, False, False, True])
+        return df[s]
+
+    TESTUTIL.compare(result, df_filter)
+
 def test_transpose():
     def create_df_square_large(module):
         df = module.DataFrame(np.arange(0, 10000).reshape((100, 100)), columns=[f"col{i}" for i in range(1, 101)])

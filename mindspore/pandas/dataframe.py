@@ -785,6 +785,13 @@ class DataFrame(PlanOpMixin):
         ser = self._qc.getitem_column_array(self, key).squeeze(axis=1)
         return ser
 
+    def __getattr__(self, item: str):
+        is_multiindex_key = self._qc.has_multiindex(self, axis=1)
+        if item in self.columns and not is_multiindex_key:
+            return self._getitem_column(item)
+        else:
+            raise AttributeError(f"{type(self).__name__} object has no attribute '{item}'")
+
     def __getitem__(self, key):
         key = apply_if_callable(key, self)
         is_multiindex_key = self._qc.has_multiindex(self, axis=1)
