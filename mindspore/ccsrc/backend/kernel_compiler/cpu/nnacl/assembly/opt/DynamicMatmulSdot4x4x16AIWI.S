@@ -3,7 +3,8 @@
 .text
 .align 5
 
-// void MatMulAssembly(const int8_t *a, const int8_t *b, float *out, size_t deep4, float *multi_scales, float *bias);
+// void DynamicMatmulSdot4x4x16AIWI(const int8_t *a, const int8_t *b, float *out, size_t deep4, float *multi_scales,
+//                                  float *bias);
 // x0: a(left matrix ptr)
 // x1: b(right matrix ptr)
 // x2: out ptr
@@ -12,16 +13,6 @@
 // x5: bias
 
 asm_function DynamicMatmulSdot4x4x16AIWI
-    sub sp, sp, #224
-    st1 {v8.4s, v9.4s, v10.4s, v11.4s}, [sp], #64
-    st1 {v12.4s, v13.4s, v14.4s, v15.4s}, [sp], #64
-    stp x19, x20, [sp], #16
-    stp x21, x22, [sp], #16
-    stp x23, x24, [sp], #16
-    stp x25, x26, [sp], #16
-    stp x27, x28, [sp], #16
-    stp x29, x30, [sp], #16
-
     dup v16.4s, wzr // dup:Duplicate general-purpose register to vector.
     dup v17.4s, wzr
     dup v18.4s, wzr
@@ -39,13 +30,13 @@ asm_function DynamicMatmulSdot4x4x16AIWI
     dup v30.4s, wzr
     dup v31.4s, wzr
 
-    mov x16, x1 // reload rhs ptr
-    mov x20, x0 // reload lhs ptr
-    mov x21, x3 // reload depth
+    mov x6, x1 // reload rhs ptr
+    mov x7, x0 // reload lhs ptr
+    mov x8, x3 // reload depth
 
     LoopDepth:
-        ld1 {v0.16b}, [x20], #16
-        ld1 {v1.16b, v2.16b, v3.16b, v4.16b}, [x16], #64
+        ld1 {v0.16b}, [x7], #16
+        ld1 {v1.16b, v2.16b, v3.16b, v4.16b}, [x6], #64
 
         sdot v16.4s, v1.16b, v0.4b[0]
         sdot v17.4s, v2.16b, v0.4b[0]
@@ -64,7 +55,7 @@ asm_function DynamicMatmulSdot4x4x16AIWI
         sdot v30.4s, v3.16b, v0.4b[3]
         sdot v31.4s, v4.16b, v0.4b[3]
 
-        subs x21, x21, #16
+        subs x8, x8, #16
         bgt LoopDepth
 
     scvtf v16.4s, v16.4s
@@ -138,15 +129,5 @@ StoreData:
     st1 {v28.4s,v29.4s,v30.4s,v31.4s}, [x2]
 
 End:
-    sub sp, sp, #224
-    ld1 {v8.4s, v9.4s, v10.4s, v11.4s}, [sp], #64
-    ld1 {v12.4s, v13.4s, v14.4s, v15.4s}, [sp], #64
-    ldp x19, x20, [sp], #16
-    ldp x21, x22, [sp], #16
-    ldp x23, x24, [sp], #16
-    ldp x25, x26, [sp], #16
-    ldp x27, x28, [sp], #16
-    ldp x29, x30, [sp], #16
     ret
-
 #endif
