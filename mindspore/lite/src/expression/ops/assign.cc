@@ -34,7 +34,7 @@ AssignM::AssignM(int dummy) {
 }
 
 int AssignM::UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) {
-  auto prim = new schema::AssignT;
+  auto prim = new (std::nothrow) schema::AssignT;
   if (prim == nullptr){
   MS_LOG(ERROR) << "Cannot allocate primitive";
   return RET_ERROR;

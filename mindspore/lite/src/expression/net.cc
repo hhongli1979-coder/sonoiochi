@@ -17,6 +17,7 @@
 #include "src/expression/net.h"
 #include "src/expression/ops.h"
 #include "src/expression/export.h"
+#include "src/expression/ops/addn.h"
 #include "tools/common/meta_graph_serializer.h"
 namespace mindspore {
 namespace lite {
@@ -126,20 +127,28 @@ int Net::BuildGrad(Node *optimizer) {
     if (outmap_.find(node->expr()) == outmap_.end() || outmap_[node->expr()].size() == 0) {
       yt = node->expr();
     } else {
+      std::vector<EXPR *> add_params;
       for (auto &output : outmap_[node->expr()]) {
         auto link = std::make_pair(node->expr(), output);
         auto grad = backprop[link];
-        if (yt == nullptr) {
-          yt = grad;
-        } else {
-          std::vector<EXPR *> vec = {yt, grad};
-          yt = add(vec).front();
+        add_params.push_back(grad);
+      }
+      if (add_params.size() == 1) {
+        yt = add_params.front();
+      } else {
+        auto addn = new (std::nothrow) AddN(0);
+        if (addn == nullptr) {
+          MS_LOG(ERROR) << "Cannot allocate add operator";
+          return RET_ERROR;
         }
+        PushOp(addn);
+        addn->update_name(name());
+        yt = (*addn)(add_params).front();
       }
     }
     auto inGrads = node->Grad(yt);
     for (size_t i = 0; i < node->inputs().size(); i++) {
-      EXPR *inGrad ;
+      EXPR *inGrad;
       if (i < inGrads.size()) {
         inGrad = inGrads[i];
       } else {

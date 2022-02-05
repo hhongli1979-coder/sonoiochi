@@ -17,7 +17,7 @@
 #ifndef MINDSPORE_LITE_SRC_EXPRESSION_MAXPOOL_H_
 #define MINDSPORE_LITE_SRC_EXPRESSION_MAXPOOL_H_
 
-#include "src/expression/net.h"
+#include "src/expression/node.h"
 #include "inner/model_generated.h"
 #include <vector>
 

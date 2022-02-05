@@ -17,10 +17,10 @@
 #ifndef MINDSPORE_LITE_SRC_EXPRESSION_TILE_H_
 #define MINDSPORE_LITE_SRC_EXPRESSION_TILE_H_
 
-#include "src/expression/cfg.h"
-#include "src/expression/net.h"
-#include "inner/model_generated.h"
 #include <vector>
+#include "src/expression/node.h"
+#include "inner/model_generated.h"
+
 
 namespace mindspore {
 namespace lite {

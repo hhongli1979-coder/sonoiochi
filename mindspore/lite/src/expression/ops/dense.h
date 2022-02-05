@@ -18,7 +18,7 @@
 #define MINDSPORE_LITE_SRC_EXPRESSION_DENSE_H_
 
 
-#include "src/expression/net.h"
+#include "src/expression/node.h"
 #include "src/expression/cfg.h"
 #include "inner/model_generated.h"
 #include <vector>

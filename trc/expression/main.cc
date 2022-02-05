@@ -57,7 +57,7 @@ int main(int argc, char *argv[]) {
 }
 #else
 int main(int argc, char *argv[]) {
-  const int batch=8;
+  const int batch=32;
   auto inputM = std::unique_ptr<Node>(NN::Input({batch, 224, 224, 3}));
   auto labelM = std::unique_ptr<Node>(NN::Input({batch,10}));
   EXPR *label = labelM->create("label");
@@ -67,9 +67,9 @@ int main(int argc, char *argv[]) {
   auto x = (*mnv2)({input});
   mnv2->MakeMs("mnv2.ms");
   AdamConfig cfg;
-  cfg.beta1_ = 0.5;
-  cfg.beta2_ = 0.7;
-  cfg.eps_= 1e-2;
+  cfg.beta1_ = 0.9;
+  cfg.beta2_ = 0.999;
+  cfg.eps_= 1e-8;
   cfg.learning_rate_ = 1e-2;
   auto optimizer = NN::Adam(mnv2->trainable_params(), cfg);
   auto trained = mnv2->TrainNet(optimizer, loss, {input,label});

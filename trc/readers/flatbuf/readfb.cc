@@ -15,7 +15,21 @@
 
 using namespace mindspore::schema;
 
+#define PRINT_NODE(name) \
+case PrimitiveType_##name : \
+    Print(node->primitive()->value_as_##name()); \
+    break;
+
 #define PRINT_ATTR(x, name) std::cout << #name << ": " << PrintAttr(x->name()) << "\n"
+
+#define ATTR_TEMPLATE(name) \
+template<>   \
+std::string Graph::PrintAttr<name>(const name v) { \
+  std::stringstream s; \
+  s << EnumName##name(v); \
+  return s.str(); \
+}
+
 
 class Graph {
   public:
@@ -30,10 +44,8 @@ class Graph {
   std::string PrintAttr(const T *v);
   template<typename T>
   std::string PrintAttr(const T v);
-  std::string fmt_str(int fmt) const;
   std::string fmt_tensor(int num);
   std::string tensor_dimention(int index);
-  const std::string &QuantizationType(int type);
   std::string TensorType(int type);
   std::string data_type_str(int datatype);
   void printSubGraph(const SubGraph *sg);
@@ -67,14 +79,20 @@ std::string Graph::PrintAttr(const T v) {
   s << v;
   return s.str();
 }
-
 template<>
-std::string Graph::PrintAttr<PadMode>(const PadMode v) {
+std::string Graph::PrintAttr<bool>(const bool v) {
   std::stringstream s;
-  s << EnumNamePadMode(v);
+  if (v) s << "true";
+  else s << "false";
   return s.str();
 }
 
+
+
+ATTR_TEMPLATE(PadMode)
+ATTR_TEMPLATE(ActivationType)
+ATTR_TEMPLATE(Format)
+ATTR_TEMPLATE(QuantType)
 
 template <typename T>
 void Graph::PrintTensorVal(const Tensor *tensor, int size, int length) {
@@ -90,35 +108,6 @@ void Graph::PrintTensorVal(const Tensor *tensor, int size, int length) {
   }
 }
 
-
-
-
-
-std::string Graph::fmt_str(int fmt) const {
-  switch (fmt) {
-    case Format_NCHW:
-      return "nchw";
-    case Format_NHWC:
-      return "nhwc";
-    case Format_CKHW:
-      return "ckhw";
-    case Format_KHWC:
-      return "khwc";
-    case Format_KCHW:
-      return "kchw";
-    default:
-      return std::to_string(fmt);
-  }
-}
-
-const std::string &Graph::QuantizationType(int type) {
-  static std::vector<std::string> quant_names = {"QUANT_NONE",   "AwareTraining", "WeightQuant",
-                                                 "PostTraining", "QUANT_WEIGHT",  "QUANT_ALL"};
-  if (type >= QuantType_QUANT_NONE && type <= QuantType_QUANT_ALL) {
-    return quant_names[type];
-  }
-  return g_empty;
-}
 
 std::string Graph::TensorType(int type) {
   std::string res;
@@ -161,8 +150,7 @@ std::string Graph::data_type_str(int datatype) {
 
 std::string Graph::fmt_tensor(int num) {
   auto tensor = graph_->allTensors()->Get(num);
-  int fmt = tensor->format();
-  return fmt_str(fmt);
+  return PrintAttr(tensor->format());
 }
 
 bool Graph::is_input(int num) {
@@ -245,7 +233,6 @@ void Graph::Print<Conv2DFusion>(const Conv2DFusion *c) {
   PRINT_ATTR(c,mode);
   PRINT_ATTR(c,group);
 }
-
 template<>
 void Graph::Print<MatMulFusion>(const MatMulFusion *m) {
   PRINT_ATTR(m, transpose_a);
@@ -257,6 +244,44 @@ void Graph::Print<FusedBatchNorm>(const FusedBatchNorm *m) {
   PRINT_ATTR(m, momentum);
   PRINT_ATTR(m, mode);
 }
+template<>
+void Graph::Print<Activation>(const Activation *m) {
+  PRINT_ATTR(m,activation_type);
+  PRINT_ATTR(m,alpha);
+  PRINT_ATTR(m, min_val);
+  PRINT_ATTR(m, max_val);
+  PRINT_ATTR(m, approximate);
+}
+
+template<>
+void Graph::Print<Adam>(const Adam *m) {
+  PRINT_ATTR(m,use_locking);
+  PRINT_ATTR(m,use_nesterov);
+}
+
+template<>
+void Graph::Print<ReduceFusion>(const ReduceFusion *m) {
+  PRINT_ATTR(m,keep_dims);
+  PRINT_ATTR(m,mode);
+  PRINT_ATTR(m,reduce_to_end);
+  PRINT_ATTR(m,coeff);
+}
+template<>
+void Graph::Print<Conv2DBackpropFilterFusion>(const Conv2DBackpropFilterFusion *m) {
+   PRINT_ATTR(m,format);
+   PRINT_ATTR(m,kernel_size);
+   PRINT_ATTR(m,stride);
+   PRINT_ATTR(m, dilation);
+   PRINT_ATTR(m,pad_mode);
+   PRINT_ATTR(m,pad_list);
+   PRINT_ATTR(m, mode);
+   PRINT_ATTR(m, group);
+   PRINT_ATTR(m, in_channel);
+   PRINT_ATTR(m, out_channel);
+   PRINT_ATTR(m, activation_type);
+}
+
+
 
 void Graph::printNode(const CNode *node) {
   if (node->name())
@@ -283,19 +308,16 @@ void Graph::printNode(const CNode *node) {
     }
   }
   switch (node->primitive()->value_type()) {
-    case PrimitiveType_Conv2DFusion:
-      Print(node->primitive()->value_as_Conv2DFusion());
-      break;
-    case PrimitiveType_MatMulFusion:
-      Print(node->primitive()->value_as_MatMulFusion());
-      break;
-    case PrimitiveType_FusedBatchNorm:
-      Print(node->primitive()->value_as_FusedBatchNorm());
-      break;
+    PRINT_NODE(Activation);
+    PRINT_NODE(Adam);
+    PRINT_NODE(Conv2DBackpropFilterFusion);
+    PRINT_NODE(Conv2DFusion);
+    PRINT_NODE(MatMulFusion);
+    PRINT_NODE(FusedBatchNorm);
+    PRINT_NODE(ReduceFusion);
+
   }
-  if (node->quantType() > 0) {
-    std::cout << "quantType: " << QuantizationType(node->quantType()).c_str() << "\n";
-  }
+   std::cout << "quantType: " << PrintAttr(node->quantType()) << "\n";
 }
 
 void Graph::printTensor(const Tensor *tensor) {
@@ -304,7 +326,7 @@ void Graph::printTensor(const Tensor *tensor) {
   else
    std::cout << "tensor has no name: \n" ;
   std::cout << "tensor type: " << TensorType(tensor->nodeType()) << "\n";
-  std::cout << "format:" << fmt_str(tensor->format()) << "\n";
+  std::cout << "format:" << PrintAttr(tensor->format()) << "\n";
   std::cout << "data type:" << data_type_str(tensor->dataType()) << "\n";
   std::cout << "ref count:" << tensor->refCount() << "\n";
   std::cout << "dim: ";

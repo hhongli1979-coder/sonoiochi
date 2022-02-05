@@ -33,6 +33,8 @@
 #include "./dataset.h"
 #include "src/train/train_utils.h"
 
+using namespace mindspore;
+
 // Definition of callback function after forwarding operator.
 bool after_callback(const std::vector<mindspore::tensor::MSTensor *> &after_inputs,
                     const std::vector<mindspore::tensor::MSTensor *> &after_outputs,
@@ -77,13 +79,14 @@ class NetRunner {
   int InitDB();
   std::vector<mindspore::tensor::MSTensor *> SearchOutputs(
     const char *str, std::unordered_map<std::string, std::vector<mindspore::tensor::MSTensor *>> map) const;
-  mindspore::tensor::MSTensor *SearchOutputsForSize(mindspore::session::LiteSession *session, size_t size) const;
+  tensor::MSTensor *SearchOutputsForSize(mindspore::session::LiteSession *session, size_t size) const;
+  tensor::MSTensor *GetOutput(mindspore::session::LiteSession *session) const;
   std::vector<int> FillData(std::vector<mindspore::tensor::MSTensor *> inputs,
                             const std::vector<DataLabelTuple> &dataset, bool is_train_set = false) const;
   float CheckAccuracy(mindspore::session::LiteSession *session, int max_tests = -1) const;
-  float CheckTrainAccuracy(mindspore::session::TrainSession *session, int max_tests = -1) const;
+  float CheckTrainAccuracy(mindspore::session::LiteSession *session, int max_tests = -1) const;
   void FigureInputs(std::vector<mindspore::tensor::MSTensor *> inputs);
-  mindspore::session::TrainSession *CreateSession(std::string fb_name, mindspore::lite::Context *context);
+  mindspore::session::LiteSession *CreateSession(std::string fb_name, mindspore::lite::Context *context);
   DataSet ds;
   mindspore::lite::Context *context = nullptr;
 
@@ -138,6 +141,15 @@ mindspore::tensor::MSTensor *NetRunner::SearchOutputsForSize(mindspore::session:
     if (it->second->ElementsNum() == size) return it->second;
   }
   std::cout << "Model does not have an output tensor with size " << size << std::endl;
+  return nullptr;
+}
+mindspore::tensor::MSTensor *NetRunner::GetOutput(mindspore::session::LiteSession *session) const {
+  auto outputs = session->GetOutputs();  // session->GetOutputs();session->GetOutputs();
+  if (outputs.size() == 1) {
+    tensor::MSTensor * t = outputs.begin()->second;
+    return t;
+  }
+  std::cout << "Model have more than one output" << std::endl;
   return nullptr;
 }
 
@@ -209,11 +221,11 @@ float NetRunner::CheckAccuracy(mindspore::session::LiteSession *session, int max
       accuracy += mindspore::lite::CalculateOneHotClassification(inputs.at(label_index), outputs.begin()->second);
     }
   }
-  accuracy /= static_cast<float>(batch_size * tests);
+  accuracy /= static_cast<float>(tests);
   return accuracy;
 }
 
-float NetRunner::CheckTrainAccuracy(mindspore::session::TrainSession *session, int max_tests) const {
+float NetRunner::CheckTrainAccuracy(mindspore::session::LiteSession *session, int max_tests) const {
   session->Eval();
   float accuracy = CheckAccuracy(session, max_tests);
   session->Train();
@@ -265,13 +277,12 @@ int NetRunner::InitDB() {
   return ret;
 }
 
-mindspore::session::TrainSession *NetRunner::CreateSession(std::string fb_name, mindspore::lite::Context *context) {
-  auto *model = mindspore::lite::Model::Import(fb_name.c_str());
-  return mindspore::session::TrainSession::CreateSession(model, context);
+mindspore::session::LiteSession *NetRunner::CreateSession(std::string fb_name, mindspore::lite::Context *context) {
+  return  mindspore::session::TrainSession::CreateTrainSession(fb_name, context,true);
 }
 
 int NetRunner::train() {
-  mindspore::session::TrainSession *session = nullptr;
+  mindspore::session::LiteSession *session = nullptr;
   if (transfer) {
     session = mindspore::session::TrainSession::CreateTransferSession(backbone_fb_name, fb_name, context, false);
   } else {
@@ -293,7 +304,7 @@ int NetRunner::train() {
 
   if (epochs > 0) {
     session->Train();
-    session->SetupVirtualBatch(virtual_batch);
+    // session->SetupVirtualBatch(virtual_batch);
 #if TEST_LEARNING_RATE
     session->SetLearningRate(0.0010);
 #endif
@@ -303,14 +314,16 @@ int NetRunner::train() {
     for (int i = 0; i < epochs; i++) {
       FillData(inputs, ds.TrainData());
       session->RunGraph(nullptr, verbose ? after_callback : nullptr);
-      auto outputsv = SearchOutputsForSize(session, 1);  // Search for Loss which is a single value tensor
+      auto outputsv = GetOutput(session);
+      
+     // auto outputsv = SearchOutputsForSize(session, 1);  // Search for Loss which is a single value tensor
       if (outputsv != nullptr) {
         auto loss = reinterpret_cast<float *>(outputsv->MutableData());
         if (save_checkpoint != 0 && (i + 1) % save_checkpoint == 0) {
           //  session->SaveToFile(fb_name.substr(0, fb_name.find_last_of('.')) + "_trained_" + std::to_string(i + 1) +
           //                      ".ms");
         }
-        if (i % 100 == 0) {
+        if (i % 1 == 0) {
           printf("%d: Loss is %f [min=%f] max_acc=%f\n", i + 1, loss[0], (min_loss > loss[0]) ? loss[0] : min_loss,
                  max_acc);
         }
@@ -319,28 +332,33 @@ int NetRunner::train() {
           if ((i > 9 * epochs / 10) || (last_loss_acc / min_loss >= 10)) {  // each time accuracy is increased by 5
             last_loss_acc = min_loss;
 #if 1
-            float acc = CheckTrainAccuracy(session, 10);
+            float acc = CheckTrainAccuracy(session, 100);
             if (max_acc < acc) max_acc = acc;
             printf("accuracy = %f max accuracy=%f\n", acc, max_acc);
 #endif
+          } else {
+            float acc = CheckTrainAccuracy(session, 10);
+            if (max_acc < acc) max_acc = acc;
+            std::cout << "max_acc=" << max_acc <<" acc=" << acc << " loss=" << min_loss << std::endl;
           }
         }
       }
       if (((i + 1) % num_of_mini_batch_in_epoch) == 0) {
         float acc = CheckTrainAccuracy(session);
+	if (max_acc < acc) max_acc=acc;
         printf("Epoch %d(mini batch %d) accuracy = %f\n", (i + 1) / num_of_mini_batch_in_epoch, i + 1, acc);
       }
     }
   }
 
   float acc = CheckTrainAccuracy(session);
-  printf("accuracy = %f\n", acc);
+  printf("accuracy = %f \n", acc);
   if (epochs > 0) {
     //   session->SaveToFile(fb_name.substr(0, fb_name.find_last_of('.')) + "_trained_" + std::to_string(epochs) +
     //   ".ms");
   }
   if (save_inference()) {
-    session->ExportInference(fb_name + "_infer");
+    session->Export(fb_name + "_infer",lite::MT_TRAIN, lite::QT_NONE);
   }
   delete session;
   return 0;

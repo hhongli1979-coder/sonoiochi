@@ -20,11 +20,17 @@ INCLUDES += -I ${BASE_DIR}
 MSLIB:= #${BASE_DIR}/mindspore/lite/build/src
 RUNTIME:=$(BASE_DIR)/mindspore/lite/build/src
 OPENCV:= $(BASE_DIR)/third_party/opencv/build/lib
-CFLAGS:=-g -O0 -std=c++17 $(INCLUDES) $(DEFINES)
-LDFLAGS:= -L $(RUNTIME) \
+MINDDATA:=$(BASE_DIR)/mindspore/lite/build/minddata
+JPEG:=$(BASE_DIR)/mindspore/lite/test/do_test
+CFLAGS:=-g -O3 -fno-rtti -std=c++17 $(INCLUDES) $(DEFINES)
+LDFLAGS:= -L $(RUNTIME) -L $(MINDDATA) \
 		  -l mindspore-lite \
 		  -l mindspore-lite-train \
-		  -pthread -Wl,-rpath,$(RUNTIME) -Wl,-rpath,$(OPENCV)
+		  -pthread \
+		  -Wl,-rpath,$(RUNTIME) \
+		  -Wl,-rpath,$(OPENCV) \
+		  -Wl,-rpath,$(MINDDATA) \
+		  -Wl,-rpath,$(JPEG)
 
 
 
@@ -43,3 +49,6 @@ clean:
 
 %.o:%.cc
 	$(CXX) $(CFLAGS) -c $< -o $@
+
+run:
+	LD_LIBRARY_PATH=$(MINDDATA):$(RUNTIME):$(JPEG) ./lenet

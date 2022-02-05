@@ -17,9 +17,9 @@
 #ifndef MINDSPORE_LITE_SRC_EXPRESSION_TRANSPOSE_H_
 #define MINDSPORE_LITE_SRC_EXPRESSION_TRANSPOSE_H_
 
-#include "src/expression/net.h"
-#include "inner/model_generated.h"
 #include <vector>
+#include "src/expression/node.h"
+#include "inner/model_generated.h"
 
 namespace mindspore {
 namespace lite {
