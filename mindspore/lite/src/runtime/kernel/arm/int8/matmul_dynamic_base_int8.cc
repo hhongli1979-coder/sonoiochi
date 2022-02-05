@@ -15,8 +15,6 @@
  */
 
 #include "src/runtime/kernel/arm/int8/matmul_dynamic_base_int8.h"
-#include "src/runtime/kernel/arm/int8/opt_op_handler.h"
-#include "nnacl/int8/matmul_int8.h"
 
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_MEMORY_FAILED;

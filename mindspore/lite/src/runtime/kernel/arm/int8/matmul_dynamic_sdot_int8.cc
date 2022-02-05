@@ -15,9 +15,9 @@
  */
 
 #include "src/runtime/kernel/arm/int8/matmul_dynamic_sdot_int8.h"
-#include "src/runtime/kernel/arm/int8/opt_op_handler.h"
 #include "src/common/file_utils.h"
-#include "nnacl/assembly/opt/assembly.h"
+#include "nnacl/int8/dynamic_matmul_int8.h"
+#include "nnacl/int8/matmul_int8.h"
 
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_MEMORY_FAILED;
@@ -107,7 +107,7 @@ int MatMulDynamicSdotInt8Kernel::MatMulDynamicArm64SdotImpl(int task_id) {
       if (bias != nullptr) {
         bias += col_offset;
       }
-      MatMulAssembly(a_ptr, b_ptr, out_ptr, param_->deep_align_ * C4NUM, multi_scale + c, bias);
+      DynamicMatmulSdot4x4x16AIWI(a_ptr, b_ptr, out_ptr, param_->deep_align_ * C4NUM, multi_scale + c, bias);
     }
   }
   return RET_OK;

@@ -11,7 +11,7 @@
 // x4: multi_scales
 // x5: bias
 
-asm_function MatMulAssembly
+asm_function DynamicMatmulSdot4x4x16AIWI
     sub sp, sp, #224
     st1 {v8.4s, v9.4s, v10.4s, v11.4s}, [sp], #64
     st1 {v12.4s, v13.4s, v14.4s, v15.4s}, [sp], #64
@@ -137,16 +137,16 @@ StoreData:
     st1 {v24.4s,v25.4s,v26.4s,v27.4s}, [x2], x3
     st1 {v28.4s,v29.4s,v30.4s,v31.4s}, [x2]
 
-LoopRowEnd:
-  sub sp, sp, #224
-  ld1 {v8.4s, v9.4s, v10.4s, v11.4s}, [sp], #64
-  ld1 {v12.4s, v13.4s, v14.4s, v15.4s}, [sp], #64
-  ldp x19, x20, [sp], #16
-  ldp x21, x22, [sp], #16
-  ldp x23, x24, [sp], #16
-  ldp x25, x26, [sp], #16
-  ldp x27, x28, [sp], #16
-  ldp x29, x30, [sp], #16
-  ret
+End:
+    sub sp, sp, #224
+    ld1 {v8.4s, v9.4s, v10.4s, v11.4s}, [sp], #64
+    ld1 {v12.4s, v13.4s, v14.4s, v15.4s}, [sp], #64
+    ldp x19, x20, [sp], #16
+    ldp x21, x22, [sp], #16
+    ldp x23, x24, [sp], #16
+    ldp x25, x26, [sp], #16
+    ldp x27, x28, [sp], #16
+    ldp x29, x30, [sp], #16
+    ret
 
 #endif

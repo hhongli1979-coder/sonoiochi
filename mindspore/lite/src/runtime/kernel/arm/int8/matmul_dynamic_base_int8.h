@@ -25,7 +25,6 @@
 #include "nnacl/common_func.h"
 #include "nnacl/int8/quantize.h"
 #include "nnacl/int8/common_func_int8.h"
-#include "nnacl/int8/matmul_int8.h"
 
 namespace mindspore::kernel {
 class MatmulDynamicBaseInt8CPUKernel : public InnerKernel {

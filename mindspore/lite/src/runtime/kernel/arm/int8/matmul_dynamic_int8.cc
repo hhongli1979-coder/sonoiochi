@@ -17,6 +17,7 @@
 #include "src/runtime/kernel/arm/int8/matmul_dynamic_int8.h"
 #include "src/runtime/kernel/arm/int8/opt_op_handler.h"
 #include "nnacl/int8/matmul_int8.h"
+#include "nnacl/int8/dynamic_matmul_int8.h"
 
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_MEMORY_FAILED;
@@ -52,9 +53,9 @@ int MatmulDynamicInt8CPUKernel::RunImpl(int task_id) {
   if (filter_per_channel_) {
     filter_scale += cur_stride;
   }
-  DynamicMatmul4x4AIWI(pack_a_ptr_, batch_b_ptr_ + cur_stride * param_->deep_align_, bias_ptr,
-                       batch_c_ptr_ + cur_stride, param_->row_, cur_oc, param_->deep_align_, param_->col_,
-                       quant_param_->input_scale_, filter_scale, filter_per_channel_);
+  DynamicMatmul4x16x4AIWI(pack_a_ptr_, batch_b_ptr_ + cur_stride * param_->deep_align_, bias_ptr,
+                          batch_c_ptr_ + cur_stride, param_->row_, cur_oc, param_->deep_align_, param_->col_,
+                          quant_param_->input_scale_, filter_scale, filter_per_channel_);
   return RET_OK;
 }
 
