@@ -64,7 +64,7 @@ LoopRow:
         mov x20, x0 // reload lhs ptr
         mov x21, x5 // reload depth
 
-        dup v16.4s, wzr // dup:Duplicate general-purpose register to vector.
+        dup v16.4s, wzr
         dup v17.4s, wzr
         dup v18.4s, wzr
         dup v19.4s, wzr
@@ -106,11 +106,11 @@ LoopRow:
             sdot v30.4s, v3.16b, v0.4b[3]
             sdot v31.4s, v4.16b, v0.4b[3]
 
-            subs x21, x21, #4 // subs会更改状态寄存器
+            subs x21, x21, #4
             bgt LoopDepth
 
         Bias:
-            cbz x7, NoReadBias // (Compare and Branch on Zero)
+            cbz x7, NoReadBias
             ld1 {v0.4s, v1.4s, v2.4s, v3.4s}, [x29], #64
             add v16.4s, v16.4s, v0.4s
             add v17.4s, v17.4s, v1.4s

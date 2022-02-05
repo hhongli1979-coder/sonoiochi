@@ -73,7 +73,6 @@ if(MSLITE_ENABLE_INT8)
             ${TEST_DIR}/ut/src/runtime/kernel/arm/int8/*.cc
             ${TEST_DIR}/ut/nnacl/int8/*.cc
             )
-    file(GLOB ASSEMBLY_SRC ${TOP_DIR}/mindspore/ccsrc/backend/kernel_compiler/cpu/nnacl/assembly/opt/MatmulDynamicOpt.S)
     set_property(SOURCE ${ASSEMBLY_SRC} PROPERTY LANGUAGE C)
     list(APPEND TEST_UT_SRC ${TEST_INT8_UT_SRC} ${ASSEMBLY_SRC})
     set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -march=armv8.2-a+dotprod+fp16")

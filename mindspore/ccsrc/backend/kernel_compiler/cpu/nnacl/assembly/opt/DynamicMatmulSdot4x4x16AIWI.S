@@ -30,13 +30,13 @@ asm_function DynamicMatmulSdot4x4x16AIWI
     dup v30.4s, wzr
     dup v31.4s, wzr
 
-    mov x6, x1 // reload rhs ptr
-    mov x7, x0 // reload lhs ptr
-    mov x8, x3 // reload depth
+    mov x18, x1 // reload rhs ptr
+    mov x17, x0 // reload lhs ptr
+    mov x16, x3 // reload depth
 
     LoopDepth:
-        ld1 {v0.16b}, [x7], #16
-        ld1 {v1.16b, v2.16b, v3.16b, v4.16b}, [x6], #64
+        ld1 {v0.16b}, [x17], #16
+        ld1 {v1.16b, v2.16b, v3.16b, v4.16b}, [x18], #64
 
         sdot v16.4s, v1.16b, v0.4b[0]
         sdot v17.4s, v2.16b, v0.4b[0]
@@ -55,7 +55,7 @@ asm_function DynamicMatmulSdot4x4x16AIWI
         sdot v30.4s, v3.16b, v0.4b[3]
         sdot v31.4s, v4.16b, v0.4b[3]
 
-        subs x8, x8, #16
+        subs x16, x16, #16
         bgt LoopDepth
 
     scvtf v16.4s, v16.4s
@@ -127,7 +127,5 @@ StoreData:
     st1 {v20.4s,v21.4s,v22.4s,v23.4s}, [x2], x3
     st1 {v24.4s,v25.4s,v26.4s,v27.4s}, [x2], x3
     st1 {v28.4s,v29.4s,v30.4s,v31.4s}, [x2]
-
-End:
     ret
 #endif

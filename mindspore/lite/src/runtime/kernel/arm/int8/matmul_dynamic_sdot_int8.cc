@@ -71,6 +71,7 @@ int MatMulDynamicSdotInt8Kernel::MatMulDynamicArm64SdotPre(int task_id) {
 }
 
 int MatMulDynamicSdotInt8Kernel::MatMulDynamicArm64SdotImpl(int task_id) {
+#if defined(ENABLE_ARM64) && !defined(SUPPORT_NNIE) && (!defined(MACHINE_LINUX_ARM64))
   // Multi-thread split by col.
   int stride = thread_stride_ * col_tile_;
   int cur_stride = task_id * stride;
@@ -97,7 +98,7 @@ int MatMulDynamicSdotInt8Kernel::MatMulDynamicArm64SdotImpl(int task_id) {
   }
   int c16_round = DOWN_ROUND(cur_oc, C16NUM);
   int r4_round = DOWN_ROUND(param_->row_, C4NUM);
-  for (int r = 0; r < r4_round; r += C4NUM) {
+  for (int r = 0; r < param_->row_; r += C4NUM) {
     auto a_ptr = pack_a_ptr_ + r * param_->deep_align_;
     for (int c = 0; c < c16_round; c += C16NUM) {
       auto col_offset = cur_stride + c;
@@ -107,9 +108,15 @@ int MatMulDynamicSdotInt8Kernel::MatMulDynamicArm64SdotImpl(int task_id) {
       if (bias != nullptr) {
         bias += col_offset;
       }
-      DynamicMatmulSdot4x4x16AIWI(a_ptr, b_ptr, out_ptr, param_->deep_align_ * C4NUM, multi_scale + c, bias);
+      if (r < r4_round) {
+        DynamicMatmulSdot4x4x16AIWI(a_ptr, b_ptr, out_ptr, param_->deep_align_ * C4NUM, multi_scale + c, bias);
+      } else {
+        DynamicMatmulSdot4x4x16AIWIRowBorder(a_ptr, b_ptr, out_ptr, param_->deep_align_ * C4NUM, multi_scale + c, bias,
+                                             param_->row_ - r4_round);
+      }
     }
   }
+#endif
   return RET_OK;
 }
 

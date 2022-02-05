@@ -24,14 +24,19 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
-#ifdef ENABLE_ARM64
-void DynamicMatmulSdot4x4x16AIWI(const int8_t *a, const int8_t *b, float *out, size_t deep4, float *multi_scales,
-                                 float *bias);
 void PackInput2Col4x4(const int8_t *src_input, int8_t *packed_input, int row, int col, int row_stride);
 void PackInput4x4(const int8_t *src_input, int8_t *packed_input, size_t input_channel, size_t plane_size);
 void DynamicMatmul4x16x4AIWI(const int8_t *a, const int8_t *b, const float *bias, float *dst, int row, int col,
                              int deep16, size_t stride, float input_scale, const float *filter_scale,
                              bool filter_per_channel);
+#ifdef ENABLE_ARM64
+void DynamicMatmulSdot4x4x16AIWI(const int8_t *a, const int8_t *b, float *out, size_t deep4, float *multi_scales,
+                                 float *bias);
+void DynamicMatmulSdot4x4x16AIWIRowBorder(const int8_t *a, const int8_t *b, float *out, size_t deep4,
+                                          float *multi_scales, float *bias, int row);
+void DynamicMatmulSdot4x4x16AIWIColBorder(const int8_t *a, const int8_t *b, float *out, size_t deep4,
+                                          float *multi_scales, float *bias, int col);
+#else
 void DynamicMatmul4x4x16AIWI(const int8_t *a, const int8_t *b, const float *bias, float *dst, int row, int col,
                              int deep4, size_t stride, float input_scale, const float *filter_scale,
                              bool filter_per_channel);
