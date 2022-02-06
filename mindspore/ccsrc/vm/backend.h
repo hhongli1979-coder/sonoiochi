@@ -141,7 +141,7 @@ class MindRTBackend : public Backend {
                             GraphCompilerInfo *graph_compiler_info) const;
 
   // Get saved OpBuildTask in OpLazyBuilder and build all the kernels together in PyNative mode.
-  void CompileSingleOpGraphs(const std::vector<std::shared_ptr<runtime::OpTask>> &build_tasks);
+  void CompileSingleOpGraphs(const std::vector<std::shared_ptr<runtime::OpBuildTask>> &build_tasks);
 
   // Restore the outputs tuple by the origin funcGraph output node and output tensors.
   void ConstructOutputs(const AnfNodePtr &output_node, const std::vector<tensor::TensorPtr> &output_tensors,
@@ -174,12 +174,17 @@ class MindRTBackend : public Backend {
   void RunOpInternal(bool single_op_cache_hit, GraphCompilerInfo *graph_compiler_info, OpRunInfo *op_run_info,
                      VectorRef *outputs);
 
+  void RunOpInternalAsync(bool single_op_cache_hit, GraphCompilerInfo *graph_compiler_info, OpRunInfo *op_run_info,
+                          VectorRef *outputs);
+
   // Split complete kernel graph to single op graph in PyNative back
   // propagation, then compile and run single op graph.
   void RunGraphBySingleOp(const std::vector<KernelGraphPtr> &graphs,
                           const std::vector<std::vector<tensor::TensorPtr>> &inputs, VectorRef *outputs);
 
   void UpdateOutput(const std::vector<session::KernelWithIndex> &output_nodes, VectorRef *const outputs);
+
+  void OpRunCallback(const std::shared_ptr<runtime::OpLazyBuilderContext> &context);
 
   // When compiling FuncGraph, it is divided according to the control nodes, and obtain the control nodes and several
   // node segments. Node segments will be compiled into kernelGraphs which are expressed as GraphId and bound to

@@ -3405,6 +3405,9 @@ void PynativeExecutor::GradNet(const prim::GradOperationPtr &grad, const py::obj
 
 void PynativeExecutor::Sync() {
   ExecuteLazyTask();
+  MS_LOG(DEBUG) << "Start wait";
+  runtime::OpLazyBuilder::GetInstance().Wait();
+  MS_LOG(DEBUG) << "Wait end";
 
   mindspore::ScopedLongRunning long_running;
   auto ms_context = MsContext::GetInstance();
