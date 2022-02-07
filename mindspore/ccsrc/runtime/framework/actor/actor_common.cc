@@ -212,6 +212,7 @@ KernelGraphPtr FetchKernelGraph(const AnfNodePtr &node) {
 KernelTransformType FetchKernelTransformType(const AnfNodePtr &node, const KernelGraphPtr &graph,
                                              const std::vector<AnfNodePtr> &host_parameters,
                                              GraphExecutionStrategy strategy) {
+  MS_LOG(WARNING) << "hello boy ***************************** check type for node:" << node->DebugString();
   // Fetch kernel graph.
   KernelGraphPtr kernel_graph = nullptr;
   if (graph == nullptr) {
@@ -247,6 +248,7 @@ KernelTransformType FetchKernelTransformType(const AnfNodePtr &node, const Kerne
     MS_LOG(DEBUG) << "Invalid from kernel: " << node->DebugString();
   }
 
+  MS_LOG(WARNING) << "hello boy ***************************** check node type:" << type;
   return type;
 }
 

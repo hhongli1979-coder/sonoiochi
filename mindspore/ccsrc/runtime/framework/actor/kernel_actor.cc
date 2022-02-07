@@ -168,10 +168,17 @@ void FreeMemory(const std::vector<DeviceTensor *> &free_list, const DeviceContex
 
 void KernelActor::SendMemoryAllocReq(OpContext<DeviceTensor> *const context) {
   running_dependent_msg_num_ = 1;
+  for (auto memory_alloc_list : memory_alloc_list_) {
+    MS_LOG(WARNING) << "hello boy ************************ alloc device tensor:" << memory_alloc_list
+                    << " size:" << memory_alloc_list->GetSize();
+  }
+
   if (strategy_ == GraphExecutionStrategy::kPipeline) {
+    MS_LOG(WARNING) << "hello boy ************************ pipeline";
     ActorDispatcher::Send(memory_manager_aid_, &MemoryManagerActor::AllocateMemory, &memory_alloc_list_,
                           device_contexts_[0], context, GetAID());
   } else {
+    MS_LOG(WARNING) << "hello boy ************************ step";
     AllocateMemory(memory_alloc_list_, device_contexts_[0], context, GetAID().Name());
   }
 }
@@ -194,14 +201,20 @@ void KernelActor::SendMemoryFreeReq(OpContext<DeviceTensor> *const context) {
 }
 
 void KernelActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *const context) {
+  MS_LOG(WARNING) << "hello boy ********************************* memory alloc finish for kernel actor:" << GetAID();
   MS_EXCEPTION_IF_NULL(context);
   MS_EXCEPTION_IF_NULL(kernel_);
   MS_EXCEPTION_IF_NULL(device_contexts_[0]);
+  MS_LOG(WARNING) << "hello boy ********************************* launch kernel:" << kernel_->DebugString()
+                  << " for actor" << GetAID();
   PreLaunchKernel(context);
+  MS_LOG(WARNING) << "hello boy ********************************* ";
 
   try {
+    MS_LOG(WARNING) << "hello boy ********************************* ";
     auto ret = device_contexts_[0]->LaunchKernel(kernel_, launch_info_.inputs_, launch_info_.workspaces_,
                                                  launch_info_.outputs_, is_dynamic_shape_);
+    MS_LOG(WARNING) << "hello boy ********************************* ";
     if (!ret) {
       std::string error_info = "Launch kernel failed: " + kernel_->fullname_with_scope();
       SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(strategy_, (*context), error_info);
@@ -216,11 +229,15 @@ void KernelActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *const context) {
 
   // Debug actor is blocked, must wait debug actor callback message to process continue.
   if (debug_aid_ != nullptr && strategy_ == GraphExecutionStrategy::kPipeline) {
+    MS_LOG(WARNING) << "hello boy ********************************* ";
     SendDebugReq(context);
+    MS_LOG(WARNING) << "hello boy ********************************* ";
     return;
   }
 
+  MS_LOG(WARNING) << "hello boy ********************************* ";
   PostLaunchKernel(context);
+  MS_LOG(WARNING) << "hello boy ********************************* ";
 }
 
 void KernelActor::SendDebugReq(OpContext<DeviceTensor> *const context) {
@@ -257,12 +274,15 @@ void KernelActor::CopyInputDeviceTensor(const OpData<DeviceTensor> *input_data,
                                         OpContext<DeviceTensor> *const context) {
   MS_EXCEPTION_IF_NULL(input_data);
   MS_EXCEPTION_IF_NULL(input_data->data_);
+  MS_LOG(WARNING) << "hello boy ********************************* kernel actor copy input start:" << GetAID();
   const auto &device_tensor = AnfAlgo::GetPrevNodeMutableOutputAddr(kernel_, input_data->index_, false);
   MS_EXCEPTION_IF_NULL(device_tensor);
   if ((input_data->data_->DeviceType() == device_tensor->DeviceType()) &&
       (input_data->data_->format() == device_tensor->format())) {
+    MS_LOG(WARNING) << "hello boy ********************************* kernel actor copy input end:" << GetAID();
     return;
   }
+  MS_LOG(WARNING) << "hello boy ********************************* kernel actor copy input end:" << GetAID();
 
   MS_EXCEPTION_IF_NULL(context);
   MS_EXCEPTION_IF_NULL(device_contexts_[0]);
@@ -307,8 +327,15 @@ void KernelActor::FetchInputDeviceTensor(OpContext<DeviceTensor> *const context)
   if (data_iter != input_op_datas_.end()) {
     for (auto &input_data : data_iter->second) {
       MS_EXCEPTION_IF_NULL(input_data);
+      MS_LOG(WARNING) << "hello boy ************************************ input index:" << input_data->index_
+                      << " for actor:" << GetAID();
+      MS_EXCEPTION_IF_NULL(input_data->data_);
       if (IntToSize(input_data->index_) >= input_device_tensors_.size()) {
         SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(strategy_, (*context), "The input index is out of range.");
+      }
+      if (input_data->data_->GetMutablePtr() == nullptr) {
+        MS_LOG(EXCEPTION) << "Invalid device tensor for actor:" << GetAID() << kernel_->DebugString()
+                          << " input num:" << input_data->index_ << " device address:" << input_data->data_;
       }
 
       if (input_device_tensors_[input_data->index_] != input_data->data_) {
@@ -326,16 +353,25 @@ void KernelActor::FetchInputDeviceTensor(OpContext<DeviceTensor> *const context)
       std::string error_info =
         GetAID().Name() + " get device tensor store failed: " + device_tensor_store_key.second->fullname_with_scope() +
         ", device type:" + std::to_string(static_cast<int>(device_contexts_[0]->GetDeviceAddressType()));
+      MS_LOG(WARNING)<<"hello boy ******************************** "<<error_info;
       SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(strategy_, (*context), error_info);
     }
 
     if (device_tensor_store_key.first >= input_device_tensors_.size()) {
       SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(strategy_, (*context), "The input index is out of range.");
     }
+    if (device_tensor->GetMutablePtr() == nullptr) {
+      MS_LOG(EXCEPTION) << "Invalid device tensor for actor:" << GetAID() << kernel_->DebugString()
+                        << " input num:" << device_tensor_store_key.first << " device address:" << device_tensor;
+    }
     if (input_device_tensors_[device_tensor_store_key.first] != device_tensor) {
       input_device_tensors_[device_tensor_store_key.first] = device_tensor;
       memory_free_list_[device_tensor_store_key.first] = device_tensor;
     }
+  }
+  for (const auto &device_tensor : input_device_tensors_) {
+    MS_LOG(WARNING) << "hello boy ****************************** kernel actor:" << GetAID()
+                    << " input device address type:" << device::kDeviceTypeToName.at(device_tensor->DeviceType());
   }
 }
 
@@ -384,22 +420,36 @@ void KernelActor::PreLaunchKernel(OpContext<DeviceTensor> *) {
   for (size_t i = 0; i < input_device_tensors_.size(); ++i) {
     MS_EXCEPTION_IF_NULL(input_device_tensors_[i]);
     MS_EXCEPTION_IF_NULL(launch_info_.inputs_[i]);
+    if (input_device_tensors_[i]->GetMutablePtr() == nullptr) {
+      MS_LOG(EXCEPTION)<<"hello boy **********************************  input num:"<<i<<" of actor:"<<GetAID()
+        <<" kernel:"<<kernel_->DebugString()<<" is empty";
+    }
     launch_info_.inputs_[i]->addr = input_device_tensors_[i]->GetMutablePtr();
     launch_info_.inputs_[i]->size = input_device_tensors_[i]->GetSize();
+    MS_LOG(WARNING) << "hello boy ***************************** actor:" << GetAID() << " input num " << i
+                    << ": addr:" << launch_info_.inputs_[i]->addr << " size:" << launch_info_.inputs_[i]->size;
   }
 
   for (size_t i = 0; i < output_device_tensors_.size(); ++i) {
     MS_EXCEPTION_IF_NULL(output_device_tensors_[i]);
     MS_EXCEPTION_IF_NULL(launch_info_.outputs_[i]);
     launch_info_.outputs_[i]->addr = output_device_tensors_[i]->GetMutablePtr();
+    MS_EXCEPTION_IF_NULL(output_device_tensors_[i]->GetMutablePtr());
     launch_info_.outputs_[i]->size = output_device_tensors_[i]->GetSize();
+    MS_LOG(WARNING) << "hello boy ***************************** actor:" << GetAID() << " output num " << i
+                    << ": addr:" << launch_info_.outputs_[i]->addr << " size:" << launch_info_.outputs_[i]->size;
   }
 
   for (size_t i = 0; i < workspace_device_tensors_.size(); ++i) {
     MS_EXCEPTION_IF_NULL(workspace_device_tensors_[i]);
     MS_EXCEPTION_IF_NULL(launch_info_.workspaces_[i]);
     launch_info_.workspaces_[i]->addr = workspace_device_tensors_[i]->GetMutablePtr();
+    MS_LOG(WARNING) << "hello boy ******************* work space device tensor:" << workspace_device_tensors_[i]
+                    << " size:" << workspace_device_tensors_[i]->GetSize();
+    MS_EXCEPTION_IF_NULL(workspace_device_tensors_[i]->GetMutablePtr());
     launch_info_.workspaces_[i]->size = workspace_device_tensors_[i]->GetSize();
+    MS_LOG(WARNING) << "hello boy ***************************** actor:" << GetAID() << " workspace num " << i
+                    << ": addr:" << launch_info_.workspaces_[i]->addr << " size:" << launch_info_.workspaces_[i]->size;
   }
 }
 

@@ -19,6 +19,18 @@
 
 namespace mindspore {
 namespace runtime {
+void PrintPartial(const OpPartialPtr& partial, size_t level=0) {
+  MS_EXCEPTION_IF_NULL(partial);
+  MS_LOG(WARNING) << "hello boy ************************** Level:" << level
+                  << " funcgraph:" << (partial->func_graph_ == nullptr ? "null" : partial->func_graph_->ToString())
+                  << " device tensor size:" << partial->device_tensors_.size()
+                  << " partial size:" << partial->partials_.size();
+  for (const auto &sub_partial : partial->partials_) {
+    MS_EXCEPTION_IF_NULL(sub_partial.second);
+    PrintPartial(sub_partial.second, level + 1);
+  }
+}
+
 ControlActor::ControlActor(const std::string &name, KernelTransformType type, const AID &memory_manager_aid,
                            const std::vector<KernelWithIndex> &parameters, const AnfNodePtr &node)
     : MemoryAwareActor(name, type, nullptr, memory_manager_aid), formal_parameters_(parameters), node_(node) {
@@ -76,6 +88,7 @@ void ControlActor::IncreaseDynamicRefCount(const OpData<DeviceTensor> *op_data) 
   MS_EXCEPTION_IF_NULL(op_data);
   MS_EXCEPTION_IF_NULL(op_data->data_);
   op_data->data_->IncreaseDynamicRefCount(GetAID().Name());
+
 }
 
 void ControlActor::IncreaseDynamicRefCount(const OpPartialPtr &op_partial) {
@@ -98,6 +111,11 @@ void ControlActor::IncreaseDynamicRefCount(const OpRealParameterWithBranchID &op
 size_t ControlActor::FetchNodePosition(const KernelWithIndex &node) const {
   const auto &iter = find(formal_parameters_.begin(), formal_parameters_.end(), node);
   if (iter == formal_parameters_.end()) {
+    for (const auto &formal_parameter : formal_parameters_) {
+      MS_LOG(WARNING) << "hello boy ******************************** formal node:"
+                      << formal_parameter.first->DebugString() << " index:" << formal_parameter.second
+                      << " for actor:" << GetAID();
+    }
     MS_LOG(EXCEPTION) << "Invalid formal parameter:" << node.first->DebugString() << " index:" << node.second
                       << " for actor:" << GetAID();
   }
@@ -106,16 +124,20 @@ size_t ControlActor::FetchNodePosition(const KernelWithIndex &node) const {
 
 void ControlActor::Run(OpContext<DeviceTensor> *const context) {
   try {
+    MS_LOG(WARNING) << "hello boy ****************************************** run actor:" << GetAID();
     FetchInput(context);
 
     // Note that IncreaseDynamicRefCounts must be in front of SendMemoryFreeReq. SendMemoryFreeReq will decreasing the
     // dynamic ref count. Avoid the illegal timing problem that the dynamic reference count is decremented and then
     // incremented.
     IncreaseDynamicRefCounts(context);
+    MS_LOG(WARNING) << "hello boy *******************************";
     SendMemoryFreeReq(context);
-
+    MS_LOG(WARNING) << "hello boy *******************************";
     EraseInput(context);
+    MS_LOG(WARNING) << "hello boy *******************************";
     SendOutput(context);
+    MS_LOG(WARNING) << "hello boy *******************************";
   } catch (const std::exception &e) {
     MsException::Instance().SetException();
     std::string error_info = "Actor fun failed:" + GetAID().Name();
@@ -124,19 +146,25 @@ void ControlActor::Run(OpContext<DeviceTensor> *const context) {
 }
 
 void ControlActor::RunOpPartial(const OpPartialPtr &partial, size_t position, OpContext<DeviceTensor> *const context) {
+  MS_LOG(WARNING) << "hello boy *************************************** start run receive op partial funcgraph:"
+                  << partial->func_graph_->ToString() << " index:" << position << " for actor:" << GetAID();
   MS_EXCEPTION_IF_NULL(context);
   auto &sequential_num = context->sequential_num_;
   (void)input_op_partials_[sequential_num].emplace_back(position, partial);
-
+  PrintPartial(partial);
   auto is_run = CheckRunningCondition(context);
   MS_LOG(DEBUG) << "Actor(" << GetAID().Name()
                 << ") receive the input op partial and check running condition:" << is_run;
   if (is_run) {
     Run(context);
+  } else {
+    MS_LOG(WARNING) << "hello boy *********************************** check false for actor:" << GetAID();
   }
 }
 
 void ControlActor::RunBranchID(int branch_id, OpContext<DeviceTensor> *const context) {
+  MS_LOG(WARNING) << "hello boy ******************************* start run receive branch id:" << branch_id
+                  << " for actor:" << GetAID();
   MS_EXCEPTION_IF_NULL(context);
   auto &sequential_num = context->sequential_num_;
   input_branch_ids_[sequential_num].push(branch_id);
@@ -146,6 +174,8 @@ void ControlActor::RunBranchID(int branch_id, OpContext<DeviceTensor> *const con
                 << ") receive the input branch id and check running condition:" << is_run;
   if (is_run) {
     Run(context);
+  } else {
+    MS_LOG(WARNING) << "hello boy *********************************** check false for actor:" << GetAID();
   }
 }
 
@@ -153,18 +183,28 @@ bool ControlActor::CheckRunningCondition(const OpContext<DeviceTensor> *context)
   MS_EXCEPTION_IF_NULL(context);
 
   if (!AbstractActor::CheckRunningCondition(context)) {
+    MS_LOG(WARNING) << "hello boy ***************************************** false in abstract class for actor:"
+                    << GetAID();
     return false;
   }
 
   if (input_partials_num_ != 0) {
+    MS_LOG(WARNING) << "hello boy ***************************************** input_partials_num_:" << input_partials_num_
+                    << " for actor" << GetAID();
     const auto &partial_iter = input_op_partials_.find(context->sequential_num_);
     if (partial_iter == input_op_partials_.end()) {
+      MS_LOG(WARNING) << "hello boy ***************************************** empty partial"
+                      << " for actor" << GetAID();
       return false;
     }
     if (partial_iter->second.size() != input_partials_num_) {
+      MS_LOG(WARNING) << "hello boy ***************************************** need partial:" << input_partials_num_
+                      << " current partial:" << partial_iter->second.size() << " for actor:" << GetAID();
       return false;
     }
   }
+  MS_LOG(WARNING) << "hello boy ***************************************** control actor check true, need partial num:"
+                  << input_partials_num_ << " for actor" << GetAID();
   return true;
 }
 
@@ -183,6 +223,8 @@ void ControlActor::FetchInput(OpContext<DeviceTensor> *const context) {
         SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
       }
       MS_EXCEPTION_IF_NULL(input_data->data_);
+      MS_LOG(WARNING) << "hello boy *************************** Fetch input index:" << input_data->index_
+                      << " for actor:" << GetAID();
       input_device_tensors_[input_data->index_] = input_data->data_;
     }
   }
@@ -196,11 +238,18 @@ void ControlActor::FetchInput(OpContext<DeviceTensor> *const context) {
                                " for actor:" + GetAID().Name();
       SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
     }
+    MS_LOG(WARNING) << "hello boy *************************** Fetch input index:" << local_device_tensor.first
+                    << " for actor:" << GetAID();
     input_device_tensors_[local_device_tensor.first] = local_device_tensor.second;
   }
 
   // Fetch input device tensor from device tensor store.
   for (auto &device_tensor_store_key : device_tensor_store_keys_) {
+    auto device_context = device_contexts_[device_tensor_store_key.first];
+    MS_LOG(WARNING) << "hello boy ************************************ fetch weight node:"
+                    << device_tensor_store_key.second->DebugString() << " index:" << device_tensor_store_key.first
+                    << " device context size:" << device_contexts_.size() << " for actor:" << GetAID();
+    MS_EXCEPTION_IF_NULL(device_context);
     auto device_tensors = DeviceTensorStore::GetInstance().Fetch(device_tensor_store_key.second.get());
     if (device_tensors.empty()) {
       auto &device_context = device_contexts_[device_tensor_store_key.first];
@@ -218,10 +267,15 @@ void ControlActor::FetchInput(OpContext<DeviceTensor> *const context) {
       SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
     }
     MS_EXCEPTION_IF_NULL(device_tensors[0]);
+    MS_LOG(WARNING) << "hello boy *************************** Fetch input index:" << device_tensor_store_key.first
+                    << " for actor:" << GetAID();
     input_device_tensors_[device_tensor_store_key.first] = device_tensors[0].get();
   }
 
   for (size_t i = 0; i < output_data_by_output_index_.size(); ++i) {
+    MS_LOG(WARNING) << "hello boy ******************************* for actor:" << GetAID() << " index:" << i
+                    << " formal parameter:" << formal_parameters_[i].first->DebugString()
+                    << " index:" << formal_parameters_[i].second;
     if (output_data_by_output_index_[i].empty()) {
       continue;
     }
@@ -236,6 +290,7 @@ void ControlActor::FetchInput(OpContext<DeviceTensor> *const context) {
   // Fetch input partial from input data.
   const auto &partial_iter = input_op_partials_.find(context->sequential_num_);
   if (partial_iter != input_op_partials_.end()) {
+    MS_LOG(WARNING) << "hello boy *******************************";
     for (const auto &input_partial : partial_iter->second) {
       MS_EXCEPTION_IF_NULL(input_partial.second->func_graph_);
       if (input_partial.first >= input_partials_.size()) {
@@ -248,14 +303,19 @@ void ControlActor::FetchInput(OpContext<DeviceTensor> *const context) {
     }
   }
   // Fetch input partial from local partial.
+  MS_LOG(WARNING) << "hello boy *******************************";
   for (const auto &local_partial : local_partials_) {
+    MS_LOG(WARNING) << "hello boy *******************************";
     if (local_partial.first >= input_partials_.size()) {
       std::string error_info = "Invalid partial index:" + std::to_string(local_partial.first) +
                                " vector size:" + std::to_string(input_partials_.size()) +
                                " for actor:" + GetAID().Name();
       SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
+      MS_LOG(ERROR) << "Invalid partial index:" << local_partial.first << " vector size:" << input_partials_.size()
+                      << " for actor:" << GetAID();
     }
     MS_EXCEPTION_IF_NULL(local_partial.second);
+    MS_LOG(WARNING) << "hello boy ******************************* " << local_partial.first;
     *(input_partials_[local_partial.first]) = *(local_partial.second);
   }
   // Fetch branch id in stack.
@@ -263,6 +323,7 @@ void ControlActor::FetchInput(OpContext<DeviceTensor> *const context) {
   if (iter != input_branch_ids_.end() && (!iter->second.empty())) {
     output_branch_id_ = iter->second.top();
   }
+  MS_LOG(WARNING) << "hello boy *******************************";
 }
 
 void ControlActor::IncreaseDynamicRefCounts(OpContext<DeviceTensor> *const context) {
@@ -299,6 +360,8 @@ void ControlActor::SendMemoryFreeReq(OpContext<DeviceTensor> *const context) {
       MS_EXCEPTION_IF_NULL(input_op_data);
       MS_EXCEPTION_IF_NULL(input_op_data->data_);
       (void)memory_free_list.emplace_back(input_op_data->data_);
+      MS_LOG(WARNING) << "hello boy ******************************** sub ref for device tensor:" << input_op_data->data_
+                      << " for actor:" << GetAID();
     }
   }
 
@@ -307,6 +370,10 @@ void ControlActor::SendMemoryFreeReq(OpContext<DeviceTensor> *const context) {
       const auto &partial_device_tensors = GetAllDeviceTensors(input_op_partial.second);
       (void)std::copy(partial_device_tensors.begin(), partial_device_tensors.end(),
                       std::back_inserter(memory_free_list));
+      for (const auto &partial_device_tensor : partial_device_tensors) {
+        MS_LOG(WARNING) << "hello boy ******************************** sub ref for device tensor:"
+                        << partial_device_tensor << " for actor:" << GetAID();
+      }
     }
   }
 
@@ -358,6 +425,14 @@ void ControlActor::UpdateOutputData(OpData<DeviceTensor> *const output_data, con
   MS_EXCEPTION_IF_NULL(data);
   if ((data->GetMutablePtr() == nullptr) || (data->ref_count() != SIZE_MAX) ||
       (data->dynamic_ref_count() != INT32_MAX)) {
+    MS_LOG(WARNING) << "hello boy ************************************* update output data for actor:" << GetAID()
+                      << " from index:" << data_arrow->from_output_index_ << " to actor:" << data_arrow->to_op_id_
+                      << " to index:" << data_arrow->to_input_index_
+                      << " is ptr empty:" << (data->GetMutablePtr() == nullptr ? "true" : "false")
+                      << " ref count:" << data->ref_count() << " dynamic ref count:" << data->dynamic_ref_count()
+                      << " address:" << data
+                      << " formal node:" << formal_parameters_[formal_parameter_position].first->DebugString()
+                      << " formal node index:" << formal_parameters_[formal_parameter_position].second;
     std::string error_info = "The address of the " + std::to_string(formal_parameter_position) +
                              "position real parameter is nullptr or ref count is wrong.";
     SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
@@ -372,6 +447,10 @@ void ControlActor::UpdateOutputData(OpData<DeviceTensor> *const output_data, con
     auto formal_parameter = device_tensor->GetNodeIndex();
     MS_EXCEPTION_IF_NULL(formal_parameter.first);
     if ((device_tensor->GetSize() != data->GetSize()) || (device_tensor->type_id() != data->type_id())) {
+      MS_LOG(WARNING) << "hello boy *********************************** src size:" << device_tensor->GetSize()
+                      << " dst size:" << data->GetSize() << " src format:" << device_tensor->format()
+                      << " dst format:" << data->format() << " src type:" << device_tensor->type_id()
+                      << " dst type:" << data->type_id();
       std::string error_info =
         "The formal parameter: " + formal_parameter.first->DebugString() +
         " position:" + std::to_string(formal_parameter_position) + "can not set from real parameter," +
@@ -413,8 +492,11 @@ void ControlActor::UpdateOutputData(OpData<DeviceTensor> *const output_data, con
 }
 
 void ControlActor::SendOutput(OpContext<DeviceTensor> *const context) {
+  MS_LOG(WARNING) << "hello boy *************************send output for actor:" << GetAID();
   // Send branch id.
   for (const auto &branch_id_arrow : output_branch_id_arrows_) {
+    MS_LOG(WARNING) << "hello boy ****************************** send branch id:" << output_branch_id_
+                    << " from actor:" << GetAID() << " to actor:" << branch_id_arrow;
     ActorDispatcher::Send(branch_id_arrow, &ControlActor::RunBranchID, output_branch_id_, context);
   }
 
@@ -431,6 +513,12 @@ void ControlActor::SendOutput(OpContext<DeviceTensor> *const context) {
     }
     auto output_partial = input_partials_[partial_arrow->from_output_index_];
     MS_EXCEPTION_IF_NULL(output_partial->func_graph_);
+    MS_LOG(WARNING) << "hello boy ********************************** send partial arrow funcgraph:"
+                    << output_partial->func_graph_->ToString()
+                    << " device tensor num:" << output_partial->device_tensors_.size() << " partial num:"
+                    << output_partial->partials_.size() << " from actor:" << GetAID()
+                    << " index:" << partial_arrow->from_output_index_ << " to actor:" << partial_arrow->to_op_id_
+                    << " index:" << partial_arrow->to_input_index_;
     ActorDispatcher::Send(partial_arrow->to_op_id_, &ControlActor::RunOpPartial, output_partial,
                           IntToSize(partial_arrow->to_input_index_), context);
   }

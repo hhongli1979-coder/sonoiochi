@@ -109,7 +109,9 @@ class NativeGpuKernelMod : public GpuKernelMod {
     if ((addr_list[index] == nullptr) || (addr_list[index]->addr == nullptr) || (addr_list[index]->size == 0)) {
       auto kernel_node = kernel_node_.lock();
       const std::string &prim_name = (kernel_node == nullptr ? "" : AnfAlgo::GetCNodeName(kernel_node));
-      MS_LOG(EXCEPTION) << "The device address is empty, address index: " << index << ", op name is: " << prim_name;
+      MS_LOG(EXCEPTION) << "The device address is empty, address index: " << index << ", op name is: " << prim_name
+                        << " addr:" << (addr_list[index]->addr == nullptr ? "null" : addr_list[index]->addr)
+                        << " size:" << addr_list[index]->size;
     }
 
     return reinterpret_cast<T *>(addr_list[index]->addr);
