@@ -13,6 +13,8 @@
 # limitations under the License.
 # ============================================================================
 import copy
+import numpy as np
+import operator
 import pandas
 from pandas._libs.lib import no_default
 
@@ -127,3 +129,43 @@ class Series(PlanOpMixin):
 
     def copy(self, deep=True):
         return self._qc.copy(self, deep=deep)
+
+    def __getitem__(self, key):
+        if isinstance(key, (list, np.ndarray, pandas.Index, pandas.Series, mpd.Series)):
+            return self._qc.getitem_array(self, key)
+        elif isinstance(key, int):
+            if 0 <= key < self.shape[0]:
+                return self._qc.default_to_pandas(self, pandas.Series.__getitem__, key)
+            else:
+                raise ValueError(f"{key} is not in range")
+        else:
+            raise KeyError(f"{key}")
+
+    def apply(self, func, args=()):
+        outer_kwargs = dict()
+        outer_kwargs['func'] = func
+        outer_kwargs['axis'] = 1
+        outer_kwargs['args'] = args
+        outer_kwargs['raw'] = False
+        outer_kwargs['result_type'] = None
+
+        result = self._qc.apply(self, **outer_kwargs)
+        return result
+
+    def __eq__(self, other):
+        return self.apply(operator.eq, (other,))
+
+    def __le__(self, other):
+        return self.apply(operator.le, (other,))
+
+    def __lt__(self, other):
+        return self.apply(operator.lt, (other,))
+
+    def __ge__(self, other):
+        return self.apply(operator.ge, (other,))
+
+    def __gt__(self, other):
+        return self.apply(operator.gt, (other,))
+
+    def __ne__(self, other):
+        return self.apply(operator.ne, (other,))
