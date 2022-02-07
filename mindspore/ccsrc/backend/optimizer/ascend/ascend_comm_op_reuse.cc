@@ -13,6 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#include <stdlib.h>
 #include "backend/optimizer/ascend/ascend_comm_op_reuse.h"
 #include "backend/optimizer/common/helper.h"
 #include "frontend/parallel/context.h"
@@ -23,6 +24,8 @@ namespace mindspore {
 namespace opt {
 namespace ascend {
 namespace {
+const uint32_t MAX_COMM_OP_REUSE_NUM = std::getenv("MAX_COMM_OP_REUSE_NUM");
+
 template <class T>
 std::string VecToString(const std::vector<T> &vec) {
   std::string res = "[";
@@ -289,6 +292,10 @@ void AscendCommOpReuse::ReplaceCommOpToCallNode() {
                                                 NewValueNode(comm_sub_graph)};
     new_call_op_args.insert(new_call_op_args.end(), origin_inputs.begin() + 1, origin_inputs.end());
     origin_comm_op->set_inputs(new_call_op_args);
+    total_comm_op_reuse_num_ += 1;
+    if (total_comm_op_reuse_num_ >= MAX_COMM_OP_REUSE_NUM) {
+      break;
+    }
   }
 }
 }  // namespace ascend
