@@ -25,11 +25,11 @@ Note:
 from .config import *
 from .command import (explain, explain_detail, run, debug)
 from .dataframe import (DataFrame)
-from .general import (to_datetime, concat)
+from .general import (to_datetime, concat, date_range)
 from .groupby import (DataFrameGroupBy, SeriesGroupBy)
 from .io import (read_csv, from_numpy)
 from .series import (Series)
 
-__all__ = ["DataFrame", "concat", "read_csv", "from_numpy", "Series", "to_datetime"]
+__all__ = ["DataFrame", "concat", "read_csv", "from_numpy", "Series", "to_datetime", "date_range"]
 
 __all__.sort()

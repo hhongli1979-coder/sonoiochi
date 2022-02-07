@@ -403,6 +403,39 @@ class QueryCompiler:
         return mpd.DataFrame(result)
 
     @classmethod
+    def default_to_pandas_general(cls, pandas_method, *args, **kwargs):
+        """Default the API call to pandas.
+        Args:
+            pandas_method: callable, the API that is called.
+            args: tuple, parameters passed to df_method.
+            kwargs: dict, keyword parameters passed to df_method.
+        Returns:
+            result: mindspore.pandas.DataFrame or pandas.DatetimeIndex
+        Raises:
+            AttributeError: when there is no corresponding API found in pandas.
+        """
+        func_name = getattr(pandas_method, "__name__", str(pandas_method))
+        
+        list_args = list(args)
+        for i, arg in enumerate(list_args):
+            if hasattr(arg, "to_pandas"):
+                list_args[i] = arg.to_pandas()
+        args = tuple(list_args)
+
+        for param_name, param in kwargs.items():
+            if hasattr(param, "to_pandas"):
+                kwargs[param_name] = param.to_pandas()
+
+        try:
+            result = getattr(pandas, func_name)(*args, **kwargs)
+        except AttributeError:
+            raise RuntimeError(f"{func_name} not supported")
+
+        if not isinstance(result, (pandas.DataFrame, pandas.Series)):
+            return result
+        return mpd.DataFrame(result)
+
+    @classmethod
     def combine(cls, input_dataframe, other_dataframe, df_shapes, func, fill_value=None, overwrite=True, **kwargs):
         fold_func = ff.combine(func=func,
                                fill_value=fill_value,
