@@ -799,13 +799,11 @@ void InputTransform8x8Unit(const float *src_data, float *dst_data, int src_step,
 #endif
 
 #define MS_FMA1_F32_(add_num, mul_num1, mul_num2) (add_num + mul_num1 * mul_num2)
-#define MS_SUB1_F32(mul_num1, mul_num2) (mul_num1- mul_num2)
-#define MS_ADD1_F32(mul_num1, mul_num2) (mul_num1+ mul_num2)
-#define MS_MUL1_F32(mul_num1, mul_num2) (mul_num1* mul_num2)
+#define MS_SUB1_F32(mul_num1, mul_num2) (mul_num1 - mul_num2)
+#define MS_ADD1_F32(mul_num1, mul_num2) (mul_num1 + mul_num2)
+#define MS_MUL1_F32(mul_num1, mul_num2) (mul_num1 * mul_num2)
 
-
-
-      float src[64];
+    float src[64];
     float t[64];
     float m[64];
     for (int i = 0; i < real_c; ++i) {
@@ -3495,8 +3493,181 @@ void OutputTransform8x5Relu6Unit(const float *src_data, float *dst_data, const f
 #endif
 
 #if defined(ENABLE_ARM) || defined(ENABLE_SSE)
+
+/// dstStep = pack
+static void _destUnrollTransformUnit8x6(const float *srcBlock, float *dstStart, size_t srcRowStep, size_t dstRowStep,
+                                        size_t srcStep, size_t dstStep, size_t IterLoop) {
+#define MS_FMA_F32_(add_num, mul_num1, mul_num2) vfmaq_n_f32(add_num, mul_num1, mul_num2)
+  MS_FLOAT32X4 s0 = MS_LDQ_F32(srcBlock + 0 * srcStep);
+  MS_FLOAT32X4 s1 = MS_LDQ_F32(srcBlock + 1 * srcStep);
+  MS_FLOAT32X4 s2 = MS_LDQ_F32(srcBlock + 2 * srcStep);
+  MS_FLOAT32X4 s3 = MS_LDQ_F32(srcBlock + 3 * srcStep);
+  MS_FLOAT32X4 s4 = MS_LDQ_F32(srcBlock + 4 * srcStep);
+  MS_FLOAT32X4 s5 = MS_LDQ_F32(srcBlock + 5 * srcStep);
+  MS_FLOAT32X4 s6 = MS_LDQ_F32(srcBlock + 6 * srcStep);
+  MS_FLOAT32X4 s7 = MS_LDQ_F32(srcBlock + 7 * srcStep);
+  for (int i = 0; i < IterLoop - 1; ++i) {
+    auto srcFloatPtr = srcBlock + (i + 1) * srcRowStep;
+    auto dstFloatPtr = dstStart + i * dstRowStep;
+
+    MS_FLOAT32X4 mid0, mid1, mid2, mid3, mid4, mid5;
+    mid0 = MS_ADDQ_F32(s1, s2);
+    mid1 = MS_SUBQ_F32(s1, s2);
+    mid2 = MS_ADDQ_F32(s3, s4);
+    mid3 = MS_SUBQ_F32(s3, s4);
+    mid4 = MS_ADDQ_F32(s5, s6);
+    mid5 = MS_SUBQ_F32(s5, s6);
+    MS_FLOAT32X4 m0 = MS_SUBQ_F32(MS_SUBQ_F32(s0, mid0), MS_SUBQ_F32(mid2, mid4));
+    MS_FLOAT32X4 m1 = MS_FMA_F32_(MS_FMA_F32_(mid1, mid3, 2.f), mid5, 3.f);
+    MS_FLOAT32X4 m2 = MS_FMA_F32_(MS_FMA_F32_(mid0, mid2, 4.f), mid4, 9.f);
+    MS_FLOAT32X4 m3 = MS_FMA_F32_(MS_FMA_F32_(mid1, mid3, 8.f), mid5, 27.f);
+    s0 = MS_LDQ_F32(srcFloatPtr + 0 * srcStep);
+    MS_FLOAT32X4 m4 = MS_FMA_F32_(MS_FMA_F32_(mid0, mid2, 16.f), mid4, 81.f);
+    s1 = MS_LDQ_F32(srcFloatPtr + 1 * srcStep);
+    MS_FLOAT32X4 m5 = MS_ADDQ_F32(MS_FMA_F32_(MS_FMA_F32_(mid1, mid3, 32.f), mid5, 243.f), s7);
+    s2 = MS_LDQ_F32(srcFloatPtr + 2 * srcStep);
+
+    MS_STQ_F32(dstFloatPtr + 0 * dstStep, m0);
+    s3 = MS_LDQ_F32(srcFloatPtr + 3 * srcStep);
+    MS_STQ_F32(dstFloatPtr + 1 * dstStep, m1);
+    s4 = MS_LDQ_F32(srcFloatPtr + 4 * srcStep);
+    MS_STQ_F32(dstFloatPtr + 2 * dstStep, m2);
+    s5 = MS_LDQ_F32(srcFloatPtr + 5 * srcStep);
+    MS_STQ_F32(dstFloatPtr + 3 * dstStep, m3);
+    s6 = MS_LDQ_F32(srcFloatPtr + 6 * srcStep);
+    MS_STQ_F32(dstFloatPtr + 4 * dstStep, m4);
+    s7 = MS_LDQ_F32(srcFloatPtr + 7 * srcStep);
+    MS_STQ_F32(dstFloatPtr + 5 * dstStep, m5);
+  }
+
+  auto dstFloatPtr = (ElementType *)(dstStart + (IterLoop - 1) * dstRowStep);
+
+  MS_FLOAT32X4 mid0, mid1, mid2, mid3, mid4, mid5;
+  mid0 = MS_ADDQ_F32(s1, s2);
+  mid1 = MS_SUBQ_F32(s1, s2);
+  mid2 = MS_ADDQ_F32(s3, s4);
+  mid3 = MS_SUBQ_F32(s3, s4);
+  mid4 = MS_ADDQ_F32(s5, s6);
+  mid5 = MS_SUBQ_F32(s5, s6);
+  MS_FLOAT32X4 m0 = MS_SUBQ_F32(MS_SUBQ_F32(s0, mid0), MS_SUBQ_F32(mid2, mid4));
+  MS_FLOAT32X4 m1 = MS_FMA_F32_(MS_FMA_F32_(mid1, mid3, 2.f), mid5, 3.f);
+  MS_FLOAT32X4 m2 = MS_FMA_F32_(MS_FMA_F32_(mid0, mid2, 4.f), mid4, 9.f);
+  MS_FLOAT32X4 m3 = MS_FMA_F32_(MS_FMA_F32_(mid1, mid3, 8.f), mid5, 27.f);
+  MS_FLOAT32X4 m4 = MS_FMA_F32_(MS_FMA_F32_(mid0, mid2, 16.f), mid4, 81.f);
+  MS_FLOAT32X4 m5 = MS_ADDQ_F32(MS_FMA_F32_(MS_FMA_F32_(mid1, mid3, 32.f), mid5, 243.f), s7);
+
+  MS_STQ_F32(dstFloatPtr + 0 * dstStep, m0);
+  MS_STQ_F32(dstFloatPtr + 1 * dstStep, m1);
+  MS_STQ_F32(dstFloatPtr + 2 * dstStep, m2);
+  MS_STQ_F32(dstFloatPtr + 3 * dstStep, m3);
+  MS_STQ_F32(dstFloatPtr + 4 * dstStep, m4);
+  MS_STQ_F32(dstFloatPtr + 5 * dstStep, m5);
+}
+
+static void _destUnrollTransformUnit8x6dst(const float *srcBlock, float *dstStart, size_t srcRowStep, size_t dstRowStep,
+                                           size_t srcStep, size_t dstStep, size_t IterLoop) {
+#define MS_FMA_F32_(add_num, mul_num1, mul_num2) vfmaq_n_f32(add_num, mul_num1, mul_num2)
+  MS_FLOAT32X4 s0 = MS_LDQ_F32(srcBlock + 0 * srcStep);
+  MS_FLOAT32X4 s1 = MS_LDQ_F32(srcBlock + 1 * srcStep);
+  MS_FLOAT32X4 s2 = MS_LDQ_F32(srcBlock + 2 * srcStep);
+  MS_FLOAT32X4 s3 = MS_LDQ_F32(srcBlock + 3 * srcStep);
+  MS_FLOAT32X4 s4 = MS_LDQ_F32(srcBlock + 4 * srcStep);
+  MS_FLOAT32X4 s5 = MS_LDQ_F32(srcBlock + 5 * srcStep);
+  MS_FLOAT32X4 s6 = MS_LDQ_F32(srcBlock + 6 * srcStep);
+  MS_FLOAT32X4 s7 = MS_LDQ_F32(srcBlock + 7 * srcStep);
+  for (int i = 0; i < IterLoop - 1; ++i) {
+    auto srcFloatPtr = srcBlock + (i + 1) * srcRowStep;
+    auto dstFloatPtr = dstStart + i * dstRowStep;
+
+    MS_FLOAT32X4 mid0, mid1, mid2, mid3, mid4, mid5;
+    mid0 = MS_ADDQ_F32(s1, s2);
+    mid1 = MS_SUBQ_F32(s1, s2);
+    mid2 = MS_ADDQ_F32(s3, s4);
+    mid3 = MS_SUBQ_F32(s3, s4);
+    mid4 = MS_ADDQ_F32(s5, s6);
+    mid5 = MS_SUBQ_F32(s5, s6);
+    MS_FLOAT32X4 m0 = MS_SUBQ_F32(MS_SUBQ_F32(s0, mid0), MS_SUBQ_F32(mid2, mid4));
+    MS_FLOAT32X4 m1 = MS_FMA_F32_(MS_FMA_F32_(mid1, mid3, 2.f), mid5, 3.f);
+    MS_FLOAT32X4 m2 = MS_FMA_F32_(MS_FMA_F32_(mid0, mid2, 4.f), mid4, 9.f);
+    MS_FLOAT32X4 m3 = MS_FMA_F32_(MS_FMA_F32_(mid1, mid3, 8.f), mid5, 27.f);
+    s0 = MS_LDQ_F32(srcFloatPtr + 0 * srcStep);
+    MS_FLOAT32X4 m4 = MS_FMA_F32_(MS_FMA_F32_(mid0, mid2, 16.f), mid4, 81.f);
+    s1 = MS_LDQ_F32(srcFloatPtr + 1 * srcStep);
+    MS_FLOAT32X4 m5 = MS_ADDQ_F32(MS_FMA_F32_(MS_FMA_F32_(mid1, mid3, 32.f), mid5, 243.f), s7);
+    s2 = MS_LDQ_F32(srcFloatPtr + 2 * srcStep);
+
+    MS_STQ_F32(dstFloatPtr + 0 * dstStep, m0);
+    s3 = MS_LDQ_F32(srcFloatPtr + 3 * srcStep);
+    MS_STQ_F32(dstFloatPtr + 1 * dstStep, m1);
+    s4 = MS_LDQ_F32(srcFloatPtr + 4 * srcStep);
+    MS_STQ_F32(dstFloatPtr + 2 * dstStep, m2);
+    s5 = MS_LDQ_F32(srcFloatPtr + 5 * srcStep);
+    MS_STQ_F32(dstFloatPtr + 3 * dstStep, m3);
+    s6 = MS_LDQ_F32(srcFloatPtr + 6 * srcStep);
+    MS_STQ_F32(dstFloatPtr + 4 * dstStep, m4);
+    s7 = MS_LDQ_F32(srcFloatPtr + 7 * srcStep);
+    MS_STQ_F32(dstFloatPtr + 5 * dstStep, m5);
+  }
+
+  auto dstFloatPtr = (ElementType *)(dstStart + (IterLoop - 1) * dstRowStep);
+
+  MS_FLOAT32X4 mid0, mid1, mid2, mid3, mid4, mid5;
+  mid0 = MS_ADDQ_F32(s1, s2);
+  mid1 = MS_SUBQ_F32(s1, s2);
+  mid2 = MS_ADDQ_F32(s3, s4);
+  mid3 = MS_SUBQ_F32(s3, s4);
+  mid4 = MS_ADDQ_F32(s5, s6);
+  mid5 = MS_SUBQ_F32(s5, s6);
+  MS_FLOAT32X4 m0 = MS_SUBQ_F32(MS_SUBQ_F32(s0, mid0), MS_SUBQ_F32(mid2, mid4));
+  MS_FLOAT32X4 m1 = MS_FMA_F32_(MS_FMA_F32_(mid1, mid3, 2.f), mid5, 3.f);
+  MS_FLOAT32X4 m2 = MS_FMA_F32_(MS_FMA_F32_(mid0, mid2, 4.f), mid4, 9.f);
+  MS_FLOAT32X4 m3 = MS_FMA_F32_(MS_FMA_F32_(mid1, mid3, 8.f), mid5, 27.f);
+  MS_FLOAT32X4 m4 = MS_FMA_F32_(MS_FMA_F32_(mid0, mid2, 16.f), mid4, 81.f);
+  MS_FLOAT32X4 m5 = MS_ADDQ_F32(MS_FMA_F32_(MS_FMA_F32_(mid1, mid3, 32.f), mid5, 243.f), s7);
+
+  MS_STQ_F32(dstFloatPtr + 0 * dstStep, m0);
+  MS_STQ_F32(dstFloatPtr + 1 * dstStep, m1);
+  MS_STQ_F32(dstFloatPtr + 2 * dstStep, m2);
+  MS_STQ_F32(dstFloatPtr + 3 * dstStep, m3);
+  MS_STQ_F32(dstFloatPtr + 4 * dstStep, m4);
+  MS_STQ_F32(dstFloatPtr + 5 * dstStep, m5);
+
+  for (int i = 0; i < r_c; i++) {    /// max 4
+    for (int j = 0; j < r_h; j++) {  // max 6
+      int dst_k_offset = j * dst_step * out_c;
+      int m_k_offset = j * 6;
+      for (int k = 0; k < r_w; k++) {  // max 6
+        dst_data[i + dst_k_offset + k * out_c] = MS_F32X4_GETI(m[k + m_k_offset], i);
+      }
+    }
+  }
+}
+
 void OutputTransform8x6Unit(const float *src_data, float *dst_data, const float *bias_data, int src_step, int dst_step,
                             int out_c, int r_w, int r_h, int r_c) {
+  float tmp_data[192];  // 8*4*6 192?
+  _destUnrollTransformUnit8x6(src_data, tmp_data, src_step * 8, 4, src_step, 8, 8);
+  if (r_c == C4NUM && r_h == 6 && r_w == 6) {
+    _destUnrollTransformUnit8x6(tmp_data, dst_data, 6 * 4, dst_step * out_c, 4, out_c, 6);
+  } else {
+    float tmp_dst[144];
+    _destUnrollTransformUnit8x6(tmp_data, tmp_dst, 6 * 4, 4, 4, 6, 6);
+
+    for (int i = 0; i < r_c; i++) {    /// max 4
+      for (int j = 0; j < r_h; j++) {  // max 6
+        int dst_k_offset = j * dst_step * out_c;
+        int m_k_offset = j * 6;
+        for (int k = 0; k < r_w; k++) {  // max 6
+          dst_data[i + dst_k_offset + k * out_c] =
+            tmp_dst[(k + m_k_offset) * 4 + i];  // MS_F32X4_GETI(m[k + m_k_offset], i);
+        }
+      }
+    }
+  }
+}
+
+void OutputTransform8x6Unit_old(const float *src_data, float *dst_data, const float *bias_data, int src_step,
+                                int dst_step, int out_c, int r_w, int r_h, int r_c) {
   MS_FLOAT32X4 src[64];
   MS_FLOAT32X4 t[48];
   MS_FLOAT32X4 m[36];
