@@ -73,7 +73,10 @@ if(MSLITE_ENABLE_INT8)
             ${TEST_DIR}/ut/src/runtime/kernel/arm/int8/*.cc
             ${TEST_DIR}/ut/nnacl/int8/*.cc
             )
-    list(APPEND TEST_UT_SRC ${TEST_INT8_UT_SRC})
+    set_property(SOURCE ${ASSEMBLY_SRC} PROPERTY LANGUAGE C)
+    list(APPEND TEST_UT_SRC ${TEST_INT8_UT_SRC} ${ASSEMBLY_SRC})
+    set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -march=armv8.2-a+dotprod+fp16")
+    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -march=armv8.2-a+dotprod+fp16")
 endif()
 
 if(MSLITE_ENABLE_FP16)
