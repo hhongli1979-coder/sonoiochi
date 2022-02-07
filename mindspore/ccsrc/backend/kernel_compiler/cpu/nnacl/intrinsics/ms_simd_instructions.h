@@ -183,6 +183,36 @@ static inline MS_FLOAT32X4 MS_SQRTFX4_F32(MS_FLOAT32X4 src) {
   MS_STQ_F32(output_ptr + 6 * num, dst##7);  \
   MS_STQ_F32(output_ptr + 7 * num, dst##8);
 
+#define MS_SET1_128X8_F32(dst, num)       \
+  MS_FLOAT32X4 dst##1 = MS_MOVQ_F32(num); \
+  MS_FLOAT32X4 dst##2 = MS_MOVQ_F32(num); \
+  MS_FLOAT32X4 dst##3 = MS_MOVQ_F32(num); \
+  MS_FLOAT32X4 dst##4 = MS_MOVQ_F32(num); \
+  MS_FLOAT32X4 dst##5 = MS_MOVQ_F32(num); \
+  MS_FLOAT32X4 dst##6 = MS_MOVQ_F32(num); \
+  MS_FLOAT32X4 dst##7 = MS_MOVQ_F32(num); \
+  MS_FLOAT32X4 dst##8 = MS_MOVQ_F32(num);
+
+#define MS_ADD128X8_F32(src1, src2, dst)  \
+  dst##1 = MS_ADDQ_F32(src1##1, src2##1); \
+  dst##2 = MS_ADDQ_F32(src1##2, src2##2); \
+  dst##3 = MS_ADDQ_F32(src1##3, src2##3); \
+  dst##4 = MS_ADDQ_F32(src1##4, src2##4); \
+  dst##5 = MS_ADDQ_F32(src1##5, src2##5); \
+  dst##6 = MS_ADDQ_F32(src1##6, src2##6); \
+  dst##7 = MS_ADDQ_F32(src1##7, src2##7); \
+  dst##8 = MS_ADDQ_F32(src1##8, src2##8);
+
+#define MS_DIV_S128X8_F32(src1, src2, dst) \
+  dst##1 = MS_DIVQ_F32(src1##1, src2);     \
+  dst##2 = MS_DIVQ_F32(src1##2, src2);     \
+  dst##3 = MS_DIVQ_F32(src1##3, src2);     \
+  dst##4 = MS_DIVQ_F32(src1##4, src2);     \
+  dst##5 = MS_DIVQ_F32(src1##5, src2);     \
+  dst##6 = MS_DIVQ_F32(src1##6, src2);     \
+  dst##7 = MS_DIVQ_F32(src1##7, src2);     \
+  dst##8 = MS_DIVQ_F32(src1##8, src2);
+
 static inline MS_FLOAT32X4 MS_TANHX4_F32(MS_FLOAT32X4 src) {
   static const MS_FLOAT32X4 data0 = {378.0f, 378.0f, 378.0f, 378.0f};
   static const MS_FLOAT32X4 data1 = {17325.0f, 17325.0f, 17325.0f, 17325.0f};
