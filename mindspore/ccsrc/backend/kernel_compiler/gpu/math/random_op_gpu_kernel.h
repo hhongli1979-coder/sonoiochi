@@ -22,9 +22,11 @@
 #include <vector>
 #include <string>
 #include <map>
+#include "runtime/device/gpu/gpu_memory_allocator.h"
 #include "backend/kernel_compiler/gpu/gpu_kernel.h"
 #include "backend/kernel_compiler/gpu/gpu_kernel_factory.h"
 #include "backend/kernel_compiler/gpu/cuda_impl/random_op_impl.cuh"
+#include "backend/kernel_compiler/gpu/cuda_impl/multinomial_impl.cuh"
 #include "include/curand.h"
 #include "utils/ms_context.h"
 
@@ -56,6 +58,7 @@ class RandomOpGpuKernelMod : public NativeGpuKernelMod {
         seed_(0),
         seed2_(0),
         mask_generator_(nullptr),
+        rand_state_(nullptr),
         states_init_(false),
         is_null_input_(false) {}
   ~RandomOpGpuKernelMod() override = default;
@@ -68,7 +71,7 @@ class RandomOpGpuKernelMod : public NativeGpuKernelMod {
 
     curandState *devStates = nullptr;
     // Operator CudnnUniformReal does not need workspace memory.
-    if (random_op_type_ != RANDOM_OP_CUDNN_UNIFORM_REAL) {
+    if (random_op_type_ != RANDOM_OP_CUDNN_UNIFORM_REAL && random_op_type_ != RANDOM_OP_NORMAL) {
       void *workspace_addr = GetDeviceAddress<void *>(workspace, 0);
       devStates = reinterpret_cast<curandState *>(workspace_addr);
     }
@@ -76,8 +79,9 @@ class RandomOpGpuKernelMod : public NativeGpuKernelMod {
 
     switch (random_op_type_) {
       case RANDOM_OP_NORMAL: {
-        StandardNormal(seed_, seed2_, devStates, output_addr, outputs[0]->size / sizeof(T),
-                       reinterpret_cast<cudaStream_t>(stream_ptr));
+        size_t count = outputs[0]->size / sizeof(T);
+        RandomStateInit(reinterpret_cast<cudaStream_t>(stream_ptr), count);
+        StandardNormal(rand_state_, output_addr, count, reinterpret_cast<cudaStream_t>(stream_ptr));
         break;
       }
       case RANDOM_OP_UNIFORM_INT: {
@@ -164,7 +168,7 @@ class RandomOpGpuKernelMod : public NativeGpuKernelMod {
       workspace_size_ *= output_shape[i];
     }
     // Operator CudnnUniformReal does not need workspace memory.
-    if (random_op_type_ == RANDOM_OP_CUDNN_UNIFORM_REAL) {
+    if (random_op_type_ == RANDOM_OP_CUDNN_UNIFORM_REAL || random_op_type_ == RANDOM_OP_NORMAL) {
       workspace_size_ = 0;
     }
 
@@ -188,6 +192,25 @@ class RandomOpGpuKernelMod : public NativeGpuKernelMod {
   }
 
  private:
+  void RandomStateInit(cudaStream_t stream, size_t count) {
+    if (!states_init_) {
+      int rng_seed = 0;
+      std::random_device rd;
+      if (seed2_ != 0) {
+        rng_seed = seed2_;
+      } else if (seed_ != 0) {
+        rng_seed = seed_;
+      } else {
+        rng_seed = static_cast<int>(rd());
+      }
+
+      auto &allocator = device::gpu::GPUMemoryAllocator::GetInstance();
+      rand_state_ = static_cast<curandState *>(allocator.AllocTensorMem(sizeof(curandState) * count));
+      InitRandState(rng_seed, count, rand_state_, stream);
+      states_init_ = true;
+    }
+  }
+
   RandomOptype random_op_type_;
   size_t input_size_0_;
   size_t input_size_1_;
@@ -198,6 +221,7 @@ class RandomOpGpuKernelMod : public NativeGpuKernelMod {
   int seed2_;
 
   curandGenerator_t mask_generator_;
+  curandState *rand_state_;
   bool states_init_;
   bool is_null_input_;
 };
