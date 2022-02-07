@@ -3717,7 +3717,7 @@ static void _destUnrollTransformUnit8x6_b(const float *srcBlock, float *dstStart
 void OutputTransform8x6Unit(const float *src_data, float *dst_data, const float *bias_data, int src_step, int dst_step,
                             int out_c, int r_w, int r_h, int r_c) {
   float tmp_data[192];  // 8*4*6 192?
-  _destUnrollTransformUnit8x6(src_data, tmp_data src_step * 8, 4, src_step, 8, 8);
+  _destUnrollTransformUnit8x6(src_data, tmp_data, src_step * 8, 4, src_step, 8, 8);
   if (r_c == C4NUM && r_h == 6 && r_w == 6) {
     _destUnrollTransformUnit8x6_b(tmp_data, dst_data,bias_data, 6 * 4, dst_step * out_c, 4, out_c, 6);
   } else {
