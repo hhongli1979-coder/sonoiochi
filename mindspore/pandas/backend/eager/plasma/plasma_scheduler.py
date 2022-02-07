@@ -1,7 +1,7 @@
 import multiprocessing
 from multiprocessing import Process, Queue
 import os
-import pickle
+import cloudpickle as pickle
 import subprocess
 import sys
 

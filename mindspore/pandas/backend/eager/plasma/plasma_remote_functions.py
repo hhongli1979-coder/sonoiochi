@@ -1,5 +1,5 @@
 import pandas
-import pickle
+import cloudpickle as pickle
 import mindspore.pandas.backend.eager.ds_partition as partition
 
 #-------------------------------

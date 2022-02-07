@@ -126,3 +126,7 @@ class FunctionFactory:
     @classmethod
     def setitem_part_func(cls, axis, value, **kwargs):
         return cls.ff_.SetItemPartition(axis=axis, value=value, **kwargs)
+
+    @classmethod
+    def duplicated(cls, **kwargs):
+        return cls.ff_.Duplicated(**kwargs)

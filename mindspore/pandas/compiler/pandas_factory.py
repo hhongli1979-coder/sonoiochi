@@ -412,3 +412,11 @@ class SetItemPartition:
             else:
                 df.iloc[internal_indices] = self.value
         return df
+
+
+class Duplicated:
+    def __init__(self, **kwargs):
+        self.kwargs = kwargs
+
+    def __call__(self, df):
+        return df.duplicated(**self.kwargs)

@@ -632,6 +632,20 @@ class QueryCompiler:
             keep_reminding = True)
         return mpd.DataFrame(new_dataframe)
 
+    @classmethod
+    def duplicated(cls, input_dataframe, subset=None, keep="first"):
+        import hashlib
+        df = input_dataframe[subset] if subset is not None else input_dataframe
+        if len(df.columns) > 1:
+            hashed = df.apply(
+                lambda s: hashlib.new("md5", str(tuple(s)).encode()).hexdigest(), axis=1
+            )
+        else:
+            hashed = df
+        func = ff.duplicated(keep=keep)
+        duplicates = hashed.backend_frame.apply_on_axis(func, axis=0)
+        return mpd.Series(duplicates)
+
 
 def get_groupby_reduce_functions(groupby_method_name, by_names):
     groupby_reduce_functions = {
