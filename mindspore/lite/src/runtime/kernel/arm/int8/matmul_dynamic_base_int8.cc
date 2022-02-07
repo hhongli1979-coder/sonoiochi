@@ -134,6 +134,8 @@ int MatmulDynamicBaseInt8CPUKernel::InitInputQuantParam() {
 int MatmulDynamicBaseInt8CPUKernel::TransferB() {
   auto weight_data = reinterpret_cast<int8_t *>(in_tensors_.at(kWeightIndex)->data());
   CHECK_NULL_RETURN(weight_data);
+  memset(pack_b_ptr_, quant_param_->filter_zp_[0],
+         param_->batch * param_->col_align_ * param_->deep_align_ * sizeof(int8_t));
   for (int i = 0; i < param_->batch; i++) {
     auto current_weight = weight_data + i * param_->deep_ * param_->col_;
     auto current_b_pack = pack_b_ptr_ + i * param_->col_align_ * param_->deep_align_;
@@ -159,6 +161,7 @@ int MatmulDynamicBaseInt8CPUKernel::InitTmpBuffer() {
     FreeTmpBuffer();
     return RET_ERROR;
   }
+  // TODO
   memset(pack_a_ptr_, 0, param_->row_align_ * param_->deep_align_ * sizeof(int8_t));
   memset(pack_b_ptr_, 0, param_->batch * param_->col_align_ * param_->deep_align_ * sizeof(int8_t));
   return RET_OK;

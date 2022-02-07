@@ -48,8 +48,8 @@ void DynamicMatmul4x4x16AIWI(const int8_t *a, const int8_t *b, const float *bias
 }
 
 void DynamicMatmul4x16x4AIWI(const int8_t *a, const int8_t *b, const float *bias, float *dst, int row, int col,
-                             int deep16, size_t stride, float input_scale, const float *filter_scale,
-                             bool filter_per_channel) {
+                             int deep, int deep16, size_t stride, int input_zp, float input_scale,
+                             const float *filter_scale, const int filter_zp, bool filter_per_channel) {
   /* *
    * row4x16-major * row16x4-major => (int8)row-major
    * support activation per-layer symmetric && weight per-layer/per-channel symmetric
@@ -59,11 +59,11 @@ void DynamicMatmul4x16x4AIWI(const int8_t *a, const int8_t *b, const float *bias
       int r4div = r / C4NUM, r4mod = r % C4NUM;
       int c4div = c / C4NUM, c4mod = c % C4NUM;
       int32_t value = 0;
-      for (int d = 0; d < deep16; d++) {
+      for (int d = 0; d < deep; d++) {
         int d16div = d / C16NUM, d16mod = d % C16NUM;
         size_t ai = r4div * deep16 * C4NUM + d16div * C4NUM * C16NUM + r4mod * C16NUM + d16mod;
         size_t bi = c4div * deep16 * C4NUM + d16div * C4NUM * C16NUM + c4mod * C16NUM + d16mod;
-        value += a[ai] * b[bi];
+        value += (a[ai] - input_zp) * (b[bi] - filter_zp);
       }
       int filter_quant_index = filter_per_channel ? c : 0;
       double multi_scale = input_scale * filter_scale[filter_quant_index];
@@ -284,8 +284,6 @@ void PackInput2Col4x4(const int8_t *src_input, int8_t *packed_input, int row, in
     }
   }
   if (col_res == 0) {
-    for (int i = 0; i < col; ++i) {
-    }
     return;
   }
   src_ic = src_input + col_div;

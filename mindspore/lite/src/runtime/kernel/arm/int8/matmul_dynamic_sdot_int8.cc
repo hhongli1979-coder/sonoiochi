@@ -94,26 +94,26 @@ int MatMulDynamicSdotInt8Kernel::MatMulDynamicArm64SdotImpl(int task_id) {
 
   float multi_scale[cur_oc];
   for (int i = 0; i < cur_oc; ++i) {
-    multi_scale[i] = quant_param_->input_scale_ * quant_param_->filter_scale_[cur_stride + i];
+    if (!param_->b_const_) {
+      multi_scale[i] = quant_param_->input_scale_ * quant_param_->filter_scale_[0];
+    } else {
+      multi_scale[i] = quant_param_->input_scale_ * quant_param_->filter_scale_[cur_stride + i];
+    }
   }
-  int c16_round = DOWN_ROUND(cur_oc, C16NUM);
-  int r4_round = DOWN_ROUND(param_->row_, C4NUM);
   for (int r = 0; r < param_->row_; r += C4NUM) {
+    size_t row = MSMIN(C4NUM, param_->row_ - r);
     auto a_ptr = pack_a_ptr_ + r * param_->deep_align_;
-    for (int c = 0; c < c16_round; c += C16NUM) {
+    for (int c = 0; c < cur_oc; c += C16NUM) {
+      size_t col = MSMIN(C16NUM, cur_oc - c);
       auto col_offset = cur_stride + c;
       auto b_ptr = batch_b_ptr_ + col_offset * param_->deep_align_;
-      auto out_ptr = batch_c_ptr_ + r * param_->deep_align_ + col_offset;
+      auto out_ptr = batch_c_ptr_ + r * param_->col_ + col_offset;
       auto bias = fp32_bias_ptr_;
       if (bias != nullptr) {
         bias += col_offset;
       }
-      if (r < r4_round) {
-        DynamicMatmulSdot4x4x16AIWI(a_ptr, b_ptr, out_ptr, param_->deep_align_ * C4NUM, multi_scale + c, bias);
-      } else {
-        DynamicMatmulSdot4x4x16AIWIRowBorder(a_ptr, b_ptr, out_ptr, param_->deep_align_ * C4NUM, multi_scale + c, bias,
-                                             param_->row_ - r4_round);
-      }
+      DynamicMatmulSdot4x4x16AIWI(a_ptr, b_ptr, out_ptr, param_->deep_align_, multi_scale + c, bias, row, col,
+                                  param_->col_ * sizeof(float));
     }
   }
 #endif
@@ -180,5 +180,6 @@ int MatMulDynamicSdotInt8Kernel::Run() {
     }
   }
   return MatMulDynamicRunArm64Sdot();
+  return RET_OK;
 }
 }  // namespace mindspore::kernel
