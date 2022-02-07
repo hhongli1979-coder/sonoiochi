@@ -21,7 +21,7 @@
 #include <memory>
 #include "src/expression/cfg.h"
 #include "src/expression/node.h"
-#include "inner/model_generated.h"
+
 
 namespace mindspore {
 namespace lite {

@@ -7,6 +7,7 @@
 #include <cstdlib>
 #include <getopt.h>
 #include <map>
+#include <cmath>
 
 #include "schema/model_generated.h"
 #include "schema/ops_generated.h"
@@ -100,12 +101,28 @@ void Graph::PrintTensorVal(const Tensor *tensor, int size, int length) {
   for (int i = 0; i < size; i++) std::cout << data[i] << " ";
   std::cout << "\n";
   T sum = 0;
+  T power = 0;
+  T max, min;
   if (length > 0) {
+    max = data[0];
+    min = data[0];
     for (int i = 0; i < length; i++) {
       sum += data[i];
+      power += data[i] * data[i];
+      if (max > data[i]) max = data[i];
+      if (min < data[i]) min = data[i];
     }
     std::cout << "checksum:" << sum << "\n";
+    if constexpr (std::is_same<T,float>::value) {
+    if (length > 0) {
+    auto mean = sum/length;
+    std::cout << "mean:" << mean << std::endl;
+    std::cout << "std:"   << std::sqrt(power/length-mean*mean) << std::endl;
+    std::cout << "max:" << max << std::endl;
+    std::cout << "min:" << min << std::endl;
+    }
   }
+}
 }
 
 

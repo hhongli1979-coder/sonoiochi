@@ -60,11 +60,7 @@ Node *Softmax() {
   return node;
 }
 
-Node *DropOut() {
-  auto node = new Node(Node::UniqueName("DropOut"));
-  node->set_primitive(schema::PrimitiveType_Dropout);
-  return node;
-}
+
 
 };  // namespace NN
 

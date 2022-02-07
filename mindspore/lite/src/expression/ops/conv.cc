@@ -20,6 +20,7 @@
 #include "src/expression/ops/depend.h"
 #include "src/expression/ops/transpose.h"
 #include "nnacl/conv_parameter.h"
+#include "inner/model_generated.h"
 #include "src/expression/import.h"
 
 namespace mindspore {

@@ -13,13 +13,16 @@ int Param::Fill(Mode mode) {
   std::vector<float> data(size_);
   switch (mode) {
     case NORMAL: {
-      std::normal_distribution<float> n{0, 1.0};
-      std::generate_n(data.begin(), size_, [&]() { return n(engine); });
+      constexpr float scale = 0.01;
+      std::normal_distribution<float> n{0, 1};
+      std::generate_n(data.begin(), size_, [&]() { return n(engine);});
+      std::transform(data.begin(),data.end(),data.begin(), [](float x) {return x * scale;});
       break;
     }
     case UNIFORM: {
-      std::uniform_real_distribution<float> u{0, 1.0};
-      std::generate_n(data.begin(), size_, [&]() { return u(engine); });
+      constexpr float scale = 0.07;
+      std::uniform_real_distribution<float> u{-1.0, 1.0};
+      std::generate_n(data.begin(), size_, [&]() { return u(engine)*scale; });
       break;
     }
     case ZEROS:

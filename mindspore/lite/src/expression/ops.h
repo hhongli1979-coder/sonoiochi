@@ -51,11 +51,11 @@ Node *SoftmaxCrossEntropy();
 Net *Sequential();
 Node *Adam(std::set<Node *> &&learn, const AdamConfig &cfg);
 
-// TODO
+
 Node *Softmax();
 Node *BatchNorm2D(int outp, float momentum = 0.1, float epsilon = 1e-5f);
 Node *Sigmoid();
-Node *DropOut();
+Node *DropOut(float ration);
 Node *ReLU6();
 Node *Reshape(const std::vector<int> &shape);
 Node *ReduceMean(bool keep_dims, const std::vector<int> &dims);

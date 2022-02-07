@@ -15,6 +15,7 @@
  */
 
 #include "src/expression/ops/tile.h"
+#include <memory>
 #include "src/expression/ops.h"
 #include "nnacl/base/tile_base.h"
 
@@ -27,7 +28,6 @@ TileM::TileM(const std::vector<int> &multiples) : Node() {
     MS_LOG(ERROR) << " cannot allocate ConvParameter";
     return;
   }
-  memset(param, 0, sizeof(TileParameter));
   SetOpParam(param);
   set_name(UniqueName("Tile"));
   set_primitive(schema::PrimitiveType_TileFusion);
