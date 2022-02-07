@@ -3540,7 +3540,7 @@ static void _destUnrollTransformUnit8x6(const float *srcBlock, float *dstStart, 
     MS_STQ_F32(dstFloatPtr + 5 * dstStep, m5);
   }
 
-  float * dstFloatPtr = (ElementType *)(dstStart + (IterLoop - 1) * dstRowStep);
+  float * dstFloatPtr = (float *)(dstStart + (IterLoop - 1) * dstRowStep);
 
   MS_FLOAT32X4 mid0, mid1, mid2, mid3, mid4, mid5;
   mid0 = MS_ADDQ_F32(s1, s2);
