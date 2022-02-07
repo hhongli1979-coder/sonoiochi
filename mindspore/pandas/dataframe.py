@@ -447,17 +447,8 @@ class DataFrame(PlanOpMixin):
         return masked_dataframe
 
     def duplicated(self, subset=None, keep="first"):
-        import hashlib
-        df = self[subset] if subset is not None else self
-        if len(df.columns) > 1:
-            hashed = df.apply(
-                lambda s: hashlib.new("md5", str(tuple(s)).encode()).hexdigest(), axis=1
-            )
-        else:
-            hashed = df
-        duplicates = hashed.apply(lambda s: s.duplicated(keep=keep)).squeeze(axis=1)
-        duplicates.name = None
-        return duplicates
+        output_dataframe = self._qc.duplicated(self, subset=subset, keep=keep)
+        return output_dataframe
 
     def drop_duplicates(
             self, subset=None, keep="first", inplace=False, ignore_index=False
