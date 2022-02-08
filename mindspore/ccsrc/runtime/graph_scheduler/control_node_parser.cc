@@ -336,7 +336,16 @@ void CreateDeviceTensorForFrontNode(const KernelWithIndex &front_node_with_index
   }
 
   // Create device tensor.
+  // If CSRTensor, size refers to its values.
   size_t size = AnfAlgo::GetOutputTensorMemSize(node, front_node_with_index.second);
+  auto abs = front_node_with_index.first->abstract();
+  if (abs != nullptr && abs->isa<abstract::AbstractCSRTensor>() &&
+      front_node_with_index.second == kCsrTensorValuesIndex) {
+    auto csr_tensor = front_node_with_index.first->cast<ValueNodePtr>()->value()->cast<tensor::CSRTensorPtr>();
+    MS_EXCEPTION_IF_NULL(csr_tensor);
+    size = csr_tensor->GetValues()->data().nbytes();
+  }
+
   device::DeviceAddressPtr address =
     device_context->CreateDeviceAddress(nullptr, size, kOpFormat_DEFAULT, type_id, ShapeVector());
   MS_EXCEPTION_IF_NULL(address);
@@ -572,6 +581,11 @@ KernelWithIndex GetFrontNodeByKernelGraph(const AnfNodePtr &backend_node, const 
   if (front_node != nullptr) {
     MS_LOG(DEBUG) << "Front node:" << front_node->DebugString() << " index:0"
                   << " for backend node:" << backend_node->DebugString();
+    // Adapt CSRTensor to new runtime
+    auto abs = front_node->abstract();
+    if (abs != nullptr && abs->isa<abstract::AbstractCSRTensor>()) {
+      return {front_node, kCsrTensorValuesIndex};
+    }
     return {front_node, 0};
   }
   const auto &front_node_with_index = graph->GetFrontNodeByInternalParameter(backend_node);

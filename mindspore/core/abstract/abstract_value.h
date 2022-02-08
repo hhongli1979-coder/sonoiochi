@@ -1596,6 +1596,13 @@ class MS_CORE_API AbstractCSRTensor : public AbstractUndetermined {
   AbstractBasePtr Clone() const override;
   AbstractBasePtr Broaden() const override;
   AbstractBasePtr BroadenWithShape() const;
+  const AbstractTensorPtr GetAbsTensorAt(size_t index) const {
+    std::vector<AbstractTensorPtr> tensor_list_{indptr_, indices_, values_};
+    if (index > tensor_list_.size()) {
+      MS_LOG(EXCEPTION) << "Index " << index << " is out of range " << tensor_list_.size();
+    }
+    return tensor_list_[index];
+  }
 
   std::string ToString() const override;
 
