@@ -1300,6 +1300,14 @@ void ControlNodeScheduler::LinkDataArrowByKernelGraph(const KernelGraphPtr &grap
         from_node_with_index = tuple_node_with_index;
       }
 
+      // Adapt CSRTensor to new runtime
+      if (front_node != nullptr) {
+        auto abs = front_node->abstract();
+        if (abs != nullptr && abs->isa<abstract::AbstractCSRTensor>()) {
+          from_node_with_index.second = kCsrTensorValuesIndex;
+        }
+      }
+
       if (AnfAlgo::CheckPrimitiveType(from_node_with_index.first, prim::kPrimTupleGetItem)) {
         MS_LOG(WARNING) << "Input node:" << from_node_with_index.first->DebugString()
                         << " for graph:" << graph->ToString() << " is a tuple get item";
