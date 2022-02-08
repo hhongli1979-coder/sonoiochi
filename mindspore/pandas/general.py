@@ -44,6 +44,28 @@ def to_datetime(
                                       cache=cache)
     return output_dataframe
 
+def date_range(start=None,
+               end=None,
+               periods=None,
+               freq=None,
+               tz=None,
+               normalize: bool = False,
+               name=None,
+               closed=None,
+               **kwargs
+):
+    output_daterange = qc.default_to_pandas_general(pandas_method="date_range",
+                                                    start=start,
+                                                    end=end,
+                                                    periods=periods,
+                                                    freq=freq,
+                                                    tz=tz,
+                                                    normalize=normalize,
+                                                    name=name,
+                                                    closed=closed,
+                                                    **kwargs)
+    return output_daterange
+
 def concat(
     objs,
     axis=0,
