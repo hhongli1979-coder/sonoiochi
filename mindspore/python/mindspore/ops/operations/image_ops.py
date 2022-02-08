@@ -207,6 +207,7 @@ class NonMaxSuppressionV3(Primitive):
     def __init__(self):
         """Initialize NonMaxSuppressionV3"""
 
+
 class HSVToRGB(Primitive):
     """
     Convert one or more images from HSV to RGB. The format of the image(s) should be NHWC.
@@ -237,3 +238,73 @@ class HSVToRGB(Primitive):
     @prim_attr_register
     def __init__(self):
         pass
+
+
+class NonMaxSuppressionWithOverlaps(Primitive):
+    """
+    Greedily selects a subset of bounding boxes in descending order of score.
+
+    Note:
+        This algorithm is agnostic to where the origin is in the coordinate system.
+        This algorithm is invariant to orthogonal transformations and translations of the coordinate system;
+        thus translating or reflections of the coordinate system result in the same boxes being
+        selected by the algorithm.
+
+    Inputs:
+        - **overlaps** (Tensor) - A 2-D Tensor of shape [num_boxes, num_boxes].
+          Types allowed:float32
+        - **scores** (Tensor) - A 1-D Tensor of shape [num_boxes] representing a single score
+          corresponding to each box (each row of boxes),the num_boxes of "scores" must be equal to
+          the num_boxes of "overlaps".
+          Types allowed:float32
+        - **max_output_size** (Tensor) - A scalar integer Tensor representing the maximum
+          number of boxes to be selected by non max suppression, and max_output_size must be equal or greater
+          than 0.
+          Types allowed:int32
+        - **overlap_threshold** (Tensor) - A 0-D float tensor representing the threshold for deciding
+          whether boxes overlap too much.
+          Types allowed:float32
+        - **score_threshold** (Tensor) - A 0-D float tensor representing the threshold for
+          deciding when to remove boxes based on score, and score_threshold must greater than 0 and equal
+          or smaller than 1.
+          Types allowed:float32
+
+    Outputs:
+        A 1-D integer Tensor of shape [M] representing the selected indices from the boxes tensor,
+        where M <= max_output_size.
+
+    Raises:
+        TypeError: If the dtype of `overlaps` and `scores` is different.
+        TypeError: If the dtype of `overlap_threshold` and `score_threshold` is different.
+        TypeError: If `overlaps` is not tensor or its dtype is not float32.
+        TypeError: If `scores` is not tensor or its dtype is not float32.
+        TypeError: If `max_output_size` is not tensor or scalar.If `max_output_size` is not int32.
+        TypeError: If `overlap_threshold` is not tensor or scalar. If its type is not float32.
+        TypeError: If `score_threshold` is not tensor or scalar. If its type is not float32.
+        ValueError: If the size of shape of `overlaps` is not 2 or the second value of its shape
+                    is not equle to the first value of its shape.
+        ValueError: If the size of shape of `scores` is not 1.
+        ValueError: If each of the size of shape of `max_output_size`, `overlap_threshold`, `score_threshold` is not 0.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> overlaps = Tensor(np.array([[0.6964692, 0.28613934, 0.22685145, 0.5513148],
+                                [0.71946895, 0.42310646, 0.9807642, 0.6848297],
+                                [0.4809319, 0.39211753, 0.343178, 0.7290497],
+                                [0.43857226, 0.059677895, 0.39804426, 0.7379954]
+                                ]), mstype.float32)
+        >>> scores = Tensor(np.array([0.18249173, 0.17545176, 0.53155136, 0.53182757]), mstype.float32)
+        >>> max_output_size = Tensor(4, mstype.int32)
+        >>> overlap_threshold = Tensor(0.1, mstype.float32)
+        >>> score_threshold = Tensor(0.2, mstype.float32)
+        >>> nonmaxsuppression = ops.NonMaxSuppressionWithOverlaps()
+        >>> output = nonmaxsuppression(overlaps, scores, max_output_size, overlap_threshold, score_threshold)
+        >>> print(output)
+        [3]
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize NonMaxSuppressionWithOverlaps"""

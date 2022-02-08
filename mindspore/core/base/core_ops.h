@@ -722,6 +722,8 @@ MS_CORE_API inline const PrimitivePtr kPrimEinsumGrad = std::make_shared<Primiti
 
 // Image
 MS_CORE_API inline const PrimitivePtr kPrimNonMaxSuppressionV3 = std::make_shared<Primitive>("NonMaxSuppressionV3");
+MS_CORE_API inline const PrimitivePtr kPrimNonMaxSuppressionWithOverlaps =
+  std::make_shared<Primitive>("NonMaxSuppressionWithOverlaps");
 
 // Statements
 MS_CORE_API inline const PrimitivePtr kPrimReturn = std::make_shared<Primitive>("Return");
