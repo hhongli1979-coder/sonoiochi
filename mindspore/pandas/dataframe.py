@@ -774,6 +774,10 @@ class DataFrame(PlanOpMixin):
         if key not in self.columns:
             raise KeyError(f"{key}")
         ser = self._qc.getitem_column_array(self, key).squeeze(axis=1)
+        if isinstance(ser, mpd.Series):
+            ser._parent = self
+            ser._parent_axis = 1
+            ser._parent_key = key
         return ser
 
     def __getattr__(self, item: str):
@@ -916,3 +920,6 @@ class DataFrame(PlanOpMixin):
 
     def __iter__(self):
         return self.to_pandas().__iter__()
+
+    def copy(self, deep=True):
+        return self._qc.copy(self, deep=deep)

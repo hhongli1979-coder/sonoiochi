@@ -45,6 +45,12 @@ class Series(PlanOpMixin):
             self._qc = qc
             if backend_frame is None:
                 self.backend_frame = BaseFrame.create()
+        ### flag to determine if series is from a dataframe
+        self._parent = None
+        ### if _parent_axis==0: series comes from the row via df.loc[row]
+        ### if _parent_axis==1: series comes frome the column via df[column]
+        self._parent_axis = 0
+        self._parent_key = None
 
     def __repr__(self):
         #print partitions for debugging
@@ -111,3 +117,13 @@ class Series(PlanOpMixin):
 
     def __iter__(self):
         return self.to_pandas().__iter__()
+
+    def __setitem__(self, key, value):
+        if self._parent is not None:
+            self._qc.default_to_pandas(self._parent, 'loc', self._parent_key, key, value)
+        else:
+            self._qc.default_to_pandas(self, pandas.Series.__setitem__, key=key, value=value)
+        return
+
+    def copy(self, deep=True):
+        return self._qc.copy(self, deep=deep)
