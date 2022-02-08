@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -16,7 +16,6 @@
 
 #include "ops/shape.h"
 #include <string>
-#include <algorithm>
 #include <memory>
 #include <set>
 #include <vector>
@@ -59,6 +58,6 @@ ValuePtr ShapeInferValue(const PrimitivePtr &primitive, const std::vector<Abstra
   auto value = MakeValue(inshape);
   return value;
 }
-REGISTER_PRIMITIVE_EVAL_IMPL(Shape, prim::kPrimShape, ShapeInfer, ShapeInferValue, false);
+REGISTER_PRIMITIVE_EVAL_IMPL(Shape, prim::kPrimShape, ShapeInfer, ShapeInferValue, true);
 }  // namespace ops
 }  // namespace mindspore
