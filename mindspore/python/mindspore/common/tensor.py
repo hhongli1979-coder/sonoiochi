@@ -14,17 +14,18 @@
 # ============================================================================
 """Tensor implementation."""
 import numbers
+
 import numpy as np
+from mindspore.communication.management import get_rank, get_group_size
 
 from mindspore import log as logger
-from mindspore.communication.management import get_rank, get_group_size
 from . import dtype as mstype
 from ._register_for_tensor import tensor_operator_registry
-from .._c_expression import Tensor as Tensor_
-from .._c_expression import CSRTensor as CSRTensor_
 from .._c_expression import COOTensor as COOTensor_
-from .._checkparam import Validator as validator
+from .._c_expression import CSRTensor as CSRTensor_
+from .._c_expression import Tensor as Tensor_
 from .._checkparam import Rel
+from .._checkparam import Validator as validator
 
 __all__ = ['Tensor', 'RowTensor', 'SparseTensor', 'COOTensor', 'CSRTensor']
 np_types = (np.int8, np.int16, np.int32, np.int64,
@@ -123,7 +124,7 @@ class Tensor(Tensor_):
             valid_dtypes = (np.int8, np.int16, np.int32, np.int64, np.uint8, np.uint16, np.uint32, np.uint64,
                             np.float16, np.float32, np.float64, np.bool_, np.str_, np.complex64, np.complex128)
             if isinstance(input_data, np.ndarray) and input_data.dtype not in valid_dtypes and \
-                input_data.dtype.kind != 'U':  # Support dtype np.str_
+                    input_data.dtype.kind != 'U':  # Support dtype np.str_
                 raise TypeError(f"For Tensor, the input_data is a numpy array, "
                                 f"but it's data type: {input_data.dtype} is not in supported list: "
                                 f"{list(i.__name__ for i in valid_dtypes)}.")
@@ -325,7 +326,11 @@ class Tensor(Tensor_):
 
     @property
     def shape(self):
-        """Returns the shape of the tensor as a tuple."""
+        """Returns the shape of the tensor as a Tensor."""
+        return Tensor(self._shape)
+
+    def _shape_tuple(self):
+        """Returns the shape of the tensor as a Tuple."""
         return self._shape
 
     @property
@@ -815,7 +820,7 @@ class Tensor(Tensor_):
         if order == 'C':
             return reshape_op(self, (-1,))
 
-        perm = tuple(range(self.ndim-1, -1, -1))
+        perm = tuple(range(self.ndim - 1, -1, -1))
         return reshape_op(trans_op(self, perm), (-1,))
 
     def narrow(self, axis, start, length):
@@ -892,11 +897,11 @@ class Tensor(Tensor_):
 
         perm = tuple(range(0, self.ndim))
         if axis2 + 1 < self.ndim:
-            new_perm = perm[0:axis1] + perm[axis2:axis2+1] + \
-                perm[axis1+1:axis2] + perm[axis1:axis1+1] + perm[axis2+1:]
+            new_perm = perm[0:axis1] + perm[axis2:axis2 + 1] + \
+                       perm[axis1 + 1:axis2] + perm[axis1:axis1 + 1] + perm[axis2 + 1:]
         else:
-            new_perm = perm[0:axis1] + perm[axis2:axis2+1] + \
-                perm[axis1+1:axis2] + perm[axis1:axis1+1]
+            new_perm = perm[0:axis1] + perm[axis2:axis2 + 1] + \
+                       perm[axis1 + 1:axis2] + perm[axis1:axis1 + 1]
 
         return tensor_operator_registry.get('transpose')()(self, new_perm)
 
@@ -1713,11 +1718,11 @@ class Tensor(Tensor_):
             e = e.astype(mstype.float32)
             if offset > 0:
                 e_left = tensor_operator_registry.get('fill')(dtype, (n, offset), 0)
-                e_right = e[..., 0:m-offset:1]
+                e_right = e[..., 0:m - offset:1]
                 e = tensor_operator_registry.get('concatenate')(1)((e_left, e_right)).astype(dtype)
             elif offset < 0:
                 e_upper = tensor_operator_registry.get('fill')(dtype, (-offset, m), 0)
-                e_lower = e[0:n+offset:1, ...]
+                e_lower = e[0:n + offset:1, ...]
                 e = tensor_operator_registry.get('concatenate')(0)((e_upper, e_lower)).astype(dtype)
         e = tensor_operator_registry.get('broadcast_to')(shape)(e)
 
@@ -1725,7 +1730,7 @@ class Tensor(Tensor_):
         res = tensor_operator_registry.get('reduce_sum')(prod.astype(mstype.float32), -1)
 
         begin = ()
-        for i in range(ndim-2):
+        for i in range(ndim - 2):
             begin += (0,)
         last_dim_begin = max(0, -offset)
         begin += (last_dim_begin,)
@@ -1977,7 +1982,7 @@ class Tensor(Tensor_):
         sort_range = tuple(range(validator.get_log2_size(
             tensor_operator_registry.get('shape_mul')(a.shape) + 1)))
         for _ in sort_range:
-            mid = (i - -j)//2
+            mid = (i - -j) // 2
             mask = less_op(v, tensor_operator_registry.get('gather_nd')(a, mid.reshape(mid.shape + (1,))))
             i = tensor_operator_registry.get('select')(mask, i, mid)
             j = tensor_operator_registry.get('select')(mask, mid, j)
@@ -2312,7 +2317,7 @@ class RowTensor:
 
     @property
     def dense_shape(self):
-        return self.__dense_shape
+        return Tensor(self.__dense_shape)
 
 
 class SparseTensor(COOTensor_):
@@ -2389,7 +2394,7 @@ class SparseTensor(COOTensor_):
 
     @property
     def shape(self):
-        return self._shape
+        return Tensor(self._shape)
 
 
 class COOTensor(COOTensor_):
@@ -2458,7 +2463,7 @@ class COOTensor(COOTensor_):
 
     @property
     def shape(self):
-        return self._shape
+        return Tensor(self._shape)
 
 
 class CSRTensor(CSRTensor_):
@@ -2505,6 +2510,7 @@ class CSRTensor(CSRTensor_):
         >>> print(indptr == csr_tensor.indptr)
         [ True  True  True]
     """
+
     def __init__(self, indptr=None, indices=None, values=None, shape=None, csr_tensor=None):
         self.init_finished = False
         # Case 1: directly init a CSRTensor from another CSRTensor
@@ -2552,7 +2558,7 @@ class CSRTensor(CSRTensor_):
 
     @property
     def shape(self):
-        return self._shape
+        return Tensor(self._shape)
 
     def to_tuple(self):
         return self.indptr, self.indices, self.values, self.shape

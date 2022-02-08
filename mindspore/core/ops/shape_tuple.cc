@@ -56,6 +56,6 @@ ValuePtr ShapeTupleInferValue(const PrimitivePtr &primitive, const std::vector<A
   auto value = MakeValue(inshape);
   return value;
 }
-REGISTER_PRIMITIVE_EVAL_IMPL(TupleShape, prim::kPrimTupleShape, ShapeTupleInfer, ShapeTupleInferValue, false);
+REGISTER_PRIMITIVE_EVAL_IMPL(ShapeTuple, prim::kPrimShapeTuple, ShapeTupleInfer, ShapeTupleInferValue, false);
 }  // namespace ops
 }  // namespace mindspore

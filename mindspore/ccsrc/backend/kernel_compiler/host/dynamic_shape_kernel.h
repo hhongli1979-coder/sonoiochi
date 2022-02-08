@@ -24,23 +24,24 @@
 using HostDynamicKernel = mindspore::device::ascend::HostDynamicKernel;
 namespace mindspore {
 namespace kernel {
-class DynamicShapeKernel : public HostDynamicKernel {
+class ShapeKernel : public HostDynamicKernel {
  public:
-  DynamicShapeKernel(void *stream, const CNodePtr &cnode_ptr) : HostDynamicKernel(stream, cnode_ptr) {}
-  ~DynamicShapeKernel() override = default;
+  ShapeKernel(void *stream, const CNodePtr &cnode_ptr) : HostDynamicKernel(stream, cnode_ptr) {}
+  ~ShapeKernel() override = default;
   void Execute() override;
   void Execute(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &outputs);
 };
 
-class DynamicShapeKernelMod : public HostKernelMod {
+class ShapeKernelMod : public HostKernelMod {
  public:
-  DynamicShapeKernelMod() = default;
-  ~DynamicShapeKernelMod() override = default;
+  ShapeKernelMod() = default;
+  ~ShapeKernelMod() override = default;
   device::DynamicKernelPtr GenDynamicKernel(const CNodePtr &cnode_ptr, void *stream_ptr) override;
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs, void *stream_ptr) override;
 };
-MS_HOST_REG_KERNEL(DynamicShape, DynamicShapeKernelMod);
+MS_HOST_REG_KERNEL(DynamicShape, ShapeKernelMod)
+MS_HOST_REG_KERNEL(Shape, ShapeKernelMod)
 }  // namespace kernel
 }  // namespace mindspore
 

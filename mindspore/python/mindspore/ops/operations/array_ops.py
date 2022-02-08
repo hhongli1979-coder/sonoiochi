@@ -606,18 +606,13 @@ class Reshape(PrimitiveWithInfer):
 
 class Shape(Primitive):
     """
-    Returns the shape of the input tensor. And it used to be static shape.
-
-    static shape: A shape that can be obtained without running the graph. It is an inherent property of tensor and
-    may be unknown. The static shape information can be completed by artificial setting.
-    No matter what the input of the graph is, the static shape is not affected.
+    Returns the shape of the input tensor.
 
     Inputs:
         - **input_x** (Tensor) - The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
 
     Outputs:
-        tuple[int], the output tuple is constructed by multiple integers,
-        :math:`(x_1, x_2, ..., x_R)`.
+        Tensor[int], 1-dim Tensor of type int64
 
     Raises:
         TypeError: If `input_x` is not a Tensor.
@@ -630,7 +625,7 @@ class Shape(Primitive):
         >>> shape = ops.Shape()
         >>> output = shape(input_x)
         >>> print(output)
-        (3, 2, 1)
+        [3, 2, 1]
     """
 
     @prim_attr_register

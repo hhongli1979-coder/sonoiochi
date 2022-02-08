@@ -19,28 +19,52 @@
 
 namespace mindspore {
 namespace kernel {
+MS_REG_GPU_KERNEL_TWO(Shape, KernelAttr().AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32),
+                      ShapeGpuKernelMod, int32_t, int32_t)
+
+MS_REG_GPU_KERNEL_TWO(Shape, KernelAttr().AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeInt32),
+                      ShapeGpuKernelMod, half, int32_t)
+
+MS_REG_GPU_KERNEL_TWO(Shape, KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeInt32),
+                      ShapeGpuKernelMod, float, int32_t)
+
+MS_REG_GPU_KERNEL_TWO(Shape, KernelAttr().AddInputAttr(kNumberTypeBool).AddOutputAttr(kNumberTypeInt32),
+                      ShapeGpuKernelMod, bool, int32_t)
+
+MS_REG_GPU_KERNEL_TWO(Shape, KernelAttr().AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt64),
+                      ShapeGpuKernelMod, int32_t, int64_t)
+
+MS_REG_GPU_KERNEL_TWO(Shape, KernelAttr().AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeInt64),
+                      ShapeGpuKernelMod, half, int64_t)
+
+MS_REG_GPU_KERNEL_TWO(Shape, KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeInt64),
+                      ShapeGpuKernelMod, float, int64_t)
+
+MS_REG_GPU_KERNEL_TWO(Shape, KernelAttr().AddInputAttr(kNumberTypeBool).AddOutputAttr(kNumberTypeInt64),
+                      ShapeGpuKernelMod, bool, int64_t)
+
 MS_REG_GPU_KERNEL_TWO(DynamicShape, KernelAttr().AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32),
-                      DynamicShapeGpuKernelMod, int32_t, int32_t)
+                      ShapeGpuKernelMod, int32_t, int32_t)
 
 MS_REG_GPU_KERNEL_TWO(DynamicShape, KernelAttr().AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeInt32),
-                      DynamicShapeGpuKernelMod, half, int32_t)
+                      ShapeGpuKernelMod, half, int32_t)
 
 MS_REG_GPU_KERNEL_TWO(DynamicShape, KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeInt32),
-                      DynamicShapeGpuKernelMod, float, int32_t)
+                      ShapeGpuKernelMod, float, int32_t)
 
 MS_REG_GPU_KERNEL_TWO(DynamicShape, KernelAttr().AddInputAttr(kNumberTypeBool).AddOutputAttr(kNumberTypeInt32),
-                      DynamicShapeGpuKernelMod, bool, int32_t)
+                      ShapeGpuKernelMod, bool, int32_t)
 
 MS_REG_GPU_KERNEL_TWO(DynamicShape, KernelAttr().AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt64),
-                      DynamicShapeGpuKernelMod, int32_t, int64_t)
+                      ShapeGpuKernelMod, int32_t, int64_t)
 
 MS_REG_GPU_KERNEL_TWO(DynamicShape, KernelAttr().AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeInt64),
-                      DynamicShapeGpuKernelMod, half, int64_t)
+                      ShapeGpuKernelMod, half, int64_t)
 
 MS_REG_GPU_KERNEL_TWO(DynamicShape, KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeInt64),
-                      DynamicShapeGpuKernelMod, float, int64_t)
+                      ShapeGpuKernelMod, float, int64_t)
 
 MS_REG_GPU_KERNEL_TWO(DynamicShape, KernelAttr().AddInputAttr(kNumberTypeBool).AddOutputAttr(kNumberTypeInt64),
-                      DynamicShapeGpuKernelMod, bool, int64_t)
+                      ShapeGpuKernelMod, bool, int64_t)
 }  // namespace kernel
 }  // namespace mindspore

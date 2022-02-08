@@ -43,6 +43,15 @@ class UniqueSquare(nn.Cell):
         x, _ = self.unique(x)
         return self.square(x)
 
+class UniqueSquare(nn.Cell):
+    def __init__(self):
+        super(UniqueSquare, self).__init__()
+        self.unique = P.Unique().add_prim_attr("primitive_target", "CPU")
+        self.shape = P.Shape()
+
+    def construct(self, x):
+        x, _ = self.unique(x)
+        return self.shape(x)
 
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
@@ -67,4 +76,13 @@ def test_unique_square():
     net = UniqueSquare()
     output = net(x)
     expect1 = np.array([1, 4, 9])
+    assert (output.asnumpy() == expect1).all()
+
+
+def test_dynamic_shape():
+    context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
+    x = Tensor(np.array([1, 1, 2, 2, 3, 3]), mstype.int32)
+    net = UniqueSquare()
+    output = net(x)
+    expect1 = np.array([3])
     assert (output.asnumpy() == expect1).all()
