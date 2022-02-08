@@ -149,6 +149,7 @@ int ConvolutionInt8BoltCPUKernel::Prepare() {
   CHECK_LESS_RETURN(in_tensors_.size(), 2);
   CHECK_LESS_RETURN(out_tensors_.size(), 1);
 
+  tile_num_ = BOLT_CONV_INC_TILE;
   conv_param_->tile_num_ = BOLT_CONV_INC_TILE;
 
   auto ret = SetQuantParam();
