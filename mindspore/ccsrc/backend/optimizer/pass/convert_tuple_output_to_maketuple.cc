@@ -42,6 +42,8 @@ AnfNodePtr ConvertTupleInputToMakeTuple(const FuncGraphPtr &graph, const AnfNode
   if (kernel_graph->FindTupleParameterToMakeTupleMap(tuple_anf)) {
     return kernel_graph->FindTupleParameterToMakeTupleMap(tuple_anf);
   }
+  MS_LOG(WARNING) << "hello boy ****************************** convert input tuple to make tuple:"
+                  << tuple_anf->DebugString();
   auto make_tuple = kernel_graph->TransTupleToMakeTuple(tuple_anf);
   MS_EXCEPTION_IF_NULL(make_tuple);
   kernel_graph->InsertTupleParameterToMakeTupleMap(tuple_anf, make_tuple);

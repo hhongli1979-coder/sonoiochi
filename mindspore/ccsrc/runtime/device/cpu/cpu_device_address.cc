@@ -54,47 +54,63 @@ bool CPUDeviceAddress::DumpMemToFile(const std::string &filepath, const std::str
 
 bool CPUDeviceAddress::SyncDeviceToHost(const ShapeVector &, size_t size, TypeId type, void *host_ptr) const {
   // The input or output may be empty.
+  MS_LOG(WARNING) << "hello boy ************************************* ";
   if ((size == 0) || (size_ == 0)) {
     MS_LOG(INFO) << "No need sync, host size: " << size << ", device size: " << size_;
+    MS_LOG(WARNING) << "hello boy ************************************* ";
     return true;
   }
   if (ptr_ == nullptr) {
     MS_LOG(ERROR) << "The pointer ptr_ is null!";
+    MS_LOG(WARNING) << "hello boy ************************************* ";
     return false;
   }
   if (host_ptr == ptr_) {
     MS_LOG(DEBUG) << "host_ptr is equal to ptr_, request ignored.";
+    MS_LOG(WARNING) << "hello boy ************************************* ";
     return true;
   }
 
   if (type == type_id_) {
     if (size > size_) {
       MS_LOG(WARNING) << "Please check whether need sync data, host size: " << size << ", device size: " << size_;
+      MS_LOG(WARNING) << "hello boy ************************************* ";
       return true;
     }
     auto ret_code = memcpy_s(host_ptr, size, ptr_, size);
+    MS_LOG(WARNING) << "hello boy ***************************** memcpy size:" << size;
     // Return ERANGE when the copy size is larger than SECUREC_MEM_MAX_LEN.
     if (ret_code == ERANGE) {
+      MS_LOG(WARNING) << "hello boy ************************************* ";
       ConvertSameType(host_ptr, ptr_, size, type);
     } else if (ret_code != EOK) {
+      MS_LOG(WARNING) << "hello boy ************************************* ";
       MS_LOG(ERROR) << "Failed to copy tensor!";
       return false;
     } else {
+      MS_LOG(WARNING) << "hello boy ************************************* ";
       return true;
     }
+    MS_LOG(WARNING) << "hello boy ************************************* ";
   } else if (type == kNumberTypeFloat16 && type_id_ == kNumberTypeFloat32) {
+    MS_LOG(WARNING) << "hello boy ************************************* ";
     FloatToHalf(host_ptr, ptr_, size >> 1);
   } else if (type == kNumberTypeFloat64 && type_id_ == kNumberTypeFloat32) {
+    MS_LOG(WARNING) << "hello boy ************************************* ";
     FloatToDouble(host_ptr, ptr_, size / sizeof(double));
   } else if (type == kNumberTypeInt16 && type_id_ == kNumberTypeInt32) {
+    MS_LOG(WARNING) << "hello boy ************************************* ";
     IntToShort(host_ptr, ptr_, size >> 1);
   } else if (type == kNumberTypeInt64 && type_id_ == kNumberTypeInt32) {
+    MS_LOG(WARNING) << "hello boy ************************************* ";
     IntToLong(host_ptr, ptr_, size / sizeof(int64_t));
   } else {
+    MS_LOG(WARNING) << "hello boy ************************************* ";
     MS_LOG(ERROR) << "Types not match. Device type: " << TypeIdLabel(type_id_) << ", host type: " << TypeIdLabel(type)
                   << "!";
     return false;
   }
+  MS_LOG(WARNING) << "hello boy ************************************* ";
   return true;
 }
 

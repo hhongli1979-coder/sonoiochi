@@ -417,11 +417,14 @@ py::object VectorRefToPyData(const VectorRef &value_list) {
 
 py::object VectorRefToPyData(const VectorRef &value_list, const AbstractBasePtr &output) {
   MS_LOG(DEBUG) << "vector_ref";
+  MS_LOG(WARNING) << "hello boy ************************************** create py object";
   // Current VectorRef reflects a COOTensor type
   if (output->isa<abstract::AbstractCSRTensor>()) {
+    MS_LOG(WARNING) << "hello boy ************************************** create py csr object";
     return MakeCSRTensor(value_list);
   }
   if (output->isa<abstract::AbstractCOOTensor>()) {
+    MS_LOG(WARNING) << "hello boy ************************************** create py coo object";
     return MakeCOOTensor(value_list);
   }
   py::object ret;
@@ -636,6 +639,7 @@ ShapeVector ConvertToShapeVector(const ValuePtr &shape_ptr, const VectorRef &val
   ShapeVector shape;
   ValueTuplePtr shape_tuple = shape_ptr->cast<ValueTuplePtr>();
   if (shape_tuple) {
+    MS_LOG(WARNING) << "hello boy ********************************* make csr tensor for gpu";
     for (const auto &v : shape_tuple->value()) {
       MS_EXCEPTION_IF_NULL(v);
       ScalarPtr scalar = v->cast<ScalarPtr>();

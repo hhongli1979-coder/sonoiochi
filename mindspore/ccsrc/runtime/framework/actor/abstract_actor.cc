@@ -23,7 +23,13 @@ namespace runtime {
 void AbstractActor::RunOpData(OpData<DeviceTensor> *const input_data, OpContext<DeviceTensor> *const context) {
   MS_EXCEPTION_IF_NULL(input_data);
   MS_EXCEPTION_IF_NULL(input_data->data_);
+  MS_LOG(WARNING) << "hello boy ******************************** start run op data for actor:" << GetAID()
+                  << " index:" << input_data->index_ << " device address:" << input_data->data_
+                  << " ptr:" << input_data->data_->GetPtr();
   MS_EXCEPTION_IF_NULL(input_data->data_->GetPtr());
+  MS_LOG(WARNING) << "hello boy ******************************** start run op data for actor:" << GetAID()
+                  << " index:" << input_data->index_ << " device address:" << input_data->data_
+                  << " ptr:" << input_data->data_->GetPtr();
   MS_EXCEPTION_IF_NULL(context);
   auto &sequential_num = context->sequential_num_;
   (void)input_op_datas_[sequential_num].emplace_back(input_data);
@@ -32,10 +38,13 @@ void AbstractActor::RunOpData(OpData<DeviceTensor> *const input_data, OpContext<
   MS_LOG(DEBUG) << "Actor(" << GetAID().Name() << ") receive the input op data and check running condition:" << is_run;
   if (is_run) {
     Run(context);
+  } else {
+    MS_LOG(WARNING) << "hello boy *********************************** check false for actor:" << GetAID();
   }
 }
 
 void AbstractActor::RunOpControl(AID *const input_control, OpContext<DeviceTensor> *const context) {
+  MS_LOG(WARNING) << "hello boy ******************************** start run op control for actor:" << GetAID();
   MS_EXCEPTION_IF_NULL(context);
   auto &sequential_num = context->sequential_num_;
   (void)input_op_controls_[sequential_num].emplace_back(input_control);
@@ -45,30 +54,51 @@ void AbstractActor::RunOpControl(AID *const input_control, OpContext<DeviceTenso
                 << ") receive the input op control and check running condition:" << is_run;
   if (is_run) {
     Run(context);
+  } else {
+    MS_LOG(WARNING) << "hello boy *********************************** check false for actor:" << GetAID();
   }
 }
 
 bool AbstractActor::CheckRunningCondition(const OpContext<DeviceTensor> *context) const {
   MS_EXCEPTION_IF_NULL(context);
+  MS_LOG(WARNING) << "hello boy ***************************************** input data num:" << input_datas_num_
+                  << " input control num:" << input_controls_num_ << " for actor:" << GetAID();
   if (input_datas_num_ != 0) {
+    MS_LOG(WARNING) << "hello boy ***************************************** check input data "
+                    << " for actor:" << GetAID();
     const auto &data_iter = input_op_datas_.find(context->sequential_num_);
     if (data_iter == input_op_datas_.end()) {
+      MS_LOG(WARNING) << "hello boy ***************************************** empty input data"
+                      << " for actor:" << GetAID();
       return false;
     }
     if (data_iter->second.size() != input_datas_num_) {
+      MS_LOG(WARNING) << "hello boy ***************************************** need data:" << input_datas_num_
+                      << " current data:" << data_iter->second.size() << " for actor:" << GetAID();
       return false;
     }
   }
 
   if (input_controls_num_ != 0) {
+    MS_LOG(WARNING) << "hello boy ***************************************** check input control"
+                    << " for actor:" << GetAID();
     const auto &control_iter = input_op_controls_.find(context->sequential_num_);
     if (control_iter == input_op_controls_.end()) {
+      MS_LOG(WARNING) << "hello boy ***************************************** empty input control"
+                      << " for actor:" << GetAID();
       return false;
     }
-    if (control_iter->second.size() != input_controls_num_) {
+    if (control_iter->second.size() < input_controls_num_) {
+      MS_LOG(WARNING) << "hello boy ***************************************** need control:"<<input_controls_num_
+                      << " current control:" << control_iter->second.size() << " for actor:" << GetAID();
       return false;
+    } else if (control_iter->second.size() > input_controls_num_) {
+      MS_LOG(EXCEPTION) << "Invalid input control size:" << control_iter->second.size()
+                        << " need:" << input_controls_num_ << " for actor:" << GetAID();
     }
   }
+  MS_LOG(WARNING) << "hello boy ***************************************** abstract actor check true"
+                  << " for actor:" << GetAID();
   return true;
 }
 
@@ -96,6 +126,7 @@ void AbstractActor::EraseInput(const OpContext<DeviceTensor> *context) {
 }
 
 void AbstractActor::SendOutput(OpContext<DeviceTensor> *const context) {
+  MS_LOG(WARNING) << "hello boy ********************************send actor:"<<GetAID();
   MS_EXCEPTION_IF_NULL(context);
   // Must be the execution order: send data --> send control, avoid the illegal timing problem.
   // 1.Send output data.
@@ -107,8 +138,15 @@ void AbstractActor::SendOutput(OpContext<DeviceTensor> *const context) {
   size_t output_data_arrow_index = 0;
   for (auto &output_data : output_data_) {
     MS_EXCEPTION_IF_NULL(output_data);
+    MS_LOG(WARNING) << "hello boy ******************************* update output data for actor:" << GetAID()
+                    << " address:" << output_data->data_ << " to actor:" << output_data->op_id_
+                    << " to index:" << output_data->index_;
     UpdateOutputData(output_data.get(), output_data_arrows_[output_data_arrow_index],
                      output_data_nodes_[output_data_arrow_index], context);
+    MS_EXCEPTION_IF_NULL(output_data->data_);
+    MS_LOG(WARNING) << "hello boy ****************************** send op data from:" << GetAID()
+                    << " to:" << output_data->op_id_ << " device address:" << output_data->data_;
+    MS_EXCEPTION_IF_NULL(output_data->data_->GetMutablePtr());
     ActorDispatcher::Send(output_data->op_id_, &OpActor::RunOpData, output_data.get(), context);
     ++output_data_arrow_index;
   }
@@ -117,6 +155,8 @@ void AbstractActor::SendOutput(OpContext<DeviceTensor> *const context) {
   if (output_control_arrows_.size() > 0) {
     auto from_aid = const_cast<AID *>(&GetAID());
     for (auto &output_control : output_control_arrows_) {
+      MS_LOG(WARNING) << "hello boy ****************************** send op control from:" << GetAID()
+                      << " to:" << output_control;
       ActorDispatcher::Send(output_control, &OpActor::RunOpControl, from_aid, context);
     }
   }

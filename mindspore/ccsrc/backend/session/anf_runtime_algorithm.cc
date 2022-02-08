@@ -214,9 +214,13 @@ std::vector<KernelWithIndex> GetAllOutputWithIndexInner(const AnfNodePtr &node) 
   for (size_t i = 0; i < outputs_num; ++i) {
     // Maybe this scene: tupleGetItem + depend + makeTuple, can be done correctly in VisitKernelWithReturnType.
     // The output may be updataState node for connecting dependencies between subgraphs.
+    MS_LOG(WARNING) << "hello boy ******************************* before visit node:" << node->DebugString()
+                    << " index:" << i;
     auto output_with_index =
       AnfAlgo::VisitKernelWithReturnType(node, i, false, {prim::kPrimMakeTuple, prim::kPrimUpdateState});
     MS_EXCEPTION_IF_NULL(output_with_index.first);
+    MS_LOG(WARNING) << "hello boy ******************************* after visit node:"
+                    << output_with_index.first->DebugString() << " index:" << output_with_index.second;
 
     // The MakeTuple/MakeSparse node need recurse.
     if (IsOneOfPrimitiveCNode(output_with_index.first, expand_prims)) {
@@ -352,10 +356,14 @@ KernelWithIndex AnfRuntimeAlgorithm::VisitKernelWithReturnType(const AnfNodePtr 
         for (size_t i = 0; i < GetTupleGetItemOutIndex(cnode); ++i) {
           MS_EXCEPTION_IF_NULL(sub_abstracts[i]);
           real_index += AnfAlgo::GetOutputNumByAbstract(sub_abstracts[i]);
+          MS_LOG(WARNING) << "hello boy ********************************** real index:" << real_index;
         }
         if (abstract != nullptr) {
           (*abstract) = sub_abstracts[GetTupleGetItemOutIndex(cnode)];
           MS_EXCEPTION_IF_NULL((*abstract));
+          MS_LOG(WARNING) << "hello boy ***************************** visit set abstract:" << (*abstract)->ToString();
+        } else {
+          real_index += index;
         }
         return {item_with_index_tmp.first, real_index};
       }
@@ -422,16 +430,20 @@ size_t AnfRuntimeAlgorithm::GetOutputNumByAbstract(const AbstractBasePtr &node_a
   }
 
   if (!node_abstract->isa<abstract::AbstractTuple>()) {
+    MS_LOG(WARNING) << "hello boy **************************** abstract:";
     return 1;
   }
 
   auto tuple_abstract = node_abstract->cast<abstract::AbstractTuplePtr>();
   MS_EXCEPTION_IF_NULL(tuple_abstract);
   const auto &sub_abstracts = tuple_abstract->elements();
+  MS_LOG(WARNING) << "hello boy **************************** abstract size:" << sub_abstracts.size(); 
   for (const auto &sub_abstract : sub_abstracts) {
     MS_EXCEPTION_IF_NULL(sub_abstract);
+    MS_LOG(WARNING) << "hello boy **************************** abstract:"; 
     result += GetOutputNumByAbstract(sub_abstract);
   }
+  MS_LOG(WARNING) << "hello boy **************************** result:" << result; 
   return result;
 }
 
@@ -1111,6 +1123,10 @@ bool AnfRuntimeAlgorithm::OutputAddrExist(const AnfNodePtr &node, size_t output_
   }
   // Critical path performance optimization: `KernelInfo` is unique subclass of `KernelInfoDevice`
   auto kernel_info = dynamic_cast<device::KernelInfo *>(node->kernel_info());
+  if (kernel_info == nullptr) {
+    MS_LOG(EXCEPTION) << "hello boy ******************************** node:" << node->DebugString()
+                    << " index:" << output_idx;
+  }
   MS_EXCEPTION_IF_NULL(kernel_info);
   return kernel_info->OutputAddrExist(output_idx);
 }

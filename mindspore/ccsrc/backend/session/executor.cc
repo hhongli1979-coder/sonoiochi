@@ -129,6 +129,7 @@ void RunGraphTask::Run() {
     MS_LOG(ERROR) << "Invalid graph id " << graph_id_;
     return;
   }
+  MS_LOG(WARNING) << "hello boy ***************************** task run for graph:" << graph->ToString();
   graph->ResetGraphRunningStatus();
   if (device::KernelRuntime::UseMemScheduler()) {
     graph->SetOutputNodeToTensor(node_to_tensor_);
@@ -383,6 +384,8 @@ void Executor::RunGraphAsync(const SessionPtr &session, const GraphId &graph_id,
   task->input_tensors_ = inputs;
   task->input_need_lock_tensors_ = session->GetInputNeedLockTensors(graph_id, inputs);
   auto graph = session->GetGraph(task->graph_id_);
+
+  MS_LOG(WARNING) << "hello boy ****************************** run graph:" << graph->ToString();
   if (graph != nullptr && !graph->IsPostGraphFinished()) {
     mindspore::ScopedLongRunning long_running;
     std::unique_lock<std::mutex> lock(reenter_mutex_);
