@@ -167,6 +167,8 @@ void OutputActor::UpdateOutputDeviceAddress() {
     MS_EXCEPTION_IF_NULL(tensor);
     auto tensor_device_address = std::dynamic_pointer_cast<DeviceTensor>(tensor->device_address());
     MS_EXCEPTION_IF_NULL(tensor_device_address);
+    MS_LOG(WARNING) << "hello boy **************************************** create device tensor:"
+                    << tensor_device_address << " by device tensor:" << device_tensor;
     // Update tensor device address by device tensor of output node.
     tensor_device_address->set_original_ref_count(SIZE_MAX);
     tensor_device_address->ResetRefCount();
@@ -177,6 +179,8 @@ void OutputActor::UpdateOutputDeviceAddress() {
     tensor_device_address->set_host_shape(device_tensor->host_shape());
     // The outputs may have the same output node, so need skip when the node has been done.
     if (device_tensor->GetPtr() == nullptr) {
+      MS_LOG(WARNING) << "hello boy *********************************** ptr in device tensor:" << device_tensor
+                      << " is empty";
       continue;
     }
 
@@ -198,6 +202,8 @@ void OutputActor::UpdateOutputDeviceAddress() {
     } else {
       // Move the device ptr from device_tensor to tensor_device_address.
       tensor_device_address->set_ptr(device_tensor->GetMutablePtr());
+      MS_LOG(WARNING) << "hello boy *********************************** set ptr:" << device_tensor->GetMutablePtr()
+                      << " from device tensor:" << device_tensor << " to device tensor:" << tensor_device_address;
       tensor_device_address->set_from_mem_pool(device_tensor->from_mem_pool());
       device_tensor->set_ptr(nullptr);
       device_tensor->set_from_mem_pool(false);
