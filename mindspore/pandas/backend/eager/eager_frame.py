@@ -1,4 +1,5 @@
 from collections import OrderedDict
+import copy
 import pandas
 import numpy as np
 import math
@@ -474,3 +475,10 @@ class EagerFrame(BaseFrame):
         except:
             raise ValueError("Cannot update backend partitons with different shape")
         self.ops.update(self.partitions, new_partitions)
+
+    def copy(self, deep=True):
+        if not deep:
+            output_partitions = copy.copy(self.partitions)
+        else:
+            output_partitions = copy.deepcopy(self.partitions)
+        return EagerFrame(output_partitions)

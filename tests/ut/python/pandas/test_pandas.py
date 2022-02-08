@@ -723,19 +723,27 @@ def test_setitem():
         return df
 
     def test_setitem_column_wise_ndarray(df):
-        df['0'] = np.random.rand(100, 1)
+        df[0] = np.random.rand(100, 1)
         return df
 
     def test_setitem_column_wise_series(df):
-        df['0'] = pandas.Series(np.random.rand(100))
+        df[0] = pandas.Series(np.random.rand(100))
         return df
 
     def test_setitem_column_wise_dataframe(df):
-        df['0'] = pandas.DataFrame(np.random.rand(100, 1))
+        df[0] = pandas.DataFrame(np.random.rand(100, 1))
         return df
 
     def test_setitem_new_column(df):
         df['new'] = np.random.rand(100, 1)
+        return df
+
+    def test_setitem_series(ser):
+        ser[0] = 0
+        return ser
+
+    def test_setitem_element_wise(df):
+        df[0][0] = 0
         return df
 
     TESTUTIL.compare(test_setitem_column_wise_small, create_fn=TESTUTIL.create_df_small)
@@ -743,6 +751,36 @@ def test_setitem():
     TESTUTIL.compare(test_setitem_column_wise_series, create_fn=TESTUTIL.create_df_array)
     TESTUTIL.compare(test_setitem_column_wise_dataframe, create_fn=TESTUTIL.create_df_array)
     TESTUTIL.compare(test_setitem_new_column, create_fn=TESTUTIL.create_df_array)
+    TESTUTIL.compare(test_setitem_series, create_fn=TESTUTIL.create_series_range)
+    TESTUTIL.compare(test_setitem_series, create_fn=TESTUTIL.create_series_unique)
+    TESTUTIL.compare(test_setitem_element_wise, create_fn=TESTUTIL.create_df_array)
+
+
+def test_copy():
+    def test_copy_deep(df):
+        df_copy = df.copy()
+        df_copy[0][0] = 0
+        return df
+
+    def test_copy_shallow(df):
+        df_copy = df.copy(False)
+        df_copy[0][0] = 0
+        return df
+
+    def test_copy_series_deep(ser):
+        ser_copy = ser.copy()
+        ser_copy[0] = 0
+        return ser
+
+    def test_copy_series_shallow(ser):
+        ser_copy = ser.copy(False)
+        ser_copy[0] = 0
+        return ser
+
+    TESTUTIL.compare(test_copy_deep, create_fn=TESTUTIL.create_df_array)
+    TESTUTIL.compare(test_copy_shallow, create_fn=TESTUTIL.create_df_array)
+    TESTUTIL.compare(test_copy_series_deep, create_fn=TESTUTIL.create_series_range)
+    TESTUTIL.compare(test_copy_series_shallow, create_fn=TESTUTIL.create_series_range)
 
 
 if __name__ == "__main__":
@@ -809,3 +847,4 @@ if __name__ == "__main__":
     test_setitem()
     test_align()
     test_combine()
+    test_copy()

@@ -361,7 +361,13 @@ class QueryCompiler:
                 kwargs[param_name] = param.to_pandas()
 
         try:
-            result = getattr(pandas_df, func_name)(*args, **kwargs)
+            if func_name in ['loc', 'iloc']:
+                assert len(args) == 3
+                getattr(pandas_df, func_name)[args[0]][args[1]]=args[2]
+                df.backend_frame.update(pandas_df)
+                return
+            else:
+                result = getattr(pandas_df, func_name)(*args, **kwargs)
         except AttributeError:
             raise RuntimeError(f"{func_name} not supported")
 
@@ -372,7 +378,7 @@ class QueryCompiler:
 
         if isinstance(result, tuple):
             return (mpd.DataFrame(df) for df in result)
-            
+
         return mpd.DataFrame(result)
 
     @classmethod
@@ -678,6 +684,11 @@ class QueryCompiler:
         func = ff.duplicated(keep=keep)
         duplicates = hashed.backend_frame.apply_on_axis(func, axis=0)
         return mpd.Series(duplicates)
+
+    @classmethod
+    def copy(cls, input_dataframe, deep):
+        frame = input_dataframe.backend_frame.copy(deep)
+        return type(input_dataframe)(frame)
 
 
 def get_groupby_reduce_functions(groupby_method_name, by_names):
