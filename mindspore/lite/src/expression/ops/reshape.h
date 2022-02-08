@@ -30,6 +30,10 @@ class ReshapeM : public Node {
   explicit ReshapeM(const std::vector<int> &shape);
   int UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) override;
 };
+
+namespace NN {
+  Node *Reshape(const std::vector<int> &shape);
+}
 }
 }
 #endif  // MINDSPORE_LITE_SRC_EXPRESSION_RESHAPE_H_

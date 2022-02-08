@@ -28,8 +28,7 @@ BiasAddM::BiasAddM(Format data_format) {
     return;
   }
   auto bias_param = reinterpret_cast<ArithmeticParameter *>(op_param);
-  memset(bias_param, 0, sizeof(ArithmeticParameter));
-  SetOpParam(op_param);
+  SetOpParam(bias_param);
   set_primitive(schema::PrimitiveType_BiasAdd);
 }
 

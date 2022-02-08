@@ -19,9 +19,36 @@
 #include <set>
 #include "src/expression/ops.h"
 #include "src/expression/ops/assign.h"
+#include "src/expression/ops/arithmetic.h"
 #include "nnacl/fp32_grad/optimizer.h"
+#include "include/api/net.h"
+#include "src/cxx_api/train/node_impl.h"
 
 namespace mindspore {
+
+Node *Node_Impl::Adam(NodeSet &&learn, const AdamConfig &cfg) {
+  auto pnode = new (std::nothrow) Node();
+  if (pnode == nullptr) {
+    MS_LOG(ERROR) << "Cannot allocate node";
+    return nullptr;
+  }
+  pnode->impl_.reset(this);
+  pnode_ = pnode;
+  std::vector<lite::Node *> learnLite;
+  auto node = new (std::nothrow) lite::AdamM(std::move(learn.set_), cfg);
+  if (node == nullptr) {
+    MS_LOG(ERROR) << "Cannot allocate operation";
+    return nullptr;
+  }
+  node_ = node;
+  return pnode;
+}
+
+
+
+
+
+
 namespace lite {
 
 std::vector<EXPR *> AdamM::Clone(EXPR *grad, EXPR *weight) {

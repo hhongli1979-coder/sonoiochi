@@ -18,8 +18,8 @@
 #define MINDSPORE_LITE_SRC_EXPRESSION_ADAM_H_
 
 #include <vector>
+#include "include/api/cfg.h"
 #include "src/expression/net.h"
-#include "src/expression/cfg.h"
 #include "inner/model_generated.h"
 
 

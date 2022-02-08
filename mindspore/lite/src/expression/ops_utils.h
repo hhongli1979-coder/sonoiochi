@@ -17,7 +17,7 @@
 #ifndef MINDSPORE_LITE_SRC_EXPRESSION_OPS_UTILS_H_
 #define MINDSPORE_LITE_SRC_EXPRESSION_OPS_UTILS_H_
 
-#include "src/expression/cfg.h"
+#include "include/api/cfg.h"
 #include "src/expression/net.h"
 #include "vector"
 

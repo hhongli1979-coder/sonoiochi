@@ -19,7 +19,7 @@
 #include <numeric>
 #include "src/expression/ops_utils.h"
 #include "src/expression/param.h"
-#include "src/expression/cfg.h"
+#include "include/api/cfg.h"
 #include "src/expression/sequential.h"
 
 namespace mindspore {

@@ -19,7 +19,7 @@
 
 #include <vector>
 #include <string>
-#include "src/expression/cfg.h"
+#include "include/api/cfg.h"
 #include "src/expression/net.h"
 #include "inner/model_generated.h"
 
@@ -29,40 +29,16 @@ namespace lite {
 class InputM : public Node {
  public:
   InputM(const schema::Tensor *tensor);
-  InputM(const std::vector<int> &dims, TypeId data_type, int fmt);
+  InputM(const std::vector<int> &dims, TypeId data_type = kNumberTypeFloat32, int fmt=NHWC);
   Param *data() override { return &data_; }
 
  private:
   void SetUp(const std::vector<int> &dims, TypeId data_type, int fmt);
   Param data_;
 };
-
 namespace NN {
-Node *Conv2D(const ConvConfig &cfg);
-Node *Relu();
-Node *Dense(int in, int out, bool has_bias = false);
-Node *Input(const std::vector<int> dims, TypeId data_type = kNumberTypeFloat32, int fmt = NHWC);
-Node *Add();
-Node *Sub();
-Node *Div();
-Node *Mul();
-Node *Neg();
-Node *SoftmaxCrossEntropy();
-Net *Sequential();
-Node *Adam(std::set<Node *> &&learn, const AdamConfig &cfg);
-
-
-Node *Softmax();
-Node *BatchNorm2D(int outp, float momentum = 0.1, float epsilon = 1e-5f);
-Node *Sigmoid();
-Node *DropOut(float ration);
-Node *ReLU6();
-Node *Reshape(const std::vector<int> &shape);
-Node *ReduceMean(bool keep_dims, const std::vector<int> &dims);
-Node *ReduceSum(bool keep_dims, const std::vector<int> &dims);
-Node *Tile(const std::vector<int> &multiples);
-
-};  // namespace NN
+Node *Input(const std::vector<int> dims, TypeId data_type, int fmt);
+}
 
 }  // namespace lite
 }  // namespace mindspore

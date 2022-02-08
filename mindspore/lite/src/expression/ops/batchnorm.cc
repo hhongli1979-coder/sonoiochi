@@ -27,7 +27,7 @@ BatchNorm2dM::BatchNorm2dM(int outp, float momentum, float epsilon) {
   constexpr int bn_inputs = 5;
   constexpr int bn_outputs = 5;
   
-  auto op_param = malloc(sizeof(BatchNormParameter));
+  auto op_param = calloc(1, sizeof(BatchNormParameter));
   if (op_param == nullptr) {
     MS_LOG(ERROR) << " cannot allocate BatchNormParameter";
     return;

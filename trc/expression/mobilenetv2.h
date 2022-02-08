@@ -1,6 +1,16 @@
+#ifdef _API
+#include "include/api/net.h"
+#else
 #include "src/expression/net.h"
+#endif
 
+#ifdef _API
+#define EXPR Expr
+using namespace mindspore;
+#else
 using namespace mindspore::lite;
+#endif
+
 
 Net *MobileNetV2();
 

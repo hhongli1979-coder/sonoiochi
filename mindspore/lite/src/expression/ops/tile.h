@@ -33,6 +33,11 @@ class TileM: public Node {
   int UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) override;
 };
 
+namespace NN {
+  Node *Tile(const std::vector<int> &multiples);
+}
+
+
 }  // namespace lite
 }  // namespace mindspore
 #endif  // MINDSPORE_LITE_SRC_EXPRESSION_TILE_H_

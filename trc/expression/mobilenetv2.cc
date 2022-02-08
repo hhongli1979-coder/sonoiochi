@@ -1,6 +1,10 @@
 #include "mobilenetv2.h"
 #include <cmath>
+#ifdef _API
+#include "include/api/net.h"
+#else
 #include "src/expression/ops.h"
+#endif
 
 static int MakeDivisible(float v, int divisor, int min_value = 0) {
   if (min_value == 0) {
@@ -33,7 +37,11 @@ ConvBNReLU::ConvBNReLU(int in_planes, int out_planes, int kernel_size, int strid
   cfg.out_channel_ = out_planes;
   cfg.stride_ = {stride, stride};
   cfg.kernel_size_={kernel_size,kernel_size};
+#ifdef _API
+  cfg.pad_mode_ = "pad";
+#else  
   cfg.pad_mode_ = Pad_pad;
+#endif
   if (groups == 1) {
     conv = NN::Conv2D(cfg);
   } else {

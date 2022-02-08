@@ -18,6 +18,7 @@
 #include "src/expression/ops.h"
 #include "src/expression/export.h"
 #include "src/expression/ops/addn.h"
+#include "src/expression/ops/arithmetic.h"
 #include "tools/common/meta_graph_serializer.h"
 namespace mindspore {
 namespace lite {

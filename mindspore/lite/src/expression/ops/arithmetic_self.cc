@@ -43,7 +43,7 @@ NegM::NegM(int dummy) : ArithmeticSelfM(schema::PrimitiveType_NegGrad) {
 }
 
 std::vector<EXPR *> NegM::Grad(EXPR *yt) {
-  auto grad_neg = NN::Neg();
+  auto grad_neg = new NegM(0);
   return (*grad_neg)({yt});
 }
 

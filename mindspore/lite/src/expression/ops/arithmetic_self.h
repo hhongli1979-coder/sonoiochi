@@ -38,6 +38,11 @@ class NegM : public ArithmeticSelfM {
   int UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) override;
 };
 
+namespace NN {
+  Node *Neg();
+}
+
+
 }  // namespace lite
 }  // namespace mindspore
 #endif  // MINDSPORE_LITE_SRC_EXPRESSION_NEG_H_

@@ -261,7 +261,6 @@ file(GLOB EXPRESSION_OPS
   )
 
 set(EXPRESSION_SRC 
-    ${CMAKE_CURRENT_SOURCE_DIR}/expression/cfg.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/expression/export.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/expression/expr.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/expression/import.cc

@@ -16,6 +16,9 @@ INCLUDES += -I $(BASE_DIR)/mindspore/core
 INCLUDES += -I $(BASE_DIR)/mindspore/ccsrc
 INCLUDES += -I ${BASE_DIR}
 
+INCLUDES_API:=-I ${BASE_DIR} -I ${BASE_DIR}/mindspore/core
+
+
 
 MSLIB:= #${BASE_DIR}/mindspore/lite/build/src
 RUNTIME:=$(BASE_DIR)/mindspore/lite/build/src
@@ -23,6 +26,9 @@ OPENCV:= $(BASE_DIR)/third_party/opencv/build/lib
 MINDDATA:=$(BASE_DIR)/mindspore/lite/build/minddata
 JPEG:=$(BASE_DIR)/mindspore/lite/test/do_test
 CFLAGS:=-g -O3 -fno-rtti -std=c++17 $(INCLUDES) $(DEFINES)
+API_CFLAGS:=-g -O3 -fno-rtti -std=c++17 $(INCLUDES_API) $(DEFINES) -D_API
+
+
 LDFLAGS:= -L $(RUNTIME) -L $(MINDDATA) \
 		  -l mindspore-lite \
 		  -l mindspore-lite-train \
@@ -44,11 +50,20 @@ $(APP): $(OBJ)
 
 $(OBJ) test.o:$(wildcard *.h) $(wildcard $(BASE_DIR)/mindspore/lite/src/expression/*.h)
 
+api: CFLAGS:=$(API_CFLAGS)
+ 
+api: api.o mobilenetv2.o
+	$(CXX) $^ $(LIBS) $(LDFLAGS) -o $@
+
+
 clean:
 	rm *.o $(APP) test
 
 %.o:%.cc
 	$(CXX) $(CFLAGS) -c $< -o $@
 
-run:
+
+
+
+run_lenet:
 	LD_LIBRARY_PATH=$(MINDDATA):$(RUNTIME):$(JPEG) ./lenet

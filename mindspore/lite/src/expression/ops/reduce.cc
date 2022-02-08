@@ -18,6 +18,7 @@
 #include <functional>
 #include "src/expression/ops/tile.h"
 #include "src/expression/ops/reshape.h"
+#include "src/expression/ops/arithmetic.h"
 #include "src/expression/ops.h"
 #include "src/expression/ops_utils.h"
 #include "src/expression/import.h"

@@ -39,7 +39,12 @@ ConvM::ConvM(const ConvConfig &cfg) : Node() {
   conv_param->kernel_w_ = cfg.kernel_size_[1];
   conv_param->stride_h_ = cfg.stride_[0];
   conv_param->stride_w_ = cfg.stride_[1];
-  conv_param->pad_mode_ = cfg.pad_mode_;
+  auto pad_mode = GetMode(cfg.pad_mode_);
+  if (pad_mode == -1) {
+    MS_LOG(ERROR) << "bad pad mode";
+    return;
+  }
+  conv_param->pad_mode_ = static_cast<PadMode>(pad_mode);
   conv_param->pad_u_ = cfg.padding_[0];
   conv_param->pad_d_ = cfg.padding_[1];
   conv_param->pad_l_ = cfg.padding_[2];
@@ -79,6 +84,17 @@ std::vector <EXPR *> ConvM::construct(const std::vector<EXPR *> &inputs) {
 void ConvM::SetLearn() { 
   AddLearn(input(1)->node());
 }
+
+int ConvM::GetMode(std::string mode) {
+  const std::vector<std::string> list = {"pad","same","valid"};
+  auto itr = std::find(list.begin(),list.end(),mode);
+  if (itr == list.end()) {
+    MS_LOG(ERROR) << "illegal mode" << mode;
+    return -1;
+  }
+  return std::distance(list.begin(),itr);
+}
+
 
 std::vector<EXPR *> ConvM::Grad(EXPR *yt) {
   // Generate Input Grad

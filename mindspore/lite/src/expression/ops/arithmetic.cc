@@ -16,7 +16,10 @@
 
 #include "src/expression/ops/arithmetic.h"
 #include <memory>
+#include "src/expression/ops/reduce.h"
+#include "src/expression/ops/reshape.h"
 #include "src/expression/ops_utils.h"
+#include "src/expression/ops/arithmetic_self.h"
 #include "src/expression/ops.h"
 #include "nnacl/arithmetic.h"
 #include "src/expression/import.h"

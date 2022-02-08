@@ -22,7 +22,6 @@
 #include "src/expression/net.h"
 #include "inner/model_generated.h"
 
-
 namespace mindspore {
 namespace lite {
 
@@ -30,6 +29,7 @@ class ArithmeticM : public Node {
  public:
   ArithmeticM() = default;
   explicit ArithmeticM(schema::PrimitiveType type);
+
  protected:
   std::vector<EXPR *> binop_grad_common(EXPR *x, EXPR *y, EXPR *dx, EXPR *dy);
 };
@@ -37,7 +37,7 @@ class ArithmeticM : public Node {
 class AddM : public ArithmeticM {
  public:
   AddM() = default;
-  explicit AddM([[maybe_unused]] int  dummy);
+  explicit AddM([[maybe_unused]] int dummy);
   std::vector<EXPR *> Grad(EXPR *expr) override;
   int UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) override;
 };
@@ -49,7 +49,6 @@ class DivM : public ArithmeticM {
   std::vector<EXPR *> Grad(EXPR *expr) override;
   int UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) override;
 };
-
 
 class MulM : public ArithmeticM {
  public:
@@ -66,7 +65,12 @@ class SubM : public ArithmeticM {
   std::vector<EXPR *> Grad(EXPR *expr) override;
   int UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) override;
 };
-
+namespace NN {
+Node *Add();
+Node *Sub();
+Node *Mul();
+Node *Div();
+}  // namespace NN
 }  // namespace lite
 }  // namespace mindspore
 #endif  // MINDSPORE_LITE_SRC_EXPRESSION_ARITHMETIC_H_

@@ -16,8 +16,56 @@
 #include "src/expression/ops/activation.h"
 #include "nnacl/fp32/activation_fp32.h"
 #include "src/expression/import.h"
+#include "include/api/net.h"
+#include "src/cxx_api/train/node_impl.h"
 
 namespace mindspore {
+
+Node *Node_Impl::Relu() {
+  auto pnode = new (std::nothrow) Node();
+  if (pnode == nullptr) {
+    MS_LOG(ERROR) << "Cannot allocate node";
+    return nullptr;
+  }
+  pnode->impl_.reset(this);
+  pnode_ = pnode;
+  auto node = new (std::nothrow) lite::ActM(schema::ActivationType_RELU);
+  if (node == nullptr) {
+    MS_LOG(ERROR) << "Cannot allocate operation";
+    return nullptr;
+  }
+  node_ = node;
+  return pnode;
+}
+
+Node *Node_Impl::ReLU6() {
+  auto pnode = new (std::nothrow) Node();
+  if (pnode == nullptr) {
+    MS_LOG(ERROR) << "Cannot allocate node";
+    return nullptr;
+  }
+  pnode->impl_.reset(this);
+  pnode_ = pnode;
+  auto node = new (std::nothrow) lite::ActM(schema::ActivationType_RELU6);
+  if (node == nullptr) {
+    MS_LOG(ERROR) << "Cannot allocate operation";
+    return nullptr;
+  }
+  node_ = node;
+  return pnode;
+}
+namespace NN {
+Node *Relu() {
+  Node_Impl impl;
+  return impl.Relu();
+}
+Node *ReLU6() {
+  Node_Impl impl;
+  return impl.ReLU6();
+}
+
+}  // namespace NN
+
 namespace lite {
 
 ActM::ActM(schema::ActivationType type) : Node() {
@@ -69,17 +117,13 @@ int ActM::UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) {
 
 static ImportReg reg(schema::PrimitiveType_Activation, ReturnNode<ActM>);
 
-
 ActGradM::ActGradM(Node &node) {
   CloneOpParam<ActivationParameter>(node.OpParam());
   set_primitive(schema::PrimitiveType_ActivationGrad);
-  set_name(node.name() + kGradName+"/actGrad");
+  set_name(node.name() + kGradName + "/actGrad");
 }
 
-std::vector<EXPR *> ActGradM::Grad(EXPR *yt) {
-  return {};
-}
-
+std::vector<EXPR *> ActGradM::Grad(EXPR *yt) { return {}; }
 
 int ActGradM::UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) {
   auto act_param = reinterpret_cast<const ActivationParameter *>(OpParam());

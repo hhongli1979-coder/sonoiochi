@@ -19,52 +19,62 @@
 
 #include <memory>
 #include <vector>
-$include "include/api/data_type.h"
+#include <unordered_set>
+#include "include/api/types.h"
+#include "include/api/data_type.h"
+#include "include/api/cfg.h"
 
 namespace mindspore {
 
-class EXPR {
-  private:
-  class EXPR_Impl;
-  std::unique_ptr<EXPR_Impl> impl_;
-}
+#define REG(_name) Register(_name, #_name)
+
+class Expr;
+class Node_Impl;
+class NodeSet;
 
 class Node {
+  public:
+  std::vector<Expr *> operator()(const std::vector<Expr *> &inputs);
+  Expr *Create(std::string name);
   private:
-  class Node_Impl;
-  std::unique_ptr<Node_Impl> impl_;
+  friend Node_Impl;
+  std::shared_ptr<Node_Impl> impl_;
 };
 
-class Net {
-  virtual std::vector<EXPR *> construct(const std::vector<EXPR *> &inputs);
+class MS_API Net {
+  public:
+   Net()=default;
+   Net(std::string name);
+   virtual std::vector<Expr *> construct(const std::vector<Expr *> &inputs);
+   virtual std::vector<Expr *> add(const std::vector<Expr *> &inputs);
+   std::vector<Expr *> operator()(const std::vector<Expr *> &inputs);
+   void Register(Net *net, std::string &&name);
+   void Register(Node *node, std::string &&name);
+   NodeSet trainable_params();
+   int MakeMs(std::string file_name);
+   Net *TrainNet(Node *optimizer, Node *loss_fn, std::vector<Expr *> inputs);
+   virtual void Add(Node *node);
+   virtual void Add(Net *net);
   private:
   class Net_Impl;
-  std::unique_ptr<Net_Impl> impl_;
-}
+  std::shared_ptr<Net_Impl> impl_;
+};
 
 namespace NN {
 Node *Conv2D(const ConvConfig &cfg);
 Node *Relu();
 Node *Dense(int in, int out, bool has_bias = false);
-Node *Input(const std::vector<int> dims, TypeId data_type = kNumberTypeFloat32, int fmt = NHWC);
+Node *Input(const std::vector<int> dims, DataType data_type = DataType::kNumberTypeFloat32, int fmt = NHWC);
 Node *Add();
-Node *Sub();
-Node *Div();
-Node *Mul();
-Node *Neg();
 Node *SoftmaxCrossEntropy();
 Net *Sequential();
-Node *Adam(std::set<Node *> &&learn, const AdamConfig &cfg);
-
+Node *Adam(NodeSet &learn, const AdamConfig &cfg);
 Node *Softmax();
 Node *BatchNorm2D(int outp, float momentum = 0.1, float epsilon = 1e-5f);
 Node *Sigmoid();
 Node *DropOut(float keep_ratio=0.5);
 Node *ReLU6();
-Node *Reshape(const std::vector<int> &shape);
 Node *ReduceMean(bool keep_dims, const std::vector<int> &dims);
-Node *ReduceSum(bool keep_dims, const std::vector<int> &dims);
-Node *Tile(const std::vector<int> &multiples);
 
 };  // namespace NN
 

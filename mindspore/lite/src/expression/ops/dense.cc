@@ -16,7 +16,7 @@
 
 #include "src/expression/ops/dense.h"
 #include <memory>
-#include "src/expression/cfg.h"
+#include "include/api/cfg.h"
 #include "src/expression/ops/biasadd.h"
 #include "src/expression/ops/depend.h"
 #include "src/expression/ops.h"

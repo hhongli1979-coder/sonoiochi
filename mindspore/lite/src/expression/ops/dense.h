@@ -19,7 +19,7 @@
 
 
 #include "src/expression/node.h"
-#include "src/expression/cfg.h"
+#include "include/api/cfg.h"
 #include "inner/model_generated.h"
 #include <vector>
 
