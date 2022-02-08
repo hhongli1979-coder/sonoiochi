@@ -78,6 +78,7 @@ bool CPUDeviceAddress::SyncDeviceToHost(const ShapeVector &, size_t size, TypeId
       return true;
     }
     auto ret_code = memcpy_s(host_ptr, size, ptr_, size);
+    MS_LOG(WARNING) << "hello boy ***************************** memcpy size:" << size;
     // Return ERANGE when the copy size is larger than SECUREC_MEM_MAX_LEN.
     if (ret_code == ERANGE) {
       MS_LOG(WARNING) << "hello boy ************************************* ";
