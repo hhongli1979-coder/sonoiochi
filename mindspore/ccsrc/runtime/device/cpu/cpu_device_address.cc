@@ -78,7 +78,8 @@ bool CPUDeviceAddress::SyncDeviceToHost(const ShapeVector &, size_t size, TypeId
       return true;
     }
     if (size >= sizeof(int64_t)) {
-      MS_LOG(WARNING) << "hello boy *************************** print sync value:" << *((int64_t *)ptr_);
+      MS_LOG(WARNING) << "hello boy *************************** print sync ptr:" << ptr_
+                      << " value:" << *((int64_t *)ptr_);
     }
     auto ret_code = memcpy_s(host_ptr, size, ptr_, size);
     MS_LOG(WARNING) << "hello boy ***************************** memcpy size:" << size;
