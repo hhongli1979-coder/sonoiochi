@@ -13,6 +13,7 @@
 # limitations under the License.
 # ==============================================================================
 import numpy as np
+import operator
 import pandas
 import pytest
 #import mindspore.dataset as ds
@@ -672,6 +673,7 @@ def test_getattr():
     TESTUTIL.compare(test_get_docid, create_df)
     TESTUTIL.compare(test_get_column_not_exist, create_df)
 
+
 def test_filter_with_series():
     def result(df):
         return df
@@ -682,6 +684,86 @@ def test_filter_with_series():
         return df[s]
 
     TESTUTIL.compare(result, df_filter)
+
+
+def test_series_ops():
+    def create_input_series(module):
+        s = module.Series([1, 2, 3, 5])
+        return s
+
+    def test_series_eq(s):
+        return s == 5
+
+    def test_series_ne(s):
+        return s != 4
+
+    def test_series_gt(s):
+        return s > 1
+
+    def test_series_ge(s):
+        return s >= 1
+
+    def test_series_lt(s):
+        return s < 9
+
+    def test_series_le(s):
+        return s <= 5
+
+    def test_series_apply(s):
+        return s.apply(operator.sub, args=(3,))
+
+    def test_series_filter(s):
+        return s[[True, False, False, True]]
+
+    def test_series_index(s):
+        return s[1]
+
+    def test_series_filter_with_series(module):
+        s1 = module.Series([1, 2, 3, 5])
+        s2 = module.Series([True, False, False, True])
+        return s1[s2]
+
+    def result(df):
+        return df
+
+    TESTUTIL.compare(test_series_eq, create_input_series)
+    TESTUTIL.compare(test_series_ne, create_input_series)
+    TESTUTIL.compare(test_series_gt, create_input_series)
+    TESTUTIL.compare(test_series_ge, create_input_series)
+    TESTUTIL.compare(test_series_lt, create_input_series)
+    TESTUTIL.compare(test_series_le, create_input_series)
+    TESTUTIL.compare(test_series_apply, create_input_series)
+    TESTUTIL.compare(test_series_filter, create_input_series)
+    TESTUTIL.compare(test_series_index, create_input_series)
+    TESTUTIL.compare(result, test_series_filter_with_series)
+
+
+def test_selection_projection():
+    def create_input_dataframe(module):
+        df = module.DataFrame({'id': [1, 4, 5, 9], 'docid': [100, 101, 112, 123]})
+        return df
+
+    def test_project_select_1(df):
+        # Return a Series
+        return df.docid[df.id > 1]
+
+    def test_select_project_1(df):
+        # Return a Series
+        return df[df.id > 1 and df.docid < 120].docid
+
+    def test_project_select_2(df):
+        # Return a DataFrame
+        return df[['docid']][df['id'] <= 6]
+
+    def test_select_project_2(df):
+        # Return a DataFrame
+        return df[df.docid >= 110 or df.id != 4][['id']]
+
+    TESTUTIL.compare(test_project_select_1, create_input_dataframe)
+    # TESTUTIL.compare(test_select_project_1, create_input_dataframe)
+    TESTUTIL.compare(test_project_select_2, create_input_dataframe)
+    # TESTUTIL.compare(test_select_project_2, create_input_dataframe)
+
 
 def test_transpose():
     def create_df_square_large(module):
@@ -842,6 +924,10 @@ if __name__ == "__main__":
     test_duplicated()
     test_applymap()
     test_getitem()
+    test_getattr()
+    test_filter_with_series()
+    test_series_ops()
+    test_selection_projection()
     test_transpose()
     test_astype()
     test_setitem()

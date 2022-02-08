@@ -55,9 +55,13 @@ class Partition(object):
             new_num_rows = len(self.data)
             new_num_cols = len(column_indices)
         elif column_indices is None or isinstance(column_indices, slice):
-            new_data = self.data.iloc[row_indices, :]
+            if isinstance(self.data, pandas.Series):
+                new_data = self.data.iloc[row_indices]
+                new_num_cols = 0
+            else:
+                new_data = self.data.iloc[row_indices, :]
+                new_num_cols = len(self.data.columns)
             new_num_rows = len(row_indices)
-            new_num_cols = len(self.data.columns)
         else:
             new_data = self.data.iloc[row_indices, column_indices]
             new_num_rows = len(row_indices)

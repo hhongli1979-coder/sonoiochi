@@ -16,7 +16,7 @@ import numpy as np
 import pandas
 from pandas.core.common import is_bool_indexer
 from pandas.core.indexing import check_bool_indexer
-from pandas._libs.lib import no_default, is_list_like
+from pandas._libs.lib import no_default, is_list_like, is_scalar
 
 import mindspore.pandas as mpd
 from mindspore.pandas.util import *
@@ -244,7 +244,7 @@ class QueryCompiler:
         columns = input_dataframe.backend_frame.columns
         if isinstance(key, mpd.Series):
             key = key.values
-        if is_bool_indexer(key):
+        if is_bool_indexer(key) or is_boolean_array(key):
             if isinstance(key, pandas.Series) and not key.index.equals(index):
                 warning.warn(
                 "Boolean Series key will be reindexed to match DataFrame index.",
@@ -378,6 +378,8 @@ class QueryCompiler:
 
         if isinstance(result, tuple):
             return (mpd.DataFrame(df) for df in result)
+        elif is_scalar(result):
+            return result
 
         return mpd.DataFrame(result)
 
@@ -500,7 +502,13 @@ class QueryCompiler:
         validated_func = cls._validate_and_get_func(func)
         wrapped_func = ff.apply(validated_func, **kwargs)
         result = df.backend_frame.apply_on_axis(wrapped_func, axis=axis)
-        return mpd.DataFrame(result)
+        if isinstance(df, mpd.DataFrame):
+            return mpd.DataFrame(result)
+        elif isinstance(df, mpd.Series):
+            # TODO: fix the double calls to mpd.Series
+            return mpd.Series(mpd.Series(result).values)
+        else:
+            raise RuntimeError(f"The input type {type(df)} has not supported.")
 
     @classmethod
     def _validate_and_get_func(cls, func):
