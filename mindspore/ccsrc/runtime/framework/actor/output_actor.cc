@@ -73,6 +73,10 @@ void OutputActor::RunOpData(OpData<DeviceTensor> *const input_data, OpContext<De
   MS_EXCEPTION_IF_NULL(context);
   MS_LOG(WARNING) << "hello boy *********************************** output actor receive op data:" << input_data->data_
                   << " index:" << input_data->index_ << " ptr:" << input_data->data_->GetPtr();
+  if (input_data->index_ == 2 || input_data->index_ == 3) {
+    MS_LOG(WARNING) << "hello boy ****************************** print shape index:" << input_data->index_ << ":"
+                    << *((int64_t *)input_data->data_->GetPtr());
+  }
   // Collect the output result in the last loop which is represented by "loop_count_ - current_count_ == 1".
   if (loop_count_ - current_count_ != 1) {
     return;
