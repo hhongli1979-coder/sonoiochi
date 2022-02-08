@@ -39,6 +39,30 @@ int ComputePadList(PoolingParameter *param, int input_h, int input_w, int output
   return NNACL_OK;
 }
 
+int PoolingCheckInputFormat(const TensorC *input) {
+  if (input->format_ != Format_NHWC && input->format_ != Format_NCHW) {
+    return NNACL_FORMAT_ERROR;
+  }
+  return NNACL_OK;
+}
+
+void SetPoolingOutputShape(int *output_shape, const int *output_h, const int *output_w, const int *output_format) {
+  switch (*output_format) {
+    case Format_NCHW:
+    case Format_KCHW:
+      output_shape[kNCHW_H] = *output_h > 0 ? *output_h : 1;
+      output_shape[kNCHW_W] = *output_w > 0 ? *output_w : 1;
+      return;
+    case Format_NHWC:
+    case Format_KHWC:
+      output_shape[kNHWC_H] = *output_h > 0 ? *output_h : 1;
+      output_shape[kNHWC_W] = *output_w > 0 ? *output_w : 1;
+      return;
+    default:
+      return;
+  }
+}
+
 int PoolingInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **outputs, size_t outputs_size,
                       OpParameter *parameter) {
   int check_ret = CheckAugmentWithMinSize(inputs, inputs_size, outputs, outputs_size, parameter, 1, 1);
@@ -47,7 +71,10 @@ int PoolingInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC 
   }
 
   const TensorC *input = inputs[0];
-  MS_CHECK_TRUE_RET(input->format_ == Format_NHWC, NNACL_FORMAT_ERROR);
+  check_ret = PoolingCheckInputFormat(input);
+  if (check_ret != NNACL_OK) {
+    return check_ret;
+  }
   for (size_t i = 0; i < outputs_size; i++) {
     TensorC *output = outputs[i];
     SetDataTypeFormat(output, input);
@@ -59,8 +86,8 @@ int PoolingInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC 
   if (input->shape_size_ < 3 || input->shape_size_ > MAX_SHAPE_SIZE) {
     return NNACL_INPUT_TENSOR_ERROR;
   }
-  int input_h = input->shape_[1];
-  int input_w = input->shape_[2];
+  int input_h = GetHeight(input);
+  int input_w = GetWidth(input);
 
   int window_h = param->window_h_;
   int window_w = param->window_w_;
@@ -91,14 +118,14 @@ int PoolingInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC 
       return NNACL_ERR;
     }
   }
-  int input_shape[MAX_SHAPE_SIZE];
+  int output_shape[MAX_SHAPE_SIZE];
   size_t input_shape_size = 0;
-  ShapeSet(input_shape, &input_shape_size, input->shape_, input->shape_size_);
-  input_shape[1] = output_h > 0 ? output_h : 1;
-  input_shape[2] = output_w > 0 ? output_w : 1;
+  ShapeSet(output_shape, &input_shape_size, input->shape_, input->shape_size_);
+  SetPoolingOutputShape(output_shape, &output_h, &output_w, &(input->format_));
+
   for (size_t i = 0; i < outputs_size; i++) {
     TensorC *output = outputs[i];
-    SetShapeArray(output, input_shape, input_shape_size);
+    SetShapeArray(output, output_shape, input_shape_size);
   }
   return NNACL_OK;
 }

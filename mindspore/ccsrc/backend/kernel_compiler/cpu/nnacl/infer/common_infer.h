@@ -31,6 +31,11 @@ extern "C" {
 #define kNCHW_H 2
 #define kNCHW_W 3
 
+#define kNHWC_N 0
+#define kNHWC_H 1
+#define kNHWC_W 2
+#define kNHWC_C 3
+
 typedef enum FormatC {
   Format_NCHW = 0,
   Format_NHWC = 1,

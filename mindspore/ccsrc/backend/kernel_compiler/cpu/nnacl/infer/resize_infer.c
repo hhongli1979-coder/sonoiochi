@@ -101,7 +101,7 @@ int ResizeInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC *
   }
 
   const TensorC *input = inputs[0];
-  if (input->format_ != Format_NHWC) {
+  if (input->format_ != Format_NHWC && input->format_ != Format_NCHW) {
     return NNACL_FORMAT_ERROR;
   }
   TensorC *output = outputs[0];
