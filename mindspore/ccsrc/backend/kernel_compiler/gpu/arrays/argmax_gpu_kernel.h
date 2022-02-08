@@ -21,7 +21,7 @@
 #include <string>
 #include "backend/kernel_compiler/gpu/gpu_kernel.h"
 #include "backend/kernel_compiler/gpu/gpu_kernel_factory.h"
-#include "backend/kernel_compiler/gpu/cuda_impl/argmax_impl.cuh"
+#include "backend/kernel_compiler/gpu/cuda_impl/cuda_ops/argmax_impl.cuh"
 namespace mindspore {
 namespace kernel {
 template <typename T, typename S>
