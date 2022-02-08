@@ -116,6 +116,8 @@ class TensorRTSubGraph : public kernel::Kernel {
 
   bool ValidInputResizeDims(const nvinfer1::Dims &construct_dims, const std::vector<int64_t> &resize_input_shape);
 
+  void PrintOutputData(const mindspore::MSTensor &ms_tensor);
+
   std::vector<TensorRTOp *> all_ops_{};
   // subgraph input nodes.
   std::vector<TensorRTOp *> in_ops_{};
