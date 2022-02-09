@@ -75,7 +75,7 @@ void OutputActor::RunOpData(OpData<DeviceTensor> *const input_data, OpContext<De
                   << " index:" << input_data->index_ << " ptr:" << input_data->data_->GetPtr();
   if (input_data->index_ == 2 || input_data->index_ == 3) {
     MS_LOG(WARNING) << "hello boy ****************************** print shape index:" << input_data->index_ << ":"
-                    << *((int64_t *)input_data->data_->GetPtr());
+                    << (reinterpret_cast<int64_t *>(input_data->data_->GetMutablePtr()))[0];
   }
   // Collect the output result in the last loop which is represented by "loop_count_ - current_count_ == 1".
   if (loop_count_ - current_count_ != 1) {

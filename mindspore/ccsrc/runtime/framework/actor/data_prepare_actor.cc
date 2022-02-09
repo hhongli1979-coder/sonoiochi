@@ -181,7 +181,7 @@ void PrepareDataForValue(const ValuePtr &value, const KernelWithIndex &node_with
   }
   MS_LOG(WARNING) << "hello boy ********************** after alloc value:"
                   << (reinterpret_cast<int64_t *>(device_tensor->GetMutablePtr()))[0]
-                  << " ptr:" << device_tensor->GetPtr() << " for device tensor:" << device_tensor;
+                  << " ptr:" << device_tensor->GetMutablePtr() << " for device tensor:" << device_tensor;
 
 }
 
