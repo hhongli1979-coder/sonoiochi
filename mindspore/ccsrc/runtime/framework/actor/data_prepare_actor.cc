@@ -130,6 +130,8 @@ void PrepareDataForValue(const ValuePtr &value, const KernelWithIndex &node_with
 
   const auto &device_tensor = AnfAlgo::GetMutableOutputAddr(node, index, false);
   MS_EXCEPTION_IF_NULL(device_tensor);
+  MS_LOG(WARNING) << "Prepare data for value node" << node->DebugString() << " index:" << index
+                  << " device address:" << device_tensor;
   if (device_tensor->GetPtr() != nullptr) {
     return;
   }
