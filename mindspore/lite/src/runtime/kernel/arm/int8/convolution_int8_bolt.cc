@@ -164,12 +164,6 @@ int ConvolutionInt8BoltCPUKernel::Prepare() {
     return RET_ERROR;
   }
 
-  ret = InitInputOffsets();
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "Initialization for optimized int8 conv failed.";
-    return RET_ERROR;
-  }
-
   if (!InferShapeDone()) {
     return RET_OK;
   }
@@ -186,6 +180,12 @@ int ConvolutionInt8BoltCPUKernel::ReSize() {
   ret = ConvolutionBaseCPUKernel::Prepare();
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "ConvolutionBase init failed.";
+    return RET_ERROR;
+  }
+
+  ret = InitInputOffsets();
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Initialization for optimized int8 conv failed.";
     return RET_ERROR;
   }
   return RET_OK;
