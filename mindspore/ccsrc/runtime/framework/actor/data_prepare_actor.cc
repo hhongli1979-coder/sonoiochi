@@ -179,6 +179,10 @@ void PrepareDataForValue(const ValuePtr &value, const KernelWithIndex &node_with
     std::string error_info = "SyncHostToDevice failed, node name: " + node->DebugString();
     SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
   }
+  MS_LOG(WARNING) << "hello boy ********************** after alloc value:"
+                  << (reinterpret_cast<int64_t *>(device_tensor->GetPtr()))[0] << " ptr:" << device_tensor->GetPtr()
+                  << " for device tensor:" << device_tensor;
+
 }
 
 void UpdateRefNodeOutputDeviceAddress(const KernelGraphPtr &graph) {
