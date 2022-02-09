@@ -30,12 +30,20 @@ from ._lr_scheduler_callback import LearningRateScheduler
 from ._landscape import SummaryLandscape
 from ._fl_manager import FederatedLearningManager
 <<<<<<< HEAD
+<<<<<<< HEAD
 from ._history import History
 from ._lambda_callback import LambdaCallback
 
 __all__ = ["Callback", "LossMonitor", "TimeMonitor", "ModelCheckpoint",
            "SummaryCollector", "CheckpointConfig", "RunContext", "LearningRateScheduler", "SummaryLandscape",
            "FederatedLearningManager", "History", "LambdaCallback"]
+=======
+from ._basic_logger import BasicLogger
+
+__all__ = ["Callback", "LossMonitor", "TimeMonitor", "ModelCheckpoint",
+           "SummaryCollector", "CheckpointConfig", "RunContext", "LearningRateScheduler", "SummaryLandscape",
+           "FederatedLearningManager", "BasicLogger"]
+>>>>>>> 5f17c21a82... model_fit
 =======
 from ._basic_logger import BasicLogger
 
