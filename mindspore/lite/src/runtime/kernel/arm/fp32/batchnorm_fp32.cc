@@ -57,18 +57,34 @@ void BatchnormCPUKernel::FreeMeanAndVariance() {
   }
 }
 
-void BatchnormCPUKernel::FillParam() {
+int BatchnormCPUKernel::FillParam() {
   auto input_shapes = in_tensors_.at(0)->shape();
-  auto n_dim = input_shapes.size();
+  auto in_n_dim = input_shapes.size();
+  CHECK_LESS_RETURN(in_n_dim, 1);
+  auto in_channel = input_shapes[in_n_dim - 1];
+
+  auto mean_shapes = in_tensors_.at(SECOND_INPUT)->shape();
+  auto mean_n_dim = mean_shapes.size();
+  CHECK_LESS_RETURN(mean_n_dim, 1);
+  auto mean_channel = mean_shapes[mean_n_dim - 1];
+  CHECK_NOT_EQUAL_RETURN(in_channel, mean_channel);
+
+  auto var_shapes = in_tensors_.at(THIRD_INPUT)->shape();
+  auto var_n_dim = var_shapes.size();
+  CHECK_LESS_RETURN(var_n_dim, 1);
+  auto var_channel = var_shapes[var_n_dim - 1];
+  CHECK_NOT_EQUAL_RETURN(in_channel, var_channel);
+
   auto param = reinterpret_cast<BatchNormParameter *>(op_parameter_);
-  param->channel_ = input_shapes[n_dim - 1];
+  param->channel_ = input_shapes[in_n_dim - 1];
   param->unit_ = 1;
-  for (size_t i = 0; i < n_dim - 1; i++) {
+  for (size_t i = 0; i < in_n_dim - 1; i++) {
     param->unit_ *= input_shapes[i];
   }
   if (default_momentum_ < 0.0f) {
     default_momentum_ = param->momentum_;
   }
+  return RET_OK;
 }
 
 int BatchnormCPUKernel::InitConstTensor() {
