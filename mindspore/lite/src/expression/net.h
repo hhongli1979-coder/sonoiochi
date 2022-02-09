@@ -20,7 +20,10 @@
 #include <stack>
 #include "inner/model_generated.h"
 
+
+
 namespace mindspore {
+class Net;
 namespace lite {
 
 #define REG(_name) Register(_name, #_name)
@@ -55,7 +58,7 @@ class Net : public Node {
   schema::MetaGraph *meta_graph() { return meta_graph_; }
   int Save(const schema::MetaGraphT &graph, const std::string filename);
 
- protected:
+ protected:  
   std::vector<EXPR *> add(const std::vector<EXPR *> &input);
   void Register(Node *node, std::string &&name) {
     if (node != nullptr) {
@@ -65,6 +68,7 @@ class Net : public Node {
   }
 
  private:
+  friend mindspore::Net;
   std::unordered_set<Node *> visited_;
   std::map<EXPR *, std::list<EXPR *>> outmap_;  // outputs per expression
   std::map<EXPR *, std::list<EXPR *>> inmap_;   // inputs per expression

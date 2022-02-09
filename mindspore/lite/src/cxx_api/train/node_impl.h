@@ -27,7 +27,7 @@
 
 namespace mindspore {
 using lite::EXPR;
-
+class Node;
 class NodeSet {
   public:
     std::set<lite::Node *> set_;
@@ -74,8 +74,9 @@ class Node_Impl {
   Node *SoftmaxCrossEntropy();
   Node *Sub();
   Node *Tile(const std::vector<int> &multiples);
-
+  lite::Node *node() {return node_;}
  private:
+  friend Node;
   Node *pnode_;
   lite::Node *node_;
 };

@@ -1,7 +1,7 @@
 BASE_DIR=$(shell git rev-parse --show-toplevel)
 APP:=lenet
 
-SRC:=Lenet.cc main.cc mobilenetv2.cc
+SRC:=main.cc mobilenetv2.cc
 OBJ:=$(SRC:.cc=.o)
 INCLUDES := -I $(BASE_DIR)/mindspore/lite/build/schema
 INCLUDES += -I $(BASE_DIR)/mindspore/lite/build

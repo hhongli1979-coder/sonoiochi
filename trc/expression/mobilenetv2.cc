@@ -1,5 +1,6 @@
 #include "mobilenetv2.h"
 #include <cmath>
+#include "include/api/cfg.h"
 #ifdef _API
 #include "include/api/net.h"
 #else
@@ -28,7 +29,7 @@ std::vector<EXPR *> GlobalAvgPooling::construct(const std::vector<EXPR *> &input
 }
 
 ConvBNReLU::ConvBNReLU(int in_planes, int out_planes, int kernel_size, int stride, int groups) {
-  ConvConfig cfg;
+  mindspore::ConvConfig cfg;
   Node *conv;
   features_ = NN::Sequential();
   int padding = (kernel_size - 1) / 2;
@@ -69,7 +70,7 @@ InvertedResidual::InvertedResidual(int inp, int oup, int stride, int expand_rati
     residual_->Add(conv_relu);
   }
   auto conv_relu = new ConvBNReLU(hidden_dim, hidden_dim, 3, stride, hidden_dim);
-  ConvConfig cfg;
+  mindspore::ConvConfig cfg;
   cfg.in_channel_ = hidden_dim;
   cfg.out_channel_ = oup;
   cfg.kernel_size_ = {1, 1};

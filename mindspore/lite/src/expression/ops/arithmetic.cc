@@ -25,6 +25,7 @@
 #include "src/expression/import.h"
 
 namespace mindspore {
+
 namespace lite {
 
 // Common Arithmetic Functionality

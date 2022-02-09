@@ -30,7 +30,9 @@ namespace mindspore {
 
 class Expr;
 class Node_Impl;
+class Net_Impl;
 class NodeSet;
+class Net;
 
 class Node {
   public:
@@ -38,25 +40,26 @@ class Node {
   Expr *Create(std::string name);
   private:
   friend Node_Impl;
+  friend Net_Impl;
+  friend Net;
   std::shared_ptr<Node_Impl> impl_;
 };
 
-class MS_API Net {
-  public:
-   Net()=default;
+class Net {
+   public:
+   Net();
    Net(std::string name);
    virtual std::vector<Expr *> construct(const std::vector<Expr *> &inputs);
-   virtual std::vector<Expr *> add(const std::vector<Expr *> &inputs);
+   std::vector<Expr *> add(const std::vector<Expr *> &inputs);
    std::vector<Expr *> operator()(const std::vector<Expr *> &inputs);
    void Register(Net *net, std::string &&name);
    void Register(Node *node, std::string &&name);
    NodeSet trainable_params();
    int MakeMs(std::string file_name);
    Net *TrainNet(Node *optimizer, Node *loss_fn, std::vector<Expr *> inputs);
-   virtual void Add(Node *node);
-   virtual void Add(Net *net);
+   void Add(Node *node);
+   void Add(Net *net);
   private:
-  class Net_Impl;
   std::shared_ptr<Net_Impl> impl_;
 };
 
