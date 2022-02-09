@@ -69,11 +69,6 @@ bool IsHostQueueDSActor(const AnfNodePtr &node, const KernelGraphPtr &graph,
     return false;
   }
 
-  if (strategy == GraphExecutionStrategy::kStep) {
-    MS_EXCEPTION_IF_NULL(graph);
-    return graph->execution_order().size() > 1;
-  }
-
   if (graph == nullptr) {
     return true;
   }

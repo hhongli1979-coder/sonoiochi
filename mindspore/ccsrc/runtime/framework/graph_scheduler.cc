@@ -60,10 +60,7 @@ bool IsNeedInsertCopyActor(const DeviceContext *from_device_context, const Devic
   }
 }
 
-inline bool IsSingleOpActorSet(const ActorSet *actor_set) {
-  MS_EXCEPTION_IF_NULL(actor_set);
-  return actor_set->kernel_actors_.size() == 1;
-}
+inline bool IsSingleOpActorSet(const ActorSet *actor_set) { return false; }
 
 // Convert the actors vector by the actor set.
 std::vector<AbstractActorPtr> CollectActors(const ActorSet *actor_set) {
@@ -384,13 +381,6 @@ void GraphScheduler::Run(ActorSet *const actor_set, const std::vector<DeviceCont
   std::vector<Promise<int>> result(1);
   op_context.sequential_num_ = RandInt::Instance().Get();
   op_context.results_ = &result;
-
-  if ((strategy == GraphExecutionStrategy::kStep) && IsSingleOpActorSet(actor_set)) {
-    actor_set->data_prepare_actor_->PrepareData(input_tensors, &op_context, GraphExecutionStrategy::kStep);
-    MS_EXCEPTION_IF_NULL(actor_set->kernel_actors_[0]);
-    actor_set->kernel_actors_[0]->RunOpControlWithInputTensor(nullptr, &op_context, &input_tensors_with_value_node);
-    return;
-  }
 
   // Trigger data prepare actor running.
   MS_EXCEPTION_IF_NULL(ActorMgr::GetActorMgrRef());
@@ -752,13 +742,7 @@ std::vector<KernelActorPtr> GraphScheduler::BuildKernelActor(const GraphCompiler
     }
 
     auto execution_order = graph->execution_order();
-    // Single op graph in step mode, kernel actor executes synchronously.
-    bool is_single_op_graph = execution_order.size() == 1;
-    GraphExecutionStrategy strategy = graph_compiler_info.strategy_;
-    if (strategy == GraphExecutionStrategy::kStep) {
-      strategy = (is_single_op_graph ? strategy : GraphExecutionStrategy::kPipeline);
-    }
-
+    GraphExecutionStrategy strategy = GraphExecutionStrategy::kPipeline;
     for (auto &kernel : execution_order) {
       MS_EXCEPTION_IF_NULL(kernel);
       if (IsKernelActor(kernel, graph_compiler_info.strategy_) && (!IsSkippedKernelActor(kernel))) {
