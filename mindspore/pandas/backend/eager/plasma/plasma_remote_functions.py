@@ -34,7 +34,10 @@ def _remote_groupby_apply_func(client, data_id, func_id, keys_data_id, *args, **
 def _remote_mask(client, data_id, row_indices, column_indices):
     values = client.get([data_id])
     data = pickle.loads(values[0])
-    output = data.iloc[row_indices, column_indices]
+    if isinstance(data, pandas.Series):
+        output = data.iloc[row_indices]
+    else:
+        output = data.iloc[row_indices, column_indices]
     if isinstance(output, pandas.Series):
         meta_data = partition.RemoteMetaData(len(output.index), 1, type(output))
     else:

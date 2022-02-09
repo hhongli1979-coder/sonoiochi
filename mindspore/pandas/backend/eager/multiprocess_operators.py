@@ -5,7 +5,7 @@ import pandas
 
 from .ds_partition import DSPartition as Partition
 from .multithread_operators import to_csv
-from .partition_operators import to_numpy, to_pandas
+from .partition_operators import to_numpy
 
 import mindspore.pandas as mpd
 if mpd.config.concurrency == "multiprocess":
@@ -354,3 +354,15 @@ def squeeze(partitions, axis):
                 output_partitions[output_part.coord] = output_part
 
     return output_partitions
+
+
+def to_pandas(partitions):
+    if partitions[0,0].container_type is pandas.Series and partitions.shape[1] == 1:
+        output_df = pandas.concat([row_part[0].get() for row_part in partitions])
+    elif partitions[0,0].container_type is pandas.Series and partitions.shape[0] == 1:
+        output_df = pandas.concat([col_part.get() for col_part in partitions[0]])
+    else:
+        row_dfs = [pandas.concat([part.get() for part in row_parts], axis=1) for row_parts in partitions]
+        output_df = pandas.concat(row_dfs)
+    return output_df
+

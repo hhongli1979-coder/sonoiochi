@@ -245,7 +245,7 @@ def to_csv_row(a, i, row_parts, path_or_buf, **kwargs):
       compression = lzma
 
     # create row_part
-    row_parts_to_concat = [x.data for x in row_parts if x is not None]
+    row_parts_to_concat = [x.get() for x in row_parts if x is not None]
     if len(row_parts_to_concat) == 0:
         # no partition to concat (all are None), csv is just empty string. If path_or_buf is True, there is no point in writing empty string to file.
         return ""

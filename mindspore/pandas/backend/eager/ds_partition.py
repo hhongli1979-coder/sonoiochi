@@ -14,7 +14,7 @@ elif mpd.config.concurrency == "ray":
 
 class DSPartition(object):
     def __init__(self, data_id, meta_data_id, coord=None, num_rows=None, num_cols=None,
-                 container_type=pandas.DataFrame):
+                 container_type=None):
         #object store ids
         self.data_id = data_id
         self.meta_data_id = meta_data_id
@@ -66,6 +66,8 @@ class DSPartition(object):
 
     @property
     def columns(self):
+        if self.container_type is pandas.Series:
+            return None
         return self.get().columns
 
 

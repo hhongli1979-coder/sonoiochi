@@ -27,7 +27,10 @@ def _remote_groupby_apply_func(data, func, keys_data, *args, **kwargs):
 
 @ray.remote(num_returns=2)
 def _remote_mask(data, row_indices, column_indices):
-    output = data.iloc[row_indices, column_indices]
+    if isinstance(data, pandas.Series):
+        output = data.iloc[row_indices]
+    else:
+        output = data.iloc[row_indices, column_indices]
     if isinstance(output, pandas.Series):
         meta_data = partition.RemoteMetaData(len(output.index), 1, type(output))
     else:
