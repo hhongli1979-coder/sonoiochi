@@ -130,9 +130,11 @@ void PrepareDataForValue(const ValuePtr &value, const KernelWithIndex &node_with
 
   const auto &device_tensor = AnfAlgo::GetMutableOutputAddr(node, index, false);
   MS_EXCEPTION_IF_NULL(device_tensor);
-  MS_LOG(WARNING) << "Prepare data for value node" << node->DebugString() << " index:" << index
-                  << " device address:" << device_tensor;
+  MS_LOG(WARNING) << "hello boy ********************************** Prepare data for value node:" << node->DebugString()
+                  << " index:" << index << " device address:" << device_tensor;
   if (device_tensor->GetPtr() != nullptr) {
+    MS_LOG(WARNING) << "hello boy ********************************** ptr:" << device_tensor->GetPtr()
+                    << " not empty in device tensor:" << device_tensor;
     return;
   }
 
@@ -140,6 +142,8 @@ void PrepareDataForValue(const ValuePtr &value, const KernelWithIndex &node_with
     SET_OPCONTEXT_MEMORY_ALLOC_FAIL_BY_STRATEGY(GraphExecutionStrategy::kPipeline, *context, *device_context,
                                                 node->fullname_with_scope(), device_tensor->GetSize());
   }
+  MS_LOG(WARNING) << "hello boy ********************************** alloc ptr:" << device_tensor->GetPtr()
+                  << " for device tensor:" << device_tensor;
 
   TypeId type = kNumberTypeBegin;
   auto host_addr = std::make_unique<char[]>(device_tensor->GetSize());
@@ -150,6 +154,8 @@ void PrepareDataForValue(const ValuePtr &value, const KernelWithIndex &node_with
   } else if (value->isa<Int64Imm>()) {
     type = kNumberTypeInt64;
     (reinterpret_cast<int64_t *>(host_addr.get()))[0] = GetValue<int64_t>(value);
+    MS_LOG(WARNING) << "hello boy ********************** value:" << (reinterpret_cast<int64_t *>(host_addr.get()))[0]
+                    << " for device tensor:" << device_tensor;
   } else if (value->isa<Int32Imm>()) {
     type = kNumberTypeInt32;
     (reinterpret_cast<int32_t *>(host_addr.get()))[0] = GetValue<int32_t>(value);
