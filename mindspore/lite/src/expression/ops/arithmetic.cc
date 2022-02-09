@@ -47,14 +47,18 @@ std::vector<EXPR *> ArithmeticM::binop_grad_common(EXPR *x, EXPR *y, EXPR *dx, E
   auto rx = (BroadcastGradientArgs(shape_of_x, shape_of_y))();
   if (rx[0].size()) {
     auto reduce_sum = NN::ReduceSum(false, rx[0]);
+    PushOp(reduce_sum);
     reduce_dx = (*reduce_sum)({reduce_dx}).front();
     auto reshape = NN::Reshape(shape_of_x);
+    PushOp(reshape);
     reduce_dx = (*reshape)({reduce_dx}).front();
   }
   if (rx[1].size()) {
     auto reduce_sum = NN::ReduceSum(false, rx[1]);
+    PushOp(reduce_sum);
     reduce_dy = (*reduce_sum)({reduce_dy}).front();
     auto reshape = NN::Reshape(shape_of_y);
+    PushOp(reshape);
     reduce_dy = (*reshape)({reduce_dy}).front();
   }
   std::vector<EXPR *> out = {reduce_dx, reduce_dy};

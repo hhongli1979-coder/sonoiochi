@@ -30,6 +30,11 @@ class SoftmaxCrossEntropyM : public Node {
   std::vector<EXPR *> Grad(EXPR *expr) override;
   int UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) override;
 };
+
+namespace NN {
+  Node *SoftmaxCrossEntropy();
+}  // namespace NN
+
 }  // namespace lite
 }  // namespace mindspore
 #endif

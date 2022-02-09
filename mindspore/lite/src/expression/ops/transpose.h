@@ -39,6 +39,10 @@ class TransposeM : public Node {
  std::vector<int> Invert(const std::vector<int> &vec);
 };
 
-}
-}
-#endif 
+namespace NN {
+  Node *Transpose(const std::vector<int> &permute);
+}  // namespace NN
+
+}  // namespace lite
+}  // namespace mindspore
+#endif  // MINDSPORE_LITE_SRC_EXPRESSION_TRANSPOSE_H_

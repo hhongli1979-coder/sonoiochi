@@ -74,7 +74,12 @@ int TransposeM::UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) {
 
 static ImportReg reg(schema::PrimitiveType_Transpose, ReturnNode<TransposeM>);
 
-namespace NN {}
+namespace NN {
+  Node *Transpose(const std::vector<int> &permute) {
+  auto node = new TransposeM(permute);
+  return node;
+}
+}
 
 }  // namespace lite
 }  // namespace mindspore
