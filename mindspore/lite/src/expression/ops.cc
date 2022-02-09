@@ -54,14 +54,6 @@ Net *Sequential() {
   return s;
 }
 
-Node *Softmax() {
-  auto node = new Node(Node::UniqueName("SoftMax"));
-  node->set_primitive(schema::PrimitiveType_Softmax);
-  return node;
-}
-
-
-
 };  // namespace NN
 
 }  // namespace lite
