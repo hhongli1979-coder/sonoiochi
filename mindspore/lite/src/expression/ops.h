@@ -52,10 +52,10 @@ Net *Sequential();
 Node *Adam(std::set<Node *> &&learn, const AdamConfig &cfg);
 
 
-Node *Softmax();
+Node *Softmax(int axis = -1);
 Node *BatchNorm2D(int outp, float momentum = 0.1, float epsilon = 1e-5f);
 Node *Sigmoid();
-Node *DropOut(float ration=0.5);
+Node *DropOut(float ration = 0.5);
 Node *ReLU6();
 Node *Reshape(const std::vector<int> &shape);
 Node *ReduceMean(bool keep_dims, const std::vector<int> &dims);
