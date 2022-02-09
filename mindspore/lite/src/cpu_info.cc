@@ -30,24 +30,36 @@
 #include <sys/sysctl.h>
 #include <sys/types.h>
 #include "TargetConditionals.h"
+// define missing cpu model for old sdk
 #ifndef CPUFAMILY_ARM_HURRICANE
 #define CPUFAMILY_ARM_HURRICANE 0x67ceee93
 #endif
+// A11
 #ifndef CPUFAMILY_ARM_MONSOON_MISTRAL
 #define CPUFAMILY_ARM_MONSOON_MISTRAL 0xe81e7ef6
 #endif
+// A12
 #ifndef CPUFAMILY_ARM_VORTEX_TEMPEST
 #define CPUFAMILY_ARM_VORTEX_TEMPEST 0x07d34b9f
 #endif
+// A13
 #ifndef CPUFAMILY_ARM_LIGHTNING_THUNDER
 #define CPUFAMILY_ARM_LIGHTNING_THUNDER 0x462504d2
 #endif
+// A14
 #ifndef CPUFAMILY_ARM_FIRESTORM_ICESTORM
 #define CPUFAMILY_ARM_FIRESTORM_ICESTORM 0x1b588bb3
+#endif
+// A15
+#ifndef CPUFAMILY_ARM_AVALANCHE_BLIZZARD
+#define CPUFAMILY_ARM_AVALANCHE_BLIZZARD 0xda33d83d
 #endif
 #endif
 namespace mindspore::lite {
 #ifdef __ANDROID__
+#define BASE_16 16
+#define CPU_PART_MIN_LEN 3
+#define CPU_PART_MAX_LEN 5
 uint32_t CpuInfo::MidrSetPart(uint32_t part) {
   return ((part << ARM_CPU_PART_OFFSET) & ARM_CPU_PART_MASK) | (midr_ & ~ARM_CPU_PART_MASK);
 }
@@ -76,7 +88,7 @@ uint32_t CpuInfo::StringToDigit(const std::string &str) {
     } else {
       return 0;
     }
-    str_digit = (str_digit << 4) + digit;
+    str_digit = str_digit * BASE_16 + digit;
   }
   return str_digit;
 }
@@ -84,7 +96,7 @@ uint32_t CpuInfo::StringToDigit(const std::string &str) {
 uint32_t CpuInfo::ParseArmCpuPart(const std::string &cpu_part) {
   // cpu_part string length is in [3, 5]
   auto cpu_part_length = cpu_part.length();
-  if (cpu_part_length < 3 || cpu_part_length > 5) {
+  if (cpu_part_length < CPU_PART_MIN_LEN || cpu_part_length > CPU_PART_MAX_LEN) {
     return 0;
   }
   return StringToDigit(cpu_part);
@@ -133,7 +145,8 @@ bool CpuInfo::ArmIsSupportFp16() {
   size_t len = sizeof(value);
   sysctlbyname("hw.cpufamily", &value, &len, NULL, 0);
   if (value == CPUFAMILY_ARM_MONSOON_MISTRAL || value == CPUFAMILY_ARM_VORTEX_TEMPEST ||
-      value == CPUFAMILY_ARM_LIGHTNING_THUNDER || value == CPUFAMILY_ARM_FIRESTORM_ICESTORM) {
+      value == CPUFAMILY_ARM_LIGHTNING_THUNDER || value == CPUFAMILY_ARM_FIRESTORM_ICESTORM ||
+      CPUFAMILY_ARM_AVALANCHE_BLIZZARD) {
     return true;
   }
   return false;
