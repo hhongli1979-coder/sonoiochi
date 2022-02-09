@@ -21,6 +21,11 @@ from mindspore import context
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_single
 def test_hccl_allreduce():
+    """ test hccl allreduce with mpirun """
     context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
+    log_level = os.environ['GLOG_v']
+    os.environ['GLOG_v'] = str(0)
+    os.system("npu-smi info")
     return_code = os.system("mpirun --allow-run-as-root -n 8 pytest -s test_allreduce.py")
+    os.environ['GLOG_v'] = log_level
     assert return_code == 0
