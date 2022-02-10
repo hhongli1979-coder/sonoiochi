@@ -25,10 +25,10 @@
 namespace mindspore {
 namespace kernel {
 template <typename T>
-class DynamicShapeCpuKernelMod : public NativeCpuKernelMod {
+class ShapeCpuKernelMod : public NativeCpuKernelMod {
  public:
-  DynamicShapeCpuKernelMod() = default;
-  ~DynamicShapeCpuKernelMod() override = default;
+  ShapeCpuKernelMod() = default;
+  ~ShapeCpuKernelMod() override = default;
 
   void InitKernel(const CNodePtr &kernel_node) override;
 
@@ -36,16 +36,27 @@ class DynamicShapeCpuKernelMod : public NativeCpuKernelMod {
               const std::vector<AddressPtr> &outputs) override;
 };
 
-MS_REG_CPU_KERNEL_T(DynamicShape, KernelAttr(), DynamicShapeCpuKernelMod, float);
-MS_REG_CPU_KERNEL_T(DynamicShape, KernelAttr(), DynamicShapeCpuKernelMod, int8_t)
-MS_REG_CPU_KERNEL_T(DynamicShape, KernelAttr(), DynamicShapeCpuKernelMod, int16_t)
-MS_REG_CPU_KERNEL_T(DynamicShape, KernelAttr(), DynamicShapeCpuKernelMod, int32_t)
-MS_REG_CPU_KERNEL_T(DynamicShape, KernelAttr(), DynamicShapeCpuKernelMod, int64_t)
-MS_REG_CPU_KERNEL_T(DynamicShape, KernelAttr(), DynamicShapeCpuKernelMod, uint8_t)
-MS_REG_CPU_KERNEL_T(DynamicShape, KernelAttr(), DynamicShapeCpuKernelMod, uint16_t)
-MS_REG_CPU_KERNEL_T(DynamicShape, KernelAttr(), DynamicShapeCpuKernelMod, uint32_t)
-MS_REG_CPU_KERNEL_T(DynamicShape, KernelAttr(), DynamicShapeCpuKernelMod, uint64_t)
-MS_REG_CPU_KERNEL_T(DynamicShape, KernelAttr(), DynamicShapeCpuKernelMod, bool)
+MS_REG_CPU_KERNEL_T(DynamicShape, KernelAttr(), ShapeCpuKernelMod, float)
+MS_REG_CPU_KERNEL_T(DynamicShape, KernelAttr(), ShapeCpuKernelMod, int8_t)
+MS_REG_CPU_KERNEL_T(DynamicShape, KernelAttr(), ShapeCpuKernelMod, int16_t)
+MS_REG_CPU_KERNEL_T(DynamicShape, KernelAttr(), ShapeCpuKernelMod, int32_t)
+MS_REG_CPU_KERNEL_T(DynamicShape, KernelAttr(), ShapeCpuKernelMod, int64_t)
+MS_REG_CPU_KERNEL_T(DynamicShape, KernelAttr(), ShapeCpuKernelMod, uint8_t)
+MS_REG_CPU_KERNEL_T(DynamicShape, KernelAttr(), ShapeCpuKernelMod, uint16_t)
+MS_REG_CPU_KERNEL_T(DynamicShape, KernelAttr(), ShapeCpuKernelMod, uint32_t)
+MS_REG_CPU_KERNEL_T(DynamicShape, KernelAttr(), ShapeCpuKernelMod, uint64_t)
+MS_REG_CPU_KERNEL_T(DynamicShape, KernelAttr(), ShapeCpuKernelMod, bool)
+
+MS_REG_CPU_KERNEL_T(Shape, KernelAttr(), ShapeCpuKernelMod, float)
+MS_REG_CPU_KERNEL_T(Shape, KernelAttr(), ShapeCpuKernelMod, int8_t)
+MS_REG_CPU_KERNEL_T(Shape, KernelAttr(), ShapeCpuKernelMod, int16_t)
+MS_REG_CPU_KERNEL_T(Shape, KernelAttr(), ShapeCpuKernelMod, int32_t)
+MS_REG_CPU_KERNEL_T(Shape, KernelAttr(), ShapeCpuKernelMod, int64_t)
+MS_REG_CPU_KERNEL_T(Shape, KernelAttr(), ShapeCpuKernelMod, uint8_t)
+MS_REG_CPU_KERNEL_T(Shape, KernelAttr(), ShapeCpuKernelMod, uint16_t)
+MS_REG_CPU_KERNEL_T(Shape, KernelAttr(), ShapeCpuKernelMod, uint32_t)
+MS_REG_CPU_KERNEL_T(Shape, KernelAttr(), ShapeCpuKernelMod, uint64_t)
+MS_REG_CPU_KERNEL_T(Shape, KernelAttr(), ShapeCpuKernelMod, bool)
 }  // namespace kernel
 }  // namespace mindspore
 

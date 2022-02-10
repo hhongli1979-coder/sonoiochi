@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -16,7 +16,6 @@
 
 #include "ops/shape.h"
 #include <string>
-#include <algorithm>
 #include <memory>
 #include <set>
 #include <vector>
@@ -32,33 +31,29 @@ AbstractBasePtr ShapeInfer(const abstract::AnalysisEnginePtr &, const PrimitiveP
   MS_EXCEPTION_IF_NULL(primitive);
   auto op_name = primitive->name();
   (void)CheckAndConvertUtils::CheckInteger("shape infer", int64_t(input_args.size()), kEqual, 1, op_name);
-  MS_EXCEPTION_IF_NULL(input_args[0]);
-  auto shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape());
-  auto in_shape = shape_map[kShape];
-  // infer type
   std::set<TypePtr> valid_params_types = {kTensorType};
+  MS_EXCEPTION_IF_NULL(input_args[0]);
   (void)CheckAndConvertUtils::CheckSubClass("shape type", input_args[0]->BuildType(), valid_params_types, op_name);
-  AbstractBasePtrList abs_list;
-  (void)std::transform(in_shape.begin(), in_shape.end(), std::back_inserter(abs_list),
-                       [](int64_t item) -> std::shared_ptr<abstract::AbstractScalar> {
-                         return std::make_shared<abstract::AbstractScalar>(item);
-                       });
-  auto abs = std::make_shared<abstract::AbstractTuple>(abs_list);
-  return abs;
-}
+  auto input = input_args[0]->cast<abstract::AbstractTensorPtr>();
+  MS_EXCEPTION_IF_NULL(input);
+  MS_EXCEPTION_IF_NULL(input->shape());
+  auto shape = input->shape()->shape();
+  bool has_dyn_shape =
+    std::any_of(shape.begin(), shape.end(), [](int64_t dim) { return dim == abstract::Shape::SHP_ANY; });
+  ShapeVector tensor_shp({static_cast<int64_t>(shape.size())});
+  if (has_dyn_shape) {
+    auto elem = std::make_shared<abstract::AbstractScalar>(std::make_shared<AnyValue>(), std::make_shared<Int>(64));
+    auto min_value = MakeValue(input->shape()->min_shape());
+    auto max_value = MakeValue(input->shape()->max_shape());
+    auto tensor_abs = std::make_shared<abstract::AbstractTensor>(elem, std::make_shared<abstract::Shape>(tensor_shp));
+    tensor_abs->set_value_range(min_value, max_value);
+    return tensor_abs;
+  }
+  auto shp_buf_size = sizeof(int64_t) * shape.size();
+  auto tensor = std::make_shared<tensor::Tensor>(kNumberTypeInt64, tensor_shp, shape.data(), shp_buf_size);
 
-ValuePtr ShapeInferValue(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
-  MS_EXCEPTION_IF_NULL(primitive);
-  auto op_name = primitive->name();
-  (void)CheckAndConvertUtils::CheckInteger("shape infer", int64_t(input_args.size()), kEqual, 1, op_name);
-  MS_EXCEPTION_IF_NULL(input_args[0]);
-  std::set<TypePtr> valid_params_types = {kTensorType};
-  (void)CheckAndConvertUtils::CheckSubClass("shape type", input_args[0]->BuildType(), valid_params_types, op_name);
-  auto shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape());
-  auto inshape = shape_map[kShape];
-  auto value = MakeValue(inshape);
-  return value;
+  return tensor->ToAbstract();
 }
-REGISTER_PRIMITIVE_EVAL_IMPL(Shape, prim::kPrimShape, ShapeInfer, ShapeInferValue, false);
+REGISTER_PRIMITIVE_EVAL_IMPL(Shape, prim::kPrimShape, ShapeInfer, nullptr, true);
 }  // namespace ops
 }  // namespace mindspore

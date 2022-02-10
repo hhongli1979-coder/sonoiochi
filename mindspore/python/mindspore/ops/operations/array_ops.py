@@ -19,20 +19,21 @@
 """Operators for array."""
 import copy
 import functools
-import itertools
 import numbers
 from collections import Counter
 
+import itertools
 import numpy as np
-
-from mindspore import log as logger
-from mindspore import context
 from mindspore.common.initializer import Zero
+
+from mindspore import context
+from mindspore import log as logger
 from .. import signature as sig
 from .._utils import get_broadcast_shape, is_shape_unknown
 from .._utils import get_concat_offset
 from ..operations.math_ops import _infer_shape_reduce
 from ..primitive import Primitive, PrimitiveWithInfer, PrimitiveWithCheck, prim_attr_register, _run_op
+from ..._c_expression import Tensor as Tensor_
 from ..._checkparam import Rel
 from ..._checkparam import Validator as validator
 from ..._checkparam import _check_3d_int_or_tuple
@@ -40,7 +41,6 @@ from ...common import dtype as mstype
 from ...common._decorator import deprecated
 from ...common.parameter import Parameter
 from ...common.tensor import Tensor
-from ..._c_expression import Tensor as Tensor_
 
 
 class _ScatterOp(PrimitiveWithInfer):
@@ -606,6 +606,35 @@ class Reshape(PrimitiveWithInfer):
 
 class Shape(Primitive):
     """
+    Returns the shape of the input tensor.
+
+    Inputs:
+        - **input_x** (Tensor) - The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
+
+    Outputs:
+        Tensor[int], 1-dim Tensor of type int64
+
+    Raises:
+        TypeError: If `input_x` is not a Tensor.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> input_x = Tensor(np.ones(shape=[3, 2, 1]), mindspore.float32)
+        >>> shape = ops.Shape()
+        >>> output = shape(input_x)
+        >>> print(output)
+        [3, 2, 1]
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize Shape"""
+
+
+class ShapeTuple(Primitive):
+    """
     Returns the shape of the input tensor. And it used to be static shape.
 
     static shape: A shape that can be obtained without running the graph. It is an inherent property of tensor and
@@ -627,7 +656,7 @@ class Shape(Primitive):
 
     Examples:
         >>> input_x = Tensor(np.ones(shape=[3, 2, 1]), mindspore.float32)
-        >>> shape = ops.Shape()
+        >>> shape = ops.TupleShape()
         >>> output = shape(input_x)
         >>> print(output)
         (3, 2, 1)
@@ -3100,7 +3129,6 @@ class Rint(Primitive):
         self.init_prim_io_names(inputs=['x'], outputs=['output'])
 
 
-
 class Select(Primitive):
     r"""
 
@@ -3569,7 +3597,7 @@ class StridedSlice(PrimitiveWithInfer):
         """Computes the shape of the slicing for dynamic shape, mask is currently not supported."""
         x_rank = len(x_shape)
         if self.begin_mask != 0 or self.end_mask != 0 or self.ellipsis_mask or self.new_axis_mask != 0 \
-            or self.shrink_axis_mask != 0:
+                or self.shrink_axis_mask != 0:
             raise ValueError("Mask is currently not supported if 'begin', 'end' or 'strides' is not a constant.")
         ret_shape = []
         i, j = 0, 0
@@ -3981,7 +4009,6 @@ class GatherNd(Primitive):
         self.init_prim_io_names(inputs=['input_x', 'indices'], outputs=['y'])
 
 
-
 class TensorScatterUpdate(PrimitiveWithInfer):
     """
     Creates a new tensor by updating the positions in `input_x` indicated by
@@ -4273,6 +4300,7 @@ class ScatterNdUpdate(Primitive):
         validator.check_value_type('use_locking', use_locking, [bool], self.name)
         self.init_prim_io_names(inputs=['input_x', 'indices', 'value'], outputs=['y'])
         self.add_prim_attr('side_effect_mem', True)
+
 
 class ScatterMax(_ScatterOp):
     r"""
@@ -6032,6 +6060,7 @@ class Sort(Primitive):
          [2, 0, 1],
          [0, 1, 2]]))
     """
+
     @prim_attr_register
     def __init__(self, axis=-1, descending=False):
         """Initialize Sort"""
@@ -7015,6 +7044,7 @@ class UpperBound(Primitive):
          [3]
          [2]]
     """
+
     @prim_attr_register
     def __init__(self, out_type=mstype.int32):
         """Initialize UpperBound"""
