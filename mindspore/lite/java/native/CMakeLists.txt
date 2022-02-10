@@ -76,6 +76,8 @@ set(JNI_SRC
         ${NEW_NATIVE_DIR}/ms_context.cpp
         ${NEW_NATIVE_DIR}/ms_tensor.cpp
         ${NEW_NATIVE_DIR}/version.cpp
+        ${NEW_NATIVE_DIR}/runner_config.cpp
+        ${NEW_NATIVE_DIR}/model_parallel_runner.cpp
   )
 
 set(LITE_SO_NAME mindspore-lite)
