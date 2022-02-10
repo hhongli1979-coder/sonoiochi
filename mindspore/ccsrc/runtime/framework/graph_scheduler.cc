@@ -356,6 +356,29 @@ ActorSet *GraphScheduler::Transform(const GraphCompilerInfo &graph_compiler_info
   return actor_set.get();
 }
 
+void GraphScheduler::Wait() {
+  if (pre_future_.Valid()) {
+    pre_future_.Wait();
+    MsException::Instance().CheckException();
+    if (!pre_future_.IsOK()) {
+#ifdef ENABLE_DUMP_IR
+      mindspore::RDR::TriggerAll();
+#endif
+      // When temporary variable 'op_context' has beed set failed status, the main thread need wait other threads until
+      // they finish respective task, otherwise segmentation fault will happen when these task access 'op_context',
+      // because it has been destroyed.
+      std::mutex mutex;
+      std::unique_lock<std::mutex> locker(mutex);
+      std::condition_variable thread_blocker;
+      const int64_t kTimeToWait = 2;
+      (void)thread_blocker.wait_for(locker, std::chrono::seconds(kTimeToWait));
+      // May set exception in the wait time, need throw the exception to avoid affecting the next execution.
+      MsException::Instance().CheckException();
+      MS_LOG(EXCEPTION) << pre_op_context_->error_info_;
+    }
+  }
+}
+
 void GraphScheduler::Schedule(const ActorSet *actor_set) {
   MS_EXCEPTION_IF_NULL(actor_set);
   auto actors = CollectActors(actor_set);
@@ -365,6 +388,32 @@ void GraphScheduler::Schedule(const ActorSet *actor_set) {
   for (auto actor : actors) {
     (void)actor_manager->Spawn(actor);
   }
+}
+
+void GraphScheduler::RunAsync(ActorSet *const actor_set, const std::vector<std::vector<TensorPtr>> &input_tensors) {
+  MS_EXCEPTION_IF_NULL(actor_set);
+  MS_EXCEPTION_IF_NULL(actor_set->data_prepare_actor_);
+#if !defined(_WIN32) && !defined(_WIN64)
+  SignalGuard sg(IntHandler);
+#endif
+
+  // Construct OpContext.
+  auto op_context = std::make_shared<OpContext<DeviceTensor>>();
+  std::vector<Promise<int>> result(1);
+  op_context->sequential_num_ = RandInt::Instance().Get();
+  op_context->results_ = &result;
+
+  // Trigger data prepare actor running.
+  MS_EXCEPTION_IF_NULL(ActorMgr::GetActorMgrRef());
+  auto thread_pool = ActorMgr::GetActorMgrRef()->GetActorThreadPool();
+  MS_EXCEPTION_IF_NULL(thread_pool);
+  ActorDispatcher::is_multi_thread_execution(actor_set->is_multi_thread_execution_);
+
+  ActorDispatcher::Send(actor_set->data_prepare_actor_->GetAID(), &DataPrepareActor::PrepareData, input_tensors,
+                        op_context.get(), GraphExecutionStrategy::kPipeline);
+  // Get the run result.
+  pre_future_ = result[0].GetFuture();
+  pre_op_context_ = op_context;
 }
 
 void GraphScheduler::Run(ActorSet *const actor_set, const std::vector<DeviceContext *> &device_contexts,
