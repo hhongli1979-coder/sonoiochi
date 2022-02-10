@@ -83,8 +83,11 @@ def axis_partition(partitions, axis):
     return output_parts
 
 
-def to_numpy(partitions):
-    return np.block([[part.get().to_numpy() for part in row_parts] for row_parts in partitions])
+def to_numpy(partitions, dtype, copy, na_value):
+    if isinstance(partitions[0,0].get(), pandas.Series):
+        return np.block([part.get().to_numpy(dtype, copy, na_value) for part in partitions[:, 0]])
+    else:
+        return np.block([[part.get().to_numpy(dtype, copy, na_value) for part in row_parts] for row_parts in partitions])
 
 
 def get_column_widths(partitions):

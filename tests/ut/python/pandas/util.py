@@ -280,6 +280,8 @@ class TestUtil:
             else:
                 # Need to add logic to handle this case
                 assert False
+        elif isinstance(df, np.ndarray):
+            assert np.array_equal(df, df_ms)
         else:
             ## compare scalar
             assert df == df_ms
