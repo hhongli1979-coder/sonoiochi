@@ -24,7 +24,7 @@ namespace mindspore {
 namespace opt {
 namespace ascend {
 namespace {
-const uint32_t MAX_COMM_OP_REUSE_NUM = std::getenv("MAX_COMM_OP_REUSE_NUM");
+const uint32_t MAX_COMM_OP_REUSE_NUM = std::atoi(std::getenv("MAX_COMM_OP_REUSE_NUM"));
 
 template <class T>
 std::string VecToString(const std::vector<T> &vec) {
@@ -82,6 +82,7 @@ bool IsReusable(const CNodePtr &node) {
 }  // namespace
 
 void AscendCommOpReuse::Run() {
+  MS_LOG(INFO) << "MAX_COMM_OP_REUSE_NUM: " << MAX_COMM_OP_REUSE_NUM;
   MS_LOG(INFO) << "Start process comm op reuse.";
   FindAllCommOp();
   AnalyseCommOpReuse();
@@ -202,6 +203,9 @@ void AscendCommOpReuse::AnalyseCommOpReuse() {
     if (comm_op_set.empty()) {
       continue;
     }
+    if (total_comm_op_reuse_num_ + comm_op_set.size() > MAX_COMM_OP_REUSE_NUM) {
+      break;
+    }
     CNodePtr one_of_node = *(comm_op_set.begin());
     MS_EXCEPTION_IF_NULL(one_of_node);
     if (IsPrimitiveCNode(one_of_node, prim::kPrimAllToAllv)) {
@@ -223,6 +227,7 @@ void AscendCommOpReuse::AnalyseCommOpReuse() {
       reused_comm_sub_graphs_.emplace(comm_op, sub_comm_graph);
       MS_LOG(INFO) << "Reuse comm op " << comm_op->DebugString() << " to sub comm graph " << sub_comm_graph->ToString();
     }
+    total_comm_op_reuse_num_ += comm_op_set.size();
   }
 }
 
@@ -276,6 +281,7 @@ KernelGraphPtr AscendCommOpReuse::CreateCommSubGraph(const CNodePtr &comm_op) {
 }
 
 void AscendCommOpReuse::ReplaceCommOpToCallNode() {
+  MS_LOG(INFO) << "Reuse comm op reused_comm_sub_graphs_ size: " << reused_comm_sub_graphs_.size();
   for (const auto &[origin_comm_op, comm_sub_graph] : reused_comm_sub_graphs_) {
     MS_EXCEPTION_IF_NULL(origin_comm_op);
     MS_EXCEPTION_IF_NULL(comm_sub_graph);
@@ -292,10 +298,6 @@ void AscendCommOpReuse::ReplaceCommOpToCallNode() {
                                                 NewValueNode(comm_sub_graph)};
     new_call_op_args.insert(new_call_op_args.end(), origin_inputs.begin() + 1, origin_inputs.end());
     origin_comm_op->set_inputs(new_call_op_args);
-    total_comm_op_reuse_num_ += 1;
-    if (total_comm_op_reuse_num_ >= MAX_COMM_OP_REUSE_NUM) {
-      break;
-    }
   }
 }
 }  // namespace ascend

@@ -93,7 +93,7 @@ void HcclTask::Distribute() {
   ge_task.privateDefLen = private_def_len;
   ge_task.opsKernelStorePtr = ops_kernel_store;
 
-  MS_LOG(INFO) << "Begin to call function LoadTask in hccl.";
+  MS_LOG(INFO) << "Begin to call function LoadTask in hccl. " << task_info_->op_name();
   auto result = ops_kernel_info_store->LoadTask(ge_task);
   // tagHcclResult::HCCL_SUCCESS is 0
   if (result != 0) {
