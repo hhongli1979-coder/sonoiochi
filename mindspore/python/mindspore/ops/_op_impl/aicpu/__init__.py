@@ -136,3 +136,4 @@ from .priority_replay_buffer import _prb_update_op_cpu
 from .right_shift import _right_shift_aicpu
 from .tril import _tril_aicpu
 from .triu import _triu_aicpu
+from .addcdiv import _addcdiv_aicpu
