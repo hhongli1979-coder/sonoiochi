@@ -20,7 +20,7 @@
 #include <map>
 #include <string>
 
-#include "backend/session/kernel_graph.h"
+#include "backend/common/session/kernel_graph.h"
 #include "runtime/device/device_address.h"
 
 namespace mindspore {

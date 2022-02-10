@@ -1,6 +1,6 @@
 include_directories(${TENSORRT_PATH}/include)
 include_directories(${CUDA_PATH}/include)
-include_directories($(CCSRC_DIR)/backend/kernel_compiler/cpu)
+include_directories($(CCSRC_DIR)/plugin/device/cpu/kernel)
 
 if(DEFINED ENV{MS_ENABLE_CUDA_DISTRIBUTION})
     set(MS_ENABLE_CUDA_DISTRIBUTION $ENV{MS_ENABLE_CUDA_DISTRIBUTION})
