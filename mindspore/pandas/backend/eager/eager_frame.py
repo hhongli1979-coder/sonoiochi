@@ -1,5 +1,6 @@
 from collections import OrderedDict
 import copy
+import operator as operator
 import pandas
 import numpy as np
 import math
@@ -84,6 +85,53 @@ class EagerFrame(BaseFrame):
     def __getitem__(self, key):
         df = self.ops.to_pandas(self.partitions)
         return df[key]
+
+    def get_row_with_pred(self, columns, lhs, op, rhs):
+        all_columns_list = self.columns_from_partitions().tolist()
+        columns_ids = []
+        try:
+            if isinstance(columns, (list, np.ndarray, pandas.Index, pandas.Series, mpd.Series)):
+                columns_ids = [all_columns_list.index(c) for c in columns]
+                original_columns_ids = columns_ids.copy()
+                columns_ids.sort()
+            elif hashable(columns):
+                columns_ids = [all_columns_list.index(columns)]
+        except TypeError:
+            print(f'type {type(columns)} is not a supported column type')
+
+        row_ids = self.apply_predicate(lhs, op, rhs)
+        output_eagerframe = self.mask(row_ids, columns_ids)
+        return output_eagerframe
+
+    def apply_predicate(self, lhs, op, rhs):
+        column_name = lhs
+        all_columns_list = self.columns_from_partitions().tolist()
+        column_id = all_columns_list.index(column_name)
+        if op == 'eq':
+            func = operator.eq
+        elif op == 'gt':
+            func = operator.gt
+        elif op == 'lt':
+            func = operator.lt
+        elif op == 'ge':
+            func = operator.ge
+        elif op == 'le':
+            func = operator.le
+        elif op == 'ne':
+            func = operator.ne
+
+        rows_ids = []
+        num_rows, num_cols = self.partitions.shape
+        part_size = math.floor(len(self.columns) / num_cols)
+        part_offset = math.floor(column_id / part_size)
+        column_offset = column_id % part_size
+        for parts in self.partitions[:, part_offset]:
+            # Using numpy's comparison operator
+            np_array = parts.data.T.values[:][column_offset]
+            evals = eval('np_array.__' + op + '__(' + str(rhs) + ')')
+            x = parts.index[evals]
+            rows_ids += list(x)
+        return rows_ids
 
     def get_columns(self, columns):
         all_columns_list = self.columns_from_partitions().tolist()

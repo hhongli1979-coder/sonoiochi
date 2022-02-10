@@ -127,3 +127,70 @@ try:
     mdf9 = mpd.run(mdf9)
 except RuntimeError as err:
     print("Error msg: {0}".format(err))
+
+
+# Test Select/Project operators
+df = mpd.DataFrame({
+    'col1': [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+    'col2': [21, 22, 23, 24, 25, 26, 27, 28, 29, 30],
+    'col3': [41, 42, 43, 44, 45, 46, 47, 48, 49, 50],
+    'col4': [61, 62, 63, 64, 65, 66, 67, 68, 69, 70],
+    'col5': [81, 82, 83, 84, 85, 86, 87, 88, 89, 90]
+})
+
+s = mpd.Series([True, True, True, True, True, True, False, False, False, False])
+
+print_title("TC#20: Test comparison operator on Series")
+r1 = s == False
+mpd.explain_detail(r1)
+res = mpd.run(r1)
+print(res)
+
+print_title("TC#21: Test comparison operator on DataFrame")
+r1 = df.col2 > 22
+mpd.explain_detail(r1)
+res = mpd.run(r1)
+print(res)
+
+print_title("TC#22: Test projection using a comparison op as a predicate")
+r1 = df[df.col2 > 22]
+mpd.explain_detail(r1)
+res = mpd.run(r1)
+print(res)
+
+print_title("TC#23: Test selection with one column, returning a Series")
+r1 = df.col2
+mpd.explain_detail(r1)
+res = mpd.run(r1)
+print(res)
+
+print_title("TC#24: Test selection with a list of columns, returning a DataFrame")
+r1 = df[s][['col3', 'col2']]
+mpd.explain_detail(r1)
+res = mpd.run(r1)
+print(res)
+
+print_title("TC#25: Test a projection followed by a selection")
+r1 = df[df.col2 > 22][['col1', 'col5']]
+mpd.explain_detail(r1)
+res = mpd.run(r1)
+print(res)
+
+print_title("TC#26: Test a selection followed by a projection")
+r1 = df[['col4', 'col2']][df.col2 != 22]
+mpd.explain_detail(r1)
+res = mpd.run(r1)
+print(res)
+
+print_title("TC#27: Test a selection of one column followed by a projection")
+r1 = df.col4[df.col5 == 90]
+mpd.explain_detail(r1)
+res = mpd.run(r1)
+print(res)
+
+print_title("TC#28: Test a projection followed by a selection and another projection")
+r0 = df[df.col5 <= 88]
+r1 = r0[['col1']][r0.col1 <= 4]
+mpd.explain_detail(r1)
+res = mpd.run(r1)
+print(res)
