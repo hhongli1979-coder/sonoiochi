@@ -391,6 +391,8 @@ void GraphScheduler::Schedule(const ActorSet *actor_set) {
 }
 
 void GraphScheduler::RunAsync(ActorSet *const actor_set, const std::vector<std::vector<TensorPtr>> &input_tensors) {
+  Wait();
+
   MS_EXCEPTION_IF_NULL(actor_set);
   MS_EXCEPTION_IF_NULL(actor_set->data_prepare_actor_);
 #if !defined(_WIN32) && !defined(_WIN64)
@@ -399,9 +401,9 @@ void GraphScheduler::RunAsync(ActorSet *const actor_set, const std::vector<std::
 
   // Construct OpContext.
   auto op_context = std::make_shared<OpContext<DeviceTensor>>();
-  std::vector<Promise<int>> result(1);
+  pre_result_ = vector<Promise<int>>(1);
   op_context->sequential_num_ = RandInt::Instance().Get();
-  op_context->results_ = &result;
+  op_context->results_ = &pre_result_;
 
   // Trigger data prepare actor running.
   MS_EXCEPTION_IF_NULL(ActorMgr::GetActorMgrRef());
@@ -412,7 +414,7 @@ void GraphScheduler::RunAsync(ActorSet *const actor_set, const std::vector<std::
   ActorDispatcher::Send(actor_set->data_prepare_actor_->GetAID(), &DataPrepareActor::PrepareData, input_tensors,
                         op_context.get(), GraphExecutionStrategy::kPipeline);
   // Get the run result.
-  pre_future_ = result[0].GetFuture();
+  pre_future_ = pre_result_[0].GetFuture();
   pre_op_context_ = op_context;
 }
 
@@ -870,7 +872,8 @@ OutputActorPtr GraphScheduler::BuildOutputActor(const GraphCompilerInfo &graph_c
   }
 
   auto actor_name = graph_compiler_info.name_ + "_" + "OutputActor";
-  auto output_actor = std::make_shared<OutputActor>(actor_name, loop_count, graph_compiler_info.outputs_num_);
+  auto output_actor = std::make_shared<OutputActor>(actor_name, loop_count, graph_compiler_info.outputs_num_, graph_compiler_info.graphs_,
+                                                    graph_compiler_info.is_grad_output_, graph_compiler_info.device_contexts_.front());
   MS_LOG(INFO) << "Create output actor: " << actor_name;
   MS_EXCEPTION_IF_NULL(output_actor);
   InsertActor(output_actor.get());

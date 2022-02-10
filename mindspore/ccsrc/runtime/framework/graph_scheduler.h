@@ -83,7 +83,9 @@ class GraphScheduler {
   ActorSet *Fetch(const ActorInfo &actor_info) const;
 
  private:
-  GraphScheduler() = default;
+  GraphScheduler() {
+    pre_future_.SetOK();
+  }
   ~GraphScheduler() = default;
   DISABLE_COPY_AND_ASSIGN(GraphScheduler);
 
@@ -210,6 +212,7 @@ class GraphScheduler {
   const AID *recorder_aid_{nullptr};
   const AID *debug_aid_{nullptr};
 
+  std::vector<Promise<int>> pre_result_;
   Future<int> pre_future_;
   std::shared_ptr<OpContext<DeviceTensor>> pre_op_context_;
 
