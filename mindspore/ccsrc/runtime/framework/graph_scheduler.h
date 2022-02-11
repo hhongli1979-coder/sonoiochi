@@ -82,6 +82,10 @@ class GraphScheduler {
   // Fetch the actor set by actor info.
   ActorSet *Fetch(const ActorInfo &actor_info) const;
 
+  void set_pre_actor_info(const std::string &pre_actor_info) { pre_actor_info_ = pre_actor_info; }
+
+  const std::string &pre_actor_info() const { return pre_actor_info_; }
+
  private:
   GraphScheduler() {
     pre_future_.SetOK();
@@ -215,6 +219,8 @@ class GraphScheduler {
   std::vector<Promise<int>> pre_result_;
   Future<int> pre_future_;
   std::shared_ptr<OpContext<DeviceTensor>> pre_op_context_;
+
+  std::string pre_actor_info_;
 
   bool init_{false};
 };

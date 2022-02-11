@@ -1409,6 +1409,11 @@ void MindRTBackend::RunOp(OpRunInfo *op_run_info, VectorRef *outputs) {
   bool single_op_cache_hit = true;
   auto graph_id = graph_compiler_->CompileGraph(*op_run_info, &single_op_cache_hit, device_context);
   std::string actor_info = std::to_string(graph_id) + "_" + op_run_info->op_name;
+
+  if (runtime::GraphScheduler::GetInstance().pre_actor_info() == actor_info) {
+    runtime::GraphScheduler::GetInstance().Wait();
+  }
+
   GraphCompilerInfo *graph_compiler_info_ptr;
   if (single_op_cache_hit) {
     auto iter = actor_to_graph_compiler_info_.find(actor_info);
@@ -1433,6 +1438,8 @@ void MindRTBackend::RunOp(OpRunInfo *op_run_info, VectorRef *outputs) {
   }
 
   RunOpInternal(single_op_cache_hit, graph_compiler_info_ptr, op_run_info, outputs);
+
+  runtime::GraphScheduler::GetInstance().set_pre_actor_info(actor_info);
 }
 
 void MindRTBackend::CompileSingleOpGraph(const KernelGraphPtr &graph, const DeviceContext *device_context,
