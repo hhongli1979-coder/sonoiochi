@@ -224,8 +224,8 @@ class DataFrame(PlanOpMixin):
     def _get_axis_number(self, axis):
         return pandas.DataFrame._get_axis_number(axis) if axis is not None else 0
 
-    def to_numpy(self):
-        return self.backend_frame.to_numpy()
+    def to_numpy(self, dtype=None, copy=False, na_value=no_default):
+        return self.backend_frame.to_numpy(dtype, copy, na_value)
 
     def to_csv(self,
                path_or_buf=None,

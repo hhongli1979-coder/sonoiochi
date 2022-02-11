@@ -864,6 +864,20 @@ def test_copy():
     TESTUTIL.compare(test_copy_series_deep, create_fn=TESTUTIL.create_series_range)
     TESTUTIL.compare(test_copy_series_shallow, create_fn=TESTUTIL.create_series_range)
 
+def test_to_numpy():
+
+    def test_to_numpy_default(input):
+        return input.to_numpy()
+
+    def test_to_numpy_dtype(input):
+        return input.to_numpy(dtype=object)
+
+    TESTUTIL.compare(test_to_numpy_default, create_fn=TESTUTIL.create_df_array)
+    TESTUTIL.compare(test_to_numpy_dtype, create_fn=TESTUTIL.create_df_array)
+    TESTUTIL.compare(test_to_numpy_default, create_fn=TESTUTIL.create_series_range)
+    TESTUTIL.compare(test_to_numpy_dtype, create_fn=TESTUTIL.create_series_range)
+
+
 
 if __name__ == "__main__":
     import argparse

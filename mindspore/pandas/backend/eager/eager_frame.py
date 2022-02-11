@@ -161,7 +161,7 @@ class EagerFrame(BaseFrame):
         result = EagerFrame(output_partitions)
         return result
 
-    def to_numpy(self):
+    def to_numpy(self, dtype, copy, na_value):
         '''
         print("in eager_frame, partitions is ")
         for row_part in self.partitions:
@@ -172,7 +172,7 @@ class EagerFrame(BaseFrame):
                 except:
                     print("part has no data")
         '''
-        return self.ops.to_numpy(self.partitions)
+        return self.ops.to_numpy(self.partitions, dtype, copy, na_value)
 
     def to_csv(self, path_or_buf=None, **kwargs):
         return self.ops.to_csv(self.partitions, path_or_buf, **kwargs)
