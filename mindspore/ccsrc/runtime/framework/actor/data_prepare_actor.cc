@@ -169,7 +169,7 @@ void PrepareDataForValue(const ValuePtr &value, const KernelWithIndex &node_with
 
 void UpdateRefNodeOutputDeviceAddress(const KernelGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(graph);
-  auto ref_node_map = graph->GetRefMap();
+  auto ref_node_map = graph->GetRefOutInMap();
   for (auto iter : ref_node_map) {
     auto &output_pair = iter.first;
     auto &input_pair = iter.second;
@@ -659,14 +659,13 @@ void DataPrepareActor::PrepareDataForWeightNode(const AnfNodePtr &backend_node, 
   bool is_need_sync = false;
   if (host_tensor_address != device_tensor) {
     if (host_tensor_address == nullptr) {
-      // The step mode can't reuse the device tensor, because other actors may use the device tensor in step mode.
-      if ((strategy_ == GraphExecutionStrategy::kStep) ||
-          (device_tensor->DeviceType() != device_context->GetDeviceAddressType())) {
+      if (device_tensor->DeviceType() != device_context->GetDeviceAddressType()) {
         host_tensor_address = device_context->CreateDeviceAddress(nullptr, device_tensor->GetSize(),
                                                                   device_tensor->format(), device_tensor->type_id());
         host_tensor_address->set_from_persistent_mem(tensor->is_parameter());
       } else {
         host_tensor_address = device_tensor;
+        host_tensor_address->set_from_persistent_mem(tensor->is_parameter());
       }
       is_need_sync = true;
       tensor->set_device_address(host_tensor_address);
