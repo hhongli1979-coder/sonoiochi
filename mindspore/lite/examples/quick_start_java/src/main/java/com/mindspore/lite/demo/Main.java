@@ -1,3 +1,19 @@
+/*
+ * Copyright 2022 Huawei Technologies Co., Ltd
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
 package com.mindspore.lite.demo;
 
 import com.mindspore.MSTensor;
@@ -61,7 +77,7 @@ public class Main {
     private static boolean run() {
         MSTensor inputTensor = model.getInputByTensorName("graph_input-173");
         if (inputTensor.getDataType() != DataType.kNumberTypeFloat32) {
-            System.err.println("Input tensor shape do not float, the data type is " + inputTensor.getDataType());
+            System.err.println("Input tensor data type is not float, the data type is " + inputTensor.getDataType());
             return false;
         }
         // Generator Random Data.
@@ -91,7 +107,7 @@ public class Main {
         }
         msgSb.append("]");
         if (outTensor.getDataType() != DataType.kNumberTypeFloat32) {
-            System.err.println("output tensor shape do not float, the data type is " + outTensor.getDataType());
+            System.err.println("output tensor data type is not float, the data type is " + outTensor.getDataType());
             return false;
         }
         float[] result = outTensor.getFloatData();

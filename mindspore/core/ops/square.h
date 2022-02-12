@@ -18,6 +18,7 @@
 #define MINDSPORE_CORE_OPS_SQUARE_H_
 #include <memory>
 #include <vector>
+#include <set>
 
 #include "abstract/abstract_value.h"
 #include "ops/primitive_c.h"
@@ -34,7 +35,7 @@ class MS_CORE_API Square : public PrimitiveC {
   ~Square() = default;
   MS_DECLARE_PARENT(Square, PrimitiveC);
   /// \brief Init.
-  void Init() {}
+  void Init() const {}
 };
 }  // namespace ops
 }  // namespace mindspore

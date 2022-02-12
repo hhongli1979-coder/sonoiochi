@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -37,6 +37,7 @@ void SyncTensorData(const TensorPtr &host_tensor, const DeviceTensorPtr &device_
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(device_context);
   MS_EXCEPTION_IF_NULL(context);
+
   if ((device_tensor->GetPtr() == nullptr) &&
       (!device_context->AllocateMemory(device_tensor.get(), device_tensor->GetSize()))) {
     SET_OPCONTEXT_MEMORY_ALLOC_FAIL_BY_STRATEGY(strategy, *context, *device_context, node->fullname_with_scope(),
@@ -103,11 +104,11 @@ void ValueTupleToValue(const ValuePtr &value, std::vector<ValuePtr> *const value
       if (element->isa<ValueTuple>()) {
         ValueTupleToValue(element, values);
       } else {
-        values->emplace_back(element);
+        (void)values->emplace_back(element);
       }
     }
   } else {
-    values->emplace_back(value);
+    (void)values->emplace_back(value);
   }
 }
 
@@ -144,6 +145,8 @@ void PrepareDataForValue(const ValuePtr &value, const KernelWithIndex &node_with
   } else if (value->isa<Int32Imm>()) {
     type = kNumberTypeInt32;
     (reinterpret_cast<int32_t *>(host_addr.get()))[0] = GetValue<int32_t>(value);
+  } else if (value->isa<Monad>()) {
+    return;
   } else {
     std::string error_info = "Invalid value:" + value->ToString();
     SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
@@ -321,6 +324,7 @@ void DataPrepareActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *const contex
 void DataPrepareActor::PrepareDataForDeviceTensorStore(const std::vector<std::vector<TensorPtr>> &input_tensors,
                                                        OpContext<DeviceTensor> *const context) {
   const auto &parser = graph_compiler_info_->control_node_parser_;
+  MS_EXCEPTION_IF_NULL(parser);
   for (size_t i = 0; i < graph_compiler_info_->graphs_.size(); ++i) {
     const auto &graph = graph_compiler_info_->graphs_[i];
     const auto &device_context = graph_compiler_info_->device_contexts_[i];
@@ -340,15 +344,13 @@ void DataPrepareActor::PrepareDataForDeviceTensorStore(const std::vector<std::ve
       const auto &input_tensor = tensors[j];
       MS_EXCEPTION_IF_NULL(input_node);
       const auto front_node = FetchFrontNodeByBackendNode(input_node, graph);
-      if (!IsPersistentDeviceTensor(input_node) ||
-          (parser != nullptr && parser->IsInited() && (!parser->IsRootGraphParameter(front_node)))) {
-        continue;
+      if (IsPersistentDeviceTensor(input_node) && parser->IsRootGraphPersistentDeviceTensor(front_node)) {
+        PrepareDataForWeightNode(input_node, front_node, input_tensor, device_context, context);
       }
-      PrepareDataForWeightNode(input_node, front_node, input_tensor, device_context, context);
     }
   }
 
-  PrepareDataForControlNode(graph_compiler_info_->control_node_parser_, input_tensors.back(), context);
+  PrepareDeviceTensorStoreForControlNode(graph_compiler_info_->control_node_parser_, input_tensors.back(), context);
 }
 
 void DataPrepareActor::PrepareDataForHostTensorQueue(const std::vector<std::vector<TensorPtr>> &input_tensors,
@@ -606,6 +608,37 @@ void DataPrepareActor::PrepareDataForValueNode(const ValueNodePtr &node, const D
   }
 }
 
+void DataPrepareActor::CopyDataFromHostToOtherDevice(const AnfNodePtr &front_node, const AnfNodePtr &backend_node,
+                                                     const device::DeviceAddressPtr &host_tensor_address,
+                                                     const DeviceContext *device_context,
+                                                     OpContext<DeviceTensor> *context) const {
+  MS_EXCEPTION_IF_NULL(backend_node);
+  MS_EXCEPTION_IF_NULL(device_context);
+  MS_EXCEPTION_IF_NULL(context);
+  const auto &device_tensors = DeviceTensorStore::GetInstance().Fetch(front_node.get());
+  if (device_tensors.size() > 1) {
+    auto another_device_tensor = (device_tensors[0] == host_tensor_address) ? device_tensors[1] : device_tensors[0];
+    MS_EXCEPTION_IF_NULL(another_device_tensor);
+    auto another_device_type = another_device_tensor->DeviceType();
+    const auto &another_device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
+      {device::kDeviceTypeToName.at(another_device_type), device_context->device_context_key().device_id_});
+    MS_EXCEPTION_IF_NULL(another_device_context);
+    if ((another_device_tensor->GetPtr() == nullptr) &&
+        (!another_device_context->AllocateMemory(another_device_tensor.get(), another_device_tensor->GetSize()))) {
+      SET_OPCONTEXT_MEMORY_ALLOC_FAIL_BY_STRATEGY(real_strategy_, *context, *another_device_context,
+                                                  backend_node->fullname_with_scope(),
+                                                  another_device_tensor->GetSize());
+    }
+
+    MS_LOG(INFO) << "Prepare device data for weight node:" << backend_node->fullname_with_scope()
+                 << ", device type:" << another_device_type;
+    if (!Copy(another_device_tensor.get(), host_tensor_address.get())) {
+      std::string error_info = "Sync data error.";
+      SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(real_strategy_, (*context), error_info);
+    }
+  }
+}
+
 // Prepare the device data for persistent device tensor of weight node from host tensor.
 void DataPrepareActor::PrepareDataForWeightNode(const AnfNodePtr &backend_node, const AnfNodePtr &front_node,
                                                 const TensorPtr &tensor, const DeviceContext *device_context,
@@ -639,10 +672,13 @@ void DataPrepareActor::PrepareDataForWeightNode(const AnfNodePtr &backend_node, 
       UpdateRefCount(host_tensor_address.get(), true);
     }
     MS_EXCEPTION_IF_NULL(host_tensor_address);
-    if (host_tensor_address->DeviceType() == device_tensor->DeviceType()) {
+
+    if (host_tensor_address->DeviceType() == device_tensor->DeviceType() &&
+        !(host_tensor_address->format() != device_tensor->format() && strategy_ == GraphExecutionStrategy::kStep)) {
       // In the scenario of training + inference , the device address of the weight node can not be changed when
       // multi-graphs sink mode is set.
-      if (device_tensor->is_ptr_persisted() && (host_tensor_address != device_tensor)) {
+      if (device_tensor->is_ptr_persisted() && (host_tensor_address != device_tensor) &&
+          strategy_ != GraphExecutionStrategy::kStep) {
         if (!Copy(device_tensor.get(), host_tensor_address.get())) {
           std::string error_info = "Sync data error.";
           SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(real_strategy_, (*context), error_info);
@@ -653,8 +689,9 @@ void DataPrepareActor::PrepareDataForWeightNode(const AnfNodePtr &backend_node, 
         host_tensor_address->SetNodeIndex(backend_node, 0);
       }
     } else {
-      MS_LOG(INFO) << "The device type is not equal, host tensor type:" << host_tensor_address->DeviceType()
-                   << ", device tensor type:" << device_tensor->DeviceType();
+      MS_LOG(INFO) << "The device type or format is not equal, host tensor type:" << host_tensor_address->DeviceType()
+                   << " format:" << host_tensor_address->format()
+                   << ", device tensor type:" << device_tensor->DeviceType() << " format:" << device_tensor->format();
       if (strategy_ == GraphExecutionStrategy::kStep) {
         tensor->data_sync();
         host_tensor_address = device_tensor;
@@ -671,39 +708,18 @@ void DataPrepareActor::PrepareDataForWeightNode(const AnfNodePtr &backend_node, 
   // If the ptr of device tensor is not nullptr, it indicates that the device data has been prepared.
   MS_EXCEPTION_IF_NULL(host_tensor_address);
   if (is_need_sync || (host_tensor_address->GetPtr() == nullptr)) {
-    MS_LOG(INFO) << "Prepare device data for weight node:" << backend_node->fullname_with_scope()
+    MS_LOG(INFO) << "Prepare device data for weight node:" << backend_node->DebugString()
                  << ", device type:" << host_tensor_address->DeviceType();
     SyncTensorData(tensor, host_tensor_address, backend_node, device_context, context, real_strategy_);
   }
 
   // Allocate another device memory and copy data from host tensor to another device(if exist).
-  const auto &device_tensors = DeviceTensorStore::GetInstance().Fetch(front_node.get());
-  if (device_tensors.size() > 1) {
-    auto another_device_tensor = (device_tensors[0] == host_tensor_address) ? device_tensors[1] : device_tensors[0];
-    MS_EXCEPTION_IF_NULL(another_device_tensor);
-    auto another_device_type = another_device_tensor->DeviceType();
-    const auto &another_device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-      {device::kDeviceTypeToName.at(another_device_type), device_context->device_context_key().device_id_});
-    MS_EXCEPTION_IF_NULL(another_device_context);
-    if ((another_device_tensor->GetPtr() == nullptr) &&
-        (!another_device_context->AllocateMemory(another_device_tensor.get(), another_device_tensor->GetSize()))) {
-      SET_OPCONTEXT_MEMORY_ALLOC_FAIL_BY_STRATEGY(real_strategy_, *context, *another_device_context,
-                                                  backend_node->fullname_with_scope(),
-                                                  another_device_tensor->GetSize());
-    }
-
-    MS_LOG(INFO) << "Prepare device data for weight node:" << backend_node->fullname_with_scope()
-                 << ", device type:" << another_device_type;
-    if (!Copy(another_device_tensor.get(), host_tensor_address.get())) {
-      std::string error_info = "Sync data error.";
-      SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(real_strategy_, (*context), error_info);
-    }
-  }
+  CopyDataFromHostToOtherDevice(front_node, backend_node, host_tensor_address, device_context, context);
 }
 
-void DataPrepareActor::PrepareDataForControlNode(const ControlNodeParserPtr &control_node_parser,
-                                                 const std::vector<TensorPtr> &tensors,
-                                                 OpContext<DeviceTensor> *const context) {
+void DataPrepareActor::PrepareDeviceTensorStoreForControlNode(const ControlNodeParserPtr &control_node_parser,
+                                                              const std::vector<TensorPtr> &tensors,
+                                                              OpContext<DeviceTensor> *const context) {
   MS_EXCEPTION_IF_NULL(control_node_parser);
   if (!control_node_parser->IsInited()) {
     return;
@@ -717,35 +733,51 @@ void DataPrepareActor::PrepareDataForControlNode(const ControlNodeParserPtr &con
   }
 
   const auto &control_node_parameters = control_node_parser->control_node_parameters();
+  if (control_node_parameters.size() != tensors.size()) {
+    SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), "Invalid tensor size.");
+  }
   for (size_t i = 0; i < control_node_parameters.size(); ++i) {
-    const auto &front_node = control_node_parameters[i];
-    MS_EXCEPTION_IF_NULL(front_node);
-    if ((!IsPersistentDeviceTensor(front_node)) || (!control_node_parser->IsRootGraphParameter(front_node))) {
+    auto &front_parameter = control_node_parameters[i];
+    auto &tensor = tensors[i];
+    if (tensor == nullptr) {
+      continue;
+    }
+    MS_EXCEPTION_IF_NULL(front_parameter);
+    if (!control_node_parser->IsRootGraphPersistentDeviceTensor(front_parameter)) {
       continue;
     }
 
-    const auto &front_to_backend_parameters = control_node_parser->front_to_backend_parameters();
-    const auto &iter = front_to_backend_parameters.find({front_node, 0});
-    if (iter == front_to_backend_parameters.end() || iter->second.empty()) {
-      MS_LOG(EXCEPTION) << "Cannot find backend node for weight parameter:" << AnfAlgo::GetNodeDebugString(front_node);
-    }
-    const auto &node_with_context = iter->second.begin();
-    const auto &backend_node = node_with_context->first;
-    const auto &device_context = node_with_context->second;
-    MS_EXCEPTION_IF_NULL(backend_node);
-    MS_EXCEPTION_IF_NULL(device_context);
-
-    auto device_tensors = DeviceTensorStore::GetInstance().Fetch(front_node.get());
+    auto device_tensors = DeviceTensorStore::GetInstance().Fetch(front_parameter.get());
     if (device_tensors.empty()) {
-      std::string error_info = "Failed to get device tensor for front node:" + front_node->DebugString();
-      SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(real_strategy_, (*context), error_info);
+      MS_LOG(WARNING) << "Failed to get device tensor for front node:" << front_parameter->DebugString();
+      continue;
+    }
+    MS_EXCEPTION_IF_NULL(device_tensors[0]);
+    auto host_tensor_address = std::dynamic_pointer_cast<DeviceTensor>(tensor->device_address());
+    if ((device_tensors[0] == host_tensor_address) || (device_tensors[0]->GetPtr() != nullptr)) {
+      continue;
     }
 
-    // Different from CPU, GPU platform, the subgraph weight params device addr of Ascend platform has already been
-    // allocated during the compilation, so these weight params still need to be updated.
-    if (device_tensors[0] != nullptr &&
-        (device_tensors[0]->GetPtr() == nullptr || device_tensors[0]->is_ptr_persisted())) {
-      PrepareDataForWeightNode(backend_node, front_node, tensors[i], device_context, context);
+    auto node = (device_tensors[0]->GetNodeIndex()).first;
+    MS_EXCEPTION_IF_NULL(node);
+    MS_LOG(INFO) << "Prepare device data for weight node by root graph parameter:"
+                 << front_parameter->fullname_with_scope() << ", backend node:" << node->DebugString()
+                 << ", device type:" << device_tensors[0]->DeviceType();
+    if (host_tensor_address == nullptr) {
+      tensor->set_device_address(device_tensors[0]);
+      auto device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
+        {device_tensors[0]->device_name(), device_tensors[0]->device_id()});
+      SyncTensorData(tensor, device_tensors[0], node, device_context, context, GraphExecutionStrategy::kPipeline);
+    } else {
+      if (host_tensor_address->GetSize() != device_tensors[0]->GetSize()) {
+        MS_LOG(WARNING) << "Please check the size of parameter:" << front_parameter->fullname_with_scope()
+                        << ", host tensor size:" << host_tensor_address->GetSize()
+                        << ", device tensor size:" << device_tensors[0]->GetSize();
+      }
+      host_tensor_address->SetNodeIndex(node, 0);
+      UpdateRefCount(host_tensor_address.get(), true);
+      DeviceTensorStore::GetInstance().Remove(front_parameter.get());
+      DeviceTensorStore::GetInstance().Insert(front_parameter.get(), host_tensor_address);
     }
   }
 }

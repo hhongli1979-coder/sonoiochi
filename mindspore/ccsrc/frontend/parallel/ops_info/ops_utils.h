@@ -237,6 +237,7 @@ constexpr char IS_TRAINING[] = "is_training";
 constexpr char EPSILON[] = "epsilon";
 constexpr char MOMENTUM[] = "momentum";
 constexpr char DEVICE_NUM[] = "device_num";
+constexpr char GROUP_SIZE[] = "group_size";
 constexpr char REPEAT_DIM_DIRECT[] = "repeat_dim_direct";
 constexpr char RIGHT[] = "right";
 constexpr char BOOL[] = "Bool";
@@ -420,6 +421,9 @@ constexpr char DSD_MATMUL[] = "DSDMatmul";
 constexpr char RESIZE_BILINEAR[] = "ResizeBilinear";
 constexpr char RESIZE_NEAREST_NEIGHBOR[] = "ResizeNearestNeighbor";
 constexpr char CUMSUM[] = "CumSum";
+constexpr char BOUNDING_BOX_ENCODE[] = "BoundingBoxEncode";
+constexpr char IOU[] = "IOU";
+constexpr char RANDOM_CHOICE_WITH_MASK[] = "RandomChoiceWithMask";
 
 // pipeline
 constexpr size_t PIPELINE_FUSTION_OFFSET = 100;

@@ -31,6 +31,7 @@
 #include "runtime/hardware/ascend/ascend_graph_optimization.h"
 #include "backend/kernel_compiler/ascend_kernel_mod.h"
 #include "backend/kernel_compiler/aicpu/aicpu_kernel_load.h"
+#include "backend/kernel_compiler/tbe/tbe_kernel_compile.h"
 #include "runtime/device/ascend/ascend_bucket.h"
 #include "common/util/error_manager/error_manager.h"
 #include "runtime/device/ascend/ascend_memory_adapter.h"
@@ -203,6 +204,13 @@ void InitMemReuseExecOrder(KernelGraph *kernel_graph) {
   UnfoldRecursiveExecOrder(kernel_graph);
 }
 }  // namespace
+
+/*
+ * Feature group: Dump.
+ * Target device group: Ascend.
+ * Runtime category: MindRT.
+ * Description: Parse config json file and register callback to adx.
+ */
 #ifndef ENABLE_SECURITY
 void DumpInit(uint32_t device_id) {
   auto &json_parser = DumpJsonParser::GetInstance();
@@ -256,6 +264,9 @@ void AscendDeviceContext::Initialize() {
   compute_stream_ = runtime_instance_->compute_stream();
   communication_stream_ = runtime_instance_->communication_stream();
 
+  // Initialize tbe using HCCL rank_id
+  kernel::ascend::TbeKernelCompileManager::GetInstance().TbeInitialize();
+
   initialized_ = true;
   MS_LOG(INFO) << "Status record: Initialize success.";
 }
@@ -272,12 +283,14 @@ void AscendDeviceContext::Destroy() {
     return;
   }
   MS_LOG(INFO) << "Status record: Destroy start...";
+  graph_event_.clear();
   rank_id_ = 0;
   if (runtime_instance_) {
     // TODO(lzlang): Destroy runtime instance after fully support MindRT, otherwise runtime will be destructed
     // repeatedly. runtime_instance_->ReleaseDeviceRes();
     runtime_instance_ = nullptr;
   }
+  AscendGraphOptimization::GetInstance().Reset();
   initialized_ = false;
   MS_LOG(INFO) << "Status record: Destroy success.";
 }
@@ -287,30 +300,6 @@ std::vector<GraphSegmentPtr> AscendDeviceContext::PartitionGraph(
   MS_EXCEPTION_IF_NULL(func_graph);
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
-  // TODO(lzlang): delete
-  if (!(common::GetEnv("ENABLE_ASCEND_KERNEL_MINDRT") == "1" || common::kEnableAscendKernelByKernel)) {
-    std::string backend = context_ptr->backend_policy();
-    auto task_sink = context_ptr->get_param<bool>(MS_CTX_ENABLE_TASK_SINK);
-    if (func_graph->ContainMultiTarget() || !task_sink) {
-      context_ptr->set_param<bool>(MS_CTX_IS_MULTI_GRAPH_SINK, false);
-      context_ptr->set_param<bool>(MS_CTX_ENABLE_LOOP_SINK, false);
-    } else if (context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE) != kPynativeMode) {
-      std::string device_target = context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-      auto manager = func_graph->manager();
-      MS_EXCEPTION_IF_NULL(manager);
-      auto graphs = manager->func_graphs();
-      bool exist_while =
-        std::any_of(graphs.cbegin(), graphs.cend(), [](const FuncGraphPtr &fg) { return fg->recursive(); });
-      if (device_target == kAscendDevice && backend != kMsVm && !exist_while) {
-        MS_LOG(INFO) << "Run graph mode with multigraph sink.";
-        context_ptr->set_param<bool>(MS_CTX_IS_MULTI_GRAPH_SINK, true);
-      } else {
-        MS_LOG(INFO) << "Run graph mode with vm.";
-        context_ptr->set_param<bool>(MS_CTX_IS_MULTI_GRAPH_SINK, false);
-        context_ptr->set_param<bool>(MS_CTX_ENABLE_LOOP_SINK, false);
-      }
-    }
-  }
   if (context_ptr->get_param<bool>(MS_CTX_IS_MULTI_GRAPH_SINK)) {
     return std::vector<GraphSegmentPtr>();
   }
@@ -333,17 +322,12 @@ void AscendDeviceContext::SetOperatorInfo(const std::vector<CNodePtr> &nodes) co
 
 void AscendDeviceContext::CreateKernel(const std::vector<CNodePtr> &nodes) const {
   MS_LOG(INFO) << "Status record: start create kernel.";
-  struct timeval start_time, end_time;
-  (void)gettimeofday(&start_time, nullptr);
+  PROF_START(create_kernel);
   auto ret = device::ascend::KernelBuild(nodes);
   if (!ret) {
     MS_LOG(EXCEPTION) << "Kernel build error.";
   }
-  (void)gettimeofday(&end_time, nullptr);
-  const uint64_t kUSecondInSecond = 1000000;
-  uint64_t cost = kUSecondInSecond * static_cast<uint64_t>(end_time.tv_sec - start_time.tv_sec);
-  cost += static_cast<uint64_t>(end_time.tv_usec - start_time.tv_usec);
-  MS_LOG(INFO) << "CreateKernel finish run in " << cost << " us.";
+  PROF_END(create_kernel);
   MS_LOG(INFO) << "Status record: end create kernel.";
 }
 
@@ -365,33 +349,41 @@ void AscendDeviceContext::UpdateExecOrder(const KernelGraphPtr &graph) const {
 void AscendDeviceContext::GenKernelEvents(const NotNull<KernelGraphPtr> &root_graph) const {
   MS_LOG(INFO) << "Start GenKernelEvents for graph " << root_graph->graph_id();
   MS_EXCEPTION_IF_NULL(runtime_instance_);
-  runtime_instance_->GenKernelEvents(*root_graph.get());
+  runtime_instance_->GenKernelEventsForMindRT(*root_graph.get());
   MS_LOG(INFO) << "Finish!";
 }
 
 void AscendDeviceContext::PreprocessBeforeRunGraph(const KernelGraphPtr &graph) const {
   MS_EXCEPTION_IF_NULL(graph);
   MS_LOG(INFO) << "Status record: start preprocess before run graph. graph id: " << graph->graph_id();
-  if (graph->is_executing_sink()) {
-    device::ascend::InsertAtomicCleanOps(graph->execution_order(), &node_atomics_);
-    UpdateExecOrder(graph);
-    device::KernelAdjust::GetInstance().InsertDeviceLoopCtrl(graph);
-    device::KernelAdjust::GetInstance().ProcessLoopSink(graph);
-    AscendStreamAssign::GetInstance().AssignStream(NOT_NULL(graph));
+  PROF_START(preprocess_before_run_graph);
+  SetErrorManagerContext();
+  try {
+    if (graph->is_executing_sink()) {
+      device::ascend::InsertAtomicCleanOps(graph->execution_order(), &node_atomics_);
+      UpdateExecOrder(graph);
+      device::KernelAdjust::GetInstance().InsertDeviceLoopCtrl(graph);
+      device::KernelAdjust::GetInstance().ProcessLoopSink(graph);
+      AscendStreamAssign::GetInstance().AssignStream(NOT_NULL(graph));
 #ifndef ENABLE_SECURITY
-    // Insert profiling point, this function must be executed after assign stream.
-    device::KernelAdjust::GetInstance().Profiling(NOT_NULL(graph.get()));
+      // Insert profiling point, this function must be executed after assign stream.
+      device::KernelAdjust::GetInstance().Profiling(NOT_NULL(graph.get()));
 #endif
-    CreateKernel(graph->execution_order());
-    AllocateGraphMemory(NOT_NULL(graph));
-    LoadModel(NOT_NULL(graph));
-    AssignOutputNopNodeDeviceAddress(graph);
-  } else {
-    PreprocessBeforeRunSingleOpGraph(graph);
-    AscendStreamAssign::GetInstance().AssignStream(NOT_NULL(graph));
-    GenKernelEvents(NOT_NULL(graph));
+      CreateKernel(graph->execution_order());
+      AllocateGraphMemory(NOT_NULL(graph));
+      LoadModel(NOT_NULL(graph));
+      AssignOutputNopNodeDeviceAddress(graph);
+    } else {
+      PreprocessBeforeRunSingleOpGraph(graph);
+      AscendStreamAssign::GetInstance().AssignStream(NOT_NULL(graph));
+      GenKernelEvents(NOT_NULL(graph));
+    }
+  } catch (const std::exception &e) {
+    ReportErrorMessage();
+    MS_LOG(EXCEPTION) << "Preprocess failed before run graph " << graph->graph_id();
   }
 
+  PROF_END(preprocess_before_run_graph);
   MS_LOG(INFO) << "Status record: end preprocess before run graph. graph id: " << graph->graph_id();
 }
 
@@ -436,6 +428,7 @@ void AscendDeviceContext::AssignOutputNopNodeDeviceAddress(const KernelGraphPtr 
 
 void AscendDeviceContext::AllocateGraphMemory(const NotNull<KernelGraphPtr> &root_graph) const {
   MS_LOG(INFO) << "Status record: start memory alloc. graph id: " << root_graph->graph_id();
+  PROF_START(graph_memory_alloc);
   MS_EXCEPTION_IF_NULL(runtime_instance_);
   runtime_instance_->ClearGlobalIdleMem();
   memo_.clear();
@@ -447,6 +440,7 @@ void AscendDeviceContext::AllocateGraphMemory(const NotNull<KernelGraphPtr> &roo
   runtime_instance_->AssignDynamicMemory(*root_graph.get());
   runtime_instance_->UpdateRefNodeOutputMem(*root_graph.get());
 
+  PROF_END(graph_memory_alloc);
   MS_LOG(INFO) << "Status record: end memory alloc. graph id: " << root_graph->graph_id()
                << ", Memory Statistics: " << device::ascend::AscendMemAdapter::GetInstance().DevMemStatistics();
   MS_LOG(INFO) << "The dynamic memory pool total size is: "
@@ -484,13 +478,15 @@ void AscendDeviceContext::AssignInputMemory(const NotNull<KernelGraphPtr> &graph
 }
 
 void AscendDeviceContext::LoadModel(const NotNull<KernelGraphPtr> &root_graph) const {
-  MS_LOG(INFO) << "Start LoadModel for graph " << root_graph->graph_id();
+  MS_LOG(INFO) << "Status record: start load model. graph id: " << root_graph->graph_id();
+  PROF_START(load_model);
   MS_EXCEPTION_IF_NULL(runtime_instance_);
   bool ret_ok = runtime_instance_->Load(*root_graph.get(), true);
   if (!ret_ok) {
     MS_LOG(EXCEPTION) << "Load task error!";
   }
-  MS_LOG(INFO) << "Finish!";
+  PROF_END(load_model);
+  MS_LOG(INFO) << "Status record: end load model. graph id: " << root_graph->graph_id();
 }
 
 bool AscendDeviceContext::AllocateMemory(DeviceAddress *const &address, size_t size) const {
@@ -542,6 +538,8 @@ bool AscendDeviceContext::ExecuteGraph(const KernelGraphPtr &graph) const {
   const uint64_t kUSecondInSecond = 1000000;
   bool ret = false;
   if (graph->is_executing_sink()) {
+    InsertEventBeforeRunTask(graph);
+
 #if defined(_WIN32) || defined(_WIN64)
     auto start_time = std::chrono::steady_clock::now();
 #else
@@ -572,9 +570,11 @@ bool AscendDeviceContext::ExecuteGraph(const KernelGraphPtr &graph) const {
 
 bool AscendDeviceContext::LaunchGraph(const KernelGraphPtr &graph) const {
   MS_LOG(INFO) << "Status record: start launch graph. graph id: " << graph->graph_id();
+  PROF_START(launch_graph);
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(runtime_instance_);
   runtime_instance_->SetContext();
+  SetErrorManagerContext();
   device::KernelAdjust::GetInstance().LoadDeviceLoopCtrlParameters(graph);
   auto ret = ExecuteGraph(graph);
   if (!ret) {
@@ -583,6 +583,7 @@ bool AscendDeviceContext::LaunchGraph(const KernelGraphPtr &graph) const {
     return ret;
   }
   ReportWarningMessage();
+  PROF_END(launch_graph);
   MS_LOG(INFO) << "Status record: end launch graph. graph id: " << graph->graph_id();
   return ret;
 }
@@ -593,6 +594,8 @@ void AscendDeviceContext::ReportErrorMessage() const {
     MS_LOG(ERROR) << "Ascend error occurred, error message:\n" << error_message;
   }
 }
+
+void AscendDeviceContext::SetErrorManagerContext() const { ErrorManager::GetInstance().GenWorkStreamIdDefault(); }
 
 void AscendDeviceContext::ReportWarningMessage() const {
   const string &warning_message = ErrorManager::GetInstance().GetWarningMessage();
@@ -646,7 +649,7 @@ void AscendDeviceContext::PreprocessBeforeRunSingleOpGraph(const KernelGraphPtr 
     }
 
     // Save the nop_op that needs to be memcpy
-    if (op_name == prim::kPrimTranspose->name() && AnfAlgo::HasNodeAttr("nop_op", node)) {
+    if (op_name == prim::kPrimTranspose->name() && AnfAlgo::HasNodeAttr(kAttrNopOp, node)) {
       nop_op_to_memcpy_.insert(node);
     }
   }
@@ -860,6 +863,23 @@ bool AscendDeviceContext::LaunchAtomicClean(const CNodePtr &node, const std::vec
   auto kernel_mod = AnfAlgo::GetKernelMod(atomic_node);
   MS_EXCEPTION_IF_NULL(kernel_mod);
   return kernel_mod->Launch(atomic_inputs, {}, {}, GetKernelStream(atomic_node));
+}
+
+void AscendDeviceContext::InsertEventBeforeRunTask(const KernelGraphPtr &graph) const {
+  MS_EXCEPTION_IF_NULL(graph);
+  if (!graph->is_executing_sink() || graph->is_dynamic_shape()) {
+    return;
+  }
+  MS_LOG(DEBUG) << "Insert event between PyNative and Graph";
+  MS_EXCEPTION_IF_NULL(runtime_instance_);
+  auto model_stream = runtime_instance_->GetModelStream(graph->graph_id());
+  auto compute_event = runtime_instance_->CreateDeviceEvent();
+  MS_EXCEPTION_IF_NULL(compute_event);
+  compute_event->set_wait_stream(model_stream);
+  compute_event->set_record_stream(compute_stream_);
+  compute_event->RecordEvent();
+  compute_event->WaitEvent();
+  graph_event_[graph->graph_id()] = compute_event;
 }
 
 MS_REGISTER_DEVICE(kAscendDevice, AscendDeviceContext);

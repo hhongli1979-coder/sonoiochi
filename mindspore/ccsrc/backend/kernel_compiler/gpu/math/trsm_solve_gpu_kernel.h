@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -30,13 +30,10 @@ namespace kernel {
 constexpr auto kAVectorxDimNum = 1;
 constexpr auto kAMatrixDimNum = 2;
 template <typename T>
-class TrsmGpuKernel : public GpuKernel {
+class TrsmGpuKernelMod : public NativeGpuKernelMod {
  public:
-  TrsmGpuKernel() = default;
-  ~TrsmGpuKernel() = default;
-  const std::vector<size_t> &GetInputSizeList() const override { return input_size_list_; }
-  const std::vector<size_t> &GetOutputSizeList() const override { return output_size_list_; }
-  const std::vector<size_t> &GetWorkspaceSizeList() const override { return workspace_size_list_; }
+  TrsmGpuKernelMod() = default;
+  ~TrsmGpuKernelMod() = default;
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs, void *stream_ptr) override {
@@ -118,31 +115,41 @@ class TrsmGpuKernel : public GpuKernel {
     return true;
   }
   bool Init(const CNodePtr &kernel_node) override {
-    auto kernel_name = AnfAlgo::GetCNodeName(kernel_node);
+    kernel_name_ = AnfAlgo::GetCNodeName(kernel_node);
     kernel_node_ = kernel_node;
     blas_handle_ = device::gpu::GPUDeviceManager::GetInstance().GetCublasHandle();
     auto A_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
     auto b_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 1);
     is_null_input_ =
-      CHECK_SHAPE_NULL(A_shape, kernel_name, "input_A") || CHECK_SHAPE_NULL(b_shape, kernel_name, "input_b");
+      CHECK_SHAPE_NULL(A_shape, kernel_name_, "input_A") || CHECK_SHAPE_NULL(b_shape, kernel_name_, "input_b");
     if (is_null_input_) {
       InitSizeLists();
       return true;
     }
 
+    if (A_shape.size() != kAMatrixDimNum) {
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', A should be 2D, but got [" << A_shape.size()
+                        << "] dimensions.";
+    }
     if (A_shape[kDim0] != A_shape[kDim1]) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the shape of input should be square matrix, but got ["
-                        << A_shape[kDim0] << " X " << A_shape[kDim1] << "]";
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_
+                        << "', the shape of input matrix A should be square matrix like [N X N], but got ["
+                        << A_shape[kDim0] << " X " << A_shape[kDim1] << "].";
     }
     m_ = A_shape[kDim0];
 
     if (b_shape.size() != kAVectorxDimNum && b_shape.size() != kAMatrixDimNum) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the dimension of input should be 1 or 2, but got "
-                        << b_shape.size();
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', b should be 1D or 2D,  but got [" << b_shape.size()
+                        << "] dimensions.";
     }
     if (b_shape[kDim0] != m_) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the shape of input should be [" << m_ << "], but got ["
-                        << b_shape[kDim0] << "]";
+      if (b_shape.size() == kAVectorxDimNum) {
+        MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the shape of input should be [" << m_ << "], but got ["
+                          << b_shape[kDim0] << "].";
+      } else {
+        MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the shape of input should be [" << m_ << " X "
+                          << b_shape[kDim1] << "], but got [" << b_shape[kDim0] << " X " << b_shape[kDim1] << "].";
+      }
     }
     if (b_shape.size() == kAVectorxDimNum || (b_shape.size() == kAMatrixDimNum && b_shape[kDim1] == 1)) {
       n_ = 1;
@@ -154,14 +161,7 @@ class TrsmGpuKernel : public GpuKernel {
     ldb_ = SizeToInt(m_);
 
     const std::string trans = AnfAlgo::GetNodeAttr<std::string>(kernel_node, "trans");
-    // converting row major to col major is the same as reverting the trans flag
-    if (trans == "N") {
-      trans_ = CUBLAS_OP_T;
-    } else if (trans == "T") {
-      trans_ = CUBLAS_OP_N;
-    } else {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', trans should be in [N, T], but got [" << trans << "]";
-    }
+    SetOperation(trans);
 
     bool lower = AnfAlgo::GetNodeAttr<bool>(kernel_node, "lower");
     // reverting the trans flag by default, so also flip the lower flag
@@ -195,6 +195,19 @@ class TrsmGpuKernel : public GpuKernel {
     }
   }
 
+  void SetOperation(const std::string &trans) {
+    // converting row major to col major is the same as reverting the trans flag
+    if (trans == "N") {
+      trans_ = CUBLAS_OP_T;
+    } else if (trans == "T") {
+      trans_ = CUBLAS_OP_N;
+    } else if (trans == "C") {
+      trans_ = CUBLAS_OP_N;
+    } else {
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', trans should be in [N, T, C], but got [" << trans << "].";
+    }
+  }
+
  private:
   size_t m_{0};
   size_t n_{0};
@@ -205,9 +218,6 @@ class TrsmGpuKernel : public GpuKernel {
   cublasFillMode_t uplo_{CUBLAS_FILL_MODE_UPPER};
   cublasOperation_t trans_{CUBLAS_OP_N};
   cublasDiagType_t unit_diagonal_{CUBLAS_DIAG_NON_UNIT};
-  std::vector<size_t> input_size_list_;
-  std::vector<size_t> output_size_list_;
-  std::vector<size_t> workspace_size_list_;
 };
 }  // namespace kernel
 }  // namespace mindspore

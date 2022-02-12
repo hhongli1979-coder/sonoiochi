@@ -82,6 +82,8 @@ public class LocalFLParameter {
     private boolean stopJobFlag = false;
     private MSConfig msConfig = new MSConfig();
     private boolean useSSL = true;
+    private float lr = 0.1f;
+
 
     private LocalFLParameter() {
         // set classifierWeightName albertWeightName
@@ -163,9 +165,10 @@ public class LocalFLParameter {
         }
         if ((!EncryptLevel.DP_ENCRYPT.toString().equals(encryptLevel)) &&
                 (!EncryptLevel.NOT_ENCRYPT.toString().equals(encryptLevel)) &&
+                (!EncryptLevel.SIGNDS.toString().equals(encryptLevel)) &&
                 (!EncryptLevel.PW_ENCRYPT.toString().equals(encryptLevel))) {
             LOGGER.severe(Common.addTag("[localFLParameter] the parameter of <encryptLevel> is " + encryptLevel + " ," +
-                    " it must be DP_ENCRYPT or NOT_ENCRYPT or PW_ENCRYPT, please check it before setting"));
+                    " it must be DP_ENCRYPT or NOT_ENCRYPT or PW_ENCRYPT or SIGNDS, please check it before setting"));
             throw new IllegalArgumentException();
         }
         this.encryptLevel = encryptLevel;
@@ -232,12 +235,19 @@ public class LocalFLParameter {
         msConfig.init(DeviceType, threadNum, cpuBindMode, enable_fp16);
     }
 
-
     public boolean isUseSSL() {
         return useSSL;
     }
 
     public void setUseSSL(boolean useSSL) {
         this.useSSL = useSSL;
+    }
+
+    public float getLr() {
+        return lr;
+    }
+
+    public void setLr(float lr) {
+        this.lr = lr;
     }
 }

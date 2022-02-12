@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -212,7 +212,7 @@ STATUS ChangeOpPad(const FuncGraphPtr &func_graph, const CNodePtr &cnode, Format
   lite::DataInfo data_info;
   int status;
   if (utils::isa<Parameter>(second_input)) {
-    status = lite::FetchDataFromParameterNode(cnode, kInputIndexTwo, converter::kFmkTypeMs, false, &data_info, true);
+    status = lite::FetchDataFromParameterNode(cnode, kInputIndexTwo, converter::kFmkTypeMs, &data_info, true);
   } else if (utils::isa<ValueNode>(second_input)) {
     status = lite::FetchDataFromValueNode(cnode, kInputIndexTwo, converter::kFmkTypeMs, false, &data_info, true);
   } else {
@@ -498,7 +498,7 @@ STATUS TransposeStrategy::TransposeInsertDependOnShape(const FuncGraphPtr &func_
   }
   CNodePtr base_node = before ? cnode : node_users.front().first->cast<CNodePtr>();
   MS_ASSERT(base_node != nullptr);
-  size_t input_index = before ? index : node_users.front().second;
+  size_t input_index = before ? index : static_cast<size_t>(node_users.front().second);
   auto shape = node_infer_shape_.GetInputShape(base_node, input_index);
   if (!shape.empty() && shape.size() != kNH2NC.size()) {
     return lite::RET_NO_CHANGE;
@@ -538,7 +538,8 @@ bool TransposeStrategy::IsInOutCanFuison(const std::vector<AnfNodePtr> &nodes, s
   return true;
 }
 
-void TransposeStrategy::DecidePreAndPostTransType(TransTypePair *trans_info, TransTypePair *trans_insert_info) const {
+void TransposeStrategy::DecidePreAndPostTransType(const TransTypePair *trans_info,
+                                                  TransTypePair *trans_insert_info) const {
   if (trans_info->pre_ == trans_info->post_) {
     return;
   }

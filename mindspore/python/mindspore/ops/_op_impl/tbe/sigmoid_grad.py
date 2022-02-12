@@ -16,7 +16,7 @@
 """SigmoidGrad op"""
 from mindspore.ops.op_info_register import op_info_register, TBERegOp, DataType
 
-sigmoid_cross_entropy_with_logits_op_info = TBERegOp("SigmoidGrad") \
+sigmoid_grad_op_info = TBERegOp("SigmoidGrad") \
     .fusion_type("OPAQUE") \
     .async_flag(False) \
     .binfile_name("sigmoid_grad.so") \
@@ -33,7 +33,7 @@ sigmoid_cross_entropy_with_logits_op_info = TBERegOp("SigmoidGrad") \
     .get_op_info()
 
 
-@op_info_register(sigmoid_cross_entropy_with_logits_op_info)
+@op_info_register(sigmoid_grad_op_info)
 def _sigmoid_grad_tbe():
     """SigmoidGrad TBE register"""
     return

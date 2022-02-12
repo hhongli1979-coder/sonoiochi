@@ -472,7 +472,10 @@ bool AscendKernelRuntime::GenTask(const session::KernelGraph &graph) {
   }
   MS_LOG(INFO) << "GenTask start. GraphId:" << graph.graph_id();
 #ifndef ENABLE_SECURITY
-  DumpJsonParser::GetInstance().UpdateNeedDumpKernels(graph);
+  if (!MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_MINDRT)) {
+    // Update needed dump kernels for old runtime.
+    DumpJsonParser::GetInstance().UpdateNeedDumpKernels(graph);
+  }
 #endif
 #ifdef MEM_REUSE_DEBUG
   if (!EnvConfigParser::GetInstance().GetSysMemreuse()) {
@@ -804,10 +807,10 @@ DeviceAddressPtr AscendKernelRuntime::GetInternalDeviceAddress(const session::Ke
     if (graph_output.first == nullptr) {
       continue;
     }
-    if (!AnfAlgo::OutputAddrExist(graph_output.first, 0)) {
+    if (!AnfAlgo::OutputAddrExist(graph_output.first, graph_output.second)) {
       return nullptr;
     }
-    auto output_device_address = AnfAlgo::GetMutableOutputAddr(graph_output.first, 0);
+    auto output_device_address = AnfAlgo::GetMutableOutputAddr(graph_output.first, graph_output.second);
     MS_EXCEPTION_IF_NULL(output_device_address);
     if (output_device_address->DeviceType() == DeviceAddressType::kAscend) {
       return output_device_address;
@@ -870,6 +873,64 @@ void AscendKernelRuntime::GenKernelEvents(const session::KernelGraph &graph) {
       kernel_pre_run_events[kernel].emplace_back([pre_event]() { pre_event->WaitEvent(); });
     }
   }
+  ProcessBoundaryEvent(kernels, &kernel_post_run_events, last_stream_nodes);
+  graph_kernel_events_map_[graph.graph_id()] = std::move(kernel_events);
+}
+
+void AscendKernelRuntime::GenKernelEventsForMindRT(const session::KernelGraph &graph) {
+  auto &kernels = graph.execution_order();
+  if (kernels.empty() || graph_kernel_events_map_.find(graph.graph_id()) != graph_kernel_events_map_.end()) {
+    return;
+  }
+  std::vector<size_t> last_stream_nodes;
+  SetKernelModStream(kernels, &last_stream_nodes);
+  auto kernel_events = std::pair<std::map<AnfNodePtr, std::vector<std::function<void()>>>,
+                                 std::map<AnfNodePtr, std::vector<std::function<void()>>>>();
+  auto &kernel_pre_run_events = kernel_events.first;
+  auto &kernel_post_run_events = kernel_events.second;
+  for (size_t i = 0; i < kernels.size(); ++i) {
+    auto &kernel = kernels[i];
+    auto curr_stream_id = AnfAlgo::GetStreamId(kernel);
+    if (stream_id_map_.find(curr_stream_id) == stream_id_map_.end()) {
+      MS_LOG(EXCEPTION) << "Stream " << curr_stream_id << "has not been created.";
+    }
+    auto wait_stream = stream_id_map_[curr_stream_id];
+    std::vector<AnfNodePtr> used_kernels;
+    std::set<AnfNodePtr> visited_kernels;
+    AnfAlgo::GetAllVisitedCNode(kernel, &used_kernels, &visited_kernels);
+    bool found_depend = false;
+    std::set<AnfNodePtr> record_nodes;
+    // set events for nodes and its input: [input_node_stream, node_stream]
+    for (auto &visited : used_kernels) {
+      auto pre_cnode_stream_id = AnfAlgo::GetStreamId(visited);
+      if (stream_id_map_.find(pre_cnode_stream_id) == stream_id_map_.end()) {
+        MS_LOG(EXCEPTION) << "Stream " << pre_cnode_stream_id << "has not been created.";
+      }
+      if (pre_cnode_stream_id == curr_stream_id) {
+        found_depend = true;
+        continue;
+      }
+      if (record_nodes.find(visited) == record_nodes.end()) {
+        found_depend = true;
+        auto record_stream = stream_id_map_[pre_cnode_stream_id];
+        auto event = CreateDeviceEvent();
+        event->set_wait_stream(wait_stream);
+        event->set_record_stream(record_stream);
+        kernel_post_run_events[visited].emplace_back([event]() { event->RecordEvent(); });
+        kernel_pre_run_events[kernel].emplace_back([event]() { event->WaitEvent(); });
+      }
+      record_nodes.insert(visited);
+    }
+    // for start_node(no inputs), set event [stream_, start_node_stream]
+    if (!found_depend && wait_stream != stream_) {
+      auto pre_event = CreateDeviceEvent();
+      pre_event->set_wait_stream(wait_stream);
+      pre_event->set_record_stream(stream_);
+      kernel_pre_run_events[kernel].emplace_back([pre_event]() { pre_event->RecordEvent(); });
+      kernel_pre_run_events[kernel].emplace_back([pre_event]() { pre_event->WaitEvent(); });
+    }
+  }
+  // find end node of graph by last_stream_nodes, and set event [last_node_stream, stream_]
   ProcessBoundaryEvent(kernels, &kernel_post_run_events, last_stream_nodes);
   graph_kernel_events_map_[graph.graph_id()] = std::move(kernel_events);
 }

@@ -230,18 +230,6 @@ TensorPtr CreateOutputTensor(const AnfNodePtr &output_node, size_t output_index)
   return tensor;
 }
 
-void UpdateOutput(const std::vector<session::KernelWithIndex> &output_nodes, VectorRef *const outputs) {
-  MS_EXCEPTION_IF_NULL(outputs);
-  for (auto &item_with_index : output_nodes) {
-    MS_EXCEPTION_IF_NULL(item_with_index.first);
-    // if is graph return nothing ,the function should return a null anylist
-    if (AnfAlgo::GetOutputTensorNum(item_with_index.first) == 0) {
-      continue;
-    }
-    outputs->emplace_back(CreateOutputTensor(item_with_index.first, item_with_index.second));
-  }
-}
-
 void ClearGraphDeviceAddress(const KernelGraphPtr &graph, const DeviceContext *device_context, bool is_gradient_out) {
   MS_EXCEPTION_IF_NULL(graph);
   for (const auto &node : graph->execution_order()) {
@@ -451,6 +439,7 @@ const ActorInfo &MindRTBackend::CompileGraphs(const FuncGraphPtr &func_graph) {
   MS_EXCEPTION_IF_NULL(graph_compiler_);
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_LOG(INFO) << "Status record: start compile function graph: " << func_graph->ToString();
+  PROF_START(compile_func_graph);
   auto root_graph = WrapPrimitives(func_graph);
   MS_EXCEPTION_IF_NULL(root_graph);
   root_graph_ = root_graph.get();
@@ -489,6 +478,7 @@ const ActorInfo &MindRTBackend::CompileGraphs(const FuncGraphPtr &func_graph) {
   MS_EXCEPTION_IF_NULL(graph_compiler_info);
   const ActorInfo &actor_info = graph_compiler_info->name_;
   (void)actor_to_graph_compiler_info_.emplace(graph_compiler_info->name_, std::move(graph_compiler_info));
+  PROF_END(compile_func_graph);
   MS_LOG(INFO) << "Status record: end compile function graph: " << func_graph->ToString()
                << ", produce actor: " << actor_info;
   return actor_info;
@@ -517,12 +507,12 @@ bool MindRTBackend::CompileGraph(const FuncGraphPtr &func_graph) {
 
   // Foreach the segments to compile graph.
   for (const auto &segment : new_segments) {
-    CompileGraph(segment, contain_multi_target);
+    CompileGraph(segment, contain_multi_target, func_graph->is_bprop());
   }
   return true;
 }
 
-void MindRTBackend::CompileGraph(const GraphSegmentPtr &segment, bool contain_multi_target) {
+void MindRTBackend::CompileGraph(const GraphSegmentPtr &segment, bool contain_multi_target, bool run_in_pynative) {
   MS_EXCEPTION_IF_NULL(segment);
   // Compile the normal nodes, which doesn't contain the cut node.
   if (segment->nodes_.size() == 0) {
@@ -548,13 +538,14 @@ void MindRTBackend::CompileGraph(const GraphSegmentPtr &segment, bool contain_mu
     auto context_ptr = MsContext::GetInstance();
     MS_EXCEPTION_IF_NULL(context_ptr);
     // There will be more than one kernel graph in heterogeneous scenario in a ms function of PyNative Mode.
-    if (contain_multi_target && ms_execution_mode_ == kPynativeMode) {
+    if ((contain_multi_target || !run_in_pynative) && ms_execution_mode_ == kPynativeMode) {
       real_execution_mode_ = kGraphMode;
       context_ptr->set_param<int>(MS_CTX_EXECUTION_MODE, kGraphMode);
+      MS_LOG(INFO) << "PyNative graph Compile and Run in GRAPH_MODE";
     }
 
     // Compile graph.
-    auto graph_id = graph_compiler_->CompileGraph(segment, outputs, device_context);
+    auto graph_id = graph_compiler_->CompileGraph(segment, outputs, device_context, run_in_pynative);
 
     if (ms_execution_mode_ != real_execution_mode_) {
       context_ptr->set_param<int>(MS_CTX_EXECUTION_MODE, ms_execution_mode_);
@@ -565,9 +556,9 @@ void MindRTBackend::CompileGraph(const GraphSegmentPtr &segment, bool contain_mu
     const auto &func_graph = segment->nodes_[0]->func_graph();
     MS_EXCEPTION_IF_NULL(func_graph);
     if (func_graph_to_kernel_graph_ids_.find(func_graph) == func_graph_to_kernel_graph_ids_.end()) {
-      func_graph_to_kernel_graph_ids_[func_graph].emplace_back(std::vector<GraphId>{graph_id});
+      (void)func_graph_to_kernel_graph_ids_[func_graph].emplace_back(std::vector<GraphId>{graph_id});
     } else {
-      func_graph_to_kernel_graph_ids_[func_graph].back().emplace_back(graph_id);
+      (void)func_graph_to_kernel_graph_ids_[func_graph].back().emplace_back(graph_id);
     }
   } else {
     // Compile the cut node.
@@ -579,7 +570,7 @@ void MindRTBackend::CompileGraph(const GraphSegmentPtr &segment, bool contain_mu
         AnfAlgo::CheckPrimitiveType(cut_node, prim::kPrimSwitchLayer)) {
       const auto &func_graph = cut_node->func_graph();
       MS_EXCEPTION_IF_NULL(func_graph);
-      func_graph_to_kernel_graph_ids_[func_graph].emplace_back(std::vector<GraphId>());
+      (void)func_graph_to_kernel_graph_ids_[func_graph].emplace_back(std::vector<GraphId>());
     }
   }
 }
@@ -799,7 +790,7 @@ void PushTupleTensor(const VectorRef &args, const std::vector<AnfNodePtr> &param
   if (position >= args.size()) {
     MS_LOG(INFO) << "Position out of args range, position value is " << position << " and args size is " << args.size()
                  << ".";
-    input_tensor->push_back(nullptr);
+    (void)input_tensor->emplace_back(nullptr);
     return;
   }
   auto value_tuple = utils::cast<ValueTuplePtr>(args[position]);
@@ -905,6 +896,8 @@ void MindRTBackend::RunGraph(const ActorInfo &actor_info, const VectorRef &args,
   const auto &graph_compiler_info = *(graph_iter->second);
   const auto &origin_parameters = graph_compiler_info.origin_parameters_order_;
 
+  SyncLazyTasks();
+
   // Transform args to input tensors.
   // Input tensors of the graph.
   std::vector<std::vector<tensor::TensorPtr>> input_tensors;
@@ -990,6 +983,16 @@ BaseRef MindRTBackend::ConstructOutputByAbstract(const abstract::AbstractBasePtr
     return outputs;
   }
 
+  if (abstract->isa<abstract::AbstractCOOTensor>()) {
+    auto coo_tensor_abstract = abstract->cast<abstract::AbstractCOOTensorPtr>();
+    MS_EXCEPTION_IF_NULL(coo_tensor_abstract);
+    outputs.emplace_back(ConstructOutputByAbstract(coo_tensor_abstract->indices(), output_tensors, output_position));
+    outputs.emplace_back(ConstructOutputByAbstract(coo_tensor_abstract->values(), output_tensors, output_position));
+    outputs.emplace_back(
+      ConstructOutputByAbstract(coo_tensor_abstract->dense_shape(), output_tensors, output_position));
+    return outputs;
+  }
+
   if (!abstract->isa<abstract::AbstractTuple>()) {
     (*output_position)++;
     return output_tensors[(*output_position) - 1];
@@ -1014,7 +1017,7 @@ void MindRTBackend::ConstructOutputs(const AnfNodePtr &output_node,
   const PrimitiveSet expand_prims{
     prim::kPrimMakeTuple,
     prim::kPrimMakeCSRTensor,
-    prim::kPrimMakeSparseTensor,
+    prim::kPrimMakeCOOTensor,
     prim::kPrimMakeRowTensor,
   };
   // The MakeTuple/MakeSaprse node need expand and recurse.
@@ -1125,9 +1128,9 @@ std::unique_ptr<GraphCompilerInfo> MindRTBackend::ConstructGraphCompilerInfo(con
       for (const auto &graph_id : sub_kernel_graphs_ids) {
         const auto &kernel_graph = graph_compiler_->Fetch(graph_id);
         MS_EXCEPTION_IF_NULL(kernel_graph);
-        kernel_graphs.emplace_back(kernel_graph);
+        (void)kernel_graphs.emplace_back(kernel_graph);
       }
-      func_graph_to_kernel_graphs[func_graph].emplace_back(kernel_graphs);
+      (void)func_graph_to_kernel_graphs[func_graph].emplace_back(kernel_graphs);
     }
   }
 
@@ -1135,7 +1138,7 @@ std::unique_ptr<GraphCompilerInfo> MindRTBackend::ConstructGraphCompilerInfo(con
   parser->Parse(control_nodes_, graphs, device_contexts, root_graph, func_graph_to_kernel_graphs);
 
   runtime::KernelMapPosition outputs_order;
-  size_t outputs_num = 0;
+  size_t outputs_num;
   const auto &root_output =
     AnfAlgo::VisitKernelWithReturnType(root_graph->output(), 0, false, {prim::kPrimTupleGetItem}).first;
   size_t position = 0;
@@ -1385,9 +1388,8 @@ void MindRTBackend::RunOpInternal(bool single_op_cache_hit, GraphCompilerInfo *g
       op_lazy_builder.PushOpBuildTask(std::make_shared<runtime::OpBuildTask>(run_op_context));
     }
     op_lazy_builder.PushOpRunTask(std::make_shared<runtime::OpRunTask>(run_op_context));
-    if (!op_lazy_builder.registered()) {
-      op_lazy_builder.Register([this]() { LazyExecuteTaskCallback(); });
-    }
+    // Callbacks need to be re-registered in heterogeneous scenarios.
+    op_lazy_builder.Register([this]() { LazyExecuteTaskCallback(); });
     if (op_lazy_builder.QueueFull()) {
       op_lazy_builder.ExecuteRemainingTasks();
     }
@@ -1444,6 +1446,20 @@ void MindRTBackend::CompileSingleOpGraph(const KernelGraphPtr &graph, const Devi
   // Workspace need to be initialized in Actor::Init().
   // So `Schedule` need to execute after `CreateKernelWorkspaceDeviceAddress`.
   runtime::GraphScheduler::GetInstance().Schedule(actor_set);
+}
+
+void MindRTBackend::UpdateOutput(const std::vector<session::KernelWithIndex> &output_nodes, VectorRef *const outputs) {
+  MS_EXCEPTION_IF_NULL(outputs);
+  for (auto &item_with_index : output_nodes) {
+    MS_EXCEPTION_IF_NULL(item_with_index.first);
+    if (AnfAlgo::GetOutputTensorNum(item_with_index.first) == 0) {
+      continue;
+    }
+    auto output_tensor = CreateOutputTensor(item_with_index.first, item_with_index.second);
+    MS_EXCEPTION_IF_NULL(output_tensor);
+    output_tensor->set_lazy_callback([]() { runtime::OpLazyBuilder::GetInstance().ExecuteRemainingTasks(); });
+    outputs->emplace_back(output_tensor);
+  }
 }
 }  // namespace compile
 }  // namespace mindspore

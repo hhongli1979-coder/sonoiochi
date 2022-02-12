@@ -25,25 +25,6 @@
 namespace mindspore {
 namespace opt {
 namespace {
-bool CheckAndGetMatMulIndex(const CNodePtr &cnode, size_t *index) {
-  MS_ASSERT(cnode != nullptr && index != nullptr);
-  if (cnode->size() != kInputSizeThree) {
-    return false;
-  }
-  size_t matmul_index = 0;
-  for (size_t i = 1; i < cnode->size(); ++i) {
-    if (CheckPrimitiveType(cnode->input(i), prim::kPrimMatMulFusion)) {
-      matmul_index = i;
-      break;
-    }
-  }
-  if (matmul_index == 0) {
-    return false;
-  }
-  *index = matmul_index;
-  return true;
-}
-
 bool IsPrimitiveProper(const CNodePtr &add_cnode, const CNodePtr &matmul_cnode, int index) {
   auto add_primc = GetValueNode<PrimitiveCPtr>(add_cnode->input(0));
   MS_CHECK_TRUE_RET(add_primc != nullptr, false);
@@ -169,7 +150,7 @@ AnfNodePtr MatMulAddFusion::Process(const std::string &pattern_name, const FuncG
   }
 
   size_t index = 0;
-  if (!CheckAndGetMatMulIndex(add_cnode, &index)) {
+  if (!CheckAndGetCnodeIndex(add_cnode, &index, prim::kPrimMatMulFusion)) {
     return nullptr;
   }
   auto matmul_cnode = add_cnode->input(index)->cast<CNodePtr>();

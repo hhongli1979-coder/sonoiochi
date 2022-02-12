@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -31,7 +31,7 @@ constexpr size_t kkAvgPoolingGradStrideSize = 4;
 constexpr size_t kkAvgPoolingGradPadSize = 2;
 }  // namespace
 
-void AvgPoolingGradCPUKernel::InitKernel(const CNodePtr &kernel_node) {
+void AvgPoolingGradCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
   kernel_name_ = AnfAlgo::GetCNodeName(kernel_node);
   std::vector<size_t> src_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
@@ -65,26 +65,26 @@ void AvgPoolingGradCPUKernel::InitKernel(const CNodePtr &kernel_node) {
   dnnl::memory::dims padding_r{int_padding_r[0], int_padding_r[1]};
 
   // pooling_avg forward description
-  dnnl::pooling_forward::desc desc =
-    dnnl::pooling_forward::desc(dnnl::prop_kind::forward_training, dnnl::algorithm::pooling_avg, src_desc, dst_desc,
-                                strides_dims, kernels_dims, padding_l, padding_r);
-  auto prim_desc = dnnl::pooling_forward::primitive_desc(desc, engine_);
+  auto desc =
+    CreateDesc<dnnl::pooling_forward::desc>(dnnl::prop_kind::forward_training, dnnl::algorithm::pooling_avg, src_desc,
+                                            dst_desc, strides_dims, kernels_dims, padding_l, padding_r);
+  auto prim_desc = CreateDesc<dnnl::pooling_forward::primitive_desc>(desc, engine_);
 
   // pooling_avg backward description
-  dnnl::pooling_backward::desc backward_desc = dnnl::pooling_backward::desc(
-    dnnl::algorithm::pooling_avg, src_desc, dst_desc, strides_dims, kernels_dims, padding_l, padding_r);
-  auto backward_prim_desc = dnnl::pooling_backward::primitive_desc(backward_desc, engine_, prim_desc);
+  auto backward_desc = CreateDesc<dnnl::pooling_backward::desc>(dnnl::algorithm::pooling_avg, src_desc, dst_desc,
+                                                                strides_dims, kernels_dims, padding_l, padding_r);
+  auto backward_prim_desc = CreateDesc<dnnl::pooling_backward::primitive_desc>(backward_desc, engine_, prim_desc);
 
-  primitive_ = std::make_shared<dnnl::pooling_backward>(backward_prim_desc);
+  primitive_ = CreatePrimitive<dnnl::pooling_backward>(backward_prim_desc);
   AddArgument(DNNL_ARG_SRC, src_desc);
   AddArgument(DNNL_ARG_DST, dst_desc);
   AddArgument(DNNL_ARG_DIFF_SRC, src_desc);
   AddArgument(DNNL_ARG_DIFF_DST, dst_desc);
 }
 
-bool AvgPoolingGradCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
-                                     const std::vector<kernel::AddressPtr> &,
-                                     const std::vector<kernel::AddressPtr> &outputs) {
+bool AvgPoolingGradCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs,
+                                        const std::vector<kernel::AddressPtr> &,
+                                        const std::vector<kernel::AddressPtr> &outputs) {
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kAvgPoolingGradInputsNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kkAvgPoolingGradOutputsNum, kernel_name_);
   SetArgumentHandle(DNNL_ARG_SRC, inputs[0]->addr);

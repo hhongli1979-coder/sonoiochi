@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -44,8 +44,7 @@ class UpdateModelKernel : public RoundKernel {
   ~UpdateModelKernel() override = default;
 
   void InitKernel(size_t threshold_count) override;
-  bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
-              const std::vector<AddressPtr> &outputs);
+  bool Launch(const uint8_t *req_data, size_t len, const std::shared_ptr<ps::core::MessageHandler> &message) override;
   bool Reset() override;
 
   // In some cases, the last updateModel message means this server iteration is finished.
@@ -53,19 +52,23 @@ class UpdateModelKernel : public RoundKernel {
 
  private:
   ResultCode ReachThresholdForUpdateModel(const std::shared_ptr<FBBuilder> &fbb);
-  ResultCode UpdateModel(const schema::RequestUpdateModel *update_model_req, const std::shared_ptr<FBBuilder> &fbb);
+  ResultCode UpdateModel(const schema::RequestUpdateModel *update_model_req, const std::shared_ptr<FBBuilder> &fbb,
+                         const PBMetadata &device_metas);
   std::map<std::string, UploadData> ParseFeatureMap(const schema::RequestUpdateModel *update_model_req);
   ResultCode CountForUpdateModel(const std::shared_ptr<FBBuilder> &fbb,
                                  const schema::RequestUpdateModel *update_model_req);
   sigVerifyResult VerifySignature(const schema::RequestUpdateModel *update_model_req);
   void BuildUpdateModelRsp(const std::shared_ptr<FBBuilder> &fbb, const schema::ResponseCode retcode,
                            const std::string &reason, const std::string &next_req_time);
-
+  ResultCode VerifyUpdateModel(const schema::RequestUpdateModel *update_model_req,
+                               const std::shared_ptr<FBBuilder> &fbb, const PBMetadata &device_metas);
   // The executor is for updating the model for updateModel request.
   Executor *executor_{nullptr};
 
   // The time window of one iteration.
   size_t iteration_time_window_{0};
+
+  std::unique_ptr<std::thread> last_count_thread_;
 };
 }  // namespace kernel
 }  // namespace server

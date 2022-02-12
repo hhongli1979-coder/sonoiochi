@@ -15,11 +15,13 @@
  */
 
 #include "utils/context/context_extends.h"
+#include <cstdlib>
 #include <map>
 #include <string>
 #include <memory>
 #include <thread>
 #include "pybind11/pybind11.h"
+#include "utils/config_manager.h"
 #include "utils/ms_utils.h"
 #include "utils/convert_utils_base.h"
 #ifndef NO_DLIB
@@ -194,9 +196,11 @@ void GetGeOptions(const std::shared_ptr<MsContext> &ms_context_ptr, std::map<std
     (*ge_options)["ge.variableMemoryMaxSize"] = ms_context_ptr->get_param<std::string>(MS_CTX_VARIABLE_MEMORY_MAX_SIZE);
   }
 
-#if ENABLE_TRAIN == 1
-  (*ge_options)["ge.graphRunMode"] = "1";
-#endif
+  auto training = common::GetEnv("MS_GE_TRAIN");
+  if (training == "1") {
+    (*ge_options)["ge.graphRunMode"] = "1";
+  }
+
   SetDisableReuseMemoryFlag(ge_options);
   SetHcclOptions(ms_context_ptr, ge_options);
 
@@ -375,7 +379,12 @@ struct DeviceTypeSetRegister {
   DeviceTypeSetRegister() {
     MsContext::device_type_seter([](std::shared_ptr<MsContext> &device_type_seter) {
 #if defined(ENABLE_D)
-      device_type_seter.reset(new (std::nothrow) MsContext("ms", kAscendDevice));
+      auto enable_ge = std::getenv("MS_ENABLE_GE");
+      if (enable_ge != nullptr && std::string(enable_ge) == "1") {
+        device_type_seter.reset(new (std::nothrow) MsContext("ge", kAscendDevice));
+      } else {
+        device_type_seter.reset(new (std::nothrow) MsContext("ms", kAscendDevice));
+      }
 #elif defined(ENABLE_GPU)
       device_type_seter.reset(new (std::nothrow) MsContext("ms", kGPUDevice));
 #else

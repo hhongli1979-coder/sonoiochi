@@ -616,6 +616,96 @@ class MS_API Magphase final : public TensorTransform {
   std::shared_ptr<Data> data_;
 };
 
+/// \brief MaskAlongAxis TensorTransform.
+/// \note Tensor operation to mask the input tensor along axis.
+class MaskAlongAxis final : public TensorTransform {
+ public:
+  /// \brief Constructor.
+  /// \param[in] mask_start Starting position of the mask, which must be non negative.
+  /// \param[in] mask_width The width of the mask, which must be positive.
+  /// \param[in] mask_value Value to assign to the masked columns.
+  /// \param[in] axis Axis to apply masking on (1 for frequency and 2 for time).
+  MaskAlongAxis(int32_t mask_start, int32_t mask_width, float mask_value, int32_t axis);
+
+  /// \brief Destructor.
+  ~MaskAlongAxis() = default;
+
+ protected:
+  /// \brief Function to convert TensorTransform object into a TensorOperation object.
+  /// \return Shared pointer to TensorOperation object.
+  std::shared_ptr<TensorOperation> Parse() override;
+
+ private:
+  struct Data;
+  std::shared_ptr<Data> data_;
+};
+
+/// \brief MaskAlongAxisIID TensorTransform.
+/// \note Apply a mask along axis.
+class MaskAlongAxisIID final : public TensorTransform {
+ public:
+  /// \brief Constructor.
+  /// \param[in] mask_param Number of columns to be masked, will be uniformly sampled from [0, mask_param],
+  ///     must be non negative.
+  /// \param[in] mask_value Value to assign to the masked columns.
+  /// \param[in] axis Axis to apply masking on (1 for frequency and 2 for time).
+  MaskAlongAxisIID(int32_t mask_param, float mask_value, int32_t axis);
+
+  /// \brief Destructor.
+  ~MaskAlongAxisIID() = default;
+
+ protected:
+  /// \brief Function to convert TensorTransform object into a TensorOperation object.
+  /// \return Shared pointer to TensorOperation object.
+  std::shared_ptr<TensorOperation> Parse() override;
+
+ private:
+  struct Data;
+  std::shared_ptr<Data> data_;
+};
+
+/// \brief MelScale TensorTransform.
+/// \notes Convert normal STFT to STFT at the Mel scale.
+class MS_API MelScale final : public TensorTransform {
+ public:
+  /// \brief Constructor.
+  /// \param[in] n_mels Number of mel filter, which must be positive (Default: 128).
+  /// \param[in] sample_rate Sample rate of the signal, the value can't be zero (Default: 16000).
+  /// \param[in] f_min Minimum frequency, which must be non negative (Default: 0).
+  /// \param[in] f_max Maximum frequency, which must be positive (Default: 0, will be set to sample_rate / 2).
+  /// \param[in] n_stft Number of bins in STFT, which must be positive (Default: 201).
+  /// \param[in] norm Type of norm, value should be NormType::kSlaney or NormType::kNone. If norm is NormType::kSlaney,
+  ///     divide the triangle mel weight by the width of the mel band (Default: NormType::kNone).
+  /// \param[in] mel_type Type of mel, value should be MelType::kHtk or MelType::kSlaney (Default: MelType::kHtk).
+  explicit MelScale(int32_t n_mels = 128, int32_t sample_rate = 16000, float f_min = 0, float f_max = 0.0,
+                    int32_t n_stft = 201, NormType norm = NormType::kNone, MelType mel_type = MelType::kHtk);
+
+  /// \brief Destructor.
+  ~MelScale() = default;
+
+ protected:
+  /// \brief Function to convert TensorTransform object into a TensorOperation object.
+  /// \return Shared pointer to TensorOperation object.
+  std::shared_ptr<TensorOperation> Parse() override;
+
+ private:
+  struct Data;
+  std::shared_ptr<Data> data_;
+};
+
+/// \brief Create a frequency transformation matrix with shape (n_freqs, n_mels).
+/// \param[in] output Tensor of the frequency transformation matrix.
+/// \param[in] n_freqs Number of frequencies to highlight/apply.
+/// \param[in] f_min Minimum frequency (Hz).
+/// \param[in] f_max Maximum frequency (Hz).
+/// \param[in] n_mels Number of mel filterbanks.
+/// \param[in] sample_rate Sample rate of the audio waveform.
+/// \param[in] norm Norm to use, can be NormType::kNone or NormType::kSlaney (Default: NormType::kNone).
+/// \param[in] mel_type Scale to use, can be MelType::kHtk or MelType::kSlaney (Default: MelType::kHtz).
+/// \return Status code.
+Status MS_API MelscaleFbanks(MSTensor *output, int32_t n_freqs, float f_min, float f_max, int32_t n_mels,
+                             int32_t sample_rate, NormType norm = NormType::kNone, MelType mel_type = MelType::kHtk);
+
 /// \brief MuLawDecoding TensorTransform.
 /// \note Decode mu-law encoded signal.
 class MS_API MuLawDecoding final : public TensorTransform {
@@ -698,6 +788,28 @@ class MS_API Phaser final : public TensorTransform {
 
   /// \brief Destructor.
   ~Phaser() = default;
+
+ protected:
+  /// \brief Function to convert TensorTransform object into a TensorOperation object.
+  /// \return Shared pointer to TensorOperation object.
+  std::shared_ptr<TensorOperation> Parse() override;
+
+ private:
+  struct Data;
+  std::shared_ptr<Data> data_;
+};
+
+/// \brief PhaseVocoder TensorTransform
+/// \notes Given a STFT tensor, speed up in time without modifying pitch by factor of rate.
+class MS_API PhaseVocoder final : public TensorTransform {
+ public:
+  /// \brief Constructor.
+  /// \param[in] rate Speed-up factor.
+  /// \param[in] phase_advance Expected phase advance in each bin in shape of (freq, 1).
+  PhaseVocoder(float rate, const MSTensor &phase_advance);
+
+  /// \brief Destructor.
+  ~PhaseVocoder() = default;
 
  protected:
   /// \brief Function to convert TensorTransform object into a TensorOperation object.

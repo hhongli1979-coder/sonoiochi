@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -133,6 +133,12 @@ std::vector<int> CheckRealOutput(const std::string &node_name, const size_t &out
   return real_outputs;
 }
 
+/*
+ * Feature group: Dump, Online debugger.
+ * Target device group: GPU.
+ * Runtime category: Old runtime.
+ * Description: Load data and dump the node if needed.
+ */
 #ifdef ENABLE_DEBUGGER
 void LoadKernelData(Debugger *debugger, const CNodePtr &kernel,
                     const std::vector<mindspore::kernel::AddressPtr> &kernel_inputs,
@@ -152,7 +158,8 @@ void LoadKernelData(Debugger *debugger, const CNodePtr &kernel,
     if ((dump_mode == 0) || ((dump_mode == 1) && dump_json_parser.NeedDump(kernel_name))) {
       read_data = true;
     }
-  } else if (debugger->debugger_enabled()) {
+  }
+  if (debugger->debugger_enabled()) {
     read_data = debugger->ReadNodeDataRequired(kernel);
   }
   if (!read_data) {
@@ -742,6 +749,7 @@ bool GPUKernelRuntime::LaunchKernelDynamic(const session::KernelGraph *graph, bo
 #ifdef ENABLE_DEBUGGER
   bool dump_enabled = GPUKernelRuntime::DumpDataEnabledIteration();
   if (!mock && debugger_) {
+    // Update the step number for old GPU runtime.
     debugger_->UpdateStepNum(graph);
   }
 #endif
@@ -761,9 +769,9 @@ bool GPUKernelRuntime::LaunchKernelDynamic(const session::KernelGraph *graph, bo
 
     // akg kernel do not support dynamic shape by now.
     device::DynamicKernelPtr dynamic_kernel = nullptr;
-    kernel::GpuKernel *gpu_kernel = nullptr;
+    kernel::NativeGpuKernelMod *gpu_kernel = nullptr;
     if (session::AnfRuntimeAlgorithm::GetKernelType(kernel) != KernelType::AKG_KERNEL) {
-      gpu_kernel = dynamic_cast<kernel::GpuKernel *>(kernel_mod);
+      gpu_kernel = dynamic_cast<kernel::NativeGpuKernelMod *>(kernel_mod);
       MS_EXCEPTION_IF_NULL(gpu_kernel);
       dynamic_kernel = gpu_kernel->DynamicKernel();
     }
@@ -881,9 +889,9 @@ bool GPUKernelRuntime::RunOpLaunchKernelDynamic(const session::KernelGraph *grap
     MS_EXCEPTION_IF_NULL(kernel_mod);
     // akg kernel do not support dynamic shape by now.
     device::DynamicKernelPtr dynamic_kernel = nullptr;
-    kernel::GpuKernel *gpu_kernel = nullptr;
+    kernel::NativeGpuKernelMod *gpu_kernel = nullptr;
     if (session::AnfRuntimeAlgorithm::GetKernelType(kernel) != KernelType::AKG_KERNEL) {
-      gpu_kernel = dynamic_cast<kernel::GpuKernel *>(kernel_mod);
+      gpu_kernel = dynamic_cast<kernel::NativeGpuKernelMod *>(kernel_mod);
       MS_EXCEPTION_IF_NULL(gpu_kernel);
       dynamic_kernel = gpu_kernel->DynamicKernel();
     }

@@ -1,4 +1,4 @@
-# Copyright 2021 Huawei Technologies Co., Ltd
+# Copyright 2021-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -91,16 +91,16 @@ class Custom(ops.PrimitiveWithInfer):
 
                 Return Value(int):
 
-                - 0: raise no Exception
-                - larger than 0: will raise Exception
+                - 0: MindSpore will continue to run if this aot kernel is successfully executed
+                - others: MindSpore will raise exception and exit
 
-                Examples: see details tests/st/ops/graph_kernel/custom/aot_test_files/
+                Examples: see details in tests/st/ops/graph_kernel/custom/aot_test_files/
 
               - Use it in Custom:
 
                 .. code-block::
 
-                    Custom(func="{path}/{file_name}:{func_name}",...)
+                    Custom(func="{dir_path}/{file_name}:{func_name}",...)
                     (ex. Custom(func="./reorganize.so:CustomReorganize", out_shape=[1], out_dtype=mstype.float32))
 
         out_shape (Union[function, list, tuple]): The output shape infer function or the value of output shape of
@@ -281,7 +281,7 @@ class Custom(ops.PrimitiveWithInfer):
         ops.PrimitiveWithInfer.__init__(self, "Custom")
 
         self.supported_targets = ["Ascend", "GPU", "CPU"]
-        self.supported_func_type = ["akg", "tbe", "aicpu", "aot", "pyfunc"]
+        self.supported_func_type = ["akg", "tbe", "aicpu", "aot", "pyfunc", "julia"]
         self.func = func
         self.func_type = func_type
         self.func_name = ""
@@ -347,6 +347,20 @@ class Custom(ops.PrimitiveWithInfer):
     def get_bprop(self):
         return self.bprop
 
+    def _check_julia_func(self):
+        """Check the validity of julia func"""
+        if not isinstance(self.func, str):
+            raise TypeError("{} func should be of type str, but got {}".format(self.func_type, type(self.func)))
+        if self.func.count(':') != 2:
+            raise Exception("func format in julia custom op should be file:module:func.")
+        file, module, func = self.func.split(':')
+        with open(file, 'r') as f:
+            jl = f.read()
+            if 'module ' + module not in jl:
+                raise Exception("module: " + module + " not found!!!")
+            if 'function ' + func not in jl:
+                raise Exception("function: " + func + " not found!!!")
+
     def _check_func(self):
         """Check the validity of func_type and type of func"""
         if self.func_type not in self.supported_func_type:
@@ -355,6 +369,8 @@ class Custom(ops.PrimitiveWithInfer):
         if self.func_type == "aot":
             if not isinstance(self.func, str):
                 raise TypeError("{} func should be of type str, but got {}".format(self.func_type, type(self.func)))
+        elif self.func_type == "julia":
+            self._check_julia_func()
         else:
             if not callable(self.func):
                 raise TypeError("{} func should be of type function, but got {}"
@@ -523,7 +539,8 @@ class Custom(ops.PrimitiveWithInfer):
                 reg_info["imply_type"].strip():
             return reg_info["imply_type"]
         # Infer imply_type from func_type
-        func_type_to_imply_type = {"akg": "AKG", "tbe": "TBE", "aicpu": "AiCPU", "aot": target, "pyfunc": target}
+        func_type_to_imply_type = {"akg": "AKG", "tbe": "TBE", "aicpu": "AiCPU", "aot": target, "pyfunc": target,
+                                   "julia": target}
         return func_type_to_imply_type.get(self.func_type, "AKG")
 
     def _save_attr(self, reg_info):
@@ -576,6 +593,27 @@ class Custom(ops.PrimitiveWithInfer):
             raise ValueError("func {}: attr_names {} is different from previous saved one: {}"
                              .format(self.func, attr_names, prev_attr_names))
 
+    def _add_prim_target(self):
+        """Add primitive_target to primitive's attr."""
+        registered_targets = self._get_registered_targets()
+        if self.func_type == "pyfunc":
+            self.add_prim_attr("primitive_target", "CPU")
+            if registered_targets and registered_targets != ["CPU"]:
+                logger.warning("CustomPyfunc only supports CPU platform, but gets registered target as {}."
+                               "We will run CustomPyfunc on CPU".format(registered_targets))
+        elif self.func_type == "aot":
+            if len(registered_targets) != 1:
+                logger.info("Target of CustomAOT will be set according to context.")
+            elif registered_targets == ["GPU"]:
+                self.add_prim_attr("primitive_target", "GPU")
+            elif registered_targets == ["CPU"]:
+                self.add_prim_attr("primitive_target", "CPU")
+        elif self.func_type == "julia":
+            self.add_prim_attr("primitive_target", "CPU")
+            if registered_targets and registered_targets != ["CPU"]:
+                logger.warning("CustomJulia only supports CPU platform, but gets registered target as {}."
+                               "We will run CustomJulia on CPU".format(registered_targets))
+
     def _update_attr(self):
         """Add input_names, attr_names, primitive_target to primitive's attr."""
         # add input_names, attr_names
@@ -591,20 +629,7 @@ class Custom(ops.PrimitiveWithInfer):
                 self.add_prim_attr("input_names", input_names)
             if attr_names:
                 self.add_prim_attr("attr_names", attr_names)
-        # add primitive_target
-        registered_targets = self._get_registered_targets()
-        if self.func_type == "pyfunc":
-            self.add_prim_attr("primitive_target", "CPU")
-            if registered_targets and registered_targets != ["CPU"]:
-                logger.warning("CustomPyfunc only supports CPU platform, but gets registered target as {}."
-                               "We will run CustomPyfunc on CPU".format(registered_targets))
-        elif self.func_type == "aot":
-            if len(registered_targets) != 1:
-                logger.info("Target of CustomAOT will be set according to context.")
-            elif registered_targets == ["GPU"]:
-                self.add_prim_attr("primitive_target", "GPU")
-            elif registered_targets == ["CPU"]:
-                self.add_prim_attr("primitive_target", "CPU")
+        self._add_prim_target()
         if callable(self.func) and callable(self.out_shape):
             if hasattr(self.out_shape, "type") and getattr(self.out_shape, "type") == "autodiff":
                 self.add_prim_attr("autodiff", True)
@@ -623,6 +648,7 @@ class Custom(ops.PrimitiveWithInfer):
 
             def infer_func(*args):
                 return args[:inputs_num]
+
             setattr(infer_func, "type", "autodiff")
             op = Custom(func=self.func, out_shape=infer_func, out_dtype=infer_func,
                         func_type="akg", bprop=True)

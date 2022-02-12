@@ -44,28 +44,23 @@ _k_context = None
 
 def _make_directory(path):
     """Make directory."""
-    real_path = None
     if path is None or not isinstance(path, str) or path.strip() == "":
         raise ValueError(f"For 'context.set_context', the 'save_graphs_path' or the 'print_file_path' is invalid "
                          f"type, it should be Non-empty string, but got '{path}'.")
 
-    # convert the relative paths
     path = os.path.realpath(path)
     logger.debug("The absolute path is %r", path)
 
-    # check whether the path is already existed and has written permissions
-    if os.path.exists(path):
-        real_path = path
-    else:
-        # All exceptions need to be caught because create directory maybe have some limit(permissions)
+    if not os.path.exists(path):
         logger.debug("The directory(%s) doesn't exist, will create it", path)
         try:
             os.makedirs(path)
-            real_path = path
+        except FileExistsError:
+            logger.debug("The directory(%s) already exist.", path)
         except PermissionError as e:
             logger.critical(f"No write permission on the directory '{path}'', error = {e}")
             raise ValueError(e.__str__() + f"\nNo write permission on the directory '{path}'.")
-    return real_path
+    return path
 
 
 def _get_print_file_name(file_name):
@@ -208,12 +203,22 @@ class _Context:
         self.set_param(ms_ctx_param.save_graphs_path, _make_directory(save_graphs_path))
 
     def set_device_target(self, target):
+        """
+        The target device to run, support "Ascend", "GPU", and "CPU".
+
+        Args:
+            target (str): "Ascend", "GPU", and "CPU".
+        """
         valid_targets = ["CPU", "GPU", "Ascend", "Davinci"]
         if not target in valid_targets:
             raise ValueError(f"For 'context.set_context', the argument 'device_target' must be one of "
                              f"{valid_targets}, but got {target}.")
         if target == "Davinci":
             target = "Ascend"
+            logger.warning("The device 'Davinci' is deprecated and will be removed in the next version. "
+                           "For 'context.set_context', please set the argument 'device_target' "
+                           "to 'CPU', 'GPU' or 'Ascend',if you set it to 'Davinci', it will be automatically "
+                           "changed to 'Ascend'.")
         self.set_param(ms_ctx_param.device_target, target)
         if self.enable_debug_runtime and target == "CPU":
             self.set_backend_policy("vm")
@@ -321,7 +326,7 @@ class _Context:
     def set_runtime_num_threads(self, runtime_num_threads):
         """Check and set runtime_num_threads."""
         if runtime_num_threads <= 0:
-            raise ValueError("The num of cpu thread must bigger than 0.")
+            raise ValueError("The num of thread must bigger than 0.")
         self.set_param(ms_ctx_param.runtime_num_threads, runtime_num_threads)
 
     setters = {
@@ -337,7 +342,6 @@ class _Context:
         'mempool_block_size': set_mempool_block_size,
         'print_file_path': set_print_file_path,
         'env_config_path': set_env_config_path,
-        'backend_policy': set_backend_policy,
         'runtime_num_threads': set_runtime_num_threads
     }
 
@@ -615,8 +619,7 @@ def _check_target_specific_cfgs(device, arg_key):
                  enable_graph_kernel=bool, reserve_class_name_in_scope=bool, check_bprop=bool,
                  max_device_memory=str, print_file_path=str, enable_sparse=bool, max_call_depth=int,
                  env_config_path=str, graph_kernel_flags=str, save_compile_cache=bool, runtime_num_threads=int,
-                 load_compile_cache=bool, grad_for_scalar=bool, pynative_synchronize=bool, mempool_block_size=str,
-                 backend_policy=str)
+                 load_compile_cache=bool, grad_for_scalar=bool, pynative_synchronize=bool, mempool_block_size=str)
 def set_context(**kwargs):
     """
     Set context for running environment.
@@ -689,8 +692,6 @@ def set_context(**kwargs):
     |                         |  runtime_num_threads         |  CPU/GPU/Ascend            |
     |                         +------------------------------+----------------------------+
     |                         |  compile_cache_path          |  CPU/GPU/Ascend            |
-    |                         +------------------------------+----------------------------+
-    |                         |  backend_policy              |  Ascend                    |
     +-------------------------+------------------------------+----------------------------+
 
     Args:
@@ -828,11 +829,9 @@ def set_context(**kwargs):
             If the specified directory does not exist, the system will automatically create the directory.
             The cache will be saved to the directory of `compile_cache_path/rank_${rank_id}/`. The `rank_id` is
             the ID of the current device in the cluster.
-        backend_policy (str): Used to choose a backend. ("ge", "vm" or "ms").
-            Through context.set_context(backend_policy="ms")
-            Default: The value must be in ['ge', 'vm', 'ms'].
         runtime_num_threads(int): The thread pool number of cpu kernel and actor used in runtime,
-            which must bigger than 0.
+            which must bigger than 0. Default value if 0.6 times of the machine threads, if you run many processes at
+            the same time, you should set the value smaller to avoid thread contention.
     Raises:
         ValueError: If input key is not an attribute in context.
 
@@ -1078,11 +1077,18 @@ def set_fl_context(**kwargs):
         dp_norm_clip (float): A factor used for clipping model's weights for differential mechanism. Its value is
             suggested to be 0.5~2. Default: 1.0.
         encrypt_type (string): Secure schema for federated learning, which can be 'NOT_ENCRYPT', 'DP_ENCRYPT',
-            'PW_ENCRYPT' or 'STABLE_PW_ENCRYPT'. If 'DP_ENCRYPT', differential privacy schema would be applied
+            'PW_ENCRYPT', 'STABLE_PW_ENCRYPT' or 'SIGNDS'. If 'DP_ENCRYPT', differential privacy schema would be applied
             for clients and the privacy protection effect would be determined by dp_eps, dp_delta and dp_norm_clip
             as described above. If 'PW_ENCRYPT', pairwise secure aggregation would be applied to protect clients'
             model from stealing in cross-device scenario. If 'STABLE_PW_ENCRYPT', pairwise secure aggregation would
-            be applied to protect clients' model from stealing in cross-silo scenario. Default: 'NOT_ENCRYPT'.
+            be applied to protect clients' model from stealing in cross-silo scenario. If 'SIGNDS', SignDS schema would
+            be applied for clients. Default: 'NOT_ENCRYPT'.
+        sign_k (float): SignDS: Top-k ratio, namely the number of top-k dimensions divided by the total number of
+            dimensions. Default: 0.01.
+        sign_eps (float): SignDS: Privacy budget. Default: 100.
+        sign_thr_ratio (float): SignDS: Threshold of the expected topk dimension. Default: 0.6.
+        sign_global_lr (float): SignDS: The constant value assigned to the selected dimension. Default: 1.
+        sign_dim_out (int): SignDS: Number of output dimensions. Default: 0.
         config_file_path (string): Configuration file path used by recovery. Default: ''.
         scheduler_manage_port (int): scheduler manage port used to scale out/in. Default: 11202.
         enable_ssl (bool): Set PS SSL mode enabled or disabled. Default: False.
@@ -1100,7 +1106,10 @@ def set_fl_context(**kwargs):
             pki_verify is True. Default: "".
         replay_attack_time_diff (int): The maximum tolerable error of certificate timestamp verification (ms).
             Default: 600000.
-
+        http_url_prefix (string): The http url prefix for http server.
+            Default: "".
+        global_iteration_time_window (unsigned long): The global iteration time window for one iteration
+            with rounds(ms). Default: 21600000.
     Raises:
         ValueError: If input key is not the attribute in federated learning mode context.
 

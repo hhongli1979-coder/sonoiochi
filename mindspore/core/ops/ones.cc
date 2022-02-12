@@ -30,6 +30,13 @@ abstract::ShapePtr OnesInferShape(const PrimitivePtr &primitive, const std::vect
   auto prim_name = primitive->name();
   // check
   auto shape_value = input_args[0]->BuildValue();
+  MS_EXCEPTION_IF_NULL(shape_value);
+  if (shape_value->isa<ValueList>()) {
+    MS_EXCEPTION(TypeError) << "For primitive[" << prim_name
+                            << "], the input"
+                               " must be a Int or a tuple with all Int elements, but got "
+                            << shape_value->ToString();
+  }
   std::vector<int64_t> out_shape = CheckAndConvertUtils::CheckIntOrTupleInt("input[shape]", shape_value, prim_name);
   (void)CheckAndConvertUtils::CheckPositiveVector("shape", out_shape, prim_name);
   return std::make_shared<abstract::Shape>(out_shape);
@@ -53,7 +60,6 @@ AbstractBasePtr OnesInfer(const abstract::AnalysisEnginePtr &, const PrimitivePt
   const std::string op_name = primitive->name();
   const int64_t input_num = 2;
   CheckAndConvertUtils::CheckInputArgs(input_args, kGreaterEqual, input_num, op_name);
-
   return abstract::MakeAbstract(OnesInferShape(primitive, input_args), OnesInferType(primitive, input_args));
 }
 

@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 #include "backend/kernel_compiler/cpu/rank_cpu_kernel.h"
-#include <math.h>
+#include <cmath>
 #include <functional>
 #include <map>
 #include <type_traits>
@@ -25,7 +25,7 @@ namespace kernel {
 using rank::Method;
 using rank::NaOption;
 template <typename T>
-void RankCpuKernel<T>::InitKernel(const CNodePtr &kernel_node) {
+void RankCpuKernelMod<T>::InitKernel(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
   auto input_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
 
@@ -67,8 +67,8 @@ void RankCpuKernel<T>::InitKernel(const CNodePtr &kernel_node) {
 }
 
 template <typename T>
-void RankCpuKernel<T>::InitInputOutputSize(const CNodePtr &kernel_node) {
-  CPUKernel::InitInputOutputSize(kernel_node);
+void RankCpuKernelMod<T>::InitInputOutputSize(const CNodePtr &kernel_node) {
+  NativeCpuKernelMod::InitInputOutputSize(kernel_node);
   size_t element_size = axisIterator_.OuterSize() * axisIterator_.InnerSize() * axisIterator_.AxisSize();
   // id
   (void)workspace_size_list_.emplace_back((sizeof(size_t) * element_size));
@@ -81,10 +81,10 @@ void RankCpuKernel<T>::InitInputOutputSize(const CNodePtr &kernel_node) {
 }
 
 template <typename T>
-void RankCpuKernel<T>::SetFunc() {
+void RankCpuKernelMod<T>::SetFunc() {
   switch (method_) {
     case Method::Max: {
-      func_ = [](size_t i, int duplicate_count, int culmutive_rank, const AxisIterator &axisIterator,
+      func_ = [](size_t i, size_t duplicate_count, int /* culmutive_rank */, const AxisIterator &axisIterator,
                  const size_t *const sort_idx, float *const output_addr) {
         for (size_t j = i - duplicate_count + 1; j < i + 1; ++j) {
           output_addr[axisIterator.GetPos(sort_idx[j])] = i + 1;
@@ -92,7 +92,7 @@ void RankCpuKernel<T>::SetFunc() {
       };
     } break;
     case Method::Min: {
-      func_ = [](size_t i, int duplicate_count, int culmutive_rank, const AxisIterator &axisIterator,
+      func_ = [](size_t i, size_t duplicate_count, int /* culmutive_rank */, const AxisIterator &axisIterator,
                  const size_t *const sort_idx, float *const output_addr) {
         for (size_t j = i - duplicate_count + 1; j < i + 1; ++j) {
           output_addr[axisIterator.GetPos(sort_idx[j])] = i - duplicate_count + 2;
@@ -103,10 +103,9 @@ void RankCpuKernel<T>::SetFunc() {
       // how avg is computed directly:
       // sum = (i - duplicate_count + 1) + (i - duplicate_count + 2) +... + i
       //     = duplicate_count * (2 * i - duplicate_count + 1) / 2
-      // rank_sum = sum + duplicate_count = duplicate_count * (2 * i -
-      // duplicate_count + 3) / 2 avg = rank_sum / duplicate_count = (2 * i -
-      // duplicate_count + 3) / 2
-      func_ = [](size_t i, int duplicate_count, int culmutive_rank, const AxisIterator &axisIterator,
+      // rank_sum = sum + duplicate_count = duplicate_count * (2 * i - duplicate_count + 3) / 2
+      // avg = rank_sum / duplicate_count = (2 * i - duplicate_count + 3) / 2
+      func_ = [](size_t i, size_t duplicate_count, int /* culmutive_rank */, const AxisIterator &axisIterator,
                  const size_t *const sort_idx, float *const output_addr) {
         float avg = (2 * i - duplicate_count + 3) / 2.0;
         for (size_t j = i - duplicate_count + 1; j < i + 1; ++j) {
@@ -115,7 +114,7 @@ void RankCpuKernel<T>::SetFunc() {
       };
     } break;
     case Method::First: {
-      func_ = [](size_t i, int duplicate_count, int culmutive_rank, const AxisIterator &axisIterator,
+      func_ = [](size_t i, size_t duplicate_count, int /* culmutive_rank */, const AxisIterator &axisIterator,
                  const size_t *const sort_idx, float *const output_addr) {
         for (size_t j = i - duplicate_count + 1; j < i + 1; ++j) {
           output_addr[axisIterator.GetPos(sort_idx[j])] = j + 1;
@@ -123,7 +122,7 @@ void RankCpuKernel<T>::SetFunc() {
       };
     } break;
     case Method::Dense: {
-      func_ = [](size_t i, int duplicate_count, int culmutive_rank, const AxisIterator &axisIterator,
+      func_ = [](size_t i, size_t duplicate_count, int culmutive_rank, const AxisIterator &axisIterator,
                  const size_t *const sort_idx, float *const output_addr) {
         for (size_t j = i - duplicate_count + 1; j < i + 1; ++j) {
           output_addr[axisIterator.GetPos(sort_idx[j])] = culmutive_rank;
@@ -139,8 +138,8 @@ void RankCpuKernel<T>::SetFunc() {
 }
 
 template <typename T>
-void RankCpuKernel<T>::Launch1D(const T *input_addr, size_t *sort_idx, T *values, const AxisIterator &iter,
-                                float *output_addr) const {
+void RankCpuKernelMod<T>::Launch1D(const T *input_addr, size_t *sort_idx, T *values, const AxisIterator &iter,
+                                   float *output_addr) const {
   const size_t n = axisIterator_.AxisSize();
   for (size_t i = 0; i < n; ++i) {
     values[i] = input_addr[iter.GetPos(i)];
@@ -149,7 +148,7 @@ void RankCpuKernel<T>::Launch1D(const T *input_addr, size_t *sort_idx, T *values
   SortIndex(sort_idx, values, iter);
 
   int culmutive_rank = 1;
-  int duplicate_count = 0;
+  size_t duplicate_count = 0;
 
   for (size_t i = 0; i < n; ++i) {
     duplicate_count++;
@@ -163,7 +162,7 @@ void RankCpuKernel<T>::Launch1D(const T *input_addr, size_t *sort_idx, T *values
 }
 
 template <typename T>
-void RankCpuKernel<T>::PctConvert(float *output_addr, const AxisIterator &iter, int culmutive_rank) const {
+void RankCpuKernelMod<T>::PctConvert(float *output_addr, const AxisIterator &iter, int culmutive_rank) const {
   const size_t n = iter.AxisSize();
   if (pct_) {
     // pct calculation
@@ -182,8 +181,8 @@ void RankCpuKernel<T>::PctConvert(float *output_addr, const AxisIterator &iter, 
 }
 
 template <typename T>
-void RankCpuKernel<T>::Launch1D(const T *input_addr, size_t *sort_idx, T *values, bool *is_nan,
-                                const AxisIterator &iter, float *output_addr) const {
+void RankCpuKernelMod<T>::Launch1D(const T *input_addr, size_t *sort_idx, T *values, bool *is_nan,
+                                   const AxisIterator &iter, float *output_addr) const {
   const size_t n = iter.AxisSize();
   T nan_padding_value = GetPaddingValue();
 
@@ -201,8 +200,8 @@ void RankCpuKernel<T>::Launch1D(const T *input_addr, size_t *sort_idx, T *values
   SortIndex(sort_idx, values, iter);
 
   int culmutive_rank = 1;
-  int duplicate_count = 0;
-  int nans_count = 0;
+  size_t duplicate_count = 0;
+  size_t nans_count = 0;
 
   for (size_t i = 0; i < n; ++i) {
     duplicate_count++;
@@ -226,8 +225,8 @@ void RankCpuKernel<T>::Launch1D(const T *input_addr, size_t *sort_idx, T *values
 }
 
 template <typename T>
-void RankCpuKernel<T>::PctConvert(float *output_addr, const AxisIterator &iter, int culmutive_rank,
-                                  int nans_count) const {
+void RankCpuKernelMod<T>::PctConvert(float *output_addr, const AxisIterator &iter, int culmutive_rank,
+                                     size_t nans_count) const {
   const size_t n = iter.AxisSize();
   if (pct_) {
     // pct calculation
@@ -252,8 +251,8 @@ void RankCpuKernel<T>::PctConvert(float *output_addr, const AxisIterator &iter, 
 }
 
 template <typename T>
-bool RankCpuKernel<T>::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
-                              const std::vector<AddressPtr> &outputs) {
+bool RankCpuKernelMod<T>::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
+                                 const std::vector<AddressPtr> &outputs) {
   if (inputs.size() != 1) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of inputs should be 1, but got " << inputs.size();
   }

@@ -37,7 +37,7 @@ def get_bprop_masked_select(self):
         dinput, dvalue = binop_grad_common(input_data, mask, dinput, dvalue)
         dvalue = sum_op(dvalue)
         dinput = F.cast(dinput, F.dtype(input_data))
-        if is_instance_op(value, mstype.number) is True:
+        if is_instance_op(value, mstype.number):
             dvalue = 0
         else:
             dvalue = F.cast(dvalue, F.dtype(value))
@@ -91,6 +91,16 @@ def get_bprop_tensor_scatter_min(self):
     """Generate bprop for TensorScatterMin"""
     def bprop(x, indices, updates, out, dout):
         return tensor_scatter_possible_replacement(x, indices, updates, out, dout)
+
+    return bprop
+
+
+@bprop_getters.register(P.Coalesce)
+def get_bprop_coalesce(self):
+    """Grad definition for `Coalesce` operation."""
+
+    def bprop(x_indices, x_values, x_shape, out, dout):
+        return dout
 
     return bprop
 

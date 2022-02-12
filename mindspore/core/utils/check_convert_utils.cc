@@ -457,8 +457,8 @@ TypePtr CheckAndConvertUtils::GetTensorInputType(const std::string &prim_name,
   return type;
 }
 
-void CheckAndConvertUtils::Check(const string &arg_name, int64_t arg_value, CompareEnum compare_type, const string &,
-                                 int64_t value, const string &prim_name, ExceptionType) {
+void CheckAndConvertUtils::Check(const string &arg_name, int64_t arg_value, CompareEnum compare_type, int64_t value,
+                                 const string &prim_name, ExceptionType) {
   auto iter = kCompareMap<float>.find(compare_type);
   if (iter == kCompareMap<float>.end()) {
     MS_EXCEPTION(NotExistsError) << "the compare type :" << compare_type << " is not in the compare map";
@@ -490,23 +490,39 @@ TypePtr CheckAndConvertUtils::CheckTensorTypeSame(const std::map<std::string, Ty
     auto type = item.second;
     MS_EXCEPTION_IF_NULL(type);
     if (!type->isa<TensorType>()) {
+      size_t i = 1;
       std::ostringstream buffer;
-      buffer << "The primitive[" << prim_name << "]'s input arguments must be all tensor.\n";
+      buffer << "The primitive[" << prim_name << "]'s input arguments[";
+      for (const auto &item_type : types) {
+        buffer << item_type.first;
+        if (i < types.size()) {
+          buffer << ", ";
+          ++i;
+        }
+      }
+      i = 1;
+      buffer << "] must be all tensor and those type must be same.";
+      for (const auto &type_info : types) {
+        if (!type_info.second->isa<TensorType>()) {
+          buffer << "But got input argument[" << type_info.first << "]"
+                 << ":" << type_info.second->ToString() << "\n";
+        }
+      }
       if (!check_list.empty()) {
         buffer << "Valid type list: {";
         for (auto const &valid_type : check_list) {
           if (valid_type->isa<TensorType>()) {
             buffer << valid_type->ToString() << ", ";
             break;
+          } else {
+            buffer << "Tensor[" << valid_type << "]";
           }
-          buffer << "Tensor[" << valid_type << "]"
-                 << ", ";
+          if (i < check_list.size()) {
+            buffer << ", ";
+            ++i;
+          }
         }
-        buffer << "}.\n";
-      }
-      for (const auto &type_info : types) {
-        buffer << "input argument[" << type_info.first << "]"
-               << ":" << type_info.second->ToString() << "\n";
+        buffer << "}.";
       }
       MS_EXCEPTION(TypeError) << buffer.str();
     }
@@ -534,6 +550,20 @@ TypePtr CheckAndConvertUtils::CheckTensorTypeValid(const std::string &type_name,
     }
   }
   return CheckTensorSubClass(type_name, type, check_list, prim_name);
+}
+
+TypePtr CheckAndConvertUtils::CheckCSRTensorTypeValid(const std::string &type_name, const TypePtr &type,
+                                                      const std::set<TypePtr> &check_list,
+                                                      const std::string &prim_name) {
+  MS_EXCEPTION_IF_NULL(type);
+  if (!type->isa<CSRTensorType>()) {
+    MS_EXCEPTION(TypeError) << "For Primitive[" << prim_name << "], the input argument[" << type_name
+                            << "] must be a CSRTensor but got " << type->ToString() << ".";
+  }
+  auto csr_tensor_type = type->cast<CSRTensorTypePtr>();
+  auto element = csr_tensor_type->element();
+  MS_EXCEPTION_IF_NULL(element);
+  return element;
 }
 
 ShapeVector CheckAndConvertUtils::CheckTensorIntValue(const std::string &type_name, const ValuePtr &value,
@@ -783,8 +813,10 @@ void CheckAndConvertUtils::CheckMinMaxShape(const ShapeVector &shape, ShapeVecto
 int64_t CheckAndConvertUtils::GetAndCheckFormat(const ValuePtr &value) {
   int64_t data_format;
   bool result = CheckAndConvertUtils::GetDataFormatEnumValue(value, &data_format);
-  if (!result || (data_format != Format::NHWC && data_format != Format::NCHW && data_format != Format::NCDHW)) {
-    MS_LOG(EXCEPTION) << "data format is invalid, only support NCHW, NHWC and NCDHW";
+  if (!result ||
+      (data_format != static_cast<int64_t>(Format::NHWC) && data_format != static_cast<int64_t>(Format::NCHW) &&
+       data_format != static_cast<int64_t>(Format::NCDHW))) {
+    MS_LOG(EXCEPTION) << "data format value " << data_format << " is invalid, only support NCHW, NHWC and NCDHW";
   }
   return data_format;
 }

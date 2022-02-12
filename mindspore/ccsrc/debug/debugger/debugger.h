@@ -99,9 +99,9 @@ class Debugger : public std::enable_shared_from_this<Debugger> {
 
   void Dump(const KernelGraphPtr &kernel_graph) const;
 
-  void DumpSingleNode(const CNodePtr &node, uint32_t graph_id);
+  void DumpConstantDataAscend(const KernelGraphPtr &graph);
 
-  void DumpSetup(const KernelGraphPtr &kernel_graph) const;
+  void DumpSingleNode(const CNodePtr &node, uint32_t graph_id);
 
   void DumpInGraphCompiler(const KernelGraphPtr &kernel_graph);
 
@@ -151,8 +151,6 @@ class Debugger : public std::enable_shared_from_this<Debugger> {
   void ClearCurrentData();
 
   void LoadGraphOutputs();
-
-  void LoadNodeOutputs(const CNodePtr &node, uint32_t exec_order, uint32_t root_graph_id);
 
   void CheckDatasetSinkMode(const KernelGraphPtr &graph_ptr);
 

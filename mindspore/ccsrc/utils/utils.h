@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -86,6 +86,7 @@ constexpr auto kSimpleMeanGradOpName = "SimpleMeanGrad";
 constexpr auto kMeanGradOpName = "MeanGrad";
 constexpr auto kSliceOpName = "Slice";
 constexpr auto kSliceGradOpName = "SliceGrad";
+constexpr auto kCoalesceOpName = "Coalesce";
 constexpr auto kTileOpName = "Tile";
 constexpr auto kScatterNdOpName = "ScatterNd";
 constexpr auto kStridedSliceAssignOpName = "StridedSliceAssign";
@@ -334,6 +335,12 @@ constexpr auto kNPUAllocFloatStatusOpName = "NPUAllocFloatStatus";
 constexpr auto kNPUGetFloatStatusOpName = "NPUGetFloatStatus";
 constexpr auto kNPUClearFloatStatusOpName = "NPUClearFloatStatus";
 constexpr auto kAssignOpName = "Assign";
+constexpr auto kScatterAddOpName = "ScatterAdd";
+constexpr auto kScatterUpdateOpName = "ScatterUpdate";
+constexpr auto kEnvironCreateOpName = "EnvironCreate";
+constexpr auto kEnvironSetOpName = "EnvironSet";
+constexpr auto kEnvironGetOpName = "EnvironGet";
+constexpr auto kEnvironDestroyAllOpName = "EnvironDestroyAll";
 
 // Communication world group
 constexpr auto kNcclWorldGroup = "nccl_world_group";
@@ -351,7 +358,7 @@ constexpr auto kHcomOpTypeReduceScatter = "HcomReduceScatter";
 // attr key name
 constexpr auto kAttrInputNames = "input_names";
 constexpr auto kAttrAttrNames = "attr_names";
-constexpr auto kAttrIsAICPUKernel = "is_AICPU_kernel";
+constexpr auto kAttrIsAiCpuKernel = "is_AICPU_kernel";
 constexpr auto kIsBackendCast = "is_backed_cast";
 constexpr auto kAttrOutputNames = "output_names";
 constexpr auto kAttrAsync = "async";
@@ -512,6 +519,7 @@ constexpr auto kAttrFuncType = "func_type";
 constexpr auto kAttrCustAicpu = "cust_aicpu";
 constexpr auto kAttrIsInternalOutputNopNode = "is_internal_output_nop_node";
 constexpr auto kAttrIsUBFusionOp = "is_ub_fusion_op";
+constexpr auto kAttrNopOp = "nop_op";
 constexpr auto kAttrPlaceHolderIndex = "placeholder_index";
 constexpr auto kAttrMicro = "micro";
 constexpr auto kAttrJsonFileName = "json_file_name";
@@ -519,6 +527,7 @@ constexpr auto kAttrNeedDropInput = "need_drop_input";
 
 // custom operator func type
 constexpr auto kCustomTypeAOT = "aot";
+constexpr auto kCustomTypeJULIA = "julia";
 constexpr auto kCustomTypePyfunc = "pyfunc";
 constexpr auto kCustomTypeTbe = "tbe";
 constexpr auto kCustomTypeAICPU = "aicpu";
@@ -560,18 +569,21 @@ constexpr auto kFirstDataInputIndex = 1;
 constexpr auto kRealInputNodeIndexInTupleGetItem = 1;
 constexpr auto kInputNodeOutputIndexInTupleGetItem = 2;
 constexpr auto kTupleGetItemInputSize = 3;
+// index define of partial
+constexpr auto kPartialMinInputSize = 2;
+constexpr auto kPartialGraphIndex = 1;
+
+// index define of switch
 constexpr auto kSwitchInputSize = 4;
-constexpr auto kFirstBranchInSwitch = 2;
-constexpr auto kCallKernelGraphIndex = 1;
-constexpr auto kSwitchTrueKernelGraphIndex = 2;
-constexpr auto kSwitchFalseKernelGraphIndex = 3;
-constexpr auto kMakeTupleInSwitchLayerIndex = 2;
+constexpr auto kSwitchTrueBranchIndex = 2;
+constexpr auto kSwitchFalseBranchIndex = 3;
+constexpr auto kSwitchBranchesNum = 2;
+
+// index define of switch_layer
 constexpr auto kSwitchLayerInputSize = 3;
-// index define of control depend
-constexpr auto kControlDependPriorIndex = 1;
-constexpr auto kControlDependBehindIndex = 2;
-constexpr auto kControlDependInputSize = 3;
-constexpr auto kControlDependMode = "depend_mode";
+constexpr auto kSwitchLayerSelectIndex = 1;
+constexpr auto kSwitchLayerBranchesIndex = 2;
+
 // index define of depend
 constexpr auto kRealInputIndexInDepend = 1;
 constexpr auto kDependAttachNodeIndex = 2;
@@ -613,6 +625,7 @@ enum Dim : size_t {
   kDim3,
   kDim4,
   kDim5,
+  kDim6,
 };
 
 // format
@@ -709,6 +722,8 @@ const std::set<std::string> kOptOperatorSet = {kMomentumOpName,
                                                kLARSUpdateName,
                                                kCombineMomentumWeightOpName,
                                                kCombineMomentumOpName,
+                                               kScatterAddOpName,
+                                               kScatterUpdateOpName,
                                                kSparseApplyProximalAdagradOpName};
 
 const std::set<std::string> kNodeWithSeedOperators = {kGammaOpName,          kPoissonOpName,    kStandardLaplaceOpName,
@@ -731,7 +746,7 @@ const std::set<TypeId> kFloatDataTypeSet = {kNumberTypeFloat16, kNumberTypeFloat
 const std::set<std::string> kComputeDepend = {
   kUniqueOpName,           kComputeAccidentalHitsOpName, kSubAndFilterOpName, kPadAndShiftOpName,
   kCTCGreedyDecoderOpName, kDropoutGenMaskOpName,        kMaskedSelectOpName, kDynamicStitchOpName,
-  kGetNextOpName,          kNonMaxSuppressionV3OpName};
+  kGetNextOpName,          kNonMaxSuppressionV3OpName,   kCoalesceOpName};
 
 const std::set<std::string> k3DFormatSet = {kOpFormat_NCDHW, kOpFormat_NDC1HWC0, kOpFormat_FRACTAL_Z_3D,
                                             kOpFormat_NDHWC, kOpFormat_DHWCN,    kOpFormat_DHWNC};
@@ -739,9 +754,9 @@ const std::set<std::string> k3DFormatSet = {kOpFormat_NCDHW, kOpFormat_NDC1HWC0,
 const std::set<std::string> kNoPaddingFormatSet = {kOpFormat_ChannelLast, kOpFormat_FRAC_NZ, kOpFormat_FRACTAL_ZN_RNN,
                                                    kOpFormat_ND_RNN_BIAS};
 
-const std::set<std::string> DynamicShapeConstInputToAttr = {
-  kCastOpName,       kExpandDimsOpName, kReshapeOpName,   kEmbeddingLookupOpName, kReduceMinOpName,
-  kReduceMeanOpName, kReduceMaxOpName,  kReduceAllOpName, kReduceAnyOpName,       kConcatOpName};
+const std::set<std::string> DynamicShapeConstInputToAttr = {kCastOpName,      kExpandDimsOpName, kEmbeddingLookupOpName,
+                                                            kReduceMinOpName, kReduceMeanOpName, kReduceMaxOpName,
+                                                            kReduceAllOpName, kReduceAnyOpName,  kConcatOpName};
 
 const std::set<std::string> DynamicShapeConstInputToAttrCPU = {
   kCastOpName,      kExpandDimsOpName, kEmbeddingLookupOpName, kReduceMinOpName, kReduceMeanOpName,
@@ -774,10 +789,10 @@ static inline uint64_t GetCurrentUSec() {
 }
 
 #define PROF_START(stage) uint64_t start_usec_##stage = mindspore::GetCurrentUSec()
-#define PROF_END(stage)                                                                         \
-  do {                                                                                          \
-    uint64_t end_usec_##stage = mindspore::GetCurrentUSec();                                    \
-    MS_LOG(INFO) << #stage << " costs " << (end_usec_##stage - start_usec_##stage) << " usec."; \
+#define PROF_END(stage)                                                                                     \
+  do {                                                                                                      \
+    uint64_t end_usec_##stage = mindspore::GetCurrentUSec();                                                \
+    MS_LOG(INFO) << "[PROF]" << #stage << " costs " << (end_usec_##stage - start_usec_##stage) << " usec."; \
   } while (0)
 
 #define PROF_MULTI_DEFINE(stage)     \

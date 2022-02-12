@@ -8,21 +8,9 @@ mindspore.nn.MSE
     计算输入 :math:`x` 和目标 :math:`y` 各元素之间的平均平方误差。
 
     .. math::
-        \text{MSE}(x,\ y) = \frac{\sum_{i=1}^n(y_{pred}_i - y_i)^2}{n}
+        \text{MSE}(x,\ y) = \frac{\sum_{i=1}^n({y\_pred}_i - y_i)^2}{n}
 
     其中， :math:`n` 为batch size。
-
-    **样例：**
-
-    >>> import numpy as np
-    >>> from mindspore import nn, Tensor
-    >>>
-    >>> x = Tensor(np.array([0.1, 0.2, 0.6, 0.9]), mindspore.float32)
-    >>> y = Tensor(np.array([0.1, 0.25, 0.5, 0.9]), mindspore.float32)
-    >>> error = nn.MSE()
-    >>> error.clear()
-    >>> error.update(x, y)
-    >>> result = error.eval()
 
     .. py:method:: clear()
 

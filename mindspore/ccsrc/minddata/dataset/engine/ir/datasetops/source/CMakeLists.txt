@@ -12,6 +12,7 @@ set(DATASET_ENGINE_IR_DATASETOPS_SOURCE_SRC_FILES
         cifar10_node.cc
         cityscapes_node.cc
         clue_node.cc
+        cmu_arctic_node.cc
         coco_node.cc
         conll2000_node.cc
         csv_node.cc
@@ -22,15 +23,18 @@ set(DATASET_ENGINE_IR_DATASETOPS_SOURCE_SRC_FILES
         fake_image_node.cc
         fashion_mnist_node.cc
         flickr_node.cc
+        gtzan_node.cc
         image_folder_node.cc
         imdb_node.cc
         iwslt2016_node.cc
         iwslt2017_node.cc
         kmnist_node.cc
+        libri_tts_node.cc
         lj_speech_node.cc
         manifest_node.cc
         minddata_node.cc
         mnist_node.cc
+        multi30k_node.cc
         penn_treebank_node.cc
         photo_tour_node.cc
         places365_node.cc
@@ -40,6 +44,7 @@ set(DATASET_ENGINE_IR_DATASETOPS_SOURCE_SRC_FILES
         semeion_node.cc
         sogou_news_node.cc
         speech_commands_node.cc
+        squad_node.cc
         stl10_node.cc
         tedlium_node.cc
         text_file_node.cc

@@ -58,6 +58,7 @@ class ControlNodeScheduler {
                                      std::vector<StackActorPtr> *const stack_actors);
   // Interface to link control actors.
   void LinkControlArrowForControlActor(ActorSet *const actor_set, const GraphCompilerInfo &graph_compiler_info);
+  void LinkControlArrowForEntranceActor(ActorSet *const actor_set, const GraphCompilerInfo &graph_compiler_info);
   void LinkBranchIDArrowForControlActor(ControlActorSet *const control_actor_set);
   // Link all arrows between control actors.
   void LinkArrowForControlActor(ControlActorSet *const control_actor_set, const GraphCompilerInfo &graph_compiler_info);
@@ -75,7 +76,7 @@ class ControlNodeScheduler {
   void LinkArrowByValueNode(const AnfNodePtr &value_node, ControlActor *const to_actor, size_t from_index,
                             size_t to_index);
   // Link arrow from stack actor to control actor.
-  void LinkArrowFromStackActor(StackActor *stack_actor, ControlActor *to_actor);
+  void LinkArrowFromStackActor(StackActor *stack_actor, ControlActor *to_actor, const ControlNodeParserPtr &parser);
 
   // Link data arrow between control actor and actor in frame, including kernel actor, output actor, data source actor.
   void LinkDataArrowForKernelActor(const GraphCompilerInfo &graph_compiler_info);
@@ -106,7 +107,7 @@ class ControlNodeScheduler {
                                  size_t to_index, int branch_id);
   void LinkPartialArrowForExitActor(ExitActor *const exit_actor, ControlActor *const to_actor, size_t from_index,
                                     size_t to_index, int branch_id);
-  bool IsNoInputActor(const ControlActor *control_actor);
+  bool IsNoInputActor(const ControlActor *control_actor) const;
 
   // Fill the device tensors of backend input nodes corresponding to ref formal parameters.
   void AddFormalParameterDeviceTensor(ControlActor *const from_actor, size_t from_index, const AnfNodePtr &input_node);

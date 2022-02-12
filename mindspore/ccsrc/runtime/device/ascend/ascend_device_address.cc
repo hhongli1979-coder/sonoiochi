@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -448,12 +448,7 @@ bool AscendDeviceAddress::SyncDeviceToDeviceWithSameFormatType(const ShapeVector
     return false;
   }
   BindDevice();
-  auto ret_rt_memcpy = aclrtMemcpy(ptr_, size, src_ptr, size, ACL_MEMCPY_DEVICE_TO_DEVICE);
-  if (ret_rt_memcpy != RT_ERROR_NONE) {
-    MS_LOG(ERROR) << "SyncDeviceToDevice failed, rtMemcpy mem size [" << size << "], ret [" << ret_rt_memcpy << "]";
-    return false;
-  }
-  return true;
+  return AsyncDeviceToDevice(shape, size, type, src_ptr, format);
 }
 
 bool AscendDeviceAddress::SyncDeviceToDeviceWithDiffFormatType(const DeviceSync *src_device_addr) const {
@@ -597,6 +592,12 @@ AscendDeviceAddress::~AscendDeviceAddress() {
 }
 
 #ifndef ENABLE_SECURITY
+/*
+ * Feature group: Dump.
+ * Target device group: Ascend.
+ * Runtime category: Old runtime, MindRT.
+ * Description: Dump tensor data to file for e2e dump.
+ */
 bool AscendDeviceAddress::DumpMemToFile(const std::string &filepath, const std::string &host_fmt,
                                         const ShapeVector &host_shape, TypeId host_type, bool trans_flag) const {
   bool ret = false;
@@ -640,6 +641,12 @@ bool AscendDeviceAddress::DumpMemToFile(const std::string &filepath, const std::
 #endif
 
 #ifdef ENABLE_DEBUGGER
+/*
+ * Feature group: Dump, Online debugger.
+ * Target device group: Ascend.
+ * Runtime category: Old runtime, MindRT.
+ * Description: Load tensor to host and create tensor_data object for the loaded tensor.
+ */
 bool AscendDeviceAddress::LoadMemToHost(const std::string &tensor_name, int execution_order, const std::string &,
                                         const ShapeVector &host_shape, TypeId host_type, size_t slot, bool keep_prev,
                                         uint32_t root_graph_id) const {

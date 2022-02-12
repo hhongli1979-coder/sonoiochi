@@ -330,9 +330,9 @@ void CompileGraph::AddSwitch(const CNodePtr &node) {
     MS_LOG(EXCEPTION) << "Length of inputs of primitive " << prim::kPrimSwitch->name() << " is less than 4";
   }
   VectorRef args;
-  args.emplace_back(Ref(inputs[kCallKernelGraphIndex]));
-  args.emplace_back(Ref(inputs[kSwitchTrueKernelGraphIndex]));
-  args.emplace_back(Ref(inputs[kSwitchFalseKernelGraphIndex]));
+  args.emplace_back(Ref(inputs[kPartialGraphIndex]));
+  args.emplace_back(Ref(inputs[kSwitchTrueBranchIndex]));
+  args.emplace_back(Ref(inputs[kSwitchFalseBranchIndex]));
   AddInst(Instruction::kSwitch, args);
 }
 
@@ -588,6 +588,7 @@ BackendPtr CreateBackend() {
         auto single_op = common::GetEnv(kGraphOpRun);
         if (single_op == "1") {
           context_ptr->set_param<bool>(MS_CTX_ENABLE_TASK_SINK, false);
+          context_ptr->set_param<bool>(MS_CTX_ENABLE_MEM_SCHEDULER, true);
         }
       }
     }
@@ -600,26 +601,22 @@ BackendPtr CreateBackend() {
 void SetMindRTEnable() {
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
-  if (context_ptr->get_param<bool>(MS_CTX_ALREADY_SET_ENABLE_MINDRT)) {
-    return;
-  }
 
 #if ((defined ENABLE_CPU) && (!defined _WIN32))
   if (ps::PSContext::instance()->is_ps_mode()) {
+    context_ptr->set_param<bool>(MS_CTX_ENABLE_MINDRT, false);
     return;
   }
 #endif
 
   std::string target = context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET);
   if (common::GetEnv("DISABLE_ASCEND_MINDRT") == "1" && target == kAscendDevice) {
-    return;
-  } else if (!(common::GetEnv("ENABLE_ASCEND_KERNEL_MINDRT") == "1" || common::kEnableAscendKernelByKernel) &&
-             common::GetEnv(kGraphOpRun) == "1" && target == kAscendDevice) {
-    // exception scenario: still run original process after enable ascend mindrt
+    context_ptr->set_param<bool>(MS_CTX_ENABLE_MINDRT, false);
     return;
   }
 
 #if defined(_WIN32) || defined(_WIN64)
+  context_ptr->set_param<bool>(MS_CTX_ENABLE_MINDRT, false);
   return;
 #endif
 

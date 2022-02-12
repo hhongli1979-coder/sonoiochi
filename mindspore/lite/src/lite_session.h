@@ -92,6 +92,7 @@ class LiteSession : public session::LiteSession {
 
  protected:
   static void ConvertTensorsQuantParam(const schema::Tensor *src_tensor, lite::Tensor *dst_tensor);
+  int CheckTensorValid(lite::Tensor *dst_tensor);
   int ConvertTensorsData(const lite::LiteModel *model, size_t tensor_index, lite::Tensor *dst_tensor);
   lite::Tensor *ConvertTensor(const schema::Tensor &src_tensor);
   int ConvertTensors(const lite::Model *model);
@@ -107,6 +108,9 @@ class LiteSession : public session::LiteSession {
   int SetAllocatorForDelegateKernels(const kernel::LiteKernel *kernel);
   int PrepareKernels(const Model *model);
   int SetTensorInitRefCount(const Model *model);
+#ifdef ENABLE_V0
+  void TensorNameCompatibleWithV0(const lite::Model *model);
+#endif
 #ifndef CONTROLFLOW_TENSORLIST_CLIP
   int SetNonTaiCallSubgraphOutputInitRefCount(const std::vector<kernel::LiteKernel *> &non_tail_call_kernels);
 #endif
@@ -114,7 +118,7 @@ class LiteSession : public session::LiteSession {
     const std::vector<kernel::LiteKernel *> &kernels,
     const std::unordered_map<Tensor *, Tensor *> isolate_input_map = std::unordered_map<Tensor *, Tensor *>());
   static void FreePackOpWeight(const std::vector<kernel::LiteKernel *> &kernels);
-#ifdef USING_SERVING
+#ifdef SERVER_INFERENCE
   int IniPackWeightData(Model *model);
 #endif
 

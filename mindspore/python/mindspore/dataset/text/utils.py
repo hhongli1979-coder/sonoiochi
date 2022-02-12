@@ -72,6 +72,8 @@ class Vocab:
             >>> ids = vocab.tokens_to_ids(["w1", "w3"])
         """
         check_vocab(self.c_vocab)
+        if isinstance(tokens, np.ndarray):
+            tokens = tokens.tolist()
         if isinstance(tokens, str):
             tokens = [tokens]
         return self.c_vocab.tokens_to_ids(tokens)
@@ -93,6 +95,8 @@ class Vocab:
             >>> token = vocab.ids_to_tokens(0)
         """
         check_vocab(self.c_vocab)
+        if isinstance(ids, np.ndarray):
+            ids = ids.tolist()
         if isinstance(ids, int):
             ids = [ids]
         return self.c_vocab.ids_to_tokens(ids)
@@ -192,12 +196,12 @@ class Vocab:
             >>> # cat,00
             >>> # --- end of file ---
             >>>
-            >>> # Read file through this API and specify "," as delimiter,
-            >>> # then the delimiter will break up each line in file, the first element is taken to be the word.
+            >>> # Read file through this API and specify "," as delimiter.
+            >>> # The delimiter will break up each line in file, then the first element is taken to be the word.
             >>> vocab = text.Vocab.from_file("/path/to/simple/vocab/file", ",", None, ["<pad>", "<unk>"], True)
             >>>
-            >>> # Finally, there are 5 words in the vocab: "<pad>", "<unk>", "apple", "banana", "cat"
-            >>> print(vocab.vocab())
+            >>> # Finally, there are 5 words in the vocab: "<pad>", "<unk>", "apple", "banana", "cat".
+            >>> vocabulary = vocab.vocab()
         """
         if vocab_size is None:
             vocab_size = -1

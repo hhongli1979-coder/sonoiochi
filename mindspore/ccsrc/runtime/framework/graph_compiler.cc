@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License"){}
  * you may not use this file except in compliance with the License.
@@ -342,16 +342,19 @@ void UpdateRefCountForGraphOutput(const std::vector<KernelWithIndex> &output_wit
 }
 }  // namespace
 
-GraphCompilerInfo::~GraphCompilerInfo() { GraphScheduler::GetInstance().Clear(name_, graphs_); }
+GraphCompilerInfo::~GraphCompilerInfo() {
+  GraphScheduler::GetInstance().Clear(name_, graphs_, origin_parameters_order_);
+}
 
 GraphId GraphCompiler::CompileGraph(const GraphSegmentPtr &segment, const AnfNodePtrList &outputs,
-                                    const DeviceContext *device_context) {
+                                    const DeviceContext *device_context, bool run_in_pynative) {
   MS_EXCEPTION_IF_NULL(session_);
   MS_EXCEPTION_IF_NULL(segment);
   MS_LOG(INFO) << "Status record: start compile graph.";
   auto nodes = segment->nodes_;
+  auto device_terget = device_context->GetDeviceAddressType();
   // Generate kernel graph.
-  KernelGraphPtr graph = session_->ConstructKernelGraph(nodes, outputs, true, device_context);
+  KernelGraphPtr graph = session_->ConstructKernelGraph(nodes, outputs, device_terget);
   MS_EXCEPTION_IF_NULL(graph);
   opt::EliminateIllegalDataTypePass(graph);
   SetGraphDependency(graph, segment);
@@ -371,7 +374,17 @@ GraphId GraphCompiler::CompileGraph(const GraphSegmentPtr &segment, const AnfNod
   session_->SetInputNodeUsage(graph, manager);
   graph->SetOptimizerFlag();
 
-  auto graph_id = CompileGraphImpl(graph, device_context);
+  GraphId graph_id;
+  if (run_in_pynative) {
+    MS_EXCEPTION_IF_NULL(session_);
+    // Graphkernel not support pynative mode now, so when users open graphkernel in pynative mode
+    // should print a warning log to reminder users by using GetInstance func.
+    (void)graphkernel::GraphKernelFlags::GetInstance();
+    session_->InitAllBucket(graph, device_context);
+    graph_id = graph->graph_id();
+  } else {
+    graph_id = CompileGraphImpl(graph, device_context);
+  }
 
   session_->DumpGraphs({graph});
 
@@ -397,7 +410,8 @@ GraphId GraphCompiler::CompileGraph(const FuncGraphPtr &func_graph, const Device
   MS_LOG(INFO) << "Status record: start compile graph.";
   // Generate kernel graph.
   std::vector<KernelGraphPtr> all_graphs;
-  KernelGraphPtr root_graph = session_->ConstructKernelGraph(func_graph, &all_graphs);
+  auto device_target = device_context->GetDeviceAddressType();
+  KernelGraphPtr root_graph = session_->ConstructKernelGraph(func_graph, &all_graphs, device_target);
   MS_EXCEPTION_IF_NULL(root_graph);
   for (const auto &graph : all_graphs) {
     MS_EXCEPTION_IF_NULL(graph);
@@ -413,6 +427,7 @@ GraphId GraphCompiler::CompileGraph(const FuncGraphPtr &func_graph, const Device
   auto graph_id = CompileGraphImpl(root_graph, device_context);
 
   // dump all graphs.
+  // for ascend mindRT.
   session_->DumpGraphs(all_graphs);
 
   // Cache the backend graph output nodes to front nodes with output index.
@@ -432,14 +447,6 @@ GraphId GraphCompiler::CompileGraphImpl(const KernelGraphPtr &graph, const Devic
   MS_EXCEPTION_IF_NULL(device_context);
   const auto &ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  if (ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode) {
-    // graphkernel not support pynative mode now, so when users open graphkernel
-    // in pynative mode should print a warning log to reminder users by using GetInstance func.
-    graphkernel::GraphKernelFlags::GetInstance();
-    MS_EXCEPTION_IF_NULL(session_);
-    session_->InitAllBucket(graph, device_context);
-    return graph->graph_id();
-  }
 
 #ifdef ENABLE_DUMP_IR
   bool save_graphs = ms_context->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG);
@@ -464,6 +471,8 @@ GraphId GraphCompiler::CompileGraphImpl(const KernelGraphPtr &graph, const Devic
 
 #ifndef ENABLE_SECURITY
   session_->SetSummaryNodes(graph.get());
+  // Update needed dump kernels for mindRT.
+  DumpJsonParser::GetInstance().UpdateNeedDumpKernels(*graph.get());
 #endif
 
   // Adjust kernel graph before run graph.
@@ -486,8 +495,10 @@ GraphId GraphCompiler::CompileGraphImpl(const KernelGraphPtr &graph, const Devic
 
 #ifdef ENABLE_DEBUGGER
   auto debugger = Debugger::GetInstance();
+  // Dump graph for GPU mindRT if dump is enabled.
   debugger->DumpInGraphCompiler(graph);
   if (debugger && debugger->DebuggerBackendEnabled()) {
+    // Load graphs for GPU and Ascend mindRT.
     debugger->LoadGraphs(graph);
   }
 #endif

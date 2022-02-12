@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -24,7 +24,7 @@ constexpr size_t kBroadcastToOutputsNum = 1;
 }  // namespace
 
 template <typename T>
-void BroadcastToCPUKernel<T>::InitKernel(const CNodePtr &kernel_node) {
+void BroadcastToCpuKernelMod<T>::InitKernel(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
   kernel_name_ = AnfAlgo::GetCNodeName(kernel_node);
   input_shape_ = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
@@ -43,7 +43,7 @@ void BroadcastToCPUKernel<T>::InitKernel(const CNodePtr &kernel_node) {
 }
 
 template <typename T>
-void BroadcastToCPUKernel<T>::CheckArgs() {
+void BroadcastToCpuKernelMod<T>::CheckArgs() {
   size_t input_shape_size = input_shape_.size();
   size_t output_shape_size = output_shape_.size();
   if (output_shape_size < input_shape_size) {
@@ -64,17 +64,15 @@ void BroadcastToCPUKernel<T>::CheckArgs() {
     if (input_shape_[i] != output_shape_[i + offset] && input_shape_[i] != 1) {
       MS_LOG(EXCEPTION)
         << "For '" << kernel_name_ << "', when the " << i
-        << "'th dimension of input tensor 'input_x' "
-           "and target shape 'shape' not equal, the dimension length of input tensor 'input_x' should be "
-           "1. But got the dimension of input tensor 'input_x': "
-        << Vector2Str(input_shape_) << ", and the dimension of target shape 'shape': " << Vector2Str(output_shape_);
+        << "'th, the shape of input should be 1 and equal to the shape of output, but got the shape of input: "
+        << Vector2Str(input_shape_) << ", and the shape of output: " << Vector2Str(output_shape_);
     }
   }
 }
 
 template <typename T>
-bool BroadcastToCPUKernel<T>::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
-                                     const std::vector<AddressPtr> &outputs) {
+bool BroadcastToCpuKernelMod<T>::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
+                                        const std::vector<AddressPtr> &outputs) {
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kBroadcastToOutputsNum, kernel_name_);
   CheckArgs();
   const auto *input_addr = reinterpret_cast<T *>(inputs[0]->addr);

@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -18,7 +18,6 @@
 #include <Eigen/Dense>
 #include <vector>
 #include <string>
-#include <type_traits>
 namespace mindspore {
 namespace kernel {
 using Eigen::ColMajor;
@@ -37,28 +36,38 @@ constexpr auto kSolveTriangularOutputsNum = 1;
 constexpr auto kAVectorxDimNum = 1;
 constexpr auto kAMatrixDimNum = 2;
 template <typename T>
-void SolveTriangularCPUKernel<T>::InitKernel(const CNodePtr &kernel_node) {
+void SolveTriangularCpuKernelMod<T>::InitKernel(const CNodePtr &kernel_node) {
+  kernel_name_ = AnfAlgo::GetCNodeName(kernel_node);
   auto A_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
   auto b_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 1);
 
-  CHECK_KERNEL_INPUTS_NUM(A_shape.size(), kAMatrixDimNum, kernel_name_);
-  if (A_shape[kDim0] != A_shape[kDim1]) {
-    MS_LOG(EXCEPTION) << "wrong array shape, A should be a squre matrix, but got [" << A_shape[kDim0] << " X "
-                      << A_shape[kDim1] << "]";
+  if (A_shape.size() != kAMatrixDimNum) {
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', A should be 2D, but got [" << A_shape.size() << "] dimensions.";
   }
-  m_ = A_shape[kDim0];
+  if (A_shape[kDim0] != A_shape[kDim1]) {
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_
+                      << "', the shape of input matrix A should be square matrix like [N X N], but got ["
+                      << A_shape[kDim0] << " X " << A_shape[kDim1] << "].";
+  }
+  m_ = SizeToInt(A_shape[kDim0]);
 
   if (b_shape.size() != kAVectorxDimNum && b_shape.size() != kAMatrixDimNum) {
-    MS_LOG(EXCEPTION) << "wrong array shape, b should be 1D or 2D, but got [" << b_shape.size() << "] dimensions";
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', b should be 1D or 2D,  but got [" << b_shape.size()
+                      << "] dimensions.";
   }
   if (SizeToInt(b_shape[kDim0]) != m_) {
-    MS_LOG(EXCEPTION) << "wrong array shape, b should match the shape of A, excepted [" << m_ << "] but got ["
-                      << b_shape[kDim0] << "]";
+    if (b_shape.size() == kAVectorxDimNum) {
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the shape of input should be [" << m_ << "], but got ["
+                        << b_shape[kDim0] << "].";
+    } else {
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the shape of input should be [" << m_ << " X "
+                        << b_shape[kDim1] << "], but got [" << b_shape[kDim0] << " X " << b_shape[kDim1] << "].";
+    }
   }
   if (b_shape.size() == kAVectorxDimNum || (b_shape.size() == kAMatrixDimNum && b_shape[kDim1] == 1)) {
     n_ = 1;
   } else {
-    n_ = b_shape[kDim1];
+    n_ = SizeToInt(b_shape[kDim1]);
   }
   lower_ = AnfAlgo::GetNodeAttr<bool>(kernel_node, LOWER);
   unit_diagonal_ = AnfAlgo::GetNodeAttr<bool>(kernel_node, UNIT_DIAGONAL);
@@ -67,8 +76,10 @@ void SolveTriangularCPUKernel<T>::InitKernel(const CNodePtr &kernel_node) {
     trans_ = false;
   } else if (trans == "T") {
     trans_ = true;
+  } else if (trans == "C") {
+    trans_ = true;
   } else {
-    MS_LOG(EXCEPTION) << "trans should be in [N, T], but got [" << trans << "]";
+    MS_LOG(EXCEPTION) << "Trans should be in [N, T, C], but got [" << trans << "].";
   }
 }
 
@@ -92,9 +103,9 @@ inline void solve(const MatrixBase<Derived_A> &A, const MatrixBase<Derived_b> &b
 }
 
 template <typename T>
-bool SolveTriangularCPUKernel<T>::Launch(const std::vector<AddressPtr> &inputs,
-                                         const std::vector<AddressPtr> &workspace,
-                                         const std::vector<AddressPtr> &outputs) {
+bool SolveTriangularCpuKernelMod<T>::Launch(const std::vector<AddressPtr> &inputs,
+                                            const std::vector<AddressPtr> & /* workspace */,
+                                            const std::vector<AddressPtr> &outputs) {
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kSolveTriangularInputsNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kSolveTriangularOutputsNum, kernel_name_);
 

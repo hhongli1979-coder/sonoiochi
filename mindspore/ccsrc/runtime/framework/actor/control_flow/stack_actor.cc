@@ -45,7 +45,7 @@ void StackActor::Init() {
   }
 
   // Fetch the total number of input partial.
-  int total_partials_num = 0;
+  size_t total_partials_num = 0;
   for (const auto &formal_parameter : formal_parameters_) {
     const auto &abstract = formal_parameter.first->abstract();
     MS_EXCEPTION_IF_NULL(abstract);
@@ -117,8 +117,8 @@ void StackActor::RunOpPartial(const OpPartialPtr &partial, size_t position, OpCo
   auto self_partial = std::make_shared<OpPartial>();
   *self_partial = *partial;
   // The parameters from the inside of the subgraph need to be put into the stack.
-  if (IntToSize(position) < input_stack_data_num_ + device_tensor_store_keys_.size() + input_stack_partials_num_ +
-                              local_device_tensors_.size()) {
+  if (position < input_stack_data_num_ + device_tensor_store_keys_.size() + input_stack_partials_num_ +
+                   local_device_tensors_.size()) {
     input_stack_partials_[context->sequential_num_][position].push(self_partial);
   } else {
     (void)input_op_partials_[context->sequential_num_].emplace_back(position, self_partial);
@@ -218,6 +218,7 @@ void StackActor::FetchInput(OpContext<DeviceTensor> *const context) {
                                  " need:" + std::to_string(input_stack_data_num_) + " for actor:" + GetAID().Name();
         SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
       }
+      MS_EXCEPTION_IF_NULL(one_stack.second.top());
       input_device_tensors_[one_stack.first] = one_stack.second.top();
     }
   }
@@ -284,12 +285,19 @@ void StackActor::EraseInput(const OpContext<DeviceTensor> *const context) {
       return;
     }
 
-    for (auto &one_stack : control_iter->second) {
-      if (one_stack.second == 0) {
-        MS_LOG(ERROR) << "Input stack control aid:" << one_stack.first << " is null in actor:" << GetAID();
+    for (auto stack_iter = control_iter->second.begin(); stack_iter != control_iter->second.end();) {
+      if (stack_iter->second == 0) {
+        MS_LOG(ERROR) << "Input stack control aid:" << stack_iter->first << " is null in actor:" << GetAID();
         return;
+      } else if (stack_iter->second == 1) {
+        control_iter->second.erase(stack_iter++);
+      } else {
+        stack_iter->second--;
+        stack_iter++;
       }
-      one_stack.second--;
+    }
+    if (control_iter->second.empty()) {
+      input_stack_controls_.erase(control_iter);
     }
   }
 }

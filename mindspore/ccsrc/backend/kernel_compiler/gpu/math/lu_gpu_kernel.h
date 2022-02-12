@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_GPU_MATH_CHOLESKY_GPU_KERNEL_H_
-#define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_GPU_MATH_CHOLESKY_GPU_KERNEL_H_
+#ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_GPU_MATH_LU_GPU_KERNEL_H_
+#define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_GPU_MATH_LU_GPU_KERNEL_H_
 #include <cublas_v2.h>
 #include <cuda_runtime_api.h>
 #include <vector>
@@ -32,13 +32,10 @@ namespace mindspore {
 namespace kernel {
 
 template <typename T>
-class LUGpuKernel : public GpuKernel {
+class LUGpuKernelMod : public NativeGpuKernelMod {
  public:
-  LUGpuKernel() : is_null_input_(false) {}
-  ~LUGpuKernel() = default;
-  const std::vector<size_t> &GetInputSizeList() const override { return input_size_list_; }
-  const std::vector<size_t> &GetOutputSizeList() const override { return output_size_list_; }
-  const std::vector<size_t> &GetWorkspaceSizeList() const override { return workspace_size_list_; }
+  LUGpuKernelMod() : is_null_input_(false) {}
+  ~LUGpuKernelMod() = default;
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs, void *stream_ptr) override {
@@ -68,9 +65,9 @@ class LUGpuKernel : public GpuKernel {
                                "malloc input shape workspace failed");
 
     CHECK_CUDA_RET_WITH_EXCEPT(kernel_node_,
-                               cudaMemcpyAsync(batch_output_addr, batch_input_addr, batch_ * m_ * n_ * unit_size_,
+                               cudaMemcpyAsync(batch_output_addr, batch_input_addr, batch_size_ * m_ * n_ * unit_size_,
                                                cudaMemcpyDeviceToDevice, reinterpret_cast<cudaStream_t>(stream_ptr)),
-                               "cudaMemcpyAsync failed in LUGpuKernel::Launch.");
+                               "cudaMemcpyAsync failed in LUGpuKernelMod::Launch.");
 
     // 4. query working space of getrf
     if constexpr (std::is_same_v<T, float>) {
@@ -87,7 +84,7 @@ class LUGpuKernel : public GpuKernel {
     }
     // 5. malloc device working space of getrf
     d_work_ = reinterpret_cast<T *>(device::gpu::GPUMemoryAllocator::GetInstance().AllocTensorMem(unit_size_ * lwork_));
-    for (size_t batch = 0; batch < batch_; ++batch) {
+    for (size_t batch = 0; batch < batch_size_; ++batch) {
       T *output_addr = batch_output_addr + batch * m_ * n_;
       int *permutation_addr = batch_permutation_addr + batch * k_ * k_;
       int *piv_output_addr = batch_piv_output_addr + batch * k_;
@@ -126,7 +123,7 @@ class LUGpuKernel : public GpuKernel {
       CHECK_CUDA_RET_WITH_EXCEPT(kernel_node_,
                                  cudaMemcpyAsync(host_pivots.data(), piv_output_addr, sizeof(int) * k_,
                                                  cudaMemcpyDeviceToHost, reinterpret_cast<cudaStream_t>(stream_ptr)),
-                                 "cudaMemcpyAsync failed in LUGpuKernel::Launch copy pivots to host.");
+                                 "cudaMemcpyAsync failed in LUGpuKernelMod::Launch copy pivots to host.");
 
       // cal pivots && permutation major by row.
       for (size_t i = 0; i < k_; ++i) {
@@ -145,11 +142,11 @@ class LUGpuKernel : public GpuKernel {
       CHECK_CUDA_RET_WITH_EXCEPT(kernel_node_,
                                  cudaMemcpyAsync(permutation_addr, host_permutation.data(), sizeof(int) * k_ * k_,
                                                  cudaMemcpyHostToDevice, reinterpret_cast<cudaStream_t>(stream_ptr)),
-                                 "cudaMemcpyAsync failed in LUGpuKernel::Launch copy permutation matrix.");
+                                 "cudaMemcpyAsync failed in LUGpuKernelMod::Launch copy permutation matrix.");
       CHECK_CUDA_RET_WITH_EXCEPT(kernel_node_,
                                  cudaMemcpyAsync(piv_output_addr, host_pivots.data(), sizeof(int) * k_,
                                                  cudaMemcpyHostToDevice, reinterpret_cast<cudaStream_t>(stream_ptr)),
-                                 "cudaMemcpyAsync failed in LUGpuKernel::Launch copy pivots array.");
+                                 "cudaMemcpyAsync failed in LUGpuKernelMod::Launch copy pivots array.");
     }
     device::gpu::GPUMemoryAllocator::GetInstance().FreeTensorMem(d_work_);
     return true;
@@ -177,18 +174,15 @@ class LUGpuKernel : public GpuKernel {
  private:
   bool InitInputSize(const std::vector<size_t> &in_shape) {
     constexpr size_t lu_min_dim = 1;
-    constexpr size_t lu_max_dim = 3;
-    if (in_shape.size() < lu_min_dim || in_shape.size() > lu_max_dim) {
-      MS_LOG_EXCEPTION << kernel_name_ << "shape is " << in_shape.size() << " which is invalid.";
+    if (in_shape.size() <= lu_min_dim) {
+      MS_LOG_EXCEPTION << kernel_name_ << " input shape is " << in_shape.size() << " which is invalid.";
     }
-    if (in_shape.size() == lu_max_dim) {
-      batch_ = in_shape.front();
-      lu_row_ = in_shape.at(lu_min_dim);
-      lu_col_ = in_shape.at(lu_max_dim - 1);
-    } else {
-      batch_ = 1;
-      lu_row_ = in_shape.front();
-      lu_col_ = in_shape.at(lu_min_dim);
+    constexpr size_t lu_reverse_row_dim = 2;
+    lu_row_ = in_shape.at(in_shape.size() - lu_reverse_row_dim);
+    lu_col_ = in_shape.at(in_shape.size() - 1);
+    batch_size_ = lu_min_dim;
+    for (int batch = 0; batch < static_cast<int>(in_shape.size() - lu_reverse_row_dim); ++batch) {
+      batch_size_ *= in_shape.at(batch);
     }
     // set matrix row or col to be lead dimension
     m_ = SizeToInt(lu_row_);
@@ -201,16 +195,16 @@ class LUGpuKernel : public GpuKernel {
   }
 
   void InitSizeLists() override {
-    size_t input_size = batch_ * lu_row_ * lu_col_ * unit_size_;
+    size_t input_size = batch_size_ * lu_row_ * lu_col_ * unit_size_;
     input_size_list_.push_back(input_size);
 
-    size_t output_size = batch_ * lu_row_ * lu_col_ * unit_size_;
+    size_t output_size = batch_size_ * lu_row_ * lu_col_ * unit_size_;
 
     size_t output_piv_size = 0;
     if (pivot_on_) {
-      output_piv_size = batch_ * k_ * sizeof(int);
+      output_piv_size = batch_size_ * k_ * sizeof(int);
     }
-    size_t output_permutation_size = batch_ * k_ * k_ * sizeof(int);
+    size_t output_permutation_size = batch_size_ * k_ * k_ * sizeof(int);
     output_size_list_.resize(kDim3);
     output_size_list_[kDim0] = output_size;
     output_size_list_[kDim1] = output_piv_size;
@@ -229,7 +223,7 @@ class LUGpuKernel : public GpuKernel {
   }
 
   size_t unit_size_{sizeof(T)};
-  size_t batch_{1};
+  size_t batch_size_{1};
   size_t lu_row_{0};
   size_t lu_col_{0};
   size_t k_{0};
@@ -241,12 +235,9 @@ class LUGpuKernel : public GpuKernel {
   bool pivot_on_{true};
   T *d_work_{nullptr};
   cusolverDnHandle_t handle_{nullptr};
-  std::vector<size_t> input_size_list_{};
-  std::vector<size_t> output_size_list_{};
-  std::vector<size_t> workspace_size_list_{};
   bool is_null_input_;
 };
 }  // namespace kernel
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_GPU_MATH_CHOLESKY_SOLVE_GPU_KERNEL_H_
+#endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_GPU_MATH_LU_GPU_KERNEL_H_

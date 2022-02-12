@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -34,14 +34,10 @@ static const std::map<std::string, ScatterNdFunctorType> kScatterNdFunctorTypeMa
 };
 
 template <typename T, typename S>
-class ScatterNdFunctorKernel : public GpuKernel {
+class ScatterNdFunctorKernelMod : public NativeGpuKernelMod {
  public:
-  ScatterNdFunctorKernel() { ResetResource(); }
-  ~ScatterNdFunctorKernel() override = default;
-
-  const std::vector<size_t> &GetInputSizeList() const override { return input_size_list_; }
-  const std::vector<size_t> &GetOutputSizeList() const override { return output_size_list_; }
-  const std::vector<size_t> &GetWorkspaceSizeList() const override { return workspace_size_list_; }
+  ScatterNdFunctorKernelMod() { ResetResource(); }
+  ~ScatterNdFunctorKernelMod() override = default;
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs, void *stream_ptr) override {
@@ -91,7 +87,8 @@ class ScatterNdFunctorKernel : public GpuKernel {
     auto index_depth = indices_shape.back();
     if (index_depth > input_shape.size()) {
       MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the last dimension value of indices should be greater than "
-                        << input_shape.size() << ", but got " << index_depth;
+                        << "the dimension of input , but got the dimension of input " << input_shape.size()
+                        << ", got the last dimension value of indices " << index_depth;
     }
     if (indices_shape.size() < 2) {
       MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the dimension of indices cannot be greater than 2, but got "
@@ -173,9 +170,6 @@ class ScatterNdFunctorKernel : public GpuKernel {
   size_t num_units_;
   size_t index_depth_;
   std::vector<S> out_strides_;
-  std::vector<size_t> input_size_list_;
-  std::vector<size_t> output_size_list_;
-  std::vector<size_t> workspace_size_list_;
 };
 }  // namespace kernel
 }  // namespace mindspore

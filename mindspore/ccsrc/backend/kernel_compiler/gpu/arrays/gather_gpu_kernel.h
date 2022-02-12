@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -25,14 +25,10 @@
 namespace mindspore {
 namespace kernel {
 template <typename T, typename S>
-class GatherGpuFwdKernel : public GpuKernel {
+class GatherFwdGpuKernelMod : public NativeGpuKernelMod {
  public:
-  GatherGpuFwdKernel() : axis_(0), is_null_input_(false) {}
-  ~GatherGpuFwdKernel() = default;
-
-  const std::vector<size_t> &GetInputSizeList() const override { return input_size_list_; }
-  const std::vector<size_t> &GetOutputSizeList() const override { return output_size_list_; }
-  const std::vector<size_t> &GetWorkspaceSizeList() const override { return workspace_size_list_; }
+  GatherFwdGpuKernelMod() : axis_(0), is_null_input_(false) {}
+  ~GatherFwdGpuKernelMod() = default;
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs, void *stream_ptr) override {
@@ -66,8 +62,9 @@ class GatherGpuFwdKernel : public GpuKernel {
       return true;
     }
     if (input_shapes_.size() != index_shapes_.size() || input_shapes_.size() != output_shapes_.size()) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the dimension of input and output should be the same "
-                        << index_shapes_.size() << ", but got the dimension of input: " << input_shapes_.size()
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the dimension of input and output should be the equal to the "
+                        << "dimension of index: " << index_shapes_.size()
+                        << ", but got the dimension of input: " << input_shapes_.size()
                         << ", the dimension of output: " << output_shapes_.size();
     }
     int dims = SizeToInt(input_shapes_.size());
@@ -131,10 +128,6 @@ class GatherGpuFwdKernel : public GpuKernel {
   size_t dims_[4] = {};
   int axis_;
   bool is_null_input_;
-
-  std::vector<size_t> input_size_list_;
-  std::vector<size_t> output_size_list_;
-  std::vector<size_t> workspace_size_list_;
 };
 }  // namespace kernel
 }  // namespace mindspore

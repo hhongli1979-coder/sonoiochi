@@ -16,13 +16,13 @@
 
 #include "src/lite_session.h"
 #include <set>
-#ifdef USING_SERVING
+#ifdef SERVER_INFERENCE
 #include "src/pack_weight_manager.h"
 #endif
 #ifndef RUNTIME_PASS_CLIP
 #include "src/runtime/runtime_pass.h"
 #endif
-#if defined(MACHINE_LINUX_ARM64)
+#if defined(LINUX_RUNTIME)
 #include <malloc.h>
 #endif
 #include <vector>
@@ -142,6 +142,20 @@ LiteSession::LiteSession() {
   this->is_running_.store(false);
 }
 
+int LiteSession::CheckTensorValid(lite::Tensor *dst_tensor) {
+  MS_ASSERT(dst_tensor != nullptr);
+  if (dst_tensor->data_type() == kObjectTypeTensorType) {
+    return RET_OK;
+  }
+  if (dst_tensor->IsGraphInput() || dst_tensor->IsGraphOutput()) {
+    return RET_OK;
+  }
+  if (dst_tensor->IsConst() == false && dst_tensor->data() != nullptr) {
+    return RET_ERROR;
+  }
+  return RET_OK;
+}
+
 void LiteSession::ConvertTensorsQuantParam(const schema::Tensor *src_tensor, lite::Tensor *dst_tensor) {
   MS_ASSERT(src_tensor != nullptr);
   MS_ASSERT(dst_tensor != nullptr);
@@ -246,6 +260,10 @@ lite::Tensor *LiteSession::ConvertTensor(const schema::Tensor &src_tensor) {
         shape.push_back(src_tensor.dims()->data()[j]);
       }
     }
+    if (std::any_of(shape.begin(), shape.end(), [](const int &element) { return element < 0 && element != -1; })) {
+      MS_LOG(ERROR) << "Dims of src_tensor is unsupported";
+      return nullptr;
+    }
   }
   lite::Tensor *dst_tensor = nullptr;
   if (TypeId(data_type) == kObjectTypeTensorType) {
@@ -270,6 +288,47 @@ lite::Tensor *LiteSession::ConvertTensor(const schema::Tensor &src_tensor) {
   }
   return dst_tensor;
 }
+
+#ifdef ENABLE_V0
+void LiteSession::TensorNameCompatibleWithV0(const lite::Model *model) {
+  if (reinterpret_cast<const LiteModel *>(model)->GetSchemaVersion() != SCHEMA_VERSION::SCHEMA_V0) {
+    return;
+  }
+  auto model_output_indices = model->output_indices_;
+  std::set<uint32_t> to_name_tensor_indices;
+  for (uint32_t &model_output_index : model_output_indices) {
+    auto *dst_tensor = this->tensors_[model_output_index];
+    MS_ASSERT(dst_tensor != nullptr);
+    if (!dst_tensor->tensor_name().empty()) {
+      continue;
+    }
+    to_name_tensor_indices.insert(model_output_index);
+  }
+  if (model_output_indices.empty()) {
+    return;
+  }
+  for (int i = static_cast<int>(model->all_nodes_.size()) - 1; i >= 0; i--) {
+    const auto &node = model->all_nodes_.at(i);
+    MS_ASSERT(node != nullptr);
+    for (size_t j = 0; j < node->output_indices_.size(); j++) {
+      const auto &output_index = node->output_indices_.at(j);
+      if (to_name_tensor_indices.count(output_index) > 0) {
+        auto *dst_tensor = this->tensors_[output_index];
+        MS_ASSERT(dst_tensor != nullptr);
+        if (node->output_indices_.size() == 1) {
+          dst_tensor->set_tensor_name(node->name_);
+        } else {
+          dst_tensor->set_tensor_name(node->name_ + "_o:" + std::to_string(j));
+        }
+        to_name_tensor_indices.erase(output_index);
+      }
+    }
+    if (to_name_tensor_indices.empty()) {
+      break;
+    }
+  }
+}
+#endif
 
 int LiteSession::ConvertTensors(const lite::Model *model) {
   MS_ASSERT(model != nullptr);
@@ -306,8 +365,18 @@ int LiteSession::ConvertTensors(const lite::Model *model) {
       }
     }
 
+    ret = CheckTensorValid(dst_tensor);
+    if (ret != RET_OK) {
+      MS_LOG(ERROR) << "Check " << i << "th tensor failed";
+      delete dst_tensor;
+      return ret;
+    }
+
     this->tensors_.emplace_back(dst_tensor);
   }
+#ifdef ENABLE_V0
+  TensorNameCompatibleWithV0(model);
+#endif
   return RET_OK;
 }
 
@@ -552,7 +621,7 @@ void LiteSession::FreePackOpWeight(const std::vector<kernel::LiteKernel *> &kern
     }
   }
 }
-#ifdef USING_SERVING
+#ifdef SERVER_INFERENCE
 int LiteSession::IniPackWeightData(Model *model) {
   auto lite_model = reinterpret_cast<LiteModel *>(model);
   auto kernel_num = model->all_nodes_.size();
@@ -567,8 +636,7 @@ int LiteSession::IniPackWeightData(Model *model) {
             src_tensor->length() == 0) {
           continue;
         }
-        lite::PackWeightManager::GetInstance()->StoreOriginTensor(lite_model, src_tensor, tensor_index);
-        auto data = lite::PackWeightManager::GetInstance()->GetTensorData(lite_model, tensor_index);
+        auto data = lite::PackWeightManager::GetInstance()->GetTensorData(lite_model, src_tensor, tensor_index);
         if (data == nullptr) {
           MS_LOG(DEBUG) << "data not packed.";
           continue;
@@ -596,7 +664,7 @@ int LiteSession::CompileGraph(Model *model) {
     is_running_.store(false);
     return ret;
   }
-#ifdef USING_SERVING
+#ifdef SERVER_INFERENCE
   ret = IniPackWeightData(model);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "IniPackWeightData failed.";
@@ -650,7 +718,7 @@ int LiteSession::CompileGraph(Model *model) {
   }
 
   is_running_.store(false);
-#if defined(MACHINE_LINUX_ARM64)
+#if defined(LINUX_RUNTIME)
   (void)malloc_trim(0);
 #endif
   return RET_OK;
@@ -941,6 +1009,8 @@ int LiteSession::DelegateInit() {
 int LiteSession::Init(InnerContext *context) {
   bool expected = false;
   if (!is_running_.compare_exchange_strong(expected, true)) {
+    delete context;
+    context = nullptr;
     MS_LOG(ERROR) << "Not support multi-threading";
     return RET_ERROR;
   }
@@ -982,9 +1052,6 @@ LiteSession::~LiteSession() {
     MS_LOG(ERROR) << "Not support multi-threading";
     return;
   }
-#ifdef USING_SERVING
-  lite::PackWeightManager::GetInstance()->DeleteSavedSessionPtr(this);
-#endif
   for (auto *kernel : kernels_) {
     delete kernel;
     kernel = nullptr;
@@ -1247,7 +1314,7 @@ int LiteSession::Resize(const std::vector<mindspore::tensor::MSTensor *> &inputs
 #endif
 
   is_running_.store(false);
-#if defined(MACHINE_LINUX_ARM64)
+#if defined(LINUX_RUNTIME)
   (void)malloc_trim(0);
 #endif
   return RET_OK;
@@ -1281,7 +1348,7 @@ int LiteSession::PreCheck(Model *model) {
 }
 
 int LiteSession::InitExecutor() {
-  int ret = RET_OK;
+  int ret;
 #ifdef ENABLE_MINDRT
   ret = IsolateOutputTensor();
   if (ret != RET_OK) {
@@ -1683,8 +1750,8 @@ const char *lite::LiteSession::LoadModelByPath(const std::string &file, mindspor
     delete[] model_buf;
     model_buf = nullptr;
   }
-#ifdef USING_SERVING
-  lite::PackWeightManager::GetInstance()->InitWeightManagerByPath(file, model_buf, nullptr);
+#ifdef SERVER_INFERENCE
+  lite::PackWeightManager::GetInstance()->InitWeightManagerByPath(file, model_buf);
 #endif
   return lite_buf;
 }
@@ -1707,8 +1774,8 @@ const char *lite::LiteSession::LoadModelByPath(const std::string &file, mindspor
     delete[] model_buf;
     model_buf = nullptr;
   }
-#ifdef USING_SERVING
-  lite::PackWeightManager::GetInstance()->InitWeightManagerByPath(file, model_buf, nullptr);
+#ifdef SERVER_INFERENCE
+  lite::PackWeightManager::GetInstance()->InitWeightManagerByPath(file, model_buf);
 #endif
   return lite_buf;
 }
@@ -1722,9 +1789,6 @@ int lite::LiteSession::LoadModelAndCompileByBuf(const char *model_buf, mindspore
     MS_LOG(ERROR) << "Invalid model_buf";
     return RET_ERROR;
   }
-#ifdef USING_SERVING
-  lite::PackWeightManager::GetInstance()->InitWeightManagerByBuf(model_buf, this);
-#endif
   auto *model = lite::ImportFromBuffer(lite_buf, lite_buf_size, true);
   if (model == nullptr) {
     MS_LOG(ERROR) << "Import model failed";
@@ -1755,9 +1819,6 @@ int lite::LiteSession::LoadModelAndCompileByBuf(const char *model_buf, mindspore
     MS_LOG(ERROR) << "Invalid model_buf";
     return RET_ERROR;
   }
-#ifdef USING_SERVING
-  lite::PackWeightManager::GetInstance()->InitWeightManagerByBuf(model_buf, this);
-#endif
   auto *model = lite::ImportFromBuffer(lite_buf, lite_buf_size, true);
   if (model == nullptr) {
     MS_LOG(ERROR) << "Import model failed";
@@ -1794,6 +1855,7 @@ int lite::LiteSession::LoadModelAndCompileByPath(const std::string &model_path, 
   (reinterpret_cast<lite::LiteModel *>(model))->set_keep_model_buf(true);
   auto ret = CompileGraph(model);
   if (ret != lite::RET_OK) {
+    delete model;
     MS_LOG(ERROR) << "Compile model failed";
     return RET_ERROR;
   }
@@ -1812,12 +1874,14 @@ int lite::LiteSession::LoadModelAndCompileByPath(const std::string &model_path, 
   auto *model = lite::ImportFromBuffer(model_buf, model_size, true);
   if (model == nullptr) {
     MS_LOG(ERROR) << "Import model failed";
+    delete[] model_buf;
     return RET_ERROR;
   }
 
   (reinterpret_cast<lite::LiteModel *>(model))->set_keep_model_buf(true);
   auto ret = CompileGraph(model);
   if (ret != lite::RET_OK) {
+    delete model;
     MS_LOG(ERROR) << "Compile model failed";
     return RET_ERROR;
   }

@@ -565,7 +565,7 @@ class Mish(PrimitiveWithInfer):
 
 class SeLU(Primitive):
     r"""
-    Computes SeLU (scaled exponential Linear Unit) of input tensors element-wise.
+    Activation function SeLU (Scaled exponential Linear Unit).
 
     The activation function is defined as:
 
@@ -583,8 +583,7 @@ class SeLU(Primitive):
     See more details in `Self-Normalizing Neural Networks <https://arxiv.org/abs/1706.02515>`_.
 
     Inputs:
-        - **input_x** (Tensor) - Tensor of shape :math:`(N, *)`, where :math:`*` means, any number of
-          additional dimensions, with float16 or float32 data type.
+        - **input_x** (Tensor) - Tensor of any dimension, the data type is float16 or float32.
 
     Outputs:
         Tensor, with the same type and shape as the `input_x`.
@@ -666,16 +665,12 @@ class ReLUV2(Primitive):
 
         \text{ReLU}(x) = (x)^+ = \max(0, x)
 
-    Note:
-        The difference from `ReLu` is that the operator will output one more Mask,
-        and the kernel of the operator is different from `ReLu`.
-
     Inputs:
         - **input_x** (Tensor) - The input tensor must be a 4-D tensor.
 
     Outputs:
         - **output** (Tensor) - Has the same type and shape as the `input_x`.
-        - **mask** (Tensor) - A tensor whose data type must be uint8.
+        - **mask** (Tensor) - A tensor, but it is meaningless.
 
     Raises:
         TypeError: If `input_x` is not a Tensor.
@@ -687,17 +682,12 @@ class ReLUV2(Primitive):
     Examples:
         >>> input_x = Tensor(np.array([[[[1, -2], [-3, 4]], [[-5, 6], [7, -8]]]]), mindspore.float32)
         >>> relu_v2 = ops.ReLUV2()
-        >>> output, mask= relu_v2(input_x)
+        >>> output, _= relu_v2(input_x)
         >>> print(output)
         [[[[1. 0.]
            [0. 4.]]
           [[0. 6.]
            [7. 0.]]]]
-        >>> print(mask)
-        [[[[[1 0]
-            [2 0]]
-           [[2 0]
-            [1 0]]]]]
     """
 
     @prim_attr_register
@@ -708,7 +698,10 @@ class ReLUV2(Primitive):
 
 class Elu(Primitive):
     r"""
-    Computes exponential linear:
+    Exponential Linear Uint activation function.
+
+    Applies the exponential linear unit function element-wise.
+    The activation function is defined as:
 
     .. math::
 
@@ -718,15 +711,14 @@ class Elu(Primitive):
             x & \text{if } x \gt 0\\
         \end{array}\right.
 
-    The data type of input tensor must be float.
+    The picture about ELU looks like this `ELU <https://en.wikipedia.org/wiki/
+    Activation_function#/media/File:Activation_elu.svg>`_ .
 
     Args:
-        alpha (float): The coefficient of negative factor whose type is float,
-            only support '1.0' currently. Default: 1.0.
+        alpha (float): The alpha value of ELU, the data type is float. Only support '1.0' currently. Default: 1.0.
 
     Inputs:
-        - **input_x** (Tensor) - Tensor of shape :math:`(N, *)`, where :math:`*` means, any number of
-          additional dimensions, with float16 or float32 data type.
+        - **input_x** (Tensor) - The input of ELU is a Tensor of any dimension with data type of float16 or float32.
 
     Outputs:
         Tensor, has the same shape and data type as `input_x`.
@@ -818,8 +810,7 @@ class Sigmoid(Primitive):
     where :math:`x_i` is an element of the input Tensor.
 
     Inputs:
-        - **input_x** (Tensor) - Tensor of shape :math:`(N, *)`, where :math:`*` means, any number of
-          additional dimensions, with float16 or float32 data type.
+        - **input_x** (Tensor) - Tensor of any dimension, the data type is float16 or float32.
 
     Outputs:
         Tensor, with the same type and shape as the input_x.
@@ -879,6 +870,7 @@ class HSigmoid(Primitive):
         >>> print(result)
         [0.3333 0.1666 0.5    0.8335 0.6665]
     """
+
     @prim_attr_register
     def __init__(self):
         """Initialize HSigmoid."""
@@ -1063,12 +1055,18 @@ class BNTrainingReduce(Primitive):
 
     @deprecated("1.5", "ops.BatchNorm", False)
     @prim_attr_register
-    def __init__(self):
+    def __init__(self, data_format="NCHW"):
         """Initialize BNTrainingReduce."""
         self.init_prim_io_names(inputs=['x'], outputs=['sum', 'square_sum'])
+        self.format = validator.check_string(data_format, ['NCHW', 'NHWC'], 'format', self.name)
+        if context.get_context("device_target") != "GPU" and self.format == "NHWC":
+            raise ValueError(f"For '{self.name}', the 'NHWC' format is only supported in GPU target, "
+                             f"but got the 'data_format' is {self.format} and "
+                             f"the platform is {context.get_context('device_target')}.")
+        self.add_prim_attr('data_format', self.format)
 
 
-class BNTrainingUpdate(PrimitiveWithInfer):
+class BNTrainingUpdate(Primitive):
     """
     The BNTrainingUpdate interface is deprecated, please use the :class:`mindspore.ops.BatchNorm` instead.
 
@@ -1078,7 +1076,7 @@ class BNTrainingUpdate(PrimitiveWithInfer):
 
     @deprecated("1.5", "ops.BatchNorm", False)
     @prim_attr_register
-    def __init__(self, isRef=True, epsilon=1e-5, factor=0.1):
+    def __init__(self, isRef=True, epsilon=1e-5, factor=0.1, data_format="NCHW"):
         """Initialize BNTrainingUpdate."""
         self.init_prim_io_names(inputs=['x', 'sum', 'square_sum', 'scale', 'b', 'mean', 'variance'],
                                 outputs=['y', 'running_mean', 'running_variance', 'save_mean', 'save_inv_variance'])
@@ -1087,30 +1085,12 @@ class BNTrainingUpdate(PrimitiveWithInfer):
         validator.check_value_type("factor", factor, [float], self.name)
         self.epsilon = validator.check_float_range(epsilon, 0, 1, Rel.INC_RIGHT, 'epsilon', 'BNTrainingUpdate')
         self.factor = validator.check_float_range(factor, 0, 1, Rel.INC_BOTH, 'factor', 'BNTrainingUpdate')
-
-    def infer_shape(self, x, sum, square_sum, scale, b, mean, variance):
-        validator.check_equal_int(len(x), 4, "x rank", self.name)
-        validator.check_equal_int(len(sum), 1, "sum rank", self.name)
-        validator.check_equal_int(len(square_sum), 1, "square_sum rank", self.name)
-        validator.check_equal_int(len(scale), 1, "scale rank", self.name)
-        validator.check_equal_int(len(b), 1, "b rank", self.name)
-        validator.check_equal_int(len(mean), 1, "mean rank", self.name)
-        validator.check_equal_int(len(variance), 1, "variance rank", self.name)
-        validator.check("sum shape", sum[0], "x_shape[1]", x[1], Rel.EQ, self.name)
-        validator.check("square_sum shape", square_sum, "sum", sum, Rel.EQ, self.name)
-        validator.check("scale shape", scale[0], "x_shape[1]", x[1], Rel.EQ, self.name)
-        validator.check("offset shape", b[0], "x_shape[1]", x[1], Rel.EQ, self.name)
-        validator.check("mean shape", mean[0], "x_shape[1]", x[1], Rel.EQ, self.name)
-        validator.check("variance shape", variance[0], "x_shape[1]", x[1], Rel.EQ, self.name)
-        return x, variance, variance, variance, variance
-
-    def infer_dtype(self, x, sum, square_sum, scale, b, mean, variance):
-        tuple(map(partial(validator.check_tensor_dtype_valid,
-                          valid_dtypes=(mstype.float16, mstype.float32), prim_name=self.name),
-                  ("x", "sum", "square_sum", "scale", "b", "mean", "variance"),
-                  (x, sum, square_sum, scale, b, mean, variance)))
-        return x, variance, variance, variance, variance
-
+        self.format = validator.check_string(data_format, ['NCHW', 'NHWC'], 'format', self.name)
+        if context.get_context("device_target") != "GPU" and self.format == "NHWC":
+            raise ValueError(f"For '{self.name}', the 'NHWC' format is only supported in GPU target, "
+                             f"but got the 'data_format' is {self.format} and "
+                             f"the platform is {context.get_context('device_target')}.")
+        self.add_prim_attr('data_format', self.format)
 
 class BatchNorm(PrimitiveWithInfer):
     r"""
@@ -2089,10 +2069,8 @@ class Conv2DTranspose(Conv2DBackpropInput):
 
 class BiasAdd(Primitive):
     r"""
-    Returns sum of input and bias tensor.
-
-    Adds the 1-D bias tensor to the input tensor, and broadcasts the shape on all axis
-    except for the channel axis.
+    Returns the sum of the input Tensor and the bias Tensor. Before adding, the bias Tensor will be broadcasted to be
+    consistent with the shape of the input Tensor.
 
     Args:
         data_format (str): The format of input and output data. It should be 'NHWC', 'NCHW' or 'NCDHW'.
@@ -2101,16 +2079,19 @@ class BiasAdd(Primitive):
     Inputs:
         - **input_x** (Tensor) - The input tensor. The shape can be 2-5 dimensions.
           The data type should be float16 or float32.
-        - **bias** (Tensor) - The bias tensor, with shape :math:`(C)`. The shape of
-          `bias` must be the same as `input_x`'s channel dimension. The data type should be float16 or float32.
+        - **bias** (Tensor) - The bias tensor, with shape :math:`(C)`. C must be the same as channel dimension C of
+          `input_x`. The data type should be float16 or float32.
 
     Outputs:
         Tensor, with the same shape and data type as `input_x`.
 
     Raises:
         TypeError: If `data_format` is not a str.
+        ValueError: If value of `data_format` is not in the range of ['NHWC','NCHW','NCDHW'].
         TypeError: If `input_x` or `bias` is not a Tensor.
         TypeError: If dtype of `input_x` or `bias` is neither float16 nor float32.
+        TypeError: If dtype of `input_x` or `bias` is inconsistent.
+        TypeError: If dimension of `input_x` is not in the range [2, 5].
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -2205,6 +2186,7 @@ class TopK(PrimitiveWithInfer):
         validator.check_value_type('k', k_v, (int,), self.name)
         x_shape = list(input_x['shape'])
         ndim = len(x_shape) - 1
+        k_v = validator.check_int_range(k_v, 0, x_shape[ndim] + 1, Rel.INC_NEITHER, "k", int)
         x_shape[ndim] = k_v
         return {'shape': (x_shape, x_shape),
                 'dtype': (x_dtype, mstype.int32),
@@ -2627,18 +2609,18 @@ class SoftMarginLoss(Primitive):
 
 class L2Loss(Primitive):
     r"""
-    Calculates half of the L2 norm of a tensor without sqrt.
+    Calculates the L2 norm, but do not square the result.
 
-    Set `input_x` as x and output as loss.
+    Set input as x and output as loss.
 
     .. math::
         loss = \frac{\sum x ^ 2}{2}
 
     Inputs:
-        - **input_x** (Tensor) - A input Tensor. Data type must be float16 or float32.
+        - **input_x** (Tensor) - Tensor for computing the L2 norm. Data type must be float16 or float32.
 
     Outputs:
-        Tensor, has the same dtype as `input_x`. The output tensor is the value of loss which is a scalar tensor.
+        Tensor, has a Scalar Tensor with the same data type as `input_x`.
 
     Raises:
         TypeError: If `input_x` is not a Tensor.
@@ -2893,7 +2875,7 @@ class ApplyRMSProp(PrimitiveWithInfer):
         - **epsilon** (float) - Ridge term. Only constant value is allowed.
 
     Outputs:
-        Tensor, parameters to be update.
+        Tensor, parameters to be updated.
 
     Raises:
         TypeError: If `use_locking` is not a bool.
@@ -3012,7 +2994,7 @@ class ApplyCenteredRMSProp(Primitive):
         - **epsilon** (float) - Ridge term.
 
     Outputs:
-        Tensor, parameters to be update.
+        Tensor, parameters to be updated.
 
     Raises:
         TypeError: If `use_locking` is not a bool.
@@ -3129,15 +3111,13 @@ class L2Normalize(PrimitiveWithInfer):
     This operator will normalize the input using the given axis. The function is shown as follows:
 
     .. math::
-        \displaylines{{\text{output} = \frac{x}{\sqrt{\text{max}(\parallel x_i \parallel^p , \epsilon)} } } \\
-        {\parallel x_i \parallel^p = (\sum_{i}^{}\left | x_i  \right | ^p  )^{1/p}} }
+        \displaylines{{\text{output} = \frac{x}{\sqrt{\text{max}( \sum_{i}^{}\left | x_i  \right | ^2, \epsilon)}}}}
 
-    where :math:`\epsilon` is epsilon and :math:`\sum_{i}^{}\left | x_i  \right | ^p` calculates
-    along the dimension `axis`.
+    where :math:`\epsilon` is epsilon and :math:`\sum_{i}^{}\left | x_i  \right | ^2` calculate the sum of squares of
+    the input `x` along the dimension `axis`.
 
     Args:
-        axis (Union[list(int), tuple(int), int]): The starting axis for the input to apply the L2 Normalization.
-                                                  Default: 0.
+        axis (Union[list(int), tuple(int), int]): Specify the axis for calculating the L2 norm. Default: 0.
         epsilon (float): A small value added for numerical stability. Default: 1e-4.
 
     Inputs:
@@ -3152,6 +3132,7 @@ class L2Normalize(PrimitiveWithInfer):
         TypeError: If `epsilon` is not a float.
         TypeError: If `x` is not a Tensor.
         TypeError: If dtype of `x` is neither float16 nor float32.
+        ValueError: If dimension of `x` is not greater than 0.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -3378,12 +3359,13 @@ class GeLU(Primitive):
     GeLU is defined as follows:
 
     .. math::
-        \text{output} = 0.5 * x * (1 + tanh(x / \sqrt{2})),
+        GELU(x_i) = x_i*P(X < x_i)
 
-    where :math:`tanh` is the hyperbolic tangent.
+    where :math:`P` is the cumulative distribution function of the standard Gaussian distribution,
+    :math:`x_i` is the input element.
 
     Inputs:
-        - **x** (Tensor) - Input to compute the GeLU with data type of float16 or float32.
+        - **x** (Tensor) - The input of the activation function GeLU, the data type is float16 or float32.
 
     Outputs:
         Tensor, with the same type and shape as `x`.
@@ -3530,11 +3512,10 @@ class PReLU(PrimitiveWithInfer):
     where :math:`x_i` is an element of a channel of the input, `w` is the weight of the channel.
 
     Note:
-        0-D or 1-D input_x is not supported on Ascend.
+        Scalar or 1-D input x is not supported on Ascend.
 
     Inputs:
-        - **x** (Tensor) - The first input tensor, representing the output of the preview layer.
-          With data type of float16 or float32.
+        - **x** (Tensor) - The input Tensor of the activation function. The data type is float16 or float32.
           The shape is :math:`(N, C, *)` where :math:`*` means, any number of additional dimensions.
         - **weight** (Tensor) -  Weight Tensor. The data type is float16 or float32.
           The weight can only be a vector, and the length is the same as the number of channels C of the `input_x`.
@@ -5129,7 +5110,7 @@ class KLDivLoss(PrimitiveWithInfer):
         return x_type
 
 
-class BinaryCrossEntropy(PrimitiveWithInfer):
+class BinaryCrossEntropy(Primitive):
     r"""
     Computes the binary cross entropy between the logits and the labels.
 
@@ -5201,24 +5182,6 @@ class BinaryCrossEntropy(PrimitiveWithInfer):
         """Initialize BinaryCrossEntropy."""
         self.reduction = validator.check_string(reduction, ['none', 'mean', 'sum'], 'reduction', self.name)
 
-    def infer_shape(self, x_shape, y_shape, weight_shape):
-        validator.check('x_shape', x_shape, 'y_shape', y_shape, Rel.EQ, self.name)
-        if weight_shape:
-            validator.check('y_shape', y_shape, 'weight_shape', weight_shape, Rel.EQ, self.name)
-        if self.reduction in ('mean', 'sum'):
-            shape = []
-        else:
-            shape = x_shape
-        return shape
-
-    def infer_dtype(self, x_type, y_type, weight_type):
-        args = {'x': x_type, 'y': y_type}
-        valid_dtypes = (mstype.float16, mstype.float32)
-        validator.check_tensors_dtypes_same_and_valid(args, valid_dtypes, self.name)
-        if weight_type:
-            validator.check_tensors_dtypes_same_and_valid({'x': x_type, 'weight': weight_type}, valid_dtypes,
-                                                          self.name)
-        return x_type
 
 
 class ApplyAdaMax(Primitive):
@@ -5509,6 +5472,7 @@ class ApplyAdagrad(Primitive):
         validator.check_value_type("update_slots", update_slots, [bool], self.name)
         self.add_prim_attr('side_effect_mem', True)
 
+
 class ApplyAdagradV2(Primitive):
     r"""
     Updates relevant entries according to the adagradv2 scheme.
@@ -5593,7 +5557,6 @@ class ApplyAdagradV2(Primitive):
         validator.check_value_type("epsilon", epsilon, [float], self.name)
         validator.check_value_type("update_slots", update_slots, [bool], self.name)
         self.add_prim_attr('side_effect_mem', True)
-
 
 
 class SparseApplyAdagrad(PrimitiveWithInfer):
@@ -5890,6 +5853,7 @@ class ApplyProximalAdagrad(Primitive):
         self.add_prim_attr('side_effect_mem', True)
         self.use_locking = validator.check_value_type("use_locking", use_locking, [bool], self.name)
 
+
 class SparseApplyProximalAdagrad(PrimitiveWithCheck):
     r"""
     Updates relevant entries according to the proximal adagrad algorithm. Compared with ApplyProximalAdagrad,
@@ -6092,6 +6056,7 @@ class ApplyAddSign(Primitive):
         """Initialize ApplyAddSign."""
         self.add_prim_attr('side_effect_mem', True)
 
+
 class ApplyPowerSign(Primitive):
     r"""
     Updates relevant entries according to the AddSign algorithm.
@@ -6185,7 +6150,6 @@ class ApplyPowerSign(Primitive):
     def __init__(self):
         """Initialize ApplyPowerSign."""
         self.add_prim_attr('side_effect_mem', True)
-
 
 
 class ApplyGradientDescent(Primitive):
@@ -6321,7 +6285,6 @@ class ApplyProximalGradientDescent(Primitive):
     def __init__(self):
         """Initialize ApplyGradientDescent."""
         self.add_prim_attr('side_effect_mem', True)
-
 
 
 class LARSUpdate(PrimitiveWithInfer):
@@ -7706,7 +7669,7 @@ class Conv3D(PrimitiveWithInfer):
                     integers, the padding of head, tail, top, bottom, left and right equal to pad[0], pad[1], pad[2],
                     pad[3], pad[4] and pad[5] correspondingly.
         dilation (Union[int, tuple[int]]): The data type is int or a tuple of 3 integers
-                                      : math:`(dilation_d, dilation_h, dilation_w)`.
+                                      :math:`(dilation_d, dilation_h, dilation_w)`.
                                       Currently, dilation on depth only supports the case of 1.
                                       Specifies the dilation rate to use for dilated convolution.
                                       If set :math:`k > 1`, there will be :math:`k - 1` pixels skipped
@@ -9007,3 +8970,82 @@ class ApplyAdamWithAmsgrad(Primitive):
         validator.check_value_type("beta2", beta2, [float], self.name)
         validator.check_value_type("epsilon", epsilon, [float], self.name)
         validator.check_value_type("use_locking", use_locking, [bool], self.name)
+
+
+class GridSampler3D(Primitive):
+    """
+    Given an `input_x` and a flow-field `grid`, computes the `output` using `input_x` values and pixel locations from
+    `grid`. Only volumetric (5-D) `input_x` is supported.
+
+    For `input_x` with shape :math:`(N, C, D_{in}, H_{in}, W_{in})` and `grid` with shape :math:`(N, D_{out}, H_{out},
+    W_{out}, 3)`, the `output` will have shape :math:`(N, C, D_{out}, H_{out}, W_{out})`.
+
+    For each output location `output[n, :, d, h, w]`, the size-3 vector `grid[n, d, h, w]` specifies `input_x` pixel
+    locations x, y, z, which are used to interpolate the output value `output[n, :, d, h, w]`. And `interpolation_mode`
+    argument specifies "nearest" or "bilinear" interpolation method to sample the input pixels.
+
+    `grid` specifies the sampling pixel locations normalized by the `input_x` spatial dimensions. Therefore, it should
+    have most values in the range of :math:`[-1, 1]`.
+
+    If `grid` has values outside the range of :math:`[-1, 1]`, the corresponding outputs are handled as defined by
+    `padding_mode`. If `padding_mode` is set to be "zeros", use :math:`0` for out-of-bound grid locations. If
+    `padding_mode` is set to be "border", use border values for out-of-bound grid locations. If `padding_mode` is set
+    to be "reflection", use values at locations reflected by the border for out-of-bound grid locations. For location
+    far away from the border, it will keep being reflected until becoming in bound.
+
+    Args:
+        interpolation_mode (str): An optional string specifying the interpolation method. The optional values are
+            "bilinear" or "nearest". Default: "bilinear".
+        padding_mode (str): An optional string specifying the pad method. The optional values are "zeros", "border" or
+            "reflection". Default: "zeros".
+        align_corners (bool): An optional bool. If set to `True`, the extrema (-1 and 1) are considered as referring to
+            the center points of the input’s corner pixels. If set to `False`, they are instead considered as referring
+            to the corner points of the input’s corner pixels, making the sampling more resolution agnostic. Default:
+            `False`.
+
+    Inputs:
+        - **input_x** (Tensor) - A 5-D tensor with dtype of float32 or float64 and shape of :math:`(N, C, D_{in},
+          H_{in}, W_{in})`.
+        - **grid** (Tensor) - A 5-D tensor whose dtype is the same as `input_x` and whose shape is :math:`(N, D_{out},
+          H_{out}, W_{out}, 3)`.
+
+    Outputs:
+        A 5-D Tensor whose dtype is the same as `input_x` and whose shape is :math:`(N, C, D_{out}, H_{out}, W_{out})`.
+
+    Raises:
+        TypeError: If `input_x` or `grid` is not a Tensor.
+        TypeError: If the dtypes of `input_x` and `grid` are inconsistent.
+        TypeError: If the dtype of `input_x` or `grid` is not a valid type.
+        TypeError: If `align_corners` is not a boolean value.
+        ValueError: If the rank of `input_x` or `grid` is not equal to 5.
+        ValueError: If the first dimension of `input_x` is not equal to that of `grid`.
+        ValueError: If the last dimension of `grid` is not equal to 3.
+        ValueError: If `interpolation_mode` is not "bilinear", "nearest" or a string value.
+        ValueError: If `padding_mode` is not "zeros", "border", "reflection" or a string value.
+
+    Supported Platforms:
+        ``CPU``
+
+    Examples:
+        >>> gridsampler = ops.GridSampler3D(interpolation_mode='bilinear', padding_mode='zeros', align_corners=True)
+        >>> input_x = Tensor(np.arange(32).reshape((2, 2, 2, 2, 2)).astype(np.float32))
+        >>> grid = Tensor(np.arange(-0.2, 1, 0.1).reshape((2, 2, 1, 1, 3)).astype(np.float32))
+        >>> output = gridsampler(input_x, grid)
+        >>> print(output)
+        [[[[[ 3.3     ]]
+           [[ 4.35    ]]]
+          [[[11.300001]]
+           [[12.349999]]]]
+         [[[[21.4     ]]
+           [[22.449999]]]
+          [[[29.4     ]]
+           [[30.449999]]]]]
+    """
+
+    @prim_attr_register
+    def __init__(self, interpolation_mode='bilinear', padding_mode='zeros', align_corners=False):
+        """Initialize GridSampler3D."""
+        validator.check_string(interpolation_mode, ['bilinear', 'nearest'], 'interpolation_mode', self.name)
+        validator.check_string(padding_mode, ['zeros', 'border', 'reflection'], 'padding_mode', self.name)
+        validator.check_bool(align_corners, 'align_corners', self.name)
+        self.init_prim_io_names(inputs=['input_x', 'grid'], outputs=['output'])

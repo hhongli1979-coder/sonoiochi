@@ -19,6 +19,7 @@
 
 #include <string>
 #include <vector>
+#include <set>
 #include <utility>
 #include <thread>
 #include <algorithm>
@@ -126,7 +127,7 @@ class ActorDispatcher {
       auto actor_manager = ActorMgr::GetActorMgrRef();
       MS_EXCEPTION_IF_NULL(actor_manager);
       auto base_actor = actor_manager->GetActor(aid);
-      T *actor = dynamic_cast<T *>(base_actor.get());
+      T *actor = static_cast<T *>(base_actor.get());
       MS_EXCEPTION_IF_NULL(actor);
       (actor->*method)(arg);
     }
@@ -142,7 +143,7 @@ class ActorDispatcher {
       auto actor_manager = ActorMgr::GetActorMgrRef();
       MS_EXCEPTION_IF_NULL(actor_manager);
       auto base_actor = actor_manager->GetActor(aid);
-      T *actor = dynamic_cast<T *>(base_actor.get());
+      T *actor = static_cast<T *>(base_actor.get());
       MS_EXCEPTION_IF_NULL(actor);
       (actor->*method)(std::forward<Args1>(args)...);
     }
@@ -153,11 +154,12 @@ class ActorDispatcher {
   }
 
   // The first five executions are for warm-up, the next five executions are statistics of multi thread execution time,
-  // and the next next five executions are statistics of single thread execution time.
-  static constexpr size_t kMultiThreadExecutionCountBegin{21};
-  static constexpr size_t kMultiThreadExecutionCountEnd{30};
-  static constexpr size_t kSingleThreadExecutionCountBegin{31};
-  static constexpr size_t kSingleThreadExecutionCountEnd{40};
+  // and the next next five executions are statistics of single thread execution time. The first 30 step which do search
+  // if there are cpu kernels.
+  static constexpr size_t kMultiThreadExecutionCountBegin{31};
+  static constexpr size_t kMultiThreadExecutionCountEnd{40};
+  static constexpr size_t kSingleThreadExecutionCountBegin{41};
+  static constexpr size_t kSingleThreadExecutionCountEnd{50};
   // The single thread execution constraint.
   static constexpr size_t kSingleThreadExecutionActorMaxNum{100};
 
@@ -214,6 +216,14 @@ KernelTransformType FetchKernelTransformType(const AnfNodePtr &node, const Kerne
                                              GraphExecutionStrategy strategy = GraphExecutionStrategy::kPipeline);
 std::string FetchActorName(KernelTransformType kernel_type, const std::string &actor_set_name,
                            const AnfNodePtr &node = nullptr, const KernelGraphPtr &graph = nullptr);
+
+// Check whether the parameter is a ref parameter.
+bool HasAbstractRef(const AnfNodePtr &node);
+
+// Fetch the input indexes which may be modified that exist in the input ref parameter.
+std::set<size_t> FetchModifiableRefInputIndex(const CNodePtr &node);
+// Fetch the output indexes which may be modified that exist in the ref node.
+std::set<size_t> FetchModifiableRefOutputIndex(const CNodePtr &node, const KernelGraphPtr &graph);
 }  // namespace runtime
 }  // namespace mindspore
 

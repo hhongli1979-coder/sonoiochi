@@ -45,6 +45,7 @@ class ACosGrad(Primitive):
     @prim_attr_register
     def __init__(self):
         """Initialize ACosGrad"""
+        self.init_prim_io_names(inputs=['y', 'dy'], outputs=['z'])
 
 
 class AcoshGrad(Primitive):
@@ -53,6 +54,7 @@ class AcoshGrad(Primitive):
     @prim_attr_register
     def __init__(self):
         """Initialize AcoshGrad"""
+        self.init_prim_io_names(inputs=['y', 'dy'], outputs=['z'])
 
 
 class AsinGrad(Primitive):
@@ -77,7 +79,6 @@ class ReciprocalGrad(Primitive):
     @prim_attr_register
     def __init__(self):
         """Initialize ReciprocalGrad"""
-
 
 
 class RsqrtGrad(PrimitiveWithInfer):
@@ -635,6 +636,26 @@ class InstanceNormGrad(PrimitiveWithInfer):
         return (x_type, gamma_type, gamma_type)
 
 
+class EinsumGrad(PrimitiveWithInfer):
+    """Gradients of Einsum."""
+
+    @prim_attr_register
+    def __init__(self, equation):
+        self.add_prim_attr('equation', equation)
+
+    def infer_shape(self, x_shapes, dout_shape):
+        out_shape = ()
+        for dim in x_shapes:
+            out_shape += (dim,)
+        return out_shape
+
+    def infer_dtype(self, x_types, dout_shape):
+        out_type = ()
+        for cur_type in x_types:
+            out_type += (cur_type,)
+        return out_type
+
+
 class UniqueGrad(Primitive):
     """Gradients of Unique operation."""
 
@@ -650,24 +671,20 @@ class BNTrainingReduceGrad(Primitive):
     """Gradients of FusedBatchNorm operation."""
 
     @prim_attr_register
-    def __init__(self, epsilon=0.0001):
+    def __init__(self, epsilon=0.0001, data_format='NCHW'):
+        self.data_format = validator.check_string(data_format, ['NCHW', 'NHWC'], 'format', self.name)
         _inputs = ['grads', 'x', 'diff_scale', 'diff_offset', 'scale', 'batch_mean', 'batch_variance']
         self.init_prim_io_names(inputs=_inputs, outputs=['y'])
 
 
-class BNTrainingUpdateGrad(PrimitiveWithInfer):
+class BNTrainingUpdateGrad(Primitive):
     """Gradients of FusedBatchNorm operation."""
 
     @prim_attr_register
-    def __init__(self, epsilon=0.0001):
+    def __init__(self, epsilon=0.0001, data_format='NCHW'):
+        self.data_format = validator.check_string(data_format, ['NCHW', 'NHWC'], 'format', self.name)
         self.init_prim_io_names(inputs=['grads', 'x', 'batch_mean', 'batch_variance'],
                                 outputs=['diff_scale', 'diff_offset'])
-
-    def infer_shape(self, grads, x, batch_mean, batch_variance):
-        return (batch_mean, batch_variance)
-
-    def infer_dtype(self, grads, x, batch_mean, batch_variance):
-        return (batch_mean, batch_variance)
 
 class NeighborExchangeV2Grad(PrimitiveWithInfer):
     """"Gradients of NeighborExchangeV2 operation."""
@@ -901,6 +918,7 @@ def _get_max_pool3d_grad_pads_by_pad_mode(input_shape, kernel_size, strides, pad
     """
     helper for get max pool3d grad pads by pad_mode
     """
+
     def get_pad(origin_shape, ksize, stride):
         tail = origin_shape % stride
         pad = (ksize - tail) if tail > 0 else (ksize - stride)
@@ -1004,6 +1022,7 @@ class MaximumGrad(Primitive):
     @prim_attr_register
     def __init__(self, grad_x=True, grad_y=True):
         """Initialize MaximumGrad"""
+        self.init_prim_io_names(inputs=['x1', 'x2', 'grads'], outputs=['y1', 'y2'])
 
     def __call__(self, x, y, dout):
         raise NotImplementedError
@@ -1690,7 +1709,7 @@ class ResizeBilinearGrad(PrimitiveWithInfer):
 
 class ResizeNearestNeighborGrad(Primitive):
     """
-    Compute gradient of `ResizeNearestNeighbor` operator.
+    Compute gradient of `ResizeNearestNeighbor` operator.
 
     Note:
         The shape of input parameter `size` must be (height, width).
@@ -1738,6 +1757,7 @@ class ROIAlignGrad(PrimitiveWithInfer):
     def infer_dtype(self, ydiff_type, rois_type):
         return ydiff_type
 
+
 class PsROIPoolingGrad(PrimitiveWithInfer):
     """
     PsROIPoolingGrad operator.
@@ -1746,7 +1766,6 @@ class PsROIPoolingGrad(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self, batch_size, channels, height, width, num_rois,
                  pooled_height, pooled_width, spatial_scale, out_dim):
-
         """Initialize PsROIPoolingGrad"""
         validator.check_value_type("batch_size", batch_size, [int], self.name)
         validator.check_value_type("channels", channels, [int], self.name)
@@ -1773,20 +1792,15 @@ class PsROIPoolingGrad(PrimitiveWithInfer):
     def infer_dtype(self, ydiff_type, rois_type, mapping_channel_type):
         return ydiff_type
 
-class SigmoidGrad(PrimitiveWithInfer):
+
+class SigmoidGrad(Primitive):
     """Gets the gradient of Sigmoid operation."""
 
     @prim_attr_register
     def __init__(self):
-        pass
+        """Initialize SigmoidGrad"""
+        self.init_prim_io_names(inputs=['y', 'dy'], outputs=['output'])
 
-    def infer_shape(self, out, dout):
-        return out
-
-    def infer_dtype(self, out, dout):
-        args = {'out': out, 'dout': dout}
-        validator.check_tensors_dtypes_same_and_valid(args, mstype.number_type, self.name)
-        return out
 
 
 class _ActivationGrad(PrimitiveWithInfer):
@@ -1935,21 +1949,12 @@ class StridedSliceGrad(Primitive):
         self.init_prim_io_names(inputs=['dy', 'shapex', 'begin', 'end', 'strides'], outputs=['output'])
 
 
-class SoftplusGrad(PrimitiveWithInfer):
+class SoftplusGrad(Primitive):
     """Computes gradient for the Softplus activation."""
 
     @prim_attr_register
     def __init__(self):
-        self.init_prim_io_names(inputs=['dout', 'x'], outputs=['output'])
-
-    def infer_shape(self, dout_shape, x_shape):
-        validator.check("x_shape", x_shape, "dout_shape", dout_shape, Rel.EQ, self.name)
-        return x_shape
-
-    def infer_dtype(self, dout_dtype, x_dtype):
-        args = {"x_dtype": x_dtype, "dout_dtype": dout_dtype}
-        validator.check_tensors_dtypes_same_and_valid(args, mstype.float_type, self.name)
-        return x_dtype
+        self.init_prim_io_names(inputs=['gradients', 'features'], outputs=['backprops'])
 
 
 class TanhGrad(Primitive):
@@ -2119,6 +2124,7 @@ class BasicLSTMCellCStateGrad(PrimitiveWithInfer):
 
 class BasicLSTMCellWeightGrad(PrimitiveWithInfer):
     """Computes the weight gradients of BasicLSTM."""
+
     @prim_attr_register
     def __init__(self):
         pass
@@ -2287,3 +2293,91 @@ class HShrinkGrad(Primitive):
         if lambd < 0.0:
             lambd = 0.0
             self.add_prim_attr('lambd', lambd)
+
+
+class ParallelResizeBilinearGrad(PrimitiveWithInfer):
+    """ParallelResizeBilinearGrad ops"""
+
+    @prim_attr_register
+    def __init__(self, ori_image_size, src_start_w, dst_start_w, align_corners):
+        """Initialize ParallelResizeBilinearGrad."""
+        self.init_prim_io_names(inputs=["grad", "x", "size"], outputs=['y'])
+        validator.check_value_type("ori_image_size", ori_image_size, [tuple, list], self.name)
+        validator.check_value_type("src_start_w", src_start_w, [int], self.name)
+        validator.check_value_type("dst_start_w", dst_start_w, [int], self.name)
+        validator.check_value_type("align_corners", align_corners, [bool], self.name)
+        self.ori_image_size = list(ori_image_size)
+        self.src_start_w = src_start_w
+        self.dst_start_w = dst_start_w
+        self.align_corners = align_corners
+        self.half_pixel_centers = False
+        self.add_prim_attr('ori_image_size', self.ori_image_size)
+        self.add_prim_attr('src_start_w', self.src_start_w)
+        self.add_prim_attr('dst_start_w', self.dst_start_w)
+        self.add_prim_attr('align_corners', self.align_corners)
+        self.add_prim_attr('half_pixel_centers', self.half_pixel_centers)
+
+    def __infer__(self, grad, x, size):
+        size_val = size['value']
+        grad_shape = grad['shape']
+        grad_dtype = grad['dtype']
+        x_shape = x['shape']
+        x_dtype = x['dtype']
+        validator.check_tensor_dtype_valid("grad_dtype", grad_dtype, [mstype.float16, mstype.float32], self.name)
+        validator.check_tensor_dtype_valid("x_dtype", x_dtype, [mstype.float16, mstype.float32], self.name)
+        if size_val is None:
+            raise ValueError("size should be const input")
+        output_shape = [grad_shape[0], grad_shape[1], x_shape[2], x_shape[3]]
+
+        return {'shape': output_shape,
+                'dtype': x_dtype,
+                'value': None}
+
+
+class GridSampler3DGrad(Primitive):
+    """
+    Computes gradients for GridSampler3D operation.
+
+    Args:
+        interpolation_mode (str): An optional string specifying the interpolation method. The optional values are
+            "bilinear" or "nearest". Default: "bilinear".
+        padding_mode (str): An optional string specifying the pad method. The optional values are "zeros", "border" or
+            "reflection". Default: "zeros".
+        align_corners (bool): An optional bool. If "true", the centers of the corner pixels of the input and output
+            tensors are aligned. Defaults to "false".
+
+    Inputs:
+        - **grad** (Tensor) - A 5-D tensor whose dtype is float32 or float64 and whose shape is :math:`(N, C, D_{out},
+          H_{out}, W_{out})`. The shape is inconsistent with the shape of the output result of forward calculation.
+        - **input_x** (Tensor) - A 5-D tensor whose dtype is the same as `grad` and whose shape is :math:`(N, C,
+          D_{in}, H_{in}, W_{in})`.
+        - **grid** (Tensor) - A 5-D tensor whose dtype is the same as `grad` and whose shape is :math:`(N, D_{out},
+          H_{out}, W_{out}, 3)`.
+
+    Outputs:
+        - **dx** (Tensor) - A 5-D tensor whose dtype and shape are the same as `input_x`.
+        - **dgrid** (Tensor) - A 5-D tensor whose dtype and shape are the same as `grid`.
+
+    Raises:
+        TypeError: If `grad`, `input_x` or `grid` is not a Tensor.
+        TypeError: If the dtypes of `grad`, `input_x` and `grid` are inconsistent.
+        TypeError: If the dtype of `grad`, `input_x` or `grid` is not a valid type.
+        TypeError: If `align_corners` is not a boolean value.
+        ValueError: If the rank of `grad`, `input_x` or `grid` is not equal to 5.
+        ValueError: If the first dimension of `grad`, `input_x` and `grid` are inconsistent.
+        ValueError: If the last dimension of `grid` is not equal to 3.
+        ValueError: If `interpolation_mode` is not "bilinear", "nearest" or a string value.
+        ValueError: If `padding_mode` is not "zeros", "border", "reflection" or a string value.
+        ValueError: If the shape of `grad` is inconsistent with the shape of the output result of forward calculation.
+
+    Supported Platforms:
+        ``CPU``
+    """
+
+    @prim_attr_register
+    def __init__(self, interpolation_mode='bilinear', padding_mode='zeros', align_corners=False):
+        """Initialize GridSampler3DGrad."""
+        validator.check_string(interpolation_mode, ['bilinear', 'nearest'], 'interpolation_mode', self.name)
+        validator.check_string(padding_mode, ['zeros', 'border', 'reflection'], 'padding_mode', self.name)
+        validator.check_bool(align_corners, 'align_corners', self.name)
+        self.init_prim_io_names(inputs=['grad', 'input_x', 'grid'], outputs=['dx', 'dgrid'])

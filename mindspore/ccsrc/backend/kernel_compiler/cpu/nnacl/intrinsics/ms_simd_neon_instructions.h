@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version C2NUM.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -17,6 +17,8 @@
 #ifndef MINDSPORE_NNACL_NEON_INTRINSICS_MS_SIMD_INSTRUCTIONS_H_
 #define MINDSPORE_NNACL_NEON_INTRINSICS_MS_SIMD_INSTRUCTIONS_H_
 #include <math.h>
+#include <float.h>
+
 #include <arm_neon.h>
 
 #define MS_F32X4_GETI(src, i) src[i]
@@ -38,6 +40,7 @@
 #define MS_MOV128_EPI32 vmovq_n_s32
 #define MS_SUBQ_F32 vsubq_f32
 #define MS_SUB128_F32 vsubq_f32
+#define MS_SUB128_EPI32 vsubq_s32
 #define MS_MLAQ_F32(src1, src2, src3) vmlaq_f32(src1, src2, src3)
 #define MS_STQ_F32 vst1q_f32
 #define MS_ST128_F32 vst1q_f32
@@ -87,6 +90,18 @@ static inline float32x4_t vrecp(float32x4_t v) {
 #define MS_BLEND128_EPI32(src1, src2, src3) vbslq_s32(src3, src2, src1)
 #define MS_CAST_F32_S32(src) vreinterpretq_f32_s32(src)
 
+#ifdef ENABLE_ARM64
+#define MS_GET_MAX128_F32 vmaxvq_f32
+#else
+static inline float MS_GET_MAX128_F32(MS_FLOAT32X4 src) {
+  float result = MS_F32X4_GETI(src, 0);
+  for (int i = 1; i < 4; i++) {  // neon block num : 4
+    result = fmaxf(result, MS_F32X4_GETI(src, i));
+  }
+  return result;
+}
+#endif
+
 static inline int32x4_t MS_DIV128_EPI32(int32x4_t src1, int32x4_t src2) {
   int32x4_t result;
   result[0] = src1[0] / src2[0];  // C0 : 0
@@ -104,6 +119,16 @@ static inline MS_FLOAT32X4 MS_SQRTFX4_F32(MS_FLOAT32X4 src) {
   MS_F32X4_GETI(dst, 3) = sqrtf(MS_F32X4_GETI(src, 3));
   return dst;
 }
+
+static inline MS_FLOAT32X4 MS_SQRT128_F32(MS_FLOAT32X4 src) {
+  MS_FLOAT32X4 dst;
+  MS_F32X4_GETI(dst, 0) = sqrtf(MS_F32X4_GETI(src, 0));
+  MS_F32X4_GETI(dst, 1) = sqrtf(MS_F32X4_GETI(src, 1));
+  MS_F32X4_GETI(dst, 2) = sqrtf(MS_F32X4_GETI(src, 2));
+  MS_F32X4_GETI(dst, 3) = sqrtf(MS_F32X4_GETI(src, 3));
+  return dst;
+}
+#define MS_RSQRT128_F32 vrsqrteq_f32
 
 #define LOAD128X8_F32(src, input_ptr, num)               \
   MS_FLOAT32X4 src##1 = MS_LDQ_F32(input_ptr + 0 * num); \
@@ -134,13 +159,23 @@ static inline MS_FLOAT32X4 MS_TANHX4_F32(MS_FLOAT32X4 src) {
   static const MS_FLOAT32X4 data5 = {62370.0f, 62370.0f, 62370.0f, 62370.0f};
   static const MS_FLOAT32X4 neg = {-1.0f, -1.0f, -1.0f, -1.0f};
   static const MS_FLOAT32X4 pos = {1.0f, 1.0f, 1.0f, 1.0f};
+  static const MS_FLOAT32X4 up_limit = {5.0f, 5.0f, 5.0f, 5.0f};
+  static const MS_FLOAT32X4 down_limit = {-5.0f, -5.0f, -5.0f, -5.0f};
+
+  MS_UINT32X4 up_mask = MS_CMPGTQ_F32(src, up_limit);
+  MS_UINT32X4 down_mask = MS_CMPGTQ_F32(down_limit, src);
+
   MS_FLOAT32X4 square = MS_MULQ_F32(src, src);
   MS_FLOAT32X4 a = MS_MULQ_F32(
     MS_ADDQ_F32(MS_MULQ_F32(MS_ADDQ_F32(MS_MULQ_F32(MS_ADDQ_F32(square, data0), square), data1), square), data2), src);
   MS_FLOAT32X4 b = MS_ADDQ_F32(
     MS_MULQ_F32(MS_ADDQ_F32(MS_MULQ_F32(MS_ADDQ_F32(MS_MULQ_F32(data3, square), data4), square), data5), square),
     data2);
-  return MS_MINQ_F32(MS_MAXQ_F32(MS_DIVQ_F32(a, b), neg), pos);
+
+  MS_FLOAT32X4 tanh_value = MS_DIVQ_F32(a, b);
+  MS_FLOAT32X4 res = MS_BLENDQ_F32(tanh_value, pos, up_mask);
+  res = MS_BLENDQ_F32(res, neg, down_mask);
+  return res;
 }
 
 static inline MS_FLOAT32X4 MS_ERFX4_F32(MS_FLOAT32X4 src) {

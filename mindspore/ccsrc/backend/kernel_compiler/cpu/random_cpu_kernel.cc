@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -36,13 +36,18 @@ void StandardNormal(float *output, std::normal_distribution<float> distribution,
   }
 }
 
-void LaunchStandardNormal(RandomCPUKernel *content, unsigned int seed, const std::vector<AddressPtr> &outputs) {
+void LaunchStandardNormal(RandomCpuKernelMod *content, unsigned int seed, const std::vector<AddressPtr> &outputs) {
   auto output = reinterpret_cast<float *>(outputs[0]->addr);
   // multithreading
   size_t lens = outputs[0]->size / sizeof(float);
-  std::default_random_engine random_generator(++seed);
-  auto task = [&seed, &output, &random_generator](size_t start, size_t end) {
-    std::normal_distribution<float> distribution;
+  auto thread_pool = GetActorMgrInnerThreadPool();
+  size_t max_thread_num = thread_pool->GetKernelThreadNum();
+  size_t thread_num = lens < kRandomBlockSize * max_thread_num ? std::ceil(lens / kRandomBlockSize) : max_thread_num;
+  size_t once_compute_size = (lens + thread_num - 1) / thread_num;
+  std::normal_distribution<float> distribution;
+  auto task = [&](size_t start, size_t end) {
+    auto task_id = start / once_compute_size;
+    std::default_random_engine random_generator(seed + task_id);
     StandardNormal(output, distribution, random_generator, start, end);
   };
   ParallelLaunch(task, lens, kRandomBlockSize, content);
@@ -90,12 +95,14 @@ void LaunchUniformReal(unsigned int seed, const std::vector<AddressPtr> &, const
   }
 }
 
-void RandomCPUKernel::InitKernel(const CNodePtr &kernel_node) {
+void RandomCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
   kernel_name_ = AnfAlgo::GetCNodeName(kernel_node);
   auto iter = kRandomOpTypeMap.find(kernel_name_);
   if (iter == kRandomOpTypeMap.end()) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', random operation is not supported.";
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_
+                      << ", only support these types: StandardNormal, UniformInt or UniformReal currently, but got "
+                      << kernel_name_;
   } else {
     random_op_type_ = iter->second;
   }
@@ -106,8 +113,8 @@ void RandomCPUKernel::InitKernel(const CNodePtr &kernel_node) {
   seed2_ = LongToInt(GetValue<int64_t>(prim->GetAttr("seed2")));
 }
 
-bool RandomCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &,
-                             const std::vector<kernel::AddressPtr> &outputs) {
+bool RandomCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &,
+                                const std::vector<kernel::AddressPtr> &outputs) {
   unsigned int RNG_seed = 0;
   std::random_device rd;
   if (seed2_ != 0) {
@@ -130,7 +137,9 @@ bool RandomCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs, cons
     CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kUniformRealOutputsNum, kernel_name_);
     LaunchUniformReal(RNG_seed, inputs, outputs);
   } else {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', random operation " << random_op_type_ << " is not supported.";
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_
+                      << ", only support these types: StandardNormal, UniformInt or UniformReal currently, but got "
+                      << random_op_type_;
   }
   return true;
 }

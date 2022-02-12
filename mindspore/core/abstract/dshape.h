@@ -108,7 +108,7 @@ class MS_CORE_API NoShape final : public BaseShape {
   bool IsDimUnknown() const override { return false; }
 };
 
-inline const std::shared_ptr<NoShape> kNoShape = std::make_shared<NoShape>();
+MS_CORE_API inline const std::shared_ptr<NoShape> kNoShape = std::make_shared<NoShape>();
 
 /// \brief Shape defines dimensions of tensor.
 class MS_CORE_API Shape final : public BaseShape {
@@ -175,17 +175,17 @@ class MS_CORE_API Shape final : public BaseShape {
   /// \brief Get shape dimensions.
   ///
   /// \return Shape dimensions.
-  const ShapeVector &shape() { return shape_; }
+  const ShapeVector &shape() const { return shape_; }
 
   /// \brief Get minimum shape dimensions.
   ///
   /// \return Minimum shape dimensions.
-  const ShapeVector &min_shape() { return min_shape_; }
+  const ShapeVector &min_shape() const { return min_shape_; }
 
   /// \brief Get maximum shape dimensions.
   ///
   /// \return Maximum shape dimensions.
-  const ShapeVector &max_shape() { return max_shape_; }
+  const ShapeVector &max_shape() const { return max_shape_; }
 
   bool IsDynamic() const override {
     return std::any_of(shape_.begin(), shape_.end(), [](int64_t s) { return s < 0; });
@@ -235,7 +235,23 @@ class MS_CORE_API SequenceShape : public BaseShape {
   /// \param[in] other Another SequenceShape object.
   /// \return True if current SequenceShape object is equal to another BaseShape object, otherwise false.
   template <typename T>
-  bool SequenceEqual(const BaseShape &other) const;
+  bool SequenceEqual(const BaseShape &other) const {
+    if (tid() != other.tid()) {
+      return false;
+    }
+    auto other_shapes = static_cast<const T &>(other).p_shapes_;
+    if (other_shapes.size() != p_shapes_.size()) {
+      return false;
+    }
+    for (uint64_t i = 0; i < p_shapes_.size(); ++i) {
+      MS_EXCEPTION_IF_NULL(p_shapes_[i]);
+      MS_EXCEPTION_IF_NULL(other_shapes[i]);
+      if (!(*p_shapes_[i] == *other_shapes[i])) {
+        return false;
+      }
+    }
+    return true;
+  }
 
   /// \brief Get all element-shapes.
   ///

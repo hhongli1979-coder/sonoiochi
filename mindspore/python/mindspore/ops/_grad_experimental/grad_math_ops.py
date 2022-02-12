@@ -16,6 +16,7 @@
 """Define the grad rules of math related operations."""
 
 from mindspore.common import dtype as mstype
+from mindspore import nn
 import mindspore.numpy as mnp
 import numpy as np
 from .. import functional as F
@@ -34,6 +35,18 @@ transpose = P.Transpose()
 def _generate_perm(x_dim):
     perm = tuple(range(x_dim - 2))
     return perm
+
+
+@bprop_getters.register(P.ACos)
+def get_bprop_acos(self):
+    """Grad definition for `ACos` operation."""
+    input_grad = G.ACosGrad()
+
+    def bprop(input_x, out, dout):
+        dx = input_grad(input_x, dout)
+        return (dx,)
+
+    return bprop
 
 
 @bprop_getters.register(P.Cdist)
@@ -70,7 +83,7 @@ def get_bprop_index_lerp(self):
         dend = mul_op(dout, weight)
         dweight = mul_op(dout, sub_op(end, start))
         dstart, dend = binop_grad_common(start, end, dstart, dend)
-        if is_instance_op(weight, mstype.number) is True:
+        if is_instance_op(weight, mstype.number):
             dweight = 0
         else:
             _, dweight = binop_grad_common(start, weight, dstart, dweight)
@@ -148,6 +161,87 @@ def get_bprop_lp_norm(self):
     return bprop
 
 
+@bprop_getters.register(P.MatrixInverse)
+def get_bprop_matrix_inverse(self):
+    """Generate bprop for MatrixInverse"""
+    matmul_x1 = nn.MatMul(transpose_x1=True)
+    matmul_x2 = nn.MatMul(transpose_x2=True)
+    neg = P.Neg()
+
+    def bprop(x, out, dout):
+        dx = matmul_x2(dout, out)
+        dx = matmul_x1(out, dx)
+        dx = neg(dx)
+        return (dx,)
+
+    return bprop
+
+
+@bprop_getters.register(P.MatrixDeterminant)
+def get_bprop_matrix_determinant(self):
+    """Generate bprop for MatrixDeterminant"""
+    inverse_op = P.MatrixInverse(adjoint=True)
+    shape_op = P.Shape()
+    reshape = P.Reshape()
+
+    def bprop(x, out, dout):
+        x_adj_inv = inverse_op(x)
+        multipliers = reshape(dout * out, shape_op(out) + (1, 1))
+        dx = multipliers * x_adj_inv
+        return (dx,)
+
+    return bprop
+
+
+@bprop_getters.register(P.LogMatrixDeterminant)
+def get_bprop_log_matrix_determinant(self):
+    """Generate bprop for LogMatrixDeterminant"""
+    inverse_op = P.MatrixInverse(adjoint=True)
+    shape_op = P.Shape()
+    reshape = P.Reshape()
+
+    def bprop(x, out, dout):
+        x_adj_inv = inverse_op(x)
+        multipliers = reshape(dout[1], shape_op(out[1]) + (1, 1))
+        dx = multipliers * x_adj_inv
+        return (dx,)
+
+    return bprop
+
+@bprop_getters.register(P.CholeskyInverse)
+def get_bprop_cholesky_inverse(self):
+    """Grad definition for `CholeskyInverse` operation."""
+    matmul = P.MatMul()
+    upper = self.upper
+    neg = P.Neg()
+
+    def bprop(input_x, out, dout):
+        input_perm = (1, 0)
+        if dout.dtype == mstype.float64:
+            input_x = F.cast(input_x, mstype.float32)
+            out = F.cast(out, mstype.float32)
+            dout = F.cast(dout, mstype.float32)
+            common_term = dout + transpose(dout, input_perm)
+            common_term = F.cast(common_term, mstype.float32)
+            common_term = matmul(out, matmul(common_term, out))
+            if upper is True:
+                dx = neg(matmul(input_x, common_term))
+                dx = F.cast(dx, mstype.float64)
+            else:
+                dx = neg(matmul(common_term, input_x))
+                dx = F.cast(dx, mstype.float64)
+            return (dx,)
+        common_term = dout + transpose(dout, input_perm)
+        common_term = matmul(out, matmul(common_term, out))
+        if upper is True:
+            dx = neg(matmul(input_x, common_term))
+        else:
+            dx = neg(matmul(common_term, input_x))
+        return (dx,)
+
+    return bprop
+
+
 @bprop_getters.register(P.Erfinv)
 def get_bprop_erfinv(self):
     """Grad definition for `Erfinv` operation."""
@@ -216,5 +310,16 @@ def get_bprop_ger(self):
         dx = squeeze(matmul(dout, expand_dims(input_y, 1)))
         dy = squeeze(matmul(transpose_op(dout, (1, 0)), expand_dims(input_x, 1)))
         return dx, dy
+
+    return bprop
+
+
+@bprop_getters.register(P.Cross)
+def get_bprop_cross(self):
+    """Grad definition for 'Cross' operation"""
+    cross = P.Cross(dim=self.dim)
+
+    def bprop(input1, input2, out, dout):
+        return cross(input2, dout), cross(dout, input1)
 
     return bprop

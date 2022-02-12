@@ -26,7 +26,7 @@ mindspore.nn.Optimizer
 
     - **weight_decay** (Union[float, int]) - 权重衰减的整数或浮点值。必须等于或大于0。如果 `weight_decay` 是整数，它将被转换为浮点数。默认值：0.0。
 
-      .. include:: mindspore.nn.optim_arg_loss_scale.rst
+    .. include:: mindspore.nn.optim_arg_loss_scale.rst
 
     **异常：**
 
@@ -37,10 +37,6 @@ mindspore.nn.Optimizer
     - **ValueError** - `loss_scale` 小于或等于0。
     - **ValueError** - `weight_decay` 小于0。
     - **ValueError** - `learning_rate` 是一个Tensor，但是Tensor的维度大于1。
-
-    **支持平台：**
-
-    ``Ascend``  ``GPU``  ``CPU``
 
     .. py:method:: broadcast_params(optim_result)
 
@@ -88,19 +84,6 @@ mindspore.nn.Optimizer
 
         Parameter，单个 `Parameter` 或 `Parameter` 列表。如果使用了动态学习率，返回用于计算学习率的 `LearningRateSchedule` 或 `LearningRateSchedule` 列表。
 
-        **样例：**
-
-        >>> from mindspore import nn
-        >>> net = Net()
-        >>> conv_params = list(filter(lambda x: 'conv' in x.name, net.trainable_params()))
-        >>> no_conv_params = list(filter(lambda x: 'conv' not in x.name, net.trainable_params()))
-        >>> group_params = [{'params': conv_params, 'lr': 0.05},
-        ...                 {'params': no_conv_params, 'lr': 0.01}]
-        >>> optim = nn.Momentum(group_params, learning_rate=0.1, momentum=0.9, weight_decay=0.0)
-        >>> conv_lr = optim.get_lr_parameter(conv_params)
-        >>> print(conv_lr[0].asnumpy())
-        0.05
-
     .. py:method:: gradients_centralization(gradients)
 
         梯度中心化。
@@ -129,4 +112,6 @@ mindspore.nn.Optimizer
 
         tuple[Tensor]，还原后的梯度。
 
-.. include:: mindspore.nn.optim_target_unique_for_sparse.rst
+    .. include:: mindspore.nn.optim_target_unique_for_sparse.rst
+
+    .. include:: mindspore.nn.optim_target_unique_for_sparse.b.rst

@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -27,15 +27,15 @@ constexpr size_t kBatchNormInputShapeSize = 4;
 constexpr size_t kBatchNormInputShapeSize2 = 2;
 }  // namespace
 
-void BatchNormCPUKernel::InitInputOutputSize(const CNodePtr &kernel_node) {
-  CPUKernel::InitInputOutputSize(kernel_node);
+void BatchNormCpuKernelMod::InitInputOutputSize(const CNodePtr &kernel_node) {
+  NativeCpuKernelMod::InitInputOutputSize(kernel_node);
   size_t type_size = sizeof(float);
   std::vector<size_t> shape = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
   size_t tensor_size = shape[1] * 2 * type_size;  // [2, c] to store scale and bias
   (void)workspace_size_list_.emplace_back(tensor_size);
 }
 
-void BatchNormCPUKernel::InitKernel(const CNodePtr &kernel_node) {
+void BatchNormCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
   kernel_name_ = AnfAlgo::GetCNodeName(kernel_node);
   is_train = AnfAlgo::GetNodeAttr<bool>(kernel_node, "is_training");
@@ -59,21 +59,23 @@ void BatchNormCPUKernel::InitKernel(const CNodePtr &kernel_node) {
     prop_kind = dnnl::prop_kind::forward_training;
     normalization_flags = dnnl::normalization_flags::use_scale_shift;
   }
-  dnnl::batch_normalization_forward::desc desc =
-    dnnl::batch_normalization_forward::desc(prop_kind, x_desc, epsilon, normalization_flags);
-  auto prim_desc = dnnl::batch_normalization_forward::primitive_desc(desc, engine_);
-  primitive_ = std::make_shared<dnnl::batch_normalization_forward>(prim_desc);
+  auto desc = CreateDesc<dnnl::batch_normalization_forward::desc>(prop_kind, x_desc, epsilon, normalization_flags);
+  auto prim_desc = CreateDesc<dnnl::batch_normalization_forward::primitive_desc>(desc, engine_);
+  auto wksp_desc = GetWorkspaceDesc(prim_desc);
+  auto mean = GetMeanDesc(prim_desc);
+  auto variance = GetVarianceDesc(prim_desc);
+  primitive_ = CreatePrimitive<dnnl::batch_normalization_forward>(prim_desc);
   AddArgument(DNNL_ARG_SRC, x_desc);
-  AddArgument(DNNL_ARG_MEAN, prim_desc.mean_desc());
-  AddArgument(DNNL_ARG_VARIANCE, prim_desc.variance_desc());
+  AddArgument(DNNL_ARG_MEAN, mean);
+  AddArgument(DNNL_ARG_VARIANCE, variance);
   AddArgument(DNNL_ARG_SCALE_SHIFT, scale_bias_desc);
-  AddArgument(DNNL_ARG_WORKSPACE, prim_desc.workspace_desc());
+  AddArgument(DNNL_ARG_WORKSPACE, wksp_desc);
   AddArgument(DNNL_ARG_DST, x_desc);
 }
 
-bool BatchNormCPUKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
-                                const std::vector<kernel::AddressPtr> &workspace,
-                                const std::vector<kernel::AddressPtr> &outputs) {
+bool BatchNormCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs,
+                                   const std::vector<kernel::AddressPtr> &workspace,
+                                   const std::vector<kernel::AddressPtr> &outputs) {
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kBatchNormInputsNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kBatchNormOutputsNum, kernel_name_);
   auto wksp = reinterpret_cast<float *>(workspace[0]->addr);

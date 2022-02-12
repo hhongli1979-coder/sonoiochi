@@ -179,7 +179,7 @@ class Model:
         self._optimizer = optimizer
         self._loss_scale_manager = None
         self._loss_scale_manager_set = False
-        self._keep_bn_fp32 = True
+        self._keep_bn_fp32 = None
         self._check_kwargs(kwargs)
         self._amp_level = amp_level
         self._boost_level = boost_level
@@ -214,8 +214,6 @@ class Model:
             raise ValueError("For 'Model', the '**kwargs' argument should be empty when network is a GraphCell.")
 
     def _process_amp_args(self, kwargs):
-        if self._amp_level in ["O0", "O3"]:
-            self._keep_bn_fp32 = False
         if 'keep_batchnorm_fp32' in kwargs:
             self._keep_bn_fp32 = kwargs['keep_batchnorm_fp32']
         if 'loss_scale_manager' in kwargs:
@@ -270,21 +268,17 @@ class Model:
             raise ValueError("The argument 'optimizer' can not be None when set 'loss_scale_manager'.")
 
         if self._optimizer:
+            amp_config = {}
             if self._loss_scale_manager_set:
-                network = amp.build_train_network(network,
-                                                  self._optimizer,
-                                                  self._loss_fn,
-                                                  level=self._amp_level,
-                                                  boost_level=self._boost_level,
-                                                  loss_scale_manager=self._loss_scale_manager,
-                                                  keep_batchnorm_fp32=self._keep_bn_fp32)
-            else:
-                network = amp.build_train_network(network,
-                                                  self._optimizer,
-                                                  self._loss_fn,
-                                                  level=self._amp_level,
-                                                  boost_level=self._boost_level,
-                                                  keep_batchnorm_fp32=self._keep_bn_fp32)
+                amp_config['loss_scale_manager'] = self._loss_scale_manager
+            if self._keep_bn_fp32 is not None:
+                amp_config['keep_batchnorm_fp32'] = self._keep_bn_fp32
+            network = amp.build_train_network(network,
+                                              self._optimizer,
+                                              self._loss_fn,
+                                              level=self._amp_level,
+                                              boost_level=self._boost_level,
+                                              **amp_config)
         elif self._loss_fn:
             network = nn.WithLossCell(network, self._loss_fn)
         # If need to check if loss_fn is not None, but optimizer is None
@@ -602,7 +596,7 @@ class Model:
                                                                   epoch_num=epoch_num,
                                                                   dataset_helper=dataset_helper)
 
-            cb_params.train_network = self._train_network
+            cb_params.train_network = train_network
 
             # for data sink dataset_helper only iter once, other wise iter epoch_size times.
             for inputs in dataset_helper:
@@ -616,7 +610,7 @@ class Model:
                 outputs = train_network(*inputs)
                 cb_params.net_outputs = outputs
                 list_callback.step_end(run_context)
-                if _is_role_pserver():
+                if _is_role_pserver() or _is_role_sched():
                     os._exit(0)
 
             dataset_helper.continue_send()
@@ -680,7 +674,7 @@ class Model:
                     self._loss_scale_manager.update_loss_scale(overflow)
 
                 list_callback.step_end(run_context)
-                if _is_role_pserver():
+                if _is_role_pserver() or _is_role_sched():
                     os._exit(0)
                 should_stop = should_stop or run_context.get_stop_requested()
                 if should_stop:
@@ -756,7 +750,7 @@ class Model:
             >>> model.train(2, dataset)
         """
         dataset_sink_mode = Validator.check_bool(dataset_sink_mode)
-        if isinstance(self._train_network, nn.GraphCell) and dataset_sink_mode is True:
+        if isinstance(self._train_network, nn.GraphCell) and dataset_sink_mode:
             raise ValueError("Dataset sink mode is currently not supported when training with a GraphCell.")
 
         if hasattr(train_dataset, '_warmup_epoch') and train_dataset._warmup_epoch != epoch:
@@ -845,7 +839,7 @@ class Model:
         dataset_helper, eval_network = self._exec_preprocess(is_train=False,
                                                              dataset=valid_dataset,
                                                              dataset_sink_mode=True)
-        cb_params.eval_network = self._eval_network
+        cb_params.eval_network = eval_network
         cb_params.dataset_sink_mode = True
         list_callback.begin(run_context)
         list_callback.epoch_begin(run_context)
@@ -942,7 +936,7 @@ class Model:
         if not self._metric_fns:
             raise ValueError("The model argument 'metrics' can not be None or empty, "
                              "you should set the argument 'metrics' for model.")
-        if isinstance(self._eval_network, nn.GraphCell) and dataset_sink_mode is True:
+        if isinstance(self._eval_network, nn.GraphCell) and dataset_sink_mode:
             raise ValueError("Sink mode is currently not supported when evaluating with a GraphCell.")
 
         cb_params = _InternalCallbackParam()
@@ -1019,7 +1013,7 @@ class Model:
         dataset_sink_mode = Validator.check_bool(dataset_sink_mode)
         if not dataset_sink_mode:
             raise ValueError("Only dataset sink mode is supported for now.")
-        if isinstance(self._train_network, nn.GraphCell) and dataset_sink_mode is True:
+        if isinstance(self._train_network, nn.GraphCell) and dataset_sink_mode:
             raise ValueError("Dataset sink mode is currently not supported when training with a GraphCell.")
         Validator.check_is_int(sink_size)
         dataset_size = train_dataset.get_dataset_size()
@@ -1089,12 +1083,11 @@ class Model:
                                                                     dataset=train_dataset,
                                                                     dataset_sink_mode=dataset_sink_mode,
                                                                     sink_size=sink_size)
-        self._train_network = train_network
         for inputs in train_dataset_helper:
-            self._train_network.compile(*inputs)
+            train_network.compile(*inputs)
             break
         train_dataset.__model_hash__ = hash(self)
-        return self._train_network.parameter_layout_dict
+        return train_network.parameter_layout_dict
 
     def infer_predict_layout(self, *predict_data):
         """

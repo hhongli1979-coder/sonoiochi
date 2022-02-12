@@ -68,7 +68,7 @@ class ProgramSpecializer {
   AbstractBasePtr GetSpecializedAbstract(const AbstractFunctionPtr &old_abs_func);
   void SpecializeCNodeInput0FuncGraph();
 
-  std::vector<AbstractSequencePtr> &sequence_abstract_list() { return sequence_abstract_list_; }
+  std::vector<std::pair<AbstractSequencePtr, AnfNodePtr>> &sequence_abstract_list() { return sequence_abstract_list_; }
 
  private:
   std::shared_ptr<AnalysisEngine> engine_;
@@ -78,7 +78,7 @@ class ProgramSpecializer {
     specializations_;
   AnalysisContextPtr top_context_;
   // The list to purify tuple/list elements.
-  std::vector<AbstractSequencePtr> sequence_abstract_list_;
+  std::vector<std::pair<AbstractSequencePtr, AnfNodePtr>> sequence_abstract_list_;
   // Map for unspecialized abstract function to specialized abstract;
   std::unordered_map<AbstractFunctionPtr, AbstractBasePtr, AbstractFunctionHasher, AbstractFunctionEqual>
     specialized_abs_map_;
@@ -105,7 +105,7 @@ class FuncGraphSpecializer : public std::enable_shared_from_this<FuncGraphSpecia
   ClonerPtr cloner_;
   std::vector<AnfNodePtr> todo_;
   mindspore::HashSet<AnfNodePtr> marked_;
-  mindspore::HashMap<EvaluatorPtr, EvaluatorCacheMgrPtr> evalcaches_;
+  mindspore::HashMap<EvaluatorPtr, EvaluatorCacheMgrPtr> eval_cache_;
 
   void FirstPass();
   void SecondPass();

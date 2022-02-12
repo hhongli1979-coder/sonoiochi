@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -69,7 +69,7 @@ struct CipherConfig {
   size_t client_list_threshold = 0;
   size_t push_list_sign_threshold = 0;
   size_t get_list_sign_threshold = 0;
-  size_t reconstruct_secrets_threshold = 0;
+  size_t minimum_clients_for_reconstruct = 0;
 };
 
 // Every instance is one training loop that runs fl_iteration_num iterations of federated learning.
@@ -86,9 +86,16 @@ enum class InstanceState {
   kFinish
 };
 
+enum class IterationResult {
+  // The iteration is failed.
+  kFail,
+  // The iteration is successful aggregation.
+  kSuccess
+};
+
 using mindspore::kernel::Address;
 using mindspore::kernel::AddressPtr;
-using mindspore::kernel::CPUKernel;
+using mindspore::kernel::NativeCpuKernelMod;
 using FBBuilder = flatbuffers::FlatBufferBuilder;
 using TimeOutCb = std::function<void(bool, const std::string &)>;
 using StopTimerCb = std::function<void(void)>;
@@ -133,6 +140,15 @@ constexpr auto kFtrlLinear = "linear";
 constexpr auto kDataSize = "data_size";
 constexpr auto kNewDataSize = "new_data_size";
 constexpr auto kStat = "stat";
+constexpr auto kStartFLJobTotalClientNum = "startFLJobTotalClientNum";
+constexpr auto kStartFLJobAcceptClientNum = "startFLJobAcceptClientNum";
+constexpr auto kStartFLJobRejectClientNum = "startFLJobRejectClientNum";
+constexpr auto kUpdateModelTotalClientNum = "updateModelTotalClientNum";
+constexpr auto kUpdateModelAcceptClientNum = "updateModelAcceptClientNum";
+constexpr auto kUpdateModelRejectClientNum = "updateModelRejectClientNum";
+constexpr auto kGetModelTotalClientNum = "getModelTotalClientNum";
+constexpr auto kGetModelAcceptClientNum = "getModelAcceptClientNum";
+constexpr auto kGetModelRejectClientNum = "getModelRejectClientNum";
 
 // OptimParamNameToIndex represents every inputs/workspace/outputs parameter's offset when an optimizer kernel is
 // launched.

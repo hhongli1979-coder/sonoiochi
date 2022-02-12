@@ -13,15 +13,21 @@
 # limitations under the License.
 # ==============================================================================
 """
-This dataset module supports various formats of datasets, including ImageNet, TFData,
-MNIST, Cifar10/100, Manifest, MindRecord, and more. This module loads data with
-high performance and parses data precisely. Some of the operations that are
-provided to users to preprocess data include shuffle, batch, repeat, map, and zip.
+1. This file is an abstraction of the dataset loading class. It contains
+some basic dataset operations(skip, filter, map, batch, ...).
+2. Specific dataset loading classes can be found in datasets_vision.py, datasets_text.py,
+datasets_audio.py, datasets_standard_format.py and dataets_user_defined.py files.
+    datasets_vision.py: contains vision dataset loading classes.
+    datasets_text.py: contains text dataset loading classes.
+    datasets_audio.py: contains audio dataset loading classes.
+    datasets_standard_format.py: contains standard format loading classes which
+                                 any other kinds of datasets can be converted to.
+    dataets_user_defined.py: contains basic classes that help users to define
+                             flexible ways to load dataset.
 """
 import atexit
 import glob
 import json
-import math
 import os
 import signal
 import stat
@@ -215,6 +221,44 @@ class Dataset:
 
     This class is the base class of SourceDataset and Dataset, and represents
     a node in the data flow graph.
+                                     Dataset
+           -----------------------------------------------------------
+           |                  |                   |                  |
+    VisionBaseDataset    TextBaseDataset    AudioBaseDataset         |
+           -                  -                   -                  |
+           |                  |                   |                  |
+           ----------------------------------------                  |
+                      UnionBaseDataset                               |
+                                                                     |
+                                                               SourceDataset
+                                                                     -
+                                                                     |
+                                                              MappableDataset
+
+    DatasetOperator: MapDataset(UnionBaseDataset)
+                     BatchDataset(UnionBaseDataset)
+                     BucketBatchByLengthDataset(UnionBaseDataset)
+                     ShuffleDataset(UnionBaseDataset)
+                     FilterDataset(UnionBaseDataset)
+                     RepeatDataset(UnionBaseDataset)
+                     SkipDataset(UnionBaseDataset)
+                     TakeDataset(UnionBaseDataset)
+                     ZipDataset(UnionBaseDataset)
+                     ConcatDataset(UnionBaseDataset)
+                     RenameDataset(UnionBaseDataset)
+                     ProjectDataset(UnionBaseDataset)
+                     SyncWaitDataset(UnionBaseDataset)
+
+    Impl Dataset - vision:       ImageFolderDataset(MappableDataset, VisionBaseDataset)
+                                 USPSDataset(SourceDataset, VisionBaseDataset)
+    Impl Dataset - text:         TextFileDataset(SourceDataset, TextBaseDataset)
+                                 YahooAnswersDataset(SourceDataset, TextBaseDataset)
+    Impl Dataset - audio:        LJSpeechDataset(MappableDataset, AudioBaseDataset)
+                                 TedliumDataset(MappableDataset, AudioBaseDataset)
+    Impl Dataset - standard:     MindDataset(MappableDataset, UnionBaseDataset)
+                                 TFRecordDataset(SourceDataset, UnionBaseDataset)
+    Impl Dataset - user defined: GeneratorDataset(MappableDataset, UnionBaseDataset)
+                                 NumpySlicesDataset(GeneratorDataset)
 
     Args:
         num_parallel_workers (int, optional): Number of workers to process the dataset in parallel
@@ -273,6 +317,19 @@ class Dataset:
         Close multiprocessing pool in dataset. If you are familiar with multiprocessing library, you can regard this
         as a destructor for a processingPool object.
         """
+        # del all the SharedQueue when close the pool
+        if hasattr(self, '_arg_q_list') and self._arg_q_list is not None:
+            arg_q_list_len = len(self._arg_q_list)
+            for idx in range(arg_q_list_len):
+                del self._arg_q_list[arg_q_list_len - idx - 1]
+            del self._arg_q_list
+
+        if hasattr(self, '_res_q_list') and self._res_q_list is not None:
+            res_q_list_len = len(self._res_q_list)
+            for idx in range(res_q_list_len):
+                del self._res_q_list[res_q_list_len - idx - 1]
+            del self._res_q_list
+
         if hasattr(self, 'process_pool') and self.process_pool is not None:
             self.process_pool.close()
         for child in self.children:
@@ -813,13 +870,10 @@ class Dataset:
         """
         Filter dataset by prediction.
 
-        Note:
-             If input_columns not provided or provided with empty, all columns will be used.
-
         Args:
             predicate (callable): Python callable which returns a boolean value. If False then filter the element.
-            input_columns (Union[str, list[str]], optional): List of names of the input columns, when
-                default=None, the predicate will be applied on all columns in the dataset.
+            input_columns (Union[str, list[str]], optional): List of names of the input columns. If not provided
+                or provided with None, the predicate will be applied on all columns in the dataset (default=None).
             num_parallel_workers (int, optional): Number of workers to process the dataset
                 in parallel (default=None).
 
@@ -1796,6 +1850,18 @@ class Dataset:
         return ir_node
 
 
+class VisionBaseDataset(Dataset):
+    """
+    Abstract class to represent a vision source dataset which produces content to the data pipeline.
+    """
+
+    def __init__(self, children=None, num_parallel_workers=None, cache=None):
+        super().__init__(children=children, num_parallel_workers=num_parallel_workers, cache=cache)
+
+    def parse(self, children=None):
+        raise NotImplementedError("Dataset has to implement parse method.")
+
+
 class TextBaseDataset(Dataset):
     """
     Abstract class to represent a text source dataset which produces content to the data pipeline.
@@ -1809,7 +1875,8 @@ class TextBaseDataset(Dataset):
 
     def build_vocab(self, columns, freq_range, top_k, special_tokens, special_first):
         """
-        Function to create a Vocab from source dataset
+        Function to create a Vocab from source dataset.
+        Desired source dataset is a text type dataset.
 
         Build a vocab from a dataset. This would collect all the unique words in a dataset and return a vocab
         which contains top_k most frequent words (if top_k is specified)
@@ -1879,7 +1946,8 @@ class TextBaseDataset(Dataset):
 
     def build_sentencepiece_vocab(self, columns, vocab_size, character_coverage, model_type, params):
         """
-        Function to create a SentencePieceVocab from source dataset
+        Function to create a SentencePieceVocab from source dataset.
+        Desired source dataset is a text type dataset.
 
         Args:
 
@@ -1899,6 +1967,7 @@ class TextBaseDataset(Dataset):
         Examples:
             >>> from mindspore.dataset.text import SentencePieceModel
             >>>
+            >>> # You can construct any text dataset as source, take TextFileDataset as example.
             >>> dataset = ds.TextFileDataset("/path/to/sentence/piece/vocab/file", shuffle=False)
             >>> dataset = dataset.build_sentencepiece_vocab(["text"], 5000, 0.9995, SentencePieceModel.UNIGRAM, {})
         """
@@ -1926,6 +1995,30 @@ class TextBaseDataset(Dataset):
         del api_tree
 
         return vocab
+
+
+class AudioBaseDataset(Dataset):
+    """
+    Abstract class to represent a audio source dataset which produces content to the data pipeline.
+    """
+
+    def __init__(self, children=None, num_parallel_workers=None, cache=None):
+        super().__init__(children=children, num_parallel_workers=num_parallel_workers, cache=cache)
+
+    def parse(self, children=None):
+        raise NotImplementedError("Dataset has to implement parse method.")
+
+
+class UnionBaseDataset(VisionBaseDataset, TextBaseDataset, AudioBaseDataset):
+    """
+    Abstract class to represent a union source dataset which produces content to the data pipeline.
+    """
+
+    def __init__(self, children=None, num_parallel_workers=None, cache=None):
+        super().__init__(children=children, num_parallel_workers=num_parallel_workers, cache=cache)
+
+    def parse(self, children=None):
+        raise NotImplementedError("Dataset has to implement parse method.")
 
 
 class SourceDataset(Dataset):
@@ -2159,7 +2252,7 @@ class MappableDataset(SourceDataset):
         return tuple(splits)
 
 
-class BucketBatchByLengthDataset(Dataset):
+class BucketBatchByLengthDataset(UnionBaseDataset):
     """
     The result of applying BucketBatchByLength operator to the input dataset.
     """
@@ -2211,7 +2304,7 @@ def _check_shm_usage(num_worker, queue_size, max_rowsize, num_queues=1):
             raise RuntimeError("Expected /dev/shm to exist.")
 
 
-class BatchDataset(Dataset):
+class BatchDataset(UnionBaseDataset):
     """
     The result of applying Batch operator to the input dataset.
 
@@ -2325,12 +2418,12 @@ class BatchDataset(Dataset):
         """
         Per iterator bootstrap callback.
         """
+        self._arg_q_list = []
+        self._res_q_list = []
         if self.python_multiprocessing:
             if self.per_batch_map is None:
                 logger.warning("per_batch_map is None so python_multiprocessing does not work.")
                 return
-            arg_q_list = []
-            res_q_list = []
 
             # If user didn't specify num_parallel_workers, set it to default
             if self.num_parallel_workers is not None:
@@ -2341,14 +2434,15 @@ class BatchDataset(Dataset):
             if get_enable_shared_mem():
                 _check_shm_usage(num_parallel, 1, self.max_rowsize * self.batch_size, 2)
                 for _ in range(num_parallel):
-                    arg_q_list.append(_SharedQueue(1, max_rowsize=self.max_rowsize * self.batch_size))
-                    res_q_list.append(_SharedQueue(1, max_rowsize=self.max_rowsize * self.batch_size))
+                    self._arg_q_list.append(_SharedQueue(1, max_rowsize=self.max_rowsize * self.batch_size))
+                    self._res_q_list.append(_SharedQueue(1, max_rowsize=self.max_rowsize * self.batch_size))
 
             # Construct pool with the callable list
             # The callable list and _pyfunc_worker_init are used to pass lambda function in to subprocesses
             self.process_pool = multiprocessing.Pool(processes=num_parallel,
                                                      initializer=_pyfunc_worker_init,
-                                                     initargs=([self.per_batch_map], arg_q_list, res_q_list))
+                                                     initargs=([self.per_batch_map],
+                                                               self._arg_q_list, self._res_q_list))
 
             idx = 0
             global _OP_NAME, _OP_PROCESS, _LOCK
@@ -2362,7 +2456,8 @@ class BatchDataset(Dataset):
                 _OP_PROCESS.update(process_id)
 
             # Wrap per_batch_map into _PythonCallable
-            self.per_batch_map = _PythonCallable(self.per_batch_map, idx, self.process_pool, arg_q_list, res_q_list)
+            self.per_batch_map = _PythonCallable(self.per_batch_map, idx, self.process_pool,
+                                                 self._arg_q_list, self._res_q_list)
             self.hook = _ExceptHookHandler()
 
             # batch will launch a watch dog thread to monitoring sub processes
@@ -2388,6 +2483,19 @@ class BatchDataset(Dataset):
             self.eot.set()
 
     def __del__(self):
+        # del all the SharedQueue when the iter had been deleted from ITERATORS_LIST
+        if hasattr(self, '_arg_q_list') and self._arg_q_list is not None:
+            arg_q_list_len = len(self._arg_q_list)
+            for idx in range(arg_q_list_len):
+                del self._arg_q_list[arg_q_list_len - idx - 1]
+            del self._arg_q_list
+
+        if hasattr(self, '_res_q_list') and self._res_q_list is not None:
+            res_q_list_len = len(self._res_q_list)
+            for idx in range(res_q_list_len):
+                del self._res_q_list[res_q_list_len - idx - 1]
+            del self._res_q_list
+
         if hasattr(self, 'process_pool') and self.process_pool is not None:
             self.process_pool.close()
         if hasattr(self, 'watch_dog') and self.watch_dog is not None and hasattr(self, 'eot') and self.eot is not None:
@@ -2482,7 +2590,7 @@ class BlockReleasePair:
             self.cv.notify_all()
 
 
-class SyncWaitDataset(Dataset):
+class SyncWaitDataset(UnionBaseDataset):
     """
     The result of adding a blocking condition to the input Dataset.
 
@@ -2551,7 +2659,7 @@ class SyncWaitDataset(Dataset):
         self._pair.reset()
 
 
-class ShuffleDataset(Dataset):
+class ShuffleDataset(UnionBaseDataset):
     """
     The result of applying Shuffle operator to the input Dataset.
 
@@ -2830,7 +2938,7 @@ class _ExceptHookHandler:
         _mp_pool_exit_preprocess()
 
 
-class MapDataset(TextBaseDataset, Dataset):
+class MapDataset(UnionBaseDataset):
     """
     The result of applying the Map operator to the input Dataset.
 
@@ -2915,12 +3023,11 @@ class MapDataset(TextBaseDataset, Dataset):
         """
         Per iterator bootstrap callback.
         """
-
+        self._arg_q_list = []
+        self._res_q_list = []
         if self.python_multiprocessing:
             iter_specific_operations = []
             callable_list = []
-            arg_q_list = []
-            res_q_list = []
 
             # If user didn't specify num_parallel_workers, set it to default
             num_parallel = get_num_parallel_workers()
@@ -2930,8 +3037,8 @@ class MapDataset(TextBaseDataset, Dataset):
             if get_enable_shared_mem():
                 _check_shm_usage(num_parallel, 1, self.max_rowsize, 2)
                 for _ in range(num_parallel):
-                    arg_q_list.append(_SharedQueue(1, max_rowsize=self.max_rowsize))
-                    res_q_list.append(_SharedQueue(1, max_rowsize=self.max_rowsize))
+                    self._arg_q_list.append(_SharedQueue(1, max_rowsize=self.max_rowsize))
+                    self._res_q_list.append(_SharedQueue(1, max_rowsize=self.max_rowsize))
 
             # Pass #1, look for Python callables and build list
             for op in self.operations:
@@ -2944,7 +3051,7 @@ class MapDataset(TextBaseDataset, Dataset):
                 # The callable list and _pyfunc_worker_init are used to pass lambda function in to subprocesses
                 self.process_pool = multiprocessing.Pool(processes=num_parallel,
                                                          initializer=_pyfunc_worker_init,
-                                                         initargs=(callable_list, arg_q_list, res_q_list))
+                                                         initargs=(callable_list, self._arg_q_list, self._res_q_list))
 
                 # Pass #2
                 idx = 0
@@ -2962,7 +3069,7 @@ class MapDataset(TextBaseDataset, Dataset):
                     if MapDataset.__operation_valid_for_multiprocessing(op):
                         # Wrap Python callable into _PythonCallable
                         iter_specific_operations.append(_PythonCallable(op, idx, self.process_pool,
-                                                                        arg_q_list, res_q_list))
+                                                                        self._arg_q_list, self._res_q_list))
                         idx += 1
                     else:
                         # CPP ops remain the same
@@ -2996,6 +3103,19 @@ class MapDataset(TextBaseDataset, Dataset):
             self.eot.set()
 
     def __del__(self):
+        # del all the SharedQueue when the iter had been deleted from ITERATORS_LIST
+        if hasattr(self, '_arg_q_list') and self._arg_q_list is not None:
+            arg_q_list_len = len(self._arg_q_list)
+            for idx in range(arg_q_list_len):
+                del self._arg_q_list[arg_q_list_len - idx - 1]
+            del self._arg_q_list
+
+        if hasattr(self, '_res_q_list') and self._res_q_list is not None:
+            res_q_list_len = len(self._res_q_list)
+            for idx in range(res_q_list_len):
+                del self._res_q_list[res_q_list_len - idx - 1]
+            del self._res_q_list
+
         if hasattr(self, 'process_pool') and self.process_pool is not None:
             self.process_pool.close()
             self.process_pool.join()
@@ -3003,7 +3123,7 @@ class MapDataset(TextBaseDataset, Dataset):
             self._abort_watchdog()
 
 
-class FilterDataset(Dataset):
+class FilterDataset(UnionBaseDataset):
     """
     The result of applying filter predicate to the input Dataset.
 
@@ -3025,7 +3145,7 @@ class FilterDataset(Dataset):
         return cde.FilterNode(children[0], self.predicate, self.input_columns)
 
 
-class RepeatDataset(Dataset):
+class RepeatDataset(UnionBaseDataset):
     """
     The result of applying Repeat operator to the input Dataset.
 
@@ -3042,7 +3162,7 @@ class RepeatDataset(Dataset):
         return cde.RepeatNode(children[0], self.count)
 
 
-class SkipDataset(Dataset):
+class SkipDataset(UnionBaseDataset):
     """
     The result of applying Skip operator to the input Dataset.
 
@@ -3059,7 +3179,7 @@ class SkipDataset(Dataset):
         return cde.SkipNode(children[0], self.count)
 
 
-class TakeDataset(Dataset):
+class TakeDataset(UnionBaseDataset):
     """
     The result of applying Take operator to the input Dataset.
 
@@ -3076,7 +3196,7 @@ class TakeDataset(Dataset):
         return cde.TakeNode(children[0], self.count)
 
 
-class ZipDataset(Dataset):
+class ZipDataset(UnionBaseDataset):
     """
     The result of applying Zip operator to the input Dataset.
 
@@ -3097,7 +3217,7 @@ class ZipDataset(Dataset):
         return any([c.is_sync() for c in self.children])
 
 
-class ConcatDataset(Dataset):
+class ConcatDataset(UnionBaseDataset):
     """
     The result of applying concat dataset operator to the input Dataset.
 
@@ -3126,7 +3246,7 @@ class ConcatDataset(Dataset):
             child_index += 1
 
         # _children_flag_and_nums: A list of pair<int ,int>.The first element of pair is flag that characterizes
-        # whether the data set is mappable. The second element of pair is length of the dataset
+        # whether the dataset is mappable. The second element of pair is length of the dataset
         self._children_flag_and_nums = []
 
         # _children_start_end_index_: A list of pair<int ,int>.The elements of pair are used to characterize
@@ -3208,7 +3328,7 @@ class ConcatDataset(Dataset):
             cumulative_samples_nums %= sampler.num_shards
 
 
-class RenameDataset(Dataset):
+class RenameDataset(UnionBaseDataset):
     """
     The result of applying Rename operator to the input Dataset.
 
@@ -3237,7 +3357,7 @@ def to_list(items):
     return items
 
 
-class ProjectDataset(Dataset):
+class ProjectDataset(UnionBaseDataset):
     """
     The result of applying Project operator to the input Dataset.
 
@@ -3401,37 +3521,6 @@ class TransferDataset(Dataset):
         """
         if self._to_device is not None:
             self._to_device.release()
-
-
-class RangeDataset(MappableDataset):
-    """
-    A source dataset that reads and parses datasets stored on disk in a range.
-
-    Args:
-        start (int): Starting index.
-        stop (int): Ending index.
-        step (int): Step size in the range specified by start and stop.
-    """
-
-    def __init__(self, start, stop, step):
-        super().__init__()
-        self.start = start
-        self.stop = stop
-        self.step = step
-
-    def parse(self, children=None):
-        raise NotImplementedError("Dataset has to implement parse method.")
-
-    def is_shuffled(self):
-        return False
-
-    def is_sharded(self):
-        return False
-
-    def get_dataset_size(self):
-        if self.dataset_size is None:
-            self.dataset_size = math.ceil((self.stop - self.start) / self.step)
-        return self.dataset_size
 
 
 class Schema:

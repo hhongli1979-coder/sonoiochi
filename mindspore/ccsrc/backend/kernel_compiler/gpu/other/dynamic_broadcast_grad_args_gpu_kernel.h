@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -29,14 +29,10 @@ namespace mindspore {
 namespace kernel {
 constexpr size_t kInputNum = 2;
 template <typename T, typename S>
-class DynamicBroadcastGradientArgsGpuKernel : public GpuKernel {
+class DynamicBroadcastGradientArgsGpuKernelMod : public NativeGpuKernelMod {
  public:
-  DynamicBroadcastGradientArgsGpuKernel() : r0_size_(0), r1_size_(0) { ResetResource(); }
-  ~DynamicBroadcastGradientArgsGpuKernel() = default;
-
-  const std::vector<size_t> &GetInputSizeList() const override { return input_size_list_; }
-  const std::vector<size_t> &GetOutputSizeList() const override { return output_size_list_; }
-  const std::vector<size_t> &GetWorkspaceSizeList() const override { return workspace_size_list_; }
+  DynamicBroadcastGradientArgsGpuKernelMod() : r0_size_(0), r1_size_(0) { ResetResource(); }
+  ~DynamicBroadcastGradientArgsGpuKernelMod() = default;
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
               const std::vector<AddressPtr> &outputs, void *stream_ptr) override {
@@ -127,10 +123,21 @@ class DynamicBroadcastGradientArgsGpuKernel : public GpuKernel {
     grad_reduce_idx = GetGradIndex(reverse_shapes, max_rank);
     return grad_reduce_idx;
   }
+
+  void AddGradReduceIdx(std::vector<std::vector<T>> *grad_reduce_idx, std::vector<bool> cur_one, bool none_one,
+                        const size_t max_rank, size_t j) {
+    MS_EXCEPTION_IF_NULL(grad_reduce_idx);
+    for (size_t i = 0; i < kInputNum; i++) {
+      if (cur_one[i] && !none_one) {
+        (void)(*grad_reduce_idx)[i].emplace_back(SizeToLong(max_rank - 1 - j));
+      }
+    }
+  }
+
   std::vector<std::vector<T>> GetGradIndex(const std::vector<std::vector<T>> &revers_shapes, const size_t max_rank) {
     std::vector<std::vector<T>> grad_reduce_index(kInputNum);
-    bool pre_one[kInputNum];
-    bool cur_one[kInputNum];
+    std::vector<bool> pre_one(kInputNum);
+    std::vector<bool> cur_one(kInputNum);
     for (size_t i = 0; i < kInputNum; i++) {
       pre_one[i] = false;
       cur_one[i] = false;
@@ -159,18 +166,10 @@ class DynamicBroadcastGradientArgsGpuKernel : public GpuKernel {
           (void)grad_reduce_index[i].emplace_back(max_rank - 1 - j);
         }
         continue;
-      } else if (std::equal(cur_one, cur_one + kInputNum, pre_one) && set_one) {
-        for (size_t i = 0; i < kInputNum; i++) {
-          if (cur_one[i] && !none_one) {
-            (void)grad_reduce_index[i].emplace_back(max_rank - 1 - j);
-          }
-        }
+      } else if (std::equal(cur_one.begin(), cur_one.end(), pre_one.begin()) && set_one) {
+        AddGradReduceIdx(&grad_reduce_index, cur_one, none_one, max_rank, j);
       } else {
-        for (size_t i = 0; i < kInputNum; i++) {
-          if (cur_one[i] && !none_one) {
-            (void)grad_reduce_index[i].emplace_back(max_rank - 1 - j);
-          }
-        }
+        AddGradReduceIdx(&grad_reduce_index, cur_one, none_one, max_rank, j);
       }
       set_one = true;
       for (size_t i = 0; i < kInputNum; i++) {
@@ -199,9 +198,6 @@ class DynamicBroadcastGradientArgsGpuKernel : public GpuKernel {
   }
   size_t r0_size_;
   size_t r1_size_;
-  std::vector<size_t> input_size_list_;
-  std::vector<size_t> output_size_list_;
-  std::vector<size_t> workspace_size_list_;
 };
 }  // namespace kernel
 }  // namespace mindspore

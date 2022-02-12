@@ -1,7 +1,7 @@
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -17,11 +17,7 @@
  */
 
 #include "ir/func_graph.h"
-
 #include <algorithm>
-#include <sstream>
-#include <utility>
-
 #include "utils/trace_base.h"
 #include "ir/manager.h"
 #include "utils/flags.h"
@@ -43,6 +39,7 @@ FuncGraph::FuncGraph(GraphDebugInfoPtr &&debug_info)
       parameters_(),
       has_vararg_(false),
       has_kwarg_(false),
+      exist_multi_target_(false),
       kwonlyargs_count_(0),
       hyper_param_count_(0),
       is_generated_(false),
@@ -577,14 +574,14 @@ AnfNodePtr FuncGraph::GetVariableArgParameter() {
       MS_LOG(EXCEPTION) << "Length of parameters is " << parameters_.size() << ", hyper_param_count is "
                         << hyper_param_count_ << ", parameters is less than 2 + hyper_param_count";
     }
-    return parameters_[parameters_.size() - hyper_param_count_ - min_param_num];
+    return parameters_[(parameters_.size() - hyper_param_count_) - min_param_num];
   }
 
   if (parameters_.size() < hyper_param_count_ + 1) {
     MS_LOG(EXCEPTION) << "Length of parameters is " << parameters_.size() << ", hyper_param_count is "
                       << hyper_param_count_ << ", parameters is less than 1 + hyper_param_count";
   }
-  return parameters_[parameters_.size() - hyper_param_count_ - 1];
+  return parameters_[(parameters_.size() - hyper_param_count_) - 1];
 }
 
 std::string FuncGraph::GetVariableArgName() {
@@ -599,7 +596,8 @@ std::string FuncGraph::GetVariableArgName() {
       MS_LOG(EXCEPTION) << "Length of parameters is " << parameters_.size() << ", hyper_param_count is "
                         << hyper_param_count_ << ", parameters is less than 2 + hyper_param_count";
     }
-    const auto &parameter = parameters_[parameters_.size() - hyper_param_count_ - min_param_num]->cast<ParameterPtr>();
+    const auto &parameter =
+      parameters_[(parameters_.size() - hyper_param_count_) - min_param_num]->cast<ParameterPtr>();
     MS_EXCEPTION_IF_NULL(parameter);
     return parameter->name();
   }
@@ -608,7 +606,7 @@ std::string FuncGraph::GetVariableArgName() {
     MS_LOG(EXCEPTION) << "Length of parameters is " << parameters_.size() << ", hyper_param_count is "
                       << hyper_param_count_ << ", parameters is less than 1 + hyper_param_count";
   }
-  const auto &parameter = parameters_[parameters_.size() - hyper_param_count_ - 1]->cast<ParameterPtr>();
+  const auto &parameter = parameters_[(parameters_.size() - hyper_param_count_) - 1]->cast<ParameterPtr>();
   MS_EXCEPTION_IF_NULL(parameter);
   return parameter->name();
 }
@@ -619,7 +617,7 @@ AnfNodePtr FuncGraph::GetVariableKwargParameter() {
       MS_LOG(EXCEPTION) << "Length of parameters is " << parameters_.size() << ", hyper_param_count is "
                         << hyper_param_count_ << ", parameters is less than 1 + hyper_param_count";
     }
-    return parameters_[parameters_.size() - hyper_param_count_ - 1];
+    return parameters_[(parameters_.size() - hyper_param_count_) - 1];
   }
   return nullptr;
 }
@@ -630,7 +628,7 @@ std::string FuncGraph::GetVariableKwargName() {
       MS_LOG(EXCEPTION) << "Length of parameters is " << parameters_.size() << ", hyper_param_count is "
                         << hyper_param_count_ << ", parameters is less than 1 + hyper_param_count";
     }
-    const auto &parameter = parameters_[parameters_.size() - hyper_param_count_ - 1]->cast<ParameterPtr>();
+    const auto &parameter = parameters_[(parameters_.size() - hyper_param_count_) - 1]->cast<ParameterPtr>();
     MS_EXCEPTION_IF_NULL(parameter);
     return parameter->name();
   }
@@ -645,7 +643,7 @@ int FuncGraph::GetPositionalArgsCount() const {
   if (has_vararg_) {
     count--;
   }
-  return count - kwonlyargs_count_ - SizeToInt(hyper_param_count_);
+  return (count - kwonlyargs_count_) - SizeToInt(hyper_param_count_);
 }
 
 AnfNodePtr FuncGraph::GetParameterByName(const std::string &name) {
@@ -756,17 +754,25 @@ ParameterPtr FuncGraph::add_weight(const tensor::MetaTensorPtr &meta_tensor) {
   return parameter;
 }
 
-bool FuncGraph::ContainMultiTarget() const {
+void FuncGraph::SetMultiTarget() {
   auto graph_manager = manager();
   MS_EXCEPTION_IF_NULL(graph_manager);
   FuncGraphSet graphs = graph_manager->func_graphs();
+  std::vector<AnfNodePtr> all_nodes;
   for (auto &g : graphs) {
     auto nodes = mindspore::TopoSort(g->get_return());
-    if (mindspore::ContainMultiTarget(nodes)) {
-      return true;
-    }
+    (void)std::copy(nodes.begin(), nodes.end(), std::back_inserter(all_nodes));
   }
-  return false;
+
+  bool exist_multi_target = false;
+  if (mindspore::ContainMultiTarget(all_nodes)) {
+    exist_multi_target = true;
+    MS_LOG(INFO) << "The graph " << ToString() << " exists the multi target.";
+  }
+
+  for (auto &g : graphs) {
+    g->set_exist_multi_target(exist_multi_target);
+  }
 }
 
 void FuncGraph::set_used_forward_nodes(const std::vector<AnfNodePtr> &used_forward_nodes) {
@@ -796,4 +802,6 @@ api::FuncGraphPtr api::FuncGraph::GetFuncGraphFromAnfNode(const AnfNodePtr &inpu
   auto fg = GetValueNode<mindspore::FuncGraphPtr>(input);
   return fg;
 }
+
+FuncGraph::Drawer FuncGraph::drawer_ = nullptr;
 }  // namespace mindspore

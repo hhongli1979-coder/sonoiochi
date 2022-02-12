@@ -32,6 +32,7 @@
 #include "minddata/dataset/engine/ir/datasetops/source/cifar100_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/cityscapes_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/clue_node.h"
+#include "minddata/dataset/engine/ir/datasetops/source/cmu_arctic_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/coco_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/conll2000_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/csv_node.h"
@@ -43,16 +44,19 @@
 #include "minddata/dataset/engine/ir/datasetops/source/fashion_mnist_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/flickr_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/generator_node.h"
+#include "minddata/dataset/engine/ir/datasetops/source/gtzan_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/image_folder_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/imdb_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/iwslt2016_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/iwslt2017_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/kmnist_node.h"
+#include "minddata/dataset/engine/ir/datasetops/source/libri_tts_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/mnist_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/penn_treebank_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/random_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/semeion_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/speech_commands_node.h"
+#include "minddata/dataset/engine/ir/datasetops/source/squad_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/stl10_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/tedlium_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/text_file_node.h"
@@ -67,6 +71,7 @@
 #include "minddata/dataset/engine/ir/datasetops/source/lj_speech_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/manifest_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/minddata_node.h"
+#include "minddata/dataset/engine/ir/datasetops/source/multi30k_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/photo_tour_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/places365_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/qmnist_node.h"
@@ -176,6 +181,18 @@ PYBIND_REGISTER(CLUENode, 2, ([](const py::module *m) {
                       THROW_IF_ERROR(clue_node->ValidateParams());
                       return clue_node;
                     }));
+                }));
+
+PYBIND_REGISTER(CMUArcticNode, 2, ([](const py::module *m) {
+                  (void)py::class_<CMUArcticNode, DatasetNode, std::shared_ptr<CMUArcticNode>>(
+                    *m, "CMUArcticNode", "to create a CMUArcticNode")
+                    .def(
+                      py::init([](const std::string &dataset_dir, const std::string &name, const py::handle &sampler) {
+                        std::shared_ptr<CMUArcticNode> cmu_arctic =
+                          std::make_shared<CMUArcticNode>(dataset_dir, name, toSamplerObj(sampler), nullptr);
+                        THROW_IF_ERROR(cmu_arctic->ValidateParams());
+                        return cmu_arctic;
+                      }));
                 }));
 
 PYBIND_REGISTER(CocoNode, 2, ([](const py::module *m) {
@@ -323,6 +340,17 @@ PYBIND_REGISTER(GeneratorNode, 2, ([](const py::module *m) {
                     }));
                 }));
 
+PYBIND_REGISTER(GTZANNode, 2, ([](const py::module *m) {
+                  (void)py::class_<GTZANNode, DatasetNode, std::shared_ptr<GTZANNode>>(*m, "GTZANNode",
+                                                                                       "to create a GTZANNode")
+                    .def(
+                      py::init([](const std::string &dataset_dir, const std::string &usage, const py::handle &sampler) {
+                        auto gtzan = std::make_shared<GTZANNode>(dataset_dir, usage, toSamplerObj(sampler), nullptr);
+                        THROW_IF_ERROR(gtzan->ValidateParams());
+                        return gtzan;
+                      }));
+                }));
+
 PYBIND_REGISTER(ImageFolderNode, 2, ([](const py::module *m) {
                   (void)py::class_<ImageFolderNode, DatasetNode, std::shared_ptr<ImageFolderNode>>(
                     *m, "ImageFolderNode", "to create an ImageFolderNode")
@@ -389,6 +417,18 @@ PYBIND_REGISTER(KMnistNode, 2, ([](const py::module *m) {
                       }));
                 }));
 
+PYBIND_REGISTER(LibriTTSNode, 2, ([](const py::module *m) {
+                  (void)py::class_<LibriTTSNode, DatasetNode, std::shared_ptr<LibriTTSNode>>(*m, "LibriTTSNode",
+                                                                                             "to create a LibriTTSNode")
+                    .def(
+                      py::init([](const std::string &dataset_dir, const std::string &usage, const py::handle &sampler) {
+                        std::shared_ptr<LibriTTSNode> libri_tts =
+                          std::make_shared<LibriTTSNode>(dataset_dir, usage, toSamplerObj(sampler), nullptr);
+                        THROW_IF_ERROR(libri_tts->ValidateParams());
+                        return libri_tts;
+                      }));
+                }));
+
 PYBIND_REGISTER(LJSpeechNode, 2, ([](const py::module *m) {
                   (void)py::class_<LJSpeechNode, DatasetNode, std::shared_ptr<LJSpeechNode>>(*m, "LJSpeechNode",
                                                                                              "to create a LJSpeechNode")
@@ -450,6 +490,20 @@ PYBIND_REGISTER(MnistNode, 2, ([](const py::module *m) {
                         THROW_IF_ERROR(mnist->ValidateParams());
                         return mnist;
                       }));
+                }));
+
+PYBIND_REGISTER(Multi30kNode, 2, ([](const py::module *m) {
+                  (void)py::class_<Multi30kNode, DatasetNode, std::shared_ptr<Multi30kNode>>(*m, "Multi30kNode",
+                                                                                             "to create a Multi30kNode")
+                    .def(py::init([](const std::string &dataset_dir, const std::string &usage,
+                                     const std::vector<std::string> &language_pair, int64_t num_samples,
+                                     int32_t shuffle, int32_t num_shards, int32_t shard_id) {
+                      std::shared_ptr<Multi30kNode> multi30k =
+                        std::make_shared<Multi30kNode>(dataset_dir, usage, language_pair, num_samples,
+                                                       toShuffleMode(shuffle), num_shards, shard_id, nullptr);
+                      THROW_IF_ERROR(multi30k->ValidateParams());
+                      return multi30k;
+                    }));
                 }));
 
 PYBIND_REGISTER(PennTreebankNode, 2, ([](const py::module *m) {
@@ -557,6 +611,18 @@ PYBIND_REGISTER(SpeechCommandsNode, 2, ([](const py::module *m) {
                         THROW_IF_ERROR(speech_commands->ValidateParams());
                         return speech_commands;
                       }));
+                }));
+
+PYBIND_REGISTER(SQuADNode, 2, ([](const py::module *m) {
+                  (void)py::class_<SQuADNode, DatasetNode, std::shared_ptr<SQuADNode>>(*m, "SQuADNode",
+                                                                                       "to create a SQuADNode")
+                    .def(py::init([](const std::string &dataset_dir, const std::string &usage, int64_t num_samples,
+                                     int32_t shuffle, int32_t num_shards, int32_t shard_id) {
+                      std::shared_ptr<SQuADNode> squad = std::make_shared<dataset::SQuADNode>(
+                        dataset_dir, usage, num_samples, toShuffleMode(shuffle), num_shards, shard_id, nullptr);
+                      THROW_IF_ERROR(squad->ValidateParams());
+                      return squad;
+                    }));
                 }));
 
 PYBIND_REGISTER(STL10Node, 2, ([](const py::module *m) {

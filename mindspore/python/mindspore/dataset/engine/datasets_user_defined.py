@@ -13,10 +13,13 @@
 # limitations under the License.
 # ==============================================================================
 """
-This dataset module supports various formats of datasets, including ImageNet, TFData,
-MNIST, Cifar10/100, Manifest, MindRecord, and more. This module loads data with
-high performance and parses data precisely. Some of the operations that are
-provided to users to preprocess data include shuffle, batch, repeat, map, and zip.
+This file contains contains basic classes that help users do flexible dataset loading.
+You can define your own dataset loading class, and use GeneratorDataset to help load data.
+You can refer to the
+`tutorial <https://www.mindspore.cn/docs/programming_guide/en/master/dataset_loading.html#loading-user-defined-dataset>`
+to help define your dataset loading.
+After declaring the dataset object, you can further apply dataset operations
+(e.g. filter, skip, concat, map, batch) on it.
 """
 import builtins
 import math
@@ -38,7 +41,7 @@ import mindspore._c_dataengine as cde
 from mindspore.common import Tensor
 from mindspore import log as logger
 
-from .datasets import MappableDataset, TextBaseDataset, Schema, to_list, _watch_dog, _check_shm_usage
+from .datasets import UnionBaseDataset, MappableDataset, Schema, to_list, _watch_dog, _check_shm_usage
 from . import samplers
 from .queue import _SharedQueue
 from .validators import check_generatordataset, check_numpyslicesdataset, check_paddeddataset
@@ -294,6 +297,14 @@ def _subprocess_handle(eof, signum, frame):
     threading.Thread(target=eof.set()).start()
 
 
+def _ignore_sigint(is_multiprocessing):
+    """
+    We need to ignore sigint signal here so subprocesses can exit normally and clear.
+    """
+    if is_multiprocessing:
+        signal.signal(signal.SIGINT, signal.SIG_IGN)
+
+
 def _generator_worker_loop(dataset, idx_queue, result_queue, eof, is_multiprocessing):
     """
     Multithread or multiprocess generator worker process loop.
@@ -301,6 +312,8 @@ def _generator_worker_loop(dataset, idx_queue, result_queue, eof, is_multiproces
     if is_multiprocessing:
         signal.signal(signal.SIGTERM, partial(_subprocess_handle, eof))
     while True:
+        _ignore_sigint(is_multiprocessing=is_multiprocessing)
+
         # Fetch index, block
         try:
             idx = idx_queue.get(timeout=1)
@@ -426,8 +439,13 @@ class _GeneratorWorkerMp(multiprocessing.Process):
             return False
         return True
 
+    def __del__(self):
+        # del all the Queue & SharedQueue when the iter had been deleted from ITERATORS_LIST
+        del self.idx_queue
+        del self.res_queue
 
-class GeneratorDataset(MappableDataset, TextBaseDataset):
+
+class GeneratorDataset(MappableDataset, UnionBaseDataset):
     """
     A source dataset that generates data from Python by invoking Python data source each epoch.
 
@@ -467,11 +485,11 @@ class GeneratorDataset(MappableDataset, TextBaseDataset):
     Raises:
         RuntimeError: If source raises an exception during execution.
         RuntimeError: If len of column_names does not match output len of source.
-        RuntimeError: If num_parallel_workers exceeds the max thread numbers.
-        RuntimeError: If sampler and shuffle are specified at the same time.
-        RuntimeError: If sampler and sharding are specified at the same time.
-        RuntimeError: If num_shards is specified but shard_id is None.
-        RuntimeError: If shard_id is specified but num_shards is None.
+        ValueError: If num_parallel_workers exceeds the max thread numbers.
+        ValueError: If sampler and shuffle are specified at the same time.
+        ValueError: If sampler and sharding are specified at the same time.
+        ValueError: If num_shards is specified but shard_id is None.
+        ValueError: If shard_id is specified but num_shards is None.
         ValueError: If shard_id is invalid (< 0 or >= num_shards).
 
     Note:
@@ -817,11 +835,11 @@ class NumpySlicesDataset(GeneratorDataset):
 
     Raises:
         RuntimeError: If len of column_names does not match output len of data.
-        RuntimeError: If num_parallel_workers exceeds the max thread numbers.
-        RuntimeError: If sampler and shuffle are specified at the same time.
-        RuntimeError: If sampler and sharding are specified at the same time.
-        RuntimeError: If num_shards is specified but shard_id is None.
-        RuntimeError: If shard_id is specified but num_shards is None.
+        ValueError: If num_parallel_workers exceeds the max thread numbers.
+        ValueError: If sampler and shuffle are specified at the same time.
+        ValueError: If sampler and sharding are specified at the same time.
+        ValueError: If num_shards is specified but shard_id is None.
+        ValueError: If shard_id is specified but num_shards is None.
         ValueError: If shard_id is invalid (< 0 or >= num_shards).
 
     Examples:
@@ -873,8 +891,9 @@ class _PaddedDataset:
 
 class PaddedDataset(GeneratorDataset):
     """
-    Creates a dataset with filler data provided by user. Mainly used to add to the original data set
-    and assign it to the corresponding shard.
+    Creates a dataset with filler data provided by user.
+
+    Mainly used to add to the original dataset and assign it to the corresponding shard.
 
     Args:
         padded_samples (list(dict)): Samples provided by user.

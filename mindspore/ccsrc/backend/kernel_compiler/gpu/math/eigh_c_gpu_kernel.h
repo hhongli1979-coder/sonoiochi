@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -51,13 +51,10 @@ struct Complex_traits<Complex<T>> {
 };
 
 template <typename T>
-class EighcGpuKernel : public GpuKernel {
+class EighcGpuKernelMod : public NativeGpuKernelMod {
  public:
-  EighcGpuKernel() : is_null_input_(false) {}
-  ~EighcGpuKernel() = default;
-  const std::vector<size_t> &GetInputSizeList() const override { return input_size_list_; }
-  const std::vector<size_t> &GetOutputSizeList() const override { return output_size_list_; }
-  const std::vector<size_t> &GetWorkspaceSizeList() const override { return workspace_size_list_; }
+  EighcGpuKernelMod() : is_null_input_(false) {}
+  ~EighcGpuKernelMod() = default;
 
   bool Init(const CNodePtr &kernel_node) override {
     kernel_name_ = AnfAlgo::GetCNodeName(kernel_node);
@@ -77,9 +74,14 @@ class EighcGpuKernel : public GpuKernel {
       InitSizeLists();
       return true;
     }
-    if (A_shape.size() != kShape2dDims || A_shape[1] != A_shape[1]) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the shape of input should be square matrix, but got ["
-                        << A_shape[0] << " X " << A_shape[1] << "]";
+    if (A_shape.size() != kShape2dDims) {
+      MS_LOG(EXCEPTION) << "Wrong array shape. For '" << kernel_name_ << "', a should be 2D, but got ["
+                        << A_shape.size() << "] dimensions.";
+    }
+    if (A_shape[kDim0] != A_shape[kDim1]) {
+      MS_LOG(EXCEPTION) << "Wrong array shape, For '" << kernel_name_
+                        << "', a should be a squre matrix like [N X N], but got shape [" << A_shape[kDim0] << " X "
+                        << A_shape[kDim1] << "].";
     }
     m_ = A_shape[0];
     InitSizeLists();
@@ -200,9 +202,6 @@ class EighcGpuKernel : public GpuKernel {
   bool compute_eigen_vectors_{false};
   bool lower_{true};
   std::vector<T *> h_array_{};
-  std::vector<size_t> input_size_list_{};
-  std::vector<size_t> output_size_list_{};
-  std::vector<size_t> workspace_size_list_{};
   using D = typename Complex_traits<T>::value_type;
   bool is_null_input_;
 };
