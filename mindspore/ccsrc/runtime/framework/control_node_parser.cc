@@ -1543,9 +1543,6 @@ FuncGraphPtr GetFuncGraph(const abstract::AbstractBasePtr &abs, const AnfNodePtr
 }
 
 std::vector<FuncGraphPtr> GetFuncGraphs(const AnfNodePtr &anf_node) {
-  if (IsValueNode<FuncGraph>(anf_node)) {
-    return {GetValueNode<FuncGraphPtr>(anf_node)};
-  }
   auto abs = anf_node->abstract();
   MS_EXCEPTION_IF_CHECK_FAIL(abs != nullptr, "Null abstract of node: " + anf_node->DebugString());
   if (!abs->isa<abstract::AbstractFunction>()) {
