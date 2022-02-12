@@ -226,7 +226,8 @@ endif()
 ## make sub objects
 set(SUB_COMP
         transform/graph_ir
-        transform/express_ir
+        transform/mind_ir
+        transform/onnx
         backend/optimizer
         backend/kernel_compiler
         backend/session
