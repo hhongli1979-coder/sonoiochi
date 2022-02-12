@@ -66,7 +66,7 @@ abstract::ShapePtr MatrixTriangularSolveInferShape(const PrimitivePtr &primitive
     }
 
   std::cout << "\n==============================Getting output shape==============================\n"
-            << "rhs shape when output: " << rhs_shape <<  "\n";
+            << "rhs shape when output: " << rhs_shape <<  "\n\n\n\n\n";
 
   return std::make_shared<abstract::Shape>(rhs_shape);
 }
