@@ -4,7 +4,7 @@
 .text
 .align 5
 
-asm_function WinogradTransLeftFp16
+asm_function WinogradTransLeftFp162
 
 sub sp, sp, #16
 stp x19, x20, [sp], #16

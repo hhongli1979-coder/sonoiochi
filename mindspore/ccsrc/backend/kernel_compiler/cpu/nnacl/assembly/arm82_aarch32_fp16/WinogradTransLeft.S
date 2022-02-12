@@ -13,7 +13,7 @@
 //r4: h
 //r5: k
 //r6: length
-asm_function WinogradTransLeftFp16
+asm_function WinogradTransLeftFp161
     push {r0, r3, r4-r11, lr}
     vpush {q4-q7}
     add sp, sp, #108
