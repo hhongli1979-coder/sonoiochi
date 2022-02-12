@@ -272,6 +272,14 @@ void AscendStreamAssign::AssignStreamForNonTaskSink(const std::vector<CNodePtr> 
   }
 }
 
+void AscendStreamAssign::DelayCastOrders(const NotNull<KernelGraphPtr> &graph_ptr) {
+  std::vector<CNodePtr> result;
+  auto node_list = &graph_ptr->execution_order();
+  std::copy(node_list->begin(), node_list->end(), std::back_inserter(result));
+  result = session::AnfRuntimeAlgorithm::DelayExecNode(result, kCastOpName, true);
+  std::copy(result.begin(), result.end(), std::back_inserter(*node_list));
+}
+
 void AscendStreamAssign::AssignStream(const NotNull<KernelGraphPtr> &graph_ptr) {
   MS_LOG(INFO) << "Status record: start assign stream. graph id: " << graph_ptr->graph_id();
   PROF_START(assign_stream);
@@ -292,7 +300,7 @@ void AscendStreamAssign::AssignStream(const NotNull<KernelGraphPtr> &graph_ptr) 
     SetLoopSink();
     ReorderIndependentOrders(graph_ptr);
     TrailingTimeOptimizationByReorder(graph_ptr);
-
+    DelayCastOrders(graph_ptr);
     AssignAllNodesStream(graph_ptr);
     UpdateAtomicAddrCleanStreamId(graph_ptr);
     InsertStreamActive(graph_ptr);
