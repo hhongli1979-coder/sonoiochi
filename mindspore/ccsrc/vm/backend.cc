@@ -230,42 +230,42 @@ TensorPtr CreateOutputTensor(const AnfNodePtr &output_node, size_t output_index)
   return tensor;
 }
 
-void ClearGraphDeviceAddress(const KernelGraphPtr &graph, const DeviceContext *device_context, bool is_gradient_out) {
-  MS_EXCEPTION_IF_NULL(graph);
-  for (const auto &node : graph->execution_order()) {
-    auto output_address_num = AnfAlgo::GetOutputAddressNum(node);
-    for (size_t i = 0; i < output_address_num; ++i) {
-      if (!AnfAlgo::OutputAddrExist(node, i, false)) {
-        continue;
-      }
-      const auto &device_address = AnfAlgo::GetMutableOutputAddr(node, i, false);
-      if (device_address == nullptr) {
-        continue;
-      }
-      MS_EXCEPTION_IF_NULL(device_context);
-      auto new_device_address = device_context->CreateDeviceAddress(
-        nullptr, device_address->GetSize(), device_address->format(), device_address->type_id());
-      MS_EXCEPTION_IF_NULL(new_device_address);
-      new_device_address->set_host_shape(device_address->host_shape());
-      new_device_address->set_original_ref_count(device_address->original_ref_count());
-      new_device_address->ResetRefCount();
-      if (is_gradient_out) {
-        new_device_address->set_from_persistent_mem(true);
-      }
-      AnfAlgo::SetOutputAddr(new_device_address, i, node.get());
-    }
-  }
-}
+//void ClearGraphDeviceAddress(const KernelGraphPtr &graph, const DeviceContext *device_context, bool is_gradient_out) {
+//  MS_EXCEPTION_IF_NULL(graph);
+//  for (const auto &node : graph->execution_order()) {
+//    auto output_address_num = AnfAlgo::GetOutputAddressNum(node);
+//    for (size_t i = 0; i < output_address_num; ++i) {
+//      if (!AnfAlgo::OutputAddrExist(node, i, false)) {
+//        continue;
+//      }
+//      const auto &device_address = AnfAlgo::GetMutableOutputAddr(node, i, false);
+//      if (device_address == nullptr) {
+//        continue;
+//      }
+//      MS_EXCEPTION_IF_NULL(device_context);
+//      auto new_device_address = device_context->CreateDeviceAddress(
+//        nullptr, device_address->GetSize(), device_address->format(), device_address->type_id());
+//      MS_EXCEPTION_IF_NULL(new_device_address);
+//      new_device_address->set_host_shape(device_address->host_shape());
+//      new_device_address->set_original_ref_count(device_address->original_ref_count());
+//      new_device_address->ResetRefCount();
+//      if (is_gradient_out) {
+//        new_device_address->set_from_persistent_mem(true);
+//      }
+//      AnfAlgo::SetOutputAddr(new_device_address, i, node.get());
+//    }
+//  }
+//}
 
-void UpdateInputDeviceAddress(const KernelGraphPtr &graph) {
-  MS_EXCEPTION_IF_NULL(graph);
-  for (const auto &node : graph->input_nodes()) {
-    MS_EXCEPTION_IF_NULL(node);
-    if (node->isa<Parameter>() && (!AnfAlgo::IsParameterWeight(node->cast<ParameterPtr>()))) {
-      AnfAlgo::SetOutputAddr(nullptr, 0, node.get());
-    }
-  }
-}
+//void UpdateInputDeviceAddress(const KernelGraphPtr &graph) {
+//  MS_EXCEPTION_IF_NULL(graph);
+//  for (const auto &node : graph->input_nodes()) {
+//    MS_EXCEPTION_IF_NULL(node);
+//    if (node->isa<Parameter>() && (!AnfAlgo::IsParameterWeight(node->cast<ParameterPtr>()))) {
+//      AnfAlgo::SetOutputAddr(nullptr, 0, node.get());
+//    }
+//  }
+//}
 
 std::vector<tensor::TensorPtr> GetRealValueNodeTensorFromGraph(
   const KernelGraphPtr &graph, const std::vector<tensor::TensorPtr> &tensors_without_value_node) {
@@ -1096,7 +1096,10 @@ void MindRTBackend::SetDebuggerInit() {
 }
 #endif
 
-void MindRTBackend::SyncLazyTasks() const { runtime::OpLazyBuilder::GetInstance().ExecuteRemainingTasks(); }
+void MindRTBackend::SyncLazyTasks() const {
+  runtime::OpLazyBuilder::GetInstance().ExecuteRemainingTasks();
+  runtime::GraphScheduler::GetInstance().Wait();
+}
 
 void MindRTBackend::ClearOpBuilderResource() const { runtime::OpLazyBuilder::GetInstance().Reset(); }
 
@@ -1155,13 +1158,13 @@ std::unique_ptr<GraphCompilerInfo> MindRTBackend::ConstructGraphCompilerInfo(con
   std::vector<std::vector<int64_t> *> tensors_mask;
   std::vector<std::vector<tensor::TensorPtr> *> input_tensors;
   return std::make_unique<GraphCompilerInfo>(graphs, device_contexts, tensors_mask, input_tensors, control_nodes_,
-                                             root_graph->parameters(), parser, outputs_order, outputs_num, name, false,
+                                             root_graph->parameters(), parser, outputs_order, outputs_num, name, false, false,
                                              runtime::GraphExecutionStrategy::kPipeline);
 }
 
 std::unique_ptr<GraphCompilerInfo> MindRTBackend::ConstructGraphCompilerInfo(
   const ActorInfo &actor_info, const std::vector<int64_t> *tensors_mask,
-  const std::vector<tensor::TensorPtr> *input_tensors, bool need_erase) {
+  const std::vector<tensor::TensorPtr> *input_tensors, bool need_erase, bool is_grad_output) {
   std::vector<KernelGraphPtr> graphs;
   std::vector<DeviceContext *> device_contexts;
   runtime::KernelMapPosition outputs_order;
@@ -1189,7 +1192,7 @@ std::unique_ptr<GraphCompilerInfo> MindRTBackend::ConstructGraphCompilerInfo(
   auto parser = std::make_shared<ControlNodeParser>();
   return std::make_unique<GraphCompilerInfo>(graphs, device_contexts, tensors_mask_list, input_tensors_list,
                                              std::vector<AnfNodePtr>(), std::vector<AnfNodePtr>(), parser,
-                                             outputs_order, 0, actor_info, need_erase,
+                                             outputs_order, 0, actor_info, need_erase, is_grad_output,
                                              runtime::GraphExecutionStrategy::kStep);
 }
 
@@ -1234,9 +1237,7 @@ void MindRTBackend::RunSingleOpGraph(const KernelGraphPtr &graph,
   // Run actor DAG.
   const auto &actor_set = runtime::GraphScheduler::GetInstance().Fetch(graph_compiler_info->name_);
   MS_EXCEPTION_IF_NULL(actor_set);
-  runtime::GraphScheduler::GetInstance().Run(actor_set, {}, {tensors_without_value_node},
-                                             new_input_tensors.empty() ? input_tensors : new_input_tensors,
-                                             runtime::GraphExecutionStrategy::kStep);
+  runtime::GraphScheduler::GetInstance().RunAsync(actor_set, {tensors_without_value_node});
 
   // Release the kernel resource.
   const auto &kernels = graph->execution_order();
@@ -1312,9 +1313,9 @@ void MindRTBackend::LazyExecuteTaskCallback() {
       ms_context->set_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER, context->is_pynative_infer());
       RunSingleOpGraph(context->graph(), context->output_nodes(), context->op_run_info(),
                        context->graph_compiler_info(), context->device_context());
-      ClearGraphDeviceAddress(context->graph(), context->device_context(), context->op_run_info().is_gradient_out);
-
-      UpdateInputDeviceAddress(context->graph());
+//      ClearGraphDeviceAddress(context->graph(), context->device_context(), context->op_run_info().is_gradient_out);
+//
+//      UpdateInputDeviceAddress(context->graph());
 
       op_lazy_builder.PopOpRunTask();
     }
@@ -1366,10 +1367,10 @@ void MindRTBackend::RunOpInternal(bool single_op_cache_hit, GraphCompilerInfo *g
     if (!single_op_cache_hit) {
       CompileSingleOpGraph(graph, device_context, graph_compiler_info);
     }
-    RunSingleOpGraph(graph, output_nodes, *op_run_info, graph_compiler_info, device_context);
     UpdateOutput(output_nodes, outputs);
-    ClearGraphDeviceAddress(graph, device_context, op_run_info->is_gradient_out);
-    UpdateInputDeviceAddress(graph);
+    RunSingleOpGraph(graph, output_nodes, *op_run_info, graph_compiler_info, device_context);
+//    ClearGraphDeviceAddress(graph, device_context, op_run_info->is_gradient_out);
+//    UpdateInputDeviceAddress(graph);
     if (op_run_info->is_dynamic_shape) {
       UpdateOutputAbstract(graph, op_run_info);
     }
@@ -1408,6 +1409,11 @@ void MindRTBackend::RunOp(OpRunInfo *op_run_info, VectorRef *outputs) {
   bool single_op_cache_hit = true;
   auto graph_id = graph_compiler_->CompileGraph(*op_run_info, &single_op_cache_hit, device_context);
   std::string actor_info = std::to_string(graph_id) + "_" + op_run_info->op_name;
+
+  if (runtime::GraphScheduler::GetInstance().pre_actor_info() == actor_info) {
+    runtime::GraphScheduler::GetInstance().Wait();
+  }
+
   GraphCompilerInfo *graph_compiler_info_ptr;
   if (single_op_cache_hit) {
     auto iter = actor_to_graph_compiler_info_.find(actor_info);
@@ -1422,7 +1428,7 @@ void MindRTBackend::RunOp(OpRunInfo *op_run_info, VectorRef *outputs) {
     MS_EXCEPTION_IF_NULL(context_ptr);
     bool enable_cache = context_ptr->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_OP_GRAPH_CACHE);
     auto graph_compiler_info =
-      ConstructGraphCompilerInfo(actor_info, &op_run_info->tensor_mask, &op_run_info->input_tensors, !enable_cache);
+      ConstructGraphCompilerInfo(actor_info, &op_run_info->tensor_mask, &op_run_info->input_tensors,  !enable_cache, op_run_info->is_gradient_out);
     graph_compiler_info_ptr = graph_compiler_info.get();
 
     auto ret = actor_to_graph_compiler_info_.try_emplace(actor_info, std::move(graph_compiler_info));
@@ -1432,6 +1438,8 @@ void MindRTBackend::RunOp(OpRunInfo *op_run_info, VectorRef *outputs) {
   }
 
   RunOpInternal(single_op_cache_hit, graph_compiler_info_ptr, op_run_info, outputs);
+
+  runtime::GraphScheduler::GetInstance().set_pre_actor_info(actor_info);
 }
 
 void MindRTBackend::CompileSingleOpGraph(const KernelGraphPtr &graph, const DeviceContext *device_context,
@@ -1457,7 +1465,10 @@ void MindRTBackend::UpdateOutput(const std::vector<session::KernelWithIndex> &ou
     }
     auto output_tensor = CreateOutputTensor(item_with_index.first, item_with_index.second);
     MS_EXCEPTION_IF_NULL(output_tensor);
-    output_tensor->set_lazy_callback([]() { runtime::OpLazyBuilder::GetInstance().ExecuteRemainingTasks(); });
+    output_tensor->set_lazy_callback([]() {
+      runtime::OpLazyBuilder::GetInstance().ExecuteRemainingTasks();
+      runtime::GraphScheduler::GetInstance().Wait();
+    });
     outputs->emplace_back(output_tensor);
   }
 }

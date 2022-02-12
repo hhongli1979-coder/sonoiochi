@@ -74,11 +74,22 @@ class GraphScheduler {
            const std::vector<TensorPtr> &input_tensors_with_value_node = {},
            GraphExecutionStrategy strategy = GraphExecutionStrategy::kPipeline);
 
+  // The processing entry of actors running. The fourth parameter is used only in the step execution strategy.
+  void RunAsync(ActorSet *const actor_set, const std::vector<std::vector<TensorPtr>> &input_tensors);
+
+  void Wait();
+
   // Fetch the actor set by actor info.
   ActorSet *Fetch(const ActorInfo &actor_info) const;
 
+  void set_pre_actor_info(const std::string &pre_actor_info) { pre_actor_info_ = pre_actor_info; }
+
+  const std::string &pre_actor_info() const { return pre_actor_info_; }
+
  private:
-  GraphScheduler() = default;
+  GraphScheduler() {
+    pre_future_.SetOK();
+  }
   ~GraphScheduler() = default;
   DISABLE_COPY_AND_ASSIGN(GraphScheduler);
 
@@ -204,6 +215,12 @@ class GraphScheduler {
   AID memory_manager_aid_;
   const AID *recorder_aid_{nullptr};
   const AID *debug_aid_{nullptr};
+
+  std::vector<Promise<int>> pre_result_;
+  Future<int> pre_future_;
+  std::shared_ptr<OpContext<DeviceTensor>> pre_op_context_;
+
+  std::string pre_actor_info_;
 
   bool init_{false};
 };

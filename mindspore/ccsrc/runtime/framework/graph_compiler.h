@@ -62,7 +62,7 @@ struct GraphCompilerInfo {
                     const std::vector<AnfNodePtr> &control_nodes,
                     const std::vector<AnfNodePtr> &origin_parameters_order, const ControlNodeParserPtr &parser,
                     const KernelMapPosition &origin_outputs_order, const size_t outputs_num, const std::string &name,
-                    bool need_erase, GraphExecutionStrategy strategy)
+                    bool need_erase, bool is_grad_output, GraphExecutionStrategy strategy)
       : graphs_(graphs),
         device_contexts_(device_contexts),
         tensors_mask_(tensors_mask),
@@ -74,6 +74,7 @@ struct GraphCompilerInfo {
         outputs_num_(outputs_num),
         name_(name),
         need_erase_(need_erase),
+        is_grad_output_(is_grad_output),
         strategy_(strategy) {}
   ~GraphCompilerInfo();
   std::vector<KernelGraphPtr> graphs_;
@@ -87,6 +88,7 @@ struct GraphCompilerInfo {
   size_t outputs_num_;
   std::string name_;
   bool need_erase_;
+  bool is_grad_output_;
   GraphExecutionStrategy strategy_;
 };
 

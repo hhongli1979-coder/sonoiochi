@@ -17,6 +17,7 @@
 #ifndef MINDSPORE_CCSRC_RUNTIME_FRAMEWORK_ACTOR_OUTPUT_ACTOR_H_
 #define MINDSPORE_CCSRC_RUNTIME_FRAMEWORK_ACTOR_OUTPUT_ACTOR_H_
 
+#include <utility>
 #include <vector>
 #include <string>
 #include <memory>
@@ -41,12 +42,16 @@ using mindspore::tensor::TensorPtr;
 // The output actor is used to receive the output result of actor which represents the graph output.
 class OutputActor : public AbstractActor {
  public:
-  OutputActor(std::string name, size_t loop_count, size_t outputs_num)
+  OutputActor(std::string name, size_t loop_count, size_t outputs_num, std::vector<KernelGraphPtr> graphs,
+              bool is_grad_output, const DeviceContext *device_context)
       : AbstractActor(name, KernelTransformType::kOutputActor, nullptr),
         loop_count_(loop_count),
         current_count_(0),
         outputs_num_(outputs_num),
-        current_outputs_num_(0) {
+        current_outputs_num_(0),
+        graphs_(std::move(graphs)),
+        is_grad_output_(is_grad_output),
+        device_context_(device_context) {
     outputs_.resize(outputs_num);
     output_nodes_.resize(outputs_num);
     output_device_tensors_.resize(outputs_num);
@@ -89,6 +94,12 @@ class OutputActor : public AbstractActor {
   std::vector<DeviceTensor *> output_device_tensors_;
   size_t outputs_num_;
   size_t current_outputs_num_;
+
+  std::vector<KernelGraphPtr> graphs_;
+
+  bool is_grad_output_;
+
+  const DeviceContext *device_context_;
 
   std::map<KernelWithIndex, DeviceTensorPtr> output_node_to_tensor_device_address_;
 };

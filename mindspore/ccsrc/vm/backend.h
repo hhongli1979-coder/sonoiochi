@@ -156,7 +156,8 @@ class MindRTBackend : public Backend {
   std::unique_ptr<GraphCompilerInfo> ConstructGraphCompilerInfo(const ActorInfo &actor_info,
                                                                 const std::vector<int64_t> *tensors_mask,
                                                                 const std::vector<tensor::TensorPtr> *input_tensors,
-                                                                bool need_erase);
+                                                                bool need_erase,
+                                                                bool is_grad_output);
 
   // In PyNative mode, the size of single op cache list will be increasing, which lead to memory cost increasing,
   // so the latest single op cache should be erased when cache list size exceeds threshold value.

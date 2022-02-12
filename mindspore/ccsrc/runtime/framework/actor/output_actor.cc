@@ -34,6 +34,43 @@ void OutputActor::Init() {
   running_dependent_msg_num_ = SizeToInt(outputs_num_ - device_tensor_store_keys_.size());
 }
 
+void UpdateInputDeviceAddress(const KernelGraphPtr &graph) {
+  MS_EXCEPTION_IF_NULL(graph);
+  for (const auto &node : graph->input_nodes()) {
+    MS_EXCEPTION_IF_NULL(node);
+    if (node->isa<Parameter>() && (!AnfAlgo::IsParameterWeight(node->cast<ParameterPtr>()))) {
+      AnfAlgo::SetOutputAddr(nullptr, 0, node.get());
+    }
+  }
+}
+
+void ClearGraphDeviceAddress(const KernelGraphPtr &graph, const DeviceContext *device_context, bool is_gradient_out) {
+  MS_EXCEPTION_IF_NULL(graph);
+  for (const auto &node : graph->execution_order()) {
+    auto output_address_num = AnfAlgo::GetOutputAddressNum(node);
+    for (size_t i = 0; i < output_address_num; ++i) {
+      if (!AnfAlgo::OutputAddrExist(node, i, false)) {
+        continue;
+      }
+      const auto &device_address = AnfAlgo::GetMutableOutputAddr(node, i, false);
+      if (device_address == nullptr) {
+        continue;
+      }
+      MS_EXCEPTION_IF_NULL(device_context);
+      auto new_device_address = device_context->CreateDeviceAddress(
+        nullptr, device_address->GetSize(), device_address->format(), device_address->type_id());
+      MS_EXCEPTION_IF_NULL(new_device_address);
+      new_device_address->set_host_shape(device_address->host_shape());
+      new_device_address->set_original_ref_count(device_address->original_ref_count());
+      new_device_address->ResetRefCount();
+      if (is_gradient_out) {
+        new_device_address->set_from_persistent_mem(true);
+      }
+      AnfAlgo::SetOutputAddr(new_device_address, i, node.get());
+    }
+  }
+}
+
 void OutputActor::RunOpControl(AID *const, OpContext<DeviceTensor> *const context) {
   MS_EXCEPTION_IF_NULL(context);
 
@@ -63,7 +100,18 @@ void OutputActor::RunOpControl(AID *const, OpContext<DeviceTensor> *const contex
 
     current_outputs_num_ = 0;
     current_count_ = 0;
+
+    for (auto &graph : graphs_) {
+      ClearGraphDeviceAddress(graph, device_context_, is_grad_output_);
+      UpdateInputDeviceAddress(graph);
+    }
+
     SET_OPCONTEXT_SUCCESS_RET((*context));
+  }
+
+  for (auto &graph : graphs_) {
+    ClearGraphDeviceAddress(graph, device_context_, is_grad_output_);
+    UpdateInputDeviceAddress(graph);
   }
 }
 
@@ -93,6 +141,11 @@ void OutputActor::RunOpData(OpData<DeviceTensor> *const input_data, OpContext<De
   // Save the output nodes to clear the device tensor in the running end.
   output_nodes_[output_position] = node_with_index;
   output_device_tensors_[output_position] = input_data->data_;
+
+  for (auto &graph : graphs_) {
+    ClearGraphDeviceAddress(graph, device_context_, is_grad_output_);
+    UpdateInputDeviceAddress(graph);
+  }
 }
 
 TensorPtr OutputActor::CreateOutputTensor(const AnfNodePtr &output_node, size_t output_index, size_t output_position) {
