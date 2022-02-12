@@ -308,7 +308,7 @@ def test_resnet_thor_imagenet_8p_1():
         thor_cost += output['cost']
     thor_acc = thor_acc / device_num
     thor_cost = thor_cost / device_num
-
+    print('---------------------in here mychen-------------')
     for i in range(0, device_num):
         os.system("rm -rf " + str(i))
     print("End training...")
