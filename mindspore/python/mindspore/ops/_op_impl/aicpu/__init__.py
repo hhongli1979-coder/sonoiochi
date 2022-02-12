@@ -110,3 +110,4 @@ from .environ_destroy_all import _environ_destroy_all_aicpu
 from .cross import _cross_aicpu
 from .cummax import _cummax_aicpu
 from .floor_div import _floor_div_aicpu
+from .matrix_triangular_solve import _matrix_triangular_solve_aicpu

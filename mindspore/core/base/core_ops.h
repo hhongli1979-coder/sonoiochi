@@ -196,6 +196,7 @@ MS_CORE_API inline const PrimitivePtr kPrimScalarSin = std::make_shared<Primitiv
 MS_CORE_API inline const PrimitivePtr kPrimScalarCos = std::make_shared<Primitive>("scalar_cos");
 MS_CORE_API inline const PrimitivePtr kPrimScalarTan = std::make_shared<Primitive>("scalar_tan");
 MS_CORE_API inline const PrimitivePtr kPrimTrunc = std::make_shared<Primitive>(kTrunc);
+MS_CORE_API inline const PrimitivePtr kPrimMatrixTriangularSolve = std::make_shared<Primitive>(kMatrixTriangularSolve);
 
 // Comparisons
 MS_CORE_API inline const PrimitivePtr kPrimScalarEq = std::make_shared<Primitive>("scalar_eq");
