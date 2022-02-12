@@ -259,6 +259,7 @@ MS_CORE_API inline const PrimitivePtr kPrimSparseGatherV2 = std::make_shared<Pri
 MS_CORE_API inline const PrimitivePtr kPrimCoalesce = std::make_shared<Primitive>(kCoalesce);
 MS_CORE_API inline const PrimitivePtr kPrimSparseToDense = std::make_shared<Primitive>("SparseToDense");
 MS_CORE_API inline const PrimitivePtr kPrimShape = std::make_shared<Primitive>("Shape");
+MS_CORE_API inline const PrimitivePtr kPrimShapeTuple = std::make_shared<Primitive>("ShapeTuple");
 MS_CORE_API inline const PrimitivePtr kPrimStridedSlice = std::make_shared<Primitive>(kStridedSlice);
 MS_CORE_API inline const PrimitivePtr kPrimStridedSliceGrad = std::make_shared<Primitive>(kStridedSliceGrad);
 MS_CORE_API inline const PrimitivePtr kPrimDynamicShape = std::make_shared<Primitive>(kDynamicShape);
