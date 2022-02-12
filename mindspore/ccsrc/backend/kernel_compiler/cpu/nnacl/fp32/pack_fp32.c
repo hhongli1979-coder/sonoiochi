@@ -348,15 +348,22 @@ void PackNHWCToNHWC8Fp32(const void *src, void *dst, int batch, int plane, int c
 }
 
 void PackNHWCXToNHWCFp32(const void *src, void *dst, int batch, int plane, int channel, int cx_num) {
-  int c_algin = UP_DIV(channel, cx_num);
+  int c_algin = UP_DIV(channel, cx_num) * cx_num;
   int ic_remainder_ = channel % cx_num;
   if (ic_remainder_ != 0) {
-    int nhwc_batch_unit_offset = channel * plane;
     for (int b = 0; b < batch; b++) {
-      int batch_offset = b * c_algin * cx_num * plane;
-      for (int i = 0; i < plane; i++) {
-        memcpy((float *)dst + b * nhwc_batch_unit_offset + i * channel,
-               (float *)src + batch_offset + i * c_algin * cx_num, channel * sizeof(float));
+      const float *src_batch = (const float *)src + b * plane * c_algin;
+      float *dst_batch = (float *)dst + b * plane * channel;
+      if (channel >= C4NUM) {
+        for (int i = 0; i < plane; i++, src_batch += c_algin, dst_batch += channel) {
+          memcpy(dst_batch, src_batch, channel * sizeof(float));
+        }
+      } else {
+        for (int i = 0; i < plane; i++, src_batch += c_algin, dst_batch += channel) {
+          for (int j = 0; j < channel; j++) {
+            dst_batch[j] = src_batch[j];
+          }
+        }
       }
     }
   } else {
@@ -951,7 +958,7 @@ void PackWeightConvDw3x3Fp32(const void *src, void *dst, int channel) {
   for (int i = 0; i < channel; i++) {
     float *src_kernel = (float *)src + i * 9;
     float *dst_kernel = (float *)dst + (i / 4) * 48 + i % 4;
-    for (int y = 0; y < 3; y++) {
+    for (int y = 0; y < C3NUM; y++) {
       float g0 = src_kernel[3 * y];
       float g1 = src_kernel[3 * y + 1];
       float g2 = src_kernel[3 * y + 2];
