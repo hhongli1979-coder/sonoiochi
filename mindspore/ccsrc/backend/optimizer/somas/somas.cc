@@ -1653,6 +1653,8 @@ std::string Somas::Offline() const {
     }
     oss << std::endl;
   }
+  MS_LOG(ERROR) << "Begin somas offline print\n" << oss.str() << "End somas offline print";
+
   return oss.str();
 }
 
