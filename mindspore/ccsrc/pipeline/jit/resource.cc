@@ -244,6 +244,7 @@ BuiltInTypeMap &GetAttrMap() {
        {"values", prim::kPrimCOOTensorGetValues},     // F.coo_tensor_get_values
        {"indices", prim::kPrimCOOTensorGetIndices},   // F.coo_tensor_get_indices
        {"shape", prim::kPrimCOOTensorGetDenseShape},  // F.coo_tensor_get_dense_shape
+       {"dtype", std::string("dtype_")},              // C.dtype_
      }},
     {kObjectTypeCSRTensorType,
      {
@@ -251,6 +252,7 @@ BuiltInTypeMap &GetAttrMap() {
        {"values", prim::kPrimCSRTensorGetValues},     // F.csr_tensor_get_values
        {"indices", prim::kPrimCSRTensorGetIndices},   // F.csr_tensor_get_indices
        {"shape", prim::kPrimCSRTensorGetDenseShape},  // F.csr_tensor_get_shape
+       {"dtype", std::string("dtype_")},              // C.dtype_
      }},
   };
   return attr_map;

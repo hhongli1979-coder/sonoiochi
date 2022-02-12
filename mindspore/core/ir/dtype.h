@@ -438,6 +438,7 @@ MS_CORE_API inline const TypePtr kTensorTypeFP16 = std::make_shared<TensorType>(
 MS_CORE_API inline const TypePtr kTensorTypeFP32 = std::make_shared<TensorType>(std::make_shared<Float>(32));
 MS_CORE_API inline const TypePtr kTensorTypeFP64 = std::make_shared<TensorType>(std::make_shared<Float>(64));
 MS_CORE_API inline const TypePtr kCSRTensorType = std::make_shared<CSRTensorType>();
+MS_CORE_API inline const TypePtr kCOOTensorType = std::make_shared<COOTensorType>();
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_IR_DTYPE_H_

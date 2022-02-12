@@ -29,6 +29,8 @@ namespace opt {
 using CSRTensor = mindspore::tensor::CSRTensor;
 using CSRTensorPtr = mindspore::tensor::CSRTensorPtr;
 
+constexpr auto kCSRValueNodeNum = 2;
+
 // Convert CSRTensor Parameter or ValueNode to Tuple by setting its abstract.
 void AbstractCSRToAbstractTuple(const AnfNodePtr &sparse) {
   MS_EXCEPTION_IF_NULL(sparse);
@@ -78,6 +80,9 @@ bool SplitParameter(const AnfNodePtr &node, std::vector<AnfNodePtr> *new_inputs,
   MS_EXCEPTION_IF_NULL(node);
   auto node_abs = node->abstract();
   MS_EXCEPTION_IF_NULL(node_abs);
+  static HashMap<AnfNodePtr, std::vector<AnfNodePtr>> csr_params_map;
+  auto param = node->cast<ParameterPtr>();
+  MS_EXCEPTION_IF_NULL(param);
   if (node_abs->isa<abstract::AbstractCSRTensor>()) {
     auto param_abs = node_abs->cast<abstract::AbstractCSRTensorPtr>();
     MS_EXCEPTION_IF_NULL(param_abs);
@@ -94,6 +99,20 @@ bool SplitParameter(const AnfNodePtr &node, std::vector<AnfNodePtr> *new_inputs,
     new_inputs->push_back(new_indices);
     // Set CSRTensor Parameter abstract to Tensor by its values.
     node->set_abstract(param_abs->values()->Broaden());
+    new_inputs->push_back(node);
+    // Set csr_params_map
+    if (csr_params_map.find(node) == csr_params_map.end()) {
+      csr_params_map[node].emplace_back(new_indptr);
+      csr_params_map[node].emplace_back(new_indices);
+    }
+    return true;
+    // If the cnode has a csr_tensor_param which has been split, use the map to find its indptr and indices.
+  } else if (node_abs->isa<abstract::AbstractTensor>() && csr_params_map.find(node) != csr_params_map.end()) {
+    if (csr_params_map[node].size() != kCSRValueNodeNum) {
+      MS_LOG(ERROR) << "csr_params_map[" << node->DebugString() << "] has " << csr_params_map[node].size()
+                    << " inputs, but expect two inputs! They are all added in new_inputs.";
+    }
+    new_inputs->insert(new_inputs->end(), csr_params_map[node].begin(), csr_params_map[node].end());
     new_inputs->push_back(node);
     return true;
   }
@@ -176,6 +195,11 @@ const AnfNodePtr SparseProcess::Process(const FuncGraphPtr &func_graph, const An
     return new_node;
     // ComputeSparse node: SparseTensorDenseMatmul, CSRDenseMul, CSRReduceSum
   } else if (sparse_op_set.find(prim_name) != sparse_op_set.end()) {
+    if (cnode->GetAttr("has_been_split") != nullptr) {
+      MS_LOG(INFO) << "Do not process CNode " << cnode << " (" << cnode->DebugString()
+                   << "), because it has been split.";
+      return nullptr;
+    }
     const auto &inputs = cnode->inputs();
     std::vector<AnfNodePtr> new_inputs;
     new_inputs.push_back(inputs[0]);
@@ -191,6 +215,8 @@ const AnfNodePtr SparseProcess::Process(const FuncGraphPtr &func_graph, const An
     }
     auto new_node = cnode->func_graph()->NewCNode(new_inputs);
     new_node->set_abstract(node->abstract());
+    // Set attr "has_been_split" to prevent the node is split more than once.
+    new_node->AddAttr("has_been_split", MakeValue(true));
     AnfAlgo::SetNodeAttr("is_csr", MakeValue(true), new_node);
     return new_node;
   }

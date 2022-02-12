@@ -158,6 +158,7 @@ constexpr auto kCSRDenseMul = "CSRDenseMul";
 constexpr auto kCSRReduceSum = "CSRReduceSum";
 constexpr auto kCSRMV = "CSRMV";
 constexpr auto kCSRMul = "CSRMul";
+constexpr auto kCSRDiv = "CSRDiv";
 
 // Meta Function Graph
 constexpr auto kJ = "J";
@@ -614,6 +615,7 @@ MS_CORE_API inline const PrimitivePtr kPrimCSRDenseMul = std::make_shared<Primit
 MS_CORE_API inline const PrimitivePtr kPrimCSRReduceSum = std::make_shared<Primitive>(kCSRReduceSum);
 MS_CORE_API inline const PrimitivePtr kPrimCSRMV = std::make_shared<Primitive>(kCSRMV);
 MS_CORE_API inline const PrimitivePtr kPrimCSRMul = std::make_shared<Primitive>(kCSRMul);
+MS_CORE_API inline const PrimitivePtr kPrimCSRDiv = std::make_shared<Primitive>(kCSRDiv);
 
 // TensorList
 MS_CORE_API inline const PrimitivePtr kPrimTensorListFromTensor = std::make_shared<Primitive>("TensorListFromTensor");

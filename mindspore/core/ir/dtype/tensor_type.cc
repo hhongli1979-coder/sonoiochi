@@ -147,7 +147,29 @@ bool RowTensorType::operator==(const Type &other) const {
   return *element_type_ == *other_elem_type;
 }
 
+TypePtr SparseTensorType::DeepCopy() const {
+  MS_EXCEPTION_IF_NULL(element_type_);
+  if (IsGeneric()) {
+    return std::make_shared<SparseTensorType>();
+  }
+  return std::make_shared<SparseTensorType>(element_type_->DeepCopy());
+}
+
+bool SparseTensorType::operator==(const Type &other) const {
+  if (!IsSameObjectType(*this, other)) {
+    return false;
+  }
+  auto other_elem_type = static_cast<const SparseTensorType &>(other).element_type_;
+  if (element_type_ == nullptr && other_elem_type == nullptr) {
+    return true;
+  } else if (element_type_ == nullptr || other_elem_type == nullptr) {
+    return false;
+  }
+  return *element_type_ == *other_elem_type;
+}
+
 TypePtr COOTensorType::DeepCopy() const {
+  auto element_type_ = element();
   MS_EXCEPTION_IF_NULL(element_type_);
   if (IsGeneric()) {
     return std::make_shared<COOTensorType>();
@@ -155,32 +177,12 @@ TypePtr COOTensorType::DeepCopy() const {
   return std::make_shared<COOTensorType>(element_type_->DeepCopy());
 }
 
-std::string COOTensorType::ToReprString() const {
-  if (element_type_ == nullptr) {
-    return "COOTensor";
-  }
-  return "COOTensor[" + element_type_->ToReprString() + "]";
-}
-
-std::string COOTensorType::ToString() const {
-  if (element_type_ == nullptr) {
-    return "COOTensor";
-  }
-  return "COOTensor[" + element_type_->ToString() + "]";
-}
-
-std::string COOTensorType::DumpText() const {
-  if (element_type_ == nullptr) {
-    return "COOTensor";
-  }
-  return "COOTensor[" + element_type_->DumpText() + "]";
-}
-
 bool COOTensorType::operator==(const Type &other) const {
   if (!IsSameObjectType(*this, other)) {
     return false;
   }
-  auto other_elem_type = static_cast<const COOTensorType &>(other).element_type_;
+  auto other_elem_type = static_cast<const COOTensorType &>(other).element();
+  auto element_type_ = element();
   if (element_type_ == nullptr && other_elem_type == nullptr) {
     return true;
   } else if (element_type_ == nullptr || other_elem_type == nullptr) {
@@ -190,6 +192,7 @@ bool COOTensorType::operator==(const Type &other) const {
 }
 
 TypePtr CSRTensorType::DeepCopy() const {
+  auto element_type_ = element();
   MS_EXCEPTION_IF_NULL(element_type_);
   if (IsGeneric()) {
     return std::make_shared<CSRTensorType>();
@@ -197,32 +200,12 @@ TypePtr CSRTensorType::DeepCopy() const {
   return std::make_shared<CSRTensorType>(element_type_->DeepCopy());
 }
 
-std::string CSRTensorType::ToReprString() const {
-  if (element_type_ == nullptr) {
-    return "CSRTensor";
-  }
-  return "CSRTensor[" + element_type_->ToReprString() + "]";
-}
-
-std::string CSRTensorType::ToString() const {
-  if (element_type_ == nullptr) {
-    return "CSRTensor";
-  }
-  return "CSRTensor[" + element_type_->ToString() + "]";
-}
-
-std::string CSRTensorType::DumpText() const {
-  if (element_type_ == nullptr) {
-    return "CSRTensor";
-  }
-  return "CSRTensor[" + element_type_->DumpText() + "]";
-}
-
 bool CSRTensorType::operator==(const Type &other) const {
   if (!IsSameObjectType(*this, other)) {
     return false;
   }
-  auto other_elem_type = static_cast<const CSRTensorType &>(other).element_type_;
+  auto other_elem_type = static_cast<const CSRTensorType &>(other).element();
+  auto element_type_ = element();
   if (element_type_ == nullptr && other_elem_type == nullptr) {
     return true;
   } else if (element_type_ == nullptr || other_elem_type == nullptr) {

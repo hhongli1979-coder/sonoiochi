@@ -19,6 +19,7 @@ import numpy as np
 
 from mindspore import Tensor, COOTensor, ms_function, nn, context
 from mindspore.common import dtype as mstype
+from mindspore.ops import functional as F
 
 
 context.set_context(mode=context.GRAPH_MODE)
@@ -71,7 +72,7 @@ def test_coo_tensor_in_while():
     """
     class COOTensorWithControlWhile(nn.Cell):
         def __init__(self, shape):
-            super().__init__()
+            super(COOTensorWithControlWhile, self).__init__()
             self.shape = shape
 
         @ms_function
@@ -91,3 +92,28 @@ def test_coo_tensor_in_while():
     assert np.allclose(out.indices.asnumpy(), indices.asnumpy(), .0, .0)
     assert np.allclose(out.values.asnumpy(), values.asnumpy(), .0, .0)
     assert out.shape == shape
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.env_onecard
+def test_dtype_coo_tensor():
+    """
+    Feature: Test F.dtype with COOTensor.
+    Description: Test: F.dtype(x), x.dtype.
+    Expectation: Success.
+    """
+    indices = Tensor([[0, 1], [1, 2]])
+    values = Tensor([1, 2], dtype=mstype.float32)
+    shape = (3, 4)
+
+    def pynative_test():
+        x = COOTensor(indices, values, shape)
+        return F.dtype(x), x.dtype
+    graph_test = ms_function(pynative_test)
+
+    out1, out2 = pynative_test()
+    out3, out4 = graph_test()
+    assert out1 in [mstype.float32]
+    assert out2 in [mstype.float32]
+    assert out3 in [mstype.float32]
+    assert out4 in [mstype.float32]

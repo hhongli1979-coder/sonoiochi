@@ -151,3 +151,50 @@ class CSRMul(PrimitiveWithInfer):
         """Initialize CSRMul"""
         self.init_prim_io_names(inputs=['indptr', 'indices', 'values', 'dense_shape', 'dense_tensor'],
                                 outputs=['output'])
+
+class CSRDiv(PrimitiveWithInfer):
+    """
+    Elemwise division on a CSRTensor and a dense tensor.
+
+    Note:
+        The op outputs a 1-D dense tensor whose shape and values are the same as input `CSRTensor.values`.
+        If expect a CSRTensor output, please use `/` directly, e.g. `x / y`, can be CSRTensor.
+
+    Inputs:
+        - **sparse_tensor** (CSRTensor) - A CSRTensor.
+        - **dense_tensor** (Tensor) - A Tensor.
+
+    Outputs:
+        Tensor, the dtype and shape is the same as `sparse_tensor.values`.
+
+    Supported Platforms:
+        ``GPU``
+
+    Examples:
+        >>> import mindspore
+        >>> import mindspore.nn as nn
+        >>> from mindspore import Tensor, CSRTensor, ops
+        >>> from mindspore import dtype as mstype
+        >>> class Net(nn.Cell):
+        ...     def __init__(self):
+        ...         super(Net, self).__init__()
+        ...         self.op = ops.CSRDiv()
+        ...
+        ...     def construct(self, indptr, indices, values, dense_shape, dense):
+        ...         csr_tensor = CSRTensor(indptr, indices, values, dense_shape)
+        ...         return self.op(csr_tensor, dense)
+        >>> indptr = Tensor([0, 1, 2])
+        >>> indices = Tensor([0, 1])
+        >>> values = Tensor([2, 1], dtype=mstype.float32)
+        >>> dense_shape = (2, 4)
+        >>> dense = Tensor([[1., 1, 1, 1], [1, 1, 1, 1]], dtype=mstype.float32)
+        >>> out = Net()(indptr, indices, values, dense_shape, dense)
+        >>> print(out)
+        [2. 1.]
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize CSRDiv"""
+        self.init_prim_io_names(inputs=['indptr', 'indices', 'values', 'dense_shape', 'dense_tensor'],
+                                outputs=['output'])

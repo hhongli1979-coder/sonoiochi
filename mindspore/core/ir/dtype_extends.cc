@@ -64,6 +64,7 @@ std::string GetExcptionTypeString(TypeId id) {
                                                                       {kMetaTypeObject, "MetaTypeObject"},
                                                                       {kObjectTypeNumber, "Number"},
                                                                       {kObjectTypeRowTensorType, "RowTensor"},
+                                                                      {kObjectTypeSparseTensorType, "SparseTensor"},
                                                                       {kObjectTypeCOOTensorType, "COOTensor"},
                                                                       {kObjectTypeUndeterminedType, "Undetermined"},
                                                                       {kObjectTypeClass, "Class"},
