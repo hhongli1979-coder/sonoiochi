@@ -145,6 +145,9 @@ void AscendGraphOptimization::OptimizeExecutionOrder(const KernelGraphPtr &graph
 void AscendGraphOptimization::PostOptimization(const KernelGraphPtr &graph) {
   MS_LOG(INFO) << "Status record: start post optimization. graph id: " << graph->graph_id();
   graph->SetOptimizerFlag();
+  // Set the distinction label of single graph
+  graph->set_stream_distinction_label(graph->graph_id());
+  graph->UpdateExecuteKernelStreamLabel();
   MS_LOG(INFO) << "Status record: end post optimization. graph id: " << graph->graph_id();
 }
 
