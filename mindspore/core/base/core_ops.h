@@ -85,6 +85,7 @@ constexpr auto kGer = "Ger";
 
 // Math
 constexpr auto kCross = "Cross";
+constexpr auto kMatrixTriangularSolve = "MatrixTriangularSolve";
 
 // Arrays
 constexpr auto kDynamicShape = "DynamicShape";
