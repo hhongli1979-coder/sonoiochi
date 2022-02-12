@@ -14,10 +14,13 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_GPU_CUDA_IMPL_ARGMAX_IMPL_CUH_
-#define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_GPU_CUDA_IMPL_ARGMAX_IMPL_CUH_
-template <typename T, typename S>
-void CalArgmax(const T *input, const S bound, const size_t outer_size, const size_t inner_size, S *output,
-               cudaStream_t cuda_stream);
+#ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_GPU_CUDA_IMPL_CUDA_OPS_ARGMAX_IMPL_CUH_
+#define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_GPU_CUDA_IMPL_CUDA_OPS_ARGMAX_IMPL_CUH_
+#include "include/cuda_fp16.h"
+#include "backend/kernel_compiler/gpu/cuda_impl/cuda_ops/cuda_common.h"
 
-#endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_GPU_CUDA_IMPL_ARGMAX_IMPL_CUH_
+template <typename T, typename S>
+CUDA_LIB_EXPORT void CalArgmax(const T *input, const S bound, const size_t outer_size, const size_t inner_size,
+                               S *output, cudaStream_t cuda_stream);
+
+#endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_GPU_CUDA_IMPL_CUDA_OPS_ARGMAX_IMPL_CUH_

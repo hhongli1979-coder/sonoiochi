@@ -15,7 +15,7 @@
  */
 
 #include "argmax_impl.cuh"
-#include "runtime/device/gpu/cuda_common.h"
+#include "backend/kernel_compiler/gpu/cuda_impl/cuda_ops/cuda_common.h"
 #include "include/cuda_fp16.h"
 template <typename T, typename S>
 __global__ void Argmax(const T *input, const S bound, const size_t outer_size,
@@ -46,7 +46,10 @@ void CalArgmax(const T *input, const S bound, const size_t outer_size, const siz
   return;
 }
 
-template void CalArgmax<float, int>(const float *input, const int bound, const size_t outer_size,
+template
+CUDA_LIB_EXPORT void CalArgmax<float, int>(const float *input, const int bound, const size_t outer_size,
                                     const size_t inner_size, int *output, cudaStream_t cuda_stream);
-template void CalArgmax<half, int>(const half *input, const int bound, const size_t outer_size,
+template
+CUDA_LIB_EXPORT void CalArgmax<half, int>(const half *input, const int bound, const size_t outer_size,
                                    const size_t inner_size, int *output, cudaStream_t cuda_stream);
+
