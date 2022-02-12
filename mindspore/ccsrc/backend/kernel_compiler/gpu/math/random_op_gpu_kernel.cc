@@ -20,6 +20,8 @@ namespace mindspore {
 namespace kernel {
 MS_REG_GPU_KERNEL_ONE(StandardNormal, KernelAttr().AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeFloat32),
                       RandomOpGpuKernelMod, float)
+MS_REG_GPU_KERNEL_ONE(StandardNormal, KernelAttr().AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeFloat32),
+                      RandomOpGpuKernelMod, float)
 MS_REG_GPU_KERNEL_ONE(UniformInt,
                       KernelAttr()
                         .AddInputAttr(kNumberTypeInt32)
