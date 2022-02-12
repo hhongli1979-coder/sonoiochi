@@ -802,15 +802,12 @@ bool AscendDeviceContext::LaunchKernel(const CNodePtr &kernel, const vector<Addr
   } else {
     MS_LOG(DEBUG) << "Launch kernel " << kernel->fullname_with_scope();
     if (is_dynamic_shape) {
-      kernel::AscendKernelMod *ascend_kernel = dynamic_cast<kernel::AscendKernelMod *>(kernel_mod);
-      MS_EXCEPTION_IF_NULL(ascend_kernel);
-      ascend_kernel->InitDynamicKernel(kernel, GetKernelStream(kernel));
-      auto dynamic_kernel = ascend_kernel->DynamicKernel();
-      MS_EXCEPTION_IF_NULL(dynamic_kernel);
-      dynamic_kernel->InferShape();
-      dynamic_kernel->UpdateArgs();
-      dynamic_kernel->Execute();
-      dynamic_kernel->PostExecute();
+      kernel::AscendKernelMod *ascend_kernel_mod = dynamic_cast<kernel::AscendKernelMod *>(kernel_mod);
+      MS_EXCEPTION_IF_NULL(ascend_kernel_mod);
+      ascend_kernel_mod->InferOp();
+      ascend_kernel_mod->InitOp();
+      ascend_kernel_mod->Launch(real_inputs, workspace, outputs, GetKernelStream(kernel));
+      ascend_kernel_mod->UpdateOp();
     } else {
       ret = kernel_mod->Launch(real_inputs, workspace, outputs, GetKernelStream(kernel));
       if (!ret) {
