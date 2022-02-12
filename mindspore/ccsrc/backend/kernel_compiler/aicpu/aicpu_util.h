@@ -71,6 +71,7 @@ constexpr auto kSearchSorted = "SearchSorted";
 constexpr auto kResizeBilinear = "ResizeBilinear";
 constexpr auto kResizeBilinearGrad = "ResizeBilinearGrad";
 constexpr auto kScatterElements = "ScatterElements";
+constexpr auto kNonZero = "NonZero";
 constexpr auto kEnvironCreate = "EnvironCreate";
 constexpr auto kEnvironSet = "EnvironSet";
 constexpr auto kEnvironGet = "EnvironGet";
@@ -83,6 +84,9 @@ const std::set<std::string> kCpuKernelBaseOps{kGetNext,    kInitData,   kRandomC
                                               kEnvironSet, kEnvironGet, kEnvironDestroyAll};
 const std::set<std::string> kDynamicInputOps{
   kPrint, kPack, kMeshgrid, kStackInitOpName, kStackDestroyOpName, kStackPushOpName, kStackPopOpName, kDynamicStitch};
+const std::map<std::string, std::string> kOpNameToAicpuOpNameMap{
+  {kNonZero, "Where"}};
+
 struct AicpuParamHead {
   uint32_t length;         // Total length: include cunstom message
   uint32_t ioAddrNum;      // Input and output address number

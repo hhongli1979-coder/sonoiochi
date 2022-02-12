@@ -7023,6 +7023,44 @@ class UpperBound(Primitive):
         self.init_prim_io_names(inputs=['sorted_x', 'values'], outputs=['y'])
 
 
+class NonZero(Primitive):
+    """
+    Return a tensor of the positions of all non-zero values.
+
+    Inputs:
+        - **x** (Tensor) - The shape of tensor is :math:`(x_1, x_2, ..., x_R)`. The data type is Number or Bool.
+
+    Outputs:
+        - **y** (Tensor), The shape of tensor is 2-D. The data type is int64.
+
+    Raises:
+       TypeError: If `x` is not Tensor.
+       ValueError: If 'x' dim equal to 0.
+
+    Supported Platforms:
+       ``Ascend`` ``CPU``
+
+    Examples:
+        >>> x = Tensor(np.array([[[1.5,  0.0]
+                                  [-0.5, 0.0]]
+                                 [[0.0,  0.25]
+                                  [0.0,  0.75]]
+                                 [[0.0,  0.0]
+                                  [0.0,  0.01]]]))
+        >>> y = ops.NonZero(x)
+        >>>print(y)
+        tensor([[0, 0, 0],
+                [0, 1, 0],
+                [1, 0, 1],
+                [1, 1, 1],
+                [2, 1, 1]])
+    """
+    @prim_attr_register
+    def __init__(self):
+        self.add_prim_attr("cust_aicpu", "Where")
+        self.init_prim_io_names(inputs=['x'], outputs=['y'])
+
+
 class Cummax(Primitive):
     """
    Computes the cumulative max and indice of input tensor along dim.Returns a tuple (values,indices) where 'values'
