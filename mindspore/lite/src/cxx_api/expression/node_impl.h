@@ -16,6 +16,7 @@
 
 #include <algorithm>
 #include <set>
+#include <memory>
 #include "include/api/net.h"
 #include "include/api/cfg.h"
 #include "include/api/data_type.h"
@@ -53,15 +54,15 @@ class Node_Impl {
     auto in = Expr::convert(inputs);
     auto out = (*node_)(in);
     return Expr::convert(out);
-  }
-  Node *Adam(NodeSet &&learn, const AdamConfig &cfg);
+  }  
+  Node *Adam(std::shared_ptr<NodeSet> learn, const AdamConfig &cfg);
   Node *Add();
   Node *BatchNorm2D(int outp, float momentum = 0.1, float epsilon = 1e-5f);
   Node *Conv2D(const ConvConfig &cfg);
-  Node *Dense(int in, int out, bool has_bias = false);
+  Node *Dense(const DenseConfig &cfg);
   Node *Div();
   Node *DropOut(float keep_ratio = 0.5);
-  Node *Input(const std::vector<int> dims, TypeId data_type = kNumberTypeFloat32, int fmt = NHWC);
+  Node *Input(std::vector<int> dims, TypeId data_type = kNumberTypeFloat32, int fmt = NHWC);
   Node *Mul();
   Node *Neg();
   Node *ReduceMean(bool keep_dims, const std::vector<int> &dims);
@@ -70,10 +71,9 @@ class Node_Impl {
   Node *ReLU6();
   Node *Reshape(const std::vector<int> &shape);
   Node *Sigmoid();
-  Node *Softmax();
+  Node *Softmax(int axis = -1);
   Node *SoftmaxCrossEntropy();
   Node *Sub();
-  Node *Tile(const std::vector<int> &multiples);
   lite::Node *node() {return node_;}
  private:
   friend Node;

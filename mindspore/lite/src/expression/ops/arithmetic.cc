@@ -23,8 +23,33 @@
 #include "src/expression/ops.h"
 #include "nnacl/arithmetic.h"
 #include "src/expression/import.h"
+#include "src/cxx_api/expression/node_impl.h"
+
 
 namespace mindspore {
+Node *Node_Impl::Add() {
+  auto pnode = new (std::nothrow) Node();
+  if (pnode == nullptr) {
+    MS_LOG(ERROR) << "Cannot allocate node";
+    return nullptr;
+  }
+  pnode->impl_.reset(this);
+  pnode_ = pnode;
+  auto node = lite::NN::Add();
+  if (node == nullptr) {
+    MS_LOG(ERROR) << "Cannot allocate operation";
+    return nullptr;
+  }
+  node_ = node;
+  return pnode;
+}
+
+namespace NN {
+  Node *Add() { 
+  Node_Impl impl;
+  return impl.Add();
+}
+}
 
 namespace lite {
 

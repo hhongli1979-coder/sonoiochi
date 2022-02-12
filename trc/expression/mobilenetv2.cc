@@ -38,11 +38,7 @@ ConvBNReLU::ConvBNReLU(int in_planes, int out_planes, int kernel_size, int strid
   cfg.out_channel_ = out_planes;
   cfg.stride_ = {stride, stride};
   cfg.kernel_size_={kernel_size,kernel_size};
-#ifdef _API
   cfg.pad_mode_ = "pad";
-#else  
-  cfg.pad_mode_ = Pad_pad;
-#endif
   if (groups == 1) {
     conv = NN::Conv2D(cfg);
   } else {
@@ -128,7 +124,11 @@ MobileNetV2Head::MobileNetV2Head(int input_channel, int num_classes, bool has_dr
     head->Add(NN::DropOut());
   }
   head_ = head;
-  dense_ = NN::Dense(input_channel, num_classes, true);
+  mindspore::DenseConfig cfg;
+  cfg.in_channels_ = input_channel;
+  cfg.out_channels_ = num_classes;
+  cfg.has_bias_ = true;
+  dense_ = NN::Dense(cfg);
   need_activation_ = true;
   if (activation == "Sigmoid") {
     activation_ = NN::Sigmoid();

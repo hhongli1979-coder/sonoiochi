@@ -19,8 +19,35 @@
 #include "nnacl/fp32_grad/dropout_parameter.h"
 #include "inner/model_generated.h"
 #include "src/expression/import.h"
+#include "src/expression/ops.h"
+#include "include/api/net.h"
+#include "src/cxx_api/expression/node_impl.h"
 
 namespace mindspore {
+
+Node *Node_Impl::DropOut(float ratio) {
+  auto pnode = new (std::nothrow) Node();
+  if (pnode == nullptr) {
+    MS_LOG(ERROR) << "Cannot allocate node";
+    return nullptr;
+  }
+  pnode->impl_.reset(this);
+  pnode_ = pnode;
+  auto node = lite::NN::DropOut(ratio);
+  if (node == nullptr) {
+    MS_LOG(ERROR) << "Cannot allocate operation";
+    return nullptr;
+  }
+  node_ = node;
+  return pnode;
+}
+
+namespace NN {
+Node *DropOut(float ratio) {
+  Node_Impl impl;
+  return impl.DropOut(ratio);
+}
+}
 namespace lite {
 
 DropOutM::DropOutM(float ratio) {

@@ -54,7 +54,7 @@ class Net {
    std::vector<Expr *> operator()(const std::vector<Expr *> &inputs);
    void Register(Net *net, std::string &&name);
    void Register(Node *node, std::string &&name);
-   NodeSet trainable_params();
+   std::shared_ptr<NodeSet> trainable_params();
    int MakeMs(std::string file_name);
    Net *TrainNet(Node *optimizer, Node *loss_fn, std::vector<Expr *> inputs);
    void Add(Node *node);
@@ -64,20 +64,20 @@ class Net {
 };
 
 namespace NN {
-Node *Conv2D(const ConvConfig &cfg);
-Node *Relu();
-Node *Dense(int in, int out, bool has_bias = false);
-Node *Input(const std::vector<int> dims, DataType data_type = DataType::kNumberTypeFloat32, int fmt = NHWC);
+Net  *Sequential();
+Node *Adam(std::shared_ptr<NodeSet> learn, const AdamConfig &cfg);
 Node *Add();
-Node *SoftmaxCrossEntropy();
-Net *Sequential();
-Node *Adam(NodeSet &learn, const AdamConfig &cfg);
-Node *Softmax();
 Node *BatchNorm2D(int outp, float momentum = 0.1, float epsilon = 1e-5f);
-Node *Sigmoid();
-Node *DropOut(float keep_ratio=0.5);
-Node *ReLU6();
+Node *Conv2D(const ConvConfig &cfg);
+Node *Dense(const DenseConfig &cfg);
+Node *DropOut(float keep_ratio = 0.5);
+Node *Input(std::vector<int> dims, DataType data_type = DataType::kNumberTypeFloat32, int fmt = NHWC);
 Node *ReduceMean(bool keep_dims, const std::vector<int> &dims);
+Node *Relu();
+Node *ReLU6();
+Node *Sigmoid();
+Node *Softmax(int axis = -1);
+Node *SoftmaxCrossEntropy();
 
 };  // namespace NN
 

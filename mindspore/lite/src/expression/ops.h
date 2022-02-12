@@ -40,7 +40,7 @@ namespace NN {
 Node *Input(const std::vector<int> dims, TypeId data_type, int fmt);
 Node *Conv2D(const ConvConfig &cfg);
 Node *Relu();
-Node *Dense(int in, int out, bool has_bias = false);
+Node *Dense(const DenseConfig &cfg);
 Node *Input(const std::vector<int> dims, TypeId data_type = kNumberTypeFloat32, int fmt = NHWC);
 Node *Add();
 Node *Sub();
@@ -52,7 +52,7 @@ Net *Sequential();
 Node *Adam(std::set<Node *> &&learn, const AdamConfig &cfg);
 
 
-Node *Softmax();
+Node *Softmax(int axis = -1);
 Node *BatchNorm2D(int outp, float momentum = 0.1, float epsilon = 1e-5f);
 Node *Sigmoid();
 Node *DropOut(float ration=0.5);

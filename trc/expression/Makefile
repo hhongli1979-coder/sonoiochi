@@ -57,7 +57,7 @@ api: api.o mobilenetv2.o
 
 
 clean:
-	rm *.o $(APP) test
+	rm *.o $(APP) test lenet api
 
 %.o:%.cc
 	$(CXX) $(CFLAGS) -c $< -o $@
