@@ -13,15 +13,15 @@ int main(int argc, char **argv) {
  //   net->MakeMs("mobile_export.ms");
  // delete net
  #if 1   
-    auto inputM = NN::Input({8, 224, 224, 3});
-    auto labelM = NN::Input({80});
+    auto inputM = NN::Input({32, 224, 224, 3});
+    auto labelM = NN::Input({32, 10});
     auto label = labelM->create("label");
     auto input = inputM->create("input");
     auto loss_fn = NN::SoftmaxCrossEntropy();
-    AdamConfig cfg;
-    cfg.beta1_ = 0.5;
-    cfg.beta2_ = 0.7;
-    cfg.eps_=1e-2;
+    mindspore::AdamConfig cfg;
+    cfg.beta1_ = 0.9;
+    cfg.beta2_ = 0.999;
+    cfg.eps_= 1e-8;
     cfg.learning_rate_ = 1e-2;
     auto optimizer = NN::Adam(net->trainable_params(), cfg);
     auto train = net->TrainNet(optimizer,loss_fn,{input,label});

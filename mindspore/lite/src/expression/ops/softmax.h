@@ -34,7 +34,6 @@ class SoftmaxM : public Node {
   std::vector<int> getTransposeAxis(const std::vector<int> &shape, int axis);
 };
 
-
 }  // namespace lite
 }  // namespace mindspore
 

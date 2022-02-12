@@ -35,11 +35,6 @@ class ReduceM: public Node {
   std::vector<EXPR *> Grad(EXPR *expr) override;
 };
 
-namespace NN {
-  Node *ReduceSum(bool keep_dims, const std::vector<int> &axis);
-  Node *ReduceMean(bool keep_dims, const std::vector<int> &axis);
-}
-
 
 }  // namespace lite
 }  // namespace mindspore

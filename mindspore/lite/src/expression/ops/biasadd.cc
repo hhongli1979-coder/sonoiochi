@@ -15,6 +15,7 @@
  */
 
 #include "src/expression/ops/biasadd.h"
+#include "src/expression/ops/transpose.h"
 #include "nnacl/arithmetic.h"
 #include "src/expression/import.h"
 
@@ -41,14 +42,19 @@ std::vector<EXPR *> BiasAddM::construct(const std::vector<EXPR *> &inputs) {
 void BiasAddM::SetLearn() { AddLearn(input(1)->node()); }
 
 std::vector<EXPR *> BiasAddM::Grad(EXPR *yt) {
+  auto in = yt;
+  if (yt->format() != NHWC) {
+    in = TransposeM::TransposeCHW2HWC(yt);
+    PushOp(in->node());
+  }
   auto grad_node = new (std::nothrow) BiasAddGradM(*this);
   if (grad_node == nullptr) {
     MS_LOG(ERROR) << "Cannon allocate Bias Grad";
     return {};
   }
   PushOp(grad_node);
-  auto bias_grad = (*grad_node)({yt});
-  return {yt,bias_grad.front()};
+  auto bias_grad = (*grad_node)({in});
+  return {in, bias_grad.front()};
 }
 int BiasAddM::UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) {
   auto prim = new (std::nothrow) schema::BiasAddT;

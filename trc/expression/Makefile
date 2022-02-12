@@ -67,3 +67,5 @@ clean:
 
 run_lenet:
 	LD_LIBRARY_PATH=$(MINDDATA):$(RUNTIME):$(JPEG) ./lenet
+run_test:
+	LD_LIBRARY_PATH=$(MINDDATA):$(RUNTIME):$(JPEG) ./test ../system_test/models_train/mobilenetv2_fwd.mindir.ms	

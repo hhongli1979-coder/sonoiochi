@@ -37,8 +37,13 @@ ConvBNReLU::ConvBNReLU(int in_planes, int out_planes, int kernel_size, int strid
   cfg.in_channel_ = in_planes;
   cfg.out_channel_ = out_planes;
   cfg.stride_ = {stride, stride};
-  cfg.kernel_size_={kernel_size,kernel_size};
+  cfg.kernel_size_={kernel_size, kernel_size};
   cfg.pad_mode_ = "pad";
+// #ifdef _API
+//   cfg.pad_mode_ = "pad";
+// #else
+//   cfg.pad_mode_ = Pad_pad;
+// #endif
   if (groups == 1) {
     conv = NN::Conv2D(cfg);
   } else {
@@ -157,7 +162,7 @@ std::vector<EXPR *> MobileNetV2Combine::construct(const std::vector<EXPR *> &inp
 
 Net *MobileNetV2() {
   auto backbone = new MobileNetV2Backbone();
-  auto head = new MobileNetV2Head(backbone->out_channels_, 10);
+  auto head = new MobileNetV2Head(backbone->out_channels_, 10, false, "None");
   auto mnv2 = new MobileNetV2Combine(backbone, head);
   return mnv2;
 }
