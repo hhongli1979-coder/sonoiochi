@@ -28,6 +28,7 @@
 #include "utils/ms_context.h"
 #include "ir/tensor.h"
 #include "backend/optimizer/common/helper.h"
+#include "backend/optimizer/ascend/ascend_comm_op_reuse.h"
 #include "base/base_ref_utils.h"
 #include "debug/dump_proto.h"
 #ifdef ENABLE_DEBUGGER
@@ -461,6 +462,18 @@ GraphId GraphCompiler::CompileGraphImpl(const KernelGraphPtr &graph, const Devic
   auto is_loop_count_sink = device_context->IsLoopCountSink(graph);
   graph->set_is_executing_sink(is_executing_sink);
   graph->set_is_loop_count_sink(is_loop_count_sink);
+
+  // Add comm op reuse for Ascend backend
+  if (device_context->device_context_key().device_name_ == "Ascend") {
+    opt::ascend::AscendCommOpReuse comm_io_reuse(graph, [this]() { return this->session_->NewKernelGraph(); });
+    comm_io_reuse.Run();
+  }
+#ifdef ENABLE_DUMP_IR
+  if (save_graphs) {
+    std::string file_name = "hwopt_comm_reuse_after_graph_" + std::to_string(graph->graph_id()) + ".ir";
+    DumpIR(file_name, graph);
+  }
+#endif
 
   // Execute optimization pass.
   device_context->OptimizeGraph(graph);

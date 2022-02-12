@@ -22,6 +22,7 @@
 #include "runtime/hccl_adapter/hccl_adapter.h"
 #include "backend/optimizer/common/helper.h"
 #include "utils/trace_base.h"
+#include "frontend/parallel/ops_info/ops_utils.h"
 
 namespace mindspore {
 namespace opt {
@@ -350,6 +351,11 @@ CNodePtr CreateAllToAllvNode(const FuncGraphPtr &graph, const CNodePtr &neighbor
   AnfAlgo::SetNodeAttr(kAttrRecvType, TypeIdToType(base_dtype), all_to_all_v);
   AnfAlgo::SetNodeAttr(kAttrGroup, MakeValue<std::string>(group), all_to_all_v);
 
+  if (neighbor_exchange_v2_or_grad->HasAttr(parallel::COMM_REUSE) &&
+      GetValue<bool>(neighbor_exchange_v2_or_grad->GetAttr(parallel::COMM_REUSE))) {
+    all_to_all_v->AddAttr(parallel::COMM_REUSE, MakeValue(true));
+  }
+
   // add depend for input & alltoallv in send_empty condition
   AnfAlgo::SetNodeAttr(kAttrNeedDropInput, MakeValue<bool>(need_drop_input), all_to_all_v);
   if (all_to_all_input_num == 0) {
@@ -361,6 +367,7 @@ CNodePtr CreateAllToAllvNode(const FuncGraphPtr &graph, const CNodePtr &neighbor
     depend->set_abstract(all_to_all_v->abstract());
     return depend;
   }
+
   MS_LOG(INFO) << "Create AllToAllv success, send rank size " << send_rank_ids.size() << ", recv rank size "
                << recv_rank_ids.size();
   return all_to_all_v;
