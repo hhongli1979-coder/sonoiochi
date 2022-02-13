@@ -737,6 +737,27 @@ def test_series_ops():
     TESTUTIL.compare(test_series_index, create_input_series)
     TESTUTIL.compare(result, test_series_filter_with_series)
 
+def test_series_to_frame():
+    def create_input_series_without_name(module):
+        s = module.Series(["a", "b", "c", "d"])
+        return s
+
+    def create_input_series_with_name(module):
+        s = module.Series(["a", "b", "c", "d"], name="value")
+        return s
+
+    def test_to_frame_change_name(s):
+        df = s.to_frame(name="note")
+        return df
+
+    def test_to_frame_default_name(s):
+        df = s.to_frame()
+        return df
+
+    TESTUTIL.compare(test_to_frame_change_name, create_input_series_without_name)
+    TESTUTIL.compare(test_to_frame_change_name, create_input_series_with_name)
+    TESTUTIL.compare(test_to_frame_default_name, create_input_series_without_name)
+    TESTUTIL.compare(test_to_frame_default_name, create_input_series_with_name)
 
 def test_selection_projection():
     def create_input_dataframe(module):

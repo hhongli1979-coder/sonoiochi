@@ -179,6 +179,14 @@ def create_backend_frame(data, index, columns, container_type=pandas.DataFrame):
     else:
         if isinstance(data, np.ndarray):
             return from_numpy(data, index=index, columns=columns)
+        if isinstance(data, mpd.Series):
+            if data.name is not None:
+                if lib.is_list_like(data.name):
+                    raise TypeError(f"unhashable type: 'list'")
+                else:
+                    columns = [data.name]
+            pandas_df = pandas.DataFrame(data, index=index, columns=columns)
+            return from_pandas(pandas_df)
         else:
             pandas_df = pandas.DataFrame(data, index=index, columns=columns)
             return from_pandas(pandas_df)
