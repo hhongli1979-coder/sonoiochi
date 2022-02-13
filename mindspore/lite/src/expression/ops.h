@@ -61,7 +61,9 @@ Node *Reshape(const std::vector<int> &shape);
 Node *ReduceMean(bool keep_dims, const std::vector<int> &dims);
 Node *ReduceSum(bool keep_dims, const std::vector<int> &dims);
 Node *Tile(const std::vector<int> &multiples);
-}
+Node *MaxPool2D(const PoolingConfig &cfg);
+Node *AvgPool2D(const PoolingConfig &cfg);
+}  // namespace NN
 
 }  // namespace lite
 }  // namespace mindspore

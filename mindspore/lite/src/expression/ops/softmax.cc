@@ -22,6 +22,7 @@
 #include "src/expression/ops/reduce.h"
 #include "src/expression/ops/arithmetic.h"
 #include "src/expression/ops/transpose.h"
+#include "src/expression/ops.h"
 
 namespace mindspore {
 namespace lite {

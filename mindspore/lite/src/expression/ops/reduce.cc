@@ -23,7 +23,6 @@
 #include "src/expression/ops_utils.h"
 #include "src/expression/import.h"
 #include "nnacl/reduce_parameter.h"
-#include "src/expression/import.h"
 
 namespace mindspore {
 namespace lite {

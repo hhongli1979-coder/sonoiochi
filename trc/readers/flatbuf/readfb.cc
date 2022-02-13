@@ -69,10 +69,13 @@ class Graph {
 template<>
 std::string Graph::PrintAttr<flatbuffers::Vector<int64_t>>(const flatbuffers::Vector<int64_t> *v) {
   std::stringstream s;
-  for (int i=0; i<v->size(); i++) {
-    s << v->Get(i) << " ";
+  if (v != nullptr)  {
+    for (int i=0; i<v->size(); i++) {
+      s << v->Get(i) << " ";
+    }
+    return s.str();
   }
-  return s.str();
+  return "Attr not exist";
 }
 template<typename T>
 std::string Graph::PrintAttr(const T v) {
@@ -94,6 +97,7 @@ ATTR_TEMPLATE(PadMode)
 ATTR_TEMPLATE(ActivationType)
 ATTR_TEMPLATE(Format)
 ATTR_TEMPLATE(QuantType)
+ATTR_TEMPLATE(RoundMode)
 
 template <typename T>
 void Graph::PrintTensorVal(const Tensor *tensor, int size, int length) {
@@ -298,6 +302,16 @@ void Graph::Print<Conv2DBackpropFilterFusion>(const Conv2DBackpropFilterFusion *
    PRINT_ATTR(m, activation_type);
 }
 
+template<>
+void Graph::Print<MaxPoolFusion>(const MaxPoolFusion *m) {
+   PRINT_ATTR(m, format);
+   PRINT_ATTR(m, kernel_size);
+   PRINT_ATTR(m, strides);
+   PRINT_ATTR(m, pad);
+   PRINT_ATTR(m, pad_mode);
+   PRINT_ATTR(m, round_mode);
+   PRINT_ATTR(m, activation_type);
+}
 
 
 void Graph::printNode(const CNode *node) {
@@ -332,6 +346,7 @@ void Graph::printNode(const CNode *node) {
     PRINT_NODE(MatMulFusion);
     PRINT_NODE(FusedBatchNorm);
     PRINT_NODE(ReduceFusion);
+    PRINT_NODE(MaxPoolFusion);
 
   }
    std::cout << "quantType: " << PrintAttr(node->quantType()) << "\n";
