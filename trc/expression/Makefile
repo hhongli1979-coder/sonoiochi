@@ -26,7 +26,7 @@ OPENCV:= $(BASE_DIR)/third_party/opencv/build/lib
 MINDDATA:=$(BASE_DIR)/mindspore/lite/build/minddata
 JPEG:=$(BASE_DIR)/mindspore/lite/test/do_test
 CFLAGS:=-g -O3 -fno-rtti -std=c++17 $(INCLUDES) $(DEFINES)
-API_CFLAGS:=-g -O3 -fno-rtti -std=c++17 $(INCLUDES_API) $(DEFINES) -D_API
+API_CFLAGS:=-g -O0 -fno-rtti -std=c++17 $(INCLUDES_API) $(DEFINES) -D_API
 
 
 LDFLAGS:= -L $(RUNTIME) -L $(MINDDATA) \
@@ -69,3 +69,5 @@ run_lenet:
 	LD_LIBRARY_PATH=$(MINDDATA):$(RUNTIME):$(JPEG) ./lenet
 run_test:
 	LD_LIBRARY_PATH=$(MINDDATA):$(RUNTIME):$(JPEG) ./test ../system_test/models_train/mobilenetv2_fwd.mindir.ms	
+run_api:
+	LD_LIBRARY_PATH=$(MINDDATA):$(RUNTIME):$(JPEG) gdb ./api
