@@ -20,7 +20,7 @@ if (len(sys.argv) > 1):
 
 #n = mobilenet_v2()
 backbone_net = MobileNetV2Backbone()
-head_net = MobileNetV2Head(input_channel=backbone_net.out_channels, num_classes=10, activation = "Softmax")
+head_net = MobileNetV2Head(input_channel=backbone_net.out_channels, num_classes=10, activation = "Sigmoid")
 n = mobilenet_v2(backbone_net, head_net)
 
 

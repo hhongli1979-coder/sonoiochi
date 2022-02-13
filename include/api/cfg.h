@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -99,6 +99,14 @@ class DenseConfig {
   std::string weight_init_ = "normal";
   std::string bias_init_ = "zeros";
   std::string activation_ = "none";
+};
+
+class PoolingConfig {
+ public:
+  PoolingConfig() = default;
+  std::vector<int64_t> kernel_size_ = {1, 1};   /**< Specifies the height and width of the 2D kernel. */
+  std::vector<int64_t> stride_ = {1, 1};        /**< The movement stride of the 2D kernel */
+  std::string pad_mode_ = "same";               /**<  Specifies padding mode. The optional values are "same", "valid" */
 };
 
 }  // namespace mindspore

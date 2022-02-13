@@ -22,7 +22,7 @@
 #include "src/expression/ops/biasadd.h"
 #include "src/expression/ops/conv.h"
 #include "src/expression/ops/dense.h"
-#include "src/expression/ops/maxpool.h"
+#include "src/expression/ops/pooling.h"
 #include "src/expression/ops/reshape.h"
 #include "src/expression/ops/transpose.h"
 
