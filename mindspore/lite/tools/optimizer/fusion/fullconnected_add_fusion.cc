@@ -106,92 +106,68 @@ int CalNewCnodeBias(const AnfNodePtr &add_weight_node, const CNodePtr &fc_cnode)
 }
 }  // namespace
 
-VectorRef FullconnectedAddFusion::DefineFcAddFusionPattern() const {
-  auto is_fc1 = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimFullConnection>);
-  MS_CHECK_TRUE_RET(is_fc1 != nullptr, {});
-  auto is_add = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimAddFusion>);
-  MS_CHECK_TRUE_RET(is_add != nullptr, {});
-  auto is_seq_var = std::make_shared<SeqVar>();
-  MS_CHECK_TRUE_RET(is_seq_var != nullptr, {});
-  return VectorRef({is_add, is_fc1, is_seq_var});
-}
-
-VectorRef FullconnectedAddFusion::DefineFcBiasAddPattern() const {
-  auto is_fc1 = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimFullConnection>);
-  MS_CHECK_TRUE_RET(is_fc1 != nullptr, {});
-  auto is_bias_add = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimBiasAdd>);
-  MS_CHECK_TRUE_RET(is_bias_add != nullptr, {});
-  auto is_seq_var = std::make_shared<SeqVar>();
-  MS_CHECK_TRUE_RET(is_seq_var != nullptr, {});
-  return VectorRef({is_bias_add, is_fc1, is_seq_var});
-}
-
-std::unordered_map<std::string, VectorRef> FullconnectedAddFusion::DefinePatterns() const {
-  std::unordered_map<std::string, VectorRef> patterns;
-  patterns["FcAddFusionPatternName"] = DefineFcAddFusionPattern();
-  patterns["FcBiasAddPatternName"] = DefineFcBiasAddPattern();
-  return patterns;
-}
-
-AnfNodePtr FullconnectedAddFusion::Process(const std::string &pattern_name, const FuncGraphPtr &func_graph,
-                                           const AnfNodePtr &node, const EquivPtr &equiv) const {
-  if (func_graph == nullptr || node == nullptr) {
-    lite::ReturnCode::GetSingleReturnCode()->UpdateReturnCode(lite::RET_NULL_PTR);
-    return nullptr;
-  }
-
-  auto add_cnode = node->cast<CNodePtr>();
-  MS_CHECK_TRUE_RET(add_cnode != nullptr, nullptr);
-  if (IsMarkedTrainOp(add_cnode)) {
-    return nullptr;
-  }
-  if (!CheckPrimitiveType(node, prim::kPrimAddFusion) && !CheckPrimitiveType(node, prim::kPrimBiasAdd)) {
-    return nullptr;
-  }
-
-  size_t index = 0;
-  if (!CheckAndGetCnodeIndex(add_cnode, &index, prim::kPrimFullConnection)) {
-    return nullptr;
-  }
-  auto fc_cnode = add_cnode->input(index)->cast<CNodePtr>();
-  MS_ASSERT(fc_cnode != nullptr);
-  if (IsMarkedTrainOp(fc_cnode)) {
-    return nullptr;
-  }
-
-  if (IsMultiOutputTensors(func_graph, fc_cnode)) {
-    return nullptr;
-  }
-
-  if (!IsPrimitiveProper(add_cnode, fc_cnode, index)) {
-    return nullptr;
-  }
-
-  auto manager = func_graph->manager();
-  auto add_param_node = add_cnode->input(kInputSizeThree - index);
-  MS_CHECK_TRUE_RET(manager != nullptr, nullptr);
-  if (fc_cnode->size() == kInputSizeThree) {
-    manager->AddEdge(fc_cnode, add_param_node);
-  } else if (fc_cnode->size() == kInputSizeFour) {
-    if (CalNewCnodeBias(add_param_node, fc_cnode) != RET_OK) {
-      MS_LOG(INFO) << add_cnode->fullname_with_scope() << " failed to fusion with " << fc_cnode->fullname_with_scope();
-      return nullptr;
+bool FullconnectedAddFusion::Run(const FuncGraphPtr &func_graph) {
+  MS_ASSERT(func_graph != nullptr);
+  auto node_list = TopoSort(func_graph->get_return());
+  for (auto &node : node_list) {
+    MS_CHECK_TRUE_RET(node != nullptr, false);
+    if (!utils::isa<CNode>(node)) {
+      continue;
     }
-  }
-
-  if (CheckPrimitiveType(node, prim::kPrimAddFusion)) {
-    auto add_primc = GetValueNode<std::shared_ptr<ops::AddFusion>>(add_cnode->input(0));
-    MS_CHECK_TRUE_RET(add_primc != nullptr, nullptr);
-    if (add_primc->GetAttr(ops::kActivationType) != nullptr &&
-        add_primc->get_activation_type() != ActivationType::NO_ACTIVATION) {
-      auto fc_primc = GetValueNode<std::shared_ptr<ops::FullConnection>>(fc_cnode->input(0));
-      MS_CHECK_TRUE_RET(fc_primc != nullptr, nullptr);
-      fc_primc->set_activation_type(add_primc->get_activation_type());
+    auto add_cnode = node->cast<CNodePtr>();
+    if (!CheckPrimitiveType(node, prim::kPrimAddFusion) && !CheckPrimitiveType(node, prim::kPrimBiasAdd)) {
+      continue;
     }
+    if (IsMarkedTrainOp(add_cnode)) {
+      continue;
+    }
+    size_t index = 0;
+
+    if (!CheckAndGetCnodeIndex(add_cnode, &index, prim::kPrimFullConnection)) {
+      continue;
+    }
+
+    auto fc_cnode = add_cnode->input(index)->cast<CNodePtr>();
+    MS_CHECK_TRUE_RET(fc_cnode != nullptr, false);
+    if (IsMarkedTrainOp(fc_cnode)) {
+      continue;
+    }
+
+    if (IsMultiOutputTensors(func_graph, fc_cnode)) {
+      continue;
+    }
+
+    if (!IsPrimitiveProper(add_cnode, fc_cnode, index)) {
+      continue;
+    }
+
+    auto manager = func_graph->manager();
+    auto add_param_node = add_cnode->input(kInputSizeThree - index);
+    MS_CHECK_TRUE_RET(manager != nullptr, false);
+    if (fc_cnode->size() == kInputSizeThree) {
+      manager->AddEdge(fc_cnode, add_param_node);
+    } else if (fc_cnode->size() == kInputSizeFour) {
+      if (CalNewCnodeBias(add_param_node, fc_cnode) != RET_OK) {
+        MS_LOG(INFO) << add_cnode->fullname_with_scope() << " failed to fusion with "
+                     << fc_cnode->fullname_with_scope();
+        return false;
+      }
+    }
+
+    if (CheckPrimitiveType(node, prim::kPrimAddFusion)) {
+      auto add_primc = GetValueNode<std::shared_ptr<ops::AddFusion>>(add_cnode->input(0));
+      MS_CHECK_TRUE_RET(add_primc != nullptr, false);
+      if (add_primc->GetAttr(ops::kActivationType) != nullptr &&
+          add_primc->get_activation_type() != ActivationType::NO_ACTIVATION) {
+        auto fc_primc = GetValueNode<std::shared_ptr<ops::FullConnection>>(fc_cnode->input(0));
+        MS_CHECK_TRUE_RET(fc_primc != nullptr, false);
+        fc_primc->set_activation_type(add_primc->get_activation_type());
+      }
+    }
+    fc_cnode->set_fullname_with_scope(node->fullname_with_scope());
+    (void)manager->Replace(node, fc_cnode);
   }
-  fc_cnode->set_fullname_with_scope(node->fullname_with_scope());
-  (void)manager->Replace(node, fc_cnode);
-  return nullptr;
+  return false;
 }
 }  // namespace opt
 }  // namespace mindspore
