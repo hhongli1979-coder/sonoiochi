@@ -34,6 +34,8 @@ from .dropout_genmask import _dropout_genmask_aicpu
 from .dropout_genmask_v3 import _dropout_genmask_v3_aicpu
 from .dropout2d import _dropout2d_aicpu
 from .dropout3d import _dropout3d_aicpu
+from .diag import _diag_aicpu
+from .diag_part import _diag_part_aicpu
 from .dynamic_stitch import _dynamic_stitch_aicpu
 from .get_next import _get_next_aicpu
 from .print_tensor import _print_aicpu

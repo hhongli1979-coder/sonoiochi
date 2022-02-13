@@ -13,13 +13,14 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#include "ops/diag.h"
 
 #include <set>
 #include <string>
 #include <vector>
-#include <memory>
-#include "ops/diag.h"
+
 #include "ops/op_utils.h"
+#include "utils/check_convert_utils.h"
 
 namespace mindspore {
 namespace ops {
@@ -34,22 +35,23 @@ abstract::ShapePtr DiagInferShape(const PrimitivePtr &primitive, const std::vect
   return std::make_shared<abstract::Shape>(out_shape);
 }
 
-TypePtr PartInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+TypePtr DiagInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto x_dtype = input_args[0]->BuildType();
   const std::set<TypePtr> valid_types = {kInt32, kInt64, kFloat16, kFloat, kFloat64, kComplex64, kComplex128};
-  return CheckAndConvertUtils::CheckTensorTypeValid("input type", x_dtype, valid_types, primitive->name());
+  (void)CheckAndConvertUtils::CheckTensorTypeValid("input_x", x_dtype, valid_types, primitive->name());
+  return x_dtype
 }
 }  // namespace
 AbstractBasePtr DiagInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                           const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
-  auto prim_name = primitive->name();
-  (void)CheckAndConvertUtils::CheckInteger("input numbers", SizeToLong(input_args.size()), kEqual, 1, prim_name);
-  for (const auto &item : input_args) {
-    MS_EXCEPTION_IF_NULL(item);
-  }
-  return abstract::MakeAbstract(DiagInferShape(primitive, input_args), PartInferType(primitive, input_args));
+  const int64_t kInputsNum = 1;
+  CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, kInputsNum, primitive->name());
+  auto infer_type = DiagInferType(primitive, input_args);
+  auto infer_shape = DiagInferShape(primitive, input_args);
+  return abstract::MakeAbstract(infer_shape, infer_type);
 }
+REGISTER_PRIMITIVE_EVAL_IMPL(Diag, prim::kPrimDiag, DiagInfer, nullptr, true);
 }  // namespace ops
 }  // namespace mindspore

@@ -37,6 +37,7 @@ const AnfNodePtr DiagPartFission::Process(const FuncGraphPtr &func_graph, const 
                  << " inputs";
     return nullptr;
   }
+
   auto out_shape = AnfAlgo::GetOutputInferShape(node, 0);
   auto input_shape = AnfAlgo::GetOutputInferShape(diag_part_cnode->inputs()[kIndex1], 0);
   constexpr size_t kDiagPartInputMaxDim = 8;
@@ -52,6 +53,13 @@ const AnfNodePtr DiagPartFission::Process(const FuncGraphPtr &func_graph, const 
   MS_EXCEPTION_IF_NULL(new_cnode);
   new_cnode->set_abstract(diag_part_cnode->abstract());
   new_cnode->set_scope(diag_part_cnode->scope());
+
+  auto type = AnfAlgo::GetOutputInferDataType(node, kIndex0);
+  if (!CheckOpAICoreSupported(new_cnode, type)) {
+    MS_LOG(INFO) << "DiagPart fission failed for aicore, check to aicpu.";
+    return nullptr;
+  }
+
   auto kernel_graph = func_graph->cast<KernelGraphPtr>();
   if (kernel_graph != nullptr) {
     kernel_graph->AddValueNodeToGraph(assist_node);
