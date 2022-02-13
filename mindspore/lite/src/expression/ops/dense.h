@@ -28,7 +28,7 @@ namespace lite {
 class DenseM : public Node {
  public:
   DenseM() = default;
-  DenseM(DenseConfig &cfg);
+  DenseM(const DenseConfig &cfg);
   std::vector <EXPR *> construct(const std::vector<EXPR *> &inputs) override;
   std::vector<EXPR *> Grad(EXPR *expr) override;
   int UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) override;

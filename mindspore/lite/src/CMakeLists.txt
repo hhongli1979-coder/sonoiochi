@@ -65,6 +65,7 @@ file(GLOB CXX_API_SRCS
         ${CMAKE_CURRENT_SOURCE_DIR}/cxx_api/graph/*.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/cxx_api/tensor/*.cc
         )
+
 if(MSLITE_ENABLE_SERVER_INFERENCE)
     set(CXX_API_SRCS
             ${CXX_API_SRCS}
@@ -87,6 +88,7 @@ if(MSLITE_MINDDATA_IMPLEMENT STREQUAL "full")
             ${CMAKE_CURRENT_SOURCE_DIR}/cxx_api/train/*.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/cxx_api/metrics/*.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/cxx_api/callback/*.cc
+            ${CMAKE_CURRENT_SOURCE_DIR}/cxx_api/expression/*.cc
             )
     set(API_TRAIN_SRC
             ${CXX_API_TRAIN_SRCS}

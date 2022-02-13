@@ -23,8 +23,34 @@
 #include "src/expression/ops_utils.h"
 #include "src/expression/import.h"
 #include "nnacl/reduce_parameter.h"
+#include "include/api/net.h"
+#include "src/cxx_api/expression/node_impl.h"
+
 
 namespace mindspore {
+Node *Node_Impl::ReduceMean(bool keep_dims, const std::vector<int> &axis) {
+  auto pnode = new (std::nothrow) Node();
+  if (pnode == nullptr) {
+    MS_LOG(ERROR) << "Cannot allocate node";
+    return nullptr;
+  }
+  pnode->impl_.reset(this);
+  pnode_ = pnode;
+  auto node = lite::NN::ReduceMean(keep_dims, axis);
+  if (node == nullptr) {
+    MS_LOG(ERROR) << "Cannot allocate operation";
+    return nullptr;
+  }
+  node_ = node;
+  return pnode;
+}
+
+namespace NN {
+  Node *ReduceMean(bool keep_dims, const std::vector<int> &axis) {
+  Node_Impl impl;
+  return impl.ReduceMean(keep_dims, axis);
+  }
+}
 namespace lite {
 ReduceM::ReduceM(schema::ReduceMode mode, bool keep_dims, const std::vector<int> &axis) : Node() {
   expr()->SetSize(2);
@@ -35,7 +61,7 @@ ReduceM::ReduceM(schema::ReduceMode mode, bool keep_dims, const std::vector<int>
   }
   param->mode_ = mode;
   param->keep_dims_ = keep_dims;
-  param->reduce_to_end_ = false;  // TODO what is it?
+  param->reduce_to_end_ = false; 
   param->coeff = 1.f;
   SetOpParam(param);
   set_name(UniqueName("Reduce"));

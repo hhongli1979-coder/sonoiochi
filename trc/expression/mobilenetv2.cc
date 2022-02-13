@@ -129,7 +129,11 @@ MobileNetV2Head::MobileNetV2Head(int input_channel, int num_classes, bool has_dr
     head->Add(NN::DropOut());
   }
   head_ = head;
-  dense_ = NN::Dense(input_channel, num_classes, true);
+  mindspore::DenseConfig cfg;
+  cfg.in_channels_ = input_channel;
+  cfg.out_channels_ = num_classes;
+  cfg.has_bias_ = true;
+  dense_ = NN::Dense(cfg);
   need_activation_ = true;
   if (activation == "Sigmoid") {
     activation_ = NN::Sigmoid();

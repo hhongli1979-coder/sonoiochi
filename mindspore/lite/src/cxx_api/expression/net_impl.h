@@ -1,0 +1,38 @@
+/**
+ * Copyright 2022 Huawei Technologies Co., Ltd
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+#include <algorithm>
+#include <set>
+#include "include/api/net.h"
+#include "include/api/cfg.h"
+#include "include/api/data_type.h"
+#include "src/expression/net.h"
+
+#ifndef MINDSPORE_LITE_SRC_CXX_API_TRAIN_NET_IMPL_H_
+#define MINDSPORE_LITE_SRC_CXX_API_TRAIN_NET_IMPL_H_
+
+namespace mindspore {
+
+class Net_Impl {
+ public:
+  Net_Impl(Net *p) : pnet_(p) {}
+  Net *pnet_;
+  lite::Net *net_;
+};
+
+}  // namespace mindspore
+
+#endif  // MINDSPORE_LITE_SRC_CXX_API_TRAIN_NODE_IMPL_H_

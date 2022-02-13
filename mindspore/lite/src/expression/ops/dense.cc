@@ -23,10 +23,41 @@
 #include "nnacl/matmul_parameter.h"
 #include "src/expression/import.h"
 #include "inner/model_generated.h"
+#include "include/api/net.h"
+#include "src/cxx_api/expression/node_impl.h"
 
 namespace mindspore {
+
+Node *Node_Impl::Dense(const DenseConfig &cfg) {
+  auto pnode = new (std::nothrow) Node();
+  if (pnode == nullptr) {
+    MS_LOG(ERROR) << "Cannot allocate node";
+    return nullptr;
+  }
+  pnode->impl_.reset(this);
+  pnode_ = pnode;
+  auto node = lite::NN::Dense(cfg);
+  if (node == nullptr) {
+    MS_LOG(ERROR) << "Cannot allocate operation";
+    return nullptr;
+  }
+  node_ = node;
+  return pnode;
+}
+
+namespace NN {
+  Node *Dense(const DenseConfig &cfg) {
+  Node_Impl impl;
+  return impl.Dense(cfg);
+  }
+}
+
+
+
+
+
 namespace lite {
-DenseM::DenseM(DenseConfig &cfg) : Node() {
+DenseM::DenseM(const DenseConfig &cfg) : Node() {
   auto op_param = calloc(1, sizeof(MatMulParameter));
   if (op_param == nullptr) {
     MS_LOG(ERROR) << " cannot allocate MatMulParameter";
@@ -122,11 +153,7 @@ void DenseM::SetLearn() { AddLearn(input(1)->node()); }
 static ImportReg reg(schema::PrimitiveType_MatMulFusion, ReturnNode<DenseM>);
 
 namespace NN {
-Node *Dense(int in, int out, bool has_bias) {
-  DenseConfig cfg;
-  cfg.in_channels_ = in;
-  cfg.out_channels_ = out;
-  cfg.has_bias_ = has_bias;
+Node *Dense(const DenseConfig &cfg) {
   auto l = new (std::nothrow) DenseM(cfg);
   if (l == nullptr) {
     MS_LOG(ERROR) << "Cannot allocate Dense object";

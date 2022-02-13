@@ -22,9 +22,36 @@
 #include "src/expression/ops/reduce.h"
 #include "src/expression/ops/arithmetic.h"
 #include "src/expression/ops/transpose.h"
+#include "include/api/net.h"
+#include "src/cxx_api/expression/node_impl.h"
 #include "src/expression/ops.h"
 
 namespace mindspore {
+Node *Node_Impl::Softmax(int axis) {
+  auto pnode = new (std::nothrow) Node();
+  if (pnode == nullptr) {
+    MS_LOG(ERROR) << "Cannot allocate node";
+    return nullptr;
+  }
+  pnode->impl_.reset(this);
+  pnode_ = pnode;
+  auto node = lite::NN::Softmax(axis);
+  if (node == nullptr) {
+    MS_LOG(ERROR) << "Cannot allocate operation";
+    return nullptr;
+  }
+  node_ = node;
+  return pnode;
+}
+
+namespace NN {
+  Node *Softmax(int axis) {
+  Node_Impl impl;
+  return impl.Softmax(axis);
+  }
+}
+
+
 namespace lite {
 
 SoftmaxM::SoftmaxM(int axis) {

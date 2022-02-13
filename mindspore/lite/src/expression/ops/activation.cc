@@ -16,8 +16,9 @@
 #include "src/expression/ops/activation.h"
 #include "nnacl/fp32/activation_fp32.h"
 #include "src/expression/import.h"
+#include "src/expression/ops.h"
 #include "include/api/net.h"
-#include "src/cxx_api/train/node_impl.h"
+#include "src/cxx_api/expression/node_impl.h"
 
 namespace mindspore {
 
@@ -29,7 +30,7 @@ Node *Node_Impl::Relu() {
   }
   pnode->impl_.reset(this);
   pnode_ = pnode;
-  auto node = new (std::nothrow) lite::ActM(schema::ActivationType_RELU);
+  auto node = lite::NN::Relu();
   if (node == nullptr) {
     MS_LOG(ERROR) << "Cannot allocate operation";
     return nullptr;
@@ -46,7 +47,7 @@ Node *Node_Impl::ReLU6() {
   }
   pnode->impl_.reset(this);
   pnode_ = pnode;
-  auto node = new (std::nothrow) lite::ActM(schema::ActivationType_RELU6);
+  auto node = lite::NN::ReLU6();
   if (node == nullptr) {
     MS_LOG(ERROR) << "Cannot allocate operation";
     return nullptr;
@@ -54,6 +55,25 @@ Node *Node_Impl::ReLU6() {
   node_ = node;
   return pnode;
 }
+
+Node *Node_Impl::Sigmoid() {
+  auto pnode = new (std::nothrow) Node();
+  if (pnode == nullptr) {
+    MS_LOG(ERROR) << "Cannot allocate node";
+    return nullptr;
+  }
+  pnode->impl_.reset(this);
+  pnode_ = pnode;
+  auto node = lite::NN::Sigmoid();
+  if (node == nullptr) {
+    MS_LOG(ERROR) << "Cannot allocate operation";
+    return nullptr;
+  }
+  node_ = node;
+  return pnode;
+}
+
+
 namespace NN {
 Node *Relu() {
   Node_Impl impl;
@@ -63,6 +83,12 @@ Node *ReLU6() {
   Node_Impl impl;
   return impl.ReLU6();
 }
+
+Node *Sigmoid() {
+  Node_Impl impl;
+  return impl.Sigmoid();
+}
+
 
 }  // namespace NN
 

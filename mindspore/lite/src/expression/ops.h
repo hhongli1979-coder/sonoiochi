@@ -40,7 +40,7 @@ namespace NN {
 Node *Input(const std::vector<int> dims, TypeId data_type, int fmt);
 Node *Conv2D(const ConvConfig &cfg);
 Node *Relu();
-Node *Dense(int in, int out, bool has_bias = false);
+Node *Dense(const DenseConfig &cfg);
 Node *Input(const std::vector<int> dims, TypeId data_type = kNumberTypeFloat32, int fmt = NHWC);
 Node *Add();
 Node *Sub();

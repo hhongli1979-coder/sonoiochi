@@ -22,8 +22,35 @@
 #include "nnacl/conv_parameter.h"
 #include "inner/model_generated.h"
 #include "src/expression/import.h"
+#include "src/expression/ops.h"
+#include "include/api/net.h"
+#include "src/cxx_api/expression/node_impl.h"
 
 namespace mindspore {
+
+Node *Node_Impl::Conv2D(const ConvConfig &cfg) {
+  auto pnode = new (std::nothrow) Node();
+  if (pnode == nullptr) {
+    MS_LOG(ERROR) << "Cannot allocate node";
+    return nullptr;
+  }
+  pnode->impl_.reset(this);
+  pnode_ = pnode;
+  auto node = lite::NN::Conv2D(cfg);
+  if (node == nullptr) {
+    MS_LOG(ERROR) << "Cannot allocate operation";
+    return nullptr;
+  }
+  node_ = node;
+  return pnode;
+}
+
+namespace NN {
+Node *Conv2D(const ConvConfig &cfg) {
+  Node_Impl impl;
+  return impl.Conv2D(cfg);
+}
+}
 namespace lite {
 ConvM::ConvM(const ConvConfig &cfg) : Node() {
   auto op_param = calloc(1, sizeof(ConvParameter));

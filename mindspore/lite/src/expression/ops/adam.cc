@@ -22,11 +22,11 @@
 #include "src/expression/ops/arithmetic.h"
 #include "nnacl/fp32_grad/optimizer.h"
 #include "include/api/net.h"
-#include "src/cxx_api/train/node_impl.h"
+#include "src/cxx_api/expression/node_impl.h"
 
 namespace mindspore {
 
-Node *Node_Impl::Adam(NodeSet &&learn, const AdamConfig &cfg) {
+Node *Node_Impl::Adam(std::shared_ptr<NodeSet> learn, const AdamConfig &cfg) {
   auto pnode = new (std::nothrow) Node();
   if (pnode == nullptr) {
     MS_LOG(ERROR) << "Cannot allocate node";
@@ -34,8 +34,7 @@ Node *Node_Impl::Adam(NodeSet &&learn, const AdamConfig &cfg) {
   }
   pnode->impl_.reset(this);
   pnode_ = pnode;
-  std::vector<lite::Node *> learnLite;
-  auto node = new (std::nothrow) lite::AdamM(std::move(learn.set_), cfg);
+  auto node = lite::NN::Adam(std::move(learn->set_), cfg);
   if (node == nullptr) {
     MS_LOG(ERROR) << "Cannot allocate operation";
     return nullptr;
@@ -43,10 +42,12 @@ Node *Node_Impl::Adam(NodeSet &&learn, const AdamConfig &cfg) {
   node_ = node;
   return pnode;
 }
-
-
-
-
+namespace NN {
+Node *Adam(std::shared_ptr<NodeSet> learn, const AdamConfig &cfg) {
+  Node_Impl impl;
+  return impl.Adam(learn,cfg);
+}
+}
 
 
 namespace lite {
