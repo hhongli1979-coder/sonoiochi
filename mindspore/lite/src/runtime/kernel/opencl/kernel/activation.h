@@ -35,6 +35,7 @@ class ActivationOpenCLKernel : public OpenCLKernel {
   int Run() override;
   int Prepare() override;
   int CheckSpecs() override;
+  int CheckSpecsWithoutShape() override;
   int SetConstArgs() override;
   int SetGlobalLocal() override;
 
@@ -42,7 +43,7 @@ class ActivationOpenCLKernel : public OpenCLKernel {
   static std::string GetActTypeString(int act_type);
   int type_ = 0;
   float alpha_ = 0.0f;
-  GpuTensorInfo outShape;
+  GpuTensorInfo out_shape_;
 };
 
 }  // namespace mindspore::kernel
