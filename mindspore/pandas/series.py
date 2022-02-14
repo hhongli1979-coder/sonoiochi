@@ -26,7 +26,8 @@ from .compiler.query_plan import PlanOpMixin
 
 
 class Series(PlanOpMixin):
-    def __init__(self, backend_frame=None, index=None):
+    def __init__(self, backend_frame=None, index=None, name=None):
+        self.name = name
         if backend_frame is not None:
             if type(backend_frame) in [BaseFrame, EagerFrame]:
                 self.backend_frame = backend_frame
@@ -70,6 +71,17 @@ class Series(PlanOpMixin):
 
     def to_pandas(self):
         return self.backend_frame.to_pandas()
+
+    def to_frame(self, name=None):
+        from .dataframe import DataFrame
+
+        self_cp = self.copy()
+        if name is not None:
+            self_cp.name = name
+        elif self.name is not None:
+            self_cp.name = self.name
+
+        return DataFrame(self_cp)
 
     @property
     def _index(self):
