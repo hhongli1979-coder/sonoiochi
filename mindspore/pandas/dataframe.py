@@ -368,6 +368,56 @@ class DataFrame(PlanOpMixin):
         result = self._qc.min(self, axis=axis, skipna=skipna, level=level, numeric_only=numeric_only, **kwargs)
         return result
 
+    # Function to calculate the Standard Deviation of a Data Frame
+    def std(self, axis=None, skipna=None, level=None, ddof=1, numeric_only=None, **kwargs):
+        # Reason: default to row wise selection (axis = 0)
+        if axis is None:
+            axis = 0
+        axis = self._get_axis_number(axis)
+
+        # Reason: making sure to exclude NA/null values
+        if skipna is None:
+            skipna = True
+
+        # Reason: making sure multiindexing is not selected
+        if level is not None:
+            raise NotImplementedError("mindspore.DataFrame.sum() does not support multiindex yet")
+
+        # No checks required for ddof.
+
+        # Reason: making sure to use only numeric input
+        if numeric_only is None:
+            numeric_only = True
+
+        # get final output from query compiler object (qc)
+        output_dataframe = qc.std(input_dataframe=self, axis=axis, skipna=skipna, level=level,
+                                    ddof=ddof, numeric_only=numeric_only,**kwargs)
+        # return final output
+        return output_dataframe
+
+    def rename(self, mapper=None, *, index=None, columns=None, axis=None, copy=True, inplace=False, level=None, errors='ignore'):
+        if (mapper != None and (columns != None or index != None)):
+            raise TypeError("Cannot specify both 'mapper' and any of 'index' or 'columns'")
+
+        if (axis != None and (columns != None or index != None)):
+            raise TypeError("Cannot specify both 'axis' and any of 'index' or 'columns'")
+
+        if (columns != None or index != None):
+            if (columns != None):
+                output_dataframe = qc.rename(input_dataframe=self, mapper=mapper, index=None, columns=columns, axis=axis,
+                                    copy=copy, inplace=inplace, level=level, errors=errors)
+                if (index != None):
+                    output_dataframe = qc.rename(input_dataframe=output_dataframe, mapper=mapper, index=index, columns=None, axis=axis,
+                                    copy=copy, inplace=inplace, level=level, errors=errors)
+                    return output_dataframe
+
+            if (index != None):
+                output_dataframe = qc.rename(input_dataframe=self, mapper=mapper, index=index, columns=None, axis=axis,
+                                   copy=copy, inplace=inplace, level=level, errors=errors)
+        else:
+            output_dataframe = qc.rename(input_dataframe=self, mapper=mapper, index=index, columns=columns, axis=axis,
+                                    copy=copy, inplace=inplace, level=level, errors=errors)
+
     def isna(self):
         output_dataframe = self._qc.isna(input_dataframe=self)
         return output_dataframe
