@@ -22,9 +22,6 @@ csr_mv_op_info = AkgGpuRegOp("CSRMV") \
     .input(2, "values") \
     .input(4, "dense_tensor") \
     .output(0, "output") \
-    .dtype_format(DataType.I64_Default, DataType.I64_Default, DataType.F32_Default, \
-                  DataType.F32_Default, \
-                  DataType.F32_Default) \
     .dtype_format(DataType.I32_Default, DataType.I32_Default, DataType.F32_Default, \
                   DataType.F32_Default, \
                   DataType.F32_Default) \
