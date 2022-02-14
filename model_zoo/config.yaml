@@ -1,0 +1,20 @@
+#YAML
+ lr: 0.001
+ end_lr: 0.0001
+ train_epoch: 20
+ data_epoch: 20
+ power: 1
+ batch_size: 128
+ dataset_sink_mode: False
+ emb_size: 288
+ min_count: 5
+ window_size: 5
+ neg_sample_num: 5
+ save_checkpoint_steps: 500000
+ keep_checkpoint_max: 15
+ temp_dir: temp/
+ ckpt_dir: temp/ckpts/
+ ms_dir: temp/ms_dir/
+ w2v_emb_save_dir: temp/w2v_emb/
+ train_data_dir: data/train_data/
+ eval_data_dir: data/eval_data/
