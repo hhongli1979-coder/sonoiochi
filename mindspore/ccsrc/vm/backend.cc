@@ -1238,6 +1238,7 @@ void MindRTBackend::RunSingleOpGraph(const KernelGraphPtr &graph,
   const auto &actor_set = runtime::GraphScheduler::GetInstance().Fetch(graph_compiler_info->name_);
   MS_EXCEPTION_IF_NULL(actor_set);
   runtime::GraphScheduler::GetInstance().RunAsync(actor_set, {tensors_without_value_node});
+  runtime::GraphScheduler::GetInstance().set_pre_actor_info(graph_compiler_info->name_);
 
   // Release the kernel resource.
   const auto &kernels = graph->execution_order();
@@ -1438,8 +1439,6 @@ void MindRTBackend::RunOp(OpRunInfo *op_run_info, VectorRef *outputs) {
   }
 
   RunOpInternal(single_op_cache_hit, graph_compiler_info_ptr, op_run_info, outputs);
-
-  runtime::GraphScheduler::GetInstance().set_pre_actor_info(actor_info);
 }
 
 void MindRTBackend::CompileSingleOpGraph(const KernelGraphPtr &graph, const DeviceContext *device_context,
