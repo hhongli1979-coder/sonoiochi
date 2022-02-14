@@ -33,6 +33,14 @@ class FunctionFactory:
         return cls.ff_.isna(**kwargs)
 
     @classmethod
+    def dtypes(cls, **kwargs):
+        return cls.ff_.dtypes(**kwargs)
+
+    @classmethod
+    def dtypes_post(cls, **kwargs):
+        return cls.ff_.dtypes_post(**kwargs)
+
+    @classmethod
     def isin(cls, **kwargs):
         return cls.ff_.isin(**kwargs)
 

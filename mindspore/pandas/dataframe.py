@@ -372,6 +372,11 @@ class DataFrame(PlanOpMixin):
         output_dataframe = self._qc.isna(input_dataframe=self)
         return output_dataframe
 
+    @property
+    def dtypes(self):
+        output_dataframe = self._qc.dtypes(input_dataframe=self)
+        return output_dataframe
+
     def isin(self, values):
         if isinstance(values, DataFrame):
             values = values.to_pandas()

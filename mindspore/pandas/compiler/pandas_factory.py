@@ -25,6 +25,11 @@ class isna:
     def __call__(self, df):
         return  pandas.DataFrame(df.isna())
 
+def dtypes(): 
+    return (lambda df: pandas.DataFrame(df.dtypes))
+
+def dtypes_post():
+    return (lambda df: pandas.Series(df.squeeze(axis=1).to_dict()))
 
 class isin:
     def __init__(self, **kwargs):
