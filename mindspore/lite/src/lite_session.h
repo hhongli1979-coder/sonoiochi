@@ -133,6 +133,8 @@ class LiteSession : public session::LiteSession {
 
   bool IsIsolatedSubGraph(kernel::LiteKernel *kernel);
 
+  void UpdateGraphOutputMap(const std::vector<kernel::LiteKernel *> &kernel);
+
  protected:
   InnerContext *context_ = nullptr;
   mindspore::Context *ms_context_ = nullptr;

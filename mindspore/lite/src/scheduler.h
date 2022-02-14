@@ -40,10 +40,9 @@ const constexpr int kSwitchFalseBranch = 2;
 class Scheduler {
  public:
   Scheduler(const InnerContext *ctx, const mindspore::Context *ms_ctx, Model *src_model,
-            std::vector<Tensor *> *src_tensors, const std::vector<Tensor *> &input_tensors,
-            const std::vector<Tensor *> &output_tensors, bool is_train_session,
-            std::map<std::string, TypeId> *executions, std::shared_ptr<Delegate> delegate = nullptr,
-            int delegate_device_type = -1)
+            std::vector<Tensor *> *src_tensors, std::vector<Tensor *> *input_tensors,
+            std::vector<Tensor *> *output_tensors, bool is_train_session, std::map<std::string, TypeId> *executions,
+            std::shared_ptr<Delegate> delegate = nullptr, int delegate_device_type = -1)
       : context_(ctx),
         ms_context_(ms_ctx),
         src_model_(src_model),
@@ -114,6 +113,7 @@ class Scheduler {
   int RestoreSubGraphInput(const lite::Model::Node *partial_node);
 
   bool IsControlFlowPattern(const lite::Model::Node &partial_node);
+  STATUS DelQuantDTypeCastKernel(std::vector<kernel::LiteKernel *> *kernels);
 #ifdef ENABLE_FP16
   int SubGraphPreferDataType(const int &subgraph_index, TypeId *prefer_data_type);
 #endif
@@ -138,8 +138,8 @@ class Scheduler {
   const mindspore::Context *ms_context_ = nullptr;
   Model *src_model_ = nullptr;
   std::vector<Tensor *> *src_tensors_;
-  const std::vector<Tensor *> &inputs_;
-  const std::vector<Tensor *> &outputs_;
+  std::vector<Tensor *> *inputs_;
+  std::vector<Tensor *> *outputs_;
   std::vector<mindspore::MSTensor> ms_inputs_;
   std::vector<mindspore::MSTensor> ms_outputs_;
   std::vector<size_t> graph_output_node_indexes_;
