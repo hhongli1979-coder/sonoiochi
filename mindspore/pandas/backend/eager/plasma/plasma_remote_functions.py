@@ -1,3 +1,4 @@
+import numpy
 import pandas
 import cloudpickle as pickle
 import mindspore.pandas.backend.eager.ds_partition as partition
@@ -11,6 +12,24 @@ def _remote_apply_func(client, data_id, func_id, *args, **kwargs):
     func = pickle.loads(values[1])
     output = func(data)
     if isinstance(output, pandas.Series):
+        meta_data = partition.RemoteMetaData(len(output.index), 1, type(output))
+    else:
+        meta_data = partition.RemoteMetaData(len(output.index), len(output.columns), type(output))
+    return output, meta_data
+
+
+def _remote_apply_queue(client, data_id, func_id_list):
+    values_serial = client.get([data_id, *func_id_list])
+    values = []
+    for v in values_serial:
+        values.append(pickle.loads(v))
+    output = values[0]
+    func_queue = values[1:]
+    for func in func_queue:
+        output = func(output)
+    if isinstance(output, numpy.ndarray):
+        meta_data = partition.RemoteMetaData(output.shape[0], output.shape[1] if output.ndim > 1 else 1, type(output))
+    elif isinstance(output, pandas.Series):
         meta_data = partition.RemoteMetaData(len(output.index), 1, type(output))
     else:
         meta_data = partition.RemoteMetaData(len(output.index), len(output.columns), type(output))

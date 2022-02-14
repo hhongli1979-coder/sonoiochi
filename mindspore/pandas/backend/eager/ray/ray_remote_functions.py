@@ -1,3 +1,4 @@
+import numpy
 import pandas
 import ray
 import mindspore.pandas.backend.eager.ds_partition as partition
@@ -9,6 +10,21 @@ import mindspore.pandas.backend.eager.ds_partition as partition
 def _remote_apply_func(data, func, *args, **kwargs):
     output = func(data)
     if isinstance(output, pandas.Series):
+        meta_data = partition.RemoteMetaData(len(output.index), 1, type(output))
+    else:
+        meta_data = partition.RemoteMetaData(len(output.index), len(output.columns), type(output))
+    return output, meta_data
+
+
+@ray.remote(num_returns=2)
+def _remote_apply_queue(data, func_id_list):
+    func_queue = ray.get([*func_id_list])
+    output = data
+    for func in func_queue:
+        output = func(output)
+    if isinstance(output, numpy.ndarray):
+        meta_data = partition.RemoteMetaData(output.shape[0], output.shape[1] if output.ndim > 1 else 1, type(output))
+    elif isinstance(output, pandas.Series):
         meta_data = partition.RemoteMetaData(len(output.index), 1, type(output))
     else:
         meta_data = partition.RemoteMetaData(len(output.index), len(output.columns), type(output))

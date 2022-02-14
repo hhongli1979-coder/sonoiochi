@@ -10,7 +10,7 @@ import mindspore.pandas.backend.eager.multithread_operators as mt_ops
 import mindspore.pandas.backend.eager.partition_operators as st_ops
 import mindspore.pandas.backend.eager.multiprocess_operators as mp_ops
 
-if mpd.config.concurrency == "multiprocess" or mpd.config.concurrency == "plasma" or mpd.config.concurrency == "ray":
+if mpd.config.concurrency in ["multiprocess", "plasma", "ray"]:
     from .ds_partition import DSPartition as Partition
 else:
     from .partition import Partition
@@ -23,7 +23,7 @@ class EagerFrame(BaseFrame):
         ----------
         partitions: numpy 2D array
         """
-        if mpd.config.concurrency == "multiprocess" or mpd.config.concurrency == "plasma" or mpd.config.concurrency == "ray":
+        if mpd.config.concurrency in ["multiprocess", "plasma", "ray"]:
             self.ops = mp_ops
         elif mpd.config.concurrency == "multithread":
             self.ops = mt_ops
@@ -116,13 +116,19 @@ class EagerFrame(BaseFrame):
         return output_eagerframe
 
     def map(self, map_func):
-        output_partitions = self.ops.map(self.partitions, map_func)
+        if mpd.config.concurrency in ["multiprocess", "plasma", "ray"]:
+            output_partitions = self.ops.map(self.partitions, map_func, fuse=True)
+        else:
+            output_partitions = self.ops.map(self.partitions, map_func)
         return EagerFrame(output_partitions)
 
     def reduce(self, reduce_func, axis=0):
         output_partitions = self.ops.reduce(self.partitions, reduce_func, axis=axis)
         if axis == 0 and isinstance(output_partitions[0,0].get(), pandas.Series):
             output_partitions = output_partitions.T
+            for row_part in output_partitions:
+                for part in row_part:
+                    part.coord = (part.coord[1], part.coord[0])
         return EagerFrame(output_partitions)
 
     def map_reduce(self, map_func, reduce_func, axis=0):
@@ -132,6 +138,9 @@ class EagerFrame(BaseFrame):
         #TODO: need better way to check for series type and do transpose. Get is inefficient.
         if axis == 0 and isinstance(reduced_partitions[0,0].get(), pandas.Series):
             reduced_partitions = reduced_partitions.T
+            for row_part in reduced_partitions:
+                for part in row_part:
+                    part.coord = (part.coord[1], part.coord[0])
         return EagerFrame(reduced_partitions)
 
     def repartition(self, output_shape, mblock_size=mpd.config.mblock_size):
@@ -465,6 +474,9 @@ class EagerFrame(BaseFrame):
 
     def transpose(self):
         self.partitions = self.partitions.T
+        for row_part in self.partitions:
+                for part in row_part:
+                    part.coord = (part.coord[1], part.coord[0])
 
     def update(self, new_dataframe):
         partition = Partition.put(new_dataframe, (0, 0), container_type=type(new_dataframe))
