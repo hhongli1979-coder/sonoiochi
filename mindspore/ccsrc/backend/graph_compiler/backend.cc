@@ -32,6 +32,7 @@
 #include "utils/convert_utils.h"
 #include "utils/log_adapter.h"
 #include "utils/ms_utils.h"
+#include "utils/context/graph_kernel_flags.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "runtime/graph_scheduler/graph_compiler.h"
 #include "utils/scoped_long_running.h"
@@ -528,6 +529,8 @@ void MindRTBackend::CompileGraph(const GraphSegmentPtr &segment, bool contain_mu
       device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({cur_device_name, device_id_});
     MS_EXCEPTION_IF_NULL(device_context);
     device_context->Initialize();
+
+    graphkernel::GraphKernelFlags::CheckSupport();
 
     // Transform nodes to inputs and outputs.
     FuncGraphPtr fg;
