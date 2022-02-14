@@ -20,6 +20,7 @@
 #include <vector>
 #include "tools/converter/legacy_optimizer/graph/topological_sort_pass.h"
 #include "tools/common/node_util.h"
+#include "tools/common/meta_graph_utils.h"
 #include "src/common/log_adapter.h"
 #include "src/common/utils.h"
 
