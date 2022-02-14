@@ -878,6 +878,12 @@ def test_to_numpy():
     TESTUTIL.compare(test_to_numpy_dtype, create_fn=TESTUTIL.create_series_range)
 
 
+def test_dtype():
+    def test_dtypes(df):
+        return df.dtypes
+
+    TESTUTIL.compare(test_dtypes)
+    TESTUTIL.compare(test_dtypes, create_fn=TESTUTIL.create_df_range_float)
 
 if __name__ == "__main__":
     import argparse
@@ -948,3 +954,4 @@ if __name__ == "__main__":
     test_align()
     test_combine()
     test_copy()
+    test_dtypes()
