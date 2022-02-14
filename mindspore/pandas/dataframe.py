@@ -24,6 +24,7 @@ from mindspore.pandas.util import *
 from mindspore.pandas.backend.base_frame import BaseFrame
 from mindspore.pandas.backend.eager import EagerFrame
 from . import config
+from .resampling import Resampler
 from .compiler.query_plan import PlanOpMixin
 
 
@@ -928,3 +929,34 @@ class DataFrame(PlanOpMixin):
 
     def copy(self, deep=True):
         return self._qc.copy(self, deep=deep)
+
+    def resample(
+        self,
+        rule,
+        axis=0,
+        closed=None,
+        label=None,
+        convention="start",
+        kind=None,
+        loffset=None,
+        base=None,
+        on=None,
+        level=None,
+        origin="start_day",
+        offset=None
+    ):
+        return Resampler(
+            self,
+            rule=rule,
+            axis=axis,
+            closed=closed,
+            label=label,
+            convention=convention,
+            kind=kind,
+            loffset=loffset,
+            base=base,
+            on=on,
+            level=level,
+            origin=origin,
+            offset=offset,
+            )

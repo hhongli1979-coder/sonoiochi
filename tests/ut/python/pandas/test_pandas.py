@@ -328,6 +328,15 @@ def test_groupby():
     #TESTUTIL.compare(test_gb_cumsum)
     #TESTUTIL.compare(test_gb_median)
 
+def test_groupby_grouper():
+    def test_gb_count(df):
+        return df.groupby(by=by_keys).count()
+    def test_gb_sum(df):
+        return df.groupby(by=by_keys).sum()
+    by_keys = pandas.Grouper(key='A')
+    TESTUTIL.compare(test_gb_count)
+    TESTUTIL.compare(test_gb_sum)
+
 def test_groupby_multicol():
     def groupby_multicol_sum(df):
         return df.groupby([0, 1]).sum()
@@ -898,6 +907,29 @@ def test_to_numpy():
     TESTUTIL.compare(test_to_numpy_default, create_fn=TESTUTIL.create_series_range)
     TESTUTIL.compare(test_to_numpy_dtype, create_fn=TESTUTIL.create_series_range)
 
+def test_resample():
+
+    def create_test_date_range(module):
+        df = module.DataFrame({'price': [10, 11, 9, 13, 14, 18, 17, 19],
+         'volume': [50, 60, 40, 100, 50, 100, 40, 50]})
+        df['week_starting'] = module.date_range('01/01/2018', periods=8, freq='W')
+        return df
+
+    def create_test_series(module):
+        index = module.date_range('1/1/2000', periods=9, freq='T')
+        series = module.Series(range(9), index=index)
+        return series
+
+    def test_resample_df_sum(df):
+        return df.resample('M', on='week_starting').sum()
+
+    def test_resample_ser_sum(ser):
+        return ser.resample('3T').sum()
+
+
+    TESTUTIL.compare(test_resample_df_sum, create_fn=create_test_date_range)
+    TESTUTIL.compare(test_resample_ser_sum, create_fn=create_test_series)
+
 
 def test_dtype():
     def test_dtypes(df):
@@ -954,13 +986,13 @@ if __name__ == "__main__":
     test_insert()
     ##multicol is too slow to run on large dataset
     if args.performance != True:
+        test_groupby_grouper()
         test_groupby_multicol()
+        test_groupby_getitem()
     test_reindex()
     test_select()
     test_set_index()
     test_drop_duplicates()
-    if args.performance != True:
-        test_groupby_getitem()
     test_squeeze()
     test_duplicated()
     test_applymap()
@@ -976,3 +1008,4 @@ if __name__ == "__main__":
     test_combine()
     test_copy()
     test_dtypes()
+    test_resample()

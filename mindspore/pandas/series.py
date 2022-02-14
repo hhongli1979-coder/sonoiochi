@@ -22,6 +22,7 @@ import mindspore.pandas as mpd
 from mindspore.pandas.backend.base_frame import BaseFrame
 from mindspore.pandas.backend.eager.eager_frame import EagerFrame
 from . import config
+from .resampling import Resampler
 from .compiler.query_plan import PlanOpMixin
 
 
@@ -117,7 +118,32 @@ class Series(PlanOpMixin):
             observed=False,
             dropna=True,
     ):
-        raise NotImplementedError("Series groupby is not supported yet.")
+        if squeeze is not no_default:
+            warnings.warn(
+                (
+                    "The `squeeze` parameter is deprecated in pandas 1.1.0."
+                ),
+                FutureWarning,
+                stacklevel=2,
+            )
+        else:
+            squeeze = False
+
+        if not as_index:
+            raise TypeError("as_index=False only valid with DataFrame")
+
+        return self._qc.groupby(
+            input_dataframe=self,
+            by=by,
+            axis=axis,
+            level=level,
+            as_index=as_index,
+            sort=sort,
+            group_keys=group_keys,
+            squeeze=squeeze,
+            observed=observed,
+            dropna=dropna,
+        )
 
     def squeeze(self, axis=None):
         axis = self._get_axis_number(axis) if axis is not None else None
@@ -181,3 +207,34 @@ class Series(PlanOpMixin):
 
     def __ne__(self, other):
         return self.apply(operator.ne, (other,))
+
+    def resample(
+        self,
+        rule,
+        axis=0,
+        closed=None,
+        label=None,
+        convention="start",
+        kind=None,
+        loffset=None,
+        base=None,
+        on=None,
+        level=None,
+        origin="start_day",
+        offset=None
+    ):
+        return Resampler(
+            self,
+            rule=rule,
+            axis=axis,
+            closed=closed,
+            label=label,
+            convention=convention,
+            kind=kind,
+            loffset=loffset,
+            base=base,
+            on=on,
+            level=level,
+            origin=origin,
+            offset=offset,
+            )

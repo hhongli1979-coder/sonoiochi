@@ -29,7 +29,8 @@ from .general import (to_datetime, concat, date_range)
 from .groupby import (DataFrameGroupBy, SeriesGroupBy)
 from .io import (read_csv, from_numpy)
 from .series import (Series)
+from .resampling import Resampler
 
-__all__ = ["DataFrame", "concat", "read_csv", "from_numpy", "Series", "to_datetime", "date_range"]
+__all__ = ["DataFrame", "concat", "read_csv", "from_numpy", "Series", "to_datetime", "date_range", "Resampler"]
 
 __all__.sort()
