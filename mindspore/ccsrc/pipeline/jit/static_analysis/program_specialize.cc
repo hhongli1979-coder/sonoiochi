@@ -1253,7 +1253,11 @@ AnfNodePtr FuncGraphSpecializer::BuildPossibleValueNode(const AnfNodePtr &origin
     if (IsPrimitiveCNode(origin_node, prim::kPrimDepend)) {
       return nullptr;
     }
-    return BuildValueNode(val, ival);
+    auto new_value_node = BuildValueNode(val, ival);
+    if (IsValueNode<None>(new_value_node)) {
+      return nullptr;
+    }
+    return new_value_node;
   }
 }
 
