@@ -23,14 +23,26 @@
 namespace mindspore {
 namespace fl {
 namespace server {
-void ModelStore::Initialize(uint32_t max_count) {
+void ModelStore::Initialize(uint32_t rank_id, uint32_t max_count) {
   if (!Executor::GetInstance().initialized()) {
     MS_LOG(EXCEPTION) << "Server's executor must be initialized before model storage.";
     return;
   }
+  rank_id_ = rank_id;
+  total_weight_size_ = Executor::GetInstance().total_weight_size();
+  weight_file_path_ = "/home/twc/fl_projects/twc-1.6/mindspore/tests/st/fl/cross_device_vae_dev/weight_persist.file";
+  if (!ps::core::CommUtil::IsFileExists(weight_file_path_)) {
+    MS_LOG(WARNING) << "The weight file path:" << weight_file_path_ << " is not exist.";
+
+    if (ps::core::CommUtil::CreateDirectory(weight_file_path_)) {
+      MS_LOG(INFO) << "Create Directory :" << weight_file_path_ << " success.";
+    }
+    initial_model_ = AssignNewModelMemory();
+  } else {
+    initial_model_ = ReadWeight();
+  }
 
   max_model_count_ = max_count;
-  initial_model_ = AssignNewModelMemory();
   iteration_to_model_[kInitIterationNum] = initial_model_;
   model_size_ = ComputeModelSize();
 }
@@ -83,6 +95,7 @@ void ModelStore::StoreModelByIterNum(size_t iteration, const std::map<std::strin
     }
   }
   iteration_to_model_[iteration] = memory_register;
+  SaveWeight(new_model);
   return;
 }
 
@@ -154,6 +167,82 @@ size_t ModelStore::ComputeModelSize() {
                                       [](size_t s, const auto &weight) { return s + weight.second->size; });
   MS_LOG(INFO) << "Model size in byte is " << model_size;
   return model_size;
+}
+
+void ModelStore::SaveWeight(const std::map<std::string, AddressPtr> &model) {
+  if (rank_id_ != kLeaderServerRank) {
+    MS_LOG(INFO) << "Only leader server will save the weight";
+    return;
+  }
+  ofs_.open(weight_file_path_, std::ios::out | std::ios::ate);
+  MS_LOG(INFO) << "111111";
+  for (const auto &weight : model) {
+    std::string weight_fullname = weight.first;
+    size_t weight_data_size = weight.second->size / sizeof(float);
+    float *weight_data = reinterpret_cast<float *>(weight.second->addr);
+
+    if (!ofs_.good() || !ofs_.is_open()) {
+      MS_LOG(WARNING) << "Can't save weight to weight file " << weight_file_path_
+                      << ". This file path is invalid or does not exit.";
+      return;
+    }
+    MS_LOG(INFO) << "2222222";
+    ofs_ << weight_fullname << ' ';
+    ofs_ << weight_data_size << ' ';
+
+    for (size_t i = 0; i < weight_data_size; i++) {
+      ofs_ << *(weight_data + i) << ' ';
+    }
+    MS_LOG(INFO) << "333333";
+    ofs_ << std::endl;
+  }
+  MS_LOG(INFO) << "Save weight to file path " << weight_file_path_ << " successs";
+  ofs_.close();
+}
+
+std::shared_ptr<MemoryRegister> ModelStore::ReadWeight() {
+  ifs_.open(weight_file_path_, std::ios::in);
+  if (!ifs_.good() || !ifs_.is_open()) {
+    MS_LOG(WARNING) << "Can't open weight file " << weight_file_path_;
+    return std::make_shared<MemoryRegister>();
+  }
+
+  std::shared_ptr<MemoryRegister> memory_register = std::make_shared<MemoryRegister>();
+
+  // std::map<std::string, std::vector<float>> weight_data_map;
+  for (size_t i = 0; i < total_weight_size_; i++) {
+    std::string weight_name;
+    size_t weight_data_size;
+
+    ifs_ >> weight_name;
+    ifs_ >> weight_data_size;
+    std::cout << "weight_name----" << weight_name << std::endl;
+    std::cout << "weight_data_size---" << weight_data_size << std::endl;
+
+    float weight_data[weight_data_size];
+    for (size_t i = 0; i < weight_data_size; i++) {
+      float val;
+      ifs_ >> val;
+      weight_data[i] = val;
+      std::cout << "val----" << val << std::endl;
+    }
+    size_t byte_size = weight_data_size * sizeof(float);
+    char weight_data_chars[byte_size];
+    floatArr2Chars(weight_data, weight_data_size, weight_data_chars);
+    auto weight_data_bytes = std::make_unique<char[]>(byte_size);
+
+    int ret = memcpy_s(weight_data_bytes.get(), byte_size, weight_data_chars, byte_size);
+    if (ret != 0) {
+      MS_LOG(ERROR) << "memcpy_s error, errorno(" << ret << ")";
+      return nullptr;
+    }
+    memory_register->RegisterArray(weight_name, &weight_data_bytes, byte_size);
+  }
+
+  MS_LOG(INFO) << "Read weight from file path " << weight_file_path_ << " successs";
+  ifs_.close();
+
+  return memory_register;
 }
 }  // namespace server
 }  // namespace fl
