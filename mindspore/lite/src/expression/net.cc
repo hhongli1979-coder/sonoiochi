@@ -201,6 +201,7 @@ int Net::Save(const schema::MetaGraphT &graph, std::string file_name) {
   return MetaGraphSerializer::Save(graph, file_name);
 }
 
+
 Net::~Net() {
 #if 0
   for (auto e : input_) {

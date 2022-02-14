@@ -20,6 +20,7 @@
 #include "include/api/cfg.h"
 #include "include/api/data_type.h"
 #include "src/expression/net.h"
+#include "src/expression/ops.h"
 
 #ifndef MINDSPORE_LITE_SRC_CXX_API_TRAIN_NET_IMPL_H_
 #define MINDSPORE_LITE_SRC_CXX_API_TRAIN_NET_IMPL_H_
@@ -28,9 +29,17 @@ namespace mindspore {
 
 class Net_Impl {
  public:
-  Net_Impl(Net *p) : pnet_(p) {}
+  Net_Impl(Net *p) : pnet_(p) {
+  }
+  Net *Sequential() {
+    auto s = lite::NN::Sequential();
+    set_net(s);
+    return pnet_;
+  }
+  void set_net(lite::Net *net) {net_ = net;}
   Net *pnet_;
-  lite::Net *net_;
+  lite::Net *net_ = nullptr;
+
 };
 
 }  // namespace mindspore

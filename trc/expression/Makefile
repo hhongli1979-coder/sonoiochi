@@ -26,7 +26,7 @@ OPENCV:= $(BASE_DIR)/third_party/opencv/build/lib
 MINDDATA:=$(BASE_DIR)/mindspore/lite/build/minddata
 JPEG:=$(BASE_DIR)/mindspore/lite/test/do_test
 CFLAGS:=-g -O3 -fno-rtti -std=c++17 $(INCLUDES) $(DEFINES)
-API_CFLAGS:=-g -O3 -fno-rtti -std=c++17 $(INCLUDES_API) $(DEFINES) -D_API
+API_CFLAGS:=-g -O0 -fno-rtti -std=c++17 $(INCLUDES_API) $(DEFINES) -D_API
 
 
 LDFLAGS:= -L $(RUNTIME) -L $(MINDDATA) \
@@ -77,3 +77,5 @@ run_test_lenet:
 	./make_model.sh lenet
 	LD_LIBRARY_PATH=$(MINDDATA):$(RUNTIME):$(JPEG) ./test  -m lenet -f ../system_test/models_train/lenet_fwd.mindir.ms
 	./tod_benchmark.sh lenet
+run_api:
+	LD_LIBRARY_PATH=$(MINDDATA):$(RUNTIME):$(JPEG) gdb ./api

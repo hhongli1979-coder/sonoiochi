@@ -37,9 +37,10 @@ Node *Node_Impl::Input(const std::vector<int> dims, TypeId data_type, int fmt) {
   return pnode;
 }
 namespace NN {
-Node *Input(std::vector<int> dims, TypeId data_type, int fmt) {
+Node *Input(std::vector<int> dims, DataType data_type, int fmt) {
   Node_Impl impl;
-  return impl.Input(dims, data_type, fmt);
+  auto type = static_cast<TypeId>(data_type);
+  return impl.Input(dims, type, fmt);
 }
 }  // namespace NN
 }  // namespace mindspore
