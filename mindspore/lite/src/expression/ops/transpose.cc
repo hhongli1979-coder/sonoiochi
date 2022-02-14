@@ -57,6 +57,7 @@ std::vector<EXPR *> TransposeM::Grad(EXPR *yt) {
   auto vec = data->Extract<int>();
   auto invert = Invert(vec);
   auto tran = new TransposeM(invert);
+  tran->set_name(kGradName + "/" + name() + "/" + tran->name());
   PushOp(tran);
   auto grad = (*tran)({yt});
   return grad;

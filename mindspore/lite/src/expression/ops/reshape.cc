@@ -15,7 +15,7 @@
  */
 
 #include "src/expression/ops/reshape.h"
-#include <memory>
+#include "src/expression/ops.h"
 #include "nnacl/reshape_parameter.h"
 #include "src/expression/import.h"
 
@@ -48,6 +48,13 @@ int ReshapeM::UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) {
   }
   cnode->primitive->value.value = prim;
   return RET_OK;
+}
+
+std::vector<EXPR *> ReshapeM::Grad(EXPR *yt) {
+  auto shape_of_x = input(0)->dims();
+  auto reshape = NN::Reshape(shape_of_x);
+  PushOp(reshape);
+  return (*reshape)({yt});
 }
 
 static ImportReg reg(schema::PrimitiveType_Reshape, ReturnNode<ReshapeM>);

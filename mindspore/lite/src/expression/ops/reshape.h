@@ -18,6 +18,8 @@
 #define MINDSPORE_LITE_SRC_EXPRESSION_RESHAPE_H_
 
 #include <vector>
+#include <memory>
+
 #include "src/expression/node.h"
 #include "inner/model_generated.h"
 
@@ -26,11 +28,11 @@ namespace mindspore {
 namespace lite {
 class ReshapeM : public Node {
  public:
-  ReshapeM()=default;
+  ReshapeM() = default;
   explicit ReshapeM(const std::vector<int> &shape);
   int UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) override;
+  std::vector<EXPR *> Grad(EXPR *expr) override;
 };
-
 }
 }
 #endif  // MINDSPORE_LITE_SRC_EXPRESSION_RESHAPE_H_

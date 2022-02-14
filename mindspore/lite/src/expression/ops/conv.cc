@@ -128,6 +128,7 @@ std::vector<EXPR *> ConvM::Grad(EXPR *yt) {
   EXPR *in = yt;
   if (yt->format() != NHWC) {
     in = TransposeM::TransposeCHW2HWC(yt);
+    in->node()->set_name(kGradName + "/" + name() + "/" + in->node()->name());
     PushOp(in->node());
   }
   auto inGrad = new ConvInputGradM(*this);
