@@ -50,6 +50,8 @@ TypePtr MaximumInferType(const PrimitivePtr &prim, const std::vector<AbstractBas
   auto type_y = input_args[1]->BuildType();
   MS_EXCEPTION_IF_NULL(type_x);
   MS_EXCEPTION_IF_NULL(type_y);
+  MS_LOG(INFO) << "Maximum_x_type: " << type_x->ToString();
+  MS_LOG(INFO) << "Maximum_y_type: " << type_y->ToString();
   if (type_x->isa<Complex>() || type_y->isa<Complex>()) {
     if (type_x->type_id() == kNumberTypeComplex64 && type_y->type_id() == kNumberTypeComplex64) {
       return type_x;
