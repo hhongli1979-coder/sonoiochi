@@ -67,7 +67,7 @@ int ScaleCPUKernel::InitScaleOffset() {
       return RET_ERROR;
     }
     memset(offset_, 0, scale_tensor->ElementsNum() * sizeof(float));
-  } else if (in_tensors_.size() == 3 && reinterpret_cast<float *>(in_tensors_.at(2)->data()) != nullptr) {
+  } else if (in_tensors_.size() == C3NUM && reinterpret_cast<float *>(in_tensors_.at(2)->data()) != nullptr) {
     scale_param_->const_offset_ = true;
     auto offset_tensor = in_tensors_.at(2);
     MS_CHECK_TRUE_RET(scale_tensor->ElementsNum() == offset_tensor->ElementsNum(), RET_ERROR);

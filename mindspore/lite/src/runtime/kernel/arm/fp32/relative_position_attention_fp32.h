@@ -60,7 +60,6 @@ class RelativePositionAttentionCPUKernel : public InnerKernel {
   void FreePackedBiases();
   void FreeAllPackData();
 
- private:
   // input tensors
   lite::Tensor *input_q_tensor_ = nullptr;
   lite::Tensor *input_k_tensor_ = nullptr;
