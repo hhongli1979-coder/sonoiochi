@@ -2,6 +2,7 @@
 #include "include/api/cfg.h"
 #ifdef _API
 #include "include/api/net.h"
+#define EXPR Expr
 #else
 #include "src/expression/ops.h"
 #endif
