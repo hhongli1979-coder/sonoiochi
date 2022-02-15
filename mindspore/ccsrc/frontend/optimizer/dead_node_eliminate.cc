@@ -115,11 +115,17 @@ void VisitNode(const AnfNodePtr &node, const FuncGraphAnalyzer &analyzer, std::v
     return;
   }
   if (IsPrimitiveCNode(node, prim::kPrimMakeTuple)) {
+    auto make_tuple = node->cast<CNodePtr>();
     // If make_tuple in make_tuple, visit may start with inner tuple_getitem.
     if (index_stack.empty()) {
+      for (size_t i = 1; i < make_tuple->inputs().size(); i++) {
+        std::vector<int64_t> cur_stack;
+        cur_stack.emplace_back(i - 1);
+        context_manager->AddContext(node, cur_stack);
+        VisitNode(make_tuple->input(i), analyzer, {}, seen, context_manager);
+      }
       return;
     }
-    auto make_tuple = node->cast<CNodePtr>();
     auto output_idx = index_stack.back();
     index_stack.pop_back();
     VisitNode(make_tuple->input(1 + output_idx), analyzer, index_stack, seen, context_manager);
@@ -131,7 +137,14 @@ void VisitNode(const AnfNodePtr &node, const FuncGraphAnalyzer &analyzer, std::v
       auto new_index_stack = std::vector<int64_t>(index_stack);
       VisitNode(fg->output(), analyzer, new_index_stack, seen, context_manager);
     }
+    // visit input0
+    VisitNode(node->cast<CNodePtr>()->input(0), analyzer, {}, seen, context_manager);
     return;
+  }
+  if (IsPrimitiveCNode(node, prim::kPrimDepend)) {
+    auto depend = node->cast<CNodePtr>();
+    VisitNode(depend->input(kRealInputIndexInDepend), analyzer, index_stack, seen, context_manager);
+    VisitNode(depend->input(kDependAttachNodeIndex), analyzer, {}, seen, context_manager);
   }
   if (node->isa<Parameter>()) {
     const auto &func_callers = analyzer.GetFuncGraphCallers(node->func_graph());
@@ -144,39 +157,18 @@ void VisitNode(const AnfNodePtr &node, const FuncGraphAnalyzer &analyzer, std::v
     }
     return;
   }
-  if (node->isa<ValueTuple>()) {
+  if (IsValueNode<ValueTuple>(node)) {
     // TupleGetItem's input may not be a MakeTuple but a ValueTuple.
     return;
   }
-  MS_LOG(DEBUG) << "Reach the end node: " << node->DebugString() << ", but index stack is not empty.";
-}
-
-std::vector<AnfNodePtr> GenerateOutputTempGetItems(const FuncGraphPtr &func_graph) {
-  std::vector<AnfNodePtr> output_tmp_getitems;
-  std::deque<AnfNodePtr> todo = {func_graph->output()};
-  while (!todo.empty()) {
-    const auto node = todo.back();
-    todo.pop_back();
-    MS_EXCEPTION_IF_NULL(node->abstract());
-    if (!node->abstract()->isa<abstract::AbstractTuple>()) {
-      if (node != func_graph->output()) {
-        output_tmp_getitems.emplace_back(node);
-      }
-      continue;
-    }
-    auto abstract_tuple = node->abstract()->cast<abstract::AbstractTuplePtr>();
-    MS_EXCEPTION_IF_NULL(abstract_tuple);
-    int64_t index = 0;
-    for (const auto &elm : abstract_tuple->elements()) {
-      auto new_tuple_getitem =
-        func_graph->NewCNodeInOrder({NewValueNode(prim::kPrimTupleGetItem), node, NewValueNode(MakeValue(index))});
-      new_tuple_getitem->set_abstract(elm);
-      MS_LOG(INFO) << "New tuple getitem: " << new_tuple_getitem->DebugString() << ", index: " << index;
-      todo.push_front(new_tuple_getitem);
-      index++;
+  // kernel nodes and update start and so on...
+  if (node->isa<CNode>()) {
+    auto cnode = node->cast<CNodePtr>();
+    for (const auto &input : cnode->inputs()) {
+      VisitNode(input, analyzer, {}, seen, context_manager);
     }
   }
-  return output_tmp_getitems;
+  MS_LOG(DEBUG) << "Reach the end node: " << node->DebugString() << ", but index stack is not empty.";
 }
 
 bool IsScalarValueNode(const AnfNodePtr &node) {
@@ -218,8 +210,7 @@ bool EraseMakeTupleInput(const std::vector<AnfNodePtr> &make_tuples, const FuncG
       // If make_tuple was not visited ,it may be a make tuple of swith_layer or addn and some other ops.
       auto input_edge_visited = context_manager.IndexVisited(make_tuple_cnode, i - 1);
       // Can use `context_manager.contexts_.find(make_tuple_cnode) != context_manager.contexts_.end()`.
-      auto make_tuple_visited = make_tuple_cnode->seen_ == seen;
-      if (!input_edge_visited && make_tuple_visited) {
+      if (!input_edge_visited) {
         change = EraseNode(make_tuple_cnode, i, func_graph->manager()) || change;
       }
     }
@@ -304,6 +295,10 @@ bool EraseDeadValues(const std::vector<AnfNodePtr> &value_tuple_nodes, const Con
   for (const auto &value_tuple : value_tuple_nodes) {
     auto it = context_manager.contexts_.find(value_tuple);
     if (it == context_manager.contexts_.end()) {
+      continue;
+    }
+    // ValueTuple may be a input of real kernel.
+    if (it->second->index_stacks_.empty()) {
       continue;
     }
     HashMap<ValuePtr, HashSet<int64_t>> visited_values;
@@ -520,6 +515,16 @@ std::shared_ptr<OrderedSet<FuncGraphPtr>> GetAllFuncGraphs(const std::vector<Anf
   return func_graphs;
 }
 
+void EliminatePrims(const FuncGraphPtr &func_graph) {
+  const auto &all_nodes = TopoSort(func_graph->return_node(), SuccDeeperSimple, AlwaysInclude);
+  for (auto &node : all_nodes) {
+    if (IsPrimitiveCNode(node, prim::kPrimBiasAddGrad)) {
+      auto manager = func_graph->manager();
+      manager->Replace(node, MakeScalarZero());
+    }
+  }
+}
+
 bool EliminateDeadNode(const FuncGraphPtr &func_graph) {
   // Travers all tuple getitem nodes to visit.
   FuncGraphAnalyzer analyzer(func_graph);
@@ -537,15 +542,7 @@ bool EliminateDeadNode(const FuncGraphPtr &func_graph) {
     auto visited_nodes = SearchVisitNodes(func_graph);
     auto seen = NewSeenGeneration();
     std::vector<int64_t> index_stack;
-    // Visit from all tuple_getitem.
-    for (const auto &tuple_getitem : (*visited_nodes)["tuple_getitem"]) {
-      VisitNode(tuple_getitem, analyzer, index_stack, seen, &context_manager);
-    }
-    // Visit from root graph output.
-    const auto &output_getitems = GenerateOutputTempGetItems(func_graph);
-    for (const auto &tuple_getitem : output_getitems) {
-      VisitNode(tuple_getitem, analyzer, index_stack, seen, &context_manager);
-    }
+    VisitNode(func_graph->output(), analyzer, index_stack, seen, &context_manager);
     // 1. Erase all make tuple's unused input.
     cycle_change =
       EraseMakeTupleInput((*visited_nodes)["make_tuple"], func_graph, context_manager, seen) || cycle_change;
