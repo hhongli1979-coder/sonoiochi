@@ -154,7 +154,7 @@ int MaxPoolM::UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) {
 
 std::vector<EXPR *> MaxPoolM::Grad(EXPR *yt) {
   auto in = yt;
-  if (yt->format() != NHWC) {
+  if (yt->format() != NHWC && yt->dims().size() == 4) {
     in = TransposeM::TransposeCHW2HWC(yt);
     in->node()->set_name(kGradName + "/" + name() + "/" + in->node()->name());
     PushOp(in->node());
@@ -180,7 +180,7 @@ int AvgPoolM::UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) {
 
 std::vector<EXPR *> AvgPoolM::Grad(EXPR *yt) {
   auto in = yt;
-  if (yt->format() != NHWC) {
+  if (yt->format() != NHWC && yt->dims().size() == 4) {
     in = TransposeM::TransposeCHW2HWC(yt);
     in->node()->set_name(kGradName + "/" + name() + "/" + in->node()->name());
     PushOp(in->node());
