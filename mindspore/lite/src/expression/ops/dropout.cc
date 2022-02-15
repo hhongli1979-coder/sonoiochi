@@ -26,26 +26,24 @@
 namespace mindspore {
 
 Node *Node_Impl::DropOut(float ratio) {
-  auto pnode = new (std::nothrow) Node();
-  if (pnode == nullptr) {
-    MS_LOG(ERROR) << "Cannot allocate node";
-    return nullptr;
-  }
-  pnode->impl_.reset(this);
-  pnode_ = pnode;
   auto node = lite::NN::DropOut(ratio);
   if (node == nullptr) {
     MS_LOG(ERROR) << "Cannot allocate operation";
     return nullptr;
   }
   node_ = node;
-  return pnode;
+  return pnode_;
 }
 
 namespace NN {
 Node *DropOut(float ratio) {
-  Node_Impl impl;
-  return impl.DropOut(ratio);
+  auto node = new Node();
+  if (node == nullptr) {
+  MS_LOG(ERROR) << "Cannot allocate node";
+  return nullptr;
+  }
+  auto impl = Node_Impl::GetImpl(node);
+  return impl->DropOut(ratio);
 }
 }
 namespace lite {

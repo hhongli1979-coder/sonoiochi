@@ -36,13 +36,14 @@ class Net;
 
 class Node {
   public:
+  Node();
   std::vector<Expr *> operator()(const std::vector<Expr *> &inputs);
   Expr *Create(std::string name);
   private:
   friend Node_Impl;
   friend Net_Impl;
   friend Net;
-  std::shared_ptr<Node_Impl> impl_;
+  std::shared_ptr<Node_Impl> impl_ = nullptr;
 };
 
 class Net {
@@ -60,6 +61,7 @@ class Net {
    void Add(Node *node);
    void Add(Net *net);
   private:
+  friend Net_Impl;
   std::shared_ptr<Net_Impl> impl_;
 };
 

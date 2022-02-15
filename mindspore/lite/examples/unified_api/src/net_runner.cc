@@ -120,11 +120,11 @@ NetRunner::~NetRunner() {
 
 class NetWithLoss: public Graph {
   public:
-  NetWithLoss(Graph net, Graph loss): net_(net),loss_(loss) {
+  NetWithLoss(Graph *net, Node *loss): net_(net),loss_(loss) {
   }
-  std::vector<EXPR *> construct(const std::vector<EXPR *> &inputs) override {
-    EXPR *input = inputs[0];
-    EXPR *label = inputs[1];
+  std::vector<Expr *> construct(const std::vector<Expr *> &inputs) override {
+    Expr *input = inputs[0];
+    Expr *label = inputs[1];
     auto x = net_({input});
     x = loss_({x[0], label});
     return x;
@@ -150,7 +150,10 @@ void NetRunner::InitAndFigureInputs() {
     std::cout << "Error " << status << " during serialization of graph " << ms_file_;
     MS_ASSERT(status != mindspore::kSuccess);
   }
-
+  
+  // Net *mnv2=Mobilentv2();
+  // graph->SetNet(mnv2);
+  
   auto cfg = std::make_shared<mindspore::TrainCfg>();
   if (enable_fp16_) {
     cfg.get()->optimization_level_ = mindspore::kO2;
@@ -158,11 +161,11 @@ void NetRunner::InitAndFigureInputs() {
 
   model_ = new mindspore::Model();
   MS_ASSERT(model_ != nullptr);
-  
-  auto netWithLoss = new NetWithLoss(graph_,NN::SoftmaxCrossEntopy());
-  auto optimizer = NN:Adam(graph_->params(),1e-3);
+
+  Graph* netWithLoss = NetWithLoss(graph_,NN::SoftmaxCrossEntopy());
   // status = model_->Build(mindspore::GraphCell(*graph_), context, cfg);
-  status = model_->BuildTrain(graph_, mindspore::GraphCell(*netWithLoss), optimizer,context, cfg);
+  
+  status = model_->BuildTrain(graph_, netWithLoss, optimizer,context, cfg);
   if (status != mindspore::kSuccess) {
     std::cout << "Error " << status << " during build of model " << ms_file_;
     MS_ASSERT(status != mindspore::kSuccess);

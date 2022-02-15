@@ -27,19 +27,26 @@
 
 namespace mindspore {
 
-class Net_Impl {
+class Net_Impl  {
  public:
-  Net_Impl(Net *p) : pnet_(p) {
-  }
   Net *Sequential() {
     auto s = lite::NN::Sequential();
     set_net(s);
     return pnet_;
   }
-  void set_net(lite::Net *net) {net_ = net;}
+  void set_net(lite::Net *net) {
+    if (net_ != nullptr) delete net_;
+    net_ = net;
+  }
+  void set_pnet(Net *net) { pnet_ = net;}
+  lite::Net *net() {return net_;}
+  static Net_Impl *GetImpl(Net *net) {
+    return net->impl_.get();
+
+  }
+  private:
   Net *pnet_;
   lite::Net *net_ = nullptr;
-
 };
 
 }  // namespace mindspore
