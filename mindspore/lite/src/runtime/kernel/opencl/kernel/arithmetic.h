@@ -35,6 +35,7 @@ class ArithmeticOpenCLKernel : public OpenCLKernel {
   int Run() override;
   int Prepare() override;
   int CheckSpecs() override;
+  int CheckSpecsWithoutShape() override;
   void InitGpuTensorInfoShape();
   int InitWeights() override;
   int SetConstArgs() override;

@@ -38,7 +38,7 @@ using mindspore::schema::PrimitiveType_BiasAdd;
 using mindspore::schema::PrimitiveType_Eltwise;
 
 namespace mindspore::kernel {
-int ArithmeticOpenCLKernel::CheckSpecs() {
+int ArithmeticOpenCLKernel::CheckSpecsWithoutShape() {
   for (auto &tensor : in_tensors_) {
     if (tensor->data_type() != kNumberTypeFloat32 && tensor->data_type() != kNumberTypeFloat16) {
       MS_LOG(WARNING) << "ArithmeticOpenCLKernel only support fp32/fp16 input";
@@ -76,11 +76,13 @@ int ArithmeticOpenCLKernel::CheckSpecs() {
   return RET_OK;
 }
 
+int ArithmeticOpenCLKernel::CheckSpecs() { return RET_OK; }
+
 int ArithmeticOpenCLKernel::SetGlobalLocal() {
   if (element_flag_) {
     global_size_ = {out_shape_.width, out_shape_.height};
   } else {
-    global_size_ = {out_shape_.Slice, out_shape_.W, out_shape_.H * out_shape_.N};
+    global_size_ = {out_shape_.Slice, out_shape_.W, out_shape_.H * out_shape_.D * out_shape_.N};
   }
   AlignGlobalLocal(global_size_, {});
   return RET_OK;
@@ -92,7 +94,7 @@ void SwitchGpuTensorInfoNWDim(GpuTensorInfo *gpuTensorInfo) {
   gpuTensorInfo->W = tmp;
 
   gpuTensorInfo->width = gpuTensorInfo->W * gpuTensorInfo->Slice;
-  gpuTensorInfo->height = gpuTensorInfo->H * gpuTensorInfo->N;
+  gpuTensorInfo->height = gpuTensorInfo->H * gpuTensorInfo->D * gpuTensorInfo->N;
 }
 
 int ArithmeticOpenCLKernel::InitWeights() {
@@ -124,7 +126,7 @@ int ArithmeticOpenCLKernel::InitWeights() {
 }
 
 int ArithmeticOpenCLKernel::SetConstArgs() {
-  int arg_idx = 3;
+  int arg_idx = CLARGSINDEX3;
   if (!element_flag_) {
     cl_int4 in0_shape = {static_cast<int>(in0_shape_.N), static_cast<int>(in0_shape_.H), static_cast<int>(in0_shape_.W),
                          static_cast<int>(in0_shape_.Slice)};

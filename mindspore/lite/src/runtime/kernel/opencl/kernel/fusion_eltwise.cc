@@ -297,7 +297,7 @@ int FusionEltwiseOpenCLKernel::InitWeights() {
 
 int FusionEltwiseOpenCLKernel::SetGlobalLocal() {
   auto output = GpuTensorInfo(out_tensors_.front());
-  global_size_ = {output.N * output.H, output.W, output.Slice};
+  global_size_ = {output.N * output.D * output.H, output.W, output.Slice};
   local_size_ = {};
   AlignGlobalLocal(global_size_, local_size_);
   return RET_OK;
@@ -305,8 +305,8 @@ int FusionEltwiseOpenCLKernel::SetGlobalLocal() {
 
 int FusionEltwiseOpenCLKernel::SetConstArgs() {
   auto output = GpuTensorInfo(out_tensors_.front());
-  cl_int4 output_shape = {static_cast<cl_int>(output.N), static_cast<cl_int>(output.H), static_cast<cl_int>(output.W),
-                          static_cast<cl_int>(output.C)};
+  cl_int4 output_shape = {static_cast<cl_int>(output.N), static_cast<cl_int>(output.D * output.H),
+                          static_cast<cl_int>(output.W), static_cast<cl_int>(output.C)};
   int arg_idx = 0;
   int scalar_idx = 0;
   int buffer_idx = 0;
