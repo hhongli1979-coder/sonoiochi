@@ -39,6 +39,10 @@ Node::Node() {
   impl_->set_pnode(this);
 }
 
+void Node::Add(NetBase *element) {
+  MS_LOG(ERROR) << "wrong call";
+}
+
 Net::Net(std::string name) {
   auto net = std::make_shared<Net_Impl>();
   if (net == nullptr) {
@@ -99,16 +103,6 @@ std::shared_ptr<NodeSet> Net::trainable_params() {
   return node_set;
 }
 
-void Net::Add(Node *node) {
-  auto node_lite = node->impl_->node();
-  impl_->net()->Add(node_lite);
-}
-
-void Net::Add(Net *net) {
-  auto net_lite = net->impl_->net();
-  impl_->net()->Add(net_lite);
-}
-
 int Net::MakeMs(std::string file_name) {
   auto graph = impl_->net()->MakeMs(file_name);
   if (graph == nullptr) {
@@ -129,11 +123,9 @@ Net *Net::TrainNet(Node *optimizer, Node *loss_fn, std::vector<Expr *> inputs) {
   return this;
 }
 
-namespace NN {
-Net *Sequential() {
-  auto net = new Net();
-  auto impl = Net_Impl::GetImpl(net);
-  return impl->Sequential();
+void Net::Add(NetBase *element) {
+  MS_LOG(ERROR) << "wrong call";
 }
-}  // namespace NN
+
+
 }  // namespace mindspore

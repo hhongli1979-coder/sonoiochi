@@ -34,11 +34,19 @@ class Net_Impl;
 class NodeSet;
 class Net;
 
-class Node {
+class NetBase {
+   public:
+   NetBase()=default;
+   virtual std::vector<Expr *> operator()(const std::vector<Expr *> &inputs)=0;
+   virtual void Add(NetBase *element) = 0;
+};
+
+class Node : public NetBase {
   public:
   Node();
-  std::vector<Expr *> operator()(const std::vector<Expr *> &inputs);
   Expr *Create(std::string name);
+  std::vector<Expr *> operator()(const std::vector<Expr *> &inputs) override;
+  void Add(NetBase *element) override;
   private:
   friend Node_Impl;
   friend Net_Impl;
@@ -46,7 +54,7 @@ class Node {
   std::shared_ptr<Node_Impl> impl_ = nullptr;
 };
 
-class Net {
+class Net : public NetBase {
    public:
    Net();
    Net(std::string name);
@@ -58,8 +66,7 @@ class Net {
    std::shared_ptr<NodeSet> trainable_params();
    int MakeMs(std::string file_name);
    Net *TrainNet(Node *optimizer, Node *loss_fn, std::vector<Expr *> inputs);
-   void Add(Node *node);
-   void Add(Net *net);
+   void Add(NetBase *element) override;
   private:
   friend Net_Impl;
   std::shared_ptr<Net_Impl> impl_;

@@ -27,13 +27,16 @@
 
 namespace mindspore {
 
+class Sequential : public Net {
+  public:
+  void Add(NetBase *n) override;
+  std::vector<Expr *> construct(const std::vector<Expr *> &inputs) override;
+  private:
+  std::vector<NetBase *> ops_;
+};
+
 class Net_Impl  {
  public:
-  Net *Sequential() {
-    auto s = lite::NN::Sequential();
-    set_net(s);
-    return pnet_;
-  }
   void set_net(lite::Net *net) {
     if (net_ != nullptr) delete net_;
     net_ = net;
