@@ -112,6 +112,10 @@ file(GLOB_RECURSE MINDSPORE_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         # dont remove the 4 lines above
         "../../../mindspore/ccsrc/debug/data_dump/dump_json_parser.cc"
         "../../../mindspore/ccsrc/debug/common.cc"
+        "../../../mindspore/ccsrc/debug/rdr/base_recorder.cc"
+        "../../../mindspore/ccsrc/debug/rdr/string_recorder.cc"
+        "../../../mindspore/ccsrc/debug/rdr/stream_exec_order_recorder.cc"
+        "../../../mindspore/ccsrc/debug/env_config_parser.cc"
         "../../../mindspore/ccsrc/plugin/device/ascend/hal/hccl_adapter/all_to_all_v_calc_param.cc"
         "../../../mindspore/ccsrc/runtime/device/kernel_runtime.cc"
         "../../../mindspore/ccsrc/runtime/device/memory_manager.cc"
@@ -230,6 +234,11 @@ if(ENABLE_SECURITY)
     list(REMOVE_ITEM MINDSPORE_SRC_LIST "../../../mindspore/ccsrc/profiler/device/ascend/ascend_profiling.cc")
     list(REMOVE_ITEM MINDSPORE_SRC_LIST "../../../mindspore/ccsrc/profiler/device/ascend/options.cc")
     list(REMOVE_ITEM MINDSPORE_SRC_LIST "../../../mindspore/ccsrc/debug/data_dump/dump_json_parser.cc")
+    file(GLOB_RECURSE _DEBUG_RDR_FILES RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
+            "../../../mindspore/ccsrc/debug/rdr/*.cc"
+            )
+    list(REMOVE_ITEM MINDSPORE_SRC_LIST ${_DEBUG_RDR_FILES})
+    list(REMOVE_ITEM MINDSPORE_SRC_LIST "../../../mindspore/ccsrc/debug/env_config_parser.cc")
 endif()
 list(REMOVE_ITEM MINDSPORE_SRC_LIST "../../../mindspore/ccsrc/profiler/device/ascend/parallel_strategy_profiling.cc")
 
