@@ -36,10 +36,6 @@ class PoolingM : public Node {
   int UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode);
   template<typename T>
   int UnPopulateGrad(const std::unique_ptr<schema::CNodeT> &cnode);
-  // template<>
-  // int UnPopulate<schema::AvgPoolGradT>(const std::unique_ptr<schema::CNodeT> &cnode);
-  // template<>
-  // int UnPopulate<schema::MaxPoolGradT>(const std::unique_ptr<schema::CNodeT> &cnode);
  private:
   void UpdateRoundMode(const PoolingParameter *param, enum schema::RoundMode *round_mode);
   int GetMode(std::string mode);

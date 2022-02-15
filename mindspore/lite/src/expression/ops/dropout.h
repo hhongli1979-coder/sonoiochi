@@ -41,3 +41,4 @@ class DropOutGradM: public Node {
 }
 
 #endif // MINDSPORE_LITE_SRC_EXPRESSION_DROPOUT_H_
+

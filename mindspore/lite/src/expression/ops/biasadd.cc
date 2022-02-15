@@ -44,8 +44,9 @@ void BiasAddM::SetLearn() { AddLearn(input(1)->node()); }
 
 std::vector<EXPR *> BiasAddM::Grad(EXPR *yt) {
   auto in = yt;
-  if (yt->format() != NHWC) {
+  if (yt->format() != NHWC && yt->dims().size() == 4) {
     in = TransposeM::TransposeCHW2HWC(yt);
+    in->node()->set_name(kGradName + "/" + name() + "/" + in->node()->name());
     PushOp(in->node());
   }
   auto grad_node = new (std::nothrow) BiasAddGradM(*this);

@@ -1,7 +1,7 @@
 BASE_DIR=$(shell git rev-parse --show-toplevel)
 APP:=lenet
 
-SRC:=main.cc mobilenetv2.cc
+SRC:=main.cc mobilenetv2.cc Lenet.cc
 OBJ:=$(SRC:.cc=.o)
 INCLUDES := -I $(BASE_DIR)/mindspore/lite/build/schema
 INCLUDES += -I $(BASE_DIR)/mindspore/lite/build
@@ -66,8 +66,16 @@ clean:
 
 
 run_lenet:
-	LD_LIBRARY_PATH=$(MINDDATA):$(RUNTIME):$(JPEG) ./lenet
-run_test:
-	LD_LIBRARY_PATH=$(MINDDATA):$(RUNTIME):$(JPEG) ./test ../system_test/models_train/mobilenetv2_fwd.mindir.ms	
+	LD_LIBRARY_PATH=$(MINDDATA):$(RUNTIME):$(JPEG) ./lenet -m lenet
+run_mbv2:
+	LD_LIBRARY_PATH=$(MINDDATA):$(RUNTIME):$(JPEG) ./lenet -m mobilenetv2	
+run_test_mbv2:
+	./make_model.sh mobilenetv2
+	LD_LIBRARY_PATH=$(MINDDATA):$(RUNTIME):$(JPEG) ./test  -m mobilenetv2 -f ../system_test/models_train/mobilenetv2_fwd.mindir.ms	
+	./tod_benchmark.sh mobilenetv2
+run_test_lenet:
+	./make_model.sh lenet
+	LD_LIBRARY_PATH=$(MINDDATA):$(RUNTIME):$(JPEG) ./test  -m lenet -f ../system_test/models_train/lenet_fwd.mindir.ms
+	./tod_benchmark.sh lenet
 run_api:
 	LD_LIBRARY_PATH=$(MINDDATA):$(RUNTIME):$(JPEG) gdb ./api

@@ -70,8 +70,11 @@ class Node_Impl {
   Node *Dense(const DenseConfig &cfg);
   Node *Div();
   Node *DropOut(float keep_ratio = 0.5);
+  Node *Flatten();
   Node *Input(std::vector<int> dims, TypeId data_type = kNumberTypeFloat32, int fmt = NHWC);
   Node *Mul();
+  Node *MaxPool2D(const PoolingConfig &cfg);
+  Node *AvgPool2D(const PoolingConfig &cfg);
   Node *Neg();
   Node *ReduceMean(bool keep_dims, const std::vector<int> &dims);
   Node *ReduceSum(bool keep_dims, const std::vector<int> &dims);

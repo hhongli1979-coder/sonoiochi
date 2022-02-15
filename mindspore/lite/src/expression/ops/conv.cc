@@ -124,8 +124,9 @@ int ConvM::GetMode(std::string mode) {
 std::vector<EXPR *> ConvM::Grad(EXPR *yt) {
   // Generate Input Grad
   EXPR *in = yt;
-  if (yt->format() != NHWC) {
+  if (yt->format() != NHWC && yt->dims().size() == 4) {
     in = TransposeM::TransposeCHW2HWC(yt);
+    in->node()->set_name(kGradName + "/" + name() + "/" + in->node()->name());
     PushOp(in->node());
   }
   auto inGrad = new ConvInputGradM(*this);

@@ -15,9 +15,47 @@
  */
 
 #include "src/expression/ops/pooling.h"
+#include "src/expression/ops.h"
 #include "src/expression/import.h"
+#include "src/cxx_api/expression/node_impl.h"
+#include "src/expression/ops/transpose.h"
 
+namespace mindspore {
+Node *Node_Impl::MaxPool2D(const PoolingConfig &cfg) {
+  auto pnode = new (std::nothrow) Node();
+  if (pnode == nullptr) {
+    MS_LOG(ERROR) << "Cannot allocate node";
+    return nullptr;
+  }
+  pnode->impl_.reset(this);
+  pnode_ = pnode;
+  auto node = lite::NN::MaxPool2D(cfg);
+  if (node == nullptr) {
+    MS_LOG(ERROR) << "Cannot allocate operation";
+    return nullptr;
+  }
+  node_ = node;
+  return pnode;
+}
 
+Node *Node_Impl::AvgPool2D(const PoolingConfig &cfg) {
+  auto pnode = new (std::nothrow) Node();
+  if (pnode == nullptr) {
+    MS_LOG(ERROR) << "Cannot allocate node";
+    return nullptr;
+  }
+  pnode->impl_.reset(this);
+  pnode_ = pnode;
+  auto node = lite::NN::AvgPool2D(cfg);
+  if (node == nullptr) {
+    MS_LOG(ERROR) << "Cannot allocate operation";
+    return nullptr;
+  }
+  node_ = node;
+  return pnode;
+}
+
+}
 namespace mindspore {
 namespace lite {
 
@@ -41,7 +79,6 @@ PoolingM::PoolingM(const PoolingConfig &cfg) : Node() {
   }
   pool_param->pad_mode_ = static_cast<PadMode>(pad_mode + Pad_pad);
   pool_param->round_mode_ = RoundMode_Floor;
-  pool_param->pool_mode_ = PoolMode_MaxPool;
   pool_param->act_type_ = ActType_No;
 }
 
@@ -84,6 +121,7 @@ int PoolingM::UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) {
   UpdateRoundMode(param, &prim->round_mode);
   prim->global = param->global_;
   prim->activation_type = schema::ActivationType_NO_ACTIVATION;
+  cnode->primitive->value.value = prim;
   return RET_OK;
 }
 
@@ -98,11 +136,14 @@ int PoolingM::UnPopulateGrad(const std::unique_ptr<schema::CNodeT> &cnode) {
   prim->kernel_size = {param->window_h_, param->window_w_};
   prim->strides = {param->stride_h_, param->stride_w_};
   prim->pad_mode = static_cast<schema::PadMode>(param->pad_mode_);
+  cnode->primitive->value.value = prim;
   return RET_OK;
 }
 
 // Max pooling Definition
-MaxPoolM::MaxPoolM(const PoolingConfig &cfg) : PoolingM() {
+MaxPoolM::MaxPoolM(const PoolingConfig &cfg) : PoolingM(cfg) {
+  auto param = reinterpret_cast<PoolingParameter *>(OpParam());
+  param->pool_mode_ = PoolMode_MaxPool;
   set_primitive(schema::PrimitiveType_MaxPoolFusion);
   set_name(UniqueName("MaxPool"));
 }
@@ -112,14 +153,23 @@ int MaxPoolM::UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) {
 }
 
 std::vector<EXPR *> MaxPoolM::Grad(EXPR *yt) {
+  auto in = yt;
+  if (yt->format() != NHWC && yt->dims().size() == 4) {
+    in = TransposeM::TransposeCHW2HWC(yt);
+    in->node()->set_name(kGradName + "/" + name() + "/" + in->node()->name());
+    PushOp(in->node());
+  }
   auto pool_grad = new MaxPoolGradM(*this);
-  return (*pool_grad)({input(0), output(0), yt});
+  PushOp(pool_grad);
+  return (*pool_grad)({input(0), output(0), in});
 }
 
 static ImportReg maxPoolReg(schema::PrimitiveType_MaxPoolFusion, ReturnNode<MaxPoolM>);
 
 // Avg pooling Definition
-AvgPoolM::AvgPoolM(const PoolingConfig &cfg) : PoolingM() {
+AvgPoolM::AvgPoolM(const PoolingConfig &cfg) : PoolingM(cfg) {
+  auto param = reinterpret_cast<PoolingParameter *>(OpParam());
+  param->pool_mode_ = PoolMode_AvgPool;
   set_primitive(schema::PrimitiveType_AvgPoolFusion);
   set_name(UniqueName("AvgPool"));
 }
@@ -129,8 +179,15 @@ int AvgPoolM::UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) {
 }
 
 std::vector<EXPR *> AvgPoolM::Grad(EXPR *yt) {
+  auto in = yt;
+  if (yt->format() != NHWC && yt->dims().size() == 4) {
+    in = TransposeM::TransposeCHW2HWC(yt);
+    in->node()->set_name(kGradName + "/" + name() + "/" + in->node()->name());
+    PushOp(in->node());
+  }
   auto pool_grad = new AvgPoolGradM(*this);
-  return (*pool_grad)({input(0), output(0), yt});
+  PushOp(pool_grad);
+  return (*pool_grad)({input(0), output(0), in});
 }
 
 static ImportReg avgPoolReg(schema::PrimitiveType_AvgPoolFusion, ReturnNode<AvgPoolM>);
@@ -138,7 +195,8 @@ static ImportReg avgPoolReg(schema::PrimitiveType_AvgPoolFusion, ReturnNode<AvgP
 
 
 // Max Pool Grad Definition
-MaxPoolGradM::MaxPoolGradM(MaxPoolM &node) : PoolingM() {
+MaxPoolGradM::MaxPoolGradM(MaxPoolM &node) {
+  Node();
   CloneOpParam<PoolingParameter>(node.OpParam());
   set_primitive(schema::PrimitiveType_MaxPoolGrad);
   set_name(kGradName + "/" + node.name()  + "/MaxPoolGrad");
@@ -149,7 +207,8 @@ int MaxPoolGradM::UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) {
 }
 
 // Avg Pool Grad Definition
-AvgPoolGradM::AvgPoolGradM(AvgPoolM &node) : PoolingM() {
+AvgPoolGradM::AvgPoolGradM(AvgPoolM &node) {
+  Node();
   CloneOpParam<PoolingParameter>(node.OpParam());
   set_primitive(schema::PrimitiveType_AvgPoolGrad);
   set_name(kGradName + "/" + node.name()  + "/AvgPoolGrad");
