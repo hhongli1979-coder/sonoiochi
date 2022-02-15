@@ -811,6 +811,7 @@ void PushTupleTensor(const VectorRef &args, const std::vector<AnfNodePtr> &param
 void MindRTBackend::RunGraphBySingleOp(const std::vector<KernelGraphPtr> &graphs,
                                        const std::vector<std::vector<tensor::TensorPtr>> &inputs, VectorRef *outputs) {
   SyncLazyTasks();
+  async_ = false;
   MS_EXCEPTION_IF_NULL(graph_compiler_);
   auto &op_lazy_builder = runtime::OpLazyBuilder::GetInstance();
   op_lazy_builder.Register([this]() { LazyExecuteTaskCallback(); });
@@ -871,6 +872,7 @@ void MindRTBackend::RunGraphBySingleOp(const std::vector<KernelGraphPtr> &graphs
       graph_compiler_->ClearAllBucket(graph->graph_id());
     }
   }
+  async_ = true;
 }
 
 void MindRTBackend::RunGraph(const ActorInfo &actor_info, const VectorRef &args, VectorRef *outputs) {
@@ -1237,7 +1239,13 @@ void MindRTBackend::RunSingleOpGraph(const KernelGraphPtr &graph,
   // Run actor DAG.
   const auto &actor_set = runtime::GraphScheduler::GetInstance().Fetch(graph_compiler_info->name_);
   MS_EXCEPTION_IF_NULL(actor_set);
-  runtime::GraphScheduler::GetInstance().RunAsync(actor_set, {tensors_without_value_node});
+  if (async_) {
+    runtime::GraphScheduler::GetInstance().RunAsync(actor_set, {tensors_without_value_node});
+  } else {
+    runtime::GraphScheduler::GetInstance().Run(actor_set, {}, {tensors_without_value_node},
+                                               new_input_tensors.empty() ? input_tensors : new_input_tensors,
+                                               runtime::GraphExecutionStrategy::kStep);
+  }
   runtime::GraphScheduler::GetInstance().set_pre_actor_info(graph_compiler_info->name_);
 
   // Release the kernel resource.

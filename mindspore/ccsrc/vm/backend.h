@@ -207,6 +207,9 @@ class MindRTBackend : public Backend {
   uint32_t device_id_;
   int ms_execution_mode_{kGraphMode};
   int real_execution_mode_{kGraphMode};
+
+  // DEBUG
+  inline static bool async_ = true;
 };
 using MindRTBackendPtr = std::shared_ptr<compile::MindRTBackend>;
 }  // namespace compile
