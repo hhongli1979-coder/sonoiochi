@@ -1088,13 +1088,6 @@ bool DfGraphConvertor::IsControlEdgeNode(const AnfNodePtr &node) {
     if (name.empty()) {
       return false;
     }
-
-    // Ignore apply node of Load, Depend, UpdateState, make_tuple, return
-    if ((name == prim::kPrimLoad->name()) || (name == prim::kPrimDepend->name()) ||
-        (name == prim::kPrimUpdateState->name()) || (name == prim::kPrimMakeTuple->name()) ||
-        (name == prim::kPrimReturn->name())) {
-      return false;
-    }
   }
   return true;
 }
