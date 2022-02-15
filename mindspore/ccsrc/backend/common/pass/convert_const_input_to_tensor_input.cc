@@ -20,6 +20,7 @@
 #include <set>
 
 #include "ir/graph_utils.h"
+#include "utils/convert_utils.h"
 #include "backend/common/optimizer/helper.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "backend/common/session/kernel_graph.h"
@@ -38,7 +39,7 @@ AnfNodePtr CreateTensorInput(const KernelGraphPtr &kernel_graph, const AnfNodePt
   if (value->isa<Scalar>()) {
     tensor_ptr = ScalarToTensor(value->cast<ScalarPtr>());
   } else if (value->isa<ValueTuple>()) {
-    tensor_ptr = CreateTupleTensor(value->cast<ValueTuplePtr>());
+    tensor_ptr = ScalarTupleToTensor(value->cast<ValueTuplePtr>());
   } else {
     MS_LOG(EXCEPTION) << "The value should be a scalar or value tuple";
   }

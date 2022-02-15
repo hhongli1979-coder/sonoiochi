@@ -30,6 +30,7 @@
 #include "kernel/common_utils.h"
 #include "backend/common/optimizer/helper.h"
 #include "utils/anf_utils.h"
+#include "utils/convert_utils.h"
 
 namespace mindspore {
 namespace session {
