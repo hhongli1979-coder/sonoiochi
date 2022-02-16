@@ -15,6 +15,7 @@
  */
 
 #include "src/expression/net.h"
+#include <vector>
 #include "src/expression/ops.h"
 #include "src/expression/export.h"
 #include "src/expression/ops/addn.h"
@@ -200,7 +201,6 @@ Net *Net::TrainNet(Node *optimizer, Node *loss_fn, std::vector<EXPR *> inputs) {
 int Net::Save(const schema::MetaGraphT &graph, std::string file_name) {
   return MetaGraphSerializer::Save(graph, file_name);
 }
-
 
 Net::~Net() {
 #if 0

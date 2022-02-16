@@ -78,4 +78,4 @@ run_test_lenet:
 	LD_LIBRARY_PATH=$(MINDDATA):$(RUNTIME):$(JPEG) ./test  -m lenet -f ../system_test/models_train/lenet_fwd.mindir.ms
 	./tod_benchmark.sh lenet
 run_api:
-	LD_LIBRARY_PATH=$(MINDDATA):$(RUNTIME):$(JPEG) gdb ./api
+	LD_LIBRARY_PATH=$(MINDDATA):$(RUNTIME):$(JPEG) $(arg) ./api

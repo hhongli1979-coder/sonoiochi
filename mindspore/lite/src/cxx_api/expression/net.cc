@@ -61,6 +61,7 @@ Net::Net(std::string name) {
 
 Net::Net() : Net("") {}
 
+
 std::vector<Expr *> Net::construct(const std::vector<Expr *> &inputs) {
   auto in = Expr::convert(inputs);
   auto out = impl_->net()->construct(in);

@@ -37,6 +37,7 @@ class Sequential : public Net {
 
 class Net_Impl  {
  public:
+  virtual ~Net_Impl();
   void set_net(lite::Net *net) {
     if (net_ != nullptr) delete net_;
     net_ = net;
