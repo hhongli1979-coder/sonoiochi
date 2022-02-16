@@ -48,7 +48,8 @@ class QueryCompiler:
     ):
         by_dataframe = None
         by_names = None
-        if hashable(by):
+        drop = False
+        if hashable(by) and not isinstance(by, pandas.Grouper):
             drop = by in input_dataframe.columns
             if axis == 0 and by in input_dataframe.columns:
                 by_dataframe = input_dataframe.backend_frame.get_columns(by)
@@ -61,27 +62,45 @@ class QueryCompiler:
                 by_dataframe = input_dataframe.backend_frame.get_columns(by)
                 by_names = by
             drop = True
+        elif isinstance(by, pandas.Grouper):
+            pass
         else:
             raise NotImplementedError(f"Current DataFrame groupby doesn't support {type(by)} type keys.")
 
-        from ..groupby import DataFrameGroupBy
+        from ..groupby import DataFrameGroupBy, SeriesGroupBy
 
-        result = DataFrameGroupBy(
-            obj=input_dataframe,
-            by=by,
-            axis=axis,
-            level=level,
-            as_index=as_index,
-            sort=sort,
-            group_keys=group_keys,
-            squeeze=squeeze,
-            observed=observed,
-            dropna=dropna,
-            by_names=by_names,
-            by_dataframe=by_dataframe,
-            drop=drop
-        )
-
+        if isinstance(input_dataframe, mpd.DataFrame):
+            result = DataFrameGroupBy(
+                dataframe=input_dataframe,
+                by=by,
+                axis=axis,
+                level=level,
+                as_index=as_index,
+                sort=sort,
+                group_keys=group_keys,
+                squeeze=squeeze,
+                observed=observed,
+                dropna=dropna,
+                by_names=by_names,
+                by_dataframe=by_dataframe,
+                drop=drop
+            )
+        else:
+            result = SeriesGroupBy(
+                dataframe=input_dataframe,
+                by=by,
+                axis=axis,
+                level=level,
+                as_index=as_index,
+                sort=sort,
+                group_keys=group_keys,
+                squeeze=squeeze,
+                observed=observed,
+                dropna=dropna,
+                by_names=by_names,
+                by_dataframe=by_dataframe,
+                drop=drop
+            )
         return result
 
     @classmethod
@@ -407,7 +426,8 @@ class QueryCompiler:
             raise RuntimeError(f"{groupby_method_name} not supported")
 
         if isinstance(groupby_attr, property):
-            result = getattr(pandas_groupbyframe, groupby_method_name)(**kwargs)
+            property_attr = getattr(pandas_groupbyframe, groupby_method_name)
+            result = property_attr(**kwargs) if callable(property_attr) else property_attr
         else:
             result = groupby_attr(pandas_groupbyframe, **kwargs)
 
@@ -418,7 +438,10 @@ class QueryCompiler:
 
         if isinstance(result, pandas.Series):
             return mpd.Series(result)
-        return mpd.DataFrame(result)
+        elif isinstance(result, pandas.DataFrame):
+            return mpd.DataFrame(result)
+        else:
+            return result
 
     @classmethod
     def default_to_pandas_general(cls, pandas_method, *args, **kwargs):
@@ -433,7 +456,7 @@ class QueryCompiler:
             AttributeError: when there is no corresponding API found in pandas.
         """
         func_name = getattr(pandas_method, "__name__", str(pandas_method))
-        
+
         list_args = list(args)
         for i, arg in enumerate(list_args):
             if hasattr(arg, "to_pandas"):

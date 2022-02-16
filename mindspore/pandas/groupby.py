@@ -26,7 +26,7 @@ from .compiler.query_plan import PlanOpMixin
 class DataFrameGroupBy(PlanOpMixin):
     def __init__(
         self,
-        obj,
+        dataframe,
         by=None,
         axis=0,
         level=None,
@@ -41,7 +41,7 @@ class DataFrameGroupBy(PlanOpMixin):
         drop=False,
         **kwargs
     ):
-        self._df = obj
+        self._df = dataframe
         self._axis = axis
         self._by = by
         if config.mode == 'lazy':
@@ -55,7 +55,7 @@ class DataFrameGroupBy(PlanOpMixin):
         else:
             from .compiler.query_compiler import QueryCompiler as qc
             self._qc = qc
-            self._backend_frame = obj.backend_frame
+            self._backend_frame = dataframe.backend_frame
             self._index = self._backend_frame.index_from_partitions()
             self._columns = self._backend_frame.columns_from_partitions()
             self._by_names = by_names
@@ -93,16 +93,17 @@ class DataFrameGroupBy(PlanOpMixin):
             if config.mode == 'lazy':
                 self = mpd.run(self)
 
-            by_values = self._backend_frame[self._by]
-            if hashable(self._by):
-                if self._axis == 0:
-                    self._index_grouped_cache = self._index.groupby(by_values)
-                else:
-                    self._index_grouped_cache = self._columns.groupby(by_values)
-            elif isinstance(self._by, list):
-                # using the default pandas implementation
-                self._index_grouped_cache = self._backend_frame.to_pandas().groupby(self._by).groups
-            else:
+            try:
+                if isinstance(self._by, (list, pandas.Grouper)) :
+                    # using the default pandas implementation
+                    self._index_grouped_cache = self._qc.groupby_default_to_pandas(self, 'groups')
+                elif hashable(self._by) and not isinstance(self._by, pandas.Grouper):
+                    by_values = self._backend_frame[self._by]
+                    if self._axis == 0:
+                        self._index_grouped_cache = self._index.groupby(by_values)
+                    else:
+                        self._index_grouped_cache = self._columns.groupby(by_values)
+            except NotImplementedError:
                 raise NotImplementedError("{} type of by is not implemented yet.".format(type(self._by)))
         return self._index_grouped_cache
 
@@ -157,7 +158,10 @@ class DataFrameGroupBy(PlanOpMixin):
             raise NotImplementedError(f"Current DataFrame groupby doesn't support {type(key)} type keys.")
 
     def func_wrapper(self, groupby_method_name, **kwargs):
-        output_dataframe = self._qc.groupby_reduce(groupby_method_name, self, self._drop, self._by, self._axis,
+        if isinstance(self._by, pandas.Grouper):
+            output_dataframe = self._qc.groupby_default_to_pandas(self, groupby_method_name, **kwargs)
+        else:
+            output_dataframe = self._qc.groupby_reduce(groupby_method_name, self, self._drop, self._by, self._axis,
                                                    self._by_dataframe, self._by_names, **kwargs)
         return output_dataframe
 
