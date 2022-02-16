@@ -6,6 +6,7 @@ from functools import partial
 
 from .ds_partition import DSPartition as Partition
 from .multithread_operators import to_csv
+from .partition_operators import get_axis_repart_range
 
 import mindspore.pandas as mpd
 if mpd.config.concurrency == "multiprocess":
@@ -95,7 +96,7 @@ def reduce(partitions, reduce_func, axis=0):
 
 
 def repartition(parts, output_shape, mblock_size):
-    """Perform repartition on partitions, experimental.
+    """Perform repartition on partitions.
 
     Args:
         parts (np.ndarray): numpy array of Partition objects.
@@ -107,13 +108,17 @@ def repartition(parts, output_shape, mblock_size):
     """
     row_size, col_size = output_shape
     if parts.shape == (1, 1):
-        df = parts[0, 0].get()
-        is_series = type(df) is pandas.Series
+        input_part = parts[0, 0]
+        pending_ids = [input_part.data_id]
+        while pending_ids:
+            ready_ids, pending_ids = Scheduler.wait(pending_ids)
+        is_series = input_part.container_type is pandas.Series
         if is_series:
-            row_len = df.shape[0]
+            row_len = input_part.num_rows
             col_len = None
         else:
-            row_len, col_len = df.shape
+            row_len = input_part.num_rows
+            col_len = input_part.num_cols
         if row_len == 0:
             # If dataframe is empty, there is no need to repartition it
             return parts
@@ -132,27 +137,19 @@ def repartition(parts, output_shape, mblock_size):
             col_size = col_len // part_col_size if col_len % part_col_size == 0 else col_len // part_col_size + 1
             col_slices = [slice(start, start + part_col_size) for start in [j * part_col_size for j in range(col_size)]]
 
-        def slice_task(df, i, j, row_slice, col_slice, is_series=False):
-            if is_series:
-                return Partition.put(df.iloc[row_slice].copy(), (i, j), container_type=pandas.Series)
-            else:
-                return Partition.put(df.iloc[row_slice, col_slice].copy(), (i, j))
-
-        output_parts = np.ndarray((row_size, col_size), dtype=object)
-        with concurrent.futures.ThreadPoolExecutor() as executor:
-            future_parts = {}
-            if is_series:
-                for rs, i in zip(row_slices, range(row_size)):
-                    future_parts[executor.submit(slice_task, df, i, 0, rs, None, True)] = (i, 0)
-            else:
-                for rs, i in zip(row_slices, range(row_size)):
-                    for cs, j in zip(col_slices, range(col_size)):
-                        future_parts[executor.submit(slice_task, df, i, j, rs, cs)] = (i, j)
-
-            for future in concurrent.futures.as_completed(future_parts):
-                coord = future_parts[future]
-                output_parts[coord] = future.result()
-        return output_parts
+        output_partitions = np.ndarray((row_size, col_size), dtype=object)
+        if is_series:
+            for rs, i in zip(row_slices, range(row_size)):
+                future_id, meta_data_id = Scheduler.remote(rf._remote_mask, input_part.data_id, rs, None)
+                output_part = Partition(future_id, meta_data_id, coord=(i, 0))
+                output_partitions[output_part.coord] = output_part
+        else:
+            for rs, i in zip(row_slices, range(row_size)):
+                for cs, j in zip(col_slices, range(col_size)):
+                    future_id, meta_data_id = Scheduler.remote(rf._remote_mask, input_part.data_id, rs, cs)
+                    output_part = Partition(future_id, meta_data_id, coord=(i, j))
+                    output_partitions[output_part.coord] = output_part
+        return output_partitions
     else:
         cur_rp, cur_cp = parts.shape
         if cur_rp != row_size:
@@ -162,58 +159,49 @@ def repartition(parts, output_shape, mblock_size):
         return parts
 
 
-def axis_repartition(parts, size, axis=0, mblock_size=32):
-    def task(p_array, t_size, tid):
-        t_res = np.ndarray(t_size, dtype=object)
-        if axis == 0:
-            for i, d in repart_range_dict.items():
-                segments = []
-                for m, s in d.items():
-                    segments.append(p_array[m].data.iloc[s])
-                data = pandas.concat(segments, axis=axis)
-                t_res[i] = Partition(data, (i, tid), *data.shape)
-        else:
-            for j, d in repart_range_dict.items():
-                segments = []
-                for m, s in d.items():
-                    segments.append(p_array[m].data.iloc[:, s])
-                data = pandas.concat(segments, axis=axis)
-                t_res[j] = Partition(data, (tid, j), *data.shape)
-        return t_res
-
-    repart_range_dict, axis_size = get_axis_repart_range(parts, size, axis=axis, mblock_size=mblock_size)
+def axis_repartition(partitions, expect_axis_size, axis=0, mblock_size=32):
+    repart_range_dict, axis_size = get_axis_repart_range(partitions, expect_axis_size, axis, mblock_size)
     if axis == 0:
         new_shape_row = axis_size
-        new_shape_col = len(parts[0])
+        new_shape_col = partitions.shape[1]
     else:
-        new_shape_row = len(parts)
+        new_shape_row = partitions.shape[0]
         new_shape_col = axis_size
-    result = np.ndarray((new_shape_row, new_shape_col), dtype=object)
-    with concurrent.futures.ThreadPoolExecutor() as executor:
-        if axis == 0:
-            future_parts = {executor.submit(task, parts[:, j], new_shape_row, j): j for j in range(new_shape_col)}
-            for future in concurrent.futures.as_completed(future_parts):
-                idx = future_parts[future]
-                result[:, idx] = future.result()
-        else:
-            future_parts = {executor.submit(task, parts[i, :], new_shape_col, i): i for i in range(new_shape_row)}
-            for future in concurrent.futures.as_completed(future_parts):
-                idx = future_parts[future]
-                result[idx, :] = future.result()
-    return result
+
+    output_partitions = np.ndarray((new_shape_row, new_shape_col), dtype=object)
+    input_futures = {part.data_id: part for row_parts in partitions for part in row_parts}
+    pending_ids_mask = np.zeros(partitions.shape)
+    pending_ids = list(input_futures.keys())
+    while len(pending_ids) > 0:
+        ready_ids, pending_ids = Scheduler.wait(pending_ids)
+        for fid in ready_ids:
+            if fid in input_futures:
+                coord = input_futures[fid].coord
+                pending_ids_mask[coord] = 1
+                if axis == 0:
+                    idx = coord[1]
+                    # start concat as soon as whole column of partitions are ready
+                    # TODO: start concat as soon as a segment is ready
+                    if pending_ids_mask[:, idx].all():
+                        for output_row, input_row_ranges in repart_range_dict.items():
+                            input_rows = list(input_row_ranges.keys())
+                            segment_id_list = [part.data_id for part in partitions[input_rows, idx]]
+                            future_id, meta_data_id = Scheduler.remote(rf._remote_concat_segments, segment_id_list, axis, input_row_ranges)
+                            output_part = Partition(future_id, meta_data_id, coord=(output_row, idx))
+                            output_partitions[output_part.coord] = output_part
+                elif axis == 1:
+                    idx = coord[0]
+                    if pending_ids_mask[idx, :].all():
+                        for output_col, input_col_ranges in repart_range_dict.items():
+                            input_cols = list(input_col_ranges.keys())
+                            segment_id_list = [part.data_id for part in partitions[idx, input_cols]]
+                            future_id, meta_data_id = Scheduler.remote(rf._remote_concat_segments, segment_id_list, axis, input_col_ranges)
+                            output_part = Partition(future_id, meta_data_id, coord=(idx, output_col))
+                            output_partitions[output_part.coord] = output_part
+    return output_partitions
 
 
 def axis_partition(partitions, axis):
-    """Perform repartitioning along given axis
-
-    Args:
-        partitions: the input partitions
-        axis: {0, 1}
-            0 for column partitions, 1 for row partitions
-
-    Return:
-        output_partitions: a numpy array of partitions
-    """
     # similar to reduce, except no apply_func
     partitions = apply_func_queue(partitions)
 

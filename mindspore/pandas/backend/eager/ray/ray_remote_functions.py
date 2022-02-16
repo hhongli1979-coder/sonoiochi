@@ -43,8 +43,10 @@ def _remote_groupby_apply_func(data, func, keys_data, *args, **kwargs):
 
 @ray.remote(num_returns=2)
 def _remote_mask(data, row_indices, column_indices):
-    if isinstance(data, pandas.Series):
+    if isinstance(data, pandas.Series) or column_indices is None:
         output = data.iloc[row_indices]
+    elif row_indices is None:
+        output = data.iloc[:, column_indices]
     else:
         output = data.iloc[row_indices, column_indices]
     if isinstance(output, pandas.Series):
@@ -98,6 +100,24 @@ def _remote_map_axis(data_id_list, func, axis):
 def _remote_concat_axis(data_id_list, axis):
     data_list = ray.get([*data_id_list])
     output = pandas.concat(data_list, axis=axis)
+    if isinstance(output, pandas.Series):
+        meta_data = partition.RemoteMetaData(len(output.index), 1, type(output))
+    else:
+        meta_data = partition.RemoteMetaData(len(output.index), len(output.columns), type(output))
+    return output, meta_data
+
+
+@ray.remote(num_returns=2)
+def _remote_concat_segments(data_id_list, axis, range_dict):
+    data_list = ray.get([*data_id_list])
+    segments = []
+    start_idx = list(range_dict.items())[0][0]
+    for idx, data_slice in range_dict.items():
+        if axis == 0:
+            segments.append(data_list[idx - start_idx].iloc[data_slice])
+        else:
+            segments.append(data_list[idx - start_idx].iloc[:, data_slice])
+    output = pandas.concat(segments, axis=axis)
     if isinstance(output, pandas.Series):
         meta_data = partition.RemoteMetaData(len(output.index), 1, type(output))
     else:
