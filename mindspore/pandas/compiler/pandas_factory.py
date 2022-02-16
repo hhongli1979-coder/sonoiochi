@@ -150,6 +150,33 @@ class ReduceSum:
             sum_val = sum_val.where(count_val >= self.min_count)
         return sum_val
 
+class Std:
+    def __init__(self, axis=0, skipna=True, level=None, ddof=1, numeric_only=None, **kwargs):
+        self.axis = axis
+        self.skipna = skipna
+        self.level = level
+        self.ddof = ddof
+        self.numeric_only = numeric_only
+        self.kwargs = kwargs
+
+    def __call__(self, df):
+        return pandas.DataFrame.std(df, axis=self.axis, skipna=self.skipna, level=self.level,
+                                    ddof=self.ddof, numeric_only=self.numeric_only, **self.kwargs)
+
+class Rename:
+    def __init__(self, mapper=None, *, index=None, columns=None, axis=None, copy=True, inplace=False, level=None, errors='ignore'):
+        self.mapper = mapper
+        self.index = index
+        self.columns = columns
+        self.axis = axis
+        self.copy = copy
+        self.inplace = inplace
+        self.level = level
+        self.errors = errors
+
+    def __call__(self, df):
+        return pandas.DataFrame.rename(df, mapper=self.mapper, index=self.index, columns=self.columns, axis=self.axis, copy=self.copy,
+                                        inplace=self.inplace, level = self.level, errors=self.errors)
 
 class Merge:
     def __init__(self, other, **kwargs):

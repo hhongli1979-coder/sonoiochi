@@ -57,6 +57,15 @@ class FunctionFactory:
         return cls.ff_.ReduceSum(axis=axis, skipna=skipna, numeric_only=numeric_only, min_count=min_count, **kwargs)
 
     @classmethod
+    def std(cls, axis=None, skipna=True, level=None, ddof=1, numeric_only=None, **kwargs):
+        return cls.ff_.Std(axis=axis, skipna=skipna, level=level, ddof=ddof, numeric_only=numeric_only, **kwargs)
+
+    @classmethod
+    def rename(cls, mapper=None, *, index=None, columns=None, axis=None, copy=True, inplace=False, level=None, errors='ignore'):
+        return cls.ff_.Rename(mapper=mapper, index=index, columns=columns, axis=axis, copy=copy, inplace=inplace,
+                            level=level, errors=errors)
+
+    @classmethod
     def merge(cls, other, **kwargs):
         return cls.ff_.Merge(other, **kwargs)
 

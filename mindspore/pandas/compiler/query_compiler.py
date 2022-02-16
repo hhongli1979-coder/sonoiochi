@@ -208,13 +208,48 @@ class QueryCompiler:
     def sum(cls, input_dataframe, axis=0, skipna=True, numeric_only=False, min_count=0, **kwargs):
         if not isinstance(min_count, int):
             raise TypeError(f"min_count should be an integer")
+
         if min_count > 0:
             map_func = ff.sum_count(axis=axis, skipna=skipna, numeric_only=numeric_only, **kwargs)
         else:
             map_func = ff.sum(axis=axis, skipna=skipna, numeric_only=numeric_only, **kwargs)
+
         reduce_func = ff.reduce_sum(axis=axis, skipna=skipna, min_count=min_count)
         frame = input_dataframe.backend_frame.map_reduce(map_func, reduce_func, axis=axis)
+
         return mpd.Series(backend_frame=frame)
+
+    # Function to calculate the Standard Deviation of a Data Frame
+    @classmethod
+    def std(cls, input_dataframe, axis, skipna, level, ddof, numeric_only, **kwargs):
+        map_func = ff.std(axis=axis, skipna=skipna, level=level,
+                                    ddof=ddof, numeric_only=numeric_only,**kwargs)
+
+        frame = input_dataframe.backend_frame.fold(map_func, axis=axis)
+
+        # maybe return mpd.Series
+        return mpd.DataFrame(backend_frame=frame)
+
+    @classmethod
+    def rename(cls, input_dataframe, mapper=None, * , index=None, columns=None, axis=None,
+                copy=True, inplace=False, level=None, errors='ignore'):
+        if (columns != None or index != None):
+            map_func = ff.rename(mapper=mapper, index=index, columns=columns, axis=axis,
+                                    copy=copy, inplace=inplace, level=level, errors=errors)
+
+            if (columns != None):
+                frame= input_dataframe.backend_frame.apply_on_axis(map_func, axis=1)
+            elif (index != None):
+                frame= input_dataframe.backend_frame.apply_on_axis(map_func, axis=0)
+
+            return mpd.DataFrame(backend_frame=frame)
+
+        map_func = ff.rename(mapper=mapper, index=index, columns=columns, axis=axis,
+                    copy=copy, inplace=inplace, level=level, errors=errors)
+
+        frame = input_dataframe.backend_frame.map(map_func)
+
+        return mpd.DataFrame(backend_frame=frame)
 
     @classmethod
     def isna(cls, **kwargs):
