@@ -25,10 +25,23 @@ class DSPartition(object):
         self._container_type = container_type
 
         self.coord = coord
+        self.func_queue = []
         if self._container_type == pandas.DataFrame or self._container_type == pandas.Series:
             self.valid = True
         else:
             self.valid = False
+
+
+    def append_func(self, func_id):
+        output_partition = DSPartition(self.data_id, self.meta_data_id, coord=self.coord)
+        output_partition.func_queue = self.func_queue + [func_id]
+        return output_partition
+
+
+    def apply_queue(self):
+        future_id, meta_data_id = Scheduler.remote(rf._remote_apply_queue, self.data_id, self.func_queue)
+        output_partition = DSPartition(future_id, meta_data_id, coord=self.coord)
+        return output_partition
 
 
     def apply(self, apply_func_id, *args, **kwargs):
@@ -38,6 +51,9 @@ class DSPartition(object):
 
 
     def get(self):
+        if self.func_queue:
+            self.data_id, self.meta_data_id = Scheduler.remote(rf._remote_apply_queue, self.data_id, self.func_queue)
+            self.func_queue.clear()
         values = Scheduler.get(self.data_id)
         data = values[0]
         return data

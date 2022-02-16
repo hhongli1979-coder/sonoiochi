@@ -2,10 +2,10 @@ import concurrent.futures
 import math
 import numpy as np
 import pandas
+from functools import partial
 
 from .ds_partition import DSPartition as Partition
 from .multithread_operators import to_csv
-from .partition_operators import to_numpy
 
 import mindspore.pandas as mpd
 if mpd.config.concurrency == "multiprocess":
@@ -19,24 +19,47 @@ elif mpd.config.concurrency == "ray":
     from .ray.ray_scheduler import RayScheduler as Scheduler
 
 
-def map(partitions, map_func):
-    map_func_id = Scheduler.put(map_func)
+def append_func_queue(partitions, func):
+    func_id = Scheduler.put(func)
     output_partitions = np.ndarray(partitions.shape, dtype=object)
-    input_futures = {part.data_id: part for row_parts in partitions for part in row_parts}
+    for row_parts in partitions:
+        for part in row_parts:
+            output_part = part.append_func(func_id)
+            output_partitions[output_part.coord] = output_part
+    return output_partitions
+
+
+def apply_func_queue(partitions):
+    output_partitions = np.ndarray(partitions.shape, dtype=object)
+    input_futures = {}
+    for row_parts in partitions:
+        for part in row_parts:
+            if part.func_queue:
+                input_futures[part.data_id] = part
+            else:
+                output_partitions[part.coord] = part
 
     pending_ids = list(input_futures.keys())
     while len(pending_ids) > 0:
         ready_ids, pending_ids = Scheduler.wait(pending_ids)
         for fid in ready_ids:
             if fid in input_futures:
-                output_part = input_futures[fid].apply(map_func_id)
+                output_part = input_futures[fid].apply_queue()
                 output_partitions[output_part.coord] = output_part
-
     return output_partitions
+
+
+def map(partitions, map_func, fuse=False):
+    partitions = append_func_queue(partitions, map_func)
+    if not fuse:
+        partitions = apply_func_queue(partitions)
+    return partitions
 
 
 # TODO: Should repartition to multiple axis partition so that concat and reduction is distributed
 def reduce(partitions, reduce_func, axis=0):
+    partitions = apply_func_queue(partitions)
+
     reduce_func_id = Scheduler.put(reduce_func)
     if axis == 0:
         output_partitions = np.ndarray((1, partitions.shape[1]), dtype=object)
@@ -192,6 +215,8 @@ def axis_partition(partitions, axis):
         output_partitions: a numpy array of partitions
     """
     # similar to reduce, except no apply_func
+    partitions = apply_func_queue(partitions)
+
     if axis == 0:
         output_partitions = np.ndarray((1, partitions.shape[1]), dtype=object)
     else:
@@ -226,8 +251,9 @@ def axis_partition(partitions, axis):
 
 
 def mask(partitions, rows_index, columns_index, rows_partition_index_dict, columns_partition_index_dict):
+    partitions = apply_func_queue(partitions)
+
     num_rows, num_cols = partitions.shape
-    
     if rows_index is not None:
         num_rows = len(rows_partition_index_dict)
 
@@ -259,6 +285,8 @@ def mask(partitions, rows_index, columns_index, rows_partition_index_dict, colum
 
 
 def groupby_map(partitions, axis, keys_partitions, map_func):
+    partitions = apply_func_queue(partitions)
+
     map_func_id = Scheduler.put(map_func)
 
     # TODO: stream down finished axis_partition instead of waiting for all axis_partitions
@@ -321,6 +349,8 @@ def groupby_map(partitions, axis, keys_partitions, map_func):
 
 
 def set_index(partitions, labels):
+    partitions = apply_func_queue(partitions)
+
     sub_labels = []
     start = 0
     for row_parts in partitions:
@@ -342,6 +372,7 @@ def set_index(partitions, labels):
 
 
 def squeeze(partitions, axis):
+    partitions = apply_func_queue(partitions)
     output_partitions = np.ndarray(partitions.shape, dtype=object)
     input_futures = {part.data_id: part for row_parts in partitions for part in row_parts}
 
@@ -357,6 +388,7 @@ def squeeze(partitions, axis):
 
 
 def to_pandas(partitions):
+    partitions = apply_func_queue(partitions)
     if partitions[0,0].container_type is pandas.Series and partitions.shape[1] == 1:
         output_df = pandas.concat([row_part[0].get() for row_part in partitions])
     elif partitions[0,0].container_type is pandas.Series and partitions.shape[0] == 1:
@@ -366,3 +398,24 @@ def to_pandas(partitions):
         output_df = pandas.concat(row_dfs)
     return output_df
 
+
+def to_numpy(partitions, dtype, copy, na_value):
+    #if know container type, can add to_numpy to function queue and then apply all to improve performance
+    if partitions[0,0].container_type is None:
+        #if not sure what the container type is, apply all functions first to get the type
+        #TODO: can remove this case by creating to_numpy() in function factory
+        partitions = apply_func_queue(partitions)
+        if partitions[0,0].container_type is pandas.Series:
+            return np.block([part.get().to_numpy(dtype, copy, na_value) for part in partitions[:, 0]])
+        else:
+            return np.block([[part.get().to_numpy(dtype, copy, na_value) for part in row_parts] for row_parts in partitions])
+    elif partitions[0,0].container_type is pandas.Series:
+        to_numpy_partial = partial(pandas.Series.to_numpy, dtype=dtype, copy=copy, na_value=na_value)
+        partitions = append_func_queue(partitions, to_numpy_partial)
+        partitions = apply_func_queue(partitions)
+        return np.block([[part.get() for part in row_parts] for row_parts in partitions])
+    else:
+        to_numpy_partial = partial(pandas.DataFrame.to_numpy, dtype=dtype, copy=copy, na_value=na_value)
+        partitions = append_func_queue(partitions, to_numpy_partial)
+        partitions = apply_func_queue(partitions)
+        return np.block([[part.get() for part in row_parts] for row_parts in partitions])

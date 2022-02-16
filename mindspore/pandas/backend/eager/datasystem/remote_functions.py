@@ -16,6 +16,21 @@ def _remote_apply_func(client, data_id, func_id, *args, **kwargs):
     return output, meta_data
 
 
+def _remote_apply_queue(client, data_id, func_id_list):
+    status, values = client.get([data_id, *func_id_list], 1)
+    output = values[0]
+    func_queue = values[1:]
+    for func in func_queue:
+        output = func(output)
+    if isinstance(output, numpy.ndarray):
+        meta_data = partition.RemoteMetaData(output.shape[0], output.shape[1] if output.ndim > 1 else 1, type(output))
+    elif isinstance(output, pandas.Series):
+        meta_data = partition.RemoteMetaData(len(output.index), 1, type(output))
+    else:
+        meta_data = partition.RemoteMetaData(len(output.index), len(output.columns), type(output))
+    return output, meta_data
+
+
 #TODO: combine _remote_groupby_apply_func and _remote_apply_func by passing key_data_id as args
 def _remote_groupby_apply_func(client, data_id, func_id, keys_data_id, *args, **kwargs):
     status, values = client.get([data_id, func_id, keys_data_id], 1)
