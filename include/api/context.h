@@ -99,6 +99,16 @@ class MS_API Context {
   /// \return Pointer to the custom delegate.
   std::shared_ptr<Delegate> GetDelegate() const;
 
+  /// \brief
+  ///
+  /// \param[in]
+  void SetMultiModalHW(bool float_mode);
+
+  /// \brief
+  ///
+  /// \return
+  bool GetMultiModalHW() const;
+
   /// \brief Get a mutable reference of DeviceInfoContext vector in this context. Only MindSpore Lite supports
   /// heterogeneous scenarios with multiple members in the vector.
   ///
