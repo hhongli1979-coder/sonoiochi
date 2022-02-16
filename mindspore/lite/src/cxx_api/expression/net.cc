@@ -16,8 +16,8 @@
 
 #include "include/api/net.h"
 #include "include/api/status.h"
-#include "src/cxx_api/expression/net_impl.h"
 #include "src/cxx_api/expression/node_impl.h"
+#include "src/cxx_api/expression/net_impl.h"
 #include "src/expression/ops.h"
 
 namespace mindspore {
@@ -34,7 +34,7 @@ Expr *Node::Create(std::string name) {
 }
 
 Node::Node() {
-  auto impl = std::make_shared<Node_Impl>();
+  auto impl = std::make_shared<NodeImpl>();
   impl_ = impl;
   impl_->set_pnode(this);
 }
@@ -44,7 +44,7 @@ void Node::Add(NetBase *element) {
 }
 
 Net::Net(std::string name) {
-  auto net = std::make_shared<Net_Impl>();
+  auto net = std::make_shared<NetImpl>();
   if (net == nullptr) {
     MS_LOG(ERROR) << "Cannot allocate network implementation";
     return;

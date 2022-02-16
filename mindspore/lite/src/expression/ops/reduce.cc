@@ -28,7 +28,7 @@
 
 
 namespace mindspore {
-Node *Node_Impl::ReduceMean(bool keep_dims, const std::vector<int> &axis) {
+Node *NodeImpl::ReduceMean(bool keep_dims, const std::vector<int> &axis) {
   auto node = lite::NN::ReduceMean(keep_dims, axis);
   if (node == nullptr) {
     MS_LOG(ERROR) << "Cannot allocate operation";
@@ -45,7 +45,7 @@ namespace NN {
   MS_LOG(ERROR) << "Cannot allocate node";
   return nullptr;
   }
-  auto impl = Node_Impl::GetImpl(node);
+  auto impl = NodeImpl::GetImpl(node);
   return impl->ReduceMean(keep_dims, axis);
   }
 }

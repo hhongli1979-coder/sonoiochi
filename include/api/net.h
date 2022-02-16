@@ -29,8 +29,8 @@ namespace mindspore {
 #define REG(_name) Register(_name, #_name)
 
 class Expr;
-class Node_Impl;
-class Net_Impl;
+class NodeImpl;
+class NetImpl;
 class NodeSet;
 class Net;
 
@@ -48,10 +48,10 @@ class Node : public NetBase {
   std::vector<Expr *> operator()(const std::vector<Expr *> &inputs) override;
   void Add(NetBase *element) override;
   private:
-  friend Node_Impl;
-  friend Net_Impl;
+  friend NodeImpl;
+  friend NetImpl;
   friend Net;
-  std::shared_ptr<Node_Impl> impl_ = nullptr;
+  std::shared_ptr<NodeImpl> impl_ = nullptr;
 };
 
 class Net : public NetBase {
@@ -68,8 +68,8 @@ class Net : public NetBase {
    Net *TrainNet(Node *optimizer, Node *loss_fn, std::vector<Expr *> inputs);
    void Add(NetBase *element) override;
   private:
-  friend Net_Impl;
-  std::shared_ptr<Net_Impl> impl_;
+  friend NetImpl;
+  std::shared_ptr<NetImpl> impl_;
 };
 
 namespace NN {

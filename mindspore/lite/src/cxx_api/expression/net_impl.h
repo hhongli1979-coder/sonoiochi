@@ -19,6 +19,8 @@
 #include "include/api/net.h"
 #include "include/api/cfg.h"
 #include "include/api/data_type.h"
+#include "include/api/graph.h"
+#include "include/api/status.h"
 #include "src/expression/net.h"
 #include "src/expression/ops.h"
 
@@ -35,18 +37,19 @@ class Sequential : public Net {
   std::vector<NetBase *> ops_;
 };
 
-class Net_Impl  {
+class NetImpl  {
  public:
+  NetImpl(Net *p);
+  NetImpl(Graph *g);
+  NetImpl() = default;
   void set_net(lite::Net *net) {
     if (net_ != nullptr) delete net_;
     net_ = net;
   }
   void set_pnet(Net *net) { pnet_ = net;}
   lite::Net *net() {return net_;}
-  static Net_Impl *GetImpl(Net *net) {
-    return net->impl_.get();
-
-  }
+  static std::shared_ptr<mindspore::NetImpl> &GetImpl(Net *net) {return net->impl_;}
+  Status Import(schema::MetaGraph *mg);
   private:
   Net *pnet_;
   lite::Net *net_ = nullptr;
