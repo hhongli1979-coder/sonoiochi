@@ -19,6 +19,7 @@
 #include <set>
 #include "tools/optimizer/common/format_utils.h"
 #include "nnacl/op_base.h"
+#include "backend/optimizer/common/helper.h"
 
 namespace mindspore::opt {
 namespace {
@@ -69,7 +70,7 @@ int ConstFoldWithInferShape::HandleCommonFold(const FuncGraphPtr &func_graph, st
         }
       }
     }
-    if (!CheckCanCommonFold(cnode)) {
+    if (!CheckCanCommonFold(func_graph, cnode)) {
       continue;
     }
     if (const_fold_processor_->DoConstantFold(func_graph, cnode) != lite::RET_OK) {
@@ -80,13 +81,19 @@ int ConstFoldWithInferShape::HandleCommonFold(const FuncGraphPtr &func_graph, st
   return lite::RET_OK;
 }
 
-bool ConstFoldWithInferShape::CheckCanCommonFold(const CNodePtr &cnode) const {
+bool ConstFoldWithInferShape::CheckCanCommonFold(const FuncGraphPtr &func_graph, const CNodePtr &cnode) const {
   MS_CHECK_TRUE_RET(cnode != nullptr, false);
   if (IsSpecialType(cnode)) {
     return false;
   }
-  if ((IsMarkedTrainOp(cnode) && !CheckPrimitiveType(cnode, prim::kPrimTranspose)) ||
-      CheckPrimitiveType(cnode, prim::kPrimCustom)) {
+  if (IsMarkedTrainOp(cnode)) {
+    auto list = GetRealNodeUsedList(func_graph, cnode);
+    if (!(CheckPrimitiveType(cnode, prim::kPrimTranspose) &&
+          list->size())) {
+      return false;
+    }
+  }
+  if (CheckPrimitiveType(cnode, prim::kPrimCustom)) {
     return false;
   }
   auto inputs = cnode->inputs();
@@ -112,7 +119,7 @@ int ConstFoldWithInferShape::HandleSpecialFold(const FuncGraphPtr &func_graph) {
       continue;
     }
     auto cnode = node->cast<CNodePtr>();
-    if (!CheckCanSpecialFold(cnode)) {
+    if (!CheckCanSpecialFold(func_graph, cnode)) {
       continue;
     }
     if (const_fold_processor_->DoConstantFold(func_graph, cnode) != lite::RET_OK) {
@@ -123,7 +130,7 @@ int ConstFoldWithInferShape::HandleSpecialFold(const FuncGraphPtr &func_graph) {
   return lite::RET_OK;
 }
 
-bool ConstFoldWithInferShape::CheckCanSpecialFold(const CNodePtr &cnode) const {
+bool ConstFoldWithInferShape::CheckCanSpecialFold(const FuncGraphPtr &func_graph, const CNodePtr &cnode) const {
   MS_CHECK_TRUE_RET(cnode != nullptr, false);
   for (size_t i = 0; i < cnode->size(); ++i) {
     auto input_node = cnode->input(i);
@@ -154,6 +161,6 @@ bool ConstFoldWithInferShape::CheckCanSpecialFold(const CNodePtr &cnode) const {
   if (CheckPrimitiveType(cnode, prim::kPrimShape)) {
     return status == lite::RET_OK;
   }
-  return CheckCanCommonFold(cnode);
+  return CheckCanCommonFold(func_graph, cnode);
 }
 }  // namespace mindspore::opt

@@ -36,9 +36,9 @@ class ConstFoldWithInferShape : public Pass {
 
  private:
   int HandleCommonFold(const FuncGraphPtr &func_graph, std::set<FuncGraphPtr> *has_visited);
-  bool CheckCanCommonFold(const CNodePtr &cnode) const;
+  bool CheckCanCommonFold(const FuncGraphPtr &func_graph, const CNodePtr &cnode) const;
   int HandleSpecialFold(const FuncGraphPtr &func_graph);
-  bool CheckCanSpecialFold(const CNodePtr &cnode) const;
+  bool CheckCanSpecialFold(const FuncGraphPtr &func_graph, const CNodePtr &cnode) const;
   converter::FmkType fmk_type_{converter::kFmkTypeMs};
   bool train_flag_{false};
   std::shared_ptr<ConstFoldProcessor> const_fold_processor_{nullptr};
