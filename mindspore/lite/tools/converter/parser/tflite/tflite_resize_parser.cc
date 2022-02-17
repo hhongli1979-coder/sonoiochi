@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -89,6 +89,7 @@ ops::PrimitiveC *TfliteResizeParser::Parse(const std::unique_ptr<tflite::Operato
   }
   auto buffData = reinterpret_cast<int32_t *>(buff->data.data());
   if (buffData != nullptr) {
+    MS_CHECK_TRUE_MSG(buff->data.size() >= kInputSize1 * sizeof(int32_t), nullptr, "buff data is invalid.");
     auto height = buffData[0];
     auto width = buffData[1];
     prim->set_new_width(width);
