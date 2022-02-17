@@ -66,6 +66,7 @@ class Net : public NetBase {
    std::shared_ptr<NodeSet> trainable_params();
    int MakeMs(std::string file_name);
    Net *TrainNet(Node *optimizer, Node *loss_fn , std::vector<Expr *> inputs);
+   virtual void Add(NetBase *element);
    int type() override;
   private:
   friend NetImpl;

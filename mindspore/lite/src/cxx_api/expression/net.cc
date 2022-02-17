@@ -46,23 +46,27 @@ Node::Node() {
 
 
 Net::Net(std::string name) {
-  auto net = std::make_shared<NetImpl>();
-  if (net == nullptr) {
+  auto impl = std::make_shared<NetImpl>();
+  if (impl == nullptr) {
     MS_LOG(ERROR) << "Cannot allocate network implementation";
     return;
   }
-  impl_ = net;
+  impl_ = impl;
   impl_->set_pnet(this);
   auto netl = new lite::Net(name);
-  if (net == nullptr) {
+  if (netl == nullptr) {
     MS_LOG(ERROR) << "Cannot allocate network lite";
     return;
   }
+  netl->set_impl(impl);
   impl_->set_net(netl);
   }
 
 Net::Net() : Net("") {}
 
+void Net::Add(NetBase *element) {
+  MS_LOG(WARNING) << "Only sequential can add element";
+}
 
 int Net::type() {
   return kNetType;

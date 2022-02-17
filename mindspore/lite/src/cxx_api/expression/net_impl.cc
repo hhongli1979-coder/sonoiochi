@@ -16,62 +16,60 @@
 
 #include "src/cxx_api/expression/net_impl.h"
 #include "src/expression/import.h"
+#include "src/expression/ops.h"
 
 namespace mindspore {
 
+Sequential::Sequential() {
+  auto impl = NetImpl::GetImpl(this);
+  impl->Sequential();
+}
 
 lite::Node *Sequential::GetNode(NetBase *element) {
   lite::Node *lite_node;
-  switch(element->type()) {
-   case kNodeType:{
-    Node *node = reinterpret_cast<Node *>(element);
-    auto impl = NodeImpl::GetImpl(node);
-    lite_node = impl->node();
+  switch (element->type()) {
+    case kNodeType: {
+      Node *node = reinterpret_cast<Node *>(element);
+      auto impl = NodeImpl::GetImpl(node);
+      lite_node = impl->node();
+      break;
     }
-    break;
-    case kNetType:{
-    auto net = reinterpret_cast<Net *>(element);
-    auto impl = NetImpl::GetImpl(net);
-    lite_node = impl->net();
-    break;
+    case kNetType: {
+      auto net = reinterpret_cast<Net *>(element);
+      auto impl = NetImpl::GetImpl(net);
+      lite_node = impl->net();
+      break;
     }
   }
   return lite_node;
 }
 
-
-void Sequential::Add(NetBase *element) { 
+void Sequential::Add(NetBase *element) {
   lite::Node *node = GetNode(element);
   auto impl = NetImpl::GetImpl(this);
   impl->net()->Add(node);
- }
-
-std::vector<Expr *> Sequential::construct(const std::vector<Expr *> &inputs) {
-  auto x = inputs;
-  for (auto &element : ops_) {
-    x = (*element)({x.front()});
-  }
-  return x;
 }
 
-NetImpl::~NetImpl() {
-  delete net_;
-}
+NetImpl::~NetImpl() { delete net_; }
 
-NetImpl::NetImpl(Net *p) {
-  pnet_ = p;
-}
+NetImpl::NetImpl(Net *p) { pnet_ = p; }
 
-NetImpl::NetImpl(Graph *g) {
-  pnet_ = g->net_.get();
-}
+NetImpl::NetImpl(Graph *g) { pnet_ = g->net_.get(); }
 
 std::vector<lite::EXPR *> NetImpl::construct(const std::vector<lite::EXPR *> &inputs) {
-   auto in = Expr::convert(inputs);
-   auto out = pnet_->construct(in);
-   return Expr::convert(out);
+  auto in = Expr::convert(inputs);
+  auto out = pnet_->construct(in);
+  return Expr::convert(out);
 }
 
+void NetImpl::Sequential() {
+  auto net = lite::NN::Sequential();
+  if (net == nullptr) {
+    MS_LOG(ERROR) << "Cannot allocate sequential net";
+    return;
+  }
+  set_net(net);
+}
 
 Status NetImpl::Import(schema::MetaGraph *mg) {
   lite::Import import;

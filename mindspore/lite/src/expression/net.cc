@@ -16,6 +16,7 @@
 
 #include "src/expression/net.h"
 #include <vector>
+#include "src/cxx_api/expression/net_impl.h"
 #include "src/expression/ops.h"
 #include "src/expression/export.h"
 #include "src/expression/ops/addn.h"
@@ -33,6 +34,31 @@ void Net::update_name(std::string name) {
     itr->update_name(name);
   }
 }
+
+std::vector<EXPR *> Net::operator()(const std::initializer_list<EXPR *> &&inputs) {
+    std::vector<EXPR *> vec = inputs;
+    std::vector<EXPR *> x;
+    if (impl_ == nullptr) {
+       x = construct(inputs);
+    } else {
+       x = impl_->construct(inputs);
+    }
+    return x;
+  }
+
+std::vector<EXPR *> Net::operator()(const std::vector<EXPR *> &inputs) {
+    std::vector<EXPR *> x;
+    if (impl_ == nullptr) {
+       x = construct(inputs);
+    } else {
+      x = impl_->construct(inputs);
+    }
+    input_ = inputs;
+    output_ = x;
+    real_output_ = x;
+    return x;
+}
+
 
 std::vector<EXPR *> Net::construct(const std::vector<EXPR *> &inputs) {
   if (!output_.empty()) {

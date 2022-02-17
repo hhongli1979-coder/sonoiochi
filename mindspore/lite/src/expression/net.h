@@ -24,6 +24,7 @@
 
 namespace mindspore {
 class Net;
+class NetImpl;
 namespace lite {
 
 #define REG(_name) Register(_name, #_name)
@@ -36,13 +37,8 @@ class Net : public Node {
   Net(std::string name) : Node(name) {}
   virtual ~Net();
   std::vector<EXPR *> construct(const std::vector<EXPR *> &inputs) override;
-  std::vector<EXPR *> operator()(const std::vector<EXPR *> &inputs) override {
-    auto x = construct(inputs);
-    input_ = inputs;
-    output_ = x;
-    real_output_ = x;
-    return x;
-  }
+  std::vector<EXPR *> operator()(const std::vector<EXPR *> &inputs) override;
+  std::vector<EXPR *> operator()(const std::initializer_list<EXPR *> &&inputs) override;
   void update_name(std::string name) override;
   Net *TrainNet(Node *optimizer, Node *loss_fn, std::vector<EXPR *> inputs);
   void PrintDot() { EXPR::PrintDot(output_); }
@@ -57,7 +53,7 @@ class Net : public Node {
   std::unique_ptr<schema::MetaGraphT> MakeMs(std::string file_name);
   schema::MetaGraph *meta_graph() { return meta_graph_; }
   int Save(const schema::MetaGraphT &graph, const std::string filename);
-
+  void set_impl(std::shared_ptr<mindspore::NetImpl> impl) {impl_ = impl;}
  protected:  
   std::vector<EXPR *> add(const std::vector<EXPR *> &input);
   void Register(Node *node, std::string &&name) {
@@ -66,7 +62,6 @@ class Net : public Node {
       node->update_name(name);
     }
   }
-
  private:
   friend mindspore::Net;
   std::unordered_set<Node *> visited_;
@@ -80,6 +75,7 @@ class Net : public Node {
   std::unique_ptr<Node> optimizer_;
   void TopoSortUtil(Node *v, std::stack<Node *> &stack);
   void CreateOutputMap(std::vector<EXPR *> vec, std::map<Node *, std::list<Node *>> &outmap);
+  std::shared_ptr<mindspore::NetImpl> impl_;
 };
 
 class NetWithLoss : public Net {
