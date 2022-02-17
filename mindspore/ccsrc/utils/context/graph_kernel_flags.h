@@ -46,6 +46,12 @@ class GraphKernelFlags {
     return *flags;
   }
 
+  static void CheckSupport() {
+    // Graphkernel not support pynative mode now, so when users open graphkernel in pynative mode
+    // should print a warning log to reminder users by using GetInstance func.
+    (void)GetInstance();
+  }
+
   // Dump all flags to json-format string
   std::string DumpAllFlags() const;
 

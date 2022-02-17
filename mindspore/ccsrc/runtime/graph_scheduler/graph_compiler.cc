@@ -24,7 +24,6 @@
 #include "runtime/device/device_address.h"
 #include "utils/ms_device_shape_transfer.h"
 #include "utils/convert_utils.h"
-#include "utils/context/graph_kernel_flags.h"
 #include "utils/ms_context.h"
 #include "ir/tensor.h"
 #include "backend/common/optimizer/helper.h"
@@ -378,9 +377,6 @@ GraphId GraphCompiler::CompileGraph(const GraphSegmentPtr &segment, const AnfNod
   GraphId graph_id;
   if (run_in_pynative) {
     MS_EXCEPTION_IF_NULL(session_);
-    // Graphkernel not support pynative mode now, so when users open graphkernel in pynative mode
-    // should print a warning log to reminder users by using GetInstance func.
-    (void)graphkernel::GraphKernelFlags::GetInstance();
     session_->InitAllBucket(graph, device_context);
     graph_id = graph->graph_id();
   } else {
