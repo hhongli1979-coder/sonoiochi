@@ -28,6 +28,11 @@
 #include "plugin/device/ascend/optimizer/ir_fission/batch_norm_bert_fission.h"
 #include "plugin/device/ascend/optimizer/ir_fission/single_batch_norm_fission.h"
 #include "plugin/device/ascend/optimizer/ir_fission/tensor_scatter_update_fission.h"
+#include "plugin/device/ascend/optimizer/ir_fission/tensor_scatter_add.h"
+#include "plugin/device/ascend/optimizer/ir_fission/tensor_scatter_div.h"
+#include "plugin/device/ascend/optimizer/ir_fission/tensor_scatter_max.h"
+#include "plugin/device/ascend/optimizer/ir_fission/tensor_scatter_min.h"
+#include "plugin/device/ascend/optimizer/ir_fission/tensor_scatter_mul.h"
 #include "plugin/device/ascend/optimizer/ir_fission/reduce_min_fission.h"
 #include "plugin/device/ascend/optimizer/ir_fusion/fused_batch_norm_fusion.h"
 #include "plugin/device/ascend/optimizer/ir_fission/layer_norm_grad_split.h"
@@ -236,6 +241,11 @@ void AddAscendIRFusionPass(PassManager *ir_fusion_pm) {
   ir_fusion_pm->AddPass(std::make_shared<SplitVFission>());
   ir_fusion_pm->AddPass(std::make_shared<SpaceToDepthSplit>());
   ir_fusion_pm->AddPass(std::make_shared<TensorScatterUpdateFission>());
+  ir_fusion_pm->AddPass(std::make_shared<TensorScatterAddFission>());
+  ir_fusion_pm->AddPass(std::make_shared<TensorScatterDivFission>());
+  ir_fusion_pm->AddPass(std::make_shared<TensorScatterMinFission>());
+  ir_fusion_pm->AddPass(std::make_shared<TensorScatterMaxFission>());
+  ir_fusion_pm->AddPass(std::make_shared<TensorScatterMulFission>());
   ir_fusion_pm->AddPass(std::make_shared<GetitemTuple>());
   ir_fusion_pm->AddPass(std::make_shared<PackFission>());
   ir_fusion_pm->AddPass(std::make_shared<ConcatFission>());
@@ -400,6 +410,11 @@ void RunOpAscendBackendIRFusionOptimization(const std::shared_ptr<session::Kerne
   ir_fusion_pm->AddPass(std::make_shared<AddnFission>());
   ir_fusion_pm->AddPass(std::make_shared<InsertPadForNMSWithMask>());
   ir_fusion_pm->AddPass(std::make_shared<TensorScatterUpdateFission>());
+  ir_fusion_pm->AddPass(std::make_shared<TensorScatterAddFission>());
+  ir_fusion_pm->AddPass(std::make_shared<TensorScatterDivFission>());
+  ir_fusion_pm->AddPass(std::make_shared<TensorScatterMinFission>());
+  ir_fusion_pm->AddPass(std::make_shared<TensorScatterMaxFission>());
+  ir_fusion_pm->AddPass(std::make_shared<TensorScatterMulFission>());
   ir_fusion_pm->AddPass(std::make_shared<EraseVisitAttr>());
   ir_fusion_pm->AddPass(std::make_shared<BroadcasttoFission>());
   ir_fusion_pm->AddPass(std::make_shared<ReduceSumFission>());

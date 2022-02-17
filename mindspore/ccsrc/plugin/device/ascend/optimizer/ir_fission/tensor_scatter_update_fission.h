@@ -27,11 +27,6 @@ class TensorScatterUpdateFission : public PatternProcessPass {
   ~TensorScatterUpdateFission() override = default;
   const BaseRef DefinePattern() const override;
   const AnfNodePtr Process(const FuncGraphPtr &, const AnfNodePtr &, const EquivPtr &) const override;
-
- private:
-  CNodePtr CreateTensorMove(const FuncGraphPtr &graph, const CNodePtr &tensor_scatter_update) const;
-  CNodePtr CreateScatterNdUpdate(const FuncGraphPtr &graph, const CNodePtr &tensor_scatter_update,
-                                 const CNodePtr &tensor_move) const;
 };
 }  // namespace opt
 }  // namespace mindspore
