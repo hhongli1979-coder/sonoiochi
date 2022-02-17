@@ -29,6 +29,7 @@ typedef struct StridedSliceParameter {
   // shape correlative
   int in_shape_length_;
   int in_shape_[MAX_SHAPE_SIZE];
+  int out_shape_length_;
 
   // other parameter
   int num_axes_;

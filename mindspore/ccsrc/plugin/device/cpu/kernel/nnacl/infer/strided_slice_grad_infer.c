@@ -149,6 +149,7 @@ int StridedSliceGradInferShape(const TensorC *const *inputs, size_t inputs_size,
   if (output_size > MAX_SHAPE_SIZE) {
     return NNACL_ERR;
   }
+  param->out_shape_length_ = output_size;
   for (int i = 0; i < output_size; i++) {
     ShapePush(output_shape, &output_shape_size, ((int *)(inputs[1]->data_))[i]);
   }
