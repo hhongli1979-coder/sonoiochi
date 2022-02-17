@@ -157,6 +157,9 @@ class DataFrame(PlanOpMixin):
         '''
         return self.backend_frame.to_pandas().__repr__()
 
+    def __len__(self):
+        return len(self.index)
+
     def to_pandas(self):
         return self.backend_frame.to_pandas()
 
@@ -610,9 +613,9 @@ class DataFrame(PlanOpMixin):
             if not is_list_like(on):
                 on = [on]
         else:
-            if not is_list_like(left_on):
+            if left_on and not is_list_like(left_on):
                 left_on = [left_on]
-            if not is_list_like(right_on):
+            if right_on and not is_list_like(right_on):
                 right_on = [right_on]
 
         return self._qc.merge(

@@ -363,11 +363,14 @@ class QueryCompiler:
                 by = [o if o in columns else o + suffixes[1] for o in on]
             else:
                 by = [o if o in columns else o + suffixes[0] for o in on]
-        else:
+        elif left_on and right_on:
             if how == 'right':
                 by = [o if o in columns else o + suffixes[1] for o in right_on]
             else:
                 by = [o if o in columns else o + suffixes[0] for o in left_on]
+        else:
+            by = columns
+
         if sort:
             pandas_frame.sort_values(
                 ignore_index=True,
