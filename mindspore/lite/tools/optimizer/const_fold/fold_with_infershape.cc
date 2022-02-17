@@ -88,8 +88,7 @@ bool ConstFoldWithInferShape::CheckCanCommonFold(const FuncGraphPtr &func_graph,
   }
   if (IsMarkedTrainOp(cnode)) {
     auto list = GetRealNodeUsedList(func_graph, cnode);
-    if (!(CheckPrimitiveType(cnode, prim::kPrimTranspose) &&
-          list->size())) {
+    if (!(CheckPrimitiveType(cnode, prim::kPrimTranspose) && list->size())) {
       return false;
     }
   }

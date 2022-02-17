@@ -101,11 +101,19 @@ ConvM::ConvM(const ConvConfig &cfg) : Node() {
 }
 
 std::vector <EXPR *> ConvM::construct(const std::vector<EXPR *> &inputs) {
-   auto x = Node::construct(inputs);
-   if (bias_ != nullptr) {
-    x = (*bias_)({x.front(),wbias_});
-   }
-   return x;
+  auto in = inputs;
+  auto x = in.front();
+  if (x->format() != NHWC && x->dims().size() == 4) {
+    x = TransposeM::TransposeCHW2HWC(x);
+    x->node()->set_name(name() + "/" + x->node()->name());
+    PushOp(x->node());
+    in.at(0) = x;
+  }
+  auto y = Node::construct(in);
+  if (bias_ != nullptr) {
+    y = (*bias_)({y.front(), wbias_});
+  }
+  return y;
 }
 
 void ConvM::SetLearn() { 
