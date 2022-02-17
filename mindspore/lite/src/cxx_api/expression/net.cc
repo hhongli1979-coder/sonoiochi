@@ -131,7 +131,14 @@ Net *Net::TrainNet(Node *optimizer, Node *loss_fn, std::vector<Expr *> inputs) {
     MS_LOG(ERROR) << "failed to train network";
     return nullptr;
   }
-  return this;
+  auto tnet = new Net();
+  if (tnet == nullptr) {
+  MS_LOG(ERROR) << "Cannot allocate network ";
+  return nullptr;
+  }
+  auto impl = NetImpl::GetImpl(tnet);
+  impl->set_net(ret_net);
+  return tnet;
 }
 
 
