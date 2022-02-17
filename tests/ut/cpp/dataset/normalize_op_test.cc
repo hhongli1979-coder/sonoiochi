@@ -34,6 +34,25 @@ TEST_F(MindDataTestNormalizeOP, TestOp) {
   MS_LOG(INFO) << "Doing TestNormalizeOp::TestOp2.";
   std::shared_ptr<Tensor> output_tensor;
 
+  // construct a fake 4 dimension data
+  std::shared_ptr<Tensor> input_tensor_cp;
+  Tensor::CreateFromTensor(input_tensor_, &input_tensor_cp);
+  TensorRow tensor_list;
+  tensor_list.push_back(input_tensor_cp);
+  tensor_list.push_back(input_tensor_cp);
+
+  TensorShape shape = input_tensor_cp->shape();  // <2268, 4032, 3>
+  std::shared_ptr<Tensor> input_4d; // input_4d<2, 2268, 4032, 3>
+  Tensor::CreateEmpty(TensorShape({2, shape[0], shape[1], 3}), 
+                      tensor_list[0]->type(), &input_4d);
+                      
+  // insert 3D tensor into input_4d 
+  for (dsize_t i = 0; i < tensor_list.size(); i++) {
+    // insert 2d image tensor into row NO.i, actually replace
+    input_4d->InsertTensor({i}, tensor_list[i], true);
+  }
+
+
   // Numbers are from the resnet50 model implementation
   std::vector<float> mean = {121.0, 115.0, 100.0};
   std::vector<float> std = {70.0, 68.0, 71.0};
@@ -41,7 +60,7 @@ TEST_F(MindDataTestNormalizeOP, TestOp) {
   // Normalize Op
   std::unique_ptr<NormalizeOp> op(new NormalizeOp(mean, std));
   EXPECT_TRUE(op->OneToOne());
-  Status s = op->Compute(input_tensor_, &output_tensor);
+  Status s = op->Compute(input_4d, &output_tensor);
   EXPECT_TRUE(s.IsOk());
 
   std::string output_filename = GetFilename();

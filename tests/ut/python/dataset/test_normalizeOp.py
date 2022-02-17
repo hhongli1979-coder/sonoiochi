@@ -15,6 +15,9 @@
 """
 Testing Normalize op in DE
 """
+import time
+import torch
+import torchvision.transforms as T
 import numpy as np
 import mindspore.dataset as ds
 import mindspore.dataset.transforms.py_transforms
@@ -25,6 +28,7 @@ from util import diff_mse, save_and_check_md5, visualize_image
 
 DATA_DIR = ["../data/dataset/test_tf_file_3_images/train-0000-of-0001.data"]
 SCHEMA_DIR = "../data/dataset/test_tf_file_3_images/datasetSchema.json"
+VIDEO_FILE = '../data/dataset/test_video_op/data.npy'
 
 GENERATE_GOLDEN = False
 
@@ -156,6 +160,107 @@ def test_normalize_op_py(plot=False):
         if plot:
             visualize_image(image_original, image_de_normalized, mse, image_np_normalized)
         num_iter += 1
+
+
+def test_normalize_op_video_c():
+    """
+    Test NormalizeOp in cpp transformations with 4 dimension input
+    """
+    logger.info("Test NormalizeOp in cpp transformations with 4 dimension input")
+    mean = [121.0, 115.0, 100.0]
+    std = [70.0, 68.0, 71.0]
+    input_np_original = np.load(VIDEO_FILE)
+    input_tf_original = torch.from_numpy(np.load(VIDEO_FILE).astype(np.float32)).permute(0, 3, 1, 2)
+
+    # define  operations
+    normalize_op_c = c_vision.Normalize(mean, std)
+    normalize_op_tf = T.Normalize(mean,std)
+
+    # doing the Normalization
+    vidio_de_normalized = normalize_op_c(input_np_original)
+    vidio_tf_normalized = normalize_op_tf(input_tf_original)
+    vidio_tf_normalized = vidio_tf_normalized.permute(0, 2, 3, 1)
+    
+    mse = diff_mse(vidio_de_normalized, vidio_tf_normalized.numpy())
+    assert mse < 0.01
+
+
+def test_normalize_op_video_py():
+    """
+    Test NormalizeOp in python transformations with 4 dimension input
+    """
+    logger.info("Test NormalizeOp in python transformations with 4 dimension input")
+    mean = [0.475, 0.45, 0.392]
+    std = [0.275, 0.267, 0.278]
+    input_np_original = np.load(VIDEO_FILE)
+    
+    # define  operations
+    normalize_op_py = py_vision.Normalize(mean, std)
+    toTensor_op=py_vision.ToTensor()
+    normalize_op_tf = T.Normalize(mean,std)
+
+    input_np_original=toTensor_op(input_np_original)
+    input_tf_original = torch.from_numpy(input_np_original)
+
+    # doing the Normalization
+    vidio_de_normalized = normalize_op_py(input_np_original)
+    vidio_tf_normalized = normalize_op_tf(input_tf_original)
+
+    mse = diff_mse(vidio_de_normalized ,vidio_tf_normalized.numpy())
+    assert mse < 0.01
+
+
+def test_normalize_op_video_performance_c():
+    """
+    Test NormalizeOp performance in cpp transformations with 4 dimension input 
+    """
+    logger.info("Test NormalizeOp performance in cpp transformations with 4 dimension input")
+    mean = [121.0, 115.0, 100.0]
+    std = [70.0, 68.0, 71.0]
+    input_np_original = np.load(VIDEO_FILE)
+    input_tf_original = torch.from_numpy(np.load(VIDEO_FILE).astype(np.float32)).permute(0, 3, 1, 2)
+
+    # define  operations
+    normalize_op_c = c_vision.Normalize(mean, std)
+    normalize_op_tf = T.Normalize(mean,std)
+
+    # record running time
+    start_time_c = int(round(time.time() * 1000))
+    normalize_op_c(input_np_original)
+    end_time_c = int(round(time.time() * 1000))
+    start_time_np = int(round(time.time() * 1000))
+    normalize_op_tf(input_tf_original)
+    end_time_np = int(round(time.time() * 1000))
+
+    assert end_time_c-start_time_c <= end_time_np-start_time_np
+
+
+def test_normalize_op_video_performance_py():
+    """
+    Test NormalizeOp performance in python transformations with 4 dimension input performance
+    """
+    logger.info("Test NormalizeOp performance in python transformations with 4 dimension input")
+    mean = [0.475, 0.45, 0.392]
+    std = [0.275, 0.267, 0.278]
+    input_np_original = np.load(VIDEO_FILE)
+
+    # define  operations
+    normalize_op_py = py_vision.Normalize(mean, std)
+    toTensor_op=py_vision.ToTensor()
+    normalize_op_tf = T.Normalize(mean,std)
+
+    input_np_original=toTensor_op(input_np_original)
+    input_tf_original = torch.from_numpy(input_np_original)
+
+    # record running time
+    start_time_py = int(round(time.time() * 1000))
+    normalize_op_py(input_np_original)
+    end_time_py = int(round(time.time() * 1000))
+    start_time_np = int(round(time.time() * 1000))
+    normalize_op_tf(input_tf_original)
+    end_time_np = int(round(time.time() * 1000))
+
+    assert end_time_py-start_time_py <= end_time_np-start_time_np
 
 
 def test_decode_op():
@@ -377,6 +482,10 @@ if __name__ == "__main__":
     test_decode_normalize_op()
     test_normalize_op_c(plot=True)
     test_normalize_op_py(plot=True)
+    test_normalize_op_video_c()
+    test_normalize_op_video_py()
+    test_normalize_op_video_performance_c()
+    test_normalize_op_video_performance_py()
     test_normalize_md5_01()
     test_normalize_md5_02()
     test_normalize_exception_unequal_size_c()
