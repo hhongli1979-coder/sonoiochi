@@ -23,10 +23,14 @@ from mindspore.ops import operations as P
 
 
 class Net(Cell):
-    def __init__(self, weight, w2, begin, end, strides, strategy1=None, strategy2=None, is_parameter=True, mask=0):
+    def __init__(self, weight, w2, begin, end, strides, strategy1=None, strategy2=None, is_parameter=True,
+                 begin_mask=0, end_mask=0, ellipsis_mask=0, new_axis_mask=0, shrink_axis_mask=0):
         super().__init__()
         self.mul = P.Mul().shard(strategy1)
-        self.strided_slice = P.StridedSlice(begin_mask=mask).shard(strategy2)
+        self.strided_slice = P.StridedSlice(begin_mask=begin_mask,
+                                            end_mask=end_mask,
+                                            ellipsis_mask=ellipsis_mask, new_axis_mask=new_axis_mask,
+                                            shrink_axis_mask=shrink_axis_mask).shard(strategy2)
         if is_parameter:
             self.weight = Parameter(weight, "w1")
         else:
@@ -97,7 +101,7 @@ def test_stridedslice_mask_no_0_split_error():
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=8, global_rank=0)
     strategy1 = ((2, 2, 2), (2, 2, 2))
     strategy2 = ((1, 2, 2),)
-    net = Net(_w1, _w2, (0, 0, 0), (128, 64, 32), (1, 1, 1), strategy1, strategy2, is_parameter=True, mask=1)
+    net = Net(_w1, _w2, (0, 0, 0), (128, 64, 32), (1, 1, 1), strategy1, strategy2, is_parameter=True, begin_mask=1)
     with pytest.raises(RuntimeError):
         compile_net(net)
 
