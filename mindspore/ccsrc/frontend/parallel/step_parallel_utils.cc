@@ -59,6 +59,12 @@ bool IsSomePrimitive(const CNodePtr &cnode, const std::string &name) {
   return (prim->name() == name);
 }
 
+std::string GetPrimName(const CNodePtr &node) {
+  auto prim = GetCNodePrimitive(node);
+  MS_EXCEPTION_IF_NULL(prim);
+  return prim->name();
+}
+
 TensorInfo GetInputsTensorInfo(const std::pair<AnfNodePtr, int64_t> &param_info) {
   auto user_cnode = param_info.first->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(user_cnode);
@@ -504,6 +510,48 @@ void SetCastForParamNotRecompute(const std::vector<AnfNodePtr> &all_nodes) {
       (void)prim->AddAttr("recompute", MakeValue(false));
     }
   }
+}
+
+std::shared_ptr<Value> GetAttrsFromAnfNode(std::shared_ptr<AnfNode> node, const string key) {
+  if (!node) {
+    return nullptr;
+  }
+  auto cnode = node->cast<CNodePtr>();
+  auto prim = GetCNodePrimitive(cnode);
+  if (prim->HasAttr(key)) {
+    return prim->GetAttr(key);
+  }
+  return nullptr;
+}
+
+AnfNodePtr MatchPattern(const AnfNodePtr &node, const NodeUsersMap &user_map,
+                        const std::vector<std::pair<const std::string, int64_t>> &match_pattern) {
+  MS_LOG(INFO) << "Start to match for the node: " << node->DebugString();
+  AnfNodePtr start_node = node;
+  bool find = false;
+  for (uint32_t i = 0; i < match_pattern.size(); ++i) {
+    find = false;
+    if (!IsSomePrimitive(start_node->cast<CNodePtr>(), {match_pattern[i].first})) {
+      break;
+    } else if (i == match_pattern.size() - 1) {
+      find = true;
+      break;
+    }
+
+    auto next_node_users = user_map.at(start_node);
+    for (auto &next_node : next_node_users) {
+      if (i + 1 < match_pattern.size() &&
+          IsSomePrimitive(next_node.first->cast<CNodePtr>(), {match_pattern[i + 1].first}) &&
+          next_node.second == match_pattern[i + 1].second) {
+        start_node = next_node.first;
+        break;
+      }
+    }
+  }
+  if (!find) {
+    start_node = nullptr;
+  }
+  return start_node;
 }
 }  // namespace parallel
 }  // namespace mindspore
