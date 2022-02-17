@@ -1055,6 +1055,16 @@ def test_replace():
     TESTUTIL.compare(test_replace_with_scalar, create_fn=TESTUTIL.create_df_small)
 
 
+def test_reset_index():
+    def test_reset_index_default(df):
+        return df.reset_index()
+
+    def test_reset_index_drop_false(df):
+        return df.reset_index(drop=True)
+
+    TESTUTIL.compare(test_reset_index_default, create_fn=TESTUTIL.create_df_small)
+    TESTUTIL.compare(test_reset_index_drop_false, create_fn=TESTUTIL.create_df_small)
+
 if __name__ == "__main__":
     import argparse
     parser = argparse.ArgumentParser()
@@ -1133,3 +1143,4 @@ if __name__ == "__main__":
     test_todict()
     test_tolist()
     test_replace()
+    test_reset_index()

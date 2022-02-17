@@ -68,6 +68,9 @@ class Series(PlanOpMixin):
         '''
         return self.backend_frame.to_pandas().__repr__()
 
+    def __len__(self):
+        return len(self.index)
+
     def to_numpy(self, dtype=None, copy=False, na_value=no_default):
         return self.backend_frame.to_numpy(dtype, copy, na_value).flatten()
 

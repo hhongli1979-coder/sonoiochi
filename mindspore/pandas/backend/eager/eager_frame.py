@@ -502,21 +502,14 @@ class EagerFrame(BaseFrame):
         return EagerFrame(self.partitions)
 
 
-    def to_labels(self, column_list: list, drop: bool = True):
+    def to_labels(self, column_list: list):
         extracted_columns = self.get_columns(column_list).to_pandas()
         if len(column_list) == 1:
             new_labels = pandas.Index(extracted_columns.squeeze(axis=1))
         else:
-            raise TypeError(f"MultiIndex not supported")
+            new_labels = pandas.MultiIndex.from_frame(extracted_columns)
 
-        if drop:
-            new_columns_list = [i for i in self.columns_from_partitions() if i not in column_list]
-            result = self.get_columns(new_columns_list)
-        else:
-            result = self
-
-        result.set_index(new_labels)
-        return result
+        return new_labels
 
     def squeeze(self, axis=None):
         output_partitions = self.ops.squeeze(self.partitions, axis=axis)
