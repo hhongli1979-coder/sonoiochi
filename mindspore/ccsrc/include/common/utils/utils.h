@@ -343,6 +343,8 @@ constexpr auto kFusedDbnDwOpName = "FusedDbnDw";
 constexpr auto kNPUAllocFloatStatusOpName = "NPUAllocFloatStatus";
 constexpr auto kNPUGetFloatStatusOpName = "NPUGetFloatStatus";
 constexpr auto kNPUClearFloatStatusOpName = "NPUClearFloatStatus";
+constexpr auto kFFTSOpName = "FFTSOp";
+constexpr auto kSubGraphInputOpName = "SubGraphInput";
 constexpr auto kAssignOpName = "Assign";
 constexpr auto kScatterAddOpName = "ScatterAdd";
 constexpr auto kScatterUpdateOpName = "ScatterUpdate";
@@ -539,6 +541,7 @@ constexpr auto kAttrIsUBFusionOp = "is_ub_fusion_op";
 constexpr auto kAttrNopOp = "nop_op";
 constexpr auto kAttrPlaceHolderIndex = "placeholder_index";
 constexpr auto kAttrMicro = "micro";
+constexpr auto kAttrThreadScopeId = "thread_scope_id";
 constexpr auto kAttrJsonFileName = "json_file_name";
 constexpr auto kAttrNeedDropInput = "need_drop_input";
 constexpr auto kAttrNeedConvertToValueNode = "need_convert_to_value_node";
@@ -555,7 +558,9 @@ constexpr auto kAttrForwardOpOutputId = "forward_op_output_id";
 constexpr auto kAttrGroupRankIds = "group_rank_ids";
 constexpr auto kAttrReuseCommunication = "reuse_communication_node";
 constexpr auto kAttrPrecisionFlag = "precision_flag";
+constexpr auto kAttrGraphInputIdx = "graph_input_idx";
 constexpr auto kAttrFftsGraph = "ffts_graph";
+constexpr auto kAttrThreadMode = "thread_mode";
 
 // TODO(dsj): for ms_function running in graph_mode. should be delete later
 constexpr auto kAttrMSFunction = "ms_function_graph";

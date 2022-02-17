@@ -130,6 +130,9 @@ void AscendGraphOptimization::OptimizeExecutionOrder(const KernelGraphPtr &graph
   common::AnfAlgo::ReorderExecList(NOT_NULL(&execution_order));
   graph->set_execution_order(execution_order);
 
+  // set ffts graph execution order
+  AnfAlgo::SetFFTSExecOrder(execution_order);
+
   device::KernelAdjust::GetInstance().InsertOverflowCheckOperations(NOT_NULL(graph));
 
 #ifdef ENABLE_DUMP_IR
