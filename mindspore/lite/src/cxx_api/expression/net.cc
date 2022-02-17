@@ -16,11 +16,16 @@
 
 #include "include/api/net.h"
 #include "include/api/status.h"
-#include "src/cxx_api/expression/net_impl.h"
 #include "src/cxx_api/expression/node_impl.h"
+#include "src/cxx_api/expression/net_impl.h"
 #include "src/expression/ops.h"
 
 namespace mindspore {
+
+
+int Node::type() {
+  return kNodeType;
+}
 
 std::vector<Expr *> Node::operator()(const std::vector<Expr *> &inputs) {
   auto in = Expr::convert(inputs);
@@ -34,17 +39,14 @@ Expr *Node::Create(std::string name) {
 }
 
 Node::Node() {
-  auto impl = std::make_shared<Node_Impl>();
+  auto impl = std::make_shared<NodeImpl>();
   impl_ = impl;
   impl_->set_pnode(this);
 }
 
-void Node::Add(NetBase *element) {
-  MS_LOG(ERROR) << "wrong call";
-}
 
 Net::Net(std::string name) {
-  auto net = std::make_shared<Net_Impl>();
+  auto net = std::make_shared<NetImpl>();
   if (net == nullptr) {
     MS_LOG(ERROR) << "Cannot allocate network implementation";
     return;
@@ -61,6 +63,10 @@ Net::Net(std::string name) {
 
 Net::Net() : Net("") {}
 
+
+int Net::type() {
+  return kNetType;
+}
 
 std::vector<Expr *> Net::construct(const std::vector<Expr *> &inputs) {
   auto in = Expr::convert(inputs);
@@ -122,10 +128,6 @@ Net *Net::TrainNet(Node *optimizer, Node *loss_fn, std::vector<Expr *> inputs) {
     return nullptr;
   }
   return this;
-}
-
-void Net::Add(NetBase *element) {
-  MS_LOG(ERROR) << "wrong call";
 }
 
 

@@ -29,8 +29,8 @@ namespace mindspore {
 #define REG(_name) Register(_name, #_name)
 
 class Expr;
-class Node_Impl;
-class Net_Impl;
+class NodeImpl;
+class NetImpl;
 class NodeSet;
 class Net;
 
@@ -38,7 +38,7 @@ class NetBase {
    public:
    NetBase()=default;
    virtual std::vector<Expr *> operator()(const std::vector<Expr *> &inputs)=0;
-   virtual void Add(NetBase *element) = 0;
+   virtual int type() = 0;
 };
 
 class Node : public NetBase {
@@ -46,12 +46,12 @@ class Node : public NetBase {
   Node();
   Expr *Create(std::string name);
   std::vector<Expr *> operator()(const std::vector<Expr *> &inputs) override;
-  void Add(NetBase *element) override;
+  int type() override;
   private:
-  friend Node_Impl;
-  friend Net_Impl;
+  friend NodeImpl;
+  friend NetImpl;
   friend Net;
-  std::shared_ptr<Node_Impl> impl_ = nullptr;
+  std::shared_ptr<NodeImpl> impl_ = nullptr;
 };
 
 class Net : public NetBase {
@@ -66,10 +66,10 @@ class Net : public NetBase {
    std::shared_ptr<NodeSet> trainable_params();
    int MakeMs(std::string file_name);
    Net *TrainNet(Node *optimizer, Node *loss_fn , std::vector<Expr *> inputs);
-   void Add(NetBase *element) override;
+   int type() override;
   private:
-  friend Net_Impl;
-  std::shared_ptr<Net_Impl> impl_;
+  friend NetImpl;
+  std::shared_ptr<NetImpl> impl_;
 };
 
 namespace NN {

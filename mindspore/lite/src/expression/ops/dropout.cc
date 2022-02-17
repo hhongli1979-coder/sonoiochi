@@ -25,7 +25,7 @@
 
 namespace mindspore {
 
-Node *Node_Impl::DropOut(float ratio) {
+Node *NodeImpl::DropOut(float ratio) {
   auto node = lite::NN::DropOut(ratio);
   if (node == nullptr) {
     MS_LOG(ERROR) << "Cannot allocate operation";
@@ -42,7 +42,7 @@ Node *DropOut(float ratio) {
   MS_LOG(ERROR) << "Cannot allocate node";
   return nullptr;
   }
-  auto impl = Node_Impl::GetImpl(node);
+  auto impl = NodeImpl::GetImpl(node);
   return impl->DropOut(ratio);
 }
 }

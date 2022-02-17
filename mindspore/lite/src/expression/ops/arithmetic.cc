@@ -27,7 +27,7 @@
 
 
 namespace mindspore {
-Node *Node_Impl::Add() {
+Node *NodeImpl::Add() {
   auto node = lite::NN::Add();
   if (node == nullptr) {
     MS_LOG(ERROR) << "Cannot allocate operation";
@@ -44,7 +44,7 @@ namespace NN {
   MS_LOG(ERROR) << "Cannot allocate node";
   return nullptr;
   }
-  auto impl = Node_Impl::GetImpl(node);
+  auto impl = NodeImpl::GetImpl(node);
   return impl->Add();
 }
 }

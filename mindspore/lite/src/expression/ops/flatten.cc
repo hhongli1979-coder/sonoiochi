@@ -24,7 +24,7 @@
 #include "nnacl/op_base.h"
 namespace mindspore {
 
-Node *Node_Impl::Flatten() {
+Node *NodeImpl::Flatten() {
   auto pnode = new (std::nothrow) Node();
   if (pnode == nullptr) {
     MS_LOG(ERROR) << "Cannot allocate node";
@@ -43,7 +43,7 @@ Node *Node_Impl::Flatten() {
 
 namespace NN {
 Node *Flatten() {
-  Node_Impl impl;
+  NodeImpl impl;
   return impl.Flatten();
 }
 }  // namespace NN

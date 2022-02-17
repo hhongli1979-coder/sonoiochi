@@ -15,11 +15,35 @@
  */
 
 #include "src/cxx_api/expression/net_impl.h"
+#include "src/expression/import.h"
 
 namespace mindspore {
 
+
+lite::Node *Sequential::GetNode(NetBase *element) {
+  lite::Node *lite_node;
+  switch(element->type()) {
+   case kNodeType:{
+    Node *node = reinterpret_cast<Node *>(element);
+    auto impl = NodeImpl::GetImpl(node);
+    lite_node = impl->node();
+    }
+    break;
+    case kNetType:{
+    auto net = reinterpret_cast<Net *>(element);
+    auto impl = NetImpl::GetImpl(net);
+    lite_node = impl->net();
+    break;
+    }
+  }
+  return lite_node;
+}
+
+
 void Sequential::Add(NetBase *element) { 
-  ops_.push_back(element);
+  lite::Node *node = GetNode(element);
+  auto impl = NetImpl::GetImpl(this);
+  impl->net()->Add(node);
  }
 
 std::vector<Expr *> Sequential::construct(const std::vector<Expr *> &inputs) {
@@ -30,11 +54,34 @@ std::vector<Expr *> Sequential::construct(const std::vector<Expr *> &inputs) {
   return x;
 }
 
-Net_Impl::~Net_Impl() {
+NetImpl::~NetImpl() {
   delete net_;
 }
 
+NetImpl::NetImpl(Net *p) {
+  pnet_ = p;
+}
 
+NetImpl::NetImpl(Graph *g) {
+  pnet_ = g->net_.get();
+}
+
+std::vector<lite::EXPR *> NetImpl::construct(const std::vector<lite::EXPR *> &inputs) {
+   auto in = Expr::convert(inputs);
+   auto out = pnet_->construct(in);
+   return Expr::convert(out);
+}
+
+
+Status NetImpl::Import(schema::MetaGraph *mg) {
+  lite::Import import;
+  net_ = import.ImportMs(mg);
+  if (net_ == nullptr) {
+    MS_LOG(ERROR) << "Fail to set NetImpl lite::Net";
+    return kLiteNullptr;
+  }
+  return kSuccess;
+}
 
 namespace NN {
 Net *Sequential() {
@@ -43,4 +90,4 @@ Net *Sequential() {
 }
 }  // namespace NN
 
-}
+}  // namespace mindspore

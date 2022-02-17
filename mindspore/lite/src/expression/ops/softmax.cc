@@ -27,7 +27,7 @@
 #include "src/expression/ops.h"
 
 namespace mindspore {
-Node *Node_Impl::Softmax(int axis) {
+Node *NodeImpl::Softmax(int axis) {
   auto pnode = new (std::nothrow) Node();
   if (pnode == nullptr) {
     MS_LOG(ERROR) << "Cannot allocate node";
@@ -46,7 +46,7 @@ Node *Node_Impl::Softmax(int axis) {
 
 namespace NN {
   Node *Softmax(int axis) {
-  Node_Impl impl;
+  NodeImpl impl;
   return impl.Softmax(axis);
   }
 }

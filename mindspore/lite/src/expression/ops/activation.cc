@@ -22,7 +22,7 @@
 
 namespace mindspore {
 
-Node *Node_Impl::Relu() {
+Node *NodeImpl::Relu() {
   auto node = lite::NN::Relu();
   if (node == nullptr) {
     MS_LOG(ERROR) << "Cannot allocate operation";
@@ -32,7 +32,7 @@ Node *Node_Impl::Relu() {
   return pnode_;
 }
 
-Node *Node_Impl::ReLU6() {
+Node *NodeImpl::ReLU6() {
   auto node = lite::NN::ReLU6();
   if (node == nullptr) {
     MS_LOG(ERROR) << "Cannot allocate operation";
@@ -42,7 +42,7 @@ Node *Node_Impl::ReLU6() {
   return pnode_;
 }
 
-Node *Node_Impl::Sigmoid() {
+Node *NodeImpl::Sigmoid() {
   auto node = lite::NN::Sigmoid();
   if (node == nullptr) {
     MS_LOG(ERROR) << "Cannot allocate operation";
@@ -56,12 +56,12 @@ Node *Node_Impl::Sigmoid() {
 namespace NN {
 Node *Relu() {
   auto node = new Node();
-  auto impl = Node_Impl::GetImpl(node);
+  auto impl = NodeImpl::GetImpl(node);
   return impl->Relu();
 }
 Node *ReLU6() {
   auto node = new Node();
-  auto impl = Node_Impl::GetImpl(node);
+  auto impl = NodeImpl::GetImpl(node);
   return impl->ReLU6();
 }
 
@@ -71,7 +71,7 @@ Node *Sigmoid() {
   MS_LOG(ERROR) << "Cannot allocate node";
   return nullptr;
   }
-  auto impl = Node_Impl::GetImpl(node);
+  auto impl = NodeImpl::GetImpl(node);
   return impl->Sigmoid();
 }
 

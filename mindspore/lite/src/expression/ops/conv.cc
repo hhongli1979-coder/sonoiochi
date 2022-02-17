@@ -28,7 +28,7 @@
 
 namespace mindspore {
 
-Node *Node_Impl::Conv2D(const ConvConfig &cfg) {
+Node *NodeImpl::Conv2D(const ConvConfig &cfg) {
   auto node = lite::NN::Conv2D(cfg);
   if (node == nullptr) {
     MS_LOG(ERROR) << "Cannot allocate operation";
@@ -45,7 +45,7 @@ Node *Conv2D(const ConvConfig &cfg) {
   MS_LOG(ERROR) << "Cannot allocate node";
   return nullptr;
   }
-  auto impl = Node_Impl::GetImpl(node);
+  auto impl = NodeImpl::GetImpl(node);
   return impl->Conv2D(cfg);
 }
 }

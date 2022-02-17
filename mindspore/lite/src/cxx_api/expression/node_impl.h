@@ -23,8 +23,8 @@
 #include "src/expression/node.h"
 #include "src/expression/expr.h"
 
-#ifndef MINDSPORE_LITE_SRC_CXX_API_TRAIN_NODE_IMPL_H_
-#define MINDSPORE_LITE_SRC_CXX_API_TRAIN_NODE_IMPL_H_
+#ifndef MINDSPORE_LITE_SRC_CXX_API_TRAIN_NodeImpl_H_
+#define MINDSPORE_LITE_SRC_CXX_API_TRAIN_NodeImpl_H_
 
 namespace mindspore {
 using lite::EXPR;
@@ -48,7 +48,7 @@ class Expr : public EXPR {
   }
 };
 
-class Node_Impl {
+class NodeImpl {
  public:
   std::vector<Expr *> operator()(const std::vector<Expr *> &inputs) {
     auto in = Expr::convert(inputs);
@@ -86,7 +86,7 @@ class Node_Impl {
   Node *SoftmaxCrossEntropy();
   Node *Sub();
   lite::Node *node() {return node_;}
-  static std::shared_ptr<Node_Impl> &GetImpl(Node *node) {return node->impl_;};
+  static std::shared_ptr<NodeImpl> &GetImpl(Node *node) {return node->impl_;};
  private:
   Node *pnode_;
   lite::Node *node_;
@@ -94,4 +94,4 @@ class Node_Impl {
 
 }  // namespace mindspore
 
-#endif  // MINDSPORE_LITE_SRC_CXX_API_TRAIN_NODE_IMPL_H_
+#endif  // MINDSPORE_LITE_SRC_CXX_API_TRAIN_NodeImpl_H_

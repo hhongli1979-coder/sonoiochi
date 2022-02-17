@@ -19,7 +19,7 @@
 #include "src/cxx_api/expression/node_impl.h"
 
 namespace mindspore {
- Node *Node_Impl::SoftmaxCrossEntropy() {
+ Node *NodeImpl::SoftmaxCrossEntropy() {
   auto node = lite::NN::SoftmaxCrossEntropy();
   if (node == nullptr) {
     MS_LOG(ERROR) << "Cannot allocate operation";
@@ -36,7 +36,7 @@ namespace NN {
   MS_LOG(ERROR) << "Cannot allocate node";
   return nullptr;
   }
-  auto impl = Node_Impl::GetImpl(node);
+  auto impl = NodeImpl::GetImpl(node);
   return impl->SoftmaxCrossEntropy();
   }
 }

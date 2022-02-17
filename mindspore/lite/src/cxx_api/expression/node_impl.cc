@@ -20,7 +20,7 @@
 #include "src/expression/ops.h"
 
 namespace mindspore {
-Node *Node_Impl::Input(const std::vector<int> dims, TypeId data_type, int fmt) {
+Node *NodeImpl::Input(const std::vector<int> dims, TypeId data_type, int fmt) {
   auto node = lite::NN::Input(dims, data_type, fmt);
   if (node == nullptr) {
     MS_LOG(ERROR) << "Cannot allocate operation";
@@ -36,7 +36,7 @@ Node *Input(std::vector<int> dims, DataType data_type, int fmt) {
   MS_LOG(ERROR) << "Cannot allocate node";
   return nullptr;
   }
-  auto impl = Node_Impl::GetImpl(node);
+  auto impl = NodeImpl::GetImpl(node);
   auto type = static_cast<TypeId>(data_type);
   return impl->Input(dims, type, fmt);
 }

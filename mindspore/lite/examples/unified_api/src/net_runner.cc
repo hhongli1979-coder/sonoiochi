@@ -142,7 +142,12 @@ void NetRunner::InitAndFigureInputs() {
   cpu_context->SetEnableFP16(enable_fp16_);
   context->MutableDeviceInfo().push_back(cpu_context);
 
-  graph_ = new mindspore::Graph();
+  auto inputM = NN::Input({8, 224, 224, 3});
+  auto labelM = NN::Input({80});
+  auto label = labelM->create("label");
+  auto input = inputM->create("input");
+
+  graph_ = new mindspore::Graph(Mindspore::GraphType::kExpressionGraph);
   MS_ASSERT(graph_ != nullptr);
 
   auto status = mindspore::Serialization::Load(ms_file_, mindspore::kMindIR, graph_);
@@ -162,10 +167,11 @@ void NetRunner::InitAndFigureInputs() {
   model_ = new mindspore::Model();
   MS_ASSERT(model_ != nullptr);
 
-  Graph* netWithLoss = NetWithLoss(graph_,NN::SoftmaxCrossEntopy());
+  // auto netWithLoss = mindspore::NN::NetWithLoss(graph_,mindspore::NN::SoftmaxCrossEntopy());
+  auto loss_fn = NN::SoftmaxCrossEntropy();
+  auto optimizer = mindspore::NN:Adam(graph_->params(),1e-3);
   // status = model_->Build(mindspore::GraphCell(*graph_), context, cfg);
-  
-  status = model_->BuildTrain(graph_, netWithLoss, optimizer,context, cfg);
+  status = model_->BuildTrain(graph_, loss_fn, optimizer, {input,label}, context, cfg);
   if (status != mindspore::kSuccess) {
     std::cout << "Error " << status << " during build of model " << ms_file_;
     MS_ASSERT(status != mindspore::kSuccess);
