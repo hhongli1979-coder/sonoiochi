@@ -561,6 +561,7 @@ class Parameter(Tensor_):
                 raise_type_error(data.dtype)
             else:
                 from mindspore.ops import functional as F
+                data = data.init_data() if isinstance(data, Tensor) and data.init is not None else data
                 data = F.cast(data, self.dtype)
         if isinstance(data, Tensor) and data.has_init:
             # The parameter has been initialized, directly update by the data
