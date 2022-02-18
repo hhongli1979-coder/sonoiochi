@@ -1264,3 +1264,26 @@ def get_bprop_lrn(self):
         return (dx,)
 
     return bprop
+
+
+@bprop_getters.register(P.Resample2D)
+def get_bprop_resample2d(self):
+    """Grad definition for `Resample2D` operation."""
+    resample2dGrad = G.Resample2dGrad(self.kernel_size, self.bilinear)
+
+    def bprop(x1, x2, out, dout):
+        dout1,dout2 = resample2dGrad(x1, x2, dout)
+        return dout1,dout2
+
+    return bprop
+
+
+@bprop_getters.register(P.Correlation)
+def get_bprop_correlation(self):
+    """Grad definition for `Correlation` operation."""
+    correlationGrad = G.CorrelationGrad(self.pad_size, self.kernel_size, self.max_displacement, self.stride1, self.stride2)
+
+    def bprop(x1, x2, out, dout):
+        dx1,dx2 = correlationGrad(x1, x2, dout)
+        return dx1, dx2
+    return bprop
