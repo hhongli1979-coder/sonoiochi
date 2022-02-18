@@ -50,7 +50,7 @@ void SyncTensorData(const TensorPtr &host_tensor, const DeviceTensorPtr &device_
   auto host_tensor_type = host_tensor->data_type();
   if (!device_tensor->SyncHostToDevice(trans::GetRuntimePaddingShape(node, 0), host_tensor_size, host_tensor_type,
                                        host_tensor->data_c(), host_tensor->device_info().host_format_)) {
-    std::string error_info = "SyncHostToDevice failed, node name: " + node->fullname_with_scope() +
+    std::string error_info = "SyncHostToDevicexxx failed, node name: " + node->fullname_with_scope() +
                              ", host tensor size: " + std::to_string(host_tensor_size) +
                              ", host tensor type: " + std::to_string(static_cast<int>(host_tensor_type)) +
                              ", device tensor size: " + std::to_string(device_tensor->GetSize());
