@@ -137,6 +137,8 @@ constexpr auto kRoll = "Roll";
 constexpr auto kTanh = "Tanh";
 constexpr auto kGridSampler3D = "GridSampler3D";
 constexpr auto kGridSampler3DGrad = "GridSampler3DGrad";
+constexpr auto kMaxPool3DWithArgmax = "MaxPool3DWithArgmax";
+constexpr auto kMaxPool3DGradWithArgmax = "MaxPool3DGradWithArgmax";
 
 // CSRTensor
 constexpr auto kMakeCSRTensor = "MakeCSRTensor";
@@ -397,6 +399,8 @@ MS_CORE_API inline const PrimitivePtr kPrimMaxPool = std::make_shared<Primitive>
 MS_CORE_API inline const PrimitivePtr kPrimMaxPoolGrad = std::make_shared<Primitive>("MaxPoolGrad");
 MS_CORE_API inline const PrimitivePtr kPrimMaxPoolWithArgmax = std::make_shared<Primitive>("MaxPoolWithArgmax");
 MS_CORE_API inline const PrimitivePtr kPrimMaxPoolGradWithArgmax = std::make_shared<Primitive>("MaxPoolGradWithArgmax");
+MS_CORE_API inline const PrimitivePtr kPrimMaxPool3DWithArgmax = std::make_shared<Primitive>("MaxPool3DWithArgmax");
+MS_CORE_API inline const PrimitivePtr kPrimMaxPool3DGradWithArgmax = std::make_shared<Primitive>("MaxPool3DGradWithArgmax");
 MS_CORE_API inline const PrimitivePtr kPrimApplyCenteredRMSProp = std::make_shared<Primitive>("ApplyCenteredRMSProp");
 MS_CORE_API inline const PrimitivePtr kPrimAvgPool = std::make_shared<Primitive>("AvgPool");
 MS_CORE_API inline const PrimitivePtr kPrimAvgPool3D = std::make_shared<Primitive>("AvgPool3D");

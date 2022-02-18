@@ -793,6 +793,37 @@ class AvgPoolGradVm(_PoolGrad):
         return out
 
 
+class MaxPool3DGradWithArgmax(Primitive):
+    """Gradients of the maxpool3Dwithargmax operation."""
+
+    @prim_attr_register
+    def __init__(self, ksize, strides, pads, dilation=(1, 1, 1, 1, 1), ceil_mode=False, data_format="NCDHW"):
+        self.init_prim_io_names(inputs=['x', 'grads', 'argmax'], outputs=['y'])
+        validator.check_value_type('ksize', ksize, [int, list, tuple], self.name)
+        validator.check_value_type('strides', strides, [int, list, tuple], self.name)
+        validator.check_value_type('pads', pads, [int, list, tuple], self.name)
+        validator.check_value_type('dilation', dilation, [int, list, tuple], self.name)
+        validator.check_value_type('ceil_mode', ceil_mode, bool, self.name)
+        validator.check_value_type('data_format', data_format, str, self.name)
+        self.data_format = validator.check_string(data_format, ['NCDHW'], 'data_format', self.name)
+        if not isinstance(self.ksize, int):
+            if len(self.ksize) != 1 and len(self.ksize) != 3:
+                raise ValueError(f"For '{self.name}', attr 'ksize' should be a positive int number or a list of "
+                                 f"three positive int numbers, but got {len(self.ksize)} numbers.")
+        if not isinstance(self.strides, int):
+            if len(self.strides) != 1 and len(self.strides) != 3:
+                raise ValueError(f"For '{self.name}', attr 'strides' should be a positive int number or a list of "
+                                 f"three positive int numbers, but got {len(self.strides)} numbers.")
+        if not isinstance(self.pads, int):
+            if len(self.pads) != 1 and len(self.pads) != 3:
+                raise ValueError(f"For '{self.name}', attr 'pads' should be a positive int number or a list of "
+                                 f"three positive int numbers, but got {len(self.pads)} numbers.")
+        if not isinstance(self.dilation, int):
+            if len(self.dilation) != 1 and len(self.dilation) != 3 and len(self.dilation) != 5:
+                raise ValueError(f"For '{self.name}', attr 'dilation' should be a positive int number or a list of "
+                                 f"three or five positive int numbers, but got {len(self.dilation)} numbers.")
+
+
 class AvgPoolGrad(_PoolGrad):
     """Gradients of the avg pool operation."""
 

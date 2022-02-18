@@ -1850,6 +1850,167 @@ class MaxPool3D(PrimitiveWithInfer):
         return x_dtype
 
 
+class MaxPool3DWithArgmax(Primitive):
+    r"""
+    Performs a 3D max pooling on the input Tensor and returns both max values and indices.
+
+    Typically the input is of shape :math:`(N_{in}, C_{in}, D_{in}, H_{in}, W_{in})`, MaxPool outputs
+    regional maximum in the :math:`(D_{in}, H_{in}, W_{in})`-dimension. Given kernel size
+    :math:`ks = (d_{ker}, h_{ker}, w_{ker})` and stride :math:`s = (s_0, s_1, s_2)`, the operation is as follows.
+
+    .. math::
+        \text{output}(N_i, C_j, h, w) = \max_{m=0, \ldots, h_{ker}-1} \max_{n=0, \ldots, w_{ker}-1}
+        \text{input}(N_i, C_j, s_0 \times h  m, s_1 \times w  n)
+
+    Args:
+        ksize (Union[int, list[int]]): The size of kernel used to take the maximum value and arg
+            value, is an int number that represents depth, height and width of the kernel, or a list of
+            three int numbers that represent depth, height and width respectively.
+        strides (Union[int, list[int]]): The distance of kernel moving, an int number that represents
+            the depth, height and width of movement are both strides, or a list of three int numbers that
+            represent depth, height and width of movement respectively.
+        pads (Union[int, list[int]]):an int number that represents the depth, height and width of movement are both
+            strides, or a list of three int numbers that represent depth, height and width of movement respectively.
+        dilation (Union[int, tuple[int]]): Default: '[1, 1, 1, 1, 1]'.
+        ceil_mode (bool): Whether to use ceil instead of floor to calculate output shape. Default: False.
+        data_format (str) : The optional value for data format. Currently only support 'NCDHW'. Default: 'NCDHW'.
+        argmax_type (mindspore.dtype) : The dtype for argmax. Default: mstype.int64
+
+    Inputs:
+        - **x** (Tensor) - Tensor of shape :math:`(N_{in}, C_{in}, D_{in}, H_{in}, W_{in})`.
+
+    Outputs:
+        Tuple of 2 Tensors, representing the maxpool result and where the max values are generated.
+
+        - **output** (Tensor) -  Maxpooling result, with shape :math:`(N_{out}, C_{out}, D_{out}, H_{out}, W_{out})`.
+          It has the same data type as `x`.
+        - **argmax** (Tensor) -  Max values' index represented by the mask. Data type is int32 or int64.
+
+    Raises:
+        TypeError: If `kernel_size` or `strides` is neither an int nor a list.
+        TypeError: If `x` is not a Tensor.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> x = Tensor(np.arange(2 * 1 * 3 * 3 * 4).reshape((2, 1, 3, 3, 4)), mindspore.float32)
+        >>> max_pool3d_with_arg_op = ops.MaxPool3DWithArgmax(ksize=2, pads=1, strides=1)
+        >>> output_tensor, argmax = max_pool3d_with_arg_op(x)
+        >>> print(output_tensor)
+        [[[[[ 0.  1.  2.  3.  3.]
+            [ 4.  5.  6.  7.  7.]
+            [ 8.  9. 10. 11. 11.]
+            [ 8.  9. 10. 11. 11.]]
+           [[12. 13. 14. 15. 15.]
+            [16. 17. 18. 19. 19.]
+            [20. 21. 22. 23. 23.]
+            [20. 21. 22. 23. 23.]]
+           [[24. 25. 26. 27. 27.]
+            [28. 29. 30. 31. 31.]
+            [32. 33. 34. 35. 35.]
+            [32. 33. 34. 35. 35.]]
+           [[24. 25. 26. 27. 27.]
+            [28. 29. 30. 31. 31.]
+            [32. 33. 34. 35. 35.]
+            [32. 33. 34. 35. 35.]]]]
+         [[[[36. 37. 38. 39. 39.]
+            [40. 41. 42. 43. 43.]
+            [44. 45. 46. 47. 47.]
+            [44. 45. 46. 47. 47.]]
+           [[48. 49. 50. 51. 51.]
+            [52. 53. 54. 55. 55.]
+            [56. 57. 58. 59. 59.]
+            [56. 57. 58. 59. 59.]]
+           [[60. 61. 62. 63. 63.]
+            [64. 65. 66. 67. 67.]
+            [68. 69. 70. 71. 71.]
+            [68. 69. 70. 71. 71.]]
+           [[60. 61. 62. 63. 63.]
+            [64. 65. 66. 67. 67.]
+            [68. 69. 70. 71. 71.]
+            [68. 69. 70. 71. 71.]]]]]
+        >>> print(argmax)
+        [[[[[ 0  1  2  3  3]
+            [ 4  5  6  7  7]
+            [ 8  9 10 11 11]
+            [ 8  9 10 11 11]]
+           [[12 13 14 15 15]
+            [16 17 18 19 19]
+            [20 21 22 23 23]
+            [20 21 22 23 23]]
+           [[24 25 26 27 27]
+            [28 29 30 31 31]
+            [32 33 34 35 35]
+            [32 33 34 35 35]]
+           [[24 25 26 27 27]
+            [28 29 30 31 31]
+            [32 33 34 35 35]
+            [32 33 34 35 35]]]]
+         [[[[ 0  1  2  3  3]
+            [ 4  5  6  7  7]
+            [ 8  9 10 11 11]
+            [ 8  9 10 11 11]]
+           [[12 13 14 15 15]
+            [16 17 18 19 19]
+            [20 21 22 23 23]
+            [20 21 22 23 23]]
+           [[24 25 26 27 27]
+            [28 29 30 31 31]
+            [32 33 34 35 35]
+            [32 33 34 35 35]]
+           [[24 25 26 27 27]
+            [28 29 30 31 31]
+            [32 33 34 35 35]
+            [32 33 34 35 35]]]]]
+    """
+
+    @prim_attr_register
+    def __init__(self, ksize, strides, pads, dilation=(1, 1, 1, 1, 1), ceil_mode=False,
+                 data_format="NCDHW", argmax_type=mstype.int64):
+        """Initialize MaxPool3DWithArgmax."""
+        self.init_prim_io_names(inputs=['x'], outputs=['y', 'argmax'])
+        validator.check_value_type(
+            'ksize', ksize, [int, list, tuple], self.name)
+        validator.check_value_type(
+            'strides', strides, [int, list, tuple], self.name)
+        validator.check_value_type('pads', pads, [int, list, tuple], self.name)
+        validator.check_value_type('dilation', dilation, [int, list, tuple], self.name)
+        validator.check_value_type('ceil_mode', ceil_mode, bool, self.name)
+        validator.check_value_type('data_format', data_format, str, self.name)
+        validator.check_value_type("argmax_type", argmax_type, [mstype.Type], self.name)
+        argmax_type_valid_values = (mstype.int32, mstype.int64)
+        validator.check_type_name("argmax_type", argmax_type, argmax_type_valid_values, self.name)
+        self.data_format = validator.check_string(
+            data_format, ['NCDHW'], 'data_format', self.name)
+        if(argmax_type == mstype.int32):
+            self.add_prim_attr('argmax_type','int32')
+        elif(argmax_type == mstype.int64):
+            self.add_prim_attr('argmax_type','int64')
+        else:
+            raise ValueError(f"For '{self.name}', the 'argmax_type' must be mstype.int32 or mstype.int64, "
+                             f"but got {self.argmax_type}.")
+        self.ksize = [self.ksize] if isinstance(
+            self.ksize, int) else self.ksize
+        self.strides = [self.strides] if isinstance(
+            self.strides, int) else self.strides
+        self.pads = [self.pads] if isinstance(self.pads, int) else self.pads
+        self.dilation = [self.dilation] if isinstance(
+            self.dilation, int) else self.dilation
+        if len(self.ksize) != 1 and len(self.ksize) != 3:
+            raise ValueError(f"For '{self.name}', attr 'ksize' should be a positive int number or a list of "
+                             f"one or three positive int numbers, but got {len(self.ksize)} numbers.")
+        if len(self.strides) != 1 and len(self.strides) != 3:
+            raise ValueError(f"For '{self.name}', attr 'strides' should be a positive int number or a list of "
+                             f"one or three positive int numbers, but got {len(self.strides)} numbers.")
+        if len(self.pads) != 1 and len(self.pads) != 3:
+            raise ValueError(f"For '{self.name}', attr 'pads' should be a positive int number or a list of "
+                             f"one or three positive int numbers, but got {len(self.pads)} numbers.")
+        if len(self.dilation) != 1 and len(self.dilation) != 3 and len(self.dilation) != 5:
+            raise ValueError(f"For '{self.name}', attr 'dilation' should be a positive int number or a list of "
+                             f"one, three or five positive int numbers, but got {len(self.dilation)} numbers.")
+
+
 class AvgPool(_Pool):
     r"""
     Average pooling operation.
