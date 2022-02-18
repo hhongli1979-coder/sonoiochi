@@ -14,7 +14,7 @@
  * specific language governing permissions and limitations under the License.
  */
 
-#include "backend/kernel_compiler/cpu/max_pool3d_grad_with_argmax_cpu_kernel.h"
+#include "plugin/device/cpu/kernel/max_pool3d_grad_with_argmax_cpu_kernel.h"
 #include "runtime/device/cpu/cpu_device_address.h"
 
 namespace mindspore {

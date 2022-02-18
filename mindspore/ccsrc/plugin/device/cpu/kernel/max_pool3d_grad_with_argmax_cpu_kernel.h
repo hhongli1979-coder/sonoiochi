@@ -22,8 +22,8 @@
 #include <string>
 #include <unordered_map>
 #include <vector>
-#include "backend/kernel_compiler/cpu/cpu_kernel.h"
-#include "backend/kernel_compiler/cpu/cpu_kernel_factory.h"
+#include "plugin/device/cpu/kernel/cpu_kernel.h"
+#include "plugin/device/cpu/kernel/cpu_kernel_factory.h"
 
 namespace mindspore {
 namespace kernel {

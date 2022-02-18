@@ -821,7 +821,7 @@ class MaxPool3DGradWithArgmax(Primitive):
         if not isinstance(self.dilation, int):
             if len(self.dilation) != 1 and len(self.dilation) != 3 and len(self.dilation) != 5:
                 raise ValueError(f"For '{self.name}', attr 'dilation' should be a positive int number or a list of "
-                                 f"three positive int numbers, but got {len(self.dilation)} numbers.")
+                                 f"three or five positive int numbers, but got {len(self.dilation)} numbers.")
 
 
 class AvgPoolGrad(_PoolGrad):
