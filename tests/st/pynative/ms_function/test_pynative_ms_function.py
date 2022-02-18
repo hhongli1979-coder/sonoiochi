@@ -289,3 +289,41 @@ def test_pynative_ms_function_mix_execute():
     b = Tensor(2)
     output = net(a, b)
     assert output == 8
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.env_onecard
+def test_pynative_ms_function_empty_graph():
+    """
+    Feature: PyNative ms_function.
+    Description: Empty ms_function graph.
+    Expectation: The calculation result is correct.
+    """
+
+    class Net(nn.Cell):
+        def __init__(self, x, y):
+            super().__init__()
+            self.x = x
+            self.y = y
+            self.relu = P.ReLU()
+
+        @ms_function
+        def max(self):
+            a = self.x
+            b = self.y
+            if a > b:
+                return a
+            else:
+                return b
+
+        def construct(self):
+            a = self.max()
+            return self.relu(a)
+
+    net = Net(Tensor(5), Tensor(10))
+    output = net()
+    assert output.asnumpy() == 10
+
