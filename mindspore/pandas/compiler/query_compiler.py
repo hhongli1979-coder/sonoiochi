@@ -808,6 +808,74 @@ class QueryCompiler:
         res = eval('input.values.__' + func + '__(other)')
         return mpd.Series(res)
 
+    @classmethod
+    def where(cls, df, cond, other, inplace, axis, level, errors, try_cast):
+        df_shape = df.backend_frame.partition_shape
+        df_row_split_points = df.backend_frame.get_axis_split_points(axis=0)
+        df_col_split_points = df.backend_frame.get_axis_split_points(axis=1)
+        if is_scalar(other):
+            other = np.full(df_shape, fill_value=other)
+        else:
+            _, other = df.align(other, join='left')
+            other_row_split_points = other.backend_frame.get_axis_split_points(axis=0)
+            other_col_split_points = other.backend_frame.get_axis_split_points(axis=1)
+            if not np.array_equal(df_row_split_points, other_row_split_points):
+                other.backend_frame.axis_repartition(axis=0, by='split_pos', by_data=df_row_split_points)
+            if not np.array_equal(df_col_split_points, other_col_split_points):
+                other.backend_frame.axis_repartition(axis=1, by='split_pos', by_data=df_col_split_points)
+        cond_row_split_points = cond.backend_frame.get_axis_split_points(axis=0)
+        cond_col_split_points = cond.backend_frame.get_axis_split_points(axis=1)
+        if not np.array_equal(df_row_split_points, cond_row_split_points):
+            cond.backend_frame.axis_repartition(axis=0, by='split_pos', by_data=df_row_split_points)
+        if not np.array_equal(df_col_split_points, cond_col_split_points):
+            cond.backend_frame.axis_repartition(axis=1, by='split_pos', by_data=df_col_split_points)
+        func = ff.where(cond=cond,
+                        other=other,
+                        inplace=inplace,
+                        axis=axis,
+                        level=level,
+                        errors=errors,
+                        try_cast=try_cast)
+        frame = df.backend_frame.injective_map(func)
+        if inplace is True:
+            df._set_backend_frame(frame=frame)
+            return None
+        return mpd.DataFrame(frame)
+
+    @classmethod
+    def mask(cls, df, cond, other, inplace, axis, level, errors, try_cast):
+        df_shape = df.backend_frame.partition_shape
+        df_row_split_points = df.backend_frame.get_axis_split_points(axis=0)
+        df_col_split_points = df.backend_frame.get_axis_split_points(axis=1)
+        if is_scalar(other):
+            other = np.full(df_shape, fill_value=other)
+        else:
+            _, other = df.align(other, join='left')
+            other_row_split_points = other.backend_frame.get_axis_split_points(axis=0)
+            other_col_split_points = other.backend_frame.get_axis_split_points(axis=1)
+            if not np.array_equal(df_row_split_points, other_row_split_points):
+                other.backend_frame.axis_repartition(axis=0, by='split_pos', by_data=df_row_split_points)
+            if not np.array_equal(df_col_split_points, other_col_split_points):
+                other.backend_frame.axis_repartition(axis=1, by='split_pos', by_data=df_col_split_points)
+        cond_row_split_points = cond.backend_frame.get_axis_split_points(axis=0)
+        cond_col_split_points = cond.backend_frame.get_axis_split_points(axis=1)
+        if not np.array_equal(df_row_split_points, cond_row_split_points):
+            cond.backend_frame.axis_repartition(axis=0, by='split_pos', by_data=df_row_split_points)
+        if not np.array_equal(df_col_split_points, cond_col_split_points):
+            cond.backend_frame.axis_repartition(axis=1, by='split_pos', by_data=df_col_split_points)
+        func = ff.mask(cond=cond,
+                       other=other,
+                       inplace=inplace,
+                       axis=axis,
+                       level=level,
+                       errors=errors,
+                       try_cast=try_cast)
+        frame = df.backend_frame.injective_map(func)
+        if inplace is True:
+            df._set_backend_frame(frame=frame)
+            return None
+        return mpd.DataFrame(frame)
+
 
 def get_groupby_reduce_functions(groupby_method_name, by_names):
     groupby_reduce_functions = {

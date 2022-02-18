@@ -147,3 +147,11 @@ class FunctionFactory:
     @classmethod
     def duplicated(cls, **kwargs):
         return cls.ff_.Duplicated(**kwargs)
+
+    @classmethod
+    def where(cls, **kwargs):
+        return cls.ff_.Where(**kwargs)
+
+    @classmethod
+    def mask(cls, **kwargs):
+        return cls.ff_.Mask(**kwargs)

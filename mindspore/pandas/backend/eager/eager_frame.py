@@ -46,6 +46,10 @@ class EagerFrame(BaseFrame):
         return self.columns_from_partitions()
 
     @property
+    def partition_shape(self):
+        return self.partitions.shape
+
+    @property
     def axes(self):
         return [self.index, self.columns]
 
@@ -170,6 +174,10 @@ class EagerFrame(BaseFrame):
             output_partitions = self.ops.map(self.partitions, map_func)
         return EagerFrame(output_partitions)
 
+    def injective_map(self, func):
+        output_partitions = self.ops.injective_map(self.partitions, func=func)
+        return EagerFrame(output_partitions)
+
     def reduce(self, reduce_func, axis=0):
         output_partitions = self.ops.reduce(self.partitions, reduce_func, axis=axis)
         if axis == 0 and isinstance(output_partitions[0,0].get(), pandas.Series):
@@ -193,6 +201,16 @@ class EagerFrame(BaseFrame):
 
     def repartition(self, output_shape, mblock_size=mpd.config.mblock_size):
         output_partitions = self.ops.repartition(self.partitions, output_shape, mblock_size)
+        return EagerFrame(output_partitions)
+
+    def get_axis_split_points(self, axis):
+        return self.ops.get_axis_split_points(self.partitions, axis)
+
+    def get_axis_repart_range(self, axis, by, by_data):
+        return self.ops.get_axis_repart_range(self.partitions, axis=axis, by=by, by_data=by_data)
+
+    def axis_repartition(self, axis, by, by_data):
+        output_partitions = self.ops.axis_repartition(self.partitions, axis=axis, by=by, by_data=by_data)
         return EagerFrame(output_partitions)
 
     def to_pandas(self):

@@ -18,7 +18,7 @@ from mindspore.pandas.util import *
 
 from .partition import Partition
 ## These operators do not have parallel implementation, fall back to single thread
-from .partition_operators import to_pandas, to_numpy, mask, indexing_mask, get_axis_repart_range
+from .partition_operators import to_pandas, to_numpy, mask, indexing_mask, get_axis_repart_range, get_axis_split_points
 
 
 def map(partitions, map_func):
@@ -31,6 +31,19 @@ def map(partitions, map_func):
             output_partitions[output_part.coord] = output_part
     return output_partitions
 
+
+def injective_map(partitions, func):
+    def map_func(part_func, part, coord):
+        return Partition.put(data=part_func(part), coord=coord)
+    lrows, lcols = partitions.shape
+    output_partitions = np.ndarray(partitions.shape, dtype=object)
+    with concurrent.futures.ThreadPoolExecutor() as executor:
+        future_parts = {executor.submit(map_func, func(i, j), partitions[i, j].get(), (i, j)): (i, j)
+                        for i in range(lrows) for j in range(lcols)}
+        for future in concurrent.futures.as_completed(future_parts):
+            output_part = future.result()
+            output_partitions[output_part.coord] = output_part
+    return output_partitions
 
 def reduce(partitions, reduce_func, axis=0):
     num_rows, num_cols = partitions.shape
@@ -75,7 +88,7 @@ def combine_reduce(partitions, other_df_partitions, reduce_func):
 
         Since one of the dfs may have more partitions columns, check if idx surpasses the smaller df
 
-        If yes, apply reduce_func with the smaller df as empty df 
+        If yes, apply reduce_func with the smaller df as empty df
         '''
         if idx >= num_cols:
             data = pandas.DataFrame([])
@@ -95,7 +108,7 @@ def combine_reduce(partitions, other_df_partitions, reduce_func):
             if isinstance(data2, pandas.Series):
                 data2 = data2.to_frame()
             data_r, data_c = data.shape
-        else:   
+        else:
             data = pandas.concat([part.get() for part in partitions[:, idx]], axis=0)
             data2 = pandas.concat([part.get() for part in other_df_partitions[:, idx]], axis=0)
             coord = (0, idx)
@@ -463,13 +476,13 @@ def repartition(parts, output_shape, mblock_size):
     else:
         cur_rp, cur_cp = parts.shape
         if cur_rp != row_size:
-            parts = axis_repartition(parts, output_shape[0], axis=0, mblock_size=mblock_size)
+            parts = axis_repartition(parts, axis=0, mblock_size=mblock_size, by_data=output_shape[0])
         if cur_cp != col_size:
-            parts = axis_repartition(parts, output_shape[1], axis=1, mblock_size=mblock_size)
+            parts = axis_repartition(parts, axis=1, mblock_size=mblock_size, by_data=output_shape[1])
         return parts
 
 
-def axis_repartition(parts, size, axis=0, mblock_size=32):
+def axis_repartition(parts, axis=0, mblock_size=32, by='size', by_data=None):
     def task(p_array, t_size, tid):
         t_res = np.ndarray(t_size, dtype=object)
         if axis == 0:
@@ -488,7 +501,11 @@ def axis_repartition(parts, size, axis=0, mblock_size=32):
                 t_res[j] = Partition(data, (tid, j), *data.shape)
         return t_res
 
-    repart_range_dict, axis_size = get_axis_repart_range(parts, size, axis=axis, mblock_size=mblock_size)
+    repart_range_dict, axis_size = get_axis_repart_range(parts,
+                                                         axis=axis,
+                                                         mblock_size=mblock_size,
+                                                         by=by,
+                                                         by_data=by_data)
     if axis == 0:
         new_shape_row = axis_size
         new_shape_col = len(parts[0])
