@@ -18,6 +18,7 @@
 #include "runtime/event.h"
 #include "runtime/device/ascend/ge_runtime/task_info.h"
 #include "backend/session/anf_runtime_algorithm.h"
+#include "runtime/device/ascend/ascend_stream_manager.h"
 
 using mindspore::ge::model_runner::EventRecordTaskInfo;
 using EventRecordTaskInfoPtr = std::shared_ptr<EventRecordTaskInfo>;
@@ -42,7 +43,8 @@ bool SendKernel::Init(const AnfNodePtr &anf_node) {
 
 bool SendKernel::Launch(const std::vector<AddressPtr> &, const std::vector<AddressPtr> &,
                         const std::vector<AddressPtr> &, void *stream_ptr) {
-  rtEvent_t event{};
+  device::ascend::AscendStreamMng &resource_manager = device::ascend::AscendStreamMng::GetInstance();
+  rtEvent_t event = resource_manager.ApplyRtEvent(event_id_);
   rtError_t status = rtEventRecord(event, stream_ptr);
   if (status != RT_ERROR_NONE) {
     MS_LOG(ERROR) << "Send op rtEventRecord failed!";

@@ -253,6 +253,12 @@ void AscendStreamAssign::AssignStream(const NotNull<KernelGraphPtr> &graph_ptr) 
   if (!IsTaskSink()) {
     auto kernels = graph_ptr->execution_order();
     AssignStreamForNonTaskSink(kernels);
+    InsertEventCommonDependHcom(graph_ptr);
+    InsertEventHcomDependCommonBak(graph_ptr);
+    InsertEventHcomDependHcom(graph_ptr);
+    InsertEventForIndependentParallel(graph_ptr);
+    InsertEventForMicroBatchIndependent(graph_ptr);
+    InsertEventForNoUserParallelOp(graph_ptr);
     MS_LOG(INFO) << "After finish stream assign";
     graph_ptr->PrintGraphExecuteOrder();
     return;
@@ -1306,12 +1312,17 @@ void AscendStreamAssign::GraphLoopSync(const NotNull<KernelGraphPtr> &root_graph
   AscendStreamMng &resource_manager = AscendStreamMng::GetInstance();
   uint32_t cur_event_id = resource_manager.ApplyNewEvent();
 
+  CNodePtr send_cnode = nullptr;
+  CNodePtr recv_cnode = nullptr;
+  CNodePtr parallel_cnode = nullptr;
+
   // insert StreamSend node after the last hcom node
   for (auto iter = cnodes.end() - 1; iter >= cnodes.begin(); iter--) {
     if (IsHcom(*iter) && AnfAlgo::GetGraphId((*iter).get()) == graph_id) {
-      CNodePtr send_cnode = CreateSendApplyKernel(root_graph, cur_event_id, AnfAlgo::GetStreamId((*iter)));
+      send_cnode = CreateSendApplyKernel(root_graph, cur_event_id, AnfAlgo::GetStreamId((*iter)));
       MS_LOG(INFO) << "Insert StreamSend " << cur_event_id << " after node: " << (*iter)->fullname_with_scope();
       cnodes.insert(iter + 1, send_cnode);
+      parallel_cnode = *iter;
       break;
     }
   }
@@ -1326,7 +1337,7 @@ void AscendStreamAssign::GraphLoopSync(const NotNull<KernelGraphPtr> &root_graph
     auto node_name = AnfAlgo::GetCNodeName(*iter);
     auto cnode = (*iter)->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(cnode);
-    CNodePtr recv_cnode = CreateRecvApplyKernel(root_graph, cur_event_id, AnfAlgo::GetStreamId(cnode));
+    recv_cnode = CreateRecvApplyKernel(root_graph, cur_event_id, AnfAlgo::GetStreamId(cnode));
     if (ending_nodes.find(node_name) != ending_nodes.end()) {
       MS_LOG(INFO) << "Insert StreamRecv " << cur_event_id << " before node: " << (*iter)->fullname_with_scope();
       iter = cnodes.insert(iter, recv_cnode);
@@ -1341,6 +1352,7 @@ void AscendStreamAssign::GraphLoopSync(const NotNull<KernelGraphPtr> &root_graph
                         << ", and check whether the next node exists and is LabelSet.";
     }
   }
+  root_graph->InsertSendRecvPairForParallelOpOutputs(parallel_cnode, std::make_pair(send_cnode, recv_cnode));
   root_graph->set_execution_order(cnodes);
 }
 
@@ -1402,6 +1414,7 @@ void AscendStreamAssign::InsertEventCommonDependHcom(const NotNull<KernelGraphPt
       CNodePtr recv_cnode_ptr = CreateRecvApplyKernel(graph_ptr, cur_event_id, stream_id);
       (void)cnodes.insert(target, recv_cnode_ptr);
       cur_event_id = resource_manager.ApplyNewEvent();
+      graph_ptr->InsertSendRecvPairForParallelOpOutputs(cur_hcom_node, std::make_pair(send_cnode_ptr, recv_cnode_ptr));
     }
     ++it;
   }
@@ -1457,6 +1470,7 @@ void AscendStreamAssign::InsertEventHcomDependCommonBak(const NotNull<KernelGrap
       auto recv = CreateRecvApplyKernel(graph_ptr, cur_event_id, cur_stream_id);
       cnodes.emplace_back(recv);
       cnodes.emplace_back(cur_cnode_ptr);
+      graph_ptr->InsertSendRecvPairForParallelOpInputs(cur_cnode_ptr, std::make_pair(send, recv));
     }
   }
 
@@ -1651,7 +1665,11 @@ void AscendStreamAssign::InsertEventBetweenHcom(const NotNull<KernelGraphPtr> &g
   vector<CNodePtr> orders;
   AscendStreamMng &resource_manager = AscendStreamMng::GetInstance();
   auto cnode_ptr_list = graph_ptr->execution_order();
+  std::map<uint32_t, EventInfo> event_id_info_map;
   uint32_t cur_event_id = resource_manager.ApplyNewEvent();
+  struct EventInfo event_info = {
+    .event_id = cur_event_id, .send = nullptr, .recv = nullptr, .send_parallel = nullptr, .recv_parallel = nullptr};
+  event_id_info_map[cur_event_id] = event_info;
   if (hcom_index.empty()) {
     MS_LOG(EXCEPTION) << "Hcom stream number is empty";
   }
@@ -1672,11 +1690,15 @@ void AscendStreamAssign::InsertEventBetweenHcom(const NotNull<KernelGraphPtr> &g
       orders.emplace_back(cur_cnode);
       auto send = CreateSendApplyKernel(graph_ptr, cur_event_id, cur_hcom_stream_id);
       orders.emplace_back(send);
+      event_id_info_map[cur_event_id].send = send;
+      event_id_info_map[cur_event_id].send_parallel = cur_cnode;
     } else if (i == last_stream_first_index) {
       // last fusion hcom
       auto recv = CreateRecvApplyKernel(graph_ptr, cur_event_id, cur_hcom_stream_id);
       orders.emplace_back(recv);
       orders.emplace_back(cur_cnode);
+      event_id_info_map[cur_event_id].recv = recv;
+      event_id_info_map[cur_event_id].recv_parallel = cur_cnode;
     } else {
       size_t cur_stream_hcom_size = UINT32_MAX;
       size_t first_index = UINT32_MAX;
@@ -1692,21 +1714,41 @@ void AscendStreamAssign::InsertEventBetweenHcom(const NotNull<KernelGraphPtr> &g
       if (cur_stream_hcom_size == 1) {
         auto recv = CreateRecvApplyKernel(graph_ptr, cur_event_id, cur_hcom_stream_id);
         orders.emplace_back(recv);
+        event_id_info_map[cur_event_id].recv = recv;
+        event_id_info_map[cur_event_id].recv_parallel = cur_cnode;
         cur_event_id = resource_manager.ApplyNewEvent();
+        struct EventInfo new_event_info = {.event_id = cur_event_id,
+                                           .send = nullptr,
+                                           .recv = nullptr,
+                                           .send_parallel = nullptr,
+                                           .recv_parallel = nullptr};
+        event_id_info_map[cur_event_id] = new_event_info;
         orders.emplace_back(cur_cnode);
         auto send = CreateSendApplyKernel(graph_ptr, cur_event_id, cur_hcom_stream_id);
         orders.emplace_back(send);
+        event_id_info_map[cur_event_id].send = send;
+        event_id_info_map[cur_event_id].send_parallel = cur_cnode;
       } else {
         // current stream, first hcom:add recv op
         if (i == first_index) {
           auto recv = CreateRecvApplyKernel(graph_ptr, cur_event_id, cur_hcom_stream_id);
           orders.emplace_back(recv);
+          event_id_info_map[cur_event_id].recv = recv;
+          event_id_info_map[cur_event_id].recv_parallel = cur_cnode;
           cur_event_id = resource_manager.ApplyNewEvent();
+          struct EventInfo new_event_info = {.event_id = cur_event_id,
+                                             .send = nullptr,
+                                             .recv = nullptr,
+                                             .send_parallel = nullptr,
+                                             .recv_parallel = nullptr};
+          event_id_info_map[cur_event_id] = new_event_info;
           orders.emplace_back(cur_cnode);
         } else if (i == last_index) {
           // current stream, last hcom:add send op
           orders.emplace_back(cur_cnode);
           auto send = CreateSendApplyKernel(graph_ptr, cur_event_id, cur_hcom_stream_id);
+          event_id_info_map[cur_event_id].send = send;
+          event_id_info_map[cur_event_id].send_parallel = cur_cnode;
           orders.emplace_back(send);
         } else {
           // current stream, not first and last op
@@ -1716,7 +1758,27 @@ void AscendStreamAssign::InsertEventBetweenHcom(const NotNull<KernelGraphPtr> &g
     }
   }
   std::copy(cnode_ptr_list.begin() + last_stream_first_index + 1, cnode_ptr_list.end(), std::back_inserter(orders));
+  UpdateGraphSendRecvPairs(graph_ptr, event_id_info_map);
   graph_ptr->set_execution_order(orders);
+}
+
+void AscendStreamAssign::UpdateGraphSendRecvPairs(const NotNull<KernelGraphPtr> &graph_ptr,
+                                                  const std::map<uint32_t, EventInfo> &event_id_info_map) {
+  for (auto evt_info : event_id_info_map) {
+    if (evt_info.second.send == nullptr || evt_info.second.recv == nullptr) {
+      MS_LOG(ERROR) << "Event info error for event id " << evt_info.first << ", send:" << evt_info.second.send
+                    << ", recv" << evt_info.second.recv;
+    }
+    if (evt_info.second.send_parallel != nullptr) {
+      graph_ptr->InsertSendRecvPairForParallelOpOutputs(evt_info.second.send_parallel,
+                                                        std::make_pair(evt_info.second.send, evt_info.second.recv));
+    } else if (evt_info.second.recv_parallel != nullptr) {
+      graph_ptr->InsertSendRecvPairForParallelOpInputs(evt_info.second.recv_parallel,
+                                                       std::make_pair(evt_info.second.send, evt_info.second.recv));
+    } else {
+      MS_LOG(ERROR) << "Can't get parallel op for event id " << evt_info.first;
+    }
+  }
 }
 
 bool AscendStreamAssign::IsSatisfiedHcom(const std::vector<std::pair<uint32_t, vector<size_t>>> &hcom_index,
@@ -1770,6 +1832,7 @@ void AscendStreamAssign::InsertEventForIndependentParallel(const NotNull<KernelG
       } else {
         result->second.push_back(recv_cnode_ptr);
       }
+      graph_ptr->InsertSendRecvPairForParallelOpOutputs(*it, std::make_pair(send_cnode_ptr, recv_cnode_ptr));
       cur_event_id = resource_manager.ApplyNewEvent();
     }
     ++it;
@@ -2651,6 +2714,7 @@ void AscendStreamAssign::InsertEventForMicroBatchIndependent(const NotNull<Kerne
     uint32_t cur_event_id = resource_manager.ApplyNewEvent();
     CNodePtr send_cnode = CreateSendApplyKernel(graph_ptr, cur_event_id, AnfAlgo::GetStreamId((cnode)));
     CNodePtr recv_cnode = CreateRecvApplyKernel(graph_ptr, cur_event_id, AnfAlgo::GetStreamId(next_gen_mask));
+    graph_ptr->InsertSendRecvPairForParallelOpInputs(next_gen_mask, std::make_pair(send_cnode, recv_cnode));
     node_send_map[cnode] = send_cnode;
     node_recv_map[next_gen_mask] = recv_cnode;
   }
@@ -2682,6 +2746,44 @@ void AscendStreamAssign::InsertEventForMicroBatchIndependent(const NotNull<Kerne
   MS_LOG(INFO) << "Print execution order after inserting event between DropoutDoMask and DropoutGenMask.";
   graph_ptr->PrintGraphExecuteOrder();
 }
+
+void AscendStreamAssign::InsertEventForNoUserParallelOp(const NotNull<KernelGraphPtr> &graph_ptr) {
+  AscendStreamMng &resource_manager = AscendStreamMng::GetInstance();
+  auto cnode_ptr_list = graph_ptr->execution_order();
+  uint32_t cur_event_id = resource_manager.ApplyNewEvent();
+  auto send_recv_pairs_for_parallel_op_outputs = graph_ptr->send_recv_pairs_for_parallel_op_outputs();
+  std::vector<CNodePtr> recv_node_list;
+  vector<CNodePtr> cnodes;
+  for (auto &node : cnode_ptr_list) {
+    cnodes.emplace_back(node);
+    if (IsHcom(node) || AnfAlgo::IsIndependentNode(node)) {
+      auto iter = send_recv_pairs_for_parallel_op_outputs.find(node);
+      if (iter == send_recv_pairs_for_parallel_op_outputs.end()) {
+        CNodePtr send_cnode_ptr = CreateSendApplyKernel(graph_ptr, cur_event_id, AnfAlgo::GetStreamId(node));
+        cnodes.emplace_back(send_cnode_ptr);
+
+        // deal recv op
+        CNodePtr recv_cnode_ptr = CreateRecvApplyKernel(graph_ptr, cur_event_id, kDefaultStreamIndex);
+        recv_node_list.emplace_back(recv_cnode_ptr);
+        cur_event_id = resource_manager.ApplyNewEvent();
+        graph_ptr->InsertSendRecvPairForParallelOpOutputs(node, std::make_pair(send_cnode_ptr, recv_cnode_ptr));
+        MS_LOG(INFO) << "Insert event for no user parallel op:" << node->fullname_with_scope()
+                     << ", send:" << send_cnode_ptr->fullname_with_scope()
+                     << ", recv:" << recv_cnode_ptr->fullname_with_scope();
+      }
+    }
+  }
+
+  for (auto &recv : recv_node_list) {
+    cnodes.emplace_back(recv);
+  }
+
+  // one event allocated additional, should delete
+  resource_manager.DeleteEvent();
+  graph_ptr->set_execution_order(cnodes);
+  MS_LOG(INFO) << "After insert event for no user parallel ops, total event nums:" << resource_manager.cur_event_num();
+}
+
 }  // namespace ascend
 }  // namespace device
 }  // namespace mindspore

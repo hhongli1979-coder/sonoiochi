@@ -19,6 +19,7 @@
 #include "utils/ms_context.h"
 #include "runtime/device/ascend/ge_runtime/task_info.h"
 #include "backend/session/anf_runtime_algorithm.h"
+#include "runtime/device/ascend/ascend_stream_manager.h"
 
 namespace mindspore {
 namespace kernel {
@@ -43,11 +44,17 @@ bool RecvKernel::Init(const AnfNodePtr &anf_node) {
 
 bool RecvKernel::Launch(const std::vector<AddressPtr> &, const std::vector<AddressPtr> &,
                         const std::vector<AddressPtr> &, void *stream_ptr) {
-  rtEvent_t stream_event{};
+  device::ascend::AscendStreamMng &resource_manager = device::ascend::AscendStreamMng::GetInstance();
+  rtEvent_t stream_event = resource_manager.ApplyRtEvent(event_id_);
   auto status = rtStreamWaitEvent(stream_ptr, stream_event);
   if (status != RT_ERROR_NONE) {
     MS_LOG(ERROR) << "Recv rtStreamWaitEvent failed!";
     return false;
+  }
+
+  status = rtEventReset(stream_event, stream_ptr);
+  if (status != RT_ERROR_NONE) {
+    MS_LOG(EXCEPTION) << "rtEventReset failed, ret:" << status;
   }
   return true;
 }
