@@ -96,3 +96,20 @@ def get_bprop_grid_sampler_3d(self):
         return dx, dgrid
 
     return bprop
+
+@bprop_getters.register(P.MaxPool3DWithArgmax)
+def get_bprop_maxpool3dwithargmax(self):
+    """Grad definition for `MaxPool3DWithArgmax` operation."""
+    maxpool3dwithargmax_grad = G.MaxPool3DGradWithArgmax(
+        ksize=self.ksize,
+        strides=self.strides,
+        pads=self.pads,
+        dilation=self.dilation,
+        ceil_mode=self.ceil_mode,
+        data_format=self.data_format)
+
+    def bprop(x, out, dout):
+        dx = maxpool3dwithargmax_grad(x, dout[0], out[1])
+        return (dx,)
+
+    return bprop
