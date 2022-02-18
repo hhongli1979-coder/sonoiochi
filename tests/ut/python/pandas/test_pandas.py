@@ -368,7 +368,18 @@ def test_merge():
     def test_merge_outer(df):
         left, right = df
         return left.merge(right, how="outer", left_on="lkey", right_on="rkey")
+    def test_merge_issue1():
+        data1 = {'key1': ['a', 'b', 'c', 'd'], 'key2': ['e', 'f', 'g', 'h'], 'key3': ['i', 'j', 'k', 'l']}
+        data2 = {'key1': ['a', 'B', 'c', 'd'], 'key2': ['e', 'f', 'g', 'H'], 'key3': ['i', 'j', 'K', 'L']}
+        index1 = ['k', 'l', 'm', 'n']
+        index2 = ['p', 'q', 'u', 'v']
+        df1 = pd.DataFrame(data1, index=index1)
+        df2 = pd.DataFrame(data2, index=index2)
+        mdf1 = ms_pd.DataFrame(data1, index=index1)
+        mdf2 = ms_pd.DataFrame(data2, index=index2)
+        assert df1.merge(df2, how='left').equals(mdf1.merge(mdf2, how='left').to_pandas())
 
+    test_merge_issue1()
     TESTUTIL.compare(test_merge_left, create_fn=TESTUTIL.create_df_merge)
     TESTUTIL.compare(test_merge_inner, create_fn=TESTUTIL.create_df_merge)
     TESTUTIL.compare(test_merge_outer, create_fn=TESTUTIL.create_df_merge)
@@ -1007,5 +1018,5 @@ if __name__ == "__main__":
     test_align()
     test_combine()
     test_copy()
-    test_dtypes()
+    test_dtype()
     test_resample()
