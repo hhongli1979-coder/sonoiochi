@@ -46,6 +46,15 @@ using CNodeKey = void *;
 const uint32_t kInvalidStreamId = UINT32_MAX;
 const uint32_t kInvalidEventId = UINT32_MAX;
 enum StreamActiveKind { kInvalid = 0, kHead, kMiddle, kTail };
+
+struct EventInfo {
+  uint32_t event_id;
+  CNodePtr send;
+  CNodePtr recv;
+  CNodePtr send_parallel;
+  CNodePtr recv_parallel;
+};
+
 class AscendStreamAssign {
  public:
   static AscendStreamAssign &GetInstance() {
@@ -133,7 +142,6 @@ class AscendStreamAssign {
                        bool exclude_hcom);
   bool IsTaskSink();
   bool IsHcom(const CNodePtr &cur_cnode_ptr);
-  bool IsIndependentNode(const CNodePtr &node_ptr);
   bool IsProcessedStream(uint32_t stream_id);
   vector<CNodePtr>::iterator FindTargetOp(vector<CNodePtr>::iterator begin, vector<CNodePtr>::iterator end,
                                           const CNodePtr &node, bool exclude_hcom);
@@ -190,6 +198,9 @@ class AscendStreamAssign {
   // new policy end
   bool IsAllOutGraphOut(const KernelGraphPtr &graph, const CNodePtr &cnode);
   vector<CNodePtr>::iterator FindGraphEnd(vector<CNodePtr>::iterator begin, vector<CNodePtr>::iterator end);
+  static void UpdateGraphSendRecvPairs(const NotNull<KernelGraphPtr> &graph_ptr,
+                                       const std::map<uint32_t, EventInfo> &event_id_info_map);
+  void InsertEventForNoUserParallelOp(const NotNull<KernelGraphPtr> &graph_ptr);
 
   uint32_t max_stream_count_ = 0;
   uint32_t max_task_count_ = 0;
