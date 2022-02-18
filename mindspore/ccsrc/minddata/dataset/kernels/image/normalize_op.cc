@@ -36,6 +36,17 @@ NormalizeOp::NormalizeOp(const std::vector<float> &mean, const std::vector<float
 
 Status NormalizeOp::Compute(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output) {
   IO_CHECK(input, output);
+  if(input->Rank()>3){
+    TensorShape original_shape = input->shape();
+    //reshape to 3 dim
+    TensorShape turn_to_shape({input->Size()/original_shape[-1]/original_shape[-2],original_shape[-2],original_shape[-1]});
+    RETURN_IF_NOT_OK(input->Reshape(turn_to_shape));
+    // Doing the Normalization
+    auto result=Normalize(input, output, mean_, std_);
+    input->Reshape(original_shape);
+    (*output)->Reshape(original_shape);
+    return result;
+  }
   // Doing the Normalization
   return Normalize(input, output, mean_, std_);
 }

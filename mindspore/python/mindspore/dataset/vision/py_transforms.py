@@ -102,6 +102,11 @@ class ToTensor(py_transforms.PyTensorOperation):
         Returns:
             numpy.ndarray, converted numpy.ndarray with desired type.
         """
+        if(np.asarray(img).ndim==4):
+            img = np.asarray(img)
+            shape_=img.shape
+            img_=util.to_tensor(img.reshape(shape_[-3],shape_[-2],-1), self.output_type)
+            return img_.reshape(shape_[-4],shape_[-1],shape_[-3],shape_[-2])
         return util.to_tensor(img, self.output_type)
 
 
@@ -316,6 +321,10 @@ class Normalize(py_transforms.PyTensorOperation):
         Returns:
             numpy.ndarray, normalized numpy.ndarray.
         """
+        if(img.ndim>3):
+            original_shape=img.shape
+            normalized_img=util.normalize(img.reshape(img.shape[-3],img.shape[-2],-1), self.mean, self.std)
+            return normalized_img.reshape(original_shape)
         return util.normalize(img, self.mean, self.std)
 
 
