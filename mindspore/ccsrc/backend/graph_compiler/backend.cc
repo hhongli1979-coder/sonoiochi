@@ -19,6 +19,7 @@
 #include <vector>
 #include <map>
 
+#include "frontend/parallel/context.h"
 #include "backend/graph_compiler/transform.h"
 #include "backend/common/session/session_factory.h"
 #include "runtime/op_builder/op_lazy_builder.h"
@@ -506,8 +507,13 @@ bool MindRTBackend::CompileGraph(const FuncGraphPtr &func_graph) {
   }
 
   // Foreach the segments to compile graph.
+  auto parallel_mode = parallel::ParallelContext::GetInstance()->parallel_mode();
+  auto is_parallel = (parallel_mode == parallel::SEMI_AUTO_PARALLEL || parallel_mode == parallel::AUTO_PARALLEL);
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto is_pynative = ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode;
   for (const auto &segment : new_segments) {
-    CompileGraph(segment, contain_multi_target, func_graph->is_bprop());
+    CompileGraph(segment, contain_multi_target, func_graph->is_bprop() || (is_parallel && is_pynative));
   }
   return true;
 }
@@ -861,7 +867,7 @@ void MindRTBackend::RunGraphBySingleOp(const std::vector<KernelGraphPtr> &graphs
       graph_compiler_->RecoverGraphOutput(kernel, op_outputs, cnode_ref_count, &op_output_map, &graph_output_info);
 
       // Save grad node to Bucket
-      if (graph->is_bprop() && (!AnfAlgo::IsControlOpExecInBackend(kernel))) {
+      if (graph->is_bprop() && (!AnfAlgo::IsControlOpExecInBackend(kernel)) && !kernel->is_parallel()) {
         graph_compiler_->AddGradAddrToBucket(graph->graph_id(), graph_output_info.graph_output_tensors);
       }
     }
