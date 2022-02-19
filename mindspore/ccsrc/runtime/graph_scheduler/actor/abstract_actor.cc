@@ -53,9 +53,12 @@ bool AbstractActor::CheckRunningCondition(const OpContext<DeviceTensor> *context
   if (input_datas_num_ != 0) {
     const auto &data_iter = input_op_datas_.find(context->sequential_num_);
     if (data_iter == input_op_datas_.end()) {
+      MS_LOG(WARNING) << "data_iter == input_op_datas_.end()";
       return false;
     }
     if (data_iter->second.size() != input_datas_num_) {
+      MS_LOG(WARNING) << "data_iter->second.size() != input_datas_num_, data_iter->second.size(): "
+                      << data_iter->second.size() << ",input_datas_num_: " << input_datas_num_;
       return false;
     }
   }
@@ -63,9 +66,12 @@ bool AbstractActor::CheckRunningCondition(const OpContext<DeviceTensor> *context
   if (input_controls_num_ != 0) {
     const auto &control_iter = input_op_controls_.find(context->sequential_num_);
     if (control_iter == input_op_controls_.end()) {
+      MS_LOG(WARNING) << "control_iter == input_op_controls_.end()";
       return false;
     }
     if (control_iter->second.size() != input_controls_num_) {
+      MS_LOG(WARNING) << "control_iter->second.size() != input_controls_num_, control_iter->second.size(): "
+                      << control_iter->second.size() << ", input_controls_num_: " << input_controls_num_;
       return false;
     }
   }
