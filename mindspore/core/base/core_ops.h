@@ -138,8 +138,13 @@ constexpr auto kTril = "Tril";
 constexpr auto kTriu = "Triu";
 
 // NN
+<<<<<<< HEAD
 constexpr auto kFractionalMaxPool = "FractionalMaxPool";
 constexpr auto kFractionalMaxPoolGrad = "FractionalMaxPoolGrad";
+=======
+constexpr auto kFractionalAvgPool = "FractionalAvgPool";
+constexpr auto kFractionalAvgPoolGrad = "FractionalAvgPoolGrad";
+>>>>>>> [feat] [assistant] [I471D8] add new Ascend operator FractionalAvgPool
 constexpr auto kCTCLoss = "CTCLoss";
 constexpr auto kLayerNorm = "LayerNorm";
 constexpr auto kLayerNormGrad = "LayerNormGrad";
@@ -568,6 +573,8 @@ GVAR_DEF(PrimitivePtr, kPrimBNTrainingUpdateGrad, std::make_shared<Primitive>("B
 GVAR_DEF(PrimitivePtr, kPrimFractionalMaxPool, std::make_shared<Primitive>("FractionalMaxPool"));
 GVAR_DEF(PrimitivePtr, kPrimFractionalMaxPoolGrad, std::make_shared<Primitive>("FractionalMaxPoolGrad"));
 GVAR_DEF(PrimitivePtr, kPrimMish, std::make_shared<Primitive>(kMish));
+GVAR_DEF(PrimitivePtr, kPrimFractionalAvgPool, std::make_shared<Primitive>("FractionalAvgPool"));
+GVAR_DEF(PrimitivePtr, kPrimFractionalAvgPoolGrad, std::make_shared<Primitive>("FractionalAvgPoolGrad"));
 
 // Comm ops
 GVAR_DEF(PrimitivePtr, kPrimMirror, std::make_shared<Primitive>("_MirrorOperator"));

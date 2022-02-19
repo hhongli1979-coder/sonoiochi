@@ -1092,6 +1092,19 @@ class ApplyKerasMomentumNet(nn.Cell):
 
 
 test_case_math_ops = [
+    ('FractionalAvgPool', {
+        'block': P.FractionalAvgPool(pooling_ratio=[1.0, 1.4, 1.4, 1.0]),
+        'desc_inputs': [([1, 12, 12, 4], {'dtype': np.int64})],
+        'desc_bprop': [([1, 8, 8, 4], {'dtype': np.int64}),
+                       ([9], {'dtype': np.int64}),
+                       ([9], {'dtype': np.int64})]}),
+    ('FractionalAvgPoolGrad', {
+        'block': G.FractionalAvgPoolGrad(),
+        'desc_inputs': [Tensor(np.array([1, 12, 12, 4]), mstype.int64),
+                        ([1, 8, 8, 4], {'dtype': np.int64}),
+                        ([9], {'dtype': np.int64}),
+                        ([9], {'dtype': np.int64})],
+        'skip': ['backward']}),
     ('FractionalMaxPool', {
         'block': FractionalMaxPool(pooling_ratio=[1.0, 1.4, 1.4, 1.0]),
         'desc_inputs': [([1, 12, 12, 4], {'dtype': np.int64})],
