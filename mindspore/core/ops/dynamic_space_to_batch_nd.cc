@@ -27,12 +27,16 @@ namespace mindspore {
 namespace ops {
 namespace {
 abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+//  static int64_t runtimes=1;
   MS_EXCEPTION_IF_NULL(primitive);
-  auto prim_name = primitive->name();
-
   const int64_t input_nums=3;
+  auto prim_name = primitive->name();
   (void)CheckAndConvertUtils::CheckInteger("The length of input ", SizeToLong(input_args.size()), kEqual, input_nums, prim_name);
   auto shape_ptr=CheckAndConvertUtils::GetTensorInputShape(prim_name,input_args,0);
+//  if(!shape_ptr->IsDynamic()){
+//     throw std::runtime_error("非动态为负");
+//  }
+
   auto block_shape_ptr=CheckAndConvertUtils::GetTensorInputShape(prim_name,input_args,1);
   auto paddings_ptr=CheckAndConvertUtils::GetTensorInputShape(prim_name,input_args,2);
   MS_EXCEPTION_IF_NULL(shape_ptr);
@@ -41,9 +45,7 @@ abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<A
   auto x_shape=shape_ptr->shape();
   auto x_min_shape=shape_ptr->min_shape();
   auto x_max_shape=shape_ptr->max_shape();
- if(!shape_ptr->IsDynamic()){
-     throw std::runtime_error("非动态为负");
-  }
+
 //  if(shape_ptr->IsDynamic()||block_shape_ptr->IsDynamic()||paddings_ptr->IsDynamic()){
 //      return std::make_shared<abstract::Shape>(x_shape,x_min_shape,x_max_shape);
 //  }
@@ -75,7 +77,10 @@ if(shape_ptr->IsDynamic()){
   std::vector<int64_t> out_shape=x_shape;
   std::vector<int64_t> out_min_shape=x_min_shape;
   std::vector<int64_t> out_max_shape=x_max_shape;
-
+//if(runtimes==3){
+//  throw std::runtime_error("非动态为负");
+//  }
+//  runtimes++;
   int64_t block_shape_prod = 1;
   const size_t offset = 2;
   size_t size = block_shape.size();
@@ -125,8 +130,9 @@ const std::set<TypePtr> valid_types = {
 
 AbstractBasePtr DynamicSpaceToBatchNDInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                     const std::vector<AbstractBasePtr> &input_args) {
-  return std::make_shared<abstract::AbstractTensor>(InferType(primitive, input_args),
-                                                    InferShape(primitive, input_args)->shape());
+//  return std::make_shared<abstract::AbstractTensor>(InferType(primitive, input_args),
+//                                                    InferShape(primitive, input_args)->shape());
+    return abstract::MakeAbstract(InferShape(primitive, input_args), InferType(primitive, input_args));
 }
 
 
