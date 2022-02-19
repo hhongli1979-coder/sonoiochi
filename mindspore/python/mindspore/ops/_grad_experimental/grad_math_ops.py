@@ -1,4 +1,4 @@
-# Copyright 2021 Huawei Technologies Co., Ltd
+# Copyright 2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -346,5 +346,26 @@ def get_bprop_mul_no_nan(self):
         bc_x = mul_func(dout, y)
         bc_y = mul_func(x, dout)
         return binop_grad_common(x, y, bc_x, bc_y)
+
+
+@bprop_getters.register(P.TridiagonalSolve)
+def get_bprop_tridiagonalsolve(self):
+    """Grad definition for 'TridiagonalSolve' operation"""
+    tridiagonalsolve = P.TridiagonalSolve()
+    def bprop(diagonals, rhs, out, dout):
+        diags = diagonals
+        diag1 = diags[..., 1, :]
+        zeros1 = P.Zeros()(diags.shape[:-2] + (1,), diags.dtype)
+        superdiag1 = P.Concat(-1)((diags[..., 2, 1:], zeros1))
+        subdiag1 = P.Concat(-1)((zeros1, diags[..., 0, :-1]))
+        diags_transposed = P.Stack(-2)([superdiag1, diag1, subdiag1])
+        grad_rhs = tridiagonalsolve(diags_transposed, dout)
+        diag2 = P.ReduceSum()(grad_rhs * out, -1)
+        zeros2 = P.Zeros()(grad_rhs.shape[:-2] + (1, grad_rhs.shape[-1]), grad_rhs.dtype)
+        superdiag2 = P.ReduceSum()(grad_rhs * P.Concat(-2)((out[..., 1:, :], zeros2)), -1)
+        subdiag2 = P.ReduceSum()(grad_rhs * P.Concat(-2)((zeros2, out[..., :-1, :])), -1)
+        a = (P.Stack(-2)([superdiag2, diag2, subdiag2]))
+        grad_diags = 0 - a
+        return grad_diags, grad_rhs
 
     return bprop
