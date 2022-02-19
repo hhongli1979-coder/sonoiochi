@@ -551,6 +551,17 @@ class Conv3D(nn.Cell):
         out = self.conv(x, w)
         return out
 
+class CombinedNonMaxSuppression(nn.Cell):
+    """CombinedNonMaxSuppression net definition"""
+
+    def __init__(self):
+        super(CombinedNonMaxSuppression, self).__init__()
+        self.combinednonmaxsuppression = P.CombinedNonMaxSuppression()
+
+    def construct(self, boxes, scores, max_output_size_per_class, max_total_size, iou_threshold, score_threshold):
+        out = self.combinednonmaxsuppressionon(boxes, scores, max_output_size_per_class, max_total_size, iou_threshold,
+                                               score_threshold)
+        return out
 
 class Conv3DBackpropInput(nn.Cell):
     """Conv3DBackpropInput net definition"""
@@ -566,7 +577,6 @@ class Conv3DBackpropInput(nn.Cell):
     def construct(self, w, doutput):
         ms_out = self.conv(w, doutput, self.x_size)
         return ms_out
-
 
 class Conv3DBackpropFilter(nn.Cell):
     """Conv3DBackpropFilter net definition"""
@@ -2835,6 +2845,17 @@ test_case_image_ops = [
                         Tensor(np.array([0.353, 0.624, 0.667, 0.5, 0.3, 0.46]).astype(np.float32)),
                         Tensor(4, mstype.int32),
                         Tensor(0.1, mstype.float32),
+                        Tensor(0, mstype.float32)],
+        'skip': ['backward']}),
+    ('CombinedNonMaxSuppression', {
+        'block': P.CombinedNonMaxSuppression(),
+        'desc_inputs': [Tensor(np.array(([[[[200, 100, 150, 100]], [[220, 120, 150, 100]], [[190, 110, 150, 100]],
+                                           [[210, 112, 150, 100]]]]))).astype('float32'),
+                        Tensor(np.array([[[0.2000, 0.7000, 0.1000], [0.1000, 0.8000, 0.1000],
+                                          [0.3000, 0.6000, 0.1000], [0.0500, 0.9000, 0.0500]]])),
+                        Tensor(4, mstype.int32),
+                        Tensor(0.1, mstype.float32),
+                        Tensor(0, mstype.float32),
                         Tensor(0, mstype.float32)],
         'skip': ['backward']}),
 ]
