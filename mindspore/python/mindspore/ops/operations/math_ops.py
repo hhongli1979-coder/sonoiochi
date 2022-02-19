@@ -6124,3 +6124,61 @@ class Cross(Primitive):
     def __init__(self, dim=-65530):
         validator.check_value_type('dim', dim, [int], self.name)
         self.init_prim_io_names(inputs=['x1', 'x2'], outputs=['y'])
+
+
+class TridiagonalSolve(Primitive):
+    """
+    Return the results of tridiagonal systems of equations.
+
+    Solve the tridiagonal systems of equations like:AX = B
+    and only the main diagonal, superdiagonal and subdiagonal has values.
+    The type of diagonals and rhs should be the same.
+    The penultimate dimension of diagonals must be 3.
+
+    Args:
+        partial_pivoting (bool): decide if use the method of partial_pivoting. Default: True.
+
+    Inputs:
+        - **diagonals** [Tensor](float, double, complex64, complex128) - The input tensor A of the equation AX = B.
+          The penultimate dimension of diagonals must be 3.
+          diagonals and rhs must have the same shape and the same type
+        - **rhs** [Tensor](float, double, complex64, complex128) - The input tensor B of the equation AX = B.
+          The penultimate dimension of rhs should be the same to the last dimension of diagonals.
+
+    Outputs:
+        Tensor, has the same type and shape as the input "rhs".
+
+    Raises:
+        TypeError: If `diagonals` and "rhs" are not a float, double, complex64 or complex128.
+        ValueError: If the last second value of the "diagonals" is not "3".
+                    If the last value of the "diagonals" is not equal to the last second value of the "rhs".
+
+    Supported Platforms:
+        ``CPU`` ``Ascend``
+
+    Examples:
+        >>> # case:If not input the arg"partial_pivoting","partial_pivoting" will be the default value.
+        >>> from mindspore.ops import operations as P
+        >>> diagonals = Tensor(np.array([[1.0,2.0,3.0],
+                                         [2.0,3.0,4.0],
+                                         [3.0,4.0,5.0]
+                                        ]).astype(np.float32))
+        >>> rhs = Tensor(np.array([[1.0],
+                                   [2.0],
+                                   [3.0]
+                                  ]).astype(np.float32))
+        >>> y = P.TridiagonalSolve()(diagonals,rhs)
+        >>> print(output)
+        [[ 0. ]
+         [ 1. ]
+         [-0.5]]
+    """
+
+    @prim_attr_register
+    def __init__(self, partial_pivoting=True):
+        """Initialize TridiagonalSolve."""
+        validator.check_value_type(
+            "partial_pivoting", partial_pivoting, [bool], self.name)
+        self.init_prim_io_names(
+            inputs=["diagonals", "rhs"],
+            outputs=["y"])
