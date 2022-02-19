@@ -41,6 +41,17 @@ class Sequential : public Net {
   lite::Node *GetNode(NetBase *element);
 };
 
+class NetWithLoss : public Net {
+ public:
+  NetWithLoss(Net *net, Node *loss);
+  std::vector<Expr *> construct(const std::vector<Expr *> &inputs) override;
+ private:
+  Net *net_;
+  Node *loss_fn_;
+};
+
+
+
 class NetImpl  {
  public:
 

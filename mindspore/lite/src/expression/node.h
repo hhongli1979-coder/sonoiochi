@@ -131,6 +131,7 @@ class Node {
   std::set<Node *> learnable_;  // set of nodes with learnable parameters
   std::string name_;
   schema::PrimitiveType primitive_;
+  // std::shared_ptr<NodeImpl> impl_;
 };
 }  // namespace lite
 }  // namespace mindspore

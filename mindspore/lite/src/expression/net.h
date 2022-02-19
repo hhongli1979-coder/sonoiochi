@@ -40,7 +40,8 @@ class Net : public Node {
   std::vector<EXPR *> operator()(const std::vector<EXPR *> &inputs) override;
   std::vector<EXPR *> operator()(const std::initializer_list<EXPR *> &&inputs) override;
   void update_name(std::string name) override;
-  Net *TrainNet(Node *optimizer, Node *loss_fn, std::vector<EXPR *> inputs);
+  Net *TrainNet(Node *optimizer, Node *loss_fn, const std::vector<EXPR *> &inputs);
+  Net *TrainNet(Node *optimizer, const std::vector<EXPR *> &inputs);
   void PrintDot() { EXPR::PrintDot(output_); }
 
   void PushOutput(EXPR *e) { output_.push_back(e); }

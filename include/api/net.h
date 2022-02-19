@@ -65,7 +65,7 @@ class Net : public NetBase {
    void Register(Node *node, std::string &&name);
    std::shared_ptr<NodeSet> trainable_params();
    int MakeMs(std::string file_name);
-   Net *TrainNet(Node *optimizer, Node *loss_fn , std::vector<Expr *> inputs);
+   Net *TrainNet(Node *optimizer, std::vector<Expr *> inputs);
    virtual void Add(NetBase *element);
    int type() override;
   private:
@@ -75,6 +75,7 @@ class Net : public NetBase {
 
 namespace NN {
 Net  *Sequential();
+Net  *NetWithLoss(Net *net, Node *loss);
 Node *Adam(std::shared_ptr<NodeSet> learn, const AdamConfig &cfg);
 Node *Add();
 Node *BatchNorm2D(int outp, float momentum = 0.1, float epsilon = 1e-5f);

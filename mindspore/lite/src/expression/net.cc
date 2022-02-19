@@ -212,17 +212,32 @@ std::vector<EXPR *> Net::add(const std::vector<EXPR *> &input) {
   return (*_add)(input);
 }
 
-Net *Net::TrainNet(Node *optimizer, Node *loss_fn, std::vector<EXPR *> inputs) {
+Net *Net::TrainNet(Node *optimizer, Node *loss_fn, const std::vector<EXPR *> &inputs) {
   auto net = new NetWithLoss(this, loss_fn);
-  auto x = (*net)(inputs);
-  auto res = net->BuildGrad(optimizer);
+  if (net == nullptr) {
+  MS_LOG(ERROR) << "Cannot allocate loss network";
+  return nullptr;
+  }
+  return net->TrainNet(optimizer, inputs);
+}
+
+Net *Net::TrainNet(Node *optimizer, const std::vector<EXPR *> &inputs) {
+  std::vector<EXPR *> real_output = output_;
+  auto x = (*this)(inputs);
+  auto res = BuildGrad(optimizer);
   if (res != RET_OK) {
     MS_LOG(ERROR) << "Build gradient network failed";
     return nullptr;
   }
-  net->real_output_ = {loss_fn->output(0)};
-  return net;
+  real_output_ = real_output;
+  return this;
 }
+
+
+
+
+
+
 
 int Net::Save(const schema::MetaGraphT &graph, std::string file_name) {
   return MetaGraphSerializer::Save(graph, file_name);

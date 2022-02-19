@@ -122,23 +122,15 @@ int Net::MakeMs(std::string file_name) {
   return kSuccess;
 }
 
-Net *Net::TrainNet(Node *optimizer, Node *loss_fn, std::vector<Expr *> inputs) {
+Net *Net::TrainNet(Node *optimizer, std::vector<Expr *> inputs) {
   auto opt = optimizer->impl_->node();
-  auto loss = loss_fn->impl_->node();
   auto in = Expr::convert(inputs);
-  auto ret_net = impl_->net()->TrainNet(opt, loss, in);
+  auto ret_net = impl_->net()->TrainNet(opt, in);
   if (ret_net == nullptr) {
     MS_LOG(ERROR) << "failed to train network";
     return nullptr;
   }
-  auto tnet = new Net();
-  if (tnet == nullptr) {
-  MS_LOG(ERROR) << "Cannot allocate network ";
-  return nullptr;
-  }
-  auto impl = NetImpl::GetImpl(tnet);
-  impl->set_net(ret_net);
-  return tnet;
+  return this;
 }
 
 

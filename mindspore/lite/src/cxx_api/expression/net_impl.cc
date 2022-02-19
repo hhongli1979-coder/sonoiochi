@@ -50,6 +50,19 @@ void Sequential::Add(NetBase *element) {
   impl->net()->Add(node);
 }
 
+NetWithLoss::NetWithLoss(Net *net, Node *loss):net_(net), loss_fn_(loss) {
+  REG(net_);
+  Register(loss_fn_, "_loss_fn");
+}
+
+std::vector<Expr *> NetWithLoss::construct(const std::vector<Expr *> &inputs) {
+    auto input = inputs[0];
+    auto label = inputs[1];
+    auto x = (*net_)({input});
+    x = (*loss_fn_)({x[0], label});
+    return x;
+}
+
 NetImpl::~NetImpl() { delete net_; }
 
 NetImpl::NetImpl(Net *p) { pnet_ = p; }
@@ -84,8 +97,23 @@ Status NetImpl::Import(schema::MetaGraph *mg) {
 namespace NN {
 Net *Sequential() {
   auto net = new mindspore::Sequential();
+  if ( net == nullptr) {
+  MS_LOG(ERROR) << "Cannot allocate ";
+  return nullptr;
+  }
   return net;
 }
+
+Net *NetWithLoss(Net *net, Node *loss) {
+  auto loss_net = new mindspore::NetWithLoss(net, loss);
+  if ( net == nullptr) {
+  MS_LOG(ERROR) << "Cannot allocate loss net";
+  return nullptr;
+  }
+  return loss_net;
+}
+
+
 }  // namespace NN
 
 }  // namespace mindspore
