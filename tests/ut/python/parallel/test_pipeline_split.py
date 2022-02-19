@@ -57,7 +57,7 @@ class DatasetLenet():
 
 
 class MatMulCell(nn.Cell):
-    def __init__(self, strategy1, strategy2, param=None):
+    def __init__(self, strategy1, strategy2, param=None, dtype=ms.float32):
         super().__init__()
         self.param = Parameter(initializer("zeros", [64, 64]), name="param")
         if param is not None:
@@ -65,19 +65,21 @@ class MatMulCell(nn.Cell):
         self.param1 = Parameter(initializer("zeros", [64, 64]), name="param1")
         self.matmul = P.MatMul().shard(strategy1)
         self.matmul1 = P.MatMul().shard(strategy2)
+        self.cast = P.Cast()
+        self.dtype = dtype
 
     def construct(self, x):
-        out = self.matmul(x, self.param)
-        out = self.matmul1(out, self.param1)
+        out = self.matmul(self.cast(x, self.dtype), self.cast(self.param, self.dtype))
+        out = self.matmul1(out, self.cast(self.param1, self.dtype))
         return out
 
 
 class Net(nn.Cell):
-    def __init__(self, strategy1, strategy2, param=None):
+    def __init__(self, strategy1, strategy2, param=None, dtype=ms.float32):
         super().__init__()
         self.block = nn.CellList()
         for i in range(2):
-            cell = MatMulCell(strategy1, strategy2, param)
+            cell = MatMulCell(strategy1, strategy2, param, dtype)
             cell.pipeline_stage = i
             self.block.append(cell)
 
