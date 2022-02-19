@@ -25,6 +25,7 @@ from mindspore._checkparam import args_type_check
 from mindspore import log as logger
 from mindspore.common.parameter import PARAMETER_NAME_DEFAULT
 from mindspore.context import ParallelMode
+from mindspore.ops.composite import Shard
 from .. import context
 from .._c_expression import init_pipeline, update_func_graph_hyper_params, Cell_, FuncGraph, MixedPrecisionType
 from .._checkparam import Validator
@@ -376,6 +377,8 @@ class Cell(Cell_):
     def run_construct(self, cast_inputs, kwargs):
         if self.enable_hook:
             output = self._hook_construct(*cast_inputs)
+        elif hasattr(self, "_shard_fn"):
+            output = self._shard_fn(*cast_inputs, **kwargs)
         else:
             output = self.construct(*cast_inputs, **kwargs)
         return output
@@ -433,6 +436,12 @@ class Cell(Cell_):
         for prim in all_prims:
             prim.add_prim_attr("strategy_gen_mode", "data_parallel")
 
+    def shard(self, in_axes, out_axes, device="Ascend", level=0):
+        shard_fn = Shard()
+        fn = shard_fn(self, in_axes, out_axes, device, level)
+        object.__setattr__(self, "_shard_fn", fn)
+        return self
+
     class CellGuard:
         def __enter__(self):
             _pynative_executor.set_lazy_build(True)
@@ -475,6 +484,7 @@ class Cell(Cell_):
         # Run in PyNative mode.
         if _pynative_executor.is_top_cell():
             _pynative_executor.set_lazy_build(True)
+            _pynative_executor._optimizer = getattr(self, "optimizer", None)
             # There many Casts in parameter_broadcast. Enable lazy_build and build faster.
             self._do_parameter_broadcast()
 
