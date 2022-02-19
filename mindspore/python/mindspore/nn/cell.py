@@ -475,6 +475,7 @@ class Cell(Cell_):
         # Run in PyNative mode.
         if _pynative_executor.is_top_cell():
             _pynative_executor.set_lazy_build(True)
+            _pynative_executor._optimizer = getattr(self, "optimizer", None)
             # There many Casts in parameter_broadcast. Enable lazy_build and build faster.
             self._do_parameter_broadcast()
 
