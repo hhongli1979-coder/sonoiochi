@@ -20,35 +20,35 @@
 #include "src/common/log_adapter.h"
 
 namespace mindspore {
-void *DynamicMemAllocator::Malloc(size_t size) { return DynamicMemManager::GetInstance()->Malloc(size); }
+void *DynamicMemAllocator::Malloc(size_t size) { return DynamicMemManager::GetInstance()->Malloc(size, node_id_); }
 
-void DynamicMemAllocator::Free(void *ptr) { DynamicMemManager::GetInstance()->Free(ptr); }
+void DynamicMemAllocator::Free(void *ptr) { DynamicMemManager::GetInstance()->Free(ptr, node_id_); }
 
 int DynamicMemAllocator::RefCount(void *ptr) {
   if (ptr == nullptr) {
     return -1;
   }
-  return DynamicMemManager::GetInstance()->RefCount(ptr);
+  return DynamicMemManager::GetInstance()->RefCount(ptr, node_id_);
 }
 
 int DynamicMemAllocator::SetRefCount(void *ptr, int ref_count) {
   if (ptr == nullptr) {
     return -1;
   }
-  return DynamicMemManager::GetInstance()->SetRefCount(ptr, ref_count);
+  return DynamicMemManager::GetInstance()->SetRefCount(ptr, ref_count, node_id_);
 }
 
 int DynamicMemAllocator::IncRefCount(void *ptr, int ref_count) {
   if (ptr == nullptr) {
     return -1;
   }
-  return DynamicMemManager::GetInstance()->IncRefCount(ptr, ref_count);
+  return DynamicMemManager::GetInstance()->IncRefCount(ptr, ref_count, node_id_);
 }
 
 int DynamicMemAllocator::DecRefCount(void *ptr, int ref_count) {
   if (ptr == nullptr) {
     return -1;
   }
-  return DynamicMemManager::GetInstance()->DecRefCount(ptr, ref_count);
+  return DynamicMemManager::GetInstance()->DecRefCount(ptr, ref_count, node_id_);
 }
 }  // namespace mindspore

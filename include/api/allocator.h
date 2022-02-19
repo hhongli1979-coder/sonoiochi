@@ -89,9 +89,17 @@ class MS_API Allocator {
   /// \return Pointer of ready memory.
   virtual void *Prepare(void *ptr) { return ptr; }
 
+#ifdef SERVER_INFERENCE
+  inline void SetNodeId(int node) { node_id_ = node; }
+#endif
+
  protected:
   // memory aligned bytes
   size_t aligned_size_ = 32;
+
+#ifdef SERVER_INFERENCE
+  int node_id_ = -1;
+#endif
 };
 }  // namespace mindspore
 #endif  // MINDSPORE_INCLUDE_API_ALLOCATOR_H
