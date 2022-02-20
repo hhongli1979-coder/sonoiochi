@@ -17,6 +17,10 @@ Testing RandomCropAndResize op in DE
 """
 import numpy as np
 import cv2
+import torchvision.transforms as T
+import time
+import random
+
 
 import mindspore.dataset.transforms.py_transforms
 import mindspore.dataset.transforms.c_transforms as ops
@@ -26,11 +30,13 @@ import mindspore.dataset.vision.utils as mode
 import mindspore.dataset as ds
 from mindspore.dataset.vision.utils import Inter
 from mindspore import log as logger
+import torch
 from util import diff_mse, save_and_check_md5, visualize_list, \
     config_get_set_seed, config_get_set_num_parallel_workers
 
 DATA_DIR = ["../data/dataset/test_tf_file_3_images/train-0000-of-0001.data"]
 SCHEMA_DIR = "../data/dataset/test_tf_file_3_images/datasetSchema.json"
+VIDEO_FILE = '../data/dataset/testRandomResizedCropData/data.npy'
 
 GENERATE_GOLDEN = False
 
@@ -432,6 +438,68 @@ def test_random_crop_and_resize_07():
         num_iter += 1
 
 
+def test_random_crop_and_resize_08():
+    """
+    Test RandomCropAndResize with 4 dimensional input.
+    """
+    logger.info("test_random_crop_and_resize_08")
+    input_mindspore = np.load(VIDEO_FILE)
+
+    random_crop_and_resize_op=c_vision.RandomResizedCrop((256, 300), (2, 2), (1, 3))
+    out_mindspore = random_crop_and_resize_op(input_mindspore)
+
+    input_pytorch = torch.from_numpy(np.load(VIDEO_FILE)).permute(0, 3, 1, 2)
+    RandomResizedCrop_op = T.RandomResizedCrop((256, 300), (2, 2), (1, 3))
+    out_pytorch = RandomResizedCrop_op(input_pytorch)
+    out_pytorch = out_pytorch.permute(0, 2, 3, 1)
+
+    mse = diff_mse(out_mindspore,out_pytorch.numpy())
+    assert mse < 0.01
+
+def test_random_crop_and_resize_09_time():
+    """
+    Test RandomCropAndResize running times
+    """
+    logger.info("test_random_crop_and_resize_09_time")
+    input_mindspore = np.load(VIDEO_FILE)
+    random_crop_and_resize_op = c_vision.RandomResizedCrop((256, 300), (2, 2), (1, 3))
+
+    start_time = int(round(time.time() * 1000))
+    out_mindspore = random_crop_and_resize_op(input_mindspore)
+    end_time = int(round(time.time() * 1000))
+    total_time_mindspore = end_time - start_time
+
+    input_pytorch = torch.from_numpy(np.load(VIDEO_FILE)).permute(0, 3, 1, 2)
+    RandomResizedCrop = T.RandomResizedCrop((256, 300), (2, 2), (1, 3))
+    start_time = int(round(time.time() * 1000))
+    out_pytorch = RandomResizedCrop(input_pytorch)
+    end_time = int(round(time.time() * 1000))
+    out_pytorch = out_pytorch.permute(0, 2, 3, 1)
+    total_time_pytorch=end_time-start_time
+
+    assert (total_time_mindspore <= total_time_pytorch)
+
+def test_random_crop_and_resize_10():
+    """
+    Test RandomCropAndResize and compare between Low and high dimensional input
+    """
+    logger.info("test_random_crop_and_resize_10")
+    img1 = np.fromfile("../data/dataset/apple.jpg", dtype=np.uint8)
+    decode_op = c_vision.Decode()
+    img1 = decode_op(img1)
+    img1 = torch.from_numpy(img1)
+    img2 = img1
+    img2 = img2.unsqueeze(0)
+    img2 = img2.unsqueeze(0)
+
+    random_crop_and_resize_op = c_vision.RandomResizedCrop((256, 512))
+    seed = 10
+    ds.config.set_seed(seed)
+    out_img1 = random_crop_and_resize_op(img1.numpy())
+    out_img2 = random_crop_and_resize_op(img2.numpy())
+    mse = diff_mse(out_img1,out_img2)
+    assert mse == 0
+
 if __name__ == "__main__":
     test_random_crop_and_resize_callable()
     test_random_crop_and_resize_op_c(True)
@@ -447,3 +515,6 @@ if __name__ == "__main__":
     test_random_crop_and_resize_06()
     test_random_crop_and_resize_comp(True)
     test_random_crop_and_resize_07()
+    test_random_crop_and_resize_08()
+    test_random_crop_and_resize_09_time()
+    test_random_crop_and_resize_10()
