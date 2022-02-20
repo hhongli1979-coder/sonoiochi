@@ -16,6 +16,8 @@
 #include "minddata/dataset/kernels/image/random_crop_and_resize_op.h"
 #include <limits>
 #include <random>
+#include <fstream>  
+#include <vector>
 
 #include "minddata/dataset/kernels/image/image_utils.h"
 #include "minddata/dataset/util/random.h"
@@ -49,14 +51,17 @@ Status RandomCropAndResizeOp::Compute(const TensorRow &input, TensorRow *output)
   IO_CHECK_VECTOR(input, output);
   if (input.size() != 1) {
     for (size_t i = 0; i < input.size() - 1; i++) {
-      if (input[i]->Rank() != 2 && input[i]->Rank() != 3) {
-        std::string err_msg = "RandomCropAndResizeOp: image shape is not <H,W,C> or <H, W>, but got rank:" +
-                              std::to_string(input[i]->Rank());
-        RETURN_STATUS_UNEXPECTED(err_msg);
-      }
-      if (input[i]->shape()[0] != input[i + 1]->shape()[0] || input[i]->shape()[1] != input[i + 1]->shape()[1]) {
+      if (input[i]->Rank() == 2 || input[i]->Rank() == 3){
+        if (input[i]->shape()[0] != input[i + 1]->shape()[0] || input[i]->shape()[1] != input[i + 1]->shape()[1]) {
         RETURN_STATUS_UNEXPECTED(
-          "RandomCropAndResizeOp: Input images in different column of each row must have the same size.");
+          "RandomCropAndResizeOp: Input in different column of each row must have the same size.");
+        }
+      }
+      else if(input[i]->Rank() > 3){
+        if (input[i]->shape()[-3] != input[i + 1]->shape()[-3] || input[i]->shape()[-2] != input[i + 1]->shape()[-2]) {
+        RETURN_STATUS_UNEXPECTED(
+          "RandomCropAndResizeOp: Input in different column of each row must have the same size.");
+        }
       }
     }
   }
@@ -66,15 +71,46 @@ Status RandomCropAndResizeOp::Compute(const TensorRow &input, TensorRow *output)
   int crop_height = 0;
   int crop_width = 0;
   for (size_t i = 0; i < input.size(); i++) {
-    RETURN_IF_NOT_OK(ValidateImageRank("RandomCropAndResize", static_cast<int32_t>(input[i]->shape().Size())));
-    int h_in = static_cast<int>(input[i]->shape()[0]);
-    int w_in = static_cast<int>(input[i]->shape()[1]);
+    int frame_number=input[i]->Size() / input[i]->shape()[-3] / input[i]->shape()[-2] / input[i]->shape()[-1];
+    int frame_len = input[i]->SizeInBytes() / frame_number;
+    TensorShape imgShape({input[i]->shape()[-3],input[i]->shape()[-2],input[i]->shape()[-1]});
+    TensorRow output_row;
+    int h_in;
+    int w_in;
+    if(input[i]->Rank() == 2 || input[i]->Rank() == 3){
+      h_in = static_cast<int>(input[i]->shape()[0]);
+      w_in = static_cast<int>(input[i]->shape()[1]);
+    }
+    else if(input[i]->Rank() > 3){
+      h_in = static_cast<int>(input[i]->shape()[-3]);
+      w_in = static_cast<int>(input[i]->shape()[-2]);
+    }
     if (i == 0) {
       RETURN_IF_NOT_OK(GetCropBox(h_in, w_in, &x, &y, &crop_height, &crop_width));
     }
-    RETURN_IF_NOT_OK(CropAndResize(input[i], &(*output)[i], x, y, crop_height, crop_width, target_height_,
+    if(input[i]->Rank() > 3){
+      for (dsize_t j = 0; j < frame_number; j++){
+        std::shared_ptr<Tensor> output_img;
+        std::shared_ptr<Tensor> img;
+        Tensor::CreateFromMemory(imgShape, input[i]->type(), input[i]->GetBuffer() + j * frame_len, frame_len, &img);
+        RETURN_IF_NOT_OK(CropAndResize(img, &output_img, x, y, crop_height, crop_width, target_height_,
+                                    target_width_, interpolation_));
+        output_row.push_back(output_img);
+        
+      }
+      std::shared_ptr<Tensor> turn_to_tensor;
+      Tensor::CreateEmpty(TensorShape({frame_number, output_row[0]->shape()[0], output_row[0]->shape()[1], output_row[0]->shape()[2]}), 
+                          output_row[0]->type(), &turn_to_tensor);
+      for (dsize_t k = 0; k < frame_number; k++) {
+          turn_to_tensor->InsertTensor({k}, output_row[k], true);
+      }
+      (*output)[i] = turn_to_tensor;
+    }else if(input[i]->Rank() == 2 || input[i]->Rank() == 3){
+      RETURN_IF_NOT_OK(CropAndResize(input[i], &(*output)[i], x, y, crop_height, crop_width, target_height_,
                                    target_width_, interpolation_));
+    }
   }
+  
   return Status::OK();
 }
 
@@ -87,6 +123,12 @@ Status RandomCropAndResizeOp::OutputShape(const std::vector<TensorShape> &inputs
   }
   if (inputs[0].Rank() == 3) {
     (void)outputs.emplace_back(out.AppendDim(inputs[0][2]));
+  }
+  else if(inputs[0].Rank() > 3){
+    for (size_t i = 0; i < inputs[0].Size() - 3; i++){
+      out.PrependDim(inputs[0][i]);
+    }
+    (void)outputs.emplace_back(out);
   }
   if (!outputs.empty()) {
     return Status::OK();

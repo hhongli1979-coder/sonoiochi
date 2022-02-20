@@ -106,3 +106,39 @@ TEST_F(MindDataTestRandomCropAndResizeOp, TestOpSimpleTest3) {
 
   MS_LOG(INFO) << "RandomCropAndResizeOp simple test finished";
 }
+
+TEST_F(MindDataTestRandomCropAndResizeOp, TestOpSimpleTest4) {
+  MS_LOG(INFO) << " starting RandomCropAndResizeOp simple test";
+  TensorRow input_tensor_row1;
+  std::shared_ptr<Tensor> input_4d;   
+  input_tensor_row1.push_back(input_tensor_);
+  input_tensor_row1.push_back(input_tensor_);
+  Tensor::CreateEmpty(TensorShape({2,input_tensor_->shape()[0],input_tensor_->shape()[1],input_tensor_->shape()[2]}),
+                      input_tensor_->type(),&input_4d);
+  for(dsize_t i = 0;i < input_tensor_row1.size(); i++){
+    input_4d->InsertTensor({i},input_tensor_row1[i],true);
+  }
+
+  TensorShape s_in = input_4d->shape();
+  TensorRow input_tensor_row2;
+  input_tensor_row2.push_back(input_4d);
+  input_tensor_row2.push_back(input_4d);
+  TensorRow output_tensor_row;
+  std::shared_ptr<Tensor> output_tensor;
+  int h_out = 1024;
+  int w_out = 2048;
+  float aspect_lb = 2;
+  float aspect_ub = 2.5;
+  float scale_lb = 0.2;
+  float scale_ub = 2.0;
+
+  TensorShape s_out({h_out, w_out, s_in[2]});
+
+  auto op = std::make_unique<RandomCropAndResizeOp>(h_out, w_out, scale_lb, scale_ub, aspect_lb, aspect_ub);
+  Status s;
+  for (auto i = 0; i < 100; i++) {
+    s = op->Compute(input_tensor_row2, &output_tensor_row);
+    EXPECT_TRUE(s.IsOk());
+  }
+  MS_LOG(INFO) << "RandomCropAndResizeOp simple test finished";
+}
