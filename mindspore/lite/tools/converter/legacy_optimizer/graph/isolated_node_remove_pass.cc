@@ -22,6 +22,7 @@
 #include "schema/inner/model_generated.h"
 #include "src/common/log_util.h"
 #include "tools/common/meta_graph_utils.h"
+#include "src/common/utils.h"
 
 namespace mindspore {
 namespace lite {
@@ -32,16 +33,6 @@ STATUS IsolatedNodeRemovePass::Run(schema::MetaGraphT *graph) {
     if ((*iter)->inputIndex.empty() && (*iter)->outputIndex.empty()) {
       ifChanged = true;
       iter = graph->nodes.erase(iter);
-    } else if ((*iter)->primitive->value.type == schema::PrimitiveType_Transpose &&
-              (GetOutputNodeIdx(*graph, *(iter->get()), 0)).size() == 0) {
-      auto status = RemoveTensor(graph, (*iter)->outputIndex);
-      if (status != RET_OK) {
-        MS_LOG(ERROR) << "RemoveOutputTensors of node " << (*iter)->name.c_str() << "failed";
-        return RET_ERROR;
-      }
-      (*iter)->outputIndex.clear();
-      iter = graph->nodes.erase(iter);
-      ifChanged = true;
     } else {
       iter++;
     }

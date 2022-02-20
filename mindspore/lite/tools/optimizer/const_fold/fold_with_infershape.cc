@@ -86,19 +86,6 @@ bool ConstFoldWithInferShape::CheckCanCommonFold(const FuncGraphPtr &func_graph,
   if (IsSpecialType(cnode)) {
     return false;
   }
-  // if (IsMarkedTrainOp(cnode)) {
-  //   auto list = GetRealNodeUsedList(func_graph, cnode);
-  //   if (CheckPrimitiveType(cnode, prim::kPrimTranspose)) {
-  //     std::cout << "name: " << cnode->fullname_with_scope() << " size=" << list->size() << std::endl;
-  //     for (size_t i = 0; i < list->size(); i++) {
-  //       auto used_node = list->at(i).first;
-  //       std::cout << "used name: " << used_node->fullname_with_scope() << " used of uesd=" << GetRealNodeUsedList(func_graph, used_node)->at(0).first->fullname_with_scope()<<std::endl;
-  //     }
-  //   }
-  //   if (!(CheckPrimitiveType(cnode, prim::kPrimTranspose) && (list->size() == 0))) {
-  //     return false;
-  //   }
-  // }
   if (CheckPrimitiveType(cnode, prim::kPrimCustom) || IsMarkedTrainOp(cnode)) {
     return false;
   }
