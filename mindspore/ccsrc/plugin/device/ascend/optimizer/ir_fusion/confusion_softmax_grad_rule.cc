@@ -101,7 +101,6 @@ const AnfNodePtr ConfusionSoftmaxGradRule::Process(const FuncGraphPtr &graph, co
   MS_EXCEPTION_IF_NULL(prim);
   std::vector<AnfNodePtr> inputs = {NewValueNode(prim), input0, input1};
   auto fusion_node = NewCNode(inputs, graph);
-  MS_EXCEPTION_IF_NULL(fusion_node);
   fusion_node->set_abstract(node->abstract());
   fusion_node->set_scope(node->scope());
   AnfAlgo::CopyNodeAttr(kAttrAxis, sum_anf, fusion_node);

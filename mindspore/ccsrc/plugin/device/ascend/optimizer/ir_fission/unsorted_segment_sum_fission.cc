@@ -51,7 +51,6 @@ CNodePtr UnsortSegmentSumFission::CreatePadding(const FuncGraphPtr &graph, const
   std::vector<AnfNodePtr> padding_inputs = {NewValueNode(std::make_shared<Primitive>(kPaddingOpName)),
                                             origin_node->input(kIndex1)};
   auto padding = NewCNode(padding_inputs, graph);
-  MS_EXCEPTION_IF_NULL(padding);
   padding->set_scope(origin_node->scope());
   auto shape = AnfAlgo::GetPrevNodeOutputInferShape(origin_node, 0);
   shape[shape.size() - 1] = pad_dim_size;
@@ -70,7 +69,6 @@ CNodePtr UnsortSegmentSumFission::CreateUnsortedSegmentSum(const FuncGraphPtr &g
     NewValueNode(std::make_shared<Primitive>(prim::kPrimUnsortedSegmentSum->name())), padding,
     origin_node->input(kIndex2)};
   auto unsorted_segment_sum = NewCNode(unsorted_segment_sum8_inputs, graph);
-  MS_EXCEPTION_IF_NULL(unsorted_segment_sum);
   unsorted_segment_sum->set_scope(origin_node->scope());
   auto shape = AnfAlgo::GetOutputInferShape(origin_node, 0);
   shape[shape.size() - 1] = pad_dim_size;
@@ -88,7 +86,6 @@ CNodePtr UnsortSegmentSumFission::CreateSlice(const FuncGraphPtr &graph, const C
   std::vector<AnfNodePtr> slice_inputs = {NewValueNode(std::make_shared<Primitive>(kSliceOpName)),
                                           unsorted_segment_sum8};
   auto slice = NewCNode(slice_inputs, graph);
-  MS_EXCEPTION_IF_NULL(slice);
   slice->set_scope(unsort_segment_sum->scope());
   slice->set_abstract(unsort_segment_sum->abstract());
   auto unsort_segment_sum_shape = AnfAlgo::GetOutputInferShape(unsort_segment_sum, 0);

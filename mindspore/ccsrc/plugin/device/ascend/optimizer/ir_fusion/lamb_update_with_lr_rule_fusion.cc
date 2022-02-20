@@ -66,7 +66,6 @@ const AnfNodePtr LambUpdateWithLRRuleFusion::Process(const FuncGraphPtr &graph, 
   std::vector<AnfNodePtr> inputs = {
     NewValueNode(prim), input0, input1, input2, input3, input4, input5, input6, input7, input8};
   auto lamb_update_with_lr = NewCNode(inputs, graph);
-  MS_EXCEPTION_IF_NULL(lamb_update_with_lr);
 
   auto types = {AnfAlgo::GetOutputInferDataType(node, 0)};
   auto shapes = {AnfAlgo::GetOutputInferShape(node, 0)};

@@ -30,7 +30,6 @@ AnfNodePtr ConcatFission::CreateNewConcat(const FuncGraphPtr &func_graph, const 
     new_concat_inputs.emplace_back(origin_concat_cnode->input(i));
   }
   CNodePtr new_concat = NewCNode(new_concat_inputs, func_graph);
-  MS_EXCEPTION_IF_NULL(new_concat);
   new_concat->set_scope(origin_concat_cnode->scope());
   // Set attrs
   if (AnfAlgo::HasNodeAttr(kAttrAxis, origin_concat_cnode)) {
@@ -99,7 +98,6 @@ const AnfNodePtr ConcatFission::Process(const FuncGraphPtr &func_graph, const An
       base_concat_inputs.emplace_back(new_cnode->input(i));
     }
     CNodePtr base_concat = NewCNode(base_concat_inputs, func_graph);
-    MS_EXCEPTION_IF_NULL(base_concat);
     base_concat->set_scope(new_cnode->scope());
     base_concat->set_abstract(new_cnode->abstract());
     // Set attrs

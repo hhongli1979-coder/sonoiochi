@@ -37,7 +37,6 @@ void BatchNormGradSplit::CreateOutputsOfUpdateGrad(const FuncGraphPtr &graph, co
     NewValueNode(std::make_shared<Primitive>(kBNTrainingUpdateGradOpName)), bn_grad_inputs[kIndex1],
     bn_grad_inputs[kIndex2], bn_grad_inputs[kIndex4], bn_grad_inputs[kIndex5]};
   auto bn_update_grad = NewCNode(bn_update_grad_inputs, graph);
-  MS_EXCEPTION_IF_NULL(bn_update_grad);
   bn_update_grad->set_kernel_info(std::make_shared<device::KernelInfo>());
   bn_update_grad->set_scope(bn_grad_node->scope());
 
@@ -71,7 +70,6 @@ void BatchNormGradSplit::CreateOutputsOfReduceGrad(const FuncGraphPtr &graph, co
     bn_grad_inputs[kIndex4],
     bn_grad_inputs[kIndex5]};
   auto bn_reduce_grad = NewCNode(bn_reduce_grad_inputs, graph);
-  MS_EXCEPTION_IF_NULL(bn_reduce_grad);
   bn_reduce_grad->set_kernel_info(std::make_shared<device::KernelInfo>());
   bn_reduce_grad->set_scope(bn_grad_node->scope());
 

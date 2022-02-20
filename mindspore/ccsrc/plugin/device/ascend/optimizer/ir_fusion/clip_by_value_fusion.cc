@@ -88,7 +88,6 @@ const AnfNodePtr ClipByValueFusion::Process(const FuncGraphPtr &graph, const Anf
   std::vector<AnfNodePtr> inputs = {NewValueNode(prim), minimum->input(kIndex1),
                                     is_first_input ? maximum_input1 : maximum_input0, minimum->input(kIndex2)};
   auto clip_by_value = NewCNode(inputs, graph);
-  MS_EXCEPTION_IF_NULL(clip_by_value);
   auto types = {AnfAlgo::GetOutputInferDataType(node, 0)};
   auto shapes = {AnfAlgo::GetOutputInferShape(node, 0)};
   AnfAlgo::SetOutputInferTypeAndShape(types, shapes, clip_by_value.get());

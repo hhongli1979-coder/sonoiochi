@@ -44,7 +44,6 @@ void LayerNormGradSplit::CreateOutputsOfLayerNormXBackpropV2(const FuncGraphPtr 
     layer_norm_x_backprop_inputs.push_back(layer_norm_grad->input(i));
   }
   auto layer_norm_x_backprop = NewCNode(layer_norm_x_backprop_inputs, graph);
-  MS_EXCEPTION_IF_NULL(layer_norm_x_backprop);
   layer_norm_x_backprop->set_scope(layer_norm_grad->scope());
   auto types = {AnfAlgo::GetOutputInferDataType(layer_norm_grad, 0), kNumberTypeFloat32};
   auto shapes = {AnfAlgo::GetOutputDetailShape(layer_norm_grad, 0),
@@ -68,7 +67,6 @@ void LayerNormGradSplit::CreateOutputsOfLayerNormBetaGammaBackpropV2(
   std::vector<AnfNodePtr> layer_norm_beta_gamma_backprop_inputs = {NewValueNode(prim), layer_norm_grad->input(kIndex2),
                                                                    res_for_gamma};
   auto layer_norm_beta_gamma_backprop = NewCNode(layer_norm_beta_gamma_backprop_inputs, graph);
-  MS_EXCEPTION_IF_NULL(layer_norm_beta_gamma_backprop);
   auto kernel_info = std::make_shared<device::KernelInfo>();
   layer_norm_beta_gamma_backprop->set_kernel_info(kernel_info);
   layer_norm_beta_gamma_backprop->set_scope(layer_norm_grad->scope());

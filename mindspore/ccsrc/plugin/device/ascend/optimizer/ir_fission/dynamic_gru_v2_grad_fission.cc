@@ -146,7 +146,6 @@ void DynamicGRUV2GradFission::AddTLoopNode(const FuncGraphPtr &func_graph, const
     AnfAlgo::SetOutputInferTypeAndShape({dh_dtype}, {reshape_out_shape}, reshape.get());
     (void)matmul_inputs.emplace_back(reshape);
     auto matmul_node = NewCNode(matmul_inputs, func_graph);
-    MS_EXCEPTION_IF_NULL(matmul_node);
     std::vector<size_t> out_shape = {1, batch_size, hidden_size};
     AnfAlgo::SetOutputInferTypeAndShape({dh_dtype}, {out_shape}, matmul_node.get());
     AnfAlgo::SetNodeAttr("transpose_x1", MakeValue(false), matmul_node);
@@ -375,7 +374,6 @@ AnfNodePtr DynamicGRUV2GradFission::CreateDwxBatchMatMul(const FuncGraphPtr &gra
   std::vector<AnfNodePtr> matmul_inputs = {NewValueNode(std::make_shared<Primitive>(prim::kPrimBatchMatMul->name())),
                                            node1, node2};
   auto batch_matmul = NewCNode(matmul_inputs, graph);
-  MS_EXCEPTION_IF_NULL(batch_matmul);
   std::vector<size_t> shape = {t_size, input_size, kGateNum * hidden_size};
   AnfAlgo::SetOutputInferTypeAndShape({dh_dtype}, {shape}, batch_matmul.get());
   AnfAlgo::SetNodeAttr("transpose_x1", MakeValue(true), batch_matmul);
@@ -393,7 +391,6 @@ AnfNodePtr DynamicGRUV2GradFission::CreateDxtBatchMatMul(const FuncGraphPtr &fun
   std::vector<AnfNodePtr> matmul_inputs = {NewValueNode(std::make_shared<Primitive>(prim::kPrimBatchMatMul->name())),
                                            dgate_concat, weight_input};
   auto batch_matmul = NewCNode(matmul_inputs, func_graph);
-  MS_EXCEPTION_IF_NULL(batch_matmul);
   AnfAlgo::SetOutputInferTypeAndShape({AnfAlgo::GetOutputInferDataType(dx, 0)}, {AnfAlgo::GetOutputInferShape(dx, 0)},
                                       batch_matmul.get());
   AnfAlgo::SetNodeAttr("transpose_x1", MakeValue(false), batch_matmul);
@@ -444,7 +441,6 @@ AnfNodePtr DynamicGRUV2GradFission::CreateDbReduceSumDNode(const FuncGraphPtr &g
   std::vector<AnfNodePtr> reducesum_inputs = {NewValueNode(std::make_shared<Primitive>(prim::kPrimReduceSum->name())),
                                               node};
   auto reduce_sumd = NewCNode(reducesum_inputs, graph);
-  MS_EXCEPTION_IF_NULL(reduce_sumd);
   std::vector<size_t> shape = {kGateNum * hidden_size};
   auto types = {AnfAlgo::GetOutputInferDataType(node2, 0)};
   AnfAlgo::SetOutputInferTypeAndShape(types, {shape}, reduce_sumd.get());

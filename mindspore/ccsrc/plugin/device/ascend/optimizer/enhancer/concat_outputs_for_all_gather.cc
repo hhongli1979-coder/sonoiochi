@@ -98,7 +98,6 @@ AnfNodePtr ConcatOutputsForAllGather::InsertConcatForOutput(const FuncGraphPtr &
       concat_inputs.push_back(new_tuple_getitems[idx]);
     }
     auto concat = NewCNode(concat_inputs, func_graph);
-    MS_EXCEPTION_IF_NULL(concat);
     MS_EXCEPTION_IF_NULL(new_tuple_getitems[i]);
     const std::vector<TypeId> &dtypes = {std::get<0>(output_info)[i]};
     const auto &shape = std::get<1>(output_info)[i];

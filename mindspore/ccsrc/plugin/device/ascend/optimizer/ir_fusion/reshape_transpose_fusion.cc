@@ -71,7 +71,6 @@ const AnfNodePtr ReshapeTransposeFusion::Process(const FuncGraphPtr &func_graph,
   auto prim = std::make_shared<Primitive>(kConfusionTransposeDOpName);
   std::vector<AnfNodePtr> inputs = {NewValueNode(prim), utils::cast<AnfNodePtr>((*equiv)[input_varptr_])};
   auto new_node = NewCNode(inputs, func_graph);
-  MS_EXCEPTION_IF_NULL(new_node);
   new_node->set_abstract(node->abstract());
 
   AnfAlgo::CopyNodeAttrs(reshape_cnode, new_node);

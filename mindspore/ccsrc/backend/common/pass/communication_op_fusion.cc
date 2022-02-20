@@ -331,9 +331,7 @@ AnfNodePtr CommunicationOpFusion::CreateFusedCommunicationOp(const FuncGraphPtr 
   }
   CheckInputs(fusion_inputs);
   AnfNodePtr fused_node = NewCNode(fusion_inputs, func_graph, orig_nodes);
-  MS_EXCEPTION_IF_NULL(fused_node);
   auto kernel_info = std::make_shared<device::KernelInfo>();
-  MS_EXCEPTION_IF_NULL(kernel_info);
   fused_node->set_kernel_info(kernel_info);
   auto final_node = communication_op_info.communication_op_nodes[end_index];
   size_t node_num = end_index - start_index + 1;

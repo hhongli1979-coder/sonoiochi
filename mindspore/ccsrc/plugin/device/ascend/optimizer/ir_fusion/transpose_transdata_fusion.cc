@@ -58,7 +58,6 @@ const AnfNodePtr TransposeTransDataFusion::Process(const FuncGraphPtr &func_grap
     std::vector<AnfNodePtr> inputs = {NewValueNode(new_fusion_transdata),
                                       utils::cast<AnfNodePtr>((*equiv)[input_varptr_])};
     auto new_node = NewCNode(inputs, func_graph);
-    MS_EXCEPTION_IF_NULL(new_node);
     new_node->set_abstract(node->abstract());
     AnfAlgo::CopyNodeAttrs(transdata_cnode, new_node);
     AnfAlgo::SetNodeAttr(kAttrSrcFormat, MakeValue(transpose_input_formats[0]), new_node);

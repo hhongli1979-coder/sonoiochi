@@ -118,7 +118,6 @@ CNodePtr CreateSplitNode(const FuncGraphPtr &graph, const std::vector<AnfNodePtr
     return nullptr;
   }
   auto split_v = pass.NewCNode(split_input, graph);
-  MS_EXCEPTION_IF_NULL(split_v);
   std::vector<int64_t> size_splits = {};
   std::vector<std::vector<size_t>> shapes = {};
   *num_split = CalSplitAttrs(base_shape, is_first, is_last, split_dim, send_lens, &size_splits, &shapes);
@@ -342,7 +341,6 @@ CNodePtr CreateAllToAllvNode(const FuncGraphPtr &graph, const CNodePtr &neighbor
 
   // create alltoallv node
   auto all_to_all_v = pass.NewCNode(all_to_all_v_input, graph);
-  MS_EXCEPTION_IF_NULL(all_to_all_v);
   AnfAlgo::SetOutputInferTypeAndShape(dtypes, shapes, all_to_all_v.get());
 
   AnfAlgo::SetNodeAttr(kAttrSendRankIds, MakeValue<std::vector<int64_t>>(real_send_rank_ids), all_to_all_v);
@@ -478,7 +476,6 @@ CNodePtr NeighborExchangeV2UnifyMindIR::CreateConcatNode(const FuncGraphPtr &gra
                                                          int64_t input_nums) const {
   MS_EXCEPTION_IF_NULL(graph);
   auto concat = NewCNode(concat_input, graph);
-  MS_EXCEPTION_IF_NULL(concat);
   AnfAlgo::SetOutputInferTypeAndShape(output_dtype, output_shape, concat.get());
   AnfAlgo::SetNodeAttr(kAttrAxis, MakeValue<int64_t>(axis), concat);
   AnfAlgo::SetNodeAttr(kAttrInputNums, MakeValue(input_nums), concat);
@@ -884,7 +881,6 @@ CNodePtr NeighborExchangeV2GradUnifyMindIR::CreateSplitGradNodes(const FuncGraph
     ++pad_num;
   }
   auto addn = NewCNode(addn_inputs, graph);
-  MS_EXCEPTION_IF_NULL(addn);
   AnfAlgo::SetOutputInferTypeAndShape({centerx_dtype}, {centerx_shape}, addn.get());
   AnfAlgo::SetNodeAttr(kAttrDynInputSizes, MakeValue<std::vector<int64_t>>({pad_num}), addn);
   AnfAlgo::SetNodeAttr(kAttrN, MakeValue(pad_num), addn);

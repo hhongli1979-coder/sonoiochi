@@ -57,7 +57,6 @@ CNodePtr AddReduceSumNode(const FuncGraphPtr &func_graph, const CNodePtr &input_
   std::vector<AnfNodePtr> inputs = {NewValueNode(std::make_shared<Primitive>(prim::kPrimReduceSum->name())),
                                     input_node};
   CNodePtr reduce_sum = NewCNode(inputs, func_graph);
-  MS_EXCEPTION_IF_NULL(reduce_sum);
   reduce_sum->set_scope(input_node->scope());
   AnfAlgo::SetNodeAttr(kAttrKeepDims, MakeValue(keep_dims), reduce_sum);
   AnfAlgo::SetNodeAttr(kAttrAxis, MakeValue(axis), reduce_sum);

@@ -49,9 +49,7 @@ bool BnSplit::CreateOutputsOfBNTrainingReduce(const FuncGraphPtr &graph, const C
     NewValueNode(std::make_shared<Primitive>(kBNTrainingReduceOpName))};
   bn_training_reduce_inputs.push_back(bn_cnode->input(kIndex1));
   auto bn_training_reduce = NewCNode(bn_training_reduce_inputs, graph);
-  MS_EXCEPTION_IF_NULL(bn_training_reduce);
   auto kernel_info = std::make_shared<device::KernelInfo>();
-  MS_EXCEPTION_IF_NULL(kernel_info);
   bn_training_reduce->set_kernel_info(kernel_info);
   auto types = {AnfAlgo::GetOutputInferDataType(bn_cnode, 1), AnfAlgo::GetOutputInferDataType(bn_cnode, 1)};
   auto shapes = {AnfAlgo::GetOutputDetailShape(bn_cnode, 1), AnfAlgo::GetOutputDetailShape(bn_cnode, 1)};
@@ -86,9 +84,7 @@ AnfNodePtr BnSplit::CreateOutputsOfBNTrainingUpdate(const FuncGraphPtr &graph, c
   bn_training_update_inputs.push_back(bn_cnode->input(kIndex4));
   bn_training_update_inputs.push_back(bn_cnode->input(kIndex5));
   auto bn_training_update = NewCNode(bn_training_update_inputs, graph);
-  MS_EXCEPTION_IF_NULL(bn_training_update);
   auto kernel_info = std::make_shared<device::KernelInfo>();
-  MS_EXCEPTION_IF_NULL(kernel_info);
   bn_training_update->set_kernel_info(kernel_info);
   bn_training_update->set_abstract(bn_cnode->abstract());
   bn_training_update->set_scope(bn_cnode->scope());
@@ -220,7 +216,6 @@ AnfNodePtr CreateAllReduceAndMul(const FuncGraphPtr &graph, const AnfNodePtr &al
   // create AllReduce
   std::vector<AnfNodePtr> allreduce_inputs = {NewValueNode(std::make_shared<Primitive>(kAllReduceOpName)), input_node};
   auto allreduce = pass.NewCNode(allreduce_inputs, graph);
-  MS_EXCEPTION_IF_NULL(allreduce);
   allreduce->set_abstract(input_node->abstract());
   allreduce->set_scope(allreduce_input->scope());
   AnfAlgo::SetNodeAttr(kAttrOp, MakeValue(kReduceOpSum), allreduce);
@@ -245,7 +240,6 @@ AnfNodePtr CreateAllReduceAndMul(const FuncGraphPtr &graph, const AnfNodePtr &al
   std::vector<AnfNodePtr> mul_inputs = {NewValueNode(std::make_shared<Primitive>(kMulOpName)), allreduce,
                                         device_num_reciprocal_vnode};
   auto mul = pass.NewCNode(mul_inputs, graph);
-  MS_EXCEPTION_IF_NULL(mul);
   mul->set_abstract(input_node->abstract());
   mul->set_scope(allreduce_input->scope());
 

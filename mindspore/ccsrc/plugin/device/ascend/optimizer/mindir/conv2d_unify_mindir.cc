@@ -111,7 +111,6 @@ CNodePtr CreateTranspose(const FuncGraphPtr &graph, const CNodePtr &conv2d, cons
                         CreatePermValueNode(graph, perm)};
   }
   auto transpose = pass.NewCNode(transpose_inputs, graph);
-  MS_EXCEPTION_IF_NULL(transpose);
   transpose->set_scope(conv2d->scope());
 
   if (need_trans_output) {
@@ -193,7 +192,6 @@ CNodePtr Conv2DUnifyMindIR::CreateDepthwiseConv2D(const FuncGraphPtr &graph, con
   std::vector<AnfNodePtr> depth_conv_inputs = {NewValueNode(std::make_shared<Primitive>(kDepthwiseConv2dNativeOpName)),
                                                conv2d->input(kIndex1), transpose};
   auto depth_conv = NewCNode(depth_conv_inputs, graph);
-  MS_EXCEPTION_IF_NULL(depth_conv);
   depth_conv->set_abstract(conv2d->abstract());
   depth_conv->set_scope(conv2d->scope());
   return depth_conv;
@@ -245,7 +243,6 @@ CNodePtr Conv2DBackpropInputUnifyMindIR::CreateDepthwiseConv2DBackpropInput(cons
     depth_conv_backin = NewCNode(depth_conv_backin_inputs, graph);
     AnfAlgo::CopyNodeAttr(kAttrInputSizes, kAttrInputSize, conv2d_backin, depth_conv_backin);
   }
-  MS_EXCEPTION_IF_NULL(depth_conv_backin);
   depth_conv_backin->set_abstract(conv2d_backin->abstract());
   depth_conv_backin->set_scope(conv2d_backin->scope());
   return depth_conv_backin;
@@ -306,7 +303,6 @@ CNodePtr Conv2DBackpropFilterUnifyMindIR::CreateDepthwiseConv2DBackpropFilter(co
     NewValueNode(std::make_shared<Primitive>(kDepthwiseConv2dNativeBackpropFilterOpName)),
     conv2d_backfil->input(kIndex2), new_filter_size_vnode, conv2d_backfil->input(kIndex1)};
   auto depth_conv_backfil = NewCNode(depth_conv_backfil_inputs, graph);
-  MS_EXCEPTION_IF_NULL(depth_conv_backfil);
   depth_conv_backfil->set_scope(conv2d_backfil->scope());
 
   auto types = {AnfAlgo::GetOutputInferDataType(conv2d_backfil, 0)};

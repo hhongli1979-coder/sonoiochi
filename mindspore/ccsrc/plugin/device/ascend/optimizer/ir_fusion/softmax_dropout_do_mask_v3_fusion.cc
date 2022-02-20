@@ -51,7 +51,6 @@ const AnfNodePtr SoftmaxDropoutDoMaskV3Fusion::Process(const FuncGraphPtr &graph
     NewValueNode(std::make_shared<Primitive>(kSoftmaxV2WithDropoutDoMaskV3OpName)), softmax->input(kIndex1),
     dropout->input(kIndex2)};
   auto softmax_dropout = NewCNode(softmax_dropout_inputs, graph);
-  MS_EXCEPTION_IF_NULL(softmax_dropout);
   auto types = {AnfAlgo::GetOutputInferDataType(softmax, 0), AnfAlgo::GetOutputInferDataType(dropout, 0)};
   auto shapes = {AnfAlgo::GetOutputInferShape(softmax, 0), AnfAlgo::GetOutputInferShape(dropout, 0)};
   AnfAlgo::SetOutputInferTypeAndShape(types, shapes, softmax_dropout.get());

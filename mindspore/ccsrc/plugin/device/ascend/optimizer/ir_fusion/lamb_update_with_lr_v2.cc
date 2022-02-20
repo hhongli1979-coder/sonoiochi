@@ -48,7 +48,6 @@ const AnfNodePtr LambUpdateWithLrV2::Process(const FuncGraphPtr &func_graph, con
   (void)std::transform(input_varptr_.begin(), input_varptr_.end(), std::back_inserter(inputs),
                        [&equiv](const VarPtr &in) { return utils::cast<AnfNodePtr>((*equiv)[in]); });
   auto lamb_update_with_lr_v2 = NewCNode(inputs, func_graph);
-  MS_EXCEPTION_IF_NULL(lamb_update_with_lr_v2);
   lamb_update_with_lr_v2->set_abstract(node->abstract());
 
   return lamb_update_with_lr_v2;

@@ -34,7 +34,6 @@ CNodePtr MulAddNFusion::CreateFusionNode(const FuncGraphPtr &graph, const CNodeP
   // scalar input should be 3rd input
   inputs.push_back(mul->input(lossscale_input_index));
   auto fusion_node = NewCNode(inputs, graph);
-  MS_EXCEPTION_IF_NULL(fusion_node);
   fusion_node->set_scope(addn->scope());
   fusion_node->set_abstract(addn->abstract());
   return fusion_node;

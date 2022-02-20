@@ -73,7 +73,6 @@ const AnfNodePtr InsertPlaceholderForDynamicGRUV2::Process(const FuncGraphPtr &f
   } else {
     new_node = NewCNode(cnode, kernel_graph);
   }
-  MS_EXCEPTION_IF_NULL(new_node);
   new_node->set_inputs(new_inputs);
   return new_node;
 }

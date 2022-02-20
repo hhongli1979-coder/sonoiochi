@@ -66,7 +66,6 @@ const AnfNodePtr SoftmaxGradExtFusion::Process(const FuncGraphPtr &graph, const 
 
   auto prim = std::make_shared<Primitive>(kSoftmaxGradExtOpName);
   auto fusion_node = NewCNode({NewValueNode(prim), input0, input1, input2}, graph);
-  MS_EXCEPTION_IF_NULL(fusion_node);
   fusion_node->set_scope(node->scope());
   fusion_node->set_abstract(node->abstract());
   AnfAlgo::CopyNodeAttr(kAttrKeepDims, "keepdims", sum, fusion_node);

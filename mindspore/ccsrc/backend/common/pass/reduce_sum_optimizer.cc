@@ -58,7 +58,6 @@ AnfNodePtr ReduceSumOptimizer::NewRankOp(const AnfNodePtr &cnode, const KernelGr
   auto prev_node = AnfAlgo::GetPrevNodeOutput(cnode, 1);
   rank_inputs.push_back(prev_node.first);
   auto rank_op = NewCNode(rank_inputs, kernel_graph);
-  MS_EXCEPTION_IF_NULL(rank_op);
   rank_op->set_abstract(prev_node.first->abstract());
   return rank_op;
 }
@@ -85,7 +84,6 @@ AnfNodePtr ReduceSumOptimizer::NewRangeOp(const AnfNodePtr &rank_op, const Kerne
   range_inputs.push_back(delta_);
   // new range op
   auto range_op = NewCNode(range_inputs, kernel_graph);
-  MS_EXCEPTION_IF_NULL(range_op);
   range_op->set_abstract(rank_op->abstract());
   return range_op;
 }
@@ -103,7 +101,6 @@ AnfNodePtr ReduceSumOptimizer::InsertAssistNode(const CNodePtr &cnode, const Ker
   new_inputs.push_back(cnode->input(1));
   new_inputs.push_back(range_op);
   auto new_node = NewCNode(cnode, kernel_graph);
-  MS_EXCEPTION_IF_NULL(new_node);
   new_node->set_inputs(new_inputs);
   return new_node;
 }
@@ -153,7 +150,6 @@ AnfNodePtr ReduceSumOptimizer::NewAssistValueNode(const CNodePtr &cnode, const K
       auto assist_value_node = kernel_graph->NewValueNode(assist_node);
       new_inputs.push_back(assist_value_node);
       auto new_node = NewCNode(cnode, kernel_graph);
-      MS_EXCEPTION_IF_NULL(new_node);
       new_node->set_inputs(new_inputs);
       return new_node;
     }

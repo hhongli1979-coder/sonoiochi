@@ -49,7 +49,6 @@ const AnfNodePtr DiagPartFission::Process(const FuncGraphPtr &func_graph, const 
                                diag_part_cnode->inputs().end());
   new_node_inputs.push_back(assist_node);
   CNodePtr new_cnode = NewCNode(new_node_inputs, func_graph);
-  MS_EXCEPTION_IF_NULL(new_cnode);
   new_cnode->set_abstract(diag_part_cnode->abstract());
   new_cnode->set_scope(diag_part_cnode->scope());
   auto kernel_graph = func_graph->cast<KernelGraphPtr>();

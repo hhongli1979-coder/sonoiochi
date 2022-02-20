@@ -289,7 +289,6 @@ const AnfNodePtr AdamApplyOneWithDecayRule::Process(const FuncGraphPtr &graph, c
   }
   std::vector<AnfNodePtr> inputs = GetFusionNodeInputs(equiv, node);
   auto fusion_node = NewCNode(inputs, graph);
-  MS_EXCEPTION_IF_NULL(fusion_node);
   fusion_node->set_scope(sub0->scope());
 
   auto iter_add0 = (*equiv).find(add0_var_);

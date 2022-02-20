@@ -45,7 +45,6 @@ AnfNodePtr CreateReshapeNode(const FuncGraphPtr &func_graph, const AnfNodePtr &i
   trans_inputs.emplace_back(NewValueNode(prim));
   trans_inputs.emplace_back(input_node);
   auto reshape = NewCNode(trans_inputs, func_graph, {orig_node});
-  MS_EXCEPTION_IF_NULL(reshape);
   AnfAlgo::SetOutputInferTypeAndShape({AnfAlgo::GetOutputInferDataType(input_node, 0)}, {dst_shape}, reshape.get());
   AnfAlgo::SetNodeAttr(kAttrVisited, MakeValue(true), reshape);
   AnfAlgo::SetNodeAttr(kAttrShape, MakeValue(dst_shape), reshape);
@@ -284,7 +283,6 @@ CNodePtr NewTransOpNode(const FuncGraphPtr &func_graph, const AnfNodePtr &input,
   MS_EXCEPTION_IF_NULL(input);
   MS_EXCEPTION_IF_NULL(kernel_select);
   CNodePtr trans_node = NewCNode({NewValueNode(std::make_shared<Primitive>(op_name)), input}, func_graph, {orig_node});
-  MS_EXCEPTION_IF_NULL(trans_node);
   auto infer_type = AnfAlgo::GetOutputInferDataType(input, 0);
 
   auto out_shape_base = AnfAlgo::GetOutputDetailShape(input, 0);
@@ -350,7 +348,6 @@ CNodePtr AddCastOpNodeToGraph(const FuncGraphPtr &func_graph, const AnfNodePtr &
   std::string output_format = format;
   CNodePtr cast =
     NewCNode({NewValueNode(std::make_shared<Primitive>(prim::kPrimCast->name())), input}, func_graph, {orig_node});
-  MS_EXCEPTION_IF_NULL(cast);
   // set kernel build info
   kernel::KernelBuildInfo::KernelBuildInfoBuilder builder;
   builder.SetInputsFormat({input_format});

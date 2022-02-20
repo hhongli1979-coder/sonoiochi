@@ -55,7 +55,6 @@ CNodePtr ProcessOutput(const FuncGraphPtr &graph, const AnfNodePtr &node, const 
 
   auto index = NewValueNode(static_cast<int64_t>(0));
   auto get_item = pass.NewCNode({NewValueNode(prim::kPrimTupleGetItem), cnode_ptr, index}, graph);
-  MS_EXCEPTION_IF_NULL(get_item);
 
   get_item->set_abstract(abstract->Clone());
   return get_item;

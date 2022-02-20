@@ -96,7 +96,6 @@ CNodePtr BatchNorm2BNInfer::CreateBNInfer(const FuncGraphPtr &graph, const CNode
     inputs.push_back(batchnorm->input(i));
   }
   auto new_node = NewCNode(inputs, graph);
-  MS_EXCEPTION_IF_NULL(new_node);
   new_node->set_scope(batchnorm->scope());
   new_node->set_abstract(node->abstract());
   AnfAlgo::CopyNodeAttr(kAttrIsTraining, batchnorm, new_node);
