@@ -20,6 +20,7 @@
 #include <memory>
 #include <vector>
 #include <unordered_set>
+#include <string>
 #include "include/api/types.h"
 #include "include/api/data_type.h"
 #include "include/api/cfg.h"
@@ -35,47 +36,47 @@ class NodeSet;
 class Net;
 
 class NetBase {
-   public:
-   NetBase()=default;
-   virtual std::vector<Expr *> operator()(const std::vector<Expr *> &inputs)=0;
-   virtual int type() = 0;
+ public:
+  NetBase() = default;
+  virtual std::vector<Expr *> operator()(const std::vector<Expr *> &inputs) = 0;
+  virtual int type() = 0;
 };
 
 class Node : public NetBase {
-  public:
+ public:
   Node();
   Expr *Create(std::string name);
   std::vector<Expr *> operator()(const std::vector<Expr *> &inputs) override;
-  int type() override;
-  private:
+  int type() final;
+
+ private:
   friend NodeImpl;
-  friend NetImpl;
-  friend Net;
   std::shared_ptr<NodeImpl> impl_ = nullptr;
 };
 
 class Net : public NetBase {
-   public:
-   Net();
-   Net(std::string name);
-   virtual std::vector<Expr *> construct(const std::vector<Expr *> &inputs);
-   std::vector<Expr *> add(const std::vector<Expr *> &inputs);
-   std::vector<Expr *> operator()(const std::vector<Expr *> &inputs);
-   void Register(Net *net, std::string &&name);
-   void Register(Node *node, std::string &&name);
-   std::shared_ptr<NodeSet> trainable_params();
-   int MakeMs(std::string file_name);
-   Net *TrainNet(Node *optimizer, std::vector<Expr *> inputs);
-   virtual void Add(NetBase *element);
-   int type() override;
-  private:
+ public:
+  Net();
+  explicit Net(std::string name);
+  virtual std::vector<Expr *> construct(const std::vector<Expr *> &inputs);
+  std::vector<Expr *> add(const std::vector<Expr *> &inputs);
+  std::vector<Expr *> operator()(const std::vector<Expr *> &inputs);
+  void Register(Net *net, std::string &&name);
+  void Register(Node *node, std::string &&name);
+  std::shared_ptr<NodeSet> trainable_params();
+  int MakeMs(std::string file_name);
+  Net *TrainNet(Node *optimizer, std::vector<Expr *> inputs);
+  virtual void Add(NetBase *element);
+  int type() final;
+
+ private:
   friend NetImpl;
   std::shared_ptr<NetImpl> impl_;
 };
 
 namespace NN {
-Net  *Sequential();
-Net  *NetWithLoss(Net *net, Node *loss);
+Net *Sequential();
+Net *NetWithLoss(Net *net, Node *loss);
 Node *Adam(std::shared_ptr<NodeSet> learn, const AdamConfig &cfg);
 Node *Add();
 Node *BatchNorm2D(int outp, float momentum = 0.1, float epsilon = 1e-5f);

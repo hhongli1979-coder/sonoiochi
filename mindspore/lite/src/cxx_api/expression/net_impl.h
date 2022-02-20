@@ -16,6 +16,8 @@
 
 #include <algorithm>
 #include <set>
+#include <memory>
+#include <vector>
 #include "include/api/net.h"
 #include "include/api/cfg.h"
 #include "include/api/data_type.h"
@@ -33,10 +35,11 @@ namespace mindspore {
 constexpr int kNodeType = 1;
 constexpr int kNetType = 2;
 class Sequential : public Net {
-  public:
+ public:
   Sequential();
   void Add(NetBase *n) override;
-  private:
+
+ private:
   std::vector<NetBase *> ops_;
   lite::Node *GetNode(NetBase *element);
 };
@@ -45,31 +48,31 @@ class NetWithLoss : public Net {
  public:
   NetWithLoss(Net *net, Node *loss);
   std::vector<Expr *> construct(const std::vector<Expr *> &inputs) override;
+
  private:
   Net *net_;
   Node *loss_fn_;
 };
 
-
-
-class NetImpl  {
+class NetImpl {
  public:
-
   virtual ~NetImpl();
-  NetImpl(Net *p);
-  NetImpl(Graph *g);
+  explicit NetImpl(Net *p);
+  explicit NetImpl(Graph *g);
   NetImpl() = default;
   void set_net(lite::Net *net) {
     if (net_ != nullptr) delete net_;
     net_ = net;
   }
-  void set_pnet(Net *net) { pnet_ = net;}
-  lite::Net *net() {return net_;}
-  std::vector<lite::EXPR *> construct(const std::vector<lite::EXPR *> &inputs) ; 
-  static std::shared_ptr<mindspore::NetImpl> &GetImpl(Net *net) {return net->impl_;}
+  void set_pnet(Net *net) { pnet_ = net; }
+  lite::Net *net() { return net_; }
+  std::vector<lite::EXPR *> construct(const std::vector<lite::EXPR *> &inputs);
+  static std::shared_ptr<mindspore::NetImpl> &GetImpl(Net *net) { return net->impl_; }
   Status Import(schema::MetaGraph *mg);
   void Sequential();
-  private:
+  Status TrainNet(Node *optimizer, const std::vector<Expr *> &inputs);
+
+ private:
   Net *pnet_;
   lite::Net *net_ = nullptr;
 };

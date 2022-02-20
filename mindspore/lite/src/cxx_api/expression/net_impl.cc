@@ -15,6 +15,7 @@
  */
 
 #include "src/cxx_api/expression/net_impl.h"
+#include <vector>
 #include "src/expression/import.h"
 #include "src/expression/ops.h"
 
@@ -50,17 +51,17 @@ void Sequential::Add(NetBase *element) {
   impl->net()->Add(node);
 }
 
-NetWithLoss::NetWithLoss(Net *net, Node *loss):net_(net), loss_fn_(loss) {
+NetWithLoss::NetWithLoss(Net *net, Node *loss) : net_(net), loss_fn_(loss) {
   REG(net_);
   Register(loss_fn_, "_loss_fn");
 }
 
 std::vector<Expr *> NetWithLoss::construct(const std::vector<Expr *> &inputs) {
-    auto input = inputs[0];
-    auto label = inputs[1];
-    auto x = (*net_)({input});
-    x = (*loss_fn_)({x[0], label});
-    return x;
+  auto input = inputs[0];
+  auto label = inputs[1];
+  auto x = (*net_)({input});
+  x = (*loss_fn_)({x[0], label});
+  return x;
 }
 
 NetImpl::~NetImpl() { delete net_; }
@@ -94,25 +95,36 @@ Status NetImpl::Import(schema::MetaGraph *mg) {
   return kSuccess;
 }
 
+Status NetImpl::TrainNet(Node *optimizer, const std::vector<Expr *> &inputs) {
+  auto impl = NodeImpl::GetImpl(optimizer);
+  auto opt = impl->node();
+  auto in = Expr::convert(inputs);
+  auto ret_net = net()->TrainNet(opt, in);
+  if (ret_net == nullptr) {
+    MS_LOG(ERROR) << "failed to train network";
+    return kLiteNullptr;
+  }
+  return kSuccess;
+}
+
 namespace NN {
 Net *Sequential() {
   auto net = new mindspore::Sequential();
-  if ( net == nullptr) {
-  MS_LOG(ERROR) << "Cannot allocate ";
-  return nullptr;
+  if (net == nullptr) {
+    MS_LOG(ERROR) << "Cannot allocate ";
+    return nullptr;
   }
   return net;
 }
 
 Net *NetWithLoss(Net *net, Node *loss) {
   auto loss_net = new mindspore::NetWithLoss(net, loss);
-  if ( net == nullptr) {
-  MS_LOG(ERROR) << "Cannot allocate loss net";
-  return nullptr;
+  if (net == nullptr) {
+    MS_LOG(ERROR) << "Cannot allocate loss net";
+    return nullptr;
   }
   return loss_net;
 }
-
 
 }  // namespace NN
 

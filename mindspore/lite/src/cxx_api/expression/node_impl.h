@@ -55,6 +55,7 @@ class NodeImpl {
     auto out = (*node_)(in);
     return Expr::convert(out);
   }  
+  lite::Node *node() {return node_;}
   void set_node(lite::Node *node) {
     if (node_ != nullptr) {
       delete node_;
@@ -62,7 +63,6 @@ class NodeImpl {
     node_ = node;
   }
   void set_pnode(Node *node) {pnode_ = node;}
-
   Node *Adam(std::shared_ptr<NodeSet> learn, const AdamConfig &cfg);
   Node *Add();
   Node *BatchNorm2D(int outp, float momentum = 0.1, float epsilon = 1e-5f);
@@ -85,7 +85,7 @@ class NodeImpl {
   Node *Softmax(int axis = -1);
   Node *SoftmaxCrossEntropy();
   Node *Sub();
-  lite::Node *node() {return node_;}
+ 
   static std::shared_ptr<NodeImpl> &GetImpl(Node *node) {return node->impl_;};
  private:
   Node *pnode_;

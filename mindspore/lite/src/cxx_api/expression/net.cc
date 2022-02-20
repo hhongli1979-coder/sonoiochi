@@ -103,7 +103,8 @@ void Net::Register(Net *net, std::string &&name) {
 
 void Net::Register(Node *node, std::string &&name) {
   if (node != nullptr) {
-  auto node_lite = node->impl_->node();
+  auto impl = NodeImpl::GetImpl(node);
+  auto node_lite = impl->node();
   impl_->net()->Register(node_lite, std::move(name));
   }
 }
@@ -123,7 +124,8 @@ int Net::MakeMs(std::string file_name) {
 }
 
 Net *Net::TrainNet(Node *optimizer, std::vector<Expr *> inputs) {
-  auto opt = optimizer->impl_->node();
+  auto impl = NodeImpl::GetImpl(optimizer);
+  auto opt = impl->node();
   auto in = Expr::convert(inputs);
   auto ret_net = impl_->net()->TrainNet(opt, in);
   if (ret_net == nullptr) {
