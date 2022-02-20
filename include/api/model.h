@@ -29,6 +29,7 @@
 #include "include/api/cell.h"
 #include "include/api/cfg.h"
 #include "include/api/dual_abi_helper.h"
+#include "include/api/net.h"
 
 namespace mindspore {
 class ModelImpl;
@@ -56,6 +57,10 @@ class MS_API Model {
   Status Build(GraphCell graph, const std::shared_ptr<Context> &model_context = nullptr,
                const std::shared_ptr<TrainCfg> &train_cfg = nullptr);
 
+  Status BuildTrain(Graph graph, Node *loss_fn, Node *optimizer, 
+                    std::vector<Expr *> inputs, 
+                    const std::shared_ptr<Context> &model_context,
+                    const std::shared_ptr<TrainCfg> &train_cfg);
   /// \brief Builds a Transfer Learning model where the backbone weights are fixed and the head weights are trainable
   ///
   /// \param[in] backbone The static, non-learnable part of the graph

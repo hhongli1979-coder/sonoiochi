@@ -22,71 +22,57 @@
 
 namespace mindspore {
 
-Node *Node_Impl::Relu() {
-  auto pnode = new (std::nothrow) Node();
-  if (pnode == nullptr) {
-    MS_LOG(ERROR) << "Cannot allocate node";
-    return nullptr;
-  }
-  pnode->impl_.reset(this);
-  pnode_ = pnode;
+Node *NodeImpl::Relu() {
   auto node = lite::NN::Relu();
   if (node == nullptr) {
     MS_LOG(ERROR) << "Cannot allocate operation";
     return nullptr;
   }
   node_ = node;
-  return pnode;
+  return pnode_;
 }
 
-Node *Node_Impl::ReLU6() {
-  auto pnode = new (std::nothrow) Node();
-  if (pnode == nullptr) {
-    MS_LOG(ERROR) << "Cannot allocate node";
-    return nullptr;
-  }
-  pnode->impl_.reset(this);
-  pnode_ = pnode;
+Node *NodeImpl::ReLU6() {
   auto node = lite::NN::ReLU6();
   if (node == nullptr) {
     MS_LOG(ERROR) << "Cannot allocate operation";
     return nullptr;
   }
   node_ = node;
-  return pnode;
+  return pnode_;
 }
 
-Node *Node_Impl::Sigmoid() {
-  auto pnode = new (std::nothrow) Node();
-  if (pnode == nullptr) {
-    MS_LOG(ERROR) << "Cannot allocate node";
-    return nullptr;
-  }
-  pnode->impl_.reset(this);
-  pnode_ = pnode;
+Node *NodeImpl::Sigmoid() {
   auto node = lite::NN::Sigmoid();
   if (node == nullptr) {
     MS_LOG(ERROR) << "Cannot allocate operation";
     return nullptr;
   }
   node_ = node;
-  return pnode;
+  return pnode_;
 }
 
 
 namespace NN {
 Node *Relu() {
-  Node_Impl impl;
-  return impl.Relu();
+  auto node = new Node();
+  auto impl = NodeImpl::GetImpl(node);
+  return impl->Relu();
 }
 Node *ReLU6() {
-  Node_Impl impl;
-  return impl.ReLU6();
+  auto node = new Node();
+  auto impl = NodeImpl::GetImpl(node);
+  return impl->ReLU6();
 }
 
 Node *Sigmoid() {
-  Node_Impl impl;
-  return impl.Sigmoid();
+  auto node = new Node();
+  if (node == nullptr) {
+  MS_LOG(ERROR) << "Cannot allocate node";
+  return nullptr;
+  }
+  auto impl = NodeImpl::GetImpl(node);
+  return impl->Sigmoid();
 }
 
 
@@ -146,7 +132,7 @@ static ImportReg reg(schema::PrimitiveType_Activation, ReturnNode<ActM>);
 ActGradM::ActGradM(Node &node) {
   CloneOpParam<ActivationParameter>(node.OpParam());
   set_primitive(schema::PrimitiveType_ActivationGrad);
-  set_name(node.name() + kGradName + "/actGrad");
+  set_name(node.name() +"/" + kGradName + "/actGrad");
 }
 
 std::vector<EXPR *> ActGradM::Grad(EXPR *yt) { return {}; }

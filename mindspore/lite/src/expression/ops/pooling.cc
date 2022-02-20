@@ -21,7 +21,7 @@
 #include "src/expression/ops/transpose.h"
 
 namespace mindspore {
-Node *Node_Impl::MaxPool2D(const PoolingConfig &cfg) {
+Node *NodeImpl::MaxPool2D(const PoolingConfig &cfg) {
   auto pnode = new (std::nothrow) Node();
   if (pnode == nullptr) {
     MS_LOG(ERROR) << "Cannot allocate node";
@@ -38,7 +38,7 @@ Node *Node_Impl::MaxPool2D(const PoolingConfig &cfg) {
   return pnode;
 }
 
-Node *Node_Impl::AvgPool2D(const PoolingConfig &cfg) {
+Node *NodeImpl::AvgPool2D(const PoolingConfig &cfg) {
   auto pnode = new (std::nothrow) Node();
   if (pnode == nullptr) {
     MS_LOG(ERROR) << "Cannot allocate node";

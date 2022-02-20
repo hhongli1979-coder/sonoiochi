@@ -16,100 +16,118 @@
 
 #include "include/api/net.h"
 #include "include/api/status.h"
-#include "src/cxx_api/expression/net_impl.h"
 #include "src/cxx_api/expression/node_impl.h"
+#include "src/cxx_api/expression/net_impl.h"
 #include "src/expression/ops.h"
 
 namespace mindspore {
 
+
+int Node::type() {
+  return kNodeType;
+}
+
 std::vector<Expr *> Node::operator()(const std::vector<Expr *> &inputs) {
   auto in = Expr::convert(inputs);
-  auto out = impl_->node_->construct(in);
+  auto out = impl_->node()->construct(in);
   return Expr::convert(out);
 }
 
 Expr *Node::Create(std::string name) {
-  auto expr = impl_->node_->create(name);
+  auto expr = impl_->node()->create(name);
   return reinterpret_cast<Expr *>(expr);
 }
 
+Node::Node() {
+  auto impl = std::make_shared<NodeImpl>();
+  impl_ = impl;
+  impl_->set_pnode(this);
+}
+
+
 Net::Net(std::string name) {
-  auto net = new (std::nothrow) Net_Impl(this);
-  if (net == nullptr) {
+  auto impl = std::make_shared<NetImpl>();
+  if (impl == nullptr) {
     MS_LOG(ERROR) << "Cannot allocate network implementation";
     return;
-    auto netl = new lite::Net(name);
-    if (net == nullptr) {
-      MS_LOG(ERROR) << "Cannot allocate network lite";
-      return;
-    }
-    net->net_ = netl;
   }
-}
+  impl_ = impl;
+  impl_->set_pnet(this);
+  auto netl = new lite::Net(name);
+  if (netl == nullptr) {
+    MS_LOG(ERROR) << "Cannot allocate network lite";
+    return;
+  }
+  netl->set_impl(impl);
+  impl_->set_net(netl);
+  }
 
 Net::Net() : Net("") {}
 
+void Net::Add(NetBase *element) {
+  MS_LOG(WARNING) << "Only sequential can add element";
+}
+
+int Net::type() {
+  return kNetType;
+}
+
 std::vector<Expr *> Net::construct(const std::vector<Expr *> &inputs) {
   auto in = Expr::convert(inputs);
-  auto out = impl_->net_->construct(in);
+  auto out = impl_->net()->construct(in);
   return Expr::convert(out);
 }
 
 std::vector<Expr *> Net::add(const std::vector<Expr *> &inputs) {
   auto in = Expr::convert(inputs);
-  auto out = impl_->net_->add(in);
+  auto out = impl_->net()->add(in);
   return Expr::convert(out);
 }
 
 std::vector<Expr *> Net::operator()(const std::vector<Expr *> &inputs) {
   auto in = Expr::convert(inputs);
   auto x = construct(inputs);
-  impl_->net_->input_ = in;
+  impl_->net()->input_ = in;
   auto out = Expr::convert(x);
-  impl_->net_->output_ = out;
-  impl_->net_->real_output_ = out;
+  impl_->net()->output_ = out;
+  impl_->net()->real_output_ = out;
   return x;
 }
 
 void Net::Register(Net *net, std::string &&name) {
-  auto net_lite = net->impl_->net_;
-  impl_->net_->Register(net_lite, std::move(name));
+  if (net != nullptr) {
+  auto net_lite = net->impl_->net();
+  impl_->net()->Register(net_lite, std::move(name));
+  }
 }
 
 void Net::Register(Node *node, std::string &&name) {
-  auto node_lite = node->impl_->node();
-  impl_->net_->Register(node_lite, std::move(name));
+  if (node != nullptr) {
+  auto impl = NodeImpl::GetImpl(node);
+  auto node_lite = impl->node();
+  impl_->net()->Register(node_lite, std::move(name));
+  }
 }
 
 std::shared_ptr<NodeSet> Net::trainable_params() {
   auto node_set = std::make_shared<NodeSet>();
-  node_set->set_ = impl_->net_->trainable_params();
+  node_set->set_ = impl_->net()->trainable_params();
   return node_set;
 }
 
-void Net::Add(Node *node) {
-  auto node_lite = node->impl_->node();
-  impl_->net_->Add(node_lite);
-}
-
-void Net::Add(Net *net) {
-  auto net_lite = net->impl_->net_;
-  impl_->net_->Add(net_lite);
-}
-
 int Net::MakeMs(std::string file_name) {
-  auto graph = impl_->net_->MakeMs(file_name);
+  auto graph = impl_->net()->MakeMs(file_name);
   if (graph == nullptr) {
     MS_LOG(ERROR) << "cannot create ms file" << file_name;
   }
   return kSuccess;
 }
 
-Net *Net::TrainNet(Node *optimizer, Node *loss_fn, std::vector<Expr *> inputs) {
-  auto opt = optimizer->impl_->node();
-  auto loss = loss_fn->impl_->node();
+Net *Net::TrainNet(Node *optimizer, std::vector<Expr *> inputs) {
+  auto impl = NodeImpl::GetImpl(optimizer);
+  auto opt = impl->node();
   auto in = Expr::convert(inputs);
-  auto ret_net = impl_->net_->TrainNet(opt, loss, in);
+  auto ret_net = impl_->net()->TrainNet(opt, in);
   if (ret_net == nullptr) {
     MS_LOG(ERROR) << "failed to train network";
     return nullptr;
@@ -117,11 +135,5 @@ Net *Net::TrainNet(Node *optimizer, Node *loss_fn, std::vector<Expr *> inputs) {
   return this;
 }
 
-namespace NN {
-Net *Sequential() {
-  auto net = new Net();
-  auto impl = new Net_Impl(net);
-  return impl->Sequential();
-}
-}  // namespace NN
+
 }  // namespace mindspore

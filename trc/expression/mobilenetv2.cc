@@ -18,7 +18,7 @@ static int MakeDivisible(float v, int divisor, int min_value = 0) {
   return new_v;
 }
 
-GlobalAvgPooling::GlobalAvgPooling() {
+GlobalAvgPooling::GlobalAvgPooling(): Net() {
   mean_ = NN::ReduceMean(false, {1, 2});
   REG(mean_);
 }
@@ -28,7 +28,7 @@ std::vector<EXPR *> GlobalAvgPooling::construct(const std::vector<EXPR *> &input
   return x;
 }
 
-ConvBNReLU::ConvBNReLU(int in_planes, int out_planes, int kernel_size, int stride, int groups) {
+ConvBNReLU::ConvBNReLU(int in_planes, int out_planes, int kernel_size, int stride, int groups) : Net() {
   mindspore::ConvConfig cfg;
   Node *conv;
   features_ = NN::Sequential();
@@ -62,7 +62,7 @@ std::vector<EXPR *> ConvBNReLU::construct(const std::vector<EXPR *> &input) {
   return x;
 }
 
-InvertedResidual::InvertedResidual(int inp, int oup, int stride, int expand_ratio) {
+InvertedResidual::InvertedResidual(int inp, int oup, int stride, int expand_ratio) : Net() {
   int hidden_dim = inp * expand_ratio;
   use_res_connect_ = (stride == 1) && (inp == oup);
   residual_ = NN::Sequential();
@@ -89,7 +89,7 @@ std::vector<EXPR *> InvertedResidual::construct(const std::vector<EXPR *> &input
   return x;
 }
 
-MobileNetV2Backbone::MobileNetV2Backbone(float width_mult, int round_nearest, int input_channel, int last_channel) {
+MobileNetV2Backbone::MobileNetV2Backbone(float width_mult, int round_nearest, int input_channel, int last_channel): Net() {
   const std::vector<std::vector<int>> cfg = {{1, 16, 1, 1}, {6, 24, 2, 2},  {6, 32, 3, 2}, {6, 64, 4, 2},
                                              {6, 96, 3, 1}, {6, 160, 3, 2}, {6, 320, 1, 1}};
   input_channel = MakeDivisible(input_channel * width_mult, round_nearest);
@@ -121,7 +121,7 @@ std::vector<EXPR *> MobileNetV2Backbone::construct(const std::vector<EXPR *> &in
   return x;
 }
 
-MobileNetV2Head::MobileNetV2Head(int input_channel, int num_classes, bool has_dropout, std::string activation) {
+MobileNetV2Head::MobileNetV2Head(int input_channel, int num_classes, bool has_dropout, std::string activation): Net() {
   auto head = NN::Sequential();
   auto global_avg_pooling = new GlobalAvgPooling();
   head->Add(global_avg_pooling);

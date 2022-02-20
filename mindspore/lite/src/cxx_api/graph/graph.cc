@@ -25,6 +25,8 @@ Graph::Graph(const std::shared_ptr<GraphData> &graph_data) : graph_data_(graph_d
 
 Graph::Graph(std::shared_ptr<GraphData> &&graph_data) : graph_data_(graph_data) {}
 
+Graph::Graph(Graph::Type type) : graph_type_(type) {}
+
 Graph::~Graph() {}
 
 Graph::Graph(std::nullptr_t) : graph_data_(nullptr) {}

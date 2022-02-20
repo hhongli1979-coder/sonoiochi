@@ -22,10 +22,10 @@
 #include <iostream>
 #include <memory>
 #include <stdlib.h>
+#include "src/expression/export.h"
 #include "inner/model_generated.h"
 #include "src/expression/param.h"
 #include "src/expression/expr.h"
-#include "src/expression/export.h"
 #include "src/tensor.h"
 #include "nnacl/op_base.h"
 
@@ -131,6 +131,7 @@ class Node {
   std::set<Node *> learnable_;  // set of nodes with learnable parameters
   std::string name_;
   schema::PrimitiveType primitive_;
+  // std::shared_ptr<NodeImpl> impl_;
 };
 }  // namespace lite
 }  // namespace mindspore

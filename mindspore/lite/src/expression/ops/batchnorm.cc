@@ -25,27 +25,25 @@
 
 namespace mindspore {
 
-Node *Node_Impl::BatchNorm2D(int outp, float momentum, float epsilon) {
-  auto pnode = new (std::nothrow) Node();
-  if (pnode == nullptr) {
-    MS_LOG(ERROR) << "Cannot allocate node";
-    return nullptr;
-  }
-  pnode->impl_.reset(this);
-  pnode_ = pnode;
+Node *NodeImpl::BatchNorm2D(int outp, float momentum, float epsilon) {
   auto node = lite::NN::BatchNorm2D(outp,momentum,epsilon);
   if (node == nullptr) {
     MS_LOG(ERROR) << "Cannot allocate operation";
     return nullptr;
   }
   node_ = node;
-  return pnode;
+  return pnode_;
 }
 
 namespace NN {
 Node *BatchNorm2D(int outp, float momentum, float epsilon) {
-  Node_Impl impl;
-  return impl.BatchNorm2D(outp, momentum, epsilon);
+  auto node = new Node();
+  if (node == nullptr) {
+  MS_LOG(ERROR) << "Cannot allocate node";
+  return nullptr;
+  }
+  auto impl = NodeImpl::GetImpl(node);
+  return impl->BatchNorm2D(outp, momentum, epsilon);
 }
 }  
 namespace lite {

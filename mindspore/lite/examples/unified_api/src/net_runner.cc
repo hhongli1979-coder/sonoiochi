@@ -120,11 +120,11 @@ NetRunner::~NetRunner() {
 
 class NetWithLoss: public Graph {
   public:
-  NetWithLoss(Graph net, Graph loss): net_(net),loss_(loss) {
+  NetWithLoss(Graph *net, Node *loss): net_(net),loss_(loss) {
   }
-  std::vector<EXPR *> construct(const std::vector<EXPR *> &inputs) override {
-    EXPR *input = inputs[0];
-    EXPR *label = inputs[1];
+  std::vector<Expr *> construct(const std::vector<Expr *> &inputs) override {
+    Expr *input = inputs[0];
+    Expr *label = inputs[1];
     auto x = net_({input});
     x = loss_({x[0], label});
     return x;
@@ -142,7 +142,12 @@ void NetRunner::InitAndFigureInputs() {
   cpu_context->SetEnableFP16(enable_fp16_);
   context->MutableDeviceInfo().push_back(cpu_context);
 
-  graph_ = new mindspore::Graph();
+  auto inputM = NN::Input({8, 224, 224, 3});
+  auto labelM = NN::Input({80});
+  auto label = labelM->create("label");
+  auto input = inputM->create("input");
+
+  graph_ = new mindspore::Graph(Mindspore::GraphType::kExpressionGraph);
   MS_ASSERT(graph_ != nullptr);
 
   auto status = mindspore::Serialization::Load(ms_file_, mindspore::kMindIR, graph_);
@@ -150,7 +155,10 @@ void NetRunner::InitAndFigureInputs() {
     std::cout << "Error " << status << " during serialization of graph " << ms_file_;
     MS_ASSERT(status != mindspore::kSuccess);
   }
-
+  
+  // Net *mnv2=Mobilentv2();
+  // graph->SetNet(mnv2);
+  
   auto cfg = std::make_shared<mindspore::TrainCfg>();
   if (enable_fp16_) {
     cfg.get()->optimization_level_ = mindspore::kO2;
@@ -158,11 +166,12 @@ void NetRunner::InitAndFigureInputs() {
 
   model_ = new mindspore::Model();
   MS_ASSERT(model_ != nullptr);
-  
-  auto netWithLoss = new NetWithLoss(graph_,NN::SoftmaxCrossEntopy());
-  auto optimizer = NN:Adam(graph_->params(),1e-3);
+
+  // auto netWithLoss = mindspore::NN::NetWithLoss(graph_,mindspore::NN::SoftmaxCrossEntopy());
+  auto loss_fn = NN::SoftmaxCrossEntropy();
+  auto optimizer = mindspore::NN:Adam(graph_->params(),1e-3);
   // status = model_->Build(mindspore::GraphCell(*graph_), context, cfg);
-  status = model_->BuildTrain(graph_, mindspore::GraphCell(*netWithLoss), optimizer,context, cfg);
+  status = model_->BuildTrain(graph_, loss_fn, optimizer, {input,label}, context, cfg);
   if (status != mindspore::kSuccess) {
     std::cout << "Error " << status << " during build of model " << ms_file_;
     MS_ASSERT(status != mindspore::kSuccess);
