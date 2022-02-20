@@ -26,24 +26,10 @@
 
 namespace mindspore {
 
-Node *NodeImpl::Adam(std::shared_ptr<NodeSet> learn, const AdamConfig &cfg) {
-  auto node = lite::NN::Adam(std::move(learn->set_), cfg);
-  if (node == nullptr) {
-    MS_LOG(ERROR) << "Cannot allocate operation";
-    return nullptr;
-  }
-  node_ = node;
-  return pnode_;
-}
 namespace NN {
 Node *Adam(std::shared_ptr<NodeSet> learn, const AdamConfig &cfg) {
-  auto node = new Node();
-  if (node == nullptr) {
-  MS_LOG(ERROR) << "Cannot allocate node";
-  return nullptr;
-  }
-  auto impl = NodeImpl::GetImpl(node);
-  return impl->Adam(learn, cfg);
+  auto lite_node = lite::NN::Adam(std::move(learn->set_), cfg);
+  return NodeImpl::Connect(lite_node);
 }
 }
 

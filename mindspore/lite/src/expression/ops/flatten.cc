@@ -23,28 +23,10 @@
 #include "src/cxx_api/expression/node_impl.h"
 #include "nnacl/op_base.h"
 namespace mindspore {
-
-Node *NodeImpl::Flatten() {
-  auto pnode = new (std::nothrow) Node();
-  if (pnode == nullptr) {
-    MS_LOG(ERROR) << "Cannot allocate node";
-    return nullptr;
-  }
-  pnode->impl_.reset(this);
-  pnode_ = pnode;
-  auto node = lite::NN::Flatten();
-  if (node == nullptr) {
-    MS_LOG(ERROR) << "Cannot allocate operation";
-    return nullptr;
-  }
-  node_ = node;
-  return pnode;
-}
-
 namespace NN {
 Node *Flatten() {
-  NodeImpl impl;
-  return impl.Flatten();
+  auto lite_node = lite::NN::Flatten();
+  return NodeImpl::Connect(lite_node);
 }
 }  // namespace NN
 

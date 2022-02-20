@@ -27,30 +27,12 @@
 #include "src/expression/ops.h"
 
 namespace mindspore {
-Node *NodeImpl::Softmax(int axis) {
-  auto pnode = new (std::nothrow) Node();
-  if (pnode == nullptr) {
-    MS_LOG(ERROR) << "Cannot allocate node";
-    return nullptr;
-  }
-  pnode->impl_.reset(this);
-  pnode_ = pnode;
-  auto node = lite::NN::Softmax(axis);
-  if (node == nullptr) {
-    MS_LOG(ERROR) << "Cannot allocate operation";
-    return nullptr;
-  }
-  node_ = node;
-  return pnode;
-}
-
 namespace NN {
   Node *Softmax(int axis) {
-  NodeImpl impl;
-  return impl.Softmax(axis);
+  auto lite_node = lite::NN::Softmax(axis);
+  return NodeImpl::Connect(lite_node);
   }
 }
-
 
 namespace lite {
 

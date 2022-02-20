@@ -25,27 +25,12 @@
 
 namespace mindspore {
 
-Node *NodeImpl::DropOut(float ratio) {
-  auto node = lite::NN::DropOut(ratio);
-  if (node == nullptr) {
-    MS_LOG(ERROR) << "Cannot allocate operation";
-    return nullptr;
-  }
-  node_ = node;
-  return pnode_;
-}
-
 namespace NN {
 Node *DropOut(float ratio) {
-  auto node = new Node();
-  if (node == nullptr) {
-  MS_LOG(ERROR) << "Cannot allocate node";
-  return nullptr;
-  }
-  auto impl = NodeImpl::GetImpl(node);
-  return impl->DropOut(ratio);
+  auto lite_node = lite::NN::DropOut(ratio);
+  return NodeImpl::Connect(lite_node);
 }
-}
+}  // namespace NN
 namespace lite {
 
 DropOutM::DropOutM(float ratio) {
@@ -98,11 +83,11 @@ int DropOutGradM::UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) {
 static ImportReg reg(schema::PrimitiveType_Dropout, ReturnNode<DropOutM>);
 
 namespace NN {
-  Node *DropOut(float ratio) {
+Node *DropOut(float ratio) {
   auto node = new DropOutM(ratio);
   return node;
 }
-}
+}  // namespace NN
 
 }  // namespace lite
 }  // namespace mindspore

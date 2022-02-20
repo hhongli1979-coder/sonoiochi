@@ -25,33 +25,19 @@
 
 namespace mindspore {
 
-Node *NodeImpl::BatchNorm2D(int outp, float momentum, float epsilon) {
-  auto node = lite::NN::BatchNorm2D(outp,momentum,epsilon);
-  if (node == nullptr) {
-    MS_LOG(ERROR) << "Cannot allocate operation";
-    return nullptr;
-  }
-  node_ = node;
-  return pnode_;
-}
-
 namespace NN {
 Node *BatchNorm2D(int outp, float momentum, float epsilon) {
-  auto node = new Node();
-  if (node == nullptr) {
-  MS_LOG(ERROR) << "Cannot allocate node";
-  return nullptr;
-  }
-  auto impl = NodeImpl::GetImpl(node);
-  return impl->BatchNorm2D(outp, momentum, epsilon);
+  auto lite_node = lite::NN::BatchNorm2D(outp, momentum, epsilon);
+  return NodeImpl::Connect(lite_node);
 }
-}  
+}  // namespace NN
+
 namespace lite {
 
 BatchNorm2dM::BatchNorm2dM(int outp, float momentum, float epsilon) {
   constexpr int bn_inputs = 5;
   constexpr int bn_outputs = 5;
-  
+
   auto op_param = calloc(1, sizeof(BatchNormParameter));
   if (op_param == nullptr) {
     MS_LOG(ERROR) << " cannot allocate BatchNormParameter";
@@ -66,14 +52,14 @@ BatchNorm2dM::BatchNorm2dM(int outp, float momentum, float epsilon) {
   SetOpParam(op_param);
   set_primitive(schema::PrimitiveType_FusedBatchNorm);
   std::vector<int> dims = {outp};
-  auto scale = Node::CreateWeights(dims, kNumberTypeFloat32, KHWC,Param::Mode::ONES,"scale");
-  expr()->set_params(1,scale);
-  auto offset = Node::CreateWeights(dims, kNumberTypeFloat32, KHWC, Param::Mode::ZEROS,"offset");
-  expr()->set_params(2,offset);
-  auto mean = Node::CreateWeights(dims, kNumberTypeFloat32, KHWC, Param::Mode::ZEROS,"mean");
-  expr()->set_params(3,mean);
-  auto var = Node::CreateWeights(dims, kNumberTypeFloat32, KHWC, Param::Mode::ONES,"var");
-  expr()->set_params(4,var);
+  auto scale = Node::CreateWeights(dims, kNumberTypeFloat32, KHWC, Param::Mode::ONES, "scale");
+  expr()->set_params(1, scale);
+  auto offset = Node::CreateWeights(dims, kNumberTypeFloat32, KHWC, Param::Mode::ZEROS, "offset");
+  expr()->set_params(2, offset);
+  auto mean = Node::CreateWeights(dims, kNumberTypeFloat32, KHWC, Param::Mode::ZEROS, "mean");
+  expr()->set_params(3, mean);
+  auto var = Node::CreateWeights(dims, kNumberTypeFloat32, KHWC, Param::Mode::ONES, "var");
+  expr()->set_params(4, var);
   SetOutputs(bn_outputs);
   SetLearn();
 }
@@ -102,8 +88,8 @@ BatchNorm2dGradM::BatchNorm2dGradM(BatchNorm2dM &bn_node) : Node() {
 std::vector<EXPR *> BatchNorm2dM::Grad(EXPR *yt) {
   auto bn_grad_node = new (std::nothrow) BatchNorm2dGradM(*this);
   if (bn_grad_node == nullptr) {
-  MS_LOG(ERROR) << "Cannot allocate batchnorm grad";
-  return {};
+    MS_LOG(ERROR) << "Cannot allocate batchnorm grad";
+    return {};
   }
   PushOp(bn_grad_node);
   auto bn_grad = (*bn_grad_node)({yt, input(0), output(1), output(3), output(4), output(2)});
@@ -114,8 +100,8 @@ int BatchNorm2dM::UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) {
   auto bn_param = reinterpret_cast<const BatchNormParameter *>(OpParam());
   auto prim = new (std::nothrow) schema::FusedBatchNormT;
   if (prim == nullptr) {
-  MS_LOG(ERROR) << "Cannot allocate primitive";
-  return RET_ERROR;
+    MS_LOG(ERROR) << "Cannot allocate primitive";
+    return RET_ERROR;
   }
   prim->epsilon = bn_param->epsilon_;
   prim->momentum = bn_param->momentum_;
@@ -133,8 +119,8 @@ int BatchNorm2dGradM::UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) {
   auto param = reinterpret_cast<const BNGradParameter *>(OpParam());
   auto prim = new (std::nothrow) schema::BatchNormGradT;
   if (prim == nullptr) {
-  MS_LOG(ERROR) << "Cannot allocate primitive";
-  return RET_ERROR;
+    MS_LOG(ERROR) << "Cannot allocate primitive";
+    return RET_ERROR;
   }
   prim->epsilon = param->epsilon_;
   cnode->primitive->value.value = prim;
@@ -144,10 +130,10 @@ int BatchNorm2dGradM::UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) {
 static ImportReg reg(schema::PrimitiveType_FusedBatchNorm, ReturnNode<BatchNorm2dM>);
 namespace NN {
 Node *BatchNorm2D(int outp, float momentum, float epsilon) {
-  auto node = new  (std::nothrow) BatchNorm2dM(outp, momentum, epsilon);
+  auto node = new (std::nothrow) BatchNorm2dM(outp, momentum, epsilon);
   if (node == nullptr) {
-  MS_LOG(ERROR) << "Cannot allocate node";
-  return nullptr;
+    MS_LOG(ERROR) << "Cannot allocate node";
+    return nullptr;
   }
   return node;
 }

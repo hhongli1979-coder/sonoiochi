@@ -66,7 +66,7 @@ class MobileNetV2Head : public Net {
 
 class MobileNetV2Combine : public Net {
  public:
-  MobileNetV2Combine(Net *backbone, Net *head) : Net("mobilenetv3"),backbone_(backbone), head_(head) {
+  MobileNetV2Combine(Net *backbone, Net *head) : Net("mobilenetv2"),backbone_(backbone), head_(head) {
     REG(head_);
     REG(backbone_);
   }

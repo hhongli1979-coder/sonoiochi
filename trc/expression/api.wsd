@@ -29,18 +29,20 @@ class Expr {
 }
 
 class NodeImpl {
- Node *pnode_;
 }
 
 class NetImpl {
-Net *pnet_;
 }
 
 Graph *-- Net
 Net <|--NetBase
 Node <|-- NetBase
 Net *-- NetImpl
+Net --* NetImpl
 Node *-- NodeImpl
+Node --* NodeImpl
 NetImpl *-- lite::Net
 NodeImpl *-- lite::Node
+lite::Net *-- NetImpl
+lite::Node *-- NodeImpl
 @enduml

@@ -45,6 +45,7 @@ class NetBase {
 class Node : public NetBase {
  public:
   Node();
+  virtual ~Node();
   Expr *Create(std::string name);
   std::vector<Expr *> operator()(const std::vector<Expr *> &inputs) override;
   int type() final;
@@ -57,6 +58,7 @@ class Node : public NetBase {
 class Net : public NetBase {
  public:
   Net();
+  virtual ~Net();
   explicit Net(std::string name);
   virtual std::vector<Expr *> construct(const std::vector<Expr *> &inputs);
   std::vector<Expr *> add(const std::vector<Expr *> &inputs);

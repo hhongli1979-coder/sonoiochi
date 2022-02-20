@@ -61,15 +61,20 @@ class NetImpl {
   explicit NetImpl(Graph *g);
   NetImpl() = default;
   void set_net(lite::Net *net) {
-    if (net_ != nullptr) delete net_;
+    if (net_ != nullptr) {
+      net_->set_impl(nullptr);
+      delete net_;
+    }
     net_ = net;
   }
+  void erase_net() {net_ = nullptr;}
   void set_pnet(Net *net) { pnet_ = net; }
+  Net *pnet() {return pnet_;}
   lite::Net *net() { return net_; }
   std::vector<lite::EXPR *> construct(const std::vector<lite::EXPR *> &inputs);
   static std::shared_ptr<mindspore::NetImpl> &GetImpl(Net *net) { return net->impl_; }
+  static Net *Connect(Net *net, lite::Net *lnet);
   Status Import(schema::MetaGraph *mg);
-  void Sequential();
   Status TrainNet(Node *optimizer, const std::vector<Expr *> &inputs);
 
  private:

@@ -34,8 +34,8 @@ class ExportSession;
 class Net : public Node {
  public:
   Net() = default;
-  Net(std::string name) : Node(name) {}
   virtual ~Net();
+  Net(std::string name) : Node(name) {}
   std::vector<EXPR *> construct(const std::vector<EXPR *> &inputs) override;
   std::vector<EXPR *> operator()(const std::vector<EXPR *> &inputs) override;
   std::vector<EXPR *> operator()(const std::initializer_list<EXPR *> &&inputs) override;

@@ -22,10 +22,7 @@
 
 namespace mindspore {
 
-
-int Node::type() {
-  return kNodeType;
-}
+int Node::type() { return kNodeType; }
 
 std::vector<Expr *> Node::operator()(const std::vector<Expr *> &inputs) {
   auto in = Expr::convert(inputs);
@@ -44,6 +41,14 @@ Node::Node() {
   impl_->set_pnode(this);
 }
 
+Node::~Node() {
+  impl_->set_pnode(nullptr);
+  auto node = impl_->node();
+  if (node != nullptr) {
+    impl_->set_node(nullptr);
+    delete node;
+  }
+}
 
 Net::Net(std::string name) {
   auto impl = std::make_shared<NetImpl>();
@@ -60,17 +65,13 @@ Net::Net(std::string name) {
   }
   netl->set_impl(impl);
   impl_->set_net(netl);
-  }
+}
 
 Net::Net() : Net("") {}
 
-void Net::Add(NetBase *element) {
-  MS_LOG(WARNING) << "Only sequential can add element";
-}
+void Net::Add(NetBase *element) { MS_LOG(WARNING) << "Only sequential can add element"; }
 
-int Net::type() {
-  return kNetType;
-}
+int Net::type() { return kNetType; }
 
 std::vector<Expr *> Net::construct(const std::vector<Expr *> &inputs) {
   auto in = Expr::convert(inputs);
@@ -96,16 +97,16 @@ std::vector<Expr *> Net::operator()(const std::vector<Expr *> &inputs) {
 
 void Net::Register(Net *net, std::string &&name) {
   if (net != nullptr) {
-  auto net_lite = net->impl_->net();
-  impl_->net()->Register(net_lite, std::move(name));
+    auto net_lite = net->impl_->net();
+    impl_->net()->Register(net_lite, std::move(name));
   }
 }
 
 void Net::Register(Node *node, std::string &&name) {
   if (node != nullptr) {
-  auto impl = NodeImpl::GetImpl(node);
-  auto node_lite = impl->node();
-  impl_->net()->Register(node_lite, std::move(name));
+    auto impl = NodeImpl::GetImpl(node);
+    auto node_lite = impl->node();
+    impl_->net()->Register(node_lite, std::move(name));
   }
 }
 
@@ -135,5 +136,10 @@ Net *Net::TrainNet(Node *optimizer, std::vector<Expr *> inputs) {
   return this;
 }
 
-
+Net::~Net() {
+  if (impl_ != nullptr) {
+  impl_->set_pnet(nullptr);
+  impl_->set_net(nullptr);
+  }
+}
 }  // namespace mindspore

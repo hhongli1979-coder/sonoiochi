@@ -36,29 +36,28 @@ void Net::update_name(std::string name) {
 }
 
 std::vector<EXPR *> Net::operator()(const std::initializer_list<EXPR *> &&inputs) {
-    std::vector<EXPR *> vec = inputs;
-    std::vector<EXPR *> x;
-    if (impl_ == nullptr) {
-       x = construct(inputs);
-    } else {
-       x = impl_->construct(inputs);
-    }
-    return x;
+  std::vector<EXPR *> vec = inputs;
+  std::vector<EXPR *> x;
+  if (impl_ == nullptr) {
+    x = construct(inputs);
+  } else {
+    x = impl_->construct(inputs);
   }
-
-std::vector<EXPR *> Net::operator()(const std::vector<EXPR *> &inputs) {
-    std::vector<EXPR *> x;
-    if (impl_ == nullptr) {
-       x = construct(inputs);
-    } else {
-      x = impl_->construct(inputs);
-    }
-    input_ = inputs;
-    output_ = x;
-    real_output_ = x;
-    return x;
+  return x;
 }
 
+std::vector<EXPR *> Net::operator()(const std::vector<EXPR *> &inputs) {
+  std::vector<EXPR *> x;
+  if (impl_ == nullptr) {
+    x = construct(inputs);
+  } else {
+    x = impl_->construct(inputs);
+  }
+  input_ = inputs;
+  output_ = x;
+  real_output_ = x;
+  return x;
+}
 
 std::vector<EXPR *> Net::construct(const std::vector<EXPR *> &inputs) {
   if (!output_.empty()) {
@@ -215,8 +214,8 @@ std::vector<EXPR *> Net::add(const std::vector<EXPR *> &input) {
 Net *Net::TrainNet(Node *optimizer, Node *loss_fn, const std::vector<EXPR *> &inputs) {
   auto net = new NetWithLoss(this, loss_fn);
   if (net == nullptr) {
-  MS_LOG(ERROR) << "Cannot allocate loss network";
-  return nullptr;
+    MS_LOG(ERROR) << "Cannot allocate loss network";
+    return nullptr;
   }
   return net->TrainNet(optimizer, inputs);
 }
@@ -233,30 +232,19 @@ Net *Net::TrainNet(Node *optimizer, const std::vector<EXPR *> &inputs) {
   return this;
 }
 
-
-
-
-
-
-
 int Net::Save(const schema::MetaGraphT &graph, std::string file_name) {
   return MetaGraphSerializer::Save(graph, file_name);
 }
 
 Net::~Net() {
-#if 0
-  for (auto e : input_) {
-    if (e->node()->primitive() == schema::PrimitiveType_NONE) {
-      delete e->node();
+  if (impl_ != nullptr) {
+    impl_->erase_net();
+    auto pnet = impl_->pnet();
+    if (pnet != nullptr) {
+      impl_->set_pnet(nullptr);
+      delete pnet;
     }
   }
-#endif
-  for (auto &itr : ops_) {
-    delete itr;
-  };
-  ops_.clear();
-  // EXPR::Delete(output_);
-  output_.clear();
 }
 
 }  // namespace lite

@@ -21,41 +21,20 @@
 #include "src/expression/ops/transpose.h"
 
 namespace mindspore {
-Node *NodeImpl::MaxPool2D(const PoolingConfig &cfg) {
-  auto pnode = new (std::nothrow) Node();
-  if (pnode == nullptr) {
-    MS_LOG(ERROR) << "Cannot allocate node";
-    return nullptr;
-  }
-  pnode->impl_.reset(this);
-  pnode_ = pnode;
-  auto node = lite::NN::MaxPool2D(cfg);
-  if (node == nullptr) {
-    MS_LOG(ERROR) << "Cannot allocate operation";
-    return nullptr;
-  }
-  node_ = node;
-  return pnode;
+
+namespace NN {
+Node *MaxPool2D(const PoolingConfig &cfg) {
+  auto lite_node = lite::NN::MaxPool2D(cfg);
+  return NodeImpl::Connect(lite_node);
 }
 
-Node *NodeImpl::AvgPool2D(const PoolingConfig &cfg) {
-  auto pnode = new (std::nothrow) Node();
-  if (pnode == nullptr) {
-    MS_LOG(ERROR) << "Cannot allocate node";
-    return nullptr;
-  }
-  pnode->impl_.reset(this);
-  pnode_ = pnode;
-  auto node = lite::NN::AvgPool2D(cfg);
-  if (node == nullptr) {
-    MS_LOG(ERROR) << "Cannot allocate operation";
-    return nullptr;
-  }
-  node_ = node;
-  return pnode;
+Node *AvgPool2D(const PoolingConfig &cfg) {
+  auto lite_node = lite::NN::AvgPool2D(cfg);
+  return NodeImpl::Connect(lite_node);
 }
+}  // namespace NN
 
-}
+}  // namespace mindspore
 namespace mindspore {
 namespace lite {
 
@@ -192,14 +171,12 @@ std::vector<EXPR *> AvgPoolM::Grad(EXPR *yt) {
 
 static ImportReg avgPoolReg(schema::PrimitiveType_AvgPoolFusion, ReturnNode<AvgPoolM>);
 
-
-
 // Max Pool Grad Definition
 MaxPoolGradM::MaxPoolGradM(MaxPoolM &node) {
   Node();
   CloneOpParam<PoolingParameter>(node.OpParam());
   set_primitive(schema::PrimitiveType_MaxPoolGrad);
-  set_name(kGradName + "/" + node.name()  + "/MaxPoolGrad");
+  set_name(kGradName + "/" + node.name() + "/MaxPoolGrad");
 }
 
 int MaxPoolGradM::UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) {
@@ -211,7 +188,7 @@ AvgPoolGradM::AvgPoolGradM(AvgPoolM &node) {
   Node();
   CloneOpParam<PoolingParameter>(node.OpParam());
   set_primitive(schema::PrimitiveType_AvgPoolGrad);
-  set_name(kGradName + "/" + node.name()  + "/AvgPoolGrad");
+  set_name(kGradName + "/" + node.name() + "/AvgPoolGrad");
 }
 
 int AvgPoolGradM::UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) {
@@ -223,8 +200,8 @@ namespace NN {
 Node *MaxPool2D(const PoolingConfig &cfg) {
   auto c = new (std::nothrow) MaxPoolM(cfg);
   if (c == nullptr) {
-  MS_LOG(ERROR) << "Cannot allocate max pool object";
-  return nullptr;
+    MS_LOG(ERROR) << "Cannot allocate max pool object";
+    return nullptr;
   }
   return c;
 }
@@ -232,8 +209,8 @@ Node *MaxPool2D(const PoolingConfig &cfg) {
 Node *AvgPool2D(const PoolingConfig &cfg) {
   auto c = new (std::nothrow) AvgPoolM(cfg);
   if (c == nullptr) {
-  MS_LOG(ERROR) << "Cannot allocate average pool object";
-  return nullptr;
+    MS_LOG(ERROR) << "Cannot allocate average pool object";
+    return nullptr;
   }
   return c;
 }
@@ -242,4 +219,3 @@ Node *AvgPool2D(const PoolingConfig &cfg) {
 
 }  // namespace lite
 }  // namespace mindspore
-

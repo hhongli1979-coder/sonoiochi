@@ -30,7 +30,10 @@
 #include "nnacl/op_base.h"
 
 namespace mindspore {
+class NodeImpl;
+
 namespace lite {
+
 
 class Node {
  public:
@@ -110,6 +113,7 @@ class Node {
   virtual void AddNetOutput(std::vector<EXPR *> &output) {} // add elements to network output
   int SetOutputs(int num);  
   std::shared_ptr<OpParameter> opParam_;
+  void set_impl(std::shared_ptr<NodeImpl> impl) {impl_ = impl;}
 
  protected:
   std::vector<EXPR> expr_;   // hold outputs
@@ -123,6 +127,7 @@ class Node {
   std::unique_ptr<schema::TensorT> CreateTensor(std::string name, int type, int data_type,
                                                 const std::vector<int32_t> dims, int format,
                                                 const std::vector<uint8_t> &data);
+  
 
  private:
   int CreateTensorFromExpr(const std::vector<EXPR *> &expr, std::vector<Tensor *> *tensors);
@@ -131,7 +136,7 @@ class Node {
   std::set<Node *> learnable_;  // set of nodes with learnable parameters
   std::string name_;
   schema::PrimitiveType primitive_;
-  // std::shared_ptr<NodeImpl> impl_;
+  std::shared_ptr<NodeImpl> impl_;
 };
 }  // namespace lite
 }  // namespace mindspore

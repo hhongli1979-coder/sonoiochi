@@ -56,37 +56,11 @@ class NodeImpl {
     return Expr::convert(out);
   }  
   lite::Node *node() {return node_;}
-  void set_node(lite::Node *node) {
-    if (node_ != nullptr) {
-      delete node_;
-    }
-    node_ = node;
-  }
+  void set_node(lite::Node *node) { node_ = node;}
   void set_pnode(Node *node) {pnode_ = node;}
-  Node *Adam(std::shared_ptr<NodeSet> learn, const AdamConfig &cfg);
-  Node *Add();
-  Node *BatchNorm2D(int outp, float momentum = 0.1, float epsilon = 1e-5f);
-  Node *Conv2D(const ConvConfig &cfg);
-  Node *Dense(const DenseConfig &cfg);
-  Node *Div();
-  Node *DropOut(float keep_ratio = 0.5);
-  Node *Flatten();
-  Node *Input(std::vector<int> dims, TypeId data_type = kNumberTypeFloat32, int fmt = NHWC);
-  Node *Mul();
-  Node *MaxPool2D(const PoolingConfig &cfg);
-  Node *AvgPool2D(const PoolingConfig &cfg);
-  Node *Neg();
-  Node *ReduceMean(bool keep_dims, const std::vector<int> &dims);
-  Node *ReduceSum(bool keep_dims, const std::vector<int> &dims);
-  Node *Relu();
-  Node *ReLU6();
-  Node *Reshape(const std::vector<int> &shape);
-  Node *Sigmoid();
-  Node *Softmax(int axis = -1);
-  Node *SoftmaxCrossEntropy();
-  Node *Sub();
- 
-  static std::shared_ptr<NodeImpl> &GetImpl(Node *node) {return node->impl_;};
+  Node *pnode() {return pnode_;}
+  static Node *Connect(lite::Node *lnode);
+  static std::shared_ptr<NodeImpl> &GetImpl(Node *node) {return node->impl_;}
  private:
   Node *pnode_;
   lite::Node *node_;

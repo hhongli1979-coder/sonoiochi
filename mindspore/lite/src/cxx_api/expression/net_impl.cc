@@ -20,11 +20,7 @@
 #include "src/expression/ops.h"
 
 namespace mindspore {
-
-Sequential::Sequential() {
-  auto impl = NetImpl::GetImpl(this);
-  impl->Sequential();
-}
+Sequential::Sequential() {}
 
 lite::Node *Sequential::GetNode(NetBase *element) {
   lite::Node *lite_node;
@@ -64,7 +60,7 @@ std::vector<Expr *> NetWithLoss::construct(const std::vector<Expr *> &inputs) {
   return x;
 }
 
-NetImpl::~NetImpl() { delete net_; }
+NetImpl::~NetImpl() {}
 
 NetImpl::NetImpl(Net *p) { pnet_ = p; }
 
@@ -76,13 +72,12 @@ std::vector<lite::EXPR *> NetImpl::construct(const std::vector<lite::EXPR *> &in
   return Expr::convert(out);
 }
 
-void NetImpl::Sequential() {
-  auto net = lite::NN::Sequential();
-  if (net == nullptr) {
-    MS_LOG(ERROR) << "Cannot allocate sequential net";
-    return;
-  }
-  set_net(net);
+Net *NetImpl::Connect(Net *net, lite::Net *lnet) {
+  auto impl = GetImpl(net);
+  impl->set_pnet(net);
+  lnet->set_impl(impl);
+  impl->set_net(lnet);
+  return net;
 }
 
 Status NetImpl::Import(schema::MetaGraph *mg) {
@@ -114,7 +109,8 @@ Net *Sequential() {
     MS_LOG(ERROR) << "Cannot allocate ";
     return nullptr;
   }
-  return net;
+  auto netl = lite::NN::Sequential();
+  return NetImpl::Connect(net, netl);
 }
 
 Net *NetWithLoss(Net *net, Node *loss) {

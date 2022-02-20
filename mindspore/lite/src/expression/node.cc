@@ -19,6 +19,8 @@
 #include "src/expression/export.h"
 #include "src/runtime/infer_manager.h"
 #include "src/common/utils.h"
+#include "src/cxx_api/expression/net_impl.h"
+
 namespace mindspore {
 namespace lite {
 
@@ -260,6 +262,14 @@ Node::~Node() {
     delete op;
   }
   ops_.clear();
+  if (impl_ != nullptr) {
+    impl_->set_node(nullptr);
+    auto pnode = impl_->pnode();
+    if (pnode != nullptr) {
+    impl_->set_pnode(nullptr);
+    delete pnode;
+    }
+  }
 }
 }  // namespace lite
 }  // namespace mindspore

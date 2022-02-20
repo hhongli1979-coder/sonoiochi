@@ -26,29 +26,17 @@
 #include "include/api/net.h"
 #include "src/cxx_api/expression/node_impl.h"
 
-
 namespace mindspore {
-Node *NodeImpl::ReduceMean(bool keep_dims, const std::vector<int> &axis) {
-  auto node = lite::NN::ReduceMean(keep_dims, axis);
-  if (node == nullptr) {
-    MS_LOG(ERROR) << "Cannot allocate operation";
-    return nullptr;
-  }
-  node_ = node;
-  return pnode_;
-}
-
 namespace NN {
-  Node *ReduceMean(bool keep_dims, const std::vector<int> &axis) {
-  auto node = new Node();
-  if (node == nullptr) {
-  MS_LOG(ERROR) << "Cannot allocate node";
-  return nullptr;
-  }
-  auto impl = NodeImpl::GetImpl(node);
-  return impl->ReduceMean(keep_dims, axis);
-  }
+Node *ReduceSum(bool keep_dims, const std::vector<int> &axis) {
+  auto lite_node = lite::NN::ReduceSum(keep_dims, axis);
+  return NodeImpl::Connect(lite_node);
 }
+Node *ReduceMean(bool keep_dims, const std::vector<int> &axis) {
+  auto lite_node = lite::NN::ReduceMean(keep_dims, axis);
+  return NodeImpl::Connect(lite_node);
+}
+}  // namespace NN
 namespace lite {
 ReduceM::ReduceM(schema::ReduceMode mode, bool keep_dims, const std::vector<int> &axis) : Node() {
   expr()->SetSize(2);
@@ -59,7 +47,7 @@ ReduceM::ReduceM(schema::ReduceMode mode, bool keep_dims, const std::vector<int>
   }
   param->mode_ = mode;
   param->keep_dims_ = keep_dims;
-  param->reduce_to_end_ = false; 
+  param->reduce_to_end_ = false;
   param->coeff = 1.f;
   SetOpParam(param);
   set_name(UniqueName("Reduce"));

@@ -28,27 +28,12 @@
 
 namespace mindspore {
 
-Node *NodeImpl::Conv2D(const ConvConfig &cfg) {
-  auto node = lite::NN::Conv2D(cfg);
-  if (node == nullptr) {
-    MS_LOG(ERROR) << "Cannot allocate operation";
-    return nullptr;
-  }
-  node_ = node;
-  return pnode_;
-}
-
 namespace NN {
 Node *Conv2D(const ConvConfig &cfg) {
- auto node = new Node();
-  if (node == nullptr) {
-  MS_LOG(ERROR) << "Cannot allocate node";
-  return nullptr;
-  }
-  auto impl = NodeImpl::GetImpl(node);
-  return impl->Conv2D(cfg);
+  auto lite_node = lite::NN::Conv2D(cfg);
+  return NodeImpl::Connect(lite_node);
 }
-}
+}  // namespace NN
 namespace lite {
 ConvM::ConvM(const ConvConfig &cfg) : Node() {
   auto op_param = calloc(1, sizeof(ConvParameter));
@@ -84,42 +69,39 @@ ConvM::ConvM(const ConvConfig &cfg) : Node() {
   set_name(UniqueName("Conv"));
   Param::Mode mode = Param::String2Enum(cfg.weight_init_);
   std::vector<int> dims = {conv_param->output_channel_, conv_param->kernel_h_, conv_param->kernel_w_,
-                           conv_param->input_channel_/conv_param->group_};
+                           conv_param->input_channel_ / conv_param->group_};
   auto w = CreateWeights(dims, kNumberTypeFloat32, KHWC, mode, "weights");
   expr()->set_params(1, w);
   if (cfg.has_bias) {
     bias_ = new BiasAddM(KHWC);
     bias_->update_name(name());
     std::vector<int> dim_bias = {conv_param->output_channel_};
-    wbias_=CreateWeights(dim_bias,kNumberTypeFloat32, KHWC, Param::Mode::ZEROS, "weights");
+    wbias_ = CreateWeights(dim_bias, kNumberTypeFloat32, KHWC, Param::Mode::ZEROS, "weights");
     AddLearn(wbias_->node());
     PushOp(bias_);
   }
   SetLearn();
 }
 
-std::vector <EXPR *> ConvM::construct(const std::vector<EXPR *> &inputs) {
-   auto x = Node::construct(inputs);
-   if (bias_ != nullptr) {
-    x = (*bias_)({x.front(),wbias_});
-   }
-   return x;
+std::vector<EXPR *> ConvM::construct(const std::vector<EXPR *> &inputs) {
+  auto x = Node::construct(inputs);
+  if (bias_ != nullptr) {
+    x = (*bias_)({x.front(), wbias_});
+  }
+  return x;
 }
 
-void ConvM::SetLearn() { 
-  AddLearn(input(1)->node());
-}
+void ConvM::SetLearn() { AddLearn(input(1)->node()); }
 
 int ConvM::GetMode(std::string mode) {
-  const std::vector<std::string> list = {"pad","same","valid"};
-  auto itr = std::find(list.begin(),list.end(),mode);
+  const std::vector<std::string> list = {"pad", "same", "valid"};
+  auto itr = std::find(list.begin(), list.end(), mode);
   if (itr == list.end()) {
     MS_LOG(ERROR) << "illegal mode" << mode;
     return -1;
   }
-  return std::distance(list.begin(),itr);
+  return std::distance(list.begin(), itr);
 }
-
 
 std::vector<EXPR *> ConvM::Grad(EXPR *yt) {
   // Generate Input Grad
@@ -150,8 +132,8 @@ int ConvM::UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) {
   auto conv_param = reinterpret_cast<const ConvParameter *>(OpParam());
   auto prim = new (std::nothrow) schema::Conv2DFusionT;
   if (prim == nullptr) {
-  MS_LOG(ERROR) << "Cannot allocate primitive";
-  return RET_ERROR;
+    MS_LOG(ERROR) << "Cannot allocate primitive";
+    return RET_ERROR;
   }
   prim->activation_type = static_cast<schema::ActivationType>(conv_param->act_type_);
   prim->format = static_cast<schema::Format>(conv_param->out_format_);
@@ -168,9 +150,7 @@ int ConvM::UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) {
   return RET_OK;
 }
 
-
-
-ConvInputGradM::ConvInputGradM(ConvM &conv_node) : Node(){
+ConvInputGradM::ConvInputGradM(ConvM &conv_node) : Node() {
   CloneOpParam<ConvParameter>(conv_node.OpParam());
   set_primitive(schema::PrimitiveType_Conv2DBackpropInputFusion);
   set_name(kGradName + "/conv2DBackpropInput");
@@ -178,8 +158,6 @@ ConvInputGradM::ConvInputGradM(ConvM &conv_node) : Node(){
   auto x = conv_node.input(0);
   CreateConstTensor(2, {static_cast<int32_t>(x->dims().size())}, kNumberTypeInt32, KHWC, "shape", x->dims().data());
 }
-
-
 
 int ConvInputGradM::UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) {
   auto conv_param = reinterpret_cast<const ConvParameter *>(OpParam());
@@ -198,8 +176,7 @@ int ConvInputGradM::UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) {
   return RET_OK;
 }
 
-
-ConvFilterGradM::ConvFilterGradM(ConvM &conv_node) :Node() {
+ConvFilterGradM::ConvFilterGradM(ConvM &conv_node) : Node() {
   CloneOpParam<ConvParameter>(conv_node.OpParam());
   set_primitive(schema::PrimitiveType_Conv2DBackpropFilterFusion);
   set_name(kGradName + "/conv2DBackpropFilter");
@@ -224,16 +201,14 @@ int ConvFilterGradM::UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) {
   return RET_OK;
 }
 
-
-
 static ImportReg reg(schema::PrimitiveType_Conv2DFusion, ReturnNode<ConvM>);
 
 namespace NN {
 Node *Conv2D(const ConvConfig &cfg) {
   auto c = new (std::nothrow) ConvM(cfg);
   if (c == nullptr) {
-  MS_LOG(ERROR) << "Cannot allocate Convolution object";
-  return nullptr;
+    MS_LOG(ERROR) << "Cannot allocate Convolution object";
+    return nullptr;
   }
   return c;
 }

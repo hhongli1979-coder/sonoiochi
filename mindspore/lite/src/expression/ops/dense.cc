@@ -28,25 +28,10 @@
 
 namespace mindspore {
 
-Node *NodeImpl::Dense(const DenseConfig &cfg) {
-  auto node = lite::NN::Dense(cfg);
-  if (node == nullptr) {
-    MS_LOG(ERROR) << "Cannot allocate operation";
-    return nullptr;
-  }
-  node_ = node;
-  return pnode_;
-}
-
 namespace NN {
   Node *Dense(const DenseConfig &cfg) {
-  auto node = new Node();
-  if (node == nullptr) {
-  MS_LOG(ERROR) << "Cannot allocate node";
-  return nullptr;
-  }
-  auto impl = NodeImpl::GetImpl(node);
-  return impl->Dense(cfg);
+  auto lite_node = lite::NN::Dense(cfg);
+  return NodeImpl::Connect(lite_node);
   }
 }
 

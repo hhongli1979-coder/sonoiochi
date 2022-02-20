@@ -25,29 +25,13 @@
 #include "src/expression/import.h"
 #include "src/cxx_api/expression/node_impl.h"
 
-
 namespace mindspore {
-Node *NodeImpl::Add() {
-  auto node = lite::NN::Add();
-  if (node == nullptr) {
-    MS_LOG(ERROR) << "Cannot allocate operation";
-    return nullptr;
-  }
-  node_ = node;
-  return pnode_;
-}
-
 namespace NN {
-  Node *Add() { 
-  auto node = new Node();
-  if (node == nullptr) {
-  MS_LOG(ERROR) << "Cannot allocate node";
-  return nullptr;
-  }
-  auto impl = NodeImpl::GetImpl(node);
-  return impl->Add();
+Node *Add() {
+  auto lite_node = lite::NN::Add();
+  return NodeImpl::Connect(lite_node);
 }
-}
+}  // namespace NN
 
 namespace lite {
 
@@ -90,13 +74,9 @@ std::vector<EXPR *> ArithmeticM::binop_grad_common(EXPR *x, EXPR *y, EXPR *dx, E
 }
 
 // Add Op
-AddM::AddM(int dummy) : ArithmeticM(schema::PrimitiveType_AddFusion) {
-  set_name(UniqueName("Add"));
-}
+AddM::AddM(int dummy) : ArithmeticM(schema::PrimitiveType_AddFusion) { set_name(UniqueName("Add")); }
 
-std::vector<EXPR *> AddM::Grad(EXPR *yt) {
-  return binop_grad_common(input(0), input(1), yt, yt);
-}
+std::vector<EXPR *> AddM::Grad(EXPR *yt) { return binop_grad_common(input(0), input(1), yt, yt); }
 
 int AddM::UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) {
   auto prim = new schema::AddFusionT;
@@ -108,9 +88,7 @@ int AddM::UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) {
 static ImportReg AddReg(schema::PrimitiveType_AddFusion, ReturnNode<AddM>);
 
 // Div op
-DivM::DivM(int dummy) : ArithmeticM(schema::PrimitiveType_RealDiv) {
-  set_name(UniqueName("RealDiv"));
-}
+DivM::DivM(int dummy) : ArithmeticM(schema::PrimitiveType_RealDiv) { set_name(UniqueName("RealDiv")); }
 std::vector<EXPR *> DivM::Grad(EXPR *yt) {
   auto x = input(0);
   auto y = input(1);
@@ -130,9 +108,7 @@ int DivM::UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) {
 static ImportReg DivReg(schema::PrimitiveType_DivFusion, ReturnNode<DivM>);
 
 // Mul op
-MulM::MulM(int dummy) : ArithmeticM(schema::PrimitiveType_MulFusion) {
-  set_name(UniqueName("Mul"));
-}
+MulM::MulM(int dummy) : ArithmeticM(schema::PrimitiveType_MulFusion) { set_name(UniqueName("Mul")); }
 
 std::vector<EXPR *> MulM::Grad(EXPR *yt) {
   auto mul_dx = NN::Mul();
@@ -154,9 +130,7 @@ int MulM::UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) {
 static ImportReg MulReg(schema::PrimitiveType_MulFusion, ReturnNode<MulM>);
 
 // Sub op
-SubM::SubM(int dummy) : ArithmeticM(schema::PrimitiveType_SubFusion) {
-  set_name(UniqueName("Sub"));
-}
+SubM::SubM(int dummy) : ArithmeticM(schema::PrimitiveType_SubFusion) { set_name(UniqueName("Sub")); }
 
 std::vector<EXPR *> SubM::Grad(EXPR *yt) {
   auto x = input(0);
