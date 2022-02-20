@@ -1084,6 +1084,11 @@ class ApplyKerasMomentumNet(nn.Cell):
 
 
 test_case_math_ops = [
+    ('Cross', {
+        'block': P.Cross(dim=1),
+        'desc_inputs': [Tensor([[1, 2, 3], [4, 5, 6], [7, 8, 9]], mstype.int8),
+                        Tensor([[1, 2, 3], [4, 5, 6], [7, 8, 9]], mstype.int8)],
+        'desc_bprop': [Tensor([[1, 2, 3], [4, 5, 6], [7, 8, 9]], mstype.int8)]}),
     ('Ger', {
         'block': P.Ger(),
         'desc_inputs': [[3,], [4,]],
@@ -1435,6 +1440,10 @@ test_case_math_ops = [
         'desc_inputs': [Tensor(np.array([[[1.0, 1.0], [2.0, 2.0]]]).astype(np.float32)),
                         Tensor(np.array([[[3.0, 3.0], [3.0, 3.0]]]).astype(np.float32))],
         'desc_bprop': [Tensor(np.array([[[1.0, 1.0], [2.0, 2.0]]]).astype(np.float32))]}),
+    ('CholeskyInverse', {
+        'block': P.CholeskyInverse(upper=False),
+        'desc_inputs': [Tensor(np.array([[2.0, 0.0, 0.0], [4.0, 1.0, 0.0], [-8.0, 1.0, 2.0]]).astype(np.float32))],
+        'desc_bprop': [Tensor(np.array([[2.0, 0.0, 0.0], [4.0, 1.0, 0.0], [-8.0, 1.0, 2.0]]).astype(np.float32))]}),
     ('Embedding_1', {
         'block': Embedding(vocab_size=10, embedding_size=3),
         'desc_inputs': [Tensor(np.array([0, 2, 2, 7]).astype(np.int32))],
@@ -1543,6 +1552,12 @@ test_case_math_ops = [
         'block': P.Square(),
         'desc_inputs': [[4]],
         'desc_bprop': [[4]]}),
+    ('LuSolve', {
+        'block': P.LuSolve(),
+        'desc_inputs': [Tensor(np.random.rand(3, 3), mstype.float32),
+                        Tensor(np.random.rand(3, 3), mstype.float32),
+                        Tensor(np.random.rand(3), mstype.int32)],
+        'skip': ['backward']}),
     ('Rsqrt', {
         'block': P.Rsqrt(),
         'desc_inputs': [[4]],
@@ -1600,6 +1615,11 @@ test_case_math_ops = [
         'block': P.LogicalOr(),
         'desc_inputs': [Tensor(np.zeros((3, 4, 5), np.bool_)), Tensor(np.ones((3, 1, 1), np.bool_))],
         'desc_bprop': [Tensor(np.zeros((3, 4, 5), np.bool_))]}),
+    ('LogicalXor', {
+        'block': P.LogicalXor(),
+        'desc_inputs': [Tensor(np.zeros((3, 4, 5), np.bool_)), Tensor(np.ones((3, 1, 1), np.bool_))],
+        'desc_bprop': [Tensor(np.zeros((3, 4, 5), np.bool_))],
+        'skip': ['backward']}),
     ('NpuAllocFloatStatus', {
         'block': P.NPUAllocFloatStatus(),
         'desc_inputs': [],
@@ -1997,6 +2017,16 @@ test_case_nn_ops = [
         'desc_inputs': [[128, 64, 32, 32], [128, 64, 32, 32], [64], [64], [64]],
         'desc_bprop': [[128, 64, 32, 32], [64], [64], [64], [64]],
         'skip': ['backward']}),
+    ('Coalesce', {
+        'block': P.Coalesce(),
+        'desc_inputs': [
+            Tensor(np.array([[0, 0], [1, 1]]).astype(np.int64)),
+            Tensor(np.array([1, 2]).astype(np.float32)),
+            Tensor(np.array([2, 2]).astype(np.int64))],
+        'desc_bprop': [
+            Tensor(np.array([[0], [1]]).astype(np.int64)),
+            Tensor(np.array([3]).astype(np.float32)),
+            Tensor(np.array([2, 2]).astype(np.int64))]}),
     ('TopK', {
         'block': P.TopK(),
         'desc_const': [5],
@@ -2442,6 +2472,11 @@ test_case_nn_ops = [
                         Tensor(np.array([[0.3, 0.2], [0.4, 0.1]]).astype(np.float32)),
                         Tensor(0.99, mstype.float32)],
         'skip': ['backward']}),
+    ('GridSampler3D', {
+        'block': P.GridSampler3D(interpolation_mode='bilinear', padding_mode='zeros', align_corners=False),
+        'desc_inputs': [Tensor(np.arange(32).reshape((2, 2, 2, 2, 2)).astype(np.float32)),
+                        Tensor(np.arange(-0.2, 1, 0.1).reshape((2, 2, 1, 1, 3)).astype(np.float32))],
+        'desc_bprop': [Tensor(np.arange(-1, 1, 0.25).reshape((2, 2, 2, 1, 1)).astype(np.float32))]}),
 ]
 
 test_case_array_ops = [
@@ -2756,6 +2791,28 @@ test_case_array_ops = [
         'desc_inputs': [Tensor(np.random.rand(1, 1, 3, 3, 3), mstype.float16)],
         'desc_bprop': [Tensor(np.random.rand(1, 8, 2, 2, 2), mstype.float16)],
     }),
+    ('Lstsq', {
+        'block': P.Lstsq(l2_regularizer=0.0, fast=True),
+        'desc_inputs': [Tensor(np.array([[2, 1, 5], [3, 5, 1], [1, 1, 1]]), mstype.float32),
+                        Tensor(np.array([[10, 5], [15, 8], [7, 4]]), mstype.float32)],
+        'skip': ['backward']}),
+    ('LowerBound', {
+        'block': P.LowerBound(),
+        'desc_inputs': [Tensor(np.arange(20).reshape(4, 5), mstype.int8),
+                        Tensor([[3], [5], [7], [8]], mstype.int8)],
+        'skip': ['backward'],
+    }),
+    ('UpperBound', {
+        'block': P.UpperBound(),
+        'desc_inputs': [Tensor(np.arange(20).reshape(4, 5), mstype.int8),
+                        Tensor([[3], [6], [7], [8]], mstype.int8)],
+        'skip': ['backward'],
+    }),
+    ('Cummax', {
+        'block': P.Cummax(dim=-1),
+        'desc_inputs': [Tensor([[1, 2, 3], [4, 5, 6], [7, 8, 9]])],
+        'skip': ['backward'],
+    }),
 ]
 
 test_case_image_ops = [
@@ -3059,6 +3116,10 @@ test_case_other_ops = [
                        Tensor(np.random.rand(2, 8, 16).astype(np.float16)),
                        Tensor(np.random.rand(2, 8, 16).astype(np.float16)),
                        Tensor(np.random.rand(2, 8, 16).astype(np.float16))]}),
+    ('HSVToRGB', {
+        'block': P.HSVToRGB(),
+        'desc_inputs': [Tensor(np.array([[[[0.5, 0.5, 0.5]]]], np.float32))],
+        'skip': ['backward']}),
 ]
 
 test_case_quant_ops = [

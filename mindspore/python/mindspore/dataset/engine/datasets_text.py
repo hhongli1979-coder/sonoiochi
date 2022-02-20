@@ -30,7 +30,7 @@ from .validators import check_imdb_dataset, check_iwslt2016_dataset, check_iwslt
     check_penn_treebank_dataset, check_ag_news_dataset, check_amazon_review_dataset, check_udpos_dataset, \
     check_wiki_text_dataset, check_conll2000_dataset, check_cluedataset, \
     check_sogou_news_dataset, check_textfiledataset, check_dbpedia_dataset, check_yelp_review_dataset, \
-    check_en_wik9_dataset, check_yahoo_answers_dataset
+    check_en_wik9_dataset, check_yahoo_answers_dataset, check_multi30k_dataset, check_squad_dataset
 
 from ..core.validator_helpers import replace_none
 
@@ -46,7 +46,7 @@ class AGNewsDataset(SourceDataset, TextBaseDataset):
 
     Args:
         dataset_dir (str): Path to the root directory that contains the dataset.
-        usage (str, optional): Acceptable usages include `train`, `test` and `all` (default=None, all samples).
+        usage (str, optional): Acceptable usages include 'train', 'test' and 'all' (default=None, all samples).
         num_samples (int, optional): Number of samples (rows) to read (default=None, reads the full dataset).
         num_parallel_workers (int, optional): Number of workers to read the data
             (default=None, number set in the config).
@@ -134,13 +134,13 @@ class AmazonReviewDataset(SourceDataset, TextBaseDataset):
     Args:
         dataset_dir (str): Path to the root directory that contains the Amazon Review Polarity dataset
             or the Amazon Review Full dataset.
-        usage (str, optional): Usage of this dataset, can be `train`, `test` or `all` (default= `all`).
-            For Polarity dataset, `train` will read from 3,600,000 train samples,
-            `test` will read from 400,000 test samples,
-            `all` will read from all 4,000,000 samples.
-            For Full dataset, `train` will read from 3,000,000 train samples,
-            `test` will read from 650,000 test samples,
-            `all` will read from all 3,650,000 samples (default=None, all samples).
+        usage (str, optional): Usage of this dataset, can be 'train', 'test' or 'all' (default= 'all').
+            For Polarity dataset, 'train' will read from 3,600,000 train samples,
+            'test' will read from 400,000 test samples,
+            'all' will read from all 4,000,000 samples.
+            For Full dataset, 'train' will read from 3,000,000 train samples,
+            'test' will read from 650,000 test samples,
+            'all' will read from all 3,650,000 samples (default=None, all samples).
         num_samples (int, optional): Number of samples (rows) to be read (default=None, reads the full dataset).
         shuffle (Union[bool, Shuffle level], optional): Perform reshuffling of the data every epoch
             (default=Shuffle.GLOBAL).
@@ -191,7 +191,7 @@ class AmazonReviewDataset(SourceDataset, TextBaseDataset):
              ├── test.csv
              └── readme.txt
 
-   Citation:
+    Citation:
 
     .. code-block::
 
@@ -221,14 +221,14 @@ class AmazonReviewDataset(SourceDataset, TextBaseDataset):
 class CLUEDataset(SourceDataset, TextBaseDataset):
     """
     A source dataset that reads and parses CLUE datasets.
-    Supported CLUE classification tasks: `AFQMC`, `TNEWS`, `IFLYTEK`, `CMNLI`, `WSC` and `CSL`.
+    Supported CLUE classification tasks: 'AFQMC', 'TNEWS', 'IFLYTEK', 'CMNLI', 'WSC' and 'CSL'.
 
     Args:
         dataset_files (Union[str, list[str]]): String or list of files to be read or glob strings to search for
             a pattern of files. The list will be sorted in a lexicographical order.
-        task (str, optional): The kind of task, one of `AFQMC`, `TNEWS`, `IFLYTEK`, `CMNLI`, `WSC` and `CSL`.
+        task (str, optional): The kind of task, one of 'AFQMC', 'TNEWS', 'IFLYTEK', 'CMNLI', 'WSC' and 'CSL'.
             (default=AFQMC).
-        usage (str, optional): Specify the `train`, `test` or `eval` part of dataset (default="train").
+        usage (str, optional): Specify the 'train', 'test' or 'eval' part of dataset (default='train').
         num_samples (int, optional): The number of samples to be included in the dataset
             (default=None, will include all images).
         num_parallel_workers (int, optional): Number of workers to read the data
@@ -250,63 +250,147 @@ class CLUEDataset(SourceDataset, TextBaseDataset):
         cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing.
             (default=None, which means no cache is used).
 
-    Note:
-        The generated dataset with different task setting has different output columns:
+    The generated dataset with different task setting has different output columns:
 
-        - task = :py:obj:`AFQMC`
-            - usage = :py:obj:`train`, output columns: :py:obj:`[sentence1, dtype=string]`, \
-                :py:obj:`[sentence2, dtype=string]`, :py:obj:`[label, dtype=string]`.
-            - usage = :py:obj:`test`, output columns: :py:obj:`[id, dtype=uint32]`, \
-                :py:obj:`[sentence1, dtype=string]`, :py:obj:`[sentence2, dtype=string]`.
-            - usage = :py:obj:`eval`, output columns: :py:obj:`[sentence1, dtype=string]`, \
-                :py:obj:`[sentence2, dtype=string]`, :py:obj:`[label, dtype=string]`.
-
-        - task = :py:obj:`TNEWS`
-            - usage = :py:obj:`train`, output columns: :py:obj:`[label, dtype=string]`, \
-                :py:obj:`[label_des, dtype=string]`, :py:obj:`[sentence, dtype=string]`, \
-                :py:obj:`[keywords, dtype=string]`.
-            - usage = :py:obj:`test`, output columns: :py:obj:`[id, dtype=uint32]`, \
-                :py:obj:`[keywords, dtype=string]`, :py:obj:`[sentence, dtype=string]`.
-            - usage = :py:obj:`eval`, output columns: :py:obj:`[label, dtype=string]`, \
-                :py:obj:`[label_desc, dtype=string]`, :py:obj:`[sentence, dtype=string]`,\
-                :py:obj:`[keywords, dtype=string]`.
-
-        - task = :py:obj:`IFLYTEK`
-            - usage = :py:obj:`train`, output columns: :py:obj:`[label, dtype=string]`, \
-                :py:obj:`[label_des, dtype=string]`, :py:obj:`[sentence, dtype=string]`.
-            - usage = :py:obj:`test`, output columns: :py:obj:`[id, dtype=uint32]`, \
-                :py:obj:`[sentence, dtype=string]`.
-            - usage = :py:obj:`eval`, output columns: :py:obj:`[label, dtype=string]`, \
-                :py:obj:`[label_des, dtype=string]`, :py:obj:`[sentence, dtype=string]`.
-
-        - task = :py:obj:`CMNLI`
-            - usage = :py:obj:`train`, output columns: :py:obj:`[sentence1, dtype=string]`, \
-                :py:obj:`[sentence2, dtype=string]`, :py:obj:`[label, dtype=string]`.
-            - usage = :py:obj:`test`, output columns: :py:obj:`[id, dtype=uint32]`, \
-                :py:obj:`[sentence1, dtype=string]`, :py:obj:`[sentence2, dtype=string]`.
-            - usage = :py:obj:`eval`, output columns: :py:obj:`[sentence1, dtype=string]`, \
-                :py:obj:`[sentence2, dtype=string]`, :py:obj:`[label, dtype=string]`.
-
-        - task = :py:obj:`WSC`
-            - usage = :py:obj:`train`, output columns: :py:obj:`[span1_index, dtype=uint32]`, \
-                :py:obj:`[span2_index, dtype=uint32]`, :py:obj:`[span1_text, dtype=string]`, \
-                :py:obj:`[span2_text, dtype=string]`, :py:obj:`[idx, dtype=uint32]`, \
-                :py:obj:`[text, dtype=string]`, :py:obj:`[label, dtype=string]`.
-            - usage = :py:obj:`test`, output columns: :py:obj:`[span1_index, dtype=uint32]`, \
-                :py:obj:`[span2_index, dtype=uint32]`, :py:obj:`[span1_text, dtype=string]`, \
-                :py:obj:`[span2_text, dtype=string]`, :py:obj:`[idx, dtype=uint32]`, :py:obj:`[text, dtype=string]`.
-            - usage = :py:obj:`eval`, output columns: :py:obj:`[span1_index, dtype=uint32]`, \
-                :py:obj:`[span2_index, dtype=uint32]`, :py:obj:`[span1_text, dtype=string]`, \
-                :py:obj:`[span2_text, dtype=string]`, :py:obj:`[idx, dtype=uint32]`, \
-                :py:obj:`[text, dtype=string]`, :py:obj:`[label, dtype=string]`.
-
-        - task = :py:obj:`CSL`
-            - usage = :py:obj:`train`, output columns: :py:obj:`[id, dtype=uint32]`, \
-                :py:obj:`[abst, dtype=string]`, :py:obj:`[keyword, dtype=string]`, :py:obj:`[label, dtype=string]`.
-            - usage = :py:obj:`test`, output columns: :py:obj:`[id, dtype=uint32]`, \
-                :py:obj:`[abst, dtype=string]`, :py:obj:`[keyword, dtype=string]`.
-            - usage = :py:obj:`eval`, output columns: :py:obj:`[id, dtype=uint32]`, \
-                :py:obj:`[abst, dtype=string]`, :py:obj:`[keyword, dtype=string]`, :py:obj:`[label, dtype=string]`.
+    +-------------------------+------------------------------+-----------------------------+
+    | `task`                  |   `usage`                    |   Output column             |
+    +=========================+==============================+=============================+
+    | AFQMC                   |   train                      |   [sentence1, dtype=string] |
+    |                         |                              |                             |
+    |                         |                              |   [sentence2, dtype=string] |
+    |                         |                              |                             |
+    |                         |                              |   [label, dtype=string]     |
+    |                         +------------------------------+-----------------------------+
+    |                         |   test                       |   [id, dtype=uint32]        |
+    |                         |                              |                             |
+    |                         |                              |   [sentence1, dtype=string] |
+    |                         |                              |                             |
+    |                         |                              |   [sentence2, dtype=string] |
+    |                         +------------------------------+-----------------------------+
+    |                         |   eval                       |   [sentence1, dtype=string] |
+    |                         |                              |                             |
+    |                         |                              |   [sentence2, dtype=string] |
+    |                         |                              |                             |
+    |                         |                              |   [label, dtype=string]     |
+    +-------------------------+------------------------------+-----------------------------+
+    | TNEWS                   |   train                      |   [label, dtype=string]     |
+    |                         |                              |                             |
+    |                         |                              |   [label_des, dtype=string] |
+    |                         |                              |                             |
+    |                         |                              |   [sentence, dtype=string]  |
+    |                         |                              |                             |
+    |                         |                              |   [keywords, dtype=string]  |
+    |                         +------------------------------+-----------------------------+
+    |                         |   test                       |   [label, dtype=uint32]     |
+    |                         |                              |                             |
+    |                         |                              |   [keywords, dtype=string]  |
+    |                         |                              |                             |
+    |                         |                              |   [sentence, dtype=string]  |
+    |                         +------------------------------+-----------------------------+
+    |                         |   eval                       |   [label, dtype=string]     |
+    |                         |                              |                             |
+    |                         |                              |   [label_des, dtype=string] |
+    |                         |                              |                             |
+    |                         |                              |   [sentence, dtype=string]  |
+    |                         |                              |                             |
+    |                         |                              |   [keywords, dtype=string]  |
+    +-------------------------+------------------------------+-----------------------------+
+    | IFLYTEK                 |   train                      |   [label, dtype=string]     |
+    |                         |                              |                             |
+    |                         |                              |   [label_des, dtype=string] |
+    |                         |                              |                             |
+    |                         |                              |   [sentence, dtype=string]  |
+    |                         +------------------------------+-----------------------------+
+    |                         |   test                       |   [id, dtype=uint32]        |
+    |                         |                              |                             |
+    |                         |                              |   [sentence, dtype=string]  |
+    |                         +------------------------------+-----------------------------+
+    |                         |   eval                       |   [label, dtype=string]     |
+    |                         |                              |                             |
+    |                         |                              |   [label_des, dtype=string] |
+    |                         |                              |                             |
+    |                         |                              |   [sentence, dtype=string]  |
+    +-------------------------+------------------------------+-----------------------------+
+    | CMNLI                   |   train                      |   [sentence1, dtype=string] |
+    |                         |                              |                             |
+    |                         |                              |   [sentence2, dtype=string] |
+    |                         |                              |                             |
+    |                         |                              |   [label, dtype=string]     |
+    |                         +------------------------------+-----------------------------+
+    |                         |   test                       |   [id, dtype=uint32]        |
+    |                         |                              |                             |
+    |                         |                              |   [sentence1, dtype=string] |
+    |                         |                              |                             |
+    |                         |                              |   [sentence2, dtype=string] |
+    |                         +------------------------------+-----------------------------+
+    |                         |   eval                       |   [sentence1, dtype=string] |
+    |                         |                              |                             |
+    |                         |                              |   [sentence2, dtype=string] |
+    |                         |                              |                             |
+    |                         |                              |   [label, dtype=string]     |
+    +-------------------------+------------------------------+-----------------------------+
+    | WSC                     |   train                      |  [span1_index, dtype=uint32]|
+    |                         |                              |                             |
+    |                         |                              |  [span2_index, dtype=uint32]|
+    |                         |                              |                             |
+    |                         |                              |  [span1_text, dtype=string] |
+    |                         |                              |                             |
+    |                         |                              |  [span2_text, dtype=string] |
+    |                         |                              |                             |
+    |                         |                              |  [idx, dtype=uint32]        |
+    |                         |                              |                             |
+    |                         |                              |  [text, dtype=string]       |
+    |                         |                              |                             |
+    |                         |                              |  [label, dtype=string]      |
+    |                         +------------------------------+-----------------------------+
+    |                         |   test                       |  [span1_index, dtype=uint32]|
+    |                         |                              |                             |
+    |                         |                              |  [span2_index, dtype=uint32]|
+    |                         |                              |                             |
+    |                         |                              |  [span1_text, dtype=string] |
+    |                         |                              |                             |
+    |                         |                              |  [span2_text, dtype=string] |
+    |                         |                              |                             |
+    |                         |                              |  [idx, dtype=uint32]        |
+    |                         |                              |                             |
+    |                         |                              |  [text, dtype=string]       |
+    |                         +------------------------------+-----------------------------+
+    |                         |   eval                       |  [span1_index, dtype=uint32]|
+    |                         |                              |                             |
+    |                         |                              |  [span2_index, dtype=uint32]|
+    |                         |                              |                             |
+    |                         |                              |  [span1_text, dtype=string] |
+    |                         |                              |                             |
+    |                         |                              |  [span2_text, dtype=string] |
+    |                         |                              |                             |
+    |                         |                              |  [idx, dtype=uint32]        |
+    |                         |                              |                             |
+    |                         |                              |  [text, dtype=string]       |
+    |                         |                              |                             |
+    |                         |                              |  [label, dtype=string]      |
+    +-------------------------+------------------------------+-----------------------------+
+    | CSL                     |   train                      |   [id, dtype=uint32]        |
+    |                         |                              |                             |
+    |                         |                              |   [abst, dtype=string]      |
+    |                         |                              |                             |
+    |                         |                              |   [keyword, dtype=string]   |
+    |                         |                              |                             |
+    |                         |                              |   [label, dtype=string]     |
+    |                         +------------------------------+-----------------------------+
+    |                         |   test                       |   [id, dtype=uint32]        |
+    |                         |                              |                             |
+    |                         |                              |   [abst, dtype=string]      |
+    |                         |                              |                             |
+    |                         |                              |   [keyword, dtype=string]   |
+    |                         +------------------------------+-----------------------------+
+    |                         |   eval                       |   [id, dtype=uint32]        |
+    |                         |                              |                             |
+    |                         |                              |   [abst, dtype=string]      |
+    |                         |                              |                             |
+    |                         |                              |   [keyword, dtype=string]   |
+    |                         |                              |                             |
+    |                         |                              |   [label, dtype=string]     |
+    +-------------------------+------------------------------+-----------------------------+
 
     Raises:
         ValueError: If dataset_files are not valid or do not exist.
@@ -379,9 +463,9 @@ class CoNLL2000Dataset(SourceDataset, TextBaseDataset):
 
     Args:
         dataset_dir (str): Path to the root directory that contains the dataset.
-        usage (str, optional): Usage of this dataset, can be `train`, `test`,  or `all`. `train` will read from
-            8936 train samples, `test` will read from 2,012 test samples,
-            `all` will read from all 1,0948 samples (default=None, all samples).
+        usage (str, optional): Usage of this dataset, can be 'train', 'test',  or 'all'. 'train' will read from
+            8936 train samples, 'test' will read from 2,012 test samples,
+            'all' will read from all 1,0948 samples (default=None, all samples).
         num_samples (int, optional): Number of samples (rows) to read (default=None, reads the full dataset).
         shuffle (Union[bool, Shuffle level], optional): Perform reshuffling of the data every epoch
             (default=Shuffle.GLOBAL).
@@ -410,7 +494,7 @@ class CoNLL2000Dataset(SourceDataset, TextBaseDataset):
 
     Examples:
         >>> conll2000_dataset_dir = "/path/to/conll2000_dataset_dir"
-        >>> dataset = ds.CoNLL2000Dataset(dataset_files=conll2000_dataset_dir, usage='all')
+        >>> dataset = ds.CoNLL2000Dataset(dataset_dir=conll2000_dataset_dir, usage='all')
     """
 
     @check_conll2000_dataset
@@ -437,10 +521,10 @@ class DBpediaDataset(SourceDataset, TextBaseDataset):
 
     Args:
         dataset_dir (str): Path to the root directory that contains the dataset.
-        usage (str, optional): Usage of this dataset, can be `train`, `test` or `all`.
-            `train` will read from 560,000 train samples,
-            `test` will read from 70,000 test samples,
-            `all` will read from all 630,000 samples (default=None, all samples).
+        usage (str, optional): Usage of this dataset, can be 'train', 'test' or 'all'.
+            'train' will read from 560,000 train samples,
+            'test' will read from 70,000 test samples,
+            'all' will read from all 630,000 samples (default=None, all samples).
         num_samples (int, optional): The number of samples to be included in the dataset
             (default=None, will include all text).
         num_parallel_workers (int, optional): Number of workers to read the data
@@ -600,7 +684,7 @@ class EnWik9Dataset(SourceDataset, TextBaseDataset):
 
 class IMDBDataset(MappableDataset, TextBaseDataset):
     """
-    A source dataset for reading and parsing Internet Movie Database (IMDb).
+    A source dataset that reads and parses Internet Movie Database (IMDb).
 
     The generated dataset has two columns: :py:obj:`[text, label]`.
     The tensor of column :py:obj:`text` is of the string type.
@@ -608,7 +692,7 @@ class IMDBDataset(MappableDataset, TextBaseDataset):
 
     Args:
         dataset_dir (str): Path to the root directory that contains the dataset.
-        usage (str, optional): Usage of this dataset, can be `train`, `test` or `all`
+        usage (str, optional): Usage of this dataset, can be 'train', 'test' or 'all'
             (default=None, will read all samples).
         num_samples (int, optional): The number of images to be included in the dataset
             (default=None, will read all samples).
@@ -749,16 +833,16 @@ class IWSLT2016Dataset(SourceDataset, TextBaseDataset):
 
     Args:
         dataset_dir (str): Path to the root directory that contains the dataset.
-        usage (str, optional): Acceptable usages include "train", "valid", "test" and "all" (default=None, all samples).
+        usage (str, optional): Acceptable usages include 'train', 'valid', 'test' and 'all' (default=None, all samples).
         language_pair (sequence, optional): Sequence containing source and target language, supported values are
-            (`en`, `fr`), ("en", "de"), ("en", "cs"), ("en", "ar"), ("fr", "en"), ("de", "en"), ("cs", "en"),
-            ("ar", "en") (default=("de", "en")).
+            ('en', 'fr'), ('en', 'de'), ('en', 'cs'), ('en', 'ar'), ('fr', 'en'), ('de', 'en'), ('cs', 'en'),
+            ('ar', 'en') (default=('de', 'en')).
         valid_set (str, optional): A string to identify validation set, when usage is valid or all, the validation set
-            of valid_set type will be read, supported values are "dev2010", "tst2010", "tst2011", "tst2012", "tst2013"
-            and "tst2014" (default="tst2013").
+            of valid_set type will be read, supported values are 'dev2010', 'tst2010', 'tst2011', 'tst2012', 'tst2013'
+            and 'tst2014' (default='tst2013').
         test_set (str, optional): A string to identify test set, when usage is test or all, the test set of test_set
-            type will be read, supported values are "dev2010", "tst2010", "tst2011", "tst2012", "tst2013" and "tst2014"
-            (default="tst2014").
+            type will be read, supported values are 'dev2010', 'tst2010', 'tst2011', 'tst2012', 'tst2013' and 'tst2014'
+            (default='tst2014').
         num_samples (int, optional): Number of samples (rows) to read (default=None, reads the full dataset).
         shuffle (Union[bool, Shuffle level], optional): Perform reshuffling of the data every epoch
             (default=Shuffle.GLOBAL).
@@ -786,7 +870,7 @@ class IWSLT2016Dataset(SourceDataset, TextBaseDataset):
 
     Examples:
         >>> iwslt2016_dataset_dir = "/path/to/iwslt2016_dataset_dir"
-        >>> dataset = ds.IWSLT2016Dataset(dataset_files=iwslt2016_dataset_dir, usage='all',
+        >>> dataset = ds.IWSLT2016Dataset(dataset_dir=iwslt2016_dataset_dir, usage='all',
         ...                               language_pair=('de', 'en'), valid_set='tst2013', test_set='tst2014')
 
     About IWSLT2016 dataset:
@@ -875,11 +959,11 @@ class IWSLT2017Dataset(SourceDataset, TextBaseDataset):
 
     Args:
         dataset_dir (str): Path to the root directory that contains the dataset.
-        usage (str, optional): Acceptable usages include "train", "valid", "test" and "all" (default=None, all samples).
-        language_pair (list, optional): List containing src and tgt language, supported values are ("en", "nl"),
-            ("en", "de"), ("en", "it"), ("en", "ro"), ("nl", "en"), ("nl", "de"), ("nl", "it"), ("nl", "ro"),
-            ("de", "en"), ("de", "nl"), ("de", "it"), ("de", "ro"), ("it", "en"), ("it", "nl"), ("it", "de"),
-            ("it", "ro"), (`ro`, `en`), (`ro`, `nl`), (`ro`, `de`), (`ro`, `it`) (default=(`de`, `en`)).
+        usage (str, optional): Acceptable usages include 'train', 'valid', 'test' and 'all' (default=None, all samples).
+        language_pair (list, optional): List containing src and tgt language, supported values are ('en', 'nl'),
+            ('en', 'de'), ('en', 'it'), ('en', 'ro'), ('nl', 'en'), ('nl', 'de'), ('nl', 'it'), ('nl', 'ro'),
+            ('de', 'en'), ('de', 'nl'), ('de', 'it'), ('de', 'ro'), ('it', 'en'), ('it', 'nl'), ('it', 'de'),
+            ('it', 'ro'), ('ro', 'en'), ('ro', 'nl'), ('ro', 'de'), ('ro', 'it') (default=('de', 'en')).
         num_samples (int, optional): Number of samples (rows) to read (default=None, reads the full dataset).
         shuffle (Union[bool, Shuffle level], optional): Perform reshuffling of the data every epoch
             (default=Shuffle.GLOBAL).
@@ -907,7 +991,7 @@ class IWSLT2017Dataset(SourceDataset, TextBaseDataset):
 
     Examples:
         >>> iwslt2017_dataset_dir = "/path/to/iwslt207_dataset_dir"
-        >>> dataset = ds.IWSLT2017Dataset(dataset_files=iwslt2017_dataset_dir, usage='all', language_pair=('de', 'en'))
+        >>> dataset = ds.IWSLT2017Dataset(dataset_dir=iwslt2017_dataset_dir, usage='all', language_pair=('de', 'en'))
 
     About IWSLT2017 dataset:
 
@@ -961,6 +1045,106 @@ class IWSLT2017Dataset(SourceDataset, TextBaseDataset):
                                  self.shuffle_flag, self.num_shards, self.shard_id)
 
 
+class Multi30kDataset(SourceDataset, TextBaseDataset):
+    """
+    A source dataset that reads and parses Multi30k dataset.
+
+    The generated dataset has two columns :py:obj:`[text, translation]`.
+    The tensor of column :py:obj:'text' is of the string type.
+    The tensor of column :py:obj:'translation' is of the string type.
+
+      Args:
+        dataset_dir (str): Path to the root directory that contains the dataset.
+        usage (str, optional): Acceptable usages include 'train', 'test, 'valid' or 'all' (default='all').
+        language_pair (str, optional): Acceptable language_pair include ['en', 'de'], ['de', 'en']
+            (default=['en', 'de']).
+        num_samples (int, optional): The number of images to be included in the dataset
+            (default=None, all samples).
+        num_parallel_workers (int, optional): Number of workers to read the data
+            (default=None, number set in the config).
+        shuffle (Union[bool, Shuffle level], optional): Perform reshuffling of the data every epoch
+            (default=Shuffle.GLOBAL).
+            If shuffle is False, no shuffling will be performed;
+            If shuffle is True, the behavior is the same as setting shuffle to be Shuffle.GLOBAL
+            Otherwise, there are two levels of shuffling:
+
+            - Shuffle.GLOBAL: Shuffle both the files and samples.
+
+            - Shuffle.FILES: Shuffle files only.
+
+        num_shards (int, optional): Number of shards that the dataset will be divided
+            into (default=None). When this argument is specified, `num_samples` reflects
+            the max sample number of per shard.
+        shard_id (int, optional): The shard ID within num_shards (default=None). This
+            argument can only be specified when num_shards is also specified.
+        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing
+            (default=None, which means no cache is used).
+
+    Raises:
+        RuntimeError: If dataset_dir does not contain data files.
+        RuntimeError: If usage is not 'train', 'test', 'valid' or 'all'.
+        RuntimeError: If the length of language_pair is not equal to 2.
+        RuntimeError: If num_parallel_workers exceeds the max thread numbers.
+        RuntimeError: If num_shards is specified but shard_id is None.
+        RuntimeError: If shard_id is specified but num_shards is None.
+        RuntimeError: If num_samples is less than 0.
+
+    Examples:
+        >>> multi30k_dataset_dir = "/path/to/multi30k_dataset_directory"
+        >>> data = ds.Multi30kDataset(dataset_dir=multi30k_dataset_dir, usage='all', language_pair=['de', 'en'])
+
+    About Multi30k dataset:
+
+    Multi30K is a dataset to stimulate multilingual multimodal research for English-German.
+    It is based on the Flickr30k dataset, which contains images sourced from online
+    photo-sharing websites. Each image is paired with five English descriptions, which were
+    collected from Amazon Mechanical Turk. The Multi30K dataset extends the Flickr30K
+    dataset with translated and independent German sentences.
+
+    You can unzip the dataset files into the following directory structure and read by MindSpore's API.
+
+    .. code-block::
+
+        └── multi30k_dataset_directory
+              ├── training
+              │    ├── train.de
+              │    └── train.en
+              ├── validation
+              │    ├── val.de
+              │    └── val.en
+              └── mmt16_task1_test
+                   ├── val.de
+                   └── val.en
+
+    Citation:
+
+    .. code-block::
+
+        @article{elliott-EtAl:2016:VL16,
+        author    = {{Elliott}, D. and {Frank}, S. and {Sima'an}, K. and {Specia}, L.},
+        title     = {Multi30K: Multilingual English-German Image Descriptions},
+        booktitle = {Proceedings of the 5th Workshop on Vision and Language},
+        year      = {2016},
+        pages     = {70--74},
+        year      = 2016
+        }
+    """
+
+    @check_multi30k_dataset
+    def __init__(self, dataset_dir, usage=None, language_pair=None, num_samples=None,
+                 num_parallel_workers=None, shuffle=None, num_shards=None, shard_id=None, cache=None):
+        super().__init__(num_parallel_workers=num_parallel_workers, num_samples=num_samples, shuffle=shuffle,
+                         num_shards=num_shards, shard_id=shard_id, cache=cache)
+        self.dataset_dir = dataset_dir
+        self.usage = replace_none(usage, 'all')
+        self.language_pair = replace_none(language_pair, ["en", "de"])
+        self.shuffle = replace_none(shuffle, Shuffle.GLOBAL)
+
+    def parse(self, children=None):
+        return cde.Multi30kNode(self.dataset_dir, self.usage, self.language_pair, self.num_samples,
+                                self.shuffle_flag, self.num_shards, self.shard_id)
+
+
 class PennTreebankDataset(SourceDataset, TextBaseDataset):
     """
     A source dataset that reads and parses PennTreebank datasets.
@@ -970,7 +1154,7 @@ class PennTreebankDataset(SourceDataset, TextBaseDataset):
 
     Args:
         dataset_dir (str): Path to the root directory that contains the dataset.
-        usage (str, optional): Acceptable usages include `train`, `test`, 'valid' and `all`.
+        usage (str, optional): Acceptable usages include 'train', 'test', 'valid' and 'all'.
             'train' will read from 42,068 train samples of string type,
             'test' will read from 3,370 test samples of string type,
             'valid' will read from 3,761 test samples of string type,
@@ -1062,9 +1246,9 @@ class SogouNewsDataset(SourceDataset, TextBaseDataset):
 
     Args:
         dataset_dir (str): Path to the root directory that contains the dataset.
-        usage (str, optional): Usage of this dataset, can be `train`, `test` or `all` .
-            `train` will read from 450,000 train samples, `test` will read from 60,000 test samples,
-            `all` will read from all 510,000 samples (default=None, all samples).
+        usage (str, optional): Usage of this dataset, can be 'train', 'test' or 'all' .
+            'train' will read from 450,000 train samples, 'test' will read from 60,000 test samples,
+            'all' will read from all 510,000 samples (default=None, all samples).
         num_samples (int, optional): Number of samples (rows) to read (default=None, read all samples).
         shuffle (Union[bool, Shuffle level], optional): Perform reshuffling of the data every epoch
             (default=Shuffle.GLOBAL).
@@ -1092,7 +1276,7 @@ class SogouNewsDataset(SourceDataset, TextBaseDataset):
 
     Examples:
         >>> sogou_news_dataset_dir = "/path/to/sogou_news_dataset_dir"
-        >>> dataset = ds.SogouNewsDataset(dataset_files=sogou_news_dataset_dir, usage='all')
+        >>> dataset = ds.SogouNewsDataset(dataset_dir=sogou_news_dataset_dir, usage='all')
 
     About SogouNews Dataset:
 
@@ -1136,6 +1320,117 @@ class SogouNewsDataset(SourceDataset, TextBaseDataset):
     def parse(self, children=None):
         return cde.SogouNewsNode(self.dataset_dir, self.usage, self.num_samples, self.shuffle_flag,
                                  self.num_shards, self.shard_id)
+
+
+class SQuADDataset(SourceDataset, TextBaseDataset):
+    """
+    A source dataset that reads and parses SQuAD 1.1 and SQuAD 2.0 datasets.
+
+    The generated dataset with different versions and usages has the same output columns:
+        :py:obj:`[context, question, text, answer_start]`.
+    The tensor of column :py:obj:`context` is of the string type.
+    The tensor of column :py:obj:`question` is of the string type.
+    The tensor of column :py:obj:`text` is the answer in the context of the string type.
+    The tensor of column :py:obj:`answer_start` is the start index of answer in context,
+        which is of the uint32 type.
+
+    Args:
+        dataset_dir (str): Path to the root directory that contains the dataset.
+        usage (str, optional): Specify the `train`, `dev` or `all` part of dataset (default=None, all samples).
+        num_samples (int, optional): The number of samples to be included in the dataset
+            (default=None, will include all samples).
+        num_parallel_workers (int, optional): Number of workers to read the data
+            (default=None, number set in the config).
+        shuffle (Union[bool, Shuffle level], optional): Perform reshuffling of the data every epoch
+            (default=Shuffle.GLOBAL).
+            If shuffle is False, no shuffling will be performed;
+            If shuffle is True, the behavior is the same as setting shuffle to be Shuffle.GLOBAL
+            Otherwise, there are two levels of shuffling:
+
+            - Shuffle.GLOBAL: Shuffle both the files and samples.
+
+            - Shuffle.FILES: Shuffle files only.
+
+        num_shards (int, optional): Number of shards that the dataset will be divided into (default=None).
+            When this argument is specified, `num_samples` reflects the maximum sample number of per shard.
+        shard_id (int, optional): The shard ID within num_shards (default=None). This
+            argument can only be specified when num_shards is also specified.
+        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing
+            (default=None, which means no cache is used).
+
+    Raises:
+        RuntimeError: If dataset_dir does not contain data files.
+        RuntimeError: If num_parallel_workers exceeds the max thread numbers.
+        RuntimeError: If num_shards is specified but shard_id is None.
+        RuntimeError: If shard_id is specified but num_shards is None.
+
+    Examples:
+        >>> squad_dataset_dir = "/path/to/squad_dataset_file"
+        >>> dataset = ds.SQuADDataset(dataset_dir=squad_dataset_dir, usage='all')
+
+    About SQuAD dataset:
+
+    Stanford Question Answering Dataset (SQuAD) is a reading comprehension dataset, consisting of questions posed by
+    crowdworkers on a set of Wikipedia articles, where the answer to every question is a segment of text, or span,
+    from the corresponding reading passage, or the question might be unanswerable.
+
+    SQuAD 1.1, the previous version of the SQuAD dataset, contains 100,000+ question-answer pairs on 500+ articles.
+    SQuAD 2.0 combines the 100,000 questions in SQuAD 1.1 with over 50,000 unanswerable questions written adversarially
+    by crowdworkers to look similar to answerable ones. To do well on SQuAD 2.0, systems must not only answer questions
+    when possible, but also determine when no answer is supported by the paragraph and abstain from answering.
+
+    You can get the dataset files into the following structure and read by MindSpore's API,
+
+    For SQuAD 1.1:
+
+    .. code-block::
+        .
+        └── SQuAD1
+             ├── train-v1.1.json
+             └── dev-v1.1.json
+
+    For SQuAD 2.0:
+
+    .. code-block::
+        .
+        └── SQuAD2
+             ├── train-v2.0.json
+             └── dev-v2.0.json
+
+    Citation:
+
+    .. code-block::
+
+        @misc{rajpurkar2016squad,
+            title         = {SQuAD: 100,000+ Questions for Machine Comprehension of Text},
+            author        = {Pranav Rajpurkar and Jian Zhang and Konstantin Lopyrev and Percy Liang},
+            year          = {2016},
+            eprint        = {1606.05250},
+            archivePrefix = {arXiv},
+            primaryClass  = {cs.CL}
+        }
+
+        @misc{rajpurkar2018know,
+            title         = {Know What You Don't Know: Unanswerable Questions for SQuAD},
+            author        = {Pranav Rajpurkar and Robin Jia and Percy Liang},
+            year          = {2018},
+            eprint        = {1806.03822},
+            archivePrefix = {arXiv},
+            primaryClass  = {cs.CL}
+        }
+    """
+
+    @check_squad_dataset
+    def __init__(self, dataset_dir, usage=None, num_samples=None, num_parallel_workers=None,
+                 shuffle=Shuffle.GLOBAL, num_shards=None, shard_id=None, cache=None):
+        super().__init__(num_parallel_workers=num_parallel_workers, num_samples=num_samples, shuffle=shuffle,
+                         num_shards=num_shards, shard_id=shard_id, cache=cache)
+        self.dataset_dir = dataset_dir
+        self.usage = replace_none(usage, 'all')
+
+    def parse(self, children=None):
+        return cde.SQuADNode(self.dataset_dir, self.usage, self.num_samples, self.shuffle_flag,
+                             self.num_shards, self.shard_id)
 
 
 class TextFileDataset(SourceDataset, TextBaseDataset):
@@ -1203,9 +1498,9 @@ class UDPOSDataset(SourceDataset, TextBaseDataset):
 
     Args:
         dataset_dir (str): Path to the root directory that contains the dataset.
-        usage (str, optional): Usage of this dataset, can be `train`, `test`, `valid` or `all`. `train` will read from
-            12,543 train samples, `test` will read from 2,077 test samples, `valid` will read from 2,002 test samples,
-            `all` will read from all 16,622 samples (default=None, all samples).
+        usage (str, optional): Usage of this dataset, can be 'train', 'test', 'valid' or 'all'. 'train' will read from
+            12,543 train samples, 'test' will read from 2,077 test samples, 'valid' will read from 2,002 test samples,
+            'all' will read from all 16,622 samples (default=None, all samples).
         num_samples (int, optional): Number of samples (rows) to read (default=None, reads the full dataset).
         shuffle (Union[bool, Shuffle level], optional): Perform reshuffling of the data every epoch
             (default=Shuffle.GLOBAL).
@@ -1234,7 +1529,7 @@ class UDPOSDataset(SourceDataset, TextBaseDataset):
 
     Examples:
         >>> udpos_dataset_dir = "/path/to/udpos_dataset_dir"
-        >>> dataset = ds.UDPOSDataset(dataset_files=udpos_dataset_dir, usage='all')
+        >>> dataset = ds.UDPOSDataset(dataset_dir=udpos_dataset_dir, usage='all')
     """
 
     @check_udpos_dataset
@@ -1259,7 +1554,7 @@ class WikiTextDataset(SourceDataset, TextBaseDataset):
 
     Args:
         dataset_dir (str): Path to the root directory that contains the dataset.
-        usage (str, optional): Acceptable usages include `train`, `test`, 'valid' and `all` (default=None, all samples).
+        usage (str, optional): Acceptable usages include 'train', 'test', 'valid' and 'all' (default=None, all samples).
         num_samples (int, optional): Number of samples (rows) to read (default=None, reads the full dataset).
         num_parallel_workers (int, optional): Number of workers to read the data
             (default=None, number set in the config).
@@ -1340,8 +1635,8 @@ class YahooAnswersDataset(SourceDataset, TextBaseDataset):
 
     Args:
         dataset_dir (str): Path to the root directory that contains the dataset.
-        usage (str, optional): Usage of this dataset, can be `train`, `test` or `all`. `train` will read
-            from 1,400,000 train samples, `test` will read from 60,000 test samples, `all` will read from
+        usage (str, optional): Usage of this dataset, can be 'train', 'test' or 'all'. 'train' will read
+            from 1,400,000 train samples, 'test' will read from 60,000 test samples, 'all' will read from
             all 1,460,000 samples (default=None, all samples).
         num_samples (int, optional): The number of samples to be included in the dataset
             (default=None, will include all text).
@@ -1433,11 +1728,11 @@ class YelpReviewDataset(SourceDataset, TextBaseDataset):
 
     Args:
         dataset_dir (str): Path to the root directory that contains the dataset.
-        usage (str, optional): Usage of this dataset, can be `train`, `test` or `all`.
-            For Polarity, `train` will read from 560,000 train samples, `test` will read from 38,000 test samples,
-            `all` will read from all 598,000 samples.
-            For Full, `train` will read from 650,000 train samples, `test` will read from 50,000 test samples,
-            `all` will read from all 700,000 samples (default=None, all samples).
+        usage (str, optional): Usage of this dataset, can be 'train', 'test' or 'all'.
+            For Polarity, 'train' will read from 560,000 train samples, 'test' will read from 38,000 test samples,
+            'all' will read from all 598,000 samples.
+            For Full, 'train' will read from 650,000 train samples, 'test' will read from 50,000 test samples,
+            'all' will read from all 700,000 samples (default=None, all samples).
         num_samples (int, optional): Number of samples (rows) to read (default=None, reads all samples).
         shuffle (Union[bool, Shuffle level], optional): Perform reshuffling of the data every epoch
             (default=Shuffle.GLOBAL).

@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -24,7 +24,7 @@
 #include "utils/hash_set.h"
 
 namespace mindspore {
-enum LocDumpMode { kOff = 0, kTopStack = 1, kWholeStack = 2, kInValid = 3 };
+enum LocDumpMode : int { kOff = 0, kTopStack = 1, kWholeStack = 2, kInValid = 3 };
 auto constexpr kDumpConfigLineLevel0 = "LINE_LEVEL0";
 auto constexpr kDumpConfigLineLevel1 = "LINE_LEVEL1";
 auto constexpr kDumpConfigLineLevel2 = "LINE_LEVEL2";
@@ -37,11 +37,14 @@ typedef struct DumpConfig {
 } DumpConfig;
 
 constexpr char PARALLEL_STRATEGY[] = "strategy";
-void DumpIR(const std::string &filename, const FuncGraphPtr &func_graph, bool dump_full_name = false,
+void DumpIR(const std::string &filename, const FuncGraphPtr &graph, bool dump_full_name = false,
             LocDumpMode dump_location = kOff, const std::string &target_file = "");
+void DumpIR(std::ostringstream &graph_buffer, const FuncGraphPtr &graph, bool dump_full_name = false,
+            LocDumpMode dump_location = kOff);
+
 void GatherInputAndOutputInferType(std::ostringstream &buffer, const AnfNodePtr &node);
 
-void DumpIRForRDR(const std::string &filename, const FuncGraphPtr &func_graph, bool dump_full_name = false,
+void DumpIRForRDR(const std::string &filename, const FuncGraphPtr &graph, bool dump_full_name = false,
                   LocDumpMode dump_location = kOff);
 const std::string ToShortString(const TypeId &typeId);
 DumpConfig GetDumpConfig();

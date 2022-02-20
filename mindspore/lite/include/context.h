@@ -46,7 +46,7 @@ typedef struct NpuDeviceInfo {
 
 /// \brief AscendDeviceInfo defined for Ascend's configuration information.
 typedef struct AscendDeviceInfo {
-  uint32_t device_id_;
+  uint32_t device_id_ = 0;
   std::string batch_size_;
   std::string image_size_;
 } AscendDeviceInfo;
@@ -75,11 +75,12 @@ struct Context {
   Vector<int> affinity_core_list_; /**< explicitly specify the core to be bound. priority use affinity core list */
   AllocatorPtr allocator = nullptr;
 #ifndef NOT_USE_STL
-  DeviceContextVector device_list_ = {{DT_CPU, {false, MID_CPU}}};
+  DeviceContextVector device_list_ = {{DT_CPU, {{false, MID_CPU}}}};
 #else
   DeviceContextVector device_list_;
 #endif  // NOT_USE_STL
   DelegatePtr delegate = nullptr;
+  bool float_mode = false; /**< convert full quant model to float model */
 };
 }  // namespace mindspore::lite
 #endif  // MINDSPORE_LITE_INCLUDE_CONTEXT_H_

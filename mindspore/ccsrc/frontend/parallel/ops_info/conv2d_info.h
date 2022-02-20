@@ -53,6 +53,7 @@ class Conv2DInfo : public OperatorInfo {
   void InferAdjacentRankInfo();
   std::vector<int64_t> GetAdjacentRankIdsAndBiases(int64_t rank_id, const std::string &dimension);
   void InferOverlapSize();
+  void CheckOverlapSizeNonNegative();
   void InferOverlapSizeForHDim();
   void InferOverlapSizeForWDim();
   void InferNewOperatorAttrs();
@@ -67,7 +68,8 @@ class Conv2DInfo : public OperatorInfo {
   void ComputeReplaceGraph(const CNodePtr &cnode);
 
   int64_t out_channel_ = 1;
-  std::vector<int64_t> kernel_size_;  // two integers
+  std::vector<int64_t> kernel_size_;               // two integers
+  std::vector<int64_t> kernel_size_use_dilation_;  // two integers, it is dilation * (kernel_size - 1) + 1
   int64_t mode_ = 1;
   int64_t pad_mode_ = 0;           // "pad": 0; "same": 1; "valid": 2;
   std::vector<int64_t> pad_list_;  // four integers
@@ -141,9 +143,9 @@ class Conv2DInfo : public OperatorInfo {
   virtual int64_t ComputeOverlapRightSizeByRankBias(int64_t rank_bias);
 
  private:
-  Status CheckHWStrategySameModeByDimension(int64_t strategy, const std::string &dimension);
-  Status CheckHWStrategySameMode(int64_t h_strategy, int64_t w_strategy);
   Status CheckHWStrategyValidMode(int64_t h_strategy, int64_t w_strategy);
+  Status CheckHWStrategyPadModeByDimension(int64_t strategy, const std::string &dimension);
+  Status CheckHWStrategyPadMode(int64_t h_strategy, int64_t w_strategy);
 };
 
 class Conv2DBackpropInputInfo : public Conv2DInfo {

@@ -3,7 +3,7 @@ mindspore.nn.WarmUpLR
 
 .. py:class:: mindspore.nn.WarmUpLR(learning_rate, warmup_steps)
 
-    学习率热身。
+    预热学习率。
 
     对于当前step，计算学习率的公式为：
 
@@ -12,7 +12,7 @@ mindspore.nn.WarmUpLR
 
     其中，
 
-    .. math:
+    .. math::
         tmp\_step=min(current\_step, warmup\_steps)
 
     **参数：**
@@ -22,7 +22,7 @@ mindspore.nn.WarmUpLR
 
     **输入：**
 
-    - **global_step** (Tensor) - 当前step数。
+    - **global_step** (Tensor) - 当前step数，即current_step。
 
     **输出：**
 
@@ -34,20 +34,3 @@ mindspore.nn.WarmUpLR
     - **TypeError** - `warmup_steps` 不是int。
     - **ValueError** - `warmup_steps` 小于1。
     - **ValueError** - `learning_rate` 小于或等于0。
-
-    **支持平台：**
-
-    ``Ascend`` ``GPU``
-
-    **样例：**
-
-    >>> import mindspore
-    >>> from mindspore import Tensor, nn
-    >>>
-    >>> learning_rate = 0.1
-    >>> warmup_steps = 2
-    >>> global_step = Tensor(2, mindspore.int32)
-    >>> warmup_lr = nn.WarmUpLR(learning_rate, warmup_steps)
-    >>> result = warmup_lr(global_step)
-    >>> print(result)
-    0.1

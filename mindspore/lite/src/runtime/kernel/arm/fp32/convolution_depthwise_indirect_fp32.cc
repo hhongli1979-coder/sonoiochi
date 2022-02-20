@@ -16,7 +16,7 @@
 
 #include "src/runtime/kernel/arm/fp32/convolution_depthwise_indirect_fp32.h"
 #include "include/errorcode.h"
-#ifdef USING_SERVING
+#ifdef SERVER_INFERENCE
 #include "src/pack_weight_manager.h"
 #endif
 
@@ -101,7 +101,7 @@ int ConvolutionDepthwiseIndirectCPUKernel::ReSize() {
   return RET_OK;
 }
 
-int ConvolutionDepthwiseIndirectCPUKernel::Execute(int task_id) {
+int ConvolutionDepthwiseIndirectCPUKernel::DoExecute(int task_id) {
   ConvDwIndirection(output_ptr_, indirect_buffer_, reinterpret_cast<float *>(packed_weight_),
                     reinterpret_cast<float *>(bias_data_), zero_ptr_, conv_param_, task_id);
   return RET_OK;
@@ -109,7 +109,7 @@ int ConvolutionDepthwiseIndirectCPUKernel::Execute(int task_id) {
 
 int ConvDwIndirectRun(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   auto conv_dw = reinterpret_cast<ConvolutionDepthwiseIndirectCPUKernel *>(cdata);
-  auto ret = conv_dw->Execute(task_id);
+  auto ret = conv_dw->DoExecute(task_id);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "ConvolutionDepthwiseIndirectRun error task_id[" << task_id << "] error_code[" << ret << "]";
     return RET_ERROR;
@@ -202,7 +202,7 @@ int ConvolutionDepthwiseIndirectCPUKernel::MallocWeightBiasData() {
   int pack_weight_size = div_flag * batch_flag * weight_tensor->Height() * weight_tensor->Width();
   if (!op_parameter_->is_train_session_) {
     CHECK_LESS_RETURN(MAX_MALLOC_SIZE, pack_weight_size * sizeof(float));
-#ifdef USING_SERVING
+#ifdef SERVER_INFERENCE
     auto packed = lite::PackWeightManager::GetInstance()->GetPackedTensor(
       in_tensors_[1], static_cast<size_t>(pack_weight_size * sizeof(float)));
     packed_weight_ = packed.second;

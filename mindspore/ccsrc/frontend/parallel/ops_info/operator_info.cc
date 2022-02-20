@@ -113,6 +113,18 @@ Status OperatorInfo::CheckStrategyValue(const StrategyPtr &strategy, const Shape
         return FAILED;
       }
 
+      int64_t shape_value = sub_input_shape.at(j);
+      if ((shape_value % strategy_value) != 0) {
+        if (is_auto_parallel_) {
+          MS_LOG(DEBUG) << name_ << ": The strategy is " << StrategyToString(stra) << ", shape " << shape_value
+                        << " cannot be divisible by strategy value " << strategy_value;
+        } else {
+          MS_LOG(ERROR) << name_ << ": The strategy is " << StrategyToString(stra) << ", shape " << shape_value
+                        << " cannot be divisible by strategy value " << strategy_value;
+        }
+        return FAILED;
+      }
+
       if ((LongToUlong(strategy_value) & LongToUlong(strategy_value - 1)) != 0) {
         if ((g_device_manager->DeviceNum() & (g_device_manager->DeviceNum() - 1)) != 0) {
           MS_LOG(WARNING) << "The device num is not the power of 2, thus do not check the strategy as power of 2";
@@ -124,18 +136,6 @@ Status OperatorInfo::CheckStrategyValue(const StrategyPtr &strategy, const Shape
         } else {
           MS_LOG(ERROR) << name_ << ": The strategy is " << StrategyToString(stra)
                         << ", the value of strategy must be the power of 2, but get " << strategy_value;
-        }
-        return FAILED;
-      }
-
-      int64_t shape_value = sub_input_shape.at(j);
-      if ((shape_value % strategy_value) != 0) {
-        if (is_auto_parallel_) {
-          MS_LOG(DEBUG) << name_ << ": The strategy is " << StrategyToString(stra) << ", shape " << shape_value
-                        << " cannot be divisible by strategy value " << strategy_value;
-        } else {
-          MS_LOG(ERROR) << name_ << ": The strategy is " << StrategyToString(stra) << ", shape " << shape_value
-                        << " cannot be divisible by strategy value " << strategy_value;
         }
         return FAILED;
       }
@@ -1390,6 +1390,16 @@ Status OperatorInfo::SetCostUnderStrategyBase(const StrategyPtr &strategy) {
   return SUCCESS;
 }
 
+CostPtrList OperatorInfo::GetCostByStrategyPtr(const StrategyPtr &strategy) {
+  auto target = std::find_if(
+    strategy_cost_.begin(), strategy_cost_.end(),
+    [&](const std::shared_ptr<StrategyWithCost> &stra_cost) { return stra_cost->strategy_ptr == strategy; });
+  if (target == strategy_cost_.end()) {
+    MS_LOG(ERROR) << "There is no StrategyWithCost with a strategy";
+  }
+  return (*target)->cost_list;
+}
+
 TensorLayout OperatorInfo::GetInputLayoutFromSWCByStrategy(const StrategyPtr &stra, size_t input_index) {
   auto is_target = [&](const std::shared_ptr<StrategyWithCost> &swc) { return swc->strategy_ptr->IsEqual(stra); };
   auto it = std::find_if(strategy_cost_.begin(), strategy_cost_.end(), is_target);
@@ -1918,6 +1928,12 @@ AnfNodePtr CreateValueTupleAnfNodePtr(const std::vector<int64_t> &value_tuple) {
   auto value_ptr = MakeValue(value_tuple)->cast<ValueTuplePtr>();
   auto value_node = NewValueNode(value_ptr);
   return value_node->cast<AnfNodePtr>();
+}
+
+AnfNodePtr CreateTensorTupleAnfNodePtr(const tensor::TensorPtrList &tensor_tuple) {
+  auto tensor_ptr = MakeValue(tensor_tuple)->cast<ValueTuplePtr>();
+  auto tensor_node = NewValueNode(tensor_ptr);
+  return tensor_node->cast<AnfNodePtr>();
 }
 }  // namespace parallel
 }  // namespace mindspore

@@ -13,20 +13,12 @@ mindspore.dataset.WeightedRandomSampler
 
     **异常：**
 
-    - **TypeError：** `weights` 元素的类型不是数字。
-    - **TypeError：** `num_samples` 不是整数值。
-    - **TypeError：** `replacement` 不是布尔值。
-    - **RuntimeError：** `weights` 为空或全为零。
-    - **ValueError：** `num_samples` 为负值。
-
-    **样例：**
-
-    >>> weights = [0.9, 0.01, 0.4, 0.8, 0.1, 0.1, 0.3]
-    >>>
-    >>> # 创建一个WeightedRandomSampler，将对4个元素进行有放回采样
-    >>> sampler = ds.WeightedRandomSampler(weights, 4)
-    >>> dataset = ds.ImageFolderDataset(image_folder_dataset_dir,
-    ...                                 num_parallel_workers=8,
-    ...                                 sampler=sampler)
+    - **TypeError** `weights` 元素的类型不是数字。
+    - **TypeError** `num_samples` 不是整数值。
+    - **TypeError** `replacement` 不是布尔值。
+    - **RuntimeError** `weights` 为空或全为零。
+    - **ValueError** `num_samples` 为负值。
 
     .. include:: mindspore.dataset.BuiltinSampler.rst
+
+    .. include:: mindspore.dataset.BuiltinSampler.b.rst

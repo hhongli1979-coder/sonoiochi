@@ -21,11 +21,13 @@ constexpr static int kMaxNumOfDevices = 3;
 
 void ContextUtils::SetContextAttr(int32_t thread_num, bool enable_parallel,
                                   const std::vector<int32_t> &affinity_core_list,
-                                  const std::shared_ptr<Delegate> &delegate, lite::InnerContext *inner_context) {
+                                  const std::shared_ptr<Delegate> &delegate, lite::InnerContext *inner_context,
+                                  bool float_mode) {
   inner_context->thread_num_ = thread_num;
   inner_context->enable_parallel_ = enable_parallel;
   inner_context->affinity_core_list_ = affinity_core_list;
   inner_context->delegate = delegate;
+  inner_context->float_mode = float_mode;
 }
 
 Status ContextUtils::AddCpuDevice(const std::shared_ptr<Allocator> &allocator, int affinity_mode, bool enable_fp16,
@@ -36,7 +38,7 @@ Status ContextUtils::AddCpuDevice(const std::shared_ptr<Allocator> &allocator, i
     MS_LOG(ERROR) << "Invalid affinity mode, only supports 0:no affinities, 1:big cores first, 2:little cores first.";
     return kLiteInputParamInvalid;
   }
-  lite::DeviceInfo device_info = {0};
+  lite::DeviceInfo device_info;
   device_info.cpu_device_info_ = {enable_fp16, static_cast<lite::CpuBindMode>(affinity_mode)};
   inner_context->device_list_.push_back({lite::DT_CPU, device_info, provider, provider_device, allocator});
   return kSuccess;
@@ -46,7 +48,7 @@ Status ContextUtils::AddGpuDevice(bool enable_fp16, uint32_t device_id, int rank
                                   bool enable_gl_texture, void *gl_context, void *gl_display,
                                   const std::string &provider, const std::string &provider_device,
                                   const std::shared_ptr<Allocator> &allocator, lite::InnerContext *inner_context) {
-  lite::DeviceInfo device_info = {0};
+  lite::DeviceInfo device_info;
   device_info.gpu_device_info_ = {enable_fp16,       device_id,  rank_id,   group_size,
                                   enable_gl_texture, gl_context, gl_display};
   inner_context->device_list_.push_back({lite::DT_GPU, device_info, provider, provider_device, allocator});
@@ -54,14 +56,14 @@ Status ContextUtils::AddGpuDevice(bool enable_fp16, uint32_t device_id, int rank
 }
 
 Status ContextUtils::AddNpuDevice(int frequency, lite::InnerContext *inner_context) {
-  lite::DeviceInfo device_info = {0};
+  lite::DeviceInfo device_info;
   device_info.npu_device_info_ = {frequency};
   inner_context->device_list_.push_back({lite::DT_NPU, device_info});
   return kSuccess;
 }
 
 Status ContextUtils::AddAscendDevice(lite::InnerContext *inner_context, DeviceInfoContext *device) {
-  lite::DeviceInfo device_info = {0};
+  lite::DeviceInfo device_info;
   auto ascend_context = device->Cast<AscendDeviceInfo>();
   device_info.ascend_device_info_ = {ascend_context->GetDeviceID(), ascend_context->GetDynamicBatchSize(),
                                      ascend_context->GetDynamicImageSize()};
@@ -81,7 +83,7 @@ lite::InnerContext *ContextUtils::Convert(Context *context) {
     return nullptr;
   }
   SetContextAttr(context->GetThreadNum(), context->GetEnableParallel(), context->GetThreadAffinityCoreList(),
-                 context->GetDelegate(), inner_context.get());
+                 context->GetDelegate(), inner_context.get(), context->GetMultiModalHW());
   inner_context->device_list_.clear();
   Status ret = kLiteError;
   for (auto &device : device_list) {
@@ -95,13 +97,14 @@ lite::InnerContext *ContextUtils::Convert(Context *context) {
                          cpu_context->GetProvider(), cpu_context->GetProviderDevice(), inner_context.get());
     } else if (device->GetDeviceType() == kGPU) {
       auto gpu_context = device->Cast<GPUDeviceInfo>();
+#ifdef ENABLE_OPENGL_TEXTURE
+      bool enable_gl_texture = gpu_context->GetEnableGLTexture();
+      void *gl_context = gpu_context->GetGLContext();
+      void *gl_display = gpu_context->GetGLDisplay();
+#else
       bool enable_gl_texture = false;
       void *gl_context = nullptr;
       void *gl_display = nullptr;
-#ifdef ENABLE_OPENGL_TEXTURE
-      enable_gl_texture = gpu_context->GetEnableGLTexture();
-      gl_context = gpu_context->GetGLContext();
-      gl_display = gpu_context->GetGLDisplay();
 #endif
       ret =
         AddGpuDevice(gpu_context->GetEnableFP16(), gpu_context->GetDeviceID(), gpu_context->GetRankID(),
@@ -138,7 +141,7 @@ lite::InnerContext *ContextUtils::Convert(const ContextC *context_c) {
   Status ret = kLiteError;
   for (auto &device_info_c : device_list) {
     MS_CHECK_TRUE_RET(device_info_c != nullptr, nullptr);
-    lite::DeviceInfo device_info = {0};
+    lite::DeviceInfo device_info = {{0}};
     if (device_info_c->device_type == kMSDeviceTypeCPU) {
       if (device_info_c->allocator == nullptr) {
         device_info_c->allocator = Allocator::Create();

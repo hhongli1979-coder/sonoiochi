@@ -12,18 +12,8 @@ mindspore.dataset.SubsetSampler
 
     **异常：**
 
-    - **TypeError：** `indices` 的类型不是整数。
-    - **TypeError：** `num_samples` 不是整数值。
-    - **ValueError：** `num_samples` 为负值。
-
-    **样例：**
-
-    >>> indices = [0, 1, 2, 3, 4, 5]
-    >>>
-    >>> # 创建SubsetSampler，根据提供的索引序列，对数据集进行采样
-    >>> sampler = ds.SubsetSampler(indices)
-    >>> dataset = ds.ImageFolderDataset(image_folder_dataset_dir,
-    ...                                 num_parallel_workers=8,
-    ...                                 sampler=sampler)
+    - **TypeError** `indices` 的类型不是整数。
+    - **TypeError** `num_samples` 不是整数值。
+    - **ValueError** `num_samples` 为负值。
 
     .. include:: mindspore.dataset.BuiltinSampler.rst

@@ -56,7 +56,7 @@ float *ConvolutionDelegateCPUKernel::CopyData(const lite::Tensor *tensor) {
     return nullptr;
   }
   MS_ASSERT(tensor->data() != nullptr);
-  memcpy(data, tensor->data(), tensor->Size());
+  (void)memcpy(data, tensor->data(), tensor->Size());
   return data;
 }
 
@@ -109,6 +109,19 @@ int ConvolutionDelegateCPUKernel::GetBiasData() {
 int ConvolutionDelegateCPUKernel::Prepare() {
   CHECK_LESS_RETURN(in_tensors_.size(), C2NUM);
   CHECK_LESS_RETURN(out_tensors_.size(), 1);
+  CHECK_NULL_RETURN(in_tensors_.at(SECOND_INPUT));
+
+  if (in_tensors_.at(SECOND_INPUT)->data_type() != kNumberTypeFloat32 &&
+      in_tensors_.at(SECOND_INPUT)->data_type() != kNumberTypeFloat16) {
+    MS_LOG(ERROR) << "conv weight data type invalid. " << in_tensors_.at(SECOND_INPUT)->data_type();
+    return RET_ERROR;
+  }
+  if (in_tensors_.size() == DIMENSION_3D && in_tensors_.at(THIRD_INPUT) != nullptr &&
+      in_tensors_.at(THIRD_INPUT)->data_type() != kNumberTypeFloat32) {
+    MS_LOG(ERROR) << "conv bias data type invalid. " << in_tensors_.at(THIRD_INPUT)->data_type();
+    return RET_ERROR;
+  }
+
   auto ret = GetWeightAndBias();
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Get weight and bias failed.";
@@ -276,7 +289,7 @@ kernel::InnerKernel *CpuConvDwFp32KernelCreator(const std::vector<lite::Tensor *
 kernel::InnerKernel *CpuGroupConvFp32KernelCreator(const std::vector<lite::Tensor *> &inputs,
                                                    const std::vector<lite::Tensor *> &outputs,
                                                    OpParameter *op_parameter, const lite::InnerContext *ctx) {
-  auto *group_conv_creator = new GroupConvCreator(inputs, outputs, op_parameter, ctx, false, kNumberTypeFloat32);
+  auto *group_conv_creator = new GroupConvCreator(inputs, outputs, op_parameter, false, kNumberTypeFloat32);
   auto group_kernel = new (std::nothrow) GroupConvolutionFp32CPUKernel(
     op_parameter, inputs, outputs, ctx, group_conv_creator, reinterpret_cast<ConvParameter *>(op_parameter)->group_);
   if (group_kernel == nullptr) {

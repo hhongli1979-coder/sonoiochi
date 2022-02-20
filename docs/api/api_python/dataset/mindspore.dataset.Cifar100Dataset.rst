@@ -5,7 +5,7 @@ mindspore.dataset.Cifar100Dataset
 
     读取和解析CIFAR-100数据集的源文件构建数据集。
 
-    生成的数据集有三列: `[image, coarse_label, fine_label]`。 `image` 列的数据类型为uint8。 `coarse_label` 和 `fine_labels` 列的数据类型为uint32。
+    生成的数据集有三列: `[image, coarse_label, fine_label]` 。 `image` 列的数据类型为uint8。 `coarse_label` 和 `fine_labels` 列的数据类型为uint32。
 
     **参数：**
 
@@ -18,17 +18,18 @@ mindspore.dataset.Cifar100Dataset
     - **sampler** (Sampler, 可选) - 指定从数据集中选取样本的采样器，默认值：None，下表中会展示不同配置的预期行为。
     - **num_shards** (int, 可选) - 指定分布式训练时将数据集进行划分的分片数，默认值：None。指定此参数后， `num_samples` 表示每个分片的最大样本数。
     - **shard_id** (int, 可选) - 指定分布式训练时使用的分片ID号，默认值：None。只有当指定了 `num_shards` 时才能指定此参数。
-    - **cache** (DatasetCache, 可选) - 单节点数据缓存服务，用于加快数据集处理，详情请阅读`单节点数据缓存 <https://www.mindspore.cn/docs/programming_guide/zh-CN/master/cache.html>`_ 。默认值：None，不使用缓存。
+    - **cache** (DatasetCache, 可选) - 单节点数据缓存服务，用于加快数据集处理，详情请阅读 `单节点数据缓存 <https://www.mindspore.cn/docs/programming_guide/zh-CN/master/cache.html>`_ 。默认值：None，不使用缓存。
 
     **异常：**
 
-    - **RuntimeError:** `dataset_dir` 路径下不包含数据文件。
-    - **RuntimeError:** `num_parallel_workers` 参数超过系统最大线程数。
-    - **RuntimeError:** 同时指定了 `sampler` 和 `shuffle` 参数。
-    - **RuntimeError:** 同时指定了 `sampler` 和 `num_shards` 参数。
-    - **RuntimeError:** 指定了 `num_shards` 参数，但是未指定 `shard_id` 参数。
-    - **RuntimeError:** 指定了 `shard_id` 参数，但是未指定 `num_shards` 参数。
-    - **ValueError:**  `shard_id` 参数错误（小于0或者大于等于 `num_shards`）。
+    - **RuntimeError** - `dataset_dir` 路径下不包含数据文件。
+    - **ValueError** - `num_parallel_workers` 参数超过系统最大线程数。
+    - **ValueError** - `usage` 参数取值不为'train'、'test'或'all'。
+    - **RuntimeError** - 同时指定了 `sampler` 和 `shuffle` 参数。
+    - **RuntimeError** - 同时指定了 `sampler` 和 `num_shards` 参数。
+    - **RuntimeError** - 指定了 `num_shards` 参数，但是未指定 `shard_id` 参数。
+    - **RuntimeError** - 指定了 `shard_id` 参数，但是未指定 `num_shards` 参数。
+    - **ValueError** - `shard_id` 参数错误（小于0或者大于等于 `num_shards`）。
 
     .. note:: 此数据集可以指定参数 `sampler` ，但参数 `sampler` 和参数 `shuffle` 的行为是互斥的。下表展示了几种合法的输入参数组合及预期的行为。
 
@@ -57,18 +58,6 @@ mindspore.dataset.Cifar100Dataset
        * - `sampler` 实例
          - False
          - 不允许
-
-    **样例：**
-
-    >>> cifar100_dataset_dir = "/path/to/cifar100_dataset_directory"
-    >>>
-    >>> # 1)  按数据集文件的读取顺序，依次获取CIFAR-100数据集中的所有样本
-    >>> dataset = ds.Cifar100Dataset(dataset_dir=cifar100_dataset_dir, shuffle=False)
-    >>>
-    >>> # 2)  从CIFAR100数据集中随机抽取350个样本
-    >>> dataset = ds.Cifar100Dataset(dataset_dir=cifar100_dataset_dir, num_samples=350, shuffle=True)
-    >>>
-    >>> #  提示： 在CIFAR-100数据集生成的数据集对象中，每一次迭代得到的数据行都有"image", "fine_label" 和 "coarse_label"三个键
 
     **关于CIFAR-100数据集:**
 
@@ -100,6 +89,8 @@ mindspore.dataset.Cifar100Dataset
     .. include:: mindspore.dataset.Dataset.add_sampler.rst
 
     .. include:: mindspore.dataset.Dataset.rst
+
+    .. include:: mindspore.dataset.Dataset.d.rst
 
     .. include:: mindspore.dataset.Dataset.use_sampler.rst
 

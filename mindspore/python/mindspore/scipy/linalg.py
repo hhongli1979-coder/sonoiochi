@@ -13,21 +13,19 @@
 # limitations under the License.
 # ============================================================================
 """Linear algebra submodule"""
+from .ops import Cholesky
+from .ops import EighNet
+from .ops import LU
+from .ops import SolveTriangular
+from .utils import _nd_transpose
+from .utils_const import _raise_value_error, _raise_type_error, _type_check
 from .. import numpy as mnp
 from .. import ops
-from .ops import SolveTriangular
-from .ops import CholeskySolver
-from .ops import Cholesky
-from .ops import LU
-from .ops import LUSolver
-from .ops import EighNet
-from ..ops import operations as P
-from ..ops import functional as F
 from ..common import dtype as mstype
-from .utils import float_types
-from .utils_const import _raise_value_error
+from ..ops import functional as F
+from ..ops import operations as P
 
-__all__ = ['block_diag', 'inv', 'eigh', 'lu_factor', 'lu']
+__all__ = ['block_diag', 'solve_triangular', 'inv', 'cho_factor', 'cholesky', 'cho_solve', 'eigh', 'lu_factor', 'lu']
 
 
 def block_diag(*arrs):
@@ -67,21 +65,19 @@ def block_diag(*arrs):
         >>> B = Tensor(onp.array([[3, 4, 5], [6, 7, 8]]))
         >>> C = Tensor(onp.array([[7]]))
         >>> P = Tensor(onp.zeros((2, ), dtype='int32'))
-        >>> block_diag(A, B, C)
-        Tensor(shape=[5, 6], dtype=Int64, value=
-        [[1, 0, 0, 0, 0, 0],
-         [0, 1, 0, 0, 0, 0],
-         [0, 0, 3, 4, 5, 0],
-         [0, 0, 6, 7, 8, 0],
-         [0, 0, 0, 0, 0, 7]])
-        >>> block_diag(A, P, B, C)
-        Tensor(shape=[6, 8], dtype=Int64, value=
-        [[1, 0, 0 ... 0, 0, 0],
-         [0, 1, 0 ... 0, 0, 0],
-         [0, 0, 0 ... 0, 0, 0],
-         [0, 0, 0 ... 4, 5, 0],
-         [0, 0, 0 ... 7, 8, 0],
-         [0, 0, 0 ... 0, 0, 7]])
+        >>> print(block_diag(A, B, C))
+        [[1 0 0 0 0 0]
+         [0 1 0 0 0 0]
+         [0 0 3 4 5 0]
+         [0 0 6 7 8 0]
+         [0 0 0 0 0 7]]
+        >>> print(block_diag(A, P, B, C))
+        [[1 0 0 0 0 0 0 0]
+         [0 1 0 0 0 0 0 0]
+         [0 0 0 0 0 0 0 0]
+         [0 0 0 0 3 4 5 0]
+         [0 0 0 0 6 7 8 0]
+         [0 0 0 0 0 0 0 7]]
     """
     if not arrs:
         return mnp.zeros((1, 0))
@@ -99,46 +95,69 @@ def block_diag(*arrs):
     return accum
 
 
-def solve_triangular(A, b, trans=0, lower=False, unit_diagonal=False,
-                     overwrite_b=False, debug=None, check_finite=True):
+def solve_triangular(a, b, trans=0, lower=False, unit_diagonal=False,
+                     overwrite_b=False, debug=None, check_finite=False):
     """
-    Solve the equation `a x = b` for `x`, assuming a is a triangular matrix.
+    Assuming a is a batched triangular matrix, solve the equation
+
+    .. math::
+        a x = b
+
+    Note:
+        - `solve_triangular` is not supported on Windows platform yet.
+        - Only `float32`, `float64`, `int32`, `int64` are supported Tensor dtypes. If Tensor with dtype `int32` or
+          `int64` is passed, it will be cast to :class:`mstype.float64`.
 
     Args:
-        A (Tensor): A triangular matrix of shape :math:`(N, N)`.
-        b (Tensor): A Tensor of shape :math:`(M,)` or :math:`(M, N)`.
-            Right-hand side matrix in :math:`A x = b`.
-        lower (bool, optional): Use only data contained in the lower triangle of `a`.
-            Default is to use upper triangle.
-        trans (0, 1, 2, 'N', 'T', 'C', optional):
-            Type of system to solve:
-            trans:        system:
-                0 or 'N'        a x  = b
-                1 or 'T'        a^T x = b
-                2 or 'C'        a^H x = b
-        unit_diagonal (bool, optional): If True, diagonal elements of :math:`A` are assumed to be 1 and
-            will not be referenced.
-        overwrite_b (bool, optional): Allow overwriting data in :math:`b` (may enhance performance)
+        a (Tensor): A non-singular triangular matrix of shape :math:`(M, M)`.
+        b (Tensor): A Tensor of shape :math:`(M,)` or :math:`(M, N)`. Right-hand side matrix in :math:`a x = b`.
+        lower (bool, optional): Use only data contained in the lower triangle of `a`. Default: False.
+        trans (0, 1, 2, 'N', 'T', 'C', optional): Type of system to solve. Default: 0.
+
+            ========  =========
+            trans     system
+            ========  =========
+            0 or 'N'  a x  = b
+            1 or 'T'  a^T x = b
+            2 or 'C'  a^H x = b
+            ========  =========
+        unit_diagonal (bool, optional): If True, diagonal elements of :math:`a` are assumed to be 1 and
+            will not be referenced. Default: False.
+        overwrite_b (bool, optional): Allow overwriting data in :math:`b` (may enhance performance). Default: False.
+        debug (None): Not implemented now. Default: None.
         check_finite (bool, optional): Whether to check that the input matrices contain only finite numbers.
             Disabling may give a performance gain, but may result in problems
-            (crashes, non-termination) if the inputs do contain infinities or NaNs.
+            (crashes, non-termination) if the inputs do contain infinities or NaNs. Default: False.
 
     Returns:
         Tensor of shape :math:`(M,)` or :math:`(M, N)`,
-        which is the solution to the system :math:`A x = b`.
+        which is the solution to the system :math:`a x = b`.
         Shape of :math:`x` matches :math:`b`.
 
     Raises:
-        LinAlgError: If :math:`A` is singular
+        TypeError: If `a` is not Tensor.
+        ValueError: If `a` is not 2 dimension.
+        TypeError: If `b` is not Tensor.
+        ValueError: If `b` is not 1 or 2 dimension.
+        TypeError: If dtype of `a` and `b` are not the same.
+        ValueError: If the shape of `a` and `b` are not matched.
+        TypeError: If `trans` is not int or str.
+        ValueError: If `trans` is not in set {0, 1, 2, 'N', 'T', 'C'}.
+        TypeError: If `lower` is not bool.
+        TypeError: If `unit_diagonal` is not bool.
+        TypeError: If `overwrite_b` is not bool.
+        TypeError: If `check_finite` is not bool.
+        ValueError: If `debug` is not None.
+        ValueError: If `a` is singular matrix.
 
     Supported Platforms:
         ``CPU`` ``GPU``
 
     Examples:
-        Solve the lower triangular system :math:`A x = b`, where:
+        Solve the lower triangular system :math:`a x = b`, where::
 
                  [3  0  0  0]       [4]
-            A =  [2  1  0  0]   b = [2]
+            a =  [2  1  0  0]   b = [2]
                  [1  0  1  0]       [4]
                  [1  1  1  1]       [2]
 
@@ -146,19 +165,42 @@ def solve_triangular(A, b, trans=0, lower=False, unit_diagonal=False,
         >>> from mindspore.common import Tensor
         >>> import mindspore.numpy as mnp
         >>> from mindspore.scipy.linalg import solve_triangular
-        >>> A = Tensor(onp.array([[3, 0, 0, 0], [2, 1, 0, 0], [1, 0, 1, 0], [1, 1, 1, 1]], onp.float64))
+        >>> a = Tensor(onp.array([[3, 0, 0, 0], [2, 1, 0, 0], [1, 0, 1, 0], [1, 1, 1, 1]], onp.float64))
         >>> b = Tensor(onp.array([4, 2, 4, 2], onp.float64))
-        >>> x = solve_triangular(A, b, lower=True, unit_diagonal=False, trans='N')
-        >>> x
-        Tensor(shape=[4], dtype=Float32, value= [ 1.33333337e+00, -6.66666746e-01,  2.66666651e+00, -1.33333313e+00])
-        >>> mnp.dot(A, x)  # Check the result
-        Tensor(shape=[4], dtype=Float32, value= [ 4.00000000e+00,  2.00000000e+00,  4.00000000e+00,  2.00000000e+00])
+        >>> x = solve_triangular(a, b, lower=True, unit_diagonal=False, trans='N')
+        >>> print(x)
+        [ 1.33333333 -0.66666667  2.66666667 -1.33333333]
+        >>> print(mnp.dot(a, x))  # Check the result
+        [4. 2. 4. 2.]
     """
+    _type_check('trans', trans, (int, str), 'solve_triangular')
+    _type_check('lower', lower, [bool], 'solve_triangular')
+    _type_check('overwrite_b', overwrite_b, [bool], 'solve_triangular')
+    _type_check('check_finite', check_finite, [bool], 'solve_triangular')
+    if debug is not None:
+        _raise_value_error("For 'solve_triangular', currently only case debug=None of solve_triangular Implemented.")
+    if F.dtype(a) == F.dtype(b) and F.dtype(a) in (mstype.int32, mstype.int64):
+        a = F.cast(a, mstype.float64)
+        b = F.cast(b, mstype.float64)
+    if a.ndim != 2:
+        _raise_value_error("For 'solve_triangular', the dimension of `a` should be 2, but got ", a.ndim, ".")
+    if b.ndim != 1 and b.ndim != 2:
+        _raise_value_error("For 'solve_triangular', the dimension of `b` should be 1 or 2, but got ", b.ndim, ".")
+    if a.shape[0] != a.shape[1]:
+        _raise_value_error("For 'solve_triangular', the matrix `a` should be a square matrix like (N, N), "
+                           "but got ", a.shape, ".")
+    if a.shape[1] != b.shape[0]:
+        _raise_value_error("For 'solve_triangular', the last two dimensions of `a` and `b` should be matched, "
+                           "but got shape of ", a.shape, " and ", b.shape,
+                           ". Please make sure that the shape of `a` and `b` be like (N, N) X (N, M) or (N, N) X (N).")
+    if trans not in (0, 1, 2, 'N', 'T', 'C'):
+        _raise_value_error("For 'solve_triangular', the value of `trans` should be one of (0, 1, 2, 'N', 'T', 'C'), "
+                           "but got ", trans, ".")
     if isinstance(trans, int):
         trans_table = ['N', 'T', 'C']
         trans = trans_table[trans]
     solve = SolveTriangular(lower, unit_diagonal, trans)
-    return solve(A, b)
+    return solve(a, b)
 
 
 def inv(a, overwrite_a=False, check_finite=True):
@@ -170,7 +212,7 @@ def inv(a, overwrite_a=False, check_finite=True):
 
     Args:
         a (Tensor): Square matrix to be inverted. Note that if the input tensor is not a `float`,
-            then it will be casted to :class:`mstype.float32`.
+            then it will be cast to :class:`mstype.float32`.
         overwrite_a (bool, optional): Discard data in `a` (may improve performance). Default: False.
         check_finite (bool, optional): Whether to check that the input matrix contains only finite numbers.
             Disabling may give a performance gain, but may result in problems (crashes, non-termination)
@@ -192,16 +234,20 @@ def inv(a, overwrite_a=False, check_finite=True):
         >>> import mindspore.numpy as mnp
         >>> from mindspore.scipy.linalg import inv
         >>> a = Tensor(onp.array([[1., 2.], [3., 4.]]))
-        >>> inv(a)
-        Tensor(shape=[2, 2], dtype=Float64, value=
-        [[-2.00000000e+00,  1.00000000e+00],
-         [ 1.50000000e+00, -5.00000000e-01]])
-        >>> mnp.dot(a, inv(a))
-        Tensor(shape=[2, 2], dtype=Float64, value=
-        [[ 1.00000000e+00,  0.00000000e+00],
-         [ 8.88178420e-16,  1.00000000e+00]])
+        >>> print(inv(a))
+        [[-2.   1. ]
+         [ 1.5 -0.5]]
+        >>> print(mnp.dot(a, inv(a)))
+        [[1.0000000e+00 0.0000000e+00]
+         [8.8817842e-16 1.0000000e+00]]
     """
-    if F.dtype(a) not in float_types:
+    _type_check('overwrite_a', overwrite_a, [bool], 'inv')
+    _type_check('check_finite', check_finite, [bool], 'inv')
+    if F.dtype(a) not in (mstype.int32, mstype.int64, mstype.float32, mstype.float64):
+        _raise_type_error(
+            "mindspore.scipy.linalg.inv only support (Tensor[int32], Tensor[int64], Tensor[float32], "
+            "Tensor[float64]).")
+    if F.dtype(a) not in (mstype.float32, mstype.float64):
         a = F.cast(a, mstype.float32)
 
     matrix_inverse = P.MatrixInverse(adjoint=False)
@@ -210,34 +256,39 @@ def inv(a, overwrite_a=False, check_finite=True):
 
 def cho_factor(a, lower=False, overwrite_a=False, check_finite=True):
     """
-    Compute the Cholesky decomposition of a matrix, to use in cho_solve
-    Note that if the input tensor is not a `float`, then it will be casted to :class:'mstype.float32'.
-    Returns a matrix containing the Cholesky decomposition,
-    ``A = L L*`` or ``A = U* U`` of a Hermitian positive-definite matrix `a`.
-    The return value can be directly used as the first parameter to cho_solve.
+    Compute the cholesky decomposition of a matrix, to use in cho_solve.
+
+    Returns a matrix containing the cholesky decomposition,
+    :math:`a = l l*` or :math:`a = u* u` of a Hermitian positive-definite matrix `a`.
+    The return value can be directly used as the first parameter to `cho_solve`.
+
+    Note:
+        - `cho_factor` is not supported on Windows platform yet.
+        - Only `float32`, `float64`, `int32`, `int64` are supported Tensor dtypes. If Tensor with dtype `int32` or
+          `int64` is passed, it will be cast to :class:`mstype.float64`.
 
     .. warning::
         The returned matrix also contains random data in the entries not
-        used by the Cholesky decomposition. If you need to zero these
+        used by the cholesky decomposition. If you need to zero these
         entries, use the function `cholesky` instead.
 
     Args:
-        a (Tensor): square Matrix of (M, M) to be decomposed. Note that if the input tensor is not a `float`,
-            then it will be casted to :class:'mstype.float32'.
-        lower (bool, optional): Whether to compute the upper or lower triangular Cholesky factorization
-            (Default: upper-triangular)
-        overwrite_a(bool, optional): Whether to overwrite data in a (may improve performance)
+        a (Tensor): square Matrix of (M, M) to be decomposed.
+        lower (bool, optional): Whether to compute the upper or lower triangular cholesky factorization. Default: False.
+        overwrite_a(bool, optional): Whether to overwrite data in a (may improve performance). Default: False.
+            in mindspore, this arg does not work right now.
         check_finite(bool, optional): Whether to check that the input matrix contains only finite numbers.
             Disabling may give a performance gain, but may result in problems
-            (crashes, non-termination) if the inputs do contain infinities or NaNs.
+            (crashes, non-termination) if the inputs do contain infinities or NaNs. Default: True.
+            in mindspore, this arg does not work right now.
 
     Returns:
-         - Tensor, matrix whose upper or lower triangle contains the Cholesky factor of `a`.
-        Other parts of the matrix contain random data.
+         - Tensor, matrix whose upper or lower triangle contains the cholesky factor of `a`.
+           Other parts of the matrix contain random data.
          - bool, flag indicating whether the factor is in the lower or upper triangle
 
     Raises:
-        LinAlgError: Raised if decomposition fails.
+        ValueError: If input a tensor is not a square matrix or it's dims not equal to 2D.
 
     Supported Platforms:
         ``CPU`` ``GPU``
@@ -246,43 +297,64 @@ def cho_factor(a, lower=False, overwrite_a=False, check_finite=True):
         >>> import numpy as onp
         >>> from mindspore.common import Tensor
         >>> from mindspore.scipy.linalg import cho_factor
-        >>> A = Tensor(onp.array([[9, 3, 1, 5], [3, 7, 5, 1], [1, 5, 9, 2], [5, 1, 2, 6]]).astype(onp.float32))
-        >>> c, low = cho_factor(A)
-        >>> c
-        Tensor(shape=[4, 4], dtype=Float32, value=
-        [[ 3.00000000e+00,  1.00000000e+00,  3.33333343e-01,  1.66666663e+00],
-         [ 3.00000000e+00,  2.44948983e+00,  1.90515852e+00, -2.72165507e-01],
-         [ 1.00000000e+00,  5.00000000e+00,  2.29330778e+00,  8.55952621e-01],
-         [ 5.00000000e+00,  1.00000000e+00,  2.00000000e+00,  1.55418575e+00]])
+        >>> a = Tensor(onp.array([[9, 3, 1, 5], [3, 7, 5, 1], [1, 5, 9, 2], [5, 1, 2, 6]]).astype(onp.float32))
+        >>> c, low = cho_factor(a)
+        >>> print(c)
+        [[ 3.          1.          0.33333334  1.6666666 ]
+         [ 3.          2.4494898   1.9051585  -0.2721655 ]
+         [ 1.          5.          2.2933078   0.8559526 ]
+         [ 5.          1.          2.          1.5541857 ]]
     """
-    if F.dtype(a) not in float_types:
-        a = F.cast(a, mstype.float32)
-    cholesky_net = Cholesky(lower=lower, clean=False)
+    _type_check('overwrite_a', overwrite_a, [bool], 'cho_factor')
+    _type_check('check_finite', check_finite, [bool], 'cho_factor')
+    _type_check('lower', lower, [bool], 'cho_factor')
+    a_type = F.dtype(a)
+    if a_type not in (mstype.int32, mstype.int64, mstype.float32, mstype.float64):
+        _raise_type_error(
+            "mindspore.scipy.linalg.cho_factor input a only support (Tensor[int32], Tensor[int64], Tensor[float32], "
+            "Tensor[float64]).")
+    if a_type not in (mstype.float32, mstype.float64):
+        a = F.cast(a, mstype.float64)
+    a_shape = a.shape
+    if a.ndim < 2:
+        _raise_value_error("mindspore.scipy.linalg.cho_factor input a must be equal to 2 dimensions.")
+    if a_shape[-1] != a_shape[-2]:
+        _raise_value_error("mindspore.scipy.linalg.cho_factor input a must be a square matrix.")
+    cholesky_net = Cholesky(clean=False)
     c = cholesky_net(a)
+    if not lower:
+        c = _nd_transpose(c)
     return c, lower
 
 
 def cholesky(a, lower=False, overwrite_a=False, check_finite=True):
     """
-    Compute the Cholesky decomposition of a matrix.
+    Compute the cholesky decomposition of a matrix.
 
-    Returns the Cholesky decomposition, :math:`A = L L^*` or
-    :math:`A = U^* U` of a Hermitian positive-definite matrix A.
+    Returns the cholesky decomposition, :math:`a = l l^*` or
+    :math:`a = u^* u` of a Hermitian positive-definite matrix a.
+
+    Note:
+        - `cholesky` is not supported on Windows platform yet.
+        - Only `float32`, `float64`, `int32`, `int64` are supported Tensor dtypes. If Tensor with dtype `int32` or
+          `int64` is passed, it will be cast to :class:`mstype.float64`.
 
     Args:
-        a (Tensor): square Matrix of (M, M) to be decomposed
-        lower (bool, optional): Whether to compute the upper- or lower-triangular Cholesky
-            factorization.  Default is upper-triangular.
-        overwrite_a (bool, optional): Whether to overwrite data in `a` (may improve performance).
+        a (Tensor): square Matrix of (M, M) to be decomposed.
+        lower (bool, optional): Whether to compute the upper- or lower-triangular cholesky
+            factorization. Default: False.
+        overwrite_a (bool, optional): Whether to overwrite data in `a` (may improve performance). Default: False.
+            in mindspore, this arg does not work right now.
         check_finite (bool, optional): Whether to check that the input matrix contains only finite numbers.
             Disabling may give a performance gain, but may result in problems
-            (crashes, non-termination) if the inputs do contain infinities or NaNs.
+            (crashes, non-termination) if the inputs do contain infinities or NaNs. Default: True.
+            in mindspore, this arg does not work right now.
 
     Returns:
-        Tensor, upper- or lower-triangular Cholesky factor of `a`.
+        Tensor, upper- or lower-triangular cholesky factor of `a`.
 
     Raises:
-        LinAlgError: if decomposition fails.
+        ValueError: If input a tensor is not a square matrix or it's dims not equal to 2D.
 
     Supported Platforms:
         ``CPU`` ``GPU``
@@ -291,33 +363,56 @@ def cholesky(a, lower=False, overwrite_a=False, check_finite=True):
         >>> import numpy as onp
         >>> from mindspore.common import Tensor
         >>> from mindspore.scipy.linalg import cholesky
-        >>> a = Tensor(onp.array([[1, -2],[2, 5]]).astype(onp.float32))
+        >>> a = Tensor(onp.array([[1, 2],[2, 5]]).astype(onp.float32))
         >>> L = cholesky(a, lower=True)
-        >>> L
-        Tensor(shape=[2, 2], dtype=Float32, value=
-        [[ 1.00000000e+00,  0.00000000e+00],
-         [ 2.00000000e+00,  1.00000000e+00]])
+        >>> print(L)
+        [[1. 0.]
+         [2. 1.]]
     """
-    if F.dtype(a) not in float_types:
-        a = F.cast(a, mstype.float32)
-    cholesky_net = Cholesky(lower=lower, clean=True)
+    _type_check('overwrite_a', overwrite_a, [bool], 'cholesky')
+    _type_check('check_finite', check_finite, [bool], 'cholesky')
+    _type_check('lower', lower, [bool], 'cholesky')
+    a_type = F.dtype(a)
+    if a_type not in (mstype.int32, mstype.int64, mstype.float32, mstype.float64):
+        _raise_type_error(
+            "mindspore.scipy.linalg.cholesky input a only support (Tensor[int32], Tensor[int64], Tensor[float32], "
+            "Tensor[float64]).")
+    if a_type not in (mstype.float32, mstype.float64):
+        a = F.cast(a, mstype.float64)
+    a_shape = a.shape
+    if a.ndim != 2:
+        _raise_value_error("mindspore.scipy.linalg.cholesky input a must be equal to 2 dimensions.")
+
+    if a_shape[-1] != a_shape[-2]:
+        _raise_value_error("mindspore.scipy.linalg.cholesky input a must be a square matrix.")
+    cholesky_net = Cholesky(clean=True)
     c = cholesky_net(a)
+    if not lower:
+        c = _nd_transpose(c)
     return c
 
 
 def cho_solve(c_and_lower, b, overwrite_b=False, check_finite=True):
-    """Solve the linear equations Ax = b, given the Cholesky factorization of A.
+    """Given the cholesky factorization of a, solve the linear equation
+
+    .. math::
+        a x = b
+
+    Note:
+        - `cho_solve` is not supported on Windows platform yet.
+        - Only `float32`, `float64`, `int32`, `int64` are supported Tensor dtypes. If Tensor with dtype `int32` or
+          `int64` is passed, it will be cast to :class:`mstype.float64`.
 
     Args:
-        c_and_lower ((Tensor, bool)): Cholesky factorization of a, as given by cho_factor
-        b (Tensor): Right-hand side
-        overwrite_b (bool, optional): Whether to overwrite data in b (may improve performance)
+        c_and_lower ((Tensor, bool)): cholesky factorization of a, as given by cho_factor.
+        b (Tensor): Right-hand side.
+        overwrite_b (bool, optional): Whether to overwrite data in b (may improve performance). Default: False.
         check_finite (bool, optional): Whether to check that the input matrices contain only finite numbers.
             Disabling may give a performance gain, but may result in problems
-            (crashes, non-termination) if the inputs do contain infinities or NaNs.
+            (crashes, non-termination) if the inputs do contain infinities or NaNs. Default: True.
 
     Returns:
-        Tensor, the solution to the system A x = b
+        Tensor, the solution to the system a x = b
 
     Supported Platforms:
         ``CPU`` ``GPU``
@@ -326,17 +421,36 @@ def cho_solve(c_and_lower, b, overwrite_b=False, check_finite=True):
         >>> import numpy as onp
         >>> from mindspore.common import Tensor
         >>> from mindspore.scipy.linalg import cho_factor, cho_solve
-        >>> A = Tensor(onp.array([[9, 3, 1, 5], [3, 7, 5, 1], [1, 5, 9, 2], [5, 1, 2, 6]]).astype(onp.float32))
+        >>> a = Tensor(onp.array([[9, 3, 1, 5], [3, 7, 5, 1], [1, 5, 9, 2], [5, 1, 2, 6]]).astype(onp.float32))
         >>> b = Tensor(onp.array([1, 1, 1, 1]).astype(onp.float32))
-        >>> c, low = cho_factor(A)
+        >>> c, low = cho_factor(a)
         >>> x = cho_solve((c, low), b)
-        >>> x
-        Tensor(shape=[4], dtype=Float32, value= [-1.74926575e-02,  1.19533479e-01,  1.16618462e-02,  1.57434344e-01])
+        >>> print(x)
+        [-0.01749266  0.11953348  0.01166185  0.15743434]
     """
+    _type_check('overwrite_b', overwrite_b, [bool], 'cho_solve')
+    _type_check('check_finite', check_finite, [bool], 'cho_solve')
     (c, lower) = c_and_lower
-    cholesky_solver_net = CholeskySolver(lower=lower)
-    x = cholesky_solver_net(c, b)
-    return x
+    c_type = F.dtype(c)
+    if c_type not in (mstype.int32, mstype.int64, mstype.float32, mstype.float64):
+        _raise_type_error(
+            "mindspore.scipy.linalg.cho_solve input c only support (Tensor[int32], Tensor[int64], Tensor[float32],"
+            " Tensor[float64]).")
+    if c_type not in (mstype.float32, mstype.float64):
+        c = F.cast(c, mstype.float64)
+        c_type = mstype.float64
+    if F.dtype(b) != c_type:
+        b = F.cast(b, c_type)
+    # Do not support complex, so trans is chosen from ('T', 'N')
+    if lower:
+        l_trans = 'N'
+        l_t_trans = 'T'
+    else:
+        l_trans = 'T'
+        l_t_trans = 'N'
+    b = SolveTriangular(lower=lower, unit_diagonal=False, trans=l_trans)(c, b)
+    b = SolveTriangular(lower=lower, unit_diagonal=False, trans=l_t_trans)(c, b)
+    return b
 
 
 def eigh(a, b=None, lower=True, eigvals_only=False, overwrite_a=False,
@@ -356,7 +470,9 @@ def eigh(a, b=None, lower=True, eigvals_only=False, overwrite_a=False,
     In the standard problem, `b` is assumed to be the identity matrix.
 
     Note:
-        `eigh` is not supported on Windows platform yet.
+        - `eigh` is not supported on Windows platform yet.
+        - Only `float32`, `float64`, `int32`, `int64` are supported Tensor dtypes. If Tensor with dtype `int32` or
+          `int64` is passed, it will be cast to :class:`mstype.float64`.
 
     Args:
         a (Tensor): A :math:`(M, M)` complex Hermitian or real symmetric matrix whose eigenvalues and
@@ -394,23 +510,44 @@ def eigh(a, b=None, lower=True, eigvals_only=False, overwrite_a=False,
         - Tensor with shape :math:`(M, N)`, (if ``eigvals_only == False``)
 
     Raises:
-        LinAlgError: If eigenvalue computation does not converge, an error occurred, or b matrix is not
+        RuntimeError: If eigenvalue computation does not converge, an error occurred, or b matrix is not
             definite positive. Note that if input matrices are not symmetric or Hermitian, no error will
             be reported but results will be wrong.
+        TypeError: If `a` is not Tensor.
+        RuntimeError: If `a` is not square matrix.
+        ValueError: If `b` is not None.
+        TypeError: If `lower` is not bool.
+        TypeError: If `eigvals_only` is not bool.
+        TypeError: If `overwrite_a` is not bool.
+        TypeError: If `overwrite_b` is not bool.
+        TypeError: If `turbo` is not bool.
+        TypeError: If `check_finite` is not bool.
 
     Supported Platforms:
         ``CPU`` ``GPU``
 
     Examples:
+        >>> import numpy as onp
         >>> import mindspore.numpy as mnp
-        >>> from mindspore.common import Tensor
+        >>> from mindspore.common import Tensor, dtype
         >>> from mindspore.scipy.linalg import eigh
-        >>> A = Tensor([[6., 3., 1., 5.], [3., 0., 5., 1.], [1., 5., 6., 2.], [5., 1., 2., 2.]])
-        >>> w, v = eigh(A)
-        >>> mnp.sum(mnp.dot(A, v) - mnp.dot(v, mnp.diag(w))) < 1e-10
-        Tensor(shape=[], dtype=Bool, value= True)
+        >>> a = Tensor([[6, 3, 1, 5], [3, 0, 5, 1], [1, 5, 6, 2], [5, 1, 2, 2]], dtype.float64)
+        >>> w, v = eigh(a)
+        >>> print(onp.allclose(mnp.dot(a, v).asnumpy(), mnp.dot(v, mnp.diag(w)).asnumpy(), 1e-5, 1e-8))
+        True
     """
-    eigh_net = EighNet(not eigvals_only, lower=True)
+    _type_check('lower', lower, [bool], 'eigh')
+    _type_check('eigvals_only', eigvals_only, [bool], 'eigh')
+    _type_check('overwrite_a', overwrite_a, [bool], 'eigh')
+    _type_check('overwrite_b', overwrite_b, [bool], 'eigh')
+    _type_check('turbo', turbo, [bool], 'eigh')
+    _type_check('check_finite', check_finite, [bool], 'eigh')
+    if b is not None:
+        _raise_value_error("Currently only case b=None of eigh is Implemented. "
+                           "Which means that b must be identity matrix.")
+    if eigvals is not None:
+        _raise_value_error("Currently only case eigvals=None of eighis Implemented.")
+    eigh_net = EighNet(not eigvals_only, lower=lower)
     return eigh_net(a)
 
 
@@ -423,7 +560,6 @@ def lu_pivots_to_permutation(pivots, permutation_size: int):
     permutation = mnp.array(permutation)
     if permutation_size == 0:
         return permutation
-
     for i in range(k):
         j = pivots[..., i]
         loc = mnp.ix_(*(mnp.arange(0, b) for b in batch_dims))
@@ -432,29 +568,6 @@ def lu_pivots_to_permutation(pivots, permutation_size: int):
         permutation[..., i] = y
         permutation[loc + (j,)] = x
     return permutation
-
-
-def lu_solve_core(in_lu, permutation, b, trans):
-    """ core implementation of lu solve"""
-    m = in_lu.shape[0]
-    res_shape = b.shape[1:]
-    prod_result = 1
-    for sh in res_shape:
-        prod_result *= sh
-    x = mnp.reshape(b, (m, prod_result))
-    trans_str = None
-    if trans == 0:
-        trans_str = "N"
-        x = x[permutation, :]
-    elif trans == 1:
-        trans_str = "T"
-    elif trans == 2:
-        trans_str = "C"
-    else:
-        _raise_value_error("trans error, it's value must be 0, 1, 2")
-    ms_lu_solve = LUSolver(trans_str)
-    output = ms_lu_solve(in_lu, x)
-    return mnp.reshape(output, b.shape)
 
 
 def check_lu_shape(in_lu, b):
@@ -474,8 +587,6 @@ def check_lu_shape(in_lu, b):
         if b.shape[-2] != in_lu.shape[-1]:
             _raise_value_error("LU decomposition: lu matrix and b must have same number of dimensions")
 
-    return True
-
 
 def lu_factor(a, overwrite_a=False, check_finite=True):
     """
@@ -484,18 +595,20 @@ def lu_factor(a, overwrite_a=False, check_finite=True):
     The decomposition is:
 
     .. math::
-        A = P L U
+        a = p l u
 
-    where :math:`P` is a permutation matrix, :math:`L` lower triangular with unit diagonal elements,
-    and :math:`U` upper triangular.
+    where :math:`p` is a permutation matrix, :math:`l` lower triangular with unit diagonal elements,
+    and :math:`u` upper triangular.
 
     Note:
-        `lu_factor` is not supported on Windows platform yet.
+        - `lu_factor` is not supported on Windows platform yet.
+        - Only `float32`, `float64`, `int32`, `int64` are supported Tensor dtypes. If Tensor with dtype `int32` or
+          `int64` is passed, it will be cast to :class:`mstype.float64`.
 
     Args:
         a (Tensor): square matrix of :math:`(M, M)` to decompose. Note that if the input tensor is not a `float`,
-            then it will be casted to :class:'mstype.float32'.
-        overwrite_a (bool, optional): Whether to overwrite data in :math:`A` (may increase performance). Default: False.
+            then it will be cast to :class:'mstype.float32'.
+        overwrite_a (bool, optional): Whether to overwrite data in :math:`a` (may increase performance). Default: False.
         check_finite (bool, optional): Whether to check that the input matrix contains only finite numbers.
             Disabling may give a performance gain, but may result in problems
             (crashes, non-termination) if the inputs do contain infinities or NaNs. Default: True.
@@ -517,21 +630,27 @@ def lu_factor(a, overwrite_a=False, check_finite=True):
         >>> import numpy as onp
         >>> from mindspore.common import Tensor
         >>> from mindspore.scipy.linalg import lu_factor
-        >>> A = Tensor(onp.array([[2, 5, 8, 7], [5, 2, 2, 8], [7, 5, 6, 6], [5, 4, 4, 8]]).astype(onp.float64))
-        >>> lu, piv = lu_factor(A)
-        >>> lu
-        Tensor(shape=[4, 4], dtype=Float64, value=
-        [[ 7.00000000e+00,  5.00000000e+00,  6.00000000e+00,  6.00000000e+00],
-         [ 2.85714286e-01,  3.57142857e+00,  6.28571429e+00,  5.28571429e+00],
-         [ 7.14285714e-01,  1.20000000e-01, -1.04000000e+00,  3.08000000e+00],
-         [ 7.14285714e-01, -4.40000000e-01, -4.61538462e-01,  7.46153846e+00]])
-        >>> piv
-        Tensor(shape=[4], dtype=Int32, value= [2, 2, 3, 3])
+        >>> a = Tensor(onp.array([[2, 5, 8, 7], [5, 2, 2, 8], [7, 5, 6, 6], [5, 4, 4, 8]]).astype(onp.float64))
+        >>> lu, piv = lu_factor(a)
+        >>> print(lu)
+        [[ 7.          5.          6.          6.        ]
+         [ 0.28571429  3.57142857  6.28571429  5.28571429]
+         [ 0.71428571  0.12       -1.04        3.08      ]
+         [ 0.71428571 -0.44       -0.46153846  7.46153846]]
+        >>> print(piv)
+        [2 2 3 3]
     """
-    if F.dtype(a) not in float_types:
-        a = F.cast(a, mstype.float32)
+    _type_check('overwrite_a', overwrite_a, [bool], 'lu_factor')
+    _type_check('check_finite', check_finite, [bool], 'lu_factor')
+    a_type = F.dtype(a)
     if len(a.shape) < 2 or (a.shape[-1] != a.shape[-2]):
-        _raise_value_error("input of lu matrix must be square.")
+        _raise_value_error("input matrix of lu_factor must be square.")
+    if a_type not in (mstype.int32, mstype.int64, mstype.float32, mstype.float64):
+        _raise_type_error(
+            "mindspore.scipy.linalg.lu_factor only support (Tensor[int32], Tensor[int64], Tensor[float32], "
+            "Tensor[float64]).")
+    if a_type not in (mstype.float32, mstype.float64):
+        a = F.cast(a, mstype.float64)
     msp_lu = LU()
     m_lu, pivots, _ = msp_lu(a)
     return m_lu, pivots
@@ -544,19 +663,21 @@ def lu(a, permute_l=False, overwrite_a=False, check_finite=True):
     The decomposition is:
 
     .. math::
-        A = P L U
+        a = p l u
 
     where :math:`P` is a permutation matrix, :math:`L` lower triangular with unit
     diagonal elements, and :math:`U` upper triangular.
 
     Note:
-        `lu` is not supported on Windows platform yet.
+        - `lu` is not supported on Windows platform yet.
+        - Only `float32`, `float64`, `int32`, `int64` are supported Tensor dtypes. If Tensor with dtype `int32` or
+          `int64` is passed, it will be cast to :class:`mstype.float64`.
 
     Args:
         a (Tensor): a :math:`(M, N)` matrix to decompose. Note that if the input tensor is not a `float`,
-            then it will be casted to :class:'mstype.float32'.
+            then it will be cast to :class:'mstype.float32'.
         permute_l (bool, optional): Perform the multiplication :math:`P L` (Default: do not permute). Default: False.
-        overwrite_a (bool, optional): Whether to overwrite data in :math:`A` (may improve performance). Default: False.
+        overwrite_a (bool, optional): Whether to overwrite data in :math:`a` (may improve performance). Default: False.
         check_finite (bool, optional):  Whether to check that the input matrix contains
             only finite numbers. Disabling may give a performance gain, but may result
             in problems (crashes, non-termination) if the inputs do contain infinities or NaNs. Default: True.
@@ -580,29 +701,36 @@ def lu(a, permute_l=False, overwrite_a=False, check_finite=True):
         >>> import numpy as onp
         >>> from mindspore.common import Tensor
         >>> from mindspore.scipy.linalg import lu
-        >>> A = Tensor(onp.array([[2, 5, 8, 7], [5, 2, 2, 8], [7, 5, 6, 6], [5, 4, 4, 8]]).astype(onp.float64))
-        >>> p, l, u = lu(A)
-        >>> p
-        Tensor(shape=[4, 4], dtype=Int32, value=
-        [[0, 1, 0, 0],
-         [0, 0, 0, 1],
-         [1, 0, 0, 0],
-         [0, 0, 1, 0]])
-        >>> l
-        Tensor(shape=[4, 4], dtype=Float64, value=
-        [[ 1.00000000e+00,  0.00000000e+00,  0.00000000e+00,  0.00000000e+00],
-         [ 2.85714298e-01,  1.00000000e+00,  0.00000000e+00,  0.00000000e+00],
-         [ 7.14285731e-01,  1.19999997e-01,  1.00000000e+00,  0.00000000e+00],
-         [ 7.14285731e-01, -4.39999998e-01, -4.61538464e-01,  1.00000000e+00]])
-        >>> u
-        Tensor(shape=[4, 4], dtype=Float64, value=
-        [[ 7.00000000e+00,  5.00000000e+00,  6.00000000e+00,  6.00000000e+00],
-         [ 0.00000000e+00,  3.57142854e+00,  6.28571415e+00,  5.28571415e+00],
-         [ 0.00000000e+00,  0.00000000e+00, -1.03999996e+00,  3.07999992e+00],
-         [ 0.00000000e+00, -0.00000000e+00, -0.00000000e+00,  7.46153831e+00]])
+        >>> a = Tensor(onp.array([[2, 5, 8, 7], [5, 2, 2, 8], [7, 5, 6, 6], [5, 4, 4, 8]]).astype(onp.float64))
+        >>> p, l, u = lu(a)
+        >>> print(p)
+        [[0 1 0 0]
+         [0 0 0 1]
+         [1 0 0 0]
+         [0 0 1 0]]
+        >>> print(l)
+        [[ 1.          0.          0.          0.        ]
+         [ 0.2857143   1.          0.          0.        ]
+         [ 0.71428573  0.12        1.          0.        ]
+         [ 0.71428573 -0.44       -0.46153846  1.        ]]
+        >>> print(u)
+        [[ 7.          5.          6.          6.        ]
+         [ 0.          3.57142854  6.28571415  5.28571415]
+         [ 0.          0.         -1.03999996  3.07999992]
+         [ 0.         -0.         -0.          7.46153831]]
     """
-    if F.dtype(a) not in float_types:
-        a = F.cast(a, mstype.float32)
+    _type_check('overwrite_a', overwrite_a, [bool], 'lu')
+    _type_check('check_finite', check_finite, [bool], 'lu')
+    _type_check('permute_l', permute_l, [bool], 'lu')
+    a_type = F.dtype(a)
+    if len(a.shape) < 2:
+        _raise_value_error("mindspore.scipy.linalg.lu input a's dimension must larger than 2D.")
+    if a_type not in (mstype.int32, mstype.int64, mstype.float32, mstype.float64):
+        _raise_type_error(
+            "mindspore.scipy.linalg.lu input a only support (Tensor[int32], Tensor[int64], Tensor[float32], "
+            "Tensor[float64]).")
+    if a_type not in (mstype.float32, mstype.float64):
+        a = F.cast(a, mstype.float64)
     msp_lu = LU()
     m_lu, _, p = msp_lu(a)
     m = a.shape[-2]
@@ -610,8 +738,7 @@ def lu(a, permute_l=False, overwrite_a=False, check_finite=True):
     if m > n:
         _raise_value_error("last two dimensions of LU decomposition must be row less or equal to col.")
     k = min(m, n)
-    a_dtype = a.dtype
-    l = mnp.tril(m_lu, -1)[..., :k] + mnp.eye(m, k, dtype=a_dtype)
+    l = mnp.tril(m_lu, -1)[..., :k] + mnp.eye(m, k, dtype=a_type)
     u = mnp.triu(m_lu)[:k, :]
     if permute_l:
         return mnp.dot(p, l), u
@@ -620,6 +747,11 @@ def lu(a, permute_l=False, overwrite_a=False, check_finite=True):
 
 def lu_solve(lu_and_piv, b, trans=0, overwrite_b=False, check_finite=True):
     """Solve an equation system, a x = b, given the LU factorization of a
+
+    Note:
+        - `lu_solve` is not supported on Windows platform yet.
+        - Only `float32`, `float64`, `int32`, `int64` are supported Tensor dtypes. If Tensor with dtype `int32` or
+          `int64` is passed, it will be cast to :class:`mstype.float64`.
 
     Args:
         lu_and_piv (Tensor, Tensor): Factorization of the coefficient matrix a, as given by lu_factor
@@ -648,21 +780,40 @@ def lu_solve(lu_and_piv, b, trans=0, overwrite_b=False, check_finite=True):
         >>> import numpy as onp
         >>> from mindspore.common import Tensor
         >>> from mindspore.scipy.linalg import lu_factor, lu_solve
-        >>> A = Tensor(onp.array([[2, 5, 8, 7], [5, 2, 2, 8], [7, 5, 6, 6], [5, 4, 4, 8]]).astype(onp.float64))
+        >>> a = Tensor(onp.array([[2, 5, 8, 7], [5, 2, 2, 8], [7, 5, 6, 6], [5, 4, 4, 8]]).astype(onp.float64))
         >>> b = Tensor(onp.array([1, 1, 1, 1]).astype(onp.float64))
-        >>> lu, piv = lu_factor(A)
-        >>> lu_solve((lu, piv), b)
+        >>> lu, piv = lu_factor(a)
+        >>> print(lu_solve((lu, piv), b))
         [ 0.05154639, -0.08247423,  0.08247423,  0.09278351]
     """
+    _type_check('overwrite_b', overwrite_b, [bool], 'lu_solve')
+    _type_check('check_finite', check_finite, [bool], 'lu_solve')
+    _type_check('trans', trans, [int], 'lu_solve')
     m_lu, pivots = lu_and_piv
-    # 1. check shape
+    m_lu_type = F.dtype(m_lu)
+    if m_lu_type not in (mstype.int32, mstype.int64, mstype.float32, mstype.float64):
+        _raise_type_error(
+            "mindspore.scipy.linalg.lu_solve only support (Tensor[int32], Tensor[int64], Tensor[float32], "
+            "Tensor[float64]).")
+    if m_lu_type not in (mstype.float32, mstype.float64):
+        m_lu = F.cast(m_lu, mstype.float64)
+    # 1. Check shape
     check_lu_shape(m_lu, b)
     # here permutation array has been calculated, just use it.
-    # 2. calculate permutation
+    # 2. Calculate permutation
     permutation = lu_pivots_to_permutation(pivots, pivots.size)
-    # 3. rhs_vector
+    # 3. Get rhs_vector
     rhs_vector = m_lu.ndim == b.ndim + 1
-    x = lu_solve_core(m_lu, permutation, b, trans)
+    x = b[permutation, :]
+    if trans == 0:
+        x = SolveTriangular(lower=True, unit_diagonal=True, trans='N')(m_lu, x)
+        x = SolveTriangular(lower=False, unit_diagonal=False, trans='N')(m_lu, x)
+    elif trans in (1, 2):
+        x = SolveTriangular(lower=False, unit_diagonal=False, trans='T')(m_lu, x)
+        x = SolveTriangular(lower=True, unit_diagonal=True, trans='T')(m_lu, x)
+    else:
+        _raise_value_error("mindspore.scipy.linalg.lu_solve input trans must be 0,1 or 2, but got ", trans)
+    x = mnp.reshape(x, b.shape)
     return x[..., 0] if rhs_vector else x
 
 
@@ -695,9 +846,14 @@ def det(a, overwrite_a=False, check_finite=True):
 
         det(A) = a*e*i + b*f*g + c*d*h - c*e*g - b*d*i - a*f*h
 
+    Note:
+        - `det` is not supported on Windows platform yet.
+        - Only `float32`, `float64`, `int32`, `int64` are supported Tensor dtypes. If Tensor with dtype `int32` or
+          `int64` is passed, it will be cast to :class:`mstype.float64`.
+
     Args:
         a (Tensor): A square matrix to compute. Note that if the input tensor is not a `float`,
-            then it will be casted to :class:`mstype.float32`.
+            then it will be cast to :class:`mstype.float32`.
         overwrite_a (bool, optional): Allow overwriting data in a (may enhance performance).
         check_finite (bool, optional): Whether to check that the input matrix contains
             only finite numbers.
@@ -715,20 +871,26 @@ def det(a, overwrite_a=False, check_finite=True):
         >>> from mindspore.common import Tensor
         >>> from mindspore.scipy.linalg import det
         >>> a = Tensor(onp.array([[0, 2, 3], [4, 5, 6], [7, 8, 9]])).astype(onp.float64)
-        >>> det(a)
+        >>> print(det(a))
         3.0
     """
+    _type_check('overwrite_a', overwrite_a, [bool], 'det')
+    _type_check('check_finite', check_finite, [bool], 'det')
     # special case
     if a.ndim >= 2 and a.shape[-1] == 2 and a.shape[-2] == 2:
         return _det_2x2(a)
     if a.ndim >= 2 and a.shape[-1] == 3 and a.shape[-2] == 3:
         return _det_3x3(a)
     if a.ndim < 2 or a.shape[-1] != a.shape[-2]:
-        _raise_value_error("Arguments to det must be [..., n, n], but got shape {}.".format(a.shape))
+        _raise_value_error("Arguments to det must be [..., n, n], but got shape ", a.shape, ".")
 
-    if F.dtype(a) not in float_types:
-        a = F.cast(a, mstype.float32)
-
+    a_type = F.dtype(a)
+    if a_type not in (mstype.int32, mstype.int64, mstype.float32, mstype.float64):
+        _raise_type_error(
+            "mindspore.scipy.linalg.det only support (Tensor[int32], Tensor[int64], Tensor[float32], "
+            "Tensor[float64]).")
+    if a_type not in (mstype.float32, mstype.float64):
+        a = F.cast(a, mstype.float64)
     lu_matrix, pivot = lu_factor(a)
     diag = lu_matrix.diagonal(axis1=-2, axis2=-1)
     pivot_not_equal = (pivot != mnp.arange(a.shape[-1])).astype(mstype.int64)

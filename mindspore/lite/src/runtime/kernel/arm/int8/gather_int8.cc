@@ -15,6 +15,7 @@
  */
 #include "src/runtime/kernel/arm/int8/gather_int8.h"
 #include <vector>
+#include "src/runtime/kernel/arm/int8/dynamic_gather_int8.h"
 #include "nnacl/gather_parameter.h"
 #include "nnacl/int8/gather_int8.h"
 #include "nnacl/int8/quantize.h"
@@ -122,7 +123,7 @@ int GatherInt8CPUKernel::DoGather(int task_id) {
   }
 }
 
-int GatherInt8Run(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
+int GatherInt8Run(void *cdata, int task_id, float, float) {
   auto gather_kernel = reinterpret_cast<GatherInt8CPUKernel *>(cdata);
   auto error_code = gather_kernel->DoGather(task_id);
   if (error_code != RET_OK) {
@@ -141,5 +142,38 @@ int GatherInt8CPUKernel::Run() {
   return RET_OK;
 }
 
-REG_KERNEL(kCPU, kNumberTypeInt8, PrimitiveType_Gather, LiteKernelCreator<GatherInt8CPUKernel>)
+kernel::InnerKernel *GatherInt8CPUKernelCreator(const std::vector<lite::Tensor *> &inputs,
+                                                const std::vector<lite::Tensor *> &outputs, OpParameter *parameter,
+                                                const lite::Context *ctx, const kernel::KernelKey &desc) {
+  if (parameter == nullptr) {
+    MS_LOG(ERROR) << "parameter is nullptr.";
+    return nullptr;
+  }
+
+  InnerKernel *kernel = nullptr;
+  if (parameter->quant_type_ == schema::QuantType_QUANT_ALL) {
+    kernel =
+      new (std::nothrow) GatherInt8CPUKernel(parameter, inputs, outputs, static_cast<const lite::InnerContext *>(ctx));
+  } else if (parameter->quant_type_ == schema::QuantType_QUANT_DYNAMIC) {
+    const int axis_index = 2;
+    if (inputs.size() > axis_index + 1 && inputs.at(axis_index)) {
+      MS_LOG(ERROR) << "kernel: " << parameter->name_ << " is unsupported Axis is not const.";
+      return nullptr;
+    }
+    kernel = new (std::nothrow)
+      DynamicGatherInt8CPUKernel(parameter, inputs, outputs, static_cast<const lite::InnerContext *>(ctx));
+  } else {
+    MS_LOG(ERROR) << "kernel: " << parameter->name_ << " is unsupported quant type:" << parameter->quant_type_;
+    free(parameter);
+    return nullptr;
+  }
+  if (kernel == nullptr) {
+    MS_LOG(ERROR) << "kernel: " << parameter->name_ << "is nullptr.";
+    free(parameter);
+    return nullptr;
+  }
+  return kernel;
+}
+
+REG_KERNEL(kCPU, kNumberTypeInt8, PrimitiveType_Gather, GatherInt8CPUKernelCreator)
 }  // namespace mindspore::kernel

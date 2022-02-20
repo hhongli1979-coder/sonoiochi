@@ -15,6 +15,7 @@
  */
 
 #include "utils/ms_context.h"
+#include <cstdlib>
 #include <thread>
 #include <atomic>
 #include <fstream>
@@ -25,6 +26,8 @@
 namespace mindspore {
 std::atomic<bool> thread_1_must_end(false);
 
+MsContext::DeviceSeter MsContext::seter_ = nullptr;
+MsContext::DeviceTypeSeter MsContext::device_type_seter_ = nullptr;
 std::shared_ptr<MsContext> MsContext::inst_context_ = nullptr;
 std::map<std::string, MsBackendPolicy> MsContext::policy_map_ = {{"ge", kMsBackendGePrior},
                                                                  {"vm", kMsBackendVmOnly},
@@ -94,14 +97,12 @@ MsContext::MsContext(const std::string &policy, const std::string &target) {
   set_param<bool>(MS_CTX_ENABLE_INFER_OPT, false);
   set_param<bool>(MS_CTX_GRAD_FOR_SCALAR, false);
   set_param<bool>(MS_CTX_ENABLE_MINDRT, false);
-  set_param<bool>(MS_CTX_ALREADY_SET_ENABLE_MINDRT, false);
   set_param<bool>(MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE, false);
   set_param<bool>(MS_CTX_ENABLE_PYNATIVE_OP_GRAPH_CACHE, true);
+  set_param<bool>(MS_CTX_ENABLE_MEM_SCHEDULER, false);
 
-  size_t cpu_core_num = std::thread::hardware_concurrency() - 1;
-  constexpr float kCpuUsage = 0.6;
-  uint32_t runtime_num_threads = std::max(static_cast<int>(std::floor(cpu_core_num * kCpuUsage)), 1);
-  set_param<uint32_t>(MS_CTX_RUNTIME_NUM_THREADS, runtime_num_threads);
+  uint32_t kDefaultRuntimeNumThreads = 30;
+  set_param<uint32_t>(MS_CTX_RUNTIME_NUM_THREADS, kDefaultRuntimeNumThreads);
 
   backend_policy_ = policy_map_[policy];
 }
@@ -117,12 +118,19 @@ std::shared_ptr<MsContext> MsContext::GetInstance() {
 }
 
 bool MsContext::set_backend_policy(const std::string &policy) {
-  if (policy_map_.find(policy) == policy_map_.end()) {
-    MS_LOG(ERROR) << "invalid backend policy name: " << policy;
+  auto policy_new = policy;
+#if defined(ENABLE_D)
+  auto enable_ge = std::getenv("MS_ENABLE_GE");
+  if (enable_ge != nullptr && std::string(enable_ge) == "1") {
+    policy_new = "ge";
+  }
+#endif
+  if (policy_map_.find(policy_new) == policy_map_.end()) {
+    MS_LOG(ERROR) << "invalid backend policy name: " << policy_new;
     return false;
   }
-  backend_policy_ = policy_map_[policy];
-  MS_LOG(INFO) << "ms set context backend policy:" << policy;
+  backend_policy_ = policy_map_[policy_new];
+  MS_LOG(INFO) << "ms set context backend policy:" << policy_new;
   return true;
 }
 

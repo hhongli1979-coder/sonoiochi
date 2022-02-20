@@ -182,29 +182,34 @@ class Add(_MathBinaryOp):
     r"""
     Adds two input tensors element-wise.
 
-    Inputs of `x` and `y` comply with the implicit type conversion rules to make the data types consistent.
-    The inputs must be two tensors or one tensor and one scalar.
-    When the inputs are two tensors,
-    dtypes of them cannot be bool at the same time, and the shapes of them could be broadcast.
-    When the inputs are one tensor and one scalar,
-    the scalar could only be a constant.
-
     .. math::
 
         out_{i} = x_{i} + y_{i}
 
+    .. note::
+        - Inputs of `x` and `y` comply with the
+          `implicit type conversion rules <https://www.mindspore.cn/docs/note/en/master/operator_list_implicit.html>`_
+          to make the data types consistent.
+        - The inputs must be two tensors or one tensor and one scalar.
+        - When the inputs are two tensors,
+          dtypes of them cannot be bool at the same time, and the shapes of them can be broadcast.
+        - When the inputs are one tensor and one scalar, the scalar could only be a constant.
+
     Inputs:
-        - **x** (Union[Tensor, Number, bool]) - The first input is a number, or a bool,
-          or a tensor whose data type is number or bool.
-        - **y** (Union[Tensor, Number, bool]) - The second input is a number, or a bool when the first input
-          is a tensor, or a tensor whose data type is number or bool.
+        - **x** (Union[Tensor, number.Number, bool]) - The first input is a number.Number or
+          a bool or a tensor whose data type is
+          `number <https://www.mindspore.cn/docs/api/en/master/api_python/mindspore.html#mindspore.dtype>`_ or
+          `bool_ <https://www.mindspore.cn/docs/api/en/master/api_python/mindspore.html#mindspore.dtype>`_.
+        - **y** (Union[Tensor, number.Number, bool]) - The second input, when the first input is a Tensor,
+          the second input should be a number.Number or bool value, or a Tensor whose data type is number or bool\_.
+          When the first input is Scalar, the second input must be a Tensor whose data type is number or bool\_.
 
     Outputs:
-        Tensor, the shape is the same as the one after broadcasting,
+        Tensor, the shape is the same as the one of the input `x` , `y` after broadcasting,
         and the data type is the one with higher precision or higher digits among the two inputs.
 
     Raises:
-        TypeError: If `x` and `y` is not one of the following: Tensor, Number, bool.
+        TypeError: If `x` and `y` is not one of the following: Tensor, number.Number, bool.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -1534,14 +1539,16 @@ class AddN(Primitive):
     All input tensors must have the same shape.
 
     Inputs:
-        - **x** (Union(tuple[Tensor], list[Tensor])) - The input tuple or list
-          is made up of multiple tensors whose dtype is number to be added together.
+        - **x** (Union(tuple[Tensor], list[Tensor])) - A tuple or list composed of Tensor, the data type is
+          `bool_ <https://www.mindspore.cn/docs/api/en/master/api_python/mindspore.html#mindspore.dtype>`_ or
+          `number <https://www.mindspore.cn/docs/api/en/master/api_python/mindspore.html#mindspore.dtype>`_ .
 
     Outputs:
-        Tensor, has the same shape and dtype as each entry of the `x`.
+        Tensor, has the same shape and dtype as each Tensor of `x`.
 
     Raises:
         TypeError: If `x` is neither tuple nor list.
+        ValueError: If there are Tensors with different shapes in `x`.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -1636,7 +1643,7 @@ class AccumulateNV2(Primitive):
                         f"or the length of 'inputs' should not be equal to 1, but got ({len(inputs)}).")
 
 
-class Neg(PrimitiveWithInfer):
+class Neg(Primitive):
     """
     Returns a tensor with negative values of the input tensor element-wise.
 
@@ -1669,22 +1676,6 @@ class Neg(PrimitiveWithInfer):
     def __init__(self):
         """Initialize Neg"""
         self.init_prim_io_names(inputs=['x'], outputs=['y'])
-
-    def infer_shape(self, x_shape):
-        return x_shape
-
-    def infer_dtype(self, x_dtype):
-        validator.check_tensor_dtype_valid("x", x_dtype, mstype.number_type, self.name)
-        return x_dtype
-
-    def infer_value(self, input_x):
-        if input_x is not None:
-            input_x = input_x.asnumpy()
-            out = np.array(-input_x, input_x.dtype)
-            return Tensor(out)
-
-        return None
-
 
 class InplaceAdd(PrimitiveWithInfer):
     """
@@ -1825,32 +1816,37 @@ class InplaceSub(PrimitiveWithInfer):
 
 
 class Sub(_MathBinaryOp):
-    """
+    r"""
     Subtracts the second input tensor from the first input tensor element-wise.
-
-    Inputs of `x` and `y` comply with the implicit type conversion rules to make the data types consistent.
-    The inputs must be two tensors or one tensor and one scalar.
-    When the inputs are two tensors,
-    dtypes of them cannot be bool at the same time, and the shapes of them could be broadcast.
-    When the inputs are one tensor and one scalar,
-    the scalar could only be a constant.
 
     .. math::
 
         out_{i} = x_{i} - y_{i}
 
+    .. note::
+        - Inputs of `x` and `y` comply with the
+          `implicit type conversion rules <https://www.mindspore.cn/docs/note/en/master/operator_list_implicit.html>`_
+          to make the data types consistent.
+        - The inputs must be two tensors or one tensor and one scalar.
+        - When the inputs are two tensors,
+          dtypes of them cannot be bool at the same time, and the shapes of them can be broadcast.
+        - When the inputs are one tensor and one scalar, the scalar could only be a constant.
+
     Inputs:
-        - **x** (Union[Tensor, Number, bool]) - The first input is a number, or a bool,
-          or a tensor whose data type is number or bool.
-        - **y** (Union[Tensor, Number, bool]) - The second input is a number, or a bool when the first input
-          is a tensor, or a tensor whose data type is number or bool.
+        - **x** (Union[Tensor, number.Number, bool]) - The first input is a number.Number or
+          a bool or a tensor whose data type is
+          `number <https://www.mindspore.cn/docs/api/en/master/api_python/mindspore.html#mindspore.dtype>`_ or
+          `bool_ <https://www.mindspore.cn/docs/api/en/master/api_python/mindspore.html#mindspore.dtype>`_.
+        - **y** (Union[Tensor, number.Number, bool]) - The second input, when the first input is a Tensor,
+          the second input should be a number.Number or bool value, or a Tensor whose data type is number or bool\_.
+          When the first input is Scalar, the second input must be a Tensor whose data type is number or bool\_.
 
     Outputs:
         Tensor, the shape is the same as the one after broadcasting,
         and the data type is the one with higher precision or higher digits among the two inputs.
 
     Raises:
-        TypeError: If `x` and `y` is not a Number or a bool or a Tensor.
+        TypeError: If `x` and `y` is not a number.Number or a bool or a Tensor.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -1875,32 +1871,36 @@ class Sub(_MathBinaryOp):
 
 
 class Mul(_MathBinaryOp):
-    """
+    r"""
     Multiplies two tensors element-wise.
-
-    Inputs of `x` and `y` comply with the implicit type conversion rules to make the data types consistent.
-    The inputs must be two tensors or one tensor and one scalar.
-    When the inputs are two tensors,
-    dtypes of them cannot be bool at the same time, and the shapes of them could be broadcast.
-    When the inputs are one tensor and one scalar,
-    the scalar could only be a constant.
 
     .. math::
 
         out_{i} = x_{i} * y_{i}
+    .. note::
+        - Inputs of `x` and `y` comply with the
+          `implicit type conversion rules <https://www.mindspore.cn/docs/note/en/master/operator_list_implicit.html>`_
+          to make the data types consistent.
+        - The inputs must be two tensors or one tensor and one scalar.
+        - When the inputs are two tensors,
+          dtypes of them cannot be bool at the same time, and the shapes of them can be broadcast.
+        - When the inputs are one tensor and one scalar, the scalar could only be a constant.
 
     Inputs:
-        - **x** (Union[Tensor, Number, bool]) - The first input is a number or
-          a bool or a tensor whose data type is number or bool.
-        - **y** (Union[Tensor, Number, bool]) - The second input is a number or
-          a bool when the first input is a tensor or a tensor whose data type is number or bool.
+        - **x** (Union[Tensor, number.Number, bool]) - The first input is a number.Number or
+          a bool or a tensor whose data type is
+          `number <https://www.mindspore.cn/docs/api/en/master/api_python/mindspore.html#mindspore.dtype>`_ or
+          `bool_ <https://www.mindspore.cn/docs/api/en/master/api_python/mindspore.html#mindspore.dtype>`_.
+        - **y** (Union[Tensor, number.Number, bool]) - The second input, when the first input is a Tensor,
+          the second input should be a number.Number or bool value, or a Tensor whose data type is number or bool\_.
+          When the first input is Scalar, the second input must be a Tensor whose data type is number or bool\_.
 
     Outputs:
         Tensor, the shape is the same as the one after broadcasting,
         and the data type is the one with higher precision or higher digits among the two inputs.
 
     Raises:
-        TypeError: If `x` and `y` is not one of the following: Tensor, Number, bool.
+        TypeError: If `x` and `y` is not one of the following: Tensor, number.Number, bool.
         ValueError: If `x` and `y` are not the same shape.
 
     Supported Platforms:
@@ -2144,32 +2144,38 @@ class Reciprocal(PrimitiveWithInfer):
 
 
 class Pow(Primitive):
-    """
-    Computes a tensor to the power of the second input.
-
-    Inputs of `x` and `y` comply with the implicit type conversion rules to make the data types consistent.
-    The inputs must be two tensors or one tensor and one scalar.
-    When the inputs are two tensors,
-    dtypes of them cannot be bool at the same time, and the shapes of them could be broadcast.
-    When the inputs are one tensor and one scalar,
-    the scalar could only be a constant.
+    r"""
+    Calculates the `y` power of each element in `x`.
 
     .. math::
 
         out_{i} = x_{i} ^{ y_{i}}
 
+    .. note::
+        - Inputs of `x` and `y` comply with the
+          `implicit type conversion rules <https://www.mindspore.cn/docs/note/en/master/operator_list_implicit.html>`_
+          to make the data types consistent.
+        - The inputs must be two tensors or one tensor and one scalar.
+        - When the inputs are two tensors,
+          dtypes of them cannot be bool at the same time, and the shapes of them can be broadcast.
+        - When the inputs are one tensor and one scalar, the scalar could only be a constant.
+
     Inputs:
-        - **x** (Union[Tensor, Number, bool]) - The first input is a number or
-          a bool or a tensor whose data type is number or bool.
-        - **y** (Union[Tensor, Number, bool]) - The second input is a number or
-          a bool when the first input is a tensor or a tensor whose data type is number or bool.
+        - **x** (Union[Tensor, number.Number, bool]) - The first input is a number.Number or
+          a bool or a tensor whose data type is
+          `number <https://www.mindspore.cn/docs/api/en/master/api_python/mindspore.html#mindspore.dtype>`_ or
+          `bool_ <https://www.mindspore.cn/docs/api/en/master/api_python/mindspore.html#mindspore.dtype>`_.
+        - **y** (Union[Tensor, number.Number, bool]) - The second input, when the first input is a Tensor,
+          the second input should be a number.Number or bool value, or a Tensor whose data type is number or bool\_.
+          When the first input is Scalar, the second input must be a Tensor whose data type is number or bool\_.
 
     Outputs:
         Tensor, the shape is the same as the one after broadcasting,
         and the data type is the one with higher precision or higher digits among the two inputs.
 
     Raises:
-        TypeError: If `x` and `y` is not one of the following: Tensor, Number, bool.
+        TypeError: If `x` and `y` is not one of the following: Tensor, number.Number or bool.
+        ValueError: If `x` and `y` are not the same shape.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -2257,6 +2263,100 @@ class Exp(PrimitiveWithInfer):
         return None
 
 
+class Einsum(Primitive):
+    """
+    This operator uses equation to represent a tuple of tensors operations,
+    you can use this operator to perform diagonal/reducesum/transpose/matmul/mul/inner product operations, etc.
+
+    The inputs must be a tuple of tensors.
+    When the inputs are only one tensor, you can input (tensor, )
+    dtypes of them should be float16/float32/float64
+
+    Args:
+        equation (str): An attribute, represent the operation you want to do.
+        the value can contain only letters([a-z][A-Z]), commas(,), ellipsis(...), and arrow(->). the letters represent
+        inputs's tensor dimension, commas(,)represent separate tensors, ellipsis(...) indicates
+        the tensor dimension that you do not care about, the left of the arrow(->) indicates the input tensors,
+        and the right of it indicates the desired output dimension.
+
+    Inputs:
+        - **x** (Tuple) - input tensor used for calculation. the data type of the tensor must be the same.
+
+    Outputs:
+        Tensor, the shape of it can be obtained from the equation,
+        and the data type is the same as input tensors.
+
+    Raises:
+        TypeError: If equation itself is invalid, or the equation does not match the input tensor.
+
+    Supported Platforms:
+        ``GPU``
+
+    Examples:
+        >>> x = Tensor(np.array([1.0, 2.0, 4.0]), mindspore.float32)
+        >>> equation = "i->"
+        >>> einsum = ops.Einsum(equation)
+        >>> output = einsum(*[x])
+        >>> print(output)
+        [7.]
+        >>>
+        >>> x = Tensor(np.array([1.0, 2.0, 4.0]), mindspore.float32)
+        >>> y = Tensor(np.array([2.0, 4.0, 3.0]), mindspore.float32)
+        >>> equation = "i,i->i"
+        >>> einsum = ops.Einsum(equation)
+        >>> output = einsum((x, y))
+        >>> print(output)
+        [ 2. 8. 12.]
+        >>>
+        >>> x = Tensor(np.array([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]), mindspore.float32)
+        >>> y = Tensor(np.array([[2.0, 3.0], [1.0, 2.0], [4.0, 5.0]]), mindspore.float32)
+        >>> equation = "ij,jk->ik"
+        >>> einsum = ops.Einsum(equation)
+        >>> output = einsum((x, y))
+        >>> print(output)
+        [[16., 22.], [37., 52.]]
+        >>>
+        >>> x = Tensor(np.array([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]), mindspore.float32)
+        >>> equation = "ij->ji"
+        >>> einsum = ops.Einsum(equation)
+        >>> output = einsum((x))
+        >>> print(output)
+        [[1., 4.], [2., 5.], [3., 6.]]
+        >>>
+        >>> x = Tensor(np.array([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]), mindspore.float32)
+        >>> equation = "ij->j"
+        >>> einsum = ops.Einsum(equation)
+        >>> output = einsum((x))
+        >>> print(output)
+        [[5., 7., 9.]]
+        >>>
+        >>> x = Tensor(np.array([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]), mindspore.float32)
+        >>> equation = "...->"
+        >>> einsum = ops.Einsum(equation)
+        >>> output = einsum((x))
+        >>> print(output)
+        [21.]
+        >>>
+        >>> x = Tensor(np.array([1.0, 2.0, 3.0]), mindspore.float32)
+        >>> y = Tensor(np.array([2.0, 4.0, 1.0]), mindspore.float32)
+        >>> equation = "j,i->ji"
+        >>> einsum = ops.Einsum(equation)
+        >>> output = einsum((x, y))
+        >>> print(output)
+        [[2., 4., 1.], [4., 8., 2.], [6., 12., 3.]]
+    """
+
+    @prim_attr_register
+    def __init__(self, equation):
+        if not isinstance(equation, str):
+            raise TypeError("the equation must be str!")
+        seg_equation = equation.split("->")
+        if len(seg_equation) > 2:
+            raise TypeError("the equation can contain only one arrow !")
+        self.add_prim_attr('equation', equation)
+        self.init_prim_io_names(inputs=['inputs'], outputs=['output'])
+
+
 class Expm1(Primitive):
     r"""
     Returns exponential then minus 1 of a tensor element-wise.
@@ -2291,7 +2391,6 @@ class Expm1(Primitive):
     def __init__(self):
         """Initialize Expm1."""
         self.init_prim_io_names(inputs=['x'], outputs=['y'])
-
 
 
 class HistogramFixedWidth(PrimitiveWithInfer):
@@ -2357,13 +2456,15 @@ class Log(PrimitiveWithInfer):
         y_i = log_e(x_i)
 
     .. warning::
-        If the input value of operator Log is within the range (0, 0.01] or [0.95, 1.05], the output accuracy
-        is subject to change.
+        If the input value of operator Log is within the range (0, 0.01] or [0.95, 1.05], the output accuracy may
+        be affacted.
 
     Inputs:
-        - **x** (Tensor) - The input tensor. The data type must be float16, float32 or float64. The value must be
-          greater than 0. :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should
-          be less than 8.
+        - **x** (Tensor) - Input Tensor of any dimension. The value must be greater than 0.
+
+    .. note::
+        The dimension of the input Tensor on Ascend should be less than or equal to 8, and the dimension of the
+        input Tensor on the CPU should be less than 8.
 
     Outputs:
         Tensor, has the same shape and dtype as the `x`.
@@ -2449,8 +2550,8 @@ class Erf(Primitive):
         erf(x)=\frac{2} {\sqrt{\pi}} \int\limits_0^{x} e^{-t^{2}} dt
 
     Inputs:
-        - **x** (Tensor) - The input tensor. The data type must be float16 or float32.
-          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should be less than 8.
+        - **x** (Tensor) - Input Tensor of Gaussian error function. Its dimension must be less than 8 and
+          data type must be float16 or float32.
 
     Outputs:
         Tensor, has the same shape and dtype as the `x`.
@@ -2510,6 +2611,7 @@ class Erfc(Primitive):
     def __init__(self):
         """Initialize Erfc"""
         self.init_prim_io_names(inputs=['x'], outputs=['y'])
+
 
 class Minimum(_MathBinaryOp):
     r"""
@@ -2672,32 +2774,35 @@ class Div(_MathBinaryOp):
     r"""
     Computes the quotient of dividing the first input tensor by the second input tensor element-wise.
 
-    Inputs of `x` and `y` comply with the implicit type conversion rules to make the data types consistent.
-    The inputs must be two tensors or one tensor and one scalar.
-    When the inputs are two tensors,
-    dtypes of them cannot be bool at the same time, and the shapes of them could be broadcast.
-    When the inputs are one tensor and one scalar,
-    the scalar could only be a constant.
-
     .. math::
 
         out_{i} = \frac{x_i}{y_i}
+
+    .. note::
+        - Inputs of `x` and `y` comply with the
+          `implicit type conversion rules <https://www.mindspore.cn/docs/note/en/master/operator_list_implicit.html>`_
+          to make the data types consistent.
+        - The inputs must be two tensors or one tensor and one scalar.
+        - When the inputs are two tensors,
+          dtypes of them cannot be bool at the same time, and the shapes of them can be broadcast.
+        - When the inputs are one tensor and one scalar, the scalar could only be a constant.
 
     Inputs:
         - **x** (Union[Tensor, number.Number, bool]) - The first input is a number.Number or
           a bool or a tensor whose data type is
           `number <https://www.mindspore.cn/docs/api/en/master/api_python/mindspore.html#mindspore.dtype>`_ or
           `bool_ <https://www.mindspore.cn/docs/api/en/master/api_python/mindspore.html#mindspore.dtype>`_.
-        - **y** (Union[Tensor, number.Number, bool]) - The second input is a number.Number or
-          a bool when the first input is a tensor or a tensor whose data type is number or bool\_.
+        - **y** (Union[Tensor, number.Number, bool]) - The second input, when the first input is a Tensor,
+          the second input should be a number.Number or bool value, or a Tensor whose data type is number or bool\_.
           When the first input is Scalar, the second input must be a Tensor whose data type is number or bool\_.
 
     Outputs:
-        Tensor, the shape is the same as the one after broadcasting,
+        Tensor, the shape is the same as the one of the input `x` , `y` after broadcasting,
         and the data type is the one with higher precision or higher digits among the two inputs.
 
     Raises:
-        TypeError: If `x` and `y` is not a number.Number or a bool or a Tensor.
+        TypeError: If neither `x` nor `y` is a Tensor.
+        TypeError: If data types of `x` and `y` are both Tensor with bool\_.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -2711,8 +2816,8 @@ class Div(_MathBinaryOp):
         >>> print(output)
         [-1.3333334  2.5        2.        ]
         >>> # case 2 : different data type and shape of the two inputs
-        >>> x = Tensor(np.array([-4.0, 5.0, 6.0]), mindspore.int32)
-        >>> y = Tensor(2, mindspore.float32)
+        >>> x = Tensor(np.array([-4.0, 5.0, 6.0]), mindspore.float32)
+        >>> y = Tensor(2, mindspore.int32)
         >>> output = div(x, y)
         >>> print(output)
         [-2.  2.5  3.]
@@ -2779,7 +2884,6 @@ class DivNoNan(_MathBinaryOp):
     def __init__(self):
         """Initialize _BinaryOp"""
         self.init_prim_io_names(inputs=['x', 'y'], outputs=['output'])
-
 
 
 class MulNoNan(_MathBinaryOp):
@@ -2899,6 +3003,7 @@ class FloorDiv(Primitive):
         """Initialize FloorDiv."""
         self.init_prim_io_names(inputs=['x', 'y'], outputs=['output'])
 
+
 class TruncateDiv(Primitive):
     """
     Divides the first input tensor by the second input tensor element-wise for integer types, negative numbers will
@@ -2998,6 +3103,7 @@ class TruncateMod(Primitive):
         """Initialize TruncateMod."""
         self.init_prim_io_names(inputs=['x', 'y'], outputs=['output'])
 
+
 class Mod(_MathBinaryOp):
     r"""
     Computes the remainder of dividing the first input tensor by the second input tensor element-wise.
@@ -3091,7 +3197,7 @@ class Floor(Primitive):
         self.init_prim_io_names(inputs=['x'], outputs=['y'])
 
 
-class FloorMod(_MathBinaryOp):
+class FloorMod(Primitive):
     r"""
     Computes the remainder of division element-wise. It's a flooring divide.
     E.g. :math:`floor(x / y) * y + mod(x, y) = x`.
@@ -3140,6 +3246,13 @@ class FloorMod(_MathBinaryOp):
         >>> print(output)
         [2 1 2]
     """
+
+    __mindspore_signature__ = (sig.sig_dtype.T, sig.sig_dtype.T)
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize FloorMod."""
+        self.init_prim_io_names(inputs=['x', 'y'], outputs=['output'])
 
 
 class Ceil(PrimitiveWithInfer):
@@ -3221,6 +3334,7 @@ class Xdivy(Primitive):
         """Initialize Xdivy."""
         self.init_prim_io_names(inputs=['x', 'y'], outputs=['output'])
 
+
 class Xlogy(Primitive):
     r"""
     Computes the first input tensor multiplied by the logarithm of second input tensor element-wise.
@@ -3285,7 +3399,7 @@ class Acosh(Primitive):
         Input range is [1, inf].
 
     Inputs:
-        - **x** (Tensor) - The data type should be one of the following types: float16, float32.
+        - **x** (Tensor) - The shape of tensor is
           :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should be less than 8.
 
     Outputs:
@@ -3293,7 +3407,6 @@ class Acosh(Primitive):
 
     Raises:
         TypeError: If `x` is not a Tensor.
-        TypeError: If dtype of `x` is not float16 or float32.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -3306,13 +3419,14 @@ class Acosh(Primitive):
         >>> x = Tensor(np.array([1.0, 1.5, 3.0, 100.0]), dtype.float32)
         >>> output = acosh(x)
         >>> print(output)
-        [0. 0.9624236 1.7627472 5.298292]
+        [0.        0.9624237 1.7627472 5.298292 ]
     """
 
     @prim_attr_register
     def __init__(self):
         """Initialize Acosh"""
-        self.init_prim_io_names(inputs=['x'], outputs='output')
+        self.init_prim_io_names(inputs=['x'], outputs=['y'])
+
 
 class Cosh(Primitive):
     r"""
@@ -3415,7 +3529,6 @@ class Sinh(Primitive):
     @prim_attr_register
     def __init__(self):
         """Initialize Sinh"""
-
 
 
 class _LogicBinaryOp(_BinaryOp):
@@ -3647,14 +3760,7 @@ class NotEqual(_LogicBinaryOp):
 
 class Greater(_LogicBinaryOp):
     r"""
-    Computes the boolean value of :math:`x > y` element-wise.
-
-    Inputs of `x` and `y` comply with the implicit type conversion rules to make the data types consistent.
-    The inputs must be two tensors or one tensor and one scalar.
-    When the inputs are two tensors,
-    dtypes of them cannot be bool at the same time, and the shapes of them could be broadcast.
-    When the inputs are one tensor and one scalar,
-    the scalar could only be a constant.
+    Compare the value of the input parameters :math:`x,y` element-wise, and the output result is a bool value.
 
     .. math::
 
@@ -3664,13 +3770,23 @@ class Greater(_LogicBinaryOp):
             \end{cases}
 
     Note:
-        Broadcasting is supported.
+        - Inputs of `x` and `y` comply with the implicit type conversion rules to make the data types consistent.
+        - The inputs must be two tensors or one tensor and one scalar.
+        - When the inputs are two tensors, dtypes of them cannot be bool at the same time,
+          and the shapes of them can be broadcast.
+        - When the inputs are one tensor and one scalar, the scalar could only be a constant.
+        - Broadcasting is supported.
+        - If the input Tensor can be broadcast, the low dimension will be extended to the corresponding high dimension
+          in another input by copying the value of the dimension.
 
     Inputs:
-        - **x** (Union[Tensor, Number, bool]) - The first input is a number or
-          a bool or a tensor whose data type is number or bool.
-        - **y** (Union[Tensor, Number, bool]) - The second input is a number or
-          a bool when the first input is a tensor or a tensor whose data type is number or bool.
+        - **x** (Union[Tensor, number.Number, bool]) - The first input is a number.Number or
+          a bool or a tensor whose data type is
+          `number <https://www.mindspore.cn/docs/api/en/master/api_python/mindspore.html#mindspore.dtype>`_ or
+          `bool_ <https://www.mindspore.cn/docs/api/en/master/api_python/mindspore.html#mindspore.dtype>`_ .
+        - **y** (Union[Tensor, number.Number, bool]) - The second input, when the first input is a Tensor,
+          the second input should be a number.Number or bool value, or a Tensor whose data type is number or bool\_.
+          When the first input is Scalar, the second input must be a Tensor whose data type is number or bool\_.
 
     Outputs:
         Tensor, the shape is the same as the one after broadcasting, and the data type is bool.
@@ -3844,13 +3960,6 @@ class LessEqual(_LogicBinaryOp):
     r"""
     Computes the boolean value of :math:`x <= y` element-wise.
 
-    Inputs of `x` and `y` comply with the implicit type conversion rules to make the data types consistent.
-    The inputs must be two tensors or one tensor and one scalar.
-    When the inputs are two tensors,
-    dtypes of them cannot be both bool , and the shapes of them could be broadcast.
-    When the inputs are one tensor and one scalar,
-    the scalar could only be a constant.
-
     .. math::
 
         out_{i} =\begin{cases}
@@ -3858,14 +3967,26 @@ class LessEqual(_LogicBinaryOp):
             & \text{False,   if } x_{i}>y_{i}
             \end{cases}
 
+    .. note::
+        - Inputs of `x` and `y` comply with the
+          `implicit type conversion rules <https://www.mindspore.cn/docs/note/en/master/operator_list_implicit.html>`_
+          to make the data types consistent.
+        - The inputs must be two tensors or one tensor and one scalar.
+        - When the inputs are two tensors,
+          dtypes of them cannot be both bool , and the shapes of them can be broadcast.
+        - When the inputs are one tensor and one scalar, the scalar could only be a constant.
+
     Inputs:
-        - **x** (Union[Tensor, Number, bool]) - The first input is a number or
-          a bool or a tensor whose data type is number or bool.
-        - **y** (Union[Tensor, Number, bool]) - The second input is a number or
-          a bool when the first input is a tensor or a tensor whose data type is number or bool.
+        - **x** (Union[Tensor, number.Number, bool]) - The first input is a number.Number or
+          a bool or a tensor whose data type is
+          `number <https://www.mindspore.cn/docs/api/en/master/api_python/mindspore.html#mindspore.dtype>`_ or
+          `bool_ <https://www.mindspore.cn/docs/api/en/master/api_python/mindspore.html#mindspore.dtype>`_.
+        - **y** (Union[Tensor, number.Number, bool]) - The second input, when the first input is a Tensor,
+          the second input should be a number.Number or bool value, or a Tensor whose data type is number or bool\_.
+          When the first input is Scalar, the second input must be a Tensor whose data type is number or bool\_.
 
     Outputs:
-        Tensor, the shape is the same as the one after broadcasting,and the data type is bool.
+        Tensor, the shape is the same as the one after broadcasting, and the data type is bool.
 
     Raises:
         TypeError: If neither `x` nor `y` is a Tensor.
@@ -3917,7 +4038,6 @@ class LogicalNot(Primitive):
     def __init__(self):
         """Initialize LogicalNot"""
         self.init_prim_io_names(inputs=['x'], outputs=['output'])
-
 
 
 class LogicalAnd(_LogicBinaryOp):
@@ -4003,6 +4123,43 @@ class LogicalOr(_LogicBinaryOp):
         [ True  True  True]
     """
 
+
+class LogicalXor(Primitive):
+    r"""
+    Computes the "logical XOR" of two tensors element-wise.
+
+    .. math::
+
+        out_{i} = x_{i} \oplus y_{i}
+
+    Inputs:
+        - **x** (Tensor) - The first input is a tensor whose data type is bool.
+        - **y** (Tensor) - The second input is a the tensor to compute XOR with the first input.
+          Datatype must be bool.
+
+    Outputs:
+        Tensor, the shape is the same as the one after broadcasting, and the data type is bool.
+
+    Raises:
+        TypeError: If neither `x` nor `y` is a Tensor whose data type is bool.
+        ValueError: If the shape of two inputs cannot be broadcast.
+
+    Supported Platforms:
+        ``CPU``
+
+    Examples:
+        >>> x = Tensor(np.array([True, False, True]), mindspore.bool_)
+        >>> y = Tensor(np.array([True, True, False]), mindspore.bool_)
+        >>> logical_xor = ops.LogicalXor()
+        >>> output = logical_xor(x, y)
+        >>> print(output)
+        [ False True True]
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize LogicalXor"""
+        self.init_prim_io_names(inputs=['x', 'y'], outputs=['output'])
 
 
 class IsNan(Primitive):
@@ -4399,15 +4556,15 @@ class ACos(Primitive):
 
     Inputs:
         - **x** (Tensor) - The shape of tensor is
-          :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should less than 8.
-          The data type should be one of the following types: float16, float32.
+          :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
+          The data type should be one of the following types: float16, float32, float64.
 
     Outputs:
-        Tensor, has the same shape as `x`.
+        Tensor, has the same shape and dtype as `x`.
 
     Raises:
         TypeError: If `x` is not a Tensor.
-        TypeError: If dtype of `x` is not float16 or float32.
+        TypeError: If dtype of `x` is not float16, float32 or float64.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -4417,13 +4574,13 @@ class ACos(Primitive):
         >>> x = Tensor(np.array([0.74, 0.04, 0.30, 0.56]), mindspore.float32)
         >>> output = acos(x)
         >>> print(output)
-        [0.7377037 1.5307858 1.2661037 0.97641146]
+        [0.737726  1.5307857 1.2661036 0.9764105]
     """
 
     @prim_attr_register
     def __init__(self):
         """Initialize ACos"""
-        self.init_prim_io_names(inputs=['x'], outputs='output')
+        self.init_prim_io_names(inputs=['x'], outputs=['y'])
 
 
 class Sin(Primitive):
@@ -4458,7 +4615,6 @@ class Sin(Primitive):
     @prim_attr_register
     def __init__(self):
         """Initialize Sin."""
-
 
 
 class Asin(Primitive):
@@ -4713,7 +4869,6 @@ class Tan(Primitive):
         """Initialize Tan"""
 
 
-
 class Atan(Primitive):
     r"""
     Computes the trigonometric inverse tangent of the input element-wise.
@@ -4786,7 +4941,6 @@ class Atanh(Primitive):
     def __init__(self):
         """Initialize Atanh"""
         self.init_prim_io_names(inputs=['x'], outputs=['output'])
-
 
 
 class Atan2(_MathBinaryOp):
@@ -5137,7 +5291,6 @@ class BesselI1e(Primitive):
         self.init_prim_io_names(inputs=['x'], outputs='output')
 
 
-
 class Inv(Primitive):
     r"""
     Computes Reciprocal of input tensor element-wise.
@@ -5147,14 +5300,13 @@ class Inv(Primitive):
         out_i = \frac{1}{x_{i} }
 
     Inputs:
-        - **x** (Tensor) - The shape of tensor is
-          :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
-          Must be one of the following types: float16, float32, int32.
+        - **x** (Tensor) - Tensor of any dimension. Must be one of the following types: float16, float32 or int32.
 
     Outputs:
         Tensor, has the same shape and data type as `x`.
 
     Raises:
+        TypeError: If `x` is not a Tensor.
         TypeError: If dtype of `x` is not one of float16, float32, int32.
 
     Supported Platforms:
@@ -5171,7 +5323,6 @@ class Inv(Primitive):
     @prim_attr_register
     def __init__(self):
         pass
-
 
 
 class Invert(Primitive):
@@ -5211,14 +5362,19 @@ class Invert(Primitive):
 
 class Eps(PrimitiveWithInfer):
     """
-    Creates a tensor filled with minimum value in `x` dtype.
+    Create a Tensor with the same data type and shape as input, and the element value is the minimum value that the
+    corresponding data type can be expressed.
 
     Inputs:
-        - **x** (Tensor) - Input tensor. The data type must be float16, float32 or float64.
-          :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
+        - **x** (Tensor) - Tensor of any dimension used to obtain the minimum value that its data type can be expressed.
+          The data type must be float16, float32 or float64.
 
     Outputs:
         Tensor, has the same type and shape as `x`, but filled with `x` dtype minimum val.
+
+    Raises:
+        TypeError: If `x` is not a Tensor.
+        TypeError: If data type of `x` is neither float16 nor float32.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -5551,7 +5707,7 @@ class Conj(PrimitiveWithInfer):
        TypeError: If the input is not a Tensor.
 
     Supported Platforms:
-        ``GPU``
+        ``CPU`` ``GPU``
 
     Examples:
         >>> x = Tensor(np.asarray(np.complex(1.3+0.4j)), mindspore.complex64)
@@ -5582,7 +5738,7 @@ class Real(PrimitiveWithInfer):
        TypeError: If the input is not a Tensor.
 
     Supported Platforms:
-        ``GPU``
+        ``CPU`` ``GPU``
 
     Examples:
         >>> x = Tensor(np.asarray(np.complex(1.3+0.4j)), mindspore.complex64)
@@ -5646,7 +5802,7 @@ class Imag(PrimitiveWithInfer):
        TypeError: If the input is not a Tensor.
 
     Supported Platforms:
-        ``GPU``
+        ``CPU`` ``GPU``
 
     Examples:
         >>> x = Tensor(np.asarray(np.complex(1.3+0.4j)), mindspore.complex64)
@@ -5688,6 +5844,7 @@ class Trunc(Primitive):
     @prim_attr_register
     def __init__(self):
         """Initialize Trunc"""
+
 
 class IsClose(Primitive):
     r"""
@@ -5735,6 +5892,7 @@ class IsClose(Primitive):
         >>> print(output)
             [true false false false true]
     """
+
     @prim_attr_register
     def __init__(self, rtol=1e-05, atol=1e-08, equal_nan=True):
         """Initialize IsClose"""
@@ -5745,3 +5903,155 @@ class IsClose(Primitive):
             raise ValueError("For IsClose, the `equal_nan` must be True, but got False.")
         validator.check_non_negative_float(rtol, 'rtol', self.name)
         validator.check_non_negative_float(atol, 'atol', self.name)
+
+
+class LuSolve(Primitive):
+    """
+    Return the solution of the linear equation Ax = b.
+
+    Note:
+        The batch dimensions of lu_pivots must match the batch dimensions of lu_data, the size of the dimension and the
+        number of each dimension must be the same. For example, lu_data is (3, 3, 2, 2) lu_pivots is (3, 3, 2),
+        lu_data's batch dimensions is (3, 3), lu_pivots's batch dimensions is (3, 3).
+
+        The batch dimensions of lu_data must match the batch dimensions of x, the batch dimensions may have
+        different sizes, from right to left, the corresponding dimensions must be equal. For example, lu_data
+        is (3, 3, 2, 2) x is (2, 3, 3, 2, 1), lu_data's batch dimensions is (3, 3), x's batch dimensions is (2, 3, 3).
+
+    Inputs:
+        - **x** (Tensor) - The input is a tensor of size (*, m, k), where * is batch dimensions, with data type
+          float32, float16.
+        - **lu_data** (Tensor) - The input is a tensor of size (*, m, m), where * is batch dimensions, that can
+          be decomposed into an upper
+          triangular matrix U and a lower triangular matrix L, with data type float32, float16.
+        - **lu_pivots** (Tensor) - The input is a tensor of size (*, m), where * is batch dimensions, that can
+          be converted to a permutation matrix P, with data type int32.
+
+    Outputs:
+        Tensor, the same data type as the x and lu_data.
+
+    Raises:
+        TypeError: If dtype of `x` or `lu_data` is not one of: float32, float16.
+        TypeError: If dtype of `lu_pivots` is not: int32.
+        TypeError: If `x`, `lu_data` or `lu_pivots` is not Tensor.
+        TypeError: If dtype of `x` is not same as dtype of `lu_data`.
+        ValueError: If the batch dimensions of lu_pivots does not match the batch dimensions of lu_data.
+        ValueError: If `x` dimension less than 2, `lu_data` dimension less than 2 or `lu_pivots` dimension less than 1.
+
+    Supported Platforms:
+        ``CPU``
+
+    Examples:
+        >>> x = Tensor(np.array([[1], [3], [3]]), mindspore.float32)
+        >>> lu_data = Tensor(np.array([[2, 1, 1], [0.5, 1, 1.5], [0.5, 0, 2.5]]), mindspore.float32)
+        >>> lu_pivots = Tensor(np.array([2, 2, 3]), mindspore.int32)
+        >>> net = ops.LuSolve()
+        >>> y = net(x, lu_data, lu_pivots)
+        >>> print(y)
+        [[ 1.9000002]
+         [-1.4000001]
+         [ 0.6      ]]
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        pass
+
+
+class CholeskyInverse(Primitive):
+    """
+    Returns the inverse of the positive definite matrix using cholesky matrix factorization.
+
+    If upper is False, u is a lower triangular such that the output tensor is
+
+    .. math::
+                        inv = (uu^{T})^{{-1}}
+
+    If upper is True, u is an upper triangular such that the output tensor is
+
+    .. math::
+                        inv = (u^{T}u)^{{-1}}
+
+    Note:
+        The input must be either an upper triangular matrix or a lower triangular matrix.
+
+    Args:
+        upper(bool): Whether to return a lower or upper triangular matrix. Default: False.
+
+    Inputs:
+        - **x** (Tensor) - The input tensor. types: float32, float64.
+
+    Outputs:
+        Tensor, has the same shape and dtype as x.
+
+    Raises:
+        TypeError: If `x` is not a Tensor.
+        TypeError: If dtype of `x` is not one of: float32, float64.
+        ValueError: If the dimension of `x` is not equal to 2.
+
+    Supported Platforms:
+        ``CPU``
+
+    Examples:
+        >>> x = Tensor(np.array([[2,0,0], [4,1,0], [-1,1,2]]), mindspore.float32)
+        >>> net = ops.CholeskyInverse()
+        >>> y = net(x)
+        >>> print(y)
+        [[ 5.8125 -2.625   0.625 ]
+         [-2.625   1.25   -0.25  ]
+         [ 0.625  -0.25    0.25  ]]
+    """
+
+    @prim_attr_register
+    def __init__(self, upper=False):
+        """Initialize CholeskyInverse"""
+        validator.check_value_type("upper", upper, [bool], self.name)
+        self.upper = upper
+
+
+class Cross(Primitive):
+    """
+    Returns the cross product of vectors in dimension `dim` of x1 and x2.
+    x1 and x2 must have the same shape and the same type, and the size of their `dim` dimension should be 3.
+    If `dim` is not given, it defaults to the first dimension found with the size 3.
+
+    Args:
+        dim (int): The default value is -65530.
+
+    Inputs:
+        - **x1** (Tensor) - x1 is a tensor.
+          x1 and x2 must have the same shape and the same type, and the size of their `dim` dimension should be 3.
+        - **x2** (Tensor) - x2 is a tensor.
+
+    Outputs:
+        Tensor, has the same shape and type as input.
+
+    Raises:
+        TypeError: If `x1` is not a Tensor.
+        TypeError: If `x2` is not a Tensor.
+        TypeError: If the type of `x1` is not the same as that of `x2`.
+        ValueError: If `x1` and `x2` not have the same size, and the size of their `dim` dimension not be 3.
+        ValueError: If `x1` and `x2` not have the same shape.
+        ValueError: If `dim` is out of range, `dim` should be [-len(x1.shape), len(x1.shape)-1].
+
+    Supported Platforms:
+        ``CPU``
+
+    Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor
+        >>> from mindspore.common import dtype as mstype
+        >>> import mindspore.ops as ops
+        >>> cross = ops.Cross(dim = 0)
+        >>> x1 = Tensor([1, 2, 3], mstype.int8)
+        >>> x2 = Tensor([1, 2, 3], mstype.int8)
+        >>> output = cross(x1, x2)
+        >>> print(output)
+        [0, 0, 0]
+    """
+
+    @prim_attr_register
+    def __init__(self, dim=-65530):
+        validator.check_value_type('dim', dim, [int], self.name)
+        self.init_prim_io_names(inputs=['x1', 'x2'], outputs=['y'])

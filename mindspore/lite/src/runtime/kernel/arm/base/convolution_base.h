@@ -28,7 +28,7 @@
 #endif
 #endif
 #include "src/inner_kernel.h"
-#ifdef USING_SERVING
+#ifdef SERVER_INFERENCE
 #include "src/pack_weight_manager.h"
 #endif
 #include "include/context.h"
@@ -69,6 +69,9 @@ class ConvolutionBaseCPUKernel : public InnerKernel {
   void *MallocAlignedData(size_t alignment, size_t size);
   void FreeAlignedData(void **ptr);
   bool CheckInputsValid() const override;
+  bool CheckParamsValid() const override;
+
+  int CheckAndGetWeightParam(int32_t *batch, int32_t *height, int32_t *width) const;
 
  protected:
   int InitConvWeightBias();
@@ -77,10 +80,10 @@ class ConvolutionBaseCPUKernel : public InnerKernel {
 
   virtual int MallocWeightBiasData() { return RET_OK; }
   virtual void PackWeight() {}
-  bool IsRepack() { return is_repack_; }
+  bool IsRepack() const { return is_repack_; }
   std::unordered_map<uintptr_t, void *> addr_map;
   void *packed_weight_ = nullptr;
-#ifdef USING_SERVING
+#ifdef SERVER_INFERENCE
   lite::PackStatus weight_is_packed_ = lite::MALLOC;
 #endif
   void *bias_data_ = nullptr;

@@ -1,4 +1,4 @@
-# Copyright 2020-2021 Huawei Technologies Co., Ltd
+# Copyright 2020-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -793,7 +793,7 @@ class GraphSplitGpu(GraphSplitByPattern):
             elif "axis" in op.attrs:
                 reduce_axis = [op.attrs["axis"]]
             else:
-                raise Exception("the operator has no attr reduce_axis or axis")
+                raise Exception("For '{}', can not find the attr 'reduce_axis' or 'axis'".format(op.prim))
             if len(op.inputs[0].shape) - 1 in reduce_axis:
                 reduce_size = prod_reduce(lambda x, y: x * y, [op.inputs[0].shape[i] for i in reduce_axis])
                 return reduce_size >= 1024
@@ -846,6 +846,14 @@ class GraphSplitGpu(GraphSplitByPattern):
             for a, _ in dom.in_relations.items():
                 if a.pattern <= PrimLib.BROADCAST and a.check_acyclic(dom) and len(a.ops) <= self.TRANSPOSE_FUSE_DEPTH:
                     fused.append(a)
+            return fused, True
+
+        def _assign(dom):
+            if len(dom.ops) != 1 or dom.dom_op().prim != "Assign":
+                return None
+            fused = []
+            for a, _ in dom.in_relations.items():
+                fused.append(a)
             return fused, True
 
         def _strided_slice(dom):
@@ -987,6 +995,7 @@ class GraphSplitGpu(GraphSplitByPattern):
             changed = True
             while changed:
                 changed = self.fuse(_reshape)
+                changed = self.fuse(_assign) or changed
                 changed = self.fuse(_elemwise_depth) or changed
                 changed = self.fuse(_elemwise_width) or changed
                 changed = self.fuse(_reduce_depth) or changed
@@ -1206,7 +1215,7 @@ class GraphSplitAscend(GraphSplitByPattern):
                 op_attrs = dom.dom_op().attrs
                 if 'src_format' not in op_attrs.keys() \
                         or 'dst_format' not in op_attrs.keys():
-                    logger.error("src_format or dst_format not be found in the attrs of Transdata op")
+                    logger.error("For 'TransData', can not find the attr 'src_format' or 'dst_format'")
                     return False
                 src_format, dst_format = op_attrs['src_format'], op_attrs['dst_format']
                 if src_format == DF.FRAC_NZ and dst_format in (DF.DEFAULT, DF.NCHW):
@@ -1226,10 +1235,19 @@ class GraphSplitAscend(GraphSplitByPattern):
                     fused.append(a)
             return fused, True
 
+        def _assign(dom):
+            if len(dom.ops) != 1 or dom.dom_op().prim != "Assign":
+                return None
+            fused = []
+            for a, _ in dom.in_relations.items():
+                fused.append(a)
+            return fused, True
+
         def _fuse_loop():
             changed = True
             while changed:
                 changed = self.fuse(_reshape)
+                changed = self.fuse(_assign) or changed
                 changed = self.fuse(_elemwise_depth) or changed
                 changed = self.fuse(_elemwise_width) or changed
                 changed = self.fuse(_reduce_depth) or changed
@@ -1349,11 +1367,20 @@ class GraphSplitCpu(GraphSplitByPattern):
                     fused.append(a)
             return fused, True
 
+        def _assign(dom):
+            if len(dom.ops) != 1 or dom.dom_op().prim != "Assign":
+                return None
+            fused = []
+            for a, _ in dom.in_relations.items():
+                fused.append(a)
+            return fused, True
+
         def _fuse_loop():
             changed = True
             while changed:
                 changed = False
                 changed = self.fuse(_reshape) or changed
+                changed = self.fuse(_assign) or changed
                 changed = self.fuse(_elemwise_depth) or changed
                 changed = self.fuse(_elemwise_width) or changed
                 changed = self.fuse(_reduce_depth) or changed

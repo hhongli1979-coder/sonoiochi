@@ -85,6 +85,7 @@ constexpr char kCifar100Node[] = "Cifar100Dataset";
 constexpr char kCifar10Node[] = "Cifar10Dataset";
 constexpr char kCityscapesNode[] = "CityscapesDataset";
 constexpr char kCLUENode[] = "CLUEDataset";
+constexpr char kCMUArcticNode[] = "CMUArcticDataset";
 constexpr char kCocoNode[] = "CocoDataset";
 constexpr char kCoNLL2000Node[] = "CoNLL2000Dataset";
 constexpr char kCSVNode[] = "CSVDataset";
@@ -96,15 +97,18 @@ constexpr char kFakeImageNode[] = "FakeImageDataset";
 constexpr char kFashionMnistNode[] = "FashionMnistDataset";
 constexpr char kFlickrNode[] = "FlickrDataset";
 constexpr char kGeneratorNode[] = "GeneratorDataset";
+constexpr char kGTZANNode[] = "GTZANDataset";
 constexpr char kImageFolderNode[] = "ImageFolderDataset";
 constexpr char kIMDBNode[] = "IMDBDataset";
 constexpr char kIWSLT2016Node[] = "IWSLT2016Dataset";
 constexpr char kIWSLT2017Node[] = "IWSLT2017Dataset";
 constexpr char kKMnistNode[] = "KMnistDataset";
+constexpr char kLibriTTSNode[] = "LibriTTSDataset";
 constexpr char kLJSpeechNode[] = "LJSpeechDataset";
 constexpr char kManifestNode[] = "ManifestDataset";
 constexpr char kMindDataNode[] = "MindDataDataset";
 constexpr char kMnistNode[] = "MnistDataset";
+constexpr char kMulti30kNode[] = "Multi30kDataset";
 constexpr char kPennTreebankNode[] = "PennTreebankDataset";
 constexpr char kPhotoTourNode[] = "PhotoTourDataset";
 constexpr char kPlaces365Node[] = "Places365Dataset";
@@ -114,6 +118,7 @@ constexpr char kSBUNode[] = "SBUDataset";
 constexpr char kSemeionNode[] = "SemeionDataset";
 constexpr char kSogouNewsNode[] = "SogouNewsDataset";
 constexpr char kSpeechCommandsNode[] = "SpeechCommandsDataset";
+constexpr char kSQuADNode[] = "SQuADDataset";
 constexpr char kSTL10Node[] = "STL10Dataset";
 constexpr char kTedliumNode[] = "TedliumDataset";
 constexpr char kTextFileNode[] = "TextFileDataset";
@@ -181,7 +186,7 @@ class DatasetNode : public std::enable_shared_from_this<DatasetNode> {
   explicit DatasetNode(const std::shared_ptr<DatasetCache> &dataset_cache);
 
   /// \brief Destructor
-  ~DatasetNode() = default;
+  virtual ~DatasetNode() = default;
 
   /// \brief Node name getter
   /// \return Name of the current node
@@ -286,7 +291,7 @@ class DatasetNode : public std::enable_shared_from_this<DatasetNode> {
 
   /// \brief Check if this node is an orphan node
   /// \return True if this node isn't nullptr nor does it have any children and a parent
-  static bool IsOrphanNode(std::shared_ptr<DatasetNode> node) {
+  static bool IsOrphanNode(const std::shared_ptr<DatasetNode> &node) {
     return node != nullptr && node->parent_ == nullptr && node->Children().empty();
   }
 
@@ -294,7 +299,7 @@ class DatasetNode : public std::enable_shared_from_this<DatasetNode> {
   void HasCacheAbove() { descendant_of_cache_ = true; }
 
   /// \brief Getter of the number of workers
-  int32_t NumWorkers() { return num_workers_; }
+  int32_t NumWorkers() const { return num_workers_; }
 
   /// \brief Getter of dataset cache
   std::shared_ptr<DatasetCache> GetDatasetCache() { return cache_; }
@@ -346,7 +351,7 @@ class DatasetNode : public std::enable_shared_from_this<DatasetNode> {
   void SetTotalRepeats(int32_t total_repeats) { total_repeats_ = total_repeats; }
 
   /// \brief Setter function, set the number of epochs for the operator
-  void SetNumEpochs(int32_t num_epochs) { num_epochs_ = num_epochs; }
+  virtual void SetNumEpochs(int32_t num_epochs) { num_epochs_ = num_epochs; }
 
   /// \brief Getter function
   /// \return The number of required repeats for the operator
@@ -399,7 +404,7 @@ class MappableSourceNode : public DatasetNode {
   Status Accept(IRNodePass *const p, bool *const modified) override;
 
   /// \brief Destructor
-  ~MappableSourceNode() = default;
+  virtual ~MappableSourceNode() = default;
 
   /// \brief Node name getter
   /// \return Name of the current node
@@ -430,7 +435,7 @@ class NonMappableSourceNode : public DatasetNode {
   Status Accept(IRNodePass *const p, bool *const modified) override;
 
   /// \brief Destructor
-  ~NonMappableSourceNode() = default;
+  virtual ~NonMappableSourceNode() = default;
 
   /// \brief Node name getter
   /// \return Name of the current node

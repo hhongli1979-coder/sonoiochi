@@ -83,7 +83,6 @@ class Server {
         use_tcp_(false),
         use_http_(false),
         http_port_(0),
-        func_graph_(nullptr),
         executor_threshold_(0),
         communicator_with_server_(nullptr),
         communicators_with_worker_({}),
@@ -108,8 +107,8 @@ class Server {
         cipher_get_clientlist_cnt_(0),
         cipher_push_list_sign_cnt_(0),
         cipher_get_list_sign_cnt_(0),
-        cipher_reconstruct_secrets_up_cnt_(0),
-        cipher_reconstruct_secrets_down_cnt_(0),
+        minimum_clients_for_reconstruct(0),
+        minimum_secret_shares_for_reconstruct(0),
         cipher_time_window_(0) {}
   ~Server() = default;
   Server(const Server &) = delete;
@@ -194,7 +193,7 @@ class Server {
   CipherConfig cipher_config_;
 
   // The graph passed by the frontend without backend optimizing.
-  FuncGraphPtr func_graph_;
+  FuncGraphWeakPtr func_graph_;
 
   // The threshold count for executor to do aggregation or optimizing.
   size_t executor_threshold_;
@@ -245,8 +244,8 @@ class Server {
   size_t cipher_get_clientlist_cnt_;
   size_t cipher_push_list_sign_cnt_;
   size_t cipher_get_list_sign_cnt_;
-  size_t cipher_reconstruct_secrets_up_cnt_;
-  size_t cipher_reconstruct_secrets_down_cnt_;
+  size_t minimum_clients_for_reconstruct;
+  size_t minimum_secret_shares_for_reconstruct;
   uint64_t cipher_time_window_;
 };
 }  // namespace server

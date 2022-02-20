@@ -67,7 +67,7 @@ int ConvolutionDepthwiseSWCPUKernel::Prepare() {
     set_workspace_size(pack_weight_size * sizeof(float));
   }
   auto ret = InitConvWeightBias();
-  if (ret != 0) {
+  if (ret != RET_OK) {
     MS_LOG(ERROR) << "Convolution depthwise fp32 InitConvWeightBias failed.";
     return RET_ERROR;
   }
@@ -92,7 +92,7 @@ int ConvolutionDepthwiseSWCPUKernel::ReSize() {
   return RET_OK;
 }
 
-int ConvolutionDepthwiseSWCPUKernel::Execute(int task_id) {
+int ConvolutionDepthwiseSWCPUKernel::DoExecute(int task_id) {
   ConvDwSWFp32(packed_output_, packed_input_, reinterpret_cast<float *>(packed_weight_),
                reinterpret_cast<float *>(bias_data_), conv_param_, sliding_, task_id);
   return RET_OK;
@@ -100,7 +100,7 @@ int ConvolutionDepthwiseSWCPUKernel::Execute(int task_id) {
 
 int ConvDwSWRun(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   auto conv_dw = reinterpret_cast<ConvolutionDepthwiseSWCPUKernel *>(cdata);
-  auto ret = conv_dw->Execute(task_id);
+  auto ret = conv_dw->DoExecute(task_id);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "ConvolutionDepthwiseSWRun error task_id[" << task_id << "] error_code[" << ret << "]";
     return RET_ERROR;
@@ -110,7 +110,7 @@ int ConvDwSWRun(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
 
 int ConvolutionDepthwiseSWCPUKernel::Run() {
   auto ret = InitPackedInputOutput();
-  if (ret != 0) {
+  if (ret != RET_OK) {
     MS_LOG(ERROR) << "Convolution depthwise fp32 InitPackedInputOutput failed.";
     FreePackedInputOutput();
     return RET_ERROR;
@@ -175,7 +175,7 @@ int ConvolutionDepthwiseSWCPUKernel::MallocWeightBiasData() {
   int pack_weight_size = C4NUM * OC4 * weight_tensor->Height() * weight_tensor->Width();
   if (!op_parameter_->is_train_session_) {
     CHECK_LESS_RETURN(MAX_MALLOC_SIZE, pack_weight_size * sizeof(float));
-#ifdef USING_SERVING
+#ifdef SERVER_INFERENCE
     auto packed = lite::PackWeightManager::GetInstance()->GetPackedTensor(
       in_tensors_[1], static_cast<size_t>(pack_weight_size) * sizeof(float));
     packed_weight_ = packed.second;

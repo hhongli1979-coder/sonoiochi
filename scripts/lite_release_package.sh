@@ -25,7 +25,7 @@ function android_release_package()
     rm -rf ${pkg_name}
     tar -xzf ${input_path}/android_${arch}/${device}/${pkg_name}.tar.gz
     # Copy java runtime to Android package
-    cp ${input_path}/aar/mindspore-lite-*maven*.zip ${pkg_name}
+    cp ${input_path}/aar/mindspore-lite-*.aar ${pkg_name}
 
     mkdir -p ${output_path}/release/android/${device}/
     tar -czf ${output_path}/release/android/${device}/${pkg_name}.tar.gz ${pkg_name}
@@ -45,9 +45,14 @@ function linux_release_package()
 {
     mkdir -p ${output_path}/release/linux/nnie/
     mkdir -p ${output_path}/release/linux/x86_64/
+    mkdir -p ${output_path}/release/linux/x86_64/tensorrt/
     mkdir -p ${output_path}/release/linux/aarch64/
+    mkdir -p ${output_path}/release/linux/ascend/
+
     cp ${input_path}/centos_x86/avx/*.tar.gz* ${output_path}/release/linux/x86_64/
     cp ${input_path}/linux_aarch64/*.tar.gz* ${output_path}/release/linux/aarch64/
+    cp ${input_path}/centos_x86/ascend/*.tar.gz* ${output_path}/release/linux/ascend/
+    cp ${input_path}/centos_x86/tensorrt/*.tar.gz* ${output_path}/release/linux/x86_64/tensorrt/
 
     cp -r ${input_path}/linux_aarch32/nnie/Hi* ${output_path}/release/linux/nnie/
     cp -r ${input_path}/linux_aarch64/nnie/Hi* ${output_path}/release/linux/nnie/

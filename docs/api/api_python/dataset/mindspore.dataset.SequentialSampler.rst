@@ -12,17 +12,11 @@ mindspore.dataset.SequentialSampler
 
     **异常：**
 
-    - **TypeError：** `start_index` 不是整数值。
-    - **TypeError：** `num_samples` 不是整数值。
-    - **RuntimeError：** `start_index` 为负值。
-    - **ValueError：** `num_samples` 为负值。
-
-    **样例：**
-
-    >>> # 创建SequentialSampler
-    >>> sampler = ds.SequentialSampler()
-    >>> dataset = ds.ImageFolderDataset(image_folder_dataset_dir,
-    ...                                 num_parallel_workers=8,
-    ...                                 sampler=sampler)
+    - **TypeError** `start_index` 不是整数值。
+    - **TypeError** `num_samples` 不是整数值。
+    - **RuntimeError** `start_index` 为负值。
+    - **ValueError** `num_samples` 为负值。
 
     .. include:: mindspore.dataset.BuiltinSampler.rst
+
+    .. include:: mindspore.dataset.BuiltinSampler.b.rst

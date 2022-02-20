@@ -74,7 +74,7 @@ extern const std::unordered_map<int, std::string> kTypeIdMap;
 extern const std::unordered_map<mindspore::Format, std::string> kTensorFormatMap;
 
 const std::unordered_map<std::string, mindspore::ModelType> ModelTypeMap{
-  {"MindIR_Opt", mindspore::ModelType::kMindIR_Opt}, {"MindIR", mindspore::ModelType::kMindIR}};
+  {"MindIR_Lite", mindspore::ModelType::kMindIR_Lite}, {"MindIR", mindspore::ModelType::kMindIR}};
 
 namespace dump {
 constexpr auto kConfigPath = "MINDSPORE_DUMP_CONFIG";
@@ -116,7 +116,7 @@ class MS_API BenchmarkFlags : public virtual FlagParser {
   BenchmarkFlags() {
     // common
     AddFlag(&BenchmarkFlags::model_file_, "modelFile", "Input model file", "");
-    AddFlag(&BenchmarkFlags::model_type_, "modelType", "Input model type. MindIR | MindIR_Opt", "MindIR");
+    AddFlag(&BenchmarkFlags::model_type_, "modelType", "Input model type. MindIR | MindIR_Lite", "MindIR");
     AddFlag(&BenchmarkFlags::in_data_file_, "inDataFile", "Input data file, if not set, use random input", "");
     AddFlag(&BenchmarkFlags::config_file_, "configFile", "Config file", "");
     AddFlag(&BenchmarkFlags::device_, "device", "CPU | GPU | NPU | Ascend310 | Ascend710", "CPU");
@@ -139,6 +139,12 @@ class MS_API BenchmarkFlags : public virtual FlagParser {
     AddFlag(&BenchmarkFlags::cosine_distance_threshold_, "cosineDistanceThreshold", "cosine distance threshold", -1.1);
     AddFlag(&BenchmarkFlags::resize_dims_in_, "inputShapes",
             "Shape of input data, the format should be NHWC. e.g. 1,32,32,32:1,1,32,32,1", "");
+#ifdef SERVER_INFERENCE
+    AddFlag(&BenchmarkFlags::model_pool_, "modelPool", "use model pool", false);
+    AddFlag(&BenchmarkFlags::num_require_, "numRequire", "require num", 1);
+    AddFlag(&BenchmarkFlags::num_model_, "numModel", "build model num", 1);
+    AddFlag(&BenchmarkFlags::num_split_, "numSplit", "split for batch", 1);
+#endif
 #ifdef ENABLE_OPENGL_TEXTURE
     AddFlag(&BenchmarkFlags::enable_gl_texture_, "enableGLTexture", "Enable GlTexture2D", false);
 #endif
@@ -152,6 +158,12 @@ class MS_API BenchmarkFlags : public virtual FlagParser {
 
  public:
   // common
+#ifdef SERVER_INFERENCE
+  bool model_pool_ = false;
+  int num_require_ = 1;
+  int num_model_ = 1;
+  int num_split_ = 1;
+#endif
   std::string model_file_;
   std::string in_data_file_;
   std::string config_file_;

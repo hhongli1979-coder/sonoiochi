@@ -74,9 +74,8 @@ void AbstractNode::ProcessRegisterResp(const std::shared_ptr<MessageMeta> &meta,
   MS_LOG(INFO) << "The node id is:" << node_info_.node_id_ << " registered scheduler success!";
 }
 
-bool AbstractNode::Broadcast(const NodeRole &node_role, const DataPtr &message, size_t size, int command,
+bool AbstractNode::Broadcast(const NodeRole &node_role, const std::string &message, int command,
                              const uint32_t &timeout) {
-  MS_EXCEPTION_IF_NULL(message);
   if (node_role != NodeRole::SERVER) {
     MS_LOG(EXCEPTION) << "Currently only supports broadcast to server nodes";
   }
@@ -102,7 +101,7 @@ bool AbstractNode::Broadcast(const NodeRole &node_role, const DataPtr &message, 
     message_meta->set_user_cmd(command);
 
     auto client = GetOrCreateTcpClient((*it).first.second);
-    if (!client->SendMessage(message_meta, Protos::RAW, message.get(), size)) {
+    if (!client->SendMessage(message_meta, Protos::RAW, message.data(), message.size())) {
       MS_LOG(WARNING) << "Client send message failed.";
     }
   }
@@ -181,15 +180,12 @@ void AbstractNode::BroadcastEvent(const uint32_t &event) {
     auto client = GetOrCreateTcpClient(rank_id, role);
     if (!SendMessageSync(client, message_meta, Protos::PROTOBUF, event_resp_message.SerializeAsString().data(),
                          event_resp_message.ByteSizeLong())) {
-      MS_LOG(ERROR) << "send event to node role:" << CommUtil::NodeRoleToString(role) << ", rank id:" << rank_id
-                    << " timeout!";
-    } else {
-      MS_LOG(INFO) << "send event to node role:" << CommUtil::NodeRoleToString(role) << ", rank id:" << rank_id
-                   << " successful!";
+      MS_LOG(WARNING) << "send event to node role:" << CommUtil::NodeRoleToString(role) << ", rank id:" << rank_id
+                      << " timeout!";
     }
   }
   MS_LOG(INFO) << "The node role:" << CommUtil::NodeRoleToString(node_info_.node_role_)
-               << " the node id:" << node_info_.node_id_ << "is send event to server/worker!";
+               << " the node id:" << node_info_.node_id_ << " send event to server/worker!";
 }
 
 void AbstractNode::RegisterEventCallback(const core::ClusterEvent &event, const EventCallback &event_cb) {
@@ -200,77 +196,24 @@ void AbstractNode::RegisterCustomEventCallback(const uint32_t &event, const Even
   custom_event_to_callback_.try_emplace(event, event_cb);
 }
 
-bool AbstractNode::Send(const NodeRole &node_role, const uint32_t &rank_id, const DataPtr &data, size_t len,
-                        int command, const uint32_t &timeout) {
-  MS_EXCEPTION_IF_NULL(data);
-  if (!CommUtil::ValidateRankId(node_role, rank_id, worker_num_, server_num_)) {
-    MS_LOG(EXCEPTION) << "The node role or rank_id is illegal, the worker num:" << worker_num_
-                      << ", the server num:" << server_num_ << ", the rank id:" << rank_id;
-  }
-
-  auto message_meta = std::make_shared<MessageMeta>();
-  MS_EXCEPTION_IF_NULL(message_meta);
-  message_meta->set_cmd(NodeCommand::SEND_DATA);
-  message_meta->set_rank_id(node_info_.rank_id_);
-  message_meta->set_role(node_info_.node_role_);
-  message_meta->set_user_cmd(command);
-
-  auto client = GetOrCreateTcpClient(rank_id);
-  return SendMessageSync(client, message_meta, Protos::RAW, data.get(), len, timeout);
-}
-
-bool AbstractNode::Send(const NodeRole &node_role, const std::vector<uint32_t> &rank_ids,
-                        const std::vector<DataPtr> &data, const std::vector<size_t> &lens, int command,
-                        const uint32_t &timeout) {
-  uint64_t request_id = AddMessageTrack(data.size());
-
-  if (rank_ids.size() != data.size() || rank_ids.size() != lens.size()) {
-    MS_LOG(EXCEPTION) << "The number of rank ids, data and lens are not equal!";
-  }
-  for (size_t it = 0; it < rank_ids.size(); ++it) {
-    if (!CommUtil::ValidateRankId(node_role, rank_ids.at(it), worker_num_, server_num_)) {
-      MS_LOG(EXCEPTION) << "The node role or rank_id is illegal, the worker num:" << worker_num_
-                        << ", the server num:" << server_num_ << ", the rank id:" << rank_ids.at(it);
-    }
-
-    auto message_meta = std::make_shared<MessageMeta>();
-    MS_EXCEPTION_IF_NULL(message_meta);
-    message_meta->set_cmd(NodeCommand::SEND_DATA);
-    message_meta->set_request_id(request_id);
-    message_meta->set_rank_id(node_info_.rank_id_);
-    message_meta->set_role(node_info_.node_role_);
-    message_meta->set_user_cmd(command);
-
-    auto send = data.at(it);
-    auto len = lens.at(it);
-    auto client = GetOrCreateTcpClient(rank_ids.at(it));
-    MS_EXCEPTION_IF_NULL(client);
-    if (!client->SendMessage(message_meta, Protos::RAW, send.get(), len)) {
-      MS_LOG(WARNING) << "Client send message failed.";
-    }
-  }
-  MS_LOG(DEBUG) << "The node role is:" << CommUtil::NodeRoleToString(node_info_.node_role_)
-                << ", the node id is:" << node_info_.node_id_ << " send the request id is:" << request_id;
-  return Wait(request_id, timeout);
-}
-
-bool AbstractNode::Send(const NodeRole &node_role, const uint32_t &rank_id, const DataPtr &message, size_t len,
+bool AbstractNode::Send(const NodeRole &node_role, const uint32_t &rank_id, const void *message, size_t len,
                         int command, VectorPtr *output, const uint32_t &timeout) {
   MS_EXCEPTION_IF_NULL(message);
-  MS_EXCEPTION_IF_NULL(output);
   if (!CommUtil::ValidateRankId(node_role, rank_id, worker_num_, server_num_)) {
     MS_LOG(EXCEPTION) << "The node role or rank_id is illegal, the worker num:" << worker_num_
                       << ", the server num:" << server_num_ << ", the rank id:" << rank_id;
   }
 
   uint64_t request_id = AddMessageTrack(1);
-  set_message_callback(request_id, [&]() {
-    receive_messages_mutex_.lock();
-    auto res = receive_messages_[request_id];
-    *output = res[rank_id];
-    receive_messages_.erase(request_id);
-    receive_messages_mutex_.unlock();
-  });
+  if (output != nullptr) {
+    set_message_callback(request_id, [this, request_id, rank_id, output]() {
+      receive_messages_mutex_.lock();
+      auto res = receive_messages_[request_id];
+      *output = res[rank_id];
+      receive_messages_.erase(request_id);
+      receive_messages_mutex_.unlock();
+    });
+  }
 
   auto message_meta = std::make_shared<MessageMeta>();
   MS_EXCEPTION_IF_NULL(message_meta);
@@ -280,9 +223,9 @@ bool AbstractNode::Send(const NodeRole &node_role, const uint32_t &rank_id, cons
   message_meta->set_role(node_info_.node_role_);
   message_meta->set_user_cmd(command);
 
-  auto client = GetOrCreateTcpClient(rank_id);
+  auto client = GetOrCreateTcpClient(rank_id, node_role);
   MS_EXCEPTION_IF_NULL(client);
-  if (!client->SendMessage(message_meta, Protos::RAW, message.get(), len)) {
+  if (!client->SendMessage(message_meta, Protos::RAW, message, len)) {
     MS_LOG(WARNING) << "Client send message failed.";
   }
   MS_LOG(DEBUG) << "The node role is:" << CommUtil::NodeRoleToString(node_info_.node_role_)
@@ -290,28 +233,33 @@ bool AbstractNode::Send(const NodeRole &node_role, const uint32_t &rank_id, cons
   return Wait(request_id, timeout);
 }
 
-bool AbstractNode::Send(const NodeRole &node_role, const std::vector<uint32_t> &rank_ids,
-                        const std::vector<DataPtr> &data, const std::vector<size_t> &data_lens, int command,
-                        std::vector<VectorPtr> *output, const uint32_t &timeout) {
-  MS_EXCEPTION_IF_NULL(output);
-  uint64_t request_id = AddMessageTrack(data.size());
+bool AbstractNode::Send(const NodeRole &node_role, const uint32_t &rank_id, const std::string &msg, int command,
+                        VectorPtr *output, const uint32_t &timeout) {
+  return Send(node_role, rank_id, msg.data(), msg.length(), command, output, timeout);
+}
 
-  if (rank_ids.size() != data.size()) {
-    MS_LOG(EXCEPTION) << "The number of rank ids, data, comm_message_resp should be equal!";
+bool AbstractNode::Send(const NodeRole &node_role, const std::vector<uint32_t> &rank_ids,
+                        const std::vector<std::string> &msgs, int command, std::vector<VectorPtr> *output,
+                        const uint32_t &timeout) {
+  uint64_t request_id = AddMessageTrack(msgs.size());
+
+  if (rank_ids.size() != msgs.size()) {
+    MS_LOG(EXCEPTION) << "The number of rank ids and messages are not equal!";
   }
 
+  if (output != nullptr) {
+    set_message_callback(request_id, [this, request_id, &rank_ids, output]() {
+      receive_messages_mutex_.lock();
+      auto &res = receive_messages_[request_id];
+      for (auto &rank_id : rank_ids) {
+        auto &response = res[rank_id];
+        output->push_back(response);
+      }
+      receive_messages_.erase(request_id);
+      receive_messages_mutex_.unlock();
+    });
+  }
   size_t size = rank_ids.size();
-
-  set_message_callback(request_id, [&]() {
-    receive_messages_mutex_.lock();
-    auto res = receive_messages_[request_id];
-    for (size_t it = 0; it < size; ++it) {
-      (*output).push_back(res[rank_ids.at(it)]);
-    }
-    receive_messages_.erase(request_id);
-    receive_messages_mutex_.unlock();
-  });
-
   for (size_t it = 0; it < size; ++it) {
     if (!CommUtil::ValidateRankId(node_role, rank_ids.at(it), worker_num_, server_num_)) {
       MS_LOG(EXCEPTION) << "The node role or rank_id is illegal, the worker num:" << worker_num_
@@ -326,12 +274,11 @@ bool AbstractNode::Send(const NodeRole &node_role, const std::vector<uint32_t> &
     message_meta->set_role(node_info_.node_role_);
     message_meta->set_user_cmd(command);
 
-    auto send = data.at(it);
-    auto len = data_lens.at(it);
+    auto &msg = msgs.at(it);
 
-    auto client = GetOrCreateTcpClient(rank_ids.at(it));
+    auto client = GetOrCreateTcpClient(rank_ids.at(it), node_role);
     MS_EXCEPTION_IF_NULL(client);
-    if (!client->SendMessage(message_meta, Protos::RAW, send.get(), len)) {
+    if (!client->SendMessage(message_meta, Protos::RAW, msg.data(), msg.size())) {
       MS_LOG(WARNING) << "Client send message failed.";
     }
   }
@@ -548,7 +495,6 @@ bool AbstractNode::Heartbeat(const std::shared_ptr<TcpClient> &client) {
     heartbeat_message.set_persistent_state(persistent_state_);
   }
 
-  MS_LOG(DEBUG) << "The node id:" << node_info_.node_id_ << " Send heartbeat!";
   if (!SendMessageSync(client, meta, Protos::PROTOBUF, heartbeat_message.SerializeAsString().data(),
                        heartbeat_message.ByteSizeLong(), kCommTimeoutInSeconds)) {
     MS_LOG(WARNING) << "The node id:" << node_info_.node_id_ << " Send heartbeat timeout!";
@@ -720,7 +666,6 @@ void AbstractNode::ProcessSendMetadata(const std::shared_ptr<TcpConnection> &con
 
   std::lock_guard<std::mutex> lock(client_mutex_);
   connected_nodes_.clear();
-  PersistMetaData();
 }
 
 void AbstractNode::ProcessFinish(const std::shared_ptr<TcpConnection> &conn, const std::shared_ptr<MessageMeta> &meta,
@@ -747,7 +692,6 @@ void AbstractNode::ProcessScaleOutDone(const std::shared_ptr<TcpConnection> &con
   }
   is_ready_ = true;
   UpdateClusterState(ClusterState::CLUSTER_READY);
-  PersistMetaData();
 }
 
 void AbstractNode::ProcessScaleInDone(const std::shared_ptr<TcpConnection> &conn,
@@ -761,7 +705,6 @@ void AbstractNode::ProcessScaleInDone(const std::shared_ptr<TcpConnection> &conn
   }
   is_ready_ = true;
   UpdateClusterState(ClusterState::CLUSTER_READY);
-  PersistMetaData();
 }
 
 void AbstractNode::ProcessEvent(const std::shared_ptr<TcpConnection> &conn, const std::shared_ptr<MessageMeta> &meta,
@@ -890,7 +833,7 @@ bool AbstractNode::WaitForDisconnect(const uint32_t &timeout) {
     return true;
   }
   std::unique_lock<std::mutex> lock(wait_finish_mutex_);
-  auto condition_func = [&] {
+  auto condition_func = [this] {
     if (is_finish_.load()) {
       MS_LOG(INFO) << "The node id:" << node_info_.node_id_ << " is success finish!";
     }
@@ -911,7 +854,7 @@ bool AbstractNode::WaitForDisconnect(const uint32_t &timeout) {
 
 void AbstractNode::InitClientToServer() {
   // create tcp client to myself in case of event dispatch failed when Send msg to server 0 failed
-  client_to_server_ = std::make_shared<TcpClient>(node_info_.ip_, node_info_.port_, config_.get());
+  client_to_server_ = std::make_shared<TcpClient>(node_info_.ip_, node_info_.port_, node_info_.node_role_);
   MS_EXCEPTION_IF_NULL(client_to_server_);
   client_to_server_->Init();
   MS_LOG(INFO) << "The node start a tcp client to this node!";
@@ -922,7 +865,7 @@ bool AbstractNode::InitClientToScheduler() {
     MS_LOG(WARNING) << "The config is empty.";
     return false;
   }
-  client_to_scheduler_ = std::make_shared<TcpClient>(scheduler_ip_, scheduler_port_, config_.get());
+  client_to_scheduler_ = std::make_shared<TcpClient>(scheduler_ip_, scheduler_port_, NodeRole::SCHEDULER);
   MS_EXCEPTION_IF_NULL(client_to_scheduler_);
   client_to_scheduler_->SetMessageCallback(
     [&](const std::shared_ptr<MessageMeta> &meta, const Protos &, const void *data, size_t size) {
@@ -942,7 +885,7 @@ bool AbstractNode::InitClientToScheduler() {
       }
     });
   client_to_scheduler_->Init();
-  client_to_scheduler_thread_ = std::make_unique<std::thread>([&]() {
+  client_to_scheduler_thread_ = std::make_unique<std::thread>([this]() {
     MS_LOG(INFO) << "The node start a tcp client!";
     client_to_scheduler_->Start();
   });
@@ -980,7 +923,7 @@ const std::shared_ptr<TcpClient> &AbstractNode::GetOrCreateTcpClient(const uint3
     MS_LOG(INFO) << "Create tcp client for role: " << role << ", rank: " << rank_id;
     std::string ip = nodes_address_[key].first;
     uint16_t port = nodes_address_[key].second;
-    auto client = std::make_shared<TcpClient>(ip, port, config_.get());
+    auto client = std::make_shared<TcpClient>(ip, port, role);
     MS_EXCEPTION_IF_NULL(client);
     client->SetMessageCallback([&](const std::shared_ptr<MessageMeta> &meta, const Protos &protos, const void *data,
                                    size_t size) {
@@ -993,7 +936,7 @@ const std::shared_ptr<TcpClient> &AbstractNode::GetOrCreateTcpClient(const uint3
           MS_LOG(DEBUG) << "The Node id:" << node_info_.node_id_ << " receive a collective_send_data message response!";
           break;
         case NodeCommand::SEND_EVENT:
-          MS_LOG(INFO) << "The Node id:" << node_info_.node_id_ << " receive a send_event command message response!";
+          MS_LOG(DEBUG) << "The Node id:" << node_info_.node_id_ << " receive a send_event command message response!";
           break;
         default:
           MS_LOG(EXCEPTION) << "The cmd:" << meta->cmd() << " is not supported!";
@@ -1059,29 +1002,13 @@ void AbstractNode::ProcessSendData(const std::shared_ptr<TcpConnection> &conn, c
   MS_EXCEPTION_IF_NULL(conn);
   MS_EXCEPTION_IF_NULL(meta);
   MS_EXCEPTION_IF_NULL(data);
-  if (size < 0) {
-    MS_LOG(ERROR) << "size < 0";
-    return;
-  }
-  auto res_addr = std::make_unique<unsigned char[]>(size);
-  MS_EXCEPTION_IF_NULL(res_addr);
-  std::shared_ptr<unsigned char> res(res_addr.release(), std::default_delete<unsigned char[]>());
-  MS_EXCEPTION_IF_NULL(res);
-  if (size > 0) {
-    size_t dest_size = size;
-    size_t src_size = size;
-    auto ret = memcpy_s(res.get(), dest_size, data, src_size);
-    if (ret != EOK) {
-      MS_LOG(EXCEPTION) << "The memcpy_s error, errorno(" << ret << ")";
-    }
-  }
   MS_LOG(DEBUG) << "The node role is:" << CommUtil::NodeRoleToString(node_info_.node_role_)
                 << ", the node id is:" << node_info_.node_id_ << " send the request id is:" << meta->request_id()
                 << " the current time is:"
                 << std::chrono::time_point_cast<std::chrono::milliseconds>(std::chrono::high_resolution_clock::now())
                      .time_since_epoch()
                      .count();
-  request_handler_(conn, meta, res, size);
+  request_handler_(conn, meta, data, size);
 }
 
 void AbstractNode::NotifyMessageArrival(const std::shared_ptr<MessageMeta> &meta) {
@@ -1199,8 +1126,8 @@ void AbstractNode::InitNodeInfo(const NodeRole &role) {
 }
 
 void AbstractNode::InitNodeNum() {
-  worker_num_ = UintToInt(PSContext::instance()->cluster_config().initial_worker_num);
-  server_num_ = UintToInt(PSContext::instance()->cluster_config().initial_server_num);
+  worker_num_ = PSContext::instance()->cluster_config().initial_worker_num;
+  server_num_ = PSContext::instance()->cluster_config().initial_server_num;
   scheduler_ip_ = PSContext::instance()->cluster_config().scheduler_host;
   scheduler_port_ = PSContext::instance()->cluster_config().scheduler_port;
   MS_LOG(INFO) << "The worker num:" << worker_num_ << ", the server num:" << server_num_

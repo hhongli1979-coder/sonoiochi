@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -18,11 +18,10 @@
 #define MINDSPORE_MINDSPORE_CCSRC_DEBUG_DATA_DUMP_E_2_E_DUMP_H_
 
 #include <dirent.h>
-#include <stdlib.h>
 #include <map>
 #include <string>
 
-#include "backend/session/kernel_graph.h"
+#include "backend/common/session/kernel_graph.h"
 #include "runtime/device/device_address.h"
 #include "debug/data_dump/dump_json_parser.h"
 #include "debug/data_dump/dump_utils.h"
@@ -30,6 +29,7 @@
 #include "proto/dump_data.pb.h"
 #endif
 
+using mindspore::kernel::KernelLaunchInfo;
 #ifndef ENABLE_DEBUGGER
 class Debugger;
 #endif
@@ -38,9 +38,9 @@ class E2eDump {
  public:
   E2eDump() = default;
   ~E2eDump() = default;
-  static void DumpSetup(const session::KernelGraph *graph);
-
   static void UpdateIterMindRTDump();
+
+  static void UpdateIterOldRTDump(const session::KernelGraph *graph);
 
   static void DumpRunIter(const KernelGraphPtr &graph_ptr, uint32_t rank_id = 0);
 
@@ -51,21 +51,18 @@ class E2eDump {
 
   static void DumpConstantData(const session::KernelGraph *graph, uint32_t rank_id, const Debugger *debugger = nullptr);
 
-  static bool DumpParametersData(const session::KernelGraph *graph, uint32_t rank_id, const Debugger *debugger);
+  static void DumpParametersData(uint32_t rank_id, const Debugger *debugger);
 
   static bool DumpSingleNodeData(const CNodePtr &node, uint32_t graph_id, uint32_t rank_id,
-                                 const Debugger *debugger = nullptr);
-
-  static bool isDatasetGraph(const session::KernelGraph *graph);
+                                 const Debugger *debugger = nullptr, const KernelLaunchInfo *launch_info = nullptr);
 
   // Dump data when task error.
   static void DumpInputImpl(const CNodePtr &node, bool trans_flag, const std::string &dump_path,
-                            std::string *kernel_name, const Debugger *debugger);
+                            std::string *kernel_name, const Debugger *debugger,
+                            const KernelLaunchInfo *launch_info = nullptr);
 
   static void DumpOutputImpl(const CNodePtr &node, bool trans_flag, const std::string &dump_path,
                              std::string *kernel_name, const Debugger *debugger);
-
-  static bool DumpDirExists(const std::string &dump_path);
 
 #ifdef ENABLE_D
   static void DumpTensorToFile(const std::string &dump_path, const debugger::dump::DumpData &dump_data, char *data_ptr);
@@ -81,7 +78,8 @@ class E2eDump {
 
   static void DumpInput(const session::KernelGraph *graph, const std::string &dump_path, const Debugger *debugger);
 
-  static void DumpInputSingleNode(const CNodePtr &node, const std::string &dump_path, const Debugger *debugger);
+  static void DumpInputSingleNode(const CNodePtr &node, const std::string &dump_path, const Debugger *debugger,
+                                  const KernelLaunchInfo *launch_info = nullptr);
 
   static void DumpParameters(const session::KernelGraph *graph, const std::string &dump_path, const Debugger *debugger);
 
@@ -93,7 +91,8 @@ class E2eDump {
   static void DumpSingleAnfNode(const AnfNodePtr &anf_node, const size_t output_index, const std::string &dump_path,
                                 bool trans_flag, const Debugger *debugger);
 
-  static void UpdateIterDumpSetup(const session::KernelGraph *graph, bool sink_mode);
+  static void DumpSingleParameterNode(const AnfNodePtr &anf_node, const std::string &dump_path, bool trans_flag,
+                                      const Debugger *debugger);
 
 #ifdef ENABLE_D
   static nlohmann::json ParseOverflowInfo(char *data_ptr);

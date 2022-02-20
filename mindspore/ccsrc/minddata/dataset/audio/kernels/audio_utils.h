@@ -16,6 +16,8 @@
 #ifndef MINDSPORE_CCSRC_MINDDATA_DATASET_AUDIO_KERNELS_AUDIO_UTILS_H_
 #define MINDSPORE_CCSRC_MINDDATA_DATASET_AUDIO_KERNELS_AUDIO_UTILS_H_
 
+#include <Eigen/Dense>
+
 #include <algorithm>
 #include <cmath>
 #include <complex>
@@ -56,8 +58,8 @@ Status AmplitudeToDB(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tenso
   RETURN_IF_NOT_OK(input->Reshape(to_shape));
 
   std::vector<T> max_val;
-  int step = to_shape[-3] * input_shape[-2] * input_shape[-1];
-  int cnt = 0;
+  uint64_t step = to_shape[-3] * input_shape[-2] * input_shape[-1];
+  uint64_t cnt = 0;
   T temp_max = std::numeric_limits<T>::lowest();
   for (auto itr = input->begin<T>(); itr != input->end<T>(); itr++) {
     // do clamp
@@ -73,10 +75,10 @@ Status AmplitudeToDB(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tenso
   }
 
   if (!std::isnan(top_db)) {
-    int ind = 0;
+    uint64_t ind = 0;
     for (auto itr = input->begin<T>(); itr != input->end<T>(); itr++, ind++) {
-      float lower_bound = max_val[ind / step] - top_db;
-      *itr = std::max((*itr), static_cast<T>(lower_bound));
+      T lower_bound = max_val[ind / step] - top_db;
+      *itr = std::max((*itr), lower_bound);
     }
   }
   RETURN_IF_NOT_OK(input->Reshape(input_shape));
@@ -147,10 +149,9 @@ Status Contrast(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *o
   RETURN_IF_NOT_OK(Tensor::CreateEmpty(output_shape, input->type(), &out));
   auto itr_out = out->begin<T>();
   for (auto itr_in = input->begin<T>(); itr_in != input->end<T>(); itr_in++) {
-    T temp1, temp2 = 0;
     // PI / 2 is half of the constant PI
-    temp1 = static_cast<T>(*itr_in) * (PI / TWO);
-    temp2 = enhancement_amount_value * std::sin(temp1 * 4);
+    T temp1 = static_cast<T>(*itr_in) * (PI / TWO);
+    T temp2 = enhancement_amount_value * std::sin(temp1 * 4);
     *itr_out = std::sin(temp1 + temp2);
     itr_out++;
   }
@@ -242,8 +243,8 @@ Status LFilter(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *ou
   TensorShape input_shape = input->shape();
   TensorShape toShape({input->Size() / input_shape[-1], input_shape[-1]});
   input->Reshape(toShape);
-  auto shape_0 = input->shape()[0];
-  auto shape_1 = input->shape()[1];
+  auto shape_0 = static_cast<size_t>(input->shape()[0]);
+  auto shape_1 = static_cast<size_t>(input->shape()[1]);
   std::vector<T> signal;
   std::shared_ptr<Tensor> out;
   std::vector<T> out_vect(shape_0 * shape_1);
@@ -318,6 +319,89 @@ Status LFilter(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *ou
   return Status::OK();
 }
 
+/// \brief Generate linearly spaced vector.
+/// \param[in] start Value of the startpoint.
+/// \param[in] end Value of the endpoint.
+/// \param[in] n N points in the output tensor.
+/// \param[out] output Tensor has n points with linearly space.
+///     The spacing between the points is (end - start) / (n - 1).
+/// \return Status return code.
+template <typename T>
+Status Linspace(std::shared_ptr<Tensor> *output, T start, T end, int32_t n) {
+  RETURN_IF_NOT_OK(ValidateNoGreaterThan("Linspace", "start", start, "end", end));
+  int hundred = 100;
+  n = std::isnan(n) ? hundred : n;
+  CHECK_FAIL_RETURN_UNEXPECTED(n >= 0, "Linspace: input param n must be non-negative.");
+
+  TensorShape out_shape({n});
+  std::vector<T> linear_vect(n);
+  T interval = (n == 1) ? 0 : ((end - start) / (n - 1));
+  for (auto i = 0; i < linear_vect.size(); ++i) {
+    linear_vect[i] = start + i * interval;
+  }
+  std::shared_ptr<Tensor> out_t;
+  RETURN_IF_NOT_OK(Tensor::CreateFromVector(linear_vect, out_shape, &out_t));
+  linear_vect.clear();
+  linear_vect.shrink_to_fit();
+  *output = out_t;
+  return Status::OK();
+}
+
+/// \brief Convert normal STFT to STFT at the Mel scale.
+/// \param input: Input audio tensor.
+/// \param output: Mel scale audio tensor.
+/// \param n_mels: Number of mel filter.
+/// \param sample_rate: Sample rate of the signal.
+/// \param f_min: Minimum frequency.
+/// \param f_max: Maximum frequency.
+/// \param n_stft: Number of bins in STFT.
+/// \param norm: Enum, NormType::kSlaney or NormType::kNone. If norm is NormType::kSlaney, divide the triangle mel
+///     weight by the width of the mel band.
+/// \param mel_type: Type of calculate mel type, value should be MelType::kHtk or MelType::kSlaney.
+/// \return Status code.
+template <typename T>
+Status MelScale(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, int32_t n_mels,
+                int32_t sample_rate, T f_min, T f_max, int32_t n_stft, NormType norm, MelType mel_type) {
+  // pack
+  TensorShape input_shape = input->shape();
+  TensorShape input_reshape({input->Size() / input_shape[-1] / input_shape[-2], input_shape[-2], input_shape[-1]});
+  RETURN_IF_NOT_OK(input->Reshape(input_reshape));
+  // gen freq bin mat
+  std::shared_ptr<Tensor> freq_bin_mat;
+  RETURN_IF_NOT_OK(CreateFbanks(&freq_bin_mat, n_stft, f_min, f_max, n_mels, sample_rate, norm, mel_type));
+  auto data_ptr = &*freq_bin_mat->begin<T>();
+  Eigen::Map<Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic>> matrix_fb(data_ptr, n_mels, n_stft);
+
+  // input vector
+  std::vector<T> in_vect(input->Size());
+  size_t ind = 0;
+  for (auto itr = input->begin<T>(); itr != input->end<T>(); itr++, ind++) {
+    in_vect[ind] = (*itr);
+  }
+  int rows = input_reshape[1];
+  int cols = input_reshape[2];
+
+  std::vector<T> mel_specgram;
+
+  for (int c = 0; c < input_reshape[0]; c++) {
+    std::vector<T> mat_c = std::vector<T>(in_vect.begin() + rows * cols * c, in_vect.begin() + rows * cols * (c + 1));
+    Eigen::Map<Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic>> matrix_c(mat_c.data(), cols, rows);
+    Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic> mat_res = (matrix_c * matrix_fb.transpose());
+    std::vector<T> vec_c(mat_res.data(), mat_res.data() + mat_res.size());
+    mel_specgram.insert(mel_specgram.end(), vec_c.begin(), vec_c.end());
+  }
+
+  // unpack
+  std::vector<int64_t> out_shape_vec = input_shape.AsVector();
+  out_shape_vec[input_shape.Size() - 1] = cols;
+  out_shape_vec[input_shape.Size() - TWO] = n_mels;
+  TensorShape output_shape(out_shape_vec);
+  std::shared_ptr<Tensor> out;
+  RETURN_IF_NOT_OK(Tensor::CreateFromVector(mel_specgram, output_shape, &out));
+  *output = out;
+  return Status::OK();
+}
+
 /// \brief Transform audio signal into spectrogram.
 /// \param[in] n_fft Size of FFT, creates n_fft / 2 + 1 bins.
 /// \param[in] win_length Window size.
@@ -355,7 +439,16 @@ Status SpectralCentroid(const std::shared_ptr<Tensor> &input, std::shared_ptr<Te
 /// \param output: Tensor after stretch in time domain.
 /// \return Status code.
 Status TimeStretch(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, float rate, float hop_length,
-                   float n_freq);
+                   int32_t n_freq);
+
+/// \brief Stretch STFT in time at a given rate, without changing the pitch.
+/// \param[in] input Tensor of shape <..., freq, time, 2>.
+/// \param[in] output Tensor of shape <..., freq, ceil(time/rate), 2>.
+/// \param[in] rate Speed-up factor.
+/// \param[in] phase_advance Expected phase advance in each bin in shape of (freq, 1).
+/// \return Status code.
+Status PhaseVocoder(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, float rate,
+                    const std::shared_ptr<Tensor> &phase_advance);
 
 /// \brief Apply a mask along axis.
 /// \param input: Tensor of shape <..., freq, time>.
@@ -379,6 +472,19 @@ Status RandomMaskAlongAxis(const std::shared_ptr<Tensor> &input, std::shared_ptr
 /// \return Status code.
 Status MaskAlongAxis(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, int32_t mask_width,
                      int32_t mask_start, float mask_value, int32_t axis);
+
+/// \brief Create a frequency transformation matrix with shape (n_freqs, n_mels).
+/// \param output Tensor of the frequency transformation matrix.
+/// \param n_freqs: Number of frequency.
+/// \param f_min: Minimum of frequency in Hz.
+/// \param f_max: Maximum of frequency in Hz.
+/// \param n_mels: Number of mel filterbanks.
+/// \param sample_rate: Sample rate.
+/// \param norm: Norm to use, can be NormTyppe::kSlaney or NormTyppe::kNone.
+/// \param mel_type: Scale to use, can be MelTyppe::kSlaney or MelTyppe::kHtk.
+/// \return Status code.
+Status CreateFbanks(std::shared_ptr<Tensor> *output, int32_t n_freqs, float f_min, float f_max, int32_t n_mels,
+                    int32_t sample_rate, NormType norm, MelType mel_type);
 
 /// \brief Create a DCT transformation matrix with shape (n_mels, n_mfcc), normalized depending on norm.
 /// \param n_mfcc: Number of mfc coefficients to retain, the value must be greater than 0.

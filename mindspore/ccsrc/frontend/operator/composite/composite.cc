@@ -19,8 +19,6 @@
 
 #include "frontend/operator/composite/composite.h"
 #include <algorithm>
-#include <utility>
-#include <sstream>
 
 #include "ir/anf.h"
 #include "ir/func_graph.h"
@@ -45,7 +43,6 @@ using FuncGraphAbstractClosure = mindspore::abstract::FuncGraphAbstractClosure;
 
 using mindspore::abstract::AbstractAttribute;
 using mindspore::abstract::AbstractBase;
-using mindspore::abstract::AbstractClass;
 using mindspore::abstract::AbstractDictionary;
 using mindspore::abstract::AbstractDictionaryPtr;
 using mindspore::abstract::AbstractEllipsis;
@@ -77,20 +74,12 @@ void HyperMap::Init() {
 }
 
 HyperMap::HyperMap(bool reverse, const std::shared_ptr<MultitypeFuncGraph> &fn_leaf)
-    : MetaFuncGraph("hyper_map"),
-      fn_leaf_(fn_leaf),
-      reverse_(reverse),
-      broadcast_(false),
-      nonleaf_({kObjectTypeList, kObjectTypeTuple, kObjectTypeClass}) {
+    : MetaFuncGraph("hyper_map"), fn_leaf_(fn_leaf), reverse_(reverse), nonleaf_({kObjectTypeList, kObjectTypeTuple}) {
   Init();
 }
 
 HyperMap::HyperMap(const HyperMap &h)
-    : MetaFuncGraph("hyper_map"),
-      fn_leaf_(h.fn_leaf_),
-      reverse_(h.reverse_),
-      broadcast_(h.broadcast_),
-      nonleaf_(h.nonleaf_) {
+    : MetaFuncGraph("hyper_map"), fn_leaf_(h.fn_leaf_), reverse_(h.reverse_), nonleaf_(h.nonleaf_) {
   Init();
 }
 
@@ -254,61 +243,21 @@ AnfNodePtr HyperMap::FullMake(const std::shared_ptr<Tuple> &type, const FuncGrap
   return empty_tuple;
 }
 
-AnfNodePtr HyperMap::FullMake(const std::shared_ptr<Class> &type, const FuncGraphPtr &func_graph,
-                              const AnfNodePtr &fn_arg, const ArgsPairList &arg_map) {
-  MS_EXCEPTION_IF_NULL(type);
-  MS_EXCEPTION_IF_NULL(func_graph);
-
-  std::size_t attrSize = type->GetAttributes().size();
-  constexpr size_t kPrimAndTypeLen = 2;
-  std::vector<AnfNodePtr> inputs;
-  inputs.reserve(attrSize + kPrimAndTypeLen);
-  inputs.push_back(NewValueNode(prim::kPrimMakeRecord));
-  inputs.push_back(NewValueNode(type));
-
-  // cannot use shared_from_base() also known as this, as it will make a reference cycle on
-  // hypermap and graph generated, it will cause memory leak.
-  auto fn_rec = NewValueNode(std::make_shared<HyperMap>(*this));
-  for (std::size_t i = 0; i < attrSize; i++) {
-    MS_LOG(DEBUG) << "FullMakeClass for the " << i << "th element of the target, reverse_: " << reverse_;
-    std::vector<AnfNodePtr> inputs2;
-    inputs2.push_back(fn_rec);
-    if (fn_arg) {
-      inputs2.push_back(fn_arg);
-    }
-
-    size_t size = arg_map.size();
-    for (size_t j = 0; j < size; j++) {
-      size_t pos = (reverse_ ? (size - 1 - j) : j);
-      auto &item = arg_map[pos];
-      inputs2.push_back(
-        func_graph->NewCNodeInOrder({NewValueNode(prim::kPrimGetAttr), item.first, NewValueNode(SizeToLong(pos))}));
-    }
-
-    auto call_node = func_graph->NewCNodeInOrder(inputs2);
-    if (reverse_) {
-      inputs.insert(inputs.begin() + kPrimAndTypeLen, call_node);
-    } else {
-      inputs.emplace_back(call_node);
-    }
-  }
-  return func_graph->NewCNodeInOrder(inputs);
-}
-
 AnfNodePtr HyperMap::Make(const FuncGraphPtr &func_graph, const AnfNodePtr &fn_arg, const ArgsPairList &arg_map) {
-  bool found = false;
+  bool is_leaf = false;
   TypeId id = kObjectTypeEnd;
   std::pair<AnfNodePtr, TypePtr> pair;
   for (auto &item : arg_map) {
     pair = item;
     id = item.second->type_id();
-    if (nonleaf_.count(id)) {
-      found = true;
+    // The graph building reaches the leaf situation when there exists type that can not be divided any more.
+    if (!nonleaf_.count(id)) {
+      is_leaf = true;
       break;
     }
   }
 
-  if (found) {
+  if (!is_leaf) {
     // In a nonleaf situation, all arguments must have the same generic.
     bool is_not_same = std::any_of(arg_map.begin(), arg_map.end(), [pair](const std::pair<AnfNodePtr, TypePtr> &item) {
       if (item.first != pair.first) {
@@ -335,7 +284,7 @@ AnfNodePtr HyperMap::Make(const FuncGraphPtr &func_graph, const AnfNodePtr &fn_a
         ++idx;
         oss << "The type of the " << str_index << " argument in HyperMap is " << item.second->ToString() << ".\n";
       }
-      MS_LOG(EXCEPTION) << "The types of arguments in HyperMap must be consistent, "
+      MS_LOG(EXCEPTION) << "In a nonleaf situation, the types of arguments in HyperMap must be consistent, "
                         << "but the types of arguments are inconsistent.\n"
                         << oss.str();
     }
@@ -350,34 +299,9 @@ AnfNodePtr HyperMap::Make(const FuncGraphPtr &func_graph, const AnfNodePtr &fn_a
       auto type = std::static_pointer_cast<Tuple>(pair.second);
       return FullMake(type, func_graph, fn_arg, arg_map);
     }
-    case kObjectTypeClass: {
-      auto type = std::static_pointer_cast<Class>(pair.second);
-      return FullMake(type, func_graph, fn_arg, arg_map);
-    }
     default:
       return FullMake(func_graph, fn_arg, arg_map);
   }
-}
-
-ArgsPairList HyperMap::Harmonize(const FuncGraphPtr &func_graph, const ArgsPairList &args_spec_list) {
-  TypePtr type_tensor = std::make_shared<TensorType>();
-  bool flag = std::any_of(
-    args_spec_list.begin(), args_spec_list.end(),
-    [type_tensor](const std::pair<AnfNodePtr, TypePtr> &item) { return IsSubType(item.second, type_tensor); });
-  if (flag && broadcast_) {
-    ArgsPairList ret;
-    for (auto &item : args_spec_list) {
-      if (!IsSubType(item.second, type_tensor)) {
-        TypePtr type_tensor_ele = std::make_shared<TensorType>(item.second);
-        ret.push_back(std::make_pair(func_graph->NewCNodeInOrder({NewValueNode(prim::kPrimScalarToArray), item.first}),
-                                     type_tensor_ele));
-      } else {
-        ret.push_back(std::make_pair(item.first, item.second));
-      }
-    }
-    return ret;
-  }
-  return args_spec_list;
 }
 
 FuncGraphPtr HyperMap::GenerateFromTypes(const TypePtrList &args_spec_list) {
@@ -389,7 +313,6 @@ FuncGraphPtr HyperMap::GenerateFromTypes(const TypePtrList &args_spec_list) {
   AnfNodePtr ptrFnArg = nullptr;
   std::size_t i = 0;
   ArgsPairList argmap;
-  ArgsPairList argmap2;
   if (fn_leaf_ == nullptr) {
     ptrFnArg = ptr_graph->add_parameter();
     i = 1;
@@ -400,8 +323,7 @@ FuncGraphPtr HyperMap::GenerateFromTypes(const TypePtrList &args_spec_list) {
     argmap.push_back(std::make_pair(ptr_graph->add_parameter(), args_spec_list[i]));
   }
 
-  argmap2 = Harmonize(ptr_graph, argmap);
-  ptr_graph->set_output(Make(ptr_graph, ptrFnArg, argmap2));
+  ptr_graph->set_output(Make(ptr_graph, ptrFnArg, argmap));
   return ptr_graph;
 }
 
@@ -620,6 +542,7 @@ FuncGraphPtr MakeTupleGradient::GenerateFuncGraph(const AbstractBasePtrList &arg
   // make fprob second result, maketuple's backward function.
   FuncGraphPtr b = std::make_shared<FuncGraph>();
 
+  ss.str(std::string());
   ss.clear();
   ss << "◀make_tuple_" << tuple_size;
   b->debug_info()->set_name(ss.str());
@@ -661,6 +584,7 @@ FuncGraphPtr MakeListGradient::GenerateFuncGraph(const AbstractBasePtrList &args
   // make fprob second result, maketuple's backward function.
   FuncGraphPtr b = std::make_shared<FuncGraph>();
 
+  ss.str(std::string());
   ss.clear();
   ss << "◀make_list_" << list_size;
   b->debug_info()->set_name(ss.str());
@@ -1082,8 +1006,8 @@ int64_t CheckSliceMember(const AbstractBasePtr &member, int64_t default_value, c
   MS_LOG(EXCEPTION) << "The argument of SliceMember operator must be a Scalar or None, but got " << member->ToString();
 }
 
-void GenerateTupleSliceParameter(const AbstractTuplePtr &tuple, const AbstractSlicePtr &slice, int64_t *start_index,
-                                 int64_t *stop_index, int64_t *step_value) {
+void GenerateTupleSliceParameter(const abstract::AbstractSequencePtr &tuple, const AbstractSlicePtr &slice,
+                                 int64_t *start_index, int64_t *stop_index, int64_t *step_value) {
   MS_EXCEPTION_IF_NULL(tuple);
   MS_EXCEPTION_IF_NULL(slice);
   MS_EXCEPTION_IF_NULL(start_index);
@@ -1112,8 +1036,12 @@ void GenerateTupleSliceParameter(const AbstractTuplePtr &tuple, const AbstractSl
   *start_index = CheckSliceMember(slice->start(), start_default, start_name);
   *stop_index = CheckSliceMember(slice->stop(), stop_default, stop_name);
 
-  if (*start_index < -tuple_size) *start_index = 0;
-  if (*stop_index > tuple_size) *stop_index = tuple_size;
+  if (*start_index < -tuple_size) {
+    *start_index = 0;
+  }
+  if (*stop_index > tuple_size) {
+    *stop_index = tuple_size;
+  }
   if (*start_index > tuple_size || *stop_index < -tuple_size) {
     *start_index = 0;
     *stop_index = 0;
@@ -1125,19 +1053,16 @@ void GenerateTupleSliceParameter(const AbstractTuplePtr &tuple, const AbstractSl
   }
 }
 
-FuncGraphPtr TupleSlice::GenerateFuncGraph(const AbstractBasePtrList &args_spec_list) {
+FuncGraphPtr SequenceSlice::GenerateFuncGraph(const AbstractBasePtrList &args_spec_list) {
   // slice a tuple
   // args: tuple, start index, end index, step
-  const std::string op_name("TupleSlice");
-  constexpr size_t arg_size = 2;
-  abstract::CheckArgsSize(op_name, args_spec_list, arg_size);
-  AbstractTuplePtr tuple = abstract::CheckArg<AbstractTuple>(op_name, args_spec_list, 0);
-  AbstractSlicePtr slice = abstract::CheckArg<AbstractSlice>(op_name, args_spec_list, 1);
-
+  auto seq_pair = CheckArgs(args_spec_list);
+  auto sequence = seq_pair.first;
+  auto slice = seq_pair.second;
   int64_t start_index;
   int64_t stop_index;
   int64_t step_value;
-  GenerateTupleSliceParameter(tuple, slice, &start_index, &stop_index, &step_value);
+  GenerateTupleSliceParameter(sequence, slice, &start_index, &stop_index, &step_value);
 
   FuncGraphPtr ret = std::make_shared<FuncGraph>();
   ret->set_flag(FUNC_GRAPH_FLAG_CORE, true);
@@ -1145,19 +1070,37 @@ FuncGraphPtr TupleSlice::GenerateFuncGraph(const AbstractBasePtrList &args_spec_
   (void)ret->add_parameter();
 
   std::vector<AnfNodePtr> elems;
-  elems.push_back(NewValueNode(prim::kPrimMakeTuple));
+  elems.push_back(NewValueNode(prim_));
   if (step_value > 0) {
     for (int64_t index = start_index; index < stop_index; index = index + step_value) {
-      elems.push_back(ret->NewCNodeInOrder({NewValueNode(prim::kPrimTupleGetItem), p_tuple, NewValueNode(index)}));
+      elems.push_back(ret->NewCNodeInOrder({NewValueNode(get_item_), p_tuple, NewValueNode(index)}));
     }
   } else {
     for (int64_t index = start_index; index > stop_index; index = index + step_value) {
-      elems.push_back(ret->NewCNodeInOrder({NewValueNode(prim::kPrimTupleGetItem), p_tuple, NewValueNode(index)}));
+      elems.push_back(ret->NewCNodeInOrder({NewValueNode(get_item_), p_tuple, NewValueNode(index)}));
     }
   }
 
   ret->set_output(ret->NewCNodeInOrder(elems));
   return ret;
+}
+
+std::pair<abstract::AbstractSequencePtr, abstract::AbstractSlicePtr> TupleSlice::CheckArgs(
+  const AbstractBasePtrList &args_spec_list) {
+  constexpr size_t arg_size = 2;
+  abstract::CheckArgsSize("TupleSlice", args_spec_list, arg_size);
+  auto sequence = abstract::CheckArg<abstract::AbstractSequence>("TupleSlice", args_spec_list, 0);
+  AbstractSlicePtr slice = abstract::CheckArg<AbstractSlice>("TupleSlice", args_spec_list, 1);
+  return std::make_pair(sequence, slice);
+}
+
+std::pair<abstract::AbstractSequencePtr, abstract::AbstractSlicePtr> ListSlice::CheckArgs(
+  const AbstractBasePtrList &args_spec_list) {
+  constexpr size_t arg_size = 2;
+  abstract::CheckArgsSize("ListSlice", args_spec_list, arg_size);
+  auto sequence = abstract::CheckArg<abstract::AbstractSequence>("ListSlice", args_spec_list, 0);
+  AbstractSlicePtr slice = abstract::CheckArg<AbstractSlice>("ListSlice", args_spec_list, 1);
+  return std::make_pair(sequence, slice);
 }
 
 FuncGraphPtr TupleGetItemTensor::GenerateFuncGraph(const AbstractBasePtrList &args_spec_list) {
@@ -1188,6 +1131,11 @@ REGISTER_PYBIND_DEFINE(TupleSlice_, ([](const py::module *m) {
 REGISTER_PYBIND_DEFINE(TupleGetItemTensor_, ([](const py::module *m) {
                          (void)py::class_<TupleGetItemTensor, MetaFuncGraph, std::shared_ptr<TupleGetItemTensor>>(
                            *m, "TupleGetItemTensor_")
+                           .def(py::init<std::string &>());
+                       }));
+
+REGISTER_PYBIND_DEFINE(ListSlice_, ([](const py::module *m) {
+                         (void)py::class_<ListSlice, MetaFuncGraph, std::shared_ptr<ListSlice>>(*m, "ListSlice_")
                            .def(py::init<std::string &>());
                        }));
 

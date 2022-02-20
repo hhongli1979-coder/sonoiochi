@@ -74,13 +74,18 @@ __all__ = ["Caltech101Dataset",        # Vision
            "IMDBDataset",              # Text
            "IWSLT2016Dataset",         # Text
            "IWSLT2017Dataset",         # Text
+           "Multi30kDataset",          # Text
            "PennTreebankDataset",      # Text
            "SogouNewsDataset",         # Text
+           "SQuADDataset",             # Text
            "TextFileDataset",          # Text
            "UDPOSDataset",             # Text
            "WikiTextDataset",          # Text
            "YahooAnswersDataset",      # Text
            "YelpReviewDataset",        # Text
+           "CMUArcticDataset",         # Audio
+           "GTZANDataset",             # Audio
+           "LibriTTSDataset",          # Audio
            "LJSpeechDataset",          # Audio
            "SpeechCommandsDataset",    # Audio
            "TedliumDataset",           # Audio

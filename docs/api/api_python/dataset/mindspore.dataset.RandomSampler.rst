@@ -12,16 +12,10 @@ mindspore.dataset.RandomSampler
 
     **异常：**
 
-    - **TypeError：** `replacement` 不是bool值。
-    - **TypeError：** `num_samples` 不是整数值。
-    - **ValueError：** `num_samples` 为负值。
-
-    **样例：**
-
-    >>> # 创建一个RandomSampler
-    >>> sampler = ds.RandomSampler()
-    >>> dataset = ds.ImageFolderDataset(image_folder_dataset_dir,
-    ...                                 num_parallel_workers=8,
-    ...                                 sampler=sampler)
+    - **TypeError** `replacement` 不是bool值。
+    - **TypeError** `num_samples` 不是整数值。
+    - **ValueError** `num_samples` 为负值。
 
     .. include:: mindspore.dataset.BuiltinSampler.rst
+
+    .. include:: mindspore.dataset.BuiltinSampler.b.rst

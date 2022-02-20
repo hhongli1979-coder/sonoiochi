@@ -76,6 +76,7 @@ int ActorMgr::Initialize(bool use_inner_pool, size_t actor_thread_num, size_t ma
     if (inner_pool_ != nullptr) {
       inner_pool_->SetMaxSpinCount(kDefaultSpinCount);
       inner_pool_->SetSpinCountMaxValue();
+      inner_pool_->SetKernelThreadMaxSpinCount(kDefaultKernelSpinCount);
     }
   }
   return MINDRT_OK;
@@ -243,19 +244,15 @@ AID ActorMgr::Spawn(const ActorReference &actor, bool shareThread) {
     // actor
     mailbox->SetNotifyHook(std::move(hook));
     actor->Spawn(actor, std::move(mailbox));
-
   } else {
     auto mailbox = std::unique_ptr<MailBox>(new (std::nothrow) BlockingMailBox());
     actor->Spawn(actor, std::move(mailbox));
     ActorMgr::GetActorMgrRef()->SetActorReady(actor);
   }
-
   (void)this->actors.emplace(actor->GetAID().Name(), actor);
   actorsMutex.unlock();
-
   // long time
   actor->Init();
-
   return actor->GetAID();
 }
 

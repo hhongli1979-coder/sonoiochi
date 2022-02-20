@@ -167,7 +167,9 @@ from .bn_training_reduce_ds import _bn_training_reduce_ds_tbe
 from .bn_training_reduce_grad import _bn_training_reduce_grad_tbe
 from .bn_training_reduce_grad_ds import _bn_training_reduce_grad_ds_tbe
 from .bn_training_update import _bn_training_update_tbe
+from .bn_training_update_ds import _bn_training_update_ds_tbe
 from .bn_training_update_grad import _bn_training_update_grad_tbe
+from .bn_training_update_grad_ds import _bn_training_update_grad_ds_tbe
 from .bn_infer import _bn_infer_tbe
 from .bn_infer_grad import _bn_infer_grad_tbe
 from .bn_inference import _bn_inference_tbe
@@ -181,6 +183,7 @@ from .strided_slice_ds import _strided_slice_ds_tbe
 from .strided_slice_grad_d import _strided_slice_grad_d_tbe
 from .strided_slice_grad_ds import _strided_slice_grad_ds_tbe
 from .split_d import _split_d_tbe
+from .split_d_ds import _split_d_ds_tbe
 from .exp import _exp_tbe
 from .expm1 import _expm1_tbe
 from .elu import _elu_tbe
@@ -230,7 +233,9 @@ from .softmax import _softmax_tbe
 from .softmax_ds import _softmax_ds_tbe
 from .softsign import _softsign_tbe
 from .softplus import _softplus_tbe
+from .softplus_ds import _softplus_ds_tbe
 from .softplus_grad import _softplus_grad_tbe
+from .softplus_grad_ds import _softplus_grad_ds_tbe
 from .softmax_grad_ext import _softmax_grad_ext_tbe
 from .square import _square_tbe
 from .square_ds import _square_ds_tbe
@@ -336,6 +341,7 @@ from .greater_equal import _greater_equal_tbe
 from .greater_equal_ds import _greater_equal_ds_tbe
 from .not_equal import _not_equal_tbe
 from .floor_mod import _floor_mod_tbe
+from .floor_mod_ds import _floor_mod_ds_tbe
 from .scatter_nd_update import _scatter_nd_update_tbe
 from .scatter_nd_update_ds import _scatter_nd_update_ds_tbe
 from .avg_pool import _avg_pool_tbe
@@ -403,6 +409,7 @@ from .reciprocal_grad_ds import _reciprocal_grad_ds_tbe
 from .sqrt_grad import _sqrt_grad_tbe
 from .sqrt_grad_ds import _sqrt_grad_ds_tbe
 from .rsqrt_grad import _rsqrt_grad_tbe
+from .rsqrt_grad_ds import _rsqrt_grad_ds_tbe
 from .scatter_add import _scatter_add_tbe
 from .scatter_add_ds import _scatter_add_ds_tbe
 from .atan2 import _atan2_tbe

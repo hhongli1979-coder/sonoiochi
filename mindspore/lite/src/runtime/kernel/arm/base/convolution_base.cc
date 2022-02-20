@@ -50,12 +50,12 @@ ConvolutionBaseCPUKernel::~ConvolutionBaseCPUKernel() {
   if (addr_map.find(reinterpret_cast<uintptr_t>(packed_weight_)) != addr_map.end()) {
     FreeAlignedData(reinterpret_cast<void **>(&packed_weight_));
   } else if (!op_parameter_->is_train_session_) {
-#ifdef USING_SERVING
+#ifdef SERVER_INFERENCE
     if (packed_weight_ != nullptr && weight_is_packed_ == lite::MALLOC) {
 #endif
       free(packed_weight_);
       packed_weight_ = nullptr;
-#ifdef USING_SERVING
+#ifdef SERVER_INFERENCE
     }
 #endif
   }
@@ -129,6 +129,27 @@ int ConvolutionBaseCPUKernel::Prepare() {
   return RET_OK;
 }
 
+bool ConvolutionBaseCPUKernel::CheckParamsValid() const {
+  auto weight = this->in_tensors_.at(kWeightIndex);
+  MS_CHECK_GT(conv_param_->group_, 0, false);
+  MS_CHECK_GE(conv_param_->pad_u_, 0, false);
+  MS_CHECK_GE(conv_param_->pad_d_, 0, false);
+  MS_CHECK_GE(conv_param_->pad_l_, 0, false);
+  MS_CHECK_GE(conv_param_->pad_r_, 0, false);
+  MS_CHECK_GE(conv_param_->output_padding_h_, 0, false);
+  MS_CHECK_GE(conv_param_->output_padding_w_, 0, false);
+  MS_CHECK_GT(conv_param_->dilation_h_, 0, false);
+  MS_CHECK_GT(conv_param_->dilation_w_, 0, false);
+  MS_CHECK_GT(conv_param_->stride_h_, 0, false);
+  MS_CHECK_GT(conv_param_->stride_w_, 0, false);
+  MS_CHECK_TRUE_MSG(conv_param_->kernel_h_ = weight->Height(), false, "Invalid kernel height in conv params.");
+  MS_CHECK_TRUE_MSG(conv_param_->kernel_w_ = weight->Width(), false, "Invalid kernel Width in conv params.");
+  if (conv_param_->group_ > conv_param_->input_channel_) {
+    conv_param_->group_ = conv_param_->input_channel_;
+  }
+  return true;
+}
+
 int ConvolutionBaseCPUKernel::InitConvWeightBias() {
   if (op_parameter_->is_train_session_) {
     UpdateOriginWeightAndBias();
@@ -158,7 +179,7 @@ int ConvolutionBaseCPUKernel::InitConvWeightBias() {
     MS_ASSERT(in_tensors_.size() == kInputSize1);
   }
   if (!op_parameter_->is_train_session_) {
-#ifdef USING_SERVING
+#ifdef SERVER_INFERENCE
     if (weight_is_packed_ == lite::PACKED) {
       MS_LOG(DEBUG) << "not do weight pack.";
       return RET_OK;
@@ -464,5 +485,41 @@ bool ConvolutionBaseCPUKernel::CheckInputsValid() const {
   MS_CHECK_TRUE_RET(input_tensor != nullptr && weight_tensor != nullptr, false);
   MS_CHECK_TRUE_RET(input_tensor->data() != nullptr, false);
   return input_tensor->data_type() == weight_tensor->data_type();
+}
+
+int ConvolutionBaseCPUKernel::CheckAndGetWeightParam(int32_t *batch, int32_t *height, int32_t *width) const {
+  CHECK_NULL_RETURN(batch);
+  CHECK_NULL_RETURN(height);
+  CHECK_NULL_RETURN(width);
+  if (kWeightIndex >= in_tensors_.size()) {
+    MS_LOG(ERROR) << "Input tensor size " << in_tensors_.size() << " invalid, expected weight index: " << kWeightIndex;
+    return RET_ERROR;
+  }
+  auto weight_tensor = in_tensors_.at(kWeightIndex);
+  CHECK_NULL_RETURN(weight_tensor);
+  auto _batch = weight_tensor->Batch();
+  if (_batch <= 0) {
+    MS_LOG(ERROR) << "get batch from weight_tensor failed, batch: " << _batch;
+    return RET_ERROR;
+  }
+  *batch = _batch;
+  auto _height = weight_tensor->Height();
+  if (_height <= 0) {
+    MS_LOG(ERROR) << "get height from weight_tensor failed, height: " << _height;
+    return RET_ERROR;
+  }
+  *height = _height;
+  auto _width = weight_tensor->Width();
+  if (_width <= 0) {
+    MS_LOG(ERROR) << "get width from weight_tensor failed, width: " << _width;
+    return RET_ERROR;
+  }
+  *width = _width;
+  if (INT32_MAX / _batch < _height || INT32_MAX / (_batch * _height) < _width) {
+    MS_LOG(ERROR) << "Element number of tensor should be smaller than INT32_MAX, batch: " << _batch
+                  << ", height: " << _height << ", width: " << _width;
+    return RET_ERROR;
+  }
+  return RET_OK;
 }
 }  // namespace mindspore::kernel

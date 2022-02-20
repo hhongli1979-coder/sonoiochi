@@ -20,23 +20,20 @@
 #include <memory>
 #include <stack>
 #include "utils/hash_map.h"
-#include "ir/anf.h"
+#include "utils/visible.h"
 
 namespace mindspore {
 class Value;
 using ValuePtr = std::shared_ptr<Value>;
 
-class PrimalAttrManager {
+class MS_CORE_API PrimalAttrManager {
  public:
-  static PrimalAttrManager &GetInstance() noexcept {
-    static PrimalAttrManager instance;
-    return instance;
-  }
+  static PrimalAttrManager &GetInstance() noexcept;
   PrimalAttrManager(const PrimalAttrManager &) = delete;
   PrimalAttrManager &operator=(const PrimalAttrManager &) = delete;
   ~PrimalAttrManager() = default;
   void SetPrimalAttr(const mindspore::HashMap<std::string, ValuePtr> &primal_attrs) { primal_attrs_ = primal_attrs; }
-  void ClearPrimalAttr() { primal_attrs_.clear(); }
+  void ClearPrimalAttr() noexcept { primal_attrs_.clear(); }
   mindspore::HashMap<std::string, ValuePtr> GetCurrentPrimalAttr() { return primal_attrs_; }
 
  private:

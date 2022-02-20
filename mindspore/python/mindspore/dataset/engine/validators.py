@@ -34,6 +34,67 @@ from . import samplers
 from . import cache_client
 
 
+def check_cmu_arctic_dataset(method):
+    """A wrapper that wraps a parameter checker around the original CMUArcticDataset."""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        _, param_dict = parse_user_args(method, *args, **kwargs)
+
+        nreq_param_int = ['num_samples', 'num_parallel_workers', 'num_shards', 'shard_id']
+        nreq_param_bool = ['shuffle']
+
+        dataset_dir = param_dict.get('dataset_dir')
+        check_dir(dataset_dir)
+
+        name = param_dict.get('name')
+        if name is not None:
+            check_valid_str(name, ['aew', 'ahw', 'aup', 'awb', 'axb', 'bdl', 'clb', 'eey',
+                                   'fem', 'gka', 'jmk', 'ksp', 'ljm', 'lnh', 'rms', 'rxr', 'slp', 'slt'], "name")
+
+        validate_dataset_param_value(nreq_param_int, param_dict, int)
+        validate_dataset_param_value(nreq_param_bool, param_dict, bool)
+
+        check_sampler_shuffle_shard_options(param_dict)
+
+        cache = param_dict.get('cache')
+        check_cache_option(cache)
+
+        return method(self, *args, **kwargs)
+
+    return new_method
+
+
+def check_gtzan_dataset(method):
+    """A wrapper that wraps a parameter checker around the original GTZANDataset."""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        _, param_dict = parse_user_args(method, *args, **kwargs)
+
+        nreq_param_int = ['num_samples', 'num_parallel_workers', 'num_shards', 'shard_id']
+        nreq_param_bool = ['shuffle']
+
+        dataset_dir = param_dict.get('dataset_dir')
+        check_dir(dataset_dir)
+
+        usage = param_dict.get('usage')
+        if usage is not None:
+            check_valid_str(usage, ['train', 'valid', 'test', 'all'], "usage")
+
+        validate_dataset_param_value(nreq_param_int, param_dict, int)
+        validate_dataset_param_value(nreq_param_bool, param_dict, bool)
+
+        check_sampler_shuffle_shard_options(param_dict)
+
+        cache = param_dict.get('cache')
+        check_cache_option(cache)
+
+        return method(self, *args, **kwargs)
+
+    return new_method
+
+
 def check_imagefolderdataset(method):
     """A wrapper that wraps a parameter checker around the original Dataset(ImageFolderDataset)."""
 
@@ -609,7 +670,7 @@ def check_cocodataset(method):
         task = param_dict.get('task')
         type_check(task, (str,), "task")
 
-        if task not in {'Detection', 'Stuff', 'Panoptic', 'Keypoint'}:
+        if task not in {'Detection', 'Stuff', 'Panoptic', 'Keypoint', 'Captioning'}:
             raise ValueError("Invalid task type: " + task + ".")
 
         validate_dataset_param_value(nreq_param_int, param_dict, int)
@@ -660,6 +721,35 @@ def check_celebadataset(method):
         if sampler is not None and isinstance(sampler, samplers.PKSampler):
             raise ValueError("CelebADataset doesn't support PKSampler.")
 
+        cache = param_dict.get('cache')
+        check_cache_option(cache)
+
+        return method(self, *args, **kwargs)
+
+    return new_method
+
+
+def check_libri_tts_dataset(method):
+    """A wrapper that wraps a parameter checker around the original Dataset(LibriTTSDataset)."""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        _, param_dict = parse_user_args(method, *args, **kwargs)
+
+        nreq_param_int = ['num_samples', 'num_parallel_workers', 'num_shards', 'shard_id']
+        nreq_param_bool = ['shuffle']
+
+        dataset_dir = param_dict.get('dataset_dir')
+        check_dir(dataset_dir)
+
+        usage = param_dict.get('usage')
+        if usage is not None:
+            check_valid_str(usage, ["dev-clean", "dev-other", "test-clean", "test-other", "train-clean-100",
+                                    "train-clean-360", "train-other-500", "all"], "usage")
+        validate_dataset_param_value(nreq_param_int, param_dict, int)
+        validate_dataset_param_value(nreq_param_bool, param_dict, bool)
+
+        check_sampler_shuffle_shard_options(param_dict)
         cache = param_dict.get('cache')
         check_cache_option(cache)
 
@@ -1997,6 +2087,34 @@ def check_speech_commands_dataset(method):
     return new_method
 
 
+def check_squad_dataset(method):
+    """A wrapper that wraps a parameter checker around the original Dataset(SQuADDataset)."""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        _, param_dict = parse_user_args(method, *args, **kwargs)
+
+        nreq_param_int = ['num_samples', 'num_parallel_workers', 'num_shards', 'shard_id']
+
+        dataset_dir = param_dict.get('dataset_dir')
+        check_dir(dataset_dir)
+
+        # check usage
+        usage = param_dict.get('usage')
+        if usage is not None:
+            check_valid_str(usage, ['train', 'dev', 'all'], "usage")
+
+        validate_dataset_param_value(nreq_param_int, param_dict, int)
+        check_sampler_shuffle_shard_options(param_dict)
+
+        cache = param_dict.get('cache')
+        check_cache_option(cache)
+
+        return method(self, *args, **kwargs)
+
+    return new_method
+
+
 def check_cityscapes_dataset(method):
     """A wrapper that wraps a parameter checker around the original CityScapesDataset."""
 
@@ -2527,4 +2645,41 @@ def check_en_wik9_dataset(method):
         return method(self, *args, **kwargs)
 
     return new_method
-    
+
+
+def check_multi30k_dataset(method):
+    """A wrapper that wraps a parameter checker around the original Dataset (Multi30kDataset)."""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        _, param_dict = parse_user_args(method, *args, **kwargs)
+
+        nreq_param_int = ['num_samples', 'num_parallel_workers', 'num_shards', 'shard_id']
+        nreq_param_bool = ['shuffle', 'decode']
+
+        dataset_dir = param_dict.get('dataset_dir')
+        check_dir(dataset_dir)
+
+        usage = param_dict.get('usage')
+        if usage is not None:
+            check_valid_str(usage, ["train", "test", "valid", "all"], "usage")
+
+        language_pair = param_dict.get('language_pair')
+        support_language_pair = [['en', 'de'], ['de', 'en'], ('en', 'de'), ('de', 'en')]
+        if language_pair is not None:
+            type_check(language_pair, (list, tuple), "language_pair")
+            if len(language_pair) != 2:
+                raise ValueError(
+                    "language_pair should be a list or tuple of length 2, but got {0}".format(len(language_pair)))
+            if language_pair not in support_language_pair:
+                raise ValueError(
+                    "language_pair can only be ['en', 'de'] or ['en', 'de'], but got {0}".format(language_pair))
+
+        validate_dataset_param_value(nreq_param_int, param_dict, int)
+        validate_dataset_param_value(nreq_param_bool, param_dict, bool)
+
+        check_sampler_shuffle_shard_options(param_dict)
+
+        return method(self, *args, **kwargs)
+
+    return new_method

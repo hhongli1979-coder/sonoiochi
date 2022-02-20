@@ -76,8 +76,9 @@ if(ENABLE_CACHE)
         _c_dataengine
         _c_mindrecord
         mindspore
+        proto_input
+        mindspore_core
         mindspore::protobuf
-        mindspore_gvar
         ${CUDNN_LIBRARY_PATH}
         ${PYTHON_LIBRARIES}
         ${SECUREC_LIBRARY}
@@ -87,12 +88,12 @@ if(ENABLE_CACHE)
         mindspore::grpc++)
   else()
     target_link_libraries(cache_server
+        mindspore
         engine-cache-server
         _c_dataengine
         _c_mindrecord
-        mindspore
+        mindspore_core
         mindspore::protobuf
-        mindspore_gvar
         ${PYTHON_LIBRARIES}
         ${SECUREC_LIBRARY}
         pthread

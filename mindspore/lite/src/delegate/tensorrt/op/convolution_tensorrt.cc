@@ -63,13 +63,13 @@ int ConvolutionTensorRT::AddInnerOp(nvinfer1::INetworkDefinition *network) {
       return RET_ERROR;
     }
     transpose_layer_in->setName((op_name_ + "_transpose2NCHW").c_str());
-    tensor_name_map_[transpose_layer_in->getOutput(0)->getName()] = op_name_;
+    this->transpose_layer_ = transpose_layer_in;
     conv_input = transpose_layer_in->getOutput(0);
   }
 
   // transpose weight
   const mindspore::MSTensor &weight_tensor = in_tensors_[1];
-  nvinfer1::Weights kernelWeights = lite::TransposeWeight(weight_tensor, &pack_weight_);
+  nvinfer1::Weights kernelWeights = lite::TransposeWeight4D(weight_tensor, &pack_weight_);
 
   // conv
   int nbOutputMaps = weight_tensor.Shape()[0];
@@ -106,7 +106,7 @@ int ConvolutionTensorRT::AddInnerOp(nvinfer1::INetworkDefinition *network) {
     return RET_ERROR;
   }
   conv_layer->setName((op_name_ + "_conv").c_str());
-  tensor_name_map_[conv_layer->getOutput(0)->getName()] = op_name_;
+  this->layer_ = conv_layer;
 
   // add params
   SetAttributes(conv_op, conv_layer);
@@ -126,8 +126,6 @@ int ConvolutionTensorRT::AddInnerOp(nvinfer1::INetworkDefinition *network) {
   }
   activation_layer->getOutput(0)->setName((op_name_ + "_output").c_str());
   this->AddInnerOutTensors(ITensorHelper{activation_layer->getOutput(0), Format::NCHW, false});
-  // add tensor name mapping
-  tensor_name_map_[activation_layer->getOutput(0)->getName()] = op_name_;
   return RET_OK;
 }
 

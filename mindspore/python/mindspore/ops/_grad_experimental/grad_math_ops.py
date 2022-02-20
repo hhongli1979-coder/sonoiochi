@@ -37,6 +37,18 @@ def _generate_perm(x_dim):
     return perm
 
 
+@bprop_getters.register(P.ACos)
+def get_bprop_acos(self):
+    """Grad definition for `ACos` operation."""
+    input_grad = G.ACosGrad()
+
+    def bprop(input_x, out, dout):
+        dx = input_grad(input_x, dout)
+        return (dx,)
+
+    return bprop
+
+
 @bprop_getters.register(P.Cdist)
 def get_bprop_cdist(self):
     """Generate bprop for Cdist"""
@@ -196,6 +208,39 @@ def get_bprop_log_matrix_determinant(self):
 
     return bprop
 
+@bprop_getters.register(P.CholeskyInverse)
+def get_bprop_cholesky_inverse(self):
+    """Grad definition for `CholeskyInverse` operation."""
+    matmul = P.MatMul()
+    upper = self.upper
+    neg = P.Neg()
+
+    def bprop(input_x, out, dout):
+        input_perm = (1, 0)
+        if dout.dtype == mstype.float64:
+            input_x = F.cast(input_x, mstype.float32)
+            out = F.cast(out, mstype.float32)
+            dout = F.cast(dout, mstype.float32)
+            common_term = dout + transpose(dout, input_perm)
+            common_term = F.cast(common_term, mstype.float32)
+            common_term = matmul(out, matmul(common_term, out))
+            if upper is True:
+                dx = neg(matmul(input_x, common_term))
+                dx = F.cast(dx, mstype.float64)
+            else:
+                dx = neg(matmul(common_term, input_x))
+                dx = F.cast(dx, mstype.float64)
+            return (dx,)
+        common_term = dout + transpose(dout, input_perm)
+        common_term = matmul(out, matmul(common_term, out))
+        if upper is True:
+            dx = neg(matmul(input_x, common_term))
+        else:
+            dx = neg(matmul(common_term, input_x))
+        return (dx,)
+
+    return bprop
+
 
 @bprop_getters.register(P.Erfinv)
 def get_bprop_erfinv(self):
@@ -265,5 +310,16 @@ def get_bprop_ger(self):
         dx = squeeze(matmul(dout, expand_dims(input_y, 1)))
         dy = squeeze(matmul(transpose_op(dout, (1, 0)), expand_dims(input_x, 1)))
         return dx, dy
+
+    return bprop
+
+
+@bprop_getters.register(P.Cross)
+def get_bprop_cross(self):
+    """Grad definition for 'Cross' operation"""
+    cross = P.Cross(dim=self.dim)
+
+    def bprop(input1, input2, out, dout):
+        return cross(input2, dout), cross(dout, input1)
 
     return bprop

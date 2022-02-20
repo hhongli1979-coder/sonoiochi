@@ -110,9 +110,9 @@ class Caltech101Dataset(GeneratorDataset):
     A source dataset that reads and parses Caltech101 dataset.
 
     The columns of the generated dataset depend on the value of `target_type`.
-    When `target_type` is `category`, the columns are :py:obj:`[image, category]`.
-    When `target_type` is `annotation`, the columns are :py:obj:`[image, annotation]`.
-    When `target_type` is `all`, the columns are :py:obj:`[image, category, annotation]`.
+    When `target_type` is 'category', the columns are :py:obj:`[image, category]`.
+    When `target_type` is 'annotation', the columns are :py:obj:`[image, annotation]`.
+    When `target_type` is 'all', the columns are :py:obj:`[image, category, annotation]`.
     The tensor of column :py:obj:`image` is of the uint8 type.
     The tensor of column :py:obj:`category` is of the uint32 type.
     The tensor of column :py:obj:`annotation` is a 2-dimensional ndarray that stores the contour of the image
@@ -122,9 +122,9 @@ class Caltech101Dataset(GeneratorDataset):
         dataset_dir (str): Path to the root directory that contains the dataset. This root directory contains two
             subdirectories, one is called 101_ObjectCategories, which stores images,
             and the other is called Annotations, which stores annotations.
-        target_type (str, optional): Target of the image. If target_type is "category", return category represents
-            the target class. If target_type is "annotation", return annotation.
-            If target_type is "all", return category and annotation (default=None, means "category").
+        target_type (str, optional): Target of the image. If target_type is 'category', return category represents
+            the target class. If target_type is 'annotation', return annotation.
+            If target_type is 'all', return category and annotation (default=None, means 'category').
         num_samples (int, optional): The number of images to be included in the dataset
             (default=None, all images).
         num_parallel_workers (int, optional): Number of workers to read the data (default=1).
@@ -141,8 +141,8 @@ class Caltech101Dataset(GeneratorDataset):
 
     Raises:
         RuntimeError: If dataset_dir does not contain data files.
-        RuntimeError: If target_type is not set correctly.
-        RuntimeError: If num_parallel_workers exceeds the max thread numbers.
+        ValueError: If target_type is not set correctly.
+        ValueError: If num_parallel_workers exceeds the max thread numbers.
         RuntimeError: If sampler and shuffle are specified at the same time.
         RuntimeError: If sampler and sharding are specified at the same time.
         RuntimeError: If num_shards is specified but shard_id is None.
@@ -302,7 +302,7 @@ class Caltech256Dataset(MappableDataset, VisionBaseDataset):
 
     Raises:
         RuntimeError: If dataset_dir does not contain data files.
-        RuntimeError: If num_parallel_workers exceeds the max thread numbers.
+        ValueError: If num_parallel_workers exceeds the max thread numbers.
         RuntimeError: If sampler and shuffle are specified at the same time.
         RuntimeError: If sampler and sharding are specified at the same time.
         RuntimeError: If num_shards is specified but shard_id is None.
@@ -401,7 +401,7 @@ class Caltech256Dataset(MappableDataset, VisionBaseDataset):
 
 class CelebADataset(MappableDataset, VisionBaseDataset):
     """
-    A source dataset for reading and parsing CelebA dataset.
+    A source dataset that reads and parses CelebA dataset.
     Only support to read `list_attr_celeba.txt` currently, which is the attribute annotations of the dataset.
 
     The generated dataset has two columns: :py:obj:`[image, attr]`.
@@ -413,8 +413,8 @@ class CelebADataset(MappableDataset, VisionBaseDataset):
         num_parallel_workers (int, optional): Number of workers to read the data (default=None, will use value set in
             the config).
         shuffle (bool, optional): Whether to perform shuffle on the dataset (default=None).
-        usage (str, optional): Specify the `train`, `valid`, `test` part or `all` parts of dataset
-            (default= `all`, will read all samples).
+        usage (str, optional): Specify the 'train', 'valid', 'test' part or 'all' parts of dataset
+            (default= 'all', will read all samples).
         sampler (Sampler, optional): Object used to choose samples from the dataset (default=None).
         decode (bool, optional): decode the images after reading (default=False).
         extensions (list[str], optional): List of file extensions to be included in the dataset (default=None).
@@ -430,7 +430,8 @@ class CelebADataset(MappableDataset, VisionBaseDataset):
 
     Raises:
         RuntimeError: If dataset_dir does not contain data files.
-        RuntimeError: If num_parallel_workers exceeds the max thread numbers.
+        ValueError: If num_parallel_workers exceeds the max thread numbers.
+        ValueError: If usage is not 'train', 'valid', 'test' or 'all'.
         RuntimeError: If sampler and shuffle are specified at the same time.
         RuntimeError: If sampler and sharding are specified at the same time.
         RuntimeError: If num_shards is specified but shard_id is None.
@@ -565,7 +566,7 @@ class CelebADataset(MappableDataset, VisionBaseDataset):
 
 class Cifar10Dataset(MappableDataset, VisionBaseDataset):
     """
-    A source dataset for reading and parsing Cifar10 dataset.
+    A source dataset that reads and parses Cifar10 dataset.
     This api only supports parsing Cifar10 file in binary version now.
 
     The generated dataset has two columns :py:obj:`[image, label]`.
@@ -574,8 +575,8 @@ class Cifar10Dataset(MappableDataset, VisionBaseDataset):
 
     Args:
         dataset_dir (str): Path to the root directory that contains the dataset.
-        usage (str, optional): Usage of this dataset, can be `train`, `test` or `all` . `train` will read from 50,000
-            train samples, `test` will read from 10,000 test samples, `all` will read from all 60,000 samples
+        usage (str, optional): Usage of this dataset, can be 'train', 'test' or 'all' . 'train' will read from 50,000
+            train samples, 'test' will read from 10,000 test samples, 'all' will read from all 60,000 samples
             (default=None, all samples).
         num_samples (int, optional): The number of images to be included in the dataset
             (default=None, all images).
@@ -595,7 +596,8 @@ class Cifar10Dataset(MappableDataset, VisionBaseDataset):
 
     Raises:
         RuntimeError: If dataset_dir does not contain data files.
-        RuntimeError: If num_parallel_workers exceeds the max thread numbers.
+        ValueError: If num_parallel_workers exceeds the max thread numbers.
+        ValueError: If usage is not 'train', 'test' or 'all'.
         RuntimeError: If sampler and shuffle are specified at the same time.
         RuntimeError: If sampler and sharding are specified at the same time.
         RuntimeError: If num_shards is specified but shard_id is None.
@@ -696,7 +698,7 @@ class Cifar10Dataset(MappableDataset, VisionBaseDataset):
 
 class Cifar100Dataset(MappableDataset, VisionBaseDataset):
     """
-    A source dataset for reading and parsing Cifar100 dataset.
+    A source dataset that reads and parses Cifar100 dataset.
 
     The generated dataset has three columns :py:obj:`[image, coarse_label, fine_label]`.
     The tensor of column :py:obj:`image` is of the uint8 type.
@@ -704,8 +706,8 @@ class Cifar100Dataset(MappableDataset, VisionBaseDataset):
 
     Args:
         dataset_dir (str): Path to the root directory that contains the dataset.
-        usage (str, optional): Usage of this dataset, can be `train`, `test` or `all` . `train` will read from 50,000
-            train samples, `test` will read from 10,000 test samples, `all` will read from all 60,000 samples
+        usage (str, optional): Usage of this dataset, can be 'train', 'test' or 'all' . 'train' will read from 50,000
+            train samples, 'test' will read from 10,000 test samples, 'all' will read from all 60,000 samples
             (default=None, all samples).
         num_samples (int, optional): The number of images to be included in the dataset
             (default=None, all images).
@@ -725,7 +727,8 @@ class Cifar100Dataset(MappableDataset, VisionBaseDataset):
 
     Raises:
         RuntimeError: If dataset_dir does not contain data files.
-        RuntimeError: If num_parallel_workers exceeds the max thread numbers.
+        ValueError: If num_parallel_workers exceeds the max thread numbers.
+        ValueError: If usage is not 'train', 'test' or 'all'.
         RuntimeError: If sampler and shuffle are specified at the same time.
         RuntimeError: If sampler and sharding are specified at the same time.
         RuntimeError: If num_shards is specified but shard_id is None.
@@ -820,7 +823,7 @@ class Cifar100Dataset(MappableDataset, VisionBaseDataset):
 
 class CityscapesDataset(MappableDataset, VisionBaseDataset):
     """
-    A source dataset for reading and parsing Cityscapes dataset.
+    A source dataset that reads and parses Cityscapes dataset.
 
     The generated dataset has two columns :py:obj:`[image, task]`.
     The tensor of column :py:obj:`image` is of the uint8 type.
@@ -829,10 +832,10 @@ class CityscapesDataset(MappableDataset, VisionBaseDataset):
 
     Args:
         dataset_dir (str): Path to the root directory that contains the dataset.
-        usage (str): Acceptable usages include `train`, `test`, `val` or `all` if quality_mode is `fine`
-            otherwise `train`, `train_extra`, `val` or `all` (default= `train`).
-        quality_mode (str): Acceptable quality_modes include `fine` or `coarse` (default= `fine`).
-        task (str): Acceptable tasks include `instance`, `semantic`, `polygon` or `color` (default= `instance`).
+        usage (str): Acceptable usages include 'train', 'test', 'val' or 'all' if quality_mode is 'fine'
+            otherwise 'train', 'train_extra', 'val' or 'all' (default= 'train').
+        quality_mode (str): Acceptable quality_modes include 'fine' or 'coarse' (default= 'fine').
+        task (str): Acceptable tasks include 'instance', 'semantic', 'polygon' or 'color' (default= 'instance').
         num_samples (int, optional): The number of images to be included in the dataset.
             (default=None, all images).
         num_parallel_workers (int, optional): Number of workers to read the data
@@ -852,7 +855,7 @@ class CityscapesDataset(MappableDataset, VisionBaseDataset):
 
     Raises:
         RuntimeError: If dataset_dir is invalid or does not contain data files.
-        RuntimeError: If num_parallel_workers exceeds the max thread numbers.
+        ValueError: If num_parallel_workers exceeds the max thread numbers.
         RuntimeError: If sampler and shuffle are specified at the same time.
         RuntimeError: If sampler and sharding are specified at the same time.
         RuntimeError: If num_shards is specified but shard_id is None.
@@ -990,27 +993,16 @@ class CityscapesDataset(MappableDataset, VisionBaseDataset):
 
 class CocoDataset(MappableDataset, VisionBaseDataset):
     """
-    A source dataset for reading and parsing COCO dataset.
+    A source dataset that reads and parses COCO dataset.
 
-    CocoDataset supports four kinds of tasks, which are Object Detection, Keypoint Detection, Stuff Segmentation and
-    Panoptic Segmentation of 2017 Train/Val/Test dataset.
-
-    The generated dataset with different task setting has different output columns:
-
-    - task = :py:obj:`Detection`, output columns: :py:obj:`[image, dtype=uint8]`, :py:obj:`[bbox, dtype=float32]`, \
-        :py:obj:`[category_id, dtype=uint32]`, :py:obj:`[iscrowd, dtype=uint32]`.
-    - task = :py:obj:`Stuff`, output columns: :py:obj:`[image, dtype=uint8]`, :py:obj:`[segmentation,dtype=float32]`, \
-        :py:obj:`[iscrowd,dtype=uint32]`.
-    - task = :py:obj:`Keypoint`, output columns: :py:obj:`[image, dtype=uint8]`, \
-        :py:obj:`[keypoints, dtype=float32]`, :py:obj:`[num_keypoints, dtype=uint32]`.
-    - task = :py:obj:`Panoptic`, output columns: :py:obj:`[image, dtype=uint8]`, :py:obj:`[bbox, dtype=float32]`, \
-        :py:obj:`[category_id, dtype=uint32]`, :py:obj:`[iscrowd, dtype=uint32]`, :py:obj:`[area, dtype=uint32]`.
+    CocoDataset supports five kinds of tasks, which are Object Detection, Keypoint Detection, Stuff Segmentation,
+    Panoptic Segmentation and Captioning of 2017 Train/Val/Test dataset.
 
     Args:
         dataset_dir (str): Path to the root directory that contains the dataset.
         annotation_file (str): Path to the annotation JSON file.
         task (str, optional): Set the task type for reading COCO data. Supported task types:
-            `Detection`, `Stuff`, `Panoptic` and `Keypoint` (default= `Detection`).
+            'Detection', 'Stuff', 'Panoptic', 'Keypoint' and 'Captioning' (default='Detection').
         num_samples (int, optional): The number of images to be included in the dataset
             (default=None, all images).
         num_parallel_workers (int, optional): Number of workers to read the data
@@ -1030,15 +1022,51 @@ class CocoDataset(MappableDataset, VisionBaseDataset):
         extra_metadata(bool, optional): Flag to add extra meta-data to row. If True, an additional column will be
             output at the end :py:obj:`[_meta-filename, dtype=string]` (default=False).
 
+    The generated dataset with different task setting has different output columns:
+
+    +-------------------------+----------------------------------------------+
+    | `task`                  |   Output column                              |
+    +=========================+==============================================+
+    | Detection               |   [image, dtype=uint8]                       |
+    |                         |                                              |
+    |                         |   [bbox, dtype=float32]                      |
+    |                         |                                              |
+    |                         |   [category_id, dtype=uint32]                |
+    |                         |                                              |
+    |                         |   [iscrowd, dtype=uint32]                    |
+    +-------------------------+----------------------------------------------+
+    | Stuff                   |   [image, dtype=uint8]                       |
+    |                         |                                              |
+    |                         |   [segmentation, dtype=float32]              |
+    |                         |                                              |
+    |                         |   [iscrowd, dtype=uint32]                    |
+    +-------------------------+----------------------------------------------+
+    | Keypoint                |   [image, dtype=uint8]                       |
+    |                         |                                              |
+    |                         |   [keypoints, dtype=float32]                 |
+    |                         |                                              |
+    |                         |   [num_keypoints, dtype=uint32]              |
+    +-------------------------+----------------------------------------------+
+    | Panoptic                |   [image, dtype=uint8]                       |
+    |                         |                                              |
+    |                         |   [bbox, dtype=float32]                      |
+    |                         |                                              |
+    |                         |   [category_id, dtype=uint32]                |
+    |                         |                                              |
+    |                         |   [iscrowd, dtype=uint32]                    |
+    |                         |                                              |
+    |                         |   [area, dtype=uint32]                       |
+    +-------------------------+----------------------------------------------+
+
     Raises:
         RuntimeError: If dataset_dir does not contain data files.
-        RuntimeError: If num_parallel_workers exceeds the max thread numbers.
         RuntimeError: If sampler and shuffle are specified at the same time.
         RuntimeError: If sampler and sharding are specified at the same time.
         RuntimeError: If num_shards is specified but shard_id is None.
         RuntimeError: If shard_id is specified but num_shards is None.
         RuntimeError: If parse JSON file failed.
-        ValueError: If task is not in [`Detection`, `Stuff`, `Panoptic`, `Keypoint`].
+        ValueError: If num_parallel_workers exceeds the max thread numbers.
+        ValueError: If task is not in ['Detection', 'Stuff', 'Panoptic', 'Keypoint', 'Captioning'].
         ValueError: If annotation_file is not exist.
         ValueError: If dataset_dir is not exist.
         ValueError: If shard_id is invalid (< 0 or >= num_shards).
@@ -1099,6 +1127,11 @@ class CocoDataset(MappableDataset, VisionBaseDataset):
         >>> dataset = ds.CocoDataset(dataset_dir=coco_dataset_dir,
         ...                          annotation_file=coco_annotation_file,
         ...                          task='Keypoint')
+        >>>
+        >>> # 5) Read COCO data for Captioning task
+        >>> dataset = ds.CocoDataset(dataset_dir=coco_dataset_dir,
+        ...                          annotation_file=coco_annotation_file,
+        ...                          task='Captioning')
         >>>
         >>> # In COCO dataset, each dictionary has keys "image" and "annotation"
 
@@ -1201,7 +1234,7 @@ class CocoDataset(MappableDataset, VisionBaseDataset):
 
 class DIV2KDataset(MappableDataset, VisionBaseDataset):
     """
-    A source dataset for reading and parsing DIV2KDataset dataset.
+    A source dataset that reads and parses DIV2KDataset dataset.
 
     The generated dataset has two columns :py:obj:`[hr_image, lr_image]`.
     The tensor of column :py:obj:`hr_image` is of the uint8 type.
@@ -1209,13 +1242,13 @@ class DIV2KDataset(MappableDataset, VisionBaseDataset):
 
     Args:
         dataset_dir (str): Path to the root directory that contains the dataset.
-        usage (str): Acceptable usages include `train`, `valid` or `all` (default= `train`).
-        downgrade (str): Acceptable downgrades include `bicubic`, `unknown`, `mild`, `difficult` or
-            `wild` (default= `bicubic`).
+        usage (str): Acceptable usages include 'train', 'valid' or 'all' (default= 'train').
+        downgrade (str): Acceptable downgrades include 'bicubic', 'unknown', 'mild', 'difficult' or
+            'wild' (default= 'bicubic').
         scale (int): Acceptable scales include 2, 3, 4 or 8 (default=2).
-            When `downgrade` is `bicubic`, scale can be 2, 3, 4, 8.
-            When `downgrade` is `unknown`, scale can only be 2, 3, 4.
-            When `downgrade` is `mild`, `difficult` or `wild`, scale can only be 4.
+            When `downgrade` is 'bicubic', scale can be 2, 3, 4, 8.
+            When `downgrade` is 'unknown', scale can only be 2, 3, 4.
+            When `downgrade` is 'mild', 'difficult' or 'wild', scale can only be 4.
         num_samples (int, optional): The number of images to be included in the dataset.
             (default=None, all images).
         num_parallel_workers (int, optional): Number of workers to read the data
@@ -1235,7 +1268,7 @@ class DIV2KDataset(MappableDataset, VisionBaseDataset):
 
     Raises:
         RuntimeError: If dataset_dir is invalid or does not contain data files.
-        RuntimeError: If num_parallel_workers exceeds the max thread numbers.
+        ValueError: If num_parallel_workers exceeds the max thread numbers.
         RuntimeError: If sampler and shuffle are specified at the same time.
         RuntimeError: If sampler and sharding are specified at the same time.
         RuntimeError: If num_shards is specified but shard_id is None.
@@ -1244,8 +1277,8 @@ class DIV2KDataset(MappableDataset, VisionBaseDataset):
         ValueError: If usage is invalid.
         ValueError: If downgrade is invalid.
         ValueError: If scale is invalid.
-        ValueError: If scale equal to 8 and downgrade not equal to `bicubic`.
-        ValueError: If downgrade in [`mild`, `difficult`, `wild`] and scale not equal to 4.
+        ValueError: If scale equal to 8 and downgrade not equal to 'bicubic'.
+        ValueError: If downgrade in ['mild', 'difficult', 'wild'] and scale not equal to 4.
         ValueError: If shard_id is invalid (< 0 or >= num_shards).
 
     Note:
@@ -1355,6 +1388,7 @@ class DIV2KDataset(MappableDataset, VisionBaseDataset):
                   ├── 0001x8.png
                   ├── 0002x8.png
                   ├── ...
+
     Citation:
 
     .. code-block::
@@ -1388,7 +1422,7 @@ class DIV2KDataset(MappableDataset, VisionBaseDataset):
 
 class EMnistDataset(MappableDataset, VisionBaseDataset):
     """
-    A source dataset for reading and parsing the EMNIST dataset.
+    A source dataset that reads and parses the EMNIST dataset.
 
     The generated dataset has two columns :py:obj:`[image, label]`.
     The tensor of column :py:obj:`image` is of the uint8 type.
@@ -1396,9 +1430,9 @@ class EMnistDataset(MappableDataset, VisionBaseDataset):
 
     Args:
         dataset_dir (str): Path to the root directory that contains the dataset.
-        name (str): Name of splits for this dataset, can be "byclass", "bymerge", "balanced", "letters", "digits"
-            or "mnist".
-        usage (str, optional): Usage of this dataset, can be "train", "test" or "all".
+        name (str): Name of splits for this dataset, can be 'byclass', 'bymerge', 'balanced', 'letters', 'digits'
+            or 'mnist'.
+        usage (str, optional): Usage of this dataset, can be 'train', 'test' or 'all'.
             (default=None, will read all samples).
         num_samples (int, optional): The number of images to be included in the dataset
             (default=None, will read all images).
@@ -1609,7 +1643,7 @@ class FakeImageDataset(MappableDataset, VisionBaseDataset):
 
 class FashionMnistDataset(MappableDataset, VisionBaseDataset):
     """
-    A source dataset for reading and parsing the FASHION-MNIST dataset.
+    A source dataset that reads and parses the FASHION-MNIST dataset.
 
     The generated dataset has two columns :py:obj:`[image, label]`.
     The tensor of column :py:obj:`image` is of the uint8 type.
@@ -1617,8 +1651,8 @@ class FashionMnistDataset(MappableDataset, VisionBaseDataset):
 
     Args:
         dataset_dir (str): Path to the root directory that contains the dataset.
-        usage (str, optional): Usage of this dataset, can be `train`, `test` or `all`. `train` will read from 60,000
-            train samples, `test` will read from 10,000 test samples, `all` will read from all 70,000 samples.
+        usage (str, optional): Usage of this dataset, can be 'train', 'test' or 'all'. 'train' will read from 60,000
+            train samples, 'test' will read from 10,000 test samples, 'all' will read from all 70,000 samples.
             (default=None, will read all samples)
         num_samples (int, optional): The number of images to be included in the dataset
             (default=None, will read all images).
@@ -1730,7 +1764,7 @@ class FashionMnistDataset(MappableDataset, VisionBaseDataset):
 
 class FlickrDataset(MappableDataset, VisionBaseDataset):
     """
-    A source dataset for reading and parsing Flickr8k and Flickr30k dataset.
+    A source dataset that reads and parses Flickr8k and Flickr30k dataset.
 
     The generated dataset has two columns :py:obj:`[image, annotation]`.
     The tensor of column :py:obj:`image` is of the uint8 type.
@@ -1973,7 +2007,7 @@ class _Flowers102Dataset:
 
 class Flowers102Dataset(GeneratorDataset):
     """
-    A source dataset for reading and parsing Flowers102 dataset.
+    A source dataset that reads and parses Flowers102 dataset.
 
     The generated dataset has two columns :py:obj:`[image, label]` or three :py:obj:`[image, segmentation, label]`.
     The tensor of column :py:obj:`image` is of the uint8 type.
@@ -2170,7 +2204,7 @@ class ImageFolderDataset(MappableDataset, VisionBaseDataset):
 
     Raises:
         RuntimeError: If dataset_dir does not contain data files.
-        RuntimeError: If num_parallel_workers exceeds the max thread numbers.
+        ValueError: If num_parallel_workers exceeds the max thread numbers.
         RuntimeError: If sampler and shuffle are specified at the same time.
         RuntimeError: If sampler and sharding are specified at the same time.
         RuntimeError: If num_shards is specified but shard_id is None.
@@ -2266,7 +2300,7 @@ class ImageFolderDataset(MappableDataset, VisionBaseDataset):
 
 class KMnistDataset(MappableDataset, VisionBaseDataset):
     """
-    A source dataset for reading and parsing the KMNIST dataset.
+    A source dataset that reads and parses the KMNIST dataset.
 
     The generated dataset has two columns :py:obj:`[image, label]`.
     The tensor of column :py:obj:`image` is of the uint8 type.
@@ -2274,8 +2308,8 @@ class KMnistDataset(MappableDataset, VisionBaseDataset):
 
     Args:
         dataset_dir (str): Path to the root directory that contains the dataset.
-        usage (str, optional): Usage of this dataset, can be `train`, `test` or `all` . `train` will read from 60,000
-            train samples, `test` will read from 10,000 test samples, `all` will read from all 70,000 samples.
+        usage (str, optional): Usage of this dataset, can be 'train', 'test' or 'all' . 'train' will read from 60,000
+            train samples, 'test' will read from 10,000 test samples, 'all' will read from all 70,000 samples.
             (default=None, will read all samples)
         num_samples (int, optional): The number of images to be included in the dataset
             (default=None, will read all images).
@@ -2395,7 +2429,7 @@ class ManifestDataset(MappableDataset, VisionBaseDataset):
 
     Args:
         dataset_file (str): File to be read.
-        usage (str, optional): Acceptable usages include `train`, `eval` and `inference` (default= `train`).
+        usage (str, optional): Acceptable usages include 'train', 'eval' and 'inference' (default= 'train').
         num_samples (int, optional): The number of images to be included in the dataset.
             (default=None, will include all images).
         num_parallel_workers (int, optional): Number of workers to read the data
@@ -2418,7 +2452,7 @@ class ManifestDataset(MappableDataset, VisionBaseDataset):
 
     Raises:
         RuntimeError: If dataset_files are not valid or do not exist.
-        RuntimeError: If num_parallel_workers exceeds the max thread numbers.
+        ValueError: If num_parallel_workers exceeds the max thread numbers.
         RuntimeError: If sampler and shuffle are specified at the same time.
         RuntimeError: If sampler and sharding are specified at the same time.
         RuntimeError: If num_shards is specified but shard_id is None.
@@ -2506,7 +2540,7 @@ class ManifestDataset(MappableDataset, VisionBaseDataset):
 
 class MnistDataset(MappableDataset, VisionBaseDataset):
     """
-    A source dataset for reading and parsing the MNIST dataset.
+    A source dataset that reads and parses the MNIST dataset.
 
     The generated dataset has two columns :py:obj:`[image, label]`.
     The tensor of column :py:obj:`image` is of the uint8 type.
@@ -2514,8 +2548,8 @@ class MnistDataset(MappableDataset, VisionBaseDataset):
 
     Args:
         dataset_dir (str): Path to the root directory that contains the dataset.
-        usage (str, optional): Usage of this dataset, can be `train`, `test` or `all` . `train` will read from 60,000
-            train samples, `test` will read from 10,000 test samples, `all` will read from all 70,000 samples.
+        usage (str, optional): Usage of this dataset, can be 'train', 'test' or 'all' . 'train' will read from 60,000
+            train samples, 'test' will read from 10,000 test samples, 'all' will read from all 70,000 samples.
             (default=None, will read all samples)
         num_samples (int, optional): The number of images to be included in the dataset
             (default=None, will read all images).
@@ -2626,7 +2660,7 @@ class MnistDataset(MappableDataset, VisionBaseDataset):
 
 class PhotoTourDataset(MappableDataset, VisionBaseDataset):
     """
-    A source dataset for reading and parsing the PhotoTour dataset.
+    A source dataset that reads and parses the PhotoTour dataset.
 
     The generated dataset with different usage has different output columns.
     If train, the generated dataset has one column :py:obj:`[image]`,
@@ -2639,11 +2673,11 @@ class PhotoTourDataset(MappableDataset, VisionBaseDataset):
         name (str): Name of the dataset to load,
             should be one of 'notredame', 'yosemite', 'liberty', 'notredame_harris',
             'yosemite_harris' or 'liberty_harris'.
-        usage (str, optional): Usage of the dataset, can be `train` or `test` (Default=None, will be set to 'train').
-            When usage is `train`, number of samples for each `name` is
+        usage (str, optional): Usage of the dataset, can be 'train' or 'test' (Default=None, will be set to 'train').
+            When usage is 'train', number of samples for each `name` is
             {'notredame': 468159, 'yosemite': 633587, 'liberty': 450092, 'liberty_harris': 379587,
             'yosemite_harris': 450912, 'notredame_harris': 325295}.
-            When usage is `test`, will read 100,000 samples for testing.
+            When usage is 'test', will read 100,000 samples for testing.
         num_samples (int, optional): The number of images to be included in the dataset
             (default=None, will read all images).
         num_parallel_workers (int, optional): Number of workers to read the data
@@ -2780,7 +2814,7 @@ class PhotoTourDataset(MappableDataset, VisionBaseDataset):
 
 class Places365Dataset(MappableDataset, VisionBaseDataset):
     """
-    A source dataset for reading and parsing the Places365 dataset.
+    A source dataset that reads and parses the Places365 dataset.
 
     The generated dataset has two columns :py:obj:`[image, label]`.
     The tensor of column :py:obj:`image` is of the uint8 type.
@@ -2788,7 +2822,7 @@ class Places365Dataset(MappableDataset, VisionBaseDataset):
 
     Args:
         dataset_dir (str): Path to the root directory that contains the dataset.
-        usage (str, optional): Usage of this dataset, can be `train-standard`, `train-challenge` or `val`
+        usage (str, optional): Usage of this dataset, can be 'train-standard', 'train-challenge' or 'val'
             (default=None, will be set to 'train-standard').
         small (bool, optional): Use 256 * 256 images (True) or high resolution images (False) (default=False).
         decode (bool, optional): Decode the images after reading (default=True).
@@ -2922,7 +2956,7 @@ class Places365Dataset(MappableDataset, VisionBaseDataset):
 
 class QMnistDataset(MappableDataset, VisionBaseDataset):
     """
-    A source dataset for reading and parsing the QMNIST dataset.
+    A source dataset that reads and parses the QMNIST dataset.
 
     The generated dataset has two columns :py:obj:`[image, label]`.
     The tensor of column :py:obj:`image` is of the uint8 type.
@@ -2930,8 +2964,8 @@ class QMnistDataset(MappableDataset, VisionBaseDataset):
 
     Args:
         dataset_dir (str): Path to the root directory that contains the dataset.
-        usage (str, optional): Usage of this dataset, can be `train`, `test`, `test10k`, `test50k`, `nist`
-            or `all` (default=None, will read all samples).
+        usage (str, optional): Usage of this dataset, can be 'train', 'test', 'test10k', 'test50k', 'nist'
+            or 'all' (default=None, will read all samples).
         compat (bool, optional): Whether the label for each example is class number (compat=True) or the full QMNIST
             information (compat=False) (default=True).
         num_samples (int, optional): The number of images to be included in the dataset
@@ -3148,17 +3182,17 @@ class _SBDataset:
 
 class SBDataset(GeneratorDataset):
     """
-    A source dataset for reading and parsing Semantic Boundaries Dataset.
+    A source dataset that reads and parses Semantic Boundaries Dataset.
 
     The generated dataset has two columns: :py:obj:`[image, task]`.
     The tensor of column :py:obj:`image` is of the uint8 type.
-    The tensor of column :py:obj:`task` contains 20 images of the uint8 type if `task` is `Boundaries` otherwise
+    The tensor of column :py:obj:`task` contains 20 images of the uint8 type if `task` is 'Boundaries' otherwise
     contains 1 image of the uint8 type.
 
     Args:
         dataset_dir (str): Path to the root directory that contains the dataset.
-        task (str, optional): Acceptable tasks include `Boundaries` or `Segmentation` (default= `Boundaries`).
-        usage (str, optional): Acceptable usages include `train`, `val`, `train_noval` and `all` (default= `all`).
+        task (str, optional): Acceptable tasks include 'Boundaries' or 'Segmentation' (default= 'Boundaries').
+        usage (str, optional): Acceptable usages include 'train', 'val', 'train_noval' and 'all' (default= 'all').
         num_samples (int, optional): The number of images to be included in the dataset.
             (default=None, all images).
         num_parallel_workers (int, optional): Number of workers to read the data
@@ -3182,8 +3216,8 @@ class SBDataset(GeneratorDataset):
         RuntimeError: If num_shards is specified but shard_id is None.
         RuntimeError: If shard_id is specified but num_shards is None.
         ValueError: If dataset_dir is not exist.
-        ValueError: If task is not in [`Boundaries`, `Segmentation`].
-        ValueError: If usage is not in [`train`, `val`, `train_noval`, `all`].
+        ValueError: If task is not in ['Boundaries', 'Segmentation'].
+        ValueError: If usage is not in ['train', 'val', 'train_noval', 'all'].
         ValueError: If shard_id is invalid (< 0 or >= num_shards).
 
     Note:
@@ -3280,7 +3314,7 @@ class SBDataset(GeneratorDataset):
 
 class SBUDataset(MappableDataset, VisionBaseDataset):
     """
-    A source dataset for reading and parsing the SBU dataset.
+    A source dataset that reads and parses the SBU dataset.
 
     The generated dataset has two columns :py:obj:`[image, caption]`.
     The tensor of column :py:obj:`image` is of the uint8 type.
@@ -3394,7 +3428,7 @@ class SBUDataset(MappableDataset, VisionBaseDataset):
 
 class SemeionDataset(MappableDataset, VisionBaseDataset):
     """
-    A source dataset for reading and parsing Semeion dataset.
+    A source dataset that reads and parses Semeion dataset.
 
     The generated dataset has two columns :py:obj:`[image, label]`.
     The tensor of column :py:obj:`image` is of the uint8 type.
@@ -3514,7 +3548,7 @@ class SemeionDataset(MappableDataset, VisionBaseDataset):
 
 class STL10Dataset(MappableDataset, VisionBaseDataset):
     """
-    A source dataset for reading and parsing STL10 dataset.
+    A source dataset that reads and parses STL10 dataset.
 
     The generated dataset has two columns: :py:obj:`[image, label]`.
     The tensor of column :py:obj:`image` is of the uint8 type.
@@ -3522,11 +3556,11 @@ class STL10Dataset(MappableDataset, VisionBaseDataset):
 
     Args:
         dataset_dir (str): Path to the root directory that contains the dataset.
-        usage (str, optional): Usage of this dataset, can be "train", "test",
-            "unlabeled", "train+unlabeled" or "all" . "train" will read from 5,000
-            train samples, "test" will read from 8,000 test samples,
-            "unlabeled" will read from all 100,000 samples, and "train+unlabeled"
-            will read from 105000 samples, "all" will read all the samples
+        usage (str, optional): Usage of this dataset, can be 'train', 'test',
+            'unlabeled', 'train+unlabeled' or 'all' . 'train' will read from 5,000
+            train samples, 'test' will read from 8,000 test samples,
+            'unlabeled' will read from all 100,000 samples, and 'train+unlabeled'
+            will read from 105000 samples, 'all' will read all the samples
             (default=None, all samples).
         num_samples (int, optional): The number of images to be included in the dataset.
             (default=None, all images).
@@ -3686,7 +3720,7 @@ class _SVHNDataset:
 
 class SVHNDataset(GeneratorDataset):
     """
-    A source dataset for reading and parsing SVHN dataset.
+    A source dataset that reads and parses SVHN dataset.
 
     The generated dataset has two columns: :py:obj:`[image, label]`.
     The tensor of column :py:obj:`image` is of the uint8 type.
@@ -3798,7 +3832,7 @@ class SVHNDataset(GeneratorDataset):
 
 class USPSDataset(SourceDataset, VisionBaseDataset):
     """
-    A source dataset for reading and parsing the USPS dataset.
+    A source dataset that reads and parses the USPS dataset.
 
     The generated dataset has two columns: :py:obj:`[image, label]`.
     The tensor of column :py:obj:`image` is of the uint8 type.
@@ -3806,8 +3840,8 @@ class USPSDataset(SourceDataset, VisionBaseDataset):
 
     Args:
         dataset_dir (str): Path to the root directory that contains the dataset.
-        usage (str, optional): Usage of this dataset, can be "train", "test" or "all". "train" will read from 7,291
-            train samples, "test" will read from 2,007 test samples, "all" will read from all 9,298 samples.
+        usage (str, optional): Usage of this dataset, can be 'train', 'test' or 'all'. 'train' will read from 7,291
+            train samples, 'test' will read from 2,007 test samples, 'all' will read from all 9,298 samples.
             (default=None, will read all samples)
         num_samples (int, optional): The number of images to be included in the dataset
             (default=None, will read all images).
@@ -3896,7 +3930,7 @@ class USPSDataset(SourceDataset, VisionBaseDataset):
 
 class VOCDataset(MappableDataset, VisionBaseDataset):
     """
-    A source dataset for reading and parsing VOC dataset.
+    A source dataset that reads and parses VOC dataset.
 
     The generated dataset with different task setting has different output columns:
 
@@ -3906,14 +3940,14 @@ class VOCDataset(MappableDataset, VisionBaseDataset):
 
     Args:
         dataset_dir (str): Path to the root directory that contains the dataset.
-        task (str, optional): Set the task type of reading voc data, now only support `Segmentation` or `Detection`
-            (default= `Segmentation`).
-        usage (str, optional): Set the task type of ImageSets(default= `train`). If task is `Segmentation`, image and
-            annotation list will be loaded in ./ImageSets/Segmentation/usage + ".txt"; If task is `Detection`, image and
+        task (str, optional): Set the task type of reading voc data, now only support 'Segmentation' or 'Detection'
+            (default= 'Segmentation').
+        usage (str, optional): Set the task type of ImageSets(default= 'train'). If task is 'Segmentation', image and
+            annotation list will be loaded in ./ImageSets/Segmentation/usage + ".txt"; If task is 'Detection', image and
             annotation list will be loaded in ./ImageSets/Main/usage + ".txt"; if task and usage are not set, image and
             annotation list will be loaded in ./ImageSets/Segmentation/train.txt as default.
         class_indexing (dict, optional): A str-to-int mapping from label name to index, only valid in
-            `Detection` task (default=None, the folder names will be sorted alphabetically and each
+            'Detection' task (default=None, the folder names will be sorted alphabetically and each
             class will be given a unique index starting from 0).
         num_samples (int, optional): The number of images to be included in the dataset
             (default=None, all images).
@@ -3936,7 +3970,6 @@ class VOCDataset(MappableDataset, VisionBaseDataset):
 
     Raises:
         RuntimeError: If dataset_dir does not contain data files.
-        RuntimeError: If num_parallel_workers exceeds the max thread numbers.
         RuntimeError: If xml of Annotations is an invalid format.
         RuntimeError: If xml of Annotations loss attribution of `object`.
         RuntimeError: If xml of Annotations loss attribution of `bndbox`.
@@ -3944,6 +3977,7 @@ class VOCDataset(MappableDataset, VisionBaseDataset):
         RuntimeError: If sampler and sharding are specified at the same time.
         RuntimeError: If num_shards is specified but shard_id is None.
         RuntimeError: If shard_id is specified but num_shards is None.
+        ValueError: If num_parallel_workers exceeds the max thread numbers.
         ValueError: If task is not equal 'Segmentation' or 'Detection'.
         ValueError: If task equal 'Segmentation' but class_indexing is not None.
         ValueError: If txt related to mode is not exist.
@@ -4098,7 +4132,7 @@ class VOCDataset(MappableDataset, VisionBaseDataset):
 
 class WIDERFaceDataset(MappableDataset, VisionBaseDataset):
     """
-    A source dataset for reading and parsing WIDERFace dataset.
+    A source dataset that reads and parses WIDERFace dataset.
 
     When usage is "train", "valid" or "all", the generated dataset has eight columns ["image", "bbox", "blur",
     "expression", "illumination", "occlusion", "pose", "invalid"]. When usage is "test", it only has one column
@@ -4114,9 +4148,9 @@ class WIDERFaceDataset(MappableDataset, VisionBaseDataset):
 
     Args:
         dataset_dir (str): Path to the root directory that contains the dataset.
-        usage (str, optional): Usage of this dataset, can be `train`, `test`, `valid` or `all`. `train` will read
-            from 12,880 samples, `test` will read from 16,097 samples, `valid` will read from 3,226 test samples
-            and `all` will read all `train` and `valid` samples (default=None, will be set to `all`).
+        usage (str, optional): Usage of this dataset, can be 'train', 'test', 'valid' or 'all'. 'train' will read
+            from 12,880 samples, 'test' will read from 16,097 samples, 'valid' will read from 3,226 test samples
+            and 'all' will read all 'train' and 'valid' samples (default=None, will be set to 'all').
         num_samples (int, optional): The number of images to be included in the dataset
             (default=None, will read all images).
         num_parallel_workers (int, optional): Number of workers to read the data
@@ -4141,7 +4175,7 @@ class WIDERFaceDataset(MappableDataset, VisionBaseDataset):
         RuntimeError: If num_shards is specified but shard_id is None.
         RuntimeError: If shard_id is specified but num_shards is None.
         ValueError: If shard_id is invalid (< 0 or >= num_shards).
-        ValueError: If usage is not in [`train`, `test`, `valid`, `all`].
+        ValueError: If usage is not in ['train', 'test', 'valid', 'all'].
         ValueError: If annotation_file is not exist.
         ValueError: If dataset_dir is not exist.
         ValueError: If shard_id is invalid (< 0 or >= num_shards).

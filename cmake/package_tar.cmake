@@ -27,7 +27,7 @@ install(
 )
 
 install(
-        TARGETS mindspore_gvar
+        TARGETS mindspore_core
         DESTINATION ${INSTALL_LIB_DIR}
         COMPONENT mindspore
 )
@@ -138,6 +138,14 @@ endif()
 install(
         DIRECTORY ${CMAKE_SOURCE_DIR}/include
         DESTINATION ${INSTALL_BASE_DIR}
+        COMPONENT mindspore
+)
+
+## Public header files for mindapi
+install(
+        DIRECTORY ${CMAKE_SOURCE_DIR}/mindspore/core/mindapi/base
+        ${CMAKE_SOURCE_DIR}/mindspore/core/mindapi/ir
+        DESTINATION ${INSTALL_BASE_DIR}/include/mindapi
         COMPONENT mindspore
 )
 

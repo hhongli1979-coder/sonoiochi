@@ -210,6 +210,11 @@ REGISTER(UniformRealInfo);
 REGISTER(ResizeBilinearInfo);
 REGISTER(ResizeNearestNeighborInfo);
 REGISTER(CumSumInfo);
+REGISTER(BoundingBoxEncodeInfo);
+REGISTER(IOUInfo);
+REGISTER(RandomChoiceWithMaskInfo);
+REGISTER(CropAndResizeInfo);
+REGISTER(ROIAlignInfo);
 }  // namespace parallel
 }  // namespace mindspore
 

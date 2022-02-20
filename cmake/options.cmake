@@ -2,7 +2,6 @@ option(ENABLE_D "Enable d" OFF)
 option(ENABLE_GPU "Enable gpu" OFF)
 option(ENABLE_CPU "Enable cpu" OFF)
 option(ENABLE_MINDDATA "Enable minddata compile" OFF)
-option(ENABLE_TRAIN "Enable ge train, default off(only infer)" OFF)
 option(ENABLE_TESTCASES "Run testcases switch, default off" OFF)
 option(ENABLE_CPP_ST "Run cpp st testcases switch, default off" OFF)
 option(DEBUG_MODE "Debug mode, default off" OFF)
@@ -30,7 +29,7 @@ option(ENABLE_FAST_HASH_TABLE "Enable use fast hash table instead of std ones" O
 option(USE_LLVM "use llvm" OFF)
 option(USE_MS_THREADPOOL_FOR_DNNL "use ms threadpool for onednn ops" ON)
 
-if(CMAKE_SYSTEM_NAME MATCHES "Windows")
+if(NOT CMAKE_SYSTEM_NAME MATCHES "Linux")
     set(USE_MS_THREADPOOL_FOR_DNNL OFF)
 endif()
 
@@ -95,12 +94,6 @@ if(ENABLE_D)
     add_compile_definitions(CUSTOM_OP)
 endif()
 
-if(ENABLE_TRAIN)
-    add_compile_definitions(ENABLE_TRAIN=1)
-else()
-    add_compile_definitions(ENABLE_TRAIN=0)
-endif()
-
 if(USE_GLOG)
     add_compile_definitions(USE_GLOG)
 endif()
@@ -119,6 +112,10 @@ endif()
 
 if(ENABLE_LOAD_ANF_IR)
     add_compile_definitions(ENABLE_LOAD_ANF_IR)
+endif()
+
+if(ENABLE_TESTCASES)
+    add_compile_definitions(ENABLE_TEST)
 endif()
 
 if(ENABLE_TESTCASES OR (NOT ENABLE_D))

@@ -74,7 +74,7 @@ AbstractBasePtr InferImplSwitchLayer(const AnalysisEnginePtr &, const PrimitiveP
   abstract::CheckArgsSize(op_name, args_spec_list, kSwitchLayerInputNum);
   auto index = CheckArg<AbstractTensor>(op_name, args_spec_list, 0);
   auto &input_shape = index->shape()->shape();
-  if (!input_shape.empty()) {
+  if (!input_shape.empty() && (input_shape.size() != 1 || input_shape[0] != 1)) {
     MS_EXCEPTION(ValueError) << op_name << " index must be a 0 dimension tensor, but got a " << input_shape.size()
                              << " dimension tensor";
   }
@@ -98,9 +98,6 @@ AbstractBasePtr InferImplSwitchLayer(const AnalysisEnginePtr &, const PrimitiveP
                                << branches[i]->ToString() << " as the " << i << "th element.";
     }
   }
-
-  // For F.SwitchLayer(MakeTuple(), x) or F.depend(tuple, x), set all used flags of tuple as true.
-  SetSequenceElementsUseFlags(branches_abs, true);
 
   auto b = branches[0];
   // Return AbstractFuncUnion, otherwise the switch_layer will be replaced by branches[0]
@@ -199,6 +196,23 @@ AbstractBasePtr InferImplIsConstant(const AnalysisEnginePtr &, const PrimitivePt
   }
   ValuePtr v = args_spec_list[0]->BuildValue();
   return std::make_shared<AbstractScalar>(!v->isa<AnyValue>());
+}
+
+AbstractBasePtr InferImplIsCSRFunc(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                   const AbstractBasePtrList &args_spec_list) {
+  // Statement: x.__is_csr_func__()
+  // Inputs: x
+  auto func = CheckArg<AbstractFunction>(primitive->name(), args_spec_list, 0);
+  MS_EXCEPTION_IF_NULL(func);
+  auto prim_func = dyn_cast<PrimitiveAbstractClosure>(func);
+  if (prim_func != nullptr) {
+    PrimitivePtr prim = prim_func->prim();
+    std::string name = prim->name();
+    if (name == "S-Prim-MakeCSRTensor") {
+      return std::make_shared<AbstractScalar>(1);
+    }
+  }
+  return std::make_shared<AbstractScalar>(0);
 }
 }  // namespace abstract
 }  // namespace mindspore

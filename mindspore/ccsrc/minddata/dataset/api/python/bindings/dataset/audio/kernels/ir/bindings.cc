@@ -45,9 +45,13 @@
 #include "minddata/dataset/audio/ir/kernels/lfilter_ir.h"
 #include "minddata/dataset/audio/ir/kernels/lowpass_biquad_ir.h"
 #include "minddata/dataset/audio/ir/kernels/magphase_ir.h"
+#include "minddata/dataset/audio/ir/kernels/mask_along_axis_iid_ir.h"
+#include "minddata/dataset/audio/ir/kernels/mask_along_axis_ir.h"
+#include "minddata/dataset/audio/ir/kernels/mel_scale_ir.h"
 #include "minddata/dataset/audio/ir/kernels/mu_law_decoding_ir.h"
 #include "minddata/dataset/audio/ir/kernels/mu_law_encoding_ir.h"
 #include "minddata/dataset/audio/ir/kernels/overdrive_ir.h"
+#include "minddata/dataset/audio/ir/kernels/phase_vocoder_ir.h"
 #include "minddata/dataset/audio/ir/kernels/phaser_ir.h"
 #include "minddata/dataset/audio/ir/kernels/riaa_biquad_ir.h"
 #include "minddata/dataset/audio/ir/kernels/sliding_window_cmn_ir.h"
@@ -84,8 +88,8 @@ PYBIND_REGISTER(
 
 PYBIND_REGISTER(ScaleType, 0, ([](const py::module *m) {
                   (void)py::enum_<ScaleType>(*m, "ScaleType", py::arithmetic())
-                    .value("DE_SCALETYPE_MAGNITUDE", ScaleType::kMagnitude)
-                    .value("DE_SCALETYPE_POWER", ScaleType::kPower)
+                    .value("DE_SCALE_TYPE_MAGNITUDE", ScaleType::kMagnitude)
+                    .value("DE_SCALE_TYPE_POWER", ScaleType::kPower)
                     .export_values();
                 }));
 
@@ -234,9 +238,9 @@ PYBIND_REGISTER(DetectPitchFrequencyOperation, 1, ([](const py::module *m) {
 
 PYBIND_REGISTER(DensityFunction, 0, ([](const py::module *m) {
                   (void)py::enum_<DensityFunction>(*m, "DensityFunction", py::arithmetic())
-                    .value("DE_DENSITYFUNCTION_TPDF", DensityFunction::kTPDF)
-                    .value("DE_DENSITYFUNCTION_RPDF", DensityFunction::kRPDF)
-                    .value("DE_DENSITYFUNCTION_GPDF", DensityFunction::kGPDF)
+                    .value("DE_DENSITY_FUNCTION_TPDF", DensityFunction::kTPDF)
+                    .value("DE_DENSITY_FUNCTION_RPDF", DensityFunction::kRPDF)
+                    .value("DE_DENSITY_FUNCTION_GPDF", DensityFunction::kGPDF)
                     .export_values();
                 }));
 
@@ -263,11 +267,11 @@ PYBIND_REGISTER(EqualizerBiquadOperation, 1, ([](const py::module *m) {
 
 PYBIND_REGISTER(FadeShape, 0, ([](const py::module *m) {
                   (void)py::enum_<FadeShape>(*m, "FadeShape", py::arithmetic())
-                    .value("DE_FADESHAPE_LINEAR", FadeShape::kLinear)
-                    .value("DE_FADESHAPE_EXPONENTIAL", FadeShape::kExponential)
-                    .value("DE_FADESHAPE_LOGARITHMIC", FadeShape::kLogarithmic)
-                    .value("DE_FADESHAPE_QUARTERSINE", FadeShape::kQuarterSine)
-                    .value("DE_FADESHAPE_HALFSINE", FadeShape::kHalfSine)
+                    .value("DE_FADE_SHAPE_LINEAR", FadeShape::kLinear)
+                    .value("DE_FADE_SHAPE_EXPONENTIAL", FadeShape::kExponential)
+                    .value("DE_FADE_SHAPE_LOGARITHMIC", FadeShape::kLogarithmic)
+                    .value("DE_FADE_SHAPE_QUARTER_SINE", FadeShape::kQuarterSine)
+                    .value("DE_FADE_SHAPE_HALF_SINE", FadeShape::kHalfSine)
                     .export_values();
                 }));
 
@@ -373,6 +377,42 @@ PYBIND_REGISTER(MagphaseOperation, 1, ([](const py::module *m) {
                       }));
                 }));
 
+PYBIND_REGISTER(MaskAlongAxisIIDOperation, 1, ([](const py::module *m) {
+                  (void)py::class_<audio::MaskAlongAxisIIDOperation, TensorOperation,
+                                   std::shared_ptr<audio::MaskAlongAxisIIDOperation>>(*m, "MaskAlongAxisIIDOperation")
+                    .def(py::init([](int32_t mask_param, float mask_value, int32_t axis) {
+                      auto mask_along_axis_iid =
+                        std::make_shared<audio::MaskAlongAxisIIDOperation>(mask_param, mask_value, axis);
+                      THROW_IF_ERROR(mask_along_axis_iid->ValidateParams());
+                      return mask_along_axis_iid;
+                    }));
+                }));
+
+PYBIND_REGISTER(
+  MaskAlongAxisOperation, 1, ([](const py::module *m) {
+    (void)py::class_<audio::MaskAlongAxisOperation, TensorOperation, std::shared_ptr<audio::MaskAlongAxisOperation>>(
+      *m, "MaskAlongAxisOperation")
+      .def(py::init([](int32_t mask_start, int32_t mask_width, float mask_value, int32_t axis) {
+        auto mask_along_axis =
+          std::make_shared<audio::MaskAlongAxisOperation>(mask_start, mask_width, mask_value, axis);
+        THROW_IF_ERROR(mask_along_axis->ValidateParams());
+        return mask_along_axis;
+      }));
+  }));
+
+PYBIND_REGISTER(MelScaleOperation, 1, ([](const py::module *m) {
+                  (void)
+                    py::class_<audio::MelScaleOperation, TensorOperation, std::shared_ptr<audio::MelScaleOperation>>(
+                      *m, "MelScaleOperation")
+                      .def(py::init([](int32_t n_mels, int32_t sample_rate, float f_min, float f_max, int32_t n_stft,
+                                       NormType norm, MelType mel_type) {
+                        auto mel_scale = std::make_shared<audio::MelScaleOperation>(n_mels, sample_rate, f_min, f_max,
+                                                                                    n_stft, norm, mel_type);
+                        THROW_IF_ERROR(mel_scale->ValidateParams());
+                        return mel_scale;
+                      }));
+                }));
+
 PYBIND_REGISTER(
   MuLawDecodingOperation, 1, ([](const py::module *m) {
     (void)py::class_<audio::MuLawDecodingOperation, TensorOperation, std::shared_ptr<audio::MuLawDecodingOperation>>(
@@ -419,6 +459,17 @@ PYBIND_REGISTER(PhaserOperation, 1, ([](const py::module *m) {
                 }));
 
 PYBIND_REGISTER(
+  PhaseVocoderOperation, 1, ([](const py::module *m) {
+    (void)py::class_<audio::PhaseVocoderOperation, TensorOperation, std::shared_ptr<audio::PhaseVocoderOperation>>(
+      *m, "PhaseVocoderOperation")
+      .def(py::init([](float rate, const std::shared_ptr<Tensor> &phase_advance) {
+        auto phase_vocoder = std::make_shared<audio::PhaseVocoderOperation>(rate, phase_advance);
+        THROW_IF_ERROR(phase_vocoder->ValidateParams());
+        return phase_vocoder;
+      }));
+  }));
+
+PYBIND_REGISTER(
   RiaaBiquadOperation, 1, ([](const py::module *m) {
     (void)py::class_<audio::RiaaBiquadOperation, TensorOperation, std::shared_ptr<audio::RiaaBiquadOperation>>(
       *m, "RiaaBiquadOperation")
@@ -442,11 +493,11 @@ PYBIND_REGISTER(SlidingWindowCmnOperation, 1, ([](const py::module *m) {
 
 PYBIND_REGISTER(WindowType, 0, ([](const py::module *m) {
                   (void)py::enum_<WindowType>(*m, "WindowType", py::arithmetic())
-                    .value("DE_BARTLETT", WindowType::kBartlett)
-                    .value("DE_BLACKMAN", WindowType::kBlackman)
-                    .value("DE_HAMMING", WindowType::kHamming)
-                    .value("DE_HANN", WindowType::kHann)
-                    .value("DE_KAISER", WindowType::kKaiser)
+                    .value("DE_WINDOW_TYPE_BARTLETT", WindowType::kBartlett)
+                    .value("DE_WINDOW_TYPE_BLACKMAN", WindowType::kBlackman)
+                    .value("DE_WINDOW_TYPE_HAMMING", WindowType::kHamming)
+                    .value("DE_WINDOW_TYPE_HANN", WindowType::kHann)
+                    .value("DE_WINDOW_TYPE_KAISER", WindowType::kKaiser)
                     .export_values();
                 }));
 
@@ -522,9 +573,9 @@ PYBIND_REGISTER(VolOperation, 1, ([](const py::module *m) {
 
 PYBIND_REGISTER(GainType, 0, ([](const py::module *m) {
                   (void)py::enum_<GainType>(*m, "GainType", py::arithmetic())
-                    .value("DE_GAINTYPE_AMPLITUDE", GainType::kAmplitude)
-                    .value("DE_GAINTYPE_POWER", GainType::kPower)
-                    .value("DE_GAINTYPE_DB", GainType::kDb)
+                    .value("DE_GAIN_TYPE_AMPLITUDE", GainType::kAmplitude)
+                    .value("DE_GAIN_TYPE_POWER", GainType::kPower)
+                    .value("DE_GAIN_TYPE_DB", GainType::kDb)
                     .export_values();
                 }));
 }  // namespace dataset

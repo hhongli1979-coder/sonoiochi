@@ -16,7 +16,6 @@
 
 #include "minddata/dataset/audio/kernels/audio_utils.h"
 
-#include <Eigen/Dense>
 #include <fstream>
 
 #include "mindspore/core/base/float16.h"
@@ -26,30 +25,6 @@
 
 namespace mindspore {
 namespace dataset {
-/// \brief Generate linearly spaced vector.
-/// \param[in] start - Value of the startpoint.
-/// \param[in] end - Value of the endpoint.
-/// \param[in] n - N points in the output tensor.
-/// \param[out] output - Tensor has n points with linearly space. The spacing between the points is (end-start)/(n-1).
-/// \return Status return code.
-template <typename T>
-Status Linspace(std::shared_ptr<Tensor> *output, T start, T end, int n) {
-  RETURN_IF_NOT_OK(ValidateNoGreaterThan("Linspace", "start", start, "end", end));
-  n = std::isnan(n) ? 100 : n;
-  TensorShape out_shape({n});
-  std::vector<T> linear_vect(n);
-  T interval = (n == 1) ? 0 : ((end - start) / (n - 1));
-  for (auto i = 0; i < linear_vect.size(); ++i) {
-    linear_vect[i] = start + i * interval;
-  }
-  std::shared_ptr<Tensor> out_t;
-  RETURN_IF_NOT_OK(Tensor::CreateFromVector(linear_vect, out_shape, &out_t));
-  linear_vect.clear();
-  linear_vect.shrink_to_fit();
-  *output = out_t;
-  return Status::OK();
-}
-
 /// \brief Calculate complex tensor angle.
 /// \param[in] input - Input tensor, must be complex, <channel, freq, time, complex=2>.
 /// \param[out] output - Complex tensor angle.
@@ -61,7 +36,7 @@ Status ComplexAngle(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor
   TensorShape input_shape = input->shape();
   TensorShape out_shape({input_shape[0], input_shape[1], input_shape[2]});
   std::vector<T> phase(input_shape[0] * input_shape[1] * input_shape[2]);
-  int ind = 0;
+  size_t ind = 0;
 
   for (auto itr = input->begin<T>(); itr != input->end<T>(); itr++, ind++) {
     auto x = (*itr);
@@ -89,7 +64,7 @@ Status ComplexAbs(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> 
   TensorShape input_shape = input->shape();
   TensorShape out_shape({input_shape[0], input_shape[1], input_shape[2]});
   std::vector<T> abs(input_shape[0] * input_shape[1] * input_shape[2]);
-  int ind = 0;
+  size_t ind = 0;
   for (auto itr = input->begin<T>(); itr != input->end<T>(); itr++, ind++) {
     T x = (*itr);
     itr++;
@@ -121,7 +96,7 @@ Status Polar(const std::shared_ptr<Tensor> &abs, const std::shared_ptr<Tensor> &
   TensorShape input_shape = abs->shape();
   TensorShape out_shape({input_shape[0], input_shape[1], input_shape[2], 2});
   std::vector<T> complex_vec(input_shape[0] * input_shape[1] * input_shape[2] * 2);
-  int ind = 0;
+  size_t ind = 0;
   auto itr_abs = abs->begin<T>();
   auto itr_angle = angle->begin<T>();
 
@@ -143,7 +118,7 @@ Status Polar(const std::shared_ptr<Tensor> &abs, const std::shared_ptr<Tensor> &
 /// \param[out] output - Complex tensor, <channel, freq, time, complex=2>.
 /// \return Status return code.
 template <typename T>
-Status PadComplexTensor(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, int length, int dim) {
+Status PadComplexTensor(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, int length, size_t dim) {
   TensorShape input_shape = input->shape();
   std::vector<int64_t> pad_shape_vec = {input_shape[0], input_shape[1], input_shape[2], input_shape[3]};
   pad_shape_vec[dim] += static_cast<int64_t>(length);
@@ -153,7 +128,7 @@ Status PadComplexTensor(const std::shared_ptr<Tensor> &input, std::shared_ptr<Te
   auto itr_input = input->begin<T>();
   int64_t input_cnt = 0;
   /*lint -e{446} ind is modified in the body of the for loop */
-  for (int ind = 0; ind < static_cast<int>(in_vect.size()); ind++) {
+  for (auto ind = 0; ind < static_cast<int>(in_vect.size()); ind++) {
     in_vect[ind] = (*itr_input);
     input_cnt = (input_cnt + 1) % (input_shape[2] * input_shape[3]);
     itr_input++;
@@ -199,7 +174,7 @@ Status Phase(const std::shared_ptr<Tensor> &angle_0, const std::shared_ptr<Tenso
   }
 
   // concat phase time 0
-  int64_t ind = 0;
+  size_t ind = 0;
   auto itr_p0 = phase_time0->begin<T>();
   (void)phase.insert(phase.begin(), (*itr_p0));
   itr_p0++;
@@ -222,6 +197,170 @@ Status Phase(const std::shared_ptr<Tensor> &angle_0, const std::shared_ptr<Tenso
   return Status::OK();
 }
 
+template <typename T>
+Status CreateTriangularFilterbank(std::shared_ptr<Tensor> *output, const std::shared_ptr<Tensor> &all_freqs,
+                                  const std::shared_ptr<Tensor> &f_pts) {
+  // calculate the difference between each mel point and each stft freq point in hertz.
+  std::vector<T> f_diff;
+  auto iter_fpts1 = f_pts->begin<T>();
+  auto iter_fpts2 = f_pts->begin<T>();
+  ++iter_fpts2;
+  for (size_t i = 1; i < f_pts->Size(); i++) {
+    f_diff.push_back(*iter_fpts2 - *iter_fpts1);
+    ++iter_fpts2;
+    ++iter_fpts1;
+  }
+
+  std::vector<T> slopes;
+  TensorShape slopes_shape({all_freqs->Size(), f_pts->Size()});
+  auto iter_all_freq = all_freqs->begin<T>();
+  for (; iter_all_freq != all_freqs->end<T>(); ++iter_all_freq) {
+    auto iter_f_pts = f_pts->begin<T>();
+    for (; iter_f_pts != f_pts->end<T>(); ++iter_f_pts) {
+      slopes.push_back(*iter_f_pts - *iter_all_freq);
+    }
+  }
+
+  // calculate up and down slopes for creating overlapping triangles.
+  std::vector<T> down_slopes;
+  TensorShape down_slopes_shape({all_freqs->Size(), f_pts->Size() - 2});
+  for (size_t row = 0; row < down_slopes_shape[0]; row++)
+    for (size_t col = 0; col < down_slopes_shape[1]; col++) {
+      down_slopes.push_back(-slopes[col + row * f_pts->Size()] / f_diff[col]);
+    }
+  std::vector<T> up_slopes;
+  TensorShape up_slopes_shape({all_freqs->Size(), f_pts->Size() - 2});
+  for (size_t row = 0; row < up_slopes_shape[0]; row++)
+    for (size_t col = 2; col < f_pts->Size(); col++) {
+      up_slopes.push_back(slopes[col + row * f_pts->Size()] / f_diff[col - 1]);
+    }
+
+  // clip the value of triangles and save into fb.
+  std::vector<T> fb;
+  TensorShape fb_shape({all_freqs->Size(), f_pts->Size() - 2});
+  for (size_t i = 0; i < down_slopes.size(); i++) {
+    fb.push_back(std::max(0.0f, std::min(down_slopes[i], up_slopes[i])));
+  }
+
+  std::shared_ptr<Tensor> fb_tensor;
+  RETURN_IF_NOT_OK(Tensor::CreateFromVector(fb, fb_shape, &fb_tensor));
+  *output = fb_tensor;
+  return Status::OK();
+}
+
+Status CreateFbanks(std::shared_ptr<Tensor> *output, int32_t n_freqs, float f_min, float f_max, int32_t n_mels,
+                    int32_t sample_rate, NormType norm, MelType mel_type) {
+  // min_log_hz, min_log_mel, logstep and f_sp are the const of the mel value equation.
+  const double min_log_hz = 1000.0;
+  const double min_log_mel = 1000 / (200.0 / 3);
+  const double logstep = log2(6.4) / 27.0;
+  const double f_sp = 200.0 / 3;
+
+  // hez_to_mel_c and mel_to_hz_c are the const coefficient of mel frequency cepstrum.
+  const double hz_to_mel_c = 2595.0;
+  const double mel_to_hz_c = 700.0;
+
+  // all_freqs is equivalent filterbank construction.
+  std::shared_ptr<Tensor> all_freqs;
+  // the sampling frequency is at least twice the highest frequency of the signal.
+  const double signal_times = 2;
+  RETURN_IF_NOT_OK(Linspace<float>(&all_freqs, 0, sample_rate / signal_times, n_freqs));
+
+  // calculate mel value by f_min and f_max.
+  double m_min = 0.0;
+  double m_max = 0.0;
+  if (mel_type == MelType::kHtk) {
+    m_min = hz_to_mel_c * log10(1.0 + (f_min / mel_to_hz_c));
+    m_max = hz_to_mel_c * log10(1.0 + (f_max / mel_to_hz_c));
+  } else {
+    m_min = (f_min - 0.0) / f_sp;
+    m_max = (f_max - 0.0) / f_sp;
+    if (m_min >= min_log_hz) {
+      m_min = min_log_mel + log2(f_min / min_log_hz) / logstep;
+    }
+    if (m_max >= min_log_hz) {
+      m_max = min_log_mel + log2(f_max / min_log_hz) / logstep;
+    }
+  }
+
+  // m_pts is mel value sequence in linspace of  (m_min, m_max).
+  std::shared_ptr<Tensor> m_pts;
+  const int32_t bias = 2;
+  RETURN_IF_NOT_OK(Linspace<float>(&m_pts, m_min, m_max, n_mels + bias));
+
+  // f_pts saves hertz(mel) though 700.0 * (10.0 **(mel/ 2595.0) - 1.).
+  std::shared_ptr<Tensor> f_pts;
+  const double htk_mel_c = 10.0;
+  RETURN_IF_NOT_OK(Tensor::CreateEmpty(m_pts->shape(), DataType(DataType::DE_FLOAT32), &f_pts));
+
+  if (mel_type == MelType::kHtk) {
+    auto iter_f = f_pts->begin<float>();
+    auto iter_m = m_pts->begin<float>();
+    for (; iter_m != m_pts->end<float>(); ++iter_m) {
+      *iter_f = mel_to_hz_c * (pow(htk_mel_c, *iter_m / hz_to_mel_c) - 1.0);
+      ++iter_f;
+    }
+  } else {
+    auto iter_f = f_pts->begin<float>();
+    auto iter_m = m_pts->begin<float>();
+    for (; iter_m != m_pts->end<float>(); iter_m++, iter_f++) {
+      *iter_f = f_sp * (*iter_m);
+    }
+    iter_f = f_pts->begin<float>();
+    iter_m = m_pts->begin<float>();
+    for (; iter_m != m_pts->end<float>(); iter_m++, iter_f++) {
+      if (*iter_m >= min_log_mel) {
+        *iter_f = min_log_hz * exp(logstep * (*iter_m - min_log_mel));
+      }
+    }
+  }
+
+  // create filterbank
+  TensorShape fb_shape({all_freqs->Size(), f_pts->Size() - 2});
+  std::shared_ptr<Tensor> fb;
+  RETURN_IF_NOT_OK(CreateTriangularFilterbank<float>(&fb, all_freqs, f_pts));
+
+  // normalize with Slaney
+  std::vector<float> enorm;
+  if (norm == NormType::kSlaney) {
+    auto iter_f_pts_0 = f_pts->begin<float>();
+    auto iter_f_pts_2 = f_pts->begin<float>();
+    iter_f_pts_2++;
+    iter_f_pts_2++;
+    for (; iter_f_pts_2 != f_pts->end<float>(); iter_f_pts_0++, iter_f_pts_2++) {
+      enorm.push_back(2.0f / (*iter_f_pts_2 - *iter_f_pts_0));
+    }
+    auto iter_fb = fb->begin<float>();
+    for (size_t row = 0; row < fb_shape[0]; row++) {
+      for (size_t col = 0; col < fb_shape[1]; col++) {
+        *iter_fb = (*iter_fb) * enorm[col];
+        iter_fb++;
+      }
+    }
+    enorm.clear();
+  }
+
+  // anomaly detection.
+  auto iter_fb = fb->begin<float>();
+  std::vector<float> max_val(fb_shape[1], 0);
+  for (size_t row = 0; row < fb_shape[0]; row++) {
+    for (size_t col = 0; col < fb_shape[1]; col++) {
+      max_val[col] = std::max(max_val[col], *iter_fb);
+      iter_fb++;
+    }
+  }
+  for (size_t col = 0; col < fb_shape[1]; col++) {
+    CHECK_FAIL_RETURN_UNEXPECTED(
+      max_val[col] >= 1e-8,
+      "MelscaleFbanks: at least one mel filterbank is all zeros, check if the value for 'n_mels' " +
+        std::to_string(n_mels) + " is set too high or the value for 'n_freqs' " + std::to_string(n_freqs) +
+        " is set too low.");
+  }
+
+  *output = fb;
+  return Status::OK();
+}
+
 /// \brief Calculate magnitude.
 /// \param[in] alphas - The alphas.
 /// \param[in] abs_0 - The norm.
@@ -235,7 +374,7 @@ Status Mag(const std::shared_ptr<Tensor> &abs_0, const std::shared_ptr<Tensor> &
   std::vector<T> mag(mag_shape[0] * mag_shape[1] * mag_shape[2]);
   auto itr_abs_0 = abs_0->begin<T>();
   auto itr_abs_1 = abs_1->begin<T>();
-  for (int ind = 0; itr_abs_0 != abs_0->end<T>(); itr_abs_0++, itr_abs_1++, ind++) {
+  for (auto ind = 0; itr_abs_0 != abs_0->end<T>(); itr_abs_0++, itr_abs_1++, ind++) {
     mag[ind] = alphas[ind % mag_shape[2]] * (*itr_abs_1) + (1 - alphas[ind % mag_shape[2]]) * (*itr_abs_0);
   }
   std::shared_ptr<Tensor> mag_tensor;
@@ -246,7 +385,7 @@ Status Mag(const std::shared_ptr<Tensor> &abs_0, const std::shared_ptr<Tensor> &
 
 template <typename T>
 Status TimeStretch(std::shared_ptr<Tensor> input, std::shared_ptr<Tensor> *output, float rate,
-                   std::shared_ptr<Tensor> phase_advance) {
+                   const std::shared_ptr<Tensor> &phase_advance) {
   // pack <..., freq, time, complex>
   TensorShape input_shape = input->shape();
   TensorShape toShape({input->Size() / (input_shape[-1] * input_shape[-2] * input_shape[-3]), input_shape[-3],
@@ -260,11 +399,11 @@ Status TimeStretch(std::shared_ptr<Tensor> input, std::shared_ptr<Tensor> *outpu
   std::vector<dsize_t> time_steps_0, time_steps_1;
   std::vector<T> alphas;
   for (int ind = 0;; ind++) {
-    auto val = ind * rate;
+    T val = static_cast<float>(ind) * rate;
     if (val >= input_shape[-2]) {
       break;
     }
-    int val_int = static_cast<int>(val);
+    auto val_int = static_cast<dsize_t>(val);
     time_steps_0.push_back(val_int);
     time_steps_1.push_back(val_int + 1);
     alphas.push_back(fmod(val, 1));
@@ -319,7 +458,7 @@ Status TimeStretch(std::shared_ptr<Tensor> input, std::shared_ptr<Tensor> *outpu
 }
 
 Status TimeStretch(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, float rate, float hop_length,
-                   float n_freq) {
+                   int32_t n_freq) {
   std::shared_ptr<Tensor> phase_advance;
   switch (input->type().value()) {
     case DataType::DE_FLOAT32:
@@ -336,19 +475,42 @@ Status TimeStretch(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor>
   return Status::OK();
 }
 
+Status PhaseVocoder(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, float rate,
+                    const std::shared_ptr<Tensor> &phase_advance) {
+  const int32_t kFrequencePosInComplex = -3;
+  RETURN_IF_NOT_OK(ValidateTensorShape("PhaseVocoder", input->shape().Size() > kDefaultAudioDim && input->IsComplex(),
+                                       "<..., freq, num_frame, complex=2>"));
+  RETURN_IF_NOT_OK(ValidateTensorNumeric("PhaseVocoder", input));
+  RETURN_IF_NOT_OK(ValidateEqual("PhaseVocoder", "first dimension of 'phase_advance'", phase_advance->shape()[0],
+                                 "freq dimension length of input tensor", input->shape()[kFrequencePosInComplex]));
+  CHECK_FAIL_RETURN_UNEXPECTED(phase_advance->type() == input->type(),
+                               "PhaseVocoder: invalid parameter, data type of phase_advance should be equal to data "
+                               "type of input tensor, but got: data type of phase_advance " +
+                                 phase_advance->type().ToString() + " while data type of input tensor " +
+                                 input->type().ToString() + ".");
+  std::shared_ptr<Tensor> input_tensor;
+  if (input->type().value() != DataType::DE_FLOAT64) {
+    RETURN_IF_NOT_OK(TypeCast(input, &input_tensor, DataType(DataType::DE_FLOAT32)));
+    RETURN_IF_NOT_OK(TimeStretch<float>(input_tensor, output, rate, phase_advance));
+  } else {
+    RETURN_IF_NOT_OK(TimeStretch<double>(input, output, rate, phase_advance));
+  }
+  return Status::OK();
+}
+
 Status Dct(std::shared_ptr<Tensor> *output, int n_mfcc, int n_mels, NormMode norm) {
   TensorShape dct_shape({n_mels, n_mfcc});
   Tensor::CreateEmpty(dct_shape, DataType(DataType::DE_FLOAT32), output);
   auto iter = (*output)->begin<float>();
-  const float sqrt_2 = 1 / sqrt(2);
-  float sqrt_2_n_mels = sqrt(2.0 / n_mels);
+  const float sqrt_2 = 1 / sqrt(2.0f);
+  auto sqrt_2_n_mels = static_cast<float>(sqrt(2.0 / n_mels));
   for (int i = 0; i < n_mels; i++) {
     for (int j = 0; j < n_mfcc; j++) {
       // calculate temp:
       // 1. while norm = None, use 2*cos(PI*(i+0.5)*j/n_mels)
       // 2. while norm = Ortho, divide the first row by sqrt(2),
       //    then using sqrt(2.0 / n_mels)*cos(PI*(i+0.5)*j/n_mels)
-      float temp = PI / n_mels * (i + 0.5) * j;
+      auto temp = static_cast<float>(PI / n_mels * (i + 0.5) * j);
       temp = cos(temp);
       if (norm == NormMode::kOrtho) {
         if (j == 0) {
@@ -378,6 +540,10 @@ Status RandomMaskAlongAxis(const std::shared_ptr<Tensor> &input, std::shared_ptr
 
 Status MaskAlongAxis(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, int32_t mask_width,
                      int32_t mask_start, float mask_value, int32_t axis) {
+  if (mask_width == 0) {
+    *output = input;
+    return Status::OK();
+  }
   if (axis != 2 && axis != 1) {
     LOG_AND_RETURN_STATUS_SYNTAX_ERROR(
       "MaskAlongAxis: invalid parameter, 'axis' can only be 1 for Frequency Masking or 2 for Time Masking.");
@@ -400,11 +566,11 @@ Status MaskAlongAxis(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tenso
       std::to_string(mask_start) + ", 'mask_width' " + std::to_string(mask_width) + " and length " +
       std::to_string(input_shape[check_dim_ind]));
 
-  int32_t cell_size = input->type().SizeInBytes();
+  size_t cell_size = input->type().SizeInBytes();
 
   if (axis == 1) {
     // freq
-    for (int ind = 0; ind < input->Size() / input_shape[-2] * mask_width; ind++) {
+    for (auto ind = 0; ind < input->Size() / input_shape[-2] * mask_width; ind++) {
       int block_num = ind / (mask_width * input_shape[-1]);
       auto start_pos = ind % (mask_width * input_shape[-1]) + mask_start * input_shape[-1] +
                        input_shape[-1] * input_shape[-2] * block_num;
@@ -416,7 +582,8 @@ Status MaskAlongAxis(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tenso
                                      "MaskAlongAxis: mask failed, memory copy error.");
       } else {
         // tensor float 64
-        CHECK_FAIL_RETURN_UNEXPECTED(memcpy_s(start_mem_pos, cell_size, &mask_value, cell_size) == 0,
+        auto mask_val = static_cast<double>(mask_value);
+        CHECK_FAIL_RETURN_UNEXPECTED(memcpy_s(start_mem_pos, cell_size, &mask_val, cell_size) == 0,
                                      "MaskAlongAxis: mask failed, memory copy error.");
       }
     }
@@ -433,7 +600,8 @@ Status MaskAlongAxis(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tenso
                                      "MaskAlongAxis: mask failed, memory copy error.");
       } else {
         // tensor float 64
-        CHECK_FAIL_RETURN_UNEXPECTED(memcpy_s(start_mem_pos, cell_size, &mask_value, cell_size) == 0,
+        auto mask_val = static_cast<double>(mask_value);
+        CHECK_FAIL_RETURN_UNEXPECTED(memcpy_s(start_mem_pos, cell_size, &mask_val, cell_size) == 0,
                                      "MaskAlongAxis: mask failed, memory copy error.");
       }
     }
@@ -448,7 +616,7 @@ template <typename T>
 Status Norm(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, float power) {
   // calculate the output dimension
   auto input_size = input->shape().AsVector();
-  int32_t dim_back = static_cast<int32_t>(input_size.back());
+  auto dim_back = input_size.back();
   RETURN_IF_NOT_OK(
     ValidateTensorShape("ComplexNorm", input->IsComplex(), "<..., complex=2>", std::to_string(dim_back)));
   input_size.pop_back();
@@ -489,8 +657,8 @@ Status ComplexNorm(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor>
 }
 
 template <typename T>
-float sgn(T val) {
-  return static_cast<float>(static_cast<T>(0) < val) - static_cast<float>(val < static_cast<T>(0));
+inline float sgn(T val) {
+  return (val > 0) ? 1 : ((val < 0) ? -1 : 0);
 }
 
 template <typename T>
@@ -642,10 +810,10 @@ Status Fade(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *outpu
             int32_t fade_out_len, FadeShape fade_shape) {
   RETURN_IF_NOT_OK(Tensor::CreateFromTensor(input, output));
   const TensorShape input_shape = input->shape();
-  int32_t waveform_length = static_cast<int32_t>(input_shape[-1]);
+  auto waveform_length = static_cast<int32_t>(input_shape[-1]);
   RETURN_IF_NOT_OK(ValidateNoGreaterThan("Fade", "fade_in_len", fade_in_len, "length of waveform", waveform_length));
   RETURN_IF_NOT_OK(ValidateNoGreaterThan("Fade", "fade_out_len", fade_out_len, "length of waveform", waveform_length));
-  int32_t num_waveform = static_cast<int32_t>(input->Size() / waveform_length);
+  auto num_waveform = static_cast<int32_t>(input->Size() / waveform_length);
   TensorShape toShape = TensorShape({num_waveform, waveform_length});
   RETURN_IF_NOT_OK((*output)->Reshape(toShape));
   TensorPtr fade_in;
@@ -792,7 +960,7 @@ Status GenerateWaveTable(std::shared_ptr<Tensor> *output, const DataType &type, 
   RETURN_UNEXPECTED_IF_NULL(output);
   CHECK_FAIL_RETURN_UNEXPECTED(table_size > 0,
                                "table_size must be more than 0, but got: " + std::to_string(table_size));
-  int32_t phase_offset = static_cast<int32_t>(phase / PI / 2 * table_size + 0.5);
+  auto phase_offset = static_cast<int32_t>(phase / PI / 2 * table_size + 0.5);
   // get the offset of the i-th
   std::vector<int32_t> point;
   for (auto i = 0; i < table_size; i++) {
@@ -814,7 +982,7 @@ Status GenerateWaveTable(std::shared_ptr<Tensor> *output, const DataType &type, 
       // change phase
       *iter = point[i] * 2.0 / table_size;
       // get complete offset
-      int32_t value = static_cast<int>(4 * point[i] / table_size);
+      auto value = static_cast<int>(4 * point[i] / table_size);
       // change the value of the square wave according to the number of complete offsets
       if (value == 0) {
         *iter = *iter + 0.5;
@@ -847,7 +1015,7 @@ Status GenerateWaveTable(std::shared_ptr<Tensor> *output, const DataType &type, 
 Status ReadWaveFile(const std::string &wav_file_dir, std::vector<float> *waveform_vec, int32_t *sample_rate) {
   RETURN_UNEXPECTED_IF_NULL(waveform_vec);
   RETURN_UNEXPECTED_IF_NULL(sample_rate);
-  auto wav_realpath = FileUtils::GetRealPath(wav_file_dir.data());
+  auto wav_realpath = FileUtils::GetRealPath(wav_file_dir.c_str());
   if (!wav_realpath.has_value()) {
     LOG_AND_RETURN_STATUS_SYNTAX_ERROR("Invalid file path, get real path failed: " + wav_file_dir);
   }
@@ -859,7 +1027,7 @@ Status ReadWaveFile(const std::string &wav_file_dir, std::vector<float> *wavefor
   std::ifstream in(file_path.ToString(), std::ios::in | std::ios::binary);
   CHECK_FAIL_RETURN_UNEXPECTED(in.is_open(), "Invalid file, failed to open waveform file: " + file_path.ToString() +
                                                ", make sure the file not damaged or permission denied.");
-  WavHeader *header = new WavHeader();
+  auto *header = new WavHeader();
   in.read(reinterpret_cast<char *>(header), sizeof(WavHeader));
   *sample_rate = header->sample_rate;
   float bytes_per_sample = header->bits_per_sample / 8;
@@ -1012,7 +1180,7 @@ Status SlidingWindowCmnHelper(const std::shared_ptr<Tensor> &input, std::shared_
   RETURN_IF_NOT_OK(
     input->Reshape(TensorShape({static_cast<int>(first_index / (num_frames * num_feats)), num_frames, num_feats})));
 
-  int32_t num_channels = static_cast<int32_t>(input->shape()[0]);
+  auto num_channels = static_cast<int32_t>(input->shape()[0]);
   TensorPtr cmn_waveform;
   RETURN_IF_NOT_OK(
     Tensor::CreateEmpty(TensorShape({num_channels, num_frames, num_feats}), input->type(), &cmn_waveform));
@@ -1059,7 +1227,7 @@ Status Pad(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output
   RETURN_IF_NOT_OK(ValidateNonNegative("Pad", "pad_right", pad_right));
   TensorShape input_shape = input->shape();
   int32_t wave_length = input_shape[-1];
-  int32_t num_wavs = static_cast<int32_t>(input->Size() / wave_length);
+  auto num_wavs = static_cast<int32_t>(input->Size() / wave_length);
   TensorShape to_shape = TensorShape({num_wavs, wave_length});
   RETURN_IF_NOT_OK(input->Reshape(to_shape));
   int32_t pad_length = wave_length + pad_left + pad_right;
@@ -1553,7 +1721,7 @@ Status SpectralCentroidImpl(const std::shared_ptr<Tensor> &input, std::shared_pt
       }
     }
     specgram.push_back(tmp);
-    specgram_sum.push_back(specgram[k].colwise().sum());
+    specgram_sum.emplace_back(specgram[k].colwise().sum());
   }
   for (int k = 0; k < k_num; k++) {
     for (int i = 0; i < channals; ++i) {
@@ -1561,7 +1729,7 @@ Status SpectralCentroidImpl(const std::shared_ptr<Tensor> &input, std::shared_pt
         tmp(i, j) = freqs_r(i, 0) * specgram[k](i, j);
       }
     }
-    specgram_result.push_back((tmp).colwise().sum());
+    specgram_result.emplace_back((tmp).colwise().sum());
   }
   auto itr_output = output_tensor->begin<T>();
   for (int k = 0; k < k_num; k++) {

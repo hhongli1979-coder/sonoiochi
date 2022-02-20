@@ -31,6 +31,7 @@ constexpr int64_t NO_SPLIT_MAP = -1;
 constexpr int64_t NO_SPLIT_STRATEGY = 1;
 constexpr int64_t SPLIT_FLAG = 1;
 constexpr int64_t NO_SPLIT_FLAG = 0;
+constexpr int64_t ADASUM_MIN_DIS = 8;
 constexpr size_t MATMUL_ATTRS_SIZE = 2;
 constexpr size_t SLICE_BEGIN_INDEX = 1;
 constexpr size_t SLICE_SIZE_INDEX = 2;
@@ -48,6 +49,8 @@ constexpr size_t ONEHOT_INPUTS_SIZE = 4;
 constexpr size_t UNSORTEDSEGMENTSUM_INPUTS_SIZE = 3;
 constexpr size_t GATHERV2_INPUTS_SIZE = 3;
 constexpr size_t DROPOUTDOMASK_INPUTS_SIZE = 3;
+constexpr size_t CROP_AND_RESIZE_INPUTS_SIZE = 3;
+constexpr size_t ROI_ALIGN_INPUTS_SIZE = 2;
 constexpr size_t ACTIVATION_ATTR_SIZE = 1;
 constexpr size_t SOFTMAX_ATTR_SIZE = 1;
 constexpr size_t ACTIVATION_INPUTS_SIZE = 1;
@@ -237,9 +240,15 @@ constexpr char IS_TRAINING[] = "is_training";
 constexpr char EPSILON[] = "epsilon";
 constexpr char MOMENTUM[] = "momentum";
 constexpr char DEVICE_NUM[] = "device_num";
+constexpr char GROUP_SIZE[] = "group_size";
 constexpr char REPEAT_DIM_DIRECT[] = "repeat_dim_direct";
 constexpr char RIGHT[] = "right";
 constexpr char BOOL[] = "Bool";
+constexpr char POOLED_HEIGHT[] = "pooled_height";
+constexpr char POOLED_WIDTH[] = "pooled_width";
+constexpr char SPATIAL_SCALE[] = "spatial_scale";
+constexpr char SAMPLE_NUM[] = "sample_num";
+constexpr char ROI_END_MODE[] = "roi_end_mode";
 
 // Operator
 constexpr char VIRTUAL_DIV[] = "_VirtualDiv";
@@ -420,6 +429,12 @@ constexpr char DSD_MATMUL[] = "DSDMatmul";
 constexpr char RESIZE_BILINEAR[] = "ResizeBilinear";
 constexpr char RESIZE_NEAREST_NEIGHBOR[] = "ResizeNearestNeighbor";
 constexpr char CUMSUM[] = "CumSum";
+constexpr char BOUNDING_BOX_ENCODE[] = "BoundingBoxEncode";
+constexpr char IOU[] = "IOU";
+constexpr char RANDOM_CHOICE_WITH_MASK[] = "RandomChoiceWithMask";
+constexpr char CROP_AND_RESIZE[] = "CropAndResize";
+constexpr char MASKED_FILL[] = "MaskedFill";
+constexpr char ROI_ALIGN[] = "ROIAlign";
 
 // pipeline
 constexpr size_t PIPELINE_FUSTION_OFFSET = 100;

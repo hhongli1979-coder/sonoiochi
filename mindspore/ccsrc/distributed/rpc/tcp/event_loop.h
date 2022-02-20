@@ -66,7 +66,7 @@ class EventLoop {
   bool Initialize(const std::string &threadName);
   void Finalize();
 
-  // Add task (eg. send message, reconnect etc.) to task queue of the event loop by user.
+  // Add task (eg. send message, reconnect etc.) to task queue of the event loop.
   // These tasks are executed asynchronously.
   int AddTask(std::function<void()> &&task);
 
@@ -91,11 +91,11 @@ class EventLoop {
 
   // Operate the soft deleted events.
   void AddDeletedEvent(Event *event);
-  int FindDeletedEvent(const Event *event);
+  int FindDeletedEvent(Event *event);
   void RemoveDeletedEvents();
 
   // Event operations.
-  void HandleEvent(const struct epoll_event *events, int nevent);
+  void HandleEvent(struct epoll_event *events, size_t nevent);
   void DeleteEvent(int fd);
   Event *FindEvent(int fd);
 

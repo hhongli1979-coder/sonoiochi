@@ -8,7 +8,7 @@ mindspore.nn.probability
 Bijectors
 ---------
 
-.. cnmsplatformautosummary::
+.. mscnplatformautosummary::
     :toctree: nn_probability
 
     mindspore.nn.probability.bijector.Bijector
@@ -22,7 +22,7 @@ Bijectors
 Distributions
 -------------
 
-.. cnmsplatformautosummary::
+.. mscnplatformautosummary::
     :toctree: nn_probability
 
     mindspore.nn.probability.distribution.Bernoulli
@@ -34,8 +34,8 @@ Distributions
     mindspore.nn.probability.distribution.Gamma
     mindspore.nn.probability.distribution.Geometric
     mindspore.nn.probability.distribution.Gumbel
-    mindspore.nn.probability.distribution.LogNormal
     mindspore.nn.probability.distribution.Logistic
+    mindspore.nn.probability.distribution.LogNormal
     mindspore.nn.probability.distribution.Normal
     mindspore.nn.probability.distribution.Poisson
     mindspore.nn.probability.distribution.TransformedDistribution

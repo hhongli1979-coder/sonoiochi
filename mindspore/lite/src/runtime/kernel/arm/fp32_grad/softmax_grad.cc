@@ -49,15 +49,15 @@ int SoftmaxGradCPUKernel::Prepare() {
 
   inner_size_ = 1;
   for (size_t i = axis + 1; i < in_dims; i++) {
-    inner_size_ *= in_shape.at(i);
+    inner_size_ *= static_cast<size_t>(in_shape.at(i));
   }
-  set_workspace_size(inner_size_ * (1 + in_shape.at(axis)) * sizeof(float));
+  set_workspace_size(inner_size_ * (1 + static_cast<size_t>(in_shape.at(axis))) * sizeof(float));
   return RET_OK;
 }
 
 int SoftmaxGradCPUKernel::ReSize() { return RET_OK; }
 
-int SoftmaxGradCPUKernel::Execute(int task_id) {
+int SoftmaxGradCPUKernel::DoExecute(int task_id) {
   auto input_ptr = reinterpret_cast<float *>(in_tensors_.at(kInputIndex)->MutableData());
   auto yt_ptr = reinterpret_cast<float *>(in_tensors_.at(1)->MutableData());
   auto output_ptr = reinterpret_cast<float *>(out_tensors_.at(kOutputIndex)->MutableData());
@@ -70,7 +70,7 @@ int SoftmaxGradCPUKernel::Execute(int task_id) {
 
 int SoftmaxGradRun(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   auto softmax_kernel = reinterpret_cast<SoftmaxGradCPUKernel *>(cdata);
-  auto error_code = softmax_kernel->Execute(task_id);
+  auto error_code = softmax_kernel->DoExecute(task_id);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "softmax_kernel SoftmaxGradRun task_id[" << task_id << "] error_code[" << error_code << "]";
     return RET_ERROR;

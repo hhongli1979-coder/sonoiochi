@@ -21,6 +21,8 @@ You can convert a dataset to a standard format using the following steps:
 After declaring the dataset object, you can further apply dataset operations
 (e.g. filter, skip, concat, map, batch) on it.
 """
+import platform
+
 import numpy as np
 
 import mindspore._c_dataengine as cde
@@ -38,6 +40,7 @@ class CSVDataset(SourceDataset, UnionBaseDataset):
     """
     A source dataset that reads and parses comma-separated values
     `(CSV) <http://en.volupedia.org/wiki/Comma-separated_values>`_ files as dataset.
+
     The columns of generated dataset depend on the source CSV files.
 
     Args:
@@ -101,7 +104,7 @@ class CSVDataset(SourceDataset, UnionBaseDataset):
 
 class MindDataset(MappableDataset, UnionBaseDataset):
     """
-    A source dataset for reading and parsing MindRecord dataset.
+    A source dataset that reads and parses MindRecord dataset.
 
     The columns of generated dataset depend on the source MindRecord files.
 
@@ -203,7 +206,15 @@ class MindDataset(MappableDataset, UnionBaseDataset):
             self.load_dataset = False
         else:
             self.load_dataset = True
-        self.dataset_files = dataset_files
+
+        self.dataset_files = ""
+        if platform.system().lower() == "windows":
+            if isinstance(dataset_files, list):
+                self.dataset_files = [item.replace("\\", "/") for item in dataset_files]
+            else:
+                self.dataset_files = dataset_files.replace("\\", "/")
+        else:
+            self.dataset_files = dataset_files
         self.columns_list = replace_none(columns_list, [])
 
         if shuffle is False:
@@ -230,7 +241,7 @@ class MindDataset(MappableDataset, UnionBaseDataset):
 
 class TFRecordDataset(SourceDataset, UnionBaseDataset):
     """
-    A source dataset for reading and parsing datasets stored on disk in TFData format.
+    A source dataset that reads and parses datasets stored on disk in TFData format.
 
     The columns of generated dataset depend on the source TFRecord files.
 

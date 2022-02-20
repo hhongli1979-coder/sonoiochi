@@ -20,7 +20,7 @@
 #include "nnacl/fp32_grad/reduce_grad.h"
 #include "nnacl/fp32_grad/arithmetic_grad.h"
 #include "include/errorcode.h"
-#include "backend/kernel_compiler/cpu/nnacl/op_base.h"
+#include "plugin/device/cpu/kernel/nnacl/op_base.h"
 
 using mindspore::kernel::KERNEL_ARCH;
 using mindspore::lite::KernelRegistrar;
@@ -85,13 +85,13 @@ int ArithmeticGradCPUKernel::Prepare() {
 int ArithmeticGradCPUKernel::ArithmeticGradAdd(float *dy, int dy_size, float *dx1, int dx1_size, float *dx2,
                                                int dx2_size) {
   if (dx1_size == dy_size) {
-    memcpy(dx1, dy, dy_size * sizeof(float));
+    memcpy(dx1, dy, static_cast<size_t>(dy_size) * sizeof(float));
   } else {
     ReduceSumByAxes(dy, arithmeticParameter_->out_shape_, dx1, arithmeticParameter_->in_shape0_,
                     arithmeticParameter_->ndim_);
   }
   if (dx2_size == dy_size) {
-    memcpy(dx2, dy, dy_size * sizeof(float));
+    memcpy(dx2, dy, static_cast<size_t>(dy_size) * sizeof(float));
   } else {
     ReduceSumByAxes(dy, arithmeticParameter_->out_shape_, dx2, arithmeticParameter_->in_shape1_,
                     arithmeticParameter_->ndim_);
@@ -102,7 +102,7 @@ int ArithmeticGradCPUKernel::ArithmeticGradAdd(float *dy, int dy_size, float *dx
 int ArithmeticGradCPUKernel::ArithmeticGradSub(float *dy, int dy_size, float *dx1, int dx1_size, float *dx2,
                                                int dx2_size) {
   if (dx1_size == dy_size) {
-    memcpy(dx1, dy, dy_size * sizeof(float));
+    memcpy(dx1, dy, static_cast<size_t>(dy_size) * sizeof(float));
   } else {
     ReduceSumByAxes(dy, arithmeticParameter_->out_shape_, dx1, arithmeticParameter_->in_shape0_,
                     arithmeticParameter_->ndim_);
@@ -247,7 +247,7 @@ int ArithmeticGradCPUKernel::ArithmeticGradMinimum(float *dy, int dy_size, float
 
 int ArithmeticGradCPUKernel::ReSize() { return RET_OK; }
 
-int ArithmeticGradCPUKernel::Execute(int task_id) {
+int ArithmeticGradCPUKernel::DoExecute(int task_id) {
   auto dy = reinterpret_cast<float *>(in_tensors_[kDyIdx]->MutableData());
   auto dx1 = reinterpret_cast<float *>(out_tensors_[kDx1Idx]->MutableData());
   auto dx2 = reinterpret_cast<float *>(out_tensors_[kDx2Idx]->MutableData());
@@ -263,10 +263,9 @@ int ArithmeticGradCPUKernel::Execute(int task_id) {
 }
 
 int ArithmeticGradRun(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
-  CHECK_NULL_RETURN(cdata);
   auto Arithmetic_kernel = reinterpret_cast<ArithmeticGradCPUKernel *>(cdata);
   CHECK_NULL_RETURN(Arithmetic_kernel);
-  auto error_code = Arithmetic_kernel->Execute(task_id);
+  auto error_code = Arithmetic_kernel->DoExecute(task_id);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "ArithmeticGradRun error task_id[" << task_id << "] error_code[" << error_code << "]";
     return RET_ERROR;

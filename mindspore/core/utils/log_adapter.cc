@@ -26,6 +26,15 @@
 
 // namespace to support utils module definition
 namespace mindspore {
+std::map<void **, std::thread *> acl_handle_map;
+// set default log level to WARNING for all sub modules
+int g_ms_submodule_log_levels[NUM_SUBMODUES] = {WARNING};
+#if defined(_WIN32) || defined(_WIN64)
+enum MsLogLevel this_thread_max_log_level = EXCEPTION;
+#else
+thread_local enum MsLogLevel this_thread_max_log_level = EXCEPTION;
+#endif
+
 #ifdef USE_GLOG
 #define google mindspore_private
 static std::string GetProcName() {
@@ -114,6 +123,14 @@ static int GetSlogLevel(MsLogLevel level) {
   }
 }
 #endif
+
+void LogWriter::set_exception_handler(const ExceptionHandler &exception_handler) {
+  exception_handler_ = exception_handler;
+}
+
+void LogWriter::set_trace_provider(const TraceProvider &trace_provider) { trace_provider_ = trace_provider; }
+
+LogWriter::TraceProvider LogWriter::trace_provider() { return trace_provider_; }
 
 void LogWriter::OutputLog(const std::ostringstream &msg) const {
 #ifdef USE_GLOG
@@ -355,11 +372,11 @@ class LogConfigParser {
 };
 
 bool ParseLogLevel(const std::string &str_level, MsLogLevel *ptr_level) {
-  constexpr char number_start = '0';
   if (str_level.size() == 1) {
     int ch = str_level.c_str()[0];
+    constexpr char number_start = '0';
     ch = ch - number_start;  // subtract ASCII code of '0', which is 48
-    if (ch >= DEBUG && ch <= EXCEPTION) {
+    if (ch >= static_cast<int>(DEBUG) && ch <= static_cast<int>(EXCEPTION)) {
       if (ptr_level != nullptr) {
         *ptr_level = static_cast<MsLogLevel>(ch);
       }
@@ -373,11 +390,11 @@ static MsLogLevel GetGlobalLogLevel() {
 #ifdef USE_GLOG
   return static_cast<MsLogLevel>(FLAGS_v);
 #else
-  constexpr char number_start = '0';
   int log_level = WARNING;  // set default log level to WARNING
   auto str_level = GetEnv("GLOG_v");
   if (str_level.size() == 1) {
     int ch = str_level.c_str()[0];
+    constexpr char number_start = '0';
     ch = ch - number_start;  // subtract ASCII code of '0', which is 48
     if (ch >= DEBUG && ch <= EXCEPTION) {
       log_level = ch;
@@ -390,7 +407,7 @@ static MsLogLevel GetGlobalLogLevel() {
 void InitSubModulesLogLevel() {
   // initialize submodule's log level using global
   auto global_log_level = GetGlobalLogLevel();
-  for (int i = 0; i < NUM_SUBMODUES; ++i) {
+  for (int i = 0; i < static_cast<int>(NUM_SUBMODUES); ++i) {
     g_ms_submodule_log_levels[i] = global_log_level;
   }
 
@@ -401,7 +418,7 @@ void InitSubModulesLogLevel() {
   auto configs = parser.Parse();
   for (const auto &cfg : configs) {
     int mod_idx = -1;
-    for (int i = 0; i < NUM_SUBMODUES; ++i) {
+    for (int i = 0; i < static_cast<int>(NUM_SUBMODUES); ++i) {
       if (cfg.first == GetSubModuleName(static_cast<SubModuleId>(i))) {
         mod_idx = i;
         break;
@@ -416,17 +433,86 @@ void InitSubModulesLogLevel() {
       MS_LOG(WARNING) << "Illegal log level value " << cfg.second << " for " << cfg.first << ", ignore it.";
       continue;
     }
-    g_ms_submodule_log_levels[mod_idx] = submodule_log_level;
+    g_ms_submodule_log_levels[mod_idx] = static_cast<int>(submodule_log_level);
   }
+}
+
+const std::string GetSubModuleName(SubModuleId module_id) {
+  static const std::vector<std::string> sub_module_names = {
+    "UNKNOWN",            // SM_UNKNOWN
+    "CORE",               // SM_CORE
+    "ANALYZER",           // SM_ANALYZER
+    "COMMON",             // SM_COMMON
+    "DEBUG",              // SM_DEBUG
+    "OFFLINE_DEBUG",      // SM_OFFLINE_DEBUG
+    "DEVICE",             // SM_DEVICE
+    "GE_ADPT",            // SM_GE_ADPT
+    "IR",                 // SM_IR
+    "KERNEL",             // SM_KERNEL
+    "MD",                 // SM_MD
+    "ME",                 // SM_ME
+    "EXPRESS",            // SM_EXPRESS
+    "OPTIMIZER",          // SM_OPTIMIZER
+    "PARALLEL",           // SM_PARALLEL
+    "PARSER",             // SM_PARSER
+    "PIPELINE",           // SM_PIPELINE
+    "PRE_ACT",            // SM_PRE_ACT
+    "PYNATIVE",           // SM_PYNATIVE
+    "SESSION",            // SM_SESSION
+    "UTILS",              // SM_UTILS
+    "VM",                 // SM_VM
+    "PROFILER",           // SM_PROFILER
+    "PS",                 // SM_PS
+    "FL",                 // SM_FL
+    "DISTRIBUTED",        // SM_DISTRIBUTED
+    "LITE",               // SM_LITE
+    "ARMOUR",             // SM_ARMOUR
+    "HCCL_ADPT",          // SM_HCCL_ADPT
+    "RUNTIME_FRAMEWORK",  // SM_RUNTIME_FRAMEWORK
+    "GE",                 // SM_GE
+    "API",                // SM_API
+  };
+  return sub_module_names[(module_id % NUM_SUBMODUES)];
+}
+
+std::string GetTimeString() {
+  constexpr auto BUFLEN = 80;
+  char buf[BUFLEN];
+  (void)memset(buf, '\0', BUFLEN);
+#if defined(_WIN32) || defined(_WIN64)
+  time_t time_seconds = time(0);
+  struct tm now_time;
+  localtime_s(&now_time, &time_seconds);
+  constexpr int base_year = 1900;
+  (void)snprintf(buf, BUFLEN, "%d-%d-%d %d:%d:%d", now_time.tm_year + base_year, now_time.tm_mon + 1, now_time.tm_mday,
+                 now_time.tm_hour, now_time.tm_min, now_time.tm_sec);
+#else
+  struct timeval cur_time;
+  (void)gettimeofday(&cur_time, nullptr);
+
+  struct tm now;
+  constexpr size_t time_str_len = 19;
+  constexpr int64_t time_convert_unit = 1000;
+  (void)localtime_r(&cur_time.tv_sec, &now);
+  (void)strftime(buf, BUFLEN, "%Y-%m-%d-%H:%M:%S", &now);  // format date and time
+#ifdef __APPLE__
+  constexpr auto fmt_str = ".%03lld.%03lld";
+#else
+  constexpr auto fmt_str = ".%03ld.%03ld";
+#endif
+  (void)snprintf(buf + time_str_len, BUFLEN - time_str_len, fmt_str, cur_time.tv_usec / time_convert_unit,
+                 cur_time.tv_usec % time_convert_unit);
+#endif
+  return std::string(buf);
 }
 }  // namespace mindspore
 
 extern "C" {
 #if defined(_WIN32) || defined(_WIN64) || defined(__APPLE__)
 #ifdef _MSC_VER
-void common_log_init(void) {
+MS_CORE_API void common_log_init(void) {
 #else
-__attribute__((constructor)) void common_log_init(void) {
+__attribute__((constructor)) MS_CORE_API void common_log_init(void) {
 #endif
 #else
 MS_CORE_API void common_log_init(void) {
@@ -438,7 +524,7 @@ MS_CORE_API void common_log_init(void) {
   FLAGS_logbufsecs = 0;
   // Set default log level to WARNING
   if (mindspore::GetEnv("GLOG_v").empty()) {
-    FLAGS_v = mindspore::WARNING;
+    FLAGS_v = static_cast<int>(mindspore::WARNING);
   }
 
   // Set default log file mode to 0640

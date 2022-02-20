@@ -26,7 +26,6 @@
 #include "ops/space_to_batch_nd.h"
 #include "ops/space_to_depth.h"
 #include "tools/converter/quant_param_holder.h"
-#include "tools/converter/quantizer/quant_cast.h"
 #include "nnacl/op_base.h"
 #include "src/common/log_util.h"
 
@@ -123,7 +122,10 @@ STATUS TfliteInputsAdjust::ReplaceInt64ParameterNode(const FuncGraphPtr &func_gr
       return lite::RET_NULL_PTR;
     }
     auto param_node_new = opt::BuildParameterNode(func_graph, param_node, tensor_info);
-    manager->Replace(param_node, param_node_new);
+    if (!manager->Replace(param_node, param_node_new)) {
+      MS_LOG(ERROR) << "Replace param node failed.";
+      return RET_ERROR;
+    }
   } else {
     // set graph input
     param_node->abstract()->set_type(TypeIdToType(kNumberTypeInt32));

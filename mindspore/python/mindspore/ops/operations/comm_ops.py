@@ -165,6 +165,7 @@ class AllReduce(PrimitiveWithInfer):
         self.add_prim_attr('group', _get_group(group))
         self.add_prim_attr('fusion', 0)
         self.add_prim_attr('index', 0)
+        self.add_prim_attr('no_eliminate', True)
 
     def infer_shape(self, x_shape):
         return x_shape
@@ -526,7 +527,7 @@ class Broadcast(PrimitiveWithInfer):
         group (str): The communication group to work on. Default: "GlobalComm.WORLD_COMM_GROUP".
 
     Inputs:
-        - **input_x** (Tensor) - The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
+        - **input_x** (tuple[Tensor]) - The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
 
     Outputs:
         Tensor, has the same shape of the input, i.e., :math:`(x_1, x_2, ..., x_R)`.
@@ -540,7 +541,9 @@ class Broadcast(PrimitiveWithInfer):
 
     Examples:
         >>> # This example should be run with multiple processes.
-        >>> # Please refer to the tutorial > Distributed Training on mindspore.cn.
+        >>> # Please refer to the Programming Guide > Distributed Training -> Distributed Parallel Usage Example
+        >>> # on mindspore.cn and focus on the contents of these three parts: Configuring Distributed Environment
+        >>> # Variables, Calling the Collective Communication Library, Running The Script.
         >>> from mindspore import Tensor
         >>> from mindspore import context
         >>> from mindspore.communication import init

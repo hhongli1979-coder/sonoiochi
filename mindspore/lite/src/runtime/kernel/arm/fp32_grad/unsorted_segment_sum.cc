@@ -46,13 +46,13 @@ int UnsortedSegmentSumCPUKernel::Prepare() {
   for (size_t i = 0; i < input_shape.size(); ++i) {
     unit_num_ *= input_shape[i];
     if (i >= segment_ids_shape.size()) {
-      input_dim1_ *= input_shape[i];
+      input_dim1_ *= static_cast<size_t>(input_shape[i]);
     }
   }
   output_dim0_ = output_shape[0];
   output_dim1_ = 1;
   for (size_t j = 1; j < output_shape.size(); j++) {
-    output_dim1_ *= output_shape[j];
+    output_dim1_ *= static_cast<size_t>(output_shape[j]);
   }
   return RET_OK;
 }
@@ -62,7 +62,7 @@ int UnsortedSegmentSumCPUKernel::ReSize() { return RET_OK; }
 int UnsortedSegmentSumRun(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   CHECK_NULL_RETURN(cdata);
   auto kernel = reinterpret_cast<UnsortedSegmentSumCPUKernel *>(cdata);
-  auto error_code = kernel->Execute(task_id);
+  auto error_code = kernel->DoExecute(task_id);
   if (error_code != RET_OK) {
     MS_LOG(ERROR) << "UnsortedSegmentSum Run error task_id[" << task_id << "] error_code[" << error_code << "]";
     return RET_ERROR;
@@ -79,7 +79,7 @@ int UnsortedSegmentSumCPUKernel::Run() {
   return RET_OK;
 }
 
-int UnsortedSegmentSumCPUKernel::Execute(int task_id) {
+int UnsortedSegmentSumCPUKernel::DoExecute(int task_id) {
   auto input_tensor = in_tensors_.at(0);
   auto indices_tensor = in_tensors_.at(1);
   auto output_tensor = out_tensors_.at(0);

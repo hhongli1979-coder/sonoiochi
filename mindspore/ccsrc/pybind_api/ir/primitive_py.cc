@@ -403,6 +403,8 @@ py::object PrimitivePy::RunInferValue(const py::tuple &args) {
   return infer_value(*args);
 }
 
+void PrimitivePy::ClearHookRes() { hook_grad_.clear(); }
+
 PrimitivePyAdapter::PrimitivePyAdapter(const py::str &name) : name_(name) {}
 
 void PrimitivePyAdapter::AddPyAttr(const py::str &name, const py::object &obj) {
@@ -437,11 +439,6 @@ void PrimitivePyAdapter::AddPyAttr(const py::str &name, const py::object &obj) {
       MS_LOG(EXCEPTION) << "Call 'add_attr' to add attribute to primitive '" << this->name_
                         << "' failed, value of attribute 'primitive_target' must be CPU|GPU|Ascend but got "
                         << py::str(obj);
-    }
-    if (target != kCPUDevice && target != kGPUDevice) {
-      auto context_ptr = MsContext::GetInstance();
-      MS_EXCEPTION_IF_NULL(context_ptr);
-      context_ptr->set_param<bool>(MS_CTX_ALREADY_SET_ENABLE_MINDRT, true);
     }
   }
 

@@ -126,6 +126,7 @@ PrimitiveEvalImplMap &GetPrimitiveToEvalImplMap() {
     {prim::kPrimInDict, R{InferImplInDict, nullptr, true}},
     {prim::kPrimNotInDict, R{InferImplNotInDict, nullptr, true}},
     {prim::kPrimIsConsant, R{InferImplIsConstant, nullptr, true}},
+    {prim::kPrimIsCSRFunc, R{InferImplIsCSRFunc, nullptr, true}},
     // Maths
     {prim::kPrimMatMul, R{InferImplMatMul, nullptr, true}},
     {prim::kPrimBatchMatMul, R{InferImplBatchMatMul, nullptr, true}},
@@ -204,6 +205,7 @@ PrimitiveEvalImplMap &GetPrimitiveToEvalImplMap() {
     {prim::kPrimEnvironGet, R{InferImplEnvironGet, nullptr, true}},
     {prim::kPrimEnvironSet, R{InferImplEnvironSet, nullptr, true}},
     {prim::kPrimEnvironAdd, R{InferImplEnvironAdd, nullptr, true}},
+    {prim::kPrimEnvironDestroyAll, R{InferImplEnvironDestroyAll, nullptr, true}},
     {prim::kPrimMakeRefKey, R{InferImplMakeRefKey, nullptr, true}},
     {prim::kPrimMakeRef, R{InferImplMakeRef, nullptr, true}},
     {prim::kPrimGetRefKey, R{InferImplGetRefKey, nullptr, true}},
@@ -215,11 +217,11 @@ PrimitiveEvalImplMap &GetPrimitiveToEvalImplMap() {
     {prim::kPrimDebug, R{InferImplDebug, nullptr, true}},
     // Dynamic shape testing
     {prim::kPrimGpuConvertToDynamicShape, R{InferImplGpuConvertToDynamicShape, nullptr, true}},
-    // SparseTensor
-    {prim::kPrimMakeSparseTensor, R{InferImplMakeSparseTensor, nullptr, true}},
-    {prim::kPrimSparseTensorGetValues, R{InferImplSparseTensorGetValues, nullptr, true}},
-    {prim::kPrimSparseTensorGetIndices, R{InferImplSparseTensorGetIndices, nullptr, true}},
-    {prim::kPrimSparseTensorGetDenseShape, R{InferImplSparseTensorGetDenseShape, nullptr, true}},
+    // COOTensor
+    {prim::kPrimMakeCOOTensor, R{InferImplMakeCOOTensor, nullptr, true}},
+    {prim::kPrimCOOTensorGetValues, R{InferImplCOOTensorGetValues, nullptr, true}},
+    {prim::kPrimCOOTensorGetIndices, R{InferImplCOOTensorGetIndices, nullptr, true}},
+    {prim::kPrimCOOTensorGetDenseShape, R{InferImplCOOTensorGetDenseShape, nullptr, true}},
     // RowTensor
     {prim::kPrimMakeRowTensor, R{InferImplMakeRowTensor, nullptr, true}},
     {prim::kPrimRowTensorGetValues, R{InferImplRowTensorGetValues, nullptr, true}},
@@ -257,7 +259,7 @@ PrimitiveEvalImplMap &GetPrimitiveToBackendEvalImplMap() {
     {prim::kPrimNeg, R{ops::NegInfer, nullptr, false}},
     {prim::kPrimTile, R{ops::TileInfer, nullptr, true}},
     {prim::kPrimEqual, R{ops::EqualInfer, nullptr, true}},
-    {prim::kPrimGreaterEqual, R{ops::GreaterInfer, nullptr, true}},
+    {prim::kPrimGreater, R{ops::GreaterInfer, nullptr, true}},
     {prim::kPrimGreaterEqual, R{ops::GreaterEqualInfer, nullptr, true}},
     {prim::kPrimNotEqual, R{ops::NotEqualInfer, nullptr, true}},
     {prim::kPrimLog, R{ops::LogInfer, nullptr, true}},

@@ -16,7 +16,7 @@
 
 #include "src/runtime/kernel/arm/fp32/convolution_depthwise_fp32.h"
 #include "include/errorcode.h"
-#ifdef USING_SERVING
+#ifdef SERVER_INFERENCE
 #include "src/pack_weight_manager.h"
 #endif
 using mindspore::lite::RET_ERROR;
@@ -62,7 +62,7 @@ int ConvolutionDepthwiseCPUKernel::ReSize() {
   return RET_OK;
 }
 
-int ConvolutionDepthwiseCPUKernel::Execute(int task_id) {
+int ConvolutionDepthwiseCPUKernel::DoExecute(int task_id) {
   auto ret = ConvDw(output_ptr_, input_ptr_, reinterpret_cast<float *>(packed_weight_),
                     reinterpret_cast<float *>(bias_data_), conv_param_, task_id);
   return ret;
@@ -70,7 +70,7 @@ int ConvolutionDepthwiseCPUKernel::Execute(int task_id) {
 
 int ConvDwRun(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   auto conv_dw = reinterpret_cast<ConvolutionDepthwiseCPUKernel *>(cdata);
-  auto ret = conv_dw->Execute(task_id);
+  auto ret = conv_dw->DoExecute(task_id);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "ConvolutionDepthwiseRun error task_id[" << task_id << "] error_code[" << ret << "]";
     return RET_ERROR;
@@ -118,7 +118,7 @@ int ConvolutionDepthwiseCPUKernel::MallocWeightBiasData() {
   }
   if (!op_parameter_->is_train_session_) {
     CHECK_LESS_RETURN(MAX_MALLOC_SIZE, pack_weight_size * sizeof(float));
-#ifdef USING_SERVING
+#ifdef SERVER_INFERENCE
     auto packed = lite::PackWeightManager::GetInstance()->GetPackedTensor(
       in_tensors_[1], static_cast<size_t>(pack_weight_size) * sizeof(float));
     packed_weight_ = packed.second;

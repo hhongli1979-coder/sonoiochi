@@ -15,12 +15,6 @@ endif()
 # build mindspore_shared_lib
 include_directories(${CMAKE_SOURCE_DIR}/mindspore/ccsrc)
 include_directories(${CMAKE_SOURCE_DIR}/mindspore/ccsrc/minddata/dataset)
-if(NOT BUILD_LITE)
-    set(LOAD_MINDIR_SRC
-            ${CMAKE_SOURCE_DIR}/mindspore/core/load_mindir/load_model.cc
-            ${CMAKE_SOURCE_DIR}/mindspore/core/load_mindir/anf_model_parser.cc
-            )
-endif()
 
 file(GLOB_RECURSE API_OPS_SRC ${CMAKE_CURRENT_SOURCE_DIR} "ops/*.cc")
 
@@ -36,11 +30,6 @@ if(ENABLE_D OR ENABLE_ACL)
             "model/model_converter_utils/*.cc"
             "graph/acl/*.cc"
             )
-
-    if(NOT ENABLE_D)
-        list(APPEND API_ACL_SRC $<TARGET_OBJECTS:_mindspore_transform_graph_ir_obj>)
-        list(APPEND API_ACL_SRC $<TARGET_OBJECTS:_mindspore_vm_obj>)
-    endif()
 endif()
 
 if(ENABLE_D)
@@ -65,7 +54,12 @@ set(MSLIB_SRC ${CMAKE_CURRENT_SOURCE_DIR}/types.cc
               ${API_MS_INFER_SRC}
               ${API_ACL_SRC}
               ${API_OPS_SRC}
-              ${LOAD_MINDIR_SRC})
+              )
+
+if(NOT ENABLE_TESTCASES AND NOT BUILD_LITE)
+    # users of shared_lib cannot find symbols in indirect dependency
+    set(MSLIB_SRC ${MSLIB_SRC} ${CMAKE_SOURCE_DIR}/mindspore/core/utils/status.cc)
+endif()
 
 if(BUILD_LITE)
     list(APPEND MSLIB_SRC "${CMAKE_CURRENT_SOURCE_DIR}/../../../mindspore/ccsrc/utils/config_manager.cc")
@@ -79,25 +73,31 @@ if(BUILD_LITE)
             "${CMAKE_CURRENT_SOURCE_DIR}/types.cc"
             "${CMAKE_CURRENT_SOURCE_DIR}/model/model.cc"
             "${CMAKE_CURRENT_SOURCE_DIR}/model/model_impl.cc"
-            ${ACL_REMOVE_SRC}
-            $<TARGET_OBJECTS:_mindspore_vm_obj>)
+            ${ACL_REMOVE_SRC})
 endif()
 
-add_library(mindspore_shared_lib SHARED ${MSLIB_SRC})
+add_library(mindspore_shared_lib_obj OBJECT ${MSLIB_SRC})
+add_library(mindspore_shared_lib SHARED $<TARGET_OBJECTS:mindspore_shared_lib_obj>)
+if(BUILD_LITE)
+    target_link_libraries(mindspore_shared_lib PRIVATE $<TARGET_OBJECTS:_mindspore_transform_graph_ir_obj>)
+    add_dependencies(mindspore_shared_lib _mindspore_transform_graph_ir_obj)
+elseif(ENABLE_ACL AND NOT ENABLE_D)
+    target_link_libraries(mindspore_shared_lib PRIVATE $<TARGET_OBJECTS:_mindspore_transform_graph_ir_obj>
+            $<TARGET_OBJECTS:_mindspore_backend_graph_compiler_obj>)
+endif()
 if(NOT BUILD_LITE)
     set_target_properties(mindspore_shared_lib PROPERTIES OUTPUT_NAME mindspore)
 endif()
 
 if(ENABLE_D OR ENABLE_GPU)
     target_link_libraries(mindspore_shared_lib PRIVATE -Wl,--as-needed ${PYTHON_LIBRARIES} ${SECUREC_LIBRARY}
-        -Wl,--whole-archive mindspore -Wl,--no-whole-archive mindspore_core proto_input mindspore_gvar
-        mindspore::protobuf)
+        -Wl,--whole-archive mindspore -Wl,--no-whole-archive mindspore_core proto_input mindspore::protobuf)
 else()
     if(BUILD_LITE)
         target_link_libraries(mindspore_shared_lib PRIVATE ${SECUREC_LIBRARY})
     else()
         target_link_libraries(mindspore_shared_lib PRIVATE ${PY3_LIBG} ${SECUREC_LIBRARY}
-                mindspore mindspore_core proto_input mindspore_gvar mindspore::protobuf)
+                mindspore mindspore_core proto_input mindspore::protobuf)
     endif()
 endif()
 
@@ -130,6 +130,7 @@ if(ENABLE_D OR ENABLE_ACL)
     target_link_libraries(mindspore_shared_lib PRIVATE -Wl,--no-as-needed graph ${ge_compiler}
             ${acl_retr} ${acl_cblas} ${acl_dvpp} ${acl_runtime} ${libplatform} ${libcompress} ${libopskernel}
             ${libaicore_utils} ${libaicpu_engine_common} ${acl})
+    add_dependencies(mindspore_shared_lib_obj graph)
     add_dependencies(mindspore_shared_lib graph)
 endif()
 

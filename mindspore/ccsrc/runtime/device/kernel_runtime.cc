@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -19,9 +19,9 @@
 #include <utility>
 #include <vector>
 #include <set>
-#include "backend/optimizer/common/helper.h"
-#include "backend/session/anf_runtime_algorithm.h"
-#include "backend/session/kernel_graph.h"
+#include "backend/common/optimizer/helper.h"
+#include "backend/common/session/anf_runtime_algorithm.h"
+#include "backend/common/session/kernel_graph.h"
 #include "utils/ms_device_shape_transfer.h"
 #include "debug/data_dump/dump_json_parser.h"
 #include "frontend/operator/ops.h"
@@ -123,11 +123,7 @@ void KernelRuntime::GetCommunicationInputInfo(const AnfNodePtr &node, size_t *to
     if (AnfAlgo::OutputAddrExist(input_node, input_node_with_index.second)) {
       address = AnfAlgo::GetMutableOutputAddr(input_node, input_node_with_index.second);
     } else {
-      if (input_node->isa<CNode>()) {
-        address = PreAssignCNodeMemory(input_node, input_node_with_index.second);
-      } else {
-        MS_LOG(EXCEPTION) << "Communication node inputs only support CNode";
-      }
+      address = PreAssignCNodeMemory(input_node, input_node_with_index.second);
     }
     MS_EXCEPTION_IF_NULL(address);
     auto align_size = MemoryManager::GetCommonAlignSize(address->size());
@@ -355,11 +351,13 @@ void KernelRuntime::RunOpClearMemory(const session::KernelGraph &graph) const {
 
 #ifdef ENABLE_DEBUGGER
 bool KernelRuntime::DumpDataEnabled() {
+  // Returns true if e2e dump is enabled.
   auto &dump_json_parser = DumpJsonParser::GetInstance();
   return dump_json_parser.e2e_dump_enabled();
 }
 
 bool KernelRuntime::DumpDataEnabledIteration() {
+  // Returns true if e2e dump is enabled and current iteration must be dumped.
   auto &dump_json_parser = DumpJsonParser::GetInstance();
   if (!dump_json_parser.e2e_dump_enabled()) {
     return false;
@@ -788,28 +786,15 @@ bool KernelRuntime::KernelMemNotReuse(const AnfNodePtr &node) {
 
 DeviceAddressPtr KernelRuntime::PreAssignCNodeMemory(const AnfNodePtr &anf_node, size_t index) const {
   MS_EXCEPTION_IF_NULL(anf_node);
-  if (!anf_node->isa<CNode>()) {
-    MS_LOG(EXCEPTION) << "anf_node should be a cnode";
-  }
-  auto cnode = anf_node->cast<CNodePtr>();
-  MS_EXCEPTION_IF_NULL(cnode);
-  if (opt::IsNopNode(cnode)) {
-    const size_t kNopNodeInputSize = 2;
-    if (cnode->size() != kNopNodeInputSize) {
-      MS_LOG(EXCEPTION) << cnode->fullname_with_scope() << " has invalid input size: " << cnode->size();
-    }
+  if (opt::IsNopNode(anf_node)) {
     auto input_node_with_index = AnfAlgo::GetPrevNodeOutput(anf_node, index);
     return PreAssignCNodeMemory(input_node_with_index.first, input_node_with_index.second);
   }
-  auto kernel_mod = AnfAlgo::GetKernelMod(anf_node);
-  MS_EXCEPTION_IF_NULL(kernel_mod);
-  auto output_sizes = kernel_mod->GetOutputSizeList();
-  if (output_sizes.size() <= index) {
-    MS_LOG(EXCEPTION) << "Previous node output size " << output_sizes.size() << " <= node index " << index;
-  }
+
+  auto output_size = AnfAlgo::GetOutputTensorMemSize(anf_node, index);
   std::string output_format = AnfAlgo::GetOutputFormat(anf_node, index);
   auto output_type = AnfAlgo::GetOutputDeviceDataType(anf_node, index);
-  auto address = CreateDeviceAddress(nullptr, output_sizes[index], output_format, output_type, {anf_node, index});
+  auto address = CreateDeviceAddress(nullptr, output_size, output_format, output_type, {anf_node, index});
   AnfAlgo::SetOutputAddr(address, index, anf_node.get());
   return address;
 }
@@ -831,11 +816,9 @@ void KernelRuntime::AssignCommunicationNodeInputMem(MemType type, const AnfNodeP
       return;
     }
     DeviceAddressPtr address = nullptr;
-    if (input_node->isa<CNode>()) {
-      address = PreAssignCNodeMemory(input_node, input_node_with_index.second);
-    } else {
-      MS_LOG(EXCEPTION) << "Communication node inputs only support CNode";
-    }
+
+    address = PreAssignCNodeMemory(input_node, input_node_with_index.second);
+
     MS_EXCEPTION_IF_NULL(address);
     auto mem_size = MemoryManager::GetCommonAlignSize(address->size());
     total_size += mem_size;
@@ -1161,7 +1144,7 @@ void KernelRuntime::GenLaunchArgs(const mindspore::kernel::KernelMod &kernel_mod
 bool KernelRuntime::UseMemScheduler() {
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
-  if (context_ptr->get_param<bool>(MS_CTX_ENABLE_TASK_SINK)) {
+  if (!context_ptr->get_param<bool>(MS_CTX_ENABLE_MEM_SCHEDULER)) {
     return false;
   }
   // Not use MemScheduler when running single op
@@ -1439,7 +1422,7 @@ void KernelRuntime::InitGraphInputTensors(const std::shared_ptr<MemScheduler> &m
   if (input_tensors.size() != input_nodes.size()) {
     MS_LOG_EXCEPTION << "Invalid input tensor size:" << input_tensors.size() << " vs node size:" << input_nodes.size();
   }
-  mem_scheduler->ClearMemInitFunc();
+  mem_scheduler->ClearMemNeedInit();
   for (size_t i = 0; i < input_tensors.size(); ++i) {
     auto input_node = input_nodes[i];
     if (!input_node->isa<Parameter>() || !AnfAlgo::OutputAddrExist(input_node, 0)) {
@@ -1466,12 +1449,7 @@ void KernelRuntime::InitGraphInputTensors(const std::shared_ptr<MemScheduler> &m
         device_address->SyncHostToDevice(shape, LongToSize(tensor->data().nbytes()), tensor->data_type(),
                                          tensor->data_c(), tensor->device_info().host_format_);
       } else {
-        mem_scheduler->AddMemInitFunc(device_address.get(), [device_address, tensor, shape](void *device_ptr) -> void {
-          device_address->set_ptr(device_ptr);
-          device_address->SyncHostToDevice(shape, LongToSize(tensor->data().nbytes()), tensor->data_type(),
-                                           tensor->data_c(), tensor->device_info().host_format_);
-          device_address->set_ptr(nullptr);
-        });
+        mem_scheduler->AddMemNeedInit(device_address.get());
       }
     }
     MemPriority priority = kMemPriorityLow;
@@ -1682,17 +1660,9 @@ void KernelRuntime::UseMemSchedulerIfNeeded(const session::KernelGraph &graph) {
 
 bool KernelRuntime::LaunchKernels(const session::KernelGraph &graph) {
   UseMemSchedulerIfNeeded(graph);
-  while (!LaunchKernelMod(graph)) {
-    if (!UseMemScheduler()) {
-      MS_LOG(ERROR) << "LaunchKernelMod failed!";
-      return false;
-    }
-    auto mem_scheduler = mem_scheduler_manager_.GetMemScheduler(graph.graph_id());
-    MS_EXCEPTION_IF_NULL(mem_scheduler);
-    if (!mem_scheduler->Optimize()) {
-      MS_LOG(ERROR) << "LaunchKernelMod failed!";
-      return false;
-    }
+  if (!LaunchKernelMod(graph)) {
+    MS_LOG(ERROR) << "LaunchKernelMod failed!";
+    return false;
   }
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);

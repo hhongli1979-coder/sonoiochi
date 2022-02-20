@@ -48,8 +48,6 @@ int CreateOperator(const std::unique_ptr<schema::PrimitiveT> &primitive, schema:
 using STATUS = int;
 STATUS BroadCastQuantParam(schema::MetaGraphT *graphT, const std::unique_ptr<schema::CNodeT> &node);
 
-STATUS NodeInferShpae(const schema::CNodeT &node, const std::vector<Tensor *> &inputs, std::vector<Tensor *> *outputs);
-
 inline schema::PrimitiveType GetCNodeTType(const schema::CNodeT &cNodeT) {
   if (cNodeT.primitive != nullptr) {
     return cNodeT.primitive->value.type;
@@ -432,6 +430,8 @@ ValueNodePtr GetCallAnfPrim();
 inline bool IsGraphInput(const AnfNodePtr &cnode) {
   return cnode->isa<Parameter>() && !cnode->cast<ParameterPtr>()->has_default();
 }
+
+int UpdateDataType(const AnfNodePtr &cnode, TypeId new_data_type);
 }  // namespace lite
 }  // namespace mindspore
 #endif  // MINDSPORE_LITE_TOOLS_COMMON_NODE_UTIL_H

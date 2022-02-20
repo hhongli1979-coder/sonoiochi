@@ -22,15 +22,6 @@ mindspore.nn.piecewise_constant_lr
 
     **异常：**
 
-    - **TypeError:** `milestone` 或 `learning_rates` 既不是tuple也不是list。
-    - **ValueError:** `milestone` 和 `learning_rates` 的长度不相等。
-    - **ValueError:** `milestone` 中的不是单调递增的。
-
-    **样例：**
-    >>> import mindspore.nn as nn
-    >>>
-    >>> milestone = [2, 5, 10]
-    >>> learning_rates = [0.1, 0.05, 0.01]
-    >>> output = nn.piecewise_constant_lr(milestone, learning_rates)
-    >>> print(output)
-    [0.1, 0.1, 0.05, 0.05, 0.05, 0.01, 0.01, 0.01, 0.01, 0.01]
+    - **TypeError** - `milestone` 或 `learning_rates` 既不是tuple也不是list。
+    - **ValueError** - `milestone` 和 `learning_rates` 的长度不相等。
+    - **ValueError** - `milestone` 中的不是单调递增的。

@@ -19,7 +19,7 @@
 #if ((defined ENABLE_CPU) && (!defined _WIN32))
 #include "ps/ps_cache/ps_cache_manager.h"
 #endif
-#include "backend/session/pynative_task_manager.h"
+#include "backend/common/session/pynative_task_manager.h"
 
 namespace mindspore {
 namespace device {
@@ -139,6 +139,21 @@ void KernelRuntimeManager::ReleaseKernelRuntime(const std::string &device_name, 
 #endif
   runtime->ReleaseDeviceRes();
   runtime_map_.erase(runtime_iter);
+}
+
+void KernelRuntimeManager::WaitTaskFinishOnDevice() const {
+  for (const auto &iter : runtime_map_) {
+    auto kernel_runtime = iter.second;
+    try {
+      if (kernel_runtime != nullptr && !kernel_runtime->SyncStream()) {
+        MS_LOG(ERROR) << "SyncStream failed";
+        return;
+      }
+    } catch (const std::exception &ex) {
+      MS_LOG(ERROR) << "SyncStream failed, exception:" << ex.what();
+      return;
+    }
+  }
 }
 }  // namespace device
 }  // namespace mindspore

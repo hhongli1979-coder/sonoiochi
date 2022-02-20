@@ -29,7 +29,8 @@ from mindspore import log as logger
 from mindspore._extends.remote import kernel_build_server
 from .tensor import Tensor as MsTensor
 from .tensor import CSRTensor as MsCSRTensor
-from .._c_expression import GraphExecutor_, Tensor, MetaTensor, CSRTensor, PynativeExecutor_, _ms_memory_recycle
+from .tensor import COOTensor as MsCOOTensor
+from .._c_expression import GraphExecutor_, Tensor, MetaTensor, CSRTensor, COOTensor, PynativeExecutor_
 from .._c_expression import verify_inputs_signature, init_exec_dataset, _set_dataset_mode_config, init_pipeline
 from ..parallel._ps_context import _is_role_pserver, _is_role_sched
 from ..parallel._utils import _get_device_num, _get_global_rank, _need_to_full, _check_full_batch, _to_full_tensor, \
@@ -62,9 +63,11 @@ def _wrap_func(fn):
 
         def _convert_data(data):
             if isinstance(data, Tensor) and not isinstance(data, MsTensor):
-                return MsTensor(data)
+                return MsTensor(data, internal=True)
             if isinstance(data, CSRTensor) and not isinstance(data, MsCSRTensor):
                 return MsCSRTensor(csr_tensor=data)
+            if isinstance(data, COOTensor) and not isinstance(data, MsCOOTensor):
+                return MsCOOTensor(coo_tensor=data)
             if isinstance(data, tuple):
                 return tuple(_convert_data(x) for x in data)
             if isinstance(data, list):
@@ -212,6 +215,14 @@ class _MindsporeFunctionExecutor:
         init_phase = "init_subgraph" + graph_name[graph_name.find("."):]
         _exec_init_graph(self.obj, init_phase)
 
+    def _set_compile_cache_dep_files(self):
+        # If enable compile cache, get the dependency files list
+        enable_compile_cache = context.get_context("enable_compile_cache")
+        if enable_compile_cache is None:
+            enable_compile_cache = os.getenv('MS_COMPILER_CACHE_ENABLE')
+        if enable_compile_cache is True or enable_compile_cache == "1":
+            self._graph_executor.set_compile_cache_dep_files(_get_compile_cache_dep_files())
+
     def compile(self, args_list, method_name):
         """Returns pipeline for the given args."""
         # Verify the signature for both function and method
@@ -251,6 +262,9 @@ class _MindsporeFunctionExecutor:
         phase = generate_name + '.' + str(key)
         if phase in ms_compile_cache:
             return phase
+
+        # If enable compile cache, get the dependency files list and set to graph executor.
+        self._set_compile_cache_dep_files()
 
         if self.obj is None:
             is_compile = self._graph_executor.compile(self.fn, args_list, phase, True)

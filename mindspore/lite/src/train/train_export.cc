@@ -28,6 +28,7 @@
 #include "src/common/quant_utils.h"
 #include "tools/common/meta_graph_serializer.h"
 #include "src/train/graph_fusion.h"
+#include "src/train/graph_dropout.h"
 #include "src/weight_decoder.h"
 
 namespace mindspore {
@@ -166,7 +167,11 @@ std::unique_ptr<schema::TensorT> TrainExport::CreateTensor(const mindspore::lite
   tensorT->enableHuffmanCode = false;
   if ((tensorT->nodeType == NodeType_ValueNode) && (scTensor->data() != nullptr) && (scTensor->data()->size() > 0)) {
     if (NeedQuantization(tensor)) {
-      QuantTensorData(tensorT.get(), tensor, preferred_dim);
+      auto ret = QuantTensorData(tensorT.get(), tensor, preferred_dim);
+      if (ret != RET_OK) {
+        MS_LOG(ERROR) << "QuantTensorData failed.";
+        return nullptr;
+      }
     } else {
       tensorT->data = CreateData(tensor);
     }
@@ -348,13 +353,20 @@ void TrainExport::PrepareRemap(int offset) {
 int TrainExport::ExportTensor(const Model *model, const std::vector<mindspore::lite::Tensor *> &tensors, int offset,
                               const std::vector<std::pair<size_t, tensor_info>> &map_index,
                               const std::vector<std::string> &output_names, const std::set<size_t> &out_set) {
+  std::vector<mindspore::lite::Tensor *> in_tensors;
   for (auto index : map_index) {
     auto id = index.first;
-    size_t pid = id - offset;
+    size_t pid = id - static_cast<size_t>(offset);
+    mindspore::lite::Tensor *tensor = tensors.at(pid);
+    in_tensors.push_back(tensor);
+  }
+  for (auto index : map_index) {
+    auto id = index.first;
+    size_t pid = id - static_cast<size_t>(offset);
     mindspore::lite::Tensor *tensor = tensors.at(pid);
     schema::Tensor *scTensor = model->all_tensors_.at(pid);
-    auto preferred_dim =
-      WeightDecoder::GetPreferredDim(index.second.op_parameter, index.second.input_index, tensor->shape());
+    auto preferred_dim = WeightDecoder::GetPreferredDim(in_tensors, index.second.op_parameter, index.second.input_index,
+                                                        tensor->shape(), model->version_);
     auto tensorT = CreateTensor(tensor, scTensor, preferred_dim);
     if (tensorT == nullptr) {
       MS_LOG(ERROR) << "error in tensor creation";
@@ -389,22 +401,22 @@ int TrainExport::ExportNet(const std::vector<mindspore::kernel::LiteKernel *> &k
                            QuantizationType quant_type) {
   std::vector<std::pair<size_t, tensor_info>> map_index;
   std::set<size_t> out_set;
-  int offset = meta_graph_->allTensors.size();
-  int tensor_idx = offset;
-  quant_type_ = quant_type;
   if (meta_graph_ == nullptr) {
     int status = ExportInit(model->name_, model->version_);
     if (status != RET_OK) {
       return status;
     }
   }
+  int offset = meta_graph_->allTensors.size();
+  int tensor_idx = offset;
+  quant_type_ = quant_type;
   PrepareRemap(offset);
 
   for (const auto kernel : kernels) {
     std::vector<uint32_t> in_idx, out_idx;
     size_t input_index = 0;
     for (const auto tensor : kernel->in_tensors()) {
-      size_t id = TSFindTensor(tensors, tensor) + offset;
+      size_t id = TSFindTensor(tensors, tensor) + static_cast<size_t>(offset);
       if (id == tensors.size()) {
         MS_LOG(ERROR) << "cannot find tensor " + tensor->ToString() + " in model";
         return RET_ERROR;
@@ -543,7 +555,7 @@ int TrainExport::ExportInit(const std::string model_name, std::string version) {
 
 int TrainExport::SaveToFile() { return MetaGraphSerializer::Save(*meta_graph_, file_name_); }
 
-int TrainExport::IsInputTensor(const schema::TensorT &t) {
+bool TrainExport::IsInputTensor(const schema::TensorT &t) {
   int total_dims = std::accumulate(t.dims.begin(), t.dims.end(), 1, std::multiplies<int>());
   return ((t.data.size() == 0) && (total_dims != 0));
 }
@@ -551,6 +563,15 @@ int TrainExport::IsInputTensor(const schema::TensorT &t) {
 int TrainExport::TrainModelFusion() {
   GraphFusion graph_fusion;
   auto status = graph_fusion.Run(meta_graph_);
+  if (status != RET_OK) {
+    return RET_ERROR;
+  }
+  return RET_OK;
+}
+
+int TrainExport::TrainModelDrop() {
+  GraphDropout graph_dropout;
+  auto status = graph_dropout.Run(meta_graph_);
   if (status != RET_OK) {
     return RET_ERROR;
   }

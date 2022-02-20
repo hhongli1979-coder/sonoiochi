@@ -63,8 +63,8 @@ class DynamicLossScaleUpdateCell(Cell):
     when there is an overflow. And it will be increased by `loss_scale` * `scale_factor` if there is no
     overflow for a continuous `scale_window` steps.
 
-    `get_update_cell` method of :class:`mindspore.nn.DynamicLossScaleManager` will return this class, it will be called
-    by :class:`mindspore.TrainOneStepWithLossScaleCell` during training to update loss scale.
+    `get_update_cell` method of :class:`mindspore.DynamicLossScaleManager` will return this class, it will be called
+    by :class:`mindspore.nn.TrainOneStepWithLossScaleCell` during training to update loss scale.
 
     Args:
         loss_scale_value (float): Initializes loss scale.
@@ -162,8 +162,8 @@ class FixedLossScaleUpdateCell(Cell):
     """
     Update cell with fixed loss scaling value.
 
-    `get_update_cell` method of :class:`mindspore.nn.FixedLossScaleManager` will return this class, it will be called
-    by :class:`mindspore.TrainOneStepWithLossScaleCell` during trainning.
+    `get_update_cell` method of :class:`mindspore.FixedLossScaleManager` will return this class, it will be called
+    by :class:`mindspore.nn.TrainOneStepWithLossScaleCell` during trainning.
 
     Args:
         loss_scale_value (float): Initializes loss scale.
@@ -509,12 +509,10 @@ class _TrainPipelineWithLossScaleCell(TrainOneStepCell):
             if scale_sense.shape == (1,) or scale_sense.shape == ():
                 self.scale_sense = Parameter(scale_sense, name='scale_sense')
             else:
-                raise ValueError("For '_TrainPipelineWithLossScaleCell', "
-                                 "the shape of 'scale_sense' must be (1,) or (), but got {}"
+                raise ValueError("The shape of 'scale_sense' must be (1,) or (), but got {}"
                                  .format(scale_sense.shape))
         else:
-            raise TypeError("For '_TrainPipelineWithLossScaleCell', "
-                            "the 'scale_sense' must be Cell or Tensor, but got {}".format(type(scale_sense)))
+            raise TypeError("The 'scale_sense' must be Cell or Tensor, but got {}".format(type(scale_sense)))
         self.opt_shard = _get_enable_parallel_optimizer()
 
     def construct(self, *inputs):

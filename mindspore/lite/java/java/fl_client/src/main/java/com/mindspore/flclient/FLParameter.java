@@ -40,14 +40,30 @@ public class FLParameter {
     private static final Logger LOGGER = Logger.getLogger(FLParameter.class.toString());
 
     /**
-     * The timeout interval for communication on the device.
+     * The timeout interval for communication on the device, time unit: seconds.
      */
     public static final int TIME_OUT = 100;
 
     /**
-     * The waiting time of repeated requests.
+     * The waiting time of repeated requests, time unit: milliseconds.
      */
-    public static final int SLEEP_TIME = 1000;
+    public static final int SLEEP_TIME = 10000;
+
+    /**
+     * The max waiting time when call sleeping, time unit: milliseconds.
+     */
+    public static final int MAX_SLEEP_TIME = 1800000;
+
+    /**
+     * Maximum number of times to repeat RESTART
+     */
+    public static final int RESTART_TIME_PER_ITER = 1;
+
+    /**
+     * Maximum number of times to wait some time and then repeat the same request.
+     */
+    public static final int MAX_WAIT_TRY_TIME = 18;
+
     private static volatile FLParameter flParameter;
 
     private String deployEnv;
@@ -83,6 +99,7 @@ public class FLParameter {
     private Map<RunType, List<String>> dataMap = new HashMap<>();
     private ServerMod serverMod;
     private int batchSize;
+    private int[][] inputShape;
 
     private FLParameter() {
         clientID = UUID.randomUUID().toString();
@@ -388,6 +405,11 @@ public class FLParameter {
     }
 
     public void setTimeOut(int timeOut) {
+        if (timeOut <= 0) {
+            LOGGER.severe(Common.addTag("[flParameter] the parameter of <timeOut> <= 0, it should be > 0, please " +
+                    "set it before using"));
+            throw new IllegalArgumentException();
+        }
         this.timeOut = timeOut;
     }
 
@@ -396,6 +418,11 @@ public class FLParameter {
     }
 
     public void setSleepTime(int sleepTime) {
+        if (sleepTime <= 0) {
+            LOGGER.severe(Common.addTag("[flParameter] the parameter of <sleepTime> <= 0, it should be > 0, please " +
+                    "set it before using"));
+            throw new IllegalArgumentException();
+        }
         this.sleepTime = sleepTime;
     }
 
@@ -574,5 +601,13 @@ public class FLParameter {
             throw new IllegalArgumentException();
         }
         this.batchSize = batchSize;
+    }
+
+    public int[][] getInputShape() {
+        return inputShape;
+    }
+
+    public void setInputShape(int[][] inputShape) {
+        this.inputShape = inputShape;
     }
 }

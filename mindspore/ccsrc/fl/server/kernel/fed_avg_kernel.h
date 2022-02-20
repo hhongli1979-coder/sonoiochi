@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -22,7 +22,7 @@
 #include <utility>
 #include <vector>
 #include <functional>
-#include "backend/kernel_compiler/cpu/cpu_kernel.h"
+#include "plugin/device/cpu/kernel/cpu_kernel.h"
 #include "fl/server/common.h"
 #include "fl/server/collective_ops_impl.h"
 #include "fl/server/distributed_count_service.h"
@@ -41,7 +41,7 @@ constexpr size_t kFedAvgInputsNum = 4;
 // Pay attention that this kernel is the distributed version of federated average, which means each server node in the
 // cluster in invalved in the aggragation process. So the DistributedCountService and CollectiveOpsImpl are called.
 template <typename T, typename S>
-class FedAvgKernel : public AggregationKernel {
+class FedAvgKernel : public AggregationKernelMod {
  public:
   FedAvgKernel()
       : cnode_weight_idx_(0),
@@ -86,6 +86,7 @@ class FedAvgKernel : public AggregationKernel {
       MS_ERROR_IF_NULL_WO_RET_VAL(data_size_addr_);
       MS_ERROR_IF_NULL_WO_RET_VAL(weight_addr_->addr);
       MS_ERROR_IF_NULL_WO_RET_VAL(data_size_addr_->addr);
+      std::unique_lock<std::mutex> lock(weight_mutex_);
       T *weight_addr = reinterpret_cast<T *>(weight_addr_->addr);
       size_t weight_size = weight_addr_->size;
       S *data_size_addr = reinterpret_cast<S *>(data_size_addr_->addr);
@@ -134,9 +135,9 @@ class FedAvgKernel : public AggregationKernel {
       ClearWeightAndDataSize();
     }
 
-    MS_LOG(INFO) << "Iteration: " << LocalMetaStore::GetInstance().curr_iter_num() << " launching FedAvgKernel for "
-                 << name_ << " new data size is " << new_data_size_addr[0] << ", current total data size is "
-                 << data_size_addr[0];
+    MS_LOG(DEBUG) << "Iteration: " << LocalMetaStore::GetInstance().curr_iter_num() << " launching FedAvgKernel for "
+                  << name_ << " new data size is " << new_data_size_addr[0] << ", current total data size is "
+                  << data_size_addr[0];
     for (size_t i = 0; i < inputs[2]->size / sizeof(T); i++) {
       weight_addr[i] += new_weight_addr[i];
     }
@@ -160,7 +161,7 @@ class FedAvgKernel : public AggregationKernel {
   bool IsAggregationDone() override { return done_; }
 
   void SetParameterAddress(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
-                           const std::vector<AddressPtr> &outputs) {
+                           const std::vector<AddressPtr> &outputs) override {
     weight_addr_ = inputs[0];
     data_size_addr_ = inputs[1];
     new_weight_addr_ = inputs[2];

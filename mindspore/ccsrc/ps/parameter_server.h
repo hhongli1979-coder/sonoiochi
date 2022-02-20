@@ -35,22 +35,22 @@
 
 #include "utils/hash_map.h"
 #include "ir/func_graph.h"
-#include "backend/session/session_basic.h"
-#include "backend/session/anf_runtime_algorithm.h"
-#include "backend/session/session_factory.h"
+#include "backend/common/session/session_basic.h"
+#include "backend/common/session/anf_runtime_algorithm.h"
+#include "backend/common/session/session_factory.h"
 #include "ps/optimizer_info.h"
 #include "ps/optimizer_info_builder.h"
 #include "ps/ps_context.h"
-#include "runtime/device/cpu/kernel_select_cpu.h"
+#include "plugin/device/cpu/hal/device/kernel_select_cpu.h"
 #include "utils/ms_context.h"
-#include "backend/kernel_compiler/kernel.h"
-#include "backend/kernel_compiler/cpu/cpu_kernel_factory.h"
-#include "backend/kernel_compiler/cpu/ps/pserver_kernel.h"
-#include "backend/kernel_compiler/cpu/ps/sparse_apply_adam_ps_kernel.h"
-#include "backend/kernel_compiler/cpu/ps/sparse_apply_lazy_adam_ps_kernel.h"
-#include "backend/kernel_compiler/cpu/ps/sparse_apply_ftrl_ps_kernel.h"
-#include "backend/kernel_compiler/cpu/ps/apply_momentum_ps_kernel.h"
-#include "backend/kernel_compiler/cpu/ps/embedding_look_up_ps_kernel.h"
+#include "kernel/kernel.h"
+#include "plugin/device/cpu/kernel/cpu_kernel_factory.h"
+#include "plugin/device/cpu/kernel/ps/pserver_kernel.h"
+#include "plugin/device/cpu/kernel/ps/sparse_apply_adam_ps_kernel.h"
+#include "plugin/device/cpu/kernel/ps/sparse_apply_lazy_adam_ps_kernel.h"
+#include "plugin/device/cpu/kernel/ps/sparse_apply_ftrl_ps_kernel.h"
+#include "plugin/device/cpu/kernel/ps/apply_momentum_ps_kernel.h"
+#include "plugin/device/cpu/kernel/ps/embedding_look_up_ps_kernel.h"
 #include "ps/ps_cache/ps_data/ps_data_prefetch.h"
 #include "ps/random_normal/random_normal.h"
 #include "distributed/persistent/data.h"
@@ -97,22 +97,22 @@ class ParameterServer {
     ~ServerHandler() = default;
     void Init();
     void operator()(const std::shared_ptr<core::TcpConnection> &conn, const std::shared_ptr<core::MessageMeta> &meta,
-                    const DataPtr &data, size_t size);
-    void HandlePushReq(const DataPtr &data, size_t size, const VectorPtr &res);
-    void HandlePullReq(const DataPtr &data, size_t size, const VectorPtr &res);
-    void HandleInitWeights(const DataPtr &data, size_t size, const VectorPtr &res);
-    void HandleInitWeightToOptimId(const DataPtr &data, size_t size, const VectorPtr &res);
-    void HandleInitInputsShape(const DataPtr &data, size_t size, const VectorPtr &res);
-    void HandleInitEmbeddings(const DataPtr &data, size_t size, const VectorPtr &res);
-    void HandleCheckReadyForPush(const DataPtr &data, size_t size, const VectorPtr &res);
-    void HandleCheckReadyForPull(const DataPtr &data, size_t size, const VectorPtr &res);
-    void HandleEmbeddingLookup(const DataPtr &data, size_t size, const VectorPtr &res);
-    void HandleUpdateEmbeddings(const DataPtr &data, size_t size, const VectorPtr &res);
-    void HandleFinalize(const DataPtr &data, size_t size, const VectorPtr &res);
+                    const void *data, size_t size);
+    void HandlePushReq(const void *data, size_t size, const VectorPtr &res);
+    void HandlePullReq(const void *data, size_t size, const VectorPtr &res);
+    void HandleInitWeights(const void *data, size_t size, const VectorPtr &res);
+    void HandleInitWeightToOptimId(const void *data, size_t size, const VectorPtr &res);
+    void HandleInitInputsShape(const void *data, size_t size, const VectorPtr &res);
+    void HandleInitEmbeddings(const void *data, size_t size, const VectorPtr &res);
+    void HandleCheckReadyForPush(const void *data, size_t size, const VectorPtr &res);
+    void HandleCheckReadyForPull(const void *data, size_t size, const VectorPtr &res);
+    void HandleEmbeddingLookup(const void *data, size_t size, const VectorPtr &res);
+    void HandleUpdateEmbeddings(const void *data, size_t size, const VectorPtr &res);
+    void HandleFinalize(const void *data, size_t size, const VectorPtr &res);
 
    private:
     ParameterServer *ps_;
-    typedef void (ServerHandler::*RequestHandler)(const DataPtr &data, size_t size, const VectorPtr &res);
+    typedef void (ServerHandler::*RequestHandler)(const void *data, size_t size, const VectorPtr &res);
     mindspore::HashMap<int, RequestHandler> handlers_;
     mindspore::HashMap<int, std::string> commands_;
     mindspore::HashMap<Key, bool> init_weights_;

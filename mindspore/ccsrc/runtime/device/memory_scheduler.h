@@ -17,7 +17,6 @@
 #ifndef MINDSPORE_CCSRC_RUNTIME_DEVICE_MEMORY_SCHEDULER_H_
 #define MINDSPORE_CCSRC_RUNTIME_DEVICE_MEMORY_SCHEDULER_H_
 #include <vector>
-#include <functional>
 #include <map>
 #include <set>
 #include <memory>
@@ -66,7 +65,7 @@ class MemScheduler {
 
   void SetTotalStep(size_t step) {
     total_step_ = step;
-    step_events_.resize(total_step_);
+    step_keys_.resize(total_step_);
   }
 
   void Reset() { current_step_ = 0; }
@@ -83,35 +82,50 @@ class MemScheduler {
 
   void SetOffload(const void *key) { (void)manual_offload_keys_.insert(key); }
 
-  void AddMemInitFunc(const void *key, const std::function<void(void *)> &func) {
-    high_priority_mem_init_func_.emplace(key, func);
-  }
+  void AddMemNeedInit(const void *key) { high_priority_mem_need_init_.insert(key); }
 
-  void ClearMemInitFunc() { high_priority_mem_init_func_.clear(); }
+  void ClearMemNeedInit() { high_priority_mem_need_init_.clear(); }
 
  private:
   void Record(const void *key, const MemEventType &event_type, size_t mem_size = 0);
 
   void OptMemUsage(float mem_used_factor = 1.0f);
 
-  bool MockOneStep();
+  bool Mock();
 
   void AdjustFirstEventIndex();
+
+  void *MallocDevice(size_t mem_size, void *stream);
+
+  void SwapOutAndFreeDevice(const void *key, void *device_ptr, size_t mem_size, void *stream);
+
+  size_t GetMemSize(const void *key);
+
+  void *GetOrMallocHostPtr(const void *key, size_t mem_size);
+
+  void GetHostPtr(const void *key, void **host_ptr, bool *from_init);
+
+  bool PreComputeInit(const std::shared_ptr<MemEvent> &event, void *stream);
+
+  bool PreComputeMalloc(const std::shared_ptr<MemEvent> &event, void *stream);
+
+  bool PreComputeSwapIn(const std::shared_ptr<MemEvent> &event, void *stream);
+
+  bool PreComputeGet(const std::shared_ptr<MemEvent> &event, void *stream);
 
   std::map<const void *, MemPriority> mem_priority_;
   std::map<const void *, std::vector<std::shared_ptr<MemEvent>>> mem_events_;
   std::set<const void *> manual_offload_keys_;
-  std::vector<std::vector<std::shared_ptr<MemEvent>>> step_events_;
+  std::vector<std::set<const void *>> step_keys_;
   std::map<const void *, void *> mem_result_;
   std::map<const void *, void *> init_host_ptr_;
   std::map<const void *, void *> swap_host_ptr_;
   std::map<const void *, std::vector<size_t>> high_priority_updated_step_;
-  std::map<const void *, std::function<void(void *)>> high_priority_mem_init_func_;
+  std::set<const void *> high_priority_mem_need_init_;
   size_t total_step_{0};
   size_t current_step_{0};
   bool need_record_event_{true};
   bool optimized_{false};
-  float mem_used_factor_{1.0};
   double compute_start_time_{0};
   std::vector<double> compute_time_;
   bool record_compute_time_{false};

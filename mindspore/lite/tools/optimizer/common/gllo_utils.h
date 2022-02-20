@@ -25,7 +25,7 @@
 #include "ir/anf.h"
 #include "ir/func_graph.h"
 #include "src/common/utils.h"
-#include "backend/optimizer/common/pattern_engine.h"
+#include "backend/common/optimizer/pattern_engine.h"
 #include "ops/fusion/conv2d_backprop_input_fusion.h"
 #include "schema/inner/model_generated.h"
 #include "tools/converter/converter_context.h"
@@ -140,6 +140,8 @@ void UpdateManager(const FuncGraphPtr &func_graph);
 std::pair<CNodePtr, int> GetRealCertainVarInput(const CNodePtr &cnode, size_t index);
 
 int DetermineCertainVarInputHasInferred(const CNodePtr &cnode, size_t index, bool *infer_succ);
+
+bool CheckAndGetCnodeIndex(const CNodePtr &cnode, size_t *index, const PrimitivePtr &primitive_type);
 
 template <const PrimitivePtr *prim = nullptr>
 inline bool IsSpecifiedNode(const BaseRef &n) {

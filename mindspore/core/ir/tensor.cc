@@ -16,19 +16,10 @@
 
 #include "ir/tensor.h"
 
-#include <atomic>
-#include <functional>
-#include <numeric>
-#include <vector>
-#include <memory>
-#include <sstream>
-#include <string>
-#include <utility>
 #include <iomanip>
+#include <functional>
+#include <utility>
 #include <algorithm>
-#include <type_traits>
-#include <typeinfo>
-
 #include "abstract/utils.h"
 #include "abstract/abstract_value.h"
 #include "base/complex_storage.h"
@@ -53,7 +44,15 @@ static TypeId TypeIdOf(const TypePtr &data_type, TypeId defaultTypeId) {
 }
 
 static size_t SizeOf(const ShapeVector &shape) {
-  return std::accumulate(shape.begin(), shape.end(), size_t(1), std::multiplies<size_t>());
+  int64_t data_size = 1;
+  for (auto dim : shape) {
+    if (dim < 0) {
+      // For dynamic shape which has negative dimensions, data size should be zero.
+      return 0;
+    }
+    data_size *= dim;
+  }
+  return static_cast<size_t>(data_size);
 }
 
 static std::string ShapeToString(const ShapeVector &shape) {
@@ -409,7 +408,7 @@ class TensorDataImpl : public TensorData {
     ss << ']';
   }
 
-  std::string ProcessPlaceholder(std::ostringstream &ss, int max_width) const {
+  std::string ProcessPlaceholder(const std::ostringstream &ss, int max_width) const {
     std::string str = ss.str();
     if constexpr (std::is_same<T, bool>::value || std::is_same<T, float16>::value || std::is_same<T, float>::value ||
                   std::is_same<T, double>::value) {
@@ -505,7 +504,8 @@ Tensor::Tensor(const Tensor &tensor)
       cache_tensor_ptr_(tensor.cache_tensor_ptr_),
       hashmap_tensor_ptr_(tensor.hashmap_tensor_ptr_),
       padding_type_(tensor.padding_type()),
-      device_event_(tensor.device_event_) {}
+      device_event_(tensor.device_event_),
+      lazy_callback_(tensor.lazy_callback_) {}
 
 Tensor::Tensor(const Tensor &tensor, TypeId data_type)
     : MetaTensor(data_type, tensor.shape_),
@@ -521,7 +521,8 @@ Tensor::Tensor(const Tensor &tensor, TypeId data_type)
       cache_tensor_ptr_(tensor.cache_tensor_ptr_),
       hashmap_tensor_ptr_(tensor.hashmap_tensor_ptr_),
       padding_type_(tensor.padding_type()),
-      device_event_(tensor.device_event_) {}
+      device_event_(tensor.device_event_),
+      lazy_callback_(tensor.lazy_callback_) {}
 
 Tensor::Tensor(TypeId data_type, const ShapeVector &shape, TensorDataPtr data)
     : MetaTensor(data_type, shape), data_(std::move(data)), id_(MakeId()) {}
@@ -579,9 +580,17 @@ bool Tensor::ValueEqual(const Tensor &tensor) const {
   return (&tensor == this || (MetaTensor::operator==(tensor) && data_->equals(*tensor.data_)));
 }
 
+void Tensor::ExecuteLazyTask() const {
+  if (lazy_callback_ != nullptr) {
+    lazy_callback_();
+  }
+}
+
 // assign value to this tensor
 Tensor &Tensor::AssignValue(const Tensor &tensor) {
   if (this != &tensor) {
+    lazy_callback_ = tensor.lazy_callback_;
+    ExecuteLazyTask();
     MetaTensor::operator=(tensor);
     device_sync_ = tensor.device_sync_;
     need_release_device_mem_ = tensor.need_release_device_mem_;
@@ -657,6 +666,8 @@ std::string Tensor::ToStringRepr() const {
 }
 
 void Tensor::data_sync(bool need_wait) const {
+  ExecuteLazyTask();
+
   if (need_wait) {
     Wait();
   }
@@ -716,6 +727,35 @@ abstract::AbstractBasePtr CSRTensor::ToAbstract() {
   abs_csr_tensor->set_dense_shape(std::make_shared<abstract::AbstractTuple>(abstract_shape));
 
   return abs_csr_tensor;
+}
+
+std::string COOTensor::ToString() const {
+  std::ostringstream buf;
+  MS_EXCEPTION_IF_NULL(indices_);
+  MS_EXCEPTION_IF_NULL(values_);
+  auto dtype = values_->Dtype();
+  buf << "COOTensor(shape=" << ShapeToString(shape_) << ", dtype=" << dtype->ToString()
+      << ", indices=" << indices_->ToString() << ", values=" << values_->ToString() << ")";
+  return buf.str();
+}
+
+abstract::AbstractBasePtr COOTensor::ToAbstract() {
+  auto dtype = values_->Dtype();
+  if (!IsSubType(dtype, kNumber) && !IsSubType(dtype, kString) && !IsSubType(dtype, kTensorType)) {
+    MS_LOG(EXCEPTION) << "Expect tensor type kNumber or kString or kTensor but got: " << dtype->ToString() << ".";
+  }
+  auto abs_sparse_tensor = std::make_shared<abstract::AbstractCOOTensor>(dtype, shape_);
+
+  abs_sparse_tensor->set_indices(indices_->ToAbstract()->cast<abstract::AbstractTensorPtr>());
+  abs_sparse_tensor->set_values(values_->ToAbstract()->cast<abstract::AbstractTensorPtr>());
+
+  std::vector<abstract::AbstractBasePtr> abstract_shape;
+  std::transform(
+    shape_.begin(), shape_.end(), std::back_inserter(abstract_shape),
+    [](auto shp) -> abstract::AbstractScalarPtr { return std::make_shared<abstract::AbstractScalar>(shp); });
+  abs_sparse_tensor->set_dense_shape(std::make_shared<abstract::AbstractTuple>(abstract_shape));
+
+  return abs_sparse_tensor;
 }
 }  // namespace tensor
 }  // namespace mindspore

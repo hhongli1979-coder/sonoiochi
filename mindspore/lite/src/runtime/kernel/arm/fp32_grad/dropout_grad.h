@@ -31,10 +31,10 @@ class DropoutGradCPUKernel : public InnerKernel {
   int Prepare() override;
   int ReSize() override;
   int Run() override;
-  int Execute(int task_id);
+  int DoExecute(int task_id);
 
  private:
-  float scale_;
+  float scale_ = 1.0f;
   int thread_count_ = 1;
 };
 

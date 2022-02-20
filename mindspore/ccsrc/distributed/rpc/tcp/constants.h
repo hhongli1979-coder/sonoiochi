@@ -20,12 +20,15 @@
 #include <string>
 #include <csignal>
 #include <queue>
+#include <memory>
 
 #include "actor/log.h"
+#include "actor/msg.h"
 
 namespace mindspore {
 namespace distributed {
 namespace rpc {
+using MessageHandler = void (*)(std::unique_ptr<MessageBase> &&msg);
 using DeleteCallBack = void (*)(const std::string &from, const std::string &to);
 using ConnectionCallBack = void (*)(void *conn);
 
@@ -96,13 +99,6 @@ inline void KillProcess(const std::string &ret) { raise(SIGKILL); }
     ss << (ret) << "  ( file: " << __FILE__ << ", line: " << __LINE__ << " )."; \
     KillProcess(ss.str());                                                      \
   } while (0)
-
-#define RPC_OOM_EXIT(ptr)        \
-  {                              \
-    if (ptr == nullptr) {        \
-      RPC_EXIT("Exit for OOM."); \
-    }                            \
-  }
 }  // namespace rpc
 }  // namespace distributed
 }  // namespace mindspore

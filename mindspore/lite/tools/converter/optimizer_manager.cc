@@ -19,7 +19,7 @@
 #include <set>
 #include <string>
 #include <vector>
-#include "backend/optimizer/common/pass.h"
+#include "backend/common/optimizer/pass.h"
 #include "src/common/log_util.h"
 #include "tools/converter/parser/parser_utils.h"
 #include "include/registry/pass_base.h"
@@ -37,7 +37,7 @@ bool RunOptimizerPass(const FuncGraphPtr &func_graph, const std::vector<std::str
   auto manager = func_graph->manager();
   if (manager == nullptr) {
     manager = Manage(func_graph, true);
-    MS_CHECK_TRUE_RET(manager != nullptr, RET_ERROR);
+    MS_CHECK_TRUE_RET(manager != nullptr, false);
     std::set<FuncGraphPtr> all_func_graphs;
     GetAllFuncGraph(func_graph, &all_func_graphs);
     for (auto &graph : all_func_graphs) {

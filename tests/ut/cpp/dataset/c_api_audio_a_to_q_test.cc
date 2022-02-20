@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -934,6 +934,34 @@ TEST_F(MindDataTestPipeline, TestHighpassBiquadWrongArgs) {
 
   std::shared_ptr<Iterator> iter02 = ds02->CreateIterator();
   EXPECT_EQ(iter02, nullptr);
+}
+
+/// Feature: MelscaleFbanks.
+/// Description: Test normal operation.
+/// Expectation: As expected.
+TEST_F(MindDataTestPipeline, TestMelscaleFbanksNormal) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-MelscaleFbanksNormal.";
+  mindspore::MSTensor output;
+  NormType norm = NormType::kSlaney;
+  MelType mel_type = MelType::kHtk;
+  Status s01 = audio::MelscaleFbanks(&output, 1024, 0, 1000, 40, 16000, norm, mel_type);
+  EXPECT_TRUE(s01.IsOk());
+}
+
+/// Feature: MelscaleFbanks.
+/// Description: Test operation with invalid input.
+/// Expectation: Throw exception as expected.
+TEST_F(MindDataTestPipeline, TestMelscaleFbanksWithInvalidInput) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestMelscaleFbanksWithInvalidInput.";
+  mindspore::MSTensor output;
+  MS_LOG(INFO) << "n_freqs is too low.";
+  NormType norm = NormType::kNone;
+  MelType mel_type = MelType::kHtk;
+  Status s01 = audio::MelscaleFbanks(&output, 1, 50, 1000, 20, 16000, norm, mel_type);
+  EXPECT_FALSE(s01.IsOk());
+  MS_LOG(INFO) << "n_mels is too high.";
+  Status s02 = audio::MelscaleFbanks(&output, 100, 50, 1000, 40, 16000, norm, mel_type);
+  EXPECT_FALSE(s02.IsOk());
 }
 
 TEST_F(MindDataTestPipeline, TestMuLawDecodingBasic) {
@@ -2100,4 +2128,487 @@ TEST_F(MindDataTestPipeline, TestGainPipeline) {
   EXPECT_EQ(i, 50);
 
   iter->Stop();
+}
+
+/// Feature: MelScale
+/// Description: test basic usage of MelScale
+/// Expectation: get correct number of data
+TEST_F(MindDataTestPipeline, TestMelScalePipeline) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestMelScalePipeline.";
+  // Original waveform
+  std::shared_ptr<SchemaObj> schema = Schema();
+  ASSERT_OK(schema->add_column("waveform", mindspore::DataType::kNumberTypeFloat32, {2, 4, 3}));
+  std::shared_ptr<Dataset> ds = RandomData(10, schema);
+  EXPECT_NE(ds, nullptr);
+
+  ds = ds->SetNumWorkers(4);
+  EXPECT_NE(ds, nullptr);
+
+  auto mel_scale_op1 = audio::MelScale(2, 10, 0, 0, 4);
+  ds = ds->Map({mel_scale_op1});
+  EXPECT_NE(ds, nullptr);
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_NE(ds, nullptr);
+  std::unordered_map<std::string, mindspore::MSTensor> row;
+  ASSERT_OK(iter->GetNextRow(&row));
+  std::vector<int64_t> expected = {2, 2, 3};
+  int i = 0;
+  while (row.size() != 0) {
+    auto col = row["waveform"];
+    ASSERT_EQ(col.Shape(), expected);
+    ASSERT_EQ(col.Shape().size(), 3);
+    ASSERT_EQ(col.DataType(), mindspore::DataType::kNumberTypeFloat32);
+    ASSERT_OK(iter->GetNextRow(&row));
+    i++;
+  }
+  EXPECT_EQ(i, 10);
+  iter->Stop();
+
+  std::shared_ptr<SchemaObj> schema2 = Schema();
+  ASSERT_OK(schema2->add_column("waveform", mindspore::DataType::kNumberTypeFloat64, {4, 20}));
+  ds = RandomData(10, schema2);
+  EXPECT_NE(ds, nullptr);
+  auto mel_scale_op2 = audio::MelScale(2, 10, -50, 100, 4);
+  ds = ds->Map({mel_scale_op2});
+  EXPECT_NE(ds, nullptr);
+  iter = ds->CreateIterator();
+  EXPECT_NE(ds, nullptr);
+  ASSERT_OK(iter->GetNextRow(&row));
+  expected = {2, 20};
+  i = 0;
+  while (row.size() != 0) {
+    auto col = row["waveform"];
+    ASSERT_EQ(col.Shape(), expected);
+    ASSERT_EQ(col.Shape().size(), 2);
+    ASSERT_EQ(col.DataType(), mindspore::DataType::kNumberTypeFloat64);
+    ASSERT_OK(iter->GetNextRow(&row));
+    i++;
+  }
+  EXPECT_EQ(i, 10);
+  iter->Stop();
+
+  std::shared_ptr<SchemaObj> schema3 = Schema();
+  ASSERT_OK(schema3->add_column("waveform", mindspore::DataType::kNumberTypeInt16, {8, 50}));
+  ds = RandomData(10, schema3);
+  EXPECT_NE(ds, nullptr);
+  auto mel_scale_op3 =
+    audio::MelScale(2, 100, 10, 100, 8, NormType::kSlaney, MelType::kHtk);
+  ds = ds->Map({mel_scale_op3});
+  EXPECT_NE(ds, nullptr);
+  iter = ds->CreateIterator();
+  EXPECT_NE(ds, nullptr);
+  ASSERT_OK(iter->GetNextRow(&row));
+  expected = {2, 50};
+  i = 0;
+  while (row.size() != 0) {
+    auto col = row["waveform"];
+    ASSERT_EQ(col.Shape(), expected);
+    ASSERT_EQ(col.Shape().size(), 2);
+    ASSERT_EQ(col.DataType(), mindspore::DataType::kNumberTypeFloat32);
+    ASSERT_OK(iter->GetNextRow(&row));
+    i++;
+  }
+  EXPECT_EQ(i, 10);
+  iter->Stop();
+}
+
+/// Feature: MelScale
+/// Description: test WrongArg of MelScale
+/// Expectation: return error
+TEST_F(MindDataTestPipeline, TestMelScaleWrongArgs) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestMelScaleWrongArgs.";
+
+  // MelScale: f_max must be greater than f_min.
+  std::shared_ptr<SchemaObj> schema = Schema();
+  ASSERT_OK(schema->add_column("waveform", mindspore::DataType::kNumberTypeFloat32, {2, 200}));
+  std::shared_ptr<Dataset> ds = RandomData(50, schema);
+  EXPECT_NE(ds, nullptr);
+  ds = ds->SetNumWorkers(4);
+  EXPECT_NE(ds, nullptr);
+  auto mel_scale_op = audio::MelScale(128, 16000, 1000, -100, -100, NormType::kSlaney, MelType::kSlaney);
+  ds = ds->Map({mel_scale_op});
+  EXPECT_NE(ds, nullptr);
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_EQ(iter, nullptr);
+
+  // MelScale: n_mels must be greater than 0.
+  mel_scale_op = audio::MelScale(-128, 16000, 1000, 10, 100, NormType::kSlaney, MelType::kSlaney);
+  ds = ds->Map({mel_scale_op});
+  EXPECT_NE(ds, nullptr);
+  iter = ds->CreateIterator();
+  EXPECT_EQ(iter, nullptr);
+
+  // MelScale: sample_rate must be greater than f_min.
+  mel_scale_op = audio::MelScale(128, -16000, 1000, 10, 100, NormType::kSlaney, MelType::kSlaney);
+  ds = ds->Map({mel_scale_op});
+  EXPECT_NE(ds, nullptr);
+  iter = ds->CreateIterator();
+  EXPECT_EQ(iter, nullptr);
+}
+
+/// Feature: PhaseVocoder
+/// Description: test PhaseVocoder in pipeline mode
+/// Expectation: the data is processed successfully
+TEST_F(MindDataTestPipeline, TestPhaseVocoderPipeline) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestPhaseVocoderPipeline.";
+  std::shared_ptr<SchemaObj> schema = Schema();
+
+  int freq = 1025;
+  int hop_length = 512;
+  ASSERT_OK(schema->add_column("waveform", mindspore::DataType::kNumberTypeFloat32, {2, freq, 30, 2}));
+
+  std::vector<float> phase_advance;
+  float tpnum = 0;
+  float step = (1.0 * M_PI * hop_length / (freq - 1));
+  for (int i = 0; i < freq; i++) {
+    phase_advance.push_back(tpnum);
+    tpnum += step;
+  }
+
+  std::shared_ptr<Dataset> ds = RandomData(5, schema);
+  EXPECT_NE(ds, nullptr);
+
+  ds = ds->SetNumWorkers(4);
+  EXPECT_NE(ds, nullptr);
+
+  std::shared_ptr<Tensor> phase_advance_tensor;
+  Tensor::CreateFromVector(phase_advance, TensorShape({1025, 1}), &phase_advance_tensor);
+  auto input_ms = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(phase_advance_tensor));
+
+  float rate = 1.3;
+  auto PhaseVocoder = audio::PhaseVocoder(rate, input_ms);
+
+  ds = ds->Map({PhaseVocoder});
+  EXPECT_NE(ds, nullptr);
+
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_NE(ds, nullptr);
+
+  std::unordered_map<std::string, mindspore::MSTensor> row;
+  ASSERT_OK(iter->GetNextRow(&row));
+
+  std::vector<int64_t> expected = {2, 1025, 24, 2};
+
+  int i = 0;
+  while (row.size() != 0) {
+    auto col = row["waveform"];
+    ASSERT_EQ(col.Shape(), expected);
+    ASSERT_EQ(col.Shape().size(), 4);
+    ASSERT_EQ(col.DataType(), mindspore::DataType::kNumberTypeFloat32);
+    ASSERT_OK(iter->GetNextRow(&row));
+    i++;
+  }
+  EXPECT_EQ(i, 5);
+
+  iter->Stop();
+}
+
+/// Feature: PhaseVocoder
+/// Description: test PhaseVocoder with wrong input
+/// Expectation: Throw exception as expected.
+TEST_F(MindDataTestPipeline, TestPhaseVocoderWrongArgs) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestPhaseVocoderWrongArgs.";
+  std::shared_ptr<SchemaObj> schema = Schema();
+
+  int freq = 1025;
+  int hop_length = 512;
+  ASSERT_OK(schema->add_column("waveform", mindspore::DataType::kNumberTypeFloat32, {2, freq, 30, 2}));
+
+  std::vector<float> phase_advance;
+  float tpnum = 0;
+  float step = (1.0 * M_PI * hop_length / (freq - 1));
+  for (int i = 0; i < freq; i++) {
+    phase_advance.push_back(tpnum);
+    tpnum += step;
+  }
+
+  std::shared_ptr<Tensor> phase_advance_tensor;
+  Tensor::CreateFromVector(phase_advance, TensorShape({1025, 1}), &phase_advance_tensor);
+  auto input_ms = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(phase_advance_tensor));
+
+  std::shared_ptr<Dataset> ds = RandomData(50, schema);
+  EXPECT_NE(ds, nullptr);
+
+  ds = ds->SetNumWorkers(4);
+  EXPECT_NE(ds, nullptr);
+
+  float rate = -2.0;
+  auto PhaseVocoder = audio::PhaseVocoder(rate, input_ms);
+
+  ds = ds->Map({PhaseVocoder});
+  EXPECT_NE(ds, nullptr);
+
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_EQ(iter, nullptr);
+}
+
+/// Feature: MaskAlongAxisIID
+/// Description: test MaskAlongAxisIID pipeline
+/// Expectation: the returned result is as expected
+TEST_F(MindDataTestPipeline, TestMaskAlongAxisIIDPipeline) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestMaskAlongAxisIIDPipeline.";
+  std::shared_ptr<SchemaObj> schema = Schema();
+  ASSERT_OK(schema->add_column("waveform", mindspore::DataType::kNumberTypeFloat32, {1, 1, 200, 200}));
+  std::shared_ptr<Dataset> ds = RandomData(50, schema);
+  EXPECT_NE(ds, nullptr);
+
+  ds = ds->SetNumWorkers(4);
+  EXPECT_NE(ds, nullptr);
+
+  int mask_param = 40;
+  float mask_value = 1.0;
+  int axis = 1;
+  auto MaskAlongAxisIID = audio::MaskAlongAxisIID(mask_param, mask_value, axis);
+
+  ds = ds->Map({MaskAlongAxisIID});
+  EXPECT_NE(ds, nullptr);
+
+  // Create an iterator over the result of the above dataset
+  // This will trigger the creation of the Execution Tree and launch it.
+  // Now the parameter check for RandomNode would fail and we would end up with a nullptr iter.
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_NE(ds, nullptr);
+
+  std::unordered_map<std::string, mindspore::MSTensor> row;
+  ASSERT_OK(iter->GetNextRow(&row));
+
+  std::vector<int64_t> expected = {1, 1, 200, 200};
+
+  int i = 0;
+  while (row.size() != 0) {
+    auto col = row["waveform"];
+    ASSERT_EQ(col.Shape(), expected);
+    ASSERT_EQ(col.Shape().size(), 4);
+    ASSERT_EQ(col.DataType(), mindspore::DataType::kNumberTypeFloat32);
+    ASSERT_OK(iter->GetNextRow(&row));
+    i++;
+  }
+  EXPECT_EQ(i, 50);
+
+  iter->Stop();
+}
+
+/// Feature: MaskAlongAxisIID
+/// Description: test MaskAlongAxisIID wrong args
+/// Expectation: the returned result is as expected
+TEST_F(MindDataTestPipeline, TestMaskAlongAxisIIDInvalidMaskParam) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestMaskAlongAxisIIDInvalidMaskParam.";
+  std::shared_ptr<SchemaObj> schema = Schema();
+  ASSERT_OK(schema->add_column("waveform", mindspore::DataType::kNumberTypeFloat32, {1, 1, 20, 20}));
+  std::shared_ptr<Dataset> ds = RandomData(50, schema);
+  EXPECT_NE(ds, nullptr);
+
+  ds = ds->SetNumWorkers(4);
+  EXPECT_NE(ds, nullptr);
+
+  // The negative mask_param is invalid
+  int mask_param = -10;
+  float mask_value = 1.0;
+  int axis = 2;
+  auto MaskAlongAxisIID = audio::MaskAlongAxisIID(mask_param, mask_value, axis);
+
+  ds = ds->Map({MaskAlongAxisIID});
+  EXPECT_NE(ds, nullptr);
+
+  // Create an iterator over the result of the above dataset
+  // This will trigger the creation of the Execution Tree and launch it.
+  // Now the parameter check for RandomNode would fail and we would end up with a nullptr iter.
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_EQ(iter, nullptr);
+}
+
+/// Feature: MaskAlongAxisIID
+/// Description: test MaskAlongAxisIID wrong axis
+/// Expectation: the returned result is as expected
+TEST_F(MindDataTestPipeline, TestMaskAlongAxisIIDInvaildAxis) {
+  MS_LOG(INFO) << "MindDataTestPipeline-TestMaskAlongAxisIIDInvaildAxis.";
+  std::shared_ptr<SchemaObj> schema = Schema();
+  ASSERT_OK(schema->add_column("waveform", mindspore::DataType::kNumberTypeFloat32, {1, 1, 20, 20}));
+  std::shared_ptr<Dataset> ds = RandomData(50, schema);
+  EXPECT_NE(ds, nullptr);
+
+  ds = ds->SetNumWorkers(4);
+  EXPECT_NE(ds, nullptr);
+
+  // The axis value is invilid
+  int mask_param = 10;
+  float mask_value = 1.0;
+  int axis = 0;
+  auto MaskAlongAxisIID = audio::MaskAlongAxisIID(mask_param, mask_value, axis);
+
+  ds = ds->Map({MaskAlongAxisIID});
+  EXPECT_NE(ds, nullptr);
+
+  // Create an iterator over the result of the above dataset
+  // This will trigger the creation of the Execution Tree and launch it.
+  // Now the parameter check for RandomNode would fail and we would end up with a nullptr iter.
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_EQ(iter, nullptr);
+}
+
+/// Feature: MaskAlongAxis
+/// Description: test MaskAlongAxis Pipeline
+/// Expectation: the returned result is as expected
+TEST_F(MindDataTestPipeline, TestMaskAlongAxisPipeline) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestMaskAlongAxisPipeline.";
+  std::shared_ptr<SchemaObj> schema = Schema();
+  ASSERT_OK(schema->add_column("waveform", mindspore::DataType::kNumberTypeFloat32, {1, 20, 20}));
+  std::shared_ptr<Dataset> ds = RandomData(50, schema);
+  EXPECT_NE(ds, nullptr);
+
+  ds = ds->SetNumWorkers(4);
+  EXPECT_NE(ds, nullptr);
+
+  int mask_start = 0;
+  int mask_width = 10;
+  float mask_value = 1.0;
+  int axis = 1;
+  auto MaskAlongAxis = audio::MaskAlongAxis(mask_start, mask_width, mask_value, axis);
+
+  ds = ds->Map({MaskAlongAxis});
+  EXPECT_NE(ds, nullptr);
+
+  // Create an iterator over the result of the above dataset
+  // This will trigger the creation of the Execution Tree and launch it.
+  // Now the parameter check for RandomNode would fail and we would end up with a nullptr iter.
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_NE(ds, nullptr);
+
+  std::unordered_map<std::string, mindspore::MSTensor> row;
+  ASSERT_OK(iter->GetNextRow(&row));
+
+  std::vector<int64_t> expected = {1, 20, 20};
+
+  int i = 0;
+  while (row.size() != 0) {
+    auto col = row["waveform"];
+    ASSERT_EQ(col.Shape(), expected);
+    ASSERT_EQ(col.Shape().size(), 3);
+    ASSERT_EQ(col.DataType(), mindspore::DataType::kNumberTypeFloat32);
+    ASSERT_OK(iter->GetNextRow(&row));
+    i++;
+  }
+  EXPECT_EQ(i, 50);
+
+  iter->Stop();
+}
+
+/// Feature: MaskAlongAxis
+/// Description: test MaskAlongAxis wrong args
+/// Expectation: the returned result is as expected
+TEST_F(MindDataTestPipeline, TestMaskAlongAxisWrongArgs) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestMaskAlongAxisWrongArgs.";
+  std::shared_ptr<SchemaObj> schema = Schema();
+  ASSERT_OK(schema->add_column("waveform", mindspore::DataType::kNumberTypeFloat32, {1, 20, 20}));
+  std::shared_ptr<Dataset> ds = RandomData(50, schema);
+  EXPECT_NE(ds, nullptr);
+
+  ds = ds->SetNumWorkers(4);
+  EXPECT_NE(ds, nullptr);
+
+  // The negative mask_param is invilid
+  int mask_start = -10;
+  int mask_width = 100;
+  float mask_value = 1.0;
+  int axis = 1;
+  auto MaskAlongAxis = audio::MaskAlongAxis(mask_start, mask_width, mask_value, axis);
+
+  ds = ds->Map({MaskAlongAxis});
+  EXPECT_NE(ds, nullptr);
+
+  // Create an iterator over the result of the above dataset
+  // This will trigger the creation of the Execution Tree and launch it.
+  // Now the parameter check for RandomNode would fail and we would end up with a nullptr iter.
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_EQ(iter, nullptr);
+}
+
+/// Feature: MaskAlongAxis
+/// Description: test MaskAlongAxis wrong mask_width
+/// Expectation: the returned result is as expected
+TEST_F(MindDataTestPipeline, TestMaskAlongAxisNegativeMaskWidth) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestMaskAlongAxisNegativeMaskWidth.";
+  std::shared_ptr<SchemaObj> schema = Schema();
+  ASSERT_OK(schema->add_column("waveform", mindspore::DataType::kNumberTypeFloat32, {1, 20, 20}));
+  std::shared_ptr<Dataset> ds = RandomData(50, schema);
+  EXPECT_NE(ds, nullptr);
+
+  ds = ds->SetNumWorkers(4);
+  EXPECT_NE(ds, nullptr);
+
+  // The negative mask_width is invalid
+  int mask_start = 1;
+  int mask_width = -10;
+  float mask_value = 1.0;
+  int axis = 1;
+  auto MaskAlongAxis = audio::MaskAlongAxis(mask_start, mask_width, mask_value, axis);
+
+  ds = ds->Map({MaskAlongAxis});
+  EXPECT_NE(ds, nullptr);
+
+  // Create an iterator over the result of the above dataset
+  // This will trigger the creation of the Execution Tree and launch it.
+  // Now the parameter check for RandomNode would fail and we would end up with a nullptr iter.
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_EQ(iter, nullptr);
+}
+
+/// Feature: MaskAlongAxis
+/// Description: test MaskAlongAxis wrong axis
+/// Expectation: the returned result is as expected
+TEST_F(MindDataTestPipeline, TestMaskAlongAxisInvaildAxis) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestMaskAlongAxisInvaildAxis.";
+  std::shared_ptr<SchemaObj> schema = Schema();
+  ASSERT_OK(schema->add_column("waveform", mindspore::DataType::kNumberTypeFloat32, {1, 20, 20}));
+  std::shared_ptr<Dataset> ds = RandomData(50, schema);
+  EXPECT_NE(ds, nullptr);
+
+  ds = ds->SetNumWorkers(4);
+  EXPECT_NE(ds, nullptr);
+
+  // The axis value is invilid
+  int mask_start = 1;
+  int mask_width = -10;
+  float mask_value = 1.0;
+  int axis = 0;
+  auto MaskAlongAxis = audio::MaskAlongAxis(mask_start, mask_width, mask_value, axis);
+
+  ds = ds->Map({MaskAlongAxis});
+  EXPECT_NE(ds, nullptr);
+
+  // Create an iterator over the result of the above dataset
+  // This will trigger the creation of the Execution Tree and launch it.
+  // Now the parameter check for RandomNode would fail and we would end up with a nullptr iter.
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_EQ(iter, nullptr);
+}
+
+/// Feature: MaskAlongAxis
+/// Description: test MaskAlongAxis wrong axis rank
+/// Expectation: the returned result is as expected
+TEST_F(MindDataTestPipeline, TestMaskAlongAxisRank) {
+  MS_LOG(INFO) << "Doing TestMaskAlongAxis-TestMaskAlongAxisRank.";
+  std::shared_ptr<SchemaObj> schema = Schema();
+  ASSERT_OK(schema->add_column("waveform", mindspore::DataType::kNumberTypeFloat32, {1, 20, 20, 20}));
+  std::shared_ptr<Dataset> ds = RandomData(50, schema);
+  EXPECT_NE(ds, nullptr);
+
+  ds = ds->SetNumWorkers(4);
+  EXPECT_NE(ds, nullptr);
+
+  // The axis value is invilid
+  int mask_start = 1;
+  int mask_width = 1;
+  float mask_value = 1.0;
+  int axis = 0;
+  auto MaskAlongAxis = audio::MaskAlongAxis(mask_start, mask_width, mask_value, axis);
+
+  ds = ds->Map({MaskAlongAxis});
+  EXPECT_NE(ds, nullptr);
+
+  // Create an iterator over the result of the above dataset
+  // This will trigger the creation of the Execution Tree and launch it.
+  // Now the parameter check for RandomNode would fail and we would end up with a nullptr iter.
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_EQ(iter, nullptr);
 }

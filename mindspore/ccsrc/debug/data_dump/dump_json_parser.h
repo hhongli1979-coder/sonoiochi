@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -24,7 +24,7 @@
 #include <vector>
 #include "nlohmann/json.hpp"
 #include "utils/ms_utils.h"
-#include "backend/session/kernel_graph.h"
+#include "backend/common/session/kernel_graph.h"
 namespace mindspore {
 class DumpJsonParser {
  public:
@@ -46,7 +46,6 @@ class DumpJsonParser {
   bool IsTensorDump() const;
   bool IsFullDump() const;
   bool IsDumpIter(uint32_t iteration) const;
-  bool DumpAllIter();
 
   bool async_dump_enabled() const { return async_dump_enabled_; }
   bool e2e_dump_enabled() const { return e2e_dump_enabled_; }
@@ -96,6 +95,7 @@ class DumpJsonParser {
   bool trans_flag_{false};
   uint32_t cur_dump_iter_{0};
   bool already_parsed_{false};
+  bool dump_enabled_warning_printed_{false};
 
   // Save graphs for dump.
   std::vector<session::KernelGraph *> graphs_;

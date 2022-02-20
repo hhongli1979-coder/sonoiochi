@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "runtime/device/ascend/ascend_stream_assign.h"
-#include "runtime/device/ascend/ascend_label_assign.h"
+#include "plugin/device/ascend/hal/device/ascend_stream_assign.h"
+#include "plugin/device/ascend/hal/device/ascend_label_assign.h"
 #include "runtime/device/kernel_adjust.h"
 
 namespace mindspore {
@@ -24,6 +24,9 @@ namespace ascend {
 void AscendLabelAssign::AssignLabel(NotNull<std::shared_ptr<session::KernelGraph>> graph) {}
 uint32_t AscendLabelAssign::GetLabelNum(NotNull<const session::KernelGraph *> graph) { return 1; }
 uint32_t AscendLabelAssign::GetLabelNum(NotNull<std::shared_ptr<session::KernelGraph>> graph) { return 1; }
+
+uint32_t AscendStreamAssign::max_stream_count() { return 1; }
+uint32_t AscendStreamAssign::max_task_count() { return 1; }
 
 void AscendStreamAssign::AssignStream(const NotNull<KernelGraphPtr> &graph_ptr) { return; }
 

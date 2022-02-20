@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -19,6 +19,7 @@
 #include <utility>
 #include <algorithm>
 #include <functional>
+#include <fstream>
 
 #include "utils/hash_map.h"
 #include "ir/tensor.h"
@@ -94,7 +95,7 @@ class IrExporter {
 class IrExportBuilder {
  public:
   IrExportBuilder() : model_(std::make_shared<mind_ir::ModelProto>()) {}
-  ~IrExportBuilder() { google::protobuf::ShutdownProtobufLibrary(); }
+  ~IrExportBuilder() = default;
   std::string GetProtoString() const;
   void BuildModelInfo();
   bool BuildModel(const FuncGraphPtr &func_graph);
@@ -115,8 +116,7 @@ class IrExportBuilder {
   bool SetTensorProto(const AbstractBasePtr &abstract, mind_ir::TensorProto *const tensor_proto);
   bool SetAttributeProto(const AnfNodePtr &node, mind_ir::NodeProto *const node_proto);
   bool SetShapeToNodeProto(const CNodePtr &node, mind_ir::NodeProto *const node_proto);
-  bool SetShapeToNodeProto(const abstract::AbstractBasePtr &abstract, mind_ir::AttributeProto *const attr_proto,
-                           std::string *const seq_string);
+  bool SetShapeToNodeProto(const abstract::AbstractBasePtr &abstract, mind_ir::AttributeProto *const attr_proto);
   bool SetValueToAttributeProto(const ValuePtr &value, mind_ir::AttributeProto *const attr_proto);
   bool SetTypeToAttributeProto(const ValuePtr &value, mind_ir::AttributeProto *const attr_proto);
   bool SetScalarToAttributeProto_ir(const ValuePtr &value, mind_ir::AttributeProto *const attr_proto);
@@ -125,10 +125,8 @@ class IrExportBuilder {
   bool SetScalarToAttributeProtoForInt_irs(const ValuePtr &value, mind_ir::AttributeProto *const attr_proto);
   bool SetTypeToAttributeProto_irs(const ValuePtr &value, mind_ir::AttributeProto *const attr_proto);
   bool SetTensorToAttributeProto(const ValuePtr &value, mind_ir::AttributeProto *const attr_proto);
-  bool SetSequenceToAttributeProto(const ValueSequencePtr &value, mind_ir::AttributeProto *const attr_proto,
-                                   std::string *const seq_string);
-  bool SetSeqElemToAttributeProto(const ValuePtr &value, mind_ir::AttributeProto *const attr_proto,
-                                  std::string *const seq_string);
+  bool SetSequenceToAttributeProto(const ValueSequencePtr &value, mind_ir::AttributeProto *const attr_proto);
+  bool SetSeqElemToAttributeProto(const ValuePtr &value, mind_ir::AttributeProto *const attr_proto);
 
   mind_ir::TensorProto_DataType GetMindirDataType(TypeId type_id);
   mind_ir::TensorProto_DataType GetMindirDataBitsIntType(int bits);
@@ -404,13 +402,12 @@ bool IrExportBuilder::SetValueInfoProto(const AnfNodePtr &node, mind_ir::ValueIn
       return false;
     }
   } else if (type->isa<Tuple>()) {
-    std::string seq_string = "shape:";
     mind_ir::AttributeProto *attribute = value_proto->mutable_attr_info();
-    if (!SetShapeToNodeProto(node->abstract(), attribute, &seq_string)) {
+    if (!SetShapeToNodeProto(node->abstract(), attribute)) {
       MS_LOG(ERROR) << "Set shape to Proto for " << node->DebugString() << " failed.";
       return false;
     }
-    attribute->set_ref_attr_name(seq_string);
+    attribute->set_name("shape");
   } else {
     value_proto->set_denotation(type->type_name());
   }
@@ -422,7 +419,6 @@ bool IrExportBuilder::SetTensorToAttributeProto(const ValuePtr &value, mind_ir::
   if (value == nullptr || attr_proto == nullptr) {
     MS_LOG(EXCEPTION) << "ValuePtr or AttributeProto is null!";
   }
-  attr_proto->set_ref_attr_name("tensor:value0");
   attr_proto->set_type(mind_ir::AttributeProto_AttributeType_TENSORS);
   mind_ir::TensorProto *tensor_proto = attr_proto->add_tensors();
   tensor_proto->set_name("value0");
@@ -566,45 +562,42 @@ std::string IrExportBuilder::GetOpTypeName(const AnfNodePtr &node) {
   return type_name;
 }
 
-bool IrExportBuilder::SetShapeToNodeProto(const AbstractBasePtr &abs, mind_ir::AttributeProto *const attr_proto,
-                                          std::string *const seq_string) {
+bool IrExportBuilder::SetShapeToNodeProto(const AbstractBasePtr &abs, mind_ir::AttributeProto *const attr_proto) {
   auto type = abs->BuildType();
   auto shape = abs->BuildShape();
-  MS_EXCEPTION_IF_NULL(seq_string);
   if (type->isa<Tuple>()) {
-    *seq_string += "Tuple[";
+    attr_proto->set_type(mind_ir::AttributeProto_AttributeType_TUPLE);
     auto tuple_abs = abs->cast<abstract::AbstractTuplePtr>();
     for (size_t i = 0; i < tuple_abs->size(); i++) {
-      if (!SetShapeToNodeProto((*tuple_abs)[i], attr_proto, seq_string)) {
+      mind_ir::AttributeProto *attr_values = attr_proto->add_values();
+      if (!SetShapeToNodeProto((*tuple_abs)[i], attr_values)) {
         return false;
       }
     }
-    *seq_string += "],";
   } else if (type->isa<TensorType>() && shape->isa<abstract::Shape>()) {
-    string shape_name = "shape" + std::to_string(GetTupleIndex());
-    *seq_string += shape_name + ",";
+    attr_proto->set_type(mind_ir::AttributeProto_AttributeType_TENSORS);
     mind_ir::TensorProto *tensor_proto = attr_proto->add_tensors();
-    tensor_proto->set_name(shape_name);
     return SetTensorProto(abs, tensor_proto);
   } else if (type->isa<Number>()) {
     if (type->isa<Bool>()) {
       attr_proto->set_type(mind_ir::AttributeProto_AttributeType_BOOL);
     } else {
-      string shape_name = "shape" + std::to_string(GetTupleIndex());
-      *seq_string += shape_name + ",";
+      attr_proto->set_type(mind_ir::AttributeProto_AttributeType_TENSORS);
       mind_ir::TensorProto *tensor_proto = attr_proto->add_tensors();
-      tensor_proto->set_name(shape_name);
       tensor_proto->set_data_type(mind_ir::TensorProto_DataType_UINT64);
       tensor_proto->add_dims(1);
     }
   } else if (type->isa<Function>()) {
     attr_proto->set_type(mind_ir::AttributeProto_AttributeType_GRAPH);
-    *seq_string += type->type_name() + ",";
-  } else if (type->isa<String>() || type->isa<UMonadType>() || type->isa<IOMonadType>()) {
-    *seq_string += type->type_name() + ",";
+  } else if (type->isa<String>()) {
+    attr_proto->set_type(mind_ir::AttributeProto_AttributeType_STRING);
+  } else if (type->isa<UMonadType>()) {
+    attr_proto->set_type(mind_ir::AttributeProto_AttributeType_UMONAD);
+  } else if (type->isa<IOMonadType>()) {
+    attr_proto->set_type(mind_ir::AttributeProto_AttributeType_IOMONAD);
   } else if (type->isa<CSRTensorType>()) {
     auto csr_tensor_abs = abs->cast<abstract::AbstractCSRTensorPtr>();
-    if (!SetShapeToNodeProto(csr_tensor_abs->element(), attr_proto, seq_string)) {
+    if (!SetShapeToNodeProto(csr_tensor_abs->element(), attr_proto)) {
       return false;
     }
   } else {
@@ -618,7 +611,6 @@ bool IrExportBuilder::SetShapeToNodeProto(const CNodePtr &node, mind_ir::NodePro
   // Get shape of cnode
   // 1. need to get shape from tuple element
   // 2. save shape in TensorProto
-  // 3. save tuple string in ref_attr_name
   MS_EXCEPTION_IF_NULL(node);
   auto type = node->Type();
   auto shape = node->Shape();
@@ -628,14 +620,12 @@ bool IrExportBuilder::SetShapeToNodeProto(const CNodePtr &node, mind_ir::NodePro
     return true;
   }
   ResetTupleIndex();
-  std::string seq_string = "shape:";
   mind_ir::AttributeProto *attr_proto = node_proto->add_attribute();
-  if (!SetShapeToNodeProto(abs, attr_proto, &seq_string)) {
+  if (!SetShapeToNodeProto(abs, attr_proto)) {
     MS_LOG(ERROR) << "Set shape to NodeProto for " << node->DebugString() << " failed.";
     return false;
   }
-  attr_proto->set_ref_attr_name(seq_string);
-  MS_LOG(DEBUG) << "CNode shape: " << seq_string;
+  attr_proto->set_name("shape");
   return true;
 }
 
@@ -798,7 +788,6 @@ bool IrExportBuilder::SetTypeToAttributeProto(const ValuePtr &value, mind_ir::At
   attr_proto->set_type(mind_ir::AttributeProto_AttributeType_TENSORS);
   mind_ir::TensorProto *tensor_proto = attr_proto->add_tensors();
   if (value->isa<Int>()) {
-    attr_proto->set_ref_attr_name("type:value0");
     tensor_proto->set_name("value0");
     auto int_value = value->cast<IntPtr>();
     auto data_type = GetMindirDataBitsIntType(int_value->nbits());
@@ -807,7 +796,6 @@ bool IrExportBuilder::SetTypeToAttributeProto(const ValuePtr &value, mind_ir::At
     }
     tensor_proto->set_data_type(data_type);
   } else if (value->isa<UInt>()) {
-    attr_proto->set_ref_attr_name("type:value0");
     tensor_proto->set_name("value0");
     auto float_value = value->cast<UIntPtr>();
     auto data_type = GetMindirDataBitsUIntType(float_value->nbits());
@@ -816,7 +804,6 @@ bool IrExportBuilder::SetTypeToAttributeProto(const ValuePtr &value, mind_ir::At
     }
     tensor_proto->set_data_type(data_type);
   } else if (value->isa<Float>()) {
-    attr_proto->set_ref_attr_name("type:value0");
     tensor_proto->set_name("value0");
     auto float_value = value->cast<FloatPtr>();
     auto data_type = GetMindirDataBitsFloatType(float_value->nbits());
@@ -825,11 +812,9 @@ bool IrExportBuilder::SetTypeToAttributeProto(const ValuePtr &value, mind_ir::At
     }
     tensor_proto->set_data_type(data_type);
   } else if (value->isa<Bool>()) {
-    attr_proto->set_ref_attr_name("type:value0");
     tensor_proto->set_name("value0");
     tensor_proto->set_data_type(mind_ir::TensorProto_DataType_BOOL);
   } else if (value->isa<TensorType>()) {
-    attr_proto->set_ref_attr_name("type:tensor0");
     tensor_proto->set_name("tensor0");
     auto elem_type = value->cast<TensorTypePtr>()->element();
     if (elem_type->isa<Int>()) {
@@ -866,25 +851,21 @@ bool IrExportBuilder::SetValueToAttributeProto(const ValuePtr &value, mind_ir::A
   } else if (value->isa<Number>() || value->isa<TensorType>()) {
     return SetTypeToAttributeProto(value, attr_proto);
   } else if (value->isa<ValueSequence>()) {
-    ResetTupleIndex();
-    std::string seq_string = "scalar:";
-    attr_proto->set_type(mind_ir::AttributeProto_AttributeType_TENSORS);
-    if (!SetSequenceToAttributeProto(value->cast<ValueSequencePtr>(), attr_proto, &seq_string)) {
+    if (!SetSequenceToAttributeProto(value->cast<ValueSequencePtr>(), attr_proto)) {
       MS_LOG(ERROR) << "Set sequence to AttributeProto failed.";
       return false;
     }
-    attr_proto->set_ref_attr_name(seq_string);
-    MS_LOG(DEBUG) << "Attr string: " << seq_string;
+    MS_LOG(DEBUG) << "Attr string: " << value->type_name();
   } else if (value->isa<tensor::Tensor>()) {
     return SetTensorToAttributeProto(value, attr_proto);
   } else if (value->isa<None>()) {
-    attr_proto->set_ref_attr_name("none");
+    attr_proto->set_type(mind_ir::AttributeProto_AttributeType_NONE);
     MS_LOG(DEBUG) << "Attr string: " << value->type_name();
   } else if (value->isa<Monad>()) {
     if (value->isa<UMonad>()) {
-      attr_proto->set_ref_attr_name("Monad:UMonad");
+      attr_proto->set_type(mind_ir::AttributeProto_AttributeType_UMONAD);
     } else if (value->isa<IOMonad>()) {
-      attr_proto->set_ref_attr_name("Monad:IOMonad");
+      attr_proto->set_type(mind_ir::AttributeProto_AttributeType_IOMONAD);
     } else {
       MS_LOG(ERROR) << "Unsupported Monad type: " << value->type_name();
       return false;
@@ -900,7 +881,6 @@ bool IrExportBuilder::SetScalarToAttributeProto_ir(const ValuePtr &value, mind_i
   if (value == nullptr || attr_proto == nullptr) {
     MS_LOG(EXCEPTION) << "ValuePtr or AttributeProto is null!";
   }
-  attr_proto->set_ref_attr_name("scalar:value0");
   if (value->isa<StringImm>()) {
     attr_proto->set_type(mind_ir::AttributeProto_AttributeType_STRING);
     attr_proto->set_s(GetValue<std::string>(value));
@@ -991,7 +971,7 @@ bool IrExportBuilder::SetTypeToAttributeProto_irs(const ValuePtr &value, mind_ir
     mind_ir::TensorProto *tensor_proto = attr_proto->add_tensors();
     tensor_proto->set_data_type(mind_ir::TensorProto_DataType_BOOL);
   } else if (value->isa<tensor::Tensor>()) {
-    attr_proto->set_type(mind_ir::AttributeProto_AttributeType_TENSOR);
+    attr_proto->set_type(mind_ir::AttributeProto_AttributeType_TENSORS);
     return SetTensorToAttributeProto(value, attr_proto);
   } else {
     MS_LOG(EXCEPTION) << "Unsupported type: " << value->type_name();
@@ -1018,9 +998,6 @@ bool IrExportBuilder::SetScalarToAttributeProto_irs(const ValuePtr &value, mind_
   } else if (value->isa<FP64Imm>()) {
     attr_proto->set_type(mind_ir::AttributeProto_AttributeType_DOUBLE);
     attr_proto->add_doubles(GetValue<double>(value));
-  } else if (value->isa<tensor::Tensor>()) {
-    attr_proto->set_type(mind_ir::AttributeProto_AttributeType_TENSOR);
-    return SetTensorToAttributeProto(value, attr_proto);
   } else {
     MS_LOG(ERROR) << "Unsupported scalar type: " << value->type_name();
     return false;
@@ -1060,15 +1037,10 @@ bool IrExportBuilder::SetScalarToAttributeProtoForInt_irs(const ValuePtr &value,
   return true;
 }
 
-bool IrExportBuilder::SetSeqElemToAttributeProto(const ValuePtr &value, mind_ir::AttributeProto *const attr_proto,
-                                                 std::string *const seq_string) {
+bool IrExportBuilder::SetSeqElemToAttributeProto(const ValuePtr &value, mind_ir::AttributeProto *const attr_proto) {
   if (value == nullptr) {
     MS_LOG(ERROR) << "Value is nullptr";
     return false;
-  }
-  string value_name = "value" + std::to_string(GetTupleIndex());
-  if (seq_string != nullptr) {
-    *seq_string += value_name + ",";
   }
   if (value->isa<StringImm>() || value->isa<Scalar>()) {
     return SetScalarToAttributeProto_irs(value, attr_proto);
@@ -1077,56 +1049,38 @@ bool IrExportBuilder::SetSeqElemToAttributeProto(const ValuePtr &value, mind_ir:
 }
 
 bool IrExportBuilder::SetSequenceToAttributeProto(const ValueSequencePtr &value,
-                                                  mind_ir::AttributeProto *const attr_proto,
-                                                  std::string *const seq_string) {
+                                                  mind_ir::AttributeProto *const attr_proto) {
   if (value == nullptr || attr_proto == nullptr) {
     MS_LOG(EXCEPTION) << "ValueSequencePtr or AttributeProto is null!";
   }
-  if (value->isa<ValueTuple>() && seq_string != nullptr) {
-    *seq_string += "Tuple[";
-    const ValueTuplePtr &tuple_value = value->cast<ValueTuplePtr>();
-    if (tuple_value->value().size() == 0) {
-      *seq_string += "],";
-      MS_LOG(DEBUG) << "SetSequenceToAttributeProto tuple size is 0";
-      return true;
-    }
-    for (const auto &item : tuple_value->value()) {
-      if (item->isa<ValueTuple>()) {
-        if (!SetSequenceToAttributeProto(item->cast<ValueTuplePtr>(), attr_proto, seq_string)) {
-          MS_LOG(ERROR) << "Set sequence to AttributeProto failed.";
-          return false;
-        }
-      } else {
-        if (!SetSeqElemToAttributeProto(item, attr_proto, seq_string)) {
-          MS_LOG(ERROR) << "Set seq elem to AttributeProto failed.";
-          return false;
-        }
+  if (value->isa<ValueTuple>()) {
+    attr_proto->set_type(mind_ir::AttributeProto_AttributeType_TUPLE);
+  } else if (value->isa<ValueList>()) {
+    attr_proto->set_type(mind_ir::AttributeProto_AttributeType_LIST);
+  } else {
+    MS_LOG(EXCEPTION) << "The sequance value should be ValueTuple or ValueList, but it is " << value->ToString();
+  }
+  auto value_sequence = value->cast<ValueSequencePtr>();
+  MS_EXCEPTION_IF_NULL(value_sequence);
+  const auto &values = value_sequence->value();
+  if (values.empty()) {
+    MS_LOG(DEBUG) << "SetSequenceToAttributeProto sequence size is 0";
+    return true;
+  }
+  for (const auto &item : values) {
+    mind_ir::AttributeProto *attr_values = attr_proto->add_values();
+    MS_EXCEPTION_IF_NULL(item);
+    if (item->isa<ValueSequence>()) {
+      if (!SetSequenceToAttributeProto(item->cast<ValueSequencePtr>(), attr_values)) {
+        MS_LOG(ERROR) << "Set sequence to AttributeProto failed.";
+        return false;
+      }
+    } else {
+      if (!SetSeqElemToAttributeProto(item, attr_values)) {
+        MS_LOG(ERROR) << "Set seq elem to AttributeProto failed.";
+        return false;
       }
     }
-    *seq_string += "],";
-  } else if (value->isa<ValueList>() && seq_string != nullptr) {
-    *seq_string += "List[";
-    const ValueListPtr &list_value = value->cast<ValueListPtr>();
-    if (list_value->value().size() == 0) {
-      *seq_string += "],";
-      MS_LOG(DEBUG) << "SetSequenceToAttributeProto list size is 0.";
-      return true;
-    }
-    for (const auto &item : list_value->value()) {
-      MS_EXCEPTION_IF_NULL(item);
-      if (item->isa<ValueList>()) {
-        if (!SetSequenceToAttributeProto(item->cast<ValueListPtr>(), attr_proto, seq_string)) {
-          MS_LOG(ERROR) << "Set sequence to AttributeProto failed.";
-          return false;
-        }
-      } else {
-        if (!SetSeqElemToAttributeProto(item, attr_proto, seq_string)) {
-          MS_LOG(ERROR) << "Set seq elem to AttributeProto failed.";
-          return false;
-        }
-      }
-    }
-    *seq_string += "],";
   }
   return true;
 }
@@ -1145,9 +1099,35 @@ std::string GetBinaryProtoString(const FuncGraphPtr &func_graph) {
   return ret;
 }
 
-ModelProtoPtr GetBinaryProto(const FuncGraphPtr &func_graph, const FuncGraphPtr &param_layout_fg) {
+bool DumpBinaryProto(const FuncGraphPtr &func_graph, const std::string &file_path,
+                     const FuncGraphPtr &param_layout_fg) {
   auto exporter = std::make_shared<IrExporter>(std::make_shared<IrExportBuilder>());
-  auto result = exporter->GetDumpProto(func_graph, param_layout_fg);
-  return result;
+  auto proto = exporter->GetDumpProto(func_graph, param_layout_fg);
+  if (proto == nullptr) {
+    MS_LOG(ERROR) << "Get binary proto for graph " << func_graph->ToString() << " failed.";
+    return false;
+  }
+
+  auto realpath = Common::CreatePrefixPath(file_path, true);
+  if (!realpath.has_value()) {
+    MS_LOG(ERROR) << "Get real path of file " << file_path << " failed.";
+    return false;
+  }
+
+  ChangeFileMode(realpath.value(), S_IWUSR);
+  std::ofstream fout(realpath.value());
+  if (!fout.is_open()) {
+    MS_LOG(ERROR) << "Open the file '" << realpath.value() << "' failed!" << ErrnoToString(errno);
+    return false;
+  }
+
+  if (!proto->SerializeToOstream(&fout)) {
+    MS_LOG(ERROR) << "Failed to write the mindir proto to file " << realpath.value();
+    fout.close();
+    return false;
+  }
+  fout.close();
+  ChangeFileMode(realpath.value(), S_IRUSR);
+  return true;
 }
 }  // namespace mindspore

@@ -92,6 +92,7 @@ class LiteSession : public session::LiteSession {
 
  protected:
   static void ConvertTensorsQuantParam(const schema::Tensor *src_tensor, lite::Tensor *dst_tensor);
+  int CheckTensorValid(lite::Tensor *dst_tensor);
   int ConvertTensorsData(const lite::LiteModel *model, size_t tensor_index, lite::Tensor *dst_tensor);
   lite::Tensor *ConvertTensor(const schema::Tensor &src_tensor);
   int ConvertTensors(const lite::Model *model);
@@ -103,10 +104,14 @@ class LiteSession : public session::LiteSession {
   void InitGraphOutputNodeMap(const lite::Model *model);
   void InitGraphOutputTensorMap(const lite::Model *model);
   void AdjustModelOutputTensorInitRefCount(const lite::Model *model);
+  int UpdateInputShapeMap();
   int ResizeInputs(const std::vector<mindspore::tensor::MSTensor *> &inputs, const std::vector<std::vector<int>> &dims);
   int SetAllocatorForDelegateKernels(const kernel::LiteKernel *kernel);
   int PrepareKernels(const Model *model);
   int SetTensorInitRefCount(const Model *model);
+#ifdef ENABLE_V0
+  void TensorNameCompatibleWithV0(const lite::Model *model);
+#endif
 #ifndef CONTROLFLOW_TENSORLIST_CLIP
   int SetNonTaiCallSubgraphOutputInitRefCount(const std::vector<kernel::LiteKernel *> &non_tail_call_kernels);
 #endif
@@ -114,7 +119,7 @@ class LiteSession : public session::LiteSession {
     const std::vector<kernel::LiteKernel *> &kernels,
     const std::unordered_map<Tensor *, Tensor *> isolate_input_map = std::unordered_map<Tensor *, Tensor *>());
   static void FreePackOpWeight(const std::vector<kernel::LiteKernel *> &kernels);
-#ifdef USING_SERVING
+#ifdef SERVER_INFERENCE
   int IniPackWeightData(Model *model);
 #endif
 
@@ -131,6 +136,7 @@ class LiteSession : public session::LiteSession {
  private:
   int IsolateOutputTensor();
   bool IsIsolatedSubGraph(const kernel::LiteKernel *kernel);
+  void UpdateGraphOutputMap(const std::vector<kernel::LiteKernel *> &kernel);
   void UpdateLinkInfoForIsolateOutput();
   std::unordered_map<Tensor *, Tensor *> isolate_graph_output_map_; /* <calculate-tensor,  graph-output-tensor> */
   std::unordered_map<Tensor *, Tensor *> isolate_input_map_;        /* <calculate-tensor,  src-subgraph-input-tensor> */
@@ -156,6 +162,8 @@ class LiteSession : public session::LiteSession {
   std::vector<mindspore::tensor::MSTensor *> input_vec_;
   // graph input tensor name -- input tensors
   std::unordered_map<std::string, mindspore::tensor::MSTensor *> input_map_;
+  // graph input tensor -- input tensor shape
+  std::unordered_map<Tensor *, std::vector<int>> input_shape_map_;
   // graph output node name -- output tensors
   std::unordered_map<std::string, std::vector<mindspore::tensor::MSTensor *>> output_node_map_;
 

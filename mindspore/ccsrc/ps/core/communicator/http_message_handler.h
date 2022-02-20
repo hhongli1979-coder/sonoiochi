@@ -91,7 +91,7 @@ class HttpMessageHandler {
 
   // Make sure code and all response body has finished set
   void SendResponse();
-  void QuickResponse(int code, const unsigned char *body, size_t len);
+  void QuickResponse(int code, const void *body, size_t len);
   void SimpleResponse(int code, const HttpHeaders &headers, const std::string &body);
   void ErrorResponse(int code, const RequestProcessResult &status);
 
@@ -111,7 +111,7 @@ class HttpMessageHandler {
   std::shared_ptr<std::vector<char>> body();
   void set_body(const std::shared_ptr<std::vector<char>> &body);
   nlohmann::json request_message() const;
-  RequestProcessResult ParseValueFromKey(const std::string &key, int32_t *const value);
+  RequestProcessResult ParseValueFromKey(const std::string &key, uint32_t *const value);
 
   // Parse node ids when receiving an http request for scale in
   RequestProcessResult ParseNodeIdsFromKey(const std::string &key, std::vector<std::string> *const value);

@@ -20,7 +20,7 @@ mindspore.nn.CosineDecayLR
 
     **输入：**
 
-    - **global_step** (Tensor) - 当前step数。
+    - **global_step** (Tensor) - 当前step数，即current_step。
 
     **输出：**
 
@@ -28,25 +28,7 @@ mindspore.nn.CosineDecayLR
 
     **异常：**
 
-    - **TypeError:** `min_lr` 或  `max_lr` 不是float。
-    - **TypeError:** `decay_steps` 不是整数。
-    - **ValueError:** `min_lr` 小于0或 `decay_steps` 小于1。
-    - **ValueError:** `max_lr` 小于或等于0。
-
-    **支持平台：**
-
-    ``Ascend`` ``GPU``
-
-    **样例：**
-
-    >>> import mindspore
-    >>> from mindspore import Tensor, nn
-    >>>
-    >>> min_lr = 0.01
-    >>> max_lr = 0.1
-    >>> decay_steps = 4
-    >>> global_steps = Tensor(2, mindspore.int32)
-    >>> cosine_decay_lr = nn.CosineDecayLR(min_lr, max_lr, decay_steps)
-    >>> result = cosine_decay_lr(global_steps)
-    >>> print(result)
-    0.055
+    - **TypeError** - `min_lr` 或  `max_lr` 不是float。
+    - **TypeError** - `decay_steps` 不是整数。
+    - **ValueError** - `min_lr` 小于0或 `decay_steps` 小于1。
+    - **ValueError** - `max_lr` 小于或等于0。

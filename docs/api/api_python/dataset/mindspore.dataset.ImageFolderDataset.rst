@@ -19,12 +19,12 @@ mindspore.dataset.ImageFolderDataset
     - **decode** (bool, 可选) - 是否对读取的图片进行解码操作，默认值：False，不解码。
     - **num_shards** (int, 可选) - 指定分布式训练时将数据集进行划分的分片数，默认值：None。指定此参数后， `num_samples` 表示每个分片的最大样本数。
     - **shard_id** (int, 可选) - 指定分布式训练时使用的分片ID号，默认值：None。只有当指定了 `num_shards` 时才能指定此参数。
-    - **cache** (DatasetCache, 可选) - 单节点数据缓存服务，用于加快数据集处理，详情请阅读`单节点数据缓存 <https://www.mindspore.cn/docs/programming_guide/zh-CN/master/cache.html>`_ 。默认值：None，不使用缓存。
+    - **cache** (DatasetCache, 可选) - 单节点数据缓存服务，用于加快数据集处理，详情请阅读 `单节点数据缓存 <https://www.mindspore.cn/docs/programming_guide/zh-CN/master/cache.html>`_ 。默认值：None，不使用缓存。
 
     **异常：**
 
     - **RuntimeError** - `dataset_dir` 不包含任何数据文件。
-    - **RuntimeError** - `num_parallel_workers` 参数超过系统最大线程数。
+    - **ValueError** - `num_parallel_workers` 参数超过系统最大线程数。
     - **RuntimeError** - 同时指定了 `sampler` 和 `shuffle` 参数。
     - **RuntimeError** - 同时指定了 `sampler` 和 `num_shards` 参数。
     - **RuntimeError** - 指定了 `num_shards` 参数，但是未指定 `shard_id` 参数。
@@ -62,22 +62,6 @@ mindspore.dataset.ImageFolderDataset
          - False
          - 不允许
 
-    **样例：**
-
-    >>> image_folder_dataset_dir = "/path/to/image_folder_dataset_directory"
-    >>>
-    >>> # 1）使用8个线程读取image_folder_dataset_dir中的所有图像文件。
-    >>> dataset = ds.ImageFolderDataset(dataset_dir=image_folder_dataset_dir,
-    ...                                 num_parallel_workers=8)
-    >>>
-    >>> # 2）从标签为0和1的cat文件夹为和dog文件夹中读取所有图像文件。
-    >>> dataset = ds.ImageFolderDataset(dataset_dir=image_folder_dataset_dir,
-    ...                                 class_indexing={"cat":0, "dog":1})
-    >>>
-    >>> # 3）读取image_folder_dataset_dir中所有扩展名为.JPEG和.png（区分大小写）的图像文件。
-    >>> dataset = ds.ImageFolderDataset(dataset_dir=image_folder_dataset_dir,
-    ...                                 extensions=[".JPEG", ".png"])
-
     **关于ImageFolderDataset：**
 
     您可以将图片数据文件构建成如下目录结构，并通过MindSpore的API进行读取。
@@ -104,6 +88,8 @@ mindspore.dataset.ImageFolderDataset
     .. include:: mindspore.dataset.Dataset.add_sampler.rst
 
     .. include:: mindspore.dataset.Dataset.rst
+
+    .. include:: mindspore.dataset.Dataset.d.rst
 
     .. include:: mindspore.dataset.Dataset.use_sampler.rst
 
