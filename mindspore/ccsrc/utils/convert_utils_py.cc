@@ -37,7 +37,7 @@
 #include "ir/dtype/tensor_type.h"
 #include "utils/ms_context.h"
 #include "utils/convert_utils.h"
-#include "backend/session/anf_runtime_algorithm.h"
+#include "backend/common/session/anf_runtime_algorithm.h"
 
 namespace mindspore {
 py::object BuiltinsToPyData(const Any &value);
@@ -652,6 +652,7 @@ ShapeVector ConvertToShapeVector(const ValuePtr &shape_ptr, const VectorRef &val
       if (tensorptr->DataDim() != 0) {
         MS_LOG(EXCEPTION) << "Element in COOTensor's shape must be scalar!";
       }
+      tensorptr->data_sync(false);
       shape.push_back(*(static_cast<int64_t *>(tensorptr->data_c())));
     }
   }

@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -137,7 +137,7 @@ VectorRef TransposeFusion::DefineTransTransPattern() const {
   MS_CHECK_TRUE_RET(is_transpose1 != nullptr, {});
   auto is_transpose2 = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimTranspose>);
   MS_CHECK_TRUE_RET(is_transpose2 != nullptr, {});
-  auto transpose_param = std::make_shared<CondVar>(IsParamNode);
+  auto transpose_param = std::make_shared<CondVar>(IsParamOrValueNodeWithData);
   MS_CHECK_TRUE_RET(transpose_param != nullptr, {});
   VectorRef trans_trans_ref = VectorRef({is_transpose2, is_transpose1, transpose_param});
   return trans_trans_ref;
@@ -274,11 +274,11 @@ int TransposeFusion::AdjustAxis(const mindspore::AnfNodePtr &node) const {
   MS_CHECK_TRUE_RET(axis >= 0 && static_cast<size_t>(axis) < perm.size(), lite::RET_ERROR);
   auto axis_attr = !utils::isa<ValueSequencePtr>(axis_value_ptr) ? MakeValue<int64_t>(perm.at(axis))
                                                                  : MakeValue<std::vector<int64_t>>({perm.at(axis)});
-  prim->AddAttr(ops::kAxis, axis_attr);
+  (void)prim->AddAttr(ops::kAxis, axis_attr);
   if (perm == kNC2NH) {
-    prim->AddAttr(ops::kFormat, MakeValue<int64_t>(NCHW));
+    (void)prim->AddAttr(ops::kFormat, MakeValue<int64_t>(NCHW));
   } else if (perm == kNH2NC) {
-    prim->AddAttr(ops::kFormat, MakeValue<int64_t>(NHWC));
+    (void)prim->AddAttr(ops::kFormat, MakeValue<int64_t>(NHWC));
   }
   return lite::RET_OK;
 }

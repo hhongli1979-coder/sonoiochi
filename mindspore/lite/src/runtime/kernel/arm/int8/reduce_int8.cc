@@ -220,11 +220,9 @@ void ReduceInt8CPUKernel::ReduceMean4DCalQuantParam() {
 
 int ReduceInt8CPUKernel::CalculateQuantArgs() {
   lite::Tensor *input = in_tensors_.at(0);
-  CHECK_NULL_RETURN(input);
-  MS_CHECK_TRUE_MSG(!input->quant_params().empty(), RET_ERROR, "input quant_params is empty.");
   lite::Tensor *output = out_tensors_.at(0);
-  CHECK_NULL_RETURN(output);
-  MS_CHECK_TRUE_MSG(!output->quant_params().empty(), RET_ERROR, "output quant_params is empty.");
+  MS_CHECK_TRUE_MSG(!input->quant_params().empty(), RET_ERROR, "Input quant_params cannot be empty.");
+  MS_CHECK_TRUE_MSG(!output->quant_params().empty(), RET_ERROR, "Output quant_params cannot be empty.");
   quant_arg_.in_scale_ = input->quant_params().front().scale;
   quant_arg_.in_zp_ = input->quant_params().front().zeroPoint;
   quant_arg_.out_scale_ = output->quant_params().front().scale;
@@ -371,7 +369,7 @@ void ReduceInt8CPUKernel::FreeTmpBuffer() {
 
 int ReduceInt8CPUKernel::ReSize() { return ReduceBaseCPUKernel::ReSize(); }
 
-int ReduceInt8Impl(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
+int ReduceInt8Impl(void *cdata, int task_id, float, float) {
   auto reduce = reinterpret_cast<ReduceInt8CPUKernel *>(cdata);
   CHECK_NULL_RETURN(reduce);
   auto error_code = reduce->CallReduceUnit(task_id);
@@ -382,7 +380,7 @@ int ReduceInt8Impl(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   return RET_OK;
 }
 
-int ReduceMeanPatternInt8Impl(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
+int ReduceMeanPatternInt8Impl(void *cdata, int task_id, float, float) {
   auto reduce = reinterpret_cast<ReduceInt8CPUKernel *>(cdata);
   auto error_code = reduce->Reduce4DExecute(task_id);
   if (error_code != RET_OK) {

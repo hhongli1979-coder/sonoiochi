@@ -1,15 +1,16 @@
 add_definitions(-DPRIMITIVE_WRITEABLE)
 add_definitions(-DUSE_GLOG)
+set(USE_GLOG on)
 
 set(SRC_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../../src)
 
 set(CCSRC_SRC
-        ${CCSRC_DIR}/backend/optimizer/common/pattern_engine.cc
-        ${CCSRC_DIR}/backend/optimizer/common/visit.cc
-        ${CCSRC_DIR}/backend/optimizer/common/optimizer.cc
+        ${CCSRC_DIR}/backend/common/optimizer/pattern_engine.cc
+        ${CCSRC_DIR}/backend/common/optimizer/visit.cc
+        ${CCSRC_DIR}/backend/common/optimizer/optimizer.cc
         )
 
-include_directories(${TOP_DIR}/mindspore/ccsrc/backend/kernel_compiler/cpu)
+include_directories(${TOP_DIR}/mindspore/ccsrc/plugin/device/cpu/kernel)
 
 if(NOT WIN32 AND NOT MSLITE_ENABLE_ACL)
     set(CMAKE_C_FLAGS  "${CMAKE_C_FLAGS} -rdynamic -fvisibility=hidden")
@@ -99,6 +100,7 @@ set(LITE_SRC ${API_SRC}
         ${SRC_DIR}/runtime/inner_allocator.cc
         ${SRC_DIR}/runtime/runtime_allocator.cc
         ${SRC_DIR}/runtime/infer_manager.cc
+        ${SRC_DIR}/runtime/runtime_shape_fusion_pass.cc
         ${SRC_DIR}/runtime/runtime_pass.cc
         ${SRC_DIR}/inner_context.cc
         ${SRC_DIR}/tensor.cc
@@ -186,6 +188,7 @@ ms_protobuf_generate(PROTO_SRCS PROTO_HDRS ${PROTO_FILE})
 
 add_library(proto_mid OBJECT ${PROTO_SRCS})
 target_compile_options(proto_mid PRIVATE "-Wno-array-bounds")
+target_compile_options(core_proto_obj PRIVATE "-Wno-array-bounds")
 
 set(TFLITE_FBS_FILES
         ${TOP_DIR}/third_party/proto/tensorflow/lite/schema.fbs
@@ -233,7 +236,7 @@ target_link_libraries(converter_lite PRIVATE
         proto_mid
         ${SECUREC_LIBRARY}
         mindspore::json
-        -Wl,--whole-archive mindspore_core -Wl,--no-whole-archive
+        mindspore_core
         mslite_converter_plugin
         mindspore::glog
         mindspore::protobuf

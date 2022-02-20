@@ -74,7 +74,7 @@ AbstractBasePtr InferImplSwitchLayer(const AnalysisEnginePtr &, const PrimitiveP
   abstract::CheckArgsSize(op_name, args_spec_list, kSwitchLayerInputNum);
   auto index = CheckArg<AbstractTensor>(op_name, args_spec_list, 0);
   auto &input_shape = index->shape()->shape();
-  if (!input_shape.empty()) {
+  if (!input_shape.empty() && (input_shape.size() != 1 || input_shape[0] != 1)) {
     MS_EXCEPTION(ValueError) << op_name << " index must be a 0 dimension tensor, but got a " << input_shape.size()
                              << " dimension tensor";
   }
@@ -205,11 +205,12 @@ AbstractBasePtr InferImplIsCSRFunc(const AnalysisEnginePtr &, const PrimitivePtr
   auto func = CheckArg<AbstractFunction>(primitive->name(), args_spec_list, 0);
   MS_EXCEPTION_IF_NULL(func);
   auto prim_func = dyn_cast<PrimitiveAbstractClosure>(func);
-  MS_EXCEPTION_IF_NULL(prim_func);
-  PrimitivePtr prim = prim_func->prim();
-  std::string name = prim->name();
-  if (name == "S-Prim-MakeCSRTensor") {
-    return std::make_shared<AbstractScalar>(1);
+  if (prim_func != nullptr) {
+    PrimitivePtr prim = prim_func->prim();
+    std::string name = prim->name();
+    if (name == "S-Prim-MakeCSRTensor") {
+      return std::make_shared<AbstractScalar>(1);
+    }
   }
   return std::make_shared<AbstractScalar>(0);
 }

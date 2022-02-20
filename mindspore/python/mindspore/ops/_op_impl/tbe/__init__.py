@@ -167,7 +167,9 @@ from .bn_training_reduce_ds import _bn_training_reduce_ds_tbe
 from .bn_training_reduce_grad import _bn_training_reduce_grad_tbe
 from .bn_training_reduce_grad_ds import _bn_training_reduce_grad_ds_tbe
 from .bn_training_update import _bn_training_update_tbe
+from .bn_training_update_ds import _bn_training_update_ds_tbe
 from .bn_training_update_grad import _bn_training_update_grad_tbe
+from .bn_training_update_grad_ds import _bn_training_update_grad_ds_tbe
 from .bn_infer import _bn_infer_tbe
 from .bn_infer_grad import _bn_infer_grad_tbe
 from .bn_inference import _bn_inference_tbe
@@ -231,7 +233,9 @@ from .softmax import _softmax_tbe
 from .softmax_ds import _softmax_ds_tbe
 from .softsign import _softsign_tbe
 from .softplus import _softplus_tbe
+from .softplus_ds import _softplus_ds_tbe
 from .softplus_grad import _softplus_grad_tbe
+from .softplus_grad_ds import _softplus_grad_ds_tbe
 from .softmax_grad_ext import _softmax_grad_ext_tbe
 from .square import _square_tbe
 from .square_ds import _square_ds_tbe
@@ -405,6 +409,7 @@ from .reciprocal_grad_ds import _reciprocal_grad_ds_tbe
 from .sqrt_grad import _sqrt_grad_tbe
 from .sqrt_grad_ds import _sqrt_grad_ds_tbe
 from .rsqrt_grad import _rsqrt_grad_tbe
+from .rsqrt_grad_ds import _rsqrt_grad_ds_tbe
 from .scatter_add import _scatter_add_tbe
 from .scatter_add_ds import _scatter_add_ds_tbe
 from .atan2 import _atan2_tbe

@@ -19,6 +19,7 @@ import math
 import copy
 import numpy as np
 from scipy import linalg as la
+from mindspore.context import ParallelMode
 import mindspore.nn as nn
 from mindspore.nn.optim import LARS
 from mindspore import log as logger
@@ -26,6 +27,7 @@ from mindspore.common import Parameter
 from mindspore.communication.management import get_group_size
 from mindspore.train.serialization import load_checkpoint
 from mindspore.parallel._utils import _get_global_rank
+from mindspore.parallel._auto_parallel_context import auto_parallel_context
 from .less_batch_normalization import CommonHeadLastFN
 
 
@@ -276,7 +278,7 @@ class ParameterProcess:
         return group_params
 
 
-def _get_local_pca_mat_path(weight_load_dir, pca_mat_path, n_component, device_number):
+def _get_local_pca_mat_path(weight_load_dir, pca_mat_path, n_component, device_number, network):
     """
     get local pca mat path.
 
@@ -285,6 +287,7 @@ def _get_local_pca_mat_path(weight_load_dir, pca_mat_path, n_component, device_n
         pca_mat_path (str): the path to load pca mat. Default: None.
         n_component (int): pca component.
         device_number (int): device number.
+        network (Cell): The network.
     """
     if pca_mat_path is not None and os.path.exists(pca_mat_path) and os.path.isfile(pca_mat_path) and \
             pca_mat_path.endswith(".npy"):
@@ -312,20 +315,25 @@ def _get_local_pca_mat_path(weight_load_dir, pca_mat_path, n_component, device_n
     if pca_mat_exist:
         pca_mat = np.load(full_pca_mat_path)
     else:
-        data = _load_weights(weight_load_dir)
+        data = _load_weights(weight_load_dir, network)
         pca_mat = _compute_pca_mat(data, n_component)
         np.save(full_pca_mat_path, pca_mat)
     _save_local_pca_mat(pca_mat, full_pca_mat_path, n_component)
     return local_pca_mat_path
 
 
-def _load_weights(weight_load_dir):
+def _load_weights(weight_load_dir, network):
     """
     load weights.
 
     Args:
         weight_load_dir (str): The weight(ckpt) file directory to be load.
+        network (Cell): The network.
     """
+    param_requires_grad_list = []
+    for param in network.trainable_params():
+        param_requires_grad_list.append(param.name)
+
     param_mat_tuple = ()
     weight_file_list = os.listdir(weight_load_dir)
     for file in weight_file_list:
@@ -334,8 +342,9 @@ def _load_weights(weight_load_dir):
         file_path = os.path.join(weight_load_dir, file)
         param_dict = load_checkpoint(file_path)
         param_tuple = ()
-        for _, value in param_dict.items():
-            param_tuple += (value.asnumpy().reshape((1, -1)),)
+        for key, value in param_dict.items():
+            if key in param_requires_grad_list:
+                param_tuple += (value.asnumpy().reshape((1, -1)),)
         param = np.concatenate(param_tuple, axis=1)
         param_mat_tuple += (param,)
     param_mat = np.concatenate(param_mat_tuple, axis=0)
@@ -466,7 +475,8 @@ def _save_local_pca_mat(pca_mat, full_pca_mat_path, n_component):
         full_pca_mat_path (str): the path of full pca mat.
         n_component (int): pca component.
     """
-    rank_size = get_group_size()
+    parallel_mode = auto_parallel_context().get_parallel_mode()
+    rank_size = 1 if parallel_mode == ParallelMode.STAND_ALONE else get_group_size()
     local_dim = math.ceil(n_component / rank_size)
     for rank_id in range(rank_size):
         start_index = rank_id * local_dim

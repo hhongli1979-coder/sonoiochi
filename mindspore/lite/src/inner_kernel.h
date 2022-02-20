@@ -64,6 +64,8 @@ class InnerKernel : public Kernel {
 
   virtual bool CheckInputsValid() const { return true; }
 
+  virtual bool CheckParamsValid() const { return true; }
+
   virtual int FreeInWorkTensor() const {
     for (auto &in_tensor : this->in_tensors()) {
       MS_ASSERT(in_tensor != nullptr);
@@ -78,7 +80,7 @@ class InnerKernel : public Kernel {
 
   bool InferShapeDone() const {
     if (std::any_of(in_tensors_.begin(), in_tensors_.end(),
-                    [](lite::Tensor *input) { return input->data_type() == kObjectTypeTensorType; })) {
+                    [](const lite::Tensor *input) { return input->data_type() == kObjectTypeTensorType; })) {
       return false;
     }
     auto shape = out_tensors_.front()->shape();
@@ -91,18 +93,6 @@ class InnerKernel : public Kernel {
   schema::PrimitiveType type() const override {
     return (this->op_parameter_ != nullptr) ? schema::PrimitiveType(this->op_parameter_->type_)
                                             : schema::PrimitiveType_NONE;
-  }
-
-  void set_inputs(const std::vector<mindspore::tensor::MSTensor *> &in_tensors) {
-    this->in_tensors_.resize(in_tensors.size());
-    (void)std::transform(in_tensors.begin(), in_tensors.end(), in_tensors_.begin(),
-                         [](mindspore::tensor::MSTensor *tensor) { return static_cast<lite::Tensor *>(tensor); });
-  }
-
-  void set_outputs(const std::vector<mindspore::tensor::MSTensor *> &out_tensors) {
-    this->out_tensors_.resize(out_tensors.size());
-    (void)std::transform(out_tensors.begin(), out_tensors.end(), out_tensors_.begin(),
-                         [](mindspore::tensor::MSTensor *tensor) { return static_cast<lite::Tensor *>(tensor); });
   }
 
   const std::vector<mindspore::MSTensor> &inputs() override {

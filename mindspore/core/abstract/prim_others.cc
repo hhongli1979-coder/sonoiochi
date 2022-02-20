@@ -81,6 +81,12 @@ AbstractBasePtr InferImplEnvironGet(const AnalysisEnginePtr &, const PrimitivePt
   auto expected = key_value_track->abstract();
   MS_EXCEPTION_IF_NULL(expected);
   (void)expected->Join(dflt);
+  // If expected is AbstractRef, return it's AbstractTensor as Value type other than Reference type.
+  if (expected->isa<AbstractRef>()) {
+    const auto &abs_ref = expected->cast<AbstractRefPtr>();
+    MS_EXCEPTION_IF_NULL(abs_ref);
+    return abs_ref->CloneAsTensor();
+  }
   return expected;
 }
 
@@ -107,6 +113,11 @@ AbstractBasePtr InferImplEnvironAdd(const AnalysisEnginePtr &, const PrimitivePt
   // args: Three objects of a subclass of AbstractBase, env, key, dflt(default).
   CheckArgsSize(primitive->name(), args_spec_list, 2);
   return std::make_shared<AbstractScalar>(kAnyValue, std::make_shared<EnvType>());
+}
+
+AbstractBasePtr InferImplEnvironDestroyAll(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                           const AbstractBasePtrList &args_spec_list) {
+  return std::make_shared<abstract::AbstractScalar>(kAnyValue, std::make_shared<Bool>());
 }
 
 AbstractBasePtr InferImplMakeRefKey(const AnalysisEnginePtr &, const PrimitivePtr &prim, const AbstractBasePtrList &) {

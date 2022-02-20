@@ -19,12 +19,12 @@
 #include "include/errorcode.h"
 #include "nnacl/fp32/activation_fp32.h"
 #include "nnacl/scale.h"
-#include "src/common/prim_inner.h"
 
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
 
 namespace mindspore::kernel {
+constexpr int LOG_PREFIX_SCALE = 2;
 static std::set<EltwiseOperator> SupportedOperators = {
   // Arithmetic Primitive
   Operator_Mul,
@@ -131,6 +131,13 @@ FusionEltwiseParameter *CreateFusionEltwiseParameter(
   return CreateParam(node, replace_map);
 }
 
+bool CheckDateTypeSupport(lite::Tensor *tensor) {
+  if (tensor->data_type() != kNumberTypeFloat16 && tensor->data_type() != kNumberTypeFloat32) {
+    return false;
+  }
+  return true;
+}
+
 bool IsEltwiseAndOperatorSupported(LiteKernel *node) {
   MS_ASSERT(node);
   if (!IsOperatorSupported(node)) {
@@ -141,31 +148,36 @@ bool IsEltwiseAndOperatorSupported(LiteKernel *node) {
   }
   auto *output_tensor = node->out_tensors()[0];
   MS_ASSERT(output_tensor);
-  auto output_info = GpuTensorInfo(output_tensor);
+  auto output_info = GpuTensorInfo::CreateGpuTensorInfo(output_tensor);
+  if (output_info == nullptr) {
+    MS_LOG(ERROR) << "Create gpu tensor info failed.";
+    return RET_ERROR;
+  }
   auto output_shape = output_tensor->shape();
   for (auto *in_tensor : node->in_tensors()) {
     MS_ASSERT(in_tensor);
     auto shape = in_tensor->shape();
     bool is_scalar = shape.empty() || (shape.size() == DIMENSION_1D && shape.front() == 1);
-    bool is_vector = shape.size() == DIMENSION_1D && shape.front() == static_cast<int>(output_info.C);
-    bool _111C = shape.size() == DIMENSION_4D && shape[0] == 1 && shape[1] == 1 && shape[2] == 1 &&
-                 shape[3] == static_cast<int>(output_info.C);
+    bool is_vector = shape.size() == DIMENSION_1D && shape.front() == static_cast<int>(output_info->C);
+    bool _111C = shape.size() == DIMENSION_4D && shape[kNHWC_N] == 1 && shape[kNHWC_H] == 1 && shape[kNHWC_W] == 1 &&
+                 shape[kNHWC_C] == static_cast<int>(output_info->C);
     bool same_with_out = shape == output_shape;
     if (!(is_scalar || is_vector || _111C || same_with_out)) {
       return false;
     }
-    if (in_tensor->data_type() != kNumberTypeFloat16 && in_tensor->data_type() != kNumberTypeFloat32) {
+    if (!CheckDateTypeSupport(in_tensor)) {
       return false;
     }
   }
-  if (output_tensor->data_type() != kNumberTypeFloat16 && output_tensor->data_type() != kNumberTypeFloat32) {
-    return false;
-  }
-  return true;
+  return CheckDateTypeSupport(output_tensor);
 }
 
 int FusionEltwiseOpenCLKernel::Prepare() {
   std::string source = Codegen();
+  if (source.empty()) {
+    MS_LOG(ERROR) << "Codegen source failed.";
+    return RET_ERROR;
+  }
   const std::string program_name = "FusionEltwise\n" + source;
   const std::string kernel_name = "FusionEltwise";
   if (!ocl_runtime_->LoadSource(program_name, source)) {
@@ -188,7 +200,7 @@ int FusionEltwiseOpenCLKernel::Prepare() {
     MS_LOG(ERROR) << "InitWeights failed.";
     return ret;
   }
-  SetGlobalLocal();
+  (void)SetGlobalLocal();
   if (SetConstArgs() != RET_OK) {
     MS_LOG(ERROR) << "SeConstArgs failed.";
     return RET_ERROR;
@@ -223,9 +235,13 @@ int FusionEltwiseOpenCLKernel::InitWeights() {
                                                                   : *(reinterpret_cast<float32_t *>(tensor->data()));
         scalar_weights_.push_back(value);
       } else {
-        auto tensor_info = GpuTensorInfo(tensor);
-        size_t num = tensor_info.ElementsNum;
-        size_t size = tensor_info.Image2DSize;
+        auto tensor_info = GpuTensorInfo::CreateGpuTensorInfo(tensor);
+        if (tensor_info == nullptr) {
+          MS_LOG(ERROR) << "Create gpu tensor info failed.";
+          return RET_ERROR;
+        }
+        size_t num = tensor_info->ElementsNum;
+        size_t size = tensor_info->Image2DSize;
         void *buffer = allocator->Malloc(size, lite::opencl::MemType::BUF);
         if (buffer == nullptr) {
           MS_LOG(ERROR) << "Malloc failed.";
@@ -269,9 +285,13 @@ int FusionEltwiseOpenCLKernel::InitWeights() {
         float value = *reinterpret_cast<float *>(tensor->data());
         scalar_weights_.push_back(value);
       } else {
-        auto tensor_info = GpuTensorInfo(tensor);
-        size_t num = tensor_info.ElementsNum;
-        size_t size = tensor_info.Image2DSize;
+        auto tensor_info = GpuTensorInfo::CreateGpuTensorInfo(tensor);
+        if (tensor_info == nullptr) {
+          MS_LOG(ERROR) << "Create gpu tensor info failed.";
+          return RET_ERROR;
+        }
+        size_t num = tensor_info->ElementsNum;
+        size_t size = tensor_info->Image2DSize;
         void *buffer = allocator->Malloc(size, lite::opencl::MemType::BUF);
         if (buffer == nullptr) {
           MS_LOG(ERROR) << "Malloc failed.";
@@ -295,17 +315,26 @@ int FusionEltwiseOpenCLKernel::InitWeights() {
 }
 #endif
 
-void FusionEltwiseOpenCLKernel::SetGlobalLocal() {
-  auto output = GpuTensorInfo(out_tensors_.front());
-  global_size_ = {output.N * output.H, output.W, output.Slice};
+int FusionEltwiseOpenCLKernel::SetGlobalLocal() {
+  auto output = GpuTensorInfo::CreateGpuTensorInfo(out_tensors_.front());
+  if (output == nullptr) {
+    MS_LOG(ERROR) << "Create gpu tensor info failed.";
+    return RET_ERROR;
+  }
+  global_size_ = {output->N * output->D * output->H, output->W, output->Slice};
   local_size_ = {};
   AlignGlobalLocal(global_size_, local_size_);
+  return RET_OK;
 }
 
 int FusionEltwiseOpenCLKernel::SetConstArgs() {
-  auto output = GpuTensorInfo(out_tensors_.front());
-  cl_int4 output_shape = {static_cast<cl_int>(output.N), static_cast<cl_int>(output.H), static_cast<cl_int>(output.W),
-                          static_cast<cl_int>(output.C)};
+  auto output = GpuTensorInfo::CreateGpuTensorInfo(out_tensors_.front());
+  if (output == nullptr) {
+    MS_LOG(ERROR) << "Create gpu tensor info failed.";
+    return RET_ERROR;
+  }
+  cl_int4 output_shape = {static_cast<cl_int>(output->N), static_cast<cl_int>(output->D * output->H),
+                          static_cast<cl_int>(output->W), static_cast<cl_int>(output->C)};
   int arg_idx = 0;
   int scalar_idx = 0;
   int buffer_idx = 0;
@@ -403,15 +432,19 @@ std::string FusionEltwiseOpenCLKernel::Codegen() {
           "    return;\n"
           "  }\n";
 
-  auto output = GpuTensorInfo(out_tensors_.front());
+  auto output = GpuTensorInfo::CreateGpuTensorInfo(out_tensors_.front());
+  if (output == nullptr) {
+    MS_LOG(ERROR) << "Create gpu tensor info failed.";
+    return "";
+  }
   for (size_t i = 0; i < in_tensors_.size(); ++i) {
     auto *tensor = in_tensors_[i];
     MS_ASSERT(tensor);
     auto shape = in_tensors_[i]->shape();
     bool is_scalar = IsScalar(shape);
-    bool is_vector = shape.size() == DIMENSION_1D && shape.front() == static_cast<int>(output.C);
-    bool _111C = shape.size() == DIMENSION_4D && shape[0] == 1 && shape[1] == 1 && shape[2] == 1 &&
-                 shape[3] == static_cast<int>(output.C);
+    bool is_vector = shape.size() == DIMENSION_1D && shape.front() == static_cast<int>(output->C);
+    bool _111C = shape.size() == DIMENSION_4D && shape[kNHWC_N] == 1 && shape[kNHWC_H] == 1 && shape[kNHWC_W] == 1 &&
+                 shape[kNHWC_C] == static_cast<int>(output->C);
     if (tensor->IsConst()) {
       if (!is_scalar) {
         code << "  FLT4 in" << i << " = input" << i << "[";
@@ -445,8 +478,8 @@ std::string FusionEltwiseOpenCLKernel::Codegen() {
 std::string FusionEltwiseOpenCLKernel::CodegenCore(FusionEltwiseParameter *param, const std::string &out_name,
                                                    int degree) {
   std::stringstream code;
-  std::string log_prefix(degree * 2, ' ');
-  std::string cl_prefix((degree + 1) * 2, ' ');
+  std::string log_prefix(degree * LOG_PREFIX_SCALE, ' ');
+  std::string cl_prefix((degree + 1) * LOG_PREFIX_SCALE, ' ');
 
   std::vector<std::string> input_names;
   MS_ASSERT(param);
@@ -477,7 +510,7 @@ std::string FusionEltwiseOpenCLKernel::CodegenCore(FusionEltwiseParameter *param
     code << cl_prefix << "FLT4 " << out_name << " = -" << var0 << ";\n";
   } else if (param->operator_ == Operator_Scale) {
     const std::string &var1 = input_names.at(1);
-    const std::string &var2 = input_names.at(2);
+    const std::string &var2 = input_names.at(2);  // 2 : second input
     code << cl_prefix << "FLT4 " << out_name << " = " << var0 << " * " << var1 << " + " << var2 << ";\n";
   } else {
     if (param->operator_ == Operator_Act_NO_ACTIVATION) {
@@ -536,7 +569,7 @@ int FusionEltwiseOpenCLKernel::GetTensorIdx(lite::Tensor *in_tensor) {
       MS_ASSERT(in_kernel->in_tensors().size());
       MS_ASSERT(in_kernel->out_tensors().size());
       int type = in_kernel->op_parameter() == nullptr ? in_kernel->type() : in_kernel->op_parameter()->type_;
-      if (type == lite::PRIM_TO_FORMAT) {
+      if (type == PrimType::PrimType_Inner_ToFormat) {
         if (in_tensor == in_kernel->in_tensors().front()) {
           return std::find(in_tensors_.begin(), in_tensors_.end(), in_kernel->out_tensors().front()) -
                  in_tensors_.begin();

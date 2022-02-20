@@ -254,6 +254,24 @@ TEST_F(MindDataTestExecute, TestCrop) {
   EXPECT_EQ(image.Shape()[1], 15);
 }
 
+/// Feature: FilterWikipediaXMLEager
+/// Description: Test FilterWikipediaXML's Eager mode
+/// Expectation: Run successfully
+TEST_F(MindDataTestExecute, TestFilterWikipediaXMLEager) {
+  // Test FilterWikipediaXML's Eager mode
+  MS_LOG(INFO) << "Doing MindDataTestExecute-TestFilterWikipediaXMLEager.";
+  std::vector<std::string> origin = {"中国","Wcdma","Pang","Yuchao"};
+  TensorShape input_shape({2, 2});
+  std::shared_ptr<Tensor> de_tensor;
+  Tensor::CreateFromVector(origin, input_shape, &de_tensor);
+  std::shared_ptr<TensorTransform> filter = std::make_shared<text::FilterWikipediaXML>();
+  auto input = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(de_tensor));
+  mindspore::dataset::Execute Transform({filter});
+  Status s = Transform(input, &input);
+
+  ASSERT_TRUE(s.IsOk());
+}
+
 TEST_F(MindDataTestExecute, TestFrequencyMasking) {
   MS_LOG(INFO) << "Doing MindDataTestExecute-TestFrequencyMasking.";
   std::shared_ptr<Tensor> input_tensor_;
@@ -1034,6 +1052,23 @@ TEST_F(MindDataTestExecute, TestOverdriveBasicWithEager) {
   mindspore::dataset::Execute Transform01({phaser_op_01});
   Status s01 = Transform01(input_02, &input_02);
   EXPECT_TRUE(s01.IsOk());
+}
+
+/// Feature: MaskAlongAxisIID
+/// Description: test MaskAlongAxisIID
+/// Expectation: the returned result is as expected
+TEST_F(MindDataTestExecute, TestMaskAlongAxisIID) {
+  MS_LOG(INFO) << "Doing MindDataTestExecute-TestMaskAlongAxisIID.";
+  // testing
+  std::shared_ptr<Tensor> input;
+  TensorShape s = TensorShape({1, 1, 4, 4});
+  ASSERT_OK(Tensor::CreateFromVector(std::vector<float>({1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 6.0f, 5.0f, 4.0f, 3.0f,
+                                                         2.0f, 1.0f, 4.0f, 3.0f, 2.0f, 1.0f}), s, &input));
+  auto input_tensor = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(input));
+  std::shared_ptr<TensorTransform> mask_along_axisiid_op = std::make_shared<audio::MaskAlongAxisIID>(3, 9.0, 2);
+  mindspore::dataset::Execute transform({mask_along_axisiid_op});
+  Status status = transform(input_tensor, &input_tensor);
+  EXPECT_TRUE(status.IsOk());
 }
 
 /// Feature: Overdrive
@@ -2410,4 +2445,20 @@ TEST_F(MindDataTestExecute, TestConstructorDemo4) {
 
   delete decode;
   delete resize;
+}
+
+/// Feature: MaskAlongAxis
+/// Description: test MaskAlongAxis
+/// Expectation: the returned result is as expected
+TEST_F(MindDataTestExecute, TestMaskAlongAxis) {
+  MS_LOG(INFO) << "Doing MindDataTestExecute-TestMaskAlongAxis.";
+  std::shared_ptr<Tensor> input;
+  TensorShape s = TensorShape({1, 4, 3});
+  ASSERT_OK(Tensor::CreateFromVector(
+    std::vector<float>({1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 6.0f, 5.0f, 4.0f, 3.0f, 2.0f, 1.0f}), s, &input));
+  auto input_tensor = mindspore::MSTensor(std::make_shared<mindspore::dataset::DETensor>(input));
+  std::shared_ptr<TensorTransform> mask_along_axis_op = std::make_shared<audio::MaskAlongAxis>(0, 2, 9.0, 2);
+  mindspore::dataset::Execute transform({mask_along_axis_op});
+  Status status = transform(input_tensor, &input_tensor);
+  EXPECT_TRUE(status.IsOk());
 }

@@ -1615,6 +1615,11 @@ test_case_math_ops = [
         'block': P.LogicalOr(),
         'desc_inputs': [Tensor(np.zeros((3, 4, 5), np.bool_)), Tensor(np.ones((3, 1, 1), np.bool_))],
         'desc_bprop': [Tensor(np.zeros((3, 4, 5), np.bool_))]}),
+    ('LogicalXor', {
+        'block': P.LogicalXor(),
+        'desc_inputs': [Tensor(np.zeros((3, 4, 5), np.bool_)), Tensor(np.ones((3, 1, 1), np.bool_))],
+        'desc_bprop': [Tensor(np.zeros((3, 4, 5), np.bool_))],
+        'skip': ['backward']}),
     ('NpuAllocFloatStatus', {
         'block': P.NPUAllocFloatStatus(),
         'desc_inputs': [],
@@ -2012,6 +2017,16 @@ test_case_nn_ops = [
         'desc_inputs': [[128, 64, 32, 32], [128, 64, 32, 32], [64], [64], [64]],
         'desc_bprop': [[128, 64, 32, 32], [64], [64], [64], [64]],
         'skip': ['backward']}),
+    ('Coalesce', {
+        'block': P.Coalesce(),
+        'desc_inputs': [
+            Tensor(np.array([[0, 0], [1, 1]]).astype(np.int64)),
+            Tensor(np.array([1, 2]).astype(np.float32)),
+            Tensor(np.array([2, 2]).astype(np.int64))],
+        'desc_bprop': [
+            Tensor(np.array([[0], [1]]).astype(np.int64)),
+            Tensor(np.array([3]).astype(np.float32)),
+            Tensor(np.array([2, 2]).astype(np.int64))]}),
     ('TopK', {
         'block': P.TopK(),
         'desc_const': [5],
@@ -2791,6 +2806,11 @@ test_case_array_ops = [
         'block': P.UpperBound(),
         'desc_inputs': [Tensor(np.arange(20).reshape(4, 5), mstype.int8),
                         Tensor([[3], [6], [7], [8]], mstype.int8)],
+        'skip': ['backward'],
+    }),
+    ('Cummax', {
+        'block': P.Cummax(dim=-1),
+        'desc_inputs': [Tensor([[1, 2, 3], [4, 5, 6], [7, 8, 9]])],
         'skip': ['backward'],
     }),
 ]

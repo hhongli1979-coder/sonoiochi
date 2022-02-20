@@ -19,7 +19,7 @@
 #include "debug/common.h"
 #include "utils/ms_context.h"
 #include "utils/convert_utils_base.h"
-#include "backend/session/anf_runtime_algorithm.h"
+#include "backend/common/session/anf_runtime_algorithm.h"
 #include "debug/data_dump/npy_header.h"
 #include "debug/anf_ir_utils.h"
 #include "utils/comm_manager.h"
@@ -512,7 +512,7 @@ void DumpJsonParser::ParseInputOutput(const nlohmann::json &content) {
   CheckJsonUnsignedType(content, kInputOutput);
   input_output_ = content;
   const uint32_t max_inout_num = 2;
-  if (input_output_ < 0 || input_output_ > max_inout_num) {
+  if (input_output_ > max_inout_num) {
     MS_LOG(EXCEPTION) << "Dump Json Parse Failed. input_output should be 0, 1, 2";
   }
 }
@@ -557,7 +557,7 @@ void DumpJsonParser::ParseOpDebugMode(const nlohmann::json &content) {
   CheckJsonUnsignedType(content, kOpDebugMode);
   op_debug_mode_ = content;
   const size_t max_mode = 3;
-  if (op_debug_mode_ < 0 || op_debug_mode_ > max_mode) {
+  if (op_debug_mode_ > max_mode) {
     MS_LOG(EXCEPTION) << "Dump Json Parse Failed. op_debug_mode should be 0, 1, 2, 3";
   }
 }
@@ -766,6 +766,7 @@ void DumpJsonParser::UpdateNeedDumpKernels(const session::KernelGraph &kernel_gr
           MS_LOG(INFO) << "[AsyncDump] Match Hccl Node:" << GetKernelNodeName(kernel)
                        << " Input:" << GetKernelNodeName(input);
           update_kernels.try_emplace(GetKernelNodeName(input), 0);
+          cell_dump_kernels_.push_back(GetKernelNodeName(input));
         }
       }
     }

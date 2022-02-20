@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -20,6 +20,7 @@
 #include "common/common_test.h"
 #include "mindapi/base/logging.h"
 #include "mindapi/ir/func_graph.h"
+#include "mindapi/ir/primitive.h"
 #include "mindapi/ir/tensor.h"
 #include "mindapi/ir/utils.h"
 
@@ -150,6 +151,21 @@ TEST_F(TestMindApi, test_values) {
   ASSERT_EQ(uint8_values[0], 5);
   ASSERT_EQ(uint8_values[1], 6);
   ASSERT_EQ(uint8_values[2], 7);
+
+  auto seq_bool = MakeValue(std::vector<bool>{true, false, true});
+  auto seq_bool_ptr = seq_bool->cast<ValueSequencePtr>();
+  ASSERT_TRUE(seq_bool_ptr != nullptr);
+  ASSERT_EQ(seq_bool_ptr->size(), 3);
+  ASSERT_EQ(seq_bool_ptr->value().size(), 3);
+  ASSERT_TRUE(seq_bool_ptr->value()[0]->isa<BoolImm>());
+  ASSERT_TRUE(GetValue<bool>(seq_bool_ptr->value()[0]));
+  ASSERT_FALSE(GetValue<bool>(seq_bool_ptr->value()[1]));
+  ASSERT_TRUE(GetValue<bool>(seq_bool_ptr->value()[2]));
+
+  auto prim = MakeShared<Primitive>("myprim");
+  auto node = NewValueNode(prim);
+  ASSERT_TRUE(node != nullptr);
+  ASSERT_EQ(node->value(), prim);
 }
 
 /// Feature: MindAPI
@@ -348,6 +364,39 @@ TEST_F(TestMindApi, test_tensor_api) {
 }
 
 /// Feature: MindAPI
+/// Description: test Tensor with dynamic shape.
+/// Expectation: Tensor API work as expected.
+TEST_F(TestMindApi, test_tensor_with_dyn_shape) {
+  ShapeVector shape{1, 2, -1, -2};
+  auto tensor = MakeShared<Tensor>(kNumberTypeFloat32, shape);
+
+  ASSERT_EQ(tensor->data_type(), kNumberTypeFloat32);
+  ASSERT_EQ(tensor->shape(), shape);
+  ASSERT_EQ(tensor->DataSize(), 0);
+  ASSERT_EQ(tensor->Size(), 0);
+
+  ShapeVector shape2{2, 3};
+  tensor->set_data_type(kNumberTypeInt32);
+  tensor->set_shape(shape2);
+  ASSERT_EQ(tensor->data_type(), kNumberTypeInt32);
+  ASSERT_EQ(tensor->shape(), shape2);
+
+  ShapeVector shape3{1, -1, 3};
+  auto tensor2 = MakeShared<Tensor>(kNumberTypeFloat32, shape);
+
+  ASSERT_EQ(tensor2->data_type(), kNumberTypeFloat32);
+  ASSERT_EQ(tensor2->shape(), shape);
+  ASSERT_EQ(tensor2->DataSize(), 0);
+  ASSERT_EQ(tensor2->Size(), 0);
+
+  ShapeVector shape4{3, 4};
+  tensor2->set_data_type(kNumberTypeInt32);
+  tensor2->set_shape(shape4);
+  ASSERT_EQ(tensor2->data_type(), kNumberTypeInt32);
+  ASSERT_EQ(tensor2->shape(), shape4);
+}
+
+/// Feature: MindAPI
 /// Description: test utils API.
 /// Expectation: Tensor API work as expected.
 TEST_F(TestMindApi, test_api_utils) {
@@ -407,15 +456,46 @@ TEST_F(TestMindApi, test_api_utils) {
 /// Description: test logging API.
 /// Expectation: logging work as expected.
 TEST_F(TestMindApi, test_api_logging) {
+  std::string name = "mindspore";
   MS_LOG(DEBUG) << "hello debug";
   MS_LOG(INFO) << "hello info";
   MS_LOG(WARNING) << "hello warning";
   MS_LOG(ERROR) << "hello error";
+  MS_LOG(ERROR) << name;
+  MS_LOG(ERROR) << "hello " << name;
+  MS_LOG(ERROR) << name << " hello";
   try {
     MS_LOG(EXCEPTION) << "hello exception";
     ASSERT_TRUE(false);
   } catch (...) {
   }
   ASSERT_TRUE(true);
+}
+
+/// Feature: MindAPI
+/// Description: test AbstractSequence API.
+/// Expectation: AbstractSequence work as expected.
+TEST_F(TestMindApi, test_abstract_sequence) {
+  AbstractBasePtrList abs_list;
+  abs_list.emplace_back(MakeShared<AbstractScalar>(int64_t(1)));
+  abs_list.emplace_back(MakeShared<AbstractScalar>(float(1.2f)));
+  abs_list.emplace_back(MakeShared<AbstractScalar>(true));
+  abs_list.emplace_back(MakeShared<AbstractScalar>(std::string("hello")));
+  ShapeVector shape{1, 2, 3};
+  abs_list.emplace_back(MakeShared<AbstractTensor>(TypeId::kNumberTypeFloat32, shape));
+  auto abs_tuple = MakeShared<AbstractTuple>(abs_list);
+  ASSERT_EQ(abs_tuple->elements().size(), abs_list.size());
+  ASSERT_EQ(GetValue<int64_t>(abs_tuple->elements()[0]->value()), 1);
+  ASSERT_TRUE(abs_tuple->elements()[1]->value()->isa<FP32Imm>());
+  ASSERT_TRUE(GetValue<bool>(abs_tuple->elements()[2]->value()));
+  ASSERT_EQ(GetValue<std::string>(abs_tuple->elements()[3]->value()), "hello");
+  ASSERT_TRUE(abs_tuple->elements()[4]->isa<AbstractTensor>());
+  ASSERT_EQ(abs_tuple->elements()[4]->type()->type_id(), TypeId::kObjectTypeTensorType);
+  ASSERT_EQ(abs_tuple->elements()[4]->shape()->shape(), shape);
+  ASSERT_EQ(abs_tuple->elements()[4]->cast<AbstractTensorPtr>()->element()->type()->type_id(),
+            TypeId::kNumberTypeFloat32);
+  ShapeVector shape2{2, 3, 4};
+  abs_tuple->elements()[4]->set_shape(MakeShared<Shape>(shape2));
+  ASSERT_EQ(abs_tuple->elements()[4]->shape()->shape(), shape2);
 }
 }  // namespace mindspore::api

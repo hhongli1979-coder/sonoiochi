@@ -675,7 +675,7 @@ class DynamicShape(Primitive):
         self.add_prim_attr('is_dynamic_shape', True)
 
 
-class Squeeze(PrimitiveWithInfer):
+class Squeeze(Primitive):
     """
     Return the Tensor after deleting the dimension of size 1 in the specified `axis`.
 
@@ -854,8 +854,12 @@ class Gather(Primitive):
     where params represents the input `input_params`, and indices represents the index to be sliced `input_indices`.
 
     .. note::
-         The value of input_indices must be in the range of `[0, input_param.shape[axis])`, the result is undefined
+         1.The value of input_indices must be in the range of `[0, input_param.shape[axis])`, the result is undefined
          out of range.
+
+         2.The data type of input_params cannot be
+         `bool_ <https://www.mindspore.cn/docs/api/en/master/api_python/mindspore.html#mindspore.dtype>`_ on Ascend
+         platform currently.
 
     Inputs:
         - **input_params** (Tensor) - The original Tensor. The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
@@ -2931,6 +2935,62 @@ class Slice(PrimitiveWithInfer):
         return {'shape': size_v,
                 'dtype': x['dtype'],
                 'value': None}
+
+
+class Coalesce(Primitive):
+    """
+    Returns the coalesced sparse tensor of the input.
+
+    Inputs:
+        - **x_indices** (Tensor) - A 2-D Tensor, represents the indices of the nonzero elements of the sparse tensor.
+          Supported data type is int64. It's elements should be non-negative. The shape is :math:`(y, x)`.
+        - **x_values** (Tensor) - A 1-D Tensor, represents the values corresponding to the indices in `x_indices`.
+          Supported data types are float16 and float32. The shape is :math:`(x,)`.
+        - **x_shape** (Tensor) - A 1-D Tensor, specifies the shape of the sparse tensor.
+          Supported data type is int64. The shape is :math:`(y,)`.
+
+    Outputs:
+        - **y_indices** (Tensor) - A 2-D Tensor, represents the indices of the nonzero elements of the sparse tensor.
+          Data type is int64. It's elements are non-negative. The shape is :math:`(y, z)`.
+          `z` represents the number of different indices in `x_indices`.
+        - **y_values** (Tensor) - A 1-D Tensor, represents the values corresponding to the indices in `y_indices`.
+          Data type is the same as `x_values`'s. The shape is :math:`(z,)`.
+        - **y_shape** (Tensor) - A 1-D Tensor, specifies the shape of the sparse tensor.
+          Data type is int64. The shape is :math:`(y,)`.
+
+    Raises:
+        TypeError: If the data type of `x_values` is neither float32 nor float16.
+        TypeError: If any of the data types of `x_indices` and `x_shape` is not int64.
+        ValueError: If any of `x_values` and `x_shape` is not a 1-D tensor.
+        ValueError: If `x_indices` is not a 2-D tensor.
+        ValueError: If sizes of second dimension of `x_indices` and first dimension of `x_values` are not the same.
+        ValueError: If sizes of first dimension of `x_indices` and first dimension of `x_shape` are not the same.
+        ValueError: If any of the values of elements of `x_indices` is negative.
+        ValueError: If any of the values of elements of `x_indices` exceed the limit set by `x_shape`.
+
+    Supported Platforms:
+        ``CPU``
+
+    Examples:
+        >>> x_indices = Tensor([[0, 0, 1], [1, 1, 2]], dtype=ms.int64)
+        >>> x_values = Tensor([1, 5, 4], dtype=ms.float32)
+        >>> x_shape = Tensor([3, 3], dtype=ms.int64)
+        >>> coalesce = ops.Coalesce()
+        >>> y_indices, y_values, y_shape = coalesce(x_indices, x_values, x_shape)
+        >>> print(y_indices)
+        [[0 1]
+         [1 2]]
+        >>> print(y_values)
+        [6. 4.]
+        >>> print(y_shape)
+        [3 3]
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize Coalesce."""
+        self.init_prim_io_names(inputs=['x_indices', 'x_values', 'x_shape'],
+                                outputs=['y_indices', 'y_values', 'y_shape'])
 
 
 class ReverseV2(PrimitiveWithInfer):
@@ -5021,12 +5081,12 @@ class SpaceToDepth(PrimitiveWithInfer):
         """Initialize SpaceToDepth"""
         self.init_prim_io_names(inputs=['x'], outputs=['y'])
         validator.check_value_type('block_size', block_size, [int], self.name)
-        validator.check('block_size', block_size, '', 2, Rel.GE)
+        validator.check('block_size', block_size, self.name, 2, Rel.GE)
         self.block_size = block_size
         self.add_prim_attr("data_format", "NCHW")
 
     def infer_shape(self, x_shape):
-        validator.check('x dimension', len(x_shape), '', 4, Rel.EQ)
+        validator.check('x dimension', len(x_shape), self.name, 4, Rel.EQ)
         out_shape = copy.deepcopy(x_shape)
         for i in range(2):
             if out_shape[i + 2] % self.block_size != 0:
@@ -5158,9 +5218,9 @@ class SpaceToBatch(PrimitiveWithInfer):
         logger.warning("WARN_DEPRECATED: The usage of SpaceToBatch is deprecated."
                        " Please use SpaceToBatchND.")
         validator.check_value_type('block_size', block_size, [int], self.name)
-        validator.check('block_size', block_size, '', 2, Rel.GE, self.name)
+        validator.check('block_size', block_size, self.name, 2, Rel.GE, self.name)
         self.block_size = block_size
-        validator.check('paddings shape', np.array(paddings).shape, '', (2, 2), Rel.EQ, self.name)
+        validator.check('paddings shape', np.array(paddings).shape, self.name, (2, 2), Rel.EQ, self.name)
         for elem in itertools.chain(*paddings):
             validator.check_non_negative_int(elem, 'paddings element', self.name)
             validator.check_value_type('paddings element', elem, [int], self.name)
@@ -5248,7 +5308,7 @@ class BatchToSpace(PrimitiveWithInfer):
         validator.check('block_size', block_size, '', 2, Rel.GE, self.name)
         self.block_size = block_size
         validator.check_value_type('crops type', crops, [list, tuple], self.name)
-        validator.check('crops shape', np.array(crops).shape, '', (2, 2))
+        validator.check('crops shape', np.array(crops).shape, self.name, (2, 2))
         for elem in itertools.chain(*crops):
             validator.check_non_negative_int(elem, 'crops element', self.name)
             validator.check_value_type('crops element', elem, [int], self.name)
@@ -5259,7 +5319,7 @@ class BatchToSpace(PrimitiveWithInfer):
         return x_dtype
 
     def infer_shape(self, x_shape):
-        validator.check('rank of input_x', len(x_shape), '', 4)
+        validator.check('rank of input_x', len(x_shape), self.name, 4)
         out_shape = copy.deepcopy(x_shape)
         for i in range(2):
             x_block_prod = out_shape[i + 2] * self.block_size
@@ -6961,3 +7021,63 @@ class UpperBound(Primitive):
         valid_values = (mstype.int32, mstype.int64)
         validator.check_type_name("out_type", out_type, valid_values, self.name)
         self.init_prim_io_names(inputs=['sorted_x', 'values'], outputs=['y'])
+
+
+class Cummax(Primitive):
+    """
+   Computes the cumulative max and indice of input tensor along dim.Returns a tuple (values,indices) where 'values'
+   is the cumulative maximum value of input elements in the dimension 'dim'and 'indices' is the index position for
+   each maximum value.
+
+    .. warning::
+        This is an experimental prototype that is subject to change and/or deletion.
+
+    .. math::
+
+        y_i = max(x_1 , x_2 , x_3 ,... ,x_i)
+
+    Args:
+        dim (int): The dim to accumulate the tensor's value. Must be in the range [-rank(input), rank(input)).
+                    The default value is -1.
+
+    Inputs:
+        - **input** (Tensor) - The input tensor whose dtype is int8, int32, int64, uint8, uint32, float16, float32.
+
+    Outputs:
+        - **values**  (Tensor), the shape of the output tensor is consistent with the input tensor's.
+        - **indices** (Tensor), the shape of the output tensor is consistent with the input tensor's.
+
+    Raises:
+        TypeError: If `input` is not a Tensor.
+        TypeError: If `dim` is not an int.
+        ValueError: If `dim` is out of range, `dim` should be [-len(input.shape), len(input.shape)-1].
+
+    Supported Platforms:
+        ``CPU``
+
+    Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor
+        >>> import mindspore.ops as ops
+        >>> cummax = ops.Cummax(dim=0)
+        >>> x = Tensor(np.array([[3, 4, 6, 10], [1, 6, 7, 9], [4, 3, 8, 7], [1, 3, 7, 9]]).astype(np.float32))
+        >>> output = cummax(x)
+        >>> print(output)
+        values:
+        [[ 3.  4.  6. 10.]
+         [ 3.  6.  7. 10.]
+         [ 4.  6.  8. 10.]
+         [ 4.  6.  8. 10.]]
+        indices:
+        [[0 0 0 0]
+         [0 1 1 0]
+         [2 1 2 0]
+         [2 1 2 0]]
+    """
+
+    @prim_attr_register
+    def __init__(self, dim=-1):
+        """Initialize Cummax"""
+        validator.check_value_type("dim", dim, [int], self.name)
+        self.init_prim_io_names(inputs=['x'], outputs=['y', 'indices'])

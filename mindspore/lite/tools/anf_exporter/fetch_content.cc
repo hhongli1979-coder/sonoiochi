@@ -254,7 +254,7 @@ int FetchFromDefaultParam(const ParameterPtr &param_node, const converter::FmkTy
   data_info->data_type_ = data_type;
   auto tensor_info = std::dynamic_pointer_cast<tensor::Tensor>(param_node->default_param());
   size_t offset = 0;
-  if (!shape_vector.empty() && data_type == kObjectTypeString) {
+  if (tensor_info != nullptr && !shape_vector.empty() && data_type == kObjectTypeString) {
     status = GetShapeVectorFromStringTensor(tensor_info, &shape_vector, &offset);
     if (status != RET_OK) {
       MS_LOG(ERROR) << "get shape vector from string tensor failed.";
@@ -361,7 +361,7 @@ int FetchDataFromValueNode(const CNodePtr &cnode, size_t index, converter::FmkTy
   return ret;
 }
 
-int FetchDataFromCNode(const CNodePtr &cnode, size_t index, converter::FmkType fmk_type, DataInfo *data_info) {
+int FetchDataFromCNode(const CNodePtr &cnode, size_t index, DataInfo *data_info) {
   MS_ASSERT(cnode != nullptr && data_info != nullptr);
   auto abstract = opt::GetCNodeInputAbstract(cnode, index);
   if (abstract == nullptr) {
@@ -436,11 +436,9 @@ int RemoveIfDepend(const CNodePtr &cnode) {
       for (size_t j = 1; j < depend_node->inputs().size(); ++j) {
         AnfNodePtr depend_input_node = depend_node->input(j);
         MS_CHECK_TRUE_MSG(depend_input_node != nullptr, RET_NULL_PTR, "depend_input_node is nullptr");
-        if (depend_input_node->isa<CNode>()) {
-          inputs.emplace_back(depend_input_node);
-          if (mask_out) {
-            break;
-          }
+        inputs.emplace_back(depend_input_node);
+        if (mask_out) {
+          break;
         }
       }
     } else {
@@ -532,7 +530,7 @@ int FetchOpParameterFromFuncGraph(const FuncGraphPtr &func_graph, std::map<std::
       return ret;
     }
     parameter->thread_num_ = 1;
-    op_parameters->insert(std::pair<std::string, OpParameter *>(cnode->fullname_with_scope(), parameter));
+    op_parameters->emplace(std::pair<std::string, OpParameter *>(cnode->fullname_with_scope(), parameter));
   }
   return RET_OK;
 }

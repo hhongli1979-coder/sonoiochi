@@ -62,6 +62,7 @@ constexpr auto kACosGrad = "ACosGrad";
 constexpr auto kRealDiv = "RealDiv";
 constexpr auto kReciprocal = "Reciprocal";
 constexpr auto kLog = "Log";
+constexpr auto kLogicalXor = "LogicalXor";
 constexpr auto kSelect = "Select";
 constexpr auto kAdd = "Add";
 constexpr auto kBiasAdd = "BiasAdd";
@@ -105,6 +106,7 @@ constexpr auto kFastGeLU = "FastGeLU";
 constexpr auto kFastGeLUGrad = "FastGeLUGrad";
 constexpr auto kStridedSlice = "StridedSlice";
 constexpr auto kStridedSliceGrad = "StridedSliceGrad";
+constexpr auto kCoalesce = "Coalesce";
 constexpr auto kZerosLike = "ZerosLike";
 constexpr auto kOnes = "Ones";
 constexpr auto kOnesLike = "OnesLike";
@@ -118,6 +120,7 @@ constexpr auto kReshape = "Reshape";
 constexpr auto kLstsq = "Lstsq";
 constexpr auto kLowerBound = "LowerBound";
 constexpr auto kUpperBound = "UpperBound";
+constexpr auto kCummax = "Cummax";
 
 // NN
 constexpr auto kCTCLoss = "CTCLoss";
@@ -157,6 +160,9 @@ constexpr auto kCSRReduceSum = "CSRReduceSum";
 constexpr auto kCSRMV = "CSRMV";
 constexpr auto kCSRMul = "CSRMul";
 
+// Meta Function Graph
+constexpr auto kJ = "J";
+
 // Others
 constexpr auto kMakeTuple = "MakeTuple";
 constexpr auto kAssign = "Assign";
@@ -166,6 +172,7 @@ constexpr auto kEnvironCreate = "EnvironCreate";
 constexpr auto kEnvironSet = "EnvironSet";
 constexpr auto kEnvironGet = "EnvironGet";
 constexpr auto kEnvironAdd = "EnvironAdd";
+constexpr auto kEnvironDestroyAll = "EnvironDestroyAll";
 
 //
 // Here list all primitives used in backend or some special primitives used by core.
@@ -211,6 +218,7 @@ MS_CORE_API inline const PrimitivePtr kPrimNotEqual = std::make_shared<Primitive
 MS_CORE_API inline const PrimitivePtr kPrimLogicalAnd = std::make_shared<Primitive>("LogicalAnd");
 MS_CORE_API inline const PrimitivePtr kPrimLogicalOr = std::make_shared<Primitive>("LogicalOr");
 MS_CORE_API inline const PrimitivePtr kPrimLogicalNot = std::make_shared<Primitive>("LogicalNot");
+MS_CORE_API inline const PrimitivePtr kPrimLogicalXor = std::make_shared<Primitive>(kLogicalXor);
 MS_CORE_API inline const PrimitivePtr kPrimEqualCount = std::make_shared<Primitive>("EqualCount");
 MS_CORE_API inline const PrimitivePtr kPrimApproximateEqual = std::make_shared<Primitive>("ApproximateEqual");
 
@@ -250,6 +258,7 @@ MS_CORE_API inline const PrimitivePtr kPrimGatherD = std::make_shared<Primitive>
 MS_CORE_API inline const PrimitivePtr kPrimGather = std::make_shared<Primitive>("Gather");
 MS_CORE_API inline const PrimitivePtr kPrimGatherNd = std::make_shared<Primitive>("GatherNd");
 MS_CORE_API inline const PrimitivePtr kPrimSparseGatherV2 = std::make_shared<Primitive>("SparseGatherV2");
+MS_CORE_API inline const PrimitivePtr kPrimCoalesce = std::make_shared<Primitive>(kCoalesce);
 MS_CORE_API inline const PrimitivePtr kPrimSparseToDense = std::make_shared<Primitive>("SparseToDense");
 MS_CORE_API inline const PrimitivePtr kPrimShape = std::make_shared<Primitive>("Shape");
 MS_CORE_API inline const PrimitivePtr kPrimStridedSlice = std::make_shared<Primitive>(kStridedSlice);
@@ -348,6 +357,7 @@ MS_CORE_API inline const PrimitivePtr kPrimExtractVolumePatches = std::make_shar
 MS_CORE_API inline const PrimitivePtr kPrimLstsq = std::make_shared<Primitive>(kLstsq);
 MS_CORE_API inline const PrimitivePtr kPrimLowerBound = std::make_shared<Primitive>(kLowerBound);
 MS_CORE_API inline const PrimitivePtr kPrimUpperBound = std::make_shared<Primitive>(kUpperBound);
+MS_CORE_API inline const PrimitivePtr kPrimCummax = std::make_shared<Primitive>(kCummax);
 
 // NN
 MS_CORE_API inline const PrimitivePtr kPrimCeLU = std::make_shared<Primitive>("CeLU");
@@ -525,12 +535,16 @@ MS_CORE_API inline const PrimitivePtr kPrimApplyProximalGradientDescent =
 MS_CORE_API inline const PrimitivePtr kPrimSparseApplyRMSProp = std::make_shared<Primitive>("SparseApplyRMSProp");
 MS_CORE_API inline const PrimitivePtr kPrimApplyKerasMomentum = std::make_shared<Primitive>("ApplyKerasMomentum");
 MS_CORE_API inline const PrimitivePtr kPrimLARSUpdate = std::make_shared<Primitive>("LARSUpdate");
+MS_CORE_API inline const PrimitivePtr kPrimBoundingBoxDecode = std::make_shared<Primitive>("BoundingBoxDecode");
+MS_CORE_API inline const PrimitivePtr kPrimROIAlign = std::make_shared<Primitive>("ROIAlign");
 MS_CORE_API inline const PrimitivePtr kPrimApplyAddSign = std::make_shared<Primitive>("ApplyAddSign");
 MS_CORE_API inline const PrimitivePtr kPrimApplyAdagrad = std::make_shared<Primitive>("ApplyAdagrad");
 MS_CORE_API inline const PrimitivePtr kPrimApplyAdadelta = std::make_shared<Primitive>("ApplyAdadelta");
 MS_CORE_API inline const PrimitivePtr kPrimApplyAdamWithAmsgrad = std::make_shared<Primitive>("ApplyAdamWithAmsgrad");
 MS_CORE_API inline const PrimitivePtr kPrimGridSampler3D = std::make_shared<Primitive>(kGridSampler3D);
 MS_CORE_API inline const PrimitivePtr kPrimGridSampler3DGrad = std::make_shared<Primitive>(kGridSampler3DGrad);
+MS_CORE_API inline const PrimitivePtr kPrimBNTrainingUpdate = std::make_shared<Primitive>("BNTrainingUpdate");
+MS_CORE_API inline const PrimitivePtr kPrimBNTrainingUpdateGrad = std::make_shared<Primitive>("BNTrainingUpdateGrad");
 
 // Comm ops
 MS_CORE_API inline const PrimitivePtr kPrimMirror = std::make_shared<Primitive>("_MirrorOperator");
@@ -804,6 +818,7 @@ MS_CORE_API inline const PrimitivePtr kPrimEnvironCreate = std::make_shared<Prim
 MS_CORE_API inline const PrimitivePtr kPrimEnvironSet = std::make_shared<Primitive>(kEnvironSet);
 MS_CORE_API inline const PrimitivePtr kPrimEnvironGet = std::make_shared<Primitive>(kEnvironGet);
 MS_CORE_API inline const PrimitivePtr kPrimEnvironAdd = std::make_shared<Primitive>(kEnvironAdd);
+MS_CORE_API inline const PrimitivePtr kPrimEnvironDestroyAll = std::make_shared<Primitive>(kEnvironDestroyAll);
 MS_CORE_API inline const PrimitivePtr kPrimMakeRefKey = std::make_shared<Primitive>("MakeRefKey");
 MS_CORE_API inline const PrimitivePtr kPrimGetRefKey = std::make_shared<Primitive>("get_ref_key");
 MS_CORE_API inline const PrimitivePtr kPrimMakeRef = std::make_shared<Primitive>("make_ref");
@@ -814,7 +829,7 @@ MS_CORE_API inline const PrimitivePtr kPrimPyInterpret = std::make_shared<Primit
 
 // Other primitive not used by backend but used in core;
 MS_CORE_API inline const PrimitivePtr kPrimStateSetItem = std::make_shared<Primitive>("state_setitem");
-MS_CORE_API inline const PrimitivePtr kPrimJ = std::make_shared<Primitive>("J", kSideEffectPropagate);
+MS_CORE_API inline const PrimitivePtr kPrimJ = std::make_shared<Primitive>(kJ, kSideEffectPropagate);
 MS_CORE_API inline const PrimitivePtr kPrimShard = std::make_shared<Primitive>("Shard", kSideEffectPropagate);
 
 // Used to build graph which have keyword arguments
@@ -919,6 +934,9 @@ MS_CORE_API inline const PrimitivePtr kPrimStandardNormal = std::make_shared<Pri
 
 // RL Ops
 MS_CORE_API inline const PrimitivePtr kPrimTensorArrayStack = std::make_shared<Primitive>("TensorArrayStack");
+MS_CORE_API inline const PrimitivePtr kPrimTensorArray = std::make_shared<Primitive>("TensorArray");
+MS_CORE_API inline const PrimitivePtr kPrimTensorArrayWrite = std::make_shared<Primitive>("TensorArrayWrite");
+MS_CORE_API inline const PrimitivePtr kPrimTensorArrayGather = std::make_shared<Primitive>("TensorArrayGather");
 
 class DoSignaturePrimitive : public Primitive {
  public:

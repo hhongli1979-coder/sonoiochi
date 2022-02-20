@@ -19,10 +19,24 @@ mindspore.train.callback
 
 .. include:: train/mindspore.train.callback.ModelCheckpoint.rst
 
-.. include:: train/mindspore.train.SummaryCollector.rst
+.. include:: train/mindspore.train.callback.SummaryCollector.rst
 
 .. include:: train/mindspore.train.callback.CheckpointConfig.rst
 
 .. include:: train/mindspore.train.callback.RunContext.rst
 
 .. include:: train/mindspore.train.callback.LearningRateScheduler.rst
+
+.. include:: train/mindspore.train.callback.SummaryLandscape.rst
+
+.. automodule:: mindspore.train.callback
+    :members:
+
+mindspore.train.train_thor
+--------------------------
+
+转换为二阶相关的类和函数。
+
+.. include:: train/mindspore.train.train_thor.ConvertModelUtils.rst
+
+.. include:: train/mindspore.train.train_thor.ConvertNetUtils.rst

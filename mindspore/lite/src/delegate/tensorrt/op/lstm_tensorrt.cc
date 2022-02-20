@@ -160,9 +160,12 @@ int LSTMTensorRT::AddLSTMLayers() {
     LstmState layer_input_states[BIDIRECTIONAL];
     LstmWeights layer_weights[BIDIRECTIONAL];
     layer_weights[0].max_seq_size_ = max_sequence_size;
-    (void)ParseLSTMCellInputs(i, hidden_init, cell_init, layer_input_states, &input_weight_offset, &state_weight_offset,
-                              &bias_offset, layer_weights, next_state);
-
+    int ret = ParseLSTMCellInputs(i, hidden_init, cell_init, layer_input_states, &input_weight_offset,
+                                  &state_weight_offset, &bias_offset, layer_weights, next_state);
+    if (ret != RET_OK) {
+      MS_LOG(ERROR) << "ParseLSTMCellInputs failed for " << op_name_;
+      return RET_ERROR;
+    }
     data_out = AddLSTMCell(layer_input_states, layer_weights, &next_state);
     hidden_outputs.push_back(next_state.hidden_);
     cell_outputs.push_back(next_state.cell_);
@@ -297,6 +300,7 @@ nvinfer1::ITensor *LSTMTensorRT::AddLSTMCell(const LstmState *layer_input_states
   if (backward_output != nullptr && backward_hidden_out != nullptr && backward_cell_out != nullptr) {
     nvinfer1::ITensor *output_concat_input[BIDIRECTIONAL] = {forward_output, backward_output};
     auto ouput_out_layer = network_->addConcatenation(output_concat_input, BIDIRECTIONAL);
+    this->layer_ = ouput_out_layer;
     if (ouput_out_layer == nullptr) {
       MS_LOG(ERROR) << "create one loop output concat failed for " << op_name_;
       return nullptr;

@@ -13,7 +13,7 @@
 # limitations under the License.
 # ============================================================================
 """internal utility functions"""
-from .. import nn, ops
+from .. import ops
 from .. import numpy as mnp
 from ..numpy import where, zeros_like, dot, greater
 from ..ops import functional as F
@@ -68,40 +68,21 @@ def _eps(x):
     return _eps_net(x[(0,) * x.ndim])
 
 
-class _SafeNormalize(nn.Cell):
+def _safe_normalize(x, threshold=None):
     """Normalize method that cast very small results to zero."""
-
-    def __init__(self):
-        """Initialize LineSearch."""
-        super(_SafeNormalize, self).__init__()
-
-    def construct(self, x, threshold=None):
-        x_sum2 = F.reduce_sum(F.pows(x, 2.0))
-        norm = F.pows(x_sum2, 1. / 2.0)
-        if threshold is None:
-            if x.dtype in mstype.float_type:
-                # pick the first element of x to get the eps
-                threshold = _eps(x)
-            else:
-                threshold = 0
-        use_norm = greater(norm, threshold)
-        x_norm = x / norm
-        normalized_x = where(use_norm, x_norm, zeros_like(x))
-        norm = where(use_norm, norm, zeros_like(norm))
-        return normalized_x, norm
-
-
-_safe_normalize = _SafeNormalize()
-
-_INT_ZERO = _to_tensor(0)
-_INT_ONE = _to_tensor(1)
-_INT_NEG_ONE = _to_tensor(-1)
-_FLOAT_ONE = _to_tensor(1.0)
-_FLOAT_TWO = _to_tensor(2.0, dtype=float)
-_BOOL_TRUE = _to_tensor(True)
-_BOOL_FALSE = _to_tensor(False)
-valid_data_types = (mstype.int32, mstype.int64, mstype.float32, mstype.float64)
-float_types = (mstype.float32, mstype.float64)
+    x_sum2 = F.reduce_sum(F.pows(x, 2.0))
+    norm = F.pows(x_sum2, 1. / 2.0)
+    if threshold is None:
+        if x.dtype in (mstype.float32, mstype.float64):
+            # pick the first element of x to get the eps
+            threshold = _eps(x)
+        else:
+            threshold = 0
+    use_norm = greater(norm, threshold)
+    x_norm = x / norm
+    normalized_x = where(use_norm, x_norm, zeros_like(x))
+    norm = where(use_norm, norm, zeros_like(norm))
+    return normalized_x, norm
 
 
 def _normalize_matvec(f):
@@ -112,11 +93,11 @@ def _normalize_matvec(f):
     if isinstance(f, Tensor):
         if f.ndim != 2 or f.shape[0] != f.shape[1]:
             _raise_value_error(
-                'linear operator must be a square matrix, but has shape: {}'.format(f.shape))
+                'linear operator must be a square matrix, but has shape: ', f.shape, ".")
         return F.partial(dot, f)
 
     _raise_value_error(
-        'linear operator must be either a function or Tensor: but got {}'.format(F.typeof(f)))
+        'linear operator must be either a function or Tensor: but got ', F.typeof(f), ".")
     return f
 
 
@@ -126,3 +107,12 @@ def _norm(x, ord_=None):
     else:
         res = mnp.sqrt(mnp.sum(x ** 2))
     return res
+
+
+def _nd_transpose(a):
+    dims = a.ndim
+    if dims < 2:
+        _raise_value_error("to do _nd_transpose for input a's ndim is not greater or equal to 2d, which is invalid.")
+    axes = ops.make_range(0, dims)
+    axes = axes[:-2] + (axes[-1],) + (axes[-2],)
+    return ops.transpose(a, axes)

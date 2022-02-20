@@ -92,6 +92,8 @@ static inline bool IsUndeterminedType(const TypePtr &type) {
   return (type != nullptr) && (type->type_id() == kObjectTypeUndeterminedType);
 }
 
+AbstractBase::TraceNodeProvider AbstractBase::trace_node_provider_ = nullptr;
+
 bool AbstractBase::operator==(const AbstractBase &other) const {
   if (this == &other) {
     // Same object.
@@ -319,7 +321,10 @@ void CheckSequenceNodesValid(const AnfNodeWeakPtrList &sequence_nodes) {
     return;
   }
   AnfNodePtr candidate_sequence_node = sequence_nodes[0].lock();
-  MS_EXCEPTION_IF_NULL(candidate_sequence_node);
+  if (candidate_sequence_node == nullptr) {
+    MS_LOG(ERROR) << "candidate_sequence_node is null.";
+    return;
+  }
   auto candidate_flags = GetSequenceNodeElementsUseFlags(candidate_sequence_node);
   if (candidate_flags == nullptr) {
     MS_LOG(ERROR) << "The candidate_flags is null, sequence_nodes[0]: " << candidate_sequence_node->DebugString();
@@ -327,14 +332,20 @@ void CheckSequenceNodesValid(const AnfNodeWeakPtrList &sequence_nodes) {
   }
   for (size_t i = 0; i < sequence_nodes.size(); ++i) {
     auto current_sequence_node = sequence_nodes[i].lock();
-    MS_EXCEPTION_IF_NULL(current_sequence_node);
+    if (current_sequence_node == nullptr) {
+      MS_LOG(ERROR) << "current_sequence_node is null.";
+      return;
+    }
     MS_LOG(ERROR) << "sequence_nodes[" << i << "]: " << current_sequence_node << "/"
                   << current_sequence_node->DebugString()
                   << ", flags: " << GetSequenceNodeElementsUseFlags(current_sequence_node);
   }
   for (size_t i = 1; i < sequence_nodes.size(); ++i) {
     auto current_sequence_node = sequence_nodes[i].lock();
-    MS_EXCEPTION_IF_NULL(current_sequence_node);
+    if (current_sequence_node == nullptr) {
+      MS_LOG(ERROR) << "current_sequence_node is null.";
+      return;
+    }
     if (candidate_sequence_node == current_sequence_node) {
       continue;
     }
@@ -519,10 +530,10 @@ void AbstractSequence::InsertSequenceNode(const AnfNodePtr &sequence_node) {
                  [&sequence_node](const AnfNodeWeakPtr &weak_node) { return sequence_node == weak_node.lock(); });
   if (iter == sequence_nodes_->end()) {
     sequence_nodes_->emplace_back(sequence_node);
+    CheckSequenceNodesValid(*sequence_nodes_);
   } else {
-    MS_LOG(INFO) << "Fail to insert node \'" << sequence_node->DebugString() << "\' into sequence nodes.";
+    MS_LOG(DEBUG) << "Fail to insert node \'" << sequence_node->DebugString() << "\' into sequence nodes.";
   }
-  CheckSequenceNodesValid(*sequence_nodes_);
 }
 
 void AbstractSequence::UpdateSequenceNode(const AnfNodePtr &old_sequence_node, const AnfNodePtr &new_sequence_node) {
@@ -563,11 +574,11 @@ bool AbstractSequence::PurifyElements() {
   }
   if (elements_use_flags_ptr == nullptr) {
     if (not_free_node == nullptr) {
-      MS_LOG(INFO) << "Check if all sequence nodes are released, or none elements use flags in them. nodes size: "
-                   << sequence_nodes_->size();
+      MS_LOG(ERROR) << "Check if all sequence nodes are released, or none elements use flags in them. nodes size: "
+                    << sequence_nodes_->size();
     } else {
-      MS_LOG(INFO) << "Check if none elements use flags in sequence ndoes. one of node: "
-                   << not_free_node->DebugString();
+      MS_LOG(ERROR) << "Check if none elements use flags in sequence ndoes. one of node: "
+                    << not_free_node->DebugString();
     }
     return false;
   }

@@ -101,7 +101,7 @@ def run_e2e_dump():
         add = Net()
         add(Tensor(x), Tensor(y))
         if context.get_context("device_target") == "Ascend":
-            assert len(os.listdir(dump_file_path)) == 5
+            assert len(os.listdir(dump_file_path)) == 3
             output_name = "Add.Add-op*.0.0.*.output.0.DefaultFormat.npy"
         elif context.get_context("device_target") == "CPU":
             assert len(os.listdir(dump_file_path)) == 5
@@ -271,7 +271,7 @@ def test_dump_with_diagnostic_path():
             shutil.rmtree(diagnose_path)
         add = Net()
         add(Tensor(x), Tensor(y))
-        assert len(os.listdir(dump_file_path)) == 5
+        assert len(os.listdir(dump_file_path)) == 3
         del os.environ['MINDSPORE_DUMP_CONFIG']
         del os.environ['MS_DIAGNOSTIC_DATA_PATH']
 
@@ -554,6 +554,24 @@ def test_ascend_statistic_dump():
     """
     context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
     run_saved_data_dump_test('test_async_dump', 'statistic')
+
+
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+@security_off_wrap
+def test_ascend_statistic_dump_kernel_by_kernel():
+    """
+    Feature: Ascend Statistics Dump in kernel by kernel (mindRT) mode
+    Description: Test Ascend statistics dump
+    Expectation: Statistics are stored in statistic.csv files
+    """
+    # set env `GRAPH_OP_RUN`` to enable kernel-by-kernel mode.
+    os.environ['GRAPH_OP_RUN'] = "1"
+    context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
+    run_saved_data_dump_test('test_async_dump', 'statistic')
+    del os.environ['GRAPH_OP_RUN']
 
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training

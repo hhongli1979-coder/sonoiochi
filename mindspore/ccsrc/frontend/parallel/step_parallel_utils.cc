@@ -382,6 +382,10 @@ AnfNodePtr GetChildCastNode(const AnfNodePtr &node_ptr, const NodeUsersMap &node
   }
   auto users = node_users_map.at(node_ptr);
   for (auto &node_user : users) {
+    cnode = node_user.first->cast<CNodePtr>();
+    if (!cnode || !cnode->in_forward_flag()) {
+      continue;
+    }
     if (node_user.first) {
       visited.push(node_user.first);
     }
@@ -390,10 +394,10 @@ AnfNodePtr GetChildCastNode(const AnfNodePtr &node_ptr, const NodeUsersMap &node
     queue_node = visited.front();
     visited.pop();
     cnode = queue_node->cast<CNodePtr>();
-    if (!cnode || !cnode->in_forward_flag()) {
+    // MAKE_TUPLE will not appear after the load in the forward graph
+    if (IsInNodeList(cnode, {MAKE_TUPLE})) {
       continue;
-    }
-    if (IsInAllGatherNodeList(cnode) || IsInNodeList(cnode, {LOAD, RESHAPE, DEPEND, UPDATESTATE, MAKE_TUPLE})) {
+    } else if (IsInAllGatherNodeList(cnode) || IsInNodeList(cnode, {LOAD, RESHAPE})) {
       auto node_set = node_users_map.at(queue_node);
       for (auto &node_user : node_set) {
         visited.push(node_user.first);
@@ -471,32 +475,6 @@ AnfNodePtr CreateFP16Cast(const CNodePtr &node, const AnfNodePtr &pre_node, cons
   auto new_node = node->func_graph()->NewCNode({NewValueNode(prim), pre_node, type_node});
   new_node->set_abstract(node->abstract());
   return new_node;
-}
-
-AnfNodePtr RealInputNode(const CNodePtr cnode, size_t index) {
-  MS_EXCEPTION_IF_NULL(cnode);
-  if (cnode->size() <= index) {
-    MS_LOG(EXCEPTION) << "cnode inputs size: " << cnode->size() << " is less equal index: " << index;
-  }
-  auto input0 = cnode->input(index);
-  if (!input0->isa<CNode>()) {
-    return input0;
-  }
-  auto prim = GetCNodePrimitive(input0);
-  MS_EXCEPTION_IF_NULL(prim);
-  while (prim->name() == LOAD || prim->name() == DEPEND || prim->name() == UPDATESTATE) {
-    if (prim->name() == LOAD || prim->name() == DEPEND) {
-      input0 = input0->cast<CNodePtr>()->input(1);
-    } else if (prim->name() == UPDATESTATE) {
-      input0 = input0->cast<CNodePtr>()->input(2);
-    }
-    if (!input0->isa<CNode>()) {
-      return input0;
-    }
-    prim = GetCNodePrimitive(input0);
-    MS_EXCEPTION_IF_NULL(prim);
-  }
-  return input0;
 }
 
 void LabelGenMaskMicro(const FuncGraphPtr &root) {

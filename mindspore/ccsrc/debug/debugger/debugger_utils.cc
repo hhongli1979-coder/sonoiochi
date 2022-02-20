@@ -21,16 +21,16 @@
 #include <string>
 #include "debug/anf_ir_utils.h"
 #include "debug/debugger/debugger.h"
-#include "runtime/device/gpu/gpu_device_address.h"
+#include "plugin/device/gpu/hal/device/gpu_device_address.h"
 #include "debug/data_dump/dump_json_parser.h"
 #ifdef ENABLE_D
 #include "debug/dump_data_builder.h"
 #endif
-#include "backend/session/anf_runtime_algorithm.h"
-#include "backend/kernel_compiler/kernel.h"
+#include "backend/common/session/anf_runtime_algorithm.h"
+#include "kernel/kernel.h"
 #include "debug/data_dump/e2e_dump.h"
 #include "utils/config_manager.h"
-#include "backend/session/session_basic.h"
+#include "backend/common/session/session_basic.h"
 
 constexpr int kFailure = 1;
 
@@ -159,12 +159,18 @@ bool CheckReadData(const CNodePtr &cnode) {
   return read_data;
 }
 
+bool IsDeviceTargetGPU() {
+  auto context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context);
+  return context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kGPUDevice;
+}
+
 /*
  * Feature group: Dump, Online debugger.
- * Target device group: GPU.
+ * Target device group: Ascend, GPU.
  * Runtime category: MindRT.
  * Description: Load inputs and outputs of the given node if needed and dump them if dump is enabled, then it performs
- * PostExecuteNode function on the given node.
+ * PostExecuteNode function on the given node for GPU.
  */
 void ReadDataAndDump(const CNodePtr &cnode, const KernelLaunchInfo *launch_info, uint32_t exec_order,
                      const DeviceContext *device_context) {
@@ -188,15 +194,23 @@ void ReadDataAndDump(const CNodePtr &cnode, const KernelLaunchInfo *launch_info,
   if (dump_enabled) {
     MS_EXCEPTION_IF_NULL(kernel_graph);
     auto graph_id = kernel_graph->graph_id();
-    debugger->DumpSingleNode(cnode, graph_id);
+    // for GPU, nodes are dumped in graph_id directory.
+    if (IsDeviceTargetGPU()) {
+      debugger->DumpSingleNode(cnode, graph_id);
+    } else {
+      // for Ascend, node are dumped in root_graph_id directory.
+      debugger->DumpSingleNode(cnode, root_graph_id, launch_info);
+    }
     // Clear Dumped data when online debugger is not enabled
     if (!debugger->debugger_enabled()) {
       debugger->ClearCurrentData();
     }
   }
-  // check if the node is last kernel
-  bool last_kernel = !AnfAlgo::IsInplaceNode(cnode, "skip");
-  debugger->PostExecuteNode(cnode, last_kernel);
+  if (IsDeviceTargetGPU()) {
+    // check if the node is last kernel
+    bool last_kernel = !AnfAlgo::IsInplaceNode(cnode, "skip");
+    debugger->PostExecuteNode(cnode, last_kernel);
+  }
 }
 
 /*
@@ -210,10 +224,7 @@ std::string CheckDatasetSinkMode(const KernelGraphPtr &graph_ptr) {
   std::string error_info = "";
   bool sink_mode = ConfigManager::GetInstance().dataset_mode() || graph_ptr->IsDatasetGraph();
   auto debugger = Debugger::GetInstance();
-  auto context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context);
-  bool is_gpu = (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kGPUDevice);
-  if (debugger->CheckDebuggerDumpEnabled() && sink_mode && is_gpu) {
+  if (debugger->CheckDebuggerDumpEnabled() && sink_mode && IsDeviceTargetGPU()) {
     error_info = "e2e_dump is not supported on GPU with dataset_sink_mode=True. Please set dataset_sink_mode=False";
   }
   if (debugger->CheckDebuggerEnabled() && sink_mode) {
@@ -250,17 +261,9 @@ void LoadDataForDebugger(const KernelGraphPtr &graph_ptr) {
 #endif
 }
 
-void DumpSetup(const KernelGraphPtr &graph) {
-  MS_LOG(DEBUG) << "Start!";
-  MS_EXCEPTION_IF_NULL(graph);
-  E2eDump::DumpSetup(graph.get());
-  MS_LOG(DEBUG) << "Finish!";
-}
-
 void Dump(const KernelGraphPtr &graph, uint32_t rank_id) {
   MS_LOG(DEBUG) << "Start!";
   MS_EXCEPTION_IF_NULL(graph);
-  E2eDump::DumpRunIter(graph, rank_id);
   E2eDump::DumpData(graph.get(), rank_id);
   MS_LOG(DEBUG) << "Finish!";
 }
@@ -280,7 +283,6 @@ uint32_t GetRankID() {
 void SuperKernelE2eDump(const KernelGraphPtr &graph) {
 #ifndef ENABLE_SECURITY
   Dump(graph, GetRankID());
-  DumpSetup(graph);
 #endif
 }
 

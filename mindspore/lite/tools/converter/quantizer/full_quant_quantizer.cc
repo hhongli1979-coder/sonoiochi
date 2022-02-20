@@ -81,8 +81,9 @@ int FullQuantQuantizer::SetInOutQuantParam(const AnfNodePtr &input_node, const s
   return RET_OK;
 }
 
-int FullQuantQuantizer::DoParameterWeightQuant(const ParameterPtr &weight, const PrimitivePtr &primitive,
-                                               bool per_channel, int input_index) const {
+int FullQuantQuantizer::DoParameterWeightQuant(const CNodePtr &cnode, const ParameterPtr &weight,
+                                               const PrimitivePtr &primitive, bool per_channel, int input_index) const {
+  CHECK_NULL_RETURN(cnode);
   CHECK_NULL_RETURN(weight);
   CHECK_NULL_RETURN(primitive);
   auto tensor_info = weight->default_param()->cast<tensor::TensorPtr>();
@@ -90,10 +91,12 @@ int FullQuantQuantizer::DoParameterWeightQuant(const ParameterPtr &weight, const
     MS_LOG(ERROR) << weight->fullname_with_scope() << " can not get value";
     return RET_NULL_PTR;
   }
+  int preferred_dim =
+    GetPreferredDim(cnode, primitive, input_index - 1, ConvertShapeVectorToInt32(tensor_info->shape()));
   auto weight_quant_type = per_channel ? WeightQuantType::FIXED_BIT_PER_CHANNEL : WeightQuantType::FIXED_BIT_PER_LAYER;
-  auto status =
-    FixedBitQuantFilter<int8_t>(weight, tensor_info, primitive, QuantType_QUANT_ALL, weight_q_max_, weight_q_min_,
-                                bit_num_, weight_quant_type, kNumberTypeInt8, input_index - 1, weight_symmetry_, true);
+  auto status = FixedBitQuantFilter<int8_t>(weight, tensor_info, primitive, QuantType_QUANT_ALL, weight_q_max_,
+                                            weight_q_min_, bit_num_, weight_quant_type, kNumberTypeInt8,
+                                            input_index - 1, preferred_dim, weight_symmetry_, true);
   if (status != RET_OK) {
     MS_LOG(ERROR) << "QuantFilter failed: " << status;
     return status;
@@ -171,13 +174,13 @@ int FullQuantQuantizer::DoParameterNodeQuant(const CNodePtr &cnode, const Parame
       return ret;
     }
   } else if (CheckNodeInSet(cnode, per_channel_ops_)) {
-    ret = DoParameterWeightQuant(input_node, primitive, true, input_index);
+    ret = DoParameterWeightQuant(cnode, input_node, primitive, true, input_index);
     if (ret != RET_OK) {
       MS_LOG(ERROR) << op_name << " Do bias quant failed.";
       return ret;
     }
   } else {
-    ret = DoParameterWeightQuant(input_node, primitive, false, input_index);
+    ret = DoParameterWeightQuant(cnode, input_node, primitive, false, input_index);
     if (ret != RET_OK) {
       MS_LOG(ERROR) << op_name << " Do bias quant failed.";
       return ret;
@@ -250,7 +253,7 @@ int FullQuantQuantizer::QuantNodeSimpleOp(const CNodePtr &cnode) {
       }
     } else if (input_node->isa<mindspore::Parameter>()) {
       if (weight_data_type_ == kTypeUnknown) {
-        MS_LOG(INFO) << "weight not need parameter quant.";
+        MS_LOG(INFO) << "weight parameters do not need to be quantified.";
         continue;
       }
       ret = DoParameterNodeQuant(cnode, input_node->cast<ParameterPtr>(), i);
@@ -265,7 +268,7 @@ int FullQuantQuantizer::QuantNodeSimpleOp(const CNodePtr &cnode) {
         primitive_quant_holder->get_input_quant_params()[i - 1];
     } else if (input_node->isa<mindspore::ValueNode>()) {
       if (weight_data_type_ == kTypeUnknown) {
-        MS_LOG(INFO) << "weight not need parameter quant.";
+        MS_LOG(INFO) << "weight parameters do not need to be quantified.";
         continue;
       }
       ret = DoValueNodeQuant(cnode, input_node->cast<ValueNodePtr>(), i);
@@ -389,13 +392,6 @@ void FullQuantQuantizer::InitCpuConfig() {
     prim::kPrimTranspose,
     prim::kPrimShape,
     prim::kPrimUnsqueeze,
-    prim::kPrimSplit,
-    prim::kPrimTupleGetItem,
-    prim::kPrimConcat,
-    prim::kPrimCrop,
-    prim::kPrimGather,
-    prim::kPrimReduceFusion,
-    prim::kPrimAffine,
   };
   skip_check_dtype_ops_ = {prim::kPrimTupleGetItem, prim::kPrimShape};
   per_channel_ops_ = {prim::kPrimConv2DFusion, prim::kPrimConv2dTransposeFusion, prim::kPrimMatMulFusion,
@@ -424,9 +420,9 @@ void FullQuantQuantizer::InitNvGpuConfig() {
   activation_symmetry_ = true;
   weight_data_type_ = kTypeUnknown;
   weight_symmetry_ = true;
-  support_int8_ops_ = {prim::kPrimConv2DFusion, prim::kPrimFullConnection, prim::kPrimMatMul,
-                       prim::kPrimConv2dTransposeFusion, prim::kPrimConv2dTransposeFusion};
-  per_channel_ops_ = {prim::kPrimConv2DFusion, prim::kPrimMatMul, prim::kPrimFullConnection};
+  support_int8_ops_ = {prim::kPrimConv2DFusion, prim::kPrimMatMul, prim::kPrimActivation,
+                       prim::kPrimConv2dTransposeFusion};
+  per_channel_ops_ = {};
   flags_.fullQuantParam.bias_correction = false;
 }
 

@@ -46,9 +46,8 @@
 #include "frontend/optimizer/ad/grad.h"
 #include "frontend/optimizer/py_pass_manager.h"
 #include "utils/ms_context.h"
-#include "utils/func_graph_analyzer.h"
 #include "utils/ms_utils.h"
-#include "vm/transform.h"
+#include "backend/graph_compiler/transform.h"
 #include "load_mindir/infer_mindir.h"
 #if ((defined ENABLE_CPU) && (!defined _WIN32))
 #include "ps/parameter_server.h"
@@ -62,6 +61,8 @@
 namespace mindspore {
 namespace pipeline {
 namespace {
+bool ExistControlFlow(const FuncGraphPtr &func_graph) { return !func_graph->func_graphs_used_total().empty(); }
+
 void UpdateFuncGraphParameter(const FuncGraphPtr &func_graph) {
   MS_EXCEPTION_IF_NULL(func_graph);
   std::vector<AnfNodePtr> new_paras;
@@ -89,81 +90,30 @@ bool IsDynamicShapeGraph(FuncGraphPtr func_graph) {
   MS_EXCEPTION_IF_NULL(func_graph);
   std::vector<AnfNodePtr> node_list = TopoSort(func_graph->get_return());
   return std::any_of(node_list.begin(), node_list.end(),
-                     [](const AnfNodePtr &node) { return AnfAlgo::IsNodeDynamicShape(node); });
+                     [](const AnfNodePtr &node) { return AnfAlgo::IsDynamicShape(node); });
 }
 
-bool ExistControlNode(FuncGraphPtr func_graph) {
-  MS_EXCEPTION_IF_NULL(func_graph);
-  auto node_list = TopoSort(func_graph->get_return());
-  std::vector<PrimitivePtr> control_ops = {prim::kPrimSwitch, prim::kPrimCall, prim::kPrimSwitchLayer};
-  for (auto &node : node_list) {
-    if (std::any_of(control_ops.begin(), control_ops.end(),
-                    [&](PrimitivePtr prim) { return AnfAlgo::CheckPrimitiveType(node, prim); })) {
-      return true;
-    }
-  }
-  return false;
-}
-
-bool EnableMindRTForAscendSubGraph(const FuncGraphManagerPtr manager, FuncGraphPtr func_graph) {
-  MS_EXCEPTION_IF_NULL(manager);
-  MS_EXCEPTION_IF_NULL(func_graph);
-  auto context_ptr = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context_ptr);
-  std::string device_target = context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-  auto task_sink = context_ptr->get_param<bool>(MS_CTX_ENABLE_TASK_SINK);
-  std::string backend = context_ptr->backend_policy();
-  auto graphs = manager->func_graphs();
-  bool exist_while =
-    std::any_of(graphs.cbegin(), graphs.cend(), [](const FuncGraphPtr &fg) { return fg->recursive(); });
-  bool exist_ctrl = exist_while || ExistControlNode(func_graph);
-  if (!func_graph->ContainMultiTarget() && task_sink &&
-      context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE) == kGraphMode) {
-    if (device_target == kAscendDevice && backend != kMsVm && !exist_while) {
-      return true;
-    }
-  }
-  if (func_graph->ContainMultiTarget() && task_sink &&
-      context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE) == kGraphMode) {
-    if (device_target == kAscendDevice && !IsDynamicShapeGraph(func_graph) && backend != kMsVm && !exist_ctrl) {
-      return true;
-    }
-  }
-  return false;
-}
-
-// Disable mindRT in the control flow scenario.
-void ResetMindRTEnable(const ResourcePtr &res) {
+// Disable mindRT in the heterogeneous scenario + dynamic_shape scenario.
+void DisableMindRT(const ResourcePtr &res) {
   MS_EXCEPTION_IF_NULL(res);
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
   if (context_ptr->get_param<bool>(MS_CTX_ENABLE_MINDRT) == false) {
     return;
   }
-
   auto func_graph = res->func_graph();
   MS_EXCEPTION_IF_NULL(func_graph);
-  if (func_graph != nullptr && func_graph->manager() != nullptr) {
-    auto manager = func_graph->manager();
-    size_t graph_nums = manager->func_graphs().size();
-    // Heterogeneous scenario
-    if (graph_nums == 1 && (context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET) != kAscendDevice ||
-                            context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode)) {
-      return;
-    }
-    if (common::GetEnv("DISABLE_ASCEND_MINDRT") != "1") {
-      MS_LOG(INFO) << "Enable Ascend MindRT";
-      if (common::GetEnv("ENABLE_ASCEND_KERNEL_MINDRT") == "1" || common::kEnableAscendKernelByKernel) {
-        return;
-      }
-      // No control flow && control flow without while need multigraph-sink, so enable mindrt.
-      // Temporary changes: After MindRT supports control flow, the sinking mode is judged in MindRT.
-      if (EnableMindRTForAscendSubGraph(manager, func_graph)) {
-        return;
-      }
-    }
-
-    MS_LOG(INFO) << "Disable mindRT in the multi graphs scenario.";
+  auto parallel_context = parallel::ParallelContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(parallel_context);
+  auto parallel_mode = parallel_context->parallel_mode();
+  bool is_parallel_mode = parallel_mode == parallel::SEMI_AUTO_PARALLEL || parallel_mode == parallel::AUTO_PARALLEL;
+  bool enable_old_runtime = (common::GetEnv("MS_DEV_ENABLE_CLOSURE") == "0");
+  bool use_old_vm_for_dynamic_shape = func_graph->exist_multi_target() && IsDynamicShapeGraph(func_graph);
+  bool use_old_vm_for_control_parallel =
+    func_graph->exist_multi_target() && ExistControlFlow(func_graph) && is_parallel_mode;
+  if (enable_old_runtime || use_old_vm_for_dynamic_shape || use_old_vm_for_control_parallel) {
+    // Heterogeneous scenario + dynamic_shape runs in MsBackend.
+    MS_LOG(INFO) << "Disable mindRT in the heterogeneous + dynamic shape scenario.";
     context_ptr->set_param<bool>(MS_CTX_ENABLE_MINDRT, false);
     // Update the backend.
     auto new_backend = compile::CreateBackend();
@@ -773,15 +723,73 @@ bool EliminateForwardCNode(const ResourcePtr &res) {
   return true;
 }
 
+bool HasIncorporateCall(const std::vector<AnfNodePtr> &all_nodes) {
+  for (const auto &node : all_nodes) {
+    if (!node->isa<CNode>()) {
+      continue;
+    }
+    auto cnode = node->cast<CNodePtr>();
+    if (IsPrimitiveCNode(cnode, prim::kPrimPartial)) {
+      auto partial_function = cnode->input(kPartialGraphIndex);
+      if (!IsValueNode<FuncGraph>(partial_function)) {
+        MS_LOG(INFO) << "Partial has indirect call: " << cnode->DebugString();
+        return true;
+      }
+      continue;
+    }
+    if (IsPrimitiveCNode(cnode, prim::kPrimSwitch)) {
+      const auto &switch_inputs = cnode->inputs();
+      if (std::any_of(switch_inputs.begin() + kSwitchTrueBranchIndex, switch_inputs.end(), [](const AnfNodePtr &input) {
+            return !IsPrimitiveCNode(input, prim::kPrimPartial) && !IsValueNode<FuncGraph>(input);
+          })) {
+        MS_LOG(INFO) << "Switch has indirect call: " << cnode->DebugString();
+        return true;
+      }
+      continue;
+    }
+    if (IsPrimitiveCNode(cnode, prim::kPrimSwitchLayer)) {
+      auto make_tuple = cnode->input(kSwitchLayerBranchesIndex);
+      if (!IsPrimitiveCNode(make_tuple, prim::kPrimMakeTuple)) {
+        MS_LOG(EXCEPTION) << "SwitchLayer input2 should be make_tuple, but got: " << make_tuple->DebugString();
+      }
+      const auto &make_tuple_inputs = make_tuple->cast<CNodePtr>()->inputs();
+      if (std::any_of(make_tuple_inputs.begin() + 1, make_tuple_inputs.end(), [](const AnfNodePtr &input) {
+            return !IsPrimitiveCNode(input, prim::kPrimPartial) && !IsValueNode<FuncGraph>(input);
+          })) {
+        MS_LOG(INFO) << "SwitchLayer has indirect call: " << cnode->DebugString();
+        return true;
+      }
+      continue;
+    }
+    if (!IsValueNode<Primitive>(cnode->input(0))) {  // If cnode is a call node.
+      auto input0 = cnode->input(0);
+      if (IsPrimitiveCNode(input0, prim::kPrimSwitch) || IsPrimitiveCNode(input0, prim::kPrimSwitchLayer) ||
+          IsValueNode<FuncGraph>(input0)) {
+        continue;
+      }
+      MS_LOG(INFO) << "Call has indirect call: " << cnode->DebugString();
+      return true;
+    }
+  }
+  return false;
+}
+
+bool ExistTarget(const std::vector<AnfNodePtr> &all_nodes, const std::string &target) {
+  for (const auto &node : all_nodes) {
+    if (!node->isa<CNode>()) {
+      continue;
+    }
+    if (GetCNodeTarget(node) == target) {
+      return true;
+    }
+  }
+  return false;
+}
+
 void SetRunMode(const ResourcePtr &res) {
   MS_EXCEPTION_IF_NULL(res);
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
-  // GPU/CPU no need set any context.
-  if (context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET) != kAscendDevice) {
-    return;
-  }
-
   FuncGraphPtr func_graph = res->func_graph();
   MS_EXCEPTION_IF_NULL(func_graph);
   auto backend_ptr = res->GetResult(kBackend).cast<compile::BackendPtr>();
@@ -796,45 +804,46 @@ void SetRunMode(const ResourcePtr &res) {
 
   // PYNATIVE: no need set any context.
   if (context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode) {
-    MS_LOG(INFO) << "Run Graph mode with pynative.";
+    MS_LOG(INFO) << "Run graph mode with pynative.";
     set_ctx(false, false, false);
+    return;
+  }
+
+  const auto &all_nodes = TopoSort(func_graph->return_node(), SuccDeeperSimple, AlwaysInclude);
+  // GPU/CPU no need set any context.
+  if (!ExistTarget(all_nodes, kAscendDevice)) {
     return;
   }
 
   // GRAPH | Single Op : KernelByKernel path in MindRT.
   if (common::GetEnv(kGraphOpRun) == "1") {
-    MS_LOG(INFO) << "Run Graph mode with kernelbykernel.";
-    set_ctx(false, false, false);
-    return;
-  }
-
-  // GRAPH | Dynamic Shape : MultiGraph path in MindRT.
-  if (IsDynamicShapeGraph(func_graph)) {
-    set_ctx(true, true, true);
-    MS_LOG(INFO) << "Run Graph mode with kernelbykernel(Dynamic Shape).";
-    return;
-  }
-
-  // GRAPH | Closure\ENV\While scenario : KernelByKernel path in MindRT.
-  auto manager = func_graph->manager();
-  MS_EXCEPTION_IF_NULL(manager);
-  auto graphs = manager->func_graphs();
-  FuncGraphAnalyzer analyzer(func_graph);
-  analyzer.Run();
-  bool exist_func = analyzer.HasIncorporateCall();
-  bool exist_closure = analyzer.ExistClosure();
-  bool exist_while =
-    std::any_of(graphs.cbegin(), graphs.cend(), [](const FuncGraphPtr &fg) { return fg->recursive(); });
-  MS_LOG(INFO) << func_graph->ToString() << " exist_func: " << exist_func << " exist_closure: " << exist_closure
-               << " exist_while: " << exist_while;
-  if (exist_while || exist_func || exist_closure) {
     MS_LOG(INFO) << "Run graph mode with kernelbykernel.";
     set_ctx(false, false, false);
     return;
   }
 
-  // GRAPH | Heterogeneous scenario : SubGraph path in MindRT.
-  if (func_graph->ContainMultiTarget()) {
+  // GRAPH | Closure\ENV\While scenario : KernelByKernel path in MindRT.
+  auto graphs = func_graph->func_graphs_used_total();
+  graphs.insert(func_graph);
+  bool exist_func = ExistControlFlow(func_graph) ? HasIncorporateCall(all_nodes) : false;
+  bool exist_while =
+    std::any_of(graphs.cbegin(), graphs.cend(), [](const FuncGraphPtr &fg) { return fg->recursive(); });
+  MS_LOG(INFO) << func_graph->ToString() << " exist_func: " << exist_func << " exist_while: " << exist_while;
+  if (exist_while || exist_func) {
+    MS_LOG(INFO) << "Run graph mode with kernelbykernel.";
+    set_ctx(false, false, false);
+    return;
+  }
+
+  // Multiple device targets scenario.
+  if (func_graph->exist_multi_target()) {
+    // Heterogeneous scenario + ControlFlow : KernelByKernel path in MindRT.
+    if (ExistControlFlow(func_graph)) {
+      MS_LOG(INFO) << "Run graph mode with kernelbykernel.";
+      set_ctx(false, false, false);
+      return;
+    }
+    // GRAPH | Heterogeneous scenario : No control flow, subgraph sink path in MindRT.
     MS_LOG(INFO) << "Run graph mode with subgraph sink.";
     set_ctx(true, false, false);
     return;
@@ -846,7 +855,6 @@ void SetRunMode(const ResourcePtr &res) {
   return;
 }
 
-// TODO(lzlang): delete
 void OriginSetRunMode(const ResourcePtr &res) {
   FuncGraphPtr func_graph = res->func_graph();
   MS_EXCEPTION_IF_NULL(func_graph);
@@ -855,7 +863,7 @@ void OriginSetRunMode(const ResourcePtr &res) {
   std::string backend = MsContext::GetInstance()->backend_policy();
   MS_EXCEPTION_IF_NULL(context_ptr);
   auto task_sink = context_ptr->get_param<bool>(MS_CTX_ENABLE_TASK_SINK);
-  if (func_graph->ContainMultiTarget() || !task_sink) {
+  if (func_graph->exist_multi_target() || !task_sink) {
     bc_ptr->set_is_multi_graph_sink(false);
     context_ptr->set_param<bool>(MS_CTX_IS_MULTI_GRAPH_SINK, false);
     context_ptr->set_param<bool>(MS_CTX_ENABLE_LOOP_SINK, false);
@@ -883,31 +891,28 @@ void OriginSetRunMode(const ResourcePtr &res) {
 
 bool TaskEmitAction(const ResourcePtr &res) {
   MS_EXCEPTION_IF_NULL(res);
-  if (MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE) == kGraphMode &&
-      CheckGraphOutputConstOrParameter(res->func_graph())) {
-    return true;
-  }
-  if (res->func_graph() == nullptr) {
+  FuncGraphPtr func_graph = res->func_graph();
+  if (func_graph == nullptr) {
     MS_LOG(EXCEPTION) << "TaskEmit args error";
   }
-  auto closure_env = std::getenv("MS_DEV_ENABLE_CLOSURE");
-  if (closure_env == nullptr) {
-    // Disable mindRT in the control flow scenario.
-    ResetMindRTEnable(res);
+  if (MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE) == kGraphMode &&
+      CheckGraphOutputConstOrParameter(func_graph)) {
+    return true;
   }
-  if (common::GetEnv("ENABLE_ASCEND_KERNEL_MINDRT") == "1" || common::kEnableAscendKernelByKernel) {
+
+  func_graph->SetMultiTarget();
+  DisableMindRT(res);
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  if (context_ptr->get_param<bool>(MS_CTX_ENABLE_MINDRT) && common::GetEnv("DISABLE_ASCEND_MINDRT") != "1") {
     SetRunMode(res);
-  } else {  // TODO(lzlang): delete
+  } else {
     OriginSetRunMode(res);
   }
 
-  FuncGraphPtr func_graph = res->func_graph();
-  MS_EXCEPTION_IF_NULL(func_graph);
   auto bc_ptr = res->GetResult(kBackend).cast<compile::BackendPtr>();
   MS_EXCEPTION_IF_NULL(bc_ptr);
-  auto context_ptr = MsContext::GetInstance();
-  std::string backend = MsContext::GetInstance()->backend_policy();
-  MS_EXCEPTION_IF_NULL(context_ptr);
+  std::string backend = context_ptr->backend_policy();
   // The graph compiling of mindRT.
   if ((backend == kMsConvert) && context_ptr->get_param<bool>(MS_CTX_ENABLE_MINDRT)) {
     TaskEmitActionForMindRT(res);
@@ -1168,6 +1173,8 @@ bool PipelineSplitAction(const ResourcePtr &res) { return PipelineSplitPass(res)
 
 bool ValidateAction(const ResourcePtr &res) { return ValidatePass(res); }
 
+bool GeSpecializedAction(const ResourcePtr &res) { return GeSpecializedPass(res); }
+
 bool SetMindIRGraphAction(const ResourcePtr &res) {
   MS_EXCEPTION_IF_NULL(res);
   res->set_is_load(true);
@@ -1347,6 +1354,7 @@ std::vector<ActionItem> GePipeline() {
   (void)actions.emplace_back(std::make_pair("py_opt", OptActionGePyStub));
   (void)actions.emplace_back(std::make_pair("remove_value_node_duplications", RemoveValueNodeDuplicationsAction));
   (void)actions.emplace_back(std::make_pair("auto_monad_reorder", OrderEnforceAction));
+  (void)actions.emplace_back(std::make_pair("ge_specialized_prepare", GeSpecializedAction));
   (void)actions.emplace_back(std::make_pair("validate", ValidateAction));
   return actions;
 }

@@ -20,14 +20,47 @@ using mindspore::schema::PrimitiveType_Conv2DFusion;
 
 namespace mindspore {
 namespace lite {
+namespace {
+int SetPadAndAct(schema::PadMode pad_mode, schema::ActivationType act_type, ConvParameter *param) {
+  switch (pad_mode) {
+    case schema::PadMode_SAME:
+      param->pad_mode_ = Pad_same;
+      break;
+    case schema::PadMode_VALID:
+      param->pad_mode_ = Pad_valid;
+      break;
+    case schema::PadMode_PAD:
+      param->pad_mode_ = Pad_pad;
+      break;
+    default:
+      MS_LOG(ERROR) << "Pad mode does not support, " << pad_mode;
+      return RET_NOT_SUPPORT;
+  }
+
+  switch (act_type) {
+    case schema::ActivationType_RELU:
+      param->act_type_ = ActType_Relu;
+      break;
+    case schema::ActivationType_RELU6:
+      param->act_type_ = ActType_Relu6;
+      break;
+    default:
+      if (act_type != schema::ActivationType_NO_ACTIVATION) {
+        MS_LOG(ERROR) << "activation type does not support, " << act_type;
+        return RET_NOT_SUPPORT;
+      }
+      param->act_type_ = ActType_No;
+      break;
+  }
+  return RET_OK;
+}
+}  // namespace
+
 OpParameter *PopulateConvParameter(const void *prim) {
   auto primitive = static_cast<const schema::Primitive *>(prim);
-  MS_ASSERT(primitive != nullptr);
+  MS_CHECK_TRUE_MSG(primitive != nullptr, nullptr, "primitive is nullptr.");
   auto value = primitive->value_as_Conv2DFusion();
-  if (value == nullptr) {
-    MS_LOG(ERROR) << "value is nullptr";
-    return nullptr;
-  }
+  MS_CHECK_TRUE_MSG(value != nullptr, nullptr, "value is nullptr.");
 
   auto *param = reinterpret_cast<ConvParameter *>(malloc(sizeof(ConvParameter)));
   if (param == nullptr) {
@@ -63,26 +96,31 @@ OpParameter *PopulateConvParameter(const void *prim) {
     free(param);
     return nullptr;
   }
-
+  for (size_t i = 0; i <= 1; i++) {
+    auto stride_item = *(stride->begin() + i);
+    if (stride_item < 0 || stride_item > static_cast<int64_t>(INT32_MAX)) {
+      MS_LOG(ERROR) << "strides has invalid num.";
+      free(param);
+      return nullptr;
+    }
+  }
   param->group_ = static_cast<int>(value->group());
   param->stride_h_ = static_cast<int>(*(stride->begin()));
   param->stride_w_ = static_cast<int>(*(stride->begin() + 1));
-  switch (value->pad_mode()) {
-    case schema::PadMode_SAME:
-      param->pad_mode_ = Pad_same;
-      break;
-    case schema::PadMode_VALID:
-      param->pad_mode_ = Pad_valid;
-      break;
-    default:
-      param->pad_mode_ = Pad_pad;
-  }
   if (pad_list == nullptr || pad_list->size() < kMinShapeSizeFour) {
     param->pad_u_ = 0;
     param->pad_d_ = 0;
     param->pad_l_ = 0;
     param->pad_r_ = 0;
   } else {
+    for (size_t i = 0; i <= kOffsetThree; i++) {
+      auto pad_item = *(pad_list->begin() + i);
+      if (pad_item < 0 || pad_item > static_cast<int64_t>(INT32_MAX)) {
+        MS_LOG(ERROR) << "pad list has invalid num.";
+        free(param);
+        return nullptr;
+      }
+    }
     param->pad_u_ = static_cast<int>(*(pad_list->begin()));
     param->pad_d_ = static_cast<int>(*(pad_list->begin() + 1));
     param->pad_l_ = static_cast<int>(*(pad_list->begin() + kOffsetTwo));
@@ -92,16 +130,12 @@ OpParameter *PopulateConvParameter(const void *prim) {
   param->dilation_w_ = static_cast<int>(*(dilation->begin() + 1));
   param->input_channel_ = static_cast<int>(value->in_channel());
   param->output_channel_ = static_cast<int>(value->out_channel());
+  auto pad_mode = value->pad_mode();
   auto act_type = value->activation_type();
-  switch (act_type) {
-    case schema::ActivationType_RELU:
-      param->act_type_ = ActType_Relu;
-      break;
-    case schema::ActivationType_RELU6:
-      param->act_type_ = ActType_Relu6;
-      break;
-    default:
-      param->act_type_ = ActType_No;
+  if (SetPadAndAct(pad_mode, act_type, param) != RET_OK) {
+    MS_LOG(ERROR) << "SetPadAndAct failed.";
+    free(param);
+    return nullptr;
   }
   return reinterpret_cast<OpParameter *>(param);
 }

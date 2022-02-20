@@ -21,7 +21,7 @@ from types import FunctionType
 
 from mindspore import context
 from ..._c_expression import GradOperation_, HyperMap_, Map_, MultitypeFuncGraph_, Tail_, Shard_, \
-    TupleAdd_, TupleSlice_, UnpackCall_, ZipOperation_, ListAppend_, TupleGetItemTensor_, ListInsert_
+    TupleAdd_, TupleSlice_, UnpackCall_, ZipOperation_, ListAppend_, TupleGetItemTensor_, ListInsert_, ListSlice_
 from ...common import dtype as mstype
 from ...common.api import ms_function, _pynative_executor, _wrap_func
 from ..primitive import Primitive
@@ -29,7 +29,7 @@ from ..operations import _grad_ops
 from .. import operations as P
 from .. import signature as sig
 
-__all__ = [TupleAdd_, TupleSlice_, UnpackCall_, TupleGetItemTensor_]
+__all__ = [TupleAdd_, TupleSlice_, UnpackCall_, TupleGetItemTensor_, ListSlice_]
 
 
 def add_flags(fn=None, **flags):
@@ -613,6 +613,9 @@ class HyperMap(HyperMap_):
           And each row of the sequences will be the inputs of the operation.
 
           If `ops` is `None`, the first input is the operation, and the others are inputs.
+
+    Note:
+        Except for the operation input, the number of inputs should be equal to the number of inputs to `ops`.
 
     Outputs:
         Sequence or nested sequence, the sequence of output after applying the function.

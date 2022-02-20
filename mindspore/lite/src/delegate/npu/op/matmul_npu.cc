@@ -18,11 +18,23 @@
 #include "src/delegate/npu/npu_converter_utils.h"
 namespace mindspore {
 constexpr int BIAS_INDEX = 2;
-constexpr int MATMUL_OUTPUT_DIM = 2;
+constexpr int MATMUL_COMMON_DIM = 2;
 constexpr int MATMUL_INPUT_SIZE = 3;
+constexpr int BATCH_MATMUL_MAX_SHAPE = 1024;
 
 int MatMulNPUOp::IsSupport(const schema::Primitive *primitive, const std::vector<mindspore::MSTensor> &in_tensors,
                            const std::vector<mindspore::MSTensor> &out_tensors) {
+  MS_CHECK_TRUE_RET(in_tensors.size() >= MATMUL_COMMON_DIM, RET_ERROR);
+  if (in_tensors.front().Shape().size() > MATMUL_COMMON_DIM || in_tensors.at(1).Shape().size() > MATMUL_COMMON_DIM) {
+    // The size of each input dim should be less than 1024 in batchmatmul, whose input dim exceeds 2.
+    bool is_exceed_dim = std::any_of(in_tensors.begin(), in_tensors.begin() + 1, [](const MSTensor &input) {
+      return std::any_of(input.Shape().begin(), input.Shape().end(),
+                         [](int64_t size) { return size > BATCH_MATMUL_MAX_SHAPE; });
+    });
+    if (is_exceed_dim) {
+      return RET_NOT_SUPPORT;
+    }
+  }
   if (in_tensors.size() == MATMUL_INPUT_SIZE) {
     if (in_tensors[BIAS_INDEX].Shape().size() != 1) {
       return RET_NOT_SUPPORT;
@@ -55,9 +67,6 @@ int MatMulNPUOp::Init(const schema::Primitive *primitive, const std::vector<mind
     MS_LOG(ERROR) << "New matmul npu operator for op " << name_ << " failed.";
     return RET_ERROR;
   }
-  if (in_tensors.size() == MATMUL_INPUT_SIZE) {
-    has_bias_ = true;
-  }
   auto matmul_prim = primitive->value_as_MatMulFusion();
   if (matmul_prim == nullptr) {
     MS_LOG(ERROR) << "Get null primitive value for op ." << name_;
@@ -66,6 +75,15 @@ int MatMulNPUOp::Init(const schema::Primitive *primitive, const std::vector<mind
   matmul_->set_attr_transpose_x1(matmul_prim->transpose_a());
   matmul_->set_attr_transpose_x2(matmul_prim->transpose_b());
   act_type_ = matmul_prim->activation_type();
+
+  if (in_tensors.size() == MATMUL_INPUT_SIZE) {
+    has_bias_ = true;
+    add_op_ = new (std::nothrow) hiai::op::Add(name_ + "_add");
+    if (add_op_ == nullptr) {
+      MS_LOG(ERROR) << "new add op failed.";
+      return RET_ERROR;
+    }
+  }
   return RET_OK;
 }
 
@@ -75,11 +93,6 @@ int MatMulNPUOp::SetNPUInputs(const std::vector<mindspore::MSTensor> &in_tensors
   matmul_->set_input_x1(*npu_inputs[0]);
   matmul_->set_input_x2(*npu_inputs[1]);
   if (has_bias_) {
-    add_op_ = new (std::nothrow) hiai::op::Add(name_ + "_add");
-    if (add_op_ == nullptr) {
-      MS_LOG(ERROR) << "new add op failed.";
-      return RET_ERROR;
-    }
     add_op_->set_input_x1(*matmul_);
     auto bias_shape = in_tensors[BIAS_INDEX].Shape();
     auto bias_tensor = ConverterToNPUTensor(in_tensors[BIAS_INDEX]);
@@ -89,7 +102,7 @@ int MatMulNPUOp::SetNPUInputs(const std::vector<mindspore::MSTensor> &in_tensors
     }
 
     ge::TensorDesc bias_tensor_desc(ConverterToNPUShape({1, bias_shape[0], 1, 1}));
-    if (out_tensors[0].Shape().size() == MATMUL_OUTPUT_DIM) {
+    if (out_tensors[0].Shape().size() == MATMUL_COMMON_DIM) {
       bias_tensor_desc.SetShape(ConverterToNPUShape({1, bias_shape[0]}));
     }
     bias_tensor->SetTensorDesc(bias_tensor_desc);
@@ -104,7 +117,7 @@ int MatMulNPUOp::SetNPUInputs(const std::vector<mindspore::MSTensor> &in_tensors
   }
   if (act_type_ != schema::ActivationType_NO_ACTIVATION) {
     int ret = RET_ERROR;
-    if (has_bias_ == true) {
+    if (has_bias_) {
       ret = SetActivation(add_op_);
     } else {
       ret = SetActivation(matmul_);

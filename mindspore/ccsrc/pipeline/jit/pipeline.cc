@@ -55,8 +55,8 @@
 #include "debug/draw.h"
 #include "debug/common.h"
 #include "load_mindir/load_model.h"
-#include "vm/segment_runner.h"
-#include "backend/session/executor_manager.h"
+#include "backend/graph_compiler/segment_runner.h"
+#include "backend/common/session/executor_manager.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "runtime/device/kernel_runtime_manager.h"
 
@@ -82,8 +82,8 @@
 #include "transform/graph_ir/convert.h"
 #include "transform/graph_ir/df_graph_manager.h"
 #include "transform/graph_ir/op_adapter_map.h"
-#include "runtime/device/ascend/profiling/profiling_manager.h"
-#include "runtime/device/ascend/distribute/ascend_collective.h"
+#include "plugin/device/ascend/hal/device/profiling/profiling_manager.h"
+#include "plugin/device/ascend/hal/device/distribute/ascend_collective.h"
 #endif
 
 #ifdef ENABLE_DUMP_IR
@@ -746,9 +746,9 @@ std::vector<ActionItem> GetPipeline(const ResourcePtr &resource, const std::stri
 }
 
 void GraphExecutorPy::InitCompileCacheInfo(const ResourcePtr &resource, const std::string &phase) {
-  // The compilation cache only support for training currently.
+  // The compilation cache only support for training cell or ms_function currently.
   // If enable compilation cache, it will get a non-empty dependent files list from python.
-  if (!IsPhaseTrain(phase) || compile_cache_dep_files_.empty()) {
+  if (compile_cache_dep_files_.empty()) {
     return;
   }
 #ifdef ENABLE_PROFILE
@@ -1418,6 +1418,8 @@ void InitHccl() {
     if (!HcclCollectiveGroup::instance().InitCollective()) {
       MS_LOG(EXCEPTION) << "Mpi init failed, please check if mpirun is used correctly.";
     }
+    auto rank_id = HcclCollectiveGroup::instance().GetRankId(kHcclWorldGroup);
+    common::SetEnv(kRankID, std::to_string(rank_id).c_str());
     device_id = IntToUint(HcclCollectiveGroup::instance().GetDeviceId());
     ms_context->set_param<uint32_t>(MS_CTX_DEVICE_ID, device_id);
     ms_context->set_param<bool>(MS_CTX_ENABLE_TASK_SINK, false);

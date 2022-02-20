@@ -19,9 +19,9 @@
 #include <utility>
 #include <vector>
 #include <set>
-#include "backend/optimizer/common/helper.h"
-#include "backend/session/anf_runtime_algorithm.h"
-#include "backend/session/kernel_graph.h"
+#include "backend/common/optimizer/helper.h"
+#include "backend/common/session/anf_runtime_algorithm.h"
+#include "backend/common/session/kernel_graph.h"
 #include "utils/ms_device_shape_transfer.h"
 #include "debug/data_dump/dump_json_parser.h"
 #include "frontend/operator/ops.h"
@@ -1660,17 +1660,9 @@ void KernelRuntime::UseMemSchedulerIfNeeded(const session::KernelGraph &graph) {
 
 bool KernelRuntime::LaunchKernels(const session::KernelGraph &graph) {
   UseMemSchedulerIfNeeded(graph);
-  while (!LaunchKernelMod(graph)) {
-    if (!UseMemScheduler()) {
-      MS_LOG(ERROR) << "LaunchKernelMod failed!";
-      return false;
-    }
-    auto mem_scheduler = mem_scheduler_manager_.GetMemScheduler(graph.graph_id());
-    MS_EXCEPTION_IF_NULL(mem_scheduler);
-    if (!mem_scheduler->Optimize()) {
-      MS_LOG(ERROR) << "LaunchKernelMod failed!";
-      return false;
-    }
+  if (!LaunchKernelMod(graph)) {
+    MS_LOG(ERROR) << "LaunchKernelMod failed!";
+    return false;
   }
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);

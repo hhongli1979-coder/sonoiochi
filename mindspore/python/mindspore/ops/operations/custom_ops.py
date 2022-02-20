@@ -1,4 +1,4 @@
-# Copyright 2021 Huawei Technologies Co., Ltd
+# Copyright 2021-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -17,6 +17,7 @@
 import os
 import inspect
 import json
+import re
 import hashlib
 from mindspore import ops
 from mindspore import log as logger
@@ -91,16 +92,16 @@ class Custom(ops.PrimitiveWithInfer):
 
                 Return Value(int):
 
-                - 0: raise no Exception
-                - larger than 0: will raise Exception
+                - 0: MindSpore will continue to run if this aot kernel is successfully executed
+                - others: MindSpore will raise exception and exit
 
-                Examples: see details tests/st/ops/graph_kernel/custom/aot_test_files/
+                Examples: see details in tests/st/ops/graph_kernel/custom/aot_test_files/
 
               - Use it in Custom:
 
                 .. code-block::
 
-                    Custom(func="{path}/{file_name}:{func_name}",...)
+                    Custom(func="{dir_path}/{file_name}:{func_name}",...)
                     (ex. Custom(func="./reorganize.so:CustomReorganize", out_shape=[1], out_dtype=mstype.float32))
 
         out_shape (Union[function, list, tuple]): The output shape infer function or the value of output shape of
@@ -321,6 +322,7 @@ class Custom(ops.PrimitiveWithInfer):
                 self.func_type = "tvm_compute"
             else:
                 self.func_type = "hybrid"
+                self._hybrid_func_analyser()
                 if not self.bprop:
                     self._hybrid_autodiff()
         self.add_prim_attr("func_type", self.func_type)
@@ -347,14 +349,30 @@ class Custom(ops.PrimitiveWithInfer):
     def get_bprop(self):
         return self.bprop
 
+    def _check_julia_func(self):
+        """Check the validity of julia func"""
+        if not isinstance(self.func, str):
+            raise TypeError("{} func should be of type str, but got {}".format(self.func_type, type(self.func)))
+        if self.func.count(':') != 2:
+            raise Exception("func format in julia custom op should be file:module:func.")
+        file, module, func = self.func.split(':')
+        with open(file, 'r') as f:
+            jl = f.read()
+            if 'module ' + module not in jl:
+                raise Exception("module: " + module + " not found!!!")
+            if 'function ' + func not in jl:
+                raise Exception("function: " + func + " not found!!!")
+
     def _check_func(self):
         """Check the validity of func_type and type of func"""
         if self.func_type not in self.supported_func_type:
             raise ValueError("func_type should be one of {}, but got {}"
                              .format(self.supported_func_type, self.func_type))
-        if self.func_type == "aot" or self.func_type == "julia":
+        if self.func_type == "aot":
             if not isinstance(self.func, str):
                 raise TypeError("{} func should be of type str, but got {}".format(self.func_type, type(self.func)))
+        elif self.func_type == "julia":
+            self._check_julia_func()
         else:
             if not callable(self.func):
                 raise TypeError("{} func should be of type function, but got {}"
@@ -637,3 +655,18 @@ class Custom(ops.PrimitiveWithInfer):
             op = Custom(func=self.func, out_shape=infer_func, out_dtype=infer_func,
                         func_type="akg", bprop=True)
             self.bprop = grad_func(op)
+
+    def _hybrid_func_analyser(self):
+        """analyze hybrid source string and add corresponding attrs."""
+        args = {val: idx for idx, val in enumerate(list(inspect.signature(self.func).parameters))}
+        if self.func_source_str.count('return') != 1:
+            logger.warning("Hybrid function code should have only one 'return' syntax.")
+        else:
+            sentences = [s for s in self.func_source_str.split('\n') if s.count("return") == 1]
+            symbols = re.sub(r"return|\s|\[|\]|\(|\)", "", sentences[-1]).split(',')
+            inplace_assign_output = [[idx, args[val]] if val in args else [idx, -1]
+                                     for idx, val in enumerate(symbols)]
+
+            if any(i[1] != -1 for i in inplace_assign_output):
+                self.add_prim_attr("inplace_assign_output", " ".join(
+                    [str(j) for i in inplace_assign_output for j in i]))

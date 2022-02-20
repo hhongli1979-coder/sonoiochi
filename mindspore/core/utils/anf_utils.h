@@ -30,7 +30,7 @@ constexpr auto kInfer = "DS_Infer";
 constexpr auto kInit = "DS_Init";
 constexpr auto kUpdate = "DS_Update";
 
-class AbstractScope {
+class MS_CORE_API AbstractScope {
  public:
   explicit AbstractScope(std::recursive_mutex *mu);
   AbstractScope(const AbstractScope &other) = delete;
@@ -43,7 +43,7 @@ class AbstractScope {
   std::recursive_mutex *mu_;
 };
 
-class AnfUtils {
+class MS_CORE_API AnfUtils {
  public:
   using CustomActorCallback = std::function<void(void *args)>;
   static bool IsDimUnknown(const abstract::ShapePtr &shape);
@@ -61,6 +61,8 @@ class AnfUtils {
   static size_t GetInputTensorNum(const AnfNodePtr &node);
   // get the num of output real_kernel(which can be build and run in device)
   static size_t GetOutputTensorNum(const AnfNodePtr &node);
+  // set attr of anf node
+  static void SetNodeAttr(const std::string &key, const ValuePtr &value, const AnfNodePtr &node);
   // get the node's real kernel recursively
   static std::pair<AnfNodePtr, size_t> VisitKernel(const AnfNodePtr &anf_node, size_t index);
   // check whether the node is a GraphKernel node.

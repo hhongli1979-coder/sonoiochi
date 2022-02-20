@@ -22,6 +22,8 @@
 #include "tools/optimizer/common/gllo_utils.h"
 #include "src/common/log_util.h"
 
+static const float kEpsilon = 0.01;
+
 namespace mindspore::lite::quant {
 WeightQuantizer::~WeightQuantizer() {
   for (const auto &fp32_output_tensor : fp32_output_tensors_) {
@@ -100,11 +102,11 @@ int WeightQuantizer::DoCNodeWeightQuant(const FuncGraphPtr &func_graph, const CN
       MS_LOG(INFO) << "This op " << cnode->fullname_with_scope() << " can not quant weight";
       continue;
     }
-    int preferred_dim = GetPreferredDim(primitive, idx - 1, ConvertShapeVectorToInt32(tensor_info->shape()));
     auto quant_strategy = std::make_unique<QuantStrategy>(flags_.commonQuantParam.min_quant_weight_size,
                                                           flags_.commonQuantParam.min_quant_weight_channel,
                                                           flags_.commonQuantParam.skip_quant_node);
     CHECK_NULL_RETURN(quant_strategy);
+    int preferred_dim = GetPreferredDim(cnode, primitive, idx - 1, ConvertShapeVectorToInt32(tensor_info->shape()));
     if (!quant_strategy->CanTensorQuantized(cnode, input, preferred_dim)) {
       MS_LOG(INFO) << input->fullname_with_scope() << " is not quantizable";
       continue;
@@ -119,14 +121,21 @@ int WeightQuantizer::DoCNodeWeightQuant(const FuncGraphPtr &func_graph, const CN
     }
     auto status = RET_ERROR;
     if (is_mixed_bit_) {
-      status = MixedBitQuantFilter(parameter, tensor_info, primitive, QuantType_QUANT_WEIGHT,
-                                   WeightQuantType::MIXED_BIT_PER_LAYER, type_id_, mixed_bit_init_scale_, idx - 1);
+      auto mixed_bit_init_scale = mixed_bit_init_scale_;
+      if (is_auto_tune_) {
+        mixed_bit_init_scale = kEpsilon + std::sqrt(tensor_info->DataSize()) * mixed_bit_init_scale_;
+      }
+      status = MixedBitQuantFilter(parameter, tensor_info, primitive, flags_.commonQuantParam.quant_type,
+                                   WeightQuantType::MIXED_BIT_PER_LAYER, type_id_, mixed_bit_init_scale, idx - 1,
+                                   preferred_dim, symmetric);
     } else if (type_id_ == kNumberTypeInt8) {
-      status = FixedBitQuantFilter<int8_t>(parameter, tensor_info, primitive, QuantType_QUANT_WEIGHT, q_max, q_min,
-                                           bit_num_, tmp_weight_quant_type, type_id_, idx - 1, symmetric);
+      status =
+        FixedBitQuantFilter<int8_t>(parameter, tensor_info, primitive, flags_.commonQuantParam.quant_type, q_max, q_min,
+                                    bit_num_, tmp_weight_quant_type, type_id_, idx - 1, preferred_dim, symmetric);
     } else if (type_id_ == kNumberTypeInt16) {
-      status = FixedBitQuantFilter<int16_t>(parameter, tensor_info, primitive, QuantType_QUANT_WEIGHT, q_max, q_min,
-                                            bit_num_, tmp_weight_quant_type, type_id_, idx - 1, symmetric);
+      status = FixedBitQuantFilter<int16_t>(parameter, tensor_info, primitive, flags_.commonQuantParam.quant_type,
+                                            q_max, q_min, bit_num_, tmp_weight_quant_type, type_id_, idx - 1,
+                                            preferred_dim, symmetric);
     }
     if (status == RET_NO_CHANGE) {
       continue;

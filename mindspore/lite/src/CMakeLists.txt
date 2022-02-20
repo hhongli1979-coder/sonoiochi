@@ -2,7 +2,7 @@ add_compile_definitions(USE_ANDROID_LOG)
 if(MSLITE_ENABLE_V0)
     add_definitions(-DENABLE_V0)
 endif()
-include_directories(${CCSRC_DIR}/backend/kernel_compiler/cpu)
+include_directories(${CCSRC_DIR}/plugin/device/cpu/kernel)
 
 set(TOOLS_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../tools)
 
@@ -163,9 +163,7 @@ if(MSLITE_ENABLE_RUNTIME_GLOG)
     string(REPLACE "-fno-rtti" "" CMAKE_CXX_FLAGS ${CMAKE_CXX_FLAGS})
     if(NOT MSLITE_ENABLE_RUNTIME_CONVERT)
         set(LITE_SRC ${LITE_SRC}
-            ${CORE_DIR}/utils/log_adapter.cc
-            ${CORE_DIR}/gvar/logging_level.cc
-            ${CORE_DIR}/gvar/log_adapter_common.cc)
+            ${CORE_DIR}/utils/log_adapter.cc)
     endif()
 endif()
 
@@ -189,6 +187,7 @@ endif()
 if(MSLITE_ENABLE_RUNTIME_PASS)
     set(LITE_SRC
             ${LITE_SRC}
+            ${CMAKE_CURRENT_SOURCE_DIR}/runtime/runtime_shape_fusion_pass.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/runtime/runtime_pass.cc
             )
 endif()
@@ -283,6 +282,7 @@ set(TRAIN_SRC
         ${CMAKE_CURRENT_SOURCE_DIR}/train/train_populate_parameter.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/train/train_session.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/train/graph_fusion.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/train/graph_dropout.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/train/transfer_session.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/train/train_utils.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/train/loss_monitor.cc
@@ -299,6 +299,9 @@ set(TRAIN_SRC
         ${TOOLS_DIR}/converter/legacy_optimizer/fusion/fusion_pattern.cc
         ${TOOLS_DIR}/common/meta_graph_utils.cc
         ${TOOLS_DIR}/converter/legacy_optimizer/fusion/matmul_biasadd_fusion_pass.cc
+        ${TOOLS_DIR}/converter/legacy_optimizer/graph/dropout_node_remove_pass.cc
+        ${TOOLS_DIR}/converter/legacy_optimizer/graph/isolated_node_remove_pass.cc
+        ${TOOLS_DIR}/converter/legacy_optimizer/graph/subgraph_node_pass.cc
         )
 
 

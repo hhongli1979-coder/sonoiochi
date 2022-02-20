@@ -28,7 +28,7 @@
 #include "ops/tuple_get_item.h"
 #include "tools/common/tensor_util.h"
 #include "frontend/operator/ops.h"
-#include "backend/optimizer/common/helper.h"
+#include "backend/common/optimizer/helper.h"
 #include "tools/converter/quant_param_holder.h"
 #include "nnacl/op_base.h"
 #include "src/common/log_util.h"
@@ -206,7 +206,7 @@ int CopyTensorDataFromTensorInfo(const tensor::TensorPtr &tensor_info,
     auto *origin_data = reinterpret_cast<int64_t *>(tensor_info->data_c());
     for (size_t i = 0; i < data_count; ++i) {
       if (origin_data[i] > static_cast<int64_t>(INT32_MAX) || origin_data[i] < static_cast<int64_t>(INT32_MIN)) {
-        MS_LOG(WARNING) << "int64 data " << origin_data[i] << "too big to fit into int32";
+        MS_LOG(WARNING) << "int64 data " << origin_data[i] << " cannot fit into int32";
         tensor_data[i] = origin_data[i] > 0 ? INT32_MAX : INT32_MIN;
       } else {
         tensor_data[i] = static_cast<int>(origin_data[i]);
@@ -542,12 +542,15 @@ bool IsParamOrValueNodeWithData(const BaseRef &n) {
   if (utils::isa<ValueNode>(n)) {
     auto value_node = utils::cast<ValueNodePtr>(n);
     auto value = value_node->value();
-    if (value != nullptr && value->isa<tensor::Tensor>()) {
+    if (value == nullptr) {
+      return false;
+    }
+    if (value->isa<tensor::Tensor>()) {
       auto tensor = value->cast<tensor::TensorPtr>();
-      if (tensor == nullptr || tensor->data_c() == nullptr) {
-        return false;
-      }
-      return true;
+      return tensor != nullptr && tensor->data_c() != nullptr;
+    } else if (value->isa<ValueSequence>()) {
+      auto sequence_ptr = value->cast<ValueSequencePtr>();
+      return sequence_ptr != nullptr && !sequence_ptr->value().empty();
     } else {
       return false;
     }

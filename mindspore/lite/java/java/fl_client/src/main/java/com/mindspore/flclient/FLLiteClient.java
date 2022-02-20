@@ -268,8 +268,7 @@ public class FLLiteClient {
                 LOGGER.info(Common.addTag("[startFLJob] the server is not ready now, need wait some time and request " +
                         "again"));
                 status = FLClientStatus.RESTART;
-                Common.sleep(SLEEP_TIME);
-                nextRequestTime = "";
+                nextRequestTime = Common.getNextReqTime();
                 retCode = ResponseCode.OutOfTime;
                 return status;
             }
@@ -387,8 +386,7 @@ public class FLLiteClient {
                 LOGGER.info(Common.addTag("[updateModel] the server is not ready now, need wait some time and request" +
                         " again"));
                 status = FLClientStatus.RESTART;
-                Common.sleep(SLEEP_TIME);
-                nextRequestTime = "";
+                nextRequestTime = Common.getNextReqTime();
                 retCode = ResponseCode.OutOfTime;
                 return status;
             }
@@ -586,6 +584,10 @@ public class FLLiteClient {
                 return FLClientStatus.SUCCESS;
             case NOT_ENCRYPT:
                 LOGGER.info(Common.addTag("[Encrypt] haven't mask model"));
+                retCode = ResponseCode.SUCCEED;
+                return FLClientStatus.SUCCESS;
+            case SIGNDS:
+                LOGGER.info(Common.addTag("[Encrypt] SIGNDS do not need unmasking"));
                 retCode = ResponseCode.SUCCEED;
                 return FLClientStatus.SUCCESS;
             default:

@@ -109,7 +109,7 @@ STATUS AnfTransform::MarkTrainInputOp(const FuncGraphPtr &func_graph, const CNod
       MS_LOG(DEBUG) << "Primitive is nullptr.";
       continue;
     }
-    prim->AddAttr("trainOp", MakeValue(true));
+    (void)prim->AddAttr("trainOp", MakeValue(true));
   }
   return RET_OK;
 }
@@ -130,7 +130,7 @@ STATUS AnfTransform::MarkTrainWeightSharingOp(const FuncGraphPtr &func_graph, co
     for (size_t i = 1; i < graph_cnode->inputs().size(); i++) {
       for (size_t j = 1; j < cnode->inputs().size(); j++) {
         if ((graph_cnode->input(i) == cnode->input(j)) && utils::isa<Parameter>(cnode->input(j))) {
-          graph_prim->AddAttr("trainOp", MakeValue(true));
+          (void)graph_prim->AddAttr("trainOp", MakeValue(true));
         }
       }
     }
@@ -151,7 +151,7 @@ STATUS AnfTransform::MarkTrainOp(const FuncGraphPtr &func_graph, bool mark_all) 
       MS_LOG(DEBUG) << "Primitive is nullptr.";
       continue;
     }
-    if (opt::IsTrainOp(cnode)  || mark_all )  {
+    if (opt::IsTrainOp(cnode) || mark_all) {
       prim->AddAttr("trainOp", MakeValue(true));
       auto status = MarkTrainInputOp(func_graph, cnode);
       if (status != RET_OK) {
@@ -196,7 +196,9 @@ int AnfTransform::RunFusionPass(const FuncGraphPtr &old_graph, const converter::
   fusion_pm->AddPass(std::make_shared<opt::BatchNormToScaleFusion>());
   fusion_pm->AddPass(std::make_shared<opt::SigmoidMulFusion>());
   fusion_pm->AddPass(std::make_shared<opt::ActivationFusion>());
-  fusion_pm->AddPass(std::make_shared<opt::ConvActivationFusion>());
+  if (config->fullQuantParam.target_device != quant::NVGPU) {
+    fusion_pm->AddPass(std::make_shared<opt::ConvActivationFusion>());
+  }
   fusion_pm->AddPass(std::make_shared<opt::ConvTupleGetItemFusion>());
   fusion_pm->AddPass(std::make_shared<opt::ConvTupleActivationFusion>());
   fusion_pm->AddPass(std::make_shared<opt::TfliteLstmCellFusion>());

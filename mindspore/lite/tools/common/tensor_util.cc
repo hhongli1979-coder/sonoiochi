@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -67,6 +67,11 @@ tensor::TensorPtr CreateTensorInfo(const void *data, size_t data_size, const std
   if (data_type == kTypeUnknown) {
     MS_LOG(ERROR) << "data type of tensor is unknown";
     return nullptr;
+  }
+  int size = 1;
+  for (auto dim : shape) {
+    MS_CHECK_INT_MUL_NOT_OVERFLOW(size, dim, nullptr);
+    size *= dim;
   }
   tensor::TensorPtr tensor_info = nullptr;
   if (shape.empty() && data_size == mindspore::abstract::TypeIdSize(data_type)) {
@@ -329,7 +334,7 @@ int GenerateRandomData(mindspore::tensor::MSTensor *tensor) {
   if (tensor->data_type() == kObjectTypeString) {
     status = StringsToMSTensor({"you're the best."}, tensor);
   } else {
-    status = GenerateRandomData(tensor->Size(), input_data, static_cast<float>(tensor->data_type()));
+    status = GenerateRandomData(tensor->Size(), input_data, static_cast<int>(tensor->data_type()));
   }
   if (status != RET_OK) {
     std::cerr << "GenerateRandomData for inTensor failed: " << status << std::endl;

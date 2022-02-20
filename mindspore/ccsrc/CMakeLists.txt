@@ -14,8 +14,8 @@ set(FBS_FILES
 ms_build_flatbuffers(FBS_FILES ${CMAKE_CURRENT_SOURCE_DIR}../../schema generated_fbs_files ${SERVER_FLATBUFFER_OUTPUT})
 
 if(ENABLE_D)
-    include_directories(${CMAKE_CURRENT_SOURCE_DIR}/backend/kernel_compiler/aicpu/aicpu_ops)
-    add_subdirectory(backend/kernel_compiler/aicpu/aicpu_ops)
+    include_directories(${CMAKE_CURRENT_SOURCE_DIR}/plugin/device/ascend/kernel/aicpu/aicpu_ops)
+    add_subdirectory(plugin/device/ascend/kernel/aicpu/aicpu_ops)
 endif()
 
 if(ENABLE_CPU)
@@ -27,8 +27,8 @@ if(ENABLE_CPU)
     elseif("${X86_64_SIMD}" STREQUAL "off" AND NOT ${ENABLE_ASAN})
         set(X86_64_SIMD "avx")
     endif()
-    include_directories(${CMAKE_CURRENT_SOURCE_DIR}/backend/kernel_compiler/cpu)
-    add_subdirectory(backend/kernel_compiler/cpu/nnacl)
+    include_directories(${CMAKE_CURRENT_SOURCE_DIR}/plugin/device/cpu/kernel)
+    add_subdirectory(plugin/device/cpu/kernel/nnacl)
 endif()
 
 if(NOT CMAKE_SYSTEM_NAME MATCHES "Darwin")
@@ -109,18 +109,19 @@ if(ENABLE_GPU)
     include_directories(${CUDNN_INCLUDE_PATH} ${CUDA_PATH} ${CUDA_INCLUDE_DIRS} ${CUPTI_INCLUDE_DIRS})
 
     file(GLOB_RECURSE GPU_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
-            "runtime/device/gpu/*.cc"
-            "runtime/device/gpu/*.cu"
-            "backend/kernel_compiler/gpu/*.cu"
+            "plugin/device/gpu/hal/device/*.cc"
+            "plugin/device/gpu/hal/device/*.cu"
+            "plugin/device/gpu/kernel/*.cu"
             )
 
     list(APPEND CUDA_NVCC_FLAGS -arch=sm_53 --expt-relaxed-constexpr)
-    list(REMOVE_ITEM GPU_SRC_LIST "runtime/device/gpu/blocking_queue.cc" "runtime/device/gpu/gpu_buffer_mgr.cc")
-    list(REMOVE_ITEM GPU_SRC_LIST "runtime/device/gpu/mpi/mpi_initializer.cc"
-                                  "runtime/device/gpu/distribution/collective_wrapper.cc"
-                                  "runtime/device/gpu/distribution/mpi_wrapper.cc"
-                                  "runtime/device/gpu/distribution/nccl_wrapper.cc"
-                                  "runtime/device/gpu/trt_loader.cc")
+    list(REMOVE_ITEM GPU_SRC_LIST "plugin/device/gpu/hal/device/blocking_queue.cc"
+            "plugin/device/gpu/hal/device/gpu_buffer_mgr.cc")
+    list(REMOVE_ITEM GPU_SRC_LIST "plugin/device/gpu/hal/device/mpi/mpi_initializer.cc"
+                                  "plugin/device/gpu/hal/device/distribution/collective_wrapper.cc"
+                                  "plugin/device/gpu/hal/device/distribution/mpi_wrapper.cc"
+                                  "plugin/device/gpu/hal/device/distribution/nccl_wrapper.cc"
+                                  "plugin/device/gpu/hal/device/trt_loader.cc")
 
     if(NOT ${TENSORRT_HOME} STREQUAL "")
         find_path(TENSORRT_HOME_INCLUDE NvInfer.h HINTS ${TENSORRT_HOME}/include)
@@ -131,7 +132,7 @@ if(ENABLE_GPU)
         set(ENABLE_GPU_INFER TRUE)
         add_compile_definitions(ENABLE_GPU_INFER)
         include_directories(${TENSORRT_HOME_INCLUDE})
-        list(APPEND GPU_SRC_LIST ${CMAKE_CURRENT_SOURCE_DIR}/runtime/device/gpu/trt_loader.cc)
+        list(APPEND GPU_SRC_LIST ${CMAKE_CURRENT_SOURCE_DIR}/plugin/device/gpu/hal/device/trt_loader.cc)
     endif()
 
     set(NVCC_TMP_CMAKE_CXX_FLAGS ${CMAKE_CXX_FLAGS})
@@ -199,11 +200,12 @@ if(ENABLE_DUMP_PROTO)
 endif()
 
 if(MODE_ASCEND_ALL)
-    include_directories("${CMAKE_BINARY_DIR}/backend/kernel_compiler/aicpu")
-    file(GLOB_RECURSE PROTO_IN RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "backend/kernel_compiler/aicpu/proto/*.proto")
+    include_directories("${CMAKE_BINARY_DIR}/plugin/device/ascend/kernel/aicpu")
+    file(GLOB_RECURSE PROTO_IN RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "plugin/device/ascend/kernel/aicpu/proto/*.proto")
     ms_protobuf_generate(PROTOSRCS PROTOHDRS ${PROTO_IN})
 
-    file(GLOB_RECURSE PROTO_DUMP RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "runtime/device/ascend/dump/proto/*.proto")
+    file(GLOB_RECURSE PROTO_DUMP RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
+            "plugin/device/ascend/hal/device/dump/proto/*.proto")
     ms_protobuf_generate(DUMP_PROTOSRCS PROTOHDRS ${PROTO_DUMP})
 
     list(APPEND MINDSPORE_PROTO_LIST ${PROTOSRCS})
@@ -212,6 +214,11 @@ if(MODE_ASCEND_ALL)
 
     add_compile_definitions(ENABLE_D)
 endif()
+
+# core/mindir.proto
+file(GLOB_RECURSE CORE_PROTO_IN ${CMAKE_SOURCE_DIR}/mindspore/core/proto/*.proto)
+ms_protobuf_generate(CORE_PROTO_SRC CORE_PROTO_HDR ${CORE_PROTO_IN})
+list(APPEND MINDSPORE_PROTO_LIST ${CORE_PROTO_SRC})
 
 if(MINDSPORE_PROTO_LIST)
     add_library(proto_input STATIC ${MINDSPORE_PROTO_LIST})
@@ -222,20 +229,38 @@ endif()
 set(SUB_COMP
         transform/graph_ir
         transform/express_ir
-        backend/optimizer
-        backend/kernel_compiler
-        backend/session
-        runtime/device
-        runtime/framework
-        runtime/hardware
-        runtime/op_builder
-        runtime/hccl_adapter
         frontend/optimizer
         frontend/parallel
         frontend/operator
         pipeline/jit
         pipeline/pynative
-        common debug pybind_api utils vm profiler ps fl distributed
+        debug pybind_api utils profiler ps fl distributed
+        kernel
+        common
+        common/mem_reuse
+        backend/common/optimizer
+        backend/common/pass
+        backend/common/session
+        backend/common/somas
+        backend/graph_compiler
+        runtime/collective
+        runtime/device
+        runtime/graph_scheduler
+        runtime/hardware
+        runtime/op_builder
+        plugin/device/ascend/hal/device
+        plugin/device/ascend/hal/hardware
+        plugin/device/ascend/hal/hccl_adapter
+        plugin/device/ascend/kernel
+        plugin/device/ascend/optimizer
+        plugin/device/cpu/hal/device
+        plugin/device/cpu/hal/hardware
+        plugin/device/cpu/kernel
+        plugin/device/cpu/optimizer
+        plugin/device/gpu/hal/device
+        plugin/device/gpu/hal/hardware
+        plugin/device/gpu/kernel
+        plugin/device/gpu/optimizer
 )
 
 foreach(_comp ${SUB_COMP})
@@ -250,21 +275,19 @@ endforeach()
 set_property(SOURCE ${SUB_OBJECTS_SRC} PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_ME)
 add_library(mindspore STATIC ${SUB_OBJECTS_SRC})
 
-target_link_libraries(mindspore mindspore_core)
-
 if(ENABLE_DEBUGGER)
     # debugger: link grpc
     if(CMAKE_SYSTEM_NAME MATCHES "Darwin")
-        target_link_libraries(mindspore mindspore::grpc++)
+        target_link_libraries(mindspore PUBLIC mindspore::grpc++)
     else()
-        target_link_libraries(mindspore -Wl,--no-as-needed mindspore::grpc++)
+        target_link_libraries(mindspore PUBLIC -Wl,--no-as-needed mindspore::grpc++)
     endif()
 endif()
 
-target_link_libraries(mindspore securec mindspore::flatbuffers)
+target_link_libraries(mindspore PUBLIC securec mindspore::flatbuffers)
 
 if(NOT WIN32)
-  target_link_libraries(mindspore dl)
+  target_link_libraries(mindspore PUBLIC dl)
 endif()
 
 if(MODE_ASCEND_ALL OR MODE_ASCEND_ACL)
@@ -301,7 +324,7 @@ if(ENABLE_D)
     find_library(GE_RUNNER ge_runner ${ASCEND_RUNTIME_PATH} ${ASCEND_TOOLKIT_RUNTIME_PATH})
     find_library(GRAPH graph ${ASCEND_RUNTIME_PATH} ${ASCEND_TOOLKIT_RUNTIME_PATH})
     find_library(HCCL hccl ${ASCEND_RUNTIME_PATH} ${ASCEND_TOOLKIT_RUNTIME_PATH})
-    target_link_libraries(mindspore ${GE_RUNNER} ${GRAPH} ${HCCL})
+    target_link_libraries(mindspore PUBLIC ${GE_RUNNER} ${GRAPH} ${HCCL})
 endif()
 
 if(MODE_ASCEND_ALL)
@@ -326,16 +349,16 @@ if(MODE_ASCEND_ALL)
     find_library(OPT_FEATURE opt_feature ${ASCEND_RUNTIME_PATH} ${ASCEND_TOOLKIT_RUNTIME_PATH}
                 ${ASCEND_RUNTIME_NEW_PATH} ${ASCEND_TOOLKIT_RUNTIME_NEW_PATH})
 
-    target_link_libraries(mindspore ${RUNTIME_LIB} ${TSDCLIENT} ${DATATRANSFER} ${ERROR_MANAGER} -Wl,--no-as-needed
-      ${OPTILING} ${PLATFORM} ${ACL} ${ACL_TDT_CHANNEL} ${OPT_FEATURE} ${PROFILING})
-    target_link_libraries(mindspore -Wl,--start-group proto_input mindspore::protobuf -Wl,--end-group)
+    target_link_libraries(mindspore PUBLIC ${RUNTIME_LIB} ${TSDCLIENT} ${DATATRANSFER} ${ERROR_MANAGER}
+            -Wl,--no-as-needed ${OPTILING} ${PLATFORM} ${ACL} ${ACL_TDT_CHANNEL} ${OPT_FEATURE} ${PROFILING})
+    target_link_libraries(mindspore PUBLIC -Wl,--start-group proto_input mindspore::protobuf -Wl,--end-group)
 elseif(CMAKE_SYSTEM_NAME MATCHES "Windows")
-    target_link_libraries(mindspore -Wl,--start-group proto_input mindspore::protobuf mindspore::sentencepiece
+    target_link_libraries(mindspore PUBLIC -Wl,--start-group proto_input mindspore::protobuf mindspore::sentencepiece
                         -Wl,--end-group)
 elseif(CMAKE_SYSTEM_NAME MATCHES "Darwin")
-    target_link_libraries(mindspore -Wl proto_input mindspore::protobuf mindspore::sentencepiece -Wl)
+    target_link_libraries(mindspore PUBLIC -Wl proto_input mindspore::protobuf mindspore::sentencepiece -Wl)
 else()
-    target_link_libraries(mindspore -Wl,--start-group proto_input mindspore::protobuf -Wl,--end-group)
+    target_link_libraries(mindspore PUBLIC -Wl,--start-group proto_input mindspore::protobuf -Wl,--end-group)
 endif()
 
 # set c_expression building
@@ -375,29 +398,26 @@ set(MINDSPORE_RPATH ${ORIGIN_PATH}/lib:${MINDSPORE_RPATH})
 set_target_properties(_c_expression PROPERTIES INSTALL_RPATH ${MINDSPORE_RPATH})
 
 if(CMAKE_SYSTEM_NAME MATCHES "Windows")
-    target_link_libraries(mindspore mindspore::pybind11_module)
-    target_link_libraries(mindspore mindspore_gvar)
-    target_link_libraries(_c_expression PRIVATE -Wl,--whole-archive mindspore mindspore_core -Wl,--no-whole-archive)
+    target_link_libraries(mindspore PUBLIC mindspore::pybind11_module)
+    target_link_libraries(_c_expression PRIVATE -Wl,--whole-archive mindspore -Wl,--no-whole-archive mindspore_core)
 elseif(CMAKE_SYSTEM_NAME MATCHES "Darwin")
-    target_link_libraries(mindspore proto_input mindspore::protobuf
+    target_link_libraries(mindspore PUBLIC proto_input mindspore::protobuf
         mindspore::event mindspore::event_pthreads mindspore::event_openssl mindspore::eigen mindspore::json)
-    target_link_libraries(mindspore mindspore::event_core ps_cache)
-    target_link_libraries(_c_expression PRIVATE -Wl,-all_load mindspore mindspore_core proto_input -Wl,-noall_load)
+    target_link_libraries(mindspore PUBLIC mindspore::event_core ps_cache)
+    target_link_libraries(_c_expression PRIVATE -Wl,-all_load mindspore proto_input -Wl,-noall_load mindspore_core)
     target_link_libraries(_c_expression PRIVATE mindspore::pybind11_module)
-    target_link_libraries(_c_expression PRIVATE mindspore_gvar)
 else()
     if(ENABLE_CPU AND NOT WIN32)
-        target_link_libraries(mindspore proto_input mindspore::protobuf
+        target_link_libraries(mindspore PUBLIC proto_input mindspore::protobuf
             mindspore::event mindspore::event_pthreads mindspore::event_openssl mindspore::eigen mindspore::json)
-        target_link_libraries(mindspore -Wl,--no-as-needed mindspore::event_core ps_cache)
+        target_link_libraries(mindspore PUBLIC -Wl,--no-as-needed mindspore::event_core ps_cache)
         if(${ENABLE_IBVERBS} STREQUAL "ON")
-            target_link_libraries(mindspore ibverbs rdmacm)
+            target_link_libraries(mindspore PUBLIC ibverbs rdmacm)
         endif()
     endif()
-    target_link_libraries(_c_expression PRIVATE -Wl,--whole-archive mindspore mindspore_core
-        proto_input -Wl,--no-whole-archive)
+    target_link_libraries(_c_expression PRIVATE -Wl,--whole-archive mindspore proto_input -Wl,--no-whole-archive
+            mindspore_core)
     target_link_libraries(_c_expression PRIVATE mindspore::pybind11_module)
-    target_link_libraries(_c_expression PRIVATE mindspore_gvar)
 endif()
 
 if(USE_GLOG)
@@ -405,7 +425,7 @@ if(USE_GLOG)
 endif()
 
 if(${CMAKE_SYSTEM_NAME} MATCHES "Linux")
-    target_link_libraries(mindspore mindspore::crypto mindspore::ssl)
+    target_link_libraries(mindspore PUBLIC mindspore::crypto mindspore::ssl)
 endif()
 
 if(ENABLE_GPU)
@@ -422,6 +442,7 @@ if(ENABLE_GPU)
     endif()
     if(ENABLE_MPI)
         set_target_properties(_ms_mpi PROPERTIES INSTALL_RPATH ${MINDSPORE_RPATH})
+        set_target_properties(nvidia_collective PROPERTIES INSTALL_RPATH ${ORIGIN_PATH})
     endif()
 endif()
 

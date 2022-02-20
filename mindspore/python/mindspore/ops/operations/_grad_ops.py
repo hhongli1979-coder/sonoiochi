@@ -81,23 +81,12 @@ class ReciprocalGrad(Primitive):
         """Initialize ReciprocalGrad"""
 
 
-class RsqrtGrad(PrimitiveWithInfer):
+class RsqrtGrad(Primitive):
     """Performs grad of Rsqrt operation."""
 
     @prim_attr_register
     def __init__(self):
         """Initialize RsqrtGrad"""
-
-    def infer_shape(self, x_shape, dout_shape):
-        validator.check("x shape", x_shape, "dout shape", dout_shape, Rel.EQ, self.name)
-        return x_shape
-
-    def infer_dtype(self, x_dtype, dout_dtype):
-        args = {"x": x_dtype, "dout": dout_dtype}
-        validator.check_tensors_dtypes_same_and_valid(args,
-                                                      [mstype.float16, mstype.float32, mstype.int32, mstype.int8],
-                                                      self.name)
-        return x_dtype
 
 
 class SoftmaxGrad(ReciprocalGrad):
@@ -143,11 +132,12 @@ class SyncBatchNormGrad(PrimitiveWithInfer):
     """Performs grad of SyncBatchNorm operation."""
 
     @prim_attr_register
-    def __init__(self, epsilon=1e-5, group="group0", device_num=2):
+    def __init__(self, epsilon=1e-5, group="group0", device_num=2, data_format='NCHW'):
         validator.check_float_range(epsilon, 0, 1, Rel.INC_RIGHT, 'epsilon', self.name)
         if not isinstance(group, str):
             raise TypeError("The group attr of SyncBatchNormGrad should be str.")
         validator.check_int(device_num, 2, Rel.GE, "device_num", self.name)
+        self.data_format = validator.check_string(data_format, ['NCHW', 'NHWC'], 'format', self.name)
 
     def infer_shape(self, y_backprop_shape, x_shape, scale_shape, save_mean_shape, save_variance_shape):
         validator.check("BatchNorm y_backprop_shape", y_backprop_shape, "BatchNorm x_shape", x_shape)
@@ -671,25 +661,20 @@ class BNTrainingReduceGrad(Primitive):
     """Gradients of FusedBatchNorm operation."""
 
     @prim_attr_register
-    def __init__(self, epsilon=0.0001):
+    def __init__(self, epsilon=0.0001, data_format='NCHW'):
+        self.data_format = validator.check_string(data_format, ['NCHW', 'NHWC'], 'format', self.name)
         _inputs = ['grads', 'x', 'diff_scale', 'diff_offset', 'scale', 'batch_mean', 'batch_variance']
         self.init_prim_io_names(inputs=_inputs, outputs=['y'])
 
 
-class BNTrainingUpdateGrad(PrimitiveWithInfer):
+class BNTrainingUpdateGrad(Primitive):
     """Gradients of FusedBatchNorm operation."""
 
     @prim_attr_register
-    def __init__(self, epsilon=0.0001):
+    def __init__(self, epsilon=0.0001, data_format='NCHW'):
+        self.data_format = validator.check_string(data_format, ['NCHW', 'NHWC'], 'format', self.name)
         self.init_prim_io_names(inputs=['grads', 'x', 'batch_mean', 'batch_variance'],
                                 outputs=['diff_scale', 'diff_offset'])
-
-    def infer_shape(self, grads, x, batch_mean, batch_variance):
-        return (batch_mean, batch_variance)
-
-    def infer_dtype(self, grads, x, batch_mean, batch_variance):
-        return (batch_mean, batch_variance)
-
 
 class NeighborExchangeV2Grad(PrimitiveWithInfer):
     """"Gradients of NeighborExchangeV2 operation."""
@@ -1714,7 +1699,7 @@ class ResizeBilinearGrad(PrimitiveWithInfer):
 
 class ResizeNearestNeighborGrad(Primitive):
     """
-    Compute gradient of `ResizeNearestNeighbor` operator.
+    Compute gradient of `ResizeNearestNeighbor` operator.
 
     Note:
         The shape of input parameter `size` must be (height, width).
@@ -1954,21 +1939,12 @@ class StridedSliceGrad(Primitive):
         self.init_prim_io_names(inputs=['dy', 'shapex', 'begin', 'end', 'strides'], outputs=['output'])
 
 
-class SoftplusGrad(PrimitiveWithInfer):
+class SoftplusGrad(Primitive):
     """Computes gradient for the Softplus activation."""
 
     @prim_attr_register
     def __init__(self):
-        self.init_prim_io_names(inputs=['dout', 'x'], outputs=['output'])
-
-    def infer_shape(self, dout_shape, x_shape):
-        validator.check("x_shape", x_shape, "dout_shape", dout_shape, Rel.EQ, self.name)
-        return x_shape
-
-    def infer_dtype(self, dout_dtype, x_dtype):
-        args = {"x_dtype": x_dtype, "dout_dtype": dout_dtype}
-        validator.check_tensors_dtypes_same_and_valid(args, mstype.float_type, self.name)
-        return x_dtype
+        self.init_prim_io_names(inputs=['gradients', 'features'], outputs=['backprops'])
 
 
 class TanhGrad(Primitive):

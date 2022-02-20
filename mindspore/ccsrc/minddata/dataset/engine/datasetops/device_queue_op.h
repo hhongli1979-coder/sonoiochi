@@ -40,7 +40,7 @@
 #ifdef ENABLE_GPUQUE
 #include "minddata/dataset/engine/gpu_item_connector.h"
 #include "minddata/dataset/util/circular_pool.h"
-#include "runtime/device/gpu/gpu_buffer_mgr.h"
+#include "plugin/device/gpu/hal/device/gpu_buffer_mgr.h"
 #include "ps/ps_cache/ps_data/ps_data_prefetch.h"
 using mindspore::device::BlockQueueStatus_T;
 using mindspore::device::GpuBufferMgr;
@@ -135,6 +135,8 @@ class DeviceQueueOp : public PipelineOp {
   Status SendDataToAscend();
   void LimitSendingBatches(int64_t send_batch, int64_t *sending_num, std::shared_ptr<ConfigManager> cfg);
   Status SendRowToTdt(TensorRow curr_row, bool is_profiling_enable, int32_t *tdt_cost);
+  // check status that push data into device
+  Status CheckPushStatus(Status status, bool stop_send, bool *send_finished, bool *is_break_loop);
   bool ascend_keep_waiting_;
 #endif
 
