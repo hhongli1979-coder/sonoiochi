@@ -2639,7 +2639,7 @@ def _get_stack_shape(x_shape, x_type, axis, prim_name):
     return out_shape
 
 
-class Pack(PrimitiveWithInfer):
+class Pack(Primitive):
     """
     Same as operator Stack. Pack will be deprecated in the future.
     Please use Stack instead.
@@ -2651,16 +2651,6 @@ class Pack(PrimitiveWithInfer):
         """Initialize Pack"""
         validator.check_value_type("axis", axis, [int], self.name)
         self.axis = axis
-
-    def __infer__(self, value):
-        x_shape = value['shape']
-        x_type = value['dtype']
-        self.add_prim_attr('num', len(x_shape))
-        all_shape = _get_stack_shape(x_shape, x_type, self.axis, self.name)
-        out = {'shape': all_shape,
-               'dtype': x_type[0],
-               'value': None}
-        return out
 
 
 class Stack(Primitive):
