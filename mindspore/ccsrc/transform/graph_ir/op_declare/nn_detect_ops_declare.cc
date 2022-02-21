@@ -73,6 +73,20 @@ ATTR_MAP(ROIAlign) = {{"pooled_height", ATTR_DESC(pooled_height, AnyTraits<int64
                       {"roi_end_mode", ATTR_DESC(roi_end_mode, AnyTraits<int64_t>())}};
 REG_ADPT_DESC(ROIAlign, kNameROIAlign, ADPT_DESC(ROIAlign))
 
+// RoiExtractor
+DYN_INPUT_MAP(RoiExtractor) = {{1, DYN_INPUT_DESC(features)}};
+INPUT_MAP(RoiExtractor) = {{2, INPUT_DESC(rois)}};
+ATTR_MAP(RoiExtractor) = {{"finest_scale", ATTR_DESC(finest_scale, AnyTraits<int64_t>())},
+                          {"roi_scale_factor", ATTR_DESC(roi_scale_factor, AnyTraits<float>())},
+                          {"spatial_scale", ATTR_DESC(spatial_scale, AnyTraits<std::vector<float>>())},
+                          {"pooled_height", ATTR_DESC(pooled_height, AnyTraits<int64_t>())},
+                          {"pooled_width", ATTR_DESC(pooled_width, AnyTraits<int64_t>())},
+                          {"sample_num", ATTR_DESC(sample_num, AnyTraits<int64_t>())},
+                          {"pool_mode", ATTR_DESC(pool_mode, AnyTraits<string>())},
+                          {"aligned", ATTR_DESC(aligned, AnyTraits<bool>())}};
+OUTPUT_MAP(RoiExtractor) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(RoiExtractor, kNameRoiExtractor, ADPT_DESC(RoiExtractor))
+
 // ROIAlignGrad
 INPUT_MAP(ROIAlignGrad) = {{1, INPUT_DESC(ydiff)}, {2, INPUT_DESC(rois)}};
 OUTPUT_MAP(ROIAlignGrad) = {{0, OUTPUT_DESC(xdiff)}};
