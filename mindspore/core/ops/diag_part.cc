@@ -50,7 +50,7 @@ TypePtr DiagPartInferType(const PrimitivePtr &primitive, const std::vector<Abstr
   auto x_dtype = input_args[0]->BuildType();
   const std::set<TypePtr> valid_types = {kInt32, kInt64, kFloat16, kFloat, kFloat64, kComplex64, kComplex128};
   (void)CheckAndConvertUtils::CheckTensorTypeValid("input_x", x_dtype, valid_types, primitive->name());
-  return x_dtype
+  return x_dtype;
 }
 }  // namespace
 AbstractBasePtr DiagPartInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
