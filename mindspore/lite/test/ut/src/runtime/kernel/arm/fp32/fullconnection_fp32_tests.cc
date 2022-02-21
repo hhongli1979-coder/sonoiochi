@@ -13,15 +13,9 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include <sys/time.h>
-#include <iostream>
-#include <memory>
 #include "common/common_test.h"
-#include "nnacl/fp32/matmul_fp32.h"
+#include "nnacl/matmul_parameter.h"
 #include "src/common/file_utils.h"
-#include "src/tensor_category.h"
-#include "src/common/log_adapter.h"
-#include "src/runtime/kernel/arm/fp32/fullconnection_fp32.h"
 #include "src/runtime/infer_manager.h"
 #include "src/kernel_registry.h"
 
@@ -183,7 +177,7 @@ TEST_F(TestFcFp32, FcTest3) {
 #endif
   struct timeval start, end;
   gettimeofday(&start, nullptr);
-  for (int i = 0; i < 100000; ++i) {
+  for (int i = 0; i < 1; ++i) {
     kernel->Run();
   }
   gettimeofday(&end, nullptr);

@@ -27,7 +27,7 @@
 #include "src/inner_context.h"
 #include "src/tensor.h"
 #include "include/errorcode.h"
-#include "schema/model_generated.h"
+#include "schema/ops_generated.h"
 #include "src/cxx_api/tensor/tensor_impl.h"
 #include "include/api/context.h"
 #include "include/api/kernel.h"
