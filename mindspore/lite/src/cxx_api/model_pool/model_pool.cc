@@ -196,11 +196,15 @@ Status ModelPool::SplitInputTensorByBatch(const std::vector<MSTensor> &inputs,
   std::vector<size_t> split_batch;
   size_t batch_sum = 0;
   size_t per_batch = batch / batch_split_num;
-  for (size_t i = 0; i < batch_split_num - 1; i++) {
+  for (size_t i = 0; i < batch_split_num; i++) {
     split_batch.push_back(per_batch);
     batch_sum += per_batch;
   }
-  split_batch.push_back(batch - batch_sum);
+  if (batch - batch_sum != 0) {
+    for (size_t i = 0; i < batch - batch_sum; i++) {
+      split_batch[i]++;
+    }
+  }
   std::vector<std::vector<std::vector<int64_t>>> all_input_shape;
   std::vector<size_t> input_data_split_size(inputs.size(), 0);
   for (size_t k = 0; k < batch_split_num; k++) {  // do for batch
@@ -262,16 +266,40 @@ Status ModelPool::SplitOutputTensorByBatch(std::vector<std::vector<MSTensor>> *n
     MS_LOG(ERROR) << "batch_split_num is zero.";
     return kLiteError;
   }
+  std::vector<std::vector<size_t>> output_split_batch;
+  if (!outputs->empty()) {
+    for (size_t out_num = 0; out_num < outputs->size(); out_num++) {
+      std::vector<size_t> split_batch;
+      if (outputs->at(out_num).Shape().empty()) {
+        MS_LOG(ERROR) << "output shape is empty.";
+        return kLiteError;
+      }
+      auto batch = outputs->at(out_num).Shape().front();
+      size_t batch_sum = 0;
+      size_t per_batch = batch / batch_split_num;
+      for (size_t i = 0; i < batch_split_num; i++) {
+        split_batch.push_back(per_batch);
+        batch_sum += per_batch;
+      }
+      if (batch - batch_sum != 0) {
+        for (size_t i = 0; i < batch - batch_sum; i++) {
+          split_batch[i]++;
+        }
+      }
+      output_split_batch.push_back(split_batch);
+    }
+  }
+  size_t copy_size = 0;
   for (size_t i = 0; i < batch_split_num; i++) {
     std::vector<MSTensor> new_output;
     for (size_t tensor_num_idx = 0; tensor_num_idx < outputs->size(); tensor_num_idx++) {
       if (outputs->at(tensor_num_idx).MutableData() != nullptr && outputs->at(tensor_num_idx).DataSize() != 0) {
         is_user_data_ = true;
-        auto data = reinterpret_cast<float *>(outputs->at(tensor_num_idx).MutableData()) +
-                    outputs->at(tensor_num_idx).Shape().at(0) / batch_split_num * i;
+        auto data = reinterpret_cast<float *>(outputs->at(tensor_num_idx).MutableData()) + copy_size;
         auto out_tensor =
           MSTensor(outputs->at(tensor_num_idx).Name(), outputs->at(tensor_num_idx).DataType(), {}, data, 0);
         new_output.push_back(out_tensor);
+        copy_size += output_split_batch.at(tensor_num_idx).at(i);
       }
     }
     new_outputs->push_back(new_output);
@@ -282,6 +310,10 @@ Status ModelPool::SplitOutputTensorByBatch(std::vector<std::vector<MSTensor>> *n
 Status ModelPool::ConcatPredictOutput(std::vector<std::vector<MSTensor>> *outputs, std::vector<MSTensor> *new_outputs) {
   if (outputs->empty()) {
     MS_LOG(ERROR) << "output is empty";
+    return kLiteError;
+  }
+  if (outputs->front().empty()) {
+    MS_LOG(ERROR) << "output is empty, predict failed.";
     return kLiteError;
   }
   for (size_t i = 0; i < outputs->at(0).size(); i++) {
