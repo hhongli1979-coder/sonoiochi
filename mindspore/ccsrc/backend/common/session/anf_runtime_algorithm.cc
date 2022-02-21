@@ -601,6 +601,10 @@ bool AnfRuntimeAlgorithm::HasNodeAttr(const std::string &key, const CNodePtr &no
     MS_LOG(WARNING) << "Only cnode has attr, but this anf is " << node->DebugString();
     return false;
   }
+  // call node's input0 is not a primitive.
+  if (!IsValueNode<Primitive>(node->cast<CNodePtr>()->input(0))) {
+    return false;
+  }
   // single op cnode.
   auto primitive = AnfAlgo::GetCNodePrimitive(node);
   if (primitive != nullptr) {
@@ -2266,7 +2270,8 @@ void AnfRuntimeAlgorithm::GetAllFatherRealNode(const AnfNodePtr &anf_node, std::
 
 bool AnfRuntimeAlgorithm::IsHostKernel(const CNodePtr &kernel_node) {
   const std::set<std::string> host_kernel = {prim::kPrimDynamicShape->name(), prim::kPrimReshape->name(),
-                                             prim::kPrimDynamicBroadcastGradientArgs->name()};
+                                             prim::kPrimDynamicBroadcastGradientArgs->name(),
+                                             prim::kPrimTensorShape->name()};
   auto op_name = AnfAlgo::GetCNodeName(kernel_node);
   if (host_kernel.find(op_name) == host_kernel.end()) {
     return false;

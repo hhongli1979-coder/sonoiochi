@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2022 Huawei Technologies Co., Ltd
+ * Copyright  2019-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -13,18 +13,19 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
-#include "plugin/device/gpu/kernel/math/solve_triangular_gpu_kernel.h"
-
+#ifndef MINDSPORE_CORE_OPS_TENSOR_SHAPE_H_
+#define MINDSPORE_CORE_OPS_TENSOR_SHAPE_H_
+#include "ops/primitive_c.h"
+#include "base/core_ops.h"
 namespace mindspore {
-namespace kernel {
-MS_REG_GPU_KERNEL_ONE(
-  SolveTriangular,
-  KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
-  SolveTriangularGpuKernelMod, float)
-MS_REG_GPU_KERNEL_ONE(
-  SolveTriangular,
-  KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64),
-  SolveTriangularGpuKernelMod, double)
-}  // namespace kernel
+namespace ops {
+class TensorShape : public PrimitiveC {
+ public:
+  TensorShape() : PrimitiveC(prim::kPrimTensorShape->name()) {}
+  ~TensorShape() = default;
+  MS_DECLARE_PARENT(TensorShape, PrimitiveC);
+};
+}  // namespace ops
 }  // namespace mindspore
+
+#endif  // MINDSPORE_CORE_OPS_TENSOR_SHAPE_H_
