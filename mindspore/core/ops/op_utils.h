@@ -119,6 +119,7 @@ constexpr auto kMinSizes = "min_sizes";
 constexpr auto kMode = "mode";
 constexpr auto kMomentum = "momentum";
 constexpr auto kN = "n";
+constexpr auto kK = "k";
 constexpr auto kNarrowRange = "narrow_range";
 constexpr auto kNesterov = "nesterov";
 constexpr auto kNewAxisMask = "new_axis_mask";
