@@ -23,6 +23,7 @@
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "abstract/primitive_infer_map.h"
+
 namespace mindspore {
 namespace ops {
 namespace {
@@ -35,50 +36,68 @@ abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<A
   auto max_shape = shapeMap[kMaxShape];
   const int64_t x_rank = 4;
   (void)CheckAndConvertUtils::CheckInteger("x rank", SizeToLong(x_shape.size()), kEqual, x_rank, prim_name);
-  auto block_size = GetValue<int64_t>(primitive->GetAttr("block_size"));
+  int64_t block_size = CheckAndConvertUtils::GetAndCheckFormat(primitive->GetAttr("block_size"));
   int64_t format = CheckAndConvertUtils::GetAndCheckFormat(primitive->GetAttr("format"));
-  int64_t n_of_nhwc=0;
+
   int64_t h_of_nhwc=1;
   int64_t w_of_nhwc=2;
   int64_t c_of_nhwc=3;
-  int64_t n_of_nchw=0;
-  int64_t c_of_nchw=1;
   int64_t h_of_nchw=2;
   int64_t w_of_nchw=3;
-  if (format == Format::NHWC) {
-    x_shape = {x_shape[n_of_nhwc], x_shape[c_of_nhwc], x_shape[h_of_nhwc], x_shape[w_of_nhwc]};
-  }
-  (void)CheckAndConvertUtils::CheckInteger("x_shape[2] % (block_size*block_size)", x_shape[h_of_nchw] % block_size, kEqual, 0,
-                                           prim_name);
-  (void)CheckAndConvertUtils::CheckInteger("x_shape[3] % (block_size*block_size)", x_shape[w_of_nchw] % block_size, kEqual, 0,
-                                           prim_name);
+  int64_t c_of_nchw=1;
+
+//  (void)CheckAndConvertUtils::CheckInteger("x_shape[1] % (block_size)", x_shape[h_of_nhwc] % block_size, kEqual, 0,
+//                                           prim_name);
+//  (void)CheckAndConvertUtils::CheckInteger("x_shape[2] % (block_size)", x_shape[w_of_nhwc] % block_size, kEqual, 0,
+//                                           prim_name);
+
   auto out_shape = x_shape;
-  out_shape[c_of_nchw] *= block_size * block_size;
-  out_shape[h_of_nchw] /= block_size;
-  out_shape[w_of_nchw] /= block_size;
-  if (format == Format::NHWC) {
-    out_shape = {out_shape[n_of_nchw], out_shape[h_of_nchw], out_shape[w_of_nchw], out_shape[c_of_nchw]};
-  }
+
   if (min_shape.empty() || max_shape.empty()) {
     return std::make_shared<abstract::Shape>(out_shape);
   }
+auto out_min_shape = min_shape;
+  auto out_max_shape = max_shape;
 
-  if (format == Format::NHWC) {
-    min_shape = {min_shape[n_of_nhwc], min_shape[c_of_nhwc], min_shape[h_of_nhwc], min_shape[w_of_nhwc]};
-    max_shape = {max_shape[n_of_nhwc], max_shape[c_of_nhwc], max_shape[h_of_nhwc], max_shape[w_of_nhwc]};
-  }
-  auto out_min_shape = min_shape;
-  out_min_shape[c_of_nchw] *= block_size * block_size;
+if(format == Format::NHWC){
+out_min_shape[c_of_nhwc] *= block_size * block_size;
+  out_min_shape[h_of_nhwc] /= block_size;
+  out_min_shape[w_of_nhwc] /= block_size;
+
+  out_max_shape[c_of_nhwc] *= block_size * block_size;
+  out_max_shape[h_of_nhwc] /= block_size;
+  out_max_shape[w_of_nhwc] /= block_size;
+
+   out_shape[c_of_nhwc] *= block_size * block_size;
+  out_shape[h_of_nhwc] /= block_size;
+  out_shape[w_of_nhwc] /= block_size;
+  }else{
+out_min_shape[c_of_nchw] *= block_size * block_size;
   out_min_shape[h_of_nchw] /= block_size;
   out_min_shape[w_of_nchw] /= block_size;
-  auto out_max_shape = max_shape;
+
   out_max_shape[c_of_nchw] *= block_size * block_size;
   out_max_shape[h_of_nchw] /= block_size;
   out_max_shape[w_of_nchw] /= block_size;
-  if (format == Format::NHWC) {
-    out_min_shape = {out_min_shape[n_of_nchw], out_min_shape[h_of_nchw], out_min_shape[w_of_nchw], min_shape[c_of_nchw]};
-    out_max_shape = {max_shape[n_of_nchw], max_shape[h_of_nchw], max_shape[w_of_nchw], max_shape[c_of_nchw]};
+
+   out_shape[c_of_nchw] *= block_size * block_size;
+  out_shape[h_of_nchw] /= block_size;
+  out_shape[w_of_nchw] /= block_size;
   }
+
+
+
+
+    std::cout<<"blocksize"<<block_size<<std::endl;
+  std::cout<<"format"<<format<<std::endl;
+  std::cout<<"input_shape为"<<x_shape<<std::endl;
+  std::cout<<"input_min_shape为"<<min_shape<<std::endl;
+  std::cout<<"input_max_shape为"<<max_shape<<std::endl;
+  std::cout<<"output_shape"<<out_shape<<std::endl;
+  std::cout<<"output_min_shape"<<out_min_shape<<std::endl;
+  std::cout<<"output_max_shape"<<out_max_shape<<std::endl;
+
+
   return std::make_shared<abstract::Shape>(out_shape, out_min_shape, out_max_shape);
 }
 
@@ -102,6 +121,8 @@ void SpaceToDepth::set_block_size(const int64_t block_size) {
 }
 
 int64_t SpaceToDepth::get_block_size() const { return GetValue<int64_t>(GetAttr(kBlockSize)); }
+
+
 
 void SpaceToDepth::set_format(const Format &format) {
   int64_t f = format;
