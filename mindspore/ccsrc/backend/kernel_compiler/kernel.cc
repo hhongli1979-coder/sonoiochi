@@ -100,8 +100,8 @@ void KernelMod::InferShape() {
     }
   }
   std::vector<AbstractScope> locks;
-  std::transform(input_nodes.begin(), input_nodes.end(), std::back_inserter(locks),
-                 [](const AnfNodePtr &input) { return AnfUtils::GetAbstractLock(input.get()); });
+  (void)std::transform(input_nodes.begin(), input_nodes.end(), std::back_inserter(locks),
+                       [](const AnfNodePtr &input) { return AnfUtils::GetAbstractLock(input.get()); });
   auto eval_result = opt::CppInferShape(primitive, args_spec_list);
   locks.clear();
   // cppcheck-suppress unreadVariable

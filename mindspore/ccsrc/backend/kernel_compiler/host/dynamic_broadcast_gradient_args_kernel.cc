@@ -149,8 +149,7 @@ std::vector<int64_t> GetInputShape(const CNodePtr &cnode, size_t index) {
   return input_shape;
 }
 
-size_t SetOutputValue(const CNodePtr &cnode, const std::vector<std::vector<int64_t>> &grad_reduce_idx, size_t index,
-                      size_t input_num) {
+size_t SetOutputValue(const CNodePtr &cnode, const std::vector<std::vector<int64_t>> &grad_reduce_idx, size_t index) {
   std::vector<int64_t> output;
   size_t out_size = grad_reduce_idx[index].size();
   for (size_t k = 0; k < out_size; ++k) {
@@ -211,8 +210,8 @@ void DynamicBroadcastGradientArgsKernel::Execute() {
     MS_LOG(EXCEPTION) << "Sync stream error!";
   }
 
-  auto r0_size = SetOutputValue(cnode, grad_reduce_idx, 0, input_shapes[0].size());
-  auto r1_size = SetOutputValue(cnode, grad_reduce_idx, 1, input_shapes[1].size());
+  auto r0_size = SetOutputValue(cnode, grad_reduce_idx, 0);
+  auto r1_size = SetOutputValue(cnode, grad_reduce_idx, 1);
 
   std::vector<size_t> r0_shp{r0_size};
   std::vector<size_t> r1_shp{r1_size};

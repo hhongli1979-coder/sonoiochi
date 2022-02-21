@@ -53,7 +53,7 @@ void FusedAdaFactorCPUKernel::InitKernel(const CNodePtr &kernel_node) {
   kernel_name_ = AnfAlgo::GetCNodeName(kernel_node);
   param_dtype_ = AnfAlgo::GetInputDeviceDataType(kernel_node, PARAM);
   auto shape = AnfAlgo::GetInputDeviceShape(kernel_node, PARAM);
-  elem_num_ = std::accumulate(shape.begin(), shape.end(), 1LL, std::multiplies<size_t>());
+  elem_num_ = std::accumulate(shape.begin(), shape.end(), 1ULL, std::multiplies<size_t>());
   if (elem_num_ < 1) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the elem num of 'param' should not be zero.";
   }
@@ -88,7 +88,7 @@ float FusedAdaFactorCPUKernel::CalcRMS(T *input, size_t elem_num) {
     auto tmp = static_cast<float>(input[i]);
     rms += tmp * tmp;
   }
-  rms /= elem_num;
+  rms /= SizeToFloat(elem_num);
   return std::sqrt(rms);
 }
 
@@ -132,7 +132,7 @@ void FusedAdaFactorCPUKernel::FactorUpdate(T *update, const std::vector<AddressP
       for (size_t j = 0; j < col_dim_size; ++j) {
         col_reduce += static_cast<float>(exp_avg_sq_row[reduce_start + j]);
       }
-      col_reduce /= col_dim_size;
+      col_reduce /= SizeToFloat(col_dim_size);
       col_reduce = std::max(col_reduce, kEps);
       for (size_t j = 0; j < col_dim_size; ++j) {
         auto tmp = std::sqrt(static_cast<float>(exp_avg_sq_row[reduce_start + j]) / col_reduce);
@@ -218,10 +218,10 @@ void FusedAdaFactorCPUKernel::LaunchKernel(const std::vector<AddressPtr> &inputs
   CPUKernelUtils::ParallelFor(task, elem_num_, kBatchSize);
 
   if (need_factor_) {
-    FactorUpdate(update, inputs, workspaces);
+    FactorUpdate<T>(update, inputs, workspaces);
   } else {
     // no factor
-    task = [&](size_t start, size_t end) {
+    task = [&exp_avg_sq, &beta2t, &update, &one_minus_beta2t, &grad](size_t start, size_t end) {
       for (size_t i = start; i < end; ++i) {
         auto tmp = static_cast<float>(exp_avg_sq[i]) * beta2t + static_cast<float>(update[i]) * one_minus_beta2t;
         tmp = std::max(tmp, kEps);
@@ -235,7 +235,7 @@ void FusedAdaFactorCPUKernel::LaunchKernel(const std::vector<AddressPtr> &inputs
 
   // scale learning rate with rms of param
   if (enable_scale_parameter_) {
-    auto rms = CalcRMS(param, elem_num_);
+    auto rms = CalcRMS<T>(param, elem_num_);
     learning_rate = learning_rate * std::max(epsilon[1], rms);
   }
 

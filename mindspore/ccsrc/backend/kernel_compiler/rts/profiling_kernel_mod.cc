@@ -15,6 +15,7 @@
  */
 
 #include "backend/kernel_compiler/rts/profiling_kernel_mod.h"
+#include <memory>
 #include "runtime/device/ascend/ge_runtime/task_info.h"
 #include "runtime/device/ascend/profiling/profiling_utils.h"
 #include "backend/session/anf_runtime_algorithm.h"
@@ -48,9 +49,9 @@ bool ProfilingKernelMod::Init(const AnfNodePtr &anf_node) {
   return true;
 }
 
-bool ProfilingKernelMod::Launch(const std::vector<AddressPtr> & /*inputs*/,
-                                const std::vector<AddressPtr> & /*workspace*/,
-                                const std::vector<AddressPtr> & /*outputs*/, void * /*stream_ptr*/) {
+bool ProfilingKernelMod::Launch(const std::vector<AddressPtr> & /* inputs */,
+                                const std::vector<AddressPtr> & /* workspace */,
+                                const std::vector<AddressPtr> & /* outputs */, void * /* stream_ptr */) {
   return true;
 }
 
