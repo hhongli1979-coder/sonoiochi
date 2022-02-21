@@ -1030,6 +1030,23 @@ def test_series_value_counts():
     TESTUTIL.compare(test_default_param, create_fn=TESTUTIL.create_series_dup)
     TESTUTIL.compare(test_normalize, create_fn=TESTUTIL.create_series_dup)
 
+def test_median():
+    def test_median(df):
+        return df.median()
+
+    TESTUTIL.compare(test_median)
+
+def test_todict():
+    def test_todict(df):
+        return df.to_dict()
+
+    TESTUTIL.compare(test_todict, create_fn=TESTUTIL.create_series_range)
+
+def test_tolist():
+    def test_tolist(df):
+        return df.tolist()
+
+    TESTUTIL.compare(test_tolist, create_fn=TESTUTIL.create_series_range)
 
 if __name__ == "__main__":
     import argparse
@@ -1105,3 +1122,6 @@ if __name__ == "__main__":
     test_where()
     test_mask()
     test_series_value_counts()
+    test_median()
+    test_todict()
+    test_tolist()
