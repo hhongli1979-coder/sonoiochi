@@ -17,6 +17,7 @@
 
 import numpy as np
 
+from mindspore import log as logger
 from mindspore.common import Tensor
 from .. import signature as sig
 from ..operations.math_ops import _infer_shape_reduce
