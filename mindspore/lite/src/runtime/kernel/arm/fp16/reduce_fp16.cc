@@ -41,21 +41,29 @@ namespace mindspore::kernel {
 int ReduceFp16CPUKernel::CallReduceUnit(int task_id) {
   CHECK_NULL_RETURN(src_data_);
   CHECK_NULL_RETURN(dst_data_);
+  int64_t element_num = inner_size_;
+  int stride = UP_DIV(element_num, reduce_param_->op_parameter_.thread_num_);
+  int count = MSMIN(stride, element_num - stride * task_id);
   if (fp16_reducer_ == nullptr) {
     MS_LOG(ERROR) << "function reducer_ is null.";
     return RET_NULL_PTR;
   }
-  fp16_reducer_(outer_size_, inner_size_, axis_size_, static_cast<const float16_t *>(src_data_),
-                static_cast<float16_t *>(dst_data_), task_id, op_parameter_->thread_num_);
+  float16_t *src_ptr = static_cast<float16_t *>(src_data_);
+  float16_t *dst_ptr = static_cast<float16_t *>(dst_data_);
+  for (int i = 0; i < outer_size_; ++i) {
+    float16_t *in_ptr = src_ptr + i * axis_size_ * inner_size_ + task_id * stride;
+    float16_t *out_ptr = dst_ptr + i * inner_size_ + task_id * stride;
+    fp16_reducer_(inner_size_, axis_size_, in_ptr, out_ptr, count);
+  }
   return RET_OK;
 }
 
 void ReduceFp16CPUKernel::InitialKernelList() {
   std::map<schema::ReduceMode, Fp16Reducer> func_list{
-    {ReduceMode_ReduceSum, ReduceSumFp16},   {ReduceMode_ReduceMean, ReduceMeanFp16},
-    {ReduceMode_ReduceMax, ReduceMaxFp16},   {ReduceMode_ReduceMin, ReduceMinFp16},
-    {ReduceMode_ReduceProd, ReduceProdFp16}, {ReduceMode_ReduceSumSquare, ReduceSumFp16},
-    {ReduceMode_ReduceASum, ReduceSumFp16}};
+    {ReduceMode_ReduceSum, ReduceSumCalcFp16},   {ReduceMode_ReduceMean, ReduceMeanCalcFp16},
+    {ReduceMode_ReduceMax, ReduceMaxCalcFp16},   {ReduceMode_ReduceMin, ReduceMinCalcFp16},
+    {ReduceMode_ReduceProd, ReduceProdCalcFp16}, {ReduceMode_ReduceSumSquare, ReduceSumCalcFp16},
+    {ReduceMode_ReduceASum, ReduceSumCalcFp16}};
   auto iter = func_list.find(static_cast<schema::ReduceMode>(mode_));
   if (iter != func_list.end()) {
     fp16_reducer_ = iter->second;

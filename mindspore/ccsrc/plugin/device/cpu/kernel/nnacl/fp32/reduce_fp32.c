@@ -334,3 +334,575 @@ int ReduceSumDim2Axis1(size_t col_len, const float *src_data, float *dst_data) {
   dst_data[0] = tmp;
   return NNACL_OK;
 }
+
+int ReduceMeanCalcFp32(const int inner_size, const int axis_size, const float *src_data, float *dst_data,
+                       size_t count) {
+  if (src_data == NULL || dst_data == NULL) {
+    return NNACL_NULL_PTR;
+  }
+  int i = 0;
+#ifdef ENABLE_NEON
+  float32x4_t axis_dim = vdupq_n_f32(axis_size);
+  size_t c32 = (count / C32NUM) * C32NUM;
+  for (; i < c32; i += C32NUM) {
+    float *outer_dst = dst_data + i;
+    float32x4_t sum0 = vdupq_n_f32(0.f);
+    float32x4_t sum1 = vdupq_n_f32(0.f);
+    float32x4_t sum2 = vdupq_n_f32(0.f);
+    float32x4_t sum3 = vdupq_n_f32(0.f);
+    float32x4_t sum4 = vdupq_n_f32(0.f);
+    float32x4_t sum5 = vdupq_n_f32(0.f);
+    float32x4_t sum6 = vdupq_n_f32(0.f);
+    float32x4_t sum7 = vdupq_n_f32(0.f);
+
+    for (int j = 0; j < axis_size; ++j) {
+      const float *in_ptr = src_data + j * inner_size + i;
+      float32x4_t in0 = vld1q_f32(in_ptr);
+      float32x4_t in1 = vld1q_f32(in_ptr + 4);
+      float32x4_t in2 = vld1q_f32(in_ptr + 8);
+      float32x4_t in3 = vld1q_f32(in_ptr + 12);
+      float32x4_t in4 = vld1q_f32(in_ptr + 16);
+      float32x4_t in5 = vld1q_f32(in_ptr + 20);
+      float32x4_t in6 = vld1q_f32(in_ptr + 24);
+      float32x4_t in7 = vld1q_f32(in_ptr + 28);
+
+      sum0 = vaddq_f32(in0, sum0);
+      sum1 = vaddq_f32(in1, sum1);
+      sum2 = vaddq_f32(in2, sum2);
+      sum3 = vaddq_f32(in3, sum3);
+      sum4 = vaddq_f32(in4, sum4);
+      sum5 = vaddq_f32(in5, sum5);
+      sum6 = vaddq_f32(in6, sum6);
+      sum7 = vaddq_f32(in7, sum7);
+    }
+    sum0 = vdivq_f32(sum0, axis_dim);
+    sum1 = vdivq_f32(sum1, axis_dim);
+    sum2 = vdivq_f32(sum2, axis_dim);
+    sum3 = vdivq_f32(sum3, axis_dim);
+    sum4 = vdivq_f32(sum4, axis_dim);
+    sum5 = vdivq_f32(sum5, axis_dim);
+    sum6 = vdivq_f32(sum6, axis_dim);
+    sum7 = vdivq_f32(sum7, axis_dim);
+    vst1q_f32(outer_dst, sum0);
+    vst1q_f32(outer_dst + 4, sum1);
+    vst1q_f32(outer_dst + 8, sum2);
+    vst1q_f32(outer_dst + 12, sum3);
+    vst1q_f32(outer_dst + 16, sum4);
+    vst1q_f32(outer_dst + 20, sum5);
+    vst1q_f32(outer_dst + 24, sum6);
+    vst1q_f32(outer_dst + 28, sum7);
+  }
+
+  size_t c16 = (count / C16NUM) * C16NUM;
+  for (; i < c16; i += C16NUM) {
+    float *outer_dst = dst_data + i;
+    float32x4_t sum0 = vdupq_n_f32(0.f);
+    float32x4_t sum1 = vdupq_n_f32(0.f);
+    float32x4_t sum2 = vdupq_n_f32(0.f);
+    float32x4_t sum3 = vdupq_n_f32(0.f);
+
+    for (int j = 0; j < axis_size; ++j) {
+      const float *in_ptr = src_data + j * inner_size + i;
+      float32x4_t in0 = vld1q_f32(in_ptr);
+      float32x4_t in1 = vld1q_f32(in_ptr + 4);
+      float32x4_t in2 = vld1q_f32(in_ptr + 8);
+      float32x4_t in3 = vld1q_f32(in_ptr + 12);
+
+      sum0 = vaddq_f32(in0, sum0);
+      sum1 = vaddq_f32(in1, sum1);
+      sum2 = vaddq_f32(in2, sum2);
+      sum3 = vaddq_f32(in3, sum3);
+    }
+    sum0 = vdivq_f32(sum0, axis_dim);
+    sum1 = vdivq_f32(sum1, axis_dim);
+    sum2 = vdivq_f32(sum2, axis_dim);
+    sum3 = vdivq_f32(sum3, axis_dim);
+    vst1q_f32(outer_dst, sum0);
+    vst1q_f32(outer_dst + 4, sum1);
+    vst1q_f32(outer_dst + 8, sum2);
+    vst1q_f32(outer_dst + 12, sum3);
+  }
+#endif
+  // remaining
+  for (; i < count; ++i) {
+    float sum = 0.f;
+    for (int j = 0; j < axis_size; ++j) {
+      sum += src_data[j * inner_size + i];
+    }
+    dst_data[i] = (sum / axis_size);
+  }
+
+  return NNACL_OK;
+}
+
+int ReduceMeanCalcInt32(const int inner_size, const int axis_size, const int *src_data, int *dst_data, size_t count) {
+  if (src_data == NULL || dst_data == NULL) {
+    return NNACL_NULL_PTR;
+  }
+  int i = 0;
+  // remaining
+  for (; i < count; ++i) {
+    int sum = 0.f;
+    for (int j = 0; j < axis_size; ++j) {
+      sum += src_data[j * inner_size + i];
+    }
+    dst_data[i] = (sum / axis_size);
+  }
+
+  return NNACL_OK;
+}
+
+int ReduceMaxCalcFp32(const int inner_size, const int axis_size, const float *src_data, float *dst_data, size_t count) {
+  if (src_data == NULL || dst_data == NULL) {
+    return NNACL_NULL_PTR;
+  }
+  int i = 0;
+#ifdef ENABLE_NEON
+  int c32 = (count / C32NUM) * C32NUM;
+  for (; i < c32; i += C32NUM) {
+    float *outer_dst = dst_data + i;
+    const float *inner_ptr = src_data + i;
+    float32x4_t max0 = vld1q_f32(inner_ptr);
+    float32x4_t max1 = vld1q_f32(inner_ptr + 4);
+    float32x4_t max2 = vld1q_f32(inner_ptr + 8);
+    float32x4_t max3 = vld1q_f32(inner_ptr + 12);
+    float32x4_t max4 = vld1q_f32(inner_ptr + 16);
+    float32x4_t max5 = vld1q_f32(inner_ptr + 20);
+    float32x4_t max6 = vld1q_f32(inner_ptr + 24);
+    float32x4_t max7 = vld1q_f32(inner_ptr + 28);
+
+    for (int j = 1; j < axis_size; ++j) {
+      const float *in_ptr = inner_ptr + j * inner_size;
+      float32x4_t in0 = vld1q_f32(in_ptr);
+      float32x4_t in1 = vld1q_f32(in_ptr + 4);
+      float32x4_t in2 = vld1q_f32(in_ptr + 8);
+      float32x4_t in3 = vld1q_f32(in_ptr + 12);
+      float32x4_t in4 = vld1q_f32(in_ptr + 16);
+      float32x4_t in5 = vld1q_f32(in_ptr + 20);
+      float32x4_t in6 = vld1q_f32(in_ptr + 24);
+      float32x4_t in7 = vld1q_f32(in_ptr + 28);
+
+      max0 = vbslq_f32(vcgtq_f32(max0, in0), max0, in0);
+      max1 = vbslq_f32(vcgtq_f32(max1, in1), max1, in1);
+      max2 = vbslq_f32(vcgtq_f32(max2, in2), max2, in2);
+      max3 = vbslq_f32(vcgtq_f32(max3, in3), max3, in3);
+      max4 = vbslq_f32(vcgtq_f32(max4, in4), max4, in4);
+      max5 = vbslq_f32(vcgtq_f32(max5, in5), max5, in5);
+      max6 = vbslq_f32(vcgtq_f32(max6, in6), max6, in6);
+      max7 = vbslq_f32(vcgtq_f32(max7, in7), max7, in7);
+    }
+
+    vst1q_f32(outer_dst, max0);
+    vst1q_f32(outer_dst + 4, max1);
+    vst1q_f32(outer_dst + 8, max2);
+    vst1q_f32(outer_dst + 12, max3);
+    vst1q_f32(outer_dst + 16, max4);
+    vst1q_f32(outer_dst + 20, max5);
+    vst1q_f32(outer_dst + 24, max6);
+    vst1q_f32(outer_dst + 28, max7);
+  }
+
+  int c16 = (count / C16NUM) * C16NUM;
+  for (; i < c16; i += C16NUM) {
+    float *outer_dst = dst_data + i;
+    const float *inner_ptr = src_data + i;
+    float32x4_t max0 = vld1q_f32(inner_ptr);
+    float32x4_t max1 = vld1q_f32(inner_ptr + 4);
+    float32x4_t max2 = vld1q_f32(inner_ptr + 8);
+    float32x4_t max3 = vld1q_f32(inner_ptr + 12);
+
+    for (int j = 1; j < axis_size; ++j) {
+      const float *in_ptr = inner_ptr + j * inner_size;
+      float32x4_t in0 = vld1q_f32(in_ptr);
+      float32x4_t in1 = vld1q_f32(in_ptr + 4);
+      float32x4_t in2 = vld1q_f32(in_ptr + 8);
+      float32x4_t in3 = vld1q_f32(in_ptr + 12);
+
+      max0 = vbslq_f32(vcgtq_f32(max0, in0), max0, in0);
+      max1 = vbslq_f32(vcgtq_f32(max1, in1), max1, in1);
+      max2 = vbslq_f32(vcgtq_f32(max2, in2), max2, in2);
+      max3 = vbslq_f32(vcgtq_f32(max3, in3), max3, in3);
+    }
+
+    vst1q_f32(outer_dst, max0);
+    vst1q_f32(outer_dst + 4, max1);
+    vst1q_f32(outer_dst + 8, max2);
+    vst1q_f32(outer_dst + 12, max3);
+  }
+#endif
+
+  // remaining
+  for (; i < count; ++i) {
+    float max = src_data[i];
+    for (int j = 1; j < axis_size; ++j) {
+      max = max < src_data[j * inner_size + i] ? src_data[j * inner_size + i] : max;
+    }
+    dst_data[i] = max;
+  }
+
+  return NNACL_OK;
+}
+
+int ReduceMaxCalcInt32(const int inner_size, const int axis_size, const int *src_data, int *dst_data, size_t count) {
+  if (src_data == NULL || dst_data == NULL) {
+    return NNACL_NULL_PTR;
+  }
+  int i = 0;
+
+  // remaining
+  for (; i < count; ++i) {
+    int max = src_data[i];
+    for (int j = 1; j < axis_size; ++j) {
+      max = max < src_data[j * inner_size + i] ? src_data[j * inner_size + i] : max;
+    }
+    dst_data[i] = max;
+  }
+  return NNACL_OK;
+}
+
+int ReduceMinCalcFp32(const int inner_size, const int axis_size, const float *src_data, float *dst_data, size_t count) {
+  if (src_data == NULL || dst_data == NULL) {
+    return NNACL_NULL_PTR;
+  }
+  int i = 0;
+#ifdef ENABLE_NEON
+  int c64 = (count / C64NUM) * C64NUM;
+  for (; i < c64; i += C64NUM) {
+    float *outer_dst = dst_data + i;
+    const float *inner_ptr = src_data + i;
+    float32x4_t min0 = vld1q_f32(inner_ptr);
+    float32x4_t min1 = vld1q_f32(inner_ptr + 8);
+    float32x4_t min2 = vld1q_f32(inner_ptr + 16);
+    float32x4_t min3 = vld1q_f32(inner_ptr + 24);
+    float32x4_t min4 = vld1q_f32(inner_ptr + 32);
+    float32x4_t min5 = vld1q_f32(inner_ptr + 40);
+    float32x4_t min6 = vld1q_f32(inner_ptr + 48);
+    float32x4_t min7 = vld1q_f32(inner_ptr + 56);
+
+    for (int j = 1; j < axis_size; ++j) {
+      const float *in_ptr = inner_ptr + j * inner_size;
+      float32x4_t in0 = vld1q_f32(in_ptr);
+      float32x4_t in1 = vld1q_f32(in_ptr + 8);
+      float32x4_t in2 = vld1q_f32(in_ptr + 16);
+      float32x4_t in3 = vld1q_f32(in_ptr + 24);
+      float32x4_t in4 = vld1q_f32(in_ptr + 32);
+      float32x4_t in5 = vld1q_f32(in_ptr + 40);
+      float32x4_t in6 = vld1q_f32(in_ptr + 48);
+      float32x4_t in7 = vld1q_f32(in_ptr + 56);
+
+      min0 = vbslq_f32(vcltq_f32(min0, in0), min0, in0);
+      min1 = vbslq_f32(vcltq_f32(min1, in1), min1, in1);
+      min2 = vbslq_f32(vcltq_f32(min2, in2), min2, in2);
+      min3 = vbslq_f32(vcltq_f32(min3, in3), min3, in3);
+      min4 = vbslq_f32(vcltq_f32(min4, in4), min4, in4);
+      min5 = vbslq_f32(vcltq_f32(min5, in5), min5, in5);
+      min6 = vbslq_f32(vcltq_f32(min6, in6), min6, in6);
+      min7 = vbslq_f32(vcltq_f32(min7, in7), min7, in7);
+    }
+
+    vst1q_f32(outer_dst, min0);
+    vst1q_f32(outer_dst + 8, min1);
+    vst1q_f32(outer_dst + 16, min2);
+    vst1q_f32(outer_dst + 24, min3);
+    vst1q_f32(outer_dst + 32, min4);
+    vst1q_f32(outer_dst + 40, min5);
+    vst1q_f32(outer_dst + 48, min6);
+    vst1q_f32(outer_dst + 56, min7);
+  }
+
+  int c32 = (count / C32NUM) * C32NUM;
+  for (; i < c32; i += C32NUM) {
+    float *outer_dst = dst_data + i;
+    const float *inner_ptr = src_data + i;
+    float32x4_t min0 = vld1q_f32(inner_ptr);
+    float32x4_t min1 = vld1q_f32(inner_ptr + 8);
+    float32x4_t min2 = vld1q_f32(inner_ptr + 16);
+    float32x4_t min3 = vld1q_f32(inner_ptr + 24);
+
+    for (int j = 1; j < axis_size; ++j) {
+      const float *in_ptr = src_data + j * inner_size;
+      float32x4_t in0 = vld1q_f32(in_ptr);
+      float32x4_t in1 = vld1q_f32(in_ptr + 8);
+      float32x4_t in2 = vld1q_f32(in_ptr + 16);
+      float32x4_t in3 = vld1q_f32(in_ptr + 24);
+
+      min0 = vbslq_f32(vcltq_f32(min0, in0), min0, in0);
+      min1 = vbslq_f32(vcltq_f32(min1, in1), min1, in1);
+      min2 = vbslq_f32(vcltq_f32(min2, in2), min2, in2);
+      min3 = vbslq_f32(vcltq_f32(min3, in3), min3, in3);
+    }
+
+    vst1q_f32(outer_dst, min0);
+    vst1q_f32(outer_dst + 8, min1);
+    vst1q_f32(outer_dst + 16, min2);
+    vst1q_f32(outer_dst + 24, min3);
+  }
+#endif
+
+  // remaining
+  for (; i < count; ++i) {
+    float min = src_data[i];
+    for (int j = 1; j < axis_size; ++j) {
+      min = min > src_data[j * inner_size + i] ? src_data[j * inner_size + i] : min;
+    }
+    dst_data[i] = min;
+  }
+
+  return NNACL_OK;
+}
+
+int ReduceMinCalcInt32(const int inner_size, const int axis_size, const int *src_data, int *dst_data, size_t count) {
+  if (src_data == NULL || dst_data == NULL) {
+    return NNACL_NULL_PTR;
+  }
+  int i = 0;
+
+  // remaining
+  for (; i < count; ++i) {
+    int min = src_data[i];
+    for (int j = 1; j < axis_size; ++j) {
+      min = min > src_data[j * inner_size + i] ? src_data[j * inner_size + i] : min;
+    }
+    dst_data[i] = min;
+  }
+
+  return NNACL_OK;
+}
+
+int ReduceProdCalcFp32(const int inner_size, const int axis_size, const float *src_data, float *dst_data,
+                       size_t count) {
+  if (src_data == NULL || dst_data == NULL) {
+    return NNACL_NULL_PTR;
+  }
+  int i = 0;
+#ifdef ENABLE_NEON
+  size_t c32 = (count / C32NUM) * C32NUM;
+  for (; i < c32; i += C32NUM) {
+    float *outer_dst = dst_data + i;
+    float32x4_t sum0 = vdupq_n_f32(1.f);
+    float32x4_t sum1 = vdupq_n_f32(1.f);
+    float32x4_t sum2 = vdupq_n_f32(1.f);
+    float32x4_t sum3 = vdupq_n_f32(1.f);
+    float32x4_t sum4 = vdupq_n_f32(1.f);
+    float32x4_t sum5 = vdupq_n_f32(1.f);
+    float32x4_t sum6 = vdupq_n_f32(1.f);
+    float32x4_t sum7 = vdupq_n_f32(1.f);
+
+    for (int j = 0; j < axis_size; ++j) {
+      const float *in_ptr = src_data + j * inner_size + i;
+      float32x4_t in0 = vld1q_f32(in_ptr);
+      float32x4_t in1 = vld1q_f32(in_ptr + 4);
+      float32x4_t in2 = vld1q_f32(in_ptr + 8);
+      float32x4_t in3 = vld1q_f32(in_ptr + 12);
+      float32x4_t in4 = vld1q_f32(in_ptr + 16);
+      float32x4_t in5 = vld1q_f32(in_ptr + 20);
+      float32x4_t in6 = vld1q_f32(in_ptr + 24);
+      float32x4_t in7 = vld1q_f32(in_ptr + 28);
+
+      sum0 = vmulq_f32(in0, sum0);
+      sum1 = vmulq_f32(in1, sum1);
+      sum2 = vmulq_f32(in2, sum2);
+      sum3 = vmulq_f32(in3, sum3);
+      sum4 = vmulq_f32(in4, sum4);
+      sum5 = vmulq_f32(in5, sum5);
+      sum6 = vmulq_f32(in6, sum6);
+      sum7 = vmulq_f32(in7, sum7);
+    }
+
+    vst1q_f32(outer_dst, sum0);
+    vst1q_f32(outer_dst + 4, sum1);
+    vst1q_f32(outer_dst + 8, sum2);
+    vst1q_f32(outer_dst + 12, sum3);
+    vst1q_f32(outer_dst + 16, sum4);
+    vst1q_f32(outer_dst + 20, sum5);
+    vst1q_f32(outer_dst + 24, sum6);
+    vst1q_f32(outer_dst + 28, sum7);
+  }
+
+  size_t c16 = (count / C16NUM) * C16NUM;
+  for (; i < c16; i += C16NUM) {
+    float *outer_dst = dst_data + i;
+    float32x4_t sum0 = vdupq_n_f32(1.f);
+    float32x4_t sum1 = vdupq_n_f32(1.f);
+    float32x4_t sum2 = vdupq_n_f32(1.f);
+    float32x4_t sum3 = vdupq_n_f32(1.f);
+
+    for (int j = 0; j < axis_size; ++j) {
+      const float *in_ptr = src_data + j * inner_size + i;
+      float32x4_t in0 = vld1q_f32(in_ptr);
+      float32x4_t in1 = vld1q_f32(in_ptr + 4);
+      float32x4_t in2 = vld1q_f32(in_ptr + 8);
+      float32x4_t in3 = vld1q_f32(in_ptr + 12);
+
+      sum0 = vmulq_f32(in0, sum0);
+      sum1 = vmulq_f32(in1, sum1);
+      sum2 = vmulq_f32(in2, sum2);
+      sum3 = vmulq_f32(in3, sum3);
+    }
+
+    vst1q_f32(outer_dst, sum0);
+    vst1q_f32(outer_dst + 4, sum1);
+    vst1q_f32(outer_dst + 8, sum2);
+    vst1q_f32(outer_dst + 12, sum3);
+  }
+#endif
+
+  // remaining
+  for (; i < count; ++i) {
+    float sum = 1.f;
+    for (int j = 0; j < axis_size; ++j) {
+      sum *= src_data[j * inner_size + i];
+    }
+    dst_data[i] = sum;
+  }
+
+  return NNACL_OK;
+}
+
+int ReduceProdCalcInt32(const int inner_size, const int axis_size, const int *src_data, int *dst_data, size_t count) {
+  if (src_data == NULL || dst_data == NULL) {
+    return NNACL_NULL_PTR;
+  }
+  int i = 0;
+
+  // remaining
+  for (; i < count; ++i) {
+    int sum = 1;
+    for (int j = 0; j < axis_size; ++j) {
+      sum *= src_data[j * inner_size + i];
+    }
+    dst_data[i] = sum;
+  }
+
+  return NNACL_OK;
+}
+
+int ReduceSumCalcFp32(const int inner_size, const int axis_size, const float *src_data, float *dst_data, size_t count) {
+  if (src_data == NULL || dst_data == NULL) {
+    return NNACL_NULL_PTR;
+  }
+  int i = 0;
+#ifdef ENABLE_NEON
+  int c32 = (count / C32NUM) * C32NUM;
+  for (; i < c32; i += C32NUM) {
+    float *outer_dst = dst_data + i;
+    float32x4_t sum0 = vdupq_n_f32(0.f);
+    float32x4_t sum1 = vdupq_n_f32(0.f);
+    float32x4_t sum2 = vdupq_n_f32(0.f);
+    float32x4_t sum3 = vdupq_n_f32(0.f);
+    float32x4_t sum4 = vdupq_n_f32(0.f);
+    float32x4_t sum5 = vdupq_n_f32(0.f);
+    float32x4_t sum6 = vdupq_n_f32(0.f);
+    float32x4_t sum7 = vdupq_n_f32(0.f);
+
+    for (int j = 0; j < axis_size; ++j) {
+      const float *in_ptr = src_data + j * inner_size + i;
+      float32x4_t in0 = vld1q_f32(in_ptr);
+      float32x4_t in1 = vld1q_f32(in_ptr + 4);
+      float32x4_t in2 = vld1q_f32(in_ptr + 8);
+      float32x4_t in3 = vld1q_f32(in_ptr + 12);
+      float32x4_t in4 = vld1q_f32(in_ptr + 16);
+      float32x4_t in5 = vld1q_f32(in_ptr + 20);
+      float32x4_t in6 = vld1q_f32(in_ptr + 24);
+      float32x4_t in7 = vld1q_f32(in_ptr + 28);
+
+      sum0 = vaddq_f32(in0, sum0);
+      sum1 = vaddq_f32(in1, sum1);
+      sum2 = vaddq_f32(in2, sum2);
+      sum3 = vaddq_f32(in3, sum3);
+      sum4 = vaddq_f32(in4, sum4);
+      sum5 = vaddq_f32(in5, sum5);
+      sum6 = vaddq_f32(in6, sum6);
+      sum7 = vaddq_f32(in7, sum7);
+    }
+
+    vst1q_f32(outer_dst, sum0);
+    vst1q_f32(outer_dst + 4, sum1);
+    vst1q_f32(outer_dst + 8, sum2);
+    vst1q_f32(outer_dst + 12, sum3);
+    vst1q_f32(outer_dst + 16, sum4);
+    vst1q_f32(outer_dst + 20, sum5);
+    vst1q_f32(outer_dst + 24, sum6);
+    vst1q_f32(outer_dst + 28, sum7);
+  }
+
+  int c16 = (count / C16NUM) * C16NUM;
+  for (; i < c16; i += C16NUM) {
+    float *outer_dst = dst_data + i;
+    float32x4_t sum0 = vdupq_n_f32(0.f);
+    float32x4_t sum1 = vdupq_n_f32(0.f);
+    float32x4_t sum2 = vdupq_n_f32(0.f);
+    float32x4_t sum3 = vdupq_n_f32(0.f);
+
+    for (int j = 0; j < axis_size; ++j) {
+      const float *in_ptr = src_data + j * inner_size + i;
+      float32x4_t in0 = vld1q_f32(in_ptr);
+      float32x4_t in1 = vld1q_f32(in_ptr + 4);
+      float32x4_t in2 = vld1q_f32(in_ptr + 8);
+      float32x4_t in3 = vld1q_f32(in_ptr + 12);
+
+      sum0 = vaddq_f32(in0, sum0);
+      sum1 = vaddq_f32(in1, sum1);
+      sum2 = vaddq_f32(in2, sum2);
+      sum3 = vaddq_f32(in3, sum3);
+    }
+
+    vst1q_f32(outer_dst, sum0);
+    vst1q_f32(outer_dst + 4, sum1);
+    vst1q_f32(outer_dst + 8, sum2);
+    vst1q_f32(outer_dst + 12, sum3);
+  }
+#endif
+
+  // remaining
+  for (; i < count; ++i) {
+    float sum = 0.f;
+    for (int j = 0; j < axis_size; ++j) {
+      sum += src_data[j * inner_size + i];
+    }
+    dst_data[i] = sum;
+  }
+
+  return NNACL_OK;
+}
+
+int ReduceSumCalcInt32(const int inner_size, const int axis_size, const int *src_data, int *dst_data, size_t count) {
+  if (src_data == NULL || dst_data == NULL) {
+    return NNACL_NULL_PTR;
+  }
+  int i = 0;
+
+  // remaining
+  for (; i < count; ++i) {
+    int sum = 0.f;
+    for (int j = 0; j < axis_size; ++j) {
+      sum += src_data[j * inner_size + i];
+    }
+    dst_data[i] = sum;
+  }
+
+  return NNACL_OK;
+}
+
+int ReduceSumSquareCalcFp32(const int inner_size, const int axis_size, const int *src_data, int *dst_data,
+                            size_t count) {
+  return NNACL_OK;
+}
+
+int ReduceAllCalcBool(const int inner_size, const int axis_size, const bool *src_data, bool *dst_data, size_t count) {
+  if (src_data == NULL || dst_data == NULL) {
+    return NNACL_NULL_PTR;
+  }
+
+  int i = 0;
+
+  // remaining
+  for (; i < count; ++i) {
+    bool tmp = true;
+    for (i = 0; i < axis_size; i++) {
+      tmp = tmp && src_data[i * inner_size];
+    }
+    dst_data[i] = tmp;
+  }
+  return NNACL_OK;
+}

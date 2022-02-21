@@ -18,6 +18,7 @@
 
 #include "nnacl/op_base.h"
 
+
 #ifdef __cplusplus
 extern "C" {
 #endif

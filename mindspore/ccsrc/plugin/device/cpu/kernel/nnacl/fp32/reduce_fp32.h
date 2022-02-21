@@ -49,6 +49,21 @@ int ReduceAll(int outer_size, int inner_size, int axis_size, const bool *src_dat
 int ReduceSumDim2Axis0(size_t col_size, size_t col_len, size_t row_len, const float *src_data, float *dst_data);
 int ReduceSumDim2Axis1(size_t col_len, const float *src_data, float *dst_data);
 
+int ReduceMeanCalcFp32(const int inner_size, const int axis_size, const float *src_data, float *dst_data, size_t count);
+int ReduceMeanCalcInt32(const int inner_size, const int axis_size, const int *src_data, int *dst_data, size_t count);
+int ReduceMaxCalcFp32(const int inner_size, const int axis_size, const float *src_data, float *dst_data, size_t count);
+int ReduceMaxCalcInt32(const int inner_size, const int axis_size, const int *src_data, int *dst_data, size_t count);
+int ReduceMinCalcFp32(const int inner_size, const int axis_size, const float *src_data, float *dst_data, size_t count);
+int ReduceMinCalcInt32(const int inner_size, const int axis_size, const int *src_data, int *dst_data, size_t count);
+int ReduceProdCalcFp32(const int inner_size, const int axis_size, const float *src_data, float *dst_data, size_t count);
+int ReduceProdCalcInt32(const int inner_size, const int axis_size, const int *src_data, int *dst_data, size_t count);
+int ReduceSumCalcFp32(const int inner_size, const int axis_size, const float *src_data, float *dst_data, size_t count);
+int ReduceSumCalcInt32(const int inner_size, const int axis_size, const int *src_data, int *dst_data, size_t count);
+
+int ReduceSumSquareCalcFp32(const int inner_size, const int axis_size, const int *src_data, int *dst_data,
+                            size_t count);
+int ReduceAllCalcBool(const int inner_size, const int axis_size, const bool *src_data, bool *dst_data, size_t count);
+
 #ifdef ENABLE_NNACL_INFER_SHAPE
 int ReduceInferShape(int **in_shape, size_t *dim_size, int *out_shape, int *in_format, int *out_format,
                      int *in_datatype, int *out_datatype, OpParameter *param);
