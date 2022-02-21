@@ -210,7 +210,19 @@ class Parameter(Tensor_):
 
     def __deepcopy__(self, memodict):
         new_obj = Parameter(self)
+        logger.warning(f"There may be parameters with the same name.")
         new_obj.name = self.name
+        new_obj._inited_param = self._inited_param
+        return new_obj
+
+    def deepcopy(self, prefix=""):
+        new_obj = Parameter(self)
+        if prefix == "":
+            logger.warning(f"Please set a parameter name prefix for deepcopy, "
+                           f"otherwise there may be parameters with the same name.")
+        else:
+            prefix = prefix + "."
+        new_obj.name = prefix + self.name
         new_obj._inited_param = self._inited_param
         return new_obj
 
@@ -395,11 +407,12 @@ class Parameter(Tensor_):
     def unique(self, unique_):
         self._unique = unique_
 
-    def clone(self, init='same'):
+    def clone(self, prefix='', init='same'):
         """
         Clone the parameter.
 
         Args:
+            prefix: name prefix
             init (Union[Tensor, str, numbers.Number]): Initialize the shape and dtype of the parameter.
                 If `init` is a `Tensor` or `numbers.Number`, clone a new parameter with the same shape
                 and dtype, and the data of the new parameter will be set according to `init`. If `init`
@@ -412,6 +425,12 @@ class Parameter(Tensor_):
         """
         x = copy(self)
         x.param_info = self.param_info.clone()
+        if prefix == "":
+            logger.warning(f"There may be parameters with the same name.")
+        else:
+            prefix = prefix + "."
+            logger.info(f"Add a name prefix: %s for the parameter: %s.", prefix, self.param_info.name)
+        x.param_info.name = prefix + self.param_info.name
         x.is_init = False
         x.init = self.init
         x.is_param_ps = self.is_param_ps
@@ -676,7 +695,7 @@ class ParameterTuple(tuple):
                 ids.add(id(x))
         return tuple.__new__(ParameterTuple, tuple(data))
 
-    def clone(self, prefix, init='same'):
+    def clone(self, prefix='', init='same'):
         """
         Clone the parameters in ParameterTuple element-wisely to generate a new ParameterTuple.
 
@@ -699,8 +718,7 @@ class ParameterTuple(tuple):
         Validator.check_str_by_regular(prefix)
         new = []
         for x in self:
-            x1 = x.clone(init)
-            x1.name = prefix + "." + x1.name
+            x1 = x.clone(prefix=prefix, init=init)
             new.append(x1)
 
             if not x1.cache_enable:
