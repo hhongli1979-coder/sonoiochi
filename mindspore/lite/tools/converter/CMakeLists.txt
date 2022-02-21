@@ -214,5 +214,5 @@ endif()
 
 if(ENABLE_MODEL_OBF)
     target_link_libraries(converter_lite PRIVATE
-            ${OBF_LIB_DIR}/libmsdeobfuscator-lite.so)
+            ${OBF_LIB_DIR}/libmsdeobfuscator-lite-1.3.so)
 endif()
