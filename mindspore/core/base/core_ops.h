@@ -121,6 +121,7 @@ constexpr auto kLstsq = "Lstsq";
 constexpr auto kLowerBound = "LowerBound";
 constexpr auto kUpperBound = "UpperBound";
 constexpr auto kCummax = "Cummax";
+constexpr auto kUnsortedSegmentProd = "UnsortedSegmentProd";
 
 // NN
 constexpr auto kCTCLoss = "CTCLoss";
@@ -275,6 +276,7 @@ MS_CORE_API inline const PrimitivePtr kPrimStack = std::make_shared<Primitive>(k
 MS_CORE_API inline const PrimitivePtr kPrimUnpack = std::make_shared<Primitive>("Unpack");
 MS_CORE_API inline const PrimitivePtr kPrimUnstack = std::make_shared<Primitive>(kUnstack);
 MS_CORE_API inline const PrimitivePtr kPrimUnsortedSegmentMax = std::make_shared<Primitive>("UnsortedSegmentMax");
+MS_CORE_API inline const PrimitivePtr kPrimUnsortedSegmentSum = std::make_shared<Primitive>(kUnsortedSegmentProd);
 MS_CORE_API inline const PrimitivePtr kPrimUnsortedSegmentSum = std::make_shared<Primitive>("UnsortedSegmentSum");
 MS_CORE_API inline const PrimitivePtr kPrimUnsortedSegmentMin = std::make_shared<Primitive>("UnsortedSegmentMin");
 MS_CORE_API inline const PrimitivePtr kPrimConcatOffset = std::make_shared<Primitive>("ConcatOffset");
