@@ -97,6 +97,7 @@ class Iterator {
     ~_Iterator() {
       if (cur_row_ != nullptr) {
         delete cur_row_;
+        cur_row_ = nullptr;
       }
     }
 
