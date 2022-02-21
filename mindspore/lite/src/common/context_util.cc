@@ -66,6 +66,17 @@ std::shared_ptr<mindspore::KirinNPUDeviceInfo> NPUDeviceInfoFromNPUDeviceContext
 }
 }  // namespace
 
+std::shared_ptr<mindspore::HexagonDspDeviceInfo> DSPDeviceInfoFromNPUDeviceContext(
+  const lite::DeviceContext &dsp_context) {
+  if (dsp_context.device_type_ != DT_DSP) {
+    MS_LOG(ERROR) << "function input parameter is not dsp context.";
+    return nullptr;
+  }
+  auto dsp_info = std::make_shared<mindspore::HexagonDspDeviceInfo>();
+  PassBasicProperties(dsp_info, dsp_context);
+  return dsp_info;
+}
+
 mindspore::Context *MSContextFromContext(const lite::Context *context) {
   if (context == nullptr) {
     MS_LOG(ERROR) << "context is nullptr";
@@ -84,7 +95,8 @@ mindspore::Context *MSContextFromContext(const lite::Context *context) {
   std::map<DeviceType, std::function<std::shared_ptr<mindspore::DeviceInfoContext>(const lite::DeviceContext &)>>
     transfer_funcs = {{DT_CPU, CPUDeviceInfoFromCPUDeviceContext},
                       {DT_GPU, GPUDeviceInfoFromGPUDeviceContext},
-                      {DT_NPU, NPUDeviceInfoFromNPUDeviceContext}};
+                      {DT_NPU, NPUDeviceInfoFromNPUDeviceContext},
+                      {DT_DSP, DSPDeviceInfoFromNPUDeviceContext}};
   for (auto &device_context : context->device_list_) {
     auto device_type = device_context.device_type_;
     if (transfer_funcs.find(device_type) == transfer_funcs.end()) {

@@ -29,7 +29,8 @@ typedef enum {
 typedef enum {
   DT_CPU, /**< CPU device type */
   DT_GPU, /**< GPU device type */
-  DT_NPU  /**< NPU device type */
+  DT_NPU, /**< NPU device type */
+  DT_DSP = 5
 } DeviceType;
 
 typedef enum {

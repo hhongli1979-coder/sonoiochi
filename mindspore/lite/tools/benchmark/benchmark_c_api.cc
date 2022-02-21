@@ -107,6 +107,11 @@ int BenchmarkCApi::InitContext() {
     MSDeviceInfoSetFrequency(npu_device_info, kFrequencyDefault);
     MSContextAddDeviceInfo(context_, npu_device_info);
   }
+  if (flags_->device_ == "DSP") {
+    MSDeviceInfoHandle npu_device_info = MSDeviceInfoCreate(kMSDeviceTypeHexagonDSP);
+    MSDeviceInfoSetFrequency(npu_device_info, kFrequencyDefault);
+    MSContextAddDeviceInfo(context_, npu_device_info);
+  }
 
   MSDeviceInfoHandle cpu_device_info = MSDeviceInfoCreate(kMSDeviceTypeCPU);
   MSDeviceInfoSetEnableFP16(cpu_device_info, flags_->enable_fp16_);

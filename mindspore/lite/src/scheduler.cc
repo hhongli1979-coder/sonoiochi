@@ -236,7 +236,7 @@ int Scheduler::InitKernels(std::vector<kernel::LiteKernel *> dst_kernels) {
 }
 
 int Scheduler::CheckCpuValid(const std::vector<kernel::LiteKernel *> *dst_kernels) const {
-  if (context_->IsCpuEnabled()) {
+  if (context_->IsDeviceTypeEnabled(DT_CPU)) {
     return RET_OK;
   }
   for (auto kernel : *dst_kernels) {
@@ -880,7 +880,7 @@ int Scheduler::FindGpuKernel(const std::vector<Tensor *> &in_tensors, const std:
                              OpParameter *op_parameter, const kernel::KernelKey &desc, kernel::LiteKernel **kernel) {
   MS_ASSERT(op_parameter != nullptr);
   MS_ASSERT(kernel != nullptr);
-  if (context_->IsGpuEnabled()) {
+  if (context_->IsDeviceTypeEnabled(DT_GPU)) {
     // support more data type like int32
     kernel::KernelKey gpu_desc{kernel::KERNEL_ARCH::kGPU, desc.data_type, desc.type};
     if (desc.data_type == kNumberTypeFloat32 && context_->IsGpuFloat16Enabled()) {

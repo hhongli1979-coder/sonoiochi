@@ -127,7 +127,7 @@ int InnerContext::Init() {
       return RET_NULL_PTR;
     }
   }
-  if (IsNpuEnabled()) {
+  if (IsDeviceTypeEnabled(DT_NPU)) {
     MS_LOG(DEBUG) << "NPU enabled.";
 #ifdef SUPPORT_NPU
     for (auto &device_ctx : this->device_list_) {
@@ -143,7 +143,7 @@ int InnerContext::Init() {
     }
 #endif
   }
-  if (IsGpuEnabled()) {
+  if (IsDeviceTypeEnabled(DT_GPU)) {
     MS_LOG(DEBUG) << "GPU enabled.";
   }
   return RET_OK;
@@ -170,7 +170,7 @@ int InnerContext::IsValid() const {
     return RET_NOT_SUPPORT;
   }
   if (!IsAllDeviceTypeValid()) {
-    MS_LOG(ERROR) << "Device type should be one of DT_CPU, DT_GPU or DT_NPU.";
+    MS_LOG(ERROR) << "Device type should be one of DT_CPU, DT_GPU, DT_NPU or DT_DSP.";
     return RET_NOT_SUPPORT;
   }
 
@@ -178,70 +178,59 @@ int InnerContext::IsValid() const {
     MS_LOG(ERROR) << "CPU bind mode should be one of NO_BIND, HIGHER_CPU or MID_CPU.";
     return RET_NOT_SUPPORT;
   }
-
+#ifndef ENABLE_HNN_DELEGATE
 #ifndef SUPPORT_GPU
-  if (IsUserSetGpu()) {
+  if (IsDeviceTypeEnabled(DT_GPU)) {
     MS_LOG(ERROR) << "GPU is not supported.";
     return RET_NOT_SUPPORT;
   }
 #endif
 #ifndef SUPPORT_NPU
-  if (IsUserSetNpu()) {
+  if (IsDeviceTypeEnabled(DT_NPU)) {
     MS_LOG(ERROR) << "NPU is not supported.";
     return RET_NOT_SUPPORT;
   }
+#endif
 #endif
   return RET_OK;
 }
 
 bool InnerContext::IsCpuFloat16Enabled() const {
-  if (!IsCpuEnabled()) {
+  if (!IsDeviceTypeEnabled(DT_CPU)) {
     return false;
   }
   if (!device_and_pkg_support_fp16_) {
     return false;
   }
-  return GetCpuInfo().enable_float16_;
+  return GetDeviceInfo(DT_CPU).cpu_device_info_.enable_float16_;
 }
 
 bool InnerContext::IsGpuFloat16Enabled() const {
 #ifdef GPU_OPENCL
-  if (!IsGpuEnabled()) {
+  if (!IsDeviceTypeEnabled(DT_GPU)) {
     return false;
   }
   opencl::OpenCLRuntimeWrapper wrapper;
   if (!wrapper.GetInstance()->GetFp16Enable()) {
     return false;
   }
-  return GetGpuInfo().enable_float16_;
+  return GetDeviceInfo(DT_GPU).gpu_device_info_.enable_float16_;
 #else
   return false;
 #endif
 }
 
-bool InnerContext::IsCpuEnabled() const { return IsUserSetCpu(); }
+bool InnerContext::IsDeviceTypeEnabled(DeviceType type) const {
+  return this->device_list_.end() !=
+         std::find_if(this->device_list_.begin(), this->device_list_.end(),
+                      [type](const DeviceContext &device) { return device.device_type_ == type; });
+}
 
 int InnerContext::GetCpuBindMode() const {
   auto iter = std::find_if(device_list_.begin(), device_list_.end(), [](const DeviceContext &device) {
     return (device.device_type_ == DeviceType::DT_CPU) ? true : false;
   });
   return iter != device_list_.end() ? iter->device_info_.cpu_device_info_.cpu_bind_mode_ : NO_BIND;
-}
-
-bool InnerContext::IsGpuEnabled() const {
-#ifdef SUPPORT_GPU
-  return IsUserSetGpu();
-#else
-  return false;
-#endif
-}
-
-bool InnerContext::IsNpuEnabled() const {
-#ifdef SUPPORT_NPU
-  return IsUserSetNpu();
-#else
-  return false;
-#endif
 }
 
 bool InnerContext::IsProviderEnabled() const {
@@ -252,7 +241,7 @@ bool InnerContext::IsProviderEnabled() const {
 
 bool InnerContext::IsAllDeviceTypeValid() const {
   return std::all_of(this->device_list_.begin(), this->device_list_.end(), [](const DeviceContext &device) {
-    return device.device_type_ >= DT_CPU && device.device_type_ <= DT_NPU;
+    return device.device_type_ >= DT_CPU && device.device_type_ <= DT_DSP;
   });
 }
 
@@ -262,24 +251,6 @@ bool InnerContext::IsCpuBindModeInvalid() const {
            return device.device_type_ == DT_CPU && (device.device_info_.cpu_device_info_.cpu_bind_mode_ < NO_BIND ||
                                                     device.device_info_.cpu_device_info_.cpu_bind_mode_ > MID_CPU);
          });
-}
-
-bool InnerContext::IsUserSetCpu() const {
-  return this->device_list_.end() !=
-         std::find_if(this->device_list_.begin(), this->device_list_.end(),
-                      [](const DeviceContext &device) { return device.device_type_ == DT_CPU; });
-}
-
-bool InnerContext::IsUserSetGpu() const {
-  return this->device_list_.end() !=
-         std::find_if(this->device_list_.begin(), this->device_list_.end(),
-                      [](const DeviceContext &device) { return device.device_type_ == DT_GPU; });
-}
-
-bool InnerContext::IsUserSetNpu() const {
-  return this->device_list_.end() !=
-         std::find_if(this->device_list_.begin(), this->device_list_.end(),
-                      [](const DeviceContext &device) { return device.device_type_ == DT_NPU; });
 }
 
 std::set<std::string> InnerContext::GetProviders() const {
@@ -292,33 +263,13 @@ std::set<std::string> InnerContext::GetProviders() const {
   return providers;
 }
 
-CpuDeviceInfo InnerContext::GetCpuInfo() const {
+DeviceInfo InnerContext::GetDeviceInfo(DeviceType type) const {
   auto iter = std::find_if(this->device_list_.begin(), this->device_list_.end(),
-                           [](const DeviceContext &device) { return device.device_type_ == DT_CPU; });
+                           [type](const DeviceContext &device) { return device.device_type_ == type; });
   if (iter == this->device_list_.end()) {
     return {};
   } else {
-    return iter->device_info_.cpu_device_info_;
-  }
-}
-
-GpuDeviceInfo InnerContext::GetGpuInfo() const {
-  auto iter = std::find_if(this->device_list_.begin(), this->device_list_.end(),
-                           [](const DeviceContext &device) { return device.device_type_ == DT_GPU; });
-  if (iter == this->device_list_.end()) {
-    return {};
-  } else {
-    return iter->device_info_.gpu_device_info_;
-  }
-}
-
-NpuDeviceInfo InnerContext::GetNpuInfo() const {
-  auto iter = std::find_if(this->device_list_.begin(), this->device_list_.end(),
-                           [](const DeviceContext &device) { return device.device_type_ == DT_NPU; });
-  if (iter == this->device_list_.end()) {
-    return {};
-  } else {
-    return iter->device_info_.npu_device_info_;
+    return iter->device_info_;
   }
 }
 
