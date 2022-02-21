@@ -158,6 +158,7 @@ Boost能够自动加速网络，如减少BN/梯度冻结/累积梯度等。
     
     .. py:method:: check_dim_reduce_enable()
     
+        .. math::
         使用降维二阶训练算法训练。
     
         **返回：**
@@ -276,7 +277,6 @@ Boost能够自动加速网络，如减少BN/梯度冻结/累积梯度等。
     LessBN算法，可以在不损失网络精度的前提下，自动减少网络中批归一化（Batch Normalization）的数量，来提升网络性能。
 
     **参数：**
-
     - **network** (Cell) – 待训练的网络模型。
     - **fn_flag** (bool) – 是否将网络中最后一个全连接层替换为全归一化层。默认值：False。
 
