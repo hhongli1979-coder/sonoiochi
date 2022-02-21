@@ -95,7 +95,9 @@ void OutputActor::Run(OpContext<DeviceTensor> *const context) {
 void OutputActor::RunOpControl(AID *const input_control, OpContext<DeviceTensor> *const context) {
   MS_EXCEPTION_IF_NULL(context);
   auto &sequential_num = context->sequential_num_;
-  (void)input_op_controls_[sequential_num].emplace_back(input_control);
+  if (input_op_controls_[sequential_num].find(input_control) == input_op_controls_[sequential_num].end()) {
+    (void)input_op_controls_[sequential_num].emplace_back(input_control);
+  }
 
   auto is_run = CheckRunningCondition(context);
   MS_LOG(INFO) << "Actor(" << GetAID().Name()
@@ -111,7 +113,9 @@ void OutputActor::RunOpData(OpData<DeviceTensor> *const input_data, OpContext<De
   MS_EXCEPTION_IF_NULL(input_data->data_);
   MS_EXCEPTION_IF_NULL(context);
   auto &sequential_num = context->sequential_num_;
-  (void)input_op_datas_[sequential_num].emplace_back(input_data);
+  if (input_op_datas_[sequential_num].find(input_data) == input_op_datas_[sequential_num].end()) {
+    (void)input_op_datas_[sequential_num].emplace_back(input_data);
+  }
 
   auto is_run = CheckRunningCondition(context);
   MS_LOG(INFO) << "Actor(" << GetAID().Name() << ") receive the input op data and check running condition:" << is_run;
