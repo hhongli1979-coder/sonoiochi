@@ -1,3 +1,5 @@
+#!/bin/bash
+
 # Copyright 2021 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
@@ -11,16 +13,8 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-# ============================================================================
-"""hub config"""
-from src.image_classification import get_network
 
-def resnext101_net(*args, **kwargs):
-    return get_network(*args, **kwargs)
+export LD_LIBRARY_PATH=${MX_SDK_HOME}/lib:${MX_SDK_HOME}/lib/modelpostprocessors:${MX_SDK_HOME}/opensource/lib:${MX_SDK_HOME}/opensource/lib64:/usr/local/Ascend/ascend-toolkit/latest/acllib/lib64:${LD_LIBRARY_PATH}
 
-def create_network(name, *args, **kwargs):
-    """create_network about resnext101"""
-    if name == "resnext101":
-        platform = "Ascend"
-        return resnext101_net(platform=platform, *args, **kwargs)
-    raise NotImplementedError(f"{name} is not implemented in the repo")
+# run
+./resnext101 /data/imagenet_val/
