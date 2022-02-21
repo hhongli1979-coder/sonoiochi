@@ -19,6 +19,7 @@
 namespace mindspore {
 namespace ops {
 namespace {
+
 abstract::AbstractBasePtr StackInfer(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
 
@@ -70,6 +71,6 @@ AbstractBasePtr StackInfer(const abstract::AnalysisEnginePtr &, const PrimitiveP
                            const std::vector<AbstractBasePtr> &input_args) {
   return std::make_shared<abstract::AbstractTensor>(StackInfer(primitive, input_args));
 }
-REGISTER_PRIMITIVE_C(kNameStack, Stack);
+REGISTER_PRIMITIVE_EVAL_IMPL(Stack, prim::kPrimStack, StackInfer, nullptr, true);
 }  // namespace ops
 }  // namespace mindspore

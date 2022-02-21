@@ -21,10 +21,14 @@ namespace ops {
 namespace {
 std::vector<int64_t> _get_pack_shape(std::vector<BaseShapePtr> x_shapes, std::vector<TypePtr> x_types, int64_t axis,
                                      const std::string &name) {
+   std::cout<<"进入pack.cc文件。"<<std::endl;
   (void)CheckAndConvertUtils::CheckInteger("len of input_x", (int64_t)x_shapes.size(), kGreaterEqual, 1, name);
   (void)CheckAndConvertUtils::CheckSubClass("input_x[0]", x_types[0], {TypeIdToType(kObjectTypeTensorType)}, name);
   auto output_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(x_shapes[0])[kShape];
   int64_t rank_base = SizeToLong(output_shape.size());
+  std::cout<<"第一个shape为："<<output_shape<<std::endl;
+  if(std::find(output_shape.begin(),output_shape.end(),-1)!=output_shape.end())
+    std::cout<<"是动态的无法比较！"<<std::endl;
   int64_t N = SizeToLong(x_shapes.size());
   if (axis < 0) {
     axis = axis + rank_base + 1;
@@ -35,7 +39,7 @@ std::vector<int64_t> _get_pack_shape(std::vector<BaseShapePtr> x_shapes, std::ve
     auto type0 = x_types[0]->cast<TensorTypePtr>()->element();
     MS_EXCEPTION_IF_NULL(type0);
     CheckAndConvertUtils::Check("x_type[" + std::to_string(i) + "]", type->type_id(), kEqual, type0->type_id(), name);
-    auto shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(x_shapes[LongToSize(i)])[kShape];
+    auto shape=CheckAndConvertUtils::ConvertShapePtrToShapeMap(x_shapes[LongToSize(i)])[kShape];
     if (shape != output_shape) {
       MS_EXCEPTION(ValueError) << "For '" + name + "' element " + std::to_string(i) +
                                     "shape in input can't pack with first element.";
