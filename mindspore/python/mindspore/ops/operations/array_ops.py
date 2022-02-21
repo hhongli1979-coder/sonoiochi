@@ -3657,6 +3657,7 @@ class Diag(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self):
         """Initialize Diag"""
+        self.add_prim_attr("cust_aicpu", self.name)
 
     def infer_dtype(self, x_type):
         validator.check_subclass('input_x', x_type, mstype.tensor, self.name)
@@ -3715,6 +3716,7 @@ class DiagPart(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self):
         """Initialize DiagPart"""
+        self.add_prim_attr("cust_aicpu", self.name)
 
     def infer_dtype(self, x_type):
         validator.check_subclass('input_x', x_type, mstype.tensor, self.name)
