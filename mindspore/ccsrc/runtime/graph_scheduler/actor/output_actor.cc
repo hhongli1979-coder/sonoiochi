@@ -95,7 +95,8 @@ void OutputActor::Run(OpContext<DeviceTensor> *const context) {
 void OutputActor::RunOpControl(AID *const input_control, OpContext<DeviceTensor> *const context) {
   MS_EXCEPTION_IF_NULL(context);
   auto &sequential_num = context->sequential_num_;
-  if (input_op_controls_[sequential_num].find(input_control) == input_op_controls_[sequential_num].end()) {
+  if (std::find(input_op_controls_[sequential_num].begin(), input_op_controls_[sequential_num].end(), input_control) ==
+      input_op_controls_[sequential_num].end()) {
     (void)input_op_controls_[sequential_num].emplace_back(input_control);
   }
 
@@ -113,7 +114,8 @@ void OutputActor::RunOpData(OpData<DeviceTensor> *const input_data, OpContext<De
   MS_EXCEPTION_IF_NULL(input_data->data_);
   MS_EXCEPTION_IF_NULL(context);
   auto &sequential_num = context->sequential_num_;
-  if (input_op_datas_[sequential_num].find(input_data) == input_op_datas_[sequential_num].end()) {
+  if (std::find(input_op_datas_[sequential_num].begin(), input_op_datas_[sequential_num].end(), input_data) ==
+      input_op_datas_[sequential_num].end()) {
     (void)input_op_datas_[sequential_num].emplace_back(input_data);
   }
 
