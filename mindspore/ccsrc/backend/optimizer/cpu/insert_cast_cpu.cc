@@ -171,18 +171,37 @@ void InsertCastForGraphOutput(const FuncGraphPtr &func_graph, const CNodePtr &cn
       auto used_node_list = GetRealNodeUsedListByOutputIdx(func_graph, cnode, i);
       for (size_t j = 0; j < used_node_list->size(); j++) {
         auto used_node = used_node_list->at(j).first;
-        if (used_node != func_output) {
-          continue;
-        }
         auto used_node_index = static_cast<size_t>(used_node_list->at(j).second - 1);
-        auto cur_input = AnfAlgo::GetInputNode(utils::cast<CNodePtr>(used_node), used_node_index);
+        if (used_node != func_output) {
+          if (!AnfAlgo::CheckPrimitiveType(used_node, prim::kPrimTupleGetItem)) {
+            continue;
+          }
+
+          auto get_item_used_node_list = GetRealNodeUsedListByOutputIdx(func_graph, used_node, 0);
+          auto result = std::find_if(get_item_used_node_list->begin(), get_item_used_node_list->end(),
+                                     [&used_node_index, &func_output](const auto &node_with_index) {
+                                       used_node_index = static_cast<size_t>(node_with_index.second - 1);
+                                       return node_with_index.first == func_output;
+                                     });
+          if (result == get_item_used_node_list->end()) {
+            continue;
+          }
+        }
+
+        auto cur_input = AnfAlgo::GetInputNode(utils::cast<CNodePtr>(func_output), used_node_index);
         const abstract::BaseShapePtr origin_shape =
-          AnfAlgo::GetPrevNodeOutputDetailShape(utils::cast<CNodePtr>(used_node), used_node_index);
+          AnfAlgo::GetPrevNodeOutputDetailShape(utils::cast<CNodePtr>(func_output), used_node_index);
         auto cast =
           AddCastOpNodeToGraph(func_graph, cur_input, dev_fmt, device_type, infer_type, origin_shape, infer_type);
         MS_EXCEPTION_IF_NULL(cast);
-        cast->set_scope(used_node->scope());
-        utils::cast<CNodePtr>(used_node)->set_input(used_node_index + 1, cast);
+        cast->set_scope(func_output->scope());
+        utils::cast<CNodePtr>(func_output)->set_input(used_node_index + 1, cast);
+        auto kernel_graph = std::dynamic_pointer_cast<KernelGraph>(func_graph);
+        if (kernel_graph != nullptr) {
+          MS_LOG(INFO) << "Replace internal output from:" << cnode->DebugString() << " to:" << cast->DebugString()
+                       << " for graph:" << kernel_graph->ToString();
+          kernel_graph->ReplaceInternalOutput(cnode, cast);
+        }
       }
     }
   }
