@@ -28,10 +28,9 @@ _space_to_batch_ds_op_info = TBERegOp("DynamicSpaceToBatch") \
     .input(0, "x", False, "required", "all") \
     .input(1, "paddings", False, "required", "all") \
     .output(0, "y", False, "required", "all") \
-    .dtype_format(DataType.F16_5HD,DataType.F16_Default, DataType.F16_5HD) \
-    .dtype_format(DataType.F32_5HD,DataType.F16_Default, DataType.F32_5HD) \
+    .dtype_format(DataType.F16_5HD,DataType.I32_Default, DataType.F16_5HD) \
+    .dtype_format(DataType.F32_5HD,DataType.I64_Default, DataType.F32_5HD) \
     .get_op_info()
-
 
 @op_info_register(_space_to_batch_ds_op_info)
 def _space_to_batch_ds_tbe():
