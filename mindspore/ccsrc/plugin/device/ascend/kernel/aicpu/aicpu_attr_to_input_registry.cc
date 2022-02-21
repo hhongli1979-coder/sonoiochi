@@ -28,7 +28,9 @@ namespace kernel {
  *   ...
  * }
  */
-std::map<string, std::vector<std::pair<string, size_t>>> AicpuOpAttrToInputMap = {};
+std::map<string, std::vector<std::pair<string, size_t>>> AicpuOpAttrToInputMap = {
+  {prim::kPrimUnsortedSegmentSum->name(), {{"num_segments", 2}}}
+};
 
 bool GetAicpuOpAttrToInputInfo(const CNodePtr &kernel_node, std::vector<std::pair<string, size_t>> *info) {
   std::string op_name = AnfAlgo::GetCNodeName(kernel_node);
