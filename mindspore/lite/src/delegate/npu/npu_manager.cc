@@ -46,9 +46,9 @@ bool NPUManager::CheckEMUIVersion() {
   size_t pos = emui_str.find('_');
   if (pos != std::string::npos) {
     auto version = emui_str.substr(pos + 1);
-    int ret = CompareVersion(version, "10.0.0");
+    int ret = CompareVersion(version, "11.0.0");
     if (ret < 0) {
-      MS_LOG(WARNING) << "EMUI version " << version << " less than 10.0.0";
+      MS_LOG(WARNING) << "EMUI version " << version << " less than 11.0.0";
       return false;
     }
   }
@@ -93,7 +93,7 @@ bool NPUManager::IsSupportNPU() {
   // Avoid multiple checks
   if (!is_check_version_) {
     is_check_version_ = true;
-    if (IsKirinChip() && CheckDDKVersion()) {
+    if (IsKirinChip() && CheckDDKVersion() && CheckEMUIVersion()) {
       is_support_ = true;
       MS_LOG(INFO) << "The current device support NPU.";
     } else {
