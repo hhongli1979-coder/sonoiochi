@@ -20,6 +20,7 @@ from mindspore import Tensor, Parameter
 from mindspore import nn
 from mindspore.nn import Cell
 from mindspore.ops import operations as P
+import pytest
 
 context.set_context(mode=context.GRAPH_MODE)
 
@@ -29,12 +30,9 @@ grad_all_with_sens = C.GradOperation(sens_param=True)
 
 def test_parser_three_default_mixed_args_subnet():
     class SubNetDefaultMixedArgs(Cell):
-        def __init__(self):
-            super().__init__()
-
         def construct(self, y, x=3, x1=None, x2=(1, 2)):
             if x == 3:
-                if x1 == None:
+                if x1 is None:
                     return y
             return -y
 
@@ -66,9 +64,6 @@ def test_net_vararg_kwonlyarg_kwarg():
             return c
 
     class SecondNet(Cell):
-        def __init__(self):
-            super(SecondNet, self).__init__()
-
         def construct(self, x, y=2, p=5, q=40, *var, key1=1, key2=3, **kwargs):
             a = x - y
             b = p * q
@@ -93,9 +88,6 @@ def test_net_vararg_normal_input():
             return c
 
     class SecondNet(Cell):
-        def __init__(self):
-            super(SecondNet, self).__init__()
-
         def construct(self, x, y=2, p=5, q=40, *var, key1=1, key2=3, **kwargs):
             a = x - y
             b = p * q
@@ -162,9 +154,6 @@ def test_no_vararg():
             return c
 
     class SecondNet(Cell):
-        def __init__(self):
-            super(SecondNet, self).__init__()
-
         def construct(self, x, y, *, z=0, r=1):
             ret = x + y + z + r
             return ret
@@ -228,9 +217,6 @@ def test_net_vargs_expand():
             return self.grad(self.network)(*inputs)
 
     class AddNet(Cell):
-        def __init__(self):
-            super(AddNet, self).__init__()
-
         def construct(self, x, y):
             return x + y
 
@@ -289,9 +275,6 @@ def test_mixed_precision_const_parameter():
 
 def test_pass_args_by_key_ward_way():
     class KeyWardNet(Cell):
-        def __init__(self):
-            super(KeyWardNet, self).__init__()
-
         def construct(self, x, y, z):
             return x + y - z
 
@@ -333,3 +316,33 @@ def test_none_input():
     x = Tensor(np.array([1, 2, 3, 4]).astype(np.float32).reshape((1, 1, 2, 2,)))
     net = Net()
     net(x, (4, 4), None, True)
+
+
+def test_inputs_number_wrong():
+    """
+    Feature: Net's inputs number check
+    Description: If input number is not match raise exception
+    Expectation: TypeError
+    """
+
+    class Net1(Cell):
+        def construct(self, x, y):
+            return x + y
+
+    class Net2(Cell):
+        def construct(self, x, y, z=0):
+            return x + y + z
+
+    net1 = Net1()
+    with pytest.raises(TypeError) as ex:
+        net1(2)
+    assert "construct() missing 1 positional arguments:" in str(ex.value)
+
+    with pytest.raises(TypeError) as ex:
+        net1(2, 3, 4)
+    assert "construct() takes 2 positional arguments but 3 were given" in str(ex.value)
+
+    net2 = Net2()
+    with pytest.raises(TypeError) as ex:
+        net2(2, 3, 4, 5)
+    assert "construct() takes from 2 to 3 positional arguments but 4 were given" in str(ex.value)

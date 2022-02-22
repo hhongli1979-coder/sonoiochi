@@ -835,11 +835,11 @@ AnfNodePtr FuncGraphSpecializer::BuildSpecializedNodeInner(const CNodePtr &cnode
   if (func_abs->context() == nullptr) {
     MS_LOG(EXCEPTION) << "Func context is nullptr NodeInfo: " << trace::GetDebugInfo(func_graph_->debug_info());
   }
-  AnalysisContextPtr context = MakeContext(engine_, real_eval, argvals);
+  AnalysisContextPtr context = MakeContext(cnode, engine_, real_eval, argvals);
+  MS_EXCEPTION_IF_NULL(context->func_graph());
   constexpr auto recursive_level = 2;
   MS_LOG(DEBUG) << "Specialize function graph: " << context->func_graph()->ToString() << ", args: " << argvals
                 << ", func: " << func->DebugString(recursive_level);
-  MS_EXCEPTION_IF_NULL(context->func_graph());
   if (context->func_graph()->stub()) {
     MS_LOG(DEBUG) << "Specialize stub function graph, return the original node: " << context->func_graph()->ToString()
                   << ", args: " << argvals.size() << ", graph: " << context->func_graph()->get_return()->DebugString()
@@ -858,9 +858,16 @@ AnfNodePtr FuncGraphSpecializer::BuildSpecializedNodeInner(const CNodePtr &cnode
   return BuildValueNode(func_graph, new_abs_func);
 }
 
-AnalysisContextPtr FuncGraphSpecializer::MakeContext(const AnalysisEnginePtr &engine,
+AnalysisContextPtr FuncGraphSpecializer::MakeContext(const CNodePtr &cnode, const AnalysisEnginePtr &engine,
                                                      const BaseFuncGraphEvaluatorPtr &evaluator,
                                                      const AbstractBasePtrList &args_spec_list) {
+  MS_EXCEPTION_IF_NULL(cnode->func_graph());
+  if (cnode->func_graph()->has_flag(GRAPH_FLAG_IS_WHILE_ENTRANCE)) {
+    FuncGraphPtr fg = evaluator->GetFuncGraph(engine, args_spec_list);
+    MS_EXCEPTION_IF_NULL(evaluator->parent_context());
+    AnalysisContextPtr new_context = evaluator->parent_context()->NewContext(fg, args_spec_list);
+    return new_context;
+  }
   AbstractBasePtrList normalized_args_spec_list = evaluator->NormalizeArgs(args_spec_list);
   FuncGraphPtr fg = evaluator->GetFuncGraph(engine, normalized_args_spec_list);
   MS_EXCEPTION_IF_NULL(evaluator->parent_context());

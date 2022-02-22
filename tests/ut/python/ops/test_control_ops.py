@@ -1037,9 +1037,6 @@ def test_recursive_call():
 # grad for Tensor(Bool) input and eliminate AddN(MakeTuple(Xs, zeros_like(Bool)))
 def test_grad_tensor_bool():
     class Net(nn.Cell):
-        def __init__(self):
-            super(Net, self).__init__()
-
         def construct(self, x, y, z):
             out = z
             while x:
@@ -1052,3 +1049,140 @@ def test_grad_tensor_bool():
     z = Tensor(np.ones([2, 3], dtype=np.float32))
     net = grad_all(Net())
     net(x, y, z)
+
+
+def test_condition_changed_in_loop_1():
+    """
+    Feature: Condition shape changed in while loop
+    Description: If condition could be force to bool, condition shape/type change is supported
+    Expectation:
+    """
+    t_true = Tensor([True], mstype.bool_)
+    t_false = Tensor([False], mstype.bool_)
+
+    def gen_finish_flg(x, y):
+        if x > y:
+            return t_false
+        return t_true
+
+    class Net(nn.Cell):
+        def __init__(self):
+            super().__init__()
+            self.ini_flg = Tensor(True, mstype.bool_)
+
+        def construct(self, x, y):
+            finish_flg = self.ini_flg
+            while finish_flg:
+                x = x + 1
+                y = y - 1
+                finish_flg = gen_finish_flg(x, y)
+            return x, y
+
+    x = Tensor([0], mstype.int32)
+    y = Tensor([10], mstype.int32)
+    net = Net()
+    net(x, y)
+
+
+def test_condition_changed_in_loop_2():
+    """
+    Feature: Condition shape changed in while loop
+    Description: If condition could be force to bool, condition shape/type change is supported
+    Expectation:
+    """
+    t_true = Tensor([True], mstype.bool_)
+    t_false = Tensor([False], mstype.bool_)
+
+    def gen_finish_flg(x, y):
+        if x > y:
+            return t_false
+        return t_true
+
+    class Net(nn.Cell):
+        def __init__(self):
+            super().__init__()
+            self.ini_flg = Tensor(True, mstype.bool_)
+
+        def construct(self, x, y):
+            finish_flg = self.ini_flg
+            while finish_flg:
+                x = x + 1
+                y = y - 1
+                finish_flg = gen_finish_flg(x, y)
+            return x, y
+
+    x = Tensor([0], mstype.int32)
+    y = Tensor([10], mstype.int32)
+    net = Net()
+    net(x, y)
+
+
+def test_type_changed_in_loop_1():
+    """
+    Feature: Not support shape/type change in while loop
+    Description: If data shape change/type changed and can't join in while loop, exception will be raised
+    Expectation: TypeError
+    """
+
+    class Net(nn.Cell):
+        def __init__(self):
+            super().__init__()
+            self.ini_flg = Tensor([True], mstype.bool_)
+            self.true_flg = Tensor([True], mstype.bool_)
+            self.false_flg = Tensor([False], mstype.bool_)
+            self.m = Tensor([2], mstype.float32)
+
+        def construct(self, x, y):
+            finish_flg = self.ini_flg
+            while finish_flg:
+                x = x + self.m
+                y = y - 1
+                if x > y:
+                    finish_flg = self.true_flg
+                else:
+                    finish_flg = self.false_flg
+            return x, y
+
+    x = Tensor([0], mstype.int32)
+    y = Tensor([10], mstype.int32)
+    net = Net()
+    with pytest.raises(TypeError) as ex:
+        net(x, y)
+
+
+def test_type_changed_in_loop_2():
+    """
+    Feature: Not support shape/type change in while loop
+    Description: If data shape change/type changed and can't join in while loop, exception will be raised
+    Expectation: TypeError
+    """
+    t_true = Tensor([True], mstype.bool_)
+    t_false = Tensor([False], mstype.bool_)
+    m = Tensor([2], mstype.float32)
+
+    def gen_finish_flg(x, y):
+        if x > y:
+            return t_false
+        return t_true
+
+    def gen_x_flg(x):
+        return x + m
+
+    class Net(nn.Cell):
+        def __init__(self):
+            super().__init__()
+            self.ini_flg = Tensor([True], mstype.bool_)
+
+        def construct(self, x, y):
+            finish_flg = self.ini_flg
+            while finish_flg:
+                x = gen_x_flg(x)
+                y = y - 1
+                finish_flg = gen_finish_flg(x, y)
+            return x, y
+
+    x = Tensor([0], mstype.int32)
+    y = Tensor([10], mstype.int32)
+    net = Net()
+    with pytest.raises(TypeError) as ex:
+        net(x, y)
