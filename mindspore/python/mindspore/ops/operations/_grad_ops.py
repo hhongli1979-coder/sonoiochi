@@ -2411,3 +2411,4 @@ class IgammaGradA(Primitive):
     @prim_attr_register
     def __init__(self):
         """Initialize IgammaGradA"""
+        self.add_prim_attr("cust_aicpu", self.name)

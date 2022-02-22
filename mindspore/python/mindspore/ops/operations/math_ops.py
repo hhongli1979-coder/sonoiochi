@@ -5896,6 +5896,7 @@ class Igamma(Primitive):
     @prim_attr_register
     def __init__(self):
         """Initialize Igamma"""
+        self.add_prim_attr("cust_aicpu", self.name)
 
 
 class Igammac(Primitive):
@@ -5942,6 +5943,7 @@ class Igammac(Primitive):
     @prim_attr_register
     def __init__(self):
         """Initialize Igammac"""
+        self.add_prim_attr("cust_aicpu", self.name)
 
 
 class IsClose(Primitive):
