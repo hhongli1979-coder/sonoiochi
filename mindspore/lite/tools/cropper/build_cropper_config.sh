@@ -230,7 +230,19 @@ getCommonFile() {
     file=$(echo ${file} | awk -F '/' '{print $NF}')
     echo "CommonFile,common,${file}.o" >>${MAPPING_OUTPUT_FILE_NAME_TMP}
   done
-  
+  dynamic_shape_files_c=(
+    mindspore/lite/src/ops/populate/custom_populate.cc
+    mindspore/ccsrc/plugin/device/cpu/kernel/nnacl/infer/shape_fusion_infer.c
+    mindspore/lite/src/runtime/kernel/arm/fp32/shape_fusion_fp32.cc
+  )
+  for file in ${dynamic_shape_files_c[@]}; do
+    file=$(echo ${file} | awk -F '/' '{print $NF}')
+    echo "ShapeFusion,kNumberTypeFloat32,${file}.o" >>${MAPPING_OUTPUT_FILE_NAME_TMP}
+    echo "ShapeFusion,kNumberTypeFloat16,${file}.o" >>${MAPPING_OUTPUT_FILE_NAME_TMP}
+    echo "ShapeFusion,kNumberTypeInt8,${file}.o" >>${MAPPING_OUTPUT_FILE_NAME_TMP}
+    echo "ShapeFusion,kNumberTypeInt32,${file}.o" >>${MAPPING_OUTPUT_FILE_NAME_TMP}
+    echo "ShapeFusion,kNumberTypeBool,${file}.o" >>${MAPPING_OUTPUT_FILE_NAME_TMP}
+  done
   all_files_train=("${all_files[@]}" "${train_files[@]}" "${others_train_files[@]}"
   )
   all_files_train_h=("${all_files_h[@]}" "${train_files_h[@]}"
