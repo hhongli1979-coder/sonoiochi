@@ -50,6 +50,7 @@ std::set<int64_t> GetDependsFormMap(const CNodePtr &cnode) {
   using PrimShapeDependMap = mindspore::HashMap<std::string, ShapeSet>;
   static const auto &kOneHot = prim::kPrimOneHot->name();
   static const auto &kDropoutGenMask = prim::kPrimDropoutGenMask->name();
+  static const auto &kBartlettWindow = prim::kPrimBartlettWindow->name();
   static const auto &kTranspose = prim::kPrimTranspose->name();
   static const auto &kStridedSlice = prim::kPrimStridedSlice->name();
   static const auto &kStridedSliceGrad = prim::kPrimStridedSliceGrad->name();
@@ -71,6 +72,7 @@ std::set<int64_t> GetDependsFormMap(const CNodePtr &cnode) {
   static const PrimShapeDependMap dynamic_shape_depends{{kUnsortedSegmentSum, ShapeSet{2}},
                                                         {kUnsortedSegmentMin, ShapeSet{2}},
                                                         {kUnsortedSegmentMax, ShapeSet{2}},
+                                                        {kBartlettWindow, ShapeVec{0}},
                                                         {kGather, ShapeSet{2}},
                                                         {kGatherV2, ShapeSet{2}},
                                                         {kRange, ShapeSet{0, 1, 2}},
