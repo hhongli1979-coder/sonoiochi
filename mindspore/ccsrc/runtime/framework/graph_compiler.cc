@@ -464,16 +464,21 @@ GraphId GraphCompiler::CompileGraphImpl(const KernelGraphPtr &graph, const Devic
   graph->set_is_loop_count_sink(is_loop_count_sink);
 
   // Add comm op reuse for Ascend backend
-  if (device_context->device_context_key().device_name_ == "Ascend") {
-    opt::ascend::AscendCommOpReuse comm_io_reuse(graph, [this]() { return this->session_->NewKernelGraph(); });
+  const char *max_comm_op_reuse_num_env = std::getenv("MAX_COMM_OP_REUSE_NUM");
+  if (device_context->device_context_key().device_name_ == "Ascend" && max_comm_op_reuse_num_env != nullptr) {
+    const uint32_t max_comm_op_reuse_num = std::atoi(max_comm_op_reuse_num_env);
+    MS_LOG(INFO) << "MAX_COMM_OP_REUSE_NUM: " << max_comm_op_reuse_num;
+    opt::ascend::AscendCommOpReuse comm_io_reuse(
+      graph, [this]() { return this->session_->NewKernelGraph(); }, max_comm_op_reuse_num);
     comm_io_reuse.Run();
-  }
+
 #ifdef ENABLE_DUMP_IR
-  if (save_graphs) {
-    std::string file_name = "hwopt_comm_reuse_after_graph_" + std::to_string(graph->graph_id()) + ".ir";
-    DumpIR(file_name, graph);
-  }
+    if (save_graphs) {
+      std::string file_name = "hwopt_comm_reuse_after_graph_" + std::to_string(graph->graph_id()) + ".ir";
+      DumpIR(file_name, graph);
+    }
 #endif
+  }
 
   // Execute optimization pass.
   device_context->OptimizeGraph(graph);

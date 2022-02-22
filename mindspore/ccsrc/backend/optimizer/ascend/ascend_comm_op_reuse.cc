@@ -24,7 +24,6 @@ namespace mindspore {
 namespace opt {
 namespace ascend {
 namespace {
-const uint32_t MAX_COMM_OP_REUSE_NUM = std::atoi(std::getenv("MAX_COMM_OP_REUSE_NUM"));
 
 template <class T>
 std::string VecToString(const std::vector<T> &vec) {
@@ -82,7 +81,6 @@ bool IsReusable(const CNodePtr &node) {
 }  // namespace
 
 void AscendCommOpReuse::Run() {
-  MS_LOG(INFO) << "MAX_COMM_OP_REUSE_NUM: " << MAX_COMM_OP_REUSE_NUM;
   MS_LOG(INFO) << "Start process comm op reuse.";
   FindAllCommOp();
   AnalyseCommOpReuse();
@@ -203,7 +201,7 @@ void AscendCommOpReuse::AnalyseCommOpReuse() {
     if (comm_op_set.empty()) {
       continue;
     }
-    if (total_comm_op_reuse_num_ + comm_op_set.size() > MAX_COMM_OP_REUSE_NUM) {
+    if (total_comm_op_reuse_num_ + comm_op_set.size() > max_comm_op_reuse_num_) {
       break;
     }
     CNodePtr one_of_node = *(comm_op_set.begin());

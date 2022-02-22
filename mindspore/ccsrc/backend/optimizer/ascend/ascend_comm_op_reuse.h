@@ -30,8 +30,11 @@ namespace opt {
 namespace ascend {
 class AscendCommOpReuse {
  public:
-  AscendCommOpReuse(const KernelGraphPtr &root_graph, std::function<KernelGraphPtr()> create_new_kernel_graph)
-      : root_graph_(root_graph), create_new_kernel_graph_(create_new_kernel_graph) {}
+  AscendCommOpReuse(const KernelGraphPtr &root_graph, std::function<KernelGraphPtr()> create_new_kernel_graph,
+                    const uint32_t &max_comm_op_reuse_num)
+      : root_graph_(root_graph),
+        create_new_kernel_graph_(create_new_kernel_graph),
+        max_comm_op_reuse_num_(max_comm_op_reuse_num) {}
   void Run();
 
  private:
@@ -48,6 +51,7 @@ class AscendCommOpReuse {
   std::vector<std::pair<CNodePtr, KernelGraphPtr>> all_comm_ops_ = {};  // use vector to keep order
   std::map<CNodePtr, KernelGraphPtr> reused_comm_sub_graphs_ = {};      // origin comm op to reused comm sub graph
   std::function<KernelGraphPtr()> create_new_kernel_graph_ = {};
+  const uint32_t max_comm_op_reuse_num_;
   uint32_t total_comm_op_reuse_num_ = 0;
 };
 }  // namespace ascend
