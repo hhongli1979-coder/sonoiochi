@@ -47,7 +47,7 @@ c  0
 
 
 B    3
-dtype: int64
+Name: sum, dtype: int64
 
 
 =================
@@ -149,7 +149,7 @@ Plan:
 mdf_sum is 
 ===========
 B    3
-dtype: int64
+Name: sum, dtype: int64
 ============================================
 TC#6: Create a DataFrame from a dict of data
 ============================================
@@ -182,7 +182,7 @@ mdf7 is
 2018    255
 2019    330
 2020    440
-dtype: int64
+Name: sum, dtype: int64
 =======================================================================
 TC#8: Sum on rows and show the inferred cardinality from a rewrite rule
 =======================================================================
@@ -203,7 +203,7 @@ mdf8 is
 ========
 cost       680
 revenue    890
-dtype: int64
+Name: sum, dtype: int64
 =========================================
 TC#9: Create a Series from a list of data
 =========================================
@@ -223,3 +223,189 @@ dtype: int64
 TC#10: Test one of the checker rule on invalid groupby's "by" column
 ====================================================================
 Error msg: Groupby columns "a" not in the input DataFrame
+=========================================
+TC#20: Test comparison operator on Series
+=========================================
+Plan:
+=====
++- [14] ScalarFn(compop) args={'op': 'eq', 'other': False, 'axis': 0, 'level': None, 'fill_value': None}
+|  +- [13] Read(Series) args={'index': RangeIndex(start=0, stop=10, step=1)}
+== End ==
+
+0    False
+1    False
+2    False
+3    False
+4    False
+5    False
+6     True
+7     True
+8     True
+9     True
+dtype: bool
+============================================
+TC#21: Test comparison operator on DataFrame
+============================================
+Plan:
+=====
++- [16] ScalarFn(compop) args={'op': 'gt', 'other': 22, 'axis': 0, 'level': None, 'fill_value': None}
+|  +- [15] Project(project-1) args={'column': 'col2'}
+|  |  +- [12] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
+== End ==
+
+0    False
+1    False
+2     True
+3     True
+4     True
+5     True
+6     True
+7     True
+8     True
+9     True
+dtype: bool
+===========================================================
+TC#22: Test projection using a comparison op as a predicate
+===========================================================
+Plan:
+=====
++- [19] Select(select) args={'predicates': 'node[18]'}
+|  *- [12] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
+|  +- [18] ScalarFn(compop) args={'op': 'gt', 'other': 22, 'axis': 0, 'level': None, 'fill_value': None}
+|  |  +- [17] Project(project-1) args={'column': 'col2'}
+|  |  |  *- [12] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
+== End ==
+
+   col1  col2  col3  col4  col5
+2     3    23    43    63    83
+3     4    24    44    64    84
+4     5    25    45    65    85
+5     6    26    46    66    86
+6     7    27    47    67    87
+7     8    28    48    68    88
+8     9    29    49    69    89
+9    10    30    50    70    90
+=========================================================
+TC#23: Test selection with one column, returning a Series
+=========================================================
+Plan:
+=====
++- [20] Project(project-1) args={'column': 'col2'}
+|  *- [12] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
+== End ==
+
+0    21
+1    22
+2    23
+3    24
+4    25
+5    26
+6    27
+7    28
+8    29
+9    30
+Name: col2, dtype: int64
+===================================================================
+TC#24: Test selection with a list of columns, returning a DataFrame
+===================================================================
+Plan:
+=====
++- [22] Project(project-n) args={'columns': ['col3', 'col2']}
+|  +- [21] Select(select) args={'predicates': 'node[13]'}
+|  |  *- [12] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
+|  |  *- [13] Read(Series) args={'index': RangeIndex(start=0, stop=10, step=1)}
+== End ==
+
+   col2  col3
+0    21    41
+1    22    42
+2    23    43
+3    24    44
+4    25    45
+5    26    46
+================================================
+TC#25: Test a projection followed by a selection
+================================================
+Plan:
+=====
++- [26] Project(project-n) args={'columns': ['col1', 'col5']}
+|  +- [25] Select(select) args={'predicates': 'node[24]'}
+|  |  *- [12] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
+|  |  +- [24] ScalarFn(compop) args={'op': 'gt', 'other': 22, 'axis': 0, 'level': None, 'fill_value': None}
+|  |  |  +- [23] Project(project-1) args={'column': 'col2'}
+|  |  |  |  *- [12] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
+== End ==
+
+   col1  col5
+2     3    83
+3     4    84
+4     5    85
+5     6    86
+6     7    87
+7     8    88
+8     9    89
+9    10    90
+================================================
+TC#26: Test a selection followed by a projection
+================================================
+Plan:
+=====
++- [30] Select(select) args={'predicates': 'node[29]'}
+|  +- [27] Project(project-n) args={'columns': ['col4', 'col2']}
+|  |  *- [12] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
+|  +- [29] ScalarFn(compop) args={'op': 'ne', 'other': 22, 'axis': 0, 'level': None, 'fill_value': None}
+|  |  +- [28] Project(project-1) args={'column': 'col2'}
+|  |  |  *- [12] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
+== End ==
+
+   col2  col4
+0    21    61
+2    23    63
+3    24    64
+4    25    65
+5    26    66
+6    27    67
+7    28    68
+8    29    69
+9    30    70
+==============================================================
+TC#27: Test a selection of one column followed by a projection
+==============================================================
+Plan:
+=====
++- [34] Select(select) args={'predicates': 'node[33]'}
+|  +- [31] Project(project-1) args={'column': 'col4'}
+|  |  *- [12] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
+|  +- [33] ScalarFn(compop) args={'op': 'eq', 'other': 90, 'axis': 0, 'level': None, 'fill_value': None}
+|  |  +- [32] Project(project-1) args={'column': 'col5'}
+|  |  |  *- [12] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
+== End ==
+
+9    70
+Name: col4, dtype: int64
+=======================================================================
+TC#28: Test a projection followed by a selection and another projection
+=======================================================================
+Plan:
+=====
++- [41] Select(select) args={'predicates': 'node[40]'}
+|  +- [38] Project(project-n) args={'columns': ['col1']}
+|  |  *- [37] Select(select) args={'predicates': 'node[36]'}
+|  |  |  *- [12] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
+|  |  |  +- [36] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'level': None, 'fill_value': None}
+|  |  |  |  +- [35] Project(project-1) args={'column': 'col5'}
+|  |  |  |  |  *- [12] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
+|  +- [40] ScalarFn(compop) args={'op': 'le', 'other': 4, 'axis': 0, 'level': None, 'fill_value': None}
+|  |  +- [39] Project(project-1) args={'column': 'col1'}
+|  |  |  *- [37] Select(select) args={'predicates': 'node[36]'}
+|  |  |  |  *- [12] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
+|  |  |  |  +- [36] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'level': None, 'fill_value': None}
+|  |  |  |  |  +- [35] Project(project-1) args={'column': 'col5'}
+|  |  |  |  |  |  *- [12] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
+== End ==
+
+   col1
+0     1
+1     2
+2     3
+3     4

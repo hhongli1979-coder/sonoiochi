@@ -16,7 +16,7 @@ import copy
 import numpy as np
 import operator
 import pandas
-from pandas._libs.lib import no_default
+from pandas._libs.lib import no_default, is_scalar
 
 import mindspore.pandas as mpd
 from mindspore.pandas.backend.base_frame import BaseFrame
@@ -190,23 +190,64 @@ class Series(PlanOpMixin):
         result = self._qc.apply(self, **outer_kwargs)
         return result
 
+    def _comp_op(self, func, other, level=None, fill_value=None, axis=0):
+        """
+        Comparison operators, i.e., ==, <, <=, >, >=, and !=
+        :param input: Series
+        :param func: the input comparison operator
+        :param other: Series or DataFrame or scalar value (currently only value is supported.)
+        :param level: only None is supported
+        :param fill_value: only None is supported
+        :param axis: 0 or index (only index axis is supported)
+        :return: Series of Boolean type of the same shape as the input
+        """
+        if level is not None:
+            raise NotImplementedError(f"argument level {level} is not supported yet.")
+        if fill_value is not None:
+            raise NotImplementedError(f"argument file_value {fill_value} is not supported yet.")
+        if axis != 0 and axis != 'index':
+            raise NotImplementedError(f"argument axis {axis} is not supported yet.")
+        if not is_scalar(other):
+            raise NotImplementedError(f"argument other {other} is not supported yet.")
+
+        return self._qc.series_comp_op(self, func, other, level, fill_value, axis)
+
+    def eq(self, other, level=None, fill_value=None, axis=0):
+        return self._comp_op('eq', other, level, fill_value, axis)
+
     def __eq__(self, other):
-        return self.apply(operator.eq, (other,))
+        return self._comp_op('eq', other, None, None, 0)
+        # return self.apply(operator.eq, (other,))
+
+    def le(self, other, level=None, fill_value=None, axis=0):
+        return self._comp_op('le', other, level, fill_value, axis)
 
     def __le__(self, other):
-        return self.apply(operator.le, (other,))
+        return self._comp_op('le', other, None, None, 0)
+
+    def lt(self, other, level=None, fill_value=None, axis=0):
+        return self._comp_op('lt', other, level, fill_value, axis)
 
     def __lt__(self, other):
-        return self.apply(operator.lt, (other,))
+        return self._comp_op('lt', other, None, None, 0)
+
+    def ge(self, other, level=None, fill_value=None, axis=0):
+        return self._comp_op('ge', other, level, fill_value, axis)
 
     def __ge__(self, other):
-        return self.apply(operator.ge, (other,))
+        return self._comp_op('ge', other, None, None, 0)
+
+    def gt(self, other, level=None, fill_value=None, axis=0):
+        return self._comp_op('gt', other, level, fill_value, axis)
 
     def __gt__(self, other):
-        return self.apply(operator.gt, (other,))
+        return self._comp_op('gt', other, None, None, 0)
+
+    def ne(self, other, level=None, fill_value=None, axis=0):
+        return self._comp_op('ne', other, level, fill_value, axis)
 
     def __ne__(self, other):
-        return self.apply(operator.ne, (other,))
+        return self._comp_op('ne', other, None, None, 0)
 
     def resample(
         self,

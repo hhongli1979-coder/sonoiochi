@@ -14,7 +14,7 @@
 # ============================================================================
 import numpy as np
 import pandas
-from pandas.core.common import is_bool_indexer
+from pandas.core.common import is_bool_indexer, apply_if_callable
 from pandas.core.indexing import check_bool_indexer
 from pandas._libs.lib import no_default, is_list_like, is_scalar
 
@@ -321,6 +321,7 @@ class QueryCompiler:
             if len(key):
                 return cls.getitem_row_array(input_dataframe, key)
             else:
+                # Return an empty DataFrame of all the input columns
                 return cls.from_pandas(pandas.DataFrame(columns=columns))
         else:
             if any(k not in columns for k in key):
@@ -329,14 +330,46 @@ class QueryCompiler:
             return cls.getitem_column_array(input_dataframe, key)
 
     @classmethod
+    def getitem_column(cls, input_dataframe, key):
+        key = apply_if_callable(key, input_dataframe)
+        if key not in input_dataframe.columns or cls.has_multiindex(input_dataframe, axis=1):
+            raise AttributeError(f"{type(input_dataframe).__name__} object has no attribute '{key}'")
+        ser = cls.getitem_column_array(input_dataframe, key).squeeze(axis=1)
+        # Does the squeeze on the column axis always results in a Series?
+        if isinstance(ser, mpd.Series):
+            ser._parent = input_dataframe
+            ser._parent_axis = 1
+            ser._parent_key = key
+        return ser
+
+    @classmethod
     def getitem_column_array(cls, input_dataframe, columns=None):
+        """
+        This function is not called from any external pandas API.
+        """
         frame = input_dataframe.backend_frame.get_columns(columns)
         return mpd.DataFrame(frame)
 
     @classmethod
     def getitem_row_array(cls, input_dataframe, indexes=None):
+        """
+        This function is not called from any external pandas API.
+        """
         frame = input_dataframe.backend_frame.get_rows(indexes)
         return mpd.DataFrame(frame)
+
+    @classmethod
+    def getitem_row_array_with_pred(cls, input_dataframe, columns, lhs: str, op: str, rhs: int):
+        if isinstance(columns, list):
+            output_series = False
+        else:
+            output_series = True
+            columns = [columns]
+        frame = input_dataframe.backend_frame.get_rows_with_pred(columns, lhs, op, rhs)
+        if output_series:
+            return mpd.Series(frame)
+        else:
+            return mpd.DataFrame(frame)
 
     @classmethod
     def merge(cls, **kwargs):
@@ -768,6 +801,12 @@ class QueryCompiler:
     def copy(cls, input_dataframe, deep):
         frame = input_dataframe.backend_frame.copy(deep)
         return type(input_dataframe)(frame)
+
+    @classmethod
+    def series_comp_op(cls, input, func, other, level=None, fill_value=None, axis=0):
+        # Using numpy's comparison operator
+        res = eval('input.values.__' + func + '__(other)')
+        return mpd.Series(res)
 
 
 def get_groupby_reduce_functions(groupby_method_name, by_names):

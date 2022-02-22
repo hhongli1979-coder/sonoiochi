@@ -829,29 +829,12 @@ class DataFrame(PlanOpMixin):
             raise TypeError(f"the first argument must be callable")
         return self._qc.applymap(self, func, na_action, **kwargs)
 
-    def _getitem_column(self, key):
-        if key not in self.columns:
-            raise KeyError(f"{key}")
-        ser = self._qc.getitem_column_array(self, key).squeeze(axis=1)
-        if isinstance(ser, mpd.Series):
-            ser._parent = self
-            ser._parent_axis = 1
-            ser._parent_key = key
-        return ser
-
     def __getattr__(self, item: str):
-        is_multiindex_key = self._qc.has_multiindex(self, axis=1)
-        if item in self.columns and not is_multiindex_key:
-            return self._getitem_column(item)
-        else:
-            raise AttributeError(f"{type(self).__name__} object has no attribute '{item}'")
+        return self._qc.getitem_column(self, item)
 
     def __getitem__(self, key):
-        key = apply_if_callable(key, self)
-        is_multiindex_key = self._qc.has_multiindex(self, axis=1)
         try:
-            if key in self.columns and not is_multiindex_key:
-                return self._getitem_column(key)
+            return self._qc.getitem_column(self, key)
         except (KeyError, ValueError, TypeError):
             pass
         if isinstance(key, (list, np.ndarray, pandas.Index, pandas.Series, mpd.Series)):
