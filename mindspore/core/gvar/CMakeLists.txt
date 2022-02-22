@@ -21,3 +21,5 @@ endif()
 if(APPLE)
     set_target_properties(mindspore_gvar PROPERTIES MACOSX_RPATH ON)
 endif()
+
+target_link_libraries(mindspore_gvar PRIVATE securec)
