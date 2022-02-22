@@ -38,6 +38,16 @@ py::function GetComputeFunctionWithoutPyObj(const std::string &name);
 BaseRef RunComputeFunctionWithoutPyObj(const PrimitivePtr &prim, const VectorRef &args);
 
 py::tuple ConvertDatatoPyTuple(const VectorRef &args);
+
+py::function GetVmapRuleFunctionByObj(const py::object &obj, const int &axis_size);
+
+py::function GetVmapRuleFunction(const std::string &name, const int &axis_size);
+
+py::function GetVmapGeneralRuleFunction(const std::string &name, const bool is_side_effect = false,
+                                        const int &axis_size = 0);
+
+py::function GetVmapGeneralRuleByObj(const py::object &obj, const bool is_side_effect = false,
+                                     const int &axis_size = 0);
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CCSRC_UTILS_PRIMITIVE_UTILS_H_

@@ -50,6 +50,8 @@ class PrimitivePy : public Primitive {
   MS_DECLARE_PARENT(PrimitivePy, Primitive);
   py::function GetBpropFunction();
 
+  py::function GetVmapRuleFunction(const bool is_side_effect = false, const int &axis_size = 0);
+
   void set_signatures(const std::vector<Signature> &signatures);
 
   const std::vector<Signature> &signatures() const { return signatures_; }
