@@ -701,6 +701,7 @@ py::tuple ConvertArgs(const py::tuple &args) {
 void ResetTopCellInfo(const TopCellInfoPtr &top_cell, const py::args &args) {
   MS_EXCEPTION_IF_NULL(top_cell);
   top_cell->set_op_num(0);
+  top_cell->set_ms_backend_op_index(0);
   top_cell->all_op_info().clear();
   top_cell->set_forward_already_run(true);
   std::string input_args_id;
@@ -986,18 +987,21 @@ void TopCellInfo::ClearDeviceMemory() {
 void TopCellInfo::Clear() {
   MS_LOG(DEBUG) << "Clear top cell info. Cell id " << cell_id_;
   op_num_ = 0;
+  ms_backend_op_index_ = 0;
   is_dynamic_ = false;
   vm_compiled_ = false;
   ms_function_flag_ = false;
   is_init_kpynative_ = false;
   need_compile_graph_ = false;
   forward_already_run_ = false;
+  top_cell_cache_hit_ = false;
   input_args_id_.clear();
   all_op_info_.clear();
   resource_ = nullptr;
   df_builder_ = nullptr;
   fg_ = nullptr;
   k_pynative_cell_ptr_ = nullptr;
+  op_graph_info_cache_.clear();
   graph_info_map_.clear();
   sub_cell_list_.clear();
   forward_op_output_id_.clear();
@@ -1745,7 +1749,7 @@ void GradExecutor::RecordGradOpInfo(const OpExecInfoPtr &op_exec_info) {
   }
   // Record op name and index
   op_exec_info->op_info.clear();
-  const auto &curr_op_num = top_cell()->op_num();
+  size_t curr_op_num = top_cell()->op_num();
   op_exec_info->op_info += op_exec_info->op_name + "-" + std::to_string(curr_op_num) + "-" + input_args_info;
   // The out shape is added to determine those ops that change the shape
   const auto &out_abs = op_exec_info->abstract;
@@ -1756,8 +1760,8 @@ void GradExecutor::RecordGradOpInfo(const OpExecInfoPtr &op_exec_info) {
       op_exec_info->op_info += "-" + shape->ToString();
     }
   }
+  top_cell()->IncreaseOpNum();
   top_cell()->all_op_info() += "-" + op_exec_info->op_info;
-  top_cell()->set_op_num(curr_op_num + 1);
 }
 
 void GradExecutor::SaveOutputNodeMap(const std::string &obj_id, const py::object &out_real, const CNodePtr &cnode) {
@@ -2116,7 +2120,18 @@ py::object ForwardExecutor::RunOpInMs(const OpExecInfoPtr &op_exec_info) {
   ConstructInputTensor(op_exec_info, &tensors_mask, &input_tensors);
   ConvertAttrToUnifyMindIR(op_exec_info);
   // get graph info for checking it whether existing in the cache
-  GetSingleOpGraphInfo(op_exec_info, input_tensors, tensors_mask, &graph_info);
+  if (grad()->grad_flag()) {
+    if (grad()->top_cell()->top_cell_cache_hit()) {
+      graph_info = grad()->top_cell()->op_graph_info_cache().at(grad()->top_cell()->ms_backend_op_index());
+      grad()->top_cell()->IncreaseMsBackendOpIndex();
+    } else {
+      GetSingleOpGraphInfo(op_exec_info, input_tensors, tensors_mask, &graph_info);
+      grad()->top_cell()->op_graph_info_cache().emplace_back(graph_info);
+    }
+  } else {
+    GetSingleOpGraphInfo(op_exec_info, input_tensors, tensors_mask, &graph_info);
+  }
+
 #if defined(__APPLE__)
   session::OpRunInfo op_run_info = {false,
                                     op_exec_info->op_name,
@@ -2278,10 +2293,12 @@ bool GradExecutor::IsBpropGraph(const std::string &cell_id) {
                      [&cell_id](const std::string &value) { return cell_id.find(value) != std::string::npos; });
 }
 
-void GradExecutor::UpdateTopCellInfo(bool forward_already_run, bool need_compile_graph, bool vm_compiled) {
-  top_cell()->set_vm_compiled(vm_compiled);
-  top_cell()->set_need_compile_graph(need_compile_graph);
+void GradExecutor::UpdateTopCellInfo(bool forward_already_run, bool need_compile_graph, bool vm_compiled,
+                                     bool top_cell_cache_hit) {
   top_cell()->set_forward_already_run(forward_already_run);
+  top_cell()->set_need_compile_graph(need_compile_graph);
+  top_cell()->set_vm_compiled(vm_compiled);
+  top_cell()->set_top_cell_cache_hit(top_cell_cache_hit);
 }
 
 void GradExecutor::ClearCellRes(const std::string &cell_id) {
@@ -2411,6 +2428,7 @@ void GradExecutor::NewGraphInner(py::object *ret, const py::object &cell, const 
         PushHighOrderGraphStack(pre_top_cell);
         set_top_cell(pre_top_cell);
         grad_order_ = pre_top_cell->grad_order();
+        pre_top_cell->set_top_cell_cache_hit(true);
         return;
       }
     } else if ((top_cell()->IsSubCell(cell_id) || GetHighOrderStackSize() >= 1) &&
@@ -2659,9 +2677,9 @@ void GradExecutor::GradNetInner(py::object *ret, const prim::GradOperationPtr &g
   if (!top_cell()->need_compile_graph()) {
     MS_LOG(DEBUG) << "No need compile graph";
     if (!cell_stack_.empty()) {
-      UpdateTopCellInfo(false, false, true);
+      UpdateTopCellInfo(false, false, true, false);
     } else {
-      UpdateTopCellInfo(false, false, false);
+      UpdateTopCellInfo(false, false, false, false);
     }
     return;
   }
@@ -2697,7 +2715,7 @@ void GradExecutor::GradNetInner(py::object *ret, const prim::GradOperationPtr &g
   MS_LOG(DEBUG) << "Start execute action";
   ExecuteAction(resource);
   MS_LOG(DEBUG) << "Start update top cell info when run finish";
-  UpdateTopCellInfo(false, false, true);
+  UpdateTopCellInfo(false, false, true, false);
   resource->Clean();
   abstract::AnalysisContext::ClearContext();
   // Clean cache used for parse. As static variable is released after
