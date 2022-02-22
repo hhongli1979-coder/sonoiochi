@@ -167,3 +167,37 @@ def get_bprop_extract_volume_patches(self):
         return (dx,)
 
     return bprop
+
+from mindspore.common.tensor import Tensor
+import numpy as np
+from mindspore.ops import constexpr
+@bprop_getters.register(P.Expand)
+def get_bprop_expand(self):
+    """Generate bprop for Expand"""
+
+    reducesum = P.ReduceSum(keep_dims=True)
+
+    @constexpr
+    def _create_tensor(x):
+        return Tensor(x, mstype.int64)
+
+    def bprop(x, shape, out, dout):
+        reduce_dims = []
+        dx_shape = dout.shape
+        if len(dx_shape) == 0:
+            return (dout.sum(),)
+        x_shape = x.shape
+        leading_dims = len(dx_shape) - len(x_shape)
+        for i in range(leading_dims):
+            reduce_dims.append(i)
+        for j in range(leading_dims, len(dx_shape)):
+            if x_shape[j-leading_dims] == 1 and dx_shape[j] != 1:
+                reduce_dims.append(j)
+        if reduce_dims:
+            # reducesum(dout, _create_tensor(reduce_dims))
+            dout = reducesum(dout, reduce_dims)
+        dx = dout.reshape(x_shape) if leading_dims > 0 else dout
+        return dx
+        # return dout.reshape(x_shape) if leading_dims > 0 else dout
+
+    return bprop

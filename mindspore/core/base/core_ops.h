@@ -690,6 +690,7 @@ MS_CORE_API inline const PrimitivePtr kPrimTruncateMod = std::make_shared<Primit
 MS_CORE_API inline const PrimitivePtr kPrimSqrtGrad = std::make_shared<Primitive>("SqrtGrad");
 MS_CORE_API inline const PrimitivePtr kPrimReciprocal = std::make_shared<Primitive>(kReciprocal);
 MS_CORE_API inline const PrimitivePtr kPrimReciprocalGrad = std::make_shared<Primitive>("ReciprocalGrad");
+MS_CORE_API inline const PrimitivePtr kPrimExpand = std::make_shared<Primitive>("Expand");
 MS_CORE_API inline const PrimitivePtr kPrimExpandDims = std::make_shared<Primitive>("ExpandDims");
 MS_CORE_API inline const PrimitivePtr kPrimAbs = std::make_shared<Primitive>(kAbs);
 MS_CORE_API inline const PrimitivePtr kPrimAbsGrad = std::make_shared<Primitive>("AbsGrad");

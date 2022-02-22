@@ -136,6 +136,48 @@ def _check_infer_attr_reduce(axis, keep_dims, prim_name):
             validator.check_value_type('axis[%d]' % index, value, [int], prim_name)
 
 
+class Expand(Primitive):
+    """
+    Returns a new view of the self tensor with singleton dimensions expanded to a larger size.
+
+    Note:
+        Passing -1 as the size for a dimension means not changing the size of that dimension.
+        Tensor can be also expanded to a larger number of dimensions, and the new ones will be appended at the front.
+        For the new dimensions, the size cannot be set to -1.
+
+    Inputs:
+         - **x** (Tensor) - The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
+         - **shape** (Tensor) - The new shape of x.
+
+    Outputs:
+         - **y** (Tensor) Tensor after expansion
+
+    Raises:
+        ValueError: If a dimension in 'x' that needs to be expanded is not 1
+        ValueError: If the original dimension of x is expanded at the end
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> x = Tensor(np.array([[1], [2], [3]]), mindspore.float32)
+        >>> shape = Tensor(np.array([3,4]), mindspore.int32)
+        >>> expand = ops.Expand()
+        >>> y = expand(x, shape)
+        >>> print(y)
+        [[ 1, 1, 1, 1],
+         [ 2, 2, 2, 2],
+         [ 3, 3, 3, 3]]
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize Expand."""
+        self.add_prim_attr("cust_aicpu", self.name)
+        self.add_prim_attr("max_length", 1000000)
+        self.init_prim_io_names(inputs=['x', 'shape'], outputs=['y'])
+
+
 class ExpandDims(PrimitiveWithInfer):
     """
     Adds an additional dimension to `input_x` at the given axis.
