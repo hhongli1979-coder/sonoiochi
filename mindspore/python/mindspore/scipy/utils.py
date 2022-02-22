@@ -17,7 +17,7 @@ from .. import ops
 from .. import numpy as mnp
 from ..numpy import where, zeros_like, dot, greater
 from ..ops import functional as F
-from ..common import Tensor
+from ..common import Tensor, CSRTensor
 from ..common import dtype as mstype
 from .utils_const import _type_convert, _raise_value_error, _callable_const, _super_check
 from ..ops.composite import GradOperation
@@ -85,6 +85,27 @@ def _safe_normalize(x, threshold=None):
     return normalized_x, norm
 
 
+def sparse_dot(a, b):
+    """Returns the dot product of csr tensor and generic tensor."""
+    dim_b = len(b.shape)
+    if dim_b == 0:
+        _raise_value_error('Currently, sparse_dot not support b is a scalar')
+
+    if dim_b >= 2:
+        perm = F.make_range(dim_b)
+        perm = (perm[-1],) + perm[:-2] + (perm[-2],)
+        b = F.transpose(b, perm)
+
+    if a.shape[-1] != b.shape[0]:
+        _raise_value_error('shapes are not aligned')
+
+    b_aligned = F.reshape(b, (b.shape[0], -1))
+
+    res = F.csr_mv(a, b_aligned)
+    res = F.reshape(res, a.shape[:-1] + b.shape[1:])
+    return res
+
+
 def _normalize_matvec(f):
     """Normalize an argument for computing matrix-vector products."""
     if _callable_const(F.typeof(f)):
@@ -95,6 +116,12 @@ def _normalize_matvec(f):
             _raise_value_error(
                 'linear operator must be a square matrix, but has shape: ', f.shape, ".")
         return F.partial(dot, f)
+
+    if isinstance(f, CSRTensor):
+        if len(f.shape) != 2 or f.shape[0] != f.shape[1]:
+            _raise_value_error(
+                'linear operator must be a square sparse matrix, but has shape: ', f.shape)
+        return F.partial(sparse_dot, f)
 
     _raise_value_error(
         'linear operator must be either a function or Tensor: but got ', F.typeof(f), ".")

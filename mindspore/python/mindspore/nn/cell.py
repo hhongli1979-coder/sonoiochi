@@ -31,7 +31,7 @@ from .._checkparam import Validator
 from ..common import dtype as mstype
 from ..common.api import _cell_graph_executor, _pynative_executor, _check_all_tensor, cells_compile_cache
 from ..common.parameter import Parameter, ParameterTuple
-from ..common.tensor import Tensor, CSRTensor
+from ..common.tensor import Tensor, CSRTensor, COOTensor
 from ..ops.operations import HookBackward, Cast
 from ..ops.primitive import Primitive
 from ..parallel._tensor import _load_tensor_by_layout
@@ -806,6 +806,8 @@ class Cell(Cell_):
                     i.init_data()
                 new_inputs.append(i)
             elif isinstance(i, CSRTensor):
+                new_inputs.append(i)
+            elif isinstance(i, COOTensor):
                 new_inputs.append(i)
             elif context.get_context("grad_for_scalar") and isinstance(i, (int, float)):
                 new_inputs.append(i)

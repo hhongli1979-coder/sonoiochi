@@ -107,6 +107,18 @@ void ValueTupleToValue(const ValuePtr &value, std::vector<ValuePtr> *const value
         (void)values->emplace_back(element);
       }
     }
+  } else if (value->isa<tensor::CSRTensor>()){
+    auto csr_tensor = value->cast<tensor::CSRTensorPtr>();
+    MS_EXCEPTION_IF_NULL(csr_tensor);
+    MS_EXCEPTION_IF_NULL(csr_tensor->GetIndptr());
+    MS_EXCEPTION_IF_NULL(csr_tensor->GetIndices());
+    MS_EXCEPTION_IF_NULL(csr_tensor->GetValues());
+    values->emplace_back(csr_tensor->GetIndptr());
+    values->emplace_back(csr_tensor->GetIndices());
+    values->emplace_back(csr_tensor->GetValues());
+    for (const auto& n: csr_tensor->shape()) {
+      values->emplace_back(std::make_shared<Int32Imm>(n));
+    }
   } else {
     (void)values->emplace_back(value);
   }
