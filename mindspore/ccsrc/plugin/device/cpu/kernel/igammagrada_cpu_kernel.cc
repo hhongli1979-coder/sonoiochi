@@ -322,7 +322,7 @@ void IgammaGradA(T *a, T *x, T *output, int size) {
 }
 
 template <typename T>
-void IgammaGradACPUKernel<T>::InitKernel(const CNodePtr &kernel_node) {
+void IgammaGradACpuKernelMod<T>::InitKernel(const CNodePtr &kernel_node) {
   size_t input_num = AnfAlgo::GetInputTensorNum(kernel_node);
   size_t output_num = AnfAlgo::GetOutputTensorNum(kernel_node);
   a_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
@@ -334,7 +334,7 @@ void IgammaGradACPUKernel<T>::InitKernel(const CNodePtr &kernel_node) {
 }
 
 template <typename T>
-bool IgammaGradACPUKernel<T>::Launch(const std::vector<kernel::AddressPtr> &inputs,
+bool IgammaGradACpuKernelMod<T>::Launch(const std::vector<kernel::AddressPtr> &inputs,
                                      const std::vector<kernel::AddressPtr> &,
                                      const std::vector<kernel::AddressPtr> &outputs) {
   auto a_data_addr = reinterpret_cast<T *>(inputs[0]->addr);

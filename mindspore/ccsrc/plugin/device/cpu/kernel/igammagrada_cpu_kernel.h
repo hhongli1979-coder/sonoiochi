@@ -33,10 +33,10 @@ constexpr size_t kInputNum = 2;
 constexpr size_t kOutputNum = 1;
 namespace kernel {
 template <typename T>
-class IgammaGradACPUKernel : public CPUKernel {
+class IgammaGradACpuKernelMod : public NativeCpuKernelMod {
  public:
-  IgammaGradACPUKernel() = default;
-  ~IgammaGradACPUKernel() override = default;
+  IgammaGradACpuKernelMod() = default;
+  ~IgammaGradACpuKernelMod() override = default;
 
   void InitKernel(const CNodePtr &kernel_node) override;
 
@@ -52,12 +52,12 @@ class IgammaGradACPUKernel : public CPUKernel {
 MS_REG_CPU_KERNEL_T(
   IgammaGradA,
   KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
-  IgammaGradACPUKernel, float);
+  IgammaGradACpuKernelMod, float);
 
 MS_REG_CPU_KERNEL_T(
   IgammaGradA,
   KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64),
-  IgammaGradACPUKernel, double);
+  IgammaGradACpuKernelMod, double);
 }  // namespace kernel
 }  // namespace mindspore
 

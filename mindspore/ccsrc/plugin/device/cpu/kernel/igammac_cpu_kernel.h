@@ -33,10 +33,10 @@ constexpr size_t kInputNum = 2;
 constexpr size_t kOutputNum = 1;
 namespace kernel {
 template <typename T>
-class IgammacCPUKernel : public CPUKernel {
+class IgammacCpuKernelMod : public NativeCpuKernelMod {
  public:
-  IgammacCPUKernel() = default;
-  ~IgammacCPUKernel() override = default;
+  IgammacCpuKernelMod() = default;
+  ~IgammacCpuKernelMod() override = default;
 
   void InitKernel(const CNodePtr &kernel_node) override;
 
@@ -52,12 +52,12 @@ class IgammacCPUKernel : public CPUKernel {
 MS_REG_CPU_KERNEL_T(
   Igammac,
   KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
-  IgammacCPUKernel, float);
+  IgammacCpuKernelMod, float);
 
 MS_REG_CPU_KERNEL_T(
   Igammac,
   KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64),
-  IgammacCPUKernel, double);
+  IgammacCpuKernelMod, double);
 }  // namespace kernel
 }  // namespace mindspore
 

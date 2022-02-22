@@ -325,7 +325,7 @@ void Igammac(T *a, T *x, T *output, int size) {
 }
 
 template <typename T>
-void IgammacCPUKernel<T>::InitKernel(const CNodePtr &kernel_node) {
+void IgammacCpuKernelMod<T>::InitKernel(const CNodePtr &kernel_node) {
   size_t input_num = AnfAlgo::GetInputTensorNum(kernel_node);
   size_t output_num = AnfAlgo::GetOutputTensorNum(kernel_node);
   a_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
@@ -337,7 +337,7 @@ void IgammacCPUKernel<T>::InitKernel(const CNodePtr &kernel_node) {
 }
 
 template <typename T>
-bool IgammacCPUKernel<T>::Launch(const std::vector<kernel::AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &,
+bool IgammacCpuKernelMod<T>::Launch(const std::vector<kernel::AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &,
                                  const std::vector<kernel::AddressPtr> &outputs) {
   auto a_data_addr = reinterpret_cast<T *>(inputs[0]->addr);
   auto x_data_addr = reinterpret_cast<T *>(inputs[1]->addr);

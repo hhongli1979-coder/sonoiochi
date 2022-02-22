@@ -332,7 +332,7 @@ void Igamma(T *a, T *x, T *output, int size) {
 }
 
 template <typename T>
-void IgammaCPUKernel<T>::InitKernel(const CNodePtr &kernel_node) {
+void IgammaCpuKernelMod<T>::InitKernel(const CNodePtr &kernel_node) {
   size_t input_num = AnfAlgo::GetInputTensorNum(kernel_node);
   size_t output_num = AnfAlgo::GetOutputTensorNum(kernel_node);
   a_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
@@ -344,7 +344,7 @@ void IgammaCPUKernel<T>::InitKernel(const CNodePtr &kernel_node) {
 }
 
 template <typename T>
-bool IgammaCPUKernel<T>::BcastCompute(const std::vector<kernel::AddressPtr> &inputs,
+bool IgammaCpuKernelMod<T>::BcastCompute(const std::vector<kernel::AddressPtr> &inputs,
                                       const std::vector<kernel::AddressPtr> &outputs) {
   auto a_data_addr = reinterpret_cast<T *>(inputs[0]->addr);
   auto x_data_addr = reinterpret_cast<T *>(inputs[1]->addr);
@@ -386,7 +386,7 @@ bool IgammaCPUKernel<T>::BcastCompute(const std::vector<kernel::AddressPtr> &inp
  * 4. the shapes of input1 and input2 are different
  **/
 template <typename T>
-void IgammaCPUKernel<T>::SpecialCompute(int64_t type, int64_t start, int64_t end, const T *input1, const T *input2,
+void IgammaCpuKernelMod<T>::SpecialCompute(int64_t type, int64_t start, int64_t end, const T *input1, const T *input2,
                                         T *output) {
   switch (type) {
     case kSameShape: {
@@ -424,7 +424,7 @@ void IgammaCPUKernel<T>::SpecialCompute(int64_t type, int64_t start, int64_t end
 }
 
 template <typename T>
-bool IgammaCPUKernel<T>::NoBcastCompute(const std::vector<kernel::AddressPtr> &inputs,
+bool IgammaCpuKernelMod<T>::NoBcastCompute(const std::vector<kernel::AddressPtr> &inputs,
                                         const std::vector<kernel::AddressPtr> &outputs) {
   auto in0 = reinterpret_cast<T *>(inputs[0]->addr);
   auto in1 = reinterpret_cast<T *>(inputs[1]->addr);
@@ -446,7 +446,7 @@ bool IgammaCPUKernel<T>::NoBcastCompute(const std::vector<kernel::AddressPtr> &i
 }
 
 template <typename T>
-bool IgammaCPUKernel<T>::Launch(const std::vector<kernel::AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &,
+bool IgammaCpuKernelMod<T>::Launch(const std::vector<kernel::AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &,
                                 const std::vector<kernel::AddressPtr> &outputs) {
   int64_t in0_elements_nums = get_element_num(a_shape);
   int64_t in1_elements_nums = get_element_num(x_shape);

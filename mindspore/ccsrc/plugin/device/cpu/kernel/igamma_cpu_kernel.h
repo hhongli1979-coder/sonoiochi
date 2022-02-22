@@ -35,10 +35,10 @@ constexpr size_t kInputNum = 2;
 constexpr size_t kOutputNum = 1;
 namespace kernel {
 template <typename T>
-class IgammaCPUKernel : public CPUKernel {
+class IgammaCpuKernelMod : public NativeCpuKernelMod {
  public:
-  IgammaCPUKernel() = default;
-  ~IgammaCPUKernel() override = default;
+  IgammaCpuKernelMod() = default;
+  ~IgammaCpuKernelMod() override = default;
   void InitKernel(const CNodePtr &kernel_node) override;
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
@@ -56,12 +56,12 @@ class IgammaCPUKernel : public CPUKernel {
 MS_REG_CPU_KERNEL_T(
   Igamma,
   KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
-  IgammaCPUKernel, float);
+  IgammaCpuKernelMod, float);
 
 MS_REG_CPU_KERNEL_T(
   Igamma,
   KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64),
-  IgammaCPUKernel, double);
+  IgammaCpuKernelMod, double);
 }  // namespace kernel
 }  // namespace mindspore
 
