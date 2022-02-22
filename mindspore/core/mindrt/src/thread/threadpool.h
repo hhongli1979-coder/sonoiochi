@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -139,6 +139,7 @@ class ThreadPool {
   void SetMaxSpinCount(int spin_count);
   void SetMinSpinCount(int spin_count);
   void ActiveWorkers() const;
+  float GetServerCpuFrequence() const { return server_cpu_frequence; }
 
  protected:
   ThreadPool() = default;
@@ -163,6 +164,7 @@ class ThreadPool {
   bool occupied_actor_thread_{true};
   int max_spin_count_{kDefaultSpinCount};
   int min_spin_count_{kMinSpinCount};
+  float server_cpu_frequence = -1.0f;  // Unit : GHz
 };
 }  // namespace mindspore
 #endif  // MINDSPORE_CORE_MINDRT_RUNTIME_THREADPOOL_H_
