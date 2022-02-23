@@ -1858,6 +1858,12 @@ test_case_math_ops = [
         'block': P.Real(),
         'desc_inputs': [[2, 2]],
         'skip': ['backward']}),
+    ('NextAfter', {
+        'block': P.NextAfter(),
+        'desc_inputs': [Tensor(np.array([[2, 3, 4]], np.float32)),
+                        Tensor(np.array([[2, 3, 4]], np.float32))],
+        'desc_bprop': [Tensor(np.array([[2, 3, 4]], np.float32))],
+        'skip': ['backward']}),
 ]
 
 test_case_nn_ops = [
