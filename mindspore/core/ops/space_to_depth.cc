@@ -24,6 +24,7 @@
 #include "utils/check_convert_utils.h"
 #include "abstract/primitive_infer_map.h"
 
+
 namespace mindspore {
 namespace ops {
 namespace {
@@ -36,12 +37,15 @@ abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<A
   auto max_shape = shapeMap[kMaxShape];
   const int64_t x_rank = 4;
   (void)CheckAndConvertUtils::CheckInteger("x rank", SizeToLong(x_shape.size()), kEqual, x_rank, prim_name);
-  int64_t block_size = CheckAndConvertUtils::GetAndCheckFormat(primitive->GetAttr("block_size"));
+  auto block_size = GetValue<int64_t>(primitive->GetAttr("block_size"));
   int64_t format = CheckAndConvertUtils::GetAndCheckFormat(primitive->GetAttr("format"));
 
+  // int64_t n_of_nhwc=0;
   int64_t h_of_nhwc=1;
   int64_t w_of_nhwc=2;
   int64_t c_of_nhwc=3;
+
+  // int64_t n_of_nchw=0;
   int64_t h_of_nchw=2;
   int64_t w_of_nchw=3;
   int64_t c_of_nchw=1;
@@ -54,6 +58,16 @@ abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<A
   auto out_shape = x_shape;
 
   if (min_shape.empty() || max_shape.empty()) {
+  if(format == Format::NHWC){
+  out_shape[c_of_nhwc] *= block_size * block_size;
+  out_shape[h_of_nhwc] /= block_size;
+  out_shape[w_of_nhwc] /= block_size;
+  }
+  else{
+  out_shape[c_of_nchw] *= block_size * block_size;
+  out_shape[h_of_nchw] /= block_size;
+  out_shape[w_of_nchw] /= block_size;
+  }
     return std::make_shared<abstract::Shape>(out_shape);
   }
 auto out_min_shape = min_shape;
@@ -68,9 +82,10 @@ out_min_shape[c_of_nhwc] *= block_size * block_size;
   out_max_shape[h_of_nhwc] /= block_size;
   out_max_shape[w_of_nhwc] /= block_size;
 
-   out_shape[c_of_nhwc] *= block_size * block_size;
+       out_shape[c_of_nhwc] *= block_size * block_size;
   out_shape[h_of_nhwc] /= block_size;
   out_shape[w_of_nhwc] /= block_size;
+
   }else{
 out_min_shape[c_of_nchw] *= block_size * block_size;
   out_min_shape[h_of_nchw] /= block_size;

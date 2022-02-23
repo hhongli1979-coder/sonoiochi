@@ -5077,14 +5077,22 @@ class SpaceToDepth(PrimitiveWithInfer):
     """
 
     @prim_attr_register
-    def __init__(self, block_size,data_format):
+    def __init__(self, block_size):
         """Initialize SpaceToDepth"""
         self.init_prim_io_names(inputs=['x'], outputs=['y'])
         validator.check_value_type('block_size', block_size, [int], self.name)
         validator.check('block_size', block_size, self.name, 2, Rel.GE)
         self.block_size = block_size
-        self.data_format=data_format
-        # self.add_prim_attr("data_format", "NHWC")
+        # self.data_format=data_format
+        if(block_size==2):
+            self.add_prim_attr("data_format", "NCHW")
+            print("NCHW")
+        else:
+            self.add_prim_attr("data_format", "NHWC")
+            print("NHWC")
+
+
+
 
 
 
