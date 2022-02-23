@@ -34,36 +34,78 @@ void OutputActor::Init() {
   running_dependent_msg_num_ = SizeToInt(outputs_num_ - device_tensor_store_keys_.size());
 }
 
-void OutputActor::RunOpControl(AID *const, OpContext<DeviceTensor> *const context) {
+void OutputActor::Run(OpContext<DeviceTensor> *const context) {
   MS_EXCEPTION_IF_NULL(context);
+  if (loop_count_ != current_count_) {
+    MS_LOG(ERROR) << "loop_count_ != current_count_, loop_count_: " << loop_count_
+                  << ", current_count_: " << current_count_;
+    return;
+  }
+
+  // RunOpData
+  auto &sequential_num = context->sequential_num_;
+  for (auto input_data : input_op_datas_[sequential_num]) {
+    auto output_position = IntToSize(input_data->index_);
+    if (output_position >= outputs_.size()) {
+      SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), "The input index is of range.");
+    }
+
+    auto node_with_index = input_data->data_->GetNodeIndex();
+    auto tensor = CreateOutputTensor(node_with_index.first, node_with_index.second, output_position);
+    if (tensor == nullptr) {
+      SET_OPCONTEXT_FAIL_RET_WITH_ERROR(*context, "Create output tensor failed.");
+    }
+    tensor->set_need_release_device_mem(true);
+    outputs_[output_position] = tensor;
+    current_outputs_num_++;
+
+    // Save the output nodes to clear the device tensor in the running end.
+    output_nodes_[output_position] = node_with_index;
+    output_device_tensors_[output_position] = input_data->data_;
+  }
+
+  // RunOpControl
+  if (current_outputs_num_ + device_tensor_store_keys_.size() != outputs_num_) {
+    std::string error_info = "The outputs num is wrong, the total outputs num: " + std::to_string(outputs_num_) +
+                             ", the current outputs num: " + std::to_string(current_outputs_num_) +
+                             ", the device tensor store num: " + std::to_string(device_tensor_store_keys_.size());
+    SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
+  }
+
+  // Because device tensor store can't send data, so fetch the output result of device tensor store in running end.
+  for (const auto &device_tensor_store_key : device_tensor_store_keys_) {
+    if (device_tensor_store_key.first >= outputs_.size()) {
+      SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), "The input index is of range.");
+    }
+    outputs_[device_tensor_store_key.first] =
+      CreateOutputTensor(device_tensor_store_key.second, 0, device_tensor_store_key.first);
+    if (outputs_[device_tensor_store_key.first] == nullptr) {
+      SET_OPCONTEXT_FAIL_RET_WITH_ERROR(*context, "Create output tensor failed.");
+    }
+    output_nodes_[device_tensor_store_key.first] = {device_tensor_store_key.second, 0};
+    const auto &device_tensor = AnfAlgo::GetMutableOutputAddr(device_tensor_store_key.second, 0, false);
+    output_device_tensors_[device_tensor_store_key.first] = device_tensor.get();
+  }
+
+  current_outputs_num_ = 0;
+  current_count_ = 0;
+  SET_OPCONTEXT_SUCCESS_RET((*context));
+}
+
+void OutputActor::RunOpControl(AID *const input_control, OpContext<DeviceTensor> *const context) {
+  MS_EXCEPTION_IF_NULL(context);
+  auto &sequential_num = context->sequential_num_;
 
   ++current_count_;
   if (loop_count_ == current_count_) {
-    if (current_outputs_num_ + device_tensor_store_keys_.size() != outputs_num_) {
-      std::string error_info = "The outputs num is wrong, the total outputs num: " + std::to_string(outputs_num_) +
-                               ", the current outputs num: " + std::to_string(current_outputs_num_) +
-                               ", the device tensor store num: " + std::to_string(device_tensor_store_keys_.size());
-      SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
-    }
+    (void)input_op_controls_[sequential_num].emplace_back(input_control);
+  }
 
-    // Because device tensor store can't send data, so fetch the output result of device tensor store in running end.
-    for (const auto &device_tensor_store_key : device_tensor_store_keys_) {
-      if (device_tensor_store_key.first >= outputs_.size()) {
-        SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), "The input index is of range.");
-      }
-      outputs_[device_tensor_store_key.first] =
-        CreateOutputTensor(device_tensor_store_key.second, 0, device_tensor_store_key.first);
-      if (outputs_[device_tensor_store_key.first] == nullptr) {
-        SET_OPCONTEXT_FAIL_RET_WITH_ERROR(*context, "Create output tensor failed.");
-      }
-      output_nodes_[device_tensor_store_key.first] = {device_tensor_store_key.second, 0};
-      const auto &device_tensor = AnfAlgo::GetMutableOutputAddr(device_tensor_store_key.second, 0, false);
-      output_device_tensors_[device_tensor_store_key.first] = device_tensor.get();
-    }
-
-    current_outputs_num_ = 0;
-    current_count_ = 0;
-    SET_OPCONTEXT_SUCCESS_RET((*context));
+  auto is_run = CheckRunningCondition(context);
+  MS_LOG(INFO) << "Actor(" << GetAID().Name()
+               << ") receive the input op control and check running condition:" << is_run;
+  if (is_run) {
+    Run(context);
   }
 }
 
@@ -71,28 +113,16 @@ void OutputActor::RunOpData(OpData<DeviceTensor> *const input_data, OpContext<De
   MS_EXCEPTION_IF_NULL(input_data);
   MS_EXCEPTION_IF_NULL(input_data->data_);
   MS_EXCEPTION_IF_NULL(context);
-  // Collect the output result in the last loop which is represented by "loop_count_ - current_count_ == 1".
-  if (loop_count_ - current_count_ != 1) {
-    return;
+  auto &sequential_num = context->sequential_num_;
+  if (loop_count_ - current_count_ <= 1) {
+    (void)input_op_datas_[sequential_num].emplace_back(input_data);
   }
 
-  auto output_position = IntToSize(input_data->index_);
-  if (output_position >= outputs_.size()) {
-    SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), "The input index is of range.");
+  auto is_run = CheckRunningCondition(context);
+  MS_LOG(INFO) << "Actor(" << GetAID().Name() << ") receive the input op data and check running condition:" << is_run;
+  if (is_run) {
+    Run(context);
   }
-
-  auto node_with_index = input_data->data_->GetNodeIndex();
-  auto tensor = CreateOutputTensor(node_with_index.first, node_with_index.second, output_position);
-  if (tensor == nullptr) {
-    SET_OPCONTEXT_FAIL_RET_WITH_ERROR(*context, "Create output tensor failed.");
-  }
-  tensor->set_need_release_device_mem(true);
-  outputs_[output_position] = tensor;
-  current_outputs_num_++;
-
-  // Save the output nodes to clear the device tensor in the running end.
-  output_nodes_[output_position] = node_with_index;
-  output_device_tensors_[output_position] = input_data->data_;
 }
 
 TensorPtr OutputActor::CreateOutputTensor(const AnfNodePtr &output_node, size_t output_index, size_t output_position) {

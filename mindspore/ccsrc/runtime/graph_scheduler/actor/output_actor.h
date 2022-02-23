@@ -69,6 +69,8 @@ class OutputActor : public AbstractActor {
   size_t outputs_num() const { return outputs_num_; }
   const std::vector<TensorPtr> &outputs() const { return outputs_; }
 
+  void Run(OpContext<DeviceTensor> *const context) override;
+
  protected:
   void Init() override;
 
