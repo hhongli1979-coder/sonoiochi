@@ -13,10 +13,10 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "backend/kernel_compiler/cpu/igamma_cpu_kernel.h"
+#include "plugin/device/cpu/igamma_cpu_kernel.h"
 #include "runtime/device/cpu/cpu_device_address.h"
 #include "utils/ms_utils.h"
-#include "backend/kernel_compiler/cpu/nnacl/errorcode.h"
+#include "plugin/device/cpu/nnacl/errorcode.h"
 #include "mindspore/core/ops/op_utils.h"
 #include "mindspore/core/utils/tensor_construct_utils.h"
 namespace mindspore {
@@ -75,6 +75,7 @@ size_t get_element_num(const std::vector<size_t> &shape) {
  * t(z) = z + kLanczosGamma + 1/2
  * A(z) = kBaseLanczosCoeff + sigma(k = 1, n, kLanczosCoefficients[i] / (z + k))
  */
+
 template <typename T>
 T Lgamma(const T &input) {
   T log_pi = std::log(M_pi);

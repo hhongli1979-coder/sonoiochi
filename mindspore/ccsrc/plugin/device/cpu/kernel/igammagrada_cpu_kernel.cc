@@ -15,7 +15,7 @@
  */
 #include <limits>
 #include "backend/kernel_compiler/cpu/igammagrada_cpu_kernel.h"
-#include "runtime/device/cpu/cpu_device_address.h"
+#include "plugin/device/cpu/hal/device/cpu_device_address.h"
 #include "mindspore/core/ops/op_utils.h"
 #include "mindspore/core/utils/tensor_construct_utils.h"
 namespace mindspore {

@@ -24,9 +24,9 @@
 #include <map>
 #include <string>
 #include <tuple>
-#include "backend/kernel_compiler/cpu/cpu_kernel.h"
-#include "backend/kernel_compiler/cpu/cpu_kernel_factory.h"
-#include "backend/kernel_compiler/cpu/nnacl/arithmetic.h"
+#include "plugin/device/cpu/cpu_kernel.h"
+#include "plugin/device/cpu/cpu_kernel_factory.h"
+#include "plugin/device/cpu/nnacl/arithmetic.h"
 #define VALUE 1
 #define DERIVATIVE 2
 #define SAMPLE_DERIVATIVE 3

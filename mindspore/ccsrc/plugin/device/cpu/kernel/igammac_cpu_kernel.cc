@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 #include "backend/kernel_compiler/cpu/igammac_cpu_kernel.h"
-#include "runtime/device/cpu/cpu_device_address.h"
+#include "plugin/device/cpu/hal/device/cpu_device_address.h"
 
 namespace mindspore {
 namespace kernel {
