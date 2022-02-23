@@ -64,7 +64,10 @@ OptimizeIRPassLib::OptimizeIRPassLib() {
   special_op_eliminate_ =
     MakeSubstitution(std::make_shared<SpecialOpEliminater>(), "special_op_eliminate",
                      {prim::kPrimInsertGradientOf, prim::kPrimStopGradient, prim::kPrimHookBackward,
-                      prim::kPrimPrintShapeType, prim::kPrimGetRefValue, prim::kPrimMirror, prim::kPrimVirtualDiv});
+                      prim::kPrimPrintShapeType, prim::kPrimGetRefValue, prim::kPrimVirtualDiv});
+  ad_related_special_op_eliminate_ =
+    MakeSubstitution(std::make_shared<SpecialOpEliminater>(), "ad_related_special_op_eliminate",
+                     {prim::kPrimMirror, prim::kPrimVirtualDiv});
   pynative_eliminate_ = MakeSubstitution(std::make_shared<PynativeEliminater>(), "pynative_eliminate", IsCNodeDup);
   zero_like_fill_zero_ =
     MakeSubstitution(std::make_shared<ZeroLikeFillZero>(), "zero_like_fill_zero", prim::kPrimZerosLike);
