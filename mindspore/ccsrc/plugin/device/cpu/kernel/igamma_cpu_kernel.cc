@@ -59,6 +59,7 @@ constexpr int64_t kParallelDataNums = 256;
 constexpr int64_t kSameShape = 0;
 constexpr int64_t kXOneElement = 1;
 constexpr int64_t kYOneElement = 2;
+
 size_t get_element_num(const std::vector<size_t> &shape) {
   size_t size = 1;
   for (size_t i = 0; i < shape.size(); i++) {
