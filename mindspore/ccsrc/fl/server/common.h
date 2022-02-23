@@ -276,6 +276,17 @@ inline AddressPtr GenerateParameterNodeAddrPtr(const CNodePtr &kernel_node, size
   return addr;
 }
 
+inline void floatArr2Chars(float *floatArr, size_t len, char *byteBufOut) {
+  unsigned int pos = 0;
+  for (size_t i = 0; i < len; i++) {
+    char *temp = (char *)(&floatArr[i]);
+
+    for (size_t k = 0; k < sizeof(float); k++) {
+      byteBufOut[pos++] = *temp++;
+    }
+  }
+}
+
 template <typename T>
 inline T JsonGetKeyWithException(const nlohmann::json &json, const std::string &key) {
   if (!json.contains(key)) {

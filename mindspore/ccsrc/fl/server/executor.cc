@@ -256,6 +256,8 @@ bool Executor::InitParamAggregator(const FuncGraphPtr &func_graph) {
   }
   return true;
 }
+
+size_t Executor::total_weight_size() const { return param_names_.size(); }
 }  // namespace server
 }  // namespace fl
 }  // namespace mindspore

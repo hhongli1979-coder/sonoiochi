@@ -87,6 +87,8 @@ class Executor {
   void set_unmasked(bool unmasked);
   bool unmasked() const;
 
+  size_t total_weight_size() const;
+
  private:
   Executor() : initialized_(false), aggregation_count_(0), param_names_({}), param_aggrs_({}), unmasked_(false) {}
   ~Executor() = default;
