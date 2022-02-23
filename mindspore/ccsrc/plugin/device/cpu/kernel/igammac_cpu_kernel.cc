@@ -337,8 +337,9 @@ void IgammacCpuKernelMod<T>::InitKernel(const CNodePtr &kernel_node) {
 }
 
 template <typename T>
-bool IgammacCpuKernelMod<T>::Launch(const std::vector<kernel::AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &,
-                                 const std::vector<kernel::AddressPtr> &outputs) {
+bool IgammacCpuKernelMod<T>::Launch(const std::vector<kernel::AddressPtr> &inputs,
+                                    const std::vector<kernel::AddressPtr> &,
+                                    const std::vector<kernel::AddressPtr> &outputs) {
   auto a_data_addr = reinterpret_cast<T *>(inputs[0]->addr);
   auto x_data_addr = reinterpret_cast<T *>(inputs[1]->addr);
   auto z_data_addr = reinterpret_cast<T *>(outputs[0]->addr);

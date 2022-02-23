@@ -446,8 +446,9 @@ bool IgammaCpuKernelMod<T>::NoBcastCompute(const std::vector<kernel::AddressPtr>
 }
 
 template <typename T>
-bool IgammaCpuKernelMod<T>::Launch(const std::vector<kernel::AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &,
-                                const std::vector<kernel::AddressPtr> &outputs) {
+bool IgammaCpuKernelMod<T>::Launch(const std::vector<kernel::AddressPtr> &inputs,
+                                   const std::vector<kernel::AddressPtr> &,
+                                   const std::vector<kernel::AddressPtr> &outputs) {
   int64_t in0_elements_nums = get_element_num(a_shape);
   int64_t in1_elements_nums = get_element_num(x_shape);
   bool isNeedBcast = (a_shape == x_shape) || (in0_elements_nums == 1) || (in1_elements_nums == 1);
