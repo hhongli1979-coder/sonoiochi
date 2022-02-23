@@ -46,10 +46,10 @@ MindSpore Lite是MindSpore推出的端云协同的、轻量化、高性能AI推�
    MindSpore允许您重新训练预训练模型，以执行其他任务。比如：使用预训练的图像分类模型，可以重新训练来识别新的图像类型。
 
 2. 模型转换/优化
+   
+   如果您使用MindSpore或第三方训练的模型，需要使用[MindSpore Lite模型转换工具](https://www.mindspore.cn/lite/docs/zh-CN/master/use/converter_tool1.html)转换成MindSpore Lite模型格式。MindSpore Lite模型转换工具不仅提供了将TensorFlow Lite、Caffe、ONNX等模型格式转换为MindSpore Lite模型格式，还提供了算子融合、量化等功能。
 
-   如果您使用MindSpore或第三方训练的模型，需要使用[MindSpore Lite模型转换工具](https://www.mindspore.cn/lite/docs/zh-CN/master/use/converter_tool.html)转换成MindSpore Lite模型格式。MindSpore Lite模型转换工具不仅提供了将TensorFlow Lite、Caffe、ONNX等模型格式转换为MindSpore Lite模型格式，还提供了算子融合、量化等功能。
-
-   MindSpore还提供了将IoT设备上运行的模型转换成.C代码的生成工具。
+   MindSpore还提供了将IoT设备上运行的模型转换成.C代码的生成工具<https://gitee.com/mindspore/docsk>。
 
    经过上述两个部署，您已经得到端侧可以部署的模型。
 
