@@ -13,13 +13,14 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#include "ops/diag_part.h"
 
 #include <set>
 #include <string>
 #include <vector>
-#include <memory>
-#include "ops/diag_part.h"
+
 #include "ops/op_utils.h"
+#include "utils/check_convert_utils.h"
 
 namespace mindspore {
 namespace ops {
@@ -32,7 +33,7 @@ abstract::ShapePtr DiagPartInferShape(const PrimitivePtr &primitive, const std::
   auto input_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->GetShapeTrack())[kShape];
   if ((input_shape.size() % kScaleNum) != 0 || input_shape.size() == 0) {
     MS_EXCEPTION(ValueError) << "For DiagPart, input rank must be non-zero and even, but got rank "
-                             << input_shape.size();
+                             << input_shape.size() << ".";
   }
   auto length = input_shape.size() / kScaleNum;
   std::vector<int64_t> out_shape;
@@ -47,18 +48,20 @@ abstract::ShapePtr DiagPartInferShape(const PrimitivePtr &primitive, const std::
 TypePtr DiagPartInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto x_dtype = input_args[0]->BuildType();
-  return CheckAndConvertUtils::CheckTensorTypeValid("input type", x_dtype, common_valid_types, primitive->name());
+  const std::set<TypePtr> valid_types = {kInt32, kInt64, kFloat16, kFloat, kFloat64, kComplex64, kComplex128};
+  (void)CheckAndConvertUtils::CheckTensorTypeValid("input_x", x_dtype, valid_types, primitive->name());
+  return x_dtype;
 }
 }  // namespace
 AbstractBasePtr DiagPartInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                               const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
-  auto prim_name = primitive->name();
-  (void)CheckAndConvertUtils::CheckInteger("input numbers", SizeToLong(input_args.size()), kEqual, 1, prim_name);
-  for (const auto &item : input_args) {
-    MS_EXCEPTION_IF_NULL(item);
-  }
-  return abstract::MakeAbstract(DiagPartInferShape(primitive, input_args), DiagPartInferType(primitive, input_args));
+  const int64_t kInputsNum = 1;
+  CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, kInputsNum, primitive->name());
+  auto infer_type = DiagPartInferType(primitive, input_args);
+  auto infer_shape = DiagPartInferShape(primitive, input_args);
+  return abstract::MakeAbstract(infer_shape, infer_type);
 }
+REGISTER_PRIMITIVE_EVAL_IMPL(DiagPart, prim::kPrimDiagPart, DiagPartInfer, nullptr, true);
 }  // namespace ops
 }  // namespace mindspore

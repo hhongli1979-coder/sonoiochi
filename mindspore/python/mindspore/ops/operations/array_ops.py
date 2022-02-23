@@ -3591,7 +3591,7 @@ class StridedSlice(PrimitiveWithInfer):
         return ret_shape
 
 
-class Diag(PrimitiveWithInfer):
+class Diag(Primitive):
     r"""
 
     Constructs a diagonal tensor with a given diagonal values.
@@ -3627,16 +3627,7 @@ class Diag(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self):
         """Initialize Diag"""
-
-    def infer_dtype(self, x_type):
-        validator.check_subclass('input_x', x_type, mstype.tensor, self.name)
-        return x_type
-
-    def infer_shape(self, x_shape):
-        validator.check("x rank", len(x_shape), "", 1, Rel.GE)
-        ret_shape = copy.deepcopy(x_shape)
-        ret_shape = ret_shape + ret_shape
-        return ret_shape
+        self.add_prim_attr("cust_aicpu", self.name)
 
     def infer_value(self, x):
         if x is None:
@@ -3648,7 +3639,7 @@ class Diag(PrimitiveWithInfer):
         return Tensor(ret)
 
 
-class DiagPart(PrimitiveWithInfer):
+class DiagPart(Primitive):
     r"""
 
     Extracts the diagonal part from given tensor.
@@ -3685,22 +3676,7 @@ class DiagPart(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self):
         """Initialize DiagPart"""
-
-    def infer_dtype(self, x_type):
-        validator.check_subclass('input_x', x_type, mstype.tensor, self.name)
-        return x_type
-
-    def infer_shape(self, x_shape):
-        if len(x_shape) % 2 != 0 or \
-                not x_shape:
-            raise ValueError(f"For \'{self.name}\', the dimension of 'input_x' must be non-zero and even, "
-                             f"but got dimension {len(x_shape)}, with shapes {x_shape}.")
-        length = len(x_shape) // 2
-        for i in range(length):
-            validator.check('input_shape[i + len(input_shape)/2]', x_shape[i + length],
-                            'input_shape[i]', x_shape[i], Rel.EQ, self.name)
-        ret_shape = x_shape[0:length]
-        return ret_shape
+        self.add_prim_attr("cust_aicpu", self.name)
 
     def infer_value(self, x):
         if x is None:
