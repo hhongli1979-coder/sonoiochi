@@ -20,6 +20,7 @@
 #include <vector>
 #include <memory>
 #include <thread>
+#include <complex>
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
 #include "plugin/device/cpu/kernel/cpu_kernel_factory.h"
 #include "plugin/device/cpu/kernel/nnacl/base/split_base.h"
@@ -52,12 +53,53 @@ class SplitCpuKernelMod : public NativeCpuKernelMod {
   std::vector<int> input_shape_;
 };
 
-MS_REG_CPU_KERNEL_T(Split, KernelAttr(), SplitCpuKernelMod, float);
-MS_REG_CPU_KERNEL_T(Split, KernelAttr(), SplitCpuKernelMod, float16);
-MS_REG_CPU_KERNEL_T(Split, KernelAttr(), SplitCpuKernelMod, double);
-MS_REG_CPU_KERNEL_T(Split, KernelAttr(), SplitCpuKernelMod, int32_t);
-MS_REG_CPU_KERNEL_T(Split, KernelAttr(), SplitCpuKernelMod, uint32_t);
-MS_REG_CPU_KERNEL_T(Split, KernelAttr(), SplitCpuKernelMod, int64_t);
+using complex64 = std::complex<float>;
+using complex128 = std::complex<double>;
+MS_REG_CPU_KERNEL_T(Split,
+                    KernelAttr().SetAllSameAttr(true).AddInputAttr(kNumberTypeFloat).AddOutputAttr(kNumberTypeFloat),
+                    SplitCPUKernel, float);
+MS_REG_CPU_KERNEL_T(
+  Split, KernelAttr().SetAllSameAttr(true).AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16),
+  SplitCPUKernel, float16);
+MS_REG_CPU_KERNEL_T(
+  Split, KernelAttr().SetAllSameAttr(true).AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
+  SplitCPUKernel, float);
+MS_REG_CPU_KERNEL_T(
+  Split, KernelAttr().SetAllSameAttr(true).AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64),
+  SplitCPUKernel, double);
+MS_REG_CPU_KERNEL_T(Split,
+                    KernelAttr().SetAllSameAttr(true).AddInputAttr(kNumberTypeInt8).AddOutputAttr(kNumberTypeInt8),
+                    SplitCPUKernel, int8_t);
+MS_REG_CPU_KERNEL_T(Split,
+                    KernelAttr().SetAllSameAttr(true).AddInputAttr(kNumberTypeInt16).AddOutputAttr(kNumberTypeInt16),
+                    SplitCPUKernel, int16_t);
+MS_REG_CPU_KERNEL_T(Split,
+                    KernelAttr().SetAllSameAttr(true).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32),
+                    SplitCPUKernel, int32_t);
+MS_REG_CPU_KERNEL_T(Split,
+                    KernelAttr().SetAllSameAttr(true).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt64),
+                    SplitCPUKernel, int64_t);
+MS_REG_CPU_KERNEL_T(Split,
+                    KernelAttr().SetAllSameAttr(true).AddInputAttr(kNumberTypeUInt8).AddOutputAttr(kNumberTypeUInt8),
+                    SplitCPUKernel, uint8_t);
+MS_REG_CPU_KERNEL_T(Split,
+                    KernelAttr().SetAllSameAttr(true).AddInputAttr(kNumberTypeUInt16).AddOutputAttr(kNumberTypeUInt16),
+                    SplitCPUKernel, uint16_t);
+MS_REG_CPU_KERNEL_T(Split,
+                    KernelAttr().SetAllSameAttr(true).AddInputAttr(kNumberTypeUInt32).AddOutputAttr(kNumberTypeUInt32),
+                    SplitCPUKernel, uint32_t);
+MS_REG_CPU_KERNEL_T(Split,
+                    KernelAttr().SetAllSameAttr(true).AddInputAttr(kNumberTypeUInt64).AddOutputAttr(kNumberTypeUInt64),
+                    SplitCPUKernel, uint64_t);
+MS_REG_CPU_KERNEL_T(Split,
+                    KernelAttr().SetAllSameAttr(true).AddInputAttr(kNumberTypeBool).AddOutputAttr(kNumberTypeBool),
+                    SplitCPUKernel, bool);
+MS_REG_CPU_KERNEL_T(
+  Split, KernelAttr().SetAllSameAttr(true).AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeComplex64),
+  SplitCPUKernel, complex64);
+MS_REG_CPU_KERNEL_T(
+  Split, KernelAttr().SetAllSameAttr(true).AddInputAttr(kNumberTypeComplex128).AddOutputAttr(kNumberTypeComplex128),
+  SplitCPUKernel, complex128);
 }  // namespace kernel
 }  // namespace mindspore
 
