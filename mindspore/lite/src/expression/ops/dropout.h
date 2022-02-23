@@ -22,23 +22,21 @@
 namespace mindspore {
 namespace lite {
 
-class DropOutM: public Node {
-    public:
-    DropOutM()=default;
-    DropOutM(float ratio);
-    std::vector<EXPR *> Grad(EXPR *expr) override;
-    int UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) override;
-
+class DropOutM : public Node {
+ public:
+  DropOutM() = default;
+  DropOutM(float ratio);
+  std::vector<EXPR *> Grad(EXPR *expr) override;
+  int UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) override;
 };
 
-class DropOutGradM: public Node {
-    public:
-    DropOutGradM(DropOutM &node);
-    int UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) override;
+class DropOutGradM : public Node {
+ public:
+  DropOutGradM(DropOutM &node);
+  int UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) override;
 };
 
-}
-}
+}  // namespace lite
+}  // namespace mindspore
 
-#endif // MINDSPORE_LITE_SRC_EXPRESSION_DROPOUT_H_
-
+#endif  // MINDSPORE_LITE_SRC_EXPRESSION_DROPOUT_H_

@@ -63,8 +63,8 @@ namespace NN {
 Node *Reshape(const std::vector<int> &shape) {
   auto node = new (std::nothrow) ReshapeM(shape);
   if (node == nullptr) {
-  MS_LOG(ERROR) << "Cannot allocate reshape node";
-  return nullptr;
+    MS_LOG(ERROR) << "Cannot allocate reshape node";
+    return nullptr;
   }
   node->set_name(Node::UniqueName("Reshape"));
   return node;

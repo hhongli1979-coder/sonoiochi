@@ -49,8 +49,8 @@ constexpr int kCPUBindFlag2 = 2;
 constexpr int kCPUBindFlag1 = 1;
 static const int kTHOUSAND = 1000;
 
-namespace {
-float *ReadFileBuf(const char *file, size_t *size) {
+
+float *NetTrain::ReadFileBuf(const char *file, size_t *size) {
   if (file == nullptr) {
     MS_LOG(ERROR) << "file is nullptr";
     return nullptr;
@@ -83,7 +83,6 @@ float *ReadFileBuf(const char *file, size_t *size) {
 
   return buf.release();
 }
-}  // namespace
 
 int NetTrain::GenerateRandomData(size_t size, void *data) {
   MS_ASSERT(data != nullptr);
@@ -832,7 +831,10 @@ int RunNetTrain(int argc, const char **argv) {
     std::cerr << flags.Usage() << std::endl;
     return RET_OK;
   }
-
+  if (flags.unified_api_) {
+    //mindspore::NetRunner nr(flags);
+   // nr.Main();
+  } else {
   NetTrain net_trainer(&flags);
   auto status = net_trainer.Init();
   if (status != RET_OK) {
@@ -840,6 +842,7 @@ int RunNetTrain(int argc, const char **argv) {
     std::cerr << "NetTrain init Error : " << status << std::endl;
     return RET_ERROR;
   }
+
 
   status = net_trainer.RunNetTrain();
   if (status != RET_OK) {
@@ -855,6 +858,7 @@ int RunNetTrain(int argc, const char **argv) {
                << " Success.";
   std::cout << "Run NetTrain " << flags.model_file_.substr(flags.model_file_.find_last_of(DELIM_SLASH) + 1).c_str()
             << " Success." << std::endl;
+  }
   return RET_OK;
 }
 }  // namespace lite

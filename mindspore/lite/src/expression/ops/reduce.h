@@ -22,19 +22,17 @@
 #include "src/expression/node.h"
 #include "inner/model_generated.h"
 
-
 namespace mindspore {
 namespace lite {
 
-class ReduceM: public Node {
-  public:
+class ReduceM : public Node {
+ public:
   ReduceM() = default;
   ReduceM(schema::ReduceMode mode, bool keep_dims, const std::vector<int> &axis);
   Param *weight() override { return input(1)->node()->data(); }
   int UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) override;
   std::vector<EXPR *> Grad(EXPR *expr) override;
 };
-
 
 }  // namespace lite
 }  // namespace mindspore

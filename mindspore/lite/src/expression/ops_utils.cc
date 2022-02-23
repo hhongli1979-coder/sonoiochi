@@ -16,6 +16,7 @@
 
 #include "src/expression/ops_utils.h"
 #include <set>
+#include <algorithm>
 
 namespace mindspore {
 namespace lite {

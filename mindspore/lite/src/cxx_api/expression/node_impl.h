@@ -30,8 +30,8 @@ namespace mindspore {
 using lite::EXPR;
 class Node;
 class NodeSet {
-  public:
-    std::set<lite::Node *> set_;
+ public:
+  std::set<lite::Node *> set_;
 };
 
 class Expr : public EXPR {
@@ -54,13 +54,14 @@ class NodeImpl {
     auto in = Expr::convert(inputs);
     auto out = (*node_)(in);
     return Expr::convert(out);
-  }  
-  lite::Node *node() {return node_;}
-  void set_node(lite::Node *node) { node_ = node;}
-  void set_pnode(Node *node) {pnode_ = node;}
-  Node *pnode() {return pnode_;}
+  }
+  lite::Node *node() { return node_; }
+  void set_node(lite::Node *node) { node_ = node; }
+  void set_pnode(Node *node) { pnode_ = node; }
+  Node *pnode() { return pnode_; }
   static Node *Connect(lite::Node *lnode);
-  static std::shared_ptr<NodeImpl> &GetImpl(Node *node) {return node->impl_;}
+  static std::shared_ptr<NodeImpl> &GetImpl(Node *node) { return node->impl_; }
+
  private:
   Node *pnode_;
   lite::Node *node_;

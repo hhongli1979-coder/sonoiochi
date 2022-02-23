@@ -29,6 +29,6 @@ class AssignM : public Node {
   explicit AssignM([[maybe_unused]] int dummy);
   int UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) override;
 };
-}
-}
+}  // namespace lite
+}  // namespace mindspore
 #endif  // MINDSPORE_LITE_SRC_EXPRESSION_RESHAPE_H_

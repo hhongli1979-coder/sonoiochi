@@ -18,6 +18,7 @@
 #include <set>
 #include <memory>
 #include <vector>
+#include <utility>
 #include "include/api/net.h"
 #include "include/api/cfg.h"
 #include "include/api/data_type.h"
@@ -67,15 +68,21 @@ class NetImpl {
     }
     net_ = net;
   }
-  void erase_net() {net_ = nullptr;}
+  void erase_net() { net_ = nullptr; }
   void set_pnet(Net *net) { pnet_ = net; }
-  Net *pnet() {return pnet_;}
+  Net *pnet() { return pnet_; }
   lite::Net *net() { return net_; }
+
   std::vector<lite::EXPR *> construct(const std::vector<lite::EXPR *> &inputs);
   static std::shared_ptr<mindspore::NetImpl> &GetImpl(Net *net) { return net->impl_; }
   static Net *Connect(Net *net, lite::Net *lnet);
-  Status Import(schema::MetaGraph *mg);
+  static std::shared_ptr<Net> GetNet(const Graph &g) {return g.net_;}
+  static void SetNet(Graph *g, std::shared_ptr<Net> n) { g->net_ = n;}
+  static std::shared_ptr<Net> Import(const char *model_buf);
   Status TrainNet(Node *optimizer, const std::vector<Expr *> &inputs);
+  const std::vector<int> InputShape(int idx);
+  const std::vector<int> OutputShape(int idx);
+  std::pair<uint8_t *, size_t> MakeMs();
 
  private:
   Net *pnet_;

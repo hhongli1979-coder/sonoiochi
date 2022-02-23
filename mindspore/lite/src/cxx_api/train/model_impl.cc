@@ -18,15 +18,18 @@
 #include <memory>
 #include <unordered_map>
 #include <algorithm>
+#include "src/cxx_api/expression/node_impl.h"
 #include "include/api/types.h"
 #include "include/api/context.h"
 #include "include/api/dual_abi_helper.h"
+#include "include/api/serialization.h"
 #include "include/lite_session.h"
 #include "include/context.h"
 #include "include/api/callback/callback.h"
 #include "include/api/metrics/metrics.h"
 #include "src/lite_model.h"
 #include "src/runtime/inner_allocator.h"
+#include "src/cxx_api/expression/net_impl.h"
 #include "src/cxx_api/converters.h"
 #include "src/cxx_api/graph/graph_data.h"
 #include "src/cxx_api/tensor/tensor_impl.h"
@@ -78,6 +81,33 @@ Status ModelImpl::BuildTransferLearning(const std::shared_ptr<Graph> &backbone, 
   MS_LOG(DEBUG) << "Session is not a train session.";
   return kLiteError;
 }
+
+Graph *ModelImpl::BuildTrain(Node *optimizer, std::vector<Expr *> inputs) {
+  auto opt_impl = NodeImpl::GetImpl(optimizer);
+  auto opt = opt_impl->node();
+  auto in = Expr::convert(inputs);
+  auto net_impl = NetImpl::GetImpl(graph_->net_.get());
+  auto trained_net = net_impl->net()->TrainNet(opt, in);
+  if (trained_net == nullptr) {
+      MS_LOG(ERROR) << "failed to train network";
+      return nullptr;
+  }
+  auto trained_fb = net_impl->MakeMs();
+  auto mgraph = new (std::nothrow) mindspore::Graph(mindspore::Graph::Type::kExecutableGraph);
+  if (mgraph == nullptr) {
+  MS_LOG(ERROR) << "Cannot allocate graph";
+  return nullptr;
+  }
+  auto buffer = std::get<0>(trained_fb);
+  auto size = std::get<1>(trained_fb);
+  auto status = mindspore::Serialization::Load(buffer, size, mindspore::kMindIR, mgraph);
+  if (status != mindspore::kSuccess) {
+      MS_LOG(ERROR) << "serialization of graph from buffer failed";
+      return  nullptr;
+  }
+  return mgraph;
+}
+
 
 Status ModelImpl::PrepareMetrics(Model *model, std::vector<session::Metrics *> *out_ms,
                                  std::vector<session::Metrics *> *adapter_ms) {

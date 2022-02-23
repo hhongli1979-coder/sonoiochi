@@ -26,9 +26,14 @@
 #include "src/cxx_api/converters.h"
 #include "src/common/log_adapter.h"
 #include "src/lite_session.h"
-// #include "src/expression/import.h"
+
 
 namespace mindspore {
+
+
+std::function<int(void *)> ExpressionCallback;
+
+
 Key::Key(const char *dec_key, size_t key_len) {
   len = 0;
   if (key_len >= max_key_len) {
@@ -132,14 +137,14 @@ Status Serialization::Load(const std::vector<char> &file, ModelType model_type, 
     *graph = Graph(graph_data);
     return kSuccess;
   } else {
-    // auto metaGraph = schema::GetMetaGraph(&model_buf);
-    // auto impl = std::make_shared<NetImpl>(graph);
-    // if (impl == nullptr) {
-    //   MS_LOG(ERROR) << "Cannot allocate NetImpl";
-    //   return kLiteMemoryFailed;
-    // }
-    // impl->Import(metaGraph); // function to implement in net_impl.cc 
-    return kSuccess;
+       auto loader = CreateExpressionLoader();
+       if (loader == nullptr) {
+         MS_LOG(ERROR) << "Unsupported Feature.";
+         return kLiteError;
+       }
+       auto net = loader(model_buf);
+       *graph = Graph(net);
+       return kSuccess;
   }
 }
 

@@ -17,7 +17,6 @@
 #ifndef MINDSPORE_LITE_SRC_EXPRESSION_DENSE_H_
 #define MINDSPORE_LITE_SRC_EXPRESSION_DENSE_H_
 
-
 #include "src/expression/node.h"
 #include "include/api/cfg.h"
 #include "inner/model_generated.h"
@@ -29,10 +28,11 @@ class DenseM : public Node {
  public:
   DenseM() = default;
   DenseM(const DenseConfig &cfg);
-  std::vector <EXPR *> construct(const std::vector<EXPR *> &inputs) override;
+  std::vector<EXPR *> construct(const std::vector<EXPR *> &inputs) override;
   std::vector<EXPR *> Grad(EXPR *expr) override;
   int UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) override;
   void SetLearn() override;
+
  private:
   Param *weight() override { return input(1)->node()->data(); }
   Node *bias_;
@@ -42,4 +42,3 @@ class DenseM : public Node {
 }  // namespace lite
 }  // namespace mindspore
 #endif  // MINDSPORE_LITE_SRC_EXPRESSION_DENSE_H_
-

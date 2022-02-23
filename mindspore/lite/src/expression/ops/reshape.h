@@ -23,7 +23,6 @@
 #include "src/expression/node.h"
 #include "inner/model_generated.h"
 
-
 namespace mindspore {
 namespace lite {
 class ReshapeM : public Node {
@@ -33,6 +32,6 @@ class ReshapeM : public Node {
   int UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) override;
   std::vector<EXPR *> Grad(EXPR *expr) override;
 };
-}
-}
+}  // namespace lite
+}  // namespace mindspore
 #endif  // MINDSPORE_LITE_SRC_EXPRESSION_RESHAPE_H_

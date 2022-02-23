@@ -26,8 +26,8 @@ namespace lite {
 TransposeM::TransposeM(const std::vector<int> &vector) {
   auto param = calloc(1, sizeof(TransposeParameter));
   if (param == nullptr) {
-  MS_LOG(ERROR) << "Cannot allocate transpose parameter";
-  return;
+    MS_LOG(ERROR) << "Cannot allocate transpose parameter";
+    return;
   }
   SetOpParam(param);
   expr()->SetSize(2);
@@ -66,8 +66,8 @@ std::vector<EXPR *> TransposeM::Grad(EXPR *yt) {
 int TransposeM::UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) {
   auto prim = new (std::nothrow) schema::TransposeT;
   if (prim == nullptr) {
-  MS_LOG(ERROR) << "Cannot allocate primitive";
-  return RET_ERROR;
+    MS_LOG(ERROR) << "Cannot allocate primitive";
+    return RET_ERROR;
   }
   cnode->primitive->value.value = prim;
   return RET_OK;
@@ -76,11 +76,11 @@ int TransposeM::UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) {
 static ImportReg reg(schema::PrimitiveType_Transpose, ReturnNode<TransposeM>);
 
 namespace NN {
-  Node *Transpose(const std::vector<int> &permute) {
+Node *Transpose(const std::vector<int> &permute) {
   auto node = new TransposeM(permute);
   return node;
 }
-}
+}  // namespace NN
 
 }  // namespace lite
 }  // namespace mindspore

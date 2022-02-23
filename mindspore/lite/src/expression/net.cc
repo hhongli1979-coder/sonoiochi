@@ -220,7 +220,7 @@ Net *Net::TrainNet(Node *optimizer, Node *loss_fn, const std::vector<EXPR *> &in
   return net->TrainNet(optimizer, inputs);
 }
 
-Net *Net::TrainNet(Node *optimizer, const std::vector<EXPR *> &inputs) {
+Net* Net::TrainNet(Node *optimizer, const std::vector<EXPR *> &inputs) {
   std::vector<EXPR *> real_output = output_;
   auto x = (*this)(inputs);
   auto res = BuildGrad(optimizer);
@@ -234,6 +234,22 @@ Net *Net::TrainNet(Node *optimizer, const std::vector<EXPR *> &inputs) {
 
 int Net::Save(const schema::MetaGraphT &graph, std::string file_name) {
   return MetaGraphSerializer::Save(graph, file_name);
+}
+
+const std::vector<int> Net::OutputShape(int idx) {
+  if (static_cast<size_t>(idx) >= real_output_.size()) {
+    MS_LOG(ERROR) << "index (" << idx << ") exceed output size (" << real_output_.size() << ")";
+    return {};
+  }
+  return real_output_.at(idx)->dims();
+}
+
+const std::vector<int> Net::InputShape(int idx) {
+  if (static_cast<size_t>(idx) >= real_output_.size()) {
+    MS_LOG(ERROR) << "index (" << idx << ") exceed input size (" << input_.size() << ")";
+    return {};
+  }
+  return input_.at(idx)->dims();
 }
 
 Net::~Net() {

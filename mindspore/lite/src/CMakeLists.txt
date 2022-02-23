@@ -257,11 +257,11 @@ if(MSLITE_MINDDATA_IMPLEMENT STREQUAL "full")
           )
 endif()
 
-file(GLOB EXPRESSION_OPS 
+file(GLOB EXPRESSION_OPS
   ${CMAKE_CURRENT_SOURCE_DIR}/expression/ops/*.cc
   )
 
-set(EXPRESSION_SRC 
+set(EXPRESSION_SRC
     ${CMAKE_CURRENT_SOURCE_DIR}/expression/export.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/expression/expr.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/expression/import.cc

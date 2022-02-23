@@ -69,6 +69,11 @@ Net::Net(std::string name) {
 
 Net::Net() : Net("") {}
 
+Net::Net(const Graph &g) {
+  auto net = NetImpl::GetNet(g);
+  impl_ = net->impl_;
+}
+
 void Net::Add(NetBase *element) { MS_LOG(WARNING) << "Only sequential can add element"; }
 
 int Net::type() { return kNetType; }
@@ -135,11 +140,19 @@ Net *Net::TrainNet(Node *optimizer, std::vector<Expr *> inputs) {
   }
   return this;
 }
+const std::vector<int> Net::InputShape(int idx) {
+  return impl_->InputShape(idx);
+}
+
+const std::vector<int> Net::OutputShape(int idx) {
+    return impl_->OutputShape(idx);
+}
+
 
 Net::~Net() {
   if (impl_ != nullptr) {
-  impl_->set_pnet(nullptr);
-  impl_->set_net(nullptr);
+    impl_->set_pnet(nullptr);
+    impl_->set_net(nullptr);
   }
 }
 }  // namespace mindspore

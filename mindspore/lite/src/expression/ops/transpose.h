@@ -26,21 +26,22 @@ namespace lite {
 
 class TransposeM : public Node {
  public:
-  TransposeM()=default;
-  TransposeM(const std::vector<int> &vector);
+  TransposeM() = default;
+  explicit TransposeM(const std::vector<int> &vector);
   static EXPR *TransposeCHW2HWC(EXPR *in) {
-    std::vector<int> res={0, 2, 3, 1};
+    std::vector<int> res = {0, 2, 3, 1};
     auto trans = new TransposeM(res);
     return (*trans)({in}).front();
   }
- int UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) override;
- std::vector<EXPR *> Grad(EXPR *yt) override;
+  int UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) override;
+  std::vector<EXPR *> Grad(EXPR *yt) override;
+
  private:
- std::vector<int> Invert(const std::vector<int> &vec);
+  std::vector<int> Invert(const std::vector<int> &vec);
 };
 
 namespace NN {
-  Node *Transpose(const std::vector<int> &permute);
+Node *Transpose(const std::vector<int> &permute);
 }  // namespace NN
 
 }  // namespace lite

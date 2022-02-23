@@ -35,9 +35,9 @@ AssignM::AssignM(int dummy) {
 
 int AssignM::UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) {
   auto prim = new (std::nothrow) schema::AssignT;
-  if (prim == nullptr){
-  MS_LOG(ERROR) << "Cannot allocate primitive";
-  return RET_ERROR;
+  if (prim == nullptr) {
+    MS_LOG(ERROR) << "Cannot allocate primitive";
+    return RET_ERROR;
   }
   cnode->primitive->value.value = prim;
   return RET_OK;
@@ -49,8 +49,8 @@ namespace NN {
 Node *Assign() {
   auto node = new (std::nothrow) AssignM(0);
   if (node == nullptr) {
-  MS_LOG(ERROR) << "Cannot allocate node";
-  return nullptr;
+    MS_LOG(ERROR) << "Cannot allocate node";
+    return nullptr;
   }
   node->set_name(Node::UniqueName("Assign"));
   return node;

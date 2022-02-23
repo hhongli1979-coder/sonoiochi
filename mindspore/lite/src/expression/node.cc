@@ -44,11 +44,10 @@ std::vector<EXPR *> Node::construct(const std::vector<EXPR *> &inputs) {
   return res;
 }
 
- std::vector<EXPR *> Node::Grad(EXPR *expr) {
-   MS_LOG(ERROR) << name() << " (" << schema::EnumNamePrimitiveType(primitive()) <<") does not have grad defined";
-   return {};
- }
-
+std::vector<EXPR *> Node::Grad(EXPR *expr) {
+  MS_LOG(ERROR) << name() << " (" << schema::EnumNamePrimitiveType(primitive()) << ") does not have grad defined";
+  return {};
+}
 
 int Node::CreateTensorFromExpr(const std::vector<EXPR *> &expr, std::vector<Tensor *> *tensors) {
   MS_ASSERT(tensors != nullptr);
@@ -251,8 +250,8 @@ std::unique_ptr<mindspore::schema::TensorT> Node::CreateTensor(std::string name,
 int Node::SetOutputs(int num) {
   EXPR e(this);
   e.SetSize(0);
-  for (auto i=expr_.size(); i < static_cast<size_t>(num); i++ ) {
-  expr_.emplace_back(e);
+  for (auto i = expr_.size(); i < static_cast<size_t>(num); i++) {
+    expr_.emplace_back(e);
   }
   return RET_OK;
 }
@@ -266,8 +265,8 @@ Node::~Node() {
     impl_->set_node(nullptr);
     auto pnode = impl_->pnode();
     if (pnode != nullptr) {
-    impl_->set_pnode(nullptr);
-    delete pnode;
+      impl_->set_pnode(nullptr);
+      delete pnode;
     }
   }
 }

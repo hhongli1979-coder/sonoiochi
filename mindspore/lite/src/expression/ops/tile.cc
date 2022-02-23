@@ -39,8 +39,8 @@ int TileM::UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) {
   auto tile_param = reinterpret_cast<const TileParameter *>(OpParam());
   auto prim = new (std::nothrow) schema::TileFusionT;
   if (prim == nullptr) {
-  MS_LOG(ERROR) << "Cannot allocate primitive";
-  return RET_ERROR;
+    MS_LOG(ERROR) << "Cannot allocate primitive";
+    return RET_ERROR;
   }
   for (size_t i = 0; i < tile_param->dims_size_; i++) {
     prim->dims.push_back(tile_param->dims_[i]);
@@ -53,7 +53,7 @@ namespace NN {
 Node *Tile(const std::vector<int> &multiples) {
   auto node = new (std::nothrow) TileM(multiples);
   if (node == nullptr) {
-  MS_LOG(ERROR) << "Cannot allocate tile node";
+    MS_LOG(ERROR) << "Cannot allocate tile node";
   }
   return node;
 }
@@ -61,4 +61,3 @@ Node *Tile(const std::vector<int> &multiples) {
 
 }  // namespace lite
 }  // namespace mindspore
-

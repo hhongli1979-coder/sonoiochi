@@ -21,16 +21,16 @@
 namespace mindspore {
 
 namespace NN {
-  Node *SoftmaxCrossEntropy() {
+Node *SoftmaxCrossEntropy() {
   auto lite_node = lite::NN::SoftmaxCrossEntropy();
   return NodeImpl::Connect(lite_node);
-  }
 }
+}  // namespace NN
 
 namespace lite {
 
 SoftmaxCrossEntropyM::SoftmaxCrossEntropyM() {
-  auto param = calloc(1, sizeof(OpParameter));  // TODO what is the parameter?
+  auto param = calloc(1, sizeof(OpParameter)); 
   if (param == nullptr) {
     MS_LOG(ERROR) << "Cannot allocate parameter";
     return;

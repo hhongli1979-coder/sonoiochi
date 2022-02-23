@@ -32,10 +32,11 @@ class PoolingM : public Node {
  public:
   PoolingM() = default;
   explicit PoolingM(const mindspore::PoolingConfig &cfg);
-  template<typename T>
+  template <typename T>
   int UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode);
-  template<typename T>
+  template <typename T>
   int UnPopulateGrad(const std::unique_ptr<schema::CNodeT> &cnode);
+
  private:
   void UpdateRoundMode(const PoolingParameter *param, enum schema::RoundMode *round_mode);
   int GetMode(std::string mode);

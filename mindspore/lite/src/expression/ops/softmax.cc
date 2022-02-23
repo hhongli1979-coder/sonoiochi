@@ -28,11 +28,11 @@
 
 namespace mindspore {
 namespace NN {
-  Node *Softmax(int axis) {
+Node *Softmax(int axis) {
   auto lite_node = lite::NN::Softmax(axis);
   return NodeImpl::Connect(lite_node);
-  }
 }
+}  // namespace NN
 
 namespace lite {
 
@@ -61,47 +61,47 @@ std::vector<int> SoftmaxM::getTransposeAxis(const std::vector<int> &shape, int a
 }
 
 std::vector<EXPR *> SoftmaxM::Grad(EXPR *yt) {
-    auto x = input(0);
-    auto out = output(0);
-    auto shape_of_x = x->dims();
-    auto param = reinterpret_cast<const SoftmaxParameter *>(OpParam());
-    auto reverse_axis = getTransposeAxis(shape_of_x, param->axis_);
+  auto x = input(0);
+  auto out = output(0);
+  auto shape_of_x = x->dims();
+  auto param = reinterpret_cast<const SoftmaxParameter *>(OpParam());
+  auto reverse_axis = getTransposeAxis(shape_of_x, param->axis_);
 
-    auto transpose_out = NN::Transpose(reverse_axis);
-    transpose_out->set_name(kGradName + "/" + name() + "/" + transpose_out->name() + "/out/");
-    PushOp(transpose_out);
-    auto y_trn = (*transpose_out)({out}).front();
+  auto transpose_out = NN::Transpose(reverse_axis);
+  transpose_out->set_name(kGradName + "/" + name() + "/" + transpose_out->name() + "/out/");
+  PushOp(transpose_out);
+  auto y_trn = (*transpose_out)({out}).front();
 
-    auto transpose_dout = NN::Transpose(reverse_axis);
-    transpose_dout->set_name(kGradName + "/" + name() + "/" + transpose_dout->name() + "/dout/");
-    PushOp(transpose_dout);
-    auto yt_trn = (*transpose_dout)({yt}).front();
+  auto transpose_dout = NN::Transpose(reverse_axis);
+  transpose_dout->set_name(kGradName + "/" + name() + "/" + transpose_dout->name() + "/dout/");
+  PushOp(transpose_dout);
+  auto yt_trn = (*transpose_dout)({yt}).front();
 
-    auto mul0 = NN::Mul();
-    mul0->set_name(kGradName + "/" + name() + "/" + mul0->name() + "0");
-    PushOp(mul0);
-    auto tmp0 = (*mul0)({y_trn, yt_trn}).front();
+  auto mul0 = NN::Mul();
+  mul0->set_name(kGradName + "/" + name() + "/" + mul0->name() + "0");
+  PushOp(mul0);
+  auto tmp0 = (*mul0)({y_trn, yt_trn}).front();
 
-    auto sum_func = NN::ReduceSum(true, {-1});
-    sum_func->set_name(kGradName + "/" + name() + "/" + sum_func->name());
-    PushOp(sum_func);
-    auto tmp1 = (*sum_func)({tmp0}).front();
+  auto sum_func = NN::ReduceSum(true, {-1});
+  sum_func->set_name(kGradName + "/" + name() + "/" + sum_func->name());
+  PushOp(sum_func);
+  auto tmp1 = (*sum_func)({tmp0}).front();
 
-    auto sub = NN::Sub();
-    sub->set_name(kGradName + "/" + name() + "/" + sub->name());
-    PushOp(sub);
-    auto tmp2 = (*sub)({yt_trn, tmp1}).front();
+  auto sub = NN::Sub();
+  sub->set_name(kGradName + "/" + name() + "/" + sub->name());
+  PushOp(sub);
+  auto tmp2 = (*sub)({yt_trn, tmp1}).front();
 
-    auto mul1 = NN::Mul();
-    mul1->set_name(kGradName + "/" + name() + "/" + mul1->name() + "1");
-    PushOp(mul1);
-    auto tmp3 = (*mul1)({y_trn, tmp2});
+  auto mul1 = NN::Mul();
+  mul1->set_name(kGradName + "/" + name() + "/" + mul1->name() + "1");
+  PushOp(mul1);
+  auto tmp3 = (*mul1)({y_trn, tmp2});
 
-    auto transpose_dx = NN::Transpose(reverse_axis);
-    transpose_dx->set_name(kGradName + "/" + name() + "/" + transpose_dx->name() + "/dx");
-    PushOp(transpose_dx);
-    auto dx = (*transpose_dx)({tmp3});
-    return dx;
+  auto transpose_dx = NN::Transpose(reverse_axis);
+  transpose_dx->set_name(kGradName + "/" + name() + "/" + transpose_dx->name() + "/dx");
+  PushOp(transpose_dx);
+  auto dx = (*transpose_dx)({tmp3});
+  return dx;
 }
 
 int SoftmaxM::UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) {
@@ -119,11 +119,11 @@ int SoftmaxM::UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) {
 static ImportReg reg(schema::PrimitiveType_Softmax, ReturnNode<SoftmaxM>);
 
 namespace NN {
-  Node *Softmax(int axis) {
+Node *Softmax(int axis) {
   auto node = new SoftmaxM(axis);
   return node;
 }
-}
+}  // namespace NN
 
 }  // namespace lite
 }  // namespace mindspore

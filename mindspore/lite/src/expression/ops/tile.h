@@ -21,12 +21,11 @@
 #include "src/expression/node.h"
 #include "inner/model_generated.h"
 
-
 namespace mindspore {
 namespace lite {
 
-class TileM: public Node {
-  public:
+class TileM : public Node {
+ public:
   TileM() = default;
   TileM(const std::vector<int> &multiples);
   Param *weight() override { return input(1)->node()->data(); }
@@ -34,9 +33,8 @@ class TileM: public Node {
 };
 
 namespace NN {
-  Node *Tile(const std::vector<int> &multiples);
+Node *Tile(const std::vector<int> &multiples);
 }
-
 
 }  // namespace lite
 }  // namespace mindspore

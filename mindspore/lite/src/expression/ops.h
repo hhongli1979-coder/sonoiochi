@@ -29,7 +29,7 @@ namespace lite {
 class InputM : public Node {
  public:
   InputM(const schema::Tensor *tensor);
-  InputM(const std::vector<int> &dims, TypeId data_type = kNumberTypeFloat32, int fmt=NHWC);
+  InputM(const std::vector<int> &dims, TypeId data_type = kNumberTypeFloat32, int fmt = NHWC);
   Param *data() override { return &data_; }
 
  private:
@@ -51,7 +51,6 @@ Node *Neg();
 Node *SoftmaxCrossEntropy();
 Net *Sequential();
 Node *Adam(std::set<Node *> &&learn, const AdamConfig &cfg);
-
 
 Node *Softmax(int axis = -1);
 Node *BatchNorm2D(int outp, float momentum = 0.1, float epsilon = 1e-5f);

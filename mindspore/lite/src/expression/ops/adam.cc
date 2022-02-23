@@ -31,8 +31,7 @@ Node *Adam(std::shared_ptr<NodeSet> learn, const AdamConfig &cfg) {
   auto lite_node = lite::NN::Adam(std::move(learn->set_), cfg);
   return NodeImpl::Connect(lite_node);
 }
-}
-
+}  // namespace NN
 
 namespace lite {
 

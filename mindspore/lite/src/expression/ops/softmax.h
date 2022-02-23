@@ -17,9 +17,10 @@
 #ifndef MINDSPORE_LITE_SRC_EXPRESSION_SOFTMAX_H_
 #define MINDSPORE_LITE_SRC_EXPRESSION_SOFTMAX_H_
 
-#include "src/expression/node.h"
 #include <vector>
 #include <memory>
+#include "src/expression/node.h"
+
 
 namespace mindspore {
 namespace lite {
@@ -30,6 +31,7 @@ class SoftmaxM : public Node {
   explicit SoftmaxM(int axis);
   std::vector<EXPR *> Grad(EXPR *expr) override;
   int UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) override;
+
  private:
   std::vector<int> getTransposeAxis(const std::vector<int> &shape, int axis);
 };

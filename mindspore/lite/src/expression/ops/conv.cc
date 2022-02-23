@@ -111,7 +111,7 @@ std::vector<EXPR *> ConvM::Grad(EXPR *yt) {
     in->node()->set_name(kGradName + "/" + name() + "/" + in->node()->name());
     PushOp(in->node());
   }
-  auto inGrad = new ConvInputGradM(*this);
+  auto inGrad = new ConvInputGradM(this);
   PushOp(inGrad);
   auto ig = (*inGrad)({in, input(1), inGrad->input(2)});
   // Execution Control Flow !
@@ -150,12 +150,12 @@ int ConvM::UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) {
   return RET_OK;
 }
 
-ConvInputGradM::ConvInputGradM(ConvM &conv_node) : Node() {
-  CloneOpParam<ConvParameter>(conv_node.OpParam());
+ConvInputGradM::ConvInputGradM(ConvM *conv_node) : Node() {
+  CloneOpParam<ConvParameter>(conv_node->OpParam());
   set_primitive(schema::PrimitiveType_Conv2DBackpropInputFusion);
   set_name(kGradName + "/conv2DBackpropInput");
   expr()->SetSize(3);
-  auto x = conv_node.input(0);
+  auto const x = conv_node->input(0);
   CreateConstTensor(2, {static_cast<int32_t>(x->dims().size())}, kNumberTypeInt32, KHWC, "shape", x->dims().data());
 }
 

@@ -34,6 +34,7 @@
 namespace mindspore {
 class ModelImpl;
 class Metrics;
+class Net;
 
 namespace dataset {
 class Dataset;
@@ -57,10 +58,8 @@ class MS_API Model {
   Status Build(GraphCell graph, const std::shared_ptr<Context> &model_context = nullptr,
                const std::shared_ptr<TrainCfg> &train_cfg = nullptr);
 
-  Status BuildTrain(Graph graph, Node *loss_fn, Node *optimizer, 
-                    std::vector<Expr *> inputs, 
-                    const std::shared_ptr<Context> &model_context,
-                    const std::shared_ptr<TrainCfg> &train_cfg);
+  Status BuildTrain(GraphCell graph , Node *optimizer, std::vector<Expr *> inputs,
+                    const std::shared_ptr<Context> &model_context, const std::shared_ptr<TrainCfg> &train_cfg);
   /// \brief Builds a Transfer Learning model where the backbone weights are fixed and the head weights are trainable
   ///
   /// \param[in] backbone The static, non-learnable part of the graph
@@ -178,7 +177,7 @@ class MS_API Model {
   /// \return Status of operation
   Status UpdateFeatureMaps(const std::vector<MSTensor> &new_weights);
 
-    /// \brief Obtains optimizer params tensors of the model.
+  /// \brief Obtains optimizer params tensors of the model.
   ///
   /// \return The vector that includes all params tensors.
   std::vector<MSTensor> GetOptimizerParams() const;

@@ -118,10 +118,9 @@ NetRunner::~NetRunner() {
   }
 }
 
-class NetWithLoss: public Graph {
-  public:
-  NetWithLoss(Graph *net, Node *loss): net_(net),loss_(loss) {
-  }
+class NetWithLoss : public Graph {
+ public:
+  NetWithLoss(Graph *net, Node *loss) : net_(net), loss_(loss) {}
   std::vector<Expr *> construct(const std::vector<Expr *> &inputs) override {
     Expr *input = inputs[0];
     Expr *label = inputs[1];
@@ -129,12 +128,11 @@ class NetWithLoss: public Graph {
     x = loss_({x[0], label});
     return x;
   }
-  private:
+
+ private:
   Graph *net_;
   Graph *loss_;
 };
-
-
 
 void NetRunner::InitAndFigureInputs() {
   auto context = std::make_shared<mindspore::Context>();
@@ -149,16 +147,16 @@ void NetRunner::InitAndFigureInputs() {
 
   graph_ = new mindspore::Graph(Mindspore::GraphType::kExpressionGraph);
   MS_ASSERT(graph_ != nullptr);
-
+  
   auto status = mindspore::Serialization::Load(ms_file_, mindspore::kMindIR, graph_);
   if (status != mindspore::kSuccess) {
     std::cout << "Error " << status << " during serialization of graph " << ms_file_;
     MS_ASSERT(status != mindspore::kSuccess);
   }
-  
+
   // Net *mnv2=Mobilentv2();
   // graph->SetNet(mnv2);
-  
+
   auto cfg = std::make_shared<mindspore::TrainCfg>();
   if (enable_fp16_) {
     cfg.get()->optimization_level_ = mindspore::kO2;
@@ -169,9 +167,9 @@ void NetRunner::InitAndFigureInputs() {
 
   // auto netWithLoss = mindspore::NN::NetWithLoss(graph_,mindspore::NN::SoftmaxCrossEntopy());
   auto loss_fn = NN::SoftmaxCrossEntropy();
-  auto optimizer = mindspore::NN:Adam(graph_->params(),1e-3);
+  auto optimizer = mindspore::NN : Adam(graph_->params(), 1e-3);
   // status = model_->Build(mindspore::GraphCell(*graph_), context, cfg);
-  status = model_->BuildTrain(graph_, loss_fn, optimizer, {input,label}, context, cfg);
+  status = model_->BuildTrain(graph_, loss_fn, optimizer, {input, label}, context, cfg);
   if (status != mindspore::kSuccess) {
     std::cout << "Error " << status << " during build of model " << ms_file_;
     MS_ASSERT(status != mindspore::kSuccess);

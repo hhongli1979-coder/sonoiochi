@@ -25,14 +25,14 @@
 namespace mindspore {
 namespace lite {
 
-class DependM: public Node {
-  public:
-   DependM();
+class DependM : public Node {
+ public:
+  DependM();
 };
 
 namespace NN {
-  Node *Depend();
+Node *Depend();
 };
-}
-}
-#endif 
+}  // namespace lite
+}  // namespace mindspore
+#endif

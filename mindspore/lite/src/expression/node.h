@@ -31,9 +31,12 @@
 
 namespace mindspore {
 class NodeImpl;
+namespace schema {
+  class TensorT;
+  class CNodeT;
+}
 
 namespace lite {
-
 
 class Node {
  public:
@@ -70,7 +73,7 @@ class Node {
   void set_name(std::string name) { name_ = name; }
   virtual void update_name(std::string name) { set_name(name + "/" + name_); }
   size_t Load(std::string file_name, size_t offset = 0) { return offset; }
-  OpParameter *OpParam() { return opParam_.get(); }
+  OpParameter *OpParam() const { return opParam_.get(); }
   virtual void Add(Node *node){};
   virtual std::vector<EXPR *> Clone(EXPR *grad, EXPR *weight) { return {}; }
   void SetOpParam(std::shared_ptr<OpParameter> opParam) { opParam_ = opParam; }
@@ -110,10 +113,10 @@ class Node {
   // export
   int MakeEntry(ExportSession *session);
   void PushOp(Node *n) { ops_.push_back(n); }
-  virtual void AddNetOutput(std::vector<EXPR *> &output) {} // add elements to network output
-  int SetOutputs(int num);  
+  virtual void AddNetOutput(std::vector<EXPR *> &output) {}  // add elements to network output
+  int SetOutputs(int num);
   std::shared_ptr<OpParameter> opParam_;
-  void set_impl(std::shared_ptr<NodeImpl> impl) {impl_ = impl;}
+  void set_impl(std::shared_ptr<NodeImpl> impl) { impl_ = impl; }
 
  protected:
   std::vector<EXPR> expr_;   // hold outputs
@@ -127,7 +130,6 @@ class Node {
   std::unique_ptr<schema::TensorT> CreateTensor(std::string name, int type, int data_type,
                                                 const std::vector<int32_t> dims, int format,
                                                 const std::vector<uint8_t> &data);
-  
 
  private:
   int CreateTensorFromExpr(const std::vector<EXPR *> &expr, std::vector<Tensor *> *tensors);

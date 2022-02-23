@@ -22,20 +22,20 @@
 #include "src/expression/net.h"
 #include "inner/model_generated.h"
 
-
 namespace mindspore {
 namespace lite {
-class AdamM: public Node {
-  public:
+class AdamM : public Node {
+ public:
   AdamM() = default;
-  AdamM(std::set<Node *> && learn, const AdamConfig &cfg);
-  std::vector<EXPR *> Clone(EXPR* grad, EXPR* weight) override;
-  void AddNetOutput(std::vector<EXPR *> &output) override { 
+  AdamM(std::set<Node *> &&learn, const AdamConfig &cfg);
+  std::vector<EXPR *> Clone(EXPR *grad, EXPR *weight) override;
+  void AddNetOutput(std::vector<EXPR *> &output) override {
     output.push_back(assign1_);
     output.push_back(assign2_);
   }
   int UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) override;
-  private:
+
+ private:
   float weight_decay_;
   float loss_scale_;
   EXPR *assign1_;
@@ -45,4 +45,3 @@ class AdamM: public Node {
 }  // namespace lite
 }  // namespace mindspore
 #endif  // MINDSPORE_LITE_SRC_EXPRESSION_ADAM_H_
-

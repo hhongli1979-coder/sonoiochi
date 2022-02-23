@@ -24,7 +24,7 @@ namespace mindspore {
 namespace lite {
 
 BiasAddM::BiasAddM(Format data_format) {
-  auto op_param = calloc(1,sizeof(ArithmeticParameter));
+  auto op_param = calloc(1, sizeof(ArithmeticParameter));
   if (op_param == nullptr) {
     MS_LOG(ERROR) << " cannot allocate ConvParameter";
     return;
@@ -70,7 +70,7 @@ int BiasAddM::UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) {
 }
 
 BiasAddGradM::BiasAddGradM(const BiasAddM &bias) {
-  auto op_param = calloc(1,sizeof(OpParameter));
+  auto op_param = calloc(1, sizeof(OpParameter));
   if (op_param == nullptr) {
     MS_LOG(ERROR) << "Cannot allocate op_param";
   }
@@ -80,7 +80,7 @@ BiasAddGradM::BiasAddGradM(const BiasAddM &bias) {
 
 int BiasAddGradM::UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) {
   auto prim = new (std::nothrow) schema::BiasAddGradT;
-  if ( prim == nullptr){
+  if (prim == nullptr) {
     MS_LOG(ERROR) << "Cannot allocate primitive";
     return RET_ERROR;
   }

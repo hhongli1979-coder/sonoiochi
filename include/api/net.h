@@ -33,7 +33,7 @@ class Expr;
 class NodeImpl;
 class NetImpl;
 class NodeSet;
-class Net;
+class Graph;
 
 class NetBase {
  public:
@@ -60,6 +60,7 @@ class Net : public NetBase {
   Net();
   virtual ~Net();
   explicit Net(std::string name);
+  explicit Net(const Graph &g);
   virtual std::vector<Expr *> construct(const std::vector<Expr *> &inputs);
   std::vector<Expr *> add(const std::vector<Expr *> &inputs);
   std::vector<Expr *> operator()(const std::vector<Expr *> &inputs);
@@ -69,6 +70,8 @@ class Net : public NetBase {
   int MakeMs(std::string file_name);
   Net *TrainNet(Node *optimizer, std::vector<Expr *> inputs);
   virtual void Add(NetBase *element);
+  const std::vector<int> InputShape(int idx);
+  const std::vector<int> OutputShape(int idx);
   int type() final;
 
  private:
@@ -79,6 +82,7 @@ class Net : public NetBase {
 namespace NN {
 Net *Sequential();
 Net *NetWithLoss(Net *net, Node *loss);
+std::shared_ptr<Graph> GraphWithLoss(Graph *g, Node *loss);
 Node *Adam(std::shared_ptr<NodeSet> learn, const AdamConfig &cfg);
 Node *Add();
 Node *BatchNorm2D(int outp, float momentum = 0.1, float epsilon = 1e-5f);

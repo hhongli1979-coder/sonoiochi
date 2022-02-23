@@ -22,9 +22,15 @@
 #include <unordered_map>
 #include <iostream>
 #include "src/expression/expr.h"
-#include "inner/model_generated.h"
+
+
+
 
 namespace mindspore {
+
+namespace schema {
+class MetaGraphT;
+}
 namespace lite {
 
 class ExportSession {

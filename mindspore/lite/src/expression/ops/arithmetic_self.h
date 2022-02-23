@@ -28,20 +28,20 @@ namespace lite {
 class ArithmeticSelfM : public Node {
  public:
   ArithmeticSelfM(schema::PrimitiveType type);
+
  protected:
 };
 
 class NegM : public ArithmeticSelfM {
  public:
-  explicit NegM(int dummy );
+  explicit NegM(int dummy);
   std::vector<EXPR *> Grad(EXPR *expr) override;
   int UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) override;
 };
 
 namespace NN {
-  Node *Neg();
+Node *Neg();
 }
-
 
 }  // namespace lite
 }  // namespace mindspore

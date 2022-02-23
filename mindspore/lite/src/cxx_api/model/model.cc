@@ -35,7 +35,6 @@
 #include "src/cxx_api/callback/callback_impl.h"
 #include "src/cxx_api/model/model_impl.h"
 
-constexpr size_t kFlatbuffersBuilderInitSize = 1024;
 namespace mindspore {
 std::mutex g_impl_init_lock;
 
@@ -103,38 +102,6 @@ Status Model::Build(GraphCell graph, const std::shared_ptr<Context> &model_conte
   impl_->SetGraph(graph.GetGraph());
   impl_->SetConfig(train_cfg);
   return impl_->Build();
-}
-
-Status Model::BuildTrain(Graph graph, Node *loss_fn, Node *optimizer, 
-                    std::vector<Expr *> inputs, 
-                    const std::shared_ptr<Context> &model_context,
-                    const std::shared_ptr<TrainCfg> &train_cfg) {
-
-  // auto lite_net = NetImpl::GetImpl(graph.net_.get());
-  // MS_ASSERT(lite_net != nullptr);
-  // auto lite_opt = NodeImpl::GetImpl(optimizer);
-  // auto lite_train = lite_net->net()->TrainNet(lite_opt->node_, loss_fn, inputs);
-  // MS_ASSERT(lite_train != nullptr);
-  // auto trained_graph = lite_train->MakeMs();
-  // flatbuffers::FlatBufferBuilder builder(kFlatbuffersBuilderInitSize);
-  // auto offset = schema::MetaGraph::Pack(builder, &trained_graph);
-  // builder.Finish(offset);
-  // trained_graph.reset();
-  // auto buffer = builder.GetBufferPointer();
-  // size_t size = builder.GetSize();
-  // auto mgraph = new mindspore::Graph(mindspore::Graph::Type::kExpressionGraph);
-  // MS_ASSERT(mgraph != nullptr);
-  // auto status = mindspore::Serialization::Load(buffer, size, mindspore::kMindIR, mgraph);
-  // if (status != mindspore::kSuccess) {
-  //   std::cout << "Error " << status << " during serialization of graph from buffer";
-  //   MS_ASSERT(status != mindspore::kSuccess);
-  // }
-  // status = this->Build(mgraph, model_context, train_cfg);
-  // if (status != mindspore::kSuccess) {
-  //   std::cout << "Error " << status << " during model build";
-  //   MS_ASSERT(status != mindspore::kSuccess);
-  // }
-  return kSuccess;  // status
 }
 
 Status Model::Resize(const std::vector<MSTensor> &inputs, const std::vector<std::vector<int64_t>> &dims) {

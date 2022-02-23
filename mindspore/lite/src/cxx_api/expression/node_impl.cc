@@ -21,22 +21,22 @@
 
 namespace mindspore {
 
- Node *NodeImpl::Connect(lite::Node *lnode) {
-    auto node = std::make_unique<Node>();
-    if (node == nullptr) {
+Node *NodeImpl::Connect(lite::Node *lnode) {
+  auto node = std::make_unique<Node>();
+  if (node == nullptr) {
     MS_LOG(ERROR) << "Cannot allocate node";
     return nullptr;
-    }
-    if (lnode == nullptr) {
-      MS_LOG(ERROR) << "lite node is null";
-      return nullptr;
-    }
-    auto pnode = node.release();
-    auto impl = GetImpl(pnode);
-    impl->set_node(lnode);
-    lnode->set_impl(impl);
-    return pnode;
   }
+  if (lnode == nullptr) {
+    MS_LOG(ERROR) << "lite node is null";
+    return nullptr;
+  }
+  auto pnode = node.release();
+  auto impl = GetImpl(pnode);
+  impl->set_node(lnode);
+  lnode->set_impl(impl);
+  return pnode;
+}
 namespace NN {
 Node *Input(std::vector<int> dims, DataType data_type, int fmt) {
   auto type = static_cast<TypeId>(data_type);

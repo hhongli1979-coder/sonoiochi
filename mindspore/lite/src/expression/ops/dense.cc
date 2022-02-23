@@ -29,13 +29,11 @@
 namespace mindspore {
 
 namespace NN {
-  Node *Dense(const DenseConfig &cfg) {
+Node *Dense(const DenseConfig &cfg) {
   auto lite_node = lite::NN::Dense(cfg);
   return NodeImpl::Connect(lite_node);
-  }
 }
-
-
+}  // namespace NN
 
 namespace lite {
 DenseM::DenseM(const DenseConfig &cfg) : Node() {

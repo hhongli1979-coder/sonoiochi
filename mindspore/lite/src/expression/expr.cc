@@ -109,7 +109,6 @@ void EXPR::CreateOutputMap(std::vector<EXPR *> vec, std::map<EXPR *, std::list<E
 }
 
 void EXPR::PrintDot(std::vector<EXPR *> vec) {
-  // std::unordered_map<std::string> lables;
   std::cout << "digraph \"expr\" { " << std::endl;
   for (auto e : vec) {
     e->Travers([](EXPR *e, EXPR *itr) {

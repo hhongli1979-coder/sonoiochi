@@ -152,9 +152,9 @@ Net *Import::ImportMs(const schema::MetaGraph *metaGraph) {
       MS_LOG(ERROR) << "failed to create node " << Cnode->name();
       return nullptr;
     }
-     auto node_ptr = node.release();
-     net->PushOp(node_ptr);
-     node_ptr->SetLearn();
+    auto node_ptr = node.release();
+    net->PushOp(node_ptr);
+    node_ptr->SetLearn();
   }
   std::vector<EXPR *> out;
   for (size_t i = 0; i < metaGraph->outputIndex()->size(); i++) {

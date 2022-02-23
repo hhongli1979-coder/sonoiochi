@@ -32,7 +32,7 @@ class SoftmaxCrossEntropyM : public Node {
 };
 
 namespace NN {
-  Node *SoftmaxCrossEntropy();
+Node *SoftmaxCrossEntropy();
 }  // namespace NN
 
 }  // namespace lite

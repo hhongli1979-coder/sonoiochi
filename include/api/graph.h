@@ -22,10 +22,9 @@
 #include <memory>
 #include "include/api/status.h"
 #include "include/api/types.h"
-#include "include/api/net.h"
 
 namespace mindspore {
-
+class Net;
 
 class MS_API Graph {
  public:
@@ -39,7 +38,8 @@ class MS_API Graph {
   explicit Graph(std::shared_ptr<GraphData> &&graph_data);
   explicit Graph(std::nullptr_t);
   explicit Graph(Type executable);
-  ~Graph();
+  explicit Graph(const std::shared_ptr<Net> &net);
+  virtual ~Graph();
 
   enum ModelType ModelType() const;
   bool operator==(std::nullptr_t) const;

@@ -16,9 +16,12 @@
 
 #include "src/cxx_api/expression/net_impl.h"
 #include <vector>
+#include <utility>
 #include "src/expression/import.h"
 #include "src/expression/ops.h"
+#include "src/cxx_api/model/model_impl.h"
 
+constexpr size_t kFlatbuffersBuilderInitSize = 1024;
 namespace mindspore {
 Sequential::Sequential() {}
 
@@ -80,14 +83,13 @@ Net *NetImpl::Connect(Net *net, lite::Net *lnet) {
   return net;
 }
 
-Status NetImpl::Import(schema::MetaGraph *mg) {
+std::shared_ptr<Net> NetImpl::Import(const char *model_buf) {
+  auto mg = schema::GetMetaGraph(model_buf);
+  auto net = std::make_shared<Net>();
   lite::Import import;
-  net_ = import.ImportMs(mg);
-  if (net_ == nullptr) {
-    MS_LOG(ERROR) << "Fail to set NetImpl lite::Net";
-    return kLiteNullptr;
-  }
-  return kSuccess;
+  auto lite_net = import.ImportMs(mg);
+  Connect(net.get(), lite_net);
+  return net;
 }
 
 Status NetImpl::TrainNet(Node *optimizer, const std::vector<Expr *> &inputs) {
@@ -102,6 +104,39 @@ Status NetImpl::TrainNet(Node *optimizer, const std::vector<Expr *> &inputs) {
   return kSuccess;
 }
 
+std::pair<uint8_t *, size_t>  NetImpl::MakeMs() {
+  auto trained_graph = net()->MakeMs();
+  if (trained_graph == nullptr) {
+    MS_LOG(ERROR) << "cannot create flat buffer";
+    return {};
+  }
+  flatbuffers::FlatBufferBuilder builder(kFlatbuffersBuilderInitSize);
+  auto offset = schema::MetaGraph::Pack(builder, trained_graph.release());
+  builder.Finish(offset);
+  schema::FinishMetaGraphBuffer(builder, offset);
+  auto buffer = builder.GetBufferPointer();
+  size_t size = builder.GetSize();
+  return std::make_pair(buffer, size);
+}
+
+const std::vector<int> NetImpl::InputShape(int idx) {
+  return net_->InputShape(idx);
+}
+
+const std::vector<int> NetImpl::OutputShape(int idx) {
+  return net_->OutputShape(idx);
+}
+
+class SetUp {
+  public:
+  SetUp() {
+    CreateExpressionLoader(NetImpl::Import);
+  }
+};
+
+static SetUp dummy;
+
+
 namespace NN {
 Net *Sequential() {
   auto net = new mindspore::Sequential();
@@ -114,12 +149,33 @@ Net *Sequential() {
 }
 
 Net *NetWithLoss(Net *net, Node *loss) {
-  auto loss_net = new mindspore::NetWithLoss(net, loss);
+  auto loss_net = new (std::nothrow) mindspore::NetWithLoss(net, loss);
   if (net == nullptr) {
     MS_LOG(ERROR) << "Cannot allocate loss net";
     return nullptr;
   }
   return loss_net;
+}
+
+std::shared_ptr<Graph> GraphWithLoss(Graph *graph, Node *loss) {
+  auto net = std::make_unique<Net>(*graph);
+  if (net == nullptr) {
+  MS_LOG(ERROR) << "Cannot allocate network";
+  return nullptr;
+  }
+  auto loss_net = std::shared_ptr<Net>(NetWithLoss(net.get(), loss));
+  if (loss_net == nullptr) {
+  MS_LOG(ERROR) << "Cannot allocate network";
+   return nullptr;
+  }
+  net.release();
+  auto mgraph = std::make_shared<Graph>(loss_net);
+  return mgraph;
+}
+
+Net *NetWithLoss(Graph *g, Node *loss) {
+  auto net = Net(*g);
+  return NetWithLoss(&net, loss);
 }
 
 }  // namespace NN

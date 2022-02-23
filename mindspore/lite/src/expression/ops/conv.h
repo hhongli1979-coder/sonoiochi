@@ -22,7 +22,6 @@
 #include "include/api/cfg.h"
 #include "src/expression/node.h"
 
-
 namespace mindspore {
 namespace lite {
 
@@ -35,7 +34,6 @@ class ConvM : public Node {
   std::vector<EXPR *> Grad(EXPR *expr) override;
   int UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) override;
   void SetLearn() override;
-  
 
  private:
   int GetMode(std::string mode);
@@ -45,7 +43,7 @@ class ConvM : public Node {
 
 class ConvInputGradM : public Node {
  public:
-  explicit ConvInputGradM(ConvM &conv_node);
+  explicit ConvInputGradM(ConvM *conv_node);
   int UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) override;
 };
 

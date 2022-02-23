@@ -38,9 +38,7 @@ ArithmeticSelfM::ArithmeticSelfM(schema::PrimitiveType type) : Node() {
 }
 
 // NEG OP
-NegM::NegM(int dummy) : ArithmeticSelfM(schema::PrimitiveType_NegGrad) {
-  set_name(UniqueName("Neg"));
-}
+NegM::NegM(int dummy) : ArithmeticSelfM(schema::PrimitiveType_NegGrad) { set_name(UniqueName("Neg")); }
 
 std::vector<EXPR *> NegM::Grad(EXPR *yt) {
   auto grad_neg = new NegM(0);

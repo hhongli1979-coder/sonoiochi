@@ -20,8 +20,6 @@
 #include <stack>
 #include "inner/model_generated.h"
 
-
-
 namespace mindspore {
 class Net;
 class NetImpl;
@@ -54,8 +52,10 @@ class Net : public Node {
   std::unique_ptr<schema::MetaGraphT> MakeMs(std::string file_name);
   schema::MetaGraph *meta_graph() { return meta_graph_; }
   int Save(const schema::MetaGraphT &graph, const std::string filename);
-  void set_impl(std::shared_ptr<mindspore::NetImpl> impl) {impl_ = impl;}
- protected:  
+  void set_impl(std::shared_ptr<mindspore::NetImpl> impl) { impl_ = impl; }
+  const std::vector<int> InputShape(int idx);
+  const std::vector<int> OutputShape(int idx);
+ protected:
   std::vector<EXPR *> add(const std::vector<EXPR *> &input);
   void Register(Node *node, std::string &&name) {
     if (node != nullptr) {
@@ -63,6 +63,7 @@ class Net : public Node {
       node->update_name(name);
     }
   }
+
  private:
   friend mindspore::Net;
   std::unordered_set<Node *> visited_;

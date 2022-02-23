@@ -23,8 +23,8 @@ namespace lite {
 DependM::DependM() : Node() {
   auto param = calloc(1, sizeof(OpParameter));
   if (param == nullptr) {
-  MS_LOG(ERROR) << "Cannot allocate parameter";
-  return;
+    MS_LOG(ERROR) << "Cannot allocate parameter";
+    return;
   }
   SetOpParam(param);
   set_primitive(schema::PrimitiveType_Depend);
@@ -34,11 +34,11 @@ namespace NN {
 Node *Depend() {
   auto d = new (std::nothrow) DependM();
   if (d == nullptr) {
-  MS_LOG(ERROR) << "Cannot allocate depend object";
+    MS_LOG(ERROR) << "Cannot allocate depend object";
   }
   return d;
 }
-}
+}  // namespace NN
 
-}
-}
+}  // namespace lite
+}  // namespace mindspore
