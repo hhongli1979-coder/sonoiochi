@@ -1,6 +1,6 @@
 # This is the Python adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
 #
-# Copyright 2020-2021 Huawei Technologies Co., Ltd
+# Copyright 2020-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -289,6 +289,17 @@ def get_obj_type(obj):
             raise TypeError(f"Not support for this object with type '{type(obj)}' and "
                             f"{'shape' if is_ndarray else 'value'} '{obj.shape if is_ndarray else obj}'.")
     return obj_type
+
+
+def get_obj_attr(obj, attr):
+    """Get attribute of object."""
+    try:
+        if hasattr(obj, attr):
+            return getattr(obj, attr)
+        return obj.__dict__[attr]
+    except Exception as e:
+        logger.error(f"'{obj.__class__.__name__}' object has no attribute or method: '{attr}'.")
+        raise e
 
 
 def get_class_instance_type(obj):

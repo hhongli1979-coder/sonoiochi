@@ -1,7 +1,7 @@
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -632,6 +632,11 @@ ClassInstanceTypeDef GetClassInstanceType(const py::object &obj) {
   auto class_type =
     ClassInstanceTypeDef(python_adapter::CallPyModFn(mod, PYTHON_MOD_GET_CLASS_INSTANCE_TYPE, obj).cast<int32_t>());
   return class_type;
+}
+
+py::object GetObjAttr(const py::object &obj, const string &attr) {
+  py::module mod = python_adapter::GetPyModule(PYTHON_MOD_PARSE_MODULE);
+  return python_adapter::CallPyModFn(mod, PYTHON_MOD_GET_OBJ_ATTR, obj, attr);
 }
 
 // Check the object is Cell Instance.
