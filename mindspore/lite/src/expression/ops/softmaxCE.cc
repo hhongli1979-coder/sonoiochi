@@ -30,7 +30,7 @@ Node *SoftmaxCrossEntropy() {
 namespace lite {
 
 SoftmaxCrossEntropyM::SoftmaxCrossEntropyM() {
-  auto param = calloc(1, sizeof(OpParameter)); 
+  auto param = calloc(1, sizeof(OpParameter));
   if (param == nullptr) {
     MS_LOG(ERROR) << "Cannot allocate parameter";
     return;

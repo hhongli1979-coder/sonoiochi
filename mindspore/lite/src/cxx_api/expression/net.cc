@@ -140,14 +140,9 @@ Net *Net::TrainNet(Node *optimizer, std::vector<Expr *> inputs) {
   }
   return this;
 }
-const std::vector<int> Net::InputShape(int idx) {
-  return impl_->InputShape(idx);
-}
+const std::vector<int> Net::InputShape(int idx) { return impl_->InputShape(idx); }
 
-const std::vector<int> Net::OutputShape(int idx) {
-    return impl_->OutputShape(idx);
-}
-
+const std::vector<int> Net::OutputShape(int idx) { return impl_->OutputShape(idx); }
 
 Net::~Net() {
   if (impl_ != nullptr) {

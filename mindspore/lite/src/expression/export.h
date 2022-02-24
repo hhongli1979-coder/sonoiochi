@@ -20,11 +20,11 @@
 #include <vector>
 #include <memory>
 #include <unordered_map>
+#include <string>
+#include <list>
+#include <map>
 #include <iostream>
 #include "src/expression/expr.h"
-
-
-
 
 namespace mindspore {
 
@@ -35,7 +35,7 @@ namespace lite {
 
 class ExportSession {
  public:
-  ExportSession(std::map<EXPR *, std::list<EXPR *>> &outmap) : outmap_(outmap) {}
+  explicit ExportSession(std::map<EXPR *, std::list<EXPR *>> &outmap) : outmap_(outmap) {}
   int Init(const std::string model_name, std::string version);
   void UpdateOutput(EXPR *expr, int id) { output_tensors_[expr] = id; }
   int GetOutput(EXPR *expr) { return output_tensors_.at(expr); }

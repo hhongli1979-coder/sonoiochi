@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_EXPRESSION_PARAMS_H_
-#define MINDSPORE_LITE_SRC_EXPRESSION_PARAMS_H_
+#ifndef MINDSPORE_LITE_SRC_EXPRESSION_PARAM_H_
+#define MINDSPORE_LITE_SRC_EXPRESSION_PARAM_H_
 
 #include <vector>
 #include <iostream>
@@ -59,4 +59,4 @@ class Param {
 }  // namespace lite
 }  // namespace mindspore
 
-#endif  // MINDSPORE_LITE_SRC_EXPRESSION_PARAMS_H_
+#endif  // MINDSPORE_LITE_SRC_EXPRESSION_PARAM_H_

@@ -14,20 +14,21 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_EXPRESSION_DENSE_H_
-#define MINDSPORE_LITE_SRC_EXPRESSION_DENSE_H_
+#ifndef MINDSPORE_LITE_SRC_EXPRESSION_OPS_DENSE_H_
+#define MINDSPORE_LITE_SRC_EXPRESSION_OPS_DENSE_H_
 
+#include <vector>
+#include <memory>
 #include "src/expression/node.h"
 #include "include/api/cfg.h"
 #include "inner/model_generated.h"
-#include <vector>
 
 namespace mindspore {
 namespace lite {
 class DenseM : public Node {
  public:
-  DenseM() = default;
-  DenseM(const DenseConfig &cfg);
+  explicit DenseM() = default;
+  explicit DenseM(const DenseConfig &cfg);
   std::vector<EXPR *> construct(const std::vector<EXPR *> &inputs) override;
   std::vector<EXPR *> Grad(EXPR *expr) override;
   int UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) override;
@@ -41,4 +42,4 @@ class DenseM : public Node {
 
 }  // namespace lite
 }  // namespace mindspore
-#endif  // MINDSPORE_LITE_SRC_EXPRESSION_DENSE_H_
+#endif  // MINDSPORE_LITE_SRC_EXPRESSION_OPS_DENSE_H_

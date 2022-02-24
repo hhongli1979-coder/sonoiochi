@@ -147,7 +147,7 @@ void NetRunner::InitAndFigureInputs() {
 
   graph_ = new mindspore::Graph(Mindspore::GraphType::kExpressionGraph);
   MS_ASSERT(graph_ != nullptr);
-  
+
   auto status = mindspore::Serialization::Load(ms_file_, mindspore::kMindIR, graph_);
   if (status != mindspore::kSuccess) {
     std::cout << "Error " << status << " during serialization of graph " << ms_file_;

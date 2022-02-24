@@ -89,25 +89,24 @@ Graph *ModelImpl::BuildTrain(Node *optimizer, std::vector<Expr *> inputs) {
   auto net_impl = NetImpl::GetImpl(graph_->net_.get());
   auto trained_net = net_impl->net()->TrainNet(opt, in);
   if (trained_net == nullptr) {
-      MS_LOG(ERROR) << "failed to train network";
-      return nullptr;
+    MS_LOG(ERROR) << "failed to train network";
+    return nullptr;
   }
   auto trained_fb = net_impl->MakeMs();
   auto mgraph = new (std::nothrow) mindspore::Graph(mindspore::Graph::Type::kExecutableGraph);
   if (mgraph == nullptr) {
-  MS_LOG(ERROR) << "Cannot allocate graph";
-  return nullptr;
+    MS_LOG(ERROR) << "Cannot allocate graph";
+    return nullptr;
   }
   auto buffer = std::get<0>(trained_fb);
   auto size = std::get<1>(trained_fb);
   auto status = mindspore::Serialization::Load(buffer, size, mindspore::kMindIR, mgraph);
   if (status != mindspore::kSuccess) {
-      MS_LOG(ERROR) << "serialization of graph from buffer failed";
-      return  nullptr;
+    MS_LOG(ERROR) << "serialization of graph from buffer failed";
+    return nullptr;
   }
   return mgraph;
 }
-
 
 Status ModelImpl::PrepareMetrics(Model *model, std::vector<session::Metrics *> *out_ms,
                                  std::vector<session::Metrics *> *adapter_ms) {

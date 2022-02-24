@@ -14,10 +14,12 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_EXPRESSION_ADAM_H_
-#define MINDSPORE_LITE_SRC_EXPRESSION_ADAM_H_
+#ifndef MINDSPORE_LITE_SRC_EXPRESSION_OPS_ADAM_H_
+#define MINDSPORE_LITE_SRC_EXPRESSION_OPS_ADAM_H_
 
 #include <vector>
+#include <set>
+#include <memory>
 #include "include/api/cfg.h"
 #include "src/expression/net.h"
 #include "inner/model_generated.h"
@@ -44,4 +46,4 @@ class AdamM : public Node {
 
 }  // namespace lite
 }  // namespace mindspore
-#endif  // MINDSPORE_LITE_SRC_EXPRESSION_ADAM_H_
+#endif  // MINDSPORE_LITE_SRC_EXPRESSION_OPS_ADAM_H_

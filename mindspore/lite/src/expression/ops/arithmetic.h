@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_EXPRESSION_ARITHMETIC_H_
-#define MINDSPORE_LITE_SRC_EXPRESSION_ARITHMETIC_H_
+#ifndef MINDSPORE_LITE_SRC_EXPRESSION_OPS_ARITHMETIC_H_
+#define MINDSPORE_LITE_SRC_EXPRESSION_OPS_ARITHMETIC_H_
 
 #include <vector>
 #include <memory>
@@ -73,4 +73,4 @@ Node *Div();
 }  // namespace NN
 }  // namespace lite
 }  // namespace mindspore
-#endif  // MINDSPORE_LITE_SRC_EXPRESSION_ARITHMETIC_H_
+#endif  // MINDSPORE_LITE_SRC_EXPRESSION_OPS_ARITHMETIC_H_

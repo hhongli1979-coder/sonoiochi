@@ -14,9 +14,10 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_EXPRESSION_ADDN_H_
-#define MINDSPORE_LITE_SRC_EXPRESSION_ADDN_H_
+#ifndef MINDSPORE_LITE_SRC_EXPRESSION_OPS_ADDN_H_
+#define MINDSPORE_LITE_SRC_EXPRESSION_OPS_ADDN_H_
 
+#include <memory>
 #include "src/expression/node.h"
 #include "inner/model_generated.h"
 
@@ -24,11 +25,11 @@ namespace mindspore {
 namespace lite {
 class AddN : public Node {
  public:
-  AddN([[maybe_unused]] int dummy);
+  explicit AddN([[maybe_unused]] int dummy);
   int UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) override;
 };
 
 }  // namespace lite
 }  // namespace mindspore
 
-#endif  // MINDSPORE_LITE_SRC_EXPRESSION_ADDN_H_
+#endif  // MINDSPORE_LITE_SRC_EXPRESSION_OPS_ADDN_H_

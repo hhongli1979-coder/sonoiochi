@@ -14,6 +14,9 @@
  * limitations under the License.
  */
 
+#include <algorithm>
+#include <utility>
+#include <functional>
 #include "src/expression/node.h"
 #include "src/expression/ops.h"
 #include "src/expression/export.h"
@@ -103,9 +106,7 @@ int Node::InferShape() {
     return RET_ERROR;
   }
   std::vector<EXPR *> expr;
-  for (auto &e : expr_) {
-    expr.push_back(&e);
-  }
+  std::transform(expr_.begin(), expr_.end(), expr.begin(), [](const EXPR &e) { return const_cast<EXPR *>(&e); });
   ret = CreateTensorFromExpr(expr, &out_tensors);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Failed in create out tensors";

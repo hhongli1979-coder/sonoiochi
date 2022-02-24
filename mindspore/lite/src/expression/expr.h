@@ -22,6 +22,7 @@
 #include <memory>
 #include <map>
 #include <functional>
+#include <string>
 #include "include/ms_tensor.h"
 #include "include/api/format.h"
 
@@ -32,7 +33,7 @@ class Node;
 
 class EXPR {
  public:
-  EXPR(Node *node) : node_(node) { SetSize(1); }
+  explicit EXPR(Node *node) : node_(node) { SetSize(1); }
   static void PrintDot(std::vector<EXPR *> vec);
   static void Replace(std::vector<EXPR *> vec, std::vector<EXPR *> old, std::vector<EXPR *> n);
   static void CreateOutputMap(std::vector<EXPR *> vec, std::map<EXPR *, std::list<EXPR *>> &outmap);

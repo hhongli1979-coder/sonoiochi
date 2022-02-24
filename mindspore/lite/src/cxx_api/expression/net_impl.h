@@ -28,8 +28,8 @@
 #include "src/expression/net.h"
 #include "src/expression/ops.h"
 
-#ifndef MINDSPORE_LITE_SRC_CXX_API_TRAIN_NET_IMPL_H_
-#define MINDSPORE_LITE_SRC_CXX_API_TRAIN_NET_IMPL_H_
+#ifndef MINDSPORE_LITE_SRC_CXX_API_EXPRESSION_NET_IMPL_H_
+#define MINDSPORE_LITE_SRC_CXX_API_EXPRESSION_NET_IMPL_H_
 
 namespace mindspore {
 
@@ -76,8 +76,8 @@ class NetImpl {
   std::vector<lite::EXPR *> construct(const std::vector<lite::EXPR *> &inputs);
   static std::shared_ptr<mindspore::NetImpl> &GetImpl(Net *net) { return net->impl_; }
   static Net *Connect(Net *net, lite::Net *lnet);
-  static std::shared_ptr<Net> GetNet(const Graph &g) {return g.net_;}
-  static void SetNet(Graph *g, std::shared_ptr<Net> n) { g->net_ = n;}
+  static std::shared_ptr<Net> GetNet(const Graph &g) { return g.net_; }
+  static void SetNet(Graph *g, std::shared_ptr<Net> n) { g->net_ = n; }
   static std::shared_ptr<Net> Import(const char *model_buf);
   Status TrainNet(Node *optimizer, const std::vector<Expr *> &inputs);
   const std::vector<int> InputShape(int idx);
@@ -91,4 +91,4 @@ class NetImpl {
 
 }  // namespace mindspore
 
-#endif  // MINDSPORE_LITE_SRC_CXX_API_TRAIN_NODE_IMPL_H_
+#endif  // MINDSPORE_LITE_SRC_CXX_API_EXPRESSION_NET_IMPL_H_

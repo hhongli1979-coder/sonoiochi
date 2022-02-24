@@ -18,7 +18,6 @@
 #include "src/expression/ops/transpose.h"
 #include "nnacl/arithmetic.h"
 #include "src/expression/import.h"
-#include "src/expression/ops/transpose.h"
 
 namespace mindspore {
 namespace lite {

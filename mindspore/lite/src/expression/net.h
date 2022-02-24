@@ -16,8 +16,16 @@
 
 #ifndef MINDSPORE_LITE_SRC_EXPRESSION_NET_H_
 #define MINDSPORE_LITE_SRC_EXPRESSION_NET_H_
-#include "src/expression/node.h"
 #include <stack>
+#include <memory>
+#include <set>
+#include <map>
+#include <utility>
+#include <string>
+#include <unordered_set>
+#include <list>
+#include <vector>
+#include "src/expression/node.h"
 #include "inner/model_generated.h"
 
 namespace mindspore {
@@ -33,7 +41,7 @@ class Net : public Node {
  public:
   Net() = default;
   virtual ~Net();
-  Net(std::string name) : Node(name) {}
+  explicit Net(std::string name) : Node(name) {}
   std::vector<EXPR *> construct(const std::vector<EXPR *> &inputs) override;
   std::vector<EXPR *> operator()(const std::vector<EXPR *> &inputs) override;
   std::vector<EXPR *> operator()(const std::initializer_list<EXPR *> &&inputs) override;
@@ -55,6 +63,7 @@ class Net : public Node {
   void set_impl(std::shared_ptr<mindspore::NetImpl> impl) { impl_ = impl; }
   const std::vector<int> InputShape(int idx);
   const std::vector<int> OutputShape(int idx);
+
  protected:
   std::vector<EXPR *> add(const std::vector<EXPR *> &input);
   void Register(Node *node, std::string &&name) {
@@ -86,7 +95,7 @@ class NetWithLoss : public Net {
     REG(net_);
     REG(loss_fn_);
     loss_fn_->set_name("_loss_fn");
-  };
+  }
   std::vector<EXPR *> construct(const std::vector<EXPR *> &inputs) {
     auto input = inputs[0];
     auto label = inputs[1];

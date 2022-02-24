@@ -179,6 +179,7 @@ class MS_API NetTrain {
     }
     return meanError;
   }
+
  private:
   // call GenerateInputData or ReadInputFile to init inputTensors
   int LoadInput(Vector<tensor::MSTensor *> *ms_inputs);
@@ -219,7 +220,6 @@ class MS_API NetTrain {
   }
 
   // tensorData need to be converter first
-  
 
   int MarkPerformance(const std::unique_ptr<session::LiteSession> &session);
   int MarkAccuracy(const std::unique_ptr<session::LiteSession> &session, bool enforce_accuracy = true);

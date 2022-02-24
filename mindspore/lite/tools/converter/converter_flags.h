@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_CONVERTER_FLAGS_H
-#define MINDSPORE_LITE_TOOLS_CONVERTER_CONVERTER_FLAGS_H
+#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_CONVERTER_FLAGS_H_
+#define MINDSPORE_LITE_TOOLS_CONVERTER_CONVERTER_FLAGS_H_
 
 #include <string>
 #include <vector>
@@ -108,4 +108,4 @@ std::string GetStrFromConfigFile(const std::string &file, const std::string &tar
 }  // namespace converter
 }  // namespace mindspore
 
-#endif
+#endif  // MINDSPORE_LITE_TOOLS_CONVERTER_CONVERTER_FLAGS_H_

@@ -27,12 +27,9 @@
 #include "src/common/log_adapter.h"
 #include "src/lite_session.h"
 
-
 namespace mindspore {
 
-
 std::function<int(void *)> ExpressionCallback;
-
 
 Key::Key(const char *dec_key, size_t key_len) {
   len = 0;
@@ -137,14 +134,14 @@ Status Serialization::Load(const std::vector<char> &file, ModelType model_type, 
     *graph = Graph(graph_data);
     return kSuccess;
   } else {
-       auto loader = CreateExpressionLoader();
-       if (loader == nullptr) {
-         MS_LOG(ERROR) << "Unsupported Feature.";
-         return kLiteError;
-       }
-       auto net = loader(model_buf);
-       *graph = Graph(net);
-       return kSuccess;
+    auto loader = CreateExpressionLoader();
+    if (loader == nullptr) {
+      MS_LOG(ERROR) << "Unsupported Feature.";
+      return kLiteError;
+    }
+    auto net = loader(model_buf);
+    *graph = Graph(net);
+    return kSuccess;
   }
 }
 

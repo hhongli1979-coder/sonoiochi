@@ -15,8 +15,9 @@
  * limitations under the License.
  */
 
-#include "src/expression/ops.h"
 #include <numeric>
+#include <algorithm>
+#include "src/expression/ops.h"
 #include "src/expression/ops_utils.h"
 #include "src/expression/param.h"
 #include "include/api/cfg.h"

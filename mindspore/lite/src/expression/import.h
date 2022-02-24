@@ -19,6 +19,7 @@
 
 #include <string>
 #include <unordered_map>
+#include <memory>
 #include "nnacl/op_base.h"
 #include "src/expression/net.h"
 

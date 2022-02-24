@@ -26,7 +26,7 @@ namespace mindspore {
 Sequential::Sequential() {}
 
 lite::Node *Sequential::GetNode(NetBase *element) {
-  lite::Node *lite_node;
+  lite::Node *lite_node = nullptr;
   switch (element->type()) {
     case kNodeType: {
       Node *node = reinterpret_cast<Node *>(element);
@@ -104,7 +104,7 @@ Status NetImpl::TrainNet(Node *optimizer, const std::vector<Expr *> &inputs) {
   return kSuccess;
 }
 
-std::pair<uint8_t *, size_t>  NetImpl::MakeMs() {
+std::pair<uint8_t *, size_t> NetImpl::MakeMs() {
   auto trained_graph = net()->MakeMs();
   if (trained_graph == nullptr) {
     MS_LOG(ERROR) << "cannot create flat buffer";
@@ -119,23 +119,16 @@ std::pair<uint8_t *, size_t>  NetImpl::MakeMs() {
   return std::make_pair(buffer, size);
 }
 
-const std::vector<int> NetImpl::InputShape(int idx) {
-  return net_->InputShape(idx);
-}
+const std::vector<int> NetImpl::InputShape(int idx) { return net_->InputShape(idx); }
 
-const std::vector<int> NetImpl::OutputShape(int idx) {
-  return net_->OutputShape(idx);
-}
+const std::vector<int> NetImpl::OutputShape(int idx) { return net_->OutputShape(idx); }
 
 class SetUp {
-  public:
-  SetUp() {
-    CreateExpressionLoader(NetImpl::Import);
-  }
+ public:
+  SetUp() { CreateExpressionLoader(NetImpl::Import); }
 };
 
 static SetUp dummy;
-
 
 namespace NN {
 Net *Sequential() {
@@ -160,13 +153,13 @@ Net *NetWithLoss(Net *net, Node *loss) {
 std::shared_ptr<Graph> GraphWithLoss(Graph *graph, Node *loss) {
   auto net = std::make_unique<Net>(*graph);
   if (net == nullptr) {
-  MS_LOG(ERROR) << "Cannot allocate network";
-  return nullptr;
+    MS_LOG(ERROR) << "Cannot allocate network";
+    return nullptr;
   }
   auto loss_net = std::shared_ptr<Net>(NetWithLoss(net.get(), loss));
   if (loss_net == nullptr) {
-  MS_LOG(ERROR) << "Cannot allocate network";
-   return nullptr;
+    MS_LOG(ERROR) << "Cannot allocate network";
+    return nullptr;
   }
   net.release();
   auto mgraph = std::make_shared<Graph>(loss_net);

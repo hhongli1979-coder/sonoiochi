@@ -14,11 +14,12 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_EXPRESSION_CONV_H_
-#define MINDSPORE_LITE_SRC_EXPRESSION_CONV_H_
+#ifndef MINDSPORE_LITE_SRC_EXPRESSION_OPS_CONV_H_
+#define MINDSPORE_LITE_SRC_EXPRESSION_OPS_CONV_H_
 
 #include <vector>
 #include <memory>
+#include <string>
 #include "include/api/cfg.h"
 #include "src/expression/node.h"
 
@@ -56,4 +57,4 @@ class ConvFilterGradM : public Node {
 }  // namespace lite
 }  // namespace mindspore
 
-#endif  // MINDSPORE_LITE_SRC_EXPRESSION_CONV_H_
+#endif  // MINDSPORE_LITE_SRC_EXPRESSION_OPS_CONV_H_

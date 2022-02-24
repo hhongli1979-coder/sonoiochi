@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_EXPRESSION_FLATTEN_H_
-#define MINDSPORE_LITE_SRC_EXPRESSION_FLATTEN_H_
+#ifndef MINDSPORE_LITE_SRC_EXPRESSION_OPS_FLATTEN_H_
+#define MINDSPORE_LITE_SRC_EXPRESSION_OPS_FLATTEN_H_
 
 #include <memory>
 #include <vector>
@@ -35,4 +35,4 @@ class FlattenM : public Node {
 }  // namespace lite
 }  // namespace mindspore
 
-#endif  // MINDSPORE_LITE_SRC_EXPRESSION_FLATTEN_H_
+#endif  // MINDSPORE_LITE_SRC_EXPRESSION_OPS_FLATTEN_H_

@@ -14,10 +14,11 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_EXPRESSION_SOFTMAXCE_H_
-#define MINDSPORE_LITE_SRC_EXPRESSION_SOFTMAXCE_H_
+#ifndef MINDSPORE_LITE_SRC_EXPRESSION_OPS_SOFTMAXCE_H_
+#define MINDSPORE_LITE_SRC_EXPRESSION_OPS_SOFTMAXCE_H_
 
 #include <vector>
+#include <memory>
 #include "src/expression/node.h"
 #include "inner/model_generated.h"
 
@@ -37,4 +38,4 @@ Node *SoftmaxCrossEntropy();
 
 }  // namespace lite
 }  // namespace mindspore
-#endif
+#endif  // MINDSPORE_LITE_SRC_EXPRESSION_OPS_SOFTMAXCE_H_
