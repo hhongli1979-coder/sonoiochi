@@ -1,0 +1,419 @@
+/**
+ * Copyright 2022 Huawei Technologies Co., Ltd
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+#include <thrust/reduce.h>
+#include <stdio.h>
+#include <algorithm>
+#include "correlation_impl.cuh"
+#include "plugin/device/gpu/hal/device/cuda_common.h"
+
+#define CUDA_NUM_THREADS 1024
+#define THREADS_PER_BLOCK 32
+#define FULL_MASK 0xffffffff
+
+template<typename T>
+__global__ void correlationInitKernel(size_t size_init, T *input) {
+  for (int thread_idx = blockIdx.x * blockDim.x + threadIdx.x; thread_idx < size_init;
+       thread_idx += blockDim.x * gridDim.x) {
+    input[thread_idx] = static_cast<T>(.0);
+  }
+}
+
+
+template<typename T>
+__forceinline__ __device__ T warpReduceSum(T val) {
+        for (int offset = 16; offset > 0; offset /= 2)
+                val += __shfl_down_sync(FULL_MASK, val, offset);
+        return val;
+}
+
+
+template<typename T>
+__forceinline__ __device__ T blockReduceSum(T val) {
+        static __shared__ T shared[32];
+        int lane = threadIdx.x % warpSize;
+        int wid = threadIdx.x / warpSize;
+        val = warpReduceSum(val);
+        if (lane == 0)
+                shared[wid] = val;
+
+        __syncthreads();
+
+        val = (threadIdx.x < blockDim.x / warpSize) ? shared[lane] : 0;
+
+        if (wid == 0)
+                val = warpReduceSum(val);
+        return val;
+}
+
+template<typename T>
+__global__ void NCHW2NHWAndpad_kernel(const T* input, T* padded_input,
+            const int channels, const int height, const int width, const int pad_size) {
+    // n (batch size), c (num of channels), y (height), x (width)
+    int n = blockIdx.x;
+    int y = blockIdx.y;
+    int x = blockIdx.z;
+
+    int ch_off = threadIdx.x;
+
+    int dimcyx = channels * height * width;
+    int dimyx = height * width;
+
+    int p_dimx = (width + 2 * pad_size);
+    int p_dimy = (height + 2 * pad_size);
+    int p_dimyxc = channels * p_dimy * p_dimx;
+    int p_dimxc = p_dimx * channels;
+
+    for (int c = ch_off; c < channels; c += THREADS_PER_BLOCK) {
+      T value = input[n * dimcyx + c * dimyx + y * width + x];
+      padded_input[n * p_dimyxc + (y + pad_size) * p_dimxc + (x + pad_size) * channels + c] = value;
+    }
+}
+
+template <typename T>
+void NCHW2NHWAndpad(T* input, T* padded_input,
+                int batchSize, int channels, int height, int width, int pad_size, cudaStream_t stream) {
+    dim3 blocks_grid(batchSize, height, width);
+    dim3 threads_block(THREADS_PER_BLOCK);
+    int padded_size = batchSize * (height+2*pad_size) * (width+2*pad_size) *channels;
+    correlationInitKernel<<<GET_BLOCKS(padded_size), GET_THREADS, 0, stream>>>(padded_size, padded_input);
+    NCHW2NHWAndpad_kernel<T><<<blocks_grid, threads_block, 0, stream>>>
+                        (input, padded_input, channels, height, width, pad_size);
+}
+
+
+template<typename T>
+__global__ void correlation_forward(T*  output, const int nOutputChannels,
+                const int outputHeight, const int outputWidth,
+                const T* rInput1, const T* rInput2, const int nInputChannels,
+                const int pInputHeight, const int pInputWidth,
+                const int kernel_size, const int max_displacement, const int stride1, const int stride2) {
+        int32_t kernel_radius = (kernel_size - 1) / 2;
+
+        int32_t displacement_radius = max_displacement / stride2;
+
+        int32_t displacement_size = 2 * displacement_rad + 1;
+
+        int32_t n = blockIdx.x;
+        int32_t y1 = blockIdx.y * stride1 + max_displacement;
+        int32_t x1 = blockIdx.z * stride1 + max_displacement;
+        int32_t c = threadIdx.x;
+
+        int32_t pdim_yxc = pInputHeight * pInputWidth * nInputChannels;
+
+        int32_t pdim_xc = pInputWidth * nInputChannels;
+
+        int32_t pdim_c = nInputChannels;
+
+        int32_t tdim_cyx = nOutputChannels * outputHeight * outputWidth;
+        int32_t tdim_yx = outputHeight * outputWidth;
+        int32_t tdim_x = outputWidth;
+
+        int32_t nums = kernel_size * kernel_size * pdimc;
+
+        // element-wise product along channel axis
+        for (int tj = -displacement_radius; tj <= displacement_radius; ++tj) {
+                for (int ti = -displacement_radius; ti <= displacement_radius; ++ti) {
+                        int x2 = x1 + ti * stride2;
+                        int y2 = y1 + tj * stride2;
+
+                        float acc = 0.0f;
+
+                        for (int j = -kernel_radius; j <= kernel_radius; ++j) {
+                                for (int i = -kernel_radius; i <= kernel_radius; ++i) {
+                                        // THREADS_PER_BLOCK
+                                        #pragma unroll
+                                        for (int ch = c; ch < pdim_c; ch += blockDim.x) {
+                                                int index1 = n * pdim_yxc + (y1 + j) * pdim_xc
+                                                                + (x1 + i) * pdim_c + ch;
+                                                int index2 = n * pdim_yxc + (y2 + j) * pdim_xc
+                                                                + (x2 + i) * pdim_c + ch;
+                                                acc += static_cast<float>(rInput1[index1] * rInput2[index2]);
+                                        }
+                                }
+                        }
+
+                        if (blockDim.x == warpSize) {
+                            __syncwarp();
+                            acc = warpReduceSum(acc);
+                        } else {
+                            __syncthreads();
+                            acc = blockReduceSum(acc);
+                        }
+
+                        if (threadIdx.x == 0) {
+                                int tc = (tj + displacement_radius) * displacement_size
+                                                + (ti + displacement_radius);
+                                const int tindex = n * tdim_cyx + tc * tdim_yx + blockIdx.y * tdim_x
+                                                + blockIdx.z;
+                                output[tindex] = static_cast<T>(acc / nums);
+                        }
+                }
+        }
+}
+
+
+template<typename T>
+void correlation(T *output, int batchSize, int outputChannels, int outputHeight, int outputWidth,
+                 int inputChannels, int inputHeight, int inputWidth,
+                 T *x1, T *x2, int kernel_size, int max_displacement,
+                 int stride1, int stride2, cudaStream_t stream) {
+
+    dim3 threadsPerBlock(THREADS_PER_BLOCK);
+    dim3 totalBlocksCorr(batchSize, outputHeight, outputWidth);
+
+    int output_size = batchSize*outputChannels*outputWidth*outputHeight;
+    correlationInitKernel<<<GET_BLOCKS(output_size), GET_THREADS, 0, stream>>>(output_size, output);
+    correlation_forward<T><<<totalBlocksCorr, threadsPerBlock, 0, stream>>>
+                        (output, outputChannels, outputHeight, outputWidth,
+                         x1, x2, inputChannels, inputHeight, inputWidth,
+                         kernel_size,
+                         max_displacement,
+                         stride1,
+                         stride2);
+}
+
+template <typename T>
+__global__ void correlation_backward_input1(int item, T *gradInput1,
+                                            int nInputChannels, int inputHeight, int inputWidth,
+                                            const T *gradOutput, int nOutputChannels, int outputHeight, int outputWidth,
+                                            const T *rInput2, int pad_size, int kernel_size, int max_displacement,
+                                            int stride1, int stride2) {
+    // n (batch size), c (num of channels), y (height), x (width)
+    int n = item;
+    int y = blockIdx.x * stride1 + pad_size;
+    int x = blockIdx.y * stride1 + pad_size;
+    int c = blockIdx.z;
+    int tch_off = threadIdx.x;
+
+    int kernel_radius = (kernel_size - 1) / 2;
+    int displacement_radius = max_displacement / stride2;
+    int displacement_size = 2 * displacement_radius + 1;
+
+    int x_min = (x - kernel_radius - max_displacement) / stride1;
+    int y_min = (y - kernel_radius - max_displacement) / stride1;
+    int x_max = (x + kernel_radius - max_displacement) / stride1;
+    int y_max = (y + kernel_radius - max_displacement) / stride1;
+
+    if (x_max < 0 || y_max < 0 || x_min >= outputWidth || y_min >= outputHeight) {
+          // assumes gradInput1 is pre-allocated and zero filled
+        return;
+    }
+
+    if (x_min > x_max || y_min > y_max) {
+          // assumes gradInput1 is pre-allocated and zero filled
+        return;
+    }
+
+    x_min = max(0, x_min);
+    x_max = min(outputWidth-1, x_max);
+
+    y_min = max(0, y_min);
+    y_max = min(outputHeight-1, y_max);
+
+    int pInputWidth = inputWidth + 2 * pad_size;
+    int pInputHeight = inputHeight + 2 * pad_size;
+
+    int pdim_yxc = pInputHeight * pInputWidth * nInputChannels;
+    int pdim_xc = pInputWidth * nInputChannels;
+    int pdim_c = nInputChannels;
+
+    int tdim_cyx = nOutputChannels * outputHeight * outputWidth;
+    int tdim_yx = outputHeight * outputWidth;
+    int tdim_x = outputWidth;
+
+    int odim_cyx = nInputChannels * inputHeight* inputWidth;
+    int odim_yx = inputHeight * inputWidth;
+    int odim_x = inputWidth;
+
+    T nums = kernel_size * kernel_size * nInputChannels;
+
+    __shared__ T prod_sum[THREADS_PER_BLOCK];
+    prod_sum[tch_off] = 0;
+
+    for (int tc = tch_off; tc < nOutputChannels; tc += THREADS_PER_BLOCK) {
+      int i2 = (tc % displacement_size - displacement_radius) * stride2;
+      int j2 = (tc / displacement_size - displacement_radius) * stride2;
+      int index2 = n * pdim_yxc + (y + j2)* pdim_xc + (x + i2) * pdim_c + c;
+
+      T val2 = rInput2[index2];
+
+      for (int j = y_min; j <= y_max; ++j) {
+        for (int i = x_min; i <= x_max; ++i) {
+          int tindex = n * tdim_cyx + tc * tdim_yx + j * tdim_x + i;
+          prod_sum[tch_off] += gradOutput[tindex] * val2;
+        }
+      }
+    }
+    __syncthreads();
+
+    if (tch_off == 0) {
+      T reduce_sum = 0;
+      for (int index = 0; index < THREADS_PER_BLOCK; index++) {
+          reduce_sum += prod_sum[index];
+      }
+      const int index1 = n * odim_cyx + c * odim_yx + (y - pad_size) * odim_x + (x - pad_size);
+      gradInput1[index1] = reduce_sum / nums;
+    }
+}
+
+template <typename T>
+__global__ void correlation_backward_input2(int item, T  *gradInput2, int nInputChannels, int inputHeight,
+                                            int inputWidth, const T *gradOutput,
+                                            int nOutputChannels, int outputHeight, int outputWidth,
+                                            const T *rInput1, int pad_size, int kernel_size, int max_displacement,
+                                            int stride1, int stride2) {
+    // n (batch size), c (num of channels), y (height), x (width)
+    int n = item;
+    int y = blockIdx.x * stride1 + pad_size;
+    int x = blockIdx.y * stride1 + pad_size;
+    int c = blockIdx.z;
+
+    int tch_off = threadIdx.x;
+
+    int kernel_radius = (kernel_size - 1) / 2;
+    int displacement_radius = max_displacement / stride2;
+    int displacement_size = 2 * displacement_radius + 1;
+
+    int pInputWidth = inputWidth + 2 * pad_size;
+    int pInputHeight = inputHeight + 2 * pad_size;
+
+    int pdim_yxc = pInputHeight * pInputWidth * nInputChannels;
+    int pdim_xc = pInputWidth * nInputChannels;
+    int pdim_c = nInputChannels;
+
+    int tdim_cyx = nOutputChannels * outputHeight * outputWidth;
+    int tdim_yx = outputHeight * outputWidth;
+    int tdim_x = outputWidth;
+
+    int odim_cyx = nInputChannels * inputHeight* inputWidth;
+    int odim_yx = inputHeight * inputWidth;
+    int odim_x = inputWidth;
+
+    T nums = kernel_size * kernel_size * nInputChannels;
+    __shared__ T prod_sum[THREADS_PER_BLOCK];
+    prod_sum[tch_off] = 0;
+
+    for (int tc = tch_off; tc < nOutputChannels; tc += THREADS_PER_BLOCK) {
+      int i2 = (tc % displacement_size - displacement_radius) * stride2;
+      int j2 = (tc / displacement_size - displacement_radius) * stride2;
+
+      int x_min = (x - kernel_radius - max_displacement - i2) / stride1;
+      int y_min = (y - kernel_radius - max_displacement - j2) / stride1;
+
+      int x_max = (x + kernel_radius - max_displacement - i2) / stride1;
+      int y_max = (y + kernel_radius - max_displacement - j2) / stride1;
+
+      if (x_max < 0 || y_max < 0 || x_min >= outputWidth || y_min >= outputHeight) {
+          // assumes gradInput2 is pre-allocated and zero filled
+        continue;
+      }
+
+      if (x_min > x_max || y_min > y_max) {
+          // assumes gradInput2 is pre-allocated and zero filled
+          continue;
+      }
+
+      x_min = max(0, x_min);
+      x_max = min(outputWidth-1, x_max);
+
+      y_min = max(0, y_min);
+      y_max = min(outputHeight-1, y_max);
+
+      int index1 = n * pdim_yxc + (y - j2)* pdim_xc + (x - i2) * pdim_c + c;
+      T val1 = rInput1[index1];
+      for (int j = y_min; j <= y_max; ++j) {
+        for (int i = x_min; i <= x_max; ++i) {
+          int tindex = n * tdim_cyx + tc * tdim_yx + j * tdim_x + i;
+          prod_sum[tch_off] += gradOutput[tindex] * val1;
+        }
+      }
+    }
+
+    __syncthreads();
+
+    if (tch_off == 0) {
+      T reduce_sum = 0;
+      for (int index = 0; index < THREADS_PER_BLOCK; index++) {
+          reduce_sum += prod_sum[index];
+      }
+      const int index2 = n * odim_cyx + c * odim_yx + (y - pad_size) * odim_x + (x - pad_size);
+      gradInput2[index2] = reduce_sum / nums;
+    }
+}
+
+
+template <typename T>
+void correlationGrad(T *gradOutput, int batchSize, int gradOutputChannels,
+                    int outputHeight, int outputWidth,
+                    T *input1, T *input2, int inputChannels, int pInputHeight, int pInputWidth,
+                    T *gradInput1, T *gradInput2,
+                    int pad_size, int kernel_size, int max_displacement,
+                    int stride1, int stride2, cudaStream_t stream) {
+
+    int inputWidth = pInputWidth - 2* pad_size;
+    int inputHeight = pInputHeight - 2* pad_size;
+
+    dim3 threadsPerBlock(THREADS_PER_BLOCK);
+    dim3 totalBlocksCorr(inputHeight, inputWidth, inputChannels);
+
+    int gradInput1_size = batchSize*inputChannels*inputHeight*inputWidth;
+    correlationInitKernel<<<GET_BLOCKS(gradInput1_size), GET_THREADS, 0, stream>>>(gradInput1_size, gradInput1);
+    for (int n = 0; n < batchSize; ++n) {
+      correlation_backward_input1<T><<<totalBlocksCorr, threadsPerBlock, 0, stream>>> (
+              n, gradInput1, inputChannels, inputHeight, inputWidth,
+              gradOutput, gradOutputChannels, outputHeight, outputWidth,
+              input2, pad_size, kernel_size, max_displacement, stride1, stride2);
+    }
+
+    int gradInput2_size = batchSize*inputChannels*inputHeight*inputWidth;
+    correlationInitKernel<<<GET_BLOCKS(gradInput2_size), GET_THREADS, 0, stream>>>(gradInput2_size, gradInput2);
+    for (int n = 0; n < batchSize; n++) {
+      correlation_backward_input2<T><<<totalBlocksCorr, threadsPerBlock, 0, stream>>>(
+            n, gradInput2, inputChannels, inputHeight, inputWidth,
+            gradOutput, gradOutputChannels, outputHeight, outputWidth,
+            input1, pad_size, kernel_size, max_displacement, stride1, stride2);
+    }
+}
+
+
+template void correlation<float>(float *output, int batchSize, int outputChannels, int outputHeight, int outputWidth,
+                 int inputChannels, int inputHeight, int inputWidth,
+                 float *x1, float *x2, int kernel_size, int max_displacement,
+                 int stride1, int stride2, cudaStream_t stream);
+
+template void correlation<half>(half *output, int batchSize, int outputChannels, int outputHeight, int outputWidth,
+                 int inputChannels, int inputHeight, int inputWidth,
+                 half *x1, half *x2, int kernel_size, int max_displacement,
+                 int stride1, int stride2, cudaStream_t stream);
+
+template void correlationGrad<float>(float *gradOutput, int batchSize, int gradOutputChannels,
+                    int outputHeight, int outputWidth,
+                    float *input1, float *input2, int inputChannels, int pInputHeight, int pInputWidth,
+                    float *gradInput1, float *gradInput2,
+                    int pad_size, int kernel_size, int max_displacement, int stride1, int stride2, cudaStream_t stream);
+
+template void correlationGrad<half>(half *gradOutput, int batchSize, int gradOutputChannels,
+                    int outputHeight, int outputWidth,
+                    half *input1, half *input2, int inputChannels, int pInputHeight, int pInputWidth,
+                    half *gradInput1, half *gradInput2,
+                    int pad_size, int kernel_size, int max_displacement, int stride1, int stride2, cudaStream_t stream);
+
+template void NCHW2NHWAndpad<float>(float* input, float* output, int batchSize, int channels, int height, int width,
+                                    int pad_size, cudaStream_t stream);
+
+template void NCHW2NHWAndpad<half>(half* input, half* output, int batchSize, int channels, int height, int width,
+                                    int pad_size, cudaStream_t stream);
