@@ -85,8 +85,7 @@ bool ConstFoldWithInferShape::CheckCanCommonFold(const CNodePtr &cnode) const {
   if (IsSpecialType(cnode)) {
     return false;
   }
-  if ((IsMarkedTrainOp(cnode) && !CheckPrimitiveType(cnode, prim::kPrimTranspose)) ||
-      CheckPrimitiveType(cnode, prim::kPrimCustom)) {
+  if (IsMarkedTrainOp(cnode) || CheckPrimitiveType(cnode, prim::kPrimCustom)) {
     return false;
   }
   auto inputs = cnode->inputs();
