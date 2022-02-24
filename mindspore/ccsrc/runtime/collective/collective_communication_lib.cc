@@ -29,6 +29,7 @@ bool CollectiveCommunicationLib::Finalize() {
       return false;
     }
   }
+
   groups_.clear();
   initialized_ = false;
   return true;

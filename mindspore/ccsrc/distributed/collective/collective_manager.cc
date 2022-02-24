@@ -19,6 +19,7 @@
 #include <vector>
 #include <memory>
 #include "utils/ms_context.h"
+#include "runtime/recovery/recovery_context.h"
 
 namespace mindspore {
 namespace distributed {
@@ -60,7 +61,7 @@ std::shared_ptr<CollectiveManager> CollectiveManager::instance() {
 }
 
 bool CollectiveManager::Initialize() {
-  if (inited_) {
+  if (inited_ && !runtime::recovery::RecoveryContext::GetInstance()->need_reinit_collective()) {
     return true;
   }
 
@@ -116,6 +117,7 @@ bool CollectiveManager::CreateCommunicationGroup(const std::string &group_name,
     return false;
   }
 
+  MS_LOG(WARNING) << "lzylog group name : " << group_name;
   // Step 3: Generate device information of the root node.
   CommunicationGroupPtr group = device_comm_lib_instance_->GetGroup(group_name);
   MS_EXCEPTION_IF_NULL(group);
@@ -127,15 +129,53 @@ bool CollectiveManager::CreateCommunicationGroup(const std::string &group_name,
   if (!host_comm_lib_instance_->Broadcast(root_info, root_info, root_info_size, TypeId::kNumberTypeInt8, 0,
                                           group_name)) {
     MS_LOG(ERROR) << "Broadcast for device root info failed on the host side.";
+    if (runtime::recovery::RecoveryContext::GetInstance()->enable_recovery()) {
+      runtime::recovery::RecoveryContext::GetInstance()->set_recovery_status(
+        runtime::recovery::RecoveryStatus::kBroadcastUniqueIDFailed);
+    }
     return false;
   }
+  MS_LOG(WARNING) << "lzylog finish Broadcast for device root info";
 
   // Step 5: Initialize communication group on the device side.
-  if (!group->Initialize(root_info)) {
-    MS_LOG(ERROR) << "Initialize group on the device side failed.";
-    return false;
+  // if (!group->Initialize(root_info)) {
+  //   MS_LOG(WARNING) << "lzylog init nccl failed";
+  //   return false;
+  // }
+  // return true;
+  bool init_group_successed = false;
+  bool init_group_failed = false;
+  std::condition_variable thread_blocker;
+  init_group_thread_ = std::make_unique<std::thread>([&] {
+    device_ctx_->Initialize();
+    MS_LOG(WARNING) << "lzylog begin init nccl";
+    if (!group->Initialize(root_info)) {
+      MS_LOG(WARNING) << "lzylog finish init nccl";
+      MS_LOG(ERROR) << "Initialize group on the device side failed.";
+      std::unique_lock<std::mutex> lock(init_group_mutex_);
+      init_group_failed = true;
+      thread_blocker.notify_one();
+      return;
+    }
+
+    {
+      std::unique_lock<std::mutex> lock(init_group_mutex_);
+      init_group_successed = true;
+      thread_blocker.notify_one();
+    }
+  });
+  init_group_thread_->detach();
+
+  const int64_t kTimeToWait = 180;
+  std::unique_lock<std::mutex> locker(init_group_mutex_);
+  (void)thread_blocker.wait_for(locker, std::chrono::seconds(kTimeToWait),
+                                [&] { return init_group_successed || init_group_failed; });
+
+  if (!init_group_successed && runtime::recovery::RecoveryContext::GetInstance()->enable_recovery()) {
+    runtime::recovery::RecoveryContext::GetInstance()->set_recovery_status(
+      runtime::recovery::RecoveryStatus::kInitNcclFailed);
   }
-  return true;
+  return init_group_successed;
 }
 
 bool CollectiveManager::DestroyCommunicationGroup(const std::string &group_name) {
@@ -164,6 +204,7 @@ uint32_t CollectiveManager::GetGroupSize(const std::string &group_name) {
 }
 
 bool CollectiveManager::Finalize() {
+  MS_LOG(WARNING) << "lzylog begin111 finalize CollectiveManager";
   if (finalized_) {
     return true;
   }
@@ -179,6 +220,7 @@ bool CollectiveManager::Finalize() {
   }
 
   finalized_ = true;
+  MS_LOG(WARNING) << "lzylog end 111 finalize CollectiveManager";
   return true;
 }
 
@@ -206,6 +248,10 @@ bool CollectiveManager::InitHostCommlib() {
   if (!host_comm_lib_instance_->Initialize(global_rank_id_, global_rank_size_)) {
     MS_LOG(ERROR) << "Failed to initialize communication library on host side.";
     return false;
+  }
+
+  if (!global_group_ranks_.empty()) {
+    global_group_ranks_.clear();
   }
 
   // Reassign 'global_rank_id_' and 'global_rank_size_'. Generate global communication group ranks.
@@ -246,6 +292,7 @@ bool CollectiveManager::InitDeviceCommLib() {
     MS_LOG(ERROR) << "Failed to initialize communication library on device side.";
     return false;
   }
+  MS_LOG(WARNING) << "lzylog global id: " << global_rank_id_ << ", global rank size: " << global_rank_size_;
   MS_LOG(INFO) << "Communication library on device side is successfully initialized.";
   return true;
 }
@@ -271,13 +318,28 @@ bool CollectiveManager::AssignLocalRank() {
     return false;
   }
   all_host_hashs[global_rank_id_] = host_hash;
+  for (uint32_t i = 0; i < global_rank_size_; i++) {
+    MS_LOG(WARNING) << "lzylog before allgather all host hashs[" << i << "] is " << all_host_hashs[i];
+  }
 
   MS_EXCEPTION_IF_NULL(host_comm_lib_instance_);
+
   // AllGather host names across the global communication group.
-  if (!host_comm_lib_instance_->AllGather(&host_hash, all_host_hashs, 1, TypeId::kNumberTypeUInt64,
-                                          host_global_group_name_)) {
+  if (runtime::recovery::RecoveryContext::GetInstance()->enable_recovery()) {
+    while (!host_comm_lib_instance_->AllGather(&host_hash, all_host_hashs, 1, TypeId::kNumberTypeUInt64,
+                                               host_global_group_name_)) {
+      MS_LOG(WARNING) << "AllGather for host names failed, begin retry";
+    }
+    local_rank_id_ = 0;
+    MS_LOG(WARNING) << "lzylog finish AllGather for host_hash";
+  } else if (!host_comm_lib_instance_->AllGather(&host_hash, all_host_hashs, 1, TypeId::kNumberTypeUInt64,
+                                                 host_global_group_name_)) {
     MS_LOG(ERROR) << "AllGather for host names failed.";
     return false;
+  }
+
+  for (uint32_t i = 0; i < global_rank_size_; i++) {
+    MS_LOG(WARNING) << "lzylog after allgather all host hashs[" << i << "] is " << all_host_hashs[i];
   }
 
   // Accumulate rank id.

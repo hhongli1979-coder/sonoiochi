@@ -23,6 +23,7 @@
 #include <string>
 #include <map>
 #include "plugin/device/gpu/kernel/nccl/nccl_gpu_kernel.h"
+#include "runtime/recovery/recovery_context.h"
 
 namespace mindspore {
 namespace kernel {
@@ -49,6 +50,12 @@ class NcclCollectiveGpuKernel : public NcclGpuKernelMod {
     if (is_null_input_) {
       return true;
     }
+
+    if (runtime::recovery::RecoveryContext::GetInstance()->need_reinit_collective()) {
+      MS_LOG(WARNING) << "Collective communication need reinitialize";
+      return true;
+    }
+
     switch (nccl_kernel_type_) {
       case NCCL_ALL_REDUCE: {
         LaunchAllReduce(inputs, outputs, stream_ptr);

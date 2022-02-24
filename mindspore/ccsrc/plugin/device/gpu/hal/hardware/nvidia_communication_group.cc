@@ -15,6 +15,7 @@
  */
 
 #include "plugin/device/gpu/hal/hardware/nvidia_communication_group.h"
+#include <iostream>
 
 namespace mindspore {
 namespace device {
@@ -24,7 +25,9 @@ NvidiaCommunicationGroup::NvidiaCommunicationGroup(const std::string &name, cons
     : CommunicationGroup(name, group_ranks, global_rank), unique_id_({}), comm_(nullptr) {}
 
 bool NvidiaCommunicationGroup::Initialize(void *root_info) {
+  std::cout << "lzylog begin1  ncclCommInitRank\n";
   if (initialized_) {
+    std::cout << "lzylog begin2  ncclCommInitRank\n";
     return false;
   }
 
@@ -33,8 +36,11 @@ bool NvidiaCommunicationGroup::Initialize(void *root_info) {
   uint32_t group_rank = GetGroupRank(global_rank_);
   // Initialize the NCCL communicator while the group created. Pay attention that 'ncclCommInitRank' should be called
   // after GPU device id is set.
+  std::cout << "lzylog begin ncclCommInitRank, size_: " << size_ << ", group rank: " << group_rank
+            << ", global id:" << global_rank_;
   CHECK_RET(ncclCommInitRank(&comm_, static_cast<int>(size_), unique_id_, static_cast<int>(group_rank)), ncclSuccess,
             "Initializing NCCL communicator failed.");
+  std::cout << "lzylog end ncclCommInitRank\n";
   initialized_ = true;
   return true;
 }
@@ -47,8 +53,10 @@ bool NvidiaCommunicationGroup::Finalize() {
   // Finalize could be called after any exception is thrown. So we use 'ncclCommAbort' instead of 'ncclCommDestroy'
   // because 'ncclCommAbort' will abort any uncompleted operations before destroying the communicator, e.g.,
   // ncclAllReduce.
+  std::cout << "lzylog begin ncclCommAbort\n";
   CHECK_RET(ncclCommAbort(comm_), ncclSuccess, "Failed to abort NCCL communicator.");
-  CHECK_RET(ncclCommDestroy(comm_), ncclSuccess, "Failed to destroy NCCL communicator.");
+  // CHECK_RET(ncclCommDestroy(comm_), ncclSuccess, "Failed to destroy NCCL communicator.");
+  std::cout << "lzylog finish ncclCommAbort\n";
   initialized_ = false;
   return true;
 }

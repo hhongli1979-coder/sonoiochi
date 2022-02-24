@@ -30,6 +30,7 @@ namespace cluster {
 ClusterContext::ClusterContext()
     : inited_(false),
       finalized_(true),
+      cluster_ready_(false),
       node_num_each_role_({}),
       scheduler_host_(kLocalHost),
       scheduler_port_(kDefaultSchedPort),
@@ -149,13 +150,20 @@ void ClusterContext::InitClusterConfig() {
 }
 
 bool ClusterContext::BuildCluster() {
+  bool is_fl_mode = ps::PSContext::instance()->server_mode() == ps::kServerModeFL ||
+                    ps::PSContext::instance()->server_mode() == ps::kServerModeHybrid;
+  MS_LOG(ERROR) << "lzylog is fl mode: " << is_fl_mode;
+
   // Create node according to different role.
   if (node_role_ == kEnvRoleOfWorker) {
-    node_ = std::make_shared<ps::core::WorkerNode>();
+    node_ = is_fl_mode ? static_cast<std::shared_ptr<ps::core::Node>>(std::make_shared<ps::core::WorkerNode>())
+                       : static_cast<std::shared_ptr<ps::core::Node>>(std::make_shared<ps::core::PSWorkerNode>());
   } else if (node_role_ == kEnvRoleOfServer) {
-    node_ = std::make_shared<ps::core::ServerNode>();
+    node_ = is_fl_mode ? std::make_shared<ps::core::ServerNode>()
+                       : static_cast<std::shared_ptr<ps::core::Node>>(std::make_shared<ps::core::PSServerNode>());
   } else if (node_role_ == kEnvRoleOfScheduler) {
-    node_ = std::make_shared<ps::core::SchedulerNode>();
+    node_ = is_fl_mode ? std::make_shared<ps::core::SchedulerNode>()
+                       : static_cast<std::shared_ptr<ps::core::Node>>(std::make_shared<ps::core::PSSchedulerNode>());
   } else {
     MS_LOG(EXCEPTION) << "The role " << node_role_ << " is invalid.";
     return false;
@@ -258,8 +266,21 @@ void ClusterContext::RegisterEventCallback() {
         MsException::Instance().SetException();
       }
     });
+
+    abstract_node->RegisterEventCallback(ps::core::ClusterEvent::ON_SEND_META_DATA,
+                                         [this]() { cluster_ready_ = true; });
   }
 }
+
+void ClusterContext::WaitForClusterReady() {
+  while (!cluster_ready_) {
+    const int kWaitDuration = 200;
+    std::this_thread::sleep_for(std::chrono::milliseconds(kWaitDuration));
+  }
+
+  cluster_ready_ = false;
+}
+
 }  // namespace cluster
 }  // namespace distributed
 }  // namespace mindspore

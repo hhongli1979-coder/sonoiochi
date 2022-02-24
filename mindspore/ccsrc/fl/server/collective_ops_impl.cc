@@ -309,6 +309,9 @@ bool CollectiveOpsImpl::RingAllGather(const void *sendbuff, void *const recvbuff
 
   uint32_t send_to_rank = (rank_id_ + 1) % rank_size_;
   uint32_t recv_from_rank = (rank_id_ - 1 + rank_size_) % rank_size_;
+  MS_LOG(WARNING) << "lzylog Ring AllGather count:" << send_count << ", rank_size:" << rank_size_
+                  << ", rank_id_:" << rank_id_ << ", chunk_size:" << chunk_size << ", chunk_sizes:" << chunk_sizes
+                  << ", send_to_rank:" << send_to_rank << ", recv_from_rank:" << recv_from_rank;
   MS_LOG(DEBUG) << "Ring AllGather count:" << send_count << ", rank_size:" << rank_size_ << ", rank_id_:" << rank_id_
                 << ", chunk_size:" << chunk_size << ", chunk_sizes:" << chunk_sizes << ", send_to_rank:" << send_to_rank
                 << ", recv_from_rank:" << recv_from_rank;
@@ -331,6 +334,9 @@ bool CollectiveOpsImpl::RingAllGather(const void *sendbuff, void *const recvbuff
       node_->CollectiveSendAsync(node_role_, send_to_rank, send_chunk, chunk_sizes[send_chunk_index] * sizeof(T));
     size_t recv_chunk_index = (rank_id_ - i - 1 + rank_size_) % rank_size_;
     T *recv_chunk = output_buff + chunk_offset[recv_chunk_index];
+    MS_LOG(WARNING) << "lzylog Ring AllGather send_to_rank:" << send_to_rank << ", recv_from_rank:" << recv_from_rank
+                    << ", send count:" << chunk_sizes[send_chunk_index]
+                    << ", recv count:" << chunk_sizes[recv_chunk_index] << ", iteration:" << i;
     MS_LOG(DEBUG) << "Ring AllGather send_to_rank:" << send_to_rank << ", recv_from_rank:" << recv_from_rank
                   << ", send count:" << chunk_sizes[send_chunk_index]
                   << ", recv count:" << chunk_sizes[recv_chunk_index] << ", iteration:" << i;
@@ -338,6 +344,8 @@ bool CollectiveOpsImpl::RingAllGather(const void *sendbuff, void *const recvbuff
     std::shared_ptr<std::vector<unsigned char>> recv_str;
     auto recv_req_id = node_->CollectiveReceiveAsync(node_role_, recv_from_rank, &recv_str);
     if (!node_->CollectiveWait(recv_req_id, kCollectiveCommTimeout)) {
+      MS_LOG(ERROR) << "lzylog CollectiveWait recv id: " << recv_req_id.first << " failed.";
+      MS_LOG(ERROR) << "lzylog CollectiveWait recv id: " << recv_req_id.second << " failed.";
       MS_LOG(ERROR) << "CollectiveWait " << recv_req_id << " failed.";
       return false;
     }
@@ -353,6 +361,7 @@ bool CollectiveOpsImpl::RingAllGather(const void *sendbuff, void *const recvbuff
       return false;
     }
   }
+  MS_LOG(WARNING) << "lzylog End Ring AllGather.";
   MS_LOG(DEBUG) << "End Ring AllGather.";
   return true;
 }

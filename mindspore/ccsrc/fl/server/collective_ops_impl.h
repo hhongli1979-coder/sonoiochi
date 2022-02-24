@@ -31,7 +31,8 @@ namespace mindspore {
 namespace fl {
 namespace server {
 // The timeout for server collective communication in case of network jitter.
-constexpr uint32_t kCollectiveCommTimeout = 30;
+constexpr uint32_t kCollectiveCommTimeout = 100;  // lzylog
+// constexpr uint32_t kCollectiveCommTimeout = 30;
 
 // The collective communication groups which are composed of multiple processes. Refer to MPI_Group.
 struct CommunicationGroupInfo {

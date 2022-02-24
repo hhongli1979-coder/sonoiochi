@@ -40,6 +40,7 @@
 #include "ps/util.h"
 #endif
 #include "ps/ps_context.h"
+#include "runtime/recovery/recovery_context.h"
 
 #include "pybind_api/gil_scoped_long_running.h"
 
@@ -57,6 +58,7 @@ using ParallelContext = mindspore::parallel::ParallelContext;
 using CostModelContext = mindspore::parallel::CostModelContext;
 using mindspore::MsCtxParam;
 using PSContext = mindspore::ps::PSContext;
+using RecoveryContext = mindspore::runtime::recovery::RecoveryContext;
 
 // Interface with python
 PYBIND11_MODULE(_c_expression, m) {
@@ -510,6 +512,21 @@ PYBIND11_MODULE(_c_expression, m) {
   (void)m.def("_encrypt", &mindspore::pipeline::PyEncrypt, "Encrypt the data.");
   (void)m.def("_decrypt", &mindspore::pipeline::PyDecrypt, "Decrypt the data.");
   (void)m.def("_is_cipher_file", &mindspore::pipeline::PyIsCipherFile, "Determine whether the file is encrypted");
+
+  (void)py::class_<RecoveryContext, std::shared_ptr<RecoveryContext>>(m, "RecoveryContext")
+    .def_static("get_instance", &RecoveryContext::GetInstance, "Get recovery context instance.")
+    .def("enable_recovery", &RecoveryContext::enable_recovery, "Get whether enable recovery.")
+    .def("lastest_ckpt_file", &RecoveryContext::lastest_ckpt_file, "Get lastest checkpoint file path.")
+    .def("lastest_ckpt_epoch", &RecoveryContext::lastest_ckpt_epoch, "Get the epoch of lastest checkpoint.")
+    .def("lastest_ckpt_step", &RecoveryContext::lastest_ckpt_step, "Get the step of lastest checkpoint.")
+    .def("set_need_reset", &RecoveryContext::set_need_reset,
+         "Set whether should call reset minddata and load ckpt for disaster recovery.")
+    .def("need_reset", &RecoveryContext::need_reset,
+         "Get whether should call reset minddata and load ckpt for disaster recovery.")
+    .def("recovery_path", &RecoveryContext::recovery_path,
+         "Get the recovery path used to save that need to be persisted.")
+    .def("ckpt_path", &RecoveryContext::ckpt_path, "Get the recovery path used to save checkpoint.")
+    .def("set_ckpt_path", &RecoveryContext::set_ckpt_path, "Set the recovery path used to save checkpoint.");
 
 #ifndef _WIN32
   (void)m.def("_export_bprop_mindir", &mindspore::ad::KPrim::ExportBpropMindir,
