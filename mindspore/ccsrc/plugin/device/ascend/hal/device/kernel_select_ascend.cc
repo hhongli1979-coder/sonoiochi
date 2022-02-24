@@ -731,7 +731,7 @@ void ConvertAttrToInput(const CNodePtr &kernel_node, std::vector<std::pair<strin
       } else if (value->isa<Scalar>()) {
         tensor_ptr = ScalarToTensor(value->cast<ScalarPtr>());
       } else if (value->isa<ValueTuple>()) {
-        tensor_ptr = opt::CreateTupleTensor(value->cast<ValueTuplePtr>());
+        tensor_ptr = ScalarTupleToTensor(value->cast<ValueTuplePtr>());
       } else {
         MS_LOG(INFO) << "The value of attr[" << attr_name << "] should be a tensor or scalar or value tuple.";
         return;

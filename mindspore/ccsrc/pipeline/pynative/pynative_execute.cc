@@ -40,6 +40,7 @@
 #include "utils/context/context_extends.h"
 #include "utils/config_manager.h"
 #include "utils/convert_utils_py.h"
+#include "utils/convert_utils.h"
 #include "utils/scoped_long_running.h"
 #include "frontend/optimizer/ad/grad.h"
 #include "frontend/optimizer/ad/prim_bprop_optimizer.h"
@@ -478,7 +479,7 @@ void ConvertValueTupleToTensor(const py::object &input_object, std::vector<tenso
   }
   auto value_tuple = input_value->cast<ValueTuplePtr>();
   MS_EXCEPTION_IF_NULL(value_tuple);
-  tensor::TensorPtr tensor_ptr = opt::CreateTupleTensor(value_tuple);
+  tensor::TensorPtr tensor_ptr = ScalarTupleToTensor(value_tuple);
   MS_EXCEPTION_IF_NULL(tensor_ptr);
   input_tensors->emplace_back(tensor_ptr);
 }

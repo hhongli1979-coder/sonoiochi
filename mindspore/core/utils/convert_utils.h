@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_UTILS_CONVERT_UTILS_H_
-#define MINDSPORE_CCSRC_UTILS_CONVERT_UTILS_H_
+#ifndef MINDSPORE_CORE_UTILS_CONVERT_UTILS_H_
+#define MINDSPORE_CORE_UTILS_CONVERT_UTILS_H_
 
 #include <limits>
 #include <memory>
@@ -63,6 +63,7 @@ bool Isomorphic(const FuncGraphPtr &g1, const FuncGraphPtr &g2, FuncGraphPairMap
                 NodeMapEquiv *equiv_node);
 
 tensor::TensorPtr ScalarToTensor(const ScalarPtr &scalar);
+tensor::TensorPtr ScalarTupleToTensor(const ValueTuplePtr &value_tuple);
 
 template <typename T>
 std::vector<T> TensorValueToVector(const tensor::TensorPtr &tensor) {
@@ -100,4 +101,4 @@ const mindspore::HashSet<std::string> sparse_op_set = {
 bool IsCustomCSROP(const AnfNodePtr &cnode);
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CCSRC_UTILS_CONVERT_UTILS_H_
+#endif  // MINDSPORE_CORE_UTILS_CONVERT_UTILS_H_

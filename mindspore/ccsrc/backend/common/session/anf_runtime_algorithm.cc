@@ -36,6 +36,7 @@
 #include "pipeline/jit/static_analysis/static_analysis.h"
 #include "utils/trace_base.h"
 #include "utils/anf_utils.h"
+#include "utils/convert_utils.h"
 
 namespace mindspore {
 namespace session {
