@@ -224,8 +224,8 @@ BuiltInTypeMap &GetAttrMap() {
   static BuiltInTypeMap attr_map = {
     {kObjectTypeTensorType,
      {
-       {"shape", std::string("shape_")},        // C.shape_
-       {"dtype", std::string("dtype_")},        // C.dtype_
+       {"shape", prim::kPrimShape},             // C.shape_
+       {"dtype", prim::kPrimDType},             // C.dtype_
        {"size", std::string("size_")},          // C.size_
        {"ndim", std::string("ndim_")},          // C.ndim_
        {"T", std::string("T_")},                // C.T_
@@ -264,7 +264,12 @@ Resource::Resource(const py::object &obj)
 Resource::~Resource() {
   MS_LOG(DEBUG) << "Resource clear";
 
-  mindspore::HashMap<std::string, Any>().swap(results_);
+  try {
+    mindspore::HashMap<std::string, Any>().swap(results_);
+  } catch (const std::exception &e) {
+    MS_LOG(ERROR) << "Exception when cleaning resource. Error info " << e.what();
+  }
+
   // If exit normally, these global variables will be cleaned
   // in Resource::Clean call by MsPipeline::Compile, but if exit with MS_LOGEXCEPTION,
   // these global variables may not being cleaned, it may

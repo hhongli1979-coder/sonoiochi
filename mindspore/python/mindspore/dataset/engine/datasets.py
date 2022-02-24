@@ -557,9 +557,9 @@ class Dataset:
             >>> # and drops the last incomplete batch if there is one.
             >>> dataset = dataset.batch(100, True)
             >>> # resize image according to its batch number, if it's 5-th batch, resize to (5^2, 5^2) = (25, 25)
-            >>> def np_resize(col, batchInfo):
+            >>> def np_resize(col, BatchInfo):
             ...     output = col.copy()
-            ...     s = (batchInfo.get_batch_num() + 1) ** 2
+            ...     s = (BatchInfo.get_batch_num() + 1) ** 2
             ...     index = 0
             ...     for c in col:
             ...         img = Image.fromarray(c.astype('uint8')).convert('RGB')
@@ -3383,11 +3383,11 @@ class _ToDevice:
     def __deepcopy__(self, memodict):
         return self
 
-    def get_offload_model(self):
+    def get_offload_model(self, col_names):
         """
         Get offload model containing removed offload ops from pipeline.
         """
-        offload_model = GetOffloadModel(self._to_device)
+        offload_model = GetOffloadModel(self._to_device, col_names)
         return offload_model
 
 
@@ -3469,7 +3469,7 @@ class TransferDataset(Dataset):
 
     def get_offload_model(self):
         if self._to_device is not None:
-            return self._to_device.get_offload_model()
+            return self._to_device.get_offload_model(self.get_col_names())
 
         raise RuntimeError("get_offload_model, _to_device is None")
 

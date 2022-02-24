@@ -564,7 +564,8 @@ static bool IsOriginWeight(const ParameterPtr &param) {
   return true;
 }
 
-static std::pair<AnfNodePtr, bool> FindParameterByValueNode(const AnfNodePtr &node, const FuncGraphPtr &func_graph) {
+static std::pair<AnfNodePtr, bool> FindParameterByValueNode(const AnfNodePtr &node, const FuncGraphPtr &func_graph,
+                                                            const std::string &name = ALL_REDUCE) {
   if (IsValueNode<RefKey>(node)) {
     std::vector<AnfNodePtr> param_v = FindParameterByRefKeyNode(node, func_graph);
     if (param_v.size() != 1) {
@@ -572,7 +573,8 @@ static std::pair<AnfNodePtr, bool> FindParameterByValueNode(const AnfNodePtr &no
                         << param_v.size();
     }
     auto param_ptr = param_v[0]->user_data<parallel::TensorLayout>();
-    if (param_ptr && !param_ptr->opt_shard_group().empty() && param_ptr->opt_shard_mirror_group().empty()) {
+    if (param_ptr && !param_ptr->opt_shard_group().empty() && param_ptr->opt_shard_mirror_group().empty() &&
+        name == ALL_REDUCE) {
       return std::make_pair(nullptr, true);
     }
     return std::make_pair(node, true);
@@ -580,9 +582,11 @@ static std::pair<AnfNodePtr, bool> FindParameterByValueNode(const AnfNodePtr &no
   return std::make_pair(nullptr, false);
 }
 
-static std::pair<AnfNodePtr, bool> FindParameterByParameter(const AnfNodePtr &node) {
+static std::pair<AnfNodePtr, bool> FindParameterByParameter(const AnfNodePtr &node,
+                                                            const std::string &name = ALL_REDUCE) {
   auto param_ptr = node->user_data<parallel::TensorLayout>();
-  if (param_ptr && !param_ptr->opt_shard_group().empty() && param_ptr->opt_shard_mirror_group().empty()) {
+  if (param_ptr && !param_ptr->opt_shard_group().empty() && param_ptr->opt_shard_mirror_group().empty() &&
+      name == ALL_REDUCE) {
     return std::make_pair(nullptr, false);
   }
   return std::make_pair(node, false);
@@ -629,6 +633,34 @@ std::pair<AnfNodePtr, bool> FindParameter(const AnfNodePtr &node, const FuncGrap
       continue;
     }
     auto res = FindParameter(cnode->input(index), func_graph);
+    if (!res.first) {
+      continue;
+    }
+    return res;
+  }
+  return std::make_pair(nullptr, false);
+}
+
+// Used for allgather and reducescatter
+std::pair<AnfNodePtr, bool> FindParameterWithAllgather(const AnfNodePtr &node, const FuncGraphPtr &func_graph,
+                                                       const std::string &name) {
+  if (!node->isa<Parameter>() && !node->isa<CNode>() && !node->isa<ValueNode>()) {
+    return std::make_pair(nullptr, false);
+  }
+
+  if (node->isa<Parameter>()) {
+    return FindParameterByParameter(node, name);
+  }
+
+  if (node->isa<ValueNode>()) {
+    return FindParameterByValueNode(node, func_graph, name);
+  }
+
+  CNodePtr cnode = node->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(cnode);
+  for (size_t index = 0; index < cnode->inputs().size(); ++index) {
+    if (index != 1) continue;
+    auto res = FindParameterWithAllgather(cnode->input(index), func_graph, name);
     if (!res.first) {
       continue;
     }
@@ -712,7 +744,7 @@ RankList GetRankListByLayout(const std::shared_ptr<TensorLayout> &target_param_l
 std::vector<bool> IsBorderAdaSumSendReceive(const AnfNodePtr &node, const RankList &group_devices) {
   bool is_send = IsPrimitiveCNode(node, prim::kPrimSend);
   PrimitivePtr send_rec_prim = GetCNodePrimitive(node);
-  int64_t origin_dest_rank = GetValue<int64_t>(send_rec_prim->GetAttr("opposite_rank"));
+  int64_t origin_dest_rank = GetValue<int64_t>(send_rec_prim->GetAttr(OPPOSITE_RANK));
   int64_t rank = g_device_manager->global_rank();
   int64_t adasum_rank_distance = (group_devices.back() - group_devices.front()) / (group_devices.size() - 1);
   if (adasum_rank_distance < ADASUM_MIN_DIS) {
@@ -877,6 +909,35 @@ void HandleAdaSumSqueeze(const AnfNodePtr &stridedslice_node1, const std::vector
   }
 }
 
+void HandleAdaSumPureModelParallel(const AnfNodePtr &node) {
+  if (!IsPrimitiveCNode(node, prim::kPrimSend) && !IsPrimitiveCNode(node, prim::kPrimReceive)) {
+    return;
+  }
+  PrimitivePtr send_rec_prim = GetCNodePrimitive(node);
+  int64_t origin_dest_rank = GetValue<int64_t>(send_rec_prim->GetAttr(OPPOSITE_RANK));
+  int64_t rank = g_device_manager->global_rank();
+  CNodePtr cnode = node->cast<CNodePtr>();
+  auto pre_cnode = RealInputNode(cnode, 1);
+  int64_t rank_dis = abs(origin_dest_rank - rank);
+  if (rank_dis == ADASUM_MIN_DIS && IsPrimitiveCNode(pre_cnode, prim::kPrimStridedSlice)) {
+    auto squeeze_node = pre_cnode->cast<CNodePtr>()->input(1);
+    if (!IsPrimitiveCNode(squeeze_node, prim::kPrimSqueeze)) {
+      return;
+    }
+    auto squeeze_input = squeeze_node->cast<CNodePtr>()->input(1);
+    auto manager = squeeze_node->func_graph()->manager();
+    AnfNodeIndexSet squeeze_input_node_user_set = manager->node_users()[squeeze_input];
+    for (auto &squeeze_input_user : squeeze_input_node_user_set) {
+      if (IsPrimitiveCNode(squeeze_input_user.first, prim::kPrimSqueeze) ||
+          IsPrimitiveCNode(squeeze_input_user.first, prim::kPrimUpdateState) ||
+          IsPrimitiveCNode(squeeze_input_user.first, prim::kPrimMakeTuple)) {
+        continue;
+      }
+      manager->Replace(squeeze_input_user.first, squeeze_input);
+    }
+  }
+}
+
 bool HandleAdaSum(const FuncGraphPtr &root, const std::vector<AnfNodePtr> &all_nodes,
                   std::unordered_map<std::string, std::shared_ptr<TensorLayout>> *adasum_param_tensor_layout_map) {
   std::unordered_map<std::string, CNodePtr> forward_origin_first_node_map;
@@ -895,12 +956,18 @@ bool HandleAdaSum(const FuncGraphPtr &root, const std::vector<AnfNodePtr> &all_n
     std::string target_param;
     CNodePtr cnode = node->cast<CNodePtr>();
     PrimitivePtr prim = GetValueNode<PrimitivePtr>(cnode->input(0)->cast<ValueNodePtr>());
-    if (!prim->HasAttr("target_param")) {
+    if (!prim->HasAttr(TARGET_PARAM)) {
       continue;
     }
-    target_param = GetValue<std::string>(prim->GetAttr("target_param"));
+    target_param = GetValue<std::string>(prim->GetAttr(TARGET_PARAM));
     auto target_param_layout = (*adasum_param_tensor_layout_map)[target_param];
     RankList group_devices = GetRankListByLayout(target_param_layout);
+    // only model parallel
+    if (group_devices.size() == 1) {
+      HandleAdaSumPureModelParallel(node);
+      continue;
+    }
+
     int64_t adasum_rank_distance = (group_devices.back() - group_devices.front()) / (group_devices.size() - 1);
     // when the repeat dim is right, the parameter do not enable adasum.
     if (adasum_rank_distance == 1 && group_devices.size() < size_t(g_device_manager->stage_device_num())) {
@@ -946,7 +1013,7 @@ bool HandleAdaSum(const FuncGraphPtr &root, const std::vector<AnfNodePtr> &all_n
 
 void ResetMirrorAttr(const PrimitivePtr &prim, const RankList &new_group) {
   if (new_group.size() == 1) {
-    prim->set_attr(DEV_NUM, MakeValue(new_group.size()));
+    prim->set_attr(DEV_NUM, MakeValue<int64_t>(new_group.size()));
     prim->set_attr(GROUP, MakeValue("one_rank_group"));
     prim->set_attr(GROUP_RANKS, MakeValue(std::to_string(new_group[0])));
     return;
@@ -954,7 +1021,7 @@ void ResetMirrorAttr(const PrimitivePtr &prim, const RankList &new_group) {
   Group adasum_mirror_group = g_device_manager->CreateGroup(new_group);
   auto new_group_name = MakeValue(adasum_mirror_group.name());
   prim->set_attr(GROUP, new_group_name);
-  prim->set_attr(DEV_NUM, MakeValue(new_group.size()));
+  prim->set_attr(DEV_NUM, MakeValue<int64_t>(new_group.size()));
   std::string rank_list_name = g_device_manager->FindRankListNameByHashName(adasum_mirror_group.name());
   prim->set_attr(GROUP_RANKS, MakeValue(rank_list_name));
 }

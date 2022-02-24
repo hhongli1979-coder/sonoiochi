@@ -16,8 +16,6 @@
 from ..ops import PrimitiveWithInfer, prim_attr_register
 from .._checkparam import Validator as validator
 from ..common import dtype as mstype
-from .. import nn
-from ..ops import functional as F
 
 
 class SolveTriangular(PrimitiveWithInfer):
@@ -244,23 +242,6 @@ class Eigh(PrimitiveWithInfer):
         return output
 
 
-class EighNet(nn.Cell):
-    """
-    EigenValue /eigenvector solver for symmetric/Hermitian matrix
-    Ax = lambda * x
-    """
-
-    def __init__(self, bv=True, lower=True):
-        super(EighNet, self).__init__()
-        self.bv = bv
-        self.eigh = Eigh(bv, lower)
-
-    def construct(self, A):
-        if F.dtype(A) in (mstype.int32, mstype.int64):
-            A = F.cast(A, mstype.float64)
-        return self.eigh(A)
-
-
 class Eig(PrimitiveWithInfer):
     """
     Eig decomposition,(generic matrix)
@@ -391,7 +372,7 @@ class MatrixBandPart(PrimitiveWithInfer):
         return shape
 
 
-class MatrixDiagPart(PrimitiveWithInfer):
+class MatrixDiagPartV3(PrimitiveWithInfer):
     """
     Returns:
         batched diagonal part of a batched tensor, the part between, k[0] to k[1], the shape is dynamic
@@ -401,7 +382,7 @@ class MatrixDiagPart(PrimitiveWithInfer):
 
     @prim_attr_register
     def __init__(self, align="RIGHT_LEFT"):
-        super().__init__(name="MatrixDiagPart")
+        super().__init__(name="MatrixDiagPartV3")
         self.add_prim_attr('alignment', align)
         self.init_prim_io_names(inputs=['A', 'k', 'padding_value'], outputs=['output'])
 

@@ -21,10 +21,9 @@ import scipy as scp
 from scipy.linalg import solve_triangular, eig, eigvals
 
 from mindspore import Tensor, context
-from mindspore.scipy.ops import EighNet, Eig, Cholesky, SolveTriangular
+from mindspore.scipy.ops import Eigh, Eig, Cholesky, SolveTriangular
 from mindspore.scipy.utils import _nd_transpose
-from tests.st.scipy_st.utils import create_sym_pos_matrix, create_random_rank_matrix, compare_eigen_decomposition, \
-    match_exception_info
+from tests.st.scipy_st.utils import create_sym_pos_matrix, create_random_rank_matrix, compare_eigen_decomposition
 
 np.random.seed(0)
 
@@ -151,7 +150,7 @@ def test_batch_eig(shape, data_type, rtol, atol):
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('n', [4, 6, 9, 10])
-def test_eigh_net(n: int):
+def test_eigh(n: int):
     """
     Feature: ALL To ALL
     Description: test cases for eigen decomposition test cases for Ax= lambda * x /( A- lambda * E)X=0
@@ -162,9 +161,9 @@ def test_eigh_net(n: int):
     atol = 1e-4
 
     a = create_sym_pos_matrix((n, n), np.float32)
-    msp_eigh = EighNet(True, True)
+    msp_eigh = Eigh(True, True)
     msp_wl, msp_vl = msp_eigh(Tensor(np.array(a).astype(np.float32)))
-    msp_eigh = EighNet(True, False)
+    msp_eigh = Eigh(True, False)
     msp_wu, msp_vu = msp_eigh(Tensor(np.array(a).astype(np.float32)))
     sym_al = (np.tril((np.tril(a) - np.tril(a).T)) + np.tril(a).T)
     sym_au = (np.triu((np.triu(a) - np.triu(a).T)) + np.triu(a).T)
@@ -177,9 +176,9 @@ def test_eigh_net(n: int):
     a = np.random.rand(n, n)
     rtol = 1e-5
     atol = 1e-8
-    msp_eigh = EighNet(True, True)
+    msp_eigh = Eigh(True, True)
     msp_wl, msp_vl = msp_eigh(Tensor(np.array(a).astype(np.float64)))
-    msp_eigh = EighNet(True, False)
+    msp_eigh = Eigh(True, False)
     msp_wu, msp_vu = msp_eigh(Tensor(np.array(a).astype(np.float64)))
     sym_al = (np.tril((np.tril(a) - np.tril(a).T)) + np.tril(a).T)
     sym_au = (np.triu((np.triu(a) - np.triu(a).T)) + np.triu(a).T)
@@ -188,9 +187,9 @@ def test_eigh_net(n: int):
     assert np.allclose(sym_au @ msp_vu.asnumpy() - msp_vu.asnumpy() @ np.diag(msp_wu.asnumpy()), np.zeros((n, n)), rtol,
                        atol)
     # test for real scalar float64 no vector
-    msp_eigh = EighNet(False, True)
+    msp_eigh = Eigh(False, True)
     msp_wl0 = msp_eigh(Tensor(np.array(a).astype(np.float64)))
-    msp_eigh = EighNet(False, False)
+    msp_eigh = Eigh(False, False)
     msp_wu0 = msp_eigh(Tensor(np.array(a).astype(np.float64)))
     assert np.allclose(msp_wl.asnumpy() - msp_wl0.asnumpy(), np.zeros((n, n)), rtol, atol)
     assert np.allclose(msp_wu.asnumpy() - msp_wu0.asnumpy(), np.zeros((n, n)), rtol, atol)
@@ -207,9 +206,9 @@ def test_eigh_net(n: int):
                 a[i][j] = complex(np.random.rand(1, 1), np.random.rand(1, 1))
     sym_al = (np.tril((np.tril(a) - np.tril(a).T)) + np.tril(a).conj().T)
     sym_au = (np.triu((np.triu(a) - np.triu(a).T)) + np.triu(a).conj().T)
-    msp_eigh = EighNet(True, True)
+    msp_eigh = Eigh(True, True)
     msp_wl, msp_vl = msp_eigh(Tensor(np.array(a).astype(np.complex64)))
-    msp_eigh = EighNet(True, False)
+    msp_eigh = Eigh(True, False)
     msp_wu, msp_vu = msp_eigh(Tensor(np.array(a).astype(np.complex64)))
     assert np.allclose(sym_al @ msp_vl.asnumpy() - msp_vl.asnumpy() @ np.diag(msp_wl.asnumpy()), np.zeros((n, n)), rtol,
                        atol)
@@ -228,9 +227,9 @@ def test_eigh_net(n: int):
                 a[i][j] = complex(np.random.rand(1, 1), np.random.rand(1, 1))
     sym_al = (np.tril((np.tril(a) - np.tril(a).T)) + np.tril(a).conj().T)
     sym_au = (np.triu((np.triu(a) - np.triu(a).T)) + np.triu(a).conj().T)
-    msp_eigh = EighNet(True, True)
+    msp_eigh = Eigh(True, True)
     msp_wl, msp_vl = msp_eigh(Tensor(np.array(a).astype(np.complex128)))
-    msp_eigh = EighNet(True, False)
+    msp_eigh = Eigh(True, False)
     msp_wu, msp_vu = msp_eigh(Tensor(np.array(a).astype(np.complex128)))
     assert np.allclose(sym_al @ msp_vl.asnumpy() - msp_vl.asnumpy() @ np.diag(msp_wl.asnumpy()), np.zeros((n, n)), rtol,
                        atol)
@@ -238,9 +237,9 @@ def test_eigh_net(n: int):
                        atol)
 
     # test for real scalar complex128 no vector
-    msp_eigh = EighNet(False, True)
+    msp_eigh = Eigh(False, True)
     msp_wl0 = msp_eigh(Tensor(np.array(a).astype(np.complex128)))
-    msp_eigh = EighNet(False, False)
+    msp_eigh = Eigh(False, False)
     msp_wu0 = msp_eigh(Tensor(np.array(a).astype(np.complex128)))
     assert np.allclose(msp_wl.asnumpy() - msp_wl0.asnumpy(), np.zeros((n, n)), rtol, atol)
     assert np.allclose(msp_wu.asnumpy() - msp_wu0.asnumpy(), np.zeros((n, n)), rtol, atol)
@@ -360,7 +359,7 @@ def test_solve_triangular_batched(n: int, batch, dtype, lower: bool, unit_diagon
     assert np.allclose(expect, output, rtol=rtol, atol=atol)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
@@ -373,30 +372,22 @@ def test_solve_triangular_error_dims():
     # matrix a is 1D
     a = create_random_rank_matrix((10,), dtype=np.float32)
     b = create_random_rank_matrix((10,), dtype=np.float32)
-    with pytest.raises(ValueError) as err:
+    with pytest.raises(ValueError):
         SolveTriangular()(Tensor(a), Tensor(b))
-    msg = "For 'SolveTriangular', the dimension of `a` should be at least 2, but got 1 dimensions."
-    match_exception_info(err, msg)
 
     # matrix a is not square matrix
     a = create_random_rank_matrix((4, 5), dtype=np.float32)
     b = create_random_rank_matrix((10,), dtype=np.float32)
-    with pytest.raises(ValueError) as err:
+    with pytest.raises(ValueError):
         SolveTriangular()(Tensor(a), Tensor(b))
-    msg = "For 'SolveTriangular', the last two dimensions of `a` should be the same, " \
-          "but got shape of [4, 5]. Please make sure that the shape of `a` be like [..., N, N]"
-    match_exception_info(err, msg)
 
     a = create_random_rank_matrix((3, 5, 4, 5), dtype=np.float32)
     b = create_random_rank_matrix((3, 5, 10,), dtype=np.float32)
-    with pytest.raises(ValueError) as err:
+    with pytest.raises(ValueError):
         SolveTriangular()(Tensor(a), Tensor(b))
-    msg = "For 'SolveTriangular', the last two dimensions of `a` should be the same," \
-          " but got shape of [3, 5, 4, 5]. Please make sure that the shape of `a` be like [..., N, N]"
-    match_exception_info(err, msg)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
@@ -409,49 +400,27 @@ def test_solve_triangular_error_dims_mismatched():
     # dimension of a and b is not matched
     a = create_random_rank_matrix((3, 4, 5, 5), dtype=np.float32)
     b = create_random_rank_matrix((5, 10,), dtype=np.float32)
-    with pytest.raises(ValueError) as err:
+    with pytest.raises(ValueError):
         SolveTriangular()(Tensor(a), Tensor(b))
-    msg = "For 'SolveTriangular', the dimension of `b` should be 'a.dim' or 'a.dim' - 1, " \
-          "which is 4 or 3, but got 2 dimensions."
-    match_exception_info(err, msg)
 
     # last two dimensions not matched
     a = create_random_rank_matrix((3, 4, 5, 5), dtype=np.float32)
     b = create_random_rank_matrix((5, 10, 4), dtype=np.float32)
-    with pytest.raises(ValueError) as err:
+    with pytest.raises(ValueError):
         SolveTriangular()(Tensor(a), Tensor(b))
-    msg = "For 'SolveTriangular', the last two dimensions of `a` and `b` should be matched, " \
-          "but got shape of [3, 4, 5, 5] and [5, 10, 4]. Please make sure that the shape of `a` " \
-          "and `b` be like [..., N, N] X [..., N, M] or [..., N, N] X [..., N]."
-    match_exception_info(err, msg)
 
     a = create_random_rank_matrix((3, 4, 5, 5), dtype=np.float32)
     b = create_random_rank_matrix((5, 10, 4, 1), dtype=np.float32)
-    with pytest.raises(ValueError) as err:
+    with pytest.raises(ValueError):
         SolveTriangular()(Tensor(a), Tensor(b))
-    msg = "For 'SolveTriangular', the last two dimensions of `a` and `b` should be matched, " \
-          "but got shape of [3, 4, 5, 5] and [5, 10, 4, 1]. Please make sure that the shape of `a` " \
-          "and `b` be like [..., N, N] X [..., N, M] or [..., N, N] X [..., N]."
-    print(err.value)
-    match_exception_info(err, msg)
 
     # batch dimensions not matched
     a = create_random_rank_matrix((3, 4, 5, 5), dtype=np.float32)
     b = create_random_rank_matrix((5, 10, 5), dtype=np.float32)
-    with pytest.raises(ValueError) as err:
+    with pytest.raises(ValueError):
         SolveTriangular()(Tensor(a), Tensor(b))
-    msg = "For 'SolveTriangular', the batch dimensions of `a` and `b` should all be the same, " \
-          "but got shape of [3, 4, 5, 5] and [5, 10, 5]. Please make sure that " \
-          "the shape of `a` and `b` be like [a, b, c, ..., N, N] X [a, b, c, ..., N, M] " \
-          "or [a, b, c, ..., N, N] X [a, b, c, ..., N]."
-    match_exception_info(err, msg)
 
     a = create_random_rank_matrix((3, 4, 5, 5), dtype=np.float32)
     b = create_random_rank_matrix((5, 10, 5, 1), dtype=np.float32)
-    with pytest.raises(ValueError) as err:
+    with pytest.raises(ValueError):
         SolveTriangular()(Tensor(a), Tensor(b))
-    msg = "For 'SolveTriangular', the batch dimensions of `a` and `b` should all be the same, " \
-          "but got shape of [3, 4, 5, 5] and [5, 10, 5, 1]. Please make sure that " \
-          "the shape of `a` and `b` be like [a, b, c, ..., N, N] X [a, b, c, ..., N, M] " \
-          "or [a, b, c, ..., N, N] X [a, b, c, ..., N]."
-    match_exception_info(err, msg)

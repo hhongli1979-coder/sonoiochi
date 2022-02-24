@@ -1149,7 +1149,7 @@ EvalResultPtr GetEvaluatedValueForBuiltinTypeAttrOrMethod(const AnalysisEnginePt
   if (require.empty()) {
     require = pipeline::Resource::GetAttrPtr(data_type->type_id(), item_name);
     if (require.empty()) {
-      MS_LOG(EXCEPTION) << "Not supported to get attribute item name:\'" << item_name << "\' of a type["
+      MS_LOG(EXCEPTION) << "MindSpore not support to get attribute \'" << item_name << "\' of a type["
                         << data_type->ToString() << "]";
     }
     require_type = REQUIRE_TYPE::ATTR;
@@ -1296,8 +1296,20 @@ class RefToEmbedEvaluator : public SymbolicPrimEvaluator {
       MS_LOG(ERROR) << "RefToEmbed input Ref key value is nullptr.";
       return nullptr;
     }
+    // Check if the input of RefEmbed is a weight parameter, if not, don't create the
+    // specific SymbolicKey.
+    // Notes: when different weight parameter have same type and shape passed as parameter to same funcgraph
+    // which has RefToEmbed CNode, that funcgraph will not be specialized to different funcgraph, so the
+    // RefToEmbed CNode in that funcgraph also should not be evaluated to specific SymbolicKey.
+    // Only after that funcgrpah is inlined, the RefToEmbed CNode should be evaluated to specific SymbolicKey.
+    bool ifEmbedIsWeight = false;
+    if (node_conf->node() != nullptr && node_conf->node()->isa<Parameter>()) {
+      auto param = node_conf->node()->cast<ParameterPtr>();
+      MS_EXCEPTION_IF_NULL(param);
+      ifEmbedIsWeight = param->has_default();
+    }
     auto refkey = key_value->cast<RefKeyPtr>();
-    if (refkey == nullptr) {
+    if (refkey == nullptr || !ifEmbedIsWeight) {
       auto ret = std::make_shared<AbstractScalar>(type);
       auto ref_value = ref_abs->ref();
       MS_EXCEPTION_IF_NULL(ref_value);
@@ -1608,7 +1620,7 @@ class MakeTupleEvaluator : public TransitionPrimEvaluator {
     }
     std::shared_ptr<AnfNodeWeakPtrList> sequence_nodes = std::make_shared<AnfNodeWeakPtrList>();
     if (enable_eliminate_unused_element) {
-      sequence_nodes->emplace_back(AnfNodeWeakPtr(out_conf->node()));
+      (void)sequence_nodes->emplace_back(AnfNodeWeakPtr(out_conf->node()));
     }
     auto abs = std::make_shared<AbstractTuple>(args_spec_list, sequence_nodes);
     auto res = std::make_shared<EvalResult>(abs, std::make_shared<AttrValueMap>());
@@ -1637,7 +1649,7 @@ class MakeListEvaluator : public TransitionPrimEvaluator {
     }
     std::shared_ptr<AnfNodeWeakPtrList> sequence_nodes = std::make_shared<AnfNodeWeakPtrList>();
     if (enable_eliminate_unused_element) {
-      sequence_nodes->emplace_back(AnfNodeWeakPtr(out_conf->node()));
+      (void)sequence_nodes->emplace_back(AnfNodeWeakPtr(out_conf->node()));
     }
     auto abs = std::make_shared<AbstractList>(args_spec_list, sequence_nodes);
     auto res = std::make_shared<EvalResult>(abs, std::make_shared<AttrValueMap>());

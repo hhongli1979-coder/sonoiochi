@@ -26,7 +26,7 @@ from mindspore import context, Tensor
 import mindspore.numpy as mnp
 from mindspore.scipy.linalg import det, solve_triangular
 from tests.st.scipy_st.utils import match_array, create_full_rank_matrix, create_sym_pos_matrix, \
-    create_random_rank_matrix, match_exception_info
+    create_random_rank_matrix
 
 onp.random.seed(0)
 context.set_context(mode=context.PYNATIVE_MODE)
@@ -81,7 +81,7 @@ def test_solve_triangular(n: int, dtype, lower: bool, unit_diagonal: bool, trans
     assert onp.allclose(expect, output, rtol=rtol, atol=atol)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
@@ -95,38 +95,26 @@ def test_solve_triangular_error_dims(n: int, dtype):
     """
     a = create_random_rank_matrix((10,) * n, dtype)
     b = create_random_rank_matrix(10, dtype)
-    with pytest.raises(ValueError) as err:
+    with pytest.raises(ValueError):
         solve_triangular(Tensor(a), Tensor(b))
-    msg = f"For 'solve_triangular', the dimension of `a` should be 2, but got {n}."
-
-    match_exception_info(err, msg)
 
     a = create_random_rank_matrix((n, n + 1), dtype)
     b = create_random_rank_matrix((10,), dtype)
-    with pytest.raises(ValueError) as err:
+    with pytest.raises(ValueError):
         solve_triangular(Tensor(a), Tensor(b))
-    msg = f"For 'solve_triangular', the matrix `a` should be a square matrix like (N, N), " \
-          f"but got ({n}, {n + 1})."
-    match_exception_info(err, msg)
 
     a = create_random_rank_matrix((10, 10), dtype)
     b = create_random_rank_matrix((11,) * n, dtype)
-    with pytest.raises(ValueError) as err:
+    with pytest.raises(ValueError):
         solve_triangular(Tensor(a), Tensor(b))
-    msg = f"For 'solve_triangular', the dimension of `b` should be 1 or 2, but got {n}."
-    match_exception_info(err, msg)
 
     a = create_random_rank_matrix((10, 10), dtype)
     b = create_random_rank_matrix((n,), dtype)
-    with pytest.raises(ValueError) as err:
+    with pytest.raises(ValueError):
         solve_triangular(Tensor(a), Tensor(b))
-    msg = f"For 'solve_triangular', the last two dimensions of `a` and `b` should be matched, " \
-          f"but got shape of {(10, 10)} and {(n,)}. Please make sure that the shape of `a` and `b` be like " \
-          f"(N, N) X (N, M) or (N, N) X (N)."
-    match_exception_info(err, msg)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
@@ -138,37 +126,28 @@ def test_solve_triangular_error_tensor_dtype():
     """
     a = create_random_rank_matrix((10, 10), onp.float16)
     b = create_random_rank_matrix((10,), onp.float16)
-    with pytest.raises(TypeError) as err:
+    with pytest.raises(TypeError):
         solve_triangular(Tensor(a), Tensor(b))
-    msg = f"For 'SolveTriangular', the type of `a_dtype` should be in " \
-          f"[mindspore.float32, mindspore.float64], but got Float16."
-    match_exception_info(err, msg)
 
     a = create_random_rank_matrix((10, 10), onp.float32)
     b = create_random_rank_matrix((10,), onp.float16)
-    with pytest.raises(TypeError) as err:
+    with pytest.raises(TypeError):
         solve_triangular(Tensor(a), Tensor(b))
-    msg = f"For 'SolveTriangular', the type of `b_dtype` should be in " \
-          f"[mindspore.float32, mindspore.float64], but got Float16."
-    match_exception_info(err, msg)
 
     a = create_random_rank_matrix((10, 10), onp.float32)
     b = create_random_rank_matrix((10,), onp.float64)
-    with pytest.raises(TypeError) as err:
+    with pytest.raises(TypeError):
         solve_triangular(Tensor(a), Tensor(b))
-    msg = "For 'SolveTriangular' type of `b_dtype` should be same as `a_dtype`, " \
-          "but `a_dtype` is Float32 and `b_dtype` is Float64."
-    match_exception_info(err, msg)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('dtype', [onp.float32, onp.float64, onp.int32, onp.int64])
-@pytest.mark.parametrize('argname, argtype', [('lower', 'bool'), ('overwrite_b', 'bool'), ('check_finite', 'bool')])
-@pytest.mark.parametrize('wrong_argvalue, wrong_argtype', [(5.0, 'float'), (None, 'NoneType'), ('test', 'str')])
-def test_solve_triangular_error_type(dtype, argname, argtype, wrong_argvalue, wrong_argtype):
+@pytest.mark.parametrize('argname', ['lower', 'overwrite_b', 'check_finite'])
+@pytest.mark.parametrize('wrong_argvalue', [5.0, None, 'test'])
+def test_solve_triangular_error_type(dtype, argname, wrong_argvalue):
     """
     Feature: ALL TO ALL
     Description:  test cases for solve_triangular for batched triangular matrix solver [..., N, N]
@@ -178,20 +157,17 @@ def test_solve_triangular_error_type(dtype, argname, argtype, wrong_argvalue, wr
     b = create_random_rank_matrix((10,), dtype)
 
     kwargs = {argname: wrong_argvalue}
-    with pytest.raises(TypeError) as err:
+    with pytest.raises(TypeError):
         solve_triangular(Tensor(a), Tensor(b), **kwargs)
-    msg = f"For 'solve_triangular', the type of `{argname}` should be {argtype}, " \
-          f"but got '{wrong_argvalue}' with type {wrong_argtype}."
-    match_exception_info(err, msg)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('dtype', [onp.float32, onp.float64, onp.int32, onp.int64])
-@pytest.mark.parametrize('wrong_argvalue, wrong_argtype', [(5.0, 'float'), (None, 'NoneType')])
-def test_solve_triangular_error_type_trans(dtype, wrong_argvalue, wrong_argtype):
+@pytest.mark.parametrize('wrong_argvalue', [5.0, None])
+def test_solve_triangular_error_type_trans(dtype, wrong_argvalue):
     """
     Feature: ALL TO ALL
     Description:  test cases for solve_triangular for batched triangular matrix solver [..., N, N]
@@ -200,14 +176,11 @@ def test_solve_triangular_error_type_trans(dtype, wrong_argvalue, wrong_argtype)
     a = create_random_rank_matrix((10, 10), dtype)
     b = create_random_rank_matrix((10,), dtype)
 
-    with pytest.raises(TypeError) as err:
+    with pytest.raises(TypeError):
         solve_triangular(Tensor(a), Tensor(b), trans=wrong_argvalue)
-    msg = f"For 'solve_triangular', the type of `trans` should be one of ['int', 'str'], " \
-          f"but got '{wrong_argvalue}' with type {wrong_argtype}."
-    match_exception_info(err, msg)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
@@ -222,14 +195,11 @@ def test_solve_triangular_error_value_trans(dtype, wrong_argvalue):
     a = create_random_rank_matrix((10, 10), dtype)
     b = create_random_rank_matrix((10,), dtype)
 
-    with pytest.raises(ValueError) as err:
+    with pytest.raises(ValueError):
         solve_triangular(Tensor(a), Tensor(b), trans=wrong_argvalue)
-    msg = f"For 'solve_triangular', the value of `trans` should be one of (0, 1, 2, 'N', 'T', 'C'), " \
-          f"but got {wrong_argvalue}."
-    match_exception_info(err, msg)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
@@ -241,24 +211,18 @@ def test_solve_triangular_error_tensor_type():
     """
     a = 'test'
     b = create_random_rank_matrix((10,), onp.float32)
-    with pytest.raises(TypeError) as err:
+    with pytest.raises(TypeError):
         solve_triangular(a, Tensor(b))
-    msg = "For Primitive[DType], the input argument[input_x] must be a Tensor or CSRTensor but got String."
-    match_exception_info(err, msg)
 
     a = [1, 2, 3]
     b = create_random_rank_matrix((10,), onp.float32)
-    with pytest.raises(TypeError) as err:
+    with pytest.raises(TypeError):
         solve_triangular(a, Tensor(b))
-    msg = "For Primitive[DType], the input argument[input_x] must be a Tensor or CSRTensor but got List[Int64*3]."
-    match_exception_info(err, msg)
 
     a = (1, 2, 3)
     b = create_random_rank_matrix((10,), onp.float32)
-    with pytest.raises(TypeError) as err:
+    with pytest.raises(TypeError):
         solve_triangular(a, Tensor(b))
-    msg = "For Primitive[DType], the input argument[input_x] must be a Tensor or CSRTensor but got Tuple[Int64*3]."
-    match_exception_info(err, msg)
 
 
 @pytest.mark.level0
@@ -266,7 +230,7 @@ def test_solve_triangular_error_tensor_type():
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('data_type', [onp.float32, onp.float64])
-@pytest.mark.parametrize('shape', [(4, 4), (50, 50), (2, 5, 5)])
+@pytest.mark.parametrize('shape', [(4, 4), (50, 50)])
 def test_inv(data_type, shape):
     """
     Feature: ALL TO ALL
@@ -428,16 +392,14 @@ def test_eigh_complex(n: int, data_type):
     assert onp.allclose(msp_wu.asnumpy() - msp_wu0.asnumpy(), onp.zeros((n, n)), rtol, atol)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('dtype', [onp.float32, onp.float64, onp.int32, onp.int64])
-@pytest.mark.parametrize('argname, argtype',
-                         [('lower', 'bool'), ('eigvals_only', 'bool'), ('overwrite_a', 'bool'), ('overwrite_b', 'bool'),
-                          ('turbo', 'bool'), ('check_finite', 'bool')])
-@pytest.mark.parametrize('wrong_argvalue, wrong_argtype', [(5.0, 'float'), (None, 'NoneType')])
-def test_eigh_error_type(dtype, argname, argtype, wrong_argvalue, wrong_argtype):
+@pytest.mark.parametrize('argname', ['lower', 'eigvals_only', 'overwrite_a', 'overwrite_b', 'turbo', 'check_finite'])
+@pytest.mark.parametrize('wrong_argvalue', [5.0, None])
+def test_eigh_error_type(dtype, argname, wrong_argvalue):
     """
     Feature: ALL TO ALL
     Description:  test cases for solve_triangular for batched triangular matrix solver [..., N, N]
@@ -447,32 +409,27 @@ def test_eigh_error_type(dtype, argname, argtype, wrong_argvalue, wrong_argtype)
     b = create_random_rank_matrix((10,), dtype)
 
     kwargs = {argname: wrong_argvalue}
-    with pytest.raises(TypeError) as err:
+    with pytest.raises(TypeError):
         msp.linalg.eigh(Tensor(a), Tensor(b), **kwargs)
-    assert str(err.value) == f"For 'eigh', the type of `{argname}` should be {argtype}, " \
-                             f"but got '{wrong_argvalue}' with type {wrong_argtype}."
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
-@pytest.mark.parametrize('dtype, dtype_name', [(onp.float16, 'Float16'), (onp.int8, 'Int8'), (onp.int16, 'Int16')])
-def test_eigh_error_tensor_dtype(dtype, dtype_name):
+@pytest.mark.parametrize('dtype', [onp.float16, onp.int8, onp.int16])
+def test_eigh_error_tensor_dtype(dtype):
     """
     Feature: ALL TO ALL
     Description:  test cases for solve_triangular for batched triangular matrix solver [..., N, N]
     Expectation: eigh raises expectated Exception
     """
     a = create_random_rank_matrix((10, 10), dtype)
-    with pytest.raises(TypeError) as err:
+    with pytest.raises(TypeError):
         msp.linalg.eigh(Tensor(a))
-    msg = f"For 'Eigh', the type of `A_dtype` should be in " \
-          f"[mindspore.float32, mindspore.float64, mindspore.complex64, mindspore.complex128], but got {dtype_name}."
-    match_exception_info(err, msg)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
@@ -485,20 +442,15 @@ def test_eigh_error_dims(n: int, dtype):
     Expectation: eigh raises expectated Exception
     """
     a = create_random_rank_matrix((10,) * n, dtype)
-    with pytest.raises(RuntimeError) as err:
+    with pytest.raises(ValueError):
         msp.linalg.eigh(Tensor(a))
-    msg = f"Wrong array shape. For 'Eigh', a should be 2D, but got [{n}] dimensions."
-    match_exception_info(err, msg)
 
     a = create_random_rank_matrix((n, n + 1), dtype)
-    with pytest.raises(RuntimeError) as err:
+    with pytest.raises(ValueError):
         msp.linalg.eigh(Tensor(a))
-    msg = f"Wrong array shape. For 'Eigh', a should be a squre matrix like [N X N], " \
-          f"but got [{n} X {n + 1}]."
-    match_exception_info(err, msg)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
@@ -510,20 +462,14 @@ def test_eigh_error_not_implemented():
     """
     a = create_random_rank_matrix((10, 10), onp.float32)
     b = create_random_rank_matrix((10, 10), onp.float32)
-    with pytest.raises(ValueError) as err:
+    with pytest.raises(ValueError):
         msp.linalg.eigh(Tensor(a), Tensor(b))
-    msg = "Currently only case b=None of eigh is Implemented. Which means that b must be identity matrix."
-    match_exception_info(err, msg)
 
-    with pytest.raises(ValueError) as err:
+    with pytest.raises(ValueError):
         msp.linalg.eigh(Tensor(a), 42)
-    msg = "Currently only case b=None of eigh is Implemented. Which means that b must be identity matrix."
-    match_exception_info(err, msg)
 
-    with pytest.raises(ValueError) as err:
+    with pytest.raises(ValueError):
         msp.linalg.eigh(Tensor(a), eigvals=42)
-    msg = "Currently only case eigvals=None of eighis Implemented."
-    match_exception_info(err, msg)
 
 
 @pytest.mark.level0
@@ -547,41 +493,6 @@ def test_lu(shape: (int, int), data_type):
     assert onp.allclose(m_p.asnumpy(), s_p, rtol=rtol, atol=atol)
     assert onp.allclose(m_l.asnumpy(), s_l, rtol=rtol, atol=atol)
     assert onp.allclose(m_u.asnumpy(), s_u, rtol=rtol, atol=atol)
-
-
-@pytest.mark.level0
-@pytest.mark.platform_x86_gpu_training
-@pytest.mark.platform_x86_cpu
-@pytest.mark.env_onecard
-@pytest.mark.parametrize('shape', [(3, 4, 4), (3, 4, 5), (2, 3, 4, 5)])
-@pytest.mark.parametrize('data_type', [onp.float32, onp.float64])
-def test_batch_lu(shape, data_type):
-    """
-    Feature: ALL To ALL
-    Description: test cases for lu decomposition test cases for A[N,N]x = b[N,1]
-    Expectation: the result match to scipy
-    """
-    b_a = create_random_rank_matrix(shape, data_type)
-    b_s_p = list()
-    b_s_l = list()
-    b_s_u = list()
-    tmp = onp.zeros(b_a.shape[:-2])
-    for index, _ in onp.ndenumerate(tmp):
-        a = b_a[index]
-        s_p, s_l, s_u = osp.linalg.lu(a)
-        b_s_p.append(s_p)
-        b_s_l.append(s_l)
-        b_s_u.append(s_u)
-    tensor_b_a = Tensor(onp.array(b_a))
-    b_m_p, b_m_l, b_m_u = msp.linalg.lu(tensor_b_a)
-    b_s_p = onp.asarray(b_s_p).reshape(b_m_p.shape)
-    b_s_l = onp.asarray(b_s_l).reshape(b_m_l.shape)
-    b_s_u = onp.asarray(b_s_u).reshape(b_m_u.shape)
-    rtol = 1.e-5
-    atol = 1.e-5
-    assert onp.allclose(b_m_p.asnumpy(), b_s_p, rtol=rtol, atol=atol)
-    assert onp.allclose(b_m_l.asnumpy(), b_s_l, rtol=rtol, atol=atol)
-    assert onp.allclose(b_m_u.asnumpy(), b_s_u, rtol=rtol, atol=atol)
 
 
 @pytest.mark.level0
@@ -654,29 +565,6 @@ def test_det(shape, dtype):
     sp_det = osp.linalg.det(a)
     tensor_a = Tensor(a)
     ms_det = msp.linalg.det(tensor_a)
-    rtol = 1.e-5
-    atol = 1.e-5
-    assert onp.allclose(ms_det.asnumpy(), sp_det, rtol=rtol, atol=atol)
-
-
-@pytest.mark.level0
-@pytest.mark.platform_x86_cpu
-@pytest.mark.platform_x86_gpu_training
-@pytest.mark.env_onecard
-@pytest.mark.parametrize('shape', [(2, 3, 3), (2, 3, 5, 5)])
-@pytest.mark.parametrize('dtype', [onp.float32, onp.float64])
-def test_batch_det(shape, dtype):
-    """
-    Feature: ALL To ALL
-    Description: test batch cases for det
-    Expectation: the result match to scipy
-    """
-    a = onp.random.random(shape).astype(dtype)
-    tensor_a = Tensor(a)
-    ms_det = msp.linalg.det(tensor_a)
-    sp_det = onp.empty(shape=ms_det.shape, dtype=dtype)
-    for index, _ in onp.ndenumerate(sp_det):
-        sp_det[index] = osp.linalg.det(a[index])
     rtol = 1.e-5
     atol = 1.e-5
     assert onp.allclose(ms_det.asnumpy(), sp_det, rtol=rtol, atol=atol)
