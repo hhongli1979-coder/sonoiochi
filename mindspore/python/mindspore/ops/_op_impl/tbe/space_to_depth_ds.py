@@ -25,24 +25,24 @@ space_to_depth_op_info = TBERegOp("SpaceToDepth") \
     .partial_flag(True) \
     .dynamic_shape(True) \
     .attr("block_size", "required", "int", "all") \
-    .attr("data_format", "optional", "str", "all", "NCHW") \
+    .attr("data_format", "optional", "str", "all", "NHWC") \
     .input(0, "x", False, "required", "all") \
     .input(1, "filter", False, "optional", "all") \
     .output(0, "y", False, "required", "all") \
     .dtype_format(DataType.F16_5HD, DataType.F16_FracZ, DataType.F16_5HD) \
-    .dtype_format(DataType.F32_NCHW, DataType.F16_FracZ, DataType.F32_NCHW) \
-    .dtype_format(DataType.I8_NCHW, DataType.F16_FracZ, DataType.I8_NCHW) \
-    .dtype_format(DataType.I16_NCHW, DataType.F16_FracZ, DataType.I16_NCHW) \
-    .dtype_format(DataType.I32_NCHW, DataType.F16_FracZ, DataType.I32_NCHW) \
-    .dtype_format(DataType.I64_NCHW, DataType.F16_FracZ, DataType.I64_NCHW) \
-    .dtype_format(DataType.U8_NCHW, DataType.F16_FracZ, DataType.U8_NCHW) \
-    .dtype_format(DataType.U16_NCHW, DataType.F16_FracZ, DataType.U16_NCHW) \
-    .dtype_format(DataType.U32_NCHW, DataType.F16_FracZ, DataType.U32_NCHW) \
-    .dtype_format(DataType.U64_NCHW, DataType.F16_FracZ, DataType.U64_NCHW) \
+    .dtype_format(DataType.F32_NHWC, DataType.F16_FracZ, DataType.F32_NHWC) \
+    .dtype_format(DataType.I8_NHWC, DataType.F16_FracZ, DataType.I8_NHWC) \
+    .dtype_format(DataType.I16_NHWC, DataType.F16_FracZ, DataType.I16_NHWC) \
+    .dtype_format(DataType.I32_NHWC, DataType.F16_FracZ, DataType.I32_NHWC) \
+    .dtype_format(DataType.I64_NHWC, DataType.F16_FracZ, DataType.I64_NHWC) \
+    .dtype_format(DataType.U8_NHWC, DataType.F16_FracZ, DataType.U8_NHWC) \
+    .dtype_format(DataType.U16_NHWC, DataType.F16_FracZ, DataType.U16_NHWC) \
+    .dtype_format(DataType.U32_NHWC, DataType.F16_FracZ, DataType.U32_NHWC) \
+    .dtype_format(DataType.U64_NHWC, DataType.F16_FracZ, DataType.U64_NHWC) \
     .get_op_info()
 
 
 @op_info_register(space_to_depth_op_info)
-def _space_to_depth_ds_tbe():
+def _space_to_depth_tbe():
     """SpaceToDepth TBE register"""
     return
