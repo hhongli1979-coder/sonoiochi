@@ -1,4 +1,4 @@
-# Copyright 2020-2022 Huawei Technologies Co., Ltd
+# Copyright 2020-2021 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -10,7 +10,6 @@
 # distributed under the License is distributed on an "AS IS" BASIS,
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
-
 # limitations under the License.
 # ============================================================================
 
@@ -7083,3 +7082,64 @@ class Cummax(Primitive):
         """Initialize Cummax"""
         validator.check_value_type("dim", dim, [int], self.name)
         self.init_prim_io_names(inputs=['x'], outputs=['y', 'indices'])
+
+class LogSpace(Primitive):
+    """
+    Creates a one-dimensional tensor of size steps whose values are evenly spaced from base**start to base**end,
+    inclusive, on a logarithmic scale with base.
+
+    .. math::
+        \begin{aligned}
+        &step = (end - start)/(steps - 1)\\
+        &output = [base**start,base**(start + (end-start)/(steps-1)), 
+                   base**(start + (steps-2)(end-start)/(steps-1)),
+                    ... , base**end]
+        \end{aligned}
+
+    Args:
+        steps (int): The steps must be a non-negative integer.
+                    The default value is 100.
+        base (int): The steps must be a non-negative integer.
+                    The default value is 10.
+        dtype (string): The dtype must be mindspore.float32 or mindspore.float16.
+                    The default value is mindspore.float32.
+
+    Inputs:
+        - **start** (Tensor[float32] or Tensor[float16]) - Start value of interval, With shape of 0-D.
+        - **end** (Tensor[float32] or Tensor[float16]) - Last value of interval, With shape of 0-D.
+
+    Outputs:
+        Tensor, has the shape as [1, steps].
+
+    Raises:
+        TypeError: If `input` is not a Tensor.
+        TypeError: If `steps` is not an int.
+        TypeError: If `base` is not an int.
+        ValueError: If `steps` is not a non-negative integer., `steps` should be a non-negative integer.
+        ValueError: If `base` is not a non-negative integer., `base` should be a non-negative integer.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> logspace = ops.LogSpace(steps = 10, base = 10, dtype=mindspore.float32)
+        >>> start = Tensor(1, mindspore.float32)
+        >>> end = Tensor(10, mindspore.float32)
+        >>> output = logspace(start, end)
+        >>> print(output)
+        Tensor(shape=[10], dtype=Float32, value= [ 1.00000000e+01,  1.00000000e+02,  
+        1.00000000e+03,  1.00000000e+04,  1.00000000e+05,  1.00000000e+06,  1.00000000e+07,  
+        1.00000000e+08,  1.00000000e+09,  1.00000000e+10])
+    """
+
+    @prim_attr_register
+    def __init__(self, steps, base, dtype):
+        """Initialize Logspace."""
+        validator.check_value_type("steps", steps, [int], self.name)
+        validator.check_value_type("base", base, [int], self.name)
+        validator.check_non_negative_int(steps, "steps  element", self.name)
+        validator.check_non_negative_int(base, "base  element", self.name)
+        valid_values = (mstype.float16, mstype.float32)
+        validator.check_type_name("dtype", dtype, valid_values, self.name)
+        self.init_prim_io_names(inputs=['start', 'end'], outputs=['y'])
+        self.add_prim_attr('logspace_aicpu', self.name)
