@@ -1,7 +1,7 @@
 mindspore.dataset.vision.py_transforms.Resize
 =============================================
 
-.. py:class:: mindspore.dataset.vision.py_transforms.Resize(size, interpolation=<Inter.BILINEAR: 2>)
+.. py:class:: mindspore.dataset.vision.py_transforms.Resize(size, interpolation=Inter.BILINEAR)
 
     将输入PIL图像放缩为指定大小。
 
@@ -18,5 +18,5 @@ mindspore.dataset.vision.py_transforms.Resize
     **异常：**
 
     - **TypeError** - 当 `size` 的类型不为整型或整型序列。
-    - **TypeError** - 当 `interpolation` 的类型不为 :class:`Inter` 。
+    - **TypeError** - 当 `interpolation` 的类型不为 :class:`mindspore.dataset.vision.Inter` 。
     - **ValueError** - 当 `size` 不为正数。
