@@ -45,7 +45,6 @@ CNodePtr DereluFusion::CreateReluV2(const FuncGraphPtr &graph, const CNodePtr &r
   auto prim = std::make_shared<Primitive>(kReluV2OpName);
   std::vector<AnfNodePtr> inputs = {NewValueNode(prim), relu->input(kIndex1)};
   auto new_node = opt::NewCNode(inputs, graph, {relu});
-  MS_EXCEPTION_IF_NULL(new_node);
   new_node->set_scope(relu->scope());
 
   // ReluV2's 2rd output is mask whose data type is uint8
@@ -89,7 +88,6 @@ CNodePtr DereluFusion::CreateReluGradV2(const FuncGraphPtr &graph, const CNodePt
   auto prim = std::make_shared<Primitive>(kReluGradV2OpName);
   std::vector<AnfNodePtr> inputs = {NewValueNode(prim), relu_grad->input(1), second_input};
   auto new_node = opt::NewCNode(inputs, graph, {relu_grad});
-  MS_EXCEPTION_IF_NULL(new_node);
   new_node->set_scope(relu_grad->scope());
   new_node->set_abstract(relu_grad->abstract());
   return new_node;

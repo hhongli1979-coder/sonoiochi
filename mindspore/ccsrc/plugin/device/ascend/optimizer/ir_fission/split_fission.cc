@@ -111,7 +111,6 @@ CNodePtr SplitFission::CreateSplitVNode(const FuncGraphPtr &func_graph, const An
   MS_EXCEPTION_IF_NULL(input_node);
   std::vector<AnfNodePtr> splitv_inputs{NewValueNode(std::make_shared<Primitive>(kSplitVOpName)), input_node};
   CNodePtr splitv = NewCNode(splitv_inputs, func_graph);
-  MS_EXCEPTION_IF_NULL(splitv);
   splitv->set_scope(input_node->scope());
   return splitv;
 }

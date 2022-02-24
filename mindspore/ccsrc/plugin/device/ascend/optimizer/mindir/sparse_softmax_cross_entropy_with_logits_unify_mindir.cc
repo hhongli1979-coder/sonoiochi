@@ -99,7 +99,6 @@ CNodePtr CreateOneHot(const FuncGraphPtr &graph, const CNodePtr &sparse_softmax_
                       value_off_node};
   }
   auto one_hot_node = pass.NewCNode(one_hot_inputs, graph);
-  MS_EXCEPTION_IF_NULL(one_hot_node);
   one_hot_node->set_scope(sparse_softmax_node->scope());
   std::vector<size_t> labels_shape = AnfAlgo ::GetPrevNodeOutputInferShape(sparse_softmax_node, 1);
   labels_shape.emplace_back(depth);
@@ -119,7 +118,6 @@ CNodePtr CreateSoftmaxCrossEntropyWithLogits(const FuncGraphPtr &graph, const CN
   std::vector<AnfNodePtr> inputs = {NewValueNode(std::make_shared<Primitive>(kSoftmaxCrossEntropyWithLogitsOpName)),
                                     sparse_softmax_node->input(kIndex1), one_hot_node};
   auto softmax_node = pass.NewCNode(inputs, graph);
-  MS_EXCEPTION_IF_NULL(softmax_node);
   softmax_node->set_scope(sparse_softmax_node->scope());
 
   std::vector<size_t> labels_shape = AnfAlgo::GetOutputInferShape(one_hot_node, 0);
@@ -186,7 +184,6 @@ CNodePtr CreateReduceMean(const FuncGraphPtr &graph, const CNodePtr &sparse_soft
     inputs = {NewValueNode(reduce_primitive), softmax_output_node, axis_node};
   }
   auto reduce_node = pass.NewCNode(inputs, graph);
-  MS_EXCEPTION_IF_NULL(reduce_node);
   reduce_node->set_scope(sparse_softmax_node->scope());
   auto reduce_abstract = softmax_output_node->abstract();
   reduce_abstract->set_shape(std::make_shared<abstract::Shape>());
@@ -217,7 +214,6 @@ CNodePtr CreateExpandDims(const FuncGraphPtr &graph, const CNodePtr &real_div_no
   expand_dims_primitive->set_attr(kAttrOutputNames, MakeValue(output_names));
   std::vector<AnfNodePtr> expand_dims_inputs = {NewValueNode(expand_dims_primitive), real_div_node, axis_node};
   auto expand_dims_node = pass.NewCNode(expand_dims_inputs, graph);
-  MS_EXCEPTION_IF_NULL(expand_dims_node);
 
   expand_dims_node->set_scope(real_div_node->scope());
   std::vector<size_t> y_shape = AnfAlgo::GetOutputInferShape(real_div_node, 0);
@@ -241,7 +237,6 @@ CNodePtr CreateExpandDimsPynative(const FuncGraphPtr &graph, const CNodePtr &rea
   expand_dims_primitive->set_attr(kAttrOutputNames, MakeValue(output_names));
   std::vector<AnfNodePtr> expand_dims_inputs = {NewValueNode(expand_dims_primitive), real_div_node};
   auto expand_dims_node = pass.NewCNode(expand_dims_inputs, graph);
-  MS_EXCEPTION_IF_NULL(expand_dims_node);
 
   expand_dims_node->set_scope(real_div_node->scope());
   std::vector<size_t> y_shape = AnfAlgo::GetOutputInferShape(real_div_node, 0);
@@ -287,7 +282,6 @@ CNodePtr CreateTile(const FuncGraphPtr &graph, const CNodePtr &sparse_softmax_no
   }
 
   auto tile_node = pass.NewCNode(tile_inputs, graph);
-  MS_EXCEPTION_IF_NULL(tile_node);
   tile_node->set_scope(mul_node->scope());
   AnfAlgo::SetOutputInferTypeAndShape({AnfAlgo::GetPrevNodeOutputInferDataType(mul_node, 1)}, {labels_shape},
                                       tile_node.get());
@@ -327,7 +321,6 @@ CNodePtr CreateRealDiv(const FuncGraphPtr &graph, const CNodePtr &sparse_softmax
   real_div_primitive->set_attr(kAttrOutputNames, MakeValue(output_names));
   std::vector<AnfNodePtr> real_div_inputs = {NewValueNode(real_div_primitive), tile_node, y_node};
   auto real_div_node = pass.NewCNode(real_div_inputs, graph);
-  MS_EXCEPTION_IF_NULL(real_div_node);
 
   real_div_node->set_scope(sparse_softmax_node->scope());
   real_div_node->set_abstract(tile_node->abstract());
@@ -385,7 +378,6 @@ CNodePtr CreateMul(const FuncGraphPtr &graph, const CNodePtr &sparse_softmax_nod
 
   std::vector<AnfNodePtr> mul_input = {NewValueNode(mul_primitive), softmax_output_node, y_node};
   auto mul_node = pass.NewCNode(mul_input, graph);
-  MS_EXCEPTION_IF_NULL(mul_node);
 
   mul_node->set_scope(sparse_softmax_node->scope());
   mul_node->set_abstract(softmax_output_node->abstract());
@@ -400,7 +392,6 @@ CNodePtr CreateCast(const FuncGraphPtr &graph, const CNodePtr &cast, const AnfNo
 
   std::vector<AnfNodePtr> new_cast_inputs = {cast->input(kAnfPrimitiveIndex), cast_input, cast->input(kIndex2)};
   auto new_cast_node = pass.NewCNode(new_cast_inputs, graph);
-  MS_EXCEPTION_IF_NULL(new_cast_node);
   new_cast_node->set_scope(cast->scope());
   new_cast_node->set_abstract(cast->abstract());
   return new_cast_node;
@@ -497,7 +488,6 @@ const AnfNodePtr GradSparseSoftmaxCrossEntropyWithLogitsUnifyMindIR::Process(con
   std::vector<AnfNodePtr> new_mul_inputs = {NewValueNode(std::make_shared<Primitive>(kMulOpName)),
                                             softmax_node_outputs[1], expand_dims_node};
   auto new_mul_node = NewCNode(new_mul_inputs, graph);
-  MS_EXCEPTION_IF_NULL(new_mul_node);
   new_mul_node->set_scope(mul_node->scope());
   new_mul_node->set_abstract(mul_node->abstract());
 
@@ -621,7 +611,6 @@ const AnfNodePtr PynativeGradSparseSoftmaxCrossEntropyWithLogitsUnifyMindIR::Pro
   std::vector<AnfNodePtr> new_mul_inputs = {NewValueNode(std::make_shared<Primitive>(kMulOpName)),
                                             softmax_node_outputs[1], expand_dims_node};
   auto new_mul_node = NewCNode(new_mul_inputs, graph);
-  MS_EXCEPTION_IF_NULL(new_mul_node);
   new_mul_node->set_scope(mul_node->scope());
   new_mul_node->set_abstract(mul_node->abstract());
   return new_mul_node;
@@ -679,7 +668,6 @@ const AnfNodePtr PynativeGradSparseSoftmaxCrossEntropyWithLogitsUnifyMindIRV2::P
   std::vector<AnfNodePtr> new_mul_inputs = {NewValueNode(std::make_shared<Primitive>(kMulOpName)), new_cast,
                                             expand_dims_node};
   auto new_mul_node = NewCNode(new_mul_inputs, graph);
-  MS_EXCEPTION_IF_NULL(new_mul_node);
   new_mul_node->set_scope(mul_node->scope());
   new_mul_node->set_abstract(mul_node->abstract());
   return new_mul_node;

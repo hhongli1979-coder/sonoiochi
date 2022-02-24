@@ -106,7 +106,6 @@ CNodePtr ConfusionMulGradFusion::CreateFusionNode(const FuncGraphPtr &graph, con
   auto prim = std::make_shared<Primitive>(kConfusionMulGradOpName);
   std::vector<AnfNodePtr> inputs = {NewValueNode(prim), mul0->input(kIndex1), mul0->input(kIndex2), input3};
   auto fusion_node = NewCNode(inputs, graph);
-  MS_EXCEPTION_IF_NULL(fusion_node);
   fusion_node->set_scope(reduce_sum->scope());
   AnfAlgo::CopyNodeAttr(kAttrAxis, reduce_sum, fusion_node);
   AnfAlgo::CopyNodeAttr(kAttrKeepDims, reduce_sum, fusion_node);

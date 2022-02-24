@@ -29,7 +29,6 @@ AnfNodePtr AddnFission::CreateNewAddn(const FuncGraphPtr &func_graph, const CNod
     new_addn_inputs.emplace_back(origin_addn_cnode->input(i));
   }
   CNodePtr new_addn = NewCNode(new_addn_inputs, func_graph);
-  MS_EXCEPTION_IF_NULL(new_addn);
   new_addn->set_scope(origin_addn_cnode->scope());
   new_addn->set_abstract(origin_addn_cnode->abstract());
   AnfAlgo::SetNodeAttr(kAttrN, MakeValue(SizeToLong(offset)), new_addn);
@@ -67,7 +66,6 @@ const AnfNodePtr AddnFission::Process(const FuncGraphPtr &func_graph, const AnfN
       base_addn_inputs.emplace_back(new_cnode->input(i));
     }
     CNodePtr base_addn = NewCNode(base_addn_inputs, func_graph);
-    MS_EXCEPTION_IF_NULL(base_addn);
     base_addn->set_scope(new_cnode->scope());
     base_addn->set_abstract(new_cnode->abstract());
     AnfAlgo::SetNodeAttr(kAttrN, MakeValue(SizeToLong(base_addn_inputs.size() - 1)), base_addn);

@@ -174,7 +174,6 @@ CNodePtr DealRefAndSpiltUnSupportedTransdata::DealRefForMultipleOutput(
     auto kernel_graph = func_graph->cast<KernelGraphPtr>();
     MS_EXCEPTION_IF_NULL(kernel_graph);
     cnode = NewCNode(orig_cnode, kernel_graph);
-    MS_EXCEPTION_IF_NULL(cnode);
     cnode->set_inputs(orig_cnode->inputs());
     for (auto &update_state : update_states) {
       manager->SetEdge(update_state.first, update_state.second, cnode);

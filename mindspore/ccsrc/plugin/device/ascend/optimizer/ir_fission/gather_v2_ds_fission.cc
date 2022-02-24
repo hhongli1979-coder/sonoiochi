@@ -59,7 +59,6 @@ CNodePtr GatherV2DsFission::CreatePad(const FuncGraphPtr &graph, const CNodePtr 
   MS_EXCEPTION_IF_NULL(origin_node);
   std::vector<AnfNodePtr> pad_inputs = {NewValueNode(std::make_shared<Primitive>(kPadOpName)), origin_node->input(1)};
   auto pad = NewCNode(pad_inputs, graph);
-  MS_EXCEPTION_IF_NULL(pad);
   pad->set_scope(origin_node->scope());
 
   auto param_abstract_shape = origin_node->input(1)->Shape();
@@ -123,7 +122,6 @@ CNodePtr GatherV2DsFission::CreateGatherV2Ds(const FuncGraphPtr &graph, const CN
                                              origin_node->input(kGatherInputIndicesIndex),
                                              origin_node->input(kGatherInputAxisIndex)};
   auto gather_v2 = NewCNode(gatherv2_inputs, graph);
-  MS_EXCEPTION_IF_NULL(gather_v2);
   gather_v2->set_scope(origin_node->scope());
 
   auto shape = AnfAlgo::GetOutputInferShape(origin_node, 0);
@@ -144,7 +142,6 @@ CNodePtr GatherV2DsFission::CreateSlice(const FuncGraphPtr &graph, const CNodePt
   MS_EXCEPTION_IF_NULL(gather_v2_padding_8);
   std::vector<AnfNodePtr> slice_inputs = {NewValueNode(std::make_shared<Primitive>(kSliceOpName)), gather_v2_padding_8};
   auto slice = NewCNode(slice_inputs, graph);
-  MS_EXCEPTION_IF_NULL(slice);
   slice->set_scope(gather_v2->scope());
   slice->set_abstract(gather_v2->abstract());
   auto gather_v2_shape = AnfAlgo::GetOutputInferShape(gather_v2, 0);

@@ -80,7 +80,6 @@ AnfNodePtr BatchNormGradInferFission::CreateBNInferGrad(const FuncGraphPtr &func
     NewValueNode(std::make_shared<Primitive>(kBNInferGradOpName)), utils::cast<AnfNodePtr>(iter_input0->second),
     utils::cast<AnfNodePtr>(iter_input2->second), utils::cast<AnfNodePtr>(iter_input4->second)};
   auto bn_infer_grad = NewCNode(bn_infer_grad_inputs, func_graph);
-  MS_EXCEPTION_IF_NULL(bn_infer_grad);
   // Set abstract, the output of new node is taking the place of the 0th output of bn_grad.
   auto bn_grad_abstract_tuple = dyn_cast<abstract::AbstractTuple>(bn_grad->abstract());
   MS_EXCEPTION_IF_NULL(bn_grad_abstract_tuple);
@@ -126,7 +125,6 @@ AnfNodePtr BatchNormGradInferFission::CreateBNTrainingUpdateGrad(const FuncGraph
     utils::cast<AnfNodePtr>(iter_input0->second), utils::cast<AnfNodePtr>(iter_input1->second),
     utils::cast<AnfNodePtr>(iter_input3->second), utils::cast<AnfNodePtr>(iter_input4->second)};
   auto bn_training_update_grad = NewCNode(bn_training_update_grad_inputs, func_graph);
-  MS_EXCEPTION_IF_NULL(bn_training_update_grad);
   // Set abstract, the outputs of new node are taking the place of the 1st and 2nd outputs of bn_grad.
   auto bn_grad_abstract_tuple = dyn_cast<abstract::AbstractTuple>(bn_grad->abstract());
   MS_EXCEPTION_IF_NULL(bn_grad_abstract_tuple);

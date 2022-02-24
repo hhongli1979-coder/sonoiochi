@@ -54,9 +54,7 @@ CNodePtr SquareSumFusion::GenerateSquareSumV1(const FuncGraphPtr &graph, const C
   MS_EXCEPTION_IF_NULL(prim);
   std::vector<AnfNodePtr> square_sumv1_inputs = {NewValueNode(prim), square->input(1)};
   auto square_sumv1 = NewCNode(square_sumv1_inputs, graph);
-  MS_EXCEPTION_IF_NULL(square_sumv1);
   auto kernel_info = std::make_shared<device::KernelInfo>();
-  MS_EXCEPTION_IF_NULL(kernel_info);
   square_sumv1->set_kernel_info(kernel_info);
   auto types = {AnfAlgo::GetOutputInferDataType(sum, 0)};
   auto shapes = {AnfAlgo::GetOutputInferShape(sum, 0)};
@@ -79,7 +77,6 @@ CNodePtr SquareSumFusion::GenerateSquareSumV2(const FuncGraphPtr &graph, const C
   MS_EXCEPTION_IF_NULL(prim);
   std::vector<AnfNodePtr> square_sumv2_inputs = {NewValueNode(prim), square->input(1)};
   auto square_sumv2 = NewCNode(square_sumv2_inputs, graph);
-  MS_EXCEPTION_IF_NULL(square_sumv2);
   auto types = {AnfAlgo::GetOutputInferDataType(sum, 0), AnfAlgo::GetOutputInferDataType(square, 0)};
   auto shapes = {AnfAlgo::GetOutputInferShape(sum, 0), AnfAlgo::GetOutputInferShape(square, 0)};
   AnfAlgo::SetOutputInferTypeAndShape(types, shapes, square_sumv2.get());

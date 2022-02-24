@@ -38,7 +38,6 @@ AnfNodePtr BatchNormGradUnifyMindIR::CreateNewBatchNormGrad(const FuncGraphPtr &
                                             bn_grad_node_inputs[kDim4],
                                             bn_grad_node_inputs[kDim5]};
   auto new_bn_grad = NewCNode(bn_grad_inputs, graph);
-  MS_EXCEPTION_IF_NULL(new_bn_grad);
   new_bn_grad->set_scope(bn_grad_node->scope());
   auto types = {AnfAlgo::GetOutputInferDataType(bn_grad_node, 0), AnfAlgo::GetOutputInferDataType(bn_grad_node, 1),
                 AnfAlgo::GetOutputInferDataType(bn_grad_node, 2),

@@ -43,7 +43,6 @@ void FakeLearnedScaleQuantPerLayerGradUnifyMindIR::CreateOutputsOfLSQPerLayerGra
     lsq_perlayer_grad_inputs[kIndex1], lsq_perlayer_grad_inputs[kIndex2], lsq_perlayer_grad_inputs[kIndex3],
     lsq_perlayer_grad_inputs[kIndex4]};
   auto lsq_perlayer_grad_d = NewCNode(lsq_perlayer_grad_d_inputs, graph);
-  MS_EXCEPTION_IF_NULL(lsq_perlayer_grad_d);
   lsq_perlayer_grad_d->set_scope(lsq_perlayer_grad_node->scope());
 
   auto types = {AnfAlgo::GetOutputInferDataType(lsq_perlayer_grad_node, 0),
@@ -79,7 +78,6 @@ void FakeLearnedScaleQuantPerLayerGradUnifyMindIR::CreateOutputsOfLSQPerLayerRed
     NewValueNode(std::make_shared<Primitive>(kFakeLearnedScaleQuantPerLayerGradDReduceOpName)),
     lsq_perlayer_grad_d_outputs[kIndex1]};
   auto lsq_perlayer_reduce_grad = NewCNode(lsq_perlayer_reduce_grad_inputs, graph);
-  MS_EXCEPTION_IF_NULL(lsq_perlayer_reduce_grad);
   lsq_perlayer_reduce_grad->set_scope(lsq_perlayer_grad_node->scope());
 
   auto types = {AnfAlgo::GetOutputInferDataType(lsq_perlayer_grad_node, 1)};
@@ -105,7 +103,6 @@ void FakeLearnedScaleQuantPerChannelGradUnifyMindIR::CreateOutputsOfLSQPerChanne
     lsq_perchannel_grad_inputs[1], lsq_perchannel_grad_inputs[2], lsq_perchannel_grad_inputs[3],
     lsq_perchannel_grad_inputs[4]};
   auto lsq_perchannel_grad_d = NewCNode(lsq_perchannel_grad_d_inputs, graph);
-  MS_EXCEPTION_IF_NULL(lsq_perchannel_grad_d);
   lsq_perchannel_grad_d->set_scope(lsq_perchannel_grad_node->scope());
 
   auto types = {AnfAlgo::GetOutputInferDataType(lsq_perchannel_grad_node, 0),
@@ -142,7 +139,6 @@ void FakeLearnedScaleQuantPerChannelGradUnifyMindIR::CreateOutputsOfLSQPerChanne
     NewValueNode(std::make_shared<Primitive>(kFakeLearnedScaleQuantPerChannelGradDReduceOpName)),
     lsq_perchannel_grad_d_outputs[kIndex1]};
   auto lsq_perchannel_reduce_grad = NewCNode(lsq_perchannel_reduce_grad_inputs, graph);
-  MS_EXCEPTION_IF_NULL(lsq_perchannel_reduce_grad);
   lsq_perchannel_reduce_grad->set_scope(lsq_perchannel_grad_node->scope());
 
   auto types = {AnfAlgo::GetOutputInferDataType(lsq_perchannel_grad_node, 1)};

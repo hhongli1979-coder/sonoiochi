@@ -36,7 +36,6 @@ AnfNodePtr BCEWithLogitsLossFission::AddReduceNode(const FuncGraphPtr &func_grap
     NewValueNode(std::make_shared<Primitive>(prim::kPrimBCEWithLogitsLoss->name()))};
   new_simoid_inputs.insert(new_simoid_inputs.end(), cnode->inputs().begin() + 1, cnode->inputs().end());
   CNodePtr new_cnode = NewCNode(new_simoid_inputs, func_graph);
-  MS_EXCEPTION_IF_NULL(new_cnode);
   auto predict_input = cnode->inputs()[kIndex1];
   auto new_node_dtype = {AnfAlgo::GetOutputInferDataType(predict_input, 0)};
   auto new_node_shape = {AnfAlgo::GetOutputInferShape(predict_input, 0)};
@@ -55,7 +54,6 @@ AnfNodePtr BCEWithLogitsLossFission::AddReduceNode(const FuncGraphPtr &func_grap
     return nullptr;
   }
   auto reduce_node = NewCNode(reduce_inputs, func_graph);
-  MS_EXCEPTION_IF_NULL(reduce_node);
   auto type = AnfAlgo::GetOutputInferDataType(node, 0);
   if (type == kNumberTypeFloat16) {
     type = kNumberTypeFloat32;

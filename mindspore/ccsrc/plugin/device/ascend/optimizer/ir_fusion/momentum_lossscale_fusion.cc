@@ -86,7 +86,6 @@ const AnfNodePtr MomentumLossscaleFusion::Process(const FuncGraphPtr &func_graph
                                           depend,
                                           mul_cnode->input(value_node_index)};
   auto new_node = NewCNode(new_node_inputs, func_graph);
-  MS_EXCEPTION_IF_NULL(new_node);
   AnfAlgo::CopyNodeAttrs(node, new_node);
   auto input_names_value = AnfAlgo::GetNodeAttr<std::vector<std::string>>(new_node, kAttrInputNames);
   input_names_value[kIndex3] = "x1";

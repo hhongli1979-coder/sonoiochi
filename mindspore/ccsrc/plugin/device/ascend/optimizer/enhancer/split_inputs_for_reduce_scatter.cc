@@ -30,7 +30,6 @@ std::vector<AnfNodePtr> SplitInputsForReduceScatter::InsertSplitForInput(const F
     std::vector<AnfNodePtr> split_inputs{NewValueNode(std::make_shared<Primitive>(prim::kPrimSplitV->name()))};
     split_inputs.push_back(AnfAlgo::GetInputNode(node, i));
     auto split = NewCNode(split_inputs, func_graph);
-    MS_EXCEPTION_IF_NULL(split);
     std::vector<TypeId> dtypes(rank_size, AnfAlgo::GetPrevNodeOutputInferDataType(node, i));
     std::vector<std::vector<size_t>> shapes;
     std::vector<int> size_splits;
@@ -69,7 +68,6 @@ AnfNodePtr SplitInputsForReduceScatter::RearrangeInputsForReduceScatter(const Fu
     }
   }
   auto reduce_scatter = NewCNode(reduce_scatter_inputs, func_graph);
-  MS_EXCEPTION_IF_NULL(reduce_scatter);
   reduce_scatter->set_abstract(node->abstract());
   AnfAlgo::CopyNodeAttrs(node, reduce_scatter);
   AnfAlgo::SetNodeAttr(kAttrFusion, MakeValue(1L), reduce_scatter);

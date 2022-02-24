@@ -178,7 +178,6 @@ CNodePtr CreateDropoutGenMaskCNode(const FuncGraphPtr &func_graph, const CNodePt
     dropout_gen_mask_inputs.push_back(keep_prob_value);
   }
   CNodePtr dropout_gen_mask = opt::NewCNode(dropout_gen_mask_inputs, func_graph, {dropout});
-  MS_EXCEPTION_IF_NULL(dropout_gen_mask);
 
   std::shared_ptr<abstract::AbstractTensor> gen_mask_abstract;
   if (input_shape->IsDynamic()) {
@@ -214,7 +213,6 @@ CNodePtr CreateDropoutDoMaskCNode(const FuncGraphPtr &func_graph, const CNodePtr
            : std::vector<AnfNodePtr>{NewValueNode(std::make_shared<Primitive>(kDropoutDoMaskOpName)), inputs[kIndex0],
                                      inputs[kIndex1], inputs[kIndex2]};
   auto dropout_do_mask = opt::NewCNode(dropout_do_mask_inputs, func_graph, {dropout});
-  MS_EXCEPTION_IF_NULL(dropout_do_mask);
   dropout_do_mask->set_abstract(abstract);
   dropout_do_mask->set_scope(dropout->scope());
   AnfAlgo::CopyNodeAttr(kAttrKeepProb, dropout, dropout_do_mask);

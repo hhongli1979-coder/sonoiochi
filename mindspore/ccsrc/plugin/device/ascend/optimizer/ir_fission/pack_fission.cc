@@ -30,7 +30,6 @@ AnfNodePtr PackFission::CreateNewPack(const FuncGraphPtr &func_graph, const CNod
     new_pack_inputs.push_back(origin_pack_cnode->input(i));
   }
   CNodePtr new_pack = NewCNode(new_pack_inputs, func_graph);
-  MS_EXCEPTION_IF_NULL(new_pack);
   new_pack->set_scope(origin_pack_cnode->scope());
   new_pack->set_abstract(origin_pack_cnode->abstract());
   AnfAlgo::CopyNodeAttr(kAttrAxis, origin_pack_cnode, new_pack);
@@ -89,7 +88,6 @@ const AnfNodePtr PackFission::Process(const FuncGraphPtr &func_graph, const AnfN
   }
 
   CNodePtr base_concat = NewCNode(base_concat_inputs, func_graph);
-  MS_EXCEPTION_IF_NULL(base_concat);
   base_concat->set_scope(cnode->scope());
   base_concat->set_abstract(cnode->abstract());
   AnfAlgo::CopyNodeAttr(kAttrAxis, cnode, base_concat);

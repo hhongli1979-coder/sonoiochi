@@ -38,7 +38,6 @@ AnfNodePtr SingleBatchNormFission::CreateBNTrainingReduce(const FuncGraphPtr &fu
   std::vector<AnfNodePtr> bn_training_reduce_inputs = {
     NewValueNode(std::make_shared<Primitive>(kBNTrainingReduceOpName)), bn_cnode->input(1)};
   auto bn_training_reduce = NewCNode(bn_training_reduce_inputs, func_graph);
-  MS_EXCEPTION_IF_NULL(bn_training_reduce);
 
   // set abstract
   auto bn_input1 = bn_cnode->input(kDim2);
@@ -73,7 +72,6 @@ AnfNodePtr SingleBatchNormFission::CreateBNTrainingUpdateV3(
     bn_cnode->input(kIndex2),
     bn_cnode->input(kIndex3)};
   auto bn_training_update_v3 = NewCNode(bn_training_update_v3_inputs, func_graph);
-  MS_EXCEPTION_IF_NULL(bn_training_update_v3);
 
   auto bn_abstract_tuple = dyn_cast<abstract::AbstractTuple>(bn->abstract());
   MS_EXCEPTION_IF_NULL(bn_abstract_tuple);

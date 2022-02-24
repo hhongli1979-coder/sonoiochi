@@ -93,7 +93,6 @@ AnfNodePtr FusedBatchNormFusion::CreateBNTrainingReduce(const FuncGraphPtr &func
   std::vector<AnfNodePtr> bn_training_reduce_inputs = {
     NewValueNode(std::make_shared<Primitive>(kBNTrainingReduceOpName)), GetAnfNodeByVar(equiv, data_input0_var_)};
   auto bn_training_reduce = NewCNode(bn_training_reduce_inputs, func_graph);
-  MS_EXCEPTION_IF_NULL(bn_training_reduce);
   bn_training_reduce->set_scope(node->scope());
   // Set abstract
   auto data_input1 = GetAnfNodeByVar(equiv, data_input1_var_);
@@ -152,7 +151,6 @@ AnfNodePtr FusedBatchNormFusion::CreateBNTrainingUpdate(
   std::vector<AnfNodePtr> bn_training_update_inputs;
   GetBNTrainingUpdateInputs(equiv, bn_training_reduce_outputs, &bn_training_update_inputs);
   auto bn_training_update = NewCNode(bn_training_update_inputs, func_graph);
-  MS_EXCEPTION_IF_NULL(bn_training_update);
   // Set abstract
   AnfNodePtr bn = GetAnfNodeByVar(equiv, batch_norm_var_);
   AbstractBasePtrList abstract_list;

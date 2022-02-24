@@ -75,7 +75,6 @@ AnfNodePtr LambNextMVRule::CreateLambNextMVNode(const FuncGraphPtr &func_graph,
   lamb_next_mv_rule_inputs.push_back(utils::cast<AnfNodePtr>((*equiv)[mul4_x_]));
   lamb_next_mv_rule_inputs.push_back(utils::cast<AnfNodePtr>((*equiv)[add2_y_]));
   auto lamb_next_mv_rule = NewCNode(lamb_next_mv_rule_inputs, func_graph);
-  MS_EXCEPTION_IF_NULL(lamb_next_mv_rule);
 
   // Set abstract of new node
   AbstractBasePtrList new_abstracts;

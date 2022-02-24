@@ -40,7 +40,6 @@ AnfNodePtr MatmulBiasaddFusion::CreateMatmulWithBias(const FuncGraphPtr &graph, 
   inputs.emplace_back(GetAnfNodeByVar(equiv, x1_));
   inputs.emplace_back(GetAnfNodeByVar(equiv, x2_));
   auto new_node = NewCNode(inputs, graph);
-  MS_EXCEPTION_IF_NULL(new_node);
   new_node->set_scope(node->scope());
   new_node->set_abstract(node->abstract());
   AnfAlgo::CopyNodeAttrs(matmul, new_node);

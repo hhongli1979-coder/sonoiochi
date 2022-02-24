@@ -115,7 +115,6 @@ const AnfNodePtr CdistFission::Process(const FuncGraphPtr &graph, const AnfNodeP
   std::vector<AnfNodePtr> new_inputs{NewValueNode(std::make_shared<Primitive>(prim::kPrimCdist->name())),
                                      broadcast_input_x, broadcast_input_y};
   CNodePtr new_cnode = NewCNode(new_inputs, graph);
-  MS_EXCEPTION_IF_NULL(new_cnode);
   new_cnode->set_abstract(cdist_cnode->abstract());
   new_cnode->set_scope(cdist_cnode->scope());
   AnfAlgo::CopyNodeAttrs(cdist_cnode, new_cnode);
@@ -147,7 +146,6 @@ const AnfNodePtr CdistGradFission::Process(const FuncGraphPtr &graph, const AnfN
   std::vector<AnfNodePtr> new_inputs{NewValueNode(std::make_shared<Primitive>(prim::kPrimCdistGrad->name())),
                                      broadcast_grad, broadcast_input_x, broadcast_input_y, broadcast_out};
   CNodePtr new_cnode = NewCNode(new_inputs, graph);
-  MS_EXCEPTION_IF_NULL(new_cnode);
   new_cnode->set_abstract(cdist_grad_cnode->abstract());
   new_cnode->set_scope(cdist_grad_cnode->scope());
   AnfAlgo::CopyNodeAttrs(cdist_grad_cnode, new_cnode);

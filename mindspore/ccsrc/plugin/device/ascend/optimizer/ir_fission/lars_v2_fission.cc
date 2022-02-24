@@ -38,7 +38,6 @@ void LarsV2Fission::CreateOutputsOfSquareSumAll(const FuncGraphPtr &graph, const
   std::vector<AnfNodePtr> inputs = {NewValueNode(std::make_shared<Primitive>(kSquareSumAllOpName)), lars_v2->input(1),
                                     lars_v2->input(2)};
   auto square_sum_all = NewCNode(inputs, graph);
-  MS_EXCEPTION_IF_NULL(square_sum_all);
   square_sum_all->set_scope(lars_v2->scope());
 
   auto types = {kNumberTypeFloat32, kNumberTypeFloat32};
@@ -65,7 +64,6 @@ CNodePtr LarsV2Fission::CreateLarsV2Update(const FuncGraphPtr &graph, const CNod
                                     lars_v2->input(kLarsV2WeightDecayIndex),
                                     lars_v2->input(kLarsV2LearningRatIndex)};
   auto lars_v2_update = NewCNode(inputs, graph);
-  MS_EXCEPTION_IF_NULL(lars_v2_update);
   lars_v2_update->set_scope(lars_v2->scope());
   lars_v2_update->set_abstract(lars_v2->abstract());
   return lars_v2_update;

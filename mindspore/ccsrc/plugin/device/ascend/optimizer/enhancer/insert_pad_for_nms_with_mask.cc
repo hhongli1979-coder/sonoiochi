@@ -42,7 +42,6 @@ AnfNodePtr InsertPadForNMSWithMask::InsertPadToGraph(const FuncGraphPtr &func_gr
   new_pad_inputs.push_back(NewValueNode(prim));
   new_pad_inputs.push_back(input);
   CNodePtr pad = NewCNode(new_pad_inputs, func_graph);
-  MS_EXCEPTION_IF_NULL(pad);
   AnfAlgo::SetOutputInferTypeAndShape({origin_type}, {origin_shape}, pad.get());
   return pad;
 }
@@ -83,7 +82,6 @@ const AnfNodePtr InsertPadForNMSWithMask::Process(const FuncGraphPtr &func_graph
   } else {
     new_node = NewCNode(cnode, kernel_graph);
   }
-  MS_EXCEPTION_IF_NULL(new_node);
   new_node->set_inputs(new_inputs);
   return new_node;
 }

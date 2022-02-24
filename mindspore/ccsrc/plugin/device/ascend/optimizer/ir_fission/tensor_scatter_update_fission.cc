@@ -28,7 +28,6 @@ CNodePtr TensorScatterUpdateFission::CreateTensorMove(const FuncGraphPtr &graph,
   std::vector<AnfNodePtr> inputs = {NewValueNode(std::make_shared<Primitive>(kTensorMoveOpName)),
                                     tensor_scatter_update->input(1)};
   auto tensor_move = NewCNode(inputs, graph);
-  MS_EXCEPTION_IF_NULL(tensor_move);
   tensor_move->set_scope(tensor_scatter_update->scope());
   tensor_move->set_abstract(tensor_scatter_update->abstract());
   AnfAlgo::SetNodeAttr(kAttrUseLocking, MakeValue(false), tensor_move);
@@ -44,7 +43,6 @@ CNodePtr TensorScatterUpdateFission::CreateScatterNdUpdate(const FuncGraphPtr &g
   std::vector<AnfNodePtr> inputs = {NewValueNode(std::make_shared<Primitive>(kScatterNdUpdateOpName)), tensor_move,
                                     tensor_scatter_update->input(2), tensor_scatter_update->input(3)};
   auto scatter_nd_update = NewCNode(inputs, graph);
-  MS_EXCEPTION_IF_NULL(scatter_nd_update);
   scatter_nd_update->set_scope(tensor_scatter_update->scope());
   scatter_nd_update->set_abstract(tensor_scatter_update->abstract());
   return scatter_nd_update;
