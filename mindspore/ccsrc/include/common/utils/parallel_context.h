@@ -163,6 +163,8 @@ class COMMON_EXPORT ParallelContext {
   std::string communi_parallel_mode() const { return communi_parallel_mode_; }
   void set_enable_all2all(const bool);
   bool enable_all2all() const { return enable_all2all_; }
+  void set_dataset_shuffle(const bool);
+  bool dataset_shuffle() const { return dataset_shuffle_; }
   void set_dataset_repeat_dim_right(const bool dataset_repeat_dim_right) {
     dataset_repeat_dim_right_ = dataset_repeat_dim_right;
   }
@@ -219,6 +221,7 @@ class COMMON_EXPORT ParallelContext {
   bool dataset_repeat_dim_right_ = false;
   bool hccl_test_available_ = false;
   bool sharding_propagation_;
+  bool dataset_shuffle_ = false;
   std::string fusion_mode_;
 };
 }  // namespace mindspore::parallel

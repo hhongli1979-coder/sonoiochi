@@ -308,5 +308,7 @@ void ParallelContext::ParallelParameterContextCkptShape(const FuncGraphPtr &func
 
 void ParallelContext::set_enable_all2all(const bool enable) { enable_all2all_ = enable; }
 
+void ParallelContext::set_dataset_shuffle(const bool dataset_shuffle) { dataset_shuffle_ = dataset_shuffle; }
+
 void ParallelContext::set_sharding_propagation(const bool stra_pto) { sharding_propagation_ = stra_pto; }
 }  // namespace mindspore::parallel

@@ -52,7 +52,7 @@ bool FindReshapePreNodeStraCosts(const AnfNodePtr &node, OperatorInfoPtr *pre_op
 
 bool FindReshapeNextNodeStraCosts(const CNodePtr &cnode, OperatorInfoPtr *next_operator_info, int64_t *in_index,
                                   bool *is_next_reshape, size_t curr_depth);
-
+void SetCommunicationOpGroupLabel(std::vector<AnfNodePtr> new_node_input);
 void SetUserAttrs(const mindspore::HashMap<std::string, ValuePtr> &origin_prim_attrs, const PrimitivePtr &self_prim);
 
 Status TransValueSequeueToVector(const ValuePtr &input_value, std::vector<int64_t> *input);

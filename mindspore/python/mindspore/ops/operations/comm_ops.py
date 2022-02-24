@@ -1089,6 +1089,39 @@ class _VirtualOutput(PrimitiveWithInfer):
     def infer_dtype(self, x_dtype):
         return x_dtype
 
+class _VirtualDatasetShuffle(PrimitiveWithInfer):
+    """
+    Dataset shuffle operator in auto parallel mode.
+
+    It would insert VirtualDatasetShuffle operator in forward computation and be deleted before backward computation.
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize _VirtualDatasetShuffle."""
+
+    def infer_shape(self, x_shape, y_shape):
+        return x_shape
+
+    def infer_dtype(self, x_dtype, y_type):
+        return x_dtype
+
+class _VirtualRandIndex(PrimitiveWithInfer):
+    """
+    Dataset shuffle operator in auto parallel mode.
+
+    It would insert VirtualRandIndex operator in forward computation and be deleted before backward computation.
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize _VirtualRandIndex."""
+
+    def infer_shape(self, n_shape):
+        return n_shape
+
+    def infer_dtype(self, n_type):
+        return n_type
 
 class _GetTensorSlice(PrimitiveWithInfer):
     """

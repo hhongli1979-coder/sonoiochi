@@ -232,6 +232,8 @@ PYBIND11_MODULE(_c_expression, m) {
          "Get whether to integrated save weight shard when enable parallel optimizer.")
     .def("set_enable_alltoall", &ParallelContext::set_enable_all2all, "Set the enabling AllToAll value.")
     .def("get_enable_alltoall", &ParallelContext::enable_all2all, "Get the enabling AllToAll value.")
+    .def("set_dataset_shuffle", &ParallelContext::set_dataset_shuffle, "Set the dataset shuffling value.")
+    .def("get_dataset_shuffle", &ParallelContext::dataset_shuffle, "Get the dataset shuffling value.")
     .def("set_sharding_propagation", &ParallelContext::set_sharding_propagation,
          "Set sharding strategy propagation value.")
     .def("get_sharding_propagation", &ParallelContext::sharding_propagation, "Get sharding strategy propagation value.")

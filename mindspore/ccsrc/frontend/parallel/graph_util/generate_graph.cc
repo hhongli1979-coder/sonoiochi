@@ -72,6 +72,28 @@ ValuePtr CreateOpInstance(const OperatorAttrs &attrs, const OperatorName &op_nam
   return op_instance;
 }
 
+std::vector<AnfNodePtr> CreateInput(const Operator &op, const AnfNodePtr &node, const std::string &instance_name) {
+  MS_EXCEPTION_IF_NULL(node);
+  OperatorArgs arg_forward = op.second;
+  ValuePtr pyop_instance = CreateOpInstance(arg_forward.first, op.first, instance_name);
+  MS_EXCEPTION_IF_NULL(pyop_instance);
+  OperatorParams params = arg_forward.second;
+
+  std::vector<AnfNodePtr> new_node_input = {NewValueNode(pyop_instance), node};
+  if (!params.empty()) {
+    for (auto &param : params) {
+      AnfNodePtr val = NewValueNode(param.first.second);
+      MS_EXCEPTION_IF_NULL(val);
+      int64_t position = param.second;
+      (void)new_node_input.insert(new_node_input.begin() + position, val);
+    }
+  }
+
+  // if the op have 'group' attr, set the rank list name for the op
+  SetCommunicationOpGroupLabel(new_node_input);
+  return new_node_input;
+}
+
 AnfNodePtr ValuePtrToAnfNodePtr(const ValuePtr &value_ptr) {
   auto value_node = NewValueNode(value_ptr);
   MS_EXCEPTION_IF_NULL(value_node);

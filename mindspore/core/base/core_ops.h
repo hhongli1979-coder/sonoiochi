@@ -552,6 +552,8 @@ GVAR_DEF(PrimitivePtr, kPrimVirtualDiv, std::make_shared<Primitive>("_VirtualDiv
 GVAR_DEF(PrimitivePtr, kPrimVirtualAdd, std::make_shared<Primitive>("_VirtualAdd"));
 GVAR_DEF(PrimitivePtr, kPrimVirtualDataset, std::make_shared<Primitive>("_VirtualDataset"));
 GVAR_DEF(PrimitivePtr, kPrimVirtualOutput, std::make_shared<Primitive>("_VirtualOutput"));
+GVAR_DEF(PrimitivePtr, kPrimVirtualRandIndex, std::make_shared<Primitive>("_VirtualRandIndex"));
+GVAR_DEF(PrimitivePtr, kPrimVirtualDatasetShuffle, std::make_shared<Primitive>("_VirtualDatasetShuffle"));
 GVAR_DEF(PrimitivePtr, kPrimSend, std::make_shared<Primitive>("Send"));
 GVAR_DEF(PrimitivePtr, kPrimReceive, std::make_shared<Primitive>("Receive"));
 GVAR_DEF(PrimitivePtr, kPrimRpcSend, std::make_shared<Primitive>("RpcSend"));

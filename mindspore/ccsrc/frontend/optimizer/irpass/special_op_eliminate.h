@@ -34,6 +34,7 @@
 #include "include/common/utils/parallel_context.h"
 #include "pipeline/jit/parse/resolve.h"
 #include "frontend/parallel/step_parallel.h"
+#include "frontend/parallel/graph_util/generate_graph.h"
 #include "utils/tensor_construct_utils.h"
 
 namespace mindspore {

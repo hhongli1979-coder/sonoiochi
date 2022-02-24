@@ -279,29 +279,6 @@ std::string CreateInstanceName(const CNodePtr &node, size_t index) {
   return instance_name;
 }
 
-void SetCommunicationOpGroupLabel(std::vector<AnfNodePtr> new_node_input) {
-  if (new_node_input.empty()) {
-    return;
-  }
-
-  auto prim_anf_node = new_node_input[0]->cast<ValueNodePtr>();
-  auto prim = GetValueNode<PrimitivePtr>(prim_anf_node);
-  MS_EXCEPTION_IF_NULL(prim);
-
-  auto attrs = prim->attrs();
-  auto iter = attrs.find(GROUP);
-  if (iter != attrs.end()) {
-    auto value = iter->second;
-    MS_EXCEPTION_IF_NULL(value);
-    if (value->isa<StringImm>()) {
-      std::string hash_name = value->cast<StringImmPtr>()->value();
-      MS_EXCEPTION_IF_NULL(g_device_manager);
-      std::string rank_list_name = g_device_manager->FindRankListNameByHashName(hash_name);
-      (void)prim->AddAttr(GROUP_RANKS, MakeValue(rank_list_name));
-    }
-  }
-}
-
 std::vector<AnfNodePtr> ReplaceOpInput(const Operator &replace_op, const std::string &instance_name,
                                        const CNodePtr &node) {
   OperatorArgs arg_replace_op = replace_op.second;
