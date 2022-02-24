@@ -613,8 +613,8 @@ void AscendKernelRuntime::LaunchDataDump(GraphId graph_id) {
 #endif
 
 void AscendKernelRuntime::TaskFailCallback(rtExceptionInfo *task_fail_info) {
-  if (task_fail_info == nullptr || current_graph_ == nullptr) {
-    MS_LOG(ERROR) << "Execute TaskFailCallback failed. task_fail_info or current_graph_ is nullptr";
+  if (task_fail_info == nullptr) {
+    MS_LOG(ERROR) << "Execute TaskFailCallback failed. task_fail_info is nullptr";
     return;
   }
 
@@ -626,8 +626,12 @@ void AscendKernelRuntime::TaskFailCallback(rtExceptionInfo *task_fail_info) {
     if (!node) {
       MS_LOG(WARNING) << "Node run task overflow, node name is unknown.";
     } else {
-      auto key = std::to_string(task_fail_info->streamid) + std::to_string(task_fail_info->taskid) +
-                 std::to_string(current_graph_->graph_id());
+      uint32_t graph_id = 0;
+      if (current_graph_ != nullptr) {
+        graph_id = current_graph_->graph_id();
+      }
+      auto key =
+        std::to_string(task_fail_info->streamid) + std::to_string(task_fail_info->taskid) + std::to_string(graph_id);
       if (overflow_tasks_.find(key) == overflow_tasks_.end() || overflow_tasks_[key] == kOverflowThreshold) {
         // print overflow info
         MS_LOG(WARNING) << "Node run task overflow, node name: " << node->fullname_with_scope()
