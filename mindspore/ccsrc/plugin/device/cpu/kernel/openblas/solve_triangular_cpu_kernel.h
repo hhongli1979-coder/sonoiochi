@@ -14,41 +14,48 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_EIGEN_MATMUL_DOUBLE_CPU_KERNEL_H_
-#define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_EIGEN_MATMUL_DOUBLE_CPU_KERNEL_H_
+#ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_EIGEN_SOLVE_TRIANGULAR_CPU_KERNEL_H_
+#define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_EIGEN_SOLVE_TRIANGULAR_CPU_KERNEL_H_
 
 #include <vector>
+
+#include "openblas/cblas.h"
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
 #include "plugin/device/cpu/kernel/cpu_kernel_factory.h"
 
 namespace mindspore {
 namespace kernel {
-class MatmulDoubleCpuKernelMod : public NativeCpuKernelMod {
+template <typename T>
+class SolveTriangularCpuKernelMod : public NativeCpuKernelMod {
  public:
-  MatmulDoubleCpuKernelMod() = default;
-  ~MatmulDoubleCpuKernelMod() override = default;
+  SolveTriangularCpuKernelMod() = default;
+  ~SolveTriangularCpuKernelMod() override = default;
 
   void InitKernel(const CNodePtr &kernel_node) override;
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs) override;
 
  private:
-  size_t a_row_{0};
-  size_t b_row_{0};
-  size_t out_row_{0};
-  size_t a_col_{0};
-  size_t b_col_{0};
-  size_t out_col_{0};
-  bool trans_a_{false};
-  bool trans_b_{false};
+  int m_{0};
+  int n_{0};
+  // cblas API
+  const CBLAS_ORDER order_{CblasRowMajor};
+  const CBLAS_SIDE side_{CblasLeft};
+  CBLAS_UPLO uplo_{CblasUpper};
+  CBLAS_TRANSPOSE transa_{CblasNoTrans};
+  CBLAS_DIAG diag_{CblasNonUnit};
+  const T alpha_{1};
 };
 
-MS_REG_CPU_KERNEL(
-  MatMul,
+MS_REG_CPU_KERNEL_T(
+  SolveTriangular,
+  KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
+  SolveTriangularCpuKernelMod, float)
+MS_REG_CPU_KERNEL_T(
+  SolveTriangular,
   KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64),
-  MatmulDoubleCpuKernelMod);
-
+  SolveTriangularCpuKernelMod, double)
 }  // namespace kernel
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_EIGEN_MATMUL_DOUBLE_CPU_KERNEL_H_
+#endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_EIGEN_SOLVE_TRIANGULAR_CPU_KERNEL_H_

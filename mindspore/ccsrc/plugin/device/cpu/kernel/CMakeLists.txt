@@ -7,6 +7,7 @@ if(ENABLE_CPU)
         "*.cc"
         "eigen/*.cc"
         "mkldnn/*.cc"
+        "openblas/*.cc"
         "fl/*.cc"
         "ps/*.cc"
         "pyfunc/*.cc"
