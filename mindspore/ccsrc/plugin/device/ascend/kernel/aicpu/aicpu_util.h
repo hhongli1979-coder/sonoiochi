@@ -75,14 +75,19 @@ constexpr auto kEnvironCreate = "EnvironCreate";
 constexpr auto kEnvironSet = "EnvironSet";
 constexpr auto kEnvironGet = "EnvironGet";
 constexpr auto kEnvironDestroyAll = "EnvironDestroyAll";
+constexpr auto kMaxPoolV1 = "MaxPoolV1";
+constexpr auto kMaxPoolGradV1 = "MaxPoolGradV1";
 const std::set<std::string> kCpuKernelOps{kIdentity,     kMaskedSelect,   kMaskedSelectGrad,   kDynamicStitch,
-                                          kSearchSorted, kResizeBilinear, kResizeBilinearGrad, kScatterElements};
+                                          kSearchSorted, kResizeBilinear, kResizeBilinearGrad, kScatterElements,
+                                          kMaxPoolV1,    kMaxPoolGradV1};
 const std::set<std::string> kCacheKernelOps{kUpdateCache, kCacheSwapTable, kSubAndFilter,       kPadAndShift,
                                             kDropout3D,   kDropout2D,      kNonMaxSuppressionV3};
 const std::set<std::string> kCpuKernelBaseOps{kGetNext,    kInitData,   kRandomChoiceWithMask, kEnvironCreate,
                                               kEnvironSet, kEnvironGet, kEnvironDestroyAll};
 const std::set<std::string> kDynamicInputOps{
   kPrint, kPack, kMeshgrid, kStackInitOpName, kStackDestroyOpName, kStackPushOpName, kStackPopOpName, kDynamicStitch};
+const std::map<std::string, std::string> kOpNameToAicpuOpNameMap{{kMaxPoolV1, "MaxPool"},
+                                                                 {kMaxPoolGradV1, "MaxPoolGrad"}};
 struct AicpuParamHead {
   uint32_t length;         // Total length: include cunstom message
   uint32_t ioAddrNum;      // Input and output address number
