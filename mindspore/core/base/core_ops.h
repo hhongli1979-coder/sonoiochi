@@ -126,6 +126,7 @@ constexpr auto kLstsq = "Lstsq";
 constexpr auto kLowerBound = "LowerBound";
 constexpr auto kUpperBound = "UpperBound";
 constexpr auto kCummax = "Cummax";
+constexpr auto kLogSpace = "LogSpace";
 
 // NN
 constexpr auto kCTCLoss = "CTCLoss";
@@ -364,6 +365,7 @@ MS_CORE_API inline const PrimitivePtr kPrimLstsq = std::make_shared<Primitive>(k
 MS_CORE_API inline const PrimitivePtr kPrimLowerBound = std::make_shared<Primitive>(kLowerBound);
 MS_CORE_API inline const PrimitivePtr kPrimUpperBound = std::make_shared<Primitive>(kUpperBound);
 MS_CORE_API inline const PrimitivePtr kPrimCummax = std::make_shared<Primitive>(kCummax);
+MS_CORE_API inline const PrimitivePtr kPrimLogSpace = std::make_shared<Primitive>(kLogSpace);
 
 // NN
 MS_CORE_API inline const PrimitivePtr kPrimCeLU = std::make_shared<Primitive>("CeLU");
