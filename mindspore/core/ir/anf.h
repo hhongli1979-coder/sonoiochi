@@ -58,7 +58,7 @@ using BaseShapePtr = std::shared_ptr<abstract::BaseShape>;
 using AbstractBasePtr = std::shared_ptr<abstract::AbstractBase>;
 using AbstractBasePtrList = std::vector<AbstractBasePtr>;
 using NodeDebugInfoSet = std::set<NodeDebugInfoPtr, DebugInfoCompare>;
-using SeenNum = uint32_t;
+using SeenNum = size_t;
 
 class Value;
 using ValuePtr = std::shared_ptr<Value>;
