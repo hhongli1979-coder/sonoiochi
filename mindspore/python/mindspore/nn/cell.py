@@ -1111,7 +1111,8 @@ class Cell(Cell_):
             Iteration, all parameters at the cell.
 
         Examples:
-            >>> net = Net()
+            >>> from mindspore import nn
+            >>> net = nn.Dense(3, 4)
             >>> parameters = []
             >>> for item in net.get_parameters():
             ...     parameters.append(item)
@@ -1145,7 +1146,8 @@ class Cell(Cell_):
             Iteration, all the names and corresponding parameters in the cell.
 
         Examples:
-            >>> n = Net()
+            >>> from mindspore import nn
+            >>> n = nn.Dense(3, 4)
             >>> names = []
             >>> for m in n.parameters_and_names():
             ...     if m[0]:
@@ -1185,6 +1187,14 @@ class Cell(Cell_):
             Iteration, all the child cells and corresponding names in the cell.
 
         Examples:
+            >>> from mindspore import nn
+            >>> class Net(nn.Cell):
+            ...     def __init__(self):
+            ...         super(Net, self).__init__()
+            ...         self.conv = nn.Conv2d(3, 64, 3)
+            ...     def construct(self, x):
+            ...         out = self.conv(x)
+            ...         return out
             >>> n = Net()
             >>> names = []
             >>> for m in n.cells_and_names():
