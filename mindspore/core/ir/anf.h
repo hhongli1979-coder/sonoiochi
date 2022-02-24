@@ -163,12 +163,12 @@ class MS_CORE_API AnfNode : public Base {
   /// \brief Obtain the pointer of KernelInfoDevice.
   ///
   /// \return The pointer of KernelInfoDevice.
-  KernelInfoDevicePtr kernel_info_ptr() const { return user_data<KernelInfoDevice>(kKernelInfoKey); }
+  KernelInfoDevicePtr kernel_info_ptr() const { return kernel_info_ptr_; }
 
   /// \brief Set device kernel program information.
   ///
   /// \param[in] kernel_info New device kernel program information.
-  void set_kernel_info(const KernelInfoDevicePtr &kernel_info) { set_user_data(kKernelInfoKey, kernel_info); }
+  void set_kernel_info(const KernelInfoDevicePtr &kernel_info) { kernel_info_ptr_ = kernel_info; }
 
   /// \brief Obtain the inferred abstract value of this AnfNode.
   ///
@@ -369,9 +369,9 @@ class MS_CORE_API AnfNode : public Base {
   static constexpr size_t kInterpretInternalType = 1;
   static constexpr size_t kInterpretSpecialType = 2;
   static constexpr size_t kNumInterpretFlags = 3;
-  static constexpr auto kKernelInfoKey = "kernel_info";
 
   ScopePtr scope_;
+  KernelInfoDevicePtr kernel_info_ptr_;
   UserData user_data_;
   std::bitset<kNumInterpretFlags> interpret_flags_;
 };
