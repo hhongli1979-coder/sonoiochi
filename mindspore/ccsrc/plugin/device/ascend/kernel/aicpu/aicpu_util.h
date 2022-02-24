@@ -75,8 +75,11 @@ constexpr auto kEnvironCreate = "EnvironCreate";
 constexpr auto kEnvironSet = "EnvironSet";
 constexpr auto kEnvironGet = "EnvironGet";
 constexpr auto kEnvironDestroyAll = "EnvironDestroyAll";
-const std::set<std::string> kCpuKernelOps{kIdentity,     kMaskedSelect,   kMaskedSelectGrad,   kDynamicStitch,
-                                          kSearchSorted, kResizeBilinear, kResizeBilinearGrad, kScatterElements};
+constexpr auto kUnsortedSegmentProd = "UnsortedSegmentProd";
+constexpr auto kUnsortedSegmentSum = "UnsortedSegmentSum";
+const std::set<std::string> kCpuKernelOps{kIdentity,            kMaskedSelect,   kMaskedSelectGrad,   kDynamicStitch,
+                                          kSearchSorted,        kResizeBilinear, kResizeBilinearGrad, kScatterElements,
+                                          kUnsortedSegmentProd, kUnsortedSegmentSum};
 const std::set<std::string> kCacheKernelOps{kUpdateCache, kCacheSwapTable, kSubAndFilter,       kPadAndShift,
                                             kDropout3D,   kDropout2D,      kNonMaxSuppressionV3};
 const std::set<std::string> kCpuKernelBaseOps{kGetNext,    kInitData,   kRandomChoiceWithMask, kEnvironCreate,
