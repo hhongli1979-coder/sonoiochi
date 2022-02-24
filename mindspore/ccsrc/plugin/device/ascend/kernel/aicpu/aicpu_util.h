@@ -71,16 +71,13 @@ constexpr auto kSearchSorted = "SearchSorted";
 constexpr auto kResizeBilinear = "ResizeBilinear";
 constexpr auto kResizeBilinearGrad = "ResizeBilinearGrad";
 constexpr auto kScatterElements = "ScatterElements";
-<<<<<<< HEAD:mindspore/ccsrc/plugin/device/ascend/kernel/aicpu/aicpu_util.h
 constexpr auto kEnvironCreate = "EnvironCreate";
 constexpr auto kEnvironSet = "EnvironSet";
 constexpr auto kEnvironGet = "EnvironGet";
 constexpr auto kEnvironDestroyAll = "EnvironDestroyAll";
-=======
 constexpr auto kIgamma = "Igamma";
 constexpr auto kIgammac = "Igammac";
 constexpr auto kIgammaGradA = "IgammaGradA";
->>>>>>> 4832d2cdc9 (igamma family):mindspore/ccsrc/backend/kernel_compiler/aicpu/aicpu_util.h
 const std::set<std::string> kCpuKernelOps{kIdentity,     kMaskedSelect,   kMaskedSelectGrad,   kDynamicStitch,
                                           kSearchSorted, kResizeBilinear, kResizeBilinearGrad, kScatterElements,
                                           kIgamma,       kIgammac,        kIgammaGradA};
