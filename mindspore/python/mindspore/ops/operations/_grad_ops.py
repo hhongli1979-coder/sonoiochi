@@ -1,4 +1,4 @@
-# Copyright 2020-2021 Huawei Technologies Co., Ltd
+# Copyright 2020-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -2392,3 +2392,49 @@ class GridSampler3DGrad(Primitive):
         validator.check_string(padding_mode, ['zeros', 'border', 'reflection'], 'padding_mode', self.name)
         validator.check_bool(align_corners, 'align_corners', self.name)
         self.init_prim_io_names(inputs=['grad', 'input_x', 'grid'], outputs=['dx', 'dgrid'])
+
+
+class SparseAddGrad(Primitive):
+    """
+    Computes gradients for SparseAddGrad operation.
+
+    Inputs:
+        - **backprop_val_grad** (Tensor) - A 1-D Tensor,
+          represents the gradient with respect to non-empty values of the sum. The shape should be :math:`(N,)`.
+        - **x1_indices** (Tensor) - A 2-D Tensor, represents the position of the element in the first sparse tensor.
+          Support int64, each element value should be a non-negative int number. The shape is :math:`(N, 2)`.
+        - **x2_indices** (Tensor) - A 2-D Tensor, represents the position of the element in the second sparse tensor.
+          Support int64, each element value should be a non-negative int number. The shape is :math:`(N, 2)`.
+        - **sum_indices** (Tensor) - A 2-D Tensor, represents the position of the element in the sparse add tensor.
+          Support int64, each element value should be a non-negative int number. The shape is :math:`(N, 2)`.
+
+    Outputs:
+        - **x1_val_grad** (Tensor) - A 1-D Tensor,
+           represents the gradient of the non-empty values of the first sparse tensor.
+           The shape should be :math:`(N,)`.
+        - **x2_val_grad** (Tensor) - A 1-D Tensor,
+           represents the gradient of the non-empty values of the second sparse tensor. 
+           The shape should be :math:`(N,)`.
+
+    Rasise:
+        TypeError: If the dtype of 'backprop_val_grad' is not any of the following data types:
+                   {int8, int16, int32, int64, float32, float64, complex64, complex128}
+        TypeError: If the dtype of 'x1_indices' is not int64.          
+        TypeError: If the dtype of 'x2_indices' is not int64.
+        TypeError: If the dtype of 'sum_indices' is not int64.
+        ValueError: If 'backprop_val_grad' is not a 1-D tensor.
+        ValueError: If any of 'x1_indices', 'x2_indicces' and 'sum_indices' is not a 2-D tensor.
+        ValueError: If shape[1] of 'x1_indices' is not corresponding to shape[1] of 'sum_indices'.
+        ValueError: If shape[1] dimension of 'x2_indices' is not corresponding to shape[0] of 'sum_indices'.
+        ValueError: If shape[0] of 'backprop_val_grad' is not corresponding to shape[0] of 'sum_indices'.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize SparseAddGrad"""
+        self.init_prim_io_names(inputs=['backprop_val_grad', 'x1_indices', 'x2_indices', 'sum_indices'],
+        outputs=['x1_val_grad', 'x2_val_grad'])
+        self.add_prim_attr("cust_aicpu", self.name)

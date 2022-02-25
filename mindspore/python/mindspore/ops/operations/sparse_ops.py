@@ -1,6 +1,6 @@
 # coding: utf-8
 
-# Copyright 2020-2021 Huawei Technologies Co., Ltd
+# Copyright 2020-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -20,7 +20,7 @@
 
 from ..._checkparam import Validator as validator
 from ...common import dtype as mstype
-from ..primitive import PrimitiveWithInfer, prim_attr_register
+from ..primitive import PrimitiveWithInfer, prim_attr_register, Primitive
 
 
 class SparseToDense(PrimitiveWithInfer):
@@ -185,3 +185,75 @@ class SparseTensorDenseMatmul(PrimitiveWithInfer):
                'dtype': values['dtype'],
                'value': None}
         return out
+
+
+class SparseAdd(Primitive):
+    r"""
+    Adds two sparse tensor to produce another sparse tensor.
+
+    Inputs:
+        - **x1_indices** (Tensor) - A 2-D Tensor, represents the position of the element in the first sparse tensor.
+          Support int64, each element value should be a non-negative int number. The shape is :math:`(N, 2)`.
+        - **x1_values** (Tensor) - A 1-D Tensor, represents the value corresponding to the position in the `indices`.
+        - **x1_shape** (Tensor) - A positive Tensor which specifies the shape of sparse tensor,
+          should have 2 elements, represent sparse tensor shape is :math:`(N, C)`.
+          Support int64.
+        - **x2_indices** (Tensor) - A 2-D Tensor, represents the position of the element in the second sparse tensor.
+          Support int64, each element value should be a non-negative int number. The shape is :math:`(N, 2)`.
+        - **x2_values** (Tensor) - A 1-D Tensor, represents the value corresponding to the position in the `indices`.
+          The shape should be :math:`(N,)`.
+        - **x2_shape** (tuple(int)) - A positive int tuple which specifies the shape of sparse tensor,
+          should have 2 elements, represent sparse tensor shape is :math:`(N, C)`.
+          Support int64.
+        - **thresh** (Tensor) - A 0-D Tensor,
+          represents the magnitude threshold that determines if an output value or index pair takes place.
+          The shape should be :math:`(N,)`.
+
+    Outputs:
+        - **sum_indices** (Tensor) - A 2-D Tensor, represents the position of the element in the sparse add tensor.
+          Support int64, each element value should be a non-negative int number. The shape is :math:`(N, 2)`.
+        - **sum_values** (Tensor) - A 1-D Tensor, represents the value corresponding to the position in the `indices`.
+        - **sum_shape** (Tensor) - A positive Tensor which specifies the shape of sparse tensor,
+          should have 2 elements, represent sparse tensor shape is :math:`(N, C)`.
+          Support int64.
+
+   Raises:
+        TypeError: If the dtype of 'x1_indices' or 'x1_shape' or 'x2_indices' or 'x2_shape' is not int64.
+        TypeError: If `x1_indices` or `x1_values` or `x1_shape` or `x2_indices` or `x2_values` or `x2_shape`
+                   or 'thresh' is not a tensor.
+        ValueError: If any of 'x1_values' and 'x1_shape' is not a 1-D tensor.
+        ValueError: If 'x1_indices' is not a 2-D tensor.
+        ValueError: If shqpe[0] of 'x1_indices' is not corresponding to shape[0] of 'x1_values'.
+        ValueError: If shape[1] of 'x1_indices' is not corresponding to shape[1] of 'x1_shape'.
+        ValueError: If any of 'x2_values' and 'x2_shape' is not a 1-D tensor.
+        ValueError: If 'x2_indices' is not a 2-D tensor.
+        ValueError: If shape[0] of 'x2_indices' is not corresponding to shape[0] of 'x2_values'.
+        ValueError: If shape[1] of 'x2_indices' is not corresponding to shape[1] of 'x2_shape'.
+        ValueError: If shape[0] of 'x1_shape' is not corresponding to shape[0] of 'x2_shape'.
+        ValueError: If 'thresh' is not a 0-D tensor.
+
+    Supported Platforms:
+        ``CPU`` ``Ascend``
+  
+    Examples:
+        >>> x1_indices = Tensor(np.array([[0, 1, 0], [0, 1, 1]]).astype(np.int64))
+        >>> x1_values = Tensor([1, 1], dtype=ms.float32)
+        >>> x1_shape = Tensor(np.array([2, 2, 2]).astype(np.int64))
+        >>> x2_indices = Tensor(np.array([[0, 1, 0], [1, 0, 0]]).astype(np.int64))
+        >>> x2_values = Tensor([1, 1], dtype=ms.float32)
+        >>> x2_shape = Tensor(np.array([2, 2, 2]).astype(np.int64))
+        >>> thresh = Tensor(np.array(0.1).astype(np.float32))
+        >>> sparse_add = ops.SparseAdd()
+        >>> out = sparse_add(x1_indices, x1_values, x1_shape, x2_indices, x2_values, x2_shape, thresh)
+        >>> print(out)
+        [[[0, 0], [2, 1]],
+         [[1, 0], [0, 0]]]
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize SparseAdd."""
+        self.init_prim_io_names(
+        inputs=['x1_indices', 'x1_values', 'x1_shape', 'x2_indices', 'x2_values', 'x2_shape', 'thresh'],
+        outputs=['sum_indices', 'sum_values', 'sum_shape'])
+        self.add_prim_attr("cust_aicpu", self.name)
