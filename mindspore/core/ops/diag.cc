@@ -31,15 +31,7 @@ abstract::ShapePtr DiagInferShape(const PrimitivePtr &primitive, const std::vect
   (void)CheckAndConvertUtils::CheckInteger("input rank", SizeToLong(input_shape.size()), kGreaterEqual, 1L,
                                            primitive->name());
   std::vector<int64_t> out_shape(input_shape);
-  std::vector<int64_t> out_shape2(input_shape);
   (void)out_shape.insert(out_shape.end(), input_shape.begin(), input_shape.end());
-  (void)out_shape2.push_back(input_shape.back());
-  
-  std::cout << "\n============== out shape when out_shape.insert(out_shape.end(), input_shape.begin(), input_shape.end()): "
-            << out_shape << "===============\n\n"
-            << "\n============== out shape when out_shape.push_back(input_shape.back())"
-            << out_shape2 << "==============\n\n";
-
   return std::make_shared<abstract::Shape>(out_shape);
 }
 
