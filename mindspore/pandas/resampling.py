@@ -36,6 +36,7 @@ class Resampler(PlanOpMixin):
         origin="start_day",
         offset=None,
     ):
+        super(Resampler, self).__init__()
         self._df = dataframe
         if config.mode == 'lazy':
             # In lazy mode, these attributes are not yet set

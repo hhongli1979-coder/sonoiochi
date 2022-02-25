@@ -28,6 +28,7 @@ from .compiler.query_plan import PlanOpMixin
 
 class Series(PlanOpMixin):
     def __init__(self, backend_frame=None, index=None, name=None):
+        super(Series, self).__init__()
         self.name = name
         if backend_frame is not None:
             if type(backend_frame) in [BaseFrame, EagerFrame]:

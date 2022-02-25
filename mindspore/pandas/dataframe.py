@@ -30,6 +30,7 @@ from .compiler.query_plan import PlanOpMixin
 
 class DataFrame(PlanOpMixin):
     def __init__(self, backend_frame=None, index=None, columns=None):
+        super(DataFrame, self).__init__()
         if backend_frame is not None:
             # Materialize the input data into a DataFrame
             if isinstance(backend_frame, BaseFrame):

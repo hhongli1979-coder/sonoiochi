@@ -349,7 +349,7 @@ def test_groupby_getitem():
     def groupby_getitem_series(df):
         return df.groupby([0, 1])[2].count()
     def groupby_getitem_multicol(df):
-        return df.groupby([0, 1])[[2,3]].count()
+        return df.groupby([0, 1])[[2, 3]].count()
     TESTUTIL.compare(groupby_getitem_series, create_fn=TESTUTIL.create_df_gb_frame)
     TESTUTIL.compare(groupby_getitem_multicol, create_fn=TESTUTIL.create_df_gb_frame)
 

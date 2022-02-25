@@ -258,15 +258,30 @@ class TestUtil:
 
         module = pd
         df = create_fn(module)
-        if prep_fn != None:
+        if prep_fn is not None:
             df = prep_fn(df)
         df = function(df)
 
         module = ms_pd
         df_ms = create_fn(module)
-        if prep_fn != None:
+        if prep_fn is not None:
             df_ms = prep_fn(df_ms)
         df_ms = function(df_ms)
+
+        module = ms_pd
+        ms_pd.config.mode = 'lazy'
+        lazy_result = None
+        try:
+            input_df = create_fn(module)
+            if prep_fn is not None:
+                input_df = prep_fn(input_df)
+            input_plan = function(input_df)
+            lazy_result = ms_pd.run(input_plan)
+        except (RuntimeError, AttributeError, KeyError):
+            lazy_result = None
+        finally:
+            ms_pd.config.mode = 'eager'
+
 
         #print("df_ms -----",df_ms)
         #print("df pandas ---- ",df)
@@ -280,11 +295,26 @@ class TestUtil:
             else:
                 # Need to add logic to handle this case
                 assert False
+
+            if lazy_result is not None:
+                if hasattr(df_ms, 'to_pandas') and hasattr(lazy_result, 'to_pandas'):
+                    assert lazy_result.to_pandas().equals(df_ms.to_pandas())
+                elif type(lazy_result) == type(df_ms):
+                    # print(type(lazy_result))
+                    assert lazy_result.equals(df_ms)
+                else:
+                    # Need to add logic to handle this case
+                    assert False
         elif isinstance(df, np.ndarray):
             assert np.array_equal(df, df_ms)
+            if lazy_result is not None:
+                assert np.array_equal(lazy_result, df_ms)
         else:
             ## compare scalar
             assert df == df_ms
+            if lazy_result is not None:
+                assert lazy_result == df_ms
+
 
     def run_all_compare_time(self, function, create_fn=None, prep_fn=None):
         import time

@@ -239,7 +239,7 @@ class Checker:
             if groupby_columns is not None:
                 if axis == 0:
                     columns = child['args']['columns']
-                    if groupby_columns not in columns:
+                    if groupby_columns.key not in columns:
                         raise RuntimeError('Groupby columns "{0}" not in the input DataFrame'.format(groupby_columns))
 
     def check_afunc(self, node_id):
@@ -464,7 +464,8 @@ class Executor:
         input_dataframe = self.plan.result(input_node[0])
 
         from ..dataframe import DataFrame
-        assert isinstance(input_dataframe, DataFrame)
+        from ..series import Series
+        assert isinstance(input_dataframe, (DataFrame, Series))
 
         result = qc.groupby(input_dataframe,
                             by, axis, level, as_index, sort, group_keys,

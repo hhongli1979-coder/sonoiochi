@@ -41,6 +41,7 @@ class DataFrameGroupBy(PlanOpMixin):
         drop=False,
         **kwargs
     ):
+        super(DataFrameGroupBy, self).__init__()
         self._df = dataframe
         self._axis = axis
         self._by = by
