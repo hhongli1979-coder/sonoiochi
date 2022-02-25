@@ -1549,6 +1549,9 @@ void MemoryRecycle() {
 #endif
   ReclaimOptimizer();
   session::ExecutorManager::Instance().ClearDoneTasks();
+  if (MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice) {
+    device::DeviceContextManager::GetInstance().ClearDeviceContexts();
+  }
   ad::g_k_prims.clear();
   ad::ClearKPynativeCellStaticRes();
   ad::PrimBpropOptimizer::GetPrimBpropOptimizerInst().Clear();
