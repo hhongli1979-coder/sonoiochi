@@ -71,6 +71,11 @@ KernelRuntime::~KernelRuntime() {
   communication_stream_ = nullptr;
 }
 
+std::lock_guard<std::mutex> KernelRuntime::LockRuntime() {
+  static std::mutex mutex;
+  return std::lock_guard<std::mutex>(mutex);
+}
+
 bool KernelRuntime::Load(const session::KernelGraph &, bool) {
   MS_LOG(INFO) << "Call default load.";
   return true;
@@ -1478,7 +1483,7 @@ bool KernelRuntime::LaunchKernel(const session::KernelGraph &graph, const AnfNod
   auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
   MS_EXCEPTION_IF_NULL(kernel_mod);
   KernelLaunchInfo kernel_launch_info;
-  auto stream = kernel_mod->GetStream();
+  auto stream = kernel_mod->stream();
   if (stream == nullptr) {
     if (AnfAlgo::IsCommunicationOp(kernel)) {
       stream = communication_stream_;
