@@ -2432,7 +2432,7 @@ class COOTensor(COOTensor_):
         >>> import mindspore as ms
         >>> import mindspore.nn as nn
         >>> from mindspore import Tensor, COOTensor
-        >>> indices = Tensor([[0, 1], [1, 2]])
+        >>> indices = Tensor([[0, 1], [1, 2]], dtype=ms.int32)
         >>> values = Tensor([1, 2], dtype=ms.float32)
         >>> shape = (3, 4)
         >>> x = COOTensor(indices, values, shape)
@@ -2520,13 +2520,11 @@ class CSRTensor(CSRTensor_):
         >>> import mindspore as ms
         >>> from mindspore import Tensor, CSRTensor
         >>> # initialize a csr_tensor with indptr, indices, values and shape
-        >>> indptr = Tensor([0, 1, 2])
-        >>> indices = Tensor([0, 1])
+        >>> indptr = Tensor([0, 1, 2], dtype=ms.int32)
+        >>> indices = Tensor([0, 1], dtype=ms.int32)
         >>> values = Tensor([1, 2], dtype=ms.float32)
         >>> shape = (2, 4)
         >>> csr_tensor = CSRTensor(indptr, indices, values, shape)
-        >>> # initialize a csr_tensor from another csr_tensor
-        >>> csr_tensor_2 = CSRTensor(csr_tensor=csr_tensor)
         >>> # access a data member of CSRTensor
         >>> print(indptr == csr_tensor.indptr)
         [ True  True  True]
@@ -2546,12 +2544,8 @@ class CSRTensor(CSRTensor_):
             if not (isinstance(indptr, Tensor) and isinstance(indices, Tensor) \
                     and isinstance(values, Tensor) and isinstance(shape, tuple)):
                 raise TypeError("Inputs must follow: CSRTensor(tensor, tensor, tensor, tuple).")
-            if len(shape) != 2 or shape[0] + 1 != indptr.shape[0] or shape[1] <= 0:
-                raise ValueError("Shape length should be 2, shape[0] should equal to indptr.shape[0] - 1")
-            if indptr.dtype not in (mstype.int16, mstype.int32, mstype.int64):
-                raise TypeError("indptr must have integer data type.")
-            if indices.dtype not in (mstype.int16, mstype.int32, mstype.int64):
-                raise TypeError("indices must have integer data type.")
+            validator.check_csr_tensor_shape(indptr.shape, indices.shape, values.shape, shape)
+            validator.check_csr_tensor_dtype(indptr.dtype, indices.dtype)
             CSRTensor_.__init__(self, indptr, indices, values, shape)
         self.init_finished = True
 
@@ -2564,6 +2558,7 @@ class CSRTensor(CSRTensor_):
     def __mul__(self, other):
         res = tensor_operator_registry.get('csr_mul')(self, other)
         return CSRTensor(self.indptr, self.indices, res, self.shape)
+
 
     @property
     def indptr(self):

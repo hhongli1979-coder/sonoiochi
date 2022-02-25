@@ -222,6 +222,7 @@ def test_csr_tensor_in_while_cpu():
 
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_csr_ops():
     """
@@ -407,6 +408,7 @@ def test_isinstance_csr_tensor():
 
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_dtype_csr_tensor():
     """
@@ -432,6 +434,7 @@ def test_dtype_csr_tensor():
 
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_csr_bprop():
     """
@@ -506,6 +509,7 @@ def test_csr_bprop():
 
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 def test_csr_method():
     """

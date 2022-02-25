@@ -18,6 +18,7 @@
 from . import _compile_utils as utils
 from ...composite import base
 from ... import functional as F
+from ....common import CSRTensor
 
 
 div = base.MultitypeFuncGraph("div", True)
