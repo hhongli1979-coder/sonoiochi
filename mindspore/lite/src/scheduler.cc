@@ -427,6 +427,10 @@ int Scheduler::Schedule(std::vector<kernel::LiteKernel *> *dst_kernels) {
     MS_LOG(ERROR) << "InitKernels failed.";
     return ret;
   }
+  // find kernel's in_kernels and out_kernels in every subgraph
+  kernel::LiteKernelUtil::FindAllInoutKernelsInSubgraphKernel(*dst_kernels);
+  // find in_kernels and out_kernels between subgraph kernels
+  kernel::LiteKernelUtil::FindAllInoutKernels(*dst_kernels);
   if (IsPrintDebug()) {
     MS_LOG(DEBUG) << "schedule kernels success.";
     for (auto subgraph : *dst_kernels) {

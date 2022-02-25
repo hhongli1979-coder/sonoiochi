@@ -727,7 +727,23 @@ int LiteSession::CompileGraph(Model *model) {
 
   non_tail_call_kernels_ = scheduler.NonTailCallNodes();
 
-  ret = PrepareKernels(model);
+  ret = PrepareTensors(model);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Prepare tensors failed.";
+    is_running_.store(false);
+    return ret;
+  }
+
+  if (!is_train_session_) {
+    ret = InitExecutor();
+    if (ret != RET_OK) {
+      MS_LOG(ERROR) << "InitExecutor failed: " << ret;
+      is_running_.store(false);
+      return ret;
+    }
+  }
+
+  ret = PrepareKernels();
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Prepare kernels failed: " << ret;
     is_running_.store(false);
@@ -737,13 +753,6 @@ int LiteSession::CompileGraph(Model *model) {
   if (is_train_session_) {
     is_running_.store(false);
     return RET_OK;
-  }
-
-  ret = InitExecutor();
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "InitExecutor failed: " << ret;
-    is_running_.store(false);
-    return ret;
   }
 
   FreePackOpWeight(kernels_);
@@ -793,19 +802,13 @@ int LiteSession::SetAllocatorForDelegateKernels(const kernel::LiteKernel *kernel
   return RET_OK;
 }
 
-int LiteSession::PrepareKernels(const Model *model) {
-  // find kernel's in_kernels and out_kernels in every subgraph
-  kernel::LiteKernelUtil::FindAllInoutKernelsInSubgraphKernel(this->kernels_);
-  // find in_kernels and out_kernels between subgraph kernels
-  kernel::LiteKernelUtil::FindAllInoutKernels(this->kernels_);
-
+int LiteSession::PrepareTensors(const Model *model) {
   // init init_ref_count for subgraphs and kernels
   auto ret = SetTensorInitRefCount(model);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "SetTensorInitRefCount failed.";
     return ret;
   }
-
   for (auto kernel : this->kernels_) {
     if (kernel->desc().arch == kernel::kDelegate) {
       ret = SetAllocatorForDelegateKernels(kernel);
@@ -814,7 +817,12 @@ int LiteSession::PrepareKernels(const Model *model) {
         return ret;
       }
     }
+  }
+  return RET_OK;
+}
 
+int LiteSession::PrepareKernels() {
+  for (auto kernel : this->kernels_) {
     if (!is_train_session_ && kernel->desc().arch != kernel::kDelegate && kernel->desc().arch != kernel::kGPU) {
       auto subgraph_kernel = static_cast<kernel::SubGraphKernel *>(kernel);
       if (subgraph_kernel == nullptr) {
@@ -822,14 +830,14 @@ int LiteSession::PrepareKernels(const Model *model) {
         return RET_ERROR;
       }
       for (auto &node : subgraph_kernel->nodes()) {
-        ret = node->Prepare();
+        auto ret = node->Prepare();
         if (ret != RET_OK) {
           MS_LOG(ERROR) << "node: " << node->name() << " prepare failed.";
           return ret;
         }
       }
     }
-    ret = kernel->Prepare();
+    auto ret = kernel->Prepare();
     if (ret != RET_OK) {
       MS_LOG(ERROR) << "Prepare kernel " << kernel->name() << " failed: " << ret;
       return ret;
