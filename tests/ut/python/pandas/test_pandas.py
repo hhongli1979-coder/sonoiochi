@@ -949,6 +949,75 @@ def test_dtype():
     TESTUTIL.compare(test_dtypes)
     TESTUTIL.compare(test_dtypes, create_fn=TESTUTIL.create_df_range_float)
 
+
+def test_where():
+    def create_df_other_is_scalar():
+        df = pandas.DataFrame(np.arange(100).reshape(10, 10), columns=list('ABCDEFGHIJ'))
+        cond = df % 3 == 0
+        other = np.nan
+        return df, cond, other
+
+    def create_df_other_is_df():
+        df = pandas.DataFrame(np.arange(100).reshape(10, 10), columns=list('ABCDEFGHIJ'))
+        cond = df % 3 == 0
+        other = pandas.DataFrame(np.full((10, 10), -1), columns=list('ABCDEFGHIJ'))
+        return df, cond, other
+
+    def test_1():
+        df, cond, other = create_df_other_is_scalar()
+        mdf = ms_pd.DataFrame(df)
+        mcond = ms_pd.DataFrame(cond)
+        mw = mdf.where(mcond, other)
+        pw = df.where(cond, other)
+        assert pw.equals(mw.to_pandas())
+
+    def test_2():
+        df, cond, other = create_df_other_is_df()
+        mdf = ms_pd.DataFrame(df)
+        mcond = ms_pd.DataFrame(cond)
+        mo = ms_pd.DataFrame(other)
+        mw = mdf.where(mcond, mo)
+        pw = df.where(cond, other)
+        assert pw.equals(mw.to_pandas())
+
+    test_1()
+    test_2()
+
+
+def test_mask():
+    def create_df_other_is_scalar():
+        df = pandas.DataFrame(np.arange(100).reshape(10, 10), columns=list('ABCDEFGHIJ'))
+        cond = df % 3 == 0
+        other = np.nan
+        return df, cond, other
+
+    def create_df_other_is_df():
+        df = pandas.DataFrame(np.arange(100).reshape(10, 10), columns=list('ABCDEFGHIJ'))
+        cond = df % 3 == 0
+        other = pandas.DataFrame(np.full((10, 10), -1), columns=list('ABCDEFGHIJ'))
+        return df, cond, other
+
+    def test_1():
+        df, cond, other = create_df_other_is_scalar()
+        mdf = ms_pd.DataFrame(df)
+        mcond = ms_pd.DataFrame(cond)
+        mw = mdf.mask(mcond, other)
+        pw = df.mask(cond, other)
+        assert pw.equals(mw.to_pandas())
+
+    def test_2():
+        df, cond, other = create_df_other_is_df()
+        mdf = ms_pd.DataFrame(df)
+        mcond = ms_pd.DataFrame(cond)
+        mo = ms_pd.DataFrame(other)
+        mw = mdf.mask(mcond, mo)
+        pw = df.mask(cond, other)
+        assert pw.equals(mw.to_pandas())
+
+    test_1()
+    test_2()
+
+
 if __name__ == "__main__":
     import argparse
     parser = argparse.ArgumentParser()
@@ -1020,3 +1089,5 @@ if __name__ == "__main__":
     test_copy()
     test_dtype()
     test_resample()
+    test_where()
+    test_mask()

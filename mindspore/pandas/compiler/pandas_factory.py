@@ -452,3 +452,62 @@ class Duplicated:
 
     def __call__(self, df):
         return df.duplicated(**self.kwargs)
+
+
+class Where:
+    def __init__(self, **kwargs):
+        cond = kwargs.pop('cond')
+        other = kwargs.pop('other')
+        if hasattr(cond, 'backend_frame'):
+            self.cond = cond.backend_frame.partitions
+        else:
+            self.cond = cond
+        if hasattr(other, 'backend_frame'):
+            self.other_is_df = True
+            self.other = other.backend_frame.partitions
+        else:
+            self.other_is_df = False
+            self.other = other
+        self.kwargs = kwargs
+
+    def __call__(self, i, j):
+        def task(df):
+            if self.other_is_df:
+                return df.where(cond=self.cond[i, j].get(),
+                                other=self.other[i, j].get(),
+                                **self.kwargs)
+            else:
+                return df.where(cond=self.cond[i, j].get(),
+                                other=self.other[i, j],
+                                **self.kwargs)
+        return task
+
+
+class Mask:
+    def __init__(self, **kwargs):
+        cond = kwargs.pop('cond')
+        other = kwargs.pop('other')
+        if hasattr(cond, 'backend_frame'):
+            self.cond = cond.backend_frame.partitions
+        else:
+            self.cond = cond
+        if hasattr(other, 'backend_frame'):
+            self.other_is_df = True
+            self.other = other.backend_frame.partitions
+        else:
+            self.other_is_df = False
+            self.other = other
+        self.kwargs = kwargs
+
+    def __call__(self, i, j):
+        def task(df):
+            if self.other_is_df:
+                return df.mask(cond=self.cond[i, j].get(),
+                               other=self.other[i, j].get(),
+                               **self.kwargs)
+            else:
+                return df.mask(cond=self.cond[i, j].get(),
+                               other=self.other[i, j],
+                               **self.kwargs)
+
+        return task

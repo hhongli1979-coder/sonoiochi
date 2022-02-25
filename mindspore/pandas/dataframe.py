@@ -16,7 +16,8 @@ import numpy as np
 import pandas
 from pandas.core.common import apply_if_callable
 from pandas.core.indexing import convert_to_index_sliceable
-from pandas._libs.lib import no_default, is_list_like
+from pandas._libs.lib import no_default, is_list_like, is_scalar
+from pandas.util._validators import validate_bool_kwarg
 import inspect
 
 import mindspore.pandas as mpd
@@ -997,3 +998,82 @@ class DataFrame(PlanOpMixin):
             origin=origin,
             offset=offset,
             )
+
+    def where(self, cond, other=np.nan, inplace=False, axis=None, level=None, errors='raise', try_cast=None):
+        axis = self._get_axis_number(axis)
+        inplace = validate_bool_kwarg(inplace, "inplace")
+        try_cast = validate_bool_kwarg(try_cast, "try_cast")
+        if level is not None:
+            return self._qc.default_to_pandas(self,
+                                              self.where,
+                                              cond=cond,
+                                              other=other,
+                                              inplace=inplace,
+                                              axis=axis,
+                                              level=level,
+                                              errors=errors,
+                                              try_cast=try_cast)
+        if not isinstance(errors, str):
+            raise TypeError(f'Argument "errors" expected type str, got {type(errors)}')
+        if errors not in ['raise', 'ignore']:
+            raise ValueError(f'Argument "errors" should be in ["raise", "ignore"], got {errors}')
+        if callable(cond):
+            cond = cond(self)
+        if callable(other):
+            other = other(self)
+        if not isinstance(cond, DataFrame):
+            if not hasattr(cond, "shape"):
+                cond = np.asanyarray(cond)
+        if isinstance(other, DataFrame):
+            if other.shape != self.shape:
+                raise ValueError("Array conditional must be same shape as self")
+        if cond.shape != self.shape:
+            raise ValueError("Array conditional must be same shape as self")
+        # TODO: Support mindspore.pandas.Series
+        if not is_scalar(other) and not isinstance(other, DataFrame):
+            raise TypeError(f'Argument "other" should be a scalar, DataFrame, '
+                            f'or callable that returns a scalar or DataFrame')
+
+        return self._qc.where(self, cond, other, inplace, axis, level, errors, try_cast)
+
+    def mask(self, cond, other=np.nan, inplace=False, axis=None, level=None, errors='raise', try_cast=None):
+        axis = self._get_axis_number(axis)
+        inplace = validate_bool_kwarg(inplace, "inplace")
+        try_cast = validate_bool_kwarg(try_cast, "try_cast")
+        if level is not None:
+            return self._qc.default_to_pandas(self,
+                                              self.mask,
+                                              cond=cond,
+                                              other=other,
+                                              inplace=inplace,
+                                              axis=axis,
+                                              level=level,
+                                              errors=errors,
+                                              try_cast=try_cast)
+        if not isinstance(errors, str):
+            raise TypeError(f'Argument "errors" expected type str, got {type(errors)}')
+        if errors not in ['raise', 'ignore']:
+            raise ValueError(f'Argument "errors" should be in ["raise", "ignore"], got {errors}')
+        if callable(cond):
+            cond = cond(self)
+        if callable(other):
+            other = other(self)
+        if not isinstance(cond, DataFrame):
+            if not hasattr(cond, "shape"):
+                cond = np.asanyarray(cond)
+        if isinstance(other, DataFrame):
+            if other.shape != self.shape:
+                raise ValueError("Array conditional must be same shape as self")
+        if cond.shape != self.shape:
+            raise ValueError("Array conditional must be same shape as self")
+        # TODO: Support mindspore.pandas.Series
+        if not is_scalar(other) and not isinstance(other, DataFrame):
+            raise TypeError(f'Argument "other" should be a scalar, DataFrame, '
+                            f'or callable that returns a scalar or DataFrame')
+
+        return self._qc.mask(self, cond, other, inplace, axis, level, errors, try_cast)
+
+    def _set_backend_frame(self, frame):
+        if not isinstance(frame, BaseFrame):
+            raise TypeError(f"Can only inplace update a DataFrame with a BaseFrame instance")
+        self.backend_frame = frame

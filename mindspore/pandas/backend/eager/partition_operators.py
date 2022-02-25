@@ -16,6 +16,15 @@ def map(partitions, map_func):
     return output_partitions
 
 
+def injective_map(partitions, func):
+    lrows, lcols = partitions.shape
+    output_partitions = np.ndarray(partitions.shape, dtype=object)
+    for i in range(lrows):
+        for j in range(lcols):
+            output_partitions[i, j] = Partition.put(data=func(i, j)(partitions[i, j].get()), coord=(i, j))
+    return output_partitions
+
+
 def reduce(partitions, reduce_func, axis=0):
     num_rows, num_cols = partitions.shape
     if axis == 0:
@@ -324,36 +333,61 @@ def repartition(parts, output_shape, mblock_size):
     else:
         cur_rp, cur_cp = parts.shape
         if cur_rp != row_size:
-            parts = axis_repartition(parts, output_shape[0], axis=0, mblock_size=mblock_size)
+            parts = axis_repartition(parts, axis=0, mblock_size=mblock_size, by_data=output_shape[0])
         if cur_cp != col_size:
-            parts = axis_repartition(parts, output_shape[1], axis=1, mblock_size=mblock_size)
+            parts = axis_repartition(parts, axis=1, mblock_size=mblock_size, by_data=output_shape[1])
         return parts
 
 
-def get_axis_repart_range(parts, size, axis, mblock_size=32):
-    """Perform repartition along the given axis.
+def get_axis_split_points(parts, axis):
+    """Get partition slicing positions along the axis.
 
     Args:
         parts (np.ndarray): numpy array of Partition objects.
-        size (int): the expected repartition size.
+        axis {0, 1}: the axis to calculate on, 0 for row, 1 for column.
+
+    Returns:
+        split_points (np.ndarray): array of slicing positions.
+    """
+    axis_lens = get_row_lengths(parts) if axis == 0 else get_column_widths(parts)
+    axis_lens.insert(0, 0)
+    axis_lens = np.array(axis_lens)
+    split_points = axis_lens.cumsum()
+    return split_points
+
+
+def get_axis_repart_range(parts, axis, mblock_size=32, by='size', by_data=None):
+    """Calculate the repartition range.
+
+    Args:
+        parts (np.ndarray): numpy array of Partition objects.
         axis {0, 1}: axis to repartition on, 0 for row, 1 for column.
         mblock_size (int): minimum block size.
+        by {'size', 'split_pos'}: specify whether to compute the split points or directly use given data.
+        by_data Union(int, np.ndarray): an integer value that represents repartition size, or a numpy array represents
+        split points.
 
     Returns:
         repart_range_dict (dict{int: dict{int: slice}): A dictionary of dictionary, where key is new partition.
         indice, value is a dictionary of old partition indices and corresponding slice objects.
         axis_size (int): size of the axis after repartition.
+
+    Raises:
+        AttributeError: when neither size or new_split_points is provided.
     """
-    axis_lens = get_row_lengths(parts) if axis == 0 else get_column_widths(parts)
-    axis_lens.insert(0, 0)
-    axis_lens = np.array(axis_lens)
-    axis_len = axis_lens.sum()
-    old_split_points = axis_lens.cumsum()
-    quotient = axis_len // size
-    remainder = axis_len % size
-    block_size = quotient if remainder == 0 else quotient + 1
-    block_size = max(block_size, mblock_size)
-    new_split_points = np.append(np.arange(0, axis_len, block_size), axis_len)
+    old_split_points = get_axis_split_points(parts, axis)
+    axis_len = old_split_points[-1]
+    if by_data is None:
+        raise AttributeError("Must provide new_split_points or size")
+    if by == 'size':
+        size = by_data
+        quotient = axis_len // size
+        remainder = axis_len % size
+        block_size = quotient if remainder == 0 else quotient + 1
+        block_size = max(block_size, mblock_size)
+        new_split_points = np.append(np.arange(0, axis_len, block_size), axis_len)
+    else:
+        new_split_points = by_data
     repart_range_dict = {}
     p_old = 0
     for p_new in range(len(new_split_points) - 1):
@@ -389,8 +423,12 @@ def get_axis_repart_range(parts, size, axis, mblock_size=32):
     return repart_range_dict, axis_size
 
 
-def axis_repartition(parts, size, axis=0, mblock_size=32):
-    repart_range_dict, axis_size = get_axis_repart_range(parts, size, axis=axis, mblock_size=mblock_size)
+def axis_repartition(parts, axis=0, mblock_size=32, by='size', by_data=None):
+    repart_range_dict, axis_size = get_axis_repart_range(parts,
+                                                         axis=axis,
+                                                         mblock_size=mblock_size,
+                                                         by=by,
+                                                         by_data=by_data)
     if axis == 0:
         new_shape_row = axis_size
         new_shape_col = len(parts[0])
@@ -405,7 +443,7 @@ def axis_repartition(parts, size, axis=0, mblock_size=32):
                 for m, s in d.items():
                     segments.append(parts[m, j].data.iloc[s])
                 data = pandas.concat(segments, axis=0)
-                result[i, j] = Partition(data, (i, j), *data.shape)
+                result[i, j] = Partition.put(data, (i, j), *data.shape)
     else:
         for i in range(len(result)):
             for j, d in repart_range_dict.items():
@@ -413,7 +451,7 @@ def axis_repartition(parts, size, axis=0, mblock_size=32):
                 for n, s in d.items():
                     segments.append(parts[i, n].data.iloc[:, s])
                 data = pandas.concat(segments, axis=1)
-                result[i, j] = Partition(data, (i, j), *data.shape)
+                result[i, j] = Partition.put(data, (i, j), *data.shape)
 
     return result
 
