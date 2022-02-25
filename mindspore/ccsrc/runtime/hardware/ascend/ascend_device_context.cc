@@ -779,8 +779,17 @@ bool AscendDeviceContext::LaunchKernel(const CNodePtr &kernel, const vector<Addr
   auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
   MS_EXCEPTION_IF_NULL(kernel_mod);
 
+  bool sync_flag = false;
+  if (AnfAlgo::IsCommunicationOp(kernel) || AnfAlgo::IsIndependentNode(kernel)) {
+    sync_flag = true;
+  }
+
   // start launch
   std::lock_guard<std::mutex> locker(launch_mutex_);
+
+  if (sync_flag) {
+    SyncStream();
+  }
 
   // launch atomic clean
   if (!LaunchAtomicClean(kernel, workspace, outputs)) {
@@ -812,6 +821,9 @@ bool AscendDeviceContext::LaunchKernel(const CNodePtr &kernel, const vector<Addr
     }
   }
 
+  if (sync_flag) {
+    SyncStream();
+  }
   return PySyncRuning();
 }
 
