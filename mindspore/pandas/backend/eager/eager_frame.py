@@ -664,6 +664,10 @@ class EagerFrame(BaseFrame):
         output_partitions = self.ops.axis_partition(self.partitions, axis)
         return EagerFrame(output_partitions)
 
+    def reduceByKey(self, keyby_fn, reduce_fn):
+        output_partitions= self.ops.reduceByKey(self.partitions, keyby_fn, reduce_fn)
+        return EagerFrame(output_partitions)
+
 
 class PredEval:
     def __init__(self, lhs, op, rhs):

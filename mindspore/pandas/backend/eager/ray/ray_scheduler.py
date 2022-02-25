@@ -1,13 +1,21 @@
 import multiprocessing
 import ray
+import mindspore.pandas.backend.eager.ray.ray_actor as ray_actor
 
 class RayScheduler():
     num_cpus = multiprocessing.cpu_count()
+    op_actors = None
 
     @classmethod
     def init(cls):
         if not ray.is_initialized():
+            #ray.init(num_cpus=1, log_to_driver=True, local_mode=True) # for debug
             ray.init(num_cpus=cls.num_cpus)
+            cls.op_actors = [ ray_actor.RayOperatorActor.remote(i, cls.num_cpus) for i in range(cls.num_cpus) ]
+            for i in range(cls.num_cpus):
+                for j in range(cls.num_cpus):
+                    if i != j:
+                        cls.op_actors[i].register_peer.remote(j, cls.op_actors[j])
 
 
     @classmethod
@@ -43,3 +51,7 @@ class RayScheduler():
     @classmethod
     def shutdown(cls):
         ray.shutdown()
+
+    @classmethod
+    def get_op_actors(cls):
+        return cls.op_actors

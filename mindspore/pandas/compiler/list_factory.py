@@ -92,3 +92,18 @@ def saveAsTextFile(dir):
     def out_fn(df, **kwargs):
         _saveAsTextFile(df, dir, **kwargs)
     return out_fn
+
+def _keyed_reduce(list_data, fn):
+    result = []
+    for row in list_data:
+        key = row[0]
+        unmerged_data = row[1]
+        r = unmerged_data[0]
+        for v in unmerged_data[1:]:
+            r = fn(r, v)
+        result.append((key, r))
+    return result
+
+def keyed_reduce_fn(fn, **kwargs):
+    out_fn = (lambda df: _keyed_reduce(df, fn))
+    return out_fn

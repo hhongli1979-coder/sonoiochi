@@ -1,12 +1,22 @@
 import yr
+import mindspore.pandas as mpd
+import mindspore.pandas.backend.eager.yuanrong.yr_actor as yr_actor
 
 class YrScheduler():
+    op_actors = None
+
     @classmethod
     def init(cls):
         #conf = yr.Config(function_id="sn:cn:yrk:12345678901234561234567890123456:function:0-mspandas-mindspore:$latest", log_level="DEBUG")
         conf = yr.Config(function_id="sn:cn:yrk:12345678901234561234567890123456:function:0-mspandas-mindspore:$latest")
         yr.init(conf)
         #yr.init()
+        num_actors = mpd.config.num_yr_actors
+        cls.op_actors = [ yr_actor.YrOperatorActor.invoke(i, num_actors) for i in range(num_actors) ]
+        for i in range(num_actors):
+            for j in range(num_actors):
+                if i != j:
+                    cls.op_actors[i].register_peer.invoke(j, cls.op_actors[j])
 
 
     @classmethod
@@ -68,3 +78,8 @@ class YrScheduler():
     @classmethod
     def shutdown(cls):
         yr.finalize()
+
+
+    @classmethod
+    def get_op_actors(cls):
+        return cls.op_actors

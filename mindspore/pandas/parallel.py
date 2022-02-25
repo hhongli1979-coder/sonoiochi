@@ -82,6 +82,7 @@ class Parallel(PlanOpMixin):
 
     def map(self, fn, *kwargs):
         return mpd.Parallel(backend_frame=self.backend_frame.map(ff.map_fn(fn)))
+
     def flat_map(self, fn, *kwargs):
         return mpd.Parallel(backend_frame=self.backend_frame.map(ff.flat_map_fn(fn)))
 
@@ -93,7 +94,7 @@ class Parallel(PlanOpMixin):
         bf = bf.reduce(ff.reduce_fn(fn))
         return mpd.Parallel(bf)
 
-    def reduceByKey(self, merge_fn, *kwargs):
+    def reduceByKey_1(self, merge_fn, *kwargs):
         # first reduce every partition into a dictionary of keys and reduced values
         key_fn = ff.groupby_reduce_fn(merge_fn)
         bf = self.backend_frame.map(key_fn)
@@ -108,6 +109,12 @@ class Parallel(PlanOpMixin):
         bf = bf.reduce(ff.reduce_map_fn(ff.merge_dict_fn(merge_fn), ff.dictionary_to_list_fn()))
         #bf = bf.reduce(ff.reduce_fn(ff.merge_dict_fn(merge_fn)))
         #bf = bf.map(ff.dictionary_to_list_fn())
+        return mpd.Parallel(bf)
+
+    def reduceByKey(self, merge_fn, *kwargs):
+        keyby_fn = ff.groupby_reduce_fn(merge_fn)
+        reduce_fn = ff.keyed_reduce_fn(merge_fn)
+        bf = self.backend_frame.reduceByKey(keyby_fn, reduce_fn)
         return mpd.Parallel(bf)
 
     def count(self):

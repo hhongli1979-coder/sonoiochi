@@ -567,3 +567,41 @@ def axis_partition_to_selected_indices(partitions, axis, func, indices, keep_rem
                 output_partitions[i] = reminded_partitions[i]
     result = output_partitions if axis else output_partitions.T
     return result
+
+
+def reduceByKey(partitions, keyby_func, reduce_func):
+    partitions = apply_func_queue(partitions)
+
+    keyby_func_id = Scheduler.put(keyby_func)
+    reduce_func_id = Scheduler.put(reduce_func)
+    op_actors = Scheduler.get_op_actors()
+    num_actors = len(op_actors)
+    rr_actor_idx = 0
+    input_futures = {part.data_id: part for row_parts in partitions for part in row_parts}
+    pending_ids = list(input_futures.keys())
+    shuffle_pending_ids = []
+    while pending_ids:
+        ready_ids, pending_ids = Scheduler.wait(pending_ids)
+        for fid in ready_ids:
+            if mpd.config.concurrency == "yr":
+                shuffle_fid = op_actors[rr_actor_idx].shuffle.invoke(fid, keyby_func_id)
+            else:
+                shuffle_fid = op_actors[rr_actor_idx].shuffle.remote(fid, keyby_func_id)
+            shuffle_pending_ids.append(shuffle_fid)
+            rr_actor_idx += 1
+            if rr_actor_idx >= num_actors:
+                rr_actor_idx = 0
+
+    while shuffle_pending_ids:
+        ready_ids, shuffle_pending_ids = Scheduler.wait(shuffle_pending_ids)
+
+    output_partitions = np.ndarray((num_actors, 1), dtype=object)
+    for i in range(num_actors):
+        if mpd.config.concurrency == "yr":
+            future_id = op_actors[i].keyed_apply.invoke(reduce_func_id)
+            output_part = Partition(future_id, future_id, coord=(i, 0))
+        else:
+            future_id, meta_data_id = op_actors[i].keyed_apply.remote(reduce_func_id)
+            output_part = Partition(future_id, meta_data_id, coord=(i, 0))
+        output_partitions[output_part.coord] = output_part
+    return output_partitions
