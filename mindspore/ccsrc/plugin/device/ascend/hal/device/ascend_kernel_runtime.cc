@@ -465,6 +465,20 @@ bool AscendKernelRuntime::GenTask(const session::KernelGraph &graph) {
 #endif
   vector<std::shared_ptr<TaskInfo>> task_info_list;
   auto anf_node_list = graph.execution_order();
+  std::vector<CNodePtr> visit_node_list;
+  for (auto &visit_node : anf_node_list) {
+    if (AnfAlgo::GetCNodeName(visit_node) != kFFTSOpName) {
+      continue;
+    }
+    // Get FFTS Node subgraph
+    if (!AnfAlgo::HasNodeAttr(kAttrFftsGraph, visit_node)) {
+      MS_LOG(EXCEPTION) << "Current FFTS Node is invalid. Node info:" << visit_node->DebugString();
+    }
+    auto sub_graph = AnfAlgo::GetNodeAttr<KernelGraphPtr>(visit_node, kAttrFftsGraph);
+    MS_EXCEPTION_IF_NULL(sub_graph);
+    visit_node_list.insert(visit_node_list.end(), sub_graph->execution_order().begin(),  sub_graph->execution_order().end());
+  }
+  anf_node_list.insert(anf_node_list.end(), visit_node_list.begin(), visit_node_list.end());
   auto task_generator = TaskGenerator();
   if (!task_generator.GenTasks(anf_node_list, &task_info_list, graph.graph_id())) {
     return false;
