@@ -1,0 +1,1199 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" >
+<head>
+  <meta charset="utf-8" />
+  
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  
+  <title>mindspore.common.api &mdash; MindSpore master documentation</title>
+  
+
+  
+  <link rel="stylesheet" href="../../../_static/css/theme.css" type="text/css" />
+  <link rel="stylesheet" href="../../../_static/pygments.css" type="text/css" />
+
+  
+  
+
+  
+  
+
+  
+
+  
+  <!--[if lt IE 9]>
+    <script src="../../../_static/js/html5shiv.min.js"></script>
+  <![endif]-->
+  
+    
+      <script type="text/javascript" id="documentation_options" data-url_root="../../../" src="../../../_static/documentation_options.js"></script>
+        <script src="../../../_static/jquery.js"></script>
+        <script src="../../../_static/underscore.js"></script>
+        <script src="../../../_static/doctools.js"></script>
+        <script src="../../../_static/language_data.js"></script>
+        <script async="async" src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.5/latest.js?config=TeX-AMS-MML_HTMLorMML"></script>
+    
+    <script type="text/javascript" src="../../../_static/js/theme.js"></script>
+
+    
+    <link rel="index" title="Index" href="../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../search.html" /> 
+</head>
+
+<body class="wy-body-for-nav">
+
+   
+  <div class="wy-grid-for-nav">
+    
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+          
+
+          
+            <a href="../../../index.html" class="icon icon-home"> MindSpore
+          
+
+          
+          </a>
+
+          
+            
+            
+          
+
+          
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+
+          
+        </div>
+
+        
+        <div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="main navigation">
+          
+            
+            
+              
+            
+            
+              <p class="caption"><span class="caption-text">MindSpore Python API</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.html">mindspore</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.common.initializer.html">mindspore.common.initializer</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.communication.html">mindspore.communication</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.compression.html">mindspore.compression</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.context.html">mindspore.context</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.dataset.html">mindspore.dataset</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.dataset.audio.html">mindspore.dataset.audio</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.dataset.config.html">mindspore.dataset.config</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.dataset.text.html">mindspore.dataset.text</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.dataset.transforms.html">mindspore.dataset.transforms</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.dataset.vision.html">mindspore.dataset.vision</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.mindrecord.html">mindspore.mindrecord</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.nn.html">mindspore.nn</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.nn.probability.html">mindspore.nn.probability</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.nn.transformer.html">mindspore.nn.transformer</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.numpy.html">mindspore.numpy</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.ops.html">mindspore.ops</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.parallel.html">mindspore.parallel</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.parallel.nn.html">mindspore.parallel.nn</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.profiler.html">mindspore.profiler</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.scipy.html">mindspore.scipy</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.train.html">mindspore.train</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.boost.html">mindspore.boost (experimental)</a></li>
+</ul>
+<p class="caption"><span class="caption-text">MindSpore C++ API</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference external" href="https://www.mindspore.cn/lite/api/zh-CN/r1.6/api_cpp/mindspore.html">MindSpore Lite↗</a></li>
+</ul>
+
+            
+          
+        </div>
+        
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap">
+
+      
+      <nav class="wy-nav-top" aria-label="top navigation">
+        
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../../index.html">MindSpore</a>
+        
+      </nav>
+
+
+      <div class="wy-nav-content">
+        
+        <div class="rst-content">
+        
+          
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div role="navigation" aria-label="breadcrumbs navigation">
+
+  <ul class="wy-breadcrumbs">
+    
+      <li><a href="../../../index.html" class="icon icon-home"></a> &raquo;</li>
+        
+          <li><a href="../../index.html">Module code</a> &raquo;</li>
+        
+      <li>mindspore.common.api</li>
+    
+    
+      <li class="wy-breadcrumbs-aside">
+        
+      </li>
+    
+  </ul>
+
+  
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+            
+  <h1>Source code for mindspore.common.api</h1><div class="highlight"><pre>
+<span></span><span class="c1"># This is the Python adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).</span>
+<span class="c1">#</span>
+<span class="c1"># Copyright 2020-2021 Huawei Technologies Co., Ltd</span>
+<span class="c1">#</span>
+<span class="c1"># Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);</span>
+<span class="c1"># you may not use this file except in compliance with the License.</span>
+<span class="c1"># You may obtain a copy of the License at</span>
+<span class="c1">#</span>
+<span class="c1"># http://www.apache.org/licenses/LICENSE-2.0</span>
+<span class="c1">#</span>
+<span class="c1"># Unless required by applicable law or agreed to in writing, software</span>
+<span class="c1"># distributed under the License is distributed on an &quot;AS IS&quot; BASIS,</span>
+<span class="c1"># WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.</span>
+<span class="c1"># See the License for the specific language governing permissions and</span>
+<span class="c1"># limitations under the License.</span>
+<span class="c1"># ============================================================================</span>
+<span class="sd">&quot;&quot;&quot;Providing interface methods.&quot;&quot;&quot;</span>
+<span class="kn">import</span> <span class="nn">types</span>
+<span class="kn">import</span> <span class="nn">sys</span>
+<span class="kn">import</span> <span class="nn">os</span>
+<span class="kn">import</span> <span class="nn">time</span>
+<span class="kn">import</span> <span class="nn">ast</span>
+<span class="kn">import</span> <span class="nn">inspect</span>
+<span class="kn">import</span> <span class="nn">importlib</span>
+<span class="kn">from</span> <span class="nn">collections</span> <span class="kn">import</span> <span class="n">OrderedDict</span>
+<span class="kn">from</span> <span class="nn">functools</span> <span class="kn">import</span> <span class="n">wraps</span>
+<span class="kn">import</span> <span class="nn">numpy</span> <span class="k">as</span> <span class="nn">np</span>
+
+<span class="kn">from</span> <span class="nn">mindspore</span> <span class="kn">import</span> <span class="n">context</span>
+<span class="kn">from</span> <span class="nn">mindspore</span> <span class="kn">import</span> <span class="n">log</span> <span class="k">as</span> <span class="n">logger</span>
+<span class="kn">from</span> <span class="nn">mindspore._extends.remote</span> <span class="kn">import</span> <span class="n">kernel_build_server</span>
+<span class="kn">from</span> <span class="nn">.tensor</span> <span class="kn">import</span> <span class="n">Tensor</span> <span class="k">as</span> <span class="n">MsTensor</span>
+<span class="kn">from</span> <span class="nn">.tensor</span> <span class="kn">import</span> <span class="n">CSRTensor</span> <span class="k">as</span> <span class="n">MsCSRTensor</span>
+<span class="kn">from</span> <span class="nn">.tensor</span> <span class="kn">import</span> <span class="n">COOTensor</span> <span class="k">as</span> <span class="n">MsCOOTensor</span>
+<span class="kn">from</span> <span class="nn">.initializer</span> <span class="kn">import</span> <span class="n">initializer</span>
+<span class="kn">from</span> <span class="nn">.._c_expression</span> <span class="kn">import</span> <span class="n">GraphExecutor_</span><span class="p">,</span> <span class="n">Tensor</span><span class="p">,</span> <span class="n">MetaTensor</span><span class="p">,</span> <span class="n">CSRTensor</span><span class="p">,</span> <span class="n">COOTensor</span><span class="p">,</span> <span class="n">PynativeExecutor_</span>
+<span class="kn">from</span> <span class="nn">.._c_expression</span> <span class="kn">import</span> <span class="n">verify_inputs_signature</span><span class="p">,</span> <span class="n">init_exec_dataset</span><span class="p">,</span> <span class="n">_set_dataset_mode_config</span><span class="p">,</span> <span class="n">init_pipeline</span>
+<span class="kn">from</span> <span class="nn">..parallel._tensor</span> <span class="kn">import</span> <span class="n">_load_tensor_by_layout</span>
+<span class="kn">from</span> <span class="nn">..parallel._ps_context</span> <span class="kn">import</span> <span class="n">_is_role_pserver</span><span class="p">,</span> <span class="n">_is_role_sched</span>
+<span class="kn">from</span> <span class="nn">..parallel._utils</span> <span class="kn">import</span> <span class="n">_get_device_num</span><span class="p">,</span> <span class="n">_get_global_rank</span><span class="p">,</span> <span class="n">_need_to_full</span><span class="p">,</span> <span class="n">_check_full_batch</span><span class="p">,</span> <span class="n">_to_full_tensor</span><span class="p">,</span> \
+    <span class="n">_get_parameter_broadcast</span><span class="p">,</span> <span class="n">_get_pipeline_stages</span>
+<span class="kn">from</span> <span class="nn">.._checkparam</span> <span class="kn">import</span> <span class="n">Validator</span>
+
+<span class="c1"># store ms_function class compiled pipeline cache</span>
+<span class="n">ms_compile_cache</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
+<span class="c1"># store cell compiled pipeline cache,</span>
+<span class="c1"># {cell1:set_cache1, cell2:set_cache2, ...}</span>
+<span class="n">cells_compile_cache</span> <span class="o">=</span> <span class="p">{}</span>
+
+<span class="n">BROADCAST_PHASE</span> <span class="o">=</span> <span class="s2">&quot;_broadcast_&quot;</span>
+
+<span class="k">def</span> <span class="nf">_convert_data</span><span class="p">(</span><span class="n">data</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Convert C++ data to python.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        data : The data need be convert.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        data, a data convert C++ to python</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">Tensor</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">MsTensor</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">MsTensor</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">internal</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">CSRTensor</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">MsCSRTensor</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">MsCSRTensor</span><span class="p">(</span><span class="n">csr_tensor</span><span class="o">=</span><span class="n">data</span><span class="p">)</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">COOTensor</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">MsCOOTensor</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">MsCOOTensor</span><span class="p">(</span><span class="n">coo_tensor</span><span class="o">=</span><span class="n">data</span><span class="p">)</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">):</span>
+        <span class="k">return</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">_convert_data</span><span class="p">(</span><span class="n">x</span><span class="p">)</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">data</span><span class="p">)</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="nb">list</span><span class="p">):</span>
+        <span class="k">return</span> <span class="nb">list</span><span class="p">(</span><span class="n">_convert_data</span><span class="p">(</span><span class="n">x</span><span class="p">)</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">data</span><span class="p">)</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
+        <span class="k">return</span> <span class="nb">dict</span><span class="p">((</span><span class="n">_convert_data</span><span class="p">(</span><span class="n">key</span><span class="p">),</span> <span class="n">_convert_data</span><span class="p">(</span><span class="n">value</span><span class="p">))</span> <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">data</span><span class="o">.</span><span class="n">items</span><span class="p">())</span>
+    <span class="k">return</span> <span class="n">data</span>
+
+<span class="k">def</span> <span class="nf">_wrap_func</span><span class="p">(</span><span class="n">fn</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Wrapper function, convert return data to tensor or tuple of tensor.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        fn (Function): The function need be wrapped.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        Function, a new function with return suitable format data.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="nd">@wraps</span><span class="p">(</span><span class="n">fn</span><span class="p">)</span>
+    <span class="k">def</span> <span class="nf">wrapper</span><span class="p">(</span><span class="o">*</span><span class="n">arg</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+        <span class="n">results</span> <span class="o">=</span> <span class="n">fn</span><span class="p">(</span><span class="o">*</span><span class="n">arg</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">_convert_data</span><span class="p">(</span><span class="n">results</span><span class="p">)</span>
+
+    <span class="k">return</span> <span class="n">wrapper</span>
+
+
+<span class="k">def</span> <span class="nf">_exec_init_graph</span><span class="p">(</span><span class="n">obj</span><span class="p">,</span> <span class="n">init_phase</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;Execute the parameter initializer graph.&quot;&quot;&quot;</span>
+    <span class="n">inst_executor</span> <span class="o">=</span> <span class="n">GraphExecutor_</span><span class="o">.</span><span class="n">get_instance</span><span class="p">()</span>
+    <span class="n">param_dict</span> <span class="o">=</span> <span class="n">OrderedDict</span><span class="p">()</span>
+    <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">param</span> <span class="ow">in</span> <span class="n">obj</span><span class="o">.</span><span class="n">parameters_dict</span><span class="p">()</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">param</span><span class="o">.</span><span class="n">is_init</span><span class="p">:</span>
+            <span class="n">param_dict</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="n">param</span>
+            <span class="n">param</span><span class="o">.</span><span class="n">is_init</span> <span class="o">=</span> <span class="kc">True</span>
+            <span class="n">param</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">init_flag</span> <span class="o">=</span> <span class="kc">True</span>
+
+    <span class="k">if</span> <span class="n">param_dict</span><span class="p">:</span>
+        <span class="n">inst_executor</span><span class="o">.</span><span class="n">run_init_graph</span><span class="p">(</span><span class="n">param_dict</span><span class="p">,</span> <span class="n">init_phase</span><span class="p">)</span>
+
+
+<span class="k">def</span> <span class="nf">_check_all_tensor</span><span class="p">(</span><span class="n">sequence</span><span class="p">):</span>
+    <span class="k">for</span> <span class="n">element</span> <span class="ow">in</span> <span class="n">sequence</span><span class="p">:</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">element</span><span class="p">,</span> <span class="n">Tensor</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="p">(</span><span class="nb">isinstance</span><span class="p">(</span><span class="n">element</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">)</span> <span class="ow">and</span> <span class="n">_check_all_tensor</span><span class="p">(</span><span class="n">element</span><span class="p">)):</span>
+            <span class="k">return</span> <span class="kc">False</span>
+    <span class="k">return</span> <span class="kc">True</span>
+
+
+<span class="n">sys_path</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">sys</span><span class="o">.</span><span class="n">path</span><span class="p">)</span>
+<span class="c1"># Get the entry script path.</span>
+<span class="k">if</span> <span class="n">sys</span><span class="o">.</span><span class="n">argv</span> <span class="ow">and</span> <span class="n">sys</span><span class="o">.</span><span class="n">argv</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">!=</span> <span class="s1">&#39;&#39;</span><span class="p">:</span>
+    <span class="n">entry_script_path</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">realpath</span><span class="p">(</span><span class="n">sys</span><span class="o">.</span><span class="n">argv</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
+    <span class="n">entry_script_path_dir</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="n">entry_script_path</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
+    <span class="k">if</span> <span class="n">entry_script_path_dir</span> <span class="ow">in</span> <span class="n">sys_path</span><span class="p">:</span>
+        <span class="n">sys_path</span><span class="o">.</span><span class="n">remove</span><span class="p">(</span><span class="n">entry_script_path_dir</span><span class="p">)</span>
+
+
+<span class="k">def</span> <span class="nf">_in_sys_path</span><span class="p">(</span><span class="n">file_path</span><span class="p">):</span>
+    <span class="k">for</span> <span class="n">path</span> <span class="ow">in</span> <span class="n">sys_path</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">file_path</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">path</span><span class="p">):</span>
+            <span class="k">return</span> <span class="kc">True</span>
+    <span class="k">return</span> <span class="kc">False</span>
+
+
+<span class="k">def</span> <span class="nf">__get_compile_cache_dep_files</span><span class="p">(</span><span class="n">file_path</span><span class="p">,</span> <span class="n">compile_cache_dep_files</span><span class="p">,</span> <span class="n">pkg</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;Get the dependency files of the network&quot;&quot;&quot;</span>
+    <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">file_path</span><span class="p">)</span> <span class="k">as</span> <span class="n">fh</span><span class="p">:</span>
+        <span class="n">root</span> <span class="o">=</span> <span class="n">ast</span><span class="o">.</span><span class="n">parse</span><span class="p">(</span><span class="n">fh</span><span class="o">.</span><span class="n">read</span><span class="p">(),</span> <span class="n">file_path</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">node</span> <span class="ow">in</span> <span class="n">ast</span><span class="o">.</span><span class="n">iter_child_nodes</span><span class="p">(</span><span class="n">root</span><span class="p">):</span>
+        <span class="n">module_name</span> <span class="o">=</span> <span class="s2">&quot;&quot;</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">node</span><span class="p">,</span> <span class="n">ast</span><span class="o">.</span><span class="n">ImportFrom</span><span class="p">):</span>
+            <span class="n">module_name</span> <span class="o">=</span> <span class="n">node</span><span class="o">.</span><span class="n">module</span>
+            <span class="k">if</span> <span class="n">node</span><span class="o">.</span><span class="n">level</span> <span class="o">==</span> <span class="mi">1</span><span class="p">:</span>
+                <span class="n">module_name</span> <span class="o">=</span> <span class="s2">&quot;.&quot;</span> <span class="o">+</span> <span class="n">module_name</span>
+        <span class="k">elif</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">node</span><span class="p">,</span> <span class="n">ast</span><span class="o">.</span><span class="n">Import</span><span class="p">):</span>
+            <span class="k">continue</span>
+        <span class="c1"># Do not care the files in mindspore package</span>
+        <span class="k">if</span> <span class="n">module_name</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">&quot;mindspore&quot;</span><span class="p">):</span>
+            <span class="k">continue</span>
+
+        <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">node</span><span class="o">.</span><span class="n">names</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">n</span><span class="o">.</span><span class="n">name</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">&quot;mindspore&quot;</span><span class="p">):</span>
+                <span class="k">continue</span>
+            <span class="k">if</span> <span class="n">module_name</span> <span class="o">==</span> <span class="s2">&quot;&quot;</span><span class="p">:</span>
+                <span class="n">whole_module</span> <span class="o">=</span> <span class="n">n</span><span class="o">.</span><span class="n">name</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">whole_module</span> <span class="o">=</span> <span class="n">module_name</span>
+                <span class="k">if</span> <span class="ow">not</span> <span class="n">n</span><span class="o">.</span><span class="n">name</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                    <span class="n">whole_module</span> <span class="o">+=</span> <span class="s2">&quot;.&quot;</span> <span class="o">+</span> <span class="n">n</span><span class="o">.</span><span class="n">name</span>
+            <span class="k">try</span><span class="p">:</span>
+                <span class="n">module_spec</span> <span class="o">=</span> <span class="n">importlib</span><span class="o">.</span><span class="n">util</span><span class="o">.</span><span class="n">find_spec</span><span class="p">(</span><span class="n">whole_module</span><span class="p">,</span> <span class="n">pkg</span><span class="p">)</span>
+            <span class="k">except</span> <span class="p">(</span><span class="ne">ModuleNotFoundError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
+                <span class="n">whole_module</span> <span class="o">=</span> <span class="n">whole_module</span><span class="p">[</span><span class="mi">0</span><span class="p">:</span><span class="n">whole_module</span><span class="o">.</span><span class="n">rfind</span><span class="p">(</span><span class="s1">&#39;.&#39;</span><span class="p">)]</span>
+                <span class="n">module_spec</span> <span class="o">=</span> <span class="n">importlib</span><span class="o">.</span><span class="n">util</span><span class="o">.</span><span class="n">find_spec</span><span class="p">(</span><span class="n">whole_module</span><span class="p">,</span> <span class="n">pkg</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">module_spec</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="k">continue</span>
+            <span class="n">module</span> <span class="o">=</span> <span class="n">importlib</span><span class="o">.</span><span class="n">util</span><span class="o">.</span><span class="n">module_from_spec</span><span class="p">(</span><span class="n">module_spec</span><span class="p">)</span>
+            <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">module</span><span class="p">,</span> <span class="s1">&#39;__file__&#39;</span><span class="p">):</span>
+                <span class="n">dep_file_path</span> <span class="o">=</span> <span class="n">module</span><span class="o">.</span><span class="vm">__file__</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="k">continue</span>
+            <span class="c1"># Exclude the installed modules.</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">_in_sys_path</span><span class="p">(</span><span class="n">dep_file_path</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">dep_file_path</span> <span class="ow">in</span> <span class="n">compile_cache_dep_files</span><span class="p">:</span>
+                <span class="n">logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;dependent file path: </span><span class="si">{</span><span class="n">dep_file_path</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+                <span class="n">compile_cache_dep_files</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">dep_file_path</span><span class="p">)</span>
+                <span class="n">__get_compile_cache_dep_files</span><span class="p">(</span><span class="n">dep_file_path</span><span class="p">,</span> <span class="n">compile_cache_dep_files</span><span class="p">,</span> <span class="n">module</span><span class="o">.</span><span class="n">__package__</span><span class="p">)</span>
+
+
+<span class="k">def</span> <span class="nf">_get_compile_cache_dep_files</span><span class="p">():</span>
+    <span class="sd">&quot;&quot;&quot;Get the dependency files of the network&quot;&quot;&quot;</span>
+    <span class="k">if</span> <span class="n">entry_script_path</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">&quot;Can not get the entry script file path.&quot;</span><span class="p">)</span>
+        <span class="k">return</span> <span class="p">[]</span>
+    <span class="n">compile_cache_dep_files</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="n">logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;entry script file path: </span><span class="si">{</span><span class="n">entry_script_path</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+    <span class="n">compile_cache_dep_files</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">entry_script_path</span><span class="p">)</span>
+    <span class="n">__get_compile_cache_dep_files</span><span class="p">(</span><span class="n">entry_script_path</span><span class="p">,</span> <span class="n">compile_cache_dep_files</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">compile_cache_dep_files</span>
+
+
+<span class="k">class</span> <span class="nc">_MindsporeFunctionExecutor</span><span class="p">:</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Represents a function compiled by graph compiler.</span>
+
+<span class="sd">    _MindsporeFunctionExecutor will compile the original function for every combination</span>
+<span class="sd">    of argument types and shapes it is given (as well as their values, optionally).</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        fn (Function): The root function to compile.</span>
+<span class="sd">        input_signature (Function): User defines signature to verify input.</span>
+<span class="sd">        ms_create_time(TimeStamp): The time ms_function created</span>
+<span class="sd">        obj (Object): If function is a method, obj is the owner of function,</span>
+<span class="sd">             else, obj is none.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        The result of pipeline running in graph mode.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">fn</span><span class="p">,</span> <span class="n">ms_create_time</span><span class="p">,</span> <span class="n">input_signature</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">obj</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+        <span class="n">init_pipeline</span><span class="p">()</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">fn</span><span class="p">,</span> <span class="p">(</span><span class="n">types</span><span class="o">.</span><span class="n">FunctionType</span><span class="p">,</span> <span class="n">types</span><span class="o">.</span><span class="n">MethodType</span><span class="p">)):</span>
+            <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="s1">&#39;fn </span><span class="si">{}</span><span class="s1"> is not function or method&#39;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">fn</span><span class="p">))</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">fn</span> <span class="o">=</span> <span class="n">fn</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">input_signature</span> <span class="o">=</span> <span class="n">input_signature</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">obj</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="k">if</span> <span class="n">obj</span> <span class="ow">and</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">obj</span><span class="p">,</span> <span class="n">fn</span><span class="o">.</span><span class="vm">__name__</span><span class="p">):</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">obj</span> <span class="o">=</span> <span class="n">obj</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">shard_parent_obj</span> <span class="o">=</span> <span class="n">obj</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_graph_executor</span> <span class="o">=</span> <span class="n">GraphExecutor_</span><span class="o">.</span><span class="n">get_instance</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_create_time</span> <span class="o">=</span> <span class="n">ms_create_time</span>
+
+    <span class="k">def</span> <span class="nf">build_data_init_graph</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">graph_name</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Build GE data graph and init graph for the given graph name.&quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">obj</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">&quot;Make sure parameter should not be used in function&quot;</span><span class="p">)</span>
+            <span class="n">para_dict</span> <span class="o">=</span> <span class="n">OrderedDict</span><span class="p">()</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_graph_executor</span><span class="o">.</span><span class="n">build_data_graph</span><span class="p">(</span><span class="n">para_dict</span><span class="p">,</span> <span class="n">graph_name</span><span class="p">)</span>
+            <span class="k">return</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_graph_executor</span><span class="o">.</span><span class="n">build_data_graph</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">obj</span><span class="o">.</span><span class="n">parameters_dict</span><span class="p">(),</span> <span class="n">graph_name</span><span class="p">,</span>
+                                              <span class="bp">self</span><span class="o">.</span><span class="n">obj</span><span class="o">.</span><span class="n">parameters_broadcast_dict</span><span class="p">())</span>
+        <span class="n">init_phase</span> <span class="o">=</span> <span class="s2">&quot;init_subgraph&quot;</span> <span class="o">+</span> <span class="n">graph_name</span><span class="p">[</span><span class="n">graph_name</span><span class="o">.</span><span class="n">find</span><span class="p">(</span><span class="s2">&quot;.&quot;</span><span class="p">):]</span>
+        <span class="n">_exec_init_graph</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">obj</span><span class="p">,</span> <span class="n">init_phase</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">_set_compile_cache_dep_files</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="c1"># If enable compile cache, get the dependency files list</span>
+        <span class="n">enable_compile_cache</span> <span class="o">=</span> <span class="n">context</span><span class="o">.</span><span class="n">get_context</span><span class="p">(</span><span class="s2">&quot;enable_compile_cache&quot;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">enable_compile_cache</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">enable_compile_cache</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">getenv</span><span class="p">(</span><span class="s1">&#39;MS_COMPILER_CACHE_ENABLE&#39;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">enable_compile_cache</span> <span class="ow">is</span> <span class="kc">True</span> <span class="ow">or</span> <span class="n">enable_compile_cache</span> <span class="o">==</span> <span class="s2">&quot;1&quot;</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_graph_executor</span><span class="o">.</span><span class="n">set_compile_cache_dep_files</span><span class="p">(</span><span class="n">_get_compile_cache_dep_files</span><span class="p">())</span>
+
+    <span class="k">def</span> <span class="nf">_parallel_process_for_ms_function</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">phase</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Set parameter and optimizer states data according to sliced shape for shard&quot;&quot;&quot;</span>
+        <span class="n">obj</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">shard_parent_obj</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">obj</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="bp">self</span><span class="o">.</span><span class="n">obj</span>
+        <span class="n">obj</span><span class="o">.</span><span class="n">parameter_layout_dict</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_graph_executor</span><span class="o">.</span><span class="n">get_parameter_layout</span><span class="p">(</span><span class="n">phase</span><span class="p">)</span>
+        <span class="n">obj</span><span class="o">.</span><span class="n">parallel_parameter_name_list</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_graph_executor</span><span class="o">.</span><span class="n">get_parallel_parameter_name_list</span><span class="p">(</span><span class="n">phase</span><span class="p">)</span>
+        <span class="n">replace</span> <span class="o">=</span> <span class="n">obj</span><span class="o">.</span><span class="n">init_parameters_data</span><span class="p">(</span><span class="n">auto_parallel_mode</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+        <span class="n">new_param</span> <span class="o">=</span> <span class="p">{</span><span class="n">x</span><span class="o">.</span><span class="n">name</span><span class="p">:</span> <span class="n">replace</span><span class="p">[</span><span class="n">x</span><span class="p">]</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">replace</span> <span class="k">if</span> <span class="nb">id</span><span class="p">(</span><span class="n">x</span><span class="p">)</span> <span class="o">!=</span> <span class="nb">id</span><span class="p">(</span><span class="n">replace</span><span class="p">[</span><span class="n">x</span><span class="p">])}</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_graph_executor</span><span class="o">.</span><span class="n">updata_param_node_default_input</span><span class="p">(</span><span class="n">phase</span><span class="p">,</span> <span class="n">new_param</span><span class="p">)</span>
+        <span class="n">obj</span><span class="o">.</span><span class="n">load_parameter_slice</span><span class="p">(</span><span class="kc">None</span><span class="p">)</span>
+
+
+        <span class="k">if</span> <span class="n">_pynative_executor</span><span class="o">.</span><span class="n">get_optimizer</span><span class="p">():</span>
+            <span class="n">params</span> <span class="o">=</span> <span class="n">obj</span><span class="o">.</span><span class="n">trainable_params</span><span class="p">()</span>
+            <span class="n">opt_params</span> <span class="o">=</span> <span class="n">_pynative_executor</span><span class="o">.</span><span class="n">get_optimizer</span><span class="p">()</span><span class="o">.</span><span class="n">trainable_params</span><span class="p">()</span>
+            <span class="n">opt_states</span> <span class="o">=</span> <span class="p">[]</span>
+            <span class="k">for</span> <span class="n">opt_param</span> <span class="ow">in</span> <span class="n">opt_params</span><span class="p">:</span>
+                <span class="k">for</span> <span class="n">param</span> <span class="ow">in</span> <span class="n">params</span><span class="p">:</span>
+                    <span class="k">if</span> <span class="n">opt_param</span><span class="o">.</span><span class="n">name</span><span class="o">.</span><span class="n">find</span><span class="p">(</span><span class="n">param</span><span class="o">.</span><span class="n">name</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
+                        <span class="n">opt_states</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">opt_param</span><span class="p">)</span>
+                        <span class="n">obj</span><span class="o">.</span><span class="n">parameter_layout_dict</span><span class="p">[</span><span class="n">opt_param</span><span class="o">.</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="n">obj</span><span class="o">.</span><span class="n">parameter_layout_dict</span><span class="p">[</span><span class="n">param</span><span class="o">.</span><span class="n">name</span><span class="p">]</span>
+                        <span class="k">continue</span>
+
+            <span class="n">states_tuple</span> <span class="o">=</span> <span class="p">(</span><span class="n">opt_states</span><span class="p">[:</span><span class="nb">len</span><span class="p">(</span><span class="n">params</span><span class="p">)],</span> <span class="n">opt_states</span><span class="p">[</span><span class="nb">len</span><span class="p">(</span><span class="n">params</span><span class="p">):])</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">opt_states</span><span class="p">)</span> <span class="o">!=</span> <span class="nb">len</span><span class="p">(</span><span class="n">params</span><span class="p">)</span> \
+                <span class="k">else</span> <span class="p">(</span><span class="n">opt_states</span><span class="p">[:</span><span class="nb">len</span><span class="p">(</span><span class="n">params</span><span class="p">)],)</span>
+            <span class="k">for</span> <span class="n">states</span> <span class="ow">in</span> <span class="n">states_tuple</span><span class="p">:</span>
+                <span class="k">for</span> <span class="n">param</span><span class="p">,</span> <span class="n">state</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">params</span><span class="p">,</span> <span class="n">states</span><span class="p">):</span>
+                    <span class="k">if</span> <span class="n">param</span><span class="o">.</span><span class="n">shape</span> <span class="o">!=</span> <span class="n">state</span><span class="o">.</span><span class="n">shape</span><span class="p">:</span>
+                        <span class="k">if</span> <span class="n">state</span><span class="o">.</span><span class="n">has_init</span><span class="p">:</span>
+                            <span class="n">state</span><span class="o">.</span><span class="n">set_data</span><span class="p">(</span><span class="n">initializer</span><span class="p">(</span><span class="s2">&quot;zeros&quot;</span><span class="p">,</span> <span class="n">param</span><span class="o">.</span><span class="n">shape</span><span class="p">),</span> <span class="kc">True</span><span class="p">)</span>
+                        <span class="k">else</span><span class="p">:</span>
+                            <span class="n">layout</span> <span class="o">=</span> <span class="n">obj</span><span class="o">.</span><span class="n">parameter_layout_dict</span><span class="p">[</span><span class="n">param</span><span class="o">.</span><span class="n">name</span><span class="p">]</span>
+                            <span class="n">new_tensor</span> <span class="o">=</span> <span class="n">_load_tensor_by_layout</span><span class="p">(</span><span class="n">state</span><span class="o">.</span><span class="n">data</span><span class="p">,</span> <span class="n">layout</span><span class="p">)</span>
+                            <span class="n">state</span><span class="o">.</span><span class="n">set_data</span><span class="p">(</span><span class="n">new_tensor</span><span class="p">,</span> <span class="kc">True</span><span class="p">)</span>
+        <span class="n">_pynative_executor</span><span class="o">.</span><span class="n">get_top_cell</span><span class="p">()</span><span class="o">.</span><span class="n">parameter_layout_dict</span> <span class="o">=</span> <span class="n">obj</span><span class="o">.</span><span class="n">parameter_layout_dict</span>
+
+    <span class="k">def</span> <span class="nf">compile</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">args_list</span><span class="p">,</span> <span class="n">method_name</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Returns pipeline for the given args.&quot;&quot;&quot;</span>
+        <span class="c1"># Check whether hook function registered on Cell object.</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">obj</span> <span class="ow">and</span> <span class="nb">hasattr</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">obj</span><span class="p">,</span> <span class="s2">&quot;_hook_fn_registered&quot;</span><span class="p">):</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">obj</span><span class="o">.</span><span class="n">_hook_fn_registered</span><span class="p">():</span>
+                <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;For &#39;Cell&#39;, it&#39;s not support hook function when using ms_function. If you want to &quot;</span>
+                               <span class="sa">f</span><span class="s2">&quot;use hook function, please use context.set_context to set pynative mode and remove &quot;</span>
+                               <span class="sa">f</span><span class="s2">&quot;`ms_function`.&quot;</span><span class="p">)</span>
+        <span class="c1"># Verify the signature for both function and method</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">input_signature</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">signatures</span> <span class="o">=</span> <span class="p">[]</span>
+            <span class="k">for</span> <span class="n">sig_spec</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">input_signature</span><span class="p">:</span>
+                <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">sig_spec</span><span class="p">,</span> <span class="n">MetaTensor</span><span class="p">):</span>
+                    <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="s2">&quot;Input_signature is not MetaTensor&quot;</span><span class="p">)</span>
+                <span class="n">signatures</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">sig_spec</span><span class="p">)</span>
+            <span class="n">is_valid_input</span> <span class="o">=</span> <span class="n">verify_inputs_signature</span><span class="p">(</span><span class="n">signatures</span><span class="p">,</span> <span class="n">args_list</span><span class="p">)</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">is_valid_input</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;Inputs is incompatible with input signature!&quot;</span><span class="p">)</span>
+
+        <span class="n">generate_name</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">fn</span><span class="o">.</span><span class="vm">__module__</span> <span class="o">+</span> <span class="s2">&quot;.&quot;</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">fn</span><span class="o">.</span><span class="vm">__name__</span> <span class="o">+</span> <span class="s2">&quot;.&quot;</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">fn</span><span class="o">.</span><span class="vm">__code__</span><span class="o">.</span><span class="n">co_filename</span> <span class="o">+</span> <span class="s2">&quot;.&quot;</span> <span class="o">+</span> \
+                        <span class="nb">str</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">fn</span><span class="o">.</span><span class="vm">__code__</span><span class="o">.</span><span class="n">co_firstlineno</span><span class="p">)</span> <span class="o">+</span> <span class="s1">&#39;.&#39;</span> <span class="o">+</span> <span class="nb">str</span><span class="p">(</span><span class="nb">id</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">fn</span><span class="p">))</span>
+        <span class="k">if</span> <span class="n">_pynative_executor</span><span class="o">.</span><span class="n">grad_flag</span><span class="p">():</span>
+            <span class="n">generate_name</span> <span class="o">=</span> <span class="n">generate_name</span> <span class="o">+</span> <span class="s2">&quot;.grad&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">fn</span><span class="o">.</span><span class="n">__parse_method__</span> <span class="o">=</span> <span class="n">method_name</span>
+
+        <span class="c1"># Add key with obj</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">obj</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">obj</span><span class="o">.</span><span class="vm">__module__</span> <span class="o">!=</span> <span class="bp">self</span><span class="o">.</span><span class="n">fn</span><span class="o">.</span><span class="vm">__module__</span><span class="p">:</span>
+                <span class="n">logger</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="sa">f</span><span class="s1">&#39;`obj` module not equal to `fn` module: </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">obj</span><span class="o">.</span><span class="vm">__module__</span><span class="si">}</span><span class="s1">, </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">fn</span><span class="o">.</span><span class="vm">__module__</span><span class="si">}</span><span class="s1">&#39;</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">obj</span><span class="o">.</span><span class="n">__parse_method__</span> <span class="o">=</span> <span class="n">method_name</span>
+            <span class="n">generate_name</span> <span class="o">=</span> <span class="n">generate_name</span> <span class="o">+</span> <span class="s1">&#39;.&#39;</span> <span class="o">+</span> <span class="nb">str</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">obj</span><span class="o">.</span><span class="n">create_time</span><span class="p">)</span> <span class="o">+</span> <span class="s1">&#39;.&#39;</span> <span class="o">+</span> <span class="nb">str</span><span class="p">(</span><span class="nb">id</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">obj</span><span class="p">))</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="c1"># Different instance of same class may use same memory(means same obj_id) at diff times.</span>
+            <span class="c1"># To avoid unexpected phase matched, add create_time to generate_name.</span>
+            <span class="n">generate_name</span> <span class="o">=</span> <span class="n">generate_name</span> <span class="o">+</span> <span class="s1">&#39;.&#39;</span> <span class="o">+</span> <span class="nb">str</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_create_time</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">obj</span><span class="p">,</span> <span class="s2">&quot;enable_tuple_broaden&quot;</span><span class="p">):</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">enable_tuple_broaden</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">obj</span><span class="o">.</span><span class="n">enable_tuple_broaden</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">enable_tuple_broaden</span> <span class="o">=</span> <span class="kc">False</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_graph_executor</span><span class="o">.</span><span class="n">set_enable_tuple_broaden</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">enable_tuple_broaden</span><span class="p">)</span>
+        <span class="n">key</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_graph_executor</span><span class="o">.</span><span class="n">generate_arguments_key</span><span class="p">(</span><span class="n">args_list</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">enable_tuple_broaden</span><span class="p">)</span>
+        <span class="n">phase</span> <span class="o">=</span> <span class="n">generate_name</span> <span class="o">+</span> <span class="s1">&#39;.&#39;</span> <span class="o">+</span> <span class="nb">str</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">phase</span> <span class="ow">in</span> <span class="n">ms_compile_cache</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">phase</span>
+
+        <span class="c1"># If enable compile cache, get the dependency files list and set to graph executor.</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_set_compile_cache_dep_files</span><span class="p">()</span>
+
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">obj</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">is_compile</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_graph_executor</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">fn</span><span class="p">,</span> <span class="n">args_list</span><span class="p">,</span> <span class="n">phase</span><span class="p">,</span> <span class="kc">True</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_graph_executor</span><span class="o">.</span><span class="n">set_weights_values</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">obj</span><span class="o">.</span><span class="n">parameters_dict</span><span class="p">())</span>
+            <span class="n">is_compile</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_graph_executor</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">obj</span><span class="p">,</span> <span class="n">args_list</span><span class="p">,</span> <span class="n">phase</span><span class="p">,</span> <span class="kc">True</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="n">is_pynative_parallel</span><span class="p">():</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_parallel_process_for_ms_function</span><span class="p">(</span><span class="n">phase</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">is_compile</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="s2">&quot;Executor compile failed.&quot;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">context</span><span class="o">.</span><span class="n">get_context</span><span class="p">(</span><span class="s2">&quot;enable_ge&quot;</span><span class="p">):</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">build_data_init_graph</span><span class="p">(</span><span class="n">phase</span><span class="p">)</span>
+        <span class="n">ms_compile_cache</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">phase</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">phase</span>
+
+    <span class="nd">@_wrap_func</span>
+    <span class="k">def</span> <span class="fm">__call__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">):</span>
+        <span class="n">args_list</span> <span class="o">=</span> <span class="n">args</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">obj</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">args_list</span> <span class="o">=</span> <span class="n">args_list</span><span class="p">[</span><span class="mi">1</span><span class="p">:]</span>
+
+        <span class="k">if</span> <span class="n">is_pynative_parallel</span><span class="p">()</span> <span class="ow">and</span> <span class="ow">not</span> <span class="nb">hasattr</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">shard_parent_obj</span><span class="p">,</span> <span class="s2">&quot;keep_input_unchanged&quot;</span><span class="p">):</span>
+            <span class="n">device_num</span> <span class="o">=</span> <span class="n">context</span><span class="o">.</span><span class="n">get_auto_parallel_context</span><span class="p">(</span><span class="s1">&#39;device_num&#39;</span><span class="p">)</span>
+            <span class="n">new_args_list</span> <span class="o">=</span> <span class="p">()</span>
+            <span class="k">for</span> <span class="n">arg</span> <span class="ow">in</span> <span class="n">args_list</span><span class="p">:</span>
+                <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">arg</span><span class="p">,</span> <span class="n">MsTensor</span><span class="p">):</span>
+                    <span class="n">new_shape</span> <span class="o">=</span> <span class="p">(</span><span class="n">arg</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">*</span> <span class="n">device_num</span><span class="p">,)</span> <span class="o">+</span> <span class="n">arg</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">:]</span>
+                    <span class="n">new_args_list</span> <span class="o">+=</span> <span class="p">(</span><span class="n">MsTensor</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="n">shape</span><span class="o">=</span><span class="n">new_shape</span><span class="p">),</span> <span class="n">arg</span><span class="o">.</span><span class="n">dtype</span><span class="p">),)</span>
+                <span class="k">else</span><span class="p">:</span>
+                    <span class="n">new_args_list</span> <span class="o">+=</span> <span class="p">(</span><span class="n">arg</span><span class="p">,)</span>
+            <span class="n">phase</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="n">new_args_list</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">fn</span><span class="o">.</span><span class="vm">__name__</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">phase</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="n">args_list</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">fn</span><span class="o">.</span><span class="vm">__name__</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="n">context</span><span class="o">.</span><span class="n">get_context</span><span class="p">(</span><span class="s2">&quot;precompile_only&quot;</span><span class="p">):</span>
+            <span class="k">return</span> <span class="kc">None</span>
+        <span class="n">new_inputs</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">args_list</span><span class="p">:</span>
+            <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">i</span><span class="p">,</span> <span class="p">(</span><span class="n">Tensor</span><span class="p">,</span> <span class="n">CSRTensor</span><span class="p">,</span> <span class="n">COOTensor</span><span class="p">)):</span>
+                <span class="n">new_inputs</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">i</span><span class="p">)</span>
+            <span class="k">elif</span> <span class="n">context</span><span class="o">.</span><span class="n">get_context</span><span class="p">(</span><span class="s2">&quot;grad_for_scalar&quot;</span><span class="p">)</span> <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">i</span><span class="p">,</span> <span class="p">(</span><span class="nb">int</span><span class="p">,</span> <span class="nb">float</span><span class="p">)):</span>
+                <span class="n">new_inputs</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">i</span><span class="p">)</span>
+            <span class="k">elif</span> <span class="bp">self</span><span class="o">.</span><span class="n">enable_tuple_broaden</span> <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">i</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">)</span> <span class="ow">and</span> <span class="n">_check_all_tensor</span><span class="p">(</span><span class="n">i</span><span class="p">):</span>
+                <span class="n">new_inputs</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">i</span><span class="p">)</span>
+        <span class="n">output</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_graph_executor</span><span class="p">(</span><span class="nb">tuple</span><span class="p">(</span><span class="n">new_inputs</span><span class="p">),</span> <span class="n">phase</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">context</span><span class="o">.</span><span class="n">get_context</span><span class="p">(</span><span class="s2">&quot;mode&quot;</span><span class="p">)</span> <span class="o">==</span> <span class="n">context</span><span class="o">.</span><span class="n">PYNATIVE_MODE</span><span class="p">:</span>
+            <span class="n">_pynative_executor</span><span class="o">.</span><span class="n">set_graph_phase</span><span class="p">(</span><span class="n">phase</span><span class="p">)</span>
+            <span class="n">output</span> <span class="o">=</span> <span class="n">_pynative_executor</span><span class="o">.</span><span class="n">grad_ms_function</span><span class="p">(</span><span class="n">output</span><span class="p">,</span> <span class="o">*</span><span class="n">new_inputs</span><span class="p">)</span>
+
+        <span class="k">return</span> <span class="n">output</span>
+
+
+<div class="viewcode-block" id="ms_function"><a class="viewcode-back" href="../../../api_python/mindspore/mindspore.ms_function.html#mindspore.ms_function">[docs]</a><span class="k">def</span> <span class="nf">ms_function</span><span class="p">(</span><span class="n">fn</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">obj</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">input_signature</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Create a callable MindSpore graph from a Python function.</span>
+
+<span class="sd">    This allows the MindSpore runtime to apply optimizations based on graph.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        fn (Function): The Python function that will be run as a graph. Default: None.</span>
+<span class="sd">        obj (Object): The Python object is used to distinguish the compiled function. Default: None.</span>
+<span class="sd">        input_signature (Tensor): The Tensor which describes the input arguments. The shape and dtype of the Tensor</span>
+<span class="sd">            will be supplied to this function. If input_signature is specified, each input to `fn` must be a `Tensor`.</span>
+<span class="sd">            And the input parameters of `fn` cannot accept `**kwargs`. The shape and dtype of actual inputs should</span>
+<span class="sd">            keep the same as input_signature. Otherwise, TypeError will be raised. Default: None.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        Function, if `fn` is not None, returns a callable function that will execute the compiled function; If `fn` is</span>
+<span class="sd">        None, returns a decorator and when this decorator invokes with a single `fn` argument, the callable function is</span>
+<span class="sd">        equal to the case when `fn` is not None.</span>
+
+<span class="sd">    Supported Platforms:</span>
+<span class="sd">        ``Ascend`` ``GPU`` ``CPU``</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; import numpy as np</span>
+<span class="sd">        &gt;&gt;&gt; from mindspore import Tensor</span>
+<span class="sd">        &gt;&gt;&gt; from mindspore import ms_function</span>
+<span class="sd">        ...</span>
+<span class="sd">        &gt;&gt;&gt; x = Tensor(np.ones([1, 1, 3, 3]).astype(np.float32))</span>
+<span class="sd">        &gt;&gt;&gt; y = Tensor(np.ones([1, 1, 3, 3]).astype(np.float32))</span>
+<span class="sd">        ...</span>
+<span class="sd">        &gt;&gt;&gt; # create a callable MindSpore graph by calling ms_function</span>
+<span class="sd">        &gt;&gt;&gt; def tensor_add(x, y):</span>
+<span class="sd">        ...     z = x + y</span>
+<span class="sd">        ...     return z</span>
+<span class="sd">        ...</span>
+<span class="sd">        &gt;&gt;&gt; tensor_add_graph = ms_function(fn=tensor_add)</span>
+<span class="sd">        &gt;&gt;&gt; out = tensor_add_graph(x, y)</span>
+<span class="sd">        ...</span>
+<span class="sd">        &gt;&gt;&gt; # create a callable MindSpore graph through decorator @ms_function</span>
+<span class="sd">        &gt;&gt;&gt; @ms_function</span>
+<span class="sd">        ... def tensor_add_with_dec(x, y):</span>
+<span class="sd">        ...     z = x + y</span>
+<span class="sd">        ...     return z</span>
+<span class="sd">        ...</span>
+<span class="sd">        &gt;&gt;&gt; out = tensor_add_with_dec(x, y)</span>
+<span class="sd">        ...</span>
+<span class="sd">        &gt;&gt;&gt; # create a callable MindSpore graph through decorator @ms_function with input_signature parameter</span>
+<span class="sd">        &gt;&gt;&gt; @ms_function(input_signature=(Tensor(np.ones([1, 1, 3, 3]).astype(np.float32)),</span>
+<span class="sd">        ...                               Tensor(np.ones([1, 1, 3, 3]).astype(np.float32))))</span>
+<span class="sd">        ... def tensor_add_with_sig(x, y):</span>
+<span class="sd">        ...     z = x + y</span>
+<span class="sd">        ...     return z</span>
+<span class="sd">        ...</span>
+<span class="sd">        &gt;&gt;&gt; out = tensor_add_with_sig(x, y)</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="k">def</span> <span class="nf">wrap_mindspore</span><span class="p">(</span><span class="n">func</span><span class="p">):</span>
+        <span class="n">ms_create_time</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">time</span><span class="o">.</span><span class="n">time</span><span class="p">()</span> <span class="o">*</span> <span class="mf">1e9</span><span class="p">)</span>
+
+        <span class="nd">@wraps</span><span class="p">(</span><span class="n">func</span><span class="p">)</span>
+        <span class="k">def</span> <span class="nf">staging_specialize</span><span class="p">(</span><span class="o">*</span><span class="n">args</span><span class="p">):</span>
+            <span class="k">if</span> <span class="n">obj</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">&quot;Obj is no longer in use, and the function&#39;s own object has been used to </span><span class="se">\</span>
+<span class="s2">                                distinguish whether it has been compiled.&quot;</span><span class="p">)</span>
+            <span class="n">process_obj</span> <span class="o">=</span> <span class="kc">None</span>
+            <span class="k">if</span> <span class="n">args</span> <span class="ow">and</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">args</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">MsTensor</span><span class="p">)</span> <span class="ow">and</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">args</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">func</span><span class="o">.</span><span class="vm">__name__</span><span class="p">):</span>
+                <span class="n">process_obj</span> <span class="o">=</span> <span class="n">args</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+            <span class="k">if</span> <span class="n">process_obj</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">is_pynative_parallel</span><span class="p">():</span>
+                <span class="n">process_obj</span> <span class="o">=</span> <span class="n">obj</span>
+            <span class="n">out</span> <span class="o">=</span> <span class="n">_MindsporeFunctionExecutor</span><span class="p">(</span><span class="n">func</span><span class="p">,</span> <span class="n">ms_create_time</span><span class="p">,</span> <span class="n">input_signature</span><span class="p">,</span> <span class="n">process_obj</span><span class="p">)(</span><span class="o">*</span><span class="n">args</span><span class="p">)</span>
+            <span class="k">return</span> <span class="n">out</span>
+
+        <span class="k">return</span> <span class="n">staging_specialize</span>
+
+    <span class="k">if</span> <span class="n">fn</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">wrap_mindspore</span><span class="p">(</span><span class="n">fn</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">wrap_mindspore</span></div>
+
+
+<span class="k">def</span> <span class="nf">ms_class</span><span class="p">(</span><span class="bp">cls</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Class decorator for user-defined classes.</span>
+
+<span class="sd">    This allows MindSpore to identify user-defined classes and thus obtain their attributes and methods.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        cls (Class): User-defined class.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        Class with __ms_class__ attribute.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        TypeError: If ms_class is used for non-class types or nn.Cell.</span>
+<span class="sd">        AttributeError: If the private attributes or magic methods of the class decorated by ms_class is called.</span>
+
+<span class="sd">    Supported Platforms:</span>
+<span class="sd">        ``Ascend`` ``GPU`` ``CPU``</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; import mindspore.nn as nn</span>
+<span class="sd">        &gt;&gt;&gt; from mindspore import ms_class</span>
+<span class="sd">        ...</span>
+<span class="sd">        &gt;&gt;&gt; @ms_class</span>
+<span class="sd">        ... class UserDefinedNet:</span>
+<span class="sd">        ...     def __init__(self):</span>
+<span class="sd">        ...         self.value = 10</span>
+<span class="sd">        ...</span>
+<span class="sd">        ...     def func(self, x):</span>
+<span class="sd">        ...         return 2 * x</span>
+<span class="sd">        ...</span>
+<span class="sd">        &gt;&gt;&gt; class Net(nn.Cell):</span>
+<span class="sd">        ...     def __init__(self):</span>
+<span class="sd">        ...         super(Net, self).__init__()</span>
+<span class="sd">        ...         self.net = UserDefinedNet()</span>
+<span class="sd">        ...</span>
+<span class="sd">        ...     def construct(self, x):</span>
+<span class="sd">        ...         out = self.net.value + self.net.func(x)</span>
+<span class="sd">        ...         return out</span>
+<span class="sd">        ...</span>
+<span class="sd">        &gt;&gt;&gt; net = Net()</span>
+<span class="sd">        &gt;&gt;&gt; out = net(5)</span>
+<span class="sd">        &gt;&gt;&gt; print(out)</span>
+<span class="sd">        20</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="c1"># Check if cls is of type class.</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">inspect</span><span class="o">.</span><span class="n">isclass</span><span class="p">(</span><span class="bp">cls</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="sa">f</span><span class="s1">&#39;Decorator ms_class can only be used for class type, but got </span><span class="si">{</span><span class="bp">cls</span><span class="si">}</span><span class="s1">.&#39;</span><span class="p">)</span>
+    <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="sa">f</span><span class="s1">&#39;Found ms_class: </span><span class="si">{</span><span class="bp">cls</span><span class="si">}</span><span class="s1">.&#39;</span><span class="p">)</span>
+    <span class="nb">setattr</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="s1">&#39;__ms_class__&#39;</span><span class="p">,</span> <span class="kc">True</span><span class="p">)</span>
+    <span class="k">return</span> <span class="bp">cls</span>
+
+
+<span class="k">def</span> <span class="nf">is_pynative_parallel</span><span class="p">():</span>
+    <span class="n">run_mode</span> <span class="o">=</span> <span class="n">context</span><span class="o">.</span><span class="n">get_context</span><span class="p">(</span><span class="s1">&#39;mode&#39;</span><span class="p">)</span>
+    <span class="n">parallel_mode</span> <span class="o">=</span> <span class="n">context</span><span class="o">.</span><span class="n">get_auto_parallel_context</span><span class="p">(</span><span class="s1">&#39;parallel_mode&#39;</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">run_mode</span> <span class="o">==</span> <span class="n">context</span><span class="o">.</span><span class="n">PYNATIVE_MODE</span> <span class="ow">and</span> <span class="n">parallel_mode</span> <span class="ow">in</span> <span class="p">(</span>
+        <span class="n">context</span><span class="o">.</span><span class="n">ParallelMode</span><span class="o">.</span><span class="n">SEMI_AUTO_PARALLEL</span><span class="p">,</span> <span class="n">context</span><span class="o">.</span><span class="n">ParallelMode</span><span class="o">.</span><span class="n">AUTO_PARALLEL</span><span class="p">)</span>
+
+
+<span class="k">def</span> <span class="nf">_get_auto_split_param_names</span><span class="p">(</span><span class="n">parameter_layout_dict</span><span class="p">):</span>
+    <span class="n">auto_split_param_names</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">parameter_layout_dict</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+        <span class="k">for</span> <span class="n">dim</span> <span class="ow">in</span> <span class="n">value</span><span class="p">[</span><span class="mi">1</span><span class="p">]:</span>
+            <span class="k">if</span> <span class="n">dim</span> <span class="o">!=</span> <span class="o">-</span><span class="mi">1</span><span class="p">:</span>
+                <span class="n">auto_split_param_names</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
+                <span class="k">break</span>
+    <span class="k">return</span> <span class="n">auto_split_param_names</span>
+
+
+<span class="k">def</span> <span class="nf">_build_broadcast_graph</span><span class="p">(</span><span class="n">broadcast_params_dict</span><span class="p">,</span> <span class="n">broadcast_phase</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;Build broadcast graph.&quot;&quot;&quot;</span>
+    <span class="kn">from</span> <span class="nn">mindspore.nn.wrap.cell_wrapper</span> <span class="kn">import</span> <span class="n">_BroadCastCell</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">broadcast_params_dict</span><span class="p">:</span>
+        <span class="n">broadcast_params_dict</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="n">broadcast_params</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">param</span> <span class="ow">in</span> <span class="n">broadcast_params_dict</span><span class="o">.</span><span class="n">values</span><span class="p">():</span>
+        <span class="n">broadcast_params</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">Tensor</span><span class="p">(</span><span class="n">param</span><span class="o">.</span><span class="n">asnumpy</span><span class="p">()))</span>
+    <span class="n">_broadcast_net</span> <span class="o">=</span> <span class="n">_BroadCastCell</span><span class="p">(</span><span class="n">broadcast_params</span><span class="p">)</span>
+    <span class="n">_broadcast_net</span><span class="o">.</span><span class="n">phase</span> <span class="o">=</span> <span class="n">broadcast_phase</span>
+    <span class="n">broadcasted_params</span> <span class="o">=</span> <span class="n">_broadcast_net</span><span class="p">()</span>
+    <span class="k">for</span> <span class="n">param_name</span><span class="p">,</span> <span class="n">param</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">broadcast_params_dict</span><span class="o">.</span><span class="n">keys</span><span class="p">(),</span> <span class="n">broadcasted_params</span><span class="p">):</span>
+        <span class="n">broadcast_params_dict</span><span class="p">[</span><span class="n">param_name</span><span class="p">]</span><span class="o">.</span><span class="n">set_data</span><span class="p">(</span><span class="n">param</span><span class="p">)</span>
+
+
+<span class="k">def</span> <span class="nf">_parameter_broadcast</span><span class="p">(</span><span class="n">obj</span><span class="p">,</span> <span class="n">auto_parallel_mode</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;Parameter broadcast.&quot;&quot;&quot;</span>
+    <span class="n">auto_split_param_names</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">if</span> <span class="n">auto_parallel_mode</span><span class="p">:</span>
+        <span class="n">auto_split_param_names</span> <span class="o">=</span> <span class="n">_get_auto_split_param_names</span><span class="p">(</span><span class="n">obj</span><span class="o">.</span><span class="n">parameter_layout_dict</span><span class="p">)</span>
+
+    <span class="n">broadcast_params_dict</span> <span class="o">=</span> <span class="n">obj</span><span class="o">.</span><span class="n">parameters_broadcast_dict</span><span class="p">()</span>
+    <span class="k">if</span> <span class="n">auto_split_param_names</span> <span class="ow">and</span> <span class="n">broadcast_params_dict</span><span class="p">:</span>
+        <span class="n">broadcast_params_dict</span> <span class="o">=</span> <span class="n">OrderedDict</span><span class="p">()</span>
+        <span class="k">for</span> <span class="n">param_name</span><span class="p">,</span> <span class="n">param</span> <span class="ow">in</span> <span class="n">obj</span><span class="o">.</span><span class="n">parameters_broadcast_dict</span><span class="p">()</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+            <span class="k">if</span> <span class="n">param_name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">auto_split_param_names</span><span class="p">:</span>
+                <span class="n">broadcast_params_dict</span><span class="p">[</span><span class="n">param_name</span><span class="p">]</span> <span class="o">=</span> <span class="n">param</span>
+    <span class="n">broadcast_phase</span> <span class="o">=</span> <span class="s2">&quot;_broadcast_subgraph&quot;</span>
+    <span class="n">_build_broadcast_graph</span><span class="p">(</span><span class="n">broadcast_params_dict</span><span class="p">,</span> <span class="n">broadcast_phase</span><span class="p">)</span>
+
+
+<span class="k">class</span> <span class="nc">_PynativeExecutor</span><span class="p">:</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    A pynative executor used to compile/manage/run single op.</span>
+
+<span class="sd">    The main functions include: construct op graph, compile op graph, auto grad and run op graph.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        obj (Object): The python network that will be run in pynative mode.</span>
+<span class="sd">        args (Tuple(Tensor...)): The inputs of network in tuple form.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        gradients (Tuple(Tensor...)): The gradients of network parameters and inputs.</span>
+
+<span class="sd">    Supported Platforms:</span>
+<span class="sd">        ``Ascend`` ``GPU`` ``CPU``</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_executor</span> <span class="o">=</span> <span class="n">PynativeExecutor_</span><span class="o">.</span><span class="n">get_instance</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_executor</span><span class="o">.</span><span class="n">set_py_exe_path</span><span class="p">(</span><span class="n">sys</span><span class="o">.</span><span class="n">executable</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_executor</span><span class="o">.</span><span class="n">set_kernel_build_server_dir</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="n">kernel_build_server</span><span class="o">.</span><span class="vm">__file__</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span> <span class="o">+</span> <span class="n">os</span><span class="o">.</span><span class="n">sep</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_optimizer</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_top_cell</span> <span class="o">=</span> <span class="kc">None</span>
+
+    <span class="k">def</span> <span class="nf">new_graph</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">obj</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_executor</span><span class="o">.</span><span class="n">new_graph</span><span class="p">(</span><span class="n">obj</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">*</span><span class="p">(</span><span class="n">kwargs</span><span class="o">.</span><span class="n">values</span><span class="p">()))</span>
+
+    <span class="k">def</span> <span class="nf">end_graph</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">obj</span><span class="p">,</span> <span class="n">output</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_executor</span><span class="o">.</span><span class="n">end_graph</span><span class="p">(</span><span class="n">obj</span><span class="p">,</span> <span class="n">output</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">*</span><span class="p">(</span><span class="n">kwargs</span><span class="o">.</span><span class="n">values</span><span class="p">()))</span>
+
+    <span class="k">def</span> <span class="nf">check_graph</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">obj</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_executor</span><span class="o">.</span><span class="n">check_graph</span><span class="p">(</span><span class="n">obj</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">*</span><span class="p">(</span><span class="n">kwargs</span><span class="o">.</span><span class="n">values</span><span class="p">()))</span>
+
+    <span class="k">def</span> <span class="nf">check_run</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">grad</span><span class="p">,</span> <span class="n">obj</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_executor</span><span class="o">.</span><span class="n">check_run</span><span class="p">(</span><span class="n">grad</span><span class="p">,</span> <span class="n">obj</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">*</span><span class="p">(</span><span class="n">kwargs</span><span class="o">.</span><span class="n">values</span><span class="p">()))</span>
+
+    <span class="k">def</span> <span class="nf">set_grad_position</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">grad</span><span class="p">,</span> <span class="n">grad_position</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Set position of grad&quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_executor</span><span class="o">.</span><span class="n">set_grad_position</span><span class="p">(</span><span class="n">grad</span><span class="p">,</span> <span class="n">grad_position</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">grad</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">grad</span><span class="p">,</span> <span class="n">obj</span><span class="p">,</span> <span class="n">weights</span><span class="p">,</span> <span class="n">grad_position</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_executor</span><span class="o">.</span><span class="n">grad_net</span><span class="p">(</span><span class="n">grad</span><span class="p">,</span> <span class="n">obj</span><span class="p">,</span> <span class="n">weights</span><span class="p">,</span> <span class="n">grad_position</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">*</span><span class="p">(</span><span class="n">kwargs</span><span class="o">.</span><span class="n">values</span><span class="p">()))</span>
+
+    <span class="k">def</span> <span class="nf">del_cell</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">cell_id</span><span class="o">=</span><span class="s2">&quot;&quot;</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_executor</span><span class="o">.</span><span class="n">clear_cell</span><span class="p">(</span><span class="n">cell_id</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">clear_res</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_executor</span><span class="o">.</span><span class="n">clear_res</span><span class="p">()</span>
+
+    <span class="k">def</span> <span class="nf">clear_grad</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">obj</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_executor</span><span class="o">.</span><span class="n">clear_grad</span><span class="p">(</span><span class="n">obj</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">*</span><span class="p">(</span><span class="n">kwargs</span><span class="o">.</span><span class="n">values</span><span class="p">()))</span>
+
+    <span class="k">def</span> <span class="nf">sync</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_executor</span><span class="o">.</span><span class="n">sync</span><span class="p">()</span>
+
+    <span class="k">def</span> <span class="nf">set_lazy_build</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">enable</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_executor</span><span class="o">.</span><span class="n">set_lazy_build</span><span class="p">(</span><span class="n">enable</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">execute_lazy_task</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_executor</span><span class="o">.</span><span class="n">execute_lazy_task</span><span class="p">()</span>
+
+    <span class="k">def</span> <span class="nf">grad_ms_function</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">output</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">):</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_executor</span><span class="o">.</span><span class="n">grad_ms_function</span><span class="p">(</span><span class="n">output</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">set_graph_phase</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">phase</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_executor</span><span class="o">.</span><span class="n">set_graph_phase</span><span class="p">(</span><span class="n">phase</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">grad_flag</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_executor</span><span class="o">.</span><span class="n">grad_flag</span><span class="p">()</span>
+
+    <span class="k">def</span> <span class="nf">set_grad_flag</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">flag</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_executor</span><span class="o">.</span><span class="n">set_grad_flag</span><span class="p">(</span><span class="n">flag</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">parameter_broadcast</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">obj</span><span class="p">,</span> <span class="n">phase</span><span class="p">,</span> <span class="n">auto_parallel_mode</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">BROADCAST_PHASE</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">phase</span> <span class="ow">and</span> <span class="n">_get_parameter_broadcast</span><span class="p">():</span>
+            <span class="n">_parameter_broadcast</span><span class="p">(</span><span class="n">obj</span><span class="p">,</span> <span class="n">auto_parallel_mode</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">enter_cell</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_executor</span><span class="o">.</span><span class="n">enter_cell</span><span class="p">()</span>
+
+    <span class="k">def</span> <span class="nf">exit_cell</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_executor</span><span class="o">.</span><span class="n">exit_cell</span><span class="p">()</span>
+
+    <span class="k">def</span> <span class="nf">is_top_cell</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_executor</span><span class="o">.</span><span class="n">is_top_cell</span><span class="p">()</span>
+
+    <span class="k">def</span> <span class="nf">set_hook_changed</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">cell</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_executor</span><span class="o">.</span><span class="n">set_hook_changed</span><span class="p">(</span><span class="n">cell</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">get_optimizer</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_optimizer</span>
+
+    <span class="k">def</span> <span class="nf">get_top_cell</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_top_cell</span>
+
+    <span class="k">def</span> <span class="fm">__call__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">obj</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+        <span class="n">args</span> <span class="o">=</span> <span class="n">args</span> <span class="o">+</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">kwargs</span><span class="o">.</span><span class="n">values</span><span class="p">())</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_executor</span><span class="p">(</span><span class="n">obj</span><span class="p">,</span> <span class="n">args</span><span class="p">)</span>
+
+
+<span class="k">class</span> <span class="nc">_CellGraphExecutor</span><span class="p">:</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    An executor used to compile/manage/run graph for a Cell.</span>
+
+<span class="sd">    Including data_graph, train_graph, eval_graph and predict graph.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        obj (Function/Cell): The function or cell instance need compile.</span>
+<span class="sd">        args (tuple): Function or cell input arguments.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        Graph, return the result of pipeline running.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="n">VALID_JIT_CONFIG_PARAM</span> <span class="o">=</span> <span class="p">[</span><span class="s2">&quot;jit_level&quot;</span><span class="p">]</span>
+    <span class="n">VALID_JIT_CONFIG_PARAM_VALUE</span> <span class="o">=</span> <span class="p">{</span>
+        <span class="s2">&quot;jit_level&quot;</span><span class="p">:</span> <span class="p">[</span><span class="s2">&quot;o0&quot;</span><span class="p">,</span> <span class="s2">&quot;o1&quot;</span><span class="p">]</span>
+    <span class="p">}</span>
+
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="c1"># create needed graph by lazy mode</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">is_init</span> <span class="o">=</span> <span class="kc">False</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_graph_executor</span> <span class="o">=</span> <span class="n">GraphExecutor_</span><span class="o">.</span><span class="n">get_instance</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_graph_executor</span><span class="o">.</span><span class="n">set_py_exe_path</span><span class="p">(</span><span class="n">sys</span><span class="o">.</span><span class="n">executable</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_graph_executor</span><span class="o">.</span><span class="n">set_kernel_build_server_dir</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="n">kernel_build_server</span><span class="o">.</span><span class="vm">__file__</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span> <span class="o">+</span> <span class="n">os</span><span class="o">.</span><span class="n">sep</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">init_dataset</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">queue_name</span><span class="p">,</span> <span class="n">dataset_size</span><span class="p">,</span> <span class="n">batch_size</span><span class="p">,</span> <span class="n">dataset_types</span><span class="p">,</span> <span class="n">dataset_shapes</span><span class="p">,</span>
+                     <span class="n">input_indexs</span><span class="p">,</span> <span class="n">phase</span><span class="o">=</span><span class="s1">&#39;dataset&#39;</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Initialization interface for calling data subgraph.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            queue_name (str): The name of tdt queue on the device.</span>
+<span class="sd">            dataset_size (int): The size of dataset.</span>
+<span class="sd">            batch_size (int): The size of batch.</span>
+<span class="sd">            dataset_types (list): The output types of element in dataset.</span>
+<span class="sd">            dataset_shapes (list): The output shapes of element in dataset.</span>
+<span class="sd">            input_indexs (list): The index of data with net.</span>
+<span class="sd">            phase (str): The name of phase, e.g., train_dataset/eval_dataset. Default: &#39;dataset&#39;.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            bool, specifies whether the data subgraph was initialized successfully.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">init_exec_dataset</span><span class="p">(</span><span class="n">queue_name</span><span class="o">=</span><span class="n">queue_name</span><span class="p">,</span>
+                                 <span class="n">size</span><span class="o">=</span><span class="n">dataset_size</span><span class="p">,</span>
+                                 <span class="n">batch_size</span><span class="o">=</span><span class="n">batch_size</span><span class="p">,</span>
+                                 <span class="n">types</span><span class="o">=</span><span class="n">dataset_types</span><span class="p">,</span>
+                                 <span class="n">shapes</span><span class="o">=</span><span class="n">dataset_shapes</span><span class="p">,</span>
+                                 <span class="n">input_indexs</span><span class="o">=</span><span class="n">input_indexs</span><span class="p">,</span>
+                                 <span class="n">phase</span><span class="o">=</span><span class="n">phase</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="s2">&quot;Failure to init and dataset subgraph!&quot;</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_graph_executor</span><span class="o">.</span><span class="n">set_queue_name</span><span class="p">(</span><span class="n">queue_name</span><span class="p">)</span>
+        <span class="k">return</span> <span class="kc">True</span>
+
+    <span class="k">def</span> <span class="nf">_build_data_graph</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">obj</span><span class="p">,</span> <span class="n">phase</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_graph_executor</span><span class="o">.</span><span class="n">build_data_graph</span><span class="p">(</span><span class="n">obj</span><span class="o">.</span><span class="n">parameters_dict</span><span class="p">(),</span> <span class="n">phase</span><span class="p">,</span> <span class="n">obj</span><span class="o">.</span><span class="n">parameters_broadcast_dict</span><span class="p">())</span>
+
+    <span class="k">def</span> <span class="nf">set_queue_name</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">queue_name</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        while a mode use shared dataset with others, need set queue_name which saved in data_set</span>
+<span class="sd">        :param queue_name:</span>
+<span class="sd">        :return:</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_graph_executor</span><span class="o">.</span><span class="n">set_queue_name</span><span class="p">(</span><span class="n">queue_name</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">_set_dataset_mode</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">args_list</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;set dataset mode.&quot;&quot;&quot;</span>
+        <span class="c1"># decide whether to sink based on whether the inputs is virtual or args_list is ()</span>
+        <span class="k">if</span> <span class="p">(</span><span class="n">args_list</span> <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">args_list</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">Tensor</span><span class="p">)</span> <span class="ow">and</span> <span class="n">args_list</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">virtual_flag</span><span class="p">)</span> <span class="ow">or</span> \
+                <span class="p">(</span><span class="n">args_list</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">args_list</span> <span class="o">==</span> <span class="p">()):</span>
+            <span class="n">_set_dataset_mode_config</span><span class="p">(</span><span class="s1">&#39;sink&#39;</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">_set_dataset_mode_config</span><span class="p">(</span><span class="s1">&#39;normal&#39;</span><span class="p">)</span>
+
+    <span class="nd">@staticmethod</span>
+    <span class="k">def</span> <span class="nf">_use_vm_mode</span><span class="p">():</span>
+        <span class="n">enable_ge</span> <span class="o">=</span> <span class="n">context</span><span class="o">.</span><span class="n">get_context</span><span class="p">(</span><span class="s2">&quot;enable_ge&quot;</span><span class="p">)</span>
+        <span class="n">enable_debug_runtime</span> <span class="o">=</span> <span class="n">context</span><span class="o">.</span><span class="n">get_context</span><span class="p">(</span><span class="s2">&quot;enable_debug_runtime&quot;</span><span class="p">)</span>
+        <span class="n">exe_mode</span> <span class="o">=</span> <span class="n">context</span><span class="o">.</span><span class="n">get_context</span><span class="p">(</span><span class="s2">&quot;mode&quot;</span><span class="p">)</span> <span class="o">==</span> <span class="n">context</span><span class="o">.</span><span class="n">PYNATIVE_MODE</span>
+        <span class="k">return</span> <span class="ow">not</span> <span class="n">enable_ge</span> <span class="ow">or</span> <span class="p">(</span><span class="n">enable_debug_runtime</span> <span class="ow">and</span> <span class="n">exe_mode</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">_set_compile_cache_dep_files</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">phase</span><span class="p">):</span>
+        <span class="c1"># If enable compile cache, get the dependency files list</span>
+        <span class="n">enable_compile_cache</span> <span class="o">=</span> <span class="n">context</span><span class="o">.</span><span class="n">get_context</span><span class="p">(</span><span class="s2">&quot;enable_compile_cache&quot;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">enable_compile_cache</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">enable_compile_cache</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">getenv</span><span class="p">(</span><span class="s1">&#39;MS_COMPILER_CACHE_ENABLE&#39;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="s2">&quot;train&quot;</span> <span class="ow">in</span> <span class="n">phase</span> <span class="ow">and</span> <span class="p">(</span><span class="n">enable_compile_cache</span> <span class="ow">is</span> <span class="kc">True</span> <span class="ow">or</span> <span class="n">enable_compile_cache</span> <span class="o">==</span> <span class="s2">&quot;1&quot;</span><span class="p">):</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_graph_executor</span><span class="o">.</span><span class="n">set_compile_cache_dep_files</span><span class="p">(</span><span class="n">_get_compile_cache_dep_files</span><span class="p">())</span>
+
+    <span class="k">def</span> <span class="nf">compile</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">obj</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="n">phase</span><span class="o">=</span><span class="s1">&#39;predict&#39;</span><span class="p">,</span> <span class="n">do_convert</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">auto_parallel_mode</span><span class="o">=</span><span class="kc">False</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Compiles graph.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            obj (Function/Cell): The function or cell instance need compile.</span>
+<span class="sd">            args (tuple): Function or cell input arguments.</span>
+<span class="sd">            phase (str): The name of compile phase. Default: &#39;predict&#39;.</span>
+<span class="sd">            do_convert (bool): When set to True, convert ME graph to GE graph after compiling graph.</span>
+<span class="sd">            auto_parallel_mode: When set to True, use auto parallel mode to compile graph.</span>
+
+<span class="sd">        Return:</span>
+<span class="sd">            Str, the full phase of the cell.</span>
+<span class="sd">            Bool, if the graph has been compiled before, return False, else return True.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">obj</span><span class="o">.</span><span class="n">__parse_method__</span> <span class="o">=</span> <span class="s1">&#39;construct&#39;</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">obj</span><span class="p">,</span> <span class="n">obj</span><span class="o">.</span><span class="n">__parse_method__</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">AttributeError</span><span class="p">(</span>
+                <span class="s1">&#39;The class </span><span class="si">{}</span><span class="s1"> dose not have method </span><span class="si">{}</span><span class="s1">&#39;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">obj</span><span class="o">.</span><span class="vm">__class__</span><span class="o">.</span><span class="vm">__name__</span><span class="p">,</span> <span class="n">obj</span><span class="o">.</span><span class="n">__parse_method__</span><span class="p">))</span>
+        <span class="n">args_list</span> <span class="o">=</span> <span class="n">args</span>
+        <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">obj</span><span class="p">,</span> <span class="s2">&quot;enable_tuple_broaden&quot;</span><span class="p">):</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">enable_tuple_broaden</span> <span class="o">=</span> <span class="n">obj</span><span class="o">.</span><span class="n">enable_tuple_broaden</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">enable_tuple_broaden</span> <span class="o">=</span> <span class="kc">False</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_graph_executor</span><span class="o">.</span><span class="n">set_enable_tuple_broaden</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">enable_tuple_broaden</span><span class="p">)</span>
+        <span class="n">key</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_graph_executor</span><span class="o">.</span><span class="n">generate_arguments_key</span><span class="p">(</span><span class="n">args_list</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">enable_tuple_broaden</span><span class="p">)</span>
+        <span class="n">obj</span><span class="o">.</span><span class="n">arguments_key</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
+        <span class="n">phase</span> <span class="o">=</span> <span class="n">phase</span> <span class="o">+</span> <span class="s1">&#39;.&#39;</span> <span class="o">+</span> <span class="nb">str</span><span class="p">(</span><span class="n">obj</span><span class="o">.</span><span class="n">create_time</span><span class="p">)</span> <span class="o">+</span> <span class="s1">&#39;.&#39;</span> <span class="o">+</span> <span class="nb">str</span><span class="p">(</span><span class="nb">id</span><span class="p">(</span><span class="n">obj</span><span class="p">))</span> <span class="o">+</span> <span class="s1">&#39;.&#39;</span> <span class="o">+</span> <span class="n">obj</span><span class="o">.</span><span class="n">arguments_key</span>
+
+        <span class="k">if</span> <span class="n">phase</span> <span class="ow">in</span> <span class="n">obj</span><span class="o">.</span><span class="n">compile_cache</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">has_compiled</span><span class="p">(</span><span class="n">phase</span><span class="p">):</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="s2">&quot;</span><span class="si">%r</span><span class="s2"> graph has existed.&quot;</span><span class="p">,</span> <span class="n">phase</span><span class="p">)</span>
+            <span class="k">return</span> <span class="n">phase</span><span class="p">,</span> <span class="kc">False</span>
+
+        <span class="n">obj</span><span class="o">.</span><span class="n">check_names</span><span class="p">()</span>
+        <span class="n">_check_full_batch</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_set_dataset_mode</span><span class="p">(</span><span class="n">args_list</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_set_compile_cache_dep_files</span><span class="p">(</span><span class="n">phase</span><span class="p">)</span>
+
+        <span class="n">is_sink_mode</span> <span class="o">=</span> <span class="n">args</span> <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">args</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">Tensor</span><span class="p">)</span> <span class="ow">and</span> <span class="n">args</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">virtual_flag</span>
+        <span class="k">if</span> <span class="n">auto_parallel_mode</span> <span class="ow">and</span> <span class="n">_need_to_full</span><span class="p">()</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">is_sink_mode</span> <span class="ow">and</span> <span class="n">obj</span><span class="o">.</span><span class="n">auto_parallel_compile_and_run</span><span class="p">():</span>
+            <span class="n">args_list</span> <span class="o">=</span> <span class="n">_to_full_tensor</span><span class="p">(</span><span class="n">args</span><span class="p">,</span> <span class="n">_get_device_num</span><span class="p">(),</span> <span class="n">_get_global_rank</span><span class="p">())</span>
+
+        <span class="n">enable_ge</span> <span class="o">=</span> <span class="n">context</span><span class="o">.</span><span class="n">get_context</span><span class="p">(</span><span class="s2">&quot;enable_ge&quot;</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_graph_executor</span><span class="o">.</span><span class="n">set_weights_values</span><span class="p">(</span><span class="n">obj</span><span class="o">.</span><span class="n">parameters_dict</span><span class="p">())</span>
+        <span class="n">result</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_graph_executor</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="n">obj</span><span class="p">,</span> <span class="n">args_list</span><span class="p">,</span> <span class="n">phase</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_use_vm_mode</span><span class="p">())</span>
+        <span class="n">obj</span><span class="o">.</span><span class="n">compile_cache</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">phase</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">result</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="s2">&quot;Executor compile failed.&quot;</span><span class="p">)</span>
+        <span class="n">graph</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_graph_executor</span><span class="o">.</span><span class="n">get_func_graph</span><span class="p">(</span><span class="n">phase</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="n">graph</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="s2">&quot;Compile graph failed for phase </span><span class="si">{}</span><span class="s2">.&quot;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">phase</span><span class="p">))</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">_auto_parallel_process</span><span class="p">(</span><span class="n">obj</span><span class="p">,</span> <span class="n">phase</span><span class="p">,</span> <span class="n">is_sink_mode</span><span class="p">,</span> <span class="n">auto_parallel_mode</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">do_convert</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">phase</span><span class="p">,</span> <span class="kc">True</span>
+
+        <span class="c1"># the following GE init process is not needed when use vm or ms backend</span>
+        <span class="k">if</span> <span class="n">enable_ge</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_build_data_graph</span><span class="p">(</span><span class="n">obj</span><span class="p">,</span> <span class="n">phase</span><span class="p">)</span>
+            <span class="k">if</span> <span class="s2">&quot;export&quot;</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">phase</span><span class="p">:</span>
+                <span class="n">init_phase</span> <span class="o">=</span> <span class="s2">&quot;init_subgraph.&quot;</span> <span class="o">+</span> <span class="nb">str</span><span class="p">(</span><span class="n">obj</span><span class="o">.</span><span class="n">create_time</span><span class="p">)</span> <span class="o">+</span> <span class="s2">&quot;.&quot;</span> <span class="o">+</span> <span class="nb">str</span><span class="p">(</span><span class="nb">id</span><span class="p">(</span><span class="n">obj</span><span class="p">))</span> <span class="o">+</span> <span class="s1">&#39;.&#39;</span> <span class="o">+</span> <span class="n">obj</span><span class="o">.</span><span class="n">arguments_key</span>
+                <span class="n">_exec_init_graph</span><span class="p">(</span><span class="n">obj</span><span class="p">,</span> <span class="n">init_phase</span><span class="p">)</span>
+        <span class="k">elif</span> <span class="s2">&quot;export&quot;</span> <span class="ow">in</span> <span class="n">phase</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_build_data_graph</span><span class="p">(</span><span class="n">obj</span><span class="p">,</span> <span class="n">phase</span><span class="p">)</span>
+        <span class="k">elif</span> <span class="n">BROADCAST_PHASE</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">phase</span> <span class="ow">and</span> <span class="n">_get_parameter_broadcast</span><span class="p">():</span>
+            <span class="n">_parameter_broadcast</span><span class="p">(</span><span class="n">obj</span><span class="p">,</span> <span class="n">auto_parallel_mode</span><span class="p">)</span>
+
+        <span class="k">return</span> <span class="n">phase</span><span class="p">,</span> <span class="kc">True</span>
+
+    <span class="k">def</span> <span class="nf">_auto_parallel_process</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">obj</span><span class="p">,</span> <span class="n">phase</span><span class="p">,</span> <span class="n">is_sink_mode</span><span class="p">,</span> <span class="n">auto_parallel_mode</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;compile graph in auto parallel mode.&quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">auto_parallel_mode</span><span class="p">:</span>
+            <span class="n">replace</span> <span class="o">=</span> <span class="n">obj</span><span class="o">.</span><span class="n">init_parameters_data</span><span class="p">(</span><span class="n">auto_parallel_mode</span><span class="o">=</span><span class="n">auto_parallel_mode</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_update_param_node_default_input</span><span class="p">(</span><span class="n">phase</span><span class="p">,</span> <span class="n">replace</span><span class="p">)</span>
+            <span class="k">return</span>
+
+        <span class="n">obj</span><span class="o">.</span><span class="n">parameter_layout_dict</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_graph_executor</span><span class="o">.</span><span class="n">get_parameter_layout</span><span class="p">(</span><span class="n">phase</span><span class="p">)</span>
+        <span class="n">obj</span><span class="o">.</span><span class="n">parallel_parameter_name_list</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_graph_executor</span><span class="o">.</span><span class="n">get_parallel_parameter_name_list</span><span class="p">(</span><span class="n">phase</span><span class="p">)</span>
+        <span class="n">replace</span> <span class="o">=</span> <span class="n">obj</span><span class="o">.</span><span class="n">init_parameters_data</span><span class="p">(</span><span class="n">auto_parallel_mode</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">_get_pipeline_stages</span><span class="p">()</span> <span class="o">&gt;</span> <span class="mi">1</span> <span class="ow">and</span> <span class="p">(</span><span class="ow">not</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">obj</span><span class="p">,</span> <span class="s2">&quot;is_first_iteration&quot;</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">obj</span><span class="o">.</span><span class="n">is_first_iteration</span><span class="p">):</span>
+            <span class="n">obj</span><span class="o">.</span><span class="n">remove_redundant_parameters</span><span class="p">()</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">context</span><span class="o">.</span><span class="n">get_context</span><span class="p">(</span><span class="s2">&quot;enable_debug_runtime&quot;</span><span class="p">)</span> <span class="ow">or</span> <span class="n">context</span><span class="o">.</span><span class="n">get_context</span><span class="p">(</span><span class="s2">&quot;enable_ge&quot;</span><span class="p">):</span>
+            <span class="n">obj</span><span class="o">.</span><span class="n">load_parameter_slice</span><span class="p">(</span><span class="kc">None</span><span class="p">)</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">_update_param_node_default_input</span><span class="p">(</span><span class="n">phase</span><span class="p">,</span> <span class="n">replace</span><span class="p">)</span>
+
+        <span class="c1"># set parallel inputs in sink mode</span>
+        <span class="k">if</span> <span class="n">is_sink_mode</span><span class="p">:</span>
+            <span class="n">obj</span><span class="o">.</span><span class="n">set_parallel_input_with_inputs</span><span class="p">(</span><span class="o">*</span><span class="n">args</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">_update_param_node_default_input</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">phase</span><span class="p">,</span> <span class="n">replace</span><span class="p">):</span>
+        <span class="n">new_param</span> <span class="o">=</span> <span class="p">{</span><span class="n">x</span><span class="o">.</span><span class="n">name</span><span class="p">:</span> <span class="n">replace</span><span class="p">[</span><span class="n">x</span><span class="p">]</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">replace</span> <span class="k">if</span> <span class="nb">id</span><span class="p">(</span><span class="n">x</span><span class="p">)</span> <span class="o">!=</span> <span class="nb">id</span><span class="p">(</span><span class="n">replace</span><span class="p">[</span><span class="n">x</span><span class="p">])}</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_graph_executor</span><span class="o">.</span><span class="n">updata_param_node_default_input</span><span class="p">(</span><span class="n">phase</span><span class="p">,</span> <span class="n">new_param</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">_get_shard_strategy</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">obj</span><span class="p">):</span>
+        <span class="n">real_phase</span> <span class="o">=</span> <span class="n">obj</span><span class="o">.</span><span class="n">phase</span> <span class="o">+</span> <span class="s1">&#39;.&#39;</span> <span class="o">+</span> <span class="nb">str</span><span class="p">(</span><span class="n">obj</span><span class="o">.</span><span class="n">create_time</span><span class="p">)</span> <span class="o">+</span> <span class="s1">&#39;.&#39;</span> <span class="o">+</span> <span class="nb">str</span><span class="p">(</span><span class="nb">id</span><span class="p">(</span><span class="n">obj</span><span class="p">))</span> <span class="o">+</span> <span class="s1">&#39;.&#39;</span> <span class="o">+</span> <span class="n">obj</span><span class="o">.</span><span class="n">arguments_key</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_graph_executor</span><span class="o">.</span><span class="n">get_strategy</span><span class="p">(</span><span class="n">real_phase</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">_get_num_parallel_ops</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">obj</span><span class="p">):</span>
+        <span class="n">real_phase</span> <span class="o">=</span> <span class="n">obj</span><span class="o">.</span><span class="n">phase</span> <span class="o">+</span> <span class="s1">&#39;.&#39;</span> <span class="o">+</span> <span class="nb">str</span><span class="p">(</span><span class="n">obj</span><span class="o">.</span><span class="n">create_time</span><span class="p">)</span> <span class="o">+</span> <span class="s1">&#39;.&#39;</span> <span class="o">+</span> <span class="nb">str</span><span class="p">(</span><span class="nb">id</span><span class="p">(</span><span class="n">obj</span><span class="p">))</span> <span class="o">+</span> <span class="s1">&#39;.&#39;</span> <span class="o">+</span> <span class="n">obj</span><span class="o">.</span><span class="n">arguments_key</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_graph_executor</span><span class="o">.</span><span class="n">get_num_parallel_ops</span><span class="p">(</span><span class="n">real_phase</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">_get_allreduce_fusion</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">obj</span><span class="p">):</span>
+        <span class="n">real_phase</span> <span class="o">=</span> <span class="n">obj</span><span class="o">.</span><span class="n">phase</span> <span class="o">+</span> <span class="s1">&#39;.&#39;</span> <span class="o">+</span> <span class="nb">str</span><span class="p">(</span><span class="n">obj</span><span class="o">.</span><span class="n">create_time</span><span class="p">)</span> <span class="o">+</span> <span class="s1">&#39;.&#39;</span> <span class="o">+</span> <span class="nb">str</span><span class="p">(</span><span class="nb">id</span><span class="p">(</span><span class="n">obj</span><span class="p">))</span> <span class="o">+</span> <span class="s1">&#39;.&#39;</span> <span class="o">+</span> <span class="n">obj</span><span class="o">.</span><span class="n">arguments_key</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_graph_executor</span><span class="o">.</span><span class="n">get_allreduce_fusion</span><span class="p">(</span><span class="n">real_phase</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">has_compiled</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">phase</span><span class="o">=</span><span class="s1">&#39;predict&#39;</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Specify whether have been compiled.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            phase (str): The phase name. Default: &#39;predict&#39;.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            bool, specifies whether the specific graph has been compiled.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_graph_executor</span><span class="o">.</span><span class="n">has_compiled</span><span class="p">(</span><span class="n">phase</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="fm">__call__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">obj</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="n">phase</span><span class="o">=</span><span class="s1">&#39;predict&#39;</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">context</span><span class="o">.</span><span class="n">get_context</span><span class="p">(</span><span class="s2">&quot;precompile_only&quot;</span><span class="p">)</span> <span class="ow">or</span> <span class="n">_is_role_pserver</span><span class="p">()</span> <span class="ow">or</span> <span class="n">_is_role_sched</span><span class="p">():</span>
+            <span class="k">return</span> <span class="kc">None</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="n">obj</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="n">phase</span><span class="o">=</span><span class="n">phase</span><span class="p">)</span>
+
+    <span class="nd">@_wrap_func</span>
+    <span class="k">def</span> <span class="nf">_exec_pip</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">obj</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="n">phase</span><span class="o">=</span><span class="s1">&#39;&#39;</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Execute the generated pipeline.&quot;&quot;&quot;</span>
+        <span class="n">fn</span> <span class="o">=</span> <span class="n">obj</span><span class="o">.</span><span class="n">construct</span>
+        <span class="n">obj</span><span class="o">.</span><span class="n">__parse_method__</span> <span class="o">=</span> <span class="n">fn</span><span class="o">.</span><span class="vm">__name__</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_graph_executor</span><span class="p">(</span><span class="n">args</span><span class="p">,</span> <span class="n">phase</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">run</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">obj</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="n">phase</span><span class="o">=</span><span class="s1">&#39;predict&#39;</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Run the specific graph.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            phase (str): The phase name. Default: &#39;predict&#39;.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            Tensor/Tuple, return execute result.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="n">phase</span> <span class="o">==</span> <span class="s1">&#39;save&#39;</span><span class="p">:</span>
+            <span class="n">exe_phase</span> <span class="o">=</span> <span class="n">phase</span> <span class="o">+</span> <span class="s1">&#39;.&#39;</span> <span class="o">+</span> <span class="nb">str</span><span class="p">(</span><span class="n">obj</span><span class="o">.</span><span class="n">create_time</span><span class="p">)</span> <span class="o">+</span> <span class="s1">&#39;.&#39;</span> <span class="o">+</span> <span class="nb">str</span><span class="p">(</span><span class="nb">id</span><span class="p">(</span><span class="n">obj</span><span class="p">))</span> <span class="o">+</span> <span class="s1">&#39;.&#39;</span> <span class="o">+</span> <span class="n">obj</span><span class="o">.</span><span class="n">arguments_key</span>
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_graph_executor</span><span class="p">((),</span> <span class="n">exe_phase</span><span class="p">)</span>
+
+        <span class="n">phase_real</span> <span class="o">=</span> <span class="n">phase</span> <span class="o">+</span> <span class="s1">&#39;.&#39;</span> <span class="o">+</span> <span class="nb">str</span><span class="p">(</span><span class="n">obj</span><span class="o">.</span><span class="n">create_time</span><span class="p">)</span> <span class="o">+</span> <span class="s1">&#39;.&#39;</span> <span class="o">+</span> <span class="nb">str</span><span class="p">(</span><span class="nb">id</span><span class="p">(</span><span class="n">obj</span><span class="p">))</span> <span class="o">+</span> <span class="s1">&#39;.&#39;</span> <span class="o">+</span> <span class="n">obj</span><span class="o">.</span><span class="n">arguments_key</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">has_compiled</span><span class="p">(</span><span class="n">phase_real</span><span class="p">):</span>
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_exec_pip</span><span class="p">(</span><span class="n">obj</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="n">phase</span><span class="o">=</span><span class="n">phase_real</span><span class="p">)</span>
+        <span class="k">raise</span> <span class="ne">KeyError</span><span class="p">(</span><span class="s1">&#39;</span><span class="si">{}</span><span class="s1"> graph is not exist.&#39;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">phase_real</span><span class="p">))</span>
+
+    <span class="k">def</span> <span class="nf">del_net_res</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">net_id</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_graph_executor</span><span class="o">.</span><span class="n">del_net_res</span><span class="p">(</span><span class="n">net_id</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">_get_func_graph_proto</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">obj</span><span class="p">,</span> <span class="n">exec_id</span><span class="p">,</span> <span class="n">ir_type</span><span class="o">=</span><span class="s2">&quot;onnx_ir&quot;</span><span class="p">,</span> <span class="n">use_prefix</span><span class="o">=</span><span class="kc">False</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Get graph proto from pipeline.&quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="n">use_prefix</span><span class="p">:</span>
+            <span class="n">exec_id</span> <span class="o">=</span> <span class="n">exec_id</span> <span class="o">+</span> <span class="s1">&#39;.&#39;</span> <span class="o">+</span> <span class="n">obj</span><span class="o">.</span><span class="n">arguments_key</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_graph_executor</span><span class="o">.</span><span class="n">has_compiled</span><span class="p">(</span><span class="n">exec_id</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">False</span><span class="p">:</span>
+            <span class="k">return</span> <span class="kc">None</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_graph_executor</span><span class="o">.</span><span class="n">get_func_graph_proto</span><span class="p">(</span><span class="n">exec_id</span><span class="p">,</span> <span class="n">ir_type</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">get_optimize_graph_proto</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">obj</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Return optimize graph binary proto.&quot;&quot;&quot;</span>
+        <span class="n">exec_id</span> <span class="o">=</span> <span class="n">obj</span><span class="o">.</span><span class="n">phase</span> <span class="o">+</span> <span class="s2">&quot;.&quot;</span> <span class="o">+</span> <span class="nb">str</span><span class="p">(</span><span class="n">obj</span><span class="o">.</span><span class="n">create_time</span><span class="p">)</span> <span class="o">+</span> <span class="s1">&#39;.&#39;</span> <span class="o">+</span> <span class="nb">str</span><span class="p">(</span><span class="nb">id</span><span class="p">(</span><span class="n">obj</span><span class="p">))</span> <span class="o">+</span> <span class="s1">&#39;.&#39;</span> <span class="o">+</span> <span class="n">obj</span><span class="o">.</span><span class="n">arguments_key</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_graph_executor</span><span class="o">.</span><span class="n">has_compiled</span><span class="p">(</span><span class="n">exec_id</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">False</span><span class="p">:</span>
+            <span class="k">return</span> <span class="kc">None</span>
+        <span class="n">graph_proto</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_graph_executor</span><span class="o">.</span><span class="n">get_optimize_graph_proto</span><span class="p">(</span><span class="n">exec_id</span><span class="p">)</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">graph_proto</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">and</span> <span class="n">graph_proto</span> <span class="o">==</span> <span class="s2">&quot;&quot;</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">&quot;Can not get optimize graph proto. Instead, try to find function graph.&quot;</span><span class="p">)</span>
+            <span class="n">graph_proto</span> <span class="o">=</span> <span class="n">obj</span><span class="o">.</span><span class="n">get_func_graph_proto</span><span class="p">()</span>
+        <span class="k">return</span> <span class="n">graph_proto</span>
+
+    <span class="k">def</span> <span class="nf">export</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">file_name</span><span class="p">,</span> <span class="n">graph_id</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Export graph.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            file_name (str): File name of model to export</span>
+<span class="sd">            graph_id (str): id of graph to be exported</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="kn">from</span> <span class="nn">.._c_expression</span> <span class="kn">import</span> <span class="n">export_graph</span>
+        <span class="n">export_graph</span><span class="p">(</span><span class="n">file_name</span><span class="p">,</span> <span class="s1">&#39;AIR&#39;</span><span class="p">,</span> <span class="n">graph_id</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">fetch_info_for_quant_export</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">exec_id</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Get graph proto from pipeline.&quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_graph_executor</span><span class="o">.</span><span class="n">has_compiled</span><span class="p">(</span><span class="n">exec_id</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">False</span><span class="p">:</span>
+            <span class="k">return</span> <span class="kc">None</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_graph_executor</span><span class="o">.</span><span class="n">fetch_info_for_quant_export</span><span class="p">(</span><span class="n">exec_id</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">set_jit_config</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">jit_config</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Set jit config.&quot;&quot;&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_check_jit_config</span><span class="p">(</span><span class="n">jit_config</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_graph_executor</span><span class="o">.</span><span class="n">set_jit_config</span><span class="p">(</span><span class="n">jit_config</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">_check_jit_config</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">jit_config</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Check the value of jit config.&quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">jit_config</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;The jit_config should be a string.&quot;</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">param_name</span><span class="p">,</span> <span class="n">param_value</span> <span class="ow">in</span> <span class="n">jit_config</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+            <span class="n">Validator</span><span class="o">.</span><span class="n">check_string</span><span class="p">(</span><span class="n">param_name</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">VALID_JIT_CONFIG_PARAM</span><span class="p">,</span> <span class="s2">&quot;jit_config&quot;</span><span class="p">)</span>
+            <span class="n">Validator</span><span class="o">.</span><span class="n">check_string</span><span class="p">(</span><span class="n">param_value</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">VALID_JIT_CONFIG_PARAM_VALUE</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">param_name</span><span class="p">),</span> <span class="n">param_name</span><span class="p">,</span>
+                                   <span class="s2">&quot;jit_config&quot;</span><span class="p">)</span>
+
+
+<div class="viewcode-block" id="ms_memory_recycle"><a class="viewcode-back" href="../../../api_python/mindspore/mindspore.ms_memory_recycle.html#mindspore.ms_memory_recycle">[docs]</a><span class="k">def</span> <span class="nf">ms_memory_recycle</span><span class="p">():</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Recycle memory used by MindSpore.</span>
+<span class="sd">    When train multi Neural network models in one process, memory used by MindSpore is very large,</span>
+<span class="sd">    this is because MindSpore cached runtime memory for every model.</span>
+<span class="sd">    To recycle these cached memory, users can call this function after training of one model.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="k">if</span> <span class="n">ms_compile_cache</span><span class="p">:</span>
+        <span class="n">_cell_graph_executor</span><span class="o">.</span><span class="n">del_net_res</span><span class="p">(</span><span class="n">ms_compile_cache</span><span class="p">)</span>
+        <span class="n">ms_compile_cache</span><span class="o">.</span><span class="n">clear</span><span class="p">()</span>
+    <span class="k">for</span> <span class="n">cell_cache</span> <span class="ow">in</span> <span class="n">cells_compile_cache</span><span class="o">.</span><span class="n">values</span><span class="p">():</span>
+        <span class="k">if</span> <span class="n">cell_cache</span><span class="p">:</span>
+            <span class="n">_cell_graph_executor</span><span class="o">.</span><span class="n">del_net_res</span><span class="p">(</span><span class="n">cell_cache</span><span class="p">)</span>
+            <span class="n">cell_cache</span><span class="o">.</span><span class="n">clear</span><span class="p">()</span>
+    <span class="n">_ms_memory_recycle</span><span class="p">()</span></div>
+
+
+<span class="n">_cell_graph_executor</span> <span class="o">=</span> <span class="n">_CellGraphExecutor</span><span class="p">()</span>
+<span class="n">_pynative_executor</span> <span class="o">=</span> <span class="n">_PynativeExecutor</span><span class="p">()</span>
+
+<span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span><span class="s1">&#39;ms_function&#39;</span><span class="p">,</span> <span class="s1">&#39;ms_memory_recycle&#39;</span><span class="p">,</span> <span class="s1">&#39;ms_class&#39;</span><span class="p">]</span>
+</pre></div>
+
+           </div>
+           
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>
+        &#169; Copyright 2021, MindSpore.
+
+    </p>
+  </div>
+    
+    
+    
+    Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    
+    provided by <a href="https://readthedocs.org">Read the Docs</a>. 
+
+</footer>
+        </div>
+      </div>
+
+    </section>
+
+  </div>
+  
+
+  <script type="text/javascript">
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script>
+
+  
+  
+    
+   
+
+</body>
+</html>

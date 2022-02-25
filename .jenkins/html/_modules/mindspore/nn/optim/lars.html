@@ -1,0 +1,417 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" >
+<head>
+  <meta charset="utf-8" />
+  
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  
+  <title>mindspore.nn.optim.lars &mdash; MindSpore master documentation</title>
+  
+
+  
+  <link rel="stylesheet" href="../../../../_static/css/theme.css" type="text/css" />
+  <link rel="stylesheet" href="../../../../_static/pygments.css" type="text/css" />
+
+  
+  
+
+  
+  
+
+  
+
+  
+  <!--[if lt IE 9]>
+    <script src="../../../../_static/js/html5shiv.min.js"></script>
+  <![endif]-->
+  
+    
+      <script type="text/javascript" id="documentation_options" data-url_root="../../../../" src="../../../../_static/documentation_options.js"></script>
+        <script src="../../../../_static/jquery.js"></script>
+        <script src="../../../../_static/underscore.js"></script>
+        <script src="../../../../_static/doctools.js"></script>
+        <script src="../../../../_static/language_data.js"></script>
+        <script async="async" src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.5/latest.js?config=TeX-AMS-MML_HTMLorMML"></script>
+    
+    <script type="text/javascript" src="../../../../_static/js/theme.js"></script>
+
+    
+    <link rel="index" title="Index" href="../../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../../search.html" /> 
+</head>
+
+<body class="wy-body-for-nav">
+
+   
+  <div class="wy-grid-for-nav">
+    
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+          
+
+          
+            <a href="../../../../index.html" class="icon icon-home"> MindSpore
+          
+
+          
+          </a>
+
+          
+            
+            
+          
+
+          
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+
+          
+        </div>
+
+        
+        <div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="main navigation">
+          
+            
+            
+              
+            
+            
+              <p class="caption"><span class="caption-text">MindSpore Python API</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.html">mindspore</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.common.initializer.html">mindspore.common.initializer</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.communication.html">mindspore.communication</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.compression.html">mindspore.compression</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.context.html">mindspore.context</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.html">mindspore.dataset</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.audio.html">mindspore.dataset.audio</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.config.html">mindspore.dataset.config</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.text.html">mindspore.dataset.text</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.transforms.html">mindspore.dataset.transforms</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.vision.html">mindspore.dataset.vision</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.mindrecord.html">mindspore.mindrecord</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.nn.html">mindspore.nn</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.nn.probability.html">mindspore.nn.probability</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.nn.transformer.html">mindspore.nn.transformer</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.numpy.html">mindspore.numpy</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.ops.html">mindspore.ops</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.parallel.html">mindspore.parallel</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.parallel.nn.html">mindspore.parallel.nn</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.profiler.html">mindspore.profiler</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.scipy.html">mindspore.scipy</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.train.html">mindspore.train</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.boost.html">mindspore.boost (experimental)</a></li>
+</ul>
+<p class="caption"><span class="caption-text">MindSpore C++ API</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference external" href="https://www.mindspore.cn/lite/api/zh-CN/r1.6/api_cpp/mindspore.html">MindSpore Lite↗</a></li>
+</ul>
+
+            
+          
+        </div>
+        
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap">
+
+      
+      <nav class="wy-nav-top" aria-label="top navigation">
+        
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../../../index.html">MindSpore</a>
+        
+      </nav>
+
+
+      <div class="wy-nav-content">
+        
+        <div class="rst-content">
+        
+          
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div role="navigation" aria-label="breadcrumbs navigation">
+
+  <ul class="wy-breadcrumbs">
+    
+      <li><a href="../../../../index.html" class="icon icon-home"></a> &raquo;</li>
+        
+          <li><a href="../../../index.html">Module code</a> &raquo;</li>
+        
+      <li>mindspore.nn.optim.lars</li>
+    
+    
+      <li class="wy-breadcrumbs-aside">
+        
+      </li>
+    
+  </ul>
+
+  
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+            
+  <h1>Source code for mindspore.nn.optim.lars</h1><div class="highlight"><pre>
+<span></span><span class="c1"># Copyright 2020-2021 Huawei Technologies Co., Ltd</span>
+<span class="c1">#</span>
+<span class="c1"># Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);</span>
+<span class="c1"># you may not use this file except in compliance with the License.</span>
+<span class="c1"># You may obtain a copy of the License at</span>
+<span class="c1">#</span>
+<span class="c1"># http://www.apache.org/licenses/LICENSE-2.0</span>
+<span class="c1">#</span>
+<span class="c1"># Unless required by applicable law or agreed to in writing, software</span>
+<span class="c1"># distributed under the License is distributed on an &quot;AS IS&quot; BASIS,</span>
+<span class="c1"># WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.</span>
+<span class="c1"># See the License for the specific language governing permissions and</span>
+<span class="c1"># limitations under the License.</span>
+<span class="c1"># ============================================================================</span>
+<span class="sd">&quot;&quot;&quot;lars optimizer&quot;&quot;&quot;</span>
+<span class="kn">from</span> <span class="nn">mindspore.ops</span> <span class="kn">import</span> <span class="n">operations</span> <span class="k">as</span> <span class="n">P</span>
+<span class="kn">from</span> <span class="nn">mindspore.ops</span> <span class="kn">import</span> <span class="n">composite</span> <span class="k">as</span> <span class="n">C</span>
+<span class="kn">from</span> <span class="nn">mindspore.ops</span> <span class="kn">import</span> <span class="n">functional</span> <span class="k">as</span> <span class="n">F</span>
+<span class="kn">from</span> <span class="nn">mindspore._checkparam</span> <span class="kn">import</span> <span class="n">Validator</span> <span class="k">as</span> <span class="n">validator</span>
+<span class="kn">from</span> <span class="nn">mindspore.common</span> <span class="kn">import</span> <span class="n">Tensor</span><span class="p">,</span> <span class="n">Parameter</span><span class="p">,</span> <span class="n">dtype</span> <span class="k">as</span> <span class="n">mstype</span>
+<span class="kn">from</span> <span class="nn">.optimizer</span> <span class="kn">import</span> <span class="n">_grad_scale</span><span class="p">,</span> <span class="n">Optimizer</span>
+<span class="kn">from</span> <span class="nn">.optimizer</span> <span class="kn">import</span> <span class="n">opt_init_args_register</span>
+
+<span class="n">_lars_opt</span> <span class="o">=</span> <span class="n">C</span><span class="o">.</span><span class="n">MultitypeFuncGraph</span><span class="p">(</span><span class="s2">&quot;lars_opt&quot;</span><span class="p">)</span>
+
+
+<span class="nd">@_lars_opt</span><span class="o">.</span><span class="n">register</span><span class="p">(</span><span class="s2">&quot;Function&quot;</span><span class="p">,</span> <span class="s2">&quot;Number&quot;</span><span class="p">,</span> <span class="s2">&quot;Tensor&quot;</span><span class="p">,</span> <span class="s2">&quot;Tensor&quot;</span><span class="p">,</span> <span class="s2">&quot;Tensor&quot;</span><span class="p">,</span> <span class="s2">&quot;Tensor&quot;</span><span class="p">,</span> <span class="s2">&quot;Bool&quot;</span><span class="p">,</span> <span class="s2">&quot;Bool&quot;</span><span class="p">)</span>
+<span class="k">def</span> <span class="nf">_tensor_run_opt</span><span class="p">(</span><span class="n">lars</span><span class="p">,</span> <span class="n">loss_scale</span><span class="p">,</span> <span class="n">learning_rate</span><span class="p">,</span> <span class="n">weight_decay</span><span class="p">,</span> <span class="n">gradient</span><span class="p">,</span> <span class="n">weight</span><span class="p">,</span> <span class="n">decay_flag</span><span class="p">,</span> <span class="n">lars_flag</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;Apply lars optimizer to the weight parameter.&quot;&quot;&quot;</span>
+    <span class="k">if</span> <span class="n">lars_flag</span><span class="p">:</span>
+        <span class="n">op_reduce_sum</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">SquareSumAll</span><span class="p">()</span>
+        <span class="n">w_square_sum</span><span class="p">,</span> <span class="n">grad_square_sum</span> <span class="o">=</span> <span class="n">op_reduce_sum</span><span class="p">(</span><span class="n">weight</span><span class="p">,</span> <span class="n">gradient</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">decay_flag</span><span class="p">:</span>
+            <span class="n">grad_t</span> <span class="o">=</span> <span class="n">lars</span><span class="p">(</span><span class="n">weight</span><span class="p">,</span> <span class="n">gradient</span><span class="p">,</span> <span class="n">w_square_sum</span><span class="p">,</span> <span class="n">grad_square_sum</span><span class="p">,</span> <span class="n">weight_decay</span> <span class="o">/</span> <span class="n">loss_scale</span><span class="p">,</span> <span class="n">learning_rate</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">num_zero</span> <span class="o">=</span> <span class="mf">0.0</span>
+            <span class="n">grad_t</span> <span class="o">=</span> <span class="n">lars</span><span class="p">(</span><span class="n">weight</span><span class="p">,</span> <span class="n">gradient</span><span class="p">,</span> <span class="n">w_square_sum</span><span class="p">,</span> <span class="n">grad_square_sum</span><span class="p">,</span> <span class="n">num_zero</span><span class="p">,</span> <span class="n">learning_rate</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">grad_t</span>
+
+    <span class="k">return</span> <span class="n">gradient</span>
+
+
+<span class="k">def</span> <span class="nf">_check_param_value</span><span class="p">(</span><span class="n">optimizer</span><span class="p">,</span> <span class="n">epsilon</span><span class="p">,</span> <span class="n">coefficient</span><span class="p">,</span> <span class="n">use_clip</span><span class="p">,</span> <span class="n">prim_name</span><span class="p">):</span>
+    <span class="n">validator</span><span class="o">.</span><span class="n">check_value_type</span><span class="p">(</span><span class="s2">&quot;optimizer&quot;</span><span class="p">,</span> <span class="n">optimizer</span><span class="p">,</span> <span class="n">Optimizer</span><span class="p">,</span> <span class="n">prim_name</span><span class="p">)</span>
+    <span class="n">validator</span><span class="o">.</span><span class="n">check_value_type</span><span class="p">(</span><span class="s2">&quot;epsilon&quot;</span><span class="p">,</span> <span class="n">epsilon</span><span class="p">,</span> <span class="p">[</span><span class="nb">float</span><span class="p">],</span> <span class="n">prim_name</span><span class="p">)</span>
+    <span class="n">validator</span><span class="o">.</span><span class="n">check_value_type</span><span class="p">(</span><span class="s2">&quot;coefficient&quot;</span><span class="p">,</span> <span class="n">coefficient</span><span class="p">,</span> <span class="p">[</span><span class="nb">float</span><span class="p">],</span> <span class="n">prim_name</span><span class="p">)</span>
+    <span class="n">validator</span><span class="o">.</span><span class="n">check_value_type</span><span class="p">(</span><span class="s2">&quot;use_clip&quot;</span><span class="p">,</span> <span class="n">use_clip</span><span class="p">,</span> <span class="p">[</span><span class="nb">bool</span><span class="p">],</span> <span class="n">prim_name</span><span class="p">)</span>
+
+
+<div class="viewcode-block" id="LARS"><a class="viewcode-back" href="../../../../api_python/nn/mindspore.nn.LARS.html#mindspore.nn.LARS">[docs]</a><span class="k">class</span> <span class="nc">LARS</span><span class="p">(</span><span class="n">Optimizer</span><span class="p">):</span>
+    <span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Implements the LARS algorithm.</span>
+
+<span class="sd">    LARS is an optimization algorithm employing a large batch optimization technique. Refer to paper `LARGE BATCH</span>
+<span class="sd">    TRAINING OF CONVOLUTIONAL NETWORKS &lt;https://arxiv.org/abs/1708.03888&gt;`_.</span>
+
+<span class="sd">    The updating formulas are as follows,</span>
+
+<span class="sd">    .. math::</span>
+<span class="sd">        \begin{array}{ll} \\</span>
+<span class="sd">            &amp;\newline</span>
+<span class="sd">            &amp;\hline \\</span>
+<span class="sd">            &amp;\textbf{Parameters}: \text{base learning rate } \gamma_{0} , \text{ momentum  m}, \text{ weight decay }</span>
+<span class="sd">             \lambda , \\</span>
+<span class="sd">            &amp;\hspace{5mm}\text{ LARS coefficient } \eta , \text{ number of steps } T \\</span>
+<span class="sd">            &amp;\textbf{Init}: \text{ t=0, v=0, init weight }  w_{0}^{l}  \text{ for each layer } l \\[-1.ex]</span>
+<span class="sd">            &amp;\newline</span>
+<span class="sd">            &amp;\hline \\</span>
+<span class="sd">            &amp;\textbf{while} \text{ t&lt;T  for each layer } l \textbf{ do} \\</span>
+<span class="sd">            &amp;\hspace{5mm}g_{t}^{l} \leftarrow \nabla L\left(w_{t}^{l}\right) \\</span>
+<span class="sd">            &amp;\hspace{5mm}\gamma_{t} \leftarrow \gamma_{0} *\left(1-\frac{t}{T}\right)^{2} \\</span>
+<span class="sd">            &amp;\hspace{5mm}\gamma^{l} \leftarrow \eta *\frac{\left\|w_{t}^{l}\right\|}{\left\|g_{t}^{l}\right\|+</span>
+<span class="sd">             \lambda\left\|w_{t}^{l}\right\|} \text{(compute the local LR } \gamma^{ l)} \\</span>
+<span class="sd">            &amp;\hspace{5mm}v_{t+1}^{l} \leftarrow m v_{t}^{l}+\gamma_{t+1} * \gamma^{l} *\left(g_{t}^{l}+\lambda</span>
+<span class="sd">             w_{t}^{l}\right) \\</span>
+<span class="sd">            &amp;\hspace{5mm}w_{t+1}^{l} \leftarrow w_{t}^{l}-v_{t+1}^{l} \\</span>
+<span class="sd">            &amp;\textbf{ end while } \\[-1.ex]</span>
+<span class="sd">            &amp;\newline</span>
+<span class="sd">            &amp;\hline \\[-1.ex]</span>
+<span class="sd">        \end{array}</span>
+
+<span class="sd">    :math:`w` represents the network parameters, :math:`g` represents `gradients`,</span>
+<span class="sd">    :math:`t` represents the current step, :math:`\delta` represents `weight_decay` in `optimizer`,</span>
+<span class="sd">    :math:`\gamma` represents `learning_rate` in `optimizer`, :math:`\eta` represents `coefficient`.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        optimizer (Optimizer): MindSpore optimizer for which to wrap and modify gradients.</span>
+<span class="sd">        epsilon (float): Term added to the denominator to improve numerical stability. Default: 1e-05.</span>
+<span class="sd">        coefficient (float): Trust coefficient for calculating the local learning rate. Default: 0.001.</span>
+<span class="sd">        use_clip (bool): Whether to use clip operation for calculating the local learning rate. Default: False.</span>
+<span class="sd">        lars_filter (Function): A function to determine which of the network parameters to use LARS algorithm. Default:</span>
+<span class="sd">                                lambda x: &#39;LayerNorm&#39; not in x.name and &#39;bias&#39; not in x.name.</span>
+
+<span class="sd">    Inputs:</span>
+<span class="sd">        - **gradients** (tuple[Tensor]) - The gradients of `params` in the optimizer, the shape is the</span>
+<span class="sd">          as same as the `params` in the optimizer.</span>
+
+<span class="sd">    Outputs:</span>
+<span class="sd">        Union[Tensor[bool], tuple[Parameter]], it depends on the output of `optimizer`.</span>
+
+<span class="sd">    Supported Platforms:</span>
+<span class="sd">        ``Ascend``</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; from mindspore import nn, Model</span>
+<span class="sd">        &gt;&gt;&gt;</span>
+<span class="sd">        &gt;&gt;&gt; net = Net()</span>
+<span class="sd">        &gt;&gt;&gt; loss = nn.SoftmaxCrossEntropyWithLogits()</span>
+<span class="sd">        &gt;&gt;&gt; opt = nn.Momentum(net.trainable_params(), 0.1, 0.9)</span>
+<span class="sd">        &gt;&gt;&gt; opt_lars = nn.LARS(opt, epsilon=1e-08, coefficient=0.02)</span>
+<span class="sd">        &gt;&gt;&gt; model = Model(net, loss_fn=loss, optimizer=opt_lars, metrics=None)</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="nd">@opt_init_args_register</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">optimizer</span><span class="p">,</span> <span class="n">epsilon</span><span class="o">=</span><span class="mf">1e-05</span><span class="p">,</span> <span class="n">coefficient</span><span class="o">=</span><span class="mf">0.001</span><span class="p">,</span> <span class="n">use_clip</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+                 <span class="n">lars_filter</span><span class="o">=</span><span class="k">lambda</span> <span class="n">x</span><span class="p">:</span> <span class="s1">&#39;LayerNorm&#39;</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">x</span><span class="o">.</span><span class="n">name</span> <span class="ow">and</span> <span class="s1">&#39;bias&#39;</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">x</span><span class="o">.</span><span class="n">name</span><span class="p">):</span>
+        <span class="nb">super</span><span class="p">(</span><span class="n">LARS</span><span class="p">,</span> <span class="bp">self</span><span class="p">)</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="p">[</span><span class="n">Parameter</span><span class="p">(</span><span class="n">Tensor</span><span class="p">(</span><span class="mf">0.0</span><span class="p">),</span> <span class="n">name</span><span class="o">=</span><span class="s2">&quot;fake_param&quot;</span><span class="p">)])</span>
+        <span class="n">_check_param_value</span><span class="p">(</span><span class="n">optimizer</span><span class="p">,</span> <span class="n">epsilon</span><span class="p">,</span> <span class="n">coefficient</span><span class="p">,</span> <span class="n">use_clip</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">cls_name</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">opt</span> <span class="o">=</span> <span class="n">optimizer</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">dynamic_decay_flags</span> <span class="o">=</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">dynamic_decay_flags</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">dynamic_weight_decay</span> <span class="o">=</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">dynamic_weight_decay</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">weight_decay</span> <span class="o">=</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">weight_decay</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">global_step</span> <span class="o">=</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">global_step</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">parameters</span> <span class="o">=</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">parameters</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_user_parameters</span> <span class="o">+=</span> <span class="p">[</span><span class="n">param</span><span class="o">.</span><span class="n">name</span> <span class="k">for</span> <span class="n">param</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">parameters</span><span class="p">]</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">use_clip</span> <span class="o">=</span> <span class="n">use_clip</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">lars_flag</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">lars_filter</span><span class="p">(</span><span class="n">x</span><span class="p">)</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">parameters</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">is_group</span> <span class="o">=</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">is_group</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">learning_rate</span> <span class="o">=</span> <span class="n">Parameter</span><span class="p">(</span><span class="n">Tensor</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">mstype</span><span class="o">.</span><span class="n">float32</span><span class="p">),</span> <span class="n">name</span><span class="o">=</span><span class="s2">&quot;fake_lr&quot;</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">decay_flags</span> <span class="o">=</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">decay_flags</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">reciprocal_scale</span> <span class="o">=</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">reciprocal_scale</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">need_scale</span> <span class="o">=</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">need_scale</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">lars</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">LARSUpdate</span><span class="p">(</span><span class="n">epsilon</span><span class="p">,</span> <span class="n">coefficient</span><span class="p">,</span> <span class="n">use_clip</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">cast</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Cast</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">loss_scale</span> <span class="o">=</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">loss_scale</span>
+
+        <span class="k">if</span> <span class="n">use_clip</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">is_group_lr</span> <span class="o">=</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">is_group_lr</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">dynamic_lr</span> <span class="o">=</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">dynamic_lr</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">origin_learning_rate</span> <span class="o">=</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">learning_rate</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">is_group_lr</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">dynamic_lr</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;For &#39;LARS&#39;, if the argument &#39;use_clip&#39; is set to True, then the dynamic &quot;</span>
+                                 <span class="s2">&quot;learning rate and group learning rate cannot both be true.&quot;</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">is_group</span><span class="p">:</span>
+            <span class="n">optimizer</span><span class="o">.</span><span class="n">dynamic_decay_flags</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="nb">map</span><span class="p">(</span><span class="k">lambda</span> <span class="n">x</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">dynamic_decay_flags</span><span class="p">))</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">optimizer</span><span class="o">.</span><span class="n">dynamic_decay_flags</span> <span class="o">=</span> <span class="kc">False</span>
+        <span class="n">optimizer</span><span class="o">.</span><span class="n">decay_flags</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="nb">map</span><span class="p">(</span><span class="k">lambda</span> <span class="n">x</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">decay_flags</span><span class="p">))</span>
+        <span class="n">optimizer</span><span class="o">.</span><span class="n">dynamic_weight_decay</span> <span class="o">=</span> <span class="kc">False</span>
+        <span class="n">optimizer</span><span class="o">.</span><span class="n">reciprocal_scale</span> <span class="o">=</span> <span class="mf">1.0</span>
+        <span class="n">optimizer</span><span class="o">.</span><span class="n">exec_weight_decay</span> <span class="o">=</span> <span class="kc">False</span>
+
+    <span class="k">def</span> <span class="nf">_get_lr</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Get the learning rate of current step.&quot;&quot;&quot;</span>
+        <span class="n">lr</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">origin_learning_rate</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">dynamic_lr</span><span class="p">:</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">is_group_lr</span><span class="p">:</span>
+                <span class="n">lr</span> <span class="o">=</span> <span class="p">()</span>
+                <span class="k">for</span> <span class="n">learning_rate</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">origin_learning_rate</span><span class="p">:</span>
+                    <span class="n">current_dynamic_lr</span> <span class="o">=</span> <span class="n">learning_rate</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">global_step</span><span class="p">)</span>
+                    <span class="n">lr</span> <span class="o">+=</span> <span class="p">(</span><span class="n">current_dynamic_lr</span><span class="p">,)</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">lr</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">origin_learning_rate</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">global_step</span><span class="p">)</span>
+
+        <span class="k">return</span> <span class="n">lr</span>
+
+    <span class="k">def</span> <span class="nf">construct</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">gradients</span><span class="p">):</span>
+        <span class="n">params</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">parameters</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">use_clip</span><span class="p">:</span>
+            <span class="n">lr</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_get_lr</span><span class="p">()</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">lr</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">learning_rate</span>
+        <span class="n">weight_decay</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_weight_decay</span><span class="p">()</span>
+
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">need_scale</span><span class="p">:</span>
+            <span class="n">gradients</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">hyper_map</span><span class="p">(</span><span class="n">F</span><span class="o">.</span><span class="n">partial</span><span class="p">(</span><span class="n">_grad_scale</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">reciprocal_scale</span><span class="p">),</span> <span class="n">gradients</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">is_group</span><span class="p">:</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">is_group_lr</span><span class="p">:</span>
+                <span class="n">gradients</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">hyper_map</span><span class="p">(</span><span class="n">F</span><span class="o">.</span><span class="n">partial</span><span class="p">(</span><span class="n">_lars_opt</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">lars</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">loss_scale</span><span class="p">),</span> <span class="n">lr</span><span class="p">,</span> <span class="n">weight_decay</span><span class="p">,</span>
+                                           <span class="n">gradients</span><span class="p">,</span> <span class="n">params</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">decay_flags</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">lars_flag</span><span class="p">)</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">gradients</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">hyper_map</span><span class="p">(</span><span class="n">F</span><span class="o">.</span><span class="n">partial</span><span class="p">(</span><span class="n">_lars_opt</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">lars</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">loss_scale</span><span class="p">,</span> <span class="n">lr</span><span class="p">),</span> <span class="n">weight_decay</span><span class="p">,</span>
+                                           <span class="n">gradients</span><span class="p">,</span> <span class="n">params</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">decay_flags</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">lars_flag</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">gradients</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">hyper_map</span><span class="p">(</span><span class="n">F</span><span class="o">.</span><span class="n">partial</span><span class="p">(</span><span class="n">_lars_opt</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">lars</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">loss_scale</span><span class="p">,</span> <span class="n">lr</span><span class="p">,</span> <span class="n">weight_decay</span><span class="p">),</span>
+                                       <span class="n">gradients</span><span class="p">,</span> <span class="n">params</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">decay_flags</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">lars_flag</span><span class="p">)</span>
+        <span class="n">success</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">opt</span><span class="p">(</span><span class="n">gradients</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">success</span></div>
+</pre></div>
+
+           </div>
+           
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>
+        &#169; Copyright 2021, MindSpore.
+
+    </p>
+  </div>
+    
+    
+    
+    Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    
+    provided by <a href="https://readthedocs.org">Read the Docs</a>. 
+
+</footer>
+        </div>
+      </div>
+
+    </section>
+
+  </div>
+  
+
+  <script type="text/javascript">
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script>
+
+  
+  
+    
+   
+
+</body>
+</html>

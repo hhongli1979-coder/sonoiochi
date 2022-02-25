@@ -1,0 +1,457 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" >
+<head>
+  <meta charset="utf-8" />
+  
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  
+  <title>mindspore.ops.Conv3DTranspose &mdash; MindSpore master documentation</title>
+  
+
+  
+  <link rel="stylesheet" href="../../_static/css/theme.css" type="text/css" />
+  <link rel="stylesheet" href="../../_static/pygments.css" type="text/css" />
+
+  
+  
+
+  
+  
+
+  
+
+  
+  <!--[if lt IE 9]>
+    <script src="../../_static/js/html5shiv.min.js"></script>
+  <![endif]-->
+  
+    
+      <script type="text/javascript" id="documentation_options" data-url_root="../../" src="../../_static/documentation_options.js"></script>
+        <script src="../../_static/jquery.js"></script>
+        <script src="../../_static/underscore.js"></script>
+        <script src="../../_static/doctools.js"></script>
+        <script src="../../_static/language_data.js"></script>
+        <script async="async" src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.5/latest.js?config=TeX-AMS-MML_HTMLorMML"></script>
+    
+    <script type="text/javascript" src="../../_static/js/theme.js"></script>
+
+    
+    <link rel="index" title="Index" href="../../genindex.html" />
+    <link rel="search" title="Search" href="../../search.html" />
+    <link rel="next" title="mindspore.ops.CTCGreedyDecoder" href="mindspore.ops.CTCGreedyDecoder.html" />
+    <link rel="prev" title="mindspore.ops.Conv3D" href="mindspore.ops.Conv3D.html" /> 
+</head>
+
+<body class="wy-body-for-nav">
+
+   
+  <div class="wy-grid-for-nav">
+    
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+          
+
+          
+            <a href="../../index.html" class="icon icon-home"> MindSpore
+          
+
+          
+          </a>
+
+          
+            
+            
+          
+
+          
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+
+          
+        </div>
+
+        
+        <div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="main navigation">
+          
+            
+            
+              
+            
+            
+              <p class="caption"><span class="caption-text">MindSpore Python API</span></p>
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.html">mindspore</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.common.initializer.html">mindspore.common.initializer</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.communication.html">mindspore.communication</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.compression.html">mindspore.compression</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.context.html">mindspore.context</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.dataset.html">mindspore.dataset</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.dataset.audio.html">mindspore.dataset.audio</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.dataset.config.html">mindspore.dataset.config</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.dataset.text.html">mindspore.dataset.text</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.dataset.transforms.html">mindspore.dataset.transforms</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.dataset.vision.html">mindspore.dataset.vision</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.mindrecord.html">mindspore.mindrecord</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.nn.html">mindspore.nn</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.nn.probability.html">mindspore.nn.probability</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.nn.transformer.html">mindspore.nn.transformer</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.numpy.html">mindspore.numpy</a></li>
+<li class="toctree-l1 current"><a class="reference internal" href="../mindspore.ops.html">mindspore.ops</a><ul class="current">
+<li class="toctree-l2 current"><a class="reference internal" href="../mindspore.ops.html#operations">operations</a><ul class="current">
+<li class="toctree-l3 current"><a class="reference internal" href="../mindspore.ops.html#neural-network-operators">Neural Network Operators</a><ul class="current">
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.Acosh.html">mindspore.ops.Acosh</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.Adam.html">mindspore.ops.Adam</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.AdamNoUpdateParam.html">mindspore.ops.AdamNoUpdateParam</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.AdamWeightDecay.html">mindspore.ops.AdamWeightDecay</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.AdaptiveAvgPool2D.html">mindspore.ops.AdaptiveAvgPool2D</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.ApplyAdadelta.html">mindspore.ops.ApplyAdadelta</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.ApplyAdagrad.html">mindspore.ops.ApplyAdagrad</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.ApplyAdagradDA.html">mindspore.ops.ApplyAdagradDA</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.ApplyAdagradV2.html">mindspore.ops.ApplyAdagradV2</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.ApplyAdaMax.html">mindspore.ops.ApplyAdaMax</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.ApplyAddSign.html">mindspore.ops.ApplyAddSign</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.ApplyCenteredRMSProp.html">mindspore.ops.ApplyCenteredRMSProp</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.ApplyGradientDescent.html">mindspore.ops.ApplyGradientDescent</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.ApplyMomentum.html">mindspore.ops.ApplyMomentum</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.ApplyPowerSign.html">mindspore.ops.ApplyPowerSign</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.ApplyProximalAdagrad.html">mindspore.ops.ApplyProximalAdagrad</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.ApplyProximalGradientDescent.html">mindspore.ops.ApplyProximalGradientDescent</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.ApplyRMSProp.html">mindspore.ops.ApplyRMSProp</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.AvgPool.html">mindspore.ops.AvgPool</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.AvgPool3D.html">mindspore.ops.AvgPool3D</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.BasicLSTMCell.html">mindspore.ops.BasicLSTMCell</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.BatchNorm.html">mindspore.ops.BatchNorm</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.BCEWithLogitsLoss.html">mindspore.ops.BCEWithLogitsLoss</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.BiasAdd.html">mindspore.ops.BiasAdd</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.BinaryCrossEntropy.html">mindspore.ops.BinaryCrossEntropy</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.ComputeAccidentalHits.html">mindspore.ops.ComputeAccidentalHits</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.Conv2D.html">mindspore.ops.Conv2D</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.Conv2DBackpropInput.html">mindspore.ops.Conv2DBackpropInput</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.Conv2DTranspose.html">mindspore.ops.Conv2DTranspose</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.Conv3D.html">mindspore.ops.Conv3D</a></li>
+<li class="toctree-l4 current"><a class="current reference internal" href="#">mindspore.ops.Conv3DTranspose</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.CTCGreedyDecoder.html">mindspore.ops.CTCGreedyDecoder</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.CTCLoss.html">mindspore.ops.CTCLoss</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.DataFormatDimMap.html">mindspore.ops.DataFormatDimMap</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.DepthwiseConv2dNative.html">mindspore.ops.DepthwiseConv2dNative</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.Dropout.html">mindspore.ops.Dropout</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.Dropout2D.html">mindspore.ops.Dropout2D</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.Dropout3D.html">mindspore.ops.Dropout3D</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.DropoutDoMask.html">mindspore.ops.DropoutDoMask</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.DropoutGenMask.html">mindspore.ops.DropoutGenMask</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.DynamicGRUV2.html">mindspore.ops.DynamicGRUV2</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.DynamicRNN.html">mindspore.ops.DynamicRNN</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.Elu.html">mindspore.ops.Elu</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.FastGeLU.html">mindspore.ops.FastGeLU</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.Flatten.html">mindspore.ops.Flatten</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.FloorMod.html">mindspore.ops.FloorMod</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.FusedSparseAdam.html">mindspore.ops.FusedSparseAdam</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.FusedSparseLazyAdam.html">mindspore.ops.FusedSparseLazyAdam</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.FusedSparseProximalAdagrad.html">mindspore.ops.FusedSparseProximalAdagrad</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.GeLU.html">mindspore.ops.GeLU</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.GetNext.html">mindspore.ops.GetNext</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.HShrink.html">mindspore.ops.HShrink</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.HSigmoid.html">mindspore.ops.HSigmoid</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.HSwish.html">mindspore.ops.HSwish</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.KLDivLoss.html">mindspore.ops.KLDivLoss</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.L2Loss.html">mindspore.ops.L2Loss</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.L2Normalize.html">mindspore.ops.L2Normalize</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.LARSUpdate.html">mindspore.ops.LARSUpdate</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.LayerNorm.html">mindspore.ops.LayerNorm</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.LogSoftmax.html">mindspore.ops.LogSoftmax</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.LRN.html">mindspore.ops.LRN</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.LSTM.html">mindspore.ops.LSTM</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.MaxPool.html">mindspore.ops.MaxPool</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.MaxPool3D.html">mindspore.ops.MaxPool3D</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.MaxPoolWithArgmax.html">mindspore.ops.MaxPoolWithArgmax</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.MirrorPad.html">mindspore.ops.MirrorPad</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.Mish.html">mindspore.ops.Mish</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.NLLLoss.html">mindspore.ops.NLLLoss</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.OneHot.html">mindspore.ops.OneHot</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.Pad.html">mindspore.ops.Pad</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.PReLU.html">mindspore.ops.PReLU</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.ReLU.html">mindspore.ops.ReLU</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.ReLU6.html">mindspore.ops.ReLU6</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.ReLUV2.html">mindspore.ops.ReLUV2</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.ResizeBilinear.html">mindspore.ops.ResizeBilinear</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.RNNTLoss.html">mindspore.ops.RNNTLoss</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.ROIAlign.html">mindspore.ops.ROIAlign</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.SeLU.html">mindspore.ops.SeLU</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.SGD.html">mindspore.ops.SGD</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.Sigmoid.html">mindspore.ops.Sigmoid</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.SigmoidCrossEntropyWithLogits.html">mindspore.ops.SigmoidCrossEntropyWithLogits</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.SmoothL1Loss.html">mindspore.ops.SmoothL1Loss</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.SoftMarginLoss.html">mindspore.ops.SoftMarginLoss</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.Softmax.html">mindspore.ops.Softmax</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.SoftmaxCrossEntropyWithLogits.html">mindspore.ops.SoftmaxCrossEntropyWithLogits</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.Softplus.html">mindspore.ops.Softplus</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.SoftShrink.html">mindspore.ops.SoftShrink</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.Softsign.html">mindspore.ops.Softsign</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.SparseApplyAdagrad.html">mindspore.ops.SparseApplyAdagrad</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.SparseApplyAdagradV2.html">mindspore.ops.SparseApplyAdagradV2</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.SparseApplyProximalAdagrad.html">mindspore.ops.SparseApplyProximalAdagrad</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.SparseSoftmaxCrossEntropyWithLogits.html">mindspore.ops.SparseSoftmaxCrossEntropyWithLogits</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.Stack.html">mindspore.ops.Stack</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.Tanh.html">mindspore.ops.Tanh</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.TopK.html">mindspore.ops.TopK</a></li>
+<li class="toctree-l4"><a class="reference internal" href="mindspore.ops.Unstack.html">mindspore.ops.Unstack</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../mindspore.ops.html#math-operators">Math Operators</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../mindspore.ops.html#array-operators">Array Operators</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../mindspore.ops.html#communication-operators">Communication Operators</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../mindspore.ops.html#debug-operators">Debug Operators</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../mindspore.ops.html#random-operators">Random Operators</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../mindspore.ops.html#image-operators">Image Operators</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../mindspore.ops.html#sparse-operators">Sparse Operators</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../mindspore.ops.html#custom-operators">Custom Operators</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../mindspore.ops.html#other-operators">Other Operators</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../mindspore.ops.html#composite">composite</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../mindspore.ops.html#functional">functional</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../mindspore.ops.html#primitive">primitive</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../mindspore.ops.html#vm-impl-registry">vm_impl_registry</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../mindspore.ops.html#op-info-register">op_info_register</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.parallel.html">mindspore.parallel</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.parallel.nn.html">mindspore.parallel.nn</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.profiler.html">mindspore.profiler</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.scipy.html">mindspore.scipy</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.train.html">mindspore.train</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.boost.html">mindspore.boost (experimental)</a></li>
+</ul>
+<p class="caption"><span class="caption-text">MindSpore C++ API</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference external" href="https://www.mindspore.cn/lite/api/zh-CN/r1.6/api_cpp/mindspore.html">MindSpore Lite↗</a></li>
+</ul>
+
+            
+          
+        </div>
+        
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap">
+
+      
+      <nav class="wy-nav-top" aria-label="top navigation">
+        
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../index.html">MindSpore</a>
+        
+      </nav>
+
+
+      <div class="wy-nav-content">
+        
+        <div class="rst-content">
+        
+          
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div role="navigation" aria-label="breadcrumbs navigation">
+
+  <ul class="wy-breadcrumbs">
+    
+      <li><a href="../../index.html" class="icon icon-home"></a> &raquo;</li>
+        
+          <li><a href="../mindspore.ops.html">mindspore.ops</a> &raquo;</li>
+        
+      <li>mindspore.ops.Conv3DTranspose</li>
+    
+    
+      <li class="wy-breadcrumbs-aside">
+        
+          
+            <a href="../../_sources/api_python/ops/mindspore.ops.Conv3DTranspose.rst.txt" rel="nofollow"> View page source</a>
+          
+        
+      </li>
+    
+  </ul>
+
+  
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+            
+  <div class="section" id="mindspore-ops-conv3dtranspose">
+<h1>mindspore.ops.Conv3DTranspose<a class="headerlink" href="#mindspore-ops-conv3dtranspose" title="Permalink to this headline">¶</a></h1>
+<dl class="class">
+<dt id="mindspore.ops.Conv3DTranspose">
+<em class="property">class </em><code class="sig-prename descclassname">mindspore.ops.</code><code class="sig-name descname">Conv3DTranspose</code><span class="sig-paren">(</span><em class="sig-param">in_channel</em>, <em class="sig-param">out_channel</em>, <em class="sig-param">kernel_size</em>, <em class="sig-param">mode=1</em>, <em class="sig-param">pad_mode=&quot;valid&quot;</em>, <em class="sig-param">pad=0</em>, <em class="sig-param">stride=1</em>, <em class="sig-param">dilation=1</em>, <em class="sig-param">group=1</em>, <em class="sig-param">output_padding=0</em>, <em class="sig-param">data_format=&quot;NCDHW&quot;</em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/mindspore/ops/operations/nn_ops.html#Conv3DTranspose"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.ops.Conv3DTranspose" title="Permalink to this definition">¶</a></dt>
+<dd><p>Computes a 3D transposed convolution, which is also known as a deconvolution
+(although it is not an actual deconvolution).</p>
+<p>Input is typically of shape <span class="math notranslate nohighlight">\((N, C, D, H, W)\)</span>, where <span class="math notranslate nohighlight">\(N\)</span> is batch size, <span class="math notranslate nohighlight">\(C\)</span> is channel number,
+<span class="math notranslate nohighlight">\(D\)</span> is depth, <span class="math notranslate nohighlight">\(H\)</span> is height, <span class="math notranslate nohighlight">\(W\)</span> is width.</p>
+<p>If the ‘pad_mode’ is set to be “pad”, the depth, height and width of output are defined as:</p>
+<div class="math notranslate nohighlight">
+\[ \begin{align}\begin{aligned}D_{out} = (D_{in} - 1) \times \text{stride}[0] - 2 \times \text{pad}[0] + \text{dilation}[0]
+\times (\text{kernel_size}[0] - 1) + \text{output_padding}[0] + 1\\H_{out} = (H_{in} - 1) \times \text{stride}[1] - 2 \times \text{pad}[1] + \text{dilation}[1]
+\times (\text{kernel_size}[1] - 1) + \text{output_padding}[1] + 1\\W_{out} = (W_{in} - 1) \times \text{stride}[2] - 2 \times \text{pad}[2] + \text{dilation}[2]
+\times (\text{kernel_size}[2] - 1) + \text{output_padding}[2] + 1\end{aligned}\end{align} \]</div>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters</dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>in_channel</strong> (<a class="reference external" href="https://docs.python.org/library/functions.html#int" title="(in Python v3.8)"><em>int</em></a>) – The channel of the input x.</p></li>
+<li><p><strong>out_channel</strong> (<a class="reference external" href="https://docs.python.org/library/functions.html#int" title="(in Python v3.8)"><em>int</em></a>) – The channel of the weight x.</p></li>
+<li><p><strong>kernel_size</strong> (<em>Union</em><em>[</em><a class="reference external" href="https://docs.python.org/library/functions.html#int" title="(in Python v3.8)"><em>int</em></a><em>, </em><a class="reference external" href="https://docs.python.org/library/stdtypes.html#tuple" title="(in Python v3.8)"><em>tuple</em></a><em>[</em><a class="reference external" href="https://docs.python.org/library/functions.html#int" title="(in Python v3.8)"><em>int</em></a><em>]</em><em>]</em>) – The data type is int or a tuple of 3 integers.
+Specifies the depth, height and width of the 3D convolution window.
+Single int means the value is for the depth, height and width of the kernel.
+A tuple of 3 ints means the first value is for the depth, the second value is for the height and the
+other is for the width of the kernel.</p></li>
+<li><p><strong>mode</strong> (<a class="reference external" href="https://docs.python.org/library/functions.html#int" title="(in Python v3.8)"><em>int</em></a>) – Modes for different convolutions. Default is 1. It is currently not used.</p></li>
+<li><p><strong>pad_mode</strong> (<a class="reference external" href="https://docs.python.org/library/stdtypes.html#str" title="(in Python v3.8)"><em>str</em></a>) – <p>Specifies padding mode. The optional values are
+“same”, “valid”, “pad”. Default: “valid”.</p>
+<ul>
+<li><p>same: Adopts the way of completion. The depth, height and width of the output will be equal to
+the input <cite>x</cite> divided by stride. The padding will be evenly calculated in head and tail, top and bottom,
+left and right directions possiblily.
+Otherwise, the last extra padding will be calculated from the tail, bottom and the right side.
+If this mode is set, <cite>pad</cite> must be 0.</p></li>
+<li><p>valid: Adopts the way of discarding. The possible largest depth, height and width of output
+will be returned without padding. Extra pixels will be discarded. If this mode is set, <cite>pad</cite>
+and <cite>output_padding</cite> must be 0.</p></li>
+<li><p>pad: Implicit paddings on both sides of the input in depth, height and width. The number of <cite>pad</cite> will
+be padded to the input Tensor borders. <cite>pad</cite> must be greater than or equal to 0.</p></li>
+</ul>
+</p></li>
+<li><p><strong>pad</strong> (<em>Union</em><em>(</em><a class="reference external" href="https://docs.python.org/library/functions.html#int" title="(in Python v3.8)"><em>int</em></a><em>, </em><a class="reference external" href="https://docs.python.org/library/stdtypes.html#tuple" title="(in Python v3.8)"><em>tuple</em></a><em>[</em><a class="reference external" href="https://docs.python.org/library/functions.html#int" title="(in Python v3.8)"><em>int</em></a><em>]</em><em>)</em>) – The pad value to be filled. Default: 0. If <cite>pad</cite> is an integer, the paddings of
+head, tail, top, bottom, left and right are the same, equal to pad. If <cite>pad</cite> is a tuple of six integers,
+the padding of head, tail, top, bottom, left and right equal to pad[0], pad[1], pad[2], pad[3], pad[4]
+and pad[5] correspondingly.</p></li>
+<li><p><strong>stride</strong> (<em>Union</em><em>(</em><a class="reference external" href="https://docs.python.org/library/functions.html#int" title="(in Python v3.8)"><em>int</em></a><em>, </em><a class="reference external" href="https://docs.python.org/library/stdtypes.html#tuple" title="(in Python v3.8)"><em>tuple</em></a><em>[</em><a class="reference external" href="https://docs.python.org/library/functions.html#int" title="(in Python v3.8)"><em>int</em></a><em>]</em><em>)</em>) – The distance of kernel moving, an int number that represents
+the depth, height and width of movement are both strides, or a tuple of three int numbers that
+represent depth, height and width of movement respectively. Default: 1.</p></li>
+<li><p><strong>dilation</strong> (<em>Union</em><em>(</em><a class="reference external" href="https://docs.python.org/library/functions.html#int" title="(in Python v3.8)"><em>int</em></a><em>, </em><a class="reference external" href="https://docs.python.org/library/stdtypes.html#tuple" title="(in Python v3.8)"><em>tuple</em></a><em>[</em><a class="reference external" href="https://docs.python.org/library/functions.html#int" title="(in Python v3.8)"><em>int</em></a><em>]</em><em>)</em>) – Specifies the space to use between kernel elements. Default: 1.</p></li>
+<li><p><strong>group</strong> (<a class="reference external" href="https://docs.python.org/library/functions.html#int" title="(in Python v3.8)"><em>int</em></a>) – Splits input into groups. Default: 1. Only 1 is currently supported.</p></li>
+<li><p><strong>output_padding</strong> (<em>Union</em><em>(</em><a class="reference external" href="https://docs.python.org/library/functions.html#int" title="(in Python v3.8)"><em>int</em></a><em>, </em><a class="reference external" href="https://docs.python.org/library/stdtypes.html#tuple" title="(in Python v3.8)"><em>tuple</em></a><em>[</em><a class="reference external" href="https://docs.python.org/library/functions.html#int" title="(in Python v3.8)"><em>int</em></a><em>]</em><em>)</em>) – Add extra size to each dimension of the output. Default: 0.</p></li>
+<li><p><strong>data_format</strong> (<a class="reference external" href="https://docs.python.org/library/stdtypes.html#str" title="(in Python v3.8)"><em>str</em></a>) – The optional value for data format. Currently only ‘NCDHW’ is supported.</p></li>
+</ul>
+</dd>
+</dl>
+<dl class="simple">
+<dt>Inputs:</dt><dd><ul class="simple">
+<li><p><strong>dout</strong> (Tensor) - The gradients with respect to the output of the convolution.
+The shape conforms to the default.
+data_format <span class="math notranslate nohighlight">\((N, C_{in}, D_{out}, H_{out}, W_{out})\)</span>. Currently dout data type only supports float16
+and float32.</p></li>
+<li><p><strong>weight</strong> (Tensor) - Set size of kernel is <span class="math notranslate nohighlight">\((K_d, K_h, K_w)\)</span>, then the shape is
+<span class="math notranslate nohighlight">\((C_{in}, C_{out}//group, K_d, K_h, K_w)\)</span>. Where <span class="math notranslate nohighlight">\(group\)</span> is the Args parameter,
+<span class="math notranslate nohighlight">\(//\)</span> is the symbol for integer division.
+Currently weight data type only supports float16 and float32.</p></li>
+<li><p><strong>bias</strong> (Tensor) - Tensor of shape <span class="math notranslate nohighlight">\(C_{out}\)</span>. Currently, only support none.</p></li>
+</ul>
+</dd>
+<dt>Outputs:</dt><dd><p>Tensor, the gradients with respect to the input of convolution 3D.
+Tensor of shape <span class="math notranslate nohighlight">\((N, C_{out}//group, D_{out}, H_{out}, W_{out})\)</span>,
+where <span class="math notranslate nohighlight">\(group\)</span> is the Args parameter.</p>
+</dd>
+<dt>Supported Platforms:</dt><dd><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code></p>
+</dd>
+</dl>
+<dl class="field-list simple">
+<dt class="field-odd">Raises</dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><a class="reference external" href="https://docs.python.org/library/exceptions.html#TypeError" title="(in Python v3.8)"><strong>TypeError</strong></a> – If <cite>in_channel</cite>, <cite>out_channel</cite> or <cite>group</cite> is not an int.</p></li>
+<li><p><a class="reference external" href="https://docs.python.org/library/exceptions.html#TypeError" title="(in Python v3.8)"><strong>TypeError</strong></a> – If <cite>kernel_size</cite>, <cite>stride</cite>, <cite>pad</cite> , <cite>dilation</cite> or <cite>output_padding</cite> is neither an int not a tuple.</p></li>
+<li><p><a class="reference external" href="https://docs.python.org/library/exceptions.html#ValueError" title="(in Python v3.8)"><strong>ValueError</strong></a> – If <cite>in_channel</cite>, <cite>out_channel</cite>, <cite>kernel_size</cite>, <cite>stride</cite> or <cite>dilation</cite> is less than 1.</p></li>
+<li><p><a class="reference external" href="https://docs.python.org/library/exceptions.html#ValueError" title="(in Python v3.8)"><strong>ValueError</strong></a> – If <cite>pad</cite> is less than 0.</p></li>
+<li><p><a class="reference external" href="https://docs.python.org/library/exceptions.html#ValueError" title="(in Python v3.8)"><strong>ValueError</strong></a> – If <cite>pad_mode</cite> is not one of ‘same’, ‘valid’ nor ‘pad’.</p></li>
+<li><p><a class="reference external" href="https://docs.python.org/library/exceptions.html#ValueError" title="(in Python v3.8)"><strong>ValueError</strong></a> – If <cite>pad</cite> is a tuple whose length is not equal to 6.</p></li>
+<li><p><a class="reference external" href="https://docs.python.org/library/exceptions.html#ValueError" title="(in Python v3.8)"><strong>ValueError</strong></a> – If <cite>pad_mode</cite> is not equal to ‘pad’ and <cite>pad</cite> is not equal to (0, 0, 0, 0, 0, 0).</p></li>
+<li><p><a class="reference external" href="https://docs.python.org/library/exceptions.html#ValueError" title="(in Python v3.8)"><strong>ValueError</strong></a> – If <cite>data_format</cite> is not ‘NCDHW’.</p></li>
+<li><p><a class="reference external" href="https://docs.python.org/library/exceptions.html#TypeError" title="(in Python v3.8)"><strong>TypeError</strong></a> – If data type of dout and weight is not float16.</p></li>
+<li><p><a class="reference external" href="https://docs.python.org/library/exceptions.html#ValueError" title="(in Python v3.8)"><strong>ValueError</strong></a> – If bias is not none. The rank of dout and weight is not 5.</p></li>
+</ul>
+</dd>
+</dl>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">dout</span> <span class="o">=</span> <span class="n">Tensor</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">ones</span><span class="p">([</span><span class="mi">32</span><span class="p">,</span> <span class="mi">16</span><span class="p">,</span> <span class="mi">10</span><span class="p">,</span> <span class="mi">32</span><span class="p">,</span> <span class="mi">32</span><span class="p">]),</span> <span class="n">mindspore</span><span class="o">.</span><span class="n">float16</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">weight</span> <span class="o">=</span> <span class="n">Tensor</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">ones</span><span class="p">([</span><span class="mi">16</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="mi">4</span><span class="p">,</span> <span class="mi">6</span><span class="p">,</span> <span class="mi">2</span><span class="p">]),</span> <span class="n">mindspore</span><span class="o">.</span><span class="n">float16</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">conv3d_transpose</span> <span class="o">=</span> <span class="n">ops</span><span class="o">.</span><span class="n">Conv3DTranspose</span><span class="p">(</span><span class="n">in_channel</span><span class="o">=</span><span class="mi">16</span><span class="p">,</span> <span class="n">out_channel</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">kernel_size</span><span class="o">=</span><span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">6</span><span class="p">,</span> <span class="mi">2</span><span class="p">))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">output</span> <span class="o">=</span> <span class="n">conv3d_transpose</span><span class="p">(</span><span class="n">dout</span><span class="p">,</span> <span class="n">weight</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">output</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>
+<span class="go">(32, 3, 13, 37, 33)</span>
+</pre></div>
+</div>
+</dd></dl>
+
+</div>
+
+
+           </div>
+           
+          </div>
+          <footer>
+    <div class="rst-footer-buttons" role="navigation" aria-label="footer navigation">
+        <a href="mindspore.ops.CTCGreedyDecoder.html" class="btn btn-neutral float-right" title="mindspore.ops.CTCGreedyDecoder" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+        <a href="mindspore.ops.Conv3D.html" class="btn btn-neutral float-left" title="mindspore.ops.Conv3D" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>
+        &#169; Copyright 2021, MindSpore.
+
+    </p>
+  </div>
+    
+    
+    
+    Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    
+    provided by <a href="https://readthedocs.org">Read the Docs</a>. 
+
+</footer>
+        </div>
+      </div>
+
+    </section>
+
+  </div>
+  
+
+  <script type="text/javascript">
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script>
+
+  
+  
+    
+   
+
+</body>
+</html>

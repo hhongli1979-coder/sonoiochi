@@ -1,0 +1,749 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" >
+<head>
+  <meta charset="utf-8" />
+  
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  
+  <title>mindspore.dataset.engine.graphdata &mdash; MindSpore master documentation</title>
+  
+
+  
+  <link rel="stylesheet" href="../../../../_static/css/theme.css" type="text/css" />
+  <link rel="stylesheet" href="../../../../_static/pygments.css" type="text/css" />
+
+  
+  
+
+  
+  
+
+  
+
+  
+  <!--[if lt IE 9]>
+    <script src="../../../../_static/js/html5shiv.min.js"></script>
+  <![endif]-->
+  
+    
+      <script type="text/javascript" id="documentation_options" data-url_root="../../../../" src="../../../../_static/documentation_options.js"></script>
+        <script src="../../../../_static/jquery.js"></script>
+        <script src="../../../../_static/underscore.js"></script>
+        <script src="../../../../_static/doctools.js"></script>
+        <script src="../../../../_static/language_data.js"></script>
+        <script async="async" src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.5/latest.js?config=TeX-AMS-MML_HTMLorMML"></script>
+    
+    <script type="text/javascript" src="../../../../_static/js/theme.js"></script>
+
+    
+    <link rel="index" title="Index" href="../../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../../search.html" /> 
+</head>
+
+<body class="wy-body-for-nav">
+
+   
+  <div class="wy-grid-for-nav">
+    
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+          
+
+          
+            <a href="../../../../index.html" class="icon icon-home"> MindSpore
+          
+
+          
+          </a>
+
+          
+            
+            
+          
+
+          
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+
+          
+        </div>
+
+        
+        <div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="main navigation">
+          
+            
+            
+              
+            
+            
+              <p class="caption"><span class="caption-text">MindSpore Python API</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.html">mindspore</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.common.initializer.html">mindspore.common.initializer</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.communication.html">mindspore.communication</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.compression.html">mindspore.compression</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.context.html">mindspore.context</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.html">mindspore.dataset</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.audio.html">mindspore.dataset.audio</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.config.html">mindspore.dataset.config</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.text.html">mindspore.dataset.text</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.transforms.html">mindspore.dataset.transforms</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.vision.html">mindspore.dataset.vision</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.mindrecord.html">mindspore.mindrecord</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.nn.html">mindspore.nn</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.nn.probability.html">mindspore.nn.probability</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.nn.transformer.html">mindspore.nn.transformer</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.numpy.html">mindspore.numpy</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.ops.html">mindspore.ops</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.parallel.html">mindspore.parallel</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.parallel.nn.html">mindspore.parallel.nn</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.profiler.html">mindspore.profiler</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.scipy.html">mindspore.scipy</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.train.html">mindspore.train</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.boost.html">mindspore.boost (experimental)</a></li>
+</ul>
+<p class="caption"><span class="caption-text">MindSpore C++ API</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference external" href="https://www.mindspore.cn/lite/api/zh-CN/r1.6/api_cpp/mindspore.html">MindSpore Lite↗</a></li>
+</ul>
+
+            
+          
+        </div>
+        
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap">
+
+      
+      <nav class="wy-nav-top" aria-label="top navigation">
+        
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../../../index.html">MindSpore</a>
+        
+      </nav>
+
+
+      <div class="wy-nav-content">
+        
+        <div class="rst-content">
+        
+          
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div role="navigation" aria-label="breadcrumbs navigation">
+
+  <ul class="wy-breadcrumbs">
+    
+      <li><a href="../../../../index.html" class="icon icon-home"></a> &raquo;</li>
+        
+          <li><a href="../../../index.html">Module code</a> &raquo;</li>
+        
+      <li>mindspore.dataset.engine.graphdata</li>
+    
+    
+      <li class="wy-breadcrumbs-aside">
+        
+      </li>
+    
+  </ul>
+
+  
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+            
+  <h1>Source code for mindspore.dataset.engine.graphdata</h1><div class="highlight"><pre>
+<span></span><span class="c1">#Copyright 2020 Huawei Technologies Co., Ltd</span>
+<span class="c1">#</span>
+<span class="c1">#Licensed under the Apache License, Version 2.0(the &quot;License&quot;);</span>
+<span class="c1">#you may not use this file except in compliance with the License.</span>
+<span class="c1">#You may obtain a copy of the License at</span>
+<span class="c1">#</span>
+<span class="c1">#http:  // www.apache.org/licenses/LICENSE-2.0</span>
+<span class="c1">#</span>
+<span class="c1">#Unless required by applicable law or agreed to in writing, software</span>
+<span class="c1">#distributed under the License is distributed on an &quot;AS IS&quot; BASIS,</span>
+<span class="c1">#WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.</span>
+<span class="c1">#See the License for the specific language governing permissions and</span>
+<span class="c1">#limitations under the License.</span>
+<span class="c1">#== == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == ==</span>
+<span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">graphdata.py supports loading graph dataset for GNN network training,</span>
+<span class="sd">and provides operations related to graph data.</span>
+<span class="sd">&quot;&quot;&quot;</span>
+<span class="kn">import</span> <span class="nn">atexit</span>
+<span class="kn">import</span> <span class="nn">time</span>
+<span class="kn">from</span> <span class="nn">enum</span> <span class="kn">import</span> <span class="n">IntEnum</span>
+<span class="kn">import</span> <span class="nn">numpy</span> <span class="k">as</span> <span class="nn">np</span>
+<span class="kn">from</span> <span class="nn">mindspore._c_dataengine</span> <span class="kn">import</span> <span class="n">GraphDataClient</span>
+<span class="kn">from</span> <span class="nn">mindspore._c_dataengine</span> <span class="kn">import</span> <span class="n">GraphDataServer</span>
+<span class="kn">from</span> <span class="nn">mindspore._c_dataengine</span> <span class="kn">import</span> <span class="n">Tensor</span>
+<span class="kn">from</span> <span class="nn">mindspore._c_dataengine</span> <span class="kn">import</span> <span class="n">SamplingStrategy</span> <span class="k">as</span> <span class="n">Sampling</span>
+<span class="kn">from</span> <span class="nn">mindspore._c_dataengine</span> <span class="kn">import</span> <span class="n">OutputFormat</span> <span class="k">as</span> <span class="n">Format</span>
+
+<span class="kn">from</span> <span class="nn">.validators</span> <span class="kn">import</span> <span class="n">check_gnn_graphdata</span><span class="p">,</span> <span class="n">check_gnn_get_all_nodes</span><span class="p">,</span> <span class="n">check_gnn_get_all_edges</span><span class="p">,</span> \
+    <span class="n">check_gnn_get_nodes_from_edges</span><span class="p">,</span> <span class="n">check_gnn_get_edges_from_nodes</span><span class="p">,</span> <span class="n">check_gnn_get_all_neighbors</span><span class="p">,</span> \
+    <span class="n">check_gnn_get_sampled_neighbors</span><span class="p">,</span> <span class="n">check_gnn_get_neg_sampled_neighbors</span><span class="p">,</span> <span class="n">check_gnn_get_node_feature</span><span class="p">,</span> \
+    <span class="n">check_gnn_get_edge_feature</span><span class="p">,</span> <span class="n">check_gnn_random_walk</span>
+
+
+<div class="viewcode-block" id="SamplingStrategy"><a class="viewcode-back" href="../../../../api_python/dataset/mindspore.dataset.SamplingStrategy.html#mindspore.dataset.SamplingStrategy">[docs]</a><span class="k">class</span> <span class="nc">SamplingStrategy</span><span class="p">(</span><span class="n">IntEnum</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Specifies the sampling strategy when execute `get_sampled_neighbors`.</span>
+
+<span class="sd">    - RANDOM: Random sampling with replacement.</span>
+<span class="sd">    - EDGE_WEIGHT: Sampling with edge weight as probability.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">RANDOM</span> <span class="o">=</span> <span class="mi">0</span>
+    <span class="n">EDGE_WEIGHT</span> <span class="o">=</span> <span class="mi">1</span></div>
+
+
+<span class="n">DE_C_INTER_SAMPLING_STRATEGY</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="n">SamplingStrategy</span><span class="o">.</span><span class="n">RANDOM</span><span class="p">:</span> <span class="n">Sampling</span><span class="o">.</span><span class="n">DE_SAMPLING_RANDOM</span><span class="p">,</span>
+    <span class="n">SamplingStrategy</span><span class="o">.</span><span class="n">EDGE_WEIGHT</span><span class="p">:</span> <span class="n">Sampling</span><span class="o">.</span><span class="n">DE_SAMPLING_EDGE_WEIGHT</span><span class="p">,</span>
+<span class="p">}</span>
+
+
+<div class="viewcode-block" id="OutputFormat"><a class="viewcode-back" href="../../../../api_python/dataset/mindspore.dataset.OutputFormat.html#mindspore.dataset.OutputFormat">[docs]</a><span class="k">class</span> <span class="nc">OutputFormat</span><span class="p">(</span><span class="n">IntEnum</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Specifies the output storage format when execute `get_all_neighbors`.</span>
+
+<span class="sd">    - NORMAL: Normal format.</span>
+<span class="sd">    - COO: COO format.</span>
+<span class="sd">    - CSR: CSR format.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">NORMAL</span> <span class="o">=</span> <span class="mi">0</span>
+    <span class="n">COO</span> <span class="o">=</span> <span class="mi">1</span>
+    <span class="n">CSR</span> <span class="o">=</span> <span class="mi">2</span></div>
+
+
+<span class="n">DE_C_INTER_OUTPUT_FORMAT</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="n">OutputFormat</span><span class="o">.</span><span class="n">NORMAL</span><span class="p">:</span> <span class="n">Format</span><span class="o">.</span><span class="n">DE_FORMAT_NORMAL</span><span class="p">,</span>
+    <span class="n">OutputFormat</span><span class="o">.</span><span class="n">COO</span><span class="p">:</span> <span class="n">Format</span><span class="o">.</span><span class="n">DE_FORMAT_COO</span><span class="p">,</span>
+    <span class="n">OutputFormat</span><span class="o">.</span><span class="n">CSR</span><span class="p">:</span> <span class="n">Format</span><span class="o">.</span><span class="n">DE_FORMAT_CSR</span><span class="p">,</span>
+<span class="p">}</span>
+
+
+<div class="viewcode-block" id="GraphData"><a class="viewcode-back" href="../../../../api_python/dataset/mindspore.dataset.GraphData.html#mindspore.dataset.GraphData">[docs]</a><span class="k">class</span> <span class="nc">GraphData</span><span class="p">:</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Reads the graph dataset used for GNN training from the shared file and database.</span>
+<span class="sd">    Support reading graph datasets like Cora, Citeseer and PubMed.</span>
+
+<span class="sd">    About how to load raw graph dataset into MindSpore please</span>
+<span class="sd">    refer to `Loading Graph Dataset &lt;https://mindspore.cn/docs/programming_guide/zh-CN/master/load_dataset_gnn.html&gt;`_.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        dataset_file (str): One of file names in the dataset.</span>
+<span class="sd">        num_parallel_workers (int, optional): Number of workers to process the dataset in parallel</span>
+<span class="sd">            (default=None).</span>
+<span class="sd">        working_mode (str, optional): Set working mode, now supports &#39;local&#39;/&#39;client&#39;/&#39;server&#39; (default=&#39;local&#39;).</span>
+
+<span class="sd">            - &#39;local&#39;, used in non-distributed training scenarios.</span>
+
+<span class="sd">            - &#39;client&#39;, used in distributed training scenarios. The client does not load data,</span>
+<span class="sd">              but obtains data from the server.</span>
+
+<span class="sd">            - &#39;server&#39;, used in distributed training scenarios. The server loads the data</span>
+<span class="sd">              and is available to the client.</span>
+
+<span class="sd">        hostname (str, optional): Hostname of the graph data server. This parameter is only valid when</span>
+<span class="sd">            working_mode is set to &#39;client&#39; or &#39;server&#39; (default=&#39;127.0.0.1&#39;).</span>
+<span class="sd">        port (int, optional): Port of the graph data server. The range is 1024-65535. This parameter is</span>
+<span class="sd">            only valid when working_mode is set to &#39;client&#39; or &#39;server&#39; (default=50051).</span>
+<span class="sd">        num_client (int, optional): Maximum number of clients expected to connect to the server. The server will</span>
+<span class="sd">            allocate resources according to this parameter. This parameter is only valid when working_mode</span>
+<span class="sd">            is set to &#39;server&#39; (default=1).</span>
+<span class="sd">        auto_shutdown (bool, optional): Valid when working_mode is set to &#39;server&#39;,</span>
+<span class="sd">            when the number of connected clients reaches num_client and no client is being connected,</span>
+<span class="sd">            the server automatically exits (default=True).</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        ValueError: If `dataset_file` does not exist or permission denied.</span>
+<span class="sd">        ValueError: If `num_parallel_workers` exceeds the max thread numbers.</span>
+<span class="sd">        ValueError: If `working_mode` is not &#39;local&#39;, &#39;client&#39; or &#39;server&#39;.</span>
+<span class="sd">        TypeError: If `hostname` is illegal.</span>
+<span class="sd">        ValueError: If `port` is not in range [1024, 65535].</span>
+<span class="sd">        ValueError: If `num_client` is not in range [1, 255].</span>
+
+<span class="sd">    Supported Platforms:</span>
+<span class="sd">        ``CPU``</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; graph_dataset_dir = &quot;/path/to/graph_dataset_file&quot;</span>
+<span class="sd">        &gt;&gt;&gt; graph_dataset = ds.GraphData(dataset_file=graph_dataset_dir, num_parallel_workers=2)</span>
+<span class="sd">        &gt;&gt;&gt; nodes = graph_dataset.get_all_nodes(node_type=1)</span>
+<span class="sd">        &gt;&gt;&gt; features = graph_dataset.get_node_feature(node_list=nodes, feature_types=[1])</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="nd">@check_gnn_graphdata</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">dataset_file</span><span class="p">,</span> <span class="n">num_parallel_workers</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">working_mode</span><span class="o">=</span><span class="s1">&#39;local&#39;</span><span class="p">,</span> <span class="n">hostname</span><span class="o">=</span><span class="s1">&#39;127.0.0.1&#39;</span><span class="p">,</span> <span class="n">port</span><span class="o">=</span><span class="mi">50051</span><span class="p">,</span>
+                 <span class="n">num_client</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">auto_shutdown</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_dataset_file</span> <span class="o">=</span> <span class="n">dataset_file</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_working_mode</span> <span class="o">=</span> <span class="n">working_mode</span>
+        <span class="k">if</span> <span class="n">num_parallel_workers</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">num_parallel_workers</span> <span class="o">=</span> <span class="mi">1</span>
+
+        <span class="k">def</span> <span class="nf">stop</span><span class="p">():</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_graph_data</span><span class="o">.</span><span class="n">stop</span><span class="p">()</span>
+
+        <span class="k">if</span> <span class="n">working_mode</span> <span class="ow">in</span> <span class="p">[</span><span class="s1">&#39;local&#39;</span><span class="p">,</span> <span class="s1">&#39;client&#39;</span><span class="p">]:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_graph_data</span> <span class="o">=</span> <span class="n">GraphDataClient</span><span class="p">(</span><span class="n">dataset_file</span><span class="p">,</span> <span class="n">num_parallel_workers</span><span class="p">,</span> <span class="n">working_mode</span><span class="p">,</span> <span class="n">hostname</span><span class="p">,</span> <span class="n">port</span><span class="p">)</span>
+            <span class="n">atexit</span><span class="o">.</span><span class="n">register</span><span class="p">(</span><span class="n">stop</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="n">working_mode</span> <span class="o">==</span> <span class="s1">&#39;server&#39;</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_graph_data</span> <span class="o">=</span> <span class="n">GraphDataServer</span><span class="p">(</span>
+                <span class="n">dataset_file</span><span class="p">,</span> <span class="n">num_parallel_workers</span><span class="p">,</span> <span class="n">hostname</span><span class="p">,</span> <span class="n">port</span><span class="p">,</span> <span class="n">num_client</span><span class="p">,</span> <span class="n">auto_shutdown</span><span class="p">)</span>
+            <span class="n">atexit</span><span class="o">.</span><span class="n">register</span><span class="p">(</span><span class="n">stop</span><span class="p">)</span>
+            <span class="k">try</span><span class="p">:</span>
+                <span class="k">while</span> <span class="bp">self</span><span class="o">.</span><span class="n">_graph_data</span><span class="o">.</span><span class="n">is_stopped</span><span class="p">()</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">True</span><span class="p">:</span>
+                    <span class="n">time</span><span class="o">.</span><span class="n">sleep</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span>
+            <span class="k">except</span> <span class="ne">KeyboardInterrupt</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="ne">Exception</span><span class="p">(</span><span class="s2">&quot;Graph data server receives KeyboardInterrupt.&quot;</span><span class="p">)</span>
+
+<div class="viewcode-block" id="GraphData.get_all_nodes"><a class="viewcode-back" href="../../../../api_python/dataset/mindspore.dataset.GraphData.html#mindspore.dataset.GraphData.get_all_nodes">[docs]</a>    <span class="nd">@check_gnn_get_all_nodes</span>
+    <span class="k">def</span> <span class="nf">get_all_nodes</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">node_type</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Get all nodes in the graph.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            node_type (int): Specify the type of node.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            numpy.ndarray, array of nodes.</span>
+
+<span class="sd">        Examples:</span>
+<span class="sd">            &gt;&gt;&gt; nodes = graph_dataset.get_all_nodes(node_type=1)</span>
+
+<span class="sd">        Raises:</span>
+<span class="sd">            TypeError: If `node_type` is not integer.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_working_mode</span> <span class="o">==</span> <span class="s1">&#39;server&#39;</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">Exception</span><span class="p">(</span><span class="s2">&quot;This method is not supported when working mode is server.&quot;</span><span class="p">)</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_graph_data</span><span class="o">.</span><span class="n">get_all_nodes</span><span class="p">(</span><span class="n">node_type</span><span class="p">)</span><span class="o">.</span><span class="n">as_array</span><span class="p">()</span></div>
+
+<div class="viewcode-block" id="GraphData.get_all_edges"><a class="viewcode-back" href="../../../../api_python/dataset/mindspore.dataset.GraphData.html#mindspore.dataset.GraphData.get_all_edges">[docs]</a>    <span class="nd">@check_gnn_get_all_edges</span>
+    <span class="k">def</span> <span class="nf">get_all_edges</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">edge_type</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Get all edges in the graph.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            edge_type (int): Specify the type of edge.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            numpy.ndarray, array of edges.</span>
+
+<span class="sd">        Examples:</span>
+<span class="sd">            &gt;&gt;&gt; edges = graph_dataset.get_all_edges(edge_type=0)</span>
+
+<span class="sd">        Raises:</span>
+<span class="sd">            TypeError: If `edge_type` is not integer.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_working_mode</span> <span class="o">==</span> <span class="s1">&#39;server&#39;</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">Exception</span><span class="p">(</span><span class="s2">&quot;This method is not supported when working mode is server.&quot;</span><span class="p">)</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_graph_data</span><span class="o">.</span><span class="n">get_all_edges</span><span class="p">(</span><span class="n">edge_type</span><span class="p">)</span><span class="o">.</span><span class="n">as_array</span><span class="p">()</span></div>
+
+<div class="viewcode-block" id="GraphData.get_nodes_from_edges"><a class="viewcode-back" href="../../../../api_python/dataset/mindspore.dataset.GraphData.html#mindspore.dataset.GraphData.get_nodes_from_edges">[docs]</a>    <span class="nd">@check_gnn_get_nodes_from_edges</span>
+    <span class="k">def</span> <span class="nf">get_nodes_from_edges</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">edge_list</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Get nodes from the edges.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            edge_list (Union[list, numpy.ndarray]): The given list of edges.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            numpy.ndarray, array of nodes.</span>
+
+<span class="sd">        Raises:</span>
+<span class="sd">            TypeError: If `edge_list` is not list or ndarray.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_working_mode</span> <span class="o">==</span> <span class="s1">&#39;server&#39;</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">Exception</span><span class="p">(</span><span class="s2">&quot;This method is not supported when working mode is server.&quot;</span><span class="p">)</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_graph_data</span><span class="o">.</span><span class="n">get_nodes_from_edges</span><span class="p">(</span><span class="n">edge_list</span><span class="p">)</span><span class="o">.</span><span class="n">as_array</span><span class="p">()</span></div>
+
+<div class="viewcode-block" id="GraphData.get_edges_from_nodes"><a class="viewcode-back" href="../../../../api_python/dataset/mindspore.dataset.GraphData.html#mindspore.dataset.GraphData.get_edges_from_nodes">[docs]</a>    <span class="nd">@check_gnn_get_edges_from_nodes</span>
+    <span class="k">def</span> <span class="nf">get_edges_from_nodes</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">node_list</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Get edges from the nodes.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            node_list (Union[list[tuple], numpy.ndarray]): The given list of pair nodes ID.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            numpy.ndarray, array of edges ID.</span>
+
+<span class="sd">        Examples:</span>
+<span class="sd">            &gt;&gt;&gt; edges = graph_dataset.get_edges_from_nodes(node_list=[(101, 201), (103, 207)])</span>
+
+<span class="sd">        Raises:</span>
+<span class="sd">            TypeError: If `edge_list` is not list or ndarray.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_working_mode</span> <span class="o">==</span> <span class="s1">&#39;server&#39;</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">Exception</span><span class="p">(</span><span class="s2">&quot;This method is not supported when working mode is server.&quot;</span><span class="p">)</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_graph_data</span><span class="o">.</span><span class="n">get_edges_from_nodes</span><span class="p">(</span><span class="n">node_list</span><span class="p">)</span><span class="o">.</span><span class="n">as_array</span><span class="p">()</span></div>
+
+<div class="viewcode-block" id="GraphData.get_all_neighbors"><a class="viewcode-back" href="../../../../api_python/dataset/mindspore.dataset.GraphData.html#mindspore.dataset.GraphData.get_all_neighbors">[docs]</a>    <span class="nd">@check_gnn_get_all_neighbors</span>
+    <span class="k">def</span> <span class="nf">get_all_neighbors</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">node_list</span><span class="p">,</span> <span class="n">neighbor_type</span><span class="p">,</span> <span class="n">output_format</span><span class="o">=</span><span class="n">OutputFormat</span><span class="o">.</span><span class="n">NORMAL</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Get `neighbor_type` neighbors of the nodes in `node_list`.</span>
+<span class="sd">        We try to use the following example to illustrate the definition of these formats. 1 represents connected</span>
+<span class="sd">        between two nodes, and 0 represents not connected.</span>
+
+<span class="sd">        .. list-table:: Adjacent Matrix</span>
+<span class="sd">           :widths: 20 20 20 20 20</span>
+<span class="sd">           :header-rows: 1</span>
+
+<span class="sd">           * -</span>
+<span class="sd">             - 0</span>
+<span class="sd">             - 1</span>
+<span class="sd">             - 2</span>
+<span class="sd">             - 3</span>
+<span class="sd">           * - 0</span>
+<span class="sd">             - 0</span>
+<span class="sd">             - 1</span>
+<span class="sd">             - 0</span>
+<span class="sd">             - 0</span>
+<span class="sd">           * - 1</span>
+<span class="sd">             - 0</span>
+<span class="sd">             - 0</span>
+<span class="sd">             - 1</span>
+<span class="sd">             - 0</span>
+<span class="sd">           * - 2</span>
+<span class="sd">             - 1</span>
+<span class="sd">             - 0</span>
+<span class="sd">             - 0</span>
+<span class="sd">             - 1</span>
+<span class="sd">           * - 3</span>
+<span class="sd">             - 1</span>
+<span class="sd">             - 0</span>
+<span class="sd">             - 0</span>
+<span class="sd">             - 0</span>
+
+<span class="sd">        .. list-table:: Normal Format</span>
+<span class="sd">           :widths: 20 20 20 20 20</span>
+<span class="sd">           :header-rows: 1</span>
+
+<span class="sd">           * - src</span>
+<span class="sd">             - 0</span>
+<span class="sd">             - 1</span>
+<span class="sd">             - 2</span>
+<span class="sd">             - 3</span>
+<span class="sd">           * - dst_0</span>
+<span class="sd">             - 1</span>
+<span class="sd">             - 2</span>
+<span class="sd">             - 0</span>
+<span class="sd">             - 1</span>
+<span class="sd">           * - dst_1</span>
+<span class="sd">             - -1</span>
+<span class="sd">             - -1</span>
+<span class="sd">             - 3</span>
+<span class="sd">             - -1</span>
+
+<span class="sd">        .. list-table:: COO Format</span>
+<span class="sd">           :widths: 20 20 20 20 20 20</span>
+<span class="sd">           :header-rows: 1</span>
+
+<span class="sd">           * - src</span>
+<span class="sd">             - 0</span>
+<span class="sd">             - 1</span>
+<span class="sd">             - 2</span>
+<span class="sd">             - 2</span>
+<span class="sd">             - 3</span>
+<span class="sd">           * - dst</span>
+<span class="sd">             - 1</span>
+<span class="sd">             - 2</span>
+<span class="sd">             - 0</span>
+<span class="sd">             - 3</span>
+<span class="sd">             - 1</span>
+
+<span class="sd">        .. list-table:: CSR Format</span>
+<span class="sd">           :widths: 40 20 20 20 20 20</span>
+<span class="sd">           :header-rows: 1</span>
+
+<span class="sd">           * - offsetTable</span>
+<span class="sd">             - 0</span>
+<span class="sd">             - 1</span>
+<span class="sd">             - 2</span>
+<span class="sd">             - 4</span>
+<span class="sd">             -</span>
+<span class="sd">           * - dstTable</span>
+<span class="sd">             - 1</span>
+<span class="sd">             - 2</span>
+<span class="sd">             - 0</span>
+<span class="sd">             - 3</span>
+<span class="sd">             - 1</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            node_list (Union[list, numpy.ndarray]): The given list of nodes.</span>
+<span class="sd">            neighbor_type (int): Specify the type of neighbor.</span>
+<span class="sd">            output_format (OutputFormat, optional): Output storage format (default=OutputFormat.NORMAL)</span>
+<span class="sd">                It can be any of [OutputFormat.NORMAL, OutputFormat.COO, OutputFormat.CSR].</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            For NORMAL format or COO format</span>
+<span class="sd">            numpy.ndarray which represents the array of neighbors will return.</span>
+<span class="sd">            As if CSR format is specified, two numpy.ndarrays will return.</span>
+<span class="sd">            The first one is offset table, the second one is neighbors</span>
+
+<span class="sd">        Examples:</span>
+<span class="sd">            &gt;&gt;&gt; from mindspore.dataset.engine import OutputFormat</span>
+<span class="sd">            &gt;&gt;&gt; nodes = graph_dataset.get_all_nodes(node_type=1)</span>
+<span class="sd">            &gt;&gt;&gt; neighbors = graph_dataset.get_all_neighbors(node_list=nodes, neighbor_type=2)</span>
+<span class="sd">            &gt;&gt;&gt; neighbors_coo = graph_dataset.get_all_neighbors(node_list=nodes, neighbor_type=2,</span>
+<span class="sd">            ...                                                 output_format=OutputFormat.COO)</span>
+<span class="sd">            &gt;&gt;&gt; offset_table, neighbors_csr = graph_dataset.get_all_neighbors(node_list=nodes, neighbor_type=2,</span>
+<span class="sd">            ...                                                               output_format=OutputFormat.CSR)</span>
+
+<span class="sd">        Raises:</span>
+<span class="sd">            TypeError: If `node_list` is not list or ndarray.</span>
+<span class="sd">            TypeError: If `neighbor_type` is not integer.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_working_mode</span> <span class="o">==</span> <span class="s1">&#39;server&#39;</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">Exception</span><span class="p">(</span><span class="s2">&quot;This method is not supported when working mode is server.&quot;</span><span class="p">)</span>
+        <span class="n">result_list</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_graph_data</span><span class="o">.</span><span class="n">get_all_neighbors</span><span class="p">(</span><span class="n">node_list</span><span class="p">,</span> <span class="n">neighbor_type</span><span class="p">,</span>
+                                                         <span class="n">DE_C_INTER_OUTPUT_FORMAT</span><span class="p">[</span><span class="n">output_format</span><span class="p">])</span><span class="o">.</span><span class="n">as_array</span><span class="p">()</span>
+        <span class="k">if</span> <span class="n">output_format</span> <span class="o">==</span> <span class="n">OutputFormat</span><span class="o">.</span><span class="n">CSR</span><span class="p">:</span>
+            <span class="n">offset_table</span> <span class="o">=</span> <span class="n">result_list</span><span class="p">[:</span><span class="nb">len</span><span class="p">(</span><span class="n">node_list</span><span class="p">)]</span>
+            <span class="n">neighbor_table</span> <span class="o">=</span> <span class="n">result_list</span><span class="p">[</span><span class="nb">len</span><span class="p">(</span><span class="n">node_list</span><span class="p">):]</span>
+            <span class="k">return</span> <span class="n">offset_table</span><span class="p">,</span> <span class="n">neighbor_table</span>
+        <span class="k">return</span> <span class="n">result_list</span></div>
+
+<div class="viewcode-block" id="GraphData.get_sampled_neighbors"><a class="viewcode-back" href="../../../../api_python/dataset/mindspore.dataset.GraphData.html#mindspore.dataset.GraphData.get_sampled_neighbors">[docs]</a>    <span class="nd">@check_gnn_get_sampled_neighbors</span>
+    <span class="k">def</span> <span class="nf">get_sampled_neighbors</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">node_list</span><span class="p">,</span> <span class="n">neighbor_nums</span><span class="p">,</span> <span class="n">neighbor_types</span><span class="p">,</span> <span class="n">strategy</span><span class="o">=</span><span class="n">SamplingStrategy</span><span class="o">.</span><span class="n">RANDOM</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Get sampled neighbor information.</span>
+
+<span class="sd">        The api supports multi-hop neighbor sampling. That is, the previous sampling result is used as the input of</span>
+<span class="sd">        next-hop sampling. A maximum of 6-hop are allowed.</span>
+
+<span class="sd">        The sampling result is tiled into a list in the format of [input node, 1-hop sampling result,</span>
+<span class="sd">        2-hop sampling result ...]</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            node_list (Union[list, numpy.ndarray]): The given list of nodes.</span>
+<span class="sd">            neighbor_nums (Union[list, numpy.ndarray]): Number of neighbors sampled per hop.</span>
+<span class="sd">            neighbor_types (Union[list, numpy.ndarray]): Neighbor type sampled per hop.</span>
+<span class="sd">            strategy (SamplingStrategy, optional): Sampling strategy (default=SamplingStrategy.RANDOM).</span>
+<span class="sd">                It can be any of [SamplingStrategy.RANDOM, SamplingStrategy.EDGE_WEIGHT].</span>
+
+<span class="sd">                - SamplingStrategy.RANDOM, random sampling with replacement.</span>
+<span class="sd">                - SamplingStrategy.EDGE_WEIGHT, sampling with edge weight as probability.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            numpy.ndarray, array of neighbors.</span>
+
+<span class="sd">        Examples:</span>
+<span class="sd">            &gt;&gt;&gt; nodes = graph_dataset.get_all_nodes(node_type=1)</span>
+<span class="sd">            &gt;&gt;&gt; neighbors = graph_dataset.get_sampled_neighbors(node_list=nodes, neighbor_nums=[2, 2],</span>
+<span class="sd">            ...                                                 neighbor_types=[2, 1])</span>
+
+<span class="sd">        Raises:</span>
+<span class="sd">            TypeError: If `node_list` is not list or ndarray.</span>
+<span class="sd">            TypeError: If `neighbor_nums` is not list or ndarray.</span>
+<span class="sd">            TypeError: If `neighbor_types` is not list or ndarray.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">strategy</span><span class="p">,</span> <span class="n">SamplingStrategy</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="s2">&quot;Wrong input type for strategy, should be enum of &#39;SamplingStrategy&#39;.&quot;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_working_mode</span> <span class="o">==</span> <span class="s1">&#39;server&#39;</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">Exception</span><span class="p">(</span><span class="s2">&quot;This method is not supported when working mode is server.&quot;</span><span class="p">)</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_graph_data</span><span class="o">.</span><span class="n">get_sampled_neighbors</span><span class="p">(</span>
+            <span class="n">node_list</span><span class="p">,</span> <span class="n">neighbor_nums</span><span class="p">,</span> <span class="n">neighbor_types</span><span class="p">,</span> <span class="n">DE_C_INTER_SAMPLING_STRATEGY</span><span class="p">[</span><span class="n">strategy</span><span class="p">])</span><span class="o">.</span><span class="n">as_array</span><span class="p">()</span></div>
+
+<div class="viewcode-block" id="GraphData.get_neg_sampled_neighbors"><a class="viewcode-back" href="../../../../api_python/dataset/mindspore.dataset.GraphData.html#mindspore.dataset.GraphData.get_neg_sampled_neighbors">[docs]</a>    <span class="nd">@check_gnn_get_neg_sampled_neighbors</span>
+    <span class="k">def</span> <span class="nf">get_neg_sampled_neighbors</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">node_list</span><span class="p">,</span> <span class="n">neg_neighbor_num</span><span class="p">,</span> <span class="n">neg_neighbor_type</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Get `neg_neighbor_type` negative sampled neighbors of the nodes in `node_list`.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            node_list (Union[list, numpy.ndarray]): The given list of nodes.</span>
+<span class="sd">            neg_neighbor_num (int): Number of neighbors sampled.</span>
+<span class="sd">            neg_neighbor_type (int): Specify the type of negative neighbor.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            numpy.ndarray, array of neighbors.</span>
+
+<span class="sd">        Examples:</span>
+<span class="sd">            &gt;&gt;&gt; nodes = graph_dataset.get_all_nodes(node_type=1)</span>
+<span class="sd">            &gt;&gt;&gt; neg_neighbors = graph_dataset.get_neg_sampled_neighbors(node_list=nodes, neg_neighbor_num=5,</span>
+<span class="sd">            ...                                                         neg_neighbor_type=2)</span>
+
+<span class="sd">        Raises:</span>
+<span class="sd">            TypeError: If `node_list` is not list or ndarray.</span>
+<span class="sd">            TypeError: If `neg_neighbor_num` is not integer.</span>
+<span class="sd">            TypeError: If `neg_neighbor_type` is not integer.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_working_mode</span> <span class="o">==</span> <span class="s1">&#39;server&#39;</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">Exception</span><span class="p">(</span><span class="s2">&quot;This method is not supported when working mode is server.&quot;</span><span class="p">)</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_graph_data</span><span class="o">.</span><span class="n">get_neg_sampled_neighbors</span><span class="p">(</span>
+            <span class="n">node_list</span><span class="p">,</span> <span class="n">neg_neighbor_num</span><span class="p">,</span> <span class="n">neg_neighbor_type</span><span class="p">)</span><span class="o">.</span><span class="n">as_array</span><span class="p">()</span></div>
+
+<div class="viewcode-block" id="GraphData.get_node_feature"><a class="viewcode-back" href="../../../../api_python/dataset/mindspore.dataset.GraphData.html#mindspore.dataset.GraphData.get_node_feature">[docs]</a>    <span class="nd">@check_gnn_get_node_feature</span>
+    <span class="k">def</span> <span class="nf">get_node_feature</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">node_list</span><span class="p">,</span> <span class="n">feature_types</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Get `feature_types` feature of the nodes in `node_list`.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            node_list (Union[list, numpy.ndarray]): The given list of nodes.</span>
+<span class="sd">            feature_types (Union[list, numpy.ndarray]): The given list of feature types.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            numpy.ndarray, array of features.</span>
+
+<span class="sd">        Examples:</span>
+<span class="sd">            &gt;&gt;&gt; nodes = graph_dataset.get_all_nodes(node_type=1)</span>
+<span class="sd">            &gt;&gt;&gt; features = graph_dataset.get_node_feature(node_list=nodes, feature_types=[2, 3])</span>
+
+<span class="sd">        Raises:</span>
+<span class="sd">            TypeError: If `node_list` is not list or ndarray.</span>
+<span class="sd">            TypeError: If `feature_types` is not list or ndarray.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_working_mode</span> <span class="o">==</span> <span class="s1">&#39;server&#39;</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">Exception</span><span class="p">(</span><span class="s2">&quot;This method is not supported when working mode is server.&quot;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">node_list</span><span class="p">,</span> <span class="nb">list</span><span class="p">):</span>
+            <span class="n">node_list</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">node_list</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int32</span><span class="p">)</span>
+        <span class="k">return</span> <span class="p">[</span>
+            <span class="n">t</span><span class="o">.</span><span class="n">as_array</span><span class="p">()</span> <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_graph_data</span><span class="o">.</span><span class="n">get_node_feature</span><span class="p">(</span>
+                <span class="n">Tensor</span><span class="p">(</span><span class="n">node_list</span><span class="p">),</span>
+                <span class="n">feature_types</span><span class="p">)]</span></div>
+
+<div class="viewcode-block" id="GraphData.get_edge_feature"><a class="viewcode-back" href="../../../../api_python/dataset/mindspore.dataset.GraphData.html#mindspore.dataset.GraphData.get_edge_feature">[docs]</a>    <span class="nd">@check_gnn_get_edge_feature</span>
+    <span class="k">def</span> <span class="nf">get_edge_feature</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">edge_list</span><span class="p">,</span> <span class="n">feature_types</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Get `feature_types` feature of the edges in `edge_list`.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            edge_list (Union[list, numpy.ndarray]): The given list of edges.</span>
+<span class="sd">            feature_types (Union[list, numpy.ndarray]): The given list of feature types.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            numpy.ndarray, array of features.</span>
+
+<span class="sd">        Examples:</span>
+<span class="sd">            &gt;&gt;&gt; edges = graph_dataset.get_all_edges(edge_type=0)</span>
+<span class="sd">            &gt;&gt;&gt; features = graph_dataset.get_edge_feature(edge_list=edges, feature_types=[1])</span>
+
+<span class="sd">        Raises:</span>
+<span class="sd">            TypeError: If `edge_list` is not list or ndarray.</span>
+<span class="sd">            TypeError: If `feature_types` is not list or ndarray.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_working_mode</span> <span class="o">==</span> <span class="s1">&#39;server&#39;</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">Exception</span><span class="p">(</span><span class="s2">&quot;This method is not supported when working mode is server.&quot;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">edge_list</span><span class="p">,</span> <span class="nb">list</span><span class="p">):</span>
+            <span class="n">edge_list</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">edge_list</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int32</span><span class="p">)</span>
+        <span class="k">return</span> <span class="p">[</span>
+            <span class="n">t</span><span class="o">.</span><span class="n">as_array</span><span class="p">()</span> <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_graph_data</span><span class="o">.</span><span class="n">get_edge_feature</span><span class="p">(</span>
+                <span class="n">Tensor</span><span class="p">(</span><span class="n">edge_list</span><span class="p">),</span>
+                <span class="n">feature_types</span><span class="p">)]</span></div>
+
+<div class="viewcode-block" id="GraphData.graph_info"><a class="viewcode-back" href="../../../../api_python/dataset/mindspore.dataset.GraphData.html#mindspore.dataset.GraphData.graph_info">[docs]</a>    <span class="k">def</span> <span class="nf">graph_info</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Get the meta information of the graph, including the number of nodes, the type of nodes,</span>
+<span class="sd">        the feature information of nodes, the number of edges, the type of edges, and the feature information of edges.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            dict, meta information of the graph. The key is node_type, edge_type, node_num, edge_num,</span>
+<span class="sd">            node_feature_type and edge_feature_type.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_working_mode</span> <span class="o">==</span> <span class="s1">&#39;server&#39;</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">Exception</span><span class="p">(</span><span class="s2">&quot;This method is not supported when working mode is server.&quot;</span><span class="p">)</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_graph_data</span><span class="o">.</span><span class="n">graph_info</span><span class="p">()</span></div>
+
+<div class="viewcode-block" id="GraphData.random_walk"><a class="viewcode-back" href="../../../../api_python/dataset/mindspore.dataset.GraphData.html#mindspore.dataset.GraphData.random_walk">[docs]</a>    <span class="nd">@check_gnn_random_walk</span>
+    <span class="k">def</span> <span class="nf">random_walk</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">target_nodes</span><span class="p">,</span> <span class="n">meta_path</span><span class="p">,</span> <span class="n">step_home_param</span><span class="o">=</span><span class="mf">1.0</span><span class="p">,</span> <span class="n">step_away_param</span><span class="o">=</span><span class="mf">1.0</span><span class="p">,</span> <span class="n">default_node</span><span class="o">=-</span><span class="mi">1</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Random walk in nodes.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            target_nodes (list[int]): Start node list in random walk</span>
+<span class="sd">            meta_path (list[int]): node type for each walk step</span>
+<span class="sd">            step_home_param (float, optional): return hyper parameter in node2vec algorithm (Default = 1.0).</span>
+<span class="sd">            step_away_param (float, optional): in out hyper parameter in node2vec algorithm (Default = 1.0).</span>
+<span class="sd">            default_node (int, optional): default node if no more neighbors found (Default = -1).</span>
+<span class="sd">                A default value of -1 indicates that no node is given.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            numpy.ndarray, array of nodes.</span>
+
+<span class="sd">        Examples:</span>
+<span class="sd">            &gt;&gt;&gt; nodes = graph_dataset.get_all_nodes(node_type=1)</span>
+<span class="sd">            &gt;&gt;&gt; walks = graph_dataset.random_walk(target_nodes=nodes, meta_path=[2, 1, 2])</span>
+
+<span class="sd">        Raises:</span>
+<span class="sd">            TypeError: If `target_nodes` is not list or ndarray.</span>
+<span class="sd">            TypeError: If `meta_path` is not list or ndarray.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_working_mode</span> <span class="o">==</span> <span class="s1">&#39;server&#39;</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">Exception</span><span class="p">(</span><span class="s2">&quot;This method is not supported when working mode is server.&quot;</span><span class="p">)</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_graph_data</span><span class="o">.</span><span class="n">random_walk</span><span class="p">(</span><span class="n">target_nodes</span><span class="p">,</span> <span class="n">meta_path</span><span class="p">,</span> <span class="n">step_home_param</span><span class="p">,</span> <span class="n">step_away_param</span><span class="p">,</span>
+                                            <span class="n">default_node</span><span class="p">)</span><span class="o">.</span><span class="n">as_array</span><span class="p">()</span></div></div>
+</pre></div>
+
+           </div>
+           
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>
+        &#169; Copyright 2021, MindSpore.
+
+    </p>
+  </div>
+    
+    
+    
+    Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    
+    provided by <a href="https://readthedocs.org">Read the Docs</a>. 
+
+</footer>
+        </div>
+      </div>
+
+    </section>
+
+  </div>
+  
+
+  <script type="text/javascript">
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script>
+
+  
+  
+    
+   
+
+</body>
+</html>

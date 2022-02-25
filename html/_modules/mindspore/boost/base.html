@@ -1,0 +1,746 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" >
+<head>
+  <meta charset="utf-8" />
+  
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  
+  <title>mindspore.boost.base &mdash; MindSpore master documentation</title>
+  
+
+  
+  <link rel="stylesheet" href="../../../_static/css/theme.css" type="text/css" />
+  <link rel="stylesheet" href="../../../_static/pygments.css" type="text/css" />
+
+  
+  
+
+  
+  
+
+  
+
+  
+  <!--[if lt IE 9]>
+    <script src="../../../_static/js/html5shiv.min.js"></script>
+  <![endif]-->
+  
+    
+      <script type="text/javascript" id="documentation_options" data-url_root="../../../" src="../../../_static/documentation_options.js"></script>
+        <script src="../../../_static/jquery.js"></script>
+        <script src="../../../_static/underscore.js"></script>
+        <script src="../../../_static/doctools.js"></script>
+        <script src="../../../_static/language_data.js"></script>
+        <script async="async" src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.5/latest.js?config=TeX-AMS-MML_HTMLorMML"></script>
+    
+    <script type="text/javascript" src="../../../_static/js/theme.js"></script>
+
+    
+    <link rel="index" title="Index" href="../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../search.html" /> 
+</head>
+
+<body class="wy-body-for-nav">
+
+   
+  <div class="wy-grid-for-nav">
+    
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+          
+
+          
+            <a href="../../../index.html" class="icon icon-home"> MindSpore
+          
+
+          
+          </a>
+
+          
+            
+            
+          
+
+          
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+
+          
+        </div>
+
+        
+        <div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="main navigation">
+          
+            
+            
+              
+            
+            
+              <p class="caption"><span class="caption-text">MindSpore Python API</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.html">mindspore</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.common.initializer.html">mindspore.common.initializer</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.communication.html">mindspore.communication</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.compression.html">mindspore.compression</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.context.html">mindspore.context</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.dataset.html">mindspore.dataset</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.dataset.audio.html">mindspore.dataset.audio</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.dataset.config.html">mindspore.dataset.config</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.dataset.text.html">mindspore.dataset.text</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.dataset.transforms.html">mindspore.dataset.transforms</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.dataset.vision.html">mindspore.dataset.vision</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.mindrecord.html">mindspore.mindrecord</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.nn.html">mindspore.nn</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.nn.probability.html">mindspore.nn.probability</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.nn.transformer.html">mindspore.nn.transformer</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.numpy.html">mindspore.numpy</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.ops.html">mindspore.ops</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.parallel.html">mindspore.parallel</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.parallel.nn.html">mindspore.parallel.nn</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.profiler.html">mindspore.profiler</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.scipy.html">mindspore.scipy</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.train.html">mindspore.train</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.boost.html">mindspore.boost (experimental)</a></li>
+</ul>
+<p class="caption"><span class="caption-text">MindSpore C++ API</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference external" href="https://www.mindspore.cn/lite/api/zh-CN/r1.6/api_cpp/mindspore.html">MindSpore Lite↗</a></li>
+</ul>
+
+            
+          
+        </div>
+        
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap">
+
+      
+      <nav class="wy-nav-top" aria-label="top navigation">
+        
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../../index.html">MindSpore</a>
+        
+      </nav>
+
+
+      <div class="wy-nav-content">
+        
+        <div class="rst-content">
+        
+          
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div role="navigation" aria-label="breadcrumbs navigation">
+
+  <ul class="wy-breadcrumbs">
+    
+      <li><a href="../../../index.html" class="icon icon-home"></a> &raquo;</li>
+        
+          <li><a href="../../index.html">Module code</a> &raquo;</li>
+        
+      <li>mindspore.boost.base</li>
+    
+    
+      <li class="wy-breadcrumbs-aside">
+        
+      </li>
+    
+  </ul>
+
+  
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+            
+  <h1>Source code for mindspore.boost.base</h1><div class="highlight"><pre>
+<span></span><span class="c1"># Copyright 2021 Huawei Technologies Co., Ltd</span>
+<span class="c1">#</span>
+<span class="c1"># Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);</span>
+<span class="c1"># you may not use this file except in compliance with the License.</span>
+<span class="c1"># You may obtain a copy of the License at</span>
+<span class="c1">#</span>
+<span class="c1"># http://www.apache.org/licenses/LICENSE-2.0</span>
+<span class="c1">#</span>
+<span class="c1"># Unless required by applicable law or agreed to in writing, software</span>
+<span class="c1"># distributed under the License is distributed on an &quot;AS IS&quot; BASIS,</span>
+<span class="c1"># WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.</span>
+<span class="c1"># See the License for the specific language governing permissions and</span>
+<span class="c1"># limitations under the License.</span>
+<span class="c1"># ============================================================================</span>
+<span class="sd">&quot;&quot;&quot;base process&quot;&quot;&quot;</span>
+<span class="kn">import</span> <span class="nn">os</span>
+<span class="kn">import</span> <span class="nn">time</span>
+<span class="kn">import</span> <span class="nn">math</span>
+<span class="kn">import</span> <span class="nn">copy</span>
+<span class="kn">import</span> <span class="nn">numpy</span> <span class="k">as</span> <span class="nn">np</span>
+<span class="kn">from</span> <span class="nn">scipy</span> <span class="kn">import</span> <span class="n">linalg</span> <span class="k">as</span> <span class="n">la</span>
+<span class="kn">from</span> <span class="nn">mindspore.context</span> <span class="kn">import</span> <span class="n">ParallelMode</span>
+<span class="kn">import</span> <span class="nn">mindspore.nn</span> <span class="k">as</span> <span class="nn">nn</span>
+<span class="kn">from</span> <span class="nn">mindspore.nn.optim</span> <span class="kn">import</span> <span class="n">LARS</span>
+<span class="kn">from</span> <span class="nn">mindspore</span> <span class="kn">import</span> <span class="n">log</span> <span class="k">as</span> <span class="n">logger</span>
+<span class="kn">from</span> <span class="nn">mindspore.common</span> <span class="kn">import</span> <span class="n">Parameter</span>
+<span class="kn">from</span> <span class="nn">mindspore.communication.management</span> <span class="kn">import</span> <span class="n">get_group_size</span>
+<span class="kn">from</span> <span class="nn">mindspore.train.serialization</span> <span class="kn">import</span> <span class="n">load_checkpoint</span>
+<span class="kn">from</span> <span class="nn">mindspore.parallel._utils</span> <span class="kn">import</span> <span class="n">_get_global_rank</span>
+<span class="kn">from</span> <span class="nn">mindspore.parallel._auto_parallel_context</span> <span class="kn">import</span> <span class="n">auto_parallel_context</span>
+<span class="kn">from</span> <span class="nn">.less_batch_normalization</span> <span class="kn">import</span> <span class="n">CommonHeadLastFN</span>
+
+
+<span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span><span class="s2">&quot;OptimizerProcess&quot;</span><span class="p">,</span> <span class="s2">&quot;ParameterProcess&quot;</span><span class="p">]</span>
+
+
+<div class="viewcode-block" id="OptimizerProcess"><a class="viewcode-back" href="../../../api_python/mindspore.boost.html#mindspore.boost.OptimizerProcess">[docs]</a><span class="k">class</span> <span class="nc">OptimizerProcess</span><span class="p">:</span>
+    <span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Process optimizer for Boost. Currently, this class supports adding GC(grad centralization) tags</span>
+<span class="sd">    and creating new optimizers.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">       opt (Cell): Optimizer used.</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; import numpy as np</span>
+<span class="sd">        &gt;&gt;&gt; from mindspore import Tensor, Parameter, nn</span>
+<span class="sd">        &gt;&gt;&gt; from mindspore import ops</span>
+<span class="sd">        &gt;&gt;&gt; from mindspore.boost import OptimizerProcess</span>
+<span class="sd">        &gt;&gt;&gt;</span>
+<span class="sd">        &gt;&gt;&gt; class Net(nn.Cell):</span>
+<span class="sd">        ...     def __init__(self, in_features, out_features):</span>
+<span class="sd">        ...         super(Net, self).__init__()</span>
+<span class="sd">        ...         self.weight = Parameter(Tensor(np.ones([in_features, out_features]).astype(np.float32)),</span>
+<span class="sd">        ...                                 name=&#39;weight&#39;)</span>
+<span class="sd">        ...         self.matmul = ops.MatMul()</span>
+<span class="sd">        ...</span>
+<span class="sd">        ...     def construct(self, x):</span>
+<span class="sd">        ...         output = self.matmul(x, self.weight)</span>
+<span class="sd">        ...         return output</span>
+<span class="sd">        ...</span>
+<span class="sd">        &gt;&gt;&gt; size, in_features, out_features = 16, 16, 10</span>
+<span class="sd">        &gt;&gt;&gt; network = Net(in_features, out_features)</span>
+<span class="sd">        &gt;&gt;&gt; optimizer = nn.Momentum(net.trainable_params(), learning_rate=0.1, momentum=0.9)</span>
+<span class="sd">        &gt;&gt;&gt; optimizer_process = OptimizerProcess(optimizer)</span>
+<span class="sd">        &gt;&gt;&gt; optimizer_process.add_grad_centralization(network)</span>
+<span class="sd">        &gt;&gt;&gt; optimizer = optimizer_process.generate_new_optimizer()</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">opt</span><span class="p">):</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">opt</span><span class="p">,</span> <span class="n">LARS</span><span class="p">):</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">is_lars</span> <span class="o">=</span> <span class="kc">True</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">single_opt</span> <span class="o">=</span> <span class="n">opt</span><span class="o">.</span><span class="n">opt</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">opt_class</span> <span class="o">=</span> <span class="nb">type</span><span class="p">(</span><span class="n">opt</span><span class="o">.</span><span class="n">opt</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">opt_init_args</span> <span class="o">=</span> <span class="n">opt</span><span class="o">.</span><span class="n">opt</span><span class="o">.</span><span class="n">init_args</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">lars_init_args</span> <span class="o">=</span> <span class="n">opt</span><span class="o">.</span><span class="n">init_args</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">learning_rate</span> <span class="o">=</span> <span class="n">opt</span><span class="o">.</span><span class="n">opt</span><span class="o">.</span><span class="n">init_learning_rate</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">is_lars</span> <span class="o">=</span> <span class="kc">False</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">single_opt</span> <span class="o">=</span> <span class="n">opt</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">opt_class</span> <span class="o">=</span> <span class="nb">type</span><span class="p">(</span><span class="n">opt</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">opt_init_args</span> <span class="o">=</span> <span class="n">opt</span><span class="o">.</span><span class="n">init_args</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">learning_rate</span> <span class="o">=</span> <span class="n">opt</span><span class="o">.</span><span class="n">init_learning_rate</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">origin_params</span> <span class="o">=</span> <span class="n">opt</span><span class="o">.</span><span class="n">init_params</span><span class="p">[</span><span class="s2">&quot;params&quot;</span><span class="p">]</span>
+
+<div class="viewcode-block" id="OptimizerProcess.build_params_dict"><a class="viewcode-back" href="../../../api_python/mindspore.boost.html#mindspore.boost.OptimizerProcess.build_params_dict">[docs]</a>    <span class="k">def</span> <span class="nf">build_params_dict</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">network</span><span class="p">):</span>
+        <span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Build the parameter&#39;s dict of the network.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            network (Cell): The training network.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">cells</span> <span class="o">=</span> <span class="n">network</span><span class="o">.</span><span class="n">cells_and_names</span><span class="p">()</span>
+        <span class="n">params_dict</span> <span class="o">=</span> <span class="p">{}</span>
+        <span class="k">for</span> <span class="n">_</span><span class="p">,</span> <span class="n">cell</span> <span class="ow">in</span> <span class="n">cells</span><span class="p">:</span>
+            <span class="k">for</span> <span class="n">par</span> <span class="ow">in</span> <span class="n">cell</span><span class="o">.</span><span class="n">get_parameters</span><span class="p">(</span><span class="n">expand</span><span class="o">=</span><span class="kc">False</span><span class="p">):</span>
+                <span class="n">params_dict</span><span class="p">[</span><span class="nb">id</span><span class="p">(</span><span class="n">par</span><span class="p">)]</span> <span class="o">=</span> <span class="n">cell</span>
+        <span class="k">return</span> <span class="n">params_dict</span></div>
+
+<div class="viewcode-block" id="OptimizerProcess.build_gc_params_group"><a class="viewcode-back" href="../../../api_python/mindspore.boost.html#mindspore.boost.OptimizerProcess.build_gc_params_group">[docs]</a>    <span class="k">def</span> <span class="nf">build_gc_params_group</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">params_dict</span><span class="p">,</span> <span class="n">parameters</span><span class="p">):</span>
+        <span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Build the parameter&#39;s group with grad centralization.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            params_dict (dict): The network&#39;s parameter dict.</span>
+<span class="sd">            parameters (list): The network&#39;s parameter list.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">group_params</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="k">for</span> <span class="n">group_param</span> <span class="ow">in</span> <span class="n">parameters</span><span class="p">:</span>
+            <span class="k">if</span> <span class="s1">&#39;order_params&#39;</span> <span class="ow">in</span> <span class="n">group_param</span><span class="o">.</span><span class="n">keys</span><span class="p">():</span>
+                <span class="n">group_params</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">group_param</span><span class="p">)</span>
+                <span class="k">continue</span>
+            <span class="n">params_gc_value</span> <span class="o">=</span> <span class="p">[]</span>
+            <span class="n">params_value</span> <span class="o">=</span> <span class="p">[]</span>
+            <span class="k">for</span> <span class="n">param</span> <span class="ow">in</span> <span class="n">group_param</span><span class="p">[</span><span class="s1">&#39;params&#39;</span><span class="p">]:</span>
+                <span class="k">if</span> <span class="s1">&#39;beta&#39;</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">param</span><span class="o">.</span><span class="n">name</span> <span class="ow">and</span> <span class="s1">&#39;gamma&#39;</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">param</span><span class="o">.</span><span class="n">name</span> <span class="ow">and</span> <span class="s1">&#39;bias&#39;</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">param</span><span class="o">.</span><span class="n">name</span><span class="p">:</span>
+                    <span class="n">param_cell</span> <span class="o">=</span> <span class="n">params_dict</span><span class="p">[</span><span class="nb">id</span><span class="p">(</span><span class="n">param</span><span class="p">)]</span>
+                    <span class="k">if</span> <span class="p">(</span><span class="nb">isinstance</span><span class="p">(</span><span class="n">param_cell</span><span class="p">,</span> <span class="n">nn</span><span class="o">.</span><span class="n">Conv2d</span><span class="p">)</span> <span class="ow">and</span> <span class="n">param_cell</span><span class="o">.</span><span class="n">group</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">)</span> <span class="ow">or</span> \
+                        <span class="nb">isinstance</span><span class="p">(</span><span class="n">param_cell</span><span class="p">,</span> <span class="n">CommonHeadLastFN</span><span class="p">):</span>
+                        <span class="n">params_value</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">param</span><span class="p">)</span>
+                    <span class="k">else</span><span class="p">:</span>
+                        <span class="n">params_gc_value</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">param</span><span class="p">)</span>
+                <span class="k">else</span><span class="p">:</span>
+                    <span class="n">params_value</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">param</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">params_gc_value</span><span class="p">:</span>
+                <span class="n">new_group_param</span> <span class="o">=</span> <span class="n">copy</span><span class="o">.</span><span class="n">deepcopy</span><span class="p">(</span><span class="n">group_param</span><span class="p">)</span>
+                <span class="n">new_group_param</span><span class="p">[</span><span class="s1">&#39;params&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="n">params_gc_value</span>
+                <span class="n">new_group_param</span><span class="p">[</span><span class="s1">&#39;grad_centralization&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="kc">True</span>
+                <span class="n">group_params</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">new_group_param</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">params_value</span><span class="p">:</span>
+                <span class="n">new_group_param</span> <span class="o">=</span> <span class="n">copy</span><span class="o">.</span><span class="n">deepcopy</span><span class="p">(</span><span class="n">group_param</span><span class="p">)</span>
+                <span class="n">new_group_param</span><span class="p">[</span><span class="s1">&#39;params&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="n">params_value</span>
+                <span class="n">group_params</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">new_group_param</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">group_params</span></div>
+
+<div class="viewcode-block" id="OptimizerProcess.add_grad_centralization"><a class="viewcode-back" href="../../../api_python/mindspore.boost.html#mindspore.boost.OptimizerProcess.add_grad_centralization">[docs]</a>    <span class="k">def</span> <span class="nf">add_grad_centralization</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">network</span><span class="p">):</span>
+        <span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Add gradient centralization.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            network (Cell): The training network.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">params_dict</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">build_params_dict</span><span class="p">(</span><span class="n">network</span><span class="p">)</span>
+
+        <span class="n">parameters</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">origin_params</span>
+        <span class="k">if</span> <span class="n">parameters</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">parameters</span><span class="p">,</span> <span class="nb">list</span><span class="p">):</span>
+            <span class="n">parameters</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">parameters</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">parameters</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;Optimizer got an empty parameter list.&quot;</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">parameters</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="p">(</span><span class="nb">dict</span><span class="p">,</span> <span class="n">Parameter</span><span class="p">)):</span>
+            <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="s2">&quot;Only a list of Parameter or dict can be supported.&quot;</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">parameters</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">Parameter</span><span class="p">):</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">&quot;Only group parameters support gradient centralization.&quot;</span><span class="p">)</span>
+            <span class="k">return</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">origin_params</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">build_gc_params_group</span><span class="p">(</span><span class="n">params_dict</span><span class="p">,</span> <span class="n">parameters</span><span class="p">)</span></div>
+
+<div class="viewcode-block" id="OptimizerProcess.generate_new_optimizer"><a class="viewcode-back" href="../../../api_python/mindspore.boost.html#mindspore.boost.OptimizerProcess.generate_new_optimizer">[docs]</a>    <span class="k">def</span> <span class="nf">generate_new_optimizer</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Generate new optimizer.&quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">learning_rate</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">learning_rate</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">single_opt</span><span class="o">.</span><span class="n">learning_rate</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">is_lars</span><span class="p">:</span>
+            <span class="n">opt</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">opt_class</span><span class="p">(</span><span class="n">params</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">origin_params</span><span class="p">,</span> <span class="n">learning_rate</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">learning_rate</span><span class="p">,</span> <span class="o">**</span><span class="bp">self</span><span class="o">.</span><span class="n">opt_init_args</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">opt</span> <span class="o">=</span> <span class="n">LARS</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">opt_class</span><span class="p">(</span><span class="n">params</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">origin_params</span><span class="p">,</span> <span class="n">learning_rate</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">learning_rate</span><span class="p">,</span> \
+                                      <span class="o">**</span><span class="bp">self</span><span class="o">.</span><span class="n">opt_init_args</span><span class="p">),</span> <span class="o">**</span><span class="bp">self</span><span class="o">.</span><span class="n">lars_init_args</span><span class="p">)</span>
+
+        <span class="k">return</span> <span class="n">opt</span></div></div>
+
+
+<div class="viewcode-block" id="ParameterProcess"><a class="viewcode-back" href="../../../api_python/mindspore.boost.html#mindspore.boost.ParameterProcess">[docs]</a><span class="k">class</span> <span class="nc">ParameterProcess</span><span class="p">:</span>
+    <span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Process parameter for Boost. Currently, this class supports creating group parameters</span>
+<span class="sd">    and automatically setting gradient segmentation point.</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; from mindspore import Tensor, Parameter, nn</span>
+<span class="sd">        &gt;&gt;&gt; import mindspore.ops as ops</span>
+<span class="sd">        &gt;&gt;&gt; from mindspore.boost import OptimizerProcess</span>
+<span class="sd">        &gt;&gt;&gt;</span>
+<span class="sd">        &gt;&gt;&gt; class Net(nn.Cell):</span>
+<span class="sd">        ...     def __init__(self, in_features, out_features):</span>
+<span class="sd">        ...         super(Net, self).__init__()</span>
+<span class="sd">        ...         self.weight = Parameter(Tensor(np.ones([in_features, out_features]).astype(np.float32)),</span>
+<span class="sd">        ...                                 name=&#39;weight&#39;)</span>
+<span class="sd">        ...         self.weight2 = Parameter(Tensor(np.ones([in_features, out_features]).astype(np.float32)),</span>
+<span class="sd">        ...                                 name=&#39;weight2&#39;)</span>
+<span class="sd">        ...         self.matmul = ops.MatMul()</span>
+<span class="sd">        ...         self.matmul2 = ops.MatMul()</span>
+<span class="sd">        ...</span>
+<span class="sd">        ...     def construct(self, x):</span>
+<span class="sd">        ...         output = self.matmul(x, self.weight)</span>
+<span class="sd">        ...         output2 = self.matmul2(x, self.weight2)</span>
+<span class="sd">        ...         return output + output2</span>
+<span class="sd">        ...</span>
+<span class="sd">        &gt;&gt;&gt; size, in_features, out_features = 16, 16, 10</span>
+<span class="sd">        &gt;&gt;&gt; network = Net(in_features, out_features)</span>
+<span class="sd">        &gt;&gt;&gt; new_parameter = net.trainable_params()[:1]</span>
+<span class="sd">        &gt;&gt;&gt; parameter_process = ParameterProcess()</span>
+<span class="sd">        &gt;&gt;&gt; group_params = parameter_process.generate_group_params(new_parameter, net.trainable_params())</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_parameter_indices</span> <span class="o">=</span> <span class="mi">1</span>
+
+<div class="viewcode-block" id="ParameterProcess.assign_parameter_group"><a class="viewcode-back" href="../../../api_python/mindspore.boost.html#mindspore.boost.ParameterProcess.assign_parameter_group">[docs]</a>    <span class="k">def</span> <span class="nf">assign_parameter_group</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">parameters</span><span class="p">,</span> <span class="n">split_point</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+        <span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Assign parameter group.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            parameters (list): The network&#39;s parameter list.</span>
+<span class="sd">            split_point (list): The gradient split point of this network. default: None.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">parameters</span><span class="p">,</span> <span class="p">(</span><span class="nb">list</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">))</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">parameters</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">parameters</span>
+
+        <span class="n">parameter_len</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">parameters</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">split_point</span><span class="p">:</span>
+            <span class="n">split_parameter_index</span> <span class="o">=</span> <span class="n">split_point</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">split_parameter_index</span> <span class="o">=</span> <span class="p">[</span><span class="n">parameter_len</span> <span class="o">//</span> <span class="mi">2</span><span class="p">]</span>
+        <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">parameter_len</span><span class="p">):</span>
+            <span class="k">if</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">split_parameter_index</span><span class="p">:</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_parameter_indices</span> <span class="o">+=</span> <span class="mi">1</span>
+            <span class="n">parameters</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="o">.</span><span class="n">comm_fusion</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_parameter_indices</span>
+        <span class="k">return</span> <span class="n">parameters</span></div>
+
+<div class="viewcode-block" id="ParameterProcess.generate_group_params"><a class="viewcode-back" href="../../../api_python/mindspore.boost.html#mindspore.boost.ParameterProcess.generate_group_params">[docs]</a>    <span class="k">def</span> <span class="nf">generate_group_params</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">parameters</span><span class="p">,</span> <span class="n">origin_params</span><span class="p">):</span>
+        <span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Generate group parameters.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            parameters (list): The network&#39;s parameter list.</span>
+<span class="sd">            origin_params (list): The network&#39;s origin parameter list.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">origin_params_copy</span> <span class="o">=</span> <span class="n">origin_params</span>
+        <span class="k">if</span> <span class="n">origin_params_copy</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">origin_params_copy</span><span class="p">,</span> <span class="nb">list</span><span class="p">):</span>
+                <span class="n">origin_params_copy</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">origin_params_copy</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">origin_params_copy</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;Optimizer got an empty parameter list.&quot;</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">origin_params_copy</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="p">(</span><span class="nb">dict</span><span class="p">,</span> <span class="n">Parameter</span><span class="p">)):</span>
+            <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="s2">&quot;Only a list of Parameter or dict can be supported.&quot;</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">origin_params_copy</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">Parameter</span><span class="p">):</span>
+            <span class="n">group_params</span> <span class="o">=</span> <span class="p">[{</span><span class="s2">&quot;params&quot;</span><span class="p">:</span> <span class="n">parameters</span><span class="p">}]</span>
+            <span class="k">return</span> <span class="n">group_params</span>
+
+        <span class="n">group_params</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="n">params_name</span> <span class="o">=</span> <span class="p">[</span><span class="n">param</span><span class="o">.</span><span class="n">name</span> <span class="k">for</span> <span class="n">param</span> <span class="ow">in</span> <span class="n">parameters</span><span class="p">]</span>
+        <span class="n">new_params_count</span> <span class="o">=</span> <span class="n">copy</span><span class="o">.</span><span class="n">deepcopy</span><span class="p">(</span><span class="n">params_name</span><span class="p">)</span>
+        <span class="n">new_params_clone</span> <span class="o">=</span> <span class="p">{}</span>
+        <span class="n">max_key_number</span> <span class="o">=</span> <span class="mi">0</span>
+        <span class="k">for</span> <span class="n">group_param</span> <span class="ow">in</span> <span class="n">origin_params_copy</span><span class="p">:</span>
+            <span class="k">if</span> <span class="s1">&#39;order_params&#39;</span> <span class="ow">in</span> <span class="n">group_param</span><span class="o">.</span><span class="n">keys</span><span class="p">():</span>
+                <span class="n">new_group_param</span> <span class="o">=</span> <span class="n">copy</span><span class="o">.</span><span class="n">deepcopy</span><span class="p">(</span><span class="n">group_param</span><span class="p">)</span>
+                <span class="n">new_group_param</span><span class="p">[</span><span class="s1">&#39;order_params&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="n">parameters</span>
+                <span class="n">group_params</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">new_group_param</span><span class="p">)</span>
+                <span class="k">continue</span>
+            <span class="n">params_value</span> <span class="o">=</span> <span class="p">[]</span>
+            <span class="k">for</span> <span class="n">param</span> <span class="ow">in</span> <span class="n">group_param</span><span class="p">[</span><span class="s1">&#39;params&#39;</span><span class="p">]:</span>
+                <span class="k">if</span> <span class="n">param</span><span class="o">.</span><span class="n">name</span> <span class="ow">in</span> <span class="n">params_name</span><span class="p">:</span>
+                    <span class="n">index</span> <span class="o">=</span> <span class="n">params_name</span><span class="o">.</span><span class="n">index</span><span class="p">(</span><span class="n">param</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+                    <span class="n">params_value</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">parameters</span><span class="p">[</span><span class="n">index</span><span class="p">])</span>
+                    <span class="n">new_params_count</span><span class="o">.</span><span class="n">remove</span><span class="p">(</span><span class="n">param</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+            <span class="n">new_group_param</span> <span class="o">=</span> <span class="n">copy</span><span class="o">.</span><span class="n">deepcopy</span><span class="p">(</span><span class="n">group_param</span><span class="p">)</span>
+            <span class="n">new_group_param</span><span class="p">[</span><span class="s1">&#39;params&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="n">params_value</span>
+            <span class="n">group_params</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">new_group_param</span><span class="p">)</span>
+            <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">group_param</span><span class="o">.</span><span class="n">keys</span><span class="p">())</span> <span class="o">&gt;</span> <span class="n">max_key_number</span><span class="p">:</span>
+                <span class="n">max_key_number</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">group_param</span><span class="o">.</span><span class="n">keys</span><span class="p">())</span>
+                <span class="n">new_params_clone</span> <span class="o">=</span> <span class="n">copy</span><span class="o">.</span><span class="n">deepcopy</span><span class="p">(</span><span class="n">group_param</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">new_params_count</span><span class="p">:</span>
+            <span class="n">params_value</span> <span class="o">=</span> <span class="p">[]</span>
+            <span class="k">for</span> <span class="n">param</span> <span class="ow">in</span> <span class="n">new_params_count</span><span class="p">:</span>
+                <span class="n">index</span> <span class="o">=</span> <span class="n">params_name</span><span class="o">.</span><span class="n">index</span><span class="p">(</span><span class="n">param</span><span class="p">)</span>
+                <span class="n">params_value</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">parameters</span><span class="p">[</span><span class="n">index</span><span class="p">])</span>
+            <span class="k">if</span> <span class="n">new_params_clone</span><span class="p">:</span>
+                <span class="n">new_params_clone</span><span class="p">[</span><span class="s1">&#39;params&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="n">params_value</span>
+                <span class="n">group_params</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">new_params_clone</span><span class="p">)</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">group_params</span><span class="o">.</span><span class="n">append</span><span class="p">({</span><span class="s2">&quot;params&quot;</span><span class="p">:</span> <span class="n">params_value</span><span class="p">})</span>
+        <span class="k">return</span> <span class="n">group_params</span></div></div>
+
+
+<span class="k">def</span> <span class="nf">_get_local_pca_mat_path</span><span class="p">(</span><span class="n">weight_load_dir</span><span class="p">,</span> <span class="n">pca_mat_path</span><span class="p">,</span> <span class="n">n_component</span><span class="p">,</span> <span class="n">device_number</span><span class="p">,</span> <span class="n">network</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    get local pca mat path.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        weight_load_dir (str): The weight(ckpt) file directory to be load.</span>
+<span class="sd">        pca_mat_path (str): the path to load pca mat. Default: None.</span>
+<span class="sd">        n_component (int): pca component.</span>
+<span class="sd">        device_number (int): device number.</span>
+<span class="sd">        network (Cell): The network.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="k">if</span> <span class="n">pca_mat_path</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">exists</span><span class="p">(</span><span class="n">pca_mat_path</span><span class="p">)</span> <span class="ow">and</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">isfile</span><span class="p">(</span><span class="n">pca_mat_path</span><span class="p">)</span> <span class="ow">and</span> \
+            <span class="n">pca_mat_path</span><span class="o">.</span><span class="n">endswith</span><span class="p">(</span><span class="s2">&quot;.npy&quot;</span><span class="p">):</span>
+        <span class="n">full_pca_mat_path</span> <span class="o">=</span> <span class="n">pca_mat_path</span>
+        <span class="n">pca_mat_exist</span> <span class="o">=</span> <span class="kc">True</span>
+
+    <span class="k">else</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">weight_load_dir</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">exists</span><span class="p">(</span><span class="n">weight_load_dir</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">isdir</span><span class="p">(</span><span class="n">weight_load_dir</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;The weight_load_dir: </span><span class="si">{}</span><span class="s2"> is None / not exists / not directory.&quot;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">weight_load_dir</span><span class="p">))</span>
+
+        <span class="n">full_pca_mat_path</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">weight_load_dir</span><span class="p">,</span> <span class="s2">&quot;pca_mat_temp.npy&quot;</span><span class="p">)</span>
+        <span class="n">pca_mat_exist</span> <span class="o">=</span> <span class="kc">False</span>
+
+    <span class="n">save_pca_end_path</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">dirname</span><span class="p">(</span><span class="n">full_pca_mat_path</span><span class="p">),</span> <span class="s2">&quot;save_pca_end.txt&quot;</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">exists</span><span class="p">(</span><span class="n">save_pca_end_path</span><span class="p">):</span>
+        <span class="n">os</span><span class="o">.</span><span class="n">remove</span><span class="p">(</span><span class="n">save_pca_end_path</span><span class="p">)</span>
+
+    <span class="n">rank</span> <span class="o">=</span> <span class="n">_get_global_rank</span><span class="p">()</span>
+    <span class="n">local_pca_mat_path</span> <span class="o">=</span> <span class="n">full_pca_mat_path</span><span class="p">[:</span><span class="o">-</span><span class="mi">4</span><span class="p">]</span> <span class="o">+</span> <span class="s2">&quot;_rank_&quot;</span> <span class="o">+</span> <span class="nb">str</span><span class="p">(</span><span class="n">rank</span><span class="p">)</span> <span class="o">+</span> <span class="s2">&quot;.npy&quot;</span>
+    <span class="k">if</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">exists</span><span class="p">(</span><span class="n">local_pca_mat_path</span><span class="p">):</span>
+        <span class="n">os</span><span class="o">.</span><span class="n">remove</span><span class="p">(</span><span class="n">local_pca_mat_path</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">rank</span> <span class="o">%</span> <span class="n">device_number</span> <span class="o">!=</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">local_pca_mat_path</span>
+
+    <span class="k">if</span> <span class="n">pca_mat_exist</span><span class="p">:</span>
+        <span class="n">pca_mat</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="n">full_pca_mat_path</span><span class="p">)</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">data</span> <span class="o">=</span> <span class="n">_load_weights</span><span class="p">(</span><span class="n">weight_load_dir</span><span class="p">,</span> <span class="n">network</span><span class="p">)</span>
+        <span class="n">pca_mat</span> <span class="o">=</span> <span class="n">_compute_pca_mat</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">n_component</span><span class="p">)</span>
+        <span class="n">np</span><span class="o">.</span><span class="n">save</span><span class="p">(</span><span class="n">full_pca_mat_path</span><span class="p">,</span> <span class="n">pca_mat</span><span class="p">)</span>
+    <span class="n">_save_local_pca_mat</span><span class="p">(</span><span class="n">pca_mat</span><span class="p">,</span> <span class="n">full_pca_mat_path</span><span class="p">,</span> <span class="n">n_component</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">local_pca_mat_path</span>
+
+
+<span class="k">def</span> <span class="nf">_load_weights</span><span class="p">(</span><span class="n">weight_load_dir</span><span class="p">,</span> <span class="n">network</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    load weights.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        weight_load_dir (str): The weight(ckpt) file directory to be load.</span>
+<span class="sd">        network (Cell): The network.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">param_requires_grad_list</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">param</span> <span class="ow">in</span> <span class="n">network</span><span class="o">.</span><span class="n">trainable_params</span><span class="p">():</span>
+        <span class="n">param_requires_grad_list</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">param</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+
+    <span class="n">param_mat_tuple</span> <span class="o">=</span> <span class="p">()</span>
+    <span class="n">weight_file_list</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">listdir</span><span class="p">(</span><span class="n">weight_load_dir</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">file</span> <span class="ow">in</span> <span class="n">weight_file_list</span><span class="p">:</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">file</span><span class="o">.</span><span class="n">endswith</span><span class="p">(</span><span class="s1">&#39;.ckpt&#39;</span><span class="p">):</span>
+            <span class="k">continue</span>
+        <span class="n">file_path</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">weight_load_dir</span><span class="p">,</span> <span class="n">file</span><span class="p">)</span>
+        <span class="n">param_dict</span> <span class="o">=</span> <span class="n">load_checkpoint</span><span class="p">(</span><span class="n">file_path</span><span class="p">)</span>
+        <span class="n">param_tuple</span> <span class="o">=</span> <span class="p">()</span>
+        <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">param_dict</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+            <span class="k">if</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">param_requires_grad_list</span><span class="p">:</span>
+                <span class="n">param_tuple</span> <span class="o">+=</span> <span class="p">(</span><span class="n">value</span><span class="o">.</span><span class="n">asnumpy</span><span class="p">()</span><span class="o">.</span><span class="n">reshape</span><span class="p">((</span><span class="mi">1</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">)),)</span>
+        <span class="n">param</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">(</span><span class="n">param_tuple</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+        <span class="n">param_mat_tuple</span> <span class="o">+=</span> <span class="p">(</span><span class="n">param</span><span class="p">,)</span>
+    <span class="n">param_mat</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">(</span><span class="n">param_mat_tuple</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">param_mat</span>
+
+
+<span class="k">def</span> <span class="nf">_compute_pca_mat</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">n_component</span><span class="p">,</span> <span class="n">randomized</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    compute pca mat.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        data (array): array-like of shape (n_samples, n_features)</span>
+<span class="sd">            Training data, where `n_samples` is the number of samples</span>
+<span class="sd">            and `n_features` is the number of features.</span>
+<span class="sd">        n_component (int): pca component.</span>
+<span class="sd">        randomized (bool) if use randomized svd.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="k">if</span> <span class="n">data</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">&lt;</span> <span class="n">n_component</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;The samples: </span><span class="si">{}</span><span class="s2"> is less than: n_component </span><span class="si">{}</span><span class="s2">.&quot;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">n_component</span><span class="p">))</span>
+
+    <span class="k">if</span> <span class="n">randomized</span><span class="p">:</span>
+        <span class="n">components</span> <span class="o">=</span> <span class="n">_randomized_svd</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">n_component</span><span class="p">)</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">components</span> <span class="o">=</span> <span class="n">_full_svd</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">n_component</span><span class="p">)</span>
+
+    <span class="k">return</span> <span class="n">components</span>
+
+
+<span class="k">def</span> <span class="nf">_randomized_svd</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">n_component</span><span class="p">,</span> <span class="n">n_oversample</span><span class="o">=</span><span class="mi">10</span><span class="p">,</span> <span class="n">n_iter</span><span class="o">=</span><span class="mi">1</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    compute pca mat use randomized svd.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        data (array): array-like of shape (n_samples, n_features)</span>
+<span class="sd">            Training data, where `n_samples` is the number of samples</span>
+<span class="sd">            and `n_features` is the number of features.</span>
+<span class="sd">        n_component (int): pca component.</span>
+<span class="sd">        n_oversample (int): oversample num</span>
+<span class="sd">        n_iter (int): iteration count</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">mean</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+    <span class="n">data</span> <span class="o">-=</span> <span class="n">mean</span>
+    <span class="n">n_random</span> <span class="o">=</span> <span class="n">n_component</span> <span class="o">+</span> <span class="n">n_oversample</span>
+    <span class="n">n_samples</span><span class="p">,</span> <span class="n">n_features</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">shape</span>
+    <span class="n">transpose</span> <span class="o">=</span> <span class="n">n_samples</span> <span class="o">&lt;</span> <span class="n">n_features</span>
+    <span class="k">if</span> <span class="n">transpose</span><span class="p">:</span>
+        <span class="n">data</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">T</span>
+    <span class="n">q_mat</span> <span class="o">=</span> <span class="n">_randomized_range_finder</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">n_random</span><span class="p">,</span> <span class="n">n_iter</span><span class="p">)</span>
+    <span class="n">b_mat</span> <span class="o">=</span> <span class="n">q_mat</span><span class="o">.</span><span class="n">T</span> <span class="o">@</span> <span class="n">data</span>
+    <span class="n">u_hat</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">vt_mat</span> <span class="o">=</span> <span class="n">la</span><span class="o">.</span><span class="n">svd</span><span class="p">(</span><span class="n">b_mat</span><span class="p">,</span> <span class="n">full_matrices</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+    <span class="k">del</span> <span class="n">b_mat</span>
+    <span class="n">u_mat</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">dot</span><span class="p">(</span><span class="n">q_mat</span><span class="p">,</span> <span class="n">u_hat</span><span class="p">)</span>
+    <span class="n">u_mat</span><span class="p">,</span> <span class="n">vt_mat</span> <span class="o">=</span> <span class="n">_svd_flip</span><span class="p">(</span><span class="n">u_mat</span><span class="p">,</span> <span class="n">vt_mat</span><span class="p">,</span> <span class="n">transpose</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">transpose</span><span class="p">:</span>
+        <span class="n">components</span> <span class="o">=</span> <span class="n">u_mat</span><span class="p">[:,</span> <span class="p">:</span><span class="n">n_component</span><span class="p">]</span><span class="o">.</span><span class="n">T</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">components</span> <span class="o">=</span> <span class="n">vt_mat</span><span class="p">[:</span><span class="n">n_component</span><span class="p">,</span> <span class="p">:]</span>
+    <span class="k">return</span> <span class="n">components</span>
+
+
+<span class="k">def</span> <span class="nf">_full_svd</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">n_component</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    compute pca mat use full svd.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        data (array): array-like of shape (n_samples, n_features)</span>
+<span class="sd">            Training data, where `n_samples` is the number of samples</span>
+<span class="sd">            and `n_features` is the number of features.</span>
+<span class="sd">        n_component (int): pca component.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">mean</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+    <span class="n">data</span> <span class="o">-=</span> <span class="n">mean</span>
+    <span class="n">u</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">v</span> <span class="o">=</span> <span class="n">la</span><span class="o">.</span><span class="n">svd</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">full_matrices</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+    <span class="n">_</span><span class="p">,</span> <span class="n">v</span> <span class="o">=</span> <span class="n">_svd_flip</span><span class="p">(</span><span class="n">u</span><span class="p">,</span> <span class="n">v</span><span class="p">)</span>
+    <span class="n">components</span> <span class="o">=</span> <span class="n">v</span><span class="p">[:</span><span class="n">n_component</span><span class="p">]</span>
+    <span class="k">return</span> <span class="n">components</span>
+
+
+<span class="k">def</span> <span class="nf">_randomized_range_finder</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">size</span><span class="p">,</span> <span class="n">n_iter</span><span class="o">=</span><span class="mi">1</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    compute pca mat use randomized svd.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        data (array): array-like of shape (n_samples, n_features)</span>
+<span class="sd">            Training data, where `n_samples` is the number of samples</span>
+<span class="sd">            and `n_features` is the number of features.</span>
+<span class="sd">        size (int): n_component + n_oversample.</span>
+<span class="sd">        n_iter (int): iteration count</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">q_mat</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">normal</span><span class="p">(</span><span class="n">size</span><span class="o">=</span><span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="n">size</span><span class="p">))</span>
+
+    <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">n_iter</span><span class="p">):</span>
+        <span class="n">q_mat</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">la</span><span class="o">.</span><span class="n">lu</span><span class="p">(</span><span class="n">data</span> <span class="o">@</span> <span class="n">q_mat</span><span class="p">,</span> <span class="n">permute_l</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+        <span class="n">q_mat</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">la</span><span class="o">.</span><span class="n">lu</span><span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">T</span> <span class="o">@</span> <span class="n">q_mat</span><span class="p">,</span> <span class="n">permute_l</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+
+    <span class="n">q_mat</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">la</span><span class="o">.</span><span class="n">qr</span><span class="p">(</span><span class="n">data</span> <span class="o">@</span> <span class="n">q_mat</span><span class="p">,</span> <span class="n">mode</span><span class="o">=</span><span class="s2">&quot;economic&quot;</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">q_mat</span>
+
+
+<span class="k">def</span> <span class="nf">_svd_flip</span><span class="p">(</span><span class="n">u</span><span class="p">,</span> <span class="n">v</span><span class="p">,</span> <span class="n">transpose</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    svd flip.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        u (ndarray): the output of `linalg.svd`.</span>
+<span class="sd">        v (ndarray): the output of `linalg.svd`.</span>
+<span class="sd">        transpose (bool): if data is transposed.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">transpose</span><span class="p">:</span>
+        <span class="n">max_abs_cols</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">argmax</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">u</span><span class="p">),</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+        <span class="n">signs</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">sign</span><span class="p">(</span><span class="n">u</span><span class="p">[</span><span class="n">max_abs_cols</span><span class="p">,</span> <span class="nb">range</span><span class="p">(</span><span class="n">u</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">])])</span>
+        <span class="n">u</span> <span class="o">*=</span> <span class="n">signs</span>
+        <span class="n">v</span> <span class="o">*=</span> <span class="n">signs</span><span class="p">[:,</span> <span class="n">np</span><span class="o">.</span><span class="n">newaxis</span><span class="p">]</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">max_abs_rows</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">argmax</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">v</span><span class="p">),</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+        <span class="n">signs</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">sign</span><span class="p">(</span><span class="n">v</span><span class="p">[</span><span class="nb">range</span><span class="p">(</span><span class="n">v</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]),</span> <span class="n">max_abs_rows</span><span class="p">])</span>
+        <span class="n">u</span> <span class="o">*=</span> <span class="n">signs</span>
+        <span class="n">v</span> <span class="o">*=</span> <span class="n">signs</span><span class="p">[:,</span> <span class="n">np</span><span class="o">.</span><span class="n">newaxis</span><span class="p">]</span>
+    <span class="k">return</span> <span class="n">u</span><span class="p">,</span> <span class="n">v</span>
+
+
+<span class="k">def</span> <span class="nf">_save_local_pca_mat</span><span class="p">(</span><span class="n">pca_mat</span><span class="p">,</span> <span class="n">full_pca_mat_path</span><span class="p">,</span> <span class="n">n_component</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    save pca mat.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        pca_mat (numpy.ndarray): pca mat to be saved.</span>
+<span class="sd">        full_pca_mat_path (str): the path of full pca mat.</span>
+<span class="sd">        n_component (int): pca component.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">parallel_mode</span> <span class="o">=</span> <span class="n">auto_parallel_context</span><span class="p">()</span><span class="o">.</span><span class="n">get_parallel_mode</span><span class="p">()</span>
+    <span class="n">rank_size</span> <span class="o">=</span> <span class="mi">1</span> <span class="k">if</span> <span class="n">parallel_mode</span> <span class="o">==</span> <span class="n">ParallelMode</span><span class="o">.</span><span class="n">STAND_ALONE</span> <span class="k">else</span> <span class="n">get_group_size</span><span class="p">()</span>
+    <span class="n">local_dim</span> <span class="o">=</span> <span class="n">math</span><span class="o">.</span><span class="n">ceil</span><span class="p">(</span><span class="n">n_component</span> <span class="o">/</span> <span class="n">rank_size</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">rank_id</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">rank_size</span><span class="p">):</span>
+        <span class="n">start_index</span> <span class="o">=</span> <span class="n">rank_id</span> <span class="o">*</span> <span class="n">local_dim</span>
+        <span class="n">end_index</span> <span class="o">=</span> <span class="p">(</span><span class="n">rank_id</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span> <span class="o">*</span> <span class="n">local_dim</span>
+        <span class="n">pca_start_index</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">n_component</span><span class="p">,</span> <span class="n">start_index</span><span class="p">)</span>
+        <span class="n">pca_end_index</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">n_component</span><span class="p">,</span> <span class="n">end_index</span><span class="p">)</span>
+        <span class="n">p_local</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">([</span><span class="n">local_dim</span><span class="p">,</span> <span class="n">pca_mat</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]])</span>
+        <span class="k">if</span> <span class="n">pca_start_index</span> <span class="o">!=</span> <span class="n">pca_end_index</span><span class="p">:</span>
+            <span class="n">p_local</span><span class="p">[</span><span class="mi">0</span><span class="p">:</span> <span class="n">pca_end_index</span> <span class="o">-</span> <span class="n">pca_start_index</span><span class="p">,</span> <span class="p">:]</span> <span class="o">=</span> <span class="n">pca_mat</span><span class="p">[</span><span class="n">pca_start_index</span><span class="p">:</span> <span class="n">pca_end_index</span><span class="p">,</span> <span class="p">:]</span>
+        <span class="n">local_pca_mat_path</span> <span class="o">=</span> <span class="n">full_pca_mat_path</span><span class="p">[:</span><span class="o">-</span><span class="mi">4</span><span class="p">]</span> <span class="o">+</span> <span class="s2">&quot;_rank_&quot;</span> <span class="o">+</span> <span class="nb">str</span><span class="p">(</span><span class="n">rank_id</span><span class="p">)</span> <span class="o">+</span> <span class="s2">&quot;.npy&quot;</span>
+        <span class="n">np</span><span class="o">.</span><span class="n">save</span><span class="p">(</span><span class="n">local_pca_mat_path</span><span class="p">,</span> <span class="n">p_local</span><span class="p">)</span>
+    <span class="n">save_pca_end_path</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">dirname</span><span class="p">(</span><span class="n">full_pca_mat_path</span><span class="p">),</span> <span class="s2">&quot;save_pca_end.txt&quot;</span><span class="p">)</span>
+    <span class="n">os</span><span class="o">.</span><span class="n">mknod</span><span class="p">(</span><span class="n">save_pca_end_path</span><span class="p">)</span>
+
+
+<span class="k">def</span> <span class="nf">_load_local_pca_mat</span><span class="p">(</span><span class="n">local_pca_mat_path</span><span class="p">,</span> <span class="n">timeout</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    load pca mat.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        local_pca_mat_path (str): local pca mat file path.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">save_pca_end_path</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">dirname</span><span class="p">(</span><span class="n">local_pca_mat_path</span><span class="p">),</span> <span class="s2">&quot;save_pca_end.txt&quot;</span><span class="p">)</span>
+    <span class="n">start_time</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">time</span><span class="p">()</span>
+    <span class="k">while</span> <span class="kc">True</span><span class="p">:</span>
+        <span class="n">current_time</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">time</span><span class="p">()</span>
+        <span class="k">if</span> <span class="p">(</span><span class="n">current_time</span> <span class="o">-</span> <span class="n">start_time</span><span class="p">)</span> <span class="o">&gt;</span> <span class="n">timeout</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="s2">&quot;the time of waiting to load local pca mat is larger than </span><span class="si">{}</span><span class="s2"> second.&quot;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">timeout</span><span class="p">))</span>
+        <span class="k">if</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">exists</span><span class="p">(</span><span class="n">save_pca_end_path</span><span class="p">):</span>
+            <span class="k">break</span>
+        <span class="n">time</span><span class="o">.</span><span class="n">sleep</span><span class="p">(</span><span class="mi">5</span><span class="p">)</span>
+    <span class="n">pca_mat</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="n">local_pca_mat_path</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">pca_mat</span>
+</pre></div>
+
+           </div>
+           
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>
+        &#169; Copyright 2021, MindSpore.
+
+    </p>
+  </div>
+    
+    
+    
+    Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    
+    provided by <a href="https://readthedocs.org">Read the Docs</a>. 
+
+</footer>
+        </div>
+      </div>
+
+    </section>
+
+  </div>
+  
+
+  <script type="text/javascript">
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script>
+
+  
+  
+    
+   
+
+</body>
+</html>

@@ -1,0 +1,861 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" >
+<head>
+  <meta charset="utf-8" />
+  
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  
+  <title>mindspore.log &mdash; MindSpore master documentation</title>
+  
+
+  
+  <link rel="stylesheet" href="../../_static/css/theme.css" type="text/css" />
+  <link rel="stylesheet" href="../../_static/pygments.css" type="text/css" />
+
+  
+  
+
+  
+  
+
+  
+
+  
+  <!--[if lt IE 9]>
+    <script src="../../_static/js/html5shiv.min.js"></script>
+  <![endif]-->
+  
+    
+      <script type="text/javascript" id="documentation_options" data-url_root="../../" src="../../_static/documentation_options.js"></script>
+        <script src="../../_static/jquery.js"></script>
+        <script src="../../_static/underscore.js"></script>
+        <script src="../../_static/doctools.js"></script>
+        <script src="../../_static/language_data.js"></script>
+        <script async="async" src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.5/latest.js?config=TeX-AMS-MML_HTMLorMML"></script>
+    
+    <script type="text/javascript" src="../../_static/js/theme.js"></script>
+
+    
+    <link rel="index" title="Index" href="../../genindex.html" />
+    <link rel="search" title="Search" href="../../search.html" /> 
+</head>
+
+<body class="wy-body-for-nav">
+
+   
+  <div class="wy-grid-for-nav">
+    
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+          
+
+          
+            <a href="../../index.html" class="icon icon-home"> MindSpore
+          
+
+          
+          </a>
+
+          
+            
+            
+          
+
+          
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+
+          
+        </div>
+
+        
+        <div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="main navigation">
+          
+            
+            
+              
+            
+            
+              <p class="caption"><span class="caption-text">MindSpore Python API</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../api_python/mindspore.html">mindspore</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../api_python/mindspore.common.initializer.html">mindspore.common.initializer</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../api_python/mindspore.communication.html">mindspore.communication</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../api_python/mindspore.compression.html">mindspore.compression</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../api_python/mindspore.context.html">mindspore.context</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../api_python/mindspore.dataset.html">mindspore.dataset</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../api_python/mindspore.dataset.audio.html">mindspore.dataset.audio</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../api_python/mindspore.dataset.config.html">mindspore.dataset.config</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../api_python/mindspore.dataset.text.html">mindspore.dataset.text</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../api_python/mindspore.dataset.transforms.html">mindspore.dataset.transforms</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../api_python/mindspore.dataset.vision.html">mindspore.dataset.vision</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../api_python/mindspore.mindrecord.html">mindspore.mindrecord</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../api_python/mindspore.nn.html">mindspore.nn</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../api_python/mindspore.nn.probability.html">mindspore.nn.probability</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../api_python/mindspore.nn.transformer.html">mindspore.nn.transformer</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../api_python/mindspore.numpy.html">mindspore.numpy</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../api_python/mindspore.ops.html">mindspore.ops</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../api_python/mindspore.parallel.html">mindspore.parallel</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../api_python/mindspore.parallel.nn.html">mindspore.parallel.nn</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../api_python/mindspore.profiler.html">mindspore.profiler</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../api_python/mindspore.scipy.html">mindspore.scipy</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../api_python/mindspore.train.html">mindspore.train</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../api_python/mindspore.boost.html">mindspore.boost (experimental)</a></li>
+</ul>
+<p class="caption"><span class="caption-text">MindSpore C++ API</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference external" href="https://www.mindspore.cn/lite/api/zh-CN/r1.6/api_cpp/mindspore.html">MindSpore Lite↗</a></li>
+</ul>
+
+            
+          
+        </div>
+        
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap">
+
+      
+      <nav class="wy-nav-top" aria-label="top navigation">
+        
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../index.html">MindSpore</a>
+        
+      </nav>
+
+
+      <div class="wy-nav-content">
+        
+        <div class="rst-content">
+        
+          
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div role="navigation" aria-label="breadcrumbs navigation">
+
+  <ul class="wy-breadcrumbs">
+    
+      <li><a href="../../index.html" class="icon icon-home"></a> &raquo;</li>
+        
+          <li><a href="../index.html">Module code</a> &raquo;</li>
+        
+      <li>mindspore.log</li>
+    
+    
+      <li class="wy-breadcrumbs-aside">
+        
+      </li>
+    
+  </ul>
+
+  
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+            
+  <h1>Source code for mindspore.log</h1><div class="highlight"><pre>
+<span></span><span class="c1"># Copyright 2020 Huawei Technologies Co., Ltd</span>
+<span class="c1">#</span>
+<span class="c1"># Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);</span>
+<span class="c1"># you may not use this file except in compliance with the License.</span>
+<span class="c1"># You may obtain a copy of the License at</span>
+<span class="c1">#</span>
+<span class="c1"># http://www.apache.org/licenses/LICENSE-2.0</span>
+<span class="c1">#</span>
+<span class="c1"># Unless required by applicable law or agreed to in writing, software</span>
+<span class="c1"># distributed under the License is distributed on an &quot;AS IS&quot; BASIS,</span>
+<span class="c1"># WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.</span>
+<span class="c1"># See the License for the specific language governing permissions and</span>
+<span class="c1"># limitations under the License.</span>
+<span class="c1"># ============================================================================</span>
+<span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">log module</span>
+<span class="sd">&quot;&quot;&quot;</span>
+<span class="kn">import</span> <span class="nn">warnings</span>
+<span class="kn">import</span> <span class="nn">sys</span>
+<span class="kn">import</span> <span class="nn">os</span>
+<span class="kn">import</span> <span class="nn">re</span>
+<span class="kn">import</span> <span class="nn">stat</span>
+<span class="kn">import</span> <span class="nn">time</span>
+<span class="kn">import</span> <span class="nn">logging</span>
+<span class="kn">from</span> <span class="nn">logging.handlers</span> <span class="kn">import</span> <span class="n">RotatingFileHandler</span>
+<span class="kn">import</span> <span class="nn">traceback</span>
+<span class="kn">import</span> <span class="nn">threading</span>
+<span class="kn">import</span> <span class="nn">platform</span>
+<span class="k">if</span> <span class="n">platform</span><span class="o">.</span><span class="n">system</span><span class="p">()</span> <span class="o">!=</span> <span class="s2">&quot;Windows&quot;</span><span class="p">:</span>
+    <span class="kn">import</span> <span class="nn">fcntl</span>
+
+<span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span><span class="s1">&#39;get_level&#39;</span><span class="p">,</span> <span class="s1">&#39;get_log_config&#39;</span><span class="p">]</span>
+
+<span class="c1"># The lock for setting up the logger</span>
+<span class="n">_setup_logger_lock</span> <span class="o">=</span> <span class="n">threading</span><span class="o">.</span><span class="n">Lock</span><span class="p">()</span>
+
+<span class="c1"># When getting the logger, Used to check whether</span>
+<span class="c1"># the logger already exists</span>
+<span class="n">_global_logger</span> <span class="o">=</span> <span class="kc">None</span>
+
+<span class="c1"># The flag for enable console output</span>
+<span class="n">_std_on</span> <span class="o">=</span> <span class="s1">&#39;1&#39;</span>
+<span class="c1"># The flag for disable console output</span>
+<span class="n">_std_off</span> <span class="o">=</span> <span class="s1">&#39;0&#39;</span>
+<span class="c1"># Rotating max bytes, default is 50M</span>
+<span class="n">_logger_def_max_bytes</span> <span class="o">=</span> <span class="s1">&#39;52428800&#39;</span>
+<span class="c1"># Rotating backup count, default is 30</span>
+<span class="n">_logger_def_backup_count</span> <span class="o">=</span> <span class="s1">&#39;30&#39;</span>
+<span class="c1"># The default log level</span>
+<span class="n">_logger_def_level</span> <span class="o">=</span> <span class="s1">&#39;2&#39;</span>
+
+<span class="c1"># Log level name and level mapping</span>
+<span class="n">_name_to_level</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="s1">&#39;DEBUG&#39;</span><span class="p">:</span> <span class="mi">10</span><span class="p">,</span>
+    <span class="s1">&#39;INFO&#39;</span><span class="p">:</span> <span class="mi">20</span><span class="p">,</span>
+    <span class="s1">&#39;WARNING&#39;</span><span class="p">:</span> <span class="mi">30</span><span class="p">,</span>
+    <span class="s1">&#39;ERROR&#39;</span><span class="p">:</span> <span class="mi">40</span><span class="p">,</span>
+    <span class="s1">&#39;CRITICAL&#39;</span><span class="p">:</span> <span class="mi">50</span><span class="p">,</span>
+<span class="p">}</span>
+
+<span class="c1"># GLog level and level name</span>
+<span class="n">_gloglevel_to_name</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="s1">&#39;0&#39;</span><span class="p">:</span> <span class="s1">&#39;DEBUG&#39;</span><span class="p">,</span>
+    <span class="s1">&#39;1&#39;</span><span class="p">:</span> <span class="s1">&#39;INFO&#39;</span><span class="p">,</span>
+    <span class="s1">&#39;2&#39;</span><span class="p">:</span> <span class="s1">&#39;WARNING&#39;</span><span class="p">,</span>
+    <span class="s1">&#39;3&#39;</span><span class="p">:</span> <span class="s1">&#39;ERROR&#39;</span><span class="p">,</span>
+    <span class="s1">&#39;4&#39;</span><span class="p">:</span> <span class="s1">&#39;CRITICAL&#39;</span><span class="p">,</span>
+<span class="p">}</span>
+
+<span class="c1"># The mapping of logger configurations to glog configurations</span>
+<span class="n">_confmap_dict</span> <span class="o">=</span> <span class="p">{</span><span class="s1">&#39;level&#39;</span><span class="p">:</span> <span class="s1">&#39;GLOG_v&#39;</span><span class="p">,</span> <span class="s1">&#39;console&#39;</span><span class="p">:</span> <span class="s1">&#39;GLOG_logtostderr&#39;</span><span class="p">,</span> <span class="s1">&#39;filepath&#39;</span><span class="p">:</span> <span class="s1">&#39;GLOG_log_dir&#39;</span><span class="p">,</span>
+                 <span class="s1">&#39;maxBytes&#39;</span><span class="p">:</span> <span class="s1">&#39;logger_maxBytes&#39;</span><span class="p">,</span> <span class="s1">&#39;backupCount&#39;</span><span class="p">:</span> <span class="s1">&#39;logger_backupCount&#39;</span><span class="p">,</span>
+                 <span class="s1">&#39;stderr_level&#39;</span><span class="p">:</span> <span class="s1">&#39;GLOG_stderrthreshold&#39;</span><span class="p">}</span>
+
+
+<span class="k">class</span> <span class="nc">_MultiCompatibleRotatingFileHandler</span><span class="p">(</span><span class="n">RotatingFileHandler</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;Inherit RotatingFileHandler for multiprocess compatibility.&quot;&quot;&quot;</span>
+
+    <span class="k">def</span> <span class="nf">doRollover</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Override doRollover for multiprocess compatibility</span>
+<span class="sd">        and setting permission of Log file&quot;&quot;&quot;</span>
+
+        <span class="c1"># Attain an exclusive lock with blocking mode by `fcntl` module.</span>
+        <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">baseFilename</span><span class="p">,</span> <span class="s1">&#39;a&#39;</span><span class="p">)</span> <span class="k">as</span> <span class="n">file_pointer</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">platform</span><span class="o">.</span><span class="n">system</span><span class="p">()</span> <span class="o">!=</span> <span class="s2">&quot;Windows&quot;</span><span class="p">:</span>
+                <span class="n">fcntl</span><span class="o">.</span><span class="n">lockf</span><span class="p">(</span><span class="n">file_pointer</span><span class="o">.</span><span class="n">fileno</span><span class="p">(),</span> <span class="n">fcntl</span><span class="o">.</span><span class="n">LOCK_EX</span><span class="p">)</span>
+            <span class="n">os</span><span class="o">.</span><span class="n">chmod</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">baseFilename</span><span class="p">,</span> <span class="n">stat</span><span class="o">.</span><span class="n">S_IREAD</span><span class="p">)</span>
+            <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">doRollover</span><span class="p">()</span>
+            <span class="c1"># Modify the permission of Log file</span>
+            <span class="n">os</span><span class="o">.</span><span class="n">chmod</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">baseFilename</span><span class="p">,</span> <span class="n">stat</span><span class="o">.</span><span class="n">S_IREAD</span> <span class="o">|</span> <span class="n">stat</span><span class="o">.</span><span class="n">S_IWRITE</span><span class="p">)</span>
+
+
+<span class="k">class</span> <span class="nc">_DataFormatter</span><span class="p">(</span><span class="n">logging</span><span class="o">.</span><span class="n">Formatter</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;Log formatter&quot;&quot;&quot;</span>
+
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">sub_module</span><span class="p">,</span> <span class="n">fmt</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Initialization of logFormatter.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            sub_module (str): The submodule name.</span>
+<span class="sd">            fmt (str): Specified format pattern. Default: None.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="nb">super</span><span class="p">(</span><span class="n">_DataFormatter</span><span class="p">,</span> <span class="bp">self</span><span class="p">)</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">fmt</span><span class="o">=</span><span class="n">fmt</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">sub_module</span> <span class="o">=</span> <span class="n">sub_module</span><span class="o">.</span><span class="n">upper</span><span class="p">()</span>
+
+    <span class="k">def</span> <span class="nf">formatTime</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">record</span><span class="p">,</span> <span class="n">datefmt</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Override formatTime for uniform format %Y-%m-%d-%H:%M:%S.SSS.SSS</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            record (str): Log record.</span>
+<span class="sd">            datefmt (str): Date format.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            str, formatted timestamp.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">created_time</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">converter</span><span class="p">(</span><span class="n">record</span><span class="o">.</span><span class="n">created</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">datefmt</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">time</span><span class="o">.</span><span class="n">strftime</span><span class="p">(</span><span class="n">datefmt</span><span class="p">,</span> <span class="n">created_time</span><span class="p">)</span>
+
+        <span class="n">timestamp</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">strftime</span><span class="p">(</span><span class="s1">&#39;%Y-%m-</span><span class="si">%d</span><span class="s1">-%H:%M:%S&#39;</span><span class="p">,</span> <span class="n">created_time</span><span class="p">)</span>
+        <span class="n">msecs</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="nb">round</span><span class="p">(</span><span class="n">record</span><span class="o">.</span><span class="n">msecs</span> <span class="o">*</span> <span class="mi">1000</span><span class="p">))</span>
+        <span class="c1"># Format the time stamp</span>
+        <span class="k">return</span> <span class="sa">f</span><span class="s1">&#39;</span><span class="si">{</span><span class="n">timestamp</span><span class="si">}</span><span class="s1">.</span><span class="si">{</span><span class="n">msecs</span><span class="p">[:</span><span class="mi">3</span><span class="p">]</span><span class="si">}</span><span class="s1">.</span><span class="si">{</span><span class="n">msecs</span><span class="p">[</span><span class="mi">3</span><span class="p">:]</span><span class="si">}</span><span class="s1">&#39;</span>
+
+    <span class="k">def</span> <span class="nf">format</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">record</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Apply log format with specified pattern.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            record (str): Format pattern.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            str, formatted log content according to format pattern.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="c1"># NOTICE: when the Installation directory of mindspore changed,</span>
+        <span class="c1"># ms_home_path must be changed</span>
+        <span class="n">ms_install_home_path</span> <span class="o">=</span> <span class="s1">&#39;mindspore&#39;</span>
+        <span class="n">idx</span> <span class="o">=</span> <span class="n">record</span><span class="o">.</span><span class="n">pathname</span><span class="o">.</span><span class="n">rfind</span><span class="p">(</span><span class="n">ms_install_home_path</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">idx</span> <span class="o">&gt;=</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="c1"># Get the relative path of the file</span>
+            <span class="n">record</span><span class="o">.</span><span class="n">filepath</span> <span class="o">=</span> <span class="n">record</span><span class="o">.</span><span class="n">pathname</span><span class="p">[</span><span class="n">idx</span><span class="p">:]</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">record</span><span class="o">.</span><span class="n">filepath</span> <span class="o">=</span> <span class="n">record</span><span class="o">.</span><span class="n">pathname</span>
+        <span class="n">record</span><span class="o">.</span><span class="n">sub_module</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">sub_module</span>
+        <span class="k">return</span> <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">record</span><span class="p">)</span>
+
+
+<span class="k">def</span> <span class="nf">_get_logger</span><span class="p">():</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Get logger instance.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        Logger, a logger.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="k">if</span> <span class="n">_global_logger</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">_global_logger</span>
+
+    <span class="n">kwargs</span> <span class="o">=</span> <span class="n">_get_env_config</span><span class="p">()</span>
+    <span class="n">_verify_config</span><span class="p">(</span><span class="n">kwargs</span><span class="p">)</span>
+    <span class="n">logger</span> <span class="o">=</span> <span class="n">_setup_logger</span><span class="p">(</span><span class="n">_adapt_cfg</span><span class="p">(</span><span class="n">kwargs</span><span class="p">))</span>
+    <span class="k">return</span> <span class="n">logger</span>
+
+
+<span class="k">def</span> <span class="nf">_adapt_cfg</span><span class="p">(</span><span class="n">kwargs</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Glog configurations converted to logger configurations.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        kwargs (dict): The dictionary of log configurations.</span>
+
+<span class="sd">            - console (str): Whether to output log to stdout.</span>
+<span class="sd">            - level (str): Log level.</span>
+<span class="sd">            - filepath (str): The path for saving logs, if console is false, a file path must be assigned.</span>
+<span class="sd">            - maxBytes (str): The Maximum value of a log file for rotating, only valid if console is false.</span>
+<span class="sd">            - backupCount (str): The count of rotating backup log files, only valid if console is false.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        Dict, the input parameter dictionary.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">kwargs</span><span class="p">[</span><span class="s1">&#39;level&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="n">_gloglevel_to_name</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">kwargs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">&#39;level&#39;</span><span class="p">,</span> <span class="n">_logger_def_level</span><span class="p">))</span>
+    <span class="n">kwargs</span><span class="p">[</span><span class="s1">&#39;stderr_level&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="n">_gloglevel_to_name</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">kwargs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">&#39;stderr_level&#39;</span><span class="p">,</span> <span class="n">_logger_def_level</span><span class="p">))</span>
+    <span class="n">kwargs</span><span class="p">[</span><span class="s1">&#39;console&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="ow">not</span> <span class="n">kwargs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">&#39;console&#39;</span><span class="p">)</span> <span class="o">==</span> <span class="n">_std_off</span>
+    <span class="n">kwargs</span><span class="p">[</span><span class="s1">&#39;maxBytes&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">kwargs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">&#39;maxBytes&#39;</span><span class="p">,</span> <span class="n">_logger_def_max_bytes</span><span class="p">))</span>
+    <span class="n">kwargs</span><span class="p">[</span><span class="s1">&#39;backupCount&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">kwargs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">&#39;backupCount&#39;</span><span class="p">,</span> <span class="n">_logger_def_backup_count</span><span class="p">))</span>
+    <span class="k">return</span> <span class="n">kwargs</span>
+
+
+<span class="k">def</span> <span class="nf">info</span><span class="p">(</span><span class="n">msg</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Log a message with severity &#39;INFO&#39; on the MindSpore logger.</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; from mindspore import log as logger</span>
+<span class="sd">        &gt;&gt;&gt; logger.info(&quot;The arg(%s) is: %r&quot;, name, arg)</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">_get_logger</span><span class="p">()</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="n">msg</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
+
+
+<span class="k">def</span> <span class="nf">debug</span><span class="p">(</span><span class="n">msg</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Log a message with severity &#39;DEBUG&#39; on the MindSpore logger.</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; from mindspore import log as logger</span>
+<span class="sd">        &gt;&gt;&gt; logger.debug(&quot;The arg(%s) is: %r&quot;, name, arg)</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">_get_logger</span><span class="p">()</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="n">msg</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
+
+
+<span class="k">def</span> <span class="nf">error</span><span class="p">(</span><span class="n">msg</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;Log a message with severity &#39;ERROR&#39; on the MindSpore logger.&quot;&quot;&quot;</span>
+    <span class="n">_get_logger</span><span class="p">()</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="n">msg</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
+
+
+<span class="k">def</span> <span class="nf">warning</span><span class="p">(</span><span class="n">msg</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;Log a message with severity &#39;WARNING&#39; on the MindSpore logger.&quot;&quot;&quot;</span>
+    <span class="n">_get_logger</span><span class="p">()</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="n">msg</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
+
+
+<span class="k">def</span> <span class="nf">critical</span><span class="p">(</span><span class="n">msg</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;Log a message with severity &#39;CRITICAL&#39; on the MindSpore logger.&quot;&quot;&quot;</span>
+    <span class="n">_get_logger</span><span class="p">()</span><span class="o">.</span><span class="n">critical</span><span class="p">(</span><span class="n">msg</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
+
+
+<div class="viewcode-block" id="get_level"><a class="viewcode-back" href="../../api_python/mindspore/mindspore.get_level.html#mindspore.get_level">[docs]</a><span class="k">def</span> <span class="nf">get_level</span><span class="p">():</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Get the logger level.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        str, the Log level includes 4(CRITICAL), 3(ERROR), 2(WARNING), 1(INFO), 0(DEBUG).</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; import os</span>
+<span class="sd">        &gt;&gt;&gt; os.environ[&#39;GLOG_v&#39;] = &#39;0&#39;</span>
+<span class="sd">        &gt;&gt;&gt; from mindspore import log as logger</span>
+<span class="sd">        &gt;&gt;&gt; level = logger.get_level()</span>
+<span class="sd">        &gt;&gt;&gt; print(level)</span>
+<span class="sd">        &#39;0&#39;</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="c1"># level and glog level mapping dictionary</span>
+    <span class="n">level_to_glog_level</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="nb">zip</span><span class="p">(</span><span class="n">_name_to_level</span><span class="o">.</span><span class="n">values</span><span class="p">(),</span> <span class="n">_gloglevel_to_name</span><span class="o">.</span><span class="n">keys</span><span class="p">()))</span>
+
+    <span class="k">return</span> <span class="n">level_to_glog_level</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">_get_logger</span><span class="p">()</span><span class="o">.</span><span class="n">getEffectiveLevel</span><span class="p">())</span></div>
+
+
+<span class="k">def</span> <span class="nf">_get_formatter</span><span class="p">():</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Get the string of log formatter.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        str, the string of log formatter.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">formatter</span> <span class="o">=</span> <span class="s1">&#39;[</span><span class="si">%(levelname)s</span><span class="s1">] </span><span class="si">%(sub_module)s</span><span class="s1">(</span><span class="si">%(process)d</span><span class="s1">:&#39;</span> \
+                <span class="s1">&#39;</span><span class="si">%(thread)d</span><span class="s1">,</span><span class="si">%(processName)s</span><span class="s1">):</span><span class="si">%(asctime)s</span><span class="s1"> &#39;</span> \
+                <span class="s1">&#39;[</span><span class="si">%(filepath)s</span><span class="s1">:</span><span class="si">%(lineno)d</span><span class="s1">] </span><span class="si">%(message)s</span><span class="s1">&#39;</span>
+    <span class="k">return</span> <span class="n">formatter</span>
+
+
+<span class="k">def</span> <span class="nf">_get_env_config</span><span class="p">():</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Get configurations from environment variables.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        Dict, the dictionary of configurations.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">config_dict</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">env_value</span> <span class="ow">in</span> <span class="n">_confmap_dict</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+        <span class="n">value</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">env_value</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">value</span><span class="p">:</span>
+            <span class="n">config_dict</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">value</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+    <span class="k">return</span> <span class="n">config_dict</span>
+
+
+<span class="k">def</span> <span class="nf">_check_directory_by_regular</span><span class="p">(</span><span class="n">target</span><span class="p">,</span> <span class="n">reg</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">flag</span><span class="o">=</span><span class="n">re</span><span class="o">.</span><span class="n">ASCII</span><span class="p">,</span> <span class="n">prim_name</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;Check whether directory is legitimate.&quot;&quot;&quot;</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">target</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;Args directory </span><span class="si">{}</span><span class="s2"> must be string, please check it&quot;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">target</span><span class="p">))</span>
+    <span class="k">if</span> <span class="n">reg</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">reg</span> <span class="o">=</span> <span class="sa">r</span><span class="s2">&quot;^[\/0-9a-zA-Z\_\-\.\:</span><span class="se">\\</span><span class="s2">]+$&quot;</span>
+    <span class="k">if</span> <span class="n">re</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">reg</span><span class="p">,</span> <span class="n">target</span><span class="p">,</span> <span class="n">flag</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">prim_name</span> <span class="o">=</span> <span class="sa">f</span><span class="s1">&#39;in `</span><span class="si">{</span><span class="n">prim_name</span><span class="si">}</span><span class="s1">`&#39;</span> <span class="k">if</span> <span class="n">prim_name</span> <span class="k">else</span> <span class="s2">&quot;&quot;</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;&#39;</span><span class="si">{}</span><span class="s2">&#39; </span><span class="si">{}</span><span class="s2"> is illegal, it should be match regular&#39;</span><span class="si">{}</span><span class="s2">&#39; by flags&#39;</span><span class="si">{}</span><span class="s2">&#39;&quot;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span>
+            <span class="n">target</span><span class="p">,</span> <span class="n">prim_name</span><span class="p">,</span> <span class="n">reg</span><span class="p">,</span> <span class="n">flag</span><span class="p">))</span>
+
+
+<span class="k">def</span> <span class="nf">_make_directory</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="nb">str</span><span class="p">):</span>
+
+    <span class="sd">&quot;&quot;&quot;Make directory.&quot;&quot;&quot;</span>
+    <span class="k">if</span> <span class="n">path</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">or</span> <span class="n">path</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="o">==</span> <span class="s2">&quot;&quot;</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="s2">&quot;Input path &#39;</span><span class="si">{}</span><span class="s2">&#39; is invalid type&quot;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">path</span><span class="p">))</span>
+
+    <span class="n">path</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">realpath</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
+    <span class="n">_check_directory_by_regular</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">exists</span><span class="p">(</span><span class="n">path</span><span class="p">):</span>
+        <span class="n">real_path</span> <span class="o">=</span> <span class="n">path</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">permissions</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">R_OK</span> <span class="o">|</span> <span class="n">os</span><span class="o">.</span><span class="n">W_OK</span> <span class="o">|</span> <span class="n">os</span><span class="o">.</span><span class="n">X_OK</span>
+            <span class="n">os</span><span class="o">.</span><span class="n">umask</span><span class="p">(</span><span class="n">permissions</span> <span class="o">&lt;&lt;</span> <span class="mi">3</span> <span class="o">|</span> <span class="n">permissions</span><span class="p">)</span>
+            <span class="n">mode</span> <span class="o">=</span> <span class="n">permissions</span> <span class="o">&lt;&lt;</span> <span class="mi">6</span>
+            <span class="n">os</span><span class="o">.</span><span class="n">makedirs</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">mode</span><span class="o">=</span><span class="n">mode</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+            <span class="n">real_path</span> <span class="o">=</span> <span class="n">path</span>
+        <span class="k">except</span> <span class="ne">PermissionError</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="s2">&quot;No write permission on the directory `</span><span class="si">{path}</span><span class="s2">`.&quot;</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">real_path</span>
+
+
+<span class="k">def</span> <span class="nf">_verify_config</span><span class="p">(</span><span class="n">kwargs</span><span class="p">):</span>
+
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Verify log configurations.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        kwargs (dict): The dictionary of log configurations.</span>
+
+<span class="sd">            - console (str): Whether to output log to stdout.</span>
+<span class="sd">            - level (str): Log level.</span>
+<span class="sd">            - filepath (str): The path for saving logs, if console is false, a file path must be assigned.</span>
+<span class="sd">            - maxBytes (str): The Maximum value of a log file for rotating, only valid if console is false.</span>
+<span class="sd">            - backupCount (str): The count of rotating backup log files, only valid if console is false.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="c1"># Check the input value of level</span>
+    <span class="n">level</span> <span class="o">=</span> <span class="n">kwargs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">&#39;level&#39;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">level</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">_verify_level</span><span class="p">(</span><span class="n">level</span><span class="p">)</span>
+
+    <span class="c1"># Check the input value of stderr_level</span>
+    <span class="n">level</span> <span class="o">=</span> <span class="n">kwargs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">&#39;stderr_level&#39;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">level</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">_verify_level</span><span class="p">(</span><span class="n">level</span><span class="p">)</span>
+
+    <span class="c1"># Check the input value of console</span>
+    <span class="n">console</span> <span class="o">=</span> <span class="n">kwargs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">&#39;console&#39;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+    <span class="n">file_path</span> <span class="o">=</span> <span class="n">kwargs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">&#39;filepath&#39;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+
+    <span class="k">if</span> <span class="n">console</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">console</span><span class="o">.</span><span class="n">isdigit</span><span class="p">()</span> <span class="ow">or</span> <span class="n">console</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="n">_std_off</span><span class="p">,</span> <span class="n">_std_on</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s1">&#39;Incorrect value, the value of </span><span class="si">{</span><span class="n">_confmap_dict</span><span class="p">[</span><span class="s2">&quot;console&quot;</span><span class="p">]</span><span class="si">}</span><span class="s1"> must be 0 or 1, &#39;</span>
+                             <span class="sa">f</span><span class="s1">&#39;but got </span><span class="si">{</span><span class="n">console</span><span class="si">}</span><span class="s1">.&#39;</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="n">console</span> <span class="o">==</span> <span class="n">_std_off</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">file_path</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s1">&#39;When </span><span class="si">{</span><span class="n">_confmap_dict</span><span class="p">[</span><span class="s2">&quot;console&quot;</span><span class="p">]</span><span class="si">}</span><span class="s1"> is set to 0, the directory of saving log &#39;</span>
+                             <span class="sa">f</span><span class="s1">&#39;</span><span class="si">{</span><span class="n">_confmap_dict</span><span class="p">[</span><span class="s2">&quot;filepath&quot;</span><span class="p">]</span><span class="si">}</span><span class="s1"> must be set, but got it empty.&#39;</span><span class="p">)</span>
+
+        <span class="c1"># Check the input value of filepath</span>
+        <span class="k">if</span> <span class="n">console</span> <span class="o">==</span> <span class="n">_std_off</span> <span class="ow">and</span> <span class="n">file_path</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">file_real_path</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">realpath</span><span class="p">(</span><span class="n">file_path</span><span class="p">)</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">exists</span><span class="p">(</span><span class="n">file_real_path</span><span class="p">):</span>
+                <span class="n">_make_directory</span><span class="p">(</span><span class="n">file_real_path</span><span class="p">)</span>
+        <span class="c1"># Check the input value of maxBytes</span>
+        <span class="n">max_bytes</span> <span class="o">=</span> <span class="n">kwargs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">&#39;maxBytes&#39;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">console</span> <span class="o">==</span> <span class="n">_std_off</span> <span class="ow">and</span> <span class="n">max_bytes</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">max_bytes</span><span class="o">.</span><span class="n">isdigit</span><span class="p">():</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s1">&#39;Incorrect value, the value of </span><span class="si">{</span><span class="n">_confmap_dict</span><span class="p">[</span><span class="s2">&quot;maxBytes&quot;</span><span class="p">]</span><span class="si">}</span><span class="s1"> must be positive integer. &#39;</span>
+                                 <span class="sa">f</span><span class="s1">&#39;But got </span><span class="si">{</span><span class="n">_confmap_dict</span><span class="p">[</span><span class="s2">&quot;maxBytes&quot;</span><span class="p">]</span><span class="si">}</span><span class="s1">:</span><span class="si">{</span><span class="n">max_bytes</span><span class="si">}</span><span class="s1">.&#39;</span><span class="p">)</span>
+
+        <span class="c1"># Check the input value of backupCount</span>
+        <span class="n">backup_count</span> <span class="o">=</span> <span class="n">kwargs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">&#39;backupCount&#39;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">console</span> <span class="o">==</span> <span class="n">_std_off</span> <span class="ow">and</span> <span class="n">backup_count</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">backup_count</span><span class="o">.</span><span class="n">isdigit</span><span class="p">():</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s1">&#39;Incorrect value, the value of </span><span class="si">{</span><span class="n">_confmap_dict</span><span class="p">[</span><span class="s2">&quot;backupCount&quot;</span><span class="p">]</span><span class="si">}</span><span class="s1"> must be positive &#39;</span>
+                                 <span class="sa">f</span><span class="s1">&#39;integer. But got </span><span class="si">{</span><span class="n">_confmap_dict</span><span class="p">[</span><span class="s2">&quot;backupCount&quot;</span><span class="p">]</span><span class="si">}</span><span class="s1">:</span><span class="si">{</span><span class="n">backup_count</span><span class="si">}</span><span class="s1">&#39;</span><span class="p">)</span>
+
+
+<span class="k">def</span> <span class="nf">_verify_level</span><span class="p">(</span><span class="n">level</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Verify log level.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        level (str): The log level.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">level_name</span> <span class="o">=</span> <span class="n">_gloglevel_to_name</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">level</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+
+    <span class="c1"># Check the value of input level</span>
+    <span class="k">if</span> <span class="n">level_name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">_name_to_level</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s1">&#39;Incorrect log level, please check the configuration of GLOG_v or &#39;</span>
+                         <span class="sa">f</span><span class="s1">&#39;GLOG_stderrthreshold, desired log level: 4-CRITICAL, 3-ERROR, 2-WARNING, &#39;</span>
+                         <span class="sa">f</span><span class="s1">&#39;1-INFO, 0-DEBUG. But got </span><span class="si">{</span><span class="n">level</span><span class="si">}</span><span class="s1">.&#39;</span><span class="p">)</span>
+
+
+<div class="viewcode-block" id="get_log_config"><a class="viewcode-back" href="../../api_python/mindspore/mindspore.get_log_config.html#mindspore.get_log_config">[docs]</a><span class="k">def</span> <span class="nf">get_log_config</span><span class="p">():</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Get logger configurations.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        Dict, the dictionary of logger configurations.</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; import os</span>
+<span class="sd">        &gt;&gt;&gt; os.environ[&#39;GLOG_v&#39;] = &#39;1&#39;</span>
+<span class="sd">        &gt;&gt;&gt; os.environ[&#39;GLOG_logtostderr&#39;] = &#39;0&#39;</span>
+<span class="sd">        &gt;&gt;&gt; os.environ[&#39;GLOG_log_dir&#39;] = &#39;/var/log&#39;</span>
+<span class="sd">        &gt;&gt;&gt; os.environ[&#39;logger_maxBytes&#39;] = &#39;5242880&#39;</span>
+<span class="sd">        &gt;&gt;&gt; os.environ[&#39;logger_backupCount&#39;] = &#39;10&#39;</span>
+<span class="sd">        &gt;&gt;&gt; os.environ[&#39;GLOG_stderrthreshold&#39;] = &#39;2&#39;</span>
+<span class="sd">        &gt;&gt;&gt; from mindspore import log as logger</span>
+<span class="sd">        &gt;&gt;&gt; config= logger.get_log_config()</span>
+<span class="sd">        &gt;&gt;&gt; print(config)</span>
+<span class="sd">        {&#39;GLOG_v&#39;: &#39;1&#39;, &#39;GLOG_logtostderr&#39;: &#39;0&#39;, &#39;GLOG_log_dir&#39;: &#39;/var/log&#39;,</span>
+<span class="sd">         &#39;logger_maxBytes&#39;: &#39;5242880&#39;, &#39;logger_backupCount&#39;: &#39;10&#39;, &#39;GLOG_stderrthreshold&#39;: &#39;2&#39;}</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">logger</span> <span class="o">=</span> <span class="n">_get_logger</span><span class="p">()</span>
+    <span class="n">handler</span> <span class="o">=</span> <span class="n">logger</span><span class="o">.</span><span class="n">handlers</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+    <span class="n">config_dict</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="n">config_dict</span><span class="p">[</span><span class="s1">&#39;GLOG_v&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="n">get_level</span><span class="p">()</span>
+    <span class="n">config_dict</span><span class="p">[</span><span class="s1">&#39;GLOG_logtostderr&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="n">_std_on</span>
+
+    <span class="k">if</span> <span class="n">handler</span><span class="o">.</span><span class="n">name</span> <span class="o">==</span> <span class="s1">&#39;FileHandler&#39;</span><span class="p">:</span>
+        <span class="n">config_dict</span><span class="p">[</span><span class="s1">&#39;GLOG_logtostderr&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="n">_std_off</span>
+        <span class="c1"># Separating file path and name</span>
+        <span class="n">file_path_and_name</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="n">handler</span><span class="o">.</span><span class="n">baseFilename</span><span class="p">)</span>
+        <span class="n">config_dict</span><span class="p">[</span><span class="s1">&#39;GLOG_log_dir&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="n">file_path_and_name</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+        <span class="n">config_dict</span><span class="p">[</span><span class="s1">&#39;logger_maxBytes&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="n">handler</span><span class="o">.</span><span class="n">maxBytes</span>
+        <span class="n">config_dict</span><span class="p">[</span><span class="s1">&#39;logger_backupCount&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="n">handler</span><span class="o">.</span><span class="n">backupCount</span>
+        <span class="n">handler_stderr</span> <span class="o">=</span> <span class="n">logger</span><span class="o">.</span><span class="n">handlers</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
+        <span class="c1"># level and glog level mapping dictionary</span>
+        <span class="n">level_to_glog_level</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="nb">zip</span><span class="p">(</span><span class="n">_name_to_level</span><span class="o">.</span><span class="n">values</span><span class="p">(),</span> <span class="n">_gloglevel_to_name</span><span class="o">.</span><span class="n">keys</span><span class="p">()))</span>
+        <span class="n">config_dict</span><span class="p">[</span><span class="s1">&#39;GLOG_stderrthreshold&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="n">level_to_glog_level</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">handler_stderr</span><span class="o">.</span><span class="n">level</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">config_dict</span></div>
+
+
+<span class="k">def</span> <span class="nf">_clear_handler</span><span class="p">(</span><span class="n">logger</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;Clear the handlers that has been set, avoid repeated loading&quot;&quot;&quot;</span>
+    <span class="k">for</span> <span class="n">handler</span> <span class="ow">in</span> <span class="n">logger</span><span class="o">.</span><span class="n">handlers</span><span class="p">:</span>
+        <span class="n">logger</span><span class="o">.</span><span class="n">removeHandler</span><span class="p">(</span><span class="n">handler</span><span class="p">)</span>
+
+
+<span class="k">def</span> <span class="nf">_find_caller</span><span class="p">(</span><span class="n">stack_info</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">stacklevel</span><span class="o">=</span><span class="mi">1</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Find the stack frame of the caller.</span>
+
+<span class="sd">    Override findCaller on the logger, Support for getting log record.</span>
+<span class="sd">    Find the stack frame of the caller so that we can note the source</span>
+<span class="sd">    file name, function name and line number.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        stack_info (bool): If the value is true, print stack information to the log. Default: False.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        tuple, the tuple of the frame data.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">f</span> <span class="o">=</span> <span class="n">sys</span><span class="o">.</span><span class="n">_getframe</span><span class="p">(</span><span class="mi">3</span><span class="p">)</span>
+    <span class="n">sinfo</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="c1"># log_file is used to check caller stack frame</span>
+    <span class="n">log_file</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">normcase</span><span class="p">(</span><span class="n">f</span><span class="o">.</span><span class="n">f_code</span><span class="o">.</span><span class="n">co_filename</span><span class="p">)</span>
+    <span class="n">f</span> <span class="o">=</span> <span class="n">f</span><span class="o">.</span><span class="n">f_back</span>
+    <span class="n">rv</span> <span class="o">=</span> <span class="s2">&quot;(unknown file)&quot;</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="s2">&quot;(unknown function)&quot;</span><span class="p">,</span> <span class="kc">None</span>
+    <span class="k">while</span> <span class="n">f</span><span class="p">:</span>
+        <span class="n">co</span> <span class="o">=</span> <span class="n">f</span><span class="o">.</span><span class="n">f_code</span>
+        <span class="n">filename</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">normcase</span><span class="p">(</span><span class="n">co</span><span class="o">.</span><span class="n">co_filename</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">log_file</span> <span class="o">==</span> <span class="n">filename</span><span class="p">:</span>
+            <span class="n">f</span> <span class="o">=</span> <span class="n">f</span><span class="o">.</span><span class="n">f_back</span>
+            <span class="k">continue</span>
+        <span class="k">if</span> <span class="n">stack_info</span><span class="p">:</span>
+            <span class="n">sinfo</span> <span class="o">=</span> <span class="n">_get_stack_info</span><span class="p">(</span><span class="n">f</span><span class="p">)</span>
+        <span class="n">rv</span> <span class="o">=</span> <span class="p">(</span><span class="n">co</span><span class="o">.</span><span class="n">co_filename</span><span class="p">,</span> <span class="n">f</span><span class="o">.</span><span class="n">f_lineno</span><span class="p">,</span> <span class="n">co</span><span class="o">.</span><span class="n">co_name</span><span class="p">,</span> <span class="n">sinfo</span><span class="p">)</span>
+        <span class="k">break</span>
+    <span class="k">return</span> <span class="n">rv</span>
+
+
+<span class="k">def</span> <span class="nf">_get_stack_info</span><span class="p">(</span><span class="n">frame</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Get the stack information.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        frame(frame): the frame requiring information.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        str, the string of the stack information.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">stack_prefix</span> <span class="o">=</span> <span class="s1">&#39;Stack (most recent call last):</span><span class="se">\n</span><span class="s1">&#39;</span>
+    <span class="n">sinfo</span> <span class="o">=</span> <span class="n">stack_prefix</span> <span class="o">+</span> <span class="s2">&quot;&quot;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">traceback</span><span class="o">.</span><span class="n">format_stack</span><span class="p">(</span><span class="n">frame</span><span class="p">))</span>
+    <span class="k">return</span> <span class="n">sinfo</span>
+
+
+<span class="k">def</span> <span class="nf">_get_rank_id</span><span class="p">():</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    get rank id</span>
+<span class="sd">    ascend, CPU: RANK_ID</span>
+<span class="sd">    GPU: OMPI_COMM_WORLD_RANK</span>
+<span class="sd">    Both RANK_ID and OMPI_COMM_WORLD_RANK exist, Report to the police, default: RANK_ID</span>
+<span class="sd">    Returns:</span>
+<span class="sd">        rank.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">rank_id</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">getenv</span><span class="p">(</span><span class="s1">&#39;RANK_ID&#39;</span><span class="p">)</span>
+    <span class="n">gpu_rank_id</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">getenv</span><span class="p">(</span><span class="s1">&#39;OMPI_COMM_WORLD_RANK&#39;</span><span class="p">)</span>
+    <span class="n">rank</span> <span class="o">=</span> <span class="s1">&#39;0&#39;</span>
+    <span class="k">if</span> <span class="n">rank_id</span> <span class="ow">and</span> <span class="n">gpu_rank_id</span><span class="p">:</span>
+        <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span><span class="s2">&quot;Environment variables RANK_ID and OMPI_COMM_WORLD_RANK both exist,&quot;</span>
+                      <span class="s2">&quot;we will use RANK_ID to get rank id by default.&quot;</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">rank_id</span><span class="p">:</span>
+        <span class="n">rank</span> <span class="o">=</span> <span class="n">rank_id</span>
+    <span class="k">elif</span> <span class="n">gpu_rank_id</span><span class="p">:</span>
+        <span class="n">rank</span> <span class="o">=</span> <span class="n">gpu_rank_id</span>
+    <span class="k">return</span> <span class="n">rank</span>
+
+
+<span class="k">def</span> <span class="nf">_create_logfile_dir</span><span class="p">(</span><span class="n">kwargs</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    create logs dir</span>
+<span class="sd">    Args:</span>
+<span class="sd">        kwargs (dict): The dictionary of log configurations.</span>
+<span class="sd">    Returns:</span>
+<span class="sd">        Log_dir: Create subdirectory.</span>
+<span class="sd">        Examples:</span>
+<span class="sd">        &gt;&gt;&gt; /rank_0/logs</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">log_dir</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">realpath</span><span class="p">(</span><span class="n">kwargs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">&#39;filepath&#39;</span><span class="p">))</span>
+    <span class="n">rank_id</span> <span class="o">=</span> <span class="n">_get_rank_id</span><span class="p">()</span>
+    <span class="n">log_dir</span> <span class="o">+=</span> <span class="s1">&#39;/rank_&#39;</span> <span class="o">+</span> <span class="n">rank_id</span> <span class="o">+</span> <span class="s1">&#39;/logs&#39;</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">exists</span><span class="p">(</span><span class="n">log_dir</span><span class="p">):</span>
+        <span class="n">os</span><span class="o">.</span><span class="n">makedirs</span><span class="p">(</span><span class="n">log_dir</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">log_dir</span>
+
+
+<span class="k">def</span> <span class="nf">_setup_logger</span><span class="p">(</span><span class="n">kwargs</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Set up the logger.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        kwargs (dict): The dictionary of log configurations.</span>
+
+<span class="sd">            - console (bool): Whether to output log to stdout. Default: True.</span>
+<span class="sd">            - level (str): Log level. Default: WARNING.</span>
+<span class="sd">            - filepath (str): The path for saving logs, if console is false, a file path must be assigned.</span>
+<span class="sd">            - maxBytes (int): The Maximum value of a log file for rotating, only valid if console is false.</span>
+<span class="sd">              Default: 52428800.</span>
+<span class="sd">            - backupCount (int): The count of rotating backup log files, only valid if console is false. Default: 30.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        Logger, well-configured logger.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="c1"># The name of Submodule</span>
+    <span class="n">sub_module</span> <span class="o">=</span> <span class="s1">&#39;ME&#39;</span>
+    <span class="c1"># The name of Base log file</span>
+    <span class="n">pid</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">getpid</span><span class="p">())</span>
+    <span class="n">log_name</span> <span class="o">=</span> <span class="s1">&#39;mindspore.log.&#39;</span> <span class="o">+</span> <span class="n">pid</span>
+
+    <span class="k">global</span> <span class="n">_global_logger</span>
+
+    <span class="n">_setup_logger_lock</span><span class="o">.</span><span class="n">acquire</span><span class="p">()</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">_global_logger</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">_global_logger</span>
+
+        <span class="n">logger</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="sa">f</span><span class="s1">&#39;</span><span class="si">{</span><span class="n">sub_module</span><span class="si">}</span><span class="s1">.</span><span class="si">{</span><span class="n">log_name</span><span class="si">}</span><span class="s1">&#39;</span><span class="p">)</span>
+        <span class="c1"># Override findCaller on the logger, Support for getting log record</span>
+        <span class="n">logger</span><span class="o">.</span><span class="n">findCaller</span> <span class="o">=</span> <span class="n">_find_caller</span>
+        <span class="n">console</span> <span class="o">=</span> <span class="n">kwargs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">&#39;console&#39;</span><span class="p">,</span> <span class="kc">True</span><span class="p">)</span>
+        <span class="c1"># Set log level</span>
+        <span class="n">logger</span><span class="o">.</span><span class="n">setLevel</span><span class="p">(</span><span class="n">kwargs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">&#39;level&#39;</span><span class="p">,</span> <span class="n">logging</span><span class="o">.</span><span class="n">WARNING</span><span class="p">))</span>
+        <span class="c1"># Set &quot;propagate&quot; attribute to False, stop searching up the hierarchy,</span>
+        <span class="c1"># avoid to load the handler of the root logger</span>
+        <span class="n">logger</span><span class="o">.</span><span class="n">propagate</span> <span class="o">=</span> <span class="kc">False</span>
+        <span class="c1"># Get the formatter for handler</span>
+        <span class="n">formatter</span> <span class="o">=</span> <span class="n">_get_formatter</span><span class="p">()</span>
+
+        <span class="c1"># Clean up handle to avoid repeated loading</span>
+        <span class="n">_clear_handler</span><span class="p">(</span><span class="n">logger</span><span class="p">)</span>
+
+        <span class="c1"># Set streamhandler for the console appender</span>
+        <span class="k">if</span> <span class="n">console</span><span class="p">:</span>
+            <span class="n">console_handler</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">StreamHandler</span><span class="p">(</span><span class="n">sys</span><span class="o">.</span><span class="n">stderr</span><span class="p">)</span>
+            <span class="n">console_handler</span><span class="o">.</span><span class="n">name</span> <span class="o">=</span> <span class="s1">&#39;StreamHandler&#39;</span>
+            <span class="n">console_handler</span><span class="o">.</span><span class="n">formatter</span> <span class="o">=</span> <span class="n">_DataFormatter</span><span class="p">(</span><span class="n">sub_module</span><span class="p">,</span> <span class="n">formatter</span><span class="p">)</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">addHandler</span><span class="p">(</span><span class="n">console_handler</span><span class="p">)</span>
+
+        <span class="c1"># Set rotatingFileHandler for the file appender</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="c1"># filepath cannot be null, checked in function _verify_config ()</span>
+            <span class="n">logfile_dir</span> <span class="o">=</span> <span class="n">_create_logfile_dir</span><span class="p">(</span><span class="n">kwargs</span><span class="p">)</span>
+            <span class="n">file_name</span> <span class="o">=</span> <span class="sa">f</span><span class="s1">&#39;</span><span class="si">{</span><span class="n">logfile_dir</span><span class="si">}</span><span class="s1">/</span><span class="si">{</span><span class="n">log_name</span><span class="si">}</span><span class="s1">&#39;</span>
+            <span class="n">logfile_handler</span> <span class="o">=</span> <span class="n">_MultiCompatibleRotatingFileHandler</span><span class="p">(</span>
+                <span class="n">filename</span><span class="o">=</span><span class="n">file_name</span><span class="p">,</span>
+                <span class="c1"># Rotating max bytes, default is 50M</span>
+                <span class="n">maxBytes</span><span class="o">=</span><span class="n">kwargs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">&#39;maxBytes&#39;</span><span class="p">,</span> <span class="n">_logger_def_max_bytes</span><span class="p">),</span>
+                <span class="c1"># Rotating backup count, default is 30</span>
+                <span class="n">backupCount</span><span class="o">=</span><span class="n">kwargs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">&#39;backupCount&#39;</span><span class="p">,</span> <span class="n">_logger_def_backup_count</span><span class="p">),</span>
+                <span class="n">encoding</span><span class="o">=</span><span class="s1">&#39;utf8&#39;</span>
+            <span class="p">)</span>
+            <span class="n">logfile_handler</span><span class="o">.</span><span class="n">name</span> <span class="o">=</span> <span class="s1">&#39;FileHandler&#39;</span>
+            <span class="n">logfile_handler</span><span class="o">.</span><span class="n">formatter</span> <span class="o">=</span> <span class="n">_DataFormatter</span><span class="p">(</span><span class="n">sub_module</span><span class="p">,</span> <span class="n">formatter</span><span class="p">)</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">addHandler</span><span class="p">(</span><span class="n">logfile_handler</span><span class="p">)</span>
+
+            <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">file_name</span><span class="p">,</span> <span class="s1">&#39;a&#39;</span><span class="p">):</span>
+                <span class="c1"># Modify the permission of Log file</span>
+                <span class="n">os</span><span class="o">.</span><span class="n">chmod</span><span class="p">(</span><span class="n">file_name</span><span class="p">,</span> <span class="n">stat</span><span class="o">.</span><span class="n">S_IREAD</span> <span class="o">|</span> <span class="n">stat</span><span class="o">.</span><span class="n">S_IWRITE</span><span class="p">)</span>
+
+            <span class="c1"># Write the file and output warning and error logs to stderr</span>
+            <span class="n">console_handler</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">StreamHandler</span><span class="p">(</span><span class="n">sys</span><span class="o">.</span><span class="n">stderr</span><span class="p">)</span>
+            <span class="n">console_handler</span><span class="o">.</span><span class="n">name</span> <span class="o">=</span> <span class="s1">&#39;StreamHandler&#39;</span>
+            <span class="n">console_handler</span><span class="o">.</span><span class="n">formatter</span> <span class="o">=</span> <span class="n">_DataFormatter</span><span class="p">(</span><span class="n">sub_module</span><span class="p">,</span> <span class="n">formatter</span><span class="p">)</span>
+            <span class="n">console_handler</span><span class="o">.</span><span class="n">setLevel</span><span class="p">(</span><span class="n">kwargs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">&#39;stderr_level&#39;</span><span class="p">,</span> <span class="n">logging</span><span class="o">.</span><span class="n">WARNING</span><span class="p">))</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">addHandler</span><span class="p">(</span><span class="n">console_handler</span><span class="p">)</span>
+
+        <span class="n">_global_logger</span> <span class="o">=</span> <span class="n">logger</span>
+
+    <span class="k">finally</span><span class="p">:</span>
+        <span class="n">_setup_logger_lock</span><span class="o">.</span><span class="n">release</span><span class="p">()</span>
+    <span class="k">return</span> <span class="n">_global_logger</span>
+
+
+<span class="k">class</span> <span class="nc">_LogActionOnce</span><span class="p">:</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    A wrapper for modify the warning logging to an empty function. This is used when we want to only log</span>
+<span class="sd">    once to avoid the repeated logging.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        logger (logging): The logger object.</span>
+
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">__is_logged__</span> <span class="o">=</span> <span class="kc">False</span>
+
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">logger</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">logger</span> <span class="o">=</span> <span class="n">logger</span>
+
+    <span class="k">def</span> <span class="fm">__call__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">func</span><span class="p">):</span>
+        <span class="k">def</span> <span class="nf">wrapper</span><span class="p">(</span><span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="nb">hasattr</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">logger</span><span class="p">,</span> <span class="s1">&#39;warning&#39;</span><span class="p">):</span>
+                <span class="k">return</span> <span class="n">func</span><span class="p">(</span><span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
+
+            <span class="n">_old_</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">logger</span><span class="o">.</span><span class="n">warning</span>
+            <span class="k">if</span> <span class="n">_LogActionOnce</span><span class="o">.</span><span class="n">__is_logged__</span><span class="p">:</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">logger</span><span class="o">.</span><span class="n">warning</span> <span class="o">=</span> <span class="k">lambda</span> <span class="n">x</span><span class="p">:</span> <span class="n">x</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">_LogActionOnce</span><span class="o">.</span><span class="n">__is_logged__</span> <span class="o">=</span> <span class="kc">True</span>
+            <span class="n">res</span> <span class="o">=</span> <span class="n">func</span><span class="p">(</span><span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
+            <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">logger</span><span class="p">,</span> <span class="s1">&#39;warning&#39;</span><span class="p">):</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">logger</span><span class="o">.</span><span class="n">warning</span> <span class="o">=</span> <span class="n">_old_</span>
+            <span class="k">return</span> <span class="n">res</span>
+        <span class="k">return</span> <span class="n">wrapper</span>
+</pre></div>
+
+           </div>
+           
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>
+        &#169; Copyright 2021, MindSpore.
+
+    </p>
+  </div>
+    
+    
+    
+    Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    
+    provided by <a href="https://readthedocs.org">Read the Docs</a>. 
+
+</footer>
+        </div>
+      </div>
+
+    </section>
+
+  </div>
+  
+
+  <script type="text/javascript">
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script>
+
+  
+  
+    
+   
+
+</body>
+</html>

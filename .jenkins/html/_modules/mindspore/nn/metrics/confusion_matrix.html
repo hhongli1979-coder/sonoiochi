@@ -1,0 +1,920 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" >
+<head>
+  <meta charset="utf-8" />
+  
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  
+  <title>mindspore.nn.metrics.confusion_matrix &mdash; MindSpore master documentation</title>
+  
+
+  
+  <link rel="stylesheet" href="../../../../_static/css/theme.css" type="text/css" />
+  <link rel="stylesheet" href="../../../../_static/pygments.css" type="text/css" />
+
+  
+  
+
+  
+  
+
+  
+
+  
+  <!--[if lt IE 9]>
+    <script src="../../../../_static/js/html5shiv.min.js"></script>
+  <![endif]-->
+  
+    
+      <script type="text/javascript" id="documentation_options" data-url_root="../../../../" src="../../../../_static/documentation_options.js"></script>
+        <script src="../../../../_static/jquery.js"></script>
+        <script src="../../../../_static/underscore.js"></script>
+        <script src="../../../../_static/doctools.js"></script>
+        <script src="../../../../_static/language_data.js"></script>
+        <script async="async" src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.5/latest.js?config=TeX-AMS-MML_HTMLorMML"></script>
+    
+    <script type="text/javascript" src="../../../../_static/js/theme.js"></script>
+
+    
+    <link rel="index" title="Index" href="../../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../../search.html" /> 
+</head>
+
+<body class="wy-body-for-nav">
+
+   
+  <div class="wy-grid-for-nav">
+    
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+          
+
+          
+            <a href="../../../../index.html" class="icon icon-home"> MindSpore
+          
+
+          
+          </a>
+
+          
+            
+            
+          
+
+          
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+
+          
+        </div>
+
+        
+        <div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="main navigation">
+          
+            
+            
+              
+            
+            
+              <p class="caption"><span class="caption-text">MindSpore Python API</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.html">mindspore</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.common.initializer.html">mindspore.common.initializer</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.communication.html">mindspore.communication</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.compression.html">mindspore.compression</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.context.html">mindspore.context</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.html">mindspore.dataset</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.audio.html">mindspore.dataset.audio</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.config.html">mindspore.dataset.config</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.text.html">mindspore.dataset.text</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.transforms.html">mindspore.dataset.transforms</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.vision.html">mindspore.dataset.vision</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.mindrecord.html">mindspore.mindrecord</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.nn.html">mindspore.nn</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.nn.probability.html">mindspore.nn.probability</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.nn.transformer.html">mindspore.nn.transformer</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.numpy.html">mindspore.numpy</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.ops.html">mindspore.ops</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.parallel.html">mindspore.parallel</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.parallel.nn.html">mindspore.parallel.nn</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.profiler.html">mindspore.profiler</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.scipy.html">mindspore.scipy</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.train.html">mindspore.train</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.boost.html">mindspore.boost (experimental)</a></li>
+</ul>
+<p class="caption"><span class="caption-text">MindSpore C++ API</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference external" href="https://www.mindspore.cn/lite/api/zh-CN/r1.6/api_cpp/mindspore.html">MindSpore Lite↗</a></li>
+</ul>
+
+            
+          
+        </div>
+        
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap">
+
+      
+      <nav class="wy-nav-top" aria-label="top navigation">
+        
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../../../index.html">MindSpore</a>
+        
+      </nav>
+
+
+      <div class="wy-nav-content">
+        
+        <div class="rst-content">
+        
+          
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div role="navigation" aria-label="breadcrumbs navigation">
+
+  <ul class="wy-breadcrumbs">
+    
+      <li><a href="../../../../index.html" class="icon icon-home"></a> &raquo;</li>
+        
+          <li><a href="../../../index.html">Module code</a> &raquo;</li>
+        
+          <li><a href="../metrics.html">mindspore.nn.metrics</a> &raquo;</li>
+        
+      <li>mindspore.nn.metrics.confusion_matrix</li>
+    
+    
+      <li class="wy-breadcrumbs-aside">
+        
+      </li>
+    
+  </ul>
+
+  
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+            
+  <h1>Source code for mindspore.nn.metrics.confusion_matrix</h1><div class="highlight"><pre>
+<span></span><span class="c1"># Copyright 2021 Huawei Technologies Co., Ltd</span>
+<span class="c1">#</span>
+<span class="c1"># Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);</span>
+<span class="c1"># you may not use this file except in compliance with the License.</span>
+<span class="c1"># You may obtain a copy of the License at</span>
+<span class="c1">#</span>
+<span class="c1"># http://www.apache.org/licenses/LICENSE-2.0</span>
+<span class="c1">#</span>
+<span class="c1"># Unless required by applicable law or agreed to in writing, software</span>
+<span class="c1"># distributed under the License is distributed on an &quot;AS IS&quot; BASIS,</span>
+<span class="c1"># WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.</span>
+<span class="c1"># See the License for the specific language governing permissions and</span>
+<span class="c1"># limitations under the License.</span>
+<span class="c1"># ============================================================================</span>
+<span class="sd">&quot;&quot;&quot;ConfusionMatrixMetric &amp; ConfusionMatrix.&quot;&quot;&quot;</span>
+<span class="kn">import</span> <span class="nn">numpy</span> <span class="k">as</span> <span class="nn">np</span>
+<span class="kn">from</span> <span class="nn">mindspore._checkparam</span> <span class="kn">import</span> <span class="n">Validator</span> <span class="k">as</span> <span class="n">validator</span>
+<span class="kn">from</span> <span class="nn">.metric</span> <span class="kn">import</span> <span class="n">Metric</span><span class="p">,</span> <span class="n">rearrange_inputs</span>
+
+
+<div class="viewcode-block" id="ConfusionMatrix"><a class="viewcode-back" href="../../../../api_python/nn/mindspore.nn.ConfusionMatrix.html#mindspore.nn.ConfusionMatrix">[docs]</a><span class="k">class</span> <span class="nc">ConfusionMatrix</span><span class="p">(</span><span class="n">Metric</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Computes the confusion matrix, which is commonly used to evaluate the performance of classification models,</span>
+<span class="sd">    including binary classification and multiple classification.</span>
+
+<span class="sd">    If you only need confusion matrix, use this class. If you want to calculate other metrics, such as &#39;PPV&#39;,</span>
+<span class="sd">    &#39;TPR&#39;, &#39;TNR&#39;, etc., use class &#39;mindspore.metrics.ConfusionMatrixMetric&#39;.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        num_classes (int): Number of classes in the dataset.</span>
+<span class="sd">        normalize (str): Normalization mode for confusion matrix. Default: &quot;no_norm&quot;. Choose from:</span>
+
+<span class="sd">            - **&#39;no_norm&#39;** (None) - No Normalization is used. Default: None.</span>
+<span class="sd">            - **&#39;target&#39;** (str) - Normalization based on target value.</span>
+<span class="sd">            - **&#39;prediction&#39;** (str) - Normalization based on predicted value.</span>
+<span class="sd">            - **&#39;all&#39;** (str) - Normalization over the whole matrix.</span>
+
+<span class="sd">        threshold (float): The threshold used to compare with the input tensor. Default: 0.5.</span>
+
+<span class="sd">    Supported Platforms:</span>
+<span class="sd">        ``Ascend`` ``GPU`` ``CPU``</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; import numpy as np</span>
+<span class="sd">        &gt;&gt;&gt; from mindspore import nn, Tensor</span>
+<span class="sd">        &gt;&gt;&gt;</span>
+<span class="sd">        &gt;&gt;&gt; x = Tensor(np.array([1, 0, 1, 0]))</span>
+<span class="sd">        &gt;&gt;&gt; y = Tensor(np.array([1, 0, 0, 1]))</span>
+<span class="sd">        &gt;&gt;&gt; metric = nn.ConfusionMatrix(num_classes=2, normalize=&#39;no_norm&#39;, threshold=0.5)</span>
+<span class="sd">        &gt;&gt;&gt; metric.clear()</span>
+<span class="sd">        &gt;&gt;&gt; metric.update(x, y)</span>
+<span class="sd">        &gt;&gt;&gt; output = metric.eval()</span>
+<span class="sd">        &gt;&gt;&gt; print(output)</span>
+<span class="sd">        [[1. 1.]</span>
+<span class="sd">         [1. 1.]]</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">num_classes</span><span class="p">,</span> <span class="n">normalize</span><span class="o">=</span><span class="s2">&quot;no_norm&quot;</span><span class="p">,</span> <span class="n">threshold</span><span class="o">=</span><span class="mf">0.5</span><span class="p">):</span>
+        <span class="nb">super</span><span class="p">(</span><span class="n">ConfusionMatrix</span><span class="p">,</span> <span class="bp">self</span><span class="p">)</span><span class="o">.</span><span class="fm">__init__</span><span class="p">()</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">num_classes</span> <span class="o">=</span> <span class="n">validator</span><span class="o">.</span><span class="n">check_value_type</span><span class="p">(</span><span class="s2">&quot;num_classes&quot;</span><span class="p">,</span> <span class="n">num_classes</span><span class="p">,</span> <span class="p">[</span><span class="nb">int</span><span class="p">])</span>
+        <span class="k">if</span> <span class="n">normalize</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">[</span><span class="s2">&quot;target&quot;</span><span class="p">,</span> <span class="s2">&quot;prediction&quot;</span><span class="p">,</span> <span class="s2">&quot;all&quot;</span><span class="p">,</span> <span class="s2">&quot;no_norm&quot;</span><span class="p">]:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;For &#39;ConfusionMatrix&#39;, the argument &#39;normalize&#39; should be in &quot;</span>
+                             <span class="s2">&quot;[&#39;all&#39;, &#39;prediction&#39;, &#39;label&#39;, &#39;no_norm&#39;(None)], but got </span><span class="si">{}</span><span class="s2">.&quot;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">normalize</span><span class="p">))</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">normalize</span> <span class="o">=</span> <span class="n">normalize</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">threshold</span> <span class="o">=</span> <span class="n">validator</span><span class="o">.</span><span class="n">check_value_type</span><span class="p">(</span><span class="s2">&quot;threshold&quot;</span><span class="p">,</span> <span class="n">threshold</span><span class="p">,</span> <span class="p">[</span><span class="nb">float</span><span class="p">])</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">clear</span><span class="p">()</span>
+
+<div class="viewcode-block" id="ConfusionMatrix.clear"><a class="viewcode-back" href="../../../../api_python/nn/mindspore.nn.ConfusionMatrix.html#mindspore.nn.ConfusionMatrix.clear">[docs]</a>    <span class="k">def</span> <span class="nf">clear</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Clears the internal evaluation result.&quot;&quot;&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">confusion_matrix</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="bp">self</span><span class="o">.</span><span class="n">num_classes</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">num_classes</span><span class="p">))</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_is_update</span> <span class="o">=</span> <span class="kc">False</span></div>
+
+<div class="viewcode-block" id="ConfusionMatrix.update"><a class="viewcode-back" href="../../../../api_python/nn/mindspore.nn.ConfusionMatrix.html#mindspore.nn.ConfusionMatrix.update">[docs]</a>    <span class="nd">@rearrange_inputs</span>
+    <span class="k">def</span> <span class="nf">update</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="n">inputs</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Update state with y_pred and y.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            inputs: Input `y_pred` and `y`. `y_pred` and `y` are a `Tensor`,  list or numpy.ndarray.</span>
+<span class="sd">                    `y_pred` is the predicted value, `y` is the true value.</span>
+<span class="sd">                    The shape of `y_pred` is :math:`(N, C, ...)` or :math:`(N, ...)`.</span>
+<span class="sd">                    The shape of `y` is :math:`(N, ...)`.</span>
+
+<span class="sd">        Raises:</span>
+<span class="sd">            ValueError: If the number of inputs is not 2.</span>
+<span class="sd">            ValueError: If the dim of y_pred and y are not equal.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">inputs</span><span class="p">)</span> <span class="o">!=</span> <span class="mi">2</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;For &#39;ConfusionMatrix.update&#39;, it needs 2 inputs (predicted value, true value), &quot;</span>
+                             <span class="s2">&quot;but got </span><span class="si">{}</span><span class="s2">.&quot;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">inputs</span><span class="p">)))</span>
+
+        <span class="n">y_pred</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_convert_data</span><span class="p">(</span><span class="n">inputs</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
+        <span class="n">y</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_convert_data</span><span class="p">(</span><span class="n">inputs</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span>
+
+        <span class="k">if</span> <span class="ow">not</span> <span class="p">(</span><span class="n">y_pred</span><span class="o">.</span><span class="n">ndim</span> <span class="o">==</span> <span class="n">y</span><span class="o">.</span><span class="n">ndim</span> <span class="ow">or</span> <span class="n">y_pred</span><span class="o">.</span><span class="n">ndim</span> <span class="o">==</span> <span class="n">y</span><span class="o">.</span><span class="n">ndim</span> <span class="o">+</span> <span class="mi">1</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;For &#39;ConfusionMatrix.update&#39;, predicted value (input[0]) and true value &quot;</span>
+                             <span class="sa">f</span><span class="s2">&quot;(input[1]) should have same dimensions, or the dimension of predicted value &quot;</span>
+                             <span class="sa">f</span><span class="s2">&quot;equals the dimension of true value add 1, but got predicted value ndim: &quot;</span>
+                             <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">y_pred</span><span class="o">.</span><span class="n">ndim</span><span class="si">}</span><span class="s2">, true value ndim: </span><span class="si">{</span><span class="n">y</span><span class="o">.</span><span class="n">ndim</span><span class="si">}</span><span class="s2">.&quot;</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="n">y_pred</span><span class="o">.</span><span class="n">ndim</span> <span class="o">==</span> <span class="n">y</span><span class="o">.</span><span class="n">ndim</span> <span class="o">+</span> <span class="mi">1</span><span class="p">:</span>
+            <span class="n">y_pred</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">argmax</span><span class="p">(</span><span class="n">y_pred</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="n">y_pred</span><span class="o">.</span><span class="n">ndim</span> <span class="o">==</span> <span class="n">y</span><span class="o">.</span><span class="n">ndim</span> <span class="ow">and</span> <span class="n">y_pred</span><span class="o">.</span><span class="n">dtype</span> <span class="ow">in</span> <span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">float16</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">float32</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">):</span>
+            <span class="n">y_pred</span> <span class="o">=</span> <span class="p">(</span><span class="n">y_pred</span> <span class="o">&gt;=</span> <span class="bp">self</span><span class="o">.</span><span class="n">threshold</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">int</span><span class="p">)</span>
+
+        <span class="n">trans</span> <span class="o">=</span> <span class="p">(</span><span class="n">y</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">)</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">num_classes</span> <span class="o">+</span> <span class="n">y_pred</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">))</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">int</span><span class="p">)</span>
+        <span class="n">bincount</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">bincount</span><span class="p">(</span><span class="n">trans</span><span class="p">,</span> <span class="n">minlength</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">num_classes</span> <span class="o">**</span> <span class="mi">2</span><span class="p">)</span>
+        <span class="n">confusion_matrix</span> <span class="o">=</span> <span class="n">bincount</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">num_classes</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">num_classes</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">confusion_matrix</span> <span class="o">+=</span> <span class="n">confusion_matrix</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_is_update</span> <span class="o">=</span> <span class="kc">True</span></div>
+
+<div class="viewcode-block" id="ConfusionMatrix.eval"><a class="viewcode-back" href="../../../../api_python/nn/mindspore.nn.ConfusionMatrix.html#mindspore.nn.ConfusionMatrix.eval">[docs]</a>    <span class="k">def</span> <span class="nf">eval</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Computes confusion matrix.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            numpy.ndarray, the computed result.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+
+        <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">_is_update</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="s2">&quot;Please call the &#39;update&#39; method before calling &#39;eval&#39; method.&quot;</span><span class="p">)</span>
+
+        <span class="n">confusion_matrix</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">confusion_matrix</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">float</span><span class="p">)</span>
+
+        <span class="n">matrix_target</span> <span class="o">=</span> <span class="n">confusion_matrix</span> <span class="o">/</span> <span class="n">confusion_matrix</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">keepdims</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+        <span class="n">matrix_pred</span> <span class="o">=</span> <span class="n">confusion_matrix</span> <span class="o">/</span> <span class="n">confusion_matrix</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">keepdims</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+        <span class="n">matrix_all</span> <span class="o">=</span> <span class="n">confusion_matrix</span> <span class="o">/</span> <span class="n">confusion_matrix</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span>
+        <span class="n">normalize_dict</span> <span class="o">=</span> <span class="p">{</span><span class="s2">&quot;target&quot;</span><span class="p">:</span> <span class="n">matrix_target</span><span class="p">,</span>
+                          <span class="s2">&quot;prediction&quot;</span><span class="p">:</span> <span class="n">matrix_pred</span><span class="p">,</span>
+                          <span class="s2">&quot;all&quot;</span><span class="p">:</span> <span class="n">matrix_all</span><span class="p">}</span>
+
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">normalize</span> <span class="o">==</span> <span class="s2">&quot;no_norm&quot;</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">confusion_matrix</span>
+
+        <span class="n">matrix</span> <span class="o">=</span> <span class="n">normalize_dict</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">normalize</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">matrix</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">isnan</span><span class="p">(</span><span class="n">matrix</span><span class="p">)]</span><span class="o">.</span><span class="n">size</span> <span class="o">!=</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="n">matrix</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">isnan</span><span class="p">(</span><span class="n">matrix</span><span class="p">)]</span> <span class="o">=</span> <span class="mi">0</span>
+
+        <span class="k">return</span> <span class="n">matrix</span></div></div>
+
+
+<div class="viewcode-block" id="ConfusionMatrixMetric"><a class="viewcode-back" href="../../../../api_python/nn/mindspore.nn.ConfusionMatrixMetric.html#mindspore.nn.ConfusionMatrixMetric">[docs]</a><span class="k">class</span> <span class="nc">ConfusionMatrixMetric</span><span class="p">(</span><span class="n">Metric</span><span class="p">):</span>
+    <span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Computes metrics related to confusion matrix. The calculation based on full-scale tensor, average values of</span>
+<span class="sd">    batch, class channel and iteration are collected. All metrics supported by the interface are listed in comments</span>
+<span class="sd">    of `metric_name`.</span>
+
+<span class="sd">    If you want to calculate metrics related to confusion matrix, such as &#39;PPV&#39;, &#39;TPR&#39;, &#39;TNR&#39;, use this class.</span>
+<span class="sd">    If you only want to calculate confusion matrix, please use &#39;mindspore.metrics.ConfusionMatrix&#39;.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        skip_channel (bool): Whether to skip the measurement calculation on the first channel of the predicted output.</span>
+<span class="sd">                             Default: True.</span>
+<span class="sd">        metric_name (str): Names of supported metrics , users can also set the industry common aliases for them.  Choose</span>
+<span class="sd">                           from: [&quot;sensitivity&quot;, &quot;specificity&quot;, &quot;precision&quot;, &quot;negative predictive value&quot;, &quot;miss rate&quot;,</span>
+<span class="sd">                           &quot;fall out&quot;, &quot;false discovery rate&quot;, &quot;false omission rate&quot;, &quot;prevalence threshold&quot;,</span>
+<span class="sd">                           &quot;threat score&quot;, &quot;accuracy&quot;, &quot;balanced accuracy&quot;, &quot;f1 score&quot;,</span>
+<span class="sd">                           &quot;matthews correlation coefficient&quot;, &quot;fowlkes mallows index&quot;, &quot;informedness&quot;, &quot;markedness&quot;].</span>
+<span class="sd">                           Default: &quot;sensitivity&quot;.</span>
+<span class="sd">        calculation_method (bool): If true, the measurement for each sample will be calculated first.</span>
+<span class="sd">                           If not, the confusion matrix of all samples will be accumulated first.</span>
+<span class="sd">                           As for classification task, &#39;calculation_method&#39; should be False. Default: False.</span>
+<span class="sd">        decrease (str): The reduction method on data batch. `decrease` takes effect only when calculation_method</span>
+<span class="sd">                        is True. Default: &quot;mean&quot;. Choose from:</span>
+<span class="sd">                        [&quot;none&quot;, &quot;mean&quot;, &quot;sum&quot;, &quot;mean_batch&quot;, &quot;sum_batch&quot;, &quot;mean_channel&quot;, &quot;sum_channel&quot;].</span>
+
+<span class="sd">    Supported Platforms:</span>
+<span class="sd">        ``Ascend`` ``GPU`` ``CPU``</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; import numpy as np</span>
+<span class="sd">        &gt;&gt;&gt; from mindspore import nn, Tensor</span>
+<span class="sd">        &gt;&gt;&gt;</span>
+<span class="sd">        &gt;&gt;&gt; metric = nn.ConfusionMatrixMetric(skip_channel=True, metric_name=&quot;tpr&quot;,</span>
+<span class="sd">        ...                                   calculation_method=False, decrease=&quot;mean&quot;)</span>
+<span class="sd">        &gt;&gt;&gt; metric.clear()</span>
+<span class="sd">        &gt;&gt;&gt; x = Tensor(np.array([[[0], [1]], [[1], [0]]]))</span>
+<span class="sd">        &gt;&gt;&gt; y = Tensor(np.array([[[0], [1]], [[0], [1]]]))</span>
+<span class="sd">        &gt;&gt;&gt; metric.update(x, y)</span>
+<span class="sd">        &gt;&gt;&gt; avg_output = metric.eval()</span>
+<span class="sd">        &gt;&gt;&gt; print(avg_output)</span>
+<span class="sd">        [0.5]</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span>
+                 <span class="n">skip_channel</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+                 <span class="n">metric_name</span><span class="o">=</span><span class="s2">&quot;sensitivity&quot;</span><span class="p">,</span>
+                 <span class="n">calculation_method</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+                 <span class="n">decrease</span><span class="o">=</span><span class="s2">&quot;mean&quot;</span><span class="p">):</span>
+        <span class="nb">super</span><span class="p">(</span><span class="n">ConfusionMatrixMetric</span><span class="p">,</span> <span class="bp">self</span><span class="p">)</span><span class="o">.</span><span class="fm">__init__</span><span class="p">()</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">confusion_matrix</span> <span class="o">=</span> <span class="n">_ConfusionMatrix</span><span class="p">(</span><span class="n">skip_channel</span><span class="o">=</span><span class="n">skip_channel</span><span class="p">,</span> <span class="n">metric_name</span><span class="o">=</span><span class="n">metric_name</span><span class="p">,</span>
+                                                 <span class="n">calculation_method</span><span class="o">=</span><span class="n">calculation_method</span><span class="p">,</span> <span class="n">decrease</span><span class="o">=</span><span class="n">decrease</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">skip_channel</span> <span class="o">=</span> <span class="n">validator</span><span class="o">.</span><span class="n">check_value_type</span><span class="p">(</span><span class="s2">&quot;skip_channel&quot;</span><span class="p">,</span> <span class="n">skip_channel</span><span class="p">,</span> <span class="p">[</span><span class="nb">bool</span><span class="p">])</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">calculation_method</span> <span class="o">=</span> <span class="n">validator</span><span class="o">.</span><span class="n">check_value_type</span><span class="p">(</span><span class="s2">&quot;calculation_method&quot;</span><span class="p">,</span> <span class="n">calculation_method</span><span class="p">,</span> <span class="p">[</span><span class="nb">bool</span><span class="p">])</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">metric_name</span> <span class="o">=</span> <span class="n">validator</span><span class="o">.</span><span class="n">check_value_type</span><span class="p">(</span><span class="s2">&quot;metric_name&quot;</span><span class="p">,</span> <span class="n">metric_name</span><span class="p">,</span> <span class="p">[</span><span class="nb">str</span><span class="p">])</span>
+        <span class="n">decrease_list</span> <span class="o">=</span> <span class="p">[</span><span class="s2">&quot;none&quot;</span><span class="p">,</span> <span class="s2">&quot;mean&quot;</span><span class="p">,</span> <span class="s2">&quot;sum&quot;</span><span class="p">,</span> <span class="s2">&quot;mean_batch&quot;</span><span class="p">,</span> <span class="s2">&quot;sum_batch&quot;</span><span class="p">,</span> <span class="s2">&quot;mean_channel&quot;</span><span class="p">,</span> <span class="s2">&quot;sum_channel&quot;</span><span class="p">]</span>
+        <span class="n">decrease</span> <span class="o">=</span> <span class="n">validator</span><span class="o">.</span><span class="n">check_value_type</span><span class="p">(</span><span class="s2">&quot;decrease&quot;</span><span class="p">,</span> <span class="n">decrease</span><span class="p">,</span> <span class="p">[</span><span class="nb">str</span><span class="p">])</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">decrease</span> <span class="o">=</span> <span class="n">validator</span><span class="o">.</span><span class="n">check_string</span><span class="p">(</span><span class="n">decrease</span><span class="p">,</span> <span class="n">decrease_list</span><span class="p">,</span> <span class="s2">&quot;decrease&quot;</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">clear</span><span class="p">()</span>
+
+<div class="viewcode-block" id="ConfusionMatrixMetric.clear"><a class="viewcode-back" href="../../../../api_python/nn/mindspore.nn.ConfusionMatrixMetric.html#mindspore.nn.ConfusionMatrixMetric.clear">[docs]</a>    <span class="k">def</span> <span class="nf">clear</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Clears the internal evaluation result.&quot;&quot;&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_total_num</span> <span class="o">=</span> <span class="mi">0</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_class_num</span> <span class="o">=</span> <span class="mi">0</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_total_tp</span> <span class="o">=</span> <span class="mf">0.0</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_total_fp</span> <span class="o">=</span> <span class="mf">0.0</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_total_tn</span> <span class="o">=</span> <span class="mf">0.0</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_total_fn</span> <span class="o">=</span> <span class="mf">0.0</span></div>
+
+<div class="viewcode-block" id="ConfusionMatrixMetric.update"><a class="viewcode-back" href="../../../../api_python/nn/mindspore.nn.ConfusionMatrixMetric.html#mindspore.nn.ConfusionMatrixMetric.update">[docs]</a>    <span class="nd">@rearrange_inputs</span>
+    <span class="k">def</span> <span class="nf">update</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="n">inputs</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Update state with predictions and targets.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            inputs: Input `y_pred` and `y`. `y_pred` and `y` are a `Tensor`, list or numpy.ndarray.</span>
+<span class="sd">                `y_pred`: The batch data shape is :math:`(N, C, ...)` or :math:`(N, ...)`, representing onehot format</span>
+<span class="sd">                or category index format respectively. As for classification tasks, y_pred should have the shape [BN]</span>
+<span class="sd">                where N is larger than 1. As for segmentation tasks, the shape should be [BNHW] or [BNHWD].</span>
+<span class="sd">                `y`: It must be one-hot format. The batch data shape is :math:`(N, C, ...)`.</span>
+
+<span class="sd">        Raises:</span>
+<span class="sd">            ValueError: If the number of the inputs is not 2.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">inputs</span><span class="p">)</span> <span class="o">!=</span> <span class="mi">2</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;For &#39;ConfusionMatrixMetric.update&#39;, it needs 2 inputs (predicted value, true value), &quot;</span>
+                             <span class="s2">&quot;but got </span><span class="si">{}</span><span class="s2">.&quot;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">inputs</span><span class="p">)))</span>
+
+        <span class="n">y_pred</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_convert_data</span><span class="p">(</span><span class="n">inputs</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
+        <span class="n">y</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_convert_data</span><span class="p">(</span><span class="n">inputs</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span>
+
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">calculation_method</span><span class="p">:</span>
+            <span class="n">score</span><span class="p">,</span> <span class="n">not_nans</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">confusion_matrix</span><span class="p">(</span><span class="n">y_pred</span><span class="p">,</span> <span class="n">y</span><span class="p">)</span>
+            <span class="n">not_nans</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">not_nans</span><span class="o">.</span><span class="n">item</span><span class="p">())</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_total_num</span> <span class="o">+=</span> <span class="n">score</span><span class="o">.</span><span class="n">item</span><span class="p">()</span> <span class="o">*</span> <span class="n">not_nans</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_class_num</span> <span class="o">+=</span> <span class="n">not_nans</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">confusion_matrix</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">confusion_matrix</span><span class="p">(</span><span class="n">y_pred</span><span class="p">,</span> <span class="n">y</span><span class="p">)</span>
+            <span class="n">confusion_matrix</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">_decrease_metric</span><span class="p">(</span><span class="n">confusion_matrix</span><span class="p">,</span> <span class="s2">&quot;sum&quot;</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_total_tp</span> <span class="o">+=</span> <span class="n">confusion_matrix</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">item</span><span class="p">()</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_total_fp</span> <span class="o">+=</span> <span class="n">confusion_matrix</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">item</span><span class="p">()</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_total_tn</span> <span class="o">+=</span> <span class="n">confusion_matrix</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span><span class="o">.</span><span class="n">item</span><span class="p">()</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_total_fn</span> <span class="o">+=</span> <span class="n">confusion_matrix</span><span class="p">[</span><span class="mi">3</span><span class="p">]</span><span class="o">.</span><span class="n">item</span><span class="p">()</span></div>
+
+<div class="viewcode-block" id="ConfusionMatrixMetric.eval"><a class="viewcode-back" href="../../../../api_python/nn/mindspore.nn.ConfusionMatrixMetric.html#mindspore.nn.ConfusionMatrixMetric.eval">[docs]</a>    <span class="k">def</span> <span class="nf">eval</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Computes confusion matrix metric.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            ndarray, the computed result.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">calculation_method</span><span class="p">:</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_class_num</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="s2">&quot;The &#39;ConfusionMatrixMetric&#39; can not be calculated, because the number of samples &quot;</span>
+                                   <span class="s2">&quot;is 0, please check whether your inputs(predicted value, true value) are empty, or &quot;</span>
+                                   <span class="s2">&quot;has called update method before calling eval method.&quot;</span><span class="p">)</span>
+
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_total_num</span> <span class="o">/</span> <span class="bp">self</span><span class="o">.</span><span class="n">_class_num</span>
+
+        <span class="n">confusion_matrix</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="bp">self</span><span class="o">.</span><span class="n">_total_tp</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_total_fp</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_total_tn</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_total_fn</span><span class="p">])</span>
+        <span class="k">return</span> <span class="n">_compute_confusion_matrix_metric</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">metric_name</span><span class="p">,</span> <span class="n">confusion_matrix</span><span class="p">)</span></div></div>
+
+
+<span class="k">class</span> <span class="nc">_ConfusionMatrix</span><span class="p">:</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Compute confusion matrix related metrics.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        skip_channel (bool): Whether to skip the measurement calculation on the first channel of the predicted</span>
+<span class="sd">                             output. Default: True.</span>
+<span class="sd">        metric_name (str): The names of indicators are in the following range. Of course, you can also set the industry</span>
+<span class="sd">                           common aliases for these indicators.</span>
+<span class="sd">        calculation_method (bool): If true, the measurement for each sample will be calculated first. If not, the</span>
+<span class="sd">                                   confusion matrix for each image (the output of function &#39;_get_confusion_matrix&#39;)</span>
+<span class="sd">                                   will be returned. In this way, users should achieve the confusion matrixes for all</span>
+<span class="sd">                                   images during an epochand then use &#39;_compute_confusion_matrix_metric&#39; to calculate</span>
+<span class="sd">                                   the metric. Default: False.</span>
+<span class="sd">        decrease (Union[DecreaseMetric, str]): [&quot;none&quot;, &quot;mean&quot;, &quot;sum&quot;, &quot;mean_batch&quot;, &quot;sum_batch&quot;, &quot;mean_channel&quot;,</span>
+<span class="sd">                                                &quot;sum_channel&quot;]</span>
+<span class="sd">                                               Define the mode to reduce the calculation result of one batch of data.</span>
+<span class="sd">                                               Decrease is used only if calculation_method is True. Default: &quot;mean&quot;.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">skip_channel</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">metric_name</span><span class="o">=</span><span class="s2">&quot;hit_rate&quot;</span><span class="p">,</span> <span class="n">calculation_method</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+                 <span class="n">decrease</span><span class="o">=</span><span class="s2">&quot;mean&quot;</span><span class="p">):</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">skip_channel</span> <span class="o">=</span> <span class="n">skip_channel</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">metric_name</span> <span class="o">=</span> <span class="n">metric_name</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">calculation_method</span> <span class="o">=</span> <span class="n">calculation_method</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">decrease</span> <span class="o">=</span> <span class="n">decrease</span>
+
+    <span class="k">def</span> <span class="fm">__call__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">y_pred</span><span class="p">,</span> <span class="n">y</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        &#39;y_preds&#39; is expected to have binarized predictions and &#39;y&#39; should be in one-hot format.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            - **y_pred** (ndarray) - Input data to compute. It must be one-hot format and first dim is batch.</span>
+<span class="sd">            - **y** (ndarray) - Ground truth to compute the metric. It must be one-hot format and first dim is batch.</span>
+
+<span class="sd">        Raises:</span>
+<span class="sd">            ValueError: If `metric_name` is empty.</span>
+<span class="sd">            ValueError: when `y_pred` has less than two dimensions.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">y</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">uint8</span><span class="p">)</span> <span class="o">==</span> <span class="n">y</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;For &#39;ConfusionMatrix.update&#39;, the true value (input[1]) should be a binarized ndarray.&quot;</span><span class="p">)</span>
+
+        <span class="n">dims</span> <span class="o">=</span> <span class="n">y_pred</span><span class="o">.</span><span class="n">ndim</span>
+        <span class="k">if</span> <span class="n">dims</span> <span class="o">&lt;</span> <span class="mi">2</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;For &#39;ConfusionMatrix.update&#39;, the predicted value (input[0]) should have at least 2 &quot;</span>
+                             <span class="sa">f</span><span class="s2">&quot;dimensions, but got </span><span class="si">{</span><span class="n">dims</span><span class="si">}</span><span class="s2">.&quot;</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="n">dims</span> <span class="o">==</span> <span class="mi">2</span> <span class="ow">or</span> <span class="p">(</span><span class="n">dims</span> <span class="o">==</span> <span class="mi">3</span> <span class="ow">and</span> <span class="n">y_pred</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">==</span> <span class="mi">1</span><span class="p">):</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">calculation_method</span><span class="p">:</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">calculation_method</span> <span class="o">=</span> <span class="kc">False</span>
+
+        <span class="n">confusion_matrix</span> <span class="o">=</span> <span class="n">_get_confusion_matrix</span><span class="p">(</span><span class="n">y_pred</span><span class="o">=</span><span class="n">y_pred</span><span class="p">,</span> <span class="n">y</span><span class="o">=</span><span class="n">y</span><span class="p">,</span> <span class="n">skip_channel</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">skip_channel</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">calculation_method</span><span class="p">:</span>
+            <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">metric_name</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
+                <span class="n">sub_confusion_matrix</span> <span class="o">=</span> <span class="n">_compute_confusion_matrix_metric</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">metric_name</span><span class="p">,</span> <span class="n">confusion_matrix</span><span class="p">)</span>
+                <span class="n">chart</span><span class="p">,</span> <span class="n">not_nans</span> <span class="o">=</span> <span class="n">_decrease_metric</span><span class="p">(</span><span class="n">sub_confusion_matrix</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">decrease</span><span class="p">)</span>
+                <span class="k">return</span> <span class="n">chart</span><span class="p">,</span> <span class="n">not_nans</span>
+
+            <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">metric_name</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;For &#39;ConfusionMatrix&#39;, the argument &#39;metric_name&#39; cannot be None.&quot;</span><span class="p">)</span>
+
+            <span class="n">results</span> <span class="o">=</span> <span class="p">[]</span>
+            <span class="k">for</span> <span class="n">metric_name</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">metric_name</span><span class="p">:</span>
+                <span class="n">sub_confusion_matrix</span> <span class="o">=</span> <span class="n">_compute_confusion_matrix_metric</span><span class="p">(</span><span class="n">metric_name</span><span class="p">,</span> <span class="n">confusion_matrix</span><span class="p">)</span>
+                <span class="n">chart</span><span class="p">,</span> <span class="n">not_nans</span> <span class="o">=</span> <span class="n">_decrease_metric</span><span class="p">(</span><span class="n">sub_confusion_matrix</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">decrease</span><span class="p">)</span>
+                <span class="n">results</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">chart</span><span class="p">)</span>
+                <span class="n">results</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">not_nans</span><span class="p">)</span>
+            <span class="k">return</span> <span class="n">results</span>
+
+        <span class="k">return</span> <span class="n">confusion_matrix</span>
+
+
+<span class="k">def</span> <span class="nf">_get_confusion_matrix</span><span class="p">(</span><span class="n">y_pred</span><span class="p">,</span> <span class="n">y</span><span class="p">,</span> <span class="n">skip_channel</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    The confusion matrix is calculated. An array of shape [BC4] is returned. The third dimension represents each channel</span>
+<span class="sd">    of each sample in the input batch.Where B is the batch size and C is the number of classes to be calculated.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        y_pred (ndarray): input data to compute. It must be one-hot format and first dim is batch.</span>
+<span class="sd">                             The values should be binarized.</span>
+<span class="sd">        y (ndarray): ground truth to compute the metric. It must be one-hot format and first dim is batch.</span>
+<span class="sd">                    The values should be binarized.</span>
+<span class="sd">        skip_channel (bool): whether to skip metric computation on the first channel of the predicted output.</span>
+<span class="sd">                            Default: True.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        ValueError: when `y_pred` and `y` have different shapes.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">skip_channel</span><span class="p">:</span>
+        <span class="n">y</span> <span class="o">=</span> <span class="n">y</span><span class="p">[:,</span> <span class="mi">1</span><span class="p">:]</span> <span class="k">if</span> <span class="n">y</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">&gt;</span> <span class="mi">1</span> <span class="k">else</span> <span class="n">y</span>
+        <span class="n">y_pred</span> <span class="o">=</span> <span class="n">y_pred</span><span class="p">[:,</span> <span class="mi">1</span><span class="p">:]</span> <span class="k">if</span> <span class="n">y_pred</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">&gt;</span> <span class="mi">1</span> <span class="k">else</span> <span class="n">y_pred</span>
+
+    <span class="n">y</span> <span class="o">=</span> <span class="n">y</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">float</span><span class="p">)</span>
+    <span class="n">y_pred</span> <span class="o">=</span> <span class="n">y_pred</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">float</span><span class="p">)</span>
+    <span class="n">validator</span><span class="o">.</span><span class="n">check</span><span class="p">(</span><span class="s1">&#39;y_shape&#39;</span><span class="p">,</span> <span class="n">y</span><span class="o">.</span><span class="n">shape</span><span class="p">,</span> <span class="s1">&#39;y_pred_shape&#39;</span><span class="p">,</span> <span class="n">y_pred</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>
+    <span class="n">batch_size</span><span class="p">,</span> <span class="n">n_class</span> <span class="o">=</span> <span class="n">y_pred</span><span class="o">.</span><span class="n">shape</span><span class="p">[:</span><span class="mi">2</span><span class="p">]</span>
+    <span class="n">y_pred</span> <span class="o">=</span> <span class="n">y_pred</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">batch_size</span><span class="p">,</span> <span class="n">n_class</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">)</span>
+    <span class="n">y</span> <span class="o">=</span> <span class="n">y</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">batch_size</span><span class="p">,</span> <span class="n">n_class</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">)</span>
+    <span class="n">tp</span> <span class="o">=</span> <span class="p">((</span><span class="n">y_pred</span> <span class="o">+</span> <span class="n">y</span><span class="p">)</span> <span class="o">==</span> <span class="mi">2</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">float</span><span class="p">)</span>
+    <span class="n">tn</span> <span class="o">=</span> <span class="p">((</span><span class="n">y_pred</span> <span class="o">+</span> <span class="n">y</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">float</span><span class="p">)</span>
+    <span class="n">tp</span> <span class="o">=</span> <span class="n">tp</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
+    <span class="n">tn</span> <span class="o">=</span> <span class="n">tn</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
+    <span class="n">p</span> <span class="o">=</span> <span class="n">y</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
+    <span class="n">n</span> <span class="o">=</span> <span class="n">y</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">-</span> <span class="n">p</span>
+    <span class="n">fn</span> <span class="o">=</span> <span class="n">p</span> <span class="o">-</span> <span class="n">tp</span>
+    <span class="n">fp</span> <span class="o">=</span> <span class="n">n</span> <span class="o">-</span> <span class="n">tn</span>
+
+    <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">stack</span><span class="p">([</span><span class="n">tp</span><span class="p">,</span> <span class="n">fp</span><span class="p">,</span> <span class="n">tn</span><span class="p">,</span> <span class="n">fn</span><span class="p">],</span> <span class="n">axis</span><span class="o">=-</span><span class="mi">1</span><span class="p">)</span>
+
+
+<span class="k">def</span> <span class="nf">_decrease_mean</span><span class="p">(</span><span class="n">not_nans</span><span class="p">,</span> <span class="n">chart</span><span class="p">):</span>
+    <span class="n">not_nans</span> <span class="o">=</span> <span class="n">not_nans</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+    <span class="n">chart</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">not_nans</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">,</span> <span class="n">chart</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span> <span class="o">/</span> <span class="n">not_nans</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">))</span>
+
+    <span class="n">not_nans</span> <span class="o">=</span> <span class="p">(</span><span class="n">not_nans</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">float</span><span class="p">)</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+    <span class="n">chart</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">not_nans</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">,</span> <span class="n">chart</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span> <span class="o">/</span> <span class="n">not_nans</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">))</span>
+
+    <span class="k">return</span> <span class="n">not_nans</span><span class="p">,</span> <span class="n">chart</span>
+
+
+<span class="k">def</span> <span class="nf">_decrease_sum</span><span class="p">(</span><span class="n">not_nans</span><span class="p">,</span> <span class="n">chart</span><span class="p">):</span>
+    <span class="n">not_nans</span> <span class="o">=</span> <span class="n">not_nans</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">))</span>
+    <span class="n">chart</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">chart</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">))</span>
+
+    <span class="k">return</span> <span class="n">not_nans</span><span class="p">,</span> <span class="n">chart</span>
+
+
+<span class="k">def</span> <span class="nf">_decrease_mean_batch</span><span class="p">(</span><span class="n">not_nans</span><span class="p">,</span> <span class="n">chart</span><span class="p">):</span>
+    <span class="n">not_nans</span> <span class="o">=</span> <span class="n">not_nans</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+    <span class="n">chart</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">not_nans</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">,</span> <span class="n">chart</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span> <span class="o">/</span> <span class="n">not_nans</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">))</span>
+
+    <span class="k">return</span> <span class="n">not_nans</span><span class="p">,</span> <span class="n">chart</span>
+
+
+<span class="k">def</span> <span class="nf">_decrease_sum_batch</span><span class="p">(</span><span class="n">not_nans</span><span class="p">,</span> <span class="n">chart</span><span class="p">):</span>
+    <span class="n">not_nans</span> <span class="o">=</span> <span class="n">not_nans</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+    <span class="n">chart</span> <span class="o">=</span> <span class="n">chart</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+
+    <span class="k">return</span> <span class="n">not_nans</span><span class="p">,</span> <span class="n">chart</span>
+
+
+<span class="k">def</span> <span class="nf">_decrease_mean_channel</span><span class="p">(</span><span class="n">not_nans</span><span class="p">,</span> <span class="n">chart</span><span class="p">):</span>
+    <span class="n">not_nans</span> <span class="o">=</span> <span class="n">not_nans</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+    <span class="n">chart</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">not_nans</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">,</span> <span class="n">chart</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span> <span class="o">/</span> <span class="n">not_nans</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">))</span>
+
+    <span class="k">return</span> <span class="n">not_nans</span><span class="p">,</span> <span class="n">chart</span>
+
+
+<span class="k">def</span> <span class="nf">_decrease_sum_channel</span><span class="p">(</span><span class="n">not_nans</span><span class="p">,</span> <span class="n">chart</span><span class="p">):</span>
+    <span class="n">not_nans</span> <span class="o">=</span> <span class="n">not_nans</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+    <span class="n">chart</span> <span class="o">=</span> <span class="n">chart</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+
+    <span class="k">return</span> <span class="n">not_nans</span><span class="p">,</span> <span class="n">chart</span>
+
+
+<span class="k">def</span> <span class="nf">_decrease_none</span><span class="p">(</span><span class="n">not_nans</span><span class="p">,</span> <span class="n">chart</span><span class="p">):</span>
+    <span class="k">return</span> <span class="n">not_nans</span><span class="p">,</span> <span class="n">chart</span>
+
+
+<span class="k">def</span> <span class="nf">_decrease_metric</span><span class="p">(</span><span class="n">chart</span><span class="p">,</span> <span class="n">decrease</span><span class="o">=</span><span class="s2">&quot;mean&quot;</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    This function is used to reduce the calculated metrics for each class of each example.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        chart (ndarray): A data table containing the calculated measurement scores for each batch and class.</span>
+<span class="sd">                    The first two dims should be batch and class.</span>
+<span class="sd">        decrease (str): Define the mode to reduce computation result of 1 batch data. Decrease will only be employed</span>
+<span class="sd">                        when &#39;calculation_method&#39; is True. Default: &quot;mean&quot;.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="n">nans</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">isnan</span><span class="p">(</span><span class="n">chart</span><span class="p">)</span>
+    <span class="n">not_nans</span> <span class="o">=</span> <span class="p">(</span><span class="o">~</span><span class="n">nans</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">float</span><span class="p">)</span>
+    <span class="n">chart</span><span class="p">[</span><span class="n">nans</span><span class="p">]</span> <span class="o">=</span> <span class="mi">0</span>
+
+    <span class="n">decrease_dict</span> <span class="o">=</span> <span class="p">{</span><span class="s2">&quot;mean&quot;</span><span class="p">:</span> <span class="n">_decrease_mean</span><span class="p">(</span><span class="n">not_nans</span><span class="p">,</span> <span class="n">chart</span><span class="p">),</span>
+                     <span class="s2">&quot;sum&quot;</span><span class="p">:</span> <span class="n">_decrease_sum</span><span class="p">(</span><span class="n">not_nans</span><span class="p">,</span> <span class="n">chart</span><span class="p">),</span>
+                     <span class="s2">&quot;mean_batch&quot;</span><span class="p">:</span> <span class="n">_decrease_mean_batch</span><span class="p">,</span>
+                     <span class="s2">&quot;sum_batch&quot;</span><span class="p">:</span> <span class="n">_decrease_sum_batch</span><span class="p">(</span><span class="n">not_nans</span><span class="p">,</span> <span class="n">chart</span><span class="p">),</span>
+                     <span class="s2">&quot;mean_channel&quot;</span><span class="p">:</span> <span class="n">_decrease_mean_channel</span><span class="p">(</span><span class="n">not_nans</span><span class="p">,</span> <span class="n">chart</span><span class="p">),</span>
+                     <span class="s2">&quot;sum_channel&quot;</span><span class="p">:</span> <span class="n">_decrease_sum_channel</span><span class="p">(</span><span class="n">not_nans</span><span class="p">,</span> <span class="n">chart</span><span class="p">),</span>
+                     <span class="s2">&quot;none&quot;</span><span class="p">:</span> <span class="n">_decrease_none</span><span class="p">(</span><span class="n">not_nans</span><span class="p">,</span> <span class="n">chart</span><span class="p">)}</span>
+    <span class="n">not_nans</span><span class="p">,</span> <span class="n">chart</span> <span class="o">=</span> <span class="n">decrease_dict</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">decrease</span><span class="p">)</span>
+
+    <span class="k">return</span> <span class="n">chart</span><span class="p">,</span> <span class="n">not_nans</span>
+
+
+<span class="k">def</span> <span class="nf">_calculate_tpr</span><span class="p">(</span><span class="n">tp</span><span class="p">,</span> <span class="n">p</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;Calculate tpr.&quot;&quot;&quot;</span>
+    <span class="k">return</span> <span class="n">tp</span><span class="p">,</span> <span class="n">p</span>
+
+
+<span class="k">def</span> <span class="nf">_calculate_tnr</span><span class="p">(</span><span class="n">tn</span><span class="p">,</span> <span class="n">n</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;Calculate tnr.&quot;&quot;&quot;</span>
+    <span class="k">return</span> <span class="n">tn</span><span class="p">,</span> <span class="n">n</span>
+
+
+<span class="k">def</span> <span class="nf">_calculate_ppv</span><span class="p">(</span><span class="n">tp</span><span class="p">,</span> <span class="n">fp</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;Calculate ppv.&quot;&quot;&quot;</span>
+    <span class="k">return</span> <span class="n">tp</span><span class="p">,</span> <span class="p">(</span><span class="n">tp</span> <span class="o">+</span> <span class="n">fp</span><span class="p">)</span>
+
+
+<span class="k">def</span> <span class="nf">_calculate_npv</span><span class="p">(</span><span class="n">tn</span><span class="p">,</span> <span class="n">fn</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;Calculate npv.&quot;&quot;&quot;</span>
+    <span class="k">return</span> <span class="n">tn</span><span class="p">,</span> <span class="p">(</span><span class="n">tn</span> <span class="o">+</span> <span class="n">fn</span><span class="p">)</span>
+
+
+<span class="k">def</span> <span class="nf">_calculate_fnr</span><span class="p">(</span><span class="n">fn</span><span class="p">,</span> <span class="n">p</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;Calculate fnr.&quot;&quot;&quot;</span>
+    <span class="k">return</span> <span class="n">fn</span><span class="p">,</span> <span class="n">p</span>
+
+
+<span class="k">def</span> <span class="nf">_calculate_fpr</span><span class="p">(</span><span class="n">fp</span><span class="p">,</span> <span class="n">n</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;Calculate fpr.&quot;&quot;&quot;</span>
+    <span class="k">return</span> <span class="n">fp</span><span class="p">,</span> <span class="n">n</span>
+
+
+<span class="k">def</span> <span class="nf">_calculate_fdr</span><span class="p">(</span><span class="n">tp</span><span class="p">,</span> <span class="n">fp</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;Calculate fdr.&quot;&quot;&quot;</span>
+    <span class="k">return</span> <span class="n">fp</span><span class="p">,</span> <span class="p">(</span><span class="n">fp</span> <span class="o">+</span> <span class="n">tp</span><span class="p">)</span>
+
+
+<span class="k">def</span> <span class="nf">_calculate_for</span><span class="p">(</span><span class="n">tn</span><span class="p">,</span> <span class="n">fn</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;Calculate for.&quot;&quot;&quot;</span>
+    <span class="k">return</span> <span class="n">fn</span><span class="p">,</span> <span class="p">(</span><span class="n">fn</span> <span class="o">+</span> <span class="n">tn</span><span class="p">)</span>
+
+
+<span class="k">def</span> <span class="nf">_calculate_pt</span><span class="p">(</span><span class="n">tp</span><span class="p">,</span> <span class="n">tn</span><span class="p">,</span> <span class="n">p</span><span class="p">,</span> <span class="n">n</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;Calculate pt.&quot;&quot;&quot;</span>
+    <span class="n">tpr</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">p</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">,</span> <span class="n">tp</span> <span class="o">/</span> <span class="n">p</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="s2">&quot;nan&quot;</span><span class="p">)))</span>
+    <span class="n">tnr</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">n</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">,</span> <span class="n">tn</span> <span class="o">/</span> <span class="n">n</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="s2">&quot;nan&quot;</span><span class="p">)))</span>
+    <span class="n">numerator</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">tpr</span> <span class="o">*</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">-</span> <span class="n">tnr</span><span class="p">))</span> <span class="o">+</span> <span class="n">tnr</span> <span class="o">-</span> <span class="mf">1.0</span>
+    <span class="n">denominator</span> <span class="o">=</span> <span class="n">tpr</span> <span class="o">+</span> <span class="n">tnr</span> <span class="o">-</span> <span class="mf">1.0</span>
+
+    <span class="k">return</span> <span class="n">numerator</span><span class="p">,</span> <span class="n">denominator</span>
+
+
+<span class="k">def</span> <span class="nf">_calculate_ts</span><span class="p">(</span><span class="n">tp</span><span class="p">,</span> <span class="n">fp</span><span class="p">,</span> <span class="n">fn</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;Calculate ts.&quot;&quot;&quot;</span>
+    <span class="k">return</span> <span class="n">tp</span><span class="p">,</span> <span class="p">(</span><span class="n">tp</span> <span class="o">+</span> <span class="n">fn</span> <span class="o">+</span> <span class="n">fp</span><span class="p">)</span>
+
+
+<span class="k">def</span> <span class="nf">_calculate_acc</span><span class="p">(</span><span class="n">tp</span><span class="p">,</span> <span class="n">tn</span><span class="p">,</span> <span class="n">p</span><span class="p">,</span> <span class="n">n</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;Calculate acc.&quot;&quot;&quot;</span>
+    <span class="k">return</span> <span class="p">(</span><span class="n">tp</span> <span class="o">+</span> <span class="n">tn</span><span class="p">),</span> <span class="p">(</span><span class="n">p</span> <span class="o">+</span> <span class="n">n</span><span class="p">)</span>
+
+
+<span class="k">def</span> <span class="nf">_calculate_ba</span><span class="p">(</span><span class="n">tp</span><span class="p">,</span> <span class="n">tn</span><span class="p">,</span> <span class="n">p</span><span class="p">,</span> <span class="n">n</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;Calculate ba.&quot;&quot;&quot;</span>
+    <span class="n">tpr</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">p</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">,</span> <span class="n">tp</span> <span class="o">/</span> <span class="n">p</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="s2">&quot;nan&quot;</span><span class="p">)))</span>
+    <span class="n">tnr</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">n</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">,</span> <span class="n">tn</span> <span class="o">/</span> <span class="n">n</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="s2">&quot;nan&quot;</span><span class="p">)))</span>
+    <span class="n">numerator</span><span class="p">,</span> <span class="n">denominator</span> <span class="o">=</span> <span class="p">(</span><span class="n">tpr</span> <span class="o">+</span> <span class="n">tnr</span><span class="p">),</span> <span class="mf">2.0</span>
+
+    <span class="k">return</span> <span class="n">numerator</span><span class="p">,</span> <span class="n">denominator</span>
+
+
+<span class="k">def</span> <span class="nf">_calculate_f1</span><span class="p">(</span><span class="n">tp</span><span class="p">,</span> <span class="n">fp</span><span class="p">,</span> <span class="n">fn</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;Calculate f1.&quot;&quot;&quot;</span>
+    <span class="k">return</span> <span class="n">tp</span> <span class="o">*</span> <span class="mf">2.0</span><span class="p">,</span> <span class="p">(</span><span class="n">tp</span> <span class="o">*</span> <span class="mf">2.0</span> <span class="o">+</span> <span class="n">fn</span> <span class="o">+</span> <span class="n">fp</span><span class="p">)</span>
+
+
+<span class="k">def</span> <span class="nf">_calculate_mcc</span><span class="p">(</span><span class="n">tp</span><span class="p">,</span> <span class="n">fp</span><span class="p">,</span> <span class="n">tn</span><span class="p">,</span> <span class="n">fn</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;Calculate mcc.&quot;&quot;&quot;</span>
+    <span class="n">numerator</span> <span class="o">=</span> <span class="n">tp</span> <span class="o">*</span> <span class="n">tn</span> <span class="o">-</span> <span class="n">fp</span> <span class="o">*</span> <span class="n">fn</span>
+    <span class="n">denominator</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">((</span><span class="n">tp</span> <span class="o">+</span> <span class="n">fp</span><span class="p">)</span> <span class="o">*</span> <span class="p">(</span><span class="n">tp</span> <span class="o">+</span> <span class="n">fn</span><span class="p">)</span> <span class="o">*</span> <span class="p">(</span><span class="n">tn</span> <span class="o">+</span> <span class="n">fp</span><span class="p">)</span> <span class="o">*</span> <span class="p">(</span><span class="n">tn</span> <span class="o">+</span> <span class="n">fn</span><span class="p">))</span>
+
+    <span class="k">return</span> <span class="n">numerator</span><span class="p">,</span> <span class="n">denominator</span>
+
+
+<span class="k">def</span> <span class="nf">_calculate_fm</span><span class="p">(</span><span class="n">tp</span><span class="p">,</span> <span class="n">fp</span><span class="p">,</span> <span class="n">p</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;Calculate fm.&quot;&quot;&quot;</span>
+    <span class="n">tpr</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">p</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">,</span> <span class="n">tp</span> <span class="o">/</span> <span class="n">p</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="s2">&quot;nan&quot;</span><span class="p">)))</span>
+    <span class="n">ppv</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">((</span><span class="n">tp</span> <span class="o">+</span> <span class="n">fp</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">,</span> <span class="n">tp</span> <span class="o">/</span> <span class="p">(</span><span class="n">tp</span> <span class="o">+</span> <span class="n">fp</span><span class="p">),</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="s2">&quot;nan&quot;</span><span class="p">)))</span>
+    <span class="n">numerator</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">ppv</span> <span class="o">*</span> <span class="n">tpr</span><span class="p">)</span>
+    <span class="n">denominator</span> <span class="o">=</span> <span class="mf">1.0</span>
+
+    <span class="k">return</span> <span class="n">numerator</span><span class="p">,</span> <span class="n">denominator</span>
+
+
+<span class="k">def</span> <span class="nf">_calculate_bm</span><span class="p">(</span><span class="n">tp</span><span class="p">,</span> <span class="n">tn</span><span class="p">,</span> <span class="n">p</span><span class="p">,</span> <span class="n">n</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;Calculate bm.&quot;&quot;&quot;</span>
+    <span class="n">tpr</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">p</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">,</span> <span class="n">tp</span> <span class="o">/</span> <span class="n">p</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="s2">&quot;nan&quot;</span><span class="p">)))</span>
+    <span class="n">tnr</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">n</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">,</span> <span class="n">tn</span> <span class="o">/</span> <span class="n">n</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="s2">&quot;nan&quot;</span><span class="p">)))</span>
+    <span class="n">numerator</span> <span class="o">=</span> <span class="n">tpr</span> <span class="o">+</span> <span class="n">tnr</span> <span class="o">-</span> <span class="mf">1.0</span>
+    <span class="n">denominator</span> <span class="o">=</span> <span class="mf">1.0</span>
+
+    <span class="k">return</span> <span class="n">numerator</span><span class="p">,</span> <span class="n">denominator</span>
+
+
+<span class="k">def</span> <span class="nf">_calculate_mk</span><span class="p">(</span><span class="n">tp</span><span class="p">,</span> <span class="n">fp</span><span class="p">,</span> <span class="n">tn</span><span class="p">,</span> <span class="n">fn</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;Calculate mk.&quot;&quot;&quot;</span>
+    <span class="n">ppv</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">((</span><span class="n">tp</span> <span class="o">+</span> <span class="n">fp</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">,</span> <span class="n">tp</span> <span class="o">/</span> <span class="p">(</span><span class="n">tp</span> <span class="o">+</span> <span class="n">fp</span><span class="p">),</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="s2">&quot;nan&quot;</span><span class="p">)))</span>
+    <span class="n">npv</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">((</span><span class="n">tn</span> <span class="o">+</span> <span class="n">fn</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">,</span> <span class="n">tn</span> <span class="o">/</span> <span class="p">(</span><span class="n">tn</span> <span class="o">+</span> <span class="n">fn</span><span class="p">),</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="s2">&quot;nan&quot;</span><span class="p">)))</span>
+    <span class="n">npv</span> <span class="o">=</span> <span class="n">tn</span> <span class="o">/</span> <span class="p">(</span><span class="n">tn</span> <span class="o">+</span> <span class="n">fn</span><span class="p">)</span>
+    <span class="n">numerator</span> <span class="o">=</span> <span class="n">ppv</span> <span class="o">+</span> <span class="n">npv</span> <span class="o">-</span> <span class="mf">1.0</span>
+    <span class="n">denominator</span> <span class="o">=</span> <span class="mf">1.0</span>
+
+    <span class="k">return</span> <span class="n">numerator</span><span class="p">,</span> <span class="n">denominator</span>
+
+
+<span class="k">def</span> <span class="nf">_compute_confusion_matrix_metric</span><span class="p">(</span><span class="n">metric_name</span><span class="p">,</span> <span class="n">confusion_matrix</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    This function is used to compute confusion matrix related metric.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        metric_name (str): Refer to conflusionmatrixmetric &#39;metric_name&#39;. Some of the metrics have multiple aliases</span>
+<span class="sd">                           (as shown in the wikipedia page aforementioned), and you can also input those names instead.</span>
+<span class="sd">        confusion_matrix (ndarray): Refer to &#39;_get_confusion_matrix&#39;.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        ValueError: when the size of the last dimension of confusion_matrix is not 4.</span>
+<span class="sd">        NotImplementedError: when specify a not implemented metric_name.</span>
+
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="n">metric</span> <span class="o">=</span> <span class="n">_check_metric_name</span><span class="p">(</span><span class="n">metric_name</span><span class="p">)</span>
+
+    <span class="n">input_dim</span> <span class="o">=</span> <span class="n">confusion_matrix</span><span class="o">.</span><span class="n">ndim</span>
+    <span class="k">if</span> <span class="n">input_dim</span> <span class="o">==</span> <span class="mi">1</span><span class="p">:</span>
+        <span class="n">confusion_matrix</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">expand_dims</span><span class="p">(</span><span class="n">confusion_matrix</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">confusion_matrix</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">!=</span> <span class="mi">4</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;For &#39;ConfusionMatrix&#39;, the size of the last dimension of confusion_matrix should be 4, &quot;</span>
+                         <span class="sa">f</span><span class="s2">&quot;but got </span><span class="si">{</span><span class="n">confusion_matrix</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="si">}</span><span class="s2">.&quot;</span><span class="p">)</span>
+
+    <span class="n">tp</span> <span class="o">=</span> <span class="n">confusion_matrix</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="mi">0</span><span class="p">]</span>
+    <span class="n">fp</span> <span class="o">=</span> <span class="n">confusion_matrix</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="mi">1</span><span class="p">]</span>
+    <span class="n">tn</span> <span class="o">=</span> <span class="n">confusion_matrix</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="mi">2</span><span class="p">]</span>
+    <span class="n">fn</span> <span class="o">=</span> <span class="n">confusion_matrix</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="mi">3</span><span class="p">]</span>
+    <span class="n">p</span> <span class="o">=</span> <span class="n">tp</span> <span class="o">+</span> <span class="n">fn</span>
+    <span class="n">n</span> <span class="o">=</span> <span class="n">fp</span> <span class="o">+</span> <span class="n">tn</span>
+
+    <span class="n">metric_name_dict</span> <span class="o">=</span> <span class="p">{</span><span class="s2">&quot;tpr&quot;</span><span class="p">:</span> <span class="n">_calculate_tpr</span><span class="p">(</span><span class="n">tp</span><span class="p">,</span> <span class="n">p</span><span class="p">),</span>
+                        <span class="s2">&quot;tnr&quot;</span><span class="p">:</span> <span class="n">_calculate_tnr</span><span class="p">(</span><span class="n">tn</span><span class="p">,</span> <span class="n">n</span><span class="p">),</span>
+                        <span class="s2">&quot;ppv&quot;</span><span class="p">:</span> <span class="n">_calculate_ppv</span><span class="p">(</span><span class="n">tp</span><span class="p">,</span> <span class="n">fp</span><span class="p">),</span>
+                        <span class="s2">&quot;npv&quot;</span><span class="p">:</span> <span class="n">_calculate_npv</span><span class="p">(</span><span class="n">tn</span><span class="p">,</span> <span class="n">fn</span><span class="p">),</span>
+                        <span class="s2">&quot;fnr&quot;</span><span class="p">:</span> <span class="n">_calculate_fnr</span><span class="p">(</span><span class="n">fn</span><span class="p">,</span> <span class="n">p</span><span class="p">),</span>
+                        <span class="s2">&quot;fpr&quot;</span><span class="p">:</span> <span class="n">_calculate_fpr</span><span class="p">(</span><span class="n">fp</span><span class="p">,</span> <span class="n">n</span><span class="p">),</span>
+                        <span class="s2">&quot;fdr&quot;</span><span class="p">:</span> <span class="n">_calculate_fdr</span><span class="p">(</span><span class="n">tp</span><span class="p">,</span> <span class="n">fp</span><span class="p">),</span>
+                        <span class="s2">&quot;for&quot;</span><span class="p">:</span> <span class="n">_calculate_for</span><span class="p">(</span><span class="n">tn</span><span class="p">,</span> <span class="n">fn</span><span class="p">),</span>
+                        <span class="s2">&quot;pt&quot;</span><span class="p">:</span> <span class="n">_calculate_pt</span><span class="p">(</span><span class="n">tp</span><span class="p">,</span> <span class="n">tn</span><span class="p">,</span> <span class="n">p</span><span class="p">,</span> <span class="n">n</span><span class="p">),</span>
+                        <span class="s2">&quot;ts&quot;</span><span class="p">:</span> <span class="n">_calculate_ts</span><span class="p">(</span><span class="n">tp</span><span class="p">,</span> <span class="n">fp</span><span class="p">,</span> <span class="n">fn</span><span class="p">),</span>
+                        <span class="s2">&quot;acc&quot;</span><span class="p">:</span> <span class="n">_calculate_acc</span><span class="p">(</span><span class="n">tp</span><span class="p">,</span> <span class="n">tn</span><span class="p">,</span> <span class="n">p</span><span class="p">,</span> <span class="n">n</span><span class="p">),</span>
+                        <span class="s2">&quot;ba&quot;</span><span class="p">:</span> <span class="n">_calculate_ba</span><span class="p">(</span><span class="n">tp</span><span class="p">,</span> <span class="n">tn</span><span class="p">,</span> <span class="n">p</span><span class="p">,</span> <span class="n">n</span><span class="p">),</span>
+                        <span class="s2">&quot;f1&quot;</span><span class="p">:</span> <span class="n">_calculate_f1</span><span class="p">(</span><span class="n">tp</span><span class="p">,</span> <span class="n">fp</span><span class="p">,</span> <span class="n">fn</span><span class="p">),</span>
+                        <span class="s2">&quot;mcc&quot;</span><span class="p">:</span> <span class="n">_calculate_mcc</span><span class="p">(</span><span class="n">tp</span><span class="p">,</span> <span class="n">fp</span><span class="p">,</span> <span class="n">tn</span><span class="p">,</span> <span class="n">fn</span><span class="p">),</span>
+                        <span class="s2">&quot;fm&quot;</span><span class="p">:</span> <span class="n">_calculate_fm</span><span class="p">(</span><span class="n">tp</span><span class="p">,</span> <span class="n">fp</span><span class="p">,</span> <span class="n">p</span><span class="p">),</span>
+                        <span class="s2">&quot;bm&quot;</span><span class="p">:</span> <span class="n">_calculate_bm</span><span class="p">(</span><span class="n">tp</span><span class="p">,</span> <span class="n">tn</span><span class="p">,</span> <span class="n">p</span><span class="p">,</span> <span class="n">n</span><span class="p">),</span>
+                        <span class="s2">&quot;mk&quot;</span><span class="p">:</span> <span class="n">_calculate_mk</span><span class="p">(</span><span class="n">tp</span><span class="p">,</span> <span class="n">fp</span><span class="p">,</span> <span class="n">tn</span><span class="p">,</span> <span class="n">fn</span><span class="p">)}</span>
+    <span class="n">numerator</span><span class="p">,</span> <span class="n">denominator</span> <span class="o">=</span> <span class="n">metric_name_dict</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">metric</span><span class="p">)</span>
+
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">denominator</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">):</span>
+        <span class="n">result</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">denominator</span> <span class="o">!=</span> <span class="mi">0</span><span class="p">,</span> <span class="n">numerator</span> <span class="o">/</span> <span class="n">denominator</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="s2">&quot;nan&quot;</span><span class="p">)))</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">result</span> <span class="o">=</span> <span class="n">numerator</span> <span class="o">/</span> <span class="n">denominator</span>
+    <span class="k">return</span> <span class="n">result</span>
+
+
+<span class="k">def</span> <span class="nf">_check_metric_name</span><span class="p">(</span><span class="n">metric_name</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    There are many metrics related to confusion matrix, and some of the metrics have more than one names. In addition,</span>
+<span class="sd">    some of the names are very long. Therefore, this function is used to check and simplify the name.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        Simplified metric name.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        NotImplementedError: when the metric is not implemented.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">metric_name</span> <span class="o">=</span> <span class="n">metric_name</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">&quot; &quot;</span><span class="p">,</span> <span class="s2">&quot;_&quot;</span><span class="p">)</span>
+    <span class="n">metric_name</span> <span class="o">=</span> <span class="n">metric_name</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
+    <span class="n">metric_name_dict</span> <span class="o">=</span> <span class="p">{</span><span class="s2">&quot;sensitivity&quot;</span><span class="p">:</span> <span class="s2">&quot;tpr&quot;</span><span class="p">,</span>
+                        <span class="s2">&quot;recall&quot;</span><span class="p">:</span> <span class="s2">&quot;tpr&quot;</span><span class="p">,</span>
+                        <span class="s2">&quot;hit_rate&quot;</span><span class="p">:</span> <span class="s2">&quot;tpr&quot;</span><span class="p">,</span>
+                        <span class="s2">&quot;true_positive_rate&quot;</span><span class="p">:</span> <span class="s2">&quot;tpr&quot;</span><span class="p">,</span>
+                        <span class="s2">&quot;tpr&quot;</span><span class="p">:</span> <span class="s2">&quot;tpr&quot;</span><span class="p">,</span>
+                        <span class="s2">&quot;specificity&quot;</span><span class="p">:</span> <span class="s2">&quot;tnr&quot;</span><span class="p">,</span>
+                        <span class="s2">&quot;selectivity&quot;</span><span class="p">:</span> <span class="s2">&quot;tnr&quot;</span><span class="p">,</span>
+                        <span class="s2">&quot;true_negative_rate&quot;</span><span class="p">:</span> <span class="s2">&quot;tnr&quot;</span><span class="p">,</span>
+                        <span class="s2">&quot;tnr&quot;</span><span class="p">:</span> <span class="s2">&quot;tnr&quot;</span><span class="p">,</span>
+                        <span class="s2">&quot;precision&quot;</span><span class="p">:</span> <span class="s2">&quot;ppv&quot;</span><span class="p">,</span>
+                        <span class="s2">&quot;positive_predictive_value&quot;</span><span class="p">:</span> <span class="s2">&quot;ppv&quot;</span><span class="p">,</span>
+                        <span class="s2">&quot;ppv&quot;</span><span class="p">:</span> <span class="s2">&quot;ppv&quot;</span><span class="p">,</span>
+                        <span class="s2">&quot;negative_predictive_value&quot;</span><span class="p">:</span> <span class="s2">&quot;npv&quot;</span><span class="p">,</span>
+                        <span class="s2">&quot;npv&quot;</span><span class="p">:</span> <span class="s2">&quot;npv&quot;</span><span class="p">,</span>
+                        <span class="s2">&quot;miss_rate&quot;</span><span class="p">:</span> <span class="s2">&quot;fnr&quot;</span><span class="p">,</span>
+                        <span class="s2">&quot;false_negative_rate&quot;</span><span class="p">:</span> <span class="s2">&quot;fnr&quot;</span><span class="p">,</span>
+                        <span class="s2">&quot;fnr&quot;</span><span class="p">:</span> <span class="s2">&quot;fnr&quot;</span><span class="p">,</span>
+                        <span class="s2">&quot;fall_out&quot;</span><span class="p">:</span> <span class="s2">&quot;fpr&quot;</span><span class="p">,</span>
+                        <span class="s2">&quot;false_positive_rate&quot;</span><span class="p">:</span> <span class="s2">&quot;fpr&quot;</span><span class="p">,</span>
+                        <span class="s2">&quot;fpr&quot;</span><span class="p">:</span> <span class="s2">&quot;fpr&quot;</span><span class="p">,</span>
+                        <span class="s2">&quot;false_discovery_rate&quot;</span><span class="p">:</span> <span class="s2">&quot;fdr&quot;</span><span class="p">,</span>
+                        <span class="s2">&quot;fdr&quot;</span><span class="p">:</span> <span class="s2">&quot;fdr&quot;</span><span class="p">,</span>
+                        <span class="s2">&quot;false_omission_rate&quot;</span><span class="p">:</span> <span class="s2">&quot;for&quot;</span><span class="p">,</span>
+                        <span class="s2">&quot;for&quot;</span><span class="p">:</span> <span class="s2">&quot;for&quot;</span><span class="p">,</span>
+                        <span class="s2">&quot;prevalence_threshold&quot;</span><span class="p">:</span> <span class="s2">&quot;pt&quot;</span><span class="p">,</span>
+                        <span class="s2">&quot;pt&quot;</span><span class="p">:</span> <span class="s2">&quot;pt&quot;</span><span class="p">,</span>
+                        <span class="s2">&quot;threat_score&quot;</span><span class="p">:</span> <span class="s2">&quot;ts&quot;</span><span class="p">,</span>
+                        <span class="s2">&quot;critical_success_index&quot;</span><span class="p">:</span> <span class="s2">&quot;ts&quot;</span><span class="p">,</span>
+                        <span class="s2">&quot;ts&quot;</span><span class="p">:</span> <span class="s2">&quot;ts&quot;</span><span class="p">,</span>
+                        <span class="s2">&quot;csi&quot;</span><span class="p">:</span> <span class="s2">&quot;ts&quot;</span><span class="p">,</span>
+                        <span class="s2">&quot;accuracy&quot;</span><span class="p">:</span> <span class="s2">&quot;acc&quot;</span><span class="p">,</span>
+                        <span class="s2">&quot;acc&quot;</span><span class="p">:</span> <span class="s2">&quot;acc&quot;</span><span class="p">,</span>
+                        <span class="s2">&quot;balanced_accuracy&quot;</span><span class="p">:</span> <span class="s2">&quot;ba&quot;</span><span class="p">,</span>
+                        <span class="s2">&quot;ba&quot;</span><span class="p">:</span> <span class="s2">&quot;ba&quot;</span><span class="p">,</span>
+                        <span class="s2">&quot;f1_score&quot;</span><span class="p">:</span> <span class="s2">&quot;f1&quot;</span><span class="p">,</span>
+                        <span class="s2">&quot;f1&quot;</span><span class="p">:</span> <span class="s2">&quot;f1&quot;</span><span class="p">,</span>
+                        <span class="s2">&quot;matthews_correlation_coefficient&quot;</span><span class="p">:</span> <span class="s2">&quot;mcc&quot;</span><span class="p">,</span>
+                        <span class="s2">&quot;mcc&quot;</span><span class="p">:</span> <span class="s2">&quot;mcc&quot;</span><span class="p">,</span>
+                        <span class="s2">&quot;fowlkes_mallows_index&quot;</span><span class="p">:</span> <span class="s2">&quot;fm&quot;</span><span class="p">,</span>
+                        <span class="s2">&quot;fm&quot;</span><span class="p">:</span> <span class="s2">&quot;fm&quot;</span><span class="p">,</span>
+                        <span class="s2">&quot;informedness&quot;</span><span class="p">:</span> <span class="s2">&quot;bm&quot;</span><span class="p">,</span>
+                        <span class="s2">&quot;bookmaker_informedness&quot;</span><span class="p">:</span> <span class="s2">&quot;bm&quot;</span><span class="p">,</span>
+                        <span class="s2">&quot;bm&quot;</span><span class="p">:</span> <span class="s2">&quot;bm&quot;</span><span class="p">,</span>
+                        <span class="s2">&quot;markedness&quot;</span><span class="p">:</span> <span class="s2">&quot;mk&quot;</span><span class="p">,</span>
+                        <span class="s2">&quot;deltap&quot;</span><span class="p">:</span> <span class="s2">&quot;mk&quot;</span><span class="p">,</span>
+                        <span class="s2">&quot;mk&quot;</span><span class="p">:</span> <span class="s2">&quot;mk&quot;</span><span class="p">}</span>
+
+    <span class="n">metric_name_info</span> <span class="o">=</span> <span class="n">metric_name_dict</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">metric_name</span><span class="p">)</span>
+
+    <span class="k">if</span> <span class="n">metric_name_info</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">NotImplementedError</span><span class="p">(</span><span class="s2">&quot;The metric is not implemented.&quot;</span><span class="p">)</span>
+
+    <span class="k">return</span> <span class="n">metric_name_info</span>
+</pre></div>
+
+           </div>
+           
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>
+        &#169; Copyright 2021, MindSpore.
+
+    </p>
+  </div>
+    
+    
+    
+    Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    
+    provided by <a href="https://readthedocs.org">Read the Docs</a>. 
+
+</footer>
+        </div>
+      </div>
+
+    </section>
+
+  </div>
+  
+
+  <script type="text/javascript">
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script>
+
+  
+  
+    
+   
+
+</body>
+</html>

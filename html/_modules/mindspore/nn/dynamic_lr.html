@@ -1,0 +1,703 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" >
+<head>
+  <meta charset="utf-8" />
+  
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  
+  <title>mindspore.nn.dynamic_lr &mdash; MindSpore master documentation</title>
+  
+
+  
+  <link rel="stylesheet" href="../../../_static/css/theme.css" type="text/css" />
+  <link rel="stylesheet" href="../../../_static/pygments.css" type="text/css" />
+
+  
+  
+
+  
+  
+
+  
+
+  
+  <!--[if lt IE 9]>
+    <script src="../../../_static/js/html5shiv.min.js"></script>
+  <![endif]-->
+  
+    
+      <script type="text/javascript" id="documentation_options" data-url_root="../../../" src="../../../_static/documentation_options.js"></script>
+        <script src="../../../_static/jquery.js"></script>
+        <script src="../../../_static/underscore.js"></script>
+        <script src="../../../_static/doctools.js"></script>
+        <script src="../../../_static/language_data.js"></script>
+        <script async="async" src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.5/latest.js?config=TeX-AMS-MML_HTMLorMML"></script>
+    
+    <script type="text/javascript" src="../../../_static/js/theme.js"></script>
+
+    
+    <link rel="index" title="Index" href="../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../search.html" /> 
+</head>
+
+<body class="wy-body-for-nav">
+
+   
+  <div class="wy-grid-for-nav">
+    
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+          
+
+          
+            <a href="../../../index.html" class="icon icon-home"> MindSpore
+          
+
+          
+          </a>
+
+          
+            
+            
+          
+
+          
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+
+          
+        </div>
+
+        
+        <div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="main navigation">
+          
+            
+            
+              
+            
+            
+              <p class="caption"><span class="caption-text">MindSpore Python API</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.html">mindspore</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.common.initializer.html">mindspore.common.initializer</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.communication.html">mindspore.communication</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.compression.html">mindspore.compression</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.context.html">mindspore.context</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.dataset.html">mindspore.dataset</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.dataset.audio.html">mindspore.dataset.audio</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.dataset.config.html">mindspore.dataset.config</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.dataset.text.html">mindspore.dataset.text</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.dataset.transforms.html">mindspore.dataset.transforms</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.dataset.vision.html">mindspore.dataset.vision</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.mindrecord.html">mindspore.mindrecord</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.nn.html">mindspore.nn</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.nn.probability.html">mindspore.nn.probability</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.nn.transformer.html">mindspore.nn.transformer</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.numpy.html">mindspore.numpy</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.ops.html">mindspore.ops</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.parallel.html">mindspore.parallel</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.parallel.nn.html">mindspore.parallel.nn</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.profiler.html">mindspore.profiler</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.scipy.html">mindspore.scipy</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.train.html">mindspore.train</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.boost.html">mindspore.boost (experimental)</a></li>
+</ul>
+<p class="caption"><span class="caption-text">MindSpore C++ API</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference external" href="https://www.mindspore.cn/lite/api/zh-CN/r1.6/api_cpp/mindspore.html">MindSpore Lite↗</a></li>
+</ul>
+
+            
+          
+        </div>
+        
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap">
+
+      
+      <nav class="wy-nav-top" aria-label="top navigation">
+        
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../../index.html">MindSpore</a>
+        
+      </nav>
+
+
+      <div class="wy-nav-content">
+        
+        <div class="rst-content">
+        
+          
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div role="navigation" aria-label="breadcrumbs navigation">
+
+  <ul class="wy-breadcrumbs">
+    
+      <li><a href="../../../index.html" class="icon icon-home"></a> &raquo;</li>
+        
+          <li><a href="../../index.html">Module code</a> &raquo;</li>
+        
+      <li>mindspore.nn.dynamic_lr</li>
+    
+    
+      <li class="wy-breadcrumbs-aside">
+        
+      </li>
+    
+  </ul>
+
+  
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+            
+  <h1>Source code for mindspore.nn.dynamic_lr</h1><div class="highlight"><pre>
+<span></span><span class="c1"># Copyright 2020 Huawei Technologies Co., Ltd</span>
+<span class="c1">#</span>
+<span class="c1"># Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);</span>
+<span class="c1"># you may not use this file except in compliance with the License.</span>
+<span class="c1"># You may obtain a copy of the License at</span>
+<span class="c1">#</span>
+<span class="c1"># http://www.apache.org/licenses/LICENSE-2.0</span>
+<span class="c1">#</span>
+<span class="c1"># Unless required by applicable law or agreed to in writing, software</span>
+<span class="c1"># distributed under the License is distributed on an &quot;AS IS&quot; BASIS,</span>
+<span class="c1"># WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.</span>
+<span class="c1"># See the License for the specific language governing permissions and</span>
+<span class="c1"># limitations under the License.</span>
+<span class="c1"># ============================================================================</span>
+<span class="sd">&quot;&quot;&quot;Dynamic Learning Rate&quot;&quot;&quot;</span>
+<span class="kn">import</span> <span class="nn">math</span>
+
+<span class="kn">from</span> <span class="nn">mindspore._checkparam</span> <span class="kn">import</span> <span class="n">Validator</span> <span class="k">as</span> <span class="n">validator</span>
+
+
+<div class="viewcode-block" id="piecewise_constant_lr"><a class="viewcode-back" href="../../../api_python/nn/mindspore.nn.piecewise_constant_lr.html#mindspore.nn.piecewise_constant_lr">[docs]</a><span class="k">def</span> <span class="nf">piecewise_constant_lr</span><span class="p">(</span><span class="n">milestone</span><span class="p">,</span> <span class="n">learning_rates</span><span class="p">):</span>
+    <span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Get piecewise constant learning rate. The learning rate for each step will be stored in a list.</span>
+
+<span class="sd">    Calculate learning rate by the given `milestone` and `learning_rates`. Let the value of `milestone` be</span>
+<span class="sd">    :math:`(M_1, M_2, ..., M_t, ..., M_N)` and the value of `learning_rates` be :math:`(x_1, x_2, ..., x_t, ..., x_N)`.</span>
+<span class="sd">    N is the length of `milestone`. Let the output learning rate be `y`, then for the i-th step, the formula of</span>
+<span class="sd">    computing decayed_learning_rate[i] is:</span>
+
+<span class="sd">    .. math::</span>
+<span class="sd">        y[i] = x_t,\ for\ i \in [M_{t-1}, M_t)</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        milestone (Union[list[int], tuple[int]]): A list of milestone. This list is a monotone increasing list.</span>
+<span class="sd">            Every element in the list must be greater than 0.</span>
+<span class="sd">        learning_rates (Union[list[float], tuple[float]]): A list of learning rates.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        list[float]. The size of list is :math:`M_N`.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        TypeError: If `milestone` or `learning_rates` is neither a tuple nor a list.</span>
+<span class="sd">        ValueError: If the length of `milestone` and `learning_rates` is not same.</span>
+<span class="sd">        ValueError: If the value in `milestone` is not monotonically decreasing.</span>
+
+<span class="sd">    Supported Platforms:</span>
+<span class="sd">        ``Ascend`` ``GPU`` ``CPU``</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; import mindspore.nn as nn</span>
+<span class="sd">        &gt;&gt;&gt;</span>
+<span class="sd">        &gt;&gt;&gt; milestone = [2, 5, 10]</span>
+<span class="sd">        &gt;&gt;&gt; learning_rates = [0.1, 0.05, 0.01]</span>
+<span class="sd">        &gt;&gt;&gt; output = nn.piecewise_constant_lr(milestone, learning_rates)</span>
+<span class="sd">        &gt;&gt;&gt; print(output)</span>
+<span class="sd">        [0.1, 0.1, 0.05, 0.05, 0.05, 0.01, 0.01, 0.01, 0.01, 0.01]</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">validator</span><span class="o">.</span><span class="n">check_value_type</span><span class="p">(</span><span class="s1">&#39;milestone&#39;</span><span class="p">,</span> <span class="n">milestone</span><span class="p">,</span> <span class="p">(</span><span class="nb">tuple</span><span class="p">,</span> <span class="nb">list</span><span class="p">))</span>
+    <span class="n">validator</span><span class="o">.</span><span class="n">check_value_type</span><span class="p">(</span><span class="s1">&#39;learning_rates&#39;</span><span class="p">,</span> <span class="n">learning_rates</span><span class="p">,</span> <span class="p">(</span><span class="nb">tuple</span><span class="p">,</span> <span class="nb">list</span><span class="p">))</span>
+    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">milestone</span><span class="p">)</span> <span class="o">!=</span> <span class="nb">len</span><span class="p">(</span><span class="n">learning_rates</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;For &#39;piecewise_constant_lr&#39;, &quot;</span>
+                         <span class="s2">&quot;the size of &#39;milestone&#39; must be same with the size of &#39;learning_rates&#39;, &quot;</span>
+                         <span class="s2">&quot;but got &#39;milestone&#39; size: </span><span class="si">{}</span><span class="s2">, &#39;learning_rates&#39; size: </span><span class="si">{}</span><span class="s2">.&quot;</span>
+                         <span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">milestone</span><span class="p">),</span> <span class="nb">len</span><span class="p">(</span><span class="n">learning_rates</span><span class="p">)))</span>
+    <span class="n">lr</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="n">last_item</span> <span class="o">=</span> <span class="mi">0</span>
+    <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">item</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">milestone</span><span class="p">):</span>
+        <span class="n">validator</span><span class="o">.</span><span class="n">check_positive_int</span><span class="p">(</span><span class="n">item</span><span class="p">,</span> <span class="sa">f</span><span class="s1">&#39;milestone[</span><span class="si">{</span><span class="n">i</span><span class="si">}</span><span class="s1">]&#39;</span><span class="p">)</span>
+        <span class="n">validator</span><span class="o">.</span><span class="n">check_is_float</span><span class="p">(</span><span class="n">learning_rates</span><span class="p">[</span><span class="n">i</span><span class="p">],</span> <span class="sa">f</span><span class="s1">&#39;learning_rates[</span><span class="si">{</span><span class="n">i</span><span class="si">}</span><span class="s1">]&#39;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">item</span> <span class="o">&lt;</span> <span class="n">last_item</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;For &#39;piecewise_constant_lr&#39;, &quot;</span>
+                             <span class="sa">f</span><span class="s2">&quot;the value of milestone[</span><span class="si">{</span><span class="n">i</span><span class="si">}</span><span class="s2">] must be greater than milestone[</span><span class="si">{</span><span class="n">i</span> <span class="o">-</span> <span class="mi">1</span><span class="si">}</span><span class="s2">], &quot;</span>
+                             <span class="sa">f</span><span class="s2">&quot;but got milestone[</span><span class="si">{</span><span class="n">i</span><span class="si">}</span><span class="s2">]: </span><span class="si">{</span><span class="n">milestone</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="si">}</span><span class="s2">, &quot;</span>
+                             <span class="sa">f</span><span class="s2">&quot;milestone[</span><span class="si">{</span><span class="n">i</span> <span class="o">-</span> <span class="mi">1</span><span class="si">}</span><span class="s2">]: </span><span class="si">{</span><span class="n">milestone</span><span class="p">[</span><span class="n">i</span> <span class="o">-</span> <span class="mi">1</span><span class="p">]</span><span class="si">}</span><span class="s2">.&quot;</span><span class="p">)</span>
+        <span class="n">lr</span> <span class="o">+=</span> <span class="p">[</span><span class="n">learning_rates</span><span class="p">[</span><span class="n">i</span><span class="p">]]</span> <span class="o">*</span> <span class="p">(</span><span class="n">item</span> <span class="o">-</span> <span class="n">last_item</span><span class="p">)</span>
+        <span class="n">last_item</span> <span class="o">=</span> <span class="n">item</span>
+
+    <span class="k">return</span> <span class="n">lr</span></div>
+
+
+<span class="k">def</span> <span class="nf">_check_inputs</span><span class="p">(</span><span class="n">learning_rate</span><span class="p">,</span> <span class="n">decay_rate</span><span class="p">,</span> <span class="n">total_step</span><span class="p">,</span> <span class="n">step_per_epoch</span><span class="p">,</span> <span class="n">decay_epoch</span><span class="p">,</span> <span class="n">is_stair</span><span class="p">):</span>
+    <span class="n">validator</span><span class="o">.</span><span class="n">check_positive_int</span><span class="p">(</span><span class="n">total_step</span><span class="p">,</span> <span class="s1">&#39;total_step&#39;</span><span class="p">)</span>
+    <span class="n">validator</span><span class="o">.</span><span class="n">check_positive_int</span><span class="p">(</span><span class="n">step_per_epoch</span><span class="p">,</span> <span class="s1">&#39;step_per_epoch&#39;</span><span class="p">)</span>
+    <span class="n">validator</span><span class="o">.</span><span class="n">check_positive_int</span><span class="p">(</span><span class="n">decay_epoch</span><span class="p">,</span> <span class="s1">&#39;decay_epoch&#39;</span><span class="p">)</span>
+    <span class="n">validator</span><span class="o">.</span><span class="n">check_positive_float</span><span class="p">(</span><span class="n">learning_rate</span><span class="p">,</span> <span class="s1">&#39;learning_rate&#39;</span><span class="p">)</span>
+    <span class="n">validator</span><span class="o">.</span><span class="n">check_is_float</span><span class="p">(</span><span class="n">learning_rate</span><span class="p">,</span> <span class="s1">&#39;learning_rate&#39;</span><span class="p">)</span>
+    <span class="n">validator</span><span class="o">.</span><span class="n">check_positive_float</span><span class="p">(</span><span class="n">decay_rate</span><span class="p">,</span> <span class="s1">&#39;decay_rate&#39;</span><span class="p">)</span>
+    <span class="n">validator</span><span class="o">.</span><span class="n">check_is_float</span><span class="p">(</span><span class="n">decay_rate</span><span class="p">,</span> <span class="s1">&#39;decay_rate&#39;</span><span class="p">)</span>
+    <span class="n">validator</span><span class="o">.</span><span class="n">check_value_type</span><span class="p">(</span><span class="s1">&#39;is_stair&#39;</span><span class="p">,</span> <span class="n">is_stair</span><span class="p">,</span> <span class="p">[</span><span class="nb">bool</span><span class="p">])</span>
+
+
+<div class="viewcode-block" id="exponential_decay_lr"><a class="viewcode-back" href="../../../api_python/nn/mindspore.nn.exponential_decay_lr.html#mindspore.nn.exponential_decay_lr">[docs]</a><span class="k">def</span> <span class="nf">exponential_decay_lr</span><span class="p">(</span><span class="n">learning_rate</span><span class="p">,</span> <span class="n">decay_rate</span><span class="p">,</span> <span class="n">total_step</span><span class="p">,</span> <span class="n">step_per_epoch</span><span class="p">,</span> <span class="n">decay_epoch</span><span class="p">,</span> <span class="n">is_stair</span><span class="o">=</span><span class="kc">False</span><span class="p">):</span>
+    <span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Calculates learning rate base on exponential decay function. The learning rate for each step will</span>
+<span class="sd">    be stored in a list.</span>
+
+<span class="sd">    For the i-th step, the formula of computing decayed_learning_rate[i] is:</span>
+
+<span class="sd">    .. math::</span>
+<span class="sd">        decayed\_learning\_rate[i] = learning\_rate * decay\_rate^{\frac{current\_epoch}{decay\_epoch}}</span>
+
+<span class="sd">    Where :math:`current\_epoch=floor(\frac{i}{step\_per\_epoch})`.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        learning_rate (float): The initial value of learning rate.</span>
+<span class="sd">        decay_rate (float): The decay rate.</span>
+<span class="sd">        total_step (int): The total number of steps.</span>
+<span class="sd">        step_per_epoch (int): The number of steps in per epoch.</span>
+<span class="sd">        decay_epoch (int): Number of epochs to decay over.</span>
+<span class="sd">        is_stair (bool): If true, learning rate is decayed once every `decay_epoch` times. Default: False.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        list[float]. The size of list is `total_step`.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        TypeError: If `total_step` or `step_per_epoch` or `decay_epoch` is not an int.</span>
+<span class="sd">        TypeError: If `is_stair` is not a bool.</span>
+<span class="sd">        TypeError: If `learning_rate` or `decay_rate` is not a float.</span>
+<span class="sd">        ValueError: If `learning_rate` or `decay_rate` is less than or equal to 0.</span>
+
+<span class="sd">    Supported Platforms:</span>
+<span class="sd">        ``Ascend`` ``GPU`` ``CPU``</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; import mindspore.nn as nn</span>
+<span class="sd">        &gt;&gt;&gt;</span>
+<span class="sd">        &gt;&gt;&gt; learning_rate = 0.1</span>
+<span class="sd">        &gt;&gt;&gt; decay_rate = 0.9</span>
+<span class="sd">        &gt;&gt;&gt; total_step = 6</span>
+<span class="sd">        &gt;&gt;&gt; step_per_epoch = 2</span>
+<span class="sd">        &gt;&gt;&gt; decay_epoch = 1</span>
+<span class="sd">        &gt;&gt;&gt; output = nn.exponential_decay_lr(learning_rate, decay_rate, total_step, step_per_epoch, decay_epoch)</span>
+<span class="sd">        &gt;&gt;&gt; print(output)</span>
+<span class="sd">        [0.1, 0.1, 0.09000000000000001, 0.09000000000000001, 0.08100000000000002, 0.08100000000000002]</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">_check_inputs</span><span class="p">(</span><span class="n">learning_rate</span><span class="p">,</span> <span class="n">decay_rate</span><span class="p">,</span> <span class="n">total_step</span><span class="p">,</span> <span class="n">step_per_epoch</span><span class="p">,</span> <span class="n">decay_epoch</span><span class="p">,</span> <span class="n">is_stair</span><span class="p">)</span>
+
+    <span class="n">lr</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">total_step</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">is_stair</span><span class="p">:</span>
+            <span class="n">lr</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">learning_rate</span> <span class="o">*</span> <span class="n">decay_rate</span> <span class="o">**</span> <span class="n">math</span><span class="o">.</span><span class="n">floor</span><span class="p">(</span><span class="n">math</span><span class="o">.</span><span class="n">floor</span><span class="p">(</span><span class="n">i</span> <span class="o">/</span> <span class="n">step_per_epoch</span><span class="p">)</span> <span class="o">/</span> <span class="n">decay_epoch</span><span class="p">))</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">lr</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">learning_rate</span> <span class="o">*</span> <span class="n">decay_rate</span> <span class="o">**</span> <span class="p">(</span><span class="n">math</span><span class="o">.</span><span class="n">floor</span><span class="p">(</span><span class="n">i</span> <span class="o">/</span> <span class="n">step_per_epoch</span><span class="p">)</span> <span class="o">/</span> <span class="n">decay_epoch</span><span class="p">))</span>
+    <span class="k">return</span> <span class="n">lr</span></div>
+
+
+<div class="viewcode-block" id="natural_exp_decay_lr"><a class="viewcode-back" href="../../../api_python/nn/mindspore.nn.natural_exp_decay_lr.html#mindspore.nn.natural_exp_decay_lr">[docs]</a><span class="k">def</span> <span class="nf">natural_exp_decay_lr</span><span class="p">(</span><span class="n">learning_rate</span><span class="p">,</span> <span class="n">decay_rate</span><span class="p">,</span> <span class="n">total_step</span><span class="p">,</span> <span class="n">step_per_epoch</span><span class="p">,</span> <span class="n">decay_epoch</span><span class="p">,</span> <span class="n">is_stair</span><span class="o">=</span><span class="kc">False</span><span class="p">):</span>
+    <span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Calculates learning rate base on natural exponential decay function. The learning rate for each step will be</span>
+<span class="sd">    stored in a list.</span>
+
+<span class="sd">    For the i-th step, the formula of computing decayed_learning_rate[i] is:</span>
+
+<span class="sd">    .. math::</span>
+<span class="sd">        decayed\_learning\_rate[i] = learning\_rate * e^{-decay\_rate * current\_epoch}</span>
+
+<span class="sd">    Where :math:`current\_epoch=floor(\frac{i}{step\_per\_epoch})`.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        learning_rate (float): The initial value of learning rate.</span>
+<span class="sd">        decay_rate (float): The decay rate.</span>
+<span class="sd">        total_step (int): The total number of steps.</span>
+<span class="sd">        step_per_epoch (int): The number of steps in per epoch.</span>
+<span class="sd">        decay_epoch (int): Number of epochs to decay over.</span>
+<span class="sd">        is_stair (bool): If true, learning rate is decayed once every `decay_epoch` times. Default: False.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        list[float]. The size of list is `total_step`.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        TypeError: If `total_step` or `step_per_epoch` or `decay_epoch` is not an int.</span>
+<span class="sd">        TypeError: If `is_stair` is not a bool.</span>
+<span class="sd">        TypeError: If `learning_rate` or `decay_rate` is not a float.</span>
+<span class="sd">        ValueError: If `learning_rate` or `decay_rate` is less than or equal to 0.</span>
+
+<span class="sd">    Supported Platforms:</span>
+<span class="sd">        ``Ascend`` ``GPU`` ``CPU``</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; import mindspore.nn as nn</span>
+<span class="sd">        &gt;&gt;&gt;</span>
+<span class="sd">        &gt;&gt;&gt; learning_rate = 0.1</span>
+<span class="sd">        &gt;&gt;&gt; decay_rate = 0.9</span>
+<span class="sd">        &gt;&gt;&gt; total_step = 6</span>
+<span class="sd">        &gt;&gt;&gt; step_per_epoch = 2</span>
+<span class="sd">        &gt;&gt;&gt; decay_epoch = 2</span>
+<span class="sd">        &gt;&gt;&gt; output = nn.natural_exp_decay_lr(learning_rate, decay_rate, total_step, step_per_epoch, decay_epoch, True)</span>
+<span class="sd">        &gt;&gt;&gt; print(output)</span>
+<span class="sd">        [0.1, 0.1, 0.1, 0.1, 0.016529888822158657, 0.016529888822158657]</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">_check_inputs</span><span class="p">(</span><span class="n">learning_rate</span><span class="p">,</span> <span class="n">decay_rate</span><span class="p">,</span> <span class="n">total_step</span><span class="p">,</span> <span class="n">step_per_epoch</span><span class="p">,</span> <span class="n">decay_epoch</span><span class="p">,</span> <span class="n">is_stair</span><span class="p">)</span>
+
+    <span class="n">function</span> <span class="o">=</span> <span class="k">lambda</span> <span class="n">x</span><span class="p">,</span> <span class="n">y</span><span class="p">:</span> <span class="n">x</span>
+    <span class="k">if</span> <span class="n">is_stair</span><span class="p">:</span>
+        <span class="n">function</span> <span class="o">=</span> <span class="k">lambda</span> <span class="n">x</span><span class="p">,</span> <span class="n">y</span><span class="p">:</span> <span class="n">math</span><span class="o">.</span><span class="n">floor</span><span class="p">(</span><span class="n">x</span> <span class="o">/</span> <span class="n">y</span><span class="p">)</span> <span class="o">*</span> <span class="n">y</span>
+
+    <span class="n">lr</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">total_step</span><span class="p">):</span>
+        <span class="n">lr</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">learning_rate</span> <span class="o">*</span> <span class="n">math</span><span class="o">.</span><span class="n">e</span> <span class="o">**</span> <span class="p">(</span><span class="o">-</span><span class="n">decay_rate</span> <span class="o">*</span> <span class="n">function</span><span class="p">(</span><span class="n">math</span><span class="o">.</span><span class="n">floor</span><span class="p">(</span><span class="n">i</span> <span class="o">/</span> <span class="n">step_per_epoch</span><span class="p">),</span> <span class="n">decay_epoch</span><span class="p">)))</span>
+    <span class="k">return</span> <span class="n">lr</span></div>
+
+
+<div class="viewcode-block" id="inverse_decay_lr"><a class="viewcode-back" href="../../../api_python/nn/mindspore.nn.inverse_decay_lr.html#mindspore.nn.inverse_decay_lr">[docs]</a><span class="k">def</span> <span class="nf">inverse_decay_lr</span><span class="p">(</span><span class="n">learning_rate</span><span class="p">,</span> <span class="n">decay_rate</span><span class="p">,</span> <span class="n">total_step</span><span class="p">,</span> <span class="n">step_per_epoch</span><span class="p">,</span> <span class="n">decay_epoch</span><span class="p">,</span> <span class="n">is_stair</span><span class="o">=</span><span class="kc">False</span><span class="p">):</span>
+    <span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Calculates learning rate base on inverse-time decay function. The learning rate for each step</span>
+<span class="sd">    will be stored in a list.</span>
+
+<span class="sd">    For the i-th step, the formula of computing decayed_learning_rate[i] is:</span>
+
+<span class="sd">    .. math::</span>
+<span class="sd">        decayed\_learning\_rate[i] = learning\_rate / (1 + decay\_rate * current\_epoch / decay\_epoch)</span>
+
+<span class="sd">    Where :math:`current\_epoch=floor(\frac{i}{step\_per\_epoch})`.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        learning_rate (float): The initial value of learning rate.</span>
+<span class="sd">        decay_rate (float): The decay rate.</span>
+<span class="sd">        total_step (int): The total number of steps.</span>
+<span class="sd">        step_per_epoch (int): The number of steps in per epoch.</span>
+<span class="sd">        decay_epoch (int): Number of epochs to decay over.</span>
+<span class="sd">        is_stair (bool): If true, learning rate is decayed once every `decay_epoch` times. Default: False.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        list[float]. The size of list is `total_step`.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        TypeError: If `total_step` or `step_per_epoch` or `decay_epoch` is not an int.</span>
+<span class="sd">        TypeError: If `is_stair` is not a bool.</span>
+<span class="sd">        TypeError: If `learning_rate` or `decay_rate` is not a float.</span>
+<span class="sd">        ValueError: If `learning_rate` or `decay_rate` is less than or equal to 0.</span>
+
+<span class="sd">    Supported Platforms:</span>
+<span class="sd">        ``Ascend`` ``GPU`` ``CPU``</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; import mindspore.nn as nn</span>
+<span class="sd">        &gt;&gt;&gt;</span>
+<span class="sd">        &gt;&gt;&gt; learning_rate = 0.1</span>
+<span class="sd">        &gt;&gt;&gt; decay_rate = 0.5</span>
+<span class="sd">        &gt;&gt;&gt; total_step = 6</span>
+<span class="sd">        &gt;&gt;&gt; step_per_epoch = 1</span>
+<span class="sd">        &gt;&gt;&gt; decay_epoch = 1</span>
+<span class="sd">        &gt;&gt;&gt; output = nn.inverse_decay_lr(learning_rate, decay_rate, total_step, step_per_epoch, decay_epoch, True)</span>
+<span class="sd">        &gt;&gt;&gt; print(output)</span>
+<span class="sd">        [0.1, 0.06666666666666667, 0.05, 0.04, 0.03333333333333333, 0.028571428571428574]</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">_check_inputs</span><span class="p">(</span><span class="n">learning_rate</span><span class="p">,</span> <span class="n">decay_rate</span><span class="p">,</span> <span class="n">total_step</span><span class="p">,</span> <span class="n">step_per_epoch</span><span class="p">,</span> <span class="n">decay_epoch</span><span class="p">,</span> <span class="n">is_stair</span><span class="p">)</span>
+
+    <span class="n">lr</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">total_step</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">is_stair</span><span class="p">:</span>
+            <span class="n">lr</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">learning_rate</span> <span class="o">/</span> <span class="p">(</span><span class="mi">1</span> <span class="o">+</span> <span class="n">decay_rate</span> <span class="o">*</span> <span class="n">math</span><span class="o">.</span><span class="n">floor</span><span class="p">(</span><span class="n">math</span><span class="o">.</span><span class="n">floor</span><span class="p">(</span><span class="n">i</span> <span class="o">/</span> <span class="n">step_per_epoch</span><span class="p">)</span> <span class="o">/</span> <span class="n">decay_epoch</span><span class="p">)))</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">lr</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">learning_rate</span> <span class="o">/</span> <span class="p">(</span><span class="mi">1</span> <span class="o">+</span> <span class="n">decay_rate</span> <span class="o">*</span> <span class="n">math</span><span class="o">.</span><span class="n">floor</span><span class="p">(</span><span class="n">i</span> <span class="o">/</span> <span class="n">step_per_epoch</span><span class="p">)</span> <span class="o">/</span> <span class="n">decay_epoch</span><span class="p">))</span>
+    <span class="k">return</span> <span class="n">lr</span></div>
+
+
+<div class="viewcode-block" id="cosine_decay_lr"><a class="viewcode-back" href="../../../api_python/nn/mindspore.nn.cosine_decay_lr.html#mindspore.nn.cosine_decay_lr">[docs]</a><span class="k">def</span> <span class="nf">cosine_decay_lr</span><span class="p">(</span><span class="n">min_lr</span><span class="p">,</span> <span class="n">max_lr</span><span class="p">,</span> <span class="n">total_step</span><span class="p">,</span> <span class="n">step_per_epoch</span><span class="p">,</span> <span class="n">decay_epoch</span><span class="p">):</span>
+    <span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Calculates learning rate base on cosine decay function. The learning rate for each step will be stored in a list.</span>
+
+<span class="sd">    For the i-th step, the formula of computing decayed_learning_rate[i] is:</span>
+
+<span class="sd">    .. math::</span>
+<span class="sd">        decayed\_learning\_rate[i] = min\_lr + 0.5 * (max\_lr - min\_lr) *</span>
+<span class="sd">        (1 + cos(\frac{current\_epoch}{decay\_epoch}\pi))</span>
+
+<span class="sd">    Where :math:`current\_epoch=floor(\frac{i}{step\_per\_epoch})`.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        min_lr (float): The minimum value of learning rate.</span>
+<span class="sd">        max_lr (float): The maximum value of learning rate.</span>
+<span class="sd">        total_step (int): The total number of steps.</span>
+<span class="sd">        step_per_epoch (int): The number of steps in per epoch.</span>
+<span class="sd">        decay_epoch (int): Number of epochs to decay over.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        list[float]. The size of list is `total_step`.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        TypeError: If `min_lr` or `max_lr` is not a float.</span>
+<span class="sd">        TypeError: If `total_step` or `step_per_epoch` or `decay_epoch` is not an int.</span>
+<span class="sd">        ValueError: If `max_lr` is not greater than 0 or `min_lr` is less than 0.</span>
+<span class="sd">        ValueError: If `total_step` or `step_per_epoch` or `decay_epoch` is less than 0.</span>
+<span class="sd">        ValueError: If `min_lr` is greater than or equal to `max_lr`.</span>
+
+<span class="sd">    Supported Platforms:</span>
+<span class="sd">        ``Ascend`` ``GPU`` ``CPU``</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; import mindspore.nn as nn</span>
+<span class="sd">        &gt;&gt;&gt;</span>
+<span class="sd">        &gt;&gt;&gt; min_lr = 0.01</span>
+<span class="sd">        &gt;&gt;&gt; max_lr = 0.1</span>
+<span class="sd">        &gt;&gt;&gt; total_step = 6</span>
+<span class="sd">        &gt;&gt;&gt; step_per_epoch = 2</span>
+<span class="sd">        &gt;&gt;&gt; decay_epoch = 2</span>
+<span class="sd">        &gt;&gt;&gt; output = nn.cosine_decay_lr(min_lr, max_lr, total_step, step_per_epoch, decay_epoch)</span>
+<span class="sd">        &gt;&gt;&gt; print(output)</span>
+<span class="sd">        [0.1, 0.1, 0.05500000000000001, 0.05500000000000001, 0.01, 0.01]</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">min_lr</span><span class="p">,</span> <span class="nb">float</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="s2">&quot;For &#39;cosine_decay_lr&#39;, the argument &#39;min_lr&#39; must be type of float, &quot;</span>
+                        <span class="s2">&quot;but got &#39;min_lr&#39; type: </span><span class="si">{}</span><span class="s2">.&quot;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="nb">type</span><span class="p">(</span><span class="n">min_lr</span><span class="p">)))</span>
+    <span class="n">validator</span><span class="o">.</span><span class="n">check_non_negative_float</span><span class="p">(</span><span class="n">min_lr</span><span class="p">,</span> <span class="s2">&quot;min_lr&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+    <span class="n">validator</span><span class="o">.</span><span class="n">check_positive_float</span><span class="p">(</span><span class="n">max_lr</span><span class="p">,</span> <span class="s1">&#39;max_lr&#39;</span><span class="p">)</span>
+    <span class="n">validator</span><span class="o">.</span><span class="n">check_is_float</span><span class="p">(</span><span class="n">max_lr</span><span class="p">,</span> <span class="s1">&#39;max_lr&#39;</span><span class="p">)</span>
+    <span class="n">validator</span><span class="o">.</span><span class="n">check_positive_int</span><span class="p">(</span><span class="n">total_step</span><span class="p">,</span> <span class="s1">&#39;total_step&#39;</span><span class="p">)</span>
+    <span class="n">validator</span><span class="o">.</span><span class="n">check_positive_int</span><span class="p">(</span><span class="n">step_per_epoch</span><span class="p">,</span> <span class="s1">&#39;step_per_epoch&#39;</span><span class="p">)</span>
+    <span class="n">validator</span><span class="o">.</span><span class="n">check_positive_int</span><span class="p">(</span><span class="n">decay_epoch</span><span class="p">,</span> <span class="s1">&#39;decay_epoch&#39;</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">min_lr</span> <span class="o">&gt;=</span> <span class="n">max_lr</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;For &#39;cosine_decay_lr&#39;, the &#39;max_lr&#39; should be greater than the &#39;min_lr&#39;, &quot;</span>
+                         <span class="s2">&quot;but got &#39;max_lr&#39; value: </span><span class="si">{}</span><span class="s2">, &#39;min_lr&#39; value: </span><span class="si">{}</span><span class="s2">.&quot;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">max_lr</span><span class="p">,</span> <span class="n">min_lr</span><span class="p">))</span>
+    <span class="n">delta</span> <span class="o">=</span> <span class="mf">0.5</span> <span class="o">*</span> <span class="p">(</span><span class="n">max_lr</span> <span class="o">-</span> <span class="n">min_lr</span><span class="p">)</span>
+    <span class="n">lr</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">total_step</span><span class="p">):</span>
+        <span class="n">tmp_epoch</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">math</span><span class="o">.</span><span class="n">floor</span><span class="p">(</span><span class="n">i</span> <span class="o">/</span> <span class="n">step_per_epoch</span><span class="p">),</span> <span class="n">decay_epoch</span><span class="p">)</span>
+        <span class="n">lr</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">min_lr</span> <span class="o">+</span> <span class="n">delta</span> <span class="o">*</span> <span class="p">(</span><span class="mi">1</span> <span class="o">+</span> <span class="n">math</span><span class="o">.</span><span class="n">cos</span><span class="p">(</span><span class="n">math</span><span class="o">.</span><span class="n">pi</span> <span class="o">*</span> <span class="n">tmp_epoch</span> <span class="o">/</span> <span class="n">decay_epoch</span><span class="p">)))</span>
+    <span class="k">return</span> <span class="n">lr</span></div>
+
+
+<div class="viewcode-block" id="polynomial_decay_lr"><a class="viewcode-back" href="../../../api_python/nn/mindspore.nn.polynomial_decay_lr.html#mindspore.nn.polynomial_decay_lr">[docs]</a><span class="k">def</span> <span class="nf">polynomial_decay_lr</span><span class="p">(</span><span class="n">learning_rate</span><span class="p">,</span> <span class="n">end_learning_rate</span><span class="p">,</span> <span class="n">total_step</span><span class="p">,</span> <span class="n">step_per_epoch</span><span class="p">,</span> <span class="n">decay_epoch</span><span class="p">,</span> <span class="n">power</span><span class="p">,</span>
+                        <span class="n">update_decay_epoch</span><span class="o">=</span><span class="kc">False</span><span class="p">):</span>
+    <span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Calculates learning rate base on polynomial decay function. The learning rate for each step</span>
+<span class="sd">    will be stored in a list.</span>
+
+<span class="sd">    For the i-th step, the formula of computing decayed_learning_rate[i] is:</span>
+
+<span class="sd">    .. math::</span>
+<span class="sd">        decayed\_learning\_rate[i] = (learning\_rate - end\_learning\_rate) *</span>
+<span class="sd">        (1 - tmp\_epoch / tmp\_decay\_epoch)^{power} + end\_learning\_rate</span>
+
+<span class="sd">    Where:</span>
+
+<span class="sd">    .. math::</span>
+<span class="sd">        tmp\_epoch = min(current\_epoch, decay\_epoch)</span>
+
+<span class="sd">    .. math::</span>
+<span class="sd">        current\_epoch=floor(\frac{i}{step\_per\_epoch})</span>
+
+<span class="sd">    .. math::</span>
+<span class="sd">        tmp\_decay\_epoch = decay\_epoch</span>
+
+<span class="sd">    If `update_decay_epoch` is true, update the value of `tmp_decay_epoch` every epoch. The formula is:</span>
+
+<span class="sd">    .. math::</span>
+<span class="sd">        tmp\_decay\_epoch = decay\_epoch * ceil(current\_epoch / decay\_epoch)</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        learning_rate (float): The initial value of learning rate.</span>
+<span class="sd">        end_learning_rate (float): The end value of learning rate.</span>
+<span class="sd">        total_step (int): The total number of steps.</span>
+<span class="sd">        step_per_epoch (int): The number of steps in per epoch.</span>
+<span class="sd">        decay_epoch (int): Number of epochs to decay over.</span>
+<span class="sd">        power (float): The power of polynomial. It must be greater than 0.</span>
+<span class="sd">        update_decay_epoch (bool): If true, update `decay_epoch`. Default: False.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        TypeError: If `learning_rate` or `end_learning_rate` or `power` is not a float.</span>
+<span class="sd">        TypeError: If `total_step` or `step_per_epoch` or `decay_epoch` is not an int.</span>
+<span class="sd">        TypeError: If `update_decay_epoch` is not a bool.</span>
+<span class="sd">        ValueError: If `learning_rate` or `power` is not greater than 0.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        list[float]. The size of list is `total_step`.</span>
+
+<span class="sd">    Supported Platforms:</span>
+<span class="sd">        ``Ascend`` ``GPU`` ``CPU``</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; import mindspore.nn as nn</span>
+<span class="sd">        &gt;&gt;&gt;</span>
+<span class="sd">        &gt;&gt;&gt; learning_rate = 0.1</span>
+<span class="sd">        &gt;&gt;&gt; end_learning_rate = 0.01</span>
+<span class="sd">        &gt;&gt;&gt; total_step = 6</span>
+<span class="sd">        &gt;&gt;&gt; step_per_epoch = 2</span>
+<span class="sd">        &gt;&gt;&gt; decay_epoch = 2</span>
+<span class="sd">        &gt;&gt;&gt; power = 0.5</span>
+<span class="sd">        &gt;&gt;&gt; r = nn.polynomial_decay_lr(learning_rate, end_learning_rate, total_step, step_per_epoch, decay_epoch, power)</span>
+<span class="sd">        &gt;&gt;&gt; print(r)</span>
+<span class="sd">        [0.1, 0.1, 0.07363961030678928, 0.07363961030678928, 0.01, 0.01]</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">validator</span><span class="o">.</span><span class="n">check_positive_float</span><span class="p">(</span><span class="n">learning_rate</span><span class="p">,</span> <span class="s1">&#39;learning_rate&#39;</span><span class="p">)</span>
+    <span class="n">validator</span><span class="o">.</span><span class="n">check_is_float</span><span class="p">(</span><span class="n">learning_rate</span><span class="p">,</span> <span class="s1">&#39;learning_rate&#39;</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">end_learning_rate</span><span class="p">,</span> <span class="nb">float</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="s2">&quot;For &#39;polynomial_decay_lr&#39;, the argument &#39;end_learning_rate&#39; must be type of float, &quot;</span>
+                        <span class="s2">&quot;but got &#39;end_learning_rate&#39; type: </span><span class="si">{}</span><span class="s2">.&quot;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="nb">type</span><span class="p">(</span><span class="n">end_learning_rate</span><span class="p">)))</span>
+    <span class="n">validator</span><span class="o">.</span><span class="n">check_non_negative_float</span><span class="p">(</span><span class="n">end_learning_rate</span><span class="p">,</span> <span class="s2">&quot;end_learning_rate&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+    <span class="n">validator</span><span class="o">.</span><span class="n">check_positive_float</span><span class="p">(</span><span class="n">power</span><span class="p">,</span> <span class="s1">&#39;power&#39;</span><span class="p">)</span>
+    <span class="n">validator</span><span class="o">.</span><span class="n">check_is_float</span><span class="p">(</span><span class="n">power</span><span class="p">,</span> <span class="s1">&#39;power&#39;</span><span class="p">)</span>
+    <span class="n">validator</span><span class="o">.</span><span class="n">check_positive_int</span><span class="p">(</span><span class="n">total_step</span><span class="p">,</span> <span class="s1">&#39;total_step&#39;</span><span class="p">)</span>
+    <span class="n">validator</span><span class="o">.</span><span class="n">check_positive_int</span><span class="p">(</span><span class="n">step_per_epoch</span><span class="p">,</span> <span class="s1">&#39;step_per_epoch&#39;</span><span class="p">)</span>
+    <span class="n">validator</span><span class="o">.</span><span class="n">check_positive_int</span><span class="p">(</span><span class="n">decay_epoch</span><span class="p">,</span> <span class="s1">&#39;decay_epoch&#39;</span><span class="p">)</span>
+    <span class="n">validator</span><span class="o">.</span><span class="n">check_value_type</span><span class="p">(</span><span class="s1">&#39;update_decay_epoch&#39;</span><span class="p">,</span> <span class="n">update_decay_epoch</span><span class="p">,</span> <span class="p">[</span><span class="nb">bool</span><span class="p">])</span>
+
+    <span class="n">origin_decay_epoch</span> <span class="o">=</span> <span class="n">decay_epoch</span>
+    <span class="n">function</span> <span class="o">=</span> <span class="k">lambda</span> <span class="n">x</span><span class="p">,</span> <span class="n">y</span><span class="p">:</span> <span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="nb">min</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">y</span><span class="p">))</span>
+    <span class="k">if</span> <span class="n">update_decay_epoch</span><span class="p">:</span>
+        <span class="n">function</span> <span class="o">=</span> <span class="k">lambda</span> <span class="n">x</span><span class="p">,</span> <span class="n">y</span><span class="p">:</span> <span class="p">(</span><span class="n">origin_decay_epoch</span> <span class="o">*</span> <span class="nb">max</span><span class="p">(</span><span class="n">math</span><span class="o">.</span><span class="n">ceil</span><span class="p">(</span><span class="n">y</span> <span class="o">/</span> <span class="n">origin_decay_epoch</span><span class="p">),</span> <span class="mi">1</span><span class="p">),</span> <span class="n">y</span><span class="p">)</span>
+
+    <span class="n">lr</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="n">delta</span> <span class="o">=</span> <span class="n">learning_rate</span> <span class="o">-</span> <span class="n">end_learning_rate</span>
+    <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">total_step</span><span class="p">):</span>
+        <span class="n">current_epoch</span> <span class="o">=</span> <span class="n">math</span><span class="o">.</span><span class="n">floor</span><span class="p">(</span><span class="n">i</span> <span class="o">/</span> <span class="n">step_per_epoch</span><span class="p">)</span>
+        <span class="n">decay_epoch</span><span class="p">,</span> <span class="n">tmp_epoch</span> <span class="o">=</span> <span class="n">function</span><span class="p">(</span><span class="n">decay_epoch</span><span class="p">,</span> <span class="n">current_epoch</span><span class="p">)</span>
+        <span class="n">lr</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">delta</span> <span class="o">*</span> <span class="p">(</span><span class="mi">1</span> <span class="o">-</span> <span class="n">tmp_epoch</span> <span class="o">/</span> <span class="n">decay_epoch</span><span class="p">)</span> <span class="o">**</span> <span class="n">power</span> <span class="o">+</span> <span class="n">end_learning_rate</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">lr</span></div>
+
+
+<div class="viewcode-block" id="warmup_lr"><a class="viewcode-back" href="../../../api_python/nn/mindspore.nn.warmup_lr.html#mindspore.nn.warmup_lr">[docs]</a><span class="k">def</span> <span class="nf">warmup_lr</span><span class="p">(</span><span class="n">learning_rate</span><span class="p">,</span> <span class="n">total_step</span><span class="p">,</span> <span class="n">step_per_epoch</span><span class="p">,</span> <span class="n">warmup_epoch</span><span class="p">):</span>
+    <span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Gets learning rate warming up. The learning rate for each step will be stored in a list.</span>
+
+<span class="sd">    For the i-th step, the formula of computing warmup_learning_rate[i] is:</span>
+
+<span class="sd">    .. math::</span>
+<span class="sd">        warmup\_learning\_rate[i] = learning\_rate * tmp\_epoch / warmup\_epoch</span>
+
+<span class="sd">    Where :math:`tmp\_epoch=min(current\_epoch, warmup\_epoch),\ current\_epoch=floor(\frac{i}{step\_per\_epoch})`</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        learning_rate (float): The initial value of learning rate.</span>
+<span class="sd">        total_step (int): The total number of steps.</span>
+<span class="sd">        step_per_epoch (int): The number of steps in per epoch.</span>
+<span class="sd">        warmup_epoch (int): A value that determines the epochs of the learning rate is warmed up.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        list[float]. The size of list is `total_step`.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        TypeError: If `learning_rate` is not a float.</span>
+<span class="sd">        TypeError: If `total_step` or `step_per_epoch` or `decay_epoch` is not an int.</span>
+<span class="sd">        ValueError: If `learning_rate` is less than 0.</span>
+
+<span class="sd">    Supported Platforms:</span>
+<span class="sd">        ``Ascend`` ``GPU`` ``CPU``</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; import mindspore.nn as nn</span>
+<span class="sd">        &gt;&gt;&gt;</span>
+<span class="sd">        &gt;&gt;&gt; learning_rate = 0.1</span>
+<span class="sd">        &gt;&gt;&gt; total_step = 6</span>
+<span class="sd">        &gt;&gt;&gt; step_per_epoch = 2</span>
+<span class="sd">        &gt;&gt;&gt; warmup_epoch = 2</span>
+<span class="sd">        &gt;&gt;&gt; output = nn.warmup_lr(learning_rate, total_step, step_per_epoch, warmup_epoch)</span>
+<span class="sd">        &gt;&gt;&gt; print(output)</span>
+<span class="sd">        [0.0, 0.0, 0.05, 0.05, 0.1, 0.1]</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">learning_rate</span><span class="p">,</span> <span class="nb">float</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="s2">&quot;For &#39;warmup_lr&#39;, the argument &#39;learning_rate&#39; must be type of float, &quot;</span>
+                        <span class="s2">&quot;but got &#39;learning_rate&#39; type: </span><span class="si">{}</span><span class="s2">.&quot;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="nb">type</span><span class="p">(</span><span class="n">learning_rate</span><span class="p">)))</span>
+    <span class="n">validator</span><span class="o">.</span><span class="n">check_non_negative_float</span><span class="p">(</span><span class="n">learning_rate</span><span class="p">,</span> <span class="s2">&quot;learning_rate&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+    <span class="n">validator</span><span class="o">.</span><span class="n">check_positive_int</span><span class="p">(</span><span class="n">warmup_epoch</span><span class="p">,</span> <span class="s1">&#39;warmup_epoch&#39;</span><span class="p">)</span>
+    <span class="n">validator</span><span class="o">.</span><span class="n">check_positive_int</span><span class="p">(</span><span class="n">total_step</span><span class="p">,</span> <span class="s1">&#39;total_step&#39;</span><span class="p">)</span>
+    <span class="n">validator</span><span class="o">.</span><span class="n">check_positive_int</span><span class="p">(</span><span class="n">step_per_epoch</span><span class="p">,</span> <span class="s1">&#39;step_per_epoch&#39;</span><span class="p">)</span>
+
+    <span class="n">function</span> <span class="o">=</span> <span class="k">lambda</span> <span class="n">x</span><span class="p">,</span> <span class="n">y</span><span class="p">:</span> <span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="nb">min</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">y</span><span class="p">))</span>
+
+    <span class="n">lr</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">total_step</span><span class="p">):</span>
+        <span class="n">current_epoch</span> <span class="o">=</span> <span class="n">math</span><span class="o">.</span><span class="n">floor</span><span class="p">(</span><span class="n">i</span> <span class="o">/</span> <span class="n">step_per_epoch</span><span class="p">)</span>
+        <span class="n">warmup_epoch</span><span class="p">,</span> <span class="n">tmp_epoch</span> <span class="o">=</span> <span class="n">function</span><span class="p">(</span><span class="n">warmup_epoch</span><span class="p">,</span> <span class="n">current_epoch</span><span class="p">)</span>
+        <span class="n">lr</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">learning_rate</span> <span class="o">*</span> <span class="n">tmp_epoch</span> <span class="o">/</span> <span class="n">warmup_epoch</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">lr</span></div>
+
+
+<span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span>
+    <span class="s1">&#39;piecewise_constant_lr&#39;</span><span class="p">,</span>
+    <span class="s1">&#39;exponential_decay_lr&#39;</span><span class="p">,</span>
+    <span class="s1">&#39;natural_exp_decay_lr&#39;</span><span class="p">,</span>
+    <span class="s1">&#39;inverse_decay_lr&#39;</span><span class="p">,</span>
+    <span class="s1">&#39;cosine_decay_lr&#39;</span><span class="p">,</span>
+    <span class="s1">&#39;polynomial_decay_lr&#39;</span><span class="p">,</span>
+    <span class="s1">&#39;warmup_lr&#39;</span>
+<span class="p">]</span>
+</pre></div>
+
+           </div>
+           
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>
+        &#169; Copyright 2021, MindSpore.
+
+    </p>
+  </div>
+    
+    
+    
+    Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    
+    provided by <a href="https://readthedocs.org">Read the Docs</a>. 
+
+</footer>
+        </div>
+      </div>
+
+    </section>
+
+  </div>
+  
+
+  <script type="text/javascript">
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script>
+
+  
+  
+    
+   
+
+</body>
+</html>

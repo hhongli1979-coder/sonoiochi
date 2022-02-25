@@ -1,0 +1,1387 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" >
+<head>
+  <meta charset="utf-8" />
+  
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  
+  <title>mindspore.train.callback._summary_collector &mdash; MindSpore master documentation</title>
+  
+
+  
+  <link rel="stylesheet" href="../../../../_static/css/theme.css" type="text/css" />
+  <link rel="stylesheet" href="../../../../_static/pygments.css" type="text/css" />
+
+  
+  
+
+  
+  
+
+  
+
+  
+  <!--[if lt IE 9]>
+    <script src="../../../../_static/js/html5shiv.min.js"></script>
+  <![endif]-->
+  
+    
+      <script type="text/javascript" id="documentation_options" data-url_root="../../../../" src="../../../../_static/documentation_options.js"></script>
+        <script src="../../../../_static/jquery.js"></script>
+        <script src="../../../../_static/underscore.js"></script>
+        <script src="../../../../_static/doctools.js"></script>
+        <script src="../../../../_static/language_data.js"></script>
+        <script async="async" src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.5/latest.js?config=TeX-AMS-MML_HTMLorMML"></script>
+    
+    <script type="text/javascript" src="../../../../_static/js/theme.js"></script>
+
+    
+    <link rel="index" title="Index" href="../../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../../search.html" /> 
+</head>
+
+<body class="wy-body-for-nav">
+
+   
+  <div class="wy-grid-for-nav">
+    
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+          
+
+          
+            <a href="../../../../index.html" class="icon icon-home"> MindSpore
+          
+
+          
+          </a>
+
+          
+            
+            
+          
+
+          
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+
+          
+        </div>
+
+        
+        <div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="main navigation">
+          
+            
+            
+              
+            
+            
+              <p class="caption"><span class="caption-text">MindSpore Python API</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.html">mindspore</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.common.initializer.html">mindspore.common.initializer</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.communication.html">mindspore.communication</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.compression.html">mindspore.compression</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.context.html">mindspore.context</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.html">mindspore.dataset</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.audio.html">mindspore.dataset.audio</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.config.html">mindspore.dataset.config</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.text.html">mindspore.dataset.text</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.transforms.html">mindspore.dataset.transforms</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.vision.html">mindspore.dataset.vision</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.mindrecord.html">mindspore.mindrecord</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.nn.html">mindspore.nn</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.nn.probability.html">mindspore.nn.probability</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.nn.transformer.html">mindspore.nn.transformer</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.numpy.html">mindspore.numpy</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.ops.html">mindspore.ops</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.parallel.html">mindspore.parallel</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.parallel.nn.html">mindspore.parallel.nn</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.profiler.html">mindspore.profiler</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.scipy.html">mindspore.scipy</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.train.html">mindspore.train</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.boost.html">mindspore.boost (experimental)</a></li>
+</ul>
+<p class="caption"><span class="caption-text">MindSpore C++ API</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference external" href="https://www.mindspore.cn/lite/api/zh-CN/r1.6/api_cpp/mindspore.html">MindSpore Lite↗</a></li>
+</ul>
+
+            
+          
+        </div>
+        
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap">
+
+      
+      <nav class="wy-nav-top" aria-label="top navigation">
+        
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../../../index.html">MindSpore</a>
+        
+      </nav>
+
+
+      <div class="wy-nav-content">
+        
+        <div class="rst-content">
+        
+          
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div role="navigation" aria-label="breadcrumbs navigation">
+
+  <ul class="wy-breadcrumbs">
+    
+      <li><a href="../../../../index.html" class="icon icon-home"></a> &raquo;</li>
+        
+          <li><a href="../../../index.html">Module code</a> &raquo;</li>
+        
+      <li>mindspore.train.callback._summary_collector</li>
+    
+    
+      <li class="wy-breadcrumbs-aside">
+        
+      </li>
+    
+  </ul>
+
+  
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+            
+  <h1>Source code for mindspore.train.callback._summary_collector</h1><div class="highlight"><pre>
+<span></span><span class="c1"># Copyright 2020-2022 Huawei Technologies Co., Ltd</span>
+<span class="c1">#</span>
+<span class="c1"># Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);</span>
+<span class="c1"># you may not use this file except in compliance with the License.</span>
+<span class="c1"># You may obtain a copy of the License at</span>
+<span class="c1">#</span>
+<span class="c1"># http://www.apache.org/licenses/LICENSE-2.0</span>
+<span class="c1">#</span>
+<span class="c1"># Unless required by applicable law or agreed to in writing, software</span>
+<span class="c1"># distributed under the License is distributed on an &quot;AS IS&quot; BASIS,</span>
+<span class="c1"># WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.</span>
+<span class="c1"># See the License for the specific language governing permissions and</span>
+<span class="c1"># limitations under the License.</span>
+<span class="c1"># ============================================================================</span>
+<span class="sd">&quot;&quot;&quot;Summary collector callback.&quot;&quot;&quot;</span>
+
+<span class="kn">import</span> <span class="nn">os</span>
+<span class="kn">import</span> <span class="nn">stat</span>
+<span class="kn">import</span> <span class="nn">re</span>
+<span class="kn">import</span> <span class="nn">json</span>
+<span class="kn">from</span> <span class="nn">json.decoder</span> <span class="kn">import</span> <span class="n">JSONDecodeError</span>
+
+<span class="kn">from</span> <span class="nn">importlib</span> <span class="kn">import</span> <span class="n">import_module</span>
+<span class="kn">from</span> <span class="nn">collections</span> <span class="kn">import</span> <span class="n">defaultdict</span>
+<span class="kn">from</span> <span class="nn">collections.abc</span> <span class="kn">import</span> <span class="n">Iterable</span>
+
+<span class="kn">import</span> <span class="nn">numpy</span> <span class="k">as</span> <span class="nn">np</span>
+
+<span class="kn">from</span> <span class="nn">mindspore</span> <span class="kn">import</span> <span class="n">log</span> <span class="k">as</span> <span class="n">logger</span>
+<span class="kn">from</span> <span class="nn">mindspore</span> <span class="kn">import</span> <span class="n">context</span>
+<span class="kn">from</span> <span class="nn">mindspore.common.tensor</span> <span class="kn">import</span> <span class="n">Tensor</span>
+<span class="kn">from</span> <span class="nn">mindspore.common.parameter</span> <span class="kn">import</span> <span class="n">Parameter</span>
+<span class="kn">from</span> <span class="nn">mindspore.train.summary.summary_record</span> <span class="kn">import</span> <span class="n">SummaryRecord</span><span class="p">,</span> <span class="n">process_export_options</span>
+<span class="kn">from</span> <span class="nn">mindspore.train.summary.enums</span> <span class="kn">import</span> <span class="n">PluginEnum</span><span class="p">,</span> <span class="n">ModeEnum</span>
+<span class="kn">from</span> <span class="nn">mindspore.train.callback</span> <span class="kn">import</span> <span class="n">Callback</span><span class="p">,</span> <span class="n">ModelCheckpoint</span>
+<span class="kn">from</span> <span class="nn">mindspore.train</span> <span class="kn">import</span> <span class="n">lineage_pb2</span>
+<span class="kn">from</span> <span class="nn">mindspore.train.serialization</span> <span class="kn">import</span> <span class="n">save_checkpoint</span>
+<span class="kn">from</span> <span class="nn">mindspore.train.callback._dataset_graph</span> <span class="kn">import</span> <span class="n">DatasetGraph</span>
+<span class="kn">from</span> <span class="nn">mindspore.nn.optim.optimizer</span> <span class="kn">import</span> <span class="n">Optimizer</span>
+<span class="kn">from</span> <span class="nn">mindspore.nn.loss.loss</span> <span class="kn">import</span> <span class="n">LossBase</span>
+<span class="kn">from</span> <span class="nn">mindspore.train._utils</span> <span class="kn">import</span> <span class="n">check_value_type</span><span class="p">,</span> <span class="n">_make_directory</span>
+<span class="kn">from</span> <span class="nn">..._c_expression</span> <span class="kn">import</span> <span class="n">security</span>
+
+<span class="n">HYPER_CONFIG_ENV_NAME</span> <span class="o">=</span> <span class="s2">&quot;MINDINSIGHT_HYPER_CONFIG&quot;</span>
+<span class="n">HYPER_CONFIG_LEN_LIMIT</span> <span class="o">=</span> <span class="mi">100000</span>
+
+
+<span class="k">class</span> <span class="nc">LineageMetadata</span><span class="p">:</span>
+    <span class="sd">&quot;&quot;&quot;Initialize parameters used in model lineage management.&quot;&quot;&quot;</span>
+    <span class="n">train_dataset_path</span> <span class="o">=</span> <span class="s1">&#39;train_dataset_path&#39;</span>
+    <span class="n">valid_dataset_path</span> <span class="o">=</span> <span class="s1">&#39;valid_dataset_path&#39;</span>
+    <span class="n">train_network</span> <span class="o">=</span> <span class="s1">&#39;train_network&#39;</span>
+    <span class="n">loss_function</span> <span class="o">=</span> <span class="s1">&#39;loss_function&#39;</span>
+    <span class="n">loss</span> <span class="o">=</span> <span class="s1">&#39;loss&#39;</span>
+    <span class="n">optimizer</span> <span class="o">=</span> <span class="s1">&#39;optimizer&#39;</span>
+    <span class="n">learning_rate</span> <span class="o">=</span> <span class="s1">&#39;learning_rate&#39;</span>
+    <span class="n">epoch</span> <span class="o">=</span> <span class="s1">&#39;epoch&#39;</span>
+    <span class="n">step_num</span> <span class="o">=</span> <span class="s1">&#39;step_num&#39;</span>
+    <span class="n">parallel_mode</span> <span class="o">=</span> <span class="s1">&#39;parallel_mode&#39;</span>
+    <span class="n">device_num</span> <span class="o">=</span> <span class="s1">&#39;device_num&#39;</span>
+    <span class="n">batch_size</span> <span class="o">=</span> <span class="s1">&#39;batch_size&#39;</span>
+    <span class="n">model_path</span> <span class="o">=</span> <span class="s1">&#39;model_path&#39;</span>
+    <span class="n">model_ckpt</span> <span class="o">=</span> <span class="s1">&#39;model_ckpt&#39;</span>
+    <span class="n">model_size</span> <span class="o">=</span> <span class="s1">&#39;model_size&#39;</span>
+    <span class="n">metrics</span> <span class="o">=</span> <span class="s1">&#39;metrics&#39;</span>
+    <span class="n">train_dataset_size</span> <span class="o">=</span> <span class="s1">&#39;train_dataset_size&#39;</span>
+    <span class="n">valid_dataset_size</span> <span class="o">=</span> <span class="s1">&#39;valid_dataset_size&#39;</span>
+
+
+<div class="viewcode-block" id="SummaryCollector"><a class="viewcode-back" href="../../../../api_python/mindspore.train.html#mindspore.train.callback.SummaryCollector">[docs]</a><span class="k">class</span> <span class="nc">SummaryCollector</span><span class="p">(</span><span class="n">Callback</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    SummaryCollector can help you to collect some common information.</span>
+
+<span class="sd">    It can help you to collect loss, learning late, computational graph and so on.</span>
+<span class="sd">    SummaryCollector also enables the summary operator to collect data to summary files.</span>
+
+<span class="sd">    Note:</span>
+<span class="sd">        1. Multiple SummaryCollector instances in callback list are not allowed.</span>
+<span class="sd">        2. Not all information is collected at the training phase or at the eval phase.</span>
+<span class="sd">        3. SummaryCollector always record the data collected by the summary operator.</span>
+<span class="sd">        4. SummaryCollector only supports Linux systems.</span>
+<span class="sd">        5. The Summary is not supported when compile source with `-s on` option.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        summary_dir (str): The collected data will be persisted to this directory.</span>
+<span class="sd">            If the directory does not exist, it will be created automatically.</span>
+<span class="sd">        collect_freq (int): Set the frequency of data collection, it should be greater than zero,</span>
+<span class="sd">            and the unit is `step`. If a frequency is set, we will collect data</span>
+<span class="sd">            when (current steps % freq) equals to 0, and the first step will be collected at any time.</span>
+<span class="sd">            It is important to note that if the data sink mode is used, the unit will become the `epoch`.</span>
+<span class="sd">            It is not recommended to collect data too frequently, which can affect performance. Default: 10.</span>
+<span class="sd">        collect_specified_data (Union[None, dict]): Perform custom operations on the collected data.</span>
+<span class="sd">            By default, if set to None, all data is collected as the default behavior.</span>
+<span class="sd">            You can customize the collected data with a dictionary.</span>
+<span class="sd">            For example, you can set {&#39;collect_metric&#39;: False} to control not collecting metrics.</span>
+<span class="sd">            The data that supports control is shown below. Default: None.</span>
+
+<span class="sd">            - collect_metric (bool): Whether to collect training metrics, currently only the loss is collected.</span>
+<span class="sd">              The first output will be treated as the loss and it will be averaged. Default: True.</span>
+<span class="sd">            - collect_graph (bool): Whether to collect the computational graph. Currently, only</span>
+<span class="sd">              training computational graph is collected. Default: True.</span>
+<span class="sd">            - collect_train_lineage (bool): Whether to collect lineage data for the training phase,</span>
+<span class="sd">              this field will be displayed on the `lineage page \</span>
+<span class="sd">              &lt;https://www.mindspore.cn/mindinsight/docs/en/master/lineage_and_scalars_comparison.html&gt;`_</span>
+<span class="sd">              of MindInsight. Default: True.</span>
+<span class="sd">            - collect_eval_lineage (bool): Whether to collect lineage data for the evaluation phase,</span>
+<span class="sd">              this field will be displayed on the lineage page of MindInsight. Default: True.</span>
+<span class="sd">            - collect_input_data (bool): Whether to collect dataset for each training.</span>
+<span class="sd">              Currently only image data is supported.</span>
+<span class="sd">              If there are multiple columns of data in the dataset, the first column should be image data.</span>
+<span class="sd">              Default: True.</span>
+<span class="sd">            - collect_dataset_graph (bool): Whether to collect dataset graph for the training phase. Default: True.</span>
+<span class="sd">            - histogram_regular (Union[str, None]): Collect weight and bias for parameter distribution page</span>
+<span class="sd">              and displayed in MindInsight. This field allows regular strings to control which parameters to collect.</span>
+<span class="sd">              It is not recommended to collect too many parameters at once, as it can affect performance.</span>
+<span class="sd">              Note that if you collect too many parameters and run out of memory, the training will fail.</span>
+<span class="sd">              Default: None, it means only the first five parameters are collected.</span>
+<span class="sd">            - collect_landscape (Union[dict,None]): Collect the parameters needed to create the loss landscape.</span>
+
+<span class="sd">              - landscape_size (int): Specify the image resolution of the generated loss landscape.</span>
+<span class="sd">                For example, if it is set to 128, the resolution of the landscape is 128 * 128.</span>
+<span class="sd">                The calculation time increases with the increase of resolution.</span>
+<span class="sd">                Default: 40. Optional values: between 3 and 256.</span>
+<span class="sd">              - unit (str): Specify the interval strength of the training process. Default: &quot;step&quot;.</span>
+<span class="sd">                Optional: epoch/step.</span>
+<span class="sd">              - create_landscape (dict): Select how to create loss landscape.</span>
+<span class="sd">                Training process loss landscape(train) and training result loss landscape(result).</span>
+<span class="sd">                Default: {&quot;train&quot;: True, &quot;result&quot;: True}. Optional: True/False.</span>
+<span class="sd">              - num_samples (int): The size of the dataset used to create the loss landscape.</span>
+<span class="sd">                For example, in image dataset, You can set num_samples is 128,</span>
+<span class="sd">                which means that 128 images are used to create loss landscape.</span>
+<span class="sd">                Default: 128.</span>
+<span class="sd">              - intervals (List[List[int]]): Specifies the interval</span>
+<span class="sd">                in which the loss landscape. For example: If the user wants to</span>
+<span class="sd">                create loss landscape of two training processes, they are 1-5 epoch</span>
+<span class="sd">                and 6-10 epoch respectively. They anc set [[1, 2, 3, 4, 5], [6, 7, 8, 9, 10]].</span>
+<span class="sd">                Note: Each interval have at least three epochs.</span>
+
+<span class="sd">        keep_default_action (bool): This field affects the collection behavior of the &#39;collect_specified_data&#39; field.</span>
+<span class="sd">            True: it means that after specified data is set, non-specified data is collected as the default behavior.</span>
+<span class="sd">            False: it means that after specified data is set, only the specified data is collected,</span>
+<span class="sd">            and the others are not collected. Default: True.</span>
+<span class="sd">        custom_lineage_data (Union[dict, None]): Allows you to customize the data and present it on the MingInsight</span>
+<span class="sd">            lineage page. In the custom data, the type of the key supports str, and the type of value supports str, int</span>
+<span class="sd">            and float. Default: None, it means there is no custom data.</span>
+<span class="sd">        collect_tensor_freq (Optional[int]): The same semantics as the `collect_freq`, but controls TensorSummary only.</span>
+<span class="sd">            Because TensorSummary data is too large to be compared with other summary data, this parameter is used to</span>
+<span class="sd">            reduce its collection. By default, The maximum number of steps for collecting TensorSummary data is 20,</span>
+<span class="sd">            but it will not exceed the number of steps for collecting other summary data.</span>
+<span class="sd">            For example, given `collect_freq=10`, when the total steps is 600, TensorSummary will be collected 20 steps,</span>
+<span class="sd">            while other summary data 61 steps,</span>
+<span class="sd">            but when the total steps is 20, both TensorSummary and other summary will be collected 3 steps.</span>
+<span class="sd">            Also note that when in parallel mode, the total steps will be split evenly, which will</span>
+<span class="sd">            affect the number of steps TensorSummary will be collected.</span>
+<span class="sd">            Default: None, which means to follow the behavior as described above.</span>
+<span class="sd">        max_file_size (Optional[int]): The maximum size in bytes of each file that can be written to the disk.</span>
+<span class="sd">            For example, to write not larger than 4GB, specify `max_file_size=4*1024**3`.</span>
+<span class="sd">            Default: None, which means no limit.</span>
+<span class="sd">        export_options (Union[None, dict]): Perform custom operations on the export data.</span>
+<span class="sd">            Note that the size of export files is not limited by the max_file_size.</span>
+<span class="sd">            You can customize the export data with a dictionary. For example, you can set {&#39;tensor_format&#39;: &#39;npy&#39;}</span>
+<span class="sd">            to export tensor as npy file. The data that supports control is shown below.</span>
+<span class="sd">            Default: None, it means that the data is not exported.</span>
+
+<span class="sd">            - tensor_format (Union[str, None]): Customize the export tensor format. Supports [&quot;npy&quot;, None].</span>
+<span class="sd">              Default: None, it means that the tensor is not exported.</span>
+
+<span class="sd">              - npy: export tensor as npy file.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        ValueError: The Summary is not supported, please without `-s on` and recompile source.</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; import mindspore.nn as nn</span>
+<span class="sd">        &gt;&gt;&gt; from mindspore import context</span>
+<span class="sd">        &gt;&gt;&gt; from mindspore.train.callback import SummaryCollector</span>
+<span class="sd">        &gt;&gt;&gt; from mindspore import Model</span>
+<span class="sd">        &gt;&gt;&gt; from mindspore.nn import Accuracy</span>
+<span class="sd">        &gt;&gt;&gt;</span>
+<span class="sd">        &gt;&gt;&gt; if __name__ == &#39;__main__&#39;:</span>
+<span class="sd">        ...     # If the device_target is GPU, set the device_target to &quot;GPU&quot;</span>
+<span class="sd">        ...     context.set_context(mode=context.GRAPH_MODE, device_target=&quot;Ascend&quot;)</span>
+<span class="sd">        ...     mnist_dataset_dir = &#39;/path/to/mnist_dataset_directory&#39;</span>
+<span class="sd">        ...     # The detail of create_dataset method shown in model_zoo.official.cv.lenet.src.dataset.py</span>
+<span class="sd">        ...     ds_train = create_dataset(mnist_dataset_dir, 32)</span>
+<span class="sd">        ...     # The detail of LeNet5 shown in model_zoo.official.cv.lenet.src.lenet.py</span>
+<span class="sd">        ...     network = LeNet5(10)</span>
+<span class="sd">        ...     net_loss = nn.SoftmaxCrossEntropyWithLogits(sparse=True, reduction=&quot;mean&quot;)</span>
+<span class="sd">        ...     net_opt = nn.Momentum(network.trainable_params(), 0.01, 0.9)</span>
+<span class="sd">        ...     model = Model(network, net_loss, net_opt, metrics={&quot;Accuracy&quot;: Accuracy()}, amp_level=&quot;O2&quot;)</span>
+<span class="sd">        ...</span>
+<span class="sd">        ...     # Simple usage:</span>
+<span class="sd">        ...     summary_collector = SummaryCollector(summary_dir=&#39;./summary_dir&#39;)</span>
+<span class="sd">        ...     model.train(1, ds_train, callbacks=[summary_collector], dataset_sink_mode=False)</span>
+<span class="sd">        ...</span>
+<span class="sd">        ...     # Do not collect metric and collect the first layer parameter, others are collected by default</span>
+<span class="sd">        ...     specified={&#39;collect_metric&#39;: False, &#39;histogram_regular&#39;: &#39;^conv1.*&#39;}</span>
+<span class="sd">        ...     summary_collector = SummaryCollector(summary_dir=&#39;./summary_dir&#39;, collect_specified_data=specified)</span>
+<span class="sd">        ...     model.train(1, ds_train, callbacks=[summary_collector], dataset_sink_mode=False)</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="n">_DEFAULT_SPECIFIED_DATA</span> <span class="o">=</span> <span class="p">{</span>
+        <span class="s1">&#39;collect_metric&#39;</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
+        <span class="s1">&#39;collect_graph&#39;</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
+        <span class="s1">&#39;collect_train_lineage&#39;</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
+        <span class="s1">&#39;collect_eval_lineage&#39;</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
+        <span class="s1">&#39;collect_input_data&#39;</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
+        <span class="s1">&#39;collect_dataset_graph&#39;</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
+        <span class="s1">&#39;histogram_regular&#39;</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="s1">&#39;collect_landscape&#39;</span><span class="p">:</span> <span class="p">{</span><span class="s1">&#39;landscape_size&#39;</span><span class="p">:</span> <span class="mi">40</span><span class="p">,</span>
+                              <span class="s1">&#39;unit&#39;</span><span class="p">:</span> <span class="s1">&#39;step&#39;</span><span class="p">,</span>
+                              <span class="s1">&#39;num_samples&#39;</span><span class="p">:</span> <span class="mi">2048</span><span class="p">,</span>
+                              <span class="s1">&#39;create_landscape&#39;</span><span class="p">:</span> <span class="p">{</span><span class="s1">&#39;train&#39;</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
+                                                   <span class="s1">&#39;result&#39;</span><span class="p">:</span> <span class="kc">True</span><span class="p">},</span>
+                              <span class="s1">&#39;intervals&#39;</span><span class="p">:</span> <span class="p">[[</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="mi">4</span><span class="p">,</span> <span class="mi">5</span><span class="p">,</span> <span class="mi">6</span><span class="p">,</span> <span class="mi">7</span><span class="p">,</span> <span class="mi">8</span><span class="p">,</span> <span class="mi">9</span><span class="p">],</span>
+                                            <span class="p">[</span><span class="mi">10</span><span class="p">,</span> <span class="mi">11</span><span class="p">,</span> <span class="mi">12</span><span class="p">,</span> <span class="mi">13</span><span class="p">,</span> <span class="mi">14</span><span class="p">,</span> <span class="mi">15</span><span class="p">,</span> <span class="mi">16</span><span class="p">,</span> <span class="mi">17</span><span class="p">,</span> <span class="mi">18</span><span class="p">,</span> <span class="mi">19</span><span class="p">]]}</span>
+    <span class="p">}</span>
+
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span>
+                 <span class="n">summary_dir</span><span class="p">,</span>
+                 <span class="n">collect_freq</span><span class="o">=</span><span class="mi">10</span><span class="p">,</span>
+                 <span class="n">collect_specified_data</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+                 <span class="n">keep_default_action</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+                 <span class="n">custom_lineage_data</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+                 <span class="n">collect_tensor_freq</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+                 <span class="n">max_file_size</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+                 <span class="n">export_options</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+
+        <span class="k">if</span> <span class="n">security</span><span class="o">.</span><span class="n">enable_security</span><span class="p">():</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s1">&#39;The Summary is not supported, please without `-s on` and recompile source.&#39;</span><span class="p">)</span>
+
+        <span class="nb">super</span><span class="p">(</span><span class="n">SummaryCollector</span><span class="p">,</span> <span class="bp">self</span><span class="p">)</span><span class="o">.</span><span class="fm">__init__</span><span class="p">()</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">_summary_dir</span> <span class="o">=</span> <span class="n">_make_directory</span><span class="p">(</span><span class="n">summary_dir</span><span class="p">,</span> <span class="s2">&quot;summary_dir&quot;</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_record</span> <span class="o">=</span> <span class="kc">None</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">_check_positive</span><span class="p">(</span><span class="s1">&#39;collect_freq&#39;</span><span class="p">,</span> <span class="n">collect_freq</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_collect_freq</span> <span class="o">=</span> <span class="n">collect_freq</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">_check_positive</span><span class="p">(</span><span class="s1">&#39;collect_tensor_freq&#39;</span><span class="p">,</span> <span class="n">collect_tensor_freq</span><span class="p">,</span> <span class="n">allow_none</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_collect_tensor_freq</span> <span class="o">=</span> <span class="n">collect_tensor_freq</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_tensor_collect_range</span> <span class="o">=</span> <span class="kc">None</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">_check_positive</span><span class="p">(</span><span class="s1">&#39;max_file_size&#39;</span><span class="p">,</span> <span class="n">max_file_size</span><span class="p">,</span> <span class="n">allow_none</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_max_file_size</span> <span class="o">=</span> <span class="n">max_file_size</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">_export_options</span> <span class="o">=</span> <span class="n">process_export_options</span><span class="p">(</span><span class="n">export_options</span><span class="p">)</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">_check_action</span><span class="p">(</span><span class="n">keep_default_action</span><span class="p">)</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">_collect_specified_data</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_process_specified_data</span><span class="p">(</span><span class="n">collect_specified_data</span><span class="p">,</span> <span class="n">keep_default_action</span><span class="p">)</span>
+        <span class="n">msg</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">&quot;For &#39;collect_specified_data&#39; the value after processing is: </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">_collect_specified_data</span><span class="si">}</span><span class="s2">.&quot;</span>
+        <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="n">msg</span><span class="p">)</span>
+
+        <span class="n">landscape</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_collect_specified_data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">&#39;collect_landscape&#39;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="n">check_value_type</span><span class="p">(</span><span class="s1">&#39;collect_landscape&#39;</span><span class="p">,</span> <span class="n">landscape</span><span class="p">,</span> <span class="p">[</span><span class="nb">dict</span><span class="p">,</span> <span class="nb">type</span><span class="p">(</span><span class="kc">None</span><span class="p">)])</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_is_collect_landscape</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span><span class="n">landscape</span><span class="p">)</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_is_collect_landscape</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_check_collect_landscape_data</span><span class="p">(</span><span class="n">landscape</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_ckpt_dir</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_summary_dir</span><span class="p">,</span> <span class="s1">&#39;ckpt_dir&#39;</span><span class="p">)</span>
+            <span class="n">_make_directory</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_ckpt_dir</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_model_params_file_map</span> <span class="o">=</span> <span class="p">{}</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_epoch_group</span> <span class="o">=</span> <span class="n">defaultdict</span><span class="p">(</span><span class="nb">list</span><span class="p">)</span>
+            <span class="n">intervals</span> <span class="o">=</span> <span class="n">landscape</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">&#39;intervals&#39;</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_create_epoch_group</span><span class="p">(</span><span class="n">intervals</span><span class="p">)</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">_custom_lineage_data</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_process_custom_lineage_data</span><span class="p">(</span><span class="n">custom_lineage_data</span><span class="p">)</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">_temp_optimizer</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_has_saved_graph</span> <span class="o">=</span> <span class="kc">False</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_has_saved_custom_data</span> <span class="o">=</span> <span class="kc">False</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_is_parse_loss_success</span> <span class="o">=</span> <span class="kc">True</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_first_step</span> <span class="o">=</span> <span class="kc">True</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_dataset_sink_mode</span> <span class="o">=</span> <span class="kc">True</span>
+
+    <span class="k">def</span> <span class="fm">__enter__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_record</span> <span class="o">=</span> <span class="n">SummaryRecord</span><span class="p">(</span><span class="n">log_dir</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_summary_dir</span><span class="p">,</span>
+                                     <span class="n">max_file_size</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_max_file_size</span><span class="p">,</span>
+                                     <span class="n">raise_exception</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+                                     <span class="n">export_options</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_export_options</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_first_step</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_dataset_sink_mode</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span> <span class="kc">True</span>
+        <span class="k">return</span> <span class="bp">self</span>
+
+    <span class="k">def</span> <span class="fm">__exit__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="n">err</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_record</span><span class="o">.</span><span class="n">close</span><span class="p">()</span>
+
+    <span class="nd">@staticmethod</span>
+    <span class="k">def</span> <span class="nf">_check_positive</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">value</span><span class="p">,</span> <span class="n">allow_none</span><span class="o">=</span><span class="kc">False</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Check if the value to be int type and positive.&quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="n">allow_none</span> <span class="ow">and</span> <span class="n">value</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span>
+        <span class="n">check_value_type</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">value</span><span class="p">,</span> <span class="nb">int</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">value</span> <span class="o">&lt;=</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s1">&#39;For `</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s1">` the value should be greater than 0, but got `</span><span class="si">{</span><span class="n">value</span><span class="si">}</span><span class="s1">`.&#39;</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">_create_epoch_group</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">intervals</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Create epoch group.&quot;&quot;&quot;</span>
+        <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">interval</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">intervals</span><span class="p">):</span>
+            <span class="k">for</span> <span class="n">j</span> <span class="ow">in</span> <span class="n">interval</span><span class="p">:</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_epoch_group</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">j</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">_process_custom_lineage_data</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">custom_lineage_data</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Check user custom lineage data.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            custom_lineage_data (dict): The user custom defined data.</span>
+
+<span class="sd">        Raises:</span>
+<span class="sd">            TypeError: If the type of parameters is invalid.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="n">custom_lineage_data</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">custom_lineage_data</span> <span class="o">=</span> <span class="p">{}</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_check_custom_lineage_type</span><span class="p">(</span><span class="s1">&#39;custom_lineage_data&#39;</span><span class="p">,</span> <span class="n">custom_lineage_data</span><span class="p">)</span>
+
+        <span class="n">auto_custom_lineage_data</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_collect_optimizer_custom_lineage_data</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_check_custom_lineage_type</span><span class="p">(</span><span class="s1">&#39;auto_custom_lineage_data&#39;</span><span class="p">,</span> <span class="n">auto_custom_lineage_data</span><span class="p">)</span>
+        <span class="c1"># the priority of user defined info is higher than auto collected info</span>
+        <span class="n">auto_custom_lineage_data</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">custom_lineage_data</span><span class="p">)</span>
+        <span class="n">custom_lineage_data</span> <span class="o">=</span> <span class="n">auto_custom_lineage_data</span>
+
+        <span class="k">return</span> <span class="n">custom_lineage_data</span>
+
+    <span class="nd">@staticmethod</span>
+    <span class="k">def</span> <span class="nf">_check_custom_lineage_type</span><span class="p">(</span><span class="n">param_name</span><span class="p">,</span> <span class="n">custom_lineage</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Check custom lineage type.&quot;&quot;&quot;</span>
+        <span class="n">check_value_type</span><span class="p">(</span><span class="n">param_name</span><span class="p">,</span> <span class="n">custom_lineage</span><span class="p">,</span> <span class="p">[</span><span class="nb">dict</span><span class="p">,</span> <span class="nb">type</span><span class="p">(</span><span class="kc">None</span><span class="p">)])</span>
+        <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">custom_lineage</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+            <span class="n">check_value_type</span><span class="p">(</span><span class="sa">f</span><span class="s1">&#39;</span><span class="si">{</span><span class="n">param_name</span><span class="si">}</span><span class="s1"> -&gt; </span><span class="si">{</span><span class="n">key</span><span class="si">}</span><span class="s1">&#39;</span><span class="p">,</span> <span class="n">key</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span>
+            <span class="n">check_value_type</span><span class="p">(</span><span class="sa">f</span><span class="s1">&#39;the value of </span><span class="si">{</span><span class="n">param_name</span><span class="si">}</span><span class="s1"> -&gt; </span><span class="si">{</span><span class="n">key</span><span class="si">}</span><span class="s1">&#39;</span><span class="p">,</span> <span class="n">value</span><span class="p">,</span> <span class="p">(</span><span class="nb">int</span><span class="p">,</span> <span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">))</span>
+
+    <span class="nd">@staticmethod</span>
+    <span class="k">def</span> <span class="nf">_collect_optimizer_custom_lineage_data</span><span class="p">():</span>
+        <span class="sd">&quot;&quot;&quot;Collect custom lineage data if mindoptimizer has set the hyper config.&quot;&quot;&quot;</span>
+        <span class="n">auto_custom_lineage_data</span> <span class="o">=</span> <span class="p">{}</span>
+
+        <span class="n">hyper_config</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">HYPER_CONFIG_ENV_NAME</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">hyper_config</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="s2">&quot;Hyper config is not in system environment.&quot;</span><span class="p">)</span>
+            <span class="k">return</span> <span class="n">auto_custom_lineage_data</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">hyper_config</span><span class="p">)</span> <span class="o">&gt;</span> <span class="n">HYPER_CONFIG_LEN_LIMIT</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">&quot;Hyper config is too long. The length limit is </span><span class="si">%s</span><span class="s2">, the length of &quot;</span>
+                           <span class="s2">&quot;hyper_config is </span><span class="si">%s</span><span class="s2">.&quot;</span> <span class="o">%</span> <span class="p">(</span><span class="n">HYPER_CONFIG_LEN_LIMIT</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">hyper_config</span><span class="p">)))</span>
+            <span class="k">return</span> <span class="n">auto_custom_lineage_data</span>
+
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">hyper_config</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">hyper_config</span><span class="p">)</span>
+        <span class="k">except</span> <span class="p">(</span><span class="ne">TypeError</span><span class="p">,</span> <span class="n">JSONDecodeError</span><span class="p">)</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">&quot;Hyper config decode error. Detail: </span><span class="si">%s</span><span class="s2">.&quot;</span> <span class="o">%</span> <span class="nb">str</span><span class="p">(</span><span class="n">exc</span><span class="p">))</span>
+            <span class="k">return</span> <span class="n">auto_custom_lineage_data</span>
+
+        <span class="n">custom_lineage_data</span> <span class="o">=</span> <span class="n">hyper_config</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;custom_lineage_data&quot;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">custom_lineage_data</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;No custom lineage data in hyper config. Please check the custom lineage data &quot;</span>
+                        <span class="s2">&quot;if custom parameters exist in the configuration file.&quot;</span><span class="p">)</span>
+        <span class="n">auto_custom_lineage_data</span> <span class="o">=</span> <span class="n">custom_lineage_data</span> <span class="k">if</span> <span class="n">custom_lineage_data</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="p">{}</span>
+
+        <span class="k">return</span> <span class="n">auto_custom_lineage_data</span>
+
+    <span class="nd">@staticmethod</span>
+    <span class="k">def</span> <span class="nf">_check_action</span><span class="p">(</span><span class="n">action</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Check action type.&quot;&quot;&quot;</span>
+        <span class="n">check_value_type</span><span class="p">(</span><span class="s1">&#39;keep_default_action&#39;</span><span class="p">,</span> <span class="n">action</span><span class="p">,</span> <span class="nb">bool</span><span class="p">)</span>
+
+    <span class="nd">@staticmethod</span>
+    <span class="k">def</span> <span class="nf">_check_landscape_size</span><span class="p">(</span><span class="n">landscape_size</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Check landscape size type and value.&quot;&quot;&quot;</span>
+        <span class="n">check_value_type</span><span class="p">(</span><span class="s1">&#39;landscape_size&#39;</span><span class="p">,</span> <span class="n">landscape_size</span><span class="p">,</span> <span class="nb">int</span><span class="p">)</span>
+        <span class="c1"># landscape size should be between 3 and 256.</span>
+        <span class="k">if</span> <span class="n">landscape_size</span> <span class="o">&lt;</span> <span class="mi">3</span> <span class="ow">or</span> <span class="n">landscape_size</span> <span class="o">&gt;</span> <span class="mi">256</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s1">&#39;Landscape size should be less than 256 and more than 3, &#39;</span>
+                             <span class="sa">f</span><span class="s1">&#39;but got the: </span><span class="si">{</span><span class="n">landscape_size</span><span class="si">}</span><span class="s1">&#39;</span><span class="p">)</span>
+
+    <span class="nd">@staticmethod</span>
+    <span class="k">def</span> <span class="nf">_check_unit</span><span class="p">(</span><span class="n">unit</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Check unit type and value.&quot;&quot;&quot;</span>
+        <span class="n">check_value_type</span><span class="p">(</span><span class="s1">&#39;unit&#39;</span><span class="p">,</span> <span class="n">unit</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">unit</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">[</span><span class="s2">&quot;step&quot;</span><span class="p">,</span> <span class="s2">&quot;epoch&quot;</span><span class="p">]:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s1">&#39;Unit should be step or epoch, but got the: </span><span class="si">{</span><span class="n">unit</span><span class="si">}</span><span class="s1">&#39;</span><span class="p">)</span>
+
+    <span class="nd">@staticmethod</span>
+    <span class="k">def</span> <span class="nf">_check_create_landscape</span><span class="p">(</span><span class="n">create_landscape</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Check create landscape type and value.&quot;&quot;&quot;</span>
+        <span class="n">check_value_type</span><span class="p">(</span><span class="s1">&#39;create_landscape&#39;</span><span class="p">,</span> <span class="n">create_landscape</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">param</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">create_landscape</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+            <span class="k">if</span> <span class="n">param</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">[</span><span class="s2">&quot;train&quot;</span><span class="p">,</span> <span class="s2">&quot;result&quot;</span><span class="p">]:</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s1">&#39;The key to create landscape should be in [&quot;train&quot;, &quot;result&quot;], &#39;</span>
+                                 <span class="sa">f</span><span class="s1">&#39;but got the: </span><span class="si">{</span><span class="n">param</span><span class="si">}</span><span class="s1">&#39;</span><span class="p">)</span>
+            <span class="n">check_value_type</span><span class="p">(</span><span class="n">param</span><span class="p">,</span> <span class="n">value</span><span class="p">,</span> <span class="nb">bool</span><span class="p">)</span>
+
+    <span class="nd">@staticmethod</span>
+    <span class="k">def</span> <span class="nf">_check_intervals</span><span class="p">(</span><span class="n">intervals</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Check intervals type and value.&quot;&quot;&quot;</span>
+        <span class="n">check_value_type</span><span class="p">(</span><span class="s1">&#39;intervals&#39;</span><span class="p">,</span> <span class="n">intervals</span><span class="p">,</span> <span class="nb">list</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">_</span><span class="p">,</span> <span class="n">interval</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">intervals</span><span class="p">):</span>
+            <span class="n">check_value_type</span><span class="p">(</span><span class="s1">&#39;each interval inintervals&#39;</span><span class="p">,</span> <span class="n">interval</span><span class="p">,</span> <span class="nb">list</span><span class="p">)</span>
+            <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">interval</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mi">3</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s1">&#39;Each landscape interval should not be less than three, &#39;</span>
+                                 <span class="sa">f</span><span class="s1">&#39;but got the: </span><span class="si">{</span><span class="n">interval</span><span class="si">}</span><span class="s1">&#39;</span><span class="p">)</span>
+            <span class="k">for</span> <span class="n">j</span> <span class="ow">in</span> <span class="n">interval</span><span class="p">:</span>
+                <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">j</span><span class="p">,</span> <span class="nb">int</span><span class="p">):</span>
+                    <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="sa">f</span><span class="s1">&#39;Landscape interval value type should be int, &#39;</span>
+                                    <span class="sa">f</span><span class="s1">&#39;but got the: </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">j</span><span class="p">)</span><span class="si">}</span><span class="s1">&#39;</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">_check_collect_landscape_data</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">collect_landscape</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Check collect landscape data type and value.&quot;&quot;&quot;</span>
+        <span class="n">unexpected_params</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">collect_landscape</span><span class="p">)</span> <span class="o">-</span> <span class="nb">set</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_DEFAULT_SPECIFIED_DATA</span><span class="p">[</span><span class="s2">&quot;collect_landscape&quot;</span><span class="p">])</span>
+        <span class="k">if</span> <span class="n">unexpected_params</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s1">&#39;For `collect_landscape` the keys </span><span class="si">{</span><span class="n">unexpected_params</span><span class="si">}</span><span class="s1"> are unsupported, expect&#39;</span>
+                             <span class="sa">f</span><span class="s1">&#39;the follow keys: </span><span class="si">{</span><span class="nb">list</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_DEFAULT_SPECIFIED_DATA</span><span class="p">[</span><span class="s2">&quot;collect_landscape&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">keys</span><span class="p">())</span><span class="si">}</span><span class="s1">&#39;</span><span class="p">)</span>
+        <span class="n">landscape_size</span> <span class="o">=</span> <span class="n">collect_landscape</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;landscape_size&quot;</span><span class="p">,</span> <span class="mi">40</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_check_landscape_size</span><span class="p">(</span><span class="n">landscape_size</span><span class="p">)</span>
+        <span class="n">unit</span> <span class="o">=</span> <span class="n">collect_landscape</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;unit&quot;</span><span class="p">,</span> <span class="s2">&quot;step&quot;</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_check_unit</span><span class="p">(</span><span class="n">unit</span><span class="p">)</span>
+        <span class="n">num_samples</span> <span class="o">=</span> <span class="n">collect_landscape</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;num_samples&quot;</span><span class="p">,</span> <span class="mi">2048</span><span class="p">)</span>
+        <span class="n">check_value_type</span><span class="p">(</span><span class="s2">&quot;num_samples&quot;</span><span class="p">,</span> <span class="n">num_samples</span><span class="p">,</span> <span class="nb">int</span><span class="p">)</span>
+        <span class="n">create_landscape</span> <span class="o">=</span> <span class="n">collect_landscape</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;create_landscape&quot;</span><span class="p">,</span> <span class="p">{</span><span class="s2">&quot;train&quot;</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span> <span class="s2">&quot;result&quot;</span><span class="p">:</span> <span class="kc">True</span><span class="p">})</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_check_create_landscape</span><span class="p">(</span><span class="n">create_landscape</span><span class="p">)</span>
+        <span class="n">intervals</span> <span class="o">=</span> <span class="n">collect_landscape</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;intervals&quot;</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_check_intervals</span><span class="p">(</span><span class="n">intervals</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">_process_specified_data</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">specified_data</span><span class="p">,</span> <span class="n">action</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Check specified data type and value.&quot;&quot;&quot;</span>
+        <span class="n">check_value_type</span><span class="p">(</span><span class="s1">&#39;collect_specified_data&#39;</span><span class="p">,</span> <span class="n">specified_data</span><span class="p">,</span> <span class="p">[</span><span class="nb">dict</span><span class="p">,</span> <span class="nb">type</span><span class="p">(</span><span class="kc">None</span><span class="p">)])</span>
+
+        <span class="k">if</span> <span class="n">specified_data</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">action</span><span class="p">:</span>
+                <span class="k">return</span> <span class="nb">dict</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_DEFAULT_SPECIFIED_DATA</span><span class="p">)</span>
+            <span class="k">return</span> <span class="nb">dict</span><span class="p">()</span>
+
+        <span class="k">for</span> <span class="n">param_name</span> <span class="ow">in</span> <span class="n">specified_data</span><span class="p">:</span>
+            <span class="n">check_value_type</span><span class="p">(</span><span class="n">param_name</span><span class="p">,</span> <span class="n">param_name</span><span class="p">,</span> <span class="p">[</span><span class="nb">str</span><span class="p">])</span>
+
+        <span class="n">unexpected_params</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">specified_data</span><span class="p">)</span> <span class="o">-</span> <span class="nb">set</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_DEFAULT_SPECIFIED_DATA</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">unexpected_params</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s1">&#39;For `collect_specified_data` the keys </span><span class="si">{</span><span class="n">unexpected_params</span><span class="si">}</span><span class="s1"> are unsupported, &#39;</span>
+                             <span class="sa">f</span><span class="s1">&#39;expect the follow keys: </span><span class="si">{</span><span class="nb">list</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_DEFAULT_SPECIFIED_DATA</span><span class="o">.</span><span class="n">keys</span><span class="p">())</span><span class="si">}</span><span class="s1">&#39;</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="s1">&#39;histogram_regular&#39;</span> <span class="ow">in</span> <span class="n">specified_data</span><span class="p">:</span>
+            <span class="n">regular</span> <span class="o">=</span> <span class="n">specified_data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">&#39;histogram_regular&#39;</span><span class="p">)</span>
+            <span class="n">check_value_type</span><span class="p">(</span><span class="s1">&#39;histogram_regular&#39;</span><span class="p">,</span> <span class="n">regular</span><span class="p">,</span> <span class="p">(</span><span class="nb">str</span><span class="p">,</span> <span class="nb">type</span><span class="p">(</span><span class="kc">None</span><span class="p">)))</span>
+            <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">regular</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
+                <span class="k">try</span><span class="p">:</span>
+                    <span class="n">re</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">regular</span><span class="p">,</span> <span class="s1">&#39;&#39;</span><span class="p">)</span>
+                <span class="k">except</span> <span class="n">re</span><span class="o">.</span><span class="n">error</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+                    <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s1">&#39;For `collect_specified_data`, the value of `histogram_regular` &#39;</span>
+                                     <span class="sa">f</span><span class="s1">&#39;is not a valid regular expression. Detail: </span><span class="si">{</span><span class="nb">str</span><span class="p">(</span><span class="n">exc</span><span class="p">)</span><span class="si">}</span><span class="s1">.&#39;</span><span class="p">)</span>
+
+        <span class="n">bool_items</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_DEFAULT_SPECIFIED_DATA</span><span class="p">)</span> <span class="o">-</span> <span class="p">{</span><span class="s1">&#39;histogram_regular&#39;</span><span class="p">,</span> <span class="s1">&#39;collect_landscape&#39;</span><span class="p">}</span>
+        <span class="k">for</span> <span class="n">item</span> <span class="ow">in</span> <span class="n">bool_items</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">item</span> <span class="ow">in</span> <span class="n">specified_data</span><span class="p">:</span>
+                <span class="n">check_value_type</span><span class="p">(</span><span class="n">item</span><span class="p">,</span> <span class="n">specified_data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">item</span><span class="p">),</span> <span class="nb">bool</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="n">action</span><span class="p">:</span>
+            <span class="n">result</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_DEFAULT_SPECIFIED_DATA</span><span class="p">)</span>
+            <span class="n">result</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">specified_data</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">result</span> <span class="o">=</span> <span class="n">specified_data</span>
+        <span class="k">return</span> <span class="n">result</span>
+
+    <span class="k">def</span> <span class="nf">begin</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">run_context</span><span class="p">):</span>
+        <span class="n">cb_params</span> <span class="o">=</span> <span class="n">run_context</span><span class="o">.</span><span class="n">original_args</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_check_callbacks</span><span class="p">(</span><span class="n">cb_params</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="n">cb_params</span><span class="o">.</span><span class="n">mode</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">ModeEnum</span><span class="o">.</span><span class="n">to_list</span><span class="p">():</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s1">&#39;Only support `train` (model.train) and `eval` (model.eval) mode, &#39;</span>
+                             <span class="s1">&#39;but got `</span><span class="si">{cb_params.mode}</span><span class="s1">` mode.&#39;</span><span class="p">)</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">_record</span><span class="o">.</span><span class="n">set_mode</span><span class="p">(</span><span class="n">cb_params</span><span class="o">.</span><span class="n">mode</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_dataset_sink_mode</span> <span class="o">=</span> <span class="n">cb_params</span><span class="o">.</span><span class="n">dataset_sink_mode</span>
+
+    <span class="k">def</span> <span class="nf">step_end</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">run_context</span><span class="p">):</span>
+        <span class="n">cb_params</span> <span class="o">=</span> <span class="n">run_context</span><span class="o">.</span><span class="n">original_args</span><span class="p">()</span>
+        <span class="k">if</span> <span class="n">cb_params</span><span class="o">.</span><span class="n">mode</span> <span class="o">!=</span> <span class="n">ModeEnum</span><span class="o">.</span><span class="n">TRAIN</span><span class="o">.</span><span class="n">value</span><span class="p">:</span>
+            <span class="k">return</span>
+
+        <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">_has_saved_graph</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_collect_graphs</span><span class="p">(</span><span class="n">cb_params</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_collect_dataset_graph</span><span class="p">(</span><span class="n">cb_params</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_has_saved_graph</span> <span class="o">=</span> <span class="kc">True</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_record</span><span class="o">.</span><span class="n">record</span><span class="p">(</span><span class="n">cb_params</span><span class="o">.</span><span class="n">cur_step_num</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_custom_lineage_data</span> <span class="ow">and</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">_has_saved_custom_data</span><span class="p">:</span>
+            <span class="n">packaged_custom_data</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_package_custom_lineage_data</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_custom_lineage_data</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_record</span><span class="o">.</span><span class="n">add_value</span><span class="p">(</span><span class="s1">&#39;custom_lineage_data&#39;</span><span class="p">,</span> <span class="s1">&#39;custom_lineage_data&#39;</span><span class="p">,</span> <span class="n">packaged_custom_data</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_has_saved_custom_data</span> <span class="o">=</span> <span class="kc">True</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_record</span><span class="o">.</span><span class="n">record</span><span class="p">(</span><span class="n">cb_params</span><span class="o">.</span><span class="n">cur_step_num</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_first_step</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_tensor_collect_range</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_get_tensor_collect_range</span><span class="p">(</span><span class="n">cb_params</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_dataset_sink_mode</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_collect_at_step_end</span><span class="p">(</span><span class="n">cb_params</span><span class="p">,</span> <span class="n">plugin_filter</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_first_step</span> <span class="o">=</span> <span class="kc">False</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_record</span><span class="o">.</span><span class="n">flush</span><span class="p">()</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">current</span> <span class="o">=</span> <span class="n">cb_params</span><span class="o">.</span><span class="n">cur_epoch_num</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_dataset_sink_mode</span> <span class="k">else</span> <span class="n">cb_params</span><span class="o">.</span><span class="n">cur_step_num</span>
+            <span class="k">if</span> <span class="n">current</span> <span class="o">%</span> <span class="bp">self</span><span class="o">.</span><span class="n">_collect_freq</span> <span class="o">==</span> <span class="mi">0</span> <span class="ow">and</span> <span class="n">current</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_tensor_collect_range</span><span class="p">:</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_collect_at_step_end</span><span class="p">(</span><span class="n">cb_params</span><span class="p">,</span> <span class="n">plugin_filter</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>
+            <span class="k">elif</span> <span class="n">current</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_tensor_collect_range</span><span class="p">:</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_collect_at_step_end</span><span class="p">(</span><span class="n">cb_params</span><span class="p">,</span> <span class="k">lambda</span> <span class="n">plugin</span><span class="p">:</span> <span class="n">plugin</span> <span class="o">==</span> <span class="n">PluginEnum</span><span class="o">.</span><span class="n">TENSOR</span><span class="o">.</span><span class="n">value</span><span class="p">)</span>
+            <span class="k">elif</span> <span class="n">current</span> <span class="o">%</span> <span class="bp">self</span><span class="o">.</span><span class="n">_collect_freq</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_collect_at_step_end</span><span class="p">(</span><span class="n">cb_params</span><span class="p">,</span> <span class="k">lambda</span> <span class="n">plugin</span><span class="p">:</span> <span class="n">plugin</span> <span class="o">!=</span> <span class="n">PluginEnum</span><span class="o">.</span><span class="n">TENSOR</span><span class="o">.</span><span class="n">value</span><span class="p">)</span>
+
+        <span class="n">collect_landscape</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_collect_specified_data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">&#39;collect_landscape&#39;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">collect_landscape</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">intervals</span> <span class="o">=</span> <span class="n">collect_landscape</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">&#39;intervals&#39;</span><span class="p">)</span>
+            <span class="n">collect_interval</span> <span class="o">=</span> <span class="kc">False</span>
+            <span class="k">for</span> <span class="n">interval</span> <span class="ow">in</span> <span class="n">intervals</span><span class="p">:</span>
+                <span class="k">if</span> <span class="s2">&quot;cur_step_num&quot;</span> <span class="ow">in</span> <span class="n">cb_params</span><span class="p">:</span>
+                    <span class="k">if</span> <span class="n">cb_params</span><span class="o">.</span><span class="n">cur_step_num</span> <span class="ow">in</span> <span class="n">interval</span><span class="p">:</span>
+                        <span class="n">collect_interval</span> <span class="o">=</span> <span class="kc">True</span>
+                        <span class="k">break</span>
+
+        <span class="k">if</span> <span class="n">collect_landscape</span> <span class="ow">and</span> <span class="n">collect_landscape</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">&#39;unit&#39;</span><span class="p">,</span> <span class="s1">&#39;step&#39;</span><span class="p">)</span> <span class="o">==</span> <span class="s1">&#39;step&#39;</span> <span class="ow">and</span> <span class="n">collect_interval</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_save_model_params_for_landscape</span><span class="p">(</span><span class="n">cb_params</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">_get_tensor_collect_range</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">cb_params</span><span class="p">,</span> <span class="n">dataset_sink_mode</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Get tensor collect range.&quot;&quot;&quot;</span>
+        <span class="n">total_step</span> <span class="o">=</span> <span class="n">cb_params</span><span class="o">.</span><span class="n">epoch_num</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">dataset_sink_mode</span><span class="p">:</span>
+            <span class="n">total_step</span> <span class="o">*=</span> <span class="n">cb_params</span><span class="o">.</span><span class="n">batch_num</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_collect_tensor_freq</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="c1"># `total_step + 1`: `total_step` would be a value of `cb_params.cur_step_num`.</span>
+            <span class="k">return</span> <span class="nb">range</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">total_step</span> <span class="o">+</span> <span class="mi">1</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_collect_tensor_freq</span><span class="p">)</span>
+        <span class="n">summary_to_collect</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="nb">range</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">total_step</span> <span class="o">+</span> <span class="mi">1</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_collect_freq</span><span class="p">))</span>
+        <span class="n">default_tensor_summary_limit</span> <span class="o">=</span> <span class="mi">20</span>
+        <span class="k">if</span> <span class="n">summary_to_collect</span> <span class="o">&gt;</span> <span class="n">default_tensor_summary_limit</span><span class="p">:</span>
+            <span class="n">tensor_freq</span> <span class="o">=</span> <span class="n">total_step</span> <span class="o">//</span> <span class="p">(</span><span class="n">default_tensor_summary_limit</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">tensor_freq</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
+                <span class="k">return</span> <span class="nb">range</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">total_step</span> <span class="o">+</span> <span class="mi">1</span><span class="p">,</span> <span class="n">tensor_freq</span><span class="p">)[:</span><span class="n">default_tensor_summary_limit</span><span class="p">]</span>
+            <span class="c1"># `cb_params.cur_step_num` counting from `1`, when `1` is in the range, take `1` more steps.</span>
+            <span class="k">return</span> <span class="nb">range</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">total_step</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)[:</span><span class="n">default_tensor_summary_limit</span> <span class="o">+</span> <span class="mi">1</span><span class="p">]</span>
+        <span class="k">return</span> <span class="nb">range</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">total_step</span> <span class="o">+</span> <span class="mi">1</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_collect_freq</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">_collect_at_step_end</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">cb_params</span><span class="p">,</span> <span class="n">plugin_filter</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_collect_input_data</span><span class="p">(</span><span class="n">cb_params</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_collect_metric</span><span class="p">(</span><span class="n">cb_params</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_collect_histogram</span><span class="p">(</span><span class="n">cb_params</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_record</span><span class="o">.</span><span class="n">record</span><span class="p">(</span><span class="n">cb_params</span><span class="o">.</span><span class="n">cur_step_num</span><span class="p">,</span> <span class="n">plugin_filter</span><span class="o">=</span><span class="n">plugin_filter</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">epoch_end</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">run_context</span><span class="p">):</span>
+        <span class="n">cb_params</span> <span class="o">=</span> <span class="n">run_context</span><span class="o">.</span><span class="n">original_args</span><span class="p">()</span>
+        <span class="n">collect_landscape</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_collect_specified_data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">&#39;collect_landscape&#39;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">collect_landscape</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">intervals</span> <span class="o">=</span> <span class="n">collect_landscape</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">&#39;intervals&#39;</span><span class="p">)</span>
+            <span class="n">collect_interval</span> <span class="o">=</span> <span class="kc">False</span>
+            <span class="k">for</span> <span class="n">interval</span> <span class="ow">in</span> <span class="n">intervals</span><span class="p">:</span>
+                <span class="k">if</span> <span class="s2">&quot;cur_epoch_num&quot;</span> <span class="ow">in</span> <span class="n">cb_params</span> <span class="ow">and</span> <span class="n">cb_params</span><span class="o">.</span><span class="n">cur_epoch_num</span> <span class="ow">in</span> <span class="n">interval</span><span class="p">:</span>
+                    <span class="n">collect_interval</span> <span class="o">=</span> <span class="kc">True</span>
+                    <span class="k">break</span>
+
+        <span class="k">if</span> <span class="n">collect_landscape</span> <span class="ow">and</span> <span class="n">collect_landscape</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">&#39;unit&#39;</span><span class="p">,</span> <span class="s1">&#39;step&#39;</span><span class="p">)</span> <span class="o">==</span> <span class="s1">&#39;epoch&#39;</span> <span class="ow">and</span> <span class="n">collect_interval</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_save_model_params_for_landscape</span><span class="p">(</span><span class="n">cb_params</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_record</span><span class="o">.</span><span class="n">flush</span><span class="p">()</span>
+
+    <span class="k">def</span> <span class="nf">end</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">run_context</span><span class="p">):</span>
+        <span class="n">cb_params</span> <span class="o">=</span> <span class="n">run_context</span><span class="o">.</span><span class="n">original_args</span><span class="p">()</span>
+        <span class="k">if</span> <span class="n">cb_params</span><span class="o">.</span><span class="n">mode</span> <span class="o">==</span> <span class="n">ModeEnum</span><span class="o">.</span><span class="n">TRAIN</span><span class="o">.</span><span class="n">value</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_collect_train_lineage</span><span class="p">(</span><span class="n">cb_params</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_collect_eval_lineage</span><span class="p">(</span><span class="n">cb_params</span><span class="p">)</span>
+
+        <span class="c1"># This is a workaround to avoid record &#39;_summary_tensor_cache&#39;.</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_record</span><span class="o">.</span><span class="n">set_mode</span><span class="p">(</span><span class="s1">&#39;eval&#39;</span><span class="p">)</span>
+        <span class="c1"># There&#39;s nothing special about setting step to 0 here, just to satisfy the interface call</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_record</span><span class="o">.</span><span class="n">record</span><span class="p">(</span><span class="n">step</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+
+        <span class="n">collect_landscape</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_collect_specified_data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">&#39;collect_landscape&#39;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">cb_params</span><span class="o">.</span><span class="n">mode</span> <span class="o">==</span> <span class="n">ModeEnum</span><span class="o">.</span><span class="n">TRAIN</span><span class="o">.</span><span class="n">value</span> <span class="ow">and</span> <span class="n">collect_landscape</span><span class="p">:</span>
+            <span class="n">unit</span> <span class="o">=</span> <span class="n">collect_landscape</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">&#39;unit&#39;</span><span class="p">,</span> <span class="s1">&#39;step&#39;</span><span class="p">)</span>
+            <span class="n">num_samples</span> <span class="o">=</span> <span class="n">collect_landscape</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">&#39;num_samples&#39;</span><span class="p">,</span> <span class="mi">2048</span><span class="p">)</span>
+            <span class="n">landscape_size</span> <span class="o">=</span> <span class="n">collect_landscape</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">&#39;landscape_size&#39;</span><span class="p">,</span> <span class="mi">40</span><span class="p">)</span>
+            <span class="n">create_landscape</span> <span class="o">=</span> <span class="n">collect_landscape</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">&#39;create_landscape&#39;</span><span class="p">,</span> <span class="p">{</span><span class="s1">&#39;train&#39;</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span> <span class="s1">&#39;result&#39;</span><span class="p">:</span> <span class="kc">True</span><span class="p">})</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_save_metadata</span><span class="p">(</span><span class="n">cb_params</span><span class="o">.</span><span class="n">batch_num</span><span class="p">,</span> <span class="n">unit</span><span class="p">,</span> <span class="n">num_samples</span><span class="p">,</span> <span class="n">landscape_size</span><span class="p">,</span> <span class="n">create_landscape</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">_save_metadata</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">step_per_epoch</span><span class="p">,</span> <span class="n">unit</span><span class="p">,</span> <span class="n">num_samples</span><span class="p">,</span> <span class="n">landscape_size</span><span class="p">,</span> <span class="n">create_landscape</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Save meta data to json file.&quot;&quot;&quot;</span>
+        <span class="n">data</span> <span class="o">=</span> <span class="p">{</span>
+            <span class="s2">&quot;epoch_group&quot;</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">_epoch_group</span><span class="p">,</span>
+            <span class="s2">&quot;model_params_file_map&quot;</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">_model_params_file_map</span><span class="p">,</span>
+            <span class="s2">&quot;step_per_epoch&quot;</span><span class="p">:</span> <span class="n">step_per_epoch</span><span class="p">,</span>
+            <span class="s2">&quot;unit&quot;</span><span class="p">:</span> <span class="n">unit</span><span class="p">,</span>
+            <span class="s2">&quot;num_samples&quot;</span><span class="p">:</span> <span class="n">num_samples</span><span class="p">,</span>
+            <span class="s2">&quot;landscape_size&quot;</span><span class="p">:</span> <span class="n">landscape_size</span><span class="p">,</span>
+            <span class="s2">&quot;create_landscape&quot;</span><span class="p">:</span> <span class="n">create_landscape</span>
+        <span class="p">}</span>
+        <span class="n">meta_path</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_ckpt_dir</span><span class="p">,</span> <span class="s1">&#39;train_metadata.json&#39;</span><span class="p">)</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">meta_path</span><span class="p">,</span> <span class="s1">&#39;w&#39;</span><span class="p">)</span> <span class="k">as</span> <span class="n">file</span><span class="p">:</span>
+                <span class="n">json</span><span class="o">.</span><span class="n">dump</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">file</span><span class="p">)</span>
+            <span class="n">os</span><span class="o">.</span><span class="n">chmod</span><span class="p">(</span><span class="n">meta_path</span><span class="p">,</span> <span class="n">stat</span><span class="o">.</span><span class="n">S_IRUSR</span><span class="p">)</span>
+        <span class="k">except</span> <span class="ne">OSError</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="s2">&quot;Write meta data </span><span class="si">%s</span><span class="s2"> failed, detail: </span><span class="si">%s</span><span class="s2">&quot;</span> <span class="o">%</span> <span class="p">(</span><span class="n">meta_path</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">e</span><span class="p">)))</span>
+
+    <span class="k">def</span> <span class="nf">_save_model_params</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">cur_num</span><span class="p">,</span> <span class="n">unit</span><span class="p">,</span> <span class="n">backbone</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Save model params.&quot;&quot;&quot;</span>
+        <span class="n">param_list</span> <span class="o">=</span> <span class="p">[]</span>
+
+        <span class="k">for</span> <span class="n">param</span> <span class="ow">in</span> <span class="n">backbone</span><span class="o">.</span><span class="n">get_parameters</span><span class="p">():</span>
+            <span class="n">param</span><span class="o">.</span><span class="n">init_data</span><span class="p">()</span>
+            <span class="n">param_data</span> <span class="o">=</span> <span class="n">param</span><span class="o">.</span><span class="n">data</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">param</span><span class="o">.</span><span class="n">data</span><span class="p">,</span> <span class="n">Tensor</span><span class="p">)</span> <span class="k">else</span> <span class="n">Tensor</span><span class="p">(</span><span class="n">param</span><span class="o">.</span><span class="n">data</span><span class="p">)</span>
+
+            <span class="n">param_list</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="nb">dict</span><span class="p">(</span>
+                <span class="n">name</span><span class="o">=</span><span class="n">param</span><span class="o">.</span><span class="n">name</span><span class="p">,</span>
+                <span class="n">data</span><span class="o">=</span><span class="n">param_data</span>
+            <span class="p">))</span>
+
+        <span class="n">ckpt_file_name</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">backbone</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">_</span><span class="si">{</span><span class="n">cur_num</span><span class="si">}</span><span class="s2">_</span><span class="si">{</span><span class="n">unit</span><span class="si">}</span><span class="s2">.ckpt&quot;</span>
+        <span class="n">file_path</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_ckpt_dir</span><span class="p">,</span> <span class="n">ckpt_file_name</span><span class="p">)</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">save_checkpoint</span><span class="p">(</span><span class="n">param_list</span><span class="p">,</span> <span class="n">file_path</span><span class="p">)</span>
+        <span class="k">except</span> <span class="ne">OSError</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">e</span><span class="p">))</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">_model_params_file_map</span><span class="p">[</span><span class="nb">str</span><span class="p">(</span><span class="n">cur_num</span><span class="p">)]</span> <span class="o">=</span> <span class="n">file_path</span>
+
+    <span class="k">def</span> <span class="nf">_save_model_params_for_landscape</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">cb_params</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Save model params for landscape.&quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="n">cb_params</span><span class="o">.</span><span class="n">mode</span> <span class="o">==</span> <span class="n">ModeEnum</span><span class="o">.</span><span class="n">TRAIN</span><span class="o">.</span><span class="n">value</span><span class="p">:</span>
+            <span class="n">backbone</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_get_backbone</span><span class="p">(</span><span class="n">cb_params</span><span class="o">.</span><span class="n">train_network</span><span class="p">)</span>
+            <span class="k">while</span> <span class="kc">True</span><span class="p">:</span>
+                <span class="k">if</span> <span class="s1">&#39;optimizer&#39;</span> <span class="ow">in</span> <span class="n">backbone</span><span class="o">.</span><span class="n">name_cells</span><span class="p">()</span> <span class="ow">and</span> <span class="s1">&#39;network&#39;</span> <span class="ow">in</span> <span class="n">backbone</span><span class="o">.</span><span class="n">name_cells</span><span class="p">():</span>
+                    <span class="n">backbone</span> <span class="o">=</span> <span class="n">backbone</span><span class="o">.</span><span class="n">network</span>
+                    <span class="k">break</span>
+                <span class="k">if</span> <span class="s1">&#39;optimizer&#39;</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">backbone</span><span class="o">.</span><span class="n">name_cells</span><span class="p">()</span> <span class="ow">and</span> <span class="s1">&#39;network&#39;</span> <span class="ow">in</span> <span class="n">backbone</span><span class="o">.</span><span class="n">name_cells</span><span class="p">():</span>
+                    <span class="n">backbone</span> <span class="o">=</span> <span class="n">backbone</span><span class="o">.</span><span class="n">network</span>
+                <span class="k">else</span><span class="p">:</span>
+                    <span class="k">break</span>
+            <span class="n">collect_landscape</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_collect_specified_data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">&#39;collect_landscape&#39;</span><span class="p">)</span>
+            <span class="n">unit</span> <span class="o">=</span> <span class="n">collect_landscape</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">&#39;unit&#39;</span><span class="p">,</span> <span class="s1">&#39;step&#39;</span><span class="p">)</span>
+            <span class="n">cur_num</span> <span class="o">=</span> <span class="n">cb_params</span><span class="o">.</span><span class="n">cur_epoch_num</span> <span class="k">if</span> <span class="n">collect_landscape</span> <span class="ow">and</span> <span class="n">unit</span> <span class="o">==</span> <span class="s1">&#39;epoch&#39;</span> <span class="k">else</span> <span class="n">cb_params</span><span class="o">.</span><span class="n">cur_step_num</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Save model params, </span><span class="si">%s</span><span class="s2">: </span><span class="si">%s</span><span class="s2">.&quot;</span> <span class="o">%</span> <span class="p">(</span><span class="n">unit</span><span class="p">,</span> <span class="n">cur_num</span><span class="p">))</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_save_model_params</span><span class="p">(</span><span class="n">cur_num</span><span class="p">,</span> <span class="n">unit</span><span class="p">,</span> <span class="n">backbone</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">_check_callbacks</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">cb_params</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Check there if there are duplicate instances of SummaryCollector.&quot;&quot;&quot;</span>
+        <span class="n">callbacks</span> <span class="o">=</span> <span class="n">cb_params</span><span class="o">.</span><span class="n">list_callback</span>
+
+        <span class="n">is_find</span> <span class="o">=</span> <span class="kc">False</span>
+        <span class="k">for</span> <span class="n">callback</span> <span class="ow">in</span> <span class="n">callbacks</span><span class="p">:</span>
+            <span class="k">if</span> <span class="nb">type</span><span class="p">(</span><span class="n">callback</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span> <span class="o">==</span> <span class="bp">self</span><span class="o">.</span><span class="vm">__class__</span><span class="o">.</span><span class="vm">__name__</span><span class="p">:</span>
+                <span class="k">if</span> <span class="ow">not</span> <span class="n">is_find</span><span class="p">:</span>
+                    <span class="n">is_find</span> <span class="o">=</span> <span class="kc">True</span>
+                    <span class="k">continue</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;There are more than one </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="vm">__class__</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2"> instance in callback list,&quot;</span>
+                                 <span class="sa">f</span><span class="s2">&quot;but expected only one </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="vm">__class__</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2"> instance.&quot;</span><span class="p">)</span>
+
+    <span class="nd">@staticmethod</span>
+    <span class="k">def</span> <span class="nf">_package_custom_lineage_data</span><span class="p">(</span><span class="n">custom_lineage_data</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Package user-defined lineage data into binary data.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            custom_lineage_data (dict): User custom lineage data.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            UserDefinedInfo, a object of lineage_pb2.UserDefinedInfo.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">user_defined_info</span> <span class="o">=</span> <span class="n">lineage_pb2</span><span class="o">.</span><span class="n">UserDefinedInfo</span><span class="p">()</span>
+        <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">custom_lineage_data</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+            <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="nb">int</span><span class="p">):</span>
+                <span class="n">attr_name</span> <span class="o">=</span> <span class="s2">&quot;map_int32&quot;</span>
+            <span class="k">elif</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="nb">float</span><span class="p">):</span>
+                <span class="n">attr_name</span> <span class="o">=</span> <span class="s2">&quot;map_double&quot;</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">attr_name</span> <span class="o">=</span> <span class="s2">&quot;map_str&quot;</span>
+
+            <span class="n">user_info</span> <span class="o">=</span> <span class="n">user_defined_info</span><span class="o">.</span><span class="n">user_info</span><span class="o">.</span><span class="n">add</span><span class="p">()</span>
+            <span class="nb">getattr</span><span class="p">(</span><span class="n">user_info</span><span class="p">,</span> <span class="n">attr_name</span><span class="p">)[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">value</span>
+
+        <span class="k">return</span> <span class="n">user_defined_info</span>
+
+    <span class="k">def</span> <span class="nf">_collect_input_data</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">cb_params</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Only support to collect image data.&quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">_is_allowed_to_collect_input_data</span><span class="p">(</span><span class="n">cb_params</span><span class="p">):</span>
+            <span class="k">return</span>
+
+        <span class="n">input_data</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">cb_params</span><span class="p">,</span> <span class="s1">&#39;train_dataset_element&#39;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">input_data</span><span class="p">,</span> <span class="p">(</span><span class="nb">list</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">))</span> <span class="ow">and</span> <span class="n">input_data</span><span class="p">:</span>
+            <span class="n">input_data</span> <span class="o">=</span> <span class="n">input_data</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_record</span><span class="o">.</span><span class="n">add_value</span><span class="p">(</span><span class="n">PluginEnum</span><span class="o">.</span><span class="n">IMAGE</span><span class="o">.</span><span class="n">value</span><span class="p">,</span> <span class="s1">&#39;input_data/auto&#39;</span><span class="p">,</span> <span class="n">input_data</span><span class="p">)</span>
+        <span class="k">except</span> <span class="p">(</span><span class="ne">TypeError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s1">&#39;The input data of network are not image, so will not collect by SummaryCollector.&#39;</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_collect_specified_data</span><span class="p">[</span><span class="s1">&#39;collect_input_data&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="kc">False</span>
+            <span class="k">return</span>
+
+    <span class="k">def</span> <span class="nf">_is_allowed_to_collect_input_data</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">cb_params</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Check if the input data is allowed to be collected.&quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">_collect_specified_data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">&#39;collect_input_data&#39;</span><span class="p">):</span>
+            <span class="k">return</span> <span class="kc">False</span>
+
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_dataset_sink_mode</span> <span class="ow">and</span> <span class="p">(</span><span class="n">context</span><span class="o">.</span><span class="n">get_context</span><span class="p">(</span><span class="s1">&#39;device_target&#39;</span><span class="p">)</span> <span class="ow">in</span> <span class="p">(</span><span class="s1">&#39;Ascend&#39;</span><span class="p">,</span> <span class="s1">&#39;GPU&#39;</span><span class="p">)):</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">&quot;On Ascend or GPU device, SummaryCollector is not supported to &quot;</span>
+                           <span class="s2">&quot;record input data in dataset sink mode.&quot;</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_collect_specified_data</span><span class="p">[</span><span class="s1">&#39;collect_input_data&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="kc">False</span>
+            <span class="k">return</span> <span class="kc">False</span>
+
+        <span class="n">input_data</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">cb_params</span><span class="p">,</span> <span class="s1">&#39;train_dataset_element&#39;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">input_data</span><span class="p">,</span> <span class="p">(</span><span class="n">Tensor</span><span class="p">,</span> <span class="nb">list</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">)):</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_collect_specified_data</span><span class="p">[</span><span class="s1">&#39;collect_input_data&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="kc">False</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">&quot;The type of input data is not Tensor/list/tuple, &quot;</span>
+                           <span class="s2">&quot;so SummaryCollector will not collect input data.&quot;</span><span class="p">)</span>
+            <span class="k">return</span> <span class="kc">False</span>
+
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">input_data</span><span class="p">,</span> <span class="n">Tensor</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">input_data</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_collect_specified_data</span><span class="p">[</span><span class="s1">&#39;collect_input_data&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="kc">False</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">&quot;The &#39;train_dataset_element&#39; in cb_params is empty, &quot;</span>
+                           <span class="s2">&quot;so SummaryCollector will not record the input data. &quot;</span><span class="p">)</span>
+            <span class="k">return</span> <span class="kc">False</span>
+
+        <span class="k">return</span> <span class="kc">True</span>
+
+    <span class="k">def</span> <span class="nf">_collect_dataset_graph</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">cb_params</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Only collect train dataset graph.&quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">_collect_specified_data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">&#39;collect_dataset_graph&#39;</span><span class="p">):</span>
+            <span class="k">return</span>
+
+        <span class="c1"># After analysis, we think that the validated dataset graph and the training dataset graph</span>
+        <span class="c1"># should be consistent under normal scenarios, so only the training dataset graph is collected.</span>
+        <span class="k">if</span> <span class="n">cb_params</span><span class="o">.</span><span class="n">mode</span> <span class="o">==</span> <span class="n">ModeEnum</span><span class="o">.</span><span class="n">TRAIN</span><span class="o">.</span><span class="n">value</span><span class="p">:</span>
+            <span class="n">train_dataset</span> <span class="o">=</span> <span class="n">cb_params</span><span class="o">.</span><span class="n">train_dataset</span>
+            <span class="n">dataset_graph</span> <span class="o">=</span> <span class="n">DatasetGraph</span><span class="p">()</span>
+            <span class="n">graph_bytes</span> <span class="o">=</span> <span class="n">dataset_graph</span><span class="o">.</span><span class="n">package_dataset_graph</span><span class="p">(</span><span class="n">train_dataset</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">graph_bytes</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="k">return</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_record</span><span class="o">.</span><span class="n">add_value</span><span class="p">(</span><span class="s1">&#39;dataset_graph&#39;</span><span class="p">,</span> <span class="s1">&#39;train_dataset&#39;</span><span class="p">,</span> <span class="n">graph_bytes</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">_collect_graphs</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">cb_params</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Collect the graph of train network and eval network.&quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">_collect_specified_data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">&#39;collect_graph&#39;</span><span class="p">):</span>
+            <span class="k">return</span>
+
+        <span class="n">network</span> <span class="o">=</span> <span class="n">cb_params</span><span class="o">.</span><span class="n">train_network</span> <span class="k">if</span> <span class="n">cb_params</span><span class="o">.</span><span class="n">mode</span> <span class="o">==</span> <span class="n">ModeEnum</span><span class="o">.</span><span class="n">TRAIN</span><span class="o">.</span><span class="n">value</span> <span class="k">else</span> <span class="n">cb_params</span><span class="o">.</span><span class="n">eval_network</span>
+        <span class="n">graph_proto</span> <span class="o">=</span> <span class="n">network</span><span class="o">.</span><span class="n">get_func_graph_proto</span><span class="p">()</span>
+        <span class="k">if</span> <span class="n">graph_proto</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">&quot;Can not get graph proto, it may not be &#39;GRAPH_MODE&#39; in context currently, &quot;</span>
+                           <span class="s2">&quot;so SummaryCollector will not collect graph.&quot;</span><span class="p">)</span>
+            <span class="k">return</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">_record</span><span class="o">.</span><span class="n">add_value</span><span class="p">(</span><span class="n">PluginEnum</span><span class="o">.</span><span class="n">GRAPH</span><span class="o">.</span><span class="n">value</span><span class="p">,</span> <span class="s1">&#39;train_network/auto&#39;</span><span class="p">,</span> <span class="n">graph_proto</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">_collect_metric</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">cb_params</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Collect metric, currently only collection Loss is supported.&quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">_collect_specified_data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">&#39;collect_metric&#39;</span><span class="p">):</span>
+            <span class="k">return</span>
+
+        <span class="n">loss</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_get_loss</span><span class="p">(</span><span class="n">cb_params</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">loss</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span>
+
+        <span class="k">try</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_record</span><span class="o">.</span><span class="n">add_value</span><span class="p">(</span><span class="n">PluginEnum</span><span class="o">.</span><span class="n">SCALAR</span><span class="o">.</span><span class="n">value</span><span class="p">,</span> <span class="s1">&#39;loss/auto&#39;</span><span class="p">,</span> <span class="n">loss</span><span class="p">)</span>
+        <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">&quot;The output of network is not a scalar, so SummaryCollector will not collect loss.&quot;</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_collect_specified_data</span><span class="p">[</span><span class="s1">&#39;collect_metric&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="kc">False</span>
+
+    <span class="k">def</span> <span class="nf">_get_loss</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">cb_params</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Get loss from the network output.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            cb_params (_InternalCallbackParam): Callback parameters.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            Union[Tensor, None], if parse loss success, will return a Tensor value(shape is [1]), else return None.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">_is_parse_loss_success</span><span class="p">:</span>
+            <span class="c1"># If parsing has failed before, avoid repeating it</span>
+            <span class="k">return</span> <span class="kc">None</span>
+
+        <span class="n">output</span> <span class="o">=</span> <span class="n">cb_params</span><span class="o">.</span><span class="n">net_outputs</span>
+        <span class="k">if</span> <span class="n">output</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">&quot;Can not find any output by this network, so SummaryCollector will not collect loss.&quot;</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_is_parse_loss_success</span> <span class="o">=</span> <span class="kc">False</span>
+            <span class="k">return</span> <span class="kc">None</span>
+
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">output</span><span class="p">,</span> <span class="p">(</span><span class="nb">int</span><span class="p">,</span> <span class="nb">float</span><span class="p">,</span> <span class="n">Tensor</span><span class="p">)):</span>
+            <span class="n">loss</span> <span class="o">=</span> <span class="n">output</span>
+        <span class="k">elif</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">output</span><span class="p">,</span> <span class="p">(</span><span class="nb">list</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">))</span> <span class="ow">and</span> <span class="n">output</span><span class="p">:</span>
+            <span class="c1"># If the output is a list, since the default network returns loss first,</span>
+            <span class="c1"># we assume that the first one is loss.</span>
+            <span class="n">loss</span> <span class="o">=</span> <span class="n">output</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">&quot;The output type could not be identified, so no loss was recorded in SummaryCollector.&quot;</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_is_parse_loss_success</span> <span class="o">=</span> <span class="kc">False</span>
+            <span class="k">return</span> <span class="kc">None</span>
+
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">loss</span><span class="p">,</span> <span class="n">Tensor</span><span class="p">):</span>
+            <span class="n">loss</span> <span class="o">=</span> <span class="n">Tensor</span><span class="p">(</span><span class="n">loss</span><span class="p">)</span>
+
+        <span class="n">loss</span> <span class="o">=</span> <span class="n">Tensor</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">loss</span><span class="o">.</span><span class="n">asnumpy</span><span class="p">()))</span>
+        <span class="k">return</span> <span class="n">loss</span>
+
+    <span class="k">def</span> <span class="nf">_get_optimizer</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">cb_params</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Get optimizer from the cb_params or parse from the network.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            cb_params (_InternalCallbackParam): Callback parameters.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            Union[Optimizer, None], if parse optimizer success, will return a optimizer, else return None.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="c1"># &#39;optimizer_failed&#39; means find optimizer failed, so we will not collect data about optimizer.</span>
+        <span class="n">optimizer_failed</span> <span class="o">=</span> <span class="s1">&#39;Failed&#39;</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_temp_optimizer</span> <span class="o">==</span> <span class="n">optimizer_failed</span><span class="p">:</span>
+            <span class="k">return</span> <span class="kc">None</span>
+
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_temp_optimizer</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_temp_optimizer</span>
+
+        <span class="n">optimizer</span> <span class="o">=</span> <span class="n">cb_params</span><span class="o">.</span><span class="n">optimizer</span>
+        <span class="k">if</span> <span class="n">optimizer</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">network</span> <span class="o">=</span> <span class="n">cb_params</span><span class="o">.</span><span class="n">train_network</span> <span class="k">if</span> <span class="n">cb_params</span><span class="o">.</span><span class="n">mode</span> <span class="o">==</span> <span class="s1">&#39;train&#39;</span> <span class="k">else</span> <span class="n">cb_params</span><span class="o">.</span><span class="n">eval_network</span>
+            <span class="n">optimizer</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_parse_optimizer_by_network</span><span class="p">(</span><span class="n">network</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="n">optimizer</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">optimizer</span><span class="p">,</span> <span class="n">Optimizer</span><span class="p">):</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">&quot;Can not find optimizer in network, or the optimizer does not inherit MindSpore&#39;s &quot;</span>
+                           <span class="s2">&quot;optimizer, so we will not collect data about optimizer in SummaryCollector.&quot;</span><span class="p">)</span>
+            <span class="n">optimizer</span> <span class="o">=</span> <span class="kc">None</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">_temp_optimizer</span> <span class="o">=</span> <span class="n">optimizer</span> <span class="k">if</span> <span class="n">optimizer</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">optimizer_failed</span>
+
+        <span class="k">return</span> <span class="n">optimizer</span>
+
+    <span class="nd">@staticmethod</span>
+    <span class="k">def</span> <span class="nf">_parse_optimizer_by_network</span><span class="p">(</span><span class="n">network</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Parse optimizer from network, if parse success will return a optimizer, else return None.&quot;&quot;&quot;</span>
+        <span class="n">optimizer</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="k">for</span> <span class="n">_</span><span class="p">,</span> <span class="n">cell</span> <span class="ow">in</span> <span class="n">network</span><span class="o">.</span><span class="n">cells_and_names</span><span class="p">():</span>
+            <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">cell</span><span class="p">,</span> <span class="n">Optimizer</span><span class="p">):</span>
+                <span class="k">return</span> <span class="n">cell</span>
+            <span class="k">try</span><span class="p">:</span>
+                <span class="n">optimizer</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">cell</span><span class="p">,</span> <span class="s1">&#39;optimizer&#39;</span><span class="p">)</span>
+            <span class="k">except</span> <span class="ne">AttributeError</span><span class="p">:</span>
+                <span class="k">continue</span>
+
+            <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">optimizer</span><span class="p">,</span> <span class="n">Optimizer</span><span class="p">):</span>
+                <span class="k">continue</span>
+
+            <span class="c1"># Optimizer found successfully</span>
+            <span class="k">break</span>
+
+        <span class="k">return</span> <span class="n">optimizer</span>
+
+    <span class="k">def</span> <span class="nf">_collect_histogram</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">cb_params</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Collect histogram data, contain the parameter weight and bias.&quot;&quot;&quot;</span>
+        <span class="c1"># Note: if there is not a key named `histogram_regular` in `self._collect_specified_data`,</span>
+        <span class="c1"># it means we will not collect histogram data.</span>
+        <span class="k">if</span> <span class="s1">&#39;histogram_regular&#39;</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_collect_specified_data</span><span class="p">:</span>
+            <span class="k">return</span>
+
+        <span class="n">optimizer</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_get_optimizer</span><span class="p">(</span><span class="n">cb_params</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">optimizer</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span>
+
+        <span class="n">parameters</span> <span class="o">=</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">parameters</span>
+        <span class="n">regular</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_collect_specified_data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">&#39;histogram_regular&#39;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">regular</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">for</span> <span class="n">parameter</span> <span class="ow">in</span> <span class="n">parameters</span><span class="p">:</span>
+                <span class="k">if</span> <span class="n">re</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">regular</span><span class="p">,</span> <span class="n">parameter</span><span class="o">.</span><span class="n">name</span><span class="p">):</span>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">_record</span><span class="o">.</span><span class="n">add_value</span><span class="p">(</span><span class="n">PluginEnum</span><span class="o">.</span><span class="n">HISTOGRAM</span><span class="o">.</span><span class="n">value</span><span class="p">,</span> <span class="n">parameter</span><span class="o">.</span><span class="n">name</span><span class="o">+</span><span class="s1">&#39;/auto&#39;</span><span class="p">,</span> <span class="n">parameter</span><span class="o">.</span><span class="n">data</span><span class="p">)</span>
+            <span class="k">return</span>
+
+        <span class="c1"># Note: If `histogram_regular` in `self._collect_specified_data` and the value is None,</span>
+        <span class="c1"># we will collect the first five parameters.</span>
+        <span class="n">default_parameter_count</span> <span class="o">=</span> <span class="mi">5</span>
+        <span class="k">for</span> <span class="n">parameter</span> <span class="ow">in</span> <span class="n">parameters</span><span class="p">[:</span><span class="n">default_parameter_count</span><span class="p">]:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_record</span><span class="o">.</span><span class="n">add_value</span><span class="p">(</span><span class="n">PluginEnum</span><span class="o">.</span><span class="n">HISTOGRAM</span><span class="o">.</span><span class="n">value</span><span class="p">,</span> <span class="n">parameter</span><span class="o">.</span><span class="n">name</span><span class="o">+</span><span class="s1">&#39;/auto&#39;</span><span class="p">,</span> <span class="n">parameter</span><span class="o">.</span><span class="n">data</span><span class="p">)</span>
+
+    <span class="nd">@staticmethod</span>
+    <span class="k">def</span> <span class="nf">_get_learning_rate</span><span class="p">(</span><span class="n">optimizer</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Parse the learning rate from optimizer.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            optimizer (Optimizer): A optimizer which inherit the MindSpore Optimizer class.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            Union[Tensor, None], if parse learning rate success, will return a Tensor, else return None.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">learning_rate</span> <span class="o">=</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">learning_rate</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">learning_rate</span><span class="p">,</span> <span class="n">Parameter</span><span class="p">):</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">&quot;The learning rate detected in the optimizer is not a Parameter type, &quot;</span>
+                           <span class="s2">&quot;so it is not recorded. Its type is </span><span class="si">%r</span><span class="s2">.&quot;</span><span class="p">,</span> <span class="nb">type</span><span class="p">(</span><span class="n">learning_rate</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="p">)</span>
+            <span class="k">return</span> <span class="kc">None</span>
+        <span class="k">return</span> <span class="n">learning_rate</span><span class="o">.</span><span class="n">data</span>
+
+    <span class="k">def</span> <span class="nf">_collect_train_lineage</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">cb_params</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Collect train lineage data, the detail refer to lineage_pb2.TrainLineage.&quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">_collect_specified_data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">&#39;collect_train_lineage&#39;</span><span class="p">):</span>
+            <span class="k">return</span>
+        <span class="n">train_lineage</span> <span class="o">=</span> <span class="p">{}</span>
+        <span class="n">loss</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_get_loss</span><span class="p">(</span><span class="n">cb_params</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">loss</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">loss_numpy</span> <span class="o">=</span> <span class="n">loss</span><span class="o">.</span><span class="n">asnumpy</span><span class="p">()</span>
+            <span class="n">loss</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">atleast_1d</span><span class="p">(</span><span class="n">loss_numpy</span><span class="p">)[</span><span class="mi">0</span><span class="p">])</span>
+            <span class="n">train_lineage</span><span class="p">[</span><span class="n">LineageMetadata</span><span class="o">.</span><span class="n">loss</span><span class="p">]</span> <span class="o">=</span> <span class="n">loss</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">train_lineage</span><span class="p">[</span><span class="n">LineageMetadata</span><span class="o">.</span><span class="n">loss</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
+
+        <span class="n">optimizer</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_get_optimizer</span><span class="p">(</span><span class="n">cb_params</span><span class="p">)</span>
+        <span class="n">learning_rate</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_get_learning_rate</span><span class="p">(</span><span class="n">optimizer</span><span class="p">)</span> <span class="k">if</span> <span class="n">optimizer</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span>
+
+        <span class="k">if</span> <span class="n">learning_rate</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">train_lineage</span><span class="p">[</span><span class="n">LineageMetadata</span><span class="o">.</span><span class="n">learning_rate</span><span class="p">]</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">atleast_1d</span><span class="p">(</span><span class="n">learning_rate</span><span class="o">.</span><span class="n">asnumpy</span><span class="p">()))[</span><span class="mi">0</span><span class="p">]</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">train_lineage</span><span class="p">[</span><span class="n">LineageMetadata</span><span class="o">.</span><span class="n">learning_rate</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="n">train_lineage</span><span class="p">[</span><span class="n">LineageMetadata</span><span class="o">.</span><span class="n">optimizer</span><span class="p">]</span> <span class="o">=</span> <span class="nb">type</span><span class="p">(</span><span class="n">optimizer</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span> <span class="k">if</span> <span class="n">optimizer</span> <span class="k">else</span> <span class="kc">None</span>
+        <span class="n">train_lineage</span><span class="p">[</span><span class="n">LineageMetadata</span><span class="o">.</span><span class="n">train_network</span><span class="p">]</span> <span class="o">=</span> <span class="nb">type</span><span class="p">(</span><span class="n">cb_params</span><span class="o">.</span><span class="n">network</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span>
+
+        <span class="n">loss_fn</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_get_loss_fn</span><span class="p">(</span><span class="n">cb_params</span><span class="p">)</span>
+        <span class="n">train_lineage</span><span class="p">[</span><span class="n">LineageMetadata</span><span class="o">.</span><span class="n">loss_function</span><span class="p">]</span> <span class="o">=</span> <span class="nb">type</span><span class="p">(</span><span class="n">loss_fn</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span> <span class="k">if</span> <span class="n">loss_fn</span> <span class="k">else</span> <span class="kc">None</span>
+
+        <span class="n">train_lineage</span><span class="p">[</span><span class="n">LineageMetadata</span><span class="o">.</span><span class="n">epoch</span><span class="p">]</span> <span class="o">=</span> <span class="n">cb_params</span><span class="o">.</span><span class="n">epoch_num</span>
+        <span class="n">train_lineage</span><span class="p">[</span><span class="n">LineageMetadata</span><span class="o">.</span><span class="n">step_num</span><span class="p">]</span> <span class="o">=</span> <span class="n">cb_params</span><span class="o">.</span><span class="n">cur_step_num</span>
+        <span class="n">train_lineage</span><span class="p">[</span><span class="n">LineageMetadata</span><span class="o">.</span><span class="n">parallel_mode</span><span class="p">]</span> <span class="o">=</span> <span class="n">cb_params</span><span class="o">.</span><span class="n">parallel_mode</span>
+        <span class="n">train_lineage</span><span class="p">[</span><span class="n">LineageMetadata</span><span class="o">.</span><span class="n">device_num</span><span class="p">]</span> <span class="o">=</span> <span class="n">cb_params</span><span class="o">.</span><span class="n">device_number</span>
+
+        <span class="n">ckpt_file_path</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_get_ckpt_file_path</span><span class="p">(</span><span class="n">cb_params</span><span class="p">)</span>
+        <span class="n">train_lineage</span><span class="p">[</span><span class="n">LineageMetadata</span><span class="o">.</span><span class="n">model_path</span><span class="p">]</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="nb">dict</span><span class="p">(</span><span class="n">ckpt</span><span class="o">=</span><span class="n">ckpt_file_path</span><span class="p">))</span>
+
+        <span class="n">model_size</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">getsize</span><span class="p">(</span><span class="n">ckpt_file_path</span><span class="p">)</span> <span class="k">if</span> <span class="n">ckpt_file_path</span> <span class="k">else</span> <span class="mi">0</span>
+        <span class="n">train_lineage</span><span class="p">[</span><span class="n">LineageMetadata</span><span class="o">.</span><span class="n">model_size</span><span class="p">]</span> <span class="o">=</span> <span class="n">model_size</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">_parse_dataset</span><span class="p">(</span><span class="n">cb_params</span><span class="p">,</span> <span class="n">train_lineage</span><span class="p">)</span>
+
+        <span class="n">train_lineage_message</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_package_train_lineage_message</span><span class="p">(</span><span class="n">train_lineage</span><span class="p">)</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">_record</span><span class="o">.</span><span class="n">add_value</span><span class="p">(</span><span class="n">PluginEnum</span><span class="o">.</span><span class="n">TRAIN_LINEAGE</span><span class="o">.</span><span class="n">value</span><span class="p">,</span> <span class="s1">&#39;train_lineage&#39;</span><span class="p">,</span> <span class="n">train_lineage_message</span><span class="p">)</span>
+
+    <span class="nd">@staticmethod</span>
+    <span class="k">def</span> <span class="nf">_package_train_lineage_message</span><span class="p">(</span><span class="n">train_lineage</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Package train lineage data into binary data.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            train_lineage (dict): The train lineage dict, refer to the attribute of `_collect_train_lineage` method.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            TrainLineage, a object of lineage_pb2.TrainLineage.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">lineage_message</span> <span class="o">=</span> <span class="n">lineage_pb2</span><span class="o">.</span><span class="n">TrainLineage</span><span class="p">()</span>
+
+        <span class="k">if</span> <span class="n">train_lineage</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">LineageMetadata</span><span class="o">.</span><span class="n">train_network</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">lineage_message</span><span class="o">.</span><span class="n">algorithm</span><span class="o">.</span><span class="n">network</span> <span class="o">=</span> <span class="n">train_lineage</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">LineageMetadata</span><span class="o">.</span><span class="n">train_network</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">train_lineage</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">LineageMetadata</span><span class="o">.</span><span class="n">loss</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">lineage_message</span><span class="o">.</span><span class="n">algorithm</span><span class="o">.</span><span class="n">loss</span> <span class="o">=</span> <span class="n">train_lineage</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">LineageMetadata</span><span class="o">.</span><span class="n">loss</span><span class="p">)</span>
+
+        <span class="c1"># Construct train_dataset message.</span>
+        <span class="k">if</span> <span class="n">train_lineage</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">LineageMetadata</span><span class="o">.</span><span class="n">train_dataset_path</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">lineage_message</span><span class="o">.</span><span class="n">train_dataset</span><span class="o">.</span><span class="n">train_dataset_path</span> <span class="o">=</span> <span class="n">train_lineage</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">LineageMetadata</span><span class="o">.</span><span class="n">train_dataset_path</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">train_lineage</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">LineageMetadata</span><span class="o">.</span><span class="n">train_dataset_size</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">lineage_message</span><span class="o">.</span><span class="n">train_dataset</span><span class="o">.</span><span class="n">train_dataset_size</span> <span class="o">=</span> <span class="n">train_lineage</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">LineageMetadata</span><span class="o">.</span><span class="n">train_dataset_size</span><span class="p">)</span>
+
+        <span class="c1"># Construct model message</span>
+        <span class="n">lineage_message</span><span class="o">.</span><span class="n">model</span><span class="o">.</span><span class="n">path</span> <span class="o">=</span> <span class="n">train_lineage</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">LineageMetadata</span><span class="o">.</span><span class="n">model_path</span><span class="p">)</span>
+        <span class="n">lineage_message</span><span class="o">.</span><span class="n">model</span><span class="o">.</span><span class="n">size</span> <span class="o">=</span> <span class="n">train_lineage</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">LineageMetadata</span><span class="o">.</span><span class="n">model_size</span><span class="p">)</span>
+
+        <span class="c1"># Construct hyper_parameters message.</span>
+        <span class="k">if</span> <span class="n">train_lineage</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">LineageMetadata</span><span class="o">.</span><span class="n">learning_rate</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">lineage_message</span><span class="o">.</span><span class="n">hyper_parameters</span><span class="o">.</span><span class="n">learning_rate</span> <span class="o">=</span> <span class="n">train_lineage</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">LineageMetadata</span><span class="o">.</span><span class="n">learning_rate</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">train_lineage</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">LineageMetadata</span><span class="o">.</span><span class="n">optimizer</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">lineage_message</span><span class="o">.</span><span class="n">hyper_parameters</span><span class="o">.</span><span class="n">optimizer</span> <span class="o">=</span> <span class="n">train_lineage</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">LineageMetadata</span><span class="o">.</span><span class="n">optimizer</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">train_lineage</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">LineageMetadata</span><span class="o">.</span><span class="n">loss_function</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">lineage_message</span><span class="o">.</span><span class="n">hyper_parameters</span><span class="o">.</span><span class="n">loss_function</span> <span class="o">=</span> <span class="n">train_lineage</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">LineageMetadata</span><span class="o">.</span><span class="n">loss_function</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">train_lineage</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">LineageMetadata</span><span class="o">.</span><span class="n">parallel_mode</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">lineage_message</span><span class="o">.</span><span class="n">hyper_parameters</span><span class="o">.</span><span class="n">parallel_mode</span> <span class="o">=</span> <span class="n">train_lineage</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">LineageMetadata</span><span class="o">.</span><span class="n">parallel_mode</span><span class="p">)</span>
+
+        <span class="n">lineage_message</span><span class="o">.</span><span class="n">hyper_parameters</span><span class="o">.</span><span class="n">epoch</span> <span class="o">=</span> <span class="n">train_lineage</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">LineageMetadata</span><span class="o">.</span><span class="n">epoch</span><span class="p">)</span>
+        <span class="n">lineage_message</span><span class="o">.</span><span class="n">hyper_parameters</span><span class="o">.</span><span class="n">device_num</span> <span class="o">=</span> <span class="n">train_lineage</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">LineageMetadata</span><span class="o">.</span><span class="n">device_num</span><span class="p">)</span>
+        <span class="n">lineage_message</span><span class="o">.</span><span class="n">hyper_parameters</span><span class="o">.</span><span class="n">batch_size</span> <span class="o">=</span> <span class="n">train_lineage</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">LineageMetadata</span><span class="o">.</span><span class="n">batch_size</span><span class="p">)</span>
+
+        <span class="k">return</span> <span class="n">lineage_message</span>
+
+    <span class="k">def</span> <span class="nf">_parse_dataset</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">cb_params</span><span class="p">,</span> <span class="n">lineage_dict</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Analyze Dataset to get the dataset path and dataset size.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            cb_params (_InternalCallbackParam): Callback parameters.</span>
+<span class="sd">            lineage_dict (dict): The lineage dict, refer to the attribute</span>
+<span class="sd">                of `_collect_train_lineage` method or `_collect_eval_lineage`.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            dict, the lineage metadata.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">dataset</span> <span class="o">=</span> <span class="n">cb_params</span><span class="o">.</span><span class="n">train_dataset</span> <span class="k">if</span> <span class="n">cb_params</span><span class="o">.</span><span class="n">mode</span> <span class="o">==</span> <span class="n">ModeEnum</span><span class="o">.</span><span class="n">TRAIN</span><span class="o">.</span><span class="n">value</span> <span class="k">else</span> <span class="n">cb_params</span><span class="o">.</span><span class="n">valid_dataset</span>
+
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">dataset_path</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_get_dataset_path</span><span class="p">(</span><span class="n">dataset</span><span class="p">)</span>
+        <span class="k">except</span> <span class="ne">IndexError</span><span class="p">:</span>
+            <span class="n">dataset_path</span> <span class="o">=</span> <span class="kc">None</span>
+
+        <span class="k">if</span> <span class="n">dataset_path</span> <span class="ow">and</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">isfile</span><span class="p">(</span><span class="n">dataset_path</span><span class="p">):</span>
+            <span class="n">dataset_dir</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">dirname</span><span class="p">(</span><span class="n">dataset_path</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">dataset_dir</span> <span class="o">=</span> <span class="n">dataset_path</span>
+
+        <span class="n">batch_num</span> <span class="o">=</span> <span class="n">dataset</span><span class="o">.</span><span class="n">get_dataset_size</span><span class="p">()</span>
+        <span class="n">batch_size</span> <span class="o">=</span> <span class="n">dataset</span><span class="o">.</span><span class="n">get_batch_size</span><span class="p">()</span>
+        <span class="n">dataset_size</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">batch_num</span> <span class="o">*</span> <span class="n">batch_size</span><span class="p">)</span>
+
+        <span class="n">lineage_dict</span><span class="p">[</span><span class="n">LineageMetadata</span><span class="o">.</span><span class="n">batch_size</span><span class="p">]</span> <span class="o">=</span> <span class="n">batch_size</span>
+
+        <span class="k">if</span> <span class="n">cb_params</span><span class="o">.</span><span class="n">mode</span> <span class="o">==</span> <span class="n">ModeEnum</span><span class="o">.</span><span class="n">TRAIN</span><span class="o">.</span><span class="n">value</span><span class="p">:</span>
+            <span class="n">lineage_dict</span><span class="p">[</span><span class="n">LineageMetadata</span><span class="o">.</span><span class="n">train_dataset_path</span><span class="p">]</span> <span class="o">=</span> <span class="n">dataset_dir</span>
+            <span class="n">lineage_dict</span><span class="p">[</span><span class="n">LineageMetadata</span><span class="o">.</span><span class="n">train_dataset_size</span><span class="p">]</span> <span class="o">=</span> <span class="n">dataset_size</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">lineage_dict</span><span class="p">[</span><span class="n">LineageMetadata</span><span class="o">.</span><span class="n">valid_dataset_path</span><span class="p">]</span> <span class="o">=</span> <span class="n">dataset_dir</span>
+            <span class="n">lineage_dict</span><span class="p">[</span><span class="n">LineageMetadata</span><span class="o">.</span><span class="n">valid_dataset_size</span><span class="p">]</span> <span class="o">=</span> <span class="n">dataset_size</span>
+
+        <span class="k">return</span> <span class="n">lineage_dict</span>
+
+    <span class="k">def</span> <span class="nf">_get_dataset_path</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">output_dataset</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Get dataset path of MindDataset object.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            output_dataset (Union[Dataset, ImageFolderDataset, MnistDataset, Cifar10Dataset, Cifar100Dataset,</span>
+<span class="sd">                VOCDataset, CelebADataset, MindDataset, ManifestDataset, TFRecordDataset, TextFileDataset]):</span>
+<span class="sd">                Refer to mindspore.dataset.Dataset.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            str, dataset path.</span>
+
+<span class="sd">        Raises:</span>
+<span class="sd">            IndexError: it means get dataset path failed.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">dataset_package</span> <span class="o">=</span> <span class="n">import_module</span><span class="p">(</span><span class="s1">&#39;mindspore.dataset&#39;</span><span class="p">)</span>
+        <span class="n">dataset_dir_set</span> <span class="o">=</span> <span class="p">(</span><span class="n">dataset_package</span><span class="o">.</span><span class="n">ImageFolderDataset</span><span class="p">,</span> <span class="n">dataset_package</span><span class="o">.</span><span class="n">MnistDataset</span><span class="p">,</span>
+                           <span class="n">dataset_package</span><span class="o">.</span><span class="n">Cifar10Dataset</span><span class="p">,</span> <span class="n">dataset_package</span><span class="o">.</span><span class="n">Cifar100Dataset</span><span class="p">,</span>
+                           <span class="n">dataset_package</span><span class="o">.</span><span class="n">VOCDataset</span><span class="p">,</span> <span class="n">dataset_package</span><span class="o">.</span><span class="n">CelebADataset</span><span class="p">)</span>
+        <span class="n">dataset_files_set</span> <span class="o">=</span> <span class="p">(</span><span class="n">dataset_package</span><span class="o">.</span><span class="n">TFRecordDataset</span><span class="p">,</span> <span class="n">dataset_package</span><span class="o">.</span><span class="n">TextFileDataset</span><span class="p">)</span>
+
+        <span class="n">dataset_path</span> <span class="o">=</span> <span class="s1">&#39;&#39;</span>
+
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">output_dataset</span><span class="p">,</span> <span class="n">dataset_package</span><span class="o">.</span><span class="n">ManifestDataset</span><span class="p">):</span>
+            <span class="n">dataset_path</span> <span class="o">=</span> <span class="n">output_dataset</span><span class="o">.</span><span class="n">dataset_file</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">output_dataset</span><span class="p">,</span> <span class="n">dataset_package</span><span class="o">.</span><span class="n">MindDataset</span><span class="p">):</span>
+            <span class="n">dataset_path</span> <span class="o">=</span> <span class="n">output_dataset</span><span class="o">.</span><span class="n">dataset_files</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">output_dataset</span><span class="p">,</span> <span class="n">dataset_dir_set</span><span class="p">):</span>
+            <span class="n">dataset_path</span> <span class="o">=</span> <span class="n">output_dataset</span><span class="o">.</span><span class="n">dataset_dir</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">output_dataset</span><span class="p">,</span> <span class="n">dataset_files_set</span><span class="p">):</span>
+            <span class="n">dataset_path</span> <span class="o">=</span> <span class="n">output_dataset</span><span class="o">.</span><span class="n">dataset_files</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+
+        <span class="k">if</span> <span class="n">dataset_path</span><span class="p">:</span>
+            <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">dataset_path</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
+                <span class="k">return</span> <span class="n">dataset_path</span>
+            <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">dataset_path</span><span class="p">,</span> <span class="n">Iterable</span><span class="p">):</span>
+                <span class="k">return</span> <span class="nb">list</span><span class="p">(</span><span class="n">dataset_path</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
+
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_get_dataset_path</span><span class="p">(</span><span class="n">output_dataset</span><span class="o">.</span><span class="n">children</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
+
+    <span class="nd">@staticmethod</span>
+    <span class="k">def</span> <span class="nf">_get_ckpt_file_path</span><span class="p">(</span><span class="n">cb_params</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Get checkpoint file path from MindSpore callback list.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            cb_params (_InternalCallbackParam): Callback parameters.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            Union[str, None], if parse success will checkpoint file absolute path, else return None.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">callbacks</span> <span class="o">=</span> <span class="n">cb_params</span><span class="o">.</span><span class="n">list_callback</span>
+        <span class="n">ckpt_file_path</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="k">for</span> <span class="n">callback</span> <span class="ow">in</span> <span class="n">callbacks</span><span class="p">:</span>
+            <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">callback</span><span class="p">,</span> <span class="n">ModelCheckpoint</span><span class="p">):</span>
+                <span class="n">ckpt_file_path</span> <span class="o">=</span> <span class="n">callback</span><span class="o">.</span><span class="n">latest_ckpt_file_name</span>
+
+        <span class="k">if</span> <span class="n">ckpt_file_path</span><span class="p">:</span>
+            <span class="n">ckpt_file_path</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">realpath</span><span class="p">(</span><span class="n">ckpt_file_path</span><span class="p">)</span>
+
+        <span class="k">return</span> <span class="n">ckpt_file_path</span>
+
+    <span class="nd">@classmethod</span>
+    <span class="k">def</span> <span class="nf">_get_backbone</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">network</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Get the backbone network.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            network (Cell): The train network.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            Union[Cell, None], backbone network, if parse failed, will return None.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">backbone</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="n">backbone_key</span> <span class="o">=</span> <span class="s1">&#39;_backbone&#39;</span>
+
+        <span class="k">for</span> <span class="n">_</span><span class="p">,</span> <span class="n">cell</span> <span class="ow">in</span> <span class="n">network</span><span class="o">.</span><span class="n">cells_and_names</span><span class="p">():</span>
+            <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">cell</span><span class="p">,</span> <span class="n">backbone_key</span><span class="p">):</span>
+                <span class="n">backbone</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">cell</span><span class="p">,</span> <span class="n">backbone_key</span><span class="p">)</span>
+                <span class="k">break</span>
+
+        <span class="n">backbone</span> <span class="o">=</span> <span class="n">network</span> <span class="k">if</span> <span class="n">backbone</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">backbone</span>
+        <span class="k">return</span> <span class="n">backbone</span>
+
+    <span class="nd">@staticmethod</span>
+    <span class="k">def</span> <span class="nf">_get_loss_fn</span><span class="p">(</span><span class="n">cb_params</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Get loss function by cb_params and analyzing network.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            cb_params (_InternalCallbackParam): Callback parameters.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            Union[Cell, None], a Cell object, if parse failed, will return None.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">loss_fn</span> <span class="o">=</span> <span class="n">cb_params</span><span class="o">.</span><span class="n">loss_fn</span>
+        <span class="k">if</span> <span class="n">loss_fn</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">loss_fn</span>
+
+        <span class="k">if</span> <span class="n">cb_params</span><span class="o">.</span><span class="n">mode</span> <span class="o">==</span> <span class="n">ModeEnum</span><span class="o">.</span><span class="n">TRAIN</span><span class="o">.</span><span class="n">value</span><span class="p">:</span>
+            <span class="n">network</span> <span class="o">=</span> <span class="n">cb_params</span><span class="o">.</span><span class="n">train_network</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">network</span> <span class="o">=</span> <span class="n">cb_params</span><span class="o">.</span><span class="n">eval_network</span>
+
+        <span class="k">for</span> <span class="n">_</span><span class="p">,</span> <span class="n">cell</span> <span class="ow">in</span> <span class="n">network</span><span class="o">.</span><span class="n">cells_and_names</span><span class="p">():</span>
+            <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">cell</span><span class="p">,</span> <span class="n">LossBase</span><span class="p">):</span>
+                <span class="n">loss_fn</span> <span class="o">=</span> <span class="n">cell</span>
+                <span class="k">break</span>
+        <span class="k">return</span> <span class="n">loss_fn</span>
+
+    <span class="k">def</span> <span class="nf">_collect_eval_lineage</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">cb_params</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Collect eval lineage data, the detail refer to lineage_pb2.EvaluationLineage.&quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">_collect_specified_data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">&#39;collect_eval_lineage&#39;</span><span class="p">):</span>
+            <span class="k">return</span>
+        <span class="n">eval_lineage</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">()</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">eval_lineage</span><span class="p">[</span><span class="n">LineageMetadata</span><span class="o">.</span><span class="n">metrics</span><span class="p">]</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">cb_params</span><span class="o">.</span><span class="n">metrics</span><span class="p">)</span>
+        <span class="k">except</span> <span class="ne">TypeError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">&quot;Summary cannot collect the type of metrics, currently support type: dict, list, tuple, &quot;</span>
+                           <span class="s2">&quot;str, int, float, bool and None. </span><span class="si">%s</span><span class="s2">.&quot;</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">exc</span><span class="p">))</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_parse_dataset</span><span class="p">(</span><span class="n">cb_params</span><span class="p">,</span> <span class="n">eval_lineage</span><span class="p">)</span>
+
+        <span class="n">eval_lineage_message</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_package_eval_lineage_message</span><span class="p">(</span><span class="n">eval_lineage</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_record</span><span class="o">.</span><span class="n">add_value</span><span class="p">(</span><span class="n">PluginEnum</span><span class="o">.</span><span class="n">EVAL_LINEAGE</span><span class="o">.</span><span class="n">value</span><span class="p">,</span> <span class="s1">&#39;eval_lineage&#39;</span><span class="p">,</span> <span class="n">eval_lineage_message</span><span class="p">)</span>
+
+    <span class="nd">@staticmethod</span>
+    <span class="k">def</span> <span class="nf">_package_eval_lineage_message</span><span class="p">(</span><span class="n">eval_lineage</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Package eval lineage data into binary data.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            eval_lineage (dict): The eval lineage dict, refer to the attribute of `_collect_eval_lineage` method.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            EvaluationLineage, a object of lineage_pb2.EvaluationLineage.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">lineage_message</span> <span class="o">=</span> <span class="n">lineage_pb2</span><span class="o">.</span><span class="n">EvaluationLineage</span><span class="p">()</span>
+
+        <span class="k">if</span> <span class="n">eval_lineage</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">LineageMetadata</span><span class="o">.</span><span class="n">metrics</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">lineage_message</span><span class="o">.</span><span class="n">metric</span> <span class="o">=</span> <span class="n">eval_lineage</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">LineageMetadata</span><span class="o">.</span><span class="n">metrics</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">eval_lineage</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">LineageMetadata</span><span class="o">.</span><span class="n">valid_dataset_path</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">lineage_message</span><span class="o">.</span><span class="n">valid_dataset</span><span class="o">.</span><span class="n">valid_dataset_path</span> <span class="o">=</span> <span class="n">eval_lineage</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">LineageMetadata</span><span class="o">.</span><span class="n">valid_dataset_path</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">eval_lineage</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">LineageMetadata</span><span class="o">.</span><span class="n">valid_dataset_size</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">lineage_message</span><span class="o">.</span><span class="n">valid_dataset</span><span class="o">.</span><span class="n">valid_dataset_size</span> <span class="o">=</span> <span class="n">eval_lineage</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">LineageMetadata</span><span class="o">.</span><span class="n">valid_dataset_size</span><span class="p">)</span>
+
+        <span class="k">return</span> <span class="n">lineage_message</span></div>
+</pre></div>
+
+           </div>
+           
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>
+        &#169; Copyright 2021, MindSpore.
+
+    </p>
+  </div>
+    
+    
+    
+    Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    
+    provided by <a href="https://readthedocs.org">Read the Docs</a>. 
+
+</footer>
+        </div>
+      </div>
+
+    </section>
+
+  </div>
+  
+
+  <script type="text/javascript">
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script>
+
+  
+  
+    
+   
+
+</body>
+</html>

@@ -1,0 +1,477 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" >
+<head>
+  <meta charset="utf-8" />
+  
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  
+  <title>mindspore.train.train_thor.convert_utils &mdash; MindSpore master documentation</title>
+  
+
+  
+  <link rel="stylesheet" href="../../../../_static/css/theme.css" type="text/css" />
+  <link rel="stylesheet" href="../../../../_static/pygments.css" type="text/css" />
+
+  
+  
+
+  
+  
+
+  
+
+  
+  <!--[if lt IE 9]>
+    <script src="../../../../_static/js/html5shiv.min.js"></script>
+  <![endif]-->
+  
+    
+      <script type="text/javascript" id="documentation_options" data-url_root="../../../../" src="../../../../_static/documentation_options.js"></script>
+        <script src="../../../../_static/jquery.js"></script>
+        <script src="../../../../_static/underscore.js"></script>
+        <script src="../../../../_static/doctools.js"></script>
+        <script src="../../../../_static/language_data.js"></script>
+        <script async="async" src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.5/latest.js?config=TeX-AMS-MML_HTMLorMML"></script>
+    
+    <script type="text/javascript" src="../../../../_static/js/theme.js"></script>
+
+    
+    <link rel="index" title="Index" href="../../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../../search.html" /> 
+</head>
+
+<body class="wy-body-for-nav">
+
+   
+  <div class="wy-grid-for-nav">
+    
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+          
+
+          
+            <a href="../../../../index.html" class="icon icon-home"> MindSpore
+          
+
+          
+          </a>
+
+          
+            
+            
+          
+
+          
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+
+          
+        </div>
+
+        
+        <div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="main navigation">
+          
+            
+            
+              
+            
+            
+              <p class="caption"><span class="caption-text">MindSpore Python API</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.html">mindspore</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.common.initializer.html">mindspore.common.initializer</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.communication.html">mindspore.communication</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.compression.html">mindspore.compression</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.context.html">mindspore.context</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.html">mindspore.dataset</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.audio.html">mindspore.dataset.audio</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.config.html">mindspore.dataset.config</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.text.html">mindspore.dataset.text</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.transforms.html">mindspore.dataset.transforms</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.vision.html">mindspore.dataset.vision</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.mindrecord.html">mindspore.mindrecord</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.nn.html">mindspore.nn</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.nn.probability.html">mindspore.nn.probability</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.nn.transformer.html">mindspore.nn.transformer</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.numpy.html">mindspore.numpy</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.ops.html">mindspore.ops</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.parallel.html">mindspore.parallel</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.parallel.nn.html">mindspore.parallel.nn</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.profiler.html">mindspore.profiler</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.scipy.html">mindspore.scipy</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.train.html">mindspore.train</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.boost.html">mindspore.boost (experimental)</a></li>
+</ul>
+<p class="caption"><span class="caption-text">MindSpore C++ API</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference external" href="https://www.mindspore.cn/lite/api/zh-CN/r1.6/api_cpp/mindspore.html">MindSpore Lite↗</a></li>
+</ul>
+
+            
+          
+        </div>
+        
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap">
+
+      
+      <nav class="wy-nav-top" aria-label="top navigation">
+        
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../../../index.html">MindSpore</a>
+        
+      </nav>
+
+
+      <div class="wy-nav-content">
+        
+        <div class="rst-content">
+        
+          
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div role="navigation" aria-label="breadcrumbs navigation">
+
+  <ul class="wy-breadcrumbs">
+    
+      <li><a href="../../../../index.html" class="icon icon-home"></a> &raquo;</li>
+        
+          <li><a href="../../../index.html">Module code</a> &raquo;</li>
+        
+      <li>mindspore.train.train_thor.convert_utils</li>
+    
+    
+      <li class="wy-breadcrumbs-aside">
+        
+      </li>
+    
+  </ul>
+
+  
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+            
+  <h1>Source code for mindspore.train.train_thor.convert_utils</h1><div class="highlight"><pre>
+<span></span><span class="c1"># Copyright 2021 Huawei Technologies Co., Ltd</span>
+<span class="c1">#</span>
+<span class="c1"># Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);</span>
+<span class="c1"># you may not use this file except in compliance with the License.</span>
+<span class="c1"># You may obtain a copy of the License at</span>
+<span class="c1">#</span>
+<span class="c1"># http://www.apache.org/licenses/LICENSE-2.0</span>
+<span class="c1">#</span>
+<span class="c1"># Unless required by applicable law or agreed to in writing, software</span>
+<span class="c1"># distributed under the License is distributed on an &quot;AS IS&quot; BASIS,</span>
+<span class="c1"># WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.</span>
+<span class="c1"># See the License for the specific language governing permissions and</span>
+<span class="c1"># limitations under the License.</span>
+<span class="c1"># ============================================================================</span>
+<span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">Conversion interface for second-order optimizer thor</span>
+<span class="sd">&quot;&quot;&quot;</span>
+<span class="kn">import</span> <span class="nn">mindspore.nn</span> <span class="k">as</span> <span class="nn">nn</span>
+<span class="kn">import</span> <span class="nn">mindspore.common.dtype</span> <span class="k">as</span> <span class="nn">mstype</span>
+<span class="kn">from</span> <span class="nn">mindspore</span> <span class="kn">import</span> <span class="n">context</span>
+
+
+<div class="viewcode-block" id="ConvertNetUtils"><a class="viewcode-back" href="../../../../api_python/mindspore.train.html#mindspore.train.train_thor.ConvertNetUtils">[docs]</a><span class="k">class</span> <span class="nc">ConvertNetUtils</span><span class="p">:</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Convert net to thor layer net</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_convert_method_map</span> <span class="o">=</span> <span class="p">{</span><span class="n">nn</span><span class="o">.</span><span class="n">Dense</span><span class="p">:</span> <span class="n">ConvertNetUtils</span><span class="o">.</span><span class="n">_convert_dense</span><span class="p">,</span>
+                                    <span class="n">nn</span><span class="o">.</span><span class="n">Embedding</span><span class="p">:</span> <span class="n">ConvertNetUtils</span><span class="o">.</span><span class="n">_convert_embedding</span><span class="p">,</span>
+                                    <span class="n">nn</span><span class="o">.</span><span class="n">Conv2d</span><span class="p">:</span> <span class="n">ConvertNetUtils</span><span class="o">.</span><span class="n">_convert_conv2d</span><span class="p">,</span>
+                                    <span class="n">nn</span><span class="o">.</span><span class="n">EmbeddingLookup</span><span class="p">:</span> <span class="n">ConvertNetUtils</span><span class="o">.</span><span class="n">_convert_embeddinglookup</span><span class="p">}</span>
+
+
+    <span class="nd">@staticmethod</span>
+    <span class="k">def</span> <span class="nf">_convert_dense</span><span class="p">(</span><span class="n">subcell</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Convert dense cell to second-order cell</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">weight</span> <span class="o">=</span> <span class="n">subcell</span><span class="o">.</span><span class="n">weight</span>
+        <span class="n">act_name</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="k">if</span> <span class="n">subcell</span><span class="o">.</span><span class="n">activation_flag</span><span class="p">:</span>
+            <span class="n">act_class</span> <span class="o">=</span> <span class="n">subcell</span><span class="o">.</span><span class="n">activation</span><span class="o">.</span><span class="vm">__class__</span><span class="o">.</span><span class="vm">__name__</span>
+            <span class="n">act_name</span> <span class="o">=</span> <span class="n">act_class</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
+            <span class="k">if</span> <span class="n">act_name</span> <span class="o">==</span> <span class="s2">&quot;fastgelu&quot;</span><span class="p">:</span>
+                <span class="n">act_name</span> <span class="o">=</span> <span class="s2">&quot;fast_gelu&quot;</span>
+        <span class="k">if</span> <span class="n">subcell</span><span class="o">.</span><span class="n">out_channels</span> <span class="o">==</span> <span class="mi">1001</span><span class="p">:</span>
+            <span class="n">new_subcell</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">DenseThor</span><span class="p">(</span><span class="n">in_channels</span><span class="o">=</span><span class="n">subcell</span><span class="o">.</span><span class="n">in_channels</span><span class="p">,</span>
+                                       <span class="n">out_channels</span><span class="o">=</span><span class="n">subcell</span><span class="o">.</span><span class="n">out_channels</span><span class="p">,</span>
+                                       <span class="n">weight_init</span><span class="o">=</span><span class="n">weight</span><span class="p">,</span>
+                                       <span class="n">has_bias</span><span class="o">=</span><span class="n">subcell</span><span class="o">.</span><span class="n">has_bias</span><span class="p">,</span>
+                                       <span class="n">bias_init</span><span class="o">=</span><span class="s1">&#39;zeros&#39;</span><span class="p">,</span>
+                                       <span class="n">activation</span><span class="o">=</span><span class="n">act_name</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">compute_type</span> <span class="o">=</span> <span class="n">mstype</span><span class="o">.</span><span class="n">float16</span>
+            <span class="k">if</span> <span class="n">context</span><span class="o">.</span><span class="n">get_context</span><span class="p">(</span><span class="s2">&quot;device_target&quot;</span><span class="p">)</span> <span class="o">==</span> <span class="s2">&quot;GPU&quot;</span><span class="p">:</span>
+                <span class="n">compute_type</span> <span class="o">=</span> <span class="n">mstype</span><span class="o">.</span><span class="n">float32</span>
+            <span class="n">new_subcell</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">DenseThor</span><span class="p">(</span><span class="n">in_channels</span><span class="o">=</span><span class="n">subcell</span><span class="o">.</span><span class="n">in_channels</span><span class="p">,</span>
+                                       <span class="n">out_channels</span><span class="o">=</span><span class="n">subcell</span><span class="o">.</span><span class="n">out_channels</span><span class="p">,</span>
+                                       <span class="n">weight_init</span><span class="o">=</span><span class="n">weight</span><span class="p">,</span>
+                                       <span class="n">has_bias</span><span class="o">=</span><span class="n">subcell</span><span class="o">.</span><span class="n">has_bias</span><span class="p">,</span>
+                                       <span class="n">bias_init</span><span class="o">=</span><span class="s1">&#39;zeros&#39;</span><span class="p">,</span>
+                                       <span class="n">activation</span><span class="o">=</span><span class="n">act_name</span><span class="p">)</span><span class="o">.</span><span class="n">to_float</span><span class="p">(</span><span class="n">compute_type</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="n">subcell</span><span class="o">.</span><span class="n">has_bias</span><span class="p">:</span>
+            <span class="n">new_subcell</span><span class="o">.</span><span class="n">bias</span> <span class="o">=</span> <span class="n">subcell</span><span class="o">.</span><span class="n">bias</span>
+        <span class="k">return</span> <span class="n">new_subcell</span>
+
+
+    <span class="nd">@staticmethod</span>
+    <span class="k">def</span> <span class="nf">_convert_embedding</span><span class="p">(</span><span class="n">subcell</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Convert embedding cell to second-order cell</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">new_subcell</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">EmbeddingThor</span><span class="p">(</span><span class="n">vocab_size</span><span class="o">=</span><span class="n">subcell</span><span class="o">.</span><span class="n">vocab_size</span><span class="p">,</span>
+                                       <span class="n">embedding_size</span><span class="o">=</span><span class="n">subcell</span><span class="o">.</span><span class="n">embedding_size</span><span class="p">,</span>
+                                       <span class="n">use_one_hot</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+        <span class="n">new_subcell</span><span class="o">.</span><span class="n">embedding_table</span> <span class="o">=</span> <span class="n">subcell</span><span class="o">.</span><span class="n">embedding_table</span>
+        <span class="k">return</span> <span class="n">new_subcell</span>
+
+
+    <span class="nd">@staticmethod</span>
+    <span class="k">def</span> <span class="nf">_convert_embeddinglookup</span><span class="p">(</span><span class="n">subcell</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        convert embedding cell to second_order cell</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">new_subcell</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">EmbeddingLookupThor</span><span class="p">(</span><span class="n">vocab_size</span><span class="o">=</span><span class="n">subcell</span><span class="o">.</span><span class="n">vocab_size</span><span class="p">,</span>
+                                             <span class="n">embedding_size</span><span class="o">=</span><span class="n">subcell</span><span class="o">.</span><span class="n">embedding_size</span><span class="p">,</span>
+                                             <span class="n">target</span><span class="o">=</span><span class="n">subcell</span><span class="o">.</span><span class="n">target</span><span class="p">,</span> <span class="n">sparse</span><span class="o">=</span><span class="n">subcell</span><span class="o">.</span><span class="n">sparse</span><span class="p">,</span>
+                                             <span class="n">vocab_cache_size</span><span class="o">=</span><span class="n">subcell</span><span class="o">.</span><span class="n">vocab_cache_size</span><span class="p">)</span>
+        <span class="n">new_subcell</span><span class="o">.</span><span class="n">embedding_table</span> <span class="o">=</span> <span class="n">subcell</span><span class="o">.</span><span class="n">embedding_table</span>
+        <span class="k">return</span> <span class="n">new_subcell</span>
+
+
+    <span class="nd">@staticmethod</span>
+    <span class="k">def</span> <span class="nf">_convert_conv2d</span><span class="p">(</span><span class="n">subcell</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Convert conv2d cell to second-order cell</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">out_channel</span> <span class="o">=</span> <span class="n">subcell</span><span class="o">.</span><span class="n">out_channels</span>
+        <span class="n">in_channel</span> <span class="o">=</span> <span class="n">subcell</span><span class="o">.</span><span class="n">in_channels</span>
+        <span class="n">kernel_size</span> <span class="o">=</span> <span class="n">subcell</span><span class="o">.</span><span class="n">kernel_size</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+        <span class="n">stride</span> <span class="o">=</span> <span class="n">subcell</span><span class="o">.</span><span class="n">stride</span>
+        <span class="n">padding</span> <span class="o">=</span> <span class="n">subcell</span><span class="o">.</span><span class="n">padding</span>
+        <span class="n">pad_mode</span> <span class="o">=</span> <span class="n">subcell</span><span class="o">.</span><span class="n">pad_mode</span>
+        <span class="n">has_bias</span> <span class="o">=</span> <span class="n">subcell</span><span class="o">.</span><span class="n">has_bias</span>
+        <span class="n">weight</span> <span class="o">=</span> <span class="n">subcell</span><span class="o">.</span><span class="n">weight</span>
+
+        <span class="n">new_subcell</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">Conv2dThor</span><span class="p">(</span><span class="n">in_channel</span><span class="p">,</span> <span class="n">out_channel</span><span class="p">,</span>
+                                    <span class="n">kernel_size</span><span class="o">=</span><span class="n">kernel_size</span><span class="p">,</span> <span class="n">stride</span><span class="o">=</span><span class="n">stride</span><span class="p">,</span> <span class="n">padding</span><span class="o">=</span><span class="n">padding</span><span class="p">,</span> <span class="n">pad_mode</span><span class="o">=</span><span class="n">pad_mode</span><span class="p">,</span>
+                                    <span class="n">has_bias</span><span class="o">=</span><span class="n">has_bias</span><span class="p">,</span> <span class="n">weight_init</span><span class="o">=</span><span class="n">weight</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">new_subcell</span>
+
+    <span class="k">def</span> <span class="nf">_need_change</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">subcell</span><span class="p">,</span> <span class="n">prefix</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;for thor layers, need to change&quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">subcell</span><span class="p">,</span> <span class="p">(</span><span class="n">nn</span><span class="o">.</span><span class="n">Dense</span><span class="p">,</span> <span class="n">nn</span><span class="o">.</span><span class="n">Conv2d</span><span class="p">))</span> <span class="ow">and</span> <span class="n">subcell</span><span class="o">.</span><span class="n">weight</span><span class="o">.</span><span class="n">requires_grad</span><span class="p">:</span>
+            <span class="k">if</span> <span class="s2">&quot;rpn_with_loss.rpn_convs_list.&quot;</span> <span class="ow">in</span> <span class="n">prefix</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="ow">or</span> <span class="s2">&quot;wide&quot;</span> <span class="ow">in</span> <span class="n">prefix</span><span class="o">.</span><span class="n">lower</span><span class="p">():</span>
+                <span class="k">return</span> <span class="kc">False</span>
+            <span class="k">return</span> <span class="kc">True</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">subcell</span><span class="p">,</span> <span class="p">(</span><span class="n">nn</span><span class="o">.</span><span class="n">Embedding</span><span class="p">,</span> <span class="n">nn</span><span class="o">.</span><span class="n">EmbeddingLookup</span><span class="p">))</span> <span class="ow">and</span> <span class="n">subcell</span><span class="o">.</span><span class="n">embedding_table</span><span class="o">.</span><span class="n">requires_grad</span><span class="p">:</span>
+            <span class="k">return</span> <span class="kc">True</span>
+        <span class="k">return</span> <span class="kc">False</span>
+
+    <span class="k">def</span> <span class="nf">_convert_to_thor_net</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">net</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Convert net to thor net</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">cells</span> <span class="o">=</span> <span class="n">net</span><span class="o">.</span><span class="n">name_cells</span><span class="p">()</span>
+        <span class="n">change</span> <span class="o">=</span> <span class="kc">False</span>
+        <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">cells</span><span class="p">:</span>
+            <span class="n">subcell</span> <span class="o">=</span> <span class="n">cells</span><span class="p">[</span><span class="n">name</span><span class="p">]</span>
+            <span class="k">if</span> <span class="n">subcell</span> <span class="o">==</span> <span class="n">net</span><span class="p">:</span>
+                <span class="k">continue</span>
+            <span class="k">elif</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">subcell</span><span class="p">,</span> <span class="p">(</span><span class="n">nn</span><span class="o">.</span><span class="n">DenseThor</span><span class="p">,</span> <span class="n">nn</span><span class="o">.</span><span class="n">Conv2dThor</span><span class="p">,</span> <span class="n">nn</span><span class="o">.</span><span class="n">EmbeddingThor</span><span class="p">,</span> <span class="n">nn</span><span class="o">.</span><span class="n">EmbeddingLookupThor</span><span class="p">)):</span>
+                <span class="k">continue</span>
+            <span class="k">elif</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">subcell</span><span class="p">,</span> <span class="p">(</span><span class="n">nn</span><span class="o">.</span><span class="n">Conv2dTranspose</span><span class="p">,</span> <span class="n">nn</span><span class="o">.</span><span class="n">Conv1d</span><span class="p">,</span> <span class="n">nn</span><span class="o">.</span><span class="n">Conv1dTranspose</span><span class="p">,</span> <span class="n">nn</span><span class="o">.</span><span class="n">BatchNorm1d</span><span class="p">,</span> <span class="n">nn</span><span class="o">.</span><span class="n">GroupNorm</span><span class="p">,</span>
+                                      <span class="n">nn</span><span class="o">.</span><span class="n">GlobalBatchNorm</span><span class="p">,</span> <span class="n">nn</span><span class="o">.</span><span class="n">LayerNorm</span><span class="p">,</span> <span class="n">nn</span><span class="o">.</span><span class="n">BatchNorm2d</span><span class="p">,</span> <span class="n">nn</span><span class="o">.</span><span class="n">MaxPool2d</span><span class="p">)):</span>
+                <span class="k">continue</span>
+            <span class="k">elif</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">subcell</span><span class="p">,</span> <span class="p">(</span><span class="n">nn</span><span class="o">.</span><span class="n">Embedding</span><span class="p">,</span> <span class="n">nn</span><span class="o">.</span><span class="n">Dense</span><span class="p">,</span> <span class="n">nn</span><span class="o">.</span><span class="n">Conv2d</span><span class="p">,</span> <span class="n">nn</span><span class="o">.</span><span class="n">EmbeddingLookup</span><span class="p">)):</span>
+                <span class="n">prefix</span> <span class="o">=</span> <span class="n">subcell</span><span class="o">.</span><span class="n">param_prefix</span>
+                <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_need_change</span><span class="p">(</span><span class="n">subcell</span><span class="p">,</span> <span class="n">prefix</span><span class="p">):</span>
+                    <span class="n">new_subcell</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_convert_method_map</span><span class="p">[</span><span class="nb">type</span><span class="p">(</span><span class="n">subcell</span><span class="p">)](</span><span class="n">subcell</span><span class="p">)</span>
+                    <span class="n">new_subcell</span><span class="o">.</span><span class="n">update_parameters_name</span><span class="p">(</span><span class="n">prefix</span> <span class="o">+</span> <span class="s1">&#39;.&#39;</span><span class="p">)</span>
+                    <span class="n">net</span><span class="o">.</span><span class="n">insert_child_to_cell</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">new_subcell</span><span class="p">)</span>
+                    <span class="n">change</span> <span class="o">=</span> <span class="kc">True</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_convert_to_thor_net</span><span class="p">(</span><span class="n">subcell</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">net</span><span class="p">,</span> <span class="n">nn</span><span class="o">.</span><span class="n">SequentialCell</span><span class="p">)</span> <span class="ow">and</span> <span class="n">change</span><span class="p">:</span>
+            <span class="n">net</span><span class="o">.</span><span class="n">cell_list</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">net</span><span class="o">.</span><span class="n">cells</span><span class="p">())</span>
+
+
+<div class="viewcode-block" id="ConvertNetUtils.convert_to_thor_net"><a class="viewcode-back" href="../../../../api_python/mindspore.train.html#mindspore.train.train_thor.ConvertNetUtils.convert_to_thor_net">[docs]</a>    <span class="k">def</span> <span class="nf">convert_to_thor_net</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">net</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        This interface is used to convert a network to thor layer network, in order to calculate and store the</span>
+<span class="sd">        second-order information matrix.</span>
+
+<span class="sd">        Note:</span>
+<span class="sd">            This interface is automatically called by the second-order optimizer thor.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            net (Cell): Network to be trained by the second-order optimizer thor.</span>
+
+<span class="sd">        Supported Platforms:</span>
+<span class="sd">            ``Ascend`` ``GPU``</span>
+
+<span class="sd">        Examples:</span>
+<span class="sd">            &gt;&gt;&gt; ConvertNetUtils().convert_to_thor_net(net)</span>
+
+<span class="sd">        &quot;&quot;&quot;</span>
+
+        <span class="n">net</span><span class="o">.</span><span class="n">update_cell_prefix</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_convert_to_thor_net</span><span class="p">(</span><span class="n">net</span><span class="p">)</span>
+        <span class="n">net</span><span class="o">.</span><span class="n">update_cell_type</span><span class="p">(</span><span class="s2">&quot;second-order&quot;</span><span class="p">)</span></div></div>
+
+
+<div class="viewcode-block" id="ConvertModelUtils"><a class="viewcode-back" href="../../../../api_python/mindspore.train.html#mindspore.train.train_thor.ConvertModelUtils">[docs]</a><span class="k">class</span> <span class="nc">ConvertModelUtils</span><span class="p">:</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Convert model to thor model.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+<div class="viewcode-block" id="ConvertModelUtils.convert_to_thor_model"><a class="viewcode-back" href="../../../../api_python/mindspore.train.html#mindspore.train.train_thor.ConvertModelUtils.convert_to_thor_model">[docs]</a>    <span class="nd">@staticmethod</span>
+    <span class="k">def</span> <span class="nf">convert_to_thor_model</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">network</span><span class="p">,</span> <span class="n">loss_fn</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">optimizer</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">metrics</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">amp_level</span><span class="o">=</span><span class="s2">&quot;O0&quot;</span><span class="p">,</span>
+                              <span class="n">loss_scale_manager</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">keep_batchnorm_fp32</span><span class="o">=</span><span class="kc">False</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        This interface is used to convert model to thor model.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            model (Object): High-Level API for Training.</span>
+<span class="sd">                            `Model` groups layers into an object with training features.</span>
+<span class="sd">            network (Cell): A training network.</span>
+<span class="sd">            loss_fn (Cell): Objective function. Default: None.</span>
+<span class="sd">            optimizer (Cell): Optimizer used to updating the weights. Default: None.</span>
+<span class="sd">            metrics (Union[dict, set]): A Dictionary or a set of metrics to be evaluated by the model during</span>
+<span class="sd">                                        training. eg: {&#39;accuracy&#39;, &#39;recall&#39;}. Default: None.</span>
+<span class="sd">            amp_level (str): Level for mixed precision training. Supports [&quot;O0&quot;, &quot;O2&quot;, &quot;O3&quot;, &quot;auto&quot;]. Default: &quot;O0&quot;.</span>
+
+<span class="sd">                - O0: Do not change.</span>
+<span class="sd">                - O2: Cast network to float16, keep batchnorm run in float32, using dynamic loss scale.</span>
+<span class="sd">                - O3: Cast network to float16, with additional property &#39;keep_batchnorm_fp32=False&#39;.</span>
+<span class="sd">                - auto: Set level to recommended level in different devices. O2 is recommended on GPU, O3 is</span>
+<span class="sd">                  recommended on Ascend. The recommended level is based on the expert experience, cannot</span>
+<span class="sd">                  always generalize. User should specify the level for special network.</span>
+
+<span class="sd">            loss_scale_manager (Union[None, LossScaleManager]): If it is None, the loss would not be scaled.</span>
+<span class="sd">                Otherwise, scale the loss by LossScaleManager and optimizer can not be None. It is a key argument.</span>
+<span class="sd">                e.g. Use `loss_scale_manager=None` to set the value.</span>
+<span class="sd">            keep_batchnorm_fp32 (bool): Keep Batchnorm running in `float32`. If True, the level setting before</span>
+<span class="sd">                will be overwritten. Default: False.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">             model (Object): High-Level API for Training.</span>
+<span class="sd">                            `Model` groups layers into an object with training features.</span>
+
+<span class="sd">        Supported Platforms:</span>
+<span class="sd">            ``Ascend`` ``GPU``</span>
+
+<span class="sd">        Examples:</span>
+<span class="sd">            &gt;&gt;&gt; from mindspore import nn</span>
+<span class="sd">            &gt;&gt;&gt; from mindspore import Tensor</span>
+<span class="sd">            &gt;&gt;&gt; from mindspore.nn import thor</span>
+<span class="sd">            &gt;&gt;&gt; from mindspore import Model</span>
+<span class="sd">            &gt;&gt;&gt; from mindspore import FixedLossScaleManager</span>
+<span class="sd">            &gt;&gt;&gt; from mindspore.train.callback import LossMonitor</span>
+<span class="sd">            &gt;&gt;&gt; from mindspore.train.train_thor import ConvertModelUtils</span>
+<span class="sd">            &gt;&gt;&gt;</span>
+<span class="sd">            &gt;&gt;&gt; net = Net()</span>
+<span class="sd">            &gt;&gt;&gt; dataset = create_dataset()</span>
+<span class="sd">            &gt;&gt;&gt; temp = Tensor([4e-4, 1e-4, 1e-5, 1e-5], mstype.float32)</span>
+<span class="sd">            &gt;&gt;&gt; opt = thor(net, learning_rate=temp, damping=temp, momentum=0.9, loss_scale=128, frequency=4)</span>
+<span class="sd">            &gt;&gt;&gt; loss = nn.SoftmaxCrossEntropyWithLogits(sparse=True, reduction=&#39;mean&#39;)</span>
+<span class="sd">            &gt;&gt;&gt; loss_scale = FixedLossScaleManager(128, drop_overflow_update=False)</span>
+<span class="sd">            &gt;&gt;&gt; model = Model(net, loss_fn=loss, optimizer=opt, loss_scale_manager=loss_scale, metrics={&#39;acc&#39;},</span>
+<span class="sd">            ...               amp_level=&quot;O2&quot;, keep_batchnorm_fp32=False)</span>
+<span class="sd">            &gt;&gt;&gt; model = ConvertModelUtils.convert_to_thor_model(model=model, network=net, loss_fn=loss, optimizer=opt,</span>
+<span class="sd">            ...                                                 loss_scale_manager=loss_scale, metrics={&#39;acc&#39;},</span>
+<span class="sd">            ...                                                 amp_level=&quot;O2&quot;, keep_batchnorm_fp32=False)</span>
+<span class="sd">            &gt;&gt;&gt; loss_cb = LossMonitor()</span>
+<span class="sd">            &gt;&gt;&gt; model.train(1, dataset, callbacks=loss_cb, sink_size=4, dataset_sink_mode=True)</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+
+        <span class="n">optim_name</span> <span class="o">=</span> <span class="nb">type</span><span class="p">(</span><span class="n">optimizer</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span>
+        <span class="k">if</span> <span class="n">optim_name</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">&quot;ThorAscend&quot;</span><span class="p">,</span> <span class="s2">&quot;ThorGpu&quot;</span><span class="p">):</span>
+            <span class="kn">from</span> <span class="nn">.model_thor</span> <span class="kn">import</span> <span class="n">ModelThor</span>
+            <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">network</span><span class="p">,</span> <span class="n">nn</span><span class="o">.</span><span class="n">TrainOneStepCell</span><span class="p">):</span>
+                <span class="n">model</span> <span class="o">=</span> <span class="n">ModelThor</span><span class="p">(</span><span class="n">network</span><span class="o">=</span><span class="n">network</span><span class="p">)</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">model</span> <span class="o">=</span> <span class="n">ModelThor</span><span class="p">(</span><span class="n">network</span><span class="o">=</span><span class="n">network</span><span class="p">,</span> <span class="n">loss_fn</span><span class="o">=</span><span class="n">loss_fn</span><span class="p">,</span> <span class="n">optimizer</span><span class="o">=</span><span class="n">optimizer</span><span class="p">,</span> <span class="n">amp_level</span><span class="o">=</span><span class="n">amp_level</span><span class="p">,</span>
+                                  <span class="n">loss_scale_manager</span><span class="o">=</span><span class="n">loss_scale_manager</span><span class="p">,</span>
+                                  <span class="n">keep_batchnorm_fp32</span><span class="o">=</span><span class="n">keep_batchnorm_fp32</span><span class="p">,</span> <span class="n">metrics</span><span class="o">=</span><span class="n">metrics</span><span class="p">)</span>
+
+        <span class="k">return</span> <span class="n">model</span></div></div>
+</pre></div>
+
+           </div>
+           
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>
+        &#169; Copyright 2021, MindSpore.
+
+    </p>
+  </div>
+    
+    
+    
+    Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    
+    provided by <a href="https://readthedocs.org">Read the Docs</a>. 
+
+</footer>
+        </div>
+      </div>
+
+    </section>
+
+  </div>
+  
+
+  <script type="text/javascript">
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script>
+
+  
+  
+    
+   
+
+</body>
+</html>

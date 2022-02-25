@@ -1,0 +1,670 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" >
+<head>
+  <meta charset="utf-8" />
+  
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  
+  <title>mindspore.communication._comm_helper &mdash; MindSpore master documentation</title>
+  
+
+  
+  <link rel="stylesheet" href="../../../_static/css/theme.css" type="text/css" />
+  <link rel="stylesheet" href="../../../_static/pygments.css" type="text/css" />
+
+  
+  
+
+  
+  
+
+  
+
+  
+  <!--[if lt IE 9]>
+    <script src="../../../_static/js/html5shiv.min.js"></script>
+  <![endif]-->
+  
+    
+      <script type="text/javascript" id="documentation_options" data-url_root="../../../" src="../../../_static/documentation_options.js"></script>
+        <script src="../../../_static/jquery.js"></script>
+        <script src="../../../_static/underscore.js"></script>
+        <script src="../../../_static/doctools.js"></script>
+        <script src="../../../_static/language_data.js"></script>
+        <script async="async" src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.5/latest.js?config=TeX-AMS-MML_HTMLorMML"></script>
+    
+    <script type="text/javascript" src="../../../_static/js/theme.js"></script>
+
+    
+    <link rel="index" title="Index" href="../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../search.html" /> 
+</head>
+
+<body class="wy-body-for-nav">
+
+   
+  <div class="wy-grid-for-nav">
+    
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+          
+
+          
+            <a href="../../../index.html" class="icon icon-home"> MindSpore
+          
+
+          
+          </a>
+
+          
+            
+            
+          
+
+          
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+
+          
+        </div>
+
+        
+        <div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="main navigation">
+          
+            
+            
+              
+            
+            
+              <p class="caption"><span class="caption-text">MindSpore Python API</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.html">mindspore</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.common.initializer.html">mindspore.common.initializer</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.communication.html">mindspore.communication</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.compression.html">mindspore.compression</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.context.html">mindspore.context</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.dataset.html">mindspore.dataset</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.dataset.audio.html">mindspore.dataset.audio</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.dataset.config.html">mindspore.dataset.config</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.dataset.text.html">mindspore.dataset.text</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.dataset.transforms.html">mindspore.dataset.transforms</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.dataset.vision.html">mindspore.dataset.vision</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.mindrecord.html">mindspore.mindrecord</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.nn.html">mindspore.nn</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.nn.probability.html">mindspore.nn.probability</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.nn.transformer.html">mindspore.nn.transformer</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.numpy.html">mindspore.numpy</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.ops.html">mindspore.ops</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.parallel.html">mindspore.parallel</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.parallel.nn.html">mindspore.parallel.nn</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.profiler.html">mindspore.profiler</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.scipy.html">mindspore.scipy</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.train.html">mindspore.train</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.boost.html">mindspore.boost (experimental)</a></li>
+</ul>
+<p class="caption"><span class="caption-text">MindSpore C++ API</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference external" href="https://www.mindspore.cn/lite/api/zh-CN/r1.6/api_cpp/mindspore.html">MindSpore Lite↗</a></li>
+</ul>
+
+            
+          
+        </div>
+        
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap">
+
+      
+      <nav class="wy-nav-top" aria-label="top navigation">
+        
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../../index.html">MindSpore</a>
+        
+      </nav>
+
+
+      <div class="wy-nav-content">
+        
+        <div class="rst-content">
+        
+          
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div role="navigation" aria-label="breadcrumbs navigation">
+
+  <ul class="wy-breadcrumbs">
+    
+      <li><a href="../../../index.html" class="icon icon-home"></a> &raquo;</li>
+        
+          <li><a href="../../index.html">Module code</a> &raquo;</li>
+        
+      <li>mindspore.communication._comm_helper</li>
+    
+    
+      <li class="wy-breadcrumbs-aside">
+        
+      </li>
+    
+  </ul>
+
+  
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+            
+  <h1>Source code for mindspore.communication._comm_helper</h1><div class="highlight"><pre>
+<span></span><span class="c1"># Copyright 2020 Huawei Technologies Co., Ltd</span>
+<span class="c1">#</span>
+<span class="c1"># Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);</span>
+<span class="c1"># you may not use this file except in compliance with the License.</span>
+<span class="c1"># You may obtain a copy of the License at</span>
+<span class="c1">#</span>
+<span class="c1"># http://www.apache.org/licenses/LICENSE-2.0</span>
+<span class="c1">#</span>
+<span class="c1"># Unless required by applicable law or agreed to in writing, software</span>
+<span class="c1"># distributed under the License is distributed on an &quot;AS IS&quot; BASIS,</span>
+<span class="c1"># WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.</span>
+<span class="c1"># See the License for the specific language governing permissions and</span>
+<span class="c1"># limitations under the License.</span>
+<span class="c1"># ============================================================================</span>
+<span class="sd">&quot;&quot;&quot;comm_helper&quot;&quot;&quot;</span>
+
+<span class="kn">from</span> <span class="nn">mindspore.parallel._ps_context</span> <span class="kn">import</span> <span class="n">_is_role_pserver</span><span class="p">,</span> <span class="n">_is_role_sched</span>
+<span class="kn">from</span> <span class="nn">mindspore</span> <span class="kn">import</span> <span class="n">log</span> <span class="k">as</span> <span class="n">logger</span>
+<span class="kn">from</span> <span class="nn">._hccl_management</span> <span class="kn">import</span> <span class="n">load_lib</span> <span class="k">as</span> <span class="n">hccl_load_lib</span>
+<span class="kn">from</span> <span class="nn">.._c_expression</span> <span class="kn">import</span> <span class="n">get_rank_id</span><span class="p">,</span> <span class="n">get_rank_size</span>
+
+<span class="n">_HCCL_AVAILABLE</span> <span class="o">=</span> <span class="kc">False</span>
+<span class="n">_HCCL_TEST_AVAILABLE</span> <span class="o">=</span> <span class="kc">False</span>
+<span class="n">_NCCL_AVAILABLE</span> <span class="o">=</span> <span class="kc">False</span>
+<span class="n">_MPI_AVAILABLE</span> <span class="o">=</span> <span class="kc">False</span>
+<span class="k">try</span><span class="p">:</span>
+    <span class="kn">import</span> <span class="nn">mindspore._ms_mpi</span> <span class="k">as</span> <span class="nn">mpi</span>
+    <span class="n">_NCCL_AVAILABLE</span> <span class="o">=</span> <span class="kc">True</span>
+<span class="k">except</span> <span class="ne">ImportError</span><span class="p">:</span>
+    <span class="n">_NCCL_AVAILABLE</span> <span class="o">=</span> <span class="kc">False</span>
+
+
+<span class="k">try</span><span class="p">:</span>
+    <span class="n">hccl_load_lib</span><span class="p">()</span>
+    <span class="n">_HCCL_AVAILABLE</span> <span class="o">=</span> <span class="kc">True</span>
+<span class="k">except</span> <span class="ne">RuntimeError</span><span class="p">:</span>
+    <span class="n">_HCCL_AVAILABLE</span> <span class="o">=</span> <span class="kc">False</span>
+
+<span class="k">if</span> <span class="n">_HCCL_AVAILABLE</span><span class="p">:</span>
+    <span class="kn">from</span> <span class="nn">.</span> <span class="kn">import</span> <span class="n">_hccl_management</span> <span class="k">as</span> <span class="n">hccl</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="kn">import</span> <span class="nn">mindspore._ascend_mpi</span> <span class="k">as</span> <span class="nn">mpi</span>
+        <span class="n">_MPI_AVAILABLE</span> <span class="o">=</span> <span class="kc">True</span>
+    <span class="k">except</span> <span class="ne">ImportError</span><span class="p">:</span>
+        <span class="n">_MPI_AVAILABLE</span> <span class="o">=</span> <span class="kc">False</span>
+<span class="k">else</span><span class="p">:</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="kn">import</span> <span class="nn">hccl_test.manage.api</span> <span class="k">as</span> <span class="nn">hccl</span>
+        <span class="n">_HCCL_AVAILABLE</span> <span class="o">=</span> <span class="kc">True</span>
+        <span class="n">_HCCL_TEST_AVAILABLE</span> <span class="o">=</span> <span class="kc">True</span>
+    <span class="k">except</span> <span class="ne">ImportError</span><span class="p">:</span>
+        <span class="n">_HCCL_AVAILABLE</span> <span class="o">=</span> <span class="kc">False</span>
+
+
+<span class="n">HCCL_WORLD_COMM_GROUP</span> <span class="o">=</span> <span class="s2">&quot;hccl_world_group&quot;</span>
+<span class="n">NCCL_WORLD_COMM_GROUP</span> <span class="o">=</span> <span class="s2">&quot;nccl_world_group&quot;</span>
+
+
+<span class="k">class</span> <span class="nc">Backend</span><span class="p">:</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Class for available backends.</span>
+
+<span class="sd">    Note:</span>
+<span class="sd">        The backends&#39; value should be string, e.g., &quot;hccl&quot;.</span>
+<span class="sd">        If backend is set to Backend.UNDEFINED, it will be seen as invaliad.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        name (str): The name of backend.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        TypeError: If name is not a string.</span>
+<span class="sd">        ValueError: If backend is invalid.</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; Backend(&quot;abc&quot;)</span>
+<span class="sd">        &gt;&gt;&gt; hccl = Backend(&quot;hccl&quot;)</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">UNDEFINED</span> <span class="o">=</span> <span class="s2">&quot;undefined&quot;</span>
+    <span class="n">HCCL</span> <span class="o">=</span> <span class="s2">&quot;hccl&quot;</span>
+    <span class="n">NCCL</span> <span class="o">=</span> <span class="s2">&quot;nccl&quot;</span>
+    <span class="n">HCCL_MPI</span> <span class="o">=</span> <span class="s2">&quot;hccl_mpi&quot;</span>
+
+    <span class="k">def</span> <span class="fm">__new__</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">name</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Create instance object of Backend.&quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="s2">&quot;For &#39;Backend&#39;, the class variable &#39;name&#39; must be a string, &quot;</span>
+                            <span class="s2">&quot;but got the type : </span><span class="si">{}</span><span class="s2">&quot;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="nb">type</span><span class="p">(</span><span class="n">name</span><span class="p">)))</span>
+        <span class="n">value</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">Backend</span><span class="p">,</span> <span class="n">name</span><span class="o">.</span><span class="n">upper</span><span class="p">(),</span> <span class="n">Backend</span><span class="o">.</span><span class="n">UNDEFINED</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">value</span> <span class="o">==</span> <span class="n">Backend</span><span class="o">.</span><span class="n">UNDEFINED</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;For &#39;Backend&#39;, the class variable &#39;name&#39; </span><span class="si">{}</span><span class="s2"> is not supported, &quot;</span>
+                             <span class="s2">&quot;please use hccl or nccl.&quot;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">name</span><span class="p">))</span>
+        <span class="k">return</span> <span class="n">value</span>
+
+<span class="n">DEFAULT_BACKEND</span> <span class="o">=</span> <span class="n">Backend</span><span class="p">(</span><span class="s2">&quot;hccl&quot;</span><span class="p">)</span>
+
+
+<div class="viewcode-block" id="GlobalComm"><a class="viewcode-back" href="../../../api_python/mindspore.communication.html#mindspore.communication.GlobalComm">[docs]</a><span class="k">class</span> <span class="nc">GlobalComm</span><span class="p">:</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    World communication information. The GlobalComm is a global class. The members contain: BACKEND, WORLD_COMM_GROUP.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">BACKEND</span> <span class="o">=</span> <span class="n">DEFAULT_BACKEND</span>
+    <span class="n">WORLD_COMM_GROUP</span> <span class="o">=</span> <span class="n">HCCL_WORLD_COMM_GROUP</span>
+    <span class="n">INITED</span> <span class="o">=</span> <span class="kc">False</span>
+    <span class="n">CHECK_ENVS</span> <span class="o">=</span> <span class="kc">True</span></div>
+
+
+<span class="k">class</span> <span class="nc">_ExistingGroup</span><span class="p">:</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    The communication groups which exist in the progress.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">ITEMS</span> <span class="o">=</span> <span class="p">{}</span>
+
+
+<span class="k">def</span> <span class="nf">is_hccl_available</span><span class="p">():</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Check HCCL api is available.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        Boolean. Return whether HCCL is available or not.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="k">return</span> <span class="n">_HCCL_AVAILABLE</span>
+
+
+<span class="k">def</span> <span class="nf">is_mpi_available</span><span class="p">():</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Check HCCL &amp; MPI api is available.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        Boolean. Return whether HCCL &amp; MPI is available or not.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="k">return</span> <span class="n">_MPI_AVAILABLE</span>
+
+
+<span class="k">def</span> <span class="nf">is_nccl_available</span><span class="p">():</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Check NCCL api is available.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        Boolean. Return whether NCCL is available or not.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="k">return</span> <span class="n">_NCCL_AVAILABLE</span>
+
+
+<span class="k">def</span> <span class="nf">check_parameter_available</span><span class="p">(</span><span class="n">func</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Check parameter is available. If not available, raise Error.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        func (Function): The function to be run.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        RuntimeError.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        Wrapper. If not available, raise Error.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="k">def</span> <span class="nf">wrapper</span><span class="p">(</span><span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kargs</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">_is_role_pserver</span><span class="p">()</span> <span class="ow">or</span> <span class="n">_is_role_sched</span><span class="p">():</span>
+            <span class="k">return</span> <span class="n">func</span><span class="p">(</span><span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kargs</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">GlobalComm</span><span class="o">.</span><span class="n">INITED</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="s2">&quot;Distributed Communication has not been inited&quot;</span><span class="p">)</span>
+        <span class="n">group</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="k">if</span> <span class="s2">&quot;group&quot;</span> <span class="ow">in</span> <span class="n">kargs</span><span class="o">.</span><span class="n">keys</span><span class="p">():</span>
+            <span class="n">group</span> <span class="o">=</span> <span class="n">kargs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;group&quot;</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">group</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">group</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
+                <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="s2">&quot;The parameter &#39;group&#39; should be str or None, &quot;</span>
+                                <span class="s2">&quot;but got the type : </span><span class="si">{}</span><span class="s2">&quot;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="nb">type</span><span class="p">(</span><span class="n">group</span><span class="p">)))</span>
+
+        <span class="k">if</span> <span class="s2">&quot;backend&quot;</span> <span class="ow">in</span> <span class="n">kargs</span><span class="o">.</span><span class="n">keys</span><span class="p">():</span>
+            <span class="n">backend</span> <span class="o">=</span> <span class="n">kargs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;backend&quot;</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">backend</span> <span class="ow">is</span> <span class="n">Backend</span><span class="o">.</span><span class="n">HCCL</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">is_hccl_available</span><span class="p">():</span>
+                <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="s2">&quot;Distributed Communication doesn&#39;t have HCCL built in&quot;</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">backend</span> <span class="ow">is</span> <span class="n">Backend</span><span class="o">.</span><span class="n">HCCL_MPI</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">is_mpi_available</span><span class="p">():</span>
+                <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="s2">&quot;Distributed Communication doesn&#39;t have MPI built in&quot;</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">backend</span> <span class="ow">is</span> <span class="n">Backend</span><span class="o">.</span><span class="n">NCCL</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">is_nccl_available</span><span class="p">():</span>
+                <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="s2">&quot;Distributed Communication doesn&#39;t have NCCL built in&quot;</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="n">group</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">backend</span> <span class="ow">is</span> <span class="n">Backend</span><span class="o">.</span><span class="n">HCCL</span> <span class="ow">or</span> <span class="n">Backend</span><span class="o">.</span><span class="n">HCCL_MPI</span><span class="p">:</span>
+                <span class="n">group</span> <span class="o">=</span> <span class="n">HCCL_WORLD_COMM_GROUP</span>
+            <span class="k">elif</span> <span class="n">backend</span> <span class="ow">is</span> <span class="n">Backend</span><span class="o">.</span><span class="n">NCCL</span><span class="p">:</span>
+                <span class="n">group</span> <span class="o">=</span> <span class="n">NCCL_WORLD_COMM_GROUP</span>
+        <span class="k">return</span> <span class="n">func</span><span class="p">(</span><span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kargs</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">wrapper</span>
+
+
+<span class="nd">@check_parameter_available</span>
+<span class="k">def</span> <span class="nf">_get_rank_helper</span><span class="p">(</span><span class="n">group</span><span class="p">,</span> <span class="n">backend</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    The Helper to do get_rank_id.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        group (str): The communication group.</span>
+<span class="sd">        backend (str): The backend, like &quot;hccl&quot;.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        ValueError: If backend is invalid.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        Integer. The local rank id of the calling process.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">rank_id</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="k">if</span> <span class="n">_is_role_pserver</span><span class="p">()</span> <span class="ow">or</span> <span class="n">_is_role_sched</span><span class="p">():</span>
+        <span class="n">rank_id</span> <span class="o">=</span> <span class="mi">0</span>
+        <span class="k">return</span> <span class="n">rank_id</span>
+    <span class="k">if</span> <span class="n">backend</span> <span class="o">==</span> <span class="n">Backend</span><span class="o">.</span><span class="n">HCCL_MPI</span><span class="p">:</span>
+        <span class="n">rank_id</span> <span class="o">=</span> <span class="n">mpi</span><span class="o">.</span><span class="n">get_rank_id</span><span class="p">(</span><span class="n">group</span><span class="p">)</span>
+    <span class="k">elif</span> <span class="n">backend</span> <span class="o">==</span> <span class="n">Backend</span><span class="o">.</span><span class="n">HCCL</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">group</span> <span class="o">==</span> <span class="n">HCCL_WORLD_COMM_GROUP</span><span class="p">:</span>
+            <span class="n">rank_id</span> <span class="o">=</span> <span class="n">hccl</span><span class="o">.</span><span class="n">get_rank_id</span><span class="p">()</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">rank_id</span> <span class="o">=</span> <span class="n">hccl</span><span class="o">.</span><span class="n">get_rank_id</span><span class="p">(</span><span class="n">group</span><span class="p">)</span>
+    <span class="k">elif</span> <span class="n">backend</span> <span class="o">==</span> <span class="n">Backend</span><span class="o">.</span><span class="n">NCCL</span><span class="p">:</span>
+        <span class="n">rank_id</span> <span class="o">=</span> <span class="n">get_rank_id</span><span class="p">(</span><span class="n">group</span><span class="p">)</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;For &#39;_get_rank_helper&#39;, the argument &#39;backend&#39; </span><span class="si">{}</span><span class="s2"> is not supported, &quot;</span>
+                         <span class="s2">&quot;please use hccl_mpi, hccl or nccl.&quot;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">backend</span><span class="p">))</span>
+    <span class="k">return</span> <span class="n">rank_id</span>
+
+
+<span class="nd">@check_parameter_available</span>
+<span class="k">def</span> <span class="nf">_get_local_rank_helper</span><span class="p">(</span><span class="n">group</span><span class="p">,</span> <span class="n">backend</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    The Helper to do get_local_rank_id.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        group (str): The communication group.</span>
+<span class="sd">        backend (str): The backend, like &quot;hccl&quot;.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        ValueError: If backend is invalid.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        Integer. The local rank id of the calling process.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">rank_id</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="k">if</span> <span class="n">backend</span> <span class="o">==</span> <span class="n">Backend</span><span class="o">.</span><span class="n">HCCL_MPI</span><span class="p">:</span>
+        <span class="n">rank_id</span> <span class="o">=</span> <span class="n">mpi</span><span class="o">.</span><span class="n">get_rank_id</span><span class="p">(</span><span class="n">group</span><span class="p">)</span>
+    <span class="k">elif</span> <span class="n">backend</span> <span class="o">==</span> <span class="n">Backend</span><span class="o">.</span><span class="n">HCCL</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">group</span> <span class="o">==</span> <span class="n">HCCL_WORLD_COMM_GROUP</span><span class="p">:</span>
+            <span class="n">rank_id</span> <span class="o">=</span> <span class="n">hccl</span><span class="o">.</span><span class="n">get_local_rank_id</span><span class="p">()</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">rank_id</span> <span class="o">=</span> <span class="n">hccl</span><span class="o">.</span><span class="n">get_local_rank_id</span><span class="p">(</span><span class="n">group</span><span class="p">)</span>
+    <span class="k">elif</span> <span class="n">backend</span> <span class="o">==</span> <span class="n">Backend</span><span class="o">.</span><span class="n">NCCL</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="s2">&quot;Nccl doesn&#39;t support get_local_rank_id now.&quot;</span><span class="p">)</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;For &#39;_get_local_rank_helper&#39;, the argument &#39;backend&#39; </span><span class="si">{}</span><span class="s2"> is not supported, &quot;</span>
+                         <span class="s2">&quot;please use hccl_mpi or hccl.&quot;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">backend</span><span class="p">))</span>
+    <span class="k">return</span> <span class="n">rank_id</span>
+
+
+<span class="nd">@check_parameter_available</span>
+<span class="k">def</span> <span class="nf">_get_size_helper</span><span class="p">(</span><span class="n">group</span><span class="p">,</span> <span class="n">backend</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    The Helper to do get_rank_size.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        group (str): The communication group.</span>
+<span class="sd">        backend (str): The backend, like &quot;hccl&quot;.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        ValueError: If backend is invalid.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        Integer. The rank size of specified group.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">size</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="k">if</span> <span class="n">_is_role_pserver</span><span class="p">()</span> <span class="ow">or</span> <span class="n">_is_role_sched</span><span class="p">():</span>
+        <span class="n">size</span> <span class="o">=</span> <span class="mi">1</span>
+        <span class="k">return</span> <span class="n">size</span>
+    <span class="k">if</span> <span class="n">backend</span> <span class="o">==</span> <span class="n">Backend</span><span class="o">.</span><span class="n">HCCL_MPI</span><span class="p">:</span>
+        <span class="n">size</span> <span class="o">=</span> <span class="n">mpi</span><span class="o">.</span><span class="n">get_rank_size</span><span class="p">(</span><span class="n">group</span><span class="p">)</span>
+    <span class="k">elif</span> <span class="n">backend</span> <span class="o">==</span> <span class="n">Backend</span><span class="o">.</span><span class="n">HCCL</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">group</span> <span class="o">==</span> <span class="n">HCCL_WORLD_COMM_GROUP</span><span class="p">:</span>
+            <span class="n">size</span> <span class="o">=</span> <span class="n">hccl</span><span class="o">.</span><span class="n">get_rank_size</span><span class="p">()</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">size</span> <span class="o">=</span> <span class="n">hccl</span><span class="o">.</span><span class="n">get_rank_size</span><span class="p">(</span><span class="n">group</span><span class="p">)</span>
+    <span class="k">elif</span> <span class="n">backend</span> <span class="o">==</span> <span class="n">Backend</span><span class="o">.</span><span class="n">NCCL</span><span class="p">:</span>
+        <span class="n">size</span> <span class="o">=</span> <span class="n">get_rank_size</span><span class="p">(</span><span class="n">group</span><span class="p">)</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;For &#39;_get_size_helper&#39;, the argument &#39;backend&#39; </span><span class="si">{}</span><span class="s2"> is not supported, &quot;</span>
+                         <span class="s2">&quot;please use hccl or nccl.&quot;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">backend</span><span class="p">))</span>
+    <span class="k">return</span> <span class="n">size</span>
+
+
+<span class="nd">@check_parameter_available</span>
+<span class="k">def</span> <span class="nf">_get_local_size_helper</span><span class="p">(</span><span class="n">group</span><span class="p">,</span> <span class="n">backend</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    The Helper to do get_local_rank_size.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        group (str): The communication group.</span>
+<span class="sd">        backend (str): The backend, like &quot;hccl&quot;.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        ValueError: If backend is invalid.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        Integer. The local rank size where the calling process is being within specified group.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">size</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="k">if</span> <span class="n">backend</span> <span class="o">==</span> <span class="n">Backend</span><span class="o">.</span><span class="n">HCCL</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">group</span> <span class="o">==</span> <span class="n">HCCL_WORLD_COMM_GROUP</span><span class="p">:</span>
+            <span class="n">size</span> <span class="o">=</span> <span class="n">hccl</span><span class="o">.</span><span class="n">get_local_rank_size</span><span class="p">()</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">size</span> <span class="o">=</span> <span class="n">hccl</span><span class="o">.</span><span class="n">get_local_rank_size</span><span class="p">(</span><span class="n">group</span><span class="p">)</span>
+    <span class="k">elif</span> <span class="n">backend</span> <span class="o">==</span> <span class="n">Backend</span><span class="o">.</span><span class="n">NCCL</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="s2">&quot;Nccl doesn&#39;t support get_local_rank_size now.&quot;</span><span class="p">)</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;For &#39;_get_local_size_helper&#39;, the argument &#39;backend&#39; </span><span class="si">{}</span><span class="s2"> is not supported, &quot;</span>
+                         <span class="s2">&quot;please use hccl.&quot;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">backend</span><span class="p">))</span>
+    <span class="k">return</span> <span class="n">size</span>
+
+
+<span class="nd">@check_parameter_available</span>
+<span class="k">def</span> <span class="nf">_get_world_rank_from_group_rank_helper</span><span class="p">(</span><span class="n">group</span><span class="p">,</span> <span class="n">group_rank_id</span><span class="p">,</span> <span class="n">backend</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    The Helper to do get_world_rank_from_group_rank.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        group (str): The user communication group.</span>
+<span class="sd">        group_rank_id (int): A rank id in user communication group.</span>
+<span class="sd">        backend (str): The backend, like &quot;hccl&quot;.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        TypeError: If group_rank_id is not int.</span>
+<span class="sd">        ValueError: If group is &quot;hccl_world_group&quot; or backend is invalid.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        Integer. A rank id in world communication group.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">world_rank_id</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">group_rank_id</span><span class="p">,</span> <span class="nb">int</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="s2">&quot;For &#39;get_world_rank_from_group_rank&#39;, the argument &#39;group_rank_id&#39; must be&quot;</span>
+                        <span class="s2">&quot; type of int, but got &#39;group_rank_id&#39; type : </span><span class="si">{}</span><span class="s2">.&quot;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="nb">type</span><span class="p">(</span><span class="n">group_rank_id</span><span class="p">)))</span>
+    <span class="k">if</span> <span class="n">backend</span> <span class="o">==</span> <span class="n">Backend</span><span class="o">.</span><span class="n">HCCL</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">group</span> <span class="o">==</span> <span class="n">HCCL_WORLD_COMM_GROUP</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;For &#39;get_world_rank_from_group_rank&#39; on GPU, the argument &#39;group&#39; &quot;</span>
+                             <span class="s2">&quot;should be &#39;NCCL_WORLD_COMM_GROUP&#39;, but got &#39;HCCL_WORLD_COMM_GROUP&#39;.&quot;</span><span class="p">)</span>
+        <span class="n">world_rank_id</span> <span class="o">=</span> <span class="n">hccl</span><span class="o">.</span><span class="n">get_world_rank_from_group_rank</span><span class="p">(</span><span class="n">group</span><span class="p">,</span> <span class="n">group_rank_id</span><span class="p">)</span>
+    <span class="k">elif</span> <span class="n">backend</span> <span class="o">==</span> <span class="n">Backend</span><span class="o">.</span><span class="n">NCCL</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="s2">&quot;Nccl doesn&#39;t support get_world_rank_from_group_rank now.&quot;</span><span class="p">)</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;The argument &#39;backend&#39; </span><span class="si">{}</span><span class="s2"> is not supported, please use hccl.&quot;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">backend</span><span class="p">))</span>
+    <span class="k">return</span> <span class="n">world_rank_id</span>
+
+
+<span class="nd">@check_parameter_available</span>
+<span class="k">def</span> <span class="nf">_get_group_rank_from_world_rank_helper</span><span class="p">(</span><span class="n">world_rank_id</span><span class="p">,</span> <span class="n">group</span><span class="p">,</span> <span class="n">backend</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    The Helper to do get_group_rank_from_world_rank.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        world_rank_id (int): A rank id in world communication group.</span>
+<span class="sd">        group (str): The user communication group.</span>
+<span class="sd">        backend (str): The backend, like &quot;hccl&quot;.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        TypeError: If world_rank_id is not int.</span>
+<span class="sd">        ValueError: If group is &#39;hccl_world_group&#39; or backend is invalid.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        Integer. A rank id in user communication group.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">group_rank_id</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">world_rank_id</span><span class="p">,</span> <span class="nb">int</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="s2">&quot;For &#39;get_group_rank_from_world_rank&#39;, the argument &#39;world_rank_id&#39; must be type of int, &quot;</span>
+                        <span class="s2">&quot;but got &#39;world_rank_id&#39; type : </span><span class="si">{}</span><span class="s2">.&quot;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="nb">type</span><span class="p">(</span><span class="n">world_rank_id</span><span class="p">)))</span>
+    <span class="k">if</span> <span class="n">backend</span> <span class="o">==</span> <span class="n">Backend</span><span class="o">.</span><span class="n">HCCL</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">group</span> <span class="o">==</span> <span class="n">HCCL_WORLD_COMM_GROUP</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;For &#39;get_group_rank_from_world_rank&#39; on GPU, the argument &#39;group&#39; &quot;</span>
+                             <span class="s2">&quot;should be &#39;NCCL_WORLD_COMM_GROUP&#39;, but got &#39;HCCL_WORLD_COMM_GROUP&#39;.&quot;</span><span class="p">)</span>
+        <span class="n">group_rank_id</span> <span class="o">=</span> <span class="n">hccl</span><span class="o">.</span><span class="n">get_group_rank_from_world_rank</span><span class="p">(</span><span class="n">world_rank_id</span><span class="p">,</span> <span class="n">group</span><span class="p">)</span>
+    <span class="k">elif</span> <span class="n">backend</span> <span class="o">==</span> <span class="n">Backend</span><span class="o">.</span><span class="n">NCCL</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="s2">&quot;Nccl doesn&#39;t support get_group_rank_from_world_rank now.&quot;</span><span class="p">)</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;The argument &#39;backend&#39; </span><span class="si">{}</span><span class="s2"> is not supported, please use hccl.&quot;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">backend</span><span class="p">))</span>
+    <span class="k">return</span> <span class="n">group_rank_id</span>
+
+
+<span class="nd">@check_parameter_available</span>
+<span class="k">def</span> <span class="nf">_create_group_helper</span><span class="p">(</span><span class="n">group</span><span class="p">,</span> <span class="n">rank_ids</span><span class="p">,</span> <span class="n">backend</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    The Helper to do create_group.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        group (str): The communication group.</span>
+<span class="sd">        rank_ids (list): Rank ids in the group.</span>
+<span class="sd">        backend (str): The backend, like &quot;hccl&quot;.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        TypeError: If rank_ids is not a list.</span>
+<span class="sd">        ValueError: If rank_ids size is not larger than 1 or rank_ids has duplicate data or backend is invalid.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="k">if</span> <span class="n">group</span> <span class="ow">in</span> <span class="n">_ExistingGroup</span><span class="o">.</span><span class="n">ITEMS</span><span class="o">.</span><span class="n">keys</span><span class="p">():</span>
+        <span class="k">if</span> <span class="n">rank_ids</span> <span class="o">!=</span> <span class="n">_ExistingGroup</span><span class="o">.</span><span class="n">ITEMS</span><span class="p">[</span><span class="n">group</span><span class="p">]:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;The group </span><span class="si">{}</span><span class="s2"> has been created, the rank_list is </span><span class="si">{}</span><span class="s2">, &quot;</span>
+                             <span class="s2">&quot;but current rank_list for the group is </span><span class="si">{}</span><span class="s2">&quot;</span><span class="o">.</span>
+                             <span class="nb">format</span><span class="p">(</span><span class="n">group</span><span class="p">,</span> <span class="n">_ExistingGroup</span><span class="o">.</span><span class="n">ITEMS</span><span class="p">[</span><span class="n">group</span><span class="p">],</span> <span class="n">rank_ids</span><span class="p">))</span>
+        <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">&quot;</span><span class="si">%r</span><span class="s2"> group has existed.&quot;</span><span class="p">,</span> <span class="n">group</span><span class="p">)</span>
+        <span class="k">return</span>
+    <span class="k">if</span> <span class="n">backend</span> <span class="o">==</span> <span class="n">Backend</span><span class="o">.</span><span class="n">HCCL</span><span class="p">:</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">rank_ids</span><span class="p">,</span> <span class="nb">list</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="s2">&quot;For &#39;create_group&#39;, the argument &#39;rank_ids&#39; must be type of list, &quot;</span>
+                            <span class="s2">&quot;but got &#39;rank_ids&#39; type : </span><span class="si">{}</span><span class="s2">.&quot;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="nb">type</span><span class="p">(</span><span class="n">rank_ids</span><span class="p">)))</span>
+        <span class="n">rank_size</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">rank_ids</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">rank_size</span> <span class="o">&lt;</span> <span class="mi">1</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;For &#39;create_group&#39;, the argument &#39;rank_ids&#39; size should be greater than 1, &quot;</span>
+                             <span class="s2">&quot;but got &#39;rank_ids&#39; size : </span><span class="si">{}</span><span class="s2">.&quot;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">rank_ids</span><span class="p">)))</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">rank_ids</span><span class="p">)</span> <span class="o">-</span> <span class="nb">len</span><span class="p">(</span><span class="nb">list</span><span class="p">(</span><span class="nb">set</span><span class="p">(</span><span class="n">rank_ids</span><span class="p">)))</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;List rank_ids in Group </span><span class="si">{}</span><span class="s2"> has duplicate data!&quot;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">group</span><span class="p">))</span>
+        <span class="n">hccl</span><span class="o">.</span><span class="n">create_group</span><span class="p">(</span><span class="n">group</span><span class="p">,</span> <span class="n">rank_size</span><span class="p">,</span> <span class="n">rank_ids</span><span class="p">)</span>
+    <span class="k">elif</span> <span class="n">backend</span> <span class="o">==</span> <span class="n">Backend</span><span class="o">.</span><span class="n">HCCL_MPI</span><span class="p">:</span>
+        <span class="n">mpi</span><span class="o">.</span><span class="n">create_group</span><span class="p">(</span><span class="n">group</span><span class="p">,</span> <span class="n">rank_ids</span><span class="p">)</span>
+    <span class="k">elif</span> <span class="n">backend</span> <span class="o">==</span> <span class="n">Backend</span><span class="o">.</span><span class="n">NCCL</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="s2">&quot;Nccl doesn&#39;t support create_group now.&quot;</span><span class="p">)</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;The context configuration parameter &#39;backend&#39; </span><span class="si">{}</span><span class="s2"> is not supported, &quot;</span>
+                         <span class="s2">&quot;please use hccl.&quot;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">backend</span><span class="p">))</span>
+    <span class="n">_ExistingGroup</span><span class="o">.</span><span class="n">ITEMS</span><span class="p">[</span><span class="n">group</span><span class="p">]</span> <span class="o">=</span> <span class="n">rank_ids</span>
+
+
+<span class="nd">@check_parameter_available</span>
+<span class="k">def</span> <span class="nf">_destroy_group_helper</span><span class="p">(</span><span class="n">group</span><span class="p">,</span> <span class="n">backend</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    The Helper to do destroy_group.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        group (str): The user communication group.</span>
+<span class="sd">        backend (str): The backend, like &quot;hccl&quot;.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        ValueError: If group is &quot;hccl_world_group&quot; or backend is invalid.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="k">if</span> <span class="n">backend</span> <span class="o">==</span> <span class="n">Backend</span><span class="o">.</span><span class="n">HCCL</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">group</span> <span class="o">==</span> <span class="n">HCCL_WORLD_COMM_GROUP</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;The hccl_world_group does not support destruction.&quot;</span><span class="p">)</span>
+        <span class="n">hccl</span><span class="o">.</span><span class="n">destroy_group</span><span class="p">(</span><span class="n">group</span><span class="p">)</span>
+    <span class="k">elif</span> <span class="n">backend</span> <span class="o">==</span> <span class="n">Backend</span><span class="o">.</span><span class="n">NCCL</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="s2">&quot;Nccl doesn&#39;t support destroy_group now.&quot;</span><span class="p">)</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;The context configuration parameter &#39;backend&#39; </span><span class="si">{}</span><span class="s2"> is not supported, &quot;</span>
+                         <span class="s2">&quot;please use hccl.&quot;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">backend</span><span class="p">))</span>
+</pre></div>
+
+           </div>
+           
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>
+        &#169; Copyright 2021, MindSpore.
+
+    </p>
+  </div>
+    
+    
+    
+    Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    
+    provided by <a href="https://readthedocs.org">Read the Docs</a>. 
+
+</footer>
+        </div>
+      </div>
+
+    </section>
+
+  </div>
+  
+
+  <script type="text/javascript">
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script>
+
+  
+  
+    
+   
+
+</body>
+</html>

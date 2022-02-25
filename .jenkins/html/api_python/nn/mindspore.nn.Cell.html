@@ -1,0 +1,1350 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" >
+<head>
+  <meta charset="utf-8" />
+  
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  
+  <title>mindspore.nn.Cell &mdash; MindSpore master documentation</title>
+  
+
+  
+  <link rel="stylesheet" href="../../_static/css/theme.css" type="text/css" />
+  <link rel="stylesheet" href="../../_static/pygments.css" type="text/css" />
+
+  
+  
+
+  
+  
+
+  
+
+  
+  <!--[if lt IE 9]>
+    <script src="../../_static/js/html5shiv.min.js"></script>
+  <![endif]-->
+  
+    
+      <script type="text/javascript" id="documentation_options" data-url_root="../../" src="../../_static/documentation_options.js"></script>
+        <script src="../../_static/jquery.js"></script>
+        <script src="../../_static/underscore.js"></script>
+        <script src="../../_static/doctools.js"></script>
+        <script src="../../_static/language_data.js"></script>
+        <script async="async" src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.5/latest.js?config=TeX-AMS-MML_HTMLorMML"></script>
+    
+    <script type="text/javascript" src="../../_static/js/theme.js"></script>
+
+    
+    <link rel="index" title="Index" href="../../genindex.html" />
+    <link rel="search" title="Search" href="../../search.html" />
+    <link rel="next" title="mindspore.nn.GraphCell" href="mindspore.nn.GraphCell.html" />
+    <link rel="prev" title="mindspore.nn" href="../mindspore.nn.html" /> 
+</head>
+
+<body class="wy-body-for-nav">
+
+   
+  <div class="wy-grid-for-nav">
+    
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+          
+
+          
+            <a href="../../index.html" class="icon icon-home"> MindSpore
+          
+
+          
+          </a>
+
+          
+            
+            
+          
+
+          
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+
+          
+        </div>
+
+        
+        <div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="main navigation">
+          
+            
+            
+              
+            
+            
+              <p class="caption"><span class="caption-text">MindSpore Python API</span></p>
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.html">mindspore</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.common.initializer.html">mindspore.common.initializer</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.communication.html">mindspore.communication</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.compression.html">mindspore.compression</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.context.html">mindspore.context</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.dataset.html">mindspore.dataset</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.dataset.audio.html">mindspore.dataset.audio</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.dataset.config.html">mindspore.dataset.config</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.dataset.text.html">mindspore.dataset.text</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.dataset.transforms.html">mindspore.dataset.transforms</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.dataset.vision.html">mindspore.dataset.vision</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.mindrecord.html">mindspore.mindrecord</a></li>
+<li class="toctree-l1 current"><a class="reference internal" href="../mindspore.nn.html">mindspore.nn</a><ul class="current">
+<li class="toctree-l2 current"><a class="reference internal" href="../mindspore.nn.html#cell">Cell</a><ul class="current">
+<li class="toctree-l3 current"><a class="current reference internal" href="#">mindspore.nn.Cell</a></li>
+<li class="toctree-l3"><a class="reference internal" href="mindspore.nn.GraphCell.html">mindspore.nn.GraphCell</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../mindspore.nn.html#containers">Containers</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../mindspore.nn.html#convolution-layers">Convolution Layers</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../mindspore.nn.html#gradient">Gradient</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../mindspore.nn.html#recurrent-layers">Recurrent Layers</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../mindspore.nn.html#sparse-layers">Sparse Layers</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../mindspore.nn.html#non-linear-activations">Non-linear Activations</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../mindspore.nn.html#utilities">Utilities</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../mindspore.nn.html#images-functions">Images Functions</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../mindspore.nn.html#normalization-layers">Normalization Layers</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../mindspore.nn.html#pooling-layers">Pooling layers</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../mindspore.nn.html#quantized-functions">Quantized Functions</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../mindspore.nn.html#loss-functions">Loss Functions</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../mindspore.nn.html#optimizer-functions">Optimizer Functions</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../mindspore.nn.html#wrapper-functions">Wrapper Functions</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../mindspore.nn.html#math-functions">Math Functions</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../mindspore.nn.html#metrics">Metrics</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../mindspore.nn.html#dynamic-learning-rate">Dynamic Learning Rate</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.nn.probability.html">mindspore.nn.probability</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.nn.transformer.html">mindspore.nn.transformer</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.numpy.html">mindspore.numpy</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.ops.html">mindspore.ops</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.parallel.html">mindspore.parallel</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.parallel.nn.html">mindspore.parallel.nn</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.profiler.html">mindspore.profiler</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.scipy.html">mindspore.scipy</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.train.html">mindspore.train</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../mindspore.boost.html">mindspore.boost (experimental)</a></li>
+</ul>
+<p class="caption"><span class="caption-text">MindSpore C++ API</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference external" href="https://www.mindspore.cn/lite/api/zh-CN/r1.6/api_cpp/mindspore.html">MindSpore Lite↗</a></li>
+</ul>
+
+            
+          
+        </div>
+        
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap">
+
+      
+      <nav class="wy-nav-top" aria-label="top navigation">
+        
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../index.html">MindSpore</a>
+        
+      </nav>
+
+
+      <div class="wy-nav-content">
+        
+        <div class="rst-content">
+        
+          
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div role="navigation" aria-label="breadcrumbs navigation">
+
+  <ul class="wy-breadcrumbs">
+    
+      <li><a href="../../index.html" class="icon icon-home"></a> &raquo;</li>
+        
+          <li><a href="../mindspore.nn.html">mindspore.nn</a> &raquo;</li>
+        
+      <li>mindspore.nn.Cell</li>
+    
+    
+      <li class="wy-breadcrumbs-aside">
+        
+          
+            <a href="../../_sources/api_python/nn/mindspore.nn.Cell.rst.txt" rel="nofollow"> View page source</a>
+          
+        
+      </li>
+    
+  </ul>
+
+  
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+            
+  <div class="section" id="mindspore-nn-cell">
+<h1>mindspore.nn.Cell<a class="headerlink" href="#mindspore-nn-cell" title="Permalink to this headline">¶</a></h1>
+<dl class="class">
+<dt id="mindspore.nn.Cell">
+<em class="property">class </em><code class="sig-prename descclassname">mindspore.nn.</code><code class="sig-name descname">Cell</code><span class="sig-paren">(</span><em class="sig-param">auto_prefix=True</em>, <em class="sig-param">flags=None</em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/mindspore/nn/cell.html#Cell"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.nn.Cell" title="Permalink to this definition">¶</a></dt>
+<dd><p>The basic building block of neural networks in MindSpore. The model or neural network layer should inherit this
+base class.</p>
+<p>Layers in <cite>mindspore.nn</cite> are also the subclass of Cell, such as <a class="reference internal" href="mindspore.nn.Conv2d.html#mindspore.nn.Conv2d" title="mindspore.nn.Conv2d"><code class="xref py py-class docutils literal notranslate"><span class="pre">mindspore.nn.Conv2d</span></code></a>,
+<a class="reference internal" href="mindspore.nn.ReLU.html#mindspore.nn.ReLU" title="mindspore.nn.ReLU"><code class="xref py py-class docutils literal notranslate"><span class="pre">mindspore.nn.ReLU</span></code></a>, <code class="xref py py-class docutils literal notranslate"><span class="pre">mindspore.nn.BatchNorm</span></code>, etc. Cell will be compiled into a calculation
+graph in GRAPH_MODE (static graph mode) and used as the basic module of neural networks in
+PYNATIVE_MODE (dynamic graph mode).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters</dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>auto_prefix</strong> (<a class="reference external" href="https://docs.python.org/library/functions.html#bool" title="(in Python v3.8)"><em>bool</em></a>) – Whether to automatically generate NameSpace for Cell and its subcells. It will affect the
+name of the parameter in the network. If set to True, the network parameter
+name will be prefixed, otherwise it will not. Default: True.</p></li>
+<li><p><strong>flags</strong> (<a class="reference external" href="https://docs.python.org/library/stdtypes.html#dict" title="(in Python v3.8)"><em>dict</em></a>) – Network configuration information, currently it is used for the binding of network and dataset.
+Users can also customize network attributes by this parameter. Default: None.</p></li>
+</ul>
+</dd>
+</dl>
+<dl class="simple">
+<dt>Supported Platforms:</dt><dd><p><code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p>
+</dd>
+</dl>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span> <span class="nn">mindspore.nn</span> <span class="k">as</span> <span class="nn">nn</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span> <span class="nn">mindspore.ops</span> <span class="k">as</span> <span class="nn">ops</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="k">class</span> <span class="nc">MyCell</span><span class="p">(</span><span class="n">nn</span><span class="o">.</span><span class="n">Cell</span><span class="p">):</span>
+<span class="gp">... </span>    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">forward_net</span><span class="p">):</span>
+<span class="gp">... </span>        <span class="nb">super</span><span class="p">(</span><span class="n">MyCell</span><span class="p">,</span> <span class="bp">self</span><span class="p">)</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">auto_prefix</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+<span class="gp">... </span>        <span class="bp">self</span><span class="o">.</span><span class="n">net</span> <span class="o">=</span> <span class="n">forward_net</span>
+<span class="gp">... </span>        <span class="bp">self</span><span class="o">.</span><span class="n">relu</span> <span class="o">=</span> <span class="n">ops</span><span class="o">.</span><span class="n">ReLU</span><span class="p">()</span>
+<span class="gp">...</span>
+<span class="gp">... </span>    <span class="k">def</span> <span class="nf">construct</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">x</span><span class="p">):</span>
+<span class="gp">... </span>        <span class="n">y</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">net</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
+<span class="gp">... </span>        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">relu</span><span class="p">(</span><span class="n">y</span><span class="p">)</span>
+<span class="go">&gt;&gt;&gt;</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">inner_net</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">Conv2d</span><span class="p">(</span><span class="mi">120</span><span class="p">,</span> <span class="mi">240</span><span class="p">,</span> <span class="mi">4</span><span class="p">,</span> <span class="n">has_bias</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">weight_init</span><span class="o">=</span><span class="s1">&#39;normal&#39;</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">my_net</span> <span class="o">=</span> <span class="n">MyCell</span><span class="p">(</span><span class="n">inner_net</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">my_net</span><span class="o">.</span><span class="n">trainable_params</span><span class="p">())</span>
+<span class="gp">... </span><span class="c1"># If the &#39;auto_prefix&#39; set to True or not set when call the &#39;__init__&#39; method of the parent class,</span>
+<span class="gp">... </span><span class="c1"># the parameter&#39;s name will be &#39;net.weight&#39;.</span>
+<span class="go">[Parameter (name=weight, shape=(240, 120, 4, 4), dtype=Float32, requires_grad=True)]</span>
+</pre></div>
+</div>
+<dl class="method">
+<dt id="mindspore.nn.Cell.add_flags">
+<code class="sig-name descname">add_flags</code><span class="sig-paren">(</span><em class="sig-param">**flags</em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/mindspore/nn/cell.html#Cell.add_flags"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.nn.Cell.add_flags" title="Permalink to this definition">¶</a></dt>
+<dd><p>Add customized attributes for cell.</p>
+<p>This method is also called when the cell class is instantiated and the class parameter ‘flags’ is set to True.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters</dt>
+<dd class="field-odd"><p><strong>flags</strong> (<a class="reference external" href="https://docs.python.org/library/stdtypes.html#dict" title="(in Python v3.8)"><em>dict</em></a>) – Network configuration information, currently it is used for the binding of network and
+dataset. Users can also customize network attributes by this parameter. Default: None.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="method">
+<dt id="mindspore.nn.Cell.add_flags_recursive">
+<code class="sig-name descname">add_flags_recursive</code><span class="sig-paren">(</span><em class="sig-param">**flags</em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/mindspore/nn/cell.html#Cell.add_flags_recursive"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.nn.Cell.add_flags_recursive" title="Permalink to this definition">¶</a></dt>
+<dd><p>If a cell contains child cells, this method can recursively customize attributes of all cells.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters</dt>
+<dd class="field-odd"><p><strong>flags</strong> (<a class="reference external" href="https://docs.python.org/library/stdtypes.html#dict" title="(in Python v3.8)"><em>dict</em></a>) – Network configuration information, currently it is used for the binding of network and
+dataset. Users can also customize network attributes by this parameter. Default: None.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="method">
+<dt id="mindspore.nn.Cell.auto_parallel_compile_and_run">
+<code class="sig-name descname">auto_parallel_compile_and_run</code><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/mindspore/nn/cell.html#Cell.auto_parallel_compile_and_run"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.nn.Cell.auto_parallel_compile_and_run" title="Permalink to this definition">¶</a></dt>
+<dd><p>Whether or not to execute compile and run in ‘AUTO_PARALLEL’ or ‘SEMI_AUTO_PARALLEL’ mode.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns</dt>
+<dd class="field-odd"><p>bool, <cite>_auto_parallel_compile_and_run</cite> value.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="method">
+<dt id="mindspore.nn.Cell.bprop_debug">
+<em class="property">property </em><code class="sig-name descname">bprop_debug</code><a class="headerlink" href="#mindspore.nn.Cell.bprop_debug" title="Permalink to this definition">¶</a></dt>
+<dd><p>Get whether cell custom bprop debug is enabled.</p>
+</dd></dl>
+
+<dl class="method">
+<dt id="mindspore.nn.Cell.cast_inputs">
+<code class="sig-name descname">cast_inputs</code><span class="sig-paren">(</span><em class="sig-param">inputs</em>, <em class="sig-param">dst_type</em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/mindspore/nn/cell.html#Cell.cast_inputs"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.nn.Cell.cast_inputs" title="Permalink to this definition">¶</a></dt>
+<dd><p>Cast inputs to specified type.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters</dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>inputs</strong> (<a class="reference external" href="https://docs.python.org/library/stdtypes.html#tuple" title="(in Python v3.8)"><em>tuple</em></a><em>[</em><a class="reference internal" href="../mindspore/mindspore.Tensor.html#mindspore.Tensor" title="mindspore.Tensor"><em>Tensor</em></a><em>]</em>) – The cell inputs.</p></li>
+<li><p><strong>dst_type</strong> (<a class="reference internal" href="../mindspore.html#mindspore.dtype" title="mindspore.dtype"><em>mindspore.dtype</em></a>) – The specified data type.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns</dt>
+<dd class="field-even"><p>tuple[Tensor], the result with destination data type.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="method">
+<dt id="mindspore.nn.Cell.cast_param">
+<code class="sig-name descname">cast_param</code><span class="sig-paren">(</span><em class="sig-param">param</em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/mindspore/nn/cell.html#Cell.cast_param"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.nn.Cell.cast_param" title="Permalink to this definition">¶</a></dt>
+<dd><p>Cast parameter according to auto mix precision level in pynative mode.</p>
+<p>This interface is currently used in the case of auto mix precision and usually needs not to be used explicitly.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters</dt>
+<dd class="field-odd"><p><strong>param</strong> (<a class="reference internal" href="../mindspore/mindspore.Parameter.html#mindspore.Parameter" title="mindspore.Parameter"><em>Parameter</em></a>) – Parameters, the type of which should be cast.</p>
+</dd>
+<dt class="field-even">Returns</dt>
+<dd class="field-even"><p>Parameter, the input parameter with type automatically cast.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="method">
+<dt id="mindspore.nn.Cell.cells">
+<code class="sig-name descname">cells</code><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/mindspore/nn/cell.html#Cell.cells"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.nn.Cell.cells" title="Permalink to this definition">¶</a></dt>
+<dd><p>Returns an iterator over immediate cells.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns</dt>
+<dd class="field-odd"><p>Iteration, the immediate cells in the cell.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="method">
+<dt id="mindspore.nn.Cell.cells_and_names">
+<code class="sig-name descname">cells_and_names</code><span class="sig-paren">(</span><em class="sig-param">cells=None</em>, <em class="sig-param">name_prefix=&quot;&quot;</em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/mindspore/nn/cell.html#Cell.cells_and_names"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.nn.Cell.cells_and_names" title="Permalink to this definition">¶</a></dt>
+<dd><p>Returns an iterator over all cells in the network.</p>
+<p>Includes the cell’s name and itself.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters</dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>cells</strong> (<a class="reference external" href="https://docs.python.org/library/stdtypes.html#str" title="(in Python v3.8)"><em>str</em></a>) – Cells to iterate over. Default: None.</p></li>
+<li><p><strong>name_prefix</strong> (<a class="reference external" href="https://docs.python.org/library/stdtypes.html#str" title="(in Python v3.8)"><em>str</em></a>) – Namespace. Default: ‘’.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns</dt>
+<dd class="field-even"><p>Iteration, all the child cells and corresponding names in the cell.</p>
+</dd>
+</dl>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span> <span class="nn">mindspore</span> <span class="kn">import</span> <span class="n">nn</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="k">class</span> <span class="nc">Net</span><span class="p">(</span><span class="n">nn</span><span class="o">.</span><span class="n">Cell</span><span class="p">):</span>
+<span class="gp">... </span>    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="gp">... </span>        <span class="nb">super</span><span class="p">(</span><span class="n">Net</span><span class="p">,</span> <span class="bp">self</span><span class="p">)</span><span class="o">.</span><span class="fm">__init__</span><span class="p">()</span>
+<span class="gp">... </span>        <span class="bp">self</span><span class="o">.</span><span class="n">conv</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">Conv2d</span><span class="p">(</span><span class="mi">3</span><span class="p">,</span> <span class="mi">64</span><span class="p">,</span> <span class="mi">3</span><span class="p">)</span>
+<span class="gp">... </span>    <span class="k">def</span> <span class="nf">construct</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">x</span><span class="p">):</span>
+<span class="gp">... </span>        <span class="n">out</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">conv</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
+<span class="gp">... </span>        <span class="k">return</span> <span class="n">out</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">names</span> <span class="o">=</span> <span class="p">[]</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">n</span> <span class="o">=</span> <span class="n">Net</span><span class="p">()</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">n</span><span class="o">.</span><span class="n">cells_and_names</span><span class="p">():</span>
+<span class="gp">... </span>    <span class="k">if</span> <span class="n">m</span><span class="p">[</span><span class="mi">0</span><span class="p">]:</span>
+<span class="gp">... </span>        <span class="n">names</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="method">
+<dt id="mindspore.nn.Cell.check_names">
+<code class="sig-name descname">check_names</code><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/mindspore/nn/cell.html#Cell.check_names"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.nn.Cell.check_names" title="Permalink to this definition">¶</a></dt>
+<dd><p>Check the names of cell parameters.</p>
+</dd></dl>
+
+<dl class="method">
+<dt id="mindspore.nn.Cell.compile">
+<code class="sig-name descname">compile</code><span class="sig-paren">(</span><em class="sig-param">*inputs</em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/mindspore/nn/cell.html#Cell.compile"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.nn.Cell.compile" title="Permalink to this definition">¶</a></dt>
+<dd><p>Compile Cell as a computation graph, the input must be consistent with the input defined in construct.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters</dt>
+<dd class="field-odd"><p><strong>inputs</strong> (<a class="reference external" href="https://docs.python.org/library/stdtypes.html#tuple" title="(in Python v3.8)"><em>tuple</em></a>) – Inputs of the Cell object.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="method">
+<dt id="mindspore.nn.Cell.compile_and_run">
+<code class="sig-name descname">compile_and_run</code><span class="sig-paren">(</span><em class="sig-param">*inputs</em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/mindspore/nn/cell.html#Cell.compile_and_run"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.nn.Cell.compile_and_run" title="Permalink to this definition">¶</a></dt>
+<dd><p>Compile and run Cell, the input must be consistent with the input defined in construct.</p>
+<p>Note: It is not recommended to call directly.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters</dt>
+<dd class="field-odd"><p><strong>inputs</strong> (<a class="reference external" href="https://docs.python.org/library/stdtypes.html#tuple" title="(in Python v3.8)"><em>tuple</em></a>) – Inputs of the Cell object.</p>
+</dd>
+<dt class="field-even">Returns</dt>
+<dd class="field-even"><p>Object, the result of executing.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="method">
+<dt id="mindspore.nn.Cell.construct">
+<code class="sig-name descname">construct</code><span class="sig-paren">(</span><em class="sig-param">*inputs</em>, <em class="sig-param">**kwargs</em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/mindspore/nn/cell.html#Cell.construct"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.nn.Cell.construct" title="Permalink to this definition">¶</a></dt>
+<dd><p>Defines the computation to be performed. This method must be overridden by all subclasses.</p>
+<p>Note: It is not supported currently that inputs contain both tuple and non-tuple types at same time.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters</dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>inputs</strong> (<a class="reference external" href="https://docs.python.org/library/stdtypes.html#tuple" title="(in Python v3.8)"><em>tuple</em></a>) – Tuple of variable parameters.</p></li>
+<li><p><strong>kwargs</strong> (<a class="reference external" href="https://docs.python.org/library/stdtypes.html#dict" title="(in Python v3.8)"><em>dict</em></a>) – Dictionary of variable keyword parameters.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns</dt>
+<dd class="field-even"><p>Tensor, returns the computed result.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="method">
+<dt id="mindspore.nn.Cell.exec_checkpoint_graph">
+<code class="sig-name descname">exec_checkpoint_graph</code><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/mindspore/nn/cell.html#Cell.exec_checkpoint_graph"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.nn.Cell.exec_checkpoint_graph" title="Permalink to this definition">¶</a></dt>
+<dd><p>Executes saving checkpoint graph operation.</p>
+</dd></dl>
+
+<dl class="method">
+<dt id="mindspore.nn.Cell.extend_repr">
+<code class="sig-name descname">extend_repr</code><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/mindspore/nn/cell.html#Cell.extend_repr"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.nn.Cell.extend_repr" title="Permalink to this definition">¶</a></dt>
+<dd><p>Expand the description of Cell.</p>
+<p>To print customized extended information, re-implement this method in your own cells.</p>
+</dd></dl>
+
+<dl class="method">
+<dt id="mindspore.nn.Cell.generate_scope">
+<code class="sig-name descname">generate_scope</code><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/mindspore/nn/cell.html#Cell.generate_scope"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.nn.Cell.generate_scope" title="Permalink to this definition">¶</a></dt>
+<dd><p>Generate the scope for each cell object in the network.</p>
+</dd></dl>
+
+<dl class="method">
+<dt id="mindspore.nn.Cell.get_flags">
+<code class="sig-name descname">get_flags</code><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/mindspore/nn/cell.html#Cell.get_flags"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.nn.Cell.get_flags" title="Permalink to this definition">¶</a></dt>
+<dd><p>Get the self_defined attributes of the cell, which can be added by <cite>add_flags</cite> method.</p>
+</dd></dl>
+
+<dl class="method">
+<dt id="mindspore.nn.Cell.get_func_graph_proto">
+<code class="sig-name descname">get_func_graph_proto</code><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/mindspore/nn/cell.html#Cell.get_func_graph_proto"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.nn.Cell.get_func_graph_proto" title="Permalink to this definition">¶</a></dt>
+<dd><p>Return graph binary proto.</p>
+</dd></dl>
+
+<dl class="method">
+<dt id="mindspore.nn.Cell.get_inputs">
+<code class="sig-name descname">get_inputs</code><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/mindspore/nn/cell.html#Cell.get_inputs"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.nn.Cell.get_inputs" title="Permalink to this definition">¶</a></dt>
+<dd><p>Returns the dynamic_inputs of a cell object in one network.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns</dt>
+<dd class="field-odd"><p>Inputs of the Cell object.</p>
+</dd>
+<dt class="field-even">Return type</dt>
+<dd class="field-even"><p>inputs (<a class="reference external" href="https://docs.python.org/library/stdtypes.html#tuple" title="(in Python v3.8)">tuple</a>)</p>
+</dd>
+</dl>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>This is an experimental interface that is subject to change or deletion.</p>
+</div>
+</dd></dl>
+
+<dl class="method">
+<dt id="mindspore.nn.Cell.get_parameters">
+<code class="sig-name descname">get_parameters</code><span class="sig-paren">(</span><em class="sig-param">expand=True</em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/mindspore/nn/cell.html#Cell.get_parameters"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.nn.Cell.get_parameters" title="Permalink to this definition">¶</a></dt>
+<dd><p>Returns an iterator over cell parameters.</p>
+<p>Yields parameters of this cell. If <cite>expand</cite> is true, yield parameters of this cell and all subcells.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters</dt>
+<dd class="field-odd"><p><strong>expand</strong> (<a class="reference external" href="https://docs.python.org/library/functions.html#bool" title="(in Python v3.8)"><em>bool</em></a>) – If true, yields parameters of this cell and all subcells. Otherwise, only yield parameters
+that are direct members of this cell. Default: True.</p>
+</dd>
+<dt class="field-even">Returns</dt>
+<dd class="field-even"><p>Iteration, all parameters at the cell.</p>
+</dd>
+</dl>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span> <span class="nn">mindspore</span> <span class="kn">import</span> <span class="n">nn</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">net</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">Dense</span><span class="p">(</span><span class="mi">3</span><span class="p">,</span> <span class="mi">4</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">parameters</span> <span class="o">=</span> <span class="p">[]</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="k">for</span> <span class="n">item</span> <span class="ow">in</span> <span class="n">net</span><span class="o">.</span><span class="n">get_parameters</span><span class="p">():</span>
+<span class="gp">... </span>    <span class="n">parameters</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">item</span><span class="p">)</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="method">
+<dt id="mindspore.nn.Cell.get_scope">
+<code class="sig-name descname">get_scope</code><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/mindspore/nn/cell.html#Cell.get_scope"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.nn.Cell.get_scope" title="Permalink to this definition">¶</a></dt>
+<dd><p>Returns the scope of a cell object in one network.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns</dt>
+<dd class="field-odd"><p>String, scope of the cell.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="method">
+<dt id="mindspore.nn.Cell.infer_param_pipeline_stage">
+<code class="sig-name descname">infer_param_pipeline_stage</code><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/mindspore/nn/cell.html#Cell.infer_param_pipeline_stage"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.nn.Cell.infer_param_pipeline_stage" title="Permalink to this definition">¶</a></dt>
+<dd><p>Infer pipeline stages of all parameters in the cell.</p>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<ul class="simple">
+<li><p>If a parameter does not belong to any cell which has been set pipeline_stage,
+the parameter should use add_pipeline_stage to add it’s pipeline_stage information.</p></li>
+<li><p>If a parameter P has been used by two operators in different stages “stageA” and “stageB”,
+the parameter P should use P.add_pipeline_stage(stageA) and P.add_pipeline_stage(stageB)
+to add it’s stage information before using infer_param_pipeline_stage.</p></li>
+</ul>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Returns</dt>
+<dd class="field-odd"><p>The params belong to current stage in pipeline parallel.</p>
+</dd>
+<dt class="field-even">Raises</dt>
+<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/library/exceptions.html#RuntimeError" title="(in Python v3.8)"><strong>RuntimeError</strong></a> – If there is a parameter does not belong to any stage.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="method">
+<dt id="mindspore.nn.Cell.init_parameters_data">
+<code class="sig-name descname">init_parameters_data</code><span class="sig-paren">(</span><em class="sig-param">auto_parallel_mode=False</em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/mindspore/nn/cell.html#Cell.init_parameters_data"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.nn.Cell.init_parameters_data" title="Permalink to this definition">¶</a></dt>
+<dd><p>Initialize all parameters and replace the original saved parameters in cell.</p>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>trainable_params() and other similar interfaces may return different parameter instance after
+<cite>init_parameters_data</cite>, do not save these results.</p>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters</dt>
+<dd class="field-odd"><p><strong>auto_parallel_mode</strong> (<a class="reference external" href="https://docs.python.org/library/functions.html#bool" title="(in Python v3.8)"><em>bool</em></a>) – If running in auto_parallel_mode. Default: False.</p>
+</dd>
+<dt class="field-even">Returns</dt>
+<dd class="field-even"><p>Dict[Parameter, Parameter], returns a dict of original parameter and replaced parameter.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="method">
+<dt id="mindspore.nn.Cell.insert_child_to_cell">
+<code class="sig-name descname">insert_child_to_cell</code><span class="sig-paren">(</span><em class="sig-param">child_name</em>, <em class="sig-param">child_cell</em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/mindspore/nn/cell.html#Cell.insert_child_to_cell"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.nn.Cell.insert_child_to_cell" title="Permalink to this definition">¶</a></dt>
+<dd><p>Adds a child cell to the current cell with a given name.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters</dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>child_name</strong> (<a class="reference external" href="https://docs.python.org/library/stdtypes.html#str" title="(in Python v3.8)"><em>str</em></a>) – Name of the child cell.</p></li>
+<li><p><strong>child_cell</strong> (<a class="reference internal" href="#mindspore.nn.Cell" title="mindspore.nn.Cell"><em>Cell</em></a>) – The child cell to be inserted.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Raises</dt>
+<dd class="field-even"><ul class="simple">
+<li><p><a class="reference external" href="https://docs.python.org/library/exceptions.html#KeyError" title="(in Python v3.8)"><strong>KeyError</strong></a> – Child Cell’s name is incorrect or duplicated with the other child name.</p></li>
+<li><p><a class="reference external" href="https://docs.python.org/library/exceptions.html#TypeError" title="(in Python v3.8)"><strong>TypeError</strong></a> – Child Cell’s type is incorrect.</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="method">
+<dt id="mindspore.nn.Cell.insert_param_to_cell">
+<code class="sig-name descname">insert_param_to_cell</code><span class="sig-paren">(</span><em class="sig-param">param_name</em>, <em class="sig-param">param</em>, <em class="sig-param">check_name_contain_dot=True</em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/mindspore/nn/cell.html#Cell.insert_param_to_cell"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.nn.Cell.insert_param_to_cell" title="Permalink to this definition">¶</a></dt>
+<dd><p>Adds a parameter to the current cell.</p>
+<p>Inserts a parameter with given name to the cell. The method is currently used in
+<cite>mindspore.nn.Cell.__setattr__</cite>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters</dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>param_name</strong> (<a class="reference external" href="https://docs.python.org/library/stdtypes.html#str" title="(in Python v3.8)"><em>str</em></a>) – Name of the parameter.</p></li>
+<li><p><strong>param</strong> (<a class="reference internal" href="../mindspore/mindspore.Parameter.html#mindspore.Parameter" title="mindspore.Parameter"><em>Parameter</em></a>) – Parameter to be inserted to the cell.</p></li>
+<li><p><strong>check_name_contain_dot</strong> (<a class="reference external" href="https://docs.python.org/library/functions.html#bool" title="(in Python v3.8)"><em>bool</em></a>) – Determines whether the name input is compatible. Default: True.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Raises</dt>
+<dd class="field-even"><ul class="simple">
+<li><p><a class="reference external" href="https://docs.python.org/library/exceptions.html#KeyError" title="(in Python v3.8)"><strong>KeyError</strong></a> – If the name of parameter is null or contains dot.</p></li>
+<li><p><a class="reference external" href="https://docs.python.org/library/exceptions.html#TypeError" title="(in Python v3.8)"><strong>TypeError</strong></a> – If the type of parameter is not Parameter.</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="method">
+<dt id="mindspore.nn.Cell.load_parameter_slice">
+<code class="sig-name descname">load_parameter_slice</code><span class="sig-paren">(</span><em class="sig-param">params</em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/mindspore/nn/cell.html#Cell.load_parameter_slice"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.nn.Cell.load_parameter_slice" title="Permalink to this definition">¶</a></dt>
+<dd><p>Replace parameters with sliced tensors by parallel strategies.</p>
+<p>Please refer to the usage in source code of <cite>mindspore.common._CellGraphExecutor.compile</cite>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters</dt>
+<dd class="field-odd"><p><strong>params</strong> (<a class="reference external" href="https://docs.python.org/library/stdtypes.html#dict" title="(in Python v3.8)"><em>dict</em></a>) – The parameters dictionary used for initializing the data graph.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="method">
+<dt id="mindspore.nn.Cell.name_cells">
+<code class="sig-name descname">name_cells</code><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/mindspore/nn/cell.html#Cell.name_cells"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.nn.Cell.name_cells" title="Permalink to this definition">¶</a></dt>
+<dd><p>Returns an iterator over all immediate cells in the network.</p>
+<p>Include name of the cell and cell itself.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns</dt>
+<dd class="field-odd"><p>Dict, all the child cells and corresponding names in the cell.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="method">
+<dt id="mindspore.nn.Cell.param_prefix">
+<em class="property">property </em><code class="sig-name descname">param_prefix</code><a class="headerlink" href="#mindspore.nn.Cell.param_prefix" title="Permalink to this definition">¶</a></dt>
+<dd><p>Param prefix is the prefix of current cell’s direct child parameter.</p>
+</dd></dl>
+
+<dl class="method">
+<dt id="mindspore.nn.Cell.parameter_layout_dict">
+<em class="property">property </em><code class="sig-name descname">parameter_layout_dict</code><a class="headerlink" href="#mindspore.nn.Cell.parameter_layout_dict" title="Permalink to this definition">¶</a></dt>
+<dd><p><cite>parameter_layout_dict</cite> represents the tensor layout of a parameter, which is inferred by shard strategy and
+distributed operator information.</p>
+</dd></dl>
+
+<dl class="method">
+<dt id="mindspore.nn.Cell.parameters_and_names">
+<code class="sig-name descname">parameters_and_names</code><span class="sig-paren">(</span><em class="sig-param">name_prefix=&quot;&quot;</em>, <em class="sig-param">expand=True</em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/mindspore/nn/cell.html#Cell.parameters_and_names"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.nn.Cell.parameters_and_names" title="Permalink to this definition">¶</a></dt>
+<dd><p>Returns an iterator over cell parameters.</p>
+<p>Includes the parameter’s name and itself.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters</dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>name_prefix</strong> (<a class="reference external" href="https://docs.python.org/library/stdtypes.html#str" title="(in Python v3.8)"><em>str</em></a>) – Namespace. Default: ‘’.</p></li>
+<li><p><strong>expand</strong> (<a class="reference external" href="https://docs.python.org/library/functions.html#bool" title="(in Python v3.8)"><em>bool</em></a>) – If true, yields parameters of this cell and all subcells. Otherwise, only yield parameters
+that are direct members of this cell. Default: True.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns</dt>
+<dd class="field-even"><p>Iteration, all the names and corresponding parameters in the cell.</p>
+</dd>
+</dl>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span> <span class="nn">mindspore</span> <span class="kn">import</span> <span class="n">nn</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">n</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">Dense</span><span class="p">(</span><span class="mi">3</span><span class="p">,</span> <span class="mi">4</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">names</span> <span class="o">=</span> <span class="p">[]</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">n</span><span class="o">.</span><span class="n">parameters_and_names</span><span class="p">():</span>
+<span class="gp">... </span>    <span class="k">if</span> <span class="n">m</span><span class="p">[</span><span class="mi">0</span><span class="p">]:</span>
+<span class="gp">... </span>        <span class="n">names</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="method">
+<dt id="mindspore.nn.Cell.parameters_broadcast_dict">
+<code class="sig-name descname">parameters_broadcast_dict</code><span class="sig-paren">(</span><em class="sig-param">recurse=True</em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/mindspore/nn/cell.html#Cell.parameters_broadcast_dict"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.nn.Cell.parameters_broadcast_dict" title="Permalink to this definition">¶</a></dt>
+<dd><p>Gets the parameters broadcast dictionary of this cell.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters</dt>
+<dd class="field-odd"><p><strong>recurse</strong> (<a class="reference external" href="https://docs.python.org/library/functions.html#bool" title="(in Python v3.8)"><em>bool</em></a>) – Whether contains the parameters of subcells. Default: True.</p>
+</dd>
+<dt class="field-even">Returns</dt>
+<dd class="field-even"><p>OrderedDict, return parameters broadcast dictionary.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="method">
+<dt id="mindspore.nn.Cell.parameters_dict">
+<code class="sig-name descname">parameters_dict</code><span class="sig-paren">(</span><em class="sig-param">recurse=True</em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/mindspore/nn/cell.html#Cell.parameters_dict"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.nn.Cell.parameters_dict" title="Permalink to this definition">¶</a></dt>
+<dd><p>Gets parameters dictionary.</p>
+<p>Gets the parameters dictionary of this cell.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters</dt>
+<dd class="field-odd"><p><strong>recurse</strong> (<a class="reference external" href="https://docs.python.org/library/functions.html#bool" title="(in Python v3.8)"><em>bool</em></a>) – Whether contains the parameters of subcells. Default: True.</p>
+</dd>
+<dt class="field-even">Returns</dt>
+<dd class="field-even"><p>OrderedDict, return parameters dictionary.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="method">
+<dt id="mindspore.nn.Cell.recompute">
+<code class="sig-name descname">recompute</code><span class="sig-paren">(</span><em class="sig-param">**kwargs</em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/mindspore/nn/cell.html#Cell.recompute"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.nn.Cell.recompute" title="Permalink to this definition">¶</a></dt>
+<dd><p>Set the cell recomputed. All the primitive in the cell except the outputs will be set recomputed.
+If a primitive set recomputed feeds into some backward nodes for computing gradient, rather than
+storing the intermediate activation computed in forward pass, we will recompute it in backward pass.</p>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<ul class="simple">
+<li><p>If the computation involves something like randomization or global variable, the equivalence
+is not guaranteed currently.</p></li>
+<li><p>If the recompute api of a primitive in this cell is also called, the recompute mode of this
+primitive is subject to the recompute api of the primitive.</p></li>
+<li><p>The interface can be configured only once.
+Therefore, when the parent cell is configured, the child cell should not be configured.</p></li>
+<li><p>The outputs of cell are excluded from recomputation by default, which is based on our configuration
+experience to reduce memory footprint. If a cell has only one primitive and the primitive is wanted
+to be set recomputed, use the recompute api of the primtive.</p></li>
+<li><p>When the memory remains after applying the recomputation, configuring ‘mp_comm_recompute=False’
+to improve performance if necessary.</p></li>
+<li><p>When the memory still not enough after applying the recompute, configuring
+‘parallel_optimizer_comm_recompute=True’ to save more memory if necessary.
+Cells in the same fusion group should have the same parallel_optimizer_comm_recompute configures.</p></li>
+</ul>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters</dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>mp_comm_recompute</strong> (<a class="reference external" href="https://docs.python.org/library/functions.html#bool" title="(in Python v3.8)"><em>bool</em></a>) – Specifies whether the model parallel communication operators
+in the cell are recomputed in auto parallel or semi auto parallel mode. Default: True.</p></li>
+<li><p><strong>parallel_optimizer_comm_recompute</strong> (<a class="reference external" href="https://docs.python.org/library/functions.html#bool" title="(in Python v3.8)"><em>bool</em></a>) – Specifies whether the communication operator allgathers
+introduced by optimizer shard are recomputed in auto parallel or semi auto parallel mode.
+Default: False.</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="method">
+<dt id="mindspore.nn.Cell.register_backward_hook">
+<code class="sig-name descname">register_backward_hook</code><span class="sig-paren">(</span><em class="sig-param">hook_fn</em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/mindspore/nn/cell.html#Cell.register_backward_hook"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.nn.Cell.register_backward_hook" title="Permalink to this definition">¶</a></dt>
+<dd><p>Register the backward hook function.</p>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<ul class="simple">
+<li><p>The <cite>register_backward_hook(hook_fn)</cite> does not work in graph mode or ms_function.</p></li>
+<li><p>The ‘hook_fn’ must be defined as the following code.
+<cite>cell_id</cite> is the information of registered Cell object, including name and ID. <cite>grad_input</cite> is the
+gradient passed to the Cell. <cite>grad_output</cite> is the gradient computed and passed to the next Cell or
+primitive, which may be modified by returning a new output gradient.</p></li>
+<li><p>The ‘hook_fn’ should have the following signature:
+hook_fn(cell_id, grad_input, grad_output) -&gt; New output gradient or none.</p></li>
+<li><p>The ‘hook_fn’ is executed in the python environment. In order to prevent running failed when switching to
+graph mode, it is not recommended to write it in the <cite>construct</cite> function of Cell object. In the pynative
+mode, if the <cite>register_backward_hook</cite> function is called in the <cite>construct</cite> function of the Cell object,
+a hook function will be added at each run time of Cell object.</p></li>
+</ul>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters</dt>
+<dd class="field-odd"><p><strong>hook_fn</strong> (<em>function</em>) – Python function. Backward hook function.</p>
+</dd>
+<dt class="field-even">Returns</dt>
+<dd class="field-even"><p>Handle, it is an instance of <cite>mindspore.common.hook_handle.HookHandle</cite> and corresponding to the <cite>hook_fn</cite> .
+The handle can be used to remove the added <cite>hook_fn</cite> by calling <cite>handle.remove()</cite> .</p>
+</dd>
+<dt class="field-odd">Raises</dt>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/library/exceptions.html#TypeError" title="(in Python v3.8)"><strong>TypeError</strong></a> – If the <cite>hook_fn</cite> is not a function of python.</p>
+</dd>
+</dl>
+<p>Supported Platforms:
+<code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span> <span class="nn">numpy</span> <span class="k">as</span> <span class="nn">np</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span> <span class="nn">mindspore</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span> <span class="nn">mindspore.nn</span> <span class="k">as</span> <span class="nn">nn</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span> <span class="nn">mindspore</span> <span class="kn">import</span> <span class="n">Tensor</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span> <span class="nn">mindspore</span> <span class="kn">import</span> <span class="n">context</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span> <span class="nn">mindspore.ops</span> <span class="kn">import</span> <span class="n">GradOperation</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">context</span><span class="o">.</span><span class="n">set_context</span><span class="p">(</span><span class="n">mode</span><span class="o">=</span><span class="n">context</span><span class="o">.</span><span class="n">PYNATIVE_MODE</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="k">def</span> <span class="nf">backward_hook_fn</span><span class="p">(</span><span class="n">cell_id</span><span class="p">,</span> <span class="n">grad_input</span><span class="p">,</span> <span class="n">grad_output</span><span class="p">):</span>
+<span class="gp">... </span>    <span class="nb">print</span><span class="p">(</span><span class="s2">&quot;backward input: &quot;</span><span class="p">,</span> <span class="n">grad_input</span><span class="p">)</span>
+<span class="gp">... </span>    <span class="nb">print</span><span class="p">(</span><span class="s2">&quot;backward output: &quot;</span><span class="p">,</span> <span class="n">grad_output</span><span class="p">)</span>
+<span class="gp">...</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="k">class</span> <span class="nc">Net</span><span class="p">(</span><span class="n">nn</span><span class="o">.</span><span class="n">Cell</span><span class="p">):</span>
+<span class="gp">... </span>    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="gp">... </span>        <span class="nb">super</span><span class="p">(</span><span class="n">Net</span><span class="p">,</span> <span class="bp">self</span><span class="p">)</span><span class="o">.</span><span class="fm">__init__</span><span class="p">()</span>
+<span class="gp">... </span>        <span class="bp">self</span><span class="o">.</span><span class="n">relu</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">ReLU</span><span class="p">()</span>
+<span class="gp">... </span>        <span class="bp">self</span><span class="o">.</span><span class="n">handle</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">relu</span><span class="o">.</span><span class="n">register_backward_hook</span><span class="p">(</span><span class="n">backward_hook_fn</span><span class="p">)</span>
+<span class="gp">...</span>
+<span class="gp">... </span>    <span class="k">def</span> <span class="nf">construct</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">x</span><span class="p">):</span>
+<span class="gp">... </span>        <span class="n">x</span> <span class="o">=</span> <span class="n">x</span> <span class="o">+</span> <span class="n">x</span>
+<span class="gp">... </span>        <span class="n">x</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">relu</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
+<span class="gp">... </span>        <span class="k">return</span> <span class="n">x</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">grad</span> <span class="o">=</span> <span class="n">GradOperation</span><span class="p">(</span><span class="n">get_all</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">net</span> <span class="o">=</span> <span class="n">Net</span><span class="p">()</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">output</span> <span class="o">=</span> <span class="n">grad</span><span class="p">(</span><span class="n">net</span><span class="p">)(</span><span class="n">Tensor</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">ones</span><span class="p">([</span><span class="mi">1</span><span class="p">])</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">float32</span><span class="p">)))</span>
+<span class="go">backward input: (Tensor(shape=[1], dtype=Float32, value= [ 1.00000000e+00]),)</span>
+<span class="go">backward output: (Tensor(shape=[1], dtype=Float32, value= [ 1.00000000e+00]),)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">output</span><span class="p">)</span>
+<span class="go">(Tensor(shape=[1], dtype=Float32, value= [ 2.00000000e+00]),)</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="method">
+<dt id="mindspore.nn.Cell.register_forward_hook">
+<code class="sig-name descname">register_forward_hook</code><span class="sig-paren">(</span><em class="sig-param">hook_fn</em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/mindspore/nn/cell.html#Cell.register_forward_hook"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.nn.Cell.register_forward_hook" title="Permalink to this definition">¶</a></dt>
+<dd><p>Set the Cell forward hook function.</p>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<ul class="simple">
+<li><p>The <cite>register_forward_hook(hook_fn)</cite> does not work in graph mode or ms_function.</p></li>
+<li><p>‘hook_fn’ must be defined as the following code.
+<cite>cell_id</cite> is the information of registered Cell object, including name and ID. <cite>inputs</cite> is the forward
+input objects passed to the Cell. <cite>output</cite> is the forward output object of the Cell. The ‘hook_fn’ can
+modify the forward output object by returning new forward output object.</p></li>
+<li><p>It should have the following signature:
+hook_fn(cell_id, inputs, output) -&gt; new output object or none.</p></li>
+<li><p>In order to prevent running failed when switching to graph mode, it is not recommended to write it in the
+<cite>construct</cite> function of Cell object. In the pynative mode, if the <cite>register_forward_hook</cite> function is
+called in the <cite>construct</cite> function of the Cell object, a hook function will be added at each run time of
+Cell object.</p></li>
+</ul>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters</dt>
+<dd class="field-odd"><p><strong>hook_fn</strong> (<em>function</em>) – Python function. Forward hook function.</p>
+</dd>
+<dt class="field-even">Returns</dt>
+<dd class="field-even"><p>Handle, it is an instance of <cite>mindspore.common.hook_handle.HookHandle</cite> and corresponding to the <cite>hook_fn</cite> .
+The handle can be used to remove the added <cite>hook_fn</cite> by calling <cite>handle.remove()</cite> .</p>
+</dd>
+<dt class="field-odd">Raises</dt>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/library/exceptions.html#TypeError" title="(in Python v3.8)"><strong>TypeError</strong></a> – If the <cite>hook_fn</cite> is not a function of python.</p>
+</dd>
+</dl>
+<p>Supported Platforms:
+<code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span> <span class="nn">numpy</span> <span class="k">as</span> <span class="nn">np</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span> <span class="nn">mindspore</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span> <span class="nn">mindspore.nn</span> <span class="k">as</span> <span class="nn">nn</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span> <span class="nn">mindspore</span> <span class="kn">import</span> <span class="n">Tensor</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span> <span class="nn">mindspore</span> <span class="kn">import</span> <span class="n">context</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span> <span class="nn">mindspore.ops</span> <span class="kn">import</span> <span class="n">GradOperation</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">context</span><span class="o">.</span><span class="n">set_context</span><span class="p">(</span><span class="n">mode</span><span class="o">=</span><span class="n">context</span><span class="o">.</span><span class="n">PYNATIVE_MODE</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="k">def</span> <span class="nf">forward_hook_fn</span><span class="p">(</span><span class="n">cell_id</span><span class="p">,</span> <span class="n">inputs</span><span class="p">,</span> <span class="n">output</span><span class="p">):</span>
+<span class="gp">... </span>    <span class="nb">print</span><span class="p">(</span><span class="s2">&quot;forward inputs: &quot;</span><span class="p">,</span> <span class="n">inputs</span><span class="p">)</span>
+<span class="gp">... </span>    <span class="nb">print</span><span class="p">(</span><span class="s2">&quot;forward output: &quot;</span><span class="p">,</span> <span class="n">output</span><span class="p">)</span>
+<span class="gp">...</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="k">class</span> <span class="nc">Net</span><span class="p">(</span><span class="n">nn</span><span class="o">.</span><span class="n">Cell</span><span class="p">):</span>
+<span class="gp">... </span>    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="gp">... </span>        <span class="nb">super</span><span class="p">(</span><span class="n">Net</span><span class="p">,</span> <span class="bp">self</span><span class="p">)</span><span class="o">.</span><span class="fm">__init__</span><span class="p">()</span>
+<span class="gp">... </span>        <span class="bp">self</span><span class="o">.</span><span class="n">mul</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">MatMul</span><span class="p">()</span>
+<span class="gp">... </span>        <span class="bp">self</span><span class="o">.</span><span class="n">handle</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">mul</span><span class="o">.</span><span class="n">register_forward_hook</span><span class="p">(</span><span class="n">forward_hook_fn</span><span class="p">)</span>
+<span class="gp">...</span>
+<span class="gp">... </span>    <span class="k">def</span> <span class="nf">construct</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">y</span><span class="p">):</span>
+<span class="gp">... </span>        <span class="n">x</span> <span class="o">=</span> <span class="n">x</span> <span class="o">+</span> <span class="n">x</span>
+<span class="gp">... </span>        <span class="n">x</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">mul</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">y</span><span class="p">)</span>
+<span class="gp">... </span>        <span class="k">return</span> <span class="n">x</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">grad</span> <span class="o">=</span> <span class="n">GradOperation</span><span class="p">(</span><span class="n">get_all</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">net</span> <span class="o">=</span> <span class="n">Net</span><span class="p">()</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">output</span> <span class="o">=</span> <span class="n">grad</span><span class="p">(</span><span class="n">net</span><span class="p">)(</span><span class="n">Tensor</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">ones</span><span class="p">([</span><span class="mi">1</span><span class="p">])</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">float32</span><span class="p">)),</span> <span class="n">Tensor</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">ones</span><span class="p">([</span><span class="mi">1</span><span class="p">])</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">float32</span><span class="p">)))</span>
+<span class="go">forward inputs: (Tensor(shape=[1], dtype=Float32, value= [ 2.00000000e+00]), Tensor(shape=[1],</span>
+<span class="go">                dtype=Float32, value= [ 1.00000000e+00]))</span>
+<span class="go">forward output: 2.0</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">output</span><span class="p">)</span>
+<span class="go">(Tensor(shape=[1], dtype=Float32, value= [ 2.00000000e+00]), Tensor(shape=[1], dtype=Float32,</span>
+<span class="go">value= [ 2.00000000e+00]))</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="method">
+<dt id="mindspore.nn.Cell.register_forward_pre_hook">
+<code class="sig-name descname">register_forward_pre_hook</code><span class="sig-paren">(</span><em class="sig-param">hook_fn</em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/mindspore/nn/cell.html#Cell.register_forward_pre_hook"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.nn.Cell.register_forward_pre_hook" title="Permalink to this definition">¶</a></dt>
+<dd><p>Register forward pre hook function for Cell object.</p>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<ul class="simple">
+<li><p>The <cite>register_forward_pre_hook(hook_fn)</cite> does not work in graph mode or ms_function.</p></li>
+<li><p>‘hook_fn’ must be defined as the following code.
+<cite>cell_id</cite> is the information of registered Cell object, including name and ID. <cite>inputs</cite> is the forward
+input objects passed to the Cell. The ‘hook_fn’ can modify the forward input objects by returning new
+forward input objects.</p></li>
+<li><p>It should have the following signature:
+hook_fn(cell_id, inputs) -&gt; new input objects or none.</p></li>
+<li><p>In order to prevent running failed when switching to graph mode, it is not recommended to write it in the
+<cite>construct</cite> function of Cell object. In the pynative mode, if the <cite>register_forward_pre_hook</cite> function is
+called in the <cite>construct</cite> function of the Cell object, a hook function will be added at each run time of
+Cell object.</p></li>
+</ul>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters</dt>
+<dd class="field-odd"><p><strong>hook_fn</strong> (<em>function</em>) – Python function. Forward pre hook function.</p>
+</dd>
+<dt class="field-even">Returns</dt>
+<dd class="field-even"><p>Handle, it is an instance of <cite>mindspore.common.hook_handle.HookHandle</cite> and corresponding to the <cite>hook_fn</cite> .
+The handle can be used to remove the added <cite>hook_fn</cite> by calling <cite>handle.remove()</cite> .</p>
+</dd>
+<dt class="field-odd">Raises</dt>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/library/exceptions.html#TypeError" title="(in Python v3.8)"><strong>TypeError</strong></a> – If the <cite>hook_fn</cite> is not a function of python.</p>
+</dd>
+</dl>
+<p>Supported Platforms:
+<code class="docutils literal notranslate"><span class="pre">Ascend</span></code> <code class="docutils literal notranslate"><span class="pre">GPU</span></code> <code class="docutils literal notranslate"><span class="pre">CPU</span></code></p>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span> <span class="nn">numpy</span> <span class="k">as</span> <span class="nn">np</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span> <span class="nn">mindspore</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span> <span class="nn">mindspore.nn</span> <span class="k">as</span> <span class="nn">nn</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span> <span class="nn">mindspore</span> <span class="kn">import</span> <span class="n">Tensor</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span> <span class="nn">mindspore</span> <span class="kn">import</span> <span class="n">context</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span> <span class="nn">mindspore.ops</span> <span class="kn">import</span> <span class="n">GradOperation</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">context</span><span class="o">.</span><span class="n">set_context</span><span class="p">(</span><span class="n">mode</span><span class="o">=</span><span class="n">context</span><span class="o">.</span><span class="n">PYNATIVE_MODE</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="k">def</span> <span class="nf">forward_pre_hook_fn</span><span class="p">(</span><span class="n">cell_id</span><span class="p">,</span> <span class="n">inputs</span><span class="p">):</span>
+<span class="gp">... </span>    <span class="nb">print</span><span class="p">(</span><span class="s2">&quot;forward inputs: &quot;</span><span class="p">,</span> <span class="n">inputs</span><span class="p">)</span>
+<span class="gp">...</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="k">class</span> <span class="nc">Net</span><span class="p">(</span><span class="n">nn</span><span class="o">.</span><span class="n">Cell</span><span class="p">):</span>
+<span class="gp">... </span>    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="gp">... </span>        <span class="nb">super</span><span class="p">(</span><span class="n">Net</span><span class="p">,</span> <span class="bp">self</span><span class="p">)</span><span class="o">.</span><span class="fm">__init__</span><span class="p">()</span>
+<span class="gp">... </span>        <span class="bp">self</span><span class="o">.</span><span class="n">mul</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">MatMul</span><span class="p">()</span>
+<span class="gp">... </span>        <span class="bp">self</span><span class="o">.</span><span class="n">handle</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">mul</span><span class="o">.</span><span class="n">register_forward_pre_hook</span><span class="p">(</span><span class="n">forward_pre_hook_fn</span><span class="p">)</span>
+<span class="gp">...</span>
+<span class="gp">... </span>    <span class="k">def</span> <span class="nf">construct</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">y</span><span class="p">):</span>
+<span class="gp">... </span>        <span class="n">x</span> <span class="o">=</span> <span class="n">x</span> <span class="o">+</span> <span class="n">x</span>
+<span class="gp">... </span>        <span class="n">x</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">mul</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">y</span><span class="p">)</span>
+<span class="gp">... </span>        <span class="k">return</span> <span class="n">x</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">grad</span> <span class="o">=</span> <span class="n">GradOperation</span><span class="p">(</span><span class="n">get_all</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">net</span> <span class="o">=</span> <span class="n">Net</span><span class="p">()</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">output</span> <span class="o">=</span> <span class="n">grad</span><span class="p">(</span><span class="n">net</span><span class="p">)(</span><span class="n">Tensor</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">ones</span><span class="p">([</span><span class="mi">1</span><span class="p">])</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">float32</span><span class="p">)),</span> <span class="n">Tensor</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">ones</span><span class="p">([</span><span class="mi">1</span><span class="p">])</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">float32</span><span class="p">)))</span>
+<span class="go">forward inputs: (Tensor(shape=[1], dtype=Float32, value= [ 2.00000000e+00]), Tensor(shape=[1],</span>
+<span class="go">                dtype=Float32, value= [ 1.00000000e+00]))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">output</span><span class="p">)</span>
+<span class="go">(Tensor(shape=[1], dtype=Float32, value= [ 2.00000000e+00]), Tensor(shape=[1], dtype=Float32,</span>
+<span class="go">value= [ 2.00000000e+00]))</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="method">
+<dt id="mindspore.nn.Cell.remove_redundant_parameters">
+<code class="sig-name descname">remove_redundant_parameters</code><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/mindspore/nn/cell.html#Cell.remove_redundant_parameters"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.nn.Cell.remove_redundant_parameters" title="Permalink to this definition">¶</a></dt>
+<dd><p>Remove the redundant parameters.</p>
+<p>This interface usually needs not to be used explicitly.</p>
+</dd></dl>
+
+<dl class="method">
+<dt id="mindspore.nn.Cell.run_construct">
+<code class="sig-name descname">run_construct</code><span class="sig-paren">(</span><em class="sig-param">cast_inputs</em>, <em class="sig-param">kwargs</em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/mindspore/nn/cell.html#Cell.run_construct"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.nn.Cell.run_construct" title="Permalink to this definition">¶</a></dt>
+<dd><p>Run the construct function.</p>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>This function will be removed in a future version. It is not recommended to call this function.</p>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters</dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>cast_inputs</strong> (<a class="reference external" href="https://docs.python.org/library/stdtypes.html#tuple" title="(in Python v3.8)"><em>tuple</em></a>) – The input objects of Cell.</p></li>
+<li><p><strong>kwargs</strong> (<a class="reference external" href="https://docs.python.org/library/stdtypes.html#dict" title="(in Python v3.8)"><em>dict</em></a>) – Provide keyword arguments.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns</dt>
+<dd class="field-even"><p>output, the output object of Cell.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="method">
+<dt id="mindspore.nn.Cell.set_auto_parallel">
+<code class="sig-name descname">set_auto_parallel</code><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/mindspore/nn/cell.html#Cell.set_auto_parallel"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.nn.Cell.set_auto_parallel" title="Permalink to this definition">¶</a></dt>
+<dd><p>Set the cell to auto parallel mode.</p>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>If a cell needs to use the auto parallel or semi auto parallel mode for training, evaluation or prediction,
+this interface needs to be called by the cell.</p>
+</div>
+</dd></dl>
+
+<dl class="method">
+<dt id="mindspore.nn.Cell.set_boost">
+<code class="sig-name descname">set_boost</code><span class="sig-paren">(</span><em class="sig-param">boost_type</em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/mindspore/nn/cell.html#Cell.set_boost"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.nn.Cell.set_boost" title="Permalink to this definition">¶</a></dt>
+<dd><p>In order to improve the network performance, configure the network auto enable to
+accelerate the algorithm in the algorithm library.</p>
+<p>If <cite>boost_type</cite> is not in the algorithm library. Please view the algorithm in the algorithm library through
+<a class="reference external" href="https://gitee.com/mindspore/mindspore/tree/master/mindspore/python/mindspore/boost">algorithm library</a>.</p>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>Some acceleration algorithms may affect the accuracy of the network, please choose carefully.</p>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters</dt>
+<dd class="field-odd"><p><strong>boost_type</strong> (<a class="reference external" href="https://docs.python.org/library/stdtypes.html#str" title="(in Python v3.8)"><em>str</em></a>) – accelerate algorithm.</p>
+</dd>
+<dt class="field-even">Returns</dt>
+<dd class="field-even"><p>Cell, the cell itself.</p>
+</dd>
+<dt class="field-odd">Raises</dt>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/library/exceptions.html#ValueError" title="(in Python v3.8)"><strong>ValueError</strong></a> – If boost_type is not in the algorithm library.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="method">
+<dt id="mindspore.nn.Cell.set_broadcast_flag">
+<code class="sig-name descname">set_broadcast_flag</code><span class="sig-paren">(</span><em class="sig-param">mode=True</em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/mindspore/nn/cell.html#Cell.set_broadcast_flag"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.nn.Cell.set_broadcast_flag" title="Permalink to this definition">¶</a></dt>
+<dd><p>Set parameter broadcast mode for this cell.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters</dt>
+<dd class="field-odd"><p><strong>mode</strong> (<a class="reference external" href="https://docs.python.org/library/functions.html#bool" title="(in Python v3.8)"><em>bool</em></a>) – Specifies whether the mode is parameter broadcast. Default: True.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="method">
+<dt id="mindspore.nn.Cell.set_comm_fusion">
+<code class="sig-name descname">set_comm_fusion</code><span class="sig-paren">(</span><em class="sig-param">fusion_type</em>, <em class="sig-param">recurse=True</em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/mindspore/nn/cell.html#Cell.set_comm_fusion"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.nn.Cell.set_comm_fusion" title="Permalink to this definition">¶</a></dt>
+<dd><dl class="simple">
+<dt>Set <cite>comm_fusion</cite> for all the parameters in this cell. Please refer to the description of</dt><dd><p><a class="reference internal" href="../mindspore/mindspore.Parameter.html#mindspore.Parameter.comm_fusion" title="mindspore.Parameter.comm_fusion"><code class="xref py py-class docutils literal notranslate"><span class="pre">mindspore.Parameter.comm_fusion</span></code></a>.</p>
+</dd>
+</dl>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>The value of attribute will be overwritten when the function is called multiply.</p>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters</dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>fusion_type</strong> (<a class="reference external" href="https://docs.python.org/library/functions.html#int" title="(in Python v3.8)"><em>int</em></a>) – The value of <cite>comm_fusion</cite>.</p></li>
+<li><p><strong>recurse</strong> (<a class="reference external" href="https://docs.python.org/library/functions.html#bool" title="(in Python v3.8)"><em>bool</em></a>) – Whether sets the trainable parameters of subcells. Default: True.</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="method">
+<dt id="mindspore.nn.Cell.set_data_parallel">
+<code class="sig-name descname">set_data_parallel</code><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/mindspore/nn/cell.html#Cell.set_data_parallel"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.nn.Cell.set_data_parallel" title="Permalink to this definition">¶</a></dt>
+<dd><p>For all primitive ops in this cell(including ops of cells that wrapped by this cell),
+if parallel strategy is not specified, then instead of auto-searching, data parallel
+strategy will be generated for those primitive ops.</p>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>Only effective while using auto_parallel_context = ParallelMode.AUTO_PARALLEL under graph mode.</p>
+</div>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span> <span class="nn">mindspore.nn</span> <span class="k">as</span> <span class="nn">nn</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">net</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">Dense</span><span class="p">(</span><span class="mi">3</span><span class="p">,</span> <span class="mi">4</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">net</span><span class="o">.</span><span class="n">set_data_parallel</span><span class="p">()</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="method">
+<dt id="mindspore.nn.Cell.set_grad">
+<code class="sig-name descname">set_grad</code><span class="sig-paren">(</span><em class="sig-param">requires_grad=True</em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/mindspore/nn/cell.html#Cell.set_grad"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.nn.Cell.set_grad" title="Permalink to this definition">¶</a></dt>
+<dd><p>Sets the cell flag for gradient. In pynative mode, this parameter specifies whether the network requires
+gradients. If true, the backward network needed to compute the gradients will be generated when the forward
+network is executed.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters</dt>
+<dd class="field-odd"><p><strong>requires_grad</strong> (<a class="reference external" href="https://docs.python.org/library/functions.html#bool" title="(in Python v3.8)"><em>bool</em></a>) – Specifies if the net need to grad, if it is
+true, the cell will construct backward network in pynative mode. Default: True.</p>
+</dd>
+<dt class="field-even">Returns</dt>
+<dd class="field-even"><p>Cell, the cell itself.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="method">
+<dt id="mindspore.nn.Cell.set_inputs">
+<code class="sig-name descname">set_inputs</code><span class="sig-paren">(</span><em class="sig-param">*inputs</em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/mindspore/nn/cell.html#Cell.set_inputs"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.nn.Cell.set_inputs" title="Permalink to this definition">¶</a></dt>
+<dd><p>Save set inputs for computation graph.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters</dt>
+<dd class="field-odd"><p><strong>inputs</strong> (<a class="reference external" href="https://docs.python.org/library/stdtypes.html#tuple" title="(in Python v3.8)"><em>tuple</em></a>) – Inputs of the Cell object.</p>
+</dd>
+</dl>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">n</span> <span class="o">=</span> <span class="n">Net</span><span class="p">()</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">input_dyn</span> <span class="o">=</span> <span class="n">Tensor</span><span class="p">(</span><span class="n">shape</span> <span class="o">=</span> <span class="p">[</span><span class="mi">3</span><span class="p">,</span> <span class="kc">None</span><span class="p">],</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">type</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">net</span><span class="o">.</span><span class="n">set_inputs</span><span class="p">(</span><span class="n">input_dyn</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">input1</span> <span class="o">=</span> <span class="n">Tensor</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">random</span><span class="p">([</span><span class="mi">3</span><span class="p">,</span> <span class="mi">10</span><span class="p">]),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">type</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">output</span> <span class="o">=</span> <span class="n">net</span><span class="p">(</span><span class="n">input1</span><span class="p">)</span>
+</pre></div>
+</div>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>This is an experimental interface that is subject to change or deletion.</p>
+</div>
+</dd></dl>
+
+<dl class="method">
+<dt id="mindspore.nn.Cell.set_parallel_input_with_inputs">
+<code class="sig-name descname">set_parallel_input_with_inputs</code><span class="sig-paren">(</span><em class="sig-param">*inputs</em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/mindspore/nn/cell.html#Cell.set_parallel_input_with_inputs"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.nn.Cell.set_parallel_input_with_inputs" title="Permalink to this definition">¶</a></dt>
+<dd><p>Slice inputs tensors by parallel strategies.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters</dt>
+<dd class="field-odd"><p><strong>inputs</strong> (<a class="reference external" href="https://docs.python.org/library/stdtypes.html#tuple" title="(in Python v3.8)"><em>tuple</em></a>) – inputs of construct method.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="method">
+<dt id="mindspore.nn.Cell.set_param_fl">
+<code class="sig-name descname">set_param_fl</code><span class="sig-paren">(</span><em class="sig-param">push_to_server=False</em>, <em class="sig-param">pull_from_server=False</em>, <em class="sig-param">requires_aggr=True</em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/mindspore/nn/cell.html#Cell.set_param_fl"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.nn.Cell.set_param_fl" title="Permalink to this definition">¶</a></dt>
+<dd><p>Set the way of parameter and server interaction.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters</dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>push_to_server</strong> (<a class="reference external" href="https://docs.python.org/library/functions.html#bool" title="(in Python v3.8)"><em>bool</em></a>) – Whether the parameter should be pushed to server. Default: False.</p></li>
+<li><p><strong>pull_from_server</strong> (<a class="reference external" href="https://docs.python.org/library/functions.html#bool" title="(in Python v3.8)"><em>bool</em></a>) – Whether the parameter should be pulled from server. Default: False.</p></li>
+<li><p><strong>requires_aggr</strong> (<a class="reference external" href="https://docs.python.org/library/functions.html#bool" title="(in Python v3.8)"><em>bool</em></a>) – Whether the parameter should be aggregated in the server. Default: True.</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="method">
+<dt id="mindspore.nn.Cell.set_param_ps">
+<code class="sig-name descname">set_param_ps</code><span class="sig-paren">(</span><em class="sig-param">recurse=True</em>, <em class="sig-param">init_in_server=False</em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/mindspore/nn/cell.html#Cell.set_param_ps"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.nn.Cell.set_param_ps" title="Permalink to this definition">¶</a></dt>
+<dd><p>Set whether the trainable parameters are updated by parameter server and whether the
+trainable parameters are initialized on server.</p>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>It only works when a running task is in the parameter server mode.</p>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters</dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>recurse</strong> (<a class="reference external" href="https://docs.python.org/library/functions.html#bool" title="(in Python v3.8)"><em>bool</em></a>) – Whether sets the trainable parameters of subcells. Default: True.</p></li>
+<li><p><strong>init_in_server</strong> (<a class="reference external" href="https://docs.python.org/library/functions.html#bool" title="(in Python v3.8)"><em>bool</em></a>) – Whether trainable parameters updated by parameter server are
+initialized on server. Default: False.</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="method">
+<dt id="mindspore.nn.Cell.set_train">
+<code class="sig-name descname">set_train</code><span class="sig-paren">(</span><em class="sig-param">mode=True</em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/mindspore/nn/cell.html#Cell.set_train"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.nn.Cell.set_train" title="Permalink to this definition">¶</a></dt>
+<dd><p>Sets the cell to training mode.</p>
+<p>The cell itself and all children cells will be set to training mode. Layers that have different constructions
+for training and predicting, such as <cite>BatchNorm</cite>, will distinguish between the branches by this attribute. If
+set to true, the training branch will be executed, otherwise another branch.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters</dt>
+<dd class="field-odd"><p><strong>mode</strong> (<a class="reference external" href="https://docs.python.org/library/functions.html#bool" title="(in Python v3.8)"><em>bool</em></a>) – Specifies whether the model is training. Default: True.</p>
+</dd>
+<dt class="field-even">Returns</dt>
+<dd class="field-even"><p>Cell, the cell itself.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="method">
+<dt id="mindspore.nn.Cell.shard">
+<code class="sig-name descname">shard</code><span class="sig-paren">(</span><em class="sig-param">in_axes</em>, <em class="sig-param">out_axes</em>, <em class="sig-param">device=&quot;Ascend&quot;</em>, <em class="sig-param">level=0</em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/mindspore/nn/cell.html#Cell.shard"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.nn.Cell.shard" title="Permalink to this definition">¶</a></dt>
+<dd><p>Defining the input and output layouts of this cell and the parallel strategies of remaining ops will be
+generated by sharding propagation. In_axes and out_axes define the input and output layout respectively.
+In_axes/Out_axes should be a tuple each element of which corresponds to the desired layout of
+this input/output and None represents data_parallel.</p>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>Only effective in PYNATIVE_MODE and in either ParallelMode.AUTO_PARALLEL with
+search_mode in auto_parallel_context set as sharding_propagation.</p>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters</dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>in_axes</strong> (<a class="reference external" href="https://docs.python.org/library/stdtypes.html#tuple" title="(in Python v3.8)"><em>tuple</em></a>) – Define the layout of inputs, each element of the tuple should be a tuple or None. Tuple
+defines the layout of the corresponding input and None represents a data parallel strategy.</p></li>
+<li><p><strong>out_axes</strong> (<a class="reference external" href="https://docs.python.org/library/stdtypes.html#tuple" title="(in Python v3.8)"><em>tuple</em></a>) – Define the layout of outputs similar with in_axes.</p></li>
+<li><p><strong>device</strong> (<em>string</em>) – Select a certain device target. It is not in use right now.
+Support [“CPU”, “GPU”, “Ascend”]. Default: “Ascend”.</p></li>
+<li><p><strong>level</strong> (<a class="reference external" href="https://docs.python.org/library/functions.html#int" title="(in Python v3.8)"><em>int</em></a>) – Option for parallel strategy infer algorithm, namely the object function, maximize computation
+over communication ratio, maximize speed performance, minimize memory usage etc. It is not in
+use right now. Support [“0”, “1”, “2”]. Default: “0”.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns</dt>
+<dd class="field-even"><p>Cell, the cell itself.</p>
+</dd>
+</dl>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span> <span class="nn">mindspore.nn</span> <span class="k">as</span> <span class="nn">nn</span>
+<span class="go">&gt;&gt;&gt;</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="k">class</span> <span class="nc">Block</span><span class="p">(</span><span class="n">nn</span><span class="o">.</span><span class="n">Cell</span><span class="p">):</span>
+<span class="gp">... </span>  <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="gp">... </span>    <span class="bp">self</span><span class="o">.</span><span class="n">dense1</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">Dense</span><span class="p">(</span><span class="mi">10</span><span class="p">,</span> <span class="mi">10</span><span class="p">)</span>
+<span class="gp">... </span>    <span class="bp">self</span><span class="o">.</span><span class="n">relu</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">ReLU</span><span class="p">()</span>
+<span class="gp">... </span>    <span class="bp">self</span><span class="o">.</span><span class="n">dense2</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">Dense2</span><span class="p">(</span><span class="mi">10</span><span class="p">,</span> <span class="mi">10</span><span class="p">)</span>
+<span class="gp">... </span>  <span class="k">def</span> <span class="nf">construct</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">x</span><span class="p">):</span>
+<span class="gp">... </span>    <span class="n">x</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">relu</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">dense2</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">relu</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">dense1</span><span class="p">(</span><span class="n">x</span><span class="p">))))</span>
+<span class="gp">... </span>    <span class="k">return</span> <span class="n">x</span>
+<span class="go">&gt;&gt;&gt;</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="k">class</span> <span class="nc">example</span><span class="p">(</span><span class="n">nn</span><span class="o">.</span><span class="n">Cell</span><span class="p">):</span>
+<span class="gp">... </span>  <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="gp">... </span>    <span class="bp">self</span><span class="o">.</span><span class="n">block1</span> <span class="o">=</span> <span class="n">Block</span><span class="p">()</span>
+<span class="gp">... </span>    <span class="bp">self</span><span class="o">.</span><span class="n">block2</span> <span class="o">=</span> <span class="n">Block</span><span class="p">()</span>
+<span class="gp">... </span>    <span class="bp">self</span><span class="o">.</span><span class="n">block2</span><span class="o">.</span><span class="n">shard</span><span class="p">(</span><span class="n">in_axes</span><span class="o">=</span><span class="p">((</span><span class="mi">2</span><span class="p">,</span> <span class="mi">1</span><span class="p">),),</span> <span class="n">out_axes</span><span class="o">=</span><span class="p">(</span><span class="kc">None</span><span class="p">,))</span>
+<span class="gp">... </span> <span class="k">def</span> <span class="nf">construct</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">x</span><span class="p">):</span>
+<span class="gp">... </span>   <span class="n">x</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">block1</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
+<span class="gp">... </span>   <span class="n">x</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">block2</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
+<span class="gp">... </span>   <span class="k">return</span> <span class="n">x</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="method">
+<dt id="mindspore.nn.Cell.to_float">
+<code class="sig-name descname">to_float</code><span class="sig-paren">(</span><em class="sig-param">dst_type</em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/mindspore/nn/cell.html#Cell.to_float"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.nn.Cell.to_float" title="Permalink to this definition">¶</a></dt>
+<dd><p>Add cast on all inputs of cell and child cells to run with certain float type.</p>
+<p>If <cite>dst_type</cite> is <cite>mindspore.dtype.float16</cite>, all the inputs of Cell, including input, Parameter and Tensor, will
+be cast to float16. Please refer to the usage in source code of <a class="reference internal" href="../mindspore/mindspore.build_train_network.html#mindspore.build_train_network" title="mindspore.build_train_network"><code class="xref py py-func docutils literal notranslate"><span class="pre">mindspore.build_train_network()</span></code></a>.</p>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>Multiple calls will overwrite.</p>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters</dt>
+<dd class="field-odd"><p><strong>dst_type</strong> (<a class="reference internal" href="../mindspore.html#mindspore.dtype" title="mindspore.dtype"><code class="xref py py-class docutils literal notranslate"><span class="pre">mindspore.dtype</span></code></a>) – Transfer cell to run with dst_type.
+dst_type can be <cite>mstype.float16</cite> or <cite>mstype.float32</cite>.</p>
+</dd>
+<dt class="field-even">Returns</dt>
+<dd class="field-even"><p>Cell, the cell itself.</p>
+</dd>
+<dt class="field-odd">Raises</dt>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/library/exceptions.html#ValueError" title="(in Python v3.8)"><strong>ValueError</strong></a> – If dst_type is not mstype.float32 or mstype.float16.</p>
+</dd>
+</dl>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span> <span class="nn">mindspore.nn</span> <span class="k">as</span> <span class="nn">nn</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span> <span class="nn">mindspore</span> <span class="kn">import</span> <span class="n">dtype</span> <span class="k">as</span> <span class="n">mstype</span>
+<span class="go">&gt;&gt;&gt;</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">net</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">Conv2d</span><span class="p">(</span><span class="mi">120</span><span class="p">,</span> <span class="mi">240</span><span class="p">,</span> <span class="mi">4</span><span class="p">,</span> <span class="n">has_bias</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">weight_init</span><span class="o">=</span><span class="s1">&#39;normal&#39;</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">net</span><span class="o">.</span><span class="n">to_float</span><span class="p">(</span><span class="n">mstype</span><span class="o">.</span><span class="n">float16</span><span class="p">)</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="method">
+<dt id="mindspore.nn.Cell.trainable_params">
+<code class="sig-name descname">trainable_params</code><span class="sig-paren">(</span><em class="sig-param">recurse=True</em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/mindspore/nn/cell.html#Cell.trainable_params"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.nn.Cell.trainable_params" title="Permalink to this definition">¶</a></dt>
+<dd><p>Returns all trainable parameters.</p>
+<p>Returns a list of all trainable parameters.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters</dt>
+<dd class="field-odd"><p><strong>recurse</strong> (<a class="reference external" href="https://docs.python.org/library/functions.html#bool" title="(in Python v3.8)"><em>bool</em></a>) – Whether contains the trainable parameters of subcells. Default: True.</p>
+</dd>
+<dt class="field-even">Returns</dt>
+<dd class="field-even"><p>List, the list of trainable parameters.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="method">
+<dt id="mindspore.nn.Cell.untrainable_params">
+<code class="sig-name descname">untrainable_params</code><span class="sig-paren">(</span><em class="sig-param">recurse=True</em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/mindspore/nn/cell.html#Cell.untrainable_params"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.nn.Cell.untrainable_params" title="Permalink to this definition">¶</a></dt>
+<dd><p>Returns all untrainable parameters.</p>
+<p>Returns a list of all untrainable parameters.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters</dt>
+<dd class="field-odd"><p><strong>recurse</strong> (<a class="reference external" href="https://docs.python.org/library/functions.html#bool" title="(in Python v3.8)"><em>bool</em></a>) – Whether contains the untrainable parameters of subcells. Default: True.</p>
+</dd>
+<dt class="field-even">Returns</dt>
+<dd class="field-even"><p>List, the list of untrainable parameters.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="method">
+<dt id="mindspore.nn.Cell.update_cell_prefix">
+<code class="sig-name descname">update_cell_prefix</code><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/mindspore/nn/cell.html#Cell.update_cell_prefix"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.nn.Cell.update_cell_prefix" title="Permalink to this definition">¶</a></dt>
+<dd><p>Update the all child cells’ self.param_prefix.</p>
+<p>After being invoked, it can get all the cell’s children’s name prefix by ‘_param_prefix’.</p>
+</dd></dl>
+
+<dl class="method">
+<dt id="mindspore.nn.Cell.update_cell_type">
+<code class="sig-name descname">update_cell_type</code><span class="sig-paren">(</span><em class="sig-param">cell_type</em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/mindspore/nn/cell.html#Cell.update_cell_type"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.nn.Cell.update_cell_type" title="Permalink to this definition">¶</a></dt>
+<dd><p>The current cell type is updated when a quantization aware training network is encountered.</p>
+<p>After being invoked, it can set the cell type to ‘cell_type’.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters</dt>
+<dd class="field-odd"><p><strong>cell_type</strong> (<a class="reference external" href="https://docs.python.org/library/stdtypes.html#str" title="(in Python v3.8)"><em>str</em></a>) – The type of cell to be updated, cell_type can be “quant” or “second-order”.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="method">
+<dt id="mindspore.nn.Cell.update_parameters_name">
+<code class="sig-name descname">update_parameters_name</code><span class="sig-paren">(</span><em class="sig-param">prefix=&quot;&quot;</em>, <em class="sig-param">recurse=True</em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/mindspore/nn/cell.html#Cell.update_parameters_name"><span class="viewcode-link">[source]</span></a><a class="headerlink" href="#mindspore.nn.Cell.update_parameters_name" title="Permalink to this definition">¶</a></dt>
+<dd><p>Updates the names of parameters with given prefix string.</p>
+<p>Adds the given prefix to the names of parameters.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters</dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>prefix</strong> (<a class="reference external" href="https://docs.python.org/library/stdtypes.html#str" title="(in Python v3.8)"><em>str</em></a>) – The prefix string. Default: ‘’.</p></li>
+<li><p><strong>recurse</strong> (<a class="reference external" href="https://docs.python.org/library/functions.html#bool" title="(in Python v3.8)"><em>bool</em></a>) – Whether contains the parameters of subcells. Default: True.</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+</dd></dl>
+
+</div>
+
+
+           </div>
+           
+          </div>
+          <footer>
+    <div class="rst-footer-buttons" role="navigation" aria-label="footer navigation">
+        <a href="mindspore.nn.GraphCell.html" class="btn btn-neutral float-right" title="mindspore.nn.GraphCell" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+        <a href="../mindspore.nn.html" class="btn btn-neutral float-left" title="mindspore.nn" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>
+        &#169; Copyright 2021, MindSpore.
+
+    </p>
+  </div>
+    
+    
+    
+    Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    
+    provided by <a href="https://readthedocs.org">Read the Docs</a>. 
+
+</footer>
+        </div>
+      </div>
+
+    </section>
+
+  </div>
+  
+
+  <script type="text/javascript">
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script>
+
+  
+  
+    
+   
+
+</body>
+</html>
