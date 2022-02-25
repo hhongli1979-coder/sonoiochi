@@ -1,0 +1,2 @@
+class_b_0.avi 2
+class_b_1.avi 1

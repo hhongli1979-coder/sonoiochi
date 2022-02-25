@@ -2724,3 +2724,47 @@ def check_multi30k_dataset(method):
         return method(self, *args, **kwargs)
 
     return new_method
+
+
+def check_hmdb51_dataset(method):
+    """A wrapper that wraps a parameter checker around the original HMDB51Dataset."""
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        _, param_dict = parse_user_args(method, *args, **kwargs)
+
+        nreq_param_int = ['num_samples', 'num_parallel_workers', 'num_shards',
+                          'shard_id', 'frames_per_clip', 'step_between_clips',
+                          'frame_rate', 'fold']
+        nreq_param_bool = ['shuffle']
+        validate_dataset_param_value(nreq_param_int, param_dict, int)
+        validate_dataset_param_value(nreq_param_bool, param_dict, bool)
+        check_sampler_shuffle_shard_options(param_dict)
+
+        dataset_dir = param_dict.get('dataset_dir')
+        check_dir(dataset_dir)
+
+        annotation_dir = param_dict.get('annotation_dir')
+        check_dir(annotation_dir)
+
+        frames_per_clip = param_dict.get('frames_per_clip')
+        check_pos_int32(frames_per_clip, 'frames_per_clip')
+
+        step_between_clips = param_dict.get('step_between_clips')
+        if step_between_clips is not None:
+            check_pos_int32(step_between_clips, 'step_between_clips')
+
+        frame_rate = param_dict.get('frame_rate')
+        if frame_rate is not None:
+            check_pos_int32(frame_rate, 'frame_rate')
+
+        fold = param_dict.get('fold')
+        if fold is not None:
+            check_value(fold, [1, 3], 'fold')
+
+        usage = param_dict.get('usage')
+        if usage is not None:
+            check_valid_str(usage, ["train", "test", "all"], "usage")
+
+        return method(self, *args, **kwargs)
+
+    return new_method

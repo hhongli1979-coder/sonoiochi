@@ -49,6 +49,7 @@ __all__ = ["Caltech101Dataset",        # Vision
            "FashionMnistDataset",      # Vision
            "FlickrDataset",            # Vision
            "Flowers102Dataset",        # Vision
+           "HMDB51Dataset",            # Vision
            "ImageFolderDataset",       # Vision
            "LSUNDataset",              # Vision
            "KMnistDataset",            # Vision

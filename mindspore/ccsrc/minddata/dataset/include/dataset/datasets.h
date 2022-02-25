@@ -2838,6 +2838,135 @@ inline std::shared_ptr<GTZANDataset> MS_API GTZAN(const std::string &dataset_dir
   return std::make_shared<GTZANDataset>(StringToChar(dataset_dir), StringToChar(usage), sampler, cache);
 }
 
+/// \class HMDB51Dataset.
+/// \brief A source dataset for reading and parsing HMDB51 dataset.
+class MS_API HMDB51Dataset : public Dataset {
+ public:
+  /// \brief Constructor of HMDB51Dataset.
+  /// \param[in] dataset_dir Video files directory.
+  /// \param[in] annotation_dir Split files directory.
+  /// \param[in] frames_per_clip The frame number in clip.
+  /// \param[in] step_between_clips The frame number between clips.
+  /// \param[in] frame_rate Resample frame rate.
+  /// \param[in] fold Which fold to use. Should be between 1 and 3.
+  /// \param[in] usage Specify the 'train', 'test' part or 'all' parts of dataset.
+  /// \param[in] sampler Shared pointer to a sampler object used to choose samples from the dataset.
+  /// \param[in] cache Tensor cache to use.
+  HMDB51Dataset(const std::vector<char> &dataset_dir, const std::vector<char> &annotation_dir, int32_t frames_per_clip,
+                int32_t step_between_clips, int32_t frame_rate, int32_t fold, const std::vector<char> &usage,
+                const std::shared_ptr<Sampler> &sampler, const std::shared_ptr<DatasetCache> &cache);
+
+  /// \brief Constructor of HMDB51Dataset.
+  /// \param[in] dataset_dir Video files directory.
+  /// \param[in] annotation_dir Split files directory.
+  /// \param[in] frames_per_clip The frame number in clip.
+  /// \param[in] step_between_clips The frame number between clips.
+  /// \param[in] frame_rate Resample frame rate.
+  /// \param[in] fold Which fold to use. Should be between 1 and 3.
+  /// \param[in] usage Specify the 'train', 'test' part or 'all' parts of dataset.
+  /// \param[in] sampler Raw pointer to a sampler object used to choose samples from the dataset.
+  /// \param[in] cache Tensor cache to use.
+  HMDB51Dataset(const std::vector<char> &dataset_dir, const std::vector<char> &annotation_dir, int32_t frames_per_clip,
+                int32_t step_between_clips, int32_t frame_rate, int32_t fold, const std::vector<char> &usage,
+                const Sampler *sampler, const std::shared_ptr<DatasetCache> &cache);
+
+  /// \brief Constructor of HMDB51Dataset.
+  /// \param[in] dataset_dir Video files directory.
+  /// \param[in] annotation_dir Split files directory.
+  /// \param[in] frames_per_clip The frame number in clip.
+  /// \param[in] step_between_clips The frame number between clips.
+  /// \param[in] frame_rate Resample frame rate.
+  /// \param[in] fold Which fold to use. Should be between 1 and 3.
+  /// \param[in] usage Specify the 'train', 'test' part or 'all' parts of dataset.
+  /// \param[in] sampler Sampler object used to choose samples from the dataset.
+  /// \param[in] cache Tensor cache to use.
+  HMDB51Dataset(const std::vector<char> &dataset_dir, const std::vector<char> &annotation_dir, int32_t frames_per_clip,
+                int32_t step_between_clips, int32_t frame_rate, int32_t fold, const std::vector<char> &usage,
+                const std::reference_wrapper<Sampler> &sampler, const std::shared_ptr<DatasetCache> &cache);
+
+  /// \brief Destructor of HMDB51Dataset.
+  ~HMDB51Dataset() = default;
+};
+
+/// \brief Function to create a HMDB51Dataset.
+/// \param[in] dataset_dir Video files directory.
+/// \param[in] annotation_dir Split files directory.
+/// \param[in] frames_per_clip The frame number in clip.
+/// \param[in] step_between_clips The frame number between clips (default = 1).
+/// \param[in] frame_rate Resample frame rate (default = 0).
+/// \param[in] fold Which fold to use. Should be between 1 and 3 (default = 1).
+/// \param[in] usage Specify the "train", "test" part or "all" parts of dataset
+///     (default="all", will read all samples).
+/// \param[in] sampler Shared pointer to a sampler object used to choose samples from the dataset
+///     (default = std::make_shared<RandomSampler>()).
+/// \param[in] cache Tensor cache to use (default = nullptr, which means no cache is used).
+/// \return Shared pointer to the HMDB51Dataset.
+/// \par Example
+/// \code
+///      /* Define dataset path and MindData object */
+///      std::string dataset_dir = "/path/to/hmdb51_dataset_directory";
+///      std::string annotation_dir = "/path/to/hmdb51_annotation_directory";
+///      std::shared_ptr<Dataset> ds =
+///        HMDB51(videos_path, splits_path, 1, 3, 1, 0, 3, "test");
+///
+///      /* Create iterator to read dataset */
+///      std::shared_ptr<Iterator> iter = ds->CreateIterator();
+///      std::unordered_map<std::string, mindspore::MSTensor> row;
+///      iter->GetNextRow(&row);
+///
+///      auto video = row["video"];
+///      auto audio = row["audio"];
+///      auto label = row["label"];
+/// \endcode
+inline std::shared_ptr<HMDB51Dataset> MS_API
+HMDB51(const std::string &dataset_dir, const std::string &annotation_dir, int32_t frames_per_clip,
+       int32_t step_between_clips = 1, int32_t frame_rate = 0, int32_t fold = 1, const std::string &usage = "all",
+       const std::shared_ptr<Sampler> &sampler = std::make_shared<RandomSampler>(),
+       const std::shared_ptr<DatasetCache> &cache = nullptr) {
+  return std::make_shared<HMDB51Dataset>(StringToChar(dataset_dir), StringToChar(annotation_dir), frames_per_clip,
+                                         step_between_clips, frame_rate, fold, StringToChar(usage), sampler, cache);
+}
+
+/// \brief Function to create a HMDB51Dataset.
+/// \param[in] dataset_dir Video files directory.
+/// \param[in] annotation_dir Split files directory.
+/// \param[in] frames_per_clip The frame number in clip.
+/// \param[in] step_between_clips The frame number between clips.
+/// \param[in] frame_rate Resample frame rate.
+/// \param[in] fold Which fold to use. Should be between 1 and 3.
+/// \param[in] usage Specify the 'train', 'test' part or 'all' parts of dataset.
+/// \param[in] sampler Raw pointer to a sampler object used to choose samples from the dataset.
+/// \param[in] cache Tensor cache to use (default = nullptr, which means no cache is used).
+/// \return Shared pointer to the HMDB51Dataset.
+inline std::shared_ptr<HMDB51Dataset> MS_API HMDB51(const std::string &dataset_dir, const std::string &annotation_dir,
+                                                    int32_t frames_per_clip, int32_t step_between_clips,
+                                                    int32_t frame_rate, int32_t fold, const std::string &usage,
+                                                    const Sampler *sampler,
+                                                    const std::shared_ptr<DatasetCache> &cache = nullptr) {
+  return std::make_shared<HMDB51Dataset>(StringToChar(dataset_dir), StringToChar(annotation_dir), frames_per_clip,
+                                         step_between_clips, frame_rate, fold, StringToChar(usage), sampler, cache);
+}
+
+/// \brief Function to create a HMDB51Dataset.
+/// \param[in] dataset_dir Video files directory.
+/// \param[in] annotation_dir Split files directory.
+/// \param[in] frames_per_clip The frame number in clip.
+/// \param[in] step_between_clips The frame number between clips.
+/// \param[in] frame_rate Resample frame rate.
+/// \param[in] fold Which fold to use. Should be between 1 and 3.
+/// \param[in] usage Specify the 'train', 'test' part or 'all' parts of dataset.
+/// \param[in] sampler Sampler object used to choose samples from the dataset.
+/// \param[in] cache Tensor cache to use (default = nullptr, which means no cache is used).
+/// \return Shared pointer to the HMDB51Dataset.
+inline std::shared_ptr<HMDB51Dataset> HMDB51(const std::string &dataset_dir, const std::string &annotation_dir,
+                                             int32_t frames_per_clip, int32_t step_between_clips, int32_t frame_rate,
+                                             int32_t fold, const std::string &usage,
+                                             const std::reference_wrapper<Sampler> &sampler,
+                                             const std::shared_ptr<DatasetCache> &cache = nullptr) {
+  return std::make_shared<HMDB51Dataset>(StringToChar(dataset_dir), StringToChar(annotation_dir), frames_per_clip,
+                                         step_between_clips, frame_rate, fold, StringToChar(usage), sampler, cache);
+}
+
 /// \class ImageFolderDataset
 /// \brief A source dataset that reads images from a tree of directories.
 class MS_API ImageFolderDataset : public Dataset {
