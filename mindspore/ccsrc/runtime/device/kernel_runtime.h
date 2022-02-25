@@ -156,6 +156,13 @@ class KernelRuntime {
   void AssignCommunicationNodeOutputMem(MemType type, const AnfNodePtr &node);
   void AssignCommunicationNodeInputMem(MemType type, const AnfNodePtr &node);
   void AssignCommunicationNodeMem(MemType type, const AnfNodePtr &node);
+
+  void UpdateFFTSNodeWorkspace(const session::KernelGraph &graph);
+  void AssignFFTSNodeSubGraphMem(const KernelGraphPtr &graph, const uint8_t *ptr);
+  void AssignFFTSNodeInputMem(MemType type, const AnfNodePtr &node, const KernelGraphPtr &sub_graph);
+  void AssignFFTSNodeOutputMem(const AnfNodePtr &node, const KernelGraphPtr &sub_graph);
+  void AssignFFTSNodeMem(MemType type, const AnfNodePtr &node);
+
   bool LaunchKernelWithPynativeProfiling(kernel::KernelMod *kernel_mod, const std::string &op_name,
                                          const KernelLaunchInfo &kernel_launch_address, void *stream);
 
