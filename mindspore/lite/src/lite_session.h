@@ -107,7 +107,6 @@ class LiteSession : public session::LiteSession {
   int UpdateInputShapeMap();
   int ResizeInputs(const std::vector<mindspore::tensor::MSTensor *> &inputs, const std::vector<std::vector<int>> &dims);
   int SetAllocatorForDelegateKernels(const kernel::LiteKernel *kernel);
-  int PrepareKernels(const Model *model);
   int SetTensorInitRefCount(const Model *model);
 #ifdef ENABLE_V0
   void TensorNameCompatibleWithV0(const lite::Model *model);
@@ -124,6 +123,8 @@ class LiteSession : public session::LiteSession {
 #endif
 
  private:
+  int PrepareTensors(const Model *model);
+  int PrepareKernels();
   int PreCheck(Model *model);
   int InitExecutor();
   void ResetInputsShape(const std::vector<std::vector<int>> &dims);
