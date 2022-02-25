@@ -290,7 +290,7 @@ class _MindsporeFunctionExecutor:
             return None
         new_inputs = []
         for i in args_list:
-            if isinstance(i, (Tensor, CSRTensor)):
+            if isinstance(i, (Tensor, CSRTensor, COOTensor)):
                 new_inputs.append(i)
             elif context.get_context("grad_for_scalar") and isinstance(i, (int, float)):
                 new_inputs.append(i)
@@ -504,6 +504,9 @@ class _PynativeExecutor:
 
     def is_top_cell(self):
         return self._executor.is_top_cell()
+
+    def set_hook_changed(self, cell):
+        self._executor.set_hook_changed(cell)
 
     def __call__(self, obj, *args, **kwargs):
         args = args + tuple(kwargs.values())

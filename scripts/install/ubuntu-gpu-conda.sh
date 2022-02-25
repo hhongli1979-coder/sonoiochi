@@ -1,26 +1,74 @@
 #!/bin/bash
-set -ex
+# Copyright 2022 Huawei Technologies Co., Ltd
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+# ============================================================================
 
-MINDSPORE_VERSION=${MINDSPORE_VERSION:-1.5.0}
-PYTHON_VERSION=${PYTHON_VERSION:-3.7.5}
-MINDSPORE_VERSION=${MINDSPORE_VERSION:-1.5.0}
-CUDA_VERSION=${CUDA_VERSION:-11.1.1-1}
-LIB_CUDA_VERSION=${LIB_CUDA_VERSION:-8.0.5.39-1+cuda11.1}
-DISTRIBUTED=${DISTRIBUTED:-false}
-CUDATOOLKIT_VERSION=${CUDATOOLKIT_VERSION:-11.1}
-CUDNN_VERSION=${CUDNN_VERSION:-8.0.5}
+# Prepare and Install mindspore gpu by conda on Ubuntu 18.04.
+#
+# This file will:
+#   - change deb source to huaweicloud mirror
+#   - install mindspore dependencies via apt like gcc, libgmp
+#   - install conda and set up environment for mindspore
+#   - install mindspore-gpu by conda
+#   - compile and install Open MPI if OPENMPI is set to on.
+#
+# Augments:
+#   - PYTHON_VERSION: python version to install. [3.7(default), 3.9]
+#   - MINDSPORE_VERSION: mindspore version to install, default 1.6.0
+#   - CUDA_VERSION: CUDA version to install. [10.1(default), 11.1]
+#   - OPENMPI: whether to install optional package Open MPI for distributed training. [on, off(default)]
+#
+# Usage:
+#   Run script like `bash -i ./ubuntu-gpu-conda.sh`.
+#   To set augments, run it as `PYTHON_VERSION=3.9 CUDA_VERSION=11.1 OPENMPI=on bash -i ./ubuntu-gpu-conda.sh`.
 
-cd /tmp
-curl -O https://mirrors.tuna.tsinghua.edu.cn/anaconda/miniconda/Miniconda3-py37_4.10.3-Linux-x86_64.sh
-bash Miniconda3-py37_4.10.3-Linux-x86_64.sh
+set -e
 
-# add conda to PATH
-echo -e 'export PATH=~/miniconda3/bin/:$PATH' >> ~/.bash_profile
-echo -e '. ~/miniconda3/etc/profile.d/conda.sh' >> ~/.bash_profile
-source ~/.bash_profile
-conda init bash
-# setting up conda mirror
-cat >~/.condarc  <<END
+PYTHON_VERSION=${PYTHON_VERSION:-3.7}
+MINDSPORE_VERSION=${MINDSPORE_VERSION:-1.6.0}
+CUDA_VERSION=${CUDA_VERSION:-10.1}
+OPENMPI=${OPENMPI:-off}
+
+available_py_version=(3.7 3.9)
+if [[ " ${available_py_version[*]} " != *" $PYTHON_VERSION "* ]]; then
+    echo "PYTHON_VERSION is '$PYTHON_VERSION', but available versions are [${available_py_version[*]}]."
+    exit 1
+fi
+available_cuda_version=(10.1 11.1)
+if [[ " ${available_cuda_version[*]} " != *" $CUDA_VERSION "* ]]; then
+    echo "CUDA_VERSION is '$CUDA_VERSION', but available versions are [${available_cuda_version[*]}]."
+    exit 1
+fi
+
+# add value to environment variable if value is not in it
+add_env() {
+    local name=$1
+    if [[ ":${!name}:" != *":$2:"* ]]; then
+        echo -e "export $1=$2:\$$1" >> ~/.bashrc
+    fi
+}
+
+install_conda() {
+    conda_file_name="Miniconda3-py3${PYTHON_VERSION##*.}_4.10.3-Linux-$(arch).sh"
+    cd /tmp
+    wget https://mirrors.tuna.tsinghua.edu.cn/anaconda/miniconda/$conda_file_name
+    bash $conda_file_name -b
+    cd -
+    . ~/miniconda3/etc/profile.d/conda.sh
+    conda init bash
+    # setting up conda mirror with tsinghua source
+    cat >~/.condarc <<END
 channels:
   - defaults
 show_channel_urls: true
@@ -33,36 +81,57 @@ custom_channels:
   msys2: https://mirrors.tuna.tsinghua.edu.cn/anaconda/cloud
   bioconda: https://mirrors.tuna.tsinghua.edu.cn/anaconda/cloud
   menpo: https://mirrors.tuna.tsinghua.edu.cn/anaconda/cloud
-  pytorch: https://mirrors.tuna.tsinghua.edu.cn/anaconda/cloud
-  pytorch-lts: https://mirrors.tuna.tsinghua.edu.cn/anaconda/cloud
   simpleitk: https://mirrors.tuna.tsinghua.edu.cn/anaconda/cloud
 END
+}
 
-#initialize conda env and install mindspore-cpu
+# use huaweicloud mirror in China
+sudo sed -i "s@http://.*archive.ubuntu.com@http://repo.huaweicloud.com@g" /etc/apt/sources.list
+sudo sed -i "s@http://.*security.ubuntu.com@http://repo.huaweicloud.com@g" /etc/apt/sources.list
+sudo apt-get update
 
-conda create -n ms_${PYTHON_VERSION} python=${PYTHON_VERSION} -y
-conda activate ms_${PYTHON_VERSION}
+sudo apt-get install curl gcc-7 libgmp-dev -y
 
-# install gmp 6.1.2, downloading gmp is slow
-# echo "install gmp start"
-# sudo apt-get install m4 -y 
-# cd /tmp
-# curl -O https://gmplib.org/download/gmp/gmp-6.1.2.tar.xz
-# xz -d gmp-6.1.2.tar.xz
-# tar xvzf gmp-6.1.2.tar && cd gmp-6.1.2
-# ./configure --prefix=/usr/local/gmp-6.1.2
-# make
-# sudo make install
-# echo 'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/usr/local/gmp-6.1.2/lib' >> ~/.bash_profile
+# optional openmpi for distributed training
+if [[ X"$OPENMPI" == "Xon" ]]; then
+    cd /tmp
+    curl -O https://download.open-mpi.org/release/open-mpi/v4.0/openmpi-4.0.3.tar.gz
+    tar xzf openmpi-4.0.3.tar.gz
+    cd openmpi-4.0.3
+    ./configure --prefix=/usr/local/openmpi-4.0.3
+    make
+    sudo make install
+    set +e && source ~/.bashrc
+    set -e
+    add_env PATH /usr/local/openmpi-4.0.3/bin
+    add_env LD_LIBRARY_PATH /usr/local/openmpi-4.0.3/lib
+fi
 
-# install mindspore-gpu with conda
-conda install mindspore-gpu=${MINDSPORE_VERSION} cudatoolkit=${CUDATOOLKIT_VERSION} -c mindspore -c conda-forge -y
+# install conda
+set +e && type conda &>/dev/null
+if [[ $? -eq 0 ]]; then
+    echo "conda has been installed, skip."
+    source "$(conda info --base)"/etc/profile.d/conda.sh
+else
+    install_conda
+fi
+set -e
 
-# check if it is the right mindspore version
+# set up conda env and install mindspore-cpu
+env_name=mindspore_py3${PYTHON_VERSION##*.}
+declare -A cudnn_version_map=()
+cudnn_version_map["10.1"]="7.6.5"
+cudnn_version_map["11.1"]="8.1.0"
+conda create -n $env_name python=${PYTHON_VERSION} -y
+conda activate $env_name
+conda install mindspore-gpu=${MINDSPORE_VERSION} \
+    cudatoolkit=${CUDA_VERSION} cudnn=${cudnn_version_map[$CUDA_VERSION]} -c mindspore -c conda-forge -y
+
+# check mindspore installation
 python -c "import mindspore;mindspore.run_check()"
 
 # check if it can be run with GPU
-
+cd /tmp
 cat > example.py <<END
 import numpy as np
 from mindspore import Tensor
@@ -74,5 +143,5 @@ x = Tensor(np.ones([1,3,3,4]).astype(np.float32))
 y = Tensor(np.ones([1,3,3,4]).astype(np.float32))
 print(ops.add(x, y))
 END
-
 python example.py
+cd -

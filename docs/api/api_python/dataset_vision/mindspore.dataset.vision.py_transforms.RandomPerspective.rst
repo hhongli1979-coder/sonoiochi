@@ -1,7 +1,7 @@
 mindspore.dataset.vision.py_transforms.RandomPerspective
 ========================================================
 
-.. py:class:: mindspore.dataset.vision.py_transforms.RandomPerspective(distortion_scale=0.5, prob=0.5, interpolation=<Inter.BICUBIC: 3>)
+.. py:class:: mindspore.dataset.vision.py_transforms.RandomPerspective(distortion_scale=0.5, prob=0.5, interpolation=Inter.BICUBIC)
 
     按照指定的概率对输入PIL图像进行透视变换。
 
@@ -19,6 +19,6 @@ mindspore.dataset.vision.py_transforms.RandomPerspective
 
     - **TypeError** - 当 `distortion_scale` 的类型不为浮点型。
     - **TypeError** - 当 `prob` 的类型不为浮点型。
-    - **TypeError** - 当 `interpolation` 的类型不为 :class:`Inter` 。
+    - **TypeError** - 当 `interpolation` 的类型不为 :class:`mindspore.dataset.vision.Inter` 。
     - **ValueError** - 当 `distortion_scale` 取值不在[0, 1]范围内。
     - **ValueError** - 当 `prob` 取值不在[0, 1]范围内。
