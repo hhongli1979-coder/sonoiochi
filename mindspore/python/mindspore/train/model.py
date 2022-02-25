@@ -166,7 +166,8 @@ class Model:
         >>> optim = nn.Momentum(params=net.trainable_params(), learning_rate=0.1, momentum=0.9)
         >>> model = Model(net, loss_fn=loss, optimizer=optim, metrics=None)
         >>> # For details about how to build the dataset, please refer to the tutorial
-        >>> # document on the official website.
+        >>> # document on the official website: https://www.mindspore.cn/tutorials/zh-CN/master/
+        >>> # quick_start.html#%E6%95%B0%E6%8D%AE%E5%A4%84%E7%90%86.
         >>> dataset = create_custom_dataset()
         >>> model.train(2, dataset)
     """
