@@ -1,7 +1,7 @@
 mindspore.dataset.vision.py_transforms.RandomResizedCrop
 ========================================================
 
-.. py:class:: mindspore.dataset.vision.py_transforms.RandomResizedCrop(size, scale=(0.08, 1.0), ratio=(0.75, 1.3333333333333333), interpolation=<Inter.BILINEAR: 2>, max_attempts=10)
+.. py:class:: mindspore.dataset.vision.py_transforms.RandomResizedCrop(size, scale=(0.08, 1.0), ratio=(3. / 4., 4. / 3.), interpolation=Inter.BILINEAR, max_attempts=10)
 
     在输入PIL图像上的随机位置裁剪子图，并放缩到指定大小。    
 
@@ -24,7 +24,7 @@ mindspore.dataset.vision.py_transforms.RandomResizedCrop
     - **TypeError** - 当 `size` 的类型不为整型或整型序列。
     - **TypeError** - 当 `scale` 的类型不为元组。
     - **TypeError** - 当 `ratio` 的类型不为元组。
-    - **TypeError** - 当 `interpolation` 的类型不为 :class:`Inter` 。
+    - **TypeError** - 当 `interpolation` 的类型不为 :class:`mindspore.dataset.vision.Inter` 。
     - **TypeError** - 当 `max_attempts` 的类型不为整型。
     - **ValueError** - 当 `size` 不为正数。
     - **ValueError** - 当 `scale` 为负数。

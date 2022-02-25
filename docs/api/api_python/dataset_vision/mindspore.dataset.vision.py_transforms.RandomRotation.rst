@@ -1,9 +1,11 @@
 mindspore.dataset.vision.py_transforms.RandomRotation
 =====================================================
 
-.. py:class:: mindspore.dataset.vision.py_transforms.RandomRotation(degrees, resample=<Inter.NEAREST: 0>, expand=False, center=None, fill_value=0)
+.. py:class:: mindspore.dataset.vision.py_transforms.RandomRotation(degrees, resample=Inter.NEAREST, expand=False, center=None, fill_value=0)
 
     将输入PIL图像旋转随机角度。
+
+    .. note:: 参阅Pillow的 `rotate <https://pillow.readthedocs.io/en/stable/reference/Image.html#PIL.Image.Image.rotate>`_ 功能以了解更多用法。
 
     **参数：**
 
@@ -22,7 +24,7 @@ mindspore.dataset.vision.py_transforms.RandomRotation
     **异常：**
 
     - **TypeError** - 当 `degrees` 的类型不为整型、浮点型或序列。
-    - **TypeError** - 当 `resample` 的类型不为 :class:`Inter` 。
+    - **TypeError** - 当 `resample` 的类型不为 :class:`mindspore.dataset.vision.Inter` 。
     - **TypeError** - 当 `expand` 的类型不为布尔型。
     - **TypeError** - 当 `center` 的类型不为元组。
     - **TypeError** - 当 `fill_value` 的类型不为整型或整型序列。
