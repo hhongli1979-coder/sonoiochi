@@ -21,7 +21,8 @@
 
 namespace mindspore {
 namespace common {
-static inline errno_t huge_memcpy_s(uint8_t *destAddr, size_t destMaxLen, const uint8_t *srcAddr, size_t srcLen) {
+// Must be inline, otherwise lite can't successfully compile.
+static inline errno_t huge_memcpy(uint8_t *destAddr, size_t destMaxLen, const uint8_t *srcAddr, size_t srcLen) {
   MS_EXCEPTION_IF_NULL(destAddr);
   MS_EXCEPTION_IF_NULL(srcAddr);
   auto dest = destAddr;

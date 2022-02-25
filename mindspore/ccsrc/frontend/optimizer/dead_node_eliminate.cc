@@ -21,6 +21,7 @@
 #include <deque>
 #include <set>
 #include <utility>
+#include <string>
 #include "utils/utils.h"
 #include "base/core_ops.h"
 #include "utils/func_graph_analyzer.h"
