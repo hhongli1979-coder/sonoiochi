@@ -2697,6 +2697,7 @@ class Stack(Primitive):
         """Initialize Stack"""
         validator.check_value_type("axis", axis, [int], self.name)
         self.axis = axis
+        self.add_prim_attr("max_length", 1000000)
 
 
 class Unpack(PrimitiveWithInfer):
