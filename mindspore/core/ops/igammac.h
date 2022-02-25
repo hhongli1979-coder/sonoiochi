@@ -26,10 +26,13 @@
 namespace mindspore {
 namespace ops {
 constexpr auto kNameIgammac = "Igammac";
-
+/// \brief Compute the upper regularized incomplete Gamma function Q(a, x).
+/// Refer to Python API @ref mindspore.ops.Igamma for more details.
 class MS_CORE_API Igammac : public PrimitiveC {
  public:
+  /// \brief Constructor.
   Igammac() : PrimitiveC(kNameIgammac) { InitIOName({"a", "x"}, {"z"}); }
+  /// \brief Destructor.
   ~Igammac() = default;
   MS_DECLARE_PARENT(Igammac, PrimitiveC);
 };

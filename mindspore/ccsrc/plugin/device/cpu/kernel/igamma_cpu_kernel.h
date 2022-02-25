@@ -24,15 +24,11 @@
 #include <map>
 #include <string>
 #include <tuple>
-#include "plugin/device/cpu/cpu_kernel.h"
-#include "plugin/device/cpu/cpu_kernel_factory.h"
-#include "plugin/device/cpu/nnacl/arithmetic.h"
-#define VALUE 1
-#define DERIVATIVE 2
-#define SAMPLE_DERIVATIVE 3
+#include "plugin/device/cpu/kernel/nnacl/arithmetic.h"
+#include "plugin/device/cpu/kernel/cpu_kernel.h"
+#include "plugin/device/cpu/kernel/cpu_kernel_factory.h"
+
 namespace mindspore {
-constexpr size_t kInputNum = 2;
-constexpr size_t kOutputNum = 1;
 namespace kernel {
 template <typename T>
 class IgammaCpuKernelMod : public NativeCpuKernelMod {
@@ -48,9 +44,9 @@ class IgammaCpuKernelMod : public NativeCpuKernelMod {
   bool NoBcastCompute(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &outputs);
 
  private:
-  std::vector<size_t> a_shape;
-  std::vector<size_t> x_shape;
-  std::vector<size_t> z_shape;
+  std::vector<size_t> a_shape_;
+  std::vector<size_t> x_shape_;
+  std::vector<size_t> z_shape_;
 };
 
 MS_REG_CPU_KERNEL_T(

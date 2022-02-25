@@ -13,12 +13,11 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "plugin/device/cpu/igamma_cpu_kernel.h"
-#include "runtime/device/cpu/cpu_device_address.h"
+#include "plugin/device/cpu/kernel/igamma_cpu_kernel.h"
+#include "plugin/device/cpu/hal/device/cpu_device_address.h"
 #include "utils/ms_utils.h"
-#include "plugin/device/cpu/nnacl/errorcode.h"
+#include "plugin/device/cpu/kernel/nnacl/errorcode.h"
 #include "mindspore/core/ops/op_utils.h"
-#include "mindspore/core/utils/tensor_construct_utils.h"
 namespace mindspore {
 namespace kernel {
 namespace {
@@ -31,22 +30,22 @@ namespace {
  * particular, [5, 7] is the only choice where -1.5e-5 <= lgamma(2) <= 1.5e-5
  * for a particularly inaccurate log function.
  * */
-static constexpr size_t kInputIndex0 = 0;
-static constexpr size_t kInputIndex1 = 1;
-static constexpr size_t kInputIndex2 = 2;
-static constexpr size_t kInputIndex3 = 3;
-static constexpr size_t kInputIndex4 = 4;
-static constexpr size_t kInputIndex5 = 5;
-static constexpr size_t kInputIndex6 = 6;
-static constexpr size_t kInputIndex7 = 7;
-static constexpr size_t kInputIndex8 = 8;
-static constexpr size_t kInputIndex9 = 9;
-static constexpr size_t kInputIndex10 = 10;
-static constexpr size_t kInputIndex11 = 11;
-static constexpr size_t kInputIndex12 = 12;
-static constexpr size_t kInputIndex13 = 13;
-static constexpr size_t kInputIndex14 = 14;
 static constexpr double kLanczosGamma = 7;  // aka g
+constexpr size_t kInputIndex0 = 0;
+constexpr size_t kInputIndex1 = 1;
+constexpr size_t kInputIndex2 = 2;
+constexpr size_t kInputIndex3 = 3;
+constexpr size_t kInputIndex4 = 4;
+constexpr size_t kInputIndex5 = 5;
+constexpr size_t kInputIndex6 = 6;
+constexpr size_t kInputIndex7 = 7;
+constexpr size_t kInputIndex8 = 8;
+constexpr size_t kInputIndex9 = 9;
+constexpr size_t kInputIndex10 = 10;
+constexpr size_t kInputIndex11 = 11;
+constexpr size_t kInputIndex12 = 12;
+constexpr size_t kInputIndex13 = 13;
+constexpr size_t kInputIndex14 = 14;
 static constexpr double kBaseLanczosCoeff = 0.99999999999980993227684700473478;
 static constexpr double M_pi = 3.141592653589793238462643383279;
 static constexpr std::array<double, 8> kLanczosCoefficients = {
@@ -59,7 +58,11 @@ constexpr int64_t kParallelDataNums = 256;
 constexpr int64_t kSameShape = 0;
 constexpr int64_t kXOneElement = 1;
 constexpr int64_t kYOneElement = 2;
-
+constexpr size_t kInputNum = 2;
+constexpr size_t kOutputNum = 1;
+constexpr int64_t VALUE = 1;
+constexpr int64_t DERIVATIVE = 2;
+constexpr int64_t SAMPLE_DERIVATIVE = 3;
 size_t get_element_num(const std::vector<size_t> &shape) {
   size_t size = 1;
   for (size_t i = 0; i < shape.size(); i++) {
@@ -115,7 +118,7 @@ T Digamma(const T &input) {
   T num = 0;
   T denom = kBaseLanczosCoeff;
 
-  for (int i = 0, end = kLanczosCoefficients.size(); i < end; ++i) {
+  for (size_t i = 0, end = kLanczosCoefficients.size(); i < end; ++i) {
     T lanczos_coefficient = kLanczosCoefficients[i];
     num -= lanczos_coefficient / ((reflected_input + i + 1) * (reflected_input + i + 1));
     denom += lanczos_coefficient / (reflected_input + i + 1);
@@ -337,9 +340,9 @@ template <typename T>
 void IgammaCpuKernelMod<T>::InitKernel(const CNodePtr &kernel_node) {
   size_t input_num = AnfAlgo::GetInputTensorNum(kernel_node);
   size_t output_num = AnfAlgo::GetOutputTensorNum(kernel_node);
-  a_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
-  x_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 1);
-  z_shape = AnfAlgo::GetOutputDeviceShape(kernel_node, 0);
+  a_shape_ = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
+  x_shape_ = AnfAlgo::GetInputDeviceShape(kernel_node, 1);
+  z_shape_ = AnfAlgo::GetOutputDeviceShape(kernel_node, 0);
   kernel_name_ = AnfAlgo::GetCNodeName(kernel_node);
   CHECK_KERNEL_INPUTS_NUM(input_num, kInputNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(output_num, kOutputNum, kernel_name_);
@@ -352,8 +355,8 @@ bool IgammaCpuKernelMod<T>::BcastCompute(const std::vector<kernel::AddressPtr> &
   auto x_data_addr = reinterpret_cast<T *>(inputs[1]->addr);
   auto z_data_addr = reinterpret_cast<T *>(outputs[0]->addr);
   size_t data_num = get_element_num(z_shape);
-  auto output_shape = CPUKernelUtils::GetBroadcastShape(a_shape, x_shape);
-  BroadcastIterator iter(a_shape, x_shape, output_shape);
+  auto output_shape = CPUKernelUtils::GetBroadcastShape(a_shape_, x_shape_);
+  BroadcastIterator iter(a_shape_, x_shape_, output_shape);
   if (data_num < kParallelDataNums) {
     iter.SetPos(0);
     auto cur_output = z_data_addr;
@@ -431,9 +434,9 @@ bool IgammaCpuKernelMod<T>::NoBcastCompute(const std::vector<kernel::AddressPtr>
   auto in0 = reinterpret_cast<T *>(inputs[0]->addr);
   auto in1 = reinterpret_cast<T *>(inputs[1]->addr);
   auto out0 = reinterpret_cast<T *>(outputs[0]->addr);
-  int64_t in0_elements_nums = get_element_num(a_shape);
-  int64_t in1_elements_nums = get_element_num(x_shape);
-  int64_t data_num = get_element_num(z_shape);
+  size_t in0_elements_nums = get_element_num(a_shape_);
+  size_t in1_elements_nums = get_element_num(x_shape_);
+  size_t data_num = get_element_num(z_shape_);
   int64_t type =
     in0_elements_nums == in1_elements_nums ? kSameShape : (in0_elements_nums == 1 ? kXOneElement : kYOneElement);
   if (data_num < kParallelDataNums) {
@@ -451,9 +454,9 @@ template <typename T>
 bool IgammaCpuKernelMod<T>::Launch(const std::vector<kernel::AddressPtr> &inputs,
                                    const std::vector<kernel::AddressPtr> &,
                                    const std::vector<kernel::AddressPtr> &outputs) {
-  int64_t in0_elements_nums = get_element_num(a_shape);
-  int64_t in1_elements_nums = get_element_num(x_shape);
-  bool isNeedBcast = (a_shape == x_shape) || (in0_elements_nums == 1) || (in1_elements_nums == 1);
+  int64_t in0_elements_nums = get_element_num(a_shape_);
+  int64_t in1_elements_nums = get_element_num(x_shape_);
+  bool isNeedBcast = (a_shape_ == x_shape) || (in0_elements_nums == 1) || (in1_elements_nums == 1);
   if (isNeedBcast) {
     return NoBcastCompute(inputs, outputs);
   } else {

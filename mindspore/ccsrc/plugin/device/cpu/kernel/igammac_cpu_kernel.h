@@ -23,14 +23,10 @@
 #include <map>
 #include <string>
 #include <tuple>
-#include "plugin/device/cpu/cpu_kernel.h"
-#include "plugin/device/cpu/cpu_kernel_factory.h"
-#define VALUE 1
-#define DERIVATIVE 2
-#define SAMPLE_DERIVATIVE 3
+#include "plugin/device/cpu/kernel/cpu_kernel.h"
+#include "plugin/device/cpu/kernel/cpu_kernel_factory.h"
+
 namespace mindspore {
-constexpr size_t kInputNum = 2;
-constexpr size_t kOutputNum = 1;
 namespace kernel {
 template <typename T>
 class IgammacCpuKernelMod : public NativeCpuKernelMod {
@@ -44,9 +40,9 @@ class IgammacCpuKernelMod : public NativeCpuKernelMod {
               const std::vector<AddressPtr> &outputs) override;
 
  private:
-  std::vector<size_t> a_shape;
-  std::vector<size_t> x_shape;
-  std::vector<size_t> z_shape;
+  std::vector<size_t> a_shape_;
+  std::vector<size_t> x_shape_;
+  std::vector<size_t> z_shape_;
 };
 
 MS_REG_CPU_KERNEL_T(

@@ -26,10 +26,13 @@
 namespace mindspore {
 namespace ops {
 constexpr auto kNameIgamma = "Igamma";
-
+/// \brief Calculates lower regularized incomplete Gamma function.
+/// Refer to Python API @ref mindspore.ops.Igamma for more details.
 class MS_CORE_API Igamma : public PrimitiveC {
  public:
+  /// \brief Constructor.
   Igamma() : PrimitiveC(kNameIgamma) { InitIOName({"a", "x"}, {"z"}); }
+  /// \brief Destructor.
   ~Igamma() = default;
   MS_DECLARE_PARENT(Igamma, PrimitiveC);
 };

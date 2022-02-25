@@ -26,10 +26,13 @@
 namespace mindspore {
 namespace ops {
 constexpr auto kNameIgammaGradA = "IgammaGradA";
-
+/// \brief Computes the gradient of igamma(a, x) wrt a.
+/// Refer to Python API @ref mindspore.ops.Igamma for more details.
 class MS_CORE_API IgammaGradA : public PrimitiveC {
  public:
+  /// \brief Constructor.
   IgammaGradA() : PrimitiveC(kNameIgammaGradA) { InitIOName({"a", "x"}, {"z"}); }
+  /// \brief Destructor.
   ~IgammaGradA() = default;
   MS_DECLARE_PARENT(IgammaGradA, PrimitiveC);
 };
