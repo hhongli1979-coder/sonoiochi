@@ -37,6 +37,7 @@ class MS_CORE_API Imag : public PrimitiveC {
   /// \brief Init. Refer to the parameters of Python API @ref mindspore.ops.Imag for the inputs.
   void Init() {}
 };
+   AbstractBasePtr ImagInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args);
 }  // namespace ops
 }  // namespace mindspore
 

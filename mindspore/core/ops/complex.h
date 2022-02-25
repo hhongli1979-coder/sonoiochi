@@ -30,13 +30,14 @@ namespace ops {
 class MS_CORE_API Complex : public PrimitiveC {
  public:
   /// \brief Constructor.
-  Complex() : PrimitiveC(prim::kPrimSquare->name()) { InitIOName({"s", "input_imag"}, {"output"}); }
+  Complex() : PrimitiveC(prim::kPrimSquare->name()) { InitIOName({"real", "imag"}, {"output"}); }
   /// \brief Destructor.
   ~Complex() = default;
   MS_DECLARE_PARENT(Complex, PrimitiveC);
   /// \brief Init. Refer to the parameters of Python API @ref mindspore.ops.Complex for the inputs.
   void Init() {}
 };
+    AbstractBasePtr ComplexInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args);
 }  // namespace ops
 }  // namespace mindspore
 

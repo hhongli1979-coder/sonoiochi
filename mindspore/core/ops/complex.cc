@@ -53,8 +53,8 @@ TypePtr ComplexInferType(const PrimitivePtr &prim, const std::vector<AbstractBas
   std::map<std::string, TypePtr> types;
   auto real_input_type = input_args[kInputIndex0]->BuildType();
   auto imag_input_type = input_args[kInputIndex1]->BuildType();
-  (void)types.emplace("real_input", real_input_type);
-  (void)types.emplace("imag_input", imag_input_type);
+  (void)types.emplace("real", real_input_type);
+  (void)types.emplace("imag", imag_input_type);
   (void)CheckAndConvertUtils::CheckTensorTypeSame(types, std::set<TypePtr>{kFloat32, kFloat64}, prim->name());
   auto real_input_tensor = real_input_type->cast<TensorTypePtr>();
   TypeId real_input_tensor_id = real_input_tensor->element()->type_id();
