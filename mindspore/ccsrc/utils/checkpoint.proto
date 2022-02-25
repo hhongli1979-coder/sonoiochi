@@ -32,4 +32,6 @@ message TensorProto {
     required string tensor_type = 2;
     // The data of the tensor.
     required bytes tensor_content = 3;
+    // Whether request calculate the grad.
+    optional bool grad = 4;
 }
