@@ -53,6 +53,7 @@ class ResizeBilinearInfo : public OperatorInfo {
   std::vector<int64_t> slice_size_;
   bool align_corners_ = false;
   bool need_exchange_overlap_ = false;
+  bool is_ascend_backend_ = false;
 
  private:
   Status InferRankBias();
@@ -119,6 +120,8 @@ class ResizeNearestNeighborInfo : public ResizeBilinearInfo {
 
  protected:
   Status CheckStrategy(const StrategyPtr &strategy) override;
+  void ReplaceNodeInputOrAttrs() override;
+  ReplaceGraphPtr replace_graph(const CNodePtr &cnode) override;
 };
 
 }  // namespace parallel
