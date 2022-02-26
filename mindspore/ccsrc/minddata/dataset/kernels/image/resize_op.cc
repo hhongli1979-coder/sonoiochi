@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019，2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -15,6 +15,7 @@
  */
 #include "minddata/dataset/kernels/image/resize_op.h"
 
+#include <vector>
 #ifndef ENABLE_ANDROID
 #include "minddata/dataset/kernels/image/image_utils.h"
 #else
@@ -29,30 +30,76 @@ const InterpolationMode ResizeOp::kDefInterpolation = InterpolationMode::kLinear
 
 Status ResizeOp::Compute(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output) {
   IO_CHECK(input, output);
-  RETURN_IF_NOT_OK(ValidateImageRank("Resize", static_cast<int32_t>(input->shape().Size())));
-  int32_t output_h = 0;
-  int32_t output_w = 0;
-  int32_t input_h = static_cast<int>(input->shape()[0]);
-  int32_t input_w = static_cast<int>(input->shape()[1]);
-  if (size2_ == 0) {
-    if (input_h < input_w) {
-      CHECK_FAIL_RETURN_UNEXPECTED(input_h != 0, "Resize: the input height cannot be 0.");
-      output_h = size1_;
-      output_w = static_cast<int>(std::lround((static_cast<float>(input_w) / input_h) * output_h));
+  int32_t rank_num = 3;
+  if (input->Rank() > rank_num) {
+    int32_t output_h = 0;
+    int32_t output_w = 0;
+    int32_t input_h = static_cast<int>(input->shape()[-3]);
+    int32_t input_w = static_cast<int>(input->shape()[-2]);
+    if (size2_ == 0) {
+      if (input_h < input_w) {
+        CHECK_FAIL_RETURN_UNEXPECTED(input_h != 0, "Resize: the input height cannot be 0.");
+        output_h = size1_;
+        output_w = static_cast<int>((static_cast<float>(input_w) / input_h * output_h));
+      } else {
+        CHECK_FAIL_RETURN_UNEXPECTED(input_w != 0, "Resize: the input width cannot be 0.");
+        output_w = size1_;
+        output_h = static_cast<int>((static_cast<float>(input_h) / input_w * output_w));
+      }
     } else {
-      CHECK_FAIL_RETURN_UNEXPECTED(input_w != 0, "Resize: the input width cannot be 0.");
-      output_w = size1_;
-      output_h = static_cast<int>(std::lround((static_cast<float>(input_h) / input_w) * output_w));
+      output_h = size1_;
+      output_w = size2_;
     }
+    TensorShape original_shape = input->shape();
+    int32_t num = input->Size() / original_shape[-1] / original_shape[-2] / original_shape[-3];
+    TensorShape imgShape({original_shape[-3], original_shape[-2], original_shape[-1]});
+    dsize_t frame_num = input->Size() / original_shape[-1] / original_shape[-2] / original_shape[-3];
+    dsize_t frame_len = input->SizeInBytes() / frame_num;
+    std::shared_ptr<Tensor> img;
+    TensorRow output_row;
+    for (int32_t k = 0; k < frame_num; k++) {
+      std::shared_ptr<Tensor> output_img;
+      RETURN_IF_NOT_OK(
+        Tensor::CreateFromMemory(imgShape, input->type(), input->GetBuffer() + k * frame_len, frame_len, &img));
+      RETURN_IF_NOT_OK(Resize(img, &output_img, output_h, output_w, 0, 0, interpolation_));
+      output_row.push_back(output_img);
+    }
+    std::shared_ptr<Tensor> turn_to_tensor;
+    RETURN_IF_NOT_OK(Tensor::CreateEmpty(
+      TensorShape({num, output_row[0]->shape()[0], output_row[0]->shape()[1], output_row[0]->shape()[2]}),
+      output_row[0]->type(), &turn_to_tensor));
+    for (dsize_t k = 0; k < num; k++) {
+      turn_to_tensor->InsertTensor({k}, output_row[k], true);
+    }
+    (*output) = turn_to_tensor;
+    return Status::OK();
   } else {
-    output_h = size1_;
-    output_w = size2_;
+    RETURN_IF_NOT_OK(ValidateImageRank("Resize", static_cast<int32_t>(input->shape().Size())));
+    int32_t output_h = 0;
+    int32_t output_w = 0;
+    int32_t input_h = static_cast<int>(input->shape()[0]);
+    int32_t input_w = static_cast<int>(input->shape()[1]);
+    if (size2_ == 0) {
+      if (input_h < input_w) {
+        CHECK_FAIL_RETURN_UNEXPECTED(input_h != 0, "Resize: the input height cannot be 0.");
+        output_h = size1_;
+        output_w = static_cast<int>(std::lround(static_cast<float>(input_w) / input_h * output_h));
+      } else {
+        CHECK_FAIL_RETURN_UNEXPECTED(input_w != 0, "Resize: the input width cannot be 0.");
+        output_w = size1_;
+        output_h = static_cast<int>(std::lround(static_cast<float>(input_h) / input_w * output_w));
+      }
+    } else {
+      output_h = size1_;
+      output_w = size2_;
+    }
+    return Resize(input, output, output_h, output_w, 0, 0, interpolation_);
   }
-  return Resize(input, output, output_h, output_w, 0, 0, interpolation_);
 }
 
 Status ResizeOp::OutputShape(const std::vector<TensorShape> &inputs, std::vector<TensorShape> &outputs) {
   RETURN_IF_NOT_OK(TensorOp::OutputShape(inputs, outputs));
+  int32_t three_number = 3;
   outputs.clear();
   int32_t outputH = -1, outputW = -1;
   // if size2_ == 0, then we cannot know the shape. We need the input image to find the output shape --> set it to
@@ -64,15 +111,21 @@ Status ResizeOp::OutputShape(const std::vector<TensorShape> &inputs, std::vector
   TensorShape out = TensorShape{outputH, outputW};
   if (inputs[0].Rank() == 2) {
     (void)outputs.emplace_back(out);
-  }
-  if (inputs[0].Rank() == 3) {
+  } else if (inputs[0].Rank() == three_number) {
     (void)outputs.emplace_back(out.AppendDim(inputs[0][2]));
+  } else if (inputs[0].Rank() > three_number) {
+    for (size_t i = 0; i < inputs[0].Size() - three_number; i++) {
+      out.PrependDim(inputs[0][i]);
+    }
+    (void)outputs.emplace_back(out);
   }
   if (!outputs.empty()) {
     return Status::OK();
   }
   return Status(StatusCode::kMDUnexpectedError,
-                "Resize: invalid input shape, expected 2D or 3D input, but got input dimension is:" +
+                "Resize: invalid input shape, expected 2D or 3D or higher "
+                "dimension input, but got "
+                "input dimension is:" +
                   std::to_string(inputs[0].Rank()));
 }
 }  // namespace dataset

@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019，2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -40,5 +40,38 @@ TEST_F(MindDataTestResizeOp, TestOp) {
   Status st = op->Compute(input_tensor_, &output_tensor);
   EXPECT_TRUE(st.IsOk());
   CheckImageShapeAndData(output_tensor, kResizeBilinear);
+  MS_LOG(INFO) << "testResize end.";
+}
+
+/// Feature: Test ResizeOp in cpp transformations with 4 dimension input
+/// Description: Input tensor with 4 dimension input
+/// Expectation: success
+TEST_F(MindDataTestResizeOp, TestOpVideo) {
+  MS_LOG(INFO) << "Doing TestResizeOp::TestOpVideo.";
+  // Resizing with high dimension input
+  // construct a fake 4 dimension data
+  std::shared_ptr<Tensor> input_tensor_cp;
+  Tensor::CreateFromTensor(input_tensor_, &input_tensor_cp);
+  TensorRow tensor_list;
+  tensor_list.push_back(input_tensor_cp);
+  tensor_list.push_back(input_tensor_cp);
+
+  TensorShape shape = input_tensor_cp->shape();
+  std::shared_ptr<Tensor> input_4d;
+  Tensor::CreateEmpty(TensorShape({2, shape[0], shape[1], 3}), tensor_list[0]->type(), &input_4d);
+
+  // insert 3D tensor into input_4d
+  for (dsize_t i = 0; i < tensor_list.size(); i++) {
+    // insert 2d image tensor into row NO.i, actually replace
+    input_4d->InsertTensor({i}, tensor_list[i], true);
+  }
+  TensorShape s_two = input_4d->shape();
+  int output_w_two = 0.5 * s_two[1];
+  int output_h_two = (s_two[1] * output_w_two) / s_two[2];
+  std::shared_ptr<Tensor> output_tensor_two;
+  // Resizing
+  std::unique_ptr<ResizeOp> op_two = std::make_unique<ResizeOp>(output_h_two, output_w_two);
+  Status st_two = op_two->Compute(input_4d, &output_tensor_two);
+  EXPECT_TRUE(st_two.IsOk());
   MS_LOG(INFO) << "testResize end.";
 }
