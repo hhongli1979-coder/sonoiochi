@@ -477,11 +477,18 @@ class QueryCompiler:
             return
 
         if isinstance(result, tuple):
-            return (mpd.DataFrame(df) for df in result)
-        elif is_scalar(result):
-            return result
+            return tuple(cls.try_cast_to_mindspore(data) for data in result)
+        else:
+            return cls.try_cast_to_mindspore(result)
 
-        return mpd.DataFrame(result)
+    @classmethod
+    def try_cast_to_mindspore(cls, data):
+        if isinstance(data, pandas.DataFrame):
+            return mpd.DataFrame(data)
+        elif isinstance(data, pandas.Series):
+            return mpd.Series(data)
+        else:
+            return data
 
     @classmethod
     def groupby_default_to_pandas(cls, input_dataframe, groupby_method_name, **kwargs):
@@ -875,6 +882,17 @@ class QueryCompiler:
             df._set_backend_frame(frame=frame)
             return None
         return mpd.DataFrame(frame)
+
+    @classmethod
+    def series_value_counts(cls, data, normalize, sort, ascending, bins, dropna):
+        """Currently call default to pandas because it requires groupby to support (by is Series)."""
+        return cls.default_to_pandas(data,
+                                     data.value_counts,
+                                     normalize=normalize,
+                                     sort=sort,
+                                     ascending=ascending,
+                                     bins=bins,
+                                     dropna=dropna)
 
 
 def get_groupby_reduce_functions(groupby_method_name, by_names):

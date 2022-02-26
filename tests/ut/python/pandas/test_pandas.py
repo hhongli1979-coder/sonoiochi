@@ -605,9 +605,9 @@ def test_applymap():
         df = df.applymap(lambda x: x**2)
         return df
 
-    TESTUTIL.compare(test_func, create_fn=TESTUTIL.create_df_applymap)
-    TESTUTIL.compare(test_na_ignore, create_fn=TESTUTIL.create_df_applymap)
-    TESTUTIL.compare(test_square, create_fn=TESTUTIL.create_df_applymap)
+    TESTUTIL.compare(test_func, create_fn=TESTUTIL.create_df_small)
+    TESTUTIL.compare(test_na_ignore, create_fn=TESTUTIL.create_df_small)
+    TESTUTIL.compare(test_square, create_fn=TESTUTIL.create_df_small)
 
 
 def test_getitem():
@@ -1018,6 +1018,19 @@ def test_mask():
     test_2()
 
 
+def test_series_value_counts():
+    def test_sort_is_false(ser):
+        return ser.value_counts(sort=False)
+    def test_default_param(ser):
+        return ser.value_counts()
+    def test_normalize(ser):
+        return ser.value_counts(normalize=True)
+
+    TESTUTIL.compare(test_sort_is_false, create_fn=TESTUTIL.create_series_dup)
+    TESTUTIL.compare(test_default_param, create_fn=TESTUTIL.create_series_dup)
+    TESTUTIL.compare(test_normalize, create_fn=TESTUTIL.create_series_dup)
+
+
 if __name__ == "__main__":
     import argparse
     parser = argparse.ArgumentParser()
@@ -1091,3 +1104,4 @@ if __name__ == "__main__":
     test_resample()
     test_where()
     test_mask()
+    test_series_value_counts()
