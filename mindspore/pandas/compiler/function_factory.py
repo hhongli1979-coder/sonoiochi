@@ -159,3 +159,7 @@ class FunctionFactory:
     @classmethod
     def median(cls, **kwargs):
         return cls.ff_.Median(**kwargs)
+
+    @classmethod
+    def replace(cls, **kwargs):
+        return cls.ff_.Replace(**kwargs)
