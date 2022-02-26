@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -33,27 +33,30 @@ namespace mindspore {
 namespace kernel {
 enum kCreaterType : int { SINGLE_BUILD = 0, OP_SELECT_FORMAT, CHECK_SUPPORTED, OP_PRE_COMPILE };
 namespace tbe {
-const std::map<std::string, std::string> opTypeAdapter = {{"ReLUV2", "ReluV2"},
-                                                          {"ReLU6", "Relu6"},
-                                                          {"ReLU6Grad", "Relu6Grad"},
-                                                          {"ReLUGrad", "ReluGrad"},
-                                                          {"ReLU", "Relu"},
-                                                          {"Pad", "PadD"},
-                                                          {"Gather", "GatherV2"},
-                                                          {"SparseApplyFtrl", "SparseApplyFtrlD"},
-                                                          {"Concat", "ConcatD"},
-                                                          {"DepthwiseConv2dNative", "DepthwiseConv2D"},
-                                                          {"FastGeLU", "FastGelu"},
-                                                          {"FastGeLUGrad", "FastGeluGrad"},
-                                                          {"GeLU", "Gelu"},
-                                                          {"GeLUGrad", "GeluGrad"},
-                                                          {"PReLU", "PRelu"},
-                                                          {"PReLUGrad", "PReluGrad"},
-                                                          {"SeLU", "Selu"},
-                                                          {"TransposeNOD", "Transpose"},
-                                                          {"ParallelResizeBilinear", "SyncResizeBilinearV2"},
-                                                          {"ParallelResizeBilinearGrad", "SyncResizeBilinearV2Grad"},
-                                                          {"Split", "SplitD"}};
+const std::map<std::string, std::string> opTypeAdapter = {
+  {"ReLUV2", "ReluV2"},
+  {"ReLU6", "Relu6"},
+  {"ReLU6Grad", "Relu6Grad"},
+  {"ReLUGrad", "ReluGrad"},
+  {"ReLU", "Relu"},
+  {"Pad", "PadD"},
+  {"Gather", "GatherV2"},
+  {"SparseApplyFtrl", "SparseApplyFtrlD"},
+  {"Concat", "ConcatD"},
+  {"DepthwiseConv2dNative", "DepthwiseConv2D"},
+  {"DepthwiseConv2dNativeBackpropInput", "DepthwiseConv2DBackpropInput"},
+  {"DepthwiseConv2dNativeBackpropFilter", "DepthwiseConv2DBackpropFilter"},
+  {"FastGeLU", "FastGelu"},
+  {"FastGeLUGrad", "FastGeluGrad"},
+  {"GeLU", "Gelu"},
+  {"GeLUGrad", "GeluGrad"},
+  {"PReLU", "PRelu"},
+  {"PReLUGrad", "PReluGrad"},
+  {"SeLU", "Selu"},
+  {"TransposeNOD", "Transpose"},
+  {"ParallelResizeBilinear", "SyncResizeBilinearV2"},
+  {"ParallelResizeBilinearGrad", "SyncResizeBilinearV2Grad"},
+  {"Split", "SplitD"}};
 
 enum FusionDataType { kFusionNormal = 0, kFusionAddN, kFusionReLUGradV2, kFusionAdd };
 using FAttrsPass = void (*)(const AnfNodePtr &anf_node, const std::vector<std::shared_ptr<OpAttr>> &op_info_attrs,

@@ -1,7 +1,7 @@
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -63,6 +63,8 @@ std::set<int64_t> GetDependsFormMap(const CNodePtr &cnode) {
   static const auto &kRange = prim::kPrimRange->name();
   static const auto &kConv2DBackpropFilter = prim::kPrimConv2DBackpropFilter->name();
   static const auto &kConv2DBackpropInput = prim::kPrimConv2DBackpropInput->name();
+  static const auto &kDepthwiseConv2DBackpropFilter = prim::kPrimDepthwiseConv2dNativeBackpropFilter->name();
+  static const auto &kDepthwiseConv2DBackpropInput = prim::kPrimDepthwiseConv2dNativeBackpropInput->name();
   static const auto &kTile = prim::kPrimTile->name();
   static const auto &kSlice = prim::kPrimSlice->name();
   static const auto &kSliceGrad = prim::kPrimSliceGrad->name();
@@ -76,6 +78,8 @@ std::set<int64_t> GetDependsFormMap(const CNodePtr &cnode) {
                                                         {kRange, ShapeSet{0, 1, 2}},
                                                         {kConv2DBackpropFilter, ShapeSet{2}},
                                                         {kConv2DBackpropInput, ShapeSet{2}},
+                                                        {kDepthwiseConv2DBackpropFilter, ShapeSet{1}},
+                                                        {kDepthwiseConv2DBackpropInput, ShapeSet{0}},
                                                         {kOneHot, ShapeSet{1, 3}},
                                                         {kDropoutGenMask, ShapeSet{0}},
                                                         {kStridedSlice, ShapeSet{1, 2, 3}},

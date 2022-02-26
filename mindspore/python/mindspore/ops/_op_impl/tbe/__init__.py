@@ -337,7 +337,9 @@ from .erfc import _erfc_op_tbe
 from .erfc_ds import _erfc_ds_op_tbe
 from .depthwise_conv2d import _depthwise_conv2d_tbe
 from .depthwise_conv2d_backprop_filter import _depthwise_conv2d_backprop_filter_tbe
+from .depthwise_conv2d_backprop_filter_ds import _depthwise_conv2d_backprop_filter_ds_tbe
 from .depthwise_conv2d_backprop_input import _depthwise_conv2d_backprop_input_tbe
+from .depthwise_conv2d_backprop_input_ds import _depthwise_conv2d_backprop_input_ds_tbe
 from .greater_equal import _greater_equal_tbe
 from .greater_equal_ds import _greater_equal_ds_tbe
 from .not_equal import _not_equal_tbe

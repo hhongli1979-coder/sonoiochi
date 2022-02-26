@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2020-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -31,7 +31,7 @@ depthwise_conv2d_backprop_filter_op_info = TBERegOp("DepthwiseConv2dNativeBackpr
     .input(0, "input", False, "required", "all") \
     .input(1, "out_backprop", False, "required", "all") \
     .output(0, "filter_grad", False, "required", "all") \
-    .dtype_format(DataType.F16_5HD, DataType.F16_5HD, DataType.F32_C1HWNCoC0) \
+    .dtype_format(DataType.F16_5HD, DataType.F16_5HD, DataType.F32_FracZ) \
     .get_op_info()
 
 
