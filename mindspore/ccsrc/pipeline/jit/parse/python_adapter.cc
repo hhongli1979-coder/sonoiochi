@@ -69,7 +69,7 @@ py::module GetPyModule(const std::string &module) {
   }
 }
 
-// Get the obj of attr
+// Get the attr of obj
 py::object GetPyObjAttr(const py::object &obj, const std::string &attr) {
   if (!attr.empty() && !py::isinstance<py::none>(obj)) {
     if (py::hasattr(obj, attr.c_str())) {
