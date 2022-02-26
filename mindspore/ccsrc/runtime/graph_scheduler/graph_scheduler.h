@@ -98,6 +98,10 @@ class GraphScheduler {
   // The processing of actors build.
   std::vector<DataSourceActorPtr> BuildDataSourceActor(const GraphCompilerInfo &graph_compiler_info,
                                                        const HostTensorQueuePtr &host_queue);
+  void BuildDataSourceActorForControlNode(const GraphCompilerInfo &graph_compiler_info,
+                                          const HostTensorQueuePtr &host_queue,
+                                          const HostQueueDSActorPtr &host_queue_ds_actor,
+                                          std::vector<DataSourceActorPtr> *data_source_actors);
   std::vector<KernelActorPtr> BuildKernelActor(const GraphCompilerInfo &graph_compiler_info);
   std::vector<CustomActorPtr> BuildCustomActor(const GraphCompilerInfo &graph_compiler_info);
   std::vector<SuperKernelActorPtr> BuildSuperKernelActor(const GraphCompilerInfo &graph_compiler_info);
