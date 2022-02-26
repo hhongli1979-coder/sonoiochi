@@ -30,8 +30,9 @@ template <typename T>
 void ImpleAbs(void *origin, void *target, size_t size) {
   MS_EXCEPTION_IF_NULL(origin);
   MS_EXCEPTION_IF_NULL(target);
-  auto origin_data = reinterpret_cast<T *>(origin);
-  auto target_data = reinterpret_cast<T *>(target);
+
+  auto origin_data = static_cast<T *>(origin);
+  auto target_data = static_cast<T *>(target);
   auto zero_val = static_cast<T>(0);
   for (size_t i = 0; i < size; ++i) {
     target_data[i] = origin_data[i] >= zero_val ? origin_data[i] : -origin_data[i];
