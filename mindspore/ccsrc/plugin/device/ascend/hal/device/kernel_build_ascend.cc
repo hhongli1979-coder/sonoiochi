@@ -28,6 +28,7 @@
 #include "plugin/device/ascend/kernel/host/host_kernel_build.h"
 #include "plugin/device/ascend/kernel/hccl/hccl_kernel_build.h"
 #include "plugin/device/ascend/kernel/rts/rt_kernel_build.h"
+#include "plugin/device/ascend/kernel/ffts/ffts_plus_kernel_build.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_utils.h"
 
 namespace mindspore {
@@ -55,6 +56,10 @@ static kernel::KernelModPtr SerialCompileImpl(const AnfNodePtr &anf_node) {
     }
     case KernelType::HCCL_KERNEL: {
       kernel_mod_ptr = kernel::HcclOpBuild(anf_node);
+      break;
+    }
+    case KernelType::FFTS_PLUS_KERNEL: {
+      kernel_mod_ptr = kernel::FftsPlusOpBuild(anf_node);
       break;
     }
     default: {

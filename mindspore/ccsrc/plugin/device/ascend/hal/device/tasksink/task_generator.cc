@@ -171,6 +171,34 @@ bool TaskGenerator::LaunchKernel(const CNodePtr &anf_node_ptr, uint32_t stream_i
     return true;
   }
 
+  GetNodeAddresses(anf_node_ptr, kernel_inputs, kernel_workspaces, kernel_outputs);
+  SetFftsSubgraphNodesAddresses(anf_node_ptr);
+
+  auto ascend_kernel_mod = dynamic_cast<kernel::AscendKernelMod *>(kernel_mod);
+  MS_EXCEPTION_IF_NULL(ascend_kernel_mod);
+  std::vector<TaskInfoPtr> task_info_ptrs =
+    ascend_kernel_mod->GenTask(kernel_inputs, kernel_workspaces, kernel_outputs, stream_id);
+  task_info_list->insert(task_info_list->end(), task_info_ptrs.begin(), task_info_ptrs.end());
+  auto debug_info = std::make_shared<TaskDebugInfo>();
+  MS_EXCEPTION_IF_NULL(debug_info);
+  if (task_info_ptrs.empty()) {
+    MS_LOG(ERROR) << "Empty task_info_ptrs.";
+    return false;
+  }
+  debug_info->op_name_ = anf_node_ptr->fullname_with_scope();
+  debug_info->task_num_ = task_info_ptrs.size();
+  debug_info->stream_id_ = task_info_ptrs[0]->stream_id();
+  debug_info->dump_flag_ = task_info_ptrs[0]->dump_flag();
+  debug_info->input_addrs_ = kernel_inputs;
+  debug_info->output_addrs_ = kernel_outputs;
+  debug_info->workspace_addrs_ = kernel_workspaces;
+  task_debug_info_list_.push_back(debug_info);
+  return true;
+}
+
+void TaskGenerator::GetNodeAddresses(const CNodePtr &anf_node_ptr, AddressPtrList &kernel_inputs,
+                                     AddressPtrList &kernel_workspaces, AddressPtrList &kernel_outputs) {
+  auto op_name = common::AnfAlgo::GetCNodeName(anf_node_ptr);
   if (op_name != kAtomicAddrCleanOpName) {
     size_t input_num = common::AnfAlgo::GetInputTensorNum(anf_node_ptr);
     for (size_t i = 0; i < input_num; ++i) {
@@ -214,6 +242,8 @@ bool TaskGenerator::LaunchKernel(const CNodePtr &anf_node_ptr, uint32_t stream_i
       }
     }
 
+    auto kernel_mod = AnfAlgo::GetKernelMod(anf_node_ptr);
+    MS_EXCEPTION_IF_NULL(kernel_mod);
     for (size_t i = 0; i < kernel_mod->GetWorkspaceSizeList().size(); ++i) {
       auto device_address = AnfAlgo::GetWorkspaceAddr(anf_node_ptr, i);
       kernel::AddressPtr workspace = std::make_shared<kernel::Address>();
@@ -226,26 +256,39 @@ bool TaskGenerator::LaunchKernel(const CNodePtr &anf_node_ptr, uint32_t stream_i
     LaunchAddrCleanKernel(anf_node_ptr, &kernel_inputs);
   }
 
-  auto ascend_kernel_mod = dynamic_cast<kernel::AscendKernelMod *>(kernel_mod);
-  MS_EXCEPTION_IF_NULL(ascend_kernel_mod);
-  std::vector<TaskInfoPtr> task_info_ptrs =
-    ascend_kernel_mod->GenTask(kernel_inputs, kernel_workspaces, kernel_outputs, stream_id);
-  task_info_list->insert(task_info_list->end(), task_info_ptrs.begin(), task_info_ptrs.end());
-  auto debug_info = std::make_shared<TaskDebugInfo>();
-  MS_EXCEPTION_IF_NULL(debug_info);
-  if (task_info_ptrs.empty()) {
-    MS_LOG(ERROR) << "Empty task_info_ptrs.";
-    return false;
+  MS_LOG(INFO) << "addrs:";
+  for (auto &addr : kernel_inputs) {
+    MS_LOG(INFO) << "  inputs: addr: " << addr->addr << ", size: " << addr->size;
   }
-  debug_info->op_name_ = anf_node_ptr->fullname_with_scope();
-  debug_info->task_num_ = task_info_ptrs.size();
-  debug_info->stream_id_ = task_info_ptrs[0]->stream_id();
-  debug_info->dump_flag_ = task_info_ptrs[0]->dump_flag();
-  debug_info->input_addrs_ = kernel_inputs;
-  debug_info->output_addrs_ = kernel_outputs;
-  debug_info->workspace_addrs_ = kernel_workspaces;
-  task_debug_info_list_.push_back(debug_info);
-  return true;
+  for (auto &addr : kernel_outputs) {
+    MS_LOG(INFO) << "  outputs: addr: " << addr->addr << ", size: " << addr->size;
+  }
+  for (auto &addr : kernel_workspaces) {
+    MS_LOG(INFO) << "  workspaces: addr: " << addr->addr << ", size: " << addr->size;
+  }
+}
+
+void TaskGenerator::SetFftsSubgraphNodesAddresses(const CNodePtr &anf_node_ptr) {
+  KernelType kernel_type = AnfAlgo::GetKernelType(anf_node_ptr);
+  if (kernel_type != KernelType::FFTS_PLUS_KERNEL) {
+    return;
+  }
+
+  KernelGraphPtr ffts_subgraph = common::AnfAlgo::GetNodeAttr<KernelGraphPtr>(anf_node_ptr, kAttrFftsGraph);
+  MS_EXCEPTION_IF_NULL(ffts_subgraph);
+  auto nodes = ffts_subgraph->execution_order();
+  for (const auto &node : nodes) {
+    AddressPtrList kernel_inputs;
+    AddressPtrList kernel_workspaces;
+    AddressPtrList kernel_outputs;
+    GetNodeAddresses(node, kernel_inputs, kernel_workspaces, kernel_outputs);
+
+    auto kernel_mod = AnfAlgo::GetKernelMod(node);
+    MS_EXCEPTION_IF_NULL(kernel_mod);
+    kernel_mod->set_inputs_addr(kernel_inputs);
+    kernel_mod->set_workspaces_addr(kernel_workspaces);
+    kernel_mod->set_outputs_addr(kernel_outputs);
+  }
 }
 
 bool TaskGenerator::LaunchAllKernel(const std::vector<CNodePtr> &anf_node_list,

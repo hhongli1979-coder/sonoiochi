@@ -1,0 +1,178 @@
+/**
+ * Copyright 2019 Huawei Technologies Co., Ltd
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+#include "plugin/device/ascend/kernel/ffts/ffts_plus_manual_mod.h"
+
+#include <algorithm>
+#include "runtime/rt.h"
+#include "utils/ms_context.h"
+#include "plugin/device/ascend/hal/device/ge_runtime/task_info.h"
+#include "plugin/device/ascend/kernel/ffts/ffts_plus_utils.h"
+#include "runtime/device/kernel_runtime.h"
+
+namespace mindspore {
+namespace kernel {
+using FftsPlusTaskInfo = mindspore::ge::model_runner::FftsPlusTaskInfo;
+using FftsPlusTaskInfoPtr = std::shared_ptr<FftsPlusTaskInfo>;
+using AddressPtrList = std::vector<mindspore::kernel::AddressPtr>;
+
+std::vector<TaskInfoPtr> FftsPlusManualMod::GenTask(const std::vector<AddressPtr> &, const std::vector<AddressPtr> &,
+                                                    const std::vector<AddressPtr> &, uint32_t stream_id) {
+  auto anf_node = anf_node_.lock();
+  MS_EXCEPTION_IF_NULL(anf_node);
+  MS_LOG(INFO) << "Node in ffts subgraph: " << anf_node->fullname_with_scope();
+
+  KernelGraphPtr ffts_subgraph = AnfAlgo::GetNodeAttr<KernelGraphPtr>(anf_node, kAttrFftsGraph);
+  MS_EXCEPTION_IF_NULL(ffts_subgraph);
+  auto nodes = ffts_subgraph->execution_order();
+
+  for (size_t node_idx = 0; node_idx < nodes.size(); ++node_idx) {
+    auto &node = nodes[node_idx];
+    MS_EXCEPTION_IF_NULL(node);
+    node_ctx_id_map_[node] = node_idx;
+    MS_LOG(DEBUG) << "Ctx " << node_idx << ": " << node->fullname_with_scope();
+  }
+
+  // pred & successor
+  for (auto &node : nodes) {
+    auto &pred_nodes = pred_nodes_[node];
+    size_t input_num = AnfAlgo::GetInputTensorNum(node);
+    for (size_t input_idx = 0; input_idx < input_num; ++input_idx) {
+      if (AnfAlgo::IsNoneInput(node, input_idx)) {
+        MS_LOG(DEBUG) << "Skip input, node: << " << node->fullname_with_scope() << ", input index: " << input_idx;
+        continue;
+      }
+      auto real_input_index = AnfAlgo::GetRealInputIndex(node, input_idx);
+      auto pred_node_with_index = AnfAlgo::GetPrevNodeOutput(node, real_input_index);
+      AnfNodePtr pred_node = pred_node_with_index.first;
+      MS_EXCEPTION_IF_NULL(pred_node);
+      MS_LOG(INFO) << "pred_node: " << pred_node->fullname_with_scope();
+      if (AnfUtils::IsRealCNodeKernel(pred_node) && AnfAlgo::IsNonTaskOp(pred_node->cast<CNodePtr>())) {
+        auto split_node_with_index = AnfAlgo::GetPrevNodeOutput(pred_node, 0);
+        pred_node = split_node_with_index.first;
+        MS_EXCEPTION_IF_NULL(pred_node);
+        MS_LOG(INFO) << "pred_split_node: " << pred_node->fullname_with_scope();
+      }
+
+      if (node_ctx_id_map_.find(pred_node) != node_ctx_id_map_.end()) {
+        pred_nodes.emplace(pred_node);
+        MS_LOG(DEBUG) << "pred of " << node->fullname_with_scope() << ": " << pred_node->fullname_with_scope();
+      } else {
+        MS_LOG(DEBUG) << "pred of " << node->fullname_with_scope() << ": " << pred_node->fullname_with_scope()
+                      << " (Skipped)";
+      }
+    }
+  }
+
+  size_t ready_ctx_num = 0;
+  for (const auto &pred_pair : pred_nodes_) {
+    for (const auto &pred_node : pred_pair.second) {
+      succ_ctx_ids_[pred_node].emplace(node_ctx_id_map_[pred_pair.first]);
+    }
+    if (pred_pair.second.empty()) {
+      ++ready_ctx_num;
+    }
+  }
+
+  std::vector<FftsPlusTaskInfo::CtxPtr> ctxs;
+  for (size_t node_idx = 0; node_idx < nodes.size(); ++node_idx) {
+    auto &node = nodes[node_idx];
+    auto aic_aiv_ctx = GenAicAivCtx(node, node_idx);
+    ctxs.emplace_back(aic_aiv_ctx);
+  }
+
+  rtFftsPlusSqe_t sqe;
+  (void)memset_s(&sqe, sizeof(rtFftsPlusSqe_t), 0, sizeof(rtFftsPlusSqe_t));
+  sqe.totalContextNum = ctxs.size();
+  sqe.readyContextNum = ready_ctx_num;
+  sqe.preloadContextNum = ctxs.size();
+  sqe.fftsType = RT_FFTS_PLUS_TYPE;
+
+  FftsPlusTaskInfoPtr task_info_ptr =
+    std::make_shared<ge::model_runner::FftsPlusTaskInfo>(unique_name_, stream_id, sqe, ctxs, NeedDump());
+  MS_EXCEPTION_IF_NULL(task_info_ptr);
+  DumpFftsPlusTaskInfo(*task_info_ptr);
+
+  return {task_info_ptr};
+}
+
+FftsPlusTaskInfo::CtxPtr FftsPlusManualMod::GenAicAivCtx(const CNodePtr &node, size_t ctx_id) {
+  auto aic_aiv_ctx = std::make_shared<FftsPlusTaskInfo::AicAivCtx>();
+  MS_EXCEPTION_IF_NULL(node);
+
+  auto kernel_mod = AnfAlgo::GetKernelMod(node);
+  MS_EXCEPTION_IF_NULL(kernel_mod);
+
+  auto ascend_kernel_mod = dynamic_cast<AscendKernelMod *>(kernel_mod);
+  MS_EXCEPTION_IF_NULL(ascend_kernel_mod);
+  std::vector<TaskInfoPtr> task_info_ptrs = ascend_kernel_mod->GenTask(
+    kernel_mod->GetInputsAddr(), kernel_mod->GetWorkSpacesAddr(), kernel_mod->GetOutputsAddr(), 0);
+  MS_ASSERT(task_info_ptrs.size() == 1);
+  auto tbe_task_info = std::dynamic_pointer_cast<ge::model_runner::TbeTaskInfo>(task_info_ptrs[0]);
+  MS_EXCEPTION_IF_NULL(tbe_task_info);
+  aic_aiv_ctx->id = ctx_id;
+  aic_aiv_ctx->stub_func = tbe_task_info->stub_func();
+  aic_aiv_ctx->input_addrs = tbe_task_info->input_data_addrs();
+  aic_aiv_ctx->output_addrs = tbe_task_info->output_data_addrs();
+  aic_aiv_ctx->workspace_addrs = tbe_task_info->workspace_addrs();
+
+  aic_aiv_ctx->task_param_count =
+    aic_aiv_ctx->input_addrs.size() + aic_aiv_ctx->output_addrs.size() + aic_aiv_ctx->workspace_addrs.size();
+
+  rtFftsPlusAicAivCtx_t &rt_ctx = aic_aiv_ctx->rt_ctx;
+  (void)memset_s(&rt_ctx, sizeof(rtFftsPlusAicAivCtx_t), 0, sizeof(rtFftsPlusAicAivCtx_t));
+
+  rt_ctx.contextType = RT_CTX_TYPE_AIV;  // TODO:
+
+  rt_ctx.predCntInit = pred_nodes_[node].size();
+  rt_ctx.predCnt = rt_ctx.predCntInit;
+
+  const auto &succ_ctx_ids = succ_ctx_ids_[node];
+  rt_ctx.successorNum = succ_ctx_ids.size();
+  if (rt_ctx.successorNum > RT_CTX_SUCCESSOR_NUM) {
+    MS_LOG(EXCEPTION) << "The number of successor nodes of node " << node->fullname_with_scope()
+                      << " should not be greater than " << RT_CTX_SUCCESSOR_NUM << ".";
+  }
+  size_t succ_index = 0;
+  for (auto succ_ctx_id : succ_ctx_ids) {
+    rt_ctx.successorList[succ_index++] = succ_ctx_id;
+  }
+
+  rt_ctx.aten = 0;  // manual thread mode
+  rt_ctx.schem = 0;
+  rt_ctx.icachePrefetchCnt = 0;
+  rt_ctx.atm = 0;  // manual thread mode
+  rt_ctx.threadId = 0;
+  rt_ctx.threadDim = 1;
+  rt_ctx.nonTailBlockdim = tbe_task_info->block_dim();
+  rt_ctx.tailBlockdim = rt_ctx.nonTailBlockdim;
+
+  rt_ctx.pmg = 0;
+  rt_ctx.ns = 0;
+  rt_ctx.partId = 0;
+  rt_ctx.qos = 0;
+
+  vector<uint16_t> src_slot;
+  for (size_t i = 0; i < src_slot.size(); ++i) {
+    rt_ctx.srcSlot[i] = src_slot[i];
+    rt_ctx.prefetchEnableBitmap |= (0x1 << i);
+    rt_ctx.prefetchOnceBitmap |= (0x1 << i);
+  }
+
+  return aic_aiv_ctx;
+}
+}  // namespace kernel
+}  // namespace mindspore
