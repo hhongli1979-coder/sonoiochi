@@ -119,7 +119,6 @@ PrimitiveEvalImplMap &GetPrimitiveToEvalImplMap() {
   static PrimitiveEvalImplMap prim_eval_implement_map{
     // Statements
     {prim::kPrimReturn, R{InferImplReturn, nullptr, true}},
-    {prim::kPrimSwitch, R{InferImplSwitch, nullptr, true}},
     {prim::kPrimSwitchLayer, R{InferImplSwitchLayer, nullptr, true}},
     {prim::kPrimIs_, R{InferImplIs_, nullptr, true}},
     {prim::kPrimIsNot, R{InferImplIsNot, nullptr, true}},
