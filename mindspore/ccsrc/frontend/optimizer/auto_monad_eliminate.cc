@@ -314,19 +314,73 @@ bool ReplaceUpdateStateForLoad(const FuncGraphPtr &fg, const std::vector<AnfNode
 }
 }  // namespace
 
+void CheckLoadInputs(const FuncGraphPtr &fg, const CNodePtr &load, const std::vector<AnfNodePtr> &loads) {
+  size_t param_index = 1;
+  size_t monad_index = 2;
+  auto param = load->input(param_index);
+  auto monad = load->input(monad_index);
+  auto mgr = fg->manager();
+  MS_EXCEPTION_IF_NULL(mgr);
+  for (auto &node : loads) {
+    auto cur_load = node->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(cur_load);
+    auto cur_param = cur_load->input(param_index);
+    auto cur_monad = cur_load->input(monad_index);
+    if (param == cur_param && monad == cur_monad) {
+      MS_LOG(DEBUG) << "Replace load: " << load->DebugString() << " with cur_load: " << cur_load->DebugString();
+      mgr->Replace(load, cur_load);
+    }
+  }
+}
+
+// Remove duplicate load which has the same inputs, otherwise there may be an error in the load grouping.
+// Covert:
+// load1 = load(para1, u1)
+// load2 = load(para1, u2)
+// load3 = load(para1, u1)
+// node = add(load1, load2, load3)
+// To:
+// load1 = load(para1, u1)
+// load2 = load(para1, u2)
+// node = add(load1, load2, load1)
+void RemoveDuplicateLoads(const FuncGraphPtr &fg, const std::vector<AnfNodePtr> &toposet) {
+  std::vector<AnfNodePtr> loads;
+  for (size_t i = 0; i < toposet.size(); i++) {
+    auto cnode = dyn_cast<CNode>(toposet[i]);
+    // Exclude free variable node, and no load node.
+    if (cnode == nullptr || cnode->func_graph() != fg || !IsPrimitiveCNode(cnode, prim::kPrimLoad)) {
+      continue;
+    }
+    auto ref_key = GetRefKey(cnode->input(1));
+    if (!ref_key.has_value()) {
+      MS_LOG(INFO) << "Load without ref key: " << cnode->DebugString();
+      continue;
+    }
+    auto iter = std::find(loads.begin(), loads.end(), cnode);
+    if (iter != loads.end()) {
+      continue;
+    }
+    CheckLoadInputs(fg, cnode, loads);
+    (void)loads.emplace_back(cnode);
+  }
+}
+
 // Node1{primLoad,X,Y1},...,Node{Node's input != X},...,Node2{primLoad,X,Y2},... =>
 // Node1{primLoad,X,Y1},...,Node{Nodes' input != X},...,Node1,...
 bool AutoMonadEliminator::ReplaceAutoMonadNode(const FuncGraphManagerPtr &manager) const {
   auto changed = false;
   for (const FuncGraphPtr &fg : manager->func_graphs()) {
     std::vector<AnfNodePtr> toposet = TopoSort(fg->get_return());
+    // Remove duplicate loads
+    RemoveDuplicateLoads(fg, toposet);
+    std::vector<AnfNodePtr> new_toposet = TopoSort(fg->get_return());
     // Record the set of the first load of param which no nodes modify param before the load in toposort.
     std::vector<AnfNodePtr> need_replace_loads;
     // Record the param and the toposort id of the unload user of param, they may modify the value of param.
     ParamUserMap param_users;
     // Record the toposort id of special_op(call, partial, switch, switch_layer), they may modify the value of param.
     std::vector<size_t> special_op_indexes;
-    auto load_groups = GenerateLoadGroups(fg, toposet, &need_replace_loads, &param_users, &special_op_indexes);
+    auto load_groups = GenerateLoadGroups(fg, new_toposet, &need_replace_loads, &param_users, &special_op_indexes);
     // Split group if there is no-load node between two load nodes.
     std::vector<std::vector<size_t>> need_merge_loads;
     for (auto &load_group : load_groups) {
@@ -337,7 +391,7 @@ bool AutoMonadEliminator::ReplaceAutoMonadNode(const FuncGraphManagerPtr &manage
       need_merge_loads.insert(need_merge_loads.end(), groups.begin(), groups.end());
     }
     for (auto &group : need_merge_loads) {
-      bool replaced = ReplaceSameGroupLoad(manager, fg, toposet, group);
+      bool replaced = ReplaceSameGroupLoad(manager, fg, new_toposet, group);
       if (replaced) {
         changed = true;
       }
