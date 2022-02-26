@@ -23,6 +23,8 @@
 #include <utility>
 #include <vector>
 
+#include "runtime/rt_ffts_plus.h"
+
 namespace mindspore::ge::model_runner {
 enum TaskInfoType {
   CCE = 0,
@@ -40,6 +42,7 @@ enum TaskInfoType {
   MEMCPY_ASYNC,
   STREAM_SWITCH,
   STREAM_ACTIVE,
+  FFTS_PLUS,
   // Insert new task type here
   REVSERVED = 23
 };
@@ -365,6 +368,45 @@ class StreamActiveTaskInfo : public TaskInfo {
 
  private:
   uint32_t active_stream_id_;
+};
+
+class FftsPlusTaskInfo : public TaskInfo {
+ public:
+  struct Ctx {
+    uint16_t id = 0;
+    size_t task_param_count = 0;
+
+    rtFftsPlusContextType_t type;
+    rtFftsPlusComCtx_t rt_comm_ctx;
+
+    virtual ~Ctx() = default;
+  };
+
+  struct AicAivCtx : public Ctx {
+    rtFftsPlusAicAivCtx_t &rt_ctx = *(reinterpret_cast<rtFftsPlusAicAivCtx_t *>(&rt_comm_ctx));
+    std::string stub_func;
+    std::vector<void *> input_addrs;
+    std::vector<void *> output_addrs;
+    std::vector<void *> workspace_addrs;
+  };
+
+  struct DataCtx : public Ctx {
+    rtFftsPlusDataCtx_t &rt_ctx = *(reinterpret_cast<rtFftsPlusDataCtx_t *>(&rt_comm_ctx));
+  };
+
+  using CtxPtr = std::shared_ptr<Ctx>;
+
+  FftsPlusTaskInfo(const std::string &op_name, uint32_t stream_id, const rtFftsPlusSqe_t &sqe,
+                   std::vector<CtxPtr> &ctxs, bool dump_flag)
+      : TaskInfo(op_name, stream_id, TaskInfoType::FFTS_PLUS, dump_flag), sqe_(sqe), ctxs_(ctxs) {}
+  ~FftsPlusTaskInfo() override {}
+
+  const rtFftsPlusSqe_t &sqe() const { return sqe_; }
+  const std::vector<CtxPtr> &ctxs() const { return ctxs_; }
+
+ private:
+  rtFftsPlusSqe_t sqe_;
+  std::vector<CtxPtr> ctxs_;
 };
 }  // namespace mindspore::ge::model_runner
 #endif  // MINDSPORE_CCSRC_RUNTIME_DEVICE_ASCEND_GE_RUNTIME_TASK_INFO_H_
