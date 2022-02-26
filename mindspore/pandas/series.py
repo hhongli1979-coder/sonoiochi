@@ -280,3 +280,14 @@ class Series(PlanOpMixin):
             origin=origin,
             offset=offset,
             )
+
+    def value_counts(self, normalize=False, sort=True, ascending=False, bins=None, dropna=True):
+        counted_values = self._qc.series_value_counts(
+            data=self,
+            normalize=normalize,
+            sort=sort,
+            ascending=ascending,
+            bins=bins,
+            dropna=dropna,
+        )
+        return counted_values
