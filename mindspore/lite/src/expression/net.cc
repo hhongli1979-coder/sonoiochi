@@ -221,14 +221,13 @@ Net *Net::TrainNet(Node *optimizer, Node *loss_fn, const std::vector<EXPR *> &in
 }
 
 Net* Net::TrainNet(Node *optimizer, const std::vector<EXPR *> &inputs) {
-  std::vector<EXPR *> real_output = output_;
   auto x = (*this)(inputs);
   auto res = BuildGrad(optimizer);
   if (res != RET_OK) {
     MS_LOG(ERROR) << "Build gradient network failed";
     return nullptr;
   }
-  real_output_ = real_output;
+  real_output_ = x;
   return this;
 }
 
@@ -245,7 +244,7 @@ const std::vector<int> Net::OutputShape(int idx) {
 }
 
 const std::vector<int> Net::InputShape(int idx) {
-  if (static_cast<size_t>(idx) >= real_output_.size()) {
+  if (static_cast<size_t>(idx) >= input_.size()) {
     MS_LOG(ERROR) << "index (" << idx << ") exceed input size (" << input_.size() << ")";
     return {};
   }

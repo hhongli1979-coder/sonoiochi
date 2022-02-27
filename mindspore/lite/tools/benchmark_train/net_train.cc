@@ -24,6 +24,7 @@
 #ifdef ENABLE_NEON
 #include <arm_neon.h>
 #endif
+#include "tools/benchmark_train/net_runner.h"
 #include "src/common/common.h"
 #include "include/ms_tensor.h"
 #include "include/context.h"
@@ -832,8 +833,8 @@ int RunNetTrain(int argc, const char **argv) {
     return RET_OK;
   }
   if (flags.unified_api_) {
-    //mindspore::NetRunner nr(flags);
-   // nr.Main();
+    NetRunner nr(&flags);
+    nr.Main();
   } else {
   NetTrain net_trainer(&flags);
   auto status = net_trainer.Init();

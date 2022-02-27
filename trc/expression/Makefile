@@ -8,7 +8,7 @@ INCLUDES += -I $(BASE_DIR)/mindspore/lite/build
 #INCLUDES += -I $(BASE_DIR)/trc/system_test/release/ubuntu_x86/mindspore-lite-1.5.0-linux-x64/runtime/include/third_party
 INCLUDES += -I $(BASE_DIR)/mindspore/lite/build/_deps/flatbuffers-src/include/
 INCLUDES += -I $(BASE_DIR)/third_party/securec/include
-INCLUDES += -I $(BASE_DIR)/mindspore/ccsrc/backend/kernel_compiler/cpu
+INCLUDES += -I $(BASE_DIR)/mindspore/ccsrc/plugin/device/cpu/kernel
 INCLUDES += -I $(BASE_DIR)/mindspore/core/mindrt/src
 INCLUDES += -I $(BASE_DIR)/third_party
 INCLUDES += -I $(BASE_DIR)/mindspore/lite
@@ -63,19 +63,17 @@ clean:
 	$(CXX) $(CFLAGS) -c $< -o $@
 
 
-
-
 run_lenet:
 	LD_LIBRARY_PATH=$(MINDDATA):$(RUNTIME):$(JPEG) ./lenet -m lenet
-run_mbv2:
-	LD_LIBRARY_PATH=$(MINDDATA):$(RUNTIME):$(JPEG) ./lenet -m mobilenetv2	
-run_test_mbv2:
-	./make_model.sh mobilenetv2
-	LD_LIBRARY_PATH=$(MINDDATA):$(RUNTIME):$(JPEG) ./test  -m mobilenetv2 -f ../system_test/models_train/mobilenetv2_fwd.mindir.ms	
-	./tod_benchmark.sh mobilenetv2
+run_mnv2:
+	LD_LIBRARY_PATH=$(MINDDATA):$(RUNTIME):$(JPEG) $(debug) ./lenet -m mobilenetv2	
+run_test_mnv2:
+	#./make_model.sh mobilenetv2
+	#LD_LIBRARY_PATH=$(MINDDATA):$(RUNTIME):$(JPEG) $(debug) ./test  -m mobilenetv2 -f ../system_test/models_train/mobilenetv2_fwd.mindir.ms	
+	./tod_benchmark.sh 2 
 run_test_lenet:
-	./make_model.sh lenet
+	#./make_model.sh lenet
 	LD_LIBRARY_PATH=$(MINDDATA):$(RUNTIME):$(JPEG) ./test  -m lenet -f ../system_test/models_train/lenet_fwd.mindir.ms
-	./tod_benchmark.sh lenet
+	./tod_benchmark.sh 3
 run_api:
 	LD_LIBRARY_PATH=$(MINDDATA):$(RUNTIME):$(JPEG) $(arg) ./api
