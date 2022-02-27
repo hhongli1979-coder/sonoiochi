@@ -28,8 +28,8 @@
 #include "src/expression/net.h"
 #include "src/expression/ops.h"
 
-#ifndef MINDSPORE_LITE_SRC_CXX_API_TRAIN_NET_IMPL_H_
-#define MINDSPORE_LITE_SRC_CXX_API_TRAIN_NET_IMPL_H_
+#ifndef MINDSPORE_LITE_SRC_CXX_API_EXPRESSION_NET_IMPL_H_
+#define MINDSPORE_LITE_SRC_CXX_API_EXPRESSION_NET_IMPL_H_
 
 namespace mindspore {
 
@@ -92,4 +92,4 @@ class NetImpl {
 
 }  // namespace mindspore
 
-#endif  // MINDSPORE_LITE_SRC_CXX_API_TRAIN_NODE_IMPL_H_
+#endif  // MINDSPORE_LITE_SRC_CXX_API_EXPRESSION_NET_IMPL_H_

@@ -27,7 +27,7 @@ namespace mindspore {
 Sequential::Sequential() {}
 
 lite::Node *Sequential::GetNode(NetBase *element) {
-  lite::Node *lite_node;
+  lite::Node *lite_node = nullptr;
   switch (element->type()) {
     case kNodeType: {
       Node *node = reinterpret_cast<Node *>(element);
@@ -114,6 +114,7 @@ Status NetImpl::TrainNet(Node *optimizer, const std::vector<Expr *> &inputs) {
   return kSuccess;
 }
 
+
 Graph *NetImpl::MakeMs() {
   auto mgraph = std::make_unique<Graph>(Graph::Type::kExecutableGraph);
   if (mgraph == nullptr) {
@@ -139,13 +140,10 @@ Graph *NetImpl::MakeMs() {
   return mgraph.release();
 }
 
-const std::vector<int> NetImpl::InputShape(int idx) {
-  return net_->InputShape(idx);
-}
+const std::vector<int> NetImpl::InputShape(int idx) { return net_->InputShape(idx); }
 
-const std::vector<int> NetImpl::OutputShape(int idx) {
-  return net_->OutputShape(idx);
-}
+const std::vector<int> NetImpl::OutputShape(int idx) { return net_->OutputShape(idx); }
+
 
 void NetImpl::ReplaceNet(Graph *g, std::shared_ptr<Net> n) {
   auto net = g->net_;
@@ -165,7 +163,6 @@ class NetImplSetUp {
 };
 
 static NetImplSetUp dummy;
-
 
 namespace NN {
 Net *Sequential() {
@@ -190,13 +187,13 @@ Net *NetWithLoss(Net *net, Node *loss) {
 std::shared_ptr<Graph> GraphWithLoss(Graph *graph, Node *loss) {
   auto net = std::make_unique<Net>(*graph);
   if (net == nullptr) {
-  MS_LOG(ERROR) << "Cannot allocate network";
-  return nullptr;
+    MS_LOG(ERROR) << "Cannot allocate network";
+    return nullptr;
   }
   auto loss_net = std::shared_ptr<Net>(NetWithLoss(net.get(), loss));
   if (loss_net == nullptr) {
-  MS_LOG(ERROR) << "Cannot allocate network";
-   return nullptr;
+    MS_LOG(ERROR) << "Cannot allocate network";
+    return nullptr;
   }
   net.release();
   NetImpl::ReplaceNet(graph, loss_net);

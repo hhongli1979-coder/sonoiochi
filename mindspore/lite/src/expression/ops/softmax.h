@@ -14,13 +14,12 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_EXPRESSION_SOFTMAX_H_
-#define MINDSPORE_LITE_SRC_EXPRESSION_SOFTMAX_H_
+#ifndef MINDSPORE_LITE_SRC_EXPRESSION_OPS_SOFTMAX_H_
+#define MINDSPORE_LITE_SRC_EXPRESSION_OPS_SOFTMAX_H_
 
 #include <vector>
 #include <memory>
 #include "src/expression/node.h"
-
 
 namespace mindspore {
 namespace lite {
@@ -39,4 +38,4 @@ class SoftmaxM : public Node {
 }  // namespace lite
 }  // namespace mindspore
 
-#endif  // MINDSPORE_LITE_SRC_EXPRESSION_SOFTMAX_H_
+#endif  // MINDSPORE_LITE_SRC_EXPRESSION_OPS_SOFTMAX_H_

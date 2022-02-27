@@ -83,7 +83,7 @@ ConvM::ConvM(const ConvConfig &cfg) : Node() {
   SetLearn();
 }
 
-std::vector <EXPR *> ConvM::construct(const std::vector<EXPR *> &inputs) {
+std::vector<EXPR *> ConvM::construct(const std::vector<EXPR *> &inputs) {
   auto in = inputs;
   auto x = in.front();
   if (x->format() != NHWC && x->dims().size() == 4) {

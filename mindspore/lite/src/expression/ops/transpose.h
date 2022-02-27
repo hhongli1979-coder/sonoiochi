@@ -14,10 +14,11 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_EXPRESSION_TRANSPOSE_H_
-#define MINDSPORE_LITE_SRC_EXPRESSION_TRANSPOSE_H_
+#ifndef MINDSPORE_LITE_SRC_EXPRESSION_OPS_TRANSPOSE_H_
+#define MINDSPORE_LITE_SRC_EXPRESSION_OPS_TRANSPOSE_H_
 
 #include <vector>
+#include <memory>
 #include "src/expression/node.h"
 #include "inner/model_generated.h"
 
@@ -46,4 +47,4 @@ Node *Transpose(const std::vector<int> &permute);
 
 }  // namespace lite
 }  // namespace mindspore
-#endif  // MINDSPORE_LITE_SRC_EXPRESSION_TRANSPOSE_H_
+#endif  // MINDSPORE_LITE_SRC_EXPRESSION_OPS_TRANSPOSE_H_

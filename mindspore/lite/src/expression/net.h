@@ -16,8 +16,16 @@
 
 #ifndef MINDSPORE_LITE_SRC_EXPRESSION_NET_H_
 #define MINDSPORE_LITE_SRC_EXPRESSION_NET_H_
-#include "src/expression/node.h"
 #include <stack>
+#include <memory>
+#include <set>
+#include <map>
+#include <utility>
+#include <string>
+#include <unordered_set>
+#include <list>
+#include <vector>
+#include "src/expression/node.h"
 #include "inner/model_generated.h"
 
 namespace mindspore {
@@ -33,7 +41,7 @@ class Net : public Node {
  public:
   Net() = default;
   virtual ~Net();
-  Net(std::string name) : Node(name) {}
+  explicit Net(std::string name) : Node(name) {}
   std::vector<EXPR *> construct(const std::vector<EXPR *> &inputs) override;
   std::vector<EXPR *> operator()(const std::vector<EXPR *> &inputs) override;
   std::vector<EXPR *> operator()(const std::initializer_list<EXPR *> &&inputs) override;
@@ -44,7 +52,7 @@ class Net : public Node {
 
   void PushOutput(EXPR *e) { output_.push_back(e); }
   void PushInput(EXPR *e) { input_.push_back(e); }
-  void SetRealOutput() {real_output_ = output_;}
+  void SetRealOutput() { real_output_ = output_; }
   std::set<Node *> trainable_params() override;
   std::vector<Node *> Sort();
   int BuildGrad(Node *optimizer);
@@ -56,6 +64,7 @@ class Net : public Node {
   void set_impl(std::shared_ptr<mindspore::NetImpl> impl) { impl_ = impl; }
   const std::vector<int> InputShape(int idx);
   const std::vector<int> OutputShape(int idx);
+
  protected:
   std::vector<EXPR *> add(const std::vector<EXPR *> &input);
   void Register(Node *node, std::string &&name) {
@@ -71,10 +80,10 @@ class Net : public Node {
   std::map<EXPR *, std::list<EXPR *>> outmap_;  // outputs per expression
   std::map<EXPR *, std::list<EXPR *>> inmap_;   // inputs per expression
   std::vector<EXPR *> output_;                  // network output expression
-  std::vector<EXPR *> real_output_;          // network output for export   
-  std::vector<EXPR *> input_;               // network input expression
-  schema::MetaGraph *meta_graph_;           // imported meta_graph
-  std::unique_ptr<ExportSession> session_;  // export session
+  std::vector<EXPR *> real_output_;             // network output for export
+  std::vector<EXPR *> input_;                   // network input expression
+  schema::MetaGraph *meta_graph_;               // imported meta_graph
+  std::unique_ptr<ExportSession> session_;      // export session
   std::unique_ptr<Node> optimizer_;
   void TopoSortUtil(Node *v, std::stack<Node *> &stack);
   void CreateOutputMap(std::vector<EXPR *> vec, std::map<Node *, std::list<Node *>> &outmap);
@@ -87,7 +96,7 @@ class NetWithLoss : public Net {
     REG(net_);
     REG(loss_fn_);
     loss_fn_->set_name("_loss_fn");
-  };
+  }
   std::vector<EXPR *> construct(const std::vector<EXPR *> &inputs) {
     auto input = inputs[0];
     auto label = inputs[1];

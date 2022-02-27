@@ -17,11 +17,12 @@
 #ifndef MINDSPORE_LITE_SRC_EXPRESSION_NODE_H_
 #define MINDSPORE_LITE_SRC_EXPRESSION_NODE_H_
 
+#include <stdlib.h>
 #include <vector>
 #include <string>
 #include <iostream>
 #include <memory>
-#include <stdlib.h>
+#include <set>
 #include "src/expression/export.h"
 #include "inner/model_generated.h"
 #include "src/expression/param.h"
@@ -32,19 +33,19 @@
 namespace mindspore {
 class NodeImpl;
 namespace schema {
-  class TensorT;
-  class CNodeT;
-}
+class TensorT;
+class CNodeT;
+}  // namespace schema
 
 namespace lite {
 
 class Node {
  public:
   const std::string kGradName = "Gradients";
-  Node(const std::string name) : opParam_(nullptr), name_(name) { expr_.emplace_back(this); }
+  explicit Node(const std::string name) : opParam_(nullptr), name_(name) { expr_.emplace_back(this); }
   virtual ~Node();
   Node() : Node("") {}
-  Node(Node *node) : Node(*node) {}
+  explicit Node(Node *node) : Node(*node) {}
   EXPR *create(std::string name) {
     name_ = name;
     return &expr_[0];
@@ -74,7 +75,7 @@ class Node {
   virtual void update_name(std::string name) { set_name(name + "/" + name_); }
   size_t Load(std::string file_name, size_t offset = 0) { return offset; }
   OpParameter *OpParam() const { return opParam_.get(); }
-  virtual void Add(Node *node){};
+  virtual void Add(Node *node) {}
   virtual std::vector<EXPR *> Clone(EXPR *grad, EXPR *weight) { return {}; }
   void SetOpParam(std::shared_ptr<OpParameter> opParam) { opParam_ = opParam; }
   void SetOpParam(void *opParam) { opParam_.reset(reinterpret_cast<OpParameter *>(opParam), free); }

@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_EXPRESSION_NEG_H_
-#define MINDSPORE_LITE_SRC_EXPRESSION_NEG_H_
+#ifndef MINDSPORE_LITE_SRC_EXPRESSION_OPS_ARITHMETIC_SELF_H_
+#define MINDSPORE_LITE_SRC_EXPRESSION_OPS_ARITHMETIC_SELF_H_
 
 #include <vector>
 #include <memory>
@@ -27,7 +27,7 @@ namespace lite {
 
 class ArithmeticSelfM : public Node {
  public:
-  ArithmeticSelfM(schema::PrimitiveType type);
+  explicit ArithmeticSelfM(schema::PrimitiveType type);
 
  protected:
 };
@@ -45,4 +45,4 @@ Node *Neg();
 
 }  // namespace lite
 }  // namespace mindspore
-#endif  // MINDSPORE_LITE_SRC_EXPRESSION_NEG_H_
+#endif  // MINDSPORE_LITE_SRC_EXPRESSION_OPS_ARITHMETIC_SELF_H_

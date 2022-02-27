@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_ANF_TRANSFORM_H
-#define MINDSPORE_LITE_TOOLS_CONVERTER_ANF_TRANSFORM_H
+#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_ANF_TRANSFORM_H_
+#define MINDSPORE_LITE_TOOLS_CONVERTER_ANF_TRANSFORM_H_
 
 #include <memory>
 #include <vector>
@@ -62,4 +62,4 @@ class AnfTransform {
 }  // namespace lite
 }  // namespace mindspore
 
-#endif
+#endif  // MINDSPORE_LITE_TOOLS_CONVERTER_ANF_TRANSFORM_H_

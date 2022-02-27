@@ -14,19 +14,20 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_EXPRESSION_BIASADD_H_
-#define MINDSPORE_LITE_SRC_EXPRESSION_BIASADD_H_
+#ifndef MINDSPORE_LITE_SRC_EXPRESSION_OPS_BIASADD_H_
+#define MINDSPORE_LITE_SRC_EXPRESSION_OPS_BIASADD_H_
 
+#include <vector>
+#include <memory>
 #include "src/expression/net.h"
 #include "inner/model_generated.h"
-#include <vector>
 
 namespace mindspore {
 namespace lite {
 class BiasAddM : public Node {
  public:
   BiasAddM() = default;
-  BiasAddM(Format data_format);
+  explicit BiasAddM(Format data_format);
   std::vector<EXPR *> construct(const std::vector<EXPR *> &inputs) override;
   std::vector<EXPR *> Grad(EXPR *yt) override;
   int UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) override;
@@ -41,4 +42,4 @@ class BiasAddGradM : public Node {
 
 }  // namespace lite
 }  // namespace mindspore
-#endif
+#endif  // MINDSPORE_LITE_SRC_EXPRESSION_OPS_BIASADD_H_

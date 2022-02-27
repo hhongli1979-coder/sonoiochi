@@ -14,8 +14,9 @@
  * limitations under the License.
  */
 
-#include "src/expression/expr.h"
+#include <string>
 #include <iostream>
+#include "src/expression/expr.h"
 #include "src/expression/node.h"
 
 namespace mindspore {
@@ -59,8 +60,8 @@ void EXPR::SetSize(int n) {
   if (n == 0) {
     params_.clear();
   } else {
-   params_.resize(n);
-   }
+    params_.resize(n);
+  }
 }
 
 void EXPR::Delete(std::list<EXPR *> &to_delete) {

@@ -89,6 +89,7 @@
 #ifdef ENABLE_DUMP_IR
 #include "debug/rdr/running_data_recorder.h"
 #include "debug/rdr/recorder_manager.h"
+#include "ir/cell.h"
 #endif
 
 namespace mindspore {
@@ -226,14 +227,24 @@ void RecordInitStatus() {
 void RecordExitStatus() { MS_LOG(INFO) << "Status record: system exit."; }
 }  // namespace
 
-void CheckArgsValid(const py::tuple &args) {
+void CheckArgsValid(const py::object &source_obj, const py::tuple &args) {
+  std::string obj_desc;
+  if (py::isinstance<Cell>(source_obj)) {
+    auto cell_class_name = source_obj.attr("__class__").attr("__name__");
+    obj_desc = "'" + py::cast<std::string>(cell_class_name) + ".construct'";
+  } else {
+    auto ms_function_name = source_obj.attr("__name__");
+    obj_desc = "'" + py::cast<std::string>(ms_function_name) + "'";
+  }
   for (size_t i = 0; i < args.size(); i++) {
     if (!CheckArgValid(args[i])) {
       MS_EXCEPTION(TypeError)
-        << "The inputs types of the outermost network support bool, int, float, None, tensor, "
+        << "The inputs types of the outermost network " << obj_desc
+        << " support bool, int, float, None, tensor, "
            "mstype.Number(mstype.bool, mstype.int, mstype.float, mstype.uint), "
            "and tuple or list containing only these types, and dict whose values are these types, but the "
-        << i << "th arg type is " << args[i].get_type() << ", value is '" << py::str(args[i]) << "'.";
+        << i << "th arg type is " << args[i].get_type() << ", value is '" << py::str(args[i]) << "'.\n"
+        << "For more details, please search 'outermost network' at https://www.mindspore.cn.";
     }
   }
 }
@@ -252,7 +263,7 @@ py::object GraphExecutorPy::GenerateArgumentsKey(const py::tuple &args, bool ena
     }
     AbstractBasePtr ptr = ArgsToAbstract(converted, enable_tuple_broaden);
     args_spec.push_back(ptr);
-    cur_convert_input_.emplace(args[i].ptr(), ptr);
+    (void)cur_convert_input_.emplace(args[i].ptr(), ptr);
   }
 
   // If cache matched no need CheckArgsValid
@@ -515,9 +526,9 @@ void GraphExecutorPy::DelOneNetRes(const py::handle &py_phase) {
   auto res = iter->second->resource;
   if (res->HasResult(kStepParallelGraph)) {
     std::string layout_graph = phase + kStepParallelGraph;
-    info_.erase(layout_graph);
+    (void)info_.erase(layout_graph);
   }
-  info_.erase(phase);
+  (void)info_.erase(phase);
   MS_LOG(DEBUG) << "Delete phase: " << phase << ", info size: " << info_.size();
 }
 
@@ -774,8 +785,9 @@ bool GraphExecutorPy::CompileInner(const py::object &source_obj, const py::tuple
     MS_LOG(ERROR) << "The source object to compile should not be None.";
     return false;
   }
+
   // Check if the args of function or net is valid.
-  CheckArgsValid(args);
+  CheckArgsValid(source_obj, args);
 
   auto phase = py::cast<std::string>(phase_obj);
   phase_ = phase;
@@ -826,7 +838,9 @@ bool GraphExecutorPy::CompileInner(const py::object &source_obj, const py::tuple
 
   // Save the compiled graph to MsPipeLine.
   SaveCompiledGraph(phase);
-
+#ifdef ENABLE_DUMP_IR
+  (void)mindspore::RDR::Snapshot();
+#endif
   opt::python_pass::PyPassManager::GetInstance()->ClearPipelineRes();
   abstract::AnalysisContext::ClearContext();
   // Reclaim all resource used by optimizer.
@@ -1073,7 +1087,7 @@ void Pipeline::Run() {
 
 bool Pipeline::NeedCreateBackend() {
   return std::any_of(actions_.begin(), actions_.end(),
-                     [](ActionItem action) { return action.first == "task_emit" || action.first == "execute"; });
+                     [](const ActionItem &action) { return action.first == "task_emit" || action.first == "execute"; });
 }
 
 void ProcessVmArgInner(const py::tuple &args, const ResourcePtr &res, VectorRef *const arg_list) {

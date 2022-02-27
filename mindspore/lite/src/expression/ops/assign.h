@@ -14,12 +14,13 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_EXPRESSION_RESHAPE_H_
-#define MINDSPORE_LITE_SRC_EXPRESSION_RESHAPE_H_
+#ifndef MINDSPORE_LITE_SRC_EXPRESSION_OPS_ASSIGN_H_
+#define MINDSPORE_LITE_SRC_EXPRESSION_OPS_ASSIGN_H_
 
+#include <vector>
+#include <memory>
 #include "src/expression/net.h"
 #include "inner/model_generated.h"
-#include <vector>
 
 namespace mindspore {
 namespace lite {
@@ -31,4 +32,4 @@ class AssignM : public Node {
 };
 }  // namespace lite
 }  // namespace mindspore
-#endif  // MINDSPORE_LITE_SRC_EXPRESSION_RESHAPE_H_
+#endif  // MINDSPORE_LITE_SRC_EXPRESSION_OPS_ASSIGN_H_

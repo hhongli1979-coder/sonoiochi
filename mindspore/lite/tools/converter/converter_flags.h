@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_CONVERTER_FLAGS_H
-#define MINDSPORE_LITE_TOOLS_CONVERTER_CONVERTER_FLAGS_H
+#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_CONVERTER_FLAGS_H_
+#define MINDSPORE_LITE_TOOLS_CONVERTER_CONVERTER_FLAGS_H_
 
 #include <string>
 #include <vector>
@@ -27,6 +27,7 @@
 #include "tools/converter/preprocess/preprocess_param.h"
 #include "tools/converter/quantizer/quant_params.h"
 #include "tools/converter/adapter/acl/common/acl_types.h"
+#include "micro/coder/config.h"
 
 namespace mindspore {
 namespace lite {
@@ -91,12 +92,14 @@ class Flags : public virtual mindspore::lite::FlagParser {
   std::string graphInputFormatStr;
   std::string device;
   mindspore::Format graphInputFormat = mindspore::NHWC;
+  bool enable_micro = false;
 
   lite::quant::CommonQuantParam commonQuantParam;
   lite::quant::MixedBitWeightQuantParam mixedBitWeightQuantParam;
   lite::quant::FullQuantParam fullQuantParam;
   lite::preprocess::DataPreProcessParam dataPreProcessParam;
   lite::acl::AclModelOptionCfg aclModelOptionCfgParam;
+  lite::micro::MicroParam microParam;
 };
 
 bool CheckOfflineParallelConfig(const std::string &file, ParallelSplitConfig *parallel_split_config);
@@ -105,4 +108,4 @@ std::string GetStrFromConfigFile(const std::string &file, const std::string &tar
 }  // namespace converter
 }  // namespace mindspore
 
-#endif
+#endif  // MINDSPORE_LITE_TOOLS_CONVERTER_CONVERTER_FLAGS_H_

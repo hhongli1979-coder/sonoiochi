@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_EXPRESSION_REDUCE_H_
-#define MINDSPORE_LITE_SRC_EXPRESSION_REDUCE_H_
+#ifndef MINDSPORE_LITE_SRC_EXPRESSION_OPS_REDUCE_H_
+#define MINDSPORE_LITE_SRC_EXPRESSION_OPS_REDUCE_H_
 
 #include <vector>
 #include <memory>
@@ -36,4 +36,4 @@ class ReduceM : public Node {
 
 }  // namespace lite
 }  // namespace mindspore
-#endif  // MINDSPORE_LITE_SRC_EXPRESSION_REDUCE_H_
+#endif  // MINDSPORE_LITE_SRC_EXPRESSION_OPS_REDUCE_H_

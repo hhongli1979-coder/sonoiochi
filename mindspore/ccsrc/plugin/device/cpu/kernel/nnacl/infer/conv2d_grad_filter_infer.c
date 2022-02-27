@@ -14,9 +14,9 @@
  * limitations under the License.
  */
 
+#include <stdio.h>
 #include "nnacl/infer/conv2d_grad_filter_infer.h"
 #include "nnacl/infer/infer_register.h"
-#include "stdio.h"
 
 int Conv2dGradFilterInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **outputs, size_t outputs_size,
                                OpParameter *parameter) {

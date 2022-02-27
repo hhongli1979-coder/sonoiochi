@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+#include <utility>
 #include "src/expression/export.h"
 #include "src/expression/ops.h"
 #include "src/common/utils.h"

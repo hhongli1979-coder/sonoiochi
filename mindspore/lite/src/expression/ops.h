@@ -19,6 +19,7 @@
 
 #include <vector>
 #include <string>
+#include <set>
 #include "include/api/cfg.h"
 #include "src/expression/net.h"
 #include "inner/model_generated.h"
@@ -28,8 +29,8 @@ namespace lite {
 
 class InputM : public Node {
  public:
-  InputM(const schema::Tensor *tensor);
-  InputM(const std::vector<int> &dims, TypeId data_type = kNumberTypeFloat32, int fmt = NHWC);
+  explicit InputM(const schema::Tensor *tensor);
+  explicit InputM(const std::vector<int> &dims, TypeId data_type = kNumberTypeFloat32, int fmt = NHWC);
   Param *data() override { return &data_; }
 
  private:
@@ -37,7 +38,6 @@ class InputM : public Node {
   Param data_;
 };
 namespace NN {
-Node *Input(const std::vector<int> dims, TypeId data_type, int fmt);
 Node *Conv2D(const ConvConfig &cfg);
 Node *Relu();
 Node *Dense(const DenseConfig &cfg);

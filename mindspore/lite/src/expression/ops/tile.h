@@ -14,10 +14,11 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_EXPRESSION_TILE_H_
-#define MINDSPORE_LITE_SRC_EXPRESSION_TILE_H_
+#ifndef MINDSPORE_LITE_SRC_EXPRESSION_OPS_TILE_H_
+#define MINDSPORE_LITE_SRC_EXPRESSION_OPS_TILE_H_
 
 #include <vector>
+#include <memory>
 #include "src/expression/node.h"
 #include "inner/model_generated.h"
 
@@ -27,7 +28,7 @@ namespace lite {
 class TileM : public Node {
  public:
   TileM() = default;
-  TileM(const std::vector<int> &multiples);
+  explicit TileM(const std::vector<int> &multiples);
   Param *weight() override { return input(1)->node()->data(); }
   int UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) override;
 };
@@ -38,4 +39,4 @@ Node *Tile(const std::vector<int> &multiples);
 
 }  // namespace lite
 }  // namespace mindspore
-#endif  // MINDSPORE_LITE_SRC_EXPRESSION_TILE_H_
+#endif  // MINDSPORE_LITE_SRC_EXPRESSION_OPS_TILE_H_

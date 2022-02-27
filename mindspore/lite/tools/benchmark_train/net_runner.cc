@@ -25,7 +25,6 @@
 #include <iostream>
 #include <fstream>
 #include <utility>
-#include "tools/benchmark_train/utils.h"
 #include "include/api/types.h"
 #include "include/api/context.h"
 #include "include/api/serialization.h"

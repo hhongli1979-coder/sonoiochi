@@ -14,9 +14,11 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_EXPRESSION_DROPOUT_H_
-#define MINDSPORE_LITE_SRC_EXPRESSION_DROPOUT_H_
+#ifndef MINDSPORE_LITE_SRC_EXPRESSION_OPS_DROPOUT_H_
+#define MINDSPORE_LITE_SRC_EXPRESSION_OPS_DROPOUT_H_
 
+#include <vector>
+#include <memory>
 #include "src/expression/node.h"
 
 namespace mindspore {
@@ -25,18 +27,18 @@ namespace lite {
 class DropOutM : public Node {
  public:
   DropOutM() = default;
-  DropOutM(float ratio);
+  explicit DropOutM(float ratio);
   std::vector<EXPR *> Grad(EXPR *expr) override;
   int UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) override;
 };
 
 class DropOutGradM : public Node {
  public:
-  DropOutGradM(DropOutM &node);
+  explicit DropOutGradM(DropOutM &node);
   int UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) override;
 };
 
 }  // namespace lite
 }  // namespace mindspore
 
-#endif  // MINDSPORE_LITE_SRC_EXPRESSION_DROPOUT_H_
+#endif  // MINDSPORE_LITE_SRC_EXPRESSION_OPS_DROPOUT_H_

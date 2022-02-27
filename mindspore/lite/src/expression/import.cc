@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+#include <vector>
 #include "src/expression/import.h"
 #include "ops/populate/populate_register.h"
 #include "src/expression/ops.h"
@@ -156,7 +157,6 @@ Net *Import::ImportMs(const schema::MetaGraph *metaGraph) {
     net->PushOp(node_ptr);
     node_ptr->SetLearn();
   }
-  std::vector<EXPR *> out;
   for (size_t i = 0; i < metaGraph->outputIndex()->size(); i++) {
     auto tensor_id = metaGraph->outputIndex()->Get(i);
     auto iter = outputs.find(tensor_id);
