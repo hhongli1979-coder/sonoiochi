@@ -5,7 +5,7 @@
 using namespace mindspore::lite;
 
 int main(int argc, char **argv) {
-  std::string model_name = "mbv2";
+  std::string model_name = "mobilenetv2";
   std::string fb_path = "";
   int opt;
   while ((opt = getopt(argc, argv, "m:f:")) != -1) {

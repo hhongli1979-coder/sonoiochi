@@ -52,6 +52,7 @@ class Net : public Node {
 
   void PushOutput(EXPR *e) { output_.push_back(e); }
   void PushInput(EXPR *e) { input_.push_back(e); }
+  void SetRealOutput() {real_output_ = output_;}
   std::set<Node *> trainable_params() override;
   std::vector<Node *> Sort();
   int BuildGrad(Node *optimizer);
@@ -79,7 +80,7 @@ class Net : public Node {
   std::map<EXPR *, std::list<EXPR *>> outmap_;  // outputs per expression
   std::map<EXPR *, std::list<EXPR *>> inmap_;   // inputs per expression
   std::vector<EXPR *> output_;                  // network output expression
-  std::vector<EXPR *> real_output_;
+  std::vector<EXPR *> real_output_;          // network output for export   
   std::vector<EXPR *> input_;               // network input expression
   schema::MetaGraph *meta_graph_;           // imported meta_graph
   std::unique_ptr<ExportSession> session_;  // export session
@@ -101,7 +102,7 @@ class NetWithLoss : public Net {
     auto label = inputs[1];
     auto x = (*net_)({input});
     x = (*loss_fn_)({x[0], label});
-    return x;
+    return {x.front()};
   }
 
  private:

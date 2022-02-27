@@ -130,7 +130,7 @@ class MS_API NetTrain {
   int RunNetTrain();
   static float *ReadFileBuf(const char *file, size_t *size);
   template <typename T>
-  static float CompareData(const float *refOutput, int size, T *msTensorData) {
+  static float CompareData(const float *refOutput, int size, const T *msTensorData) {
     size_t errorCount = 0;
     float meanError = 0;
     std::cout << "Data of model output: ";

@@ -88,6 +88,7 @@ std::shared_ptr<Net> NetImpl::Import(const char *model_buf) {
   auto net = std::make_shared<Net>();
   lite::Import import;
   auto lite_net = import.ImportMs(mg);
+  lite_net->SetRealOutput();
   Connect(net.get(), lite_net);
   return net;
 }
@@ -111,7 +112,7 @@ std::pair<uint8_t *, size_t> NetImpl::MakeMs() {
     return {};
   }
   flatbuffers::FlatBufferBuilder builder(kFlatbuffersBuilderInitSize);
-  auto offset = schema::MetaGraph::Pack(builder, trained_graph.release());
+  auto offset = schema::MetaGraph::Pack(builder, trained_graph.get());
   builder.Finish(offset);
   schema::FinishMetaGraphBuffer(builder, offset);
   auto buffer = builder.GetBufferPointer();
