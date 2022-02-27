@@ -220,7 +220,7 @@ Net *Net::TrainNet(Node *optimizer, Node *loss_fn, const std::vector<EXPR *> &in
   return net->TrainNet(optimizer, inputs);
 }
 
-Net* Net::TrainNet(Node *optimizer, const std::vector<EXPR *> &inputs) {
+Net *Net::TrainNet(Node *optimizer, const std::vector<EXPR *> &inputs) {
   auto x = (*this)(inputs);
   auto res = BuildGrad(optimizer);
   if (res != RET_OK) {

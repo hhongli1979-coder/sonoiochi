@@ -17,11 +17,11 @@
 #ifndef MINDSPORE_LITE_SRC_EXPRESSION_NODE_H_
 #define MINDSPORE_LITE_SRC_EXPRESSION_NODE_H_
 
+#include <stdlib.h>
 #include <vector>
 #include <string>
 #include <iostream>
 #include <memory>
-#include <stdlib.h>
 #include <set>
 #include "src/expression/export.h"
 #include "inner/model_generated.h"

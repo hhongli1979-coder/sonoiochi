@@ -26,7 +26,7 @@ namespace lite {
 
 class DropOutM : public Node {
  public:
-  explicit DropOutM() = default;
+  DropOutM() = default;
   explicit DropOutM(float ratio);
   std::vector<EXPR *> Grad(EXPR *expr) override;
   int UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) override;

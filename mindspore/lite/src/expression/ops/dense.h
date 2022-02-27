@@ -27,7 +27,7 @@ namespace mindspore {
 namespace lite {
 class DenseM : public Node {
  public:
-  explicit DenseM() = default;
+  DenseM() = default;
   explicit DenseM(const DenseConfig &cfg);
   std::vector<EXPR *> construct(const std::vector<EXPR *> &inputs) override;
   std::vector<EXPR *> Grad(EXPR *expr) override;

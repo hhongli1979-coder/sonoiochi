@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_TOOLS_BENCHMARK_NET_RUNNER_H_
-#define MINDSPORE_LITE_TOOLS_BENCHMARK_NET_RUNNER_H_
+#ifndef MINDSPORE_LITE_TOOLS_BENCHMARK_TRAIN_NET_RUNNER_H_
+#define MINDSPORE_LITE_TOOLS_BENCHMARK_TRAIN_NET_RUNNER_H_
 
 #include <tuple>
 #include <iomanip>
@@ -39,7 +39,7 @@ class NetTrainFlags;
 class NetRunner {
  public:
   int Main();
-  explicit NetRunner(mindspore::lite::NetTrainFlags *flags): flags_(flags) {}
+  explicit NetRunner(mindspore::lite::NetTrainFlags *flags) : flags_(flags) {}
   bool ReadArgs(int argc, char *argv[]);
   virtual ~NetRunner();
 
@@ -75,4 +75,4 @@ class NetRunner {
   mindspore::lite::NetTrainFlags *flags_;
 };
 
-#endif  // MINDSPORE_LITE_TOOLS_BENCHMARK_NET_RUNNER_H_
+#endif  // MINDSPORE_LITE_TOOLS_BENCHMARK_TRAIN_NET_RUNNER_H_

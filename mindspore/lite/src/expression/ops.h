@@ -38,7 +38,6 @@ class InputM : public Node {
   Param data_;
 };
 namespace NN {
-Node *Input(const std::vector<int> dims, TypeId data_type, int fmt);
 Node *Conv2D(const ConvConfig &cfg);
 Node *Relu();
 Node *Dense(const DenseConfig &cfg);
