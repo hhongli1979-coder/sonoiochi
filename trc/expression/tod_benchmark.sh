@@ -6,7 +6,7 @@ models_path=${system_test}/models_train
 epoch_num=1
 threads=1
 in_folder=${base}/trc/system_test/train_io
-debug="gdb --args"
+#debug="gdb --args"
 #debug=valgrind
 
 case "${test_case}" in 

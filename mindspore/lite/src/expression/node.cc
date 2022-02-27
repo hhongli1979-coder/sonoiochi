@@ -269,6 +269,7 @@ Node::~Node() {
       delete pnode;
     }
   }
+  impl_ = nullptr;
 }
 }  // namespace lite
 }  // namespace mindspore

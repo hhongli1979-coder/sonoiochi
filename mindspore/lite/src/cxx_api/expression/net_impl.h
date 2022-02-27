@@ -78,11 +78,12 @@ class NetImpl {
   static Net *Connect(Net *net, lite::Net *lnet);
   static std::shared_ptr<Net> GetNet(const Graph &g) {return g.net_;}
   static void SetNet(Graph *g, std::shared_ptr<Net> n) { g->net_ = n;}
+  static void ReplaceNet(Graph *g, std::shared_ptr<Net> n);
   static std::shared_ptr<Net> Import(const char *model_buf);
   Status TrainNet(Node *optimizer, const std::vector<Expr *> &inputs);
   const std::vector<int> InputShape(int idx);
   const std::vector<int> OutputShape(int idx);
-  std::pair<uint8_t *, size_t> MakeMs();
+  Graph *MakeMs();
 
  private:
   Net *pnet_;

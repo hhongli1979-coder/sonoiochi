@@ -275,7 +275,11 @@ int NetRunner::CompareOutput(const std::vector<mindspore::MSTensor> &outputs) {
 int NetRunner::RunOnce() {
   auto inputs = model_->GetInputs();
   std::vector<mindspore::MSTensor> output;
-  LoadInput(&inputs);
+  auto status = LoadInput(&inputs);
+  if (status != mindspore::kSuccess) {
+    MS_LOG(ERROR) << "cannot load data";
+    return status;
+  }
   model_->RunStep();
   model_->Predict(inputs, &output);
   return CompareOutput(output);
@@ -295,31 +299,26 @@ int NetRunner::ReadInputFile(std::vector<mindspore::MSTensor> *ms_inputs) {
   if (ms_inputs->empty()) {
     return mindspore::kLiteError;
   }
-  if (this->flags_->in_data_type_ == mindspore::lite::kImage) {
-    MS_LOG(ERROR) << "Not supported image input";
-    return mindspore::kLiteFormatError;
-  } else {
-    for (size_t i = 0; i < ms_inputs->size(); i++) {
-      auto cur_tensor = ms_inputs->at(i);
-      MS_ASSERT(cur_tensor != nullptr);
-      size_t size;
-      std::string file_name = flags_->in_data_file_ + std::to_string(i + 1) + ".bin";
-      auto bin_buf = std::unique_ptr<float[]>(mindspore::lite::NetTrain::ReadFileBuf(file_name.c_str(), &size));
-      if (bin_buf == nullptr) {
-        MS_LOG(ERROR) << "ReadFile return nullptr";
-        return mindspore::kLiteNullptr;
-      }
-      auto tensor_data_size = cur_tensor.DataSize();
-      if (size != tensor_data_size) {
-        std::cerr << "Input binary file size error, required: " << tensor_data_size << ", in fact: " << size
-                  << " ,file_name: " << file_name.c_str() << std::endl;
-        MS_LOG(ERROR) << "Input binary file size error, required: " << tensor_data_size << ", in fact: " << size
-                      << " ,file_name: " << file_name.c_str();
-        return mindspore::kLiteError;
-      }
-      auto input_data = cur_tensor.MutableData();
-      memcpy(input_data, bin_buf.get(), tensor_data_size);
+  for (size_t i = 0; i < ms_inputs->size(); i++) {
+    auto cur_tensor = ms_inputs->at(i);
+    MS_ASSERT(cur_tensor != nullptr);
+    size_t size;
+    std::string file_name = flags_->in_data_file_ + std::to_string(i + 1) + ".bin";
+    auto bin_buf = std::unique_ptr<float[]>(mindspore::lite::NetTrain::ReadFileBuf(file_name.c_str(), &size));
+    if (bin_buf == nullptr) {
+      MS_LOG(ERROR) << "ReadFile return nullptr";
+      return mindspore::kLiteNullptr;
     }
+    auto tensor_data_size = cur_tensor.DataSize();
+    if (size != tensor_data_size) {
+      std::cerr << "Input binary file size error, required: " << tensor_data_size << ", in fact: " << size
+                << " ,file_name: " << file_name.c_str() << std::endl;
+      MS_LOG(ERROR) << "Input binary file size error, required: " << tensor_data_size << ", in fact: " << size
+                    << " ,file_name: " << file_name.c_str();
+      return mindspore::kLiteError;
+    }
+    auto input_data = cur_tensor.MutableData();
+    memcpy(input_data, bin_buf.get(), tensor_data_size);
   }
   return mindspore::kSuccess;
 }
