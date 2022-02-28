@@ -17,6 +17,7 @@
 #ifndef MINDSPORE_CORE_MINDRT_RUNTIME_THREADPOOL_H_
 #define MINDSPORE_CORE_MINDRT_RUNTIME_THREADPOOL_H_
 
+#include <queue>
 #include <new>
 #include <vector>
 #include <memory>
@@ -27,7 +28,9 @@
 #include <functional>
 #include "thread/threadlog.h"
 #include "thread/core_affinity.h"
+#include "thread/hqueue.h"
 
+#define USE_HQUEUE
 namespace mindspore {
 constexpr int kDefaultSpinCount = 300000;
 constexpr int kMaxCount = 30000;
@@ -35,6 +38,9 @@ constexpr int kDefaultKernelSpinCount = 3000;
 constexpr int kMinSpinCount = 1;
 constexpr int kDefaultFrequency = 1;
 constexpr float kMaxScale = 1.;
+#ifdef OPERATOR_PARALLELISM
+constexpr size_t MAX_READY_TASK_NR = 4096;
+#endif
 
 enum ThreadStatus {
   kThreadBusy = 0,  // busy, the thread is running task
@@ -54,13 +60,19 @@ typedef struct Task {
   std::atomic_int finished{0};
   std::atomic_int status{THREAD_OK};  // return status, RET_OK
 } Task;
-
+#if OPERATOR_PARALLELISM
+typedef struct TaskMessage {
+  Task *task;
+  int task_id;
+} TaskMessage;
+#endif
+class ThreadPool;
 class Worker {
  public:
-  Worker() = default;
+  explicit Worker(ThreadPool *pool) : pool_(pool){};
   virtual ~Worker();
   // create thread and start running at the same time
-  void CreateThread();
+  virtual void CreateThread();
   // assign task and then activate thread
   void Active(Task *task, int task_id);
   // activate thread
@@ -88,6 +100,13 @@ class Worker {
   void set_mask(const cpu_set_t &mask) { mask_ = mask; }
   pthread_t handle() { return thread_.native_handle(); }
 #endif
+#ifdef OPERATOR_PARALLELISM
+  inline TaskMessage *GetTaskMessages() { return task_messages_; }
+  inline void SetTaskMessages(TaskMessage *task_messages) { task_messages_ = task_messages; }
+  inline bool RunQueueWorkTask() const;
+#endif
+  bool is_task_free();
+  inline bool task_free() const { return task_free_; }
 
  protected:
   void SetAffinity();
@@ -115,6 +134,11 @@ class Worker {
   int frequency_{kDefaultFrequency};
   int spin_count_{0};
   int max_spin_count_{kMinSpinCount};
+  bool task_free_{false};
+  ThreadPool *pool_{nullptr};
+#ifdef OPERATOR_PARALLELISM
+  TaskMessage *task_messages_{nullptr};
+#endif
 };
 
 class ThreadPool {
@@ -139,6 +163,44 @@ class ThreadPool {
   void SetMaxSpinCount(int spin_count);
   void SetMinSpinCount(int spin_count);
   void ActiveWorkers() const;
+#ifdef OPERATOR_PARALLELISM
+  inline TaskMessage *PopTaskFromQueue() const {
+#ifdef USE_HQUEUE
+    return task_queue_.Dequeue();
+#else
+    std::lock_guard<std::mutex> _l(task_mutex_);
+    if (task_queue_.empty()) {
+      return nullptr;
+    }
+    auto task_message = task_queue_.front();
+    task_queue_.pop();
+    return task_message;
+#endif
+  }
+  inline void PushTaskToQueue(TaskMessage *task_message) const {
+    if (!task_message) {
+      return;
+    }
+#ifdef USE_HQUEUE
+    while (!task_queue_.Enqueue(task_message)) {
+    }
+#else
+    std::lock_guard<std::mutex> _l(task_mutex_);
+    task_queue_.push(task_message);
+#endif
+  }
+  inline bool RunQueueWorkTask() const {
+    auto task_message = PopTaskFromQueue();
+    if (task_message == nullptr) {
+      return false;
+    }
+    auto task = task_message->task;
+    task_message->task = nullptr;
+    task->status |= task->func(task->content, task_message->task_id, 0, 0);
+    (void)++task->finished;
+    return true;
+  }
+#endif
 
  protected:
   ThreadPool() = default;
@@ -149,7 +211,7 @@ class ThreadPool {
 
   void SyncRunTask(Task *task, int start_num, int task_num) const;
 
-  void DistributeTask(Task *task, int task_num) const;
+  void DistributeTask(Task *task, int task_num, Worker *curr) const;
   void CalculateScales(const std::vector<Worker *> &workers, int sum_frequency) const;
   void ActiveWorkers(const std::vector<Worker *> &workers, Task *task, int task_num, const Worker *curr) const;
 
@@ -163,6 +225,15 @@ class ThreadPool {
   bool occupied_actor_thread_{true};
   int max_spin_count_{kDefaultSpinCount};
   int min_spin_count_{kMinSpinCount};
+#ifdef OPERATOR_PARALLELISM
+#ifdef USE_HQUEUE
+  mutable HQueue<TaskMessage> task_queue_;
+#else
+  mutable std::mutex task_mutex_;
+  mutable std::queue<TaskMessage *> task_queue_;
+#endif
+#endif
 };
+inline bool Worker::RunQueueWorkTask() const { return pool_->RunQueueWorkTask(); }
 }  // namespace mindspore
 #endif  // MINDSPORE_CORE_MINDRT_RUNTIME_THREADPOOL_H_
