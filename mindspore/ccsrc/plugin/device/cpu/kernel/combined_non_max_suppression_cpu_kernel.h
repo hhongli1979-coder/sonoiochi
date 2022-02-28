@@ -33,8 +33,8 @@ struct score_index {
   float score;
   int suppress_begin_index;
   score_index() {}
-  score_index(int bi, float s, int sbi):box_index(bi), score(s), suppress_begin_index(sbi) {}
-  bool operator < (const score_index &b) const{
+  score_index(int bi, float s, int sbi) : box_index(bi), score(s), suppress_begin_index(sbi) {}
+  bool operator<(const score_index &b) const{
     return ((score < b.score) || (score == b.score)) && (box_index > b.box_index);
   }
 };
@@ -45,9 +45,7 @@ struct result_para {
   float box_coord[4];
 };
 
-bool result_cmp(result_para a, result_para b) {
-  return a.score > b.score;
-}
+bool result_cmp(result_para a, result_para b) { return a.score > b.score; }
 }  // namespace non_max_suppression_local
 
 namespace mindspore {
@@ -61,11 +59,11 @@ class CombinedNonMaxSuppressionCpuKernelMod : public NativeCpuKernelMod {
               const std::vector<AddressPtr> &outputs) override;
 
  private:
-  size_t nms_perbath(CpuKernelContext& , float*, float* , float* , float* , float* , int*);
-  void regular_input2buffer(float** , float* , const int);
-  float IOU(float** , int , int);
-  void non_max_suppression(float** , float* , std::vector<int>&);
-  void nms_perclass(float* , float* , std::vector<non_max_suppression_local::result_para> &, int &);
+  size_t nms_perbath(CpuKernelContext& , float *, float *, float *, float *, float *, int *);
+  void regular_input2buffer(float **, float *, const int);
+  float IOU(float **, int , int);
+  void non_max_suppression(float **, float *, std::vector<int> &);
+  void nms_perclass(float *, float *, std::vector<non_max_suppression_local::result_para> &, int &);
   int num_bath_;
   int num_boxes_;
   int q_;
