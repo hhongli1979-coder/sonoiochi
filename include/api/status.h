@@ -106,7 +106,7 @@ enum StatusCode : uint32_t {
   kLiteInputParamInvalid = kLite | (0x0FFFFFFF & -600), /**< Invalid input param by user. */
 };
 
-class MS_API Status {
+class [[nodiscard]] MS_API Status {  // NOLINT
  public:
   Status();
   inline Status(enum StatusCode status_code, const std::string &status_msg = "");  // NOLINT(runtime/explicit)

@@ -29,7 +29,7 @@
 #ifdef _WIN32
 #define MS_API __declspec(dllexport)
 #else
-#define MS_API __attribute__((visibility("default")))
+#define MS_API [[gnu::visibility("default")]]  // NOLINT
 #endif
 #endif
 
