@@ -168,11 +168,13 @@ void ExitActor::CopyDeviceAddress(OpContext<DeviceTensor> *const context) {
         {"CPU", device_contexts_[i]->device_context_key().device_id_});
       MS_EXCEPTION_IF_NULL(host_device_context);
       host_device_context->Initialize();
-      new_device_tensor = host_device_context->CreateDeviceAddress(
-        nullptr, input_device_tensor->GetSize(), input_device_tensor->format(), input_device_tensor->type_id());
+      new_device_tensor =
+        host_device_context->CreateDeviceAddress(nullptr, input_device_tensor->GetSize(), input_device_tensor->format(),
+                                                 input_device_tensor->type_id(), input_device_tensor->host_shape());
     } else {
-      new_device_tensor = device_contexts_[i]->CreateDeviceAddress(
-        nullptr, input_device_tensor->GetSize(), input_device_tensor->format(), input_device_tensor->type_id());
+      new_device_tensor =
+        device_contexts_[i]->CreateDeviceAddress(nullptr, input_device_tensor->GetSize(), input_device_tensor->format(),
+                                                 input_device_tensor->type_id(), input_device_tensor->host_shape());
     }
     MS_EXCEPTION_IF_NULL(new_device_tensor);
     (void)created_device_tensors_.emplace_back(new_device_tensor);
