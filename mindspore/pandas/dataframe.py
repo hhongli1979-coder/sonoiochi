@@ -1120,3 +1120,16 @@ class DataFrame(PlanOpMixin):
                 i for i in self.dtypes.index if not is_numeric_dtype(self.dtypes[i])
             ]
         )
+
+    def replace(self, to_replace=None, value=None, inplace=False, limit=None, regex=False, method=None):
+        # TODO:Type check for "to_replace" not implemented yet.
+        if not isinstance(inplace, bool):
+            raise TypeError(f"Parameter 'inplace' should be a bool value, got {type(inplace)}")
+        if limit is not None and not isinstance(limit, int):
+            raise TypeError(f"Parameter 'limit' should be None or an integer, got {type(limit)}")
+        if not isinstance(regex, bool) and type(regex) is not type(to_replace):
+            raise TypeError(f"Parameter regex should be a bool value or of the same type as 'to_replace', "
+                            f"got {type(regex)}")
+        if method not in ['pad', 'ffill', 'bfill', None]:
+            raise ValueError(f"Parameter 'method' should be 'pad', 'ffill', 'bfill' or None, got {method}")
+        return self._qc.replace(self, to_replace, value, inplace, limit, regex, method)

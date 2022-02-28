@@ -900,6 +900,22 @@ class QueryCompiler:
         frame = input_dataframe.backend_frame.fold(axis=axis, fold_func=fold_func)
         return mpd.Series(frame)
 
+    @classmethod
+    def replace(cls, data, to_replace, value, inplace, limit, regex, method):
+        # Series class also have this method, we support DataFrame for the beginning.
+        if isinstance(data, mpd.DataFrame):
+            func = ff.replace(to_replace=to_replace,
+                              value=value,
+                              inplace=inplace,
+                              limit=limit,
+                              regex=regex,
+                              method=method)
+            frame = data.backend_frame.map(func)
+            if inplace is True:
+                data._set_backend_frame(frame=frame)
+                return None
+            return mpd.DataFrame(frame)
+
 
 def get_groupby_reduce_functions(groupby_method_name, by_names):
     groupby_reduce_functions = {

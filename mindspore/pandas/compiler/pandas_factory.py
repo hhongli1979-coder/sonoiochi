@@ -509,8 +509,8 @@ class Mask:
                 return df.mask(cond=self.cond[i, j].get(),
                                other=self.other[i, j],
                                **self.kwargs)
-
         return task
+
 
 class Median:
     def __init__(self, **kwargs):
@@ -518,3 +518,11 @@ class Median:
 
     def __call__(self, df):
         return df.median(**self.kwargs)
+
+
+class Replace:
+    def __init__(self, **kwargs):
+        self.kwargs = kwargs
+
+    def __call__(self, data):
+        return data.replace(**self.kwargs)

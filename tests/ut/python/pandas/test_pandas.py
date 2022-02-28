@@ -1048,6 +1048,13 @@ def test_tolist():
 
     TESTUTIL.compare(test_tolist, create_fn=TESTUTIL.create_series_range)
 
+def test_replace():
+    def test_replace_with_scalar(df):
+        return df.replace(4, pandas.NaT)
+
+    TESTUTIL.compare(test_replace_with_scalar, create_fn=TESTUTIL.create_df_small)
+
+
 if __name__ == "__main__":
     import argparse
     parser = argparse.ArgumentParser()
@@ -1125,3 +1132,4 @@ if __name__ == "__main__":
     test_median()
     test_todict()
     test_tolist()
+    test_replace()
