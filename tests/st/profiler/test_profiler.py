@@ -144,7 +144,7 @@ class TestProfiler:
         """Run after each test case end."""
         cleanup()
 
-    @pytest.mark.level2
+    @pytest.mark.level0
     @pytest.mark.platform_x86_cpu
     @pytest.mark.env_onecard
     @security_off_wrap
@@ -154,7 +154,7 @@ class TestProfiler:
         self._train_with_profiler(device_target="CPU")
         self._check_cpu_profiling_file()
 
-    @pytest.mark.level1
+    @pytest.mark.level0
     @pytest.mark.platform_x86_gpu_training
     @pytest.mark.env_onecard
     @security_off_wrap
