@@ -28,7 +28,7 @@
 #include <math.h>
 #include "nnacl/fp32/rmsprop_fp32.h"
 
-int RMSPropUnuseCenterFp32(float *variable, float *mean_square, float *moment, float *gradients, float momentum,
+int RMSPropUnuseCenterFp32(float *variable, float *mean_square, float *moment, const float *gradients, float momentum,
                            float learning_rate, float decay, float epsilon, size_t start, size_t end) {
   size_t c1 = start;
 #ifdef ENABLE_AVX
@@ -77,8 +77,9 @@ int RMSPropUnuseCenterFp32(float *variable, float *mean_square, float *moment, f
   return NNACL_OK;
 }
 
-int RMSPropUseCenterFp32(float *variable, float *mean_square, float *moment, float *gradients, float *mean_gradients,
-                         float momentum, float learning_rate, float decay, float epsilon, size_t start, size_t end) {
+int RMSPropUseCenterFp32(float *variable, float *mean_square, float *moment, const float *gradients,
+                         float *mean_gradients, float momentum, float learning_rate, float decay, float epsilon,
+                         size_t start, size_t end) {
   size_t c1 = start;
 #ifdef ENABLE_AVX
   size_t c8 = ((end - start) / C8NUM) * C8NUM;
