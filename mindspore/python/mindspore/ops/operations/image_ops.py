@@ -237,3 +237,76 @@ class HSVToRGB(Primitive):
     @prim_attr_register
     def __init__(self):
         pass
+
+class CombinedNonMaxSuppression(Primitive):
+    r"""
+    Greedily selects a subset of bounding boxes in descending order of score.
+
+    .. warning::
+        When input "max_output_size" is negative, it will be treated as 0.
+
+    Note:
+        This algorithm is agnostic to where the origin is in the coordinate system.
+        This algorithm is invariant to orthogonal transformations and translations of the coordinate system;
+        The output of this operation is the final boxes,
+        scores and classes tensor returned after performing non_max_suppression.
+
+    Inputs:
+        - **boxes** (Tensor) - A Tensor of type float32 and shape [batch_size, num_boxes, q, 4].
+          If q is 1 then same boxes are used for all classes otherwise,
+          if q is equal to number of classes, class-specific boxes are used..
+        - **scores** (Tensor) - A Tensor of type float32 and shape [batch_size, num_boxes, num_classes]
+          representing a single score corresponding to each box (each row of boxes).
+        - **max_output_size_per_class** (Union[Tensor, Number.Int])
+        - **max_total_size** - A Tensor of type int32.An int32 scalar representing the maximum number
+          of boxes retained over all classes.
+        - **iou_threshold** (Union[Tensor, Number.Float]) - A 0-D float tensor representing the threshold for
+          deciding whether boxes overlap too much with respect to IOU, and iou_threshold must be equal or greater
+          than 0 and be equal or smaller than 1.
+        - **score_threshold** (Union[Tensor, Number.Float]) - A 0-D float tensor representing the threshold for
+          deciding when to remove boxes based on score.
+
+    Outputs:
+        - **nmsed_boxes** - A Tensor of float32.
+        - **nmsed_scores** - A Tensor of float32.
+        - **nmsed_classes** - A Tensor of float32.
+        - **valid_detections** A Tensor of int32.
+
+    Raises:
+        TypeError: If the dtype of `boxes` `scores` `iou_threshold` `score threshold` are not float32.
+        TypeError: If the dtype of `max_output_size_per_class` and `max_total_size` are not int32.
+        ValueError: If `boxes`'s dimension size is not 4.
+        ValueError: If `max_output_size_per_class` and `max_total_size`'s dimesion size are not 0.
+        ValueError: If `iou_threshold` and s`score threshold`'s dimension size are not 0.
+        ValueError: If `boxes`'s 1st dim is not same with the `scores`'s 1st dim.
+        ValueError: If `scores`'s dimension is not 3.
+        ValueError: If `boxes`'s 2nd dim is not same with the `scores`'s 2nd dim.
+        ValueError: If `boxes`'s 3rd dim is not same with the `scores`'s 3rd dim or 1
+        ValueError: If `max_total_size` < 0.
+        ValueError: If `iou_threshold` not in [0,1].
+
+    Supported Platforms:
+        ``Ascend````CPU``
+
+    Examples:
+        >>> boxes = Tensor(np.array([[[[200, 100, 150, 100]],
+                                  [[220, 120, 150, 100]],
+                                  [[190, 110, 150, 100]],
+                                  [[210, 112, 150, 100]]]])).astype('float32')
+        >>> scores = Tensor(np.array([[[0.2000, 0.7000, 0.1000],[0.1000, 0.8000, 0.1000],[0.3000, 0.6000, 0.1000],
+                                   [0.0500, 0.9000, 0.0500]]])).astype('float32')
+        >>> max_output_size_per_class = Tensor(4, mstype.int32)
+        >>> max_total_size = Tensor(1, mstype.int32)
+        >>> iou_threshold = Tensor(0, mstype.float32)
+        >>> score_threshold = Tensor(0, mstype.float32)
+        >>> net = P.CombinedNonMaxSuppression()
+        >>> out = net(boxes, scores, max_output_size_per_class, max_total_size, iou_threshold, score_threshold)
+        >>> print(out)
+    """
+
+    @prim_attr_register
+    def __init__(self, pad_per_class=False, clip_boxes=True):
+        """Initialize CombinedNonMaxSuppression"""
+        self.add_prim_attr("cust_aicpu", self.name)
+        validator.check_value_type("pad_per_class", pad_per_class, [bool], self.name)
+        validator.check_value_type("clip_boxes", clip_boxes, [bool], self.name)
