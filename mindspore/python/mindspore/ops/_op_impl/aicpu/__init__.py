@@ -172,3 +172,4 @@ from .zeta import _zeta_aicpu
 from .adjust_hue import _adjust_hue_aicpu
 from .maxpool_v1 import _maxpool_v1_aicpu
 from .maxpool_grad_v1 import _maxpool_grad_v1_aicpu
+from .combined_non_max_suppression import _combined_non_max_suppression_aicpu
