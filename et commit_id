@@ -1,0 +1,483 @@
+[33mcommit 0a16d5b882bdef112605e04c93fba46e3696c13d[m[33m ([m[1;36mHEAD -> [m[1;32mmaster[m[33m)[m
+Author: liuyi <982452195@qq.com>
+Date:   Wed Sep 15 16:46:04 2021 +0800
+
+    提交mxbase和mxSDK的推理模型代码
+
+[33mcommit 1f8211489ad535e6602e98cb62e867079e249904[m[33m ([m[1;31morigin/master[m[33m, [m[1;31morigin/HEAD[m[33m)[m
+Merge: ec2942a66a 71d127f6ff
+Author: i-robot <huawei_ci_bot@163.com>
+Date:   Wed Sep 15 02:34:53 2021 +0000
+
+    !23056 [MS][LITE]Fix CI win run test
+    Merge pull request !23056 from gongdaguo/fix_win_runtest2
+
+[33mcommit ec2942a66a454e33f77ed172e224255b6d909a71[m
+Merge: 0a33f88d48 da0bf8de05
+Author: i-robot <huawei_ci_bot@163.com>
+Date:   Wed Sep 15 02:22:51 2021 +0000
+
+    !23497 [MS][pix2pix][gpu 8p]train failed. Bug fix
+    Merge pull request !23497 from ZeyangGAO/code_docs_pix
+
+[33mcommit 0a33f88d486ba124390e5f57038ec5efa1801838[m
+Merge: bbdacd41f4 6ba47653bf
+Author: i-robot <huawei_ci_bot@163.com>
+Date:   Wed Sep 15 01:29:12 2021 +0000
+
+    !23419 log error level information in python when GLOG_v=4
+    Merge pull request !23419 from huangbingjian/exception_log
+
+[33mcommit bbdacd41f49835dcca877f2436dbe604b3f2ce18[m
+Merge: 79e6f81edd ba66c0d491
+Author: i-robot <huawei_ci_bot@163.com>
+Date:   Wed Sep 15 01:25:46 2021 +0000
+
+    !20585 add security isolate for save_graphs
+    Merge pull request !20585 from huanghui/add-security-isolate-for-DumpIR
+
+[33mcommit da0bf8de059d08dd04e296ed797501ddd6320ede[m
+Author: ZeyangGao <gaozeyang1@huawei.com>
+Date:   Tue Sep 14 16:45:53 2021 +0800
+
+    fix bug of resnet
+
+[33mcommit 79e6f81edd54ccf926bd34423aa5ac61475c9b3e[m
+Merge: bea7e136cd 4fc0b87e22
+Author: i-robot <huawei_ci_bot@163.com>
+Date:   Wed Sep 15 01:14:09 2021 +0000
+
+    !23481 add version check of flatc for flclient for master
+    Merge pull request !23481 from zhoushan33/flclient0914_master
+
+[33mcommit bea7e136cd8c312730ae8b7916f32e10ae3901c9[m
+Merge: 784a236e54 1b3707b919
+Author: i-robot <huawei_ci_bot@163.com>
+Date:   Wed Sep 15 01:14:09 2021 +0000
+
+    !23463 add dayschan to graphkernel committers
+    Merge pull request !23463 from Gaoxiong/code_docs_owner
+
+[33mcommit 784a236e54d2379a0a76a275c77ff3a21f20c5b7[m
+Merge: dc40225638 252a38f5a0
+Author: i-robot <huawei_ci_bot@163.com>
+Date:   Tue Sep 14 13:16:47 2021 +0000
+
+    !23378 Add test cases of break
+    Merge pull request !23378 from chenfei_mindspore/add_break_test_cases
+
+[33mcommit dc402256388878624d70c898eb10817cf1540987[m
+Merge: ae9f09cc1a 177f3f75bf
+Author: i-robot <huawei_ci_bot@163.com>
+Date:   Tue Sep 14 13:11:11 2021 +0000
+
+    !23400 remove profiler if compiled with -s on
+    Merge pull request !23400 from yanghaitao/yht_remove_profiler
+
+[33mcommit 4fc0b87e22eba4ab880bd251a698668fec9d9864[m
+Author: zhoushan <zhoushan7@huawei.com>
+Date:   Tue Sep 14 20:54:47 2021 +0800
+
+    add version check of flatc for flclient
+
+[33mcommit ae9f09cc1a79f937c25da88faee43fe2a377c0ac[m
+Merge: 3dbb5c09c5 9584e68767
+Author: i-robot <huawei_ci_bot@163.com>
+Date:   Tue Sep 14 12:42:56 2021 +0000
+
+    !23122 [AutoParallel]Fix gradient accumulation backward bug
+    Merge pull request !23122 from lichen/fix_pipeline_backward_bug
+
+[33mcommit 3dbb5c09c5d5c8d46bd06f20d9bd3a932abc7a00[m
+Merge: 23fb972eae 43a67ba635
+Author: i-robot <huawei_ci_bot@163.com>
+Date:   Tue Sep 14 12:26:59 2021 +0000
+
+    !23394 fix bug
+    Merge pull request !23394 from shenwei41/master
+
+[33mcommit 23fb972eae39f06340c031f025e8866118271494[m
+Merge: 54758de39b b0c3af6f10
+Author: i-robot <huawei_ci_bot@163.com>
+Date:   Tue Sep 14 11:42:47 2021 +0000
+
+    !23345 modify pinns network scripts
+    Merge pull request !23345 from anzhengqi/modify-pinns
+
+[33mcommit 54758de39b1c43b895dd383f72cf5571498a20b4[m
+Merge: 6d2b73fa95 4d5497fdf0
+Author: i-robot <huawei_ci_bot@163.com>
+Date:   Tue Sep 14 11:29:45 2021 +0000
+
+    !23452  add supported platforms
+    Merge pull request !23452 from zong_shuai/truncate_mod_div_gpu
+
+[33mcommit 6d2b73fa95e6e1390d92f4c73d989fc297cf7f1b[m
+Merge: 2fb7249f48 5bc0f63ff6
+Author: i-robot <huawei_ci_bot@163.com>
+Date:   Tue Sep 14 11:27:32 2021 +0000
+
+    !23454 change ops check
+    Merge pull request !23454 from jiahongQian/master
+
+[33mcommit 2fb7249f48be84692432e59e8c7cbc2dcdab1b75[m
+Merge: 070b2490ea 75017cd44f
+Author: i-robot <huawei_ci_bot@163.com>
+Date:   Tue Sep 14 11:10:43 2021 +0000
+
+    !23439 fix pclint plus for parallel ops
+    Merge pull request !23439 from yangzhenzhang/fix-pclint-for-parallel-ops
+
+[33mcommit 070b2490ea395ffa046d4c06ba24986ef021e7a6[m
+Merge: 2aae64aad5 052d8e2c99
+Author: i-robot <huawei_ci_bot@163.com>
+Date:   Tue Sep 14 11:03:06 2021 +0000
+
+    !23411 [lite]simplify reliance on southbound capabilities
+    Merge pull request !23411 from 徐安越/master
+
+[33mcommit 2aae64aad5de68593ba86c673829229ac797c426[m
+Merge: 55a23dde43 187b48a990
+Author: i-robot <huawei_ci_bot@163.com>
+Date:   Tue Sep 14 10:54:20 2021 +0000
+
+    !23450 fix cse bug
+    Merge pull request !23450 from Margaret_wangrui/cse
+
+[33mcommit 9584e6876709de02409d03c95079f3f79ebac30f[m
+Author: lichenever <lichen79@huawei.com>
+Date:   Wed Sep 8 11:49:24 2021 +0800
+
+    fix_pipeline_backward_bug
+
+[33mcommit 55a23dde43cbb7416ebd247a69eba0a1c437c2ad[m
+Merge: 93e55856e9 afe7899de4
+Author: i-robot <huawei_ci_bot@163.com>
+Date:   Tue Sep 14 10:26:25 2021 +0000
+
+    !23319 add conda, move docker and conda scripts
+    Merge pull request !23319 from yanghaoran/add_conda
+
+[33mcommit 93e55856e9a2db5dddf136edfad17a529c570b54[m
+Merge: c21a4fd22c 89e683ec9f
+Author: i-robot <huawei_ci_bot@163.com>
+Date:   Tue Sep 14 10:10:40 2021 +0000
+
+    !22689 [南开大学][高校贡献][Mindspore][DPN]-高性能预训练模型提交+实现DPN模型的mxbase推理sdk推理和modelarts训练
+    Merge pull request !22689 from Dai Surong/master
+
+[33mcommit c21a4fd22c7079a98c82e5f5c713e9180ce9a1ec[m
+Merge: cc2c57bad4 1d41475e61
+Author: i-robot <huawei_ci_bot@163.com>
+Date:   Tue Sep 14 10:04:32 2021 +0000
+
+    !22681 add pointnet2
+    Merge pull request !22681 from wupx99/master
+
+[33mcommit 1b3707b919fc9a3695c3c0a999210b3796246914[m
+Author: Gaoxiong <xiong.gao@huawei.com>
+Date:   Tue Sep 14 18:01:38 2021 +0800
+
+    add dayschan to graphkernel committers
+
+[33mcommit cc2c57bad493da61d16b128a5cb5f450373343a6[m
+Merge: f9329d3eb1 b1d36a974b
+Author: i-robot <huawei_ci_bot@163.com>
+Date:   Tue Sep 14 09:45:42 2021 +0000
+
+    !23431 graph cycle bugfix of horizontal fusion
+    Merge pull request !23431 from Gaoxiong/master
+
+[33mcommit f9329d3eb1f8550b69014a29503cdfc5479139f2[m
+Merge: 46ff960ebe 31e6936bee
+Author: i-robot <huawei_ci_bot@163.com>
+Date:   Tue Sep 14 09:31:15 2021 +0000
+
+    !20092 提交siamRPN
+    Merge pull request !20092 from cyx/newbranch
+
+[33mcommit 177f3f75bff98bef7dbe652ea46f8f73583eaa22[m
+Author: yanghaitao1 <yanghaitao1@huawei.com>
+Date:   Mon Sep 13 09:36:20 2021 -0400
+
+    remove profiler if compiled with -s on
+
+[33mcommit 46ff960ebe3ca9a17034e4659e618fec76506389[m
+Merge: c8c57ed04f 273992d2b3
+Author: i-robot <huawei_ci_bot@163.com>
+Date:   Tue Sep 14 09:21:51 2021 +0000
+
+    !22876 [Boost]Add Bert multi-sentence process.
+    Merge pull request !22876 from linqingke/bert
+
+[33mcommit c8c57ed04fa64d4a71c38b20975e97886c2f0339[m
+Merge: 1aec8d7c0c fe4efe5c74
+Author: i-robot <huawei_ci_bot@163.com>
+Date:   Tue Sep 14 09:20:59 2021 +0000
+
+    !23336 WideResNet to master
+    Merge pull request !23336 from yangwm/master
+
+[33mcommit 1aec8d7c0c684ed0c662390a6ff787f5e3a2c354[m
+Merge: 7db248e084 95db5fd4be
+Author: i-robot <huawei_ci_bot@163.com>
+Date:   Tue Sep 14 09:09:34 2021 +0000
+
+    !23255 PyNative Parameter Broadcast
+    Merge pull request !23255 from caifubi/master-parameter-broadcast
+
+[33mcommit 5bc0f63ff6be0c5257f232df3a55af8897c3e2df[m
+Author: q00596439 <qianjiahong@huawei.com>
+Date:   Tue Sep 14 16:54:19 2021 +0800
+
+     change ops check
+
+[33mcommit 7db248e084e9145aff38aad50c07df670d7a87f9[m
+Merge: db19a40280 dd852c18e0
+Author: i-robot <huawei_ci_bot@163.com>
+Date:   Tue Sep 14 09:01:56 2021 +0000
+
+    !21933 Fix unknown kernel select failed.
+    Merge pull request !21933 from linqingke/bug_fix
+
+[33mcommit db19a402800bdd7cabe2a285beac608a59536e82[m
+Merge: 804296c4e0 4ccc635a07
+Author: i-robot <huawei_ci_bot@163.com>
+Date:   Tue Sep 14 09:01:31 2021 +0000
+
+    !23365 add print op security
+    Merge pull request !23365 from fangzehua/print_sec
+
+[33mcommit 804296c4e0e7f58dcef61ddab74808f0b19e4230[m
+Merge: 4411a7464f 859aa42b41
+Author: i-robot <huawei_ci_bot@163.com>
+Date:   Tue Sep 14 08:59:20 2021 +0000
+
+    !23034 unified runtime add data prepare actor and optimize code
+    Merge pull request !23034 from limingqi107/bug_fix
+
+[33mcommit 43a67ba635faafba16eacb33474a27fc7aaa7836[m
+Author: shenwei41 <shenwei41@huawei.com>
+Date:   Mon Sep 13 20:34:02 2021 +0800
+
+    fix bug
+
+[33mcommit 4411a7464f83961df425e2483541dda585fd5cb1[m
+Merge: 7e3dca5d5b f36e990854
+Author: i-robot <huawei_ci_bot@163.com>
+Date:   Tue Sep 14 08:34:58 2021 +0000
+
+    !23079 fix reduce op error when axis is none
+    Merge pull request !23079 from Simson/op_infer
+
+[33mcommit 7e3dca5d5b5883adbb66d3cb95615c1e0fc65ac2[m
+Merge: 2f66938553 4719338bd2
+Author: i-robot <huawei_ci_bot@163.com>
+Date:   Tue Sep 14 08:32:07 2021 +0000
+
+    !23426 fix empty group check
+    Merge pull request !23426 from zhoufeng/xiu-ba-ge-2
+
+[33mcommit 2f66938553a2d64a93d82320ea9511832ad627b5[m
+Merge: 80cd92b42a fd5d9ee71f
+Author: i-robot <huawei_ci_bot@163.com>
+Date:   Tue Sep 14 08:29:09 2021 +0000
+
+    !23399 fix bug of tbe check
+    Merge pull request !23399 from hwjiaorui/tbe-check
+
+[33mcommit 187b48a990d7b2bced5a72d19c2f21593e559227[m
+Author: Margaret_wangrui <wangrui178@huawei.com>
+Date:   Tue Sep 14 16:23:49 2021 +0800
+
+    fix cse bug
+
+[33mcommit 052d8e2c9940aa8a7b147b881958642bfcc33fe7[m
+Author: xuanyue <xuanyue@huawei.com>
+Date:   Tue Sep 14 10:01:58 2021 +0800
+
+    simplify reliance on southbound capabilities
+
+[33mcommit 80cd92b42adc938ca2edf79886932bfd8f98aa76[m
+Merge: 23ba660fd3 9c6e771140
+Author: i-robot <huawei_ci_bot@163.com>
+Date:   Tue Sep 14 08:07:25 2021 +0000
+
+    !23423 回退 'Pull Request !23210 : update version for flatbuffers to v2.0.0'
+    Merge pull request !23423 from zhanghaibo/revert-merge-23210-master
+
+[33mcommit 23ba660fd36f9f28c271db2f80f494525034dde0[m
+Merge: af61d6a0ca da251d5032
+Author: i-robot <huawei_ci_bot@163.com>
+Date:   Tue Sep 14 07:39:54 2021 +0000
+
+    !23332 fix bug dscnn r1.3
+    Merge pull request !23332 from Maige/fix_bug_dscnn
+
+[33mcommit 75017cd44f85df224a99cccb2804d0c00ed1d066[m
+Author: yangzhenzhang <yangzhenzhang@huawei.com>
+Date:   Tue Sep 14 14:36:47 2021 +0800
+
+    fix pclint for parallel ops
+
+[33mcommit af61d6a0ca65ad90464b2dc8fbf99894b37362a4[m
+Merge: b23b353319 9e1bc3a113
+Author: i-robot <huawei_ci_bot@163.com>
+Date:   Tue Sep 14 06:49:51 2021 +0000
+
+    !22921 [MS][Lite][ToD] Fixed memory leak in Federated Learning API
+    Merge pull request !22921 from ehaleva/export
+
+[33mcommit b23b3533198446943eef680ec13d83dd3cda9ecf[m
+Merge: c60e0befb5 6a1aa8e4c5
+Author: i-robot <huawei_ci_bot@163.com>
+Date:   Tue Sep 14 06:43:40 2021 +0000
+
+    !23421 Fix code-warnings of federated's secure aggregation.
+    Merge pull request !23421 from jxlang910/master
+
+[33mcommit c60e0befb59afe632661ef4bb979895d2be00514[m
+Merge: c6a99428cd 8732e73188
+Author: i-robot <huawei_ci_bot@163.com>
+Date:   Tue Sep 14 06:34:41 2021 +0000
+
+    !23299 [assistant][ops]fix python doc bugs of audio operators of biquad
+    Merge pull request !23299 from 杨旭华/BiquadFixBugs
+
+[33mcommit c6a99428cd9c35537376fdf58297c18bfc418777[m
+Merge: 2b4cdea48a 9a8c1b3c73
+Author: i-robot <huawei_ci_bot@163.com>
+Date:   Tue Sep 14 06:33:39 2021 +0000
+
+    !23153 Update the operator in order to let users better understand the reason for the error of the operator part: nn_ops and array_ops
+    Merge pull request !23153 from dinglinhe/dlh_code_ms_I43QY0_nn_ops
+
+[33mcommit 2b4cdea48a1b0c975684d7f628867389ff3aa2c3[m
+Merge: 9c56bad8c1 1b8eb283e4
+Author: i-robot <huawei_ci_bot@163.com>
+Date:   Tue Sep 14 06:32:45 2021 +0000
+
+    !23331 batch parallel operator replace input shape from construct
+    Merge pull request !23331 from yangzhenzhang/modify-batch-parallel-info
+
+[33mcommit b0c3af6f1012e01def044cab9074df351f3cec49[m
+Author: anzhengqi <anzhengqi@huawei.com>
+Date:   Mon Sep 13 11:23:40 2021 +0800
+
+    modify pinns network scripts
+
+[33mcommit 9c56bad8c192b1879b4237a7cbc000244dabee42[m
+Merge: c05d56095e 6b401d115f
+Author: i-robot <huawei_ci_bot@163.com>
+Date:   Tue Sep 14 06:27:43 2021 +0000
+
+    !23409 fix: cache_admin start failed on cpu env
+    Merge pull request !23409 from guozhijian/fix_cache_admin_cpu_start_fail
+
+[33mcommit c05d56095e3075667c277500f4788aad0f8b25d6[m
+Merge: f5c3901a3a 71cc9ad804
+Author: i-robot <huawei_ci_bot@163.com>
+Date:   Tue Sep 14 06:26:59 2021 +0000
+
+    !23361 Bugfix in invoking cv2
+    Merge pull request !23361 from zhuyuxiao/master
+
+[33mcommit 6ba47653bf48e20a63cd6a1bd3d921e236d3146d[m
+Author: huangbingjian <huangbingjian1@huawei.com>
+Date:   Tue Sep 14 10:30:44 2021 +0800
+
+    log error level information in python when GLOG_v=4
+
+[33mcommit f5c3901a3a9cba8d0493a657c38121bb222d4cc0[m
+Merge: c7a60b2e4c 26d6cf8a3c
+Author: i-robot <huawei_ci_bot@163.com>
+Date:   Tue Sep 14 06:23:32 2021 +0000
+
+    !23387 Fix real path usage.
+    Merge pull request !23387 from ZPaC/static
+
+[33mcommit c7a60b2e4c3abd11adcbfb534af99a19c27a85eb[m
+Merge: 61b3e33898 961673ffe2
+Author: i-robot <huawei_ci_bot@163.com>
+Date:   Tue Sep 14 06:22:04 2021 +0000
+
+    !22979 ResNext18模型增加ModelArts训练、SDK和MxBase推理功能
+    Merge pull request !22979 from Atlas_ymc/master
+
+[33mcommit 61b3e33898eeafcdb019eaa0c0e13b28e2210368[m
+Merge: 77c8ab7d8f 59e257550d
+Author: i-robot <huawei_ci_bot@163.com>
+Date:   Tue Sep 14 06:14:13 2021 +0000
+
+    !23376 Support relative path in create file
+    Merge pull request !23376 from huanghui/support-relative-path
+
+[33mcommit 77c8ab7d8fff66767f2dc156794795222fc7ab1f[m
+Merge: eea7b7eb0d f152eb767f
+Author: i-robot <huawei_ci_bot@163.com>
+Date:   Tue Sep 14 06:12:27 2021 +0000
+
+    !23305 textcnn gpu
+    Merge pull request !23305 from chenweitao_295/textcnn_gpu
+
+[33mcommit eea7b7eb0df99201431d9599ad6ef91c6a7cde51[m
+Merge: 394e21f1a5 b34c0d6703
+Author: i-robot <huawei_ci_bot@163.com>
+Date:   Tue Sep 14 06:12:02 2021 +0000
+
+    !23370 [CT][MS]test_hub_load_eval_resnet50 yaml_path has problem
+    Merge pull request !23370 from ZeyangGAO/I49TIB
+
+[33mcommit 273992d2b331b2dad23947fa9370c6ab2aec3321[m
+Author: linqingke <linqingke@huawei.com>
+Date:   Tue Sep 7 11:30:04 2021 +0800
+
+    Add bert multi sentence length.
+
+[33mcommit b1d36a974b7d9bf68fd6a9980703903c2a712ab1[m
+Author: Gaoxiong <xiong.gao@huawei.com>
+Date:   Tue Sep 14 14:10:11 2021 +0800
+
+    graph cycle bugfix of horizontal fusion
+
+[33mcommit 394e21f1a51d07650c0d88c9acffae2b6b8aaa41[m
+Merge: fc2792dd06 818d39ba1f
+Author: i-robot <huawei_ci_bot@163.com>
+Date:   Tue Sep 14 06:08:20 2021 +0000
+
+    !23418 modify ms function doc
+    Merge pull request !23418 from chujinjin/code_docs_modify_ms_function_doc
+
+[33mcommit fc2792dd0694b2a27800a9d618ceb95d734720b8[m
+Merge: c0e821dc98 ba846910ec
+Author: i-robot <huawei_ci_bot@163.com>
+Date:   Tue Sep 14 06:04:16 2021 +0000
+
+    !23274  Rectify the error trustlist
+    Merge pull request !23274 from hwjiaorui/error-trustlist
+
+[33mcommit 4719338bd2811e6b04a27970436e56190782ce1d[m
+Author: zhoufeng <zhoufeng54@huawei.com>
+Date:   Thu Sep 3 18:38:14 2020 +0800
+
+    fix empty group check
+
+[33mcommit c0e821dc985778cf01c879da6a0b780f926fc63a[m
+Merge: ae4720c9fd fda652c4d9
+Author: i-robot <huawei_ci_bot@163.com>
+Date:   Tue Sep 14 03:54:37 2021 +0000
+
+    !23390 [MSLITE] upload the example nnie kernel lib for micro
+    Merge pull request !23390 from zhanyuan/dev
+
+[33mcommit 6a1aa8e4c5f6f52c7ef024decfd2956cb99a6eda[m
+Author: jin-xiulang <jinxiulang@huawei.com>
+Date:   Tue Sep 14 09:30:16 2021 +0800
+
+    Fix code-warnings of federated's secure aggregation
+
+[33mcommit 95db5fd4bec50717629cb0575393a62a996004ae[m
+Author: caifubi <caifubi1@huawei.com>
+Date:   Mon Sep 13 14:55:57 2021 +0800
+
+    Fix PyNative Parameter Broadcast bug
