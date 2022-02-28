@@ -24,8 +24,9 @@ namespace ops {
 namespace {
 abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
+  const int64_t kInputsNum = 2;
   auto prim_name = primitive->name();
-  CheckAndConvertUtils::CheckInteger("input numbers", SizeToLong(input_args.size()), kEqual, 2, prim_name);
+  CheckAndConvertUtils::CheckInteger("input numbers", SizeToLong(input_args.size()), kEqual, kInputsNum, prim_name);
   auto input_y = input_args[1];
   MS_EXCEPTION_IF_NULL(input_y);
   abstract::ShapePtr y_shape;
@@ -34,6 +35,42 @@ abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<A
   if (input_y->isa<abstract::AbstractTensor>()) {
     if (y_value->isa<tensor::Tensor>()) {
       auto shape_value = CheckAndConvertUtils::CheckTensorIntValue("shape", y_value, prim_name);
+      auto shape_ptr = CheckAndConvertUtils::GetTensorInputShape("BroadcastTo", input_args, 0);
+      if (!shape_ptr->IsDynamic()) {
+        auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
+        auto input_x = CheckAndConvertUtils::CheckTensorIntValue("shape", y_value, prim_name);
+        CheckAndConvertUtils::Check("x shape", SizeToLong(x_shape.size()), kLessEqual, "input_x",
+                                    SizeToLong(input_x.size()), prim_name);
+        auto outer_dim_offset = input_x.size() - x_shape.size();
+        bool flag = true;
+        if (input_x.end() == find(input_x.begin(), input_x.end(), -1)) {
+          flag = false;
+        } else {
+          flag = true;
+        }
+
+        if (flag) {
+          for (size_t i = 0; i < input_x.size(); i++) {
+            if (input_x[i] == -1) {
+              if (i < outer_dim_offset) {
+                MS_EXCEPTION(ValueError) << " -1 in init shape is in an incompatible "
+                                            "location with given input tensor, -1 index in init shape: "
+                                         << i << " but -1 can only be in index" << x_shape.size()
+                                         << "onwards for this input.";
+              }
+              input_x[i] = x_shape[i - outer_dim_offset];
+            }
+          }
+        }
+        auto x_shape_ptr = std::make_shared<abstract::Shape>(input_x);
+        for (size_t i = 0; i < x_shape.size(); i++) {
+          if (input_x[i + outer_dim_offset] != x_shape[i] && x_shape[i] != 1) {
+            MS_EXCEPTION(ValueError) << "Not support shapes for broadcast, x_shape: "
+                                     << input_args[0]->BuildShape()->ToString()
+                                     << ", target shape: " << x_shape_ptr->ToString();
+          }
+        }
+      }
       return std::make_shared<abstract::Shape>(shape_value);
     }
     y_shape = CheckAndConvertUtils::GetTensorInputShape(prim_name, input_args, 1);
@@ -84,7 +121,13 @@ TypePtr InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &
 
 AbstractBasePtr DynamicBroadcastToInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                         const std::vector<AbstractBasePtr> &input_args) {
-  return abstract::MakeAbstract(InferShape(primitive, input_args), InferType(primitive, input_args));
+  MS_EXCEPTION_IF_NULL(primitive);
+  const int64_t kInputsNum = 2;
+  auto prim_name = primitive->name();
+  CheckAndConvertUtils::CheckInteger("input numbers", SizeToLong(input_args.size()), kEqual, kInputsNum, prim_name);
+  auto infer_shape = InferShape(primitive, input_args);
+  auto infer_type = InferType(primitive, input_args);
+  return abstract::MakeAbstract(infer_shape, infer_type);
 }
 REGISTER_PRIMITIVE_EVAL_IMPL(DynamicBroadcastTo, prim::kPrimDynamicBroadcastTo, DynamicBroadcastToInfer, nullptr, true);
 }  // namespace ops
