@@ -62,7 +62,7 @@ from .inner_ops import (ScalarCast, Randperm, NoRepeatNGram, LambApplyOptimizerA
                         FusedWeightScaleApplyMomentum, FusedCastAdamWeightDecay, FusedAdaFactor,
                         FusedAdaFactorWithGlobalNorm)
 from .math_ops import (Abs, ACos, Asin, Asinh, AddN, AccumulateNV2, AssignAdd, AssignSub, Atan2, BatchMatMul,
-                       BitwiseAnd, BitwiseOr, Ger,
+                       BitwiseAnd, BitwiseOr, Ger, Igamma, Igammac,
                        BitwiseXor, Inv, Invert, ApproximateEqual, InplaceAdd, InplaceSub,
                        ReduceMax, ReduceMin, ReduceMean, ReduceSum, ReduceAll, ReduceProd, CumProd, Cdist, ReduceAny,
                        Cos, Cross, Div, DivNoNan, Equal, EqualCount, Exp, Expm1, Erf, Erfc, Floor, FloorDiv, FloorMod,
@@ -76,6 +76,12 @@ from .math_ops import (Abs, ACos, Asin, Asinh, AddN, AccumulateNV2, AssignAdd, A
                        Addcmul, Square, Sub, TensorAdd, Add, Sign, Round, SquareSumAll, Atan, Atanh, Cosh, Sinh, Eps,
                        Tan, MatrixInverse, IndexAdd, Erfinv, Conj, Real, Imag, Complex, Trunc, IsClose, LuSolve,
                        CholeskyInverse)
+
+from ._grad_ops import (IgammaGradA)
+
+from .random_ops import (RandomChoiceWithMask, StandardNormal, Gamma, Poisson, UniformInt, UniformReal,
+                         RandomCategorical, StandardLaplace, Multinomial, UniformCandidateSampler,
+                         LogUniformCandidateSampler)
 from .nn_ops import (LSTM, SGD, Adam, AdamWeightDecay, FusedSparseAdam, FusedSparseLazyAdam, AdamNoUpdateParam,
                      ApplyMomentum, BatchNorm, BiasAdd, Conv2D, Conv3D, Conv2DTranspose, Conv3DTranspose,
                      DepthwiseConv2dNative,
@@ -99,6 +105,19 @@ from .nn_ops import (LSTM, SGD, Adam, AdamWeightDecay, FusedSparseAdam, FusedSpa
                      ApplyAddSign, ApplyPowerSign, ApplyGradientDescent, ApplyProximalGradientDescent,
                      ApplyRMSProp, ApplyCenteredRMSProp, BasicLSTMCell, InTopK, AdaptiveAvgPool2D, SoftShrink,
                      ApplyAdamWithAmsgrad, GridSampler3D)
+from . import _quant_ops
+from ._quant_ops import (MinMaxUpdatePerLayer, MinMaxUpdatePerChannel, FakeLearnedScaleQuantPerLayer,
+                         FakeLearnedScaleQuantPerLayerGrad, FakeLearnedScaleQuantPerLayerGradD,
+                         FakeLearnedScaleQuantPerLayerGradDReduce, FakeLearnedScaleQuantPerChannel,
+                         FakeLearnedScaleQuantPerChannelGrad, FakeLearnedScaleQuantPerChannelGradD,
+                         FakeLearnedScaleQuantPerChannelGradDReduce, FakeQuantWithMinMaxVars,
+                         FakeQuantWithMinMaxVarsGradient, FakeQuantWithMinMaxVarsPerChannel,
+                         FakeQuantWithMinMaxVarsPerChannelGradient, FakeQuantPerLayer,
+                         FakeQuantPerLayerGrad, FakeQuantPerChannel, FakeQuantPerChannelGrad,
+                         BatchNormFold, BatchNormFoldGrad, CorrectionMul, CorrectionMulGrad,
+                         CorrectionMulGradReduce, BatchNormFold2, BatchNormFold2Grad, BatchNormFoldD,
+                         BatchNormFoldGradD, BatchNormFold2D, BatchNormFold2GradD, BatchNormFold2GradReduce,
+                         IFMR, ActsULQ, ActsULQInputGrad, ActULQClampMinGrad, ActULQClampMaxGrad, WtsARQ)
 from .other_ops import (Assign, IOU, BoundingBoxDecode, BoundingBoxEncode,
                         ConfusionMatrix, PopulationCount, UpdateState, Load,
                         CheckValid, Partial, Depend, identity, CheckBprop, Push, Pull, PullWeight, PushWeight,
@@ -519,6 +538,9 @@ __all__ = [
     "LuSolve",
     "CholeskyInverse",
     "Cummax",
+    "Igamma",
+    "Igammac",
+    "IgammaGradA",
 ]
 
 __sponge__ = [
