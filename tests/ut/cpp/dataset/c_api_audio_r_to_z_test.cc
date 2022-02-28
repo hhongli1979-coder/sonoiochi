@@ -826,8 +826,7 @@ TEST_F(MindDataTestPipeline, TestTimeMaskingPipeline) {
 
   ds = ds->Map({timemasking});
   EXPECT_NE(ds, nullptr);
-
-  // mask waveform
+  // Filtered waveform by bandbiquad
   std::shared_ptr<Iterator> iter = ds->CreateIterator();
   EXPECT_NE(ds, nullptr);
 
@@ -835,7 +834,7 @@ TEST_F(MindDataTestPipeline, TestTimeMaskingPipeline) {
   ASSERT_OK(iter->GetNextRow(&row));
 
   std::vector<int64_t> expected = {2, 200};
-
+  
   int i = 0;
   while (!row.empty()) {
     auto col = row["inputData"];

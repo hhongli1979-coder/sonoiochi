@@ -15,6 +15,9 @@
  */
 #include <memory>
 #include <string>
+#include <chrono>
+#include <cstdlib>
+#include <omp.h>
 #include "minddata/dataset/core/client.h"
 #include "common/common.h"
 #include "gtest/gtest.h"
@@ -457,6 +460,67 @@ TEST_F(MindDataTestTensorDE, TensorPartialInsert) {
   // should fail if the concatenated vector is too large
   s = t1->InsertTensor({5}, t2, true);
   EXPECT_FALSE(s.IsOk());
+}
+
+TEST_F(MindDataTestTensorDE, OnePaCheck) {
+
+    int64_t payload[] = {-9223372036854775807 - 1, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 9223372036854775807};
+    TensorPtr t;
+    Status rc = Tensor::CreateFromMemory(TensorShape({12, 1}), DataType(DataType::DE_INT64),
+                                      (unsigned char *)payload, &t);
+    int64_t x;
+    t->GetItemAt<int64_t>(&x,{1,0});
+    rc = Tensor::CreateFromMemory(TensorShape({12, 1}), DataType(DataType::DE_INT64),
+                                      (unsigned char *)payload, 8*12,&t);
+    t->GetItemAt<int64_t>(&x,{1,0});              
+    EXPECT_TRUE(rc.IsOk());
+
+}
+
+
+TEST_F(MindDataTestTensorDE, PaSpeedCheck) {
+  TensorPtr t;
+  Status rc;
+  const unsigned int MAXN = 1<<20;
+  const int BLOCK_SIZE = 1<<17;
+  int64_t* payload = new int64_t[MAXN];
+  int numThreadsMax = omp_get_max_threads();
+  int tasks_num = MAXN / BLOCK_SIZE;
+  
+  #pragma omp parallel for schedule(dynamic) num_threads(numThreadsMax)
+  for (unsigned int i=0;i<tasks_num;i++){
+    for ( int j=i*BLOCK_SIZE ; j<i*BLOCK_SIZE + BLOCK_SIZE ; j++ )
+      payload[j] = rand() % 100;
+  }
+  int times = 2;
+  std::chrono::steady_clock::time_point begin;
+  std::chrono::steady_clock::time_point end;
+  for ( unsigned int i=0 ; i<times ; i++ )
+  {
+    begin = std::chrono::steady_clock::now();
+    rc = Tensor::CreateFromMemory(TensorShape({1,MAXN}), DataType(DataType::DE_INT64), (unsigned char *)payload, &t);
+    ASSERT_TRUE(rc.IsOk());
+    ASSERT_EQ(t->shape(), TensorShape({1, MAXN}));
+    ASSERT_EQ(t->type(), DataType::DE_INT64);
+    end = std::chrono::steady_clock::now();
+    int64_t x;
+    for ( int j=0 ; j<MAXN ; j++ )
+    {
+      t->GetItemAt<int64_t>(&x,{0,j});
+      ASSERT_EQ(x, payload[j]);
+    }
+  }
+
+  for ( unsigned int i=0 ; i<times ; i++ )
+  {
+    begin = std::chrono::steady_clock::now();
+    rc = Tensor::CreateFromMemory(TensorShape({1024,MAXN/1024}), DataType(DataType::DE_INT64), (unsigned char *)payload, &t);
+    ASSERT_TRUE(rc.IsOk());
+    ASSERT_EQ(t->shape(), TensorShape({1024,MAXN/1024}));
+    ASSERT_EQ(t->type(), DataType::DE_INT64);
+    end = std::chrono::steady_clock::now();
+  }
+  delete payload;
 }
 
 TEST_F(MindDataTestTensorDE, TensorEmpty) {

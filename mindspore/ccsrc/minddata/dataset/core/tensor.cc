@@ -24,7 +24,7 @@
 #include <memory>
 #include <vector>
 #include <utility>
-
+#include <omp.h>
 #include "minddata/dataset/core/type_id.h"
 
 #include "utils/ms_utils.h"
@@ -116,18 +116,57 @@ Status Tensor::CreateEmpty(const TensorShape &shape, const DataType &type, Tenso
 
 Status Tensor::CreateFromMemory(const TensorShape &shape, const DataType &type, const uchar *src, TensorPtr *out) {
   RETURN_IF_NOT_OK(CreateEmpty(shape, type, out));
+  const int64_t BLOCK_SIZE = (1<<28);
   if (src != nullptr && out != nullptr) {
     // Given the shape/type of this tensor, compute the data size and copy in the input bytes.
     int64_t byte_size = (*out)->SizeInBytes();
     if (byte_size == 0) {
       return Status::OK();
     }
+
+    int numThreadsMax = omp_get_max_threads();
+    int ret_code = 1;
+    int i = 0;
+    int64_t BLOCK_SIZE = byte_size/16;
+    int64_t tasks_num = byte_size / BLOCK_SIZE;
     if (byte_size < SECUREC_MEM_MAX_LEN) {
-      int ret_code = memcpy_s((*out)->data_, byte_size, src, byte_size);
+#pragma omp parallel for schedule(dynamic) num_threads(numThreadsMax) reduction(min:ret_code)
+      for ( i=0; i<tasks_num; i++)
+      {
+        auto dest_start_point = (*out)->data_ + i*BLOCK_SIZE;
+        auto src_start_point = src + i*BLOCK_SIZE;
+        ret_code = memcpy_s(dest_start_point, BLOCK_SIZE, src_start_point, BLOCK_SIZE);
+      }
+      CHECK_FAIL_RETURN_UNEXPECTED(ret_code == 0, "Failed to copy data into tensor.");
+      int64_t remain = byte_size - tasks_num * BLOCK_SIZE;
+      if (remain != 0) {
+        ret_code = ret_code && memcpy_s((*out)->data_ + tasks_num * BLOCK_SIZE, 
+                                      remain, src + tasks_num * BLOCK_SIZE, remain);
+      }
       CHECK_FAIL_RETURN_UNEXPECTED(ret_code == 0, "Failed to copy data into tensor.");
     } else {
-      auto ret_code = std::memcpy((*out)->data_, src, byte_size);
-      CHECK_FAIL_RETURN_UNEXPECTED(ret_code == (*out)->data_, "Failed to copy data into tensor.");
+      int i = 0;
+      int ret_code = 1;
+#pragma omp parallel for schedule(dynamic) num_threads(numThreadsMax) reduction(min:ret_code)
+      for ( i=0; i<tasks_num; i++)
+      {
+        auto dest_start_point = (*out)->data_ + i*BLOCK_SIZE;
+        auto src_start_point = src + i*BLOCK_SIZE;
+        auto ret_tmp = std::memcpy(dest_start_point, src_start_point, BLOCK_SIZE);
+        if(ret_tmp == dest_start_point) { ret_code = 0; }
+          else { ret_code = 1; }
+      }
+      CHECK_FAIL_RETURN_UNEXPECTED(ret_code == 0, "Failed to copy data into tensor.");
+      int64_t remain = byte_size - tasks_num * BLOCK_SIZE;
+      if (remain != 0)
+      {
+        auto ret_tmp = std::memcpy((*out)->data_ + tasks_num * BLOCK_SIZE, 
+                                    src + tasks_num * BLOCK_SIZE, remain);
+        if(ret_tmp == (*out)->data_ + tasks_num * BLOCK_SIZE) {
+          ret_code = ret_code && 0;
+        }
+      }
+      CHECK_FAIL_RETURN_UNEXPECTED(ret_code == 0, "Failed to copy data into tensor.");
     }
   }
   return Status::OK();
@@ -154,12 +193,50 @@ Status Tensor::CreateFromMemory(const TensorShape &shape, const DataType &type, 
   if (length == 0) {
     return Status::OK();
   }
-  if (length < SECUREC_MEM_MAX_LEN) {
-    int ret_code = memcpy_s((*out)->data_, length, src, length);
+  int numThreadsMax = omp_get_max_threads();
+  int ret_code = 1;
+  int i = 0;
+  int byte_size = length;
+  int64_t BLOCK_SIZE = byte_size/16;
+  int64_t tasks_num = byte_size / BLOCK_SIZE;
+  if (byte_size < SECUREC_MEM_MAX_LEN) {
+#pragma omp parallel for schedule(dynamic) num_threads(numThreadsMax) reduction(min:ret_code)
+    for ( i=0; i<tasks_num; i++)
+    {
+      auto dest_start_point = (*out)->data_ + i*BLOCK_SIZE;
+      auto src_start_point = src + i*BLOCK_SIZE;
+      ret_code = memcpy_s(dest_start_point, BLOCK_SIZE, src_start_point, BLOCK_SIZE);
+    }
+    CHECK_FAIL_RETURN_UNEXPECTED(ret_code == 0, "Failed to copy data into tensor.");
+    int64_t remain = byte_size - tasks_num * BLOCK_SIZE;
+    if (remain != 0) {
+      ret_code = ret_code && memcpy_s((*out)->data_ + tasks_num * BLOCK_SIZE, 
+                                    remain, src + tasks_num * BLOCK_SIZE, remain);
+    }
     CHECK_FAIL_RETURN_UNEXPECTED(ret_code == 0, "Failed to copy data into tensor.");
   } else {
-    auto ret_code = std::memcpy((*out)->data_, src, length);
-    CHECK_FAIL_RETURN_UNEXPECTED(ret_code == (*out)->data_, "Failed to copy data into tensor.");
+    int i = 0;
+    int ret_code = 1;
+#pragma omp parallel for schedule(dynamic) num_threads(numThreadsMax) reduction(min:ret_code)
+    for ( i=0; i<tasks_num; i++)
+    {
+      auto dest_start_point = (*out)->data_ + i*BLOCK_SIZE;
+      auto src_start_point = src + i*BLOCK_SIZE;
+      auto ret_tmp = std::memcpy(dest_start_point, src_start_point, BLOCK_SIZE);
+      if(ret_tmp == dest_start_point) {ret_code = 0;}
+        else {ret_code = 1;}
+    }
+    CHECK_FAIL_RETURN_UNEXPECTED(ret_code == 0, "Failed to copy data into tensor.");
+    int64_t remain = byte_size - tasks_num * BLOCK_SIZE;
+    if (remain != 0)
+    {
+      auto ret_tmp = std::memcpy((*out)->data_ + tasks_num * BLOCK_SIZE, 
+                                  src + tasks_num * BLOCK_SIZE, remain);
+      if(ret_tmp == (*out)->data_ + tasks_num * BLOCK_SIZE) {
+        ret_code = ret_code && 0;
+      }
+    }
+    CHECK_FAIL_RETURN_UNEXPECTED(ret_code == 0, "Failed to copy data into tensor.");
   }
 
   return Status::OK();
