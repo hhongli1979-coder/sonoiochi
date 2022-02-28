@@ -240,7 +240,6 @@ TEST_F(MindDataTestQueue, TestResize2) {
   c.push_back(test_tensor3);
   EXPECT_OK(queue.Add(c));
   ASSERT_EQ(3, queue.size());
-
   // Check true if the resize is smaller than current size
   EXPECT_OK(queue.Resize(1));
   ASSERT_EQ(1, queue.capacity());
