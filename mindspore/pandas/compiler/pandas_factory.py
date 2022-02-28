@@ -511,3 +511,10 @@ class Mask:
                                **self.kwargs)
 
         return task
+
+class Median:
+    def __init__(self, **kwargs):
+        self.kwargs = kwargs
+
+    def __call__(self, df):
+        return df.median(**self.kwargs)

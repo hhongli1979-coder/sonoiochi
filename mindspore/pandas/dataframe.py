@@ -18,6 +18,7 @@ from pandas.core.common import apply_if_callable
 from pandas.core.indexing import convert_to_index_sliceable
 from pandas._libs.lib import no_default, is_list_like, is_scalar
 from pandas.util._validators import validate_bool_kwarg
+from pandas.core.dtypes.common import is_numeric_dtype
 import inspect
 
 import mindspore.pandas as mpd
@@ -999,6 +1000,7 @@ class DataFrame(PlanOpMixin):
             offset=offset,
             )
 
+
     def where(self, cond, other=np.nan, inplace=False, axis=None, level=None, errors='raise', try_cast=None):
         axis = self._get_axis_number(axis)
         inplace = validate_bool_kwarg(inplace, "inplace")
@@ -1077,3 +1079,44 @@ class DataFrame(PlanOpMixin):
         if not isinstance(frame, BaseFrame):
             raise TypeError(f"Can only inplace update a DataFrame with a BaseFrame instance")
         self.backend_frame = frame
+
+    def median(self, axis=None, skipna=None, level=None, numeric_only=None, **kwargs):
+        axis = self._get_axis_number(axis)
+        if skipna is None:
+            skipna = True
+        if level is not None:
+            return self._qc.default_to_pandas(
+                self,
+                "median",
+                axis=axis,
+                skipna=skipna,
+                level=level,
+                numeric_only=numeric_only,
+                **kwargs,
+            )
+        if not numeric_only:
+            numeric_only = False
+
+        data = (
+            self._get_numeric_data(axis)
+            if numeric_only is None or numeric_only
+            else self
+        )
+        output_dataframe = self._qc.median(
+            input_dataframe=data,
+            axis=axis,
+            skipna=skipna,
+            level=level,
+            numeric_only=numeric_only,
+            **kwargs,
+        )
+        return output_dataframe
+
+    def _get_numeric_data(self, axis: int):
+        if axis != 0:
+            return self
+        return self.drop(
+            columns=[
+                i for i in self.dtypes.index if not is_numeric_dtype(self.dtypes[i])
+            ]
+        )

@@ -155,3 +155,7 @@ class FunctionFactory:
     @classmethod
     def mask(cls, **kwargs):
         return cls.ff_.Mask(**kwargs)
+
+    @classmethod
+    def median(cls, **kwargs):
+        return cls.ff_.Median(**kwargs)

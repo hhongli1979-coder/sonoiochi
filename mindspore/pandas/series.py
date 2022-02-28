@@ -291,3 +291,9 @@ class Series(PlanOpMixin):
             dropna=dropna,
         )
         return counted_values
+
+    def tolist(self):
+        return self._qc.default_to_pandas(self, self.tolist)
+
+    def to_dict(self):
+        return self._qc.default_to_pandas(self, self.to_dict)

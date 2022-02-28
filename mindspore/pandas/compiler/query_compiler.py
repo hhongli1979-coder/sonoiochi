@@ -894,6 +894,12 @@ class QueryCompiler:
                                      bins=bins,
                                      dropna=dropna)
 
+    @classmethod
+    def median(cls, input_dataframe, axis, skipna, level, numeric_only, **kwargs):
+        fold_func = ff.median(axis=axis, skipna=skipna, level=level, numeric_only=numeric_only, **kwargs)
+        frame = input_dataframe.backend_frame.fold(axis=axis, fold_func=fold_func)
+        return mpd.Series(frame)
+
 
 def get_groupby_reduce_functions(groupby_method_name, by_names):
     groupby_reduce_functions = {
