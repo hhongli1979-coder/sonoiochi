@@ -3769,9 +3769,8 @@ class DiagPart(PrimitiveWithInfer):
         return Tensor(ret)
 
 
-class Eye(PrimitiveWithInfer):
-    """
-
+class Eye(Primitive):
+    r"""
     Creates a tensor with ones on the diagonal and zeros in the rest.
 
     Note:
@@ -3793,7 +3792,7 @@ class Eye(PrimitiveWithInfer):
         ValueError: If `m` or `n` is less than 1.
 
     Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
+        ``Ascend`` ``CPU``
 
     Examples:
         >>> eye = ops.Eye()
@@ -3813,16 +3812,8 @@ class Eye(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self):
         """Initialize Eye"""
-
-    def infer_value(self, n, m, t):
-        validator.check_positive_int(n, "n", self.name)
-        validator.check_positive_int(m, "m", self.name)
-        args = {"dtype": t}
-        validator.check_types_same_and_valid(args, mstype.number_type + (mstype.bool_,), self.name)
-        np_type = mstype.dtype_to_nptype(t)
-        ret = np.eye(n, m, dtype=np_type)
-        return Tensor(ret)
-
+        self.init_prim_io_names(inputs=['num_rows', 'num_columns', 't'], outputs=['output'])
+        self.add_prim_attr('cust_aicpu', self.name)
 
 class ScatterNd(PrimitiveWithInfer):
     r"""
