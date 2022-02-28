@@ -25,6 +25,7 @@
 #include "backend/common/session/kernel_graph.h"
 #include "backend/common/session/session_basic.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
+#include "include/common/utils/anfalgo.h"
 #include "utils/any.h"
 #include "profiler/device/cpu/cpu_profiling.h"
 namespace mindspore {
@@ -37,7 +38,7 @@ class CPUKernelRuntime : public KernelRuntime {
 
   bool Init();
   bool Run(const session::KernelGraph &graph, bool is_task_sink) override;
-  void AssignKernelAddress(session::KernelGraph *kernel_graph);
+  void AssignKernelGraphAddress(session::KernelGraph *kernel_graph);
   void CreateOutputTensors(session::KernelGraph *kernel_graph, const std::vector<tensor::TensorPtr> &inputs,
                            VectorRef *outputs, std::map<tensor::TensorPtr, session::KernelWithIndex> *tensor_to_node);
   void BindInputOutput(session::KernelGraph *kernel_graph, const std::vector<tensor::TensorPtr> &inputs,

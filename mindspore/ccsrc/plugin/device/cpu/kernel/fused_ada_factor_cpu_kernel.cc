@@ -38,13 +38,13 @@ static constexpr float kEps = 1e-30;
 void FusedAdaFactorCpuKernelMod::InitInputOutputSize(const CNodePtr &kernel_node) {
   NativeCpuKernelMod::InitInputOutputSize(kernel_node);
   (void)workspace_size_list_.emplace_back(elem_num_ * kSizeFloat32);
-  (void)workspace_size_list_.emplace_back(elem_num_ / last_row_dim_size_ * kSizeFloat32);
-  (void)workspace_size_list_.emplace_back(elem_num_ / last_col_dim_size_ * kSizeFloat32);
+  (void)workspace_size_list_.emplace_back((elem_num_ / last_row_dim_size_) * kSizeFloat32);
+  (void)workspace_size_list_.emplace_back((elem_num_ / last_col_dim_size_) * kSizeFloat32);
 }
 
 void FusedAdaFactorCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
-  kernel_name_ = AnfAlgo::GetCNodeName(kernel_node);
+  kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
   param_dtype_ = AnfAlgo::GetInputDeviceDataType(kernel_node, PARAM);
   auto shape = AnfAlgo::GetInputDeviceShape(kernel_node, PARAM);
   elem_num_ = std::accumulate(shape.begin(), shape.end(), 1LL, std::multiplies<size_t>());
@@ -60,14 +60,14 @@ void FusedAdaFactorCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
     }
   }
 
-  if (AnfAlgo::HasNodeAttr(kEnableScaleParameter, kernel_node)) {
-    enable_scale_parameter_ = AnfAlgo::GetNodeAttr<bool>(kernel_node, kEnableScaleParameter);
+  if (common::AnfAlgo::HasNodeAttr(kEnableScaleParameter, kernel_node)) {
+    enable_scale_parameter_ = common::AnfAlgo::GetNodeAttr<bool>(kernel_node, kEnableScaleParameter);
   }
-  if (AnfAlgo::HasNodeAttr(kEnableFirstMoment, kernel_node)) {
-    enable_first_moment_ = AnfAlgo::GetNodeAttr<bool>(kernel_node, kEnableFirstMoment);
+  if (common::AnfAlgo::HasNodeAttr(kEnableFirstMoment, kernel_node)) {
+    enable_first_moment_ = common::AnfAlgo::GetNodeAttr<bool>(kernel_node, kEnableFirstMoment);
   }
-  if (AnfAlgo::HasNodeAttr(kEnableWeightDecay, kernel_node)) {
-    enable_weight_decay_ = AnfAlgo::GetNodeAttr<bool>(kernel_node, kEnableWeightDecay);
+  if (common::AnfAlgo::HasNodeAttr(kEnableWeightDecay, kernel_node)) {
+    enable_weight_decay_ = common::AnfAlgo::GetNodeAttr<bool>(kernel_node, kEnableWeightDecay);
   }
 }
 
@@ -156,7 +156,7 @@ void FusedAdaFactorCpuKernelMod::FactorUpdate(float *update, const std::vector<A
   task = [&](size_t start, size_t end) {
     for (size_t i = start; i < end; ++i) {
       float row_reduce = 0;
-      size_t reduce_start = i / row_dim_size * last_row_col_size + i % row_dim_size;
+      size_t reduce_start = (i / row_dim_size) * last_row_col_size + i % row_dim_size;
       for (size_t j = 0; j < col_dim_size; ++j) {
         row_reduce += update[reduce_start + j * row_dim_size];
       }

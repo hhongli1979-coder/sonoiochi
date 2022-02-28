@@ -31,12 +31,16 @@
 #include "backend/common/somas/somas_stream.h"
 #include "backend/common/somas/somas_parameter.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
+#include "include/common/utils/anfalgo.h"
 #include "backend/common/session/kernel_graph.h"
 
 namespace mindspore {
 namespace somas {
 class Somas {
  public:
+  using SomasStreamPtr = std::shared_ptr<SomasStream>;
+  using SomasTensorPtr = std::shared_ptr<SomasTensor>;
+  using SomasNodePtr = std::shared_ptr<SomasNode>;
   // Constructors/Destructors
   Somas() = default;
   Somas(const Somas &) = delete;
@@ -56,7 +60,7 @@ class Somas {
 
   static bool NodeSort(const SomasNodePtr &node1, const SomasNodePtr &node2);
 #ifndef ENABLE_SECURITY
-  void ConvertToProfilingNode(uint32_t graph_id);
+  void ConvertToProfilingNode(uint32_t graph_id) const;
 #endif
 
  private:

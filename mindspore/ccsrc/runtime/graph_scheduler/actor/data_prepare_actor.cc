@@ -24,7 +24,7 @@
 #include "runtime/hardware/device_context_manager.h"
 #include "mindrt/include/async/async.h"
 #include "utils/log_adapter.h"
-#include "utils/convert_utils.h"
+#include "include/common/utils/convert_utils.h"
 
 namespace mindspore {
 namespace runtime {
@@ -255,7 +255,8 @@ void DataPrepareActor::UpdateDynamicShape(const AnfNodePtr &input_node, const Te
   auto shape = input_tensor->shape();
   std::vector<size_t> shape_tmp;
   std::transform(shape.begin(), shape.end(), std::back_inserter(shape_tmp), IntToSize);
-  AnfAlgo::SetOutputInferTypeAndShape({AnfAlgo::GetOutputInferDataType(input_node, 0)}, {shape_tmp}, input_node.get());
+  common::AnfAlgo::SetOutputInferTypeAndShape({common::AnfAlgo::GetOutputInferDataType(input_node, 0)}, {shape_tmp},
+                                              input_node.get());
 }
 
 void DataPrepareActor::PrepareData(const std::vector<std::vector<TensorPtr>> &input_tensors,
@@ -461,7 +462,7 @@ void DataPrepareActor::PrepareDataForStepMode(const std::vector<std::vector<Tens
       if (!AnfAlgo::OutputAddrExist(input_node, 0, false)) {
         TypeId output_type_id = AnfAlgo::GetOutputDeviceDataType(input_node, 0);
         if (output_type_id == kTypeUnknown) {
-          output_type_id = AnfAlgo::GetOutputInferDataType(input_node, 0);
+          output_type_id = common::AnfAlgo::GetOutputInferDataType(input_node, 0);
         }
         size_t tensor_size = AnfAlgo::GetOutputTensorMemSize(input_node, 0);
         auto device_address = device_context->CreateDeviceAddress(
@@ -685,6 +686,7 @@ void DataPrepareActor::PrepareDataForWeightNode(const AnfNodePtr &backend_node, 
           SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(real_strategy_, (*context), error_info);
         }
         host_tensor_address = device_tensor;
+        tensor->set_device_address(device_tensor);
       } else {
         AnfAlgo::SetOutputAddr(host_tensor_address, 0, backend_node.get());
         host_tensor_address->SetNodeIndex(backend_node, 0);
@@ -813,6 +815,7 @@ void DataPrepareActor::PrepareHostTensorQueueForControlNode(const std::vector<Te
     (*host_tensors)[tensor_position] = input_tensor;
 
     const AnfNodePtr &backend_node = host_data_source_actor_->FetchNode(tensor_position);
+    MS_EXCEPTION_IF_NULL(input_tensor);
     auto tensor_address = std::dynamic_pointer_cast<DeviceTensor>(input_tensor->device_address());
     auto device_address = AnfAlgo::GetMutableOutputAddr(backend_node, 0, false);
     MS_EXCEPTION_IF_NULL(device_address);

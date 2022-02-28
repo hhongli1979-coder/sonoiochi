@@ -31,8 +31,8 @@
 #include "ir/anf.h"
 #include "ir/tensor.h"
 #include "utils/any.h"
-#include "utils/comm_manager.h"
-#include "utils/contract.h"
+#include "include/common/utils/comm_manager.h"
+#include "include/common/utils/contract.h"
 
 namespace mindspore {
 namespace session {
@@ -113,7 +113,10 @@ class RunOpsInGraphTask : public Task {
 class RunOpTask : public Task {
  public:
   RunOpTask() { type_ = kRunOp; }
-  ~RunOpTask() override = default;
+  ~RunOpTask() override {
+    op_run_info_ = nullptr;
+    input_tensors_ = nullptr;
+  }
   void Run() override;
   OpRunInfo *op_run_info_{nullptr};
   GraphInfo graph_info_;

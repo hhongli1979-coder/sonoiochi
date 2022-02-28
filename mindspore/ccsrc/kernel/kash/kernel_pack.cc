@@ -20,7 +20,7 @@
 #include "nlohmann/json.hpp"
 #include "securec/include/securec.h"
 #include "utils/log_adapter.h"
-#include "utils/convert_utils.h"
+#include "include/common/utils/convert_utils.h"
 #include "utils/system/sha256.h"
 #include "kernel/common_utils.h"
 namespace mindspore {
@@ -203,6 +203,7 @@ void KernelPack::ParseKernelJson(const nlohmann::json &js) {
     }
   }
   kernel_json_info_.sha256 = js["sha256"];
+  kernel_json_info_.has_kernel_list = js.find("kernelList") != js.end();
 }
 
 bool KernelPack::LoadKernelMeta(const std::string &json_f) {

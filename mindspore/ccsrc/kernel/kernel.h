@@ -23,7 +23,7 @@
 #include "nlohmann/json.hpp"
 #include "ir/anf.h"
 #include "ir/dtype.h"
-#include "utils/utils.h"
+#include "include/common/utils/utils.h"
 #include "ir/tensor.h"
 #include "abstract/dshape.h"
 #include "utils/log_adapter.h"
@@ -128,6 +128,7 @@ struct KernelJsonInfo {
   std::vector<size_t> parameters;
   std::string sha256;
   std::vector<size_t> workspaces;
+  bool has_kernel_list = false;
   uint32_t op_para_size;
   KernelJsonInfo() : block_dim(0), op_para_size(0) {}
 };
@@ -172,7 +173,7 @@ struct Address {
 };
 using AddressPtr = std::shared_ptr<Address>;
 using AddressPtrList = std::vector<AddressPtr>;
-
+using StreamType = void *;
 // The memory info of kernel launch.
 struct KernelLaunchInfo {
   AddressPtrList inputs_;
@@ -212,37 +213,37 @@ class KernelMod {
   void set_inputs_addr(const std::vector<AddressPtr> &addr) { inputs_addr_ = addr; }
   void set_workspaces_addr(const std::vector<AddressPtr> &addr) { workspaces_addr_ = addr; }
   void set_outputs_addr(const std::vector<AddressPtr> &addr) { outputs_addr_ = addr; }
-  const std::vector<AddressPtr> &GetInputsAddr() { return inputs_addr_; }
-  const std::vector<AddressPtr> &GetWorkSpacesAddr() { return workspaces_addr_; }
-  const std::vector<AddressPtr> &GetOutputsAddr() { return outputs_addr_; }
-  void SetStream(void *stream) { stream_ = stream; }
-  void *GetStream() const { return stream_; }
+  const std::vector<AddressPtr> &GetInputsAddr() const { return inputs_addr_; }
+  const std::vector<AddressPtr> &GetWorkSpacesAddr() const { return workspaces_addr_; }
+  const std::vector<AddressPtr> &GetOutputsAddr() const { return outputs_addr_; }
+  void set_stream(StreamType stream) { stream_ = stream; }
+  StreamType stream() const { return stream_; }
   void SetAtomicCleanNodes(const std::vector<CNodePtr> &atomic_clean_node);
 
  protected:
   void InferShape();
+  void GetDepndLists(const CNodePtr &cnode);
 
   std::string kernel_name_;
   std::string unique_name_;
   std::string fullname_;
   bool is_monad_{false};
-  void *stream_{nullptr};
+  StreamType stream_{nullptr};
   AnfNodeWeakPtr anf_node_;
   std::map<uint32_t, tensor::TensorPtr> depend_tensor_map_;
   std::vector<CNodeWeakPtr> atomic_clean_nodes_;
   std::vector<size_t> input_size_list_;
   std::vector<size_t> output_size_list_;
   std::vector<size_t> workspace_size_list_;
+  std::set<uint32_t> depend_list_;
 
  private:
   void InferShapeForNopNode(AnfNodePtr *input_node);
-  void GetDepndLists(const CNodePtr &cnode);
   bool InferShapeForDefiniteOutputNode(const CNodePtr &cnode);
 
   std::vector<AddressPtr> inputs_addr_;
   std::vector<AddressPtr> workspaces_addr_;
   std::vector<AddressPtr> outputs_addr_;
-  std::set<uint32_t> depend_list_;
 };
 using KernelModPtr = std::shared_ptr<KernelMod>;
 }  // namespace kernel

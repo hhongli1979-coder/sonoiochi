@@ -23,7 +23,7 @@
 #include <map>
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
 #include "plugin/device/gpu/kernel/gpu_kernel_factory.h"
-#include "plugin/device/gpu/hal/device/cuda_common.h"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/cuda_common.h"
 #include "plugin/device/gpu/kernel/cuda_impl/sponge/common/crd_to_uint_crd_impl.cuh"
 
 namespace mindspore {
@@ -38,8 +38,8 @@ class CrdToUintCrdGpuKernelMod : public NativeGpuKernelMod {
     kernel_node_ = kernel_node;
     atom_numbers = static_cast<int>(GetAttr<int64_t>(kernel_node, "atom_numbers"));
 
-    auto shape_crd_to_uint_crd_cof = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
-    auto shape_crd = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 1);
+    auto shape_crd_to_uint_crd_cof = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
+    auto shape_crd = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 1);
 
     for (size_t i = 0; i < shape_crd_to_uint_crd_cof.size(); i++)
       ele_crd_to_uint_crd_cof *= shape_crd_to_uint_crd_cof[i];

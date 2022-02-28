@@ -26,7 +26,7 @@
 #include <vector>
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
 #include "plugin/device/gpu/kernel/gpu_kernel_factory.h"
-#include "plugin/device/gpu/hal/device/cuda_common.h"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/cuda_common.h"
 #include "plugin/device/gpu/kernel/cuda_impl/sponge/neighbor_list/neighbor_list_impl.cuh"
 
 namespace mindspore {
@@ -64,6 +64,7 @@ class NeighborListUpdateNewGpuKernelMod : public NativeGpuKernelMod {
         max_neighbor_numbers(kMaxNbNumDef) {}
   ~NeighborListUpdateNewGpuKernelMod() override = default;
   bool Init(const CNodePtr &kernel_node) override {
+    kernel_node_ = kernel_node;
     grid_numbers = static_cast<int>(GetAttr<int64_t>(kernel_node, "grid_numbers"));
     atom_numbers = static_cast<int>(GetAttr<int64_t>(kernel_node, "atom_numbers"));
     refresh_interval = static_cast<int>(GetAttr<int64_t>(kernel_node, "refresh_interval"));

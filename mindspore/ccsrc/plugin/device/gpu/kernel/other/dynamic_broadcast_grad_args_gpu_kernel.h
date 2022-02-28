@@ -57,14 +57,14 @@ class DynamicBroadcastGradientArgsGpuKernelMod : public NativeGpuKernelMod {
   }
   bool Init(const CNodePtr &kernel_node) override {
     kernel_node_ = kernel_node;
-    auto input_num = AnfAlgo::GetInputTensorNum(kernel_node);
+    auto input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
     if (input_num != kInputNum) {
       MS_LOG(EXCEPTION) << "DynamicBroadcastGradiendArgs needs " << kInputNum << " inputs, but get " << input_num;
     }
-    auto s0_shape = AnfAlgo::GetInputRealDeviceShapeIfExist(kernel_node, 0);
-    auto s1_shape = AnfAlgo::GetInputRealDeviceShapeIfExist(kernel_node, 1);
-    auto r0_shape = AnfAlgo::GetOutputRealDeviceShapeIfExist(kernel_node, 0);
-    auto r1_shape = AnfAlgo::GetOutputRealDeviceShapeIfExist(kernel_node, 1);
+    auto s0_shape = AnfAlgo::GetInputDeviceShapeAdaptively(kernel_node, 0);
+    auto s1_shape = AnfAlgo::GetInputDeviceShapeAdaptively(kernel_node, 1);
+    auto r0_shape = AnfAlgo::GetOutputDeviceShapeAdaptively(kernel_node, 0);
+    auto r1_shape = AnfAlgo::GetOutputDeviceShapeAdaptively(kernel_node, 1);
     if (s0_shape.size() != 1 || s1_shape.size() != 1) {
       MS_LOG(EXCEPTION) << "Inputs must be [1-D], but get " << s0_shape.size() << "-D and " << s1_shape.size() << "-D.";
     }
@@ -83,11 +83,11 @@ class DynamicBroadcastGradientArgsGpuKernelMod : public NativeGpuKernelMod {
     output_size_list_.clear();
     workspace_size_list_.clear();
   }
-  void PostExecute() override {
+  void UpdateOp() override {
     std::vector<size_t> r0_shape{r0_size_};
     std::vector<size_t> r1_shape{r1_size_};
-    AnfAlgo::SetOutputInferTypeAndShape({TypeId::kNumberTypeInt64, TypeId::kNumberTypeInt64}, {r0_shape, r1_shape},
-                                        kernel_node_.lock().get());
+    common::AnfAlgo::SetOutputInferTypeAndShape({TypeId::kNumberTypeInt64, TypeId::kNumberTypeInt64},
+                                                {r0_shape, r1_shape}, kernel_node_.lock().get());
     MS_LOG(DEBUG) << "Run PostExecute for DynamicBroadcastGradientArgs, real r0 shape is " << r0_shape
                   << ", r1 shape is " << r1_shape;
   }

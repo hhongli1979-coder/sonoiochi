@@ -131,6 +131,7 @@ set(LITE_SRC
         ${LITE_SRC}
         ${SRC_DIR}/runtime/dynamic_mem_allocator.cc
         ${SRC_DIR}/runtime/dynamic_mem_manager.cc
+        ${SRC_DIR}/runtime/numa_adapter.cc
         )
 endif()
 
@@ -250,8 +251,7 @@ target_link_libraries(converter_lite PRIVATE
 if(MSLITE_ENABLE_ACL)
     target_link_libraries(converter_lite PRIVATE
             lite_acl_mid
-            ascend_kernel_mid
-            mindspore_shared_lib)
+            ascend_kernel_mid)
 endif()
 
 if(NOT MSVC)

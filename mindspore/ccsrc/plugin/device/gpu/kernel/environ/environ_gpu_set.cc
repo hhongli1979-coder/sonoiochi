@@ -23,6 +23,7 @@ namespace mindspore {
 namespace kernel {
 bool EnvironSetGpuKernelMod::Init(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
+  kernel_node_ = kernel_node;
   if (!EnvironMgr::GetInstance().CheckEnvInput(kernel_node)) {
     MS_LOG(ERROR) << "The input checks invalid, kernel: " << kernel_node->fullname_with_scope();
     return false;
@@ -36,7 +37,7 @@ bool EnvironSetGpuKernelMod::Init(const CNodePtr &kernel_node) {
     return false;
   }
 
-  value_type_attr_ = TypeId(AnfAlgo::GetNodeAttr<int>(kernel_node, kEnvValueTypeAttr));
+  value_type_attr_ = TypeId(common::AnfAlgo::GetNodeAttr<int>(kernel_node, kEnvValueTypeAttr));
   MS_LOG(INFO) << "The EnvironSet kernel " << kernel_node->fullname_with_scope() << " value type: " << value_type_attr_;
   handle_size_ = sizeof(int64_t);
   key_size_ = sizeof(int64_t);
