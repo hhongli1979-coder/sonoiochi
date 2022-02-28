@@ -65,14 +65,15 @@ std::vector<EXPR *> Net::construct(const std::vector<EXPR *> &inputs) {
       MS_LOG(ERROR) << "input size mismatch, should be " << input_.size() << " got " << inputs.size();
       return {};
     }
-    EXPR::Replace(output_, input_, inputs);
+    auto in_ptr = inputs;
+    EXPR::Replace(output_, &input_, &in_ptr);
   } else {
     MS_LOG(ERROR) << "no network construction function";
   }
   return output_;
 }
 
-void Net::TopoSortUtil(Node *node, std::stack<Node *> &stack) {
+void Net::TopoSortUtil(Node *node, std::stack<Node *> *stack) {
   visited_.insert(node);
   for (size_t i = 0; i < node->OutputsNum(); i++) {
     auto expr = node->expr(i);
@@ -84,17 +85,17 @@ void Net::TopoSortUtil(Node *node, std::stack<Node *> &stack) {
         }
     }
   }
-  stack.push(node);
+  stack->push(node);
 }
 
 std::vector<Node *> Net::Sort() {
   std::stack<Node *> stack;
   outmap_.clear();
-  EXPR::CreateOutputMap(output_, outmap_);
+  EXPR::CreateOutputMap(output_, &outmap_);
   for (auto &itr : outmap_) {
     EXPR *e = itr.first;
     if (visited_.find(e->node()) == visited_.end()) {
-      TopoSortUtil(e->node(), stack);
+      TopoSortUtil(e->node(), &stack);
     }
   }
   std::vector<Node *> res;
@@ -252,7 +253,7 @@ const std::vector<int> Net::InputShape(int idx) {
 }
 
 Net::~Net() {
-  std::cout << "erase (" <<this <<") " << name() << std::endl;
+  std::cout << "erase (" << this << ") " << name() << std::endl;
   if (impl_ != nullptr) {
     impl_->erase_net();
     auto pnet = impl_->pnet();

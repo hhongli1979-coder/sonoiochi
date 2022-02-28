@@ -79,7 +79,7 @@ class Node {
   virtual std::vector<EXPR *> Clone(EXPR *grad, EXPR *weight) { return {}; }
   void SetOpParam(std::shared_ptr<OpParameter> opParam) { opParam_ = opParam; }
   void SetOpParam(void *opParam) { opParam_.reset(reinterpret_cast<OpParameter *>(opParam), free); }
-  static std::string UniqueName(std::string &name) { return name + "-" + std::to_string(name_id++); }
+  static std::string UniqueName(const std::string &name) { return name + "-" + std::to_string(name_id++); }
   static std::string UniqueName(std::string &&name) { return name + "-" + std::to_string(name_id++); }
   template <typename T>
   void CloneOpParam(std::shared_ptr<OpParameter> opParam) {
@@ -114,7 +114,7 @@ class Node {
   // export
   int MakeEntry(ExportSession *session);
   void PushOp(Node *n) { ops_.push_back(n); }
-  virtual void AddNetOutput(std::vector<EXPR *> &output) {}  // add elements to network output
+  virtual void AddNetOutput(std::vector<EXPR *> output) {}  // add elements to network output
   int SetOutputs(int num);
   std::shared_ptr<OpParameter> opParam_;
   void set_impl(std::shared_ptr<NodeImpl> impl) { impl_ = impl; }

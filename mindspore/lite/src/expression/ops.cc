@@ -45,7 +45,7 @@ InputM::InputM(const schema::Tensor *tensor) : Node() {
 }
 
 namespace NN {
-Node *Input(const std::vector<int> dims, TypeId data_type, int fmt) {
+Node *Input(const std::vector<int> &dims, TypeId data_type, int fmt) {
   auto i = new InputM(dims, data_type, fmt);
   return i;
 }

@@ -42,7 +42,7 @@ Node *Conv2D(const ConvConfig &cfg);
 Node *Relu();
 Node *Dense(const DenseConfig &cfg);
 Node *Flatten();
-Node *Input(const std::vector<int> dims, TypeId data_type = kNumberTypeFloat32, int fmt = NHWC);
+Node *Input(const std::vector<int> &dims, TypeId data_type = kNumberTypeFloat32, int fmt = NHWC);
 Node *Add();
 Node *Sub();
 Node *Div();

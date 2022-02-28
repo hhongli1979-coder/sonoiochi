@@ -138,7 +138,7 @@ std::vector<EXPR *> MaxPoolM::Grad(EXPR *yt) {
     in->node()->set_name(kGradName + "/" + name() + "/" + in->node()->name());
     PushOp(in->node());
   }
-  auto pool_grad = new MaxPoolGradM(*this);
+  auto pool_grad = new MaxPoolGradM(this);
   PushOp(pool_grad);
   return (*pool_grad)({input(0), output(0), in});
 }
@@ -164,7 +164,7 @@ std::vector<EXPR *> AvgPoolM::Grad(EXPR *yt) {
     in->node()->set_name(kGradName + "/" + name() + "/" + in->node()->name());
     PushOp(in->node());
   }
-  auto pool_grad = new AvgPoolGradM(*this);
+  auto pool_grad = new AvgPoolGradM(this);
   PushOp(pool_grad);
   return (*pool_grad)({input(0), output(0), in});
 }
@@ -172,11 +172,11 @@ std::vector<EXPR *> AvgPoolM::Grad(EXPR *yt) {
 static ImportReg avgPoolReg(schema::PrimitiveType_AvgPoolFusion, ReturnNode<AvgPoolM>);
 
 // Max Pool Grad Definition
-MaxPoolGradM::MaxPoolGradM(MaxPoolM &node) {
+MaxPoolGradM::MaxPoolGradM(MaxPoolM *node) {
   Node();
-  CloneOpParam<PoolingParameter>(node.OpParam());
+  CloneOpParam<PoolingParameter>(node->OpParam());
   set_primitive(schema::PrimitiveType_MaxPoolGrad);
-  set_name(kGradName + "/" + node.name() + "/MaxPoolGrad");
+  set_name(kGradName + "/" + node->name() + "/MaxPoolGrad");
 }
 
 int MaxPoolGradM::UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) {
@@ -184,11 +184,11 @@ int MaxPoolGradM::UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) {
 }
 
 // Avg Pool Grad Definition
-AvgPoolGradM::AvgPoolGradM(AvgPoolM &node) {
+AvgPoolGradM::AvgPoolGradM(AvgPoolM *node) {
   Node();
-  CloneOpParam<PoolingParameter>(node.OpParam());
+  CloneOpParam<PoolingParameter>(node->OpParam());
   set_primitive(schema::PrimitiveType_AvgPoolGrad);
-  set_name(kGradName + "/" + node.name() + "/AvgPoolGrad");
+  set_name(kGradName + "/" + node->name() + "/AvgPoolGrad");
 }
 
 int AvgPoolGradM::UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) {

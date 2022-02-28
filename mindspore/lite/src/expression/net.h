@@ -85,8 +85,8 @@ class Net : public Node {
   schema::MetaGraph *meta_graph_;               // imported meta_graph
   std::unique_ptr<ExportSession> session_;      // export session
   std::unique_ptr<Node> optimizer_;
-  void TopoSortUtil(Node *v, std::stack<Node *> &stack);
-  void CreateOutputMap(std::vector<EXPR *> vec, std::map<Node *, std::list<Node *>> &outmap);
+  void TopoSortUtil(Node *v, std::stack<Node *> *stack);
+  void CreateOutputMap(std::vector<EXPR *> vec, std::map<Node *, std::list<Node *>> *outmap);
   std::shared_ptr<mindspore::NetImpl> impl_;
 };
 

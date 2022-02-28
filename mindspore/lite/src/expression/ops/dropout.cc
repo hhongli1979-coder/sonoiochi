@@ -46,7 +46,7 @@ DropOutM::DropOutM(float ratio) {
 }
 
 std::vector<EXPR *> DropOutM::Grad(EXPR *yt) {
-  auto inGrad = new DropOutGradM(*this);
+  auto inGrad = new DropOutGradM(this);
   return (*inGrad)({yt, expr()});
 }
 
@@ -62,8 +62,8 @@ int DropOutM::UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) {
   return RET_OK;
 }
 
-DropOutGradM::DropOutGradM(DropOutM &node) {
-  CloneOpParam<DropoutParameter>(node.OpParam());
+DropOutGradM::DropOutGradM(DropOutM *node) {
+  CloneOpParam<DropoutParameter>(node->OpParam());
   set_primitive(schema::PrimitiveType_DropoutGrad);
   set_name(kGradName + "/DropOutGrad");
 }

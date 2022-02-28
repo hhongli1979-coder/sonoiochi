@@ -27,12 +27,16 @@ int main(int argc, char **argv) {
   std::unique_ptr<Node> labelM;
   if (model_name == "mobilenetv2") {
     const int batch = 32;
-    inputM = std::unique_ptr<Node>(NN::Input({batch, 224, 224, 3}));
-    labelM = std::unique_ptr<Node>(NN::Input({batch, 10}));
+    const std::vector<int> input_shape = {batch, 224, 224, 3};
+    const std::vector<int> label_shape = {{batch, 10}};
+    inputM = std::unique_ptr<Node>(NN::Input(input_shape));
+    labelM = std::unique_ptr<Node>(NN::Input(label_shape));
   } else if (model_name == "lenet") {
     const int batch = 32;
-    inputM = std::unique_ptr<Node>(NN::Input({batch, 32, 32, 1}));
-    labelM = std::unique_ptr<Node>(NN::Input({batch, 10}));
+    const std::vector<int> input_shape = {batch, 32, 32, 1};
+    const std::vector<int> label_shape = {{batch, 10}};
+    inputM = std::unique_ptr<Node>(NN::Input(input_shape));
+    labelM = std::unique_ptr<Node>(NN::Input(label_shape));
   } else {
     std::cout << "model name " << model_name << "is not valid" << std::endl;
     return -1;

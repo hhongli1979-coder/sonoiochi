@@ -88,8 +88,8 @@ std::shared_ptr<Net> NetImpl::Import(const char *model_buf) {
   auto mg = schema::GetMetaGraph(model_buf);
   auto net = std::make_shared<Net>();
   if (net == nullptr) {
-  MS_LOG(ERROR) << "Cannot allocate network";
-  return nullptr;
+    MS_LOG(ERROR) << "Cannot allocate network";
+    return nullptr;
   }
   lite::Import import;
   auto lite_net = import.ImportMs(mg);
@@ -114,12 +114,11 @@ Status NetImpl::TrainNet(Node *optimizer, const std::vector<Expr *> &inputs) {
   return kSuccess;
 }
 
-
 Graph *NetImpl::MakeMs() {
   auto mgraph = std::make_unique<Graph>(Graph::Type::kExecutableGraph);
   if (mgraph == nullptr) {
-  MS_LOG(ERROR) << "Cannot allocate graph";
-  return nullptr;
+    MS_LOG(ERROR) << "Cannot allocate graph";
+    return nullptr;
   }
   auto trained_graph = net()->MakeMs();
   if (trained_graph == nullptr) {
@@ -144,7 +143,6 @@ const std::vector<int> NetImpl::InputShape(int idx) { return net_->InputShape(id
 
 const std::vector<int> NetImpl::OutputShape(int idx) { return net_->OutputShape(idx); }
 
-
 void NetImpl::ReplaceNet(Graph *g, std::shared_ptr<Net> n) {
   auto net = g->net_;
   auto impl = g->net_->impl_;
@@ -154,12 +152,9 @@ void NetImpl::ReplaceNet(Graph *g, std::shared_ptr<Net> n) {
   g->net_ = n;
 }
 
-
 class NetImplSetUp {
-  public:
-  NetImplSetUp() {
-    CreateExpressionLoader(NetImpl::Import);
-  }
+ public:
+  NetImplSetUp() { CreateExpressionLoader(NetImpl::Import); }
 };
 
 static NetImplSetUp dummy;
@@ -203,13 +198,11 @@ std::shared_ptr<Graph> GraphWithLoss(Graph *graph, Node *loss) {
 Net *NetWithLoss(Graph *g, Node *loss) {
   auto net = new (std::nothrow) Net(*g);
   if (net == nullptr) {
-  MS_LOG(ERROR) << "Cannot allocate net";
-  return nullptr;
+    MS_LOG(ERROR) << "Cannot allocate net";
+    return nullptr;
   }
   return NetWithLoss(net, loss);
 }
-
-
 
 }  // namespace NN
 

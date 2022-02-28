@@ -35,7 +35,7 @@ class ActM : public Node {
 class ActGradM : public Node {
  public:
   ActGradM() : Node() {}         // for Import
-  explicit ActGradM(Node &act);  // for Grad
+  explicit ActGradM(Node *act);  // for Grad
   std::vector<EXPR *> Grad(EXPR *expr) override;
   int UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) override;
 };
