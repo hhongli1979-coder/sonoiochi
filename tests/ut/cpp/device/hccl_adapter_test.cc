@@ -84,6 +84,7 @@ class TestHcclAdapter : public UT::Common {
   std::string format_ = "NCHW";
 };
 
+
 /// Feature: AllToAllvCalcParam
 /// Description: on 2p, send to rank 1, and recv nothing
 /// Expectation: send count 0 1
