@@ -1,0 +1,80 @@
+addict==2.4.0
+asttokens==2.0.4
+astunparse==1.6.3
+attrs==20.3.0
+cached-property==1.5.2
+certifi==2018.10.15
+cffi==1.14.5
+chardet==4.0.0
+click==7.1.2
+colorlog==5.0.1
+cycler==0.10.0
+Cython==0.29.22
+decorator==4.4.2
+distro==1.5.0
+easydict==1.9
+erhsh-python==0.2.2
+Flask==2.0.1
+Flask-Cors==3.0.10
+future==0.18.2
+geos==0.2.3
+google-pasta==0.2.0
+grpcio==1.36.0
+gunicorn==20.1.0
+h5py==3.3.0
+hccl @ file:///usr/local/Ascend/ascend-toolkit/5.0.2.1/arm64-linux/fwkacllib/lib64/hccl-0.1.0-py3-none-any.whl
+idna==2.10
+imageio==2.9.0
+itsdangerous==2.0.1
+Jinja2==3.0.1
+joblib==1.0.1
+kiwisolver==1.3.1
+lxml==4.6.3
+MarkupSafe==2.0.1
+marshmallow==3.13.0
+matplotlib==3.1.1
+mindinsight==1.3.0
+mindspore-ascend @ https://ms-release.obs.cn-north-4.myhuaweicloud.com/1.3.0/MindSpore/ascend/aarch64/mindspore_ascend-1.3.0-cp37-cp37m-linux_aarch64.whl
+mmcv==0.2.14
+mpmath==1.2.1
+networkx==2.5.1
+numpy @ file:///data2/gengdongjie/numpy-1.21.0rc1-cp37-cp37m-manylinux_2_17_aarch64.manylinux2014_aarch64%20%281%29.whl
+op-gen @ file:///usr/local/Ascend/ascend-toolkit/5.0.2.1/arm64-linux/toolkit/tools/op_gen-0.1-py3-none-any.whl
+op-test-frame @ file:///usr/local/Ascend/ascend-toolkit/5.0.2.1/arm64-linux/toolkit/tools/op_test_frame-0.1-py3-none-any.whl
+opencv-contrib-python==4.5.3.56
+opencv-python==4.5.1.48
+packaging==20.9
+pandas==1.3.3
+Pillow==8.1.2
+Polygon3==3.0.9.1
+protobuf==3.15.6
+psutil==5.8.0
+pycocotools==2.0.0
+pycparser==2.20
+pyparsing==2.4.7
+python-dateutil==2.8.1
+pytz==2021.1
+PyWavelets==1.1.1
+PyYAML==5.4.1
+requests==2.25.1
+scikit-build==0.11.1
+scikit-image @ file:///data2/lmx/my_CSNL/scikit-image-0.18.1.tar.gz
+scikit-learn==0.23.1
+scipy==1.6.1
+Shapely==1.5.9
+six==1.15.0
+sympy==1.7.1
+te @ file:///usr/local/Ascend/ascend-toolkit/5.0.2.1/arm64-linux/fwkacllib/lib64/te-0.4.0-py3-none-any.whl
+threadpoolctl==2.1.0
+tifffile==2021.6.6
+topi @ file:///usr/local/Ascend/ascend-toolkit/5.0.2.1/arm64-linux/fwkacllib/lib64/topi-0.4.0-py3-none-any.whl
+torch==1.8.0
+torchvision==0.10.0
+tqdm==4.60.0
+treelib==1.6.1
+typing-extensions==3.7.4.3
+urllib3==1.26.4
+Werkzeug==2.0.1
+XlsxWriter==3.0.1
+xmltodict==0.12.0
+yapf==0.31.0
