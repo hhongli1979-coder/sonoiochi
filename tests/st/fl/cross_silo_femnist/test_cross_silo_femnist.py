@@ -326,7 +326,7 @@ def train():
         test_acc, _ = evalute_process(model, test_path, args.img_size, args.client_batch_size)
         loss_list = loss_cb.get_loss()
         loss = sum(loss_list) / len(loss_list)
-        print('local epoch: {}, loss: {}, trian acc: {}, test acc: {}'.format(iter_num, loss, train_acc, test_acc),
+        print('fl iteration: {}, loss: {}, trian acc: {}, test acc: {}'.format(iter_num, loss, train_acc, test_acc),
               flush=True)
 
 
