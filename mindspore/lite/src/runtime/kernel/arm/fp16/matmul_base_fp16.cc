@@ -284,6 +284,7 @@ int MatmulBaseFP16CPUKernel::Prepare() {
     MS_LOG(ERROR) << "Matmul fp16 malloc matrix A buffer failed";
     return RET_ERROR;
   }
+
   return RET_OK;
 }
 
