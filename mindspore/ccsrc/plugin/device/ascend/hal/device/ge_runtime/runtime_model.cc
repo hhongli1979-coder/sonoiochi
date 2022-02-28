@@ -216,6 +216,11 @@ void RuntimeModel::DistributeTask() {
     MS_LOG(EXCEPTION) << "Task list is empty";
   }
 
+  auto rt_ret = rtEndGraph(rt_model_handle_, stream_list_[0]);
+  if (rt_ret != RT_ERROR_NONE) {
+    MS_LOG(EXCEPTION) << "Call rt api rtEndGraph failed, ret: " << rt_ret;
+  }
+
   MS_LOG(INFO) << "DistributeTask success.";
 }
 
