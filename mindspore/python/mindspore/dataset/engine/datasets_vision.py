@@ -38,7 +38,8 @@ from .validators import check_imagefolderdataset, \
     check_usps_dataset, check_div2k_dataset, check_random_dataset, \
     check_sbu_dataset, check_qmnist_dataset, check_emnist_dataset, check_fake_image_dataset, check_places365_dataset, \
     check_photo_tour_dataset, check_svhn_dataset, check_stl10_dataset, check_semeion_dataset, \
-    check_caltech101_dataset, check_caltech256_dataset, check_wider_face_dataset, check_lsun_dataset
+    check_caltech101_dataset, check_caltech256_dataset, check_wider_face_dataset, check_lsun_dataset, \
+    check_hmdb51_dataset
 
 from ..core.validator_helpers import replace_none
 
@@ -562,7 +563,6 @@ class CelebADataset(MappableDataset, VisionBaseDataset):
             if os.path.exists(partition_file) is False:
                 raise RuntimeError("Partition file can not be found when usage is not 'all'.")
         return cde.CelebANode(self.dataset_dir, self.usage, self.sampler, self.decode, self.extensions)
-
 
 
 class Cifar10Dataset(MappableDataset, VisionBaseDataset):
@@ -2167,6 +2167,150 @@ class Flowers102Dataset(GeneratorDataset):
             class_dict[class_name] = i
 
         return class_dict
+
+
+class HMDB51Dataset(MappableDataset):
+    """
+    A source dataset that reads and parses the HMDB51 dataset.
+
+    The generated dataset has three columns: :py:obj:`[video, audio, label]`.
+    The tensor of column :py:obj:`video` is of the uint8 type.
+    The tensor of column :py:obj:`audio` is of the float32 type.
+    The tensor of column :py:obj:`label` is of the uint32 type.
+
+    Args:
+        dataset_dir (str): Path to the root directory that contains the dataset.
+        annotation_dir (str): Path to the root directory that contains the split files.
+        frames_per_clip (int): Number of frames in a clip.
+        step_between_clips (int, optional): Number of frames between each clip (default=1).
+        frame_rate (int, optional): Video frame rate resample
+            (default=None, which means the video frame is not resampled).
+        fold (int, optional): Which fold to use. Should be between 1 and 3 (default=1).
+        usage (str, optional): Specify the 'train', 'test' part or 'all' parts of dataset
+            (default='all', will read all samples).
+        num_samples (int, optional): The number of samples to be included in the dataset
+            (default=None, all samples).
+        num_parallel_workers (int, optional): Number of workers to read the data
+            (default=None, number set in the config).
+        shuffle (Union[bool, Shuffle level], optional): Whether to perform shuffle on the dataset
+            (default=None, expected order behavior shown in the table).
+        sampler (Sampler, optional): Object used to choose samples from the
+            dataset (default=None, expected order behavior shown in the table).
+        num_shards (int, optional): Number of shards that the dataset will be divided
+            into (default=None). When this argument is specified, 'num_samples' reflects
+            the maximum sample number of per shard.
+        shard_id (int, optional): The shard ID within num_shards (default=None). This
+            argument can only be specified when num_shards is also specified.
+        cache (DatasetCache, optional): Use tensor caching service to speed up dataset processing
+            (default=None, which means no cache is used).
+
+    Raises:
+        ValueError: If dataset_dir does not contain data files.
+        ValueError: If annotation_dir does not contain data files.
+        ValueError: If frames_per_clip is less than or equals to 0.
+        ValueError: If step_between_clips is less than or equals to 0.
+        ValueError: If frame_rate is less than to 0.
+        ValueError: If fold is not in [1, 2, 3].
+        ValueError: If usage is not in ['train', 'test', 'all'].
+        RuntimeError: If num_parallel_workers exceeds the max thread numbers.
+        RuntimeError: If num_shards is specified but shard_id is None.
+        RuntimeError: If shard_id is specified but num_shards is None.
+
+    Note:
+        - This dataset can take in a `sampler`. `sampler` and `shuffle` are mutually exclusive.
+          The table below shows what input arguments are allowed and their expected behavior.
+
+    .. list-table:: Expected Order Behavior of Using `sampler` and `shuffle`
+       :widths: 25 25 50
+       :header-rows: 1
+
+       * - Parameter `sampler`
+         - Parameter `shuffle`
+         - Expected Order Behavior
+       * - None
+         - None
+         - random order
+       * - None
+         - True
+         - random order
+       * - None
+         - False
+         - sequential order
+       * - Sampler object
+         - None
+         - order defined by sampler
+       * - Sampler object
+         - True
+         - not allowed
+       * - Sampler object
+         - False
+         - not allowed
+
+    Examples:
+        >>> hmdb51_dataset_dir = "/path/to/hmdb51_dataset_dir"
+        >>> hmdb51_annotation_dir = "/path/to/hmdb51_annotation_dir"
+        >>> dataset = ds.HMDB51Dataset(dataset_dir=hmdb51_dataset_dir,
+        ...                            annotation_dir=hmdb51_annotation_dir,
+        ...                            frames_per_clip=10)
+
+    About HMDB51 dataset:
+
+    `HMDB51 <http://serre-lab.clps.brown.edu/resource/hmdb-a-large-human-motion-database/>`_
+    is an action recognition video dataset. It collected from various sources, mostly from movies,
+    and a small proportion from public databases such as the Prelinger archive, YouTube and Google
+    videos. The dataset contains 6849 clips divided into 51 action categories, each containing a
+    minimum of 101 clips.
+
+    .. code-block::
+
+        .
+        ├── hmdb51_dataset_dir
+        │    ├── brush_hair
+        │    │    ├── April_09_brush_hair_u_nm_np1_ba_goo_0.avi
+        │    │    ├── April_09_brush_hair_u_nm_np1_ba_goo_1.avi
+        │    │    ├── ...
+        │    └── cartwheel
+        │         ├── Acrobacias_de_un_fenomeno_cartwheel_f_cm_np1_fr_bad_3.avi
+        │         ├── Acrobacias_de_un_fenomeno_cartwheel_f_cm_np1_ba_bad_8.avi
+        │         ├── ...
+        └── hmdb51_annotation_dir
+             ├── brush_hair_test_split1.txt
+             ├── brush_hair_test_split2.txt
+             ├── brush_hair_test_split3.txt
+             ├── cartwheel_test_split1.txt
+             ├── cartwheel_test_split2.txt
+             ├── cartwheel_test_split3.txt
+             ├── ...
+
+    Citation:
+
+    .. code-block::
+
+        @InProceedings{Kuehne11,
+           author= "Kuehne, H. and Jhuang, H. and Garrote, E. and Poggio, T. and Serre, T.",
+           title = "{HMDB}: a large video database for human motion recognition",
+           booktitle = "Proceedings of the International Conference on Computer Vision (ICCV)",
+           year = "2011",
+        }
+    """
+
+    @check_hmdb51_dataset
+    def __init__(self, dataset_dir, annotation_dir, frames_per_clip, step_between_clips=1, frame_rate=None,
+                 fold=1, usage='all', num_samples=None, num_parallel_workers=None, shuffle=None, sampler=None,
+                 num_shards=None, shard_id=None, cache=None):
+        super().__init__(num_parallel_workers=num_parallel_workers, sampler=sampler, num_samples=num_samples,
+                         shuffle=shuffle, num_shards=num_shards, shard_id=shard_id, cache=cache)
+        self.dataset_dir = dataset_dir
+        self.annotation_dir = annotation_dir
+        self.frames_per_clip = frames_per_clip
+        self.step_between_clips = step_between_clips
+        self.frame_rate = replace_none(frame_rate, 0)
+        self.fold = fold
+        self.usage = usage
+
+    def parse(self, children=None):
+        return cde.HMDB51Node(self.dataset_dir, self.annotation_dir, self.frames_per_clip, self.step_between_clips,
+                              self.frame_rate, self.fold, self.usage, self.sampler)
 
 
 class ImageFolderDataset(MappableDataset, VisionBaseDataset):

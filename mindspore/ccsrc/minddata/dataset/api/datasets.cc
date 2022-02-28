@@ -94,6 +94,9 @@
 #include "minddata/dataset/engine/ir/datasetops/source/fashion_mnist_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/flickr_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/gtzan_node.h"
+#ifndef _WIN32
+#include "minddata/dataset/engine/ir/datasetops/source/hmdb51_node.h"
+#endif
 #include "minddata/dataset/engine/ir/datasetops/source/image_folder_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/imdb_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/iwslt2016_node.h"
@@ -1284,6 +1287,38 @@ GTZANDataset::GTZANDataset(const std::vector<char> &dataset_dir, const std::vect
   auto ds = std::make_shared<GTZANNode>(CharToString(dataset_dir), CharToString(usage), sampler_obj, cache);
   ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
 }
+
+#ifndef _WIN32
+HMDB51Dataset::HMDB51Dataset(const std::vector<char> &dataset_dir, const std::vector<char> &annotation_dir,
+                             int32_t frames_per_clip, int32_t step_between_clips, int32_t frame_rate, int32_t fold,
+                             const std::vector<char> &usage, const std::shared_ptr<Sampler> &sampler,
+                             const std::shared_ptr<DatasetCache> &cache) {
+  auto sampler_obj = sampler ? sampler->Parse() : nullptr;
+  auto ds = std::make_shared<HMDB51Node>(CharToString(dataset_dir), CharToString(annotation_dir), frames_per_clip,
+                                         step_between_clips, frame_rate, fold, CharToString(usage), sampler_obj, cache);
+  ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
+}
+
+HMDB51Dataset::HMDB51Dataset(const std::vector<char> &dataset_dir, const std::vector<char> &annotation_dir,
+                             int32_t frames_per_clip, int32_t step_between_clips, int32_t frame_rate, int32_t fold,
+                             const std::vector<char> &usage, const Sampler *sampler,
+                             const std::shared_ptr<DatasetCache> &cache) {
+  auto sampler_obj = sampler ? sampler->Parse() : nullptr;
+  auto ds = std::make_shared<HMDB51Node>(CharToString(dataset_dir), CharToString(annotation_dir), frames_per_clip,
+                                         step_between_clips, frame_rate, fold, CharToString(usage), sampler_obj, cache);
+  ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
+}
+
+HMDB51Dataset::HMDB51Dataset(const std::vector<char> &dataset_dir, const std::vector<char> &annotation_dir,
+                             int32_t frames_per_clip, int32_t step_between_clips, int32_t frame_rate, int32_t fold,
+                             const std::vector<char> &usage, const std::reference_wrapper<Sampler> &sampler,
+                             const std::shared_ptr<DatasetCache> &cache) {
+  auto sampler_obj = sampler.get().Parse();
+  auto ds = std::make_shared<HMDB51Node>(CharToString(dataset_dir), CharToString(annotation_dir), frames_per_clip,
+                                         step_between_clips, frame_rate, fold, CharToString(usage), sampler_obj, cache);
+  ir_node_ = std::static_pointer_cast<DatasetNode>(ds);
+}
+#endif
 
 ImageFolderDataset::ImageFolderDataset(const std::vector<char> &dataset_dir, bool decode,
                                        const std::shared_ptr<Sampler> &sampler,

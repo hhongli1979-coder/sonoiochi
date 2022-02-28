@@ -48,6 +48,7 @@ class MS_API Sampler : std::enable_shared_from_this<Sampler> {
   friend class FashionMnistDataset;
   friend class FlickrDataset;
   friend class GTZANDataset;
+  friend class HMDB51Dataset;
   friend class ImageFolderDataset;
   friend class IMDBDataset;
   friend class KMnistDataset;

@@ -84,6 +84,11 @@
 #include "minddata/dataset/engine/ir/datasetops/source/wider_face_node.h"
 #endif
 
+// IR leaf nodes disabled for WIN32
+#ifndef _WIN32
+#include "minddata/dataset/engine/ir/datasetops/source/hmdb51_node.h"
+#endif
+
 namespace mindspore {
 namespace dataset {
 // PYBIND FOR LEAF NODES
@@ -351,6 +356,22 @@ PYBIND_REGISTER(GTZANNode, 2, ([](const py::module *m) {
                         return gtzan;
                       }));
                 }));
+
+#ifndef _WIN32
+PYBIND_REGISTER(HMDB51Node, 2, ([](const py::module *m) {
+                  (void)py::class_<HMDB51Node, DatasetNode, std::shared_ptr<HMDB51Node>>(*m, "HMDB51Node",
+                                                                                         "to create a HMDB51Node")
+                    .def(py::init([](const std::string &dataset_dir, const std::string &annotation_dir,
+                                     int32_t frames_per_clip, int32_t step_between_clips, int32_t frame_rate,
+                                     int32_t fold, const std::string &usage, const py::handle &sampler) {
+                      auto hmdb51 =
+                        std::make_shared<HMDB51Node>(dataset_dir, annotation_dir, frames_per_clip, step_between_clips,
+                                                     frame_rate, fold, usage, toSamplerObj(sampler), nullptr);
+                      THROW_IF_ERROR(hmdb51->ValidateParams());
+                      return hmdb51;
+                    }));
+                }));
+#endif
 
 PYBIND_REGISTER(ImageFolderNode, 2, ([](const py::module *m) {
                   (void)py::class_<ImageFolderNode, DatasetNode, std::shared_ptr<ImageFolderNode>>(
