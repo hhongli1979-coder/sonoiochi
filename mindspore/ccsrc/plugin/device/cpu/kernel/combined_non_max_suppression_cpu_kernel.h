@@ -34,7 +34,7 @@ struct score_index {
   int suppress_begin_index;
   score_index() {}
   score_index(int bi, float s, int sbi) : box_index(bi), score(s), suppress_begin_index(sbi) {}
-  bool operator<(const score_index &b) const{
+  bool operator<(const score_index &b) const {
     return ((score < b.score) || (score == b.score)) && (box_index > b.box_index);
   }
 };
@@ -59,9 +59,9 @@ class CombinedNonMaxSuppressionCpuKernelMod : public NativeCpuKernelMod {
               const std::vector<AddressPtr> &outputs) override;
 
  private:
-  size_t nms_perbath(CpuKernelContext& , float *, float *, float *, float *, float *, int *);
+  size_t nms_perbath(CpuKernelContext &, float *, float *, float *, float *, float *, int *);
   void regular_input2buffer(float **, float *, const int);
-  float IOU(float **, int , int);
+  float IOU(float **, int, int);
   void non_max_suppression(float **, float *, std::vector<int> &);
   void nms_perclass(float *, float *, std::vector<non_max_suppression_local::result_para> &, int &);
   int num_bath_;
