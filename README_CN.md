@@ -33,7 +33,7 @@
 <!-- /TOC -->
 
 ## MindSpore介绍
-
+## ohhhhhhhhhhhh!
 MindSpore是一种适用于端边云场景的新型开源深度学习训练/推理框架。
 MindSpore提供了友好的设计和高效的执行，旨在提升数据科学家和算法工程师的开发体验，并为Ascend AI处理器提供原生支持，以及软硬件协同优化。
 
