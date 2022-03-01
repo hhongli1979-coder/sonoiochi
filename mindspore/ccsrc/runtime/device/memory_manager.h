@@ -32,7 +32,7 @@ constexpr uint64_t kMemAlignSize = 512;
 constexpr uint64_t kTwiceMemAlignSize = kMemAlignSize << 1;
 using SomasPtr = mindspore::somas::SomasPtr;
 
-class MemoryManager : public MemHandler {
+class MemoryManager {
  public:
   MemoryManager() = default;
   virtual ~MemoryManager() = default;
@@ -66,10 +66,35 @@ class MemoryManager : public MemHandler {
   static size_t GetCommunicationAlignSize(size_t input_size);
 
   // swap manager interface
-  void *MallocDevice(size_t mem_size) override { return MallocMemFromMemPool(mem_size, false); }
+  virtual void SwapIn(const void *host_ptr, void *device_ptr, size_t mem_size, void *stream) {
+    MS_LOG(INFO) << "Call default swap in " << host_ptr << "," << device_ptr << "," << mem_size << "," << stream;
+  }
+  virtual void SwapOut(const void *device_ptr, void *host_ptr, size_t mem_size, void *stream) {
+    MS_LOG(INFO) << "Call default swap out " << host_ptr << "," << device_ptr << "," << mem_size << "," << stream;
+  }
+  virtual size_t GetAvailableMemSize() {
+    MS_LOG(ERROR) << "Return default 0 mem size!";
+    return 0;
+  }
+
+ protected:
+  virtual uint8_t *MallocStaticMem(size_t size, bool communication_mem, uint32_t graph_id) = 0;
+  virtual uint8_t *MallocStaticMem(size_t size, bool communication_mem) {
+    return MallocStaticMem(size, communication_mem, kInvalidGraphId);
+  }
+  virtual uint8_t *MallocDynamicMem(size_t size, bool communication_mem);
+  SomasPtr somas_reuse_util_ptr_{nullptr};
+};
+
+class MemHandlerImpl : public MemHandler {
+ public:
+  explicit MemHandlerImpl(std::shared_ptr<MemoryManager> memory_manager) : memory_manager_(std::move(memory_manager)) {}
+  ~MemHandlerImpl() override = default;
+  size_t GetAvailableMemSize() override { return memory_manager_->GetAvailableMemSize(); }
+  void *MallocDevice(size_t mem_size) override { return memory_manager_->MallocMemFromMemPool(mem_size, false); }
   void FreeDevice(void *ptr) override {
     MS_EXCEPTION_IF_NULL(ptr);
-    FreeMemFromMemPool(ptr);
+    memory_manager_->FreeMemFromMemPool(ptr);
   }
   void *MallocHost(size_t mem_size) override {
     auto &mem_que = cached_host_mem_[mem_size];
@@ -98,23 +123,14 @@ class MemoryManager : public MemHandler {
     cached_host_mem_[mem_size].emplace(iter->first);
   }
   void SwapIn(const void *host_ptr, void *device_ptr, size_t mem_size, void *stream) override {
-    MS_LOG(INFO) << "Call default swap in " << host_ptr << "," << device_ptr << "," << mem_size << "," << stream;
+    return memory_manager_->SwapIn(host_ptr, device_ptr, mem_size, stream);
   }
   void SwapOut(const void *device_ptr, void *host_ptr, size_t mem_size, void *stream) override {
-    MS_LOG(INFO) << "Call default swap out " << host_ptr << "," << device_ptr << "," << mem_size << "," << stream;
-  }
-  size_t GetAvailableMemSize() override {
-    MS_LOG(ERROR) << "Return default 0 mem size!";
-    return 0;
+    return memory_manager_->SwapOut(device_ptr, host_ptr, mem_size, stream);
   }
 
- protected:
-  virtual uint8_t *MallocStaticMem(size_t size, bool communication_mem, uint32_t graph_id) = 0;
-  virtual uint8_t *MallocStaticMem(size_t size, bool communication_mem) {
-    return MallocStaticMem(size, communication_mem, kInvalidGraphId);
-  }
-  virtual uint8_t *MallocDynamicMem(size_t size, bool communication_mem);
-  SomasPtr somas_reuse_util_ptr_{nullptr};
+ private:
+  std::shared_ptr<MemoryManager> memory_manager_;
   std::map<size_t, std::queue<void *>> cached_host_mem_;
   std::map<void *, std::shared_ptr<std::vector<uint8_t>>> host_mem_block_map_;
 };

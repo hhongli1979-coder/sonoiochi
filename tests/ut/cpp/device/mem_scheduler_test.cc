@@ -21,9 +21,9 @@
 namespace mindspore::device {
 constexpr size_t kDeviceMemSize = 5;
 constexpr size_t kMaxVirtualCount = 1024;
-class MemHandlerImpl : public MemHandler {
+class MemHandlerStub : public MemHandler {
  public:
-  MemHandlerImpl() {
+  MemHandlerStub() {
     device_mem_.resize(kMaxVirtualCount, 0);
     host_mem_.resize(kMaxVirtualCount, 1);
   }
@@ -143,7 +143,7 @@ TEST_F(TestMemScheduler, test_mem_scheduler) {
   ASSERT_NE(scheduler, nullptr);
   auto need_record = scheduler->need_record_event();
   ASSERT_EQ(need_record, true);
-  std::shared_ptr<MemHandler> mem_handler = std::make_shared<MemHandlerImpl>();
+  std::shared_ptr<MemHandler> mem_handler = std::make_shared<MemHandlerStub>();
   ASSERT_NE(mem_handler, nullptr);
   scheduler->SetMemHandler(mem_handler);
 
@@ -190,7 +190,7 @@ TEST_F(TestMemScheduler, test_manual_mem_scheduler) {
   ASSERT_NE(scheduler, nullptr);
   auto need_record = scheduler->need_record_event();
   ASSERT_EQ(need_record, true);
-  std::shared_ptr<MemHandler> mem_handler = std::make_shared<MemHandlerImpl>();
+  std::shared_ptr<MemHandler> mem_handler = std::make_shared<MemHandlerStub>();
   ASSERT_NE(mem_handler, nullptr);
   scheduler->SetMemHandler(mem_handler);
 
