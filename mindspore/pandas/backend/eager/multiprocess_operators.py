@@ -411,4 +411,4 @@ def to_numpy(partitions, dtype, copy, na_value):
 def update(partitions, new_partitions):
     for rowpart, newrowpart in zip(partitions, new_partitions):
         for part, new_part in zip(rowpart, newrowpart):
-            part.data_id = new_part.data_id
+            part.update(new_part)

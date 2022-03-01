@@ -138,6 +138,14 @@ class DSPartition(object):
         return output_partition
 
 
+    def update(self, new_part):
+        self.data_id = new_part.data_id
+        self.meta_data_id = new_part.meta_data_id
+        self.coord = new_part.coord
+        self._num_cols = None
+        self._num_rows = None
+        self._container_type = None
+
 class RemoteMetaData(object):
     def __init__(self, num_rows, num_cols, container_type):
         self.num_rows = num_rows
