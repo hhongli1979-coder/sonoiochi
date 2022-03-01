@@ -43,7 +43,7 @@ class ImportReg {
 
 class Import {
  private:
-  uint8_t *buffer_ = nullptr;
+  int8_t *buffer_ = nullptr;
   OpParameter *GetAttr(const schema::Primitive *prim);
   std::unique_ptr<Node> CreateNode(const schema::CNode *cnode);
 

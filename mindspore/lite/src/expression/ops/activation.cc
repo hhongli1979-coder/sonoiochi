@@ -35,7 +35,6 @@ Node *Sigmoid() {
   auto lite_node = lite::NN::Sigmoid();
   return NodeImpl::Connect(lite_node);
 }
-
 }  // namespace NN
 
 namespace lite {

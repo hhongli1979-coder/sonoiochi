@@ -15,10 +15,10 @@
  */
 
 #include "src/net_runner.h"
-#include <math.h>
 #include <getopt.h>
-#include <stdio.h>
 #include <malloc.h>
+#include <cstdio>
+#include <cmath>
 #include <cstring>
 #include <chrono>
 #include <iostream>
@@ -175,7 +175,7 @@ void NetRunner::InitAndFigureInputs() {
     MS_ASSERT(status != mindspore::kSuccess);
   }
 
-  acc_metrics_ = std::shared_ptr<AccuracyMetrics>(new AccuracyMetrics);
+  acc_metrics_ = std::make_shared<AccuracyMetrics>();
   MS_ASSERT(acc_metrics_ != nullptr);
   model_->InitMetrics({acc_metrics_.get()});
 
@@ -270,7 +270,7 @@ void NetRunner::Usage() {
             << "[-b <virtual batch size>] [-v (verbose mode)] [-s <save checkpoint every X iterations>]" << std::endl;
 }
 
-bool NetRunner::ReadArgs(int argc, char *argv[]) {
+bool NetRunner::ReadArgs(int argc, int8_t *argv[]) {
   int opt;
   while ((opt = getopt(argc, argv, "f:e:d:s:ihc:vob:")) != -1) {
     switch (opt) {

@@ -32,7 +32,6 @@ Node *AvgPool2D(const PoolingConfig &cfg) {
   return NodeImpl::Connect(lite_node);
 }
 }  // namespace NN
-
 }  // namespace mindspore
 namespace mindspore {
 namespace lite {

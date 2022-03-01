@@ -82,8 +82,8 @@ Net *Import::ImportMs(std::string file_name) {
   infile.seekg(0, std::ios::end);
   int length = infile.tellg();
   infile.seekg(0, std::ios::beg);
-  auto data_ptr = std::make_unique<uint8_t[]>(length);
-  uint8_t *data = data_ptr.get();
+  auto data_ptr = std::make_unique<int8_t[]>(length);
+  auto *data = data_ptr.get();
   infile.read(reinterpret_cast<char *>(data), length);
   infile.close();
   flatbuffers::Verifier verifier = flatbuffers::Verifier(reinterpret_cast<const uint8_t *>(data), length);
