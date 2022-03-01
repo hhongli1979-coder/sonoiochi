@@ -66,7 +66,6 @@ Status Model::Build(const std::vector<char> &, ModelType, const std::shared_ptr<
 
 Status Model::Resize(const std::vector<MSTensor> &inputs, const std::vector<std::vector<int64_t>> &dims) {
   if (impl_ == nullptr) {
-  
     MS_LOG(ERROR) << "Failed because this model has not been built.";
     return kMCFailed;
   }
