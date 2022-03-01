@@ -39,6 +39,7 @@ AbstractBasePtr ConcatInfer(const abstract::AnalysisEnginePtr &, const Primitive
   }
   auto input_tuple = input_args[0]->cast<abstract::AbstractTuplePtr>();
   MS_EXCEPTION_IF_NULL(input_tuple);
+  std::cout<<"input_tuple= "<<input_tuple<<std::endl;
   auto elements = input_tuple->elements();
   const int64_t kOneNum = 1;
   (void)CheckAndConvertUtils::CheckInteger("concat element num", SizeToLong(elements.size()), kGreaterEqual, kOneNum,
