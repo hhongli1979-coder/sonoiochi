@@ -55,7 +55,7 @@
 #endif
 #include "backend/common/session/session_factory.h"
 #include "backend/common/session/pynative_task_manager.h"
-#include "runtime/op_builder/op_lazy_builder.h"
+#include "runtime/run_op/op_executor.h"
 #ifdef ENABLE_DEBUGGER
 #include "debug/tensor_load.h"
 #include "debug/debugger/proto_exporter.h"
@@ -2771,7 +2771,7 @@ void SessionBasic::AddGradAddrToBucket(const GraphId &graph_id, const std::vecto
     free_bucket->AddGradTensor(tensor);
     if (free_bucket->full()) {
       // Delete this when session is moved to MindRT.
-      runtime::OpLazyBuilder::GetInstance().ExecuteRemainingTasks();
+      runtime::OpExecutor::GetInstance().Wait();
       MS_LOG(INFO) << "bucket is full";
       free_bucket->Launch();
       free_bucket_index = ++free_bucket_iter->second;

@@ -452,7 +452,7 @@ void DataPrepareActor::PrepareDataForStepMode(const std::vector<std::vector<Tens
       auto host_tensor_address = std::dynamic_pointer_cast<DeviceTensor>(input_tensor->device_address());
       if (host_tensor_address != nullptr) {
         if (host_tensor_address->DeviceType() != device_context->GetDeviceAddressType()) {
-          input_tensor->data_sync();
+          input_tensor->data_sync(false);
           input_tensor->set_device_address(nullptr);
         } else {
           AnfAlgo::SetOutputAddr(host_tensor_address, 0, input_node.get());
@@ -701,7 +701,7 @@ void DataPrepareActor::PrepareDataForWeightNode(const AnfNodePtr &backend_node, 
                    << " format:" << host_tensor_address->format()
                    << ", device tensor type:" << device_tensor->DeviceType() << " format:" << device_tensor->format();
       if (strategy_ == GraphExecutionStrategy::kStep) {
-        tensor->data_sync();
+        tensor->data_sync(false);
         host_tensor_address = device_tensor;
         tensor->set_device_address(host_tensor_address);
         is_need_sync = true;
