@@ -96,3 +96,17 @@ def get_bprop_grid_sampler_3d(self):
         return dx, dgrid
 
     return bprop
+
+
+@bprop_getters.register(P.SparseSegmentMean)
+def get_bprop_sparse_segment_mean(self):
+    """Grad definition for `SparseSegmentMean` operation."""
+    input_grad = G.SprarseSegmentMeanGrad()
+    shape = P.Shape()
+
+    def bprop(x, indices, segment_ids, out, dout):
+        output_dim0 = shape(x)[0]
+        dx = input_grad(dout[0], indices, segment_ids, output_dim0)
+        return (dx,)
+
+    return bprop
