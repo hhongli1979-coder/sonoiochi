@@ -267,13 +267,13 @@ void TcpClient::EventCallbackInner(struct bufferevent *bev, std::int16_t events)
     MS_LOG(INFO) << "Client connected! Peer " << PeerRoleName() << " ip: " << server_address_
                  << ", port: " << server_port_;
   } else if (events & BEV_EVENT_ERROR) {
-    MS_LOG(WARNING) << "The client will retry to connect to the server! Peer " << PeerRoleName()
+    MS_LOG(ERROR) << "The client will retry to connect to the server! Peer " << PeerRoleName()
                     << " ip: " << server_address_ << ", port: " << server_port_;
     if (disconnected_callback_) {
       disconnected_callback_();
     }
   } else if (events & BEV_EVENT_EOF) {
-    MS_LOG(WARNING) << "Client connected end of file! Peer " << PeerRoleName() << " ip: " << server_address_
+    MS_LOG(ERROR) << "Client connected end of file! Peer " << PeerRoleName() << " ip: " << server_address_
                     << ", port: " << server_port_;
     if (disconnected_callback_) {
       disconnected_callback_();
