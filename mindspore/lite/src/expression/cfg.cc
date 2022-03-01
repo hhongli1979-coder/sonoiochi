@@ -18,12 +18,11 @@
 
 namespace mindspore {
 namespace lite {
-
 void ConvConfig::Reset() {
-  in_channel_ = 3;
-  out_channel_ = 3;
-  kernel_size_ = {3, 3};
-  stride_ = {1, 1};
+  in_channel_ = C3NUM;
+  out_channel_ = C3NUM;
+  kernel_size_ = {C3NUM, C3NUM};
+  stride_ = {C1NUM, C1NUM};
   pad_mode_ = Pad_same;
   padding_ = {0, 0, 0, 0};
   dilation_ = {1, 1};

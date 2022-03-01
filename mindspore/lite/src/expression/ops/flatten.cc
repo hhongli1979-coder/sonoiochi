@@ -68,6 +68,5 @@ Node *Flatten() {
   return node;
 }
 }  // namespace NN
-
 }  // namespace lite
 }  // namespace mindspore

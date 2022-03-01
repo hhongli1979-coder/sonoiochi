@@ -35,7 +35,6 @@ Node *Softmax(int axis) {
 }  // namespace NN
 
 namespace lite {
-
 SoftmaxM::SoftmaxM(int axis) {
   auto param = reinterpret_cast<SoftmaxParameter *>(calloc(1, sizeof(SoftmaxParameter)));
   if (param == nullptr) {
@@ -124,6 +123,5 @@ Node *Softmax(int axis) {
   return node;
 }
 }  // namespace NN
-
 }  // namespace lite
 }  // namespace mindspore

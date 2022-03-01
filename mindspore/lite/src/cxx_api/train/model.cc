@@ -138,7 +138,7 @@ Status Model::BuildTransferLearning(GraphCell backbone, GraphCell head, const st
                                     const std::shared_ptr<TrainCfg> &train_cfg) {
   std::stringstream err_msg;
   if (impl_ == nullptr) {
-    impl_ = std::shared_ptr<ModelImpl>(new (std::nothrow) ModelImpl());
+    impl_ = std::make_shared<ModelImpl>();
     if (impl_ == nullptr) {
       MS_LOG(ERROR) << "Model implement is null.";
       return kLiteFileError;

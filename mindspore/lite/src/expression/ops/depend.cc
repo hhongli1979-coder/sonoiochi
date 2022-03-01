@@ -19,7 +19,6 @@
 
 namespace mindspore {
 namespace lite {
-
 DependM::DependM() : Node() {
   auto param = calloc(1, sizeof(OpParameter));
   if (param == nullptr) {
@@ -39,6 +38,5 @@ Node *Depend() {
   return d;
 }
 }  // namespace NN
-
 }  // namespace lite
 }  // namespace mindspore

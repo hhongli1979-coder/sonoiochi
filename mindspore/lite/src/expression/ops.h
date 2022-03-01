@@ -26,7 +26,6 @@
 
 namespace mindspore {
 namespace lite {
-
 class InputM : public Node {
  public:
   explicit InputM(const schema::Tensor *tensor);
@@ -64,7 +63,6 @@ Node *Tile(const std::vector<int> &multiples);
 Node *MaxPool2D(const PoolingConfig &cfg);
 Node *AvgPool2D(const PoolingConfig &cfg);
 }  // namespace NN
-
 }  // namespace lite
 }  // namespace mindspore
 #endif  // MINDSPORE_LITE_SRC_EXPRESSION_OPS_H_

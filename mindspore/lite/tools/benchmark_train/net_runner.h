@@ -40,7 +40,7 @@ class NetRunner {
  public:
   int Main();
   explicit NetRunner(mindspore::lite::NetTrainFlags *flags) : flags_(flags) {}
-  bool ReadArgs(int argc, char *argv[]);
+  bool ReadArgs(int argc, int8_t *argv[]);
   virtual ~NetRunner();
 
  private:

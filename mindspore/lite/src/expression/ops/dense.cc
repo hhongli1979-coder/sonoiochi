@@ -27,7 +27,6 @@
 #include "src/cxx_api/expression/node_impl.h"
 
 namespace mindspore {
-
 namespace NN {
 Node *Dense(const DenseConfig &cfg) {
   auto lite_node = lite::NN::Dense(cfg);
@@ -44,7 +43,7 @@ DenseM::DenseM(const DenseConfig &cfg) : Node() {
   }
   set_name(UniqueName("Dense"));
   SetOpParam(op_param);
-  expr()->SetSize(2);
+  expr()->SetSize(C2NUM);
   set_primitive(schema::PrimitiveType_MatMulFusion);
   auto param = reinterpret_cast<MatMulParameter *>(opParam_.get());
   param->row_ = cfg.out_channels_;
@@ -53,7 +52,7 @@ DenseM::DenseM(const DenseConfig &cfg) : Node() {
   param->b_transpose_ = true;
   std::vector<int> dims = {param->row_, param->col_};
   auto w = Node::CreateWeights(dims, kNumberTypeFloat32, KHWC, Param::Mode::NORMAL, "weights");
-  expr()->set_params(1, w);
+  expr()->set_params(C1NUM, w);
   if (cfg.has_bias_) {
     wbias_ = CreateWeights({cfg.out_channels_}, kNumberTypeFloat32, KHWC, Param::Mode::ZEROS, "bias_weights");
     bias_ = new BiasAddM(KHWC);
@@ -127,7 +126,7 @@ int DenseM::UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) {
   return RET_OK;
 }
 
-void DenseM::SetLearn() { AddLearn(input(1)->node()); }
+void DenseM::SetLearn() { AddLearn(input(C1NUM)->node()); }
 
 static ImportReg reg(schema::PrimitiveType_MatMulFusion, ReturnNode<DenseM>);
 

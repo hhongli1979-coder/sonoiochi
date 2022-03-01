@@ -21,7 +21,6 @@
 #include "src/expression/ops/transpose.h"
 
 namespace mindspore {
-
 namespace NN {
 Node *MaxPool2D(const PoolingConfig &cfg) {
   auto lite_node = lite::NN::MaxPool2D(cfg);
@@ -71,7 +70,7 @@ int PoolingM::GetMode(std::string mode) {
   return std::distance(list.begin(), itr);
 }
 
-void PoolingM::UpdateRoundMode(const PoolingParameter *param, enum schema::RoundMode *round_mode) {
+void PoolingM::UpdateRoundMode(const PoolingParameter *param, schema::RoundMode *round_mode) {
   switch (param->round_mode_) {
     case RoundMode_Floor:
       *round_mode = schema::RoundMode_FLOOR;
@@ -133,7 +132,7 @@ int MaxPoolM::UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) {
 
 std::vector<EXPR *> MaxPoolM::Grad(EXPR *yt) {
   auto in = yt;
-  if (yt->format() != NHWC && yt->dims().size() == 4) {
+  if (yt->format() != NHWC && yt->dims().size() == C4NUM) {
     in = TransposeM::TransposeCHW2HWC(yt);
     in->node()->set_name(kGradName + "/" + name() + "/" + in->node()->name());
     PushOp(in->node());
@@ -159,7 +158,7 @@ int AvgPoolM::UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) {
 
 std::vector<EXPR *> AvgPoolM::Grad(EXPR *yt) {
   auto in = yt;
-  if (yt->format() != NHWC && yt->dims().size() == 4) {
+  if (yt->format() != NHWC && yt->dims().size() == C4NUM) {
     in = TransposeM::TransposeCHW2HWC(yt);
     in->node()->set_name(kGradName + "/" + name() + "/" + in->node()->name());
     PushOp(in->node());
@@ -214,8 +213,6 @@ Node *AvgPool2D(const PoolingConfig &cfg) {
   }
   return c;
 }
-
 }  // namespace NN
-
 }  // namespace lite
 }  // namespace mindspore

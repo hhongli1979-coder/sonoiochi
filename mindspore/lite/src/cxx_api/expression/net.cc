@@ -21,7 +21,6 @@
 #include "src/expression/ops.h"
 
 namespace mindspore {
-
 int Node::type() { return kNodeType; }
 
 std::vector<Expr *> Node::operator()(const std::vector<Expr *> &inputs) {

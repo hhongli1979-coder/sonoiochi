@@ -23,7 +23,6 @@
 
 namespace mindspore {
 namespace lite {
-
 // Common Arithmetic Self Functionality
 ArithmeticSelfM::ArithmeticSelfM(schema::PrimitiveType type) : Node() {
   auto op_param = malloc(sizeof(ArithmeticSelfParameter));
@@ -33,7 +32,7 @@ ArithmeticSelfM::ArithmeticSelfM(schema::PrimitiveType type) : Node() {
   }
   memset(op_param, 0, sizeof(ArithmeticSelfParameter));
   SetOpParam(op_param);
-  expr()->SetSize(1);
+  expr()->SetSize(C1NUM);
   set_primitive(type);
 }
 
@@ -57,6 +56,5 @@ Node *Neg() {
   return a;
 }
 }  // namespace NN
-
 }  // namespace lite
 }  // namespace mindspore

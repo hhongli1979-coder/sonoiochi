@@ -26,7 +26,6 @@
 #include "src/cxx_api/expression/node_impl.h"
 
 namespace mindspore {
-
 namespace NN {
 Node *Adam(std::shared_ptr<NodeSet> learn, const AdamConfig &cfg) {
   auto lite_node = lite::NN::Adam(std::move(learn->set_), cfg);
@@ -35,26 +34,25 @@ Node *Adam(std::shared_ptr<NodeSet> learn, const AdamConfig &cfg) {
 }  // namespace NN
 
 namespace lite {
-
 std::vector<EXPR *> AdamM::Clone(EXPR *grad, EXPR *weight) {
   auto adam = new AdamM();
   adam->set_name("optimizer-Adam");
   adam->CloneOpParam<AdamParameter>(OpParam());
   adam->update_name(weight->node()->name());
   adam->set_primitive(primitive());
-  adam->expr()->SetSize(10);
+  adam->expr()->SetSize(C10NUM);
   // setup weight and momentum
-  adam->expr()->set_params(0, weight);
+  adam->expr()->set_params(C0NUM, weight);
   auto dims = grad->dims();
   auto m = adam->CreateWeights(dims, kNumberTypeFloat32, KHWC, Param::ZEROS, "m");
-  adam->expr()->set_params(1, m);
+  adam->expr()->set_params(C1NUM, m);
   auto v = adam->CreateWeights(dims, kNumberTypeFloat32, KHWC, Param::ZEROS, "v");
-  adam->expr()->set_params(2, v);
+  adam->expr()->set_params(C2NUM, v);
   // copy parameters
-  for (int i = 3; i < 9; i++) {
+  for (int i = C3NUM; i < C9NUM; i++) {
     adam->expr()->set_params(i, this->input(i));
   }
-  adam->expr()->set_params(9, grad);
+  adam->expr()->set_params(C9NUM, grad);
   return (*adam)(adam->inputs());
 }
 
@@ -71,7 +69,7 @@ AdamM::AdamM(std::set<Node *> &&learn, const AdamConfig &cfg) {
   set_primitive(schema::PrimitiveType_Adam);
   set_name("optimizer-Adam");
   // Adam Network
-  expr()->SetSize(10);
+  expr()->SetSize(C10NUM);
   auto assign1 = new AssignM(0);
   PushOp(assign1);
   auto assign2 = new AssignM(0);
@@ -81,20 +79,20 @@ AdamM::AdamM(std::set<Node *> &&learn, const AdamConfig &cfg) {
   auto mul2 = NN::Mul();
   PushOp(mul2);
   auto tmp = 1.0f;
-  mul1->CreateConstTensor(0, {1}, kNumberTypeFloat32, KHWC, "beta1-power", &tmp);
-  mul1->CreateConstTensor(1, {1}, kNumberTypeFloat32, KHWC, "beta1-data", &cfg.beta1_);
+  mul1->CreateConstTensor(C0NUM, {1}, kNumberTypeFloat32, KHWC, "beta1-power", &tmp);
+  mul1->CreateConstTensor(C1NUM, {1}, kNumberTypeFloat32, KHWC, "beta1-data", &cfg.beta1_);
   auto o1 = (*mul1)({});
   assign1_ = (*assign1)({mul1->input(0), o1.front()}).front();
-  mul2->CreateConstTensor(0, {1}, kNumberTypeFloat32, KHWC, "beta2-power", &tmp);
-  mul2->CreateConstTensor(1, {1}, kNumberTypeFloat32, KHWC, "beta2-data", &cfg.beta2_);
+  mul2->CreateConstTensor(C0NUM, {1}, kNumberTypeFloat32, KHWC, "beta2-power", &tmp);
+  mul2->CreateConstTensor(C1NUM, {1}, kNumberTypeFloat32, KHWC, "beta2-data", &cfg.beta2_);
   auto o2 = (*mul2)({});
   assign2_ = (*assign2)({mul2->input(0), o2.front()}).front();
-  expr()->set_params(3, o1.front());
-  expr()->set_params(4, o2.front());
-  CreateConstTensor(5, {1}, kNumberTypeFloat32, KHWC, "learning-rate", &cfg.learning_rate_);
-  CreateConstTensor(6, {1}, kNumberTypeFloat32, KHWC, "beta1", &cfg.beta1_);
-  CreateConstTensor(7, {1}, kNumberTypeFloat32, KHWC, "beta2", &cfg.beta2_);
-  CreateConstTensor(8, {1}, kNumberTypeFloat32, KHWC, "epsilon", &cfg.eps_);
+  expr()->set_params(C3NUM, o1.front());
+  expr()->set_params(C4NUM, o2.front());
+  CreateConstTensor(C5NUM, {1}, kNumberTypeFloat32, KHWC, "learning-rate", &cfg.learning_rate_);
+  CreateConstTensor(C6NUM, {1}, kNumberTypeFloat32, KHWC, "beta1", &cfg.beta1_);
+  CreateConstTensor(C7NUM, {1}, kNumberTypeFloat32, KHWC, "beta2", &cfg.beta2_);
+  CreateConstTensor(C8NUM, {1}, kNumberTypeFloat32, KHWC, "epsilon", &cfg.eps_);
 }
 
 int AdamM::UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) {
@@ -112,6 +110,5 @@ Node *Adam(std::set<Node *> &&learn, const AdamConfig &cfg) {
   return a;
 }
 }  // namespace NN
-
 }  // namespace lite
 }  // namespace mindspore

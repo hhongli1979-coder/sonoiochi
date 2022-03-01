@@ -38,7 +38,6 @@ class CNodeT;
 }  // namespace schema
 
 namespace lite {
-
 class Node {
  public:
   const std::string kGradName = "Gradients";

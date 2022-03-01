@@ -28,7 +28,6 @@
 #include "src/lite_session.h"
 
 namespace mindspore {
-
 std::function<int(void *)> ExpressionCallback;
 
 Key::Key(const char *dec_key, size_t key_len) {

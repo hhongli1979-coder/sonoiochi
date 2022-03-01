@@ -24,7 +24,6 @@
 
 namespace mindspore {
 namespace lite {
-
 class ArithmeticM : public Node {
  public:
   ArithmeticM() = default;

@@ -19,7 +19,6 @@
 #include "src/cxx_api/expression/node_impl.h"
 
 namespace mindspore {
-
 namespace NN {
 Node *SoftmaxCrossEntropy() {
   auto lite_node = lite::NN::SoftmaxCrossEntropy();
@@ -28,14 +27,13 @@ Node *SoftmaxCrossEntropy() {
 }  // namespace NN
 
 namespace lite {
-
 SoftmaxCrossEntropyM::SoftmaxCrossEntropyM() {
   auto param = calloc(1, sizeof(OpParameter));
   if (param == nullptr) {
     MS_LOG(ERROR) << "Cannot allocate parameter";
     return;
   }
-  expr()->SetSize(2);
+  expr()->SetSize(C2NUM);
   SetOpParam(param);
   set_name("SoftmaxCrossEntropy");
   set_primitive(schema::PrimitiveType_SoftmaxCrossEntropyWithLogits);
@@ -65,6 +63,5 @@ Node *SoftmaxCrossEntropy() {
   return s;
 }
 }  // namespace NN
-
 }  // namespace lite
 }  // namespace mindspore

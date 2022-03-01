@@ -39,7 +39,7 @@ Node *ReduceMean(bool keep_dims, const std::vector<int> &axis) {
 }  // namespace NN
 namespace lite {
 ReduceM::ReduceM(schema::ReduceMode mode, bool keep_dims, const std::vector<int> &axis) : Node() {
-  expr()->SetSize(2);
+  expr()->SetSize(C2NUM);
   ReduceParameter *param = reinterpret_cast<ReduceParameter *>(calloc(1, sizeof(ReduceParameter)));
   if (param == nullptr) {
     MS_LOG(ERROR) << "Cannot allocate parameter";
@@ -52,7 +52,7 @@ ReduceM::ReduceM(schema::ReduceMode mode, bool keep_dims, const std::vector<int>
   SetOpParam(param);
   set_name(UniqueName("Reduce"));
   set_primitive(schema::PrimitiveType_ReduceFusion);
-  Node::CreateConstTensor(1, {static_cast<int32_t>(axis.size())}, kNumberTypeInt32, KHWC, "axis", axis.data());
+  Node::CreateConstTensor(C1NUM, {static_cast<int32_t>(axis.size())}, kNumberTypeInt32, KHWC, "axis", axis.data());
 }
 
 int ReduceM::UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) {
@@ -103,7 +103,7 @@ std::vector<EXPR *> ReduceM::Grad(EXPR *yt) {
     auto div_shape = static_cast<float>(shape_x_mul) / static_cast<float>(shape_y_mul);
     auto div_op = NN::Div();
     PushOp(div_op);
-    auto d = div_op->CreateConstTensor(1, {1}, kNumberTypeFloat32, KHWC, "div_shape", &div_shape);
+    auto d = div_op->CreateConstTensor(C1NUM, {1}, kNumberTypeFloat32, KHWC, "div_shape", &div_shape);
     auto dx = (*div_op)({sum_grad, d->expr()});
     return dx;
   } else {
@@ -133,6 +133,5 @@ Node *ReduceMean(bool keep_dims, const std::vector<int> &axis) {
   return node;
 }
 }  // namespace NN
-
 }  // namespace lite
 }  // namespace mindspore

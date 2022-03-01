@@ -24,7 +24,6 @@
 #include "tools/common/meta_graph_serializer.h"
 namespace mindspore {
 namespace lite {
-
 void Net::update_name(std::string name) {
   if (!this->name().empty())
     Node::update_name(name);
@@ -264,6 +263,5 @@ Net::~Net() {
   }
   impl_ = nullptr;
 }
-
 }  // namespace lite
 }  // namespace mindspore

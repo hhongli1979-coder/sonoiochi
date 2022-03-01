@@ -24,7 +24,6 @@
 
 namespace mindspore {
 namespace lite {
-
 class ReduceM : public Node {
  public:
   ReduceM() = default;
@@ -33,7 +32,6 @@ class ReduceM : public Node {
   int UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) override;
   std::vector<EXPR *> Grad(EXPR *expr) override;
 };
-
 }  // namespace lite
 }  // namespace mindspore
 #endif  // MINDSPORE_LITE_SRC_EXPRESSION_OPS_REDUCE_H_

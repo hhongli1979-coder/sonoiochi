@@ -28,7 +28,7 @@ ReshapeM::ReshapeM(const std::vector<int> &shape) : Node() {
     return;
   }
   set_name(UniqueName("Reshape"));
-  expr()->SetSize(2);
+  expr()->SetSize(C2NUM);
   SetOpParam(op_param);
   set_primitive(schema::PrimitiveType_Reshape);
 
@@ -37,7 +37,7 @@ ReshapeM::ReshapeM(const std::vector<int> &shape) : Node() {
   for (int i = 0; i < reshape_param->shape_dim_; i++) {
     reshape_param->shape_[i] = shape.at(i);
   }
-  Node::CreateConstTensor(1, {static_cast<int32_t>(shape.size())}, kNumberTypeInt32, KHWC, "shape", shape.data());
+  Node::CreateConstTensor(C1NUM, {static_cast<int32_t>(shape.size())}, kNumberTypeInt32, KHWC, "shape", shape.data());
 }
 
 int ReshapeM::UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) {
@@ -70,6 +70,5 @@ Node *Reshape(const std::vector<int> &shape) {
   return node;
 }
 }  // namespace NN
-
 }  // namespace lite
 }  // namespace mindspore

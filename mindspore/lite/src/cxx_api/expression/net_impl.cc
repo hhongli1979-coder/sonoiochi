@@ -157,8 +157,6 @@ class NetImplSetUp {
   NetImplSetUp() { CreateExpressionLoader(NetImpl::Import); }
 };
 
-static NetImplSetUp dummy;
-
 namespace NN {
 Net *Sequential() {
   auto net = new mindspore::Sequential();
@@ -205,5 +203,4 @@ Net *NetWithLoss(Graph *g, Node *loss) {
 }
 
 }  // namespace NN
-
 }  // namespace mindspore

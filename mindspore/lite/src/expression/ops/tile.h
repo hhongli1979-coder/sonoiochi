@@ -24,7 +24,6 @@
 
 namespace mindspore {
 namespace lite {
-
 class TileM : public Node {
  public:
   TileM() = default;
@@ -36,7 +35,6 @@ class TileM : public Node {
 namespace NN {
 Node *Tile(const std::vector<int> &multiples);
 }
-
 }  // namespace lite
 }  // namespace mindspore
 #endif  // MINDSPORE_LITE_SRC_EXPRESSION_OPS_TILE_H_

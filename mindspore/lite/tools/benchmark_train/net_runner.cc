@@ -16,15 +16,15 @@
 
 #include "tools/benchmark_train/net_runner.h"
 #include "tools/benchmark_train/net_train.h"
-#include <math.h>
 #include <getopt.h>
-#include <stdio.h>
 #include <malloc.h>
+#include <cmath>
+#include <cstdio>
 #include <cstring>
-#include <chrono>
 #include <iostream>
 #include <fstream>
 #include <utility>
+#include <chrono>
 #include "include/api/types.h"
 #include "include/api/context.h"
 #include "include/api/serialization.h"
@@ -157,7 +157,7 @@ void NetRunner::InitAndFigureInputs() {
     MS_ASSERT(status != mindspore::kSuccess);
   }
 
-  acc_metrics_ = std::shared_ptr<AccuracyMetrics>(new AccuracyMetrics);
+  acc_metrics_ = std::make_shared<AccuracyMetrics>();
   MS_ASSERT(acc_metrics_ != nullptr);
   model_->InitMetrics({acc_metrics_.get()});
 
@@ -247,7 +247,7 @@ int NetRunner::CompareOutput(const std::vector<mindspore::MSTensor> &outputs) {
   if (!has_error) {
     float mean_bias;
     if (total_size != 0) {
-      mean_bias = total_bias / total_size * 100;
+      mean_bias = total_bias / total_size * kPrintTimes;
     } else {
       mean_bias = 0;
     }

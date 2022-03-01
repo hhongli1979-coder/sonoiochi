@@ -20,7 +20,6 @@
 
 namespace mindspore {
 namespace lite {
-
 enum class State {
   SAME,
   X_ONE,
@@ -279,6 +278,5 @@ std::vector<int> ShapeReduce::operator()(const std::vector<int> &x_shape, const 
   }
   return res;
 }
-
 }  // namespace lite
 }  // namespace mindspore

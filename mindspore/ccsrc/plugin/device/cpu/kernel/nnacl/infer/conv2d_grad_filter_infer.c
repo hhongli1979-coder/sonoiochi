@@ -44,13 +44,13 @@ int Conv2dGradFilterInferShape(const TensorC *const *inputs, size_t inputs_size,
   }
 
   int filter_shape[MAX_SHAPE_SIZE];
-  if (inputs[2]->format_ == Format_NCHW || inputs[2]->format_ == Format_KCHW) {
+  if (inputs[THIRD_INPUT]->format_ == Format_NCHW || inputs[THIRD_INPUT]->format_ == Format_KCHW) {
     const int nchw2nhwc[4] = {0, 2, 3, 1};
     for (size_t i = 0; i < filter_shape_size; i++) {
       filter_shape[i] = *((int *)(inputs[2]->data_) + nchw2nhwc[i]);
     }
-  } else if (inputs[2]->format_ == Format_NHWC || inputs[2]->format_ == Format_KHWC) {
-    memcpy(filter_shape, inputs[2]->data_, filter_shape_size * sizeof(int));
+  } else if (inputs[THIRD_INPUT]->format_ == Format_NHWC || inputs[THIRD_INPUT]->format_ == Format_KHWC) {
+    memcpy(filter_shape, inputs[THIRD_INPUT]->data_, filter_shape_size * sizeof(int));
   } else {
     return NNACL_ERR;
   }

@@ -24,7 +24,6 @@
 
 namespace mindspore {
 namespace lite {
-
 class BatchNorm2dM : public Node {
  public:
   BatchNorm2dM() = default;
@@ -39,7 +38,6 @@ class BatchNorm2dGradM : public Node {
   explicit BatchNorm2dGradM(BatchNorm2dM *bn_node);
   int UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) override;
 };
-
 }  // namespace lite
 }  // namespace mindspore
 #endif  // MINDSPORE_LITE_SRC_EXPRESSION_OPS_BATCHNORM_H_

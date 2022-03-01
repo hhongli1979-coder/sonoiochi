@@ -24,7 +24,6 @@
 
 namespace mindspore {
 namespace lite {
-
 class DependM : public Node {
  public:
   DependM();

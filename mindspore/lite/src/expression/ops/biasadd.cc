@@ -21,7 +21,6 @@
 
 namespace mindspore {
 namespace lite {
-
 BiasAddM::BiasAddM(Format data_format) {
   auto op_param = calloc(1, sizeof(ArithmeticParameter));
   if (op_param == nullptr) {
@@ -35,15 +34,15 @@ BiasAddM::BiasAddM(Format data_format) {
 
 std::vector<EXPR *> BiasAddM::construct(const std::vector<EXPR *> &inputs) {
   auto x = Node::construct(inputs);
-  AddLearn(inputs.at(1)->node());
+  AddLearn(inputs.at(C1NUM)->node());
   return x;
 }
 
-void BiasAddM::SetLearn() { AddLearn(input(1)->node()); }
+void BiasAddM::SetLearn() { AddLearn(input(C1NUM)->node()); }
 
 std::vector<EXPR *> BiasAddM::Grad(EXPR *yt) {
   auto in = yt;
-  if (yt->format() != NHWC && yt->dims().size() == 4) {
+  if (yt->format() != NHWC && yt->dims().size() == C4NUM) {
     in = TransposeM::TransposeCHW2HWC(yt);
     in->node()->set_name(kGradName + "/" + name() + "/" + in->node()->name());
     PushOp(in->node());
@@ -90,6 +89,5 @@ int BiasAddGradM::UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) {
 static ImportReg reg(schema::PrimitiveType_BiasAdd, ReturnNode<BiasAddM>);
 
 namespace NN {}
-
 }  // namespace lite
 }  // namespace mindspore
