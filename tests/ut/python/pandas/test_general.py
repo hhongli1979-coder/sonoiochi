@@ -69,5 +69,85 @@ def test_date_range():
     TESTUTIL.compare(test_data_range_fn, create_test_date_range_7)
     TESTUTIL.compare(test_data_range_fn, create_test_date_range_8)
 
+def test_pivot_table():
+    """
+    Test pivot_table
+    """
+    def create_pivot_table_test_1(module):
+        np.random.seed(100)
+        x = np.random.randint(100, size=(100,50))
+        df = module.DataFrame(x, columns=[chr(y) for y in range(65,115)])
+        df = module.pivot_table(df, index='A')
+        return df
+
+    def create_pivot_table_test_2(module):
+        np.random.seed(100)
+        x = np.random.randint(100, size=(100,50))
+        df = module.DataFrame(x, columns=[chr(y) for y in range(65,115)])
+        df = module.pivot_table(df, values=['E'], index=['A'], columns=['C'])
+        return df
+
+    def create_pivot_table_test_3(module):
+        np.random.seed(100)
+        x = np.random.randint(100, size=(100,50))
+        df = module.DataFrame(x, columns=[chr(y) for y in range(65,115)])
+        df = module.pivot_table(df, values='D', index=['A', 'B'], columns=['C'], fill_value=-5)
+        return df
+
+    def create_pivot_table_test_4(module):
+        np.random.seed(100)
+        x = np.random.randint(100, size=(100,50))
+        df = module.DataFrame(x, columns=[chr(y) for y in range(65,115)])
+        df = module.pivot_table(df, values=['D', 'E'], index=['A', 'C'], aggfunc=np.sum, dropna=False)
+        return df
+
+    def create_pivot_table_test_5(module):
+        np.random.seed(100)
+        x = np.random.randint(100, size=(100,50))
+        df = module.DataFrame(x, columns=[chr(y) for y in range(65,115)])
+        df = module.pivot_table(df, columns=['C'], margins=True, margins_name='All')
+        return df
+
+    def create_pivot_table_test_6(module):
+        np.random.seed(100)
+        x = np.random.randint(100, size=(100,50))
+        df = module.DataFrame(x, columns=[chr(y) for y in range(65,115)])
+        df = module.pivot_table(df,
+                                values=['D', 'E'],
+                                index=['A', 'C'],
+                                aggfunc={'D': np.mean,
+                                         'E': [min, max, np.mean]})
+        return df
+
+    def create_pivot_table_test_7(module):
+        np.random.seed(100)
+        x = np.random.randint(100, size=(100,50))
+        df = module.DataFrame(x, columns=[chr(y) for y in range(65,115)])
+        df = module.pivot_table(df,
+                                values=['D', 'E'],
+                                index=['A'],
+                                columns=['C'],
+                                aggfunc=[min, max, np.mean],
+                                fill_value=-5,
+                                margins=True,
+                                dropna=False,
+                                margins_name='All',
+                                observed=False,
+                                sort=True)
+        return df
+
+    def test_pivot_table_fn(df):
+        return df
+
+    TESTUTIL.compare(test_pivot_table_fn, create_pivot_table_test_1)
+    TESTUTIL.compare(test_pivot_table_fn, create_pivot_table_test_2)
+    TESTUTIL.compare(test_pivot_table_fn, create_pivot_table_test_3)
+    TESTUTIL.compare(test_pivot_table_fn, create_pivot_table_test_4)
+    TESTUTIL.compare(test_pivot_table_fn, create_pivot_table_test_5)
+    TESTUTIL.compare(test_pivot_table_fn, create_pivot_table_test_6)
+    TESTUTIL.compare(test_pivot_table_fn, create_pivot_table_test_7)
+
+
 if __name__ == "__main__":
     test_date_range()
+    test_pivot_table()

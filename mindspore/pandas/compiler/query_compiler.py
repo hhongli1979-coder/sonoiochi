@@ -19,6 +19,12 @@ from pandas.core.common import is_bool_indexer, apply_if_callable
 from pandas.core.indexing import check_bool_indexer
 from pandas.core.indexes.api import ensure_index_from_sequences
 from pandas._libs.lib import no_default, is_list_like, is_scalar, maybe_convert_objects
+from pandas.api.types import is_integer_dtype
+from pandas.core.dtypes.cast import maybe_downcast_to_dtype
+from pandas.core.reshape.pivot import _add_margins
+from pandas.core.reshape.util import cartesian_product
+from pandas.core.dtypes.generic import ABCDataFrame, ABCSeries
+from pandas.core.indexes.api import MultiIndex
 from typing import Iterator
 
 import mindspore.pandas as mpd
@@ -569,6 +575,203 @@ class QueryCompiler:
                                **kwargs)
         frame = input_dataframe.backend_frame.combine_fold(other_dataframe.backend_frame, fold_func, df_shapes)
         return mpd.DataFrame(backend_frame=frame)
+
+    @classmethod
+    def pivot_table(cls,
+                    data,
+                    values,
+                    index,
+                    columns,
+                    aggfunc,
+                    fill_value,
+                    margins: bool,
+                    dropna: bool,
+                    margins_name: str,
+                    observed: bool,
+                    sort: bool,
+    ):
+        '''
+        Based on pivot_table from pandas, with modifications:
+        (1) Use parallelized groupby,
+        (2) Aggregrate grouped columns using only the 
+            available Mindspore DataFrameGroupBy reduction
+            methods,
+        (3) Convert to pandas for handling fp accuracy, margins,
+            MultiIndex
+        '''
+
+        keys = index + columns
+
+        values_passed = values is not None
+        if values_passed:
+            if is_list_like(values):
+                values_multi = True
+                values = list(values)
+            else:
+                values_multi = False
+                values = [values]
+
+            # Make sure value labels are in data
+            for i in values:
+                if i not in data:
+                    raise KeyError(i)
+
+            to_filter = []
+            for x in keys + values:
+                if isinstance(x, pandas.Grouper):
+                    x = x.key
+                try:
+                    if x in data:
+                        to_filter.append(x)
+                except TypeError:
+                    pass
+            if len(to_filter) < len(data.columns):
+                data = data[to_filter]
+
+        else:
+            values = data.columns
+            for key in keys:
+                try:
+                    values = values.drop(key)
+                except (TypeError, ValueError, KeyError):
+                    pass
+            values = list(values)
+
+        if isinstance(aggfunc, dict):
+            # Requires DataFrameGroupBy.agg
+            data = data.to_pandas()
+
+            grouped = data.groupby(keys, observed=observed, sort=sort)
+            agged = grouped.agg(aggfunc)
+            agged = mpd.DataFrame(agged)
+
+        else:
+            # Use our parallel groupby
+            grouped = data.groupby(keys, observed=observed, sort=sort)
+
+            try:
+                groupby_attr = getattr(grouped, aggfunc)
+            except AttributeError:
+                raise RuntimeError(f"{aggfunc} not supported")
+
+            # Apply aggregration function on grouped dataframe
+            agged = groupby_attr()    
+
+        agged_pandas = None
+        if (
+            isinstance(agged, mpd.DataFrame)
+            and dropna
+            and len(agged.columns)
+        ):
+            agged = agged.dropna(how="all")
+
+            if isinstance(data, mpd.DataFrame):
+                data_pandas = data.to_pandas()
+            else:
+                data_pandas = data
+
+            if isinstance(agged, mpd.DataFrame):
+                agged_pandas = agged.to_pandas()
+            else:
+                agged_pandas = agged
+
+            for v in values:
+                if v in data_pandas and v in agged_pandas:
+                    if is_integer_dtype(data_pandas[v]) and not is_integer_dtype(agged_pandas[v]):
+                        if isinstance(agged_pandas[v], ABCDataFrame):
+                            # To match Pandas v1.3.3 output, this
+                            # op does the necessary type casting
+                            agged_pandas[v] = agged_pandas[v]
+                        else:
+                            agged_pandas[v] = maybe_downcast_to_dtype(agged_pandas[v], data_pandas[v].dtype)
+
+        if agged_pandas is not None:
+            agged = mpd.DataFrame(agged_pandas)
+
+        table = agged
+        
+        # Unstack the upper index levels
+        if table.index.nlevels > 1 and index:
+            index_names = agged.index.names[: len(index)]
+            to_unstack = []
+            for i in range(len(index), len(keys)):
+                name = agged.index.names[i]
+                if name is None or name in index_names:
+                    to_unstack.append(i)
+                else:
+                    to_unstack.append(name)
+            # Requires assignment to agged to match pandas output
+            table = agged.unstack(to_unstack)
+
+        if not dropna:
+            if isinstance(table.index, MultiIndex):
+                m = MultiIndex.from_arrays(
+                    cartesian_product(table.index.levels), names=table.index.names
+                )
+                if isinstance(table, mpd.DataFrame):
+                    #MultiIndex not supported for mpd.DataFrame.reindex
+                    table = table.to_pandas()
+                table = table.reindex(m, axis=0)
+
+            if isinstance(table.columns, MultiIndex):
+                m = MultiIndex.from_arrays(
+                    cartesian_product(table.columns.levels), names=table.columns.names
+                )
+                if isinstance(table, mpd.DataFrame):
+                    #MultiIndex not supported for mpd.DataFrame.reindex
+                    table = table.to_pandas()
+                table = table.reindex(m, axis=1)
+
+            if isinstance(table, ABCDataFrame):
+                table = mpd.DataFrame(table)
+
+        if isinstance(table, mpd.DataFrame):
+            table = table.sort_index(axis=1)
+
+        if fill_value is not None:
+            table = table.fillna(fill_value, downcast="infer")
+
+        if margins:
+            if isinstance(data, mpd.DataFrame):
+                data = data.to_pandas()
+            if isinstance(table, mpd.DataFrame):
+                table = table.to_pandas()
+
+            if dropna:
+                data = data[data.notna().all(axis=1)]
+
+            table = _add_margins(table,
+                                 data,
+                                 values,
+                                 rows=index,
+                                 cols=columns,
+                                 aggfunc=aggfunc,
+                                 observed=dropna,
+                                 margins_name=margins_name,
+                                 fill_value=fill_value,
+            )
+            if isinstance(table, ABCDataFrame):
+                table = mpd.DataFrame(table)
+            elif isinstance(table, ABCSeries):
+                table = mpd.Series(table)
+
+        # discard the top level
+        if values_passed and not values_multi and table.columns.nlevels > 1:
+            table = table.droplevel(0, axis=1)
+        if len(index) == 0 and len(columns) > 0:
+            table = table.T
+
+        # make sure empty columns are removed if dropna=True
+        if isinstance(agged, mpd.DataFrame) and dropna:
+            table = table.dropna(how="all", axis=1)
+
+        if isinstance(table, ABCSeries):
+            return mpd.Series(table)
+
+        if isinstance(table, ABCDataFrame):
+            return mpd.DataFrame(table)
+
+        return table
 
     @classmethod
     def cumsum(cls, input_dataframe, axis=0, skipna=True, *args, **kwargs):

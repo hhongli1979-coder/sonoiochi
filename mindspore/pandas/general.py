@@ -2,7 +2,9 @@ import pandas
 from mindspore.pandas.dataframe import DataFrame
 from mindspore.pandas.series import Series
 from mindspore.pandas.compiler.query_compiler import QueryCompiler as qc
-
+from pandas._libs.lib import is_scalar
+from pandas.core.dtypes.generic import ABCSeries
+import numpy as np
 
 def to_datetime(
         arg,
@@ -43,6 +45,92 @@ def to_datetime(
                                       origin=origin,
                                       cache=cache)
     return output_dataframe
+
+def pivot_table(data,
+                values=None,
+                index=None,
+                columns=None,
+                aggfunc='mean',
+                fill_value=None,
+                margins=False,
+                dropna=True,
+                margins_name='All',
+                observed=False,
+                sort=True,
+):
+    def _convert_by(by):
+        if by is None:
+            by = []
+        elif (
+            is_scalar(by)
+            or isinstance(by, (np.ndarray, pandas.Grouper))
+        ):
+            by = [by]
+        elif (
+            isinstance(by, (pandas.Index, ABCSeries))
+            or callable(by)
+        ):
+             raise NotImplementedError("pivot_table only supports by key types that groupby currently supports")
+        else:
+            by = list(by)
+        return by
+
+    def _convert_aggfunc(aggfunc):
+        if isinstance(aggfunc, list):
+            funcs = []
+            for func in aggfunc:
+                if isinstance(aggfunc, dict):
+                    funcs.append(func)
+                else:
+                    funcs.append(getattr(func, "__name__", func))
+            return funcs
+        elif isinstance(aggfunc, dict):
+            return aggfunc
+
+        return getattr(aggfunc, "__name__", aggfunc)
+
+    index = _convert_by(index)
+    columns = _convert_by(columns)
+
+    funcs = _convert_aggfunc(aggfunc)
+
+    if isinstance(aggfunc, list):
+        pieces = []
+        keys = []
+        for func in funcs:
+            _table = qc.pivot_table(
+                data,
+                values=values,
+                index=index,
+                columns=columns,
+                fill_value=fill_value,
+                aggfunc=func,
+                margins=margins,
+                dropna=dropna,
+                margins_name=margins_name,
+                observed=observed,
+                sort=sort,
+            )
+            pieces.append(_table)
+            keys.append(getattr(func, "__name__", func))
+
+        table = concat(pieces, keys=keys, axis=1)
+        return table
+
+    table = qc.pivot_table(
+        data,
+        values,
+        index,
+        columns,
+        funcs,
+        fill_value,
+        margins,
+        dropna,
+        margins_name,
+        observed,
+        sort,
+    )
+    return table
 
 def date_range(start=None,
                end=None,
