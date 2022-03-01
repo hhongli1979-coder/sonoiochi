@@ -36,7 +36,6 @@ Node *AvgPool2D(const PoolingConfig &cfg) {
 }  // namespace mindspore
 namespace mindspore {
 namespace lite {
-
 PoolingM::PoolingM(const PoolingConfig &cfg) : Node() {
   auto op_param = calloc(1, sizeof(PoolingParameter));
   if (op_param == nullptr) {
@@ -195,7 +194,6 @@ int AvgPoolGradM::UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) {
 }
 
 namespace NN {
-
 Node *MaxPool2D(const PoolingConfig &cfg) {
   auto c = new (std::nothrow) MaxPoolM(cfg);
   if (c == nullptr) {

@@ -62,7 +62,7 @@ Status Model::Build(const std::vector<char> &model_path, ModelType model_type,
                     const std::vector<char> &dec_mode) {
   if (impl_ == nullptr) {
     std::unique_lock<std::mutex> impl_lock(g_impl_init_lock);
-    impl_ = std::shared_ptr<ModelImpl>(new (std::nothrow) ModelImpl());
+    impl_ = std::make_shared<ModelImpl>();
     if (impl_ == nullptr) {
       MS_LOG(ERROR) << "Model implement is null.";
       return kLiteFileError;

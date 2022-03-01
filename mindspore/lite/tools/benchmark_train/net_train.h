@@ -128,7 +128,7 @@ class MS_API NetTrain {
 
   int Init();
   int RunNetTrain();
-  static float *ReadFileBuf(const char *file, size_t *size);
+  static float *ReadFileBuf(const std::string file, size_t *size);
   template <typename T>
   static float CompareData(const float *refOutput, int size, const T *msTensorData) {
     size_t errorCount = 0;

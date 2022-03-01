@@ -39,7 +39,6 @@ Node *Sigmoid() {
 }  // namespace NN
 
 namespace lite {
-
 ActM::ActM(schema::ActivationType type) : Node() {
   auto op_param = malloc(sizeof(ActivationParameter));
   if (op_param == nullptr) {

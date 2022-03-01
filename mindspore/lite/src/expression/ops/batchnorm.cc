@@ -32,7 +32,6 @@ Node *BatchNorm2D(int outp, float momentum, float epsilon) {
 }  // namespace NN
 
 namespace lite {
-
 BatchNorm2dM::BatchNorm2dM(int outp, float momentum, float epsilon) {
   constexpr int bn_inputs = 5;
   constexpr int bn_outputs = 5;

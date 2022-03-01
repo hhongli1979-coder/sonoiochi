@@ -201,6 +201,5 @@ Net *NetWithLoss(Graph *g, Node *loss) {
   }
   return NetWithLoss(net, loss);
 }
-
 }  // namespace NN
 }  // namespace mindspore

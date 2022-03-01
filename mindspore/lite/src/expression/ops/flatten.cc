@@ -31,7 +31,6 @@ Node *Flatten() {
 }  // namespace NN
 
 namespace lite {
-
 FlattenM::FlattenM(int dummy) {
   auto param = reinterpret_cast<OpParameter *>(calloc(1, sizeof(OpParameter)));
   if (param == nullptr) {

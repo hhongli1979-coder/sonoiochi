@@ -31,7 +31,6 @@ Node *DropOut(float ratio) {
 }
 }  // namespace NN
 namespace lite {
-
 DropOutM::DropOutM(float ratio) {
   auto param = reinterpret_cast<DropoutParameter *>(calloc(1, sizeof(DropoutParameter)));
   if (param == nullptr) {
