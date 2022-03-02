@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -13,31 +13,17 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include <iostream>
-#include <memory>
-#include "common/common_test.h"
-#include "graph/tensor.h"
 
-#ifdef OPEN_SOURCE
-#include "ge/client/ge_api.h"
-#else
-#include "external/ge/ge_api.h"
-#endif
-#include "graph/operator.h"
-#include "graph/operator_reg.h"
+#include "runtime/graph_scheduler/actor/rpc/rpc_actor.h"
 
 namespace mindspore {
-namespace transform {
-
-class TestGEStub : public UT::Common {
- public:
-  TestGEStub() {}
-};
-
-TEST_F(TestGEStub, TestAPI) {
-  // only test for ge header compiling
-  ASSERT_TRUE(true);
+namespace runtime {
+void RpcActor::SetInterProcessEdgeName(const std::string &src_node_name, const std::string &dst_node_name) {
+  inter_process_edge_name_ = src_node_name + kInterProcessEdgeMark + dst_node_name;
 }
 
-}  // namespace transform
+void RpcActor::SetOpcontext(OpContext<DeviceTensor> *const op_context) { op_context_ = op_context; }
+
+void RpcActor::SetActorRouteRableProxy(const ActorRouteTableProxyPtr &proxy) { actor_route_table_proxy_ = proxy; }
+}  // namespace runtime
 }  // namespace mindspore
