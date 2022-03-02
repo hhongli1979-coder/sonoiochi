@@ -57,7 +57,7 @@ Net::Net(std::string name) {
     return;
   }
   impl_ = impl;
-  impl_->set_pnet(this);
+  impl_->set_pnet(std::shared_ptr<Net>(this));
   auto netl = new lite::Net(name);
   if (netl == nullptr) {
     MS_LOG(ERROR) << "Cannot allocate network lite";
@@ -146,12 +146,10 @@ const std::vector<int> Net::OutputShape(int idx) { return impl_->OutputShape(idx
 Net::~Net() {
   if (impl_ != nullptr) {
     if (impl_->pnet() == this) {
-      impl_->set_pnet(nullptr);
       impl_->set_net(nullptr);
-      impl_ = nullptr;
-    } else {
+      impl_->set_pnet(nullptr);
+      }
       impl_ = nullptr;
     }
   }
-}
 }  // namespace mindspore

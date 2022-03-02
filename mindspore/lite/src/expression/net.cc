@@ -259,7 +259,6 @@ Net::~Net() {
     auto pnet = impl_->pnet();
     if (pnet != nullptr) {
       impl_->set_pnet(nullptr);
-      delete pnet;
     }
   }
   impl_ = nullptr;

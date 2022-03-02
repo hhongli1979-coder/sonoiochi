@@ -58,7 +58,7 @@ class NetWithLoss : public Net {
 class NetImpl {
  public:
   virtual ~NetImpl();
-  explicit NetImpl(Net *p);
+  explicit NetImpl(std::shared_ptr<Net> p);
   explicit NetImpl(Graph *g);
   NetImpl() = default;
   void set_net(lite::Net *net) {
@@ -69,13 +69,13 @@ class NetImpl {
     net_ = net;
   }
   void erase_net() { net_ = nullptr; }
-  void set_pnet(Net *net) { pnet_ = net; }
-  Net *pnet() { return pnet_; }
+  void set_pnet(std::shared_ptr<Net> net) { pnet_ = net; }
+  Net *pnet() { return pnet_.get(); }
   lite::Net *net() { return net_; }
 
   std::vector<lite::EXPR *> construct(const std::vector<lite::EXPR *> &inputs);
   static std::shared_ptr<mindspore::NetImpl> &GetImpl(Net *net) { return net->impl_; }
-  static Net *Connect(Net *net, lite::Net *lnet);
+  static Net *Connect(std::shared_ptr<Net> net, lite::Net *lnet);
   static std::shared_ptr<Net> GetNet(const Graph &g) { return g.net_; }
   static void SetNet(Graph *g, std::shared_ptr<Net> n) { g->net_ = n; }
   static void ReplaceNet(Graph *g, std::shared_ptr<Net> n);
@@ -86,7 +86,7 @@ class NetImpl {
   Graph *MakeMs();
 
  private:
-  Net *pnet_;
+  std::shared_ptr<Net> pnet_;
   lite::Net *net_ = nullptr;
 };
 
