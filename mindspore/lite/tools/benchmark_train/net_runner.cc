@@ -148,11 +148,11 @@ int NetRunner::InitAndFigureInputs() {
 
   model_ = new mindspore::Model();
   MS_ASSERT(model_ != nullptr);
-  auto netWithLoss = mindspore::NN:: GraphWithLoss(graph_, mindspore::NN::SoftmaxCrossEntropy());
+  auto netWithLoss = mindspore::NN::GraphWithLoss(graph_, mindspore::NN::SoftmaxCrossEntropy());
   mindspore::AdamConfig AdamCfg;
   AdamCfg.beta1_ = 0.9;
   AdamCfg.beta2_ = 0.999;
-  AdamCfg.eps_= 1e-8;
+  AdamCfg.eps_ = 1e-8;
   AdamCfg.learning_rate_ = 1e-2;
   auto optimizer = mindspore::NN::Adam(net->trainable_params(), AdamCfg);
   status = model_->BuildTrain(mindspore::GraphCell(*netWithLoss), optimizer, {input, label}, context, cfg);

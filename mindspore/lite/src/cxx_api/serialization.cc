@@ -139,10 +139,10 @@ Status Serialization::Load(const std::vector<char> &file, ModelType model_type, 
       return kLiteError;
     }
     auto net = loader(model_buf);
-    delete [] model_buf;
+    delete[] model_buf;
     if (net == nullptr) {
-    MS_LOG(ERROR) << "Cannot import network from buffer";
-    return kLiteMemoryFailed;
+      MS_LOG(ERROR) << "Cannot import network from buffer";
+      return kLiteMemoryFailed;
     }
     *graph = Graph(net);
     return kSuccess;
