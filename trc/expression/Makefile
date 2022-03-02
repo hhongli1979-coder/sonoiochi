@@ -25,7 +25,7 @@ RUNTIME:=$(BASE_DIR)/mindspore/lite/build/src
 OPENCV:= $(BASE_DIR)/third_party/opencv/build/lib
 MINDDATA:=$(BASE_DIR)/mindspore/lite/build/minddata
 JPEG:=$(BASE_DIR)/mindspore/lite/test/do_test
-CFLAGS:=-g -O3 -fno-rtti -std=c++17 $(INCLUDES) $(DEFINES)
+CFLAGS:=-g -O0 -fno-rtti -std=c++17 $(INCLUDES) $(DEFINES)
 API_CFLAGS:=-g -O0 -fno-rtti -std=c++17 $(INCLUDES_API) $(DEFINES) -D_API
 
 
