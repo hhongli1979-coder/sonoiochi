@@ -50,7 +50,7 @@ bool ExportSession::IsToDependOnly(EXPR *expr) {
   return false;
 }
 
-int ExportSession::InOut(const std::vector<EXPR *> &inputs, const std::vector<EXPR *> &outputs) {
+int ExportSession::SetInputOutput(const std::vector<EXPR *> &inputs, const std::vector<EXPR *> &outputs) {
   for (auto &in : inputs) {
     auto id = GetOutput(in);
     meta_graph_->inputIndex.push_back(id);

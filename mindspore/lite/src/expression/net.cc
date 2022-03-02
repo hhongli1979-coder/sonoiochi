@@ -122,7 +122,7 @@ std::unique_ptr<schema::MetaGraphT> Net::MakeMs() {
       return nullptr;
     }
   }
-  session_->InOut(input_, real_output_);
+  session_->SetInputOutput(input_, real_output_);
   auto res = session_->meta_graph();
   return std::unique_ptr<schema::MetaGraphT>(res);
 }

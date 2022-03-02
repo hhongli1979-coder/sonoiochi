@@ -38,7 +38,7 @@ class ExportSession {
   void UpdateOutput(EXPR *expr, int id) { output_tensors_[expr] = id; }
   int GetOutput(EXPR *expr) { return output_tensors_.at(expr); }
   schema::MetaGraphT *&meta_graph() { return meta_graph_; }
-  int InOut(const std::vector<EXPR *> &inputs, const std::vector<EXPR *> &outputs);
+  int SetInputOutput(const std::vector<EXPR *> &inputs, const std::vector<EXPR *> &outputs);
   bool IsToDependOnly(EXPR *expr);
 
  private:
