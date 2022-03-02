@@ -128,7 +128,7 @@ std::vector<EXPR *> ConvM::Grad(EXPR *yt) {
   depend->update_name(name());
   auto de = (*depend)({inGrad->expr()});
   // Generate Filter Grad
-  auto filterGrad = new ConvFilterGradM(*this);
+  auto filterGrad = new ConvFilterGradM(this);
   PushOp(filterGrad);
   filterGrad->update_name(name());
   auto fg = (*filterGrad)({in, input(0), filterGrad->input(2), de[0]});
@@ -184,12 +184,12 @@ int ConvInputGradM::UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) {
   return RET_OK;
 }
 
-ConvFilterGradM::ConvFilterGradM(ConvM &conv_node) : Node() {
-  CloneOpParam<ConvParameter>(conv_node.OpParam());
+ConvFilterGradM::ConvFilterGradM(ConvM *conv_node) : Node() {
+  CloneOpParam<ConvParameter>(conv_node->OpParam());
   set_primitive(schema::PrimitiveType_Conv2DBackpropFilterFusion);
   set_name(kGradName + "/conv2DBackpropFilter");
   expr()->SetSize(4);
-  auto w = conv_node.input(1);
+  auto w = conv_node->input(1);
   CreateConstTensor(2, {static_cast<int32_t>(w->dims().size())}, kNumberTypeInt32, KHWC, "shape", w->dims().data());
 }
 int ConvFilterGradM::UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) {

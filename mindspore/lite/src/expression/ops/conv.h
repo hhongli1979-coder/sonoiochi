@@ -50,7 +50,7 @@ class ConvInputGradM : public Node {
 
 class ConvFilterGradM : public Node {
  public:
-  explicit ConvFilterGradM(ConvM &conv_node);
+  explicit ConvFilterGradM(ConvM *conv_node);
   int UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) override;
 };
 

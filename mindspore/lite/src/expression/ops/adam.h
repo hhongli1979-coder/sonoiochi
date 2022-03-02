@@ -31,9 +31,9 @@ class AdamM : public Node {
   AdamM() = default;
   AdamM(std::set<Node *> &&learn, const AdamConfig &cfg);
   std::vector<EXPR *> Clone(EXPR *grad, EXPR *weight) override;
-  void AddNetOutput(std::vector<EXPR *> &output) override {
-    output.push_back(assign1_);
-    output.push_back(assign2_);
+  void AddNetOutput(std::vector<EXPR *> *output) {
+    output->push_back(assign1_);
+    output->push_back(assign2_);
   }
   int UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) override;
 

@@ -35,8 +35,8 @@ class EXPR {
  public:
   explicit EXPR(Node *node) : node_(node) { SetSize(1); }
   static void PrintDot(std::vector<EXPR *> vec);
-  static void Replace(std::vector<EXPR *> vec, std::vector<EXPR *> old, std::vector<EXPR *> n);
-  static void CreateOutputMap(std::vector<EXPR *> vec, std::map<EXPR *, std::list<EXPR *>> &outmap);
+  static void Replace(const std::vector<EXPR *> &vec, std::vector<EXPR *> *old, std::vector<EXPR *> *n);
+  static void CreateOutputMap(std::vector<EXPR *> vec, std::map<EXPR *, std::list<EXPR *>> *outmap);
   static void Clear(std::vector<EXPR *> vec);
   // static void Delete(std::vector<EXPR *> vec);
   void Travers(std::function<bool(EXPR *e, EXPR *itr)> cb);
@@ -59,7 +59,7 @@ class EXPR {
   TypeId data_type() { return data_type_; }
 
  private:
-  void Replace(EXPR *&old, EXPR *&n, std::vector<Node *> &to_delete);
+  void Replace(EXPR **old, EXPR **n, std::vector<Node *> *to_delete);
   // void Delete(std::list<EXPR *> &to_delete);
   std::vector<EXPR *> params_;
   Node *node_;

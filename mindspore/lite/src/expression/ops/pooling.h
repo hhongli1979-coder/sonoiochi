@@ -60,13 +60,13 @@ class AvgPoolM : public PoolingM {
 
 class MaxPoolGradM : public PoolingM {
  public:
-  explicit MaxPoolGradM(MaxPoolM &node);
+  explicit MaxPoolGradM(MaxPoolM *node);
   int UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) override;
 };
 
 class AvgPoolGradM : public PoolingM {
  public:
-  explicit AvgPoolGradM(AvgPoolM &node);
+  explicit AvgPoolGradM(AvgPoolM *node);
   int UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) override;
 };
 

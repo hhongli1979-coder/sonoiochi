@@ -76,8 +76,8 @@ class NetImpl {
   std::vector<lite::EXPR *> construct(const std::vector<lite::EXPR *> &inputs);
   static std::shared_ptr<mindspore::NetImpl> &GetImpl(Net *net) { return net->impl_; }
   static Net *Connect(Net *net, lite::Net *lnet);
-  static std::shared_ptr<Net> GetNet(const Graph &g) {return g.net_;}
-  static void SetNet(Graph *g, std::shared_ptr<Net> n) { g->net_ = n;}
+  static std::shared_ptr<Net> GetNet(const Graph &g) { return g.net_; }
+  static void SetNet(Graph *g, std::shared_ptr<Net> n) { g->net_ = n; }
   static void ReplaceNet(Graph *g, std::shared_ptr<Net> n);
   static std::shared_ptr<Net> Import(const char *model_buf);
   Status TrainNet(Node *optimizer, const std::vector<Expr *> &inputs);

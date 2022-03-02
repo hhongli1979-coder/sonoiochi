@@ -34,7 +34,7 @@ class DropOutM : public Node {
 
 class DropOutGradM : public Node {
  public:
-  explicit DropOutGradM(DropOutM &node);
+  explicit DropOutGradM(DropOutM *node);
   int UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) override;
 };
 
