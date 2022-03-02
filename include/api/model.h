@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_INCLUDE_API_MODEL_H
-#define MINDSPORE_INCLUDE_API_MODEL_H
+#ifndef INCLUDE_API_MODEL_H_
+#define INCLUDE_API_MODEL_H_
 
 #include <string>
 #include <vector>
@@ -58,7 +58,7 @@ class MS_API Model {
   Status Build(GraphCell graph, const std::shared_ptr<Context> &model_context = nullptr,
                const std::shared_ptr<TrainCfg> &train_cfg = nullptr);
 
-  Status BuildTrain(GraphCell graph , Node *optimizer, std::vector<Expr *> inputs,
+  Status BuildTrain(GraphCell graph, Node *optimizer, std::vector<Expr *> inputs,
                     const std::shared_ptr<Context> &model_context, const std::shared_ptr<TrainCfg> &train_cfg);
   /// \brief Builds a Transfer Learning model where the backbone weights are fixed and the head weights are trainable
   ///
@@ -335,4 +335,4 @@ Status Model::Build(const std::string &model_path, ModelType model_type, const s
   return Build(StringToChar(model_path), model_type, model_context, dec_key, StringToChar(dec_mode));
 }
 }  // namespace mindspore
-#endif  // MINDSPORE_INCLUDE_API_MODEL_H
+#endif  // INCLUDE_API_MODEL_H_

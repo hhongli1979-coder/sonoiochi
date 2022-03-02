@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_INCLUDE_API_NODE_H_
-#define MINDSPORE_INCLUDE_API_NODE_H_
+#ifndef INCLUDE_API_NET_H_
+#define INCLUDE_API_NET_H_
 
 #include <memory>
 #include <vector>
@@ -101,4 +101,4 @@ Node *SoftmaxCrossEntropy();
 
 }  // namespace mindspore
 
-#endif  // MINDSPORE_INCLUDE_API_NODE_H_
+#endif  // INCLUDE_API_NET_H_
