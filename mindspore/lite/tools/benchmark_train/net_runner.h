@@ -45,7 +45,7 @@ class NetRunner {
 
  private:
   void Usage();
-  void InitAndFigureInputs();
+  int InitAndFigureInputs();
   int InitDB();
   int TrainLoop();
   float CalculateAccuracy(int max_tests = 0);

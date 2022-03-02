@@ -118,7 +118,7 @@ NetRunner::~NetRunner() {
   }
 }
 
-void NetRunner::InitAndFigureInputs() {
+int NetRunner::InitAndFigureInputs() {
   auto context = std::make_shared<mindspore::Context>();
   auto cpu_context = std::make_shared<mindspore::CPUDeviceInfo>();
   cpu_context->SetEnableFP16(enable_fp16_);
@@ -148,8 +148,12 @@ void NetRunner::InitAndFigureInputs() {
 
   model_ = new mindspore::Model();
   MS_ASSERT(model_ != nullptr);
-  auto netWithLoss = mindspore::NN::GraphWithLoss(graph_, mindspore::NN::SoftmaxCrossEntropy());
+  auto netWithLoss = mindspore::NN:: GraphWithLoss(graph_, mindspore::NN::SoftmaxCrossEntropy());
   mindspore::AdamConfig AdamCfg;
+  AdamCfg.beta1_ = 0.9;
+  AdamCfg.beta2_ = 0.999;
+  AdamCfg.eps_= 1e-8;
+  AdamCfg.learning_rate_ = 1e-2;
   auto optimizer = mindspore::NN::Adam(net->trainable_params(), AdamCfg);
   status = model_->BuildTrain(mindspore::GraphCell(*netWithLoss), optimizer, {input, label}, context, cfg);
   if (status != mindspore::kSuccess) {
@@ -168,6 +172,7 @@ void NetRunner::InitAndFigureInputs() {
   batch_size_ = nhwc_input_dims.at(0);
   h_ = nhwc_input_dims.at(1);
   w_ = nhwc_input_dims.at(kNCHWCDim);
+  return mindspore::kSuccess;
 }
 
 float NetRunner::CalculateAccuracy(int max_tests) {
@@ -279,7 +284,9 @@ int NetRunner::RunOnce() {
     MS_LOG(ERROR) << "cannot load data";
     return status;
   }
+  model_->SetTrainMode(true);
   model_->RunStep();
+  model_->SetTrainMode(false);
   model_->Predict(inputs, &output);
   return CompareOutput(output);
 }
