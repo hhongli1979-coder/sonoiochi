@@ -343,9 +343,9 @@ def cg(A, b, x0=None, *, tol=1e-5, atol=0.0, maxiter=None, M=None, callback=None
         - `cg` is not supported on Windows platform yet.
 
     Args:
-        A (Union[Tensor, function]): 2D Tensor or function that calculates the linear
+        A (Union[Tensor, CSRTensor, function]): 2D Tensor or function that calculates the linear
             map (matrix-vector product) :math:`Ax` when called like :math:`A(x)`.
-            As function, `A` must return Tensor with the same structure and shape as its input matrix.
+            As function, `A` must return Tensor or CSRTensor with the same structure and shape as its input matrix.
         b (Tensor): Right hand side of the linear system representing a single vector. Can be
             stored as a Tensor.
         x0 (Tensor): Starting guess for the solution. Must have the same structure as `b`. Default: None.
@@ -487,9 +487,9 @@ def bicgstab(A, b, x0=None, *, tol=1e-5, atol=0.0, maxiter=None, M=None):
         - `bicgstab` is not supported on Windows platform yet.
 
     Args:
-        A (Union[Tensor, function]): 2D Tensor or function that calculates the linear
+        A (Union[Tensor, CSRTensor, function]): 2D Tensor or function that calculates the linear
             map (matrix-vector product) :math:`Ax` when called like :math:`A(x)`.
-            As function, `A` must return Tensor with the same structure and shape as its input matrix.
+            As function, `A` must return Tensor or CSRTensor with the same structure and shape as its input matrix.
         b (Tensor): Right hand side of the linear system representing a single vector. Can be
             stored as a Tensor.
         x0 (Tensor): Starting guess for the solution. Must have the same structure as `b`. Default: None.
