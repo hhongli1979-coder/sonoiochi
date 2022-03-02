@@ -50,15 +50,8 @@ using mindspore::dataset::transforms::TypeCast;
 using mindspore::dataset::vision::Normalize;
 using mindspore::dataset::vision::Resize;
 
-constexpr int kPrintNum = 10;
-constexpr float kScalePoint = 255.0f;
-constexpr int kBatchSize = 2;
-constexpr int kNCHWDims = 4;
 constexpr int kNCHWCDim = 2;
 constexpr int kPrintTimes = 100;
-constexpr int kSaveEpochs = 3;
-constexpr float kGammaFactor = 0.7f;
-constexpr static int kElem2Print = 10;
 constexpr float kBetta1 = 0.9f;
 constexpr float kBetta2 = 0.999f;
 

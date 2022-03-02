@@ -28,7 +28,7 @@
 
 namespace mindspore {
 namespace schema {
-class MetaGraphT;
+struct MetaGraphT;
 }
 namespace lite {
 class ExportSession {

@@ -15,8 +15,8 @@
  */
 
 #include "include/api/graph.h"
-#include "include/api/net.h"
 #include "include/api/cell.h"
+#include "include/api/net.h"
 #include "src/cxx_api/graph/graph_data.h"
 
 namespace mindspore {
