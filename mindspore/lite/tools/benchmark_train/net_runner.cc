@@ -152,8 +152,8 @@ int NetRunner::InitAndFigureInputs() {
   MS_ASSERT(model_ != nullptr);
   auto netWithLoss = mindspore::NN::GraphWithLoss(graph_, mindspore::NN::SoftmaxCrossEntropy());
   mindspore::AdamConfig AdamCfg;
-  AdamCfg.beta1_ = 0.9;
-  AdamCfg.beta2_ = 0.999;
+  AdamCfg.beta1_ = kBetta1;
+  AdamCfg.beta2_ = kBetta2;
   AdamCfg.eps_ = 1e-8;
   AdamCfg.learning_rate_ = 1e-2;
   auto optimizer = mindspore::NN::Adam(net->trainable_params(), AdamCfg);
