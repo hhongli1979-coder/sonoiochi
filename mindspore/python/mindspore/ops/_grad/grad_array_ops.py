@@ -907,6 +907,10 @@ def get_bprop_diag_part(self):
     op = P.Diag()
 
     def bprop(x, out, dout):
+        print("\n\n============== dout: ============")
+        print(dout)
+        print("\n\n============== op(dout): ============")
+        print(op(dout))
         return (op(dout),)
 
     return bprop
