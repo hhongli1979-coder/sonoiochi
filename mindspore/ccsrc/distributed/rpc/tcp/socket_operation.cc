@@ -16,6 +16,9 @@
 
 #include "distributed/rpc/tcp/socket_operation.h"
 
+#include <sys/ioctl.h>
+#include <net/if.h>
+#include <ifaddrs.h>
 #include <arpa/inet.h>
 #include <securec.h>
 #include <netinet/tcp.h>
@@ -109,6 +112,65 @@ int SocketOperation::CreateSocket(sa_family_t family) {
     return -1;
   }
   return fd;
+}
+
+std::string SocketOperation::GetLocalIP(const std::string &interface) {
+  // Lookup the IP address of specified net interface.
+  auto sock_fd = socket(AF_INET, SOCK_DGRAM, 0);
+  struct ifreq ifr;
+  auto device = interface.c_str();
+  auto rt = strncpy_s(ifr.ifr_name, IFNAMSIZ, device, strlen(device));
+  if (rt != 0) {
+    MS_LOG(ERROR) << "Failed to init ifreq.ifr_name with interface " << interface;
+    return "";
+  }
+  if (ioctl(sock_fd, SIOCGIFADDR, &ifr) < 0) {
+    MS_LOG(ERROR) << "Failed to lookup the IP address of eth0";
+    return "";
+  }
+  if (close(sock_fd) == -1) {
+    MS_LOG(ERROR) << "Failed to close temp sock fd: " << sock_fd;
+  }
+  // Format the IP address.
+  auto sock_addr = reinterpret_cast<struct sockaddr_in *>(&ifr.ifr_addr);
+  MS_EXCEPTION_IF_NULL(sock_addr);
+  auto ip_addr = inet_ntoa(sock_addr->sin_addr);
+  MS_EXCEPTION_IF_NULL(ip_addr);
+
+  std::string ip(ip_addr, ip_addr + strlen(ip_addr));
+  return ip;
+}
+
+std::string SocketOperation::GetLocalIP() {
+  // Lookup all the network interfaces on the local machine.
+  struct ifaddrs *if_addrs;
+  if (getifaddrs(&if_addrs) != 0) {
+    MS_LOG(ERROR) << "Failed to lookup local network interfaces.";
+    freeifaddrs(if_addrs);
+    return "";
+  }
+  // Find the first physical network interface.
+  struct ifaddrs *if_addr = if_addrs;
+  MS_EXCEPTION_IF_NULL(if_addr);
+  while (if_addr != nullptr) {
+    if (if_addr->ifa_addr == nullptr) continue;
+
+    if (if_addr->ifa_addr->sa_family == AF_INET && !(if_addr->ifa_flags & IFF_LOOPBACK)) {
+      auto sock_addr = reinterpret_cast<struct sockaddr_in *>(if_addr->ifa_addr);
+      MS_EXCEPTION_IF_NULL(sock_addr);
+
+      auto ip_addr = inet_ntoa(sock_addr->sin_addr);
+      MS_EXCEPTION_IF_NULL(ip_addr);
+
+      std::string ip(ip_addr, ip_addr + strlen(ip_addr));
+      freeifaddrs(if_addrs);
+      return ip;
+    } else {
+      if_addr = if_addr->ifa_next;
+    }
+  }
+  freeifaddrs(if_addrs);
+  return "";
 }
 
 std::string SocketOperation::GetIP(const std::string &url) {
