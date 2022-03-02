@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -36,7 +36,8 @@ class MS_CORE_API Slice : public PrimitiveC {
   ~Slice() = default;
   MS_DECLARE_PARENT(Slice, PrimitiveC);
   /// \brief Init.
-  void Init() const {}
+  static std::vector<int64_t> CheckListInt(const std::string &prim_name, const ValuePtr &attr,
+                                           const std::string &arg_name);
 };
 AbstractBasePtr SliceInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                            const std::vector<AbstractBasePtr> &input_args);
