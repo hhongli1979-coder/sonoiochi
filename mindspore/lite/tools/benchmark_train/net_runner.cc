@@ -59,6 +59,8 @@ constexpr int kPrintTimes = 100;
 constexpr int kSaveEpochs = 3;
 constexpr float kGammaFactor = 0.7f;
 constexpr static int kElem2Print = 10;
+constexpr float kBetta1 = 0.9f;
+constexpr float kBetta2 = 0.999f;
 
 class Rescaler : public mindspore::TrainCallBack {
  public:
