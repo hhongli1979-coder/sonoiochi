@@ -82,7 +82,7 @@ class Net : public NetBase, public std::enable_shared_from_this<Net> {
 namespace NN {
 Net *Sequential();
 Net *NetWithLoss(Net *net, Node *loss);
-std::shared_ptr<Graph> GraphWithLoss(Graph *g, Node *loss);
+Graph *GraphWithLoss(Graph *g, Node *loss);
 Node *Adam(std::shared_ptr<NodeSet> learn, const AdamConfig &cfg);
 Node *Add();
 Node *BatchNorm2D(int outp, float momentum = 0.1, float epsilon = 1e-5f);

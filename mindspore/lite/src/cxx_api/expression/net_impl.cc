@@ -180,7 +180,7 @@ Net *NetWithLoss(Net *net, Node *loss) {
   return loss_net;
 }
 
-std::shared_ptr<Graph> GraphWithLoss(Graph *graph, Node *loss) {
+Graph *GraphWithLoss(Graph *graph, Node *loss) {
   auto net = NetImpl::GetNet(*graph);
   if (net == nullptr) {
     MS_LOG(ERROR) << "Cannot allocate network";
@@ -192,7 +192,7 @@ std::shared_ptr<Graph> GraphWithLoss(Graph *graph, Node *loss) {
     return nullptr;
   }
   NetImpl::ReplaceNet(graph, loss_net->shared_from_this());
-  return std::shared_ptr<Graph>(graph);
+  return graph;
 }
 
 Net *NetWithLoss(Graph *g, Node *loss) {
