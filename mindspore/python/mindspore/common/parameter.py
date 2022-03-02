@@ -237,7 +237,7 @@ class Parameter(Tensor_):
                 # make a copy of Tensor to init the parameter.
                 return (Tensor, data.asnumpy())
             if not _is_fl_mode():
-                if _is_in_parallel_mode() or _is_role_worker() or _is_role_sched() or _is_role_pserver():
+                if _is_in_parallel_mode() or _is_role_sched():
                     # do not init data while in auto parallel.
                     return (Tensor, None, data.dtype, data.shape, data.init)
             return (Tensor, data.init_data())
@@ -650,9 +650,6 @@ class Parameter(Tensor_):
             _insert_weight_init_info(self.name, global_seed, op_seed)
 
         init_data_args = self._get_init_data_args(layout)
-
-        if _is_role_pserver():
-            return self
 
         if self.init_in_server and self.is_param_ps and isinstance(self.init_mode, Tensor) and \
            self.init_mode.init is not None and (_is_role_worker() or _is_role_sched()):

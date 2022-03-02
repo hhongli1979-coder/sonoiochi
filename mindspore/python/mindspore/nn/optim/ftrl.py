@@ -20,37 +20,34 @@ from mindspore._checkparam import Validator as validator
 from mindspore._checkparam import Rel
 from .optimizer import Optimizer, _apply_decay, _grad_scale
 from .optimizer import opt_init_args_register
+from mindspore.parallel._ps_context import _get_ps_context
 
 _ftrl_opt = C.MultitypeFuncGraph("ftrl_opt")
 
 
 @_ftrl_opt.register("Function", "Function", "Function", "Function", "Number", "Number", "Number", "Tensor", "Tensor",
-                    "RowTensor", "Tensor", "Tensor", "Bool", "Bool")
+                    "RowTensor", "Tensor", "Tensor", "Bool", "Bool", "Function", "Function")
 def _tensor_run_opt_with_sparse(opt, spars_opt, push, pull, l1, l2, lr_power, learning_rate, linear,
-                                gradient, weight, moment, ps_parameter, cache_enable):
+                                gradient, weight, moment, ps_parameter, cache_enable, d_sparse_opt, d_opt):
     """Apply sparse ftrl optimizer to the weight parameter when the gradient is sparse."""
     success = True
     indices = gradient.indices
     values = gradient.values
     if ps_parameter and not cache_enable:
-        op_shape = P.Shape()
-        shapes = (op_shape(weight), op_shape(moment), op_shape(linear), op_shape(values), op_shape(indices))
-        success = F.depend(success, pull(push((values, indices), shapes), weight))
+        success = F.depend(success, d_sparse_opt(weight, moment, linear, values, indices))
     else:
         success = F.depend(success, spars_opt(weight, moment, linear, values, indices))
     return success
 
 
 @_ftrl_opt.register("Function", "Function", "Function", "Function", "Number", "Number", "Number", "Tensor", "Tensor",
-                    "Tensor", "Tensor", "Tensor", "Bool", "Bool")
+                    "Tensor", "Tensor", "Tensor", "Bool", "Bool", "Function", "Function")
 def _tensor_run_opt(opt, spars_opt, push, pull, l1, l2, lr_power, learning_rate, linear,
-                    gradient, weight, moment, ps_parameter, cache_enable):
+                    gradient, weight, moment, ps_parameter, cache_enable, d_sparse_opt, d_opt):
     """Apply ftrl optimizer to the weight parameter."""
     success = True
     if ps_parameter and not cache_enable:
-        op_shape = P.Shape()
-        success = F.depend(success, pull(push((gradient, learning_rate, l1, l2, lr_power),
-                                              (op_shape(weight), op_shape(moment), op_shape(linear))), weight))
+        success = F.depend(success, d_opt(weight, moment, linear, gradient, learning_rate, l1, l2, lr_power))
     else:
         success = F.depend(success, opt(weight, moment, linear, gradient, learning_rate, l1, l2, lr_power))
     return success
@@ -231,6 +228,32 @@ class FTRL(Optimizer):
         self._ps_push.add_prim_attr("l2", l2)
         self._ps_push.add_prim_attr("lr_power", lr_power)
 
+        self.d_sparse_opts = []
+        self.d_opts = []
+        for index in range(len(self.parameters)):
+            d_sparse_opt = P.FusedSparseFtrl(learning_rate, l1, l2, lr_power, use_locking=use_locking)
+            d_opt = P.ApplyFtrl(use_locking=use_locking)
+            param = self.parameters[index]
+            if param.is_param_ps:
+                d_sparse_opt.add_prim_attr("rank_id", index % _get_ps_context("server_num"))
+                d_sparse_opt.add_prim_attr("ms_role", "MS_SERVER")
+                d_sparse_opt.add_prim_attr("primitive_target", "CPU")
+                d_sparse_opt.add_prim_attr("update_parameter", "True")
+                d_sparse_opt.add_prim_attr("gradient_type", "sparse_gradient")
+                d_sparse_opt.add_prim_attr("parameter_input_index", 0)
+                d_sparse_opt.add_prim_attr("gradient_input_index", 3)
+                d_sparse_opt.add_prim_attr("indices_input_index", 4)
+
+                d_opt.add_prim_attr("rank_id", index % _get_ps_context("server_num"))
+                d_opt.add_prim_attr("ms_role", "MS_SERVER")
+                d_opt.add_prim_attr("primitive_target", "CPU")
+                d_opt.add_prim_attr("update_parameter", "True")
+                d_opt.add_prim_attr("gradient_type", "dense_gradient")
+                d_opt.add_prim_attr("parameter_input_index", 0)
+                d_opt.add_prim_attr("gradient_input_index", 3)
+            self.d_sparse_opts.append(d_sparse_opt)
+            self.d_opts.append(d_opt)
+
     def construct(self, grads):
         params = self._parameters
         moments = self.moments
@@ -244,7 +267,7 @@ class FTRL(Optimizer):
 
         success = self.map_(F.partial(_ftrl_opt, self.opt, self.sparse_opt, self._ps_push, self._ps_pull,
                                       self.l1, self.l2, self.lr_power, lr),
-                            linear, grads, params, moments, self.ps_parameters, self.cache_enable)
+                            linear, grads, params, moments, self.ps_parameters, self.cache_enable, self.d_sparse_opts, self.d_opts)
         return success
 
     @Optimizer.target.setter

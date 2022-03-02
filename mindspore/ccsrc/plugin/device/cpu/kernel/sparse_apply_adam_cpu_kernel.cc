@@ -178,6 +178,24 @@ void SparseApplyAdamCpuKernelMod::LaunchKernel(const std::vector<kernel::Address
   auto *workspace_indices = reinterpret_cast<T *>(workspace[3]->addr);
   auto *m_t = reinterpret_cast<float *>(workspace[4]->addr);
 
+  auto var_context = PrintContent<float>(inputs[0]->addr, inputs[0]->size, "var_context");
+  auto m_context = PrintContent<float>(inputs[1]->addr, inputs[1]->size, "m_context");
+  auto v_context = PrintContent<float>(inputs[2]->addr, inputs[2]->size, "v_context");
+  auto beta1_power_context = PrintContent<float>(inputs[3]->addr, inputs[3]->size, "beta1_power_context");
+  auto beta2_power_context = PrintContent<float>(inputs[4]->addr, inputs[4]->size, "beta2_power_context");
+  auto lr_context = PrintContent<float>(inputs[5]->addr, inputs[5]->size, "lr_context");
+  auto beta1_context = PrintContent<float>(inputs[6]->addr, inputs[6]->size, "beta1_context");
+  auto beta2_context = PrintContent<float>(inputs[7]->addr, inputs[7]->size, "beta2_context");
+  auto epsilon_context = PrintContent<float>(inputs[8]->addr, inputs[8]->size, "epsilon_context");
+  auto grad_context = PrintContent<float>(inputs[9]->addr, inputs[9]->size, "grad_context");
+  auto indices_context = PrintContent<T>(inputs[10]->addr, inputs[10]->size, "indices_context");
+
+  auto new_grad_context = PrintContent<float>(workspace[0]->addr, workspace[0]->size, "new_grad_context");
+  auto new_indices_context = PrintContent<T>(workspace[1]->addr, workspace[1]->size, "new_indices_context");
+  auto workspace_grad_context = PrintContent<float>(workspace[2]->addr, workspace[2]->size, "workspace_grad_context");
+  auto workspace_indices_context = PrintContent<T>(workspace[3]->addr, workspace[3]->size, "workspace_indices_context");
+  auto m_t_context = PrintContent<float>(workspace[4]->addr, workspace[4]->size, "m_t_context");
+
   SparseGradient<T> unique_sparse_grad({new_grad, new_indices, indices_size_});
   SparseGradient<T> workspace_sparse_grad({workspace_grad, workspace_indices, indices_size_});
   SparseGradient<T> input_sparse_grad({grad, indices, indices_size_});

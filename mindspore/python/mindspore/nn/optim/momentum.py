@@ -20,9 +20,10 @@ import mindspore.common.dtype as mstype
 from mindspore._checkparam import Validator
 from .optimizer import Optimizer
 from .optimizer import opt_init_args_register
+from mindspore.parallel._ps_context import _get_ps_context
 
 _momentum_opt = C.MultitypeFuncGraph("momentum_opt")
-
+_distributed_momentum_opt = C.MultitypeFuncGraph("distributed_momentum_opt")
 
 @_momentum_opt.register("Function", "Tensor", "Tensor", "Tensor", "Tensor", "Tensor", "Bool", "Bool")
 def _tensor_run_opt_ext(opt, momentum, learning_rate, gradient, weight, moment, ps_parameter, cache_enable):
@@ -33,6 +34,15 @@ def _tensor_run_opt_ext(opt, momentum, learning_rate, gradient, weight, moment, 
         _ps_push = P.Push("ApplyMomentum", [])
         shapes = (op_shape(learning_rate), op_shape(gradient), op_shape(momentum))
         success = F.depend(True, _ps_pull(_ps_push((learning_rate, gradient, momentum), shapes), weight))
+    else:
+        success = F.depend(True, opt(weight, moment, learning_rate, gradient, momentum))
+    return success
+
+@_distributed_momentum_opt.register("Function", "Function", "Tensor", "Tensor", "Function", "Tensor", "Tensor", "Tensor", "Bool", "Bool")
+def _tensor_run_dopt_ext(opt, dopt, momentum, learning_rate, real_dopt, gradient, weight, moment, ps_parameter, cache_enable):
+    """Apply momentum optimizer to the weight parameter using Tensor."""
+    if ps_parameter and not cache_enable:
+        success = F.depend(True, real_dopt(weight, moment, learning_rate, gradient, momentum))
     else:
         success = F.depend(True, opt(weight, moment, learning_rate, gradient, momentum))
     return success
@@ -179,6 +189,20 @@ class Momentum(Optimizer):
         self.use_nesterov = Validator.check_bool(use_nesterov)
         self.moments = self.params.clone(prefix="moments", init='zeros')
         self.opt = P.ApplyMomentum(use_nesterov=self.use_nesterov)
+        self.dopt = P.ApplyMomentum(use_nesterov=self.use_nesterov)
+
+        self.d_opts = []
+        for index in range(len(self.parameters)):
+            dopt = P.ApplyMomentum(use_nesterov=self.use_nesterov)
+            param = self.parameters[index]
+            if param.is_param_ps:
+                dopt.add_prim_attr("rank_id", index % _get_ps_context("server_num"))
+                dopt.add_prim_attr("ms_role", "MS_SERVER")
+                dopt.add_prim_attr("primitive_target", "CPU")
+                dopt.add_prim_attr("update_parameter", "True")
+                dopt.add_prim_attr("parameter_input_index", 0)
+                dopt.add_prim_attr("gradient_input_index", 3)
+            self.d_opts.append(dopt)
 
     def construct(self, gradients):
         params = self.params
@@ -189,9 +213,9 @@ class Momentum(Optimizer):
         gradients = self.scale_grad(gradients)
         lr = self.get_lr()
         if self.is_group_lr:
-            success = self.hyper_map_reverse(F.partial(_momentum_opt, self.opt, self.momentum),
-                                             lr, gradients, params, moments, self.ps_parameters, self.cache_enable)
+            success = self.hyper_map_reverse(F.partial(_distributed_momentum_opt, self.opt, self.dopt, self.momentum),
+                                             lr, self.d_opts, gradients, params, moments, self.ps_parameters, self.cache_enable)
         else:
-            success = self.hyper_map_reverse(F.partial(_momentum_opt, self.opt, self.momentum, lr),
+            success = self.hyper_map_reverse(F.partial(_distributed_momentum_opt, self.opt, self.dopt, self.momentum, lr), self.d_opts,
                                              gradients, params, moments, self.ps_parameters, self.cache_enable)
         return success

@@ -457,7 +457,7 @@ class Dataset:
 
     @staticmethod
     def _noop_mode():
-        if _is_role_sched() or _is_role_pserver():
+        if _is_role_sched():
             return True
         return False
 

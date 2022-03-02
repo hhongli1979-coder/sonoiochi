@@ -205,7 +205,7 @@ def _get_rank_helper(group, backend):
     Returns:
         Integer. The local rank id of the calling process.
     """
-    if _is_role_pserver() or _is_role_sched():
+    if _is_role_sched():
         rank_id = 0
         return rank_id
     if backend == Backend.HCCL_MPI:
@@ -273,7 +273,7 @@ def _get_size_helper(group, backend):
         Integer. The rank size of specified group.
     """
     size = None
-    if _is_role_pserver() or _is_role_sched():
+    if _is_role_sched():
         size = 1
         return size
     if backend == Backend.HCCL_MPI:

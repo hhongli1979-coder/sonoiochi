@@ -34,6 +34,7 @@ class BACKEND_EXPORT ApplyMomentumCpuKernelMod : public DeprecatedNativeCpuKerne
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs) override;
+  std::string param_name_;
 
  protected:
   std::vector<KernelAttr> GetOpSupport() override;
