@@ -154,16 +154,16 @@ def test_center_crop_errors():
 
 def test_center_crop_high_dimensions(height=200, width=200):
     """
-    Test whether CenterCropOp handels inputs of [..., H, W] or not 
+    Test whether CenterCropOp handels inputs of [.....H, W, C] or not 
     """
     # high dimension image for testing
-    image = np.random.randint(low=0, hight=255, size=(1, 1, 2, 1, 5, 1, 1, 3, 500, 700), dtype=(np.uint8))
+    image = np.random.randint(low=0, hight=255, size=(1, 1, 2, 1, 5, 1, 1, 500, 700, 3), dtype=(np.uint8))
     image = tensor.Tensor(image)
 
     center_crop_op = vision.CenterCrop([height, width])
 
     cropped_image = center_crop_op(image)
-    shape = (1, 1, 2, 1, 5, 1, 1, 3, 200, 200)
+    shape = (1, 1, 2, 1, 5, 1, 1, 200, 200, 3)
     for i,j in zip(cropped_image.shape(), shape):
         assert(i == j)
 
