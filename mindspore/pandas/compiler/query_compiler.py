@@ -202,6 +202,8 @@ class QueryCompiler:
             frame = input_dataframe.backend_frame.map(map_func)
         if inplace:
             return None
+        if isinstance(input_dataframe, mpd.Series):
+            return mpd.Series(backend_frame=frame)
         return mpd.DataFrame(backend_frame=frame)
 
     @classmethod
