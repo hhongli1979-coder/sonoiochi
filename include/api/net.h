@@ -98,6 +98,8 @@ Node *ReLU6();
 Node *Sigmoid();
 Node *Softmax(int axis = -1);
 Node *SoftmaxCrossEntropy();
+Node *MaxPool2D(const PoolingConfig &cfg);
+Node *Flatten();
 
 };  // namespace NN
 

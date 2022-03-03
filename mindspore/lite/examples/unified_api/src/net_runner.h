@@ -60,6 +60,7 @@ class NetRunner {
   int virtual_batch_ = -1;
   int save_checkpoint_ = 0;
   int batch_size_ = 32;
+  bool build_expr_ = false;
   int h_ = 32;
   int w_ = 32;
 };
