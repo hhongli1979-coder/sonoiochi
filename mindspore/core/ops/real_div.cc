@@ -33,9 +33,6 @@ namespace {
 abstract::ShapePtr RealDivInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
-  for (const auto &item : input_args) {
-    MS_EXCEPTION_IF_NULL(item);
-  }
   const int64_t max_dim = 8;
   auto in_shape_x = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
   auto in_shape_y = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->BuildShape())[kShape];
@@ -49,8 +46,6 @@ abstract::ShapePtr RealDivInferShape(const PrimitivePtr &primitive, const std::v
 TypePtr RealDivInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
-  MS_EXCEPTION_IF_NULL(input_args[0]);
-  MS_EXCEPTION_IF_NULL(input_args[1]);
   auto input_type01 = input_args[0]->BuildType();
   auto input_type02 = input_args[1]->BuildType();
   MS_EXCEPTION_IF_NULL(input_type01);

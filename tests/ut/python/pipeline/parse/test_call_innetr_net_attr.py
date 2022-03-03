@@ -14,14 +14,15 @@
 # ============================================================================
 """ test call inner net attr"""
 import numpy as np
-
+import mindspore
 import mindspore.nn as nn
-from mindspore import Tensor, Parameter
+from mindspore import Tensor, Parameter, ops
 from mindspore import context
 from mindspore.ops import composite as C
+from _pytest.capture import capsys
+import pytest
 
 context.set_context(mode=context.GRAPH_MODE)
-
 
 class InnerInNet(nn.Cell):
     def __init__(self, init_data, const):
@@ -31,9 +32,13 @@ class InnerInNet(nn.Cell):
         self.const = const
 
     def construct(self, input_x):
-        if self.const:
-            return input_x * self.t
-        return input_x * self.weight
+        print(1000008)
+        print(input_x)
+        print(1000009)
+        print(self.t)
+
+        return input_x * self.t
+
 
 
 class InnerNet(nn.Cell):
@@ -44,9 +49,14 @@ class InnerNet(nn.Cell):
         self.const = const
 
     def construct(self, input_x):
-        if self.const:
-            return self.inner_in_net.t / self.inner_in_net(input_x)
-        return self.inner_in_net.weight / self.inner_in_net(input_x)
+        print(1000006)
+        print(self.inner_in_net.t)
+        my_x1 = self.inner_in_net(input_x)
+        print(1000007)
+        print(my_x1)
+
+        return self.inner_in_net.t + my_x1
+
 
 
 class Net(nn.Cell):
@@ -59,9 +69,17 @@ class Net(nn.Cell):
         self.weight = Parameter(init_data, name="weight_s")
 
     def construct(self, input_x, input_y):
-        if self.const:
-            return self.inner_net.t + self.inner_net(self.x) - self.y
-        return self.inner_net.t + self.inner_net(input_x) - input_y
+        print(1000003)
+        print(self.inner_net.t)
+        print(1000004)
+        print(self.y)
+        my_x1 = self.inner_net(self.x)
+        print(1000005)
+        print(my_x1)
+
+        # return self.inner_net.t + my_x1 - self.y
+        return self.inner_net.t, self.y, my_x1
+
 
 
 class OuterMostNet(nn.Cell):
@@ -84,22 +102,28 @@ class GradNet(nn.Cell):
         return self.grad_all(self.forward_net)(input_x, input_y)
 
 
-def test_inner_net_attr():
+def my_inner_net_attr():
     input_x = Tensor(np.ones((2, 3)) * 2)
     input_y = Tensor(np.ones((2, 3)) * 3)
     init_data = Tensor(np.ones((2, 3)) * 4)
 
-    test_var_net = Net(init_data, False)
-    test_var_net(input_x, input_y)
-
-    grad_net = GradNet(test_var_net)
-    grad_net(input_x, input_y)
+    print(1000001)
+    print(init_data)
 
     test_const_net = Net(init_data, True)
-    ret = test_const_net(input_x, input_y)
+
+    ret, net_self_y, net_my_x1  = test_const_net(input_x, input_y)
+    print(1000002)
+    print(ret)
+    print(net_self_y)
+    print(net_my_x1)
+
     expect = -1.8 * np.ones((2, 3))
     assert np.allclose(ret.asnumpy(), expect)
 
-    test_outer_net = OuterMostNet(init_data, True)
-    ret = test_outer_net(input_x, input_y)
-    assert np.allclose(ret.asnumpy(), init_data.asnumpy())
+def always_print(capsys):
+    with capsys.disabled():
+        my_inner_net_attr()
+
+def test_inner_net_attr(capsys):
+    always_print(capsys)

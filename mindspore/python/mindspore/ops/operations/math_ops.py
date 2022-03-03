@@ -2773,15 +2773,6 @@ class RealDiv(Primitive):
         self.add_prim_attr("cust_aicpu", self.name)
         self.init_prim_io_names(inputs=['x', 'y'], outputs=['output'])
 
-    def infer_value(self, x, y):
-        if x is not None and y is not None:
-            x = x.asnumpy()
-            y = y.asnumpy()
-            out = x / y
-            out = np.array(out, x.dtype)
-            return Tensor(out)
-        return None
-
 
 class Div(_MathBinaryOp):
     r"""
