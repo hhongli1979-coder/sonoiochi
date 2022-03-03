@@ -113,7 +113,7 @@ class Fillna:
         self.kwargs = kwargs
 
     def __call__(self, df):
-        return pandas.DataFrame(df.fillna(value=self.value, **self.kwargs))
+        return df.fillna(value=self.value, **self.kwargs)
 
 
 class Sum:

@@ -297,3 +297,50 @@ class Series(PlanOpMixin):
 
     def to_dict(self):
         return self._qc.default_to_pandas(self, self.to_dict)
+
+    def __len__(self):
+        return len(self.index)
+    def fillna(self,
+               value=None,
+               method=None,
+               axis=None,
+               inplace=False,
+               limit=None,
+               downcast=None):
+        if axis is None:
+            axis = 0
+        axis = self._get_axis_number(axis)
+        if isinstance(value, (list, tuple)):
+            raise TypeError(
+                ' "value" parameter must be a scalar or dict, but '
+                'you passed a "{0}"'.format(type(value).__name__)
+            )
+        # if isinstance(value, DataFrame):
+        #     value = value.to_pandas()
+        if value is None and method is None:
+            raise ValueError("must specify a fill method or value")
+        if value is not None and method is not None:
+            raise ValueError("cannot specify both a fill method or value")
+        if method is not None and method not in ["backfill", "bfill", "pad", "ffill"]:
+            expecting = "pad (fill) or backfill (bfill)"
+            msg = "Invalid fill method. Expecting {expecting}. Got {method}".format(
+                expecting=expecting, method=method
+            )
+            raise ValueError(msg)
+        if limit is not None:
+            if not isinstance(limit, int):
+                raise ValueError("limit must be an integer")
+            elif limit <= 0:
+                raise ValueError("limit must be greater than 0")
+        output_dataframe = self._qc.fillna(
+            input_dataframe=self,
+            squeeze_self=True,
+            squeeze_value=isinstance(value, Series),
+            value=value,
+            method=method,
+            axis=axis,
+            inplace=inplace,
+            limit=limit,
+            downcast=downcast,
+        )
+        return output_dataframe
