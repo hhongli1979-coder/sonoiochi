@@ -848,6 +848,7 @@ bool AscendDeviceContext::LaunchKernel(const CNodePtr &kernel, const vector<Addr
       auto stream = GetKernelStream(kernel);
 #ifndef ENABLE_SECURITY
       auto profiler_inst = profiler::ascend::PynativeProfiler::GetInstance();
+      MS_EXCEPTION_IF_NULL(profiler_inst);
       (void)profiler_inst->OpDataProducerBegin(runtime_instance_, stream, kernel->fullname_with_scope());
 #endif
       ret = kernel_mod->Launch(real_inputs, workspace, outputs, stream);
