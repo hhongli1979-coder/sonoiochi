@@ -100,8 +100,7 @@ Status NetImpl::Import(const char *model_buf, Graph *graph) {
   }
   lite_net->SetRealOutput();
   Connect(shared_net, lite_net);
-  auto shared = std::make_shared<NetData>(shared_net);
-  *graph = Graph(shared);
+  *graph = Graph(shared_net);
   return kSuccess;
 }
 
@@ -155,16 +154,10 @@ void NetImpl::ReplaceNet(Graph *g, std::shared_ptr<Net> n) {
   g->net_data_->net().swap(n);
 }
 
-void NetImpl::Release() {
-  pnet_.reset();
-}
 
 
-NetData::~NetData() {
-  net_->impl_->Release();
-}
 
-NetData::NetData(const std::shared_ptr<Net> &net) : net_(net) {}
+
 
 class NetImplSetUp {
  public:
