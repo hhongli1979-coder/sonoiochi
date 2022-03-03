@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -26,12 +26,12 @@
 namespace mindspore {
 namespace ops {
 constexpr auto kNameSplit = "Split";
-/// \brief Splits the input tensor into output_num of tensors along the given axis and output numbers.
+/// \brief Splits the input tensor into num_split tensors along the given dimension.
 /// Refer to Python API @ref mindspore.ops.Split for more details.
-class MS_CORE_API Split : public PrimitiveC {
+class Split : public PrimitiveC {
  public:
   /// \brief Constructor.
-  Split() : PrimitiveC(kNameSplit) {}
+  Split() : PrimitiveC(kNameSplit) { InitIOName({"input_x"}, {"output"}); }
   /// \brief Destructor.
   ~Split() = default;
   MS_DECLARE_PARENT(Split, PrimitiveC);
@@ -56,10 +56,9 @@ class MS_CORE_API Split : public PrimitiveC {
   /// \return output_num.
   int64_t get_output_num() const;
 };
+
 AbstractBasePtr SplitInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                            const std::vector<AbstractBasePtr> &input_args);
-using PrimSplit = std::shared_ptr<Split>;
 }  // namespace ops
 }  // namespace mindspore
-
 #endif  // MINDSPORE_CORE_OPS_SPLIT_H_
