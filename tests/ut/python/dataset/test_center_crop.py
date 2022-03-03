@@ -152,7 +152,7 @@ def test_center_crop_errors():
         assert "CenterCropOp padding size is more than 3 times the original size" in \
                str(e)
 
-def test_center_crop_high_dimensions(height=200, width=200):
+def test_center_crop_high_dimensions(height=200, width=200, plot=False):
     """
     Test whether CenterCropOp handels inputs of [.....H, W, C] or not 
     """
@@ -193,13 +193,16 @@ def test_center_crop_high_dimensions(height=200, width=200):
     image_py_cropped = []
     for item1, item2 in zip(data1.create_dict_iterator(num_epochs=1, output_numpy=True),
                             data2.create_dict_iterator(num_epochs=1, output_numpy=True)):
-        c_image = item1["image"]
-        py_image = (item2["image"].transpose(1, 2, 0) * 255).astype(np.uint8)
-        # Note: The images aren't exactly the same due to rounding error
-        assert diff_mse(py_image, c_image) < 0.001
-        image_c_cropped.append(c_image.copy())
-        image_py_cropped.append(py_image.copy())
 
+        for c_image, py_image in zip(item1["image"], item2["image"]):
+
+            py_image = (py_image.transpose(1, 2, 0) * 255).astype(np.uint8)
+            # Note: The images aren't exactly the same due to rounding error
+            assert diff_mse(py_image, c_image) < 0.001
+            image_c_cropped.append(c_image.copy())
+            image_py_cropped.append(py_image.copy())
+    if plot:
+        visualize_list(image_c_cropped, image_py_cropped, visualize_mode=2)
 
 if __name__ == "__main__":
     test_center_crop_op(600, 600, plot=True)
@@ -208,4 +211,4 @@ if __name__ == "__main__":
     test_center_crop_md5()
     test_center_crop_comp(plot=True)
     test_crop_grayscale()
-    test_center_crop_high_dimensions()
+    test_center_crop_high_dimensions(plot=True)
