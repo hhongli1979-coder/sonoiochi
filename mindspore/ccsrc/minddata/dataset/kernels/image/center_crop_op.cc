@@ -78,7 +78,7 @@ Status CenterCropOp::Compute(const std::shared_ptr<Tensor> &input, std::shared_p
     //debug
     std::ostringstream ss;
     ss << "input rank: " << rank << "input shape: " << input->shape() << std::endl;
-    MS_LOG(WARNING) << "test: " ss.str() << ".";
+    MS_LOG(WARNING) << "test: " << ss.str() << ".";
 
     /* reshape input to hwc */
     TensorPtr temp_input;
