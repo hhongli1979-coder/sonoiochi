@@ -20,6 +20,7 @@ import mindspore.dataset as ds
 import mindspore.dataset.transforms.py_transforms
 import mindspore.dataset.vision.c_transforms as vision
 import mindspore.dataset.vision.py_transforms as py_vision
+import mindspore.common.tensor as tensor
 from mindspore import log as logger
 from util import diff_mse, visualize_list, save_and_check_md5
 
@@ -151,6 +152,53 @@ def test_center_crop_errors():
         assert "CenterCropOp padding size is more than 3 times the original size" in \
                str(e)
 
+def test_center_crop_high_dimensions(height=200, width=200):
+    """
+    Test whether CenterCropOp handels inputs of [..., H, W] or not 
+    """
+    # high dimension image for testing
+    image = np.random.randint(low=0, hight=255, size=(1, 1, 2, 1, 5, 1, 1, 3, 500, 700), dtype=(np.uint8))
+    image = tensor.Tensor(image)
+
+    center_crop_op = vision.CenterCrop([height, width])
+
+    cropped_image = center_crop_op(image)
+    shape = (1, 1, 2, 1, 5, 1, 1, 3, 200, 200)
+    for i,j in zip(cropped_image.shape(), shape):
+        assert(i == j)
+
+    # use a batch of real image for testing
+    # First dataset
+    data1 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"], shuffle=False)
+    decode_op = vision.Decode()
+    center_crop_op = vision.CenterCrop([height, width])
+    data1 = data1.map(operations=decode_op, input_columns=["image"])
+
+    data1_batch = data1.batch(batch_size = 2)
+    data1_batch = data1_batch.map(operations=center_crop_op, input_columns=["image"])
+
+    # Second dataset
+    data2 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"], shuffle=False)
+    transforms = [
+        py_vision.Decode(),
+        py_vision.CenterCrop([height, width]),
+        py_vision.ToTensor()
+    ]
+    transform = mindspore.dataset.transforms.py_transforms.Compose(transforms)
+    data2_batch = data2.batch(batch_size=2)
+    data2_batch = data2_batch.map(operations=transform, input_columns=["image"])
+
+    image_c_cropped = []
+    image_py_cropped = []
+    for item1, item2 in zip(data1.create_dict_iterator(num_epochs=1, output_numpy=True),
+                            data2.create_dict_iterator(num_epochs=1, output_numpy=True)):
+        c_image = item1["image"]
+        py_image = (item2["image"].transpose(1, 2, 0) * 255).astype(np.uint8)
+        # Note: The images aren't exactly the same due to rounding error
+        assert diff_mse(py_image, c_image) < 0.001
+        image_c_cropped.append(c_image.copy())
+        image_py_cropped.append(py_image.copy())
+
 
 if __name__ == "__main__":
     test_center_crop_op(600, 600, plot=True)
@@ -159,3 +207,4 @@ if __name__ == "__main__":
     test_center_crop_md5()
     test_center_crop_comp(plot=True)
     test_crop_grayscale()
+    test_center_crop_high_dimensions()

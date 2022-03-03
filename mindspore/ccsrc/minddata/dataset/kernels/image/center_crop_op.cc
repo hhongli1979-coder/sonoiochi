@@ -35,13 +35,18 @@ Status CenterCropOp::Compute(const std::shared_ptr<Tensor> &input, std::shared_p
   std::string err_head = "CenterCrop: ";
   dsize_t rank = input->shape().Rank();
   err_msg +=
-    (rank < 2 || rank > 3) ? "image shape is not <H,W,C> or <H,W>, but got rank: " + std::to_string(rank) + "\t" : "";
+    (rank < 2) ? "image shape is not <N,H,W,C>, <H,W,C> or <H,W>, but got rank: " + std::to_string(rank) + "\t" : "";
   err_msg += (crop_het_ <= 0 || crop_wid_ <= 0)
                ? "crop size needs to be positive integers, but got crop height:" + std::to_string(crop_het_) +
                    ", crop width: " + std::to_string(crop_wid_) + "\t"
                : "";
 
   CHECK_FAIL_RETURN_SYNTAX_ERROR(err_msg.length() == 0, err_head + err_msg);
+
+  /* reshape input to hwc */
+  TensorShape input_shape = input->shape();
+  TensorShape toShape({input_shape[-2], input_shape[-1], input->size()/input_shape[-2]*input_shape[-1]});
+  RETURN_IF_NOT_OK(input->Reshape(toShape));
 
   int32_t top = crop_het_ - input->shape()[0];  // number of pixels to pad (top and bottom)
   int32_t left = crop_wid_ - input->shape()[1];
@@ -55,18 +60,29 @@ Status CenterCropOp::Compute(const std::shared_ptr<Tensor> &input, std::shared_p
                                  std::to_string(input->shape()[0]) + ", " + std::to_string(input->shape()[1]));
 
   if (top > 0 && left > 0) {  // padding only
-    return Pad(input, output, top / 2 + top % 2, top / 2, left / 2 + left % 2, left / 2, BorderType::kConstant);
+    RETURN_IF_NOT_OK(Pad(input, output, top / 2 + top % 2, top / 2, left / 2 + left % 2, left / 2, BorderType::kConstant));
   } else if (top > 0) {
     RETURN_IF_NOT_OK(Pad(input, &pad_image, top / 2 + top % 2, top / 2, 0, 0, BorderType::kConstant));
-    return Crop(pad_image, output, (static_cast<int32_t>(pad_image->shape()[1]) - crop_wid_) / 2,
-                (static_cast<int32_t>(pad_image->shape()[0]) - crop_het_) / 2, crop_wid_, crop_het_);
+    RETURN_IF_NOT_OK(Crop(pad_image, output, (static_cast<int32_t>(pad_image->shape()[1]) - crop_wid_) / 2,
+                (static_cast<int32_t>(pad_image->shape()[0]) - crop_het_) / 2, crop_wid_, crop_het_));
   } else if (left > 0) {
     RETURN_IF_NOT_OK(Pad(input, &pad_image, 0, 0, left / 2 + left % 2, left / 2, BorderType::kConstant));
-    return Crop(pad_image, output, (static_cast<int32_t>(pad_image->shape()[1]) - crop_wid_) / 2,
-                (static_cast<int32_t>(pad_image->shape()[0]) - crop_het_) / 2, crop_wid_, crop_het_);
+    RETURN_IF_NOT_OK(Crop(pad_image, output, (static_cast<int32_t>(pad_image->shape()[1]) - crop_wid_) / 2,
+                (static_cast<int32_t>(pad_image->shape()[0]) - crop_het_) / 2, crop_wid_, crop_het_));
   }
-  return Crop(input, output, (input->shape()[1] - crop_wid_) / 2, (input->shape()[0] - crop_het_) / 2, crop_wid_,
-              crop_het_);
+  else{
+    RETURN_IF_NOT_OK(Crop(input, output, (input->shape()[1] - crop_wid_) / 2, (input->shape()[0] - crop_het_) / 2, crop_wid_,
+              crop_het_));
+  }
+  
+  /* reshape output before return, only height and width are changed */
+  auto shape_vec{input_shape.AsVector()};
+  shape_vec[shape_vec.size()-1] = output->shape[-2];
+  shape_vec[shape_vec.size()-2] = output->shape[-3];
+  TensorShape output_shape{shape_vec};
+  RETURN_IF_NOT_OK(output->Reshape(output_shape));
+
+  return kSuccess;
 }
 
 void CenterCropOp::Print(std::ostream &out) const {

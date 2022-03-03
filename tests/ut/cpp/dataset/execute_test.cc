@@ -16,6 +16,8 @@
 #include "common/common.h"
 #include "include/api/types.h"
 #include "minddata/dataset/core/de_tensor.h"
+#include "minddata/dataset/core/tensor.h"
+#include "minddata/dataset/core/tensor_shape.h"
 #include "minddata/dataset/include/dataset/audio.h"
 #include "minddata/dataset/include/dataset/execute.h"
 #include "minddata/dataset/include/dataset/transforms.h"
@@ -164,6 +166,35 @@ TEST_F(MindDataTestExecute, TestAmplitudeToDBWrongInput) {
   mindspore::dataset::Execute trans({amplitude_to_db_op});
   Status status = trans(input_ms, &input_ms);
   EXPECT_FALSE(status.IsOk());
+}
+
+/* test CenterCropOp's inputs */
+TEST_F(MindDataTestExecute, TestCenterCropHighDimensionInputs)
+{
+  MS_LOG(INFO) << "Doing MindDataTestExecute-TestCenterCropHighDimensionInputs.";
+  
+  // Read images
+  auto image = ReadFileToTensor("data/dataset/apple.jpg");
+  // reshape to [1, 1, 1, H, W] to test whether CenterCropOp fits 
+  // torchvison.CenterCrop's [..., H, W] input shape
+  TensorShape original_shape{image->shape};
+  TensorShape image_shape{image->shape};
+  image_shape.PrependDim(1);
+  image_shape.PrependDim(1);
+  image_shape.PrependDim(1);
+  RETURN_IF_NOT_OK(image->Reshape(image_shape));
+
+  // Transform params
+  std::shared_ptr<TensorTransform> decode = std::make_shared<vision::Decode>();
+  std::shared_ptr<TensorTransform> center_crop(new vision::CenterCrop({100}));
+
+  auto transform = Execute({decode, center_crop, rescale});
+  Status rc = transform(image, &image);
+
+  EXPECT_EQ(rc, Status::OK());
+  EXPECT_EQ(100, image.Shape()[-1]);
+  EXPECT_EQ(100, image.Shape()[-2]);
+  EXPECT_TRUE(original_shape.Rank()==image.Shape().Rank());
 }
 
 TEST_F(MindDataTestExecute, TestComposeTransforms) {
