@@ -27,6 +27,7 @@
 #include "pipeline/jit/parse/parse_base.h"
 #include "abstract/abstract_value.h"
 #include "utils/log_adapter.h"
+#include "pipeline/jit/parse/function_block.h"
 
 // forward declaration of ResourceBase
 namespace mindspore {
@@ -98,9 +99,12 @@ class Script final : public Named {
     return std::make_shared<abstract::AbstractScript>(shared_from_base<Script>());
   }
   std::string ToString() const override { return "\'" + name() + "\'"; }
+  FunctionBlockPtr fn_block() { return fn_block_; }
+  void set_fn_block(const FunctionBlockPtr &fn_block) { fn_block_ = fn_block; }
 
  private:
   std::string script_;
+  FunctionBlockPtr fn_block_ = nullptr;
 };
 using ScriptPtr = std::shared_ptr<Script>;
 
