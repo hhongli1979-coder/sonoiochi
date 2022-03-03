@@ -24,7 +24,6 @@
 #endif
 
 #include "minddata/dataset/util/status.h"
-#include "minddata/dataset/core/tensor.h"
 
 namespace mindspore {
 namespace dataset {
@@ -46,7 +45,7 @@ Status CenterCropOp::Compute(const std::shared_ptr<Tensor> &input, std::shared_p
 
   /* reshape input to hwc */
   TensorPtr temp_input;
-  CreateFromTensor(input, &temp_input);
+  Tensor::CreateFromTensor(input, &temp_input);
 
   TensorShape input_shape = input->shape();
   TensorShape toShape{input_shape[-2], input_shape[-1], input->Size()/input_shape[-2]*input_shape[-1]};
