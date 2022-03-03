@@ -208,6 +208,41 @@ def get_bprop_log_matrix_determinant(self):
 
     return bprop
 
+
+@bprop_getters.register(P.MatrixPower)
+def get_bprop_matrix_power(self):
+    """Grad definition for `MatrixPower` operation."""
+    n = self.n
+    batch_matmul_a = P.BatchMatMul(transpose_a=True)
+    batch_matmul_b = P.BatchMatMul(transpose_b=True)
+    neg = P.Neg()
+
+    def bprop(x, out, dout):
+        dout = F.cast(dout, mstype.float32)
+        x = F.cast(x, mstype.float32)
+        power = n
+        dx = zeros_like(x)
+        if power < 0:
+            matrix_power = P.MatrixPower(n=-1)
+            x_inv = matrix_power(x)
+            for i in range(0, -power):
+                matrix_power = P.MatrixPower(n=(-power - 1 - i))
+                dx = dx + batch_matmul_b(dout, matrix_power(x_inv))
+                dout = batch_matmul_a(x_inv, dout)
+            dx = batch_matmul_b(dx, x_inv)
+            dx = batch_matmul_a(x_inv, dx)
+            dx = neg(dx)
+        else:
+            for i in range(0, power):
+                matrix_power = P.MatrixPower(n=(power - 1 - i))
+                dx = dx + batch_matmul_b(dout, matrix_power(x))
+                dout = batch_matmul_a(x, dout)
+        dx = F.cast(dx, F.dtype(out))
+        return (dx,)
+
+    return bprop
+
+
 @bprop_getters.register(P.CholeskyInverse)
 def get_bprop_cholesky_inverse(self):
     """Grad definition for `CholeskyInverse` operation."""
