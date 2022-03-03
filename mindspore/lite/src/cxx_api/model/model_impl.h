@@ -95,7 +95,7 @@ class ModelImpl {
 
   static bool CheckModelSupport(const std::string &device_type, ModelType model_type);
   bool IsTrainModel();
-  Graph *BuildTrain(Node *optimizer, std::vector<Expr *> inputs);
+  std::unique_ptr<Graph> BuildTrain(Node *optimizer, std::vector<Expr *> inputs);
   Status SetupVirtualBatch(int virtual_batch_multiplier, float lr, float momentum);
   Status SetLearningRate(float learning_rate);
   float GetLearningRate();

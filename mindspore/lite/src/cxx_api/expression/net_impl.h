@@ -94,7 +94,7 @@ class NetImpl {
   Status TrainNet(Node *optimizer, const std::vector<Expr *> &inputs);
   const std::vector<int> InputShape(int idx);
   const std::vector<int> OutputShape(int idx);
-  Graph *MakeMs();
+  std::unique_ptr<Graph> MakeMs();
   void Release();
 
  private:

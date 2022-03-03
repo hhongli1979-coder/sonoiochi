@@ -117,7 +117,7 @@ Status NetImpl::TrainNet(Node *optimizer, const std::vector<Expr *> &inputs) {
   return kSuccess;
 }
 
-Graph *NetImpl::MakeMs() {
+std::unique_ptr<Graph> NetImpl::MakeMs() {
   auto mgraph = std::make_unique<Graph>(Graph::Type::kExecutableGraph);
   if (mgraph == nullptr) {
     MS_LOG(ERROR) << "Cannot allocate graph";
@@ -139,7 +139,7 @@ Graph *NetImpl::MakeMs() {
     MS_LOG(ERROR) << "failed to load flatbuffer to graph";
     return nullptr;
   }
-  return mgraph.release();
+  return mgraph;
 }
 
 const std::vector<int> NetImpl::InputShape(int idx) { return net_->InputShape(idx); }

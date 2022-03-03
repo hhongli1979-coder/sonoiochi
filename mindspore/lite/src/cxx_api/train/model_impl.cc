@@ -82,7 +82,7 @@ Status ModelImpl::BuildTransferLearning(const std::shared_ptr<Graph> &backbone, 
   return kLiteError;
 }
 
-Graph *ModelImpl::BuildTrain(Node *optimizer, std::vector<Expr *> inputs) {
+std::unique_ptr<Graph> ModelImpl::BuildTrain(Node *optimizer, std::vector<Expr *> inputs) {
   auto opt_impl = NodeImpl::GetImpl(optimizer);
   auto opt = opt_impl->node();
   auto in = Expr::convert(inputs);
