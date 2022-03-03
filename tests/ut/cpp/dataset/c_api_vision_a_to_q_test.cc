@@ -240,7 +240,7 @@ TEST_F(MindDataTestPipeline, TestCenterCrop) {
   EXPECT_NE(ds, nullptr);
 
   // Create a Batch operation on ds, choose batch size 5 to test high dimension input
-  int32_t batch_size = 1;
+  int32_t batch_size = 5;
   ds = ds->Batch(batch_size);
   EXPECT_NE(ds, nullptr);
 
