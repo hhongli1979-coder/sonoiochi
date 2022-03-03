@@ -24,6 +24,8 @@ import mindspore.dataset.vision.py_transforms as py_vision
 from mindspore import log as logger
 from util import diff_mse, visualize_list, save_and_check_md5
 
+import matplotlib.pyplot as plt
+
 GENERATE_GOLDEN = False
 
 DATA_DIR = ["../data/dataset/test_tf_file_3_images/train-0000-of-0001.data"]
@@ -99,16 +101,22 @@ def test_center_crop_comp(height=375, width=375, plot=False):
     transform = mindspore.dataset.transforms.py_transforms.Compose(transforms)
     data2 = data2.map(operations=transform, input_columns=["image"])
 
+    f = open("./test.txt", "w")
+
     image_c_cropped = []
     image_py_cropped = []
     for item1, item2 in zip(data1.create_dict_iterator(num_epochs=1, output_numpy=True),
                             data2.create_dict_iterator(num_epochs=1, output_numpy=True)):
-        c_image = item1["image"]
-        py_image = (item2["image"].transpose(1, 2, 0) * 255).astype(np.uint8)
-        # Note: The images aren't exactly the same due to rounding error
-        assert diff_mse(py_image, c_image) < 0.001
-        image_c_cropped.append(c_image.copy())
-        image_py_cropped.append(py_image.copy())
+        for c_image, py_image in zip(item1["image"], item2["image"]):
+
+            #debugging
+            print("c_image.shape:{}, py_image.shape:{}".format(c_image.shape(), py_image.shape()), file=f)
+
+            py_image = (py_image.transpose(1, 2, 0) * 255).astype(np.uint8)
+            # Note: The images aren't exactly the same due to rounding error
+            assert diff_mse(py_image, c_image) < 0.001
+            image_c_cropped.append(c_image.copy())
+            image_py_cropped.append(py_image.copy())
     if plot:
         visualize_list(image_c_cropped, image_py_cropped, visualize_mode=2)
 
