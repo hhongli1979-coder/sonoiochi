@@ -24,6 +24,7 @@
 #endif
 
 #include "minddata/dataset/util/status.h"
+#include "minddata/dataset/core/tensor.h"
 
 namespace mindspore {
 namespace dataset {
@@ -35,7 +36,7 @@ Status CenterCropOp::Compute(const std::shared_ptr<Tensor> &input, std::shared_p
   std::string err_head = "CenterCrop: ";
   dsize_t rank = input->shape().Rank();
   err_msg +=
-    (rank < 2) ? "image shape is not <N,H,W,C>, <H,W,C> or <H,W>, but got rank: " + std::to_string(rank) + "\t" : "";
+    (rank < 2) ? "image shape is not <N,C,H,W>, <C,H,W> or <H,W>, but got rank: " + std::to_string(rank) + "\t" : "";
   err_msg += (crop_het_ <= 0 || crop_wid_ <= 0)
                ? "crop size needs to be positive integers, but got crop height:" + std::to_string(crop_het_) +
                    ", crop width: " + std::to_string(crop_wid_) + "\t"
