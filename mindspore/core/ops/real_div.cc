@@ -14,14 +14,18 @@
  * limitations under the License.
  */
 
-#include <map>
+#include "ops/real_div.h"
+#include <algorithm>
+#include <functional>
 #include <string>
 #include <vector>
 #include <memory>
-#include "ops/real_div.h"
+#include <set>
+#include "abstract/abstract_value.h"
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "abstract/primitive_infer_map.h"
+#include "ops/primitive_c.h"
 
 namespace mindspore {
 namespace ops {
@@ -29,33 +33,50 @@ namespace {
 abstract::ShapePtr RealDivInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
-  const int64_t input_num = 2;
-  (void)CheckAndConvertUtils::CheckInteger("input number", SizeToLong(input_args.size()), kEqual, input_num, prim_name);
   for (const auto &item : input_args) {
     MS_EXCEPTION_IF_NULL(item);
   }
+  const int64_t max_dim = 8;
+  auto in_shape_x = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
+  auto in_shape_y = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->BuildShape())[kShape];
+  (void)CheckAndConvertUtils::CheckInteger("The dimension of RealDiv input", SizeToLong(in_shape_x.size()), kLessThan,
+                                           max_dim, prim_name);
+  (void)CheckAndConvertUtils::CheckInteger("The dimension of RealDiv input", SizeToLong(in_shape_y.size()), kLessThan,
+                                           max_dim, prim_name);
   return BroadCastInferShape(prim_name, input_args);
 }
 
-TypePtr RealDivInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
-  MS_EXCEPTION_IF_NULL(prim);
-  for (const auto &item : input_args) {
-    MS_EXCEPTION_IF_NULL(item);
+TypePtr RealDivInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+  MS_EXCEPTION_IF_NULL(primitive);
+  auto prim_name = primitive->name();
+  MS_EXCEPTION_IF_NULL(input_args[0]);
+  MS_EXCEPTION_IF_NULL(input_args[1]);
+  auto input_type01 = input_args[0]->BuildType();
+  auto input_type02 = input_args[1]->BuildType();
+  MS_EXCEPTION_IF_NULL(input_type01);
+  MS_EXCEPTION_IF_NULL(input_type02);
+  if (!input_type01->isa<TensorType>() && !input_type02->isa<TensorType>()) {
+    MS_EXCEPTION(TypeError) << "For " << prim_name << ","
+                            << " one of the inputs must be tensor type but got " << input_type01->ToString() << " and "
+                            << input_type02->ToString();
   }
-  auto op_name = prim->name();
-  const int64_t input_num = 2;
-  (void)CheckAndConvertUtils::CheckInteger("infer", SizeToLong(input_args.size()), kGreaterEqual, input_num, op_name);
-  std::map<std::string, TypePtr> types;
-  (void)types.emplace("x", input_args[0]->BuildType());
-  (void)types.emplace("y", input_args[1]->BuildType());
-  return CheckAndConvertUtils::CheckTensorTypeSame(types, common_valid_types, prim->name());
+  const std::set<TypePtr> valid_types_with_complex = {kFloat16, kFloat32, kFloat64, kInt8, kInt16,     kInt32,
+                                                      kInt64,   kUInt8,   kUInt16,  kBool, kComplex64, kComplex128};
+  (void)CheckAndConvertUtils::CheckTypeValid("x", input_type01, valid_types_with_complex, prim_name);
+  (void)CheckAndConvertUtils::CheckTypeValid("y", input_type02, valid_types_with_complex, prim_name);
+  return input_type01;
 }
 }  // namespace
 
 AbstractBasePtr RealDivInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                              const std::vector<AbstractBasePtr> &input_args) {
-  return abstract::MakeAbstract(RealDivInferShape(primitive, input_args), RealDivInferType(primitive, input_args));
+  MS_EXCEPTION_IF_NULL(primitive);
+  const int64_t kInputsNum = 2;
+  CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, kInputsNum, primitive->name());
+  auto infer_type = RealDivInferType(primitive, input_args);
+  auto infer_shape = RealDivInferShape(primitive, input_args);
+  return abstract::MakeAbstract(infer_shape, infer_type);
 }
-REGISTER_PRIMITIVE_C(kNameRealDiv, RealDiv);
+REGISTER_PRIMITIVE_EVAL_IMPL(RealDiv, prim::kPrimRealDiv, RealDivInfer, nullptr, true);
 }  // namespace ops
 }  // namespace mindspore
