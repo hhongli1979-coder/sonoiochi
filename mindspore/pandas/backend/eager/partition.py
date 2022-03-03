@@ -9,20 +9,27 @@ class Partition(object):
         self.num_rows = num_rows
         self.num_cols = num_cols
         self.container_type = container_type
-        if type(data) == pandas.DataFrame or type(data) == pandas.Series:
-            self.valid = True
+        if type(data) != pandas.Series or type(data) != pandas.DataFrame:
+            self.container_type = type(data)
+        if data is None:
+            self.valid =False
         else:
-            self.valid = False
+            self.valid = True
 
     def apply(self, apply_func, *args, **kwargs):
         output_data = apply_func(self.data, *args, **kwargs)
+        if type(output_data) == pandas.Series or type(output_data) == pandas.DataFrame:
+            new_num_rows, new_num_columns = len(output_data.index), len(output_data.columns)
+        else:
+            new_num_rows = len(self.data)
+            new_num_columns = 1
         output_partition = Partition.put(output_data, coord=self.coord, num_rows=new_num_rows, num_cols=new_num_columns)
         return output_partition
 
     def group_apply(self, apply_func, keys):
         output_data = apply_func(self.data, keys.data)
         new_num_rows, new_num_columns = len(output_data.index), len(output_data.columns)
-        output_partition = Partition(output_data, coord=self.coord, num_rows=new_num_rows, num_cols=new_num_columns)
+        output_partition = Partition(output_data, coord=self.coord, num_rows=new_num_rows, num_cols=new_num_columns, container_type = self.container_type)
         return output_partition
 
     def get(self):
@@ -33,8 +40,10 @@ class Partition(object):
         if num_rows is None:
             num_rows = len(data)
 
-        if num_cols is None:
+        if num_cols is None and hasattr(data,"columns"):
             num_cols = len(data.columns) if container_type == pandas.DataFrame else 0
+        else:
+            num_cols = 0
 
         return Partition(data, coord=coord, num_rows=num_rows, num_cols=num_cols, container_type=container_type)
 

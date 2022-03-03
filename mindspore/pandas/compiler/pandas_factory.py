@@ -445,14 +445,12 @@ class SetItemPartition:
                 df.iloc[internal_indices] = self.value
         return df
 
-
 class Duplicated:
     def __init__(self, **kwargs):
         self.kwargs = kwargs
 
     def __call__(self, df):
         return df.duplicated(**self.kwargs)
-
 
 class Where:
     def __init__(self, **kwargs):
@@ -519,10 +517,12 @@ class Median:
     def __call__(self, df):
         return df.median(**self.kwargs)
 
-
 class Replace:
     def __init__(self, **kwargs):
         self.kwargs = kwargs
 
     def __call__(self, data):
         return data.replace(**self.kwargs)
+
+def to_list():
+    return (lambda df: df.values.tolist())

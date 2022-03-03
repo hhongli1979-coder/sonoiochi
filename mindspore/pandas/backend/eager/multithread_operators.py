@@ -18,8 +18,7 @@ from mindspore.pandas.util import *
 
 from .partition import Partition
 ## These operators do not have parallel implementation, fall back to single thread
-from .partition_operators import to_pandas, to_numpy, mask, indexing_mask, get_axis_repart_range, get_axis_split_points
-
+from .partition_operators import to_pandas, to_numpy, mask, indexing_mask, get_axis_repart_range, values, get_axis_split_points
 
 def map(partitions, map_func):
     output_partitions = np.ndarray(partitions.shape, dtype=object)
@@ -47,29 +46,36 @@ def injective_map(partitions, func):
 
 def reduce(partitions, reduce_func, axis=0):
     num_rows, num_cols = partitions.shape
-    def wrap_partitions(axis, idx):
+    is_pandas = partitions[0][0].container_type == pandas.Series or partitions[0][0].container_type == pandas.DataFrame
+    def wrap_partitions(axis, idx, is_pandas=True):
         if axis == 0:
-            data = pandas.concat([part.get() for part in partitions[:, idx]], axis=axis)
+            if is_pandas:
+                data = pandas.concat([part.get() for part in partitions[:, idx]], axis=axis)
+            else:
+                data = [part.get() for part in partitions[:, idx]]
             coord = (0, idx)
         else:
             data = pandas.concat([part.get() for part in partitions[idx, :]], axis=axis)
             coord = (idx, 0)
         if isinstance(data, pandas.Series):
             data = data.to_frame()
-        data_r, data_c = data.shape
+        if is_pandas:
+            data_r, data_c = data.shape
+        else:
+            data_r, data_c = (len(data), 1)
         data = reduce_func(data)
         return Partition.put(data=data, coord=coord, num_rows=data_r, num_cols=data_c)
 
     with concurrent.futures.ThreadPoolExecutor() as executor:
         if axis == 0:
             output_parts = np.ndarray((1, num_cols), dtype=object)
-            future_parts = {executor.submit(wrap_partitions, axis, j): j for j in range(num_cols)}
+            future_parts = {executor.submit(wrap_partitions, axis, j, is_pandas): j for j in range(num_cols)}
             for future in concurrent.futures.as_completed(future_parts):
                 idx = future_parts[future]
                 output_parts[0][idx] = future.result()
         elif axis == 1:
             output_parts = np.ndarray((num_rows, 1), dtype=object)
-            future_parts = {executor.submit(wrap_partitions, axis, i): i for i in range(num_rows)}
+            future_parts = {executor.submit(wrap_partitions, axis, i, is_pandas): i for i in range(num_rows)}
             for future in concurrent.futures.as_completed(future_parts):
                 idx = future_parts[future]
                 output_parts[idx][0] = future.result()
@@ -401,6 +407,9 @@ def repartition(parts, output_shape, mblock_size):
         if is_series:
             row_len = df.shape[0]
             col_len = None
+        elif type(df) is list:
+            row_len = len(df)
+            col_len = None
         else:
             row_len, col_len = df.shape
         if row_len == 0:
@@ -408,8 +417,8 @@ def repartition(parts, output_shape, mblock_size):
             return parts
 
         row_quot = row_len // row_size
-        col_quot = col_len // col_size if not is_series else None
-        if row_quot == 0 and col_quot == 0:
+        col_quot = col_len // col_size if not col_len == None else None
+        if row_quot == 0 and (col_quot == 0 or col_quot is None):
             # small dataframe, there is no need to repartition it
             return parts
 
@@ -448,6 +457,8 @@ def repartition(parts, output_shape, mblock_size):
         def slice_task(df, i, j, row_slice, col_slice, is_series=False):
             if is_series:
                 return Partition.put(df.iloc[row_slice].copy(), (i, j), container_type=pandas.Series)
+            elif type(df) == list:
+                return Partition.put(df[row_slice].copy(), (i, j))
             elif col_slice is None:
                 return Partition.put(df.iloc[row_slice].copy(), (i, j))
             elif row_slice is None:
@@ -550,3 +561,6 @@ def update(partitions, new_partitions):
             for row_parts, new_row_parts in zip(partitions, new_partitions) for part, new_part in zip(row_parts, new_row_parts)}
         for future in concurrent.futures.as_completed(future_parts):
             continue
+
+def flush(partitions):
+    return partitions

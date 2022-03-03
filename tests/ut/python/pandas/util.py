@@ -351,6 +351,7 @@ class TestUtil:
                 print("setting mindspore config, old val", module.config.concurrency, "new val", extra)
                 module.config.concurrency = extra
                 module.config.partition_shape = part_size
+                part_size = str(part_size[0]) + " " + str(part_size[1])
             t1 = time.time()
             df = create_fn(module)
             t2 = time.time()
@@ -376,10 +377,12 @@ class TestUtil:
                       prep_time, ",", total_time)
             if have_orig_df:
                 if name != "modin pandas":
-                    #print("df_orig ----", df_orig)
-                    #print("df ----", df)
-                    #print(df_orig.compare(df.to_pandas()))
-                    assert df_orig.equals(df.to_pandas())
+                    if hasattr(df_orig, 'equals'):
+                        assert df_orig.equals(df.to_pandas())
+                    elif isinstance(df_orig, np.ndarray):
+                        assert np.array_equal(df_orig, df)
+                    else: 
+                        print("not checking accuracy of test", function.__name__)
             else:
                 have_orig_df = True
                 df_orig = df

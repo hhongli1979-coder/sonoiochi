@@ -918,6 +918,11 @@ class QueryCompiler:
                 return None
             return mpd.DataFrame(frame)
 
+    @classmethod
+    def to_parallel(cls, input_dataframe):
+        fn = ff.to_list()
+        frame = input_dataframe.backend_frame.fold(fn, axis = 1)
+        return mpd.Parallel(backend_frame=frame)
 
 def get_groupby_reduce_functions(groupby_method_name, by_names):
     groupby_reduce_functions = {

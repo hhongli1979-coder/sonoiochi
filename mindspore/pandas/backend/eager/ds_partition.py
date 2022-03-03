@@ -39,21 +39,27 @@ class DSPartition(object):
 
 
     def apply_queue(self):
-        future_id, meta_data_id = Scheduler.remote(rf._remote_apply_queue, self.data_id, self.func_queue)
-        output_partition = DSPartition(future_id, meta_data_id, coord=self.coord)
-        return output_partition
+        if self.func_queue:
+            future_id, meta_data_id = Scheduler.remote(rf._remote_apply_queue, self.data_id, self.func_queue)
+            output_partition = DSPartition(future_id, meta_data_id, coord=self.coord)
+            return output_partition
+        else:
+            return DSPartition(self.data_id, self.meta_data_id, self.coord)
 
+    def _check_apply_queue_internal(self):
+        if self.func_queue:
+            self.data_id, self.meta_data_id = Scheduler.remote(rf._remote_apply_queue, self.data_id, self.func_queue)
+            self.func_queue.clear()
 
     def apply(self, apply_func_id, *args, **kwargs):
+        self._check_apply_queue_internal()
         future_id, meta_data_id = Scheduler.remote(rf._remote_apply_func, self.data_id, apply_func_id)
         output_partition = DSPartition(future_id, meta_data_id, coord=self.coord)
         return output_partition
 
 
     def get(self):
-        if self.func_queue:
-            self.data_id, self.meta_data_id = Scheduler.remote(rf._remote_apply_queue, self.data_id, self.func_queue)
-            self.func_queue.clear()
+        self._check_apply_queue_internal()
         values = Scheduler.get(self.data_id)
         data = values[0]
         return data
@@ -65,11 +71,15 @@ class DSPartition(object):
         if num_rows is None:
             num_rows = len(data)
         if num_cols is None:
-            num_cols = len(data.columns) if container_type == pandas.DataFrame else 0
+            if type(data) == list:
+                num_cols = 1
+            else:
+                num_cols = len(data.columns) if container_type == pandas.DataFrame else 0
         return DSPartition(data_id, None, coord=coord, num_rows=num_rows, num_cols=num_cols, container_type=container_type)
 
 
     def group_apply(self, apply_func_id, keys_data_id):
+        self._check_apply_queue_internal()
         future_id, meta_data_id = Scheduler.remote(rf._remote_groupby_apply_func, self.data_id, apply_func_id, keys_data_id)
         output_partition = DSPartition(future_id, meta_data_id, coord=self.coord)
         return output_partition
@@ -82,12 +92,17 @@ class DSPartition(object):
 
     @property
     def columns(self):
-        if self.container_type is pandas.Series:
+        d = self.get()
+        if type(d) == list:
+            return 1
+        elif self.container_type is pandas.Series:
             return None
-        return self.get().columns
+        else:
+            return self.get().columns
 
 
     def mask(self, row_indices, column_indices):
+        self._check_apply_queue_internal()
         num_rows, num_cols = self.num_rows, self.num_cols
         if not isinstance(row_indices, slice):
             num_rows = len(row_indices)
@@ -99,12 +114,14 @@ class DSPartition(object):
 
 
     def set_index(self, labels):
+        self._check_apply_queue_internal()
         self.data_id, self.meta_data_id = Scheduler.remote(rf._remote_set_index, self.data_id, labels)
 
 
     @property
     def num_rows(self):
         if self._num_rows is None:
+            self._check_apply_queue_internal()
             values = Scheduler.get(self.meta_data_id)
             self._num_rows = values[0].num_rows
             self._num_cols = values[0].num_cols
@@ -115,6 +132,7 @@ class DSPartition(object):
     @property
     def num_cols(self):
         if self._num_cols is None:
+            self._check_apply_queue_internal()
             values = Scheduler.get(self.meta_data_id)
             self._num_rows = values[0].num_rows
             self._num_cols = values[0].num_cols
@@ -125,6 +143,7 @@ class DSPartition(object):
     @property
     def container_type(self):
         if self._container_type is None:
+            self._check_apply_queue_internal()
             values = Scheduler.get(self.meta_data_id)
             self._num_rows = values[0].num_rows
             self._num_cols = values[0].num_cols
@@ -133,6 +152,7 @@ class DSPartition(object):
 
 
     def squeeze(self, axis):
+        self._check_apply_queue_internal()
         future_id, meta_data_id = Scheduler.remote(rf._remote_squeeze, self.data_id, axis)
         output_partition = DSPartition(future_id, meta_data_id, coord=self.coord)
         return output_partition
