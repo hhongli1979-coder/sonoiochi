@@ -25,7 +25,7 @@
 
 #include "minddata/dataset/util/status.h"
 #include "core/utils/log_adapter.h"
-
+#include <iostream>
 namespace mindspore {
 namespace dataset {
 const int32_t CenterCropOp::kDefWidth = 0;
@@ -76,7 +76,9 @@ Status CenterCropOp::Compute(const std::shared_ptr<Tensor> &input, std::shared_p
   {
 
     //debug
-    MS_LOG(WARNING) << "input rank: " << rank << "input shape: " << input->shape() ;
+    std::ostringstream ss;
+    ss << "input rank: " << rank << "input shape: " << input->shape() << std::endl;
+    MS_LOG(WARNING) << "test: " ss.str() << ".";
 
     /* reshape input to hwc */
     TensorPtr temp_input;
