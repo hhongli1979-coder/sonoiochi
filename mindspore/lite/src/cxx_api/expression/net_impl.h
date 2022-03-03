@@ -25,6 +25,7 @@
 #include "include/api/graph.h"
 #include "include/api/status.h"
 #include "src/cxx_api/expression/node_impl.h"
+#include "src/cxx_api/graph/net_data.h"
 #include "src/expression/net.h"
 #include "src/expression/ops.h"
 
@@ -55,15 +56,7 @@ class NetWithLoss : public Net {
   Node *loss_fn_;
 };
 
-class NetData {
-  public:
-  explicit NetData(const std::shared_ptr<Net> &net);
-  virtual ~NetData();
-  void set_net(std::shared_ptr<Net> net) {net_ = net;}
-  std::shared_ptr<Net> &net() {return net_;}
-  private:
-  std::shared_ptr<Net> net_;
-};
+
 
 
 class NetImpl {
@@ -94,8 +87,8 @@ class NetImpl {
   Status TrainNet(Node *optimizer, const std::vector<Expr *> &inputs);
   const std::vector<int> InputShape(int idx);
   const std::vector<int> OutputShape(int idx);
-  Graph *MakeMs();
-  void Release();
+  std::unique_ptr<Graph> MakeMs();
+  void Release() {pnet_.reset();}
 
  private:
   std::shared_ptr<Net> pnet_;
