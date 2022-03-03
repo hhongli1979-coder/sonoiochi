@@ -24,6 +24,8 @@
 #endif
 
 #include "minddata/dataset/util/status.h"
+#include <iostream>
+#include <fstream>
 
 namespace mindspore {
 namespace dataset {
@@ -74,8 +76,11 @@ Status CenterCropOp::Compute(const std::shared_ptr<Tensor> &input, std::shared_p
   else/* deal with videos */
   {
 
-    std::cout << "rank: " << rank << std::endl;
+    std::ofstream fout;
+    fout.open("test.txt");
+    fout << "input rank: " << rank << "input shape: " << input.shape() << std::endl;
 
+    
     /* reshape input to hwc */
     TensorPtr temp_input;
     Tensor::CreateFromTensor(input, &temp_input);
@@ -111,6 +116,9 @@ Status CenterCropOp::Compute(const std::shared_ptr<Tensor> &input, std::shared_p
                 crop_het_));
     }
     
+    fout << "output shape: " << (*output)->shape() << std::endl;
+    fout.close();
+
     /* reshape output before return, only height and width are changed */
     auto shape_vec{input_shape.AsVector()};
     auto output_shape{(*output)->shape()};
