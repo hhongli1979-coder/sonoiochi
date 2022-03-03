@@ -146,7 +146,7 @@ int Net::BuildGrad(Node *optimizer) {
   std::set<Node *> learn = optimizer->trainable_params();
   auto NetOrder = Sort();
   optimizer_.reset(optimizer);
-  optimizer->AddNetOutput(output_);
+  optimizer->AddNetOutput(&output_);
   std::map<std::pair<EXPR *, EXPR *>, EXPR *> backprop;
   for (auto itr = NetOrder.rbegin(); itr != NetOrder.rend(); itr++) {
     Node *node = *itr;
