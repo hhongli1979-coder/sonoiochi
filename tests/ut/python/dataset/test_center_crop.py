@@ -199,7 +199,7 @@ def test_center_crop_high_dimensions(height=200, width=200, plot=False):
         for c_image, py_image in zip(item1["image"], item2["image"]):
 
             #debug
-            print("c_image.shape:{}, py_image.shape:{}".format(c_image.shape(), py_image.shape()), file=f)
+            print("c_image.shape:{}, py_image.shape:{}".format(c_image.shape, py_image.shape), file=f)
 
             py_image = (py_image.transpose(1, 2, 0) * 255).astype(np.uint8)
             # Note: The images aren't exactly the same due to rounding error
