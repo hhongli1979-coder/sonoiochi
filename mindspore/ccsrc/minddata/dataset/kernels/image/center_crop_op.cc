@@ -76,9 +76,8 @@ Status CenterCropOp::Compute(const std::shared_ptr<Tensor> &input, std::shared_p
   {
 
     //debug
-    MS_LOG(WARNING) << "input rank: " << rank << "input shape: " << input->shape() << std::endl;
+    MS_LOG(WARNING) << "input rank: " << rank << "input shape: " << input->shape() ;
 
-    CHECK_FAIL_RETURN_SYNTAX_ERROR(1, "input rank: "+ )
     /* reshape input to hwc */
     TensorPtr temp_input;
     Tensor::CreateFromTensor(input, &temp_input);
@@ -114,7 +113,7 @@ Status CenterCropOp::Compute(const std::shared_ptr<Tensor> &input, std::shared_p
                 crop_het_));
     }
     
-    MS_LOG(WARNING) << "output shape: " << (*output)->shape() << std::endl;
+    MS_LOG(WARNING) << "output shape: " << (*output)->shape() ;
 
     /* reshape output before return, only height and width are changed */
     auto shape_vec{input_shape.AsVector()};
