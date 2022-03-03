@@ -1,3 +1,4 @@
+import cloudpickle as pickle
 import multiprocessing
 from multiprocessing import Process, Queue
 import os
@@ -36,9 +37,11 @@ class Worker(Process):
                 output, meta_data = remote_func(self.client, *args)
 
                 try:
-                    self.client.put(future_id, output)
+                    output_serial = pickle.dumps(output)
+                    self.client.put(future_id, output_serial)
                     self.status_queue.put((future_id, "OK"))
-                    self.client.put(meta_data_id, meta_data)
+                    meta_data_serial = pickle.dumps(meta_data)
+                    self.client.put(meta_data_id, meta_data_serial)
                     self.status_queue.put((meta_data_id, "OK"))
                 except RuntimeError as err:
                     print("Worker idx={0}, error={1}".format(self.idx, err))
@@ -90,7 +93,8 @@ class Scheduler():
     @classmethod
     def put(cls, value):
         obj_id = 'O' + str(random.randint(0, sys.maxsize))
-        cls.master_client.put(obj_id, value)
+        value_serial = pickle.dumps(value)
+        cls.master_client.put(obj_id, value_serial)
         return obj_id
 
 
@@ -104,7 +108,7 @@ class Scheduler():
 
         result = []
         for oid in obj_ids:
-            values = None
+            value_serial = None
             # handle Future_id differently
             if oid[0] == 'F':
                 if oid in cls.pending_future:
@@ -116,17 +120,18 @@ class Scheduler():
                             print('Get: error status, somthing went wrong')
                             break
                         if status[0] == oid:
-                            _, values = cls.master_client.get([oid], 1)
+                            _, value_serial = cls.master_client.get([oid], 1)
                             del cls.pending_future[oid]
                             break
                         elif status[0] in cls.pending_future:
                             del cls.pending_future[status[0]]
                 else:
-                    _, values = cls.master_client.get([oid], 1)
+                    _, value_serial = cls.master_client.get([oid], 1)
             else:
-                _, values = cls.master_client.get([oid], 1)
-            if values is not None:
-                result.append(values[0])
+                _, value_serial = cls.master_client.get([oid], 1)
+            if value_serial is not None:
+                value = pickle.loads(value_serial[0])
+                result.append(value)
         return result
 
 
@@ -172,14 +177,16 @@ class Scheduler():
     @classmethod
     def remote(cls, apply_func, *args):
         future_id = 'F' + str(random.randint(0, sys.maxsize))
-        task = (future_id, apply_func, args)
+        meta_data_id = 'F' + str(random.randint(0, sys.maxsize))
+        task = (future_id, meta_data_id, apply_func, args)
 
         worker_id  = cls.load_balance()
         input_queue = cls.input_queue_list[worker_id]
         input_queue.put(task)
 
         cls.pending_future[future_id] = worker_id
-        return future_id
+        cls.pending_future[meta_data_id] = worker_id
+        return future_id, meta_data_id
 
 
     @classmethod
