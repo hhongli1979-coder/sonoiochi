@@ -407,3 +407,8 @@ def to_numpy(partitions, dtype, copy, na_value):
         partitions = append_func_queue(partitions, to_numpy_partial)
         partitions = apply_func_queue(partitions)
         return np.block([[part.get() for part in row_parts] for row_parts in partitions])
+
+def update(partitions, new_partitions):
+    for rowpart, newrowpart in zip(partitions, new_partitions):
+        for part, new_part in zip(rowpart, newrowpart):
+            part.update(new_part)
