@@ -73,12 +73,15 @@ Status CenterCropOp::Compute(const std::shared_ptr<Tensor> &input, std::shared_p
   }
   else/* deal with videos */
   {
+
+    std::cout << "rank: " << rank << std::endl;
+
     /* reshape input to hwc */
     TensorPtr temp_input;
     Tensor::CreateFromTensor(input, &temp_input);
 
     TensorShape input_shape = input->shape();
-    TensorShape toShape{input_shape[-2], input_shape[-1], input->Size()/input_shape[-2]*input_shape[-1]};
+    TensorShape toShape{input_shape[-3], input_shape[-2], input->Size()/input_shape[-3]*input_shape[-2]};
     RETURN_IF_NOT_OK(temp_input->Reshape(toShape));
 
     int32_t top = crop_het_ - input->shape()[0];  // number of pixels to pad (top and bottom)
@@ -112,8 +115,8 @@ Status CenterCropOp::Compute(const std::shared_ptr<Tensor> &input, std::shared_p
     auto shape_vec{input_shape.AsVector()};
     auto output_shape{(*output)->shape()};
 
-    shape_vec[shape_vec.size()-1] = output_shape[-2];
-    shape_vec[shape_vec.size()-2] = output_shape[-3];
+    shape_vec[shape_vec.size()-3] = output_shape[-3];
+    shape_vec[shape_vec.size()-2] = output_shape[-2];
     TensorShape output_shape_new{shape_vec};
     RETURN_IF_NOT_OK((*output)->Reshape(output_shape_new));
 
