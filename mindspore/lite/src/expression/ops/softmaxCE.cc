@@ -17,12 +17,12 @@
 #include "src/expression/ops/softmaxCE.h"
 #include "include/api/net.h"
 #include "src/cxx_api/expression/node_impl.h"
-
+#include "src/expression/ops/reduce.h"
 namespace mindspore {
 
 namespace NN {
-Node *SoftmaxCrossEntropy() {
-  auto lite_node = lite::NN::SoftmaxCrossEntropy();
+Node *SoftmaxCrossEntropy(const SoftMaxCrossEntropyCfg &cfg) {
+  auto lite_node = lite::NN::SoftmaxCrossEntropy(cfg);
   return NodeImpl::Connect(lite_node);
 }
 }  // namespace NN
@@ -44,6 +44,32 @@ SoftmaxCrossEntropyM::SoftmaxCrossEntropyM() {
   expr_.emplace_back(e);
 }
 
+Node* SoftmaxCrossEntropyM::GetReductionNode(const std::string &mode, const std::vector<int> &axis) {
+  if (mode == "mean") {
+    return NN::ReduceMean(false, axis);
+  } else if (mode == "sum") {
+    return NN::ReduceSum(false, axis);
+  } else {
+    return nullptr;
+  }
+}
+
+SoftmaxCrossEntropyM::SoftmaxCrossEntropyM(const SoftMaxCrossEntropyCfg &cfg) : SoftmaxCrossEntropyM() {
+  std::vector<int> axis = {0};
+  reduce_ = GetReductionNode(cfg.reduction, axis);
+  if (reduce_ != nullptr) {
+    PushOp(reduce_);
+  }
+}
+
+std::vector<EXPR *> SoftmaxCrossEntropyM::construct(const std::vector<EXPR *> &inputs) {
+  auto y = Node::construct(inputs);
+  if (reduce_ != nullptr) {
+    y = (*reduce_)({y.front()});
+  }
+  return y;
+}
+
 std::vector<EXPR *> SoftmaxCrossEntropyM::Grad(EXPR *expr) { return {this->expr(1)}; }
 
 int SoftmaxCrossEntropyM::UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) {
@@ -57,8 +83,8 @@ int SoftmaxCrossEntropyM::UnPopulate(const std::unique_ptr<schema::CNodeT> &cnod
 }
 
 namespace NN {
-Node *SoftmaxCrossEntropy() {
-  auto s = new (std::nothrow) SoftmaxCrossEntropyM();
+Node *SoftmaxCrossEntropy(const SoftMaxCrossEntropyCfg &cfg) {
+  auto s = new (std::nothrow) SoftmaxCrossEntropyM(cfg);
   if (s == nullptr) {
     MS_LOG(ERROR) << "Cannot allocate softmax node";
   }

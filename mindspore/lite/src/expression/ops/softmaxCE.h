@@ -19,8 +19,10 @@
 
 #include <vector>
 #include <memory>
+#include <string>
 #include "src/expression/node.h"
 #include "inner/model_generated.h"
+#include "include/api/cfg.h"
 
 namespace mindspore {
 namespace lite {
@@ -28,12 +30,17 @@ namespace lite {
 class SoftmaxCrossEntropyM : public Node {
  public:
   SoftmaxCrossEntropyM();
+  explicit SoftmaxCrossEntropyM(const SoftMaxCrossEntropyCfg &cfg);
   std::vector<EXPR *> Grad(EXPR *expr) override;
   int UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) override;
+  std::vector<EXPR *> construct(const std::vector<EXPR *> &inputs) override;
+ private:
+  Node* GetReductionNode(const std::string &mode, const std::vector<int> &axis);
+  Node* reduce_ = nullptr;
 };
 
 namespace NN {
-Node *SoftmaxCrossEntropy();
+Node *SoftmaxCrossEntropy(const SoftMaxCrossEntropyCfg &cfg);
 }  // namespace NN
 
 }  // namespace lite

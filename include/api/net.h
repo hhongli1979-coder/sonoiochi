@@ -97,7 +97,7 @@ Node *Relu();
 Node *ReLU6();
 Node *Sigmoid();
 Node *Softmax(int axis = -1);
-Node *SoftmaxCrossEntropy();
+Node *SoftmaxCrossEntropy(const SoftMaxCrossEntropyCfg &cfg);
 Node *MaxPool2D(const PoolingConfig &cfg);
 Node *Flatten();
 
