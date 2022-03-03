@@ -16,6 +16,8 @@
 #include "common/common.h"
 #include "include/api/types.h"
 #include "minddata/dataset/core/de_tensor.h"
+#include "minddata/dataset/core/tensor.h"
+#include "minddata/dataset/core/tensor_shape.h"
 #include "minddata/dataset/include/dataset/audio.h"
 #include "minddata/dataset/include/dataset/execute.h"
 #include "minddata/dataset/include/dataset/transforms.h"
