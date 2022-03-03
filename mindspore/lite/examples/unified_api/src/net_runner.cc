@@ -32,6 +32,8 @@
 #include "include/api/callback/ckpt_saver.h"
 #include "include/api/callback/train_accuracy.h"
 #include "include/api/callback/lr_scheduler.h"
+#include "include/api/cfg.h"
+#include "include/api/net.h"
 #include "src/utils.h"
 #include "include/dataset/datasets.h"
 #include "include/dataset/vision_lite.h"
@@ -127,10 +129,30 @@ void NetRunner::InitAndFigureInputs() {
   context->MutableDeviceInfo().push_back(cpu_context);
 
   Status status;
+  auto cfg = std::make_shared<mindspore::TrainCfg>();
+  if (enable_fp16_) {
+    cfg.get()->optimization_level_ = mindspore::kO2;
+  }
+  model_ = new mindspore::Model();
+  MS_ASSERT(model_ != nullptr);
+
   if (build_expr_ == true) {
-      auto lenet = std::make_shared<Lenet5>();
-      // graph_ = new mindspore::Graph(lenet);
-      MS_ASSERT(graph_ != nullptr);
+    auto lenet = std::make_shared<Lenet5>();
+    graph_ = new mindspore::Graph(lenet);
+    MS_ASSERT(graph_ != nullptr);
+    auto graphWithLoss = mindspore::NN::GraphWithLoss(graph_, mindspore::NN::SoftmaxCrossEntropy());
+    mindspore::AdamConfig AdamCfg;
+    AdamCfg.learning_rate_ = 1e-2;
+    auto optimizer = mindspore::NN::Adam(lenet->trainable_params(), AdamCfg);
+    auto inputM = mindspore::NN::Input({batch_size_, 32, 32, 1});
+    auto labelM = mindspore::NN::Input({batch_size_, 10});
+    auto label = labelM->Create("label");
+    auto input = inputM->Create("input");
+    status = model_->BuildTrain(mindspore::GraphCell(*graphWithLoss), optimizer, {input, label}, context, cfg);
+    if (status != mindspore::kSuccess) {
+      std::cout << "Error " << status << " during build of backward graph ";
+      MS_ASSERT(status != mindspore::kSuccess);
+    }
   } else {
     graph_ = new mindspore::Graph();
     MS_ASSERT(graph_ != nullptr);
@@ -139,19 +161,11 @@ void NetRunner::InitAndFigureInputs() {
       std::cout << "Error " << status << " during serialization of graph " << ms_file_;
       MS_ASSERT(status != mindspore::kSuccess);
     }
-  }
-  auto cfg = std::make_shared<mindspore::TrainCfg>();
-  if (enable_fp16_) {
-    cfg.get()->optimization_level_ = mindspore::kO2;
-  }
-
-  model_ = new mindspore::Model();
-  MS_ASSERT(model_ != nullptr);
-
-  status = model_->Build(mindspore::GraphCell(*graph_), context, cfg);
-  if (status != mindspore::kSuccess) {
-    std::cout << "Error " << status << " during build of model " << ms_file_;
-    MS_ASSERT(status != mindspore::kSuccess);
+    status = model_->Build(mindspore::GraphCell(*graph_), context, cfg);
+    if (status != mindspore::kSuccess) {
+      std::cout << "Error " << status << " during build of model " << ms_file_;
+      MS_ASSERT(status != mindspore::kSuccess);
+    }
   }
 
   acc_metrics_ = std::shared_ptr<AccuracyMetrics>(new AccuracyMetrics);
@@ -165,6 +179,7 @@ void NetRunner::InitAndFigureInputs() {
   batch_size_ = nhwc_input_dims.at(0);
   h_ = nhwc_input_dims.at(1);
   w_ = nhwc_input_dims.at(kNCHWCDim);
+  std::cout << "h_=" << h_ << "w_=" << w_ << std::endl;
 }
 
 float NetRunner::CalculateAccuracy(int max_tests) {
