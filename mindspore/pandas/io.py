@@ -15,7 +15,7 @@
 import csv
 import pandas
 import pandas._libs.lib as lib
-from pandas._typing import CompressionOptions, FilePathOrBuffer, StorageOptions
+from pandas._typing import CompressionOptions, StorageOptions
 import pathlib
 from typing import Union, IO, AnyStr, Sequence, Dict, List, Optional, Any
 
