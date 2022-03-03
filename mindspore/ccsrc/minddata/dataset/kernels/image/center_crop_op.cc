@@ -45,7 +45,7 @@ Status CenterCropOp::Compute(const std::shared_ptr<Tensor> &input, std::shared_p
 
   /* reshape input to hwc */
   TensorShape input_shape = input->shape();
-  TensorShape toShape({input_shape[-2], input_shape[-1], input->size()/input_shape[-2]*input_shape[-1]});
+  TensorShape toShape{input_shape[-2], input_shape[-1], input->Size()/input_shape[-2]*input_shape[-1]};
   RETURN_IF_NOT_OK(input->Reshape(toShape));
 
   int32_t top = crop_het_ - input->shape()[0];  // number of pixels to pad (top and bottom)
