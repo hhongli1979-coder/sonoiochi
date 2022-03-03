@@ -120,6 +120,17 @@ Status OpAdapterImpl::SetOpSubgraphFunc(const OperatorPtr &op, int index,
   return NOT_FOUND;
 }
 
+Status OpAdapterImpl::SetOpSubgraphFunc(const OperatorPtr &op, const std::shared_ptr<std::vector<DfGraph>> &subgraphs) {
+  MS_EXCEPTION_IF_NULL(op);
+  if (subgraph_map_.size() != subgraphs->size()) {
+    return INVALID_ARGUMENT;
+  }
+  for (size_t i = 0; i < subgraphs->size(); i++) {
+    subgraph_map_.at(i).set_subgraph(op, std::make_shared<DfGraph>((*subgraphs)[i]));
+  }
+  return SUCCESS;
+}
+
 Status OpAdapterImpl::SetCustomOpInput(const CusOperatorPtr &op, int index, const OperatorPtr &input) {
   MS_EXCEPTION_IF_NULL(op);
   MS_EXCEPTION_IF_NULL(input);
@@ -335,23 +346,31 @@ Status OpAdapterImpl::UpdateMultiOutputDesc(const OperatorPtr &op, const abstrac
   auto tuple_shp = dyn_cast<abstract::TupleShape>(shp);
   MS_EXCEPTION_IF_NULL(tuple_shp);
 
+  if (!output_map_.empty() && !dyn_output_map_.empty()) {
+    MS_LOG(ERROR) << "This op should not have output map and dynamic output map both";
+    return FAILED;
+  }
+
   size_t output_size = 0;
   bool is_custom_op = IsCustomOp(op);
   if (is_custom_op) {
     output_size = GetCustomOpOutputSize(std::dynamic_pointer_cast<CustomOperator>(op));
-  } else {
+  } else if (!output_map_.empty()) {
     output_size = output_map_.size();
   }
 
-  if (output_size == 0) {
+  if ((output_size == 0) && dyn_output_map_.empty()) {
     MS_LOG(INFO) << "This op does not have output map";
     return FAILED;
   }
 
-  if (output_size != tuple_shp->shape().size()) {
+  if ((output_size != tuple_shp->shape().size()) && dyn_output_map_.empty()) {
     MS_LOG(ERROR) << "output_map is not equal tuple_shape size";
     return FAILED;
   }
+
+  MS_LOG(INFO) << "update multi output desc for op: " << op->GetName()
+               << " tuple_shape size: " << tuple_shp->shape().size();
 
   for (size_t i = 0; i < tuple_shp->shape().size(); ++i) {
     auto tuple_type = dyn_cast<Tuple>(type);
@@ -363,17 +382,22 @@ Status OpAdapterImpl::UpdateMultiOutputDesc(const OperatorPtr &op, const abstrac
       MS_LOG(ERROR) << "Create output descriptor failed!";
       return FAILED;
     }
+    MS_LOG(INFO) << "type: " << *type_elem;
 
     if (is_custom_op) {
       (void)std::dynamic_pointer_cast<CustomOperator>(op)->UpdateOutputDesc((*cus_output_map_)[op->GetOpType()][i],
                                                                             *desc);
-    } else {
+    } else if (!output_map_.empty()) {
       auto it = output_map_.find(i);
       if (it != output_map_.end()) {
         it->second.update_out_desc(op, *desc);
       }
+    } else {
+      auto it = dyn_output_map_.begin();
+      it->second.update_dyn_output_desc(op, i, *desc);
     }
   }
+  MS_LOG(INFO) << "update multi output desc end...";
   return SUCCESS;
 }
 
@@ -492,6 +516,24 @@ void OpAdapterImpl::updateOutputDesc(const OperatorPtr &op, const abstract::Base
 
   // Need to update input_desc while the output_desc is updated
   updateInputDesc(op, node);
+}
+
+void OpAdapterImpl::updateOutputDesc(const OperatorPtr &op, const abstract::BaseShapePtr &shp, const TypePtr &type,
+                                     const std::string &format) {
+  if (op == nullptr) {
+    MS_LOG(ERROR) << "op is nullptr";
+    return;
+  }
+  MS_LOG(INFO) << "Op name is " << op->GetName();
+  if (dyn_cast<abstract::TupleShape>(shp) != nullptr) {
+    if (UpdateMultiOutputDesc(op, shp, type, format) != SUCCESS) {
+      return;
+    }
+  } else {
+    MS_LOG(WARNING) << "Update output desc failed, unknown output shape type";
+    return;
+  }
+  return;
 }
 
 int OpAdapterImpl::setAttr(const OperatorPtr &op, const std::string &attr_key, const ValuePtr &attr_value) {
