@@ -61,6 +61,18 @@ def to_pandas(partitions):
         output_df = pandas.concat(row_dfs)
     return output_df
 
+def values(partitions):
+    if isinstance(partitions[0,0].get(), pandas.Series) and partitions.shape[1] == 1:
+        output_df = pandas.concat([row_part[0].get() for row_part in partitions])
+    elif isinstance(partitions[0,0].get(), pandas.Series) and partitions.shape[0] == 1:
+        output_df = pandas.concat([col_part.get() for col_part in partitions[0]])
+    elif isinstance(partitions[0,0].get(), pandas.DataFrame):
+        row_dfs = [pandas.concat([part.get() for part in row_parts], axis=1) for row_parts in partitions]
+        output_df = pandas.concat(row_dfs)
+    else:
+        output_df = [ part for row_parts in partitions  for part in row_parts[0].get()] 
+    return output_df
+
 
 def axis_partition(partitions, axis):
     """Perform repartitioning along given axis.
@@ -511,3 +523,6 @@ def update(partitions, new_partitions):
         ]
     )
     return output_partitions
+
+def flush(partitions):
+    return partitions

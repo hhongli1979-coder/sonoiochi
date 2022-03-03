@@ -6,7 +6,7 @@ from functools import partial
 
 from .ds_partition import DSPartition as Partition
 from .multithread_operators import to_csv
-from .partition_operators import get_axis_repart_range
+from .partition_operators import get_axis_repart_range, values
 
 import mindspore.pandas as mpd
 if mpd.config.concurrency == "multiprocess":
@@ -31,6 +31,9 @@ def append_func_queue(partitions, func):
 
 
 def apply_func_queue(partitions):
+    # return immediately if there is no work to do
+    if not partitions[0,0].func_queue:
+        return partitions
     output_partitions = np.ndarray(partitions.shape, dtype=object)
     input_futures = {}
     for row_parts in partitions:
@@ -137,6 +140,38 @@ def repartition(parts, output_shape, mblock_size):
             col_size = col_len // part_col_size if col_len % part_col_size == 0 else col_len // part_col_size + 1
             col_slices = [slice(start, start + part_col_size) for start in [j * part_col_size for j in range(col_size)]]
 
+        def slice_task(df, i, j, row_slice, col_slice, is_series=False):
+            if is_series:
+                return Partition.put(df.iloc[row_slice].copy(), (i, j), container_type=pandas.Series)
+            elif type(df) == list:
+                return Partition.put(df[row_slice].copy(), (i, j))
+            elif col_slice is None:
+                return Partition.put(df.iloc[row_slice].copy(), (i, j))
+            elif row_slice is None:
+                return Partition.put(df.iloc[:, col_slice].copy(), (i, j))
+            else:
+                return Partition.put(df.iloc[row_slice, col_slice].copy(), (i, j))
+
+        df = input_part.get()
+        output_parts = np.ndarray((row_size, col_size), dtype=object)
+        with concurrent.futures.ThreadPoolExecutor() as executor:
+            future_parts = {}
+            if is_series or col_quot == 0:
+                for rs, i in zip(row_slices, range(row_size)):
+                    future_parts[executor.submit(slice_task, df, i, 0, rs, None, is_series)] = (i, 0)
+            elif row_quot == 0:
+                for cs, j in zip(col_slices, range(col_size)):
+                    future_parts[executor.submit(slice_task, df, 0, j, None, cs)] = (0, j)
+            else:
+                for rs, i in zip(row_slices, range(row_size)):
+                    for cs, j in zip(col_slices, range(col_size)):
+                        future_parts[executor.submit(slice_task, df, i, j, rs, cs)] = (i, j)
+
+            for future in concurrent.futures.as_completed(future_parts):
+                coord = future_parts[future]
+                output_parts[coord] = future.result()
+        return output_parts
+        '''
         output_partitions = np.ndarray((row_size, col_size), dtype=object)
         if is_series:
             for rs, i in zip(row_slices, range(row_size)):
@@ -150,6 +185,7 @@ def repartition(parts, output_shape, mblock_size):
                     output_part = Partition(future_id, meta_data_id, coord=(i, j))
                     output_partitions[output_part.coord] = output_part
         return output_partitions
+        '''
     else:
         cur_rp, cur_cp = parts.shape
         if cur_rp != row_size:
@@ -412,3 +448,12 @@ def update(partitions, new_partitions):
     for rowpart, newrowpart in zip(partitions, new_partitions):
         for part, new_part in zip(rowpart, newrowpart):
             part.update(new_part)
+
+def flush(partitions):
+    partitions = apply_func_queue(partitions)
+
+    input_futures = {part.data_id: part for row_parts in partitions for part in row_parts}
+    pending_ids = list(input_futures.keys())
+    while len(pending_ids) > 0:
+        ready_ids, pending_ids = Scheduler.wait(pending_ids)
+    return partitions

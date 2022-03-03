@@ -163,3 +163,7 @@ class FunctionFactory:
     @classmethod
     def replace(cls, **kwargs):
         return cls.ff_.Replace(**kwargs)
+
+    @classmethod
+    def to_list(cls):
+        return cls.ff_.to_list()

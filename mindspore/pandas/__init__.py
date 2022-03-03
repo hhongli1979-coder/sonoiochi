@@ -30,7 +30,8 @@ from .groupby import (DataFrameGroupBy, SeriesGroupBy)
 from .io import (read_csv, from_numpy)
 from .series import (Series)
 from .resampling import Resampler
+from .parallel import Parallel
 
-__all__ = ["DataFrame", "concat", "read_csv", "from_numpy", "Series", "to_datetime", "date_range", "Resampler"]
+__all__ = ["DataFrame", "concat", "read_csv", "from_numpy", "Series", "to_datetime", "date_range", "Resampler", "Parallel"]
 
 __all__.sort()

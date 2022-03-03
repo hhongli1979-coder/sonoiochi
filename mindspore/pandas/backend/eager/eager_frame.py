@@ -168,10 +168,14 @@ class EagerFrame(BaseFrame):
         return output_eagerframe
 
     def map(self, map_func):
-        if mpd.config.concurrency in ["multiprocess", "plasma", "ray"]:
-            output_partitions = self.ops.map(self.partitions, map_func, fuse=True)
+        if self.partitions.shape == (1,1):
+            frame = self.repartition(mpd.config.partition_shape)
         else:
-            output_partitions = self.ops.map(self.partitions, map_func)
+            frame = self
+        if mpd.config.concurrency in ["multiprocess", "plasma", "ray"]:
+            output_partitions = frame.ops.map(frame.partitions, map_func, fuse=True)
+        else:
+            output_partitions = frame.ops.map(frame.partitions, map_func)
         return EagerFrame(output_partitions)
 
     def injective_map(self, func):
@@ -214,7 +218,15 @@ class EagerFrame(BaseFrame):
         return EagerFrame(output_partitions)
 
     def to_pandas(self):
+        self.ops.flush(self.partitions)
         return self.ops.to_pandas(self.partitions)
+
+    def values(self):
+        self.ops.flush(self.partitions)
+        return self.ops.values(self.partitions)
+
+    def flush(self):
+        self.partitions = self.ops.flush(self.partitions)
 
     def apply_on_axis(self, func, axis):
         """Apply the given function along axis
@@ -253,10 +265,12 @@ class EagerFrame(BaseFrame):
         return self.ops.to_csv(self.partitions, path_or_buf, **kwargs)
 
     def get_column_widths_of_partitions(self):
+        self.ops.flush(self.partitions)
         col_widths = [part.num_cols for part in self.partitions[0]]
         return col_widths
 
     def get_row_lengths_of_partitions(self):
+        self.ops.flush(self.partitions)
         row_lengths = [part.num_rows for part in self.partitions[:, 0]]
         return row_lengths
 

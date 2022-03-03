@@ -166,6 +166,9 @@ class DataFrame(PlanOpMixin):
     def to_pandas(self):
         return self.backend_frame.to_pandas()
 
+    def to_parallel(self):
+        return self._qc.to_parallel(self)
+
     def align(self,
               other,
               join='outer',

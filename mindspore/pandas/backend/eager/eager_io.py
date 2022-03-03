@@ -176,6 +176,16 @@ def create_backend_frame(data, index, columns, container_type=pandas.DataFrame):
         else:
             pandas_series = pandas.Series(data, index=index)
             return from_pandas(pandas_series, container_type=container_type)
+    elif container_type == mpd.Parallel:
+        if isinstance(data, list):
+            partition = Partition.put(data, (0, 0), container_type=container_type)
+            output_frame = EagerFrame(np.array([[partition]]))  # single partition
+
+            # TODO: add code to figure out repartition shape
+            output_frame = output_frame.repartition((mpd.config.partition_shape[0], 1))
+            return output_frame 
+        else:
+            raise ("Error container type not known", container_type, type(data))
     else:
         if isinstance(data, np.ndarray):
             return from_numpy(data, index=index, columns=columns)
