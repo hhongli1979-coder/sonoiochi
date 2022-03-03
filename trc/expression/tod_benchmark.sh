@@ -6,8 +6,8 @@ models_path=${system_test}/models_train
 epoch_num=1
 threads=1
 in_folder=${base}/trc/system_test/train_io
-debug="gdb --args"
-#debug="valgrind --leak-check=full"
+#debug="gdb --args"
+debug="valgrind --leak-check=full --log-file=valgrind.txt"
 
 case "${test_case}" in 
    1) 

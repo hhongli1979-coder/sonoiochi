@@ -49,7 +49,7 @@ typedef std::shared_ptr<lite::LiteSession>(CreateTrainSessionProto)(std::shared_
                                                                     lite::InnerContext *context);
 CreateTrainSessionProto *CreateTrainSessionCallbackHolder(CreateTrainSessionProto *proto = nullptr);
 
-using ExpressionLoader = std::function<std::shared_ptr<Net>(const char *)>;
+using ExpressionLoader = std::function<Status(const char *, Graph *)>;
 ExpressionLoader CreateExpressionLoader(ExpressionLoader loader = nullptr);
 
 namespace session {

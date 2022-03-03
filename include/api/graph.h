@@ -24,6 +24,7 @@
 #include "include/api/types.h"
 
 namespace mindspore {
+class NetData;
 class Net;
 
 class MS_API Graph {
@@ -38,8 +39,7 @@ class MS_API Graph {
   explicit Graph(std::shared_ptr<GraphData> &&graph_data);
   explicit Graph(std::nullptr_t);
   explicit Graph(Type executable);
-  explicit Graph(const std::shared_ptr<Net> &net);
-  virtual ~Graph();
+  explicit Graph(const std::shared_ptr<NetData> &net_data);
 
   enum ModelType ModelType() const;
   bool operator==(std::nullptr_t) const;
@@ -52,7 +52,7 @@ class MS_API Graph {
   friend class NetImpl;
   friend class Model;
   std::shared_ptr<GraphData> graph_data_;
-  std::shared_ptr<Net> net_;
+  std::shared_ptr<NetData> net_data_;
   Type graph_type_ = kExecutableGraph;
 };
 }  // namespace mindspore

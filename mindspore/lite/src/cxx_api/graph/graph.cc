@@ -28,10 +28,8 @@ Graph::Graph(std::shared_ptr<GraphData> &&graph_data) : graph_data_(graph_data) 
 
 Graph::Graph(Graph::Type type) : graph_type_(type) {}
 
-Graph::Graph(const std::shared_ptr<Net> &net) : net_(net), graph_type_(kExpressionGraph) {}
-
-Graph::~Graph() {}
-
+Graph::Graph(const std::shared_ptr<NetData> &net_data) : net_data_(net_data), graph_type_(kExpressionGraph) {}
+  
 Graph::Graph(std::nullptr_t) : graph_data_(nullptr) {}
 
 bool Graph::operator==(std::nullptr_t) const { return graph_data_ == nullptr; }

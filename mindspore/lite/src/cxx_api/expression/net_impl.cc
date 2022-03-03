@@ -68,7 +68,7 @@ NetImpl::~NetImpl() {}
 
 NetImpl::NetImpl(std::shared_ptr<Net> p) { pnet_ = p; }
 
-NetImpl::NetImpl(Graph *g) { pnet_ = g->net_; }
+NetImpl::NetImpl(Graph *g) { pnet_ = g->net_data_->net(); }
 
 std::vector<lite::EXPR *> NetImpl::construct(const std::vector<lite::EXPR *> &inputs) {
   auto in = Expr::convert(inputs);
@@ -84,23 +84,25 @@ Net *NetImpl::Connect(std::shared_ptr<Net> net, lite::Net *lnet) {
   return net.get();
 }
 
-std::shared_ptr<Net> NetImpl::Import(const char *model_buf) {
+Status NetImpl::Import(const char *model_buf, Graph *graph) {
   auto mg = schema::GetMetaGraph(model_buf);
   auto net = new (std::nothrow) Net();
   if (net == nullptr) {
     MS_LOG(ERROR) << "Cannot allocate network";
-    return nullptr;
+    return kLiteMemoryFailed;
   }
   auto shared_net = net->shared_from_this();
   lite::Import import;
   auto lite_net = import.ImportMs(mg);
   if (lite_net == nullptr) {
     MS_LOG(ERROR) << "failed to import net";
-    return nullptr;
+    return kLiteMemoryFailed;
   }
   lite_net->SetRealOutput();
   Connect(shared_net, lite_net);
-  return shared_net;
+  auto shared = std::make_shared<NetData>(shared_net);
+  *graph = Graph(shared);
+  return kSuccess;
 }
 
 Status NetImpl::TrainNet(Node *optimizer, const std::vector<Expr *> &inputs) {
@@ -150,8 +152,19 @@ void NetImpl::ReplaceNet(Graph *g, std::shared_ptr<Net> n) {
   auto lite_net = impl->net();
   lite_net->set_impl(nullptr);
   net->impl_ = nullptr;*/
-  g->net_.swap(n);
+  g->net_data_->net().swap(n);
 }
+
+void NetImpl::Release() {
+  pnet_.reset();
+}
+
+
+NetData::~NetData() {
+  net_->impl_->Release();
+}
+
+NetData::NetData(const std::shared_ptr<Net> &net) : net_(net) {}
 
 class NetImplSetUp {
  public:

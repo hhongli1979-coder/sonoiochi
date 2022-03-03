@@ -34,6 +34,7 @@ class NodeImpl;
 class NetImpl;
 class NodeSet;
 class Graph;
+class NetData;
 
 class NetBase {
  public:
@@ -76,6 +77,7 @@ class Net : public NetBase, public std::enable_shared_from_this<Net> {
 
  private:
   friend NetImpl;
+  friend NetData;
   std::shared_ptr<NetImpl> impl_;
 };
 

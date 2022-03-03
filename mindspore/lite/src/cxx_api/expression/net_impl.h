@@ -55,6 +55,17 @@ class NetWithLoss : public Net {
   Node *loss_fn_;
 };
 
+class NetData {
+  public:
+  explicit NetData(const std::shared_ptr<Net> &net);
+  virtual ~NetData();
+  void set_net(std::shared_ptr<Net> net) {net_ = net;}
+  std::shared_ptr<Net> &net() {return net_;}
+  private:
+  std::shared_ptr<Net> net_;
+};
+
+
 class NetImpl {
  public:
   virtual ~NetImpl();
@@ -76,14 +87,15 @@ class NetImpl {
   std::vector<lite::EXPR *> construct(const std::vector<lite::EXPR *> &inputs);
   static std::shared_ptr<mindspore::NetImpl> &GetImpl(Net *net) { return net->impl_; }
   static Net *Connect(std::shared_ptr<Net> net, lite::Net *lnet);
-  static std::shared_ptr<Net> GetNet(const Graph &g) { return g.net_; }
-  static void SetNet(Graph *g, std::shared_ptr<Net> n) { g->net_ = n; }
+  static std::shared_ptr<Net> &GetNet(const Graph &g) { return g.net_data_->net(); }
+  static void SetNet(Graph *g, std::shared_ptr<Net> n) { g->net_data_->set_net(n); }
   static void ReplaceNet(Graph *g, std::shared_ptr<Net> n);
-  static std::shared_ptr<Net> Import(const char *model_buf);
+  static Status Import(const char *model_buf, Graph *graph);
   Status TrainNet(Node *optimizer, const std::vector<Expr *> &inputs);
   const std::vector<int> InputShape(int idx);
   const std::vector<int> OutputShape(int idx);
   Graph *MakeMs();
+  void Release();
 
  private:
   std::shared_ptr<Net> pnet_;
