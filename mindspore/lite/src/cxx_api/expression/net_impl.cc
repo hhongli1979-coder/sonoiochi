@@ -91,7 +91,6 @@ Status NetImpl::Import(const char *model_buf, Graph *graph) {
     MS_LOG(ERROR) << "Cannot allocate network";
     return kLiteMemoryFailed;
   }
-  auto shared_net = net->shared_from_this();
   lite::Import import;
   auto lite_net = import.ImportMs(mg);
   if (lite_net == nullptr) {
@@ -99,8 +98,8 @@ Status NetImpl::Import(const char *model_buf, Graph *graph) {
     return kLiteMemoryFailed;
   }
   lite_net->SetRealOutput();
-  Connect(shared_net, lite_net);
-  *graph = Graph(shared_net);
+  Connect(net->shared_from_this(), lite_net);
+  *graph = Graph(net);
   return kSuccess;
 }
 

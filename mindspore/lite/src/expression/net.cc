@@ -253,7 +253,6 @@ const std::vector<int> Net::InputShape(int idx) {
 }
 
 Net::~Net() {
-  std::cout << "erase (" << this << ") " << name() << std::endl;
   if (impl_ != nullptr) {
     impl_->erase_net();
     auto pnet = impl_->pnet();

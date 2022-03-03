@@ -34,7 +34,12 @@ class NodeImpl {
 class NetImpl {
 }
 
-Graph *-- Net
+class NetData {
+
+}
+
+Graph *-- NetData
+NetData *-- Net
 Net <|--NetBase
 Node <|-- NetBase
 Net *-- NetImpl
