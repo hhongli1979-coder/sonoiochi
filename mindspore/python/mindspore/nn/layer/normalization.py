@@ -61,22 +61,11 @@ class _BatchNorm(Cell):
         """Initialize _BatchNorm."""
         super(_BatchNorm, self).__init__()
         validator.check_value_type('num_features', num_features, [int], self.cls_name)
-        if num_features < 1:
-            raise ValueError(f"For '{self.cls_name}', the 'num_features' must be at least 1, but got {num_features}.")
-
-        if momentum < 0 or momentum > 1:
-            raise ValueError(f"For '{self.cls_name}', the 'momentum' should be a number in range [0, 1], "
-                             f"but got {momentum}.")
         self.input_dims = input_dims
         self.format = validator.check_string(data_format, ['NCHW', 'NHWC'], 'format', self.cls_name)
-        if context.get_context("device_target") != "GPU" and self.format == "NHWC":
-            raise ValueError(f"For '{self.cls_name}', the 'NHWC' format only support in GPU target, but got device "
-                             f"target {context.get_context('device_target')}.")
         self.use_batch_statistics = use_batch_statistics
-        if self.use_batch_statistics is not None and not isinstance(self.use_batch_statistics, bool):
-            raise ValueError(f"For '{self.cls_name}', the 'use_batch_statistics' should be a boolean value or None,"
-                             f" but got {use_batch_statistics}.")
         self.num_features = num_features
+        self._check_param(momentum)
         self.eps = eps
         self.moving_mean = Parameter(initializer(
             moving_mean_init, num_features), name="mean", requires_grad=False)
@@ -158,6 +147,24 @@ class _BatchNorm(Cell):
         self.mul_var = P.Mul().shard(data_parallel_strategy_one)
         self.assign_sub_mean = P.AssignSub().shard(data_parallel_strategy)
         self.assign_sub_var = P.AssignSub().shard(data_parallel_strategy)
+        self.expand_dims = P.ExpandDims()
+        self.squeeze_2 = P.Squeeze(2)
+        self.squeeze_3 = P.Squeeze(3)
+
+    def _check_param(self, momentum):
+        """ Check batchnorm parameters are valid. """
+        if self.num_features < 1:
+            raise ValueError(f"For '{self.cls_name}', 'num_features' must be at least 1, but got {self.num_features}.")
+
+        if momentum < 0 or momentum > 1:
+            raise ValueError(f"For '{self.cls_name}', the 'momentum' should be a number in range [0, 1], "
+                             f"but got {momentum}.")
+        if context.get_context("device_target") != "GPU" and self.format == "NHWC":
+            raise ValueError(f"For '{self.cls_name}', the 'NHWC' format only support in GPU target, but got device "
+                             f"target {context.get_context('device_target')}.")
+        if self.use_batch_statistics is not None and not isinstance(self.use_batch_statistics, bool):
+            raise ValueError(f"For '{self.cls_name}', the 'use_batch_statistics' should be a boolean value or None,"
+                             f" but got {self.use_batch_statistics}.")
 
     def _check_data_dim(self, x):
         raise NotImplementedError
@@ -207,32 +214,26 @@ class _BatchNorm(Cell):
 
     def construct(self, x):
         _shape_check_bn(self.shape(x), self.input_dims, self.cls_name)
-        if self.use_batch_statistics is None:
-            if self.training:
-                return self.bn_train(x,
-                                     self.gamma,
-                                     self.beta,
-                                     self.moving_mean,
-                                     self.moving_variance)[0]
-            if not self.training:
-                return self.bn_infer(x,
-                                     self.gamma,
-                                     self.beta,
-                                     self.moving_mean,
-                                     self.moving_variance)[0]
+        if self.input_dims == '1d' and self._target == "Ascend":
+            x = self.expand_dims(x, 2)
+            x = self.expand_dims(x, 3)
+        if self.use_batch_statistics or self.training:
+            output = self.bn_train(x,
+                                   self.gamma,
+                                   self.beta,
+                                   self.moving_mean,
+                                   self.moving_variance)[0]
 
-        if self.use_batch_statistics:
-            return self.bn_train(x,
-                                 self.gamma,
-                                 self.beta,
-                                 self.moving_mean,
-                                 self.moving_variance)[0]
-
-        return self.bn_infer(x,
-                             self.gamma,
-                             self.beta,
-                             self.moving_mean,
-                             self.moving_variance)[0]
+        else:
+            output = self.bn_infer(x,
+                                   self.gamma,
+                                   self.beta,
+                                   self.moving_mean,
+                                   self.moving_variance)[0]
+        if self.input_dims == '1d' and self._target == "Ascend":
+            output = self.squeeze_3(output)
+            output = self.squeeze_2(output)
+        return output
 
     def extend_repr(self):
         return 'num_features={}, eps={}, momentum={}, gamma={}, beta={}, moving_mean={}, moving_variance={}'.format(
