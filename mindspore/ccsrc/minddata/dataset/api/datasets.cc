@@ -616,10 +616,10 @@ std::shared_ptr<SentencePieceVocab> Dataset::BuildSentencePieceVocabCharIF(
   return vocab;
 }
 
-std::shared_ptr<Vocab> Dataset::BuildVocabCharIF(const std::vector<std::vector<char>> &columns,
-                                                 const std::pair<int64_t, int64_t> &freq_range, int64_t top_k,
-                                                 const std::vector<std::vector<char>> &special_tokens,
-                                                 bool special_first) {
+std::shared_ptr<text::Vocab> Dataset::BuildVocabCharIF(const std::vector<std::vector<char>> &columns,
+                                                       const std::pair<int64_t, int64_t> &freq_range, int64_t top_k,
+                                                       const std::vector<std::vector<char>> &special_tokens,
+                                                       bool special_first) {
   auto vocab = std::make_shared<Vocab>();
   auto ds = std::make_shared<BuildVocabNode>(IRNode(), vocab, VectorCharToString(columns), freq_range, top_k,
                                              VectorCharToString(special_tokens), special_first);
@@ -650,7 +650,8 @@ std::shared_ptr<Vocab> Dataset::BuildVocabCharIF(const std::vector<std::vector<c
     MS_LOG(ERROR) << "BuildVocab: Failed to start consumer. Error status: " << rc;
     return nullptr;
   }
-  return vocab;
+  std::shared_ptr<text::Vocab> enclosing_vocab = std::make_shared<text::Vocab>(vocab);
+  return enclosing_vocab;
 }
 #endif
 

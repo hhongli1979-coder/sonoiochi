@@ -45,7 +45,6 @@ class TensorShape;
 class TreeAdapter;
 class TreeAdapterLite;
 class TreeGetters;
-class Vocab;
 
 class DatasetCache;
 class DatasetNode;
@@ -317,10 +316,11 @@ class MS_API Dataset : public std::enable_shared_from_this<Dataset> {
   ///      std::shared_ptr<Dataset> ds = TextFile({vocab_file}, 0, ShuffleMode::kFalse);
   ///      std::shared_ptr<Vocab> vocab = ds->BuildVocab();
   /// \endcode
-  std::shared_ptr<Vocab> BuildVocab(const std::vector<std::string> &columns = {},
-                                    const std::pair<int64_t, int64_t> &freq_range = {0, kDeMaxFreq},
-                                    int64_t top_k = kDeMaxTopk, const std::vector<std::string> &special_tokens = {},
-                                    bool special_first = true) {
+  std::shared_ptr<text::Vocab> BuildVocab(const std::vector<std::string> &columns = {},
+                                          const std::pair<int64_t, int64_t> &freq_range = {0, kDeMaxFreq},
+                                          int64_t top_k = kDeMaxTopk,
+                                          const std::vector<std::string> &special_tokens = {},
+                                          bool special_first = true) {
     return BuildVocabCharIF(VectorStringToChar(columns), freq_range, top_k, VectorStringToChar(special_tokens),
                             special_first);
   }
@@ -634,9 +634,10 @@ class MS_API Dataset : public std::enable_shared_from_this<Dataset> {
     SentencePieceModel model_type, const std::map<std::vector<char>, std::vector<char>> &params);
 
   // Char interface(CharIF) of BuildVocab
-  std::shared_ptr<Vocab> BuildVocabCharIF(const std::vector<std::vector<char>> &columns,
-                                          const std::pair<int64_t, int64_t> &freq_range, int64_t top_k,
-                                          const std::vector<std::vector<char>> &special_tokens, bool special_first);
+  std::shared_ptr<text::Vocab> BuildVocabCharIF(const std::vector<std::vector<char>> &columns,
+                                                const std::pair<int64_t, int64_t> &freq_range, int64_t top_k,
+                                                const std::vector<std::vector<char>> &special_tokens,
+                                                bool special_first);
 };
 
 /// \class SchemaObj

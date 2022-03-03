@@ -24,12 +24,12 @@
 #include <vector>
 
 #include "minddata/dataset/kernels/ir/tensor_operation.h"
+#include "minddata/dataset/text/vocab.h"
 
 namespace mindspore {
 namespace dataset {
 class SentencePieceVocab;
 class Vectors;
-class Vocab;
 
 // Transform operations for text
 namespace text {
@@ -80,7 +80,7 @@ class BasicTokenizerOperation : public TensorOperation {
 
 class BertTokenizerOperation : public TensorOperation {
  public:
-  BertTokenizerOperation(const std::shared_ptr<Vocab> &vocab, const std::string &suffix_indicator,
+  BertTokenizerOperation(const std::shared_ptr<dataset::Vocab> &vocab, const std::string &suffix_indicator,
                          int32_t max_bytes_per_token, const std::string &unknown_token, bool lower_case,
                          bool keep_whitespace, const NormalizeForm normalize_form, bool preserve_unused_token,
                          bool with_offsets);
@@ -94,7 +94,7 @@ class BertTokenizerOperation : public TensorOperation {
   std::string Name() const override { return kBertTokenizerOperation; }
 
  private:
-  std::shared_ptr<Vocab> vocab_;
+  std::shared_ptr<dataset::Vocab> vocab_;
   std::string suffix_indicator_;
   int32_t max_bytes_per_token_;
   std::string unknown_token_;
@@ -157,9 +157,11 @@ class JiebaTokenizerOperation : public TensorOperation {
 
 class LookupOperation : public TensorOperation {
  public:
-  explicit LookupOperation(const std::shared_ptr<Vocab> &vocab, const std::optional<std::string> &unknown_token,
+  explicit LookupOperation(const std::shared_ptr<dataset::Vocab> &vocab,
+                           const std::optional<std::string> &unknown_token,
                            const DataType &data_type);  // Used for C++ API
-  explicit LookupOperation(const std::shared_ptr<Vocab> &vocab, const std::optional<std::string> &unknown_token,
+  explicit LookupOperation(const std::shared_ptr<dataset::Vocab> &vocab,
+                           const std::optional<std::string> &unknown_token,
                            const std::string &data_type);  // Used for Pybind
 
   ~LookupOperation();
@@ -171,7 +173,7 @@ class LookupOperation : public TensorOperation {
   std::string Name() const override { return kLookupOperation; }
 
  private:
-  std::shared_ptr<Vocab> vocab_;
+  std::shared_ptr<dataset::Vocab> vocab_;
   std::optional<std::string> unknown_token_;
   int32_t default_id_;
   DataType data_type_;
@@ -363,9 +365,9 @@ class UnicodeCharTokenizerOperation : public TensorOperation {
 
 class WordpieceTokenizerOperation : public TensorOperation {
  public:
-  explicit WordpieceTokenizerOperation(const std::shared_ptr<Vocab> &vocab, const std::string &suffix_indicator,
-                                       int32_t max_bytes_per_token, const std::string &unknown_token,
-                                       bool with_offsets);
+  explicit WordpieceTokenizerOperation(const std::shared_ptr<dataset::Vocab> &vocab,
+                                       const std::string &suffix_indicator, int32_t max_bytes_per_token,
+                                       const std::string &unknown_token, bool with_offsets);
 
   ~WordpieceTokenizerOperation() = default;
 
@@ -376,7 +378,7 @@ class WordpieceTokenizerOperation : public TensorOperation {
   std::string Name() const override { return kWordpieceTokenizerOperation; }
 
  private:
-  std::shared_ptr<Vocab> vocab_;
+  std::shared_ptr<dataset::Vocab> vocab_;
   std::string suffix_indicator_;
   int32_t max_bytes_per_token_;
   std::string unknown_token_;
