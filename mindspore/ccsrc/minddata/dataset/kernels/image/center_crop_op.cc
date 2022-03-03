@@ -77,7 +77,7 @@ Status CenterCropOp::Compute(const std::shared_ptr<Tensor> &input, std::shared_p
   {
 
     std::ofstream fout;
-    fout.open("test.txt");
+    fout.open("~/mindspore/tests/ut/cpp/test.txt");
     fout << "input rank: " << rank << "input shape: " << input->shape() << std::endl;
 
     
