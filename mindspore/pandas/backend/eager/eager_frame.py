@@ -11,7 +11,7 @@ import mindspore.pandas.backend.eager.multithread_operators as mt_ops
 import mindspore.pandas.backend.eager.partition_operators as st_ops
 import mindspore.pandas.backend.eager.multiprocess_operators as mp_ops
 
-if mpd.config.concurrency in ["multiprocess", "plasma", "ray"]:
+if mpd.config.concurrency in ["multiprocess", "plasma", "ray", "yr"]:
     from .ds_partition import DSPartition as Partition
 else:
     from .partition import Partition
@@ -24,7 +24,7 @@ class EagerFrame(BaseFrame):
         ----------
         partitions: numpy 2D array
         """
-        if mpd.config.concurrency in ["multiprocess", "plasma", "ray"]:
+        if mpd.config.concurrency in ["multiprocess", "plasma", "ray", "yr"]:
             self.ops = mp_ops
         elif mpd.config.concurrency == "multithread":
             self.ops = mt_ops

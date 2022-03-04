@@ -10,6 +10,9 @@ elif mpd.config.concurrency == "plasma":
 elif mpd.config.concurrency == "ray":
     import mindspore.pandas.backend.eager.ray.ray_remote_functions as rf
     from .ray.ray_scheduler import RayScheduler as Scheduler
+elif mpd.config.concurrency == "yr":
+    import mindspore.pandas.backend.eager.yuanrong.yr_remote_functions as rf
+    from .yuanrong.yr_scheduler import YrScheduler as Scheduler
 
 
 class DSPartition(object):
@@ -118,36 +121,35 @@ class DSPartition(object):
         self.data_id, self.meta_data_id = Scheduler.remote(rf._remote_set_index, self.data_id, labels)
 
 
+    def _get_meta_data(self):
+        self._check_apply_queue_internal()
+        if mpd.config.concurrency == "yr":
+            meta_data = Scheduler.get(self.meta_data_id, meta=True)[0]
+        else:
+            meta_data = Scheduler.get(self.meta_data_id)[0]
+        self._num_rows = meta_data.num_rows
+        self._num_cols = meta_data.num_cols
+        self._container_type = meta_data.container_type
+
+
     @property
     def num_rows(self):
         if self._num_rows is None:
-            self._check_apply_queue_internal()
-            values = Scheduler.get(self.meta_data_id)
-            self._num_rows = values[0].num_rows
-            self._num_cols = values[0].num_cols
-            self._container_type = values[0].container_type
+            self._get_meta_data()
         return self._num_rows
 
 
     @property
     def num_cols(self):
         if self._num_cols is None:
-            self._check_apply_queue_internal()
-            values = Scheduler.get(self.meta_data_id)
-            self._num_rows = values[0].num_rows
-            self._num_cols = values[0].num_cols
-            self._container_type = values[0].container_type
+            self._get_meta_data()
         return self._num_cols
 
 
     @property
     def container_type(self):
         if self._container_type is None:
-            self._check_apply_queue_internal()
-            values = Scheduler.get(self.meta_data_id)
-            self._num_rows = values[0].num_rows
-            self._num_cols = values[0].num_cols
-            self._container_type = values[0].container_type
+            self._get_meta_data()
         return self._container_type
 
 
@@ -165,6 +167,7 @@ class DSPartition(object):
         self._num_cols = None
         self._num_rows = None
         self._container_type = None
+
 
 class RemoteMetaData(object):
     def __init__(self, num_rows, num_cols, container_type):

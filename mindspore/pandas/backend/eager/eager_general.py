@@ -3,7 +3,7 @@ import pandas
 import mindspore.pandas as mpd
 from .eager_frame import EagerFrame
 
-if mpd.config.concurrency == "multiprocess" or mpd.config.concurrency == "plasma" or mpd.config.concurrency == "ray":
+if mpd.config.concurrency in ["multiprocess", "plasma", "ray", "yr"]:
     from .ds_partition import DSPartition as Partition
 else:
     from .partition import Partition
