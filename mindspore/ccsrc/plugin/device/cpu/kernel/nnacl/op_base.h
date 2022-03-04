@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -529,6 +529,11 @@ typedef struct QuantMulArg {
   int left_shift_;
   int right_shift_;
 } QuantMulArg;
+
+typedef struct DynamicThreadContext {
+  int64_t calc_num_;
+  float calc_scale_;
+} DynamicThreadContext;
 
 typedef enum ActType { ActType_No, ActType_Relu, ActType_Sigmod, ActType_Relu6, ActType_Prelu } ActType;
 typedef enum PadMode { Pad_pad, Pad_same, Pad_valid } PadMode;

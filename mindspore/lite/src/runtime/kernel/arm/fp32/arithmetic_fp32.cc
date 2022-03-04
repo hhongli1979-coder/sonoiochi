@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -24,6 +24,48 @@ using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_Eltwise;
 
 namespace mindspore::kernel {
+namespace {
+const std::map<std::pair<int, int>, float> dt_arithmetic_scale_map_ = {
+  // {{PrimitiveType_MulFusion, schema::ActivationType_RELU}, 1.0f},
+  // {{PrimitiveType_MulFusion, schema::ActivationType_RELU6}, 1.0f},
+  // {{PrimitiveType_MulFusion, schema::ActivationType_NO_ACTIVATION}, 1.0f},
+
+  // {{PrimitiveType_AddFusion, schema::ActivationType_RELU}, 1.0f},
+  // {{PrimitiveType_AddFusion, schema::ActivationType_RELU6}, 1.0f},
+  // {{PrimitiveType_AddFusion, schema::ActivationType_NO_ACTIVATION}, 1.0f},
+
+  // {{PrimitiveType_SubFusion, schema::ActivationType_RELU}, 1.0f},
+  // {{PrimitiveType_SubFusion, schema::ActivationType_RELU6}, 1.0f},
+  // {{PrimitiveType_SubFusion, schema::ActivationType_NO_ACTIVATION}, 1.0f},
+
+  // {{PrimitiveType_DivFusion, schema::ActivationType_RELU}, 1.0f},
+  // {{PrimitiveType_DivFusion, schema::ActivationType_RELU6}, 1.0f},
+  // {{PrimitiveType_DivFusion, schema::ActivationType_NO_ACTIVATION}, 1.0f},
+
+  // {{PrimitiveType_RealDiv, schema::ActivationType_RELU}, 1.0f},
+  // {{PrimitiveType_RealDiv, schema::ActivationType_RELU6}, 1.0f},
+  // {{PrimitiveType_RealDiv, schema::ActivationType_NO_ACTIVATION}, 1.0f},
+
+  // {{PrimitiveType_LogicalAnd, schema::ActivationType_NO_ACTIVATION}, 1.0f},
+  // {{PrimitiveType_LogicalOr, schema::ActivationType_NO_ACTIVATION}, 1.0f},
+  // {{PrimitiveType_Maximum, schema::ActivationType_NO_ACTIVATION}, 1.0f},
+  // {{PrimitiveType_Minimum, schema::ActivationType_NO_ACTIVATION}, 1.0f},
+  // {{PrimitiveType_FloorMod, schema::ActivationType_NO_ACTIVATION}, 1.0f},
+  // {{PrimitiveType_FloorDiv, schema::ActivationType_NO_ACTIVATION}, 1.0f},
+  // {{PrimitiveType_Mod, schema::ActivationType_NO_ACTIVATION}, 1.0f},
+  // {{PrimitiveType_SquaredDifference, schema::ActivationType_NO_ACTIVATION}, 1.0f},
+};
+}  // namespace
+
+int ArithmeticCPUKernel::SetDynamicThreadContext() {
+  std::pair<int, int> fusion_type = std::make_pair(param_->op_parameter_.type_, param_->activation_type_);
+  if (dt_arithmetic_scale_map_.count(fusion_type) > 0) {
+    dt_context_ = std::make_unique<DynamicThreadContext>();
+    dt_context_->calc_scale_ = dt_arithmetic_scale_map_.at(fusion_type);
+  }
+  return RET_OK;
+}
+
 int ArithmeticCPUKernel::Prepare() {
   CHECK_LESS_RETURN(in_tensors_.size(), C2NUM);
   CHECK_LESS_RETURN(out_tensors_.size(), 1);
@@ -47,6 +89,9 @@ int ArithmeticCPUKernel::Prepare() {
   InitRunFunction(primitive_type);
   if (!InferShapeDone()) {
     return RET_OK;
+  }
+  if (SetDynamicThreadContext() != RET_OK) {
+    return RET_ERROR;
   }
   return ReSize();
 }
@@ -437,9 +482,15 @@ int ArithmeticCPUKernel::Run() {
   }
   output_ptr_ = out_tensors_[0]->data();
   CHECK_NULL_RETURN(output_ptr_);
+
   batch_a_ptr_ = static_cast<uint8_t *>(input0_ptr_);
   batch_b_ptr_ = static_cast<uint8_t *>(input1_ptr_);
   batch_c_ptr_ = static_cast<uint8_t *>(output_ptr_);
+
+  if (dt_context_ != nullptr) {
+    dt_context_->calc_num_ = in_tensors_.at(0)->ElementsNum();
+    op_parameter_->thread_num_ = UpdateThreadNum(this->ms_context_, dt_context_.get(), op_parameter_->thread_num_);
+  }
   auto ret = ParallelLaunch(this->ms_context_, ArithmeticsRun, this, op_parameter_->thread_num_);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "arithmetic failed";
