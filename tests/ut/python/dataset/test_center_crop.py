@@ -175,7 +175,7 @@ def test_center_crop_high_dimensions(height=200, width=200, plot=False):
     center_crop_op = vision.CenterCrop([height, width])
     data1 = data1.map(operations=decode_op, input_columns=["image"])
 
-    data1_batch = data1.batch(batch_size = 2)
+    #data1_batch = data1.batch(batch_size = 2)
     data1_batch = data1_batch.map(operations=center_crop_op, input_columns=["image"])
 
     # Second dataset
