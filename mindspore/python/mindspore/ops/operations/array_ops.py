@@ -10,7 +10,6 @@
 # distributed under the License is distributed on an "AS IS" BASIS,
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
-
 # limitations under the License.
 # ============================================================================
 
@@ -2663,7 +2662,7 @@ class Pack(PrimitiveWithInfer):
         return out
 
 
-class Stack(PrimitiveWithInfer):
+class Stack(Primitive):
     r"""
     Stacks a list of tensors in specified axis.
 
@@ -2707,24 +2706,6 @@ class Stack(PrimitiveWithInfer):
         """Initialize Stack"""
         validator.check_value_type("axis", axis, [int], self.name)
         self.axis = axis
-
-    def __infer__(self, value):
-        x_shape = value['shape']
-        x_type = value['dtype']
-        self.add_prim_attr('num', len(x_shape))
-        all_shape = _get_stack_shape(x_shape, x_type, self.axis, self.name)
-        tuple_value = value['value']
-        input_array = []
-        infered_value = None
-        if tuple_value is not None:
-            for item in tuple_value:
-                npy_item = item.asnumpy()
-                input_array.append(npy_item)
-            infered_value = Tensor(np.stack(input_array, axis=self.axis))
-        out = {'shape': all_shape,
-               'dtype': x_type[0],
-               'value': infered_value}
-        return out
 
 
 class Unpack(PrimitiveWithInfer):
