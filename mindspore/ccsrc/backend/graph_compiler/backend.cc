@@ -284,12 +284,60 @@ void ClearGraphDeviceAddress(const KernelGraphPtr &graph, const DeviceContext *d
   }
 }
 
-void UpdateInputDeviceAddress(const KernelGraphPtr &graph) {
+void ClearInputDeviceAddress(const KernelGraphPtr &graph, const DeviceContext *device_context) {
   MS_EXCEPTION_IF_NULL(graph);
+  MS_EXCEPTION_IF_NULL(device_context);
   for (const auto &node : graph->input_nodes()) {
     MS_EXCEPTION_IF_NULL(node);
-    if (node->isa<Parameter>() && (!common::AnfAlgo::IsParameterWeight(node->cast<ParameterPtr>()))) {
-      AnfAlgo::SetOutputAddr(nullptr, 0, node.get());
+    if (node->isa<Parameter>()) {
+      auto device_address = AnfAlgo::GetOutputAddr(node, 0);
+      if (device_address == nullptr) {
+        continue;
+      }
+      auto new_device_address = device_context->CreateDeviceAddress(
+        nullptr, device_address->GetSize(), device_address->format(), device_address->type_id());
+      MS_EXCEPTION_IF_NULL(new_device_address);
+      new_device_address->set_host_shape(device_address->host_shape());
+      new_device_address->set_original_ref_count(device_address->original_ref_count());
+      new_device_address->ResetRefCount();
+      AnfAlgo::SetOutputAddr(new_device_address, 0, node.get());
+    }
+  }
+}
+
+void UpdateAddressFromInputTensor(const KernelGraphPtr &graph, const OpRunInfo &op_run_info) {
+  MS_EXCEPTION_IF_NULL(graph);
+  // Set input tensor device address to input node.
+  const auto &input_nodes = graph->input_nodes();
+
+  std::vector<tensor::TensorPtr> tensors_without_value_node;
+  const auto &input_tensors = op_run_info.input_tensors;
+  const auto &tensors_mask = op_run_info.tensor_mask;
+  if (input_tensors.size() != tensors_mask.size()) {
+    MS_LOG(EXCEPTION) << "Input tensors size " << input_tensors.size() << " should be equal to tensors mask size "
+                      << tensors_mask.size();
+  }
+  for (size_t index = 0; index < tensors_mask.size(); ++index) {
+    if (tensors_mask.at(index) != kValueNodeTensorMask) {
+      (void)tensors_without_value_node.emplace_back(input_tensors.at(index));
+    }
+  }
+
+  auto input_tensor_num = tensors_without_value_node.size();
+  auto input_node_num = input_nodes.size();
+  if (input_tensor_num != input_node_num) {
+    MS_LOG(EXCEPTION) << "input_tensors size:" << input_tensor_num
+                      << " is not equal to input_nodes size:" << input_node_num;
+  }
+  for (size_t i = 0; i < input_tensor_num; ++i) {
+    const auto &input_tensor = tensors_without_value_node[i];
+    const auto &input_node = input_nodes[i];
+    auto tensor_device_address = std::dynamic_pointer_cast<runtime::DeviceAddress>(input_tensor->device_address());
+    auto node_device_address = AnfAlgo::GetMutableOutputAddr(input_node, 0);
+    if (tensor_device_address != nullptr && tensor_device_address != node_device_address &&
+        tensor_device_address->DeviceType() == node_device_address->DeviceType() &&
+        tensor_device_address->format() == node_device_address->format()) {
+      AnfAlgo::SetOutputAddr(tensor_device_address, 0, input_node.get());
     }
   }
 }
@@ -1333,8 +1381,7 @@ void MindRTBackend::OpRunCallback(const std::shared_ptr<runtime::OpTaskContext> 
   ms_context->set_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER, context->is_pynative_infer());
   RunSingleOpGraph(context->graph(), context->op_run_info(), context->graph_compiler_info());
   ClearGraphDeviceAddress(context->graph(), context->device_context(), context->op_run_info().is_gradient_out);
-  UpdateInputDeviceAddress(context->graph());
-  UpdateRefNodeOutputDeviceAddress(context->graph());
+  ClearInputDeviceAddress(context->graph(), context->device_context());
   // Reset PyNative infer flag.
   ms_context->set_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER, infer_flag);
   MS_LOG(DEBUG) << "OpRunCallback end";
@@ -1385,6 +1432,9 @@ void MindRTBackend::DispatchOpTask(bool single_op_cache_hit, VectorRef *outputs,
   // Fetch outputs.
   const auto &graph = graph_compiler_info->graphs_.front();
   const auto &output_nodes = graph_compiler_->GetGraphOutputNodes(graph->graph_id());
+
+  UpdateAddressFromInputTensor(graph, *op_run_info);
+  UpdateRefNodeOutputDeviceAddress(graph);
   UpdateOutput(output_nodes, outputs);
 
   auto ms_context = MsContext::GetInstance();
@@ -1443,10 +1493,12 @@ void MindRTBackend::RunOpImpl(bool single_op_cache_hit, GraphCompilerInfo *graph
   if (!single_op_cache_hit) {
     CompileSingleOpGraph(graph, device_context, graph_compiler_info);
   }
+  UpdateAddressFromInputTensor(graph, *op_run_info);
+  UpdateRefNodeOutputDeviceAddress(graph);
   RunSingleOpGraph(graph, *op_run_info, graph_compiler_info);
   UpdateOutput(output_nodes, outputs);
   ClearGraphDeviceAddress(graph, device_context, op_run_info->is_gradient_out);
-  UpdateInputDeviceAddress(graph);
+  ClearInputDeviceAddress(graph, device_context);
   if (op_run_info->is_dynamic_shape) {
     UpdateOutputAbstract(graph, op_run_info);
   }

@@ -168,44 +168,6 @@ void PrepareDataForValue(const ValuePtr &value, const KernelWithIndex &node_with
     SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
   }
 }
-
-void UpdateRefNodeOutputDeviceAddress(const KernelGraphPtr &graph) {
-  MS_EXCEPTION_IF_NULL(graph);
-  auto ref_node_map = graph->GetRefMap();
-  for (auto iter : ref_node_map) {
-    auto &output_pair = iter.first;
-    auto &input_pair = iter.second;
-    auto &ref_node = output_pair.first;
-    auto output_index = output_pair.second;
-    auto &input_node = input_pair.first;
-    auto input_node_output_index = input_pair.second;
-
-    auto input_addr = AnfAlgo::GetMutableOutputAddr(input_node, input_node_output_index, false);
-    auto ref_node_output_addr = AnfAlgo::GetMutableOutputAddr(ref_node, output_index, false);
-    // Just compare shared_ptr of two DeviceAddress.
-    // The ptr of DeviceAddress may still be nullptr.
-    if (input_addr != ref_node_output_addr) {
-      // AnfAlgo::SetOutputAddr cannot update the device_address of frontend Tensor
-      // if the output of RefNode is used by subsequent nodes.
-      // Because the frontend Tensor is copied from backend Tensor and the shared_ptr of Tensor is different.
-      if (input_addr->GetMutablePtr() == nullptr) {
-        AnfAlgo::SetOutputAddr(input_addr, output_index, ref_node.get());
-      } else {
-        ref_node_output_addr->set_ptr(input_addr->GetMutablePtr());
-      }
-    }
-  }
-}
-
-void UpdateGraphsRefNodeAddress(const std::vector<KernelGraphPtr> &graphs) {
-  for (const auto &graph : graphs) {
-    // The DeviceAddress of the graph parameter has been updated.
-    // The output address of RefNode needs to be consistent with the address of parameter.
-    if (!graph->is_executing_sink()) {
-      UpdateRefNodeOutputDeviceAddress(graph);
-    }
-  }
-}
 }  // namespace
 void DataPrepareActor::Init() {
   MS_EXCEPTION_IF_NULL(graph_compiler_info_);
@@ -276,8 +238,6 @@ void DataPrepareActor::PrepareData(const std::vector<std::vector<TensorPtr>> &in
       } else if (strategy_ == GraphExecutionStrategy::kStep) {
         PrepareDataForStepMode(input_tensors, context);
       }
-
-      UpdateGraphsRefNodeAddress(graph_compiler_info_->graphs_);
 
       // Debug actor is blocked, must wait debug actor callback message to process continue.
       if (debug_aid_ != nullptr && strategy_ == GraphExecutionStrategy::kPipeline) {
@@ -666,8 +626,7 @@ void DataPrepareActor::PrepareDataForWeightNode(const AnfNodePtr &backend_node, 
   if (host_tensor_address != device_tensor) {
     if (host_tensor_address == nullptr) {
       // The step mode can't reuse the device tensor, because other actors may use the device tensor in step mode.
-      if ((strategy_ == GraphExecutionStrategy::kStep) ||
-          (device_tensor->DeviceType() != device_context->GetDeviceAddressType())) {
+      if (device_tensor->DeviceType() != device_context->GetDeviceAddressType()) {
         host_tensor_address = device_context->CreateDeviceAddress(nullptr, device_tensor->GetSize(),
                                                                   device_tensor->format(), device_tensor->type_id());
         host_tensor_address->set_from_persistent_mem(tensor->is_parameter());
