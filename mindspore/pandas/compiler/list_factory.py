@@ -14,6 +14,17 @@ def reduce_fn(fn, **kwargs):
     # create function that will be called on each partition
     out_fn = (lambda df: _reduce(df, fn))
     return out_fn
+def _reduce_map(val, reduce_fn, map_fn):
+    r =val[0]
+    for i in val[1:]:
+        r = reduce_fn(r,i)
+    r = map_fn(r)
+    return r
+def reduce_map_fn(reduce_fn, map_fn, **kwargs):
+    # create function that will be called on each partition
+    out_fn = (lambda df: _reduce_map(df, reduce_fn, map_fn))
+    return out_fn
+
 def _flat_map(df, fn):
     l = []
     for x in df:

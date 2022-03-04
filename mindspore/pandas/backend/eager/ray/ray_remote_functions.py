@@ -120,7 +120,7 @@ def _remote_concat_axis(data_id_list, axis):
     data_list = ray.get([*data_id_list])
     if len(data_list) > 0 and type(data_list[0]) == list:
         output = []
-        output = [axis_df.extend(d) for d in data_list]
+        [output.extend(d) for d in data_list]
     else:
         output = pandas.concat(data_list, axis=axis)
     if isinstance(output, pandas.Series):
@@ -137,14 +137,23 @@ def _remote_concat_segments(data_id_list, axis, range_dict):
     data_list = ray.get([*data_id_list])
     segments = []
     start_idx = list(range_dict.items())[0][0]
+    is_list = isinstance(data_list[0], list)
     for idx, data_slice in range_dict.items():
         if axis == 0:
-            segments.append(data_list[idx - start_idx].iloc[data_slice])
+            if is_list:
+                segments.append(data_list[idx - start_idx][data_slice])
+            else:
+                segments.append(data_list[idx - start_idx].iloc[data_slice])
         else:
             segments.append(data_list[idx - start_idx].iloc[:, data_slice])
-    output = pandas.concat(segments, axis=axis)
+    if is_list:
+        output = segments
+    else:
+        output = pandas.concat(segments, axis=axis)
     if isinstance(output, pandas.Series):
         meta_data = partition.RemoteMetaData(len(output.index), 1, type(output))
+    elif isinstance(output, list):
+        meta_data = partition.RemoteMetaData(len(output), 1, type(output))
     else:
         meta_data = partition.RemoteMetaData(len(output.index), len(output.columns), type(output))
     return output, meta_data

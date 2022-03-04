@@ -140,6 +140,14 @@ def repartition(parts, output_shape, mblock_size):
             col_size = col_len // part_col_size if col_len % part_col_size == 0 else col_len // part_col_size + 1
             col_slices = [slice(start, start + part_col_size) for start in [j * part_col_size for j in range(col_size)]]
 
+        if row_size == 1 and col_size == 1:
+            #No need to repartition if output size will be the same
+            return parts
+
+        if input_part.container_type == list:
+            ## round robin selection instead of getting a block to prevent skiew issues... order doesn't matter in rdd
+            row_slices = [slice(i, row_len, row_size) for i in range(row_size)]
+
         def slice_task(df, i, j, row_slice, col_slice, is_series=False):
             if is_series:
                 return Partition.put(df.iloc[row_slice].copy(), (i, j), container_type=pandas.Series)
@@ -196,7 +204,7 @@ def repartition(parts, output_shape, mblock_size):
 
 
 def axis_repartition(partitions, expect_axis_size, axis=0, mblock_size=32):
-    repart_range_dict, axis_size = get_axis_repart_range(partitions, expect_axis_size, axis, mblock_size)
+    repart_range_dict, axis_size = get_axis_repart_range(partitions, axis, mblock_size, by_data=expect_axis_size)
     if axis == 0:
         new_shape_row = axis_size
         new_shape_col = partitions.shape[1]

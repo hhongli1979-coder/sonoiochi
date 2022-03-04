@@ -173,7 +173,7 @@ class EagerFrame(BaseFrame):
         else:
             frame = self
         if mpd.config.concurrency in ["multiprocess", "plasma", "ray"]:
-            output_partitions = frame.ops.map(frame.partitions, map_func, fuse=True)
+            output_partitions = frame.ops.map(frame.partitions, map_func, fuse=False)
         else:
             output_partitions = frame.ops.map(frame.partitions, map_func)
         return EagerFrame(output_partitions)

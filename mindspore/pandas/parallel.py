@@ -97,16 +97,17 @@ class Parallel(PlanOpMixin):
         # first reduce every partition into a dictionary of keys and reduced values
         key_fn = ff.groupby_reduce_fn(merge_fn)
         bf = self.backend_frame.map(key_fn)
+
         # second reduce the dictonaries of different partitions 
-        '''
         parallelism = bf.partition_shape
-        while parallelism[0] > 50:
-            parallelism[0] = int(parallelism[0]/10)
-            bf = bf.repartitionparallelism)
+        if parallelism[0] > 100:
+            parallelism = (10,1)
+            bf = bf.repartition(parallelism)
             bf = bf.map(ff.reduce_fn(ff.merge_dict_fn(merge_fn)))
-        '''
-        bf = bf.reduce(ff.reduce_fn(ff.merge_dict_fn(merge_fn)))
-        bf = bf.map(ff.dictionary_to_list_fn())
+
+        bf = bf.reduce(ff.reduce_map_fn(ff.merge_dict_fn(merge_fn), ff.dictionary_to_list_fn()))
+        #bf = bf.reduce(ff.reduce_fn(ff.merge_dict_fn(merge_fn)))
+        #bf = bf.map(ff.dictionary_to_list_fn())
         return mpd.Parallel(bf)
 
     def count(self):
