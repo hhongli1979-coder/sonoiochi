@@ -156,25 +156,12 @@ def test_center_crop_high_dimensions(height=200, width=200, plot=False):
     """
     Test whether CenterCropOp handels inputs of [.....H, W, C] or not 
     """
-    """
-    # high dimension image for testing
-    image = np.random.randint(low=0, high=255, size=(1, 1, 2, 1, 5, 1, 1, 500, 700, 3), dtype=(np.uint8))
-    image = Tensor(image)
-
-    center_crop_op = vision.CenterCrop([height, width])
-
-    cropped_image = center_crop_op(image)
-    shape = (1, 1, 2, 1, 5, 1, 1, 200, 200, 3)
-    for i,j in zip(cropped_image.shape(), shape):
-        assert(i == j)
-    """
     # use a batch of real image for testing
     # First dataset
     data1 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"], shuffle=False)
     decode_op = vision.Decode()
     center_crop_op = vision.CenterCrop([height, width])
     data1 = data1.map(operations=decode_op, input_columns=["image"])
-
     data1_batch = data1.batch(batch_size = 2)
 
     #test
@@ -184,7 +171,6 @@ def test_center_crop_high_dimensions(height=200, width=200, plot=False):
         print("original shape:{}".format(img.shape), file=f)
 
     data1_batch = data1_batch.map(operations=center_crop_op, input_columns=["image"])
-
 
     # Second dataset
     data2 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"], shuffle=False)
