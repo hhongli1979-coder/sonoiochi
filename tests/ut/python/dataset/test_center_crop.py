@@ -177,18 +177,19 @@ def test_center_crop_high_dimensions(height=200, width=200, plot=False):
 
     # Second dataset
     data2 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"], shuffle=False)
-    transforms = [
-        py_vision.Decode(),
-        py_vision.CenterCrop([height, width]),
-        py_vision.ToTensor()
-    ]
-    transform = mindspore.dataset.transforms.py_transforms.Compose(transforms)
+    data2 = data2.map(operations=decode_op, input_columns=["image"])
     data2_batch = data2.batch(batch_size=2)
 
     #test
     for item in data2_batch.create_dict_iterator(num_epochs=1, output_numpy=True):
         print("batched2 shape:{}".format(item["image"].shape), file=f)
-
+    
+    transforms = [
+        #py_vision.Decode(),
+        py_vision.CenterCrop([height, width]),
+        py_vision.ToTensor()
+    ]
+    transform = mindspore.dataset.transforms.py_transforms.Compose(transforms)
     data2_batch = data2_batch.map(operations=transform, input_columns=["image"])
     #test
     for item in data2_batch.create_dict_iterator(num_epochs=1, output_numpy=True):
