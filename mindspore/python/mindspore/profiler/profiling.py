@@ -19,6 +19,7 @@ import time
 import json
 from enum import Enum
 
+from mindspore.nn.cell import Cell
 from mindspore import log as logger, context
 from mindspore.communication.management import GlobalComm, get_rank, get_group_size
 import mindspore._c_expression as c_expression
@@ -34,7 +35,8 @@ from mindspore.profiler.parser.aicpu_data_parser import DataPreProcessParser
 from mindspore.profiler.parser.framework_parser import FrameworkParser
 from mindspore.profiler.parser.hwts_log_parser import HWTSLogParser
 from mindspore.profiler.parser.integrator import Integrator
-from mindspore.profiler.parser.integrator import GpuTimelineGenerator, AscendTimelineGenerator, CpuTimelineGenerator
+from mindspore.profiler.parser.integrator import GpuTimelineGenerator, CpuTimelineGenerator
+from mindspore.profiler.parser.ascend_timeline_generator import AscendTimelineGenerator
 from mindspore.profiler.parser.memory_usage_parser import MemoryUsageParser
 from mindspore.profiler.parser.minddata_parser import MinddataParser
 from mindspore.profiler.parser.minddata_analyzer import MinddataProfilingAnalyzer
@@ -44,7 +46,7 @@ from mindspore.profiler.parser.minddata_pipeline_parser import \
 from mindspore.profiler.parser.optime_parser import OPComputeTimeParser
 from mindspore.profiler.parser.step_trace_parser import GpuStepTraceParser, AscendStepTraceParser
 from mindspore.profiler.parser.hccl_parser import HcclParser
-from mindspore.nn.cell import Cell
+from mindspore.profiler.parser.op_intermediate_parser import OPIntermediateParser
 
 INIT_OP_NAME = 'Default/InitDataSetQueue'
 
@@ -140,6 +142,7 @@ class Profiler:
     _aicpu_op_output_filename_target = "output_data_preprocess_aicpu_"
     _has_analysed = False
     _has_initialized = False
+    _ascend_profiling_options = {}
 
     def __init__(self, **kwargs):
         if Profiler._has_initialized:
@@ -189,25 +192,13 @@ class Profiler:
             self._parse_parameter_for_ascend(**kwargs)
             os.environ['DEVICE_ID'] = self._dev_id
 
-            profiling_options = json.dumps(self._construct_profiling_options())
+            self._ascend_profiling_options = json.dumps(self._construct_profiling_options())
             # Characters longer than 2048 are ignored, resulting in profiling option resolution errors
-            if len(profiling_options) > 2048:
+            if len(self._ascend_profiling_options) > 2048:
                 msg = f"For '{self.__class__.__name__}', the environment parameter length exceeds " \
                       f"the limit (2048), please input valid parameters."
                 logger.critical(msg)
                 raise ValueError(msg)
-            # use context interface to open profiling, for the new mindspore version(after 2020.5.21)
-            self._ascend_profiler = c_expression.AscendProfiler.get_instance()
-            self._ascend_profiler.init(self._output_path, int(self._dev_id), profiling_options)
-            base_profiling_container_path = os.path.join(self._output_path, "container")
-            container_path = os.path.join(base_profiling_container_path, self._dev_id)
-            data_path = os.path.join(container_path, "data")
-            data_path = validate_and_normalize_path(data_path)
-            if not os.path.exists(data_path):
-                os.makedirs(data_path, exist_ok=True)
-
-            # add job id env through user input later
-            self._job_id_env = 0
 
         if self.start_profile:
             self.start()
@@ -316,6 +307,19 @@ class Profiler:
             self._ascend_analyse()
         logger.info("Profiling: all the data have been analyzed.")
 
+    def _ascend_pyn_analyse(self):
+        """Collect and analyse ascend pynative model performance data"""
+        op_intermediate_parser = OPIntermediateParser(self._output_path, self._rank_id)
+        op_intermediate_parser.parser_pyn_op_type()
+        op_intermediate_parser.parser_pyn_op_intermediate_detail()
+
+        timeline_analyser = AscendTimelineGenerator(self._output_path, self._dev_id, self._rank_id,
+                                                    self._rank_size)
+        timeline_analyser.init_pyn_timeline()
+        size_limit = 100 * 1024 * 1024  # 100MB
+        timeline_analyser.write_timeline(size_limit)
+        timeline_analyser.write_timeline_summary()
+
     def _ascend_analyse(self):
         """Collect and analyse ascend performance data"""
         self._rank_size = 1
@@ -330,6 +334,13 @@ class Profiler:
         else:
             logger.info("No need to stop profiler because profiler has been stopped.")
 
+        if context.get_context("mode") == context.PYNATIVE_MODE:
+            self._ascend_pyn_analyse()
+        else:
+            self._ascend_gra_analyse()
+
+    def _ascend_gra_analyse(self):
+        """Ascend graph mode analyse."""
         self._ascend_profiler.finalize()
 
         job_id = self._get_profiling_job_id()
@@ -507,7 +518,33 @@ class Profiler:
         if self._device_target and self._device_target == "GPU":
             self._gpu_profiler.step_profiling_enable(True)
         elif self._device_target and self._device_target == "Ascend":
-            self._ascend_profiler.start()
+            if context.get_context("mode") == context.PYNATIVE_MODE:
+                self._ascend_pyn_start()
+            else:
+                self._ascend_gra_start()
+
+    def _ascend_pyn_start(self):
+        """Ascend pynative mode start profiling."""
+        pynative_profiler = c_expression.PynativeProfiler
+        self._pynative_profiler = pynative_profiler.get_instance()
+        self._pynative_profiler.init(self._output_path)
+
+    def _ascend_gra_start(self):
+        """Ascend graph mode start profiling."""
+        # use context interface to open profiling, for the new mindspore version(after 2020.5.21)
+        self._ascend_profiler = c_expression.AscendProfiler.get_instance()
+        self._ascend_profiler.init(self._output_path, int(self._dev_id), self._ascend_profiling_options)
+        base_profiling_container_path = os.path.join(self._output_path, "container")
+        container_path = os.path.join(base_profiling_container_path, self._dev_id)
+        data_path = os.path.join(container_path, "data")
+        data_path = validate_and_normalize_path(data_path)
+        if not os.path.exists(data_path):
+            os.makedirs(data_path, exist_ok=True)
+
+        # add job id env through user input later
+        self._job_id_env = 0
+
+        self._ascend_profiler.start()
 
     def stop(self):
         """
@@ -554,7 +591,11 @@ class Profiler:
         if self._device_target and self._device_target == "GPU":
             self._gpu_profiler.stop()
         elif self._device_target and self._device_target == "Ascend":
-            self._ascend_profiler.stop()
+            if context.get_context("mode") == context.PYNATIVE_MODE:
+                self._pynative_profiler.stop()
+            else:
+                self._ascend_profiler.stop()
+
             self._stop_time = int(time.time() * 10000000)
             logger.info("Profiling: stop time: %d", self._stop_time)
 
@@ -616,7 +657,6 @@ class Profiler:
         except (ProfilerIOException, ProfilerFileNotFoundException, RuntimeError) as err:
             logger.warning('Fail to write timeline data: %s', err)
             raise RuntimeError('Fail to write timeline data.')
-
 
     def _analyse_step_trace(self, source_path=None, framework_parser=None, is_training_mode_flag=True,
                             is_gpu_kernel_async_launch_flag=False):
