@@ -24,6 +24,7 @@
 #include <numeric>
 #include <functional>
 #include <atomic>
+#include "securec/include/securec.h"
 #include "include/ms_tensor.h"
 #include "include/api/format.h"
 #include "src/runtime/inner_allocator.h"
@@ -123,6 +124,19 @@ class Tensor : public mindspore::tensor::MSTensor {
   // tensor will hold this data, and free this data in destructor
   void set_data(void *data) override {
     this->data_ = data;
+    this->own_data_ = true;
+  }
+  void set_data(void *data, size_t data_len) {
+    if (data_len == 0 || data_len > MAX_MALLOC_SIZE) {
+      MS_LOG(ERROR) << "data is too small or too big.";
+      return;
+    }
+    this->data_ = malloc(data_len);
+    if (this->data_ == nullptr) {
+      MS_LOG(ERROR) << "Allocate data failed.";
+      return;
+    }
+    (void)memcpy(this->data_, data, data_len);
     this->own_data_ = true;
   }
 

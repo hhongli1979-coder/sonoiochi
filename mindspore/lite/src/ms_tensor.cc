@@ -46,18 +46,18 @@ tensor::MSTensor *tensor::MSTensor::CreateTensor(const std::string &name, TypeId
     return nullptr;
   }
 
-  if (data == nullptr && data_len != 0) {
+  if (data_len != 0 && data_len != shape_size * data_type_size) {
     MS_LOG(ERROR) << "shape, data type and data len not match.";
     delete tensor;
     return nullptr;
   }
 
-  if (data != nullptr && data_len != shape_size * data_type_size) {
-    MS_LOG(ERROR) << "shape, data type and data len not match.";
-    delete tensor;
-    return nullptr;
+  if (data == nullptr) {
+    tensor->set_data(const_cast<void *>(data));
+  } else {
+    tensor->set_data(const_cast<void *>(data), data_len);
   }
-  tensor->set_data(const_cast<void *>(data));
+
   tensor->set_shape(shape);
   tensor->set_tensor_name(name);
   tensor->set_data_type(type);
