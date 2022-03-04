@@ -29,8 +29,8 @@ Graph::Graph(std::shared_ptr<GraphData> &&graph_data) : graph_data_(graph_data) 
 
 Graph::Graph(Graph::Type type) : graph_type_(type) {}
 
-Graph::Graph(const std::shared_ptr<Net> &net) : graph_type_(kExpressionGraph) {
-    auto shared = std::make_shared<NetData>(net);
+Graph::Graph(Net *net) : graph_type_(kExpressionGraph) {
+    auto shared = std::make_shared<NetData>(net->shared_from_this());
     net_data_ = shared;
 }
  

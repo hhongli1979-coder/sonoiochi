@@ -39,7 +39,7 @@ class MS_API Graph {
   explicit Graph(std::shared_ptr<GraphData> &&graph_data);
   explicit Graph(std::nullptr_t);
   explicit Graph(Type executable);
-  explicit Graph(const std::shared_ptr<Net> &net);
+  explicit Graph(Net *net);
 
   enum ModelType ModelType() const;
   bool operator==(std::nullptr_t) const;

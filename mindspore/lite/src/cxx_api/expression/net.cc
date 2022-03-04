@@ -121,35 +121,16 @@ std::shared_ptr<NodeSet> Net::trainable_params() {
   return node_set;
 }
 
-int Net::MakeMs(std::string file_name) {
-  auto graph = impl_->net()->MakeMs(file_name);
-  if (graph == nullptr) {
-    MS_LOG(ERROR) << "cannot create ms file" << file_name;
-  }
-  return kSuccess;
-}
-
-Net *Net::TrainNet(Node *optimizer, std::vector<Expr *> inputs) {
-  auto impl = NodeImpl::GetImpl(optimizer);
-  auto opt = impl->node();
-  auto in = Expr::convert(inputs);
-  auto ret_net = impl_->net()->TrainNet(opt, in);
-  if (ret_net == nullptr) {
-    MS_LOG(ERROR) << "failed to train network";
-    return nullptr;
-  }
-  return this;
-}
 const std::vector<int> Net::InputShape(int idx) { return impl_->InputShape(idx); }
 const std::vector<int> Net::OutputShape(int idx) { return impl_->OutputShape(idx); }
 
 Net::~Net() {
   if (impl_ != nullptr) {
-    if (impl_->pnet() == this) {
-      impl_->set_net(nullptr);
+    if ((impl_->pnet() == nullptr) || (impl_->pnet() == this)) {
       impl_->set_pnet(nullptr);
-      }
-      impl_ = nullptr;
+      impl_->set_net(nullptr);
+      impl_.reset();
     }
   }
+}
 }  // namespace mindspore
