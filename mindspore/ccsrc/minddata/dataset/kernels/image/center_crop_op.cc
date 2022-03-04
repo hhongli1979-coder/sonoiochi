@@ -121,9 +121,9 @@ Status CenterCropOp::Compute(const std::shared_ptr<Tensor> &input, std::shared_p
     }
 
     /* reshape output before return, only height and width are changed */
-    auto shape_vec{input_shape.AsVector()};
     auto output_shape{(*output)->shape()};
-
+    std::vector<dsize_t> shape_vec{input_shape.AsVector()};
+    
     MS_LOG(WARNING) << "output shape: " << output_shape.AsVector() << "original input shape: " << shape_vec << std::endl;
 
     shape_vec[-3] = output_shape[0];
