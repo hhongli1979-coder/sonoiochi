@@ -40,10 +40,11 @@ class Partition(object):
         if num_rows is None:
             num_rows = len(data)
 
-        if num_cols is None and hasattr(data,"columns"):
-            num_cols = len(data.columns) if container_type == pandas.DataFrame else 0
-        else:
-            num_cols = 0
+        if num_cols is None:
+            if hasattr(data, "columns"):
+                num_cols = len(data.columns)
+            else:
+                num_cols = 0
 
         return Partition(data, coord=coord, num_rows=num_rows, num_cols=num_cols, container_type=container_type)
 
@@ -60,28 +61,24 @@ class Partition(object):
     def mask(self, row_indices, column_indices):
         if row_indices is None or isinstance(row_indices, slice):
             new_data = self.data.iloc[:, column_indices]
-            new_num_rows = len(self.data)
-            new_num_cols = len(column_indices)
         elif column_indices is None or isinstance(column_indices, slice):
             if isinstance(self.data, pandas.Series):
                 new_data = self.data.iloc[row_indices]
-                new_num_cols = 0
             else:
                 new_data = self.data.iloc[row_indices, :]
-                new_num_cols = len(self.data.columns)
-            new_num_rows = len(row_indices)
         else:
             new_data = self.data.iloc[row_indices, column_indices]
-            new_num_rows = len(row_indices)
-            new_num_cols = len(column_indices)
-        output_partition = Partition(new_data, self.coord, new_num_rows, new_num_cols)
+
+        output_partition = Partition.put(data=new_data, coord=self.coord)
         return output_partition
 
     def squeeze(self, axis=None):
         if axis == None or axis == 1 and self.num_cols == 1:
-            return Partition(self.data.squeeze(axis=1), self.coord, self.num_rows, 1, True)
+            data = self.data.squeeze(axis=1)
+            return Partition.put(data, coord=self.coord, container_type=type(data))
         elif axis == None or axis == 0 and self.num_rows == 1:
-            return Partition(self.data.squeeze(axis=0), self.coord, self.num_cols, 1, True)
+            data = self.data.squeeze(axis=1)
+            return Partition.put(data, coord=self.coord, container_type=type(data))
         else:
             return copy.copy(self)
 

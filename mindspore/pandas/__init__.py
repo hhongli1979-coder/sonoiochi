@@ -31,7 +31,17 @@ from .io import (read_csv, from_numpy)
 from .series import (Series)
 from .resampling import Resampler
 from .parallel import Parallel
+from .util import NaT
 
-__all__ = ["DataFrame", "concat", "read_csv", "from_numpy", "Series", "to_datetime", "date_range", "Resampler", "Parallel"]
+__all__ = ["DataFrame",
+           "concat",
+           "read_csv",
+           "from_numpy",
+           "Series",
+           "to_datetime",
+           "date_range",
+           "Resampler",
+           "Parallel",
+           "NaT"]
 
 __all__.sort()

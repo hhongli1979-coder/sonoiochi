@@ -161,9 +161,9 @@ class Series(PlanOpMixin):
 
     def __setitem__(self, key, value):
         if self._parent is not None:
-            self._qc.default_to_pandas(self._parent, 'loc', self._parent_key, key, value)
+            self._qc.default_to_pandas(self._parent, 'loc', self._parent_key, key, value, force_series=True)
         else:
-            self._qc.default_to_pandas(self, pandas.Series.__setitem__, key=key, value=value)
+            self._qc.default_to_pandas(self, pandas.Series.__setitem__, key=key, value=value, force_series=True)
         return
 
     def copy(self, deep=True):
@@ -174,19 +174,19 @@ class Series(PlanOpMixin):
             return self._qc.getitem_array(self, key)
         elif isinstance(key, int):
             if 0 <= key < self.shape[0]:
-                return self._qc.default_to_pandas(self, pandas.Series.__getitem__, key)
+                return self._qc.default_to_pandas(self, pandas.Series.__getitem__, key, force_series=True)
             else:
                 raise ValueError(f"{key} is not in range")
         else:
             raise KeyError(f"{key}")
 
-    def apply(self, func, args=()):
+    def apply(self, func, convert_dtype=True, args=(), **kwargs):
         outer_kwargs = dict()
         outer_kwargs['func'] = func
-        outer_kwargs['axis'] = 1
+        outer_kwargs['convert_dtype'] = convert_dtype
         outer_kwargs['args'] = args
-        outer_kwargs['raw'] = False
-        outer_kwargs['result_type'] = None
+        outer_kwargs['axis'] = 1
+        outer_kwargs.update(kwargs)
 
         result = self._qc.apply(self, **outer_kwargs)
         return result
@@ -293,13 +293,14 @@ class Series(PlanOpMixin):
         return counted_values
 
     def tolist(self):
-        return self._qc.default_to_pandas(self, self.tolist)
+        return self._qc.default_to_pandas(self, self.tolist, force_series=True)
 
     def to_dict(self):
-        return self._qc.default_to_pandas(self, self.to_dict)
+        return self._qc.default_to_pandas(self, self.to_dict, force_series=True)
 
     def __len__(self):
         return len(self.index)
+
     def fillna(self,
                value=None,
                method=None,
