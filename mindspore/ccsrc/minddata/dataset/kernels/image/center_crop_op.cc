@@ -89,7 +89,7 @@ Status CenterCropOp::Compute(const std::shared_ptr<Tensor> &input, std::shared_p
     TensorShape toShape{input_shape[-3], input_shape[-2], input->Size()/input_shape[-3]*input_shape[-2]};
 
     //debug
-    MS_LOG(WARNING) << "to shape: " << toShape.AsVector() << std::endl
+    MS_LOG(WARNING) << "to shape: " << toShape.AsVector() << std::endl;
 
     RETURN_IF_NOT_OK(temp_input->Reshape(toShape));
 
