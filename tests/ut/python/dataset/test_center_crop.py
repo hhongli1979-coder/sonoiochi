@@ -184,8 +184,17 @@ def test_center_crop_high_dimensions(height=200, width=200, plot=False):
     ]
     transform = mindspore.dataset.transforms.py_transforms.Compose(transforms)
     data2_batch = data2.batch(batch_size=2)
-    data2_batch = data2_batch.map(operations=transform, input_columns=["image"])
 
+    #test
+    for item in data2_batch.create_dict_iterator(num_epochs=1, output_numpy=True):
+        print("batched2 shape:{}".format(item["image"].shape), file=f)
+
+    data2_batch = data2_batch.map(operations=transform, input_columns=["image"])
+    #test
+    for item in data2_batch.create_dict_iterator(num_epochs=1, output_numpy=True):
+        print("cropped2 shape:{}".format(item["image"].shape), file=f)
+
+    """
     image_c_cropped = []
     image_py_cropped = []
     for item1, item2 in zip(data1_batch.create_dict_iterator(num_epochs=1, output_numpy=True),
@@ -203,7 +212,7 @@ def test_center_crop_high_dimensions(height=200, width=200, plot=False):
             image_py_cropped.append(py_image.copy())
     if plot:
         visualize_list(image_c_cropped, image_py_cropped, visualize_mode=2)
-
+    """
 if __name__ == "__main__":
     test_center_crop_op(600, 600, plot=True)
     test_center_crop_op(300, 600)
