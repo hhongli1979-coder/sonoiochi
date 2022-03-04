@@ -91,9 +91,8 @@ def _rnn_relu_cell(inputs, hidden, w_ih, w_hh, b_ih, b_hh):
         hgates = P.MatMul(False, True)(hidden, w_hh) + b_hh
     return P.ReLU()(igates + hgates)
 
-def _lstm_cell(inputs, hidden, w_ih, w_hh, b_ih, b_hh):
+def _lstm_cell(inputs, hx, cx, w_ih, w_hh, b_ih, b_hh):
     '''LSTM cell function'''
-    hx, cx = hidden
     if b_ih is None:
         gates = P.MatMul(False, True)(inputs, w_ih) + P.MatMul(False, True)(hx, w_hh)
     else:
@@ -289,7 +288,8 @@ class LSTMCell(RNNCellBase):
         _check_input_dtype(hx[1].dtype, "hx[1]", [mstype.float32, mstype.float16], self.cls_name)
         _check_batch_size_equal(x.shape[0], hx[0].shape[0], self.cls_name)
         _check_batch_size_equal(x.shape[0], hx[1].shape[0], self.cls_name)
-        return _lstm_cell(x, hx, self.weight_ih, self.weight_hh, self.bias_ih, self.bias_hh)
+        h0, c0 = hx
+        return _lstm_cell(x, h0, c0, self.weight_ih, self.weight_hh, self.bias_ih, self.bias_hh)
 
     def _check_construct_args(self, *inputs, **kwargs):
         if len(inputs) == 4:
