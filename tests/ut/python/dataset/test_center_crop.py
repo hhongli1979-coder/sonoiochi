@@ -164,56 +164,18 @@ def test_center_crop_high_dimensions(height=200, width=200, plot=False):
     data1 = data1.map(operations=decode_op, input_columns=["image"])
     data1_batch = data1.batch(batch_size = 2)
 
-    #test
-    f = open("test.txt", "w")
     for item in data1_batch.create_dict_iterator(num_epochs=1, output_numpy=True):
-        print("batched shape:{}".format(item["image"].shape), file=f)
+        original_channel = item["image"].shape[-1]
 
     data1_batch = data1_batch.map(operations=center_crop_op, input_columns=["image"])
 
-    #test
     for item in data1_batch.create_dict_iterator(num_epochs=1, output_numpy=True):
-        print("cropped shape:{}".format(item["image"].shape), file=f)
+        shape = item["image"].shape
+        assert( shape[-3] == height)
+        assert( shape[-2] == width)
+        assert( shape[-1] == original_channel)
 
-    # Second dataset
-    data2 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"], shuffle=False)
-    data2 = data2.map(operations=decode_op, input_columns=["image"])
-    data2_batch = data2.batch(batch_size=2)
 
-    #test
-    for item in data2_batch.create_dict_iterator(num_epochs=1, output_numpy=True):
-        print("batched2 shape:{}".format(item["image"].shape), file=f)
-    
-    transforms = [
-        #py_vision.Decode(),
-        py_vision.CenterCrop([height, width]),
-        py_vision.ToTensor()
-    ]
-    transform = mindspore.dataset.transforms.py_transforms.Compose(transforms)
-    data2_batch = data2_batch.map(operations=transform, input_columns=["image"])
-    #test
-    for item in data2_batch.create_dict_iterator(num_epochs=1, output_numpy=True):
-        print("cropped2 shape:{}".format(item["image"].shape), file=f)
-
-    """
-    image_c_cropped = []
-    image_py_cropped = []
-    for item1, item2 in zip(data1_batch.create_dict_iterator(num_epochs=1, output_numpy=True),
-                            data2_batch.create_dict_iterator(num_epochs=1, output_numpy=True)):
-
-        for c_image, py_image in zip(item1["image"], item2["image"]):
-
-            #debug
-            print("c_image.shape:{}, py_image.shape:{}".format(c_image.shape, py_image.shape), file=f)
-
-            py_image = (py_image.transpose(1, 2, 0) * 255).astype(np.uint8)
-            # Note: The images aren't exactly the same due to rounding error
-            assert diff_mse(py_image, c_image) < 0.001
-            image_c_cropped.append(c_image.copy())
-            image_py_cropped.append(py_image.copy())
-    if plot:
-        visualize_list(image_c_cropped, image_py_cropped, visualize_mode=2)
-    """
 if __name__ == "__main__":
     test_center_crop_op(600, 600, plot=True)
     test_center_crop_op(300, 600)
