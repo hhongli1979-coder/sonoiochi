@@ -190,9 +190,8 @@ float NetRunner::CalculateAccuracy(int max_tests) {
   test_ds_ = test_ds_->Map({&resize, &typecast_f}, {"image"});
 
   TypeCast typecast(mindspore::DataType::kNumberTypeInt32);
-  test_ds_ = test_ds_->Map({&typecast}, {"label"});
   auto one_hot_op = mindspore::dataset::transforms::OneHot(10);
-  test_ds_ = test_ds_->Map({&one_hot_op}, {"label"});
+  test_ds_ = test_ds_->Map({&typecast, &one_hot_op}, {"label"});
   test_ds_ = test_ds_->Batch(batch_size_, true);
 
   model_->Evaluate(test_ds_, {});
@@ -210,8 +209,7 @@ int NetRunner::InitDB() {
 
   TypeCast typecast(mindspore::DataType::kNumberTypeInt32);
   auto one_hot_op = mindspore::dataset::transforms::OneHot(10);
-  train_ds_ = train_ds_->Map({&typecast}, {"label"});
-  train_ds_ = train_ds_->Map({&one_hot_op}, {"label"});
+  train_ds_ = train_ds_->Map({&typecast, &one_hot_op}, {"label"});
   train_ds_ = train_ds_->Batch(batch_size_, true);
 
   if (verbose_) {
