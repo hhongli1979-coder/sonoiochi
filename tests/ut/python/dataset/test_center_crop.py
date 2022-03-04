@@ -175,8 +175,16 @@ def test_center_crop_high_dimensions(height=200, width=200, plot=False):
     center_crop_op = vision.CenterCrop([height, width])
     data1 = data1.map(operations=decode_op, input_columns=["image"])
 
-    #data1_batch = data1.batch(batch_size = 2)
+    data1_batch = data1.batch(batch_size = 2)
+
+    #test
+    f = open("test.txt", "w")
+    item = data1.create_dict_iterator(num_epochs=1, output_numpy=True)
+    for img in item["image"]:
+        print("original shape:{}".format(img.shape), file=f)
+
     data1_batch = data1_batch.map(operations=center_crop_op, input_columns=["image"])
+
 
     # Second dataset
     data2 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"], shuffle=False)
@@ -188,8 +196,6 @@ def test_center_crop_high_dimensions(height=200, width=200, plot=False):
     transform = mindspore.dataset.transforms.py_transforms.Compose(transforms)
     data2_batch = data2.batch(batch_size=2)
     data2_batch = data2_batch.map(operations=transform, input_columns=["image"])
-
-    f = open("test.txt", "w")
 
     image_c_cropped = []
     image_py_cropped = []
