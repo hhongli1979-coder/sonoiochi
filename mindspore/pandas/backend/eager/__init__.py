@@ -36,3 +36,8 @@ elif mpd.config.concurrency == 'multiprocess':
     import atexit
     Scheduler.init()
     atexit.register(Scheduler.shutdown)
+elif mpd.config.concurrency == 'yr':
+    from .yuanrong.yr_scheduler import YrScheduler as Scheduler
+    import atexit
+    Scheduler.init()
+    atexit.register(Scheduler.shutdown)

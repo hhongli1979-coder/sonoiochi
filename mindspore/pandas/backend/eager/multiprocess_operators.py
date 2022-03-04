@@ -18,6 +18,9 @@ elif mpd.config.concurrency == "plasma":
 elif mpd.config.concurrency == "ray":
     import mindspore.pandas.backend.eager.ray.ray_remote_functions as rf
     from .ray.ray_scheduler import RayScheduler as Scheduler
+elif mpd.config.concurrency == "yr":
+    import mindspore.pandas.backend.eager.yuanrong.yr_remote_functions as rf
+    from .yuanrong.yr_scheduler import YrScheduler as Scheduler
 
 
 def append_func_queue(partitions, func):
@@ -452,10 +455,12 @@ def to_numpy(partitions, dtype, copy, na_value):
         partitions = apply_func_queue(partitions)
         return np.block([[part.get() for part in row_parts] for row_parts in partitions])
 
+
 def update(partitions, new_partitions):
     for rowpart, newrowpart in zip(partitions, new_partitions):
         for part, new_part in zip(rowpart, newrowpart):
             part.update(new_part)
+
 
 def flush(partitions):
     partitions = apply_func_queue(partitions)
