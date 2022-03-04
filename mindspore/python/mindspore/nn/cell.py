@@ -17,6 +17,7 @@ import gc
 import inspect
 import os
 import time
+import copy
 from collections import OrderedDict
 from types import FunctionType, MethodType
 import numpy
@@ -2008,6 +2009,10 @@ class Cell(Cell_):
                 params.append(param)
         return params
 
+    def clone(self):
+        new_obj = copy.deepcopy(self)
+        cells_compile_cache[id(new_obj)] = new_obj.compile_cache
+        return new_obj
 
 class GraphCell(Cell):
     """
