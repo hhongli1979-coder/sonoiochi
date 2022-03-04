@@ -188,8 +188,8 @@ def test_center_crop_high_dimensions(height=200, width=200, plot=False):
 
     image_c_cropped = []
     image_py_cropped = []
-    for item1, item2 in zip(data1.create_dict_iterator(num_epochs=1, output_numpy=True),
-                            data2.create_dict_iterator(num_epochs=1, output_numpy=True)):
+    for item1, item2 in zip(data1_batch.create_dict_iterator(num_epochs=1, output_numpy=True),
+                            data2_batch.create_dict_iterator(num_epochs=1, output_numpy=True)):
 
         for c_image, py_image in zip(item1["image"], item2["image"]):
 
