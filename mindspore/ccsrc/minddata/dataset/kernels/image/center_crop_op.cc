@@ -76,16 +76,21 @@ Status CenterCropOp::Compute(const std::shared_ptr<Tensor> &input, std::shared_p
   {
 
     //debug
-    std::ostringstream ss;
-    ss << "input rank: " << rank << "input shape: " << input->shape() << std::endl;
-    MS_LOG(WARNING) << "test: " << ss.str() << ".";
+    MS_LOG(WARNING) << "input rank: " << rank << "input shape: " << input->shape() << std::endl;
 
     /* reshape input to hwc */
     TensorPtr temp_input;
     Tensor::CreateFromTensor(input, &temp_input);
 
+    //debug
+    MS_LOG(WARNING) << "temp_input shape: " << temp_input->shape() << std::endl;
+
     TensorShape input_shape = input->shape();
     TensorShape toShape{input_shape[-3], input_shape[-2], input->Size()/input_shape[-3]*input_shape[-2]};
+
+    //debug
+    MS_LOG(WARNING) << "to shape: " << toShape.AsVector() << std::endl
+
     RETURN_IF_NOT_OK(temp_input->Reshape(toShape));
 
     int32_t top = crop_het_ - temp_input->shape()[0];  // number of pixels to pad (top and bottom)
