@@ -166,9 +166,8 @@ def test_center_crop_high_dimensions(height=200, width=200, plot=False):
 
     #test
     f = open("test.txt", "w")
-    item = data1.create_dict_iterator(num_epochs=1, output_numpy=True)
-    for img in item["image"]:
-        print("original shape:{}".format(img.shape), file=f)
+    for item in data1.create_dict_iterator(num_epochs=1, output_numpy=True):
+        print("original shape:{}".format(item["image"].shape), file=f)
 
     data1_batch = data1_batch.map(operations=center_crop_op, input_columns=["image"])
 
