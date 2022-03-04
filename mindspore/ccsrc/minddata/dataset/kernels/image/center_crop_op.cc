@@ -78,7 +78,7 @@ Status CenterCropOp::Compute(const std::shared_ptr<Tensor> &input, std::shared_p
     //debug
     std::ostringstream ss;
     ss << "input rank: " << rank << "input shape: " << input->shape() << std::endl;
-    MS_LOG(EXCEPTION) << "test: " << ss.str() << ".";
+    MS_LOG(WARNING) << "test: " << ss.str() << ".";
 
     /* reshape input to hwc */
     TensorPtr temp_input;
@@ -115,7 +115,7 @@ Status CenterCropOp::Compute(const std::shared_ptr<Tensor> &input, std::shared_p
                 crop_het_));
     }
     
-    MS_LOG(EXCEPTION) << "output shape: " << (*output)->shape() ;
+    MS_LOG(WARNING) << "output shape: " << (*output)->shape() ;
 
     /* reshape output before return, only height and width are changed */
     auto shape_vec{input_shape.AsVector()};
