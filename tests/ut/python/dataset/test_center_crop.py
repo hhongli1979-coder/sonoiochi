@@ -16,7 +16,7 @@
 Testing CenterCrop op in DE
 """
 import numpy as np
-import matplotlib as plt
+import matplotlib.pyplot as plt
 import mindspore.dataset as ds
 import mindspore.dataset.transforms.py_transforms
 import mindspore.dataset.vision.c_transforms as vision
@@ -181,8 +181,6 @@ def test_center_crop_high_dimensions(height=200, width=200, plot=False):
             plt.imshow(item["image"][0])
             plt.show()
             plt.savefig("../data/dataset/test_tf_file_3_images/center_crop_results.png")
-
-
 
 if __name__ == "__main__":
     test_center_crop_op(600, 600, plot=True)
