@@ -27,9 +27,9 @@
 #include "frontend/optimizer/irpass.h"
 #include "frontend/optimizer/irpass/arithmetic_simplify.h"
 
-#include "debug/draw.h"
+#include "include/common/debug/draw.h"
 #include "frontend/operator/ops.h"
-#include "frontend/optimizer/cse.h"
+#include "include/common/utils/cse.h"
 #include "include/common/utils/convert_utils.h"
 
 namespace mindspore {
