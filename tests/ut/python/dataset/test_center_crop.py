@@ -16,6 +16,7 @@
 Testing CenterCrop op in DE
 """
 import numpy as np
+import matplotlib as plt
 import mindspore.dataset as ds
 import mindspore.dataset.transforms.py_transforms
 import mindspore.dataset.vision.c_transforms as vision
@@ -169,11 +170,18 @@ def test_center_crop_high_dimensions(height=200, width=200, plot=False):
 
     data1_batch = data1_batch.map(operations=center_crop_op, input_columns=["image"])
 
+    plt.figure()
     for item in data1_batch.create_dict_iterator(num_epochs=1, output_numpy=True):
         shape = item["image"].shape
         assert( shape[-3] == height)
         assert( shape[-2] == width)
         assert( shape[-1] == original_channel)
+
+        if plot:
+            plt.imshow(item["image"][0])
+            plt.show()
+            plt.savefig("../data/dataset/test_tf_file_3_images/center_crop_results.png")
+
 
 
 if __name__ == "__main__":
