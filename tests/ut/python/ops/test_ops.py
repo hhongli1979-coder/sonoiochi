@@ -1111,6 +1111,10 @@ test_case_math_ops = [
         'desc_inputs': [Tensor(np.array([0, 0, 1, -1, 1, 1, 1]), mstype.int16),
                         Tensor(np.array([0, 1, 1, -1, -1, 2, 3]), mstype.int16)],
         'skip': ['backward']}),
+    ('Eig', {
+        'block': P.Eig(),
+        'desc_inputs': [Tensor(np.array([[1, 0], [0, 1]]).astype(np.float32))],
+        'skip': ['backward']}),
     ('BitwiseOr_1', {
         'block': P.BitwiseOr(),
         'desc_inputs': [Tensor(np.array([[1, 2, 3], [-1, -2, -3]]), mstype.int16),
