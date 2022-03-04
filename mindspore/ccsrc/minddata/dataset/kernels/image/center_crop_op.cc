@@ -119,16 +119,19 @@ Status CenterCropOp::Compute(const std::shared_ptr<Tensor> &input, std::shared_p
       RETURN_IF_NOT_OK(Crop(temp_input, output, (temp_input->shape()[1] - crop_wid_) / 2, (temp_input->shape()[0] - crop_het_) / 2, crop_wid_,
                 crop_het_));
     }
-    
-    MS_LOG(WARNING) << "output shape: " << (*output)->shape() ;
 
     /* reshape output before return, only height and width are changed */
     auto shape_vec{input_shape.AsVector()};
     auto output_shape{(*output)->shape()};
 
+    MS_LOG(WARNING) << "output shape: " << output_shape.AsVector() << "original input shape: " << shape_vec << std::endl;
+
     shape_vec[-3] = output_shape[0];
     shape_vec[-2] = output_shape[1];
     TensorShape output_shape_new{shape_vec};
+
+    MS_LOG(WARNING) << "shape vec : " << shape_vec << std::endl;
+
     RETURN_IF_NOT_OK((*output)->Reshape(output_shape_new));
 
     return kSuccess;
