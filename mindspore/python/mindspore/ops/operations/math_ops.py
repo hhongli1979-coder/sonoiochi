@@ -16,6 +16,8 @@
 """Operators for math."""
 
 import numpy as np
+
+from mindspore.mindspore.python.mindspore.ops.functional import select
 from ... import context
 from .. import signature as sig
 from ..._checkparam import Validator as validator
@@ -2544,6 +2546,7 @@ class Log1p(Primitive):
     def __init__(self):
         """Initialize Log1p."""
         self.init_prim_io_names(inputs=['x'], outputs=['y'])
+        self.add_prim_attr("cust_aicpu", self.name)
 
 
 class Erf(Primitive):
