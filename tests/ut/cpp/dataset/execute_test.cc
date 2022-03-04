@@ -169,7 +169,7 @@ TEST_F(MindDataTestExecute, TestAmplitudeToDBWrongInput) {
 }
 
 /* test CenterCropOp's inputs */
-/*
+
 TEST_F(MindDataTestExecute, TestCenterCropHighDimensionInputs)
 {
   MS_LOG(INFO) << "Doing MindDataTestExecute-TestCenterCropHighDimensionInputs.";
@@ -197,7 +197,7 @@ TEST_F(MindDataTestExecute, TestCenterCropHighDimensionInputs)
   EXPECT_EQ(100, image.Shape()[-2]);
   EXPECT_TRUE(original_shape.Rank()==image.Shape().Rank());
 }
-*/
+
 
 TEST_F(MindDataTestExecute, TestComposeTransforms) {
   MS_LOG(INFO) << "Doing MindDataTestExecute-TestComposeTransforms.";

@@ -45,8 +45,7 @@ Status CenterCropOp::Compute(const std::shared_ptr<Tensor> &input, std::shared_p
   CHECK_FAIL_RETURN_SYNTAX_ERROR(err_msg.length() == 0, err_head + err_msg);
 
   /* keep original logic untained */
-  if(rank <= 3)
-  {
+  if(rank <= 3){
     int32_t top = crop_het_ - input->shape()[0];  // number of pixels to pad (top and bottom)
     int32_t left = crop_wid_ - input->shape()[1];
     std::shared_ptr<Tensor> pad_image;
@@ -72,24 +71,12 @@ Status CenterCropOp::Compute(const std::shared_ptr<Tensor> &input, std::shared_p
     return Crop(input, output, (input->shape()[1] - crop_wid_) / 2, (input->shape()[0] - crop_het_) / 2, crop_wid_,
                 crop_het_);
   }
-  else/* deal with videos */
-  {
-
-    //debug
-    MS_LOG(WARNING) << "input rank: " << rank << "input shape: " << input->shape() << std::endl;
-
+  else{/* deal with videos */
     /* reshape input to hwc */
     TensorPtr temp_input;
     Tensor::CreateFromTensor(input, &temp_input);
-
-    //debug
-    MS_LOG(WARNING) << "temp_input shape: " << temp_input->shape() << std::endl;
-
     TensorShape input_shape = input->shape();
     TensorShape toShape{input_shape[-3], input_shape[-2], input->Size()/(input_shape[-3]*input_shape[-2])};
-
-    //debug
-    MS_LOG(WARNING) << "to shape: " << toShape.AsVector() << std::endl;
 
     RETURN_IF_NOT_OK(temp_input->Reshape(toShape));
 
@@ -126,19 +113,14 @@ Status CenterCropOp::Compute(const std::shared_ptr<Tensor> &input, std::shared_p
     std::vector<dsize_t> shape_vec(input_shape_vec.size());
     shape_vec.assign(input_shape_vec.begin(), input_shape_vec.end());
 
-    MS_LOG(WARNING) << "output shape: " << output_shape.AsVector() << "original input shape: " << shape_vec << std::endl;
-
     shape_vec[shape_vec.size()-3] = output_shape[0];
     shape_vec[shape_vec.size()-2] = output_shape[1];
     TensorShape output_shape_new{shape_vec};
-
-    MS_LOG(WARNING) << "shape vec : " << shape_vec <<  "output shape new: " << output_shape_new.AsVector() << std::endl;
 
     RETURN_IF_NOT_OK((*output)->Reshape(output_shape_new));
 
     return kSuccess;
   }
-
 }
 
 void CenterCropOp::Print(std::ostream &out) const {
