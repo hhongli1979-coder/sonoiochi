@@ -81,7 +81,7 @@ void Int8ToFp16_arm64(const int8_t *quant_values, float16_t *dst, float scale, i
     "2:\n"
 
     :
-    : [ quant_values ] "r"(quant_values), [ dst ] "r"(dst), [ scale ] "r"(scale), [ zp32 ] "r"(zp), [ size ] "r"(size)
+    : [quant_values] "r"(quant_values), [dst] "r"(dst), [scale] "r"(scale), [zp32] "r"(zp), [size] "r"(size)
     : "w8", "w9", "v0", "v1", "v2", "v3", "v4", "v5", "v6", "v7", "v8", "v9", "v20", "v21");
 }
 #endif
@@ -217,8 +217,8 @@ void Fp16ToInt8_arm64(const float16_t *real_values, int8_t *quant_values, float 
 
     "3:\n"
     :
-    : [ size ] "r"(size), [ ivs ] "r"(ivs), [ real_values ] "r"(real_values), [ quant_values ] "r"(quant_values),
-      [ zp ] "r"(zp), [ min_value ] "r"(min_value), [ max_value ] "r"(max_value)
+    : [size] "r"(size), [ivs] "r"(ivs), [real_values] "r"(real_values), [quant_values] "r"(quant_values), [zp] "r"(zp),
+      [min_value] "r"(min_value), [max_value] "r"(max_value)
     : "w8", "v0", "v1", "v2", "v3", "v4", "v5", "v6", "v7", "v8", "v9", "v10", "v11", "v12", "v13", "v14", "v15", "v16",
       "v17", "v18", "v19", "v20", "v21", "v22", "v23", "v28", "v29", "v30");
 }

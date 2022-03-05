@@ -186,7 +186,7 @@ void RowMajor2Row16x4MajorInt8(const int8_t *src_ptr, int8_t *dst_ptr, int row, 
         "st1 {v3.16b}, [x11], #16\n"
 
         :
-        : [ dst_c ] "r"(dst_c), [ src_c ] "r"(src_c), [ col_offset ] "r"(col_offset)
+        : [dst_c] "r"(dst_c), [src_c] "r"(src_c), [col_offset] "r"(col_offset)
         : "x10", "x11", "v0", "v1", "v2", "v3");
 #elif ENABLE_ARM32
       asm volatile(
@@ -206,7 +206,7 @@ void RowMajor2Row16x4MajorInt8(const int8_t *src_ptr, int8_t *dst_ptr, int row, 
         "vst1.32 {d6, d7}, [r1], r3 \n"
 
         :
-        : [ dst_c ] "r"(dst_c), [ src_c ] "r"(src_c), [ col_offset ] "r"(col_offset)
+        : [dst_c] "r"(dst_c), [src_c] "r"(src_c), [col_offset] "r"(col_offset)
         : "r0", "r1", "r2", "r3", "q0", "q1", "q2", "q3");
 #else
       MatrixPack4x16UnitInt8(src_c, dst_c, C4NUM, C16NUM, col_offset);
@@ -488,8 +488,8 @@ void PackInput4x4AndInputSumPert_arm64(const int8_t *src_ic, int8_t *pack_ic, in
     "st1 {v2.4s}, [x14], #16 \n"
 
     :
-    : [ src_ic ] "r"(src_ic), [ pack_ic ] "r"(pack_ic), [ input_sum_r ] "r"(input_sum_r),
-      [ src_stride ] "r"(src_stride), [ ic_4div ] "r"(ic_4div), [ ic_4res ] "r"(ic_4res), [ filter_zp ] "r"(filter_zp)
+    : [src_ic] "r"(src_ic), [pack_ic] "r"(pack_ic), [input_sum_r] "r"(input_sum_r), [src_stride] "r"(src_stride),
+      [ic_4div] "r"(ic_4div), [ic_4res] "r"(ic_4res), [filter_zp] "r"(filter_zp)
     : "x10", "x11", "x12", "x13", "x14", "x15", "v0", "v1", "v2", "v3");
   return;
 }
@@ -625,8 +625,8 @@ void PackInput2Col4x4AndInputSumPert_arm64(const int8_t *src_ic, int8_t *packed_
     "1:\n"
 
     :
-    : [ src_ic ] "r"(src_ic), [ packed_ic ] "r"(packed_ic), [ input_sum ] "r"(input_sum), [ row ] "r"(row),
-      [ row_stride ] "r"(row_stride), [ filter_zp ] "r"(filter_zp)
+    : [src_ic] "r"(src_ic), [packed_ic] "r"(packed_ic), [input_sum] "r"(input_sum), [row] "r"(row),
+      [row_stride] "r"(row_stride), [filter_zp] "r"(filter_zp)
     : "memory", "w10", "x11", "x12", "v0", "v1", "v2", "v3", "v4", "v5", "v6", "v7", "v8", "v9", "v10", "v11", "v12");
 
   return;

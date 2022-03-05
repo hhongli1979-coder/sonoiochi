@@ -203,7 +203,7 @@ inline bool CaptureAll(const TTuple &tuple, Iter iter) {
 template <typename... TArgs>
 class PCNode : public PBase<PCNode<TArgs...> > {
  public:
-  explicit PCNode(const TArgs &... args) : args_(args...) {}
+  explicit PCNode(const TArgs &...args) : args_(args...) {}
   virtual ~PCNode() = default;
 
   AnfNodePtr GetNode(const AnfNodePtr &node) const {
@@ -280,7 +280,7 @@ class PCNode : public PBase<PCNode<TArgs...> > {
 template <typename... TArgs>
 class PPrimitive : public PBase<PPrimitive<TArgs...> > {
  public:
-  explicit PPrimitive(const PrimitivePtr &prim, const TArgs &... args) : prim_(prim), args_(args...) {}
+  explicit PPrimitive(const PrimitivePtr &prim, const TArgs &...args) : prim_(prim), args_(args...) {}
   virtual ~PPrimitive() = default;
 
   AnfNodePtr GetNode(const AnfNodePtr &node) const {

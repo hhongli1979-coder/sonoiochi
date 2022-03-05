@@ -93,8 +93,7 @@ void nnacl_gemm_avx512_6x48_kernel_nhwc_fp32(float *dst, const float *src, const
     ".align 16\n"
     "2:\n"
     :
-    : [ dst_0 ] "r"(dst), [ bias ] "r"(bias), [ dst_stride ] "r"(dst_stride_t), [ inc_flag ] "r"(inc_flag),
-      [ dst_3 ] "r"(dst_3)
+    : [dst_0] "r"(dst), [bias] "r"(bias), [dst_stride] "r"(dst_stride_t), [inc_flag] "r"(inc_flag), [dst_3] "r"(dst_3)
     : "%zmm0", "%zmm1", "%zmm2", "%zmm3", "%zmm4", "%zmm5", "%zmm6", "%zmm7", "%zmm8", "%zmm9", "%zmm10", "%zmm11",
       "%zmm12", "%zmm13", "%zmm14", "%zmm15", "%zmm16", "%zmm17");
   const float *src_3 = src + 3 * src_stride;
@@ -666,9 +665,9 @@ void nnacl_gemm_avx512_6x48_kernel_nhwc_fp32(float *dst, const float *src, const
     "vmovups %%zmm16, 64(%[dst_3], %[dst_stride], 2)\n"
     "vmovups %%zmm17, 128(%[dst_3], %[dst_stride], 2)\n"
     :
-    : [ src_0 ] "r"(src), [ src_stride ] "r"(src_stride_t), [ weight ] "r"(weight), [ depth ] "r"(depth),
-      [ inc_flag ] "r"(inc_flag), [ act_flag ] "r"(act_flag), [ dst_0 ] "r"(dst), [ dst_stride ] "r"(dst_stride_t),
-      [ dst_3 ] "r"(dst_3), [ src_3 ] "r"(src_3)
+    : [src_0] "r"(src), [src_stride] "r"(src_stride_t), [weight] "r"(weight), [depth] "r"(depth),
+      [inc_flag] "r"(inc_flag), [act_flag] "r"(act_flag), [dst_0] "r"(dst), [dst_stride] "r"(dst_stride_t),
+      [dst_3] "r"(dst_3), [src_3] "r"(src_3)
     : "%rax", "%zmm0", "%zmm1", "%zmm2", "%zmm3", "%zmm4", "%zmm5", "%zmm6", "%zmm7", "%zmm8", "%zmm9", "%zmm10",
       "%zmm11", "%zmm12", "%zmm13", "%zmm14", "%zmm15", "%zmm16", "%zmm17", "%zmm18", "%zmm19", "%zmm20", "%zmm21",
       "%zmm22", "%zmm23", "%zmm24", "%zmm25", "%zmm26", "%zmm27", "%zmm28", "%zmm29", "%zmm30", "%zmm31");

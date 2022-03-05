@@ -112,11 +112,8 @@ Task *TaskManager::FindMe() {
 #endif
 }
 
-TaskManager::TaskManager() try : global_interrupt_(0),
-                                 lru_(&Task::node),
-                                 free_lst_(&Task::free),
-                                 watchdog_grp_(nullptr),
-                                 watchdog_(nullptr) {
+TaskManager::TaskManager() try
+    : global_interrupt_(0), lru_(&Task::node), free_lst_(&Task::free), watchdog_grp_(nullptr), watchdog_(nullptr) {
   auto alloc = Services::GetAllocator<Task>();
   // Create a dummy Task for the master thread (this thread)
   master_ = std::allocate_shared<Task>(alloc, "master", []() -> Status { return Status::OK(); });

@@ -85,7 +85,7 @@ class Services {
   /// \tparam T Class that implements Service
   /// \return Status object and where the service is located in the hook_ list
   template <typename T, typename... Args>
-  Status AddHook(T **out, Args &&... args) {
+  Status AddHook(T **out, Args &&...args) {
     RETURN_UNEXPECTED_IF_NULL(out);
     try {
       (*out) = new T(std::forward<Args>(args)...);

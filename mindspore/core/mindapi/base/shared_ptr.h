@@ -164,7 +164,7 @@ inline std::basic_ostream<U, V> &operator<<(std::basic_ostream<U, V> &os, const 
 ///
 /// \param[in] args The parameter list for the constructor of T.
 template <typename T, typename... Args>
-inline SharedPtr<T> MakeShared(Args &&... args) {
+inline SharedPtr<T> MakeShared(Args &&...args) {
   auto ptr = std::make_shared<T>(std::forward<Args>(args)...);
   return SharedPtr<T>(std::move(ptr));
 }

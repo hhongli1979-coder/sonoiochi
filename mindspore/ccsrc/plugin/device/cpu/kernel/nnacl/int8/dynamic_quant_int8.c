@@ -51,7 +51,7 @@ void CalculateMinMaxFp32(const float *data, int count, float *real_min, float *r
     "str s7, [%[real_max]]\n"
 
     :
-    : [ data ] "r"(data), [ count_4 ] "r"(count_4), [ real_min ] "r"(real_min), [ real_max ] "r"(real_max)
+    : [data] "r"(data), [count_4] "r"(count_4), [real_min] "r"(real_min), [real_max] "r"(real_max)
     : "x4", "w5", "s6", "s7", "v0", "v30", "v31");
   for (int i = count_4; i < count; ++i) {
     if (data[i] < *real_min) {

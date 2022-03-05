@@ -609,7 +609,7 @@ inline void Transpose8x8A32Fp16(const float16_t *src, float16_t *dst, size_t src
     "vst1.16 {q14}, [r12], %[dst_stride]\n"
 
     :
-    : [ dst ] "r"(dst), [ src ] "r"(src), [ src_stride ] "r"(src_stride), [ dst_stride ] "r"(dst_stride)
+    : [dst] "r"(dst), [src] "r"(src), [src_stride] "r"(src_stride), [dst_stride] "r"(dst_stride)
     : "r10", "r12", "q0", "q1", "q2", "q3", "q4", "q5", "q6", "q7", "q8", "q9", "q10", "q11", "q12", "q13", "q14",
       "q15");
 }
@@ -685,7 +685,7 @@ inline void Transpose12x8A32Fp16(const float16_t *src_c, float16_t *dst_c, size_
     "vst1.16 {q14, d30}, [r12], %[dst_stride]\n"
 
     :
-    : [ dst_c ] "r"(dst_c), [ src_c ] "r"(src_c), [ src_stride ] "r"(src_stride), [ dst_stride ] "r"(dst_stride)
+    : [dst_c] "r"(dst_c), [src_c] "r"(src_c), [src_stride] "r"(src_stride), [dst_stride] "r"(dst_stride)
     : "r10", "r12", "q0", "q1", "q2", "q3", "q4", "q5", "q6", "q7", "q8", "q9", "q10", "q11", "q12", "q13", "q14",
       "q15");
 }
@@ -727,8 +727,8 @@ inline void Transpose4x8ARM64Fp16(const float16_t *src_ptr, float16_t *dst_ptr, 
     "st1 {v26.8h}, [x11], %[tow_dst_stride]\n"
     "st1 {v27.8h}, [x10], %[tow_dst_stride]\n"
     :
-    : [ dst_ptr ] "r"(dst_ptr), [ src_ptr ] "r"(src_ptr), [ src_stride ] "r"(src_stride),
-      [ dst_stride ] "r"(dst_stride), [ tow_dst_stride ] "r"(2 * dst_stride)
+    : [dst_ptr] "r"(dst_ptr), [src_ptr] "r"(src_ptr), [src_stride] "r"(src_stride), [dst_stride] "r"(dst_stride),
+      [tow_dst_stride] "r"(2 * dst_stride)
     : "x10", "x11", "v0", "v1", "v2", "v3", "v4", "v5", "v6", "v7", "v8", "v9", "v10", "v11", "v24", "v25", "v26",
       "v27");
 }
@@ -787,8 +787,8 @@ inline void Transpose8x8ARM64Fp16(const float16_t *src_ptr, float16_t *dst_ptr, 
     "st1 {v30.8h}, [x11], %[tow_dst_stride]\n"
     "st1 {v31.8h}, [x10], %[tow_dst_stride]\n"
     :
-    : [ dst_ptr ] "r"(dst_ptr), [ src_ptr ] "r"(src_ptr), [ src_stride ] "r"(src_stride),
-      [ dst_stride ] "r"(dst_stride), [ tow_dst_stride ] "r"(2 * dst_stride)
+    : [dst_ptr] "r"(dst_ptr), [src_ptr] "r"(src_ptr), [src_stride] "r"(src_stride), [dst_stride] "r"(dst_stride),
+      [tow_dst_stride] "r"(2 * dst_stride)
     : "x10", "x11", "v0", "v1", "v2", "v3", "v4", "v5", "v6", "v7", "v8", "v9", "v10", "v11", "v12", "v13", "v14",
       "v15", "v16", "v17", "v18", "v19", "v20", "v21", "v22", "v23", "v24", "v25", "v26", "v27", "v28", "v29", "v30",
       "v31");
@@ -891,7 +891,7 @@ void Transpose12x8ARM64Fp16(const float16_t *src_ptr, float16_t *dst_ptr, size_t
     "st1 {v27.8h}, [x11], %[dst_stride]\n"
     "st1 {v31.4h}, [x10], %[dst_stride]\n"
     :
-    : [ dst_ptr ] "r"(dst_ptr), [ src_ptr ] "r"(src_ptr), [ src_stride ] "r"(src_stride), [ dst_stride ] "r"(dst_stride)
+    : [dst_ptr] "r"(dst_ptr), [src_ptr] "r"(src_ptr), [src_stride] "r"(src_stride), [dst_stride] "r"(dst_stride)
     : "x10", "x11", "v0", "v1", "v2", "v3", "v4", "v5", "v6", "v7", "v8", "v9", "v10", "v11", "v16", "v17", "v18",
       "v19", "v20", "v21", "v22", "v23", "v24", "v25", "v26", "v27", "v28", "v29", "v30", "v31");
 #endif
@@ -999,7 +999,7 @@ inline void Transpose16x8ARM64Fp16(const float16_t *src_ptr, float16_t *dst_ptr,
     "st1 {v27.8h}, [x11], %[dst_stride]\n"
     "st1 {v31.8h}, [x10], %[dst_stride]\n"
     :
-    : [ dst_ptr ] "r"(dst_ptr), [ src_ptr ] "r"(src_ptr), [ src_stride ] "r"(src_stride), [ dst_stride ] "r"(dst_stride)
+    : [dst_ptr] "r"(dst_ptr), [src_ptr] "r"(src_ptr), [src_stride] "r"(src_stride), [dst_stride] "r"(dst_stride)
     : "x10", "x11", "v0", "v1", "v2", "v3", "v4", "v5", "v6", "v7", "v8", "v9", "v10", "v11", "v12", "v13", "v14",
       "v15", "v16", "v17", "v18", "v19", "v20", "v21", "v22", "v23", "v24", "v25", "v26", "v27", "v28", "v29", "v30",
       "v31");
