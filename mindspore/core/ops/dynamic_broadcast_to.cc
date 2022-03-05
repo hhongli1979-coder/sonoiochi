@@ -24,20 +24,26 @@ namespace ops {
 namespace {
 abstract::ShapePtr DynamicBroadcastToInferShape(const PrimitivePtr &primitive,
                                                 const std::vector<AbstractBasePtr> &input_args) {
+  std::cout<<"进入infer!"<<std::endl;
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
   CheckAndConvertUtils::CheckInteger("input numbers", SizeToLong(input_args.size()), kEqual, 2, prim_name);
   auto input_y = input_args[1];
   MS_EXCEPTION_IF_NULL(input_y);
+  std::cout<<"input_args[0]= "<<input_args[0]<<std::endl;
+  std::cout<<"input_args[1]= "<<input_args[1]<<std::endl;
+  std::cout<<"input_y= "<<input_y<<std::endl;
   abstract::ShapePtr y_shape;
   auto y_value = input_y->BuildValue();
   MS_EXCEPTION_IF_NULL(y_value);
+  std::cout<<"y_value= "<<y_value<<std::endl;
   if (input_y->isa<abstract::AbstractTensor>()) {
     if (y_value->isa<tensor::Tensor>()) {
       auto shape_value = CheckAndConvertUtils::CheckTensorIntValue("shape", y_value, prim_name);
       return std::make_shared<abstract::Shape>(shape_value);
     }
     y_shape = CheckAndConvertUtils::GetTensorInputShape(prim_name, input_args, 1);
+    std::cout<<"y_shape= "<<y_shape<<std::endl;
     auto shape_value = y_shape->shape();
     if (shape_value.size() != 1) {
       MS_EXCEPTION(TypeError) << "shape size error: " << shape_value.size();
