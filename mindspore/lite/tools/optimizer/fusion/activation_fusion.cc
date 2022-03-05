@@ -44,11 +44,13 @@ STATUS DoFusion(CNodePtr cur_cnode, const CNodePtr &pre_cnode) {
   MS_CHECK_TRUE_MSG(cur_act_prim->GetAttr(ops::kMaxVal) != nullptr, false, "Get max value failed.");
   MS_CHECK_TRUE_MSG(pre_act_prim->GetAttr(ops::kMinVal) != nullptr, false, "Get min value failed.");
   MS_CHECK_TRUE_MSG(cur_act_prim->GetAttr(ops::kMinVal) != nullptr, false, "Get min value failed.");
-  auto pre_max_val =
-    pre_act_type == RELU ? FLT_MAX : pre_act_type == RELU6 ? kValueThreshold6 : pre_act_prim->get_max_val();
+  auto pre_max_val = pre_act_type == RELU    ? FLT_MAX
+                     : pre_act_type == RELU6 ? kValueThreshold6
+                                             : pre_act_prim->get_max_val();
   auto pre_min_val = (pre_act_type == RELU || pre_act_type == RELU6) ? 0 : pre_act_prim->get_min_val();
-  auto cur_max_val =
-    cur_act_type == RELU ? FLT_MAX : cur_act_type == RELU6 ? kValueThreshold6 : cur_act_prim->get_max_val();
+  auto cur_max_val = cur_act_type == RELU    ? FLT_MAX
+                     : cur_act_type == RELU6 ? kValueThreshold6
+                                             : cur_act_prim->get_max_val();
   auto cur_min_val = (cur_act_type == RELU || cur_act_type == RELU6) ? 0 : cur_act_prim->get_min_val();
   auto new_max_val = std::min(pre_max_val, cur_max_val);
   auto new_min_val = std::max(pre_min_val, cur_min_val);

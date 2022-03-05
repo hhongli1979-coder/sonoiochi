@@ -38,7 +38,7 @@ namespace aicpu {
 inline void PrintLog(const int level) { std::cerr << level << std::endl; }
 
 template <typename T, typename... Args>
-inline void PrintLog(const int level, T &&head, Args &&... tail) {
+inline void PrintLog(const int level, T &&head, Args &&...tail) {
   std::cerr << std::forward<T>(head) << " ";
   PrintLog(level, std::forward<Args>(tail)...);
 }

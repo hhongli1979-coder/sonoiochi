@@ -64,7 +64,7 @@ class Counter {
   }
 
   template <typename... Args>
-  std::pair<iterator, bool> emplace(Args &&... args) {
+  std::pair<iterator, bool> emplace(Args &&...args) {
     auto new_iter = list_.emplace(list_.end(), std::forward<Args>(args)...);
     auto [map_iter, inserted] = map_.emplace(&(new_iter->first), new_iter);
     if (!inserted) {
@@ -74,7 +74,7 @@ class Counter {
   }
 
   template <typename... Args>
-  void add(Args &&... args) {
+  void add(Args &&...args) {
     auto [iter, inserted] = emplace(T{std::forward<Args>(args)...}, 1);
     if (!inserted) {
       ++(iter->second);

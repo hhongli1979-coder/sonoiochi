@@ -164,7 +164,7 @@ class MS_CORE_API Any {
   template <typename T>
   struct Derived : public Base {
     template <typename... Args>
-    explicit Derived(Args &&... args) : m_value(std::forward<Args>(args)...), serialize_cache_("") {}
+    explicit Derived(Args &&...args) : m_value(std::forward<Args>(args)...), serialize_cache_("") {}
 
     bool operator==(const Base &other) const override {
       if (typeid(*this) != typeid(other)) {

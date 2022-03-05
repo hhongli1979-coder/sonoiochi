@@ -113,7 +113,7 @@ class OrderedMap {
   void reserve(size_type num_entries) { map_data_.reserve(num_entries); }
 
   template <typename... Args>
-  std::pair<iterator, bool> emplace(Args &&... args) {
+  std::pair<iterator, bool> emplace(Args &&...args) {
     auto new_iter = sequential_data_.emplace(sequential_data_.end(), std::forward<Args>(args)...);
     auto [map_iter, inserted] = map_data_.emplace(&(new_iter->first), new_iter);
     if (!inserted) {

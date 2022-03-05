@@ -62,7 +62,7 @@ void nnacl_gemm_fma_3x24_kernel_nc8hw8_fp32(float *dst, const float *src, const 
     "vxorps %%ymm8, %%ymm8, %%ymm8\n"
     "2:\n"
     :
-    : [ dst ] "r"(dst), [ bias ] "r"(bias), [ dst_stride ] "r"(dst_stride_t), [ inc_flag ] "r"(inc_flag)
+    : [dst] "r"(dst), [bias] "r"(bias), [dst_stride] "r"(dst_stride_t), [inc_flag] "r"(inc_flag)
     : "%ymm0", "%ymm1", "%ymm2", "%ymm3", "%ymm4", "%ymm5", "%ymm6", "%ymm7", "%ymm8");
   asm volatile(
     "0:\n"
@@ -242,8 +242,8 @@ void nnacl_gemm_fma_3x24_kernel_nc8hw8_fp32(float *dst, const float *src, const 
     "vmovups %%ymm7, 32(%[dst], %[dst_stride], 2)\n"
     "vmovups %%ymm8, 64(%[dst], %[dst_stride], 2)\n"
     :
-    : [ src ] "r"(src), [ src_stride ] "r"(src_stride_t), [ weight ] "r"(weight), [ deep ] "r"(deep_t),
-      [ inc_flag ] "r"(inc_flag), [ act_flag ] "r"(act_flag), [ dst ] "r"(dst), [ dst_stride ] "r"(dst_stride_t)
+    : [src] "r"(src), [src_stride] "r"(src_stride_t), [weight] "r"(weight), [deep] "r"(deep_t),
+      [inc_flag] "r"(inc_flag), [act_flag] "r"(act_flag), [dst] "r"(dst), [dst_stride] "r"(dst_stride_t)
     : "%rax", "%ymm0", "%ymm1", "%ymm2", "%ymm3", "%ymm4", "%ymm5", "%ymm6", "%ymm7", "%ymm8", "%ymm9", "%ymm10",
       "%ymm11", "%ymm12", "%ymm13", "%ymm14", "%ymm15");
 }

@@ -129,7 +129,7 @@ template <typename T>
 struct IsFuture : public std::integral_constant<bool, std::is_base_of<FutureBase, T>::value> {};
 
 template <typename H, typename... Args>
-static void Run(std::list<H> &&handlers, Args &&... args) {
+static void Run(std::list<H> &&handlers, Args &&...args) {
   for (auto iter = handlers.begin(); iter != handlers.end(); ++iter) {
     std::move (*iter)(std::forward<Args>(args)...);
   }
