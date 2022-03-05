@@ -57,6 +57,7 @@ class SplitModel {
   void InitGraph(const LiteGraphPtr &litegraph);
   // Push leading "1" to shapes to facilitate pattern match.
   void AlignShape(const LiteGraphPtr &litegraph);
+  void RecordAlignedShape(const LiteGraphPtr &litegraph);
   // initialize fusion pattern list.
   virtual void InitFusePatterns() = 0;
   bool RunOnePattern(const FusePatternPtr &pattern);
@@ -82,6 +83,8 @@ class SplitModel {
  private:
   size_t cur_area_id_{0};
   std::vector<std::pair<FusePatternPtr, bool>> patterns_;
+
+  ShapeMapPtr aligned_shape_map_ = std::make_shared<HashMap<NodePtr, ShapeVector>>();
 };
 using SplitModelPtr = std::shared_ptr<SplitModel>;
 }  // namespace mindspore::graphkernel::inner

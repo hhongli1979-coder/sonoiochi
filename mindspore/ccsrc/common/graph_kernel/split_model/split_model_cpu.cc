@@ -125,6 +125,7 @@ class FuseReduceFwd : public FusePattern {
       if (a->size() > size_limit_) {
         continue;
       }
+      if (ReduceBroadCastAxis(dom, a->broadcast_axes())) continue;
       if (a->pattern() <= NodePattern::ELEMWISE && r == EdgeRelation::INJECTIVE) {
         // it's unnecessary to check circle for depth match
         if (fuse_type_ == FuseType::kWidth && HasCircle(a, dom)) {
@@ -138,6 +139,35 @@ class FuseReduceFwd : public FusePattern {
 
   FuseType fuse_type_;
   size_t size_limit_;
+
+ private:
+  bool ReduceBroadCastAxis(const AreaPtr &dom, const std::set<int64_t> &bc_axes) {
+    if (dom->has_reshape()) return false;
+    auto first_op = dom->dom();
+    if (first_op->compute_type() == PrimOp::ComputeType::REDUCE) {
+      auto reduce_op = first_op->As<ReduceOp>();
+      auto axis_info_iter = reduce_op->attrs().find("axis");
+      if (axis_info_iter == reduce_op->attrs().end()) {
+        MS_LOG(EXCEPTION) << "Couldn't find axis info for reduce op.";
+      }
+      const auto &reduce_axis = GetValue<std::vector<int64_t>>(axis_info_iter->second);
+      const auto &inp = reduce_op->inputs()[0];
+      MS_EXCEPTION_IF_NULL(aligned_shape_map_);
+      if (auto inp_align_shp = aligned_shape_map_->find(inp); inp_align_shp != aligned_shape_map_->end()) {
+        size_t inp_align_dim = inp_align_shp->second.size();
+        size_t inp_real_dim = inp->shape.size();
+        if (inp_align_dim < inp_real_dim) {
+          MS_LOG(EXCEPTION) << "A node's aligned dimension shouldn't be less than this node's real dimension.";
+        }
+        int64_t offset = SizeToLong(inp_align_dim - inp_real_dim);
+        auto axis_in = std::find_if(reduce_axis.begin(), reduce_axis.end(), [&bc_axes, &offset](const int64_t &axis) {
+          return bc_axes.find(axis + offset) != bc_axes.end();
+        });
+        return axis_in != reduce_axis.end();
+      }
+    }
+    return false;
+  }
 };
 
 class FuseElemwiseBroadcastBwd : public FusePattern {

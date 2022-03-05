@@ -18,6 +18,7 @@
 
 #include <memory>
 #include <vector>
+#include <set>
 #include <utility>
 #include <string>
 #include "utils/hash_map.h"
@@ -63,7 +64,8 @@ class Area : public std::enable_shared_from_this<Area> {
   };  // class Area::NodeHandle
 
  public:
-  Area(size_t id, const PrimOpPtr &prim_op, bool is_output, const HashMap<NodePtr, AreaPtr> &node_area_map);
+  Area(size_t id, const PrimOpPtr &prim_op, bool is_output, const HashMap<NodePtr, AreaPtr> &node_area_map,
+       const HashMap<NodePtr, ShapeVector> &aligned_shape_map = {});
   ~Area() = default;
 
   size_t id() const { return unique_id_; }
@@ -83,6 +85,8 @@ class Area : public std::enable_shared_from_this<Area> {
   NodePattern pattern() const { return hd_->compute_type(); }
   const std::vector<PrimOpPtr> &ops() const { return ops_; }
   bool is_output() const { return is_output_; }
+  const std::set<int64_t> &broadcast_axes() { return broadcast_axes_; }
+  bool has_reshape() { return has_reshape_; }
 
   // check whether the area is alive(true) or is fused(false)
   bool IsAlive() const { return !ops_.empty(); }
@@ -108,6 +112,11 @@ class Area : public std::enable_shared_from_this<Area> {
   // The `hd_->inputs` stores the NodeHandle of `this` area, to maintain the user edges.
   // They should always be in sync.
   std::vector<AreaWithRelation> inputs_with_relation_;
+
+  // broadcast axes in an area
+  std::set<int64_t> broadcast_axes_;
+  // whether an area has reshape op
+  bool has_reshape_ = false;
 };
 }  // namespace mindspore::graphkernel::inner
 #endif  // MINDSPORE_CCSRC_BACKEND_OPTIMIZER_GRAPH_KERNEL_SPLIT_MODEL_AREA_H_

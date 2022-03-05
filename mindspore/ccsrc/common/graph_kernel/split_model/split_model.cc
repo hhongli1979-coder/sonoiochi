@@ -83,7 +83,8 @@ bool ReachTable::HasCircle(const AreaPtr &a, const AreaPtr &b) const {
 }
 
 AreaPtr SplitModel::NewArea(const PrimOpPtr &op, bool is_output) {
-  auto new_area = std::make_shared<Area>(cur_area_id_++, op->As<PrimOp>(), is_output, node_area_map_);
+  auto new_area =
+    std::make_shared<Area>(cur_area_id_++, op->As<PrimOp>(), is_output, node_area_map_, (*aligned_shape_map_));
   (void)areas_.emplace_back(new_area);
   node_area_map_[op] = new_area;
   SetDefaultAreaMode(new_area);
@@ -120,8 +121,41 @@ void SplitModel::AlignShape(const LiteGraphPtr &litegraph) {
   }
 }
 
+void SplitModel::RecordAlignedShape(const LiteGraphPtr &litegraph) {
+  size_t max_shp_dim = 0;
+  auto check_pattern = [](const NodePtr &op) {
+    if (op->NodeType() == NType::Primitive) {
+      auto pn = op->As<PrimOp>();
+      return pn->compute_type() == NodePattern::ELEMWISE || pn->compute_type() == NodePattern::BROADCAST;
+    }
+    return op->NodeType() != NType::Output;
+  };
+
+  auto find_max_shape_dim = [&max_shp_dim, &check_pattern](const NodePtr &op) {
+    if (!check_pattern(op)) return;
+    max_shp_dim = std::max(max_shp_dim, op->shape.size());
+  };
+
+  std::for_each(litegraph->inputs().begin(), litegraph->inputs().end(), find_max_shape_dim);
+  std::for_each(litegraph->ops().begin(), litegraph->ops().end(), find_max_shape_dim);
+
+  auto fillShape = [this, &max_shp_dim, &check_pattern](const NodePtr &op) {
+    if (!check_pattern(op)) return;
+    ShapeVector t = op->shape;
+    if (max_shp_dim > op->shape.size()) {
+      (void)t.insert(t.begin(), max_shp_dim - op->shape.size(), 1LL);
+    }
+    (*this->aligned_shape_map_)[op] = t;
+  };
+
+  std::for_each(litegraph->inputs().begin(), litegraph->inputs().end(), fillShape);
+  std::for_each(litegraph->ops().begin(), litegraph->ops().end(), fillShape);
+}
+
 void SplitModel::InitGraph(const LiteGraphPtr &litegraph) {
   AlignShape(litegraph);
+  RecordAlignedShape(litegraph);
+
   auto &outputs = litegraph->GetOutputs();
   HashSet<NodePtr> outputs_set(outputs.begin(), outputs.end());
   for (const auto &op : litegraph->ops()) {
@@ -146,6 +180,7 @@ void SplitModel::InitGraph(const LiteGraphPtr &litegraph) {
 void SplitModel::AddPattern(const std::shared_ptr<FusePattern> &pn, bool enable) {
   (void)patterns_.emplace_back(std::make_pair(pn, enable));
   patterns_.back().first->SetCircleChecker(reach_table_);
+  patterns_.back().first->SetAlignedShapeMap(aligned_shape_map_);
 }
 
 void SplitModel::LimitAreaSize(const AreaPtr &dom, std::vector<AreaPtr> *areas, size_t max_size) {
