@@ -1856,7 +1856,10 @@ RangePair ShapeRangeTransfer::FRAC_NZRange(const RangePair &ori_range, const Typ
   RangePair dst_range;
   auto cube = GetCubeSizeByType(type);
   auto ori_size = ori_range.size();
-  if (ori_size < kDims2) {
+  if (ori_size == 1) {
+    return ori_range;
+  }
+  if (ori_size < kDims2 && ori_size != 1) {
     MS_LOG(EXCEPTION) << "Format FracNZ can not support range size: " << ori_size;
   } else {
     (void)std::copy(ori_range.begin(), ori_range.end() - kDims2, std::back_inserter(dst_range));
