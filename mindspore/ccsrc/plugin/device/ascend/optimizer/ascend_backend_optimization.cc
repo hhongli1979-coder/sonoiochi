@@ -157,6 +157,7 @@
 #include "plugin/device/ascend/optimizer/mindir/all_to_all_unify_mindir.h"
 #include "plugin/device/ascend/optimizer/mindir/neighbor_exchange_v2_unify_mindir.h"
 #include "plugin/device/ascend/optimizer/ffts/ffts_optimizer.h"
+#include "plugin/device/ascend/optimizer/ffts/ffts_knowledge_lib_manager.h"
 #include "backend/common/pass/adjust_depend_for_parallel_optimizer_recompute_all_gather.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_kernel_compile.h"
 #include "utils/ms_context.h"
@@ -476,7 +477,7 @@ void AscendBackendOptimization(const std::shared_ptr<session::KernelGraph> &kern
   optimizer->AddPassManager(other_pm);
   (void)optimizer->Optimize(kernel_graph);
   kernel_graph->SetExecOrderByDefault();
-
+  // ffts optimization
   AscendFFTSOptimization(kernel_graph);
   // buffer fusion
   AscendBackendUBFusionOptimization(kernel_graph);
@@ -525,25 +526,36 @@ void AscendFFTSOptimization(const std::shared_ptr<session::KernelGraph> &kernel_
     build_manager.TbePreBuild(kernel_graph);
   }
 
+  MS_LOG(INFO) << "Status record: start ffts optimization. graph id: " << kernel_graph->graph_id();
+  PROF_START(ffts_optimization);
+
 #ifdef ENABLE_DUMP_IR
   bool save_graphs = context_ptr->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG);
   if (save_graphs) {
-    std::string file_name = "hwopt_d_trans_to_fftsop_before_graph_" + std::to_string(kernel_graph->graph_id()) + ".ir";
-    DumpIR(file_name, kernel_graph);
+    std::string file_name =
+      "hwopt_d_ffts_optimization_before_graph_" + std::to_string(kernel_graph->graph_id()) + ".ir";
+    DumpIR(file_name, kernel_graph, true);
   }
 #endif
 
-  FFTSOptimizer ffts_optimizer;
-  // ffts_optimizer.AddScopeIdForAllStub(kernel_graph);
-  ffts_optimizer.AddScopeIdForConvReluStub(kernel_graph);
-  ffts_optimizer.TransSubGraphToFFTSOp(kernel_graph);
+  // load knowledge libs
+  FFTSKnowledgeLibManager::Instance().Load();
+  // static optimize
+  auto ffts_optimizer = std::make_shared<FFTSOptimizer>();
+  ffts_optimizer->StaticOptimize(kernel_graph);
+  // ffts_optimizer->AddScopeIdForAllStub(kernel_graph);
+  // ffts_optimizer->AddScopeIdForConvReluStub(kernel_graph);
+  ffts_optimizer->TransSubGraphToFFTSOp(kernel_graph);
 
 #ifdef ENABLE_DUMP_IR
   if (save_graphs) {
-    std::string file_name = "hwopt_d_trans_to_fftsop_after_graph_" + std::to_string(kernel_graph->graph_id()) + ".ir";
-    DumpIR(file_name, kernel_graph);
+    std::string file_name = "hwopt_d_ffts_optimization_after_graph_" + std::to_string(kernel_graph->graph_id()) + ".ir";
+    DumpIR(file_name, kernel_graph, true);
   }
 #endif
+
+  PROF_END(ffts_optimization);
+  MS_LOG(INFO) << "Status record: end ffts optimization. graph id: " << kernel_graph->graph_id();
 }
 
 void AscendBackendUBFusionOptimization(const std::shared_ptr<session::KernelGraph> &kernel_graph) {
@@ -558,6 +570,9 @@ void AscendBackendUBFusionOptimization(const std::shared_ptr<session::KernelGrap
     MS_LOG(INFO) << "The graph is dynamic shape, skip fusion.";
     return;
   }
+
+  MS_LOG(INFO) << "Status record: start ub fusion optimization. graph id: " << kernel_graph->graph_id();
+  PROF_START(ub_fusion_optimization);
 
 #ifdef ENABLE_DUMP_IR
   bool save_graphs = context_ptr->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG);
@@ -603,6 +618,9 @@ void AscendBackendUBFusionOptimization(const std::shared_ptr<session::KernelGrap
     DumpIR(file_name, kernel_graph);
   }
 #endif
+
+  PROF_END(ub_fusion_optimization);
+  MS_LOG(INFO) << "Status record: end ub fusion optimization. graph id: " << kernel_graph->graph_id();
 }
 
 void AscendUnifyMindIR(const std::shared_ptr<session::KernelGraph> &graph) {

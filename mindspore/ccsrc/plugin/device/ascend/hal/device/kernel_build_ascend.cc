@@ -79,7 +79,7 @@ static bool KernelBuildParallelCompile(const std::vector<CNodePtr> &kernels) {
     auto anf_node = todos.front();
     todos.pop_front();
     MS_EXCEPTION_IF_NULL(anf_node);
-    if (!AnfUtils::IsRealKernel(anf_node)) {
+    if (!AnfUtils::IsRealKernel(anf_node) || AnfAlgo::IsNonTaskOp(anf_node)) {
       continue;
     }
     if (AnfAlgo::GetKernelMod(anf_node) != nullptr) {
