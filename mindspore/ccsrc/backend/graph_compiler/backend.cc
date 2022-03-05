@@ -334,6 +334,10 @@ void UpdateAddressFromInputTensor(const KernelGraphPtr &graph, const OpRunInfo &
     const auto &input_node = input_nodes[i];
     auto tensor_device_address = std::dynamic_pointer_cast<runtime::DeviceAddress>(input_tensor->device_address());
     auto node_device_address = AnfAlgo::GetMutableOutputAddr(input_node, 0);
+    if (tensor_device_address == nullptr) {
+      input_tensor->set_device_address(node_device_address);
+    }
+
     if (tensor_device_address != nullptr && tensor_device_address != node_device_address &&
         tensor_device_address->DeviceType() == node_device_address->DeviceType() &&
         tensor_device_address->format() == node_device_address->format()) {

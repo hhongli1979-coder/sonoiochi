@@ -417,7 +417,10 @@ void DataPrepareActor::PrepareDataForStepMode(const std::vector<std::vector<Tens
         } else {
           AnfAlgo::SetOutputAddr(host_tensor_address, 0, input_node.get());
           host_tensor_address->SetNodeIndex(input_node, 0);
-          continue;
+          // If tensor device address's ptr is nullptr, we need to allocate memory and copy host data to device.
+          if (host_tensor_address->GetPtr() != nullptr) {
+            continue;
+          }
         }
       }
 
