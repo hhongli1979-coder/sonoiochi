@@ -29,6 +29,8 @@ class YrScheduler():
                     result.append(value[2])
                 else:
                     result.append(value[1])
+            else:
+                result.append(value)
         else:
             values = yr.get(obj_ids)
             
