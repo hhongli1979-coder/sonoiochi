@@ -19,6 +19,7 @@
 #include <memory>
 #include <algorithm>
 
+#include "include/common/utils/utils.h"
 #include "profiler/device/profiling.h"
 #include "profiler/device/ascend/pynative_profiling.h"
 #include "pybind_api/api_register.h"
@@ -65,7 +66,7 @@ void PynativeProfiler::WriteStartTime() {
     MS_LOG(ERROR) << "Write " << file_path << "failed:" << e.what();
   }
   ofs.close();
-  ChangeFileMode(file_path);
+  ChangeFileMode(file_path, S_IRUSR | S_IWUSR);
   MS_LOG(INFO) << "Write profiler start time infos into file: " << file_path;
 }
 
@@ -80,6 +81,7 @@ void PynativeProfiler::OpDataProducerBegin(AscendKernelRuntime *runtime_instance
   }
 
   MS_EXCEPTION_IF_NULL(runtime_instance_);
+  MS_EXCEPTION_IF_NULL(stream);
   start = runtime_instance_->CreateDeviceTimeEvent();
   end = runtime_instance_->CreateDeviceTimeEvent();
   MS_EXCEPTION_IF_NULL(start);
@@ -151,15 +153,8 @@ void PynativeProfiler::WriteOpDetail(const std::string &out_path_dir) {
     MS_LOG(ERROR) << "Write " << file_path << "failed: " << e.what();
   }
   ofs.close();
-  ChangeFileMode(file_path);
+  ChangeFileMode(file_path, S_IRUSR | S_IWUSR);
   MS_LOG(INFO) << "Write " << pynative_op_info_.size() << " op detail infos into file: " << file_path;
-}
-
-void PynativeProfiler::ChangeFileMode(const std::string &file_path) const {
-  if (chmod(common::SafeCStr(file_path), S_IRUSR | S_IWUSR) == -1) {
-    MS_LOG(WARNING) << "Modify file: " << file_path << " to rw fail.";
-    return;
-  }
 }
 
 REGISTER_PYBIND_DEFINE(PynativeProfiler_, ([](const py::module *m) {

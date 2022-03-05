@@ -37,7 +37,7 @@ struct PynativeOpInfo {
   double_t start_timestamp = 0l;
   // the unit is ms
   double_t duration = 0l;
-  void *stream;
+  void *stream{nullptr};
 };
 
 class MS_CORE_API PynativeProfiler : public Profiler {
@@ -66,7 +66,7 @@ class MS_CORE_API PynativeProfiler : public Profiler {
   std::string op_name_;
   bool enable_flag_ = false;
   float start_timestamp;
-  void *stream_;
+  void *stream_{nullptr};
   const uint64_t kUSecondInSecond = 1000000;
   const uint64_t milli_second_ratio = 1000;
 };
