@@ -34,6 +34,7 @@ int OutputTensor2TensorC(const std::vector<lite::Tensor *> &tensors, std::vector
       MS_LOG(ERROR) << "malloc tensor fail!";
       return RET_ERROR;
     }
+
     tensor_c->data_type_ = kNumberTypeFloat32;
     tensor_c->format_ = tensors[i]->format();
     tensor_c->data_ = nullptr;
