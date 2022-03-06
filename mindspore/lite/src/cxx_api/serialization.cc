@@ -139,7 +139,7 @@ Status Serialization::Load(const std::vector<char> &file, ModelType model_type, 
       return kLiteError;
     }
     loader(model_buf, graph);
-    delete [] model_buf;
+    delete[] model_buf;
     return kSuccess;
   }
 }

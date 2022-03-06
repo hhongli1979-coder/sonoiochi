@@ -42,6 +42,7 @@
 
 using mindspore::AccuracyMetrics;
 using mindspore::Model;
+using mindspore::Status;
 using mindspore::TrainAccuracy;
 using mindspore::TrainCallBack;
 using mindspore::TrainCallBackData;
@@ -52,7 +53,6 @@ using mindspore::dataset::TensorOperation;
 using mindspore::dataset::transforms::TypeCast;
 using mindspore::dataset::vision::Normalize;
 using mindspore::dataset::vision::Resize;
-using mindspore::Status;
 
 constexpr int kPrintNum = 10;
 constexpr float kScalePoint = 255.0f;

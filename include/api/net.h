@@ -47,13 +47,13 @@ class Node : public NetBase {
  public:
   Node();
   virtual ~Node();
-  /// \brief Create output exression from node
+  /// \brief Create output expression from node
 
   /// \param[in] name Name of input (like "labels" etc.)
   ///
   /// \return Expression
   Expr *Create(std::string name);
-  /// \brief Run node on inputs. This operator is used in Net::constuct()
+  /// \brief Run node on inputs. This operator is used in Net::construct()
   ///
   /// \param[in] inputs Inputs expression for the node.
   /// \return Output node expression vector
@@ -76,7 +76,7 @@ class Net : public NetBase, public std::enable_shared_from_this<Net> {
   /// \param[in] inputs expression vector
   ///
   /// \return expression vector
-  
+
   virtual std::vector<Expr *> construct(const std::vector<Expr *> &inputs);
   /// \brief Addition operation
   ///
@@ -88,7 +88,7 @@ class Net : public NetBase, public std::enable_shared_from_this<Net> {
   /// \brief Execution operator. Connect inputs to outputs via user defined construct
   ///
   /// \return expression vector
-  
+
   std::vector<Expr *> operator()(const std::vector<Expr *> &inputs);
   void Register(Net *net, std::string &&name);
   void Register(Node *node, std::string &&name);

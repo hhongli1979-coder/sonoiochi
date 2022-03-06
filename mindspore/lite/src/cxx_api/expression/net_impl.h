@@ -55,9 +55,6 @@ class NetWithLoss : public Net {
   Node *loss_fn_;
 };
 
-
-
-
 class NetImpl {
  public:
   virtual ~NetImpl();
@@ -87,7 +84,7 @@ class NetImpl {
   const std::vector<int> InputShape(int idx);
   const std::vector<int> OutputShape(int idx);
   std::unique_ptr<Graph> MakeMs();
-  void Release() {pnet_.reset();}
+  void Release() { pnet_.reset(); }
 
  private:
   std::shared_ptr<Net> pnet_;

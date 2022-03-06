@@ -58,9 +58,6 @@ class MS_API Model {
   Status Build(GraphCell graph, const std::shared_ptr<Context> &model_context = nullptr,
                const std::shared_ptr<TrainCfg> &train_cfg = nullptr);
 
-<<<<<<< HEAD
-  Status BuildTrain(GraphCell graph, Node *optimizer, std::vector<Expr *> inputs,
-=======
   /// \brief Build train model
   ///
   /// \param[in] graph A forward network
@@ -69,9 +66,8 @@ class MS_API Model {
   /// \param[in] model_contex A context used to store options during execution.
   /// \param[in] train_cfg A config used by training
   /// \return Status
-  
-  Status BuildTrain(GraphCell graph , Node *optimizer, std::vector<Expr *> inputs,
->>>>>>> 8e04af7a7cf6bc02bdf09d74814f7078f6881dee
+
+  Status BuildTrain(GraphCell graph, Node *optimizer, std::vector<Expr *> inputs,
                     const std::shared_ptr<Context> &model_context, const std::shared_ptr<TrainCfg> &train_cfg);
   /// \brief Builds a Transfer Learning model where the backbone weights are fixed and the head weights are trainable
   ///

@@ -153,11 +153,6 @@ void NetImpl::ReplaceNet(Graph *g, std::shared_ptr<Net> n) {
   g->net_data_->net().swap(n);
 }
 
-
-
-
-
-
 class NetImplSetUp {
  public:
   NetImplSetUp() { CreateExpressionLoader(NetImpl::Import); }
