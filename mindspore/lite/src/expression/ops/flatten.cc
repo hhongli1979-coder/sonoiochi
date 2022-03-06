@@ -21,6 +21,7 @@
 #include "src/expression/ops.h"
 #include "include/api/net.h"
 #include "src/cxx_api/expression/node_impl.h"
+#include "src/expression/ops/transpose.h"
 #include "nnacl/op_base.h"
 namespace mindspore {
 namespace NN {
@@ -41,6 +42,19 @@ FlattenM::FlattenM(int dummy) {
   SetOpParam(param);
   set_primitive(schema::PrimitiveType_Flatten);
   set_name(UniqueName("Flatten"));
+}
+
+std::vector<EXPR *> FlattenM::construct(const std::vector<EXPR *> &inputs) {
+  auto in = inputs;
+  auto x = in.front();
+  if (x->format() != NCHW && x->dims().size() == 4) {
+    x = TransposeM::TransposeHWC2CHW(x);
+    x->node()->set_name(name() + "/" + x->node()->name());
+    PushOp(x->node());
+    in.at(0) = x;
+  }
+  auto y = Node::construct(in);
+  return y;
 }
 
 std::vector<EXPR *> FlattenM::Grad(EXPR *yt) {

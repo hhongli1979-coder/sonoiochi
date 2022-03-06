@@ -139,12 +139,12 @@ void NetRunner::InitAndFigureInputs() {
   if (build_expr_ == true) {
     // auto lenet = std::make_shared<Lenet5>();
     auto lenet =  new Lenet5;
-    graph_ = new mindspore::Graph(lenet->shared_from_this());
+    graph_ = new mindspore::Graph(lenet);
     MS_ASSERT(graph_ != nullptr);
     mindspore::SoftMaxCrossEntropyCfg sf_cfg;
     auto graph_with_loss = mindspore::NN::GraphWithLoss(graph_, mindspore::NN::SoftmaxCrossEntropy(sf_cfg));
     mindspore::AdamConfig adam_cfg;
-    adam_cfg.learning_rate_ = 1e-2;
+    adam_cfg.learning_rate_ = 1e-3;
     auto optimizer = mindspore::NN::Adam(lenet->trainable_params(), adam_cfg);
     auto input_node = mindspore::NN::Input({batch_size_, 32, 32, 1});
     auto label_node = mindspore::NN::Input({batch_size_, 10});
