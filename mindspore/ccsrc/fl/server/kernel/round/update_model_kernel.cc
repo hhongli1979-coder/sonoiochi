@@ -232,7 +232,22 @@ ResultCode UpdateModelKernel::UpdateModel(const schema::RequestUpdateModel *upda
   MS_ERROR_IF_NULL_W_RET_VAL(update_model_req->fl_id(), ResultCode::kSuccessAndReturn);
   std::string update_model_fl_id = update_model_req->fl_id()->str();
   size_t data_size = device_meta.data_size();
-  const auto &feature_map = ParseFeatureMap(update_model_req);
+
+  const auto &iter_to_model = ModelStore::GetInstance().iteration_to_model();
+  size_t latest_iter_num = iter_to_model.rbegin()->first;
+  std::map<std::string, AddressPtr> feature_maps_store = ModelStore::GetInstance().GetModelByIterNum(latest_iter_num);
+  auto fbs_feature_map = update_model_req->feature_map();
+  size_t model_size = fbs_feature_map->size();
+  std::vector<std::vector<float>> new_weight;
+  for (size_t i = 0; i < model_size; i++) {
+    std::string weight_full_name = fbs_feature_map->Get(i)->weight_fullname()->str();
+    AddressPtr iter_feature_map_data_ptr = feature_maps_store[weight_full_name];
+    size_t iter_feature_shape = iter_feature_map_data_ptr->size / sizeof(float);
+    std::vector<float> iter_data(iter_feature_shape);
+    new_weight.emplace_back(iter_data);
+  }
+  const auto &feature_map = ParseFeatureMap(update_model_req, data_size, new_weight);
+
   if (feature_map.empty()) {
     std::string reason = "Feature map is empty.";
     BuildUpdateModelRsp(fbb, schema::ResponseCode_RequestError, reason, "");
@@ -272,16 +287,103 @@ ResultCode UpdateModelKernel::UpdateModel(const schema::RequestUpdateModel *upda
   return ResultCode::kSuccess;
 }
 
-std::map<std::string, UploadData> UpdateModelKernel::ParseFeatureMap(
-  const schema::RequestUpdateModel *update_model_req) {
+std::map<std::string, UploadData> UpdateModelKernel::ParseFeatureMap(const schema::RequestUpdateModel *update_model_req,
+                                                                     size_t data_size,
+                                                                     std::vector<std::vector<float>> &new_weight) {
   MS_ERROR_IF_NULL_W_RET_VAL(update_model_req, {});
   std::map<std::string, UploadData> feature_map;
+  schema::CompressType upload_compress_type = schema::CompressType_NO_COMPRESS;
+  try {
+    upload_compress_type = update_model_req->upload_compress_type();
+  } catch (const std::exception &e) {
+    MS_LOG(INFO) << "This client does not support upload compress.";
+  }
+  if (ps::PSContext::instance()->upload_compress_type() == kDiffSparseQuant) {
+    if (upload_compress_type == schema::CompressType_DIFF_SPARSE_QUANT) {
+      MS_LOG(INFO) << "This upload compress type is DIFF_SPARSE_QUANT.";
+    } else {
+      MS_LOG(WARNING) << "This upload compress type does not match context.";
+      return feature_map;
+    }
+  } else {
+    if (upload_compress_type == schema::CompressType_NO_COMPRESS) {
+      MS_LOG(INFO) << "This upload compress type is NO_COMPRESS.";
+    } else {
+      MS_LOG(WARNING) << "This upload compress type does not match context.";
+      return feature_map;
+    }
+  }
+  if (upload_compress_type != schema::CompressType_NO_COMPRESS) {
+    feature_map = DecodeFeatureMap(new_weight, update_model_req, upload_compress_type, data_size);
+    return feature_map;
+  }
   auto fbs_feature_map = update_model_req->feature_map();
   MS_ERROR_IF_NULL_W_RET_VAL(fbs_feature_map, feature_map);
   for (uint32_t i = 0; i < fbs_feature_map->size(); i++) {
     std::string weight_full_name = fbs_feature_map->Get(i)->weight_fullname()->str();
     float *weight_data = const_cast<float *>(fbs_feature_map->Get(i)->data()->data());
     size_t weight_size = fbs_feature_map->Get(i)->data()->size() * sizeof(float);
+    UploadData upload_data;
+    upload_data[kNewWeight].addr = weight_data;
+    upload_data[kNewWeight].size = weight_size;
+    feature_map[weight_full_name] = upload_data;
+  }
+  return feature_map;
+}
+
+std::map<std::string, UploadData> UpdateModelKernel::DecodeFeatureMap(std::vector<std::vector<float>> &new_weight,
+  const schema::RequestUpdateModel *update_model_req, schema::CompressType upload_compress_type, size_t data_size) {
+  std::map<std::string, UploadData> feature_map;
+
+  // Get and set decode hyper parameters.
+  auto seed = update_model_req->iteration();
+  MS_LOG(INFO) << "The seed for compression is: " << seed;
+  auto upload_sparse_rate = update_model_req->upload_sparse_rate();
+  MS_LOG(INFO) << "The upload_sparse_rate for compression is: " << upload_sparse_rate;
+  // Get name vector stored in feature map.
+  auto fbs_feature_map = update_model_req->feature_map();
+  std::vector<std::string> name_vec;
+  for (size_t i = 0; i < fbs_feature_map->size(); ++i) {
+    std::string weight_full_name = fbs_feature_map->Get(i)->weight_fullname()->str();
+    size_t weight_size = fbs_feature_map->Get(i)->data()->size() * sizeof(float);
+    // If some weights are not compressed, directly load them into feature_map.
+    if (weight_size > 0) {
+      float *weight_data = const_cast<float *>(fbs_feature_map->Get(i)->data()->data());
+      UploadData upload_data;
+      upload_data[kNewWeight].addr = weight_data;
+      upload_data[kNewWeight].size = weight_size;
+      feature_map[weight_full_name] = upload_data;
+    } else {
+      name_vec.emplace_back(weight_full_name);
+    }
+  }
+
+  // Parameter process for decode.
+  auto fbs_compress_feature_map = update_model_req->compress_feature_map();
+  std::vector<mindspore::fl::compression::CompressFeatureMap> compress_feature_maps;
+  for (size_t i = 0; i < fbs_compress_feature_map->size(); ++i) {
+    mindspore::fl::compression::CompressFeatureMap compress_feature_map;
+    int8_t *compress_weight_data = const_cast<int8_t *>(fbs_compress_feature_map->Get(i)->compress_data()->data());
+    size_t compress_weight_size = fbs_compress_feature_map->Get(i)->compress_data()->size();
+    MS_LOG(INFO) << "The compress weight size: " << compress_weight_size;
+    for (size_t j = 0; j < compress_weight_size; ++j) {
+      compress_feature_map.compress_data.emplace_back(compress_weight_data[j]);
+    }
+    compress_feature_map.min_val = fbs_compress_feature_map->Get(i)->min_val();
+    compress_feature_map.max_val = fbs_compress_feature_map->Get(i)->max_val();
+    MS_LOG(INFO) << "Min value: " << compress_feature_map.min_val;
+    MS_LOG(INFO) << "Max value: " << compress_feature_map.max_val;
+    compress_feature_maps.emplace_back(compress_feature_map);
+  }
+
+  // Decode.
+  new_weight = mindspore::fl::compression::DecodeExecutor::GetInstance().Decode(compress_feature_maps,
+    upload_compress_type, upload_sparse_rate, seed, name_vec, data_size);
+  size_t name_size = name_vec.size();
+  for (size_t i = 0; i < name_size; ++i) {
+    std::string weight_full_name = name_vec[i];
+    float *weight_data = const_cast<float *>(new_weight[i].data());
+    size_t weight_size = new_weight[i].size() * sizeof(float);
     UploadData upload_data;
     upload_data[kNewWeight].addr = weight_data;
     upload_data[kNewWeight].size = weight_size;
