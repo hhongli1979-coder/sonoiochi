@@ -169,15 +169,15 @@ if [ "${TARGET}" == "arm64" ]; then
     adb -s ${DEVICE_ID} push ${PACKAGE} /data/local/tmp/
 
     echo "========Training on Device====="
-    adb -s ${DEVICE_ID} shell "cd /data/local/tmp/package-arm64 && /system/bin/sh train.sh ${EPOCHS} ${ENABLEFP16} -b ${VIRTUAL_BATCH}"
+    adb -s ${DEVICE_ID} shell "cd /data/local/tmp/package-arm64 && /system/bin/sh train.sh ${EPOCHS} ${ENABLEFP16} -b ${VIRTUAL_BATCH} ${EXPR}"
     echo
 
     echo "===Evaluating trained Model====="
-    adb -s ${DEVICE_ID} shell "cd /data/local/tmp/package-arm64 && /system/bin/sh eval.sh ${ENABLEFP16}"
+    adb -s ${DEVICE_ID} shell "cd /data/local/tmp/package-arm64 && /system/bin/sh eval.sh ${ENABLEFP16} ${EXPR}"
     echo
 
     echo "====Running Inference Model====="
-    adb -s ${DEVICE_ID} shell "cd /data/local/tmp/package-arm64 && /system/bin/sh infer.sh"
+    adb -s ${DEVICE_ID} shell "cd /data/local/tmp/package-arm64 && /system/bin/sh infer.sh ${EXPR}"
     echo
   fi
 else
