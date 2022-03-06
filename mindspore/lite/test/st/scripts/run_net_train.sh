@@ -60,6 +60,9 @@ function Run_Converter() {
             model_prefix="${line_array[0]}_head"
             model_name=${line_array[0]}'_head'
         fi
+        if [[ "${expression}" == "1" ]]; then
+            model_prefix="${model_name}_fwd"
+        fi
         if [[ ${check_convert} == "1" ]]; then
             ms_file=$ms_models_path'/'$model_name'.ms'
             if [ -f "$ms_file" ]; then
@@ -67,9 +70,10 @@ function Run_Converter() {
                 continue
             fi
         fi
+        
         echo ${model_name} >> "${run_converter_log_file}"
-        echo './converter_lite  --fmk=MINDIR --modelFile='${models_path}'/'${model_prefix}'.mindir --outputFile='${ms_models_path}'/'${model_name}' --trainModel=true' ${WEIGHT_QUANT} >> "${run_converter_log_file}"
-        ./converter_lite --fmk=MINDIR --modelFile=${models_path}/${model_prefix}.mindir --outputFile=${ms_models_path}/${model_name} --trainModel=true ${WEIGHT_QUANT}
+        echo './converter_lite  --fmk=MINDIR --modelFile='${models_path}'/'${model_prefix}'.mindir --outputFile='${ms_models_path}'/'${model_name}' --trainModel=true' ${WEIGHT_QUANT} ${no_opt} >> "${run_converter_log_file}"
+        ./converter_lite --fmk=MINDIR --modelFile=${models_path}/${model_prefix}.mindir --outputFile=${ms_models_path}/${model_name} --trainModel=true ${WEIGHT_QUANT} ${no_opt}
         if [ $? = 0 ]; then
             converter_result='converter mindspore '${model_name}' pass';echo ${converter_result} >> ${run_converter_result_file}
         else
@@ -82,7 +86,7 @@ function Run_Converter() {
             model_name=${line_array[0]}'_bb'
             echo ${model_name} >> "${run_converter_log_file}"
             echo './converter_lite  --fmk=MINDIR --modelFile='${models_path}'/'${model_name}'.mindir --outputFile='${ms_models_path}'/'${model_name} ${WEIGHT_QUANT} >> "${run_converter_log_file}"
-            ./converter_lite --fmk=MINDIR --modelFile=${models_path}/${model_prefix}.mindir --outputFile=${ms_models_path}/${model_name} ${WEIGHT_QUANT}
+            ./converter_lite --fmk=MINDIR --modelFile=${models_path}/${model_prefix}.mindir --outputFile=${ms_models_path}/${model_name} ${WEIGHT_QUANT} 
             if [ $? = 0 ]; then
                 converter_result='converter mindspore '${model_name}' pass';echo ${converter_result} >> ${run_converter_result_file}
             else
@@ -131,6 +135,9 @@ function parse_line() {
     enable_transfer=0
     suffix_print=""
     check_convert=0
+    do_api=false
+    no_opt="--NoFusion=true"
+    expression=0
     model_name=${line_array[0]}_train
     while [[ $i < ${#line_array[@]} ]] ; do
         case ${line_array[i]} in
@@ -173,6 +180,12 @@ function parse_line() {
           "inputShapes")
             i=$(($i+1))
             inputShapes=${line_array[i]}
+            ;;
+          "expression")
+            model_name="${line_array[0]}_ext"
+            do_api=true
+            no_opt="--NoFusion=true"
+            expression=1
             ;;
           *)
             check=`echo "${line_array[i]}" | grep -E '^\-?[0-9]*\.?[0-9]+$'`
@@ -233,7 +246,8 @@ function Run_x86() {
             --exportFile=${export_file} \
             --virtualBatch=${virtual_batch} \
             --inputShapes=${inputShapes} \
-            --lossName=${loss_name} " >> ${run_x86_log_file}
+            --lossName=${loss_name}  \
+            --unifiedApi=${do_api}" >> ${run_x86_log_file}
         ${run_valgrind} ./tools/benchmark_train/benchmark_train \
             --modelFile=${model_file} \
             --bbModelFile=${bb_model_file} \
@@ -243,7 +257,8 @@ function Run_x86() {
             --exportFile=${export_file} \
             --virtualBatch=${virtual_batch} \
             --inputShapes=${inputShapes} \
-            --lossName=${loss_name} >> "${run_x86_log_file}"
+            --lossName=${loss_name} \
+            --unifiedApi=${do_api} >> "${run_x86_log_file}"
         if [ $? = 0 ]; then
             run_result='x86'${log_suffix}': '${model_name}''${suffix_print}' pass'; echo ${run_result} >> ${run_benchmark_train_result_file}
         else
@@ -374,7 +389,8 @@ function Run_arm() {
         --exportFile=${export_file} \
         --virtualBatch=${virtual_batch} \
         --inputShapes=${inputShapes} \
-        --lossName=${loss_name}
+        --lossName=${loss_name} \
+        --unifiedApi=${do_api}
 ENDM
 )
         echo "${adb_cmd}" >> ${run_arm_log_file}
