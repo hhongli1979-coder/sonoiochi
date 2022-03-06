@@ -26,7 +26,6 @@
 #include "include/api/cfg.h"
 
 namespace mindspore {
-
 #define REG(_name) Register(_name, #_name)
 
 class Expr;
@@ -98,7 +97,5 @@ Node *Softmax(int axis = -1);
 Node *SoftmaxCrossEntropy();
 
 };  // namespace NN
-
 }  // namespace mindspore
-
 #endif  // INCLUDE_API_NET_H_
