@@ -373,6 +373,36 @@ bool CheckTensorType(const TypePtr &node_type) {
   return true;
 }
 
+std::pair<std::shared_ptr<AnfNode>, int> BFSParallelCareNode(const AnfNodePtr &node_ptr, const NodeUsersMap &node_users_map) {
+  std::queue<std::pair<std::shared_ptr<AnfNode>, int>> visited;
+  CNodePtr cnode = nullptr;
+  AnfNodePtr node = nullptr;
+  if (!node_ptr) return std::make_pair(nullptr, 0);
+  auto users = node_users_map.at(node_ptr);
+  for (auto &node_user : users) {
+    cnode = node_user.first->cast<CNodePtr>();
+    if (!cnode || !cnode->in_forward_flag() || IsSomePrimitiveList(cnode->cast<CNodePtr>(), {MAKE_TUPLE, UPDATESTATE})) continue;
+    if (node_user.first) {
+      visited.push(node_user);
+    }
+  }
+  while (!visited.empty()) {
+    auto queue_node = visited.front();
+    visited.pop();
+    cnode = queue_node.first->cast<CNodePtr>();
+    if (IsParallelCareNode(cnode)) {
+      return queue_node;
+    } else {
+      auto node_set = node_users_map.at(queue_node.first);
+      for (auto &node_user: node_set) {
+        if (node_user.first && IsSomePrimitiveList(node_user.first->cast<CNodePtr>(), {MAKE_TUPLE, UPDATESTATE})) continue;
+        visited.push(node_user);
+      }
+    }
+  }
+  return std::make_pair(nullptr, 0);
+}
+
 // For the weight used by cast and matmul at the same time, like the followings
 // weight1->mirror->cast1-> matmul1;
 // weight1->add

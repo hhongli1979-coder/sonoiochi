@@ -774,16 +774,16 @@ AnfNodePtr PipelineTransformer::HandleParameterGraph(const AnfNodePtr &node, con
                                                      const std::vector<AnfNodePtr> &ops) {
   CNodePtr call_node = nullptr;
   auto argument = GetRealKernelNode(node, -1, &call_node);
-
   auto use_cnode = use_node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(use_cnode);
+  AnfNodePtr parameter;
   if (!IsValueNode<FuncGraph>(use_cnode->input(0))) {
-    MS_LOG(EXCEPTION) << "Parameter must be used by a graph, but got: " << use_cnode->DebugString();
+    parameter = argument;
+  } else{
+    auto use_graph = GetValueNode<FuncGraphPtr>(use_cnode->input(0));
+    auto use_parameter_list = use_graph->parameters();
+    parameter = use_parameter_list.at(pos - 1);
   }
-  auto use_graph = GetValueNode<FuncGraphPtr>(use_cnode->input(0));
-  auto use_parameter_list = use_graph->parameters();
-  auto parameter = use_parameter_list.at(pos - 1);
-
   // insert receive
   if (stage_ == user_stage) {
     auto recv = Reuse(argument, stage, ops, SRC_RANK);

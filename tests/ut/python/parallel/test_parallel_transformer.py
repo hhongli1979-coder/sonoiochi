@@ -93,14 +93,16 @@ class TransformerEncoderNet(nn.Cell):
                                    num_heads=8,
                                    ffn_hifloat16dden_size=64,
                                    parallel_config=parallel_config)
+        self.matmul = P.MatMul().shard(((parallel_config.data_parallel, 1), (1, parallel_config.model_parallel)))
         self.loss = CrossEntropyLoss(parallel_config=config.dp_mp_config)
 
     def construct(self, x, encoder_mask, label, input_mask):
-        embedded, _ = self.embedding(x)
+        embedded, table = self.embedding(x)
         logits, _, = self.network(embedded, encoder_mask)
         logits = P.Reshape()(logits, (-1, F.shape(logits)[-1]))
         label = P.Reshape()(label, (-1,))
         input_mask = P.Reshape()(input_mask, (-1,))
+        logits = self.matmul(logits, table)
         return self.loss(logits, label, input_mask)
 
 
@@ -282,6 +284,31 @@ class TestTransformerEmbeddingHead:
         mask = Tensor(np.ones((bs, 20)), mstype.float32)
         dataset = Dataset(encoder_input_value, encoder_input_mask, label, mask)
         run_network_function(dataset, pipeline_cell_net)
+        self.virtual_assign_add_from_ir(pattern=r'AssignAdd(', target_count=35)
+
+    def test_nonpipeline_with_embedding(self):
+        """
+        Feature: Test Transformer with embedding as shared
+        Description: When do pipeline training and applied optimzier shard, the embedding which is model parallel will
+                     raise the shape error. This test cast is ensure there is no error raised.
+        Expectation: The number of AssignAdd is not as expected.
+        """
+        bs = 16
+        pp = 1
+        context.set_auto_parallel_context(device_num=8, global_rank=0, pipeline_stages=pp,
+                                          full_batch=True,
+                                          enable_parallel_optimizer=True)
+        context.set_auto_parallel_context(parallel_mode="semi_auto_parallel")
+        cf = TransformerOpParallelConfig(data_parallel=1, model_parallel=4, pipeline_stage=pp, vocab_emb_dp=False)
+        pipeline_net = TransformerEncoderNet(batch_size=bs // pp,
+                                             en_layer=2, de_layer=0, parallel_config=cf)
+
+        encoder_input_value = Tensor(np.ones((bs, 20)), mstype.int32)
+        encoder_input_mask = Tensor(np.ones((bs, 20, 20)), mstype.float16)
+        label = Tensor(np.ones((bs, 20)), mstype.int32)
+        mask = Tensor(np.ones((bs, 20)), mstype.float32)
+        dataset = Dataset(encoder_input_value, encoder_input_mask, label, mask)
+        run_network_function(dataset, pipeline_net)
         self.virtual_assign_add_from_ir(pattern=r'AssignAdd(', target_count=35)
 
 
@@ -681,7 +708,6 @@ def test_parallel_cross_entroy_loss_semi_auto_parallel():
 
 
 def test_transformer_args():
-
     with pytest.raises(TypeError):
         Transformer(hidden_size=10, batch_size=2, ffn_hidden_size=20, src_seq_length=10,
                     tgt_seq_length=20, decoder_layers="aa")
