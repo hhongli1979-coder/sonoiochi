@@ -144,9 +144,7 @@ const std::vector<int> NetImpl::InputShape(int idx) { return net_->InputShape(id
 
 const std::vector<int> NetImpl::OutputShape(int idx) { return net_->OutputShape(idx); }
 
-void NetImpl::ReplaceNet(Graph *g, std::shared_ptr<Net> n) {
-  g->net_data_->net().swap(n);
-}
+void NetImpl::ReplaceNet(Graph *g, std::shared_ptr<Net> n) { g->net_data_->net().swap(n); }
 
 class NetImplSetUp {
  public:
