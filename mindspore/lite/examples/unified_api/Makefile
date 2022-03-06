@@ -16,7 +16,7 @@ OBJ:=$(SRC:.cc=.o)
 INF_SRC:=src/inference.cc
 INF_OBJ:=$(INF_SRC:.cc=.o)
 
-CFLAGS := -Ofast -std=c++17  \
+CFLAGS := -Ofast -std=c++17 -fno-rtti \
 	-I . \
         -I ./msl/runtime \
         -I ./msl/runtime/include \

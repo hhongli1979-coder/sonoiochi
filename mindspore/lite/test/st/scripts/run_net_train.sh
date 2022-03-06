@@ -1,6 +1,6 @@
 #!/bin/bash
 source ./scripts/base_functions.sh
-version=1.5.0
+version=1.6.1
 
 # Run Export on x86 platform and create output test files:
 docker_image=mindspore_build:210301
@@ -136,7 +136,7 @@ function parse_line() {
     suffix_print=""
     check_convert=0
     do_api=false
-    no_opt="--NoFusion=true"
+    no_opt="--NoFusion=false"
     expression=0
     model_name=${line_array[0]}_train
     while [[ $i < ${#line_array[@]} ]] ; do
@@ -182,7 +182,7 @@ function parse_line() {
             inputShapes=${line_array[i]}
             ;;
           "expression")
-            model_name="${line_array[0]}_ext"
+            model_name="${line_array[0]}_expr"
             do_api=true
             no_opt="--NoFusion=true"
             expression=1
@@ -210,11 +210,15 @@ function Run_x86() {
         
         LFS=" " read -r -a line_array <<< ${line}
         local model_prefix=${line_array[0]}
+        
         local log_suffix="_train"
         parse_line x86
         if [[ "$?" == "1" ]]; then continue; fi
         if [[ $model_name == \#* ]]; then
           continue
+        fi
+        if [[ "${expression}" == "1" ]]; then
+            model_prefix=${model_prefix}_expr
         fi
         local model_file="${ms_models_path}/${model_name}.ms"
         local bb_model_file=""
