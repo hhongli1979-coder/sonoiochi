@@ -21,7 +21,6 @@
 #include "src/expression/ops.h"
 #include "include/api/net.h"
 #include "src/cxx_api/expression/node_impl.h"
-#include "src/expression/ops/transpose.h"
 #include "nnacl/op_base.h"
 namespace mindspore {
 namespace NN {
