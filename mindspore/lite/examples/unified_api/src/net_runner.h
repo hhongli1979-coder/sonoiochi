@@ -61,6 +61,7 @@ class NetRunner {
   int save_checkpoint_ = 0;
   int batch_size_ = 32;
   bool build_expr_ = false;
+  bool sparse_sf_ = false;
   int h_ = 32;
   int w_ = 32;
 };

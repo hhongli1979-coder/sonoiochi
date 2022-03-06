@@ -190,7 +190,7 @@ else
   fi
 
   echo "===Evaluating trained Model====="
-  ./eval.sh ${EXPR}
+  ./eval.sh
   if [ "$?" != "0" ]; then
     echo "Eval Model failed"
     exit 1
