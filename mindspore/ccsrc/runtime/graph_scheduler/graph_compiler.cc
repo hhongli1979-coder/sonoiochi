@@ -21,6 +21,7 @@
 #include <algorithm>
 #include "runtime/graph_scheduler/graph_scheduler.h"
 #include "runtime/run_op/op_executor.h"
+#include "runtime/run_op/op_runtime_info.h"
 #include "runtime/device/device_address.h"
 #include "runtime/device/ms_device_shape_transfer.h"
 #include "include/common/utils/convert_utils.h"
@@ -554,7 +555,7 @@ GraphId GraphCompiler::CompileGraph(const session::OpRunInfo &op_run_info, bool 
 
   UpdateRefCountForGraphOutput(outputs_with_index);
   AnfAlgo::UpdateGraphValidRefPair(graph);
-
+  runtime::OpRuntimeInfo::CacheGraphOpRuntimeInfo(graph);
   return graph->graph_id();
 }
 

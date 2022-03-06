@@ -174,8 +174,8 @@ class MindRTBackend : public Backend {
                  VectorRef *outputs);
 
   // Dispatch task and execute the task in another thread.
-  void DispatchOpTask(bool single_op_cache_hit, VectorRef *outputs, GraphCompilerInfo *graph_compiler_info,
-                      OpRunInfo *op_run_info);
+  void DispatchOpTask(bool single_op_cache_hit, const device::DeviceContext *device_context, VectorRef *outputs,
+                      GraphCompilerInfo *graph_compiler_info, OpRunInfo *op_run_info);
 
   // Split complete kernel graph to single op graph in PyNative back
   // propagation, then compile and run single op graph.

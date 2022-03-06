@@ -46,6 +46,7 @@
 #ifndef ENABLE_SECURITY
 #include "debug/data_dump/dump_json_parser.h"
 #endif
+#include "runtime/run_op/run_op_helper.h"
 
 namespace mindspore {
 namespace compile {
@@ -135,29 +136,20 @@ VectorRef MsBackend::MsSimuRunGraph(const GraphId &g) {
 }
 
 namespace {
-// TODO(caifubi): create right device address before running actor and delete this function.
-void UpdateRefNodeOutputDeviceAddress(const KernelGraphPtr &graph) {
-  MS_EXCEPTION_IF_NULL(graph);
-  auto ref_node_map = graph->GetRefMap();
-  for (auto iter : ref_node_map) {
-    auto &output_pair = iter.first;
-    auto &input_pair = iter.second;
-    auto &ref_node = output_pair.first;
-    auto output_index = output_pair.second;
-    auto &input_node = input_pair.first;
-    auto input_node_output_index = input_pair.second;
-
-    auto input_addr = AnfAlgo::GetMutableOutputAddr(input_node, input_node_output_index, false);
-    auto ref_node_output_addr = AnfAlgo::GetMutableOutputAddr(ref_node, output_index, false);
-    // Just compare shared_ptr of two DeviceAddress.
-    // The ptr of DeviceAddress may still be nullptr.
-    if (input_addr != ref_node_output_addr) {
-      // AnfAlgo::SetOutputAddr cannot update the device_address of frontend Tensor
-      // if the output of RefNode is used by subsequent nodes.
-      // Because the frontend Tensor is copied from backend Tensor and the shared_ptr of Tensor is different.
-      AnfAlgo::SetOutputAddr(input_addr, output_index, ref_node.get());
+std::vector<tensor::TensorPtr> GetTensorWithoutValueMask(const OpRunInfo &op_run_info) {
+  std::vector<tensor::TensorPtr> tensors_without_value_node;
+  const auto &input_tensors = op_run_info.input_tensors;
+  const auto &tensors_mask = op_run_info.tensor_mask;
+  if (input_tensors.size() != tensors_mask.size()) {
+    MS_LOG(EXCEPTION) << "Input tensors size " << input_tensors.size() << " should be equal to tensors mask size "
+                      << tensors_mask.size();
+  }
+  for (size_t index = 0; index < tensors_mask.size(); ++index) {
+    if (tensors_mask.at(index) != kValueNodeTensorMask) {
+      (void)tensors_without_value_node.emplace_back(input_tensors.at(index));
     }
   }
+  return tensors_without_value_node;
 }
 
 void PushInputTensor(const BaseRef &arg, std::vector<tensor::TensorPtr> *inputs) {
@@ -301,47 +293,6 @@ void ClearInputDeviceAddress(const KernelGraphPtr &graph, const DeviceContext *d
       new_device_address->set_original_ref_count(device_address->original_ref_count());
       new_device_address->ResetRefCount();
       AnfAlgo::SetOutputAddr(new_device_address, 0, node.get());
-    }
-  }
-}
-
-void UpdateAddressFromInputTensor(const KernelGraphPtr &graph, const OpRunInfo &op_run_info) {
-  MS_EXCEPTION_IF_NULL(graph);
-  // Set input tensor device address to input node.
-  const auto &input_nodes = graph->input_nodes();
-
-  std::vector<tensor::TensorPtr> tensors_without_value_node;
-  const auto &input_tensors = op_run_info.input_tensors;
-  const auto &tensors_mask = op_run_info.tensor_mask;
-  if (input_tensors.size() != tensors_mask.size()) {
-    MS_LOG(EXCEPTION) << "Input tensors size " << input_tensors.size() << " should be equal to tensors mask size "
-                      << tensors_mask.size();
-  }
-  for (size_t index = 0; index < tensors_mask.size(); ++index) {
-    if (tensors_mask.at(index) != kValueNodeTensorMask) {
-      (void)tensors_without_value_node.emplace_back(input_tensors.at(index));
-    }
-  }
-
-  auto input_tensor_num = tensors_without_value_node.size();
-  auto input_node_num = input_nodes.size();
-  if (input_tensor_num != input_node_num) {
-    MS_LOG(EXCEPTION) << "input_tensors size:" << input_tensor_num
-                      << " is not equal to input_nodes size:" << input_node_num;
-  }
-  for (size_t i = 0; i < input_tensor_num; ++i) {
-    const auto &input_tensor = tensors_without_value_node[i];
-    const auto &input_node = input_nodes[i];
-    auto tensor_device_address = std::dynamic_pointer_cast<runtime::DeviceAddress>(input_tensor->device_address());
-    auto node_device_address = AnfAlgo::GetMutableOutputAddr(input_node, 0);
-    if (tensor_device_address == nullptr) {
-      input_tensor->set_device_address(node_device_address);
-    }
-
-    if (tensor_device_address != nullptr && tensor_device_address != node_device_address &&
-        tensor_device_address->DeviceType() == node_device_address->DeviceType() &&
-        tensor_device_address->format() == node_device_address->format()) {
-      AnfAlgo::SetOutputAddr(tensor_device_address, 0, input_node.get());
     }
   }
 }
@@ -1383,7 +1334,12 @@ void MindRTBackend::OpRunCallback(const std::shared_ptr<runtime::OpTaskContext> 
   MS_EXCEPTION_IF_NULL(ms_context);
   auto infer_flag = ms_context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER);
   ms_context->set_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER, context->is_pynative_infer());
-  RunSingleOpGraph(context->graph(), context->op_run_info(), context->graph_compiler_info());
+
+  runtime::MallocForKernel(context->graph(), context->device_context());
+  runtime::CopyDataToDevice(context->graph(), GetTensorWithoutValueMask(context->op_run_info()),
+                            context->device_context());
+  runtime::LaunchKernels(context->graph(), context->device_context(), context->op_run_info().is_dynamic_shape);
+
   ClearGraphDeviceAddress(context->graph(), context->device_context(), context->op_run_info().is_gradient_out);
   ClearInputDeviceAddress(context->graph(), context->device_context());
   // Reset PyNative infer flag.
@@ -1430,15 +1386,15 @@ void MindRTBackend::BatchBuildCallback() {
   }
 }
 
-void MindRTBackend::DispatchOpTask(bool single_op_cache_hit, VectorRef *outputs, GraphCompilerInfo *graph_compiler_info,
-                                   OpRunInfo *op_run_info) {
+void MindRTBackend::DispatchOpTask(bool single_op_cache_hit, const device::DeviceContext *device_context,
+                                   VectorRef *outputs, GraphCompilerInfo *graph_compiler_info, OpRunInfo *op_run_info) {
   MS_EXCEPTION_IF_NULL(graph_compiler_info);
   // Fetch outputs.
   const auto &graph = graph_compiler_info->graphs_.front();
   const auto &output_nodes = graph_compiler_->GetGraphOutputNodes(graph->graph_id());
 
-  UpdateAddressFromInputTensor(graph, *op_run_info);
-  UpdateRefNodeOutputDeviceAddress(graph);
+  auto tensor_without_value_mask = GetTensorWithoutValueMask(*op_run_info);
+  runtime::UpdateRuntimeInfo(graph, tensor_without_value_mask, device_context);
   UpdateOutput(output_nodes, outputs);
 
   auto ms_context = MsContext::GetInstance();
@@ -1486,7 +1442,7 @@ void MindRTBackend::RunOpImpl(bool single_op_cache_hit, GraphCompilerInfo *graph
                              EnablePyNativeSyncRunning();
   if (!async_exec_disabled) {
     MS_LOG(DEBUG) << "Async exec enabled, op:" << op_run_info->op_name;
-    DispatchOpTask(single_op_cache_hit, outputs, graph_compiler_info, op_run_info);
+    DispatchOpTask(single_op_cache_hit, device_context, outputs, graph_compiler_info, op_run_info);
     return;
   }
 
@@ -1497,9 +1453,13 @@ void MindRTBackend::RunOpImpl(bool single_op_cache_hit, GraphCompilerInfo *graph
   if (!single_op_cache_hit) {
     CompileSingleOpGraph(graph, device_context, graph_compiler_info);
   }
-  UpdateAddressFromInputTensor(graph, *op_run_info);
-  UpdateRefNodeOutputDeviceAddress(graph);
-  RunSingleOpGraph(graph, *op_run_info, graph_compiler_info);
+
+  auto tensor_without_value_mask = GetTensorWithoutValueMask(*op_run_info);
+  runtime::UpdateRuntimeInfo(graph, tensor_without_value_mask, device_context);
+  runtime::MallocForKernel(graph, device_context);
+  runtime::CopyDataToDevice(graph, tensor_without_value_mask, device_context);
+  runtime::LaunchKernels(graph, device_context, op_run_info->is_dynamic_shape);
+
   UpdateOutput(output_nodes, outputs);
   ClearGraphDeviceAddress(graph, device_context, op_run_info->is_gradient_out);
   ClearInputDeviceAddress(graph, device_context);
@@ -1514,6 +1474,7 @@ void MindRTBackend::RunOpImpl(bool single_op_cache_hit, GraphCompilerInfo *graph
 void MindRTBackend::RunOp(OpRunInfo *op_run_info, VectorRef *outputs) {
   MS_EXCEPTION_IF_NULL(op_run_info);
   MS_EXCEPTION_IF_NULL(graph_compiler_);
+  MS_LOG(DEBUG) << "Start run:" << op_run_info->op_name;
   // Get the device context.
   const auto &device_context =
     device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_name_, device_id_});
@@ -1551,6 +1512,7 @@ void MindRTBackend::RunOp(OpRunInfo *op_run_info, VectorRef *outputs) {
   }
 
   RunOpImpl(single_op_cache_hit, graph_compiler_info_ptr, op_run_info, outputs);
+  MS_LOG(DEBUG) << "End";
 }
 
 void MindRTBackend::CompileSingleOpGraph(const KernelGraphPtr &graph, const DeviceContext *device_context,

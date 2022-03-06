@@ -56,6 +56,7 @@
 #include "backend/common/session/session_factory.h"
 #include "backend/common/session/pynative_task_manager.h"
 #include "runtime/run_op/op_executor.h"
+#include "runtime/run_op/op_runtime_info.h"
 #ifdef ENABLE_DEBUGGER
 #include "debug/tensor_load.h"
 #include "debug/debugger/proto_exporter.h"
