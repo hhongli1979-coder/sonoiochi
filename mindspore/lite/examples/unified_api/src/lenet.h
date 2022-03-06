@@ -14,6 +14,9 @@
  * limitations under the License.
  */
 
+#ifndef MINDSPORE_LITE_EXAMPLES_UNIFIED_API_SRC_LENET_H_
+#define MINDSPORE_LITE_EXAMPLES_UNIFIED_API_SRC_LENET_H_
+
 #include <vector>
 #include <memory>
 #include <string>
@@ -22,6 +25,9 @@
 
 using mindspore::ConvConfig;
 using mindspore::DenseConfig;
+using mindspore::Expr;
+using mindspore::Net;
+using mindspore::Node;
 using mindspore::PoolingConfig;
 using mindspore::NN::Conv2D;
 using mindspore::NN::Dense;
@@ -29,14 +35,10 @@ using mindspore::NN::Flatten;
 using mindspore::NN::MaxPool2D;
 using mindspore::NN::Relu;
 using mindspore::NN::Sequential;
-using mindspore::Expr;
-using mindspore::Net;
-using mindspore::Node;
 
 class ConvReluMaxPool : public Net {
  public:
-  ConvReluMaxPool(int in_ch, int out_ch, int k,
-                  std::string pad_mode);
+  ConvReluMaxPool(int in_ch, int out_ch, int k, std::string pad_mode);
   std::vector<Expr *> construct(const std::vector<Expr *> &input) override;
 
  private:
@@ -57,3 +59,4 @@ class Lenet5 : public Net {
   Node *fc3_ = nullptr;
   Node *flatten_ = nullptr;
 };
+#endif  // MINDSPORE_LITE_EXAMPLES_UNIFIED_API_SRC_LENET_H_
