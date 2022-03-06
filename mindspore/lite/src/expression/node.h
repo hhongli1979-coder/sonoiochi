@@ -132,7 +132,7 @@ class Node {
                                                 const std::vector<uint8_t> &data);
 
  private:
-  int CreateTensorFromExpr(const std::vector<EXPR *> &expr, std::vector<Tensor *> *tensors);
+  int CreateTensorFromExpr(const std::vector<EXPR *> &expr, std::vector<Tensor *> *tensors, bool is_input = false);
   void FreeAllTensors(std::vector<Tensor *> *tensors);
   static int name_id;
   std::set<Node *> learnable_;  // set of nodes with learnable parameters

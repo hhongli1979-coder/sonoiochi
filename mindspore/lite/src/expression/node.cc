@@ -51,11 +51,14 @@ std::vector<EXPR *> Node::Grad(EXPR *expr) {
   return {};
 }
 
-int Node::CreateTensorFromExpr(const std::vector<EXPR *> &expr, std::vector<Tensor *> *tensors) {
+int Node::CreateTensorFromExpr(const std::vector<EXPR *> &expr, std::vector<Tensor *> *tensors, bool is_input) {
   MS_ASSERT(tensors != nullptr);
   int ret = RET_OK;
   for (auto e : expr) {
     // Tensor -> TensorC
+    if (is_input && e->node()->primitive() == schema::PrimitiveType_Depend) {
+      continue;
+    }
     auto type = (e->node()->primitive() != schema::PrimitiveType_NONE) ? Category::VAR : Category::CONST_TENSOR;
     auto t = std::make_unique<Tensor>(e->data_type(), e->dims(), (mindspore::Format)e->format(), type);
     if (t == nullptr) {
@@ -92,7 +95,7 @@ int Node::InferShape() {
   std::vector<Tensor *> in_tensors;
   std::vector<Tensor *> out_tensors;
   // build in \ out tensors
-  ret = CreateTensorFromExpr(expr()->params(), &in_tensors);
+  ret = CreateTensorFromExpr(expr()->params(), &in_tensors, true);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Failed in create in tensors";
     FreeAllTensors(&in_tensors);
@@ -122,8 +125,6 @@ int Node::InferShape() {
     e->set_format((o->format()));
     e->set_data_type(o->data_type());
     e->SetDims(o->shape());
-    // std::cout << "\toutput " << i << "dim:" << e->dims() << " size=" << e->dims().size() <<
-    // " format=" << e->format() << std::endl;
   }
   // cleanup
   FreeAllTensors(&in_tensors);
