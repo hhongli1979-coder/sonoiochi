@@ -31,6 +31,9 @@ class PSSchedulerNode : public SchedulerNode {
   PSSchedulerNode() = default;
   ~PSSchedulerNode() override = default;
 
+ protected:
+  void RunRecovery() override;
+
  private:
   // Determine whether the registration request of the node should be rejected, the registration of the
   // alive node should be rejected.

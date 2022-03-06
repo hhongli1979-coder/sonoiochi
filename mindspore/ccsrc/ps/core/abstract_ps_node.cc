@@ -52,6 +52,9 @@ bool AbstractPSNode::DoHeartbeat() {
   HeartbeatMessage heartbeat_message;
   heartbeat_message.set_node_id(node_info_.node_id_);
   heartbeat_message.set_persistent_state(PersistentState::NOT_ENABLE_PERSIST);
+  heartbeat_message.set_has_address(true);
+  heartbeat_message.set_ip(node_info_.ip_);
+  heartbeat_message.set_port(node_info_.port_);
 
   // The worker role does not support disaster recovery currently.
   if (EnableRecovery() && role() == NodeRole::SERVER) {
