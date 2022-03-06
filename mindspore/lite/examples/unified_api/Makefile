@@ -10,7 +10,7 @@ else
   LHIAILIB:=
 endif
 
-SRC:=src/net_runner.cc
+SRC:=src/net_runner.cc src/lenet.cc
 OBJ:=$(SRC:.cc=.o)
 
 INF_SRC:=src/inference.cc

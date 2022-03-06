@@ -138,13 +138,8 @@ Status Serialization::Load(const std::vector<char> &file, ModelType model_type, 
       MS_LOG(ERROR) << "Unsupported Feature.";
       return kLiteError;
     }
-    auto net = loader(model_buf);
-    delete[] model_buf;
-    if (net == nullptr) {
-      MS_LOG(ERROR) << "Cannot import network from buffer";
-      return kLiteMemoryFailed;
-    }
-    *graph = Graph(net);
+    loader(model_buf, graph);
+    delete [] model_buf;
     return kSuccess;
   }
 }

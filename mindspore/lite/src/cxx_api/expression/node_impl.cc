@@ -37,10 +37,10 @@ Node *NodeImpl::Connect(lite::Node *lnode) {
   return pnode;
 }
 namespace NN {
-Node *Input(std::vector<int> dims, DataType data_type, int fmt) {
+std::unique_ptr<Node> Input(std::vector<int> dims, DataType data_type, int fmt) {
   auto type = static_cast<TypeId>(data_type);
   auto lite_node = lite::NN::Input(dims, type, fmt);
-  return NodeImpl::Connect(lite_node);
+  return std::unique_ptr<Node>(NodeImpl::Connect(lite_node));
 }
 }  // namespace NN
 }  // namespace mindspore

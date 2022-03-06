@@ -26,6 +26,7 @@
 #include "include/api/cfg.h"
 
 namespace mindspore {
+/// \brief Register node or sub network
 #define REG(_name) Register(_name, #_name)
 
 class Expr;
@@ -33,6 +34,7 @@ class NodeImpl;
 class NetImpl;
 class NodeSet;
 class Graph;
+class NetData;
 
 class NetBase {
  public:
@@ -45,7 +47,16 @@ class Node : public NetBase {
  public:
   Node();
   virtual ~Node();
+  /// \brief Create output exression from node
+
+  /// \param[in] name Name of input (like "labels" etc.)
+  ///
+  /// \return Expression
   Expr *Create(std::string name);
+  /// \brief Run node on inputs. This operator is used in Net::constuct()
+  ///
+  /// \param[in] inputs Inputs expression for the node.
+  /// \return Output node expression vector
   std::vector<Expr *> operator()(const std::vector<Expr *> &inputs) override;
   int type() final;
 
@@ -54,47 +65,77 @@ class Node : public NetBase {
   std::shared_ptr<NodeImpl> impl_ = nullptr;
 };
 
-class Net : public NetBase {
+class Net : public NetBase, public std::enable_shared_from_this<Net> {
  public:
   Net();
   virtual ~Net();
   explicit Net(std::string name);
   explicit Net(const Graph &g);
+  /// \brief Define the relation between network inputs and outputs
+  ///
+  /// \param[in] inputs expression vector
+  ///
+  /// \return expression vector
+  
   virtual std::vector<Expr *> construct(const std::vector<Expr *> &inputs);
+  /// \brief Addition operation
+  ///
+  /// \param[in] inputs Two elements to add
+  ///
+  /// \return expression vector (single element)
+
   std::vector<Expr *> add(const std::vector<Expr *> &inputs);
+  /// \brief Execution operator. Connect inputs to outputs via user defined construct
+  ///
+  /// \return expression vector
+  
   std::vector<Expr *> operator()(const std::vector<Expr *> &inputs);
   void Register(Net *net, std::string &&name);
   void Register(Node *node, std::string &&name);
+  /// \brief Find the trainable params for the trained network
+  ///
+  /// \return NodeSet for all trainable nodes
   std::shared_ptr<NodeSet> trainable_params();
-  int MakeMs(std::string file_name);
-  Net *TrainNet(Node *optimizer, std::vector<Expr *> inputs);
   virtual void Add(NetBase *element);
+  /// \brief Input shape
+  ///
+  /// \param[in] idx input index
+  ///
+  /// \return Specific input shape vector
   const std::vector<int> InputShape(int idx);
+  /// \brief Output shape
+  ///
+  /// \param[in] idx Output index
+  ///
+  /// \return Specific output shape vector
   const std::vector<int> OutputShape(int idx);
   int type() final;
 
  private:
   friend NetImpl;
+  friend NetData;
   std::shared_ptr<NetImpl> impl_;
 };
 
 namespace NN {
 Net *Sequential();
 Net *NetWithLoss(Net *net, Node *loss);
-std::shared_ptr<Graph> GraphWithLoss(Graph *g, Node *loss);
+Graph *GraphWithLoss(Graph *g, Node *loss);
 Node *Adam(std::shared_ptr<NodeSet> learn, const AdamConfig &cfg);
 Node *Add();
 Node *BatchNorm2D(int outp, float momentum = 0.1, float epsilon = 1e-5f);
 Node *Conv2D(const ConvConfig &cfg);
 Node *Dense(const DenseConfig &cfg);
 Node *DropOut(float keep_ratio = 0.5);
-Node *Input(std::vector<int> dims, DataType data_type = DataType::kNumberTypeFloat32, int fmt = NHWC);
+std::unique_ptr<Node> Input(std::vector<int> dims, DataType data_type = DataType::kNumberTypeFloat32, int fmt = NHWC);
 Node *ReduceMean(bool keep_dims, const std::vector<int> &dims);
 Node *Relu();
 Node *ReLU6();
 Node *Sigmoid();
 Node *Softmax(int axis = -1);
 Node *SoftmaxCrossEntropy();
+Node *MaxPool2D(const PoolingConfig &cfg);
+Node *Flatten();
 
 };  // namespace NN
 }  // namespace mindspore

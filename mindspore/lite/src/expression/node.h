@@ -113,7 +113,7 @@ class Node {
   // export
   int MakeEntry(ExportSession *session);
   void PushOp(Node *n) { ops_.push_back(n); }
-  virtual void AddNetOutput(std::vector<EXPR *> *output) {}  // add elements to network output
+  virtual void AddNetOutput(std::vector<EXPR *> *output) {}
   int SetOutputs(int num);
   std::shared_ptr<OpParameter> opParam_;
   void set_impl(std::shared_ptr<NodeImpl> impl) { impl_ = impl; }

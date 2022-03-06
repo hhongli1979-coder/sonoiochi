@@ -189,7 +189,6 @@ int Node::MakeEntry(ExportSession *session) {
   }
   if (primitive() != schema::PrimitiveType_NONE) {
     if (output_idx.size() == 0) {
-      std::cout << " no output for node " << name() << " (" << OutputsNum() << ")" << std::endl;
       return RET_OK;
     }
     auto cnode = CreateCNode(input_idx, output_idx);

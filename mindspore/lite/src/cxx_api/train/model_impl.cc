@@ -82,11 +82,11 @@ Status ModelImpl::BuildTransferLearning(const std::shared_ptr<Graph> &backbone, 
   return kLiteError;
 }
 
-Graph *ModelImpl::BuildTrain(Node *optimizer, std::vector<Expr *> inputs) {
+std::unique_ptr<Graph> ModelImpl::BuildTrain(Node *optimizer, std::vector<Expr *> inputs) {
   auto opt_impl = NodeImpl::GetImpl(optimizer);
   auto opt = opt_impl->node();
   auto in = Expr::convert(inputs);
-  auto net_impl = NetImpl::GetImpl(graph_->net_.get());
+  auto net_impl = NetImpl::GetImpl(graph_->net_data_->net().get());
   auto trained_net = net_impl->net()->TrainNet(opt, in);
   if (trained_net == nullptr) {
     MS_LOG(ERROR) << "failed to train network";
