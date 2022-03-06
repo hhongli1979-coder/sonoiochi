@@ -280,7 +280,7 @@ void NetRunner::Usage() {
 
 bool NetRunner::ReadArgs(int argc, int8_t *argv[]) {
   int opt;
-  while ((opt = getopt(argc, argv, "f:e:d:s:ihc:vob:x")) != -1) {
+  while ((opt = getopt(argc, reinterpret_cast<char**>(argv), "f:e:d:s:ihc:vob:x")) != -1) {
     switch (opt) {
       case 'f':
         ms_file_ = std::string(optarg);
@@ -318,7 +318,7 @@ bool NetRunner::ReadArgs(int argc, int8_t *argv[]) {
 int main(int argc, char **argv) {
   NetRunner nr;
 
-  if (nr.ReadArgs(argc, argv)) {
+  if (nr.ReadArgs(argc, reinterpret_cast<int8_t**>(argv))) {
     nr.Main();
   } else {
     return -1;

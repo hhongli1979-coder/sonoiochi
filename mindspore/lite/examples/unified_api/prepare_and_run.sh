@@ -183,14 +183,14 @@ if [ "${TARGET}" == "arm64" ]; then
 else
   cd ${PACKAGE} || exit 1
   echo "======Training Locally========="
-  ./train.sh ${EPOCHS} ${EXPR} ${BATCH}
+  ./train.sh ${EPOCHS} ${EXPR}
   if [ "$?" != "0" ]; then
     echo "Training Model failed"
     exit 1
   fi
 
   echo "===Evaluating trained Model====="
-  ./eval.sh
+  ./eval.sh ${EXPR}
   if [ "$?" != "0" ]; then
     echo "Eval Model failed"
     exit 1
