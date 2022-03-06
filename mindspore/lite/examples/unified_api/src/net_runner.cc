@@ -190,10 +190,10 @@ float NetRunner::CalculateAccuracy(int max_tests) {
   test_ds_ = test_ds_->Map({&resize, &typecast_f}, {"image"});
 
   if (build_expr_) {
-    TypeCast typecastint(mindspore::DataType::kNumberTypeInt32);
-    TypeCast typecastfloat(mindspore::DataType::kNumberTypeFloat32);
+    TypeCast typecast_int(mindspore::DataType::kNumberTypeInt32);
+    TypeCast typecast_float(mindspore::DataType::kNumberTypeFloat32);
     auto one_hot_op = mindspore::dataset::transforms::OneHot(10);
-    test_ds_ = test_ds_->Map({&typecastint, &one_hot_op, &typecastfloat}, {"label"});
+    test_ds_ = test_ds_->Map({&typecast_int, &one_hot_op, &typecast_float}, {"label"});
   } else {
     TypeCast typecast(mindspore::DataType::kNumberTypeInt32);
     test_ds_ = test_ds_->Map({&typecast}, {"label"});
@@ -214,10 +214,10 @@ int NetRunner::InitDB() {
   train_ds_ = train_ds_->Map({&resize, &typecast_f}, {"image"});
 
   if (build_expr_) {
-    TypeCast typecastint(mindspore::DataType::kNumberTypeInt32);
-    TypeCast typecastfloat(mindspore::DataType::kNumberTypeFloat32);
+    TypeCast typecast_int(mindspore::DataType::kNumberTypeInt32);
+    TypeCast typecast_float(mindspore::DataType::kNumberTypeFloat32);
     auto one_hot_op = mindspore::dataset::transforms::OneHot(10);
-    train_ds_ = train_ds_->Map({&typecastint, &one_hot_op, &typecastfloat}, {"label"});
+    train_ds_ = train_ds_->Map({&typecast_int, &one_hot_op, &typecast_float}, {"label"});
   } else {
     TypeCast typecast(mindspore::DataType::kNumberTypeInt32);
     train_ds_ = train_ds_->Map({&typecast}, {"label"});

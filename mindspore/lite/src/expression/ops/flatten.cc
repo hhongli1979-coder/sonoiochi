@@ -46,13 +46,6 @@ FlattenM::FlattenM(int dummy) {
 
 std::vector<EXPR *> FlattenM::construct(const std::vector<EXPR *> &inputs) {
   auto in = inputs;
-  auto x = in.front();
-  if (x->format() != NCHW && x->dims().size() == 4) {
-    x = TransposeM::TransposeHWC2CHW(x);
-    x->node()->set_name(name() + "/" + x->node()->name());
-    PushOp(x->node());
-    in.at(0) = x;
-  }
   auto y = Node::construct(in);
   return y;
 }
