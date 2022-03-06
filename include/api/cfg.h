@@ -74,7 +74,7 @@ class ConvConfig {
  private:
   std::string bias_init_ = "zeros";
   std::string data_format;
-  bool transposed = false;
+  [[maybe_unused]] bool transposed = false;
 };
 
 class AdamConfig {
@@ -86,15 +86,15 @@ class AdamConfig {
   bool use_nesterov_ = false;
 
  private:
-  float weight_decay_ = 0.f;
-  float loss_scale_ = 1;
+  [[maybe_unused]] float weight_decay_ = 0.f;
+  [[maybe_unused]] float loss_scale_ = 1;
 };
 
 class SoftMaxCrossEntropyCfg {
  public:
   std::string reduction = "mean"; /**<  Specifies reduction mode. The optional values are "none", "mean", "sum" */
  private:
-  bool sparse_ = false;
+  [[maybe_unused]] bool sparse_ = false;
 };
 
 class DenseConfig {

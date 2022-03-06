@@ -14,8 +14,7 @@
  * limitations under the License.
  */
 
-#include "lenet.h"
-
+#include "src/lenet.h"
 
 ConvReluMaxPool::ConvReluMaxPool(int in_ch, int out_ch, int k, std::string pad_mode) : Net() {
   features_ = Sequential();
