@@ -42,7 +42,7 @@ SoftmaxCrossEntropyM::SoftmaxCrossEntropyM() {
   expr_.emplace_back(e);
 }
 
-Node* SoftmaxCrossEntropyM::GetReductionNode(const std::string &mode, const std::vector<int> &axis) {
+Node *SoftmaxCrossEntropyM::GetReductionNode(const std::string &mode, const std::vector<int> &axis) {
   if (mode == "mean") {
     return NN::ReduceMean(false, axis);
   } else if (mode == "sum") {

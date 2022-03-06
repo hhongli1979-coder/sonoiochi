@@ -138,7 +138,7 @@ void NetRunner::InitAndFigureInputs() {
 
   if (build_expr_ == true) {
     // auto lenet = std::make_shared<Lenet5>();
-    auto lenet =  new Lenet5;
+    auto lenet = new Lenet5;
     graph_ = new mindspore::Graph(lenet);
     MS_ASSERT(graph_ != nullptr);
     mindspore::SoftMaxCrossEntropyCfg sf_cfg;

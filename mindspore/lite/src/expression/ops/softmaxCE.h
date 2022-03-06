@@ -33,9 +33,10 @@ class SoftmaxCrossEntropyM : public Node {
   std::vector<EXPR *> Grad(EXPR *expr) override;
   int UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) override;
   std::vector<EXPR *> construct(const std::vector<EXPR *> &inputs) override;
+
  private:
-  Node* GetReductionNode(const std::string &mode, const std::vector<int> &axis);
-  Node* reduce_ = nullptr;
+  Node *GetReductionNode(const std::string &mode, const std::vector<int> &axis);
+  Node *reduce_ = nullptr;
 };
 
 namespace NN {

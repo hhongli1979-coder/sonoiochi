@@ -146,7 +146,7 @@ int NetRunner::InitAndFigureInputs() {
   MS_ASSERT(model_ != nullptr);
   mindspore::SoftMaxCrossEntropyCfg softmax_ce_cfg;
   softmax_ce_cfg.reduction = "none";
-  auto netWithLoss = mindspore::NN:: GraphWithLoss(graph_, mindspore::NN::SoftmaxCrossEntropy(softmax_ce_cfg));
+  auto netWithLoss = mindspore::NN::GraphWithLoss(graph_, mindspore::NN::SoftmaxCrossEntropy(softmax_ce_cfg));
   mindspore::AdamConfig AdamCfg;
   AdamCfg.beta1_ = kBetta1;
   AdamCfg.beta2_ = kBetta2;
