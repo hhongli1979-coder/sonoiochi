@@ -88,8 +88,6 @@ class AdamConfig {
 class SoftMaxCrossEntropyCfg {
  public:
   std::string reduction = "mean"; /**<  Specifies reduction mode. The optional values are "none", "mean", "sum" */
- private:
-  bool sparse_ = false;
 };
 
 class DenseConfig {
