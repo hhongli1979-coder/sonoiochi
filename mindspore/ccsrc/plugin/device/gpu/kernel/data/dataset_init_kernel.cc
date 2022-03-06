@@ -19,7 +19,7 @@
 #include "kernel/common_utils.h"
 #include "plugin/device/gpu/hal/device/gpu_buffer_mgr.h"
 #include "plugin/device/gpu/hal/device/gpu_memory_allocator.h"
-#include "utils/convert_utils.h"
+#include "include/common/utils/convert_utils.h"
 
 namespace mindspore {
 namespace kernel {
@@ -29,6 +29,7 @@ DatasetInitKernelMod::DatasetInitKernelMod() : total_bytes_(0) {}
 
 bool DatasetInitKernelMod::Init(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
+  kernel_node_ = kernel_node;
   queue_name_ = GetAttr<std::string>(kernel_node, "queue_name");
   std::vector<std::vector<int>> shapes;
   std::vector<TypePtr> types;

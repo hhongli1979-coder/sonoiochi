@@ -23,9 +23,9 @@
 #include <cuda_runtime.h>
 #include <vector>
 #include <algorithm>
-#include "utils/complex.h"
-#include "plugin/device/gpu/kernel/cuda_impl/matrix_band_part_impl.cuh"
-#include "plugin/device/gpu/hal/device/cuda_common.h"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/complex.h"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/matrix_band_part_impl.cuh"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/cuda_common.h"
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
 #include "plugin/device/gpu/kernel/gpu_kernel_factory.h"
 #include "plugin/device/gpu/kernel/kernel_constants.h"
@@ -42,9 +42,10 @@ class MatrixBandPartGpuKernelMod : public NativeGpuKernelMod {
   ~MatrixBandPartGpuKernelMod() = default;
 
   bool Init(const CNodePtr &kernel_node) override {
-    kernel_name_ = AnfAlgo::GetCNodeName(kernel_node);
+    kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
+    kernel_node_ = kernel_node;
     dtype_ = AnfAlgo::GetInputDeviceDataType(kernel_node, 0);
-    shapes_ = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
+    shapes_ = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
     if (is_null_input_) {
       InitSizeLists();
       return true;

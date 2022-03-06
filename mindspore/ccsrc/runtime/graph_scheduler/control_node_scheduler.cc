@@ -28,7 +28,7 @@ std::string GetActorName(const AnfNodePtr &node) {
     debug_name = debug_name.substr(0, index);
   }
 
-  if (AnfAlgo::IsCallNode(node)) {
+  if (common::AnfAlgo::IsCallNode(node)) {
     return "Call_" + node->UniqueName() + "_" + debug_name;
   } else {
     return node->UniqueName() + "_" + debug_name;
@@ -49,7 +49,7 @@ void FetchRealDependNodeByAutoMonad(const AnfNodePtr &node, std::set<AnfNodePtr>
   // Find the real input node, include the monad node and make tuple node.
   const std::vector<PrimitivePtr> return_types = {prim::kPrimDepend, prim::kPrimUpdateState, prim::kPrimLoad,
                                                   prim::kPrimMakeTuple};
-  const auto &node_with_index = AnfAlgo::VisitKernelWithReturnType(node, 0, false, return_types);
+  const auto &node_with_index = common::AnfAlgo::VisitKernelWithReturnType(node, 0, false, return_types);
   auto real_node = node_with_index.first;
   MS_EXCEPTION_IF_NULL(real_node);
   if (!real_node->isa<CNode>()) {
@@ -61,7 +61,7 @@ void FetchRealDependNodeByAutoMonad(const AnfNodePtr &node, std::set<AnfNodePtr>
   const auto &real_inputs = real_cnode->inputs();
 
   // Make tuple node needs to be expanded.
-  if (AnfAlgo::CheckPrimitiveType(real_node, prim::kPrimMakeTuple)) {
+  if (common::AnfAlgo::CheckPrimitiveType(real_node, prim::kPrimMakeTuple)) {
     for (size_t i = 1; i < real_inputs.size(); ++i) {
       MS_EXCEPTION_IF_NULL(real_inputs[i]);
       FetchRealDependNodeByAutoMonad(real_inputs[i], depend_nodes);
@@ -69,10 +69,17 @@ void FetchRealDependNodeByAutoMonad(const AnfNodePtr &node, std::set<AnfNodePtr>
     return;
   }
 
-  if (AnfAlgo::CheckPrimitiveType(real_node, prim::kPrimDepend) ||
-      AnfAlgo::CheckPrimitiveType(real_node, prim::kPrimLoad)) {
+  const mindspore::HashSet<PrimitivePtr, PrimitiveHasher, PrimitiveEqual> recursion_prims = {
+    prim::kPrimDepend, prim::kPrimUpdateState, prim::kPrimLoad, prim::kPrimMakeTuple};
+  if (common::AnfAlgo::CheckPrimitiveType(real_node, prim::kPrimDepend) ||
+      common::AnfAlgo::CheckPrimitiveType(real_node, prim::kPrimLoad)) {
     FetchRealDependNodeByAutoMonad(real_inputs[kDependAttachNodeIndex], depend_nodes);
-  } else if (AnfAlgo::CheckPrimitiveType(real_node, prim::kPrimUpdateState)) {
+    // The real input may be this scene:  depend/load --> load/depend, so need add the control arrow for real input
+    // node in this scene.
+    if (IsOneOfPrimitiveCNode(real_inputs[kRealInputIndexInDepend], recursion_prims)) {
+      FetchRealDependNodeByAutoMonad(real_inputs[kRealInputIndexInDepend], depend_nodes);
+    }
+  } else if (common::AnfAlgo::CheckPrimitiveType(real_node, prim::kPrimUpdateState)) {
     for (size_t i = kUpdateStateRealInput; i < real_inputs.size(); ++i) {
       FetchRealDependNodeByAutoMonad(real_inputs[i], depend_nodes);
     }
@@ -134,13 +141,14 @@ std::vector<AnfNodePtr> FetchAllMonadNodeByNode(const AnfNodePtr &node) {
   if (!node->isa<CNode>()) {
     return {};
   }
-  if (AnfAlgo::CheckPrimitiveType(node, prim::kPrimUpdateState) ||
-      AnfAlgo::CheckPrimitiveType(node, prim::kPrimDepend) || AnfAlgo::CheckPrimitiveType(node, prim::kPrimLoad)) {
+  if (common::AnfAlgo::CheckPrimitiveType(node, prim::kPrimUpdateState) ||
+      common::AnfAlgo::CheckPrimitiveType(node, prim::kPrimDepend) ||
+      common::AnfAlgo::CheckPrimitiveType(node, prim::kPrimLoad)) {
     return {node};
   }
 
   std::vector<AnfNodePtr> results;
-  if (AnfAlgo::CheckPrimitiveType(node, prim::kPrimMakeTuple)) {
+  if (common::AnfAlgo::CheckPrimitiveType(node, prim::kPrimMakeTuple)) {
     const auto &cnode = node->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(cnode);
     for (const auto &input : cnode->inputs()) {
@@ -176,8 +184,8 @@ std::vector<SwitchActorPtr> ControlNodeScheduler::BuildSwitchActor(const GraphCo
 
   for (const auto &control_node : control_nodes) {
     // Switch node and switch layer node will be converted to switch actor.
-    if (AnfAlgo::CheckPrimitiveType(control_node, prim::kPrimSwitch) ||
-        AnfAlgo::CheckPrimitiveType(control_node, prim::kPrimSwitchLayer)) {
+    if (common::AnfAlgo::CheckPrimitiveType(control_node, prim::kPrimSwitch) ||
+        common::AnfAlgo::CheckPrimitiveType(control_node, prim::kPrimSwitchLayer)) {
       const auto &actor_name = GetActorName(control_node);
       const auto &parameters = FetchInputNodeByCNode(control_node);
       const auto &switch_actor =
@@ -211,6 +219,14 @@ bool IsValidPartialCNode(const AnfNodePtr &node) {
   }
   return true;
 }
+
+bool CheckExitActorInvalid(const ExitActorPtr &exit_actor) {
+  MS_EXCEPTION_IF_NULL(exit_actor);
+
+  return exit_actor->output_data_arrows().empty() && exit_actor->output_partial_arrows().empty() &&
+         exit_actor->output_control_arrows().empty() && exit_actor->output_branch_control_arrows().empty() &&
+         exit_actor->output_branch_data_arrows().empty() && exit_actor->output_branch_partial_arrows().empty();
+}
 }  // namespace
 
 std::vector<GatherActorPtr> ControlNodeScheduler::BuildGatherActor(const GraphCompilerInfo &graph_compiler_info) {
@@ -221,7 +237,7 @@ std::vector<GatherActorPtr> ControlNodeScheduler::BuildGatherActor(const GraphCo
 
   for (const auto &control_node : control_nodes) {
     // Partial node and call node will be converted to gather actor.
-    if (IsValidPartialCNode(control_node) || AnfAlgo::IsCallNode(control_node)) {
+    if (IsValidPartialCNode(control_node) || common::AnfAlgo::IsCallNode(control_node)) {
       const auto &actor_name = GetActorName(control_node);
       const auto &parameters = FetchInputNodeByCNode(control_node);
       const auto &gather_actor =
@@ -230,7 +246,7 @@ std::vector<GatherActorPtr> ControlNodeScheduler::BuildGatherActor(const GraphCo
       InsertActor(gather_actor.get());
 
       // The gather actor corresponding to a call node needs to set the branch id.
-      if (AnfAlgo::IsCallNode(control_node)) {
+      if (common::AnfAlgo::IsCallNode(control_node)) {
         gather_actor->output_branch_id_ = parser->FetchBranchIDByCallNode(control_node);
       }
 
@@ -260,7 +276,7 @@ std::vector<EntranceActorPtr> ControlNodeScheduler::BuildEntranceActor(const Gra
   std::vector<EntranceActorPtr> entrance_actors;
   const auto &control_nodes = graph_compiler_info.control_nodes_;
   for (const auto &control_node : control_nodes) {
-    if (AnfAlgo::CheckPrimitiveType(control_node, prim::kPrimReturn)) {
+    if (common::AnfAlgo::CheckPrimitiveType(control_node, prim::kPrimReturn)) {
       const auto &func_graph = control_node->func_graph();
       MS_EXCEPTION_IF_NULL(func_graph);
       const auto &actor_name = func_graph->ToString() + kEntranceActorNameSuffix;
@@ -271,7 +287,7 @@ std::vector<EntranceActorPtr> ControlNodeScheduler::BuildEntranceActor(const Gra
       for (const auto &parameter : func_graph->parameters()) {
         const auto &abstract = parameter->abstract();
         MS_EXCEPTION_IF_NULL(abstract);
-        size_t output_num = AnfAlgo::GetOutputNumByAbstract(abstract);
+        size_t output_num = common::AnfAlgo::GetOutputNumByAbstract(abstract);
         for (size_t i = 0; i < output_num; ++i) {
           (void)formal_parameters.emplace_back(parameter, i);
         }
@@ -315,7 +331,7 @@ std::vector<ExitActorPtr> ControlNodeScheduler::BuildExitActor(const GraphCompil
   // The exit actor is used in 2 places:
   // 1.funcgraph output, that is the output of the return node.
   for (const auto &control_node : control_nodes) {
-    if (AnfAlgo::CheckPrimitiveType(control_node, prim::kPrimReturn)) {
+    if (common::AnfAlgo::CheckPrimitiveType(control_node, prim::kPrimReturn)) {
       const auto &func_graph = control_node->func_graph();
       MS_EXCEPTION_IF_NULL(func_graph);
       const auto &actor_name = func_graph->ToString() + kExitActorNameSuffix;
@@ -434,14 +450,14 @@ void ControlNodeScheduler::BuildStackActorForControlNode(const GraphCompilerInfo
 
     // Fetch the control actor of control node.
     std::string control_actor_name = "";
-    if (AnfAlgo::CheckPrimitiveType(need_stack_control_node, prim::kPrimReturn)) {
+    if (common::AnfAlgo::CheckPrimitiveType(need_stack_control_node, prim::kPrimReturn)) {
       const auto &func_graph = need_stack_control_node->func_graph();
       MS_EXCEPTION_IF_NULL(func_graph);
       control_actor_name = func_graph->ToString() + kExitActorNameSuffix;
-    } else if (AnfAlgo::CheckPrimitiveType(need_stack_control_node, prim::kPrimPartial) ||
-               AnfAlgo::CheckPrimitiveType(need_stack_control_node, prim::kPrimSwitch) ||
-               AnfAlgo::CheckPrimitiveType(need_stack_control_node, prim::kPrimSwitchLayer) ||
-               AnfAlgo::IsCallNode(need_stack_control_node)) {
+    } else if (common::AnfAlgo::CheckPrimitiveType(need_stack_control_node, prim::kPrimPartial) ||
+               common::AnfAlgo::CheckPrimitiveType(need_stack_control_node, prim::kPrimSwitch) ||
+               common::AnfAlgo::CheckPrimitiveType(need_stack_control_node, prim::kPrimSwitchLayer) ||
+               common::AnfAlgo::IsCallNode(need_stack_control_node)) {
       control_actor_name = GetActorName(need_stack_control_node);
     } else {
       MS_LOG(EXCEPTION) << "Invalid control node:" << need_stack_control_node->DebugString();
@@ -660,7 +676,8 @@ void ControlNodeScheduler::LinkArrowFromStackActor(StackActor *const stack_actor
 
     // Fetch the arrow type of input.
     if (to_actor->type_ == KernelTransformType::kExitActor && to_actor->node_ == nullptr && from_node->isa<CNode>() &&
-        (!AnfAlgo::IsCallNode(from_node)) && (!AnfAlgo::CheckPrimitiveType(from_node, prim::kPrimPartial)) &&
+        (!common::AnfAlgo::IsCallNode(from_node)) &&
+        (!common::AnfAlgo::CheckPrimitiveType(from_node, prim::kPrimPartial)) &&
         to_actor->GetAID().Name().find(
           parser->FetchGroupNameByKernelGraph(parser->FetchKernelGraphByFrontNode(from_node))) != std::string::npos) {
       LinkArrowByKernel(from_node, to_actor, formal_parameter, {to_actor->node_, to_index}, graph_compiler_info);
@@ -693,12 +710,12 @@ void ControlNodeScheduler::LinkArrowbyFormalParameter(ControlActor *const to_act
   } else if (from_node->isa<Parameter>()) {
     LinkArrowByParameter(from_node, to_actor, from_node_with_index, to_node_with_index,
                          graph_compiler_info.control_node_parser_);
-  } else if (AnfAlgo::IsCallNode(from_node)) {
+  } else if (common::AnfAlgo::IsCallNode(from_node)) {
     // Link arrow by call node.
     LinkArrowByCallNode(from_node, to_actor, from_node_with_index, to_node_with_index,
                         graph_compiler_info.control_node_parser_);
-  } else if (AnfAlgo::CheckPrimitiveType(from_node, prim::kPrimSwitch) ||
-             AnfAlgo::CheckPrimitiveType(from_node, prim::kPrimSwitchLayer)) {
+  } else if (common::AnfAlgo::CheckPrimitiveType(from_node, prim::kPrimSwitch) ||
+             common::AnfAlgo::CheckPrimitiveType(from_node, prim::kPrimSwitchLayer)) {
     // Link arrow from switch actor.
     const auto &actor_name = GetActorName(from_node);
     const auto &actor = FetchActor(actor_name);
@@ -706,7 +723,7 @@ void ControlNodeScheduler::LinkArrowbyFormalParameter(ControlActor *const to_act
     const auto &switch_actor = dynamic_cast<SwitchActor *>(actor);
     MS_EXCEPTION_IF_NULL(switch_actor);
     LinkPartialArrow(switch_actor, to_actor, from_node_with_index.second, to_node_with_index.second);
-  } else if (AnfAlgo::CheckPrimitiveType(from_node, prim::kPrimPartial)) {
+  } else if (common::AnfAlgo::CheckPrimitiveType(from_node, prim::kPrimPartial)) {
     // Link arrow from gather actor
     const auto &actor_name = GetActorName(from_node);
     const auto &actor = FetchActor(actor_name);
@@ -1002,7 +1019,7 @@ void ControlNodeScheduler::LinkControlArrowForEntranceActor(ActorSet *const acto
     for (const auto &node : nodes) {
       // Fetch the source actor of control arrow.
       MS_EXCEPTION_IF_NULL(node);
-      if (AnfAlgo::CheckPrimitiveType(node, prim::kPrimReturn)) {
+      if (common::AnfAlgo::CheckPrimitiveType(node, prim::kPrimReturn)) {
         actor_name = func_graph->ToString() + kExitActorNameSuffix;
       } else {
         actor_name = GetActorName(node);
@@ -1140,7 +1157,7 @@ void ControlNodeScheduler::LinkControlArrowByAutoMonad(ControlActor *to_actor, c
     auto graph = parser->FetchKernelGraphByFrontNode(depend_node);
 
     std::vector<AbstractActor *> from_actors;
-    if (AnfAlgo::IsCallNode(depend_node)) {
+    if (common::AnfAlgo::IsCallNode(depend_node)) {
       int branch_id = parser->FetchBranchIDByCallNode(depend_node);
       const auto &func_graphs = parser->FetchFuncGraphbyCallNode(depend_node);
       if (func_graphs.empty()) {
@@ -1281,10 +1298,10 @@ void ControlNodeScheduler::LinkDataArrowByKernelGraph(const KernelGraphPtr &grap
     if ((!graph->is_executing_sink()) && (IsSkippedKernelActor(kernel) || !IsKernelActor(kernel))) {
       continue;
     }
-    for (size_t i = 0; i < AnfAlgo::GetInputNum(kernel); ++i) {
-      auto input_node = AnfAlgo::GetInputNode(kernel, i);
+    for (size_t i = 0; i < common::AnfAlgo::GetInputNum(kernel); ++i) {
+      auto input_node = common::AnfAlgo::GetInputNode(kernel, i);
       MS_EXCEPTION_IF_NULL(input_node);
-      auto input_with_index = AnfAlgo::VisitKernelWithReturnType(input_node, 0, false);
+      auto input_with_index = common::AnfAlgo::VisitKernelWithReturnType(input_node, 0, false);
       auto input = input_with_index.first;
       MS_EXCEPTION_IF_NULL(input);
       if (sink_input_node_linked.count(input) > 0 || HasAbstractMonad(input) || parser == nullptr ||
@@ -1300,7 +1317,7 @@ void ControlNodeScheduler::LinkDataArrowByKernelGraph(const KernelGraphPtr &grap
         from_node_with_index = tuple_node_with_index;
       }
 
-      if (AnfAlgo::CheckPrimitiveType(from_node_with_index.first, prim::kPrimTupleGetItem)) {
+      if (common::AnfAlgo::CheckPrimitiveType(from_node_with_index.first, prim::kPrimTupleGetItem)) {
         MS_LOG(WARNING) << "Input node:" << from_node_with_index.first->DebugString()
                         << " for graph:" << graph->ToString() << " is a tuple get item";
         from_node_with_index = FetchRealNodeByGetItem(from_node_with_index);
@@ -1315,8 +1332,8 @@ void ControlNodeScheduler::LinkDataArrowByKernelGraph(const KernelGraphPtr &grap
       auto to_actor = FetchActor(type, "", kernel, graph);
       MS_EXCEPTION_IF_NULL(to_actor);
       size_t from_index = 0;
-      if (AnfAlgo::CheckPrimitiveType(from_node, prim::kPrimSwitch) ||
-          AnfAlgo::CheckPrimitiveType(from_node, prim::kPrimSwitchLayer)) {
+      if (common::AnfAlgo::CheckPrimitiveType(from_node, prim::kPrimSwitch) ||
+          common::AnfAlgo::CheckPrimitiveType(from_node, prim::kPrimSwitchLayer)) {
         const auto &actor_name = GetActorName(from_node);
         auto actor = FetchActor(actor_name);
         MS_EXCEPTION_IF_NULL(actor);
@@ -1381,11 +1398,11 @@ void ControlNodeScheduler::LinkArrowForRootGraphEntranceActor(const GraphCompile
   auto to_actor = dynamic_cast<EntranceActor *>(FetchActor(entrance_actor_name));
   MS_EXCEPTION_IF_NULL(to_actor);
 
-  const auto &host_ds_actor_name = graph_compiler_info.name_ + "_HostDSActor";
+  const auto &host_ds_actor_name = graph_compiler_info.name_ + kHostDSActorNameSuffix;
   auto host_ds_actor = dynamic_cast<HostQueueDataSourceActor *>(FetchActor(host_ds_actor_name));
   // No host data source actor scenario.
   if (host_ds_actor == nullptr) {
-    const auto &data_prepare_actor_name = graph_compiler_info.name_ + "_DataPrepareActor";
+    const auto &data_prepare_actor_name = graph_compiler_info.name_ + kDataPrepareActorNameSuffix;
     auto data_prepare_actor = FetchActor(data_prepare_actor_name);
     MS_EXCEPTION_IF_NULL(data_prepare_actor);
     LinkControlArrow(data_prepare_actor, to_actor);
@@ -1515,6 +1532,64 @@ void ControlNodeScheduler::LinkBranchIDArrow(ControlActor *const from_actor, Con
   to_actor->input_branch_ids_num_++;
 }
 
+void ControlNodeScheduler::ConvertDataArrowToControlArrow(AbstractActor *const from_actor,
+                                                          AbstractActor *const to_actor, const DataArrowPtr &data_arrow,
+                                                          size_t data_arrow_index) {
+  MS_EXCEPTION_IF_NULL(from_actor);
+  MS_EXCEPTION_IF_NULL(to_actor);
+  MS_EXCEPTION_IF_NULL(data_arrow);
+  MS_EXCEPTION_IF_CHECK_FAIL((data_arrow_index < from_actor->output_data_nodes_.size()), "Index out of range.");
+  auto &need_converted_node = from_actor->output_data_nodes_[data_arrow_index];
+  MS_EXCEPTION_IF_NULL(need_converted_node);
+
+  // Erase the output data arrow in from actor.
+  (void)from_actor->output_data_arrows_.erase(from_actor->output_data_arrows_.begin() + data_arrow_index);
+  (void)from_actor->output_data_nodes_.erase(from_actor->output_data_nodes_.begin() + data_arrow_index);
+
+  // Erase the input data arrow aid in to actor.
+  bool to_actor_erase = false;
+  for (auto iter = to_actor->input_data_arrow_aids_.begin(); iter != to_actor->input_data_arrow_aids_.end(); ++iter) {
+    if (*iter == from_actor->GetAID()) {
+      (void)to_actor->input_data_arrow_aids_.erase(iter);
+      to_actor_erase = true;
+      to_actor->input_datas_num_--;
+      break;
+    }
+  }
+  if (to_actor_erase == false) {
+    MS_LOG(EXCEPTION) << "Erase no input data arrow, from actor:" << from_actor->GetAID().Name()
+                      << ", to actor:" << to_actor->GetAID().Name() << ", data arrow index:" << data_arrow_index;
+  }
+
+  // Recalculate the ref count of converted node.
+  auto device_tensor = AnfAlgo::GetMutableOutputAddr(need_converted_node, data_arrow->from_output_index_, false);
+  MS_EXCEPTION_IF_NULL(device_tensor);
+  size_t old_ref_count = device_tensor->ref_count();
+  // Ref count Initial value is 1.
+  size_t new_ref_count = 1;
+  for (auto &output_data_arrow : from_actor->output_data_arrows_) {
+    MS_EXCEPTION_IF_NULL(output_data_arrow);
+    if (output_data_arrow->from_output_index_ != data_arrow->from_output_index_) {
+      continue;
+    }
+    if ((output_data_arrow->to_op_id_.Name().find(kExitActorNameSuffix) != std::string::npos) ||
+        (output_data_arrow->to_op_id_.Name().find(kOutputActorNameSuffix) != std::string::npos)) {
+      new_ref_count = SIZE_MAX;
+      break;
+    }
+    ++new_ref_count;
+  }
+  device_tensor->set_original_ref_count(new_ref_count);
+  device_tensor->ResetRefCount();
+  MS_LOG(INFO) << "Erase the invalid data arrow, from actor:" << from_actor->GetAID().Name()
+               << ", from index:" << data_arrow->from_output_index_ << ", to actor:" << to_actor->GetAID().Name()
+               << ", to index:" << data_arrow->to_input_index_ << ", old ref count:" << old_ref_count
+               << ", new ref count:" << new_ref_count;
+
+  // Add the control arrow.
+  LinkControlArrow(from_actor, to_actor);
+}
+
 bool ControlNodeScheduler::CheckActorValid(const ActorSet *actor_set) const {
   MS_EXCEPTION_IF_NULL(actor_set);
   if (actor_set->control_actors_ == nullptr) {
@@ -1564,12 +1639,72 @@ bool ControlNodeScheduler::CheckActorValid(const ActorSet *actor_set) const {
       }
     }
   }
+
+  for (const auto &exit_actor : actor_set->control_actors_->exit_actors_) {
+    MS_EXCEPTION_IF_NULL(exit_actor);
+    if (CheckExitActorInvalid(exit_actor)) {
+      MS_LOG(EXCEPTION) << "Invalid exit actor:" << exit_actor->GetAID();
+    }
+  }
   return true;
 }
 
 bool ControlNodeScheduler::IsNoInputActor(const ControlActor *control_actor) const {
   return (control_actor->input_datas_num_ == 0 && control_actor->input_controls_num_ == 0 &&
           control_actor->input_partials_num_ == 0 && control_actor->input_branch_ids_num_ == 0);
+}
+
+void ControlNodeScheduler::Optimize(const ControlActorSet *control_actor_set) {
+  if (control_actor_set == nullptr) {
+    return;
+  }
+
+  auto is_arrow_in_actor = [](const DataArrowPtr &from_data_arrow, const AbstractActorPtr &to_actor) {
+    if (from_data_arrow->to_op_id_ != to_actor->GetAID()) {
+      return false;
+    }
+    return std::any_of(to_actor->output_data_arrows().begin(), to_actor->output_data_arrows().end(),
+                       [&from_data_arrow](const DataArrowPtr &to_data_arrow) {
+                         return from_data_arrow->to_input_index_ == to_data_arrow->from_output_index_;
+                       });
+  };
+
+  // Optimize the exit actor whose input data has no user.
+  for (auto &exit_actor : control_actor_set->exit_actors_) {
+    MS_EXCEPTION_IF_NULL(exit_actor);
+    // The input_data_arrow_aids_ of  exit actor will be changed in the ConvertDataArrowToControlArrow, so need copy.
+    auto input_data_arrow_aids = exit_actor->input_data_arrow_aids_;
+    for (auto &input_data_arrow_aid : input_data_arrow_aids) {
+      auto input_actor = FetchActor(input_data_arrow_aid.Name());
+      MS_EXCEPTION_IF_NULL(input_actor);
+      MS_EXCEPTION_IF_CHECK_FAIL((input_actor != nullptr), (input_data_arrow_aid.Name() + " is nullptr."));
+      // Only handle the kernel actor to kernel graph exit actor.
+      if ((input_actor->type() != KernelTransformType::kKernelActor) || (exit_actor->node_ != nullptr)) {
+        continue;
+      }
+
+      std::vector<DataArrowPtr> no_used_arrows;
+      std::vector<size_t> no_used_arrow_indices;
+      // Get all the no used arrows.
+      for (size_t i = 0; i < input_actor->output_data_arrows_.size(); ++i) {
+        auto &output_data_arrow = input_actor->output_data_arrows_[i];
+        MS_EXCEPTION_IF_NULL(output_data_arrow);
+        // Skip the valid data arrow.
+        if ((output_data_arrow->to_op_id_ != exit_actor->GetAID()) ||
+            (is_arrow_in_actor(output_data_arrow, exit_actor))) {
+          continue;
+        }
+        (void)no_used_arrows.emplace_back(output_data_arrow);
+        (void)no_used_arrow_indices.emplace_back(i);
+      }
+
+      // Convert the no used data arrow to control arrow backward to avoid the vector index error.
+      for (size_t arrow_index = no_used_arrows.size(); arrow_index > 0; --arrow_index) {
+        ConvertDataArrowToControlArrow(input_actor, exit_actor.get(), no_used_arrows[arrow_index - 1],
+                                       no_used_arrow_indices[arrow_index - 1]);
+      }
+    }
+  }
 }
 }  // namespace runtime
 }  // namespace mindspore

@@ -27,7 +27,7 @@ AssignM::AssignM(int dummy) {
     MS_LOG(ERROR) << " cannot allocate ReshapeParameter";
     return;
   }
-  expr()->SetSize(2);
+  expr()->SetSize(C2NUM);
   SetOpParam(op_param);
   set_primitive(schema::PrimitiveType_Assign);
   set_name(UniqueName("Assign"));
@@ -56,6 +56,5 @@ Node *Assign() {
   return node;
 }
 }  // namespace NN
-
 }  // namespace lite
 }  // namespace mindspore

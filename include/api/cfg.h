@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_INCLUDE_API_CFG_H
-#define MINDSPORE_INCLUDE_API_CFG_H
+#ifndef INCLUDE_API_CFG_H_
+#define INCLUDE_API_CFG_H_
 
 #include <cstddef>
 #include <string>
@@ -63,10 +63,10 @@ class ConvConfig {
   std::vector<int64_t> stride_ = {1, 1};        /**< The movement stride of the 2D convolution kernel */
   std::vector<int64_t> padding_ = {0, 0, 0, 0}; /**< The top, bottom, left, and right padding input */
   std::vector<int64_t> dilation_ = {1, 1};      /**< diletion height and width*/
-  int group_ = 1;                               /**< Splits filter into groups, `in_channels` and `out_channels` must be
-                                          divisible by `group`. If the group is equal to `in_channels` and `out_channels`,
-                                          this 2D convolution layer also can be called 2D depthwise convolution layer */
-  bool has_bias = false;                        /** < Whether the Conv2d layer has a bias parameter */
+  int group_ = 1;                               // < Splits filter into groups, `in_channels` and `out_channels` must be
+                   // divisible by `group`. If the group is equal to `in_channels` and `out_channels`,
+                   // this 2D convolution layer also can be called 2D depthwise convolution layer */
+  bool has_bias = false; /** < Whether the Conv2d layer has a bias parameter */
   std::string weight_init_ =
     "normal"; /**< Initialization method of weight parameter ("normal","uniform", "ones", "zeros") */
   std::string pad_mode_ = "same"; /**<  Specifies padding mode. The optional values are "same", "valid", "pad" */
@@ -74,7 +74,6 @@ class ConvConfig {
  private:
   std::string bias_init_ = "zeros";
   std::string data_format;
-  bool transposed = false;
 };
 
 class AdamConfig {
@@ -84,23 +83,17 @@ class AdamConfig {
   float beta2_ = 0.999;
   float eps_ = 1e-08;
   bool use_nesterov_ = false;
-
- private:
-  float weight_decay_ = 0.f;
-  float loss_scale_ = 1;
 };
 
 class SoftMaxCrossEntropyCfg {
  public:
   std::string reduction = "mean"; /**<  Specifies reduction mode. The optional values are "none", "mean", "sum" */
- private:
-  bool sparse_ = false;
 };
 
 class DenseConfig {
  public:
-  int in_channels_; /**< The number of channels in the input space */
-  int out_channels_; /**< The number of channels in the output space */
+  int in_channels_;       /**< The number of channels in the input space */
+  int out_channels_;      /**< The number of channels in the output space */
   bool has_bias_ = false; /** Specifies whether the layer uses a bias vector **/
  private:
   std::string weight_init_ = "normal";
@@ -111,10 +104,10 @@ class DenseConfig {
 class PoolingConfig {
  public:
   PoolingConfig() = default;
-  std::vector<int64_t> kernel_size_ = {1, 1};   /**< Specifies the height and width of the 2D kernel. */
-  std::vector<int64_t> stride_ = {1, 1};        /**< The movement stride of the 2D kernel */
-  std::string pad_mode_ = "same";               /**<  Specifies padding mode. The optional values are "same", "valid" */
+  std::vector<int64_t> kernel_size_ = {1, 1}; /**< Specifies the height and width of the 2D kernel. */
+  std::vector<int64_t> stride_ = {1, 1};      /**< The movement stride of the 2D kernel */
+  std::string pad_mode_ = "same";             /**<  Specifies padding mode. The optional values are "same", "valid" */
 };
 
 }  // namespace mindspore
-#endif  // MINDSPORE_INCLUDE_API_CFG_H
+#endif  // INCLUDE_API_CFG_H_

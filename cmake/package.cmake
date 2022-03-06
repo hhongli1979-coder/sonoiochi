@@ -90,7 +90,7 @@ install(
 )
 
 install(
-    TARGETS mindspore_core
+    TARGETS mindspore_core mindspore_common
     DESTINATION ${INSTALL_LIB_DIR}
     COMPONENT mindspore
 )
@@ -212,6 +212,11 @@ if(ENABLE_GPU)
         DESTINATION ${INSTALL_LIB_DIR}
         COMPONENT mindspore
     )
+    install(
+            TARGETS cuda_ops
+            DESTINATION ${INSTALL_LIB_DIR}
+            COMPONENT mindspore
+    )
 endif()
 
 if(ENABLE_D)
@@ -247,14 +252,6 @@ if(ENABLE_D OR ENABLE_ACL)
           COMPONENT mindspore
         )
     endif()
-elseif(ENABLE_TESTCASES)
-    install(
-        FILES
-            ${CMAKE_BINARY_DIR}/graphengine/metadef/graph/libgraph.so
-            ${BUILD_PATH}/graphengine/c_sec/lib/libc_sec.so
-        DESTINATION ${INSTALL_LIB_DIR}
-        COMPONENT mindspore
-    )
 endif()
 
 if(MS_BUILD_GRPC)

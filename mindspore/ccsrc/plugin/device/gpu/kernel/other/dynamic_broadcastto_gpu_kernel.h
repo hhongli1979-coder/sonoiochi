@@ -24,7 +24,7 @@
 #include <algorithm>
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
 #include "plugin/device/gpu/kernel/gpu_kernel_factory.h"
-#include "plugin/device/gpu/kernel/cuda_impl/broadcast_impl.cuh"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/broadcast_impl.cuh"
 
 namespace mindspore {
 namespace kernel {
@@ -58,9 +58,9 @@ class DynamicBroadcastToGpuKernelMod : public NativeGpuKernelMod {
   }
   bool Init(const CNodePtr &kernel_node) override {
     kernel_node_ = kernel_node;
-    auto input_shapes = AnfAlgo::GetInputRealDeviceShapeIfExist(kernel_node, 0);
-    auto shape_shape = AnfAlgo::GetInputRealDeviceShapeIfExist(kernel_node, 1);
-    auto output_shapes = AnfAlgo::GetOutputRealDeviceShapeIfExist(kernel_node, 0);
+    auto input_shapes = AnfAlgo::GetInputDeviceShapeAdaptively(kernel_node, 0);
+    auto shape_shape = AnfAlgo::GetInputDeviceShapeAdaptively(kernel_node, 1);
+    auto output_shapes = AnfAlgo::GetOutputDeviceShapeAdaptively(kernel_node, 0);
     is_null_input_ = CHECK_NULL_INPUT(input_shapes) || CHECK_NULL_INPUT(output_shapes) || CHECK_NULL_INPUT(shape_shape);
     if (is_null_input_) {
       MS_LOG(WARNING) << "For 'BroadcastToGpuKernelMod', input or output is null";
@@ -101,12 +101,12 @@ class DynamicBroadcastToGpuKernelMod : public NativeGpuKernelMod {
       output_shape_[i] = 1;
     }
   }
-  void PostExecute() override {
+  void UpdateOp() override {
     auto data_type = AnfAlgo::GetInputDeviceDataType(kernel_node_.lock(), 0);
     std::vector<size_t> output_shape;
     std::transform(real_output_shape_.begin(), real_output_shape_.end(), std::back_inserter(output_shape),
                    [](const S &i) { return static_cast<size_t>(i); });
-    AnfAlgo::SetOutputInferTypeAndShape({data_type}, {output_shape}, kernel_node_.lock().get());
+    common::AnfAlgo::SetOutputInferTypeAndShape({data_type}, {output_shape}, kernel_node_.lock().get());
     MS_LOG(DEBUG) << "Run PostExecute for DynamicBroadcastTo, real output shape is " << output_shape;
   }
 

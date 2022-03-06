@@ -28,7 +28,6 @@ class AddN : public Node {
   explicit AddN([[maybe_unused]] int dummy);
   int UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) override;
 };
-
 }  // namespace lite
 }  // namespace mindspore
 

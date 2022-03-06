@@ -150,8 +150,12 @@ scatter_nd_update = P.ScatterNdUpdate()
 stack = P.Stack()
 
 csr_mul = _csr_ops.CSRMul()
+csr_div = _csr_ops.CSRDiv()
 csr_mv = _csr_ops.CSRMV()
 csr_reduce_sum = _csr_ops.CSRReduceSum()
+csr_gather = _csr_ops.CSRGather()
+csr2coo = _csr_ops.CSR2COO()
+coo2csr = _csr_ops.COO2CSR()
 
 _select = P.Select()
 
@@ -342,7 +346,7 @@ def vjp(fn, inputs, v):
     return wrap_container(inputs, v)
 
 shard_fn = Shard()
-def shard(fn, in_axes, out_axes, device, level=0):
+def shard(fn, in_axes, out_axes, device="Ascend", level=0):
     return shard_fn(fn, in_axes, out_axes, device, level)
 
 def narrow(inputs, axis, start, length):
@@ -576,6 +580,7 @@ not_in_dict = Primitive("not_in_dict")
 mixed_precision_cast = Primitive("mixed_precision_cast")
 broadcast_gradient_args = Primitive('BroadcastGradientArgs')
 array_reduce = Primitive('array_reduce')
+zeros = P.Zeros()
 zeros_like = P.ZerosLike()
 distribute = Primitive('distribute')
 embed = Primitive('embed')
@@ -670,6 +675,14 @@ tensor_operator_registry.register('log', log)
 tensor_operator_registry.register('floor', floor)
 # support sparse tensor operators
 tensor_operator_registry.register('csr_mul', csr_mul)
+tensor_operator_registry.register('csr2coo', csr2coo)
+tensor_operator_registry.register('coo2csr', coo2csr)
+tensor_operator_registry.register('csr_div', csr_div)
+tensor_operator_registry.register('csr_mv', csr_mv)
+tensor_operator_registry.register('csr_reduce_sum', csr_reduce_sum)
 tensor_operator_registry.register('narrow', narrow)
+tensor_operator_registry.register('sort', sort)
+tensor_operator_registry.register('zeros', zeros)
+tensor_operator_registry.register('tensor_scatter_update', tensor_scatter_update)
 __all__ = [name for name in dir() if name[0] != "_"]
 __all__.remove('Primitive')

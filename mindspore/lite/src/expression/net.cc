@@ -24,7 +24,6 @@
 #include "tools/common/meta_graph_serializer.h"
 namespace mindspore {
 namespace lite {
-
 void Net::update_name(std::string name) {
   if (!this->name().empty())
     Node::update_name(name);
@@ -123,7 +122,7 @@ std::unique_ptr<schema::MetaGraphT> Net::MakeMs() {
       return nullptr;
     }
   }
-  session_->InOut(input_, real_output_);
+  session_->SetInputOutput(input_, real_output_);
   auto res = session_->meta_graph();
   return std::unique_ptr<schema::MetaGraphT>(res);
 }
@@ -262,6 +261,5 @@ Net::~Net() {
   }
   impl_ = nullptr;
 }
-
 }  // namespace lite
 }  // namespace mindspore

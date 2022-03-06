@@ -162,16 +162,19 @@ class SummaryRecord:
             'file_name': None,
             'file_path': None
         }
-        Validator.check_str_by_regular(file_prefix)
-        Validator.check_str_by_regular(file_suffix)
 
         log_path = _make_directory(log_dir, "log_dir")
 
         if not isinstance(max_file_size, (int, type(None))):
-            raise TypeError("The 'max_file_size' should be int type.")
+            raise TypeError(f"For '{self.__class__.__name__}', the 'max_file_size' should be int type, "
+                            f"but got type {type(max_file_size)}")
 
         if not isinstance(file_prefix, str) or not isinstance(file_suffix, str):
-            raise TypeError("`file_prefix` and `file_suffix`  should be str.")
+            raise TypeError(f"For '{self.__class__.__name__}', `file_prefix` and `file_suffix`  should be str, "
+                            f"but got type {type(file_prefix)}")
+
+        Validator.check_str_by_regular(file_prefix)
+        Validator.check_str_by_regular(file_suffix)
 
         if max_file_size is not None and max_file_size < 0:
             logger.warning("The 'max_file_size' should be greater than 0.")
@@ -204,7 +207,8 @@ class SummaryRecord:
     def __enter__(self):
         """Enter the context manager."""
         if self._status.get('closed'):
-            raise ValueError('SummaryRecord has been closed.')
+            raise ValueError(f'For "{self.__class__.__name__}", SummaryRecord has been closed, '
+                             f'please check if close() method is called')
         return self
 
     def __exit__(self, *err):
@@ -234,7 +238,8 @@ class SummaryRecord:
         """
         mode_spec = 'train', 'eval'
         if mode not in mode_spec:
-            raise ValueError(f'{repr(mode)} is not a recognized mode.')
+            raise ValueError(f'For "{self.__class__.__name__}", {repr(mode)} is not a recognized mode, '
+                             f'expect mode is train or eval')
         self._mode = mode
 
     def add_value(self, plugin, name, value):
@@ -253,10 +258,11 @@ class SummaryRecord:
                 - eval_lineage: the value is a lineage data for the evaluation phase.
                 - dataset_graph: the value is a dataset graph.
                 - custom_lineage_data: the value is a customized lineage data.
+                - LANDSCAPE: the value is a landscape.
 
             name (str): The value of the name.
-            value (Union[Tensor, GraphProto, TrainLineage, EvaluationLineage, DatasetGraph, UserDefinedInfo]): \
-                The value to store.
+            value (Union[Tensor, GraphProto, TrainLineage, EvaluationLineage, DatasetGraph, UserDefinedInfo,
+                LossLandscape]): The value to store.
 
                 - The data type of value should be 'GraphProto' (see `mindspore/ccsrc/anf_ir.proto
                   <https://gitee.com/mindspore/mindspore/blob/master/mindspore/ccsrc/utils/anf_ir.proto>`_) object
@@ -275,10 +281,13 @@ class SummaryRecord:
                 - The data type of value should be a 'UserDefinedInfo' object when the plugin is 'custom_lineage_data',
                   see `mindspore/ccsrc/lineage.proto
                   <https://gitee.com/mindspore/mindspore/blob/master/mindspore/ccsrc/utils/lineage.proto>`_.
+                - The data type of value should be a 'LossLandscape' object when the plugin is 'LANDSCAPE',
+                  see `mindspore/ccsrc/summary.proto
+                  <https://gitee.com/mindspore/mindspore/blob/master/mindspore/ccsrc/utils/summary.proto>`_.
 
         Raises:
-            ValueError: `plugin` is not in the optional value。
-            TypeError: `name` is not non-empty string，or the data type of value is not 'Tensor' object when the plugin
+            ValueError: `plugin` is not in the optional value.
+            TypeError: `name` is not non-empty string, or the data type of value is not 'Tensor' object when the plugin
                 is 'scalar', 'image', 'tensor' or 'histogram'.
 
         Examples:
@@ -290,7 +299,8 @@ class SummaryRecord:
         """
         if plugin in ('tensor', 'scalar', 'image', 'histogram'):
             if not name or not isinstance(name, str):
-                raise ValueError(f'{repr(name)} is not a valid tag name.')
+                raise ValueError(f'For "{self.__class__.__name__}", {repr(name)} is not a valid tag name, '
+                                 f'expect type is str.')
             if not isinstance(value, Tensor):
                 raise TypeError(f'Expect the value to be Tensor, but got {type(value).__name__}')
             np_value = _check_to_numpy(plugin, value)
@@ -312,7 +322,9 @@ class SummaryRecord:
         elif plugin == PluginEnum.LANDSCAPE.value:
             self._data_pool[plugin].append(dict(tag=name, value=value.SerializeToString()))
         else:
-            raise ValueError(f'No such plugin of {repr(plugin)}')
+            raise ValueError(f'For "{self.__class__.__name__}", no such plugin of {repr(plugin)}, '
+                             f'expect value is one of [tensor, scalar, image, histogram, train_lineage, '
+                             f'eval_lineage, dataset_graph, custom_lineage_data, graph, landscape]')
 
     def record(self, step, train_network=None, plugin_filter=None):
         """
@@ -346,7 +358,8 @@ class SummaryRecord:
         Validator.check_value_type(arg_name='train_network', arg_value=train_network, valid_types=[Cell, type(None)])
 
         if self._status.get('closed'):
-            logger.error("The record writer is closed.")
+            logger.error(f"For '{self.__class__.__name__}', The record writer is closed, "
+                         f"please check if close() method is called")
             return False
         # Set the current summary of train step
         if self.network is not None and not self._status.get('has_graph'):
@@ -423,7 +436,8 @@ class SummaryRecord:
             ...         summary_record.flush()
         """
         if self._status.get('closed'):
-            logger.error("The record writer is closed and can not flush.")
+            logger.error(f"For '{self.__class__.__name__}', the record writer is closed and can not flush, "
+                         f"please check if close() method is called")
         elif self._event_writer:
             self._event_writer.flush()
 

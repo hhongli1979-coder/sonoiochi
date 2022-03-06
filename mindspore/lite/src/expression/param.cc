@@ -23,6 +23,9 @@
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
 
+constexpr float kZero = 0.0f;
+constexpr float kOne = 1.0f;
+
 namespace mindspore {
 namespace lite {
 int Param::Fill(Mode mode) {
@@ -43,10 +46,10 @@ int Param::Fill(Mode mode) {
       break;
     }
     case ZEROS:
-      std::fill_n(data.begin(), size_, 0.);
+      std::fill_n(data.begin(), size_, kZero);
       break;
     case ONES:
-      std::fill_n(data.begin(), size_, 1.);
+      std::fill_n(data.begin(), size_, kOne);
       break;
     case NOT_SUPPORTED:
       return RET_ERROR;
@@ -63,6 +66,5 @@ Param::Mode Param::String2Enum(std::string mode) {
   if (mode == "zeors") return ZEROS;
   return NOT_SUPPORTED;
 }
-
 }  // namespace lite
 }  // namespace mindspore

@@ -68,7 +68,7 @@ void OutputActor::RunOpControl(AID *const, OpContext<DeviceTensor> *const contex
     }
     // Update output tensor's shape
     for (size_t i = 0; i < outputs_.size(); ++i) {
-      auto shape = AnfAlgo::GetOutputInferShape(output_nodes_[i].first, output_nodes_[i].second);
+      auto shape = common::AnfAlgo::GetOutputInferShape(output_nodes_[i].first, output_nodes_[i].second);
       std::vector<int64_t> temp_shape;
       (void)std::copy(shape.begin(), shape.end(), std::back_inserter(temp_shape));
       if (outputs_[i] == nullptr) {
@@ -87,14 +87,18 @@ void OutputActor::RunOpData(OpData<DeviceTensor> *const input_data, OpContext<De
   MS_EXCEPTION_IF_NULL(input_data);
   MS_EXCEPTION_IF_NULL(input_data->data_);
   MS_EXCEPTION_IF_NULL(context);
-  // Collect the output result in the last loop which is represented by "loop_count_ - current_count_ == 1".
-  if (loop_count_ - current_count_ != 1) {
-    return;
-  }
 
   auto output_position = IntToSize(input_data->index_);
   if (output_position >= outputs_.size()) {
     SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), "The input index is of range.");
+  }
+
+  // Collect the output result in the last loop which is represented by "loop_count_ - current_count_ == 1".
+  if (loop_count_ - current_count_ != 1) {
+    // The output device memory will be taken over by tensor in the last loop, otherwise needs to free the memory in
+    // the no last loop to avoid the memory leak when memory used by dynamic ref count.
+    FreeMemoryByRefCount(input_data->data_, device_contexts_[output_position], GetAID().Name());
+    return;
   }
 
   auto node_with_index = input_data->data_->GetNodeIndex();
@@ -118,9 +122,9 @@ TensorPtr OutputActor::CreateOutputTensor(const AnfNodePtr &output_node, size_t 
 
   // Create host tensor, the output tensor should use the infer type, it will be handed correctly by tensor data sync
   // when infer type is not equal to device type.
-  auto type_id = AnfAlgo::GetOutputInferDataType(output_node, output_index);
+  auto type_id = common::AnfAlgo::GetOutputInferDataType(output_node, output_index);
   std::vector<int64_t> temp_shape;
-  auto shape = AnfAlgo::GetOutputInferShape(output_node, output_index);
+  auto shape = common::AnfAlgo::GetOutputInferShape(output_node, output_index);
   (void)std::copy(shape.begin(), shape.end(), std::back_inserter(temp_shape));
   auto tensor = std::make_shared<tensor::Tensor>(type_id, temp_shape);
   tensor->set_padding_type(AnfAlgo::GetOutputReshapeType(output_node, output_index));
@@ -193,6 +197,7 @@ void OutputActor::UpdateOutputDeviceAddress() {
     if (output_node->isa<ValueNode>() || output_node->isa<Parameter>() || device_tensor->is_ptr_persisted()) {
       auto device_context = device_contexts_[i];
       MS_EXCEPTION_IF_NULL(device_context);
+      device::DynamicMemAllocatorDebugInfo::SetDebugInfo(GetAID().Name());
       if (!device_context->AllocateMemory(tensor_device_address.get(), tensor_device_address->GetSize())) {
         MS_LOG(EXCEPTION) << "Device(id:" << device_context->device_context_key().device_id_
                           << ") memory isn't enough and alloc failed, kernel name: "

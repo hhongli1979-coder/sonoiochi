@@ -24,7 +24,7 @@
 
 #include "base/core_ops.h"
 #include "ir/func_graph.h"
-#include "utils/utils.h"
+#include "include/common/utils/utils.h"
 #include "utils/anf_utils.h"
 #include "utils/ordered_set.h"
 #include "common/graph_kernel/core/graph_kernel_callback.h"
@@ -110,10 +110,11 @@ bool ConvertNonscalarTensorToParameter(const FuncGraphPtr &fg, AnfNodePtrList *c
     for (size_t i = 1; i < inputs.size(); ++i) {
       const auto &tnode = inputs[i];
       auto tensor = GetValueNode<tensor::TensorPtr>(tnode);
-      if (tensor == nullptr || tensor->DataSize() == 1) {
-        continue;
+      if (tensor == nullptr) continue;
+      // data is nullptr means uninitialized.
+      if (tensor->data().const_data() == nullptr || tensor->DataSize() > 1) {
+        (void)value_nodes.insert(tnode);
       }
-      (void)value_nodes.insert(tnode);
     }
   }
   if (value_nodes.empty()) return false;

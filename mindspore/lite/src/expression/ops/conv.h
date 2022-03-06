@@ -25,7 +25,6 @@
 
 namespace mindspore {
 namespace lite {
-
 class ConvM : public Node {
  public:
   ConvM() = default;
@@ -53,7 +52,6 @@ class ConvFilterGradM : public Node {
   explicit ConvFilterGradM(ConvM *conv_node);
   int UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) override;
 };
-
 }  // namespace lite
 }  // namespace mindspore
 

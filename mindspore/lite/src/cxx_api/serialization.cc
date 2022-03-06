@@ -28,7 +28,6 @@
 #include "src/lite_session.h"
 
 namespace mindspore {
-
 std::function<int(void *)> ExpressionCallback;
 
 Key::Key(const char *dec_key, size_t key_len) {
@@ -140,7 +139,7 @@ Status Serialization::Load(const std::vector<char> &file, ModelType model_type, 
       return kLiteError;
     }
     loader(model_buf, graph);
-    delete [] model_buf;
+    delete[] model_buf;
     return kSuccess;
   }
 }

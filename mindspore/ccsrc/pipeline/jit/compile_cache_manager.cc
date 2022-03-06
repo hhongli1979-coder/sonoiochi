@@ -19,12 +19,14 @@
 #include <algorithm>
 #include <map>
 #include <utility>
+#include <fstream>
 #include "pipeline/jit/parse/data_converter.h"
-#include "frontend/parallel/context.h"
+#include "include/common/utils/parallel_context.h"
 #include "debug/common.h"
 #include "debug/anf_ir_dump.h"
 #include "debug/dump_proto.h"
 #include "utils/system/sha256.h"
+#include "include/common/utils/utils.h"
 
 #if ((defined ENABLE_CPU) && (!defined _WIN32))
 #include "ps/ps_context.h"
@@ -178,7 +180,6 @@ std::pair<FuncGraphPtr, LayoutMap> LoadFuncGraphFromMindIR(const py::dict &weigh
     return std::make_pair(nullptr, layout_map);
   }
   MindIRLoader mindir_loader;
-  mindir_loader.set_need_renormalize(false);
   mindir_loader.set_weights_value_map(GenerateWeightsValueMap(weights));
   mindir_loader.set_has_parallel_info(has_parallel_info);
   auto fg = mindir_loader.LoadMindIR(realpath.value());
@@ -240,7 +241,7 @@ FuncGraphPtr CompileCacheManager::GetCachedFuncGraph(const FuncGraphManagerPtr &
   // Determine whether to load parallel information.
   std::string parallel_mode = parallel::ParallelContext::GetInstance()->parallel_mode();
   bool has_parallel_info = false;
-  if ((parallel_mode == parallel::AUTO_PARALLEL) || (parallel_mode == parallel::SEMI_AUTO_PARALLEL)) {
+  if ((parallel_mode == parallel::kAutoParallel) || (parallel_mode == parallel::kSemiAutoParallel)) {
     has_parallel_info = true;
   }
   // Load the compilation cache file.

@@ -32,9 +32,8 @@ Node *Flatten() {
 }  // namespace NN
 
 namespace lite {
-
 FlattenM::FlattenM(int dummy) {
-  auto param = reinterpret_cast<OpParameter *>(calloc(1, sizeof(OpParameter)));
+  auto param = reinterpret_cast<OpParameter *>(calloc(C1NUM, sizeof(OpParameter)));
   if (param == nullptr) {
     MS_LOG(ERROR) << "Cannot allocate parameter";
     return;
@@ -75,6 +74,5 @@ Node *Flatten() {
   return node;
 }
 }  // namespace NN
-
 }  // namespace lite
 }  // namespace mindspore

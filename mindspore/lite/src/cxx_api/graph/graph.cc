@@ -15,8 +15,8 @@
  */
 
 #include "include/api/graph.h"
-#include "include/api/net.h"
 #include "include/api/cell.h"
+#include "include/api/net.h"
 #include "src/cxx_api/graph/graph_data.h"
 #include "src/cxx_api/graph/net_data.h"
 
@@ -30,10 +30,10 @@ Graph::Graph(std::shared_ptr<GraphData> &&graph_data) : graph_data_(graph_data) 
 Graph::Graph(Graph::Type type) : graph_type_(type) {}
 
 Graph::Graph(Net *net) : graph_type_(kExpressionGraph) {
-    auto shared = std::make_shared<NetData>(net->shared_from_this());
-    net_data_ = shared;
+  auto shared = std::make_shared<NetData>(net->shared_from_this());
+  net_data_ = shared;
 }
- 
+
 Graph::Graph(std::nullptr_t) : graph_data_(nullptr) {}
 
 bool Graph::operator==(std::nullptr_t) const { return graph_data_ == nullptr; }
@@ -41,5 +41,4 @@ bool Graph::operator==(std::nullptr_t) const { return graph_data_ == nullptr; }
 bool Graph::operator!=(std::nullptr_t) const { return graph_data_ != nullptr; }
 
 ModelType Graph::ModelType() const { return kMindIR; }
-
 }  // namespace mindspore

@@ -14,14 +14,13 @@
  * limitations under the License.
  */
 
-#include <memory>
-#include "include/api/net.h"
-
 #ifndef MINDSPORE_LITE_SRC_CXX_API_GRAPH_NET_DATA_H_
 #define MINDSPORE_LITE_SRC_CXX_API_GRAPH_NET_DATA_H_
 
-namespace mindspore {
+#include <memory>
+#include "include/api/net.h"
 
+namespace mindspore {
 class NetData {
  public:
   explicit NetData(const std::shared_ptr<Net> &net) : net_(net) {}
@@ -33,5 +32,4 @@ class NetData {
   std::shared_ptr<Net> net_;
 };
 }  // namespace mindspore
-
 #endif  // MINDSPORE_LITE_SRC_CXX_API_GRAPH_NET_DATA_H_

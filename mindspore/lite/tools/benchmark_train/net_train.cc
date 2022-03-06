@@ -50,13 +50,13 @@ constexpr int kCPUBindFlag2 = 2;
 constexpr int kCPUBindFlag1 = 1;
 static const int kTHOUSAND = 1000;
 
-float *NetTrain::ReadFileBuf(const char *file, size_t *size) {
-  if (file == nullptr) {
+float *NetTrain::ReadFileBuf(const std::string file, size_t *size) {
+  if (file.empty()) {
     MS_LOG(ERROR) << "file is nullptr";
     return nullptr;
   }
   MS_ASSERT(size != nullptr);
-  std::string real_path = RealPath(file);
+  std::string real_path = RealPath(file.c_str());
   std::ifstream ifs(real_path);
   if (!ifs.good()) {
     MS_LOG(ERROR) << "file: " << real_path << " is not exist";

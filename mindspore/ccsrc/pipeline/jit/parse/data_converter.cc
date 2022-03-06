@@ -23,14 +23,14 @@
 #include <vector>
 #include "utils/hash_map.h"
 #include "pipeline/jit/parse/resolve.h"
-#include "pipeline/jit/parse/python_adapter.h"
+#include "include/common/utils/python_adapter.h"
 #include "frontend/operator/ops.h"
 #include "frontend/operator/composite/composite.h"
 #include "ir/func_graph_cloner.h"
 #include "ir/cell.h"
 #include "utils/symbolic.h"
 #include "utils/ms_context.h"
-#include "utils/utils.h"
+#include "include/common/utils/utils.h"
 
 namespace mindspore {
 namespace parse {
@@ -40,6 +40,8 @@ using MetaTensor = mindspore::tensor::MetaTensor;
 using MetaTensorPtr = mindspore::tensor::MetaTensorPtr;
 using CSRTensor = mindspore::tensor::CSRTensor;
 using CSRTensorPtr = mindspore::tensor::CSRTensorPtr;
+using COOTensor = mindspore::tensor::COOTensor;
+using COOTensorPtr = mindspore::tensor::COOTensorPtr;
 
 using InstanceCheckFunc = std::function<bool(const py::object &)>;
 using InstanceConvertFunc = std::function<ValuePtr(const py::object &, bool, const TypePtr &)>;
@@ -301,9 +303,8 @@ ValuePtr ConvertFuncGraph(const py::object &obj) {
     MS_LOG(ERROR) << "Resolve FuncGraph error, get ptr is null";
     return nullptr;
   }
-  auto new_fg = BasicClone(func_graph);
-  new_fg->set_attr("is_load", MakeValue(true));
-  return new_fg;
+  func_graph->set_attr("is_load", MakeValue(true));
+  return func_graph;
 }
 
 ValuePtr ConvertSlice(const py::object &obj) {
@@ -489,6 +490,7 @@ std::vector<DataConverterPtr> GetDataConverters() {
     std::make_shared<ByTypeDataConverter<Tensor>>(ObjCast<TensorPtr>),
     std::make_shared<ByTypeDataConverter<MetaTensor>>(ObjCast<MetaTensorPtr>),
     std::make_shared<ByTypeDataConverter<CSRTensor>>(ObjCast<CSRTensorPtr>),
+    std::make_shared<ByTypeDataConverter<COOTensor>>(ObjCast<COOTensorPtr>),
     std::make_shared<ByTypeDataConverter<py::tuple>>(ConvertTuple),
     std::make_shared<ByTypeDataConverter<py::list>>(ConvertList),
     std::make_shared<ByTypeDataConverter<py::bool_>>(PyCast<BoolImm, bool>),

@@ -24,7 +24,6 @@
 #include "src/cxx_api/expression/node_impl.h"
 
 namespace mindspore {
-
 namespace NN {
 Node *BatchNorm2D(int outp, float momentum, float epsilon) {
   auto lite_node = lite::NN::BatchNorm2D(outp, momentum, epsilon);
@@ -33,7 +32,6 @@ Node *BatchNorm2D(int outp, float momentum, float epsilon) {
 }  // namespace NN
 
 namespace lite {
-
 BatchNorm2dM::BatchNorm2dM(int outp, float momentum, float epsilon) {
   constexpr int bn_inputs = 5;
   constexpr int bn_outputs = 5;
@@ -53,13 +51,13 @@ BatchNorm2dM::BatchNorm2dM(int outp, float momentum, float epsilon) {
   set_primitive(schema::PrimitiveType_FusedBatchNorm);
   std::vector<int> dims = {outp};
   auto scale = Node::CreateWeights(dims, kNumberTypeFloat32, KHWC, Param::Mode::ONES, "scale");
-  expr()->set_params(1, scale);
+  expr()->set_params(C1NUM, scale);
   auto offset = Node::CreateWeights(dims, kNumberTypeFloat32, KHWC, Param::Mode::ZEROS, "offset");
-  expr()->set_params(2, offset);
+  expr()->set_params(C2NUM, offset);
   auto mean = Node::CreateWeights(dims, kNumberTypeFloat32, KHWC, Param::Mode::ZEROS, "mean");
-  expr()->set_params(3, mean);
+  expr()->set_params(C3NUM, mean);
   auto var = Node::CreateWeights(dims, kNumberTypeFloat32, KHWC, Param::Mode::ONES, "var");
-  expr()->set_params(4, var);
+  expr()->set_params(C4NUM, var);
   SetOutputs(bn_outputs);
   SetLearn();
 }
@@ -70,7 +68,7 @@ BatchNorm2dGradM::BatchNorm2dGradM(BatchNorm2dM *bn_node) : Node() {
     MS_LOG(ERROR) << " cannot allocate BNGradParameter";
     return;
   }
-  expr()->SetSize(6);
+  expr()->SetSize(C6NUM);
   set_name(bn_node->name() + "/" + kGradName + "/bnGrad");
   auto bn_grad_param = reinterpret_cast<BNGradParameter *>(op_param);
   auto bn_param = reinterpret_cast<const BatchNormParameter *>(bn_node->OpParam());
@@ -111,8 +109,8 @@ int BatchNorm2dM::UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) {
 }
 
 void BatchNorm2dM::SetLearn() {
-  AddLearn(input(1)->node());
-  AddLearn(input(2)->node());
+  AddLearn(input(C1NUM)->node());
+  AddLearn(input(C2NUM)->node());
 }
 
 int BatchNorm2dGradM::UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) {
@@ -138,6 +136,5 @@ Node *BatchNorm2D(int outp, float momentum, float epsilon) {
   return node;
 }
 }  // namespace NN
-
 }  // namespace lite
 }  // namespace mindspore

@@ -28,7 +28,6 @@
 
 namespace mindspore {
 namespace lite {
-
 class Node;
 
 class EXPR {

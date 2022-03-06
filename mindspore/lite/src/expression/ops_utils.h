@@ -23,7 +23,6 @@
 
 namespace mindspore {
 namespace lite {
-
 class BroadcastGradientArgs {
  public:
   BroadcastGradientArgs(const std::vector<int> &dim0, const std::vector<int> &dim1) : dim0_(dim0), dim1_(dim1) {}
@@ -65,7 +64,6 @@ class ShapeReduce {
   ShapeReduce() {}
   std::vector<int> operator()(const std::vector<int> &x_shape, const std::vector<int> &axis);
 };
-
 }  // namespace lite
 }  // namespace mindspore
 #endif  // MINDSPORE_LITE_SRC_EXPRESSION_OPS_UTILS_H_

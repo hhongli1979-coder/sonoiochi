@@ -29,7 +29,6 @@
 
 namespace mindspore {
 namespace lite {
-
 std::unordered_map<mindspore::schema::PrimitiveType, import_func> ImportReg::import_map_;
 
 import_func ImportReg::GetImportFunc(mindspore::schema::PrimitiveType type) {
@@ -83,9 +82,9 @@ Net *Import::ImportMs(std::string file_name) {
   infile.seekg(0, std::ios::end);
   int length = infile.tellg();
   infile.seekg(0, std::ios::beg);
-  auto data_ptr = std::make_unique<char[]>(length);
-  char *data = data_ptr.get();
-  infile.read(data, length);
+  auto data_ptr = std::make_unique<int8_t[]>(length);
+  auto *data = data_ptr.get();
+  infile.read(reinterpret_cast<char *>(data), length);
   infile.close();
   flatbuffers::Verifier verifier = flatbuffers::Verifier(reinterpret_cast<const uint8_t *>(data), length);
   bool res = schema::VerifyMetaGraphBuffer(verifier);
@@ -169,6 +168,5 @@ Net *Import::ImportMs(const schema::MetaGraph *metaGraph) {
   }
   return net.release();
 }
-
 }  // namespace lite
 }  // namespace mindspore

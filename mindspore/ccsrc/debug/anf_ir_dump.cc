@@ -26,6 +26,7 @@
 #include "runtime/device/kernel_info.h"
 #include "ir/graph_utils.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
+#include "include/common/utils/anfalgo.h"
 #include "frontend/parallel/ops_info/operator_info.h"
 #include "pipeline/jit/base.h"
 #include "debug/trace.h"
@@ -91,31 +92,10 @@ void PrintNodeOutputType(std::ostringstream &buffer, const AnfNodePtr &node) {
   if (node == nullptr) {
     return;
   }
-
-  ValuePtr tensor_value = nullptr;
-  abstract::AbstractSequencePtr sequence_abs = nullptr;
   auto abstract = node->abstract();
   if (abstract != nullptr) {
-    if (abstract->isa<abstract::AbstractTensor>()) {
-      tensor_value = abstract->BuildValue();
-    }
-    sequence_abs = dyn_cast<abstract::AbstractSequence>(abstract);
-  }
-
-  abstract::ShapePtr shape = dyn_cast<abstract::Shape>(node->Shape());
-  TypePtr type = dyn_cast<Type>(node->Type());
-  if ((shape != nullptr) && (type != nullptr)) {
-    buffer << "<" << type << ", " << shape->ToString();
-    if (tensor_value != nullptr && tensor_value != kAnyValue) {
-      buffer << ", value=...";
-    }
-    PrintTupleNodeUsedFlags(buffer, sequence_abs);
-    buffer << ">";
-  } else if (type != nullptr) {
-    buffer << "<" << type;
-    if (tensor_value != nullptr && tensor_value != kAnyValue) {
-      buffer << ", value=...";
-    }
+    buffer << "<" << abstract->ToString(false);
+    auto sequence_abs = dyn_cast<abstract::AbstractSequence>(abstract);
     PrintTupleNodeUsedFlags(buffer, sequence_abs);
     buffer << ">";
   } else {
@@ -184,7 +164,7 @@ void DumpKernelInfo(const CNodePtr &node, const std::shared_ptr<SubGraphIRInfo> 
   }
 
   gsub->buffer << "      : (";
-  size_t input_num = AnfAlgo::GetInputTensorNum(node);
+  size_t input_num = common::AnfAlgo::GetInputTensorNum(node);
   for (size_t i = 0; i < input_num; ++i) {
     if (i != 0) {
       gsub->buffer << ", ";
@@ -195,7 +175,7 @@ void DumpKernelInfo(const CNodePtr &node, const std::shared_ptr<SubGraphIRInfo> 
     PrintKernelFormatAndType(gsub->buffer, format, type, shape);
   }
   gsub->buffer << ") -> (";
-  size_t output_num = AnfAlgo::GetOutputTensorNum(node);
+  size_t output_num = common::AnfAlgo::GetOutputTensorNum(node);
   for (size_t i = 0; i < output_num; ++i) {
     if (i != 0) {
       gsub->buffer << ", ";
@@ -238,7 +218,7 @@ int32_t DumpParams(const FuncGraphPtr &graph, std::ostringstream &buffer, Ordere
       auto format = AnfAlgo::GetOutputFormat(p, 0);
       auto shape = AnfAlgo::GetOutputDeviceShape(p, 0);
       PrintKernelFormatAndType(buffer, format, type, shape);
-      buffer << "  :  IsWeight:" << std::boolalpha << AnfAlgo::IsParameterWeight(parameter_ptr);
+      buffer << "  :  IsWeight:" << std::boolalpha << common::AnfAlgo::IsParameterWeight(parameter_ptr);
     }
     buffer << std::endl;
 
@@ -654,6 +634,7 @@ void DumpSubgraph(const OrderedMap<FuncGraphPtr, std::shared_ptr<SubGraphIRInfo>
       }
       oss << std::endl;
     }
+    oss << "subgraph instance: " << sg.first->ToString() << " : " << sg.first.get() << std::endl;
     oss << "subgraph @" << sg.first->ToString() << "(";
     if (sg.first != graph) {
       std::vector<AnfNodePtr> parameters = sg.first->parameters();

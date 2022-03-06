@@ -46,6 +46,10 @@ from .is_inf import _is_inf_aicpu
 from .is_nan import _is_nan_aicpu
 from .reshape import _reshape_aicpu
 from .flatten import _flatten_aicpu
+from .sin import _sin_aicpu
+from .cos import _cos_aicpu
+from .sinh import _sinh_aicpu
+from .cosh import _cosh_aicpu
 from .squeeze import _squeeze_aicpu
 from .acos import _acos_aicpu
 from .acos_grad import _acos_grad_aicpu
@@ -106,6 +110,8 @@ from .non_max_suppression import _non_max_suppression_aicpu
 from .square import _square_aicpu
 from .lower_bound import _lower_bound_aicpu
 from .upper_bound import _upper_bound_aicpu
+from .zeros_like import _zeros_like_aicpu
+from .ones_like import _ones_like_aicpu
 from .grid_sampler_3d import _grid_sampler_3d_aicpu
 from .grid_sampler_3d_grad import _grid_sampler_3d_grad_aicpu
 from .environ_create import _environ_create_aicpu

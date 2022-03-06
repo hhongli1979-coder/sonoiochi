@@ -25,9 +25,8 @@
 
 namespace mindspore {
 namespace lite {
-
 void InputM::SetUp(const std::vector<int> &dims, TypeId data_type, int fmt) {
-  expr()->SetSize(0);
+  expr()->SetSize(C0NUM);
   expr()->SetDims(dims);
   expr()->set_data_type(data_type);
   expr()->set_format(fmt);
@@ -54,8 +53,6 @@ Net *Sequential() {
   auto s = new mindspore::lite::Sequential();
   return s;
 }
-
 };  // namespace NN
-
 }  // namespace lite
 }  // namespace mindspore

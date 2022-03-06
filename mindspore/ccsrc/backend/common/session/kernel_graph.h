@@ -30,7 +30,7 @@
 #include "ir/func_graph.h"
 #include "ir/anf.h"
 #include "ir/graph_utils.h"
-#include "utils/contract.h"
+#include "include/common/utils/contract.h"
 #include "runtime/device/kernel_info.h"
 
 namespace mindspore {
@@ -205,7 +205,7 @@ class KernelGraph : public FuncGraph {
   // set stream label of graph
   void set_stream_distinction_label(uint32_t stream_label) { stream_distinction_label_ = stream_label; }
   // get stream label of graph
-  uint32_t stream_distinction_label() { return stream_distinction_label_; }
+  uint32_t stream_distinction_label() const { return stream_distinction_label_; }
   // refresh execute kernel stream label
   void UpdateExecuteKernelStreamLabel();
   // calculate the leaf graph order of root graph
@@ -349,8 +349,8 @@ class KernelGraph : public FuncGraph {
 
   bool HasPostGraph() const { return !post_graphs_.empty(); }
 
-  void IncPreGraphFinishedCount() { pre_graph_finished_count_++; }
-  void IncPostGraphFinishedCount() { post_graph_finished_count_++; }
+  void IncPreGraphFinishedCount() { ++pre_graph_finished_count_; }
+  void IncPostGraphFinishedCount() { ++post_graph_finished_count_; }
   void ResetGraphRunningStatus() {
     first_step_ = false;
     post_graph_finished_count_ = 0;
@@ -406,7 +406,7 @@ class KernelGraph : public FuncGraph {
 
   // The interface to set/get the graph GIL flag.
   void set_is_need_gil(bool flag) { is_need_gil_ = flag; }
-  bool is_need_gil() { return is_need_gil_; }
+  bool is_need_gil() const { return is_need_gil_; }
 
   bool IsDatasetGraph() const;
 

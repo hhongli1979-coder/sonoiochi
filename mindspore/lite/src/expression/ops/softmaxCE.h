@@ -26,7 +26,6 @@
 
 namespace mindspore {
 namespace lite {
-
 class SoftmaxCrossEntropyM : public Node {
  public:
   SoftmaxCrossEntropyM();
@@ -34,15 +33,15 @@ class SoftmaxCrossEntropyM : public Node {
   std::vector<EXPR *> Grad(EXPR *expr) override;
   int UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) override;
   std::vector<EXPR *> construct(const std::vector<EXPR *> &inputs) override;
+
  private:
-  Node* GetReductionNode(const std::string &mode, const std::vector<int> &axis);
-  Node* reduce_ = nullptr;
+  Node *GetReductionNode(const std::string &mode, const std::vector<int> &axis);
+  Node *reduce_ = nullptr;
 };
 
 namespace NN {
 Node *SoftmaxCrossEntropy(const SoftMaxCrossEntropyCfg &cfg);
 }  // namespace NN
-
 }  // namespace lite
 }  // namespace mindspore
 #endif  // MINDSPORE_LITE_SRC_EXPRESSION_OPS_SOFTMAXCE_H_

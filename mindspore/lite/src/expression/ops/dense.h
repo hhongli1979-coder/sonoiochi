@@ -39,7 +39,6 @@ class DenseM : public Node {
   Node *bias_;
   EXPR *wbias_;
 };
-
 }  // namespace lite
 }  // namespace mindspore
 #endif  // MINDSPORE_LITE_SRC_EXPRESSION_OPS_DENSE_H_

@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -22,7 +22,7 @@
 #include <utility>
 #include "utils/hash_map.h"
 #include "utils/hash_set.h"
-#include "utils/utils.h"
+#include "include/common/utils/utils.h"
 #include "base/core_ops.h"
 
 namespace mindspore::pipeline {
@@ -282,7 +282,7 @@ class OrderEnforcer {
     if (user_cnode == nullptr) {
       return false;
     }
-    size_t seen = NewSeenGeneration();
+    auto seen = NewSeenGeneration();
     std::queue<CNodePtr> q;
     user_cnode->seen_ = seen;
     q.push(user_cnode);

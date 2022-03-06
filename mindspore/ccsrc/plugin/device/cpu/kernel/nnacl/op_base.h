@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_NNACL_OP_BASE_H_
-#define MINDSPORE_NNACL_OP_BASE_H_
+#ifndef MINDSPORE_CCSRC_PLUGIN_DEVICE_CPU_KERNEL_NNACL_OP_BASE_H_
+#define MINDSPORE_CCSRC_PLUGIN_DEVICE_CPU_KERNEL_NNACL_OP_BASE_H_
 
 #include <stdint.h>
 #include <stdlib.h>
@@ -25,6 +25,7 @@
 
 #include "nnacl/intrinsics/ms_simd_instructions.h"
 
+#define C0NUM 0
 #define C1NUM 1
 #define C2NUM 2
 #define C3NUM 3
@@ -33,6 +34,8 @@
 #define C6NUM 6
 #define C7NUM 7
 #define C8NUM 8
+#define C9NUM 9
+#define C10NUM 10
 #define C12NUM 12
 #define C13NUM 13
 #define C16NUM 16
@@ -530,6 +533,13 @@ typedef struct QuantMulArg {
   int right_shift_;
 } QuantMulArg;
 
+typedef struct DtCostContext {
+  int64_t total_num_;
+  float bytes_loaded_;
+  float bytes_stored_;
+  float compute_cost_;
+} DtCostContext;
+
 typedef enum ActType { ActType_No, ActType_Relu, ActType_Sigmod, ActType_Relu6, ActType_Prelu } ActType;
 typedef enum PadMode { Pad_pad, Pad_same, Pad_valid } PadMode;
 typedef enum RoundingMode { Rounding_No, Rounding_Away_from_zero, Rounding_Up } RoundingMode;
@@ -539,4 +549,4 @@ typedef enum CalFixedMultiplierMode {
   Method_DoublePrecision
 } CalFixedMultiplierMode;
 
-#endif  // MINDSPORE_NNACL_OP_BASE_H_
+#endif  // MINDSPORE_CCSRC_PLUGIN_DEVICE_CPU_KERNEL_NNACL_OP_BASE_H_

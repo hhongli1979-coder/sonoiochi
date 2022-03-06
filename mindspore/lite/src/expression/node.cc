@@ -26,7 +26,6 @@
 
 namespace mindspore {
 namespace lite {
-
 int Node::name_id;
 
 std::vector<EXPR *> Node::construct(const std::vector<EXPR *> &inputs) {

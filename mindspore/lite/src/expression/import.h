@@ -25,7 +25,6 @@
 
 namespace mindspore {
 namespace lite {
-
 using import_func = std::function<Node *()>;
 
 template <typename T>
@@ -44,7 +43,7 @@ class ImportReg {
 
 class Import {
  private:
-  char *buffer_ = nullptr;
+  int8_t *buffer_ = nullptr;
   OpParameter *GetAttr(const schema::Primitive *prim);
   std::unique_ptr<Node> CreateNode(const schema::CNode *cnode);
 

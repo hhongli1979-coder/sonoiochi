@@ -27,7 +27,6 @@
 #include "src/cxx_api/expression/node_impl.h"
 
 namespace mindspore {
-
 namespace NN {
 Node *Conv2D(const ConvConfig &cfg) {
   auto lite_node = lite::NN::Conv2D(cfg);
@@ -55,23 +54,23 @@ ConvM::ConvM(const ConvConfig &cfg) : Node() {
     return;
   }
   conv_param->pad_mode_ = static_cast<PadMode>(pad_mode);
-  conv_param->pad_u_ = cfg.padding_[0];
-  conv_param->pad_d_ = cfg.padding_[1];
-  conv_param->pad_l_ = cfg.padding_[2];
-  conv_param->pad_r_ = cfg.padding_[3];
-  conv_param->dilation_h_ = cfg.dilation_[0];
-  conv_param->dilation_w_ = cfg.dilation_[1];
+  conv_param->pad_u_ = cfg.padding_[C0NUM];
+  conv_param->pad_d_ = cfg.padding_[C1NUM];
+  conv_param->pad_l_ = cfg.padding_[C2NUM];
+  conv_param->pad_r_ = cfg.padding_[C3NUM];
+  conv_param->dilation_h_ = cfg.dilation_[C0NUM];
+  conv_param->dilation_w_ = cfg.dilation_[C1NUM];
   conv_param->group_ = cfg.group_;
   conv_param->out_format_ = NHWC;
   conv_param->act_type_ = ActType_No;
-  expr()->SetSize(2);
+  expr()->SetSize(C2NUM);
   set_primitive(schema::PrimitiveType_Conv2DFusion);
   set_name(UniqueName("Conv"));
   Param::Mode mode = Param::String2Enum(cfg.weight_init_);
   std::vector<int> dims = {conv_param->output_channel_, conv_param->kernel_h_, conv_param->kernel_w_,
                            conv_param->input_channel_ / conv_param->group_};
   auto w = CreateWeights(dims, kNumberTypeFloat32, KHWC, mode, "weights");
-  expr()->set_params(1, w);
+  expr()->set_params(C1NUM, w);
   if (cfg.has_bias) {
     bias_ = new BiasAddM(KHWC);
     bias_->update_name(name());
@@ -86,7 +85,7 @@ ConvM::ConvM(const ConvConfig &cfg) : Node() {
 std::vector<EXPR *> ConvM::construct(const std::vector<EXPR *> &inputs) {
   auto in = inputs;
   auto x = in.front();
-  if (x->format() != NHWC && x->dims().size() == 4) {
+  if (x->format() != NHWC && x->dims().size() == C4NUM) {
     x = TransposeM::TransposeCHW2HWC(x);
     x->node()->set_name(name() + "/" + x->node()->name());
     PushOp(x->node());
@@ -99,7 +98,7 @@ std::vector<EXPR *> ConvM::construct(const std::vector<EXPR *> &inputs) {
   return y;
 }
 
-void ConvM::SetLearn() { AddLearn(input(1)->node()); }
+void ConvM::SetLearn() { AddLearn(input(C1NUM)->node()); }
 
 int ConvM::GetMode(std::string mode) {
   const std::vector<std::string> list = {"pad", "same", "valid"};
@@ -114,7 +113,7 @@ int ConvM::GetMode(std::string mode) {
 std::vector<EXPR *> ConvM::Grad(EXPR *yt) {
   // Generate Input Grad
   EXPR *in = yt;
-  if (yt->format() != NHWC && yt->dims().size() == 4) {
+  if (yt->format() != NHWC && yt->dims().size() == C4NUM) {
     in = TransposeM::TransposeCHW2HWC(yt);
     in->node()->set_name(kGradName + "/" + name() + "/" + in->node()->name());
     PushOp(in->node());
@@ -162,9 +161,9 @@ ConvInputGradM::ConvInputGradM(ConvM *conv_node) : Node() {
   CloneOpParam<ConvParameter>(conv_node->OpParam());
   set_primitive(schema::PrimitiveType_Conv2DBackpropInputFusion);
   set_name(kGradName + "/conv2DBackpropInput");
-  expr()->SetSize(3);
+  expr()->SetSize(C3NUM);
   auto const x = conv_node->input(0);
-  CreateConstTensor(2, {static_cast<int32_t>(x->dims().size())}, kNumberTypeInt32, KHWC, "shape", x->dims().data());
+  CreateConstTensor(C2NUM, {static_cast<int32_t>(x->dims().size())}, kNumberTypeInt32, KHWC, "shape", x->dims().data());
 }
 
 int ConvInputGradM::UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) {
@@ -188,9 +187,9 @@ ConvFilterGradM::ConvFilterGradM(ConvM *conv_node) : Node() {
   CloneOpParam<ConvParameter>(conv_node->OpParam());
   set_primitive(schema::PrimitiveType_Conv2DBackpropFilterFusion);
   set_name(kGradName + "/conv2DBackpropFilter");
-  expr()->SetSize(4);
+  expr()->SetSize(C4NUM);
   auto w = conv_node->input(1);
-  CreateConstTensor(2, {static_cast<int32_t>(w->dims().size())}, kNumberTypeInt32, KHWC, "shape", w->dims().data());
+  CreateConstTensor(C2NUM, {static_cast<int32_t>(w->dims().size())}, kNumberTypeInt32, KHWC, "shape", w->dims().data());
 }
 int ConvFilterGradM::UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) {
   auto conv_param = reinterpret_cast<const ConvParameter *>(OpParam());
@@ -221,6 +220,5 @@ Node *Conv2D(const ConvConfig &cfg) {
   return c;
 }
 }  // namespace NN
-
 }  // namespace lite
 }  // namespace mindspore

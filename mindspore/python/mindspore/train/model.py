@@ -1,4 +1,4 @@
-# Copyright 2020-2021 Huawei Technologies Co., Ltd
+# Copyright 2020-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -40,7 +40,7 @@ from ..parallel._cost_model_context import _set_multi_subgraphs
 from .dataset_helper import DatasetHelper, connect_network_with_dataset
 from . import amp
 from ..common.api import _pynative_executor, _cell_graph_executor
-
+from ..dataset.engine.datasets import _set_training_dataset
 
 def _transfer_tensor_to_tuple(inputs):
     """
@@ -93,6 +93,11 @@ class Model:
 
     `Model` groups layers into an object with training and inference features based on the arguments.
 
+    Note:
+        If use mixed precision functions, need to set parameter `optimizer` at the same time,
+        otherwise mixed precision functions do not take effect.
+        When uses mixed precision functions, `global_step` in optimizer may be different from `cur_step_num` in Model.
+
     Args:
         network (Cell): A training or testing network.
         loss_fn (Cell): Objective function. If `loss_fn` is None, the `network` should contain the calculation of loss
@@ -117,7 +122,7 @@ class Model:
             - "O2": Cast network to float16, keep BatchNorm run in float32, using dynamic loss scale.
             - "O3": Cast network to float16, the BatchNorm is also cast to float16, loss scale will not be used.
             - auto: Set level to recommended level in different devices. Set level to "O2" on GPU, set
-              level to "O3" on Ascend. The recommended level is chosen by the export experience, not applicable to all
+              level to "O3" on Ascend. The recommended level is chosen by the expert experience, not applicable to all
               scenarios. User should specify the level for special network.
 
             "O2" is recommended on GPU, "O3" is recommended on Ascend.
@@ -165,8 +170,9 @@ class Model:
         >>> loss = nn.SoftmaxCrossEntropyWithLogits()
         >>> optim = nn.Momentum(params=net.trainable_params(), learning_rate=0.1, momentum=0.9)
         >>> model = Model(net, loss_fn=loss, optimizer=optim, metrics=None)
-        >>> # For details about how to build the dataset, please refer to the tutorial
-        >>> # document on the official website.
+        >>> # For details about how to build the dataset, please refer to the function `create_dataset` in tutorial
+        >>> # document on the official website:
+        >>> # https://www.mindspore.cn/tutorials/zh-CN/master/quick_start.html
         >>> dataset = create_custom_dataset()
         >>> model.train(2, dataset)
     """
@@ -386,6 +392,10 @@ class Model:
 
         if dataset_sink_mode:
             network = connect_network_with_dataset(network, dataset_helper)
+
+        if is_train:
+            _set_training_dataset(dataset_helper)  # pylint: disable=W0212
+
 
         network.set_train(is_train)
         network.phase = phase

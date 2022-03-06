@@ -25,25 +25,32 @@
 
 namespace mindspore {
 namespace kernel {
-void CpuDynamicKernel::UpdateArgs() {
-  if (!is_input_dynamic_shape_ && is_output_dynamic_shape_ && !have_depends()) {
-    return;
+void NativeCpuKernelMod::InferOp() {
+  if (common::AnfAlgo::IsDynamicShape(cnode_ptr_.lock())) {
+    anf_node_ = cnode_ptr_.lock();
+    KernelMod::InferShape();
   }
+}
+
+void NativeCpuKernelMod::InitOp() {
   auto cnode = cnode_ptr_.lock();
   MS_EXCEPTION_IF_NULL(cnode);
+  KernelMod::GetDepndLists(cnode);
+  if (!common::AnfAlgo::GetBooleanAttr(cnode, kAttrInputIsDynamicShape) &&
+      common::AnfAlgo::GetBooleanAttr(cnode, kAttrOutputIsDynamicShape) && depend_list_.empty()) {
+    return;
+  }
+
   MS_LOG(INFO) << "Update Args: " << cnode->fullname_with_scope();
-  auto kernel_mod = AnfAlgo::GetKernelMod(cnode);
-  MS_EXCEPTION_IF_NULL(kernel_mod);
-  auto cpu_kernel_mod = dynamic_cast<NativeCpuKernelMod *>(kernel_mod);
-  MS_EXCEPTION_IF_NULL(cpu_kernel_mod);
-  cpu_kernel_mod->Init(cnode);
+
+  Init(cnode);
 }
 
 void NativeCpuKernelMod::InitInputOutputSize(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
   input_size_list_.clear();
   output_size_list_.clear();
-  size_t input_num = AnfAlgo::GetInputTensorNum(kernel_node);
+  size_t input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
   for (size_t input_index = 0; input_index < input_num; ++input_index) {
     TypeId type_id = AnfAlgo::GetInputDeviceDataType(kernel_node, input_index);
     size_t type_size = GetTypeByte(TypeIdToType(type_id));
@@ -53,7 +60,7 @@ void NativeCpuKernelMod::InitInputOutputSize(const CNodePtr &kernel_node) {
     tensor_size = std::max(tensor_size, type_size);
     (void)input_size_list_.emplace_back(tensor_size);
   }
-  size_t output_num = AnfAlgo::GetOutputTensorNum(kernel_node);
+  size_t output_num = common::AnfAlgo::GetOutputTensorNum(kernel_node);
   for (size_t output_index = 0; output_index < output_num; ++output_index) {
     TypeId type_id = AnfAlgo::GetOutputDeviceDataType(kernel_node, output_index);
     size_t type_size = GetTypeByte(TypeIdToType(type_id));
@@ -66,6 +73,11 @@ void NativeCpuKernelMod::InitInputOutputSize(const CNodePtr &kernel_node) {
 }
 
 void NativeCpuKernelMod::Init(const CNodePtr &kernel_node) {
+  MS_EXCEPTION_IF_NULL(kernel_node);
+  if (cnode_ptr_.lock() == nullptr) {
+    cnode_ptr_ = kernel_node;
+  }
+
   InitKernel(kernel_node);
   InitInputOutputSize(kernel_node);
 }

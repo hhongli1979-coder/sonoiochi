@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -21,14 +21,14 @@
 #include "pipeline/pynative/pynative_execute.h"
 #include "utils/symbolic.h"
 #include "pybind_api/api_register.h"
-#include "pipeline/jit/parse/python_adapter.h"
+#include "include/common/utils/python_adapter.h"
 #ifndef ENABLE_SECURITY
-#include "utils/summary/event_writer.h"
+#include "include/common/utils/summary/event_writer.h"
 #endif
-#include "utils/config_manager.h"
-#include "utils/mpi/mpi_config.h"
+#include "include/common/utils/config_manager.h"
+#include "include/common/utils/mpi/mpi_config.h"
 #include "utils/ms_utils.h"
-#include "frontend/parallel/context.h"
+#include "include/common/utils/parallel_context.h"
 #include "frontend/parallel/costmodel_context.h"
 #include "frontend/optimizer/ad/dfunctor.h"
 #ifdef ENABLE_GPU_COLLECTIVE
@@ -161,6 +161,8 @@ PYBIND11_MODULE(_c_expression, m) {
     .def("set_global_rank", &ParallelContext::set_global_rank, "Set global rank.")
     .def("get_grad_accumulation_shard", &ParallelContext::grad_accumulation_shard, "Get grad_accumulation_shard.")
     .def("set_grad_accumulation_shard", &ParallelContext::set_grad_accumulation_shard, "Set grad_accumulation_shard.")
+    .def("get_parallel_optimizer_threshold", &ParallelContext::get_parallel_optimizer_threshold, "Get opt threshold.")
+    .def("set_parallel_optimizer_threshold", &ParallelContext::set_parallel_optimizer_threshold, "Set opt threshold.")
     .def("get_global_rank_is_set", &ParallelContext::global_rank_is_set, "Get global rank is set.")
     .def("get_gradients_mean", &ParallelContext::gradients_mean, "Get mirror mean.")
     .def("set_gradients_mean", &ParallelContext::set_gradients_mean, "Set mirror mean.")
@@ -339,7 +341,7 @@ PYBIND11_MODULE(_c_expression, m) {
     MS_LOG(INFO) << "End release dataset handles.";
 #endif
     // only in case that c++ calling python interface, ClearResAtexit should be called.
-    if (mindspore::parse::python_adapter::IsPythonEnv()) {
+    if (mindspore::python_adapter::IsPythonEnv()) {
       mindspore::pipeline::ClearResAtexit();
     }
   }});

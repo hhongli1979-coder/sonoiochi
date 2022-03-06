@@ -23,7 +23,7 @@
 #include <map>
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
 #include "plugin/device/gpu/kernel/gpu_kernel_factory.h"
-#include "plugin/device/gpu/hal/device/cuda_common.h"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/cuda_common.h"
 #include "plugin/device/gpu/kernel/cuda_impl/sponge/common/get_center_of_mass_impl.cuh"
 
 namespace mindspore {
@@ -38,11 +38,11 @@ class GetCenterOfMassGpuKernelMod : public NativeGpuKernelMod {
     kernel_node_ = kernel_node;
     residue_numbers = static_cast<int>(GetAttr<int64_t>(kernel_node, "residue_numbers"));
 
-    auto shape_start = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
-    auto shape_end = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 1);
-    auto shape_crd = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 2);
-    auto shape_atom_mass = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 3);
-    auto shape_residue_mass_inverse = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 4);
+    auto shape_start = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
+    auto shape_end = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 1);
+    auto shape_crd = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 2);
+    auto shape_atom_mass = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 3);
+    auto shape_residue_mass_inverse = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 4);
 
     for (size_t i = 0; i < shape_start.size(); i++) ele_start *= shape_start[i];
     for (size_t i = 0; i < shape_end.size(); i++) ele_end *= shape_end[i];

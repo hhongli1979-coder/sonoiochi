@@ -27,12 +27,10 @@
 #include "src/expression/expr.h"
 
 namespace mindspore {
-
 namespace schema {
-class MetaGraphT;
+struct MetaGraphT;
 }
 namespace lite {
-
 class ExportSession {
  public:
   explicit ExportSession(std::map<EXPR *, std::list<EXPR *>> &outmap) : outmap_(outmap) {}
@@ -40,7 +38,7 @@ class ExportSession {
   void UpdateOutput(EXPR *expr, int id) { output_tensors_[expr] = id; }
   int GetOutput(EXPR *expr) { return output_tensors_.at(expr); }
   schema::MetaGraphT *&meta_graph() { return meta_graph_; }
-  int InOut(const std::vector<EXPR *> &inputs, const std::vector<EXPR *> &outputs);
+  int SetInputOutput(const std::vector<EXPR *> &inputs, const std::vector<EXPR *> &outputs);
   bool IsToDependOnly(EXPR *expr);
 
  private:
@@ -48,7 +46,6 @@ class ExportSession {
   std::unordered_map<EXPR *, int> output_tensors_;  // output tensors per EXPR
   std::map<EXPR *, std::list<EXPR *>> &outmap_;
 };
-
 }  // namespace lite
 }  // namespace mindspore
 

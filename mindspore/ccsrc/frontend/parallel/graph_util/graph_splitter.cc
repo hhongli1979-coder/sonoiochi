@@ -22,10 +22,10 @@
 #include <utility>
 #include <algorithm>
 #include <memory>
-#include "utils/utils.h"
+#include "include/common/utils/utils.h"
 #include "base/core_ops.h"
 #include "mindspore/core/utils/ms_context.h"
-#include "backend/common/session/anf_runtime_algorithm.h"
+#include "include/common/utils/anfalgo.h"
 
 namespace mindspore {
 namespace parallel {
@@ -149,10 +149,11 @@ void GraphSplitter::SplitGraph(const std::vector<SplitGraphSegment> &segments,
       MS_LOG(EXCEPTION) << "This segment is empty.";
       return;
     }
-    if (node_labels_[nodes[0]] != segment.label) {
-      MS_LOG(EXCEPTION) << "Node label " << node_labels_[nodes[0]].to_string() << " is not the same as segment label "
-                        << segment.label.to_string();
-      return;
+
+    auto segment_first_node = nodes[0];
+    if (node_labels_[segment_first_node] != segment.label) {
+      MS_LOG(EXCEPTION) << "Node label " << node_labels_[segment_first_node].to_string()
+                        << " is not the same as segment label " << segment.label.to_string();
     }
 
     // Add Depend between in-degree and out-degree of this segment because the execution order should be kept
@@ -199,7 +200,6 @@ void GraphSplitter::SplitGraph(const std::vector<SplitGraphSegment> &segments,
     if (send_label == recv_label) {
       MS_LOG(EXCEPTION) << "The Send and Recv must have different label. But got Send: " << send_label.to_string()
                         << ", Recv: " << recv_label.to_string();
-      return;
     }
 
     if (recv_label == this_process_label_) {
@@ -227,7 +227,6 @@ OperatorLabel GraphSplitter::GetSplitLabel(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   if (!node->isa<CNode>()) {
     MS_LOG(EXCEPTION) << "Only CNode has distributed split label.";
-    return default_label_;
   }
   CNodePtr cnode = node->cast<CNodePtr>();
   auto prim_node = cnode->input(0);
@@ -276,12 +275,13 @@ CNodePtr GraphSplitter::GenerateSendNode(const AnfNodePtr &input, const AnfNodeP
   MS_EXCEPTION_IF_NULL(peer);
 
   std::vector<AnfNodePtr> send_inputs = {NewValueNode(std::make_shared<Primitive>(kRpcSendOpName))};
-  auto mock_value = GenerateMockValueNode(true, input);
-  MS_EXCEPTION_IF_NULL(mock_value);
+  ValueNodePtr mock_value = nullptr;
   if (IsPrimitiveCNode(input, prim::kPrimUpdateState)) {
+    mock_value = GenerateMockValueNode(false);
     send_inputs.push_back(mock_value);
     send_inputs.push_back(input);
   } else {
+    mock_value = GenerateMockValueNode(true, input);
     send_inputs.push_back(input);
   }
   CNodePtr send_node = func_graph_->NewCNode(send_inputs);
@@ -300,20 +300,39 @@ CNodePtr GraphSplitter::GenerateRecvNode(const AnfNodePtr &input, const AnfNodeP
   MS_EXCEPTION_IF_NULL(peer);
 
   std::vector<AnfNodePtr> recv_inputs = {NewValueNode(std::make_shared<Primitive>(kRpcRecvOpName))};
+  CNodePtr recv_node = nullptr;
+  AbstractBasePtr recv_node_abs = nullptr;
   if (IsPrimitiveCNode(input, prim::kPrimUpdateState)) {
+    ValuePtr monad_value = nullptr;
     if (HasAbstractUMonad(input)) {
-      auto monad_input = NewValueNode(kUMonad);
-      monad_input->set_abstract(kUMonad->ToAbstract());
-      recv_inputs.push_back(monad_input);
+      monad_value = kUMonad;
+    } else if (HasAbstractIOMonad(input)) {
+      monad_value = kIOMonad;
+    } else {
+      MS_LOG(EXCEPTION) << "The input is PrimUpdateState must have monad abstract.";
     }
+    auto monad_input = NewValueNode(monad_value);
+    monad_input->set_abstract(monad_value->ToAbstract());
+    recv_inputs.push_back(monad_input);
+    recv_node_abs = input->abstract();
   } else {
-    auto mock_value = GenerateMockValueNode(true, input);
-    MS_EXCEPTION_IF_NULL(mock_value);
-    recv_inputs.push_back(mock_value);
+    if (input->isa<CNode>() && common::AnfAlgo::HasNodeAttr(kAttrUpdateParameter, input->cast<CNodePtr>()) &&
+        common::AnfAlgo::HasNodeAttr(kAttrParameterInputIndex, input->cast<CNodePtr>())) {
+      int64_t parameter_index = common::AnfAlgo::GetNodeAttr<int64_t>(input, kAttrParameterInputIndex);
+      auto kernel_with_index = common::AnfAlgo::VisitKernel(input, LongToUlong(parameter_index));
+      auto param_node = kernel_with_index.first;
+      recv_inputs.push_back(param_node);
+      recv_node_abs = param_node->abstract();
+    } else {
+      auto mock_value = GenerateMockValueNode(true, input);
+      MS_EXCEPTION_IF_NULL(mock_value);
+      recv_inputs.push_back(mock_value);
+      recv_node_abs = input->abstract();
+    }
   }
-  CNodePtr recv_node = func_graph_->NewCNode(recv_inputs);
+  recv_node = func_graph_->NewCNode(recv_inputs);
   MS_EXCEPTION_IF_NULL(recv_node);
-  recv_node->set_abstract(input->abstract());
+  recv_node->set_abstract(recv_node_abs);
 
   // The label should be the same as the node which Receives the 'input'.
   node_labels_[recv_node] = node_labels_[peer];
@@ -332,20 +351,19 @@ void GraphSplitter::SetSendNodeAttr(const AnfNodePtr &send_node, const AnfNodePt
   std::string to_node_name = send_to_node->fullname_with_scope();
   if (node_labels_.count(send_to_node) == 0) {
     MS_LOG(EXCEPTION) << "Send to node " << to_node_name << " has no operator label.";
-    return;
   }
 
   // These attributes are the inter-process edge information.
   std::vector<uint32_t> dst_ranks = {node_labels_[send_to_node].rank_id};
-  AnfAlgo::SetNodeAttr(kAttrSendDstRanks, MakeValue(dst_ranks), send_node);
+  common::AnfAlgo::SetNodeAttr(kAttrSendDstRanks, MakeValue(dst_ranks), send_node);
   std::vector<std::string> dst_roles = {node_labels_[send_to_node].ms_role};
-  AnfAlgo::SetNodeAttr(kAttrSendDstRoles, MakeValue(dst_roles), send_node);
+  common::AnfAlgo::SetNodeAttr(kAttrSendDstRoles, MakeValue(dst_roles), send_node);
 
-  AnfAlgo::SetNodeAttr(kAttrSendSrcNodeName, MakeValue(from_node_name), send_node);
-  AnfAlgo::SetNodeAttr(kAttrSendDstNodeName, MakeValue(to_node_name), send_node);
+  common::AnfAlgo::SetNodeAttr(kAttrSendSrcNodeName, MakeValue(from_node_name), send_node);
+  common::AnfAlgo::SetNodeAttr(kAttrSendDstNodeName, MakeValue(to_node_name), send_node);
 
   // Set send node to CPU for now.
-  AnfAlgo::SetNodeAttr(kAttrPrimitiveTarget, MakeValue(kCPUDevice), send_node);
+  common::AnfAlgo::SetNodeAttr(kAttrPrimitiveTarget, MakeValue(kCPUDevice), send_node);
 }
 
 void GraphSplitter::SetRecvNodeAttr(const AnfNodePtr &recv_node, const AnfNodePtr &recv_from_node,
@@ -358,20 +376,19 @@ void GraphSplitter::SetRecvNodeAttr(const AnfNodePtr &recv_node, const AnfNodePt
   std::string to_node_name = recv_to_node->fullname_with_scope();
   if (node_labels_.count(recv_from_node) == 0) {
     MS_LOG(EXCEPTION) << "Recv from node " << from_node_name << " has no operator label.";
-    return;
   }
 
   // These attributes are the inter-process edge information.
   std::vector<uint32_t> src_ranks = {node_labels_[recv_from_node].rank_id};
-  AnfAlgo::SetNodeAttr(kAttrRecvSrcRanks, MakeValue(src_ranks), recv_node);
+  common::AnfAlgo::SetNodeAttr(kAttrRecvSrcRanks, MakeValue(src_ranks), recv_node);
   std::vector<std::string> src_roles = {node_labels_[recv_from_node].ms_role};
-  AnfAlgo::SetNodeAttr(kAttrRecvSrcRoles, MakeValue(src_roles), recv_node);
+  common::AnfAlgo::SetNodeAttr(kAttrRecvSrcRoles, MakeValue(src_roles), recv_node);
 
-  AnfAlgo::SetNodeAttr(kAttrRecvSrcNodeName, MakeValue(from_node_name), recv_node);
-  AnfAlgo::SetNodeAttr(kAttrRecvDstNodeName, MakeValue(to_node_name), recv_node);
+  common::AnfAlgo::SetNodeAttr(kAttrRecvSrcNodeName, MakeValue(from_node_name), recv_node);
+  common::AnfAlgo::SetNodeAttr(kAttrRecvDstNodeName, MakeValue(to_node_name), recv_node);
 
   // Set recv node to CPU for now.
-  AnfAlgo::SetNodeAttr(kAttrPrimitiveTarget, MakeValue(kCPUDevice), recv_node);
+  common::AnfAlgo::SetNodeAttr(kAttrPrimitiveTarget, MakeValue(kCPUDevice), recv_node);
 }
 
 std::vector<AnfNodePtr> GraphSplitter::FindInterProcessInDegree(const std::vector<AnfNodePtr> &nodes,
@@ -431,7 +448,6 @@ bool GraphSplitter::IsNodesWithSameLabel(const AnfNodePtr &node1, const AnfNodeP
   if (node_labels_.count(node1) == 0 || node_labels_.count(node2) == 0) {
     MS_LOG(EXCEPTION) << "Either 'node1': " << node1->fullname_with_scope()
                       << " or 'node2': " << node2->fullname_with_scope() << " is not marked with split label.";
-    return false;
   }
   return node_labels_[node1] == node_labels_[node2];
 }

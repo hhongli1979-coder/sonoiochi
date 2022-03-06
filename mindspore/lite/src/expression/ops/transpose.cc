@@ -22,7 +22,6 @@
 
 namespace mindspore {
 namespace lite {
-
 TransposeM::TransposeM(const std::vector<int> &vector) {
   auto param = calloc(1, sizeof(TransposeParameter));
   if (param == nullptr) {
@@ -30,11 +29,11 @@ TransposeM::TransposeM(const std::vector<int> &vector) {
     return;
   }
   SetOpParam(param);
-  expr()->SetSize(2);
+  expr()->SetSize(C2NUM);
   set_primitive(schema::PrimitiveType_Transpose);
   std::vector<int> dims = {static_cast<int>(vector.size())};
   set_name(UniqueName("Transpose"));
-  CreateConstTensor(1, dims, kNumberTypeInt32, KHWC, "axis", vector.data());
+  CreateConstTensor(C1NUM, dims, kNumberTypeInt32, KHWC, "axis", vector.data());
 }
 
 std::vector<int> TransposeM::Invert(const std::vector<int> &vector) {
@@ -81,6 +80,5 @@ Node *Transpose(const std::vector<int> &permute) {
   return node;
 }
 }  // namespace NN
-
 }  // namespace lite
 }  // namespace mindspore

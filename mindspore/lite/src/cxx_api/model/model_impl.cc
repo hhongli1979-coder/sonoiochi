@@ -34,6 +34,9 @@
 #include "src/lite_session.h"
 #include "src/common/file_utils.h"
 #include "src/common/config_file.h"
+#ifdef SERVER_INFERENCE
+#include "src/common/common.h"
+#endif
 
 namespace mindspore {
 namespace {
@@ -166,31 +169,33 @@ static void ResetTensorData(std::vector<void *> old_data, const std::vector<tens
 }
 
 Status ModelImpl::RunGraph(const MSKernelCallBack &before, const MSKernelCallBack &after) {
-  if (before == nullptr || after == nullptr) {
-    auto ret = session_->RunGraph();
-    return static_cast<StatusCode>(ret);
+  KernelCallBack before_call_back = nullptr;
+  KernelCallBack after_call_back = nullptr;
+  if (before != nullptr) {
+    before_call_back = [&](const std::vector<mindspore::tensor::MSTensor *> &before_inputs,
+                           const std::vector<mindspore::tensor::MSTensor *> &before_outputs,
+                           const CallBackParam &call_param) {
+      std::vector<MSTensor> inputs = LiteTensorsToMSTensors(before_inputs);
+      std::vector<MSTensor> outputs = LiteTensorsToMSTensors(before_outputs);
+      MSCallBackParam mscall_param;
+      mscall_param.node_name = call_param.node_name;
+      mscall_param.node_type = call_param.node_type;
+      return before(inputs, outputs, mscall_param);
+    };
   }
-  auto before_call_back = [&](const std::vector<mindspore::tensor::MSTensor *> &before_inputs,
-                              const std::vector<mindspore::tensor::MSTensor *> &before_outputs,
-                              const CallBackParam &call_param) {
-    std::vector<MSTensor> inputs = LiteTensorsToMSTensors(before_inputs);
-    std::vector<MSTensor> outputs = LiteTensorsToMSTensors(before_outputs);
-    MSCallBackParam mscall_param;
-    mscall_param.node_name = call_param.node_name;
-    mscall_param.node_type = call_param.node_type;
-    return before(inputs, outputs, mscall_param);
-  };
 
-  auto after_call_back = [&](const std::vector<mindspore::tensor::MSTensor *> &before_inputs,
-                             const std::vector<mindspore::tensor::MSTensor *> &before_outputs,
-                             const CallBackParam &call_param) {
-    std::vector<MSTensor> inputs = LiteTensorsToMSTensors(before_inputs);
-    std::vector<MSTensor> outputs = LiteTensorsToMSTensors(before_outputs);
-    MSCallBackParam mscall_param;
-    mscall_param.node_name = call_param.node_name;
-    mscall_param.node_type = call_param.node_type;
-    return after(inputs, outputs, mscall_param);
-  };
+  if (after != nullptr) {
+    after_call_back = [&](const std::vector<mindspore::tensor::MSTensor *> &before_inputs,
+                          const std::vector<mindspore::tensor::MSTensor *> &before_outputs,
+                          const CallBackParam &call_param) {
+      std::vector<MSTensor> inputs = LiteTensorsToMSTensors(before_inputs);
+      std::vector<MSTensor> outputs = LiteTensorsToMSTensors(before_outputs);
+      MSCallBackParam mscall_param;
+      mscall_param.node_name = call_param.node_name;
+      mscall_param.node_type = call_param.node_type;
+      return after(inputs, outputs, mscall_param);
+    };
+  }
   auto ret = session_->RunGraph(before_call_back, after_call_back);
   return static_cast<StatusCode>(ret);
 }
@@ -328,7 +333,7 @@ std::vector<MSTensor> ModelImpl::GetInputs() {
   }
   res.resize(inputs.size());
   for (size_t i = 0; i < inputs.size(); i++) {
-    auto impl = std::shared_ptr<MSTensor::Impl>(new (std::nothrow) MSTensor::Impl(inputs[i]));
+    auto impl = std::make_shared<MSTensor::Impl>(inputs[i]);
     if (impl == nullptr || impl->lite_tensor() == nullptr) {
       MS_LOG(ERROR) << "Create tensor failed.";
       return empty;
@@ -366,7 +371,7 @@ std::vector<MSTensor> ModelImpl::GetOutputs() {
   }
   res.resize(names.size());
   for (size_t i = 0; i < names.size(); i++) {
-    auto impl = std::shared_ptr<MSTensor::Impl>(new (std::nothrow) MSTensor::Impl(outputs[names[i]]));
+    auto impl = std::make_shared<MSTensor::Impl>(outputs[names[i]]);
     if (impl == nullptr || impl->lite_tensor() == nullptr) {
       MS_LOG(ERROR) << "Create tensor failed.";
       return empty;
@@ -505,7 +510,7 @@ MSTensor ModelImpl::GetInputByTensorName(const std::string &name) {
     MS_LOG(ERROR) << "Model does not contains tensor " << name << " .";
     return MSTensor(nullptr);
   }
-  auto impl = std::shared_ptr<MSTensor::Impl>(new (std::nothrow) MSTensor::Impl(res));
+  auto impl = std::make_shared<MSTensor::Impl>(res);
   if (impl == nullptr || impl->lite_tensor() == nullptr) {
     MS_LOG(ERROR) << "Create tensor failed.";
     return MSTensor(nullptr);
@@ -533,7 +538,7 @@ MSTensor ModelImpl::GetOutputByTensorName(const std::string &name) {
     MS_LOG(ERROR) << "Model does not contains tensor " << name << " .";
     return MSTensor(nullptr);
   }
-  auto impl = std::shared_ptr<MSTensor::Impl>(new (std::nothrow) MSTensor::Impl(res));
+  auto impl = std::make_shared<MSTensor::Impl>(res);
   if (impl == nullptr || impl->lite_tensor() == nullptr) {
     MS_LOG(ERROR) << "Create tensor failed.";
     return MSTensor(nullptr);
@@ -556,7 +561,7 @@ std::vector<MSTensor> ModelImpl::GetOutputsByNodeName(const std::string &name) {
   }
   res.resize(outputs.size());
   for (size_t i = 0; i < outputs.size(); i++) {
-    auto impl = std::shared_ptr<MSTensor::Impl>(new (std::nothrow) MSTensor::Impl(outputs[i]));
+    auto impl = std::make_shared<MSTensor::Impl>(outputs[i]);
     if (impl == nullptr || impl->lite_tensor() == nullptr) {
       MS_LOG(ERROR) << "Create tensor failed.";
       return empty;
@@ -692,7 +697,15 @@ lite::LiteSession *ModelImpl::CreateLiteSession(lite::InnerContext *context) {
     delete context;
     return nullptr;
   }
-
+#ifdef SERVER_INFERENCE
+  auto iter = config_info_.find(lite::kConfigServerInference);
+  if (iter != config_info_.end()) {
+    auto numa_iter = iter->second.find(lite::kConfigNUMANodeId);
+    if (numa_iter != iter->second.end()) {
+      context->SetNodeId(std::atoi(numa_iter->second.c_str()));
+    }
+  }
+#endif
   session->InitExecutionConfig(&execution_plan_);
   session->SetConfigInfo(&config_info_);
 
@@ -704,5 +717,4 @@ lite::LiteSession *ModelImpl::CreateLiteSession(lite::InnerContext *context) {
   }
   return session;
 }
-
 }  // namespace mindspore

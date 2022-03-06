@@ -32,7 +32,6 @@ namespace mindspore {
 class Net;
 class NetImpl;
 namespace lite {
-
 #define REG(_name) Register(_name, #_name)
 
 class ExportSession;
@@ -109,7 +108,6 @@ class NetWithLoss : public Net {
   Net *net_;
   Node *loss_fn_;
 };
-
 }  // namespace lite
 }  // namespace mindspore
 

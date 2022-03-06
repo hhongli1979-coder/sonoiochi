@@ -19,7 +19,6 @@
 #include "src/cxx_api/expression/node_impl.h"
 #include "src/expression/ops/reduce.h"
 namespace mindspore {
-
 namespace NN {
 Node *SoftmaxCrossEntropy(const SoftMaxCrossEntropyCfg &cfg) {
   auto lite_node = lite::NN::SoftmaxCrossEntropy(cfg);
@@ -28,14 +27,13 @@ Node *SoftmaxCrossEntropy(const SoftMaxCrossEntropyCfg &cfg) {
 }  // namespace NN
 
 namespace lite {
-
 SoftmaxCrossEntropyM::SoftmaxCrossEntropyM() {
   auto param = calloc(1, sizeof(OpParameter));
   if (param == nullptr) {
     MS_LOG(ERROR) << "Cannot allocate parameter";
     return;
   }
-  expr()->SetSize(2);
+  expr()->SetSize(C2NUM);
   SetOpParam(param);
   set_name("SoftmaxCrossEntropy");
   set_primitive(schema::PrimitiveType_SoftmaxCrossEntropyWithLogits);
@@ -44,7 +42,7 @@ SoftmaxCrossEntropyM::SoftmaxCrossEntropyM() {
   expr_.emplace_back(e);
 }
 
-Node* SoftmaxCrossEntropyM::GetReductionNode(const std::string &mode, const std::vector<int> &axis) {
+Node *SoftmaxCrossEntropyM::GetReductionNode(const std::string &mode, const std::vector<int> &axis) {
   if (mode == "mean") {
     return NN::ReduceMean(false, axis);
   } else if (mode == "sum") {
@@ -91,6 +89,5 @@ Node *SoftmaxCrossEntropy(const SoftMaxCrossEntropyCfg &cfg) {
   return s;
 }
 }  // namespace NN
-
 }  // namespace lite
 }  // namespace mindspore

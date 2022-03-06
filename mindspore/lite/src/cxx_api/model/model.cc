@@ -43,7 +43,7 @@ Status Model::Build(const void *model_data, size_t data_size, ModelType model_ty
                     const std::vector<char> &dec_mode) {
   if (impl_ == nullptr) {
     std::unique_lock<std::mutex> impl_lock(g_impl_init_lock);
-    impl_ = std::shared_ptr<ModelImpl>(new (std::nothrow) ModelImpl());
+    impl_ = std::make_shared<ModelImpl>();
     if (impl_ == nullptr) {
       MS_LOG(ERROR) << "Model implement is null.";
       return kLiteFileError;
@@ -62,7 +62,7 @@ Status Model::Build(const std::vector<char> &model_path, ModelType model_type,
                     const std::vector<char> &dec_mode) {
   if (impl_ == nullptr) {
     std::unique_lock<std::mutex> impl_lock(g_impl_init_lock);
-    impl_ = std::shared_ptr<ModelImpl>(new (std::nothrow) ModelImpl());
+    impl_ = std::make_shared<ModelImpl>();
     if (impl_ == nullptr) {
       MS_LOG(ERROR) << "Model implement is null.";
       return kLiteFileError;
@@ -81,7 +81,7 @@ Status Model::Build(GraphCell graph, const std::shared_ptr<Context> &model_conte
   std::stringstream err_msg;
   if (impl_ == nullptr) {
     std::unique_lock<std::mutex> impl_lock(g_impl_init_lock);
-    impl_ = std::shared_ptr<ModelImpl>(new (std::nothrow) ModelImpl());
+    impl_ = std::make_shared<ModelImpl>();
     if (impl_ == nullptr) {
       MS_LOG(ERROR) << "Model implement is null.";
       return kLiteFileError;
@@ -262,7 +262,7 @@ Status Model::LoadConfig(const std::vector<char> &config_path) {
     return Status(kLiteFileError, "Illegal operation.");
   }
 
-  impl_ = std::shared_ptr<ModelImpl>(new (std::nothrow) ModelImpl());
+  impl_ = std::make_shared<ModelImpl>();
   if (impl_ == nullptr) {
     MS_LOG(ERROR) << "Model implement is null.";
     return Status(kLiteFileError, "Fail to load config file.");
@@ -280,7 +280,7 @@ Status Model::UpdateConfig(const std::vector<char> &section,
                            const std::pair<std::vector<char>, std::vector<char>> &config) {
   std::unique_lock<std::mutex> impl_lock(g_impl_init_lock);
   if (impl_ == nullptr) {
-    impl_ = std::shared_ptr<ModelImpl>(new (std::nothrow) ModelImpl());
+    impl_ = std::make_shared<ModelImpl>();
   }
   if (impl_ != nullptr) {
     return impl_->UpdateConfig(CharToString(section), {CharToString(config.first), CharToString(config.second)});
@@ -392,5 +392,4 @@ float Model::GetLearningRate() {
   }
   return impl_->GetLearningRate();
 }
-
 }  // namespace mindspore

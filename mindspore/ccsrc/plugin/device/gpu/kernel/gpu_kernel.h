@@ -34,6 +34,7 @@
 #include "plugin/device/gpu/hal/device/gpu_device_manager.h"
 #include "plugin/device/gpu/hal/device/gpu_common.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
+#include "include/common/utils/anfalgo.h"
 #include "runtime/device/executor/dynamic_kernel.h"
 using AnfAlgo = mindspore::session::AnfRuntimeAlgorithm;
 
@@ -72,16 +73,6 @@ inline int GetPad(int input, int kernel, int stride) {
   return std::max<int>(0, (CeilDivide(input, stride) - 1) * stride + kernel - input);
 }
 
-class GpuDynamicKernel : public device::DynamicKernel {
- public:
-  explicit GpuDynamicKernel(const CNodePtr &cnode_ptr) : DynamicKernel(nullptr, cnode_ptr) {}
-  ~GpuDynamicKernel() = default;
-
-  void UpdateArgs() override;
-  void PostExecute() final { MS_LOG(EXCEPTION) << "`PostExecute()` should not invoked with gpu backend"; };
-  void Execute() final { MS_LOG(EXCEPTION) << "`Execute()` should not invoked with gpu backend"; }
-};
-
 class NativeGpuKernelMod : public GpuKernelMod {
  public:
   virtual ~NativeGpuKernelMod() = default;
@@ -90,15 +81,22 @@ class NativeGpuKernelMod : public GpuKernelMod {
     MS_LOG(ERROR) << "kernel must override the `ResetResource()` method when dynamic shape";
   }
   virtual void DestroyResource() noexcept {}
-  virtual void PostExecute() {}
 
-  void InitDynamicKernel(const CNodePtr &cnode_ptr) { dynamic_kernel_ = std::make_shared<GpuDynamicKernel>(cnode_ptr); }
-  device::DynamicKernelPtr DynamicKernel() const { return dynamic_kernel_; }
+  bool IsDynamicShape() { return common::AnfAlgo::IsDynamicShape(kernel_node_.lock()); }
+
+  void InferOp() override;
+  void InitOp() override;
 
  protected:
   virtual void InitResource() {}
   virtual void InitSizeLists() = 0;
   std::weak_ptr<CNode> kernel_node_;
+
+  inline void ResetSizeLists() {
+    input_size_list_.clear();
+    output_size_list_.clear();
+    workspace_size_list_.clear();
+  }
 
   template <typename T>
   inline T *GetDeviceAddress(const std::vector<AddressPtr> &addr_list, size_t index) {
@@ -108,7 +106,7 @@ class NativeGpuKernelMod : public GpuKernelMod {
 
     if ((addr_list[index] == nullptr) || (addr_list[index]->addr == nullptr) || (addr_list[index]->size == 0)) {
       auto kernel_node = kernel_node_.lock();
-      const std::string &prim_name = (kernel_node == nullptr ? "" : AnfAlgo::GetCNodeName(kernel_node));
+      const std::string &prim_name = (kernel_node == nullptr ? "" : common::AnfAlgo::GetCNodeName(kernel_node));
       MS_LOG(EXCEPTION) << "The device address is empty, address index: " << index << ", op name is: " << prim_name;
     }
 
@@ -132,17 +130,17 @@ class NativeGpuKernelMod : public GpuKernelMod {
 
   template <typename T>
   inline T GetAttr(const CNodePtr &kernel_node, const std::string &key) const {
-    const PrimitivePtr &prim = AnfAlgo::GetCNodePrimitive(kernel_node);
+    const PrimitivePtr &prim = common::AnfAlgo::GetCNodePrimitive(kernel_node);
     const ValuePtr &attr = prim->GetAttr(key);
     if (attr == nullptr) {
-      const std::string &prim_name = AnfAlgo::GetCNodeName(kernel_node);
+      const std::string &prim_name = common::AnfAlgo::GetCNodeName(kernel_node);
       MS_LOG(EXCEPTION) << "The attr(" << key << ") of kernel(" << prim_name << ") not exist";
     }
     return GetValue<T>(attr);
   }
   template <typename T>
   inline T GetAttrWithDefault(const CNodePtr &kernel_node, const std::string &key, const T &value) const {
-    const PrimitivePtr &prim = AnfAlgo::GetCNodePrimitive(kernel_node);
+    const PrimitivePtr &prim = common::AnfAlgo::GetCNodePrimitive(kernel_node);
     const ValuePtr &attr = prim->GetAttr(key);
     if (attr == nullptr) {
       return value;
@@ -321,7 +319,59 @@ class NativeGpuKernelMod : public GpuKernelMod {
     return type->second;
   }
 
-  device::DynamicKernelPtr dynamic_kernel_;
+  inline std::vector<int64_t> GetTensorIntValue(const tensor::TensorPtr input_tensor, const size_t input_index) {
+    std::vector<int64_t> tensor_value;
+    MS_EXCEPTION_IF_NULL(input_tensor);
+    size_t data_size = input_tensor->DataSize();
+    auto tensor_type = input_tensor->Dtype();
+    if (tensor_type->type_id() == kNumberTypeInt32) {
+      auto tensor_data = reinterpret_cast<int32_t *>(input_tensor->data_c());
+      MS_EXCEPTION_IF_NULL(tensor_data);
+      tensor_value.assign(tensor_data, tensor_data + data_size);
+    } else if (tensor_type->type_id() == kNumberTypeInt64) {
+      auto tensor_data = reinterpret_cast<int64_t *>(input_tensor->data_c());
+      MS_EXCEPTION_IF_NULL(tensor_data);
+      tensor_value.assign(tensor_data, tensor_data + data_size);
+    } else {
+      MS_EXCEPTION(TypeError) << "For '" << kernel_name_ << "', the " << input_index
+                              << "th input must be a Tensor[Int64] or Tensor[Int32] type, but got "
+                              << input_tensor->ToString();
+    }
+    return tensor_value;
+  }
+
+  inline bool ShapeEqual(const std::vector<size_t> &s1, const std::vector<int64_t> &s2) {
+    std::vector<size_t> s2_trans;
+    std::transform(s2.begin(), s2.end(), std::back_inserter(s2_trans), [](const int64_t &e) { return LongToSize(e); });
+    return std::equal(s1.begin(), s1.end(), s2_trans.begin(), s2_trans.end());
+  }
+
+  inline bool GetDynamicAttrIntValue(const CNodePtr &kernel_node, const size_t input_index,
+                                     std::vector<int64_t> *attr_value) {
+    // The value of dynamic attr can only be obtained after the InferShape() is executed
+    if (depend_tensor_map_.empty()) {
+      MS_LOG(DEBUG) << "For '" << kernel_name_ << "', the depend_tensor_map is currently empty";
+      return false;
+    }
+    auto depend_iter = depend_tensor_map_.find(input_index);
+    if (depend_iter == depend_tensor_map_.end()) {
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', fail to find the " << input_index
+                        << "th input in the depend_tensor_map";
+    }
+    auto input_tensor = depend_iter->second;
+    const auto &input_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, input_index);
+    if (!ShapeEqual(input_shape, input_tensor->shape())) {
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the " << input_index
+                        << "th input is different between the InferShape and the TensorShape";
+    }
+    const auto &data_format = AnfAlgo::GetInputFormat(kernel_node, input_index);
+    if (data_format != kOpFormat_DEFAULT && data_format != kOpFormat_NCHW) {
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "',  the format of the " << input_index
+                        << "th input currently should be the default format and does not support " << data_format;
+    }
+    *attr_value = GetTensorIntValue(input_tensor, input_index);
+    return true;
+  }
 };
 }  // namespace kernel
 }  // namespace mindspore

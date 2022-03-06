@@ -21,7 +21,7 @@
 #include <algorithm>
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
 #include "plugin/device/gpu/kernel/gpu_kernel_factory.h"
-#include "plugin/device/gpu/kernel/cuda_impl/embedding_lookup_impl.cuh"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/embedding_lookup_impl.cuh"
 
 namespace mindspore {
 namespace kernel {
@@ -55,9 +55,9 @@ class EmbeddingLookupKernelMod : public NativeGpuKernelMod {
     return true;
   }
   bool Init(const CNodePtr &kernel_node) override {
-    auto kernel_name = AnfAlgo::GetCNodeName(kernel_node);
+    auto kernel_name = common::AnfAlgo::GetCNodeName(kernel_node);
     kernel_node_ = kernel_node;
-    size_t input_num = AnfAlgo::GetInputTensorNum(kernel_node);
+    size_t input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
     if (input_num == 3) {
       is_dynamic_shape_ = true;
       MS_LOG(INFO) << " EmbeddingLookup running in Dynamic Mode.";
@@ -66,9 +66,9 @@ class EmbeddingLookupKernelMod : public NativeGpuKernelMod {
     } else {
       MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of inputs should be 2 or 3, but got " << input_num;
     }
-    input_shapes_ = AnfAlgo::GetInputRealDeviceShapeIfExist(kernel_node, 0);
-    indices_shapes_ = AnfAlgo::GetInputRealDeviceShapeIfExist(kernel_node, 1);
-    output_shapes_ = AnfAlgo::GetOutputRealDeviceShapeIfExist(kernel_node, 0);
+    input_shapes_ = AnfAlgo::GetInputDeviceShapeAdaptively(kernel_node, 0);
+    indices_shapes_ = AnfAlgo::GetInputDeviceShapeAdaptively(kernel_node, 1);
+    output_shapes_ = AnfAlgo::GetOutputDeviceShapeAdaptively(kernel_node, 0);
     is_null_input_ = CHECK_SHAPE_NULL(input_shapes_, kernel_name, "input") ||
                      CHECK_SHAPE_NULL(indices_shapes_, kernel_name, "input_indices") ||
                      CHECK_SHAPE_NULL(output_shapes_, kernel_name, "output");

@@ -20,7 +20,6 @@
 #include "src/expression/ops.h"
 
 namespace mindspore {
-
 Node *NodeImpl::Connect(lite::Node *lnode) {
   auto node = std::make_unique<Node>();
   if (node == nullptr) {

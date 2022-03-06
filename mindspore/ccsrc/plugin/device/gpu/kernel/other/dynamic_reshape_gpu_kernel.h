@@ -53,9 +53,9 @@ class DynamicReshapeKernelMod : public NativeGpuKernelMod {
   }
   bool Init(const CNodePtr &kernel_node) override {
     kernel_node_ = kernel_node;
-    auto output_shape = AnfAlgo::GetOutputRealDeviceShapeIfExist(kernel_node, 0);
-    auto input_x_shape = AnfAlgo::GetInputRealDeviceShapeIfExist(kernel_node, 0);
-    auto input_shape_shape = AnfAlgo::GetInputRealDeviceShapeIfExist(kernel_node, 1);
+    auto output_shape = AnfAlgo::GetOutputDeviceShapeAdaptively(kernel_node, 0);
+    auto input_x_shape = AnfAlgo::GetInputDeviceShapeAdaptively(kernel_node, 0);
+    auto input_shape_shape = AnfAlgo::GetInputDeviceShapeAdaptively(kernel_node, 1);
     auto data_type = AnfAlgo::GetInputDeviceDataType(kernel_node, 0);
     data_type_size_ = mindspore::kernel::GetDtypeNbyte(TypeIdToString(data_type, true));
     shape_size_ = input_shape_shape.size();
@@ -77,12 +77,12 @@ class DynamicReshapeKernelMod : public NativeGpuKernelMod {
     output_size_list_.clear();
     workspace_size_list_.clear();
   }
-  void PostExecute() override {
+  void UpdateOp() override {
     auto data_type = AnfAlgo::GetInputDeviceDataType(kernel_node_.lock(), 0);
     std::vector<size_t> output_shape;
     std::transform(real_output_shape_.begin(), real_output_shape_.end(), std::back_inserter(output_shape),
                    [](const S &value) { return static_cast<size_t>(value); });
-    AnfAlgo::SetOutputInferTypeAndShape({data_type}, {output_shape}, kernel_node_.lock().get());
+    common::AnfAlgo::SetOutputInferTypeAndShape({data_type}, {output_shape}, kernel_node_.lock().get());
     MS_LOG(DEBUG) << "Run PostExecute for DynamicReshape, real output shape is " << output_shape;
   }
 

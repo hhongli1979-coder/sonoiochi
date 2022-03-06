@@ -123,14 +123,15 @@ set(LITE_SRC ${API_SRC}
         ${SRC_DIR}/errorcode.cc
         ${SRC_DIR}/weight_decoder.cc
         ${SRC_DIR}/huffman_decode.cc
-        ${SRC_DIR}/pack_weight_manager.cc
         ${SRC_DIR}/delegate/tensorrt/distribution/distribution_base.cc
         )
 if(MSLITE_ENABLE_SERVER_INFERENCE)
 set(LITE_SRC
         ${LITE_SRC}
+        ${SRC_DIR}/pack_weight_manager.cc
         ${SRC_DIR}/runtime/dynamic_mem_allocator.cc
         ${SRC_DIR}/runtime/dynamic_mem_manager.cc
+        ${SRC_DIR}/runtime/numa_adapter.cc
         )
 endif()
 
@@ -250,8 +251,7 @@ target_link_libraries(converter_lite PRIVATE
 if(MSLITE_ENABLE_ACL)
     target_link_libraries(converter_lite PRIVATE
             lite_acl_mid
-            ascend_kernel_mid
-            mindspore_shared_lib)
+            ascend_kernel_mid)
 endif()
 
 if(NOT MSVC)

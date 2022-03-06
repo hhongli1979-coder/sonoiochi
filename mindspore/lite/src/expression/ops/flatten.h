@@ -23,7 +23,6 @@
 
 namespace mindspore {
 namespace lite {
-
 class FlattenM : public Node {
  public:
   FlattenM() = default;
@@ -32,8 +31,6 @@ class FlattenM : public Node {
   int UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) override;
   std::vector<EXPR *> construct(const std::vector<EXPR *> &inputs) override;
 };
-
 }  // namespace lite
 }  // namespace mindspore
-
 #endif  // MINDSPORE_LITE_SRC_EXPRESSION_OPS_FLATTEN_H_

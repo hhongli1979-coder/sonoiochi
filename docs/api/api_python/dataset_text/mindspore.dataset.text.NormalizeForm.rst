@@ -1,11 +1,11 @@
 ﻿mindspore.dataset.text.NormalizeForm
 =====================================
 
-.. py::class:: mindspore.dataset.text.NormalizeForm(value, names=None, *, module=None, qualname=None, type=None, start=1)
+.. py:class:: mindspore.dataset.text.NormalizeForm
 
-    :class:`NormalizeUTF8` 的枚举值。
+    :class:`mindspore.dataset.text.transforms.NormalizeUTF8` 的枚举值。
 
-    可选的枚举值包括：`NormalizeForm.NONE`、`NormalizeForm.NFC`、`NormalizeForm.NFKC`、`NormalizeForm.NFD`和`NormalizeForm.NFKD`。
+    可选的枚举值包括： `NormalizeForm.NONE` 、 `NormalizeForm.NFC` 、 `NormalizeForm.NFKC` 、 `NormalizeForm.NFD` 和 `NormalizeForm.NFKD` 。
 
     - **NormalizeForm.NONE** - 对输入字符串不做任何处理。
     - **NormalizeForm.NFC** - 对输入字符串进行C形式规范化。

@@ -24,7 +24,6 @@
 
 namespace mindspore {
 namespace lite {
-
 constexpr static int kFmkVal = 3;
 
 int ExportSession::Init(const std::string model_name, std::string version) {
@@ -51,7 +50,7 @@ bool ExportSession::IsToDependOnly(EXPR *expr) {
   return false;
 }
 
-int ExportSession::InOut(const std::vector<EXPR *> &inputs, const std::vector<EXPR *> &outputs) {
+int ExportSession::SetInputOutput(const std::vector<EXPR *> &inputs, const std::vector<EXPR *> &outputs) {
   for (auto &in : inputs) {
     auto id = GetOutput(in);
     meta_graph_->inputIndex.push_back(id);
@@ -74,6 +73,5 @@ int ExportSession::InOut(const std::vector<EXPR *> &inputs, const std::vector<EX
   meta_graph_->subGraph.emplace_back(std::move(sub_graph));
   return RET_OK;
 }
-
 }  // namespace lite
 }  // namespace mindspore

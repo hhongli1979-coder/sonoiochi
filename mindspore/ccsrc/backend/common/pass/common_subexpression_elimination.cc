@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -16,27 +16,17 @@
 #include "backend/common/pass/common_subexpression_elimination.h"
 
 #include <memory>
-#include "backend/common/session/anf_runtime_algorithm.h"
 #include "runtime/device/kernel_info.h"
 #include "utils/flags.h"
 #include "utils/ms_context.h"
+#include "include/common/utils/anfalgo.h"
 
 namespace mindspore {
 namespace opt {
 namespace {
-bool HasSideEffectAttr(const AnfNodePtr &node) {
-  MS_EXCEPTION_IF_NULL(node);
-  auto cnode = node->cast<CNodePtr>();
-  MS_EXCEPTION_IF_NULL(cnode);
-  if (!AnfAlgo::HasNodeAttr(GRAPH_FLAG_SIDE_EFFECT, cnode)) {
-    return false;
-  }
-  return AnfAlgo::GetNodeAttr<bool>(cnode, GRAPH_FLAG_SIDE_EFFECT);
-}
-
 bool CheckIgnoreCase(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
-  if (AnfAlgo::GetCNodeName(node) != kTransDataOpName) {
+  if (common::AnfAlgo::GetCNodeName(node) != kTransDataOpName) {
     return false;
   }
   auto cnode = node->cast<CNodePtr>();
@@ -44,7 +34,7 @@ bool CheckIgnoreCase(const AnfNodePtr &node) {
   bool need_ignore = true;
   auto input_size = cnode->inputs().size() - 1;
   for (size_t k = 0; k < input_size; ++k) {
-    auto input = AnfAlgo::VisitKernelWithReturnType(AnfAlgo::GetInputNode(cnode, k), 0).first;
+    auto input = common::AnfAlgo::VisitKernelWithReturnType(common::AnfAlgo::GetInputNode(cnode, k), 0).first;
     if (input != nullptr && input->isa<CNode>()) {
       need_ignore = false;
       break;
@@ -58,7 +48,7 @@ bool BackendCSE::CheckEqualKernelBuildInfo(const AnfNodePtr &main, const AnfNode
   MS_EXCEPTION_IF_NULL(main);
   MS_EXCEPTION_IF_NULL(node);
   if (main->isa<CNode>()) {
-    auto main_name = AnfAlgo::GetCNodeName(main);
+    auto main_name = common::AnfAlgo::GetCNodeName(main);
     if (main_name == prim::kPrimTensorMove->name() || main_name == prim::kPrimMemCpyAsync->name()) {
       return false;
     }
@@ -112,7 +102,7 @@ bool BackendCSE::CheckValueNode(const ValueNodePtr &main, const ValueNodePtr &no
   return (AbsOf(main) == AbsOf(node)) && (*main_value == *node_value);
 }
 
-bool BackendCSE::CheckCNode(const CNodePtr &main, const CNodePtr &node, bool check_side_effect) const {
+bool BackendCSE::CheckCNode(const CNodePtr &main, const CNodePtr &node) const {
   MS_EXCEPTION_IF_NULL(main);
   MS_EXCEPTION_IF_NULL(node);
 
@@ -121,20 +111,16 @@ bool BackendCSE::CheckCNode(const CNodePtr &main, const CNodePtr &node, bool che
   if (!context_ptr->get_param<bool>(MS_CTX_ENABLE_LOOP_SINK) && CheckIgnoreCase(main)) {
     return false;
   }
-  if (CheckRandomEffect(main, node)) {
-    return false;
-  }
-  if (check_side_effect && HasSideEffectAttr(main)) {
+  if (HasHiddenSideEffect(main) || HasHiddenSideEffect(node)) {
     return false;
   }
   if (!CheckEqualKernelBuildInfo(main, node)) {
     return false;
   }
-
   return CheckEqualCnodeInputs(main, node);
 }
 
-bool BackendCSE::CheckReplace(const AnfNodePtr &main, const AnfNodePtr &node, bool check_side_effect) const {
+bool BackendCSE::CheckReplace(const AnfNodePtr &main, const AnfNodePtr &node) const {
   MS_EXCEPTION_IF_NULL(main);
   MS_EXCEPTION_IF_NULL(node);
 
@@ -148,7 +134,7 @@ bool BackendCSE::CheckReplace(const AnfNodePtr &main, const AnfNodePtr &node, bo
   if (main->isa<ValueNode>() && node->isa<ValueNode>()) {
     return CheckValueNode(main->cast<ValueNodePtr>(), node->cast<ValueNodePtr>());
   } else if (main->isa<CNode>() && node->isa<CNode>()) {
-    return CheckCNode(main->cast<CNodePtr>(), node->cast<CNodePtr>(), check_side_effect);
+    return CheckCNode(main->cast<CNodePtr>(), node->cast<CNodePtr>());
   }
   return false;
 }

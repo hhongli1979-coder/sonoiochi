@@ -152,7 +152,7 @@ TEST_F(TCPTest, SendOneMessage) {
   bool ret = server->Initialize(server_url);
   ASSERT_TRUE(ret);
 
-  server->SetMessageHandler([](std::unique_ptr<MessageBase> &&message) -> void { IncrDataMsgNum(1); });
+  server->SetMessageHandler([](const std::shared_ptr<MessageBase> &message) -> void { IncrDataMsgNum(1); });
 
   // Start the tcp client.
   auto client_url = "127.0.0.1:1234";
@@ -191,7 +191,7 @@ TEST_F(TCPTest, sendTwoMessages) {
   bool ret = server->Initialize(server_url);
   ASSERT_TRUE(ret);
 
-  server->SetMessageHandler([](std::unique_ptr<MessageBase> &&message) -> void { IncrDataMsgNum(1); });
+  server->SetMessageHandler([](const std::shared_ptr<MessageBase> &message) -> void { IncrDataMsgNum(1); });
 
   // Start the tcp client.
   auto client_url = "127.0.0.1:1234";
@@ -215,6 +215,19 @@ TEST_F(TCPTest, sendTwoMessages) {
   EXPECT_EQ(2, GetDataMsgNum());
   client->Disconnect(server_url);
   client->Finalize();
+  server->Finalize();
+}
+
+/// Feature: test start the tcp server with random port.
+/// Description: start a socket server without specified fixed port.
+/// Expectation: the server started successfully.
+TEST_F(TCPTest, StartServerWithRandomPort) {
+  std::unique_ptr<TCPServer> server = std::make_unique<TCPServer>();
+  bool ret = server->Initialize();
+  ASSERT_TRUE(ret);
+
+  auto port = server->GetPort();
+  EXPECT_LT(0, port);
   server->Finalize();
 }
 }  // namespace rpc

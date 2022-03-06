@@ -21,7 +21,6 @@
 
 namespace mindspore {
 namespace lite {
-
 class Sequential : public Net {
  public:
   std::vector<EXPR *> construct(const std::vector<EXPR *> &inputs) override;

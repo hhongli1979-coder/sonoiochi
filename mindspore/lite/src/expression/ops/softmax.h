@@ -23,7 +23,6 @@
 
 namespace mindspore {
 namespace lite {
-
 class SoftmaxM : public Node {
  public:
   SoftmaxM() = default;
@@ -34,7 +33,6 @@ class SoftmaxM : public Node {
  private:
   std::vector<int> getTransposeAxis(const std::vector<int> &shape, int axis);
 };
-
 }  // namespace lite
 }  // namespace mindspore
 

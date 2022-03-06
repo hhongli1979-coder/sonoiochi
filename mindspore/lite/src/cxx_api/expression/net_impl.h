@@ -14,6 +14,9 @@
  * limitations under the License.
  */
 
+#ifndef MINDSPORE_LITE_SRC_CXX_API_EXPRESSION_NET_IMPL_H_
+#define MINDSPORE_LITE_SRC_CXX_API_EXPRESSION_NET_IMPL_H_
+
 #include <algorithm>
 #include <set>
 #include <memory>
@@ -29,11 +32,7 @@
 #include "src/expression/net.h"
 #include "src/expression/ops.h"
 
-#ifndef MINDSPORE_LITE_SRC_CXX_API_EXPRESSION_NET_IMPL_H_
-#define MINDSPORE_LITE_SRC_CXX_API_EXPRESSION_NET_IMPL_H_
-
 namespace mindspore {
-
 constexpr int kNodeType = 1;
 constexpr int kNetType = 2;
 class Sequential : public Net {
@@ -55,9 +54,6 @@ class NetWithLoss : public Net {
   Net *net_;
   Node *loss_fn_;
 };
-
-
-
 
 class NetImpl {
  public:
@@ -88,13 +84,12 @@ class NetImpl {
   const std::vector<int> InputShape(int idx);
   const std::vector<int> OutputShape(int idx);
   std::unique_ptr<Graph> MakeMs();
-  void Release() {pnet_.reset();}
+  void Release() { pnet_.reset(); }
 
  private:
   std::shared_ptr<Net> pnet_;
   lite::Net *net_ = nullptr;
 };
-
 }  // namespace mindspore
 
 #endif  // MINDSPORE_LITE_SRC_CXX_API_EXPRESSION_NET_IMPL_H_

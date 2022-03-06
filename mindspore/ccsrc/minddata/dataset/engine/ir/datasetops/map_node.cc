@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -35,21 +35,25 @@ namespace dataset {
 MapNode::MapNode(std::shared_ptr<DatasetNode> child, std::vector<std::shared_ptr<TensorOperation>> operations,
                  std::vector<std::string> input_columns, std::vector<std::string> output_columns,
                  const std::vector<std::string> &project_columns, std::shared_ptr<DatasetCache> cache,
-                 const std::vector<std::shared_ptr<DSCallback>> callbacks, ManualOffloadMode offload)
+                 const std::vector<std::shared_ptr<DSCallback>> callbacks, ManualOffloadMode offload,
+                 std::shared_ptr<PythonMultiprocessingRuntime> python_mp)
     : operations_(operations),
       input_columns_(input_columns),
       output_columns_(output_columns),
       project_columns_(project_columns),
       DatasetNode(std::move(cache)),
       callbacks_(callbacks),
-      offload_(offload) {
+      offload_(offload),
+      python_mp_(std::move(python_mp)) {
   this->AddChild(child);
 }
 
 std::shared_ptr<DatasetNode> MapNode::Copy() {
   std::vector<std::shared_ptr<TensorOperation>> operations = operations_;
   auto node = std::make_shared<MapNode>(nullptr, operations, input_columns_, output_columns_, project_columns_, cache_,
-                                        callbacks_, offload_);
+                                        callbacks_, offload_, python_mp_);
+  node->SetNumWorkers(num_workers_);
+  node->SetConnectorQueueSize(connector_que_size_);
   return node;
 }
 
@@ -80,8 +84,6 @@ Status MapNode::Build(std::vector<std::shared_ptr<DatasetOp>> *const node_ops) {
       RETURN_STATUS_UNEXPECTED("MapNode containing random operation is not supported as a descendant of cache.");
     }
   }
-  // This parameter will be removed with next rebase
-  std::vector<std::string> col_orders;
   auto map_op = std::make_shared<MapOp>(input_columns_, output_columns_, tensor_ops, num_workers_, connector_que_size_);
 
   if (!callbacks_.empty()) {
@@ -96,6 +98,9 @@ Status MapNode::Build(std::vector<std::shared_ptr<DatasetOp>> *const node_ops) {
   }
   map_op->SetTotalRepeats(GetTotalRepeats());
   map_op->SetNumRepeatsPerEpoch(GetNumRepeatsPerEpoch());
+  if (python_mp_ != nullptr) {
+    map_op->SetPythonMp(python_mp_);
+  }
   node_ops->push_back(map_op);
   return Status::OK();
 }
@@ -156,6 +161,7 @@ Status MapNode::to_json(nlohmann::json *out_json) {
   RETURN_UNEXPECTED_IF_NULL(out_json);
   nlohmann::json args;
   args["num_parallel_workers"] = num_workers_;
+  args["connector_queue_size"] = connector_que_size_;
   args["input_columns"] = input_columns_;
   args["output_columns"] = output_columns_;
   args["project_columns"] = project_columns_;
@@ -192,6 +198,7 @@ Status MapNode::to_json(nlohmann::json *out_json) {
 Status MapNode::from_json(nlohmann::json json_obj, std::shared_ptr<DatasetNode> ds,
                           std::shared_ptr<DatasetNode> *result) {
   RETURN_IF_NOT_OK(ValidateParamInJson(json_obj, "num_parallel_workers", kMapNode));
+  RETURN_IF_NOT_OK(ValidateParamInJson(json_obj, "connector_queue_size", kMapNode));
   RETURN_IF_NOT_OK(ValidateParamInJson(json_obj, "input_columns", kMapNode));
   RETURN_IF_NOT_OK(ValidateParamInJson(json_obj, "output_columns", kMapNode));
   RETURN_IF_NOT_OK(ValidateParamInJson(json_obj, "project_columns", kMapNode));
@@ -203,6 +210,7 @@ Status MapNode::from_json(nlohmann::json json_obj, std::shared_ptr<DatasetNode> 
   RETURN_IF_NOT_OK(Serdes::ConstructTensorOps(json_obj["operations"], &operations));
   *result = std::make_shared<MapNode>(ds, operations, input_columns, output_columns, project_columns);
   (*result)->SetNumWorkers(json_obj["num_parallel_workers"]);
+  (*result)->SetConnectorQueueSize(json_obj["connector_queue_size"]);
   return Status::OK();
 }
 #endif

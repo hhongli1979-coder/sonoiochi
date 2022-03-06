@@ -26,11 +26,12 @@
 #include "ir/func_graph_cloner.h"
 #include "ir/param_info.h"
 #include "ir/cell.h"
-#include "parse/python_adapter.h"
+#include "include/common/utils/python_adapter.h"
 #include "abstract/abstract_value.h"
 #include "frontend/parallel/costmodel_context.h"
-#include "frontend/parallel/context.h"
+#include "include/common/utils/parallel_context.h"
 #include "frontend/parallel/graph_util/graph_splitter.h"
+#include "pipeline/jit/pipeline.h"
 #include "pipeline/jit/pass.h"
 #include "pipeline/jit/parse/parse_base.h"
 #include "pipeline/jit/parse/data_converter.h"
@@ -45,6 +46,7 @@
 #include "frontend/optimizer/optimizer.h"
 #include "frontend/optimizer/ad/grad.h"
 #include "frontend/optimizer/py_pass_manager.h"
+#include "frontend/optimizer/irpass/parameter_eliminate.h"
 #include "utils/ms_context.h"
 #include "utils/ms_utils.h"
 #include "backend/graph_compiler/transform.h"
@@ -90,7 +92,7 @@ bool IsDynamicShapeGraph(const FuncGraphPtr &func_graph) {
   MS_EXCEPTION_IF_NULL(func_graph);
   std::vector<AnfNodePtr> node_list = TopoSort(func_graph->get_return());
   return std::any_of(node_list.begin(), node_list.end(),
-                     [](const AnfNodePtr &node) { return AnfAlgo::IsDynamicShape(node); });
+                     [](const AnfNodePtr &node) { return common::AnfAlgo::IsDynamicShape(node); });
 }
 
 // Disable mindRT in the heterogeneous scenario + dynamic_shape scenario.
@@ -106,7 +108,7 @@ void DisableMindRT(const ResourcePtr &res) {
   auto parallel_context = parallel::ParallelContext::GetInstance();
   MS_EXCEPTION_IF_NULL(parallel_context);
   auto parallel_mode = parallel_context->parallel_mode();
-  bool is_parallel_mode = parallel_mode == parallel::SEMI_AUTO_PARALLEL || parallel_mode == parallel::AUTO_PARALLEL;
+  bool is_parallel_mode = parallel_mode == parallel::kSemiAutoParallel || parallel_mode == parallel::kAutoParallel;
   bool enable_old_runtime = (common::GetEnv("MS_DEV_ENABLE_CLOSURE") == "0");
   bool use_old_vm_for_dynamic_shape = func_graph->exist_multi_target() && IsDynamicShapeGraph(func_graph);
   bool use_old_vm_for_control_parallel =
@@ -212,7 +214,7 @@ abstract::AnalysisResult AbstractAnalyze(const ResourcePtr &resource, const Func
   MS_LOG(DEBUG) << "AbstractAnalyze start";
   auto engine = resource->engine();
   MS_EXCEPTION_IF_NULL(engine);
-  if (clear) {
+  if (clear || resource->is_load()) {
     auto manager = resource->manager();
     MS_EXCEPTION_IF_NULL(manager);
     engine->Clear();
@@ -226,6 +228,9 @@ abstract::AnalysisResult AbstractAnalyze(const ResourcePtr &resource, const Func
         auto primitive = GetCNodePrimitive(node);
         if (primitive != nullptr && abstract::GetPrimEvaluator(primitive, engine) == nullptr) {
           MS_LOG(INFO) << "The primitive is not defined in front end. Primitive: " << primitive->ToString();
+          continue;
+        }
+        if (!clear && node->isa<Parameter>()) {
           continue;
         }
       }
@@ -376,8 +381,8 @@ bool ParseAction(const ResourcePtr &res) {
   py::module path = py::module::import("os.path");
   std::string dir = path.attr("dirname")(py::globals()["__file__"]).cast<std::string>();
 
-  parse::python_adapter::set_python_env_flag(true);
-  parse::python_adapter::SetPythonPath(dir);
+  python_adapter::set_python_env_flag(true);
+  python_adapter::SetPythonPath(dir);
 
   ValuePtr converted_ret = nullptr;
   bool converted = parse::ConvertData(input, &converted_ret, true);
@@ -525,6 +530,19 @@ bool InferenceOptPrepareAction(const ResourcePtr &res) {
     MS_LOG(EXCEPTION) << "InferenceOptPrepare error, graph is null.";
   }
   return InferenceOptPreparePass(res);
+}
+
+bool EliminateUnusedParameterAction(const ResourcePtr &res) {
+  static const auto transform_tail_call_to_parallel_call = (common::GetEnv("MS_DEV_PARALLEL_CALL") == "1");
+  if (!transform_tail_call_to_parallel_call) {
+    return true;
+  }
+  MS_EXCEPTION_IF_NULL(res);
+  FuncGraphPtr func_graph = res->func_graph();
+  MS_EXCEPTION_IF_NULL(func_graph);
+  bool changed = opt::irpass::ParameterEliminator()(func_graph, nullptr);
+  MS_LOG(DEBUG) << "Eliminate parameter, changed: " << changed;
+  return true;
 }
 
 bool AbstractSpecializeAction(const ResourcePtr &res) {
@@ -721,6 +739,17 @@ bool EliminateForwardCNode(const ResourcePtr &res) {
 
   grad_exec->set_eliminate_forward(true);
   return true;
+}
+
+bool EliminateAdRelatedSpecialOpNode(const ResourcePtr &res) {
+  MS_EXCEPTION_IF_NULL(res);
+  if (res->manager() == nullptr) {
+    MS_LOG(EXCEPTION) << "PynativeElimOpt error, manager is null.";
+  }
+  if (res->func_graph() == nullptr) {
+    MS_LOG(EXCEPTION) << "PynativeElimOpt error, graph is null.";
+  }
+  return EliminateAdRelatedSpecialOpOptPass(res);
 }
 
 bool HasIncorporateCall(const std::vector<AnfNodePtr> &all_nodes) {
@@ -1232,34 +1261,10 @@ bool SetMindIRGraphAction(const ResourcePtr &res) {
     is_equal_input_args = false;
   }
 
-  // suppose that there is not KeywordArgument for the top graph
-  // get the hyper parameter
-  for (const auto &param : fg->parameters()) {
-    auto param_node = std::static_pointer_cast<Parameter>(param);
-    MS_EXCEPTION_IF_NULL(param_node);
-    if (param_node->has_default()) {
-      auto value = param_node->default_param();
-      MS_EXCEPTION_IF_NULL(value);
-      auto abs_value = value->ToAbstract()->cast<abstract::AbstractTensorPtr>();
-      auto ref_key = std::make_shared<RefKey>(param_node->name());
-      auto abs_ref_key = ref_key->ToAbstract();
-      auto abs_ref = std::make_shared<abstract::AbstractRef>(abs_ref_key, abs_value);
-      broaded_args.push_back(abs_ref);
-    }
-  }
-
-  if (is_equal_input_args) {
-    (void)AbstractAnalyze(res, res->func_graph(), broaded_args, true);
-  } else {
+  if (!is_equal_input_args) {
     // Use InferMindir which will find c++ infer in eval_map and backend_eval_map;
     (void)InferMindir(res->func_graph(), args_spec_list, true);
   }
-  auto it = abstract::AnalysisResultCacheMgr::GetInstance().begin();
-  auto it_end = abstract::AnalysisResultCacheMgr::GetInstance().end();
-  for (; it != it_end; ++it) {
-    it->first->node()->set_abstract(it->second->abstract());
-  }
-  abstract::AnalysisResultCacheMgr::GetInstance().Clear();
   return true;
 }
 
@@ -1335,15 +1340,17 @@ static std::vector<ActionItem> CommonPipeline() {
   }
 
   (void)actions.emplace_back(std::make_pair("inference_opt_prepare", InferenceOptPrepareAction));
-  // Evaluate type and shape, and specialize
+  // Eliminate unused parameters before renormalize.
+  (void)actions.emplace_back(std::make_pair("elininate_unused_parameter", EliminateUnusedParameterAction));
+  // Evaluate type and shape, and specialize.
   (void)actions.emplace_back(std::make_pair("abstract_specialize", AbstractSpecializeAction));
   // Auto-monad for side-effects handling.
   (void)actions.emplace_back(std::make_pair("auto_monad", AutoMonadAction));
-  // Do data structure simplifications and inline
+  // Do data structure simplifications and inline.
   (void)actions.emplace_back(std::make_pair("inline", OptInlineAction));
-  // Add pre-ad, post-inline python pass stub
+  // Add pre-ad, post-inline python pass stub.
   (void)actions.emplace_back(std::make_pair("py_pre_ad", PreAdActionPyStub));
-  // Do PipelineSplit
+  // Do PipelineSplit action.
   (void)actions.emplace_back(std::make_pair("pipeline_split", PipelineSplitAction));
 
   return actions;
@@ -1358,6 +1365,7 @@ std::vector<ActionItem> GePipeline() {
   (void)actions.emplace_back(std::make_pair("remove_value_node_duplications", RemoveValueNodeDuplicationsAction));
   (void)actions.emplace_back(std::make_pair("auto_monad_reorder", OrderEnforceAction));
   (void)actions.emplace_back(std::make_pair("ge_specialized_prepare", GeSpecializedAction));
+  (void)actions.emplace_back(std::make_pair("eliminate_ad_related_special_op_node", EliminateAdRelatedSpecialOpNode));
   (void)actions.emplace_back(std::make_pair("validate", ValidateAction));
   return actions;
 }
@@ -1378,6 +1386,9 @@ std::vector<ActionItem> VmPipeline(const ResourcePtr &resource) {
 
     // eliminate forward cnode for grad graph
     (void)actions.emplace_back(std::make_pair("eliminate_forward_cnode", EliminateForwardCNode));
+
+    // eliminate the virtual mirror node
+    (void)actions.emplace_back(std::make_pair("eliminate_ad_related_special_op_node", EliminateAdRelatedSpecialOpNode));
 
     (void)actions.emplace_back(std::make_pair("validate", ValidateAction));
   }

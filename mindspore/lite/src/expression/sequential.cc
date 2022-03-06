@@ -17,7 +17,6 @@
 
 namespace mindspore {
 namespace lite {
-
 void Sequential::Add(Node *node) { PushOp(node); }
 
 std::vector<EXPR *> Sequential::construct(const std::vector<EXPR *> &inputs) {

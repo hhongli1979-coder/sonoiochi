@@ -16,15 +16,15 @@
 
 #include "tools/benchmark_train/net_runner.h"
 #include "tools/benchmark_train/net_train.h"
-#include <math.h>
 #include <getopt.h>
-#include <stdio.h>
 #include <malloc.h>
+#include <cmath>
+#include <cstdio>
 #include <cstring>
-#include <chrono>
 #include <iostream>
 #include <fstream>
 #include <utility>
+#include <chrono>
 #include "include/api/types.h"
 #include "include/api/context.h"
 #include "include/api/serialization.h"
@@ -51,15 +51,10 @@ using mindspore::dataset::transforms::TypeCast;
 using mindspore::dataset::vision::Normalize;
 using mindspore::dataset::vision::Resize;
 
-constexpr int kPrintNum = 10;
-constexpr float kScalePoint = 255.0f;
-constexpr int kBatchSize = 2;
-constexpr int kNCHWDims = 4;
 constexpr int kNCHWCDim = 2;
 constexpr int kPrintTimes = 100;
-constexpr int kSaveEpochs = 3;
-constexpr float kGammaFactor = 0.7f;
-constexpr static int kElem2Print = 10;
+constexpr float kBetta1 = 0.9f;
+constexpr float kBetta2 = 0.999f;
 
 class Rescaler : public mindspore::TrainCallBack {
  public:
@@ -151,11 +146,11 @@ int NetRunner::InitAndFigureInputs() {
   MS_ASSERT(model_ != nullptr);
   mindspore::SoftMaxCrossEntropyCfg softmax_ce_cfg;
   softmax_ce_cfg.reduction = "none";
-  auto netWithLoss = mindspore::NN:: GraphWithLoss(graph_, mindspore::NN::SoftmaxCrossEntropy(softmax_ce_cfg));
+  auto netWithLoss = mindspore::NN::GraphWithLoss(graph_, mindspore::NN::SoftmaxCrossEntropy(softmax_ce_cfg));
   mindspore::AdamConfig AdamCfg;
-  AdamCfg.beta1_ = 0.9;
-  AdamCfg.beta2_ = 0.999;
-  AdamCfg.eps_= 1e-8;
+  AdamCfg.beta1_ = kBetta1;
+  AdamCfg.beta2_ = kBetta2;
+  AdamCfg.eps_ = 1e-8;
   AdamCfg.learning_rate_ = 1e-2;
   auto optimizer = mindspore::NN::Adam(net->trainable_params(), AdamCfg);
   status = model_->BuildTrain(mindspore::GraphCell(*netWithLoss), optimizer, {input, label}, context, cfg);
@@ -164,7 +159,7 @@ int NetRunner::InitAndFigureInputs() {
     MS_ASSERT(status != mindspore::kSuccess);
   }
 
-  acc_metrics_ = std::shared_ptr<AccuracyMetrics>(new AccuracyMetrics);
+  acc_metrics_ = std::make_shared<AccuracyMetrics>();
   MS_ASSERT(acc_metrics_ != nullptr);
   model_->InitMetrics({acc_metrics_.get()});
 
@@ -255,7 +250,7 @@ int NetRunner::CompareOutput(const std::vector<mindspore::MSTensor> &outputs) {
   if (!has_error) {
     float mean_bias;
     if (total_size != 0) {
-      mean_bias = total_bias / total_size * 100;
+      mean_bias = total_bias / total_size * kPrintTimes;
     } else {
       mean_bias = 0;
     }

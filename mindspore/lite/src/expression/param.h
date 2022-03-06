@@ -24,7 +24,6 @@
 
 namespace mindspore {
 namespace lite {
-
 class Param {
  public:
   enum Mode { NORMAL, UNIFORM, ONES, ZEROS, NOT_SUPPORTED };
@@ -55,7 +54,6 @@ class Param {
   size_t size_;
   std::vector<uint8_t> data_;
 };
-
 }  // namespace lite
 }  // namespace mindspore
 

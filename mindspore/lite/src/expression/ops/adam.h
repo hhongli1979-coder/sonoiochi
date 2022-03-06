@@ -43,7 +43,6 @@ class AdamM : public Node {
   EXPR *assign1_;
   EXPR *assign2_;
 };
-
 }  // namespace lite
 }  // namespace mindspore
 #endif  // MINDSPORE_LITE_SRC_EXPRESSION_OPS_ADAM_H_

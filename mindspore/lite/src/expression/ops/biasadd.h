@@ -39,7 +39,6 @@ class BiasAddGradM : public Node {
   explicit BiasAddGradM(const BiasAddM &bias);
   int UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) override;
 };
-
 }  // namespace lite
 }  // namespace mindspore
 #endif  // MINDSPORE_LITE_SRC_EXPRESSION_OPS_BIASADD_H_

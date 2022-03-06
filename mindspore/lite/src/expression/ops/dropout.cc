@@ -24,7 +24,6 @@
 #include "src/cxx_api/expression/node_impl.h"
 
 namespace mindspore {
-
 namespace NN {
 Node *DropOut(float ratio) {
   auto lite_node = lite::NN::DropOut(ratio);
@@ -32,7 +31,6 @@ Node *DropOut(float ratio) {
 }
 }  // namespace NN
 namespace lite {
-
 DropOutM::DropOutM(float ratio) {
   auto param = reinterpret_cast<DropoutParameter *>(calloc(1, sizeof(DropoutParameter)));
   if (param == nullptr) {
@@ -88,6 +86,5 @@ Node *DropOut(float ratio) {
   return node;
 }
 }  // namespace NN
-
 }  // namespace lite
 }  // namespace mindspore

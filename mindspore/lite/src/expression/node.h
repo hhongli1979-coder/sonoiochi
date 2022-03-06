@@ -33,12 +33,11 @@
 namespace mindspore {
 class NodeImpl;
 namespace schema {
-class TensorT;
-class CNodeT;
+struct TensorT;
+struct CNodeT;
 }  // namespace schema
 
 namespace lite {
-
 class Node {
  public:
   const std::string kGradName = "Gradients";

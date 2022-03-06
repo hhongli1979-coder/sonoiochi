@@ -23,7 +23,6 @@
 
 namespace mindspore {
 namespace lite {
-
 class DropOutM : public Node {
  public:
   DropOutM() = default;
@@ -37,7 +36,6 @@ class DropOutGradM : public Node {
   explicit DropOutGradM(DropOutM *node);
   int UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) override;
 };
-
 }  // namespace lite
 }  // namespace mindspore
 

@@ -17,7 +17,5 @@
 #include "src/cxx_api/expression/net_impl.h"
 
 namespace mindspore {
-
 NetData::~NetData() { net_->impl_->Release(); }
-
 }  // namespace mindspore

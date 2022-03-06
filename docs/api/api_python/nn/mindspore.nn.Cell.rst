@@ -285,12 +285,13 @@
 
     .. py:method:: recompute(**kwargs)
 
-        设置Cell重计算。Cell中的所有算子将被设置为重计算。如果一个算子的计算结果被输出到一些反向节点来进行梯度计算，且被设置成重计算，那么我们会在反向传播中重新计算它，而不去存储在前向传播中的中间激活层的计算结果。
+        设置Cell重计算。Cell中输出算子以外的所有算子将被设置为重计算。如果一个算子的计算结果被输出到一些反向节点来进行梯度计算，且被设置成重计算，那么我们会在反向传播中重新计算它，而不去存储在前向传播中的中间激活层的计算结果。
 
         .. note::
             - 如果计算涉及到诸如随机化或全局变量之类的操作，那么目前还不能保证等价。
             - 如果该Cell中算子的重计算API也被调用，则该算子的重计算模式以算子的重计算API的设置为准。
             - 该接口仅配置一次，即当父Cell配置了，子Cell不需再配置。
+            - Cell的输出算子默认不做重计算，这一点是基于我们减少内存占用的配置经验。如果一个Cell里面只有一个算子而且想要把这个算子设置为重计算的，那么请使用算子的重计算API。
             - 当应用了重计算且内存充足时，可以配置'mp_comm_recompute=False'来提升性能。
             - 当应用了重计算但内存不足时，可以配置'parallel_optimizer_comm_recompute=True'来节省内存。有相同融合group的Cell应该配置相同的parallel_optimizer_comm_recompute。
 
@@ -299,17 +300,68 @@
         - **mp_comm_recompute** (bool) – 表示在自动并行或半自动并行模式下，指定Cell内部由模型并行引入的通信操作是否重计算。默认值：True。
         - **parallel_optimizer_comm_recompute** (bool) – 表示在自动并行或半自动并行模式下，指定Cell内部由优化器并行引入的AllGather通信是否重计算。默认值：False。
 
-    .. py:method:: register_backward_hook(fn)
+    .. py:method:: register_forward_pre_hook(hook_fn)
 
-        设置网络反向hook函数。此函数仅在PyNative Mode下支持。
+        设置Cell对象的正向pre_hook函数。此函数仅在PyNative模式下支持。
 
         .. note::
-            - fn必须有如下代码定义。 `cell_name` 是已注册网络的名称。 `grad_input` 是传递给网络的梯度。 `grad_output` 是计算或者传递给下一个网络或者算子的梯度，这个梯度可以被修改或者返回。
-            - fn的返回值为Tensor或者None：fn(cell_name, grad_input, grad_output) -> Tensor or None。
+            - hook_fn必须有如下代码定义。 `cell_id` 是已注册Cell对象的信息，包括名称和ID。 `inputs` 是网络正向传播时Cell对象的输入数据。用户可以在hook_fn中打印输入数据或者返回新的输入数据。
+            - hook_fn返回新的输入数据或者None：hook_fn(cell_id, inputs) -> New inputs or None。
+            - 为了避免脚本在切换到图模式时运行失败，不建议在Cell对象的 `construct` 函数中调用 `register_forward_pre_hook(hook_fn)`。
 
         **参数：**
 
-        - **fn** (function) – 以梯度作为输入的hook函数。
+        - **hook_fn** (function) – 捕获Cell对象信息和正向输入数据的hook_fn函数。
+
+        **返回：**
+
+        - **handle** – 与hook_fn函数对应的handle对象。
+
+        **异常：**
+
+        - **TypeError** – 如果 `hook_fn` 不是Python函数。
+
+    .. py:method:: register_forward_hook(hook_fn)
+
+        设置Cell对象的正向hook函数。此函数仅在PyNative模式下支持。
+
+        .. note::
+            - hook_fn必须有如下代码定义。 `cell_id` 是已注册Cell对象的信息，包括名称和ID。 `inputs` 是网络正向传播时Cell对象的输入数据。 `outputs` 是网络正向传播时Cell对象的输出数据。用户可以在hook_fn中打印数据或者返回新的输出数据。
+            - hook_fn返回新的输出数据或者None：hook_fn(cell_id, inputs, outputs) -> New outputs or None。
+            - 为了避免脚本在切换到图模式时运行失败，不建议在Cell对象的 `construct` 函数中调用 `register_forward_hook(hook_fn)`。
+
+        **参数：**
+
+        - **hook_fn** (function) – 捕获Cell对象信息和正向输入，输出数据的hook_fn函数。
+
+        **返回：**
+
+        - **handle** – 与hook_fn函数对应的handle对象。
+
+        **异常：**
+
+        - **TypeError** – 如果 `hook_fn` 不是Python函数。
+
+    .. py:method:: register_backward_hook(hook_fn)
+
+        设置Cell对象的反向hook函数。此函数仅在PyNative模式下支持。
+
+        .. note::
+            - hook_fn必须有如下代码定义。 `cell_id` 是已注册Cell对象的信息，包括名称和ID。 `grad_input` 是反向传递给Cell对象的梯度。 `grad_output` 是Cell对象的反向输出梯度。用户可以在hook_fn中打印梯度数据或者返回新的输出梯度。
+            - hook_fn返回新的输出梯度或者None：hook_fn(cell_id, grad_input, grad_output) -> New grad_output or None。
+            - 为了避免脚本在切换到图模式时运行失败，不建议在Cell对象的 `construct` 函数中调用 `register_backward_hook(hook_fn)`。
+
+        **参数：**
+
+        - **hook_fn** (function) – 捕获Cell对象信息和反向输入，输出梯度的hook_fn函数。
+
+        **返回：**
+
+        - **handle** – 与hook_fn函数对应的handle对象。
+
+        **异常：**
+
+        - **TypeError** – 如果 `hook_fn` 不是Python函数。
 
     .. py:method:: remove_redundant_parameters()
 
@@ -338,7 +390,27 @@
 
         递归设置该Cell中的所有算子的并行策略为数据并行。
 
-        .. note:: 仅在全自动并行(AUTO_PARALLEL)模式下生效。
+        .. note:: 仅在图模式、全自动并行(AUTO_PARALLEL)模式下生效。
+
+    .. py:method:: shard(in_axes, out_axes, device="Ascend", level=0)
+
+        指定输入/输出Tensor的分布策略，其余算子的策略推导得到。在PyNative模式下，可以利用此方法指定某个Cell以图模式进行分布式执行。 in_axes/out_axes需要为元组类型，
+        其中的每一个元素指定对应的输入/输出的Tensor分布策略，可参考： `mindspore.ops.Primitive.shard` 的描述，也可以设置为None，会默认以数据并行执行。
+        其余算子的并行策略由输入输出指定的策略推导得到。
+        
+        .. note:: 需设置为PyNative模式，并且全自动并行(AUTO_PARALLEL)，同时设置 `set_auto_parallel_context` 中的搜索模式(search mode)为"sharding_propagation"，或半自动并行（SEMI_AUTO_PARALLEL)。
+
+        **参数：**
+
+        - **in_axes** (tuple) – 指定各输入的切分策略，输入元组的每个元素可以为元组或None，元组即具体指定输入每一维的切分策略，None则会默认以数据并行执行。
+        - **out_axes** (tuple) – 指定各输出的切分策略，用法同in_axes。
+        - **device** (string) - 指定执行设备，可以为["CPU", "GPU", "Ascend"]中任意一个，默认值："Ascend"。目前尚未使能。
+        - **level** (int) - 指定搜索切分策略的目标函数，即是最大化计算通信比、最小化内存消耗、最大化执行速度等。可以为[0, 1, 2]中任意一个，默认值：0。目前仅支持
+          最大化计算通信比，其余模式尚未使能。
+
+        **返回：**
+
+        Cell类型，Cell本身。
 
     .. py:method:: set_grad(requires_grad=True)
 

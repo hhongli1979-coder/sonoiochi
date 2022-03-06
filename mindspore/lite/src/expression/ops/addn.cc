@@ -18,7 +18,6 @@
 
 namespace mindspore {
 namespace lite {
-
 AddN::AddN(int dummy) {
   auto op_param = calloc(1, sizeof(OpParameter));
   if (op_param == nullptr) {
@@ -39,6 +38,5 @@ int AddN::UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) {
   cnode->primitive->value.value = prim;
   return RET_OK;
 }
-
 }  // namespace lite
 }  // namespace mindspore

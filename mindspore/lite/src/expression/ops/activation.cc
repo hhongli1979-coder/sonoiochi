@@ -21,7 +21,6 @@
 #include "src/cxx_api/expression/node_impl.h"
 
 namespace mindspore {
-
 namespace NN {
 Node *Relu() {
   auto lite_node = lite::NN::Relu();
@@ -36,11 +35,9 @@ Node *Sigmoid() {
   auto lite_node = lite::NN::Sigmoid();
   return NodeImpl::Connect(lite_node);
 }
-
 }  // namespace NN
 
 namespace lite {
-
 ActM::ActM(schema::ActivationType type) : Node() {
   auto op_param = malloc(sizeof(ActivationParameter));
   if (op_param == nullptr) {
@@ -61,14 +58,14 @@ std::vector<EXPR *> ActM::Grad(EXPR *yt) {
   PushOp(actGrad);
   auto param = reinterpret_cast<ActivationParameter *>(actGrad->OpParam());
   EXPR *ag = nullptr;
-  actGrad->expr()->SetSize(2);
+  actGrad->expr()->SetSize(C2NUM);
   if ((param->type_ == schema::ActivationType_SIGMOID) || (param->type_ == schema::ActivationType_TANH)) {
     ag = (*actGrad)({output(0), yt}).front();
   } else if ((param->type_ == schema::ActivationType_HSWISH) || (param->type_ == schema::ActivationType_HSIGMOID) ||
              (param->type_ == schema::ActivationType_RELU6)) {
     ag = (*actGrad)({yt, input(0)}).front();
   } else if (param->type_ == schema::ActivationType_GELU) {
-    actGrad->expr()->SetSize(3);
+    actGrad->expr()->SetSize(C3NUM);
     ag = (*actGrad)({yt, input(0), output(0)}).front();
   } else {
     ag = (*actGrad)({yt, output(0)}).front();

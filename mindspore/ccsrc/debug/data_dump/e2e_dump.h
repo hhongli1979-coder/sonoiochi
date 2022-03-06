@@ -20,6 +20,7 @@
 #include <dirent.h>
 #include <map>
 #include <string>
+#include <vector>
 
 #include "backend/common/session/kernel_graph.h"
 #include "runtime/device/device_address.h"
@@ -34,6 +35,19 @@ using mindspore::kernel::KernelLaunchInfo;
 class Debugger;
 #endif
 namespace mindspore {
+struct dump_data_t {
+  std::string dump_file_path;
+  char *data_ptr;
+  mindspore::TypeId data_type;
+  std::string format;
+  ShapeVector device_shape;
+  ShapeVector host_shape;
+  size_t data_size;
+  int32_t sub_format;
+  std::string in_out_str;
+  uint32_t slot;
+};
+
 class E2eDump {
  public:
   E2eDump() = default;
@@ -63,6 +77,11 @@ class E2eDump {
 
   static void DumpOutputImpl(const CNodePtr &node, bool trans_flag, const std::string &dump_path,
                              std::string *kernel_name, const Debugger *debugger);
+  // Dump input/output data without additional check, used for exception case only
+  static void DumpInputData(const CNodePtr &node, bool trans_flag, const std::string &dump_path,
+                            std::string *kernel_name);
+  static void DumpOutputData(const CNodePtr &node, bool trans_flag, const std::string &dump_path,
+                             std::string *kernel_name);
 
 #ifdef ENABLE_D
   static void DumpTensorToFile(const std::string &dump_path, const debugger::dump::DumpData &dump_data, char *data_ptr);
@@ -97,9 +116,10 @@ class E2eDump {
 #ifdef ENABLE_D
   static nlohmann::json ParseOverflowInfo(char *data_ptr);
 
-  template <typename T>
-  static bool ConvertFormatForTensorAndDump(std::string dump_path, const T &tensor, char *data_ptr,
-                                            const std::string &io, uint32_t slot);
+  static bool ConvertFormatForTensorAndDump(const dump_data_t &dump_tensor_info);
+
+  static void ConvertFormatForTensors(const std::vector<dump_data_t> &dump_tensor_vec, uint32_t start_idx,
+                                      uint32_t end_idx);
 #endif
 
   inline static unsigned int starting_graph_id = INT32_MAX;

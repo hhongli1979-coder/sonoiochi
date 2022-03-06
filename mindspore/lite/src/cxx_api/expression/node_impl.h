@@ -14,6 +14,9 @@
  * limitations under the License.
  */
 
+#ifndef MINDSPORE_LITE_SRC_CXX_API_EXPRESSION_NODE_IMPL_H_
+#define MINDSPORE_LITE_SRC_CXX_API_EXPRESSION_NODE_IMPL_H_
+
 #include <algorithm>
 #include <set>
 #include <memory>
@@ -24,12 +27,8 @@
 #include "src/expression/node.h"
 #include "src/expression/expr.h"
 
-#ifndef MINDSPORE_LITE_SRC_CXX_API_EXPRESSION_NODE_IMPL_H_
-#define MINDSPORE_LITE_SRC_CXX_API_EXPRESSION_NODE_IMPL_H_
-
 namespace mindspore {
 using lite::EXPR;
-class Node;
 class NodeSet {
  public:
   std::set<lite::Node *> set_;
@@ -67,7 +66,6 @@ class NodeImpl {
   Node *pnode_;
   lite::Node *node_;
 };
-
 }  // namespace mindspore
 
 #endif  // MINDSPORE_LITE_SRC_CXX_API_EXPRESSION_NODE_IMPL_H_

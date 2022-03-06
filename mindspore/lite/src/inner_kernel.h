@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -95,6 +95,11 @@ class InnerKernel : public Kernel {
                                             : schema::PrimitiveType_NONE;
   }
 
+  schema::QuantType quant_type() const override {
+    return (this->op_parameter_ != nullptr) ? schema::QuantType(this->op_parameter_->quant_type_)
+                                            : schema::QuantType_QUANT_NONE;
+  }
+
   const std::vector<mindspore::MSTensor> &inputs() override {
     if (inputs_.empty()) {
       std::transform(in_tensors_.begin(), in_tensors_.end(), std::back_inserter(inputs_), [](lite::Tensor *tensor) {
@@ -185,6 +190,7 @@ class InnerKernel : public Kernel {
   size_t workspace_size_ = 0;
   void *workspace_ = nullptr;
   const lite::Context *ms_context_ = nullptr;
+  std::unique_ptr<DtCostContext> dt_cost_context_ = nullptr;
 };
 }  // namespace mindspore::kernel
 

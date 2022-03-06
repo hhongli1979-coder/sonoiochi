@@ -28,11 +28,14 @@
 #include "utils/hash_map.h"
 #include "utils/hash_set.h"
 #include "runtime/graph_scheduler/control_node_scheduler.h"
-#include "runtime/graph_scheduler/rpc_node_scheduler.h"
 #include "runtime/graph_scheduler/actor/actor_set.h"
 #include "runtime/graph_scheduler/graph_compiler.h"
 #include "runtime/graph_scheduler/actor/actor_dump.h"
 #include "thread/actor_threadpool.h"
+
+#ifdef ENABLE_RPC_ACTOR
+#include "runtime/graph_scheduler/rpc_node_scheduler.h"
+#endif
 
 namespace mindspore {
 namespace runtime {
@@ -85,7 +88,8 @@ class GraphScheduler {
   DISABLE_COPY_AND_ASSIGN(GraphScheduler);
 
   // Set using the multi thread or single thread to execute the actor set by the execution time compared.
-  void SetActorExecutionStrategy(ActorSet *const actor_set, GraphExecutionStrategy strategy, double execution_time);
+  void SetActorExecutionStrategy(ActorSet *const actor_set, GraphExecutionStrategy strategy,
+                                 double execution_time) const;
 
   // The Global actors contain memory manager actor, recorder actor and debug actor.
   void BuildAndScheduleGlobalActor();
@@ -94,6 +98,8 @@ class GraphScheduler {
   ActorSetPtr Build(const GraphCompilerInfo &graph_compiler_info);
   // Link actors to DAG through the edge connection of graph and graph execution strategy.
   void Link(ActorSet *actor_set, const GraphCompilerInfo &graph_compiler_info);
+  // Optimize the actor DAG. For example, erase invalid data arrow, etc.
+  void Optimize(ActorSet *const actor_set);
 
   // The processing of actors build.
   std::vector<DataSourceActorPtr> BuildDataSourceActor(const GraphCompilerInfo &graph_compiler_info,
@@ -207,8 +213,10 @@ class GraphScheduler {
   // In the control flow, used to build and link control actor.
   ControlNodeScheduler control_node_scheduler_;
 
+#ifdef ENABLE_RPC_ACTOR
   // Used to build and link for rpc actors.
   std::unique_ptr<RpcNodeScheduler> rpc_node_scheduler_{nullptr};
+#endif
 
   // The id of global actor.
   AID memory_manager_aid_;

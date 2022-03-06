@@ -128,11 +128,12 @@ class MS_API NetTrain {
 
   int Init();
   int RunNetTrain();
-  static float *ReadFileBuf(const char *file, size_t *size);
+  static float *ReadFileBuf(const std::string file, size_t *size);
   template <typename T>
   static float CompareData(const float *refOutput, int size, const T *msTensorData) {
     size_t errorCount = 0;
     float meanError = 0;
+    std::cout << "Out tensor size is: " << size << std::endl;
     std::cout << "Data of model output: ";
     for (int j = 0; j < std::min(50, size); j++) {
       std::cout << static_cast<float>(msTensorData[j]) << " ";

@@ -19,19 +19,31 @@
 
 #include <string>
 #include <memory>
+#include <chrono>
 #include "proto/comm.pb.h"
-#include "ps/core/node.h"
+#include "ps/core/abstract_node.h"
 #include "distributed/constants.h"
 
 namespace mindspore {
 namespace distributed {
 namespace cluster {
 using ps::core::ActorAddress;
+using ps::core::GeneralResponseMsg;
+using ps::core::NodeCommand;
+
+// The timeout in milliseconds for one lookup.
+constexpr uint32_t kDefaultLookupTimeout = 5000;
+
+// The time in milliseconds between two lookup operations.
+constexpr uint32_t kLookupInterval = 100;
+
 // Actor route table proxy for nodes like workers and server. This class helps update actor route table in scheduler
 // across the network.
 class ActorRouteTableProxy {
  public:
-  explicit ActorRouteTableProxy(const std::shared_ptr<ps::core::Node> &node) : node_(node) {}
+  explicit ActorRouteTableProxy(const std::shared_ptr<ps::core::AbstractNode> &node,
+                                uint32_t lookup_timeout = kDefaultLookupTimeout)
+      : node_(node), lookup_timeout_(std::chrono::milliseconds(lookup_timeout)) {}
   ~ActorRouteTableProxy() = default;
 
   // Register actor address to the route table stored in scheduler.
@@ -45,8 +57,13 @@ class ActorRouteTableProxy {
 
  private:
   // The node variable helps proxy to communicate with scheduler, e.g., SendMessage.
-  std::shared_ptr<ps::core::Node> node_;
+  std::shared_ptr<ps::core::AbstractNode> node_;
+
+  // The timeout window for lookup route operation because time of route lookup_timeout of each process is different.
+  std::chrono::milliseconds lookup_timeout_;
 };
+
+using ActorRouteTableProxyPtr = std::shared_ptr<ActorRouteTableProxy>;
 }  // namespace cluster
 }  // namespace distributed
 }  // namespace mindspore

@@ -24,7 +24,6 @@
 
 namespace mindspore {
 namespace lite {
-
 class TransposeM : public Node {
  public:
   TransposeM() = default;
@@ -49,7 +48,6 @@ class TransposeM : public Node {
 namespace NN {
 Node *Transpose(const std::vector<int> &permute);
 }  // namespace NN
-
 }  // namespace lite
 }  // namespace mindspore
 #endif  // MINDSPORE_LITE_SRC_EXPRESSION_OPS_TRANSPOSE_H_

@@ -144,26 +144,12 @@ const std::vector<int> NetImpl::InputShape(int idx) { return net_->InputShape(id
 
 const std::vector<int> NetImpl::OutputShape(int idx) { return net_->OutputShape(idx); }
 
-void NetImpl::ReplaceNet(Graph *g, std::shared_ptr<Net> n) {
-  /*auto net = g->net_;
-  auto impl = g->net_->impl_;
-  auto lite_net = impl->net();
-  lite_net->set_impl(nullptr);
-  net->impl_ = nullptr;*/
-  g->net_data_->net().swap(n);
-}
-
-
-
-
-
+void NetImpl::ReplaceNet(Graph *g, std::shared_ptr<Net> n) { g->net_data_->net().swap(n); }
 
 class NetImplSetUp {
  public:
   NetImplSetUp() { CreateExpressionLoader(NetImpl::Import); }
 };
-
-static NetImplSetUp dummy;
 
 namespace NN {
 Net *Sequential() {
@@ -208,7 +194,5 @@ Net *NetWithLoss(Graph *g, Node *loss) {
   }
   return NetWithLoss(net, loss);
 }
-
 }  // namespace NN
-
 }  // namespace mindspore

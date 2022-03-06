@@ -34,7 +34,6 @@ Node *Add() {
 }  // namespace NN
 
 namespace lite {
-
 // Common Arithmetic Functionality
 ArithmeticM::ArithmeticM(schema::PrimitiveType type) : Node() {
   auto op_param = malloc(sizeof(ArithmeticParameter));
@@ -43,7 +42,7 @@ ArithmeticM::ArithmeticM(schema::PrimitiveType type) : Node() {
     return;
   }
   SetOpParam(op_param);
-  expr()->SetSize(2);
+  expr()->SetSize(C2NUM);
   set_primitive(type);
 }
 
@@ -164,8 +163,6 @@ Node *Div() {
   auto a = new DivM(0);
   return a;
 }
-
 }  // namespace NN
-
 }  // namespace lite
 }  // namespace mindspore

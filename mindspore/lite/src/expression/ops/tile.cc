@@ -22,7 +22,7 @@
 namespace mindspore {
 namespace lite {
 TileM::TileM(const std::vector<int> &multiples) : Node() {
-  expr()->SetSize(2);
+  expr()->SetSize(C2NUM);
   TileParameter *param = reinterpret_cast<TileParameter *>(calloc(1, sizeof(TileParameter)));
   if (param == nullptr) {
     MS_LOG(ERROR) << " cannot allocate ConvParameter";
@@ -31,7 +31,7 @@ TileM::TileM(const std::vector<int> &multiples) : Node() {
   SetOpParam(param);
   set_name(UniqueName("Tile"));
   set_primitive(schema::PrimitiveType_TileFusion);
-  Node::CreateConstTensor(1, {static_cast<int32_t>(multiples.size())}, kNumberTypeInt32, KHWC, "axis",
+  Node::CreateConstTensor(C1NUM, {static_cast<int32_t>(multiples.size())}, kNumberTypeInt32, KHWC, "axis",
                           multiples.data());
 }
 
@@ -58,6 +58,5 @@ Node *Tile(const std::vector<int> &multiples) {
   return node;
 }
 }  // namespace NN
-
 }  // namespace lite
 }  // namespace mindspore

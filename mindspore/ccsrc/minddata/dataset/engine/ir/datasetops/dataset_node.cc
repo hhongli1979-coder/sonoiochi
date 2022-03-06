@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -225,6 +225,11 @@ DatasetNode::DatasetNode(const std::shared_ptr<DatasetCache> &dataset_cache) : D
 
 std::shared_ptr<DatasetNode> DatasetNode::SetNumWorkers(int32_t num_workers) {
   num_workers_ = num_workers;
+  return shared_from_this();
+}
+
+std::shared_ptr<DatasetNode> DatasetNode::SetConnectorQueueSize(int32_t connector_queue_size) {
+  connector_que_size_ = connector_queue_size;
   return shared_from_this();
 }
 
@@ -627,7 +632,7 @@ Status DatasetNode::GetDatasetSize(const std::shared_ptr<DatasetSizeGetter> &siz
     *dataset_size = dataset_size_;
     return Status::OK();
   }
-  if (!IsSizeDefined()) {
+  if (!IsSizeDefined() && size_getter != nullptr) {
     RETURN_IF_NOT_OK(size_getter->DryRun(shared_from_this(), dataset_size));
     dataset_size_ = *dataset_size;
     return Status::OK();
@@ -657,6 +662,7 @@ Status DatasetNode::ValidateParams() {
 Status DatasetNode::to_json(nlohmann::json *out_json) {
   nlohmann::json args;
   args["num_parallel_workers"] = num_workers_;
+  args["connector_queue_size"] = connector_que_size_;
   *out_json = args;
   return Status::OK();
 }

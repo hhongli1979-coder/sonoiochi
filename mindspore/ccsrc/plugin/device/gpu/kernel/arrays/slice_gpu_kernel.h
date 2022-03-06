@@ -14,16 +14,15 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_GPU_ARRAYS_SLICE_GPU_KERNEL_H_
-#define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_GPU_ARRAYS_SLICE_GPU_KERNEL_H_
-
+#ifndef MINDSPORE_CCSRC_PLUGIN_DEVICE_GPU_KERNEL_ARRAYS_SLICE_GPU_KERNEL_H_
+#define MINDSPORE_CCSRC_PLUGIN_DEVICE_GPU_KERNEL_ARRAYS_SLICE_GPU_KERNEL_H_
 #include <vector>
 #include <string>
 #include <utility>
 #include <algorithm>
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
 #include "plugin/device/gpu/kernel/gpu_kernel_factory.h"
-#include "plugin/device/gpu/kernel/cuda_impl/slice_impl.cuh"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/slice_impl.cuh"
 
 namespace mindspore {
 namespace kernel {
@@ -41,11 +40,10 @@ constexpr auto kIdx4 = 4;
 constexpr auto kIdx5 = 5;
 constexpr auto kIdx6 = 6;
 
-template <typename T>
+template <typename T, typename S = int64_t>
 class SliceFwdGpuKernelMod : public NativeGpuKernelMod {
  public:
-  SliceFwdGpuKernelMod()
-      : is_null_input_(false), input_size_(0), output_size_(0), workspace_size_(0), kernel_name_("Slice") {}
+  SliceFwdGpuKernelMod() { kernel_name_ = "Slice"; }
   ~SliceFwdGpuKernelMod() override = default;
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
@@ -56,6 +54,9 @@ class SliceFwdGpuKernelMod : public NativeGpuKernelMod {
 
     T *input = GetDeviceAddress<T>(inputs, 0);
     T *output = GetDeviceAddress<T>(outputs, 0);
+    if (is_dynamic_attr_ && !get_dynamic_attr_value_) {
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', fail to get value of the dynamic attr!";
+    }
 
     size_t input_rank = input_shape_.size();
     switch (input_rank) {
@@ -102,11 +103,15 @@ class SliceFwdGpuKernelMod : public NativeGpuKernelMod {
   }
 
   bool Init(const CNodePtr &kernel_node) override {
-    kernel_name_ = AnfAlgo::GetCNodeName(kernel_node);
+    kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
+    kernel_node_ = kernel_node;
     (void)CheckParam(kernel_node);
-
-    auto input_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
-    auto out_shape = AnfAlgo::GetOutputDeviceShape(kernel_node, 0);
+    if (is_dynamic_attr_ && !get_dynamic_attr_value_) {
+      InitSizeLists();
+      return true;
+    }
+    auto input_shape = AnfAlgo::GetInputDeviceShapeAdaptively(kernel_node, 0);
+    auto out_shape = AnfAlgo::GetOutputDeviceShapeAdaptively(kernel_node, 0);
     is_null_input_ =
       CHECK_SHAPE_NULL(input_shape, kernel_name_, "input") || CHECK_SHAPE_NULL(out_shape, kernel_name_, "output");
     if (is_null_input_) {
@@ -128,12 +133,12 @@ class SliceFwdGpuKernelMod : public NativeGpuKernelMod {
 
     // transpose begin and size for NHWC data
     auto data_format = AnfAlgo::GetInputFormat(kernel_node, 0);
-    if (data_format == "NHWC") {
+    if (data_format == kOpFormat_NHWC) {
       std::swap(begin_[1], begin_[kIdx3]);
       std::swap(begin_[1], begin_[kIdx2]);
       std::swap(size_[1], size_[kIdx3]);
       std::swap(size_[1], size_[kIdx2]);
-    } else if (data_format == "NDHWC") {
+    } else if (data_format == kOpFormat_NDHWC) {
       std::swap(begin_[1], begin_[kIdx4]);
       std::swap(begin_[1], begin_[kIdx3]);
       std::swap(begin_[1], begin_[kIdx2]);
@@ -147,23 +152,60 @@ class SliceFwdGpuKernelMod : public NativeGpuKernelMod {
     return true;
   }
 
+  void ResetResource() noexcept override {
+    ResetSizeLists();
+    begin_.clear();
+    size_.clear();
+    input_shape_.clear();
+    input_size_ = 0;
+    output_size_ = 0;
+    is_null_input_ = false;
+    kernel_name_ = "Slice";
+    is_dynamic_attr_ = false;
+    get_dynamic_attr_value_ = false;
+  }
+
  protected:
   void InitSizeLists() override {
     input_size_list_.push_back(input_size_);
     output_size_list_.push_back(output_size_);
+    if (is_dynamic_attr_) {
+      InitDynamicAttrSizeLists(kernel_node_.lock());
+    }
+  }
+
+  inline void InitDynamicAttrSizeLists(const CNodePtr &kernel_node) {
+    if (get_dynamic_attr_value_) {
+      std::vector<size_t> dynamic_attr_indexs = {kBeginIndex_, kSizeIndex_};
+      for (size_t index : dynamic_attr_indexs) {
+        size_t input_size = sizeof(S);
+        for (size_t x : AnfAlgo::GetInputDeviceShapeAdaptively(kernel_node, index)) {
+          input_size *= x;
+        }
+        input_size_list_.push_back(input_size);
+      }
+    } else {
+      input_size_list_.push_back(0);
+      input_size_list_.push_back(0);
+    }
   }
 
  private:
   void CheckParam(const CNodePtr &kernel_node) {
-    size_t input_num = AnfAlgo::GetInputTensorNum(kernel_node);
-    if (input_num != 1) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of inputs should be 1, but got " << input_num;
+    size_t input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
+    constexpr size_t kDynamicSliceInputNum = 3;
+    if (input_num != 1 && input_num != kDynamicSliceInputNum) {
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of inputs should be 1 or " << kDynamicSliceInputNum
+                        << ", but got " << input_num;
     }
-    size_t output_num = AnfAlgo::GetOutputTensorNum(kernel_node);
+    if (input_num == kDynamicSliceInputNum) {
+      is_dynamic_attr_ = true;
+    }
+    size_t output_num = common::AnfAlgo::GetOutputTensorNum(kernel_node);
     if (output_num != 1) {
       MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of outputs should be 1, but got " << output_num;
     }
-    auto input_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
+    auto input_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
     const size_t kInputNumUpperLimit = 7;
     if (input_shape.size() > kInputNumUpperLimit) {
       MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the dimension of input cannot be greater than 7, but got "
@@ -173,8 +215,19 @@ class SliceFwdGpuKernelMod : public NativeGpuKernelMod {
       MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the dimension of input cannot be equal to 0, but got "
                         << input_shape.size();
     }
-    auto size = GetAttr<std::vector<int64_t>>(kernel_node, "size");
-    auto begin = GetAttr<std::vector<int64_t>>(kernel_node, "begin");
+    std::vector<int64_t> size, begin;
+    if (!is_dynamic_attr_) {
+      size = GetAttr<std::vector<int64_t>>(kernel_node, "size");
+      begin = GetAttr<std::vector<int64_t>>(kernel_node, "begin");
+    } else {
+      if (GetDynamicAttrIntValue(kernel_node, kBeginIndex_, &begin) &&
+          GetDynamicAttrIntValue(kernel_node, kSizeIndex_, &size)) {
+        get_dynamic_attr_value_ = true;
+      }
+      if (!get_dynamic_attr_value_) {
+        return;
+      }
+    }
 
     if (size.size() != input_shape.size() || begin.size() != input_shape.size()) {
       MS_LOG(EXCEPTION) << "For '" << kernel_name_
@@ -182,9 +235,8 @@ class SliceFwdGpuKernelMod : public NativeGpuKernelMod {
                         << "of size: " << size.size() << ", the dimension of begin: " << begin.size()
                         << ", the dimension of input_x: " << input_shape.size();
     }
-    const int64_t kDynamicShape = -1;
     for (size_t i = 0; i < input_shape.size(); i++) {
-      if (size[i] == kDynamicShape) {
+      if (size[i] == -1) {
         size[i] = input_shape[i] - begin[i];
       }
       if (input_shape[i] <= 0 || size[i] <= 0) {
@@ -207,14 +259,15 @@ class SliceFwdGpuKernelMod : public NativeGpuKernelMod {
   std::vector<int32_t> size_;
   std::vector<int32_t> input_shape_;
 
-  bool is_null_input_;
-
-  size_t input_size_;
-  size_t output_size_;
-  size_t workspace_size_;
-  std::string kernel_name_;
+  size_t input_size_{0};
+  size_t output_size_{0};
+  bool is_null_input_{false};
+  bool is_dynamic_attr_{false};
+  bool get_dynamic_attr_value_{false};
+  static constexpr size_t kBeginIndex_{1};
+  static constexpr size_t kSizeIndex_{2};
 };
 }  // namespace kernel
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_GPU_ARRAYS_SLICE_GPU_KERNEL_H_
+#endif  // MINDSPORE_CCSRC_PLUGIN_DEVICE_GPU_KERNEL_ARRAYS_SLICE_GPU_KERNEL_H_
