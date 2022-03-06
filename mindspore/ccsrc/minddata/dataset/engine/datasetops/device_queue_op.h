@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -87,6 +87,10 @@ class DeviceQueueOp : public PipelineOp {
   void StopWaiting() { ascend_keep_waiting_ = false; }
 #endif
 
+#ifdef ENABLE_GPUQUE
+  Status ClearDevice();
+#endif
+
   Status GetDataInfo(DATA_INFO *data_info);
 
   // Name: Print()
@@ -129,7 +133,6 @@ class DeviceQueueOp : public PipelineOp {
   // Description: Print info when first batch send successful in sink_mode
   void PrintEndInfoWhenFirstBatch(bool *first_push_flag);
 
- private:
 #ifdef ENABLE_TDTQUE
   void WaitContinueSignal() const;
   Status SendDataToAscend();

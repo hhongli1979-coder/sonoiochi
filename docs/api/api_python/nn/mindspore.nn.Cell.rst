@@ -314,9 +314,11 @@
         - **hook_fn** (function) – 捕获Cell对象信息和正向输入数据的hook_fn函数。
 
         **返回：**
+
         - **handle** – 与hook_fn函数对应的handle对象。
 
         **异常：**
+
         - **TypeError** – 如果 `hook_fn` 不是Python函数。
 
     .. py:method:: register_forward_hook(hook_fn)
@@ -333,9 +335,11 @@
         - **hook_fn** (function) – 捕获Cell对象信息和正向输入，输出数据的hook_fn函数。
 
         **返回：**
+
         - **handle** – 与hook_fn函数对应的handle对象。
 
         **异常：**
+
         - **TypeError** – 如果 `hook_fn` 不是Python函数。
 
     .. py:method:: register_backward_hook(hook_fn)
@@ -352,9 +356,11 @@
         - **hook_fn** (function) – 捕获Cell对象信息和反向输入，输出梯度的hook_fn函数。
 
         **返回：**
+
         - **handle** – 与hook_fn函数对应的handle对象。
 
         **异常：**
+
         - **TypeError** – 如果 `hook_fn` 不是Python函数。
 
     .. py:method:: remove_redundant_parameters()
@@ -384,7 +390,7 @@
 
         递归设置该Cell中的所有算子的并行策略为数据并行。
 
-        .. note:: 仅在全自动并行(AUTO_PARALLEL)模式下生效。
+        .. note:: 仅在图模式、全自动并行(AUTO_PARALLEL)模式下生效。
 
     .. py:method:: shard(in_axes, out_axes, device="Ascend", level=0)
 
@@ -392,7 +398,7 @@
         其中的每一个元素指定对应的输入/输出的Tensor分布策略，可参考： `mindspore.ops.Primitive.shard` 的描述，也可以设置为None，会默认以数据并行执行。
         其余算子的并行策略由输入输出指定的策略推导得到。
         
-        .. note:: 需设置为PyNative模式，并且全自动并行(AUTO_PARALLEL)，同时设置`set_auto_parallel_context`中的搜索模式(search mode)为"sharding_propagation"，或半自动并行（SEMI_AUTO_PARALLEL)。
+        .. note:: 需设置为PyNative模式，并且全自动并行(AUTO_PARALLEL)，同时设置 `set_auto_parallel_context` 中的搜索模式(search mode)为"sharding_propagation"，或半自动并行（SEMI_AUTO_PARALLEL)。
 
         **参数：**
 
