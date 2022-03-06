@@ -2,7 +2,7 @@ branch=`git branch --show-current`
 git diff -u --binary upstream/master -- mindspore/lite > export.diff
 git diff -u --binary upstream/master -- mindspore/core >> export.diff
 git diff -u --binary upstream/master -- mindspore/ccsrc >> export.diff
-git diff -u --binary upstream/master -- include/api >> export.diff
+# git diff -u --binary upstream/master -- include/api >> export.diff
 if [ "$1" != "" ]; then
  name=$1
 else
