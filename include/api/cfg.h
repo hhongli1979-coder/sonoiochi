@@ -85,6 +85,13 @@ class AdamConfig {
   bool use_nesterov_ = false;
 };
 
+class SoftMaxCrossEntropyCfg {
+ public:
+  std::string reduction = "mean"; /**<  Specifies reduction mode. The optional values are "none", "mean", "sum" */
+ private:
+  bool sparse_ = false;
+};
+
 class DenseConfig {
  public:
   int in_channels_;       /**< The number of channels in the input space */

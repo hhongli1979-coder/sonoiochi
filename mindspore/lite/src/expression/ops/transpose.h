@@ -33,6 +33,11 @@ class TransposeM : public Node {
     auto trans = new TransposeM(res);
     return (*trans)({in}).front();
   }
+  static EXPR *TransposeHWC2CHW(EXPR *in) {
+    std::vector<int> res = {0, 3, 1, 2};
+    auto trans = new TransposeM(res);
+    return (*trans)({in}).front();
+  }
   int UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) override;
   std::vector<EXPR *> Grad(EXPR *yt) override;
 

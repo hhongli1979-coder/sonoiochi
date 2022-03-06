@@ -36,6 +36,7 @@
 #include "include/dataset/datasets.h"
 #include "include/dataset/vision_lite.h"
 #include "include/dataset/transforms.h"
+#include "include/api/cfg.h"
 
 using mindspore::AccuracyMetrics;
 using mindspore::Model;
@@ -143,7 +144,9 @@ int NetRunner::InitAndFigureInputs() {
 
   model_ = new mindspore::Model();
   MS_ASSERT(model_ != nullptr);
-  auto netWithLoss = mindspore::NN::GraphWithLoss(graph_, mindspore::NN::SoftmaxCrossEntropy());
+  mindspore::SoftMaxCrossEntropyCfg softmax_ce_cfg;
+  softmax_ce_cfg.reduction = "none";
+  auto netWithLoss = mindspore::NN:: GraphWithLoss(graph_, mindspore::NN::SoftmaxCrossEntropy(softmax_ce_cfg));
   mindspore::AdamConfig AdamCfg;
   AdamCfg.beta1_ = kBetta1;
   AdamCfg.beta2_ = kBetta2;

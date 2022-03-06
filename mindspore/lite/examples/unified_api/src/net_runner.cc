@@ -137,18 +137,20 @@ void NetRunner::InitAndFigureInputs() {
   MS_ASSERT(model_ != nullptr);
 
   if (build_expr_ == true) {
-    auto lenet = std::make_shared<Lenet5>();
+    // auto lenet = std::make_shared<Lenet5>();
+    auto lenet =  new Lenet5;
     graph_ = new mindspore::Graph(lenet);
     MS_ASSERT(graph_ != nullptr);
-    auto graphWithLoss = mindspore::NN::GraphWithLoss(graph_, mindspore::NN::SoftmaxCrossEntropy());
-    mindspore::AdamConfig AdamCfg;
-    AdamCfg.learning_rate_ = 1e-2;
-    auto optimizer = mindspore::NN::Adam(lenet->trainable_params(), AdamCfg);
-    auto inputM = mindspore::NN::Input({batch_size_, 32, 32, 1});
-    auto labelM = mindspore::NN::Input({batch_size_, 10});
-    auto label = labelM->Create("label");
-    auto input = inputM->Create("input");
-    status = model_->BuildTrain(mindspore::GraphCell(*graphWithLoss), optimizer, {input, label}, context, cfg);
+    mindspore::SoftMaxCrossEntropyCfg sf_cfg;
+    auto graph_with_loss = mindspore::NN::GraphWithLoss(graph_, mindspore::NN::SoftmaxCrossEntropy(sf_cfg));
+    mindspore::AdamConfig adam_cfg;
+    adam_cfg.learning_rate_ = 1e-3;
+    auto optimizer = mindspore::NN::Adam(lenet->trainable_params(), adam_cfg);
+    auto input_node = mindspore::NN::Input({batch_size_, 32, 32, 1});
+    auto label_node = mindspore::NN::Input({batch_size_, 10});
+    auto input = input_node->Create("input");
+    auto label = label_node->Create("label");
+    status = model_->BuildTrain(mindspore::GraphCell(*graph_with_loss), optimizer, {input, label}, context, cfg);
     if (status != mindspore::kSuccess) {
       std::cout << "Error " << status << " during build of backward graph ";
       MS_ASSERT(status != mindspore::kSuccess);
@@ -179,7 +181,6 @@ void NetRunner::InitAndFigureInputs() {
   batch_size_ = nhwc_input_dims.at(0);
   h_ = nhwc_input_dims.at(1);
   w_ = nhwc_input_dims.at(kNCHWCDim);
-  std::cout << "h_=" << h_ << "w_=" << w_ << std::endl;
 }
 
 float NetRunner::CalculateAccuracy(int max_tests) {
@@ -189,7 +190,8 @@ float NetRunner::CalculateAccuracy(int max_tests) {
   test_ds_ = test_ds_->Map({&resize, &typecast_f}, {"image"});
 
   TypeCast typecast(mindspore::DataType::kNumberTypeInt32);
-  test_ds_ = test_ds_->Map({&typecast}, {"label"});
+  auto one_hot_op = mindspore::dataset::transforms::OneHot(10);
+  test_ds_ = test_ds_->Map({&typecast, &one_hot_op}, {"label"});
   test_ds_ = test_ds_->Batch(batch_size_, true);
 
   model_->Evaluate(test_ds_, {});
@@ -206,8 +208,8 @@ int NetRunner::InitDB() {
   train_ds_ = train_ds_->Map({&resize, &typecast_f}, {"image"});
 
   TypeCast typecast(mindspore::DataType::kNumberTypeInt32);
-  train_ds_ = train_ds_->Map({&typecast}, {"label"});
-
+  auto one_hot_op = mindspore::dataset::transforms::OneHot(10);
+  train_ds_ = train_ds_->Map({&typecast, &one_hot_op}, {"label"});
   train_ds_ = train_ds_->Batch(batch_size_, true);
 
   if (verbose_) {

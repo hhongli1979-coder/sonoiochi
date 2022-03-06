@@ -58,6 +58,19 @@ PoolingM::PoolingM(const PoolingConfig &cfg) : Node() {
   pool_param->act_type_ = ActType_No;
 }
 
+std::vector<EXPR *> PoolingM::construct(const std::vector<EXPR *> &inputs) {
+  auto in = inputs;
+  auto x = in.front();
+  if (x->format() != NHWC && x->dims().size() == 4) {
+    x = TransposeM::TransposeCHW2HWC(x);
+    x->node()->set_name(name() + "/" + x->node()->name());
+    PushOp(x->node());
+    in.at(0) = x;
+  }
+  auto y = Node::construct(in);
+  return y;
+}
+
 int PoolingM::GetMode(std::string mode) {
   const std::vector<std::string> list = {"same", "valid"};
   auto itr = std::find(list.begin(), list.end(), mode);

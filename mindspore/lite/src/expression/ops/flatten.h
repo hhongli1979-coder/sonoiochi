@@ -29,6 +29,7 @@ class FlattenM : public Node {
   explicit FlattenM([[maybe_unused]] int dummy);
   std::vector<EXPR *> Grad(EXPR *expr) override;
   int UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) override;
+  std::vector<EXPR *> construct(const std::vector<EXPR *> &inputs) override;
 };
 }  // namespace lite
 }  // namespace mindspore
