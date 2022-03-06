@@ -175,12 +175,13 @@ void NetRunner::InitAndFigureInputs() {
   model_->InitMetrics({acc_metrics_.get()});
 
   auto inputs = model_->GetInputs();
-  MS_ASSERT(inputs.size() >= 1);
+  MS_ASSERT(inputs.size() >= 2);
   auto nhwc_input_dims = inputs.at(0).Shape();
 
   batch_size_ = nhwc_input_dims.at(0);
   h_ = nhwc_input_dims.at(1);
   w_ = nhwc_input_dims.at(kNCHWCDim);
+  sparse_sf_ = (inputs.at(1).DataType() == mindspore::DataType::kNumberTypeInt32) ? true : false;
 }
 
 float NetRunner::CalculateAccuracy(int max_tests) {
@@ -189,7 +190,7 @@ float NetRunner::CalculateAccuracy(int max_tests) {
   Resize resize({h_, w_});
   test_ds_ = test_ds_->Map({&resize, &typecast_f}, {"image"});
 
-  if (build_expr_) {
+  if (!sparse_sf_) {
     TypeCast typecast_int(mindspore::DataType::kNumberTypeInt32);
     TypeCast typecast_float(mindspore::DataType::kNumberTypeFloat32);
     auto one_hot_op = mindspore::dataset::transforms::OneHot(10);
@@ -213,7 +214,7 @@ int NetRunner::InitDB() {
   Resize resize({h_, w_});
   train_ds_ = train_ds_->Map({&resize, &typecast_f}, {"image"});
 
-  if (build_expr_) {
+  if (!sparse_sf_) {
     TypeCast typecast_int(mindspore::DataType::kNumberTypeInt32);
     TypeCast typecast_float(mindspore::DataType::kNumberTypeFloat32);
     auto one_hot_op = mindspore::dataset::transforms::OneHot(10);
