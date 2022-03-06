@@ -277,6 +277,7 @@ ShapeVector AscendDeviceAddress::GetDeviceShape(ShapeVector *host_shape) const {
       host_shape->clear();
       *host_shape = host_shape_;
     }
+    MS_DEV_LOG() << "Start padding shape, ori shape: " << *host_shape << ", format: " << format_;
     *host_shape = trans::PaddingShape(*host_shape, format_);
     device_shape = trans::TransShapeToDevice(*host_shape, format_, node_index.first, node_index.second, type_id_);
   }
@@ -534,6 +535,7 @@ bool AscendDeviceAddress::ConvertFormatAndSyncHostToDevice(const ShapeVector &sh
   if (format_ == kOpFormat_FRAC_NZ) {
     device_shape = trans::TransShapeToDevice(host_shape, format_, node_index.first, node_index.second, type_id_);
   } else {
+    MS_DEV_LOG() << "Start padding shape, ori shape: " << host_shape << ", format: " << format_;
     host_shape = trans::PaddingShape(host_shape, format_);
     device_shape = trans::TransShapeToDevice(host_shape, format_, node_index.first, node_index.second, type_id_);
   }

@@ -810,6 +810,12 @@ static inline uint64_t GetCurrentUSec() {
   return static_cast<uint64_t>(tv.tv_usec + tv.tv_sec * 1000000);
 }
 
+/**
+ * Get that development logs back
+ * */
+#define MS_DEV_LOG() \
+  MSLOG_IF(mindspore::INFO, (mindspore::common::GetEnv("DEV_LOG") == "1"), mindspore::NoExceptionType)
+
 #define PROF_START(stage) uint64_t start_usec_##stage = mindspore::GetCurrentUSec()
 #define PROF_END(stage)                                                                                     \
   do {                                                                                                      \
