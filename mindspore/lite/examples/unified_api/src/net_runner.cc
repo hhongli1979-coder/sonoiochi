@@ -144,7 +144,7 @@ void NetRunner::InitAndFigureInputs() {
     mindspore::SoftMaxCrossEntropyCfg sf_cfg;
     auto graph_with_loss = mindspore::NN::GraphWithLoss(graph_, mindspore::NN::SoftmaxCrossEntropy(sf_cfg));
     mindspore::AdamConfig adam_cfg;
-    adam_cfg.learning_rate_ = 1e-3;
+    adam_cfg.learning_rate_ = 0.003;
     auto optimizer = mindspore::NN::Adam(lenet->trainable_params(), adam_cfg);
     auto input_node = mindspore::NN::Input({batch_size_, 32, 32, 1});
     auto label_node = mindspore::NN::Input({batch_size_, 10});
@@ -189,9 +189,15 @@ float NetRunner::CalculateAccuracy(int max_tests) {
   Resize resize({h_, w_});
   test_ds_ = test_ds_->Map({&resize, &typecast_f}, {"image"});
 
-  TypeCast typecast(mindspore::DataType::kNumberTypeInt32);
-  auto one_hot_op = mindspore::dataset::transforms::OneHot(10);
-  test_ds_ = test_ds_->Map({&typecast, &one_hot_op}, {"label"});
+  if (build_expr_) {
+    TypeCast typecastint(mindspore::DataType::kNumberTypeInt32);
+    TypeCast typecastfloat(mindspore::DataType::kNumberTypeFloat32);
+    auto one_hot_op = mindspore::dataset::transforms::OneHot(10);
+    test_ds_ = test_ds_->Map({&typecastint, &one_hot_op, &typecastfloat}, {"label"});
+  } else {
+    TypeCast typecast(mindspore::DataType::kNumberTypeInt32);
+    test_ds_ = test_ds_->Map({&typecast}, {"label"});
+  }
   test_ds_ = test_ds_->Batch(batch_size_, true);
 
   model_->Evaluate(test_ds_, {});
@@ -207,9 +213,15 @@ int NetRunner::InitDB() {
   Resize resize({h_, w_});
   train_ds_ = train_ds_->Map({&resize, &typecast_f}, {"image"});
 
-  TypeCast typecast(mindspore::DataType::kNumberTypeInt32);
-  auto one_hot_op = mindspore::dataset::transforms::OneHot(10);
-  train_ds_ = train_ds_->Map({&typecast, &one_hot_op}, {"label"});
+  if (build_expr_) {
+    TypeCast typecastint(mindspore::DataType::kNumberTypeInt32);
+    TypeCast typecastfloat(mindspore::DataType::kNumberTypeFloat32);
+    auto one_hot_op = mindspore::dataset::transforms::OneHot(10);
+    train_ds_ = train_ds_->Map({&typecastint, &one_hot_op, &typecastfloat}, {"label"});
+  } else {
+    TypeCast typecast(mindspore::DataType::kNumberTypeInt32);
+    train_ds_ = train_ds_->Map({&typecast}, {"label"});
+  }
   train_ds_ = train_ds_->Batch(batch_size_, true);
 
   if (verbose_) {
