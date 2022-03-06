@@ -33,7 +33,7 @@ Node *Flatten() {
 
 namespace lite {
 FlattenM::FlattenM(int dummy) {
-  auto param = reinterpret_cast<OpParameter *>(calloc(1, sizeof(OpParameter)));
+  auto param = reinterpret_cast<OpParameter *>(calloc(C1NUM, sizeof(OpParameter)));
   if (param == nullptr) {
     MS_LOG(ERROR) << "Cannot allocate parameter";
     return;
@@ -46,7 +46,7 @@ FlattenM::FlattenM(int dummy) {
 std::vector<EXPR *> FlattenM::construct(const std::vector<EXPR *> &inputs) {
   auto in = inputs;
   auto x = in.front();
-  if (x->format() != NCHW && x->dims().size() == 4) {
+  if (x->format() != NCHW && x->dims().size() == C4NUM) {
     x = TransposeM::TransposeHWC2CHW(x);
     x->node()->set_name(name() + "/" + x->node()->name());
     PushOp(x->node());

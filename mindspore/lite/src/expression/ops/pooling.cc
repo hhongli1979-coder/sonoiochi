@@ -61,7 +61,7 @@ PoolingM::PoolingM(const PoolingConfig &cfg) : Node() {
 std::vector<EXPR *> PoolingM::construct(const std::vector<EXPR *> &inputs) {
   auto in = inputs;
   auto x = in.front();
-  if (x->format() != NHWC && x->dims().size() == 4) {
+  if (x->format() != NHWC && x->dims().size() == C4NUM) {
     x = TransposeM::TransposeCHW2HWC(x);
     x->node()->set_name(name() + "/" + x->node()->name());
     PushOp(x->node());

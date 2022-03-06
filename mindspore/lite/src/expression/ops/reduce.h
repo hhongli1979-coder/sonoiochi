@@ -37,7 +37,6 @@ namespace NN {
 Node *ReduceMean(bool keep_dims, const std::vector<int> &axis);
 Node *ReduceSum(bool keep_dims, const std::vector<int> &axis);
 }  // namespace NN
-
 }  // namespace lite
 }  // namespace mindspore
 #endif  // MINDSPORE_LITE_SRC_EXPRESSION_OPS_REDUCE_H_
