@@ -56,12 +56,23 @@ void NodeManager::ReAddNodeIfNotExists(const std::string node_id, const std::str
   core::ClusterConfig &clusterConfig = PSContext::instance()->cluster_config();
   std::unordered_map<std::string, NodeInfo> recovery_node_infos = clusterConfig.initial_registered_nodes_infos;
 
+  if (registered_nodes_info_.find(node_id) != registered_nodes_info_.end()) {
+    MS_LOG(ERROR) << "1111111111111111111";
+  } else {
+    MS_LOG(ERROR) << "2222222222222222222";
+  }
   if (recovery_node_infos.find(node_id) != recovery_node_infos.end()) {
+    MS_LOG(ERROR) << "3333333333333333333";
+  } else {
+    MS_LOG(ERROR) << "4444444444444444444";
+  }
+
+  if (registered_nodes_info_.find(node_id) == registered_nodes_info_.end() && recovery_node_infos.find(node_id) != recovery_node_infos.end()) {
     recovery_node_infos[node_id].is_alive = true;
     recovery_node_infos[node_id].ip_ = ip;
     recovery_node_infos[node_id].port_ = static_cast<uint16_t>(port);
     registered_nodes_info_[node_id] = recovery_node_infos[node_id];
-    MS_LOG(INFO) << "The node id: " << node_id << " is recovery successful!"
+    MS_LOG(ERROR) << "The node id: " << node_id << " is recovery successful!"
                  << ", ip: " << ip << ", port: " << port;
   }
 }

@@ -138,6 +138,8 @@ void SchedulerNode::ProcessHeartbeat(const std::shared_ptr<TcpServer> &server,
   HeartbeatMessage heartbeat_message;
   CHECK_RETURN_TYPE(heartbeat_message.ParseFromArray(data, SizeToInt(size)));
 
+  MS_LOG(ERROR) << "------------ received hb from node " << heartbeat_message.node_id();
+
   std::string node_id = heartbeat_message.node_id();
 
   HeartbeatRespMessage heartbeat_resp_message;
@@ -170,6 +172,18 @@ void SchedulerNode::ProcessHeartbeat(const std::shared_ptr<TcpServer> &server,
   if (!server->SendMessage(conn, meta, Protos::PROTOBUF, heartbeat_resp_message.SerializeAsString().data(),
                            heartbeat_resp_message.ByteSizeLong())) {
     MS_LOG(WARNING) << "Send heart beat failed.";
+  }
+
+  // Re-Add the missing node into node manager.
+  node_manager_.ReAddNodeIfNotExists(node_id, heartbeat_message.ip(), heartbeat_message.port());
+  if (node_manager_.IsAllNodesRegistered()) {
+    is_ready_ = true;
+    MS_LOG(INFO) << "There are " << node_manager_.worker_num() << " workers and " << node_manager_.server_num()
+                 << " servers registered to scheduer, so the scheduler send meta data to worker/server.";
+    node_manager_.UpdateNodesInfo();
+    node_manager_.UpdateClusterState(ClusterState::CLUSTER_READY);
+    PersistMetaData();
+    wait_start_cond_.notify_all();
   }
 }
 

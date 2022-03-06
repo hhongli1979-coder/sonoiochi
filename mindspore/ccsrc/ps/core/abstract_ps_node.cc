@@ -111,7 +111,7 @@ bool AbstractPSNode::InitClientToScheduler() {
   });
   client_to_scheduler_thread_->detach();
 
-  uint32_t timeout = 30;
+  uint32_t timeout = 10;
   bool wait_res = client_to_scheduler_->WaitConnected(timeout);
   if (!wait_res) {
     is_ready_ = true;
@@ -126,21 +126,29 @@ bool AbstractPSNode::HandleHeartbeatTimeout() {
     if (!stop_heartbeat_.load()) {
       stop_heartbeat_ = true;
       while (!heartbeat_stopped_.load()) {
-        MS_LOG(INFO) << "Waiting for heartbeat to stop...";
+        MS_LOG(ERROR) << "Waiting for heartbeat to stop...";
         uint32_t interval = 1000;
         std::this_thread::sleep_for(std::chrono::milliseconds(interval));
       }
     }
 
     // Reconnect to the scheduler.
-    MS_LOG(INFO) << "Try to reconnect to the scheduler...";
-    auto success = InitClientToScheduler();
-    if (success) {
-      MS_LOG(INFO) << "Reinit the client to scheduler successfully.";
-      // Restart the heartbeat.
-      stop_heartbeat_ = false;
-      heartbeat_stopped_ = false;
-      StartHeartbeatTimer();
+    MS_LOG(ERROR) << "The heartbeat thread has been stopped successfully.";
+
+    bool success = false;
+    while (!success) {
+      MS_LOG(ERROR) << "Trying to reconnect to the scheduler...";
+      success = InitClientToScheduler();
+      if (success) {
+        MS_LOG(ERROR) << "Connection to the scheduler has been establised successfully.";
+        // Restart the heartbeat.
+        stop_heartbeat_ = false;
+        heartbeat_stopped_ = false;
+        StartHeartbeatTimer();
+	break;
+      } else {
+        MS_LOG(ERROR) << "Failed to establish connection to the scheduler.";
+      }
     }
   });
   stop_heartbeat_thread->detach();
