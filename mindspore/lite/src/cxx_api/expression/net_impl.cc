@@ -151,7 +151,7 @@ class NetImplSetUp {
   NetImplSetUp() { CreateExpressionLoader(NetImpl::Import); }
 };
 
-NetImplSetUp dummy;
+NetImplSetUp expression_registrator;
 
 namespace NN {
 Net *Sequential() {
