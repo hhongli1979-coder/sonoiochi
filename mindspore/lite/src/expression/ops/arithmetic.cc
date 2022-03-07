@@ -29,6 +29,10 @@ namespace mindspore {
 namespace NN {
 Node *Add() {
   auto lite_node = lite::NN::Add();
+  if (lite_node == nullptr) {
+  MS_LOG(ERROR) << "Cannot allocate lite_node";
+  return nullptr;
+  }
   return NodeImpl::Connect(lite_node);
 }
 }  // namespace NN
@@ -93,14 +97,33 @@ std::vector<EXPR *> DivM::Grad(EXPR *yt) {
   auto y = input(1);
   auto o = output(0);
   auto div_op = NN::Div();
+  if (div_op == nullptr) {
+    MS_LOG(ERROR) << "Cannot allocate div_op";
+    return {};
+  }
+  PushOp(div_op);
   auto neg_op = NN::Neg();
+  if (neg_op == nullptr) {
+    MS_LOG(ERROR) << "Cannot allocate neg_op";
+    return {};
+  }
+  PushOp(neg_op);
   auto mul_op = NN::Mul();
+  if (mul_op == nullptr) {
+    MS_LOG(ERROR) << "Cannot allocate mul_op";
+    return {};
+  }
+  PushOp(mul_op);
   auto bc_x = (*div_op)({yt, y}).front();
   auto bc_y = (*neg_op)((*mul_op)({bc_x, o})).front();
   return binop_grad_common(x, y, bc_x, bc_y);
 }
 int DivM::UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) {
-  auto prim = new schema::RealDivT;
+  auto prim = new (std::nothrow) schema::RealDivT;
+  if (prim == nullptr) {
+    MS_LOG(ERROR) << "Cannot allocate primitive";
+    return RET_ERROR;
+  }
   cnode->primitive->value.value = prim;
   return RET_OK;
 }
@@ -111,10 +134,19 @@ MulM::MulM(int dummy) : ArithmeticM(schema::PrimitiveType_MulFusion) { set_name(
 
 std::vector<EXPR *> MulM::Grad(EXPR *yt) {
   auto mul_dx = NN::Mul();
+  if (mul_dx == nullptr) {
+    MS_LOG(ERROR) << "Cannot allocate mul dx";
+    return {};
+  }
+  PushOp(mul_dx);
   auto mul_dy = NN::Mul();
+  if (mul_dy == nullptr) {
+    MS_LOG(ERROR) << "Cannot allocate mul_dy";
+    return {};
+  }
+  PushOp(mul_dy);
   auto x = input(0);
   auto y = input(1);
-
   auto bc_dx = (*mul_dx)({y, yt}).front();
   auto bc_dy = (*mul_dy)({x, yt}).front();
   return binop_grad_common(x, y, bc_dx, bc_dy);
@@ -122,6 +154,10 @@ std::vector<EXPR *> MulM::Grad(EXPR *yt) {
 
 int MulM::UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) {
   auto prim = new schema::MulFusionT;
+  if (prim == nullptr) {
+    MS_LOG(ERROR) << "Cannot allocate prim";
+    return RET_ERROR;
+  }
   prim->activation_type = schema::ActivationType_NO_ACTIVATION;
   cnode->primitive->value.value = prim;
   return RET_OK;
@@ -135,11 +171,20 @@ std::vector<EXPR *> SubM::Grad(EXPR *yt) {
   auto x = input(0);
   auto y = input(1);
   auto neg = NN::Neg();
+  if (neg == nullptr) {
+    MS_LOG(ERROR) << "Cannot allocate neg";
+    return {};
+  }
+  PushOp(neg);
   auto neg_grad = (*neg)({yt}).front();
   return binop_grad_common(x, y, yt, neg_grad);
 }
 int SubM::UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) {
-  auto prim = new schema::SubFusionT;
+  auto prim = new (std::nothrow) schema::SubFusionT;
+  if (prim == nullptr) {
+    MS_LOG(ERROR) << "Cannot allocate prim";
+    return RET_ERROR;
+  }
   prim->activation_type = schema::ActivationType_NO_ACTIVATION;
   cnode->primitive->value.value = prim;
   return RET_OK;
@@ -148,19 +193,36 @@ static ImportReg SubReg(schema::PrimitiveType_SubFusion, ReturnNode<SubM>);
 
 namespace NN {
 Node *Add() {
-  auto a = new AddM(0);
+  auto a = new (std::nothrow) AddM(0);
+  if (a == nullptr) {
+    MS_LOG(ERROR) << "Cannot allocate a";
+    return nullptr;
+  }
   return a;
 }
 Node *Sub() {
-  auto a = new SubM(0);
+  auto a = new (std::nothrow) SubM(0);
+  if (a == nullptr) {
+    MS_LOG(ERROR) << "Cannot allocate a";
+    return nullptr;
+  }
   return a;
 }
+
 Node *Mul() {
-  auto a = new MulM(0);
+  auto a = new (std::nothrow) MulM(0);
+  if (a == nullptr) {
+    MS_LOG(ERROR) << "Cannot allocate a";
+    return nullptr;
+  }
   return a;
 }
 Node *Div() {
-  auto a = new DivM(0);
+  auto a = new (std::nothrow) DivM(0);
+  if (a == nullptr) {
+    MS_LOG(ERROR) << "Cannot allocate a";
+    return nullptr;
+  }
   return a;
 }
 }  // namespace NN
