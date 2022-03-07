@@ -1858,6 +1858,19 @@ test_case_math_ops = [
         'block': P.Real(),
         'desc_inputs': [[2, 2]],
         'skip': ['backward']}),
+    ('Median', {
+        'block': P.Median(global_median=False, axis=0, keepdim=False),
+        'desc_inputs': [Tensor(np.array([[1.0, 7.0, 6.0], [5.0, 1.0, 3.0], [9.0, 17.0, 1.0]]).astype(np.float32))],
+        'desc_bprop': [],
+        'skip': ['backward']}),
+    ('MedianGrad', {
+        'block': G.MedianGrad(global_median=False, axis=0, keepdim=False),
+        'desc_inputs': (Tensor(np.array([21, 56, 31]).astype(np.int32)),
+                        Tensor(np.array([[1, 2, 3], [4, 5, 6], [7, 8, 9]]).astype(np.int32)),
+                        Tensor(np.array([4, 5, 6]).astype(np.int32)),
+                        Tensor(np.array([1, 1, 1]).astype(np.int64))),
+        'desc_bprop': [],
+        'skip': ['backward']}),
 ]
 
 test_case_nn_ops = [
