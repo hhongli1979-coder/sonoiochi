@@ -107,7 +107,7 @@ Status Model::Evaluate(std::shared_ptr<dataset::Dataset> ds, std::vector<TrainCa
 }
 
 Status Model::Build(GraphCell lossGraphCell, Node *optimizer, std::vector<Expr *> inputs,
-                         const std::shared_ptr<Context> &model_context, const std::shared_ptr<TrainCfg> &train_cfg) {
+                    const std::shared_ptr<Context> &model_context, const std::shared_ptr<TrainCfg> &train_cfg) {
   std::stringstream err_msg;
   if (impl_ == nullptr) {
     impl_ = std::make_shared<ModelImpl>();

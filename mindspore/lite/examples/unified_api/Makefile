@@ -21,8 +21,7 @@ CFLAGS := -Ofast -std=c++17 -fno-rtti \
         -I ./msl/runtime \
         -I ./msl/runtime/include \
         -I ./msl/runtime/minddata \
-        -I ./msl/tools/third_party/flatbuffers/include \
-		-I ./include/api
+        -I ./msl/tools/third_party/flatbuffers/include
 
 
 ifeq ($(TARGET),arm64)
