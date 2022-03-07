@@ -6,6 +6,7 @@ models_path=${system_test}/models_train
 epoch_num=1
 threads=1
 in_folder=${base}/trc/system_test/train_io
+PATH=$PATH:/opt/tools/platform-tools
 #debug="gdb --args"
 #debug="valgrind --leak-check=full --log-file=valgrind.txt"
 
@@ -30,8 +31,8 @@ LD_LIBRARY_PATH=${base}/mindspore/lite/build/src:${base}/mindspore/lite/build/mi
 function run_script() {
   pushd ${base}/mindspore/lite/test/st
   ./scripts/run_net_train.sh -r ${base}/trc/system_test/release \
-    -m  ${base}/trc/system_test/export_models \
-    -c ${base}/trc/models_ms_train.cfg \
+    -m  ${base}/trc/system_test/models_train \
+    -c ${base}/trc/expression/models_ms_train.cfg \
     -i ${base}/trc/system_test/train_io \
     -e ${backend} \
     -d 66J0218B22000854 -q 2 ${epoch_num} ${valgrind}
@@ -68,11 +69,16 @@ case "${test_case}" in
       model_name=lenet
       model_path=${model_name}_export_train.ms
       run_test
-   ;;
+      ;;
    4)
-      backend=train
+      backend=x86_train
+      run_script
+      ;;
+   5) 
+      backend=arm64_train
       run_script_lock
-   ;;
+      ;;
+   
 esac
 
 

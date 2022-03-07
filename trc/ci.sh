@@ -7,7 +7,7 @@ fi
 list="$(git diff --name-only ${repo} mindspore/lite) "
 list+="$(git diff --name-only ${repo} mindspore/core) "
 list+="$(git diff --name-only ${repo} mindspore/ccsrc) "
-# list+="$(git diff --name-only ${repo} include/api)"
+list+="$(git diff --name-only ${repo} include/api)"
 if [ -z "${list// }" ]; then
   echo "not change in files"
   exit 0

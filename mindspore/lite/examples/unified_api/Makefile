@@ -16,12 +16,13 @@ OBJ:=$(SRC:.cc=.o)
 INF_SRC:=src/inference.cc
 INF_OBJ:=$(INF_SRC:.cc=.o)
 
-CFLAGS := -Ofast -std=c++17  \
+CFLAGS := -Ofast -std=c++17 -fno-rtti \
 	-I . \
         -I ./msl/runtime \
         -I ./msl/runtime/include \
         -I ./msl/runtime/minddata \
-        -I ./msl/tools/third_party/flatbuffers/include
+        -I ./msl/tools/third_party/flatbuffers/include \
+		-I ./include/api
 
 
 ifeq ($(TARGET),arm64)
