@@ -239,6 +239,10 @@ class DataFrame(PlanOpMixin):
     def to_numpy(self, dtype=None, copy=False, na_value=no_default):
         return self.backend_frame.to_numpy(dtype, copy, na_value)
 
+    def droplevel(self, level, axis=0):
+        output_dataframe = self._qc.default_to_pandas(df=self, df_method=self.droplevel, level=level, axis=axis)
+        return output_dataframe
+
     def to_csv(self,
                path_or_buf=None,
                sep=',',
@@ -445,6 +449,10 @@ class DataFrame(PlanOpMixin):
         output_dataframe = self._qc.isin(input_dataframe=self, values=values)
         return output_dataframe
 
+    def notna(self):
+        output_dataframe = self._qc.default_to_pandas(df=self, df_method=self.notna)
+        return output_dataframe
+
     def dropna(self, axis=0, how='any', thresh=None, subset=None, inplace=False):
         output_dataframe = self._qc.dropna(self, axis, how, thresh, subset, inplace)
         return output_dataframe
@@ -551,6 +559,20 @@ class DataFrame(PlanOpMixin):
                                             func,
                                             fill_value=fill_value,
                                             overwrite=overwrite)
+        return output_dataframe
+
+    def stack(self, level=-1, dropna=True):
+        output_dataframe = self._qc.default_to_pandas(df=self,
+                                                      df_method=self.stack,
+                                                      level=level,
+                                                      dropna=dropna)
+        return output_dataframe
+
+    def unstack(self, level=-1, fill_value=None):
+        output_dataframe = self._qc.default_to_pandas(df=self,
+                                                      df_method=self.unstack,
+                                                      level=level,
+                                                      fill_value=fill_value)
         return output_dataframe
 
     def cumsum(self, axis=None, skipna=True, *args, **kwargs):
@@ -759,6 +781,30 @@ class DataFrame(PlanOpMixin):
 
     def sort_values(self, by, axis=0, ascending=True, inplace=False, kind='quicksort', na_position='last', ignore_index=False, key=None):
         sorted_dataframe = self._qc.sort_values(self, by=by, axis=axis, ascending=ascending, inplace=inplace, kind=kind, na_position=na_position, ignore_index=ignore_index, key=key)
+        return sorted_dataframe
+
+    def sort_index(self,
+                   axis=0,
+                   level=None,
+                   ascending=True,
+                   inplace=False,
+                   kind='quicksort',
+                   na_position='last',
+                   sort_remaining=True,
+                   ignore_index=False,
+                   key=None,
+    ):
+        sorted_dataframe = self._qc.default_to_pandas(df=self,
+                                                      df_method=self.sort_index,
+                                                      axis=axis,
+                                                      level=level,
+                                                      ascending=ascending,
+                                                      inplace=inplace,
+                                                      kind=kind,
+                                                      na_position=na_position,
+                                                      sort_remaining=sort_remaining,
+                                                      ignore_index=ignore_index,
+                                                      key=key)
         return sorted_dataframe
 
     def set_index(
