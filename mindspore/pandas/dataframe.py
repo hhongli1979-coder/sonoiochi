@@ -35,13 +35,12 @@ from .iterator import DataFrameIterator
 class DataFrame(PlanOpMixin):
     def __init__(self, backend_frame=None, index=None, columns=None):
         super(DataFrame, self).__init__()
-        if backend_frame is not None:
-            # Materialize the input data into a DataFrame
-            if isinstance(backend_frame, BaseFrame):
-                self.backend_frame = backend_frame
-            else:
-                from .compiler.query_compiler import QueryCompiler as qc
-                self.backend_frame = qc.create_backend_frame(backend_frame, index=index, columns=columns)
+        # Materialize the input data into a DataFrame
+        if isinstance(backend_frame, BaseFrame):
+            self.backend_frame = backend_frame
+        else:
+            from .compiler.query_compiler import QueryCompiler as qc
+            self.backend_frame = qc.create_backend_frame(backend_frame, index=index, columns=columns)
 
         if config.mode == 'lazy':
             from .compiler.query_plan import LogicalPlanBuilder as qc
