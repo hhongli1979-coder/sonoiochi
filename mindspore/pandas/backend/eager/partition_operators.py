@@ -51,15 +51,18 @@ def reduce(partitions, reduce_func, axis=0):
     return output_parts
 
 
-def to_pandas(partitions):
-    if isinstance(partitions[0,0].get(), pandas.Series) and partitions.shape[1] == 1:
+def to_pandas(partitions, force_series=False):
+    if partitions.shape[1] == 1:
         output_df = pandas.concat([row_part[0].get() for row_part in partitions])
-    elif isinstance(partitions[0,0].get(), pandas.Series) and partitions.shape[0] == 1:
+    elif (isinstance(partitions[0,0].get(), pandas.Series) or force_series) and partitions.shape[0] == 1:
         output_df = pandas.concat([col_part.get() for col_part in partitions[0]])
     else:
         row_dfs = [pandas.concat([part.get() for part in row_parts], axis=1) for row_parts in partitions]
         output_df = pandas.concat(row_dfs)
+    if force_series and  isinstance(output_df, pandas.DataFrame):
+        output_df = output_df.squeeze()
     return output_df
+
 
 def values(partitions):
     if isinstance(partitions[0,0].get(), pandas.Series) and partitions.shape[1] == 1:

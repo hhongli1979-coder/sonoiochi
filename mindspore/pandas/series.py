@@ -66,7 +66,7 @@ class Series(PlanOpMixin):
                 print(part.data)
                 print('frame type = ', type(part.data))
         '''
-        return self.backend_frame.to_pandas().__repr__()
+        return self.backend_frame.to_pandas(force_series=True).__repr__()
 
     def __len__(self):
         return len(self.index)
@@ -75,7 +75,7 @@ class Series(PlanOpMixin):
         return self.backend_frame.to_numpy(dtype, copy, na_value).flatten()
 
     def to_pandas(self):
-        return self.backend_frame.to_pandas()
+        return self.backend_frame.to_pandas(force_series=True)
 
     def to_frame(self, name=None):
         from .dataframe import DataFrame

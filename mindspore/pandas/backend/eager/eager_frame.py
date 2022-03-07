@@ -217,9 +217,9 @@ class EagerFrame(BaseFrame):
         output_partitions = self.ops.axis_repartition(self.partitions, axis=axis, by=by, by_data=by_data)
         return EagerFrame(output_partitions)
 
-    def to_pandas(self):
+    def to_pandas(self, force_series=False):
         self.ops.flush(self.partitions)
-        return self.ops.to_pandas(self.partitions)
+        return self.ops.to_pandas(self.partitions, force_series)
 
     def values(self):
         self.ops.flush(self.partitions)
@@ -572,7 +572,16 @@ class EagerFrame(BaseFrame):
     def series_like(self):
         if self.partition_shape[1] != 1:
             return False
+        cols_one = True
+        rows_one = True
         for i in range(self.partition_shape[0]):
-            if self.partitions[i, 0].num_cols != 1:
-                return False
-        return True
+            p = self.partitions[i,0]
+            # in future more the container_type check to the pandas factory to suppport different types in future
+            if p.num_cols <= 1:
+                cols_one = False
+            if p.num_rows <= 1:
+                rows_one = False
+        if cols_one or rows_one:
+            return True
+        else: 
+            return False

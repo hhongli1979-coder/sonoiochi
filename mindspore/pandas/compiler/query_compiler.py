@@ -118,14 +118,16 @@ class QueryCompiler:
         fold_func = ff.max(axis=axis, skipna=skipna, level=level, numeric_only=numeric_only, **kwargs)
 
         frame = input_dataframe.backend_frame.fold(fold_func)
-        return mpd.DataFrame(backend_frame=frame)
+        return mpd.Series(backend_frame=frame)
 
     @classmethod
     def min(cls, input_dataframe, axis=None, skipna=None, level=None, numeric_only=None, **kwargs):
         fold_func = ff.min(axis=axis, skipna=skipna, level=level, numeric_only=numeric_only, **kwargs)
 
         frame = input_dataframe.backend_frame.fold(fold_func)
-        return mpd.DataFrame(backend_frame=frame)
+        if frame.series_like:
+            return mpd.Series(backend_frame=frame)
+        return mpd.Series(backend_frame=frame)
 
     @classmethod
     def from_numpy(cls, input_array):
@@ -353,7 +355,7 @@ class QueryCompiler:
         This function is not called from any external pandas API.
         """
         frame = input_dataframe.backend_frame.get_columns(columns)
-        if (is_scalar(columns) or len(columns) == 1) and frame.series_like:
+        if is_scalar(columns)  and frame.series_like:
             return mpd.Series(frame)
         return mpd.DataFrame(frame)
 
@@ -363,7 +365,9 @@ class QueryCompiler:
         This function is not called from any external pandas API.
         """
         frame = input_dataframe.backend_frame.get_rows(indexes)
-        return mpd.DataFrame(frame)
+        input_type = type(input_dataframe)
+        return input_type(frame)
+        #return mpd.DataFrame(frame)
 
     @classmethod
     def getitem_row_array_with_pred(cls, input_dataframe, columns, lhs: str, op: str, rhs: int):
@@ -599,6 +603,8 @@ class QueryCompiler:
         reduce_func = ff.all(axis=axis, bool_only=bool_only, skipna=skipna, level=level, **kwargs)
 
         frame = input_dataframe.backend_frame.reduce(reduce_func)
+        if level ==None or isinstance(input_dataframe, mpd.Series):
+           return mpd.Series(backend_frame=frame)
         return mpd.DataFrame(backend_frame=frame)
 
     @classmethod
@@ -606,6 +612,8 @@ class QueryCompiler:
         reduce_func = ff.any(axis=axis, bool_only=bool_only, skipna=skipna, level=level, **kwargs)
 
         frame = input_dataframe.backend_frame.reduce(reduce_func)
+        if level == None or isinstance(input_dataframe, mpd.Series):
+           return mpd.Series(backend_frame=frame)
         return mpd.DataFrame(backend_frame=frame)
 
     @classmethod
@@ -622,12 +630,10 @@ class QueryCompiler:
         validated_func = cls._validate_and_get_func(func)
         wrapped_func = ff.apply(validated_func, **kwargs)
         result = df.backend_frame.reduce(wrapped_func, axis=axis)
-        if isinstance(df, mpd.DataFrame):
-            return mpd.DataFrame(result)
-        elif isinstance(df, mpd.Series):
+        if isinstance(df, mpd.Series) or result.series_like:
             return mpd.Series(result)
         else:
-            raise RuntimeError(f"The input type {type(df)} has not supported.")
+            return mpd.DataFrame(result)
 
     @classmethod
     def _validate_and_get_func(cls, func):
@@ -691,11 +697,17 @@ class QueryCompiler:
         return mpd.DataFrame(backend_frame=frame)
 
     @classmethod
-    def view(cls, indexer, row_ids, col_ids):
-        if len(row_ids) > 1 and len(col_ids) > 1:
+    def view(cls, indexer, row_ids, col_ids, return_df=False):
+        #if len(col_ids) > 1:
+        # output is a series if we changed rows or columns to 1 
+        # if input was already 1, we take type of input
+        if return_df:
             return_type = mpd.DataFrame
-        else:
+        elif (len(row_ids) == 1 ) or (len(col_ids) == 1 ):
             return_type = mpd.Series
+        else:
+            return_type = mpd.DataFrame
+
         frame = indexer._backend_frame.view(rows_index=row_ids, columns_index=col_ids)
         if return_type == mpd.Series and frame.partition_shape[1] != 1:
             frame.transpose()
@@ -863,7 +875,7 @@ class QueryCompiler:
     def duplicated(cls, input_dataframe, subset=None, keep="first"):
         import hashlib
         df = input_dataframe[subset] if subset is not None else input_dataframe
-        if len(df.columns) > 1:
+        if isinstance(df, mpd.DataFrame) and len(df.columns) > 1:
             hashed = df.apply(
                 lambda s: hashlib.new("md5", str(tuple(s)).encode()).hexdigest(), axis=1
             )

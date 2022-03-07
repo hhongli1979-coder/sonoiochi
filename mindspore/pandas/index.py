@@ -13,7 +13,7 @@ class _BaseIndex:
         self._df = obj
         self._backend_frame = obj.backend_frame
 
-    def get_index_results(self, row_ids, col_ids):
+    def get_index_results(self, row_ids, col_ids, dataframe_result=False):
         """
         Get the indexing results.
 
@@ -24,7 +24,7 @@ class _BaseIndex:
         Returns:
             EagerFrame, the dataframe results.
         """
-        result = qc.view(self, row_ids, col_ids)
+        result = qc.view(self, row_ids, col_ids, dataframe_result)
         return result
 
     def _get_row_and_column_loc(self, key):
@@ -130,7 +130,11 @@ class _Loc(_BaseIndex):
         """
         row_loc, col_loc = self._get_row_and_column_loc(key)
         row_ids, col_ids = self._get_row_and_column_ids(row_loc, col_loc)
-        result = self.get_index_results(row_ids, col_ids)
+        if isinstance(key, list):
+            dataframe_output = True
+        else:
+            dataframe_output = False
+        result = self.get_index_results(row_ids, col_ids, dataframe_output)
 
         return result
 
@@ -203,7 +207,11 @@ class _ILoc(_BaseIndex):
         """
         row_loc, col_loc = self._get_row_and_column_loc(key)
         row_ids, col_ids = self._get_row_and_column_ids(row_loc, col_loc)
-        result = self.get_index_results(row_ids, col_ids)
+        if isinstance(key, list):
+            dataframe_output = True
+        else:
+            dataframe_output = False
+        result = self.get_index_results(row_ids, col_ids, dataframe_output)
 
         return result
 

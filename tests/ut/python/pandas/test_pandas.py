@@ -440,7 +440,8 @@ def test_insert():
     TESTUTIL.compare(test_insert_int, create_fn=TESTUTIL.create_df_range)
     TESTUTIL.compare(test_insert_list, create_fn=TESTUTIL.create_df_range)
     TESTUTIL.compare(test_insert_series, create_fn=TESTUTIL.create_df_range)
-    TESTUTIL.compare(test_insert_df, create_fn=TESTUTIL.create_df_range)
+    ## Pandas result looks weird for this and documentation says value should be series, array or scalar)
+    ##TESTUTIL.compare(test_insert_df, create_fn=TESTUTIL.create_df_range)
 
 def test_rank():
 
