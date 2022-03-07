@@ -31,9 +31,6 @@
 
 namespace mindspore::lite {
 namespace {
-#ifdef ENABLE_MINDRT
-constexpr int kDefaultParallelNum = 2;
-#endif
 const constexpr int kMaxLiteContextDeviceNums = 2;
 const constexpr int kMaxInnerContextDeviceNums = 3;
 }  // namespace
@@ -123,7 +120,11 @@ int InnerContext::Init() {
     }
 
 #ifdef ENABLE_MINDRT
+#ifdef OPERATOR_PARALLELISM
+    int actor_parallel_thread = this->enable_parallel_ ? (this->thread_num_ > 2 ? (this->thread_num_ / 2) : 1) : 1;
+#else
     int actor_parallel_thread = this->enable_parallel_ ? kDefaultParallelNum : 1;
+#endif
     if (this->affinity_core_list_.empty()) {
       thread_pool_ = ActorThreadPool::CreateThreadPool(actor_parallel_thread, this->thread_num_, bind_mode);
       MS_CHECK_TRUE_MSG(thread_pool_ != nullptr, RET_NULL_PTR, "Create Allocator failed");
