@@ -120,3 +120,4 @@ from .cross import _cross_aicpu
 from .cummax import _cummax_aicpu
 from .floor_div import _floor_div_aicpu
 from .one_hot import _one_hot_aicpu
+from .sparse_tensor_dense_mat_mul import _sparse_tensor_dense_mat_mul_aicpu
