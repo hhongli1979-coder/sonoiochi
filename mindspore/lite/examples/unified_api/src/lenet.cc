@@ -16,6 +16,9 @@
 
 #include "src/lenet.h"
 
+constexpr int kC120 = 120;
+constexpr int kC84 = 84;
+
 ConvReluMaxPool::ConvReluMaxPool(int in_ch, int out_ch, int k, std::string pad_mode) : Net() {
   features_ = Sequential();
   // Conv definition
@@ -45,22 +48,22 @@ std::vector<Expr *> ConvReluMaxPool::construct(const std::vector<Expr *> &input)
 }
 
 Lenet5::Lenet5(int num_class, int num_channel, bool include_top) : Net() {
-  conv_relu_pool_1_ = new ConvReluMaxPool(num_channel, 6, 5, "valid");
-  conv_relu_pool_2_ = new ConvReluMaxPool(6, 16, 5, "valid");
+  conv_relu_pool_1_ = new ConvReluMaxPool(num_channel, C6NUM, C5NUM, "valid");
+  conv_relu_pool_2_ = new ConvReluMaxPool(C6NUM, C16NUM, C5NUM, "valid");
   REG(conv_relu_pool_1_);
   REG(conv_relu_pool_2_);
   include_top_ = include_top;
   if (include_top_) {
     flatten_ = Flatten();
     DenseConfig cfg;
-    cfg.in_channels_ = 16 * 5 * 5;
-    cfg.out_channels_ = 120;
+    cfg.in_channels_ = C16NUM * C5NUM * C5NUM;
+    cfg.out_channels_ = kC120;
     cfg.has_bias_ = true;
     fc1_ = Dense(cfg);
-    cfg.in_channels_ = 120;
-    cfg.out_channels_ = 84;
+    cfg.in_channels_ = kC120;
+    cfg.out_channels_ = kC84;
     fc2_ = Dense(cfg);
-    cfg.in_channels_ = 84;
+    cfg.in_channels_ = kC84;
     cfg.out_channels_ = num_class;
     fc3_ = Dense(cfg);
     REG(flatten_);
