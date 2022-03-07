@@ -237,10 +237,13 @@ class Vocab:
         return vocab
 
 
-class SentencePieceVocab(cde.SentencePieceVocab):
+class SentencePieceVocab:
     """
     SentencePiece object that is used to do words segmentation.
     """
+
+    def __init__(self):
+        self.c_sentencepiecevocab = None
 
     @classmethod
     @check_from_dataset_sentencepiece
@@ -278,8 +281,11 @@ class SentencePieceVocab(cde.SentencePieceVocab):
             ...                                              SentencePieceModel.UNIGRAM, {})
         """
 
-        return dataset.build_sentencepiece_vocab(col_names, vocab_size, character_coverage,
-                                                 model_type, params)
+        sentencepiecevocab = SentencePieceVocab()
+        sentencepiecevocab.c_sentencepiecevocab = dataset.build_sentencepiece_vocab(col_names, vocab_size,
+                                                                                    character_coverage,
+                                                                                    model_type, params)
+        return sentencepiecevocab
 
     @classmethod
     @check_from_file_sentencepiece
@@ -321,8 +327,11 @@ class SentencePieceVocab(cde.SentencePieceVocab):
             ...                                           SentencePieceModel.UNIGRAM, {})
         """
 
-        return super().from_file(file_path, vocab_size, character_coverage,
-                                 DE_C_INTER_SENTENCEPIECE_MODE[model_type], params)
+        sentencepiecevocab = SentencePieceVocab()
+        sentencepiecevocab.c_sentencepiecevocab = \
+            cde.SentencePieceVocab.from_file(file_path, vocab_size, character_coverage, 
+                                             DE_C_INTER_SENTENCEPIECE_MODE[model_type], params)
+        return sentencepiecevocab
 
     @classmethod
     @check_save_model
@@ -342,7 +351,8 @@ class SentencePieceVocab(cde.SentencePieceVocab):
             >>> text.SentencePieceVocab.save_model(vocab, "./", "m.model")
         """
 
-        super().save_model(vocab, path, filename)
+        sentencepiecevocab = SentencePieceVocab()
+        sentencepiecevocab.c_sentencepiecevocab = cde.SentencePieceVocab.save_model(vocab, path, filename)
 
 
 def to_str(array, encoding='utf8'):

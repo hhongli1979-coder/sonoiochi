@@ -329,8 +329,8 @@ std::shared_ptr<TensorOp> RegexTokenizerOperation::Build() {
 // SentencePieceTokenizerOperation
 SentencePieceTokenizerOperation::~SentencePieceTokenizerOperation() = default;
 
-SentencePieceTokenizerOperation::SentencePieceTokenizerOperation(const std::shared_ptr<SentencePieceVocab> &vocab,
-                                                                 SPieceTokenizerOutType out_type)
+SentencePieceTokenizerOperation::SentencePieceTokenizerOperation(
+  const std::shared_ptr<dataset::SentencePieceVocab> &vocab, SPieceTokenizerOutType out_type)
     : vocab_(vocab), vocab_path_(std::string()), load_type_(SPieceTokenizerLoadType::kModel), out_type_(out_type) {}
 
 SentencePieceTokenizerOperation::SentencePieceTokenizerOperation(const std::string &vocab_path,
