@@ -58,6 +58,8 @@ class NodeManager {
   uint32_t NextRankId(const RegisterMessage &register_message, const std::shared_ptr<MessageMeta> &meta);
   uint32_t checkIfRankIdExist(const RegisterMessage &register_message);
 
+  void ReAddNodeIfNotExists(const std::string node_id, const std::string ip, uint32_t port);
+
   void UpdateHeartbeat(const std::string &node_id);
   std::vector<ServersMeta> FetchServersMeta();
   // Fetch metadata information of all nodes.
