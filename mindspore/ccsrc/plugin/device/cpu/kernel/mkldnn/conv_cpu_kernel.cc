@@ -15,19 +15,16 @@
  */
 
 #include "plugin/device/cpu/kernel/mkldnn/conv_cpu_kernel.h"
+
 #include <string>
 #include <algorithm>
 #include "utils/ms_utils.h"
-#include "plugin/device/cpu/hal/device/cpu_device_address.h"
 
 namespace mindspore {
 namespace kernel {
 namespace {
 constexpr size_t kConvInputsNum = 2;
 constexpr size_t kConvOutputsNum = 1;
-constexpr size_t kShapeSize4D = 4;
-constexpr size_t kShapeSize5D = 5;
-constexpr size_t kKernelStartAxis = 2;
 }  // namespace
 
 void ConvCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
@@ -37,76 +34,58 @@ void ConvCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
   std::vector<size_t> weight_shape = AnfAlgo::GetInputDeviceShape(kernel_node, 1);
   std::vector<size_t> dst_shape = AnfAlgo::GetOutputDeviceShape(kernel_node, 0);
   size_t src_dim = src_shape.size();
-  size_t weight_dim = weight_shape.size();
-  if (src_dim < kShapeSize4D || src_dim > kShapeSize5D || src_dim != weight_dim) {
-    MS_LOG(EXCEPTION) << "Conv only supports 4D/5D input!";
+  if (src_dim != SHAPE_4D && src_dim != SHAPE_5D) {
+    MS_LOG(EXCEPTION) << "Conv only supports 4D/5D input, but got " << src_dim << "D!";
   }
-  std::vector<size_t> kernel_size;
-  for (size_t i = kKernelStartAxis; i < src_dim; ++i) {
-    (void)kernel_size.emplace_back(weight_shape[i]);
+  const auto format = common::AnfAlgo::GetNodeAttr<std::string>(kernel_node, FORMAT);
+  if (src_dim == SHAPE_4D && format != NCHW) {
+    MS_LOG(EXCEPTION) << kernel_name_ << " only supports 4D input with format NCHW, but got format " << format;
   }
-  size_t group = LongToSize(common::AnfAlgo::GetNodeAttr<int64_t>(kernel_node, GROUP));
+  if (src_dim == SHAPE_5D && format != NCDHW) {
+    MS_LOG(EXCEPTION) << kernel_name_ << " only supports 5D input with format NCDHW, but got format " << format;
+  }
+  dnnl::memory::dims kernel_size;
+  (void)std::transform(weight_shape.begin() + NC_LEN, weight_shape.end(), std::back_inserter(kernel_size),
+                       [](const size_t &value) { return SizeToLong(value); });
+  const size_t group = LongToSize(common::AnfAlgo::GetNodeAttr<int64_t>(kernel_node, GROUP));
   if (group > 1) {
     if (src_shape[1] % group != 0) {
-      MS_LOG(EXCEPTION) << "Conv channels should be divided by group!";
+      MS_LOG(EXCEPTION) << kernel_name_ << " requires channels should be divided by group!";
     }
     (void)weight_shape.insert(weight_shape.begin(), group);
     weight_shape[1] = weight_shape[1] / group;
   }
-  dnnl::memory::desc src_desc = GetDefaultMemDesc(src_shape);
-  dnnl::memory::desc weights_desc = GetDefaultMemDesc(weight_shape);
-  dnnl::memory::desc dst_desc = GetDefaultMemDesc(dst_shape);
-  std::vector<int> stride_ori;
-  std::vector<int> dilation_ori;
-  auto stride_attr = src_dim == kShapeSize4D ? STRIDE : STRIDES;
-  auto dilation_attr = src_dim == kShapeSize4D ? DILATION : DILATIONS;
-  auto stride_me = common::AnfAlgo::GetNodeAttr<std::vector<int64_t>>(kernel_node, stride_attr);
-  auto dilation_me = common::AnfAlgo::GetNodeAttr<std::vector<int64_t>>(kernel_node, dilation_attr);
-  (void)std::transform(stride_me.begin(), stride_me.end(), std::back_inserter(stride_ori),
-                       [](const int64_t &value) { return LongToInt(value); });
-  (void)std::transform(dilation_me.begin(), dilation_me.end(), std::back_inserter(dilation_ori),
-                       [](const int64_t &value) { return LongToInt(value); });
-  if (stride_ori.size() != src_dim) {
-    MS_LOG(EXCEPTION) << "Conv stride size must be " << src_dim << "D!";
-  }
-  if (stride_ori[0] != 1 || stride_ori[1] != 1) {
-    MS_LOG(EXCEPTION) << "Conv2d stride only support 1 in N axis and C axis!";
-  }
-  if (dilation_ori.size() != src_dim) {
-    MS_LOG(EXCEPTION) << "Conv dilation size must be " << src_dim << "D!";
-  }
-  if (dilation_ori[0] != 1 || dilation_ori[1] != 1) {
-    MS_LOG(EXCEPTION) << "Conv2d dilation only support 1 in N axis and C axis!";
-  }
 
-  std::vector<int> stride;
-  std::vector<int> dilation;
-  dnnl::memory::dims strides;
+  const dnnl::memory::desc src_desc = GetDefaultMemDesc(src_shape);
+  const dnnl::memory::desc weights_desc = GetDefaultMemDesc(weight_shape);
+  const dnnl::memory::desc dst_desc = GetDefaultMemDesc(dst_shape);
+  const auto stride_attr = src_dim == SHAPE_4D ? STRIDE : STRIDES;
+  const auto dilation_attr = src_dim == SHAPE_4D ? DILATION : DILATIONS;
+  const auto pad_mode = common::AnfAlgo::GetNodeAttr<std::string>(kernel_node, PAD_MODE);
+  const auto strides_include_nc = common::AnfAlgo::GetNodeAttr<std::vector<int64_t>>(kernel_node, stride_attr);
+  const auto dilation_include_nc = common::AnfAlgo::GetNodeAttr<std::vector<int64_t>>(kernel_node, dilation_attr);
+  if (strides_include_nc.size() != src_dim) {
+    MS_LOG(EXCEPTION) << kernel_name_ << "requires strides should be " << src_dim << "D, but got "
+                      << strides_include_nc.size() << "D!";
+  }
+  if (dilation_include_nc.size() != src_dim) {
+    MS_LOG(EXCEPTION) << kernel_name_ << " requires dilation should be " << src_dim << "D, but got "
+                      << dilation_include_nc.size() << "D!";
+  }
+  const dnnl::memory::dims strides(strides_include_nc.begin() + NC_LEN, strides_include_nc.end());
+  const dnnl::memory::dims dilation(dilation_include_nc.begin() + NC_LEN, dilation_include_nc.end());
   dnnl::memory::dims dilates;
-  for (size_t i = kKernelStartAxis; i < src_dim; ++i) {
-    (void)stride.emplace_back(stride_ori[i]);
-    (void)strides.emplace_back(stride_ori[i]);
-    (void)dilation.emplace_back(dilation_ori[i]);
-    (void)dilates.emplace_back(dilation_ori[i] - 1);
-  }
-  std::vector<int> int_padding_l;
-  std::vector<int> int_padding_r;
-  const std::string pad_mode = common::AnfAlgo::GetNodeAttr<std::string>(kernel_node, PAD_MODE);
-  GetPadding(kernel_node, pad_mode, src_shape, kernel_size, stride, &int_padding_l, &int_padding_r, dilation);
-  if (int_padding_l.size() + kKernelStartAxis != src_dim || int_padding_r.size() + kKernelStartAxis != src_dim) {
-    MS_LOG(EXCEPTION) << "Get padding failed!";
-  }
   dnnl::memory::dims padding_l;
   dnnl::memory::dims padding_r;
-  for (size_t i = 0; i < int_padding_l.size(); ++i) {
-    (void)padding_l.emplace_back(int_padding_l[i]);
-    (void)padding_r.emplace_back(int_padding_r[i]);
-  }
-  auto desc = CreateDesc<dnnl::convolution_forward::desc>(dnnl::prop_kind::forward_training,
-                                                          dnnl::algorithm::convolution_auto, src_desc, weights_desc,
-                                                          dst_desc, strides, dilates, padding_l, padding_r);
+  (void)std::transform(dilation.begin(), dilation.end(), std::back_inserter(dilates),
+                       [](const int64_t &value) { return value - 1; });
+  PaddingInfo padding_info{pad_mode, kernel_size, strides, dilation, &padding_l, &padding_r};
+  GetPadding(kernel_node, src_shape, padding_info);
 
-  auto prim_desc = CreateDesc<dnnl::convolution_forward::primitive_desc>(desc, engine_);
+  const auto desc = CreateDesc<dnnl::convolution_forward::desc>(
+    dnnl::prop_kind::forward_training, dnnl::algorithm::convolution_auto, src_desc, weights_desc, dst_desc, strides,
+    dilates, padding_l, padding_r);
+  const auto prim_desc = CreateDesc<dnnl::convolution_forward::primitive_desc>(desc, engine_);
   primitive_ = CreatePrimitive<dnnl::convolution_forward>(prim_desc);
   AddArgument(DNNL_ARG_SRC, src_desc);
   AddArgument(DNNL_ARG_WEIGHTS, weights_desc);
