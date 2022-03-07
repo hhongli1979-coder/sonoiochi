@@ -1054,6 +1054,23 @@ def test_replace():
 
     TESTUTIL.compare(test_replace_with_scalar, create_fn=TESTUTIL.create_df_small)
 
+def test_iterrows():
+    def create_df():
+        pdf = pd.DataFrame([[2, 4, 6, 8],
+                            [3, 6, 9, 12],
+                            [4, 8, 12, 16],
+                            [5, 10, 15, 20],
+                            [6, 12, 18, 24]], columns=['A', 'B', 'C', 'D'])
+        mdf = ms_pd.DataFrame(pdf)
+        return pdf, mdf
+
+    def test_iterrows_1():
+        pdf, mdf = create_df()
+        p_iterator = pdf.iterrows()
+        m_iterator = mdf.iterrows()
+        assert next(p_iterator)[1].equals(next(m_iterator)[1].to_pandas())
+
+    test_iterrows_1()
 
 if __name__ == "__main__":
     import argparse
@@ -1133,3 +1150,4 @@ if __name__ == "__main__":
     test_todict()
     test_tolist()
     test_replace()
+    test_iterrows()

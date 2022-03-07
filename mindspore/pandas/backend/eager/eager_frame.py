@@ -555,8 +555,8 @@ class EagerFrame(BaseFrame):
     def transpose(self):
         self.partitions = self.partitions.T
         for row_part in self.partitions:
-                for part in row_part:
-                    part.coord = (part.coord[1], part.coord[0])
+            for part in row_part:
+                part.coord = (part.coord[1], part.coord[0])
 
     def update(self, new_dataframe):
         partition = Partition.put(new_dataframe, (0, 0), container_type=type(new_dataframe))
@@ -574,3 +574,12 @@ class EagerFrame(BaseFrame):
         else:
             output_partitions = copy.deepcopy(self.partitions)
         return EagerFrame(output_partitions)
+
+    @property
+    def series_like(self):
+        if self.partition_shape[1] != 1:
+            return False
+        for i in range(self.partition_shape[0]):
+            if self.partitions[i, 0].num_cols != 1:
+                return False
+        return True
