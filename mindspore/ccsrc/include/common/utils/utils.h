@@ -138,6 +138,7 @@ constexpr auto kPReluOpName = "PReLU";
 constexpr auto kGreaterOpName = "Greater";
 constexpr auto kSqrtOpName = "Sqrt";
 constexpr auto kRsqrtOpName = "Rsqrt";
+constexpr auto kRsqrtGradOpName = "RsqrtGrad";
 constexpr auto kErfOpName = "Erf";
 constexpr auto kRealDivOpName = "RealDiv";
 constexpr auto kLambUpdateWithLROpName = "LambUpdateWithLR";
@@ -536,6 +537,7 @@ constexpr auto kAttrRecvSrcNodeName = "recv_src_node_name";
 constexpr auto kAttrRecvDstNodeName = "recv_dst_node_name";
 constexpr auto kAttrRecvSrcRanks = "recv_src_ranks";
 constexpr auto kAttrRecvSrcRoles = "recv_src_roles";
+constexpr auto kAttrForwardOpOutputId = "forward_op_output_id";
 
 // TODO(dsj): for ms_function running in graph_mode. should be delete later
 constexpr auto kAttrMSFunction = "ms_function_graph";
