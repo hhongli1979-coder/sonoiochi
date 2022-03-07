@@ -107,6 +107,18 @@ class TensorShape {
   /// \return
   TensorShape AppendDim(dsize_t dim) const;
 
+  /// \brief calculate min shape
+  /// \param[in] TensorShape A
+  /// \param[in] TensorShape B
+  /// \return
+  static TensorShape CalMinShape(const TensorShape &a, const TensorShape &b);
+
+  /// \brief calculate min shape
+  /// \param[in] TensorShape A
+  /// \param[in] TensorShape B
+  /// \return
+  static TensorShape CalMaxShape(const TensorShape &a, const TensorShape &b);
+
 #ifndef ENABLE_ANDROID
   /// \brief Create a shape based on OpenCV shape and type
   /// \param[in] cv_size

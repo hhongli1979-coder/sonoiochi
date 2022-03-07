@@ -205,6 +205,24 @@ TensorShape TensorShape::AppendDim(dsize_t dim) const {
   return TensorShape(vec);
 }
 
+TensorShape TensorShape::CalMinShape(const TensorShape &a, const TensorShape &b) {
+  auto vec_a = a.AsVector();
+  auto vec_b = b.AsVector();
+  for (dsize_t i = 0; i < vec_a.size(); i++) {
+    vec_a[i] = vec_a[i] > vec_b[i] ? vec_b[i] : vec_a[i];
+  }
+  return TensorShape(vec_a);
+}
+
+TensorShape TensorShape::CalMaxShape(const TensorShape &a, const TensorShape &b) {
+  auto vec_a = a.AsVector();
+  auto vec_b = b.AsVector();
+  for (dsize_t i = 0; i < vec_a.size(); i++) {
+    vec_a[i] = vec_a[i] < vec_b[i] ? vec_b[i] : vec_a[i];
+  }
+  return TensorShape(vec_a);
+}
+
 #ifdef ENABLE_PYTHON
 py::list TensorShape::AsPyList() {
   py::list list;

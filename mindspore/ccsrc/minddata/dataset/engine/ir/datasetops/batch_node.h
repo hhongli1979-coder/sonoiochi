@@ -86,6 +86,8 @@ class BatchNode : public DatasetNode {
   /// \return Status of the node visit
   Status AcceptAfter(IRNodePass *const p, bool *const modified) override;
 
+  void SetBatchSize(int32_t batch_size) { batch_size_ = batch_size; }
+
   /// \brief Getter functions
   int32_t BatchSize() const { return batch_size_; }
   bool DropRemainder() const { return drop_remainder_; }
