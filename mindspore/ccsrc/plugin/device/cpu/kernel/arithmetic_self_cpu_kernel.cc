@@ -314,6 +314,26 @@ void Abs(ArithmeticSelfCpuKernelMod *content, const T *in, T *out, size_t size) 
 }
 
 template <typename T>
+void Exp(ArithmeticSelfCpuKernelMod *content, const T *in, T *out, size_t size) {
+  auto task = [&in, &out](size_t start, size_t end) {
+    for (size_t i = start; i < end; i++) {
+      out[i] = static_cast<T>(exp(static_cast<double>(in[i])));
+    }
+  };
+  ParallelLaunchAutoSearch(task, size, content, &content->parallel_search_info_);
+}
+
+template <typename T>
+void ComplexExp(ArithmeticSelfCpuKernelMod *content, const T *in, T *out, size_t size) {
+  auto task = [&in, &out](size_t start, size_t end) {
+    for (size_t i = start; i < end; i++) {
+      out[i] = static_cast<T>(exp(in[i]));
+    }
+  };
+  ParallelLaunchAutoSearch(task, size, content, &content->parallel_search_info_);
+}
+
+template <typename T>
 void Sqrt(ArithmeticSelfCpuKernelMod *content, const T *in, T *out, size_t size) {
   auto task = [&in, &out](size_t start, size_t end) {
     for (size_t i = start; i < end; i++) {
@@ -344,14 +364,14 @@ bool ArithmeticSelfCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &i
     LaunchKernel<float>(inputs, outputs);
   } else if (dtype_ == kNumberTypeFloat64) {
     LaunchKernel<double>(inputs, outputs);
-  } else if (dtype_ == kNumberTypeComplex64) {
-    LaunchKernelComplex<std::complex<float>>(inputs, outputs);
-  } else if (dtype_ == kNumberTypeComplex128) {
-    LaunchKernelComplex<std::complex<double>>(inputs, outputs);
   } else if (dtype_ == kNumberTypeInt32 || dtype_ == kNumberTypeInt16) {
     LaunchKernel<int>(inputs, outputs);
   } else if (dtype_ == kNumberTypeInt64) {
     LaunchKernel<int64_t>(inputs, outputs);
+  } else if (dtype_ == kNumberTypeComplex64) {
+    LaunchKernelComplex<std::complex<float>>(inputs, outputs);
+  } else if (dtype_ == kNumberTypeComplex128) {
+    LaunchKernelComplex<std::complex<double>>(inputs, outputs);
   } else if (dtype_ == kNumberTypeBool) {
     LaunchLogicalNot(inputs, outputs);
   } else {
@@ -389,6 +409,7 @@ void ArithmeticSelfCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inp
                           {prim::kPrimGeLU->name(), Gelu<T>},
                           {prim::kPrimCos->name(), Cos<T>},
                           {prim::kPrimTan->name(), Tan<T>},
+                          {prim::kPrimExp->name(), Exp<T>},
                           {prim::kPrimAsin->name(), Asin<T>},
                           {prim::kPrimACos->name(), ACos<T>},
                           {prim::kPrimAtan->name(), Atan<T>},
@@ -420,7 +441,8 @@ void ArithmeticSelfCpuKernelMod::LaunchKernelComplex(const std::vector<AddressPt
     arithmeticSelfFuncMap{{prim::kPrimSquare->name(), Square<T>},      {prim::kPrimAcosh->name(), ComplexAcosh<T>},
                           {prim::kPrimAsinh->name(), ComplexAsinh<T>}, {prim::kPrimNeg->name(), Neg<T>},
                           {prim::kPrimSinh->name(), ComplexSinh<T>},   {prim::kPrimCosh->name(), ComplexCosh<T>},
-                          {prim::kPrimSin->name(), ComplexSin<T>},     {prim::kPrimCos->name(), ComplexCos<T>}};
+                          {prim::kPrimSin->name(), ComplexSin<T>},     {prim::kPrimCos->name(), ComplexCos<T>},
+                          {prim::kPrimExp->name(), ComplexExp<T>}};
   const auto func_pair = arithmeticSelfFuncMap.find(kernel_name_);
   if (arithmeticSelfFuncMap.find(kernel_name_) == arithmeticSelfFuncMap.end()) {
     MS_LOG(EXCEPTION) << "ArithmeticSelfCpuKernelMod does not support " << kernel_name_;

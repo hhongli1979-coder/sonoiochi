@@ -24,6 +24,7 @@ from .padding import _padding_aicpu
 from .gather import _gather_aicpu
 from .gather_grad import _gather_grad_aicpu
 from .scatter import _scatter_aicpu
+from .exp import _exp_aicpu
 from .identity import _identity_aicpu
 from .edit_distance import _edit_distance_aicpu
 from .unique_with_pad import _unique_with_pad_aicpu
