@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+#include <stdio.h>
 #include "nnacl/infer/conv2d_grad_filter_infer.h"
 #include "nnacl/infer/infer_register.h"
 
@@ -43,11 +44,16 @@ int Conv2dGradFilterInferShape(const TensorC *const *inputs, size_t inputs_size,
   }
 
   int filter_shape[MAX_SHAPE_SIZE];
-  const int nchw2nhwc[4] = {0, 2, 3, 1};
-  for (size_t i = 0; i < filter_shape_size; i++) {
-    filter_shape[i] = *((int *)(inputs[2]->data_) + nchw2nhwc[i]);
+  if (inputs[THIRD_INPUT]->format_ == Format_NCHW || inputs[THIRD_INPUT]->format_ == Format_KCHW) {
+    const int nchw2nhwc[4] = {0, 2, 3, 1};
+    for (size_t i = 0; i < filter_shape_size; i++) {
+      filter_shape[i] = *((int *)(inputs[2]->data_) + nchw2nhwc[i]);
+    }
+  } else if (inputs[THIRD_INPUT]->format_ == Format_NHWC || inputs[THIRD_INPUT]->format_ == Format_KHWC) {
+    memcpy(filter_shape, inputs[THIRD_INPUT]->data_, filter_shape_size * sizeof(int));
+  } else {
+    return NNACL_ERR;
   }
-
   SetShapeArray(outputs[0], filter_shape, filter_shape_size);
   return NNACL_OK;
 }
