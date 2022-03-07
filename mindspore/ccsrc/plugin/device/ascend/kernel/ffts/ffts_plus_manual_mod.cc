@@ -20,6 +20,7 @@
 #include "runtime/rt.h"
 #include "utils/ms_context.h"
 #include "plugin/device/ascend/hal/device/ge_runtime/task_info.h"
+#include "plugin/device/ascend/kernel/tbe/tbe_kernel_mod.h"
 #include "plugin/device/ascend/kernel/ffts/ffts_plus_utils.h"
 #include "runtime/device/kernel_runtime.h"
 
@@ -135,7 +136,17 @@ FftsPlusTaskInfo::CtxPtr FftsPlusManualMod::GenAicAivCtx(const CNodePtr &node, s
   rtFftsPlusAicAivCtx_t &rt_ctx = aic_aiv_ctx->rt_ctx;
   (void)memset_s(&rt_ctx, sizeof(rtFftsPlusAicAivCtx_t), 0, sizeof(rtFftsPlusAicAivCtx_t));
 
-  rt_ctx.contextType = RT_CTX_TYPE_AIV;  // TODO:
+  // TODO: delete
+  auto tbe_kernel_mod = dynamic_cast<TbeKernelMod *>(kernel_mod);
+  auto magic = tbe_kernel_mod->Magic();
+  MS_LOG(INFO) << "magic of node " << node->fullname_with_scope() << ": " << magic;
+  if (magic == "RT_DEV_BINARY_MAGIC_ELF_AIVEC") {
+    rt_ctx.contextType = RT_CTX_TYPE_AIV;
+  } else if (magic == "RT_DEV_BINARY_MAGIC_ELF_AICUBE") {
+    rt_ctx.contextType = RT_CTX_TYPE_AICORE;
+  } else {
+    MS_LOG(EXCEPTION) << "not supported kernel magic: " << magic << ", node: " << node->fullname_with_scope();
+  }
 
   rt_ctx.predCntInit = pred_nodes_[node].size();
   rt_ctx.predCnt = rt_ctx.predCntInit;
