@@ -20,6 +20,7 @@ from pandas._libs.lib import no_default, is_list_like, is_scalar
 from pandas.util._validators import validate_bool_kwarg
 from pandas.core.dtypes.common import is_numeric_dtype
 import inspect
+from typing import Iterator
 
 import mindspore.pandas as mpd
 from mindspore.pandas.util import *
@@ -771,23 +772,32 @@ class DataFrame(PlanOpMixin):
         if not isinstance(keys, list):
             keys = [keys]
 
-        if len(keys) > 1:
-            raise TypeError(f"MultiIndex not supported")
+        err_msg = (
+            'The parameter "keys" may be a column key, one-dimensional '
+            "array, or a list containing only valid column keys and "
+            "one-dimensional arrays."
+        )
 
         missing = []
         for col in keys:
-            try:
-                found = col in self.columns
-            except TypeError as err:
-                raise TypeError(
-                    f"Received column of type {type(col)}"
-                ) from err
+            if isinstance(col, (pandas.Index, mpd.Series, np.ndarray, list, Iterator)):
+                if getattr(col, "ndim", 1) != 1:
+                    raise ValueError(err_msg)
             else:
-                if not found:
-                    missing.append(col)
+                try:
+                    found = col in self.columns
+                except TypeError as err:
+                    raise TypeError(
+                        f"{err_msg}. Received column of type {type(col)}"
+                    ) from err
+                else:
+                    if not found:
+                        missing.append(col)
+
         if missing:
             raise KeyError(f"None of {missing} are in the columns")
-        output_dataframe = self._qc.set_index_from_columns(
+
+        output_dataframe = self._qc.set_index(
             self, keys, drop=drop, append=append
         )
 
@@ -796,7 +806,8 @@ class DataFrame(PlanOpMixin):
             duplicates = index[index.duplicated()].unique()
             raise ValueError(f"Index has duplicate keys: {duplicates}")
 
-        return output_dataframe
+        if not inplace:
+            return output_dataframe
 
     def squeeze(self, axis=None):
         axis = self._get_axis_number(axis) if axis is not None else None
@@ -804,16 +815,7 @@ class DataFrame(PlanOpMixin):
         return output
 
     def reset_index(self, level=None, drop=False, inplace=False, col_level=0, col_fill=''):
-        if drop == True and col_level != '':
-            return self._qc.reset_index(self, level, drop, inplace, col_level, col_fill)
-        else:
-            return self._qc.default_to_pandas(df=self,
-                                        df_method=self.reset_index,
-                                        level=level,
-                                        drop=drop,
-                                        inplace=inplace,
-                                        col_levell=col_level,
-                                        col_fill=col_fill)
+        return self._qc.reset_index(self, level, drop, inplace, col_level, col_fill)
 
     def applymap(self, func, na_action=None, **kwargs):
         """Apply a function to a Dataframe element-wise.

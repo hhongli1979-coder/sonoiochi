@@ -14,9 +14,12 @@
 # ============================================================================
 import numpy as np
 import pandas
+from pandas.core import algorithms
 from pandas.core.common import is_bool_indexer, apply_if_callable
 from pandas.core.indexing import check_bool_indexer
-from pandas._libs.lib import no_default, is_list_like, is_scalar
+from pandas.core.indexes.api import ensure_index_from_sequences
+from pandas._libs.lib import no_default, is_list_like, is_scalar, maybe_convert_objects
+from typing import Iterator
 
 import mindspore.pandas as mpd
 from mindspore.pandas.util import *
@@ -735,15 +738,70 @@ class QueryCompiler:
         concated_frame = BaseGeneral.concat(backend_df_list, axis=axis, **kwargs)
         return mpd.DataFrame(backend_frame=concated_frame)
 
+
     @classmethod
-    def set_index_from_columns(
+    def set_index(
             cls, input_dataframe, keys: list, drop: bool = True, append: bool = False
     ):
-        frame = input_dataframe.backend_frame.to_labels(keys, drop)
+        frame = input_dataframe.backend_frame
+        arrays = []
+        names = []
         if append:
-            raise TypeError(f"MultiIndex not supported")
+            names = list(frame.index.names)
+            if isinstance(frame.index, pandas.MultiIndex):
+                for i in range(frame.index.nlevels):
+                    arrays.append(frame.index._get_level_values(i))
+            else:
+                arrays.append(frame.index)
 
-        return mpd.DataFrame(backend_frame=frame)
+        to_remove = []
+        for col in keys:
+            if isinstance(col, pandas.MultiIndex):
+                for n in range(col.nlevels):
+                    arrays.append(col._get_level_values(n))
+                names.extend(col.names)
+            elif isinstance(col, (pandas.Index, mpd.Series, pandas.Series)):
+                # if Index then not MultiIndex (treated above)
+                arrays.append(col)
+                names.append(col.name)
+            elif isinstance(col, (list, np.ndarray)):
+                arrays.append(col)
+                names.append(None)
+            elif isinstance(col, Iterator):
+                arrays.append(list(col))
+                names.append(None)
+                # from here, col can only be a column label
+            else:
+                to_remove.append(col)
+                continue
+
+            if len(arrays[-1]) != len(frame.index):
+                # check newest element against length of calling frame, since
+                # ensure_index_from_sequences would not raise for append=False.
+                raise ValueError(
+                    f"Length mismatch: Expected {len(frame.index)} rows, "
+                    f"received array of length {len(arrays[-1])}"
+                )
+
+        if to_remove:
+            extract_index = input_dataframe.backend_frame.to_labels(to_remove)
+            names.extend(extract_index.names)
+            if isinstance(extract_index, pandas.MultiIndex):
+                for i in range(extract_index.nlevels):
+                    arrays.append(extract_index._get_level_values(i))
+            else:
+                arrays.append(extract_index)
+
+        new_index = ensure_index_from_sequences(arrays, names)
+
+        if drop:
+            new_columns_list = [i for i in frame.columns_from_partitions() if i not in to_remove]
+            result = frame.get_columns(new_columns_list)
+        else:
+            result = frame.copy()
+
+        result.set_index(new_index)
+        return mpd.DataFrame(backend_frame=result)
 
     @classmethod
     def squeeze(cls, input_dataframe, axis=None):
@@ -933,6 +991,72 @@ class QueryCompiler:
         frame = input_dataframe.backend_frame.fold(fn, axis = 1)
         return mpd.Parallel(backend_frame=frame)
 
+    @classmethod
+    def reset_index(cls, input_dataframe, level=None, drop=False, inplace=False, col_level=0, col_fill=''):
+        frame = input_dataframe.backend_frame
+        if not inplace:
+            frame = frame.copy()
+
+        new_index = pandas.RangeIndex(len(frame.index))
+        if level is not None:
+            if not isinstance(level, (tuple, list)):
+                level = [level]
+            level = [frame.index._get_level_number(lev) for lev in level]
+            if len(level) < frame.index.nlevels:
+                new_index = frame.index.droplevel(level)
+
+        if not drop:
+           to_insert: Iterable[Tuple[Any, Optional[Any]]]
+           if isinstance(frame.index, pandas.MultiIndex):
+               names = [
+                   (n if n is not None else f"level_{i}")
+                   for i, n in enumerate(frame.index.names)
+               ]
+               to_insert = zip(frame.index.levels, frame.index.codes)
+           else:
+               default = "index" if "index" not in frame.columns else "level_0"
+               names = [default] if frame.index.name is None else [frame.index.name]
+               to_insert = ((frame.index, None),)
+
+           multi_col = isinstance(frame.columns, pandas.MultiIndex)
+           for i, (lev, lab) in reversed(list(enumerate(to_insert))):
+               if not (level is None or i in level):
+                   continue
+               name = names[i]
+               if multi_col:
+                   col_name = list(name) if isinstance(name, tuple) else [name]
+                   if col_fill is None:
+                       if len(col_name) not in (1, frame.columns.nlevels):
+                           raise ValueError(
+                               "col_fill=None is incompatible "
+                               f"with incomplete column name {name}"
+                           )
+                       col_fill = col_name[0]
+
+                   lev_num = frame.columns._get_level_number(col_level)
+                   name_lst = [col_fill] * lev_num + col_name
+                   missing = frame.columns.nlevels - len(name_lst)
+                   name_lst += [col_fill] * missing
+                   name = tuple(name_lst)
+               # to ndarray and maybe infer different dtype
+               level_values = lev._values
+               if level_values.dtype == np.object_:
+                   level_values = maybe_convert_objects(level_values)
+
+               if lab is not None:
+                   # if we have the codes, extract the values with a mask
+                   level_values = algorithms.take(
+                       level_values, lab, allow_fill=True, fill_value=lev._na_value
+                   )
+
+               part_loc, internal_loc = frame.get_internal_loc(0, axis=1, allow_append=True)
+               insert_func = ff.insert(loc=internal_loc, column=name, value=level_values)
+               frame = frame.apply_select_indice_axis(insert_func, indice=part_loc, axis=0)
+
+        frame.set_index(new_index)
+        if not inplace:
+            return mpd.DataFrame(backend_frame=frame)
+
 def get_groupby_reduce_functions(groupby_method_name, by_names):
     groupby_reduce_functions = {
         "all": (ff.groupby_map('all'), ff.groupby_reduce('all', by_names)),
@@ -946,10 +1070,3 @@ def get_groupby_reduce_functions(groupby_method_name, by_names):
     }
     output= groupby_reduce_functions[groupby_method_name]
     return output
-
-def reset_index(cls, input_dataframe, level=None, drop=False, inplace=False, col_level=0, col_fill=''):
-    ##only support drop = True for now
-    if inplace == True:
-        return input_dataframe.set_index(None)
-    else:
-        return mpd.DataFrame(backend_frame=input_dataframe.set_index(None))
