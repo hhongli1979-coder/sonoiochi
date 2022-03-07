@@ -107,8 +107,11 @@ function should_run_example() {
       continue
     fi
     if [[ $model_name == "$1" ]]; then
-      if [[ ${line_array[1]} == "code_example" ]]; then
+      if [[ "${line_array[1]}" == "code_example" ]]; then
         ret=1
+      fi
+      if [[ "${line_array[2]}" == "expression" ]]; then
+        ret=2
       fi
     fi
   done < ${models_ms_train_config}
@@ -449,11 +452,16 @@ function Run_CodeExamples() {
 
       should_run_example "unified_api"
       should_run=$?
+      local expression_flag=""
+      if [[ "$should_run" == "2" ]]; then
+        expression_flag="-x"
+        should_run=1
+      fi
       if [[ "$should_run" == "1" ]]; then
         cd ${basepath}/../../examples/unified_api || exit 1
         chmod 777 ./prepare_and_run.sh
         chmod 777 ./*/*.sh
-        ./prepare_and_run.sh -D ${datasets_path}/mnist -r ${tarball_path} -t ${target} -m ${models_path}/code_example.mindir -e 1 >> ${run_code_examples_log_file}
+        ./prepare_and_run.sh -D ${datasets_path}/mnist -r ${tarball_path} -t ${target} -m ${models_path}/code_example.mindir -e 1 ${expression_flag} >> ${run_code_examples_log_file}
         if [ "$?" != "0" ]; then
           echo "Unified API prepare_and_run.sh failed"
           exit 1
