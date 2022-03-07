@@ -106,7 +106,7 @@ Status Model::Evaluate(std::shared_ptr<dataset::Dataset> ds, std::vector<TrainCa
   return (ret == mindspore::lite::RET_OK) ? kSuccess : kLiteError;
 }
 
-Status Model::BuildTrain(GraphCell lossGraphCell, Node *optimizer, std::vector<Expr *> inputs,
+Status Model::Build(GraphCell lossGraphCell, Node *optimizer, std::vector<Expr *> inputs,
                          const std::shared_ptr<Context> &model_context, const std::shared_ptr<TrainCfg> &train_cfg) {
   std::stringstream err_msg;
   if (impl_ == nullptr) {
