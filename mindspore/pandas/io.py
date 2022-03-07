@@ -78,7 +78,7 @@ def read_csv(
     storage_options: StorageOptions = None,
 ):
     if config.mode == 'lazy':
-        from .compiler.query_plan import LogicalPlanBuilder as qc
+        from .compiler.logicalplan_builder import LogicalPlanBuilder as qc
         qc_ = qc
     else:
         from .compiler.query_compiler import QueryCompiler as qc

@@ -47,7 +47,7 @@ class DataFrameGroupBy(PlanOpMixin):
         self._by = by
         if config.mode == 'lazy':
             # In lazy mode, these attributes are not yet set
-            from .compiler.query_plan import LogicalPlanBuilder as qc
+            from .compiler.logicalplan_builder import LogicalPlanBuilder as qc
             self._qc = qc
             self._backend_frame = self._index = self._columns = None
             self._by_names = None

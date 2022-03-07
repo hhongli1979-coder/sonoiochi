@@ -43,7 +43,7 @@ class DataFrame(PlanOpMixin):
             self.backend_frame = qc.create_backend_frame(backend_frame, index=index, columns=columns)
 
         if config.mode == 'lazy':
-            from .compiler.query_plan import LogicalPlanBuilder as qc
+            from .compiler.logicalplan_builder import LogicalPlanBuilder as qc
             self._qc = qc
 
             if backend_frame is not None:

@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-from .compiler.query_plan import WorkSpace as ws
+from .compiler.workspace import WorkSpace as ws
 
 
 def explain(node):

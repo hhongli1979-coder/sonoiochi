@@ -1,0 +1,84 @@
+# Copyright 2022 Huawei Technologies Co., Ltd
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+# ============================================================================
+from .graph import ValidatedPlan
+from .query_plan import Function
+from .query_plan import Operator
+
+
+class Checker:
+    def __init__(self, workspace, root, debug):
+        plan = ValidatedPlan(workspace, root)
+        self.plan = plan
+        self.graph = plan.graph
+        self.root = plan.root
+        self.debug = debug
+
+    def check_read(self, node_id):
+        pass
+
+    def check_map(self, node_id):
+        pass
+        # raise NotImplementedError("Map function is not yet supported in lazy mode.")
+
+    def check_groupby(self, node_id):
+        node = self.graph.nodes[node_id]
+        assert node['name'] == Operator.GROUPBY
+        child_node_id = self.plan.children(node_id)[0]
+        child = self.graph.nodes[child_node_id]
+        if child['func'] == Function.DATAFRAME:
+            axis = node['args']['axis']
+            groupby_columns = node['args']['by']
+            if groupby_columns is not None:
+                if axis == 0:
+                    columns = child['args']['columns']
+                    if groupby_columns.key not in columns:
+                        raise RuntimeError('Groupby columns "{0}" not in the input DataFrame'.format(groupby_columns))
+
+    def check_afunc(self, node_id):
+        pass
+
+    def check_join(self, node_id):
+        pass
+
+    def check_filter(self, node_id):
+        pass
+
+    def run(self):
+        # A collection of semantics checking rules
+        rule_map = {
+            Operator.SOURCE: self.check_read,
+            Operator.SCALARF: self.check_map,
+            Operator.GROUPBY: self.check_groupby,
+            Operator.AGGF: self.check_afunc,
+            Operator.JOIN: self.check_join,
+            Operator.FILTER: self.check_filter,
+        }
+        node_ids = self.plan.postorder_nodes(self.root)
+        for node_id in node_ids:
+            name = self.graph.nodes[node_id]['name']
+            try:
+                checker = rule_map[name]
+            except KeyError:
+                continue
+            else:
+                # Run the checker on the current node
+                checker(node_id)
+
+        if self.debug:
+            print("=== Logical Plan (after Checker) ===")
+            print(self.plan.print(self.root, concise=True))
+
+        # If no semantics error found, return the validated plan
+        return self.plan

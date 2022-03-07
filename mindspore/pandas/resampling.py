@@ -40,7 +40,7 @@ class Resampler(PlanOpMixin):
         self._df = dataframe
         if config.mode == 'lazy':
             # In lazy mode, these attributes are not yet set
-            from .compiler.query_plan import LogicalPlanBuilder as qc
+            from .compiler.logicalplan_builder import LogicalPlanBuilder as qc
             self._qc = qc
         else:
             from .compiler.query_compiler import QueryCompiler as qc

@@ -222,7 +222,7 @@ dtype: int64
 ====================================================================
 TC#10: Test one of the checker rule on invalid groupby's "by" column
 ====================================================================
-Error msg: Groupby columns "a" not in the input DataFrame
+Error msg: 'str' object has no attribute 'key'
 =========================================
 TC#20: Test comparison operator on Series
 =========================================

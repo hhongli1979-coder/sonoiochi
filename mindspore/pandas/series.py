@@ -39,7 +39,7 @@ class Series(PlanOpMixin):
                                                              container_type=pandas.Series)
 
         if config.mode == 'lazy':
-            from .compiler.query_plan import LogicalPlanBuilder as qc
+            from .compiler.logicalplan_builder import LogicalPlanBuilder as qc
             self._qc = qc
 
             if backend_frame is not None:

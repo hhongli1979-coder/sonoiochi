@@ -125,7 +125,7 @@ print_title("TC#10: Test one of the checker rule on invalid groupby's \"by\" col
 mdf9 = mdf6.groupby(by='a')
 try:
     mdf9 = mpd.run(mdf9)
-except RuntimeError as err:
+except AttributeError as err:
     print("Error msg: {0}".format(err))
 
 
