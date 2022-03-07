@@ -21,7 +21,9 @@
 #include <utility>
 #include <vector>
 #include "minddata/dataset/engine/consumers/tree_consumer.h"
+#include "minddata/dataset/engine/datasetops/batch_op.h"
 #include "minddata/dataset/engine/datasetops/device_queue_op.h"
+#include "minddata/dataset/engine/ir/datasetops/batch_node.h"
 #include "minddata/dataset/engine/opt/pre/getter_pass.h"
 #ifndef ENABLE_SECURITY
 #include "minddata/dataset/engine/perf/auto_tune.h"
@@ -895,6 +897,167 @@ Status DatasetSizeGetter::GetRow(const std::shared_ptr<TreeAdapter> &tree_adapte
   return tree_adapter->GetNext(row);
 }
 Status DatasetSizeGetter::Terminate() {
+  for (const auto &tree : tree_adapters_) {
+    RETURN_UNEXPECTED_IF_NULL(tree);
+    RETURN_UNEXPECTED_IF_NULL(tree->AllTasks());
+    RETURN_IF_NOT_OK(tree->AllTasks()->ServiceStop());
+  }
+  return Status::OK();
+}
+
+Status DynamicShapeGetter::GetDynamicInfo(std::vector<TensorShape> *dynamic_shapes,
+                                          std::vector<TensorShape> *min_shapes, std::vector<TensorShape> *max_shapes) {
+  if (max_shapes_.empty() || min_shapes_.empty() || dynamic_shapes_.empty()) {
+    RETURN_IF_NOT_OK(DryRun(root_));
+  }
+
+  *min_shapes = min_shapes_;
+  *max_shapes = max_shapes_;
+  *dynamic_shapes = dynamic_shapes_;
+  return Status::OK();
+}
+
+Status DynamicShapeGetter::Init(std::shared_ptr<DatasetNode> d) {
+  root_ = std::move(d);
+  return Status::OK();
+}
+
+Status DynamicShapeGetter::RunTreeAsync(std::shared_ptr<TreeAdapter> tree_adapter, std::vector<TensorShape> *max_shapes,
+                                        std::vector<TensorShape> *min_shapes) {
+  TaskManager::FindMe()->Post();
+
+  TensorRow row;
+  RETURN_IF_NOT_OK(GetRow(tree_adapter, &row));
+  (void)std::transform(row.begin(), row.end(), std::back_inserter(*max_shapes), [=](auto &t) { return t->shape(); });
+  *min_shapes = *max_shapes;
+
+  int64_t row_cnt = 0;
+  while (!row.empty()) {
+    row_cnt++;
+
+    std::vector<TensorShape> cur_shapes;
+    (void)std::transform(row.begin(), row.end(), std::back_inserter(cur_shapes), [=](auto &t) { return t->shape(); });
+    // calculate max/min shape
+    UpdateMaxMinShape(max_shapes, min_shapes, &cur_shapes);
+    RETURN_IF_NOT_OK(GetRow(tree_adapter, &row));
+  }
+
+  return Status::OK();
+}
+
+Status DynamicShapeGetter::DryRun(std::shared_ptr<DatasetNode> ir_node) {
+  std::shared_ptr<TreeAdapter> tree_adapter1 = std::make_shared<TreeAdapter>(TreeAdapter::UsageFlag::kDeGetter);
+  tree_adapters_.push_back(tree_adapter1);
+  RETURN_IF_NOT_OK(tree_adapter1->Compile(ir_node, 1));
+
+  // Iters all rows in datasets and collect shape info
+  RETURN_IF_NOT_OK(RunTreeAsync(tree_adapter1, &max_shapes_, &min_shapes_));
+
+  // Check if have batch node, find batch node
+  std::shared_ptr<DatasetNode> node = ir_node;
+  bool have_batch = false;
+  while (!node->IsDataSource()) {
+    if (node->Name() == "Batch") {
+      have_batch = true;
+      break;
+    }
+    node = node->Children()[0];
+  }
+
+  // If have batch node, set batch_size to 1 to make data unaffected by shuffle
+  std::vector<TensorShape> batch_max_shapes;
+  std::vector<TensorShape> batch_min_shapes;
+  if (have_batch) {
+    auto batch_node = std::static_pointer_cast<BatchNode>(node);
+#ifdef ENABLE_PYTHON
+    // Callable function is not supported to specify batch_size
+    if (batch_node->BatchSizeFunc()) {
+      dynamic_shapes_ = UpdateDynamicShape(max_shapes_, min_shapes_);
+      return Status::OK();
+    }
+#endif
+    int32_t ori_batch_size = batch_node->BatchSize();
+    // Set batch size to 1 to avoid shuffle
+    batch_node->SetBatchSize(1);
+
+    std::shared_ptr<TreeAdapter> tree_adapter2 = std::make_shared<TreeAdapter>(TreeAdapter::UsageFlag::kDeGetter);
+    tree_adapters_.push_back(tree_adapter2);
+    RETURN_IF_NOT_OK(tree_adapter2->Compile(ir_node, 1));
+
+    // Iters all rows in datasets and collect shape info
+    RETURN_IF_NOT_OK(RunTreeAsync(tree_adapter2, &batch_max_shapes, &batch_min_shapes));
+
+    // Find which dim is batch_size
+    std::vector<TensorShape> batch_shape_mask;
+    for (size_t i = 0; i < max_shapes_.size(); i++) {
+      std::vector<dsize_t> vec;
+      for (size_t j = 0; j < max_shapes_[i].Size(); j++) {
+        int32_t dim = (j == 0) ? max_shapes_[i][j] == ori_batch_size : 0;
+        vec.push_back(dim);
+      }
+      batch_shape_mask.emplace_back(TensorShape(vec));
+    }
+
+    // Replace the dim with batch_size 1 to original batch_size
+    for (size_t i = 0; i < batch_max_shapes.size(); i++) {
+      auto back_to_batchsize_shape = batch_max_shapes[i].AsVector();
+      for (size_t j = 0; j < batch_shape_mask[i].Size(); j++) {
+        back_to_batchsize_shape[j] = batch_shape_mask[i][j] == 1 ? ori_batch_size : batch_max_shapes[i][j];
+      }
+      batch_max_shapes[i] = TensorShape(back_to_batchsize_shape);
+
+      back_to_batchsize_shape = batch_min_shapes[i].AsVector();
+      for (size_t j = 0; j < batch_shape_mask[i].Size(); j++) {
+        back_to_batchsize_shape[j] = batch_shape_mask[i][j] == 1 ? ori_batch_size : batch_min_shapes[i][j];
+      }
+      batch_min_shapes[i] = TensorShape(back_to_batchsize_shape);
+    }
+  }
+
+  // Calculate min/max shape of pipeline
+  if (have_batch && !batch_max_shapes.empty() && !batch_min_shapes.empty()) {
+    // update max/min shape
+    UpdateMaxMinShape(&max_shapes_, &min_shapes_, &batch_max_shapes);
+    UpdateMaxMinShape(&max_shapes_, &min_shapes_, &batch_min_shapes);
+  }
+
+  // Calculate none shape
+  dynamic_shapes_ = UpdateDynamicShape(max_shapes_, min_shapes_);
+
+  return Status::OK();
+}
+
+void DynamicShapeGetter::UpdateMaxMinShape(std::vector<TensorShape> *max_shapes, std::vector<TensorShape> *min_shapes,
+                                           std::vector<TensorShape> *cur_shapes) {
+  for (size_t i = 0; i < cur_shapes->size(); i++) {
+    (*max_shapes)[i] = TensorShape::CalMaxShape((*cur_shapes)[i], (*max_shapes)[i]);
+  }
+  // update min shape
+  for (size_t i = 0; i < cur_shapes->size(); i++) {
+    (*min_shapes)[i] = TensorShape::CalMinShape((*cur_shapes)[i], (*min_shapes)[i]);
+  }
+}
+
+std::vector<TensorShape> DynamicShapeGetter::UpdateDynamicShape(const std::vector<TensorShape> &max_shapes,
+                                                                const std::vector<TensorShape> &min_shapes) {
+  std::vector<TensorShape> dynamic_shapes;
+  for (size_t i = 0; i < min_shapes.size(); i++) {
+    std::vector<dsize_t> vec;
+    for (size_t j = 0; j < min_shapes[i].Size(); j++) {
+      dsize_t dim = max_shapes[i][j] == min_shapes[i][j] ? max_shapes[i][j] : -1;
+      vec.push_back(dim);
+    }
+    dynamic_shapes.emplace_back(TensorShape(vec));
+  }
+  return dynamic_shapes;
+}
+
+Status DynamicShapeGetter::GetRow(const std::shared_ptr<TreeAdapter> &tree_adapter, TensorRow *row) {
+  RETURN_UNEXPECTED_IF_NULL(row);
+  return tree_adapter->GetNext(row);
+}
+
+Status DynamicShapeGetter::Terminate() {
   for (const auto &tree : tree_adapters_) {
     RETURN_UNEXPECTED_IF_NULL(tree);
     RETURN_UNEXPECTED_IF_NULL(tree->AllTasks());
