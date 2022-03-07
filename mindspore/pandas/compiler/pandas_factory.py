@@ -23,20 +23,23 @@ class isna:
         pass
 
     def __call__(self, df):
-        return  pandas.DataFrame(df.isna())
+        return pandas.DataFrame(df.isna())
 
-def dtypes(): 
+
+def dtypes():
     return (lambda df: pandas.DataFrame(df.dtypes))
+
 
 def dtypes_post():
     return (lambda df: pandas.Series(df.squeeze(axis=1).to_dict()))
+
 
 class isin:
     def __init__(self, **kwargs):
         self.values = kwargs["values"]
 
     def __call__(self, df):
-        return  pandas.DataFrame(df.isin(values=self.values))
+        return pandas.DataFrame(df.isin(values=self.values))
 
 
 class Dropna:
@@ -46,6 +49,7 @@ class Dropna:
         self.thresh = thresh
         self.subset = subset
         self.inplace = inplace
+
     def __call__(self, df):
         df = df.dropna(axis=self.axis, how=self.how, thresh=self.thresh,
                        subset=self.subset, inplace=self.inplace)
@@ -69,7 +73,7 @@ class ReduceMean:
         if not isinstance(sum_val, pandas.Series):
             sum_val = sum_val.sum(axis=self.axis, skipna=self.skipna)
             count_val = count_val.sum(axis=self.axis)
-        return sum_val/count_val
+        return sum_val / count_val
 
 
 class GroupbyMap:
@@ -81,7 +85,7 @@ class GroupbyMap:
         if isinstance(by, pandas.DataFrame):
             by_cols = list(by.columns)
             if len(by_cols) == 1:
-                by = by[by_cols[0]] # converting single column DataFrame by to Series
+                by = by[by_cols[0]]  # converting single column DataFrame by to Series
             else:
                 df = pandas.concat([df] + [by[[b for b in by_cols if b not in df]]], axis=1)
                 by = list(by.columns)
@@ -150,6 +154,7 @@ class ReduceSum:
             sum_val = sum_val.where(count_val >= self.min_count)
         return sum_val
 
+
 class Std:
     def __init__(self, axis=0, skipna=True, level=None, ddof=1, numeric_only=None, **kwargs):
         self.axis = axis
@@ -163,8 +168,10 @@ class Std:
         return pandas.DataFrame.std(df, axis=self.axis, skipna=self.skipna, level=self.level,
                                     ddof=self.ddof, numeric_only=self.numeric_only, **self.kwargs)
 
+
 class Rename:
-    def __init__(self, mapper=None, *, index=None, columns=None, axis=None, copy=True, inplace=False, level=None, errors='ignore'):
+    def __init__(self, mapper=None, *, index=None, columns=None, axis=None, copy=True, inplace=False, level=None,
+                 errors='ignore'):
         self.mapper = mapper
         self.index = index
         self.columns = columns
@@ -175,8 +182,10 @@ class Rename:
         self.errors = errors
 
     def __call__(self, df):
-        return pandas.DataFrame.rename(df, mapper=self.mapper, index=self.index, columns=self.columns, axis=self.axis, copy=self.copy,
-                                        inplace=self.inplace, level = self.level, errors=self.errors)
+        return pandas.DataFrame.rename(df, mapper=self.mapper, index=self.index, columns=self.columns, axis=self.axis,
+                                       copy=self.copy,
+                                       inplace=self.inplace, level=self.level, errors=self.errors)
+
 
 class Merge:
     def __init__(self, other, **kwargs):
@@ -201,6 +210,7 @@ class CumSum:
     def __call__(self, df):
         return pandas.DataFrame.cumsum(df, axis=self.axis, skipna=self.skipna, *self.args, **self.kwargs)
 
+
 class All:
     def __init__(self, axis=0, bool_only=None, skipna=True, level=None, **kwargs):
         self.axis = axis
@@ -216,6 +226,7 @@ class All:
                                     skipna=self.skipna,
                                     level=self.level,
                                     **self.kwargs)
+
 
 class Any:
     def __init__(self, axis=0, bool_only=None, skipna=True, level=None, **kwargs):
@@ -282,14 +293,14 @@ class Combine:
         Removes redundant calls such as align and union from the Pandas version
         '''
 
-        #df is a populated DataFrame while other may be empty
+        # df is a populated DataFrame while other may be empty
         if other.empty:
             return df.copy()
 
-        #Due to earlier align and repartitioning, df will contain itself and other's columns
+        # Due to earlier align and repartitioning, df will contain itself and other's columns
         new_columns = df.columns
         do_fill = self.fill_value is not None
-        
+
         result = {}
         for col in new_columns:
             series = df[col]
@@ -301,7 +312,7 @@ class Combine:
 
             arr = self.func(series, otherSeries)
             result[col] = arr
-        
+
         return pandas.DataFrame.from_dict(result)
 
 
@@ -339,21 +350,17 @@ class CumProd:
 
 
 class Apply:
-    def __init__(self, func, **outer_kwargs):
+    def __init__(self, func, **kwargs):
         self.func = func
-        self.axis = outer_kwargs.pop('axis')
-        self.raw = outer_kwargs.pop('raw')
-        self.result_type = outer_kwargs.pop('result_type')
-        self.args = outer_kwargs.pop('args')
-        self.kwargs = outer_kwargs
+        self.kwargs = kwargs
+        self.convert_dtype = kwargs.pop('convert_dtype', None)
+        self.apply_to_series = True if self.convert_dtype is not None else False
 
     def __call__(self, df):
-        return df.apply(self.func,
-                        axis=self.axis,
-                        raw=self.raw,
-                        result_type=self.result_type,
-                        args=self.args,
-                        **self.kwargs)
+        if self.apply_to_series:
+            return df.squeeze(axis=1).apply(self.func, convert_dtype=self.convert_dtype, **self.kwargs)
+        else:
+            return df.apply(self.func, **self.kwargs)
 
 
 class Insert:
@@ -445,12 +452,14 @@ class SetItemPartition:
                 df.iloc[internal_indices] = self.value
         return df
 
+
 class Duplicated:
     def __init__(self, **kwargs):
         self.kwargs = kwargs
 
     def __call__(self, df):
         return df.duplicated(**self.kwargs)
+
 
 class Where:
     def __init__(self, **kwargs):
@@ -478,6 +487,7 @@ class Where:
                 return df.where(cond=self.cond[i, j].get(),
                                 other=self.other[i, j],
                                 **self.kwargs)
+
         return task
 
 
@@ -507,6 +517,7 @@ class Mask:
                 return df.mask(cond=self.cond[i, j].get(),
                                other=self.other[i, j],
                                **self.kwargs)
+
         return task
 
 
@@ -517,12 +528,14 @@ class Median:
     def __call__(self, df):
         return df.median(**self.kwargs)
 
+
 class Replace:
     def __init__(self, **kwargs):
         self.kwargs = kwargs
 
     def __call__(self, data):
         return data.replace(**self.kwargs)
+
 
 def to_list():
     return (lambda df: df.values.tolist())

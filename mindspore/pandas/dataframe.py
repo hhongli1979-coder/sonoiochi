@@ -29,6 +29,7 @@ from mindspore.pandas.backend.eager import EagerFrame
 from . import config
 from .resampling import Resampler
 from .compiler.query_plan import PlanOpMixin
+from .iterator import DataFrameIterator
 
 
 class DataFrame(PlanOpMixin):
@@ -1138,3 +1139,11 @@ class DataFrame(PlanOpMixin):
         if method not in ['pad', 'ffill', 'bfill', None]:
             raise ValueError(f"Parameter 'method' should be 'pad', 'ffill', 'bfill' or None, got {method}")
         return self._qc.replace(self, to_replace, value, inplace, limit, regex, method)
+
+    def iterrows(self):
+        def wrap_row(r):
+            return r.name, r
+
+        iterator = DataFrameIterator(self, 0, wrap_row)
+        for v in iterator:
+            yield v

@@ -21,6 +21,7 @@ from io import (
     TextIOWrapper,
 )
 import tempfile
+import pandas
 
 
 def hashable(obj):
@@ -82,3 +83,6 @@ def is_boolean_array(obj):
         Boolean, whether the input is a boolean array or not.
     """
     return is_list(obj) and all(map(is_boolean, obj))
+
+
+NaT = pandas.NaT

@@ -243,9 +243,9 @@ class QueryCompiler:
                                     copy=copy, inplace=inplace, level=level, errors=errors)
 
             if (columns != None):
-                frame= input_dataframe.backend_frame.apply_on_axis(map_func, axis=1)
+                frame= input_dataframe.backend_frame.fold(map_func, axis=1)
             elif (index != None):
-                frame= input_dataframe.backend_frame.apply_on_axis(map_func, axis=0)
+                frame= input_dataframe.backend_frame.fold(map_func, axis=0)
 
             return mpd.DataFrame(backend_frame=frame)
 
@@ -339,7 +339,7 @@ class QueryCompiler:
         key = apply_if_callable(key, input_dataframe)
         if key not in input_dataframe.columns or cls.has_multiindex(input_dataframe, axis=1):
             raise AttributeError(f"{type(input_dataframe).__name__} object has no attribute '{key}'")
-        ser = cls.getitem_column_array(input_dataframe, key).squeeze(axis=1)
+        ser = cls.getitem_column_array(input_dataframe, key)
         # Does the squeeze on the column axis always results in a Series?
         if isinstance(ser, mpd.Series):
             ser._parent = input_dataframe
@@ -353,6 +353,8 @@ class QueryCompiler:
         This function is not called from any external pandas API.
         """
         frame = input_dataframe.backend_frame.get_columns(columns)
+        if (is_scalar(columns) or len(columns) == 1) and frame.series_like:
+            return mpd.Series(frame)
         return mpd.DataFrame(frame)
 
     @classmethod
@@ -389,10 +391,10 @@ class QueryCompiler:
 
         if how in ['left', 'inner']:
             apply_func = ff.merge(right, **kwargs)
-            frame = left.backend_frame.apply_on_axis(apply_func, axis=1)
+            frame = left.backend_frame.fold(apply_func, axis=1)
         else:
             apply_func = ff.merge(left, **kwargs)
-            frame = right.backend_frame.apply_on_axis(apply_func, axis=1)
+            frame = right.backend_frame.fold(apply_func, axis=1)
 
         pandas_frame = frame.to_pandas()
         columns = pandas_frame.columns
@@ -440,7 +442,7 @@ class QueryCompiler:
         return frame
 
     @classmethod
-    def default_to_pandas(cls, df, df_method, *args, **kwargs):
+    def default_to_pandas(cls, df, df_method, *args, force_series=False, **kwargs):
         """Default the API call to pandas.
         Args:
             df: mindspore.pandas.DataFrame.
@@ -452,7 +454,7 @@ class QueryCompiler:
         Raises:
             AttributeError: when there is no corresponding API found in pandas.
         """
-        pandas_df = df.backend_frame.to_pandas()
+        pandas_df = df.backend_frame.to_pandas(force_series=force_series)
         func_name = getattr(df_method, "__name__", str(df_method))
 
         list_args = list(args)
@@ -608,21 +610,22 @@ class QueryCompiler:
 
     @classmethod
     def apply(cls, df, **kwargs):
-        axis = kwargs.get('axis')
+        if type(df) == mpd.Series:
+            axis = kwargs.pop('axis')
+        else:
+            axis = kwargs.get('axis')
         func = kwargs.get('func')
-
         if isinstance(func, dict):
             return cls.default_to_pandas(df, df_method=cls.apply, **kwargs)
 
         kwargs.pop('func')
         validated_func = cls._validate_and_get_func(func)
         wrapped_func = ff.apply(validated_func, **kwargs)
-        result = df.backend_frame.apply_on_axis(wrapped_func, axis=axis)
+        result = df.backend_frame.reduce(wrapped_func, axis=axis)
         if isinstance(df, mpd.DataFrame):
             return mpd.DataFrame(result)
         elif isinstance(df, mpd.Series):
-            # TODO: fix the double calls to mpd.Series
-            return mpd.Series(mpd.Series(result).values)
+            return mpd.Series(result)
         else:
             raise RuntimeError(f"The input type {type(df)} has not supported.")
 
@@ -681,7 +684,7 @@ class QueryCompiler:
     def rank(cls, input_dataframe, **kwargs):
         axis = kwargs.get("axis", 0)
         map_func = ff.rank(**kwargs)
-        frame = input_dataframe.backend_frame.apply_on_axis(
+        frame = input_dataframe.backend_frame.fold(
             map_func,
             axis,
         )
@@ -689,8 +692,14 @@ class QueryCompiler:
 
     @classmethod
     def view(cls, indexer, row_ids, col_ids):
+        if len(row_ids) > 1 and len(col_ids) > 1:
+            return_type = mpd.DataFrame
+        else:
+            return_type = mpd.Series
         frame = indexer._backend_frame.view(rows_index=row_ids, columns_index=col_ids)
-        return mpd.DataFrame(frame)
+        if return_type == mpd.Series and frame.partition_shape[1] != 1:
+            frame.transpose()
+        return return_type(frame)
 
     @classmethod
     def to_datetime(cls, input_dataframe, **kwargs):
@@ -706,7 +715,7 @@ class QueryCompiler:
         new_columns = labels if axis else input_dataframe.columns
         apply_func = ff.reindex(**kwargs)
 
-        frame = input_dataframe.backend_frame.apply_on_axis(
+        frame = input_dataframe.backend_frame.fold(
             apply_func,
             axis,
         )
@@ -861,7 +870,7 @@ class QueryCompiler:
         else:
             hashed = df
         func = ff.duplicated(keep=keep)
-        duplicates = hashed.backend_frame.apply_on_axis(func, axis=0)
+        duplicates = hashed.backend_frame.fold(func, axis=0)
         return mpd.Series(duplicates)
 
     @classmethod

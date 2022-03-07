@@ -44,6 +44,7 @@ def injective_map(partitions, func):
             output_partitions[output_part.coord] = output_part
     return output_partitions
 
+
 def reduce(partitions, reduce_func, axis=0):
     num_rows, num_cols = partitions.shape
     is_pandas = partitions[0][0].container_type == pandas.Series or partitions[0][0].container_type == pandas.DataFrame
@@ -57,13 +58,13 @@ def reduce(partitions, reduce_func, axis=0):
         else:
             data = pandas.concat([part.get() for part in partitions[idx, :]], axis=axis)
             coord = (idx, 0)
-        if isinstance(data, pandas.Series):
-            data = data.to_frame()
         if is_pandas:
             data_r, data_c = data.shape
         else:
             data_r, data_c = (len(data), 1)
         data = reduce_func(data)
+        if isinstance(data, pandas.Series):
+            data = data.to_frame()
         return Partition.put(data=data, coord=coord, num_rows=data_r, num_cols=data_c)
 
     with concurrent.futures.ThreadPoolExecutor() as executor:
@@ -203,7 +204,7 @@ def axis_partition_to_selected_indices(partitions, axis, func, indices, keep_rem
     else:
         output_partitions = np.ndarray((len(reminded_partitions), 1), dtype=object)
         with concurrent.futures.ThreadPoolExecutor() as executor:
-            future_parts = {executor.submit(part.apply, func, internal_indices=indices[i]) : i for i, part in zip(indices, applied_partitions)}
+            future_parts = {executor.submit(part.apply, func, internal_indices=indices[i]) : i for i, part in zip(indices, applied_partitions[list(indices)])}
             for future in concurrent.futures.as_completed(future_parts):
                 idx = future_parts[future]
                 output_partitions[idx] = future.result()
