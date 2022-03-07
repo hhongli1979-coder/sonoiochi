@@ -74,6 +74,9 @@ def test_properties():
     def create_df_empty(module):
         df = module.DataFrame([])
         return df
+    def create_df_empty2(module):
+        df = module.DataFrame()
+        return df
 
     def create_series_empty(module):
         s = module.Series([])
@@ -83,6 +86,7 @@ def test_properties():
     TESTUTIL.compare(test_columns, TESTUTIL.create_df_duplicates)
     TESTUTIL.compare(test_empty, create_df_0_index)
     TESTUTIL.compare(test_empty, create_df_empty)
+    TESTUTIL.compare(test_empty, create_df_empty2)
     TESTUTIL.compare(test_empty, create_df_single_value)
     TESTUTIL.compare(test_shape, TESTUTIL.create_df_duplicates)
     # Need to find a way to compare 2 ndarrays
