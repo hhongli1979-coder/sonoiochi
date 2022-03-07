@@ -153,7 +153,7 @@ int NetRunner::InitAndFigureInputs() {
   AdamCfg.eps_ = 1e-8;
   AdamCfg.learning_rate_ = 1e-2;
   auto optimizer = mindspore::NN::Adam(net->trainable_params(), AdamCfg);
-  status = model_->BuildTrain(mindspore::GraphCell(*netWithLoss), optimizer, {input, label}, context, cfg);
+  status = model_->Build(mindspore::GraphCell(*netWithLoss), optimizer, {input, label}, context, cfg);
   if (status != mindspore::kSuccess) {
     std::cout << "Error " << status << " during build of model " << ms_file_;
     MS_ASSERT(status != mindspore::kSuccess);

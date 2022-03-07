@@ -63,6 +63,7 @@ Lenet5::Lenet5(int num_class, int num_channel, bool include_top) : Net() {
     cfg.in_channels_ = 84;
     cfg.out_channels_ = num_class;
     fc3_ = Dense(cfg);
+    REG(flatten_);
     REG(fc1_);
     REG(fc2_);
     REG(fc3_);

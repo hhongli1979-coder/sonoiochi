@@ -137,8 +137,8 @@ void NetRunner::InitAndFigureInputs() {
   MS_ASSERT(model_ != nullptr);
 
   if (build_expr_ == true) {
-    // auto lenet = std::make_shared<Lenet5>();
     auto lenet = new Lenet5;
+    MS_ASSERT(lenet != nullptr);
     graph_ = new mindspore::Graph(lenet);
     MS_ASSERT(graph_ != nullptr);
     mindspore::SoftMaxCrossEntropyCfg sf_cfg;
@@ -148,9 +148,8 @@ void NetRunner::InitAndFigureInputs() {
     auto optimizer = mindspore::NN::Adam(lenet->trainable_params(), adam_cfg);
     auto input_node = mindspore::NN::Input({batch_size_, 32, 32, 1});
     auto label_node = mindspore::NN::Input({batch_size_, 10});
-    auto input = input_node->Create("input");
-    auto label = label_node->Create("label");
-    status = model_->BuildTrain(mindspore::GraphCell(*graph_with_loss), optimizer, {input, label}, context, cfg);
+    status = model_->Build(mindspore::GraphCell(*graph_with_loss), optimizer,
+                           {input_node->Create("input"), label_node->Create("label")}, context, cfg);
     if (status != mindspore::kSuccess) {
       std::cout << "Error " << status << " during build of backward graph ";
       MS_ASSERT(status != mindspore::kSuccess);

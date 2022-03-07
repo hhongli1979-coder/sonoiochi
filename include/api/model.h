@@ -67,7 +67,7 @@ class MS_API Model {
   /// \param[in] train_cfg A config used by training
   /// \return Status
 
-  Status BuildTrain(GraphCell graph, Node *optimizer, std::vector<Expr *> inputs,
+  Status Build(GraphCell graph, Node *optimizer, std::vector<Expr *> inputs,
                     const std::shared_ptr<Context> &model_context, const std::shared_ptr<TrainCfg> &train_cfg);
   /// \brief Builds a Transfer Learning model where the backbone weights are fixed and the head weights are trainable
   ///

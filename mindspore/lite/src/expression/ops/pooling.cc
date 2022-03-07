@@ -148,7 +148,7 @@ std::vector<EXPR *> MaxPoolM::Grad(EXPR *yt) {
     in->node()->set_name(kGradName + "/" + name() + "/" + in->node()->name());
     PushOp(in->node());
   }
-  auto pool_grad = new MaxPoolGradM(this);
+  auto pool_grad = new (std::nothrow) MaxPoolGradM(this);
   PushOp(pool_grad);
   return (*pool_grad)({input(0), output(0), in});
 }
@@ -174,7 +174,7 @@ std::vector<EXPR *> AvgPoolM::Grad(EXPR *yt) {
     in->node()->set_name(kGradName + "/" + name() + "/" + in->node()->name());
     PushOp(in->node());
   }
-  auto pool_grad = new AvgPoolGradM(this);
+  auto pool_grad = new (std::nothrow) AvgPoolGradM(this);
   PushOp(pool_grad);
   return (*pool_grad)({input(0), output(0), in});
 }

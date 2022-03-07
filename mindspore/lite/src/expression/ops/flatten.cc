@@ -69,7 +69,7 @@ static ImportReg reg(schema::PrimitiveType_Flatten, ReturnNode<FlattenM>);
 
 namespace NN {
 Node *Flatten() {
-  auto node = new FlattenM(0);
+  auto node = new (std::nothrow) FlattenM(0);
   return node;
 }
 }  // namespace NN
