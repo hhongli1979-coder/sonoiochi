@@ -547,8 +547,7 @@ EvaluatorPtr AnalysisEngine::GetEvaluatorFor(const AbstractFunctionPtr &func) {
     MS_LOG(DEBUG) << "The tracking_id: " << func->tracking_id()->DebugString();
   }
 
-  if (func->tracking_id() == nullptr || func->isa<abstract::MetaFuncGraphAbstractClosure>() ||
-      func->isa<abstract::FuncGraphAbstractClosure>()) {
+  if (func->tracking_id() == nullptr) {
     EvaluatorPtr evaluator = _GetEvaluatorFor(func);
     return evaluator;
   }
@@ -609,7 +608,13 @@ void AnalysisEngine::SetUndeterminedFlag(const EvaluatorPtr &evaluator, const Fu
   MS_EXCEPTION_IF_NULL(evaluator);
   static std::mutex fg_lock;
   std::lock_guard<std::mutex> infer_lock(fg_lock);
-  auto fg_eval = evaluator->cast<FuncGraphEvaluatorPtr>();
+  EvaluatorPtr real_evaluator = evaluator;
+  if (evaluator->isa<TrackedEvaluator>()) {
+    auto tracked_evaluator = evaluator->cast<TrackedEvaluatorPtr>();
+    MS_EXCEPTION_IF_NULL(tracked_evaluator);
+    real_evaluator = tracked_evaluator->sub_evaluator();
+  }
+  auto fg_eval = real_evaluator->cast<FuncGraphEvaluatorPtr>();
   if (fg_eval == nullptr) {
     return;
   }

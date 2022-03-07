@@ -231,6 +231,8 @@ class MS_CORE_API MetaFuncGraphAbstractClosure final : public AbstractFuncAtom {
 
   AnfNodePtr tracking_id() const override { return tracking_id_.lock(); }
 
+  void set_tracking_id(AnfNodePtr node) override { tracking_id_ = AnfNodeWeakPtr(node); }
+
   AbstractFunctionPtr Copy() const override {
     return std::make_shared<MetaFuncGraphAbstractClosure>(meta_func_graph_, tracking_id());
   }

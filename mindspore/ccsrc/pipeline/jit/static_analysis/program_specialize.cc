@@ -924,6 +924,9 @@ AnfNodePtr FuncGraphSpecializer::BuildSpecializedNodeInner(const CNodePtr &cnode
     return BuildValueNode(prim_func->prim(), type_func);
   }
 
+  if (eval->isa<TrackedEvaluator>()) {
+    eval = eval->cast<TrackedEvaluatorPtr>()->sub_evaluator();
+  }
   if (!eval->isa<BaseFuncGraphEvaluator>()) {
     MS_LOG(EXCEPTION) << "Expect the eval is a BaseGraphEvaluator, but got " << eval->ToString()
                       << ", func: " << func->DebugString() << ", abs: " << func_abs->ToString() << ", args: " << args;

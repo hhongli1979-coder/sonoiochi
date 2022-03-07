@@ -65,15 +65,19 @@ StackFramePtr StackFrame::DoJump(const AnalysisEnginePtr &engine, const CNodePtr
   MS_EXCEPTION_IF_NULL(current_cnode);
   // Get the evaluator for func graph.
   auto evaluator = engine->GetEvaluatorFor(graph_func);
-  auto fg_evaluator = dyn_cast<BaseFuncGraphEvaluator>(evaluator);
+  EvaluatorPtr sub_evaluator = evaluator;
+  if (evaluator->isa<TrackedEvaluator>()) {
+    sub_evaluator = evaluator->cast<TrackedEvaluatorPtr>()->sub_evaluator();
+  }
+  auto fg_evaluator = dyn_cast<BaseFuncGraphEvaluator>(sub_evaluator);
   if (fg_evaluator == nullptr) {
     MS_LOG(EXCEPTION) << "Evaluator should be a BaseGraphEvaluator, but got " << evaluator->ToString();
   }
 
   // Evaluate the inputs firstly. Build arguments for the func graph.
-  AbstractBasePtrList args_abs_list = GenerateArgsAbsList(engine, evaluator, current_cnode);
+  AbstractBasePtrList args_abs_list = GenerateArgsAbsList(engine, fg_evaluator, current_cnode);
   // Check if already evaluated before.
-  auto &cache = evaluator->evaluator_cache_mgr()->GetCache();
+  auto &cache = fg_evaluator->evaluator_cache_mgr()->GetCache();
   auto iter = cache.find(args_abs_list);
   if (iter != cache.end()) {
     MS_LOG(DEBUG) << "Eval before, current_node: " << current_cnode->DebugString()
@@ -89,6 +93,11 @@ StackFramePtr StackFrame::DoJump(const AnalysisEnginePtr &engine, const CNodePtr
         MS_LOG(DEBUG) << "After synchronize sequence nodes use flags, old_sequence: " << old_sequence->ToString()
                       << ", new_sequence: " << new_sequence->ToString();
       }
+    }
+    if (evaluator != sub_evaluator) {
+      MS_LOG(DEBUG) << "Set TrackedEvaluator cache: " << evaluator->ToString()
+                    << ", result: " << iter->second->abstract()->ToString();
+      evaluator->evaluator_cache_mgr()->SetValue(args_abs_list, iter->second);
     }
     return nullptr;
   }
@@ -123,7 +132,7 @@ StackFramePtr StackFrame::DoJump(const AnalysisEnginePtr &engine, const CNodePtr
   }
 
   // Create a new stack frame and set arguments for it.
-  auto new_stack_frame = std::make_shared<StackFrame>(fg_evaluator, fg, new_context, parent_context);
+  auto new_stack_frame = std::make_shared<StackFrame>(evaluator, fg, new_context, parent_context);
   new_stack_frame->set_args_abs_list(std::move(args_abs_list));
   return new_stack_frame;
 }
@@ -181,6 +190,14 @@ void StackFrame::Back(const AnalysisEnginePtr &engine, const StackFramePtr &last
   auto evaluator = last_stack_frame->evaluator();
   MS_EXCEPTION_IF_NULL(evaluator);
   evaluator->evaluator_cache_mgr()->SetValue(last_stack_frame->args_abs_list(), result);
+  if (evaluator->isa<TrackedEvaluator>()) {
+    auto tracked_evaluator = evaluator->cast<TrackedEvaluatorPtr>();
+    MS_EXCEPTION_IF_NULL(tracked_evaluator);
+    auto sub_evaluator = tracked_evaluator->sub_evaluator();
+    sub_evaluator->evaluator_cache_mgr()->SetValue(last_stack_frame->args_abs_list(), result);
+    MS_LOG(DEBUG) << "Set Back Evaluator cache: " << sub_evaluator->ToString()
+                  << ", from Evaluator: " << evaluator->ToString() << ", result: " << result->abstract()->ToString();
+  }
 
   // Continue saving node's result for parent func graph.
   auto &current_node = NextNode();
