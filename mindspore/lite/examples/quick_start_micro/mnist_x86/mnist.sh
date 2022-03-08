@@ -37,6 +37,7 @@ DEMO_DIR=${ROOT_DIR}/mindspore/lite/examples/quick_start_micro/mnist_x86
 MODEL_DIR=${ROOT_DIR}/mindspore/lite/examples/quick_start_micro/models
 PKG_DIR=${ROOT_DIR}/mindspore/lite/examples/quick_start_micro/pkgs
 COFIG_FILE=${DEMO_DIR}/micro.cfg
+SOURCE_CODE_DIR=${ROOT_DIR}/mindspore/lite/examples/quick_start_micro/mnist_x86/source_code
 echo "root dir is: ${ROOT_DIR}"
 echo "current dir is: ${BASEPATH}"
 echo "demo dir is: ${DEMO_DIR}"
@@ -73,7 +74,7 @@ DownloadModel() {
 CodeGeneration() {
     tar xzvf ${PKG_DIR}/${MINDSPORE_FILE} -C ${PKG_DIR} || exit 1
     export LD_LIBRARY_PATH=${PKG_DIR}/${MINDSPORE_FILE_NAME}/tools/converter/lib:${LD_LIBRARY_PATH}
-    ${PKG_DIR}/${MINDSPORE_FILE_NAME}/tools/converter/converter/converter_lite --fmk=TFLITE --modelFile=${MODEL} --outputFile=${DEMO_DIR} --configFile=${COFIG_FILE}
+    ${PKG_DIR}/${MINDSPORE_FILE_NAME}/tools/converter/converter/converter_lite --fmk=TFLITE --modelFile=${MODEL} --outputFile=${SOURCE_CODE_DIR} --configFile=${COFIG_FILE}
 }
 
 GetVersion
@@ -84,8 +85,8 @@ PKG_PATH=${PKG_DIR}/${MINDSPORE_FILE_NAME}
 echo "tar ball is: ${TARBALL}"
 if [ -n "$TARBALL" ]; then
    echo "cp file"
-   rm -rf ${PKG_DIR}
-   mkdir -p ${PKG_DIR}
+   rm -rf ${PKG_PATH}
+   mkdir -p ${PKG_PATH}
    cp ${TARBALL} ${PKG_DIR}
 fi
 
@@ -98,7 +99,7 @@ if [[ "${GEN}" == "ON" ]] || [[ "${GEN}" == "on" ]]; then
 fi
 
 # 2. build benchmark
-mkdir -p ${DEMO_DIR}/build && cd ${DEMO_DIR}/build || exit 1
+mkdir -p ${SOURCE_CODE_DIR}/build && cd ${SOURCE_CODE_DIR}/build || exit 1
 cmake -DPKG_PATH=${PKG_PATH} ..
 make
 
