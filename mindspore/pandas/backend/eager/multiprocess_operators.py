@@ -128,20 +128,44 @@ def repartition(parts, output_shape, mblock_size):
         if row_len == 0:
             # If dataframe is empty, there is no need to repartition it
             return parts
-        row_quot = row_len // row_size
-        row_remain = row_len % row_size
-        row_block_size = row_quot if row_remain == 0 else row_quot + 1
-        part_row_size = max(row_block_size, mblock_size)
-        row_size = row_len // part_row_size if row_len % part_row_size == 0 else row_len // part_row_size + 1
-        row_slices = [slice(start, start + part_row_size) for start in [i * part_row_size for i in range(row_size)]]
 
-        if not is_series:
-            col_quot = col_len // col_size
+        row_quot = row_len // row_size
+        col_quot = col_len // col_size if not col_len == None else None
+        if row_quot == 0 and (col_quot == 0 or col_quot is None):
+            # small dataframe, there is no need to repartition it
+            return parts
+
+        if row_quot != 0:
+            row_remain = row_len % row_size
+            row_block_size = row_quot
+            last_row_block_size = row_quot if row_remain == 0 else row_quot + row_remain
+            part_row_size = max(row_block_size, mblock_size)
+            last_part_row_size = max(last_row_block_size, mblock_size)
+            if part_row_size < mblock_size:
+                row_size = row_len // part_row_size if row_len % part_row_size == 0 else row_len // part_row_size + 1
+                row_slices = [slice(start, start + part_row_size) for start in [i * part_row_size for i in range(row_size)]]
+            else:
+                row_slices = [slice(start, start + part_row_size) for start in [i * part_row_size for i in range(row_size-1)]]
+                row_slices.append(slice(part_row_size*(row_size-1), part_row_size*(row_size-1)+last_part_row_size))
+        else:
+            row_size = mblock_size
+            row_slices = [slice(0, row_len)]
+
+        if col_quot is not None and col_quot != 0:
             col_remain = col_len % col_size
-            col_block_size = col_quot if col_remain == 0 else col_quot + 1
+            col_block_size = col_quot
+            last_col_block_size = col_quot if col_remain == 0 else col_quot + col_remain
             part_col_size = max(col_block_size, mblock_size)
-            col_size = col_len // part_col_size if col_len % part_col_size == 0 else col_len // part_col_size + 1
-            col_slices = [slice(start, start + part_col_size) for start in [j * part_col_size for j in range(col_size)]]
+            last_part_col_size = max(last_col_block_size, mblock_size)
+            if part_col_size < mblock_size:
+                col_size = col_len // part_col_size if col_len % part_col_size == 0 else col_len // part_col_size + 1
+                col_slices = [slice(start, start + part_col_size) for start in [j * part_col_size for j in range(col_size)]]
+            else:
+                col_slices = [slice(start, start + part_col_size) for start in [j * part_col_size for j in range(col_size-1)]]
+                col_slices.append(slice(part_col_size*(col_size-1), part_col_size*(col_size-1)+last_part_col_size))
+        else:
+            col_size = mblock_size
+            col_slices = [slice(0, col_len)]
 
         if row_size == 1 and col_size == 1:
             #No need to repartition if output size will be the same
@@ -422,15 +446,17 @@ def squeeze(partitions, axis):
     return output_partitions
 
 
-def to_pandas(partitions):
+def to_pandas(partitions, force_series=False):
     partitions = apply_func_queue(partitions)
-    if partitions[0,0].container_type is pandas.Series and partitions.shape[1] == 1:
+    if partitions.shape[1] == 1:
         output_df = pandas.concat([row_part[0].get() for row_part in partitions])
-    elif partitions[0,0].container_type is pandas.Series and partitions.shape[0] == 1:
+    elif (isinstance(partitions[0,0].get(), pandas.Series) or force_series) and partitions.shape[0] == 1:
         output_df = pandas.concat([col_part.get() for col_part in partitions[0]])
     else:
         row_dfs = [pandas.concat([part.get() for part in row_parts], axis=1) for row_parts in partitions]
         output_df = pandas.concat(row_dfs)
+    if force_series and  isinstance(output_df, pandas.DataFrame):
+        output_df = output_df.squeeze()
     return output_df
 
 
