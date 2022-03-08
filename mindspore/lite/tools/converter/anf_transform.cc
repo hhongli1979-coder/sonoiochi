@@ -138,7 +138,7 @@ STATUS AnfTransform::MarkTrainWeightSharingOp(const FuncGraphPtr &func_graph, co
   return RET_OK;
 }
 
-STATUS AnfTransform::MarkTrainOp(const FuncGraphPtr &func_graph) {
+STATUS AnfTransform::MarkTrainOp(const FuncGraphPtr &func_graph, bool mark_all) {
   auto node_list = TopoSort(func_graph->get_return());
   for (auto &node : node_list) {
     if (!utils::isa<CNodePtr>(node)) {
@@ -151,8 +151,8 @@ STATUS AnfTransform::MarkTrainOp(const FuncGraphPtr &func_graph) {
       MS_LOG(DEBUG) << "Primitive is nullptr.";
       continue;
     }
-    if (opt::IsTrainOp(cnode)) {
-      (void)prim->AddAttr("trainOp", MakeValue(true));
+    if (opt::IsTrainOp(cnode) || mark_all) {
+      prim->AddAttr("trainOp", MakeValue(true));
       auto status = MarkTrainInputOp(func_graph, cnode);
       if (status != RET_OK) {
         MS_LOG(ERROR) << "MarkTrainInputOp failed.";
@@ -169,7 +169,7 @@ STATUS AnfTransform::MarkTrainOp(const FuncGraphPtr &func_graph) {
 }
 
 int AnfTransform::RunFusionPass(const FuncGraphPtr &old_graph, const converter::Flags *config) {
-  auto status = MarkTrainOp(old_graph);
+  auto status = MarkTrainOp(old_graph, config->NoFusion);
   if (status != RET_OK) {
     MS_LOG(ERROR) << "MarkTrainOp failed.";
     return RET_ERROR;

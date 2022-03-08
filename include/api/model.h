@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_INCLUDE_API_MODEL_H
-#define MINDSPORE_INCLUDE_API_MODEL_H
+#ifndef INCLUDE_API_MODEL_H_
+#define INCLUDE_API_MODEL_H_
 
 #include <string>
 #include <vector>
@@ -29,10 +29,12 @@
 #include "include/api/cell.h"
 #include "include/api/cfg.h"
 #include "include/api/dual_abi_helper.h"
+#include "include/api/net.h"
 
 namespace mindspore {
 class ModelImpl;
 class Metrics;
+class Net;
 
 namespace dataset {
 class Dataset;
@@ -56,6 +58,17 @@ class MS_API Model {
   Status Build(GraphCell graph, const std::shared_ptr<Context> &model_context = nullptr,
                const std::shared_ptr<TrainCfg> &train_cfg = nullptr);
 
+  /// \brief Build train model
+  ///
+  /// \param[in] graph A forward network
+  /// \param[in] optimizer An optimizer node
+  /// \param[in] inputs Inputs expression for the trained network (ex: input, label )
+  /// \param[in] model_contex A context used to store options during execution.
+  /// \param[in] train_cfg A config used by training
+  /// \return Status
+
+  Status Build(GraphCell graph, Node *optimizer, std::vector<Expr *> inputs,
+               const std::shared_ptr<Context> &model_context, const std::shared_ptr<TrainCfg> &train_cfg);
   /// \brief Builds a Transfer Learning model where the backbone weights are fixed and the head weights are trainable
   ///
   /// \param[in] backbone The static, non-learnable part of the graph
@@ -173,7 +186,7 @@ class MS_API Model {
   /// \return Status of operation
   Status UpdateFeatureMaps(const std::vector<MSTensor> &new_weights);
 
-    /// \brief Obtains optimizer params tensors of the model.
+  /// \brief Obtains optimizer params tensors of the model.
   ///
   /// \return The vector that includes all params tensors.
   std::vector<MSTensor> GetOptimizerParams() const;
@@ -331,4 +344,4 @@ Status Model::Build(const std::string &model_path, ModelType model_type, const s
   return Build(StringToChar(model_path), model_type, model_context, dec_key, StringToChar(dec_mode));
 }
 }  // namespace mindspore
-#endif  // MINDSPORE_INCLUDE_API_MODEL_H
+#endif  // INCLUDE_API_MODEL_H_
