@@ -40,6 +40,11 @@ class StridedSliceInfo : public OperatorInfo {
   std::vector<StrategyPtr> GenerateOpStrategies(int64_t) override;
   Status SetCostUnderStrategy(const StrategyPtr &) override;
   std::shared_ptr<Strategys> GenerateBatchStrategies() override;
+  void ComputeBeginMask(const int64_t begin_mask_);
+  void ComputeEndMask(const int64_t end_mask_);
+  void ComputeEllipsisMask(const int64_t ellipsis_mask_);
+  void ComputeNewAxisMask(const int64_t new_axis_mask_);
+  void ComputShrinkAxisMask(const int64_t shrink_axis_mask_);
 
  protected:
   Status GetAttrs() override;
@@ -59,7 +64,6 @@ class StridedSliceInfo : public OperatorInfo {
   int64_t ellipsis_mask_ = 0;
   int64_t new_axis_mask_ = 0;
   int64_t shrink_axis_mask_ = 0;
-  bool has_mask_ = false;
 };
 
 using StridedSliceInfoPtr = std::shared_ptr<StridedSliceInfo>;
