@@ -188,6 +188,6 @@ mpd.disable("rwr", Operator.SELECT, "merge_sel_proj")
 r0 = df[df.col5 <= 88]
 r1 = r0[['col1']][r0.col1 > 4]
 mpd.explain_detail(r1)
-res = mpd.debug(r1, pr_stats=False, pr_details=True)
+res = mpd.debug(r1, pr_stats=False, pr_details=True, pr_runtime=True)
 print(res)
 

@@ -12,17 +12,19 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-from . import DirectedGraph
 from .checker import Checker
 from .executor import Executor
+from .graph import DirectedGraph
 from .optimizer import Optimizer
 from .rewrite import Rewrite
+from .snapshot import SnapShot
 
 
 class WorkSpace:
     dag = DirectedGraph()
     # A dict of 3-ary tuple: (phase, op, rule)
     blacklist = dict()
+    snapshot = SnapShot()
 
     @classmethod
     def disable(cls, phase, op, rule):
@@ -68,6 +70,10 @@ class WorkSpace:
         """
 
         return out
+
+    @classmethod
+    def show_snapshot(cls):
+        cls.snapshot.dump_acc_time()
 
     @classmethod
     def _check(cls, workspace, root, debug, pr_stats, pr_details):
@@ -124,7 +130,11 @@ class WorkSpace:
         """
         from .. import config
 
+        COMPILE = "compile"
+        EXECUTION = "execution"
+        cls.snapshot.reset()
         try:
+            cls.snapshot.entry(COMPILE)
             config.mode = 'eager'
             node_id = node.node_id
             # Perform semantic checking
@@ -134,9 +144,12 @@ class WorkSpace:
             logical_plan = cls._rewrite(cls, validated_plan, debug, pr_stats, pr_details)
             # Run the cost-based optimizer to pick the lowest cost physical plan
             physical_plan = cls._optimize(cls, logical_plan, debug, pr_stats, pr_details)
+            cls.snapshot.exit(COMPILE)
             # No "Build" phase yet.
             # We run the plan by processing each operator in the plan in post-order
+            cls.snapshot.entry(EXECUTION)
             result = cls._execute(cls, physical_plan, debug, pr_stats, pr_details)
+            cls.snapshot.exit(EXECUTION)
         finally:
             config.mode = 'lazy'
 

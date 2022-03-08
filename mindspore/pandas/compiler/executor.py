@@ -21,6 +21,7 @@ from .query_plan import Function
 class Executor:
     def __init__(self, workspace, plan, debug, pr_stats, pr_details):
         self.ws = workspace
+        self.snapshot = workspace.snapshot
         self.plan = plan
         self.graph = plan.graph
         self.root = plan.root
@@ -62,7 +63,7 @@ class Executor:
                             squeeze, observed, dropna)
         return result
 
-    def run_aggfn(self, node_id, fn, **kwargs):
+    def _run_aggfn(self, node_id, fn, **kwargs):
         # Aggregate function expects exactly 1 input
         child_ids = self.plan.children(node_id)
         assert len(child_ids) == 1
@@ -74,7 +75,7 @@ class Executor:
             from ..groupby import DataFrameGroupBy
             assert isinstance(input_dataframe, DataFrameGroupBy)
             kwargs['op_name'] = fn
-            result = self.run_groupby_reduce(node_id, **kwargs)
+            result = self._run_groupby_reduce(node_id, **kwargs)
         else:
             # Input must be a DataFrame
             from ..dataframe import DataFrame
@@ -88,14 +89,14 @@ class Executor:
         return result
 
     def run_sum(self, node_id, **kwargs):
-        result = self.run_aggfn(node_id, 'sum', **kwargs)
+        result = self._run_aggfn(node_id, 'sum', **kwargs)
         return result
 
     def run_count(self, node_id, **kwargs):
-        result = self.run_aggfn(node_id, 'count', **kwargs)
+        result = self._run_aggfn(node_id, 'count', **kwargs)
         return result
 
-    def run_groupby_reduce(self, node_id, **kwargs):
+    def _run_groupby_reduce(self, node_id, **kwargs):
         child_ids = self.plan.children(node_id)
         assert len(child_ids) == 1
         child_id = child_ids[0]
@@ -184,7 +185,6 @@ class Executor:
     def run_select(self, node_id, **kwargs):
         child_ids = self.plan.children(node_id)
         input = self.plan.result(child_ids[0])
-        predicates = kwargs.pop('predicates')
         result = input
         # TODO: We can't generate a plan with multiple predicates in the same SELECT yet.
         #       Hence we only test with one predicate.
@@ -226,9 +226,11 @@ class Executor:
                 except KeyError:
                     raise NotImplementedError("Function not yet supported.")
                 else:
+                    self.snapshot.entry(func_call.__name__)
                     result = func_call(node_id, **kwargs)
                     result.node_id = node_id
                     self.plan.cache(node_id, result)
+                    self.snapshot.exit(func_call.__name__)
 
             if result is None:
                 raise RuntimeError("Result of an intermediate operator is None.")
