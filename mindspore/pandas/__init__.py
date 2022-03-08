@@ -23,7 +23,7 @@ Note:
 """
 
 from .config import *
-from .command import (explain, explain_detail, run, debug)
+from .command import (explain, explain_detail, run, debug, disable, enable)
 from .dataframe import (DataFrame)
 from .general import (to_datetime, concat, date_range, pivot_table)
 from .groupby import (DataFrameGroupBy, SeriesGroupBy)

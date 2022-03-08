@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-from .compiler.query_plan import WorkSpace as ws
+from .compiler.workspace import WorkSpace as ws
 
 
 def explain(node):
@@ -20,7 +20,15 @@ def explain(node):
 
 
 def explain_detail(node):
-    print(ws.explain(node, concise=False))
+    print(ws.explain(node, pr_stats=False, pr_details=True))
+
+
+def explain_stats(node):
+    print(ws.explain(node, pr_stats=True, pr_details=False))
+
+
+def explain_full(node):
+    print(ws.explain(node, pr_stats=True, pr_details=True))
 
 
 def run(node):
@@ -28,6 +36,14 @@ def run(node):
     return result
 
 
-def debug(node):
-    result = ws.run(node, debug=True)
+def debug(node, pr_stats=False, pr_details=False):
+    result = ws.run(node, True, pr_stats, pr_details)
     return result
+
+
+def disable(phase, op, rule):
+    ws.disable(phase, op, rule)
+
+
+def enable(phase, op, rule):
+    ws.enable(phase, op, rule)

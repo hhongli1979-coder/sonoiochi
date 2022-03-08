@@ -1,8 +1,10 @@
 import mindspore.pandas as mpd
-import pandas as pd
+from mindspore.pandas.compiler.query_plan import Operator
+
 
 def println():
     print('\n')
+
 
 def print_title(title):
     for _ in range(len(title)):
@@ -13,45 +15,6 @@ def print_title(title):
         print('=', end='')
     print('')
 
-
-print_title("Run in original Pandas:")
-df1 = pd.read_csv("../data/dataset/testCSV/mpd-01.csv", delimiter=",")
-df2 = df1.groupby('A')
-df3 = df2.count()
-df4 = df2.sum()
-df5 = df3.merge(df4, on='B')
-df_sum = df1.sum()
-df6 = df2.agg(["sum", "count"])
-
-print(df5)
-println()
-print(df4)
-println()
-print(df_sum)
-println()
-print(df6)
-println()
-
-print_title("Run in eager mode:")
-mdf1 = mpd.read_csv("../data/dataset/testCSV/mpd-01.csv", delimiter=",")
-print(f"mdf1.index = {mdf1.index}")
-mdf2 = mdf1.groupby('A')
-print(f"mdf2.groups = {mdf2.groups}")
-mdf3 = mdf2.count()
-print(f"mdf3.columns = {mdf3.columns}")
-mdf4 = mdf2.sum()
-mdf5 = mdf3.merge(mdf4, on='B')
-mdf_sum = mdf1.sum()
-# mdf6 = mdf1.agg(["sum", "count"])
-
-print(mdf5)
-println()
-print(mdf4)
-println()
-print(mdf_sum)
-println()
-# print(mdf6)
-# println()
 
 print_title("Run in lazy mode:")
 mpd.config.mode = 'lazy'
@@ -76,7 +39,7 @@ print_title("TC#2: Show the original plan with the detailed info")
 mpd.explain_detail(mdf5)
 print_title("TC#3: Run the plan with debug mode showing the logical and physical plans")
 # result = mpd.run(mdf5)
-result = mpd.debug(mdf5)
+result = mpd.debug(mdf5, pr_stats=True)
 print_title("mdf5 is ")
 print(result)
 
@@ -102,13 +65,13 @@ print(res)
 
 print_title("TC#7: Sum on columns and show the inferred cardinality from a rewrite rule")
 mdf7 = mdf6.sum(axis=0, by='a')
-mdf7 = mpd.debug(mdf7)
+mdf7 = mpd.debug(mdf7, pr_stats=True)
 print_title("mdf7 is ")
 print(mdf7)
 
 print_title("TC#8: Sum on rows and show the inferred cardinality from a rewrite rule")
 mdf8 = mdf6.sum(axis=1)
-mdf8 = mpd.debug(mdf8)
+mdf8 = mpd.debug(mdf8, pr_stats=True)
 print_title("mdf8 is ")
 print(mdf8)
 
@@ -125,7 +88,7 @@ print_title("TC#10: Test one of the checker rule on invalid groupby's \"by\" col
 mdf9 = mdf6.groupby(by='a')
 try:
     mdf9 = mpd.run(mdf9)
-except RuntimeError as err:
+except AttributeError as err:
     print("Error msg: {0}".format(err))
 
 
@@ -190,7 +153,41 @@ print(res)
 
 print_title("TC#28: Test a projection followed by a selection and another projection")
 r0 = df[df.col5 <= 88]
-r1 = r0[['col1']][r0.col1 <= 4]
+r1 = r0[['col1']][r0.col1 > 4]
 mpd.explain_detail(r1)
 res = mpd.run(r1)
 print(res)
+
+print_title("TC#29: Show detailed steps")
+r0 = df[df.col5 <= 88]
+r1 = r0[['col1']][r0.col1 > 4]
+mpd.explain_detail(r1)
+res = mpd.debug(r1, pr_stats=False, pr_details=True)
+print(res)
+
+print_title("TC#30: Disable a rewrite on PROJECT")
+mpd.disable("rwr", Operator.PROJECT, "merge_sel_proj")
+r0 = df[df.col5 <= 88]
+r1 = r0[['col1']][r0.col1 > 4]
+mpd.explain_detail(r1)
+res = mpd.debug(r1, pr_stats=False, pr_details=True)
+print(res)
+
+print_title("TC#31: Disable a rewrite on SELECT")
+mpd.enable("rwr", Operator.PROJECT, "merge_sel_proj")
+mpd.disable("rwr", Operator.SELECT, "merge_sel_proj")
+r0 = df[df.col5 <= 88]
+r1 = r0[['col1']][r0.col1 > 4]
+mpd.explain_detail(r1)
+res = mpd.debug(r1, pr_stats=False, pr_details=True)
+print(res)
+
+print_title("TC#32: Disable a rewrite on both SELECT and PROJECT")
+mpd.disable("rwr", Operator.PROJECT, "merge_sel_proj")
+mpd.disable("rwr", Operator.SELECT, "merge_sel_proj")
+r0 = df[df.col5 <= 88]
+r1 = r0[['col1']][r0.col1 > 4]
+mpd.explain_detail(r1)
+res = mpd.debug(r1, pr_stats=False, pr_details=True)
+print(res)
+
