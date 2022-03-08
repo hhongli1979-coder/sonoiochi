@@ -4801,7 +4801,7 @@ class Sign(Primitive):
 
     @prim_attr_register
     def __init__(self):
-        pass
+        self.add_prim_attr("cust_aicpu", self.name)
 
 
 class Round(Primitive):
