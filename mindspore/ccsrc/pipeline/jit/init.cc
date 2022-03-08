@@ -504,7 +504,13 @@ PYBIND11_MODULE(_c_expression, m) {
     .def("http_url_prefix", &PSContext::http_url_prefix, "http url prefix for http communication.")
     .def("set_global_iteration_time_window", &PSContext::set_global_iteration_time_window,
          "Set global iteration time window.")
-    .def("global_iteration_time_window", &PSContext::global_iteration_time_window, "Get global iteration time window.");
+    .def("global_iteration_time_window", &PSContext::global_iteration_time_window, "Get global iteration time window.")
+    .def("set_upload_compress_type", &PSContext::set_upload_compress_type, "Set upload compress type.")
+    .def("upload_compress_type", &PSContext::upload_compress_type, "Get upload compress type.")
+    .def("set_upload_sparse_rate", &PSContext::set_upload_sparse_rate, "Set upload sparse rate.")
+    .def("upload_sparse_rate", &PSContext::upload_sparse_rate, "Get upload sparse rate.")
+    .def("set_download_compress_type", &PSContext::set_download_compress_type, "Set download compress type.")
+    .def("download_compress_type", &PSContext::download_compress_type, "Get download compress type.");
   (void)m.def("_encrypt", &mindspore::pipeline::PyEncrypt, "Encrypt the data.");
   (void)m.def("_decrypt", &mindspore::pipeline::PyDecrypt, "Decrypt the data.");
   (void)m.def("_is_cipher_file", &mindspore::pipeline::PyIsCipherFile, "Determine whether the file is encrypted");

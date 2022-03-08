@@ -28,6 +28,9 @@
 #ifdef ENABLE_ARMOUR
 #include "fl/armour/cipher/cipher_meta_storage.h"
 #endif
+#include "fl/compression/decode_executor.h"
+#include "schema/fl_job_generated.h"
+#include "schema/cipher_generated.h"
 
 namespace mindspore {
 namespace fl {
@@ -54,7 +57,8 @@ class UpdateModelKernel : public RoundKernel {
   ResultCode ReachThresholdForUpdateModel(const std::shared_ptr<FBBuilder> &fbb);
   ResultCode UpdateModel(const schema::RequestUpdateModel *update_model_req, const std::shared_ptr<FBBuilder> &fbb,
                          const DeviceMeta &device_meta);
-  std::map<std::string, UploadData> ParseFeatureMap(const schema::RequestUpdateModel *update_model_req);
+  std::map<std::string, UploadData> ParseFeatureMap(const schema::RequestUpdateModel *update_model_req, size_t data_size,
+                                                    std::vector<std::vector<float>> &new_weight);
 
   void RunAggregation();
   ResultCode CountForAggregation(const std::string &req_fl_id);
@@ -70,6 +74,11 @@ class UpdateModelKernel : public RoundKernel {
 
   // The time window of one iteration.
   size_t iteration_time_window_{0};
+
+  // Decode functions of compression.
+  std::map<std::string, UploadData> DecodeFeatureMap(std::vector<std::vector<float>> &new_weight,
+                                                     const schema::RequestUpdateModel *update_model_req,
+                                                     schema::CompressType upload_compress_type, size_t data_size);
 };
 }  // namespace kernel
 }  // namespace server
