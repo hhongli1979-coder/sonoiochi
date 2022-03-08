@@ -87,6 +87,7 @@ class EagerFrame(BaseFrame):
             error("{} type column is not implemented. ".format(type(column0)))
 
     def __getitem__(self, key):
+        self.ops.flush(self.partitions)
         df = self.ops.to_pandas(self.partitions)
         return df[key]
 
@@ -583,5 +584,5 @@ class EagerFrame(BaseFrame):
                 rows_one = False
         if cols_one or rows_one:
             return True
-        else: 
+        else:
             return False

@@ -35,8 +35,8 @@ class RayScheduler():
 
 
     @classmethod
-    def remote(cls, apply_func, *args):
-        future_id, meta_data_id = apply_func.remote(*args)
+    def remote(cls, apply_func, *args, **kwargs):
+        future_id, meta_data_id = apply_func.remote(*args, **kwargs)
         return future_id, meta_data_id
 
 

@@ -56,7 +56,7 @@ class DSPartition(object):
 
     def apply(self, apply_func_id, *args, **kwargs):
         self._check_apply_queue_internal()
-        future_id, meta_data_id = Scheduler.remote(rf._remote_apply_func, self.data_id, apply_func_id)
+        future_id, meta_data_id = Scheduler.remote(rf._remote_apply_func, self.data_id, apply_func_id, *args, **kwargs)
         output_partition = DSPartition(future_id, meta_data_id, coord=self.coord)
         return output_partition
 
@@ -123,13 +123,22 @@ class DSPartition(object):
 
     def _get_meta_data(self):
         self._check_apply_queue_internal()
-        if mpd.config.concurrency == "yr":
-            meta_data = Scheduler.get(self.meta_data_id, meta=True)[0]
-        else:
-            meta_data = Scheduler.get(self.meta_data_id)[0]
-        self._num_rows = meta_data.num_rows
-        self._num_cols = meta_data.num_cols
-        self._container_type = meta_data.container_type
+        try:
+            if mpd.config.concurrency == "yr":
+                meta_data = Scheduler.get(self.meta_data_id, meta=True)[0]
+            else:
+                meta_data = Scheduler.get(self.meta_data_id)[0]
+            self._num_rows = meta_data.num_rows
+            self._num_cols = meta_data.num_cols
+            self._container_type = meta_data.container_type
+        except:
+            if mpd.config.concurrency == "yr":
+                data = Scheduler.get(self.data_id, meta=True)[0]
+            else:
+                data = Scheduler.get(self.data_id)[0]
+            self._num_rows = len(data.index) if not isinstance(data, list) else len(data)
+            self._num_cols = len(data.columns) if not isinstance(data, pandas.Series) else 1
+            self._container_type = type(data)
 
 
     @property
