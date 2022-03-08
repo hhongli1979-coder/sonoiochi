@@ -72,7 +72,11 @@ ConvM::ConvM(const ConvConfig &cfg) : Node() {
   auto w = CreateWeights(dims, kNumberTypeFloat32, KHWC, mode, "weights");
   expr()->set_params(C1NUM, w);
   if (cfg.has_bias) {
-    bias_ = new BiasAddM(KHWC);
+    bias_ = new (std::nothrow) BiasAddM(KHWC);
+    if (bias_ == nullptr) {
+      MS_LOG(ERROR) << "Cannot allocate bias";
+      return;
+    }
     bias_->update_name(name());
     std::vector<int> dim_bias = {conv_param->output_channel_};
     wbias_ = CreateWeights(dim_bias, kNumberTypeFloat32, KHWC, Param::Mode::ZEROS, "weights");
@@ -118,16 +122,28 @@ std::vector<EXPR *> ConvM::Grad(EXPR *yt) {
     in->node()->set_name(kGradName + "/" + name() + "/" + in->node()->name());
     PushOp(in->node());
   }
-  auto inGrad = new ConvInputGradM(this);
+  auto inGrad = new (std::nothrow) ConvInputGradM(this);
+  if (inGrad == nullptr) {
+    MS_LOG(ERROR) << "Cannot allocate convolution input grad";
+    return {};
+  }
   PushOp(inGrad);
   auto ig = (*inGrad)({in, input(1), inGrad->input(2)});
   // Execution Control Flow !
   auto depend = NN::Depend();
+  if (depend == nullptr) {
+    MS_LOG(ERROR) << "Cannot allocate depend";
+    return {};
+  }
   PushOp(depend);
   depend->update_name(name());
   auto de = (*depend)({inGrad->expr()});
   // Generate Filter Grad
-  auto filterGrad = new ConvFilterGradM(this);
+  auto filterGrad = new (std::nothrow) ConvFilterGradM(this);
+  if (filterGrad == nullptr) {
+    MS_LOG(ERROR) << "Cannot allocate convolution filter grad";
+    return {};
+  }
   PushOp(filterGrad);
   filterGrad->update_name(name());
   auto fg = (*filterGrad)({in, input(0), filterGrad->input(2), de[0]});
@@ -168,7 +184,11 @@ ConvInputGradM::ConvInputGradM(ConvM *conv_node) : Node() {
 
 int ConvInputGradM::UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) {
   auto conv_param = reinterpret_cast<const ConvParameter *>(OpParam());
-  auto prim = new schema::Conv2DBackpropInputFusionT;
+  auto prim = new (std::nothrow) schema::Conv2DBackpropInputFusionT;
+  if (prim == nullptr) {
+    MS_LOG(ERROR) << "Cannot allocate primitive";
+    return RET_ERROR;
+  }
   prim->activation_type = static_cast<schema::ActivationType>(conv_param->act_type_);
   prim->format = static_cast<schema::Format>(conv_param->out_format_);
   prim->stride = {conv_param->stride_h_, conv_param->stride_w_};
@@ -193,7 +213,11 @@ ConvFilterGradM::ConvFilterGradM(ConvM *conv_node) : Node() {
 }
 int ConvFilterGradM::UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) {
   auto conv_param = reinterpret_cast<const ConvParameter *>(OpParam());
-  auto prim = new schema::Conv2DBackpropFilterFusionT;
+  auto prim = new (std::nothrow) schema::Conv2DBackpropFilterFusionT;
+  if (prim == nullptr) {
+    MS_LOG(ERROR) << "Cannot allocate primitive";
+    return RET_ERROR;
+  }
   prim->activation_type = static_cast<schema::ActivationType>(conv_param->act_type_);
   prim->format = static_cast<schema::Format>(conv_param->out_format_);
   prim->stride = {conv_param->stride_h_, conv_param->stride_w_};

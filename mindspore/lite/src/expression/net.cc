@@ -184,6 +184,10 @@ int Net::BuildGrad(Node *optimizer) {
       auto input = node->input(i);
       if (learn.find(input->node()) != learn.end()) {
         auto opt = optimizer->Clone(inGrad, input);
+        if (opt.size() == 0) {
+          MS_LOG(ERROR) << "failed to create optimizer";
+          return RET_ERROR;
+        }
         if (inGrad == nullptr) {
           MS_LOG(ERROR) << "illegal null value for grad";
           return RET_ERROR;

@@ -134,7 +134,11 @@ int Node::InferShape() {
 }
 
 EXPR *Node::CreateWeights(std::vector<int> dims, TypeId data_type, int format, Param::Mode mode, std::string name) {
-  auto weights = new InputM(dims);
+  auto weights = new (std::nothrow) InputM(dims);
+  if (weights == nullptr) {
+    MS_LOG(ERROR) << "Cannot allocate weights";
+    return nullptr;
+  }
   weights->set_name(this->name() + "/" + name);
   int size = std::accumulate(dims.begin(), dims.end(), 1, std::multiplies<int>());
   weights->data()->SetSize(size);

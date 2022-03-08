@@ -34,6 +34,7 @@ Node *Depend() {
   auto d = new (std::nothrow) DependM();
   if (d == nullptr) {
     MS_LOG(ERROR) << "Cannot allocate depend object";
+    return nullptr;
   }
   return d;
 }

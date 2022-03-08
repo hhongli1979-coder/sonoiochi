@@ -35,7 +35,11 @@ Node *Adam(std::shared_ptr<NodeSet> learn, const AdamConfig &cfg) {
 
 namespace lite {
 std::vector<EXPR *> AdamM::Clone(EXPR *grad, EXPR *weight) {
-  auto adam = new AdamM();
+  auto adam = new (std::nothrow) AdamM();
+  if (adam == nullptr) {
+    MS_LOG(ERROR) << "Cannot allocate adam";
+    return {};
+  }
   adam->set_name("optimizer-Adam");
   adam->CloneOpParam<AdamParameter>(OpParam());
   adam->update_name(weight->node()->name());
@@ -70,13 +74,29 @@ AdamM::AdamM(std::set<Node *> &&learn, const AdamConfig &cfg) {
   set_name("optimizer-Adam");
   // Adam Network
   expr()->SetSize(C10NUM);
-  auto assign1 = new AssignM(0);
+  auto assign1 = new (std::nothrow) AssignM(0);
+  if (assign1 == nullptr) {
+  MS_LOG(ERROR) << "Cannot allocate assign";
+  return;
+  }
   PushOp(assign1);
-  auto assign2 = new AssignM(0);
+  auto assign2 = new (std::nothrow) AssignM(0);
+  if (assign2 == nullptr) {
+  MS_LOG(ERROR) << "Cannot allocate assign";
+  return;
+  }
   PushOp(assign2);
   auto mul1 = NN::Mul();
+  if (mul1 == nullptr) {
+    MS_LOG(ERROR) << "Cannot allocate mul";
+    return;
+  }
   PushOp(mul1);
   auto mul2 = NN::Mul();
+  if (mul2 == nullptr) {
+    MS_LOG(ERROR) << "Cannot allocate mul";
+    return;
+  }
   PushOp(mul2);
   auto tmp = 1.0f;
   mul1->CreateConstTensor(C0NUM, {1}, kNumberTypeFloat32, KHWC, "beta1-power", &tmp);
@@ -97,7 +117,11 @@ AdamM::AdamM(std::set<Node *> &&learn, const AdamConfig &cfg) {
 
 int AdamM::UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) {
   auto param = reinterpret_cast<const AdamParameter *>(OpParam());
-  auto prim = new schema::AdamT;
+  auto prim = new (std::nothrow) schema::AdamT;
+  if (prim == nullptr) {
+    MS_LOG(ERROR) << "Cannot allocate "<< cnode->name;
+    return RET_ERROR;
+  }
   prim->use_nesterov = param->use_nesterov_;
   prim->use_locking = false;
   cnode->primitive->value.value = prim;
@@ -106,7 +130,11 @@ int AdamM::UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) {
 
 namespace NN {
 Node *Adam(std::set<Node *> &&learn, const AdamConfig &cfg) {
-  auto a = new AdamM(std::move(learn), cfg);
+  auto a = new (std::nothrow) AdamM(std::move(learn), cfg);
+  if (a == nullptr) {
+    MS_LOG(ERROR) << "Cannot allocate adam";
+    return nullptr;
+  }
   return a;
 }
 }  // namespace NN

@@ -55,7 +55,11 @@ DenseM::DenseM(const DenseConfig &cfg) : Node() {
   expr()->set_params(C1NUM, w);
   if (cfg.has_bias_) {
     wbias_ = CreateWeights({cfg.out_channels_}, kNumberTypeFloat32, KHWC, Param::Mode::ZEROS, "bias_weights");
-    bias_ = new BiasAddM(KHWC);
+    bias_ = new (std::nothrow) BiasAddM(KHWC);
+    if (bias_ == nullptr) {
+    MS_LOG(ERROR) << "Cannot allocate bias";
+    return;
+    }
     bias_->update_name(name());
     AddLearn(wbias_->node());
     PushOp(bias_);
@@ -97,11 +101,19 @@ std::vector<EXPR *> DenseM::Grad(EXPR *yt) {
   }
   // Control execution flow
   auto depend = NN::Depend();
+  if (depend == nullptr) {
+    MS_LOG(ERROR) << "Cannot allocate depend ";
+    return {};
+  }
   PushOp(depend);
   auto de = (*depend)({dxGrad->expr()}).front();
 
   // dw grad op
-  auto dwGrad = new DenseM();
+  auto dwGrad = new (std::nothrow) DenseM();
+  if (dwGrad == nullptr) {
+    MS_LOG(ERROR) << "Cannot allocate dwGrad ";
+    return {};
+  }
   PushOp(dwGrad);
   dwGrad->CloneOpParam<MatMulParameter>(opParam_);
   dwGrad->set_primitive(schema::PrimitiveType_MatMulFusion);
@@ -119,7 +131,11 @@ std::vector<EXPR *> DenseM::Grad(EXPR *yt) {
 }
 int DenseM::UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) {
   auto dense_param = reinterpret_cast<const MatMulParameter *>(OpParam());
-  auto prim = new schema::MatMulFusionT;
+  auto prim = new (std::nothrow) schema::MatMulFusionT;
+  if (prim == nullptr) {
+    MS_LOG(ERROR) << "Cannot allocate primitive";
+    return RET_ERROR;
+  }
   prim->transpose_a = dense_param->a_transpose_;
   prim->transpose_b = dense_param->b_transpose_;
   cnode->primitive->value.value = prim;

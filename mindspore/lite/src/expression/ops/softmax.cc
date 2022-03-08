@@ -119,7 +119,7 @@ static ImportReg reg(schema::PrimitiveType_Softmax, ReturnNode<SoftmaxM>);
 
 namespace NN {
 Node *Softmax(int axis) {
-  auto node = new SoftmaxM(axis);
+  auto node = new (std::nothrow) SoftmaxM(axis);
   return node;
 }
 }  // namespace NN

@@ -44,7 +44,11 @@ DropOutM::DropOutM(float ratio) {
 }
 
 std::vector<EXPR *> DropOutM::Grad(EXPR *yt) {
-  auto inGrad = new DropOutGradM(this);
+  auto inGrad = new (std::nothrow) DropOutGradM(this);
+  if (inGrad == nullptr) {
+    MS_LOG(ERROR) << "Cannot allocate drop grad";
+    return {};
+  }
   return (*inGrad)({yt, expr()});
 }
 
@@ -82,7 +86,11 @@ static ImportReg reg(schema::PrimitiveType_Dropout, ReturnNode<DropOutM>);
 
 namespace NN {
 Node *DropOut(float ratio) {
-  auto node = new DropOutM(ratio);
+  auto node = new (std::nothrow) DropOutM(ratio);
+  if (node == nullptr) {
+    MS_LOG(ERROR) << "Cannot allocate dropout node";
+    return nullptr;
+  }
   return node;
 }
 }  // namespace NN

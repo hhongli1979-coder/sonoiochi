@@ -64,6 +64,7 @@ constexpr int kSaveEpochs = 3;
 constexpr float kGammaFactor = 0.7f;
 constexpr float kLearningRate = 0.003f;
 constexpr static int kElem2Print = 10;
+constexpr static int kInputSize = 2;
 
 class Rescaler : public mindspore::TrainCallBack {
  public:
@@ -175,7 +176,7 @@ void NetRunner::InitAndFigureInputs() {
   model_->InitMetrics({acc_metrics_.get()});
 
   auto inputs = model_->GetInputs();
-  MS_ASSERT(inputs.size() >= C2NUM);
+  MS_ASSERT(inputs.size() >= kInputSize);
   auto nhwc_input_dims = inputs.at(0).Shape();
 
   batch_size_ = nhwc_input_dims.at(0);
