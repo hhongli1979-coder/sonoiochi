@@ -34,7 +34,7 @@ using mindspore::dataset::Dataset;
 class NetRunner {
  public:
   int Main();
-  bool ReadArgs(int argc, int8_t *argv[]);
+  bool ReadArgs(int argc, char **argv);
   ~NetRunner();
 
  private:
