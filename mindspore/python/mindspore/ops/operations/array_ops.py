@@ -760,6 +760,7 @@ class Transpose(Primitive):
         shape of `input_x` and the value of `input_perm`.
 
     Raises:
+        TypeError: If `input_x` is not a Tensor.
         TypeError: If `input_perm` is not a tuple.
         ValueError: If length of shape of `input_x` is not equal to length of shape of `input_perm`.
         ValueError: If the same element exists in `input_perm`.

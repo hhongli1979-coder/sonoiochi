@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -52,8 +52,8 @@ abstract::ShapePtr TransposeInferShape(const PrimitivePtr &primitive, const std:
     }
   }
   if (x_shape.size() != p_value.size()) {
-    MS_EXCEPTION(ValueError) << "The dimension of x " << x_shape.size() << " and perm " << p_value.size()
-                             << " must be equal.";
+    MS_EXCEPTION(ValueError) << "For '" << op_name << "', the dimension of x " << x_shape.size() << " and perm "
+                             << p_value.size() << " must be equal.";
   }
   for (auto i : p_value) {
     (void)CheckAndConvertUtils::CheckInteger("perm element", i, kGreaterEqual, 0, op_name);
@@ -66,7 +66,7 @@ abstract::ShapePtr TransposeInferShape(const PrimitivePtr &primitive, const std:
       it = tmp.erase(it);
     }
     if (std::find(tmp.begin(), tmp.end(), dim) != tmp.end()) {
-      MS_EXCEPTION(ValueError) << "The value of perm is wrong";
+      MS_EXCEPTION(ValueError) << "For '" << op_name << "', the value of perm is wrong.";
     }
   }
   std::vector<int64_t> in_shape(p_value);
@@ -95,8 +95,7 @@ AbstractBasePtr TransposeInfer(const abstract::AnalysisEnginePtr &, const Primit
   MS_EXCEPTION_IF_NULL(primitive);
   // The second input is optional.
   constexpr size_t input_size1 = 1;
-  (void)CheckAndConvertUtils::CheckInteger("Transpose infer", SizeToLong(input_args.size()), kGreaterEqual, input_size1,
-                                           primitive->name());
+  CheckAndConvertUtils::CheckInputArgs(input_args, kGreaterEqual, input_size1, primitive->name());
   auto type = TransposeInferType(primitive, input_args);
   auto shape = TransposeInferShape(primitive, input_args);
   return abstract::MakeAbstract(shape, type);
