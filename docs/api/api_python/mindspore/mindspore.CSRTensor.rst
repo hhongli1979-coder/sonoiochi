@@ -1,9 +1,13 @@
 mindspore.CSRTensor
 ===================
 
-.. py:class:: mindspore.CSRTensor(indptr=None, indices=None, values=None, shape=None)
+.. py:class:: mindspore.CSRTensor(indptr=None, indices=None, values=None, shape=None, csr_tensor=None)
 
     用来表示某一张量在给定索引上非零元素的集合。
+
+    **注意：**
+
+    这是一个实验性功能，可能会发生变化。
 
     **参数：**
 

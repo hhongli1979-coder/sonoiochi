@@ -2483,6 +2483,7 @@ class COOTensor(COOTensor_):
         return CSRTensor(indptr, col_indices, values, self.shape)
 
     def to_dense(self):
+        """Return a dense Tensor."""
         zeros_tensor = tensor_operator_registry.get("zeros")(self.shape, self.values.dtype)
         return tensor_operator_registry.get("tensor_scatter_update")(
             zeros_tensor, self.indices, self.values)
@@ -2512,7 +2513,7 @@ class COOTensor(COOTensor_):
         Return a copy of the COOTensor, cast its values to a specified type.
 
         Args:
-            dtype (class:`mindspore.dtype`): Designated tensor dtype.
+            dtype (class::`mindspore.dtype`): Designated tensor dtype.
 
         Returns:
             COOTensor.
@@ -2684,7 +2685,7 @@ class CSRTensor(CSRTensor_):
         Return a copy of the CSRTensor, cast its values to a specified type.
 
         Args:
-            dtype (class:`mindspore.dtype`): Designated tensor dtype.
+            dtype (class::`mindspore.dtype`): Designated tensor dtype.
 
         Returns:
             CSRTensor.
