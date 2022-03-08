@@ -379,7 +379,7 @@ class GradOperation(GradOperation_):
         elif self.pynative_:
             @_wrap_func
             def after_grad(*args, **kwargs):
-                if _pynative_executor.check_graph(fn, *args, **kwargs):
+                if _pynative_executor.check_graph(grad_, fn, *args, **kwargs):
                     print("Another grad step is running")
                 self._pynative_forward_run(grad_, args, kwargs, fn)
                 _pynative_executor.grad(grad_, fn, weights, (0,), *args, **kwargs)
@@ -474,7 +474,7 @@ class _Grad(GradOperation_):
             _pynative_executor.set_grad_position(grad_, grad_position)
             @_wrap_func
             def after_grad(*args, **kwargs):
-                if _pynative_executor.check_graph(fn, *args, **kwargs):
+                if _pynative_executor.check_graph(grad_, fn, *args, **kwargs):
                     print("Another grad step is running")
                 self._pynative_forward_run(grad_, args, kwargs, fn, grad_position)
                 _pynative_executor.grad(grad_, fn, weights, grad_position, *args, **kwargs)

@@ -202,6 +202,7 @@ class GradExecutor {
   bool grad_flag() const { return grad_flag_; }
   void set_grad_flag(bool flag) { grad_flag_ = flag; }
   void set_graph_phase(const std::string &graph_phase) { graph_phase_ = graph_phase; }
+  std::string grad_fn_ptr() const { return grad_fn_ptr_; }
   bool in_cell_with_custom_bprop_() const { return custom_bprop_cell_count_ > 0; }
   std::set<std::string> &forward_op_output_id() { return top_cell()->forward_op_output_id(); }
   AnfNodePtr GetInput(const py::object &obj, bool op_mask);
@@ -224,7 +225,7 @@ class GradExecutor {
   // Update forward tensors info
   void UpdateForwardTensorInfoInBpropGraph(const OpExecInfoPtr &op_exec_info, const ValuePtr &op_out);
   void SaveForwardTensorInfoInBpropGraph(const pipeline::ResourcePtr &resource) const;
-  py::object CheckGraph(const py::object &cell, const py::args &args);
+  py::object CheckGraph(const prim::GradOperationPtr &grad, const py::object &cell, const py::args &args);
   void RunGradGraph(py::object *ret, const py::object &cell, const py::tuple &args);
   py::object CheckAlreadyRun(const prim::GradOperationPtr &grad, const py::object &cell, const py::args &args);
   void EraseTopCellFromTopCellList(const TopCellInfoPtr &top_cell);
@@ -308,6 +309,7 @@ class GradExecutor {
   std::string graph_phase_;
   // The cell run check graph which will be top cell
   std::string check_graph_cell_id_;
+  std::string grad_fn_ptr_;
   std::string grad_operation_;
   TopCellInfoPtr top_cell_{nullptr};
   // Records forwrad cell, the bottom is top cell
@@ -410,7 +412,7 @@ class PynativeExecutor : public std::enable_shared_from_this<PynativeExecutor> {
   void GradNet(const prim::GradOperationPtr &grad, const py::object &cell, const py::object &weights,
                const py::object &grad_position, const py::args &args);
   py::object GradMsFunction(const py::object &out, const py::args &args);
-  py::object CheckGraph(const py::object &cell, const py::args &args);
+  py::object CheckGraph(const prim::GradOperationPtr &grad, const py::object &cell, const py::args &args);
   py::object CheckAlreadyRun(const prim::GradOperationPtr &grad, const py::object &cell, const py::args &args);
   void set_grad_position(const prim::GradOperationPtr &grad, const py::object &grad_position);
   py::object Run(const py::object &cell, const py::tuple &args);

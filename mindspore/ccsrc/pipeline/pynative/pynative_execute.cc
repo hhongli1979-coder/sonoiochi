@@ -172,9 +172,7 @@ std::string GetId(const py::handle &obj) {
       prefix += key;
     }
     return prefix;
-  }
-
-  if (py::isinstance<Cell>(obj) || py::isinstance<py::function>(obj)) {
+  } else if (py::isinstance<Cell>(obj)) {
     auto it = g_pyobj_id_cache.find(obj);
     if (it == g_pyobj_id_cache.end()) {
       auto id = GetPyObjId(obj);
@@ -183,6 +181,10 @@ std::string GetId(const py::handle &obj) {
     } else {
       return it->second;
     }
+  } else if (py::isinstance<py::function>(obj)) {
+    auto grad_executor = PynativeExecutor::GetInstance()->grad_executor();
+    auto id = GetPyObjId(obj) + grad_executor->grad_fn_ptr();
+    return id;
   } else {
     return GetPyObjId(obj);
   }
@@ -2918,13 +2920,15 @@ FuncGraphPtr GradExecutor::GetBpropGraph(const prim::GradOperationPtr &grad, con
   return optimized_bg;
 }
 
-py::object GradExecutor::CheckGraph(const py::object &cell, const py::args &args) {
-  BaseRef ret = false;
+py::object GradExecutor::CheckGraph(const prim::GradOperationPtr &grad, const py::object &cell, const py::args &args) {
+  MS_EXCEPTION_IF_NULL(grad);
+  grad_fn_ptr_ = std::to_string(reinterpret_cast<uintptr_t>(grad.get()));
   check_graph_cell_id_ = GetCellId(cell, args);
   if (!(top_cell_ != nullptr && check_graph_cell_id_.find(top_cell_->cell_id()) != std::string::npos &&
         grad_order_ >= 1)) {
     ++grad_order_;
   }
+  BaseRef ret = false;
   if (!grad_is_running_) {
     MS_LOG(DEBUG) << "Grad not running yet";
     return BaseRefToPyData(ret);
@@ -3384,8 +3388,9 @@ void PynativeExecutor::set_kernel_build_server_dir(const py::object &kernel_buil
   ms_context->set_param<std::string>(MS_CTX_KERNEL_BUILD_SERVER_DIR, kernel_build_server_dir_s);
 }
 
-py::object PynativeExecutor::CheckGraph(const py::object &cell, const py::args &args) {
-  return grad_executor()->CheckGraph(cell, args);
+py::object PynativeExecutor::CheckGraph(const prim::GradOperationPtr &grad, const py::object &cell,
+                                        const py::args &args) {
+  return grad_executor()->CheckGraph(grad, cell, args);
 }
 
 void PynativeExecutor::set_grad_position(const prim::GradOperationPtr &grad, const py::object &grad_position) {

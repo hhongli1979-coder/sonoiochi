@@ -507,8 +507,8 @@ class _PynativeExecutor:
     def end_graph(self, obj, output, *args, **kwargs):
         self._executor.end_graph(obj, output, *args, *(kwargs.values()))
 
-    def check_graph(self, obj, *args, **kwargs):
-        return self._executor.check_graph(obj, *args, *(kwargs.values()))
+    def check_graph(self, grad, obj, *args, **kwargs):
+        return self._executor.check_graph(grad, obj, *args, *(kwargs.values()))
 
     def check_run(self, grad, obj, *args, **kwargs):
         return self._executor.check_run(grad, obj, *args, *(kwargs.values()))
