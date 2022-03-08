@@ -236,9 +236,7 @@ Net *Net::TrainNet(Node *optimizer, const std::vector<EXPR *> &inputs) {
   return this;
 }
 
-int Net::Save(const schema::MetaGraphT &graph, std::string file_name) {
-  return Storage::Save(graph, file_name);
-}
+int Net::Save(const schema::MetaGraphT &graph, std::string file_name) { return Storage::Save(graph, file_name); }
 
 const std::vector<int> Net::OutputShape(int idx) {
   if (static_cast<size_t>(idx) >= real_output_.size()) {
