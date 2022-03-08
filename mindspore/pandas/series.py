@@ -180,6 +180,8 @@ class Series(PlanOpMixin):
                 return self._qc.default_to_pandas(self, pandas.Series.__getitem__, key, force_series=True)
             else:
                 raise ValueError(f"{key} is not in range")
+        elif isinstance(key, str):
+            return self._qc.default_to_pandas(self, pandas.Series.__getitem__, key, force_series=True)
         else:
             raise KeyError(f"{key}")
 

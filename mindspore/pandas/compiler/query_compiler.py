@@ -467,7 +467,7 @@ class QueryCompiler:
         pandas_df = df.backend_frame.to_pandas(force_series=force_series)
         func_name = getattr(df_method, "__name__", str(df_method))
 
-        list_args = list(args)
+        list_args = [args] if not is_list_like(args) else args
         for i, arg in enumerate(list_args):
             if hasattr(arg, "to_pandas"):
                 list_args[i] = arg.to_pandas()
