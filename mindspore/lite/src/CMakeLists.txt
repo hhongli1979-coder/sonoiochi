@@ -65,6 +65,7 @@ file(GLOB CXX_API_SRCS
         ${CMAKE_CURRENT_SOURCE_DIR}/cxx_api/graph/*.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/cxx_api/tensor/*.cc
         )
+
 if(MSLITE_ENABLE_SERVER_INFERENCE)
     set(CXX_API_SRCS
             ${CXX_API_SRCS}
@@ -87,6 +88,7 @@ if(MSLITE_MINDDATA_IMPLEMENT STREQUAL "full")
             ${CMAKE_CURRENT_SOURCE_DIR}/cxx_api/train/*.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/cxx_api/metrics/*.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/cxx_api/callback/*.cc
+            ${CMAKE_CURRENT_SOURCE_DIR}/cxx_api/expression/*.cc
             )
     set(API_TRAIN_SRC
             ${CXX_API_TRAIN_SRCS}
@@ -263,9 +265,28 @@ if(MSLITE_MINDDATA_IMPLEMENT STREQUAL "full")
           ${CMAKE_CURRENT_SOURCE_DIR}/train/train_loop.cc
           )
 endif()
+
+file(GLOB EXPRESSION_OPS
+  ${CMAKE_CURRENT_SOURCE_DIR}/expression/ops/*.cc
+  )
+
+set(EXPRESSION_SRC
+    ${CMAKE_CURRENT_SOURCE_DIR}/expression/export.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/expression/expr.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/expression/import.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/expression/net.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/expression/node.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/expression/ops.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/expression/ops_utils.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/expression/param.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/expression/sequential.cc
+    ${EXPRESSION_OPS}
+  )
+
 set(TRAIN_SRC
         ${API_TRAIN_SRC}
         ${TRAIN_SRC_WITH_MD}
+        ${EXPRESSION_SRC}
         ${CMAKE_CURRENT_SOURCE_DIR}/common/quant_utils.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/train/train_populate_parameter.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/train/train_session.cc
@@ -290,6 +311,8 @@ set(TRAIN_SRC
         ${TOOLS_DIR}/converter/legacy_optimizer/graph/isolated_node_remove_pass.cc
         ${TOOLS_DIR}/converter/legacy_optimizer/graph/subgraph_node_pass.cc
         )
+
+
 
 if(MSLITE_ENABLE_V0)
     set(TRAIN_SRC

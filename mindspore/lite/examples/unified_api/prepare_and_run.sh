@@ -15,7 +15,8 @@ checkopts()
   MINDIR_FILE=""
   EPOCHS="-e 5"
   DEVICE_ID=""
-  while getopts 'D:d:e:m:r:t:i:ob:' opt
+  EXPR=""
+  while getopts 'D:d:e:m:r:t:i:ob:x' opt
   do
     case "${opt}" in
       D)
@@ -51,6 +52,9 @@ checkopts()
       i)
         DEVICE_ID=$OPTARG
         ;;
+      x)
+        EXPR="-x"
+        ;;        
       *)
         echo "Unknown option ${opt}!"
         display_usage
@@ -90,23 +94,28 @@ else
 fi
 
 EXPORT=""
-if [ "$MINDIR_FILE" != "" ]; then
+if [[ "$MINDIR_FILE" != "" ]]; then
   cp -f $MINDIR_FILE model/lenet_tod.mindir
   EXPORT="DONT_EXPORT"
 fi
 
-cd model/ || exit 1
-rm -f *.ms
-EXPORT=$EXPORT ./prepare_model.sh $BATCH $DOCKER || exit 1
-cd ../
-
-# Copy the .ms model to the package folder
+if [[ "$EXPR" != "" ]]; then
+  EXPORT="DONT_EXPORT"
+fi
 
 PACKAGE=package-${TARGET}
-
 rm -rf ${PACKAGE}
 mkdir -p ${PACKAGE}/model
-cp model/*.ms ${PACKAGE}/model || exit 1
+rm -f *.ms
+
+if [[ "$EXPORT" != "DONT_EXPORT" ]]; then
+  echo "==========Creating Model============"
+  cd model/ || exit 1
+  EXPORT=$EXPORT ./prepare_model.sh $BATCH $DOCKER || exit 1
+  cd ../
+  # Copy the .ms model to the package folder
+  cp model/*.ms ${PACKAGE}/model || exit 1
+fi
 
 # Copy the running script to the package
 cp scripts/*.sh ${PACKAGE}/
@@ -160,21 +169,21 @@ if [ "${TARGET}" == "arm64" ]; then
     adb -s ${DEVICE_ID} push ${PACKAGE} /data/local/tmp/
 
     echo "========Training on Device====="
-    adb -s ${DEVICE_ID} shell "cd /data/local/tmp/package-arm64 && /system/bin/sh train.sh ${EPOCHS} ${ENABLEFP16} -b ${VIRTUAL_BATCH}"
+    adb -s ${DEVICE_ID} shell "cd /data/local/tmp/package-arm64 && /system/bin/sh train.sh ${EPOCHS} ${ENABLEFP16} -b ${VIRTUAL_BATCH} ${EXPR}"
     echo
 
     echo "===Evaluating trained Model====="
-    adb -s ${DEVICE_ID} shell "cd /data/local/tmp/package-arm64 && /system/bin/sh eval.sh ${ENABLEFP16}"
+    adb -s ${DEVICE_ID} shell "cd /data/local/tmp/package-arm64 && /system/bin/sh eval.sh ${ENABLEFP16} ${EXPR}"
     echo
 
     echo "====Running Inference Model====="
-    adb -s ${DEVICE_ID} shell "cd /data/local/tmp/package-arm64 && /system/bin/sh infer.sh"
+    adb -s ${DEVICE_ID} shell "cd /data/local/tmp/package-arm64 && /system/bin/sh infer.sh ${EXPR}"
     echo
   fi
 else
   cd ${PACKAGE} || exit 1
   echo "======Training Locally========="
-  ./train.sh ${EPOCHS}
+  ./train.sh ${EPOCHS} ${EXPR}
   if [ "$?" != "0" ]; then
     echo "Training Model failed"
     exit 1
