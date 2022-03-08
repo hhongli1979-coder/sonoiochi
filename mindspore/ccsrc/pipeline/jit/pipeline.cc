@@ -439,6 +439,17 @@ py::bytes GraphExecutorPy::GetOptimizeGraphProto(const std::string &phase) {
 
 void GraphExecutorPy::SetJitConfig(const py::dict &jit_config) { jit_config_ = GenerateJitConfigMap(jit_config); }
 
+py::dict GraphExecutorPy::GetParallelGraphInfo(const std::string &phase) {
+  MS_LOG(DEBUG) << "GetParallelGraphInfo!";
+  std::string parallel_phase = phase + kStepParallelGraph;
+  auto graph = GetFuncGraph(parallel_phase);
+  if (graph == nullptr) {
+    MS_LOG(EXCEPTION) << "Can not access FuncGraph according to phase: " << parallel_phase;
+  }
+
+  return mindspore::parallel::GetParallelCNodeInfoFromGraph(graph);
+}
+
 py::dict GraphExecutorPy::GetParameterLayout(const std::string &phase) {
   MS_LOG(DEBUG) << "GetParameterLayout!";
   std::string layout_graph = phase + kStepParallelGraph;
@@ -520,18 +531,15 @@ void GraphExecutorPy::DelOneNetRes(const py::handle &py_phase) {
   }
   auto phase = pybind11::cast<std::string>(py_phase);
   auto iter = info_.find(phase);
-  if (iter == info_.end()) {
-    MS_LOG(ERROR) << "ExecutorInfo for phase:" << phase << " not exist.";
-    return;
+  if (iter != info_.end()) {
+    auto res = iter->second->resource;
+    if (res->HasResult(kStepParallelGraph)) {
+      std::string layout_graph = phase + kStepParallelGraph;
+      (void)info_.erase(layout_graph);
+    }
+    (void)info_.erase(phase);
+    MS_LOG(DEBUG) << "Delete phase: " << phase << ", info size: " << info_.size();
   }
-
-  auto res = iter->second->resource;
-  if (res->HasResult(kStepParallelGraph)) {
-    std::string layout_graph = phase + kStepParallelGraph;
-    (void)info_.erase(layout_graph);
-  }
-  (void)info_.erase(phase);
-  MS_LOG(DEBUG) << "Delete phase: " << phase << ", info size: " << info_.size();
 }
 
 void GraphExecutorPy::ClearRes() {
@@ -768,7 +776,7 @@ void GraphExecutorPy::InitCompileCacheInfo(const ResourcePtr &resource, const st
   double t1 = GetTime();
 #endif
   static size_t idx = 0;
-  resource->GetCompileCacheResource(compile_cache_dep_files_, weights_, queue_name_, idx++);
+  resource->GetCompileCacheResource(compile_cache_dep_files_, weights_, queue_name_, idx++, &compile_cache_consistent_);
 #ifdef ENABLE_PROFILE
   double t2 = GetTime();
   MsProfile::StatTime("LoadCachedFuncGraph", t2 - t1);
@@ -963,7 +971,7 @@ void CheckInterpretNodeLineInfos() {
   }
   ss << "\n";
   // Print the codes run in JIT Fallback.
-  MS_LOG(WARNING) << ss.str();
+  MS_LOG(INFO) << ss.str();
   InterpretNodeRecorder::GetInstance().Clear();
 }
 

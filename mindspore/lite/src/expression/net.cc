@@ -21,6 +21,7 @@
 #include "src/expression/export.h"
 #include "src/expression/ops/addn.h"
 #include "src/expression/ops/arithmetic.h"
+#include "src/common/storage.h"
 #include "tools/common/meta_graph_serializer.h"
 namespace mindspore {
 namespace lite {
@@ -236,7 +237,7 @@ Net *Net::TrainNet(Node *optimizer, const std::vector<EXPR *> &inputs) {
 }
 
 int Net::Save(const schema::MetaGraphT &graph, std::string file_name) {
-  return MetaGraphSerializer::Save(graph, file_name);
+  return Storage::Save(graph, file_name);
 }
 
 const std::vector<int> Net::OutputShape(int idx) {
