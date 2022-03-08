@@ -27,6 +27,28 @@ EdgeRelation GetRelation(const PrimOpPtr &node, const NodePtr &input) {
   return (node->shape == input->shape) ? EdgeRelation::INJECTIVE : EdgeRelation::BROADCAST;
 }
 
+std::set<int64_t> GetBroadCastAxes(const PrimOpPtr &node, const NodePtr &input,
+                                   const HashMap<NodePtr, ShapeVector> &aligned_shape_map) {
+  auto node_shp_iter = aligned_shape_map.find(node);
+  auto input_shp_iter = aligned_shape_map.find(input);
+  if (node_shp_iter == aligned_shape_map.end() || input_shp_iter == aligned_shape_map.end()) {
+    return {};
+  }
+  const auto &node_shape = node_shp_iter->second;
+  const auto &input_shape = input_shp_iter->second;
+  if (node_shape.size() != input_shape.size()) {
+    MS_LOG(EXCEPTION)
+      << "In aligned_shape_map, dimensions of op's aligned shape and its input's aligned shape should be same.";
+  }
+  std::set<int64_t> st;
+  for (size_t i = 0; i < node_shape.size(); i++) {
+    if (node_shape[i] != input_shape[i]) {
+      (void)st.insert(SizeToLong(i));
+    }
+  }
+  return st;
+}
+
 bool SameArea(const AreaWithRelation &a, const AreaWithRelation &b) { return a.first == b.first; }
 
 bool AreaWithRelationCmp(const AreaWithRelation &a, const AreaWithRelation &b) {
@@ -36,14 +58,18 @@ bool AreaWithRelationCmp(const AreaWithRelation &a, const AreaWithRelation &b) {
 }
 }  // namespace
 
-Area::Area(size_t id, const PrimOpPtr &prim_op, bool is_output, const HashMap<NodePtr, AreaPtr> &node_area_map)
+Area::Area(size_t id, const PrimOpPtr &prim_op, bool is_output, const HashMap<NodePtr, AreaPtr> &node_area_map,
+           const HashMap<NodePtr, ShapeVector> &aligned_shape_map)
     : hd_(new NodeHandle(this, prim_op)), unique_id_(id), is_output_(is_output), ops_(1, prim_op) {
   // link inputs of the handle node
   for (auto &inp : prim_op->inputs()) {
     if (auto inp_area_iter = node_area_map.find(inp); inp_area_iter != node_area_map.end()) {
       (void)inputs_with_relation_.emplace_back(std::make_pair(inp_area_iter->second, GetRelation(prim_op, inp)));
     }
+    auto shps = GetBroadCastAxes(prim_op, inp, aligned_shape_map);
+    (void)broadcast_axes_.insert(shps.begin(), shps.end());
   }
+  has_reshape_ = prim_op->compute_type() == NodePattern::RESHAPE;
   MakeUniqueAndSyncInputs();
 }
 
@@ -147,12 +173,20 @@ void Area::FuseInput(const AreaPtr &input_area) {
   (void)inputs_with_relation_.erase(iter);
   (void)inputs_with_relation_.insert(inputs_with_relation_.end(), input_area->inputs_with_relation_.begin(),
                                      input_area->inputs_with_relation_.end());
+
+  // update broadcast_axes_
+  broadcast_axes_.insert(input_area->broadcast_axes_.begin(), input_area->broadcast_axes_.end());
+
+  // update has_reshape_
+  has_reshape_ = has_reshape_ && input_area->has_reshape_;
+
   MakeUniqueAndSyncInputs();
   UpdateUsersRelation(input_area);
 
   // clear the input_area.
   input_area->ops_.clear();
   input_area->inputs_with_relation_.clear();
+  input_area->broadcast_axes_.clear();
   input_area->hd_->ClearInputs();
 }
 }  // namespace mindspore::graphkernel::inner

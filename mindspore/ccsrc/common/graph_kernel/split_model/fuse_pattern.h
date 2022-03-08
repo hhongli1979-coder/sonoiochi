@@ -28,6 +28,7 @@ class CircleChecker {
   virtual bool HasCircle(const AreaPtr &a, const AreaPtr &b) const = 0;
 };
 using CircleCheckerPtr = std::shared_ptr<CircleChecker>;
+using ShapeMapPtr = std::shared_ptr<HashMap<NodePtr, ShapeVector>>;
 
 enum class FuseDirection {
   FORWARD,  // fuse with inputs
@@ -47,6 +48,9 @@ class FusePattern {
   std::string ToString() const;
   // Bind the circle checker
   void SetCircleChecker(const CircleCheckerPtr &c) { circle_checker_ = c; }
+
+  // Bind aligned shape map
+  void SetAlignedShapeMap(const ShapeMapPtr &s) { aligned_shape_map_ = s; }
 
   std::string name() const { return name_; }
   FuseDirection direction() const { return direction_; }
@@ -68,6 +72,7 @@ class FusePattern {
   std::vector<AreaPtr> fused_areas_;
   FuseDirection direction_{FuseDirection::FORWARD};
   CircleCheckerPtr circle_checker_{nullptr};
+  ShapeMapPtr aligned_shape_map_{nullptr};
 };
 using FusePatternPtr = std::shared_ptr<FusePattern>;
 
