@@ -701,6 +701,7 @@ const std::set<std::string> kOpFormatList = {kOpFormat_DEFAULT,
 constexpr auto kSliceStart = "start";
 constexpr auto kSliceStop = "stop";
 constexpr auto kSliceStep = "step";
+constexpr auto kSparseTensorDenseMatmul = "SparseTensorDenseMatmul";
 const std::map<std::string, size_t> kSliceAttrToIndex = {{kSliceStart, 1}, {kSliceStop, 2}, {kSliceStep, 3}};
 
 const std::set<std::string> kDefaultCompatibleFormat = {kOpFormat_ND, kOpFormat_NCHW, kOpFormat_NHWC, kOpFormat_HWCN,

@@ -20,7 +20,7 @@
 
 from ..._checkparam import Validator as validator
 from ...common import dtype as mstype
-from ..primitive import PrimitiveWithInfer, prim_attr_register
+from ..primitive import PrimitiveWithInfer, prim_attr_register, Primitive
 
 
 class SparseToDense(PrimitiveWithInfer):
@@ -89,7 +89,7 @@ class SparseToDense(PrimitiveWithInfer):
         return out
 
 
-class SparseTensorDenseMatmul(PrimitiveWithInfer):
+class SparseTensorDenseMatmul(Primitive):
     """
     Multiplies sparse matrix `A` by dense matrix `B`.
     The rank of sparse matrix and dense matrix must be equal to `2`.
@@ -141,6 +141,7 @@ class SparseTensorDenseMatmul(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self, adjoint_st=False, adjoint_dt=False):
         """Initialize SparseTensorDenseMatmul"""
+        self.add_prim_attr("cust_aicpu", "SparseTensorDenseMatMul")
         self.adjoint_st = adjoint_st
         self.adjoint_dt = adjoint_dt
         self.init_prim_io_names(inputs=['indices', 'values', 'sparse_shape', 'dense'],
@@ -149,6 +150,8 @@ class SparseTensorDenseMatmul(PrimitiveWithInfer):
         self.add_prim_attr('adjoint_dt', self.adjoint_dt)
         validator.check_value_type("adjoint_st", adjoint_st, [bool], self.name)
         validator.check_value_type("adjoint_dt", adjoint_dt, [bool], self.name)
+        self.set_const_input_indexes([2])
+        
 
     def __infer__(self, indices, values, sparse_shape, dense):
         validator.check_tensor_dtype_valid('indices', indices['dtype'], [mstype.int32, mstype.int64], self.name)
