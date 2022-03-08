@@ -7143,3 +7143,48 @@ class Cummax(Primitive):
         """Initialize Cummax"""
         validator.check_value_type("dim", dim, [int], self.name)
         self.init_prim_io_names(inputs=['x'], outputs=['y', 'indices'])
+
+class AffineGrid(Primitive):
+    r"""
+    This function is often used in conjunction with grid_sample() to build Spatial Transformer Networks.
+
+    Args:
+        align_corners (bool): If True, consider -1 and 1 to refer to the centers of the corner pixels rather
+        than the image corners.
+
+    Inputs:
+        - **theta** (Tensor) - input batch of affine matrices with shape (N*2*3) for 2D or (N*3*4) for 3D.
+        - **output_size** (Tensor[int32]) - the target output image size. (N*C*H*W for 2D or N*C*D*H*W for 3D).
+
+    Outputs:
+        Tensor has the shape as (N, H, W, 2) for 2D or (N, D, H, W, 3) for 3D.
+
+    Raises:
+        TypeError: If `theta` is not a Tensor.
+        TypeError: If `output_size` is not a Tensor.
+        ValueError: If theta's shape and out_size's dimensions don't match.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> affinegrid = ops.AffineGrid(align_corners=False)
+        >>> theta = Tensor([[[0.8, 0.5, 0],[-0.5, 0.8, 0]]], mindspore.float32)
+        >>> out_size = Tensor([1,3,3,2], mindspore.int32)
+        >>> output = affinegrid(theta, out_size)
+        >>> print(output)
+        [[[[-0.73333335 -0.28333336]
+            [ 0.06666666 -0.78333336]]
+           [[-0.4         0.25      ]
+            [ 0.4        -0.25      ]]
+           [[-0.06666666  0.78333336]
+            [ 0.73333335  0.28333336]]]]
+    """
+
+    @prim_attr_register
+    def __init__(self, align_corners):
+        """Initialize Logspace."""
+        validator.check_value_type("align_corners", align_corners, [bool], self.name)
+        self.init_prim_io_names(inputs=['theta', 'output_size'], outputs=['y'])
+        self.set_const_input_indexes([1])
+        self.add_prim_attr('cust_aicpu', self.name)
