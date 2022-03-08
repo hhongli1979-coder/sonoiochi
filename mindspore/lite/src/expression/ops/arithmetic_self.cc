@@ -40,12 +40,20 @@ ArithmeticSelfM::ArithmeticSelfM(schema::PrimitiveType type) : Node() {
 NegM::NegM(int dummy) : ArithmeticSelfM(schema::PrimitiveType_NegGrad) { set_name(UniqueName("Neg")); }
 
 std::vector<EXPR *> NegM::Grad(EXPR *yt) {
-  auto grad_neg = new NegM(0);
+  auto grad_neg = new (std::nothrow) NegM(0);
+  if (grad_neg == nullptr) {
+    MS_LOG(ERROR) << "Cannot allocate neg gradient";
+    return {};
+  }
   return (*grad_neg)({yt});
 }
 
 int NegM::UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) {
-  auto prim = new schema::NegT;
+  auto prim = new (std::nothrow) schema::NegT;
+  if (prim == nullptr) {
+    MS_LOG(ERROR) << "Cannot allocate primitive";
+    return RET_ERROR;
+  }
   cnode->primitive->value.value = prim;
   return RET_OK;
 }
@@ -53,6 +61,10 @@ int NegM::UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) {
 namespace NN {
 Node *Neg() {
   auto a = new NegM(0);
+  if (a == nullptr) {
+    MS_LOG(ERROR) << "Cannot allocate neg node";
+    return nullptr;
+  }
   return a;
 }
 }  // namespace NN

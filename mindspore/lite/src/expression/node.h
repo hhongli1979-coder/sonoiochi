@@ -81,16 +81,26 @@ class Node {
   static std::string UniqueName(const std::string &name) { return name + "-" + std::to_string(name_id++); }
   static std::string UniqueName(std::string &&name) { return name + "-" + std::to_string(name_id++); }
   template <typename T>
-  void CloneOpParam(std::shared_ptr<OpParameter> opParam) {
+  int CloneOpParam(std::shared_ptr<OpParameter> opParam) {
     auto t = reinterpret_cast<T *>(opParam.get());
-    auto obj = new T(*t);  // copy content
+    auto obj = new (std::nothrow) T(*t);  // copy content
+    if (obj == nullptr) {
+      MS_LOG(ERROR) << "Cannot allocate obj";
+      return RET_ERROR;
+    }
     opParam_.reset(reinterpret_cast<OpParameter *>(obj));
+    return RET_OK;
   }
   template <typename T>
-  void CloneOpParam(OpParameter *opParam) {
+  int CloneOpParam(OpParameter *opParam) {
     auto t = reinterpret_cast<T *>(opParam);
-    auto obj = new T(*t);  // copy content
+    auto obj = new (std::nothrow) T(*t);  // copy content
+    if (obj == nullptr) {
+      MS_LOG(ERROR) << "Cannot allocate obj";
+      return RET_ERROR;;
+    }
     opParam_.reset(reinterpret_cast<OpParameter *>(obj));
+    return RET_OK;
   }
   virtual Param *weight() { return nullptr; }
   EXPR *expr(int i) { return &expr_[i]; }

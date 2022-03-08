@@ -15,9 +15,16 @@
  */
 
 #include "src/lenet.h"
+#include <iostream>
 
 ConvReluMaxPool::ConvReluMaxPool(int in_ch, int out_ch, int k, std::string pad_mode) : Net() {
   features_ = Sequential();
+  if (features_ == nullptr) {
+    std::cout << "Cannot allocate features_";
+    return;
+  }
+  REG(features_);
+
   // Conv definition
   ConvConfig conv_cfg;
   conv_cfg.in_channel_ = in_ch;
@@ -25,9 +32,17 @@ ConvReluMaxPool::ConvReluMaxPool(int in_ch, int out_ch, int k, std::string pad_m
   conv_cfg.pad_mode_ = pad_mode;
   conv_cfg.kernel_size_ = {k, k};
   auto conv = Conv2D(conv_cfg);
+  if (conv == nullptr) {
+    std::cout << "Cannot allocate conv";
+    return;
+  }
   features_->Add(conv);
   // Relu
   auto relu = Relu();
+  if (relu == nullptr) {
+    std::cout << "Cannot allocate relu";
+    return;
+  }
   features_->Add(relu);
   // max pool
   PoolingConfig pool_cfg;
@@ -35,9 +50,11 @@ ConvReluMaxPool::ConvReluMaxPool(int in_ch, int out_ch, int k, std::string pad_m
   pool_cfg.stride_ = {2, 2};
   pool_cfg.pad_mode_ = pad_mode;
   auto max_pool = MaxPool2D(pool_cfg);
+  if (max_pool == nullptr) {
+    std::cout << "Cannot allocate max_pool";
+    return;
+  }
   features_->Add(max_pool);
-
-  REG(features_);
 }
 std::vector<Expr *> ConvReluMaxPool::construct(const std::vector<Expr *> &input) {
   auto y = (*features_)(input);
@@ -45,27 +62,52 @@ std::vector<Expr *> ConvReluMaxPool::construct(const std::vector<Expr *> &input)
 }
 
 Lenet5::Lenet5(int num_class, int num_channel, bool include_top) : Net() {
-  conv_relu_pool_1_ = new ConvReluMaxPool(num_channel, 6, 5, "valid");
-  conv_relu_pool_2_ = new ConvReluMaxPool(6, 16, 5, "valid");
+  conv_relu_pool_1_ = new (std::nothrow) ConvReluMaxPool(num_channel, 6, 5, "valid");
+  if (conv_relu_pool_1_ == nullptr) {
+    std::cout << "Cannot allocate conv_relu_pool_1_";
+    return;
+  }
   REG(conv_relu_pool_1_);
+  conv_relu_pool_2_ = new (std::nothrow) ConvReluMaxPool(6, 16, 5, "valid");
+  if (conv_relu_pool_2_ == nullptr) {
+    std::cout << "Cannot allocate conv_relu_pool_2_";
+    return;
+  }
   REG(conv_relu_pool_2_);
   include_top_ = include_top;
   if (include_top_) {
     flatten_ = Flatten();
+    if (flatten_ == nullptr) {
+      std::cout << "Cannot allocate flatten_";
+      return;
+    }
+    REG(flatten_);
+
     DenseConfig cfg;
     cfg.in_channels_ = 16 * 5 * 5;
     cfg.out_channels_ = 120;
     cfg.has_bias_ = true;
     fc1_ = Dense(cfg);
+    if (fc1_ == nullptr) {
+      std::cout << "Cannot allocate fc1_";
+      return;
+    }
+    REG(fc1_);
     cfg.in_channels_ = 120;
     cfg.out_channels_ = 84;
     fc2_ = Dense(cfg);
+    if (fc2_ == nullptr) {
+      std::cout << "Cannot allocate fc2_";
+      return;
+    }
+    REG(fc2_);
     cfg.in_channels_ = 84;
     cfg.out_channels_ = num_class;
     fc3_ = Dense(cfg);
-    REG(flatten_);
-    REG(fc1_);
-    REG(fc2_);
+    if (fc3_ == nullptr) {
+      std::cout << "Cannot allocate fc3_";
+      return;
+    }
     REG(fc3_);
   }
 }

@@ -55,7 +55,11 @@ std::vector<EXPR *> TransposeM::Grad(EXPR *yt) {
   auto data = tensor->data();
   auto vec = data->Extract<int>();
   auto invert = Invert(vec);
-  auto tran = new TransposeM(invert);
+  auto tran = new (std::nothrow) TransposeM(invert);
+  if (tran == nullptr) {
+    MS_LOG(ERROR) << "Cannot allocate transpose grad";
+    return {};
+  }
   tran->set_name(kGradName + "/" + name() + "/" + tran->name());
   PushOp(tran);
   auto grad = (*tran)({yt});
@@ -76,7 +80,7 @@ static ImportReg reg(schema::PrimitiveType_Transpose, ReturnNode<TransposeM>);
 
 namespace NN {
 Node *Transpose(const std::vector<int> &permute) {
-  auto node = new TransposeM(permute);
+  auto node = new (std::nothrow) TransposeM(permute);
   return node;
 }
 }  // namespace NN

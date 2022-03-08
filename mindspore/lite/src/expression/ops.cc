@@ -45,12 +45,20 @@ InputM::InputM(const schema::Tensor *tensor) : Node() {
 
 namespace NN {
 Node *Input(const std::vector<int> &dims, TypeId data_type, int fmt) {
-  auto i = new InputM(dims, data_type, fmt);
+  auto i = new (std::nothrow) InputM(dims, data_type, fmt);
+  if (i == nullptr) {
+    MS_LOG(ERROR) << "Cannot allocate input expression ";
+    return nullptr;
+  }
   return i;
 }
 
 Net *Sequential() {
-  auto s = new mindspore::lite::Sequential();
+  auto s = new (std::nothrow) mindspore::lite::Sequential();
+  if (s == nullptr) {
+    MS_LOG(ERROR) << "Cannot allocate sequential expression";
+    return nullptr;
+  }
   return s;
 }
 };  // namespace NN

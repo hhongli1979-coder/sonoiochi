@@ -54,7 +54,11 @@ ActM::ActM(schema::ActivationType type) : Node() {
 }
 
 std::vector<EXPR *> ActM::Grad(EXPR *yt) {
-  auto actGrad = new ActGradM(this);
+  auto actGrad = new (std::nothrow) ActGradM(this);
+  if (actGrad == nullptr) {
+    MS_LOG(ERROR) << "Cannot allocate activation grad node";
+    return {};
+  }
   PushOp(actGrad);
   auto param = reinterpret_cast<ActivationParameter *>(actGrad->OpParam());
   EXPR *ag = nullptr;
@@ -76,7 +80,11 @@ std::vector<EXPR *> ActM::Grad(EXPR *yt) {
 
 int ActM::UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) {
   auto act_param = reinterpret_cast<const ActivationParameter *>(OpParam());
-  auto prim = new schema::ActivationT;
+  auto prim = new (std::nothrow) schema::ActivationT;
+  if (prim == nullptr) {
+    MS_LOG(ERROR) << "Cannot allocate activation primitive";
+    return RET_ERROR;
+  }
   prim->activation_type = static_cast<decltype(prim->activation_type)>(act_param->type_);
   prim->alpha = act_param->alpha_;
   prim->min_val = act_param->min_val_;
@@ -97,7 +105,11 @@ std::vector<EXPR *> ActGradM::Grad(EXPR *yt) { return {}; }
 
 int ActGradM::UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) {
   auto act_param = reinterpret_cast<const ActivationParameter *>(OpParam());
-  auto prim = new schema::ActivationGradT;
+  auto prim = new (std::nothrow) schema::ActivationGradT;
+  if (prim == nullptr) {
+    MS_LOG(ERROR) << "Cannot allocate activation grad primitive";
+    return RET_ERROR;
+  }
   prim->activation_type = static_cast<decltype(prim->activation_type)>(act_param->type_);
   prim->alpha = act_param->alpha_;
   cnode->primitive->value.value = prim;
@@ -107,17 +119,29 @@ int ActGradM::UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) {
 static ImportReg regGrad(schema::PrimitiveType_ActivationGrad, ReturnNode<ActGradM>);
 namespace NN {
 Node *ReLU6() {
-  auto r = new ActM(schema::ActivationType_RELU6);
+  auto r = new (std::nothrow) ActM(schema::ActivationType_RELU6);
+  if (r == nullptr) {
+    MS_LOG(ERROR) << "Cannot allocate relu6";
+    return nullptr;
+  }
   r->set_name(Node::UniqueName("ReLU6"));
   return r;
 }
 Node *Sigmoid() {
-  auto s = new ActM(schema::ActivationType_SIGMOID);
+  auto s = new (std::nothrow) ActM(schema::ActivationType_SIGMOID);
+  if (s == nullptr) {
+    MS_LOG(ERROR) << "Cannot allocate sigmoid";
+    return nullptr;
+  }
   s->set_name(Node::UniqueName("Sigmoid"));
   return s;
 }
 Node *Relu() {
-  auto r = new ActM(schema::ActivationType_RELU);
+  auto r = new (std::nothrow) ActM(schema::ActivationType_RELU);
+  if (r == nullptr) {
+    MS_LOG(ERROR) << "Cannot allocate relu";
+    return nullptr;
+  }
   r->set_name(r->UniqueName("Relu"));
   return r;
 }

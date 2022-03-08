@@ -29,7 +29,7 @@ using import_func = std::function<Node *()>;
 
 template <typename T>
 Node *ReturnNode() {
-  return new T();
+  return new (std::nothrow) T();
 }
 
 class ImportReg {

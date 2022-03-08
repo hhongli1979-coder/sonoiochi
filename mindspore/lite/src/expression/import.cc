@@ -112,7 +112,11 @@ Net *Import::ImportMs(const schema::MetaGraph *metaGraph) {
   for (size_t i = 0; i < metaGraph->inputIndex()->size(); i++) {
     auto tensor_id = metaGraph->inputIndex()->Get(i);
     const schema::Tensor *tensor = metaGraph->allTensors()->Get(tensor_id);
-    auto input = new InputM(tensor);
+    auto input = new (std::nothrow) InputM(tensor);
+    if (input == nullptr) {
+      MS_LOG(ERROR) << "Cannot allocate input";
+      return nullptr;
+    }
     auto e = input->expr();
     outputs[tensor_id] = e;
     net->PushInput(e);
@@ -127,7 +131,11 @@ Net *Import::ImportMs(const schema::MetaGraph *metaGraph) {
       if (iter == outputs.end()) {
         // create value node if not exist
         if (tensor->nodeType() != NodeType::NodeType_CNode) {
-          auto valnode = new InputM(tensor);
+          auto valnode = new (std::nothrow) InputM(tensor);
+          if (valnode == nullptr) {
+            MS_LOG(ERROR) << "Cannot allocate valnode";
+            return nullptr;
+          }
           outputs[tensor_id] = valnode->expr();
           param_tensors.push_back(valnode->expr());
           net->PushOp(valnode);

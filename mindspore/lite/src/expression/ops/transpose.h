@@ -30,12 +30,18 @@ class TransposeM : public Node {
   explicit TransposeM(const std::vector<int> &vector);
   static EXPR *TransposeCHW2HWC(EXPR *in) {
     std::vector<int> res = {0, 2, 3, 1};
-    auto trans = new TransposeM(res);
+    auto trans = new (std::nothrow) TransposeM(res);
+    if (trans == nullptr) {
+      return nullptr;
+    }
     return (*trans)({in}).front();
   }
   static EXPR *TransposeHWC2CHW(EXPR *in) {
     std::vector<int> res = {0, 3, 1, 2};
-    auto trans = new TransposeM(res);
+    auto trans = new (std::nothrow) TransposeM(res);
+    if (trans == nullptr) {
+      return nullptr;
+    }
     return (*trans)({in}).front();
   }
   int UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) override;
