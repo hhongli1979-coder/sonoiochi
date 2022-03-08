@@ -151,9 +151,9 @@ bool PoolingGradCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inpu
       pooling_max_workspace_.erase(value);
     } else {
       const size_t workspace_size = GetSize(workspace_desc_);
-      unsigned char work_array[workspace_size] = {0};
-      ComputeMaxValueIndex(inputs[0]->addr, inputs[1]->addr, work_array);
-      SetArgumentHandle(DNNL_ARG_WORKSPACE, work_array);
+      std::vector<unsigned char> work_array(workspace_size, 0);
+      ComputeMaxValueIndex(inputs[0]->addr, inputs[1]->addr, work_array.data());
+      SetArgumentHandle(DNNL_ARG_WORKSPACE, work_array.data());
       ExecutePrimitive();
     }
     return true;
