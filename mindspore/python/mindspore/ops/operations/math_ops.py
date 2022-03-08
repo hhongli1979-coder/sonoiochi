@@ -6060,3 +6060,65 @@ class Cross(Primitive):
     def __init__(self, dim=-65530):
         validator.check_value_type('dim', dim, [int], self.name)
         self.init_prim_io_names(inputs=['x1', 'x2'], outputs=['y'])
+
+
+class Median(Primitive):
+    """
+    Computes the median of input tensor.
+
+    .. warning::
+        When attr `global_median` is True, the second output Tensor value is meaningless.
+
+    Args:
+        global_median (bool): Whether the output tensor is the global median of all input tensor elements or not.
+        axis (int): The dimension need to reduce. Default: 0.
+        keepdim (bool): Whether the output tensor need to retain `axis` dimension or not. Default: False.
+
+    Inputs:
+        - **x** (Tensor) - The first input is a tensor whose data type is number.
+
+    Outputs:
+        - **y** (Tensor) - Has the same dtype as the `x`.
+        - **indices** (Tensor) - Has the same shape as the `y`, but dtype is int64.
+          Not exist when global_median is True.
+
+    Returns:
+        - If `global_median` is true, there is only one output tensor `y`, which has only one element.
+        - If `keepdim` is true, the output tensors have the same dimension as the `x` except in dimension
+          `axis` which are of size 1. Otherwise, the outputs tensor have 1 fewer dimension than input.
+
+    Raises:
+        TypeError: If dtype of `x` is not one of the following: int16, int32, int64, float32, double.
+        TypeError: If `global_median` is not a bool.
+        TypeError: If `axis` is not a int.
+        TypeError: If `keepdim` is not a bool.
+        ValueError: If `axis` is not in range of [-x.size(), x.size()-1].
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> # case 1 : common median compute
+        >>> x = Tensor(np.array([[0.57, 0.11, 0.21],[0.38, 0.50, 0.57], [0.36, 0.16, 0.44]]).astype(np.float32))
+        >>> median = ops.Median(global_median=false, axis=0, keepdim=false)
+        >>> y = median(x)
+        >>> print(y)
+        (Tensor(shape=[3], dtype=Float32, value=[0.38, 0.16, 0.44]), Tensor(shape=[3], dtype=Int64, value=[1, 2, 2]))
+        >>> # case 2 : global median compute
+        >>> x = Tensor(np.array([1, 7, 6],[5, 1, 3],[9, 17, 1]), mindspore.int32)
+        >>> median = ops.Median(global_median=true)
+        >>> y = median(x)
+        >>> print(y)
+        (Tensor(shape=[1], dtype=Int32, value=[5]), Tensor(shape=[1], dtype=Int64, value=[1]))
+    """
+
+    @prim_attr_register
+    def __init__(self, global_median, axis=0, keepdim=False):
+        validator.check_value_type("global_median", global_median, [bool], self.name)
+        self.global_median = global_median
+        if global_median is False:
+            validator.check_value_type("axis", axis, [int], self.name)
+            validator.check_value_type("keepdim", keepdim, [bool], self.name)
+            self.init_prim_io_names(inputs=['x'], outputs=['y', 'indices'])
+        else:
+            self.init_prim_io_names(inputs=['x'], outputs=['y'])

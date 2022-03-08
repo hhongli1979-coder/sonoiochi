@@ -335,3 +335,15 @@ def get_bprop_cross(self):
         return cross(input2, dout), cross(dout, input1)
 
     return bprop
+
+
+@bprop_getters.register(P.Median)
+def get_bprop_median(self):
+    """Grad definition for 'Median' operation"""
+    input_grad = G.MedianGrad(global_median=self.global_median, axis=self.axis, keepdim=self.keepdim)
+
+    def bprop(x, out, dout):
+        dx = input_grad(dout[0], x, out[0], out[1])
+        return (dx,)
+
+    return bprop
