@@ -146,12 +146,6 @@ const std::vector<int> NetImpl::OutputShape(int idx) { return net_->OutputShape(
 
 void NetImpl::ReplaceNet(Graph *g, std::shared_ptr<Net> n) { g->net_data_->net().swap(n); }
 
-class NetImplSetUp {
- public:
-  NetImplSetUp() { CreateExpressionLoader(NetImpl::Import); }
-};
-
-// NetImplSetUp expression_registrator;
 ExpressionLoader expression_registrator = CreateExpressionLoader(NetImpl::Import);
 
 namespace NN {

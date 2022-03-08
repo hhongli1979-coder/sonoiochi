@@ -280,9 +280,9 @@ void NetRunner::Usage() {
             << "[-b <virtual batch size>] [-v (verbose mode)] [-s <save checkpoint every X iterations>]" << std::endl;
 }
 
-bool NetRunner::ReadArgs(int argc, int8_t *argv[]) {
+bool NetRunner::ReadArgs(int argc, char **argv) {
   int opt;
-  while ((opt = getopt(argc, reinterpret_cast<char **>(argv), "f:e:d:s:ihc:vob:x")) != -1) {
+  while ((opt = getopt(argc, argv, "f:e:d:s:ihc:vob:x")) != -1) {
     switch (opt) {
       case 'f':
         ms_file_ = std::string(optarg);
