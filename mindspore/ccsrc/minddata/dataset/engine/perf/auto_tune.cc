@@ -96,7 +96,7 @@ Status AutoTune::Main() {
 #endif
 =======
     if (end_flag_) {
-      MS_LOG(INFO) << "AutoTune early stop - thread ending.";
+      MS_LOG(WARNING) << "AutoTune early stop - thread ending.";
       break;
     }
 >>>>>>> early stop commit 1
@@ -363,6 +363,7 @@ Status AutoTune::RecordPipelineTime() {
     RETURN_IF_NOT_OK(register_workers_queue());
   } else {
     no_improve_count_++;
+    MS_LOG(WARNING) << "NO_IMPROVE_COUNT +1 " << no_improve_count_;
   }
   if (no_improve_count_ > EARLY_STOP_TRIAL_THRESHOLD) {
     // reload best config and exit
@@ -467,8 +468,13 @@ Status AutoTune::RequestConnectorCapacityChange(int32_t op_id, int32_t old_size,
   new_size = std::min(new_size, MAX_QUEUE_SIZE);
   new_size = std::max(new_size, MIN_QUEUE_SIZE);
   RETURN_IF_NOT_OK(tree_modifier_->AddChangeRequest(op_id, std::make_shared<ResizeConnectorRequest>(new_size)));
-  MS_LOG(WARNING) << "Added request to change \"prefetch_size\" of Operator: " << ops_[op_id]->NameWithID()
-                  << "From old value: [" << old_size << "] to new value: [" << new_size << "].";
+  if (old_size == -1) {
+    MS_LOG(WARNING) << "Added request to change \"prefetch_size\" of Operator: " << ops_[op_id]->NameWithID()
+                    << " to value: [" << new_size << "].";
+  } else {
+    MS_LOG(WARNING) << "Added request to change \"prefetch_size\" of Operator: " << ops_[op_id]->NameWithID()
+                    << "From old value: [" << old_size << "] to new value: [" << new_size << "].";
+  }  
   return Status::OK();
 }
 
