@@ -97,7 +97,7 @@ class Node {
     auto obj = new (std::nothrow) T(*t);  // copy content
     if (obj == nullptr) {
       MS_LOG(ERROR) << "Cannot allocate obj";
-      return RET_ERROR;;
+      return RET_ERROR;
     }
     opParam_.reset(reinterpret_cast<OpParameter *>(obj));
     return RET_OK;

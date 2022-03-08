@@ -76,14 +76,14 @@ AdamM::AdamM(std::set<Node *> &&learn, const AdamConfig &cfg) {
   expr()->SetSize(C10NUM);
   auto assign1 = new (std::nothrow) AssignM(0);
   if (assign1 == nullptr) {
-  MS_LOG(ERROR) << "Cannot allocate assign";
-  return;
+    MS_LOG(ERROR) << "Cannot allocate assign";
+    return;
   }
   PushOp(assign1);
   auto assign2 = new (std::nothrow) AssignM(0);
   if (assign2 == nullptr) {
-  MS_LOG(ERROR) << "Cannot allocate assign";
-  return;
+    MS_LOG(ERROR) << "Cannot allocate assign";
+    return;
   }
   PushOp(assign2);
   auto mul1 = NN::Mul();
@@ -119,7 +119,7 @@ int AdamM::UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) {
   auto param = reinterpret_cast<const AdamParameter *>(OpParam());
   auto prim = new (std::nothrow) schema::AdamT;
   if (prim == nullptr) {
-    MS_LOG(ERROR) << "Cannot allocate "<< cnode->name;
+    MS_LOG(ERROR) << "Cannot allocate " << cnode->name;
     return RET_ERROR;
   }
   prim->use_nesterov = param->use_nesterov_;

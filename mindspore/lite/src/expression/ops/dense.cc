@@ -57,8 +57,8 @@ DenseM::DenseM(const DenseConfig &cfg) : Node() {
     wbias_ = CreateWeights({cfg.out_channels_}, kNumberTypeFloat32, KHWC, Param::Mode::ZEROS, "bias_weights");
     bias_ = new (std::nothrow) BiasAddM(KHWC);
     if (bias_ == nullptr) {
-    MS_LOG(ERROR) << "Cannot allocate bias";
-    return;
+      MS_LOG(ERROR) << "Cannot allocate bias";
+      return;
     }
     bias_->update_name(name());
     AddLearn(wbias_->node());
