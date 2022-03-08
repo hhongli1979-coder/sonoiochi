@@ -148,6 +148,7 @@ static std::set<FuncGraphPtr> FindForwardGraph(const FuncGraphPtr &root, const s
       } else {
         fun_graph = node->func_graph();
       }
+      graph_sets.insert(root);
       graph_sets.insert(fun_graph);
     }
   }
