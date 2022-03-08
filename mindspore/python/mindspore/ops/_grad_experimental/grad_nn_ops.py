@@ -96,3 +96,27 @@ def get_bprop_grid_sampler_3d(self):
         return dx, dgrid
 
     return bprop
+
+
+@bprop_getters.register(P.Resample2D)
+def get_bprop_resample2d(self):
+    """Grad definition for `Resample2D` operation."""
+    grad = G.Resample2dGrad(self.kernel_size, self.bilinear)
+
+    def bprop(x1, x2, out, dout):
+        dx1, dx2 = grad(x1, x2, dout)
+        return dx1, dx2
+
+    return bprop
+
+
+@bprop_getters.register(P.Correlation)
+def get_bprop_correlation(self):
+    """Grad definition for `Correlation` operation."""
+    grad = G.CorrelationGrad(self.pad_size, self.kernel_size,
+                             self.max_displacement, self.stride1, self.stride2)
+
+    def bprop(x1, x2, out, dout):
+        dx1, dx2 = grad(x1, x2, dout)
+        return dx1, dx2
+    return bprop
