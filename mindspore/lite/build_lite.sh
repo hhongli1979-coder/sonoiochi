@@ -302,7 +302,8 @@ build_lite() {
         echo "cmake ${LITE_CMAKE_ARGS} ${BASEPATH}/mindspore/lite"
         cmake ${LITE_CMAKE_ARGS} "${BASEPATH}/mindspore/lite"
         cmake --build "${BASEPATH}/mindspore/lite/build" --target converter_lite -j$THREAD_NUM
-        make install
+        make preinstall
+        cmake -DCOMPONENT=converter_lite -P cmake_install.cmake
       fi
       make package
       if [[ "${local_lite_platform}" == "x86_64" ]]; then
