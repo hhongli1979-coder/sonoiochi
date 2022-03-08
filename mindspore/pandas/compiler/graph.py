@@ -82,10 +82,22 @@ class DirectedGraph:
     def children(self, node_id):
         return nx.dfs_successors(self.graph, source=node_id, depth_limit=1)[node_id]
 
-    def print(self, node_id, concise):
-        return self._print_op(node_id, level=0, concise=concise)
+    def orphan(self, node_id):
+        return self.graph.in_degree(node_id) == 0
 
-    def _print_op(self, node_id, level, concise):
+    def cse(self, node_id):
+        return self.graph.in_degree(node_id) > 1
+
+    def parents(self, node_id):
+        res = []
+        for p in self.graph.in_edges(node_id):
+            res.append(p[0])
+        return res
+
+    def print(self, node_id, pr_stats=False, pr_details=False):
+        return self._print_op(node_id, pr_stats, pr_details, level=0)
+
+    def _print_op(self, node_id, pr_stats, pr_details, level):
         # Walk the plan top-down from the input node and for each level,
         # print the operator and its operand(s).
         PREFIX = '+- '
@@ -94,13 +106,13 @@ class DirectedGraph:
 
         out: str = ""
 
-        if self.graph.in_degree(node_id) > 1:
+        if self.cse(node_id):
             out += CSE_PREFIX
         else:
             out += PREFIX
         pairs = self.graph.nodes[node_id]
         out += "[{0}] {1}({2})".format(pairs['id'], pairs['name'], pairs['func'])
-        if concise:
+        if pr_stats:
             try:
                 stats = pairs['stats']
             except KeyError:
@@ -108,7 +120,7 @@ class DirectedGraph:
 
             if stats is not None:
                 out += " {0}".format(stats)
-        if not concise and len(pairs['args']) > 0:
+        if pr_details and len(pairs['args']) > 0:
             out += " args={0}".format(pairs['args'])
         out += '\n'
         descendants = self.graph.successors(node_id)
@@ -117,7 +129,7 @@ class DirectedGraph:
             # Add indentation
             for i in range(level):
                 out += INDENT
-            out += self._print_op(child, level, concise)
+            out += self._print_op(child, pr_stats, pr_details, level)
             level -= 1
 
         return out
@@ -148,12 +160,12 @@ class ValidatedPlan(DirectedGraph):
     """
     This class is a view of a subgraph of the nodes reachable from the input root node
     """
-    def __init__(self, workspace, root_id):
+    def __init__(self, dag, root_id):
         # Do NOT call super().__init__
         # We want to reuse a subgraph from its parent
-        graph = workspace.graph
+        graph = dag.graph
         self.root = root_id
-        nodes = workspace.preorder_nodes(root_id)
+        nodes = dag.preorder_nodes(root_id)
         self.graph = graph.subgraph(nodes)
 
 

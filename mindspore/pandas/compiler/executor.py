@@ -19,11 +19,14 @@ from .query_plan import Function
 
 
 class Executor:
-    def __init__(self, plan, debug):
+    def __init__(self, workspace, plan, debug, pr_stats, pr_details):
+        self.ws = workspace
         self.plan = plan
         self.graph = plan.graph
         self.root = plan.root
         self.debug = debug
+        self.pr_stats = pr_stats
+        self.pr_details = pr_details
 
     def run_read_csv(self, node_id, **kwargs):
         # Input argument 'node_id' is not used.
@@ -143,20 +146,39 @@ class Executor:
         result = qc.series_comp_op(input, op, other, None, None, 0)
         return result
 
+    def project_with_pred(self, source, columns, pred):
+        op = pred[0]
+        lhs = pred[1]
+        const = pred[2]
+        result = qc.project_with_pred(source, columns, lhs, op, const)
+        return result
+
     def run_project1(self, node_id, **kwargs):
         child_ids = self.plan.children(node_id)
         assert len(child_ids) == 1
-        input = self.plan.result(child_ids[0])
+        source = self.plan.result(child_ids[0])
         column = kwargs.pop('column')
-        result = qc.getitem_column(input, column)
+        try:
+            pred = kwargs.pop('prd')
+        except KeyError:
+            result = qc.getitem_column(source, column)
+        else:
+            # Evaluate the predicate along with the projection
+            result = self.project_with_pred(source, column, pred)
         return result
 
     def run_projectn(self, node_id, **kwargs):
         child_ids = self.plan.children(node_id)
         assert len(child_ids) == 1
-        input = self.plan.result(child_ids[0])
+        source = self.plan.result(child_ids[0])
         columns = kwargs.pop('columns')
-        result = qc.getitem_column_array(input, columns)
+        try:
+            pred = kwargs.pop('prd')
+        except KeyError:
+            result = qc.getitem_column_array(source, columns)
+        else:
+            # Evaluate the predicate along with the projection
+            result = self.project_with_pred(source, columns, pred)
         return result
 
     def run_select(self, node_id, **kwargs):

@@ -21,6 +21,28 @@ from .rewrite import Rewrite
 
 class WorkSpace:
     dag = DirectedGraph()
+    # A dict of 3-ary tuple: (phase, op, rule)
+    blacklist = dict()
+
+    @classmethod
+    def disable(cls, phase, op, rule):
+        cls.blacklist[(phase, op, rule)] = 1
+
+    @classmethod
+    def enable(cls, phase, op, rule):
+        try:
+            cls.blacklist.pop((phase, op, rule))
+        except KeyError:
+            pass
+
+    @classmethod
+    def is_disable(cls, phase, op, rule):
+        try:
+            found = cls.blacklist[(phase, op, rule)]
+        except KeyError:
+            return False
+        else:
+            return True
 
     @classmethod
     def _cache(cls, node_id, result):
@@ -28,12 +50,12 @@ class WorkSpace:
         cls.dag.cache(node_id, result)
 
     @classmethod
-    def explain(cls, plan, concise=True):
+    def explain(cls, plan, pr_stats=False, pr_details=False):
         node_id = plan.node_id
         out: str = ""
         out += "Plan:" + '\n'
         out += "=====" + '\n'
-        out += cls.dag.print(node_id, concise)
+        out += cls.dag.print(node_id, pr_stats, pr_details)
         out += "== End ==" + '\n'
 
         """
@@ -48,32 +70,32 @@ class WorkSpace:
         return out
 
     @classmethod
-    def _check(cls, workspace, root, debug):
-        checker = Checker(workspace, root, debug)
+    def _check(cls, workspace, root, debug, pr_stats, pr_details):
+        checker = Checker(workspace, root, debug, pr_stats, pr_details)
         validated_plan = checker.run()
         return validated_plan
 
     @classmethod
-    def _rewrite(cls, plan, debug):
-        rewrite = Rewrite(plan, debug)
+    def _rewrite(cls, workspace, plan, debug, pr_stats, pr_details):
+        rewrite = Rewrite(workspace, plan, debug, pr_stats, pr_details)
         logical_plan = rewrite.run()
         return logical_plan
 
     @classmethod
-    def _optimize(cls, plan, debug):
+    def _optimize(cls, workspace, plan, debug, pr_stats, pr_details):
         # TODO: Generate a physical plan from the logical plan
-        optimizer = Optimizer(plan, debug)
+        optimizer = Optimizer(workspace, plan, debug, pr_stats, pr_details)
         physical_plan = optimizer.run()
         return physical_plan
 
     @classmethod
-    def _execute(cls, plan, debug):
-        executor = Executor(plan, debug)
+    def _execute(cls, workspace, plan, debug, pr_stats, pr_details):
+        executor = Executor(workspace, plan, debug, pr_stats, pr_details)
         result = executor.run()
         return result
 
     @classmethod
-    def run(cls, node, debug=False):
+    def run(cls, node, debug=False, pr_stats=False, pr_details=False):
         """
         pandas script
             |
@@ -100,7 +122,6 @@ class WorkSpace:
         Result <---------------------------------------------------------+
 
         """
-
         from .. import config
 
         try:
@@ -108,14 +129,14 @@ class WorkSpace:
             node_id = node.node_id
             # Perform semantic checking
             # This phase does not modify the input plan. It only flags the first error, if any.
-            validated_plan = cls._check(cls.dag, node_id, debug)
+            validated_plan = cls._check(cls, node_id, debug, pr_stats, pr_details)
             # Run the rule-based optimizer to rewrite the validated plan into an optimal logical plan
-            logical_plan = cls._rewrite(validated_plan, debug)
+            logical_plan = cls._rewrite(cls, validated_plan, debug, pr_stats, pr_details)
             # Run the cost-based optimizer to pick the lowest cost physical plan
-            physical_plan = cls._optimize(logical_plan, debug)
+            physical_plan = cls._optimize(cls, logical_plan, debug, pr_stats, pr_details)
             # No "Build" phase yet.
             # We run the plan by processing each operator in the plan in post-order
-            result = cls._execute(physical_plan, debug)
+            result = cls._execute(cls, physical_plan, debug, pr_stats, pr_details)
         finally:
             config.mode = 'lazy'
 

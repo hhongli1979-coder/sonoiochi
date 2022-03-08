@@ -15,16 +15,19 @@
 
 
 class Optimizer:
-    def __init__(self, plan, debug):
+    def __init__(self, workspace, plan, debug, pr_stats, pr_details):
+        self.ws = workspace
         self.opt_plan = plan
         self.opt_graph = plan.graph
         self.opt_root = plan.root
         self.debug = debug
+        self.pr_stats = pr_stats
+        self.pr_details = pr_details
 
     def run(self):
         # Done nothing at this time
         if self.debug:
             print("=== Physical Plan (after Optimizer) ===")
-            print(self.opt_plan.print(self.opt_root, concise=True))
+            print(self.opt_plan.print(self.opt_root, self.pr_stats, self.pr_details))
 
         return self.opt_plan

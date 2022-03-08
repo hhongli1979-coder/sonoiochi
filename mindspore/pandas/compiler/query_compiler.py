@@ -343,6 +343,19 @@ class QueryCompiler:
             return cls.getitem_column_array(input_dataframe, key)
 
     @classmethod
+    def project_with_pred(cls, df, columns, lhs: str, op: str, rhs: int):
+        if isinstance(columns, list):
+            output_series = False
+        else:
+            output_series = True
+            columns = [columns]
+        frame = df.backend_frame.get_row_with_pred(columns, lhs, op, rhs)
+        if output_series:
+            return mpd.Series(frame)
+        else:
+            return mpd.DataFrame(frame)
+
+    @classmethod
     def getitem_column(cls, input_dataframe, key):
         key = apply_if_callable(key, input_dataframe)
         if key not in input_dataframe.columns or cls.has_multiindex(input_dataframe, axis=1):

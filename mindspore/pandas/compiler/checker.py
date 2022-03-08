@@ -18,12 +18,18 @@ from .query_plan import Operator
 
 
 class Checker:
-    def __init__(self, workspace, root, debug):
-        plan = ValidatedPlan(workspace, root)
+    def __init__(self, workspace, root, debug, pr_stats, pr_details):
+        self.ws = workspace
+        plan = ValidatedPlan(workspace.dag, root)
         self.plan = plan
         self.graph = plan.graph
         self.root = plan.root
         self.debug = debug
+        self.pr_stats = pr_stats
+        self.pr_details = pr_details
+        if self.debug:
+            print("=== Logical Plan (entering Checker) ===")
+            print(self.plan.print(self.root, self.pr_stats, self.pr_details))
 
     def check_read(self, node_id):
         pass
@@ -74,11 +80,9 @@ class Checker:
                 continue
             else:
                 # Run the checker on the current node
+                if self.ws.is_disable("chk", name, checker.__name__):
+                    continue
                 checker(node_id)
-
-        if self.debug:
-            print("=== Logical Plan (after Checker) ===")
-            print(self.plan.print(self.root, concise=True))
 
         # If no semantics error found, return the validated plan
         return self.plan

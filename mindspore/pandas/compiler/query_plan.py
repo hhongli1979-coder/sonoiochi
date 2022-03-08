@@ -77,7 +77,7 @@ class Function(Enum):
     SUM = 20
     COUNT = 21
     ISNA = 30
-    SUMW= 40
+    SUMW = 40
     COUNTW = 41
     RANK = 42
     COMPOP = 50
