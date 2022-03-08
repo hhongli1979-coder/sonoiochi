@@ -62,7 +62,9 @@ constexpr int kNCHWCDim = 2;
 constexpr int kPrintTimes = 100;
 constexpr int kSaveEpochs = 3;
 constexpr float kGammaFactor = 0.7f;
+constexpr float kLearningRate = 0.003f;
 constexpr static int kElem2Print = 10;
+constexpr static int kInputSize = 2;
 
 class Rescaler : public mindspore::TrainCallBack {
  public:
@@ -144,7 +146,7 @@ void NetRunner::InitAndFigureInputs() {
     mindspore::SoftMaxCrossEntropyCfg sf_cfg;
     auto graph_with_loss = mindspore::NN::GraphWithLoss(graph_, mindspore::NN::SoftmaxCrossEntropy(sf_cfg));
     mindspore::AdamConfig adam_cfg;
-    adam_cfg.learning_rate_ = 0.003;
+    adam_cfg.learning_rate_ = kLearningRate;
     auto optimizer = mindspore::NN::Adam(lenet->trainable_params(), adam_cfg);
     auto input_node = mindspore::NN::Input({batch_size_, 32, 32, 1});
     auto label_node = mindspore::NN::Input({batch_size_, 10});
@@ -174,7 +176,7 @@ void NetRunner::InitAndFigureInputs() {
   model_->InitMetrics({acc_metrics_.get()});
 
   auto inputs = model_->GetInputs();
-  MS_ASSERT(inputs.size() >= 2);
+  MS_ASSERT(inputs.size() >= kInputSize);
   auto nhwc_input_dims = inputs.at(0).Shape();
 
   batch_size_ = nhwc_input_dims.at(0);

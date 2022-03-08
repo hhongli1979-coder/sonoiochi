@@ -68,7 +68,7 @@ class MS_API Model {
   /// \return Status
 
   Status Build(GraphCell graph, Node *optimizer, std::vector<Expr *> inputs,
-                    const std::shared_ptr<Context> &model_context, const std::shared_ptr<TrainCfg> &train_cfg);
+               const std::shared_ptr<Context> &model_context, const std::shared_ptr<TrainCfg> &train_cfg);
   /// \brief Builds a Transfer Learning model where the backbone weights are fixed and the head weights are trainable
   ///
   /// \param[in] backbone The static, non-learnable part of the graph

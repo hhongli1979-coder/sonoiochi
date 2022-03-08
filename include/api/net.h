@@ -136,7 +136,6 @@ Node *Softmax(int axis = -1);
 Node *SoftmaxCrossEntropy(const SoftMaxCrossEntropyCfg &cfg);
 Node *MaxPool2D(const PoolingConfig &cfg);
 Node *Flatten();
-
 };  // namespace NN
 }  // namespace mindspore
 #endif  // INCLUDE_API_NET_H_

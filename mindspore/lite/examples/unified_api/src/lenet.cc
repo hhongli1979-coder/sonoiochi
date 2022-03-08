@@ -17,6 +17,12 @@
 #include "src/lenet.h"
 #include <iostream>
 
+constexpr int kC5 = 5;
+constexpr int kC6 = 6;
+constexpr int kC16 = 16;
+constexpr int kC84 = 84;
+constexpr int kC120 = 120;
+
 ConvReluMaxPool::ConvReluMaxPool(int in_ch, int out_ch, int k, std::string pad_mode) : Net() {
   features_ = Sequential();
   if (features_ == nullptr) {
@@ -62,13 +68,13 @@ std::vector<Expr *> ConvReluMaxPool::construct(const std::vector<Expr *> &input)
 }
 
 Lenet5::Lenet5(int num_class, int num_channel, bool include_top) : Net() {
-  conv_relu_pool_1_ = new (std::nothrow) ConvReluMaxPool(num_channel, 6, 5, "valid");
+  conv_relu_pool_1_ = new ConvReluMaxPool(num_channel, kC6, kC5, "valid");
   if (conv_relu_pool_1_ == nullptr) {
     std::cout << "Cannot allocate conv_relu_pool_1_";
     return;
   }
   REG(conv_relu_pool_1_);
-  conv_relu_pool_2_ = new (std::nothrow) ConvReluMaxPool(6, 16, 5, "valid");
+  conv_relu_pool_2_ = new ConvReluMaxPool(kC6, kC16, kC5, "valid");
   if (conv_relu_pool_2_ == nullptr) {
     std::cout << "Cannot allocate conv_relu_pool_2_";
     return;
@@ -84,8 +90,8 @@ Lenet5::Lenet5(int num_class, int num_channel, bool include_top) : Net() {
     REG(flatten_);
 
     DenseConfig cfg;
-    cfg.in_channels_ = 16 * 5 * 5;
-    cfg.out_channels_ = 120;
+    cfg.in_channels_ = kC16 * kC5 * kC5;
+    cfg.out_channels_ = kC120;
     cfg.has_bias_ = true;
     fc1_ = Dense(cfg);
     if (fc1_ == nullptr) {
@@ -93,15 +99,15 @@ Lenet5::Lenet5(int num_class, int num_channel, bool include_top) : Net() {
       return;
     }
     REG(fc1_);
-    cfg.in_channels_ = 120;
-    cfg.out_channels_ = 84;
+    cfg.in_channels_ = kC120;
+    cfg.out_channels_ = kC84;
     fc2_ = Dense(cfg);
     if (fc2_ == nullptr) {
       std::cout << "Cannot allocate fc2_";
       return;
     }
     REG(fc2_);
-    cfg.in_channels_ = 84;
+    cfg.in_channels_ = kC84;
     cfg.out_channels_ = num_class;
     fc3_ = Dense(cfg);
     if (fc3_ == nullptr) {

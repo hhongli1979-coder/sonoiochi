@@ -121,7 +121,10 @@ Status CropAndResizeInfo::InferGroup() {
   }
 
   MS_LOG(INFO) << name_ << ": The group rank is " << group_devices;
-  group_ = g_device_manager->CreateGroup(group_devices);
+  if (g_device_manager->CreateGroup(group_devices, &group_) != SUCCESS) {
+    MS_LOG(ERROR) << "The node " << cnode_->fullname_with_scope() << " create sync allreduce failed";
+    return FAILED;
+  }
   return SUCCESS;
 }
 
@@ -214,6 +217,16 @@ std::vector<StrategyPtr> CropAndResizeInfo::GenerateOpStrategies(int64_t stage_i
                          return std::make_shared<Strategy>(stage_id, strategies);
                        });
   return sp_vector;
+}
+
+Status CropAndResizeInfo::InferMirrorOps() {
+  if (OperatorInfo::InferMirrorOps() == FAILED) {
+    return FAILED;
+  }
+
+  OperatorVector op_for_crop_size;
+  (void)mirror_ops_.emplace_back(std::move(op_for_crop_size));
+  return SUCCESS;
 }
 }  // namespace parallel
 }  // namespace mindspore
