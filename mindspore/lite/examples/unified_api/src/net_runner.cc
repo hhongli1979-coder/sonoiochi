@@ -15,10 +15,10 @@
  */
 
 #include "src/net_runner.h"
-#include <math.h>
 #include <getopt.h>
-#include <stdio.h>
 #include <malloc.h>
+#include <cstdio>
+#include <cmath>
 #include <cstring>
 #include <chrono>
 #include <iostream>
@@ -32,13 +32,17 @@
 #include "include/api/callback/ckpt_saver.h"
 #include "include/api/callback/train_accuracy.h"
 #include "include/api/callback/lr_scheduler.h"
+#include "include/api/cfg.h"
+#include "include/api/net.h"
 #include "src/utils.h"
 #include "include/dataset/datasets.h"
 #include "include/dataset/vision_lite.h"
 #include "include/dataset/transforms.h"
+#include "src/lenet.h"
 
 using mindspore::AccuracyMetrics;
 using mindspore::Model;
+using mindspore::Status;
 using mindspore::TrainAccuracy;
 using mindspore::TrainCallBack;
 using mindspore::TrainCallBackData;
@@ -58,7 +62,9 @@ constexpr int kNCHWCDim = 2;
 constexpr int kPrintTimes = 100;
 constexpr int kSaveEpochs = 3;
 constexpr float kGammaFactor = 0.7f;
+constexpr float kLearningRate = 0.003f;
 constexpr static int kElem2Print = 10;
+constexpr static int kInputSize = 2;
 
 class Rescaler : public mindspore::TrainCallBack {
  public:
@@ -124,40 +130,59 @@ void NetRunner::InitAndFigureInputs() {
   cpu_context->SetEnableFP16(enable_fp16_);
   context->MutableDeviceInfo().push_back(cpu_context);
 
-  graph_ = new mindspore::Graph();
-  MS_ASSERT(graph_ != nullptr);
-
-  auto status = mindspore::Serialization::Load(ms_file_, mindspore::kMindIR, graph_);
-  if (status != mindspore::kSuccess) {
-    std::cout << "Error " << status << " during serialization of graph " << ms_file_;
-    MS_ASSERT(status != mindspore::kSuccess);
-  }
-
+  Status status;
   auto cfg = std::make_shared<mindspore::TrainCfg>();
   if (enable_fp16_) {
     cfg.get()->optimization_level_ = mindspore::kO2;
   }
-
   model_ = new mindspore::Model();
   MS_ASSERT(model_ != nullptr);
 
-  status = model_->Build(mindspore::GraphCell(*graph_), context, cfg);
-  if (status != mindspore::kSuccess) {
-    std::cout << "Error " << status << " during build of model " << ms_file_;
-    MS_ASSERT(status != mindspore::kSuccess);
+  if (build_expr_ == true) {
+    auto lenet = new Lenet5;
+    MS_ASSERT(lenet != nullptr);
+    graph_ = new mindspore::Graph(lenet);
+    MS_ASSERT(graph_ != nullptr);
+    mindspore::SoftMaxCrossEntropyCfg sf_cfg;
+    auto graph_with_loss = mindspore::NN::GraphWithLoss(graph_, mindspore::NN::SoftmaxCrossEntropy(sf_cfg));
+    mindspore::AdamConfig adam_cfg;
+    adam_cfg.learning_rate_ = kLearningRate;
+    auto optimizer = mindspore::NN::Adam(lenet->trainable_params(), adam_cfg);
+    auto input_node = mindspore::NN::Input({batch_size_, 32, 32, 1});
+    auto label_node = mindspore::NN::Input({batch_size_, 10});
+    status = model_->Build(mindspore::GraphCell(*graph_with_loss), optimizer,
+                           {input_node->Create("input"), label_node->Create("label")}, context, cfg);
+    if (status != mindspore::kSuccess) {
+      std::cout << "Error " << status << " during build of backward graph ";
+      MS_ASSERT(status != mindspore::kSuccess);
+    }
+  } else {
+    graph_ = new mindspore::Graph();
+    MS_ASSERT(graph_ != nullptr);
+    status = mindspore::Serialization::Load(ms_file_, mindspore::kMindIR, graph_);
+    if (status != mindspore::kSuccess) {
+      std::cout << "Error " << status << " during serialization of graph " << ms_file_;
+      MS_ASSERT(status != mindspore::kSuccess);
+    }
+    status = model_->Build(mindspore::GraphCell(*graph_), context, cfg);
+    if (status != mindspore::kSuccess) {
+      std::cout << "Error " << status << " during build of model " << ms_file_;
+      MS_ASSERT(status != mindspore::kSuccess);
+    }
   }
 
-  acc_metrics_ = std::shared_ptr<AccuracyMetrics>(new AccuracyMetrics);
+  acc_metrics_ = std::make_shared<AccuracyMetrics>();
   MS_ASSERT(acc_metrics_ != nullptr);
   model_->InitMetrics({acc_metrics_.get()});
 
   auto inputs = model_->GetInputs();
-  MS_ASSERT(inputs.size() >= 1);
+  MS_ASSERT(inputs.size() >= kInputSize);
   auto nhwc_input_dims = inputs.at(0).Shape();
 
   batch_size_ = nhwc_input_dims.at(0);
   h_ = nhwc_input_dims.at(1);
   w_ = nhwc_input_dims.at(kNCHWCDim);
+  sparse_sf_ = (inputs.at(1).DataType() == mindspore::DataType::kNumberTypeInt32) ? true : false;
 }
 
 float NetRunner::CalculateAccuracy(int max_tests) {
@@ -166,8 +191,15 @@ float NetRunner::CalculateAccuracy(int max_tests) {
   Resize resize({h_, w_});
   test_ds_ = test_ds_->Map({&resize, &typecast_f}, {"image"});
 
-  TypeCast typecast(mindspore::DataType::kNumberTypeInt32);
-  test_ds_ = test_ds_->Map({&typecast}, {"label"});
+  if (!sparse_sf_) {
+    TypeCast typecast_int(mindspore::DataType::kNumberTypeInt32);
+    TypeCast typecast_float(mindspore::DataType::kNumberTypeFloat32);
+    auto one_hot_op = mindspore::dataset::transforms::OneHot(10);
+    test_ds_ = test_ds_->Map({&typecast_int, &one_hot_op, &typecast_float}, {"label"});
+  } else {
+    TypeCast typecast(mindspore::DataType::kNumberTypeInt32);
+    test_ds_ = test_ds_->Map({&typecast}, {"label"});
+  }
   test_ds_ = test_ds_->Batch(batch_size_, true);
 
   model_->Evaluate(test_ds_, {});
@@ -183,9 +215,15 @@ int NetRunner::InitDB() {
   Resize resize({h_, w_});
   train_ds_ = train_ds_->Map({&resize, &typecast_f}, {"image"});
 
-  TypeCast typecast(mindspore::DataType::kNumberTypeInt32);
-  train_ds_ = train_ds_->Map({&typecast}, {"label"});
-
+  if (!sparse_sf_) {
+    TypeCast typecast_int(mindspore::DataType::kNumberTypeInt32);
+    TypeCast typecast_float(mindspore::DataType::kNumberTypeFloat32);
+    auto one_hot_op = mindspore::dataset::transforms::OneHot(10);
+    train_ds_ = train_ds_->Map({&typecast_int, &one_hot_op, &typecast_float}, {"label"});
+  } else {
+    TypeCast typecast(mindspore::DataType::kNumberTypeInt32);
+    train_ds_ = train_ds_->Map({&typecast}, {"label"});
+  }
   train_ds_ = train_ds_->Batch(batch_size_, true);
 
   if (verbose_) {
@@ -242,9 +280,9 @@ void NetRunner::Usage() {
             << "[-b <virtual batch size>] [-v (verbose mode)] [-s <save checkpoint every X iterations>]" << std::endl;
 }
 
-bool NetRunner::ReadArgs(int argc, char *argv[]) {
+bool NetRunner::ReadArgs(int argc, int8_t *argv[]) {
   int opt;
-  while ((opt = getopt(argc, argv, "f:e:d:s:ihc:vob:")) != -1) {
+  while ((opt = getopt(argc, reinterpret_cast<char **>(argv), "f:e:d:s:ihc:vob:x")) != -1) {
     switch (opt) {
       case 'f':
         ms_file_ = std::string(optarg);
@@ -267,6 +305,9 @@ bool NetRunner::ReadArgs(int argc, char *argv[]) {
       case 'b':
         virtual_batch_ = atoi(optarg);
         break;
+      case 'x':
+        build_expr_ = true;
+        break;
       case 'h':
       default:
         Usage();
@@ -279,7 +320,7 @@ bool NetRunner::ReadArgs(int argc, char *argv[]) {
 int main(int argc, char **argv) {
   NetRunner nr;
 
-  if (nr.ReadArgs(argc, argv)) {
+  if (nr.ReadArgs(argc, reinterpret_cast<int8_t **>(argv))) {
     nr.Main();
   } else {
     return -1;

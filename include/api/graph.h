@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_INCLUDE_API_GRAPH_H
-#define MINDSPORE_INCLUDE_API_GRAPH_H
+#ifndef INCLUDE_API_GRAPH_H_
+#define INCLUDE_API_GRAPH_H_
 
 #include <cstddef>
 #include <vector>
@@ -24,23 +24,33 @@
 #include "include/api/types.h"
 
 namespace mindspore {
+class NetData;
+class Net;
+
 class MS_API Graph {
  public:
   class GraphData;
+  enum Type { kExpressionGraph = 0, kExecutableGraph = 1 };
   Graph();
   explicit Graph(const std::shared_ptr<GraphData> &graph_data);
   explicit Graph(std::shared_ptr<GraphData> &&graph_data);
   explicit Graph(std::nullptr_t);
-  ~Graph();
+  explicit Graph(Type executable);
+  explicit Graph(Net *net);
 
   enum ModelType ModelType() const;
   bool operator==(std::nullptr_t) const;
   bool operator!=(std::nullptr_t) const;
+  bool IsExecutable() { return graph_type_ == kExecutableGraph; }
 
  private:
   friend class GraphCell;
   friend class ModelImpl;
+  friend class NetImpl;
+  friend class Model;
   std::shared_ptr<GraphData> graph_data_;
+  std::shared_ptr<NetData> net_data_;
+  Type graph_type_ = kExecutableGraph;
 };
 }  // namespace mindspore
-#endif  // MINDSPORE_INCLUDE_API_GRAPH_H
+#endif  // INCLUDE_API_GRAPH_H_

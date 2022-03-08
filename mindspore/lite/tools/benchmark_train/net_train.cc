@@ -24,6 +24,7 @@
 #ifdef ENABLE_NEON
 #include <arm_neon.h>
 #endif
+#include "tools/benchmark_train/net_runner.h"
 #include "src/common/common.h"
 #include "include/ms_tensor.h"
 #include "include/context.h"
@@ -49,14 +50,13 @@ constexpr int kCPUBindFlag2 = 2;
 constexpr int kCPUBindFlag1 = 1;
 static const int kTHOUSAND = 1000;
 
-namespace {
-float *ReadFileBuf(const char *file, size_t *size) {
-  if (file == nullptr) {
+float *NetTrain::ReadFileBuf(const std::string file, size_t *size) {
+  if (file.empty()) {
     MS_LOG(ERROR) << "file is nullptr";
     return nullptr;
   }
   MS_ASSERT(size != nullptr);
-  std::string real_path = RealPath(file);
+  std::string real_path = RealPath(file.c_str());
   std::ifstream ifs(real_path);
   if (!ifs.good()) {
     MS_LOG(ERROR) << "file: " << real_path << " is not exist";
@@ -83,7 +83,6 @@ float *ReadFileBuf(const char *file, size_t *size) {
 
   return buf.release();
 }
-}  // namespace
 
 int NetTrain::GenerateRandomData(size_t size, void *data) {
   MS_ASSERT(data != nullptr);
@@ -832,29 +831,33 @@ int RunNetTrain(int argc, const char **argv) {
     std::cerr << flags.Usage() << std::endl;
     return RET_OK;
   }
+  if (flags.unified_api_) {
+    NetRunner nr(&flags);
+    nr.Main();
+  } else {
+    NetTrain net_trainer(&flags);
+    auto status = net_trainer.Init();
+    if (status != RET_OK) {
+      MS_LOG(ERROR) << "NetTrain init Error : " << status;
+      std::cerr << "NetTrain init Error : " << status << std::endl;
+      return RET_ERROR;
+    }
 
-  NetTrain net_trainer(&flags);
-  auto status = net_trainer.Init();
-  if (status != RET_OK) {
-    MS_LOG(ERROR) << "NetTrain init Error : " << status;
-    std::cerr << "NetTrain init Error : " << status << std::endl;
-    return RET_ERROR;
+    status = net_trainer.RunNetTrain();
+    if (status != RET_OK) {
+      MS_LOG(ERROR) << "Run NetTrain "
+                    << flags.model_file_.substr(flags.model_file_.find_last_of(DELIM_SLASH) + 1).c_str()
+                    << " Failed : " << status;
+      std::cerr << "Run NetTrain " << flags.model_file_.substr(flags.model_file_.find_last_of(DELIM_SLASH) + 1).c_str()
+                << " Failed : " << status << std::endl;
+      return RET_ERROR;
+    }
+
+    MS_LOG(INFO) << "Run NetTrain " << flags.model_file_.substr(flags.model_file_.find_last_of(DELIM_SLASH) + 1).c_str()
+                 << " Success.";
+    std::cout << "Run NetTrain " << flags.model_file_.substr(flags.model_file_.find_last_of(DELIM_SLASH) + 1).c_str()
+              << " Success." << std::endl;
   }
-
-  status = net_trainer.RunNetTrain();
-  if (status != RET_OK) {
-    MS_LOG(ERROR) << "Run NetTrain "
-                  << flags.model_file_.substr(flags.model_file_.find_last_of(DELIM_SLASH) + 1).c_str()
-                  << " Failed : " << status;
-    std::cerr << "Run NetTrain " << flags.model_file_.substr(flags.model_file_.find_last_of(DELIM_SLASH) + 1).c_str()
-              << " Failed : " << status << std::endl;
-    return RET_ERROR;
-  }
-
-  MS_LOG(INFO) << "Run NetTrain " << flags.model_file_.substr(flags.model_file_.find_last_of(DELIM_SLASH) + 1).c_str()
-               << " Success.";
-  std::cout << "Run NetTrain " << flags.model_file_.substr(flags.model_file_.find_last_of(DELIM_SLASH) + 1).c_str()
-            << " Success." << std::endl;
   return RET_OK;
 }
 }  // namespace lite
