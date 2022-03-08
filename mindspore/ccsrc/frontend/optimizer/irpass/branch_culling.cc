@@ -233,7 +233,7 @@ tensor::TensorPtr ConstData() {
 
 CNodePtr SquareOp(const FuncGraphPtr &graph, const AnfNodePtr &cond, int64_t switch_idx,
                   const tensor::TensorPtr &const_data) {
-  auto PrimSquare = prim::GetPythonOps("square", "mindspore.ops.functional")->cast<PrimitivePtr>();
+  auto PrimSquare = prim::GetPythonOps("square_", "mindspore.ops.functional")->cast<PrimitivePtr>();
   // for the depended node , add two const data to merge the flow ,one for depended node with same switch,
   // the other use the opposite
   auto ctrl_data = NewValueNode(const_data);
