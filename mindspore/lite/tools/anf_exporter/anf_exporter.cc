@@ -867,7 +867,10 @@ int AnfExporter::SetOpOutputNode(const CNodePtr &cnode, const std::unique_ptr<sc
   MS_ASSERT(fb_node != nullptr);
   std::string cnode_name = fb_node->name;
 
-  if (utils::isa<abstract::AbstractTuple>(cnode->abstract())) {
+  // new anf export and import will add abstract tuple for control flow op, which contains abstract closure,
+  // abstract tuple and abstract tensor. For inference, we don't need this information. So skip export abstract tuple
+  // for control flow op. Just use a abstract tensor link the control flow ops.
+  if (utils::isa<abstract::AbstractTuple>(cnode->abstract()) && !IsControlFlowOp(cnode)) {
     auto tuple = std::reinterpret_pointer_cast<abstract::AbstractTuple>(cnode->abstract());
     MS_CHECK_TRUE_MSG(tuple != nullptr, RET_ERROR, "tuple is nullptr");
     auto elements = tuple->elements();
@@ -912,6 +915,7 @@ int AnfExporter::SetOpOutputNode(const CNodePtr &cnode, const std::unique_ptr<sc
           return RET_ERROR;
         }
         auto abstract_tensor = utils::cast<abstract::AbstractTensorPtr>(elements[i]);
+        MS_CHECK_TRUE_MSG(abstract_tensor != nullptr, RET_ERROR, "Cast to abstract tensor failed!");
         auto type_ptr = abstract_tensor->element()->GetTypeTrack();
         MS_CHECK_TRUE_MSG(type_ptr != nullptr, RET_ERROR, "type_ptr is nullptr");
         ms_tensor->dataType = type_ptr->type_id();
@@ -931,6 +935,7 @@ int AnfExporter::SetOpOutputNode(const CNodePtr &cnode, const std::unique_ptr<sc
     auto type = kNumberTypeFloat32;
     if (utils::isa<abstract::AbstractTensorPtr>(cnode->abstract())) {
       auto abstract_tensor = utils::cast<abstract::AbstractTensorPtr>(cnode->abstract());
+      MS_CHECK_TRUE_MSG(abstract_tensor != nullptr, RET_ERROR, "Cast to abstract tensor failed!");
       auto typePtr = abstract_tensor->element()->GetTypeTrack();
       type = typePtr->type_id();
     }

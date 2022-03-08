@@ -21,8 +21,8 @@
 #include <set>
 #include <string>
 #include <unordered_map>
-#include "backend/optimizer/common/optimizer.h"
-#include "utils/utils.h"
+#include "backend/common/optimizer/optimizer.h"
+#include "include/common/utils/utils.h"
 #include "tools/converter/converter_flags.h"
 #include "tools/optimizer/common/format_utils.h"
 

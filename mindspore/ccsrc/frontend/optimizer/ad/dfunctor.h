@@ -35,7 +35,7 @@
 #include "frontend/optimizer/ad/pynative_dfunctor.h"
 #include "frontend/operator/ops.h"
 #include "debug/trace.h"
-#include "utils/utils.h"
+#include "include/common/utils/utils.h"
 
 namespace mindspore {
 namespace ad {
@@ -159,6 +159,8 @@ class KPrim {
  private:
   FuncGraphPtr GetBprop(const PrimitivePtr &prim, const pipeline::ResourceBasePtr &resources = nullptr);
   FuncGraphPtr GetFprop(const PrimitivePtr &prim);
+  FuncGraphPtr GetPrimBprop(const PrimitivePtr &prim, const ValueNodePtr &value_node,
+                            const pipeline::ResourceBasePtr &resources);
   FuncGraphPtr FakeBprop(const ValueNodePtr &value_node, const pipeline::ResourceBasePtr &resources);
   FuncGraphPtr BpropCut(const ValueNodePtr &value_node, const pipeline::ResourceBasePtr &resources);
   // Given a bprop rule, do the K mapping.
@@ -278,7 +280,7 @@ FuncGraphPtr KPrim::BpropToK(const T &primal, const FuncGraphPtr &bprop_fg, cons
 // din: CNodePtr with gradient of input.
 // fg: Funcgraph witch input and din belong to.
 // return: New din with inserted real op if necessarily.
-AnfNodePtr HandleRealToComplex(const AnfNodePtr &input, const CNodePtr &din, FuncGraphPtr fg);
+AnfNodePtr HandleRealToComplex(const AnfNodePtr &input, const CNodePtr &din, const FuncGraphPtr &fg);
 }  // namespace ad
 }  // namespace mindspore
 

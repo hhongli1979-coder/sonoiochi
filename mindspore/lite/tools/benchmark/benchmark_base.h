@@ -69,12 +69,13 @@ constexpr int kNumPrintMin = 5;
 constexpr const char *DELIM_COLON = ":";
 constexpr const char *DELIM_COMMA = ",";
 constexpr const char *DELIM_SLASH = "/";
+constexpr size_t kEncMaxLen = 16;
 
 extern const std::unordered_map<int, std::string> kTypeIdMap;
 extern const std::unordered_map<mindspore::Format, std::string> kTensorFormatMap;
 
 const std::unordered_map<std::string, mindspore::ModelType> ModelTypeMap{
-  {"MindIR_Opt", mindspore::ModelType::kMindIR_Opt}, {"MindIR", mindspore::ModelType::kMindIR}};
+  {"MindIR_Lite", mindspore::ModelType::kMindIR_Lite}, {"MindIR", mindspore::ModelType::kMindIR}};
 
 namespace dump {
 constexpr auto kConfigPath = "MINDSPORE_DUMP_CONFIG";
@@ -116,7 +117,7 @@ class MS_API BenchmarkFlags : public virtual FlagParser {
   BenchmarkFlags() {
     // common
     AddFlag(&BenchmarkFlags::model_file_, "modelFile", "Input model file", "");
-    AddFlag(&BenchmarkFlags::model_type_, "modelType", "Input model type. MindIR | MindIR_Opt", "MindIR");
+    AddFlag(&BenchmarkFlags::model_type_, "modelType", "Input model type. MindIR | MindIR_Lite", "MindIR");
     AddFlag(&BenchmarkFlags::in_data_file_, "inDataFile", "Input data file, if not set, use random input", "");
     AddFlag(&BenchmarkFlags::config_file_, "configFile", "Config file", "");
     AddFlag(&BenchmarkFlags::device_, "device", "CPU | GPU | NPU | Ascend310 | Ascend710", "CPU");
@@ -139,6 +140,16 @@ class MS_API BenchmarkFlags : public virtual FlagParser {
     AddFlag(&BenchmarkFlags::cosine_distance_threshold_, "cosineDistanceThreshold", "cosine distance threshold", -1.1);
     AddFlag(&BenchmarkFlags::resize_dims_in_, "inputShapes",
             "Shape of input data, the format should be NHWC. e.g. 1,32,32,32:1,1,32,32,1", "");
+    AddFlag(&BenchmarkFlags::decrypt_key_str_, "decryptKey",
+            "The key used to decrypt the file, expressed in hexadecimal characters. Only support AES-GCM and the key "
+            "length is 16.",
+            "");
+    AddFlag(&BenchmarkFlags::crypto_lib_path_, "cryptoLibPath", "Pass the crypto library path.", "");
+    AddFlag(&BenchmarkFlags::enable_parallel_predict_, "enableParallelPredict", "Enable model parallel : true | false",
+            false);
+    AddFlag(&BenchmarkFlags::parallel_request_num_, "parallelRequestNum", "parallel request num of parallel predict",
+            1);
+    AddFlag(&BenchmarkFlags::workers_num_, "workersNum", "works num of parallel predict", 2);
 #ifdef ENABLE_OPENGL_TEXTURE
     AddFlag(&BenchmarkFlags::enable_gl_texture_, "enableGLTexture", "Enable GlTexture2D", false);
 #endif
@@ -152,6 +163,9 @@ class MS_API BenchmarkFlags : public virtual FlagParser {
 
  public:
   // common
+  bool enable_parallel_predict_ = false;
+  int parallel_request_num_ = 1;
+  int workers_num_ = 2;
   std::string model_file_;
   std::string in_data_file_;
   std::string config_file_;
@@ -184,6 +198,9 @@ class MS_API BenchmarkFlags : public virtual FlagParser {
   std::string perf_event_ = "CYCLE";
   bool dump_tensor_data_ = false;
   bool print_tensor_data_ = false;
+  std::string decrypt_key_str_;
+  std::string dec_mode_ = "AES-GCM";
+  std::string crypto_lib_path_;
 };
 
 class MS_API BenchmarkBase {

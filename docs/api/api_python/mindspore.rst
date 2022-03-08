@@ -1,120 +1,138 @@
 mindspore
 =========
 
-Tensor
+张量
 ------
 
-.. cnmsautosummary::
+.. mscnautosummary::
     :toctree: mindspore
 
     mindspore.Tensor
+    mindspore.COOTensor
+    mindspore.CSRTensor
     mindspore.RowTensor
     mindspore.SparseTensor
 
-Parameter
+参数
 ---------
 
-.. cnmsautosummary::
+.. mscnautosummary::
     :toctree: mindspore
 
     mindspore.Parameter
     mindspore.ParameterTuple
 
-DataType
+数据类型
 --------
 
-.. cnmsautosummary::
+.. mscnautosummary::
     :toctree: mindspore
 
     mindspore.dtype
     mindspore.dtype_to_nptype
-    mindspore.dtype_to_pytype
-    mindspore.get_py_obj_dtype
     mindspore.issubclass_
+    mindspore.dtype_to_pytype
     mindspore.pytype_to_dtype
+    mindspore.get_py_obj_dtype
 
-Seed
-----
+随机种子
+---------
 
-.. cnmsautosummary::
+.. mscnautosummary::
     :toctree: mindspore
 
-    mindspore.get_seed
     mindspore.set_seed
+    mindspore.get_seed
 
-Model
+模型
 -----
 
-.. cnmsautosummary::
+.. mscnautosummary::
     :toctree: mindspore
 
     mindspore.Model
 
-Dataset Helper
----------------
+数据处理工具
+-------------------
 
-.. cnmsautosummary::
+.. mscnautosummary::
     :toctree: mindspore
 
     mindspore.DatasetHelper
     mindspore.connect_network_with_dataset
 
-Loss Scale Manager
-------------------
-
-.. cnmsautosummary::
-    :toctree: mindspore
-
-    mindspore.DynamicLossScaleManager
-    mindspore.FixedLossScaleManager
-    mindspore.LossScaleManager
-
-Serialization
+混合精度管理
 --------------
 
-.. cnmsautosummary::
+.. mscnautosummary::
     :toctree: mindspore
 
-    mindspore.build_searched_strategy
+    mindspore.LossScaleManager
+    mindspore.FixedLossScaleManager
+    mindspore.DynamicLossScaleManager
+
+序列化
+-------
+
+.. mscnautosummary::
+    :toctree: mindspore
+
+    mindspore.save_checkpoint
+    mindspore.load_checkpoint
+    mindspore.load_param_into_net
     mindspore.export
     mindspore.load
     mindspore.parse_print
-    mindspore.load_checkpoint
-    mindspore.load_distributed_checkpoint
-    mindspore.load_param_into_net
+    mindspore.build_searched_strategy
     mindspore.merge_sliced_parameter
-    mindspore.save_checkpoint
+    mindspore.load_distributed_checkpoint
     mindspore.async_ckpt_thread_status
 
-JIT
----
+即时编译
+--------
 
-.. cnmsautosummary::
+.. mscnautosummary::
     :toctree: mindspore
 
     mindspore.ms_function
 
-Log
----
+日志
+----
 
-.. cnmsautosummary::
+.. mscnautosummary::
     :toctree: mindspore
 
     mindspore.get_level
     mindspore.get_log_config
 
-Automatic Mixed Precision
----------------------------
+自动混合精度
+------------
 
-.. cnmsautosummary::
+.. mscnautosummary::
     :toctree: mindspore
 
     mindspore.build_train_network
 
-Installation Verification
---------------------------
+安装验证
+--------
 
-.. cnmsautosummary::
+.. mscnautosummary::
     :toctree: mindspore
 
     mindspore.run_check
+
+调试
+------
+
+.. mscnautosummary::
+    :toctree: mindspore
+
+    mindspore.set_dump
+
+内存回收
+----------
+
+.. mscnautosummary::
+    :toctree: mindspore
+
+    mindspore.ms_memory_recycle

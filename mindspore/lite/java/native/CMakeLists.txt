@@ -36,6 +36,10 @@ set(CMAKE_FIND_ROOT_PATH_MODE_LIBRARY BOTH)
 set(CMAKE_FIND_ROOT_PATH_MODE_INCLUDE BOTH)
 set(CMAKE_FIND_ROOT_PATH_MODE_PACKAGE BOTH)
 
+if(DEFINED ENV{MSLITE_ENABLE_SERVER_INFERENCE})
+    set(MSLITE_ENABLE_SERVER_INFERENCE $ENV{MSLITE_ENABLE_SERVER_INFERENCE})
+endif()
+
 if(ENABLE_VERBOSE)
     set(CMAKE_VERBOSE_MAKEFILE on)
 endif()
@@ -77,6 +81,14 @@ set(JNI_SRC
         ${NEW_NATIVE_DIR}/ms_tensor.cpp
         ${NEW_NATIVE_DIR}/version.cpp
   )
+
+if(MSLITE_ENABLE_SERVER_INFERENCE)
+    set(JNI_SRC
+            ${JNI_SRC}
+            ${NEW_NATIVE_DIR}/runner_config.cpp
+            ${NEW_NATIVE_DIR}/model_parallel_runner.cpp
+            )
+endif()
 
 set(LITE_SO_NAME mindspore-lite)
 

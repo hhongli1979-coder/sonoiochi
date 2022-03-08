@@ -1,7 +1,7 @@
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -140,7 +140,7 @@ class TransitionPrimEvaluator : public PrimEvaluator {
                     const AnfNodeConfigPtr &out_conf) final;
   // Parameter in_conf0 : the first element in args_conf_list;
   virtual EvalResultPtr EvalPrim(const AnalysisEnginePtr &engine, const AbstractBasePtrList &args_spec_list,
-                                 const ConfigPtr &in_conf0, const AnfNodeConfigPtr &out_conf) = 0;
+                                 const ConfigPtr &in_conf, const AnfNodeConfigPtr &out_conf) = 0;
 };
 
 class SymbolicPrimEvaluator : public PrimEvaluator {
@@ -221,10 +221,21 @@ class BaseFuncGraphEvaluator : public Evaluator {
   AnalysisContextPtr parent_context() const { return parent_context_; }
   void set_parent_context(const AnalysisContextPtr &parent_context) { parent_context_ = parent_context; }
 
+  void PushAlwaysEvalFlag(bool flag) { always_eval_flags_.push_back(flag); }
+  void PopAlwaysEvalFlag() { always_eval_flags_.pop_back(); }
+  bool always_eval_flag() const {
+    if (always_eval_flags_.empty()) {
+      MS_LOG(EXCEPTION) << "Always_eval_flag should not be empty";
+    }
+    return always_eval_flags_.back();
+  }
+
  protected:
   AnalysisContextPtr parent_context_;
 
  private:
+  // As evaluator can be recursively called, so use a vector to simulate a stack of flags.
+  std::vector<bool> always_eval_flags_;
   AbstractBasePtr LaunchRecursiveEval(const AnalysisEnginePtr &engine, const FuncGraphPtr &fg,
                                       const AnalysisContextPtr &context);
   // Add functions for stack frame routine.
@@ -396,7 +407,48 @@ class ShardEvaluator : public Evaluator {
   AbstractFunctionPtr orig_func_;
 };
 
+class VmapEvaluator : public Evaluator {
+ public:
+  VmapEvaluator(const EvaluatorPtr &evaluator, const AbstractFunctionPtr &orig_func, const ValuePtr &in_axes,
+                const ValuePtr &out_axes)
+      : Evaluator("VmapEvaluator"),
+        evaluator_(evaluator),
+        orig_func_(orig_func),
+        in_axes_(in_axes),
+        out_axes_(out_axes) {}
+  ~VmapEvaluator() override = default;
+  MS_DECLARE_PARENT(VmapEvaluator, Evaluator);
+  AnfNodePtr bound_node() const override {
+    if (evaluator_ != nullptr) {
+      return evaluator_->bound_node();
+    }
+    return bound_node_.lock();
+  }
+
+  void set_bound_node(const AnfNodePtr &node) override {
+    if (evaluator_ != nullptr) {
+      evaluator_->set_bound_node(node);
+    }
+    bound_node_ = AnfNodeWeakPtr(node);
+  }
+
+  EvalResultPtr Eval(AnalysisEnginePtr, const AbstractBasePtrList &, const AnfNodeConfigPtr &) override {
+    MS_LOG(EXCEPTION) << "Should not be called, Run() method should be called";
+  }
+  EvalResultPtr Run(AnalysisEnginePtr engine, const ConfigPtrList &args_conf_list,
+                    const AnfNodeConfigPtr &out_conf) override;
+  std::string ToString() const override { return identifier_ + "_" + evaluator_->ToString(); }
+
+ private:
+  EvaluatorPtr evaluator_;
+  AbstractFunctionPtr orig_func_;
+  ValuePtr in_axes_;
+  ValuePtr out_axes_;
+};
+
 void BroadenArgs(const AbstractBasePtrList &args_spec_list, AbstractBasePtrList *broaded_args);
+
+bool CheckIfAlwaysEval(const AnfNodeConfigPtr &conf, const AbstractBasePtr &arg);
 }  // namespace abstract
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_PIPELINE_JIT_STATIC_ANALYSIS_EVALUATOR_H_

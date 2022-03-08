@@ -65,7 +65,8 @@ from .validators import check_batch, check_shuffle, check_map, check_filter, che
     check_rename, check_device_send, check_take, check_project, \
     check_sync_wait, check_zip_dataset, check_add_column, check_concat, check_split, check_bucket_batch_by_length, \
     check_save, check_tuple_iterator, check_dict_iterator, check_schema, check_to_device_send
-from ..core.config import get_callback_timeout, _init_device_info, get_enable_shared_mem, get_num_parallel_workers
+from ..core.config import get_callback_timeout, _init_device_info, get_enable_shared_mem, get_num_parallel_workers, \
+    get_enable_watchdog
 from ..core.datatypes import mstype_to_detype
 from ..core.validator_helpers import replace_none
 from ..core.py_util_helpers import ExceptionHandler
@@ -85,6 +86,43 @@ OffloadToManualOffloadMode = {
     False: cde.ManualOffloadMode.DISABLED,
     True: cde.ManualOffloadMode.ENABLED
 }
+
+_train_dataset = None
+
+
+def _set_training_dataset(dataset):
+    """
+    Set the dataset to be used when training recovery has occurred.
+
+    Args:
+        dataset: the training dataset or iterator
+    """
+    global _train_dataset
+    _train_dataset = dataset
+
+
+def _get_training_dataset():
+    """
+    Get the dataset to be used when training recovery has occurred.
+
+    Returns:
+        training dataset/iterator
+    """
+    return _train_dataset
+
+
+def _reset_training_dataset(step):
+    """
+    Reset the training dataset to the given step number.
+
+    Args:
+        step (int): Global step number.
+    """
+    dataset = _get_training_dataset()
+    if dataset is not None:
+        dataset.reset(step)
+    else:
+        raise RuntimeError("Training dataset is not set.")
 
 
 class Shuffle(str, Enum):
@@ -190,8 +228,11 @@ def _get_operator_process():
     keys = process_info.keys()
     fetched_all = True
     for key in keys:
-        op_process[key] = list(process_info[key][1])
-        item_full = (len(process_info[key][1]) == process_info[key][0])
+        try:
+            op_process[key] = list(process_info[key][1])
+            item_full = (len(process_info[key][1]) == process_info[key][0])
+        except KeyError as err:
+            raise err
         fetched_all = fetched_all and item_full
     return op_process, fetched_all
 
@@ -318,20 +359,9 @@ class Dataset:
         as a destructor for a processingPool object.
         """
         # del all the SharedQueue when close the pool
-        if hasattr(self, '_arg_q_list') and self._arg_q_list is not None:
-            arg_q_list_len = len(self._arg_q_list)
-            for idx in range(arg_q_list_len):
-                del self._arg_q_list[arg_q_list_len - idx - 1]
-            del self._arg_q_list
-
-        if hasattr(self, '_res_q_list') and self._res_q_list is not None:
-            res_q_list_len = len(self._res_q_list)
-            for idx in range(res_q_list_len):
-                del self._res_q_list[res_q_list_len - idx - 1]
-            del self._res_q_list
-
         if hasattr(self, 'process_pool') and self.process_pool is not None:
-            self.process_pool.close()
+            self.process_pool.close_pool()
+            self.process_pool.delete_shared_memory()
         for child in self.children:
             child.close_pool()
 
@@ -344,8 +374,8 @@ class Dataset:
         if hasattr(self, 'sample_fn') and self.sample_fn is not None:
             if self.sample_fn.multi_process:
                 self.sample_fn._abort_watchdog()  # pylint: disable=W0212
-        if hasattr(self, 'watch_dog') and self.watch_dog is not None and hasattr(self, 'eot') and self.eot is not None:
-            self._abort_watchdog()
+        if hasattr(self, 'process_pool') and self.process_pool is not None:
+            self.process_pool.abort_watchdog()
         for child in self.children:
             child.notify_watchdog()
 
@@ -568,9 +598,9 @@ class Dataset:
             >>> # and drops the last incomplete batch if there is one.
             >>> dataset = dataset.batch(100, True)
             >>> # resize image according to its batch number, if it's 5-th batch, resize to (5^2, 5^2) = (25, 25)
-            >>> def np_resize(col, batchInfo):
+            >>> def np_resize(col, BatchInfo):
             ...     output = col.copy()
-            ...     s = (batchInfo.get_batch_num() + 1) ** 2
+            ...     s = (BatchInfo.get_batch_num() + 1) ** 2
             ...     index = 0
             ...     for c in col:
             ...         img = Image.fromarray(c.astype('uint8')).convert('RGB')
@@ -734,7 +764,7 @@ class Dataset:
         columns will be in the same order as specified in column_order.
 
         Args:
-            operations (Union[list[TensorOp], list[functions]]): List of operations to be
+            operations (Union[list[TensorOperation], list[functions]]): List of operations to be
                 applied on the dataset. Operations are applied in the order they appear in this list.
             input_columns (Union[str, list[str]], optional): List of the names of the columns that will be passed to
                 the first operation as input. The size of this list must match the number of
@@ -1509,7 +1539,7 @@ class Dataset:
         if self._col_names is None:
             runtime_getter = self._init_tree_getters()
             self._col_names = runtime_getter[0].GetColumnNames()
-            self.close_pool()
+            runtime_getter[2].close_pool()
             runtime_getter[2].notify_watchdog()
         return self._col_names
 
@@ -1528,7 +1558,7 @@ class Dataset:
             runtime_getter = self._init_tree_getters()
             self.saved_output_shapes = runtime_getter[0].GetOutputShapes()
             self.saved_output_types = runtime_getter[0].GetOutputTypes()
-            self.close_pool()
+            runtime_getter[2].close_pool()
             runtime_getter[2].notify_watchdog()
         if self.dynamic_setting[0]:
             self.saved_output_shapes, self.saved_min_shapes, self.saved_max_shapes = self._dynamic_output_shapes()
@@ -1549,7 +1579,7 @@ class Dataset:
             runtime_getter = self._init_tree_getters()
             self.saved_output_shapes = runtime_getter[0].GetOutputShapes()
             self.saved_output_types = runtime_getter[0].GetOutputTypes()
-            self.close_pool()
+            runtime_getter[2].close_pool()
             runtime_getter[2].notify_watchdog()
         if self.dynamic_setting[0]:
             self.saved_output_shapes, self.saved_min_shapes, self.saved_max_shapes = self._dynamic_output_shapes()
@@ -1569,7 +1599,7 @@ class Dataset:
         if self.dataset_size is None:
             runtime_getter = self.__init_size_getter()
             self.dataset_size = runtime_getter[0].GetDatasetSize(False)
-            self.close_pool()
+            runtime_getter[2].close_pool()
             runtime_getter[2].notify_watchdog()
         return self.dataset_size
 
@@ -1717,7 +1747,7 @@ class Dataset:
         if self._num_classes is None:
             runtime_getter = self._init_tree_getters()
             self._num_classes = runtime_getter[0].GetNumClasses()
-            self.close_pool()
+            runtime_getter[2].close_pool()
             runtime_getter[2].notify_watchdog()
         if self._num_classes == -1:
             return None
@@ -2365,16 +2395,12 @@ class BatchDataset(UnionBaseDataset):
 
         self.python_multiprocessing = python_multiprocessing
         self.process_pool = None
-        self.hook = None
-        self.eot = None
-        self.watch_dog = None
-        self.workers = []
         self.max_rowsize = max_rowsize
 
     def parse(self, children=None):
         return cde.BatchNode(children[0], self.batch_size, self.drop_remainder, self.pad, self.input_columns,
                              self.output_columns, self.column_order, self.batch_size_func, self.per_batch_map,
-                             self.pad_info)
+                             self.pad_info, self.process_pool)
 
     @staticmethod
     def _is_ancestor_of_repeat(dataset):
@@ -2418,88 +2444,22 @@ class BatchDataset(UnionBaseDataset):
         """
         Per iterator bootstrap callback.
         """
-        self._arg_q_list = []
-        self._res_q_list = []
         if self.python_multiprocessing:
             if self.per_batch_map is None:
-                logger.warning("per_batch_map is None so python_multiprocessing does not work.")
+                logger.warning("per_batch_map is None so python_multiprocessing is ignored for batch.")
                 return
 
             # If user didn't specify num_parallel_workers, set it to default
-            if self.num_parallel_workers is not None:
-                num_parallel = self.num_parallel_workers
-            else:
-                num_parallel = get_num_parallel_workers()
+            if self.num_parallel_workers is None:
+                self.num_parallel_workers = get_num_parallel_workers()
 
-            if get_enable_shared_mem():
-                _check_shm_usage(num_parallel, 1, self.max_rowsize * self.batch_size, 2)
-                for _ in range(num_parallel):
-                    self._arg_q_list.append(_SharedQueue(1, max_rowsize=self.max_rowsize * self.batch_size))
-                    self._res_q_list.append(_SharedQueue(1, max_rowsize=self.max_rowsize * self.batch_size))
-
-            # Construct pool with the callable list
-            # The callable list and _pyfunc_worker_init are used to pass lambda function in to subprocesses
-            self.process_pool = multiprocessing.Pool(processes=num_parallel,
-                                                     initializer=_pyfunc_worker_init,
-                                                     initargs=([self.per_batch_map],
-                                                               self._arg_q_list, self._res_q_list))
-
-            idx = 0
-            global _OP_NAME, _OP_PROCESS, _LOCK
-            op_id = _OP_NAME[str(self)]
-            process_id = {op_id: [self.num_parallel_workers, set()]}
-            # obtain process id from multiprocessing.pool
-            for pool in self.process_pool._pool:  # pylint: disable=W0212
-                process_id[op_id][1].add(pool.pid)
-                self.workers.append(pool)
-            with _LOCK:
-                _OP_PROCESS.update(process_id)
-
+            self.process_pool = _PythonMultiprocessing(str(self), self.num_parallel_workers, [self.per_batch_map],
+                                                       self.max_rowsize * self.batch_size)
             # Wrap per_batch_map into _PythonCallable
-            self.per_batch_map = _PythonCallable(self.per_batch_map, idx, self.process_pool,
-                                                 self._arg_q_list, self._res_q_list)
-            self.hook = _ExceptHookHandler()
-
-            # batch will launch a watch dog thread to monitoring sub processes
-            self._launch_watch_dog()
-
-            atexit.register(_mp_pool_exit_preprocess)
-            # If Python version greater than 3.8, we need to close ThreadPool in atexit for unclean pool teardown.
-            if sys.version_info >= (3, 8):
-                atexit.register(self.process_pool.close)
+            self.per_batch_map = _PythonCallable(self.per_batch_map, 0, self.process_pool)
         else:
             if self.per_batch_map is not None:
                 self.per_batch_map = FuncWrapper(self.per_batch_map)
-
-    def _launch_watch_dog(self):
-        if platform.system().lower() != 'windows':
-            self.eot = threading.Event()
-            self.watch_dog = threading.Thread(target=_watch_dog, args=(self.eot, self.workers, self.process_pool))
-            self.watch_dog.daemon = True
-            self.watch_dog.start()
-
-    def _abort_watchdog(self):
-        if not self.eot.is_set():
-            self.eot.set()
-
-    def __del__(self):
-        # del all the SharedQueue when the iter had been deleted from ITERATORS_LIST
-        if hasattr(self, '_arg_q_list') and self._arg_q_list is not None:
-            arg_q_list_len = len(self._arg_q_list)
-            for idx in range(arg_q_list_len):
-                del self._arg_q_list[arg_q_list_len - idx - 1]
-            del self._arg_q_list
-
-        if hasattr(self, '_res_q_list') and self._res_q_list is not None:
-            res_q_list_len = len(self._res_q_list)
-            for idx in range(res_q_list_len):
-                del self._res_q_list[res_q_list_len - idx - 1]
-            del self._res_q_list
-
-        if hasattr(self, 'process_pool') and self.process_pool is not None:
-            self.process_pool.close()
-        if hasattr(self, 'watch_dog') and self.watch_dog is not None and hasattr(self, 'eot') and self.eot is not None:
-            self._abort_watchdog()
 
 
 class BatchInfo(cde.CBatchInfo):
@@ -2686,85 +2646,6 @@ class ShuffleDataset(UnionBaseDataset):
         return True
 
 
-# This wait function is for cleaning zombie subprocesses
-def wait_pid():
-    """
-    This function is used by the main process to release subprocess resources.
-    """
-    try:
-        while True:
-            child_pid, _ = os.waitpid(-1, os.WNOHANG)
-            if child_pid == 0:
-                break
-    except OSError:
-        # waitpid may be failed for some reasons so we ignore this error
-        pass
-
-
-# Terminate subprocess launched by multiprocessing.pool
-def _terminate_process(workers):
-    for w in workers:
-        if w.exitcode is None:
-            w.terminate()
-    for w in workers:
-        if w._closed is False:  # pylint: disable=W0212
-            w.join()
-
-
-# Monitor the exit number of subprocesses
-def _monitor_subprocess_exit(workers):
-    subprocess_exit_num = 0
-    for w in workers:
-        if w.exitcode is not None:
-            subprocess_exit_num += 1
-    return subprocess_exit_num
-
-
-# Dataset need _watch_dog thread to monitoring fork multi-processing,
-# and thread can't be a member function otherwise python won't collect and release resources.
-def _watch_dog(eot, workers, pool=None):
-    """
-    This thread is for monitoring subprocesses forked by GeneratorDataset/map/batch
-    """
-    if not isinstance(workers, list):
-        raise TypeError("[Internal Error] The 2rd parameter of watch dog thread should be list of process, "\
-                        "but got {}.".format(type(workers)))
-    if pool is not None and not isinstance(pool, multiprocessing.pool.Pool):
-        raise TypeError("[Internal Error] The 3rd parameter of watch dog thread should be multiprocessing.Pool, "\
-                        "but got {}".format(type(pool)))
-    while not eot.is_set():
-        subprocess_exit_num = 0
-        # Monitoring and count how many subprocesses already exit
-        subprocess_exit_num = _monitor_subprocess_exit(workers)
-        # If find subprocess exit, we will wait for 30s and do some waitpid operations
-        if subprocess_exit_num > 0:
-            if pool is not None:
-                # Python multiprocessing.pool has a bug, if sub process of pool is killed, pool will launch
-                # a new sub process, so we have to set worker_handler._state to TERMINATE to stop relaunching.
-                if pool._state == RUN:  # pylint: disable=W0212
-                    pool._state = TERMINATE  # pylint: disable=W0212
-                    pool._worker_handler._state = TERMINATE  # pylint: disable=W0212
-            start = time.time()
-            while time.time() - start < 30:
-                # We need to distinguishing get_dataset_size or train finished normally and hang scenario.
-                # If get_dataset_size or train finished normally, _stop_subprocess can be execute and
-                # self.need_abort can be set to True. If main process is hang in get(), self.need_abort
-                # will never set to True, then we wait for 30s and kill main process
-                if eot.is_set():
-                    return
-                # Sometimes subprocess may be zombie, so in 30s we can wait and do some useful tasks(waitpid).
-                wait_pid()
-            # multiprocessing.queue may hang in .get() forever when put() process was killed.
-            # We have to exit main process otherwise main process will hang.
-            if pool is not None:
-                _terminate_process(pool._pool)  # pylint: disable=W0212
-            else:
-                _terminate_process(workers)
-            logger.critical("The subprocess of dataset may exit unexpected or be killed, "
-                            "main process will exit.")
-            os.kill(os.getpid(), signal.SIGTERM)
-
-
 # Pyfunc collection for multiprocess pyfunc
 # This global variable will only be used within subprocesses
 _GLOBAL_PYFUNC_LIST = []
@@ -2779,6 +2660,9 @@ _LOCK = threading.Lock()
 # Python multiprocessing library forbid sending lambda function through pipe.
 # This init function allow us to add all Python function to a global collection and then fork afterwards.
 def _pyfunc_worker_init(pyfunc_list, args_queue, ret_queue):
+    # Some threads in multiprocess.pool can't process sigint signal,
+    # and will occur hang problem, so ctrl+c will pass to parent process.
+    signal.signal(signal.SIGINT, signal.SIG_IGN)
     global _GLOBAL_PYFUNC_LIST
     global _ARGS_QUEUE
     global _RET_QUEUE
@@ -2824,7 +2708,7 @@ class _PythonCallable:
     Internal Python function wrapper for multiprocessing pyfunc.
     """
 
-    def __init__(self, py_callable, idx, pool=None, arg_q=None, res_q=None):
+    def __init__(self, py_callable, idx, pool=None):
         # Original Python callable from user.
         self.py_callable = py_callable
         # Process pool created for current iterator.
@@ -2832,15 +2716,178 @@ class _PythonCallable:
         # Python callable index for subprocess _GLOBAL_PYFUNC_LIST
         self.idx = idx
 
-        if pool is not None:
-            self.queuemap = {}
-            self.arg_q = arg_q
-            self.res_q = res_q
-            self.next_queue = 0
-
     def __call__(self, *args):
-        if self._pool_is_running() and check_iterator_cleanup() is False:
-            result, qid, ret = self._send(*args)
+        if self.pool.is_running() and check_iterator_cleanup() is False:
+            try:
+                return self.pool.execute(self.py_callable, self.idx, *args)
+            except multiprocessing.TimeoutError:
+                return self.py_callable(*args)
+        # Invoke original Python callable in master process in case the pool is gone.
+        return self.py_callable(*args)
+
+    def to_json(self):
+        return self.py_callable.to_json()
+
+
+class _PythonMultiprocessing(cde.PythonMultiprocessingRuntime):
+    """
+    A wrapper to multiprocessing.pool that performs cleanup and ensure proper termination of forked processes.
+    """
+
+    class _ExceptHookHandler:
+        """
+        Internal class ExceptionHandler
+        """
+
+        def __init__(self):
+            sys.excepthook = self.__handler_exception
+
+        @staticmethod
+        def mp_pool_exit_preprocess():
+            if check_iterator_cleanup() is False:
+                # Set the iterator_cleanup flag to True before exiting, and wait 3s for all apply_async
+                # applied to the multiprocessing task to prevent multiprocessing from hang when exiting
+                _set_iterator_cleanup()
+                time.sleep(3)
+
+        def __handler_exception(self, ex_type, value, tb):
+            logger.critical("Uncaught exception: ", exc_info=(ex_type, value, tb))
+            self.mp_pool_exit_preprocess()
+
+    def __init__(self, op_name, num_parallel_workers, operations, max_row_size=16):
+        super(_PythonMultiprocessing, self).__init__()
+        self.op_name = op_name
+        self.num_parallel_workers = num_parallel_workers
+        self.operations = operations
+        self.max_row_size = max_row_size
+
+        self.process_pool = None
+        self.op_id = -1
+
+        self.arg_q_list = []
+        self.res_q_list = []
+        self.queues_map = {}
+        self.next_queue = 0
+
+        self.eot = None
+        self.watch_dog = None
+        self.workers = []
+        self.ppid = os.getpid()
+        self.hook = None
+
+    def Launch(self, op_id=-1):
+        self.op_id = op_id
+        logger.info("Launching new Python Multiprocessing pool for Op:" + str(self.op_id))
+        self.create_pool()
+
+    def create_pool(self):
+        """
+
+        Returns:
+
+        """
+        if get_enable_shared_mem():
+            self.create_shared_memory()
+
+        if self.process_pool is not None:
+            raise Exception("Pool was already created, close it first.")
+
+        # Construct python multiprocessing pool.
+        # The _pyfunc_worker_init is used to pass lambda function to subprocesses.
+        self.process_pool = multiprocessing.Pool(processes=self.num_parallel_workers,
+                                                 initializer=_pyfunc_worker_init,
+                                                 initargs=(self.operations,
+                                                           self.arg_q_list, self.res_q_list))
+
+        self.gather_workers_info()
+
+        self.hook = _PythonMultiprocessing._ExceptHookHandler()
+
+        # The op (Map, Batch, etc) multiprocessing will launch a watch dog thread for monitoring sub processes
+        self._launch_watch_dog()
+
+        atexit.register(self.hook.mp_pool_exit_preprocess)
+        # If Python version greater than 3.8, we need to close ThreadPool in atexit for unclean pool teardown.
+        if sys.version_info >= (3, 8):
+            atexit.register(self.process_pool.close)
+
+    def Terminate(self):
+        logger.info("Terminating Python Multiprocessing pool for Op:" + str(self.op_id))
+        self.close_pool()
+        self.abort_watchdog()
+        self.delete_shared_memory()
+        self.process_pool = None
+
+    def GetPIDs(self):
+        # obtain process IDs from multiprocessing.pool
+        return [w.pid for w in self.workers]
+
+    def AddNewWorkers(self, num_new_workers):
+        logger.info(
+            "Increasing num_parallel_workers of Python Multiprocessing pool for Op:" + str(self.op_id) +
+            ", old num_workers=" + str(self.num_parallel_workers) + " new num_workers" + str(self.num_parallel_workers +
+                                                                                             num_new_workers) + ".")
+        self.Terminate()
+        self.num_parallel_workers += num_new_workers
+        self.Launch(self.op_id)
+
+    def RemoveWorkers(self, num_removed_workers):
+        logger.info(
+            "Decreasing num_parallel_workers of Python Multiprocessing pool for Op:" + str(self.op_id) +
+            ", old num_workers=" + str(self.num_parallel_workers) + " new num_workers" + str(self.num_parallel_workers -
+                                                                                             num_removed_workers) + ".")
+        self.Terminate()
+        self.num_parallel_workers -= num_removed_workers
+        self.Launch(self.op_id)
+
+    def IsMPEnabled(self):
+        return self.process_pool is not None
+
+    def create_shared_memory(self):
+        _check_shm_usage(self.num_parallel_workers, 1, self.max_row_size, 2)
+        self.arg_q_list = []
+        self.res_q_list = []
+        self.queues_map = {}
+        self.next_queue = 0
+
+        for _ in range(self.num_parallel_workers):
+            self.arg_q_list.append(_SharedQueue(1, max_rowsize=self.max_row_size))
+            self.res_q_list.append(_SharedQueue(1, max_rowsize=self.max_row_size))
+
+    def delete_shared_memory(self):
+        """
+        Call this method to delete any shared memory created for this pool.
+        """
+        if hasattr(self, 'arg_q_list') and self.arg_q_list is not None:
+            arg_q_list_len = len(self.arg_q_list)
+            for idx in range(arg_q_list_len):
+                del self.arg_q_list[arg_q_list_len - idx - 1]
+            del self.arg_q_list
+
+        if hasattr(self, 'res_q_list') and self.res_q_list is not None:
+            res_q_list_len = len(self.res_q_list)
+            for idx in range(res_q_list_len):
+                del self.res_q_list[res_q_list_len - idx - 1]
+            del self.res_q_list
+
+        #  recreate the lists for next pool creation
+        self.arg_q_list = []
+        self.res_q_list = []
+
+    def gather_workers_info(self):
+        """
+        Collect the PIDs of the children processes.
+        """
+        self.workers = [w for w in self.process_pool._pool]  # pylint: disable=W0212
+        pids = self.GetPIDs()
+        logger.info("Op: " + str(self.op_id) + " Python multiprocessing pool workers' PIDs: " + str(pids))
+
+    def execute(self, py_callable, idx, *args):
+        """
+        Execute
+        """
+        if self.is_running() and check_iterator_cleanup() is False:
+            result, qid, ret = self._send(py_callable, idx, *args)
             if ret:
                 return result
 
@@ -2852,17 +2899,12 @@ class _PythonCallable:
                     continue
                 except KeyboardInterrupt:
                     _set_iterator_cleanup()
-                    self.pool.close()
-                    self.pool.join()
-                    raise Exception("Multiprocess MapOp worker receives KeyboardInterrupt.")
+                    self.close_pool()
+                    raise Exception("Multiprocess Op worker receives KeyboardInterrupt.")
             return (None,)
-        # Invoke original Python callable in master process in case the pool is gone.
-        return self.py_callable(*args)
+        return None
 
-    def to_json(self):
-        return self.py_callable.to_json()
-
-    def _send(self, *args):
+    def _send(self, py_callable, idx, *args):
         """
         The map/batch operator will use multiprocessing-pool apply_async interface to execute python function
         in a sub process, apply_async will release GIL temporarily. For better performance, we use shared memory
@@ -2870,26 +2912,26 @@ class _PythonCallable:
         """
         ret = False
         qid = None
-        if self.arg_q != []:
+        if self.arg_q_list:
             tid = threading.get_ident()
             # Need to register each thread to use a different queue to send data to pool
-            if not tid in self.queuemap:
+            if tid not in self.queues_map:
                 qid = self.next_queue
-                self.next_queue = self.next_queue + 1
-                self.queuemap[tid] = qid
+                self.next_queue += 1
+                self.queues_map[tid] = qid
             else:
-                qid = self.queuemap[tid]
-            self.arg_q[qid].put(args)
+                qid = self.queues_map[tid]
+            self.arg_q_list[qid].put(args)
 
             # This call will send the tensors along with Python callable index to the process pool.
             # Block, yield GIL. Current thread will reacquire GIL once result is returned.
-            if self._pool_is_running() and check_iterator_cleanup() is False:
-                result = self.pool.apply_async(_pyfunc_worker_exec, [self.idx, qid, []])
+            if self.is_running() and check_iterator_cleanup() is False:
+                result = self.process_pool.apply_async(_pyfunc_worker_exec, [idx, qid, []])
             else:
                 ret = True
-                result = self.py_callable(*args)
+                result = py_callable(*args)
         else:
-            result = self.pool.apply_async(_pyfunc_worker_exec, [self.idx, -1, *args])
+            result = self.process_pool.apply_async(_pyfunc_worker_exec, [idx, -1, *args])
         return result, qid, ret
 
     def _receive(self, result, qid):
@@ -2898,44 +2940,203 @@ class _PythonCallable:
         get interface will reacquire GIL. For better performance, we use shared memory feature and get data from
         shared queue directly.
         """
-        if self.arg_q != []:
+        if self.arg_q_list:
             r = result.get(30)
             if isinstance(r, ExceptionHandler):
                 r.reraise()
             if r[0] != qid:
                 raise Exception("In PyCallable, got results from wrong thread")
-            r = self.res_q[qid].get()
+            r = self.res_q_list[qid].get()
             return r
         r = result.get(30)
         if isinstance(r, ExceptionHandler):
             r.reraise()
         return r
 
-    def _pool_is_running(self):
+    # This wait function is for cleaning zombie subprocesses
+    @staticmethod
+    def wait_pid():
+        """
+        This function is used by the main process to release subprocess resources.
+        """
+        try:
+            while True:
+                child_pid, _ = os.waitpid(-1, os.WNOHANG)
+                if child_pid == 0:
+                    break
+        except OSError:
+            # waitpid may be failed for some reasons so we ignore this error
+            pass
+
+    # Dataset need watch_dog thread to monitoring fork multi-processing,
+    # and thread can't be a member function otherwise python won't collect and release resources.
+    @staticmethod
+    def _watch_dog(eot, workers, pool=None):
+        """
+        This thread is for monitoring subprocesses forked by GeneratorDataset/map/batch
+        """
+        if not isinstance(workers, list):
+            raise TypeError("[Internal Error] The 2nd parameter of watch dog thread should be list of process, " \
+                            "but got {}.".format(type(workers)))
+        if pool is not None and not isinstance(pool, multiprocessing.pool.Pool):
+            raise TypeError("[Internal Error] The 3rd parameter of watch dog thread should be multiprocessing.Pool, " \
+                            "but got {}".format(type(pool)))
+        while not eot.is_set():
+            clear_subprocess_timeout = 0
+            # Monitoring and count how many subprocesses already exit
+            clear_subprocess_timeout = _PythonMultiprocessing._monitor_subprocess_exit(workers)
+            # If find subprocess exit, we will wait for 30s and do some waitpid operations
+            if clear_subprocess_timeout > 0:
+                if pool is not None:
+                    # Python multiprocessing.pool has a bug, if sub process of pool is killed, pool will launch
+                    # a new sub process, so we have to set worker_handler._state to TERMINATE to stop relaunching.
+                    if pool._state == RUN:  # pylint: disable=W0212
+                        pool._state = TERMINATE  # pylint: disable=W0212
+                        pool._worker_handler._state = TERMINATE  # pylint: disable=W0212
+                        pool._worker_handler.join()  # pylint: disable=W0212
+                start = time.time()
+                while time.time() - start < clear_subprocess_timeout:
+                    # We need to distinguishing get_dataset_size or train finished normally and hang scenario.
+                    # If get_dataset_size or train finished normally, _stop_subprocess can be execute and
+                    # self.need_abort can be set to True. If main process is hang in get(), self.need_abort
+                    # will never set to True, then we wait for 30s and kill main process
+                    if eot.is_set():
+                        return
+                    # Sometimes subprocess may be zombie, so in 30s we can wait and do some useful tasks(waitpid).
+                    _PythonMultiprocessing.wait_pid()
+                # multiprocessing.queue may hang in .get() forever when put() process was killed.
+                # We have to exit main process otherwise main process will hang.
+                if pool is not None:
+                    _PythonMultiprocessing._terminate_process(pool._pool)  # pylint: disable=W0212
+                else:
+                    _PythonMultiprocessing._terminate_process(workers)
+                logger.critical("The subprocess of dataset may exit unexpected or be killed, "
+                                "main process will exit. If this is not an artificial operation, you can use "
+                                "ds.config.set_enable_watchdog(False) to block this error.")
+                os.kill(os.getpid(), signal.SIGTERM)
+
+    @staticmethod
+    # Terminate subprocess launched by multiprocessing.pool
+    def _terminate_process(workers):
+        for w in workers:
+            if w.exitcode is None:
+                w.terminate()
+        for w in workers:
+            if w._closed is False:  # pylint: disable=W0212
+                # We don't use w.join because join can only used in main process or join will raise an error.
+                w._popen.wait()  # pylint: disable=W0212
+
+    # Monitor the exit number of subprocesses
+    @staticmethod
+    def _monitor_subprocess_exit(workers):
+        """
+        To monitor whether process is exit.
+
+        Args:
+            workers (list of multiprocessing.Process): multiprocessing.Process.
+
+        Returns:
+            int, the timeout(in seconds) when process exit.
+        """
+        for w in workers:
+            exit_code = w.exitcode
+            if exit_code is not None:
+                # For kill -9, we can exit quickly
+                if exit_code == -9:
+                    return 1
+                # For kill -15, we still exit after 30s
+                if exit_code == -15:
+                    return 30
+        return 0
+
+    # Monitor the exit status of main process
+    @staticmethod
+    def process_still_alive(ppid):
+        """
+        We always hit dead lock when we use psutil or w.exitcode to check whether a process is still alive. So we use
+        os.kill(ppid, 0) as the best solution when we want to check whether process is still alive.
+        """
+        try:
+            os.kill(ppid, 0)
+        except OSError:
+            return False
+        return True
+
+    # When main process exit, subprocesses will be terminate
+    @staticmethod
+    def _clean_process(ppid, workers, pool=None):
+        """
+        This is the execute function of clean process, if we found main process is exit, we will clean subprocesses.
+
+        :param ppid: The process id of main process.
+        :param workers: The list of subprocesses.
+        :param pool: multiprocessing.Pool object, we can get list of subprocesses from _pool.
+        """
+        signal.signal(signal.SIGINT, signal.SIG_IGN)
+        while _PythonMultiprocessing.process_still_alive(ppid):
+            time.sleep(0.1)
+        if pool is not None:
+            # Python multiprocessing.pool has a bug, if sub process of pool is killed, pool will launch
+            # a new sub process, so we have to set worker_handler._state to TERMINATE to stop relaunching.
+            # But this pool is not the same object as it in main process, so we don't support kill main process then
+            # kill subprocess.
+            if pool._state == RUN:  # pylint: disable=W0212
+                pool._state = TERMINATE  # pylint: disable=W0212
+                pool._worker_handler._state = TERMINATE  # pylint: disable=W0212
+                pool._worker_handler.join()  # pylint: disable=W0212
+        if pool is not None:
+            _PythonMultiprocessing._terminate_process(pool._pool)  # pylint: disable=W0212
+        else:
+            _PythonMultiprocessing._terminate_process(workers)
+        os.kill(os.getpid(), signal.SIGTERM)
+
+    def _launch_watch_dog(self):
+        """
+        We will launch a watchdog thread and a clean process to cleaning subprocess when there is process was killed.
+        The watchdog thread will cleanup subprocesses and main process when one of the subprocesses was killed.
+        The cleaning subprocess will cleanup subprocesses when main process was killed.
+        """
+        if platform.system().lower() != 'windows':
+            self.cleaning_process = multiprocessing.Process(target=self._clean_process,
+                                                            args=(self.ppid, self.workers, self.process_pool))
+            self.cleaning_process.daemon = True
+            self.cleaning_process.start()
+
+            if get_enable_watchdog():
+                self.eot = threading.Event()
+                self.watch_dog = threading.Thread(target=self._watch_dog,
+                                                  args=(self.eot, self.workers + [self.cleaning_process],
+                                                        self.process_pool))
+                self.watch_dog.daemon = True
+                self.watch_dog.start()
+
+    def _abort_watchdog(self):
+        if not self.eot.is_set():
+            self.eot.set()
+
+    def abort_watchdog(self):
+        if hasattr(self, 'watch_dog') and self.watch_dog is not None and hasattr(self, 'eot') and self.eot is not None:
+            self._abort_watchdog()
+        if hasattr(self, 'cleaning_process') and self.cleaning_process is not None:
+            _PythonMultiprocessing._terminate_process([self.cleaning_process])
+
+    def is_running(self):
         # note here: the RUN state of python3.7 and python3.8 is different:
         # python3.7: RUN = 0
         # python3.8: RUN = "RUN"
         # so we use self.pool._state == RUN instead and we can't use _state == 0 any more.
-        if self.pool is not None and self.pool._state == RUN:  # pylint: disable=W0212
+        if self.process_pool is not None and self.process_pool._state == RUN:  # pylint: disable=W0212
             return True
         return False
 
+    def close_pool(self):
+        if hasattr(self, 'process_pool') and self.process_pool is not None:
+            self.process_pool.close()
+            self.process_pool.join()
 
-def _mp_pool_exit_preprocess():
-    if check_iterator_cleanup() is False:
-        # Set the iterator_cleanup flag to True before exiting, and wait 3s for all apply_async
-        # applied to the multiprocessing task to prevent multiprocessing from hang when exiting
-        _set_iterator_cleanup()
-        time.sleep(3)
-
-
-class _ExceptHookHandler:
-    def __init__(self):
-        sys.excepthook = self.__handler_exception
-
-    def __handler_exception(self, ex_type, value, tb):
-        logger.critical("Uncaught exception: ", exc_info=(ex_type, value, tb))
-        _mp_pool_exit_preprocess()
+    def __del__(self):
+        # Cleanup when the iter had been deleted from ITERATORS_LIST
+        self.Terminate()
 
 
 class MapDataset(UnionBaseDataset):
@@ -2944,7 +3145,7 @@ class MapDataset(UnionBaseDataset):
 
     Args:
         input_dataset (Dataset): Input Dataset to be mapped.
-        operations (TensorOp): A function mapping a nested structure of tensors
+        operations (Union[list[TensorOperation], list[functions]]): A function mapping a nested structure of tensors
             to another nested structure of tensor (default=None).
         input_columns (Union[str, list[str]]): List of names of the input columns
             (default=None, the operations will be applied on the first columns in the dataset).
@@ -2992,10 +3193,6 @@ class MapDataset(UnionBaseDataset):
 
         self.python_multiprocessing = python_multiprocessing
         self.process_pool = None
-        self.hook = None
-        self.eot = None
-        self.watch_dog = None
-        self.workers = []
 
         self.callbacks = to_list(callbacks)
         self.max_rowsize = max_rowsize
@@ -3011,7 +3208,7 @@ class MapDataset(UnionBaseDataset):
 
         callbacks = [cb.create_runtime_obj() for cb in self.callbacks]
         return cde.MapNode(children[0], operations, self.input_columns, self.output_columns, self.column_order,
-                           callbacks, self.max_rowsize, OffloadToManualOffloadMode[self.offload])
+                           callbacks, self.max_rowsize, OffloadToManualOffloadMode.get(self.offload), self.process_pool)
 
     def __deepcopy__(self, memodict):
         return self.__safe_deepcopy__(memodict, exclude=("operations", "callbacks", "__transfer_dataset__"))
@@ -3023,22 +3220,13 @@ class MapDataset(UnionBaseDataset):
         """
         Per iterator bootstrap callback.
         """
-        self._arg_q_list = []
-        self._res_q_list = []
         if self.python_multiprocessing:
             iter_specific_operations = []
             callable_list = []
 
             # If user didn't specify num_parallel_workers, set it to default
-            num_parallel = get_num_parallel_workers()
-            if self.num_parallel_workers is not None:
-                num_parallel = self.num_parallel_workers
-
-            if get_enable_shared_mem():
-                _check_shm_usage(num_parallel, 1, self.max_rowsize, 2)
-                for _ in range(num_parallel):
-                    self._arg_q_list.append(_SharedQueue(1, max_rowsize=self.max_rowsize))
-                    self._res_q_list.append(_SharedQueue(1, max_rowsize=self.max_rowsize))
+            if self.num_parallel_workers is None:
+                self.num_parallel_workers = get_num_parallel_workers()
 
             # Pass #1, look for Python callables and build list
             for op in self.operations:
@@ -3047,80 +3235,26 @@ class MapDataset(UnionBaseDataset):
                     callable_list.append(op)
 
             if callable_list:
-                # Construct pool with the callable list
-                # The callable list and _pyfunc_worker_init are used to pass lambda function in to subprocesses
-                self.process_pool = multiprocessing.Pool(processes=num_parallel,
-                                                         initializer=_pyfunc_worker_init,
-                                                         initargs=(callable_list, self._arg_q_list, self._res_q_list))
-
+                self.process_pool = _PythonMultiprocessing(str(self), self.num_parallel_workers, callable_list,
+                                                           self.max_rowsize)
                 # Pass #2
                 idx = 0
-                global _OP_NAME, _OP_PROCESS, _LOCK
-                op_id = _OP_NAME[str(self)]
-                # obtain process id from multiprocessing.pool
-                process_id = {op_id: [self.num_parallel_workers, set()]}
-                for pool in self.process_pool._pool:  # pylint: disable=W0212
-                    process_id[op_id][1].add(pool.pid)
-                    self.workers.append(pool)
-                with _LOCK:
-                    _OP_PROCESS.update(process_id)
                 for op in self.operations:
                     # our c transforms is now callable and should not be run in Python multithreading
                     if MapDataset.__operation_valid_for_multiprocessing(op):
                         # Wrap Python callable into _PythonCallable
-                        iter_specific_operations.append(_PythonCallable(op, idx, self.process_pool,
-                                                                        self._arg_q_list, self._res_q_list))
+                        iter_specific_operations.append(_PythonCallable(op, idx, self.process_pool))
                         idx += 1
                     else:
                         # CPP ops remain the same
                         iter_specific_operations.append(op)
                 self.operations = iter_specific_operations
-                self.hook = _ExceptHookHandler()
-
-                # Map multiprocessing will launch a watch dog thread for monitoring sub processes
-                self._launch_watch_dog()
-
-                atexit.register(_mp_pool_exit_preprocess)
-                # If Python version greater than 3.8, we need to close ThreadPool in atexit for unclean pool teardown.
-                if sys.version_info >= (3, 8):
-                    atexit.register(self.process_pool.close)
 
     @staticmethod
     def __operation_valid_for_multiprocessing(op):
         if callable(op) and str(op).find("c_transform") < 0:
             return True
         return False
-
-    def _launch_watch_dog(self):
-        if platform.system().lower() != 'windows':
-            self.eot = threading.Event()
-            self.watch_dog = threading.Thread(target=_watch_dog, args=(self.eot, self.workers, self.process_pool))
-            self.watch_dog.daemon = True
-            self.watch_dog.start()
-
-    def _abort_watchdog(self):
-        if not self.eot.is_set():
-            self.eot.set()
-
-    def __del__(self):
-        # del all the SharedQueue when the iter had been deleted from ITERATORS_LIST
-        if hasattr(self, '_arg_q_list') and self._arg_q_list is not None:
-            arg_q_list_len = len(self._arg_q_list)
-            for idx in range(arg_q_list_len):
-                del self._arg_q_list[arg_q_list_len - idx - 1]
-            del self._arg_q_list
-
-        if hasattr(self, '_res_q_list') and self._res_q_list is not None:
-            res_q_list_len = len(self._res_q_list)
-            for idx in range(res_q_list_len):
-                del self._res_q_list[res_q_list_len - idx - 1]
-            del self._res_q_list
-
-        if hasattr(self, 'process_pool') and self.process_pool is not None:
-            self.process_pool.close()
-            self.process_pool.join()
-        if hasattr(self, 'watch_dog') and self.watch_dog is not None and hasattr(self, 'eot') and self.eot is not None:
-            self._abort_watchdog()
 
 
 class FilterDataset(UnionBaseDataset):
@@ -3394,6 +3528,9 @@ class _ToDevice:
     def send(self):
         self._to_device.Send()
 
+    def reset(self, step):
+        self._to_device.Reset(step)
+
     def stop_send(self):
         """
         send stop send signal to pipeline, it is used when end of sequence is sent at the epoch end.
@@ -3425,11 +3562,11 @@ class _ToDevice:
     def __deepcopy__(self, memodict):
         return self
 
-    def get_offload_model(self):
+    def get_offload_model(self, col_names):
         """
         Get offload model containing removed offload ops from pipeline.
         """
-        offload_model = GetOffloadModel(self._to_device)
+        offload_model = GetOffloadModel(self._to_device, col_names)
         return offload_model
 
 
@@ -3501,6 +3638,11 @@ class TransferDataset(Dataset):
         if self._to_device is not None:
             self._to_device.continue_send()
 
+    def reset(self, step):
+        if self._to_device is not None:
+            logger.info("Reset the dataset pipeline to step " + str(step))
+            self._to_device.reset(step)
+
     def get_data_info(self):
         """
         Get type and shape of current batch
@@ -3511,7 +3653,7 @@ class TransferDataset(Dataset):
 
     def get_offload_model(self):
         if self._to_device is not None:
-            return self._to_device.get_offload_model()
+            return self._to_device.get_offload_model(self.get_col_names())
 
         raise RuntimeError("get_offload_model, _to_device is None")
 

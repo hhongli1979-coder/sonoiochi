@@ -22,11 +22,15 @@
 #include <utility>
 #include <algorithm>
 #include <memory>
-#include "utils/utils.h"
+#include "include/common/utils/utils.h"
 #include "base/core_ops.h"
+#include "mindspore/core/utils/ms_context.h"
+#include "include/common/utils/anfalgo.h"
 
 namespace mindspore {
 namespace parallel {
+bool OperatorLabel::operator<(const OperatorLabel &label) const { return to_string() < label.to_string(); }
+
 bool OperatorLabel::operator==(const OperatorLabel &label) const {
   auto mode = distributed::DistributedExecutionMode::kPSMode;
   if (kLabelMatchingFuncMap.count(mode) == 0) {
@@ -124,11 +128,9 @@ InterProcessOpEdgesInfo GraphSplitter::GenerateInterProcessOperators() {
       continue;
     }
 
-    auto current_node_comm_edges = GenerateInterProcessOpsForNodeInputs(node);
-    auto user_node_comm_edges = GenerateInterProcessOpsForNodeOutputs(node);
-    // The edge with the same peers will be unique after inserting.
-    comm_edges.insert(current_node_comm_edges.begin(), current_node_comm_edges.end());
-    comm_edges.insert(user_node_comm_edges.begin(), user_node_comm_edges.end());
+    // Generating send/recv nodes for each nodes' inputs will be enough.
+    auto node_inputs_comm_edges = GenerateInterProcessOpsForNodeInputs(node);
+    comm_edges.insert(node_inputs_comm_edges.begin(), node_inputs_comm_edges.end());
   }
   MS_LOG(INFO) << "The communication edge number is " << comm_edges.size();
   return comm_edges;
@@ -147,16 +149,20 @@ void GraphSplitter::SplitGraph(const std::vector<SplitGraphSegment> &segments,
       MS_LOG(EXCEPTION) << "This segment is empty.";
       return;
     }
-    if (node_labels_[nodes[0]] != segment.label) {
-      MS_LOG(EXCEPTION) << "Node label " << node_labels_[nodes[0]].to_string() << " is not the same as segment label "
-                        << segment.label.to_string();
-      return;
+
+    auto segment_first_node = nodes[0];
+    if (node_labels_[segment_first_node] != segment.label) {
+      MS_LOG(EXCEPTION) << "Node label " << node_labels_[segment_first_node].to_string()
+                        << " is not the same as segment label " << segment.label.to_string();
     }
 
     // Add Depend between in-degree and out-degree of this segment because the execution order should be kept
     // consistent.
     std::vector<AnfNodePtr> concerned_in_degree_nodes = FindInterProcessInDegree(nodes, comm_edges);
     std::vector<AnfNodePtr> concerned_out_degree_nodes = FindInterProcessOutDegree(nodes, comm_edges);
+    if (concerned_in_degree_nodes.empty()) {
+      continue;
+    }
 
     std::vector<AnfNodePtr> make_tuple_send_input = {NewValueNode(prim::kPrimMakeTuple)};
     (void)make_tuple_send_input.insert(make_tuple_send_input.end(), concerned_in_degree_nodes.begin(),
@@ -167,6 +173,8 @@ void GraphSplitter::SplitGraph(const std::vector<SplitGraphSegment> &segments,
       out.push_back(make_tuple_send_input.back());
       out.push_back(make_tuple);
       auto out_node = func_graph_->NewCNode(out);
+      MS_EXCEPTION_IF_NULL(out_node);
+      out_node->set_abstract(make_tuple_send_input.back()->abstract());
       (void)func_graph_->manager()->Replace(func_graph_->output(), out_node);
     } else {
       for (auto &recv : concerned_out_degree_nodes) {
@@ -192,7 +200,6 @@ void GraphSplitter::SplitGraph(const std::vector<SplitGraphSegment> &segments,
     if (send_label == recv_label) {
       MS_LOG(EXCEPTION) << "The Send and Recv must have different label. But got Send: " << send_label.to_string()
                         << ", Recv: " << recv_label.to_string();
-      return;
     }
 
     if (recv_label == this_process_label_) {
@@ -220,7 +227,6 @@ OperatorLabel GraphSplitter::GetSplitLabel(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   if (!node->isa<CNode>()) {
     MS_LOG(EXCEPTION) << "Only CNode has distributed split label.";
-    return default_label_;
   }
   CNodePtr cnode = node->cast<CNodePtr>();
   auto prim_node = cnode->input(0);
@@ -247,15 +253,13 @@ InterProcessOpEdgesInfo GraphSplitter::GenerateInterProcessOpsForNodeInputs(cons
     auto input_i = cnode->inputs()[i];
     MS_EXCEPTION_IF_NULL(input_i);
 
-    // If the input's label is the same as this node's, there's no need to add communication nodes.
-    if (IsNodesWithSameLabel(input_i, cnode)) {
+    // If the input's not a cnode, or its label is the same as this node's, there's no need to add communication nodes.
+    if (!input_i->isa<CNode>() || IsNodesWithSameLabel(input_i, cnode)) {
       continue;
     }
 
-    // Create Send node.
-    auto send_node = GenerateSendNode(input_i);
+    auto send_node = GenerateSendNode(input_i, cnode);
     MS_EXCEPTION_IF_NULL(send_node);
-    // Create Recv node.
     auto recv_node = GenerateRecvNode(input_i, cnode);
     MS_EXCEPTION_IF_NULL(recv_node);
 
@@ -266,86 +270,126 @@ InterProcessOpEdgesInfo GraphSplitter::GenerateInterProcessOpsForNodeInputs(cons
   return comm_edges;
 }
 
-InterProcessOpEdgesInfo GraphSplitter::GenerateInterProcessOpsForNodeOutputs(const AnfNodePtr &node) {
-  MS_EXCEPTION_IF_NULL(node);
-  CNodePtr cnode = node->cast<CNodePtr>();
-  MS_EXCEPTION_IF_NULL(cnode);
+CNodePtr GraphSplitter::GenerateSendNode(const AnfNodePtr &input, const AnfNodePtr &peer) {
+  MS_EXCEPTION_IF_NULL(input);
+  MS_EXCEPTION_IF_NULL(peer);
 
-  InterProcessOpEdgesInfo comm_edges = {};
-  auto users = func_graph_->manager()->node_users()[node];
-  for (auto &u : users) {
-    auto user_node = u.first->cast<CNodePtr>();
-    int index = u.second;
-
-    // If the user's label is the same as this node's, there's no need to add communication nodes.
-    if (IsNodesWithSameLabel(user_node, cnode)) {
-      continue;
-    }
-
-    // Create Send node.
-    auto send_node = GenerateSendNode(cnode);
-    MS_EXCEPTION_IF_NULL(send_node);
-    // Create Recv node.
-    auto recv_node = GenerateRecvNode(cnode, user_node);
-    MS_EXCEPTION_IF_NULL(recv_node);
-
-    InterProcessOpEdge comm_edge = {cnode, user_node};
-    auto comm_node_pair = std::make_tuple(send_node, recv_node, user_node, index);
-    (void)comm_edges.insert(std::make_pair(comm_edge, comm_node_pair));
-  }
-  return comm_edges;
-}
-
-CNodePtr GraphSplitter::GenerateSendNode(const AnfNodePtr &input) {
-  std::vector<AnfNodePtr> send_inputs = {NewValueNode(prim::kPrimSend)};
-  auto mock_tensor = std::make_shared<tensor::Tensor>(1.0);
-  MS_EXCEPTION_IF_NULL(mock_tensor);
-  auto mock_value = NewValueNode(mock_tensor);
-  MS_EXCEPTION_IF_NULL(mock_value);
-  mock_value->set_abstract(mock_tensor->ToAbstract());
+  std::vector<AnfNodePtr> send_inputs = {NewValueNode(std::make_shared<Primitive>(kRpcSendOpName))};
+  ValueNodePtr mock_value = nullptr;
   if (IsPrimitiveCNode(input, prim::kPrimUpdateState)) {
+    mock_value = GenerateMockValueNode(false);
     send_inputs.push_back(mock_value);
     send_inputs.push_back(input);
   } else {
     send_inputs.push_back(input);
+    mock_value = GenerateMockValueNode(true, input);
   }
-
   CNodePtr send_node = func_graph_->NewCNode(send_inputs);
   MS_EXCEPTION_IF_NULL(send_node);
   send_node->set_abstract(mock_value->abstract());
+
   // The label should be the same as the node which will 'launch' Send node.
   node_labels_[send_node] = node_labels_[input];
+
+  SetSendNodeAttr(send_node, input, peer);
   return send_node;
 }
 
 CNodePtr GraphSplitter::GenerateRecvNode(const AnfNodePtr &input, const AnfNodePtr &peer) {
-  std::vector<AnfNodePtr> recv_inputs = {NewValueNode(prim::kPrimReceive)};
+  MS_EXCEPTION_IF_NULL(input);
+  MS_EXCEPTION_IF_NULL(peer);
+
+  std::vector<AnfNodePtr> recv_inputs = {NewValueNode(std::make_shared<Primitive>(kRpcRecvOpName))};
+  CNodePtr recv_node = nullptr;
+  AbstractBasePtr recv_node_abs = nullptr;
   if (IsPrimitiveCNode(input, prim::kPrimUpdateState)) {
-    auto mock_tensor = std::make_shared<tensor::Tensor>(1.0);
-    MS_EXCEPTION_IF_NULL(mock_tensor);
-    auto mock_value = NewValueNode(mock_tensor);
-    MS_EXCEPTION_IF_NULL(mock_value);
-    mock_value->set_abstract(mock_tensor->ToAbstract());
-
-    recv_inputs.push_back(mock_value);
-    recv_inputs.push_back(input);
+    ValuePtr monad_value = nullptr;
+    if (HasAbstractUMonad(input)) {
+      monad_value = kUMonad;
+    } else if (HasAbstractIOMonad(input)) {
+      monad_value = kIOMonad;
+    } else {
+      MS_LOG(EXCEPTION) << "The input is PrimUpdateState must have monad abstract.";
+    }
+    auto monad_input = NewValueNode(monad_value);
+    monad_input->set_abstract(monad_value->ToAbstract());
+    recv_inputs.push_back(monad_input);
+    recv_node_abs = input->abstract();
   } else {
-    auto input_abstract = input->abstract()->cast<abstract::AbstractTensorPtr>();
-    MS_EXCEPTION_IF_NULL(input_abstract);
-    auto mock_tensor = std::make_shared<tensor::Tensor>(1.0, input_abstract->element()->BuildType());
-    MS_EXCEPTION_IF_NULL(mock_tensor);
-    auto mock_value = NewValueNode(mock_tensor);
-    MS_EXCEPTION_IF_NULL(mock_value);
-    mock_value->set_abstract(mock_tensor->ToAbstract());
-    recv_inputs.push_back(mock_value);
+    if (input->isa<CNode>() && common::AnfAlgo::HasNodeAttr(kAttrUpdateParameter, input->cast<CNodePtr>()) &&
+        common::AnfAlgo::HasNodeAttr(kAttrParameterInputIndex, input->cast<CNodePtr>())) {
+      int64_t parameter_index = common::AnfAlgo::GetNodeAttr<int64_t>(input, kAttrParameterInputIndex);
+      auto kernel_with_index =
+        common::AnfAlgo::VisitKernel(common::AnfAlgo::GetInputNode(input->cast<CNodePtr>(), parameter_index), 0);
+      auto param_node = kernel_with_index.first;
+      recv_inputs.push_back(param_node);
+      recv_node_abs = param_node->abstract();
+    } else {
+      auto mock_value = GenerateMockValueNode(true, input);
+      MS_EXCEPTION_IF_NULL(mock_value);
+      recv_inputs.push_back(mock_value);
+      recv_node_abs = input->abstract();
+    }
   }
-
-  CNodePtr recv_node = func_graph_->NewCNode(recv_inputs);
+  recv_node = func_graph_->NewCNode(recv_inputs);
   MS_EXCEPTION_IF_NULL(recv_node);
-  recv_node->set_abstract(input->abstract());
+  recv_node->set_abstract(recv_node_abs);
+
   // The label should be the same as the node which Receives the 'input'.
   node_labels_[recv_node] = node_labels_[peer];
+
+  SetRecvNodeAttr(recv_node, input, peer);
   return recv_node;
+}
+
+void GraphSplitter::SetSendNodeAttr(const AnfNodePtr &send_node, const AnfNodePtr &send_from_node,
+                                    const AnfNodePtr &send_to_node) {
+  MS_EXCEPTION_IF_NULL(send_node);
+  MS_EXCEPTION_IF_NULL(send_from_node);
+  MS_EXCEPTION_IF_NULL(send_to_node);
+
+  std::string from_node_name = send_from_node->fullname_with_scope();
+  std::string to_node_name = send_to_node->fullname_with_scope();
+  if (node_labels_.count(send_to_node) == 0) {
+    MS_LOG(EXCEPTION) << "Send to node " << to_node_name << " has no operator label.";
+  }
+
+  // These attributes are the inter-process edge information.
+  std::vector<uint32_t> dst_ranks = {node_labels_[send_to_node].rank_id};
+  common::AnfAlgo::SetNodeAttr(kAttrSendDstRanks, MakeValue(dst_ranks), send_node);
+  std::vector<std::string> dst_roles = {node_labels_[send_to_node].ms_role};
+  common::AnfAlgo::SetNodeAttr(kAttrSendDstRoles, MakeValue(dst_roles), send_node);
+
+  common::AnfAlgo::SetNodeAttr(kAttrSendSrcNodeName, MakeValue(from_node_name), send_node);
+  common::AnfAlgo::SetNodeAttr(kAttrSendDstNodeName, MakeValue(to_node_name), send_node);
+
+  // Set send node to CPU for now.
+  common::AnfAlgo::SetNodeAttr(kAttrPrimitiveTarget, MakeValue(kCPUDevice), send_node);
+}
+
+void GraphSplitter::SetRecvNodeAttr(const AnfNodePtr &recv_node, const AnfNodePtr &recv_from_node,
+                                    const AnfNodePtr &recv_to_node) {
+  MS_EXCEPTION_IF_NULL(recv_node);
+  MS_EXCEPTION_IF_NULL(recv_from_node);
+  MS_EXCEPTION_IF_NULL(recv_to_node);
+
+  std::string from_node_name = recv_from_node->fullname_with_scope();
+  std::string to_node_name = recv_to_node->fullname_with_scope();
+  if (node_labels_.count(recv_from_node) == 0) {
+    MS_LOG(EXCEPTION) << "Recv from node " << from_node_name << " has no operator label.";
+  }
+
+  // These attributes are the inter-process edge information.
+  std::vector<uint32_t> src_ranks = {node_labels_[recv_from_node].rank_id};
+  common::AnfAlgo::SetNodeAttr(kAttrRecvSrcRanks, MakeValue(src_ranks), recv_node);
+  std::vector<std::string> src_roles = {node_labels_[recv_from_node].ms_role};
+  common::AnfAlgo::SetNodeAttr(kAttrRecvSrcRoles, MakeValue(src_roles), recv_node);
+
+  common::AnfAlgo::SetNodeAttr(kAttrRecvSrcNodeName, MakeValue(from_node_name), recv_node);
+  common::AnfAlgo::SetNodeAttr(kAttrRecvDstNodeName, MakeValue(to_node_name), recv_node);
+
+  // Set recv node to CPU for now.
+  common::AnfAlgo::SetNodeAttr(kAttrPrimitiveTarget, MakeValue(kCPUDevice), recv_node);
 }
 
 std::vector<AnfNodePtr> GraphSplitter::FindInterProcessInDegree(const std::vector<AnfNodePtr> &nodes,
@@ -405,9 +449,28 @@ bool GraphSplitter::IsNodesWithSameLabel(const AnfNodePtr &node1, const AnfNodeP
   if (node_labels_.count(node1) == 0 || node_labels_.count(node2) == 0) {
     MS_LOG(EXCEPTION) << "Either 'node1': " << node1->fullname_with_scope()
                       << " or 'node2': " << node2->fullname_with_scope() << " is not marked with split label.";
-    return false;
   }
   return node_labels_[node1] == node_labels_[node2];
+}
+
+ValueNodePtr GraphSplitter::GenerateMockValueNode(bool use_origin_node, const AnfNodePtr &origin_node) {
+  tensor::TensorPtr mock_tensor = nullptr;
+  if (use_origin_node) {
+    MS_EXCEPTION_IF_NULL(origin_node);
+    auto origin_abstract = origin_node->abstract()->cast<abstract::AbstractTensorPtr>();
+    MS_EXCEPTION_IF_NULL(origin_abstract);
+    mock_tensor = std::make_shared<tensor::Tensor>(origin_abstract->element()->BuildType()->type_id(),
+                                                   origin_abstract->shape()->shape());
+    MS_EXCEPTION_IF_NULL(mock_tensor);
+  } else {
+    mock_tensor = std::make_shared<tensor::Tensor>(1.0);
+    MS_EXCEPTION_IF_NULL(mock_tensor);
+  }
+
+  auto mock_value = NewValueNode(mock_tensor);
+  MS_EXCEPTION_IF_NULL(mock_value);
+  mock_value->set_abstract(mock_tensor->ToAbstract());
+  return mock_value;
 }
 }  // namespace parallel
 }  // namespace mindspore

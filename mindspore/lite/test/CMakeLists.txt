@@ -4,7 +4,7 @@ set(LITE_DIR ${TOP_DIR}/mindspore/lite)
 
 include_directories(${TOP_DIR})
 include_directories(${TEST_DIR})
-include_directories(${TOP_DIR}/mindspore/ccsrc/backend/kernel_compiler/cpu)
+include_directories(${TOP_DIR}/mindspore/ccsrc/plugin/device/cpu/kernel)
 
 include(${TOP_DIR}/cmake/external_libs/gtest.cmake)
 
@@ -145,7 +145,10 @@ target_compile_options(gmock_tests PRIVATE -fno-rtti)
 target_link_libraries(lite-test gmock_tests)
 
 if(MSLITE_ENABLE_TRAIN)
-    target_link_libraries(lite-test mindspore-lite-train minddata-lite)
+    target_link_libraries(lite-test mindspore-lite-train)
+    if(NOT MSLITE_MINDDATA_IMPLEMENT STREQUAL "off")
+        target_link_libraries(lite-test minddata-lite)
+    endif()
 endif()
 
 if(PLATFORM_ARM)
@@ -188,6 +191,7 @@ if(MSLITE_ENABLE_CONVERTER AND (NOT MSLITE_ENABLE_RUNTIME_CONVERT))
             mindspore::glog
             preprocess_mid
             config_parser_mid
+            coder_mid
             )
 endif()
 

@@ -23,6 +23,7 @@
 #include <iterator>
 #include <map>
 #include <numeric>
+#include <limits>
 #include <unordered_set>
 #include <utility>
 #include <regex>
@@ -32,26 +33,34 @@
 #include "debug/common.h"
 #include "debug/debugger/debugger.h"
 #include "debug/anf_ir_utils.h"
-#include "backend/session/anf_runtime_algorithm.h"
+#include "backend/common/session/anf_runtime_algorithm.h"
+#include "include/common/utils/anfalgo.h"
 #endif
+#include "debug/utils.h"
 #include "nlohmann/json.hpp"
 #include "debug/debugger/tensor_summary.h"
 #include "utils/file_utils.h"
-#include "climits"
-#ifdef ONLINE_DBG_MODE
-namespace mindspore {
-#endif
 
+namespace mindspore {
+namespace {
 static constexpr const char *constant_prefix = "Default--data-";
 static constexpr const char *kNpyExt = ".npy";
-
-namespace {
 #ifdef __APPLE__
 constexpr int kStrErrorNone = 0;
 #else
 constexpr char *kStrErrorNone = nullptr;
 #endif
 }  // namespace
+
+bool IsRegFile(const std::string &file_path) {
+  struct stat st;
+  int ret = stat(file_path.c_str(), &st);
+  if (ret != 0) {
+    MS_LOG(ERROR) << "stat error for " << file_path << ", ret is: " << ret;
+    return false;
+  }
+  return S_ISREG(st.st_mode);
+}
 
 DebugServices::DebugServices() { tensor_loader_ = std::make_shared<TensorLoader>(); }
 
@@ -80,8 +89,8 @@ DebugServices &DebugServices::operator=(const DebugServices &other) {
  * watchpoint_table.
  */
 void DebugServices::AddWatchpoint(
-  unsigned int id, unsigned int watch_condition, float parameter,
-  const std::vector<std::tuple<std::string, bool>> &check_node_list, const std::vector<parameter_t> &parameter_list,
+  int id, int watch_condition, float parameter, const std::vector<std::tuple<std::string, bool>> &check_node_list,
+  const std::vector<parameter_t> &parameter_list,
   const std::vector<std::tuple<std::string, std::vector<uint32_t>>> *check_node_device_list,
   const std::vector<std::tuple<std::string, std::vector<uint32_t>>> *check_node_graph_list) {
   std::lock_guard<std::mutex> lg(lock_);
@@ -116,8 +125,8 @@ void DebugServices::RemoveWatchpoint(unsigned int id) {
  * not supported.
  */
 std::unique_ptr<ITensorSummary> GetSummaryPtr(const std::shared_ptr<TensorData> &tensor,
-                                              const void *const previous_tensor_ptr, uint32_t num_elements,
-                                              uint32_t prev_num_elements, int tensor_dtype) {
+                                              const void *const previous_tensor_ptr, uint64_t num_elements,
+                                              uint64_t prev_num_elements, int tensor_dtype) {
   MS_EXCEPTION_IF_NULL(tensor);
   switch (tensor_dtype) {
     case DbgDataType::DT_UINT8: {
@@ -217,7 +226,7 @@ DebugServices::TensorStat DebugServices::GetTensorStatistics(const std::shared_p
  * run iteration for tensor's graph.
  */
 const void *DebugServices::GetPrevTensor(const std::shared_ptr<TensorData> &tensor, bool previous_iter_tensor_needed,
-                                         uint32_t *prev_num_elements, bool *history_not_found) {
+                                         uint64_t *prev_num_elements, bool *history_not_found) {
   MS_EXCEPTION_IF_NULL(tensor);
   const void *previous_tensor_ptr = nullptr;
   std::shared_ptr<TensorData> tensor_prev;
@@ -439,7 +448,7 @@ bool DebugServices::CompareCurrentRootGraph(uint32_t id) {
  * Description: Returns the previous tensor pointer if the current root graph id is equal to previous root graph id and
  * prev_tensor_data is not nullptr.
  */
-const void *DebugServices::PreparePrevTensor(uint32_t *prev_num_elements, const std::string &tensor_name) {
+const void *DebugServices::PreparePrevTensor(uint64_t *prev_num_elements, const std::string &tensor_name) {
   std::shared_ptr<TensorData> prev_tensor_data;
   if (!CompareCurrentRootGraph(Debugger::GetInstance()->GetPrevRootGraphId())) {
     // not supporting watchpoints that need prev tensor for multi root graph networks.
@@ -526,8 +535,8 @@ void DebugServices::CheckWatchpointsForTensor(
     }
     (*chunk_tensor_byte_size)[chunk_id] += tensor->GetByteSize();
     int tensor_dtype = tensor->GetType();
-    uint32_t num_elements = tensor->GetNumElements();
-    uint32_t prev_num_elements = 0;
+    uint64_t num_elements = tensor->GetNumElements();
+    uint64_t prev_num_elements = 0;
     const void *previous_tensor_ptr = nullptr;
 #ifdef OFFLINE_DBG_MODE
     bool history_not_found = 0;
@@ -722,7 +731,13 @@ void DebugServices::SortWatchpointsInfo(
     std::vector<int32_t>().swap((*chunk_error_codes)[i]);
     std::vector<unsigned int>().swap((*chunk_device_id)[i]);
     std::vector<unsigned int>().swap((*chunk_root_graph_id)[i]);
-    (*tensor_list_byte_size) += (*chunk_tensor_byte_size)[i];
+    if ((*tensor_list_byte_size) > UINT64_MAX - (*chunk_tensor_byte_size)[i]) {
+      MS_LOG(WARNING) << (*tensor_list_byte_size) << " + " << (*chunk_tensor_byte_size)[i]
+                      << " would lead to integer overflow!";
+      (*tensor_list_byte_size) = UINT64_MAX;
+    } else {
+      (*tensor_list_byte_size) += (*chunk_tensor_byte_size)[i];
+    }
   }
 }
 
@@ -790,9 +805,20 @@ void DebugServices::ReadTensorFromNpy(const std::string &tensor_name, const std:
   std::stringstream check_shape(shape_str);
   MS_LOG(INFO) << "Shape of " << file_name << " is: [" << shape_str << "]";
   while (getline(check_shape, intermediate, ',')) {
-    shape->push_back(std::stoi(intermediate));
+    int64_t shape_d = 0;
+    if (!CheckStoi(&shape_d, intermediate)) {
+      MS_LOG(INFO) << "Failed to get the shape from file: " << file_name << ", error in convert the string "
+                   << intermediate << " into an integer.";
+      return;
+    }
+    shape->push_back(shape_d);
   }
-  std::size_t word_size = std::stoul(std::string(1, (*tensor_type)[1]));
+  std::size_t word_size = 0;
+  if (!CheckStoul(&word_size, std::string(1, (*tensor_type)[1]))) {
+    MS_LOG(INFO) << "Failed to get the word_size from file: " << file_name << ", error in convert the string "
+                 << (*tensor_type)[1] << " into an integer.";
+    return;
+  }
   std::size_t data_len = std::accumulate(shape->begin(), shape->end(), 1, std::multiplies<uint64_t>());
   std::size_t data_size = data_len * word_size;
   if (!data_size) {
@@ -870,32 +896,26 @@ void DebugServices::ProcessConvertToHostFormat(const std::vector<std::string> &f
   std::string real_dump_iter_dir = RealPath(dump_key);
   DIR *d_handle = opendir(real_dump_iter_dir.c_str());
   if (d_handle == nullptr) {
-    MS_LOG(INFO) << "Directory does not exist in ConvertToHostFormat.";
+    MS_LOG(INFO) << "Directory " << real_dump_iter_dir << " does not exist in ConvertToHostFormat.";
     return;
   }
   struct dirent *dir = nullptr;
   while ((dir = readdir(d_handle)) != nullptr) {
-    struct stat st;
     std::string name = real_dump_iter_dir + std::string("/") + std::string(dir->d_name);
-    int ret = stat(name.c_str(), &st);
-    if (ret != 0) {
-      MS_LOG(ERROR) << "stat error, ret is: " << ret;
-      (void)closedir(d_handle);
-      return;
+    if (!IsRegFile(name)) {
+      continue;
     }
-    if (S_ISREG(st.st_mode)) {
-      std::string candidate = dir->d_name;
-      for (const std::string &file_to_find : files_after_convert_in_dir) {
-        std::string file_n = file_to_find;
-        auto last_slash_pos = file_to_find.find_last_of("\\/");
-        if (last_slash_pos != std::string::npos) {
-          file_n = file_to_find.substr(last_slash_pos + 1);
-        }
-        if (candidate.find(file_n + ".") != std::string::npos && candidate.rfind(kNpyExt) != std::string::npos) {
-          // we found a converted file for this op
-          std::string found_file = dump_key + "/" + candidate;
-          result_list->insert(found_file);
-        }
+    std::string candidate = dir->d_name;
+    for (const std::string &file_to_find : files_after_convert_in_dir) {
+      std::string file_n = file_to_find;
+      auto last_slash_pos = file_to_find.find_last_of("\\/");
+      if (last_slash_pos != std::string::npos) {
+        file_n = file_to_find.substr(last_slash_pos + 1);
+      }
+      if (candidate.find(file_n + ".") != std::string::npos && candidate.rfind(kNpyExt) != std::string::npos) {
+        // we found a converted file for this op
+        std::string found_file = dump_key + "/" + candidate;
+        (void)result_list->insert(found_file);
       }
     }
   }
@@ -991,18 +1011,11 @@ void DebugServices::ProcessConvertList(const std::string &prefix_dump_file_name,
   DIR *d = opendir(specific_dump_dir.c_str());
   struct dirent *dir = nullptr;
   while ((dir = readdir(d)) != nullptr) {
-    struct stat st;
-    std::string name = specific_dump_dir + std::string("/") + std::string(dir->d_name);
-    int ret = stat(name.c_str(), &st);
-    if (ret != 0) {
-      MS_LOG(ERROR) << "stat error, ret is: " << ret;
-      (void)closedir(d);
-      return;
-    }
-    if (!(S_ISREG(st.st_mode))) {
+    std::string file_name = dir->d_name;
+    std::string file_path = specific_dump_dir + std::string("/") + file_name;
+    if (!IsRegFile(file_path)) {
       continue;
     }
-    std::string file_name = dir->d_name;
     std::string file_name_w_o_perfix = file_name;
     auto type_pos = file_name.find('.');
     // adding dot to avoid problematic matching in the scope.
@@ -1012,14 +1025,13 @@ void DebugServices::ProcessConvertList(const std::string &prefix_dump_file_name,
     }
     if (file_name.rfind(kNpyExt) == std::string::npos) {
       std::size_t second_dot = file_name.find(".", file_name.find(prefix_dump_file_name + ".", type_pos + 1));
-      file_name_w_o_perfix.replace(type_pos + 1, second_dot - type_pos - 1, prefix_dump_file_name);
+      (void)file_name_w_o_perfix.replace(type_pos + 1, second_dot - type_pos - 1, prefix_dump_file_name);
       // if file matches prefix and is in device format add to candidate files to convert.
       (*dir_to_files_map)[specific_dump_dir].push_back(std::make_pair(file_name, file_name_w_o_perfix));
     } else {
       // otherwise, if file matches prefix and already has been converted to host format
       // add to result of converted files.
-      std::string found_file = specific_dump_dir + "/" + file_name;
-      result_list->insert(found_file);
+      (void)result_list->insert(file_path);
     }
   }
   (void)closedir(d);
@@ -1051,8 +1063,14 @@ void DebugServices::GetTensorDataInfoAsync(const std::vector<std::tuple<std::str
 
       if (file_name.find(specific_dump_dir) != std::string::npos && found != std::string::npos &&
           found_out != std::string::npos) {
-        slot_list.push_back(
-          std::stoul(file_name_to_check.substr(found_dot_start + 1, found_dot_end - found_dot_start - 1)));
+        std::string slot_str = file_name_to_check.substr(found_dot_start + 1, found_dot_end - found_dot_start - 1);
+        size_t slot = 0;
+        if (!CheckStoul(&slot, slot_str)) {
+          MS_LOG(INFO) << "Failed to get the slot_id from file_name: " << file_name << ", error in convert the string "
+                       << slot_str << " into an integer.";
+          continue;
+        }
+        slot_list.push_back(slot);
       }
     }
     for (auto slot : slot_list) {
@@ -1466,16 +1484,9 @@ void DebugServices::ReadDumpedTensorSync(const std::string &prefix_dump_file_nam
   } else {
     struct dirent *dir = nullptr;
     while ((dir = readdir(d)) != nullptr) {
-      struct stat st;
-      std::string name = abspath + std::string("/") + std::string(dir->d_name);
-      int ret = stat(name.c_str(), &st);
-      if (ret != 0) {
-        MS_LOG(ERROR) << "stat error, ret is: " << ret;
-        (void)closedir(d);
-        return;
-      }
-      if (S_ISREG(st.st_mode)) {
-        std::string file_name = dir->d_name;
+      std::string file_name = dir->d_name;
+      std::string file_path = abspath + std::string("/") + file_name;
+      if (IsRegFile(file_path)) {
         std::string stripped_file_name = GetStrippedFilename(file_name);
         if (stripped_file_name.empty()) {
           continue;
@@ -1484,8 +1495,7 @@ void DebugServices::ReadDumpedTensorSync(const std::string &prefix_dump_file_nam
         if (found != 0) {
           continue;
         }
-        std::string full_path = specific_dump_dir + "/" + file_name;
-        matched_paths.push_back(full_path);
+        matched_paths.push_back(file_path);
         found_file = true;
       }
     }
@@ -1644,47 +1654,45 @@ void DebugServices::ProcessTensorDataSync(const std::vector<std::tuple<std::stri
   DIR *d = opendir(specific_dump_dir.c_str());
   if (d == nullptr) {
     MS_LOG(INFO) << "Directory " << specific_dump_dir.c_str() << " does not exist in ProcessTensorDataSync.";
-  } else {
-    struct dirent *dir = nullptr;
-    while ((dir = readdir(d)) != nullptr) {
-      struct stat st;
-      std::string name = specific_dump_dir + std::string("/") + std::string(dir->d_name);
-      int ret = stat(name.c_str(), &st);
-      if (ret != 0) {
-        MS_LOG(ERROR) << "stat error, ret is: " << ret;
-        (void)closedir(d);
-        return;
-      }
-      if (S_ISREG(st.st_mode)) {
-        std::string file_name = dir->d_name;
-        for (auto &node : proto_to_dump) {
-          std::string dump_name = std::get<1>(node);
-          std::string stripped_file_name = GetStrippedFilename(file_name);
-          if (stripped_file_name.empty() || stripped_file_name.length() <= dump_name.length()) {
+    return;
+  }
+  struct dirent *dir = nullptr;
+  while ((dir = readdir(d)) != nullptr) {
+    std::string file_name = dir->d_name;
+    std::string file_path = specific_dump_dir + std::string("/") + file_name;
+    if (IsRegFile(file_path)) {
+      for (auto &node : proto_to_dump) {
+        std::string dump_name = std::get<1>(node);
+        std::string stripped_file_name = GetStrippedFilename(file_name);
+        if (stripped_file_name.empty() || stripped_file_name.length() <= dump_name.length()) {
+          continue;
+        }
+        std::size_t found = stripped_file_name.rfind(dump_name + ".", 0);
+        if (found == 0) {
+          size_t slot = 0;
+          if (!CheckStoul(&slot, stripped_file_name.substr(dump_name.length() + 1))) {
+            MS_LOG(INFO) << "Failed to get the slot from file_name: " << file_name << ", error in convert the string "
+                         << stripped_file_name.substr(dump_name.length() + 1) << " into an integer.";
             continue;
           }
-          std::size_t found = stripped_file_name.rfind(dump_name + ".", 0);
-          if (found == 0) {
-            size_t slot = std::stoul(stripped_file_name.substr(dump_name.length() + 1));
-            std::vector<int64_t> shape;
-            std::string orig_name = std::get<0>(node);
-            std::string output_str = dump_name.substr(dump_name.rfind(".") + 1);
-            bool output_flag = (output_str == "output");
+          std::vector<int64_t> shape;
+          std::string orig_name = std::get<0>(node);
+          std::string output_str = dump_name.substr(dump_name.rfind(".") + 1);
+          bool output_flag = (output_str == "output");
 
-            AddToTensorData(orig_name, "", slot, iteration, device_id, root_graph_id, output_flag, 0, "", shape,
-                            nullptr, tensor_list);
-            break;
-          }
+          AddToTensorData(orig_name, "", slot, iteration, device_id, root_graph_id, output_flag, 0, "", shape, nullptr,
+                          tensor_list);
+          break;
         }
       }
     }
-    (void)closedir(d);
   }
+  (void)closedir(d);
 }
 
 std::string DebugServices::IterationString(unsigned int iteration) {
   std::string iteration_string;
-  bool init_dbg_suspend = (iteration == UINT_MAX);
+  bool init_dbg_suspend = (iteration == std::numeric_limits<unsigned int>::max());
   if (init_dbg_suspend) {
     iteration_string = "init";
   } else {
@@ -1758,7 +1766,7 @@ bool DebugServices::IsWatchPoint(const std::string &kernel_name, const CNodePtr 
 
 bool DebugServices::IsWatchPointNodeInput(const std::string &w_name, const CNodePtr &kernel) const {
   if (kernel != nullptr && w_name.length() > 0) {
-    auto input_size = AnfAlgo::GetInputTensorNum(kernel);
+    auto input_size = common::AnfAlgo::GetInputTensorNum(kernel);
     for (size_t j = 0; j < input_size; ++j) {
       auto input_kernel = kernel->input(j + 1);
       std::string input_kernel_name = GetKernelNodeName(input_kernel);
@@ -1823,7 +1831,7 @@ uint32_t DebugServices::GetPrevIteration(const std::shared_ptr<TensorData> &tens
                   << " is the first run iteration for tensor: " << tensor->GetName();
     return UINT32_MAX;
   }
-  it--;
+  (void)it--;
   prev_iter = *it;
   tensor->SetPrevIteration(prev_iter);
   return prev_iter;
@@ -1843,7 +1851,7 @@ void DebugServices::ResetLoadedTensors() {
 std::vector<std::shared_ptr<TensorData>> DebugServices::GetNodeTensor(const CNodePtr &kernel) {
   MS_EXCEPTION_IF_NULL(kernel);
   std::vector<std::shared_ptr<TensorData>> result;
-  auto output_size = AnfAlgo::GetOutputTensorNum(kernel);
+  auto output_size = common::AnfAlgo::GetOutputTensorNum(kernel);
   auto kernel_name = GetKernelNodeName(kernel);
   for (size_t j = 0; j < output_size; ++j) {
     auto tensor_name_with_slot = kernel_name + ":" + std::to_string(j);
@@ -1882,7 +1890,7 @@ std::string GetOnlineOpOverflowDir() {
   return overflow_bin_path;
 }
 
-void DebugServices::AddOpOverflowOpNames(const std::string overflow_bin_path, std::vector<std::string> *op_names) {
+void DebugServices::AddOpOverflowOpNames(const std::string &overflow_bin_path, std::vector<std::string> *op_names) {
   MS_EXCEPTION_IF_NULL(op_names);
   std::map<std::pair<uint64_t, uint64_t>, std::string> task_stream_to_opname;
   std::vector<std::pair<uint64_t, uint64_t>> task_stream_hit;
@@ -1896,18 +1904,9 @@ void DebugServices::AddOpOverflowOpNames(const std::string overflow_bin_path, st
   } else {
     struct dirent *dir = nullptr;
     while ((dir = readdir(d)) != nullptr) {
-      struct stat st;
-      std::string name = overflow_bin_path + std::string("/") + std::string(dir->d_name);
-      int ret = stat(name.c_str(), &st);
-      if (ret != 0) {
-        MS_LOG(ERROR) << "stat error, ret is: " << ret;
-        (void)closedir(d);
-        return;
-      }
-      if (S_ISREG(st.st_mode)) {
-        // form fully qualified filename
-        std::string file_path = name;
-        std::string file_name = dir->d_name;
+      std::string file_name = dir->d_name;
+      std::string file_path = overflow_bin_path + std::string("/") + file_name;
+      if (IsRegFile(file_path)) {
         // attempt to read the file
         std::ifstream infile;
         infile.open(file_path.c_str(), std::ios::ate | std::ios::binary | std::ios::in);
@@ -2047,8 +2046,16 @@ bool DebugServices::GetTaskIdStreamId(std::string file_name, std::string overflo
 
   std::string task_id_str = file_name.substr(task_pos_start, task_pos_end - task_pos_start);
   std::string stream_id_str = file_name.substr(stream_pos_start, stream_pos_end - stream_pos_start);
-  *task_id = std::stoull(task_id_str);
-  *stream_id = std::stoull(stream_id_str);
+  if (!CheckStoull(task_id, task_id_str)) {
+    MS_LOG(INFO) << "Failed to get the task_id from file_name: " << file_name << ", error in convert the string "
+                 << task_id_str << " into an integer.";
+    return false;
+  }
+  if (!CheckStoull(stream_id, stream_id_str)) {
+    MS_LOG(INFO) << "Failed to get the stream_id from file_name: " << file_name << ", error in convert the string "
+                 << stream_id_str << " into an integer.";
+    return false;
+  }
 
   return true;
 }
@@ -2082,7 +2089,6 @@ bool DebugServices::GetAttrsFromFilename(const std::string &file_name, std::stri
       fourth_dot == std::string::npos) {
     return false;
   }
-
   // get node_name
   if (first_dot < second_dot) {
     *node_name = file_name.substr(first_dot + 1, second_dot - first_dot - 1);
@@ -2090,38 +2096,28 @@ bool DebugServices::GetAttrsFromFilename(const std::string &file_name, std::stri
     MS_LOG(ERROR) << "filename parse error to get node_name.";
     return false;
   }
-
   // get task id
   if (second_dot < third_dot) {
     std::string extracted_task_id = file_name.substr(second_dot + 1, third_dot - second_dot - 1);
-    try {
-      *task_id = std::stoull(extracted_task_id);
-    } catch (std::invalid_argument &e) {
-      MS_LOG(ERROR) << "stoull failed on extracted_task_id to get task_id, invalid argument.";
-      return false;
-    } catch (std::out_of_range &e) {
-      MS_LOG(ERROR) << "stoull failed on extracted_task_id to get task_id, out of range.";
+    if (!CheckStoull(task_id, extracted_task_id)) {
+      MS_LOG(INFO) << "Failed to get the task_id from file_name: " << file_name << ", error in convert the string "
+                   << extracted_task_id << " into an integer.";
       return false;
     }
   } else {
-    MS_LOG(ERROR) << "filename parse error to get task_id.";
+    MS_LOG(ERROR) << "Filename <" << file_name << "> parse error to get task_id.";
     return false;
   }
-
   // get stream id
   if (third_dot < fourth_dot) {
     std::string extracted_stream_id = file_name.substr(third_dot + 1, fourth_dot - third_dot - 1);
-    try {
-      *stream_id = std::stoull(extracted_stream_id);
-    } catch (std::invalid_argument &e) {
-      MS_LOG(ERROR) << "stoull failed on extracted_stream_id to get stream_id, invalid argument.";
-      return false;
-    } catch (std::out_of_range &e) {
-      MS_LOG(ERROR) << "stoull failed on extracted_stream_id to get stream_id, out of range.";
+    if (!CheckStoull(stream_id, extracted_stream_id)) {
+      MS_LOG(INFO) << "Failed to get the stream_id from file_name: " << file_name << ", error in convert the string "
+                   << extracted_stream_id << " into an integer.";
       return false;
     }
   } else {
-    MS_LOG(ERROR) << "filename parse error to get stream_id.";
+    MS_LOG(ERROR) << "Filename <" << file_name << "> parse error to get stream_id.";
     return false;
   }
 
@@ -2200,6 +2196,4 @@ bool DebugServices::GetSyncMode() { return is_sync_mode_; }
 
 void DebugServices::SetMemLimit(uint64_t max_mem_size) { tensor_loader_->SetMemTotal(max_mem_size); }
 
-#ifdef ONLINE_DBG_MODE
 }  // namespace mindspore
-#endif

@@ -27,6 +27,26 @@ using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_ScaleFusion;
 
 namespace mindspore::kernel {
+namespace {
+int CheckInputsOutputsDataType(const std::vector<lite::Tensor *> &in_tensors,
+                               const std::vector<lite::Tensor *> &out_tensors) {
+  if (std::any_of(in_tensors.begin(), in_tensors.end(), [](const lite::Tensor *input) {
+        return input->data_type() != kNumberTypeFloat && input->data_type() != kNumberTypeFloat32 &&
+               input->data_type() != kNumberTypeFloat16;
+      })) {
+    MS_LOG(ERROR) << "scale op input data type should float32";
+    return RET_ERROR;
+  }
+  if (std::any_of(out_tensors.begin(), out_tensors.end(), [](const lite::Tensor *output) {
+        return output->data_type() != kNumberTypeFloat && output->data_type() != kNumberTypeFloat32 &&
+               output->data_type() != kNumberTypeFloat16;
+      })) {
+    MS_LOG(ERROR) << "scale op output data type should float32";
+    return RET_ERROR;
+  }
+  return RET_OK;
+}
+}  // namespace
 ScaleCPUKernel::~ScaleCPUKernel() {
   if (scale_param_->const_scale_) {
     if (scale_ != nullptr) {
@@ -53,7 +73,7 @@ int ScaleCPUKernel::InitScaleOffset() {
       MS_LOG(ERROR) << "Malloc buffer failed.";
       return RET_ERROR;
     }
-    memcpy(scale_, scale_tensor->data(), scale_tensor->ElementsNum() * sizeof(float));
+    (void)memcpy(scale_, scale_tensor->data(), scale_tensor->ElementsNum() * sizeof(float));
   } else {
     scale_param_->const_scale_ = false;
     scale_ = nullptr;
@@ -67,7 +87,7 @@ int ScaleCPUKernel::InitScaleOffset() {
       return RET_ERROR;
     }
     memset(offset_, 0, scale_tensor->ElementsNum() * sizeof(float));
-  } else if (in_tensors_.size() == 3 && reinterpret_cast<float *>(in_tensors_.at(2)->data()) != nullptr) {
+  } else if (in_tensors_.size() == C3NUM && reinterpret_cast<float *>(in_tensors_.at(THIRD_INPUT)->data()) != nullptr) {
     scale_param_->const_offset_ = true;
     auto offset_tensor = in_tensors_.at(2);
     MS_CHECK_TRUE_RET(scale_tensor->ElementsNum() == offset_tensor->ElementsNum(), RET_ERROR);
@@ -76,7 +96,7 @@ int ScaleCPUKernel::InitScaleOffset() {
       MS_LOG(ERROR) << "Malloc data failed";
       return RET_ERROR;
     }
-    memcpy(offset_, offset_tensor->data(), offset_tensor->ElementsNum() * sizeof(float));
+    (void)memcpy(offset_, offset_tensor->data(), offset_tensor->ElementsNum() * sizeof(float));
   } else {
     scale_param_->const_offset_ = false;
     offset_ = nullptr;
@@ -121,7 +141,12 @@ int ScaleCPUKernel::CalculateParameter() {
 int ScaleCPUKernel::Prepare() {
   CHECK_LESS_RETURN(in_tensors_.size(), C2NUM);
   CHECK_LESS_RETURN(out_tensors_.size(), 1);
-  auto ret = InitScaleOffset();
+  auto ret = CheckInputsOutputsDataType(in_tensors_, out_tensors_);
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Scale inputs or outputs data type is invalid.";
+    return RET_ERROR;
+  }
+  ret = InitScaleOffset();
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Scale fp32 InitScaleOffset failed.";
     return RET_ERROR;
@@ -179,6 +204,7 @@ int ScaleRun(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
 int ScaleCPUKernel::Run() {
   auto in_tensor = in_tensors_.front();
   input_ptr_ = reinterpret_cast<float *>(in_tensor->data());
+  CHECK_NULL_RETURN(input_ptr_);
   if (!scale_param_->const_scale_) {
     auto scale_tensor = in_tensors_.at(1);
     scale_ = reinterpret_cast<float *>(scale_tensor->data());

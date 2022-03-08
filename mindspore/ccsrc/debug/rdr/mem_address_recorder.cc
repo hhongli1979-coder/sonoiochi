@@ -16,8 +16,7 @@
 #include "debug/rdr/mem_address_recorder.h"
 #include <fstream>
 #include <sstream>
-#include <utility>
-#include "backend/kernel_compiler/kernel.h"
+#include "kernel/kernel.h"
 
 namespace mindspore {
 namespace {

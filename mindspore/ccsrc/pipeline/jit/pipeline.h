@@ -31,9 +31,10 @@
 #include "ir/anf.h"
 #include "ir/tensor.h"
 #include "pipeline/jit/action.h"
-#include "vm/segment_runner.h"
-#include "vm/transform.h"
+#include "backend/graph_compiler/segment_runner.h"
+#include "backend/graph_compiler/transform.h"
 #include "pipeline/jit/base.h"
+#include "frontend/parallel/strategy.h"
 
 namespace mindspore {
 extern const char kMsConvert[];
@@ -104,6 +105,8 @@ class GraphExecutorPy : public std::enable_shared_from_this<GraphExecutorPy> {
   void PyExePath(const py::object &py_exe_path);
   void KernelBuildServerDir(const py::object &kernel_build_server_dir);
   py::dict GetParameterLayout(const std::string &phase);
+  // Get CNode name, input node name and attribute from each graph
+  py::dict GetParallelGraphInfo(const std::string &phase);
   py::dict GetCNodeStrategy(const std::string &phase);
   py::list GetParallelParameterNameList(const std::string &phase);
   void SetCNodeStrategy(const std::string &name, const parallel::Strategys &strategy);
@@ -161,6 +164,7 @@ class GraphExecutorPy : public std::enable_shared_from_this<GraphExecutorPy> {
   std::string queue_name_;
   bool enable_tuple_broaden_{false};
   py::list compile_cache_dep_files_;
+  bool compile_cache_consistent_{true};
   py::dict weights_;
   std::map<PyObject *, AbstractBasePtr> cur_convert_input_;
 };
@@ -168,7 +172,7 @@ using GraphExecutorPyPtr = std::shared_ptr<GraphExecutorPy>;
 
 std::string GetJitLevel();
 
-void CheckArgsValid(const py::tuple &args);
+void CheckArgsValid(const py::object &source_obj, const py::tuple &args);
 py::bool_ VerifyInputSignature(const py::list &input_signature, const py::tuple &inputs);
 
 bool InitDistribute(const std::map<std::string, std::string> &options);

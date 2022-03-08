@@ -425,7 +425,7 @@ class Softplus(Primitive):
         self.init_prim_io_names(inputs=['x'], outputs=['output'])
 
 
-class Softsign(PrimitiveWithInfer):
+class Softsign(Primitive):
     r"""
     Softsign activation function.
 
@@ -461,13 +461,6 @@ class Softsign(PrimitiveWithInfer):
     def __init__(self):
         """Initialize Softsign"""
         self.init_prim_io_names(inputs=['x'], outputs=['output'])
-
-    def infer_shape(self, input_x):
-        return input_x
-
-    def infer_dtype(self, input_x):
-        validator.check_tensor_dtype_valid('input_x', input_x, [mstype.float16, mstype.float32], self.name)
-        return input_x
 
 
 class ReLU(Primitive):
@@ -1757,7 +1750,7 @@ class MaxPool3D(PrimitiveWithInfer):
         ValueError: If `data_format` is not 'NCDHW'.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> x = Tensor(np.arange(1 * 2 * 2 * 2 * 3).reshape((1, 2, 2, 2, 3)), mindspore.float32)
@@ -1780,13 +1773,12 @@ class MaxPool3D(PrimitiveWithInfer):
             self.pad_mode = "CALCULATED"
         self.add_prim_attr("pad_mode", self.pad_mode)
         self.data_format = validator.check_string(data_format, ['NCDHW'], 'data_format', self.name)
-        self.kernel_size = _check_3d_int_or_tuple("kernel_size", kernel_size, self.name,
-                                                  allow_five=False, ret_five=True)
+        self.kernel_size = _check_3d_int_or_tuple("kernel_size", kernel_size, self.name, ret_five=True)
         self.add_prim_attr("kernel_size", self.kernel_size)
-        self.strides = _check_3d_int_or_tuple("strides", strides, self.name, allow_five=False, ret_five=True)
+        self.strides = _check_3d_int_or_tuple("strides", strides, self.name, ret_five=True)
         self.add_prim_attr("strides", self.strides)
         if ceil_mode is None:
-            self.ceil_mode = not self.pad_mode == "CALCULATED"
+            self.ceil_mode = False
         else:
             self.ceil_mode = validator.check_value_type('ceil_mode', ceil_mode, [bool], self.name)
             if self.pad_mode != "CALCULATED":
@@ -1936,7 +1928,7 @@ class AvgPool(_Pool):
 
 class Conv2DBackpropInput(Primitive):
     r"""
-    The Conv2DBackpropInput interface is deprecated, please refer to :class:`mindspore.ops.Conv2dTranspose` if you
+    The Conv2DBackpropInput interface is deprecated, please refer to :class:`mindspore.ops.Conv2DTranspose` if you
     want to do unsampling.
 
     Supported Platforms:
@@ -2345,7 +2337,7 @@ class SparseSoftmaxCrossEntropyWithLogits(PrimitiveWithInfer):
     .. math::
         \begin{array}{ll} \\
             p_{ij} = softmax(X_{ij}) = \frac{\exp(x_i)}{\sum_{j = 0}^{N-1}\exp(x_j)} \\
-            loss_{ij} = \begin{cases} -ln(p_{ij}), &j = y_i \cr -ln(1 - p_{ij}), & j \neq y_i \end{cases} \\
+            loss_{ij} = \begin{cases} -ln(p_{ij}), &j = y_i \cr 0, & j \neq y_i \end{cases} \\
             loss = \sum_{ij} loss_{ij}
         \end{array}
 
@@ -2609,7 +2601,7 @@ class SoftMarginLoss(Primitive):
 
 class L2Loss(Primitive):
     r"""
-    Calculates the L2 norm, but do not square the result.
+    Calculates half of the L2 norm, but do not square the result.
 
     Set input as x and output as loss.
 
@@ -3185,7 +3177,7 @@ class DropoutGenMask(Primitive):
         self.init_prim_io_names(inputs=['shape', 'keep_prob'], outputs=['output'])
         validator.check_value_type("Seed0", Seed0, [int], self.name)
         validator.check_value_type("Seed1", Seed1, [int], self.name)
-        self.add_prim_attr("_random_effect", True)
+        self.add_prim_attr("side_effect_hidden", True)
 
 
 class DropoutDoMask(Primitive):
@@ -3215,6 +3207,8 @@ class ResizeBilinear(PrimitiveWithInfer):
         align_corners (bool): If true, rescale input by :math:`(new\_height - 1) / (height - 1)`,
                        which exactly aligns the 4 corners of images and resized images. If false,
                        rescale by :math:`new\_height / height`. Default: False.
+        half_pixel_centers (bool): Whether half pixel center. If set to True, `align_corners` should be False.
+                           Default: False.
 
     Inputs:
         - **x** (Tensor) - Image to be resized. Input images must be a 4-D tensor with shape
@@ -3227,6 +3221,9 @@ class ResizeBilinear(PrimitiveWithInfer):
     Raises:
         TypeError: If `size` is neither a tuple nor list.
         TypeError: If `align_corners` is not a bool.
+        TypeError: If `half_pixel_centers` is not a bool.
+        TypeError: If `align_corners` and `half_pixel_centers` are all True.
+        TypeError: If `half_pixel_centers` is True and device_target not Ascend.
         TypeError: If dtype of `x` is neither float16 nor float32.
         TypeError: If `x` is not a Tensor.
         ValueError: If length of shape of `x` is not equal to 4.
@@ -3247,14 +3244,22 @@ class ResizeBilinear(PrimitiveWithInfer):
     """
 
     @prim_attr_register
-    def __init__(self, size, align_corners=False):
+    def __init__(self, size, align_corners=False, half_pixel_centers=False):
         """Initialize ResizeBilinear."""
         validator.check_value_type("size", size, [tuple, list], self.name)
         validator.check_equal_int(len(size), 2, "size len", self.name)
         for item in size:
             validator.check_positive_int(item, 'size item', self.name)
             validator.check_value_type("size item", item, int, self.name)
-        validator.check_value_type("align_corners", align_corners, [bool], self.name)
+        self.align_corners = validator.check_value_type("align_corners", align_corners, [bool], self.name)
+        self.half_pixel_centers = validator.check_value_type("half_pixel_centers",
+                                                             half_pixel_centers, [bool], self.name)
+        if half_pixel_centers and align_corners:
+            raise ValueError(f"If half_pixel_centers is True, align_corners should be False, but got {align_corners}")
+        target = context.get_context("device_target")
+        if half_pixel_centers and target.lower() != "ascend":
+            raise ValueError(f"Currently `half_pixel_centers`=True only support in Ascend device_target, "
+                             f"but got {target}")
         for i, value in enumerate(size):
             validator.check_positive_int(value, f'{i}th value of size', self.name)
 
@@ -3290,10 +3295,11 @@ class OneHot(Primitive):
 
     Inputs:
         - **indices** (Tensor) - A tensor of indices. Tensor of shape :math:`(X_0, \ldots, X_n)`.
-          Data type must be int32 or int64.
+          Data type must be uint8, int32 or int64.
         - **depth** (int) - A scalar defining the depth of the one-hot dimension.
         - **on_value** (Tensor) - A value to fill in output when `indices[j] = i`.
-          With data type of float16 or float32.
+          Support uint8, uint16, uint32, uint64, int8, int16, int32, int64, float16, float32, float64,
+          bool, complex64, complex128.
         - **off_value** (Tensor) - A value to fill in output when `indices[j] != i`.
           Has the same data type as `on_value`.
 
@@ -3302,7 +3308,7 @@ class OneHot(Primitive):
 
     Raises:
         TypeError: If `axis` or `depth` is not an int.
-        TypeError: If dtype of `indices` is neither int32 nor int64.
+        TypeError: If dtype of `indices` is not uint8, int32 or int64.
         TypeError: If `indices`, `on_value` or `off_value` is not a Tensor.
         ValueError: If `axis` is not in range [-1, len(indices_shape)].
         ValueError: If `depth` is less than 0.
@@ -3477,7 +3483,9 @@ class GetNext(Primitive):
     Examples:
         >>> import mindspore
         >>> from mindspore import ops
-        >>> train_dataset = create_custom_dataset()
+        >>> from mindspore import dataset as ds
+        >>> data_path = "/path/to/MNIST_Data/train/"
+        >>> train_dataset = ds.MnistDataset(data_path, num_samples=10)
         >>> dataset_helper = mindspore.DatasetHelper(train_dataset, dataset_sink_mode=True)
         >>> dataset = dataset_helper.iter.dataset
         >>> dataset_types, dataset_shapes = dataset_helper.types_shapes()
@@ -3487,7 +3495,7 @@ class GetNext(Primitive):
         >>> relu = ops.ReLU()
         >>> result = relu(data).asnumpy()
         >>> print(result.shape)
-        (32, 1, 32, 32)
+        (28, 28, 1)
     """
 
     @prim_attr_register
@@ -6974,7 +6982,7 @@ class CTCGreedyDecoder(PrimitiveWithCheck):
 
 class BasicLSTMCell(PrimitiveWithInfer):
     """
-    It's similar to operator :class:`DynamicRNN`. BasicLSTMCell will be deprecated in the future.
+    It's similar to operator :class:`mindspore.ops.DynamicRNN`. BasicLSTMCell will be deprecated in the future.
     Please use DynamicRNN instead.
 
     Supported Platforms:
@@ -7566,7 +7574,7 @@ class AvgPool3D(Primitive):
         ValueError: If `data_format` is not 'NCDHW'.
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``CPU``
 
     Examples:
         >>> x = Tensor(np.arange(1 * 2 * 2 * 2 * 3).reshape((1, 2, 2, 2, 3)), mindspore.float16)
@@ -7582,11 +7590,11 @@ class AvgPool3D(Primitive):
                  count_include_pad=True, divisor_override=0, data_format="NCDHW"):
         """Initialize AvgPool3D"""
         self.init_prim_io_names(inputs=['input'], outputs=['output'])
-        self.kernel_size = _check_3d_int_or_tuple('kernel_size', kernel_size, self.name)
+        self.kernel_size = _check_3d_int_or_tuple('kernel_size', kernel_size, self.name, ret_five=True)
         self.add_prim_attr('kernel_size', self.kernel_size)
-        self.strides = _check_3d_int_or_tuple('strides', strides, self.name)
-        validator.check_value_type('pad', pad, (int, tuple), self.name)
+        self.strides = _check_3d_int_or_tuple('strides', strides, self.name, ret_five=True)
         self.add_prim_attr('strides', self.strides)
+        validator.check_value_type('pad', pad, (int, tuple), self.name)
         if isinstance(pad, int):
             pad = (pad,) * 6
         if len(pad) != 6:

@@ -13,8 +13,8 @@
 # limitations under the License.
 """
 This module is to support common augmentations. C_transforms is a high performance
-image augmentation module which is developed with C++ OpenCV. Py_transforms
-provide more kinds of image augmentations which are developed with Python PIL.
+augmentation module which is developed by C++. Py_transforms provides an optional
+implementation which is developed by Python & NumPy.
 
 Common imported modules in corresponding API examples are as follows:
 
@@ -25,6 +25,11 @@ Common imported modules in corresponding API examples are as follows:
     import mindspore.dataset.vision.py_transforms as py_vision
     from mindspore.dataset.transforms import c_transforms
     from mindspore.dataset.transforms import py_transforms
+
+Descriptions of common data processing terms are as follows:
+
+- TensorOperation, the base class of all data processing operations implemented in C++.
+- PyTensorOperation, the base class of all data processing operations implemented in Python.
 """
 from .. import vision
 from . import c_transforms

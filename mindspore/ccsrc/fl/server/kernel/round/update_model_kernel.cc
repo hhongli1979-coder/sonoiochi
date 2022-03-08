@@ -25,7 +25,8 @@ namespace mindspore {
 namespace fl {
 namespace server {
 namespace kernel {
-constexpr uint32_t kRetryCountOfWaitWeightAggregation = 30;
+const char *kCountForAggregation = "count_for_aggregation";
+
 void UpdateModelKernel::InitKernel(size_t threshold_count) {
   if (LocalMetaStore::GetInstance().has_value(kCtxTotalTimeoutDuration)) {
     iteration_time_window_ = LocalMetaStore::GetInstance().value<size_t>(kCtxTotalTimeoutDuration);
@@ -42,6 +43,11 @@ void UpdateModelKernel::InitKernel(size_t threshold_count) {
   DistributedMetadataStore::GetInstance().RegisterMetadata(kCtxUpdateModelClientList, client_list);
   LocalMetaStore::GetInstance().put_value(kCtxUpdateModelThld, threshold_count);
   LocalMetaStore::GetInstance().put_value(kCtxFedAvgTotalDataSize, kInitialDataSizeSum);
+
+  auto first_cnt_handler = [](std::shared_ptr<ps::core::MessageHandler>) {};
+  auto last_cnt_handler = [this](std::shared_ptr<ps::core::MessageHandler>) { RunAggregation(); };
+  DistributedCountService::GetInstance().RegisterCounter(kCountForAggregation, threshold_count,
+                                                         {first_cnt_handler, last_cnt_handler});
 }
 
 bool UpdateModelKernel::Launch(const uint8_t *req_data, size_t len,
@@ -72,7 +78,7 @@ bool UpdateModelKernel::Launch(const uint8_t *req_data, size_t len,
   }
 
   const schema::RequestUpdateModel *update_model_req = flatbuffers::GetRoot<schema::RequestUpdateModel>(req_data);
-  if (update_model_req == nullptr) {
+  if (update_model_req == nullptr || update_model_req->fl_id() == nullptr) {
     std::string reason = "Building flatbuffers schema failed for RequestUpdateModel.";
     BuildUpdateModelRsp(fbb, schema::ResponseCode_RequestError, reason, "");
     MS_LOG(WARNING) << reason;
@@ -100,9 +106,8 @@ bool UpdateModelKernel::Launch(const uint8_t *req_data, size_t len,
     }
     MS_LOG(INFO) << "verify signature passed!";
   }
-
-  PBMetadata device_metas = DistributedMetadataStore::GetInstance().GetMetadata(kCtxDeviceMetas);
-  result_code = VerifyUpdateModel(update_model_req, fbb, device_metas);
+  DeviceMeta device_meta;
+  result_code = VerifyUpdateModel(update_model_req, fbb, &device_meta);
   if (result_code != ResultCode::kSuccess) {
     MS_LOG(WARNING) << "Updating model failed.";
     GenerateOutput(message, fbb->GetBufferPointer(), fbb->GetSize());
@@ -115,15 +120,20 @@ bool UpdateModelKernel::Launch(const uint8_t *req_data, size_t len,
     return ConvertResultCode(result_code);
   }
 
-  result_code = UpdateModel(update_model_req, fbb, device_metas);
+  result_code = UpdateModel(update_model_req, fbb, device_meta);
   if (result_code != ResultCode::kSuccess) {
     MS_LOG(WARNING) << "Updating model failed.";
     GenerateOutput(message, fbb->GetBufferPointer(), fbb->GetSize());
-    return ConvertResultCode(result_code);
+    return false;
   }
-
+  std::string update_model_fl_id = update_model_req->fl_id()->str();
   IncreaseAcceptClientNum();
   GenerateOutput(message, fbb->GetBufferPointer(), fbb->GetSize());
+
+  result_code = CountForAggregation(update_model_fl_id);
+  if (result_code != ResultCode::kSuccess) {
+    return false;
+  }
   return true;
 }
 
@@ -131,6 +141,7 @@ bool UpdateModelKernel::Reset() {
   MS_LOG(INFO) << "Update model kernel reset!";
   StopTimer();
   DistributedCountService::GetInstance().ResetCounter(name_);
+  DistributedCountService::GetInstance().ResetCounter(kCountForAggregation);
   executor_->ResetAggregationStatus();
   DistributedMetadataStore::GetInstance().ResetMetadata(kCtxUpdateModelClientList);
   size_t &total_data_size = LocalMetaStore::GetInstance().mutable_value<size_t>(kCtxFedAvgTotalDataSize);
@@ -138,23 +149,22 @@ bool UpdateModelKernel::Reset() {
   return true;
 }
 
-void UpdateModelKernel::OnLastCountEvent(const std::shared_ptr<ps::core::MessageHandler> &) {
-  if (ps::PSContext::instance()->resetter_round() == ps::ResetterRound::kUpdateModel) {
-    last_count_thread_ = std::make_unique<std::thread>([this]() {
-      uint32_t retryCount = 0;
-      while (!executor_->IsAllWeightAggregationDone() && retryCount <= kRetryCountOfWaitWeightAggregation) {
-        std::this_thread::sleep_for(std::chrono::seconds(1));
-        retryCount += 1;
-      }
+void UpdateModelKernel::OnLastCountEvent(const std::shared_ptr<ps::core::MessageHandler> &) {}
 
-      size_t total_data_size = LocalMetaStore::GetInstance().value<size_t>(kCtxFedAvgTotalDataSize);
-      MS_LOG(INFO) << "Total data size for iteration " << LocalMetaStore::GetInstance().curr_iter_num() << " is "
-                   << total_data_size;
-      if (ps::PSContext::instance()->encrypt_type() != ps::kPWEncryptType) {
-        FinishIteration();
-      }
-    });
-    last_count_thread_->detach();
+void UpdateModelKernel::RunAggregation() {
+  auto is_last_iter_valid = Executor::GetInstance().RunAllWeightAggregation();
+  auto curr_iter_num = LocalMetaStore::GetInstance().curr_iter_num();
+  if (is_last_iter_valid) {
+    size_t total_data_size = LocalMetaStore::GetInstance().value<size_t>(kCtxFedAvgTotalDataSize);
+    MS_LOG(INFO) << "Total data size for iteration " << curr_iter_num << " is " << total_data_size;
+    if (ps::PSContext::instance()->resetter_round() == ps::ResetterRound::kUpdateModel &&
+        ps::PSContext::instance()->encrypt_type() != ps::kPWEncryptType) {
+      FinishIteration(is_last_iter_valid);
+    }
+  } else {
+    std::string reason = "Weight aggregation failed, current iteration: " + std::to_string(curr_iter_num);
+    MS_LOG(WARNING) << reason;
+    FinishIteration(is_last_iter_valid, reason);
   }
 }
 
@@ -171,8 +181,9 @@ ResultCode UpdateModelKernel::ReachThresholdForUpdateModel(const std::shared_ptr
 }
 
 ResultCode UpdateModelKernel::VerifyUpdateModel(const schema::RequestUpdateModel *update_model_req,
-                                                const std::shared_ptr<FBBuilder> &fbb, const PBMetadata &device_metas) {
+                                                const std::shared_ptr<FBBuilder> &fbb, DeviceMeta *device_meta) {
   MS_ERROR_IF_NULL_W_RET_VAL(update_model_req, ResultCode::kSuccessAndReturn);
+  MS_ERROR_IF_NULL_W_RET_VAL(device_meta, ResultCode::kSuccessAndReturn);
   size_t iteration = IntToSize(update_model_req->iteration());
   if (iteration != LocalMetaStore::GetInstance().curr_iter_num()) {
     auto next_req_time = LocalMetaStore::GetInstance().value<uint64_t>(kCtxIterationNextRequestTimestamp);
@@ -184,11 +195,11 @@ ResultCode UpdateModelKernel::VerifyUpdateModel(const schema::RequestUpdateModel
     return ResultCode::kSuccessAndReturn;
   }
 
-  const auto &fl_id_to_meta = device_metas.device_metas().fl_id_to_meta();
   std::string update_model_fl_id = update_model_req->fl_id()->str();
   MS_LOG(DEBUG) << "UpdateModel for fl id " << update_model_fl_id;
 
-  if (fl_id_to_meta.count(update_model_fl_id) == 0) {
+  bool found = DistributedMetadataStore::GetInstance().GetOneDeviceMeta(update_model_fl_id, device_meta);
+  if (!found) {
     std::string reason = "devices_meta for " + update_model_fl_id + " is not set. Please retry later.";
     BuildUpdateModelRsp(
       fbb, schema::ResponseCode_OutOfTime, reason,
@@ -216,12 +227,11 @@ ResultCode UpdateModelKernel::VerifyUpdateModel(const schema::RequestUpdateModel
 }
 
 ResultCode UpdateModelKernel::UpdateModel(const schema::RequestUpdateModel *update_model_req,
-                                          const std::shared_ptr<FBBuilder> &fbb, const PBMetadata &device_metas) {
+                                          const std::shared_ptr<FBBuilder> &fbb, const DeviceMeta &device_meta) {
   MS_ERROR_IF_NULL_W_RET_VAL(update_model_req, ResultCode::kSuccessAndReturn);
-  const auto &fl_id_to_meta = device_metas.device_metas().fl_id_to_meta();
   MS_ERROR_IF_NULL_W_RET_VAL(update_model_req->fl_id(), ResultCode::kSuccessAndReturn);
   std::string update_model_fl_id = update_model_req->fl_id()->str();
-  size_t data_size = fl_id_to_meta.at(update_model_fl_id).data_size();
+  size_t data_size = device_meta.data_size();
   const auto &feature_map = ParseFeatureMap(update_model_req);
   if (feature_map.empty()) {
     std::string reason = "Feature map is empty.";
@@ -278,6 +288,15 @@ std::map<std::string, UploadData> UpdateModelKernel::ParseFeatureMap(
     feature_map[weight_full_name] = upload_data;
   }
   return feature_map;
+}
+
+ResultCode UpdateModelKernel::CountForAggregation(const std::string &req_fl_id) {
+  std::string count_reason = "";
+  if (!DistributedCountService::GetInstance().Count(kCountForAggregation, req_fl_id, &count_reason)) {
+    MS_LOG(ERROR) << "Counting for aggregation failed. reason: " + count_reason;
+    return ResultCode::kFail;
+  }
+  return ResultCode::kSuccess;
 }
 
 ResultCode UpdateModelKernel::CountForUpdateModel(const std::shared_ptr<FBBuilder> &fbb,

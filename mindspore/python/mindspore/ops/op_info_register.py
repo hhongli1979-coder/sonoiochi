@@ -410,6 +410,13 @@ class AkgAscendRegOp(AkgRegOp):
         super(AkgAscendRegOp, self).__init__(op_name, "AiCore")
 
 
+class AkgCpuRegOp(AkgRegOp):
+    """Class for AkgCpu op info register"""
+
+    def __init__(self, op_name):
+        super(AkgCpuRegOp, self).__init__(op_name, "LLVM")
+
+
 class AiCPURegOp(CpuRegOp):
     r"""
     Class for AiCPU operator information register.
@@ -764,10 +771,6 @@ class DataType:
     r"""
     Various combinations of dtype and format of Ascend ops.
 
-    The current list below may be incomplete.
-
-    Please add it if necessary.
-
     current support:
 
     .. code-block::
@@ -933,6 +936,9 @@ class DataType:
         F64_HWCN = ("float64", "HWCN")
         F64_NDHWC = ("float64", "NDHWC")
         F64_ChannelLast = ("float64", "ChannelLast")
+
+        C64_Default = ("complex64", "DefaultFormat")
+        C128_Default = ("complex128", "DefaultFormat")
     """
 
     None_None = ("", "")

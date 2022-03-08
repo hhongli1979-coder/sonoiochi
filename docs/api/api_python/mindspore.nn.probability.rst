@@ -1,14 +1,12 @@
 mindspore.nn.probability
 ============================
 
-.. py:class:: mindspore.nn.probability
-
-    用于构造概率网络的高级组件。
+用于构造概率网络的高级组件。
 
 Bijectors
 ---------
 
-.. cnmsplatformautosummary::
+.. mscnplatformautosummary::
     :toctree: nn_probability
 
     mindspore.nn.probability.bijector.Bijector
@@ -22,7 +20,7 @@ Bijectors
 Distributions
 -------------
 
-.. cnmsplatformautosummary::
+.. mscnplatformautosummary::
     :toctree: nn_probability
 
     mindspore.nn.probability.distribution.Bernoulli
@@ -34,8 +32,8 @@ Distributions
     mindspore.nn.probability.distribution.Gamma
     mindspore.nn.probability.distribution.Geometric
     mindspore.nn.probability.distribution.Gumbel
-    mindspore.nn.probability.distribution.LogNormal
     mindspore.nn.probability.distribution.Logistic
+    mindspore.nn.probability.distribution.LogNormal
     mindspore.nn.probability.distribution.Normal
     mindspore.nn.probability.distribution.Poisson
     mindspore.nn.probability.distribution.TransformedDistribution

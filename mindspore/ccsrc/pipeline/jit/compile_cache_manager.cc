@@ -19,12 +19,14 @@
 #include <algorithm>
 #include <map>
 #include <utility>
+#include <fstream>
 #include "pipeline/jit/parse/data_converter.h"
-#include "frontend/parallel/context.h"
+#include "include/common/utils/parallel_context.h"
 #include "debug/common.h"
 #include "debug/anf_ir_dump.h"
 #include "debug/dump_proto.h"
 #include "utils/system/sha256.h"
+#include "include/common/utils/utils.h"
 
 #if ((defined ENABLE_CPU) && (!defined _WIN32))
 #include "ps/ps_context.h"
@@ -58,7 +60,7 @@ std::string GetUserDefinedCachePath() {
 
 std::string GetCompileCacheDir() {
   static const std::string user_defined_path = GetUserDefinedCachePath();
-  static uint32_t rank_id = IsStandAlone() ? 0 : GetRank();
+  static const uint32_t rank_id = IsStandAlone() ? 0 : GetRank();
   static const std::string compile_cache_dir =
     user_defined_path + "rank_" + std::to_string(rank_id) + "/" + kCompileCacheSubDir;
   return compile_cache_dir;
@@ -121,36 +123,6 @@ std::string GetCompileDepFilesHash(const py::list &dep_files) {
   return files_hash;
 }
 
-bool CheckDepFilesHashConsistency(const std::string &current_dep_files_hash) {
-  if (current_dep_files_hash.empty()) {
-    MS_LOG(ERROR) << "Get current dependency files hash failed.";
-    return false;
-  }
-  std::string dep_files_hash_path = GetDepFilesHashPath();
-  auto realpath = Common::CreatePrefixPath(dep_files_hash_path, true);
-  if (!realpath.has_value()) {
-    MS_LOG(ERROR) << "Get real path of file " << dep_files_hash_path << " failed.";
-    return false;
-  }
-  std::fstream input(realpath.value(), std::ios::in | std::ios::binary);
-  if (!input) {
-    MS_LOG(WARNING) << "Open the hash file " << realpath.value() << " failed. The file may not exist."
-                    << ErrnoToString(errno);
-    return false;
-  }
-  std::string checkpoint_hash;
-  input >> checkpoint_hash;
-  if (checkpoint_hash.empty()) {
-    MS_LOG(ERROR) << "Get the compilation dependency files hash from " << realpath.value() << " failed.";
-    return false;
-  }
-  if (checkpoint_hash != current_dep_files_hash) {
-    MS_LOG(WARNING) << "The compilation dependency files are changed.";
-    return false;
-  }
-  return true;
-}
-
 std::map<string, ValuePtr> GenerateWeightsValueMap(const py::dict &weights) {
   std::map<string, ValuePtr> ret{};
   for (auto weight = weights.begin(); weight != weights.end(); ++weight) {
@@ -178,7 +150,6 @@ std::pair<FuncGraphPtr, LayoutMap> LoadFuncGraphFromMindIR(const py::dict &weigh
     return std::make_pair(nullptr, layout_map);
   }
   MindIRLoader mindir_loader;
-  mindir_loader.set_need_renormalize(false);
   mindir_loader.set_weights_value_map(GenerateWeightsValueMap(weights));
   mindir_loader.set_has_parallel_info(has_parallel_info);
   auto fg = mindir_loader.LoadMindIR(realpath.value());
@@ -229,18 +200,42 @@ void CompileCacheManager::InitCompileCacheHash(const py::list &compile_cache_dep
   compile_cache_dep_files_hash_ = GetCompileDepFilesHash(compile_cache_dep_files);
 }
 
+bool CompileCacheManager::CheckDepFilesHashConsistency() {
+  if (compile_cache_dep_files_hash_.empty()) {
+    MS_LOG(ERROR) << "Get current dependency files hash failed.";
+    return false;
+  }
+  std::string dep_files_hash_path = GetDepFilesHashPath();
+  auto realpath = Common::CreatePrefixPath(dep_files_hash_path, true);
+  if (!realpath.has_value()) {
+    MS_LOG(ERROR) << "Get real path of file " << dep_files_hash_path << " failed.";
+    return false;
+  }
+  std::fstream input(realpath.value(), std::ios::in | std::ios::binary);
+  if (!input) {
+    MS_LOG(WARNING) << "Open the hash file " << realpath.value() << " failed. The file may not exist."
+                    << ErrnoToString(errno);
+    return false;
+  }
+  std::string checkpoint_hash;
+  input >> checkpoint_hash;
+  if (checkpoint_hash.empty()) {
+    MS_LOG(ERROR) << "Get the compilation dependency files hash from " << realpath.value() << " failed.";
+    return false;
+  }
+  if (checkpoint_hash != compile_cache_dep_files_hash_) {
+    MS_LOG(WARNING) << "The compilation dependency files are changed.";
+    return false;
+  }
+  return true;
+}
+
 FuncGraphPtr CompileCacheManager::GetCachedFuncGraph(const FuncGraphManagerPtr &manager, const py::dict &weights,
                                                      const std::string &queue_name) {
-  // Compare the dependency files hash.
-  if (!CheckDepFilesHashConsistency(compile_cache_dep_files_hash_)) {
-    MS_LOG(WARNING) << "Check the consistency of dependency files hash failed. Execute all the compilation actions.";
-    return nullptr;
-  }
-
   // Determine whether to load parallel information.
   std::string parallel_mode = parallel::ParallelContext::GetInstance()->parallel_mode();
   bool has_parallel_info = false;
-  if ((parallel_mode == parallel::AUTO_PARALLEL) || (parallel_mode == parallel::SEMI_AUTO_PARALLEL)) {
+  if ((parallel_mode == parallel::kAutoParallel) || (parallel_mode == parallel::kSemiAutoParallel)) {
     has_parallel_info = true;
   }
   // Load the compilation cache file.

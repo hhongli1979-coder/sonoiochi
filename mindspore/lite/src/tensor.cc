@@ -107,6 +107,7 @@ bool Tensor::operator==(const Tensor &tensor) {
 }
 
 int32_t Tensor::Batch() const {
+  // Only 2D or 4D tensors have valid batch.
   if (this->shape_.size() != 4 && this->shape_.size() != 2) {
     MS_LOG(ERROR) << "Unsupported tensor shape: " << this->shape().size();
     return RET_ERROR;
@@ -123,8 +124,14 @@ int32_t Tensor::Batch() const {
       return this->shape_[0];
     case mindspore::HWCK:
     case mindspore::CHWK:
+      if (this->shape_.size() != 4) {
+        return RET_ERROR;
+      }
       return this->shape_[3];
     case mindspore::HWKC:
+      if (this->shape_.size() != 4) {
+        return RET_ERROR;
+      }
       return this->shape_[2];
     case mindspore::CKHW:
       return this->shape_[1];
@@ -135,6 +142,7 @@ int32_t Tensor::Batch() const {
 }
 
 int32_t Tensor::Channel() const {
+  // Only 2D or 4D tensors have valid channel.
   if (this->shape_.size() != 4 && this->shape_.size() != 2) {
     MS_LOG(ERROR) << "Unsupported tensor shape: " << this->shape().size();
     return RET_ERROR;
@@ -146,12 +154,18 @@ int32_t Tensor::Channel() const {
     case mindspore::NC4:
       return this->shape_[1];
     case mindspore::HWCK:
+      if (this->shape_.size() != 4) {
+        return RET_ERROR;
+      }
       return this->shape_[2];
     case mindspore::HWKC:
     case mindspore::NHWC:
     case mindspore::NHWC4:
     case mindspore::NC4HW4:
     case mindspore::KHWC:
+      if (this->shape_.size() != 4) {
+        return RET_ERROR;
+      }
       return this->shape_[3];
     case mindspore::CKHW:
     case mindspore::CHWK:
@@ -162,6 +176,7 @@ int32_t Tensor::Channel() const {
 }
 
 int32_t Tensor::Height() const {
+  // Only 2D or 4D tensors have valid height.
   if (this->shape_.size() != 4 && this->shape_.size() != 2) {
     MS_LOG(ERROR) << "Unsupported tensor shape: " << this->shape().size();
     return RET_ERROR;
@@ -170,6 +185,9 @@ int32_t Tensor::Height() const {
     case mindspore::NCHW:
     case mindspore::KCHW:
     case mindspore::CKHW:
+      if (this->shape_.size() != 4) {
+        return RET_ERROR;
+      }
       return this->shape_[2];
     case mindspore::NHWC:
     case mindspore::NHWC4:
@@ -189,6 +207,7 @@ int32_t Tensor::Height() const {
 }
 
 int32_t Tensor::Width() const {
+  // Only 2D or 4D tensors have valid width.
   if (this->shape_.size() != 4 && this->shape_.size() != 2) {
     MS_LOG(ERROR) << "Unsupported tensor shape: " << this->shape().size();
     return RET_ERROR;
@@ -197,12 +216,18 @@ int32_t Tensor::Width() const {
     case mindspore::NCHW:
     case mindspore::KCHW:
     case mindspore::CKHW:
+      if (this->shape_.size() != 4) {
+        return RET_ERROR;
+      }
       return this->shape_[3];
     case mindspore::KHWC:
     case mindspore::NHWC:
     case mindspore::NHWC4:
     case mindspore::NC4HW4:
     case mindspore::CHWK:
+      if (this->shape_.size() != 4) {
+        return RET_ERROR;
+      }
       return this->shape_[2];
     case mindspore::HWCK:
     case mindspore::HWKC:
@@ -216,9 +241,13 @@ int32_t Tensor::Width() const {
 
 size_t Tensor::Size() const {
   size_t element_size = DataTypeSize(this->data_type_);
+  if (element_size == 0) {
+    MS_LOG(INFO) << "Unexpected data type: " << data_type_;
+    return 0;
+  }
   auto element_num = (format_ == mindspore::NC4HW4 || format_ == mindspore::NHWC4) ? ElementsC4Num() : ElementsNum();
-  if (element_num < 0) {
-    MS_LOG(INFO) << "Element number of tensor should large than 0 : " << element_num;
+  if (element_num <= 0) {
+    MS_LOG(INFO) << "Element number of tensor should large than 0 : " << element_num << ", shape: " << shape_;
     return 0;
   }
   return element_size * element_num;
@@ -310,8 +339,16 @@ int Tensor::MallocData(const AllocatorPtr allocator) {
   if (allocator != nullptr) {
     allocator_ = allocator;
   }
+  size_t element_size = DataTypeSize(this->data_type_);
+  if (element_size == 0) {
+    MS_LOG(ERROR) << "Unexpected data type: " << data_type_;
+    return RET_ERROR;
+  }
   auto data_size = this->Size();
-
+  if (data_size <= 0) {
+    MS_LOG(INFO) << "Data size=" << data_size << " bytes";
+    // expect return, currently not return for case (0,xx) shape tensor (where_fp32)
+  }
   if (data_size > GetMaxMallocSize()) {
     MS_LOG(ERROR) << "Malloc size is too big while coping data, " << data_size << " bytes";
     return RET_ERROR;

@@ -21,7 +21,7 @@
 #include <string>
 #include <vector>
 #include <functional>
-#include "backend/kernel_compiler/cpu/cpu_kernel.h"
+#include "plugin/device/cpu/kernel/cpu_kernel.h"
 #include "fl/server/kernel/aggregation_kernel.h"
 #include "fl/server/kernel/aggregation_kernel_factory.h"
 
@@ -43,6 +43,7 @@ class DenseGradAccumKernel : public AggregationKernelMod {
     return true;
   }
 
+  bool AllReduce() override { return true; }
   void Reset() { accum_count_ = 0; }
 
   bool IsAggregationDone() { return accum_count_ >= done_count_; }

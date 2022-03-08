@@ -16,6 +16,7 @@
 #include "pybind11/pybind11.h"
 
 #include "minddata/dataset/api/python/pybind_conversion.h"
+#include "minddata/dataset/api/python/python_mp.h"
 #include "minddata/dataset/api/python/pybind_register.h"
 #include "minddata/dataset/callback/py_ds_callback.h"
 #include "minddata/dataset/core/config_manager.h"
@@ -96,7 +97,8 @@ PYBIND_REGISTER(
     (void)py::class_<BatchNode, DatasetNode, std::shared_ptr<BatchNode>>(*m, "BatchNode", "to create a BatchNode")
       .def(py::init([](const std::shared_ptr<DatasetNode> &self, int32_t batch_size, bool drop_remainder, bool pad,
                        const py::list &in_col_names, const py::list &out_col_names, const py::list &col_order,
-                       const py::object &size_obj, const py::object &map_obj, const py::dict &pad_info) {
+                       const py::object &size_obj, const py::object &map_obj, const py::dict &pad_info,
+                       std::shared_ptr<PythonMultiprocessingRuntime> python_mp) {
         std::map<std::string, std::pair<TensorShape, std::shared_ptr<Tensor>>> c_pad_info;
         if (pad) {
           THROW_IF_ERROR(toPadInfo(pad_info, &c_pad_info));
@@ -106,7 +108,7 @@ PYBIND_REGISTER(
         py::function map_func = py::isinstance<py::function>(map_obj) ? map_obj.cast<py::function>() : py::function();
         auto batch = std::make_shared<BatchNode>(self, batch_size, drop_remainder, pad, toStringVector(in_col_names),
                                                  toStringVector(out_col_names), toStringVector(col_order), size_func,
-                                                 map_func, c_pad_info);
+                                                 map_func, c_pad_info, python_mp);
         THROW_IF_ERROR(batch->ValidateParams());
         return batch;
       }));
@@ -189,18 +191,32 @@ PYBIND_REGISTER(FilterNode, 2, ([](const py::module *m) {
 
 PYBIND_REGISTER(MapNode, 2, ([](const py::module *m) {
                   (void)py::class_<MapNode, DatasetNode, std::shared_ptr<MapNode>>(*m, "MapNode", "to create a MapNode")
-                    .def(py::init([](const std::shared_ptr<DatasetNode> &self, const py::list &operations,
-                                     const py::list &input_columns, const py::list &output_columns,
-                                     const py::list &project_columns,
-                                     std::vector<std::shared_ptr<PyDSCallback>> py_callbacks, int64_t max_rowsize,
-                                     const ManualOffloadMode offload) {
-                      auto map = std::make_shared<MapNode>(
-                        self, std::move(toTensorOperations(operations)), toStringVector(input_columns),
-                        toStringVector(output_columns), toStringVector(project_columns), nullptr,
-                        std::vector<std::shared_ptr<DSCallback>>(py_callbacks.begin(), py_callbacks.end()), offload);
-                      THROW_IF_ERROR(map->ValidateParams());
-                      return map;
-                    }));
+                    .def(py::init(
+                      [](const std::shared_ptr<DatasetNode> &self, const py::list &operations,
+                         const py::list &input_columns, const py::list &output_columns, const py::list &project_columns,
+                         std::vector<std::shared_ptr<PyDSCallback>> py_callbacks, int64_t max_rowsize,
+                         const ManualOffloadMode offload, std::shared_ptr<PythonMultiprocessingRuntime> python_mp) {
+                        auto map = std::make_shared<MapNode>(
+                          self, std::move(toTensorOperations(operations)), toStringVector(input_columns),
+                          toStringVector(output_columns), toStringVector(project_columns), nullptr,
+                          std::vector<std::shared_ptr<DSCallback>>(py_callbacks.begin(), py_callbacks.end()), offload,
+                          python_mp);
+                        THROW_IF_ERROR(map->ValidateParams());
+                        return map;
+                      }));
+                }));
+
+PYBIND_REGISTER(PythonMultiprocessingRuntime, 1, ([](const py::module *m) {
+                  (void)py::class_<PythonMultiprocessingRuntime, PyPythonMultiprocessingRuntime,
+                                   std::shared_ptr<PythonMultiprocessingRuntime>>(
+                    *m, "PythonMultiprocessingRuntime", "to create a PythonMultiprocessingRuntime")
+                    .def(py::init<>())
+                    .def("Launch", &PythonMultiprocessingRuntime::Launch)
+                    .def("Terminate", &PythonMultiprocessingRuntime::Terminate)
+                    .def("IsMPEnabled", &PythonMultiprocessingRuntime::IsMPEnabled)
+                    .def("AddNewWorkers", &PythonMultiprocessingRuntime::AddNewWorkers)
+                    .def("RemoveWorkers", &PythonMultiprocessingRuntime::RemoveWorkers)
+                    .def("GetPIDs", &PythonMultiprocessingRuntime::GetPIDs);
                 }));
 
 PYBIND_REGISTER(ProjectNode, 2, ([](const py::module *m) {

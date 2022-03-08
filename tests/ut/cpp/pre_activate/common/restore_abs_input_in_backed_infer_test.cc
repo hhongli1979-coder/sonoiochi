@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -17,11 +17,11 @@
 #include <vector>
 #include <string>
 #include "ir/primitive.h"
-#include "utils/utils.h"
+#include "include/common/utils/utils.h"
 #include "abstract/abstract_value.h"
 #include "abstract/primitive_infer_map.h"
-#include "backend/optimizer/common/const_input_to_attr_registry.h"
-#include "backend/optimizer/common/helper.h"
+#include "backend/common/optimizer/const_input_to_attr.h"
+#include "backend/common/optimizer/helper.h"
 #include "common/common_test.h"
 namespace mindspore {
 namespace opt {

@@ -40,6 +40,9 @@
 #include "src/lite_model.h"
 #include "src/weight_decoder.h"
 #include "src/runtime/runtime_allocator.h"
+#ifdef SERVER_INFERENCE
+#include "src/runtime/dynamic_mem_allocator.h"
+#endif
 #include "src/lite_kernel_util.h"
 #ifndef CUSTOM_KERNEL_REGISTRY_CLIP
 #include "src/registry/register_kernel_impl.h"
@@ -221,7 +224,7 @@ int LiteSession::ConvertTensorsData(const lite::LiteModel *model, size_t tensor_
   auto shape_info = dst_tensor->shape();
   if (shape_info.end() !=
       std::find_if(shape_info.begin(), shape_info.end(), [](const int shape) { return shape <= 0; })) {
-    MS_LOG(ERROR) << "Invalid shape size." << src_tensor->handler()->name()->c_str();
+    MS_LOG(ERROR) << "Invalid shape size, tensor name: " << src_tensor->handler()->name();
     return RET_ERROR;
   }
 
@@ -416,6 +419,7 @@ void LiteSession::InitGraphOutputTensors(const lite::Model *model) {
 void LiteSession::InitGraphInputMap(const lite::Model *model) {
   MS_ASSERT(model != nullptr);
   MS_ASSERT(this->input_map_.empty());
+  MS_ASSERT(this->input_shape_map_.empty());
   auto graph_input_node_indexes = GetGraphInputNodes(model);
   auto graph_in_size = model->input_indices_.size();
   for (auto in_node_index : graph_input_node_indexes) {
@@ -443,6 +447,7 @@ void LiteSession::InitGraphInputMap(const lite::Model *model) {
       }
       auto tensor_name = in_node->name_ + std::to_string(i);
       this->input_map_[tensor_name] = in_tensor;
+      this->input_shape_map_[in_tensor] = in_tensor->shape();
       if (!in_tensor->tensor_name().empty()) {
         this->input_map_[in_tensor->tensor_name()] = in_tensor;
       }
@@ -503,6 +508,38 @@ void LiteSession::InitGraphOutputTensorMap(const lite::Model *model) {
   }
 }
 
+void LiteSession::UpdateGraphOutputMap(const std::vector<kernel::LiteKernel *> &kernels) {
+  if (!context_->float_mode) {
+    return;
+  }
+  output_tensor_map_.clear();
+  output_tensor_names_.clear();
+  output_node_map_.clear();
+  // output kernels may be modified during schedule runtime pass,need update node output tensor and node map
+  for (auto iter_kernel : kernels) {
+    auto subgraph = reinterpret_cast<kernel::SubGraphKernel *>(iter_kernel);
+    for (auto out_kernel : subgraph->out_nodes()) {
+      if (out_kernel->is_model_output()) {
+        for (auto out_tensor : out_kernel->out_tensors())
+          if (out_tensor->IsGraphOutput()) {
+            output_node_map_[out_kernel->name()].emplace_back(out_tensor);
+            if (!out_tensor->tensor_name().empty()) {
+              output_tensor_map_[out_tensor->tensor_name()] = out_tensor;
+              output_tensor_names_.emplace_back(out_tensor->tensor_name());
+            } else {
+              auto tensor_iter = std::find(tensors_.begin(), tensors_.end(), out_tensor);
+              if (tensor_iter != tensors_.end()) {
+                auto tensor_index = std::to_string(tensor_iter - tensors_.begin());
+                output_tensor_map_[tensor_index] = out_tensor;
+                output_tensor_names_.emplace_back(tensor_index);
+              }
+            }
+          }
+      }
+    }
+  }
+}
+
 void LiteSession::AdjustModelOutputTensorInitRefCount(const lite::Model *model) {
   MS_ASSERT(model != nullptr);
   auto graph_out_size = model->output_indices_.size();
@@ -530,9 +567,9 @@ int LiteSession::IsolateOutputTensor() {
     if (src_tensor->IsGraphInput()) {
       continue;
     }
-    Tensor *new_tensor =
-      new Tensor(src_tensor->data_type(), src_tensor->shape(), src_tensor->format(), Category::GRAPH_OUTPUT);
-    if (new_tensor == nullptr) {
+    Tensor *new_tensor = new (std::nothrow)
+      Tensor(src_tensor->data_type(), src_tensor->shape(), src_tensor->format(), Category::GRAPH_OUTPUT);
+    if (MS_UNLIKELY(new_tensor == nullptr)) {
       MS_LOG(ERROR) << "duplicate new output failed.";
       return RET_NULL_PTR;
     }
@@ -544,9 +581,11 @@ int LiteSession::IsolateOutputTensor() {
     new_tensor->set_init_ref_count(src_tensor->init_ref_count());
 
     /* src tensor set for graph calculate */
+#ifdef ENABLE_FP16
     if (src_tensor->data_type() == kNumberTypeFloat16) {
       src_tensor->set_data_type(kNumberTypeFloat32);
     }
+#endif
     src_tensor->set_ref_count(1);
 
     isolate_graph_output_map_.insert(std::make_pair(new_tensor, src_tensor));
@@ -554,12 +593,14 @@ int LiteSession::IsolateOutputTensor() {
     /* set new tensor for calculate */
     for (auto subgraph : kernels_) {
       /* subgraph input and output */
-      for (size_t i = 0; i < subgraph->in_tensors().size(); i++) {
+      auto in_size = subgraph->in_tensors().size();
+      for (size_t i = 0; i < in_size; ++i) {
         if (subgraph->in_tensors()[i] == src_tensor) {
           subgraph->set_in_tensor(new_tensor, i);
         }
       }
-      for (size_t i = 0; i < subgraph->out_tensors().size(); i++) {
+      auto out_size = subgraph->out_tensors().size();
+      for (size_t i = 0; i < out_size; ++i) {
         if (subgraph->out_tensors()[i] == src_tensor) {
           subgraph->set_out_tensor(new_tensor, i);
         }
@@ -571,14 +612,18 @@ int LiteSession::IsolateOutputTensor() {
 #endif
       /* node input and output */
       auto nodes = reinterpret_cast<kernel::SubGraphKernel *>(subgraph)->nodes();
-      for (size_t i = 0; i < nodes.size(); i++) {
+      auto nodes_size = nodes.size();
+      for (size_t i = 0; i < nodes_size; ++i) {
         auto node = nodes[i];
-        for (size_t j = 0; j < node->out_tensors().size(); j++) {
+        out_size = node->out_tensors().size();
+        for (size_t j = 0; j < out_size; ++j) {
           if (node->out_tensors()[j] == src_tensor) {
             node->set_out_tensor(new_tensor, j);
+            break;
           }
         }
-        for (size_t j = 0; j < node->in_tensors().size(); j++) {
+        in_size = node->in_tensors().size();
+        for (size_t j = 0; j < in_size; ++j) {
           if (node->in_tensors()[j] == src_tensor) {
             node->set_in_tensor(new_tensor, j);
           }
@@ -628,7 +673,7 @@ int LiteSession::IniPackWeightData(Model *model) {
   for (size_t i = 0; i < kernel_num; i++) {
     auto node = model->all_nodes_[i];
     auto node_type = node->node_type_;
-    if (IsPackedOp(node_type)) {
+    if (IsPackedOp(node_type) || IsShareConstOp(node_type)) {
       for (size_t j = 0; j < node->input_indices_.size(); j++) {
         auto tensor_index = node->input_indices_[j];
         auto src_tensor = lite_model->GetSchemaTensor(tensor_index);
@@ -675,7 +720,7 @@ int LiteSession::CompileGraph(Model *model) {
   InitGraphOutputTensors(model);
 
   // scheduler kernels
-  Scheduler scheduler(context_, ms_context_, model, &tensors_, inputs_, outputs_, is_train_session_, &is_infershape_,
+  Scheduler scheduler(context_, ms_context_, model, &tensors_, &inputs_, &outputs_, is_train_session_, &is_infershape_,
                       &is_control_flow_, execution_plan_, delegate_, delegate_device_type_);
   scheduler.SetupSchedulerCb(std::move(sched_cb_));
   scheduler.SetConfig(config_info_);
@@ -686,6 +731,7 @@ int LiteSession::CompileGraph(Model *model) {
     return ret;
   }
   InitGraphInOutTensorsMap(model);
+  UpdateGraphOutputMap(kernels_);
 
   non_tail_call_kernels_ = scheduler.NonTailCallNodes();
 
@@ -861,12 +907,14 @@ int LiteSession::RunGraph(const KernelCallBack &before, const KernelCallBack &af
     MS_LOG(ERROR) << "CheckInputs failed.";
     return ret;
   }
-  MS_ASSERT(this->context_ != nullptr);
-  if (before == nullptr && after == nullptr) {
-    ret = executor_->Run(this->inputs_, this->outputs_, this->kernels_);
-  } else {
-    ret = executor_->Run(this->inputs_, this->outputs_, this->kernels_, before, after);
+  ret = CheckGraphInputShapes(inputs_, input_shape_map_);
+  if (ret != RET_OK) {
+    is_running_.store(false);
+    MS_LOG(ERROR) << "Check graph input shapes failed.";
+    return ret;
   }
+  MS_ASSERT(this->context_ != nullptr);
+  ret = executor_->Run(this->inputs_, this->outputs_, this->kernels_, before, after);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "RunGraph failed : " << ret;
   }
@@ -1035,6 +1083,7 @@ int LiteSession::Init(InnerContext *context) {
     is_running_.store(false);
     return ret;
   }
+
   is_running_.store(false);
   return RET_OK;
 }
@@ -1089,6 +1138,7 @@ LiteSession::~LiteSession() {
 
   // Tensor * in input_map output_map are freed in tensors
   input_map_.clear();
+  input_shape_map_.clear();
   output_node_map_.clear();
   output_tensor_map_.clear();
   input_vec_.clear();
@@ -1143,6 +1193,19 @@ std::unordered_map<std::string, mindspore::tensor::MSTensor *> LiteSession::GetO
   return this->output_tensor_map_;
 }
 
+int LiteSession::UpdateInputShapeMap() {
+  for (auto input : inputs_) {
+    MS_CHECK_TRUE_MSG(input != nullptr, RET_ERROR, "graph input tensor is nullptr.");
+    if (input_shape_map_.find(input) != input_shape_map_.end()) {
+      input_shape_map_.at(input) = input->shape();
+    } else {
+      MS_LOG(ERROR) << "can't find " << input->tensor_name() << " in input_shape_map";
+      return RET_ERROR;
+    }
+  }
+  return RET_OK;
+}
+
 int LiteSession::ResizeInputs(const std::vector<mindspore::tensor::MSTensor *> &inputs,
                               const std::vector<std::vector<int>> &dims) {
   if (inputs.size() != inputs_.size()) {
@@ -1177,7 +1240,7 @@ void LiteSession::ResetInputsShape(const std::vector<std::vector<int>> &dims) {
 }
 
 int LiteSession::ReSizeKernels(const std::vector<kernel::LiteKernel *> &kernels,
-                               const std::unordered_map<Tensor *, Tensor *> isolate_input_map) {
+                               const std::unordered_map<Tensor *, Tensor *> &isolate_input_map) {
   for (auto kernel : kernels) {
     if (kernel == nullptr) {
       MS_LOG(ERROR) << "input kernel is nullptr!";
@@ -1317,6 +1380,11 @@ int LiteSession::Resize(const std::vector<mindspore::tensor::MSTensor *> &inputs
 #if defined(LINUX_RUNTIME)
   (void)malloc_trim(0);
 #endif
+  ret = UpdateInputShapeMap();
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "update input shape map failed.";
+    return RET_ERROR;
+  }
   return RET_OK;
 }
 
@@ -1653,7 +1721,7 @@ session::LiteSession *session::LiteSession::CreateSession(const char *model_buf,
     return nullptr;
   }
   auto ret = reinterpret_cast<lite::LiteSession *>(session)->LoadModelAndCompileByBuf(
-    model_buf, mindspore::ModelType::kMindIR_Opt, size);
+    model_buf, mindspore::ModelType::kMindIR_Lite, size);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Init session failed";
     delete session;
@@ -1669,7 +1737,7 @@ session::LiteSession *lite::LiteSession::CreateSession(const std::string &model_
     return nullptr;
   }
   auto ret = reinterpret_cast<lite::LiteSession *>(session)->LoadModelAndCompileByPath(
-    model_path, mindspore::ModelType::kMindIR_Opt);
+    model_path, mindspore::ModelType::kMindIR_Lite);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Init session failed";
     delete session;
@@ -1680,10 +1748,10 @@ session::LiteSession *lite::LiteSession::CreateSession(const std::string &model_
 
 mindspore::ModelType lite::LiteSession::LoadModelByBuff(const char *model_buf, const size_t &buf_size, char **lite_buf,
                                                         size_t *size, mindspore::ModelType model_type) {
-  if (model_type == mindspore::ModelType::kMindIR_Opt) {
+  if (model_type == mindspore::ModelType::kMindIR_Lite) {
     *size = buf_size;
     *lite_buf = const_cast<char *>(model_buf);
-    return mindspore::ModelType::kMindIR_Opt;
+    return mindspore::ModelType::kMindIR_Lite;
   }
 
   if (model_type != mindspore::ModelType::kMindIR) {
@@ -1696,7 +1764,7 @@ mindspore::ModelType lite::LiteSession::LoadModelByBuff(const char *model_buf, c
     MS_LOG(DEBUG) << "The kMindIR type model buffer is valid mslite model buffer";
     *size = buf_size;
     *lite_buf = const_cast<char *>(model_buf);
-    return mindspore::ModelType::kMindIR_Opt;
+    return mindspore::ModelType::kMindIR_Lite;
   }
   MS_LOG(WARNING) << "Invalid mslite model.";
   return mindspore::ModelType::kMindIR;
@@ -1705,10 +1773,10 @@ mindspore::ModelType lite::LiteSession::LoadModelByBuff(const char *model_buf, c
 mindspore::ModelType lite::LiteSession::LoadModelByBuff(const char *model_buf, const size_t &buf_size, char **lite_buf,
                                                         size_t *size, mindspore::ModelType model_type,
                                                         const std::shared_ptr<mindspore::Context> &ms_context) {
-  if (model_type == mindspore::ModelType::kMindIR_Opt) {
+  if (model_type == mindspore::ModelType::kMindIR_Lite) {
     *size = buf_size;
     *lite_buf = const_cast<char *>(model_buf);
-    return mindspore::ModelType::kMindIR_Opt;
+    return mindspore::ModelType::kMindIR_Lite;
   }
 
   if (model_type != mindspore::ModelType::kMindIR) {
@@ -1721,7 +1789,7 @@ mindspore::ModelType lite::LiteSession::LoadModelByBuff(const char *model_buf, c
     MS_LOG(DEBUG) << "The kMindIR type model buffer is valid mslite model buffer";
     *size = buf_size;
     *lite_buf = const_cast<char *>(model_buf);
-    return mindspore::ModelType::kMindIR_Opt;
+    return mindspore::ModelType::kMindIR_Lite;
   }
   MS_LOG(WARNING) << "Invalid mslite model.";
 
@@ -1881,8 +1949,10 @@ int lite::LiteSession::LoadModelAndCompileByPath(const std::string &model_path, 
   (reinterpret_cast<lite::LiteModel *>(model))->set_keep_model_buf(true);
   auto ret = CompileGraph(model);
   if (ret != lite::RET_OK) {
-    delete model;
     MS_LOG(ERROR) << "Compile model failed";
+    delete[] model_buf;
+    model->buf = nullptr;
+    delete model;
     return RET_ERROR;
   }
   set_model(model);

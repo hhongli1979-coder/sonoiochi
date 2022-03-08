@@ -14,24 +14,43 @@
 # ============================================================================
 """utility functions for mindspore.scipy st tests"""
 from typing import List
-from functools import cmp_to_key
+from functools import cmp_to_key, partial
 
 import numpy as onp
-from mindspore import Tensor
+import scipy as osp
+import scipy.sparse.linalg
+from mindspore import Tensor, CSRTensor
 import mindspore.ops as ops
 import mindspore.numpy as mnp
 from mindspore.common import dtype as mstype
 
 
 def to_tensor(obj, dtype=None):
+    """
+    This function is used to initialize Tensor or CSRTensor.
+    'obj' can be three type:
+        1. tuple or list
+            Must be the format: (list, str), and str should be 'Tensor' or 'CSRTensor'.
+        2. numpy.ndarray
+        3. scipy.sparse.csr_matrix
+    """
+    if isinstance(obj, (tuple, list)):
+        obj, tensor_type = obj
+        if tensor_type == "Tensor":
+            obj = onp.array(obj)
+        elif tensor_type == "CSRTensor":
+            obj = osp.sparse.csr_matrix(obj)
+
     if dtype is None:
-        res = Tensor(obj)
-        if res.dtype == mnp.float64:
-            res = res.astype(mnp.float32)
-        if res.dtype == mnp.int64:
-            res = res.astype(mnp.int32)
+        dtype = obj.dtype
+
+    if isinstance(obj, onp.ndarray):
+        tensor_fn = partial(Tensor, input_data=obj.astype(dtype))
     else:
-        res = Tensor(obj, dtype)
+        tensor_fn = partial(CSRTensor, indptr=Tensor(obj.indptr), indices=Tensor(obj.indices),
+                            values=Tensor(obj.data.astype(dtype)), shape=obj.shape)
+
+    res = tensor_fn()
     return res
 
 
@@ -78,13 +97,11 @@ def create_full_rank_matrix(shape, dtype):
 
 
 def create_random_rank_matrix(shape, dtype):
-    if len(shape) < 2:
-        raise ValueError(
-            'random rank matrix must shape bigger than two dims, but has shape: ', shape)
-
     if dtype in [onp.complex64, onp.complex128]:
         random_data = onp.random.uniform(low=-1.0, high=1.0, size=shape).astype(dtype)
         random_data += 1j * onp.random.uniform(low=-1.0, high=1.0, size=shape).astype(dtype)
+    elif dtype in [onp.int32, onp.int64]:
+        random_data = onp.random.randint(10000, size=shape).astype(dtype)
     else:
         random_data = onp.random.random(shape).astype(dtype)
     return random_data
@@ -96,11 +113,23 @@ def create_sym_pos_matrix(shape, dtype):
             'Symmetric positive definite matrix must be a square matrix, but has shape: ', shape)
 
     n = shape[-1]
-    a = (onp.random.random(shape) + onp.eye(n)).astype(dtype)
-    return onp.dot(a, a.T)
+    x = onp.random.random(shape)
+    return (onp.matmul(x, x.T) + onp.eye(n)).astype(dtype)
 
 
-def gradient_check(x, net, epsilon=1e-3):
+def create_sym_pos_sparse_matrix(shape, dtype, indice_dtype=onp.int32):
+    if len(shape) != 2 or shape[0] != shape[1]:
+        raise ValueError(
+            'Symmetric positive definite matrix must be a square matrix, but has shape: ', shape)
+
+    n = shape[-1]
+    indptr = onp.arange(n + 1).astype(indice_dtype)
+    indices = onp.arange(n).astype(indice_dtype)
+    values = onp.random.random(n).astype(dtype)
+    return scipy.sparse.csr_matrix((values, indices, indptr), shape=shape)
+
+
+def gradient_check(x, net, epsilon=1e-3, enumerate_fn=onp.ndenumerate):
     # some utils
     def _tensor_to_numpy(arg: List[Tensor]) -> List[onp.ndarray]:
         return [_arg.asnumpy() for _arg in arg]
@@ -128,7 +157,7 @@ def gradient_check(x, net, epsilon=1e-3):
     x = _tensor_to_numpy(x)
     x_grad_approx = [onp.zeros_like(_x) for _x in x_grad]
     for outer, _x in enumerate(x):
-        for inner, _ in onp.ndenumerate(_x):
+        for inner, _ in enumerate_fn(_x):
             x = _add_value(x, outer, inner, epsilon)
             y_plus = net(*_numpy_to_tensor(x)).asnumpy()
 
@@ -145,12 +174,6 @@ def gradient_check(x, net, epsilon=1e-3):
     denominator = onp.linalg.norm(x_grad) + onp.linalg.norm(x_grad_approx)
     difference = numerator / denominator
     return difference
-
-
-def match_runtime_exception(err, expected_str):
-    err_str = str(err.value)
-    err_str = err_str[err_str.find("]") + 2:]
-    return err_str == expected_str
 
 
 def compare_eigen_decomposition(src_res, tgt_res, compute_v, rtol, atol):

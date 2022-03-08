@@ -21,7 +21,6 @@
 #include "frontend/optimizer/irpass/convert.h"
 #include "frontend/optimizer/irpass/environ_eliminate.h"
 #include "frontend/optimizer/irpass/grad_var_prepare.h"
-#include "frontend/optimizer/irpass/gradient_eliminate.h"
 #include "frontend/optimizer/irpass/inline.h"
 #include "frontend/optimizer/irpass/updatestate_eliminate.h"
 #include "frontend/optimizer/irpass/load_eliminate.h"
@@ -51,6 +50,7 @@
 #include "frontend/optimizer/irpass/call_graph_tuple_transform.h"
 #include "frontend/optimizer/irpass/recompute_prepare.h"
 #include "frontend/optimizer/irpass/real_op_eliminate.h"
+#include "frontend/optimizer/irpass/ge_tensor_array.h"
 
 namespace mindspore {
 namespace opt {
@@ -64,7 +64,10 @@ OptimizeIRPassLib::OptimizeIRPassLib() {
   special_op_eliminate_ =
     MakeSubstitution(std::make_shared<SpecialOpEliminater>(), "special_op_eliminate",
                      {prim::kPrimInsertGradientOf, prim::kPrimStopGradient, prim::kPrimHookBackward,
-                      prim::kPrimPrintShapeType, prim::kPrimGetRefValue, prim::kPrimMirror, prim::kPrimVirtualDiv});
+                      prim::kPrimCellBackwardHook, prim::kPrimPrintShapeType, prim::kPrimGetRefValue});
+  ad_related_special_op_eliminate_ =
+    MakeSubstitution(std::make_shared<SpecialOpEliminater>(), "ad_related_special_op_eliminate",
+                     {prim::kPrimMirror, prim::kPrimVirtualDiv});
   pynative_eliminate_ = MakeSubstitution(std::make_shared<PynativeEliminater>(), "pynative_eliminate", IsCNodeDup);
   zero_like_fill_zero_ =
     MakeSubstitution(std::make_shared<ZeroLikeFillZero>(), "zero_like_fill_zero", prim::kPrimZerosLike);
@@ -274,6 +277,13 @@ OptimizeIRPassLib::OptimizeIRPassLib() {
   // Workaround
   stop_gradient_special_op_ =
     MakeSubstitution(std::make_shared<StopGradientSpecialOp>(), "stop_gradient_special_op", prim::kPrimBiasAddGrad);
+
+  // ge_tensor_array_link_flow
+  ge_tensor_array_add_flow_ = MakeSubstitution(std::make_shared<GeTensorArrayAddFlow>(), "ge_tensor_array_add_flow",
+                                               {prim::kPrimTensorArrayWrite, prim::kPrimTensorArrayGather});
+  // ge_tensor_array_cast_index
+  ge_tensor_array_cast_index_ = MakeSubstitution(std::make_shared<GeTensorArrayCastIndex>(),
+                                                 "ge_tensor_array_cast_index", prim::kPrimTensorArrayWrite);
 }
 
 ResolveIRPassLib::ResolveIRPassLib() {

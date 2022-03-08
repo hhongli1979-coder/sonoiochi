@@ -18,13 +18,14 @@
 #include "common/backend_common_test.h"
 #include "common/py_func_graph_fetcher.h"
 #include "debug/anf_ir_dump.h"
-#include "backend/kernel_compiler/kernel.h"
+#include "kernel/kernel.h"
 #include "runtime/device/kernel_info.h"
-#include "backend/optimizer/common/optimizer.h"
-#include "backend/session/anf_runtime_algorithm.h"
-#include "backend/optimizer/ascend/buffer_fusion/ub_pattern_fusion.h"
-#include "backend/kernel_compiler/tbe/tbe_json/single_tbe_json_creator.h"
-#include "backend/kernel_compiler/tbe/tbe_json/fusion_tbe_json_creator.h"
+#include "backend/common/optimizer/optimizer.h"
+#include "backend/common/session/anf_runtime_algorithm.h"
+#include "plugin/device/ascend/optimizer/buffer_fusion/ub_pattern_fusion.h"
+#include "plugin/device/ascend/kernel/tbe/tbe_json/single_tbe_json_creator.h"
+#include "plugin/device/ascend/kernel/tbe/tbe_json/fusion_tbe_json_creator.h"
+#include "include/common/utils/anfalgo.h"
 
 namespace mindspore::kernel {
 
@@ -119,11 +120,11 @@ TEST_F(TestHWTBEJsonCreator, test_tbe_single_conv2d_backprop_filter) {
   auto tbe_json_creator_build = std::make_shared<BuildTbeJsonCreator>();
   nlohmann::json kernel_json;
   EXPECT_TRUE(tbe_json_creator_select->GenJson(conv2d_backprop_filter, &kernel_json));
-  EXPECT_EQ(tbe_json_creator_select->GetJsonHash(), 751738472046426254U);
+  EXPECT_EQ(tbe_json_creator_select->GetJsonHash(), 3927968868169541779U);
   EXPECT_TRUE(tbe_json_creator_check->GenJson(conv2d_backprop_filter, &kernel_json));
-  EXPECT_EQ(tbe_json_creator_check->GetJsonHash(), 8516089404045447470U);
+  EXPECT_EQ(tbe_json_creator_check->GetJsonHash(), 5438793620486689761U);
   EXPECT_TRUE(tbe_json_creator_build->GenJson(conv2d_backprop_filter, &kernel_json));
-  EXPECT_EQ(tbe_json_creator_build->GetJsonHash(), 8516089404045447470U);
+  EXPECT_EQ(tbe_json_creator_build->GetJsonHash(), 5438793620486689761U);
 }
 
 TEST_F(TestHWTBEJsonCreator, test_tbe_single_dynamic_rnn) {
@@ -233,7 +234,7 @@ TEST_F(TestHWTBEJsonCreator, test_tbe_single_layer_norm) {
   EXPECT_TRUE(tbe_json_creator_select->GenJson(layer_norm, &kernel_json));
   EXPECT_EQ(tbe_json_creator_select->GetJsonHash(), 6545088373747371515U);
   EXPECT_TRUE(tbe_json_creator_check->GenJson(layer_norm, &kernel_json));
-  EXPECT_EQ(tbe_json_creator_check->GetJsonHash(),  10583210293426000299U);
+  EXPECT_EQ(tbe_json_creator_check->GetJsonHash(), 10583210293426000299U);
   EXPECT_TRUE(tbe_json_creator_build->GenJson(layer_norm, &kernel_json));
   EXPECT_EQ(tbe_json_creator_build->GetJsonHash(), 10583210293426000299U);
 }
@@ -288,12 +289,13 @@ TEST_F(TestHWTBEJsonCreator, test_tbe_fusion_common) {
 
   std::vector<AnfNodePtr> input_nodes;
   std::vector<AnfNodePtr> compute_nodes = {relu1, relu2};
-  std::string full_name = "FusionOp_" + AnfAlgo::GetCNodeName(relu1) + "_" + AnfAlgo::GetCNodeName(relu2);
+  std::string full_name =
+    "FusionOp_" + common::AnfAlgo::GetCNodeName(relu1) + "_" + common::AnfAlgo::GetCNodeName(relu2);
   for (auto &node : compute_nodes) {
     auto cnode = node->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(cnode);
     for (size_t idx = 1; idx < cnode->inputs().size(); ++idx) {
-      auto real_input = AnfAlgo::VisitKernel(cnode->input(idx), 0);
+      auto real_input = common::AnfAlgo::VisitKernel(cnode->input(idx), 0);
       if (std::find(compute_nodes.begin(), compute_nodes.end(), real_input.first) == compute_nodes.end()) {
         if (auto in = cnode->input(idx); std::find(input_nodes.begin(), input_nodes.end(), in) == input_nodes.end()) {
           input_nodes.push_back(in);
@@ -302,7 +304,7 @@ TEST_F(TestHWTBEJsonCreator, test_tbe_fusion_common) {
     }
   }
 
-  FusionScopeInfo fusion_scope_info(0, full_name, input_nodes, compute_nodes, {});
+  FusionScopeInfo fusion_scope_info(0, full_name, "", input_nodes, compute_nodes, {});
   nlohmann::json fusion_json;
   auto tbe_json_creator = std::make_shared<FusionBuildTbeJsonCreator>();
   EXPECT_TRUE(tbe_json_creator->GenJson(fusion_scope_info, &fusion_json));
@@ -347,12 +349,13 @@ TEST_F(TestHWTBEJsonCreator, test_fusion_add_conv2d) {
 
   std::vector<AnfNodePtr> input_nodes;
   std::vector<AnfNodePtr> compute_nodes = {add, conv2d};
-  std::string full_name = "FusionOp_" + AnfAlgo::GetCNodeName(add) + "_" + AnfAlgo::GetCNodeName(conv2d);
+  std::string full_name =
+    "FusionOp_" + common::AnfAlgo::GetCNodeName(add) + "_" + common::AnfAlgo::GetCNodeName(conv2d);
   for (auto &node : compute_nodes) {
     auto cnode = node->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(cnode);
     for (size_t idx = 1; idx < cnode->inputs().size(); ++idx) {
-      auto real_input = AnfAlgo::VisitKernel(cnode->input(idx), 0);
+      auto real_input = common::AnfAlgo::VisitKernel(cnode->input(idx), 0);
       if (std::find(compute_nodes.begin(), compute_nodes.end(), real_input.first) == compute_nodes.end()) {
         if (auto in = cnode->input(idx); std::find(input_nodes.begin(), input_nodes.end(), in) == input_nodes.end()) {
           input_nodes.push_back(in);
@@ -361,7 +364,7 @@ TEST_F(TestHWTBEJsonCreator, test_fusion_add_conv2d) {
     }
   }
 
-  FusionScopeInfo fusion_scope_info(0, full_name, input_nodes, compute_nodes, {});
+  FusionScopeInfo fusion_scope_info(0, full_name, "", input_nodes, compute_nodes, {});
   nlohmann::json fusion_json;
   auto tbe_json_creator = std::make_shared<FusionBuildTbeJsonCreator>();
   EXPECT_TRUE(tbe_json_creator->GenJson(fusion_scope_info, &fusion_json));

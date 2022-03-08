@@ -24,7 +24,7 @@
 #include "utils/system/file_system.h"
 #include "utils/log_adapter.h"
 #include "utils/file_utils.h"
-#include "utils/utils.h"
+#include "include/common/utils/utils.h"
 
 namespace mindspore {
 std::optional<std::string> Common::CreatePrefixPath(const std::string &input_path, const bool support_relative_path) {
@@ -61,7 +61,8 @@ std::optional<std::string> Common::CreatePrefixPath(const std::string &input_pat
   return std::string(prefix_path_str + "/" + file_name_str);
 }
 
-bool Common::CommonFuncForConfigPath(const std::string &default_path, const std::string &env_path, std::string *value) {
+bool Common::CommonFuncForConfigPath(const std::string &default_path, const std::string &env_path,
+                                     std::string *const value) {
   MS_EXCEPTION_IF_NULL(value);
   value->clear();
   if (!env_path.empty()) {
@@ -291,8 +292,12 @@ std::string Common::GetUserDefineCachePath() {
 
 std::string Common::GetCompilerCachePath() {
   static const std::string user_defined_path = GetUserDefineCachePath();
-  static uint32_t rank_id = IsStandAlone() ? 0 : GetRank();
-  static const std::string compile_cache_dir = user_defined_path + "rank_" + std::to_string(rank_id) + "/";
+  std::string rank_id_str = common::GetEnv(kRankID);
+  if (rank_id_str.empty()) {
+    MS_LOG(DEBUG) << "Environment variable 'RANK_ID' is empty, using the default value: 0";
+    rank_id_str = "0";
+  }
+  const std::string compile_cache_dir = user_defined_path + "rank_" + rank_id_str + "/";
   return compile_cache_dir;
 }
 

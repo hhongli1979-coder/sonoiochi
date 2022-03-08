@@ -1,7 +1,7 @@
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -193,6 +193,19 @@ EvalResultPtr AnalysisEngine::ObtainEvalResultWithCache(const AnfNodeConfigPtr &
     MS_LOG(EXCEPTION) << "Evaluate for NodeConfig " << conf->ToString() << " get nullptr";
   }
   MS_LOG(DEBUG) << "Evaluate node on demand for NodeConfig: " << conf->ToString()
+                << ", result: " << result->abstract().get() << "/" << result->abstract()->ToString();
+  SaveEvalResultInCache(conf, result);
+  return result;
+}
+
+EvalResultPtr AnalysisEngine::ObtainEvalResultWithoutCache(const AnfNodeConfigPtr &conf) {
+  MS_EXCEPTION_IF_NULL(conf);
+  EvalResultPtr result = nullptr;
+  result = Eval(conf);
+  if (result == nullptr) {
+    MS_LOG(EXCEPTION) << "Evaluate for NodeConfig " << conf->ToString() << " get nullptr";
+  }
+  MS_LOG(DEBUG) << "Always Evaluate node for NodeConfig: " << conf->ToString()
                 << ", result: " << result->abstract().get() << "/" << result->abstract()->ToString();
   SaveEvalResultInCache(conf, result);
   return result;
@@ -478,6 +491,16 @@ EvaluatorPtr AnalysisEngine::_GetEvaluatorFor(const std::shared_ptr<JTransformed
   return jevaluator;
 }
 
+EvaluatorPtr AnalysisEngine::_GetEvaluatorFor(const std::shared_ptr<VmapTransformedAbstractClosure> &func) {
+  MS_EXCEPTION_IF_NULL(func);
+  AbstractFunctionPtr func_orig = func->fn();
+  ValuePtr in_axes = func->in_axes();
+  ValuePtr out_axes = func->out_axes();
+  EvaluatorPtr evaluator_orig = GetEvaluatorFor(func_orig);
+  auto vmap_evaluator = std::make_shared<VmapEvaluator>(evaluator_orig, func_orig, in_axes, out_axes);
+  return vmap_evaluator;
+}
+
 EvaluatorPtr AnalysisEngine::_GetEvaluatorFor(const std::shared_ptr<ShardTransformedAbstractClosure> &func) {
   MS_EXCEPTION_IF_NULL(func);
   AbstractFunctionPtr func_orig = func->fn();
@@ -523,6 +546,8 @@ EvaluatorPtr AnalysisEngine::_GetEvaluatorFor(const AbstractFunctionPtr &func) {
     return _GetEvaluatorFor(func->cast<std::shared_ptr<MetaFuncGraphAbstractClosure>>());
   } else if (func->isa<JTransformedAbstractClosure>()) {
     return _GetEvaluatorFor(func->cast<std::shared_ptr<JTransformedAbstractClosure>>());
+  } else if (func->isa<VmapTransformedAbstractClosure>()) {
+    return _GetEvaluatorFor(func->cast<std::shared_ptr<VmapTransformedAbstractClosure>>());
   } else if (func->isa<ShardTransformedAbstractClosure>()) {
     return _GetEvaluatorFor(func->cast<std::shared_ptr<ShardTransformedAbstractClosure>>());
   } else if (func->isa<VirtualAbstractClosure>()) {
@@ -569,8 +594,9 @@ EvaluatorPtr AnalysisEngine::GetEvaluatorFor(const AbstractFunctionPtr &func) {
 EvalResultPtr AnalysisEngine::ForwardConfig(const AnfNodeConfigPtr &orig_conf, const AnfNodeConfigPtr new_conf) {
   MS_EXCEPTION_IF_NULL(orig_conf);
   MS_EXCEPTION_IF_NULL(new_conf);
-  // Use anfnode_config_map_[orig_conf] = new_conf will require AnfNodeConfig provide copy constructor.
-  (void)anfnode_config_map_.emplace(orig_conf, new_conf);
+  // If always_eval_flag is true in BaseFuncGraphEvaluaotr, then the CNode with same orig_conf may be forwarded
+  // again, so update the config_map with new_conf;
+  anfnode_config_map_[orig_conf] = new_conf;
   MS_LOG(DEBUG) << "Forward orig_conf: " << orig_conf->ToString() << ", to new_conf: " << new_conf->ToString();
   auto old_cnode = orig_conf->node()->cast<CNodePtr>();
   auto new_cnode = new_conf->node()->cast<CNodePtr>();
@@ -1087,7 +1113,7 @@ AbstractBasePtr ToAbstract(const ValuePtr &value, const AnalysisContextPtr &cont
     if (anf_node != nullptr) {
       SetSequenceNodeElementsUseFlags(anf_node, std::make_shared<std::vector<bool>>(sequence_abs->elements().size()));
       std::shared_ptr<AnfNodeWeakPtrList> sequence_nodes = std::make_shared<AnfNodeWeakPtrList>();
-      sequence_nodes->emplace_back(AnfNodeWeakPtr(anf_node));
+      (void)sequence_nodes->emplace_back(AnfNodeWeakPtr(anf_node));
       sequence_abs->set_sequence_nodes(sequence_nodes);
     }
     return abs;

@@ -69,6 +69,8 @@ class MS_CORE_API AbstractFuncUnion final : public AbstractFunction {
 
   std::string ToString() const override;
 
+  std::string ToString(bool verbose) const override;
+
   AbstractFunctionPtr GetUnique() override { MS_LOG(EXCEPTION) << "Cannot get unique from AbstractFuncUnion"; }
 
   /// \brief Check whether the input AbstractFunction is in AbstractFuncUnion.
@@ -122,6 +124,8 @@ class MS_CORE_API PrimitiveAbstractClosure final : public AbstractFuncAtom {
   std::size_t hash() const override;
 
   std::string ToString() const override { return "Prim: " + prim_->name(); }
+
+  std::string ToString(bool verbose) const override;
 
   ValuePtr RealBuildValue() const override { return prim_; }
 
@@ -177,6 +181,8 @@ class MS_CORE_API FuncGraphAbstractClosure final : public AbstractFuncAtom {
   std::size_t hash() const override;
 
   std::string ToString() const override;
+
+  std::string ToString(bool verbose) const override;
 
  private:
   FuncGraphPtr func_graph_;
@@ -290,6 +296,8 @@ class MS_CORE_API PartialAbstractClosure final : public AbstractFuncAtom {
 
   std::string ToString() const override;
 
+  std::string ToString(bool verbose) const override;
+
  protected:
   ValuePtr RealBuildValue() const override { return fn_->BuildValue(); }
 
@@ -359,6 +367,46 @@ class MS_CORE_API ShardTransformedAbstractClosure final : public AbstractFuncAto
 
  private:
   AbstractFuncAtomPtr fn_;
+};
+
+/// \brief VmapTransformedAbstractClosure defines interface for abstract of Function
+/// transformed through the application of Vmap.
+class MS_CORE_API VmapTransformedAbstractClosure final : public AbstractFuncAtom {
+ public:
+  /// \brief Constructor of VmapTransformedAbstractClosure
+  ///
+  /// \param[in] fn The AbstractFuncAtom transformed through the application of Vmap.
+  explicit VmapTransformedAbstractClosure(const AbstractFuncAtomPtr &fn, const ValuePtr &in_axes,
+                                          const ValuePtr &out_axes)
+      : fn_(fn), in_axes_(in_axes), out_axes_(out_axes) {}
+
+  /// \brief Destructor of VmapTransformedAbstractClosure
+  ~VmapTransformedAbstractClosure() override = default;
+  MS_DECLARE_PARENT(VmapTransformedAbstractClosure, AbstractFuncAtom)
+
+  /// \brief Get the AbstractFuncAtom VmapTransformedAbstractClosure corresponding to.
+  ///
+  /// \return The AbstractFuncAtom VmapTransformedAbstractClosure corresponding to.
+  AbstractFuncAtomPtr fn() { return fn_; }
+
+  ValuePtr in_axes() { return in_axes_; }
+
+  ValuePtr out_axes() { return out_axes_; }
+
+  AbstractFunctionPtr Copy() const override {
+    return std::make_shared<VmapTransformedAbstractClosure>(fn_, in_axes_, out_axes_);
+  }
+
+  bool operator==(const AbstractFunction &other) const override;
+
+  std::size_t hash() const override;
+
+  std::string ToString() const override { return "Vmap(" + fn_->ToString() + ")"; }
+
+ private:
+  AbstractFuncAtomPtr fn_;
+  ValuePtr in_axes_;
+  ValuePtr out_axes_;
 };
 
 /// \brief VirtualAbstractClosure defines interface for function with an explicitly

@@ -22,7 +22,7 @@
 #include <string>
 #include <unordered_map>
 #include <vector>
-#include "backend/optimizer/common/pass.h"
+#include "backend/common/optimizer/pass.h"
 #include "tools/converter/converter_flags.h"
 #include "tools/optimizer/common/format_utils.h"
 #include "tools/optimizer/graph/infershape_pass.h"
@@ -33,7 +33,7 @@ namespace opt {
 class ToFormatBase : public Pass {
  public:
   explicit ToFormatBase(FmkType fmk_type = converter::kFmkTypeMs, bool train_flag = false,
-                        std::string pass_name = "ToFormatBase")
+                        const std::string &pass_name = "ToFormatBase")
       : Pass(pass_name), fmk_type_(fmk_type), train_flag_(train_flag) {}
   ~ToFormatBase() override = default;
   bool Run(const FuncGraphPtr &func_graph) override;

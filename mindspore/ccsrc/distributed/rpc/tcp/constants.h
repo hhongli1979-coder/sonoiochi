@@ -20,12 +20,16 @@
 #include <string>
 #include <csignal>
 #include <queue>
+#include <memory>
+#include <functional>
 
 #include "actor/log.h"
+#include "actor/msg.h"
 
 namespace mindspore {
 namespace distributed {
 namespace rpc {
+using MessageHandler = std::function<void(const std::shared_ptr<MessageBase> &)>;
 using DeleteCallBack = void (*)(const std::string &from, const std::string &to);
 using ConnectionCallBack = void (*)(void *conn);
 

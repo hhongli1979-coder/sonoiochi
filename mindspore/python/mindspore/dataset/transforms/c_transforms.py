@@ -63,7 +63,12 @@ class OneHot(TensorOperation):
             It should be larger than the largest label number in the dataset.
 
     Raises:
-        RuntimeError: feature size is bigger than num_classes.
+        TypeError: `num_classes` is not of type int.
+        RuntimeError: Input tensor is not of type int.
+        RuntimeError: Input tensor is not a 1-D tensor.
+
+    Supported Platforms:
+        ``CPU``
 
     Examples:
         >>> # Assume that dataset has 10 classes, thus the label ranges from 0 to 9
@@ -87,6 +92,12 @@ class Fill(TensorOperation):
     Args:
         fill_value (Union[str, bytes, int, float, bool]) : scalar value
             to fill the tensor with.
+
+    Raises:
+        TypeError: If `fill_value` is not of type str, float, bool, int or bytes.
+
+    Supported Platforms:
+        ``CPU``
 
     Examples:
         >>> import numpy as np
@@ -115,6 +126,12 @@ class TypeCast(TensorOperation):
 
     Args:
         data_type (mindspore.dtype): mindspore.dtype to be cast to.
+
+    Raises:
+        TypeError: If `data_type` is not of type bool, int, float or string.
+
+    Supported Platforms:
+        ``CPU``
 
     Examples:
         >>> import numpy as np
@@ -183,6 +200,12 @@ class Slice(TensorOperation):
             4.  :py:obj:`None`: Slice the whole dimension. Similar to :py:obj:`[:]` in Python indexing.
             5.  :py:obj:`Ellipsis`: Slice the whole dimension, same result with `None`.
 
+    Raises:
+        TypeError: If `slices` is not of type int, list[int], slice, None or Ellipsis.
+
+    Supported Platforms:
+        ``CPU``
+
     Examples:
         >>> # Data before
         >>> # |   col   |
@@ -250,7 +273,15 @@ class Mask(TensorOperation):
             Relational.GT, Relational.LE, Relational.GE], take Relational.EQ as example, EQ refers to equal.
         constant (Union[str, int, float, bool]): Constant to be compared to.
             Constant will be cast to the type of the input tensor.
-        dtype (mindspore.dtype, optional): Type of the generated mask (Default mstype.bool\_).
+        dtype (mindspore.dtype, optional): Type of the generated mask. Default: mindspore.dtype.bool\_.
+
+    Raises:
+        TypeError: `operator` is not of type Relational.
+        TypeError: `constant` is not of type string int, float or bool.
+        TypeError: `dtype` is not of type mindspore.dtype.
+
+    Supported Platforms:
+        ``CPU``
 
     Examples:
         >>> from mindspore.dataset.transforms.c_transforms import Relational
@@ -289,6 +320,15 @@ class PadEnd(TensorOperation):
         pad_value (Union[str, bytes, int, float, bool], optional): Value used to pad. Default to 0 or empty
             string in case of tensors of strings.
 
+    Raises:
+        TypeError: If `pad_shape` is not of type list.
+        TypeError: If `pad_value` is not of type str, float, bool, int or bytes.
+        TypeError: If elements of `pad_shape` is not of type int.
+        ValueError: If elements of `pad_shape` is not of positive.
+
+    Supported Platforms:
+        ``CPU``
+
     Examples:
         >>> # Data before
         >>> # |   col   |
@@ -325,6 +365,14 @@ class Concatenate(TensorOperation):
             (Default=None).
         append (numpy.array, optional): NumPy array to be appended to the already concatenated tensors (Default=None).
 
+    Raises:
+        TypeError: If `axis` is of type int.
+        TypeError: If `prepend` not of type numpy.ndarray.
+        TypeError: If `append` not of type numpy.ndarray.
+
+    Supported Platforms:
+        ``CPU``
+
     Examples:
         >>> import numpy as np
         >>> # concatenate string
@@ -349,6 +397,12 @@ class Concatenate(TensorOperation):
 class Duplicate(TensorOperation):
     """
     Duplicate the input tensor to output, only support transform one column each time.
+
+    Raises:
+        RuntimeError: If given tensor has two columns.
+
+    Supported Platforms:
+        ``CPU``
 
     Examples:
         >>> # Data before
@@ -389,6 +443,12 @@ class Unique(TensorOperation):
     Note:
         Call batch op before calling this function.
 
+    Raises:
+        RuntimeError: If given Tensor has two columns.
+
+    Supported Platforms:
+        ``CPU``
+
     Examples:
         >>> # Data before
         >>> # |  x                 |
@@ -406,7 +466,6 @@ class Unique(TensorOperation):
         >>> # +---------+-----------------+---------+
         >>> # | [0,1,2,3] | [0,1,2,1,2,3] | [1,2,2,1]
         >>> # +---------+-----------------+---------+
-
     """
 
     def parse(self):
@@ -419,6 +478,15 @@ class Compose(TensorOperation):
 
     Args:
         transforms (list): List of transformations to be applied.
+
+    Raises:
+        TypeError: If `transforms` is not of type list.
+        ValueError: If `transforms` is empty.
+        TypeError: If elements of `transforms` are neither Python callable objects nor data
+            processing operations in c_transforms.
+
+    Supported Platforms:
+        ``CPU``
 
     Examples:
         >>> compose = c_transforms.Compose([c_vision.Decode(), c_vision.RandomCrop(512)])
@@ -447,6 +515,17 @@ class RandomApply(TensorOperation):
         transforms (list): List of transformations to be applied.
         prob (float, optional): The probability to apply the transformation list (default=0.5).
 
+    Raises:
+        TypeError: If `transforms` is not of type list.
+        ValueError: If `transforms` is empty.
+        TypeError: If elements of `transforms` are neither Python callable objects nor data
+            processing operations in c_transforms.
+        TypeError: If `prob` is not of type bool.
+        ValueError: If `prob` is not in range [0.0, 1.0].
+
+    Supported Platforms:
+        ``CPU``
+
     Examples:
         >>> rand_apply = c_transforms.RandomApply([c_vision.RandomCrop(512)])
         >>> image_folder_dataset = image_folder_dataset.map(operations=rand_apply)
@@ -473,6 +552,15 @@ class RandomChoice(TensorOperation):
 
     Args:
         transforms (list): List of transformations to be chosen from to apply.
+
+    Raises:
+        TypeError: If `transforms` is not of type list.
+        ValueError: If `transforms` is empty.
+        TypeError: If elements of `transforms` are neither Python callable objects nor data
+            processing operations in c_transforms.
+
+    Supported Platforms:
+        ``CPU``
 
     Examples:
         >>> rand_choice = c_transforms.RandomChoice([c_vision.CenterCrop(50), c_vision.RandomCrop(512)])
@@ -501,6 +589,14 @@ class Plugin(TensorOperation):
         lib_path (str): Path to .so file which is compiled to support MindData plugin.
         func_name (str): Name of the function to load from the .so file.
         user_args (str, optional): Serialized args to pass to the plugin. Only needed if "func_name" requires one.
+
+    Raises:
+        TypeError: If `lib_path` is of type string.
+        TypeError: If `func_name` not of type string.
+        TypeError: If `user_args` not of type string.
+
+    Supported Platforms:
+        ``CPU``
 
     Examples:
         >>> plugin = c_transforms.Plugin("pluginlib.so", "PluginDecode")

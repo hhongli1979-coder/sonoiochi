@@ -28,18 +28,20 @@ namespace dataset {
 // Constructor for CityscapesNode
 CityscapesNode::CityscapesNode(const std::string &dataset_dir, const std::string &usage,
                                const std::string &quality_mode, const std::string &task, bool decode,
-                               std::shared_ptr<SamplerObj> sampler, std::shared_ptr<DatasetCache> cache)
-    : MappableSourceNode(std::move(cache)),
+                               const std::shared_ptr<SamplerObj> &sampler, const std::shared_ptr<DatasetCache> &cache)
+    : MappableSourceNode(cache),
       dataset_dir_(dataset_dir),
       usage_(usage),
       quality_mode_(quality_mode),
       task_(task),
-      sampler_(sampler),
-      decode_(decode) {}
+      decode_(decode),
+      sampler_(sampler) {}
 
 std::shared_ptr<DatasetNode> CityscapesNode::Copy() {
   std::shared_ptr<SamplerObj> sampler = (sampler_ == nullptr) ? nullptr : sampler_->SamplerCopy();
   auto node = std::make_shared<CityscapesNode>(dataset_dir_, usage_, quality_mode_, task_, decode_, sampler, cache_);
+  node->SetNumWorkers(num_workers_);
+  node->SetConnectorQueueSize(connector_que_size_);
   return node;
 }
 
@@ -127,6 +129,7 @@ Status CityscapesNode::to_json(nlohmann::json *out_json) {
   RETURN_IF_NOT_OK(sampler_->to_json(&sampler_args));
   args["sampler"] = sampler_args;
   args["num_parallel_workers"] = num_workers_;
+  args["connector_queue_size"] = connector_que_size_;
   args["dataset_dir"] = dataset_dir_;
   args["usage"] = usage_;
   args["quality_mode"] = quality_mode_;

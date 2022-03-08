@@ -25,14 +25,15 @@
 
 namespace mindspore {
 namespace dataset {
-
 class SkipNode : public DatasetNode {
  public:
+  explicit SkipNode(int32_t count);
+
   /// \brief Constructor
   explicit SkipNode(std::shared_ptr<DatasetNode> child, int32_t count);
 
   /// \brief Destructor
-  ~SkipNode() = default;
+  ~SkipNode() override = default;
 
   /// \brief Node name getter
   /// \return Name of the current node
@@ -57,7 +58,7 @@ class SkipNode : public DatasetNode {
 
   /// \brief Getter
   /// \return Number of rows to skip
-  const int32_t Count() const { return skip_count_; }
+  int32_t Count() const { return skip_count_; }
 
   /// \brief Base-class override for GetDatasetSize
   /// \param[in] size_getter Shared pointer to DatasetSizeGetter
@@ -96,10 +97,12 @@ class SkipNode : public DatasetNode {
   static Status from_json(nlohmann::json json_obj, std::shared_ptr<DatasetNode> ds,
                           std::shared_ptr<DatasetNode> *result);
 
+  void SetFirstEpochOnly(bool flag) { first_epoch_only_ = flag; }
+
  private:
   int32_t skip_count_;
+  bool first_epoch_only_ = false;
 };
-
 }  // namespace dataset
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_MINDDATA_DATASET_ENGINE_IR_DATASETOPS_SKIP_NODE_H_

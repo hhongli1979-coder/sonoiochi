@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -24,7 +24,7 @@
 #include "ir/param_info.h"
 #include "pipeline/jit/parse/data_converter.h"
 #include "pipeline/jit/parse/parse.h"
-#include "pipeline/jit/parse/python_adapter.h"
+#include "include/common/utils/python_adapter.h"
 #include "utils/any.h"
 #include "frontend/operator/ops.h"
 #include "frontend/optimizer/opt.h"
@@ -74,6 +74,13 @@ abstract::AbstractBasePtr ClassType::ToAbstract() {
 }
 
 namespace {
+std::string GetPyObjId(const py::object &obj) {
+  py::object out = python_adapter::CallPyFn(parse::PYTHON_MOD_PARSE_MODULE, parse::PYTHON_MOD_GET_OBJ_ID, obj);
+  if (py::isinstance<py::none>(out)) {
+    MS_LOG(EXCEPTION) << "Get pyobj failed";
+  }
+  return out.cast<std::string>();
+}
 // If any mixed precision flag add a cast node after the parameter node.
 // argument obj should be python Parameter object
 // it will be converted to Parameter node here
@@ -94,23 +101,40 @@ AnfNodePtr ResolveParameterObj(const FuncGraphPtr &func_graph, const py::object 
   if (py::isinstance<py::none>(name_attr)) {
     MS_LOG(EXCEPTION) << "Parameter object should have name attribute";
   }
-
+  auto obj_id = GetPyObjId(obj);
+  static std::vector<std::string> param_obj_ids;
   auto param_name = py::cast<std::string>(name_attr);
   auto top_func_graph = Parser::GetTopFuncGraph();
   // If the parameter node has been created , return it.
   AnfNodePtr para_node = nullptr;
   for (auto const &param : top_func_graph->parameters()) {
     auto param_node = dyn_cast<Parameter>(param);
-    if (param_node != nullptr && param_node->name() == param_name && !param_node->is_top_graph_param()) {
-      para_node = param;
-      MS_LOG(DEBUG) << "Found existing parameter for " << func_graph->ToString()
-                    << ", param: " << para_node->DebugString() << ", top_func_graph: " << top_func_graph->ToString();
-      break;
+    if (param_node != nullptr && param_node->name() == param_name) {
+      if (param_node->is_top_graph_param()) {
+        // If the name of the input of construct is same as the parameters,
+        // add suffix to the name of the input of construct.
+        string suffix_name = param_node->name() + "_$";
+        param_node->set_name(suffix_name);
+        param_node->debug_info()->set_name(suffix_name);
+        MS_LOG(DEBUG) << "Add suffix to the name of the input of construct " << func_graph->ToString()
+                      << ", input: " << param_node->DebugString();
+      } else {
+        // Exist two parameter object which name is the same.
+        if (std::find(param_obj_ids.begin(), param_obj_ids.end(), obj_id) == param_obj_ids.end()) {
+          MS_LOG(EXCEPTION) << "The parameter " << param_node->DebugString() << " , its name '" << param_name
+                            << "' already exists. Please set a unique name for the parameter.";
+        }
+        para_node = param;
+        MS_LOG(DEBUG) << "Found existing parameter for " << func_graph->ToString()
+                      << ", param: " << para_node->DebugString() << ", top_func_graph: " << top_func_graph->ToString();
+        break;
+      }
     }
   }
   if (para_node == nullptr) {
     auto node = top_func_graph->AddWeightParameter(param_name);
     auto value = py::cast<tensor::MetaTensorPtr>(obj);
+    param_obj_ids.emplace_back(obj_id);
     node->set_default_param(value);
     // Set abstract for parameter
     auto abs = value->ToAbstract();
@@ -193,7 +217,7 @@ bool ResolveObjectToNode(const FuncGraphPtr &func_graph, const py::object &obj, 
     output = NewCNode(std::move(args), func_graph);
   } else {
     ValuePtr convert_result = nullptr;
-    bool converted = ConvertData(obj, &convert_result, parse::python_adapter::UseSignatureInResolve());
+    bool converted = ConvertData(obj, &convert_result, python_adapter::UseSignatureInResolve());
     if (!converted) {
       MS_LOG(ERROR) << "Convert data failed";
       return false;
@@ -320,9 +344,33 @@ py::object GetObjectFromSequence(const NameSpacePtr &name_space, const SymbolPtr
   // It index is a value node, get the item of index directly.
   const std::string fn = PYTHON_MOD_GET_ITEM_FROM_SEQUENCE;
   const std::string module = "mindspore._extends.parse.parser";
-  int index = imm_value->value();
-  py::object item_obj = parse::python_adapter::GetPyFn(module, fn)(obj, py::int_(index));
+  auto index = imm_value->value();
+  py::object item_obj = python_adapter::GetPyFn(module, fn)(obj, py::int_(index));
   return item_obj;
+}
+
+AnfNodePtr ResolveSequenceWithAttr(const FuncGraphManagerPtr &manager, const py::object &obj,
+                                   const AnfNodePtr &resolve_node, const AnfNodePtr &attr,
+                                   const CNodePtr &operand_cnode) {
+  std::vector<AnfNodePtr> inputs;
+  inputs.push_back(NewValueNode(prim::kPrimMakeTuple));
+  auto sequence = obj.cast<py::sequence>();
+  // Incorporate if all elements of the sequence are Cell instances.
+  for (size_t i = 0; i < sequence.size(); ++i) {
+    if (!parse::data_converter::IsCellInstance(sequence[i])) {
+      return nullptr;
+    }
+    // Resolve Cell instance.
+    auto res = parse::ResolveCellWithAttr(manager, sequence[i], resolve_node, attr);
+    inputs.emplace_back(res);
+  }
+
+  constexpr auto prim_index = 0;
+  constexpr auto index_index = 2;
+  auto fg = operand_cnode->func_graph();
+  MS_EXCEPTION_IF_NULL(fg);
+  auto make_tuple_node = fg->NewCNodeInOrder(inputs);
+  return fg->NewCNodeInOrder({operand_cnode->input(prim_index), make_tuple_node, operand_cnode->input(index_index)});
 }
 
 std::pair<parse::NameSpacePtr, parse::SymbolPtr> GetNamespaceAndSymbol(const AnfNodePtr &node) {
@@ -392,7 +440,7 @@ AnfNodePtr ResolveCellWithAttr(const FuncGraphManagerPtr &manager, const py::obj
 
   const std::string fn = PYTHON_MOD_GET_MEMBER_NAMESPACE_SYMBOL;
   const std::string module = "mindspore._extends.parse.parser";
-  py::object namespace_obj = parse::python_adapter::GetPyFn(module, fn)(obj);
+  py::object namespace_obj = python_adapter::GetPyFn(module, fn)(obj);
   auto new_namespace = std::make_shared<NameSpace>(RESOLVE_NAMESPACE_NAME_CLASS_MEMBER, namespace_obj);
   std::string attr_as_string = GetValueNode<StringImmPtr>(attr)->value();
   auto new_symbol = std::make_shared<Symbol>(attr_as_string);
@@ -403,6 +451,18 @@ AnfNodePtr ResolveCellWithAttr(const FuncGraphManagerPtr &manager, const py::obj
   AnfNodePtr resolved_node = node->func_graph()->NewCNode(std::move(inputs));
   TraceManager::ClearParseOrResolveDebugInfo();
   return resolved_node;
+}
+
+bool IsResolveNodeWithGetItem(const AnfNodePtr &node) {
+  // Check if the node matches: {prim::kPrim::Resolve, ..., 'getitem'}.
+  if (IsPrimitiveCNode(node, prim::kPrimResolve)) {
+    constexpr size_t symbol_index = 2;
+    constexpr auto getitem_symbol = "getitem";
+    auto cnode = node->cast<CNodePtr>();
+    auto symbol = GetValueNode<parse::SymbolPtr>(cnode->input(symbol_index));
+    return symbol->symbol() == getitem_symbol;
+  }
+  return false;
 }
 
 namespace {
@@ -427,7 +487,7 @@ bool ResolveFuncGraph(const FuncGraphPtr &func_graph, const pipeline::ResourceBa
   opt::OptimizerPtr opt_resolve =
     opt::Optimizer::MakeOptimizer("opt_resolve", res, GetOptResolvePasses(irpass), false, false, false);
 
-  (void)parse::python_adapter::set_python_scoped();
+  (void)python_adapter::set_python_scoped();
 
   MS_EXCEPTION_IF_NULL(opt_resolve);
   (void)opt_resolve->step(func_graph, use_profile);

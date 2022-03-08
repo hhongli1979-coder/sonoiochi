@@ -21,16 +21,17 @@
 #include <string>
 #include "debug/anf_ir_utils.h"
 #include "debug/debugger/debugger.h"
-#include "runtime/device/gpu/gpu_device_address.h"
+#include "plugin/device/gpu/hal/device/gpu_device_address.h"
 #include "debug/data_dump/dump_json_parser.h"
 #ifdef ENABLE_D
 #include "debug/dump_data_builder.h"
 #endif
-#include "backend/session/anf_runtime_algorithm.h"
-#include "backend/kernel_compiler/kernel.h"
+#include "backend/common/session/anf_runtime_algorithm.h"
+#include "include/common/utils/anfalgo.h"
+#include "kernel/kernel.h"
 #include "debug/data_dump/e2e_dump.h"
-#include "utils/config_manager.h"
-#include "backend/session/session_basic.h"
+#include "include/common/utils/config_manager.h"
+#include "backend/common/session/session_basic.h"
 
 constexpr int kFailure = 1;
 
@@ -73,12 +74,12 @@ void LoadInputs(const CNodePtr &cnode, const KernelLaunchInfo *launch_info, uint
                 const DeviceContext *device_context) {
   // get inputs
   auto kernel_inputs = launch_info->inputs_;
-  auto input_size = AnfAlgo::GetInputTensorNum(cnode);
+  auto input_size = common::AnfAlgo::GetInputTensorNum(cnode);
   for (size_t j = 0; j < input_size; ++j) {
     auto input_kernel = cnode->input(j + 1);
     std::string input_kernel_name = GetKernelNodeName(input_kernel);
     auto addr = kernel_inputs[j];
-    auto type = AnfAlgo::GetOutputInferDataType(input_kernel, PARAMETER_OUTPUT_INDEX);
+    auto type = common::AnfAlgo::GetOutputInferDataType(input_kernel, PARAMETER_OUTPUT_INDEX);
     // For example, this happens with the Depend op
     if (type == kMetaTypeNone) {
       continue;
@@ -88,8 +89,8 @@ void LoadInputs(const CNodePtr &cnode, const KernelLaunchInfo *launch_info, uint
     auto device_addr = device_context->CreateDeviceAddress(addr->addr, addr->size, format, type);
     string input_tensor_name = input_kernel_name + ':' + "0";
     ShapeVector int_shapes = trans::GetRuntimePaddingShape(input_kernel, PARAMETER_OUTPUT_INDEX);
-    auto ret =
-      device_addr->LoadMemToHost(input_tensor_name, exec_order, format, int_shapes, type, 0, true, root_graph_id);
+    auto ret = device_addr->LoadMemToHost(input_tensor_name, UintToInt(exec_order), format, int_shapes, type, 0, true,
+                                          root_graph_id);
     if (!ret) {
       MS_LOG(ERROR) << "LoadMemToHost:"
                     << ", tensor_name:" << input_tensor_name << ", host_format:" << format << ".!";
@@ -107,14 +108,14 @@ void LoadOutputs(const CNodePtr &cnode, const KernelLaunchInfo *launch_info, uin
                  uint32_t root_graph_id, const DeviceContext *device_context) {
   // get outputs
   auto kernel_outputs = launch_info->outputs_;
-  auto output_size = AnfAlgo::GetOutputTensorNum(cnode);
-  auto node_name = AnfAlgo::GetCNodeName(cnode);
+  auto output_size = common::AnfAlgo::GetOutputTensorNum(cnode);
+  auto node_name = common::AnfAlgo::GetCNodeName(cnode);
   std::string kernel_name = GetKernelNodeName(cnode);
   std::vector<size_t> real_outputs = CheckRealOutput(node_name, output_size);
 
   for (size_t j : real_outputs) {
     auto addr = kernel_outputs[j];
-    auto type = AnfAlgo::GetOutputInferDataType(cnode, j);
+    auto type = common::AnfAlgo::GetOutputInferDataType(cnode, j);
     // For example, this happens with the Depend op
     if (type == kMetaTypeNone) {
       continue;
@@ -124,7 +125,8 @@ void LoadOutputs(const CNodePtr &cnode, const KernelLaunchInfo *launch_info, uin
     auto device_addr = device_context->CreateDeviceAddress(addr->addr, addr->size, format, type);
     string tensor_name = kernel_name + ':' + std::to_string(j);
     ShapeVector int_shapes = trans::GetRuntimePaddingShape(cnode, j);
-    auto ret = device_addr->LoadMemToHost(tensor_name, exec_order, format, int_shapes, type, j, false, root_graph_id);
+    auto ret =
+      device_addr->LoadMemToHost(tensor_name, UintToInt(exec_order), format, int_shapes, type, j, false, root_graph_id);
     if (!ret) {
       MS_LOG(ERROR) << "LoadMemToHost:"
                     << ", tensor_name:" << tensor_name << ", host_format:" << format << ".!";
@@ -159,12 +161,18 @@ bool CheckReadData(const CNodePtr &cnode) {
   return read_data;
 }
 
+bool IsDeviceTargetGPU() {
+  auto context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context);
+  return context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kGPUDevice;
+}
+
 /*
  * Feature group: Dump, Online debugger.
- * Target device group: GPU.
+ * Target device group: Ascend, GPU.
  * Runtime category: MindRT.
  * Description: Load inputs and outputs of the given node if needed and dump them if dump is enabled, then it performs
- * PostExecuteNode function on the given node.
+ * PostExecuteNode function on the given node for GPU.
  */
 void ReadDataAndDump(const CNodePtr &cnode, const KernelLaunchInfo *launch_info, uint32_t exec_order,
                      const DeviceContext *device_context) {
@@ -188,15 +196,23 @@ void ReadDataAndDump(const CNodePtr &cnode, const KernelLaunchInfo *launch_info,
   if (dump_enabled) {
     MS_EXCEPTION_IF_NULL(kernel_graph);
     auto graph_id = kernel_graph->graph_id();
-    debugger->DumpSingleNode(cnode, graph_id);
+    // for GPU, nodes are dumped in graph_id directory.
+    if (IsDeviceTargetGPU()) {
+      debugger->DumpSingleNode(cnode, graph_id);
+    } else {
+      // for Ascend, node are dumped in root_graph_id directory.
+      debugger->DumpSingleNode(cnode, root_graph_id, launch_info);
+    }
     // Clear Dumped data when online debugger is not enabled
     if (!debugger->debugger_enabled()) {
       debugger->ClearCurrentData();
     }
   }
-  // check if the node is last kernel
-  bool last_kernel = !AnfAlgo::IsInplaceNode(cnode, "skip");
-  debugger->PostExecuteNode(cnode, last_kernel);
+  if (IsDeviceTargetGPU()) {
+    // check if the node is last kernel
+    bool last_kernel = !common::AnfAlgo::IsInplaceNode(cnode, "skip");
+    debugger->PostExecuteNode(cnode, last_kernel);
+  }
 }
 
 /*
@@ -210,10 +226,7 @@ std::string CheckDatasetSinkMode(const KernelGraphPtr &graph_ptr) {
   std::string error_info = "";
   bool sink_mode = ConfigManager::GetInstance().dataset_mode() || graph_ptr->IsDatasetGraph();
   auto debugger = Debugger::GetInstance();
-  auto context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context);
-  bool is_gpu = (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kGPUDevice);
-  if (debugger->CheckDebuggerDumpEnabled() && sink_mode && is_gpu) {
+  if (debugger->CheckDebuggerDumpEnabled() && sink_mode && IsDeviceTargetGPU()) {
     error_info = "e2e_dump is not supported on GPU with dataset_sink_mode=True. Please set dataset_sink_mode=False";
   }
   if (debugger->CheckDebuggerEnabled() && sink_mode) {
@@ -250,17 +263,9 @@ void LoadDataForDebugger(const KernelGraphPtr &graph_ptr) {
 #endif
 }
 
-void DumpSetup(const KernelGraphPtr &graph) {
-  MS_LOG(DEBUG) << "Start!";
-  MS_EXCEPTION_IF_NULL(graph);
-  E2eDump::DumpSetup(graph.get());
-  MS_LOG(DEBUG) << "Finish!";
-}
-
 void Dump(const KernelGraphPtr &graph, uint32_t rank_id) {
   MS_LOG(DEBUG) << "Start!";
   MS_EXCEPTION_IF_NULL(graph);
-  E2eDump::DumpRunIter(graph, rank_id);
   E2eDump::DumpData(graph.get(), rank_id);
   MS_LOG(DEBUG) << "Finish!";
 }
@@ -280,7 +285,6 @@ uint32_t GetRankID() {
 void SuperKernelE2eDump(const KernelGraphPtr &graph) {
 #ifndef ENABLE_SECURITY
   Dump(graph, GetRankID());
-  DumpSetup(graph);
 #endif
 }
 
@@ -297,6 +301,7 @@ void SuperKernelE2eDump(const KernelGraphPtr &graph) {
  */
 int32_t DumpDataCallBack(const DumpChunk *dump_chunk, int32_t size) {
   MS_LOG(DEBUG) << "ADX DumpDataCallBack is called";
+  MS_LOG(DEBUG) << "The dump_chunk size is: " << size;
   string file_name = dump_chunk->fileName;
   uint32_t isLastChunk = dump_chunk->isLastChunk;
 

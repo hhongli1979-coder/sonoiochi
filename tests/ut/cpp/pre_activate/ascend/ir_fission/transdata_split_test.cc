@@ -17,15 +17,16 @@
 #include "common/backend_common_test.h"
 #include "common/py_func_graph_fetcher.h"
 #include "runtime/device/kernel_info.h"
-#include "backend/session/anf_runtime_algorithm.h"
-#include "backend/kernel_compiler/oplib/oplib.h"
+#include "backend/common/session/anf_runtime_algorithm.h"
+#include "kernel/oplib/oplib.h"
 #include "debug/anf_ir_dump.h"
 #include "utils/ms_context.h"
+#include "include/common/utils/anfalgo.h"
 
 #define private public
 #define protected public
-#include "backend/optimizer/ascend/format_type/insert_trans_op.h"
-#include "backend/optimizer/ascend/ir_fission/transdata_split.h"
+#include "plugin/device/ascend/optimizer/format_type/insert_trans_op.h"
+#include "plugin/device/ascend/optimizer/ir_fission/transdata_split.h"
 #undef private
 #undef protected
 
@@ -45,7 +46,7 @@ class MockInsertTransOpKernelSelectTrans4Dto5D : public KernelSelect {
   MockInsertTransOpKernelSelectTrans4Dto5D() = default;
   ~MockInsertTransOpKernelSelectTrans4Dto5D() override = default;
   void SelectKernel(const CNodePtr &cnode) override {
-    if (AnfAlgo::GetCNodeName(cnode) == "Four2Five") {
+    if (common::AnfAlgo::GetCNodeName(cnode) == "Four2Five") {
       KernelBuildInfoBuilder builder;
       builder.SetInputsFormat({"NCHW"});
       builder.SetInputsDeviceType({kFloat16->type_id()});
@@ -73,7 +74,7 @@ class MockTransdataSplitKernelSelect : public KernelSelect {
   MockTransdataSplitKernelSelect() = default;
   ~MockTransdataSplitKernelSelect() override = default;
   void SelectKernel(const CNodePtr &cnode) override {
-    if (AnfAlgo::GetCNodeName(cnode) == kTransDataOpName) {
+    if (common::AnfAlgo::GetCNodeName(cnode) == kTransDataOpName) {
       KernelBuildInfoBuilder builder;
       builder.SetInputsFormat({"NCHW"});
       builder.SetInputsDeviceType({kFloat16->type_id()});

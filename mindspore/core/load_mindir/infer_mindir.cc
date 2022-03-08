@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -24,6 +24,7 @@
 #include "abstract/abstract_function.h"
 #include "ops/primitive_c.h"
 #include "abstract/abstract_value.h"
+#include "utils/ms_context.h"
 
 namespace mindspore {
 namespace {
@@ -100,7 +101,7 @@ bool MindIREngine::InferShape(const AbstractBasePtrList &args) {
     MS_LOG(DEBUG) << "Finish to Infere.";
     return true;
   }
-  MS_LOG(WARNING) << "Not finished to infer: " << todo_.size();
+  MS_LOG(INFO) << "Not finished to infer: " << todo_.size();
   for (const auto &node : todo_) {
     MS_LOG(DEBUG) << "Node uninfered: " << node->DebugString();
   }
@@ -116,8 +117,8 @@ void MindIREngine::Init(const AbstractBasePtrList &args) {
     if (node->isa<CNode>()) {
       auto cnode = node->cast<CNodePtr>();
       MS_EXCEPTION_IF_NULL(cnode);
-      todo_.insert(node);
-      node_input_depends_[node] = cnode->inputs().size();
+      (void)todo_.insert(node);
+      node_input_depends_[node] = SizeToInt(cnode->inputs().size());
     } else if (node->isa<Parameter>()) {
       auto param = node->cast<ParameterPtr>();
       MS_EXCEPTION_IF_NULL(param);
@@ -127,7 +128,7 @@ void MindIREngine::Init(const AbstractBasePtrList &args) {
         ready_.push_back(node);
       } else {
         node_input_depends_[node] = 1;
-        todo_.insert(node);
+        (void)todo_.insert(node);
       }
     } else {
       // Value Node
@@ -170,18 +171,18 @@ AbstractBasePtr MindIREngine::InferPrimitiveShape(const PrimitivePtr &prim, cons
     }
     if (raise_exception_) {
       MS_LOG(EXCEPTION) << "Get infer shape function failed, primitive name:" << prim->name()
-                        << " primitive type:" << prim->type_name() << " It will keep the prevalue witch danger.";
+                        << " primitive type:" << prim->type_name() << " It will keep the previous value with danger.";
     } else {
-      MS_LOG(WARNING) << "Get infer shape function failed, primitive name:" << prim->name()
-                      << " primitive type:" << prim->type_name() << " It will keep the prevalue witch danger.";
+      MS_LOG(INFO) << "Get infer shape function failed, primitive name:" << prim->name()
+                   << " primitive type:" << prim->type_name() << " It will keep the previous value with danger.";
     }
   } catch (const std::exception &ex) {
     if (raise_exception_) {
       MS_LOG(EXCEPTION) << "Catch primitive:" << prim->ToString() << " InferPrimitiveShape exception:" << ex.what()
-                        << " It will keep the prevalue witch danger.";
+                        << " It will keep the previous value with danger.";
     } else {
-      MS_LOG(WARNING) << "Catch primitive:" << prim->ToString() << " InferPrimitiveShape exception:" << ex.what()
-                      << " It will keep the prevalue witch danger.";
+      MS_LOG(INFO) << "Catch primitive:" << prim->ToString() << " InferPrimitiveShape exception:" << ex.what()
+                   << " It will keep the previous value with danger.";
     }
   }
   return nullptr;
@@ -192,7 +193,7 @@ void MindIREngine::EvalCommonPrimitive(const PrimitivePtr &prim, const CNodePtr 
   AbstractBasePtrList args_spec_list;
   // Args has been resolved by partial
   if (args != nullptr) {
-    args_spec_list.insert(args_spec_list.end(), args->begin(), args->end());
+    (void)args_spec_list.insert(args_spec_list.end(), args->begin(), args->end());
   } else {
     (void)std::transform(node->inputs().begin() + 1, node->inputs().end(), std::back_inserter(args_spec_list),
                          [this](const AnfNodePtr &arg) { return infer_resut_[arg]; });
@@ -202,7 +203,7 @@ void MindIREngine::EvalCommonPrimitive(const PrimitivePtr &prim, const CNodePtr 
   auto result = InferPrimitiveShape(prim, args_spec_list);
   if (result == nullptr) {
     MS_LOG(INFO) << node->ToString()
-                 << " can't be inferred shape. It will keep the prevalue witch danger. Prim: " << prim->ToString();
+                 << " can't be inferred shape. It will keep the previous value with danger. Prim: " << prim->ToString();
     result = node->abstract();
   }
   SaveNodeInferResult(node, result);
@@ -220,7 +221,7 @@ void MindIREngine::EvalReturnPrimitive(const CNodePtr &node) {
       MS_LOG_TRY_CATCH_SCOPE;
       result = result->Join(it->second);
     } catch (const std::exception &e) {
-      MS_LOG(WARNING) << "Join abstract for return node " << node->DebugString() << " failed, exception: " << e.what();
+      MS_LOG(INFO) << "Join abstract for return node " << node->DebugString() << " failed, exception: " << e.what();
     }
   }
   this->func_graph_result_[funcName] = result;
@@ -244,7 +245,7 @@ void MindIREngine::EvalPartialPrimitive(const CNodePtr &node, const AbstractBase
       MS_LOG(EXCEPTION) << (*args)[0]->ToString() << " is not a function abstract.";
     }
     AbstractBasePtrList partial_args_list;
-    partial_args_list.insert(partial_args_list.end(), args->begin() + 1, args->end());
+    (void)partial_args_list.insert(partial_args_list.end(), args->begin() + 1, args->end());
     auto partial_func = std::make_shared<abstract::PartialAbstractClosure>(real_func, partial_args_list, node);
     SaveNodeInferResult(node, partial_func);
     return;
@@ -270,14 +271,14 @@ void MindIREngine::EvalPartialAbastract(const abstract::PartialAbstractClosurePt
   AbstractBasePtrListPtr partial_args_list = std::make_shared<AbstractBasePtrList>();
   // Join arguments in partial and the rest arguments from args_conf_list.
   auto func_args = func->args();
-  partial_args_list->insert(partial_args_list->end(), func_args.begin(), func_args.end());
+  (void)partial_args_list->insert(partial_args_list->end(), func_args.begin(), func_args.end());
   if (args == nullptr) {
     // Not Recursive
     (void)std::transform(node->inputs().begin() + 1, node->inputs().end(), std::back_inserter(*partial_args_list),
                          [this](const AnfNodePtr &arg) { return infer_resut_[arg]; });
   } else {
     // Recursive
-    partial_args_list->insert(partial_args_list->end(), args->begin(), args->end());
+    (void)partial_args_list->insert(partial_args_list->end(), args->begin(), args->end());
   }
 
   // Get real function
@@ -305,7 +306,7 @@ void MindIREngine::SaveNodeInferResult(const AnfNodePtr &node, const AbstractBas
       }
     }
   } catch (const std::exception &e) {
-    MS_LOG(WARNING) << "Join abstract for node " << node->DebugString() << " failed, exception: " << e.what();
+    MS_LOG(INFO) << "Join abstract for node " << node->DebugString() << " failed, exception: " << e.what();
     return;
   }
 
@@ -337,7 +338,7 @@ bool MindIREngine::CheckCNodeNotReady(const CNodePtr &node) {
     depend += infer_resut_.find(input) != infer_resut_.end() ? 0 : 1;
   }
   this->node_input_depends_[node] = depend;
-  return depend;
+  return depend != 0;
 }
 
 void MindIREngine::EvalFuncGraphAbastract(const abstract::FuncGraphAbstractClosurePtr &func, const CNodePtr &node,
@@ -354,7 +355,7 @@ void MindIREngine::EvalFuncGraphAbastract(const abstract::FuncGraphAbstractClosu
     SaveNodeInferResult(node, it->second);
 
     // Process only one return valueNode function graph
-    auto func_inputs = func->func_graph()->get_inputs();
+    auto func_inputs = func->func_graph()->parameters();
     // args has been resolved in partial.
     if (args != nullptr) {
       if (func_inputs.size() != args->size()) {
@@ -364,7 +365,7 @@ void MindIREngine::EvalFuncGraphAbastract(const abstract::FuncGraphAbstractClosu
       for (size_t i = 0; i < func_inputs.size(); ++i) {
         infer_resut_[func_inputs[i]] =
           (*args)[i];  // Not use SaveNodeInferResult because this function has been evaluated.
-        todo_.erase(func_inputs[i]);
+        (void)todo_.erase(func_inputs[i]);
       }
       return;
     }
@@ -376,7 +377,7 @@ void MindIREngine::EvalFuncGraphAbastract(const abstract::FuncGraphAbstractClosu
     }
     for (size_t i = 0; i < func_inputs.size(); ++i) {
       infer_resut_[func_inputs[i]] = infer_resut_[cnode_inputs[i + 1]];
-      todo_.erase(func_inputs[i]);
+      (void)todo_.erase(func_inputs[i]);
     }
     return;
   }
@@ -384,13 +385,13 @@ void MindIREngine::EvalFuncGraphAbastract(const abstract::FuncGraphAbstractClosu
   // Be handling
   auto visitIt = func_graph_visited_.find(funcName);
   if (visitIt != func_graph_visited_.end()) {
-    visitIt->second.insert(node);
+    (void)visitIt->second.insert(node);
     return;
   }
   func_graph_visited_[funcName] = std::set<AnfNodePtr>({node});
 
   // Call the funcGraph
-  auto func_inputs = func->func_graph()->get_inputs();
+  auto func_inputs = func->func_graph()->parameters();
 
   // args has been resolved in partial.
   if (args != nullptr) {
@@ -477,7 +478,7 @@ void MindIREngine::EvalAbstractFunction(const abstract::AbstractFuncAtomPtr &fun
 }
 
 void MindIREngine::UpdateReady(const AnfNodePtr &node) {
-  todo_.erase(node);
+  (void)todo_.erase(node);
   auto it = nodeuser_map_.find(node);
   if (it == nodeuser_map_.end()) {
     return;
@@ -527,5 +528,38 @@ bool InferMindir(const FuncGraphPtr &root, const AbstractBasePtrList &args, bool
   auto engine = std::make_shared<MindIREngine>(root);
   engine->SetException(raise_exception);
   return engine->InferShape(args);
+}
+
+bool ValidMindir(const FuncGraphPtr &root) {
+  if (MsContext::GetInstance() == nullptr) {
+    MS_LOG(INFO) << "MsContext::GetInstance() is nullptr.";
+    MsContext::device_type_seter([](std::shared_ptr<MsContext> &device_type_seter) {
+      device_type_seter.reset(new (std::nothrow) MsContext("vm", kCPUDevice));
+    });
+  }
+  MS_EXCEPTION_IF_NULL(root);
+  auto manager = root->manager();
+  if (manager == nullptr) {
+    manager = MakeManager();
+    manager->AddFuncGraph(root, true);
+  }
+  abstract::AbstractBasePtrList func_args;
+  const auto inputs = root->get_inputs();
+  (void)std::transform(inputs.begin(), inputs.end(), std::back_inserter(func_args),
+                       [](const AnfNodePtr &arg) -> AbstractBasePtr {
+                         MS_EXCEPTION_IF_NULL(arg);
+                         if (arg->abstract() == nullptr) {
+                           MS_LOG(ERROR) << "The parameter's abstract is null:" << arg->DebugString();
+                         }
+                         MS_EXCEPTION_IF_NULL(arg->abstract());
+                         return arg->abstract();
+                       });
+  auto valid = InferMindir(root, func_args);
+  if (!valid) {
+    MS_LOG(ERROR) << "There is some wrong in the mindir. " << root->ToString() << " : " << root.get();
+    return false;
+  }
+  MS_LOG(DEBUG) << "Success to valid the mindir. " << root->ToString() << " : " << root.get();
+  return true;
 }
 }  // namespace mindspore

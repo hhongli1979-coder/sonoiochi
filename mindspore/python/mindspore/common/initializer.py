@@ -324,7 +324,7 @@ class HeNormal(Initializer):
     For details of HeUniform algorithm, please check `<https://arxiv.org/abs/1502.01852>`_.
 
     Args:
-        negative_slope (int, float, bool): The negative slope of the rectifier used after this layer
+        negative_slope (int, float): The negative slope of the rectifier used after this layer
             (only used when `nonlinearity` is 'leaky_relu'). Default: 0.
         mode (str): Either 'fan_in' or 'fan_out'. Choosing 'fan_in' preserves the magnitude of the
             variance of the weights in the forward pass. Choosing 'fan_out' preserves the magnitudes
@@ -379,7 +379,7 @@ class Constant(Initializer):
 @_register()
 class Identity(Initializer):
     """
-    Initialize a 2 dimension identity matrix to fill the input tensor.
+    Generates a 2 dimension identity matrix array in order to initialize a tensor.
 
     Raises:
         ValueError: If the dimension of input tensor is not equal to 2.
@@ -401,8 +401,8 @@ class Identity(Initializer):
 @_register()
 class Sparse(Initializer):
     """
-    Initialize a 2 dimension sparse matrix to fill the input tensor. The non-zero positions will be filled with
-    the value sampled from the normal distribution :math:`{N}(0, 0.01)`
+    Generates a 2 dimension sparse matrix array in order to initialize a tensor. The non-zero positions
+    will be filled with the value sampled from the normal distribution :math:`{N}(0, 0.01)`
 
     Args:
          sparsity (float): The fraction of elements being set to zero in each column.
@@ -436,8 +436,10 @@ class Sparse(Initializer):
 
 @_register()
 class Dirac(Initializer):
-    """Initialize input tensor with the Dirac delta function. It tries to preserves the identity of
-    input for convolution layers. For group convolution, each group of channels will be preserved respectively.
+    """
+    Generates an array with the Dirac delta function in order to initialize a tensor.
+    It tries to preserves the identity of input for convolution layers.
+    For group convolution, each group of channels will be preserved respectively.
 
     Args:
         groups (int): The number of group in convolution layer. Default: 1.
@@ -487,8 +489,9 @@ class Dirac(Initializer):
 @_register()
 class Orthogonal(Initializer):
     r"""
-    Initialize a (semi) orthogonal matrix to fill the input tensor. The dimension of input tensor must have at least 2
-    dimensions. If the dimension is greater than 2, the trailing dimensions will be flattened.
+    Generates a (semi) orthogonal matrix array in order to initialize a tensor.
+    The dimension of input tensor must have at least 2 dimensions.
+    If the dimension is greater than 2, the trailing dimensions will be flattened.
 
     Args:
          gain (float): An optional scaling factor. Default: 1.
@@ -532,7 +535,7 @@ class Orthogonal(Initializer):
 @_register()
 class VarianceScaling(Initializer):
     r"""
-    Randomly initialize an array with scaling to fill the input tensor.
+    Generates an random array with scaling in order to initialize a tensor.
     When distribution is truncated_normal or untruncated_normal, the value will be sampled from truncated or
     untruncated normal distribution with a mean of 0 and a scaled standard deviation :math:`stddev = sqrt(scale/n)`.
     :math:`n` will be the number of input units if mode is fan_in, the number of output units if mode is fan_out,
@@ -543,7 +546,8 @@ class VarianceScaling(Initializer):
     Args:
         scale (float): The scaling factor. Default: 1.0.
         mode (str): Should be 'fan_in', 'fan_out' or 'fan_avg'. Default: 'fan_in'.
-        distribution(str): The type of distribution chose to sample values. Default: 'truncated_normal'.
+        distribution(str): The type of distribution chose to sample values. It should be
+            'uniform', 'truncated_normal' or 'untruncated_normal'. Default: 'truncated_normal'.
 
     Raises:
         ValueError: If scale is not greater than 0.
@@ -703,11 +707,15 @@ def initializer(init, shape=None, dtype=mstype.float32):
 
 
     Examples:
+        >>> import numpy as np
         >>> import mindspore
+        >>> from mindspore import Tensor
         >>> from mindspore.common.initializer import initializer, One
-        >>> tensor1 = initializer('ones', [1, 2, 3], mindspore.float32)
-        >>> tensor2 = initializer(One(), [1, 2, 3], mindspore.float32)
-        >>> tensor3 = initializer(0, [1, 2, 3], mindspore.float32)
+        >>> data = Tensor(np.zeros([1, 2, 3]), mindspore.float32)
+        >>> tensor1 = initializer(data, [1, 2, 3], mindspore.float32)
+        >>> tensor2 = initializer('ones', [1, 2, 3], mindspore.float32)
+        >>> tensor3 = initializer(One(), [1, 2, 3], mindspore.float32)
+        >>> tensor4 = initializer(0, [1, 2, 3], mindspore.float32)
     """
     if not isinstance(init, (Tensor, numbers.Number, str, Initializer)):
         raise TypeError("The type of the 'init' argument should be 'Tensor', 'number', 'string' "

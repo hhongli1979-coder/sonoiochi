@@ -71,7 +71,8 @@ STATUS AddAttrToInput(const FuncGraphPtr &func_graph, const CNodePtr &cnode, int
   return lite::RET_OK;
 }
 
-STATUS ReplaceInt64ParameterNode(const FuncGraphPtr &func_graph, const ParameterPtr &param_node) {
+STATUS ReplaceTypeParameterNode(const FuncGraphPtr &func_graph, const ParameterPtr &param_node, TypeId input,
+                                TypeId output) {
   MS_ASSERT(func_graph != nullptr);
   MS_ASSERT(param_node != nullptr);
   if (param_node->abstract() == nullptr) {
@@ -87,8 +88,8 @@ STATUS ReplaceInt64ParameterNode(const FuncGraphPtr &func_graph, const Parameter
     MS_LOG(ERROR) << "get typePtr failed.";
     return lite::RET_NULL_PTR;
   }
-  if (abstract_tensor->element()->GetTypeTrack()->type_id() != kNumberTypeInt64) {
-    MS_LOG(DEBUG) << "don't need to convert to int32.";
+  if (abstract_tensor->element()->GetTypeTrack()->type_id() != input) {
+    MS_LOG(DEBUG) << "The actual type is not the input type, don't need to convert.";
     return lite::RET_OK;
   }
   auto manager = func_graph->manager();
@@ -106,11 +107,16 @@ STATUS ReplaceInt64ParameterNode(const FuncGraphPtr &func_graph, const Parameter
       MS_LOG(ERROR) << "BuildParameterNode failed.";
       return lite::RET_NULL_PTR;
     }
-    manager->Replace(param_node, param_node_new);
+    if (!manager->Replace(param_node, param_node_new)) {
+      MS_LOG(ERROR) << "Replace param node failed.";
+      return lite::RET_ERROR;
+    }
     func_graph->DropNode(param_node);
   } else {
     // set graph input
-    param_node->abstract()->set_type(TypeIdToType(kNumberTypeInt32));
+    if (abstract_tensor->element()->GetTypeTrack()->type_id() == input) {
+      param_node->abstract()->set_type(TypeIdToType(output));
+    }
   }
   return lite::RET_OK;
 }
@@ -164,7 +170,10 @@ STATUS ReplaceConstant(const FuncGraphPtr &func_graph, const CNodePtr &cnode) {
   }
   auto manager = func_graph->manager();
   MS_ASSERT(manager != nullptr);
-  manager->Replace(cnode, param_node);
+  if (!manager->Replace(cnode, param_node)) {
+    MS_LOG(ERROR) << "Replace param node failed.";
+    return RET_ERROR;
+  }
   return lite::RET_OK;
 }
 
@@ -176,7 +185,7 @@ STATUS ReplaceTransposeWithGraphInput(const FuncGraphPtr &func_graph, const CNod
     return lite::RET_ERROR;
   }
   auto anf_node = cnode->input(1);
-  MS_ASSERT(anf_node != nullptr);
+  MS_CHECK_TRUE_MSG(anf_node != nullptr, lite::RET_ERROR, "cnode's input is a nullptr.");
   auto param_node = anf_node->cast<ParameterPtr>();
   if (param_node == nullptr || param_node->has_default()) {
     MS_LOG(DEBUG) << "input is not graph input";
@@ -226,7 +235,10 @@ STATUS ReplaceTransposeWithGraphInput(const FuncGraphPtr &func_graph, const CNod
     param_node->abstract()->set_shape(std::make_shared<abstract::Shape>(shape_vector));
     auto manager = func_graph->manager();
     MS_CHECK_TRUE_MSG(manager != nullptr, RET_ERROR, "funcgraph has no manager");
-    manager->Replace(cnode, param_node);
+    if (!manager->Replace(cnode, param_node)) {
+      MS_LOG(ERROR) << "Replace param node failed.";
+      return RET_ERROR;
+    }
   }
   return lite::RET_OK;
 }
@@ -293,6 +305,7 @@ STATUS AdjustStridedSlice(const FuncGraphPtr &func_graph, const CNodePtr &cnode)
       auto new_param_node = opt::BuildIntVecParameterNode(func_graph, steps, cnode->fullname_with_scope() + "_steps");
       if (new_param_node == nullptr) {
         MS_LOG(ERROR) << "new a parameter node failed.";
+        return lite::RET_ERROR;
       }
       manager->AddEdge(cnode, new_param_node);
       break;
@@ -306,7 +319,6 @@ STATUS AdjustStridedSlice(const FuncGraphPtr &func_graph, const CNodePtr &cnode)
 
 STATUS AdjustResize(bool *need_update_manager, const CNodePtr &cnode) {
   MS_ASSERT(cnode != nullptr);
-  MS_ASSERT(func_graph != nullptr);
   MS_CHECK_TRUE_RET(!cnode->inputs().empty(), lite::RET_ERROR);
   auto node = cnode->input(0);
   MS_ASSERT(node != nullptr);
@@ -354,7 +366,7 @@ STATUS AdjustResize(bool *need_update_manager, const CNodePtr &cnode) {
       MS_ASSERT(size_param != nullptr);
       bool is_scale_valid = ValidParameterNode(scale_param);
       bool is_size_valid = ValidParameterNode(size_param);
-      if (!(is_scale_valid ^ is_size_valid)) {
+      if (!(is_scale_valid || is_size_valid)) {
         MS_LOG(ERROR) << "One of scale and size should be specified.";
         return lite::RET_ERROR;
       }
@@ -381,7 +393,12 @@ bool OnnxInputAdjust::Adjust(const FuncGraphPtr &func_graph) {
   for (auto &node : node_list) {
     if (utils::isa<ParameterPtr>(node)) {
       auto param_node = node->cast<ParameterPtr>();
-      status = ReplaceInt64ParameterNode(func_graph, param_node);
+      status = ReplaceTypeParameterNode(func_graph, param_node, kNumberTypeFloat64, kNumberTypeFloat32);
+      if (status != lite::RET_OK) {
+        MS_LOG(ERROR) << "replace fp64 param node failed.";
+        return status;
+      }
+      status = ReplaceTypeParameterNode(func_graph, param_node, kNumberTypeInt64, kNumberTypeInt32);
       if (status != lite::RET_OK) {
         MS_LOG(ERROR) << "replace int64 param node failed.";
         return status;

@@ -2,7 +2,7 @@ add_compile_definitions(USE_ANDROID_LOG)
 if(MSLITE_ENABLE_V0)
     add_definitions(-DENABLE_V0)
 endif()
-include_directories(${CCSRC_DIR}/backend/kernel_compiler/cpu)
+include_directories(${CCSRC_DIR}/plugin/device/cpu/kernel)
 
 set(TOOLS_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../tools)
 
@@ -69,7 +69,7 @@ if(MSLITE_ENABLE_SERVER_INFERENCE)
     set(CXX_API_SRCS
             ${CXX_API_SRCS}
             ${CMAKE_CURRENT_SOURCE_DIR}/cxx_api/model_pool/predict_task_queue.cc
-            ${CMAKE_CURRENT_SOURCE_DIR}/cxx_api/model_pool/model_thread.cc
+            ${CMAKE_CURRENT_SOURCE_DIR}/cxx_api/model_pool/model_worker.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/cxx_api/model_pool/model_pool.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/cxx_api/model_pool/model_parallel_runner.cc
             )
@@ -131,11 +131,20 @@ set(LITE_SRC
         ${CMAKE_CURRENT_SOURCE_DIR}/cpu_info.cc
         )
 
+if(MSLITE_ENABLE_MODEL_ENCRYPTION)
+    set(LITE_SRC
+            ${LITE_SRC}
+            ${CMAKE_CURRENT_SOURCE_DIR}/common/decrypt.cc
+            ${CMAKE_CURRENT_SOURCE_DIR}/common/dynamic_library_loader.cc
+            )
+endif()
+
 if(MSLITE_ENABLE_SERVER_INFERENCE)
 set(LITE_SRC
         ${LITE_SRC}
         ${CMAKE_CURRENT_SOURCE_DIR}/runtime/dynamic_mem_allocator.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/runtime/dynamic_mem_manager.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/runtime/numa_adapter.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/pack_weight_manager.cc
         )
 endif()
@@ -271,8 +280,7 @@ set(TRAIN_SRC
         ${CMAKE_CURRENT_SOURCE_DIR}/train/classification_train_accuracy_monitor.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/train/train_export.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/train/opt_allocator.cc
-        ${TOOLS_DIR}/common/storage.cc
-        ${TOOLS_DIR}/common/meta_graph_serializer.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/common/storage.cc
         ${TOOLS_DIR}/converter/optimizer.cc
         ${TOOLS_DIR}/converter/legacy_optimizer/fusion/fusion_pass.cc
         ${TOOLS_DIR}/converter/legacy_optimizer/fusion/fusion_pattern.cc
@@ -458,14 +466,12 @@ if(MSLITE_ENABLE_RUNTIME_CONVERT)
     target_link_libraries(mindspore-lite
             quantizer_mid fusion_mid proto_mid graph_pass_mid preprocess_mid
             cpu_kernel_mid ccsrc_src_mid converter_src_mid anf_exporter_mid
-            config_parser_mid mslite_converter_plugin
-            -Wl,--whole-archive mindspore_core -Wl,--no-whole-archive
+            config_parser_mid mslite_converter_plugin mindspore_core
             mindspore::protobuf ${SECUREC_LIBRARY})
     target_link_libraries(mindspore-lite_static
             quantizer_mid fusion_mid proto_mid graph_pass_mid preprocess_mid
             cpu_kernel_mid ccsrc_src_mid converter_src_mid anf_exporter_mid
-            config_parser_mid mslite_converter_plugin
-            -Wl,--whole-archive mindspore_core -Wl,--no-whole-archive
+            config_parser_mid mslite_converter_plugin mindspore_core
             mindspore::protobuf ${SECUREC_LIBRARY})
     if(MSLITE_ENABLE_ACL)
         target_link_libraries(mindspore-lite lite_acl_mid

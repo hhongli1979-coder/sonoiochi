@@ -101,7 +101,7 @@ def run_e2e_dump():
         add = Net()
         add(Tensor(x), Tensor(y))
         if context.get_context("device_target") == "Ascend":
-            assert len(os.listdir(dump_file_path)) == 5
+            assert len(os.listdir(dump_file_path)) == 3
             output_name = "Add.Add-op*.0.0.*.output.0.DefaultFormat.npy"
         elif context.get_context("device_target") == "CPU":
             assert len(os.listdir(dump_file_path)) == 5
@@ -271,7 +271,7 @@ def test_dump_with_diagnostic_path():
             shutil.rmtree(diagnose_path)
         add = Net()
         add(Tensor(x), Tensor(y))
-        assert len(os.listdir(dump_file_path)) == 5
+        assert len(os.listdir(dump_file_path)) == 3
         del os.environ['MINDSPORE_DUMP_CONFIG']
         del os.environ['MS_DIAGNOSTIC_DATA_PATH']
 
@@ -412,18 +412,18 @@ def check_statistic_dump(dump_file_path):
     with open(real_path) as f:
         reader = csv.DictReader(f)
         stats = list(reader)
-        input1 = stats[0]
-        assert input1['IO'] == 'input'
-        assert input1['Min Value'] == '1'
-        assert input1['Max Value'] == '6'
-        input2 = stats[1]
-        assert input2['IO'] == 'input'
-        assert input2['Min Value'] == '7'
-        assert input2['Max Value'] == '12'
-        output = stats[2]
-        assert output['IO'] == 'output'
-        assert output['Min Value'] == '8'
-        assert output['Max Value'] == '18'
+        num_tensors = len(stats)
+        assert num_tensors == 3
+        for tensor in stats:
+            if (tensor['IO'] == 'input' and tensor['Slot'] == 0):
+                assert tensor['Min Value'] == '1'
+                assert tensor['Max Value'] == '6'
+            elif (tensor['IO'] == 'input' and tensor['Slot'] == 1):
+                assert tensor['Min Value'] == '7'
+                assert tensor['Max Value'] == '12'
+            elif (tensor['IO'] == 'output' and tensor['Slot'] == 0):
+                assert tensor['Min Value'] == '8'
+                assert tensor['Max Value'] == '18'
 
 def check_data_dump(dump_file_path):
     output_name = "Add.Add-op*.output.0.*.npy"
@@ -541,7 +541,7 @@ def test_stat_dump_nulls():
             assert output['Max Value'] == 'null'
             assert output['Avg Value'] == 'null'
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -555,7 +555,25 @@ def test_ascend_statistic_dump():
     context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
     run_saved_data_dump_test('test_async_dump', 'statistic')
 
+
 @pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+@security_off_wrap
+def test_ascend_statistic_dump_kernel_by_kernel():
+    """
+    Feature: Ascend Statistics Dump in kernel by kernel (mindRT) mode
+    Description: Test Ascend statistics dump
+    Expectation: Statistics are stored in statistic.csv files
+    """
+    # set env `GRAPH_OP_RUN`` to enable kernel-by-kernel mode.
+    os.environ['GRAPH_OP_RUN'] = "1"
+    context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
+    run_saved_data_dump_test('test_async_dump', 'statistic')
+    del os.environ['GRAPH_OP_RUN']
+
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -569,7 +587,7 @@ def test_ascend_tensor_dump():
     context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
     run_saved_data_dump_test('test_async_dump', 'tensor')
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard

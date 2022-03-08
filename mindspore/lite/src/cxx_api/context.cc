@@ -101,7 +101,6 @@ bool Context::GetEnableParallel() const {
     MS_LOG(ERROR) << "Invalid context.";
     return false;
   }
-
   return data_->enable_parallel_;
 }
 
@@ -112,7 +111,8 @@ void Context::SetThreadAffinity(int mode) {
   }
   if (mode < lite::NO_BIND || mode > lite::MID_CPU) {
     MS_LOG(WARNING) << "Invalid thread affinity mode: " << mode << ", change to NO_BIND mode.";
-    mode = lite::NO_BIND;
+    data_->affinity_mode_ = lite::NO_BIND;
+    return;
   }
   data_->affinity_mode_ = mode;
   return;
@@ -158,6 +158,22 @@ std::shared_ptr<Delegate> Context::GetDelegate() const {
     return nullptr;
   }
   return data_->delegate;
+}
+
+void Context::SetMultiModalHW(bool float_mode) {
+  if (data_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid context.";
+    return;
+  }
+  data_->float_mode = float_mode;
+}
+
+bool Context::GetMultiModalHW() const {
+  if (data_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid context.";
+    return false;
+  }
+  return data_->float_mode;
 }
 
 std::vector<std::shared_ptr<DeviceInfoContext>> &Context::MutableDeviceInfo() {

@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "utils/convert_utils.h"
+#include "include/common/utils/convert_utils.h"
 
 #include <vector>
 #include <string>
@@ -275,7 +275,7 @@ tensor::TensorPtr ScalarToTensor(const ScalarPtr &scalar) {
     case kNumberTypeFloat64:
       return std::make_shared<tensor::Tensor>(GetValue<double>(scalar), data_type);
     default:
-      MS_LOG(EXCEPTION) << "When convert scalar to tensor, the scalar type: " << data_type << "is valid.";
+      MS_LOG(EXCEPTION) << "When convert scalar to tensor, the scalar type: " << data_type << " is invalid.";
   }
 }
 
@@ -318,9 +318,10 @@ size_t CountValueNum(const ValueTuplePtr &value_tuple) {
   return cnt;
 }
 
-bool IsCustomCSROP(const AnfNodePtr &cnode) {
+bool IsAKGSparseOP(const AnfNodePtr &cnode) {
   MS_EXCEPTION_IF_NULL(cnode);
-  const PrimitiveSet prims{prim::kPrimCSRReduceSum, prim::kPrimCSRMul, prim::kPrimCSRMV};
+  const PrimitiveSet prims{prim::kPrimCSRReduceSum, prim::kPrimCSRMul,  prim::kPrimCSRMV, prim::kPrimCSRGather,
+                           prim::kPrimCSR2COO,      prim::kPrimCOO2CSR, prim::kPrimCSRDiv};
   return IsOneOfPrimitiveCNode(cnode, prims);
 }
 }  // namespace mindspore

@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "utils/context/graph_kernel_flags.h"
+#include "include/common/utils/context/graph_kernel_flags.h"
 
 #include <map>
 #include <string>
@@ -149,6 +149,16 @@ class FlagRegister {
 };
 }  // namespace
 
+const GraphKernelFlags &GraphKernelFlags::GetInstance() {
+  static std::unique_ptr<GraphKernelFlags> flags(nullptr);
+  auto contexts = GetGraphKernelContext();
+  if (flags == nullptr || contexts.first != flags->flags_cache_ || contexts.second != flags->enable_graph_kernel_) {
+    flags.reset(new GraphKernelFlags(contexts.first, contexts.second));
+    flags->Refresh();
+  }
+  return *flags;
+}
+
 std::pair<std::string, bool> GraphKernelFlags::GetGraphKernelContext() {
   // This environment variable is deprecated.
   auto flags = common::GetEnv("MS_GRAPH_KERNEL_FLAGS");
@@ -171,6 +181,28 @@ std::pair<std::string, bool> GraphKernelFlags::GetGraphKernelContext() {
   return std::make_pair(flags, enable_context);
 }
 
+void GraphKernelFlags::CheckSupport() const {
+#ifndef MSLITE_ENABLE_GRAPH_KERNEL
+  if (IsEnableGraphKernel()) {
+    auto context = MsContext::GetInstance();
+    MS_EXCEPTION_IF_NULL(context);
+    if (context->get_param<int>(MS_CTX_EXECUTION_MODE) != kGraphMode) {
+      MS_LOG(WARNING) << "GraphKernel only support GRAPH_MODE.";
+      const_cast<GraphKernelFlags *>(this)->opt_level = OptLevel_0;
+      return;
+    }
+#ifndef USE_LLVM
+    auto is_cpu = (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kCPUDevice);
+    if (is_cpu) {
+      MS_LOG(WARNING) << "GraphKernel is not usable without LLVM on cpu platform.";
+      const_cast<GraphKernelFlags *>(this)->opt_level = OptLevel_0;
+      return;
+    }
+#endif
+  }
+#endif
+}
+
 void GraphKernelFlags::Refresh() {
   auto flag_map = ParseFlags(flags_cache_);
   RegisterFlags(&flag_map);
@@ -179,28 +211,15 @@ void GraphKernelFlags::Refresh() {
   }
 #ifndef MSLITE_ENABLE_GRAPH_KERNEL
   if (IsEnableGraphKernel()) {
+    CheckSupport();
     auto context = MsContext::GetInstance();
     MS_EXCEPTION_IF_NULL(context);
-    if (context->get_param<int>(MS_CTX_EXECUTION_MODE) != kGraphMode) {
-      MS_LOG(WARNING) << "GraphKernel only support GRAPH_MODE";
-      opt_level = OptLevel_0;
-    }
-
-    // check whether on ascend open graphkernel, if open, may cause error, reminder
-    // users to close this feature.
     auto is_ascend = (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice);
     if (is_ascend) {
       MS_LOG(WARNING)
         << "GraphKernel on Ascend is experimental, please disable it if you meet some compiling or running error. For "
            "more details, please refer to 'mindspore.context' at https://www.mindspore.cn.";
     }
-#ifndef USE_LLVM
-    auto is_cpu = (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kCPUDevice);
-    if (is_cpu) {
-      MS_LOG(WARNING) << "GraphKernel is not usable without LLVM on cpu platform";
-      opt_level = OptLevel_0;
-    }
-#endif
   }
 #endif
   // If enable graphkernel, Dump flags so that people can check the setting.
@@ -231,6 +250,7 @@ void GraphKernelFlags::RegisterFlags(std::map<std::string, std::string> *flag_ma
   reg.AddFlag("enable_stitch_fusion", &enable_stitch_fusion, opt_level == OptLevel_3);
   reg.AddFlag("enable_recompute_fusion", &enable_recompute_fusion, opt_level >= OptLevel_2);
   reg.AddFlag("enable_parallel_fusion", &enable_parallel_fusion, opt_level == OptLevel_3);
+  reg.AddFlag("enable_horizontal_fusion", &enable_horizontal_fusion, false);
   reg.AddFlag("enable_low_precision", &enable_low_precision);
   reg.AddFlag("enable_trans_op_optimize", &enable_trans_op_optimize);
 
@@ -264,6 +284,7 @@ std::string GraphKernelFlags::DumpAllFlags() const {
   json["enable_stitch_fusion"] = enable_stitch_fusion;
   json["enable_recompute_fusion"] = enable_recompute_fusion;
   json["enable_parallel_fusion"] = enable_parallel_fusion;
+  json["enable_horizontal_fusion"] = enable_horizontal_fusion;
   json["enable_low_precision"] = enable_low_precision;
   json["enable_trans_op_optimize"] = enable_trans_op_optimize;
 

@@ -50,6 +50,7 @@
 #include "minddata/dataset/engine/ir/datasetops/source/iwslt2016_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/iwslt2017_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/kmnist_node.h"
+#include "minddata/dataset/engine/ir/datasetops/source/lfw_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/libri_tts_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/mnist_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/penn_treebank_node.h"
@@ -68,7 +69,9 @@
 
 // IR leaf nodes disabled for android
 #ifndef ENABLE_ANDROID
+#include "minddata/dataset/engine/ir/datasetops/source/kitti_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/lj_speech_node.h"
+#include "minddata/dataset/engine/ir/datasetops/source/lsun_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/manifest_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/minddata_node.h"
 #include "minddata/dataset/engine/ir/datasetops/source/multi30k_node.h"
@@ -406,6 +409,18 @@ PYBIND_REGISTER(IWSLT2017Node, 2, ([](const py::module *m) {
                     }));
                 }));
 
+PYBIND_REGISTER(KITTINode, 2, ([](const py::module *m) {
+                  (void)py::class_<KITTINode, DatasetNode, std::shared_ptr<KITTINode>>(*m, "KITTINode",
+                                                                                       "to create a KITTINode")
+                    .def(py::init([](const std::string &dataset_dir, const std::string &usage, bool decode,
+                                     const py::handle &sampler) {
+                      std::shared_ptr<KITTINode> kitti =
+                        std::make_shared<KITTINode>(dataset_dir, usage, decode, toSamplerObj(sampler), nullptr);
+                      THROW_IF_ERROR(kitti->ValidateParams());
+                      return kitti;
+                    }));
+                }));
+
 PYBIND_REGISTER(KMnistNode, 2, ([](const py::module *m) {
                   (void)py::class_<KMnistNode, DatasetNode, std::shared_ptr<KMnistNode>>(*m, "KMnistNode",
                                                                                          "to create a KMnistNode")
@@ -415,6 +430,17 @@ PYBIND_REGISTER(KMnistNode, 2, ([](const py::module *m) {
                         THROW_IF_ERROR(kmnist->ValidateParams());
                         return kmnist;
                       }));
+                }));
+
+PYBIND_REGISTER(LFWNode, 2, ([](const py::module *m) {
+                  (void)py::class_<LFWNode, DatasetNode, std::shared_ptr<LFWNode>>(*m, "LFWNode", "to create a LFWNode")
+                    .def(py::init([](const std::string &dataset_dir, const std::string &task, const std::string &usage,
+                                     const std::string &image_set, bool decode, const py::handle &sampler) {
+                      auto lfw = std::make_shared<LFWNode>(dataset_dir, task, usage, image_set, decode,
+                                                           toSamplerObj(sampler), nullptr);
+                      THROW_IF_ERROR(lfw->ValidateParams());
+                      return lfw;
+                    }));
                 }));
 
 PYBIND_REGISTER(LibriTTSNode, 2, ([](const py::module *m) {
@@ -436,6 +462,18 @@ PYBIND_REGISTER(LJSpeechNode, 2, ([](const py::module *m) {
                       auto lj_speech = std::make_shared<LJSpeechNode>(dataset_dir, toSamplerObj(sampler), nullptr);
                       THROW_IF_ERROR(lj_speech->ValidateParams());
                       return lj_speech;
+                    }));
+                }));
+
+PYBIND_REGISTER(LSUNNode, 2, ([](const py::module *m) {
+                  (void)py::class_<LSUNNode, DatasetNode, std::shared_ptr<LSUNNode>>(*m, "LSUNNode",
+                                                                                     "to create a LSUNNode")
+                    .def(py::init([](const std::string &dataset_dir, const std::string &usage,
+                                     const std::vector<std::string> &classes, bool decode, const py::handle &sampler) {
+                      auto lsun =
+                        std::make_shared<LSUNNode>(dataset_dir, usage, classes, decode, toSamplerObj(sampler), nullptr);
+                      THROW_IF_ERROR(lsun->ValidateParams());
+                      return lsun;
                     }));
                 }));
 

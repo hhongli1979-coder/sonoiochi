@@ -1,4 +1,4 @@
-# Copyright 2020-2021 Huawei Technologies Co., Ltd
+# Copyright 2020-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -1677,6 +1677,7 @@ class Neg(Primitive):
         """Initialize Neg"""
         self.init_prim_io_names(inputs=['x'], outputs=['y'])
 
+
 class InplaceAdd(PrimitiveWithInfer):
     """
     Adds `v` into specified rows of `x`. Computes `y` = `x`; y[i,] += `v`.
@@ -1915,6 +1916,10 @@ class Mul(_MathBinaryOp):
         [ 4. 10. 18.]
     """
 
+    def infer_dtype(self, x_dtype, y_dtype):
+        mul_valid_type = mstype.number_type + (mstype.bool_,)
+        return _MathBinaryOp.do_infer_dtype(x_dtype, y_dtype, mul_valid_type, self.name)
+
     def infer_value(self, x, y):
         if x is not None and y is not None:
             x = x.asnumpy()
@@ -2017,10 +2022,10 @@ class Rsqrt(Primitive):
         Tensor, has the same type and shape as `x`.
 
     Raises:
-        TypeError: If dtype of `x` is neither float16 nor float32.
+        TypeError: If `x` is not a Tensor.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> input_tensor = Tensor([[4, 4], [9, 9]], mindspore.float32)
@@ -2897,7 +2902,7 @@ class MulNoNan(_MathBinaryOp):
 
     .. math::
         output_{ij} = \begin{cases}
-        0, & if\ x_{ij} = 0\ or\ y_{ij} = 0;\\
+        0, & y_{ij} = 0;\\
         x_{ij} * y_{ij}, & otherwise.
         \end{cases}
 
@@ -2907,9 +2912,9 @@ class MulNoNan(_MathBinaryOp):
 
     Inputs:
         - **x** (Union[Tensor]) - The first input is a tensor whose data type is one of
-          float16, float32, int32, int64 currently or scalar.
+          int32, int64, float16, float32, float64, complex64, complex128 currently or scalar.
         - **y** (Union[Tensor]) - The second input is a tensor whose data type is one of
-          float16, float32, int32, int64 currently or scalar.
+          int32, int64, float16, float32, float64, complex64, complex128 currently or scalar.
 
     Outputs:
         Tensor, the shape is the same as the shape after broadcasting,
@@ -2917,7 +2922,7 @@ class MulNoNan(_MathBinaryOp):
 
 
     Supported Platforms:
-        ``Ascend``
+        ``Ascend`` ``CPU``
 
     Raises:
         TypeError: If neither `x` nor `y` is a bool Tensor.
@@ -2932,12 +2937,12 @@ class MulNoNan(_MathBinaryOp):
         [[ 1. 24. 0.]
         [ 0. 21. 4.]]
         >>> # case 2 : the shape of two inputs is same, there are some 0 in x, y.
-        >>> x = Tensor(np.array([[-1.0, 6.0, 0], [0, np.nan, 4.0]]), mindspore.int32)
+        >>> x = Tensor(np.array([[-1.0, 6.0, 0], [0, np.nan, 4.0]]), mindspore.float32)
         >>> y = Tensor(np.array([[-1.0, 4.0, np.inf], [np.nan, 0, 1.0]]), mindspore.float32)
         >>> output = mul_no_nan(x, y)
         >>> print(output)
         [[ 1. 24. nan]
-         [ nan  0. 4.]]
+         [nan  0. 4.]]
         >>> print(output.dtype)
         Float32
         >>> # case 3 : the y is a scalar.
@@ -2945,8 +2950,8 @@ class MulNoNan(_MathBinaryOp):
         >>> y = Tensor(0, mindspore.float32)
         >>> output = mul_no_nan(x, y)
         >>> print(output)
-        [[ 0. 0. 0.]
-         [ 0. 0. 0.]]
+        [[0. 0. 0.]
+         [0. 0. 0.]]
     """
 
     @prim_attr_register
@@ -3473,7 +3478,6 @@ class Asinh(Primitive):
     Inputs:
         - **x** (Tensor) - The shape of tensor is
           :math:`(N,*)` where :math:`*` means, any number of additional dimensions, its rank should be less than 8.
-          The data type should be one of the following types: float16, float32.
 
     Outputs:
         Tensor, has the same shape and type as `x`.
@@ -3489,12 +3493,13 @@ class Asinh(Primitive):
         >>> x = Tensor(np.array([-5.0, 1.5, 3.0, 100.0]), mindspore.float32)
         >>> output = asinh(x)
         >>> print(output)
-        [-2.3124385  1.1947632  1.8184465  5.298342 ]
+        [-2.3124382  1.1947632  1.8184465  5.298342 ]
     """
 
     @prim_attr_register
     def __init__(self):
         """Initialize Asinh"""
+        self.init_prim_io_names(inputs=['x'], outputs=['y'])
 
 
 class Sinh(Primitive):
@@ -4124,6 +4129,44 @@ class LogicalOr(_LogicBinaryOp):
     """
 
 
+class LogicalXor(Primitive):
+    r"""
+    Computes the "logical XOR" of two tensors element-wise.
+
+    .. math::
+
+        out_{i} = x_{i} \oplus y_{i}
+
+    Inputs:
+        - **x** (Tensor) - The first input is a tensor whose data type is bool.
+        - **y** (Tensor) - The second input is a the tensor to compute XOR with the first input.
+          Datatype must be bool.
+
+    Outputs:
+        Tensor, the shape is the same as the one after broadcasting, and the data type is bool.
+
+    Raises:
+        TypeError: If neither `x` nor `y` is a Tensor whose data type is bool.
+        ValueError: If the shape of two inputs cannot be broadcast.
+
+    Supported Platforms:
+        ``CPU``
+
+    Examples:
+        >>> x = Tensor(np.array([True, False, True]), mindspore.bool_)
+        >>> y = Tensor(np.array([True, True, False]), mindspore.bool_)
+        >>> logical_xor = ops.LogicalXor()
+        >>> output = logical_xor(x, y)
+        >>> print(output)
+        [ False True True]
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize LogicalXor"""
+        self.init_prim_io_names(inputs=['x', 'y'], outputs=['output'])
+
+
 class IsNan(Primitive):
     r"""
     Determines which elements are NaN for each position.
@@ -4500,7 +4543,7 @@ class Cos(Primitive):
         >>> x = Tensor(np.array([0.24, 0.83, 0.31, 0.09]), mindspore.float32)
         >>> output = cos(x)
         >>> print(output)
-        [0.971338 0.67487574 0.95233357 0.9959527 ]
+        [0.971338 0.6748758 0.95233357 0.9959527]
     """
 
     @prim_attr_register
@@ -4571,7 +4614,7 @@ class Sin(Primitive):
         >>> x = Tensor(np.array([0.62, 0.28, 0.43, 0.62]), mindspore.float32)
         >>> output = sin(x)
         >>> print(output)
-        [0.5810352  0.27635565 0.41687083 0.5810352 ]
+        [0.5810352 0.27635565 0.41687083 0.5810352]
     """
 
     @prim_attr_register
@@ -4590,14 +4633,14 @@ class Asin(Primitive):
     Inputs:
         - **x** (Tensor) - The shape of tensor is
           :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
-          The data type should be one of the following types: float16, float32.
+          The data type should be one of the following types: float16, float32, float64.
 
     Outputs:
-        Tensor, has the same shape as `x`.
+        Tensor, has the same shape and dtype as `x`.
 
     Raises:
         TypeError: If `x` is not a Tensor.
-        TypeError: If dtype of x is not float16 or float32.
+        TypeError: If dtype of `x` is not float16, float32, float64.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -4607,13 +4650,13 @@ class Asin(Primitive):
         >>> x = Tensor(np.array([0.74, 0.04, 0.30, 0.56]), mindspore.float32)
         >>> output = asin(x)
         >>> print(output)
-        [0.8330927  0.04001068  0.30469266  0.59438497]
+        [0.8330704  0.04001067 0.30469266 0.5943858 ]
     """
 
     @prim_attr_register
     def __init__(self):
         """Initialize Asin"""
-        self.init_prim_io_names(inputs=['x'], outputs=['output'])
+        self.init_prim_io_names(inputs=['x'], outputs=['y'])
 
 
 class NMSWithMask(PrimitiveWithInfer):

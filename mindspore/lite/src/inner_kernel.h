@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -42,7 +42,11 @@ class InnerKernel : public Kernel {
       : op_parameter_(parameter),
         in_tensors_(std::move(in_tensors)),
         out_tensors_(std::move(out_tensors)),
-        ms_context_(ctx) {}
+        ms_context_(ctx) {
+    if (parameter != nullptr) {
+      thread_num_ = parameter->thread_num_;
+    }
+  }
 
   virtual ~InnerKernel() {
     if (op_parameter_ != nullptr) {
@@ -64,6 +68,8 @@ class InnerKernel : public Kernel {
 
   virtual bool CheckInputsValid() const { return true; }
 
+  virtual bool CheckParamsValid() const { return true; }
+
   virtual int FreeInWorkTensor() const {
     for (auto &in_tensor : this->in_tensors()) {
       MS_ASSERT(in_tensor != nullptr);
@@ -78,7 +84,7 @@ class InnerKernel : public Kernel {
 
   bool InferShapeDone() const {
     if (std::any_of(in_tensors_.begin(), in_tensors_.end(),
-                    [](lite::Tensor *input) { return input->data_type() == kObjectTypeTensorType; })) {
+                    [](const lite::Tensor *input) { return input->data_type() == kObjectTypeTensorType; })) {
       return false;
     }
     auto shape = out_tensors_.front()->shape();
@@ -93,16 +99,9 @@ class InnerKernel : public Kernel {
                                             : schema::PrimitiveType_NONE;
   }
 
-  void set_inputs(const std::vector<mindspore::tensor::MSTensor *> &in_tensors) {
-    this->in_tensors_.resize(in_tensors.size());
-    (void)std::transform(in_tensors.begin(), in_tensors.end(), in_tensors_.begin(),
-                         [](mindspore::tensor::MSTensor *tensor) { return static_cast<lite::Tensor *>(tensor); });
-  }
-
-  void set_outputs(const std::vector<mindspore::tensor::MSTensor *> &out_tensors) {
-    this->out_tensors_.resize(out_tensors.size());
-    (void)std::transform(out_tensors.begin(), out_tensors.end(), out_tensors_.begin(),
-                         [](mindspore::tensor::MSTensor *tensor) { return static_cast<lite::Tensor *>(tensor); });
+  schema::QuantType quant_type() const override {
+    return (this->op_parameter_ != nullptr) ? schema::QuantType(this->op_parameter_->quant_type_)
+                                            : schema::QuantType_QUANT_NONE;
   }
 
   const std::vector<mindspore::MSTensor> &inputs() override {
@@ -195,6 +194,11 @@ class InnerKernel : public Kernel {
   size_t workspace_size_ = 0;
   void *workspace_ = nullptr;
   const lite::Context *ms_context_ = nullptr;
+
+  int thread_num_ = 1;
+#ifdef SERVER_INFERENCE
+  std::unique_ptr<ThreadCostContext> thread_cost_context = nullptr;
+#endif
 };
 }  // namespace mindspore::kernel
 

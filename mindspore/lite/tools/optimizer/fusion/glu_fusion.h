@@ -19,8 +19,8 @@
 #include <vector>
 #include <memory>
 #include <string>
-#include "backend/optimizer/common/optimizer.h"
-#include "utils/utils.h"
+#include "backend/common/optimizer/optimizer.h"
+#include "include/common/utils/utils.h"
 #include "tools/optimizer/common/gllo_utils.h"
 
 namespace mindspore {

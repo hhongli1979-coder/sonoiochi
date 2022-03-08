@@ -37,6 +37,7 @@
 #include "utils/any.h"
 #include "ir/dtype.h"
 #include "ir/meta_func_graph.h"
+#include "base/core_ops.h"
 
 namespace mindspore {
 // namespace to support composite operators definition
@@ -56,7 +57,6 @@ class HyperMap : public MetaFuncGraph {
     if (this != &h) {
       fn_leaf_ = h.fn_leaf_;
       reverse_ = h.reverse_;
-      broadcast_ = h.broadcast_;
       nonleaf_ = h.nonleaf_;
       if (fn_leaf_) {
         name_ = "hyper_map[" + fn_leaf_->name() + "]";
@@ -77,15 +77,11 @@ class HyperMap : public MetaFuncGraph {
                       const ArgsPairList &arg_map);
   AnfNodePtr FullMake(const std::shared_ptr<Tuple> &type, const FuncGraphPtr &func_graph, const AnfNodePtr &fn_arg,
                       const ArgsPairList &arg_map);
-  AnfNodePtr FullMake(const std::shared_ptr<Class> &type, const FuncGraphPtr &func_graph, const AnfNodePtr &fn_arg,
-                      const ArgsPairList &arg_map);
   AnfNodePtr Make(const FuncGraphPtr &graph, const AnfNodePtr &fn_arg, const ArgsPairList &arg_map);
-  ArgsPairList Harmonize(const FuncGraphPtr &graph, const ArgsPairList &args_spec_list);
   std::pair<std::string, std::string> GetHyperMapInputIndex(size_t num);
 
   MultitypeFuncGraphPtr fn_leaf_;
   bool reverse_;
-  bool broadcast_;
   std::set<TypeId> nonleaf_;
 };
 using HyperMapPtr = std::shared_ptr<HyperMap>;
@@ -193,15 +189,40 @@ class TupleAdd : public MetaFuncGraph {
 };
 using TupleAddPtr = std::shared_ptr<TupleAdd>;
 
-class TupleSlice : public MetaFuncGraph {
+class SequenceSlice : public MetaFuncGraph {
  public:
-  explicit TupleSlice(const std::string &name) : MetaFuncGraph(name) {}
+  explicit SequenceSlice(const std::string &name, const PrimitivePtr &prim, const PrimitivePtr &get_item)
+      : MetaFuncGraph(name), prim_(prim), get_item_(get_item) {}
+  ~SequenceSlice() override = default;
+  MS_DECLARE_PARENT(SequenceSlice, MetaFuncGraph)
+  FuncGraphPtr GenerateFuncGraph(const AbstractBasePtrList &args_spec_list) final;
+  friend bool operator==(const SequenceSlice &lhs, const SequenceSlice &rhs) { return lhs.name_ == rhs.name_; }
+  virtual std::pair<abstract::AbstractSequencePtr, abstract::AbstractSlicePtr> CheckArgs(
+    const AbstractBasePtrList &args_spec_list) = 0;
+
+ private:
+  PrimitivePtr prim_;
+  PrimitivePtr get_item_;
+};
+
+class TupleSlice : public SequenceSlice {
+ public:
+  explicit TupleSlice(const std::string &name) : SequenceSlice(name, prim::kPrimMakeTuple, prim::kPrimTupleGetItem) {}
   ~TupleSlice() override = default;
-  MS_DECLARE_PARENT(TupleSlice, MetaFuncGraph)
-  FuncGraphPtr GenerateFuncGraph(const AbstractBasePtrList &args_spec_list) override;
-  friend bool operator==(const TupleSlice &lhs, const TupleSlice &rhs) { return lhs.name_ == rhs.name_; }
+  MS_DECLARE_PARENT(TupleSlice, SequenceSlice)
+  std::pair<abstract::AbstractSequencePtr, abstract::AbstractSlicePtr> CheckArgs(
+    const AbstractBasePtrList &args_spec_list) override;
 };
 using TupleSlicePtr = std::shared_ptr<TupleSlice>;
+
+class ListSlice : public SequenceSlice {
+ public:
+  explicit ListSlice(const std::string &name) : SequenceSlice(name, prim::kPrimMakeList, prim::kPrimListGetItem) {}
+  ~ListSlice() override = default;
+  MS_DECLARE_PARENT(ListSlice, SequenceSlice)
+  std::pair<abstract::AbstractSequencePtr, abstract::AbstractSlicePtr> CheckArgs(
+    const AbstractBasePtrList &args_spec_list) override;
+};
 
 class TupleGetItemTensor : public MetaFuncGraph {
  public:
@@ -231,6 +252,18 @@ class Shard : public MetaFuncGraph {
 
   FuncGraphPtr GenerateFuncGraph(const AbstractBasePtrList &args_spec_list) override;
 };
+
+class VmapOperation : public MetaFuncGraph {
+ public:
+  explicit VmapOperation(const std::string &name);
+  ~VmapOperation() override = default;
+  MS_DECLARE_PARENT(VmapOperation, MetaFuncGraph)
+
+  FuncGraphPtr GetVmap(const AnfNodePtr &k, const std::vector<AnfNodePtr> &forward_graph_params);
+
+  FuncGraphPtr GenerateFuncGraph(const AbstractBasePtrList &args_spec_list) override;
+};
+using VmapOperationPtr = std::shared_ptr<VmapOperation>;
 }  // namespace prim
 }  // namespace mindspore
 

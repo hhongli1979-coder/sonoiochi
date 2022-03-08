@@ -29,7 +29,7 @@ mindspore.dataset.Schema
 
         **异常：**
 
-        **ValueError：** 列类型未知。
+        **ValueError** 列类型未知。
         
     .. py:method:: from_json(json_obj)
 
@@ -41,9 +41,9 @@ mindspore.dataset.Schema
 
         **异常：**
 
-        - **RuntimeError：** 对象中存在未知的项。
-        - **RuntimeError：** 对象中缺少数据集类型。
-        - **RuntimeError：** 对象中缺少列。
+        - **RuntimeError** 对象中存在未知的项。
+        - **RuntimeError** 对象中缺少数据集类型。
+        - **RuntimeError** 对象中缺少列。
 
     .. py:method:: parse_columns(columns)
 
@@ -58,9 +58,9 @@ mindspore.dataset.Schema
 
         **异常：**
 
-        - **RuntimeError:** 解析列失败。
-        - **RuntimeError:** 列name字段缺失。
-        - **RuntimeError:** 列type字段缺失。
+        - **RuntimeError** - 解析列失败。
+        - **RuntimeError** - 列name字段缺失。
+        - **RuntimeError** - 列type字段缺失。
 
     .. py:method:: to_json()
 

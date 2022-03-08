@@ -232,6 +232,7 @@ from .tanh_grad_ds import _tanh_grad_ds_tbe
 from .softmax import _softmax_tbe
 from .softmax_ds import _softmax_ds_tbe
 from .softsign import _softsign_tbe
+from .softsign_ds import _softsign_ds_tbe
 from .softplus import _softplus_tbe
 from .softplus_ds import _softplus_ds_tbe
 from .softplus_grad import _softplus_grad_tbe
@@ -371,6 +372,7 @@ from .flatten_ds import _flatten_ds_tbe
 from .roi_align import _roi_align_tbe
 from .roi_align_grad import _roi_align_grad_tbe
 from .bounding_box_decode import _bounding_box_decode_tbe
+from .bounding_box_decode_ds import _bounding_box_decode_ds_tbe
 from .bounding_box_encode import _bounding_box_encode_tbe
 from .check_valid import _check_valid_tbe
 from .iou import _iou_tbe
@@ -409,6 +411,7 @@ from .reciprocal_grad_ds import _reciprocal_grad_ds_tbe
 from .sqrt_grad import _sqrt_grad_tbe
 from .sqrt_grad_ds import _sqrt_grad_ds_tbe
 from .rsqrt_grad import _rsqrt_grad_tbe
+from .rsqrt_grad_ds import _rsqrt_grad_ds_tbe
 from .scatter_add import _scatter_add_tbe
 from .scatter_add_ds import _scatter_add_ds_tbe
 from .atan2 import _atan2_tbe
@@ -552,7 +555,6 @@ from .hsigmoid import _hsigmoid_tbe
 from .hshrink import _hshrink_tbe
 from .hshrink_grad import _hshrink_grad_tbe
 from .new_im2col import _new_im2col_tbe
-from .non_zero_ds import _non_zero_ds_tbe
 from .trunc import _trunc_tbe
 from .extract_volume_patches import _extract_volume_patches_tbe
 from .round_ds import _round_ds_tbe

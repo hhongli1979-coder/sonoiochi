@@ -44,7 +44,15 @@ static TypeId TypeIdOf(const TypePtr &data_type, TypeId defaultTypeId) {
 }
 
 static size_t SizeOf(const ShapeVector &shape) {
-  return std::accumulate(shape.begin(), shape.end(), size_t(1), std::multiplies<size_t>());
+  int64_t data_size = 1;
+  for (auto dim : shape) {
+    if (dim < 0) {
+      // For dynamic shape which has negative dimensions, data size should be zero.
+      return 0;
+    }
+    data_size *= dim;
+  }
+  return static_cast<size_t>(data_size);
 }
 
 static std::string ShapeToString(const ShapeVector &shape) {
@@ -713,7 +721,7 @@ abstract::AbstractBasePtr CSRTensor::ToAbstract() {
   abs_csr_tensor->set_values(values_->ToAbstract()->cast<abstract::AbstractTensorPtr>());
 
   std::vector<abstract::AbstractBasePtr> abstract_shape;
-  std::transform(
+  (void)std::transform(
     shape_.begin(), shape_.end(), std::back_inserter(abstract_shape),
     [](auto shp) -> abstract::AbstractScalarPtr { return std::make_shared<abstract::AbstractScalar>(shp); });
   abs_csr_tensor->set_dense_shape(std::make_shared<abstract::AbstractTuple>(abstract_shape));
@@ -742,7 +750,7 @@ abstract::AbstractBasePtr COOTensor::ToAbstract() {
   abs_sparse_tensor->set_values(values_->ToAbstract()->cast<abstract::AbstractTensorPtr>());
 
   std::vector<abstract::AbstractBasePtr> abstract_shape;
-  std::transform(
+  (void)std::transform(
     shape_.begin(), shape_.end(), std::back_inserter(abstract_shape),
     [](auto shp) -> abstract::AbstractScalarPtr { return std::make_shared<abstract::AbstractScalar>(shp); });
   abs_sparse_tensor->set_dense_shape(std::make_shared<abstract::AbstractTuple>(abstract_shape));

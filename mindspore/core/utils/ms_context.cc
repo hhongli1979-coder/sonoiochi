@@ -101,10 +101,8 @@ MsContext::MsContext(const std::string &policy, const std::string &target) {
   set_param<bool>(MS_CTX_ENABLE_PYNATIVE_OP_GRAPH_CACHE, true);
   set_param<bool>(MS_CTX_ENABLE_MEM_SCHEDULER, false);
 
-  size_t cpu_core_num = std::thread::hardware_concurrency() - 1;
-  constexpr float kCpuUsage = 0.6;
-  uint32_t runtime_num_threads = std::max(static_cast<int>(std::floor(cpu_core_num * kCpuUsage)), 1);
-  set_param<uint32_t>(MS_CTX_RUNTIME_NUM_THREADS, runtime_num_threads);
+  uint32_t kDefaultRuntimeNumThreads = 30;
+  set_param<uint32_t>(MS_CTX_RUNTIME_NUM_THREADS, kDefaultRuntimeNumThreads);
 
   backend_policy_ = policy_map_[policy];
 }
@@ -121,12 +119,10 @@ std::shared_ptr<MsContext> MsContext::GetInstance() {
 
 bool MsContext::set_backend_policy(const std::string &policy) {
   auto policy_new = policy;
-#if defined(ENABLE_D)
-  auto enable_ge = std::getenv("MS_ENABLE_GE");
-  if (enable_ge != nullptr && std::string(enable_ge) == "1") {
+  auto enable_ge = mindspore::common::GetEnv("MS_ENABLE_GE");
+  if (enable_ge == "1") {
     policy_new = "ge";
   }
-#endif
   if (policy_map_.find(policy_new) == policy_map_.end()) {
     MS_LOG(ERROR) << "invalid backend policy name: " << policy_new;
     return false;

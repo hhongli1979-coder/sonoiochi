@@ -54,7 +54,12 @@ set(MSLIB_SRC ${CMAKE_CURRENT_SOURCE_DIR}/types.cc
               ${API_MS_INFER_SRC}
               ${API_ACL_SRC}
               ${API_OPS_SRC}
-              ${LOAD_MINDIR_SRC})
+              )
+
+if(NOT ENABLE_TESTCASES AND NOT BUILD_LITE)
+    # users of shared_lib cannot find symbols in indirect dependency
+    set(MSLIB_SRC ${MSLIB_SRC} ${CMAKE_SOURCE_DIR}/mindspore/core/utils/status.cc)
+endif()
 
 if(BUILD_LITE)
     list(APPEND MSLIB_SRC "${CMAKE_CURRENT_SOURCE_DIR}/../../../mindspore/ccsrc/utils/config_manager.cc")
@@ -75,9 +80,9 @@ add_library(mindspore_shared_lib_obj OBJECT ${MSLIB_SRC})
 add_library(mindspore_shared_lib SHARED $<TARGET_OBJECTS:mindspore_shared_lib_obj>)
 if(BUILD_LITE)
     target_link_libraries(mindspore_shared_lib PRIVATE $<TARGET_OBJECTS:_mindspore_transform_graph_ir_obj>)
+    add_dependencies(mindspore_shared_lib _mindspore_transform_graph_ir_obj)
 elseif(ENABLE_ACL AND NOT ENABLE_D)
-    target_link_libraries(mindspore_shared_lib PRIVATE $<TARGET_OBJECTS:_mindspore_transform_graph_ir_obj>
-            $<TARGET_OBJECTS:_mindspore_vm_obj>)
+    target_link_libraries(mindspore_shared_lib PRIVATE $<TARGET_OBJECTS:_mindspore_backend_graph_compiler_obj>)
 endif()
 if(NOT BUILD_LITE)
     set_target_properties(mindspore_shared_lib PROPERTIES OUTPUT_NAME mindspore)
@@ -85,13 +90,14 @@ endif()
 
 if(ENABLE_D OR ENABLE_GPU)
     target_link_libraries(mindspore_shared_lib PRIVATE -Wl,--as-needed ${PYTHON_LIBRARIES} ${SECUREC_LIBRARY}
-        -Wl,--whole-archive mindspore -Wl,--no-whole-archive mindspore_core proto_input mindspore::protobuf)
+        -Wl,--whole-archive mindspore -Wl,--no-whole-archive mindspore_core mindspore_common proto_input
+        mindspore::protobuf)
 else()
     if(BUILD_LITE)
-        target_link_libraries(mindspore_shared_lib PRIVATE ${SECUREC_LIBRARY})
+        target_link_libraries(mindspore_shared_lib PRIVATE mindspore_core ${SECUREC_LIBRARY})
     else()
         target_link_libraries(mindspore_shared_lib PRIVATE ${PY3_LIBG} ${SECUREC_LIBRARY}
-                mindspore mindspore_core proto_input mindspore::protobuf)
+                mindspore mindspore_core mindspore_common proto_input mindspore::protobuf)
     endif()
 endif()
 
@@ -124,6 +130,7 @@ if(ENABLE_D OR ENABLE_ACL)
     target_link_libraries(mindspore_shared_lib PRIVATE -Wl,--no-as-needed graph ${ge_compiler}
             ${acl_retr} ${acl_cblas} ${acl_dvpp} ${acl_runtime} ${libplatform} ${libcompress} ${libopskernel}
             ${libaicore_utils} ${libaicpu_engine_common} ${acl})
+    add_dependencies(mindspore_shared_lib_obj graph)
     add_dependencies(mindspore_shared_lib graph)
 endif()
 
@@ -135,7 +142,7 @@ if(ENABLE_D)
 endif()
 
 if(ENABLE_GPU)
-    target_link_libraries(mindspore_shared_lib PRIVATE  gpu_cuda_lib gpu_queue cublas
+    target_link_libraries(mindspore_shared_lib PRIVATE  gpu_cuda_lib gpu_queue cublas cuda_ops
                           ${CUDA_PATH}/lib64/libcurand.so
                           ${CUDNN_LIBRARY_PATH}
                           ${CUDA_PATH}/lib64/libcudart.so

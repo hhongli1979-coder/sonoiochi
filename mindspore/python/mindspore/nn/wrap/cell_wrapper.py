@@ -15,6 +15,7 @@
 """Cell_wrapper."""
 from types import FunctionType, MethodType
 
+from mindspore import log as logger
 from mindspore.parallel._utils import (_get_device_num, _get_gradients_mean,
                                        _get_parallel_mode, _get_enable_parallel_optimizer)
 from mindspore.context import ParallelMode
@@ -355,7 +356,18 @@ class TrainOneStepCell(Cell):
         if self.reducer_flag:
             self.mean = _get_gradients_mean()
             self.degree = _get_device_num()
-            self.grad_reducer = DistributedGradReducer(self.weights, self.mean, self.degree)
+            if isinstance(self.optimizer, (nn.AdaSumByGradWrapCell, nn.AdaSumByDeltaWeightWrapCell)):
+                from mindspore.communication.management import get_group_size, create_group, get_rank
+                group_number = get_group_size() // 8
+                self.degree = int(self.degree / group_number)
+                group_list = [list(range(x * self.degree, (x + 1) * self.degree)) for x in range(group_number)]
+                current_index = get_rank() // 8
+                server_group_name = "allreduce_" + str(current_index)
+                create_group(server_group_name, group_list[current_index])
+                self.grad_reducer = DistributedGradReducer(self.weights, self.mean, self.degree,
+                                                           group=server_group_name)
+            else:
+                self.grad_reducer = DistributedGradReducer(self.weights, self.mean, self.degree)
 
     def construct(self, *inputs):
         loss = self.network(*inputs)
@@ -370,15 +382,12 @@ class GetNextSingleOp(Cell):
     """
     Cell to run for getting the next operation.
 
-    For detailed information, refer to `ops.operations.GetNext`.
+    For detailed information, refer to `mindspore.ops.GetNext`.
 
     Args:
         dataset_types (list[:class:`mindspore.dtype`]): The types of dataset.
         dataset_shapes (list[tuple[int]]): The shapes of dataset.
         queue_name (str): Queue name to fetch the data.
-
-    Inputs:
-        No inputs.
 
     Outputs:
         tuple[Tensor], the data get from Dataset.
@@ -389,8 +398,10 @@ class GetNextSingleOp(Cell):
     Examples:
         >>> import mindspore
         >>> from mindspore import ops, nn
+        >>> from mindspore import dataset as ds
         >>>
-        >>> train_dataset = create_custom_dataset()
+        >>> data_path =  "/path/to/MNIST_Data/train/"
+        >>> train_dataset = ds.MnistDataset(data_path, num_samples=10)
         >>> dataset_helper = mindspore.DatasetHelper(train_dataset, dataset_sink_mode=True)
         >>> dataset = dataset_helper.iter.dataset
         >>> dataset_types, dataset_shapes = dataset_helper.types_shapes()
@@ -400,7 +411,7 @@ class GetNextSingleOp(Cell):
         >>> relu = ops.ReLU()
         >>> result = relu(data).asnumpy()
         >>> print(result.shape)
-        (32, 1, 32, 32)
+        (28, 28, 1)
     """
 
     def __init__(self, dataset_types, dataset_shapes, queue_name):
@@ -616,12 +627,11 @@ class VirtualDatasetCellTriple(Cell):
 
     def __init__(self, backbone):
         super(VirtualDatasetCellTriple, self).__init__(auto_prefix=False)
+        logger.warning("WARN_DEPRECATED: The usage of VirtualDatasetCellTriple is deprecated.")
         self._backbone = backbone
-        self._virtual_dataset = _VirtualDataset()
 
     def construct(self, a, b, c):
-        a_, b_, c_ = self._virtual_dataset(a, b, c)
-        return self._backbone(a_, b_, c_)
+        return self._backbone(a, b, c)
 
 
 class WithEvalCell(Cell):

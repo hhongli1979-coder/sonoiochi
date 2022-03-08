@@ -26,11 +26,12 @@
 #include "ir/func_graph_cloner.h"
 #include "ir/param_info.h"
 #include "ir/cell.h"
-#include "parse/python_adapter.h"
+#include "include/common/utils/python_adapter.h"
 #include "abstract/abstract_value.h"
 #include "frontend/parallel/costmodel_context.h"
-#include "frontend/parallel/context.h"
+#include "include/common/utils/parallel_context.h"
 #include "frontend/parallel/graph_util/graph_splitter.h"
+#include "pipeline/jit/pipeline.h"
 #include "pipeline/jit/pass.h"
 #include "pipeline/jit/parse/parse_base.h"
 #include "pipeline/jit/parse/data_converter.h"
@@ -45,10 +46,10 @@
 #include "frontend/optimizer/optimizer.h"
 #include "frontend/optimizer/ad/grad.h"
 #include "frontend/optimizer/py_pass_manager.h"
+#include "frontend/optimizer/irpass/parameter_eliminate.h"
 #include "utils/ms_context.h"
-#include "utils/func_graph_analyzer.h"
 #include "utils/ms_utils.h"
-#include "vm/transform.h"
+#include "backend/graph_compiler/transform.h"
 #include "load_mindir/infer_mindir.h"
 #if ((defined ENABLE_CPU) && (!defined _WIN32))
 #include "ps/parameter_server.h"
@@ -62,6 +63,8 @@
 namespace mindspore {
 namespace pipeline {
 namespace {
+bool ExistControlFlow(const FuncGraphPtr &func_graph) { return !func_graph->func_graphs_used_total().empty(); }
+
 void UpdateFuncGraphParameter(const FuncGraphPtr &func_graph) {
   MS_EXCEPTION_IF_NULL(func_graph);
   std::vector<AnfNodePtr> new_paras;
@@ -85,24 +88,11 @@ void UpdateFuncGraphParameter(const FuncGraphPtr &func_graph) {
   func_graph->set_parameters(new_paras);
 }
 
-bool IsDynamicShapeGraph(FuncGraphPtr func_graph) {
+bool IsDynamicShapeGraph(const FuncGraphPtr &func_graph) {
   MS_EXCEPTION_IF_NULL(func_graph);
   std::vector<AnfNodePtr> node_list = TopoSort(func_graph->get_return());
   return std::any_of(node_list.begin(), node_list.end(),
-                     [](const AnfNodePtr &node) { return AnfAlgo::IsNodeDynamicShape(node); });
-}
-
-bool ExistControlNode(FuncGraphPtr func_graph) {
-  MS_EXCEPTION_IF_NULL(func_graph);
-  auto node_list = TopoSort(func_graph->get_return());
-  std::vector<PrimitivePtr> control_ops = {prim::kPrimSwitch, prim::kPrimCall, prim::kPrimSwitchLayer};
-  for (auto &node : node_list) {
-    if (std::any_of(control_ops.begin(), control_ops.end(),
-                    [&](PrimitivePtr prim) { return AnfAlgo::CheckPrimitiveType(node, prim); })) {
-      return true;
-    }
-  }
-  return false;
+                     [](const AnfNodePtr &node) { return common::AnfAlgo::IsDynamicShape(node); });
 }
 
 // Disable mindRT in the heterogeneous scenario + dynamic_shape scenario.
@@ -115,9 +105,15 @@ void DisableMindRT(const ResourcePtr &res) {
   }
   auto func_graph = res->func_graph();
   MS_EXCEPTION_IF_NULL(func_graph);
+  auto parallel_context = parallel::ParallelContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(parallel_context);
+  auto parallel_mode = parallel_context->parallel_mode();
+  bool is_parallel_mode = parallel_mode == parallel::kSemiAutoParallel || parallel_mode == parallel::kAutoParallel;
   bool enable_old_runtime = (common::GetEnv("MS_DEV_ENABLE_CLOSURE") == "0");
-  if (enable_old_runtime ||
-      (func_graph != nullptr && func_graph->exist_multi_target() && IsDynamicShapeGraph(func_graph))) {
+  bool use_old_vm_for_dynamic_shape = func_graph->exist_multi_target() && IsDynamicShapeGraph(func_graph);
+  bool use_old_vm_for_control_parallel =
+    func_graph->exist_multi_target() && ExistControlFlow(func_graph) && is_parallel_mode;
+  if (enable_old_runtime || use_old_vm_for_dynamic_shape || use_old_vm_for_control_parallel) {
     // Heterogeneous scenario + dynamic_shape runs in MsBackend.
     MS_LOG(INFO) << "Disable mindRT in the heterogeneous + dynamic shape scenario.";
     context_ptr->set_param<bool>(MS_CTX_ENABLE_MINDRT, false);
@@ -218,7 +214,7 @@ abstract::AnalysisResult AbstractAnalyze(const ResourcePtr &resource, const Func
   MS_LOG(DEBUG) << "AbstractAnalyze start";
   auto engine = resource->engine();
   MS_EXCEPTION_IF_NULL(engine);
-  if (clear) {
+  if (clear || resource->is_load()) {
     auto manager = resource->manager();
     MS_EXCEPTION_IF_NULL(manager);
     engine->Clear();
@@ -232,6 +228,9 @@ abstract::AnalysisResult AbstractAnalyze(const ResourcePtr &resource, const Func
         auto primitive = GetCNodePrimitive(node);
         if (primitive != nullptr && abstract::GetPrimEvaluator(primitive, engine) == nullptr) {
           MS_LOG(INFO) << "The primitive is not defined in front end. Primitive: " << primitive->ToString();
+          continue;
+        }
+        if (!clear && node->isa<Parameter>()) {
           continue;
         }
       }
@@ -382,8 +381,8 @@ bool ParseAction(const ResourcePtr &res) {
   py::module path = py::module::import("os.path");
   std::string dir = path.attr("dirname")(py::globals()["__file__"]).cast<std::string>();
 
-  parse::python_adapter::set_python_env_flag(true);
-  parse::python_adapter::SetPythonPath(dir);
+  python_adapter::set_python_env_flag(true);
+  python_adapter::SetPythonPath(dir);
 
   ValuePtr converted_ret = nullptr;
   bool converted = parse::ConvertData(input, &converted_ret, true);
@@ -533,6 +532,19 @@ bool InferenceOptPrepareAction(const ResourcePtr &res) {
   return InferenceOptPreparePass(res);
 }
 
+bool EliminateUnusedParameterAction(const ResourcePtr &res) {
+  static const auto transform_tail_call_to_parallel_call = (common::GetEnv("MS_DEV_PARALLEL_CALL") == "1");
+  if (!transform_tail_call_to_parallel_call) {
+    return true;
+  }
+  MS_EXCEPTION_IF_NULL(res);
+  FuncGraphPtr func_graph = res->func_graph();
+  MS_EXCEPTION_IF_NULL(func_graph);
+  bool changed = opt::irpass::ParameterEliminator()(func_graph, nullptr);
+  MS_LOG(DEBUG) << "Eliminate parameter, changed: " << changed;
+  return true;
+}
+
 bool AbstractSpecializeAction(const ResourcePtr &res) {
   MS_EXCEPTION_IF_NULL(res);
   if (res->func_graph() == nullptr) {
@@ -637,7 +649,7 @@ bool GeOptimizeAction(const ResourcePtr &res) { return OptimizeAction(res, kGePa
 bool VmOptimizeAction(const ResourcePtr &res) {
 #if ((defined ENABLE_CPU) && (!defined _WIN32))
   if (ps::PSContext::instance()->is_ps_mode()) {
-    kVmPasses.push_back(PassItem("server_communication_op_fusion", ps::Util::FuseServerCommOps));
+    (void)kVmPasses.emplace_back(PassItem("server_communication_op_fusion", ps::Util::FuseServerCommOps));
   }
 #endif
   auto ret = OptimizeAction(res, kVmPasses);
@@ -729,20 +741,85 @@ bool EliminateForwardCNode(const ResourcePtr &res) {
   return true;
 }
 
-void SetRunMode(const ResourcePtr &res) {
+bool EliminateAdRelatedSpecialOpNode(const ResourcePtr &res) {
   MS_EXCEPTION_IF_NULL(res);
+  if (res->manager() == nullptr) {
+    MS_LOG(EXCEPTION) << "PynativeElimOpt error, manager is null.";
+  }
+  if (res->func_graph() == nullptr) {
+    MS_LOG(EXCEPTION) << "PynativeElimOpt error, graph is null.";
+  }
+  return EliminateAdRelatedSpecialOpOptPass(res);
+}
+
+bool HasIncorporateCall(const std::vector<AnfNodePtr> &all_nodes) {
+  for (const auto &node : all_nodes) {
+    if (!node->isa<CNode>()) {
+      continue;
+    }
+    auto cnode = node->cast<CNodePtr>();
+    if (IsPrimitiveCNode(cnode, prim::kPrimPartial)) {
+      auto partial_function = cnode->input(kPartialGraphIndex);
+      if (!IsValueNode<FuncGraph>(partial_function)) {
+        MS_LOG(INFO) << "Partial has indirect call: " << cnode->DebugString();
+        return true;
+      }
+      continue;
+    }
+    if (IsPrimitiveCNode(cnode, prim::kPrimSwitch)) {
+      const auto &switch_inputs = cnode->inputs();
+      if (std::any_of(switch_inputs.begin() + kSwitchTrueBranchIndex, switch_inputs.end(), [](const AnfNodePtr &input) {
+            return !IsPrimitiveCNode(input, prim::kPrimPartial) && !IsValueNode<FuncGraph>(input);
+          })) {
+        MS_LOG(INFO) << "Switch has indirect call: " << cnode->DebugString();
+        return true;
+      }
+      continue;
+    }
+    if (IsPrimitiveCNode(cnode, prim::kPrimSwitchLayer)) {
+      auto make_tuple = cnode->input(kSwitchLayerBranchesIndex);
+      if (!IsPrimitiveCNode(make_tuple, prim::kPrimMakeTuple)) {
+        MS_LOG(EXCEPTION) << "SwitchLayer input2 should be make_tuple, but got: " << make_tuple->DebugString();
+      }
+      const auto &make_tuple_inputs = make_tuple->cast<CNodePtr>()->inputs();
+      if (std::any_of(make_tuple_inputs.begin() + 1, make_tuple_inputs.end(), [](const AnfNodePtr &input) {
+            return !IsPrimitiveCNode(input, prim::kPrimPartial) && !IsValueNode<FuncGraph>(input);
+          })) {
+        MS_LOG(INFO) << "SwitchLayer has indirect call: " << cnode->DebugString();
+        return true;
+      }
+      continue;
+    }
+    if (!IsValueNode<Primitive>(cnode->input(0))) {  // If cnode is a call node.
+      auto input0 = cnode->input(0);
+      if (IsPrimitiveCNode(input0, prim::kPrimSwitch) || IsPrimitiveCNode(input0, prim::kPrimSwitchLayer) ||
+          IsValueNode<FuncGraph>(input0)) {
+        continue;
+      }
+      MS_LOG(INFO) << "Call has indirect call: " << cnode->DebugString();
+      return true;
+    }
+  }
+  return false;
+}
+
+bool ExistTarget(const std::vector<AnfNodePtr> &all_nodes, const std::string &target) {
+  for (const auto &node : all_nodes) {
+    if (!node->isa<CNode>()) {
+      continue;
+    }
+    if (GetCNodeTarget(node) == target) {
+      return true;
+    }
+  }
+  return false;
+}
+
+void SetRunMode(const FuncGraphPtr &func_graph, compile::Backend *backend_ptr) {
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
-  // GPU/CPU no need set any context.
-  if (context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET) != kAscendDevice) {
-    return;
-  }
-
-  FuncGraphPtr func_graph = res->func_graph();
   MS_EXCEPTION_IF_NULL(func_graph);
-  auto backend_ptr = res->GetResult(kBackend).cast<compile::BackendPtr>();
   MS_EXCEPTION_IF_NULL(backend_ptr);
-  std::string backend = context_ptr->backend_policy();
   auto set_ctx = [&context_ptr, &backend_ptr](bool task_sink, bool is_multi_graph_sink, bool enable_loop_sink) {
     context_ptr->set_param<bool>(MS_CTX_ENABLE_TASK_SINK, task_sink);
     context_ptr->set_param<bool>(MS_CTX_IS_MULTI_GRAPH_SINK, is_multi_graph_sink);
@@ -757,6 +834,12 @@ void SetRunMode(const ResourcePtr &res) {
     return;
   }
 
+  const auto &all_nodes = TopoSort(func_graph->return_node(), SuccDeeperSimple, AlwaysInclude);
+  // GPU/CPU no need set any context.
+  if (!ExistTarget(all_nodes, kAscendDevice)) {
+    return;
+  }
+
   // GRAPH | Single Op : KernelByKernel path in MindRT.
   if (common::GetEnv(kGraphOpRun) == "1") {
     MS_LOG(INFO) << "Run graph mode with kernelbykernel.";
@@ -764,33 +847,35 @@ void SetRunMode(const ResourcePtr &res) {
     return;
   }
 
+  // GRAPH | Dynamic Shape : KernelByKernel path in MindRT.
+  if (IsDynamicShapeGraph(func_graph)) {
+    MS_LOG(INFO) << "Run Graph mode with kernelbykernel(Dynamic Shape).";
+    set_ctx(false, false, false);
+    return;
+  }
+
   // GRAPH | Closure\ENV\While scenario : KernelByKernel path in MindRT.
-  auto manager = func_graph->manager();
-  MS_EXCEPTION_IF_NULL(manager);
-  auto graphs = manager->func_graphs();
-  FuncGraphAnalyzer analyzer(func_graph);
-  analyzer.Run();
-  bool exist_func = analyzer.HasIncorporateCall();
-  bool exist_closure = analyzer.ExistClosure();
+  auto graphs = func_graph->func_graphs_used_total();
+  (void)graphs.insert(func_graph);
+  bool exist_func = ExistControlFlow(func_graph) ? HasIncorporateCall(all_nodes) : false;
   bool exist_while =
     std::any_of(graphs.cbegin(), graphs.cend(), [](const FuncGraphPtr &fg) { return fg->recursive(); });
-  MS_LOG(INFO) << func_graph->ToString() << " exist_func: " << exist_func << " exist_closure: " << exist_closure
-               << " exist_while: " << exist_while;
-  if (exist_while || exist_func || exist_closure) {
+  MS_LOG(INFO) << func_graph->ToString() << " exist_func: " << exist_func << " exist_while: " << exist_while;
+  if (exist_while || exist_func) {
     MS_LOG(INFO) << "Run graph mode with kernelbykernel.";
     set_ctx(false, false, false);
     return;
   }
 
-  // Heterogeneous scenario + ControlFlow : KernelByKernel path in MindRT.
-  if (func_graph->exist_multi_target() && ExistControlNode(func_graph)) {
-    MS_LOG(INFO) << "Run graph mode with kernelbykernel.";
-    set_ctx(false, false, false);
-    return;
-  }
-
-  // GRAPH | Heterogeneous scenario : SubGraph path in MindRT.
+  // Multiple device targets scenario.
   if (func_graph->exist_multi_target()) {
+    // Heterogeneous scenario + ControlFlow : KernelByKernel path in MindRT.
+    if (ExistControlFlow(func_graph)) {
+      MS_LOG(INFO) << "Run graph mode with kernelbykernel.";
+      set_ctx(false, false, false);
+      return;
+    }
+    // GRAPH | Heterogeneous scenario : No control flow, subgraph sink path in MindRT.
     MS_LOG(INFO) << "Run graph mode with subgraph sink.";
     set_ctx(true, false, false);
     return;
@@ -851,8 +936,18 @@ bool TaskEmitAction(const ResourcePtr &res) {
   DisableMindRT(res);
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
+  auto parallel_mode = parallel::ParallelContext::GetInstance()->parallel_mode();
+  auto is_parallel = (parallel_mode == parallel::kSemiAutoParallel || parallel_mode == parallel::kAutoParallel);
+  bool pynative_switch_to_graph_mode = context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode &&
+                                       (!func_graph->is_bprop() || func_graph->manager()->func_graphs().size() > 1) &&
+                                       !is_parallel;
   if (context_ptr->get_param<bool>(MS_CTX_ENABLE_MINDRT) && common::GetEnv("DISABLE_ASCEND_MINDRT") != "1") {
-    SetRunMode(res);
+    // Run in GRAPH_MODE if the func_graph is ms_function or the func_graph contain multi-subgraph.
+    if (pynative_switch_to_graph_mode) {
+      context_ptr->set_param<int>(MS_CTX_EXECUTION_MODE, kGraphMode);
+      MS_LOG(INFO) << "PyNative graph Compile and Run in GRAPH_MODE";
+    }
+    SetRunMode(res->func_graph(), res->GetResult(kBackend).cast<compile::BackendPtr>().get());
   } else {
     OriginSetRunMode(res);
   }
@@ -863,6 +958,9 @@ bool TaskEmitAction(const ResourcePtr &res) {
   // The graph compiling of mindRT.
   if ((backend == kMsConvert) && context_ptr->get_param<bool>(MS_CTX_ENABLE_MINDRT)) {
     TaskEmitActionForMindRT(res);
+    if (pynative_switch_to_graph_mode) {
+      context_ptr->set_param<int>(MS_CTX_EXECUTION_MODE, kPynativeMode);
+    }
     return true;
   }
 
@@ -1120,6 +1218,8 @@ bool PipelineSplitAction(const ResourcePtr &res) { return PipelineSplitPass(res)
 
 bool ValidateAction(const ResourcePtr &res) { return ValidatePass(res); }
 
+bool GeSpecializedAction(const ResourcePtr &res) { return GeSpecializedPass(res); }
+
 bool SetMindIRGraphAction(const ResourcePtr &res) {
   MS_EXCEPTION_IF_NULL(res);
   res->set_is_load(true);
@@ -1141,8 +1241,8 @@ bool SetMindIRGraphAction(const ResourcePtr &res) {
   if (mng == nullptr) {
     auto res_mng = res->manager();
     MS_EXCEPTION_IF_NULL(res_mng);
+    res_mng->Clear();
     res_mng->AddFuncGraph(fg);
-    fg->set_manager(res_mng);
   }
   abstract::AbstractBasePtrList broaded_args;
   const auto &args_spec_list = res->args_spec();
@@ -1174,34 +1274,10 @@ bool SetMindIRGraphAction(const ResourcePtr &res) {
     is_equal_input_args = false;
   }
 
-  // suppose that there is not KeywordArgument for the top graph
-  // get the hyper parameter
-  for (const auto &param : fg->parameters()) {
-    auto param_node = std::static_pointer_cast<Parameter>(param);
-    MS_EXCEPTION_IF_NULL(param_node);
-    if (param_node->has_default()) {
-      auto value = param_node->default_param();
-      MS_EXCEPTION_IF_NULL(value);
-      auto abs_value = value->ToAbstract()->cast<abstract::AbstractTensorPtr>();
-      auto ref_key = std::make_shared<RefKey>(param_node->name());
-      auto abs_ref_key = ref_key->ToAbstract();
-      auto abs_ref = std::make_shared<abstract::AbstractRef>(abs_ref_key, abs_value);
-      broaded_args.push_back(abs_ref);
-    }
-  }
-
-  if (is_equal_input_args) {
-    (void)AbstractAnalyze(res, res->func_graph(), broaded_args, true);
-  } else {
+  if (!is_equal_input_args) {
     // Use InferMindir which will find c++ infer in eval_map and backend_eval_map;
-    InferMindir(res->func_graph(), args_spec_list, true);
+    (void)InferMindir(res->func_graph(), args_spec_list, true);
   }
-  auto it = abstract::AnalysisResultCacheMgr::GetInstance().begin();
-  auto it_end = abstract::AnalysisResultCacheMgr::GetInstance().end();
-  for (; it != it_end; ++it) {
-    it->first->node()->set_abstract(it->second->abstract());
-  }
-  abstract::AnalysisResultCacheMgr::GetInstance().Clear();
   return true;
 }
 
@@ -1277,15 +1353,17 @@ static std::vector<ActionItem> CommonPipeline() {
   }
 
   (void)actions.emplace_back(std::make_pair("inference_opt_prepare", InferenceOptPrepareAction));
-  // Evaluate type and shape, and specialize
+  // Eliminate unused parameters before renormalize.
+  (void)actions.emplace_back(std::make_pair("elininate_unused_parameter", EliminateUnusedParameterAction));
+  // Evaluate type and shape, and specialize.
   (void)actions.emplace_back(std::make_pair("abstract_specialize", AbstractSpecializeAction));
   // Auto-monad for side-effects handling.
   (void)actions.emplace_back(std::make_pair("auto_monad", AutoMonadAction));
-  // Do data structure simplifications and inline
+  // Do data structure simplifications and inline.
   (void)actions.emplace_back(std::make_pair("inline", OptInlineAction));
-  // Add pre-ad, post-inline python pass stub
+  // Add pre-ad, post-inline python pass stub.
   (void)actions.emplace_back(std::make_pair("py_pre_ad", PreAdActionPyStub));
-  // Do PipelineSplit
+  // Do PipelineSplit action.
   (void)actions.emplace_back(std::make_pair("pipeline_split", PipelineSplitAction));
 
   return actions;
@@ -1299,6 +1377,8 @@ std::vector<ActionItem> GePipeline() {
   (void)actions.emplace_back(std::make_pair("py_opt", OptActionGePyStub));
   (void)actions.emplace_back(std::make_pair("remove_value_node_duplications", RemoveValueNodeDuplicationsAction));
   (void)actions.emplace_back(std::make_pair("auto_monad_reorder", OrderEnforceAction));
+  (void)actions.emplace_back(std::make_pair("ge_specialized_prepare", GeSpecializedAction));
+  (void)actions.emplace_back(std::make_pair("eliminate_ad_related_special_op_node", EliminateAdRelatedSpecialOpNode));
   (void)actions.emplace_back(std::make_pair("validate", ValidateAction));
   return actions;
 }
@@ -1319,6 +1399,9 @@ std::vector<ActionItem> VmPipeline(const ResourcePtr &resource) {
 
     // eliminate forward cnode for grad graph
     (void)actions.emplace_back(std::make_pair("eliminate_forward_cnode", EliminateForwardCNode));
+
+    // eliminate the virtual mirror node
+    (void)actions.emplace_back(std::make_pair("eliminate_ad_related_special_op_node", EliminateAdRelatedSpecialOpNode));
 
     (void)actions.emplace_back(std::make_pair("validate", ValidateAction));
   }

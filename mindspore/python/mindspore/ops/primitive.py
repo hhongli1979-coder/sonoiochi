@@ -21,6 +21,7 @@ from mindspore.common.api import _wrap_func
 from mindspore.log import _LogActionOnce
 from mindspore import context, log as logger
 from mindspore.parallel._utils import _is_in_auto_parallel_mode
+from mindspore.common.parameter import Parameter
 from .._c_expression import Primitive_, real_run_op, prim_type
 from .._checkparam import Validator
 from . import signature as sig
@@ -167,6 +168,7 @@ class Primitive(Primitive_):
             in_strategy (tuple): Describe the split strategy of operator input. Default: None.
             out_strategy (tuple): Describe the split strategy of operator output, it is only for certain operators,
                                   such as MatMul. Default: None.
+
         Examples:
             >>> from mindspore import ops
             >>> add = ops.Add()
@@ -283,6 +285,9 @@ class Primitive(Primitive_):
 
     def __call__(self, *args):
         should_elim, output = self.check_elim(*args)
+        for arg in args:
+            if isinstance(arg, Parameter) and arg.has_init:
+                arg.init_data()
         if should_elim:
             return output
         return _run_op(self, self.name, args)
@@ -381,8 +386,8 @@ class Primitive(Primitive_):
 
 class PrimitiveWithCheck(Primitive):
     """
-    PrimitiveWithCheck is the base class of primitives in python defines functions for checking operator
-    input arguments but used the infer method registered in c++ source codes.
+    PrimitiveWithCheck is the base class of primitives in python, which defines functions to check the input arguments
+    of operators, but uses the infer method registered in c++ source codes.
 
     There are three methods can be overridden to define the check logic of the primitive: __check__(), check_shape(),
     check_dtype(). If __check__() is defined in primitive, the __check__() has the highest priority to be called.

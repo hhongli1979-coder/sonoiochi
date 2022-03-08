@@ -25,7 +25,8 @@
 #include "ir/func_graph.h"
 #include "runtime/device/kernel_info.h"
 #include "ir/graph_utils.h"
-#include "backend/session/anf_runtime_algorithm.h"
+#include "backend/common/session/anf_runtime_algorithm.h"
+#include "include/common/utils/anfalgo.h"
 #include "frontend/parallel/ops_info/operator_info.h"
 #include "pipeline/jit/base.h"
 #include "debug/trace.h"
@@ -184,7 +185,7 @@ void DumpKernelInfo(const CNodePtr &node, const std::shared_ptr<SubGraphIRInfo> 
   }
 
   gsub->buffer << "      : (";
-  size_t input_num = AnfAlgo::GetInputTensorNum(node);
+  size_t input_num = common::AnfAlgo::GetInputTensorNum(node);
   for (size_t i = 0; i < input_num; ++i) {
     if (i != 0) {
       gsub->buffer << ", ";
@@ -195,7 +196,7 @@ void DumpKernelInfo(const CNodePtr &node, const std::shared_ptr<SubGraphIRInfo> 
     PrintKernelFormatAndType(gsub->buffer, format, type, shape);
   }
   gsub->buffer << ") -> (";
-  size_t output_num = AnfAlgo::GetOutputTensorNum(node);
+  size_t output_num = common::AnfAlgo::GetOutputTensorNum(node);
   for (size_t i = 0; i < output_num; ++i) {
     if (i != 0) {
       gsub->buffer << ", ";
@@ -238,7 +239,7 @@ int32_t DumpParams(const FuncGraphPtr &graph, std::ostringstream &buffer, Ordere
       auto format = AnfAlgo::GetOutputFormat(p, 0);
       auto shape = AnfAlgo::GetOutputDeviceShape(p, 0);
       PrintKernelFormatAndType(buffer, format, type, shape);
-      buffer << "  :  IsWeight:" << std::boolalpha << AnfAlgo::IsParameterWeight(parameter_ptr);
+      buffer << "  :  IsWeight:" << std::boolalpha << common::AnfAlgo::IsParameterWeight(parameter_ptr);
     }
     buffer << std::endl;
 
@@ -460,14 +461,12 @@ void DumpCNodePrimalAttrs(const CNodePtr &op, const std::shared_ptr<SubGraphIRIn
     return;
   }
   if (op->primal_attrs().empty()) {
-    gsub->buffer << std::endl;
     return;
   }
   auto primal_attrs = op->primal_attrs();
   gsub->buffer << " cnode_primal_attrs: {";
   DumpAttrs(primal_attrs, gsub);
   gsub->buffer << "}";
-  gsub->buffer << std::endl;
 }
 
 void DumpShape(const AnfNodePtr &node, const FuncGraphPtr &sub_graph, const std::shared_ptr<SubGraphIRInfo> &gsub) {
@@ -475,6 +474,7 @@ void DumpShape(const AnfNodePtr &node, const FuncGraphPtr &sub_graph, const std:
     return;
   }
 
+  gsub->buffer << std::endl;
   if (node != sub_graph->get_return()) {
     gsub->buffer << "      : (";
     PrintNodeInputType(gsub->buffer, node);
@@ -586,7 +586,9 @@ void DumpCNode(const CNodePtr &node, const FuncGraphPtr &sub_graph, OrderedMap<A
   DumpKernelInfo(node, gsub);
 
   if (dump_full_name) {
-    gsub->buffer << "      : (" << node->fullname_with_scope() << ")" << std::endl;
+    gsub->buffer << "      : # fullname_with_scope: (" << node->fullname_with_scope() << ")" << std::endl;
+  } else {
+    gsub->buffer << "      : # scope: (" << node->scope()->name() << ")" << std::endl;
   }
 
   // Print debug info
@@ -654,6 +656,7 @@ void DumpSubgraph(const OrderedMap<FuncGraphPtr, std::shared_ptr<SubGraphIRInfo>
       }
       oss << std::endl;
     }
+    oss << "subgraph instance: " << sg.first->ToString() << " : " << sg.first.get() << std::endl;
     oss << "subgraph @" << sg.first->ToString() << "(";
     if (sg.first != graph) {
       std::vector<AnfNodePtr> parameters = sg.first->parameters();
@@ -808,6 +811,7 @@ void DumpIR(const std::string &filename, const FuncGraphPtr &graph, bool dump_fu
 
   // Output global info
   fout << buffer.str() << std::endl;
+  buffer.str(std::string());
   buffer.clear();
 
   // Output each sub graph
@@ -872,6 +876,7 @@ void DumpIRForRDR(const std::string &filename, const FuncGraphPtr &graph, bool d
 
   // Output global info
   fout << buffer.str() << std::endl;
+  buffer.str(std::string());
   buffer.clear();
 
   // Output each sub graph

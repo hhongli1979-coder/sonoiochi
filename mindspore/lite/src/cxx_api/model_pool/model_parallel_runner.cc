@@ -13,14 +13,13 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "src/cxx_api/model_pool/model_parallel_runner.h"
+#include "include/api/model_parallel_runner.h"
 #include "src/cxx_api/model_pool/model_pool.h"
 #include "src/common/log.h"
 
 namespace mindspore {
-Status ModelParallelRunner::Init(const std::string &model_path, const std::shared_ptr<RunnerConfig> &runner_config,
-                                 const Key &dec_key, const std::string &dec_mode) {
-  auto status = ModelPool::GetInstance()->Init(model_path, runner_config, dec_key, dec_mode);
+Status ModelParallelRunner::Init(const std::string &model_path, const std::shared_ptr<RunnerConfig> &runner_config) {
+  auto status = ModelPool::GetInstance()->Init(model_path, runner_config);
   if (status != kSuccess) {
     MS_LOG(ERROR) << "model runner init failed.";
     return kLiteError;
@@ -30,11 +29,12 @@ Status ModelParallelRunner::Init(const std::string &model_path, const std::share
 
 std::vector<MSTensor> ModelParallelRunner::GetInputs() {
   auto inputs = ModelPool::GetInstance()->GetInputs();
-  if (inputs.empty()) {
-    MS_LOG(ERROR) << "model pool input is empty.";
-    return {};
-  }
   return inputs;
+}
+
+std::vector<MSTensor> ModelParallelRunner::GetOutputs() {
+  auto outputs = ModelPool::GetInstance()->GetOutputs();
+  return outputs;
 }
 
 Status ModelParallelRunner::Predict(const std::vector<MSTensor> &inputs, std::vector<MSTensor> *outputs,

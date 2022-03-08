@@ -26,7 +26,7 @@
 #include "schema/inner/model_generated.h"
 #include "src/train/train_utils.h"
 #include "src/common/quant_utils.h"
-#include "tools/common/meta_graph_serializer.h"
+#include "src/common/storage.h"
 #include "src/train/graph_fusion.h"
 #include "src/train/graph_dropout.h"
 #include "src/weight_decoder.h"
@@ -167,7 +167,11 @@ std::unique_ptr<schema::TensorT> TrainExport::CreateTensor(const mindspore::lite
   tensorT->enableHuffmanCode = false;
   if ((tensorT->nodeType == NodeType_ValueNode) && (scTensor->data() != nullptr) && (scTensor->data()->size() > 0)) {
     if (NeedQuantization(tensor)) {
-      QuantTensorData(tensorT.get(), tensor, preferred_dim);
+      auto ret = QuantTensorData(tensorT.get(), tensor, preferred_dim);
+      if (ret != RET_OK) {
+        MS_LOG(ERROR) << "QuantTensorData failed.";
+        return nullptr;
+      }
     } else {
       tensorT->data = CreateData(tensor);
     }
@@ -349,13 +353,20 @@ void TrainExport::PrepareRemap(int offset) {
 int TrainExport::ExportTensor(const Model *model, const std::vector<mindspore::lite::Tensor *> &tensors, int offset,
                               const std::vector<std::pair<size_t, tensor_info>> &map_index,
                               const std::vector<std::string> &output_names, const std::set<size_t> &out_set) {
+  std::vector<mindspore::lite::Tensor *> in_tensors;
+  for (auto index : map_index) {
+    auto id = index.first;
+    size_t pid = id - static_cast<size_t>(offset);
+    mindspore::lite::Tensor *tensor = tensors.at(pid);
+    in_tensors.push_back(tensor);
+  }
   for (auto index : map_index) {
     auto id = index.first;
     size_t pid = id - static_cast<size_t>(offset);
     mindspore::lite::Tensor *tensor = tensors.at(pid);
     schema::Tensor *scTensor = model->all_tensors_.at(pid);
-    auto preferred_dim =
-      WeightDecoder::GetPreferredDim(index.second.op_parameter, index.second.input_index, tensor->shape());
+    auto preferred_dim = WeightDecoder::GetPreferredDim(in_tensors, index.second.op_parameter, index.second.input_index,
+                                                        tensor->shape(), model->version_);
     auto tensorT = CreateTensor(tensor, scTensor, preferred_dim);
     if (tensorT == nullptr) {
       MS_LOG(ERROR) << "error in tensor creation";
@@ -542,7 +553,7 @@ int TrainExport::ExportInit(const std::string model_name, std::string version) {
   return RET_OK;
 }
 
-int TrainExport::SaveToFile() { return MetaGraphSerializer::Save(*meta_graph_, file_name_); }
+int TrainExport::SaveToFile() { return Storage::Save(*meta_graph_, file_name_); }
 
 bool TrainExport::IsInputTensor(const schema::TensorT &t) {
   int total_dims = std::accumulate(t.dims.begin(), t.dims.end(), 1, std::multiplies<int>());

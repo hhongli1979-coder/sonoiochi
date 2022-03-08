@@ -102,15 +102,20 @@ int LstmCPUKernel::InitInputWeightBias() {
     return RET_ERROR;
   }
   memset(input_bias_, 0, weight_batch_ * lstm_param_->input_col_align_ * sizeof(float));
-  float *bias_data =
-    weight_i_data + gate_num * lstm_param_->hidden_size_ * (lstm_param_->input_size_ + lstm_param_->hidden_size_);
+
+  float *bias_data = nullptr;
+  int offset = gate_num * lstm_param_->hidden_size_ * (lstm_param_->input_size_ + lstm_param_->hidden_size_);
+  if (weight_i->ElementsNum() > offset) {
+    bias_data = weight_i_data + offset;
+  }
   if (in_tensors_.size() > mindir_input_tensors) {
     bias_data = reinterpret_cast<float *>(in_tensors_.at(onnx_bias_index)->data());
   }
 
-  CHECK_NULL_RETURN(bias_data);
-  PackLstmBias(input_bias_, bias_data, weight_batch_, lstm_param_->hidden_size_, lstm_param_->input_col_align_,
-               lstm_param_->bidirectional_, weights_order);
+  if (bias_data != nullptr) {
+    PackLstmBias(input_bias_, bias_data, weight_batch_, lstm_param_->hidden_size_, lstm_param_->input_col_align_,
+                 lstm_param_->bidirectional_, weights_order);
+  }
   return RET_OK;
 }
 
@@ -157,19 +162,26 @@ int LstmCPUKernel::InitStateWeightBias() {
   }
 
   // state bias
+  int weight_h_size = gate_num * lstm_param_->hidden_size_ * lstm_param_->hidden_size_;
+  int bias_size = gate_num * lstm_param_->hidden_size_;
   state_bias_ = reinterpret_cast<float *>(malloc(weight_batch_ * lstm_param_->state_col_align_ * sizeof(float)));
   if (state_bias_ == nullptr) {
     MS_LOG(ERROR) << "LstmCPUKernel malloc state_bias_ error.";
     return RET_ERROR;
   }
   memset(state_bias_, 0, weight_batch_ * lstm_param_->state_col_align_ * sizeof(float));
-  // if ONNX, secend bias is also present
+  // if ONNX, secend bias is also present order IOFG
   if (in_tensors_.size() > mindir_input_tensors) {
     float *state_bias =
       reinterpret_cast<float *>(in_tensors_.at(onnx_bias_index)->data()) + gate_num * lstm_param_->hidden_size_;
     CHECK_NULL_RETURN(state_bias);
     PackLstmBias(state_bias_, state_bias, weight_batch_, lstm_param_->hidden_size_, lstm_param_->state_col_align_,
                  lstm_param_->bidirectional_, nullptr);
+  } else if (weight_h->ElementsNum() - weight_i_size - weight_h_size - C2NUM * bias_size == 0) {
+    // mindir from device "GPU", secend bias is also present order IFOG
+    float *state_bias = weight_h_data + weight_h_size + bias_size;
+    PackLstmBias(state_bias_, state_bias, weight_batch_, lstm_param_->hidden_size_, lstm_param_->state_col_align_,
+                 lstm_param_->bidirectional_, weights_order_IFOG);
   }
   return RET_OK;
 }
@@ -379,9 +391,6 @@ int LstmCPUKernel::LstmUnidirectional(float *output, const float *weight_i, cons
     float *output_gate_t = output_gate + lstm_param_->batch_ * lstm_param_->hidden_size_ * real_t;
     float *output_ptr = output + real_t * lstm_param_->output_step_;
 
-    if (IsTrain() && IsTrainable()) {
-      RecordPreState(cell_state, is_backward ? real_t : t);
-    }
     LstmStepUnit(output_ptr, input_gate_t, forget_gate_t, cell_gate_t, output_gate_t, weight_h, state_bias,
                  hidden_state, cell_state, buffer_, lstm_param_);
     if (IsTrain() && IsTrainable()) {
@@ -390,15 +399,6 @@ int LstmCPUKernel::LstmUnidirectional(float *output, const float *weight_i, cons
     }
   }
   return RET_OK;
-}
-
-void LstmCPUKernel::RecordPreState(float *cell_state_minus1, int step) {
-  float *states = reinterpret_cast<float *>(out_tensors_[out_intermediate_states_index]->data());
-  auto state_size = lstm_param_->batch_ * lstm_param_->hidden_size_;
-  auto stride = step * state_size;
-  auto seq_stride = lstm_param_->seq_len_ * state_size;
-  stride += (no_of_recorde_values - 1) * seq_stride;
-  memcpy(states + stride, cell_state_minus1, state_size * sizeof(float));
 }
 
 void LstmCPUKernel::RecordStates(float *hidden_state, float *cell_state, float *input_gate, float *output_gate,
@@ -471,10 +471,10 @@ int LstmCPUKernel::Run() {
 
   auto output_hidden_state = out_tensors_[1];
   CHECK_NULL_RETURN(output_hidden_state->data());
-  memcpy(output_hidden_state->data(), hidden_state->data(), hidden_state->ElementsNum() * sizeof(float));
+  (void)memcpy(output_hidden_state->data(), hidden_state->data(), hidden_state->ElementsNum() * sizeof(float));
   auto output_cell_state = out_tensors_[2];
   CHECK_NULL_RETURN(output_cell_state->data());
-  memcpy(output_cell_state->data(), cell_state->data(), cell_state->ElementsNum() * sizeof(float));
+  (void)memcpy(output_cell_state->data(), cell_state->data(), cell_state->ElementsNum() * sizeof(float));
 
   auto ret = InitInputWeightBias();
   if (ret != RET_OK) {

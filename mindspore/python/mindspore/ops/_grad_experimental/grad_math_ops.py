@@ -287,6 +287,18 @@ def get_bprop_bessel_i1(self):
     return bprop
 
 
+@bprop_getters.register(P.Asin)
+def get_bprop_asin(self):
+    """Grad definition for `Asin` operation."""
+    input_grad = G.AsinGrad()
+
+    def bprop(input_x, out, dout):
+        dx = input_grad(input_x, dout)
+        return (dx,)
+
+    return bprop
+
+
 @bprop_getters.register(P.Trunc)
 def get_bprop_trunc(self):
     """Grad definition for `Trunc` operation."""
@@ -321,5 +333,18 @@ def get_bprop_cross(self):
 
     def bprop(input1, input2, out, dout):
         return cross(input2, dout), cross(dout, input1)
+
+    return bprop
+
+
+@bprop_getters.register(P.MulNoNan)
+def get_bprop_mul_no_nan(self):
+    """Grad definition for `MulNoNan` operation."""
+    mul_func = P.Mul()
+
+    def bprop(x, y, out, dout):
+        bc_x = mul_func(dout, y)
+        bc_y = mul_func(x, dout)
+        return binop_grad_common(x, y, bc_x, bc_y)
 
     return bprop

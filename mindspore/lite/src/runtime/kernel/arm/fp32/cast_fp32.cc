@@ -106,6 +106,7 @@ int CastCPUKernel::CastToFp16(const lite::Tensor *input, lite::Tensor *output, i
     case kNumberTypeInt64:
       Int64ToFp16(reinterpret_cast<const int64_t *>(input->data()) + offset,
                   reinterpret_cast<float16_t *>(output_data) + offset, data_num);
+      break;
     case kNumberTypeInt32:
       Int32ToFp16(reinterpret_cast<const int32_t *>(input->data()) + offset,
                   reinterpret_cast<float16_t *>(output_data) + offset, data_num);
@@ -208,7 +209,7 @@ REG_KERNEL(kCPU, kNumberTypeInt8, PrimitiveType_Cast, LiteKernelCreator<CastCPUK
 REG_KERNEL(kCPU, kNumberTypeInt32, PrimitiveType_Cast, LiteKernelCreator<CastCPUKernel>)
 REG_KERNEL(kCPU, kNumberTypeInt64, PrimitiveType_Cast, LiteKernelCreator<CastCPUKernel>)
 REG_KERNEL(kCPU, kNumberTypeBool, PrimitiveType_Cast, LiteKernelCreator<CastCPUKernel>)
-#ifndef ENABLE_ARM
+#ifdef ENABLE_CONVERTER
 REG_KERNEL(kCPU, kNumberTypeFloat16, PrimitiveType_Cast, LiteKernelCreator<CastCPUKernel>)
 #endif
 }  // namespace mindspore::kernel

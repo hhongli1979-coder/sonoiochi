@@ -1,7 +1,7 @@
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -31,37 +31,36 @@
 #include "utils/anf_utils.h"
 
 namespace mindspore {
-const AbstractBasePtr &AnfNode::abstract() const { return abstract_; }
+const AbstractBasePtr &AnfNode::abstract() const {
+  // cppcheck-suppress unreadVariable
+  auto lock = AnfUtils::GetAbstractLock(this);
+  return abstract_;
+}
 
-void AnfNode::set_abstract(const AbstractBasePtr &abs) { abstract_ = abs; }
+void AnfNode::set_abstract(const AbstractBasePtr &abs) {
+  // cppcheck-suppress unreadVariable
+  auto lock = AnfUtils::GetAbstractLock(this);
+  abstract_ = abs;
+}
 
 // namespace to support intermediate representation definition
 CNode::CNode(const std::vector<AnfNodePtr> &inputs, const FuncGraphPtr &func_graph)
     : AnfNode(func_graph),
       inputs_(inputs),
-      stop_gradient_(false),
-      output_value_(std::make_pair(nullptr, "")),
       primal_attrs_(PrimalAttrManager::GetInstance().GetCurrentPrimalAttr()),
-      primal_debug_infos_(PrimalDebugInfoManager::GetInstance().GetCurrentPrimalDebugInfo()),
-      input_tensor_num_(-1) {}
+      primal_debug_infos_(PrimalDebugInfoManager::GetInstance().GetCurrentPrimalDebugInfo()) {}
 
 CNode::CNode(std::vector<AnfNodePtr> &&inputs, const FuncGraphPtr &func_graph)
     : AnfNode(func_graph),
       inputs_(std::move(inputs)),
-      stop_gradient_(false),
-      output_value_(std::make_pair(nullptr, "")),
       primal_attrs_(PrimalAttrManager::GetInstance().GetCurrentPrimalAttr()),
-      primal_debug_infos_(PrimalDebugInfoManager::GetInstance().GetCurrentPrimalDebugInfo()),
-      input_tensor_num_(-1) {}
+      primal_debug_infos_(PrimalDebugInfoManager::GetInstance().GetCurrentPrimalDebugInfo()) {}
 
 CNode::CNode(std::vector<AnfNodePtr> &&inputs, const FuncGraphPtr &func_graph, NodeDebugInfoPtr &&debug_info)
     : AnfNode(func_graph, std::move(debug_info)),
       inputs_(std::move(inputs)),
-      stop_gradient_(false),
-      output_value_(std::make_pair(nullptr, "")),
       primal_attrs_(PrimalAttrManager::GetInstance().GetCurrentPrimalAttr()),
-      primal_debug_infos_(PrimalDebugInfoManager::GetInstance().GetCurrentPrimalDebugInfo()),
-      input_tensor_num_(-1) {}
+      primal_debug_infos_(PrimalDebugInfoManager::GetInstance().GetCurrentPrimalDebugInfo()) {}
 
 // Check if CNode is an apply with the specific Primitive.
 bool CNode::IsApply(const PrimitivePtr &value) const {
@@ -141,21 +140,21 @@ void CNode::AddFusedDebugInfo(const AnfNodePtr &node) {
   auto cnode = node->cast<CNodePtr>();
   auto node_fused_debug_infos = cnode->fused_debug_infos();
   if (!node_fused_debug_infos.empty()) {
-    std::for_each(node_fused_debug_infos.begin(), node_fused_debug_infos.end(),
-                  [this](const NodeDebugInfoPtr &debug_info) { this->AddFusedDebugInfo(debug_info); });
+    (void)std::for_each(node_fused_debug_infos.begin(), node_fused_debug_infos.end(),
+                        [this](const NodeDebugInfoPtr &debug_info) { this->AddFusedDebugInfo(debug_info); });
   } else {
     this->AddFusedDebugInfo(cnode->debug_info());
   }
 
   auto primal_debug_infos = cnode->primal_debug_infos();
   if (!primal_debug_infos.empty()) {
-    std::for_each(primal_debug_infos.begin(), primal_debug_infos.end(),
-                  [this](const NodeDebugInfoPtr &debug_info) { this->AddPrimalDebugInfo(debug_info); });
+    (void)std::for_each(primal_debug_infos.begin(), primal_debug_infos.end(),
+                        [this](const NodeDebugInfoPtr &debug_info) { this->AddPrimalDebugInfo(debug_info); });
   }
 }
 
 void CNode::AddFusedDebugInfoList(const std::vector<AnfNodePtr> &nodes) {
-  std::for_each(nodes.begin(), nodes.end(), [this](const AnfNodePtr &node) { this->AddFusedDebugInfo(node); });
+  (void)std::for_each(nodes.begin(), nodes.end(), [this](const AnfNodePtr &node) { this->AddFusedDebugInfo(node); });
 }
 
 void CNode::AddFusedDebugInfo(const NodeDebugInfoPtr &debug_info) {
@@ -166,15 +165,15 @@ void CNode::AddFusedDebugInfo(const NodeDebugInfoPtr &debug_info) {
 }
 
 void CNode::AddFusedDebugInfoList(const std::vector<NodeDebugInfoPtr> &debug_infos) {
-  std::for_each(debug_infos.begin(), debug_infos.end(),
-                [this](const NodeDebugInfoPtr &debug_info) { this->AddFusedDebugInfo(debug_info); });
+  (void)std::for_each(debug_infos.begin(), debug_infos.end(),
+                      [this](const NodeDebugInfoPtr &debug_info) { this->AddFusedDebugInfo(debug_info); });
 }
 
 NodeDebugInfoSet CNode::primal_debug_infos() const { return primal_debug_infos_; }
 
 void CNode::set_primal_debug_infos(const NodeDebugInfoSet &debug_infos) {
-  std::for_each(debug_infos.begin(), debug_infos.end(),
-                [this](const NodeDebugInfoPtr &debug_info) { this->AddPrimalDebugInfo(debug_info); });
+  (void)std::for_each(debug_infos.begin(), debug_infos.end(),
+                      [this](const NodeDebugInfoPtr &debug_info) { this->AddPrimalDebugInfo(debug_info); });
 }
 
 void CNode::AddPrimalDebugInfo(const NodeDebugInfoPtr &debug_info) { (void)primal_debug_infos_.emplace(debug_info); }
@@ -370,8 +369,8 @@ bool IsStateEquivalent(const AnfNodePtr &outer, const AnfNodePtr &inner) {
                      [&monad, kMonadInput](const CNodePtr &load) { return load->inputs().at(kMonadInput) == monad; });
 }
 
-size_t NewSeenGeneration() {
-  static size_t seen_generation = 0;
+SeenNum NewSeenGeneration() {
+  static SeenNum seen_generation = 0;
   return ++seen_generation;
 }
 
@@ -693,8 +692,8 @@ void SetSequenceElementsUseFlags(const AbstractBasePtr &abs, bool new_flag) {
     auto flags = GetSequenceNodeElementsUseFlags(sequence_node);
     if (flags != nullptr) {
       auto &all_flags = (*flags);
-      std::transform(all_flags.begin(), all_flags.end(), all_flags.begin(),
-                     [&new_flag](bool) -> bool { return new_flag; });
+      (void)std::transform(all_flags.begin(), all_flags.end(), all_flags.begin(),
+                           [&new_flag](bool) -> bool { return new_flag; });
     }
   }
 }

@@ -21,7 +21,8 @@ from types import FunctionType
 
 from mindspore import context
 from ..._c_expression import GradOperation_, HyperMap_, Map_, MultitypeFuncGraph_, Tail_, Shard_, \
-    TupleAdd_, TupleSlice_, UnpackCall_, ZipOperation_, ListAppend_, TupleGetItemTensor_, ListInsert_
+    TupleAdd_, TupleSlice_, UnpackCall_, ZipOperation_, ListAppend_, TupleGetItemTensor_, ListInsert_, \
+    ListSlice_, VmapOperation_
 from ...common import dtype as mstype
 from ...common.api import ms_function, _pynative_executor, _wrap_func
 from ..primitive import Primitive
@@ -29,7 +30,7 @@ from ..operations import _grad_ops
 from .. import operations as P
 from .. import signature as sig
 
-__all__ = [TupleAdd_, TupleSlice_, UnpackCall_, TupleGetItemTensor_]
+__all__ = [TupleAdd_, TupleSlice_, UnpackCall_, TupleGetItemTensor_, ListSlice_]
 
 
 def add_flags(fn=None, **flags):
@@ -500,6 +501,29 @@ class _Grad(GradOperation_):
         return self.grad_fn
 
 
+class _Vmap(VmapOperation_):
+    """
+    A higher-order function which is used to generate the vectorizing map function.
+    """
+
+    def __init__(self):
+        """Initialize _Vmap."""
+        VmapOperation_.__init__(self, 'vmap')
+        self.vmap_fn = None
+        self.fn = None
+
+    def __call__(self, fn, in_axes=0, out_axes=0):
+        vmap_ = self
+
+        @ms_function
+        def after_vmap(*args):
+            return vmap_(fn, in_axes, out_axes)(*args)
+
+        self.vmap_fn = after_vmap
+        self.fn = fn
+        return self.vmap_fn
+
+
 class MultitypeFuncGraph(MultitypeFuncGraph_):
     """
     Generates overloaded functions.
@@ -613,6 +637,9 @@ class HyperMap(HyperMap_):
           And each row of the sequences will be the inputs of the operation.
 
           If `ops` is `None`, the first input is the operation, and the others are inputs.
+
+    Note:
+        Except for the operation input, the number of inputs should be equal to the number of inputs to `ops`.
 
     Outputs:
         Sequence or nested sequence, the sequence of output after applying the function.
@@ -751,7 +778,10 @@ class Shard(Shard_):
         self.device = None
         self.level = None
 
-    def __call__(self, fn, in_axes, out_axes, device, level=0):
+    def __call__(self, fn, in_axes, out_axes, device="Ascend", level=0):
+        if context.get_context("mode") != context.PYNATIVE_MODE or \
+            context.get_auto_parallel_context("parallel_mode") not in ["semi_auto_parallel", "auto_parallel"]:
+            raise AssertionError(f"'Shard' only supports semi_auto/auto parallel under PyNative mode")
         if not isinstance(in_axes, tuple):
             raise TypeError(f"For 'Shard', the 'in_axes' should be a tuple, but got {type(in_axes).__name__}")
         if not isinstance(out_axes, tuple):
@@ -768,7 +798,7 @@ class Shard(Shard_):
             return self.shard_fn
         shard_ = Shard()
 
-        @ms_function
+        @ms_function(obj=fn)
         def after_shard(*args):
             return shard_(fn, in_axes, out_axes, device, level)(*args)
 

@@ -28,13 +28,21 @@ import random
 import numpy
 import mindspore._c_dataengine as cde
 from mindspore import log as logger
+from .validator_helpers import replace_none
 
-__all__ = ['set_seed', 'get_seed', 'set_prefetch_size', 'get_prefetch_size', 'set_num_parallel_workers',
-           'get_num_parallel_workers', 'set_numa_enable', 'get_numa_enable', 'set_monitor_sampling_interval',
-           'get_monitor_sampling_interval', 'set_callback_timeout', 'get_callback_timeout',
-           'set_auto_num_workers', 'get_auto_num_workers', 'set_enable_shared_mem', 'get_enable_shared_mem',
-           'set_sending_batches', 'load', '_init_device_info', 'set_enable_autotune', 'get_enable_autotune',
-           'set_autotune_interval', 'get_autotune_interval']
+__all__ = ['set_sending_batches', 'load', '_init_device_info',
+           'set_seed', 'get_seed',
+           'set_prefetch_size', 'get_prefetch_size',
+           'set_num_parallel_workers', 'get_num_parallel_workers',
+           'set_numa_enable', 'get_numa_enable',
+           'set_monitor_sampling_interval', 'get_monitor_sampling_interval',
+           'set_callback_timeout', 'get_callback_timeout',
+           'set_auto_num_workers', 'get_auto_num_workers',
+           'set_enable_shared_mem', 'get_enable_shared_mem',
+           'set_enable_autotune', 'get_enable_autotune',
+           'set_autotune_interval', 'get_autotune_interval',
+           'set_enable_watchdog', 'get_enable_watchdog',
+           'set_multiprocessing_timeout_interval', 'get_multiprocessing_timeout_interval']
 
 INT32_MAX = 2147483647
 UINT32_MAX = 4294967295
@@ -421,35 +429,69 @@ def load(file):
     _config.load(file)
 
 
-def set_enable_autotune(enable):
+def set_enable_autotune(enable, json_filepath=None):
     """
-    Set the default state of AutoTune flag. If it is True, will facilitate users to improve
-    performance for a given workload by automatically finding the better settings for data pipeline.
+    Set whether to enable AutoTune.
+
+    AutoTune is used to automatically adjust the global configuration of the data pipeline
+    according to the workload of environmental resources during the training process to
+    improve the speed of data processing.
+
+    The optimized global configuration can be saved as a JSON file by setting `json_filepath`
+    for subsequent reuse.
 
     Args:
-        enable (bool): Whether to use AutoTune feature when running data pipeline.
+        enable (bool): Whether to enable AutoTune.
+        json_filepath (str, optional): The filepath to save the optimized global configuration.
+            If the file already exists, it will be automatically overwritten. Default: None,
+            means not to save the configuration file.
 
     Raises:
-        TypeError: If enable is not a boolean data type.
+        TypeError: If `enable` is not of type boolean.
+        TypeError: If `json_filepath` is not of type str.
+        RuntimeError: If `json_filepath` is an empty string.
+        RuntimeError: If `json_filepath` is a directory.
+        RuntimeError: If `json_filepath` does not exist.
+        RuntimeError: If `json_filepath` does not have write permission.
+
+    Note:
+        When `enable` is False, `json_filepath` will be ignored.
 
     Examples:
-        >>> # Enable AutoTune
+        >>> # enable AutoTune and save optimized data pipeline configuration
+        >>> ds.config.set_enable_autotune(True, "/path/to/autotune_out.json")
+        >>>
+        >>> # enable AutoTune
         >>> ds.config.set_enable_autotune(True)
     """
     if not isinstance(enable, bool):
         raise TypeError("enable must be of type bool.")
-    _config.set_enable_autotune(enable)
+
+    save_autoconfig = bool(enable and json_filepath is not None)
+
+    if json_filepath and not isinstance(json_filepath, str):
+        raise TypeError("json_filepath must be a str value but was: {}.".format(json_filepath))
+
+    if enable and json_filepath == "":
+        raise RuntimeError("The value of json_filepath cannot be the empty string.")
+
+    if not enable and json_filepath is not None:
+        logger.warning("The value of json_filepath is ignored when enable is False.")
+
+    json_filepath = replace_none(json_filepath, "")
+
+    _config.set_enable_autotune(enable, save_autoconfig, json_filepath)
 
 
 def get_enable_autotune():
     """
-    Get the default state of AutoTune enabled variable.
+    Get whether AutoTune is currently enabled.
 
     Returns:
-        bool, the state of AutoTune enabled variable (default=True).
+        bool, whether AutoTune is currently enabled.
 
     Examples:
-        >>> # Get the flag of AutoTune feature.
+        >>> # get the state of AutoTune
         >>> autotune_flag = ds.config.get_enable_autotune()
     """
     return _config.get_enable_autotune()
@@ -457,18 +499,20 @@ def get_enable_autotune():
 
 def set_autotune_interval(interval):
     """
-    Set the interval (in steps) for data pipeline autotuning. Setting interval to 0
-    configures autotune to run after every epoch instead of after a certain number of steps.
-    Default value is set to 0, meaning epoch based autotuning.
+    Set the configuration adjustment interval (in steps) for AutoTune.
+
+    The default setting is 0, which will adjust the configuration after each epoch.
+    Otherwise, the configuration will be adjusted every `interval` steps.
 
     Args:
-        interval (int): Interval (in steps) to serve as gap for consecutive AutoTune runs.
+        interval (int): Interval (in steps) to adjust the configuration of the data pipeline.
 
     Raises:
-        ValueError: If interval is invalid when interval < 0 or interval > MAX_INT_32.
+        TypeError: If `interval` is not of type int.
+        ValueError: If `interval` is not non-negative.
 
     Examples:
-        >>> # Set a new global configuration value for the autotuning interval.
+        >>> # set a new interval for AutoTune
         >>> ds.config.set_autotune_interval(30)
     """
     if not isinstance(interval, int):
@@ -480,14 +524,13 @@ def set_autotune_interval(interval):
 
 def get_autotune_interval():
     """
-    Get the global configuration of pipeline autotuning step interval.
+    Get the current configuration adjustment interval (in steps) for AutoTune.
 
     Returns:
-        int, interval (in steps) for data pipeline autotuning.
+        int, the configuration adjustment interval (in steps) for AutoTune.
 
     Examples:
-        >>> # Get the global configuration of the autotuning interval.
-        >>> # If set_autotune_interval() is never called before, the default value(30) will be returned.
+        >>> # get the global configuration of the autotuning interval
         >>> autotune_interval = ds.config.get_autotune_interval()
     """
     return _config.get_autotune_interval()
@@ -597,3 +640,76 @@ def get_auto_offload():
         >>> auto_offload = ds.config.get_auto_offload()
     """
     return _config.get_auto_offload()
+
+
+def set_enable_watchdog(enable):
+    """
+    Set the default state of watchdog Python thread as enabled, the default state of watchdog Python thread is enabled.
+    Watchdog is a thread which cleans up hanging subprocesses.
+
+    Args:
+        enable (bool): Whether to launch a watchdog Python thread. System default: True.
+
+    Raises:
+        TypeError: If enable is not a boolean data type.
+
+    Examples:
+        >>> # Set a new global configuration value for the state of watchdog Python thread as enabled.
+        >>> ds.config.set_enable_watchdog(True)
+    """
+    if not isinstance(enable, bool):
+        raise TypeError("enable must be a boolean dtype.")
+    _config.set_enable_watchdog(enable)
+
+
+def get_enable_watchdog():
+    """
+    Get the state of watchdog Python thread to indicate enabled or disabled state.
+    This is the DEFAULT watchdog Python thread state value used for the all processes.
+
+    Returns:
+        bool, the default state of watchdog Python thread enabled.
+
+    Examples:
+        >>> # Get the global configuration of watchdog Python thread.
+        >>> watchdog_state = ds.config.get_enable_watchdog()
+    """
+    return _config.get_enable_watchdog()
+
+
+def set_multiprocessing_timeout_interval(interval):
+    """
+    Set the default interval (in seconds) for multiprocessing timeout when main process gets data from subprocesses.
+
+    Args:
+        interval (int): Interval (in seconds) to be used for multiprocessing timeout when main process gets data from
+          subprocess. System default: 300s.
+
+    Raises:
+        ValueError: If interval is invalid when interval <= 0 or interval > MAX_INT_32.
+
+    Examples:
+        >>> # Set a new global configuration value for multiprocessing timeout when getting data.
+        >>> ds.config.set_multiprocessing_timeout_interval(300)
+    """
+    if not isinstance(interval, int):
+        raise ValueError("interval isn't of type int.")
+    if interval <= 0 or interval > INT32_MAX:
+        raise ValueError("Interval given is not within the required range (0, INT32_MAX).")
+    _config.set_multiprocessing_timeout_interval(interval)
+
+
+def get_multiprocessing_timeout_interval():
+    """
+    Get the global configuration of multiprocessing timeout when main process gets data from subprocesses.
+
+    Returns:
+        int, interval (in seconds) for multiprocessing timeout when main process gets data from subprocesses
+          (default is 300s).
+
+    Examples:
+        >>> # Get the global configuration of multiprocessing timeout when main process gets data from subprocesses.
+        >>> # If set_multiprocessing_timeout_interval() is never called before, the default value(300) will be returned.
+        >>> multiprocessing_timeout_interval = ds.config.get_multiprocessing_timeout_interval()
+    """
+    return _config.get_multiprocessing_timeout_interval()

@@ -50,9 +50,12 @@ class MS_API Sampler : std::enable_shared_from_this<Sampler> {
   friend class GTZANDataset;
   friend class ImageFolderDataset;
   friend class IMDBDataset;
+  friend class KITTIDataset;
   friend class KMnistDataset;
+  friend class LFWDataset;
   friend class LibriTTSDataset;
   friend class LJSpeechDataset;
+  friend class LSUNDataset;
   friend class ManifestDataset;
   friend class MindDataDataset;
   friend class MnistDataset;
@@ -78,7 +81,7 @@ class MS_API Sampler : std::enable_shared_from_this<Sampler> {
   Sampler() = default;
 
   /// \brief Destructor
-  ~Sampler() = default;
+  virtual ~Sampler() = default;
 
   /// \brief A virtual function to add a child sampler.
   /// \param[in] child The child sampler to be added as a children of this sampler.

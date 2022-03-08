@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -58,11 +58,9 @@ static std::string GetProcName() {
 }
 
 static std::string GetLogLevel(MsLogLevel level) {
-#define _TO_STRING(x) #x
   static const char *const level_names[] = {
     "DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL",
   };
-#undef _TO_STRING
   if (level > this_thread_max_log_level) {
     level = this_thread_max_log_level;
   }
@@ -128,7 +126,15 @@ void LogWriter::set_exception_handler(const ExceptionHandler &exception_handler)
   exception_handler_ = exception_handler;
 }
 
-void LogWriter::set_trace_provider(const TraceProvider &trace_provider) { trace_provider_ = trace_provider; }
+void LogWriter::set_trace_provider(const TraceProvider &trace_provider) {
+  // todo: delete has_set flag
+  static bool has_set = false;
+  if (!has_set) {
+    MS_LOG(INFO) << "trace provider has been set, skip.";
+    trace_provider_ = trace_provider;
+    has_set = true;
+  }
+}
 
 LogWriter::TraceProvider LogWriter::trace_provider() { return trace_provider_; }
 

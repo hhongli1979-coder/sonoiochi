@@ -24,13 +24,14 @@
 #include <unordered_set>
 #include "runtime/device/device_address.h"
 #include "ir/tensor.h"
-#include "utils/convert_utils.h"
+#include "include/common/utils/convert_utils.h"
 #ifdef ENABLE_DEBUGGER
 #include "debug/debugger/debugger.h"
 #endif
-#include "backend/session/kernel_graph.h"
-#include "backend/session/anf_runtime_algorithm.h"
-#include "backend/kernel_compiler/kernel.h"
+#include "backend/common/session/kernel_graph.h"
+#include "backend/common/session/anf_runtime_algorithm.h"
+#include "include/common/utils/anfalgo.h"
+#include "kernel/kernel.h"
 #include "utils/ms_context.h"
 #include "runtime/device/memory_manager.h"
 #include "runtime/device/memory_scheduler.h"
@@ -137,6 +138,9 @@ class KernelRuntime {
   std::shared_ptr<MemoryManager> GetMemoryManager() { return mem_manager_; }
   void AssignStaticMemoryOutput(const session::KernelGraph &graph);
   void AssignDynamicMemory(const session::KernelGraph &graph);
+
+  // lock runtime
+  static std::lock_guard<std::mutex> LockRuntime();
 
  protected:
   virtual DeviceAddressPtr CreateDeviceAddress(void *device_ptr, size_t device_size, const string &format,

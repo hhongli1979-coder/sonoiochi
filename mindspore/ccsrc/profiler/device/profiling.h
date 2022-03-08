@@ -21,6 +21,7 @@
 #include <map>
 #include <memory>
 #include <mutex>
+#include <shared_mutex>
 #include <string>
 #include <unordered_map>
 #include <utility>
@@ -32,6 +33,7 @@ namespace profiler {
 struct StartDuration {
   uint64_t start_timestamp = 0l;
   float duration = 0l;
+  size_t tid = 0;
 };
 
 struct OneStepStartEndInfo {
@@ -48,6 +50,7 @@ struct OpInfo {
   int op_kernel_api_count = 0;
   int op_kernel_count = 0;
   int op_count = 0;
+  StartDuration tmp_start_duration;
   std::vector<StartDuration> start_duration;
   void *stream;
   uint32_t pid;
@@ -90,6 +93,8 @@ class Profiler {
   void SetRunTimeData(const std::string &op_name, const float time_elapsed);
   void SetRunTimeData(const std::string &op_name, const uint64_t start, const float duration);
   uint64_t GetHostMonoTimeStamp() const;
+  // Get timestamp in us
+  uint64_t GetRealTimeStamp() const;
   virtual void SaveProfileData() = 0;
   virtual void ClearInst() = 0;
   std::pair<double, double> single_op_launch_start_time_end_time_;
@@ -101,6 +106,7 @@ class Profiler {
   OneStepStartEndInfo step_start_end_info_;
   std::vector<OneStepStartEndInfo> all_step_start_end_info_;
   std::vector<std::string> step_start_end_info_vector_;
+  std::shared_mutex op_map_mutex_;
   std::mutex record_mutex_;
   bool init_flag_ = false;
 };

@@ -31,7 +31,7 @@
 #include "base/core_ops.h"
 #include "frontend/operator/ops.h"
 #include "frontend/optimizer/optimizer.h"
-#include "frontend/parallel/context.h"
+#include "include/common/utils/parallel_context.h"
 #include "frontend/parallel/device_manager.h"
 #include "frontend/parallel/graph_util/generate_graph.h"
 #include "frontend/parallel/graph_util/graph_info.h"
@@ -42,7 +42,7 @@
 #include "ir/param_info.h"
 #include "ir/tensor.h"
 #include "utils/trace_base.h"
-#include "utils/comm_manager.h"
+#include "include/common/utils/comm_manager.h"
 #include "utils/ms_context.h"
 #include "utils/symbolic.h"
 #include "mindspore/core/utils/parallel_node_check.h"
@@ -50,13 +50,23 @@
 namespace mindspore {
 namespace parallel {
 bool IsSomePrimitive(const CNodePtr &cnode, const std::string &name) {
-  if (!cnode) {
-    return false;
-  }
+  if (!cnode) return false;
   ValueNodePtr anf_node = cnode->input(0)->cast<ValueNodePtr>();
-  MS_EXCEPTION_IF_NULL(anf_node);
+  if (!anf_node) return false;
   PrimitivePtr prim = anf_node->value()->cast<PrimitivePtr>();
+  if (!prim) return false;
   return (prim->name() == name);
+}
+
+bool IsSomePrimitiveList(const CNodePtr &cnode, const std::set<string> &check_list) {
+  return std::any_of(check_list.begin(), check_list.end(),
+                     [cnode](const string &in) { return IsSomePrimitive(cnode, in); });
+}
+
+std::string GetPrimName(const CNodePtr &node) {
+  auto prim = GetCNodePrimitive(node);
+  MS_EXCEPTION_IF_NULL(prim);
+  return prim->name();
 }
 
 TensorInfo GetInputsTensorInfo(const std::pair<AnfNodePtr, int64_t> &param_info) {
@@ -107,11 +117,6 @@ AnfNodePtr CheckMakeTupleSplit(const AnfNodePtr &node, const FuncGraphManagerPtr
     }
   }
   return first_node;
-}
-
-bool IsInNodeList(const CNodePtr &cnode, const std::set<string> &check_list) {
-  return std::any_of(check_list.begin(), check_list.end(),
-                     [cnode](const string &in) { return IsSomePrimitive(cnode, in); });
 }
 
 bool IsParallelCareNode(const CNodePtr &cnode) {
@@ -395,9 +400,9 @@ AnfNodePtr GetChildCastNode(const AnfNodePtr &node_ptr, const NodeUsersMap &node
     visited.pop();
     cnode = queue_node->cast<CNodePtr>();
     // MAKE_TUPLE will not appear after the load in the forward graph
-    if (IsInNodeList(cnode, {MAKE_TUPLE})) {
+    if (IsSomePrimitive(cnode, MAKE_TUPLE)) {
       continue;
-    } else if (IsInAllGatherNodeList(cnode) || IsInNodeList(cnode, {LOAD, RESHAPE})) {
+    } else if (IsInAllGatherNodeList(cnode) || IsSomePrimitiveList(cnode, {LOAD, RESHAPE})) {
       auto node_set = node_users_map.at(queue_node);
       for (auto &node_user : node_set) {
         visited.push(node_user.first);
@@ -461,7 +466,7 @@ TypePtr FindChildCastWithFP32ToFP16(const CNodePtr &cnode_ptr, const NodeUsersMa
 // Return the new cast node with pre_node as the inputs.
 AnfNodePtr CreateFP16Cast(const CNodePtr &node, const AnfNodePtr &pre_node, const TypePtr &compute_node_type) {
   const char kOpsFunctionModelName[] = "mindspore.ops.functional";
-  static py::object cast_prim = parse::python_adapter::GetPyFn(kOpsFunctionModelName, "cast");
+  static py::object cast_prim = python_adapter::GetPyFn(kOpsFunctionModelName, "cast");
   const auto &adapter = py::cast<PrimitivePyAdapterPtr>(cast_prim);
   MS_EXCEPTION_IF_NULL(adapter);
   MS_EXCEPTION_IF_NULL(compute_node_type);
@@ -474,33 +479,8 @@ AnfNodePtr CreateFP16Cast(const CNodePtr &node, const AnfNodePtr &pre_node, cons
   type_node->set_abstract(compute_node_type->ToAbstract());
   auto new_node = node->func_graph()->NewCNode({NewValueNode(prim), pre_node, type_node});
   new_node->set_abstract(node->abstract());
+  new_node->set_in_forward_flag(true);
   return new_node;
-}
-
-AnfNodePtr RealInputNode(const CNodePtr cnode, size_t index) {
-  MS_EXCEPTION_IF_NULL(cnode);
-  if (cnode->size() <= index) {
-    MS_LOG(EXCEPTION) << "cnode inputs size: " << cnode->size() << " is less equal index: " << index;
-  }
-  auto input0 = cnode->input(index);
-  if (!input0->isa<CNode>()) {
-    return input0;
-  }
-  auto prim = GetCNodePrimitive(input0);
-  MS_EXCEPTION_IF_NULL(prim);
-  while (prim->name() == LOAD || prim->name() == DEPEND || prim->name() == UPDATESTATE) {
-    if (prim->name() == LOAD || prim->name() == DEPEND) {
-      input0 = input0->cast<CNodePtr>()->input(1);
-    } else if (prim->name() == UPDATESTATE) {
-      input0 = input0->cast<CNodePtr>()->input(2);
-    }
-    if (!input0->isa<CNode>()) {
-      return input0;
-    }
-    prim = GetCNodePrimitive(input0);
-    MS_EXCEPTION_IF_NULL(prim);
-  }
-  return input0;
 }
 
 void LabelGenMaskMicro(const FuncGraphPtr &root) {
@@ -530,6 +510,45 @@ void SetCastForParamNotRecompute(const std::vector<AnfNodePtr> &all_nodes) {
       (void)prim->AddAttr("recompute", MakeValue(false));
     }
   }
+}
+
+std::shared_ptr<Value> GetAttrsFromAnfNode(const std::shared_ptr<AnfNode> &node, const string &key) {
+  if (!node) return nullptr;
+  auto cnode = node->cast<CNodePtr>();
+  auto prim = GetCNodePrimitive(cnode);
+  if (prim && prim->HasAttr(key)) {
+    return prim->GetAttr(key);
+  }
+  return nullptr;
+}
+
+AnfNodePtr MatchPattern(const AnfNodePtr &node, const NodeUsersMap &user_map,
+                        const std::vector<std::pair<const std::string, int64_t>> &match_pattern) {
+  AnfNodePtr start_node = node;
+  bool find = false;
+  for (uint32_t i = 0; i < match_pattern.size(); ++i) {
+    find = false;
+    if (!IsSomePrimitive(start_node->cast<CNodePtr>(), {match_pattern[i].first})) {
+      break;
+    } else if (i == match_pattern.size() - 1) {
+      find = true;
+      break;
+    }
+
+    auto next_node_users = user_map.at(start_node);
+    for (auto &next_node : next_node_users) {
+      if (i + 1 < match_pattern.size() &&
+          IsSomePrimitive(next_node.first->cast<CNodePtr>(), {match_pattern[i + 1].first}) &&
+          next_node.second == match_pattern[i + 1].second) {
+        start_node = next_node.first;
+        break;
+      }
+    }
+  }
+  if (!find) {
+    start_node = nullptr;
+  }
+  return start_node;
 }
 }  // namespace parallel
 }  // namespace mindspore

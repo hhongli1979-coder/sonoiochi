@@ -78,6 +78,8 @@ class TopCellInfo {
   void set_grad_order(size_t grad_order) { grad_order_ = grad_order; }
   bool is_dynamic() const { return is_dynamic_; }
   void set_is_dynamic(bool is_dynamic) { is_dynamic_ = is_dynamic; }
+  bool hook_changed() const { return hook_changed_; }
+  void set_hook_changed(bool hook_changed) { hook_changed_ = hook_changed; }
   bool vm_compiled() const { return vm_compiled_; }
   void set_vm_compiled(bool vm_compiled) { vm_compiled_ = vm_compiled; }
   bool ms_function_flag() const { return ms_function_flag_; }
@@ -123,6 +125,7 @@ class TopCellInfo {
   bool is_topest_{false};
   bool is_dynamic_{false};
   bool vm_compiled_{false};
+  bool hook_changed_{false};
   bool ms_function_flag_{false};
   bool is_init_kpynative_{false};
   bool forward_already_run_{false};
@@ -191,6 +194,7 @@ class GradExecutor {
   size_t GetHighOrderStackSize() const { return high_order_stack_.size(); }
   TopCellInfoPtr GetTopCell(const string &already_run_cell_id);
   void EnableOpGraphCache(bool is_enable);
+  void SetHookChanged(const py::object &cell);
   bool need_renormalize() const { return need_renormalize_; }
   bool enable_op_cache() const { return enable_op_cache_; }
   bool grad_is_running() const { return grad_is_running_; }
@@ -241,8 +245,8 @@ class GradExecutor {
   void PopCellStack();
   TopCellInfoPtr PopHighOrderGraphStack();
   void HandleInputArgsForTopCell(const py::args &args, bool is_bprop_top);
-  void InitResourceAndDfBuilder(const std::string &cell_id, const py::args &args);
-  void MakeNewTopGraph(const string &cell_id, const py::args &args, bool is_topest);
+  void InitResourceAndDfBuilder(const std::string &cell_id, const py::object &cell, const py::args &args);
+  void MakeNewTopGraph(const string &cell_id, const py::object &cell, const py::args &args, bool is_topest);
   void UpdateTopCellInfo(bool forward_already_run, bool need_compile_graph, bool vm_compiled);
   // Manage resource when run grad process.
   bool IsBpropGraph(const std::string &cell_id);
@@ -288,6 +292,7 @@ class GradExecutor {
     MS_EXCEPTION_IF_NULL(graph_info);
     graph_info->node_map[id] = std::make_pair(node, index);
   }
+  void MarkMsFunctionNodes(const pipeline::ResourcePtr &resource);
 
  private:
   bool grad_flag_{false};
@@ -307,6 +312,8 @@ class GradExecutor {
   TopCellInfoPtr top_cell_{nullptr};
   // Records forwrad cell, the bottom is top cell
   std::stack<std::string> cell_stack_;
+  // Stores parameter in ms_function
+  std::vector<std::string> ms_function_params_;
   // For high grad of bprop
   std::stack<std::pair<std::string, bool>> bprop_grad_stack_;
   std::vector<std::string> bprop_cell_list_;
@@ -397,6 +404,7 @@ class PynativeExecutor : public std::enable_shared_from_this<PynativeExecutor> {
   void set_graph_phase(const std::string &graph_phase);
   void set_py_exe_path(const py::object &py_exe_path);
   void set_kernel_build_server_dir(const py::object &kernel_build_server_dir);
+  void SetHookChanged(const py::object &cell);
   void NewGraph(const py::object &cell, const py::args &args);
   void EndGraph(const py::object &cell, const py::object &out, const py::args &args);
   void GradNet(const prim::GradOperationPtr &grad, const py::object &cell, const py::object &weights,

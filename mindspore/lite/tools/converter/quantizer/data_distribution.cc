@@ -86,6 +86,7 @@ void DataDistribution::HandleBinForKL(int quant_bint_nums, int bin_index, std::v
   MS_ASSERT(quantized_histogram != nullptr && expanded_histogram != nullptr);
   MS_ASSERT(quant_bint_nums != 0);
   const float bin_interval = static_cast<float>(bin_index) / static_cast<float>(quant_bint_nums);
+  MS_ASSERT(quant_bint_nums <= quantized_histogram->size());
   // merge i bins to target bins
   for (int i = 0; i < quant_bint_nums; ++i) {
     const float start = i * bin_interval;
@@ -93,6 +94,7 @@ void DataDistribution::HandleBinForKL(int quant_bint_nums, int bin_index, std::v
     const int left_upper = static_cast<int>(std::ceil(start));
     if (left_upper > start) {
       const double left_scale = left_upper - start;
+      MS_ASSERT((left_upper - 1) < this->histogram_.size());
       quantized_histogram->at(i) += left_scale * this->histogram_[left_upper - 1];
     }
     const int right_lower = static_cast<int>(std::floor(end));
@@ -215,15 +217,12 @@ double DataDistribution::CalculateScaleAndZp(float min_value, float max_value) {
   }
   // Inputs are both negative and positive, real_min and real_max are slightly shifted to make the floating point zero
   // exactly representable. e.g. input range = [-5.1, 5.1] -> [-5.12, 5.08]
-  MS_ASSERT(quant_max_ - quant_min_ > 0);
-  auto range = encode_max_ - encode_min_;
-  if (max_value <= 0.0f) {
-    MS_LOG(INFO) << "The value is 0, so set to symmetry and the range to 0.01.";
-    const float zero_range = 0.01f;
-    range = zero_range;
-    symmetry_ = true;
-  }
 
+  // handle case where encode_min_ == encode_max_
+  float epsilon = 1e-5;
+  encode_max_ = std::max(encode_max_, encode_min_ + epsilon);
+  auto range = encode_max_ - encode_min_;
+  MS_ASSERT(quant_max_ - quant_min_ > 0);
   return range / (quant_max_ - quant_min_);
 }
 
@@ -253,6 +252,7 @@ int32_t DataDistribution::GetZeroPoint() {
   if (symmetry_) {
     zero_point_ = 0;
   } else {
+    MS_ASSERT(scale_ > 0);
     zero_point_ = static_cast<int32_t>(std::round(quant_min_ - encode_min_ / scale_));
   }
   return zero_point_;

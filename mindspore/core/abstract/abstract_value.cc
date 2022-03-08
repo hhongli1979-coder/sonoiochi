@@ -140,6 +140,28 @@ std::string AbstractBase::ToString() const {
   return buffer.str();
 }
 
+std::string AbstractBase::ToString(bool verbose) const {
+  if (verbose) {
+    return ToString();
+  }
+  std::ostringstream buffer;
+  auto tensor_value = BuildValue();
+  auto shape = BuildShape();
+  auto type = BuildType();
+  if (shape != nullptr && type != nullptr) {
+    buffer << type << ", " << shape->ToString();
+    if (tensor_value != nullptr && tensor_value != kAnyValue) {
+      buffer << ", value=...";
+    }
+  } else if (type != nullptr) {
+    buffer << type;
+    if (tensor_value != nullptr && tensor_value != kAnyValue) {
+      buffer << ", value=...";
+    }
+  }
+  return buffer.str();
+}
+
 AbstractBasePtr AbstractScalar::Broaden() const {
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
@@ -251,7 +273,7 @@ void CollectSequenceNodes(const AnfNodeWeakPtrList &source_sequence_nodes, AnfNo
       sequence_nodes.begin(), sequence_nodes.end(),
       [&source_sequence_node](const AnfNodeWeakPtr &weak_node) { return source_sequence_node == weak_node.lock(); });
     if (this_iter == sequence_nodes.end()) {
-      sequence_nodes.emplace_back(AnfNodeWeakPtr(source_sequence_node));
+      (void)sequence_nodes.emplace_back(AnfNodeWeakPtr(source_sequence_node));
     }
   }
 }
@@ -321,7 +343,10 @@ void CheckSequenceNodesValid(const AnfNodeWeakPtrList &sequence_nodes) {
     return;
   }
   AnfNodePtr candidate_sequence_node = sequence_nodes[0].lock();
-  MS_EXCEPTION_IF_NULL(candidate_sequence_node);
+  if (candidate_sequence_node == nullptr) {
+    MS_LOG(ERROR) << "candidate_sequence_node is null.";
+    return;
+  }
   auto candidate_flags = GetSequenceNodeElementsUseFlags(candidate_sequence_node);
   if (candidate_flags == nullptr) {
     MS_LOG(ERROR) << "The candidate_flags is null, sequence_nodes[0]: " << candidate_sequence_node->DebugString();
@@ -329,14 +354,20 @@ void CheckSequenceNodesValid(const AnfNodeWeakPtrList &sequence_nodes) {
   }
   for (size_t i = 0; i < sequence_nodes.size(); ++i) {
     auto current_sequence_node = sequence_nodes[i].lock();
-    MS_EXCEPTION_IF_NULL(current_sequence_node);
+    if (current_sequence_node == nullptr) {
+      MS_LOG(ERROR) << "current_sequence_node is null.";
+      return;
+    }
     MS_LOG(ERROR) << "sequence_nodes[" << i << "]: " << current_sequence_node << "/"
                   << current_sequence_node->DebugString()
                   << ", flags: " << GetSequenceNodeElementsUseFlags(current_sequence_node);
   }
   for (size_t i = 1; i < sequence_nodes.size(); ++i) {
     auto current_sequence_node = sequence_nodes[i].lock();
-    MS_EXCEPTION_IF_NULL(current_sequence_node);
+    if (current_sequence_node == nullptr) {
+      MS_LOG(ERROR) << "current_sequence_node is null.";
+      return;
+    }
     if (candidate_sequence_node == current_sequence_node) {
       continue;
     }
@@ -438,6 +469,26 @@ std::string AbstractSequence::ToString() const {
   return ss.str();
 }
 
+std::string AbstractSequence::ToString(bool verbose) const {
+  if (verbose) {
+    return ToString();
+  }
+  std::ostringstream buffer;
+  size_t i = 0;
+  size_t size = elements_.size();
+  buffer << type_name() << " {";
+  for (const auto &element : elements_) {
+    MS_EXCEPTION_IF_NULL(element);
+    buffer << element->ToString(false);
+    if (i < size - 1) {
+      buffer << ", ";
+    }
+    i++;
+  }
+  buffer << "}";
+  return buffer.str();
+}
+
 AnfNodeWeakPtrList AbstractSequence::SequenceNodesJoin(const AbstractBasePtr &other) {
   AnfNodeWeakPtrList sequence_nodes;
   static const auto enable_eliminate_unused_element = (common::GetEnv("MS_DEV_ENABLE_DDE") != "0");
@@ -520,11 +571,11 @@ void AbstractSequence::InsertSequenceNode(const AnfNodePtr &sequence_node) {
     std::find_if(sequence_nodes_->begin(), sequence_nodes_->end(),
                  [&sequence_node](const AnfNodeWeakPtr &weak_node) { return sequence_node == weak_node.lock(); });
   if (iter == sequence_nodes_->end()) {
-    sequence_nodes_->emplace_back(sequence_node);
+    (void)sequence_nodes_->emplace_back(sequence_node);
+    CheckSequenceNodesValid(*sequence_nodes_);
   } else {
-    MS_LOG(INFO) << "Fail to insert node \'" << sequence_node->DebugString() << "\' into sequence nodes.";
+    MS_LOG(DEBUG) << "Fail to insert node \'" << sequence_node->DebugString() << "\' into sequence nodes.";
   }
-  CheckSequenceNodesValid(*sequence_nodes_);
 }
 
 void AbstractSequence::UpdateSequenceNode(const AnfNodePtr &old_sequence_node, const AnfNodePtr &new_sequence_node) {
@@ -656,8 +707,8 @@ ValuePtr AbstractSequence::ElementsBuildValue() const {
   }
   return std::make_shared<T>(element_value_list);
 }
-template ValuePtr AbstractSequence::ElementsBuildValue<ValueTuple>() const;
-template ValuePtr AbstractSequence::ElementsBuildValue<ValueList>() const;
+template MS_CORE_API ValuePtr AbstractSequence::ElementsBuildValue<ValueTuple>() const;
+template MS_CORE_API ValuePtr AbstractSequence::ElementsBuildValue<ValueList>() const;
 
 template <typename T>
 AbstractBasePtr AbstractSequence::ElementsJoin(const AbstractBasePtr &other) {

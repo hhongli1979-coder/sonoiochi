@@ -1,5 +1,3 @@
-# coding: utf-8
-
 # Copyright 2020-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
@@ -637,16 +635,9 @@ class Shape(Primitive):
     def __init__(self):
         """Initialize Shape"""
 
-
-class DynamicShape(Primitive):
+class TensorShape(Primitive):
     """
-    Returns the shape of the input tensor. And it used to be dynamic shape.
-
-    Note:
-        Dynamic shape: After the graph is running, as the tensor flows in the graph, the specific shape of the tensor
-        on each node on the graph can be inferred according to the structure of the graph.
-        This shape is called a dynamic shape. As the input shape of the graph is different,
-        the dynamic shape of the tensor in the graph will change.
+    Returns the shape of the input tensor.
 
     Inputs:
         - **input_x** (Tensor) - The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
@@ -662,12 +653,26 @@ class DynamicShape(Primitive):
 
     Examples:
         >>> input_x = Tensor(np.ones(shape=[3, 2, 1]), mindspore.float32)
-        >>> shape = ops.DynamicShape()
+        >>> shape = ops.TensorShape()
         >>> output = shape(input_x)
         >>> print(output)
         [3 2 1]
     """
+    @prim_attr_register
+    def __init__(self):
+        """init Shape"""
+        self.init_prim_io_names(inputs=['input_x'], outputs=['output'])
 
+class DynamicShape(Primitive):
+    """
+    Same as operator TensorShape. DynamicShape will be deprecated in the future.
+    Please use TensorShape instead.
+
+    Supported Platforms:
+        Deprecated
+    """
+
+    @deprecated("1.7", "TensorShape", True)
     @prim_attr_register
     def __init__(self):
         """init Shape"""
@@ -1452,6 +1457,7 @@ class OnesLike(Primitive):
     @prim_attr_register
     def __init__(self):
         """Initialize OnesLike"""
+        self.init_prim_io_names(inputs=['x'], outputs=['y'])
 
 
 class ZerosLike(Primitive):
@@ -1846,6 +1852,7 @@ class ArgMaxWithValue(PrimitiveWithInfer):
     Outputs:
         tuple (Tensor), tuple of 2 tensors, containing the corresponding index and the maximum value of the input
         tensor.
+
         - index (Tensor) - The index for the maximum value of the input tensor. If `keep_dims` is true, the shape of
         output tensors is :math:`(x_1, x_2, ..., x_{axis-1}, 1, x_{axis+1}, ..., x_N)`. Otherwise, the shape is
         :math:`(x_1, x_2, ..., x_{axis-1}, x_{axis+1}, ..., x_N)`.
@@ -1914,6 +1921,7 @@ class ArgMinWithValue(PrimitiveWithInfer):
     Outputs:
         tuple (Tensor), tuple of 2 tensors, containing the corresponding index and the minimum value of the input
         tensor.
+
         - index (Tensor) - The index for the minimum value of the input tensor. If `keep_dims` is true, the shape of
         output tensors is :math:`(x_1, x_2, ..., x_{axis-1}, 1, x_{axis+1}, ..., x_N)`. Otherwise, the shape is
         :math:`(x_1, x_2, ..., x_{axis-1}, x_{axis+1}, ..., x_N)`.
@@ -3399,6 +3407,14 @@ class StridedSlice(PrimitiveWithInfer):
     def _check_and_get_value(self, slice_input, name):
         """Check begin, end, strides. Get its length and value."""
         slice_value = slice_input['value']
+        has_special_value = False
+        if "min_value" in slice_input and "max_value" in slice_input:
+            slice_min = slice_input["min_value"]
+            slice_max = slice_input["max_value"]
+            has_special_value = True
+        else:
+            slice_min = slice_value
+            slice_max = slice_value
         if slice_value is None:
             validator.check_tensor_dtype_valid(name, slice_input['dtype'], [mstype.int64], self.name)
             slice_shape = slice_input['shape']
@@ -3406,7 +3422,12 @@ class StridedSlice(PrimitiveWithInfer):
                 raise ValueError(f"For '{self.name}', both the 'begins', 'ends', and 'strides' must be 1-D, "
                                  f"but got '{name}' shape: {slice_shape}.")
             # not support scalar
-            return slice_value, slice_shape[0]
+            slices = {
+                'value': slice_value,
+                'min_value': slice_min,
+                'max_value': slice_max
+            }
+            return slices, slice_shape[0], has_special_value
 
         if isinstance(slice_value, Tensor_):
             validator.check_tensor_dtype_valid(name, slice_input['dtype'], [mstype.int64], self.name)
@@ -3418,24 +3439,64 @@ class StridedSlice(PrimitiveWithInfer):
         if tuple(filter(lambda x: not isinstance(x, int), slice_value)):
             raise TypeError(f"For '{self.name}', the elements of 'begin', 'end', and 'strides' must be int, "
                             f"but got {name}: {slice_value}.")
-        return slice_value, len(slice_value)
+
+        if name == 'strides':
+            if slice_value is not None and tuple(filter(lambda x: x == 0, slice_value)):
+                raise ValueError(f"For '{self.name}', 'strides' cannot contain 0, but got 'strides': {slice_value}.")
+
+        slices = {
+            'value': slice_value,
+            'min_value': slice_min,
+            'max_value': slice_max
+        }
+        return slices, len(slice_value), has_special_value
+
+    def _check_and_get_shape(self, x):
+        """Check the shape of x. Get its shape and min/max_shape."""
+        x_shape = x['shape']
+        min_shape = None
+        max_shape = None
+        if "min_shape" in x and "max_shape" in x:
+            min_shape = x["min_shape"]
+            max_shape = x["max_shape"]
+        if (-1 in x_shape and (min_shape is None or max_shape is None)):
+            raise ValueError(f"For '{self.name}',  "
+                             f"input x is currently not support dynamic shape without giving the min and max shape.")
+        return x_shape, min_shape, max_shape
 
     def __infer__(self, x, begin, end, strides):
-        x_shape = x['shape']
-        if -1 in x_shape:
-            raise ValueError(f"For '{self.name}', input x is currently not support dynamic shape.")
-        begin_v, begin_len = self._check_and_get_value(begin, 'begin')
-        end_v, end_len = self._check_and_get_value(end, 'end')
-        strides_v, strides_len = self._check_and_get_value(strides, 'strides')
-
-        if strides_v is not None and tuple(filter(lambda x: x == 0, strides_v)):
-            raise ValueError(f"For '{self.name}', the 'strides' cannot contain 0, but got 'strides': {strides_v}.")
+        x_shape, min_shape, max_shape = self._check_and_get_shape(x)
+        begin_v, begin_len, begin_specical_value = self._check_and_get_value(begin, 'begin')
+        end_v, end_len, end_specical_value = self._check_and_get_value(end, 'end')
+        strides_v, strides_len = self._check_and_get_value(strides, 'strides')[0:2]
 
         if begin_len != strides_len or end_len != strides_len:
             raise ValueError(f"For '{self.name}', 'begin', 'end' and 'strides' must be the same length, but got "
                              f"'begin' length: {begin_len}, 'end' length: {end_len}, 'strides' length: {strides_len}.")
 
-        if None in (strides_v, begin_v, end_v):
+        bd_has_min_max_value = False
+        if begin_specical_value or end_specical_value:
+            bd_has_min_max_value = True
+
+        if bd_has_min_max_value and (-1 not in x_shape):
+            ret_shape = [-1] * len(x_shape)
+            ret_min_shape = list(x_shape)
+            ret_max_shape = list(x_shape)
+            for i, val in enumerate(ret_shape):
+                ret_min_shape[i] = end_v['min_value'][i] - begin_v['min_value'][i]
+                ret_max_shape[i] = end_v['max_value'][i] - begin_v['max_value'][i]
+            i = 0
+            for a, b in zip(ret_min_shape, ret_max_shape):
+                if a == b:
+                    ret_shape[i] = a
+                i += 1
+            return {'shape': tuple(ret_shape),
+                    'dtype': x['dtype'],
+                    'value': None,
+                    'max_shape': tuple(ret_max_shape),
+                    'min_shape': tuple(ret_min_shape)}
+
+        if None in (begin_v['value'], end_v['value'], strides_v['value']) or (-1 in x_shape):
             ret_shape = self._compute_dynamic_slicing_shape(x_shape, begin_len)
             ret_min_shape = [1] * len(x_shape)
             ret_max_shape = x_shape
@@ -3443,13 +3504,16 @@ class StridedSlice(PrimitiveWithInfer):
                 if val > 0:
                     ret_min_shape[i] = val
                     ret_max_shape[i] = val
+                elif -1 in x_shape:
+                    ret_min_shape[i] = min_shape[i]
+                    ret_max_shape[i] = max_shape[i]
             return {'shape': ret_shape,
                     'dtype': x['dtype'],
                     'value': None,
                     'max_shape': ret_max_shape,
                     'min_shape': ret_min_shape}
 
-        ret_shape = self._compute_slicing_shape(x_shape, begin_v, end_v, strides_v)
+        ret_shape = self._compute_slicing_shape(x_shape, begin_v['value'], end_v['value'], strides_v['value'])
         if all(ret_shape):
             value = None
         else:
@@ -3463,7 +3527,7 @@ class StridedSlice(PrimitiveWithInfer):
             max_value_np = np.array(x["max_value"])
             min_value_np = np.array(x["min_value"])
             slice_index = []
-            for begin_i, end_i, strides_i in zip(begin_v, end_v, strides_v):
+            for begin_i, end_i, strides_i in zip(begin_v['value'], end_v['value'], strides_v['value']):
                 s = slice(begin_i, end_i, strides_i)
                 slice_index.append(s)
             slice_index = tuple(slice_index)
@@ -3574,7 +3638,7 @@ class StridedSlice(PrimitiveWithInfer):
         ret_shape = []
         i, j = 0, 0
         while i < x_rank or j < slice_len:
-            slicing_length = -1
+            slicing_length = -1 if x_shape[i] != 1 else 1
             if j >= slice_len:
                 if i >= len(x_shape):
                     raise ValueError(f"For 'StridedSlice', the index must be less than or equal to "
@@ -5081,12 +5145,12 @@ class SpaceToDepth(PrimitiveWithInfer):
         """Initialize SpaceToDepth"""
         self.init_prim_io_names(inputs=['x'], outputs=['y'])
         validator.check_value_type('block_size', block_size, [int], self.name)
-        validator.check('block_size', block_size, '', 2, Rel.GE)
+        validator.check('block_size', block_size, self.name, 2, Rel.GE)
         self.block_size = block_size
         self.add_prim_attr("data_format", "NCHW")
 
     def infer_shape(self, x_shape):
-        validator.check('x dimension', len(x_shape), '', 4, Rel.EQ)
+        validator.check('x dimension', len(x_shape), self.name, 4, Rel.EQ)
         out_shape = copy.deepcopy(x_shape)
         for i in range(2):
             if out_shape[i + 2] % self.block_size != 0:
@@ -5218,9 +5282,9 @@ class SpaceToBatch(PrimitiveWithInfer):
         logger.warning("WARN_DEPRECATED: The usage of SpaceToBatch is deprecated."
                        " Please use SpaceToBatchND.")
         validator.check_value_type('block_size', block_size, [int], self.name)
-        validator.check('block_size', block_size, '', 2, Rel.GE, self.name)
+        validator.check('block_size', block_size, self.name, 2, Rel.GE, self.name)
         self.block_size = block_size
-        validator.check('paddings shape', np.array(paddings).shape, '', (2, 2), Rel.EQ, self.name)
+        validator.check('paddings shape', np.array(paddings).shape, self.name, (2, 2), Rel.EQ, self.name)
         for elem in itertools.chain(*paddings):
             validator.check_non_negative_int(elem, 'paddings element', self.name)
             validator.check_value_type('paddings element', elem, [int], self.name)
@@ -5308,7 +5372,7 @@ class BatchToSpace(PrimitiveWithInfer):
         validator.check('block_size', block_size, '', 2, Rel.GE, self.name)
         self.block_size = block_size
         validator.check_value_type('crops type', crops, [list, tuple], self.name)
-        validator.check('crops shape', np.array(crops).shape, '', (2, 2))
+        validator.check('crops shape', np.array(crops).shape, self.name, (2, 2))
         for elem in itertools.chain(*crops):
             validator.check_non_negative_int(elem, 'crops element', self.name)
             validator.check_value_type('crops element', elem, [int], self.name)
@@ -5319,7 +5383,7 @@ class BatchToSpace(PrimitiveWithInfer):
         return x_dtype
 
     def infer_shape(self, x_shape):
-        validator.check('rank of input_x', len(x_shape), '', 4)
+        validator.check('rank of input_x', len(x_shape), self.name, 4)
         out_shape = copy.deepcopy(x_shape)
         for i in range(2):
             x_block_prod = out_shape[i + 2] * self.block_size

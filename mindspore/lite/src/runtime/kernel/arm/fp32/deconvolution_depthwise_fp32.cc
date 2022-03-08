@@ -71,6 +71,7 @@ int DeconvolutionDepthwiseCPUKernel::Prepare() {
   CHECK_LESS_RETURN(in_tensors_.size(), C2NUM);
   CHECK_LESS_RETURN(out_tensors_.size(), 1);
   CHECK_NULL_RETURN(conv_param_);
+  UpdateOriginWeightAndBias();
 
   sliding_ = new (std::nothrow) SlidingWindowParam;
   if (sliding_ == nullptr) {
@@ -115,7 +116,7 @@ int DeconvolutionDepthwiseCPUKernel::ReSize() {
   return RET_OK;
 }
 
-int DeconvolutionDepthwiseCPUKernel::Execute(int task_id) {
+int DeconvolutionDepthwiseCPUKernel::DoExecute(int task_id) {
   DeconvDwSWFp32(packed_output_, packed_input_, reinterpret_cast<float *>(packed_weight_),
                  reinterpret_cast<float *>(bias_data_), conv_param_, sliding_, task_id);
   return RET_OK;
@@ -123,7 +124,7 @@ int DeconvolutionDepthwiseCPUKernel::Execute(int task_id) {
 
 int DeconvDwRun(void *cdata, int task_id, float lhs_scale, float rhs_scale) {
   auto deconv_dw = reinterpret_cast<DeconvolutionDepthwiseCPUKernel *>(cdata);
-  auto ret = deconv_dw->Execute(task_id);
+  auto ret = deconv_dw->DoExecute(task_id);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "DeconvolutionDepthwiseRun error task_id[" << task_id << "] error_code[" << ret << "]";
     return RET_ERROR;

@@ -17,12 +17,14 @@
 #include <fstream>
 #include "utils/log_adapter.h"
 #include "debug/common.h"
+#include "debug/utils.h"
 #include "utils/ms_context.h"
 #include "utils/convert_utils_base.h"
-#include "backend/session/anf_runtime_algorithm.h"
+#include "backend/common/session/anf_runtime_algorithm.h"
+#include "include/common/utils/anfalgo.h"
 #include "debug/data_dump/npy_header.h"
 #include "debug/anf_ir_utils.h"
-#include "utils/comm_manager.h"
+#include "include/common/utils/comm_manager.h"
 
 namespace {
 constexpr auto kCommonDumpSettings = "common_dump_settings";
@@ -465,7 +467,13 @@ bool IsIterInRange(uint32_t iteration, const std::string &range) {
   std::size_t range_idx = range.find(dash);
   // no dash in range, compare the value directly
   if (range_idx == std::string::npos) {
-    return iteration == std::stoul(range);
+    size_t range_d = 0;
+    if (!CheckStoul(&range_d, range)) {
+      MS_LOG(INFO) << "Failed to convert the single step range: " << range
+                   << " into an integer, so the iteration: " << iteration << " is regarded as not in dump range.";
+      return false;
+    }
+    return iteration == range_d;
   }
   // make sure there is only one dash in range
   if (range.find(dash, range_idx + 1) != std::string::npos) {
@@ -476,8 +484,18 @@ bool IsIterInRange(uint32_t iteration, const std::string &range) {
   if (low_range_str.empty() || high_range_str.empty()) {
     return false;
   }
-  uint32_t low_range = static_cast<uint32_t>(std::stoul(low_range_str));
-  uint32_t high_range = static_cast<uint32_t>(std::stoul(high_range_str));
+  size_t low_range = 0;
+  if (!CheckStoul(&low_range, low_range_str)) {
+    MS_LOG(INFO) << "Failed to convert the low_range_str: " << low_range_str
+                 << " into an integer, so the iteration: " << iteration << " is regarded as not in dump range.";
+    return false;
+  }
+  size_t high_range = 0;
+  if (!CheckStoul(&high_range, high_range_str)) {
+    MS_LOG(INFO) << "Failed to convert the high_range_str: " << high_range_str
+                 << " into an integer, so the iteration: " << iteration << " is regarded as not in dump range.";
+    return false;
+  }
   return (low_range <= iteration) && (iteration <= high_range);
 }
 
@@ -512,7 +530,7 @@ void DumpJsonParser::ParseInputOutput(const nlohmann::json &content) {
   CheckJsonUnsignedType(content, kInputOutput);
   input_output_ = content;
   const uint32_t max_inout_num = 2;
-  if (input_output_ < 0 || input_output_ > max_inout_num) {
+  if (input_output_ > max_inout_num) {
     MS_LOG(EXCEPTION) << "Dump Json Parse Failed. input_output should be 0, 1, 2";
   }
 }
@@ -557,7 +575,7 @@ void DumpJsonParser::ParseOpDebugMode(const nlohmann::json &content) {
   CheckJsonUnsignedType(content, kOpDebugMode);
   op_debug_mode_ = content;
   const size_t max_mode = 3;
-  if (op_debug_mode_ < 0 || op_debug_mode_ > max_mode) {
+  if (op_debug_mode_ > max_mode) {
     MS_LOG(EXCEPTION) << "Dump Json Parse Failed. op_debug_mode should be 0, 1, 2, 3";
   }
 }
@@ -735,7 +753,7 @@ void DumpJsonParser::GetCellDumpFlag(const session::KernelGraph &kernel_graph) {
   }
   for (const auto &kernel : kernel_graph.execution_order()) {
     MS_EXCEPTION_IF_NULL(kernel);
-    auto dump_flag = AnfAlgo::GetDumpFlag(kernel);
+    auto dump_flag = common::AnfAlgo::GetDumpFlag(kernel);
     if (dump_flag.has_value() && dump_flag.value().compare("true") == 0) {
       MS_LOG(DEBUG) << "Dump flag is true for " << GetKernelNodeName(kernel);
       cell_dump_kernels_.push_back(GetKernelNodeName(kernel));
@@ -757,9 +775,9 @@ void DumpJsonParser::UpdateNeedDumpKernels(const session::KernelGraph &kernel_gr
     MS_EXCEPTION_IF_NULL(kernel);
     if (AnfAlgo::GetKernelType(kernel) == HCCL_KERNEL &&
         DumpJsonParser::GetInstance().NeedDump(GetKernelNodeName(kernel))) {
-      auto input_size = AnfAlgo::GetInputTensorNum(kernel);
+      auto input_size = common::AnfAlgo::GetInputTensorNum(kernel);
       for (size_t i = 0; i < input_size; ++i) {
-        auto input_with_index = AnfAlgo::GetPrevNodeOutput(kernel, i);
+        auto input_with_index = common::AnfAlgo::GetPrevNodeOutput(kernel, i);
         auto input = input_with_index.first;
         MS_EXCEPTION_IF_NULL(input);
         if (input->isa<CNode>()) {

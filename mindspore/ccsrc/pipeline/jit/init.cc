@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -15,26 +15,26 @@
  */
 
 #include <pybind11/operators.h>
-#include "backend/kernel_compiler/oplib/oplib.h"
+#include "kernel/oplib/oplib.h"
 #include "pipeline/jit/pipeline.h"
 #include "frontend/operator/composite/composite.h"
 #include "pipeline/pynative/pynative_execute.h"
 #include "utils/symbolic.h"
 #include "pybind_api/api_register.h"
-#include "pipeline/jit/parse/python_adapter.h"
+#include "include/common/utils/python_adapter.h"
 #ifndef ENABLE_SECURITY
-#include "utils/summary/event_writer.h"
+#include "include/common/utils/summary/event_writer.h"
 #endif
-#include "utils/config_manager.h"
-#include "utils/mpi/mpi_config.h"
+#include "include/common/utils/config_manager.h"
+#include "include/common/utils/mpi/mpi_config.h"
 #include "utils/ms_utils.h"
-#include "frontend/parallel/context.h"
+#include "include/common/utils/parallel_context.h"
 #include "frontend/parallel/costmodel_context.h"
 #include "frontend/optimizer/ad/dfunctor.h"
 #ifdef ENABLE_GPU_COLLECTIVE
-#include "runtime/device/gpu/distribution/collective_init.h"
+#include "plugin/device/gpu/hal/device/distribution/collective_init.h"
 #else
-#include "runtime/device/gpu/distribution/collective_fake_init.h"
+#include "plugin/device/gpu/hal/device/distribution/collective_fake_init.h"
 #endif
 #if ((defined ENABLE_CPU) && (!defined _WIN32))
 #include "ps/util.h"
@@ -86,6 +86,8 @@ PYBIND11_MODULE(_c_expression, m) {
          py::arg("params"), "Fetch the inputs of Conv or Matmul for quant export.")
     .def("get_parameter_layout", &GraphExecutorPy::GetParameterLayout, py::arg("phase") = py::str("train"),
          "Get Parameter Tensor Layout Dictionary.")
+    .def("get_parallel_graph_info", &GraphExecutorPy::GetParallelGraphInfo, py::arg("phase") = py::str("train"),
+         "Get graph info in step_parallel stage.")
     .def("get_parallel_parameter_name_list", &GraphExecutorPy::GetParallelParameterNameList,
          py::arg("phase") = py::str("train"), "Get Parallel Parameter Name List.")
     .def("get_strategy", &GraphExecutorPy::GetCNodeStrategy, py::arg("phase") = py::str("train"),
@@ -146,13 +148,23 @@ PYBIND11_MODULE(_c_expression, m) {
     .def("set_device_num", &ParallelContext::set_device_num, "Set device num.")
     .def("get_device_num_is_set", &ParallelContext::device_num_is_set, "Get device num is set.")
     .def("set_fusion_threshold_mb", &ParallelContext::set_fusion_threshold_mb, "Set fusion threshold.")
-    .def("fusion_threshold_mb", &ParallelContext::fusion_threshold_mb, "Get fusion threshold.")
+    .def("set_allgather_fusion_threshold_mb", &ParallelContext::set_allgather_fusion_threshold_mb,
+         "Set allgather fusion threshold.")
+    .def("set_reducescatter_fusion_threshold_mb", &ParallelContext::set_reducescatter_fusion_threshold_mb,
+         "Set reducescatter fusion threshold.")
+    .def("fusion_threshold_mb", &ParallelContext::fusion_threshold_mb, "Get allreduce fusion threshold.")
+    .def("allgather_fusion_threshold_mb", &ParallelContext::allgather_fusion_threshold_mb,
+         "Get allgather fusion threshold.")
+    .def("reducescatter_fusion_threshold_mb", &ParallelContext::reducescatter_fusion_threshold_mb,
+         "Get reduce_scatter fusion threshold.")
     .def("set_fusion_mode", &ParallelContext::set_fusion_mode, "Get fusion mode.")
     .def("get_fusion_mode", &ParallelContext::get_fusion_mode, "Get fusion mode.")
     .def("get_global_rank", &ParallelContext::global_rank, "Get global rank.")
     .def("set_global_rank", &ParallelContext::set_global_rank, "Set global rank.")
     .def("get_grad_accumulation_shard", &ParallelContext::grad_accumulation_shard, "Get grad_accumulation_shard.")
     .def("set_grad_accumulation_shard", &ParallelContext::set_grad_accumulation_shard, "Set grad_accumulation_shard.")
+    .def("get_parallel_optimizer_threshold", &ParallelContext::get_parallel_optimizer_threshold, "Get opt threshold.")
+    .def("set_parallel_optimizer_threshold", &ParallelContext::set_parallel_optimizer_threshold, "Set opt threshold.")
     .def("get_global_rank_is_set", &ParallelContext::global_rank_is_set, "Get global rank is set.")
     .def("get_gradients_mean", &ParallelContext::gradients_mean, "Get mirror mean.")
     .def("set_gradients_mean", &ParallelContext::set_gradients_mean, "Set mirror mean.")
@@ -178,6 +190,14 @@ PYBIND11_MODULE(_c_expression, m) {
          "Set enable/disable all reduce fusion.")
     .def("get_enable_all_reduce_fusion", &ParallelContext::enable_all_reduce_fusion,
          "Get enable/disable all reduce fusion.")
+    .def("set_enable_all_gather_fusion", &ParallelContext::set_enable_all_gather_fusion,
+         "Set enable/disable all gather fusion.")
+    .def("get_enable_all_gather_fusion", &ParallelContext::enable_all_gather_fusion,
+         "Get enable/disable all gather fusion.")
+    .def("set_enable_reduce_scatter_fusion", &ParallelContext::set_enable_reduce_scatter_fusion,
+         "Set enable/disable reduce scatter fusion.")
+    .def("get_enable_reduce_scatter_fusion", &ParallelContext::enable_reduce_scatter_fusion,
+         "Get enable/disable reduce scatter fusion.")
     .def("get_parameter_broadcast", &ParallelContext::parameter_broadcast, "Get parameter broadcast.")
     .def("get_parameter_broadcast_is_set", &ParallelContext::parameter_broadcast_is_set,
          "Get parameter broadcast is set.")
@@ -323,7 +343,7 @@ PYBIND11_MODULE(_c_expression, m) {
     MS_LOG(INFO) << "End release dataset handles.";
 #endif
     // only in case that c++ calling python interface, ClearResAtexit should be called.
-    if (mindspore::parse::python_adapter::IsPythonEnv()) {
+    if (mindspore::python_adapter::IsPythonEnv()) {
       mindspore::pipeline::ClearResAtexit();
     }
   }});

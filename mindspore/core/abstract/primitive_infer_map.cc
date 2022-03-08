@@ -84,7 +84,8 @@ std::set<int64_t> GetDependsFormMap(const CNodePtr &cnode) {
                                                         {kReshape, ShapeSet{1}},
                                                         {kSlice, ShapeSet{1, 2}},
                                                         {kSliceGrad, ShapeSet{2, 3}},
-                                                        {kDynamicBroadcastTo, ShapeSet{1}}};
+                                                        {kDynamicBroadcastTo, ShapeSet{1}},
+                                                        {kReduceSum, ShapeSet{1}}};
 
   MS_EXCEPTION_IF_NULL(cnode);
   if (cnode->inputs().empty()) {
@@ -98,7 +99,7 @@ std::set<int64_t> GetDependsFormMap(const CNodePtr &cnode) {
   MS_EXCEPTION_IF_NULL(ms_context);
   auto device = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
   // Special dynamic shape depends for Ascend.
-  if (device == kAscendDevice && (prim_name == kReduceSum || prim_name == kTranspose)) {
+  if (device == kAscendDevice && prim_name == kTranspose) {
     return {1};
   }
 
@@ -157,7 +158,6 @@ PrimitiveEvalImplMap &GetPrimitiveToEvalImplMap() {
     {prim::kPrimComputeAccidentalHits, R{InferImplComputeAccidentalHits, nullptr, true}},
     {prim::kPrimDynamicStitch, R{InferImplDynamicStitch, nullptr, true}},
     {prim::kPrimPadAndShift, R{InferImplPadAndShift, nullptr, true}},
-    {prim::kPrimDynamicShape, R{InferImplDynamicShape, nullptr, true}},
     {prim::kPrimMapUniform, R{InferImplMapUniform, nullptr, true}},
     {prim::kPrimSplit, R{InferImplSplit, nullptr, true}},
     {prim::kPrimSequenceMask, R{InferImplSequenceMask, nullptr, true}},
@@ -234,9 +234,13 @@ PrimitiveEvalImplMap &GetPrimitiveToEvalImplMap() {
     {prim::kPrimCSRTensorGetIndptr, R{InferImplCSRTensorGetIndptr, nullptr, true}},
     {prim::kPrimCSRTensorGetIndices, R{InferImplCSRTensorGetIndices, nullptr, true}},
     {prim::kPrimCSRTensorGetDenseShape, R{InferImplCSRTensorGetDenseShape, nullptr, true}},
-    {prim::kPrimCSRMul, R{InferImplCSRMul, nullptr, true}},
+    {prim::kPrimCSRMul, R{InferImplCSRElementWise, nullptr, true}},
+    {prim::kPrimCSRDiv, R{InferImplCSRElementWise, nullptr, true}},
     {prim::kPrimCSRMV, R{InferImplCSRMV, nullptr, true}},
     {prim::kPrimCSRReduceSum, R{InferImplCSRReduceSum, nullptr, true}},
+    {prim::kPrimCSRGather, R{InferImplCSRGather, nullptr, true}},
+    {prim::kPrimCSR2COO, R{InferImplCSR2COO, nullptr, true}},
+    {prim::kPrimCOO2CSR, R{InferImplCOO2CSR, nullptr, true}},
     // Comm Ops
     {prim::kPrimAllSwap, R{InferImplAllSwap, nullptr, true}},
     {prim::kPrimMemCpyAsync, R{InferImplMemCpyAsync, nullptr, true}},

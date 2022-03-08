@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -17,12 +17,15 @@
 #include "common/backend_common_test.h"
 #include "common/py_func_graph_fetcher.h"
 #include "runtime/device/kernel_info.h"
-#include "backend/optimizer/pass/convert_const_input_to_attr.h"
+#include "backend/common/optimizer/const_input_to_attr.h"
+#include "backend/common/pass/convert_const_input_to_attr.h"
 #include "debug/anf_ir_dump.h"
-#include "backend/session/anf_runtime_algorithm.h"
+#include "backend/common/session/anf_runtime_algorithm.h"
+#include "include/common/utils/anfalgo.h"
+
 #define private public
 #define protected public
-#include "backend/optimizer/ascend/ir_fission/topk_split.h"
+#include "plugin/device/ascend/optimizer/ir_fission/topk_split.h"
 #undef private
 #undef protected
 
@@ -107,12 +110,12 @@ TEST_F(TestHWTopKSplit, test_topk_no_split) {
 
   CNodePtr topk_cnode = GetTopkCNodeFromKernelGraph(kernel_graph);
   EXPECT_EQ(topk_cnode->inputs().size(), 3);
-  auto input_names_vec = AnfAlgo::GetNodeAttr<std::vector<std::string>>(topk_cnode, kAttrInputNames);
+  auto input_names_vec = common::AnfAlgo::GetNodeAttr<std::vector<std::string>>(topk_cnode, kAttrInputNames);
   EXPECT_EQ(input_names_vec.size(), 2);
   mindspore::HashSet<size_t> attr_index{1};
   ConstInputToAttr(topk_cnode, attr_index);
   EXPECT_EQ(topk_cnode->inputs().size(), 2);
-  input_names_vec = AnfAlgo::GetNodeAttr<std::vector<std::string>>(topk_cnode, kAttrInputNames);
+  input_names_vec = common::AnfAlgo::GetNodeAttr<std::vector<std::string>>(topk_cnode, kAttrInputNames);
   EXPECT_EQ(input_names_vec.size(), 2);
 
   auto optimizer = std::make_shared<opt::GraphOptimizer>();

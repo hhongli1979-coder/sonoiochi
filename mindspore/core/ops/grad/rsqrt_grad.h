@@ -16,9 +16,15 @@
 
 #ifndef MINDSPORE_CORE_OPS_GRAD_RSQRT_GRAD_H_
 #define MINDSPORE_CORE_OPS_GRAD_RSQRT_GRAD_H_
-#include "ops/primitive_c.h"
+#include <map>
+#include <memory>
+#include <set>
+#include <string>
+#include <vector>
 #include "abstract/abstract_value.h"
+#include "ops/primitive_c.h"
 #include "utils/check_convert_utils.h"
+#include "ops/op_utils.h"
 
 namespace mindspore {
 namespace ops {
@@ -30,6 +36,9 @@ class MS_CORE_API RsqrtGrad : public PrimitiveC {
   MS_DECLARE_PARENT(RsqrtGrad, PrimitiveC);
   void Init() const {}
 };
+AbstractBasePtr RsqrtGradInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                               const std::vector<AbstractBasePtr> &input_args);
+using PrimRsqrtGradPtr = std::shared_ptr<RsqrtGrad>;
 }  // namespace ops
 }  // namespace mindspore
 

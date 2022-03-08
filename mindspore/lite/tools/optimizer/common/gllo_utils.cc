@@ -28,7 +28,7 @@
 #include "ops/tuple_get_item.h"
 #include "tools/common/tensor_util.h"
 #include "frontend/operator/ops.h"
-#include "backend/optimizer/common/helper.h"
+#include "backend/common/optimizer/helper.h"
 #include "tools/converter/quant_param_holder.h"
 #include "nnacl/op_base.h"
 #include "src/common/log_util.h"
@@ -210,6 +210,21 @@ int CopyTensorDataFromTensorInfo(const tensor::TensorPtr &tensor_info,
         tensor_data[i] = origin_data[i] > 0 ? INT32_MAX : INT32_MIN;
       } else {
         tensor_data[i] = static_cast<int>(origin_data[i]);
+      }
+    }
+  } else if (tensor_info->data_type() == kNumberTypeFloat64) {
+    auto *tensor_data = reinterpret_cast<float *>(tensor_info_dst->data_c());
+    if (tensor_data == nullptr) {
+      MS_LOG(ERROR) << "new data failed";
+      return RET_ERROR;
+    }
+    auto *origin_data = reinterpret_cast<double_t *>(tensor_info->data_c());
+    for (size_t i = 0; i < data_count; ++i) {
+      if (origin_data[i] > static_cast<double_t>(FLT_MAX) || origin_data[i] < static_cast<double_t>(FLT_MIN)) {
+        MS_LOG(WARNING) << "float64 data " << origin_data[i] << " cannot fit into float32";
+        tensor_data[i] = origin_data[i] > 0 ? FLT_MAX : FLT_MIN;
+      } else {
+        tensor_data[i] = static_cast<float>(origin_data[i]);
       }
     }
   } else {
@@ -469,6 +484,9 @@ AbstractBasePtr GetCNodeInputAbstract(const CNodePtr &cnode, size_t index) {
   if (utils::isa<ParameterPtr>(input)) {
     auto parameter = input->cast<ParameterPtr>();
     abstract = parameter->abstract();
+  } else if (utils::isa<ValueNodePtr>(input)) {
+    auto value_node = input->cast<ValueNodePtr>();
+    abstract = value_node->abstract();
   } else if (utils::isa<CNodePtr>(input)) {
     auto input_cnode = input->cast<CNodePtr>();
     if (CheckPrimitiveType(input_cnode, prim::kPrimTupleGetItem)) {
@@ -542,12 +560,15 @@ bool IsParamOrValueNodeWithData(const BaseRef &n) {
   if (utils::isa<ValueNode>(n)) {
     auto value_node = utils::cast<ValueNodePtr>(n);
     auto value = value_node->value();
-    if (value != nullptr && value->isa<tensor::Tensor>()) {
+    if (value == nullptr) {
+      return false;
+    }
+    if (value->isa<tensor::Tensor>()) {
       auto tensor = value->cast<tensor::TensorPtr>();
-      if (tensor == nullptr || tensor->data_c() == nullptr) {
-        return false;
-      }
-      return true;
+      return tensor != nullptr && tensor->data_c() != nullptr;
+    } else if (value->isa<ValueSequence>()) {
+      auto sequence_ptr = value->cast<ValueSequencePtr>();
+      return sequence_ptr != nullptr && !sequence_ptr->value().empty();
     } else {
       return false;
     }
@@ -718,7 +739,12 @@ ParameterPtr BuildParameterNode(const FuncGraphPtr &func_graph, const AnfNodePtr
   std::vector<int64_t> shape_vector;
   std::transform(shape.begin(), shape.end(), std::back_inserter(shape_vector),
                  [](const int &val) { return static_cast<int64_t>(val); });
-  auto data_type = tensor_info->data_type() == kNumberTypeInt64 ? kNumberTypeInt32 : tensor_info->data_type();
+  auto data_type = tensor_info->data_type();
+  if (tensor_info->data_type() == kNumberTypeInt64) {
+    data_type = kNumberTypeInt32;
+  } else if (tensor_info->data_type() == kNumberTypeFloat64) {
+    data_type = kNumberTypeFloat32;
+  }
   param_node->set_name(node->fullname_with_scope());
   auto tensor_info_new = std::make_shared<tensor::Tensor>(data_type, shape_vector);
   if (tensor_info_new == nullptr) {
@@ -1023,6 +1049,7 @@ int GetDataTypeFromAnfNode(const AnfNodePtr &anf_node, TypeId *type_id) {
   }
   if (utils::isa<abstract::AbstractTensorPtr>(abstract_base)) {
     auto abstract_tensor = utils::cast<abstract::AbstractTensorPtr>(abstract_base);
+    MS_CHECK_TRUE_MSG(abstract_tensor != nullptr, RET_ERROR, "Cast to abstract tensor failed!");
     auto type_ptr = abstract_tensor->element()->GetTypeTrack();
     MS_CHECK_TRUE_MSG(type_ptr != nullptr, RET_ERROR, "type_ptr is nullptr");
     *type_id = type_ptr->type_id();

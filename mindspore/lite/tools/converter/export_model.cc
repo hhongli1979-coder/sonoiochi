@@ -21,7 +21,7 @@
 #include <set>
 #include <string>
 #include <vector>
-#include "backend/optimizer/common/optimizer.h"
+#include "backend/common/optimizer/optimizer.h"
 #include "include/errorcode.h"
 #include "include/version.h"
 #include "ir/func_graph.h"
@@ -154,13 +154,19 @@ PrimitivePtr ClonePrimitive(const CNodePtr &cnode) {
 FuncGraphPtr CloneFuncGraph(const FuncGraphPtr &graph, const converter::Flags *flags,
                             std::map<FuncGraphPtr, FuncGraphPtr> *cloned_func_graph) {
   MS_ASSERT(graph != nullptr);
+  MS_ASSERT(flags != nullptr);
+  MS_ASSERT(cloned_func_graph != nullptr);
   auto cloned_func_graph_iter = cloned_func_graph->find(graph);
   if (cloned_func_graph_iter != cloned_func_graph->end()) {
     return cloned_func_graph_iter->second;
   }
   auto mirror_graph = std::make_shared<FuncGraph>();
   MS_CHECK_TRUE_RET(mirror_graph != nullptr, nullptr);
-  cloned_func_graph->emplace(graph, mirror_graph);
+  auto ret = cloned_func_graph->emplace(graph, mirror_graph);
+  if (!ret.second) {
+    MS_LOG(ERROR) << "emplace mirror graph into map failed.";
+    return nullptr;
+  }
   mirror_graph->set_attrs(graph->attrs());
   NodesMap origin_nodes;
   NodesMap mirror_nodes;

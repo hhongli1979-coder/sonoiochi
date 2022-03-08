@@ -35,6 +35,7 @@ class OptimizeIRPassLib {
   SubstitutionPtr arithmetic_simplify_;
   SubstitutionPtr arithmetic_simplify2_;
   SubstitutionPtr special_op_eliminate_;
+  SubstitutionPtr ad_related_special_op_eliminate_;
   SubstitutionPtr zero_like_fill_zero_;
   SubstitutionPtr adjust_all_reduce_mul_add_;
   SubstitutionPtr float_depend_g_call_;
@@ -167,6 +168,10 @@ class OptimizeIRPassLib {
 
   // Workaround
   SubstitutionPtr stop_gradient_special_op_;
+
+  // ge TensorArray process
+  SubstitutionPtr ge_tensor_array_add_flow_;
+  SubstitutionPtr ge_tensor_array_cast_index_;
 };
 
 // the collection of irpass for resolve action

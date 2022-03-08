@@ -16,6 +16,8 @@
 
 package com.mindspore.flclient;
 
+import static com.mindspore.flclient.FLParameter.MAX_WAIT_TRY_TIME;
+import static com.mindspore.flclient.FLParameter.RESTART_TIME_PER_ITER;
 import static com.mindspore.flclient.FLParameter.SLEEP_TIME;
 import static com.mindspore.flclient.LocalFLParameter.ALBERT;
 import static com.mindspore.flclient.LocalFLParameter.ANDROID;
@@ -56,6 +58,9 @@ public class SyncFLJob {
     private LocalFLParameter localFLParameter = LocalFLParameter.getInstance();
     private IFLJobResultCallback flJobResultCallback;
     private FLClientStatus curStatus;
+    private int tryTimePerIter = 0;
+    private int lastIteration = -1;
+    private int waitTryTime = 0;
 
     private void initFlIDForPkiVerify() {
         if (flParameter.isPkiVerify()) {
@@ -80,7 +85,8 @@ public class SyncFLJob {
                 LOGGER.info(Common.addTag("the flName: " + flParameter.getFlName()));
                 Class.forName(flParameter.getFlName());
             } catch (ClassNotFoundException e) {
-                LOGGER.severe(Common.addTag("catch ClassNotFoundException error, the set flName does not exist, please " +
+                LOGGER.severe(Common.addTag("catch ClassNotFoundException error, the set flName does not exist, " +
+                        "please " +
                         "check: " + e.getMessage()));
                 throw new IllegalArgumentException();
             }
@@ -104,8 +110,18 @@ public class SyncFLJob {
         FLLiteClient flLiteClient = new FLLiteClient();
         LOGGER.info(Common.addTag("recovery StopJobFlag to false in the start of fl job"));
         localFLParameter.setStopJobFlag(false);
+        InitialParameters();
+        LOGGER.info(Common.addTag("flJobRun start"));
+        flRunLoop(flLiteClient);
+        LOGGER.info(Common.addTag("flJobRun finish"));
+        flJobResultCallback.onFlJobFinished(flParameter.getFlName(), flLiteClient.getIterations(),
+                flLiteClient.getRetCode());
+        return curStatus;
+    }
+
+    private void flRunLoop(FLLiteClient flLiteClient) {
         do {
-            if (checkStopJobFlag()) {
+            if (tryTimeExceedsLimit() || checkStopJobFlag()) {
                 break;
             }
             LOGGER.info(Common.addTag("flName: " + flParameter.getFlName()));
@@ -119,40 +135,42 @@ public class SyncFLJob {
             flLiteClient.setTrainDataSize(trainDataSize);
 
             // startFLJob
-            curStatus = startFLJob(flLiteClient);
+            curStatus = flLiteClient.startFLJob();
             if (curStatus == FLClientStatus.RESTART) {
-                restart("[startFLJob]", flLiteClient.getNextRequestTime(), flLiteClient);
+                tryTimePerIter += 1;
+                resetContext("[startFLJob]", flLiteClient.getNextRequestTime(), flLiteClient);
                 continue;
-            } else if (curStatus == FLClientStatus.FAILED) {
+            } else if (curStatus != FLClientStatus.SUCCESS) {
                 failed("[startFLJob]", flLiteClient);
                 break;
             }
             LOGGER.info(Common.addTag("[startFLJob] startFLJob succeed, curIteration: " + flLiteClient.getIteration()));
+            updateTryTimePerIter(flLiteClient);
 
             // create mask
             curStatus = flLiteClient.getFeatureMask();
             if (curStatus == FLClientStatus.RESTART) {
-                restart("[Encrypt] creatMask", flLiteClient.getNextRequestTime(), flLiteClient);
+                resetContext("[Encrypt] creatMask", flLiteClient.getNextRequestTime(), flLiteClient);
                 continue;
-            } else if (curStatus == FLClientStatus.FAILED) {
+            } else if (curStatus != FLClientStatus.SUCCESS) {
                 failed("[Encrypt] createMask", flLiteClient);
                 break;
             }
 
             // train
             curStatus = flLiteClient.localTrain();
-            if (curStatus == FLClientStatus.FAILED) {
+            if (curStatus != FLClientStatus.SUCCESS) {
                 failed("[train] train", flLiteClient);
                 break;
             }
             LOGGER.info(Common.addTag("[train] train succeed"));
 
             // updateModel
-            curStatus = updateModel(flLiteClient);
+            curStatus = flLiteClient.updateModel();
             if (curStatus == FLClientStatus.RESTART) {
-                restart("[updateModel]", flLiteClient.getNextRequestTime(), flLiteClient);
+                resetContext("[updateModel]", flLiteClient.getNextRequestTime(), flLiteClient);
                 continue;
-            } else if (curStatus == FLClientStatus.FAILED) {
+            } else if (curStatus != FLClientStatus.SUCCESS) {
                 failed("[updateModel] updateModel", flLiteClient);
                 break;
             }
@@ -160,9 +178,9 @@ public class SyncFLJob {
             // unmasking
             curStatus = flLiteClient.unMasking();
             if (curStatus == FLClientStatus.RESTART) {
-                restart("[Encrypt] unmasking", flLiteClient.getNextRequestTime(), flLiteClient);
+                resetContext("[Encrypt] unmasking", flLiteClient.getNextRequestTime(), flLiteClient);
                 continue;
-            } else if (curStatus == FLClientStatus.FAILED) {
+            } else if (curStatus != FLClientStatus.SUCCESS) {
                 failed("[Encrypt] unmasking", flLiteClient);
                 break;
             }
@@ -170,9 +188,9 @@ public class SyncFLJob {
             // getModel
             curStatus = getModel(flLiteClient);
             if (curStatus == FLClientStatus.RESTART) {
-                restart("[getModel]", flLiteClient.getNextRequestTime(), flLiteClient);
+                resetContext("[getModel]", flLiteClient.getNextRequestTime(), flLiteClient);
                 continue;
-            } else if (curStatus == FLClientStatus.FAILED) {
+            } else if (curStatus != FLClientStatus.SUCCESS) {
                 failed("[getModel] getModel", flLiteClient);
                 break;
             }
@@ -186,7 +204,7 @@ public class SyncFLJob {
                         "don't evaluate the model after getting model from server"));
             } else {
                 curStatus = flLiteClient.evaluateModel();
-                if (curStatus == FLClientStatus.FAILED) {
+                if (curStatus != FLClientStatus.SUCCESS) {
                     failed("[evaluate] evaluate", flLiteClient);
                     break;
                 }
@@ -198,42 +216,56 @@ public class SyncFLJob {
             flJobResultCallback.onFlJobIterationFinished(flParameter.getFlName(), flLiteClient.getIteration(),
                     flLiteClient.getRetCode());
             Common.freeSession();
+            tryTimePerIter = 0;
         } while (flLiteClient.getIteration() < flLiteClient.getIterations());
-        LOGGER.info(Common.addTag("flJobRun finish"));
-        flJobResultCallback.onFlJobFinished(flParameter.getFlName(), flLiteClient.getIterations(),
-                flLiteClient.getRetCode());
-        return curStatus;
     }
 
-    private FLClientStatus startFLJob(FLLiteClient flLiteClient) {
-        FLClientStatus curStatus = flLiteClient.startFLJob();
-        while (curStatus == FLClientStatus.WAIT) {
-            if (checkStopJobFlag()) {
-                curStatus = FLClientStatus.FAILED;
-                break;
-            }
-            waitSomeTime();
-            curStatus = flLiteClient.startFLJob();
-        }
-        return curStatus;
+
+    private void InitialParameters() {
+        tryTimePerIter = 0;
+        lastIteration = -1;
+        waitTryTime = 0;
     }
 
-    private FLClientStatus updateModel(FLLiteClient flLiteClient) {
-        FLClientStatus curStatus = flLiteClient.updateModel();
-        while (curStatus == FLClientStatus.WAIT) {
-            if (checkStopJobFlag()) {
-                curStatus = FLClientStatus.FAILED;
-                break;
-            }
-            waitSomeTime();
-            curStatus = flLiteClient.updateModel();
+    private Boolean tryTimeExceedsLimit() {
+        if (tryTimePerIter > RESTART_TIME_PER_ITER) {
+            LOGGER.severe(Common.addTag("[tryTimeExceedsLimit] the repeated request time exceeds the limit, current" +
+                    " repeated" +
+                    " request time is: " + tryTimePerIter + " the limited time is: " + RESTART_TIME_PER_ITER));
+            curStatus = FLClientStatus.FAILED;
+            return true;
         }
-        return curStatus;
+        return false;
+    }
+
+    private void updateTryTimePerIter(FLLiteClient flLiteClient) {
+        if (lastIteration != -1 && lastIteration == flLiteClient.getIteration()) {
+            tryTimePerIter += 1;
+        } else {
+            tryTimePerIter = 1;
+            lastIteration = flLiteClient.getIteration();
+        }
+    }
+
+    private Boolean waitTryTimeExceedsLimit() {
+        if (waitTryTime > MAX_WAIT_TRY_TIME) {
+            LOGGER.severe(Common.addTag("[waitTryTimeExceedsLimit] the waitTryTime exceeds the limit, current " +
+                    "waitTryTime is: " + waitTryTime + " the limited time is: " + MAX_WAIT_TRY_TIME));
+            curStatus = FLClientStatus.FAILED;
+            return true;
+        }
+        return false;
     }
 
     private FLClientStatus getModel(FLLiteClient flLiteClient) {
         FLClientStatus curStatus = flLiteClient.getModel();
+        waitTryTime = 0;
         while (curStatus == FLClientStatus.WAIT) {
+            waitTryTime += 1;
+            if (waitTryTimeExceedsLimit()) {
+                curStatus = FLClientStatus.FAILED;
+                break;
+            }
             if (checkStopJobFlag()) {
                 curStatus = FLClientStatus.FAILED;
                 break;
@@ -303,7 +335,8 @@ public class SyncFLJob {
             client.free();
             return null;
         }
-        Status tag = client.initSessionAndInputs(flParameter.getInferModelPath(), localFLParameter.getMsConfig(), flParameter.getInputShape());
+        Status tag = client.initSessionAndInputs(flParameter.getInferModelPath(), localFLParameter.getMsConfig(),
+                flParameter.getInputShape());
         if (!Status.SUCCESS.equals(tag)) {
             LOGGER.severe(Common.addTag("[model inference] unsolved error code in <initSessionAndInputs>: the return " +
                     " status is: " + tag));
@@ -369,7 +402,7 @@ public class SyncFLJob {
         Common.sleep(waitTime);
     }
 
-    private void restart(String tag, String nextReqTime, FLLiteClient flLiteClient) {
+    private void resetContext(String tag, String nextReqTime, FLLiteClient flLiteClient) {
         LOGGER.info(Common.addTag(tag + " out of time: need wait and request startFLJob again"));
         waitNextReqTime(nextReqTime);
         Common.freeSession();

@@ -1,7 +1,7 @@
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -23,14 +23,15 @@
 #include <vector>
 #include "utils/hash_map.h"
 #include "pipeline/jit/parse/resolve.h"
-#include "pipeline/jit/parse/python_adapter.h"
+#include "pipeline/jit/pipeline.h"
+#include "include/common/utils/python_adapter.h"
 #include "frontend/operator/ops.h"
 #include "frontend/operator/composite/composite.h"
 #include "ir/func_graph_cloner.h"
 #include "ir/cell.h"
 #include "utils/symbolic.h"
 #include "utils/ms_context.h"
-#include "utils/utils.h"
+#include "include/common/utils/utils.h"
 
 namespace mindspore {
 namespace parse {
@@ -40,6 +41,8 @@ using MetaTensor = mindspore::tensor::MetaTensor;
 using MetaTensorPtr = mindspore::tensor::MetaTensorPtr;
 using CSRTensor = mindspore::tensor::CSRTensor;
 using CSRTensorPtr = mindspore::tensor::CSRTensorPtr;
+using COOTensor = mindspore::tensor::COOTensor;
+using COOTensorPtr = mindspore::tensor::COOTensorPtr;
 
 using InstanceCheckFunc = std::function<bool(const py::object &)>;
 using InstanceConvertFunc = std::function<ValuePtr(const py::object &, bool, const TypePtr &)>;
@@ -141,7 +144,7 @@ FuncGraphPtr ConvertToBpropCut(const py::object &obj) {
   std::vector<AnfNodePtr> outputs;
 
   auto fake_bprop = std::make_shared<PrimitivePy>("bprop_cut");
-  fake_bprop->set_hook(bprop_func);
+  fake_bprop->AddBackwardHookFn(0, bprop_func);
   (void)fake_bprop->AddAttr(CUSTOM_BPROP_NAME, MakeValue(true));
   outputs.push_back(NewValueNode(fake_bprop));
 
@@ -301,9 +304,8 @@ ValuePtr ConvertFuncGraph(const py::object &obj) {
     MS_LOG(ERROR) << "Resolve FuncGraph error, get ptr is null";
     return nullptr;
   }
-  auto new_fg = BasicClone(func_graph);
-  new_fg->set_attr("is_load", MakeValue(true));
-  return new_fg;
+  func_graph->set_attr("is_load", MakeValue(true));
+  return func_graph;
 }
 
 ValuePtr ConvertSlice(const py::object &obj) {
@@ -483,12 +485,13 @@ ValuePtr ObjCast(const py::object &obj) {
   return obj.cast<T>();
 }
 
-std::vector<DataConverterPtr> GetDataConverters() {
-  static std::vector<DataConverterPtr> data_converters = {
+static const std::vector<DataConverterPtr> &GetDataConverters() {
+  static const std::vector<DataConverterPtr> data_converters{
     // Convert data by python object type.
     std::make_shared<ByTypeDataConverter<Tensor>>(ObjCast<TensorPtr>),
     std::make_shared<ByTypeDataConverter<MetaTensor>>(ObjCast<MetaTensorPtr>),
     std::make_shared<ByTypeDataConverter<CSRTensor>>(ObjCast<CSRTensorPtr>),
+    std::make_shared<ByTypeDataConverter<COOTensor>>(ObjCast<COOTensorPtr>),
     std::make_shared<ByTypeDataConverter<py::tuple>>(ConvertTuple),
     std::make_shared<ByTypeDataConverter<py::list>>(ConvertList),
     std::make_shared<ByTypeDataConverter<py::bool_>>(PyCast<BoolImm, bool>),
@@ -529,7 +532,7 @@ bool ConvertData(const py::object &obj, ValuePtr *const data, bool use_signature
   }
   ValuePtr converted = nullptr;
   bool matched = false;
-  auto converters = GetDataConverters();
+  const auto &converters = GetDataConverters();
   for (auto &converter : converters) {
     if (converter->Matched(obj)) {
       converted = converter->ConvertPyObject(obj, use_signature, dtype);
@@ -556,6 +559,9 @@ FuncGraphPtr ConvertToFuncGraph(const py::object &obj, const std::string &python
     MS_LOG(DEBUG) << "Get the cache data, obj: " << obj_id;
     func_graph = value->cast<FuncGraphPtr>();
     if (!func_graph->dropped()) {
+      if (pipeline::GetJitLevel() == "o0") {
+        return BasicClone(func_graph);
+      }
       return func_graph;
     }
   }

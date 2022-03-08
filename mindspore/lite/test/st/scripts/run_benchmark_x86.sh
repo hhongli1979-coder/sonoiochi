@@ -5,9 +5,11 @@ source ./scripts/base_functions.sh
 function Run_Converter() {
     # Unzip x86 runtime and converter
     cd ${x86_path} || exit 1
-    tar -zxf ${x86_path}/avx/mindspore-lite-${version}-linux-x64.tar.gz || exit 1
-    tar -zxf mindspore-lite-${version}-linux-x64.tar.gz || exit 1
-    cd ${x86_path}/mindspore-lite-${version}-linux-x64/ || exit 1
+    if [[ $backend != "linux_arm64_tflite" ]]; then
+      tar -zxf ${x86_path}/avx/mindspore-lite-${version}-linux-x64.tar.gz || exit 1
+    fi
+    tar -zxf mindspore-lite-${version}-linux-*.tar.gz || exit 1
+    cd ${x86_path}/mindspore-lite-${version}-linux-*/ || exit 1
 
     cp tools/converter/converter/converter_lite ./ || exit 1
     export LD_LIBRARY_PATH=${LD_LIBRARY_PATH}:./tools/converter/lib/:./tools/converter/third_party/glog/lib
@@ -65,8 +67,8 @@ function Run_Converter() {
 # Run on x86 platform:
 function Run_x86() {
     # $1:framework;
-    echo 'cd  '${x86_path}'/mindspore-lite-'${version}'-linux-x64' >> "${run_x86_log_file}"
-    cd ${x86_path}/mindspore-lite-${version}-linux-x64 || exit 1
+    echo 'cd  '${x86_path}'/mindspore-lite-'${version}'-linux-*' >> "${run_x86_log_file}"
+    cd ${x86_path}/mindspore-lite-${version}-linux-*/ || exit 1
     export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:./runtime/lib
     cp tools/benchmark/benchmark ./ || exit 1
     # Run converted models:
@@ -152,8 +154,8 @@ function Run_x86_java() {
 }
 
 function Run_x86_parallel_split() {
-    echo 'cd  '${x86_path}'/mindspore-lite-'${version}'-linux-x64' >> "${run_x86_log_file}"
-    cd ${x86_path}/mindspore-lite-${version}-linux-x64 || exit 1
+    echo 'cd  '${x86_path}'/mindspore-lite-'${version}'-linux-*' >> "${run_x86_log_file}"
+    cd ${x86_path}/mindspore-lite-${version}-linux-* || exit 1
     rm -rf parallel_split
     mkdir parallel_split
     cd parallel_split || exit 1
@@ -232,9 +234,13 @@ while getopts "r:m:e:p:" opt; do
     esac
 done
 
-x86_path=${release_path}/centos_x86
+if [[ $backend == "linux_arm64_tflite" ]]; then
+  x86_path=${release_path}/linux_aarch64/
+else
+  x86_path=${release_path}/centos_x86
+fi
 cd ${x86_path}
-file_name=$(ls *-linux-x64.tar.gz)
+file_name=$(ls *-linux-*.tar.gz)
 IFS="-" read -r -a file_name_array <<< "$file_name"
 version=${file_name_array[2]}
 cd -
@@ -248,7 +254,7 @@ models_tflite_awaretraining_config=${basepath}/../config/models_tflite_awaretrai
 models_posttraining_config=${basepath}/../config/models_posttraining.cfg
 models_onnx_config=${basepath}/../config/models_onnx.cfg
 models_mindspore_config=${basepath}/../config/models_mindspore.cfg
-models_mindspore_train_config=${basepath}/../config/models_mindspore_train.cfg
+#models_mindspore_train_config=${basepath}/../config/models_mindspore_train.cfg
 models_weightquant_0bit_config=${basepath}/../config/models_weightquant_0bit.cfg
 models_weightquant_7bit_config=${basepath}/../config/models_weightquant_7bit.cfg
 models_weightquant_9bit_config=${basepath}/../config/models_weightquant_9bit.cfg
@@ -259,26 +265,25 @@ models_process_only_config=${basepath}/../config/models_process_only.cfg
 
 # Prepare the config file list
 x86_cfg_file_list=()
-if [[ $backend == "x86_tflite" || $backend == "x86_avx512_tflite" ]]; then
-  x86_cfg_file_list=("$models_tflite_config")
+if [[ $backend == "x86_tflite" || $backend == "x86_avx512_tflite" || $backend == "linux_arm64_tflite" ]]; then
+  x86_cfg_file_list=("$models_tflite_config" "$models_tflite_awaretraining_config")
 elif [[ $backend == "x86_tf" || $backend == "x86_avx512_tf" ]]; then
   x86_cfg_file_list=("$models_tf_config")
 elif [[ $backend == "x86_caffe" || $backend == "x86_avx512_caffe" ]]; then
   x86_cfg_file_list=("$models_caffe_config")
 elif [[ $backend == "x86_onnx" || $backend == "x86_avx512_onnx" ]]; then
   x86_cfg_file_list=("$models_onnx_config")
-elif [[ $backend == "x86_mindir" ]]; then
-  x86_cfg_file_list=("$models_mindspore_train_config" "$models_posttraining_config" "$models_tflite_awaretraining_config" \
-                     "$models_weightquant_0bit_config" "$models_weightquant_8bit_config" "$models_weightquant_7bit_config" \
-                     "$models_weightquant_0bit_auto_tune_config" "$models_weightquant_8bit_debug_config"\
-                     "$models_weightquant_9bit_config" "$models_process_only_config" "$models_mindspore_config")
-elif [[ $backend == "x86_avx512_mindir" ]]; then
+elif [[ $backend == "x86_mindir" || $backend == "x86_avx512_mindir" ]]; then
   x86_cfg_file_list=("$models_mindspore_config")
+elif [[ $backend == "x86_quant" ]]; then
+  x86_cfg_file_list=("$models_posttraining_config" "$models_weightquant_0bit_config" "$models_weightquant_8bit_config" \
+                     "$models_weightquant_7bit_config" "$models_weightquant_0bit_auto_tune_config" \
+                     "$models_weightquant_8bit_debug_config" "$models_weightquant_9bit_config" "$models_process_only_config")
 else
   x86_cfg_file_list=("$models_tf_config" "$models_tflite_config" "$models_caffe_config" "$models_onnx_config" "$models_mindspore_config" \
-                     "$models_mindspore_train_config" "$models_posttraining_config" "$models_tflite_awaretraining_config" \
-                     "$models_weightquant_0bit_config" "$models_weightquant_8bit_config" "$models_weightquant_7bit_config" \
-                     "$models_weightquant_9bit_config" "$models_process_only_config")
+                     "$models_posttraining_config" "$models_tflite_awaretraining_config" "$models_weightquant_0bit_config" \
+                     "$models_weightquant_8bit_config" "$models_weightquant_7bit_config" "$models_weightquant_9bit_config" \
+                     "$models_process_only_config")
 fi
 
 ms_models_path=${basepath}/ms_models
@@ -330,7 +335,7 @@ backend=${backend:-"all"}
 isFailed=0
 
 if [[ $backend == "all" || $backend == "x86-all" || $backend == "x86" || $backend == "x86_onnx" || $backend == "x86_tf" || \
-      $backend == "x86_tflite" || $backend == "x86_caffe" || $backend == "x86_mindir" ]]; then
+      $backend == "x86_tflite" || $backend == "x86_caffe" || $backend == "x86_mindir" || $backend == "linux_arm64_tflite" ]]; then
     # Run on x86
     echo "start Run x86 $backend..."
     Run_x86 &
@@ -338,7 +343,7 @@ if [[ $backend == "all" || $backend == "x86-all" || $backend == "x86" || $backen
     sleep 1
 fi
 if [[ $backend == "all" || $backend == "x86-all" || $backend == "x86_avx" || $backend == "x86_onnx" || $backend == "x86_tf" || \
-      $backend == "x86_tflite" || $backend == "x86_caffe" || $backend == "x86_mindir" ]]; then
+      $backend == "x86_tflite" || $backend == "x86_caffe" || $backend == "x86_mindir" || $backend == "x86_quant" ]]; then
     # Run on x86_avx
     echo "start Run avx $backend..."
     Run_x86_avx &
@@ -377,7 +382,7 @@ if [[ $backend == "all" || $backend == "x86-all" || $backend == "x86_parallel_sp
 fi
 
 if [[ $backend == "all" || $backend == "x86-all" || $backend == "x86" || $backend == "x86_onnx" || $backend == "x86_tf" || \
-      $backend == "x86_tflite" || $backend == "x86_caffe" || $backend == "x86_mindir" ]]; then
+      $backend == "x86_tflite" || $backend == "x86_caffe" || $backend == "x86_mindir" || $backend == "linux_arm64_tflite" ]]; then
     wait ${Run_x86_PID}
     Run_x86_status=$?
     # Check benchmark result and return value
@@ -388,7 +393,7 @@ if [[ $backend == "all" || $backend == "x86-all" || $backend == "x86" || $backen
     fi
 fi
 if [[ $backend == "all" || $backend == "x86-all" || $backend == "x86_avx" || $backend == "x86_onnx" || $backend == "x86_tf" || \
-      $backend == "x86_tflite" || $backend == "x86_caffe" || $backend == "x86_mindir" ]]; then
+      $backend == "x86_tflite" || $backend == "x86_caffe" || $backend == "x86_mindir" || $backend == "x86_quant" ]]; then
     wait ${Run_x86_avx_PID}
     Run_x86_avx_status=$?
     if [[ ${Run_x86_avx_status} != 0 ]];then

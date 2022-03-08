@@ -16,8 +16,10 @@
 
 #include "runtime/device/launch_mul.h"
 #include "abstract/utils.h"
-#include "backend/session/single_kernel_graph.h"
-#include "frontend/parallel/context.h"
+#include "backend/common/session/single_kernel_graph.h"
+#include "backend/common/session/anf_runtime_algorithm.h"
+#include "include/common/utils/anfalgo.h"
+#include "include/common/utils/parallel_context.h"
 
 namespace mindspore::device {
 std::shared_ptr<session::KernelGraph> LaunchMul::ObtainMulKernelGraph() {

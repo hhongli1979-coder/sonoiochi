@@ -128,7 +128,7 @@ int ConcatOpenCLKernel::SetConstArgs() {
   for (size_t i = 0; i < out_tensors_[0]->shape().size(); ++i) {
     output_shape_.s[i] = out_tensors_[0]->shape()[i];
   }
-  Broadcast2GpuShape(out_shape_.s, output_shape_.s, out_tensors_[0]->shape().size(), 1);
+  Broadcast2GpuShape(output_shape_.s, out_tensors_[0]->shape().size(), out_shape_.s, DIMENSION_4D, 1);
   int arg_cn = in_tensors_.size() + 1;
   if (axis_ == 3 && !Align_) {
     for (auto &in_tensor : in_tensors_) {
@@ -136,7 +136,7 @@ int ConcatOpenCLKernel::SetConstArgs() {
       for (size_t j = 0; j < in_tensor->shape().size(); ++j) {
         temp.s[j] = in_tensor->shape()[j];
       }
-      Broadcast2GpuShape(in_shape_.s, temp.s, in_tensor->shape().size(), 1);
+      Broadcast2GpuShape(temp.s, in_tensor->shape().size(), in_shape_.s, DIMENSION_4D, 1);
       if (ocl_runtime_->SetKernelArg(kernel_, arg_cn++, in_shape_) != CL_SUCCESS) {
         MS_LOG(ERROR) << "SetKernelArg failed.";
         return RET_ERROR;
@@ -152,7 +152,7 @@ int ConcatOpenCLKernel::SetConstArgs() {
       for (size_t j = 0; j < in_tensor->shape().size(); ++j) {
         temp.s[j] = in_tensor->shape()[j];
       }
-      Broadcast2GpuShape(in_shape_.s, temp.s, in_tensor->shape().size(), 1);
+      Broadcast2GpuShape(temp.s, in_tensor->shape().size(), in_shape_.s, DIMENSION_4D, 1);
       in_shape_.s[3] = UP_DIV(in_shape_.s[3], C4NUM);
       if (ocl_runtime_->SetKernelArg(kernel_, arg_cn++, in_shape_) != CL_SUCCESS) {
         MS_LOG(ERROR) << "SetKernelArg failed.";
@@ -168,7 +168,7 @@ int ConcatOpenCLKernel::SetConstArgs() {
   return RET_OK;
 }
 
-void ConcatOpenCLKernel::SetGlobalLocal() {
+int ConcatOpenCLKernel::SetGlobalLocal() {
   const std::vector<size_t> &max_global = ocl_runtime_->GetWorkItemSize();
   if (axis_ == 3 && !Align_) {
     OH = out_shape_.s[0] * out_shape_.s[1];
@@ -184,6 +184,8 @@ void ConcatOpenCLKernel::SetGlobalLocal() {
   }
   ConcatGetWorkGroup(global_size_, &local_size_, max_global[0]);
   OpenCLKernel::AlignGlobalLocal(global_size_, local_size_);
+
+  return RET_OK;
 }
 
 int ConcatOpenCLKernel::ConvertWeightToTensor() {
@@ -283,7 +285,7 @@ int ConcatOpenCLKernel::Prepare() {
     MS_LOG(ERROR) << "SeConstArgs failed.";
     return RET_ERROR;
   }
-  SetGlobalLocal();
+  (void)SetGlobalLocal();
   return RET_OK;
 }
 

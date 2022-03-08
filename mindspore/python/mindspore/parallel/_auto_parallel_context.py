@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2020-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -32,6 +32,8 @@ class _ParallelFusionConfig:
     The key of the Parallel fusion method configuration.
     """
     ALLREDUCE = "allreduce"
+    ALLGATHER = "allgather"
+    REDUCESCATTER = "reducescatter"
     MODE = "mode"
     FUSION_CONFIG = "config"
     AUTO = "auto"
@@ -44,6 +46,7 @@ class _ParallelOptimizerConfig:
     The key of the Parallel Optimizer. There are three
     """
     GRADIENT_ACCUMULATION_SHARD = "gradient_accumulation_shard"
+    PARALLEL_OPTIMIZER_THRESHOLD = "parallel_optimizer_threshold"
 
 
 class _AutoParallelContext:
@@ -116,8 +119,12 @@ class _AutoParallelContext:
         for key in list(config.keys()):
             if key == _ParallelFusionConfig.ALLREDUCE:
                 self._set_allreduce_comm_fusion(config[key])
+            elif key == _ParallelFusionConfig.ALLGATHER:
+                self._set_allgather_comm_fusion(config[key], key)
+            elif key == _ParallelFusionConfig.REDUCESCATTER:
+                self._set_allgather_comm_fusion(config[key], key)
             else:
-                raise KeyError("comm fusion type must be allreduce, but got {}".format(key))
+                raise KeyError("comm fusion type must be allreduce, allgather or reducescatter, but got {}".format(key))
 
     def _set_allreduce_comm_fusion(self, comm_fusion):
         """
@@ -154,6 +161,42 @@ class _AutoParallelContext:
         if comm_fusion[_ParallelFusionConfig.MODE] == _ParallelFusionConfig.INDEX:
             self.set_all_reduce_fusion_split_indices(comm_fusion[_ParallelFusionConfig.FUSION_CONFIG])
 
+    def _set_allgather_comm_fusion(self, comm_fusion, comm_type="allgather"):
+        """
+        Set allgather and reducescatter fusion method for auto parallel.
+
+        Args:
+            comm_fusion (dict): A dict contains the methods and values for setting the fusion method. Currently it
+                                  supports four fusion methods: `auto` and `size`.
+            comm_type (str): The name of the communication operator, `allgather` or `reducescatter`.
+
+        Raises:
+            KeyError: When key of comm_fusion is not 'mode' or 'config'.
+            KeyError: When `mode` is not 'auto', 'size'.
+        """
+        self.check_context_handle()
+        if comm_type == "allgather" and not self.get_enable_all_gather_fusion():
+            return
+        if comm_type == "reducescatter" and not self.get_enable_reduce_scatter_fusion():
+            return
+        if not isinstance(comm_fusion, dict):
+            raise TypeError("For 'comm_fusion', {} config must be dict, but got the type : {}.".format(
+                comm_type, type(comm_fusion)))
+        if _ParallelFusionConfig.MODE not in comm_fusion:
+            raise KeyError("For 'comm_fusion', the key 'mode' should be contained.")
+        if _ParallelFusionConfig.FUSION_CONFIG not in comm_fusion:
+            raise KeyError("For 'comm_fusion', the key 'config' should be contained.")
+        check_mode = [_ParallelFusionConfig.AUTO, _ParallelFusionConfig.SIZE]
+        if comm_fusion[_ParallelFusionConfig.MODE] in check_mode:
+            self._context_handle.set_fusion_mode(comm_fusion[_ParallelFusionConfig.MODE])
+        else:
+            raise KeyError("fusion method mode must be auto or size, but got {}".format(
+                comm_fusion[_ParallelFusionConfig.MODE]))
+
+        fusion_threshold = 64 if comm_fusion[_ParallelFusionConfig.MODE] == _ParallelFusionConfig.AUTO else \
+                                 comm_fusion[_ParallelFusionConfig.FUSION_CONFIG]
+        self.set_fusion_threshold_mb(fusion_threshold, comm_type)
+
     def get_comm_fusion(self):
         """Get comm fusion config."""
         self.check_context_handle()
@@ -166,12 +209,13 @@ class _AutoParallelContext:
                                                   _ParallelFusionConfig.FUSION_CONFIG: config}}
 
 
-    def set_fusion_threshold_mb(self, fusion_threshold=64):
+    def set_fusion_threshold_mb(self, fusion_threshold=64, comm_type="allreduce"):
         """
         Set fusion threshold (MB) for auto parallel.
 
         Args:
             fusion_threshold (int): The fusion threshold (unit: MB). Default: 64.
+            comm_type (str): The name of the communication operator, `allreduce`, `allgather` or `reducescatter`.
 
         Raises:
             ValueError: If the fusion threshold is not in [0, +inf].
@@ -179,12 +223,29 @@ class _AutoParallelContext:
         self.check_context_handle()
         if fusion_threshold < 0:
             raise ValueError("fusion threshold must be larger than 0, but got {}".format(fusion_threshold))
-        self._context_handle.set_fusion_threshold_mb(fusion_threshold)
+
+        if comm_type == _ParallelFusionConfig.ALLREDUCE:
+            self._context_handle.set_fusion_threshold_mb(fusion_threshold)
+        if comm_type == _ParallelFusionConfig.ALLGATHER:
+            self._context_handle.set_allgather_fusion_threshold_mb(fusion_threshold)
+        if comm_type == _ParallelFusionConfig.REDUCESCATTER:
+            self._context_handle.set_reducescatter_fusion_threshold_mb(fusion_threshold)
+
 
     def fusion_threshold_mb(self):
-        """Get device num."""
+        """Get all reduce threshold."""
         self.check_context_handle()
         return self._context_handle.fusion_threshold_mb()
+
+    def allgather_fusion_threshold_mb(self):
+        """Get allgather threshold."""
+        self.check_context_handle()
+        return self._context_handle.allgather_fusion_threshold_mb()
+
+    def reducescatter_fusion_threshold_mb(self):
+        """Get reducescatter threshold."""
+        self.check_context_handle()
+        return self._context_handle.reducescatter_fusion_threshold_mb()
 
     def set_global_rank(self, global_rank):
         """
@@ -294,11 +355,6 @@ class _AutoParallelContext:
             ValueError: If parallel mode is not supported.
         """
         self.check_context_handle()
-        run_mode = context.get_context("mode")
-        if run_mode == context.PYNATIVE_MODE and parallel_mode not in (
-                context.ParallelMode.DATA_PARALLEL, context.ParallelMode.STAND_ALONE):
-            raise ValueError(f"Pynative Only support STAND_ALONE and DATA_PARALLEL for ParallelMode, "
-                             f"but got {parallel_mode.upper()}.")
         ret = self._context_handle.set_parallel_mode(parallel_mode)
         if ret is False:
             raise ValueError("The context configuration parameter 'parallel_mode' only support 'stand_alone', "
@@ -323,7 +379,8 @@ class _AutoParallelContext:
         ret = self._context_handle.set_strategy_search_mode(search_mode)
         if ret is False:
             raise ValueError("The context configuration parameter 'auto_parallel_search_mode' only support "
-                             "'recursive_programming' and 'dynamic_programming', but got the value : {}."
+                             "'recursive_programming', 'dynamic_programming' and 'sharding_propagation', "
+                             "but got the value: {}."
                              .format(search_mode))
 
     def get_strategy_search_mode(self):
@@ -345,7 +402,8 @@ class _AutoParallelContext:
         ret = self._context_handle.set_strategy_search_mode(search_mode)
         if ret is False:
             raise ValueError("The context configuration parameter 'search_mode' only support "
-                             "'recursive_programming' and 'dynamic_programming', but got the value : {}."
+                             "'recursive_programming', 'dynamic_programming' and 'sharding_propagation', "
+                             "but got the value: {}."
                              .format(search_mode))
 
     def get_auto_parallel_search_mode(self):
@@ -624,14 +682,52 @@ class _AutoParallelContext:
         self.check_context_handle()
         if not isinstance(enable_all_reduce_fusion, bool):
             raise TypeError("For 'set_auto_parallel_context().set_enable_all_reduce_fusion', "
-                            "the argument 'enable_all_reduce_fusion' must be bool, but got the type : {}."
+                            "the argument 'enable_fusion' must be bool, but got the type : {}."
                             .format(type(enable_all_reduce_fusion)))
         self._context_handle.set_enable_all_reduce_fusion(enable_all_reduce_fusion)
+
+    def set_enable_all_gather_fusion(self, enable_all_gather_fusion):
+        """
+        Set enable/disable all gather fusion.
+
+        Args:
+            enable_all_gather_fusion (bool): Enable/disable all gather fusion.
+        """
+        self.check_context_handle()
+        if not isinstance(enable_all_gather_fusion, bool):
+            raise TypeError("For 'set_auto_parallel_context().set_enable_all_gather_fusion', "
+                            "the argument 'enable_fusion' must be bool, but got the type : {}."
+                            .format(type(enable_all_gather_fusion)))
+        self._context_handle.set_enable_all_gather_fusion(enable_all_gather_fusion)
+
+    def set_enable_reduce_scatter_fusion(self, enable_reduce_scatter_fusion):
+        """
+        Set enable/disable reduce scatter fusion.
+
+        Args:
+            enable_reduce_scatter_fusion (bool): Enable/disable reduce scatter fusion.
+        """
+        self.check_context_handle()
+        if not isinstance(enable_reduce_scatter_fusion, bool):
+            raise TypeError("For 'set_auto_parallel_context().set_enable_reduce_scatter_fusion', "
+                            "the argument 'enable_fusion' must be bool, but got the type : {}."
+                            .format(type(enable_reduce_scatter_fusion)))
+        self._context_handle.set_enable_reduce_scatter_fusion(enable_reduce_scatter_fusion)
 
     def get_enable_all_reduce_fusion(self):
         """Get all reduce fusion flag."""
         self.check_context_handle()
         return self._context_handle.get_enable_all_reduce_fusion()
+
+    def get_enable_all_gather_fusion(self):
+        """Get all gather fusion flag."""
+        self.check_context_handle()
+        return self._context_handle.get_enable_all_gather_fusion()
+
+    def get_enable_reduce_scatter_fusion(self):
+        """Get reduce scatter flag."""
+        self.check_context_handle()
+        return self._context_handle.get_enable_reduce_scatter_fusion()
 
     def get_device_num_is_set(self):
         """Get device number is set or not."""
@@ -663,7 +759,7 @@ class _AutoParallelContext:
         return self._context_handle.get_enable_parallel_optimizer()
 
     def set_parallel_optimizer_config(self, parallel_optimizer_config):
-        """
+        r"""
         Set the configure for parallel optimizer. The configure provides more detailed behavior control about parallel
         training when parallel optimizer is enabled.
         Currently it supports the key `gradient_accumulation_shard`. The configure will be effective
@@ -673,36 +769,43 @@ class _AutoParallelContext:
             parallel_optimizer_config(dict): A dict contains the keys and values for setting the parallel optimizer
             configure. It supports the following keys:
 
-            - gradient_accumulation_shard: If true, the accumulation gradient parameters will be sharded
-                                           across the data parallel devices. This will introduce additional
-                                           communication(ReduceScatter) at each step when accumulate the
-                                           gradients, but saves a lot of device memories,
-                                           thus can make model be trained with larger batch size.
-                                           This configure is effective only when the model runs on pipeline
-                                           training or gradient accumulation with data parallel.
+            - gradient_accumulation_shard(bool): If true, the accumulation gradient parameters will be sharded
+                                                 across the data parallel devices. This will introduce additional
+                                                 communication cost(ReduceScatter) at each step when accumulate the
+                                                 gradients, but saves a lot of device memories,
+                                                 thus can make model be trained with larger batch size.
+                                                 This configuration is effective only when the model runs on pipeline
+                                                 training or gradient accumulation with data parallel.
+
+            - parallel_optimizer_threshold(int): Set the threshold of parallel optimizer. When parallel optimizer is
+                                                 enabled, parameters with size smaller than this threshold will not be
+                                                 sharded across the devices. Parameter size = shape[0] \* ... \*
+                                                 shape[n] \* size(dtype). Non-negative. Unit: KB. Default: 64.
         """
         self.check_context_handle()
         grad_shard_name = _ParallelOptimizerConfig.GRADIENT_ACCUMULATION_SHARD
-        if len(parallel_optimizer_config) > 1 and grad_shard_name in parallel_optimizer_config:
-            other_keys = list(parallel_optimizer_config.keys())
-            other_keys.remove(grad_shard_name)
-            raise ValueError(f"Except {grad_shard_name}, there are useless keys in parallel_optimizer_config "
-                             f"{other_keys}, please check your "
-                             f"parallel_optimizer_config to remove the useless keys.")
-        if grad_shard_name not in parallel_optimizer_config:
-            raise ValueError(f"The parallel_optimizer_config does not support the keys "
-                             f"{list(parallel_optimizer_config.keys())}, "
-                             f"you should input the key {grad_shard_name} only, please check your "
-                             f"parallel_optimizer_config.")
-        Validator.check_bool(
-            parallel_optimizer_config[grad_shard_name], grad_shard_name, grad_shard_name)
-        self._context_handle.set_grad_accumulation_shard(
-            parallel_optimizer_config[grad_shard_name])
+        threshold_name = _ParallelOptimizerConfig.PARALLEL_OPTIMIZER_THRESHOLD
+        if grad_shard_name in parallel_optimizer_config:
+            Validator.check_bool(
+                parallel_optimizer_config[grad_shard_name], grad_shard_name, grad_shard_name)
+            self._context_handle.set_grad_accumulation_shard(
+                parallel_optimizer_config[grad_shard_name])
+
+        if threshold_name in parallel_optimizer_config:
+            Validator.check_non_negative_int(
+                parallel_optimizer_config[threshold_name])
+            self._context_handle.set_parallel_optimizer_threshold(
+                parallel_optimizer_config[threshold_name])
 
     def get_grad_accumulation_shard(self):
         """Get grad accumulation shard."""
         self.check_context_handle()
         return self._context_handle.get_grad_accumulation_shard()
+
+    def get_parallel_optimizer_threshold(self):
+        """Get parallel optimizer threshold."""
+        self.check_context_handle()
+        return self._context_handle.get_parallel_optimizer_threshold()
 
     def set_enable_alltoall(self, enable_a2a):
         """

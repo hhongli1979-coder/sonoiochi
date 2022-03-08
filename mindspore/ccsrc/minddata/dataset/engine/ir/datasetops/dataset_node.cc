@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -34,7 +34,6 @@ Status ComputeShuffleSize(int64_t num_files, int64_t num_devices, int64_t num_ro
   RETURN_UNEXPECTED_IF_NULL(shuffle_size);
   const int64_t average_files_multiplier = 4;
   const int64_t shuffle_max = 10000;
-  int64_t avg_rows_per_file = 0;
 
   // Adjust the num rows per shard if sharding was given
   if (num_devices > 0) {
@@ -52,7 +51,7 @@ Status ComputeShuffleSize(int64_t num_files, int64_t num_devices, int64_t num_ro
 
   // get the average per file
   CHECK_FAIL_RETURN_UNEXPECTED(num_files != 0, "The size of dataset_files must be greater than 0.");
-  avg_rows_per_file = num_rows / num_files;
+  int64_t avg_rows_per_file = num_rows / num_files;
 
   *shuffle_size = std::max(avg_rows_per_file * average_files_multiplier, shuffle_max);
   return Status::OK();
@@ -226,6 +225,11 @@ DatasetNode::DatasetNode(const std::shared_ptr<DatasetCache> &dataset_cache) : D
 
 std::shared_ptr<DatasetNode> DatasetNode::SetNumWorkers(int32_t num_workers) {
   num_workers_ = num_workers;
+  return shared_from_this();
+}
+
+std::shared_ptr<DatasetNode> DatasetNode::SetConnectorQueueSize(int32_t connector_queue_size) {
+  connector_que_size_ = connector_queue_size;
   return shared_from_this();
 }
 
@@ -628,7 +632,7 @@ Status DatasetNode::GetDatasetSize(const std::shared_ptr<DatasetSizeGetter> &siz
     *dataset_size = dataset_size_;
     return Status::OK();
   }
-  if (!IsSizeDefined()) {
+  if (!IsSizeDefined() && size_getter != nullptr) {
     RETURN_IF_NOT_OK(size_getter->DryRun(shared_from_this(), dataset_size));
     dataset_size_ = *dataset_size;
     return Status::OK();
@@ -658,6 +662,7 @@ Status DatasetNode::ValidateParams() {
 Status DatasetNode::to_json(nlohmann::json *out_json) {
   nlohmann::json args;
   args["num_parallel_workers"] = num_workers_;
+  args["connector_queue_size"] = connector_que_size_;
   *out_json = args;
   return Status::OK();
 }

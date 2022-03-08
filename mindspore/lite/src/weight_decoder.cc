@@ -210,6 +210,7 @@ int GetDataIndex(const std::vector<int> &dims, int preferred_dim, int bucket_ind
   for (size_t i = preferred_dim + 1; i < dims.size(); i++) {
     stride_b *= dims[i];
   }
+  MS_ASSERT(stride_b > 0);
   int A = bucket_in_index / stride_b;
   int C = bucket_in_index % stride_b;
   return A * stride_a + bucket_index * stride_b + C;
@@ -217,10 +218,6 @@ int GetDataIndex(const std::vector<int> &dims, int preferred_dim, int bucket_ind
 
 int WeightDecoder::DequantWeight(lite::Tensor *input_tensor, int preferred_dim, TypeId dst_data_type) {
   MS_ASSERT(input_tensor != nullptr);
-  if (input_tensor->data_type() != kNumberTypeInt8 && input_tensor->data_type() != kNumberTypeInt16) {
-    MS_LOG(ERROR) << "Conv weight input type error." << input_tensor->data_type();
-    return RET_ERROR;
-  }
   if (input_tensor->quant_params().empty()) {
     MS_LOG(ERROR) << "No quant param.";
     return RET_ERROR;
@@ -263,6 +260,13 @@ int WeightDecoder::DequantWeight(lite::Tensor *input_tensor, int preferred_dim, 
     MS_LOG(ERROR) << "Float16 is not supported";
     return RET_NOT_SUPPORT;
 #endif
+  } else if (input_tensor->data_type() == kNumberTypeInt32 && dst_data_type == kNumberTypeFloat32) {
+    auto new_const_data = DequantData<int32_t, float>(input_tensor, preferred_dim);
+    CHECK_NULL_RETURN(new_const_data);
+    input_tensor->FreeData();
+    input_tensor->set_data(new_const_data);
+    input_tensor->set_own_data(true);
+    input_tensor->set_data_type(dst_data_type);
   } else {
     MS_LOG(ERROR) << "Unsupported dequant from data_type(" << (input_tensor->data_type()) << ") to data_type("
                   << dst_data_type << ")";
@@ -356,15 +360,15 @@ int WeightDecoder::UnPack(const SchemaTensorWrapper &src_tensor, lite::Tensor *d
   return ret;
 }
 
-int WeightDecoder::DequantNode(OpParameter *op_parameter, const std::vector<Tensor *> &in_tensors,
-                               TypeId dst_data_type) {
+int WeightDecoder::DequantNode(OpParameter *op_parameter, const std::vector<Tensor *> &in_tensors, TypeId dst_data_type,
+                               const std::string &model_version) {
   if (op_parameter->quant_type_ != schema::QuantType_QUANT_WEIGHT) {
     return RET_OK;
   }
   int index = 0;
   for (auto &tensor : in_tensors) {
     MS_CHECK_TRUE_RET(tensor != nullptr, RET_ERROR);
-    auto preferred_dim = GetPreferredDim(op_parameter, index++, tensor->shape());
+    auto preferred_dim = GetPreferredDim(in_tensors, op_parameter, index++, tensor->shape(), model_version);
     auto ret = WeightDecoder::DequantTensor(tensor, preferred_dim, dst_data_type);
     if (ret != RET_OK && ret != RET_NO_CHANGE) {
       MS_LOG(DEBUG) << "Dequant tensor failed";
@@ -381,7 +385,8 @@ int WeightDecoder::DequantTensor(Tensor *tensor, int preferred_dim, TypeId dst_d
     return RET_NO_CHANGE;
   }
   bool need_dequant = !tensor->quant_params().empty() && tensor->quant_params().front().inited &&
-                      (tensor->data_type() == kNumberTypeInt8 || tensor->data_type() == kNumberTypeInt16);
+                      (tensor->data_type() == kNumberTypeInt8 || tensor->data_type() == kNumberTypeInt16 ||
+                       tensor->data_type() == kNumberTypeInt32);
   if (!need_dequant) {
     return RET_NO_CHANGE;
   }
@@ -430,15 +435,17 @@ int WeightDecoder::GetDeConvPreferredDim(const OpParameter *op_parameter, const 
   }
 }
 
-int WeightDecoder::GetPreferredDim(const OpParameter *op_parameter, int index, const std::vector<int> &dims) {
+bool WeightDecoder::IsChannelFirst(int index, const OpParameter *op_parameter) {
   MS_ASSERT(op_parameter != nullptr);
   if (op_parameter->type_ == schema::PrimitiveType_MatMulFusion) {
-    return GetMatMulPreferredDim(op_parameter, index, dims);
-  } else if (op_parameter->type_ == schema::PrimitiveType_Conv2dTransposeFusion) {
-    return 0;
+    const auto *param = reinterpret_cast<const MatMulParameter *>(op_parameter);
+    if (index == 0) {
+      return !(param->a_transpose_);
+    } else if (index == 1) {
+      return param->b_transpose_;
+    }
   }
-  // The first index.
-  return 0;
+  return true;
 }
 
 bool NeedBitUppackCheck(const SchemaTensorWrapper &src_tensor) {

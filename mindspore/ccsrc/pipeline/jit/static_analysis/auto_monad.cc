@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -25,11 +25,12 @@
 #include "frontend/operator/ops.h"
 #include "frontend/operator/composite/multitype_funcgraph.h"
 #include "utils/flags.h"
-#include "utils/utils.h"
+#include "include/common/utils/utils.h"
 #include "utils/hash_map.h"
 #include "utils/hash_set.h"
 #include "utils/ordered_map.h"
 #include "utils/ordered_set.h"
+#include "base/effect_info.h"
 #include "base/core_ops.h"
 #include "abstract/abstract_value.h"
 
@@ -308,7 +309,15 @@ struct SwitchLayerCall {
 class NodeStackGuard {
  public:
   NodeStackGuard(OrderedSet<AnfNodePtr> *stack, const AnfNodePtr &node) : stack_(stack) { stack_->push_front(node); }
-  ~NodeStackGuard() { (void)stack_->pop(); }
+  ~NodeStackGuard() {
+    try {
+      (void)stack_->pop();
+    } catch (const std::exception &e) {
+      MS_LOG(ERROR) << "Exception when pop. Error info " << e.what();
+    }
+
+    stack_ = nullptr;
+  }
 
  private:
   OrderedSet<AnfNodePtr> *stack_;
@@ -486,9 +495,9 @@ class SideEffectFinder {
     for (size_t i = caller->size() - 1; i > 0; --i) {
       auto &input = caller->input(i);
       if (HasAbstractUMonad(input)) {
-        AddMonadParameter(branch, "u", input->abstract());
+        (void)AddMonadParameter(branch, "u", input->abstract());
       } else if (HasAbstractIOMonad(input)) {
-        AddMonadParameter(branch, "io", input->abstract());
+        (void)AddMonadParameter(branch, "io", input->abstract());
       }
     }
   }
@@ -744,7 +753,7 @@ class SideEffectFinder {
     if (called_graph) {
       // Save the caller of the graph, so that we can update
       // monad parameters for it when requires.
-      graph_callers_[called_graph].emplace(cnode);
+      (void)graph_callers_[called_graph].emplace(cnode);
       return TraceEffectInfo(called_graph->output());
     }
 
@@ -903,7 +912,7 @@ class SideEffectFinder {
     if (func_graph) {
       // Save the caller of the graph, so that we can update
       // monad parameters for it when requires.
-      graph_callers_[func_graph].emplace(cnode);
+      (void)graph_callers_[func_graph].emplace(cnode);
       return GetEffectInfo(func_graph);
     }
 
@@ -1053,11 +1062,11 @@ class SideEffectFinder {
       // The cnode is the switch caller.
       if (is_multi_branches) {
         // Caller to branches.
-        switch_calls_.emplace(cnode, branches);
+        (void)switch_calls_.emplace(cnode, branches);
       }
       for (auto &branch : branches) {
         // Branch to caller.
-        graph_callers_[branch].emplace(cnode);
+        (void)graph_callers_[branch].emplace(cnode);
       }
     }
   }
@@ -1484,7 +1493,7 @@ class AutoMonadConverter {
 
     auto update_state = NewValueNode(prim::kPrimUpdateState);
     auto update_state_cnode = func_graph_->NewCNode({update_state, state, attach});
-    update_state_cnode->set_abstract(state->abstract()->Broaden());
+    update_state_cnode->set_abstract(state->abstract());
     return update_state_cnode;
   }
 

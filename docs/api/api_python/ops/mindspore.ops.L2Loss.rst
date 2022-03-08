@@ -3,7 +3,7 @@ mindspore.ops.L2Loss
 
 .. py:class:: mindspore.ops.L2Loss()
 
-    用于计算L2范数，但不对结果进行开方操作。
+    用于计算L2范数的一半，但不对结果进行开方操作。
 
     把输入设为x，输出设为loss。
 
@@ -22,11 +22,3 @@ mindspore.ops.L2Loss
 
     - **TypeError** - `input_x` 不是Tensor。
     - **TypeError** - `input_x` 的数据类型既不是float16也不是float32。
-
-    **样例:**
-
-    >>> input_x = Tensor(np.array([1, 2, 3]), mindspore.float16)
-    >>> l2_loss = ops.L2Loss()
-    >>> output = l2_loss(input_x)
-    >>> print(output)
-    7.0

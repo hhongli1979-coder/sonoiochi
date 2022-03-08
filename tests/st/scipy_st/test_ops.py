@@ -14,13 +14,15 @@
 # ============================================================================
 """st for scipy.ops."""
 from typing import Generic
+from functools import reduce
 import pytest
 import numpy as np
 import scipy as scp
 from scipy.linalg import solve_triangular, eig, eigvals
 
 from mindspore import Tensor, context
-from mindspore.scipy.ops import EighNet, Eig, Cholesky, SolveTriangular
+from mindspore.scipy.ops import Eigh, Eig, Cholesky, SolveTriangular
+from mindspore.scipy.utils import _nd_transpose
 from tests.st.scipy_st.utils import create_sym_pos_matrix, create_random_rank_matrix, compare_eigen_decomposition
 
 np.random.seed(0)
@@ -45,6 +47,42 @@ def test_cholesky(n: int, dtype: Generic):
     cholesky_net = Cholesky(clean=True)
     output = cholesky_net(tensor_a)
     assert np.allclose(expect, output.asnumpy())
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+@pytest.mark.parametrize('shape', [(3, 4, 4), (3, 5, 5), (2, 3, 5, 5)])
+@pytest.mark.parametrize('lower', [True, False])
+@pytest.mark.parametrize('data_type', [np.float32, np.float64])
+def test_batch_cholesky(shape, lower: bool, data_type):
+    """
+    Feature: ALL To ALL
+    Description: test cases for cholesky decomposition test cases for A[N,N]x = b[N,1]
+    Expectation: the result match to scipy
+    """
+    b_s_l = list()
+    b_s_a = list()
+    tmp = np.zeros(shape[:-2])
+    inner_row = shape[-2]
+    inner_col = shape[-1]
+    for _, _ in np.ndenumerate(tmp):
+        a = create_sym_pos_matrix((inner_row, inner_col), data_type)
+        s_l = scp.linalg.cholesky(a, lower)
+        b_s_l.append(s_l)
+        b_s_a.append(a)
+    tensor_b_a = Tensor(np.array(b_s_a))
+    b_m_l = Cholesky(clean=True)(tensor_b_a)
+    if not lower:
+        b_m_l = _nd_transpose(b_m_l)
+    b_s_l = np.asarray(b_s_l).reshape(b_m_l.shape)
+    rtol = 1.e-3
+    atol = 1.e-3
+    if data_type == np.float64:
+        rtol = 1.e-5
+        atol = 1.e-8
+    assert np.allclose(b_m_l.asnumpy(), b_s_l, rtol=rtol, atol=atol)
 
 
 @pytest.mark.level0
@@ -112,7 +150,7 @@ def test_batch_eig(shape, data_type, rtol, atol):
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('n', [4, 6, 9, 10])
-def test_eigh_net(n: int):
+def test_eigh(n: int):
     """
     Feature: ALL To ALL
     Description: test cases for eigen decomposition test cases for Ax= lambda * x /( A- lambda * E)X=0
@@ -123,9 +161,9 @@ def test_eigh_net(n: int):
     atol = 1e-4
 
     a = create_sym_pos_matrix((n, n), np.float32)
-    msp_eigh = EighNet(True, True)
+    msp_eigh = Eigh(True, True)
     msp_wl, msp_vl = msp_eigh(Tensor(np.array(a).astype(np.float32)))
-    msp_eigh = EighNet(True, False)
+    msp_eigh = Eigh(True, False)
     msp_wu, msp_vu = msp_eigh(Tensor(np.array(a).astype(np.float32)))
     sym_al = (np.tril((np.tril(a) - np.tril(a).T)) + np.tril(a).T)
     sym_au = (np.triu((np.triu(a) - np.triu(a).T)) + np.triu(a).T)
@@ -138,9 +176,9 @@ def test_eigh_net(n: int):
     a = np.random.rand(n, n)
     rtol = 1e-5
     atol = 1e-8
-    msp_eigh = EighNet(True, True)
+    msp_eigh = Eigh(True, True)
     msp_wl, msp_vl = msp_eigh(Tensor(np.array(a).astype(np.float64)))
-    msp_eigh = EighNet(True, False)
+    msp_eigh = Eigh(True, False)
     msp_wu, msp_vu = msp_eigh(Tensor(np.array(a).astype(np.float64)))
     sym_al = (np.tril((np.tril(a) - np.tril(a).T)) + np.tril(a).T)
     sym_au = (np.triu((np.triu(a) - np.triu(a).T)) + np.triu(a).T)
@@ -149,9 +187,9 @@ def test_eigh_net(n: int):
     assert np.allclose(sym_au @ msp_vu.asnumpy() - msp_vu.asnumpy() @ np.diag(msp_wu.asnumpy()), np.zeros((n, n)), rtol,
                        atol)
     # test for real scalar float64 no vector
-    msp_eigh = EighNet(False, True)
+    msp_eigh = Eigh(False, True)
     msp_wl0 = msp_eigh(Tensor(np.array(a).astype(np.float64)))
-    msp_eigh = EighNet(False, False)
+    msp_eigh = Eigh(False, False)
     msp_wu0 = msp_eigh(Tensor(np.array(a).astype(np.float64)))
     assert np.allclose(msp_wl.asnumpy() - msp_wl0.asnumpy(), np.zeros((n, n)), rtol, atol)
     assert np.allclose(msp_wu.asnumpy() - msp_wu0.asnumpy(), np.zeros((n, n)), rtol, atol)
@@ -168,9 +206,9 @@ def test_eigh_net(n: int):
                 a[i][j] = complex(np.random.rand(1, 1), np.random.rand(1, 1))
     sym_al = (np.tril((np.tril(a) - np.tril(a).T)) + np.tril(a).conj().T)
     sym_au = (np.triu((np.triu(a) - np.triu(a).T)) + np.triu(a).conj().T)
-    msp_eigh = EighNet(True, True)
+    msp_eigh = Eigh(True, True)
     msp_wl, msp_vl = msp_eigh(Tensor(np.array(a).astype(np.complex64)))
-    msp_eigh = EighNet(True, False)
+    msp_eigh = Eigh(True, False)
     msp_wu, msp_vu = msp_eigh(Tensor(np.array(a).astype(np.complex64)))
     assert np.allclose(sym_al @ msp_vl.asnumpy() - msp_vl.asnumpy() @ np.diag(msp_wl.asnumpy()), np.zeros((n, n)), rtol,
                        atol)
@@ -189,9 +227,9 @@ def test_eigh_net(n: int):
                 a[i][j] = complex(np.random.rand(1, 1), np.random.rand(1, 1))
     sym_al = (np.tril((np.tril(a) - np.tril(a).T)) + np.tril(a).conj().T)
     sym_au = (np.triu((np.triu(a) - np.triu(a).T)) + np.triu(a).conj().T)
-    msp_eigh = EighNet(True, True)
+    msp_eigh = Eigh(True, True)
     msp_wl, msp_vl = msp_eigh(Tensor(np.array(a).astype(np.complex128)))
-    msp_eigh = EighNet(True, False)
+    msp_eigh = Eigh(True, False)
     msp_wu, msp_vu = msp_eigh(Tensor(np.array(a).astype(np.complex128)))
     assert np.allclose(sym_al @ msp_vl.asnumpy() - msp_vl.asnumpy() @ np.diag(msp_wl.asnumpy()), np.zeros((n, n)), rtol,
                        atol)
@@ -199,9 +237,9 @@ def test_eigh_net(n: int):
                        atol)
 
     # test for real scalar complex128 no vector
-    msp_eigh = EighNet(False, True)
+    msp_eigh = Eigh(False, True)
     msp_wl0 = msp_eigh(Tensor(np.array(a).astype(np.complex128)))
-    msp_eigh = EighNet(False, False)
+    msp_eigh = Eigh(False, False)
     msp_wu0 = msp_eigh(Tensor(np.array(a).astype(np.complex128)))
     assert np.allclose(msp_wl.asnumpy() - msp_wl0.asnumpy(), np.zeros((n, n)), rtol, atol)
     assert np.allclose(msp_wu.asnumpy() - msp_wu0.asnumpy(), np.zeros((n, n)), rtol, atol)
@@ -278,6 +316,111 @@ def test_solve_triangular_matrix(shape: int, dtype, lower: bool, unit_diagonal: 
     a = (np.random.random((m, m)) + np.eye(m)).astype(dtype)
     b = np.random.random((m, n)).astype(dtype)
     expect = solve_triangular(a, b, lower=lower, unit_diagonal=unit_diagonal, trans=trans)
-    solve = SolveTriangular(lower, unit_diagonal, trans)
-    output = solve(Tensor(a), Tensor(b)).asnumpy()
+    output = SolveTriangular(lower, unit_diagonal, trans)(Tensor(a), Tensor(b)).asnumpy()
     np.testing.assert_almost_equal(expect, output, decimal=5)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+@pytest.mark.parametrize('n', [10, 20, 15])
+@pytest.mark.parametrize('batch', [(3,), (4, 5)])
+@pytest.mark.parametrize('trans', ["N", "T", "C"])
+@pytest.mark.parametrize('dtype', [np.float32, np.float64])
+@pytest.mark.parametrize('lower', [False, True])
+@pytest.mark.parametrize('unit_diagonal', [False, True])
+def test_solve_triangular_batched(n: int, batch, dtype, lower: bool, unit_diagonal: bool, trans: str):
+    """
+    Feature: ALL TO ALL
+    Description:  test cases for solve_triangular for batched triangular matrix solver [..., N, N]
+    Expectation: the result match scipy solve_triangular result
+    """
+    rtol, atol = 1.e-5, 1.e-8
+    if dtype == np.float32:
+        rtol, atol = 1.e-3, 1.e-3
+
+    np.random.seed(0)
+    a = create_random_rank_matrix(batch + (n, n), dtype)
+    b = create_random_rank_matrix(batch + (n,), dtype)
+
+    # mindspore
+    output = SolveTriangular(lower, unit_diagonal, trans)(Tensor(a), Tensor(b)).asnumpy()
+
+    # scipy
+    batch_num = reduce(lambda x, y: x * y, batch)
+    a_array = a.reshape((batch_num, n, n))
+    b_array = b.reshape((batch_num, n))
+    expect = np.stack([solve_triangular(a_array[i, :], b_array[i, :], lower=lower,
+                                        unit_diagonal=unit_diagonal, trans=trans)
+                       for i in range(batch_num)])
+    expect = expect.reshape(output.shape)
+
+    assert np.allclose(expect, output, rtol=rtol, atol=atol)
+
+
+@pytest.mark.level1
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_solve_triangular_error_dims():
+    """
+    Feature: ALL TO ALL
+    Description:  test cases for solve_triangular for batched triangular matrix solver [..., N, N]
+    Expectation: solve_triangular raises expectated Exception
+    """
+    # matrix a is 1D
+    a = create_random_rank_matrix((10,), dtype=np.float32)
+    b = create_random_rank_matrix((10,), dtype=np.float32)
+    with pytest.raises(ValueError):
+        SolveTriangular()(Tensor(a), Tensor(b))
+
+    # matrix a is not square matrix
+    a = create_random_rank_matrix((4, 5), dtype=np.float32)
+    b = create_random_rank_matrix((10,), dtype=np.float32)
+    with pytest.raises(ValueError):
+        SolveTriangular()(Tensor(a), Tensor(b))
+
+    a = create_random_rank_matrix((3, 5, 4, 5), dtype=np.float32)
+    b = create_random_rank_matrix((3, 5, 10,), dtype=np.float32)
+    with pytest.raises(ValueError):
+        SolveTriangular()(Tensor(a), Tensor(b))
+
+
+@pytest.mark.level1
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_solve_triangular_error_dims_mismatched():
+    """
+    Feature: ALL TO ALL
+    Description:  test cases for solve_triangular for batched triangular matrix solver [..., N, N]
+    Expectation: solve_triangular raises expectated Exception
+    """
+    # dimension of a and b is not matched
+    a = create_random_rank_matrix((3, 4, 5, 5), dtype=np.float32)
+    b = create_random_rank_matrix((5, 10,), dtype=np.float32)
+    with pytest.raises(ValueError):
+        SolveTriangular()(Tensor(a), Tensor(b))
+
+    # last two dimensions not matched
+    a = create_random_rank_matrix((3, 4, 5, 5), dtype=np.float32)
+    b = create_random_rank_matrix((5, 10, 4), dtype=np.float32)
+    with pytest.raises(ValueError):
+        SolveTriangular()(Tensor(a), Tensor(b))
+
+    a = create_random_rank_matrix((3, 4, 5, 5), dtype=np.float32)
+    b = create_random_rank_matrix((5, 10, 4, 1), dtype=np.float32)
+    with pytest.raises(ValueError):
+        SolveTriangular()(Tensor(a), Tensor(b))
+
+    # batch dimensions not matched
+    a = create_random_rank_matrix((3, 4, 5, 5), dtype=np.float32)
+    b = create_random_rank_matrix((5, 10, 5), dtype=np.float32)
+    with pytest.raises(ValueError):
+        SolveTriangular()(Tensor(a), Tensor(b))
+
+    a = create_random_rank_matrix((3, 4, 5, 5), dtype=np.float32)
+    b = create_random_rank_matrix((5, 10, 5, 1), dtype=np.float32)
+    with pytest.raises(ValueError):
+        SolveTriangular()(Tensor(a), Tensor(b))

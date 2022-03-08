@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -192,7 +192,7 @@ int ThreadPool::CreateThreads(size_t thread_num, const std::vector<int> &core_li
 
 int ThreadPool::ParallelLaunch(const Func &func, Content content, int task_num) const {
   // if single thread, run master thread
-  if (thread_num() <= 1 || task_num <= 1) {
+  if (task_num <= 1) {
     for (int i = 0; i < task_num; ++i) {
       int ret = func(content, i, 0, 1);
       if (ret != 0) {
@@ -324,6 +324,11 @@ int ThreadPool::InitAffinityInfo() {
     return THREAD_ERROR;
   }
 #endif
+
+#ifdef SERVER_INFERENCE
+  server_cpu_frequence = CoreAffinity::GetServerFrequency() / 1000.0f;  // 1GHz = 1000MHz
+#endif
+
   return THREAD_OK;
 }
 
@@ -408,5 +413,13 @@ ThreadPool *ThreadPool::CreateThreadPool(size_t thread_num, const std::vector<in
     return nullptr;
   }
   return pool;
+}
+
+void ThreadPool::SetWorkerIdMap() {
+  for (size_t i = 0; i < workers_.size(); ++i) {
+    auto thread_id = workers_[i]->thread_id();
+    worker_ids_[thread_id] = i;
+  }
+  return;
 }
 }  // namespace mindspore

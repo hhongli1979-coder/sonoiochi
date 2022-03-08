@@ -195,7 +195,10 @@ int TransferSession::Export(const std::string &filename, ModelType model_type, Q
   }
 
   bool orig_train_state = IsTrain();
-  Eval();
+  if (Eval() != RET_OK) {
+    MS_LOG(ERROR) << "eval failed.";
+    return RET_ERROR;
+  }
   TrainExport texport(filename);
   int status = texport.LoadModel(lite_model_, size_backbone_);
   if (status != RET_OK) {
@@ -231,7 +234,13 @@ int TransferSession::Export(const std::string &filename, ModelType model_type, Q
     MS_LOG(ERROR) << "failed to save to " << filename;
     return status;
   }
-  if (orig_train_state) Train();
+  if (orig_train_state) {
+    auto ret = Train();
+    if (ret != RET_OK) {
+      MS_LOG(ERROR) << "train failed.";
+      return RET_ERROR;
+    }
+  }
   return status;
 }
 
@@ -262,7 +271,7 @@ lite::LiteSession *CreateTransferSessionInt(const char *model_buf_backbone, size
   }
 
   mindspore::lite::InnerContext *inner_context = new (std::nothrow) mindspore::lite::InnerContext(context);
-  auto ret = session->Init(inner_context, cfg);
+  auto ret = session->TrainInit(inner_context, cfg);
   if (ret != lite::RET_OK) {
     MS_LOG(ERROR) << "init transfer session failed";
     delete session;

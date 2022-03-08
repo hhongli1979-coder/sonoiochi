@@ -108,12 +108,12 @@ int PowerOpenCLKernel::SetConstArgs() {
   return RET_OK;
 }
 
-void PowerOpenCLKernel::SetGlobalLocal() {
+int PowerOpenCLKernel::SetGlobalLocal() {
   cl_int4 output_shape = {};
   for (size_t i = 0; i < out_tensors_.at(0)->shape().size(); ++i) {
     output_shape.s[i] = out_tensors_.at(0)->shape()[i];
   }
-  Broadcast2GpuShape(out_shape_.s, output_shape.s, out_tensors_.at(0)->shape().size(), 1);
+  Broadcast2GpuShape(output_shape.s, out_tensors_.at(0)->shape().size(), out_shape_.s, DIMENSION_4D, 1);
   const std::vector<size_t> &max_global = ocl_runtime_->GetWorkItemSize();
   std::vector<size_t> local_size_ = {1, 1, 1};
   uint32_t OH = out_shape_.s[0] * out_shape_.s[1];
@@ -122,6 +122,8 @@ void PowerOpenCLKernel::SetGlobalLocal() {
   std::vector<size_t> global_size_ = {OH, OW, OC};
   PowerGetWorkGroup(global_size_, &local_size_, max_global[0]);
   OpenCLKernel::AlignGlobalLocal(global_size_, local_size_);
+
+  return RET_OK;
 }
 
 int PowerOpenCLKernel::Prepare() {
@@ -150,7 +152,7 @@ int PowerOpenCLKernel::Prepare() {
     return ret;
   }
   MS_LOG(DEBUG) << kernel_name << " Init Done!";
-  SetGlobalLocal();
+  (void)SetGlobalLocal();
   if (SetConstArgs() != RET_OK) {
     MS_LOG(ERROR) << "SeConstArgs failed.";
     return RET_ERROR;

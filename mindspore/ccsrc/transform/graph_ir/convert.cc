@@ -14,23 +14,23 @@
  * limitations under the License.
  */
 
-#include "transform/graph_ir/convert.h"
+#include "include/transform/graph_ir/convert.h"
 
 #include <cinttypes>
 #include <algorithm>
 #include <stack>
-#include "utils/utils.h"
+#include "include/common/utils/utils.h"
 
 #include "base/core_ops.h"
 #include "frontend/operator/ops.h"
 #include "utils/log_adapter.h"
 #include "ir/graph_utils.h"
 #include "utils/symbolic.h"
-#include "utils/config_manager.h"
-#include "utils/convert_utils.h"
+#include "include/common/utils/config_manager.h"
+#include "include/common/utils/convert_utils.h"
 #include "utils/ms_context.h"
 #include "utils/check_convert_utils.h"
-#include "transform/graph_ir/op_adapter_map.h"
+#include "include/transform/graph_ir/op_adapter_map.h"
 #include "ops/state_ops.h"
 #include "ops/array_ops.h"
 #include "ops/elewise_calculation_ops.h"
@@ -38,6 +38,8 @@
 #ifdef ENABLE_D
 #include "ops/save_ops.h"
 #endif
+#include "transform/graph_ir/op_adapter.h"
+#include "transform/graph_ir/op_adapter_desc.h"
 
 namespace mindspore {
 namespace transform {
@@ -597,7 +599,12 @@ DfGraphConvertor &DfGraphConvertor::ConvertAllNode() {
     MS_LOG(INFO) << "Dataset param is " << param.ToString() << ".";
     // GetNext
     auto iter_getnext_op = make_shared<ge::op::GetNext>("get_next_tmp");
-    (void)iter_getnext_op->set_attr_output_types(param.ge_types());
+    std::vector<enum ge::DataType> getnext_types;
+    const auto &origin_ge_types = param.ge_types();
+    std::transform(
+      origin_ge_types.begin(), origin_ge_types.end(), std::back_inserter(getnext_types),
+      [](int64_t t_num) -> enum ge::DataType { return static_cast<enum ge::DataType>(t_num); });
+    (void)iter_getnext_op->set_attr_output_types(getnext_types);
     (void)iter_getnext_op->set_attr_output_shapes(param.shapes());
     (void)iter_getnext_op->set_attr_channel_name(param.queue_name());
 
@@ -1513,11 +1520,11 @@ void DfGraphConvertor::ConvertTopK(const CNodePtr node) {
   MS_EXCEPTION_IF_NULL(node);
   MS_LOG(INFO) << "Convert TopK second input's type from int64 to int32.";
   auto value_ptr = node->input(2)->cast<ValueNodePtr>();
+  MS_EXCEPTION_IF_NULL(value_ptr);
   std::ostringstream ss;
   ss << "op" << value_ptr.get();
   op_draw_name_[value_ptr.get()] = ss.str();
   compute_sout_ << ss.str() << "[label= \"" << value_ptr->value()->ToString() << "\" shape=ellipse]" << endl;
-  MS_EXCEPTION_IF_NULL(value_ptr);
   auto input_value = value_ptr->value();
   auto int64_value = GetValue<int64_t>(input_value);
   OpAdapterPtr adpt = FindAdapter(value_ptr, training_);

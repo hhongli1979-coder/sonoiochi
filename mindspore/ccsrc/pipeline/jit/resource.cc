@@ -23,7 +23,7 @@
 #include "pipeline/jit/parse/data_converter.h"
 #include "frontend/operator/ops.h"
 #include "frontend/optimizer/ad/dfunctor.h"
-#include "frontend/parallel/context.h"
+#include "include/common/utils/parallel_context.h"
 
 namespace mindspore {
 // namespace to support opmap definition
@@ -214,6 +214,24 @@ BuiltInTypeMap &GetMethodMap() {
                                        {
                                          {"__add__", prim::kPrimRowTensorAdd},  // P.row_tensor_add
                                        }},
+                                      {kObjectTypeCSRTensorType,
+                                       {
+                                         {"astype", std::string("csr_astype")},      // C.csr_astype
+                                         {"abs", std::string("csr_abs")},            // C.csr_abs
+                                         {"sum", std::string("csr_sum")},            // C.csr_sum
+                                         {"mv", std::string("csr_mv")},              // C.csr_mv
+                                         {"to_tuple", std::string("csr_to_tuple")},  // C.csr_to_tuple
+                                         {"to_coo", std::string("csr_to_coo")},      // C.csr_to_coo
+                                         {"to_dense", std::string("csr_to_dense")},  // C.csr_to_dense
+                                       }},
+                                      {kObjectTypeCOOTensorType,
+                                       {
+                                         {"astype", std::string("coo_astype")},      // C.coo_astype
+                                         {"abs", std::string("coo_abs")},            // C.coo_abs
+                                         {"to_tuple", std::string("coo_to_tuple")},  // C.coo_to_tuple
+                                         {"to_csr", std::string("coo_to_csr")},      // C.coo_to_csr
+                                         {"to_dense", std::string("coo_to_dense")},  // C.coo_to_dense
+                                       }},
                                       {kObjectTypeJTagged, {}},
                                       {kObjectTypeSymbolicKeyType, {}},
                                       {kObjectTypeEnvType, {}}};
@@ -224,8 +242,8 @@ BuiltInTypeMap &GetAttrMap() {
   static BuiltInTypeMap attr_map = {
     {kObjectTypeTensorType,
      {
-       {"shape", std::string("shape_")},        // C.shape_
-       {"dtype", std::string("dtype_")},        // C.dtype_
+       {"shape", prim::kPrimShape},             // C.shape_
+       {"dtype", prim::kPrimDType},             // C.dtype_
        {"size", std::string("size_")},          // C.size_
        {"ndim", std::string("ndim_")},          // C.ndim_
        {"T", std::string("T_")},                // C.T_
@@ -244,6 +262,10 @@ BuiltInTypeMap &GetAttrMap() {
        {"values", prim::kPrimCOOTensorGetValues},     // F.coo_tensor_get_values
        {"indices", prim::kPrimCOOTensorGetIndices},   // F.coo_tensor_get_indices
        {"shape", prim::kPrimCOOTensorGetDenseShape},  // F.coo_tensor_get_dense_shape
+       {"dtype", std::string("dtype_")},              // C.dtype_
+       {"size", std::string("sparse_size_")},         // C.sparse_size_
+       {"ndim", std::string("sparse_ndim_")},         // C.sparse_ndim_
+       {"itemsize", std::string("itemsize_")},        // C.itemsize_
      }},
     {kObjectTypeCSRTensorType,
      {
@@ -251,6 +273,10 @@ BuiltInTypeMap &GetAttrMap() {
        {"values", prim::kPrimCSRTensorGetValues},     // F.csr_tensor_get_values
        {"indices", prim::kPrimCSRTensorGetIndices},   // F.csr_tensor_get_indices
        {"shape", prim::kPrimCSRTensorGetDenseShape},  // F.csr_tensor_get_shape
+       {"dtype", std::string("dtype_")},              // C.dtype_
+       {"size", std::string("sparse_size_")},         // C.sparse_size_
+       {"ndim", std::string("sparse_ndim_")},         // C.sparse_ndim_
+       {"itemsize", std::string("itemsize_")},        // C.itemsize_
      }},
   };
   return attr_map;
@@ -264,7 +290,12 @@ Resource::Resource(const py::object &obj)
 Resource::~Resource() {
   MS_LOG(DEBUG) << "Resource clear";
 
-  mindspore::HashMap<std::string, Any>().swap(results_);
+  try {
+    mindspore::HashMap<std::string, Any>().swap(results_);
+  } catch (const std::exception &e) {
+    MS_LOG(ERROR) << "Exception when cleaning resource. Error info " << e.what();
+  }
+
   // If exit normally, these global variables will be cleaned
   // in Resource::Clean call by MsPipeline::Compile, but if exit with MS_LOGEXCEPTION,
   // these global variables may not being cleaned, it may
@@ -323,9 +354,20 @@ Any Resource::GetAttrPtr(const TypeId &type, const std::string &name) {
 }
 
 void Resource::GetCompileCacheResource(const py::list &compile_cache_dep_files, const py::dict &weights,
-                                       const std::string &queue_name, size_t compile_cache_id) {
+                                       const std::string &queue_name, size_t compile_cache_id,
+                                       bool *compile_cache_consistent) {
   compile_cache_manager_ = std::make_shared<CompileCacheManager>(compile_cache_id);
+  MS_EXCEPTION_IF_NULL(compile_cache_consistent);
+  if (!*compile_cache_consistent) {
+    MS_LOG(WARNING) << "Check the consistency of dependency files hash failed. Execute all the compilation actions.";
+    return;
+  }
   compile_cache_manager_->InitCompileCacheHash(compile_cache_dep_files);
+  *compile_cache_consistent = compile_cache_manager_->CheckDepFilesHashConsistency();
+  if (!*compile_cache_consistent) {
+    MS_LOG(WARNING) << "Check the consistency of dependency files hash failed. Execute all the compilation actions.";
+    return;
+  }
   func_graph_ = compile_cache_manager_->GetCachedFuncGraph(manager_, weights, queue_name);
   layout_map_ = compile_cache_manager_->layout_map();
 }
@@ -333,8 +375,8 @@ void Resource::GetCompileCacheResource(const py::list &compile_cache_dep_files, 
 void Resource::CacheFuncGraph() const {
   FuncGraphPtr layout_fg = nullptr;
   std::string parallel_mode = parallel::ParallelContext::GetInstance()->parallel_mode();
-  if (func_graph_->has_flag(parallel::AUTO_PARALLEL) &&
-      ((parallel_mode == parallel::AUTO_PARALLEL) || (parallel_mode == parallel::SEMI_AUTO_PARALLEL))) {
+  if (func_graph_->has_flag(parallel::kAutoParallel) &&
+      ((parallel_mode == parallel::kAutoParallel) || (parallel_mode == parallel::kSemiAutoParallel))) {
     layout_fg = GetResult(kStepParallelGraph).cast<FuncGraphPtr>();
   }
   compile_cache_manager_->CacheFuncGraph(func_graph_, layout_fg);

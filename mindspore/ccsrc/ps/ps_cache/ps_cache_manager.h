@@ -26,7 +26,7 @@
 #include <memory>
 #include <condition_variable>
 #include "utils/ms_context.h"
-#include "backend/kernel_compiler/kernel.h"
+#include "kernel/kernel.h"
 #include "utils/shape_utils.h"
 #include "ir/tensor.h"
 #include "ps/constants.h"
@@ -207,6 +207,7 @@ class PsCacheManager {
   std::atomic_bool finish_insert_init_info_{false};
   std::atomic_bool finish_init_parameter_server_{false};
   std::atomic_bool running_{false};
+  std::atomic_bool finalized_{false};
   bool finish_embedding_table_sync_{false};
   bool device_need_wait_graph_{false};
   bool host_need_wait_graph_{false};

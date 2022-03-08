@@ -22,7 +22,7 @@
 #include <string>
 #include <unordered_map>
 #include "schema/model_generated.h"
-#include "backend/optimizer/common/optimizer.h"
+#include "backend/common/optimizer/optimizer.h"
 #include "tools/optimizer/fisson/fisson_util.h"
 #include "tools/optimizer/parallel/split_strategy.h"
 #include "tools/optimizer/parallel/multi_node_split.h"
@@ -40,13 +40,12 @@ class MultiConvSplitPass : public PatternProcessPass {
         fmk_type_(fmk_type),
         num_(num) {}
   ~MultiConvSplitPass() override = default;
-
- private:
   const BaseRef DefinePattern() const override;
   const AnfNodePtr Process(const FuncGraphPtr &, const AnfNodePtr &, const EquivPtr &) const override;
-  std::string IsMultiParallelConvNode(const AnfNodePtr &node) const;
 
  private:
+  std::string IsMultiParallelConvNode(const AnfNodePtr &node) const;
+
   std::unordered_map<std::string, SplitStrategy> strategys_{};
   PrimitiveType primitive_type_{schema::PrimitiveType_NONE};
   int32_t fmk_type_{-1};
