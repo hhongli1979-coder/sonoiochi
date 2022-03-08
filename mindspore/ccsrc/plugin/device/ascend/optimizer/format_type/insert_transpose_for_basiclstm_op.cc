@@ -47,10 +47,22 @@ CNodePtr Insert(const FuncGraphPtr &func_graph, const CNodePtr &cnode, const std
     auto origin_type = common::AnfAlgo::GetPrevNodeOutputInferDataType(cnode, 1);
     auto origin_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(cnode, 1);
     auto dst_shape = {origin_shape[1], origin_shape[0]};
+    auto is_dynamic = AnfUtils::IsShapeDynamic(dst_shape);
+
     transpose_inputs.push_back(common::AnfAlgo::GetInputNode(cnode, 1));
     CNodePtr transpose = func_graph->NewCNode(transpose_inputs);
     MS_EXCEPTION_IF_NULL(transpose);
-    common::AnfAlgo::SetOutputInferTypeAndShape({origin_type}, {dst_shape}, transpose.get());
+    if (is_dynamic) {
+      auto shape = {SizeToLong(origin_shape[1]), SizeToLong(origin_shape[0])};
+      auto max_shape = common::AnfAlgo::GetInputMaxShape(cnode, 1);
+      auto min_shape = common::AnfAlgo::GetInputMinShape(cnode, 1);
+      auto shape_tmp1 = {min_shape[1], min_shape[0]};
+      auto shape_tmp2 = {max_shape[1], max_shape[0]};
+      BaseShapePtr base_shape = std::make_shared<abstract::Shape>(shape, shape_tmp1, shape_tmp2);
+      common::AnfAlgo::SetOutputTypeAndDetailShape({origin_type}, {base_shape}, transpose.get());
+    } else {
+      common::AnfAlgo::SetOutputInferTypeAndShape({origin_type}, {dst_shape}, transpose.get());
+    }
     common::AnfAlgo::SetNodeAttr(kAttrPerm, MakeValue(std::vector<int64_t>{1, 0}), transpose);
     common::AnfAlgo::SetNodeInput(cnode, transpose, 1);
     if (kernel_graph == nullptr) {
