@@ -43,8 +43,12 @@ abstract::ShapePtr SquareInferShape(const PrimitivePtr &primitive, const std::ve
 
 TypePtr SquareInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
   auto x_dtype = input_args[kInputIndex0]->BuildType();
-  const std::set<TypePtr> valid_types = {kInt16, kInt32, kInt64, kFloat16, kFloat32, kFloat64, kComplex64, kComplex128};
-  (void)CheckAndConvertUtils::CheckTensorTypeValid("x", x_dtype, valid_types, prim->name());
+  MS_EXCEPTION_IF_NULL(x_dtype);
+  if (!x_dtype->isa<TensorType>()) {
+    MS_EXCEPTION(TypeError) << "For Primitive['Square'], the input argument['x'] "
+                               "must be a Tensor but got "
+                            << x_dtype->ToString() << ".";
+  }
   return x_dtype;
 }
 
@@ -125,7 +129,10 @@ ValuePtr SquareInferValue(const PrimitivePtr &prim, const std::vector<AbstractBa
       break;
     }
     default: {
-      MS_EXCEPTION(TypeError) << "Square unsupported data type: " << x_tensor->ToString();
+      MS_EXCEPTION(TypeError) << "For '" << prim->name()
+                              << "', the supported data type is ['int8', 'int16', 'int32', 'int64', 'uint8', "
+                                 "'uint16','uint32', 'uint64','float16', 'float32', 'float64'], but got "
+                              << x_tensor->ToString();
     }
   }
   return result_tensor;
