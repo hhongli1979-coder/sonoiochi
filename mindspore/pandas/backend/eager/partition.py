@@ -77,7 +77,7 @@ class Partition(object):
             data = self.data.squeeze(axis=1)
             return Partition.put(data, coord=self.coord, container_type=type(data))
         elif axis == None or axis == 0 and self.num_rows == 1:
-            data = self.data.squeeze(axis=1)
+            data = self.data.squeeze(axis=0)
             return Partition.put(data, coord=self.coord, container_type=type(data))
         else:
             return copy.copy(self)
