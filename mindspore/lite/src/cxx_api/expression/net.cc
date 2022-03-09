@@ -68,7 +68,6 @@ Net::Net(std::string name) {
 
 Net::Net() : Net("") {}
 
-
 Net::Net(const Graph &g) {
   auto net = NetImpl::GetNet(g);
   impl_ = net->impl_;

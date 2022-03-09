@@ -117,12 +117,11 @@ class Net : public NetBase, public std::enable_shared_from_this<Net> {
   std::shared_ptr<NetImpl> impl_;
 };
 namespace NN {
-  Net *NetWithLoss(Net *net, Node *loss);
-  Graph *GraphWithLoss(Graph *g, Node *loss);
-  Node *Adam(std::shared_ptr<NodeSet> learn, const AdamConfig &cfg);
-  Node *SoftmaxCrossEntropy(const SoftMaxCrossEntropyCfg &cfg);
+Net *NetWithLoss(Net *net, Node *loss);
+Graph *GraphWithLoss(Graph *g, Node *loss);
+Node *Adam(std::shared_ptr<NodeSet> learn, const AdamConfig &cfg);
+Node *SoftmaxCrossEntropy(const SoftMaxCrossEntropyCfg &cfg);
 std::unique_ptr<Node> Input(std::vector<int> dims, DataType data_type = DataType::kNumberTypeFloat32, int fmt = NHWC);
-
 
 };  // namespace NN
 }  // namespace mindspore

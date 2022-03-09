@@ -27,7 +27,6 @@
 #include "include/train/train_loop.h"
 #include "include/train/train_loop_callback.h"
 
-
 namespace mindspore {
 Status Model::Train(int epochs, std::shared_ptr<dataset::Dataset> ds, std::vector<TrainCallBack *> i_cbs) {
   if ((impl_ == nullptr) || (impl_->session_ == nullptr) || ds == nullptr) {
