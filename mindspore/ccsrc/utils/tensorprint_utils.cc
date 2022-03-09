@@ -282,11 +282,20 @@ void TensorPrint::operator()() {
         break;
       }
       if (acltdtReceiveTensor(acl_handle_, acl_dataset, -1 /* no timeout */) != ACL_SUCCESS) {
+        if(acltdtDestroyDataset(acl_dataset)  != ACL_SUCCESS) {
+          MS_LOG(WARNING) << "AcltdtDestroyDataset failed.";
+        }
         MS_LOG(ERROR) << "AclHandle failed to receive tensor.";
         break;
       }
       if (ConvertDataset2Tensor(acl_dataset)) {
+        if(acltdtDestroyDataset(acl_dataset)  != ACL_SUCCESS) {
+          MS_LOG(WARNING) << "AcltdtDestroyDataset failed.";
+        }
         break;
+      }
+      if(acltdtDestroyDataset(acl_dataset)  != ACL_SUCCESS) {
+        MS_LOG(WARNING) << "AcltdtDestroyDataset failed.";
       }
     }
   } else {
@@ -299,11 +308,20 @@ void TensorPrint::operator()() {
         break;
       }
       if (acltdtReceiveTensor(acl_handle_, acl_dataset, -1 /* no timeout */) != ACL_SUCCESS) {
+        if(acltdtDestroyDataset(acl_dataset)  != ACL_SUCCESS) {
+          MS_LOG(WARNING) << "AcltdtDestroyDataset failed.";
+        }
         MS_LOG(ERROR) << "Acltdt failed to receive tensor.";
         break;
       }
       if (SaveDataset2File(acl_dataset, print_file_path_, print, &output)) {
+        if(acltdtDestroyDataset(acl_dataset)  != ACL_SUCCESS) {
+          MS_LOG(WARNING) << "AcltdtDestroyDataset failed.";
+        }
         break;
+      }
+      if(acltdtDestroyDataset(acl_dataset)  != ACL_SUCCESS) {
+        MS_LOG(WARNING) << "AcltdtDestroyDataset failed.";
       }
     }
     output.close();
