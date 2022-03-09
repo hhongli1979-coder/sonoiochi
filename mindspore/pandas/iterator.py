@@ -13,7 +13,7 @@
 # limitations under the License.
 # ============================================================================
 from collections.abc import Iterator
-
+from .series import Series
 
 class DataFrameIterator(Iterator):
     """
@@ -38,4 +38,5 @@ class DataFrameIterator(Iterator):
     def __next__(self):
         key = next(self.axis_iter)
         df = self.df.iloc[key]
+        df = Series(df.backend_frame.squeeze(axis=0))
         return self.func(df)
