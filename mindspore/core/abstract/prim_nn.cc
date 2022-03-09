@@ -137,7 +137,11 @@ AbstractBasePtr InferImplBatchNorm(const AnalysisEnginePtr &, const PrimitivePtr
   auto input_tensor = CheckArg<AbstractTensor>(op_name, args_spec_list, 0);
   (void)CheckTensorDType(input_tensor, {kFloat16, kFloat32}, "For 'BatchNorm', input argument \'input_x\'");
   AbstractTensorPtrList tensorPtrList = std::vector<AbstractTensorPtr>();
-  for (size_t i = 1; i < args_spec_list.size(); ++i) {
+  auto env_ge = common::GetEnv("MS_ENABLE_GE");
+  // In GE process, the input of mean and variance is None
+  constexpr size_t kNumofValidInputInGe = 3;
+  size_t args_spec_list_size = env_ge == "1" ? kNumofValidInputInGe : args_spec_list.size();
+  for (size_t i = 1; i < args_spec_list_size; ++i) {
     auto param = CheckArg<AbstractTensor>(op_name, args_spec_list, i);
     tensorPtrList.push_back(param);
   }
@@ -152,7 +156,7 @@ AbstractBasePtr InferImplBatchNorm(const AnalysisEnginePtr &, const PrimitivePtr
   if (data_format == static_cast<int64_t>(Format::NHWC)) {
     c_axis = 3;
   }
-  for (size_t i = 1; i < args_spec_list.size(); ++i) {
+  for (size_t i = 1; i < args_spec_list_size; ++i) {
     AbstractTensorPtr arg_spec = CheckArg<AbstractTensor>(op_name, args_spec_list, i);
     MS_EXCEPTION_IF_NULL(arg_spec);
     MS_EXCEPTION_IF_NULL(arg_spec->shape());
