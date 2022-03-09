@@ -142,6 +142,14 @@ Boost能够自动加速网络，如减少BN/梯度冻结/累积梯度等。
 
     - **ValueError** – Boost的模式不在["auto", "manual", "enable_all", "disable_all"]这个列表中。
 
+    .. py:method:: network_auto_process_eval(network)
+    
+        使用Boost算法推理。
+    
+        **参数：**
+    
+        **network** (Cell) - 推理网络。
+
     .. py:method:: network_auto_process_train(network, optimizer)
     
         使用Boost算法训练。
@@ -150,14 +158,6 @@ Boost能够自动加速网络，如减少BN/梯度冻结/累积梯度等。
     
         - **network** (Cell) - 训练网络。
         - **optimizer** (Union[Cell]) - 用于更新权重的优化器。
-    
-    .. py:method:: network_auto_process_eval(network)
-    
-        使用Boost算法推理。
-    
-        **参数：**
-    
-        **network** (Cell) - 推理网络。
 
 .. py:class:: mindspore.boost.OptimizerProcess(opt)
 
@@ -175,14 +175,6 @@ Boost能够自动加速网络，如减少BN/梯度冻结/累积梯度等。
 
         - **network** (Cell) – 训练网络。
 
-    .. py:method:: build_params_dict(network)
-
-        构建网络权重的dict。
-
-        **参数：**
-
-        - **network** (Cell) – 训练网络。
-
     .. py:method:: build_gc_params_group(params_dict, parameters)
 
         构建网络权重的dict。
@@ -191,6 +183,14 @@ Boost能够自动加速网络，如减少BN/梯度冻结/累积梯度等。
 
         - **params_dict** (dict) – 训练权重的字典。
         - **parameters** (list) – 训练权重的列表。
+
+    .. py:method:: build_params_dict(network)
+
+        构建网络权重的dict。
+
+        **参数：**
+
+        - **network** (Cell) – 训练网络。
 
     .. py:method:: generate_new_optimizer()
 
@@ -247,34 +247,7 @@ Boost能够自动加速网络，如减少BN/梯度冻结/累积梯度等。
 
     - **TypeError** – 如果*sens*不是一个数字。
 
-    .. py:method:: gradient_freeze_process(*inputs)
-    
-        使用梯度冻结算法训练。
-
-        **参数：**
-
-        - **inputs** (Tuple(Tensor)) – 网络训练的输入。
-    
-        **返回：**
-    
-        number，网络训练过程中得到的loss值。
-    
-    .. py:method:: gradient_accumulation_process(loss, grads, sens, *inputs)
-    
-        使用梯度累积算法训练。
-
-        **参数：**
-
-        - **loss** (Tensor) – 网络训练的loss值。
-        - **grads** (Tuple(Tensor)) – 网络训练过程中的梯度。
-        - **sens** (Tensor) – 作为反向传播输入要填充的缩放数。
-        - **inputs** (Tuple(Tensor)) – 网络训练的输入。
-    
-        **返回：**
-    
-        number，网络训练过程中得到的loss值。
-    
-    .. py:method:: adasum_process(loss, grads)
+        .. py:method:: adasum_process(loss, grads)
     
         使用Adasum算法训练。
 
@@ -302,6 +275,33 @@ Boost能够自动加速网络，如减少BN/梯度冻结/累积梯度等。
         **返回：**
     
         enable_dim_reduce (bool)，降维二阶训练算法是否生效。
+
+    .. py:method:: gradient_accumulation_process(loss, grads, sens, *inputs)
+    
+        使用梯度累积算法训练。
+
+        **参数：**
+
+        - **loss** (Tensor) – 网络训练的loss值。
+        - **grads** (Tuple(Tensor)) – 网络训练过程中的梯度。
+        - **sens** (Tensor) – 作为反向传播输入要填充的缩放数。
+        - **inputs** (Tuple(Tensor)) – 网络训练的输入。
+    
+        **返回：**
+    
+        number，网络训练过程中得到的loss值。
+
+    .. py:method:: gradient_freeze_process(*inputs)
+    
+        使用梯度冻结算法训练。
+
+        **参数：**
+
+        - **inputs** (Tuple(Tensor)) – 网络训练的输入。
+    
+        **返回：**
+    
+        number，网络训练过程中得到的loss值。
 
 .. py:class:: mindspore.boost.BoostTrainOneStepWithLossScaleCell(network, optimizer, scale_sense)
 
@@ -354,6 +354,15 @@ Boost能够自动加速网络，如减少BN/梯度冻结/累积梯度等。
     - **freeze_p** (float) – 梯度冻结训练的概率。
     - **total_steps** (numbers.Number) – 整个训练过程的总的步数。
 
+    .. py:method:: freeze_generate(network, optimizer)
+
+        生成梯度冻结的网络与优化器。
+
+        **参数：**
+
+        - **network** (Cell) – 训练网络。
+        - **optimizer** (Union[Cell]) – 用于更新权重的优化器。
+
     .. py:method:: generate_freeze_index_sequence(parameter_groups_number, freeze_strategy, freeze_p, total_steps)
 
         生成梯度冻结每一步需要冻结的层数。
@@ -373,15 +382,6 @@ Boost能够自动加速网络，如减少BN/梯度冻结/累积梯度等。
 
         - **net** (Cell) – 训练网络。
         - **freeze_para_groups_number** (numbers.Number) – 梯度冻结训练的权重个数。
-
-    .. py:method:: freeze_generate(network, optimizer)
-
-        生成梯度冻结的网络与优化器。
-
-        **参数：**
-
-        - **network** (Cell) – 训练网络。
-        - **optimizer** (Union[Cell]) – 用于更新权重的优化器。
 
 .. py:class:: mindspore.boost.FreezeOpt(opt, train_parameter_groups=None, train_strategy=None)
 
