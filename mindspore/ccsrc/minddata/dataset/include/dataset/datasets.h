@@ -290,7 +290,7 @@ class MS_API Dataset : public std::enable_shared_from_this<Dataset> {
   ///      std::shared_ptr<SentencePieceVocab> vocab =
   ///          ds_vocab->BuildSentencePieceVocab({}, 5000, 0.9995, SentencePieceModel::kUnigram, {});
   /// \endcode
-  std::shared_ptr<SentencePieceVocab> BuildSentencePieceVocab(
+  std::shared_ptr<text::SentencePieceVocab> BuildSentencePieceVocab(
     const std::vector<std::string> &col_names, int32_t vocab_size, float character_coverage,
     SentencePieceModel model_type, const std::unordered_map<std::string, std::string> &params) {
     return BuildSentencePieceVocabCharIF(VectorStringToChar(col_names), vocab_size, character_coverage, model_type,
@@ -629,7 +629,7 @@ class MS_API Dataset : public std::enable_shared_from_this<Dataset> {
   bool SaveCharIF(const std::vector<char> &dataset_path, int32_t num_files, const std::vector<char> &dataset_type);
 
   // Char interface(CharIF) of BuildSentencePieceVocab
-  std::shared_ptr<SentencePieceVocab> BuildSentencePieceVocabCharIF(
+  std::shared_ptr<text::SentencePieceVocab> BuildSentencePieceVocabCharIF(
     const std::vector<std::vector<char>> &col_names, int32_t vocab_size, float character_coverage,
     SentencePieceModel model_type, const std::map<std::vector<char>, std::vector<char>> &params);
 

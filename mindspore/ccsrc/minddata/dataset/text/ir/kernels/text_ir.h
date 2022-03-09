@@ -24,10 +24,10 @@
 #include <vector>
 
 #include "minddata/dataset/kernels/ir/tensor_operation.h"
+#include "minddata/dataset/text/sentence_piece_vocab.h"
 
 namespace mindspore {
 namespace dataset {
-class SentencePieceVocab;
 class Vectors;
 class Vocab;
 
@@ -253,7 +253,8 @@ class RegexTokenizerOperation : public TensorOperation {
 
 class SentencePieceTokenizerOperation : public TensorOperation {
  public:
-  SentencePieceTokenizerOperation(const std::shared_ptr<SentencePieceVocab> &vocab, SPieceTokenizerOutType out_type);
+  SentencePieceTokenizerOperation(const std::shared_ptr<dataset::SentencePieceVocab> &vocab,
+                                  SPieceTokenizerOutType out_type);
 
   SentencePieceTokenizerOperation(const std::string &vocab_path, SPieceTokenizerOutType out_type);
 
@@ -266,7 +267,7 @@ class SentencePieceTokenizerOperation : public TensorOperation {
   std::string Name() const override { return kSentencepieceTokenizerOperation; }
 
  private:
-  std::shared_ptr<SentencePieceVocab> vocab_;
+  std::shared_ptr<dataset::SentencePieceVocab> vocab_;
   std::string vocab_path_;
   SPieceTokenizerLoadType load_type_;
   SPieceTokenizerOutType out_type_;

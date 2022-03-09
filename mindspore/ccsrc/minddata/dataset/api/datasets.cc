@@ -618,7 +618,7 @@ std::shared_ptr<Dataset> Dataset::SetNumWorkers(int32_t num_workers) {
 }
 
 #ifndef ENABLE_ANDROID
-std::shared_ptr<SentencePieceVocab> Dataset::BuildSentencePieceVocabCharIF(
+std::shared_ptr<text::SentencePieceVocab> Dataset::BuildSentencePieceVocabCharIF(
   const std::vector<std::vector<char>> &col_names, int32_t vocab_size, float character_coverage,
   SentencePieceModel model_type, const std::map<std::vector<char>, std::vector<char>> &params) {
   auto vocab = std::make_shared<SentencePieceVocab>();
@@ -651,7 +651,9 @@ std::shared_ptr<SentencePieceVocab> Dataset::BuildSentencePieceVocabCharIF(
     MS_LOG(ERROR) << "BuildSentencePieceVocab: Failed to start consumer. Error status: " << rc;
     return nullptr;
   }
-  return vocab;
+  std::shared_ptr<text::SentencePieceVocab> enclosing_sentencepiecevocab =
+    std::make_shared<text::SentencePieceVocab>(vocab);
+  return enclosing_sentencepiecevocab;
 }
 
 std::shared_ptr<Vocab> Dataset::BuildVocabCharIF(const std::vector<std::vector<char>> &columns,

@@ -37,6 +37,35 @@ constexpr size_t kMaxLoggedRows = 10;
 // FUNCTIONS TO CREATE TEXT OPERATIONS
 // (In alphabetical order)
 
+// SentencePieceVocab
+SentencePieceVocab::SentencePieceVocab(std::shared_ptr<dataset::SentencePieceVocab> sentencepiecevocab) {
+  inner_sentencepiecevocab = sentencepiecevocab;
+}
+
+std::shared_ptr<SentencePieceVocab> SentencePieceVocab::FromFile(
+  const std::vector<std::string> &path_list, const int32_t vocab_size, const float character_coverage,
+  const SentencePieceModel model_type, const std::unordered_map<std::string, std::string> &params) {
+  std::shared_ptr<dataset::SentencePieceVocab> inner_sentencepiecevocab =
+    std::make_shared<dataset::SentencePieceVocab>();
+  Status s = dataset::SentencePieceVocab::BuildFromFile(path_list, vocab_size, character_coverage, model_type, params,
+                                                        &inner_sentencepiecevocab);
+  if (!s.IsOk()) {
+    MS_LOG(ERROR) << "SentencePieceVocab::FromFile: Build SentencePieceVocab failure " << s.ToString();
+    return nullptr;
+  }
+  std::shared_ptr<SentencePieceVocab> vocab = std::make_shared<SentencePieceVocab>(inner_sentencepiecevocab);
+  return vocab;
+}
+
+Status SentencePieceVocab::SaveModel(const std::shared_ptr<SentencePieceVocab> *vocab, std::string path,
+                                     std::string filename) {
+  if (vocab == nullptr) {
+    RETURN_STATUS_UNEXPECTED("SentencePieceVocab::SaveModel: input vocab can not be null");
+  }
+  RETURN_IF_NOT_OK(dataset::SentencePieceVocab::SaveModel(&((*vocab)->inner_sentencepiecevocab), path, filename));
+  return Status::OK();
+}
+
 #ifndef _WIN32
 // BasicTokenizer
 struct BasicTokenizer::Data {
@@ -333,7 +362,8 @@ SentencePieceTokenizer::SentencePieceTokenizer(const std::vector<char> &vocab_pa
 
 std::shared_ptr<TensorOperation> SentencePieceTokenizer::Parse() {
   if (data_->vocab_ != nullptr) {
-    return std::make_shared<SentencePieceTokenizerOperation>(data_->vocab_, data_->out_type_);
+    std::shared_ptr<dataset::SentencePieceVocab> sentencepiecevocab = data_->vocab_->inner_sentencepiecevocab;
+    return std::make_shared<SentencePieceTokenizerOperation>(sentencepiecevocab, data_->out_type_);
   } else {
     return std::make_shared<SentencePieceTokenizerOperation>(data_->vocab_path_, data_->out_type_);
   }

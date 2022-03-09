@@ -25,6 +25,7 @@
 #include "minddata/dataset/include/dataset/transforms.h"
 #include "minddata/dataset/text/sentence_piece_vocab.h"
 
+using namespace mindspore;
 using namespace mindspore::dataset;
 using mindspore::dataset::SentencePieceModel;
 using mindspore::dataset::SentencePieceVocab;
@@ -44,7 +45,7 @@ TEST_F(MindDataTestPipeline, TestSentencePieceVocabSuccess1) {
   EXPECT_NE(ds_vocab, nullptr);
 
   // Create vocab from dataset
-  std::shared_ptr<SentencePieceVocab> vocab =
+  std::shared_ptr<text::SentencePieceVocab> vocab =
     ds_vocab->BuildSentencePieceVocab({}, 5000, 0.9995, SentencePieceModel::kUnigram, {});
   EXPECT_NE(vocab, nullptr);
 
@@ -103,12 +104,12 @@ TEST_F(MindDataTestPipeline, TestSentencePieceVocabSuccess2) {
   EXPECT_NE(ds_vocab, nullptr);
 
   // Create vocab from dataset
-  std::shared_ptr<SentencePieceVocab> vocab =
+  std::shared_ptr<text::SentencePieceVocab> vocab =
     ds_vocab->BuildSentencePieceVocab({}, 5000, 0.9995, SentencePieceModel::kUnigram, {});
   EXPECT_NE(vocab, nullptr);
 
   // Save vocab model to local
-  vocab->SaveModel(&vocab, datasets_root_path_ + "/test_sentencepiece", "m.model");
+  text::SentencePieceVocab::SaveModel(&vocab, datasets_root_path_ + "/test_sentencepiece", "m.model");
 
   // Create a TextFile dataset
   std::string data_file = datasets_root_path_ + "/testTokenizerData/sentencepiece_tokenizer.txt";
@@ -166,22 +167,22 @@ TEST_F(MindDataTestPipeline, TestSentencePieceVocabFail) {
   EXPECT_NE(ds_vocab, nullptr);
 
   // vocab_size can not less than or equal to 0
-  std::shared_ptr<SentencePieceVocab> vocab1 =
+  std::shared_ptr<text::SentencePieceVocab> vocab1 =
     ds_vocab->BuildSentencePieceVocab({}, 0, 0.9995, SentencePieceModel::kUnigram, {});
   EXPECT_EQ(vocab1, nullptr);
 
   // character_coverage should to be between 0.98 and 1.0
-  std::shared_ptr<SentencePieceVocab> vocab2 =
+  std::shared_ptr<text::SentencePieceVocab> vocab2 =
     ds_vocab->BuildSentencePieceVocab({}, 1, 0.979, SentencePieceModel::kUnigram, {});
   EXPECT_EQ(vocab2, nullptr);
 
   // character_coverage should to be between 0.98 and 1.0
-  std::shared_ptr<SentencePieceVocab> vocab3 =
+  std::shared_ptr<text::SentencePieceVocab> vocab3 =
     ds_vocab->BuildSentencePieceVocab({}, 1, 1.01, SentencePieceModel::kUnigram, {});
   EXPECT_EQ(vocab3, nullptr);
 
   // column name does not exist
-  std::shared_ptr<SentencePieceVocab> vocab4 =
+  std::shared_ptr<text::SentencePieceVocab> vocab4 =
     ds_vocab->BuildSentencePieceVocab({"image"}, 2, 0.98, SentencePieceModel::kUnigram, {});
   EXPECT_EQ(vocab4, nullptr);
 }
@@ -242,7 +243,7 @@ TEST_F(MindDataTestPipeline, TestSentencePieceTokenizerFail3) {
   std::shared_ptr<Dataset> ds = TextFile({data_file}, 0, ShuffleMode::kFalse);
 
   // Create SentencePieceTokenizer operation from vocab object
-  std::shared_ptr<SentencePieceVocab> vocab_model = nullptr;
+  std::shared_ptr<text::SentencePieceVocab> vocab_model = nullptr;
   std::shared_ptr<TensorTransform> sentencepiece_tokenizer =
     std::make_shared<text::SentencePieceTokenizer>(vocab_model, mindspore::dataset::SPieceTokenizerOutType::kString);
   EXPECT_NE(sentencepiece_tokenizer, nullptr);
@@ -266,7 +267,7 @@ TEST_F(MindDataTestPipeline, TestSentencePieceTokenizerFail4) {
   std::shared_ptr<Dataset> ds = TextFile({data_file}, 0, ShuffleMode::kFalse);
 
   // Create SentencePieceTokenizer operation from vocab object
-  std::shared_ptr<SentencePieceVocab> vocab_model4 = std::make_shared<SentencePieceVocab>();
+  std::shared_ptr<text::SentencePieceVocab> vocab_model4 = std::make_shared<text::SentencePieceVocab>(nullptr);
   std::shared_ptr<TensorTransform> sentencepiece_tokenizer4 =
     std::make_shared<text::SentencePieceTokenizer>(vocab_model4, mindspore::dataset::SPieceTokenizerOutType::kString);
   EXPECT_NE(sentencepiece_tokenizer4, nullptr);
@@ -278,5 +279,21 @@ TEST_F(MindDataTestPipeline, TestSentencePieceTokenizerFail4) {
   // Create an iterator over the result of the above dataset
   // This will trigger the creation of the Execution Tree and launch it.
   std::shared_ptr<Iterator> iter = ds->CreateIterator();
-  EXPECT_NE(iter, nullptr);
+  EXPECT_EQ(iter, nullptr);
+}
+
+/// Feature: C++ text.SentencePieceVocab class.
+/// Description: test FromFile() method of text::SentencePieceVocab.
+/// Expectation: success.
+TEST_F(MindDataTestPipeline, TestSentencePieceFromFileFuntions) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline  TestSentencePieceFromFileFuntions.";
+
+  std::string dataset_path;
+  dataset_path = datasets_root_path_ + "/test_sentencepiece/botchan.txt";
+  std::vector<std::string> path_list;
+  path_list.emplace_back(dataset_path);
+  std::unordered_map<std::string, std::string> param_map;
+  std::shared_ptr<text::SentencePieceVocab> vocab =
+    text::SentencePieceVocab::FromFile(path_list, 5000, 0.9995, SentencePieceModel::kUnigram, param_map);
+  EXPECT_NE(vocab, nullptr);
 }

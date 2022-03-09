@@ -386,7 +386,8 @@ class SentencePieceTokenizer(TextTensorOperation):
         self.out_type = out_type
 
     def parse(self):
-        return cde.SentencePieceTokenizerOperation(self.mode, DE_C_INTER_SENTENCEPIECE_OUTTYPE[self.out_type])
+        return cde.SentencePieceTokenizerOperation(self.mode.c_sentencepiecevocab,
+                                                   DE_C_INTER_SENTENCEPIECE_OUTTYPE[self.out_type])
 
 
 class SlidingWindow(TextTensorOperation):
