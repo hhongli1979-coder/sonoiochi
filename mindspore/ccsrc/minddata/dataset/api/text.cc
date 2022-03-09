@@ -37,6 +37,57 @@ constexpr size_t kMaxLoggedRows = 10;
 // FUNCTIONS TO CREATE TEXT OPERATIONS
 // (In alphabetical order)
 
+// Vocab
+Vocab::Vocab(std::shared_ptr<dataset::Vocab> vocab) { inner_vocab = vocab; }
+
+int32_t Vocab::TokensToIds(const std::string &word) const { return inner_vocab->Lookup(word); }
+
+std::vector<int32_t> Vocab::TokensToIds(const std::vector<std::string> &words) const {
+  return inner_vocab->Lookup(words);
+}
+
+std::string Vocab::IdsToTokens(const int32_t &id) { return inner_vocab->ReverseLookup(id); }
+
+std::vector<std::string> Vocab::IdsToTokens(const std::vector<int32_t> &ids) { return inner_vocab->ReverseLookup(ids); }
+
+const std::unordered_map<std::string, int32_t> Vocab::vocab() { return inner_vocab->vocab(); }
+
+std::shared_ptr<Vocab> Vocab::FromUnorderedMap(const std::unordered_map<std::string, int32_t> &words) {
+  std::shared_ptr<dataset::Vocab> inner_vocab = std::make_shared<dataset::Vocab>();
+  Status s = dataset::Vocab::BuildFromUnorderedMap(words, &inner_vocab);
+  if (!s.IsOk()) {
+    MS_LOG(ERROR) << "Vocab::FromUnorderedMap: Build Vocab failure " << s.ToString();
+    return nullptr;
+  }
+  std::shared_ptr<Vocab> vocab = std::make_shared<Vocab>(inner_vocab);
+  return vocab;
+}
+
+std::shared_ptr<Vocab> Vocab::FromVector(const std::vector<std::string> &words,
+                                         const std::vector<std::string> &special_tokens, bool prepend_special) {
+  std::shared_ptr<dataset::Vocab> inner_vocab = std::make_shared<dataset::Vocab>();
+  Status s = dataset::Vocab::BuildFromVector(words, special_tokens, prepend_special, &inner_vocab);
+  if (!s.IsOk()) {
+    MS_LOG(ERROR) << "Vocab::FromVector: Build Vocab failure " << s.ToString();
+    return nullptr;
+  }
+  std::shared_ptr<Vocab> vocab = std::make_shared<Vocab>(inner_vocab);
+  return vocab;
+}
+
+std::shared_ptr<Vocab> Vocab::FromFile(const std::string &path, const std::string &delimiter, int32_t vocab_size,
+                                       const std::vector<std::string> &special_tokens, bool prepend_special) {
+  std::shared_ptr<dataset::Vocab> inner_vocab = std::make_shared<dataset::Vocab>();
+  Status s =
+    dataset::Vocab::BuildFromFileCpp(path, delimiter, vocab_size, special_tokens, prepend_special, &inner_vocab);
+  if (!s.IsOk()) {
+    MS_LOG(ERROR) << "Vocab::FromFile: Build Vocab failure " << s.ToString();
+    return nullptr;
+  }
+  std::shared_ptr<Vocab> vocab = std::make_shared<Vocab>(inner_vocab);
+  return vocab;
+}
+
 #ifndef _WIN32
 // BasicTokenizer
 struct BasicTokenizer::Data {
@@ -96,8 +147,9 @@ BertTokenizer::BertTokenizer(const std::shared_ptr<Vocab> &vocab, const std::vec
                                    keep_whitespace, normalize_form, preserve_unused_token, with_offsets)) {}
 
 std::shared_ptr<TensorOperation> BertTokenizer::Parse() {
+  std::shared_ptr<dataset::Vocab> vocab = data_->vocab_ == nullptr ? nullptr : data_->vocab_->inner_vocab;
   return std::make_shared<BertTokenizerOperation>(
-    data_->vocab_, data_->suffix_indicator_, data_->max_bytes_per_token_, data_->unknown_token_, data_->lower_case_,
+    vocab, data_->suffix_indicator_, data_->max_bytes_per_token_, data_->unknown_token_, data_->lower_case_,
     data_->keep_whitespace_, data_->normalize_form_, data_->preserve_unused_token_, data_->with_offsets_);
 }
 
@@ -238,7 +290,8 @@ Lookup::Lookup(const std::shared_ptr<Vocab> &vocab, const std::optional<std::vec
 }
 
 std::shared_ptr<TensorOperation> Lookup::Parse() {
-  return std::make_shared<LookupOperation>(data_->vocab_, data_->unknown_token_, data_->data_type_);
+  std::shared_ptr<dataset::Vocab> vocab = data_->vocab_ == nullptr ? nullptr : data_->vocab_->inner_vocab;
+  return std::make_shared<LookupOperation>(vocab, data_->unknown_token_, data_->data_type_);
 }
 
 // Ngram
@@ -426,8 +479,9 @@ WordpieceTokenizer::WordpieceTokenizer(const std::shared_ptr<Vocab> &vocab, cons
     : data_(std::make_shared<Data>(vocab, suffix_indicator, max_bytes_per_token, unknown_token, with_offsets)) {}
 
 std::shared_ptr<TensorOperation> WordpieceTokenizer::Parse() {
-  return std::make_shared<WordpieceTokenizerOperation>(
-    data_->vocab_, data_->suffix_indicator_, data_->max_bytes_per_token_, data_->unknown_token_, data_->with_offsets_);
+  std::shared_ptr<dataset::Vocab> vocab = data_->vocab_ == nullptr ? nullptr : data_->vocab_->inner_vocab;
+  return std::make_shared<WordpieceTokenizerOperation>(vocab, data_->suffix_indicator_, data_->max_bytes_per_token_,
+                                                       data_->unknown_token_, data_->with_offsets_);
 }
 
 #ifndef _WIN32

@@ -20,6 +20,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -37,6 +38,99 @@ class Vocab;
 
 // Transform operations for text
 namespace text {
+/// \brief Vocab object that is used to save pairs of words and ids.
+/// \note It contains a map that maps each word(str) to an id(int) or reverse.
+class MS_API Vocab {
+ public:
+  /// \brief Constructor.
+  explicit Vocab(std::shared_ptr<dataset::Vocab> inner_vocab);
+
+  /// \brief Destructor
+  ~Vocab() = default;
+
+  /// \brief Build a vocab from a c++ map. id no duplicate and continuous
+  /// \param[in] words An unordered_map containing word, word id pair
+  /// \param[out] vocab A vocab object
+  /// \return std::shared_ptr<Vocab>
+  /// \par Example
+  /// \code
+  ///     /* Build a map */
+  ///     std::unordered_map<std::string, int32_t> dict;
+  ///     dict["banana"] = 0;
+  ///     dict["apple"] = 1;
+  ///     dict["cat"] = 2;
+  ///     dict["dog"] = 3;
+  ///     /* Build vocab from map */
+  ///     std::shared_ptr<text::Vocab> vocab = text::Vocab::FromUnorderedMap(dict);
+  ///     EXPECT_NE(vocab, nullptr);
+  /// \endcode
+  static std::shared_ptr<Vocab> FromUnorderedMap(const std::unordered_map<std::string, int32_t> &words);
+
+  /// \brief Build a vocab from a c++ vector. id no duplicate and continuous
+  /// \param[in] words A vector of string, used to build vocab
+  /// \param[in] special_tokens A vector of string contain special tokens
+  /// \param[in] prepend_special Whether special_tokens will be prepended/appended to vocab
+  /// \param[out] vocab A vocab object
+  /// \return std::shared_ptr<Vocab>
+  /// \par Example
+  /// \code
+  ///     /* Build vocab from a vector of words, special tokens are prepended to vocab */
+  ///     std::vector<std::string> list = {"apple", "banana", "cat", "dog", "egg"};
+  ///     std::shared_ptr<text::Vocab> vocab = text::Vocab::FromVector(list, {"<unk>"}, true);
+  ///     EXPECT_NE(vocab, nullptr);
+  /// \endcode
+  static std::shared_ptr<Vocab> FromVector(const std::vector<std::string> &words,
+                                           const std::vector<std::string> &special_tokens, bool prepend_special);
+
+  /// \brief Build a vocab from reading a vocab file, id are automatically assigned
+  /// \param[in] path Path to vocab file , each line is assumed to contain 1 word
+  /// \param[in] delimiter Delimiter to break each line with
+  /// \param[in] vocab_size Number of words to read from file
+  /// \param[in] special_tokens A vector of string contain special tokens
+  /// \param[in] prepend_special Whether special_tokens will be prepended/appended to vocab
+  /// \param[out] vocab A vocab object
+  /// \return std::shared_ptr<Vocab>
+  /// \par Example
+  /// \code
+  ///     /* Build vocab from local file */
+  ///     std::string vocab_dir = datasets_root_path_ + "/testVocab/vocab_list.txt";
+  ///     std::shared_ptr<text::Vocab> vocab = FromFile(vocab_dir, ",", -1, {"<pad>", "<unk>"}, true);
+  ///     EXPECT_NE(vocab, nullptr);
+  /// \endcode
+  static std::shared_ptr<Vocab> FromFile(const std::string &path, const std::string &delimiter, int32_t vocab_size,
+                                         const std::vector<std::string> &special_tokens, bool prepend_special);
+
+  // Lookup the id of a word, if word doesn't exist in vocab, return default_id
+  // \param const WordType word - word to look up
+  // \param WordIdType default_id - word id to return to user when its not in the vocab
+  // \return WordIdType, word_id
+  int32_t TokensToIds(const std::string &word) const;
+
+  // Lookup the ids of a vector of words, if word doesn't exist in vocab, return default_id
+  // \param const WordType word - word to look up
+  // \param WordIdType default_id - word id to return to user when its not in the vocab
+  // \return WordIdType, word_id
+  std::vector<int32_t> TokensToIds(const std::vector<std::string> &words) const;
+
+  // Find the word of a id, if word doesn't exist in vocab, return empty string
+  // \param const WordIdType id - id to reverse look up
+  // \return WordType, word
+  std::string IdsToTokens(const int32_t &id);
+
+  // Find the words of a vector of ids, if word doesn't exist in vocab, return empty string
+  // \param const WordIdType id - id to reverse look up
+  // \return WordType, word
+  std::vector<std::string> IdsToTokens(const std::vector<int32_t> &ids);
+
+  // return a read-only vocab
+  const std::unordered_map<std::string, int32_t> vocab();
+
+ public:
+  std::shared_ptr<dataset::Vocab> inner_vocab;
+
+  const std::shared_ptr<dataset::Vocab> GetVocab() { return inner_vocab; }
+};
+
 #ifndef _WIN32
 /// \brief Tokenize a scalar tensor of UTF-8 string by specific rules.
 /// \note BasicTokenizer is not supported on the Windows platform yet.
@@ -414,7 +508,7 @@ class MS_API NormalizeUTF8 final : public TensorTransform {
   /// \brief Constructor.
   /// \param[in] normalize_form Valid values can be any of [NormalizeForm::kNone,NormalizeForm::kNfc,
   ///   NormalizeForm::kNfkc, NormalizeForm::kNfd, NormalizeForm::kNfkd](default=NormalizeForm::kNfkc).
-  ///   See http://unicode.org/reports/tr15/ for details.
+  ///   See <http://unicode.org/reports/tr15/> for details.
   ///   - NormalizeForm.kNone, remain the input string tensor unchanged.
   ///   - NormalizeForm.kNfc, normalizes with Normalization Form C.
   ///   - NormalizeForm.kNfkc, normalizes with Normalization Form KC.
