@@ -146,8 +146,8 @@ class SparseTensorDenseMatmul(Primitive):
         self.adjoint_dt = adjoint_dt
         self.init_prim_io_names(inputs=['indices', 'values', 'sparse_shape', 'dense'],
                                 outputs=['output'])
-        self.add_prim_attr('adjoint_st', self.adjoint_st)
-        self.add_prim_attr('adjoint_dt', self.adjoint_dt)
+        self.add_prim_attr('adjoint_a', self.adjoint_st)
+        self.add_prim_attr('adjoint_b', self.adjoint_dt)
         validator.check_value_type("adjoint_st", adjoint_st, [bool], self.name)
         validator.check_value_type("adjoint_dt", adjoint_dt, [bool], self.name)
         self.set_const_input_indexes([2])

@@ -2,8 +2,8 @@ from mindspore.ops.op_info_register import op_info_register, AiCPURegOp, DataTyp
 
 sparse_tensor_dense_mat_mul_op_info = AiCPURegOp("SparseTensorDenseMatmul") \
     .fusion_type("OPAQUE")\
-    .attr("adjoint_st", "bool")\
-    .attr("adjoint_dt", "bool")\
+    .attr("adjoint_a", "bool")\
+    .attr("adjoint_b", "bool")\
     .input(0, "indices", "required")\
     .input(1, "values", "required")\
     .input(2, "sparse_shape", "required")\
