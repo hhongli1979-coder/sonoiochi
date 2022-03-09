@@ -26,12 +26,12 @@ class LambdaCallback(Callback):
     Note that each stage of callbacks expects one positional arguments: `run_context`.
 
     Args:
-        epoch_begin: called at the beginning of every epoch.
-        epoch_end: called at the end of every epoch.
-        step_begin: called at the beginning of every batch.
-        step_end: called at the end of every batch.
-        begin: called at the beginning of model train/eval.
-        end: called at the end of model train/eval.
+        epoch_begin (Funciton): called at the beginning of every epoch.
+        epoch_end (Funciton): called at the end of every epoch.
+        step_begin (Funciton): called at the beginning of every batch.
+        step_end (Funciton): called at the end of every batch.
+        begin (Funciton): called at the beginning of model train/eval.
+        end (Funciton): called at the end of model train/eval.
 
     Example:
         >>> from mindspore import Model, nn
