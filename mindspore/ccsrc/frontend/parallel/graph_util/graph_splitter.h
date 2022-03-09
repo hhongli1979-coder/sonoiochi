@@ -26,6 +26,7 @@
 #include "ir/value.h"
 #include "ir/graph_utils.h"
 #include "base/base.h"
+#include "include/common/utils/utils.h"
 #include "ir/func_graph.h"
 #include "distributed/constants.h"
 #if ((defined ENABLE_CPU) && (!defined _WIN32))
@@ -46,6 +47,11 @@ struct OperatorLabel {
   bool operator<(const OperatorLabel &label) const;
   bool operator==(const OperatorLabel &label) const;
   bool operator!=(const OperatorLabel &label) const;
+
+  // Judge whether the labels are equal but with looser conditions according to different modes. For example, this
+  // method returns true when comparing the workers in PS mode.
+  bool LazyEqual(const OperatorLabel &label) const;
+
   std::string to_string() const;
 };
 
@@ -98,41 +104,28 @@ struct InterProcessOpEdge {
 using InterProcessOpPair = std::tuple<CNodePtr, CNodePtr, CNodePtr, int>;
 using InterProcessOpEdgesInfo = std::map<InterProcessOpEdge, InterProcessOpPair>;
 
+constexpr uint32_t kNeedGradAccumWorkerNum = 2;
 constexpr char kAttrUpdateParameter[] = "update_parameter";
 constexpr char kAttrParameterInputIndex[] = "parameter_input_index";
 constexpr char kAttrGradientInputIndex[] = "gradient_input_index";
+constexpr char kAttrIndicesInputIndex[] = "indices_input_index";
 
-// Node which is not physically on this process should be created for splitting graph implementation. This could be
-// considered as a virtual node which will be elimimated after splitting graph. For example, for server in PS mode, some
-// virtual nodes which are launched on the workers should be created as gradient accumulation nodes' inputs:
-// VirtualNode  VirtualNode  RealBackwardNode
-//      |            |               |
-//      |            |               |
-//      |            |               |
-//       \           |               /
-//        \          |              /
-//         \         |             /
-//          \        |            /
-//         GradientAccumulationNode
-constexpr char kVirtualNode[] = "VirtualNode";
+constexpr char kAttrGradientType[] = "gradient_type";
+constexpr char kDenseGradient[] = "dense_gradient";
+constexpr char kSparseGradient[] = "sparse_gradient";
+// The accumulator operator names for different gradient types.
+const std::map<std::string, std::string> kGradTypeToAccumOpName = {
+  {kDenseGradient, kAddNOpName},
+  {kSparseGradient, kConcatOpName},
+};
 
-// This method creates a fake tensor. Its type is the same as the origin_node's output if use_origin_node is set
-// true.
-// Normally it is used to connect the edges for send/recv nodes.
-ValueNodePtr CreateFakeValueNode(bool use_origin_node, const AnfNodePtr &origin_node = nullptr);
-
-// Set attributes for send and recv node. These attributes is used in other stages like graph compiling, rpc route,
-// etc.
-void SetSendNodeAttr(const AnfNodePtr &send_node, const InterProcessOpEdge &inter_process_edge);
-void SetRecvNodeAttr(const AnfNodePtr &recv_node, const InterProcessOpEdge &inter_process_edge);
-
-// The inter-process edge between two nodes should be like this:
-// input-->Send-->Recv-->peer.
-// Send node takes 'input' node as one input, its output's abstract is the same as a scalar value tensor's to save
-// memory. Recv node takes a scalar value tensor as one input, its output's abstract is the same as the 'input'
-// node's.
-CNodePtr CreateSendNode(const FuncGraphPtr &func_graph, const InterProcessOpEdge &inter_process_edge);
-CNodePtr CreateRecvNode(const FuncGraphPtr &func_graph, const InterProcessOpEdge &inter_process_edge);
+// For different execution modes, the implementation of graph optimizer is different, e.g., add extra accumulation
+// nodes, generate inter-process edges, etc.
+// Two optimizing methods are supported: the optimizing function before splitting graph and after splitting graph.
+using PreSplitOptimizeGraphFunc = std::function<void()>;
+using PostSplitOptimizeGraphFunc = std::function<void(const InterProcessOpEdgesInfo &comm_edges)>;
+static std::map<distributed::DistributedExecutionMode, PreSplitOptimizeGraphFunc> kPreSplitOptimizeGraphFuncMap;
+static std::map<distributed::DistributedExecutionMode, PostSplitOptimizeGraphFunc> kPostSplitOptimizeGraphFuncMap;
 
 // The class is used as an action in pipeline. It will process the graph and split the nodes to each process in the
 // cluster.
@@ -148,6 +141,11 @@ class GraphSplitter {
   // Dyeing the func_graph according to the split label passed by frontend. Only nodes with the same label will be dyed
   // with the same 'color'.
   void DyeGraph();
+
+  // func_graph_ optimizers in PS mode: adding extra accumulation nodes, replace gradient input of optimizer nodes,
+  // etc.
+  void PreSplitOptimizeGraphForPS();
+  void PostSplitOptimizeGraphForPS(const InterProcessOpEdgesInfo &comm_edges);
 
   // Traverse all nodes and split these nodes to multiple segments according to the split label.
   std::vector<SplitGraphSegment> GenerateSplitSegments();
@@ -168,6 +166,56 @@ class GraphSplitter {
   // graph.
   OperatorLabel GetSplitLabel(const AnfNodePtr &node);
 
+  // Process optimizers splitted to the parameter server.
+  void ProcessForSplittedOptimizer();
+
+  // Filter out all PS optimizer nodes from the graph.
+  std::vector<CNodePtr> FilterPSOptimizerList(const std::vector<AnfNodePtr> &nodes);
+
+  // Create gradients accumulator with mean operator for the given optimizer. It could be sparse or dense gradients.
+  // 'total_gradient_number' represents how many workers' gradients will be accumulated for this optimizer.
+  // The return value is a pair of accumulation node to RealDiv node.
+  std::pair<CNodePtr, CNodePtr> CreateNodesForGradAccumulation(const AnfNodePtr &gradient_input,
+                                                               size_t gradient_input_index,
+                                                               const std::string &gradient_type,
+                                                               size_t total_gradient_number);
+
+  // Create node with multiple inputs. Some of the inputs could be fake nodes.
+  // 'many_to_one_node_name' represents the name of the node to be created.
+  // 'real_input' represents the input which is already in the func_graph_. Other inputs will be created as this input.
+  // 'index_of_real_input': the input index of 'real_input' of this new created node: 'many_to_one_node_name'.
+  // 'total_inputs_number': the total inputs number of the created node.
+  CNodePtr CreateManyToOneNodeOnPServer(const std::string &many_to_one_node_name, const AnfNodePtr &real_input,
+                                        size_t index_of_real_input, uint32_t total_inputs_number);
+
+  // Normally after gradients accumulation, the mean value should be calculated.
+  CNodePtr CreateGradMeanNode(const AnfNodePtr &gradient, size_t divisor);
+
+  // TODO: delete.
+  AnfNodePtr CreateUMonadMakeTupleNode(const CNodePtr &ps_optimizer, uint32_t umonad_count);
+
+  // TODO: delete.
+  // Create gradients accumulator for the given optimizer. It could be sparse or dense gradients. 'grad_count'
+  // represents how many workers' gradients will be accumulated for this optimizer.
+  AnfNodePtr CreateGradAccumNode(const CNodePtr &ps_optimizer, uint32_t grad_count);
+
+  // TODO: delete.
+  // Create dense gradients accumulator and MakeTuple kernel in PS mode.
+  AnfNodePtr CreateDenseGradAccumForPS(const AnfNodePtr &real_grad_input, size_t index_of_real_grad_input,
+                                       uint32_t worker_num);
+
+  // TODO: delete.
+  AnfNodePtr CreateMakeTupleForPS(const AnfNodePtr &real_input, size_t index_of_real_input, uint32_t worker_num);
+
+  // TODO: delete.
+  // Create node with multiple inputs whose number is the worker number in PS mode.
+  // 'node_name' represents the name of the node to be created.
+  // 'real_input' represents the input which is already in the func_graph_. Other inputs will be created as this input.
+  // 'index_of_real_input': the input index of 'real_input' of this new created node: 'node_name'.
+  // 'worker_num': the worker number in this PS cluster.
+  AnfNodePtr CreateNodeForPS(const std::string &node_name, const AnfNodePtr &real_input, size_t index_of_real_input,
+                             uint32_t worker_num);
+
   // Consider Node-X is the split node. Node-In is Node-X's one input, Node-Out takes Node-X as one input.
   // So the graph should be like this:
   // Node-In-->Node-X-->Node-Out.
@@ -175,6 +223,19 @@ class GraphSplitter {
   // Node-In-->Send-->Recv-->Node-X-->Send-->Recv-->Node-Out.
   // So method GenerateInterProcessOpsForNodeInputs is for generating Send-Recv pair between Node-In and Node-X.
   InterProcessOpEdgesInfo GenerateInterProcessOpsForNodeInputs(const AnfNodePtr &node);
+
+  // The inter-process edge between two nodes should be like this:
+  // input-->Send-->Recv-->peer.
+  // Send node takes 'input' node as one input, its output's abstract is the same as a scalar value tensor's to save
+  // memory. Recv node takes a scalar value tensor as one input, its output's abstract is the same as the 'input'
+  // node's.
+  CNodePtr GenerateSendNode(const InterProcessOpEdge &inter_process_edge);
+  CNodePtr GenerateRecvNode(const InterProcessOpEdge &inter_process_edge);
+
+  // Set attributes for send and recv node. These attributes is used in other stages like graph compiling, rpc route,
+  // etc.
+  void SetSendNodeAttr(const AnfNodePtr &send_node, const InterProcessOpEdge &inter_process_edge);
+  void SetRecvNodeAttr(const AnfNodePtr &recv_node, const InterProcessOpEdge &inter_process_edge);
 
   // Segments will be independent with each other after the graph is cut, so in-degrees and out-degrees of each segment
   // should be connected with control edges in case that the nodes are optimized out.
@@ -186,7 +247,16 @@ class GraphSplitter {
   // Judge whether two nodes have the same distributed label.
   bool IsNodesWithSameLabel(const AnfNodePtr &node1, const AnfNodePtr &node2);
 
+  ValueNodePtr GenerateMockValueNode(bool use_origin_node, const AnfNodePtr &origin_node = nullptr);
+
   FuncGraphPtr func_graph_;
+
+  // The meta info of this node in cluster.
+  uint32_t rank_id_;
+  std::string role_;
+
+  // Distributed execution mode. Splitting implementation will change according to the mode.
+  distributed::DistributedExecutionMode mode_;
 
   // The label of this process which consists of its rank and role.
   OperatorLabel this_process_label_;
@@ -195,7 +265,7 @@ class GraphSplitter {
   // defaultly unless it has a different split label.
   OperatorLabel default_label_;
 
-  // The map of all nodes in the graph to their distributed split label.
+  // Labels of all the nodes in this func_graph_.
   NodeLabels node_labels_;
 };
 using GraphSplitterPtr = std::shared_ptr<GraphSplitter>;

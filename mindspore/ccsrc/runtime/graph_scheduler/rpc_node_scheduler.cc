@@ -34,7 +34,7 @@ RpcActorSetPtr RpcNodeScheduler::Build(const GraphCompilerInfo &) {
   for (auto &rpc_actor : rpc_actors) {
     auto proxy = CreateRouteTableProxy();
     MS_EXCEPTION_IF_NULL(proxy);
-    rpc_actor->SetActorRouteRableProxy(proxy);
+    rpc_actor->set_actor_route_table_proxy(proxy);
   }
 
   return rpc_actor_set_;
@@ -54,6 +54,7 @@ void RpcNodeScheduler::Link(const ActorSet *) {
     auto send_dst_roles = common::AnfAlgo::GetNodeAttr<std::vector<std::string>>(rpc_send_kernel, kAttrSendDstRoles);
     std::string send_src_node_name = common::AnfAlgo::GetNodeAttr<std::string>(rpc_send_kernel, kAttrSendSrcNodeName);
     std::string send_dst_node_name = common::AnfAlgo::GetNodeAttr<std::string>(rpc_send_kernel, kAttrSendDstNodeName);
+    std::string edge_name = common::AnfAlgo::GetNodeAttr<std::string>(rpc_send_kernel, kAttrInterProcessEdgeName);
 
     if (send_dst_ranks.empty() || send_dst_roles.empty()) {
       MS_LOG(EXCEPTION) << "The attributes of send node " << rpc_send_kernel->fullname_with_scope()
@@ -61,7 +62,7 @@ void RpcNodeScheduler::Link(const ActorSet *) {
                         << ", send_src_node_name: " << send_src_node_name
                         << ", send_dst_node_name: " << send_dst_node_name;
     }
-    send_actor->SetInterProcessEdgeName(send_src_node_name, send_dst_node_name);
+    send_actor->set_inter_process_edge_name(edge_name);
     send_actor->SetRouteInfo(send_dst_ranks[0], send_dst_roles[0], send_src_node_name, send_dst_node_name);
   }
   for (auto &recv_actor : recv_actors) {
@@ -72,6 +73,7 @@ void RpcNodeScheduler::Link(const ActorSet *) {
     auto recv_src_roles = common::AnfAlgo::GetNodeAttr<std::vector<std::string>>(rpc_recv_kernel, kAttrRecvSrcRoles);
     std::string recv_src_node_name = common::AnfAlgo::GetNodeAttr<std::string>(rpc_recv_kernel, kAttrRecvSrcNodeName);
     std::string recv_dst_node_name = common::AnfAlgo::GetNodeAttr<std::string>(rpc_recv_kernel, kAttrRecvDstNodeName);
+    std::string edge_name = common::AnfAlgo::GetNodeAttr<std::string>(rpc_recv_kernel, kAttrInterProcessEdgeName);
 
     if (recv_src_ranks.empty() || recv_src_roles.empty()) {
       MS_LOG(EXCEPTION) << "The attributes of recv node " << rpc_recv_kernel->fullname_with_scope()
@@ -79,7 +81,7 @@ void RpcNodeScheduler::Link(const ActorSet *) {
                         << ", recv_src_node_name: " << recv_src_node_name
                         << ", recv_dst_node_name: " << recv_dst_node_name;
     }
-    recv_actor->SetInterProcessEdgeName(recv_src_node_name, recv_dst_node_name);
+    recv_actor->set_inter_process_edge_name(edge_name);
     recv_actor->SetRouteInfo(recv_src_ranks[0], recv_src_roles[0], recv_src_node_name, recv_dst_node_name);
   }
 }
