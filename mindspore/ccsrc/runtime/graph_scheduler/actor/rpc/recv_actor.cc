@@ -70,28 +70,6 @@ bool RecvActor::StartServer() {
   return true;
 }
 
-void RecvActor::RunOpInterProcessData(const std::shared_ptr<MessageBase> &msg, OpContext<DeviceTensor> *const context) {
-  MS_ERROR_IF_NULL_WO_RET_VAL(msg);
-  MS_ERROR_IF_NULL_WO_RET_VAL(op_context_);
-  auto &sequential_num = context->sequential_num_;
-  (void)input_op_inter_process_[sequential_num].emplace_back(msg->From().Name());
-
-  auto is_run = CheckRunningCondition(context);
-  MS_LOG(INFO) << "Actor(" << GetAID().Name() << ") receive the input op inter-process. Edge is "
-               << inter_process_edge_name_ << ". Check running condition:" << is_run;
-
-  // Parse the message from remote peer and set to rpc recv kernel.
-  auto recv_kernel_mod = dynamic_cast<kernel::RpcKernelMod *>(kernel_info_->MutableKernelMod());
-  MS_ERROR_IF_NULL_WO_RET_VAL(recv_kernel_mod);
-  // We set remote data by the interface of the rpc kernel, because currently there's no remote input for a kernel mod.
-  recv_kernel_mod->SetRemoteInput(msg);
-
-  if (is_run) {
-    Run(context);
-  }
-  return;
-}
-
 bool RecvActor::CheckRunningCondition(const OpContext<DeviceTensor> *context) const {
   MS_EXCEPTION_IF_NULL(context);
   // Step 1: Judge data and control inputs are satisfied.
@@ -117,6 +95,37 @@ bool RecvActor::CheckRunningCondition(const OpContext<DeviceTensor> *context) co
     }
   }
   return true;
+}
+
+void RecvActor::RunOpInterProcessData(const std::shared_ptr<MessageBase> &msg, OpContext<DeviceTensor> *const context) {
+  // Once recv actor is launched, reset the op_context so that the next step's recv will not be launched in advance.
+  ResetOpcontext();
+  MS_ERROR_IF_NULL_WO_RET_VAL(msg);
+  MS_ERROR_IF_NULL_WO_RET_VAL(op_context_);
+  auto &sequential_num = context->sequential_num_;
+  (void)input_op_inter_process_[sequential_num].emplace_back(msg->From().Name());
+
+  auto is_run = CheckRunningCondition(context);
+  MS_LOG(INFO) << "Actor(" << GetAID().Name() << ") receive the input op inter-process. Edge is "
+               << inter_process_edge_name_ << ". Check running condition:" << is_run;
+
+  // Parse the message from remote peer and set to rpc recv kernel.
+  auto recv_kernel_mod = dynamic_cast<kernel::RpcKernelMod *>(kernel_info_->MutableKernelMod());
+  MS_ERROR_IF_NULL_WO_RET_VAL(recv_kernel_mod);
+  // We set remote data by the interface of the rpc kernel, because currently there's no remote input for a kernel mod.
+  recv_kernel_mod->SetRemoteInput(msg);
+
+  if (is_run) {
+    Run(context);
+  }
+  return;
+}
+
+void RecvActor::EraseInput(const OpContext<DeviceTensor> *context) {
+  KernelActor::EraseInput(context);
+  if (input_op_inter_process_.count(context->sequential_num_) != 0) {
+    (void)input_op_inter_process_.erase(context->sequential_num_);
+  }
 }
 
 void RecvActor::HandleMessage(const std::shared_ptr<MessageBase> &msg) {
