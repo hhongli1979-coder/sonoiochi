@@ -37,6 +37,7 @@ const AnfNodePtr TransDataSplit::Process(const FuncGraphPtr &func_graph, const A
   return nullptr;
 }
 
+
 bool TransDataSplit::IsFormatInvaild(const AnfNodePtr &node) const {
   MS_EXCEPTION_IF_NULL(node);
   auto cnode = node->cast<CNodePtr>();
