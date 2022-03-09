@@ -95,13 +95,15 @@ int TrainSession::AllocWorkSpace() {
       workspace_size = static_cast<kernel::InnerKernel *>(kernel->kernel())->workspace_size();
     }
   }
-  workspace_ = malloc(workspace_size);
-  if (workspace_ == nullptr) {
-    MS_LOG(ERROR) << "cannot allocate " << workspace_size << " for workspace";
-    return RET_ERROR;
-  }
-  for (auto kernel : this->train_kernels_) {
-    static_cast<kernel::InnerKernel *>(kernel->kernel())->set_workspace(workspace_);
+  if (workspace_size > 0) {
+    workspace_ = malloc(workspace_size);
+    if (workspace_ == nullptr) {
+      MS_LOG(ERROR) << "cannot allocate " << workspace_size << " for workspace";
+      return RET_ERROR;
+    }
+    for (auto kernel : this->train_kernels_) {
+      static_cast<kernel::InnerKernel *>(kernel->kernel())->set_workspace(workspace_);
+    }
   }
   return RET_OK;
 }
