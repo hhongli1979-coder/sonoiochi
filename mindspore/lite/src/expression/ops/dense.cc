@@ -26,7 +26,6 @@
 #include "src/cxx_api/expression/node_impl.h"
 
 namespace mindspore {
-
 namespace lite {
 DenseM::DenseM(const DenseConfig &cfg) : Node() {
   auto op_param = calloc(1, sizeof(MatMulParameter));

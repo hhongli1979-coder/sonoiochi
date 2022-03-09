@@ -20,7 +20,6 @@
 #include "src/cxx_api/expression/node_impl.h"
 
 namespace mindspore {
-
 namespace lite {
 ActM::ActM(schema::ActivationType type) : Node() {
   auto op_param = malloc(sizeof(ActivationParameter));

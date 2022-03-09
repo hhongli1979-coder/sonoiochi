@@ -23,7 +23,6 @@
 #include "src/cxx_api/expression/node_impl.h"
 
 namespace mindspore {
-
 namespace lite {
 BatchNorm2dM::BatchNorm2dM(int outp, float momentum, float epsilon) {
   constexpr int bn_inputs = 5;

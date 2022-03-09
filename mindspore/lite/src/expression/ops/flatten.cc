@@ -22,8 +22,8 @@
 
 #include "src/cxx_api/expression/node_impl.h"
 #include "nnacl/op_base.h"
-namespace mindspore {
 
+namespace mindspore {
 namespace lite {
 FlattenM::FlattenM(int dummy) {
   auto param = reinterpret_cast<OpParameter *>(calloc(C1NUM, sizeof(OpParameter)));

@@ -26,7 +26,6 @@
 #include "src/expression/ops.h"
 
 namespace mindspore {
-
 namespace lite {
 SoftmaxM::SoftmaxM(int axis) {
   auto param = reinterpret_cast<SoftmaxParameter *>(calloc(1, sizeof(SoftmaxParameter)));
