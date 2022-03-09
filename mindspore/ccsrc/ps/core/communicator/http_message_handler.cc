@@ -211,7 +211,7 @@ bool HttpMessageHandler::GetPostMsg(size_t *len, uint8_t **buffer) {
   *len = evbuffer_get_length(event_request_->input_buffer);
   const size_t max_http_bytes_len = UINT32_MAX;  // 4GB
   if (*len == 0 || *len > max_http_bytes_len) {
-    MS_LOG(ERROR) << "The post message length " << max_http_bytes_len << " is invalid!";
+    MS_LOG(ERROR) << "The post message length " << *len << " is invalid!";
     return false;
   }
   *buffer = evbuffer_pullup(event_request_->input_buffer, -1);
@@ -257,8 +257,25 @@ void HttpMessageHandler::QuickResponse(int code, const void *body, size_t len) {
   MS_EXCEPTION_IF_NULL(event_request_);
   MS_EXCEPTION_IF_NULL(body);
   MS_EXCEPTION_IF_NULL(resp_buf_);
-  if (evbuffer_add(resp_buf_, body, len) == -1) {
-    MS_LOG(EXCEPTION) << "Add body to response body failed.";
+  auto ret = evbuffer_add(resp_buf_, body, len);
+  if (ret == -1) {
+    MS_LOG(WARNING) << "Add body to response body failed.";
+    return;
+  }
+  evhttp_send_reply(event_request_, code, nullptr, resp_buf_);
+}
+
+void HttpMessageHandler::QuickResponseInference(int code, const void *body, size_t len, evbuffer_ref_cleanup_cb cb) {
+  MS_EXCEPTION_IF_NULL(event_request_);
+  MS_EXCEPTION_IF_NULL(body);
+  MS_EXCEPTION_IF_NULL(resp_buf_);
+  auto ret = evbuffer_add_reference(resp_buf_, body, len, cb, nullptr);
+  if (ret == -1) {  // -1 if an error occurred
+    MS_LOG(WARNING) << "Add body to response body failed.";
+    if (cb != nullptr) {
+      cb(body, len, nullptr);
+    }
+    return;
   }
   evhttp_send_reply(event_request_, code, nullptr, resp_buf_);
 }

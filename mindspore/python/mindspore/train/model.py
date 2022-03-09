@@ -536,8 +536,8 @@ class Model:
             if not dataset_sink_mode:
                 self._train_process(epoch, train_dataset, list_callback, cb_params)
             elif context.get_context("device_target") == "CPU":
-                logger.warning("The CPU cannot support dataset sink mode currently."
-                               "So the training process will be performed with dataset not sink.")
+                logger.info("The CPU cannot support dataset sink mode currently."
+                            "So the training process will be performed with dataset not sink.")
                 self._train_process(epoch, train_dataset, list_callback, cb_params)
             else:
                 self._train_dataset_sink_process(epoch, train_dataset, list_callback, cb_params, sink_size)
@@ -940,7 +940,8 @@ class Model:
         if isinstance(self._eval_network, nn.GraphCell) and dataset_sink_mode:
             raise ValueError("Sink mode is currently not supported when evaluating with a GraphCell.")
 
-        if callbacks and (isinstance(callbacks, History) or any(isinstance(cb, History) for cb in callbacks)):
+        if (isinstance(callbacks, Callback) and isinstance(callbacks, History)) or \
+                (isinstance(callbacks, list) and any(isinstance(cb, History) for cb in callbacks)):
             logger.warning("History callback is recommended to be used in training process.")
 
         cb_params = _InternalCallbackParam()

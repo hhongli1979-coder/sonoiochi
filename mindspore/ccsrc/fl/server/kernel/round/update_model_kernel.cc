@@ -32,6 +32,7 @@ void UpdateModelKernel::InitKernel(size_t threshold_count) {
     iteration_time_window_ = LocalMetaStore::GetInstance().value<size_t>(kCtxTotalTimeoutDuration);
   }
   InitClientVisitedNum();
+  InitClientUploadLoss();
   executor_ = &Executor::GetInstance();
   MS_EXCEPTION_IF_NULL(executor_);
   if (!executor_->initialized()) {
@@ -58,7 +59,7 @@ bool UpdateModelKernel::Launch(const uint8_t *req_data, size_t len,
   if (fbb == nullptr || req_data == nullptr) {
     std::string reason = "FBBuilder builder or req_data is nullptr.";
     MS_LOG(WARNING) << reason;
-    GenerateOutput(message, reason.c_str(), reason.size());
+    SendResponseMsg(message, reason.c_str(), reason.size());
     return true;
   }
 
@@ -67,13 +68,13 @@ bool UpdateModelKernel::Launch(const uint8_t *req_data, size_t len,
     std::string reason = "The schema of RequestUpdateModel is invalid.";
     BuildUpdateModelRsp(fbb, schema::ResponseCode_RequestError, reason, "");
     MS_LOG(WARNING) << reason;
-    GenerateOutput(message, fbb->GetBufferPointer(), fbb->GetSize());
+    SendResponseMsg(message, fbb->GetBufferPointer(), fbb->GetSize());
     return true;
   }
 
   ResultCode result_code = ReachThresholdForUpdateModel(fbb);
   if (result_code != ResultCode::kSuccess) {
-    GenerateOutput(message, fbb->GetBufferPointer(), fbb->GetSize());
+    SendResponseMsg(message, fbb->GetBufferPointer(), fbb->GetSize());
     return ConvertResultCode(result_code);
   }
 
@@ -82,7 +83,7 @@ bool UpdateModelKernel::Launch(const uint8_t *req_data, size_t len,
     std::string reason = "Building flatbuffers schema failed for RequestUpdateModel.";
     BuildUpdateModelRsp(fbb, schema::ResponseCode_RequestError, reason, "");
     MS_LOG(WARNING) << reason;
-    GenerateOutput(message, fbb->GetBufferPointer(), fbb->GetSize());
+    SendResponseMsg(message, fbb->GetBufferPointer(), fbb->GetSize());
     return true;
   }
 
@@ -93,7 +94,7 @@ bool UpdateModelKernel::Launch(const uint8_t *req_data, size_t len,
       std::string reason = "verify signature failed.";
       BuildUpdateModelRsp(fbb, schema::ResponseCode_RequestError, reason, "");
       MS_LOG(WARNING) << reason;
-      GenerateOutput(message, fbb->GetBufferPointer(), fbb->GetSize());
+      SendResponseMsg(message, fbb->GetBufferPointer(), fbb->GetSize());
       return true;
     }
 
@@ -101,7 +102,7 @@ bool UpdateModelKernel::Launch(const uint8_t *req_data, size_t len,
       std::string reason = "verify signature timestamp failed.";
       BuildUpdateModelRsp(fbb, schema::ResponseCode_OutOfTime, reason, "");
       MS_LOG(WARNING) << reason;
-      GenerateOutput(message, fbb->GetBufferPointer(), fbb->GetSize());
+      SendResponseMsg(message, fbb->GetBufferPointer(), fbb->GetSize());
       return true;
     }
     MS_LOG(INFO) << "verify signature passed!";
@@ -110,25 +111,25 @@ bool UpdateModelKernel::Launch(const uint8_t *req_data, size_t len,
   result_code = VerifyUpdateModel(update_model_req, fbb, &device_meta);
   if (result_code != ResultCode::kSuccess) {
     MS_LOG(WARNING) << "Updating model failed.";
-    GenerateOutput(message, fbb->GetBufferPointer(), fbb->GetSize());
+    SendResponseMsg(message, fbb->GetBufferPointer(), fbb->GetSize());
     return ConvertResultCode(result_code);
   }
 
   result_code = CountForUpdateModel(fbb, update_model_req);
   if (result_code != ResultCode::kSuccess) {
-    GenerateOutput(message, fbb->GetBufferPointer(), fbb->GetSize());
+    SendResponseMsg(message, fbb->GetBufferPointer(), fbb->GetSize());
     return ConvertResultCode(result_code);
   }
 
   result_code = UpdateModel(update_model_req, fbb, device_meta);
   if (result_code != ResultCode::kSuccess) {
     MS_LOG(WARNING) << "Updating model failed.";
-    GenerateOutput(message, fbb->GetBufferPointer(), fbb->GetSize());
+    SendResponseMsg(message, fbb->GetBufferPointer(), fbb->GetSize());
     return false;
   }
   std::string update_model_fl_id = update_model_req->fl_id()->str();
   IncreaseAcceptClientNum();
-  GenerateOutput(message, fbb->GetBufferPointer(), fbb->GetSize());
+  SendResponseMsg(message, fbb->GetBufferPointer(), fbb->GetSize());
 
   result_code = CountForAggregation(update_model_fl_id);
   if (result_code != ResultCode::kSuccess) {
@@ -190,6 +191,28 @@ ResultCode UpdateModelKernel::VerifyUpdateModel(const schema::RequestUpdateModel
     std::string reason = "UpdateModel iteration number is invalid:" + std::to_string(iteration) +
                          ", current iteration:" + std::to_string(LocalMetaStore::GetInstance().curr_iter_num()) +
                          ". Retry later at time: " + std::to_string(next_req_time);
+    BuildUpdateModelRsp(fbb, schema::ResponseCode_OutOfTime, reason, std::to_string(next_req_time));
+    MS_LOG(WARNING) << reason;
+    return ResultCode::kSuccessAndReturn;
+  }
+
+  std::unordered_map<std::string, size_t> feature_map;
+  auto upload_feature_map = update_model_req->feature_map();
+  MS_ERROR_IF_NULL_W_RET_VAL(upload_feature_map, ResultCode::kSuccessAndReturn);
+  for (uint32_t i = 0; i < upload_feature_map->size(); i++) {
+    const auto &item = upload_feature_map->Get(i);
+    MS_ERROR_IF_NULL_W_RET_VAL(item, ResultCode::kSuccessAndReturn);
+    MS_ERROR_IF_NULL_W_RET_VAL(item->weight_fullname(), ResultCode::kSuccessAndReturn);
+    MS_ERROR_IF_NULL_W_RET_VAL(item->data(), ResultCode::kSuccessAndReturn);
+
+    std::string weight_full_name = item->weight_fullname()->str();
+    size_t weight_size = item->data()->size() * sizeof(float);
+    feature_map[weight_full_name] = weight_size;
+  }
+
+  if (!LocalMetaStore::GetInstance().verifyAggregationFeatureMap(feature_map)) {
+    auto next_req_time = LocalMetaStore::GetInstance().value<uint64_t>(kCtxIterationNextRequestTimestamp);
+    std::string reason = "Verify model feature map failed, retry later at time: " + std::to_string(next_req_time);
     BuildUpdateModelRsp(fbb, schema::ResponseCode_OutOfTime, reason, std::to_string(next_req_time));
     MS_LOG(WARNING) << reason;
     return ResultCode::kSuccessAndReturn;
@@ -266,7 +289,7 @@ ResultCode UpdateModelKernel::UpdateModel(const schema::RequestUpdateModel *upda
     MS_LOG(WARNING) << reason;
     return update_reason == kNetworkError ? ResultCode::kFail : ResultCode::kSuccessAndReturn;
   }
-
+  UpdateClientUploadLoss(update_model_req->upload_loss());
   BuildUpdateModelRsp(fbb, schema::ResponseCode_SUCCEED, "success not ready",
                       std::to_string(LocalMetaStore::GetInstance().value<uint64_t>(kCtxIterationNextRequestTimestamp)));
   return ResultCode::kSuccess;
