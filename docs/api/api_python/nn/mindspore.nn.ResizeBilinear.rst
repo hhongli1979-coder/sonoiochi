@@ -7,7 +7,7 @@ mindspore.nn.ResizeBilinear
 
     **参数：**
 
-    - **half_pixel_centers** (bool) - 是否几何中心对齐。如果设置为True, 那么`scale_factor`应该设置为False。默认值：False。
+    - **half_pixel_centers** (bool) - 是否几何中心对齐。如果设置为True, 那么 `scale_factor` 应该设置为False。默认值：False。
 
     **输入：**
 
