@@ -23,16 +23,9 @@
 #include "nnacl/matmul_parameter.h"
 #include "src/expression/import.h"
 #include "inner/model_generated.h"
-#include "include/api/net.h"
 #include "src/cxx_api/expression/node_impl.h"
 
 namespace mindspore {
-namespace NN {
-Node *Dense(const DenseConfig &cfg) {
-  auto lite_node = lite::NN::Dense(cfg);
-  return NodeImpl::Connect(lite_node);
-}
-}  // namespace NN
 
 namespace lite {
 DenseM::DenseM(const DenseConfig &cfg) : Node() {

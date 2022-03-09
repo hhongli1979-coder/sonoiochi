@@ -22,17 +22,10 @@
 #include "src/expression/ops/reduce.h"
 #include "src/expression/ops/arithmetic.h"
 #include "src/expression/ops/transpose.h"
-#include "include/api/net.h"
 #include "src/cxx_api/expression/node_impl.h"
 #include "src/expression/ops.h"
 
 namespace mindspore {
-namespace NN {
-Node *Softmax(int axis) {
-  auto lite_node = lite::NN::Softmax(axis);
-  return NodeImpl::Connect(lite_node);
-}
-}  // namespace NN
 
 namespace lite {
 SoftmaxM::SoftmaxM(int axis) {

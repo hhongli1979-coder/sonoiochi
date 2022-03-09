@@ -17,6 +17,7 @@
 #include "include/api/model.h"
 #include "include/api/types.h"
 #include "include/api/context.h"
+#include "include/api/net.h"
 #include "include/api/callback/callback.h"
 #include "include/api/dual_abi_helper.h"
 #include "src/cxx_api/model/model_impl.h"
@@ -25,6 +26,7 @@
 #include "src/common/log_adapter.h"
 #include "include/train/train_loop.h"
 #include "include/train/train_loop_callback.h"
+
 
 namespace mindspore {
 Status Model::Train(int epochs, std::shared_ptr<dataset::Dataset> ds, std::vector<TrainCallBack *> i_cbs) {

@@ -68,6 +68,7 @@ Net::Net(std::string name) {
 
 Net::Net() : Net("") {}
 
+
 Net::Net(const Graph &g) {
   auto net = NetImpl::GetNet(g);
   impl_ = net->impl_;
@@ -83,12 +84,6 @@ std::vector<Expr *> Net::construct(const std::vector<Expr *> &inputs) {
   return Expr::convert(out);
 }
 
-std::vector<Expr *> Net::add(const std::vector<Expr *> &inputs) {
-  auto in = Expr::convert(inputs);
-  auto out = impl_->net()->add(in);
-  return Expr::convert(out);
-}
-
 std::vector<Expr *> Net::operator()(const std::vector<Expr *> &inputs) {
   auto in = Expr::convert(inputs);
   auto x = construct(inputs);
@@ -98,7 +93,6 @@ std::vector<Expr *> Net::operator()(const std::vector<Expr *> &inputs) {
   impl_->net()->real_output_ = out;
   return x;
 }
-
 void Net::Register(Net *net, std::string &&name) {
   if (net != nullptr) {
     auto net_lite = net->impl_->net();
@@ -113,7 +107,6 @@ void Net::Register(Node *node, std::string &&name) {
     impl_->net()->Register(node_lite, std::move(name));
   }
 }
-
 std::shared_ptr<NodeSet> Net::trainable_params() {
   auto node_set = std::make_shared<NodeSet>();
   node_set->set_ = impl_->net()->trainable_params();

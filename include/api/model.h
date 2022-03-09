@@ -29,12 +29,13 @@
 #include "include/api/cell.h"
 #include "include/api/cfg.h"
 #include "include/api/dual_abi_helper.h"
-#include "include/api/net.h"
 
 namespace mindspore {
 class ModelImpl;
 class Metrics;
 class Net;
+class Node;
+class Expr;
 
 namespace dataset {
 class Dataset;

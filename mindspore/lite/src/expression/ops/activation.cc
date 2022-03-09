@@ -17,25 +17,9 @@
 #include "nnacl/fp32/activation_fp32.h"
 #include "src/expression/import.h"
 #include "src/expression/ops.h"
-#include "include/api/net.h"
 #include "src/cxx_api/expression/node_impl.h"
 
 namespace mindspore {
-namespace NN {
-Node *Relu() {
-  auto lite_node = lite::NN::Relu();
-  return NodeImpl::Connect(lite_node);
-}
-Node *ReLU6() {
-  auto lite_node = lite::NN::ReLU6();
-  return NodeImpl::Connect(lite_node);
-}
-
-Node *Sigmoid() {
-  auto lite_node = lite::NN::Sigmoid();
-  return NodeImpl::Connect(lite_node);
-}
-}  // namespace NN
 
 namespace lite {
 ActM::ActM(schema::ActivationType type) : Node() {

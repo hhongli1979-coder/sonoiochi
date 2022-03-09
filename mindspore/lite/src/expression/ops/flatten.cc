@@ -19,16 +19,10 @@
 #include "inner/model_generated.h"
 #include "src/expression/import.h"
 #include "src/expression/ops.h"
-#include "include/api/net.h"
+
 #include "src/cxx_api/expression/node_impl.h"
 #include "nnacl/op_base.h"
 namespace mindspore {
-namespace NN {
-Node *Flatten() {
-  auto lite_node = lite::NN::Flatten();
-  return NodeImpl::Connect(lite_node);
-}
-}  // namespace NN
 
 namespace lite {
 FlattenM::FlattenM(int dummy) {

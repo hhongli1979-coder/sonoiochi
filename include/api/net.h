@@ -65,7 +65,7 @@ class Node : public NetBase {
   std::shared_ptr<NodeImpl> impl_ = nullptr;
 };
 
-class MS_API Net : public NetBase, public std::enable_shared_from_this<Net> {
+class Net : public NetBase, public std::enable_shared_from_this<Net> {
  public:
   Net();
   virtual ~Net();
@@ -84,7 +84,7 @@ class MS_API Net : public NetBase, public std::enable_shared_from_this<Net> {
   ///
   /// \return expression vector (single element)
 
-  std::vector<Expr *> add(const std::vector<Expr *> &inputs);
+  // std::vector<Expr *> add(const std::vector<Expr *> &inputs);
   /// \brief Execution operator. Connect inputs to outputs via user defined construct
   ///
   /// \return expression vector
@@ -116,26 +116,14 @@ class MS_API Net : public NetBase, public std::enable_shared_from_this<Net> {
   friend NetData;
   std::shared_ptr<NetImpl> impl_;
 };
-
 namespace NN {
-Net *Sequential();
-Net *NetWithLoss(Net *net, Node *loss);
-Graph *GraphWithLoss(Graph *g, Node *loss);
-Node *Adam(std::shared_ptr<NodeSet> learn, const AdamConfig &cfg);
-Node *Add();
-Node *BatchNorm2D(int outp, float momentum = 0.1, float epsilon = 1e-5f);
-Node *Conv2D(const ConvConfig &cfg);
-Node *Dense(const DenseConfig &cfg);
-Node *DropOut(float keep_ratio = 0.5);
+  Net *NetWithLoss(Net *net, Node *loss);
+  Graph *GraphWithLoss(Graph *g, Node *loss);
+  Node *Adam(std::shared_ptr<NodeSet> learn, const AdamConfig &cfg);
+  Node *SoftmaxCrossEntropy(const SoftMaxCrossEntropyCfg &cfg);
 std::unique_ptr<Node> Input(std::vector<int> dims, DataType data_type = DataType::kNumberTypeFloat32, int fmt = NHWC);
-Node *ReduceMean(bool keep_dims, const std::vector<int> &dims);
-Node *Relu();
-Node *ReLU6();
-Node *Sigmoid();
-Node *Softmax(int axis = -1);
-Node *SoftmaxCrossEntropy(const SoftMaxCrossEntropyCfg &cfg);
-Node *MaxPool2D(const PoolingConfig &cfg);
-Node *Flatten();
+
+
 };  // namespace NN
 }  // namespace mindspore
 #endif  // INCLUDE_API_NET_H_

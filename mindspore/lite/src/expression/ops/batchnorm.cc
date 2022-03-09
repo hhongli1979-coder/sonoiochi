@@ -20,16 +20,9 @@
 #include "nnacl/fp32_grad/batch_norm.h"
 #include "src/expression/import.h"
 #include "src/expression/ops.h"
-#include "include/api/net.h"
 #include "src/cxx_api/expression/node_impl.h"
 
 namespace mindspore {
-namespace NN {
-Node *BatchNorm2D(int outp, float momentum, float epsilon) {
-  auto lite_node = lite::NN::BatchNorm2D(outp, momentum, epsilon);
-  return NodeImpl::Connect(lite_node);
-}
-}  // namespace NN
 
 namespace lite {
 BatchNorm2dM::BatchNorm2dM(int outp, float momentum, float epsilon) {

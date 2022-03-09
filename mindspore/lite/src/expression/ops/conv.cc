@@ -23,16 +23,9 @@
 #include "inner/model_generated.h"
 #include "src/expression/import.h"
 #include "src/expression/ops.h"
-#include "include/api/net.h"
 #include "src/cxx_api/expression/node_impl.h"
 
 namespace mindspore {
-namespace NN {
-Node *Conv2D(const ConvConfig &cfg) {
-  auto lite_node = lite::NN::Conv2D(cfg);
-  return NodeImpl::Connect(lite_node);
-}
-}  // namespace NN
 namespace lite {
 ConvM::ConvM(const ConvConfig &cfg) : Node() {
   auto op_param = calloc(1, sizeof(ConvParameter));

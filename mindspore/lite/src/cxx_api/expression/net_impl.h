@@ -22,11 +22,11 @@
 #include <memory>
 #include <vector>
 #include <utility>
-#include "include/api/net.h"
 #include "include/api/cfg.h"
 #include "include/api/data_type.h"
 #include "include/api/graph.h"
 #include "include/api/status.h"
+#include "include/api/net.h"
 #include "src/cxx_api/expression/node_impl.h"
 #include "src/cxx_api/graph/net_data.h"
 #include "src/expression/net.h"

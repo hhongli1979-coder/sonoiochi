@@ -23,20 +23,10 @@
 #include "src/expression/ops_utils.h"
 #include "src/expression/import.h"
 #include "nnacl/reduce_parameter.h"
-#include "include/api/net.h"
 #include "src/cxx_api/expression/node_impl.h"
 
 namespace mindspore {
-namespace NN {
-Node *ReduceSum(bool keep_dims, const std::vector<int> &axis) {
-  auto lite_node = lite::NN::ReduceSum(keep_dims, axis);
-  return NodeImpl::Connect(lite_node);
-}
-Node *ReduceMean(bool keep_dims, const std::vector<int> &axis) {
-  auto lite_node = lite::NN::ReduceMean(keep_dims, axis);
-  return NodeImpl::Connect(lite_node);
-}
-}  // namespace NN
+
 namespace lite {
 ReduceM::ReduceM(schema::ReduceMode mode, bool keep_dims, const std::vector<int> &axis) : Node() {
   expr()->SetSize(C2NUM);

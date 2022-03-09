@@ -20,16 +20,9 @@
 #include "inner/model_generated.h"
 #include "src/expression/import.h"
 #include "src/expression/ops.h"
-#include "include/api/net.h"
 #include "src/cxx_api/expression/node_impl.h"
 
 namespace mindspore {
-namespace NN {
-Node *DropOut(float ratio) {
-  auto lite_node = lite::NN::DropOut(ratio);
-  return NodeImpl::Connect(lite_node);
-}
-}  // namespace NN
 namespace lite {
 DropOutM::DropOutM(float ratio) {
   auto param = reinterpret_cast<DropoutParameter *>(calloc(1, sizeof(DropoutParameter)));

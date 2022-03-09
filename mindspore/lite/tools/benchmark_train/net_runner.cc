@@ -37,6 +37,7 @@
 #include "include/dataset/vision_lite.h"
 #include "include/dataset/transforms.h"
 #include "include/api/cfg.h"
+#include "include/api/net.h"
 
 using mindspore::AccuracyMetrics;
 using mindspore::Model;
