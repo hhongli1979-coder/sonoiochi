@@ -334,32 +334,32 @@ functional算子是经过初始化后的Primitive，可以直接作为函数使�
     :nosignatures:
     :template: classtemplate.rst
 
-    mindspore.ops.batch_dot
-    mindspore.ops.clip_by_global_norm
-    mindspore.ops.clip_by_value
-    mindspore.ops.core
-    mindspore.ops.count_nonzero
-    mindspore.ops.cummin
-    mindspore.ops.dot
-    mindspore.ops.gamma
-    mindspore.ops.grad
+    mindspore.ops.func_batch_dot
+    mindspore.ops.func_clip_by_global_norm
+    mindspore.ops.func_clip_by_value
+    mindspore.ops.func_core
+    mindspore.ops.func_count_nonzero
+    mindspore.ops.func_cummin
+    mindspore.ops.func_dot
+    mindspore.ops.func_gamma
+    mindspore.ops.func_grad
     mindspore.ops.GradOperation
     mindspore.ops.HyperMap
-    mindspore.ops.jvp
-    mindspore.ops.laplace
+    mindspore.ops.func_jvp
+    mindspore.ops.func_laplace
     mindspore.ops.Map
-    mindspore.ops.matmul
-    mindspore.ops.multinomial
+    mindspore.ops.func_matmul
+    mindspore.ops.func_multinomial
     mindspore.ops.MultitypeFuncGraph
-    mindspore.ops.narrow
-    mindspore.ops.normal
-    mindspore.ops.poisson
-    mindspore.ops.repeat_elements
-    mindspore.ops.select
-    mindspore.ops.sequence_mask
-    mindspore.ops.tensor_dot
-    mindspore.ops.uniform
-    mindspore.ops.vjp
+    mindspore.ops.func_narrow
+    mindspore.ops.func_normal
+    mindspore.ops.func_poisson
+    mindspore.ops.func_repeat_elements
+    mindspore.ops.func_select
+    mindspore.ops.func_sequence_mask
+    mindspore.ops.func_tensor_dot
+    mindspore.ops.func_uniform
+    mindspore.ops.func_vjp
 
 原语
 -----
