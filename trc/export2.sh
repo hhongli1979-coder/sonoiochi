@@ -12,3 +12,4 @@ git branch -D export_${name}
 git checkout -b export_${name} upstream/master
 git apply --binary export.diff
 git add $(cat ${branch}.add) 
+git commit -a
