@@ -876,7 +876,13 @@ class SideEffectFinder {
     if (cnode->size() < min_call_node_size) {
       MS_LOG(EXCEPTION) << "Invalid call node: " << cnode->DebugString();
     }
-    auto func_graph = GetValueNode<FuncGraphPtr>(cnode->inputs().at(1));
+    FuncGraphPtr func_graph = nullptr;
+    auto prim = GetPrimitive(cnode);
+    if (IsPrimitiveEquals(prim, prim::kPrimCall)) {
+      func_graph = GetValueNode<FuncGraphPtr>(cnode->input(1));
+    } else if (IsValueNode<FuncGraph>(cnode->input(0))) {
+      func_graph = GetValueNode<FuncGraphPtr>(cnode->input(0));
+    }
     if (func_graph == nullptr) {
       MS_LOG(EXCEPTION) << "Invalid call node: " << cnode->DebugString();
     }
@@ -893,8 +899,10 @@ class SideEffectFinder {
         return {EffectInfo::kDetected, false, false, false};
       }
       // Special handling for 'call' cnode.
-      if (IsPrimitiveEquals(prim, prim::kPrimCall)) {
-        return GetCallEffectInfo(cnode);
+      if (IsPrimitiveEquals(prim, prim::kPrimCall) || IsValueNode<FuncGraph>(cnode->input(0)) {
+        auto info = GetCallEffectInfo(cnode);
+        info.load = info.load || HasRefInput(cnode);
+        return info;
       }
       auto info = GetPrimEffectInfo(prim);
       if (!info.memory && !IsKeepRef(prim)) {
