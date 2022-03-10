@@ -1187,7 +1187,7 @@ class DataFrame(PlanOpMixin):
 
     def iterrows(self):
         def wrap_row(r):
-            return r.name, r
+            return r.backend_frame.partitions[0, 0].get().name, r
 
         iterator = DataFrameIterator(self, 0, wrap_row)
         for v in iterator:
