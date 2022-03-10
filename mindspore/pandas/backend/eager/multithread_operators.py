@@ -18,7 +18,7 @@ from mindspore.pandas.util import *
 
 from .partition import Partition
 ## These operators do not have parallel implementation, fall back to single thread
-from .partition_operators import to_pandas, to_numpy, mask, indexing_mask, get_axis_repart_range, values, get_axis_split_points
+from .partition_operators import to_pandas, to_numpy, mask, get_axis_repart_range, values, get_axis_split_points
 
 def map(partitions, map_func):
     output_partitions = np.ndarray(partitions.shape, dtype=object)
