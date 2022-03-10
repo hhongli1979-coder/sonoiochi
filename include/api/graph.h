@@ -35,6 +35,7 @@ class MS_API Graph {
   explicit Graph(const std::shared_ptr<GraphData> &graph_data);
   explicit Graph(std::shared_ptr<GraphData> &&graph_data);
   explicit Graph(std::nullptr_t);
+  ~Graph();
   explicit Graph(Type executable);
   explicit Graph(Net *net);
 
