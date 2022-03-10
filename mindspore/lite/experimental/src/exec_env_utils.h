@@ -22,7 +22,7 @@
 #include "src/common/log_adapter.h"
 #include "src/common/log_util.h"
 
-namespace mindspore::lite::experiment {
+namespace mindspore::lite::experimental {
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -32,6 +32,6 @@ int DefaultThreadPoolParallelLunch(void *threadPool, void *task, void *param, in
 #ifdef __cplusplus
 }
 #endif
-}  // namespace mindspore::lite::experiment
+}  // namespace mindspore::lite::experimental
 
 #endif  // MINDSPORE_LITE_EXPERIMENTAL_SRC_EXEC_ENV_UTILS_H_

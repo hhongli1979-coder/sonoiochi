@@ -21,6 +21,14 @@ typedef struct CoreFuncs {
   int pack;
   int byte;
   void (*InitMatmulTileCount)(int *row_tile, int *deep_tile, int *col_tile);
+  void (*PackNcX)(const void *src, void *dst, int batch, int plane, int channel);
+  void (*UnPackNcX)(const void *src, void *dst, int batch, int plane, int channel);
+  void (*PackLeft)(float *dst, float const *src, size_t row, size_t deep, size_t src_stride);
+  void (*PackRight)(const void *src, void *dst, int batch, int plane, int channel);
+  void (*Matmul)(float *c_ptr, const float *a_ptr, const float *b_ptr, const float *bias, size_t row, size_t deep,
+                 size_t col, size_t dst_stride, float min, float max);
+  void (*MatMulRes)(float *c_ptr, const float *a_ptr, const float *b_ptr, const float *bias, size_t row, size_t deep,
+                    size_t col, size_t dst_stride, float min, float max);
 } CoreFuncs;
 
 typedef struct ExecEnv {

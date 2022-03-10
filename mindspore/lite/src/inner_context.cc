@@ -115,9 +115,9 @@ void InnerContext::InitExperimentExecEnv() {
 #ifdef MSLITE_ENABLE_EXPERIMENT_KERNEL
   GetExecEnv()->allocator = this->allocator.get();
   GetExecEnv()->threadPool = this->thread_pool_;
-  GetExecEnv()->alloc = experiment::DefaultAllocatorMalloc;
-  GetExecEnv()->free = experiment::DefaultAllocatorFree;
-  GetExecEnv()->parallelLaunch = experiment::DefaultThreadPoolParallelLunch;
+  GetExecEnv()->alloc = experimental::DefaultAllocatorMalloc;
+  GetExecEnv()->free = experimental::DefaultAllocatorFree;
+  GetExecEnv()->parallelLaunch = experimental::DefaultThreadPoolParallelLunch;
 #endif
 }
 

@@ -16,7 +16,7 @@
 
 #include "experimental/src/exec_env_utils.h"
 
-namespace mindspore::lite::experiment {
+namespace mindspore::lite::experimental {
 void *DefaultAllocatorMalloc(void *allocator, size_t sz) {
   if (allocator == nullptr || sz == 0) {
     MS_LOG(ERROR) << "in param invalid";
@@ -43,4 +43,4 @@ int DefaultThreadPoolParallelLunch(void *threadPool, void *task, void *param, in
   }
   return pool->ParallelLaunch((TaskFunc)task, param, taskNr);
 }
-}  // namespace mindspore::lite::experiment
+}  // namespace mindspore::lite::experimental

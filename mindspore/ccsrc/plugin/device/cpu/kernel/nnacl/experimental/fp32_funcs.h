@@ -24,7 +24,7 @@ extern "C" {
 
 void InitFp32Funcs(CoreFuncs *funcs_);
 
-void GetPostParameters(ActType act, float *post_param);
+void GetPostParameters(ActType act, float *min, float *max);
 
 #ifdef __cplusplus
 }

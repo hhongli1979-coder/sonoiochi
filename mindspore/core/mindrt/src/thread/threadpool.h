@@ -60,6 +60,7 @@ constexpr int kThreadIdle = 2;  // idle, the thread is waiting
 
 typedef int (*TaskFunc)(void *param, int task_id, float l, float r);
 using Func = std::function<int(void *, int, float, float)>;
+
 using Content = void *;
 
 typedef struct Task {

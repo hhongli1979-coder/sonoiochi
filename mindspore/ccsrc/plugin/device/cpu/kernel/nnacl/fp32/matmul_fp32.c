@@ -836,6 +836,7 @@ void RowMajor2Col6Major(const float *src_ptr, float *dst_ptr, int row, int col) 
   }
 }
 
+#ifndef ENABLE_ARM64
 void RowMajor2Col4Major(const float *src_ptr, float *dst_ptr, int row, int col) {
   int total_row = UP_ROUND(row, C4NUM);
   int row4 = row / C4NUM * C4NUM;
@@ -930,6 +931,7 @@ void RowMajor2Col4Major(const float *src_ptr, float *dst_ptr, int row, int col) 
     dst_r += 1;
   }
 }
+#endif
 
 #ifndef ENABLE_ARM
 void MatVecMulFp32(const float *a, const float *b, float *c, const float *bias, int act_type, int depth, int col) {
