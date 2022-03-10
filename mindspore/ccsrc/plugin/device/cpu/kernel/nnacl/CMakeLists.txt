@@ -37,8 +37,14 @@ file(GLOB KERNEL_SRC
     ${NNACL_DIR}/infer/*.c
     ${NNACL_DIR}/base/*.c
     ${NNACL_DIR}/fp32_grad/*.c
-    #${NNACL_DIR}/experiment/HPC-generator/*.c
 )
+
+if(MSLITE_ENABLE_EXPERIMENT_KERNEL)
+    file(GLOB EXPERIMENT_SRC
+        ${NNACL_DIR}/experiment/*.c)
+    set(KERNEL_SRC ${KERNEL_SRC} ${EXPERIMENT_SRC})
+endif()
+
 if(NOT MSLITE_ENABLE_RUNTIME_PASS)
   list(REMOVE_ITEM KERNEL_SRC ${NNACL_DIR}/infer/shape_fusion_infer.c)
 endif()
