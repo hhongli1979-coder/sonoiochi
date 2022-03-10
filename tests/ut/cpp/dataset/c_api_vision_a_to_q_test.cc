@@ -306,7 +306,7 @@ TEST_F(MindDataTestPipeline, TestCenterCropBatch) {
   while (row.size() != 0) {
     i++;
     auto image = row["image"];
-    MS_LOG(WARNING) << "Tensor image shape: " << image.Shape();
+    MS_LOG(INFO) << "Tensor image shape: " << image.Shape();
     ASSERT_OK(iter->GetNextRow(&row));
   }
 

@@ -324,8 +324,8 @@ class BoundingBoxAugment(ImageTensorOperation):
 
 class CenterCrop(ImageTensorOperation):
     """
-    Crop the input image at the center to the given size. If input image size is smaller than output size,
-    input image will be padded with 0 before cropping.
+    Crop the input image or video at the center to the given size. If input's size is smaller than output size,
+    input will be padded with 0 before cropping.
 
     Args:
         size (Union[int, sequence]): The output size of the cropped image.
@@ -336,7 +336,7 @@ class CenterCrop(ImageTensorOperation):
     Raises:
         TypeError: If `size` is not of type integer or sequence.
         ValueError: If `size` is less than or equal to 0.
-        RuntimeError: If given tensor shape is not <H, W> or <H, W, C>.
+        RuntimeError: If given tensor shape is not <H, W>, or <.., H, W, C>.
 
     Supported Platforms:
         ``CPU``
@@ -350,6 +350,15 @@ class CenterCrop(ImageTensorOperation):
         >>> transforms_list2 = [c_vision.Decode(), c_vision.CenterCrop((60, 40))]
         >>> image_folder_dataset_1 = image_folder_dataset_1.map(operations=transforms_list2,
         ...                                                     input_columns=["image"])
+        >>> # crop videos to a square, this example use a batch of images to simulate videos,
+        >>> # you can construct your own input as long as it has shape <.., H, W, C>
+        >>> decode_op = C_vision.Decode()
+        >>> image_folder_dataset = image_folder_dataset.map(operations=decode_op,
+        >>>     input_columns=["image"])
+        >>> image_folder_batch = image_folder_dataset.batch(batch_size=32)
+        >>> center_crop_op = c_vision.CenterCrop(50)
+        >>> # after that, you can iterate the image_folder_batch to get batched centerCropped images
+        >>> image_folder_batch = image_folder_batch.map(operations=center_crop_op)
     """
 
     @check_center_crop
