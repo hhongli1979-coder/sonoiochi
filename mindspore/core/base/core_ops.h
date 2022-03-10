@@ -182,6 +182,7 @@ constexpr auto kCSRGather = "CSRGather";
 constexpr auto kCSR2COO = "CSR2COO";
 constexpr auto kCOO2CSR = "COO2CSR";
 constexpr auto kCSRDiv = "CSRDiv";
+constexpr auto kSparseSplit = "SparseSplit";
 
 // Meta Function Graph
 constexpr auto kJ = "J";

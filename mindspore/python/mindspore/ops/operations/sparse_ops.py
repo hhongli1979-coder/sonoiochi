@@ -185,3 +185,15 @@ class SparseTensorDenseMatmul(PrimitiveWithInfer):
                'dtype': values['dtype'],
                'value': None}
         return out
+
+
+class SparseSplit(Primitive):
+    @prim_attr_register
+    def __init__(self,num_split=1):
+        """Initialize SparseSplit."""
+        self.add_prim_attr("cust_aicpu", self.name)
+        self.init_prim_io_names(inputs=['split_dim', 'indices', 'values', 'shape'], outputs=['y_indices','y_values','y_shape'])
+        self.num_split=num_split
+        self.add_prim_attr('num_split', self.num_split)
+        validator.check_value_type("num_split",num_split, [int], self.name)
+
