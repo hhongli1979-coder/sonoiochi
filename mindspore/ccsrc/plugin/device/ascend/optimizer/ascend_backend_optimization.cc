@@ -89,6 +89,7 @@
 #include "plugin/device/ascend/optimizer/format_type/change_axis_of_reduce_kernel.h"
 #include "plugin/device/ascend/optimizer/format_type/convert_cast_format.h"
 #include "plugin/device/ascend/optimizer/format_type/set_fracz_group_attr.h"
+#include "plugin/device/ascend/optimizer/format_type/add_retype_attr_for_matmul.h"
 #include "backend/common/pass/getitem_tuple.h"
 #include "backend/common/pass/optimize_dependence.h"
 #include "backend/common/pass/erase_visit_attr.h"
@@ -467,6 +468,7 @@ void AscendBackendOptimization(const std::shared_ptr<session::KernelGraph> &kern
   other_pm->AddPass(std::make_shared<RefreshParameterFormat>());
   other_pm->AddPass(std::make_shared<SplitOpOptimizer>());
   other_pm->AddPass(std::make_shared<SetFraczGroupAttr>());
+  other_pm->AddPass(std::make_shared<AddRetypeAttrForMatMul>());
   optimizer->AddPassManager(other_pm);
   (void)optimizer->Optimize(kernel_graph);
   kernel_graph->SetExecOrderByDefault();
