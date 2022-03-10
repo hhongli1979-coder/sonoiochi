@@ -34,7 +34,7 @@ using mindspore::dataset::Dataset;
 class NetRunner {
  public:
   int Main();
-  bool ReadArgs(int argc, char *argv[]);
+  bool ReadArgs(int argc, char **argv);
   ~NetRunner();
 
  private:
@@ -60,6 +60,8 @@ class NetRunner {
   int virtual_batch_ = -1;
   int save_checkpoint_ = 0;
   int batch_size_ = 32;
+  bool build_expr_ = false;
+  bool sparse_sf_ = false;
   int h_ = 32;
   int w_ = 32;
 };

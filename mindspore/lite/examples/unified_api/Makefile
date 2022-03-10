@@ -10,13 +10,13 @@ else
   LHIAILIB:=
 endif
 
-SRC:=src/net_runner.cc
+SRC:=src/net_runner.cc src/lenet.cc
 OBJ:=$(SRC:.cc=.o)
 
 INF_SRC:=src/inference.cc
 INF_OBJ:=$(INF_SRC:.cc=.o)
 
-CFLAGS := -Ofast -std=c++17  \
+CFLAGS := -Ofast -std=c++17 -fno-rtti \
 	-I . \
         -I ./msl/runtime \
         -I ./msl/runtime/include \

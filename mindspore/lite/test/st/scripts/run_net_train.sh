@@ -1,6 +1,6 @@
 #!/bin/bash
 source ./scripts/base_functions.sh
-version=1.5.0
+version=1.6.1
 
 # Run Export on x86 platform and create output test files:
 docker_image=mindspore_build:210301
@@ -60,6 +60,9 @@ function Run_Converter() {
             model_prefix="${line_array[0]}_head"
             model_name=${line_array[0]}'_head'
         fi
+        if [[ "${expression}" == "1" ]]; then
+            model_prefix="${model_name}_fwd"
+        fi
         if [[ ${check_convert} == "1" ]]; then
             ms_file=$ms_models_path'/'$model_name'.ms'
             if [ -f "$ms_file" ]; then
@@ -67,9 +70,10 @@ function Run_Converter() {
                 continue
             fi
         fi
+        
         echo ${model_name} >> "${run_converter_log_file}"
-        echo './converter_lite  --fmk=MINDIR --modelFile='${models_path}'/'${model_prefix}'.mindir --outputFile='${ms_models_path}'/'${model_name}' --trainModel=true' ${WEIGHT_QUANT} >> "${run_converter_log_file}"
-        ./converter_lite --fmk=MINDIR --modelFile=${models_path}/${model_prefix}.mindir --outputFile=${ms_models_path}/${model_name} --trainModel=true ${WEIGHT_QUANT}
+        echo './converter_lite  --fmk=MINDIR --modelFile='${models_path}'/'${model_prefix}'.mindir --outputFile='${ms_models_path}'/'${model_name}' --trainModel=true' ${WEIGHT_QUANT} ${no_opt} >> "${run_converter_log_file}"
+        ./converter_lite --fmk=MINDIR --modelFile=${models_path}/${model_prefix}.mindir --outputFile=${ms_models_path}/${model_name} --trainModel=true ${WEIGHT_QUANT} ${no_opt}
         if [ $? = 0 ]; then
             converter_result='converter mindspore '${model_name}' pass';echo ${converter_result} >> ${run_converter_result_file}
         else
@@ -82,7 +86,7 @@ function Run_Converter() {
             model_name=${line_array[0]}'_bb'
             echo ${model_name} >> "${run_converter_log_file}"
             echo './converter_lite  --fmk=MINDIR --modelFile='${models_path}'/'${model_name}'.mindir --outputFile='${ms_models_path}'/'${model_name} ${WEIGHT_QUANT} >> "${run_converter_log_file}"
-            ./converter_lite --fmk=MINDIR --modelFile=${models_path}/${model_prefix}.mindir --outputFile=${ms_models_path}/${model_name} ${WEIGHT_QUANT}
+            ./converter_lite --fmk=MINDIR --modelFile=${models_path}/${model_prefix}.mindir --outputFile=${ms_models_path}/${model_name} ${WEIGHT_QUANT} 
             if [ $? = 0 ]; then
                 converter_result='converter mindspore '${model_name}' pass';echo ${converter_result} >> ${run_converter_result_file}
             else
@@ -103,8 +107,11 @@ function should_run_example() {
       continue
     fi
     if [[ $model_name == "$1" ]]; then
-      if [[ ${line_array[1]} == "code_example" ]]; then
+      if [[ "${line_array[1]}" == "code_example" ]]; then
         ret=1
+      fi
+      if [[ "${line_array[2]}" == "expression" ]]; then
+        ret=2
       fi
     fi
   done < ${models_ms_train_config}
@@ -131,6 +138,9 @@ function parse_line() {
     enable_transfer=0
     suffix_print=""
     check_convert=0
+    do_api=false
+    no_opt="--NoFusion=false"
+    expression=0
     model_name=${line_array[0]}_train
     while [[ $i < ${#line_array[@]} ]] ; do
         case ${line_array[i]} in
@@ -174,6 +184,12 @@ function parse_line() {
             i=$(($i+1))
             inputShapes=${line_array[i]}
             ;;
+          "expression")
+            model_name="${line_array[0]}_expr"
+            do_api=true
+            no_opt="--NoFusion=true"
+            expression=1
+            ;;
           *)
             check=`echo "${line_array[i]}" | grep -E '^\-?[0-9]*\.?[0-9]+$'`
             if [ "${check}" != "" ] ; then
@@ -197,11 +213,15 @@ function Run_x86() {
         
         LFS=" " read -r -a line_array <<< ${line}
         local model_prefix=${line_array[0]}
+        
         local log_suffix="_train"
         parse_line x86
         if [[ "$?" == "1" ]]; then continue; fi
         if [[ $model_name == \#* ]]; then
           continue
+        fi
+        if [[ "${expression}" == "1" ]]; then
+            model_prefix=${model_prefix}_expr
         fi
         local model_file="${ms_models_path}/${model_name}.ms"
         local bb_model_file=""
@@ -233,7 +253,8 @@ function Run_x86() {
             --exportFile=${export_file} \
             --virtualBatch=${virtual_batch} \
             --inputShapes=${inputShapes} \
-            --lossName=${loss_name} " >> ${run_x86_log_file}
+            --lossName=${loss_name}  \
+            --unifiedApi=${do_api}" >> ${run_x86_log_file}
         ${run_valgrind} ./tools/benchmark_train/benchmark_train \
             --modelFile=${model_file} \
             --bbModelFile=${bb_model_file} \
@@ -243,7 +264,8 @@ function Run_x86() {
             --exportFile=${export_file} \
             --virtualBatch=${virtual_batch} \
             --inputShapes=${inputShapes} \
-            --lossName=${loss_name} >> "${run_x86_log_file}"
+            --lossName=${loss_name} \
+            --unifiedApi=${do_api} >> "${run_x86_log_file}"
         if [ $? = 0 ]; then
             run_result='x86'${log_suffix}': '${model_name}''${suffix_print}' pass'; echo ${run_result} >> ${run_benchmark_train_result_file}
         else
@@ -374,7 +396,8 @@ function Run_arm() {
         --exportFile=${export_file} \
         --virtualBatch=${virtual_batch} \
         --inputShapes=${inputShapes} \
-        --lossName=${loss_name}
+        --lossName=${loss_name} \
+        --unifiedApi=${do_api}
 ENDM
 )
         echo "${adb_cmd}" >> ${run_arm_log_file}
@@ -429,11 +452,16 @@ function Run_CodeExamples() {
 
       should_run_example "unified_api"
       should_run=$?
+      local expression_flag=""
+      if [[ "$should_run" == "2" ]]; then
+        expression_flag="-x"
+        should_run=1
+      fi
       if [[ "$should_run" == "1" ]]; then
         cd ${basepath}/../../examples/unified_api || exit 1
         chmod 777 ./prepare_and_run.sh
         chmod 777 ./*/*.sh
-        ./prepare_and_run.sh -D ${datasets_path}/mnist -r ${tarball_path} -t ${target} -m ${models_path}/code_example.mindir -e 1 >> ${run_code_examples_log_file}
+        ./prepare_and_run.sh -D ${datasets_path}/mnist -r ${tarball_path} -t ${target} -m ${models_path}/code_example.mindir -e 1 ${expression_flag} >> ${run_code_examples_log_file}
         if [ "$?" != "0" ]; then
           echo "Unified API prepare_and_run.sh failed"
           exit 1

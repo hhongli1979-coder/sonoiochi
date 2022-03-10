@@ -8,7 +8,9 @@ set(COMMON_SRC
 add_executable(benchmark_train
         ${CMAKE_CURRENT_SOURCE_DIR}/main.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/net_train.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/net_runner.cc
         ${COMMON_SRC})
+
 if(WIN32)
     add_dependencies(benchmark_train fbs_src mindspore-lite_static mindspore-lite-train_static)
 else()

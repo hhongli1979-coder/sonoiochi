@@ -44,13 +44,19 @@ int Conv2dGradInputInferShape(const TensorC *const *inputs, size_t inputs_size, 
   if (data_size != 4) {
     return NNACL_ERR;
   }
+
   int shape[MAX_SHAPE_SIZE];
-  const int nchw2nhwc[4] = {0, 2, 3, 1};
-  for (size_t i = 0; i < data_size; i++) {
-    shape[i] = *((int *)(inputs[2]->data_) + nchw2nhwc[i]);
+  if (inputs[THIRD_INPUT]->format_ == Format_NCHW || inputs[THIRD_INPUT]->format_ == Format_KCHW) {
+    const int nchw2nhwc[4] = {0, 2, 3, 1};
+    for (size_t i = 0; i < data_size; i++) {
+      shape[i] = *((int *)(inputs[2]->data_) + nchw2nhwc[i]);
+    }
+  } else if (inputs[THIRD_INPUT]->format_ == Format_NHWC || inputs[THIRD_INPUT]->format_ == Format_KHWC) {
+    memcpy(shape, inputs[THIRD_INPUT]->data_, data_size * sizeof(int));
+  } else {
+    return NNACL_ERR;
   }
   SetShapeArray(out, shape, data_size);
-
   return NNACL_OK;
 }
 
