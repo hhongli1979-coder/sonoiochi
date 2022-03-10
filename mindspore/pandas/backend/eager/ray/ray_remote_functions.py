@@ -8,11 +8,15 @@ import mindspore.pandas.backend.eager.ds_partition as partition
 #-------------------------------
 @ray.remote(num_returns=2)
 def _remote_apply_func(data, func, *args, **kwargs):
-    output = func(data)
+    output = func(data, *args, **kwargs)
     if isinstance(output, pandas.Series):
         meta_data = partition.RemoteMetaData(len(output.index), 1, type(output))
     elif isinstance(output, list):
         meta_data = partition.RemoteMetaData(len(output), 1, type(output))
+    elif output is None and isinstance(data, pandas.Series):
+        meta_data = partition.RemoteMetaData(len(data.index), 1, type(data))
+    elif output is None and isinstance(data, pandas.DataFrame):
+        meta_data = partition.RemoteMetaData(len(data.index), len(data.columns), type(data))
     else:
         meta_data = partition.RemoteMetaData(len(output.index), len(output.columns), type(output))
     return output, meta_data
@@ -30,6 +34,10 @@ def _remote_apply_queue(data, func_id_list):
         meta_data = partition.RemoteMetaData(len(output.index), 1, type(output))
     elif isinstance(output, list):
         meta_data = partition.RemoteMetaData(len(output), 1, type(output))
+    elif output is None and isinstance(data, pandas.Series):
+        meta_data = partition.RemoteMetaData(len(data.index), 1, type(data))
+    elif output is None and isinstance(data, pandas.DataFrame):
+        meta_data = partition.RemoteMetaData(len(data.index), len(data.columns), type(data))
     else:
         meta_data = partition.RemoteMetaData(len(output.index), len(output.columns), type(output))
     return output, meta_data

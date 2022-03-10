@@ -474,7 +474,7 @@ def to_numpy(partitions, dtype, copy, na_value):
         to_numpy_partial = partial(pandas.Series.to_numpy, dtype=dtype, copy=copy, na_value=na_value)
         partitions = append_func_queue(partitions, to_numpy_partial)
         partitions = apply_func_queue(partitions)
-        return np.block([[part.get() for part in row_parts] for row_parts in partitions])
+        return np.block([part.get() for part in partitions[:, 0]])
     else:
         to_numpy_partial = partial(pandas.DataFrame.to_numpy, dtype=dtype, copy=copy, na_value=na_value)
         partitions = append_func_queue(partitions, to_numpy_partial)
@@ -496,3 +496,47 @@ def flush(partitions):
     while len(pending_ids) > 0:
         ready_ids, pending_ids = Scheduler.wait(pending_ids)
     return partitions
+
+
+def axis_partition_to_selected_indices(partitions, axis, func, indices, keep_reminding=False):
+    if partitions.size == 0:
+        return np.array([[]])
+
+    if keep_reminding:
+        selected_partitions = partitions
+    else:
+        selected_partitions = partitions if axis else partitions.T
+        selected_partitions = np.array([selected_partitions[i] for i in indices])
+        selected_partitions = selected_partitions if axis else selected_partitions.T
+
+    if axis == 0:
+        reminded_partitions = axis_partition(partitions, axis)[0]
+        applied_partitions = axis_partition(selected_partitions, axis)[0]
+    else:
+        reminded_partitions = axis_partition(partitions, axis)[:, 0]
+        applied_partitions = axis_partition(selected_partitions, axis)[:, 0]
+
+    func_id = Scheduler.put(func)
+    if not keep_reminding:
+        output_partitions = np.ndarray((len(applied_partitions), 1), dtype=object)
+        input_futures = {part.data_id: (part, j, indices[i]) for i, j, part in zip(indices, range(len(indices)), applied_partitions)}
+    else:
+        output_partitions = np.ndarray((len(reminded_partitions), 1), dtype=object)
+        input_futures = {part.data_id: (part, i, indices[i]) for i, part in zip(indices, applied_partitions[list(indices)])}
+
+    pending_ids = list(input_futures.keys())
+    while len(pending_ids) > 0:
+        ready_ids, pending_ids = Scheduler.wait(pending_ids)
+        for fid in ready_ids:
+            if fid in input_futures:
+                input_part, input_part_id, input_internal_indices = input_futures[fid][0], input_futures[fid][1], input_futures[fid][2]
+                output_part = input_part.apply(func_id, internal_indices=input_internal_indices)
+                output_partitions[input_part_id] = output_part
+
+    if keep_reminding:
+        ##fill up the output_partitions with the reminded_partitions
+        for i in range(len(reminded_partitions)):
+            if i not in indices:
+                output_partitions[i] = reminded_partitions[i]
+    result = output_partitions if axis else output_partitions.T
+    return result
