@@ -27,6 +27,7 @@
 #include "runtime/device/kernel_info.h"
 #include "kernel/kernel.h"
 #include "backend/common/session/kernel_graph.h"
+#include "backend/common/optimizer/platform.h"
 
 namespace mindspore {
 namespace opt {
