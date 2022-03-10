@@ -826,6 +826,25 @@ class _AutoParallelContext:
         self.check_context_handle()
         return self._context_handle.get_enable_alltoall()
 
+    def set_dataset_shuffle(self, dataset_shuffle):
+        """
+        Set the value of dataset shuffle. If True, the data batches between each device would be shuffled.
+        Default: False.
+
+        Args:
+            dataset_shuffle (bool): Enable/disable dataset shuffling.
+        """
+        self.check_context_handle()
+        if not isinstance(dataset_shuffle, bool):
+            raise TypeError("For 'set_auto_parallel_context().set_dataset_shuffle', the argument 'dataset_shuffle' "
+                            "must be bool, but got the type : {}.".format(type(dataset_shuffle)))
+        self._context_handle.set_dataset_shuffle(dataset_shuffle)
+
+    def get_dataset_shuffle(self):
+        """Get the value of enabling dataset shuffling."""
+        self.check_context_handle()
+        return self._context_handle.get_dataset_shuffle()
+
     def set_communi_parallel_mode(self, communi_parallel_mode):
         """
         Set communication parallel mode.
@@ -960,6 +979,7 @@ _set_auto_parallel_context_func_map = {
     "optimizer_weight_shard_aggregated_save": auto_parallel_context().set_optimizer_weight_shard_aggregated_save,
     "sharding_propagation": auto_parallel_context().set_sharding_propagation,
     "enable_alltoall": auto_parallel_context().set_enable_alltoall,
+    "dataset_shuffle": auto_parallel_context().set_dataset_shuffle,
     "comm_fusion": auto_parallel_context().set_comm_fusion}
 
 
@@ -986,6 +1006,7 @@ _get_auto_parallel_context_func_map = {
     "optimizer_weight_shard_aggregated_save": auto_parallel_context().get_optimizer_weight_shard_aggregated_save,
     "sharding_propagation": auto_parallel_context().get_sharding_propagation,
     "enable_alltoall": auto_parallel_context().get_enable_alltoall,
+    "dataset_shuffle": auto_parallel_context().get_dataset_shuffle,
     "comm_fusion": auto_parallel_context().get_comm_fusion}
 
 

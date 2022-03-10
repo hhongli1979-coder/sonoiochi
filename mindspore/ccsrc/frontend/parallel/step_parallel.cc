@@ -104,28 +104,6 @@ void SetAllReduceRecomputeFlag(const std::vector<AnfNodePtr> &new_node_input, co
   }
 }
 
-std::vector<AnfNodePtr> CreateInput(const Operator &op, const AnfNodePtr &node, const std::string &instance_name) {
-  MS_EXCEPTION_IF_NULL(node);
-  OperatorArgs arg_forward = op.second;
-  ValuePtr pyop_instance = CreateOpInstance(arg_forward.first, op.first, instance_name);
-  MS_EXCEPTION_IF_NULL(pyop_instance);
-  OperatorParams params = arg_forward.second;
-
-  std::vector<AnfNodePtr> new_node_input = {NewValueNode(pyop_instance), node};
-  if (!params.empty()) {
-    for (auto &param : params) {
-      AnfNodePtr val = NewValueNode(param.first.second);
-      MS_EXCEPTION_IF_NULL(val);
-      int64_t position = param.second;
-      (void)new_node_input.insert(new_node_input.begin() + position, val);
-    }
-  }
-
-  // if the op have 'group' attr, set the rank list name for the op
-  SetCommunicationOpGroupLabel(new_node_input);
-  return new_node_input;
-}
-
 AnfNodePtr GetAccuGrad(const std::vector<AnfNodePtr> &parameters, const std::string &weight_name) {
   for (auto &param : parameters) {
     if (!ParameterIsCloned(param)) {
@@ -927,6 +905,7 @@ void InsertAllReduceToNodeInput(const CNodePtr &node, const std::string &group, 
   }
 }
 
+
 FuncGraphPtr PynativeParallelGraph(const FuncGraphPtr &root, const std::vector<AnfNodePtr> &all_nodes) {
   FuncGraphPtr real_graph = root;
   for (auto &node : all_nodes) {
@@ -944,6 +923,154 @@ FuncGraphPtr PynativeParallelGraph(const FuncGraphPtr &root, const std::vector<A
     real_graph = GetValueNode<FuncGraphPtr>(cnode->input(1));
   }
   return real_graph;
+}
+
+void MakeVirtualDatasetShuffleNode(const CNodePtr &node, int64_t index) {
+  std::string instance_name = VIRTUAL_DATASET_SHUFFLE;
+  OperatorParams params;
+  OperatorAttrs attrs;
+  OperatorArgs args = std::make_pair(attrs, params);
+  Operator op = std::make_pair(VIRTUAL_DATASET_SHUFFLE, args);
+  auto func_graph = node->func_graph();
+  auto manager = func_graph->manager();
+  std::vector<AnfNodePtr> shuffle_input = CreateInput(op, node, instance_name);
+  CNodePtr shuffle_node = func_graph->NewCNode(shuffle_input);  // using NewCNode to create anfnode
+  MS_EXCEPTION_IF_NULL(shuffle_node);
+  ScopePtr scope = node->scope();
+  MS_EXCEPTION_IF_NULL(scope);
+  shuffle_node->set_scope(scope);
+  shuffle_node->set_in_forward_flag(true);
+  shuffle_input[0]->set_scope(scope);
+  Shapes shape_outputs = GetNodeShape(node);
+  std::vector<std::vector<int64_t>> stras;
+  if (!ParallelContext::GetInstance()->dataset_strategy().empty()) {
+    stras = {ParallelContext::GetInstance()->dataset_strategy()[index]};
+    stras[0][0] = 1;
+  } else {
+    std::vector<int64_t> stra_item(shape_outputs[0].size(), 1);
+    stras = {stra_item};
+  }
+  ValueTuplePtr in_strategy = MakeValue(stras)->cast<ValueTuplePtr>();
+  auto new_node_prim = GetValueNode<PrimitivePtr>(shuffle_input[0]);
+  new_node_prim->AddAttr(IN_STRATEGY, in_strategy);
+  new_node_prim->AddAttr(INDEX, MakeValue(index));
+  AbstractBasePtr shuffle_abstract = node->abstract()->Clone();
+  shuffle_node->set_abstract(shuffle_abstract);
+  (void)manager->Replace(node, shuffle_node);  // using Replace function to insert node
+}
+
+// dataset shoud be shard, and each sharding dim should be same.
+bool IsInsertVirtualDatasetShuffle() {
+  MS_EXCEPTION_IF_NULL(ParallelContext::GetInstance());
+  // context to control the dataset shuffle.
+  if (!ParallelContext::GetInstance()->dataset_shuffle()) {
+    return false;
+  }
+  auto dataset_strategy = ParallelContext::GetInstance()->dataset_strategy();
+  if (!dataset_strategy.empty()) {
+    if (dataset_strategy[0].empty()) {
+      return false;
+    }
+    int64_t dataset_shard_size = dataset_strategy[0][0];
+    for (auto shard_size : dataset_strategy) {
+      if (shard_size.empty() || shard_size[0] != dataset_shard_size) {
+        MS_LOG(ERROR)
+          << "The batch dim of dataset should be shard, and the sharding size of each input should be same.";
+        return false;
+      }
+    }
+    return true;
+  }
+  if (ParallelContext::GetInstance()->full_batch()) {
+    MS_LOG(ERROR) << "The batch dim of dataset should be shard, and the sharding size of each input should be same.";
+    return false;
+  }
+  return true;
+}
+
+void ReplaceVirtualRandIndex(const CNodePtr &selected_one) {
+  auto rand_prim = GetValueNode<PrimitivePtr>(selected_one->input(0));
+  auto attrs = rand_prim->attrs();
+  GenerateGraph gen_g = GenerateGraph(attrs);
+  if (gen_g.Init(selected_one) != SUCCESS) {
+    MS_LOG(EXCEPTION) << "GenerateGraph Init failed";
+  }
+  auto group_size_value = rand_prim->GetAttr("group_size");
+  auto group_index_value = rand_prim->GetAttr("group_index");
+  auto batch_size_value = rand_prim->GetAttr("batch_size");
+  MS_EXCEPTION_IF_NULL(group_size_value);
+  MS_EXCEPTION_IF_NULL(group_index_value);
+  int64_t group_size = GetValue<int64_t>(group_size_value);
+  int64_t group_index = GetValue<int64_t>(group_index_value);
+  int64_t total_batch_size = GetValue<int64_t>(batch_size_value);
+  int64_t per_batch_size = total_batch_size / group_size;
+  int64_t mask_value = g_device_manager->global_rank() == 0 ? 1 : 0;
+  Shape slice_begin = {group_index * per_batch_size};
+  Shape slice_end = {(group_index + 1) * per_batch_size};
+  Shape slice_strides = {1};
+  Attr rand_perm_attr_max_length = std::make_pair(MAX_LENGTH, MakeValue(total_batch_size));
+  OperatorAttrs rand_perm_attrs = {rand_perm_attr_max_length};
+  std::vector<int64_t> perm_n = {total_batch_size};
+  auto perm_n_ptr = std::make_shared<mindspore::tensor::Tensor>(perm_n, kInt32);
+  auto rand_perm = gen_g.PushBack({gen_g.NewOpInst(RANDPERM, rand_perm_attrs), gen_g.virtual_input_node()});
+  auto mul_prim_node = gen_g.NewOpInst(MUL);
+  auto mul_prim = GetValueNode<PrimitivePtr>(mul_prim_node);
+  mul_prim->AddAttr("keep_alive", MakeValue(true));
+  auto mul = gen_g.PushBack({mul_prim_node, rand_perm, CreateInt32Tensor(mask_value)});
+  Attr allreduce_attr_op = std::make_pair(OP, MakeValue(REDUCE_OP_SUM));
+  auto allreduce = gen_g.PushBack({gen_g.NewOpInst(ALL_REDUCE), mul});
+  auto slice_op = CreateStridedSliceOp(0, slice_begin, slice_end, slice_strides);
+  OperatorAttrs slice_attrs = slice_op.second.first;
+  auto slice1_node_input = CreateInput(slice_op, allreduce, "slice1");
+  auto slice1 = gen_g.PushBack(slice1_node_input);
+  std::vector<std::pair<AnfNodePtr, int64_t>> input_nodes = {std::make_pair(rand_perm, 1)};
+  ReplaceGraphPtr replace_graph = std::make_shared<std::pair<std::vector<std::pair<AnfNodePtr, int64_t>>, AnfNodePtr>>(
+    std::make_pair(input_nodes, slice1));
+  StepReplaceGraph(replace_graph, selected_one);
+}
+
+void MergeAndReplaceVirtualRandIndex(const FuncGraphPtr &root) {
+  std::set<CNodePtr> virtual_rand_index_sets;
+  AnfNodePtr ret_after = root->get_return();
+  auto all_nodes = DeepScopedGraphSearch(ret_after);
+  for (auto &node : all_nodes) {
+    if (!IsPrimitiveCNode(node, prim::kPrimVirtualRandIndex)) {
+      continue;
+    }
+    virtual_rand_index_sets.insert(node->cast<CNodePtr>());
+  }
+  if (virtual_rand_index_sets.empty()) {
+    return;
+  }
+  // merge all virtual_rand_index nodes to one.
+  CNodePtr selected_one = *(virtual_rand_index_sets.begin());
+  auto func_graph = selected_one->func_graph();
+  auto manager = func_graph->manager();
+  for (auto &cnode : virtual_rand_index_sets) {
+    auto cnode_users = manager->node_users()[cnode];
+    for (auto &cnode_user : cnode_users) {
+      CNodePtr index_output = cnode_user.first->cast<CNodePtr>();
+      MS_EXCEPTION_IF_NULL(index_output);
+      manager->SetEdge(index_output, 2, selected_one);
+    }
+  }
+  // replace virtual_rand_index
+  ReplaceVirtualRandIndex(selected_one);
+}
+
+void InsertVirtualDatasetShuffle(const FuncGraphPtr &root, const std::vector<AnfNodePtr> &all_nodes) {
+  for (auto &node : all_nodes) {
+    if (!IsPrimitiveCNode(node, prim::kPrimVirtualDataset)) {
+      continue;
+    }
+    CNodePtr virtual_dataset_cnode = node->cast<CNodePtr>();
+    auto manager = root->manager();
+    auto node_users = manager->node_users()[node];
+    for (auto &node_pairs : node_users) {
+      auto tuple_get_item_cnode = node_pairs.first->cast<CNodePtr>();
+      MakeVirtualDatasetShuffleNode(tuple_get_item_cnode, GetTupleGetItemIndex(tuple_get_item_cnode));
+    }
+  }
 }
 
 void InsertVirtualOutput(const FuncGraphPtr &root, const std::vector<AnfNodePtr> &all_nodes) {
@@ -3383,6 +3510,14 @@ bool StepParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &optimizer) 
       std::reverse(all_nodes.begin(), all_nodes.end());
     }
 
+    if (IsInsertVirtualDatasetShuffle()) {
+      InsertVirtualDatasetShuffle(root, all_nodes);
+      AnfNodePtr ret_after = root->get_return();
+      MS_EXCEPTION_IF_NULL(ret_after);
+      all_nodes = DeepScopedGraphSearch(ret_after);
+      std::reverse(all_nodes.begin(), all_nodes.end());
+    }
+
     // extract shape and strategy, set operator_info
     ExtractInformation(all_nodes);
     ReshapeInit(all_nodes);
@@ -3423,6 +3558,7 @@ bool StepParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &optimizer) 
     HandleMirrorInAdaSum(root, &adasum_param_tensor_layout_map);
   }
 
+  MergeAndReplaceVirtualRandIndex(root);
   PipelinePostProcess(root, all_nodes);
 
   HandleGroupInfo(root);

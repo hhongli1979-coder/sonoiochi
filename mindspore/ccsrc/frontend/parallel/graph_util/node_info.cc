@@ -408,6 +408,29 @@ bool FindReshapeNextNodeStraCosts(const CNodePtr &cnode, OperatorInfoPtr *next_o
   return false;
 }
 
+void SetCommunicationOpGroupLabel(std::vector<AnfNodePtr> new_node_input) {
+  if (new_node_input.empty()) {
+    return;
+  }
+
+  auto prim_anf_node = new_node_input[0]->cast<ValueNodePtr>();
+  auto prim = GetValueNode<PrimitivePtr>(prim_anf_node);
+  MS_EXCEPTION_IF_NULL(prim);
+
+  auto attrs = prim->attrs();
+  auto iter = attrs.find(GROUP);
+  if (iter != attrs.end()) {
+    auto value = iter->second;
+    MS_EXCEPTION_IF_NULL(value);
+    if (value->isa<StringImm>()) {
+      std::string hash_name = value->cast<StringImmPtr>()->value();
+      MS_EXCEPTION_IF_NULL(g_device_manager);
+      std::string rank_list_name = g_device_manager->FindRankListNameByHashName(hash_name);
+      (void)prim->AddAttr(GROUP_RANKS, MakeValue(rank_list_name));
+    }
+  }
+}
+
 void SetUserAttrs(const mindspore::HashMap<std::string, ValuePtr> &origin_prim_attrs, const PrimitivePtr &self_prim) {
   MS_EXCEPTION_IF_NULL(self_prim);
   for (auto attr_name : filter_attrs) {

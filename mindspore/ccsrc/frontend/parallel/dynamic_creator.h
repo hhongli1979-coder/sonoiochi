@@ -196,6 +196,7 @@ REGISTER(GatherNdInfo);
 REGISTER(TopKInfo);
 REGISTER(ScatterUpdateInfo);
 REGISTER(VirtualOutputInfo);
+REGISTER(VirtualDatasetShuffleInfo);
 REGISTER(Conv2DInfo);
 REGISTER(Conv2DBackpropInputInfo);
 REGISTER(Conv2DTransposeInfo);

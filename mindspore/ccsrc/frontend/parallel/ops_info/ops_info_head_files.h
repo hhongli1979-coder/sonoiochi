@@ -54,6 +54,7 @@
 #include "frontend/parallel/ops_info/topk_info.h"
 #include "frontend/parallel/ops_info/scatter_update_info.h"
 #include "frontend/parallel/ops_info/virtual_output_info.h"
+#include "frontend/parallel/ops_info/virtual_dataset_shuffle.h"
 #include "frontend/parallel/ops_info/conv2d_info.h"
 #include "frontend/parallel/ops_info/batchnorm_info.h"
 #include "frontend/parallel/ops_info/maxpool_info.h"
