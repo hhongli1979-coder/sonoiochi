@@ -122,7 +122,6 @@ Graph *GraphWithLoss(Graph *g, Node *loss);
 Node *Adam(std::shared_ptr<NodeSet> learn, const AdamConfig &cfg);
 Node *SoftmaxCrossEntropy(const SoftMaxCrossEntropyCfg &cfg);
 std::unique_ptr<Node> Input(std::vector<int> dims, DataType data_type = DataType::kNumberTypeFloat32, int fmt = NHWC);
-
 };  // namespace NN
 }  // namespace mindspore
 #endif  // INCLUDE_API_NET_H_
