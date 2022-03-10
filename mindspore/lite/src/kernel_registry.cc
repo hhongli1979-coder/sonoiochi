@@ -34,7 +34,6 @@
 #include "src/common/tensor_util.h"
 
 using mindspore::kernel::kBuiltin;
-using mindspore::kernel::kCPU;
 using mindspore::kernel::KERNEL_ARCH;
 using mindspore::kernel::KernelCreator;
 using mindspore::kernel::KernelKey;
