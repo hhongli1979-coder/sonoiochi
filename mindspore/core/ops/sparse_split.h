@@ -38,4 +38,4 @@ using kSparseSplitPtr = std::shared_ptr<SparseSplit>;
 }  // namespace ops
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CORE_OPS_DATA_FORMAT_DIM_MAP_INFER_H_
+#endif  // MINDSPORE_CORE_OPS_SPARSE_SPLIT_H_

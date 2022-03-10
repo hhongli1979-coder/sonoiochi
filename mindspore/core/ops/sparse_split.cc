@@ -85,6 +85,6 @@ AbstractBasePtr SparseSplitInfer(const abstract::AnalysisEnginePtr &, const Prim
   auto infershape = InferShape(primitive, input_args);
   return abstract::MakeAbstract(infershape, infertype);
 }
-REGISTER_PRIMITIVE_EVAL_IMPL(SparseSplit, prim::kSparseSplit, SparseSplitInfer, nullptr, true);
+REGISTER_PRIMITIVE_EVAL_IMPL(SparseSplit, prim::kPrimSparseSplit, SparseSplitInfer, nullptr, true);
 }  // namespace ops
 }  // namespace mindspore

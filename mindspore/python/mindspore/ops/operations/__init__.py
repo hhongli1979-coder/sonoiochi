@@ -489,7 +489,6 @@ __all__ = [
     "SparseToDense",
     "SparseTensorDenseMatmul",
     "SparseApplyAdadelta",
-    "SparseSplit",
     "MatrixInverse",
     "MatrixDeterminant",
     "LogMatrixDeterminant",
@@ -592,6 +591,7 @@ __sponge__ = [
     "ConstrainForceVirial",
     "ConstrainForce",
     "Constrain",
+    "SparseSplit"
 ]
 
 __custom__ = [
