@@ -30,7 +30,6 @@ using mindspore::kernel::LiteKernel;
 using mindspore::lite::InnerContext;
 using mindspore::lite::LiteSession;
 using mindspore::lite::Tensor;
-using mindspore::TypeId::kNumberTypeFloat32;
 
 class MultipleDeviceTest : public mindspore::CommonTest {
  public:
