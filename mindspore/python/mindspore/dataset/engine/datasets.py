@@ -352,7 +352,15 @@ class Dataset:
         _init_device_info()
         return ir_tree, dataset
 
-    def close_pool(self):
+    def _cleanup_multiprocessing_resource(self):
+        """
+        For get_col_names/output_shapes/output_types/get_dataset_size, we have to release multiprocessing resource
+        manually.
+        """
+        self._close_pool()
+        self._close_watchdog()
+
+    def _close_pool(self):
         """
         Close multiprocessing pool in dataset. If you are familiar with multiprocessing library, you can regard this
         as a destructor for a processingPool object.
@@ -362,13 +370,13 @@ class Dataset:
             self.process_pool.close_pool()
             self.process_pool.delete_shared_memory()
         for child in self.children:
-            child.close_pool()
+            child._close_pool()
 
-    def notify_watchdog(self):
+    def _close_watchdog(self):
         """
         Close watchdog thread in dataset. Now GeneratorDataset/map/batch will use a thread named watch_dog to monitor
-        multiprocess, for get_dataset_size/output_shapes/output_types/get_col_name/num_classes, we need notify_watchdog
-        to close watch_dog thread manually.
+        multiprocess, for get_dataset_size/output_shapes/output_types/get_col_name/num_classes, we need to close
+        watch_dog thread manually.
         """
         if hasattr(self, 'sample_fn') and self.sample_fn is not None:
             if self.sample_fn.multi_process:
@@ -376,7 +384,7 @@ class Dataset:
         if hasattr(self, 'process_pool') and self.process_pool is not None:
             self.process_pool.abort_watchdog()
         for child in self.children:
-            child.notify_watchdog()
+            child._close_watchdog()
 
     @staticmethod
     def _get_operator_id(dataset):
@@ -1538,8 +1546,7 @@ class Dataset:
         if self._col_names is None:
             runtime_getter = self._init_tree_getters()
             self._col_names = runtime_getter[0].GetColumnNames()
-            runtime_getter[2].close_pool()
-            runtime_getter[2].notify_watchdog()
+            runtime_getter[2]._cleanup_multiprocessing_resource()
         return self._col_names
 
     def output_shapes(self):
@@ -1557,8 +1564,7 @@ class Dataset:
             runtime_getter = self._init_tree_getters()
             self.saved_output_shapes = runtime_getter[0].GetOutputShapes()
             self.saved_output_types = runtime_getter[0].GetOutputTypes()
-            runtime_getter[2].close_pool()
-            runtime_getter[2].notify_watchdog()
+            runtime_getter[2]._cleanup_multiprocessing_resource()
         if self.dynamic_setting[0]:
             self.saved_output_shapes, self.saved_min_shapes, self.saved_max_shapes = self._dynamic_output_shapes()
         return self.saved_output_shapes
@@ -1578,8 +1584,7 @@ class Dataset:
             runtime_getter = self._init_tree_getters()
             self.saved_output_shapes = runtime_getter[0].GetOutputShapes()
             self.saved_output_types = runtime_getter[0].GetOutputTypes()
-            runtime_getter[2].close_pool()
-            runtime_getter[2].notify_watchdog()
+            runtime_getter[2]._cleanup_multiprocessing_resource()
         if self.dynamic_setting[0]:
             self.saved_output_shapes, self.saved_min_shapes, self.saved_max_shapes = self._dynamic_output_shapes()
         return self.saved_output_types
@@ -1598,8 +1603,7 @@ class Dataset:
         if self.dataset_size is None:
             runtime_getter = self.__init_size_getter()
             self.dataset_size = runtime_getter[0].GetDatasetSize(False)
-            runtime_getter[2].close_pool()
-            runtime_getter[2].notify_watchdog()
+            runtime_getter[2]._cleanup_multiprocessing_resource()
         return self.dataset_size
 
     def set_dynamic_columns(self, columns=None):
@@ -1746,8 +1750,7 @@ class Dataset:
         if self._num_classes is None:
             runtime_getter = self._init_tree_getters()
             self._num_classes = runtime_getter[0].GetNumClasses()
-            runtime_getter[2].close_pool()
-            runtime_getter[2].notify_watchdog()
+            runtime_getter[2]._cleanup_multiprocessing_resource()
         if self._num_classes == -1:
             return None
         return self._num_classes
