@@ -54,26 +54,9 @@ class TrainCfg {
   bool accumulate_gradients_ = false;
 };
 
-class ConvConfig {
+class SoftMaxCrossEntropyCfg {
  public:
-  ConvConfig() = default;
-  int in_channel_ = 3;                          /**< The channel number of the input of the Conv2d layer */
-  int out_channel_ = 3;                         /**< The channel number of the output tensor of the Conv2d layer */
-  std::vector<int64_t> kernel_size_ = {3, 3};   /**< Specifies the height and width of the 2D convolution kernel. */
-  std::vector<int64_t> stride_ = {1, 1};        /**< The movement stride of the 2D convolution kernel */
-  std::vector<int64_t> padding_ = {0, 0, 0, 0}; /**< The top, bottom, left, and right padding input */
-  std::vector<int64_t> dilation_ = {1, 1};      /**< diletion height and width*/
-  int group_ = 1;                               // < Splits filter into groups, `in_channels` and `out_channels` must be
-                   // divisible by `group`. If the group is equal to `in_channels` and `out_channels`,
-                   // this 2D convolution layer also can be called 2D depthwise convolution layer */
-  bool has_bias = false; /** < Whether the Conv2d layer has a bias parameter */
-  std::string weight_init_ =
-    "normal"; /**< Initialization method of weight parameter ("normal","uniform", "ones", "zeros") */
-  std::string pad_mode_ = "same"; /**<  Specifies padding mode. The optional values are "same", "valid", "pad" */
-
- private:
-  std::string bias_init_ = "zeros";
-  std::string data_format;
+  std::string reduction = "mean"; /**<  Specifies reduction mode. The optional values are "none", "mean", "sum" */
 };
 
 class AdamConfig {
@@ -83,30 +66,6 @@ class AdamConfig {
   float beta2_ = 0.999;
   float eps_ = 1e-08;
   bool use_nesterov_ = false;
-};
-
-class SoftMaxCrossEntropyCfg {
- public:
-  std::string reduction = "mean"; /**<  Specifies reduction mode. The optional values are "none", "mean", "sum" */
-};
-
-class DenseConfig {
- public:
-  int in_channels_;       /**< The number of channels in the input space */
-  int out_channels_;      /**< The number of channels in the output space */
-  bool has_bias_ = false; /** Specifies whether the layer uses a bias vector **/
- private:
-  std::string weight_init_ = "normal";
-  std::string bias_init_ = "zeros";
-  std::string activation_ = "none";
-};
-
-class PoolingConfig {
- public:
-  PoolingConfig() = default;
-  std::vector<int64_t> kernel_size_ = {1, 1}; /**< Specifies the height and width of the 2D kernel. */
-  std::vector<int64_t> stride_ = {1, 1};      /**< The movement stride of the 2D kernel */
-  std::string pad_mode_ = "same";             /**<  Specifies padding mode. The optional values are "same", "valid" */
 };
 
 }  // namespace mindspore

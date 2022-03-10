@@ -20,7 +20,7 @@
 #include <vector>
 #include <memory>
 #include <string>
-#include "include/api/cfg.h"
+#include "src/expression/cfg.h"
 #include "src/expression/node.h"
 
 namespace mindspore {

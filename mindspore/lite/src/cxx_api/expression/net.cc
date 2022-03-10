@@ -19,6 +19,7 @@
 #include "src/cxx_api/expression/node_impl.h"
 #include "src/cxx_api/expression/net_impl.h"
 #include "src/expression/ops.h"
+#include "src/expression/cfg.h"
 
 namespace mindspore {
 int Node::type() { return kNodeType; }

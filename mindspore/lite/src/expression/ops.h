@@ -21,6 +21,7 @@
 #include <string>
 #include <set>
 #include "include/api/cfg.h"
+#include "src/expression/cfg.h"
 #include "src/expression/net.h"
 #include "inner/model_generated.h"
 

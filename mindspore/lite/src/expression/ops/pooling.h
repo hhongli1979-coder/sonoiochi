@@ -22,7 +22,7 @@
 #include <memory>
 #include "src/expression/node.h"
 #include "inner/model_generated.h"
-#include "include/api/cfg.h"
+#include "src/expression/cfg.h"
 #include "nnacl/pooling_parameter.h"
 
 namespace mindspore {
@@ -30,7 +30,7 @@ namespace lite {
 class PoolingM : public Node {
  public:
   PoolingM() = default;
-  explicit PoolingM(const mindspore::PoolingConfig &cfg);
+  explicit PoolingM(const PoolingConfig &cfg);
   template <typename T>
   int UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode);
   template <typename T>
@@ -45,7 +45,7 @@ class PoolingM : public Node {
 class MaxPoolM : public PoolingM {
  public:
   MaxPoolM() = default;
-  explicit MaxPoolM(const mindspore::PoolingConfig &cfg);
+  explicit MaxPoolM(const PoolingConfig &cfg);
   std::vector<EXPR *> Grad(EXPR *expr) override;
   int UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) override;
 };
@@ -53,7 +53,7 @@ class MaxPoolM : public PoolingM {
 class AvgPoolM : public PoolingM {
  public:
   AvgPoolM() = default;
-  explicit AvgPoolM(const mindspore::PoolingConfig &cfg);
+  explicit AvgPoolM(const PoolingConfig &cfg);
   std::vector<EXPR *> Grad(EXPR *expr) override;
   int UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) override;
 };

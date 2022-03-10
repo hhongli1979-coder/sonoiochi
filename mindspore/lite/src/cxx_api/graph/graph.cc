@@ -19,6 +19,7 @@
 #include "include/api/net.h"
 #include "src/cxx_api/graph/graph_data.h"
 #include "src/cxx_api/graph/net_data.h"
+#include "src/expression/cfg.h"
 
 namespace mindspore {
 Graph::Graph() : graph_data_(nullptr) {}

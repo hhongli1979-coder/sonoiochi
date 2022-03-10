@@ -21,19 +21,6 @@
 #include "src/expression/ops/transpose.h"
 
 namespace mindspore {
-namespace NN {
-Node *MaxPool2D(const PoolingConfig &cfg) {
-  auto lite_node = lite::NN::MaxPool2D(cfg);
-  return NodeImpl::Connect(lite_node);
-}
-
-Node *AvgPool2D(const PoolingConfig &cfg) {
-  auto lite_node = lite::NN::AvgPool2D(cfg);
-  return NodeImpl::Connect(lite_node);
-}
-}  // namespace NN
-}  // namespace mindspore
-namespace mindspore {
 namespace lite {
 PoolingM::PoolingM(const PoolingConfig &cfg) : Node() {
   auto op_param = calloc(1, sizeof(PoolingParameter));

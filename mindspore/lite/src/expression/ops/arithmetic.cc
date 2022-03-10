@@ -26,17 +26,6 @@
 #include "src/cxx_api/expression/node_impl.h"
 
 namespace mindspore {
-namespace NN {
-Node *Add() {
-  auto lite_node = lite::NN::Add();
-  if (lite_node == nullptr) {
-    MS_LOG(ERROR) << "Cannot allocate lite_node";
-    return nullptr;
-  }
-  return NodeImpl::Connect(lite_node);
-}
-}  // namespace NN
-
 namespace lite {
 // Common Arithmetic Functionality
 ArithmeticM::ArithmeticM(schema::PrimitiveType type) : Node() {
