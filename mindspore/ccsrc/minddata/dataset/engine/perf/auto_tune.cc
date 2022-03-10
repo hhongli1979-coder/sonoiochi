@@ -83,7 +83,6 @@ Status AutoTune::Main() {
       RETURN_IF_NOT_OK(profiling_manager_->Stop());
       break;
     }
-<<<<<<< HEAD
 #ifndef ENABLE_ANDROID
     if (last_epoch != cur_epoch_ || last_step != cur_step_) {
       if (output_intermediate_config &&
@@ -94,12 +93,10 @@ Status AutoTune::Main() {
       ++loop_cnt;
     }
 #endif
-=======
     if (end_flag_) {
-      MS_LOG(WARNING) << "AutoTune early stop - thread ending.";
+      MS_LOG(INFO) << "AutoTune early stop - thread ending.";
       break;
     }
->>>>>>> early stop commit 1
     rc = cv_.WaitFor(&_lock, GlobalContext::config_manager()->monitor_sampling_interval());
     // the thread may be interrupted for tree termination when waiting (we should not report error in this case)
     if (rc.IsError() && rc != StatusCode::kMDInterrupted) {
@@ -336,53 +333,100 @@ Status AutoTune::reset_workers_queue() {
 }
 
 Status AutoTune::RecordPipelineTime() {
+
+  // GET TIMING VALUES HERE
+
   std::vector<int32_t> pipeline_times;
   std::vector<int32_t> batch_times;
+  std::vector<int32_t> push_times;
+
   if (mode_ == AutoTuneMode::kAutoTuneModeEpoch) {
     RETURN_IF_NOT_OK(profiling_manager_->GetPipelineTimeByEpoch(cur_epoch_, &pipeline_times));
     RETURN_IF_NOT_OK(profiling_manager_->GetBatchTimeByEpoch(cur_epoch_, &batch_times));
+    RETURN_IF_NOT_OK(profiling_manager_->GetPushTimeByEpoch(cur_epoch_, &push_times));
   } else if (mode_ == AutoTuneMode::kAutoTuneModeStep) {
     RETURN_IF_NOT_OK(profiling_manager_->GetPipelineTimeByStep(last_step_profiled_, cur_step_ - 1, &pipeline_times));
     RETURN_IF_NOT_OK(profiling_manager_->GetBatchTimeByStep(last_step_profiled_, cur_step_ - 1, &batch_times));
+    RETURN_IF_NOT_OK(profiling_manager_->GetPushTimeByStep(last_step_profiled_, cur_step_ - 1, &push_times));
   }
   double avg_time_pipeline = Mean(pipeline_times);
   double avg_time_batch = Mean(batch_times);
+  double avg_time_push = Mean(push_times);
+
   avg_pipeline_times_.push_back(avg_time_pipeline);
   avg_batch_times_.push_back(avg_time_batch);
-  MS_LOG(INFO) << "Average Pipeline time is " << avg_time_pipeline << " ms. The avg pipeline time for all epochs is "
-               << Mean(avg_pipeline_times_) << "ms";
-  MS_LOG(INFO) << "Average batch time is " << avg_time_batch << " ms. The avg pipeline time for all epochs is "
-               << Mean(avg_batch_times_) << "ms";
-  // tracking module
-  if (best_times_ < 0) {
-    best_times_ = avg_time_batch; // set first value
-  } else if (avg_time_batch < best_times_) {
-    no_improve_count_ = 0;
-    best_times_ = avg_time_batch;
-    // trigger save process
-    RETURN_IF_NOT_OK(register_workers_queue());
-  } else {
-    no_improve_count_++;
-    MS_LOG(WARNING) << "NO_IMPROVE_COUNT +1 " << no_improve_count_;
+  avg_push_times_.push_back(avg_time_push);
+
+  // MS_LOG(INFO) << "Average Pipeline time is " << avg_time_pipeline << " ms. The avg pipeline time for all epochs is "
+  //              << Mean(avg_pipeline_times_) << "ms";
+  // MS_LOG(INFO) << "Average batch time is " << avg_time_batch << " ms. The avg pipeline time for all epochs is "
+  //              << Mean(avg_batch_times_) << "ms";
+  // MS_LOG(INFO) << "Average push time is " << avg_time_batch << " ms. The avg pipeline time for all epochs is "
+  //              << Mean(avg_batch_times_) << "ms";
+
+  // GET CPU VALUES HERE 
+
+  std::vector<uint8_t> sys_util;
+  std::vector<uint8_t> user_util;
+#ifndef ENABLE_ANDROID
+  if (mode_ == AutoTuneMode::kAutoTuneModeEpoch) {
+    RETURN_IF_NOT_OK(profiling_manager_->GetSysCpuUtilByEpoch(cur_epoch_, &sys_util));
+    RETURN_IF_NOT_OK(profiling_manager_->GetUserCpuUtilByEpoch(cur_epoch_, &user_util));
+  } else if (mode_ == AutoTuneMode::kAutoTuneModeStep) {
+    RETURN_IF_NOT_OK(
+      profiling_manager_->GetSysCpuUtilByStep(last_step_profiled_, cur_step_ - 1, &sys_util));
+    RETURN_IF_NOT_OK(
+      profiling_manager_->GetUserCpuUtilByStep(last_step_profiled_, cur_step_ - 1, &user_util));
   }
-  if (no_improve_count_ > EARLY_STOP_TRIAL_THRESHOLD) {
-    // reload best config and exit
-    RETURN_IF_NOT_OK(reset_workers_queue());
-    end_flag_ = true;
-  } 
+#endif
+
+  // GET QUEUE VALUES HERE
+
+  std::vector<int32_t> sizes;
+  RETURN_IF_NOT_OK(GetConnectorSize(&sizes));
+  double avg_size = Mean(sizes);
+  std::vector<int32_t> capacities;
+  RETURN_IF_NOT_OK(GetConnectorCapacity(&capacities));
+  double avg_capacity = Mean(capacities);
+  CHECK_FAIL_RETURN_UNEXPECTED(avg_capacity != 0, "Capacities of connectors should not be 0");
+  double usage_avg_last = (avg_size / avg_capacity);
+  
+  MS_LOG(WARNING) << "RECORD VALUE -> " << avg_time_pipeline;
+  MS_LOG(WARNING) << "RECORD VALUE -> " << avg_time_batch;
+  MS_LOG(WARNING) << "RECORD VALUE -> " << avg_time_push;
+  MS_LOG(WARNING) << "RECORD VALUE -> " << sys_util;
+  MS_LOG(WARNING) << "RECORD VALUE -> " << user_util;
+  MS_LOG(WARNING) << "RECORD VALUE -> " << usage_avg_last; 
+
+  // tracking module
+  // if (best_times_ < 0) {
+  //   best_times_ = avg_time_batch; // set first value
+  // } else if (avg_time_batch < best_times_) {
+  //   no_improve_count_ = 0;
+  //   best_times_ = avg_time_batch;
+  //   // trigger save process
+  //   RETURN_IF_NOT_OK(register_workers_queue());
+  // } else {
+  //   no_improve_count_++;
+  // }
+  // if (no_improve_count_ > EARLY_STOP_TRIAL_THRESHOLD) {
+  //   // reload best config and exit
+  //   RETURN_IF_NOT_OK(reset_workers_queue());
+  //   end_flag_ = true;
+  // } 
   return Status::OK();
 }
 
 Status AutoTune::RunIteration() {
-  if (end_flag_) {
-    return Status::OK();
-  }
+  // if (end_flag_) {
+    // return Status::OK();
+  // }
   RETURN_IF_NOT_OK(RecordPipelineTime());
-  bool isBottleneck = false;
-  RETURN_IF_NOT_OK(IsDSaBottleneck(&isBottleneck));
-  if (isBottleneck) {
-    RETURN_IF_NOT_OK(Analyse());
-  }
+  // bool isBottleneck = false;
+  // RETURN_IF_NOT_OK(IsDSaBottleneck(&isBottleneck));
+  // if (isBottleneck) {
+    // RETURN_IF_NOT_OK(Analyse());
+  // }
   return Status::OK();
 }
 
@@ -468,13 +512,8 @@ Status AutoTune::RequestConnectorCapacityChange(int32_t op_id, int32_t old_size,
   new_size = std::min(new_size, MAX_QUEUE_SIZE);
   new_size = std::max(new_size, MIN_QUEUE_SIZE);
   RETURN_IF_NOT_OK(tree_modifier_->AddChangeRequest(op_id, std::make_shared<ResizeConnectorRequest>(new_size)));
-  if (old_size == -1) {
-    MS_LOG(WARNING) << "Added request to change \"prefetch_size\" of Operator: " << ops_[op_id]->NameWithID()
-                    << " to value: [" << new_size << "].";
-  } else {
-    MS_LOG(WARNING) << "Added request to change \"prefetch_size\" of Operator: " << ops_[op_id]->NameWithID()
-                    << "From old value: [" << old_size << "] to new value: [" << new_size << "].";
-  }  
+  MS_LOG(WARNING) << "Added request to change \"prefetch_size\" of Operator: " << ops_[op_id]->NameWithID()
+                  << "From old value: [" << old_size << "] to new value: [" << new_size << "].";
   return Status::OK();
 }
 

@@ -205,6 +205,7 @@ class AutoTune {
   /// vector of pipeline time per epoch
   std::vector<double> avg_pipeline_times_;
   std::vector<double> avg_batch_times_;
+  std::vector<double> avg_push_times_;
 
   /// the current epoch and step indices (starts from 1)
   int32_t cur_epoch_;
