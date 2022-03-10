@@ -18,7 +18,7 @@
 
 #include <memory>
 #include "plugin/device/ascend/optimizer/ascend_pass_control.h"
-
+#include "backend/common/optimizer/platform.h"
 namespace mindspore {
 namespace opt {
 class BNReduceGradConv2dBackpropFilterFusion : public PatternProcessPassWithSwitch {

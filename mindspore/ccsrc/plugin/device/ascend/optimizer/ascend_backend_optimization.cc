@@ -1,4 +1,4 @@
-/**
+f/**
  * Copyright 2019-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -140,6 +140,8 @@
 #include "plugin/device/ascend/optimizer/ir_fission/batch_norm_grad_infer_fission.h"
 #include "plugin/device/ascend/optimizer/ir_fission/split_fission.h"
 #include "plugin/device/ascend/optimizer/ir_fission/splitv_fission.h"
+#include "plugin/device/ascend/optimizer/ir_fusion/add_input_to_output.h"
+#include "plugin/device/ascend/optimizer/ir_fusion/conv2d_backprop_input_dilation_fusion.h"
 #include "plugin/device/ascend/optimizer/format_type/remove_internal_output.h"
 #include "plugin/device/ascend/optimizer/ir_fission/concat_fission.h"
 #include "plugin/device/ascend/optimizer/ir_fission/pack_fission.h"
@@ -176,6 +178,7 @@
 #include "include/common/debug/dump_proto.h"
 #include "include/common/debug/draw.h"
 #include "plugin/device/ascend/optimizer/optimizer_factory.h"
+#include "plugin/device/ascend/kernel/tbe/tbe_utils.h"
 
 namespace mindspore {
 namespace opt {
@@ -343,6 +346,8 @@ void AscendMixPrecision(const std::shared_ptr<session::KernelGraph> &kernel_grap
 void AscendBackendIRFusionOptimization(const std::shared_ptr<session::KernelGraph> &kernel_graph) {
   MS_LOG(INFO) << "Status record: start ascend ir fusion pass. graph id: " << kernel_graph->graph_id();
   PROF_START(ir_fusion);
+  auto soc_version = mindspore::kernel::tbe::TbeUtils::GetSocVersion();
+  MS_PLAMFORM_INIT(soc_version);
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
 #ifdef ENABLE_DUMP_IR
@@ -361,6 +366,7 @@ void AscendBackendIRFusionOptimization(const std::shared_ptr<session::KernelGrap
   ir_fusion_pm->AddPass(std::make_shared<BnGradSplit>());
   ir_fusion_pm->AddPass(std::make_shared<SyncBnSplit>());
   ir_fusion_pm->AddPass(std::make_shared<SyncBnGradSplit>());
+  ir_fusion_pm->AddPass(std::make_shared<Conv2dBackpropInputDilationFusion>());
   ir_fusion_pm->AddPass(std::make_shared<LayerNormGradSplit>());
   ir_fusion_pm->AddPass(std::make_shared<AdamWeightDecayFission>());
   ir_fusion_pm->AddPass(std::make_shared<ScaleGradFission>());
@@ -593,7 +599,7 @@ void AscendFFTSOptimization(const std::shared_ptr<session::KernelGraph> &kernel_
 #endif
 
   FFTSOptimizer ffts_optimizer;
-  //ffts_optimizer.AddScopeIdForAllStub(kernel_graph);
+  // ffts_optimizer.AddScopeIdForAllStub(kernel_graph);
   ffts_optimizer.AddScopeIdForConvReluStub(kernel_graph);
   ffts_optimizer.TransSubGraphToFFTSOp(kernel_graph);
 
