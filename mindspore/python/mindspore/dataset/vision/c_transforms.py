@@ -342,14 +342,6 @@ class CenterCrop(ImageTensorOperation):
         ``CPU``
 
     Examples:
-        >>> # crop image to a square
-        >>> transforms_list1 = [c_vision.Decode(), c_vision.CenterCrop(50)]
-        >>> image_folder_dataset = image_folder_dataset.map(operations=transforms_list1,
-        ...                                                 input_columns=["image"])
-        >>> # crop image to portrait style
-        >>> transforms_list2 = [c_vision.Decode(), c_vision.CenterCrop((60, 40))]
-        >>> image_folder_dataset_1 = image_folder_dataset_1.map(operations=transforms_list2,
-        ...                                                     input_columns=["image"])
         >>> # crop videos to a square, this example use a randomly generated tensor to simulate videos,
         >>> # you can construct your own input as long as it has shape <.., H, W, C>
         >>> videos_frames = np.random.randint(0, 255, size=(32, 64, 64, 3), dtype=np.uint8)
