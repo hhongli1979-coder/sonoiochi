@@ -23,6 +23,7 @@ to improve their training models.
     class attributes (self.xxx) to support save() and load().
 
 Examples:
+    >>> import mindspore.dataset as ds 
     >>> from mindspore.dataset.vision import Border, Inter
     >>> image_folder_dataset_dir = "/path/to/image_folder_dataset_directory"
     >>> # create a dataset that reads all files in dataset_dir with 8 threads
@@ -154,6 +155,7 @@ class CenterCrop(ImageTensorOperation):
         ``CPU``
 
     Examples:
+        >>> import mindspore.dataset.vision.c_transforms as vision
         >>> # crop videos to a square, this example use a randomly generated tensor to simulate videos,
         >>> # you can construct your own input as long as it has shape <.., H, W, C>
         >>> videos_frames = np.random.randint(0, 255, size=(32, 64, 64, 3), dtype=np.uint8)
