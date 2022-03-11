@@ -159,7 +159,7 @@ def test_center_crop_high_dimensions(height=200, width=200, plot=False):
     """
 
     # use randomly generated tensor for testing
-    video_frames = np.random.randint(0, 255, size=(32, 64, 64, 3))
+    video_frames = np.random.randint(0, 255, size=(32, 64, 64, 3), dtype=np.uint8)
     center_crop_op = vision.CenterCrop([32, 32])
     video_frames = center_crop_op(video_frames)
     assert video_frames.shape[1] == 32
