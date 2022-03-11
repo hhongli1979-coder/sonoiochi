@@ -264,18 +264,134 @@ void AscendStreamAssign::AssignStreamForNonTaskSink(const std::vector<CNodePtr> 
   }
 }
 
+std::vector<NodeExecInfoPtr> GetInputNodeExecInfo(const CNodePtr &cnode, const std::vector<CNodePtr> &execution_order) {
+  MS_LOG(DEBUG) << "GetInputNodeExecInfo for node " << cnode->fullname_with_scope();
+  auto inputs = cnode->inputs();
+  std::vector<std::shared_ptr<NodeExecInfo>> input_exec_info_list;
+  for (size_t i = 1; i < inputs.size(); i++) {
+    auto input_node = common::AnfAlgo::VisitKernelWithReturnType(inputs[i], 0).first;
+    if (AnfUtils::IsRealCNodeKernel(input_node)) {
+      auto input_stream_id = AnfAlgo::GetStreamId(input_node);
+      auto iter = std::find(execution_order.begin(), execution_order.end(), input_node);
+      auto input_exec_index = std::distance(execution_order.begin(), iter);
+      auto exec_info = std::make_shared<NodeExecInfo>();
+      exec_info->node = input_node->cast<CNodePtr>();
+      exec_info->stream_id = input_stream_id;
+      exec_info->execution_order_index = input_exec_index;
+      input_exec_info_list.push_back(exec_info);
+    }
+  }
+  return input_exec_info_list;
+}
+
+void AscendStreamAssign::GenEventsBetweenStream(const NotNull<KernelGraphPtr> &kernel_graph,
+                                                mindspore::HashMap<CNodePtr, std::vector<CNodePtr>> &recv_before_node,
+                                                mindspore::HashMap<CNodePtr, std::vector<CNodePtr>> &send_after_node) {
+  MS_LOG(DEBUG) << "Start GenEventsBetweenStream...";
+  AscendStreamMng &resource_manager = AscendStreamMng::GetInstance();
+  auto exec_kernels = kernel_graph->execution_order();
+
+  for (int64_t i = exec_kernels.size() - 1; i >= 0; i--) {
+    auto process_node = exec_kernels[i];
+    MS_LOG(DEBUG) << "Processing node " << process_node->fullname_with_scope();
+    auto input_exec_info_list = GetInputNodeExecInfo(process_node, exec_kernels);
+    mindspore::HashMap<uint32_t, NodeExecInfoPtr> stream_max_exec_node_map;
+    for (auto &input : input_exec_info_list) {
+      MS_EXCEPTION_IF_NULL(input);
+      auto iter = stream_max_exec_node_map.find(input->stream_id);
+      if (iter == stream_max_exec_node_map.end()) {
+        stream_max_exec_node_map[input->stream_id] = input;
+      } else {
+        MS_EXCEPTION_IF_NULL(iter->second);
+        if (input->execution_order_index > iter->second->execution_order_index) {
+          iter->second = input;
+        }
+      }
+    }
+
+    auto process_node_stream_id = AnfAlgo::GetStreamId(process_node);
+    for (auto exec : stream_max_exec_node_map) {
+      MS_EXCEPTION_IF_NULL(exec.second);
+      if (exec.second->stream_id == process_node_stream_id) {
+        continue;
+      }
+
+      uint32_t event_id = resource_manager.ApplyNewEvent();
+      // add send node after input node
+      auto input_node = exec.second->node;
+      auto send_cnode = CreateSendApplyKernel(kernel_graph, event_id, AnfAlgo::GetStreamId(input_node));
+      auto send_iter = send_after_node.find(input_node);
+      if (send_iter == send_after_node.end()) {
+        send_after_node[input_node] = {send_cnode};
+      } else {
+        send_iter->second.push_back(send_cnode);
+      }
+
+      // add recv node before processing node
+      CNodePtr recv_cnode = CreateRecvApplyKernel(kernel_graph, event_id, AnfAlgo::GetStreamId(process_node));
+      auto process_iter = recv_before_node.find(process_node);
+      if (process_iter == recv_before_node.end()) {
+        recv_before_node[process_node] = {recv_cnode};
+      } else {
+        process_iter->second.push_back(recv_cnode);
+      }
+      MS_LOG(INFO) << "Generate send node " << send_cnode->fullname_with_scope() << " after "
+                   << input_node->fullname_with_scope() << ", recv node " << recv_cnode->fullname_with_scope()
+                   << " before " << process_node->fullname_with_scope();
+    }
+  }
+  MS_LOG(DEBUG) << "Finish GenEventsBetweenStream.";
+}
+
+void AscendStreamAssign::UpdateEventsToExecutionOrder(
+  const NotNull<KernelGraphPtr> &kernel_graph,
+  const mindspore::HashMap<CNodePtr, std::vector<CNodePtr>> &recv_before_node,
+  const mindspore::HashMap<CNodePtr, std::vector<CNodePtr>> &send_after_node) const {
+  MS_LOG(DEBUG) << "Start UpdateEventsToExecutionOrder...";
+  auto exec_kernels = kernel_graph->execution_order();
+  std::vector<CNodePtr> new_exe_orders;
+  for (auto &kernel : exec_kernels) {
+    auto before_iter = recv_before_node.find(kernel);
+    if (before_iter != recv_before_node.end()) {
+      for (auto &recv : before_iter->second) {
+        new_exe_orders.push_back(recv);
+      }
+    }
+
+    new_exe_orders.push_back(kernel);
+
+    auto after_iter = send_after_node.find(kernel);
+    if (after_iter != send_after_node.end()) {
+      for (auto send : after_iter->second) {
+        new_exe_orders.push_back(send);
+      }
+    }
+  }
+
+  kernel_graph->set_execution_order(new_exe_orders);
+  MS_LOG(DEBUG) << "Finish UpdateEventsToExecutionOrder.";
+}
+
+void AscendStreamAssign::InsertEventForNonTaskSink(const NotNull<KernelGraphPtr> &kernel_graph) {
+  mindspore::HashMap<CNodePtr, std::vector<CNodePtr>> recv_before_node;
+  mindspore::HashMap<CNodePtr, std::vector<CNodePtr>> send_after_node;
+  GenEventsBetweenStream(kernel_graph, recv_before_node, send_after_node);
+  UpdateEventsToExecutionOrder(kernel_graph, recv_before_node, send_after_node);
+}
+
 void AscendStreamAssign::AssignStream(const NotNull<KernelGraphPtr> &graph_ptr) {
   MS_LOG(INFO) << "Status record: start assign stream. graph id: " << graph_ptr->graph_id();
   PROF_START(assign_stream);
   if (!IsTaskSink()) {
     auto kernels = graph_ptr->execution_order();
     AssignStreamForNonTaskSink(kernels);
-    InsertEventCommonDependHcom(graph_ptr);
-    InsertEventHcomDependCommonBak(graph_ptr);
-    InsertEventHcomDependHcom(graph_ptr);
-    InsertEventForIndependentParallel(graph_ptr);
-    InsertEventForMicroBatchIndependent(graph_ptr);
-    InsertEventForNoUserParallelOp(graph_ptr);
+    InsertEventForNonTaskSink(graph_ptr);
+    //    InsertEventCommonDependHcom(graph_ptr);
+    //    InsertEventHcomDependCommonBak(graph_ptr);
+    //    InsertEventHcomDependHcom(graph_ptr);
+    //    InsertEventForIndependentParallel(graph_ptr);
+    //    InsertEventForMicroBatchIndependent(graph_ptr);
+    //    InsertEventForNoUserParallelOp(graph_ptr);
     MS_LOG(INFO) << "After finish stream assign";
     graph_ptr->PrintGraphExecuteOrder();
     PROF_END(assign_stream);

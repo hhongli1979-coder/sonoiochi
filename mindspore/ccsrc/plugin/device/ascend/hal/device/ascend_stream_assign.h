@@ -55,6 +55,13 @@ struct EventInfo {
   CNodePtr recv_parallel;
 };
 
+struct NodeExecInfo {
+  CNodePtr node;
+  uint32_t stream_id;
+  size_t execution_order_index;
+};
+using NodeExecInfoPtr = std::shared_ptr<NodeExecInfo>;
+
 class AscendStreamAssign {
  public:
   static AscendStreamAssign &GetInstance() {
@@ -204,6 +211,13 @@ class AscendStreamAssign {
 
   uint32_t max_stream_count_ = 0;
   uint32_t max_task_count_ = 0;
+  void GenEventsBetweenStream(const NotNull<KernelGraphPtr> &kernel_graph,
+                              HashMap<CNodePtr, vector<CNodePtr>> &recv_before_node,
+                              HashMap<CNodePtr, vector<CNodePtr>> &send_after_node);
+  void UpdateEventsToExecutionOrder(const NotNull<KernelGraphPtr> &kernel_graph,
+                                    const HashMap<CNodePtr, vector<CNodePtr>> &recv_before_node,
+                                    const HashMap<CNodePtr, vector<CNodePtr>> &send_after_node) const;
+  void InsertEventForNonTaskSink(const NotNull<KernelGraphPtr> &kernel_graph);
 };
 }  // namespace ascend
 }  // namespace device
