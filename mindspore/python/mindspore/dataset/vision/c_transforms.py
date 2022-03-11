@@ -12,37 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ==============================================================================
-"""
-The module vision.c_transforms is inherited from _c_dataengine
-and is implemented based on OpenCV in C++. It's a high performance module to
-process images. Users can apply suitable augmentations on image data
-to improve their training models.
 
-.. Note::
-    A constructor's arguments for every class in this module must be saved into the
-    class attributes (self.xxx) to support save() and load().
-
-Examples:
-    >>> import mindspore.dataset as ds 
-    >>> from mindspore.dataset.vision import Border, Inter
-    >>> image_folder_dataset_dir = "/path/to/image_folder_dataset_directory"
-    >>> # create a dataset that reads all files in dataset_dir with 8 threads
-    >>> image_folder_dataset = ds.ImageFolderDataset(image_folder_dataset_dir,
-    ...                                              num_parallel_workers=8)
-    >>> # create a list of transformations to be applied to the image data
-    >>> transforms_list = [c_vision.Decode(),
-    ...                    c_vision.Resize((256, 256), interpolation=Inter.LINEAR),
-    ...                    c_vision.RandomCrop(200, padding_mode=Border.EDGE),
-    ...                    c_vision.RandomRotation((0, 15)),
-    ...                    c_vision.Normalize((100, 115.0, 121.0), (71.0, 68.0, 70.0)),
-    ...                    c_vision.HWC2CHW()]
-    >>> onehot_op = c_transforms.OneHot(num_classes=10)
-    >>> # apply the transformation to the dataset through data1.map()
-    >>> image_folder_dataset = image_folder_dataset.map(operations=transforms_list,
-    ...                                                 input_columns="image")
-    >>> image_folder_dataset = image_folder_dataset.map(operations=onehot_op,
-    ...                                                 input_columns="label")
-"""
 import numbers
 import numpy as np
 from PIL import Image
@@ -158,7 +128,7 @@ class CenterCrop(ImageTensorOperation):
         >>> import mindspore.dataset.vision.c_transforms as vision
         >>> # crop videos to a square, this example use a randomly generated tensor to simulate videos,
         >>> # you can construct your own input as long as it has shape <.., H, W, C>
-        >>> videos_frames = np.random.randint(0, 255, size=(32, 64, 64, 3), dtype=np.uint8)
+        >>> video_frames = np.random.randint(0, 255, size=(32, 64, 64, 3), dtype=np.uint8)
         >>> center_crop_op = vision.CenterCrop([32, 32])
         >>> video_frames = center_crop_op(video_frames)
     """
