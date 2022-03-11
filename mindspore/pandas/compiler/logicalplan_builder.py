@@ -176,21 +176,13 @@ class LogicalPlanBuilder:
     @classmethod
     def _select(cls, input_obj, predicates):
         operands = [input_obj.node_id]
-        pred_str = ""
         if isinstance(predicates, list):
-            count = 0
             for p in predicates:
-                if count > 0:
-                    pred_str += ", "
                 operands.append(p.node_id)
-                pred_str = f"node[{p.nodeid}]"
-                count += 1
         else:
             operands.append(predicates.node_id)
-            pred_str = f"node[{predicates.node_id}]"
-        kwargs: dict = {'predicates': pred_str}
         node_id = cls.dag.add_op_node(name=fn_op_map[Function.SELECT], func=Function.SELECT,
-                                      children=operands, **kwargs)
+                                      children=operands)
         return node_id
 
     @classmethod

@@ -250,7 +250,7 @@ TC#22: Test projection using a comparison op as a predicate
 ===========================================================
 Plan:
 =====
-+- [19] Select(select) args={'predicates': 'node[18]'}
++- [19] Select(select)
 |  *- [12] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 |  +- [18] ScalarFn(compop) args={'op': 'gt', 'other': 22, 'axis': 0, 'level': None, 'fill_value': None}
 |  |  +- [17] Project(project-1) args={'column': 'col2'}
@@ -292,7 +292,7 @@ TC#24: Test selection with a list of columns, returning a DataFrame
 Plan:
 =====
 +- [22] Project(project-n) args={'columns': ['col3', 'col2']}
-|  +- [21] Select(select) args={'predicates': 'node[13]'}
+|  +- [21] Select(select)
 |  |  *- [12] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 |  |  *- [13] Read(Series) args={'index': RangeIndex(start=0, stop=10, step=1)}
 == End ==
@@ -310,7 +310,7 @@ TC#25: Test a projection followed by a selection
 Plan:
 =====
 +- [26] Project(project-n) args={'columns': ['col1', 'col5']}
-|  +- [25] Select(select) args={'predicates': 'node[24]'}
+|  +- [25] Select(select)
 |  |  *- [12] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 |  |  +- [24] ScalarFn(compop) args={'op': 'gt', 'other': 22, 'axis': 0, 'level': None, 'fill_value': None}
 |  |  |  +- [23] Project(project-1) args={'column': 'col2'}
@@ -331,7 +331,7 @@ TC#26: Test a selection followed by a projection
 ================================================
 Plan:
 =====
-+- [30] Select(select) args={'predicates': 'node[29]'}
++- [30] Select(select)
 |  +- [27] Project(project-n) args={'columns': ['col4', 'col2']}
 |  |  *- [12] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 |  +- [29] ScalarFn(compop) args={'op': 'ne', 'other': 22, 'axis': 0, 'level': None, 'fill_value': None}
@@ -354,7 +354,7 @@ TC#27: Test a selection of one column followed by a projection
 ==============================================================
 Plan:
 =====
-+- [34] Select(select) args={'predicates': 'node[33]'}
++- [34] Select(select)
 |  +- [31] Project(project-1) args={'column': 'col4'}
 |  |  *- [12] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 |  +- [33] ScalarFn(compop) args={'op': 'eq', 'other': 90, 'axis': 0, 'level': None, 'fill_value': None}
@@ -368,16 +368,16 @@ TC#28: Test a projection followed by a selection and another projection
 =======================================================================
 Plan:
 =====
-+- [41] Select(select) args={'predicates': 'node[40]'}
++- [41] Select(select)
 |  +- [38] Project(project-n) args={'columns': ['col1']}
-|  |  *- [37] Select(select) args={'predicates': 'node[36]'}
+|  |  *- [37] Select(select)
 |  |  |  *- [12] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 |  |  |  +- [36] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'level': None, 'fill_value': None}
 |  |  |  |  +- [35] Project(project-1) args={'column': 'col5'}
 |  |  |  |  |  *- [12] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 |  +- [40] ScalarFn(compop) args={'op': 'gt', 'other': 4, 'axis': 0, 'level': None, 'fill_value': None}
 |  |  +- [39] Project(project-1) args={'column': 'col1'}
-|  |  |  *- [37] Select(select) args={'predicates': 'node[36]'}
+|  |  |  *- [37] Select(select)
 |  |  |  |  *- [12] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 |  |  |  |  +- [36] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'level': None, 'fill_value': None}
 |  |  |  |  |  +- [35] Project(project-1) args={'column': 'col5'}
@@ -394,16 +394,16 @@ TC#29: Show detailed steps
 ==========================
 Plan:
 =====
-+- [48] Select(select) args={'predicates': 'node[47]'}
++- [48] Select(select)
 |  +- [45] Project(project-n) args={'columns': ['col1']}
-|  |  *- [44] Select(select) args={'predicates': 'node[43]'}
+|  |  *- [44] Select(select)
 |  |  |  *- [12] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 |  |  |  +- [43] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'level': None, 'fill_value': None}
 |  |  |  |  +- [42] Project(project-1) args={'column': 'col5'}
 |  |  |  |  |  *- [12] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 |  +- [47] ScalarFn(compop) args={'op': 'gt', 'other': 4, 'axis': 0, 'level': None, 'fill_value': None}
 |  |  +- [46] Project(project-1) args={'column': 'col1'}
-|  |  |  *- [44] Select(select) args={'predicates': 'node[43]'}
+|  |  |  *- [44] Select(select)
 |  |  |  |  *- [12] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 |  |  |  |  +- [43] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'level': None, 'fill_value': None}
 |  |  |  |  |  +- [42] Project(project-1) args={'column': 'col5'}
@@ -411,48 +411,48 @@ Plan:
 == End ==
 
 === Logical Plan (entering Checker) ===
-+- [48] Select(select) args={'predicates': 'node[47]'}
++- [48] Select(select)
 |  +- [45] Project(project-n) args={'columns': ['col1']}
-|  |  *- [44] Select(select) args={'predicates': 'node[43]'}
+|  |  *- [44] Select(select)
 |  |  |  *- [12] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 |  |  |  +- [43] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'level': None, 'fill_value': None}
 |  |  |  |  +- [42] Project(project-1) args={'column': 'col5'}
 |  |  |  |  |  *- [12] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 |  +- [47] ScalarFn(compop) args={'op': 'gt', 'other': 4, 'axis': 0, 'level': None, 'fill_value': None}
 |  |  +- [46] Project(project-1) args={'column': 'col1'}
-|  |  |  *- [44] Select(select) args={'predicates': 'node[43]'}
+|  |  |  *- [44] Select(select)
 |  |  |  |  *- [12] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 |  |  |  |  +- [43] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'level': None, 'fill_value': None}
 |  |  |  |  |  +- [42] Project(project-1) args={'column': 'col5'}
 |  |  |  |  |  |  *- [12] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 
 === Logical Plan (entering Rewrite) ===
-+- [1] Select(select) args={'predicates': 'node[47]'}
++- [1] Select(select)
 |  +- [2] Project(project-n) args={'columns': ['col1']}
-|  |  *- [3] Select(select) args={'predicates': 'node[43]'}
+|  |  *- [3] Select(select)
 |  |  |  *- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 |  |  |  +- [5] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'level': None, 'fill_value': None}
 |  |  |  |  +- [6] Project(project-1) args={'column': 'col5'}
 |  |  |  |  |  *- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 |  +- [7] ScalarFn(compop) args={'op': 'gt', 'other': 4, 'axis': 0, 'level': None, 'fill_value': None}
 |  |  +- [8] Project(project-1) args={'column': 'col1'}
-|  |  |  *- [3] Select(select) args={'predicates': 'node[43]'}
+|  |  |  *- [3] Select(select)
 |  |  |  |  *- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 |  |  |  |  +- [5] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'level': None, 'fill_value': None}
 |  |  |  |  |  +- [6] Project(project-1) args={'column': 'col5'}
 |  |  |  |  |  |  *- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 
 === Logical Plan (after bottom-up Rewrite) ===
-+- [1] Select(select) args={'predicates': 'node[47]'}
++- [1] Select(select)
 |  +- [2] Project(project-n) args={'columns': ['col1']}
-|  |  *- [3] Select(select) args={'predicates': 'node[43]'}
+|  |  *- [3] Select(select)
 |  |  |  *- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 |  |  |  +- [5] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'level': None, 'fill_value': None}
 |  |  |  |  +- [6] Project(project-1) args={'column': 'col5'}
 |  |  |  |  |  *- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 |  +- [7] ScalarFn(compop) args={'op': 'gt', 'other': 4, 'axis': 0, 'level': None, 'fill_value': None}
 |  |  +- [8] Project(project-1) args={'column': 'col1'}
-|  |  |  *- [3] Select(select) args={'predicates': 'node[43]'}
+|  |  |  *- [3] Select(select)
 |  |  |  |  *- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 |  |  |  |  +- [5] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'level': None, 'fill_value': None}
 |  |  |  |  |  +- [6] Project(project-1) args={'column': 'col5'}
@@ -460,7 +460,7 @@ Plan:
 
 === After rewriting node 1:Select with rule merge_sel_proj at code point 2 ===
 +- [2] Project(project-n) args={'columns': ['col1'], 'prd': ['gt', 'col1', 4]}
-|  *- [3] Select(select) args={'predicates': 'node[43]'}
+|  *- [3] Select(select)
 |  |  *- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 |  |  +- [5] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'level': None, 'fill_value': None}
 |  |  |  +- [6] Project(project-1) args={'column': 'col5'}
@@ -468,7 +468,7 @@ Plan:
 
 === Logical Plan (after top-down Rewrite) ===
 +- [2] Project(project-n) args={'columns': ['col1'], 'prd': ['gt', 'col1', 4]}
-|  *- [3] Select(select) args={'predicates': 'node[43]'}
+|  *- [3] Select(select)
 |  |  *- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 |  |  +- [5] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'level': None, 'fill_value': None}
 |  |  |  +- [6] Project(project-1) args={'column': 'col5'}
@@ -476,7 +476,7 @@ Plan:
 
 === Physical Plan (after Optimizer) ===
 +- [2] Project(project-n) args={'columns': ['col1'], 'prd': ['gt', 'col1', 4]}
-|  *- [3] Select(select) args={'predicates': 'node[43]'}
+|  *- [3] Select(select)
 |  |  *- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 |  |  +- [5] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'level': None, 'fill_value': None}
 |  |  |  +- [6] Project(project-1) args={'column': 'col5'}
@@ -492,16 +492,16 @@ TC#30: Disable a rewrite on PROJECT
 ===================================
 Plan:
 =====
-+- [55] Select(select) args={'predicates': 'node[54]'}
++- [55] Select(select)
 |  +- [52] Project(project-n) args={'columns': ['col1']}
-|  |  *- [51] Select(select) args={'predicates': 'node[50]'}
+|  |  *- [51] Select(select)
 |  |  |  *- [12] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 |  |  |  +- [50] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'level': None, 'fill_value': None}
 |  |  |  |  +- [49] Project(project-1) args={'column': 'col5'}
 |  |  |  |  |  *- [12] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 |  +- [54] ScalarFn(compop) args={'op': 'gt', 'other': 4, 'axis': 0, 'level': None, 'fill_value': None}
 |  |  +- [53] Project(project-1) args={'column': 'col1'}
-|  |  |  *- [51] Select(select) args={'predicates': 'node[50]'}
+|  |  |  *- [51] Select(select)
 |  |  |  |  *- [12] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 |  |  |  |  +- [50] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'level': None, 'fill_value': None}
 |  |  |  |  |  +- [49] Project(project-1) args={'column': 'col5'}
@@ -509,48 +509,48 @@ Plan:
 == End ==
 
 === Logical Plan (entering Checker) ===
-+- [55] Select(select) args={'predicates': 'node[54]'}
++- [55] Select(select)
 |  +- [52] Project(project-n) args={'columns': ['col1']}
-|  |  *- [51] Select(select) args={'predicates': 'node[50]'}
+|  |  *- [51] Select(select)
 |  |  |  *- [12] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 |  |  |  +- [50] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'level': None, 'fill_value': None}
 |  |  |  |  +- [49] Project(project-1) args={'column': 'col5'}
 |  |  |  |  |  *- [12] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 |  +- [54] ScalarFn(compop) args={'op': 'gt', 'other': 4, 'axis': 0, 'level': None, 'fill_value': None}
 |  |  +- [53] Project(project-1) args={'column': 'col1'}
-|  |  |  *- [51] Select(select) args={'predicates': 'node[50]'}
+|  |  |  *- [51] Select(select)
 |  |  |  |  *- [12] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 |  |  |  |  +- [50] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'level': None, 'fill_value': None}
 |  |  |  |  |  +- [49] Project(project-1) args={'column': 'col5'}
 |  |  |  |  |  |  *- [12] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 
 === Logical Plan (entering Rewrite) ===
-+- [1] Select(select) args={'predicates': 'node[54]'}
++- [1] Select(select)
 |  +- [2] Project(project-n) args={'columns': ['col1']}
-|  |  *- [3] Select(select) args={'predicates': 'node[50]'}
+|  |  *- [3] Select(select)
 |  |  |  *- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 |  |  |  +- [5] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'level': None, 'fill_value': None}
 |  |  |  |  +- [6] Project(project-1) args={'column': 'col5'}
 |  |  |  |  |  *- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 |  +- [7] ScalarFn(compop) args={'op': 'gt', 'other': 4, 'axis': 0, 'level': None, 'fill_value': None}
 |  |  +- [8] Project(project-1) args={'column': 'col1'}
-|  |  |  *- [3] Select(select) args={'predicates': 'node[50]'}
+|  |  |  *- [3] Select(select)
 |  |  |  |  *- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 |  |  |  |  +- [5] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'level': None, 'fill_value': None}
 |  |  |  |  |  +- [6] Project(project-1) args={'column': 'col5'}
 |  |  |  |  |  |  *- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 
 === Logical Plan (after bottom-up Rewrite) ===
-+- [1] Select(select) args={'predicates': 'node[54]'}
++- [1] Select(select)
 |  +- [2] Project(project-n) args={'columns': ['col1']}
-|  |  *- [3] Select(select) args={'predicates': 'node[50]'}
+|  |  *- [3] Select(select)
 |  |  |  *- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 |  |  |  +- [5] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'level': None, 'fill_value': None}
 |  |  |  |  +- [6] Project(project-1) args={'column': 'col5'}
 |  |  |  |  |  *- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 |  +- [7] ScalarFn(compop) args={'op': 'gt', 'other': 4, 'axis': 0, 'level': None, 'fill_value': None}
 |  |  +- [8] Project(project-1) args={'column': 'col1'}
-|  |  |  *- [3] Select(select) args={'predicates': 'node[50]'}
+|  |  |  *- [3] Select(select)
 |  |  |  |  *- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 |  |  |  |  +- [5] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'level': None, 'fill_value': None}
 |  |  |  |  |  +- [6] Project(project-1) args={'column': 'col5'}
@@ -558,7 +558,7 @@ Plan:
 
 === After rewriting node 1:Select with rule merge_sel_proj at code point 2 ===
 +- [2] Project(project-n) args={'columns': ['col1'], 'prd': ['gt', 'col1', 4]}
-|  *- [3] Select(select) args={'predicates': 'node[50]'}
+|  *- [3] Select(select)
 |  |  *- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 |  |  +- [5] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'level': None, 'fill_value': None}
 |  |  |  +- [6] Project(project-1) args={'column': 'col5'}
@@ -566,7 +566,7 @@ Plan:
 
 === Logical Plan (after top-down Rewrite) ===
 +- [2] Project(project-n) args={'columns': ['col1'], 'prd': ['gt', 'col1', 4]}
-|  *- [3] Select(select) args={'predicates': 'node[50]'}
+|  *- [3] Select(select)
 |  |  *- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 |  |  +- [5] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'level': None, 'fill_value': None}
 |  |  |  +- [6] Project(project-1) args={'column': 'col5'}
@@ -574,7 +574,7 @@ Plan:
 
 === Physical Plan (after Optimizer) ===
 +- [2] Project(project-n) args={'columns': ['col1'], 'prd': ['gt', 'col1', 4]}
-|  *- [3] Select(select) args={'predicates': 'node[50]'}
+|  *- [3] Select(select)
 |  |  *- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 |  |  +- [5] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'level': None, 'fill_value': None}
 |  |  |  +- [6] Project(project-1) args={'column': 'col5'}
@@ -590,16 +590,16 @@ TC#31: Disable a rewrite on SELECT
 ==================================
 Plan:
 =====
-+- [62] Select(select) args={'predicates': 'node[61]'}
++- [62] Select(select)
 |  +- [59] Project(project-n) args={'columns': ['col1']}
-|  |  *- [58] Select(select) args={'predicates': 'node[57]'}
+|  |  *- [58] Select(select)
 |  |  |  *- [12] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 |  |  |  +- [57] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'level': None, 'fill_value': None}
 |  |  |  |  +- [56] Project(project-1) args={'column': 'col5'}
 |  |  |  |  |  *- [12] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 |  +- [61] ScalarFn(compop) args={'op': 'gt', 'other': 4, 'axis': 0, 'level': None, 'fill_value': None}
 |  |  +- [60] Project(project-1) args={'column': 'col1'}
-|  |  |  *- [58] Select(select) args={'predicates': 'node[57]'}
+|  |  |  *- [58] Select(select)
 |  |  |  |  *- [12] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 |  |  |  |  +- [57] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'level': None, 'fill_value': None}
 |  |  |  |  |  +- [56] Project(project-1) args={'column': 'col5'}
@@ -607,67 +607,67 @@ Plan:
 == End ==
 
 === Logical Plan (entering Checker) ===
-+- [62] Select(select) args={'predicates': 'node[61]'}
++- [62] Select(select)
 |  +- [59] Project(project-n) args={'columns': ['col1']}
-|  |  *- [58] Select(select) args={'predicates': 'node[57]'}
+|  |  *- [58] Select(select)
 |  |  |  *- [12] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 |  |  |  +- [57] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'level': None, 'fill_value': None}
 |  |  |  |  +- [56] Project(project-1) args={'column': 'col5'}
 |  |  |  |  |  *- [12] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 |  +- [61] ScalarFn(compop) args={'op': 'gt', 'other': 4, 'axis': 0, 'level': None, 'fill_value': None}
 |  |  +- [60] Project(project-1) args={'column': 'col1'}
-|  |  |  *- [58] Select(select) args={'predicates': 'node[57]'}
+|  |  |  *- [58] Select(select)
 |  |  |  |  *- [12] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 |  |  |  |  +- [57] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'level': None, 'fill_value': None}
 |  |  |  |  |  +- [56] Project(project-1) args={'column': 'col5'}
 |  |  |  |  |  |  *- [12] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 
 === Logical Plan (entering Rewrite) ===
-+- [1] Select(select) args={'predicates': 'node[61]'}
++- [1] Select(select)
 |  +- [2] Project(project-n) args={'columns': ['col1']}
-|  |  *- [3] Select(select) args={'predicates': 'node[57]'}
+|  |  *- [3] Select(select)
 |  |  |  *- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 |  |  |  +- [5] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'level': None, 'fill_value': None}
 |  |  |  |  +- [6] Project(project-1) args={'column': 'col5'}
 |  |  |  |  |  *- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 |  +- [7] ScalarFn(compop) args={'op': 'gt', 'other': 4, 'axis': 0, 'level': None, 'fill_value': None}
 |  |  +- [8] Project(project-1) args={'column': 'col1'}
-|  |  |  *- [3] Select(select) args={'predicates': 'node[57]'}
+|  |  |  *- [3] Select(select)
 |  |  |  |  *- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 |  |  |  |  +- [5] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'level': None, 'fill_value': None}
 |  |  |  |  |  +- [6] Project(project-1) args={'column': 'col5'}
 |  |  |  |  |  |  *- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 
 === Logical Plan (after bottom-up Rewrite) ===
-+- [1] Select(select) args={'predicates': 'node[61]'}
++- [1] Select(select)
 |  +- [2] Project(project-n) args={'columns': ['col1']}
-|  |  *- [3] Select(select) args={'predicates': 'node[57]'}
+|  |  *- [3] Select(select)
 |  |  |  *- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 |  |  |  +- [5] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'level': None, 'fill_value': None}
 |  |  |  |  +- [6] Project(project-1) args={'column': 'col5'}
 |  |  |  |  |  *- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 |  +- [7] ScalarFn(compop) args={'op': 'gt', 'other': 4, 'axis': 0, 'level': None, 'fill_value': None}
 |  |  +- [8] Project(project-1) args={'column': 'col1'}
-|  |  |  *- [3] Select(select) args={'predicates': 'node[57]'}
+|  |  |  *- [3] Select(select)
 |  |  |  |  *- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 |  |  |  |  +- [5] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'level': None, 'fill_value': None}
 |  |  |  |  |  +- [6] Project(project-1) args={'column': 'col5'}
 |  |  |  |  |  |  *- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 
 === After rewriting node 2:Project with rule merge_sel_proj at code point 2 ===
-+- [1] Select(select) args={'predicates': 'node[61]'}
++- [1] Select(select)
 |  +- [2] Project(project-n) args={'columns': ['col1'], 'prd': ['le', 'col5', 88]}
 |  |  *- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 |  +- [7] ScalarFn(compop) args={'op': 'gt', 'other': 4, 'axis': 0, 'level': None, 'fill_value': None}
 |  |  +- [8] Project(project-1) args={'column': 'col1'}
-|  |  |  +- [3] Select(select) args={'predicates': 'node[57]'}
+|  |  |  +- [3] Select(select)
 |  |  |  |  *- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 |  |  |  |  +- [5] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'level': None, 'fill_value': None}
 |  |  |  |  |  +- [6] Project(project-1) args={'column': 'col5'}
 |  |  |  |  |  |  *- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 
 === After rewriting node 8:Project with rule merge_sel_proj at code point 2 ===
-+- [1] Select(select) args={'predicates': 'node[61]'}
++- [1] Select(select)
 |  +- [2] Project(project-n) args={'columns': ['col1'], 'prd': ['le', 'col5', 88]}
 |  |  *- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 |  +- [7] ScalarFn(compop) args={'op': 'gt', 'other': 4, 'axis': 0, 'level': None, 'fill_value': None}
@@ -675,7 +675,7 @@ Plan:
 |  |  |  *- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 
 === Logical Plan (after top-down Rewrite) ===
-+- [1] Select(select) args={'predicates': 'node[61]'}
++- [1] Select(select)
 |  +- [2] Project(project-n) args={'columns': ['col1'], 'prd': ['le', 'col5', 88]}
 |  |  *- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 |  +- [7] ScalarFn(compop) args={'op': 'gt', 'other': 4, 'axis': 0, 'level': None, 'fill_value': None}
@@ -683,7 +683,7 @@ Plan:
 |  |  |  *- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 
 === Physical Plan (after Optimizer) ===
-+- [1] Select(select) args={'predicates': 'node[61]'}
++- [1] Select(select)
 |  +- [2] Project(project-n) args={'columns': ['col1'], 'prd': ['le', 'col5', 88]}
 |  |  *- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 |  +- [7] ScalarFn(compop) args={'op': 'gt', 'other': 4, 'axis': 0, 'level': None, 'fill_value': None}
@@ -700,16 +700,16 @@ TC#32: Disable a rewrite on both SELECT and PROJECT
 ===================================================
 Plan:
 =====
-+- [69] Select(select) args={'predicates': 'node[68]'}
++- [69] Select(select)
 |  +- [66] Project(project-n) args={'columns': ['col1']}
-|  |  *- [65] Select(select) args={'predicates': 'node[64]'}
+|  |  *- [65] Select(select)
 |  |  |  *- [12] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 |  |  |  +- [64] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'level': None, 'fill_value': None}
 |  |  |  |  +- [63] Project(project-1) args={'column': 'col5'}
 |  |  |  |  |  *- [12] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 |  +- [68] ScalarFn(compop) args={'op': 'gt', 'other': 4, 'axis': 0, 'level': None, 'fill_value': None}
 |  |  +- [67] Project(project-1) args={'column': 'col1'}
-|  |  |  *- [65] Select(select) args={'predicates': 'node[64]'}
+|  |  |  *- [65] Select(select)
 |  |  |  |  *- [12] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 |  |  |  |  +- [64] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'level': None, 'fill_value': None}
 |  |  |  |  |  +- [63] Project(project-1) args={'column': 'col5'}
@@ -717,85 +717,91 @@ Plan:
 == End ==
 
 === Logical Plan (entering Checker) ===
-+- [69] Select(select) args={'predicates': 'node[68]'}
++- [69] Select(select)
 |  +- [66] Project(project-n) args={'columns': ['col1']}
-|  |  *- [65] Select(select) args={'predicates': 'node[64]'}
+|  |  *- [65] Select(select)
 |  |  |  *- [12] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 |  |  |  +- [64] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'level': None, 'fill_value': None}
 |  |  |  |  +- [63] Project(project-1) args={'column': 'col5'}
 |  |  |  |  |  *- [12] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 |  +- [68] ScalarFn(compop) args={'op': 'gt', 'other': 4, 'axis': 0, 'level': None, 'fill_value': None}
 |  |  +- [67] Project(project-1) args={'column': 'col1'}
-|  |  |  *- [65] Select(select) args={'predicates': 'node[64]'}
+|  |  |  *- [65] Select(select)
 |  |  |  |  *- [12] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 |  |  |  |  +- [64] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'level': None, 'fill_value': None}
 |  |  |  |  |  +- [63] Project(project-1) args={'column': 'col5'}
 |  |  |  |  |  |  *- [12] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 
 === Logical Plan (entering Rewrite) ===
-+- [1] Select(select) args={'predicates': 'node[68]'}
++- [1] Select(select)
 |  +- [2] Project(project-n) args={'columns': ['col1']}
-|  |  *- [3] Select(select) args={'predicates': 'node[64]'}
+|  |  *- [3] Select(select)
 |  |  |  *- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 |  |  |  +- [5] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'level': None, 'fill_value': None}
 |  |  |  |  +- [6] Project(project-1) args={'column': 'col5'}
 |  |  |  |  |  *- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 |  +- [7] ScalarFn(compop) args={'op': 'gt', 'other': 4, 'axis': 0, 'level': None, 'fill_value': None}
 |  |  +- [8] Project(project-1) args={'column': 'col1'}
-|  |  |  *- [3] Select(select) args={'predicates': 'node[64]'}
+|  |  |  *- [3] Select(select)
 |  |  |  |  *- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 |  |  |  |  +- [5] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'level': None, 'fill_value': None}
 |  |  |  |  |  +- [6] Project(project-1) args={'column': 'col5'}
 |  |  |  |  |  |  *- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 
 === Logical Plan (after bottom-up Rewrite) ===
-+- [1] Select(select) args={'predicates': 'node[68]'}
++- [1] Select(select)
 |  +- [2] Project(project-n) args={'columns': ['col1']}
-|  |  *- [3] Select(select) args={'predicates': 'node[64]'}
+|  |  *- [3] Select(select)
 |  |  |  *- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 |  |  |  +- [5] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'level': None, 'fill_value': None}
 |  |  |  |  +- [6] Project(project-1) args={'column': 'col5'}
 |  |  |  |  |  *- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 |  +- [7] ScalarFn(compop) args={'op': 'gt', 'other': 4, 'axis': 0, 'level': None, 'fill_value': None}
 |  |  +- [8] Project(project-1) args={'column': 'col1'}
-|  |  |  *- [3] Select(select) args={'predicates': 'node[64]'}
+|  |  |  *- [3] Select(select)
 |  |  |  |  *- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 |  |  |  |  +- [5] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'level': None, 'fill_value': None}
 |  |  |  |  |  +- [6] Project(project-1) args={'column': 'col5'}
 |  |  |  |  |  |  *- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 
 === Logical Plan (after top-down Rewrite) ===
-+- [1] Select(select) args={'predicates': 'node[68]'}
++- [1] Select(select)
 |  +- [2] Project(project-n) args={'columns': ['col1']}
-|  |  *- [3] Select(select) args={'predicates': 'node[64]'}
+|  |  *- [3] Select(select)
 |  |  |  *- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 |  |  |  +- [5] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'level': None, 'fill_value': None}
 |  |  |  |  +- [6] Project(project-1) args={'column': 'col5'}
 |  |  |  |  |  *- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 |  +- [7] ScalarFn(compop) args={'op': 'gt', 'other': 4, 'axis': 0, 'level': None, 'fill_value': None}
 |  |  +- [8] Project(project-1) args={'column': 'col1'}
-|  |  |  *- [3] Select(select) args={'predicates': 'node[64]'}
+|  |  |  *- [3] Select(select)
 |  |  |  |  *- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 |  |  |  |  +- [5] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'level': None, 'fill_value': None}
 |  |  |  |  |  +- [6] Project(project-1) args={'column': 'col5'}
 |  |  |  |  |  |  *- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 
 === Physical Plan (after Optimizer) ===
-+- [1] Select(select) args={'predicates': 'node[68]'}
++- [1] Select(select)
 |  +- [2] Project(project-n) args={'columns': ['col1']}
-|  |  *- [3] Select(select) args={'predicates': 'node[64]'}
+|  |  *- [3] Select(select)
 |  |  |  *- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 |  |  |  +- [5] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'level': None, 'fill_value': None}
 |  |  |  |  +- [6] Project(project-1) args={'column': 'col5'}
 |  |  |  |  |  *- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 |  +- [7] ScalarFn(compop) args={'op': 'gt', 'other': 4, 'axis': 0, 'level': None, 'fill_value': None}
 |  |  +- [8] Project(project-1) args={'column': 'col1'}
-|  |  |  *- [3] Select(select) args={'predicates': 'node[64]'}
+|  |  |  *- [3] Select(select)
 |  |  |  |  *- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 |  |  |  |  +- [5] ScalarFn(compop) args={'op': 'le', 'other': 88, 'axis': 0, 'level': None, 'fill_value': None}
 |  |  |  |  |  +- [6] Project(project-1) args={'column': 'col5'}
 |  |  |  |  |  |  *- [4] Read(DataFrame) args={'index': RangeIndex(start=0, stop=10, step=1), 'columns': Index(['col1', 'col2', 'col3', 'col4', 'col5'], dtype='object')}
 
+time(compile) = 6.043672561645508 ms
+time(execution) = 3.631114959716797 ms
+time(run_project1) = 1.0197162628173828 ms
+time(run_compop) = 0.6546974182128906 ms
+time(run_select) = 1.2097358703613281 ms
+time(run_projectn) = 0.5192756652832031 ms
    col1
 4     5
 5     6

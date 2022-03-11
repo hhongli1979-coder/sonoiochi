@@ -36,8 +36,10 @@ def run(node):
     return result
 
 
-def debug(node, pr_stats=False, pr_details=False):
+def debug(node, pr_stats=False, pr_details=False, pr_runtime=False):
     result = ws.run(node, True, pr_stats, pr_details)
+    if pr_runtime:
+        ws.show_snapshot()
     return result
 
 
