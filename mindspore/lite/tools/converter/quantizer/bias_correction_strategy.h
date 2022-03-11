@@ -50,9 +50,11 @@ class BiasCorrectionStrategy {
   ~BiasCorrectionStrategy() {
     if (int8_session_ != nullptr) {
       delete int8_session_;
+      int8_session_ = nullptr;
     }
     if (int8_model_ != nullptr) {
       delete int8_model_;
+      int8_model_ = nullptr;
     }
   }
 

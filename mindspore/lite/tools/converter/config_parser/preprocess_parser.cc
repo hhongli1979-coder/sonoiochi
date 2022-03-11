@@ -116,15 +116,15 @@ int PreprocessParser::ParseCalibratePath(const std::string &str, std::map<std::s
       MS_LOG(ERROR) << "vector need size >= 2, size is " << string_split.size();
       return RET_INPUT_PARAM_INVALID;
     }
-    auto data_path = string_split.at(1);
-    for (size_t i = 2; i < string_split.size(); ++i) {
-      data_path += ":" + string_split[i];
+    auto name = string_split.at(0);
+    for (size_t i = 1; i < string_split.size() - 1; ++i) {
+      name += ":" + string_split[i];
     }
-    if (data_path.empty()) {
+    if (name.empty()) {
       MS_LOG(ERROR) << "path is invalid.";
       return RET_INPUT_PARAM_INVALID;
     }
-    (*value)[string_split.at(0)] = data_path;
+    (*value)[name] = string_split.at(string_split.size() - 1);
   }
   return RET_OK;
 }

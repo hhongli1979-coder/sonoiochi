@@ -21,17 +21,6 @@
 #include "ir/func_graph.h"
 
 namespace mindspore::lite::quant {
-struct ConvWithConv {
-  CNodePtr conv1;
-  CNodePtr conv2;
-};
-
-struct ConvWithDepthWiseConv {
-  CNodePtr conv1;
-  CNodePtr depth_wise_conv2;
-  CNodePtr conv3;
-};
-
 class CLEStrategy {
  public:
   explicit CLEStrategy(const FuncGraphPtr &func_graph) : func_graph_(func_graph) {}
@@ -48,10 +37,7 @@ class CLEStrategy {
 
  private:
   FuncGraphPtr func_graph_;
-
-  std::vector<ConvWithConv> conv_conv_vec;
-  std::vector<ConvWithDepthWiseConv> conv_depth_conv_vec;
 };
 }  // namespace mindspore::lite::quant
 
-#endif  // LITE_CLE_STRATEGY_H
+#endif  // MINDSPORE_LITE_TOOLS_CONVERTER_CLE_STRATEGY_H

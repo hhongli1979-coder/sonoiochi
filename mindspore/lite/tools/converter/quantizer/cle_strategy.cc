@@ -17,6 +17,7 @@
 #include "tools/converter/quantizer/cle_strategy.h"
 #include <memory>
 #include <vector>
+#include "tools/converter/quantizer/cle_pattern.h"
 #include "include/errorcode.h"
 #include "tools/optimizer/common/gllo_utils.h"
 #include "ops/fusion/conv2d_fusion.h"
@@ -47,6 +48,17 @@ int CLEStrategy::Run() {
     MS_LOG(ERROR) << "Replace Relu6 to Relu failed.";
     return ret;
   }
+  ret = FindPatten();
+  if (ret != RET_OK) {
+    MS_LOG(ERROR) << "Find patten failed.";
+    return ret;
+  }
+  return RET_OK;
+}
+
+int CLEStrategy::FindPatten() {
+  std::unique_ptr<opt::Pass> pattern = std::make_unique<CLEPattern>();
+  pattern->Run(func_graph_);
   return RET_OK;
 }
 }  // namespace mindspore::lite::quant
