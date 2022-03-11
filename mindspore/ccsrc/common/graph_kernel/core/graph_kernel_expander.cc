@@ -28,17 +28,12 @@
 #include "common/graph_kernel/core/graph_builder.h"
 #include "common/graph_kernel/core/graph_kernel_callback.h"
 #include "common/graph_kernel/core/graph_kernel_utils.h"
-#include "common/graph_kernel/expanders/expander_factory.h"
+#include "common/graph_kernel/adapter/callback_impl.h"
+#include "common/graph_kernel/adapter/graph_kernel_expander_with_py.h"
 
 namespace mindspore::graphkernel {
-FuncGraphPtr DefaultExpander::CreateExpandFuncGraph(const CNodePtr &node) {
-  auto expander_ptr = expanders::OpExpanderFactory::Instance().GetExpander(AnfUtils::GetCNodeName(node));
-  if (expander_ptr == nullptr) {
-    MS_LOG(INFO) << "expander not found " << node->fullname_with_scope();
-    return nullptr;
-  }
-  expanders::BaseInfoList inputs(node->size() - 1);
-  expanders::BaseInfoList outputs(AnfUtils::GetOutputTensorNum(node));
+void DefaultExpander::GetInputsAndOutputs(const CNodePtr &node, expanders::BaseInfoList &inputs,
+                                          expanders::BaseInfoList &outputs) {
   auto cb = Callback::Instance();
   MS_EXCEPTION_IF_NULL(cb);
   for (size_t i = 0; i < inputs.size(); i++) {
@@ -51,8 +46,25 @@ FuncGraphPtr DefaultExpander::CreateExpandFuncGraph(const CNodePtr &node) {
     outputs[i].type = cb->GetOutputType(node, i);
     outputs[i].format = cb->GetOutputFormat(node, i);
   }
+}
+
+std::string DefaultExpander::GetProcess(const CNodePtr &node) {
+  auto cb = Callback::Instance();
+  MS_EXCEPTION_IF_NULL(cb);
+  return cb->GetProcessor(node);
+}
+
+FuncGraphPtr DefaultExpander::CreateExpandFuncGraph(const CNodePtr &node) {
+  auto expander_ptr = expanders::OpExpanderFactory::Instance().GetExpander(AnfUtils::GetCNodeName(node));
+  if (expander_ptr == nullptr) {
+    MS_LOG(INFO) << "expander not found " << node->fullname_with_scope();
+    return nullptr;
+  }
+  expanders::BaseInfoList inputs(node->size() - 1);
+  expanders::BaseInfoList outputs(AnfUtils::GetOutputTensorNum(node));
+  GetInputsAndOutputs(node, inputs, outputs);
   auto &attrs = GetCNodePrimitive(node)->attrs();
-  auto litegraph = expander_ptr->Run(inputs, outputs, attrs, cb->GetProcessor(node));
+  auto litegraph = expander_ptr->Run(inputs, outputs, attrs, GetProcess(node));
   if (litegraph == nullptr) {
     MS_LOG(INFO) << "undo expanding " << node->fullname_with_scope();
     return nullptr;
@@ -60,7 +72,7 @@ FuncGraphPtr DefaultExpander::CreateExpandFuncGraph(const CNodePtr &node) {
   return GkUtils::LiteGraph2AnfGraph(litegraph);
 }
 
-AnfNodePtr DefaultExpander::CreateExpandGraphKernel(const FuncGraphPtr &new_func_graph, const CNodePtr &old_node) {
+AnfNodePtr GraphKernelExpander::CreateExpandGraphKernel(const FuncGraphPtr &new_func_graph, const CNodePtr &old_node) {
   auto func_graph = old_node->func_graph();
   std::vector<AnfNodePtr> inputs(old_node->inputs().begin() + 1, old_node->inputs().end());
   auto graph_kernel_node = CreateNewFuseCNode(func_graph, new_func_graph, inputs);
@@ -76,15 +88,7 @@ AnfNodePtr DefaultExpander::Run(const AnfNodePtr &node) {
   if (new_func_graph == nullptr) {
     return nullptr;
   }
-  new_func_graph->set_attr(FUNC_GRAPH_ATTR_GRAPH_KERNEL, MakeValue(AnfUtils::GetCNodeName(cnode)));
-  auto graph_kernel_node = CreateExpandGraphKernel(new_func_graph, cnode);
-  if (AnfUtils::GetOutputTensorNum(node) != AnfUtils::GetOutputTensorNum(graph_kernel_node)) {
-    MS_LOG(ERROR) << "The output num of composite node (" << AnfUtils::GetOutputTensorNum(graph_kernel_node)
-                  << ") does not match the original basic node (" << AnfUtils::GetOutputTensorNum(node) << ")."
-                  << node->fullname_with_scope();
-    return nullptr;
-  }
-  return graph_kernel_node;
+  return NewValueNode(new_func_graph);
 }
 
 ExpanderPtr GraphKernelExpander::GetExpander(const AnfNodePtr &) { return std::make_shared<DefaultExpander>(); }
@@ -108,7 +112,21 @@ bool GraphKernelExpander::DoExpand(const FuncGraphPtr &func_graph) {
       MS_LOG(DEBUG) << "Skipped node: " << node->fullname_with_scope();
       continue;
     }
-    (void)mng->Replace(node, new_node);
+    auto expand_fg = GetValueNode<FuncGraphPtr>(new_node);
+    auto cnode = node->cast<CNodePtr>();
+    expand_fg->set_attr(FUNC_GRAPH_ATTR_GRAPH_KERNEL, MakeValue(AnfUtils::GetCNodeName(cnode)));
+    auto graph_kernel_node = CreateExpandGraphKernel(expand_fg, cnode);
+    if (graph_kernel_node == nullptr) {
+      MS_LOG(DEBUG) << "Skipped node: " << node->fullname_with_scope();
+      continue;
+    }
+    if (AnfUtils::GetOutputTensorNum(node) != AnfUtils::GetOutputTensorNum(graph_kernel_node)) {
+      MS_LOG(ERROR) << "The output num of composite node (" << AnfUtils::GetOutputTensorNum(graph_kernel_node)
+                    << ") does not match the original basic node (" << AnfUtils::GetOutputTensorNum(node) << ")."
+                    << node->fullname_with_scope();
+      continue;
+    }
+    (void)mng->Replace(node, graph_kernel_node);
     changed = true;
   }
   return changed;
@@ -117,5 +135,18 @@ bool GraphKernelExpander::DoExpand(const FuncGraphPtr &func_graph) {
 bool GraphKernelExpander::Run(const FuncGraphPtr &func_graph) {
   expand_ops_ = InitOpList();
   return DoExpand(func_graph);
+}
+
+ExpanderPtr GetExpander(bool abstract) {
+  if (abstract) {
+    CallbackImplRegister g_graphkernel_callback([]() { return static_cast<Callback *>(new CallbackImpl2()); });
+  }
+  return std::make_shared<DefaultExpander>();
+}
+
+AnfNodePtr ExpandCNode(const AnfNodePtr &node, bool abstract, bool python) {
+  if (std::getenv("testpy")) python = true;
+  auto expander = python ? GetPyExpander(abstract) : GetExpander(abstract);
+  return expander->Run(node);
 }
 }  // namespace mindspore::graphkernel

@@ -20,6 +20,8 @@
 #include <string>
 #include "backend/common/optimizer/pass.h"
 #include "ir/func_graph.h"
+#include "common/graph_kernel/expanders/expander_factory.h"
+#include "include/common/visible.h"
 
 namespace mindspore::graphkernel {
 class Expander {
@@ -35,7 +37,9 @@ class DefaultExpander : public Expander {
   virtual ~DefaultExpander() = default;
 
  protected:
-  virtual AnfNodePtr CreateExpandGraphKernel(const FuncGraphPtr &new_func_graph, const CNodePtr &old_node);
+  virtual void GetInputsAndOutputs(const CNodePtr &node, expanders::BaseInfoList &inputs,
+                                   expanders::BaseInfoList &outputs);
+  virtual std::string GetProcess(const CNodePtr &node);
   virtual FuncGraphPtr CreateExpandFuncGraph(const CNodePtr &node);
 };
 
@@ -54,9 +58,14 @@ class GraphKernelExpander : public opt::Pass {
     return std::any_of(expand_ops_.begin(), expand_ops_.end(),
                        [&node](const PrimitivePtr &prim) { return IsPrimitiveCNode(node, prim); });
   }
+  virtual AnfNodePtr CreateExpandGraphKernel(const FuncGraphPtr &new_func_graph, const CNodePtr &old_node);
 
  private:
   std::vector<PrimitivePtr> expand_ops_;
 };
+
+ExpanderPtr GetExpander(bool abstract);
+ExpanderPtr GetPyExpander(bool abstract);  // for debug and decouple with lite
+COMMON_EXPORT AnfNodePtr ExpandCNode(const AnfNodePtr &node, bool abstract = true, bool python = false);
 }  // namespace mindspore::graphkernel
 #endif  // MINDSPORE_CCSRC_BACKEND_OPTIMIZER_GRAPH_KERNEL_CORE_GRAPH_KERNEL_EXPANDER_H_

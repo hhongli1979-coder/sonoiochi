@@ -33,6 +33,7 @@
 #include "mindspore/core/ir/graph_utils.h"
 #include "include/common/utils/python_adapter.h"
 #include "pybind_api/ir/primitive_py.h"
+#include "common/graph_kernel/adapter/callback_impl.h"
 
 namespace mindspore::graphkernel {
 constexpr size_t kAssignInputIdx = 1;
@@ -49,6 +50,10 @@ bool PyExpander::ExpandJsonInfo(const AnfNodePtr &node, nlohmann::json *kernel_j
 }
 
 FuncGraphPtr PyExpander::CreateExpandFuncGraph(const CNodePtr &node) {
+  if (!std::getenv("testpy")) {
+    auto fg = DefaultExpander::CreateExpandFuncGraph(node);
+    if (fg) return fg;  // try cpp expander first
+  }
   nlohmann::json kernel_json;
   if (!ExpandJsonInfo(node, &kernel_json)) {
     constexpr int recursive_level = 2;
@@ -216,4 +221,11 @@ bool ComplexOpExpander::ExpandJsonInfo(const AnfNodePtr &node, nlohmann::json *k
   return true;
 }
 bool GraphKernelComplexExpander::Run(const FuncGraphPtr &func_graph) { return DoExpand(func_graph); }
+
+ExpanderPtr GetPyExpander(bool abstract) {
+  if (abstract) {
+    CallbackImplRegister g_graphkernel_callback([]() { return static_cast<Callback *>(new CallbackImpl2()); });
+  }
+  return std::make_shared<PyExpander>();
+}
 }  // namespace mindspore::graphkernel

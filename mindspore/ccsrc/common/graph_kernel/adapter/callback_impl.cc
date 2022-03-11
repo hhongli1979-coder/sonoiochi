@@ -33,10 +33,8 @@
 #include "plugin/device/cpu/hal/device/kernel_select_cpu.h"
 
 namespace mindspore::graphkernel {
-// register the callback object
-GRAPH_KERNEL_CALLBACK_REGISTER(CallbackImpl);
-
 ShapeVector CallbackImpl::GetInputShape(const AnfNodePtr &node, size_t i) {
+  std::cout << "i'm 111111" << std::endl;
   auto vec = AnfAlgo::GetInputDeviceShape(node, i);
   ShapeVector ret;
   (void)std::transform(vec.begin(), vec.end(), std::back_inserter(ret), SizeToLong);
@@ -232,4 +230,32 @@ void CallbackImpl::ResetKernelInfo(const AnfNodePtr &node) {
   device::cpu::SetKernelInfo(cnode);
 #endif
 }
+
+ShapeVector CallbackImpl2::GetInputShape(const AnfNodePtr &node, size_t i) {
+  std::cout << "i'm 222222" << std::endl;
+  return CallbackImpl::GetInputInferShape(node, i);
+}
+
+ShapeVector CallbackImpl2::GetOutputShape(const AnfNodePtr &node, size_t i) {
+  return CallbackImpl::GetOutputInferShape(node, i);
+}
+
+TypeId CallbackImpl2::GetInputType(const AnfNodePtr &node, size_t i) {
+  return CallbackImpl::GetInputInferType(node, i);
+}
+
+TypeId CallbackImpl2::GetOutputType(const AnfNodePtr &node, size_t i) {
+  return CallbackImpl::GetOutputInferType(node, i);
+};
+
+std::string CallbackImpl2::GetInputFormat(const AnfNodePtr &node, size_t i) { return kOpFormat_DEFAULT; }
+
+std::string CallbackImpl2::GetOutputFormat(const AnfNodePtr &node, size_t i) { return kOpFormat_DEFAULT; }
+
+void CallbackImpl2::SetBasicNodeKernelInfo(const AnfNodePtr &node, const std::vector<inner::NodeBase> &outputs_info) {
+  return CallbackImpl::SetEmptyKernelInfo(node);
+}
+
+std::string CallbackImpl2::GetProcessor(const AnfNodePtr &node) { return kernel::GetStrProcessorFromContext(); }
+
 }  // namespace mindspore::graphkernel

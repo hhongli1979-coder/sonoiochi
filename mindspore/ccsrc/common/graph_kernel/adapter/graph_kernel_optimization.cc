@@ -31,6 +31,7 @@
 #include "common/graph_kernel/insert_pad.h"
 #include "common/graph_kernel/adapter/graph_kernel_splitter_with_py.h"
 #include "common/graph_kernel/adapter/graph_kernel_expander_with_py.h"
+#include "common/graph_kernel/adapter/callback_impl.h"
 #include "common/graph_kernel/cast_matmul_fusion.h"
 #include "common/graph_kernel/raise_reduction_precision.h"
 #include "common/graph_kernel/graph_kernel_cse.h"
@@ -228,6 +229,7 @@ void GraphKernelOptimizer::Run(const KernelGraphPtr &kernel_graph) {
   is_gpu = (context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kGPUDevice);
   is_ascend = (context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice);
   is_cpu = (context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kCPUDevice);
+  graphkernel::CallbackImplRegister g_graphkernel_callback([]() { return static_cast<graphkernel::Callback *>(new graphkernel::CallbackImpl()); });
 
   auto optimizer = std::make_shared<GraphOptimizer>("graph_kernel_optimizer");
   optimizer->AddPassManager(PreProcess());
