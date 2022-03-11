@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -29,7 +29,7 @@ constexpr auto kNameTan = "Tan";
 class MS_CORE_API Tan : public PrimitiveC {
  public:
   /// \brief Constructor.
-  Tan() : PrimitiveC(kNameTan) {}
+  Tan() : PrimitiveC(kNameTan) { InitIOName({"x"}, {"y"}); }
   /// \brief Destructor.
   ~Tan() = default;
   MS_DECLARE_PARENT(Tan, PrimitiveC);
