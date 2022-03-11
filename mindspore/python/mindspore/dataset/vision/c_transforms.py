@@ -350,7 +350,7 @@ class CenterCrop(ImageTensorOperation):
         >>> transforms_list2 = [c_vision.Decode(), c_vision.CenterCrop((60, 40))]
         >>> image_folder_dataset_1 = image_folder_dataset_1.map(operations=transforms_list2,
         ...                                                     input_columns=["image"])
-        >>> # crop videos to a square, this example use a batch of images to simulate videos,
+        >>> # crop videos to a square, this example use a randomly generated tensor to simulate videos,
         >>> # you can construct your own input as long as it has shape <.., H, W, C>
         >>> decode_op = C_vision.Decode()
         >>> image_folder_dataset = image_folder_dataset.map(operations=decode_op,

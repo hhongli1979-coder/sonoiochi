@@ -22,6 +22,8 @@ import mindspore.dataset.transforms.py_transforms
 import mindspore.dataset.vision.c_transforms as vision
 import mindspore.dataset.vision.py_transforms as py_vision
 
+from mindspore import Tensor
+from mindspore import dtype as mstype
 from mindspore import log as logger
 from util import diff_mse, visualize_list, save_and_check_md5
 
@@ -157,6 +159,14 @@ def test_center_crop_high_dimensions(height=200, width=200, plot=False):
     """
     Test whether CenterCropOp handels inputs of [.....H, W, C] or not 
     """
+
+    # use randomly generated tensor for testing
+    video_frames = Tensor(np.random.randint(0, 255, size=(32, 64, 64, 3)), dtype=mstype.int32)
+    center_crop_op = vision.CenterCrop([32, 32])
+    video_frames = center_crop_op(video_frames)
+    assert video_frames.shape[1] == 32
+    assert video_frames.shape[2] == 32
+
     # use a batch of real image for testing
     # First dataset
     data1 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"], shuffle=False)
