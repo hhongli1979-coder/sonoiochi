@@ -352,13 +352,9 @@ class CenterCrop(ImageTensorOperation):
         ...                                                     input_columns=["image"])
         >>> # crop videos to a square, this example use a randomly generated tensor to simulate videos,
         >>> # you can construct your own input as long as it has shape <.., H, W, C>
-        >>> decode_op = C_vision.Decode()
-        >>> image_folder_dataset = image_folder_dataset.map(operations=decode_op,
-        >>>     input_columns=["image"])
-        >>> image_folder_batch = image_folder_dataset.batch(batch_size=32)
-        >>> center_crop_op = c_vision.CenterCrop(50)
-        >>> # after that, you can iterate the image_folder_batch to get batched centerCropped images
-        >>> image_folder_batch = image_folder_batch.map(operations=center_crop_op)
+        >>> videos_frames = np.random.randint(0, 255, size=(32, 64, 64, 3), dtype=np.uint8)
+        >>> center_crop_op = vision.CenterCrop([32, 32])
+        >>> video_frames = center_crop_op(video_frames)
     """
 
     @check_center_crop
