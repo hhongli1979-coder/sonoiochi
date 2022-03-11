@@ -1,7 +1,7 @@
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -48,6 +48,9 @@ enum ParseStatusCode : int64_t {
   PARSE_NOT_SUPPORTED_COMPARE_EXPR,  // The comparison is not supported
   PARSE_FAILURE = 0xFF
 };
+
+// Define a list of syntaxes supported by JIT Fallback.
+const std::set<std::string> kFallbackSyntaxList = {"Raise"};
 
 // Max loop count of for statement, when loop count is less then this value, the for loop will be unrolled, otherwise it
 // will be sunk(i.e. not unrolled)
@@ -221,6 +224,8 @@ class Parser {
   FunctionBlockPtr ParseStatement(const FunctionBlockPtr &block, const py::object &node);
   // Parse an ast expression node
   AnfNodePtr ParseExprNode(const FunctionBlockPtr &block, const py::object &node);
+  // Parse unsupported statement, for example: raise.
+  FunctionBlockPtr ParseUnsupportedStatement(const FunctionBlockPtr &block, const py::object &node);
 
   void MakeConditionBlocks(const FunctionBlockPtr &block, const FunctionBlockPtr &trueBlock,
                            const FunctionBlockPtr &falseBlock);

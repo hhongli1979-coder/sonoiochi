@@ -1,6 +1,6 @@
 # This is the Python adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
 #
-# Copyright 2020-2021 Huawei Technologies Co., Ltd
+# Copyright 2020-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -595,6 +595,21 @@ def eval_script(exp_str, params):
     if isinstance(obj, set):
         obj = tuple(obj)
     return obj
+
+
+def exec_script(exp_str, params):
+    """Evaluate a python expression."""
+    if not isinstance(params, tuple):
+        raise ValueError(f"exec_script(), params is not a tuple, params: {params}")
+    if len(params) != 2:
+        raise ValueError(f"exec_script(), params tuple length is wrong, params: {params}")
+
+    # Eval function parses the expression argument and evaluates it as a python expression.
+    logger.debug(f"exp_str: '{exp_str}', params: '{params}'")
+    global_params = params[0]
+    local_params = params[1]
+    # Currently only exec is used to execute Python exception statements, for example: raise.
+    exec(exp_str, global_params, local_params)
 
 
 class Parser:

@@ -24,7 +24,7 @@ from .parser import (Parser, create_instance, is_supported_create_instance_type,
                      get_operation_namespace_symbol, get_parse_method_of_class, get_scope_name, eval_script,
                      expand_expr_statement, is_class_member, parse_cb, resolve_symbol, convert_to_ms_tensor,
                      get_object_description, get_class_attr_namespace_symbol, get_ms_class_name,
-                     get_ms_class_attr)
+                     get_ms_class_attr, exec_script)
 
 __all__ = ['parse_cb', 'get_parse_method_of_class', 'get_bprop_method_of_class', 'resolve_symbol',
            'get_object_key', 'get_class_instance_type', 'is_class_member', 'get_ast_type', 'get_node_type',
@@ -34,4 +34,4 @@ __all__ = ['parse_cb', 'get_parse_method_of_class', 'get_bprop_method_of_class',
            'get_dataclass_attributes', 'get_dataclass_methods', 'get_dataclass_methods', 'get_scope_name',
            'eval_script', 'create_slice_obj', 'convert_to_ms_tensor', 'get_object_description', 'expand_expr_statement',
            'generate_scope', 'get_operation_symbol', 'get_class_attr_namespace_symbol', 'get_ms_class_name',
-           'get_ms_class_attr']
+           'get_ms_class_attr', 'exec_script']
