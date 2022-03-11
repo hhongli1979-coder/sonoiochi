@@ -10,21 +10,22 @@ sparse_split_op_info = AiCPURegOp("SparseSplit") \
     .output(0, "y_indices", "dynamic") \
     .output(1, "y_values", "dynamic") \
     .output(2, "y_shape", "dynamic") \
-    .dtype_format(DataType.I64_Default,DataType.I64_Default,DataType.I8_Default, DataType.I64_Default,DataType.I64_Default,DataType.I8_Default, DataType.I64_Default) \
-    .dtype_format(DataType.I64_Default,DataType.I64_Default,DataType.I16_Default, DataType.I64_Default, DataType.I64_Default,DataType.I16_Default, DataType.I64_Default) \
-    .dtype_format(DataType.I64_Default,DataType.I64_Default,DataType.I32_Default, DataType.I64_Default, DataType.I64_Default,DataType.I32_Default, DataType.I64_Default) \
-    .dtype_format(DataType.I64_Default, DataType.I64_Default,DataType.I64_Default, DataType.I64_Default, DataType.I64_Default,DataType.I64_Default, DataType.I64_Default) \
-    .dtype_format(DataType.I64_Default,DataType.I64_Default,DataType.U8_Default, DataType.I64_Default, DataType.I64_Default,DataType.U8_Default, DataType.I64_Default) \
-    .dtype_format(DataType.I64_Default, DataType.I64_Default,DataType.U16_Default, DataType.I64_Default, DataType.I64_Default,DataType.U16_Default, DataType.I64_Default) \
-    .dtype_format(DataType.I64_Default,DataType.I64_Default,DataType.U32_Default, DataType.I64_Default, DataType.I64_Default,DataType.U32_Default, DataType.I64_Default) \
-    .dtype_format(DataType.I64_Default,DataType.I64_Default,DataType.U64_Default, DataType.I64_Default, DataType.I64_Default,DataType.U64_Default, DataType.I64_Default) \
-    .dtype_format(DataType.I64_Default,DataType.I64_Default,DataType.F16_Default, DataType.I64_Default, DataType.I64_Default,DataType.F16_Default, DataType.I64_Default) \
-    .dtype_format(DataType.I64_Default,DataType.I64_Default,DataType.F32_Default, DataType.I64_Default, DataType.I64_Default,DataType.F32_Default, DataType.I64_Default) \
-    .dtype_format(DataType.I64_Default,DataType.I64_Default,DataType.F64_Default, DataType.I64_Default, DataType.I64_Default,DataType.F64_Default, DataType.I64_Default) \
-    .dtype_format(DataType.I64_Default,DataType.I64_Default,DataType.BOOL_Default, DataType.I64_Default, DataType.I64_Default,DataType.BOOL_Default, DataType.I64_Default) \
-    .dtype_format(DataType.I64_Default,DataType.I64_Default,DataType.C64_Default, DataType.I64_Default, DataType.I64_Default,DataType.C64_Default, DataType.I64_Default) \
-    .dtype_format(DataType.I64_Default,DataType.I64_Default,DataType.C128_Default, DataType.I64_Default, DataType.I64_Default,DataType.C128_Default, DataType.I64_Default) \
+    .dtype_format(DataType.I64_Default, DataType.I64_Default, DataType.I8_Default, DataType.I64_Default, DataType.I64_Default, DataType.I8_Default, DataType.I64_Default) \
+    .dtype_format(DataType.I64_Default, DataType.I64_Default, DataType.I16_Default, DataType.I64_Default, DataType.I64_Default, DataType.I16_Default, DataType.I64_Default) \
+    .dtype_format(DataType.I64_Default, DataType.I64_Default, DataType.I32_Default, DataType.I64_Default, DataType.I64_Default, DataType.I32_Default, DataType.I64_Default) \
+    .dtype_format(DataType.I64_Default, DataType.I64_Default, DataType.I64_Default, DataType.I64_Default, DataType.I64_Default, DataType.I64_Default, DataType.I64_Default) \
+    .dtype_format(DataType.I64_Default, DataType.I64_Default, DataType.U8_Default, DataType.I64_Default, DataType.I64_Default, DataType.U8_Default, DataType.I64_Default) \
+    .dtype_format(DataType.I64_Default, DataType.I64_Default, DataType.U16_Default, DataType.I64_Default, DataType.I64_Default, DataType.U16_Default, DataType.I64_Default) \
+    .dtype_format(DataType.I64_Default, DataType.I64_Default, DataType.U32_Default, DataType.I64_Default, DataType.I64_Default, DataType.U32_Default, DataType.I64_Default) \
+    .dtype_format(DataType.I64_Default, DataType.I64_Default, DataType.U64_Default, DataType.I64_Default, DataType.I64_Default, DataType.U64_Default, DataType.I64_Default) \
+    .dtype_format(DataType.I64_Default, DataType.I64_Default, DataType.F16_Default, DataType.I64_Default, DataType.I64_Default, DataType.F16_Default, DataType.I64_Default) \
+    .dtype_format(DataType.I64_Default, DataType.I64_Default, DataType.F32_Default, DataType.I64_Default, DataType.I64_Default, DataType.F32_Default, DataType.I64_Default) \
+    .dtype_format(DataType.I64_Default, DataType.I64_Default, DataType.F64_Default, DataType.I64_Default, DataType.I64_Default, DataType.F64_Default, DataType.I64_Default) \
+    .dtype_format(DataType.I64_Default, DataType.I64_Default, DataType.BOOL_Default, DataType.I64_Default, DataType.I64_Default, DataType.BOOL_Default, DataType.I64_Default) \
+    .dtype_format(DataType.I64_Default, DataType.I64_Default, DataType.C64_Default, DataType.I64_Default, DataType.I64_Default, DataType.C64_Default, DataType.I64_Default) \
+    .dtype_format(DataType.I64_Default, DataType.I64_Default, DataType.C128_Default, DataType.I64_Default, DataType.I64_Default, DataType.C128_Default, DataType.I64_Default) \
     .get_op_info()
+
 
 @op_info_register(sparse_split_op_info)
 def _sparse_split_aicpu():
