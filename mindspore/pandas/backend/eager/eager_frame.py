@@ -1,4 +1,4 @@
-from collections import OrderedDict
+from collections import OrderedDict, defaultdict
 import copy
 import operator as operator
 import pandas
@@ -358,6 +358,38 @@ class EagerFrame(BaseFrame):
 
         return OrderedDict(partition_ids_with_indices)
 
+    ##TODO: check the difference with func get_dict_of_partition_index
+    def get_dict_of_internal_index(self, part_sizes, indices):
+        """Get internal index of input indices.
+
+        Args:
+            part_sizes (np.ndarray): size of each partition on either axis 0 or 1.
+            indices (np.ndarray): array of integers to be transformed to internal indices.
+
+        Returns:
+            result_dict (dict): dictionary where the key is partition id and the value is
+            np.ndarray of internal indices in that partition.
+        """
+        result_dict = defaultdict(list)
+        if not len(indices):
+            result_dict[0] = []
+            return result_dict
+        part_num = len(part_sizes)
+        part_sizes = np.append(0, part_sizes)
+        part_sizes_cumsum = part_sizes.cumsum()
+        part_sizes_cumsum = np.append(part_sizes_cumsum[:-1], np.iinfo(part_sizes_cumsum.dtype).max)
+        part_global_start = part_sizes_cumsum[:-1]
+        part_global_end = part_sizes_cumsum[1:]
+        partition_ids = np.digitize(indices, part_global_end)
+        count_arr = np.bincount(partition_ids, minlength=part_num)
+        part_counts = np.repeat(np.arange(part_num), count_arr)
+        part_bounds = np.repeat(part_global_start, count_arr)
+        internal_ids = np.subtract(indices, part_bounds)
+        partition_ids_with_indices = list(zip(part_counts, internal_ids))
+        for k, v in partition_ids_with_indices:
+            result_dict[k].append(v)
+        return result_dict
+
     def mask(self, rows_index, columns_index):
         num_rows, num_cols = self.partitions.shape
         if rows_index is not None:
@@ -562,7 +594,19 @@ class EagerFrame(BaseFrame):
             col_ascending = False
         else:
             columns_index_sorted = columns_index
-        view_parts = self.ops.indexing_mask(self.partitions, rows_index_sorted, columns_index_sorted)
+
+        num_rows, num_cols = self.partitions.shape
+        partition_row_lengths = self.get_row_lengths_of_partitions()
+        partition_column_lengths = self.get_column_widths_of_partitions()
+        if rows_index_sorted is not None:
+            rows_partition_index_dict = self.get_dict_of_internal_index(partition_row_lengths, rows_index_sorted)
+        else:
+            rows_partition_index_dict = {i: slice(None) for i in range(num_rows)}
+        if columns_index_sorted is not None:
+            columns_partition_index_dict = self.get_dict_of_internal_index(partition_column_lengths, columns_index_sorted)
+        else:
+            columns_partition_index_dict = {i: slice(None) for i in range(num_cols)}
+        view_parts = self.ops.mask(self.partitions, rows_index_sorted, columns_index_sorted, rows_partition_index_dict, columns_partition_index_dict)
 
         if not row_ascending:
             view_parts = self.ops.reduce(view_parts,
