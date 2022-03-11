@@ -220,6 +220,8 @@ union PrimitiveType {
     Affine,
     AllGather,
     ReduceScatter,
+    NLLLoss,
+    NLLLossGrad,
 }
 
 table Abs {
@@ -1215,4 +1217,12 @@ table ReduceScatter {
     group: string;
     mode: ReduceMode;
     rank_size: int;
+}
+
+table NLLLoss {
+    reduction: Reduction;
+}
+
+table NLLLossGrad {
+    reduction: Reduction;
 }
