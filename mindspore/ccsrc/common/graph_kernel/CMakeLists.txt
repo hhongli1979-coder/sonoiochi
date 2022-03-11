@@ -9,6 +9,7 @@ else()
     # GraphKernel only supports linux system now, but the GraphKernelFlags is a public class
     set(_GRAPH_KERNEL_PUBLIC_FILES
         ${CMAKE_CURRENT_SOURCE_DIR}/graph_kernel_flags.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/expander.cc
         )
     add_library(_mindspore_common_graph_kernel_obj OBJECT ${_GRAPH_KERNEL_PUBLIC_FILES})
 endif()
