@@ -264,119 +264,210 @@ void AscendStreamAssign::AssignStreamForNonTaskSink(const std::vector<CNodePtr> 
   }
 }
 
-std::vector<NodeExecInfoPtr> GetInputNodeExecInfo(const CNodePtr &cnode, const std::vector<CNodePtr> &execution_order) {
-  MS_LOG(DEBUG) << "GetInputNodeExecInfo for node " << cnode->fullname_with_scope();
-  auto inputs = cnode->inputs();
-  std::vector<std::shared_ptr<NodeExecInfo>> input_exec_info_list;
-  for (size_t i = 1; i < inputs.size(); i++) {
-    auto input_node = common::AnfAlgo::VisitKernelWithReturnType(inputs[i], 0).first;
-    if (AnfUtils::IsRealCNodeKernel(input_node)) {
-      auto input_stream_id = AnfAlgo::GetStreamId(input_node);
-      auto iter = std::find(execution_order.begin(), execution_order.end(), input_node);
-      auto input_exec_index = std::distance(execution_order.begin(), iter);
-      auto exec_info = std::make_shared<NodeExecInfo>();
-      exec_info->node = input_node->cast<CNodePtr>();
-      exec_info->stream_id = input_stream_id;
-      exec_info->execution_order_index = input_exec_index;
-      input_exec_info_list.push_back(exec_info);
+void GenKernelIoExecInfoMap(const NotNull<KernelGraphPtr> &kernel_graph,
+                            mindspore::HashMap<CNodePtr, NodeIoExecInfoPtr> &kernel_io_exec_info_map) {
+  auto exec_kernels = kernel_graph->execution_order();
+  for (auto &process_kernel : exec_kernels) {
+    MS_EXCEPTION_IF_NULL(process_kernel);
+    auto process_exec_info = std::make_shared<NodeExecInfo>();
+    MS_EXCEPTION_IF_NULL(process_exec_info);
+    process_exec_info->node = process_kernel;
+    process_exec_info->stream_id = AnfAlgo::GetStreamId(process_kernel);
+    auto iter = std::find(exec_kernels.begin(), exec_kernels.end(), process_kernel);
+    if (iter == exec_kernels.end()) {
+      MS_LOG(ERROR) << "Can't find node from execution order:  " << process_kernel->fullname_with_scope();
+      continue;
+    }
+    process_exec_info->execution_order_index = std::distance(exec_kernels.begin(), iter);
+    auto process_io_exec_info = std::make_shared<NodeIoExecInfo>();
+    MS_EXCEPTION_IF_NULL(process_io_exec_info);
+    process_io_exec_info->node_exec_info = process_exec_info;
+    process_io_exec_info->inputs = {};
+    process_io_exec_info->outputs = {};
+    kernel_io_exec_info_map[process_kernel] = process_io_exec_info;
+  }
+
+  for (auto &process_kernel : exec_kernels) {
+    MS_EXCEPTION_IF_NULL(process_kernel);
+    auto process_iter = kernel_io_exec_info_map.find(process_kernel);
+    if (process_iter == kernel_io_exec_info_map.end()) {
+      MS_LOG(ERROR) << "Can't get kernel io execution info for  " << process_kernel->fullname_with_scope();
+      continue;
+    }
+    auto process_io_exec_info = process_iter->second;
+    auto process_exec_info = process_iter->second->node_exec_info;
+
+    auto inputs = process_kernel->inputs();
+    for (size_t i = 1; i < inputs.size(); i++) {
+      auto input_node = common::AnfAlgo::VisitKernelWithReturnType(inputs[i], 0).first;
+      MS_EXCEPTION_IF_NULL(input_node);
+      if (AnfUtils::IsRealCNodeKernel(input_node)) {
+        auto input_kernel = input_node->cast<CNodePtr>();
+        auto iter = kernel_io_exec_info_map.find(input_kernel);
+        if (iter == kernel_io_exec_info_map.end()) {
+          MS_LOG(ERROR) << "Can't get kernel io execution info for " << process_kernel->fullname_with_scope()
+                        << "'s input node " << input_kernel->fullname_with_scope();
+          continue;
+        }
+        auto input_io_exec_info = iter->second;
+        auto input_exec_info = iter->second->node_exec_info;
+        process_io_exec_info->inputs.push_back(input_exec_info);
+        input_io_exec_info->outputs.push_back(process_exec_info);
+      }
     }
   }
-  return input_exec_info_list;
 }
 
-void AscendStreamAssign::GenEventsBetweenStream(const NotNull<KernelGraphPtr> &kernel_graph,
-                                                mindspore::HashMap<CNodePtr, std::vector<CNodePtr>> &recv_before_node,
-                                                mindspore::HashMap<CNodePtr, std::vector<CNodePtr>> &send_after_node) {
-  MS_LOG(DEBUG) << "Start GenEventsBetweenStream...";
-  AscendStreamMng &resource_manager = AscendStreamMng::GetInstance();
-  auto exec_kernels = kernel_graph->execution_order();
+void AscendStreamAssign::InsertEventsForInputs(const NotNull<KernelGraphPtr> &kernel_graph, const CNodePtr &kernel,
+                                               const NodeIoExecInfoPtr &io_exec_info,
+                                               mindspore::HashMap<CNodePtr, std::vector<CNodePtr>> &kernel_send,
+                                               mindspore::HashMap<CNodePtr, std::vector<CNodePtr>> &kernel_recv) {
+  auto process_stream_id = AnfAlgo::GetStreamId(kernel);
+  auto input_exec_info_list = io_exec_info->inputs;
+  mindspore::HashMap<uint32_t, NodeExecInfoPtr> stream_max_exec_node_map;
 
-  for (int64_t i = exec_kernels.size() - 1; i >= 0; i--) {
-    auto process_node = exec_kernels[i];
-    MS_LOG(DEBUG) << "Processing node " << process_node->fullname_with_scope();
-    auto input_exec_info_list = GetInputNodeExecInfo(process_node, exec_kernels);
-    mindspore::HashMap<uint32_t, NodeExecInfoPtr> stream_max_exec_node_map;
-    for (auto &input : input_exec_info_list) {
-      MS_EXCEPTION_IF_NULL(input);
-      auto iter = stream_max_exec_node_map.find(input->stream_id);
-      if (iter == stream_max_exec_node_map.end()) {
-        stream_max_exec_node_map[input->stream_id] = input;
-      } else {
-        MS_EXCEPTION_IF_NULL(iter->second);
-        if (input->execution_order_index > iter->second->execution_order_index) {
-          iter->second = input;
-        }
+  for (auto &input : input_exec_info_list) {
+    MS_EXCEPTION_IF_NULL(input);
+    auto input_stream_id = input->stream_id;
+    auto iter = stream_max_exec_node_map.find(input_stream_id);
+    if (iter == stream_max_exec_node_map.end()) {
+      stream_max_exec_node_map[input_stream_id] = input;
+    } else {
+      MS_EXCEPTION_IF_NULL(iter->second);
+      if (input->execution_order_index > iter->second->execution_order_index) {
+        iter->second = input;
       }
-    }
-
-    auto process_node_stream_id = AnfAlgo::GetStreamId(process_node);
-    for (auto exec : stream_max_exec_node_map) {
-      MS_EXCEPTION_IF_NULL(exec.second);
-      if (exec.second->stream_id == process_node_stream_id) {
-        continue;
-      }
-
-      uint32_t event_id = resource_manager.ApplyNewEvent();
-      // add send node after input node
-      auto input_node = exec.second->node;
-      auto send_cnode = CreateSendApplyKernel(kernel_graph, event_id, AnfAlgo::GetStreamId(input_node));
-      auto send_iter = send_after_node.find(input_node);
-      if (send_iter == send_after_node.end()) {
-        send_after_node[input_node] = {send_cnode};
-      } else {
-        send_iter->second.push_back(send_cnode);
-      }
-
-      // add recv node before processing node
-      CNodePtr recv_cnode = CreateRecvApplyKernel(kernel_graph, event_id, AnfAlgo::GetStreamId(process_node));
-      auto process_iter = recv_before_node.find(process_node);
-      if (process_iter == recv_before_node.end()) {
-        recv_before_node[process_node] = {recv_cnode};
-      } else {
-        process_iter->second.push_back(recv_cnode);
-      }
-      MS_LOG(INFO) << "Generate send node " << send_cnode->fullname_with_scope() << " after "
-                   << input_node->fullname_with_scope() << ", recv node " << recv_cnode->fullname_with_scope()
-                   << " before " << process_node->fullname_with_scope();
     }
   }
-  MS_LOG(DEBUG) << "Finish GenEventsBetweenStream.";
+
+  for (auto input_exec : stream_max_exec_node_map) {
+    MS_EXCEPTION_IF_NULL(input_exec.second);
+    if (input_exec.second->stream_id == process_stream_id) {
+      continue;
+    }
+    InsertEvents(kernel_graph, input_exec.second->node, kernel_send, kernel_recv, kernel);
+  }
+}
+
+void AscendStreamAssign::InsertEventsForOutputs(const NotNull<KernelGraphPtr> &kernel_graph, const CNodePtr &kernel,
+                                                const NodeIoExecInfoPtr &io_exec_info,
+                                                mindspore::HashMap<CNodePtr, std::vector<CNodePtr>> &kernel_send,
+                                                mindspore::HashMap<CNodePtr, std::vector<CNodePtr>> &kernel_recv) {
+  auto process_stream_id = AnfAlgo::GetStreamId(kernel);
+  auto output_exec_info_list = io_exec_info->outputs;
+  mindspore::HashMap<uint32_t, NodeExecInfoPtr> stream_min_exec_node_map;
+  for (auto &output : output_exec_info_list) {
+    MS_EXCEPTION_IF_NULL(output);
+    auto output_stream_id = output->stream_id;
+    auto iter = stream_min_exec_node_map.find(output_stream_id);
+    if (iter == stream_min_exec_node_map.end()) {
+      stream_min_exec_node_map[output_stream_id] = output;
+    } else {
+      MS_EXCEPTION_IF_NULL(iter->second);
+      if (output->execution_order_index < iter->second->execution_order_index) {
+        iter->second = output;
+      }
+    }
+  }
+
+  for (auto output_exec : stream_min_exec_node_map) {
+    MS_EXCEPTION_IF_NULL(output_exec.second);
+    if (output_exec.second->stream_id == process_stream_id) {
+      continue;
+    }
+    InsertEvents(kernel_graph, kernel, kernel_send, kernel_recv, output_exec.second->node);
+  }
+}
+
+void AscendStreamAssign::InsertEvents(const NotNull<KernelGraphPtr> &kernel_graph, const CNodePtr &node_before_send,
+                                      mindspore::HashMap<CNodePtr, std::vector<CNodePtr>> &kernel_send,
+                                      mindspore::HashMap<CNodePtr, std::vector<CNodePtr>> &kernel_recv,
+                                      const CNodePtr &node_after_recv) {
+  AscendStreamMng &resource_manager = AscendStreamMng::GetInstance();
+  uint32_t event_id = resource_manager.ApplyNewEvent();
+
+  auto send_cnode = CreateSendApplyKernel(kernel_graph, event_id, AnfAlgo::GetStreamId(node_before_send));
+  auto send_iter = kernel_send.find(node_before_send);
+  if (send_iter == kernel_send.end()) {
+    kernel_send[node_before_send] = {send_cnode};
+  } else {
+    send_iter->second.push_back(send_cnode);
+  }
+
+  CNodePtr recv_cnode = CreateRecvApplyKernel(kernel_graph, event_id, AnfAlgo::GetStreamId(node_after_recv));
+  auto process_iter = kernel_recv.find(node_after_recv);
+  if (process_iter == kernel_recv.end()) {
+    kernel_recv[node_after_recv] = {recv_cnode};
+  } else {
+    process_iter->second.push_back(recv_cnode);
+  }
+
+  MS_LOG(INFO) << "Generate send node " << send_cnode->fullname_with_scope() << " after "
+               << node_before_send->fullname_with_scope() << ", recv node " << recv_cnode->fullname_with_scope()
+               << " before " << node_after_recv->fullname_with_scope();
+}
+
+void AscendStreamAssign::GenEventsForParallelOp(const NotNull<KernelGraphPtr> &kernel_graph,
+                                                mindspore::HashMap<CNodePtr, std::vector<CNodePtr>> &kernel_send,
+                                                mindspore::HashMap<CNodePtr, std::vector<CNodePtr>> &kernel_recv) {
+  MS_LOG(DEBUG) << "Start GenEventsForParallelOp...";
+  AscendStreamMng &resource_manager = AscendStreamMng::GetInstance();
+  auto exec_kernels = kernel_graph->execution_order();
+  mindspore::HashMap<CNodePtr, NodeIoExecInfoPtr> kernel_io_exec_info_map;
+  GenKernelIoExecInfoMap(kernel_graph, kernel_io_exec_info_map);
+  for (auto &process_kernel : exec_kernels) {
+    MS_EXCEPTION_IF_NULL(process_kernel);
+    auto process_stream_id = AnfAlgo::GetStreamId(process_kernel);
+    if (process_stream_id == kDefaultStreamIndex) {
+      continue;
+    }
+    MS_LOG(DEBUG) << "Start GenEvents For ParallelOp " << process_kernel->fullname_with_scope();
+    auto process_iter = kernel_io_exec_info_map.find(process_kernel);
+    if (process_iter == kernel_io_exec_info_map.end()) {
+      MS_LOG(ERROR) << "Can't get node io execution info for  " << process_kernel->fullname_with_scope();
+      continue;
+    }
+    auto process_io_exec_info = process_iter->second;
+    InsertEventsForInputs(kernel_graph, process_kernel, process_io_exec_info, kernel_send, kernel_recv);
+    InsertEventsForOutputs(kernel_graph, process_kernel, process_io_exec_info, kernel_send, kernel_recv);
+  }
+  MS_LOG(DEBUG) << "Finish GenEventsForParallelOp.";
 }
 
 void AscendStreamAssign::UpdateEventsToExecutionOrder(
   const NotNull<KernelGraphPtr> &kernel_graph,
-  const mindspore::HashMap<CNodePtr, std::vector<CNodePtr>> &recv_before_node,
-  const mindspore::HashMap<CNodePtr, std::vector<CNodePtr>> &send_after_node) const {
+  const mindspore::HashMap<CNodePtr, std::vector<CNodePtr>> &send_after_node,
+  const mindspore::HashMap<CNodePtr, std::vector<CNodePtr>> &recv_before_node) const {
   MS_LOG(DEBUG) << "Start UpdateEventsToExecutionOrder...";
   auto exec_kernels = kernel_graph->execution_order();
-  std::vector<CNodePtr> new_exe_orders;
+  std::vector<CNodePtr> new_exec_orders;
   for (auto &kernel : exec_kernels) {
     auto before_iter = recv_before_node.find(kernel);
     if (before_iter != recv_before_node.end()) {
       for (auto &recv : before_iter->second) {
-        new_exe_orders.push_back(recv);
+        new_exec_orders.push_back(recv);
       }
     }
 
-    new_exe_orders.push_back(kernel);
+    new_exec_orders.push_back(kernel);
 
     auto after_iter = send_after_node.find(kernel);
     if (after_iter != send_after_node.end()) {
       for (auto send : after_iter->second) {
-        new_exe_orders.push_back(send);
+        new_exec_orders.push_back(send);
       }
     }
   }
 
-  kernel_graph->set_execution_order(new_exe_orders);
+  kernel_graph->set_execution_order(new_exec_orders);
   MS_LOG(DEBUG) << "Finish UpdateEventsToExecutionOrder.";
 }
 
 void AscendStreamAssign::InsertEventForNonTaskSink(const NotNull<KernelGraphPtr> &kernel_graph) {
-  mindspore::HashMap<CNodePtr, std::vector<CNodePtr>> recv_before_node;
-  mindspore::HashMap<CNodePtr, std::vector<CNodePtr>> send_after_node;
-  GenEventsBetweenStream(kernel_graph, recv_before_node, send_after_node);
-  UpdateEventsToExecutionOrder(kernel_graph, recv_before_node, send_after_node);
+  mindspore::HashMap<CNodePtr, std::vector<CNodePtr>> kernel_send;
+  mindspore::HashMap<CNodePtr, std::vector<CNodePtr>> kernel_recv;
+  GenEventsForParallelOp(kernel_graph, kernel_send, kernel_recv);
+  UpdateEventsToExecutionOrder(kernel_graph, kernel_send, kernel_recv);
 }
 
 void AscendStreamAssign::AssignStream(const NotNull<KernelGraphPtr> &graph_ptr) {

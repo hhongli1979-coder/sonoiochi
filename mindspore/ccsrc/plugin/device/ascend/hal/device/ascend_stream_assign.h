@@ -62,6 +62,13 @@ struct NodeExecInfo {
 };
 using NodeExecInfoPtr = std::shared_ptr<NodeExecInfo>;
 
+struct NodeIoExecInfo {
+  NodeExecInfoPtr node_exec_info;
+  std::vector<NodeExecInfoPtr> inputs;
+  std::vector<NodeExecInfoPtr> outputs;
+};
+using NodeIoExecInfoPtr = std::shared_ptr<NodeIoExecInfo>;
+
 class AscendStreamAssign {
  public:
   static AscendStreamAssign &GetInstance() {
@@ -211,13 +218,28 @@ class AscendStreamAssign {
 
   uint32_t max_stream_count_ = 0;
   uint32_t max_task_count_ = 0;
-  void GenEventsBetweenStream(const NotNull<KernelGraphPtr> &kernel_graph,
-                              HashMap<CNodePtr, vector<CNodePtr>> &recv_before_node,
-                              HashMap<CNodePtr, vector<CNodePtr>> &send_after_node);
+
+  // insert event for kernel by kernel
+  void InsertEventForNonTaskSink(const NotNull<KernelGraphPtr> &kernel_graph);
+  void GenEventsForParallelOp(const NotNull<KernelGraphPtr> &kernel_graph,
+                              HashMap<CNodePtr, vector<CNodePtr>> &kernel_send,
+                              HashMap<CNodePtr, vector<CNodePtr>> &kernel_recv);
   void UpdateEventsToExecutionOrder(const NotNull<KernelGraphPtr> &kernel_graph,
                                     const HashMap<CNodePtr, vector<CNodePtr>> &recv_before_node,
                                     const HashMap<CNodePtr, vector<CNodePtr>> &send_after_node) const;
-  void InsertEventForNonTaskSink(const NotNull<KernelGraphPtr> &kernel_graph);
+
+  void InsertEventsForInputs(const NotNull<KernelGraphPtr> &kernel_graph, const CNodePtr &kernel,
+                             const NodeIoExecInfoPtr &io_exec_info,
+                             HashMap<mindspore::CNodePtr, vector<CNodePtr>> &kernel_send,
+                             HashMap<CNodePtr, vector<CNodePtr>> &kernel_recv);
+
+  void InsertEventsForOutputs(const NotNull<KernelGraphPtr> &kernel_graph, const CNodePtr &kernel,
+                              const NodeIoExecInfoPtr &io_exec_info, HashMap<CNodePtr, vector<CNodePtr>> &kernel_send,
+                              HashMap<CNodePtr, vector<CNodePtr>> &kernel_recv);
+
+  void InsertEvents(const NotNull<KernelGraphPtr> &kernel_graph, const CNodePtr &node_before_send,
+                    HashMap<mindspore::CNodePtr, vector<CNodePtr>> &kernel_send,
+                    HashMap<CNodePtr, vector<CNodePtr>> &kernel_recv, const CNodePtr &node_after_recv);
 };
 }  // namespace ascend
 }  // namespace device
