@@ -49,6 +49,8 @@ TypePtr RealInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePt
   return input_type;
 }
 
+
+}  // namespace
 AbstractBasePtr RealInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                           const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
@@ -57,7 +59,7 @@ AbstractBasePtr RealInfer(const abstract::AnalysisEnginePtr &, const PrimitivePt
 
   return abstract::MakeAbstract(RealInferShape(primitive, input_args), RealInferType(primitive, input_args));
 }
-}  // namespace
 REGISTER_PRIMITIVE_EVAL_IMPL(Real, prim::kPrimReal, RealInfer, nullptr, true);
 }  // namespace ops
+
 }  // namespace mindspore
