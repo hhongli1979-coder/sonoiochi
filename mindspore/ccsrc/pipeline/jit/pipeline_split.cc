@@ -169,6 +169,9 @@ static void InsertVirtualDataset(const FuncGraphPtr &root, const std::vector<Anf
       auto node_users = node_user_map[graph_inputs[index]];
       for (auto node_user : node_users) {
         auto cnode = node_user.first->cast<CNodePtr>();
+        if (!IsValueNode<Primitive>(cnode->inputs()[0])) {
+          continue;
+        }
         for (size_t input_index = 1; input_index < cnode->inputs().size(); input_index++) {
           bool is_node_input_flag = !(IsValueNode<mindspore::tensor::Tensor>(cnode->inputs()[input_index]) ||
                                       IsValueNode<ValueList>(cnode->inputs()[input_index]) ||

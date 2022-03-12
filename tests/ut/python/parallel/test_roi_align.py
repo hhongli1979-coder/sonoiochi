@@ -104,7 +104,7 @@ def test_roi_align_layout():
 
     validator = ParallelValidator(net, phase)
     # check layout
-    features_expect_layout = ([4, 2], [1, -1, -1, -1], [8, 3, 256, 256], 0, True, '')
+    features_expect_layout = ([8], [1, -1, -1, -1], [32, 3, 256, 256], 0, True, '')
     assert validator.check_parameter_layout('features', features_expect_layout)
 
     # check attrs
@@ -112,12 +112,12 @@ def test_roi_align_layout():
     assert validator.check_node_attrs('ROIAlign-0', roi_expect_attrs)
 
     # check inputs
-    roi_expect_inputs = ['features', 'TensorScatterUpdate-0']
+    roi_expect_inputs = ['StridedSlice-0', 'TensorScatterUpdate-0']
     assert validator.check_node_inputs('ROIAlign-0', roi_expect_inputs)
 
     # check sub_graph
     sub_graph = {
-        'ROIAlign-0': ['features', 'TensorScatterUpdate-0'],
+        'ROIAlign-0': ['StridedSlice-0', 'TensorScatterUpdate-0'],
         'MaskedFill-0': ['ROIAlign-0', 'ExpandDims-2', 0.0],
         'AllReduce-0': ['MaskedFill-0']
     }
