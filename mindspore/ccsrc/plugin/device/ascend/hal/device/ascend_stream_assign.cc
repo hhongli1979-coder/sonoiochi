@@ -411,7 +411,6 @@ void AscendStreamAssign::GenEventsForParallelOp(const NotNull<KernelGraphPtr> &k
                                                 mindspore::HashMap<CNodePtr, std::vector<CNodePtr>> &kernel_send,
                                                 mindspore::HashMap<CNodePtr, std::vector<CNodePtr>> &kernel_recv) {
   MS_LOG(DEBUG) << "Start GenEventsForParallelOp...";
-  AscendStreamMng &resource_manager = AscendStreamMng::GetInstance();
   auto exec_kernels = kernel_graph->execution_order();
   mindspore::HashMap<CNodePtr, NodeIoExecInfoPtr> kernel_io_exec_info_map;
   GenKernelIoExecInfoMap(kernel_graph, kernel_io_exec_info_map);
