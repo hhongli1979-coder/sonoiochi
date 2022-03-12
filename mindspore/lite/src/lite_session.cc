@@ -1345,6 +1345,10 @@ int LiteSession::Resize(const std::vector<mindspore::tensor::MSTensor *> &inputs
   for (size_t i = 0; i < inputs_.size(); ++i) {
     old_dims.push_back(inputs_[i]->shape());
   }
+  if (old_dims == dims) {
+    is_running_.store(false);
+    return RET_OK;
+  }
   auto ret = ResizeInputs(inputs, dims);
   if (ret != RET_OK) {
     ResetInputsShape(old_dims);
