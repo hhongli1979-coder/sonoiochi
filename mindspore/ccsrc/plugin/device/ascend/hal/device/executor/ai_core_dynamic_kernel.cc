@@ -96,8 +96,11 @@ void AiCoreDynamicKernel::Execute() {
   if (handle_ != nullptr) {
     const auto dev_func = std::to_string(tiling_key_);
     const auto kernel_info = node_info + "/" + std::to_string(tiling_key_);
-    if (RT_ERROR_NONE != rtKernelLaunchWithHandle(handle_, dev_func.c_str(), block_dim_, runtime_args_.data(),
-                                                  args_size, l2ctrl, stream_, kernel_info.c_str())) {
+    rtArgsEx_t args_info = {};
+    args_info.args = reinterpret_cast<const void *>(runtime_args_.data());
+    args_info.argSize = args_size;
+    if (RT_ERROR_NONE != rtKernelLaunchWithHandleV2(handle_, dev_func.c_str(), block_dim_, &args_info, l2ctrl, stream_,
+                                                    kernel_info.c_str())) {
       MS_LOG(EXCEPTION) << "Call runtime rtKernelLaunchWithHandle error. Node info: " << node_info;
     }
   } else {
