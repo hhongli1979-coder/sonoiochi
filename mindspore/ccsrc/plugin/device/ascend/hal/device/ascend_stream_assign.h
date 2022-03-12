@@ -236,8 +236,8 @@ class AscendStreamAssign {
                               const NodeIoExecInfoPtr &io_exec_info, HashMap<AnfNodePtr, vector<CNodePtr>> &kernel_send,
                               HashMap<AnfNodePtr, vector<CNodePtr>> &kernel_recv);
 
-  void InsertEvents(const NotNull<KernelGraphPtr> &kernel_graph, const AnfNodePtr &node_before_send,
-                    HashMap<mindspore::AnfNodePtr, vector<CNodePtr>> &kernel_send,
+  void InsertEvents(const NotNull<KernelGraphPtr> &kernel_graph, const CNodePtr &parallel_cnode,
+                    const AnfNodePtr &node_before_send, HashMap<mindspore::AnfNodePtr, vector<CNodePtr>> &kernel_send,
                     HashMap<AnfNodePtr, vector<CNodePtr>> &kernel_recv, const AnfNodePtr &node_after_recv);
 };
 }  // namespace ascend

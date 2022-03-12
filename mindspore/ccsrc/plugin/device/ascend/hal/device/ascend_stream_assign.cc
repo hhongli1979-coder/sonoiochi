@@ -345,7 +345,7 @@ void AscendStreamAssign::InsertEventsForInputs(const NotNull<KernelGraphPtr> &ke
     if (input_exec.second->stream_id == process_stream_id) {
       continue;
     }
-    InsertEvents(kernel_graph, input_exec.second->node, kernel_send, kernel_recv, kernel);
+    InsertEvents(kernel_graph, kernel, input_exec.second->node, kernel_send, kernel_recv, kernel);
   }
 }
 
@@ -375,16 +375,17 @@ void AscendStreamAssign::InsertEventsForOutputs(const NotNull<KernelGraphPtr> &k
     if (output_exec.second->stream_id == process_stream_id) {
       continue;
     }
-    InsertEvents(kernel_graph, kernel, kernel_send, kernel_recv, output_exec.second->node);
+    InsertEvents(kernel_graph, kernel, kernel, kernel_send, kernel_recv, output_exec.second->node);
   }
 
   // parallel op has output tensor, and it didn't connect to other kernel, it's output is graph output, sync it.
-  if(output_exec_info_list.empty() && (common::AnfAlgo::GetOutputTensorNum(kernel)!=0)) {
-    InsertEvents(kernel_graph, kernel, kernel_send, kernel_recv, kernel_graph->output());
+  if (output_exec_info_list.empty() && (common::AnfAlgo::GetOutputTensorNum(kernel) != 0)) {
+    InsertEvents(kernel_graph, kernel, kernel, kernel_send, kernel_recv, kernel_graph->output());
   }
 }
 
-void AscendStreamAssign::InsertEvents(const NotNull<KernelGraphPtr> &kernel_graph, const AnfNodePtr &node_before_send,
+void AscendStreamAssign::InsertEvents(const NotNull<KernelGraphPtr> &kernel_graph, const CNodePtr &parallel_cnode,
+                                      const AnfNodePtr &node_before_send,
                                       mindspore::HashMap<AnfNodePtr, std::vector<CNodePtr>> &kernel_send,
                                       mindspore::HashMap<AnfNodePtr, std::vector<CNodePtr>> &kernel_recv,
                                       const AnfNodePtr &node_after_recv) {
@@ -406,7 +407,7 @@ void AscendStreamAssign::InsertEvents(const NotNull<KernelGraphPtr> &kernel_grap
   } else {
     process_iter->second.push_back(recv_cnode);
   }
-
+  kernel_graph->InsertSendRecvPairForParallelOpOutputs(parallel_cnode, std::make_pair(send_cnode, recv_cnode));
   MS_LOG(INFO) << "Generate send node " << send_cnode->fullname_with_scope() << " after "
                << node_before_send->fullname_with_scope() << ", recv node " << recv_cnode->fullname_with_scope()
                << " before " << node_after_recv->fullname_with_scope();
@@ -480,6 +481,7 @@ void AscendStreamAssign::InsertEventForNonTaskSink(const NotNull<KernelGraphPtr>
   AnfAlgo::SetStreamId(kDefaultStreamIndex, kernel_graph->output().get());
   GenEventsForParallelOp(kernel_graph, kernel_send, kernel_recv);
   UpdateEventsToExecutionOrder(kernel_graph, kernel_send, kernel_recv);
+  InsertEventForMicroBatchIndependent(kernel_graph);
 }
 
 void AscendStreamAssign::AssignStream(const NotNull<KernelGraphPtr> &graph_ptr) {
@@ -488,13 +490,16 @@ void AscendStreamAssign::AssignStream(const NotNull<KernelGraphPtr> &graph_ptr) 
   if (!IsTaskSink()) {
     auto kernels = graph_ptr->execution_order();
     AssignStreamForNonTaskSink(kernels);
+#if 1
     InsertEventForNonTaskSink(graph_ptr);
-    //    InsertEventCommonDependHcom(graph_ptr);
-    //    InsertEventHcomDependCommonBak(graph_ptr);
-    //    InsertEventHcomDependHcom(graph_ptr);
-    //    InsertEventForIndependentParallel(graph_ptr);
-    //    InsertEventForMicroBatchIndependent(graph_ptr);
-    //    InsertEventForNoUserParallelOp(graph_ptr);
+#else
+    InsertEventCommonDependHcom(graph_ptr);
+    InsertEventHcomDependCommonBak(graph_ptr);
+    InsertEventHcomDependHcom(graph_ptr);
+    InsertEventForIndependentParallel(graph_ptr);
+    InsertEventForMicroBatchIndependent(graph_ptr);
+    InsertEventForNoUserParallelOp(graph_ptr);
+#endif
     MS_LOG(INFO) << "After finish stream assign";
     graph_ptr->PrintGraphExecuteOrder();
     PROF_END(assign_stream);
