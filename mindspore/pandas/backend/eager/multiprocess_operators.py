@@ -6,7 +6,7 @@ from functools import partial
 
 from .ds_partition import DSPartition as Partition
 from .multithread_operators import to_csv
-from .partition_operators import get_axis_repart_range, values
+from .partition_operators import get_axis_repart_range, values, get_axis_split_points
 
 import mindspore.pandas as mpd
 if mpd.config.concurrency == "multiprocess":
@@ -61,6 +61,24 @@ def map(partitions, map_func, fuse=False):
     if not fuse:
         partitions = apply_func_queue(partitions)
     return partitions
+
+
+def injective_map(partitions, cond_partitions, other, inj_func, is_scalar):
+    inj_func_id = Scheduler.put(inj_func)
+    output_partitions = np.ndarray(partitions.shape, dtype=object)
+    input_futures = {part.data_id: part for row_parts in partitions for part in row_parts}
+    pending_ids = list(input_futures.keys())
+    while pending_ids:
+        ready_ids, pending_ids = Scheduler.wait(pending_ids)
+        for fid in ready_ids:
+            if fid in input_futures:
+                part = input_futures[fid]
+                if is_scalar:
+                    output_part = part.apply(inj_func_id, cond_partitions[part.coord].data_id, other)
+                else:
+                    output_part = part.apply(inj_func_id, cond_partitions[part.coord].data_id, other[part.coord].data_id)
+                output_partitions[output_part.coord] = output_part
+    return output_partitions
 
 
 # TODO: Should repartition to multiple axis partition so that concat and reduction is distributed

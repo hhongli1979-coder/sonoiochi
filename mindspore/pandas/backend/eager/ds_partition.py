@@ -1,4 +1,5 @@
 import pandas
+import numpy
 
 import mindspore.pandas as mpd
 if mpd.config.concurrency == "multiprocess":
@@ -17,7 +18,7 @@ elif mpd.config.concurrency == "yr":
 
 class DSPartition(object):
     def __init__(self, data_id, meta_data_id, coord=None, num_rows=None, num_cols=None,
-                 container_type=None):
+                 container_type=None, series_name=None):
         #object store ids
         self.data_id = data_id
         self.meta_data_id = meta_data_id
@@ -26,6 +27,7 @@ class DSPartition(object):
         self._num_rows = num_rows
         self._num_cols = num_cols
         self._container_type = container_type
+        self._series_name = series_name
 
         self.coord = coord
         self.func_queue = []
@@ -69,15 +71,19 @@ class DSPartition(object):
 
 
     @classmethod
-    def put(cls, data, coord=None, num_rows=None, num_cols=None, container_type=pandas.DataFrame):
+    def put(cls, data, coord=None, num_rows=None, num_cols=None, container_type=None, series_name=None):
         data_id = Scheduler.put(data)
+        if container_type is None:
+            container_type = type(data)
+        if series_name is None and container_type is pandas.Series:
+            series_name = data.name
         if num_rows is None:
             num_rows = len(data)
         if num_cols is None:
             if type(data) == list:
                 num_cols = 1
             else:
-                num_cols = len(data.columns) if container_type == pandas.DataFrame else 0
+                num_cols = len(data.columns) if container_type == pandas.DataFrame else 1
         return DSPartition(data_id, None, coord=coord, num_rows=num_rows, num_cols=num_cols, container_type=container_type)
 
 
@@ -131,6 +137,7 @@ class DSPartition(object):
             self._num_rows = meta_data.num_rows
             self._num_cols = meta_data.num_cols
             self._container_type = meta_data.container_type
+            self._series_name = meta_data.series_name
         except:
             if mpd.config.concurrency == "yr":
                 data = Scheduler.get(self.data_id, meta=True)[0]
@@ -139,6 +146,9 @@ class DSPartition(object):
             self._num_rows = len(data.index) if not isinstance(data, list) else len(data)
             self._num_cols = len(data.columns) if not isinstance(data, pandas.Series) else 1
             self._container_type = type(data)
+            self._series_name = None
+            if self._container_type is pandas.Series:
+                self._series_name = data.name
 
 
     @property
@@ -162,6 +172,16 @@ class DSPartition(object):
         return self._container_type
 
 
+    @property
+    def name(self):
+        if self._container_type is None:
+            self._get_meta_data()
+        if self._container_type is pandas.Series:
+            return self._series_name
+        else:
+            return None
+
+
     def squeeze(self, axis):
         self._check_apply_queue_internal()
         future_id, meta_data_id = Scheduler.remote(rf._remote_squeeze, self.data_id, axis)
@@ -179,7 +199,20 @@ class DSPartition(object):
 
 
 class RemoteMetaData(object):
-    def __init__(self, num_rows, num_cols, container_type):
+    def __init__(self, num_rows, num_cols, container_type, series_name=None):
         self.num_rows = num_rows
         self.num_cols = num_cols
         self.container_type = container_type
+        self.series_name = series_name
+
+    @classmethod
+    def create_meta_data(cls, data):
+        if isinstance(data, numpy.ndarray):
+            meta_data = RemoteMetaData(data.shape[0], data.shape[1] if data.ndim > 1 else 1, type(data))
+        elif isinstance(data, pandas.Series):
+            meta_data = RemoteMetaData(len(data.index), 1, type(data), data.name)
+        elif isinstance(data, list):
+            meta_data = RemoteMetaData(len(data), 1, type(data))
+        else:
+            meta_data = RemoteMetaData(len(data.index), len(data.columns), type(data))
+        return meta_data

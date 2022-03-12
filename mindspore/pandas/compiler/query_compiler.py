@@ -1117,8 +1117,19 @@ class QueryCompiler:
         df_shape = df.backend_frame.partition_shape
         df_row_split_points = df.backend_frame.get_axis_split_points(axis=0)
         df_col_split_points = df.backend_frame.get_axis_split_points(axis=1)
+        cond_row_split_points = cond.backend_frame.get_axis_split_points(axis=0)
+        cond_col_split_points = cond.backend_frame.get_axis_split_points(axis=1)
+        if not np.array_equal(df_row_split_points, cond_row_split_points):
+            cond.backend_frame.axis_repartition(axis=0, by='split_pos', by_data=df_row_split_points)
+        if not np.array_equal(df_col_split_points, cond_col_split_points):
+            cond.backend_frame.axis_repartition(axis=1, by='split_pos', by_data=df_col_split_points)
+        func = ff.where(inplace=inplace,
+                        axis=axis,
+                        level=level,
+                        errors=errors,
+                        try_cast=try_cast)
         if is_scalar(other):
-            other = np.full(df_shape, fill_value=other)
+            frame = df.backend_frame.injective_map(cond.backend_frame, other, func, is_scalar=True)
         else:
             _, other = df.align(other, join='left')
             other_row_split_points = other.backend_frame.get_axis_split_points(axis=0)
@@ -1127,20 +1138,7 @@ class QueryCompiler:
                 other.backend_frame.axis_repartition(axis=0, by='split_pos', by_data=df_row_split_points)
             if not np.array_equal(df_col_split_points, other_col_split_points):
                 other.backend_frame.axis_repartition(axis=1, by='split_pos', by_data=df_col_split_points)
-        cond_row_split_points = cond.backend_frame.get_axis_split_points(axis=0)
-        cond_col_split_points = cond.backend_frame.get_axis_split_points(axis=1)
-        if not np.array_equal(df_row_split_points, cond_row_split_points):
-            cond.backend_frame.axis_repartition(axis=0, by='split_pos', by_data=df_row_split_points)
-        if not np.array_equal(df_col_split_points, cond_col_split_points):
-            cond.backend_frame.axis_repartition(axis=1, by='split_pos', by_data=df_col_split_points)
-        func = ff.where(cond=cond,
-                        other=other,
-                        inplace=inplace,
-                        axis=axis,
-                        level=level,
-                        errors=errors,
-                        try_cast=try_cast)
-        frame = df.backend_frame.injective_map(func)
+            frame = df.backend_frame.injective_map(cond.backend_frame, other.backend_frame, func)
         if inplace is True:
             df._set_backend_frame(frame=frame)
             return None
@@ -1151,8 +1149,19 @@ class QueryCompiler:
         df_shape = df.backend_frame.partition_shape
         df_row_split_points = df.backend_frame.get_axis_split_points(axis=0)
         df_col_split_points = df.backend_frame.get_axis_split_points(axis=1)
+        cond_row_split_points = cond.backend_frame.get_axis_split_points(axis=0)
+        cond_col_split_points = cond.backend_frame.get_axis_split_points(axis=1)
+        if not np.array_equal(df_row_split_points, cond_row_split_points):
+            cond.backend_frame.axis_repartition(axis=0, by='split_pos', by_data=df_row_split_points)
+        if not np.array_equal(df_col_split_points, cond_col_split_points):
+            cond.backend_frame.axis_repartition(axis=1, by='split_pos', by_data=df_col_split_points)
+        func = ff.mask(inplace=inplace,
+                       axis=axis,
+                       level=level,
+                       errors=errors,
+                       try_cast=try_cast)
         if is_scalar(other):
-            other = np.full(df_shape, fill_value=other)
+            frame = df.backend_frame.injective_map(cond.backend_frame, other, func, is_scalar=True)
         else:
             _, other = df.align(other, join='left')
             other_row_split_points = other.backend_frame.get_axis_split_points(axis=0)
@@ -1161,20 +1170,7 @@ class QueryCompiler:
                 other.backend_frame.axis_repartition(axis=0, by='split_pos', by_data=df_row_split_points)
             if not np.array_equal(df_col_split_points, other_col_split_points):
                 other.backend_frame.axis_repartition(axis=1, by='split_pos', by_data=df_col_split_points)
-        cond_row_split_points = cond.backend_frame.get_axis_split_points(axis=0)
-        cond_col_split_points = cond.backend_frame.get_axis_split_points(axis=1)
-        if not np.array_equal(df_row_split_points, cond_row_split_points):
-            cond.backend_frame.axis_repartition(axis=0, by='split_pos', by_data=df_row_split_points)
-        if not np.array_equal(df_col_split_points, cond_col_split_points):
-            cond.backend_frame.axis_repartition(axis=1, by='split_pos', by_data=df_col_split_points)
-        func = ff.mask(cond=cond,
-                       other=other,
-                       inplace=inplace,
-                       axis=axis,
-                       level=level,
-                       errors=errors,
-                       try_cast=try_cast)
-        frame = df.backend_frame.injective_map(func)
+            frame = df.backend_frame.injective_map(cond.backend_frame, other.backend_frame, func)
         if inplace is True:
             df._set_backend_frame(frame=frame)
             return None
