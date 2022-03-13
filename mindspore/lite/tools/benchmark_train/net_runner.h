@@ -26,6 +26,7 @@
 #include "include/api/model.h"
 #include "include/api/graph.h"
 #include "include/api/types.h"
+#include "include/api/status.h"
 #include "include/api/metrics/accuracy.h"
 #include "include/dataset/datasets.h"
 
@@ -45,7 +46,7 @@ class NetRunner {
 
  private:
   void Usage();
-  int InitAndFigureInputs();
+  mindspore::Status InitAndFigureInputs();
   int InitDB();
   int TrainLoop();
   float CalculateAccuracy(int max_tests = 0);

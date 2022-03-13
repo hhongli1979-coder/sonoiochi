@@ -115,7 +115,7 @@ NetRunner::~NetRunner() {
   }
 }
 
-int NetRunner::InitAndFigureInputs() {
+mindspore::Status NetRunner::InitAndFigureInputs() {
   auto context = std::make_shared<mindspore::Context>();
   auto cpu_context = std::make_shared<mindspore::CPUDeviceInfo>();
   cpu_context->SetEnableFP16(enable_fp16_);
@@ -157,38 +157,19 @@ int NetRunner::InitAndFigureInputs() {
   status = model_->Build(mindspore::GraphCell(*netWithLoss), optimizer, {input, label}, context, cfg);
   if (status != mindspore::kSuccess) {
     std::cout << "Error " << status << " during build of model " << ms_file_;
-    MS_ASSERT(status != mindspore::kSuccess);
+    return status;
   }
-
-  acc_metrics_ = std::make_shared<AccuracyMetrics>();
-  MS_ASSERT(acc_metrics_ != nullptr);
-  model_->InitMetrics({acc_metrics_.get()});
-
   auto inputs = model_->GetInputs();
-  MS_ASSERT(inputs.size() >= 1);
+  if (inputs.size() < 1 ) {
+    return mindspore::kLiteError;
+  }
   auto nhwc_input_dims = inputs.at(0).Shape();
-
   batch_size_ = nhwc_input_dims.at(0);
   h_ = nhwc_input_dims.at(1);
   w_ = nhwc_input_dims.at(kNCHWCDim);
   return mindspore::kSuccess;
 }
 
-float NetRunner::CalculateAccuracy(int max_tests) {
-  test_ds_ = Mnist(data_dir_ + "/test", "all");
-  TypeCast typecast_f(mindspore::DataType::kNumberTypeFloat32);
-  Resize resize({h_, w_});
-  test_ds_ = test_ds_->Map({&resize, &typecast_f}, {"image"});
-
-  TypeCast typecast(mindspore::DataType::kNumberTypeInt32);
-  test_ds_ = test_ds_->Map({&typecast}, {"label"});
-  test_ds_ = test_ds_->Batch(batch_size_, true);
-
-  model_->Evaluate(test_ds_, {});
-  std::cout << "Accuracy is " << acc_metrics_->Eval() << std::endl;
-
-  return 0.0;
-}
 
 int NetRunner::InitDB() {
   train_ds_ = Mnist(data_dir_ + "/train", "all", std::make_shared<SequentialSampler>(0, 0));
@@ -333,3 +314,10 @@ int NetRunner::Main() {
   InitAndFigureInputs();
   return RunOnce();
 }
+
+int CallBack(mindspore::lite::NetTrainFlags *flags) {
+  NetRunner nr(flags);
+  return nr.Main();
+}
+
+int init = mindspore::lite::NetTrain::SetNr(CallBack);

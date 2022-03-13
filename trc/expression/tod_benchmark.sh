@@ -37,9 +37,11 @@ function run_script() {
     -e ${backend} \
     -d 66J0218B22000854 -q 2 ${epoch_num} ${valgrind}
   if [ "$?" == 0 ] ; then
-    echo "Execution Success"
+    echo "**** Execution Success*****"
+    exit 0
   else
     echo "****** Execution failure *******"
+    exit 1
   fi
   popd
 }

@@ -48,7 +48,7 @@ class Expr : public EXPR {
   }
 };
 
-class NodeImpl {
+class MS_API NodeImpl {
  public:
   std::vector<Expr *> operator()(const std::vector<Expr *> &inputs) {
     auto in = Expr::convert(inputs);

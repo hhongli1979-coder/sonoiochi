@@ -97,6 +97,7 @@ Flags::Flags() {
           "Whether to do pre-inference after convert."
           "true | false",
           "false");
+  AddFlag(&Flags::NoFusion, "NoFusion", "Avoid fusion optimization true|false", "false");
 }
 
 int Flags::InitInputOutputDataType() {

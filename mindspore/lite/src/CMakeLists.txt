@@ -88,7 +88,7 @@ if(MSLITE_MINDDATA_IMPLEMENT STREQUAL "full")
             ${CMAKE_CURRENT_SOURCE_DIR}/cxx_api/train/*.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/cxx_api/metrics/*.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/cxx_api/callback/*.cc
-            ${CMAKE_CURRENT_SOURCE_DIR}/cxx_api/expression/*.cc
+          # ${CMAKE_CURRENT_SOURCE_DIR}/cxx_api/expression/*.cc
             )
     set(API_TRAIN_SRC
             ${CXX_API_TRAIN_SRCS}
@@ -266,11 +266,17 @@ if(MSLITE_MINDDATA_IMPLEMENT STREQUAL "full")
           )
 endif()
 
+
+file(GLOB CXX_API_EXPRESSION
+  ${CMAKE_CURRENT_SOURCE_DIR}/cxx_api/expression/*.cc
+  )
+
 file(GLOB EXPRESSION_OPS
   ${CMAKE_CURRENT_SOURCE_DIR}/expression/ops/*.cc
   )
 
 set(EXPRESSION_SRC
+    ${CXX_API_EXPRESSION}
     ${CMAKE_CURRENT_SOURCE_DIR}/expression/export.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/expression/expr.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/expression/import.cc

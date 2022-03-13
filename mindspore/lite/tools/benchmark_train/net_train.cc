@@ -50,6 +50,16 @@ constexpr int kCPUBindFlag2 = 2;
 constexpr int kCPUBindFlag1 = 1;
 static const int kTHOUSAND = 1000;
 
+
+std::function<int(NetTrainFlags *)> NetTrain::nr_cb_ = nullptr;
+
+int NetTrain::SetNr(std::function<int(NetTrainFlags *)> param) {
+   nr_cb_ = param;
+   return 0;
+}
+
+
+
 float *NetTrain::ReadFileBuf(const std::string file, size_t *size) {
   if (file.empty()) {
     MS_LOG(ERROR) << "file is nullptr";
@@ -832,10 +842,9 @@ int RunNetTrain(int argc, const char **argv) {
     return RET_OK;
   }
   if (flags.unified_api_) {
-    NetRunner nr(&flags);
-    nr.Main();
-  } else {
-    NetTrain net_trainer(&flags);
+    return NetTrain::RunNr(&flags);
+  }
+  NetTrain net_trainer(&flags);
     auto status = net_trainer.Init();
     if (status != RET_OK) {
       MS_LOG(ERROR) << "NetTrain init Error : " << status;
@@ -857,7 +866,6 @@ int RunNetTrain(int argc, const char **argv) {
                  << " Success.";
     std::cout << "Run NetTrain " << flags.model_file_.substr(flags.model_file_.find_last_of(DELIM_SLASH) + 1).c_str()
               << " Success." << std::endl;
-  }
   return RET_OK;
 }
 }  // namespace lite

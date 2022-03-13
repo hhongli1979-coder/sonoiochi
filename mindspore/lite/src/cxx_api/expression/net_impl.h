@@ -55,7 +55,7 @@ class NetWithLoss : public Net {
   Node *loss_fn_;
 };
 
-class NetImpl {
+class MS_API NetImpl {
  public:
   virtual ~NetImpl();
   explicit NetImpl(std::shared_ptr<Net> p);

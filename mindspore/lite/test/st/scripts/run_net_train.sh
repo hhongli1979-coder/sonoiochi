@@ -530,6 +530,10 @@ while getopts "r:c:m:d:i:e:vt:q:D:M:l:" opt; do
             models_path=${OPTARG}
             echo "models_path is ${OPTARG}"
             ;;
+         c)
+           models_ms_train_config=${OPTARG}
+           echo  "models_ms_train_config ${models_ms_train_config}"
+           ;;
         i)
             train_io_path=${OPTARG}
             echo "train_io_path is ${OPTARG}"
@@ -577,7 +581,9 @@ config_folder="config_level0"
 if [[ ${level} == "level1" ]];then
     config_folder="config_level1"
 fi
-models_ms_train_config=${basepath}/../${config_folder}/models_ms_train.cfg
+if [[ "${models_ms_train_config}" == "" ]]; then
+    models_ms_train_config=${basepath}/../${config_folder}/models_ms_train.cfg
+fi
 
 if [[ $train_io_path == "" ]]; then
   echo "train_io path is empty"
@@ -651,7 +657,7 @@ else
 fi
 
 # Empty config file is allowed, but warning message will be shown
-if [[ $(Exist_File_In_Path ${ms_models_path} ".ms") == "true" ]]; then
+if [[ $(Exist_File_In_Path ${ms_models_path} ".ms") == "false" ]]; then
   echo "No ms model found in ${ms_models_path}, please check if config file is empty!" >> ${run_converter_result_file}
   exit 0
 fi

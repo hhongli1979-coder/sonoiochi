@@ -180,6 +180,14 @@ class MS_API NetTrain {
     }
     return meanError;
   }
+  static int SetNr(std::function<int(NetTrainFlags *)> param);
+  static int RunNr(NetTrainFlags *flags) {
+    if (nr_cb_ != nullptr) {
+      return nr_cb_(flags);
+    }
+    MS_LOG(WARNING) << "unified api was not tested";
+    return RET_OK;
+  }
 
  private:
   // call GenerateInputData or ReadInputFile to init inputTensors
@@ -246,7 +254,7 @@ class MS_API NetTrain {
   }
 #endif
   NetTrainFlags *flags_;
-
+  static std::function<int(NetTrainFlags *)> nr_cb_;
   // callback parameters
   uint64_t op_begin_ = 0;
   int op_call_times_total_ = 0;
