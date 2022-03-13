@@ -1129,7 +1129,7 @@ class ReduceProd(_Reduce):
     """
 
 
-class CumProd(PrimitiveWithInfer):
+class CumProd(Primitive):
     """
     Computes the cumulative product of the tensor x along axis.
     For example, if input is a vector of size N, the result will also be a vector of size N, with elements.
@@ -1193,23 +1193,23 @@ class CumProd(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self, exclusive=False, reverse=False):
         """Initialize CumProd."""
-        cls_name = self.name
-        self.exclusive = validator.check_value_type("exclusive", exclusive, [bool], cls_name)
-        self.reverse = validator.check_value_type("reverse", reverse, [bool], cls_name)
+        # cls_name = self.name
+        # self.exclusive = validator.check_value_type("exclusive", exclusive, [bool], cls_name)
+        # self.reverse = validator.check_value_type("reverse", reverse, [bool], cls_name)
         self.init_prim_io_names(inputs=['x', 'axis'], outputs=['y'])
+        self.add_prim_attr("cust_aicpu", "Cumprod")
+    # def infer_shape(self, x_shape, axis_shape):
+    #     return x_shape
 
-    def infer_shape(self, x_shape, axis_shape):
-        return x_shape
+    # def infer_dtype(self, x_type, axis_type):
+    #     cls_name = self.name
+    #     validator.check_tensor_dtype_valid('x', x_type, mstype.number_type, cls_name)
+    #     validator.check_subclass("axis", axis_type, mstype.int_, cls_name)
+    #     return x_type
 
-    def infer_dtype(self, x_type, axis_type):
-        cls_name = self.name
-        validator.check_tensor_dtype_valid('x', x_type, mstype.number_type, cls_name)
-        validator.check_subclass("axis", axis_type, mstype.int_, cls_name)
-        return x_type
-
-    def infer_value(self, x, axis):
-        if axis is None:
-            raise ValueError(f"For '{self.name}', the 'axis' cannot be None, but got {axis}.")
+    # def infer_value(self, x, axis):
+    #     if axis is None:
+    #         raise ValueError(f"For '{self.name}', the 'axis' cannot be None, but got {axis}.")
 
 
 class Cdist(Primitive):
