@@ -203,8 +203,13 @@ RTS_API rtError_t rtProfilerTraceEx(uint64_t id, uint64_t modelId, uint16_t tagI
   return RT_ERROR_NONE;
 }
 
-RTS_API rtError_t rtKernelLaunchWithFlag(const void *stubFunc, uint32_t blockDim, void *args, uint32_t argsSize,
+RTS_API rtError_t rtKernelLaunchWithFlag(const void *stubFunc, uint32_t blockDim, const rtArgsEx_t *args_info,
                                          rtSmDesc_t *smDesc, rtStream_t stream, uint32_t flags) {
+  return RT_ERROR_NONE;
+}
+
+RTS_API rtError_t rtKernelLaunchWithFlagV2(const void *stubFunc, uint32_t blockDim, const rtArgsEx_t *args_info,
+                                           rtSmDesc_t *smDesc, rtStream_t stream, uint32_t flags) {
   return RT_ERROR_NONE;
 }
 
@@ -214,8 +219,14 @@ RTS_API rtError_t rtProfRegisterCtrlCallback(uint32_t moduleId, rtProfCtrlHandle
 
 RTS_API rtError_t rtGetRtCapability(rtFeatureType_t, int32_t, int64_t *) { return RT_ERROR_NONE; }
 
-RTS_API rtError_t rtKernelLaunchWithHandle(void *handle, const void *devFunc, uint32_t blockDim, void *args,
-                                           uint32_t argsSize, rtSmDesc_t *smDesc, rtStream_t stream,
+RTS_API rtError_t rtKernelLaunchWithHandle(void *handle, const void *devFunc, uint32_t blockDim,
+                                           const rtArgsEx_t *args_info, rtSmDesc_t *smDesc, rtStream_t stream,
                                            const void *kernelInfo) {
+  return RT_ERROR_NONE;
+}
+
+RTS_API rtError_t rtKernelLaunchWithHandleV2(void *handle, const void *devFunc, uint32_t blockDim,
+                                             const rtArgsEx_t *args_info, rtSmDesc_t *smDesc, rtStream_t stream,
+                                             const void *kernelInfo) {
   return RT_ERROR_NONE;
 }
