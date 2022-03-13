@@ -50,15 +50,12 @@ constexpr int kCPUBindFlag2 = 2;
 constexpr int kCPUBindFlag1 = 1;
 static const int kTHOUSAND = 1000;
 
-
 std::function<int(NetTrainFlags *)> NetTrain::nr_cb_ = nullptr;
 
 int NetTrain::SetNr(std::function<int(NetTrainFlags *)> param) {
-   nr_cb_ = param;
-   return 0;
+  nr_cb_ = param;
+  return 0;
 }
-
-
 
 float *NetTrain::ReadFileBuf(const std::string file, size_t *size) {
   if (file.empty()) {
@@ -845,27 +842,27 @@ int RunNetTrain(int argc, const char **argv) {
     return NetTrain::RunNr(&flags);
   }
   NetTrain net_trainer(&flags);
-    auto status = net_trainer.Init();
-    if (status != RET_OK) {
-      MS_LOG(ERROR) << "NetTrain init Error : " << status;
-      std::cerr << "NetTrain init Error : " << status << std::endl;
-      return RET_ERROR;
-    }
+  auto status = net_trainer.Init();
+  if (status != RET_OK) {
+    MS_LOG(ERROR) << "NetTrain init Error : " << status;
+    std::cerr << "NetTrain init Error : " << status << std::endl;
+    return RET_ERROR;
+  }
 
-    status = net_trainer.RunNetTrain();
-    if (status != RET_OK) {
-      MS_LOG(ERROR) << "Run NetTrain "
-                    << flags.model_file_.substr(flags.model_file_.find_last_of(DELIM_SLASH) + 1).c_str()
-                    << " Failed : " << status;
-      std::cerr << "Run NetTrain " << flags.model_file_.substr(flags.model_file_.find_last_of(DELIM_SLASH) + 1).c_str()
-                << " Failed : " << status << std::endl;
-      return RET_ERROR;
-    }
+  status = net_trainer.RunNetTrain();
+  if (status != RET_OK) {
+    MS_LOG(ERROR) << "Run NetTrain "
+                  << flags.model_file_.substr(flags.model_file_.find_last_of(DELIM_SLASH) + 1).c_str()
+                  << " Failed : " << status;
+    std::cerr << "Run NetTrain " << flags.model_file_.substr(flags.model_file_.find_last_of(DELIM_SLASH) + 1).c_str()
+              << " Failed : " << status << std::endl;
+    return RET_ERROR;
+  }
 
-    MS_LOG(INFO) << "Run NetTrain " << flags.model_file_.substr(flags.model_file_.find_last_of(DELIM_SLASH) + 1).c_str()
-                 << " Success.";
-    std::cout << "Run NetTrain " << flags.model_file_.substr(flags.model_file_.find_last_of(DELIM_SLASH) + 1).c_str()
-              << " Success." << std::endl;
+  MS_LOG(INFO) << "Run NetTrain " << flags.model_file_.substr(flags.model_file_.find_last_of(DELIM_SLASH) + 1).c_str()
+               << " Success.";
+  std::cout << "Run NetTrain " << flags.model_file_.substr(flags.model_file_.find_last_of(DELIM_SLASH) + 1).c_str()
+            << " Success." << std::endl;
   return RET_OK;
 }
 }  // namespace lite

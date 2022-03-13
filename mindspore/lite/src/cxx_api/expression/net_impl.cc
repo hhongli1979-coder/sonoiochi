@@ -76,7 +76,7 @@ std::vector<lite::EXPR *> MS_API NetImpl::construct(const std::vector<lite::EXPR
   return Expr::convert(out);
 }
 
-Net * MS_API NetImpl::Connect(std::shared_ptr<Net> net, lite::Net *lnet) {
+Net *MS_API NetImpl::Connect(std::shared_ptr<Net> net, lite::Net *lnet) {
   auto impl = GetImpl(net.get());
   impl->set_pnet(net);
   lnet->set_impl(impl);

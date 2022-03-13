@@ -219,8 +219,6 @@ function Run_x86() {
         local log_suffix="_train"
         parse_line x86
         if [[ "$?" == "1" ]]; then continue; fi
-          continue
-        fi
         if [[ "${expression}" == "1" ]]; then
             model_prefix=${model_prefix}_expr
         fi

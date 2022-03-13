@@ -160,7 +160,7 @@ mindspore::Status NetRunner::InitAndFigureInputs() {
     return status;
   }
   auto inputs = model_->GetInputs();
-  if (inputs.size() < 1 ) {
+  if (inputs.size() < 1) {
     return mindspore::kLiteError;
   }
   auto nhwc_input_dims = inputs.at(0).Shape();
@@ -169,7 +169,6 @@ mindspore::Status NetRunner::InitAndFigureInputs() {
   w_ = nhwc_input_dims.at(kNCHWCDim);
   return mindspore::kSuccess;
 }
-
 
 int NetRunner::InitDB() {
   train_ds_ = Mnist(data_dir_ + "/train", "all", std::make_shared<SequentialSampler>(0, 0));
