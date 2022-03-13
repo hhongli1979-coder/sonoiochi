@@ -161,6 +161,14 @@ include_directories("${CMAKE_BINARY_DIR}/ps/core")
 file(GLOB_RECURSE COMM_PROTO_IN RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "ps/core/protos/*.proto")
 ms_protobuf_generate(COMM_PROTO_SRCS COMM_PROTO_HDRS ${COMM_PROTO_IN})
 list(APPEND MINDSPORE_PROTO_LIST ${COMM_PROTO_SRCS})
+
+include_directories("${CMAKE_BINARY_DIR}/distributed/cluster/topology")
+file(GLOB_RECURSE DISTRIBUTED_CLUSTER_TOPOLOGY RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
+  "distributed/cluster/topology/protocol/*.proto")
+ms_protobuf_generate(DISTRIBUTED_CLUSTER_TOPOLOGY_SRCS DISTRIBUTED_CLUSTER_TOPOLOGY_HDRS
+  ${DISTRIBUTED_CLUSTER_TOPOLOGY})
+list(APPEND MINDSPORE_PROTO_LIST ${DISTRIBUTED_CLUSTER_TOPOLOGY_SRCS})
+
 if(NOT ENABLE_SECURITY)
     include_directories("${CMAKE_BINARY_DIR}/profiler/device/ascend")
     file(GLOB_RECURSE PROFILER_PROTO_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
@@ -250,7 +258,7 @@ set(SUB_COMP
         runtime/device
         runtime/graph_scheduler
         runtime/hardware
-        runtime/op_builder
+        runtime/pynative
         plugin/device/ascend/hal/device
         plugin/device/ascend/hal/hardware
         plugin/device/ascend/hal/hccl_adapter
@@ -473,6 +481,7 @@ if(ENABLE_GPU)
     if(ENABLE_MPI)
         set_target_properties(_ms_mpi PROPERTIES INSTALL_RPATH ${MINDSPORE_RPATH})
         set_target_properties(nvidia_collective PROPERTIES INSTALL_RPATH ${ORIGIN_PATH})
+        set_target_properties(gpu_collective PROPERTIES INSTALL_RPATH ${ORIGIN_PATH})
     endif()
 endif()
 

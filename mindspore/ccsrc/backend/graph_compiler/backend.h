@@ -33,7 +33,7 @@
 #include "backend/common/session/session_basic.h"
 #include "runtime/hardware/device_context.h"
 #include "runtime/graph_scheduler/graph_scheduler.h"
-#include "runtime/op_builder/op_lazy_builder.h"
+#include "runtime/pynative/op_lazy_builder.h"
 
 namespace mindspore {
 namespace compile {
@@ -179,6 +179,8 @@ class MindRTBackend : public Backend {
                           const std::vector<std::vector<tensor::TensorPtr>> &inputs, VectorRef *outputs);
 
   void UpdateOutput(const std::vector<session::KernelWithIndex> &output_nodes, VectorRef *const outputs);
+
+  void ReleaseForwardOutput(const std::vector<TensorPtr> &input_tensors);
 
   // When compiling FuncGraph, it is divided according to the control nodes, and obtain the control nodes and several
   // node segments. Node segments will be compiled into kernelGraphs which are expressed as GraphId and bound to

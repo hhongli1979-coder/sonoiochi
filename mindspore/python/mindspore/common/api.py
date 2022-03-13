@@ -20,6 +20,7 @@ import sys
 import os
 import time
 import ast
+import inspect
 import importlib
 from collections import OrderedDict
 from functools import wraps
@@ -47,6 +48,29 @@ cells_compile_cache = {}
 
 BROADCAST_PHASE = "_broadcast_"
 
+def _convert_data(data):
+    """
+    Convert C++ data to python.
+
+    Args:
+        data : The data need be convert.
+
+    Returns:
+        data, a data convert C++ to python
+    """
+    if isinstance(data, Tensor) and not isinstance(data, MsTensor):
+        return MsTensor(data, internal=True)
+    if isinstance(data, CSRTensor) and not isinstance(data, MsCSRTensor):
+        return MsCSRTensor(csr_tensor=data)
+    if isinstance(data, COOTensor) and not isinstance(data, MsCOOTensor):
+        return MsCOOTensor(coo_tensor=data)
+    if isinstance(data, tuple):
+        return tuple(_convert_data(x) for x in data)
+    if isinstance(data, list):
+        return list(_convert_data(x) for x in data)
+    if isinstance(data, dict):
+        return dict((_convert_data(key), _convert_data(value)) for key, value in data.items())
+    return data
 
 def _wrap_func(fn):
     """
@@ -62,20 +86,6 @@ def _wrap_func(fn):
     @wraps(fn)
     def wrapper(*arg, **kwargs):
         results = fn(*arg, **kwargs)
-
-        def _convert_data(data):
-            if isinstance(data, Tensor) and not isinstance(data, MsTensor):
-                return MsTensor(data, internal=True)
-            if isinstance(data, CSRTensor) and not isinstance(data, MsCSRTensor):
-                return MsCSRTensor(csr_tensor=data)
-            if isinstance(data, COOTensor) and not isinstance(data, MsCOOTensor):
-                return MsCOOTensor(coo_tensor=data)
-            if isinstance(data, tuple):
-                return tuple(_convert_data(x) for x in data)
-            if isinstance(data, list):
-                return list(_convert_data(x) for x in data)
-            return data
-
         return _convert_data(results)
 
     return wrapper
@@ -430,11 +440,63 @@ def ms_function(fn=None, obj=None, input_signature=None):
         return wrap_mindspore(fn)
     return wrap_mindspore
 
+
+def ms_class(cls):
+    """
+    Class decorator for user-defined classes.
+
+    This allows MindSpore to identify user-defined classes and thus obtain their attributes and methods.
+
+    Args:
+        cls (Class): User-defined class.
+
+    Returns:
+        Class with __ms_class__ attribute.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore.nn as nn
+        >>> from mindspore import ms_class
+        ...
+        >>> @ms_class
+        >>> class UserDefinedNet:
+        ...     def __init__(self):
+        ...         self.value = 10
+        ...
+        ...     def func(self, x):
+        ...         return 2 * x
+        ...
+        >>> class Net(nn.Cell):
+        ...     def __init__(self):
+        ...         super(Net, self).__init__()
+        ...         self.net = UserDefinedNet()
+        ...
+        ...     def construct(self, x):
+        ...         out = self.net.value + self.net.func(x)
+        ...         return out
+        ...
+        >>> net = Net()
+        >>> out = net(5)
+        >>> print(out)
+        20
+    """
+
+    # Check if cls is of type class.
+    if not inspect.isclass(cls):
+        raise TypeError(f'Decorator ms_class can only be used for class type, but got {cls}.')
+    logger.info(f'Found ms_class: {cls}.')
+    setattr(cls, '__ms_class__', True)
+    return cls
+
+
 def is_pynative_parallel():
     run_mode = context.get_context('mode')
     parallel_mode = context.get_auto_parallel_context('parallel_mode')
     return run_mode == context.PYNATIVE_MODE and parallel_mode in (
         context.ParallelMode.SEMI_AUTO_PARALLEL, context.ParallelMode.AUTO_PARALLEL)
+
 
 def _get_auto_split_param_names(parameter_layout_dict):
     auto_split_param_names = []
@@ -890,4 +952,4 @@ def ms_memory_recycle():
 _cell_graph_executor = _CellGraphExecutor()
 _pynative_executor = _PynativeExecutor()
 
-__all__ = ['ms_function', 'ms_memory_recycle']
+__all__ = ['ms_function', 'ms_memory_recycle', 'ms_class']

@@ -220,6 +220,12 @@ static ValueNameToConverterVector value_name_to_converter = {
      auto class_type = value->cast<parse::ClassTypePtr>();
      return class_type->obj();
    }},
+  // parse::MsClassObject
+  {parse::MsClassObject::kTypeId,
+   [](const ValuePtr &value) -> py::object {
+     auto ms_class_object = value->cast<parse::MsClassObjectPtr>();
+     return ms_class_object->obj();
+   }},
   // parse::InterpretedObject
   {parse::InterpretedObject::kTypeId,
    [](const ValuePtr &value) -> py::object {
@@ -298,7 +304,11 @@ py::object BaseRefToPyData(const BaseRef &value, const AbstractBasePtr &output) 
   if (utils::isa<VectorRef>(value)) {
     MS_LOG(DEBUG) << "BaseRefToPyData, value is tuple: " << value.ToString();
     auto vec_ref = utils::cast<VectorRef>(value);
-    ret = VectorRefToPyData(vec_ref, output);
+    if (output != nullptr) {
+      ret = VectorRefToPyData(vec_ref, output);
+    } else {
+      ret = VectorRefToPyData(vec_ref);
+    }
   } else {
     ret = BaseRefToPyData(value);
   }
