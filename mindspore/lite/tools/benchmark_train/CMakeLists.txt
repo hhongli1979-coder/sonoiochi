@@ -6,7 +6,7 @@ set(COMMON_SRC
         )
 
 
-set(TEST_SRC 
+set(TEST_SRC
     ${CMAKE_CURRENT_SOURCE_DIR}/main.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/net_train.cc
     )
@@ -18,8 +18,7 @@ if(MSLITE_MINDDATA_IMPLEMENT STREQUAL "full")
     )
 endif()
 
-
-add_executable(benchmark_train    
+add_executable(benchmark_train
         ${TEST_SRC}
         ${COMMON_SRC})
 

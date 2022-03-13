@@ -22,7 +22,6 @@
 
 namespace mindspore {
 namespace lite {
-
 class ConvConfig {
  public:
   ConvConfig() = default;
@@ -63,7 +62,6 @@ class PoolingConfig {
   std::vector<int64_t> stride_ = {1, 1};      /**< The movement stride of the 2D kernel */
   std::string pad_mode_ = "same";             /**<  Specifies padding mode. The optional values are "same", "valid" */
 };
-
 }  // namespace lite
 }  // namespace mindspore
 

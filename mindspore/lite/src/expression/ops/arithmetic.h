@@ -36,7 +36,7 @@ class ArithmeticM : public Node {
 class AddM : public ArithmeticM {
  public:
   AddM() = default;
-  explicit AddM([[maybe_unused]] int dummy);
+  explicit AddM(int dummy);
   std::vector<EXPR *> Grad(EXPR *expr) override;
   int UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) override;
 };
@@ -44,7 +44,7 @@ class AddM : public ArithmeticM {
 class DivM : public ArithmeticM {
  public:
   DivM() = default;
-  explicit DivM([[maybe_unused]] int dummy);
+  explicit DivM(int dummy);
   std::vector<EXPR *> Grad(EXPR *expr) override;
   int UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) override;
 };
@@ -52,7 +52,7 @@ class DivM : public ArithmeticM {
 class MulM : public ArithmeticM {
  public:
   MulM() = default;
-  explicit MulM([[maybe_unused]] int dummy);
+  explicit MulM(int dummy);
   std::vector<EXPR *> Grad(EXPR *expr) override;
   int UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) override;
 };
@@ -60,7 +60,7 @@ class MulM : public ArithmeticM {
 class SubM : public ArithmeticM {
  public:
   SubM() = default;
-  explicit SubM([[maybe_unused]] int dummy);
+  explicit SubM(int dummy);
   std::vector<EXPR *> Grad(EXPR *expr) override;
   int UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) override;
 };

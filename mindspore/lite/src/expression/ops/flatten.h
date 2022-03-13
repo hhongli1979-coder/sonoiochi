@@ -26,7 +26,7 @@ namespace lite {
 class FlattenM : public Node {
  public:
   FlattenM() = default;
-  explicit FlattenM([[maybe_unused]] int dummy);
+  explicit FlattenM(int dummy);
   std::vector<EXPR *> Grad(EXPR *expr) override;
   int UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) override;
   std::vector<EXPR *> construct(const std::vector<EXPR *> &inputs) override;

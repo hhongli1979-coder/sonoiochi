@@ -25,7 +25,7 @@ namespace mindspore {
 namespace lite {
 class AddN : public Node {
  public:
-  explicit AddN([[maybe_unused]] int dummy);
+  explicit AddN(int dummy);
   int UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) override;
 };
 }  // namespace lite

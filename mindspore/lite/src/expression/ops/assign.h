@@ -27,7 +27,7 @@ namespace lite {
 class AssignM : public Node {
  public:
   AssignM() = default;
-  explicit AssignM([[maybe_unused]] int dummy);
+  explicit AssignM(int dummy);
   int UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) override;
 };
 }  // namespace lite

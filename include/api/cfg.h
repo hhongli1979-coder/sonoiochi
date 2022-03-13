@@ -25,13 +25,13 @@
 #include "include/api/types.h"
 
 namespace mindspore {
-
+constexpr int iter_th = 1000;
 class MixPrecisionCfg {
  public:
   MixPrecisionCfg() {
     this->dynamic_loss_scale_ = false;
     this->loss_scale_ = 128.0f;
-    this->num_of_not_nan_iter_th_ = 1000;
+    this->num_of_not_nan_iter_th_ = iter_th;
   }
 
   ~MixPrecisionCfg() = default;
@@ -67,6 +67,5 @@ class AdamConfig {
   float eps_ = 1e-08;
   bool use_nesterov_ = false;
 };
-
 }  // namespace mindspore
 #endif  // INCLUDE_API_CFG_H_
