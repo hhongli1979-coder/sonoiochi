@@ -55,6 +55,10 @@ class BiasCorrectionStrategy {
       delete int8_model_;
     }
   }
+
+  int DoBiasCorrection(const FuncGraphPtr &quant_func_graph);
+
+ private:
   int DoCPUBiasCorrection(const FuncGraphPtr &quant_func_graph);
 
   int DoNVGPUBiasCorrection(const FuncGraphPtr &quant_func_graph);
