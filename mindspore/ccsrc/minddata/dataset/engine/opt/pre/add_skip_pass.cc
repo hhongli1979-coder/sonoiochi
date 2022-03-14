@@ -90,6 +90,9 @@ Status AddSkipPass::RunOnTree(std::shared_ptr<DatasetNode> root_ir, bool *const 
   int32_t num_epochs = finder.GetNumEpochs();
   int64_t step = finder.GetStep();
   int32_t new_num_epochs = num_epochs - static_cast<int32_t>(step / dataset_size);
+  CHECK_FAIL_RETURN_UNEXPECTED(new_num_epochs > 0, "Cannot reset to step: " + std::to_string(step) +
+                                                     ", since it's beyond the total number of steps: " +
+                                                     std::to_string(dataset_size * num_epochs));
   int64_t skip_num = step % dataset_size;
 
   root_ir->SetNumEpochs(new_num_epochs);
