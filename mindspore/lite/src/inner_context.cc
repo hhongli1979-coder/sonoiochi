@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -400,6 +400,27 @@ void InnerContext::ReplaceLinkInfoSenderWithNewOne(void *new_sender, void *old_s
   for (auto item : receiver_set) {
     this->SetLinkInfo(new_sender, item);
   }
+}
+
+int UpdateThreadNum(const Context *context, const DynamicThreadContext *dt_context, int task_num) {
+#ifdef SERVER_INFERENCE
+  ThreadPool *pool = static_cast<const lite::InnerContext *>(context)->thread_pool();
+  if (pool == nullptr) {
+    MS_LOG(ERROR) << "thread pool is nullptr";
+    return RET_NULL_PTR;
+  }
+
+  if (dt_context != nullptr) {
+    float frequence = pool->GetServerCpuFrequence();
+    if (frequence > 0) {
+      auto opt_task_num =
+        dt_context->calc_num_ / 100000.0f / frequence * dt_context->calc_scale_;  // data num unit : 100000
+      task_num = task_num < opt_task_num ? task_num : opt_task_num;
+      task_num = task_num < 1 ? 1 : task_num;  // default 1 core
+    }
+  }
+#endif
+  return task_num;
 }
 
 int ParallelLaunch(const Context *context, const Func &func, Content content, int task_num) {

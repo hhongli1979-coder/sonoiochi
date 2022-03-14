@@ -18,6 +18,8 @@
 #define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_ACTIVATION_H_
 
 #include <vector>
+#include <map>
+#include <memory>
 #include "src/inner_kernel.h"
 #include "nnacl/fp32/activation_fp32.h"
 
@@ -34,6 +36,7 @@ class ActivationCPUKernel : public InnerKernel {
   }
   ~ActivationCPUKernel() override = default;
 
+  int SetDynamicThreadContext();
   int Prepare() override;
   int ReSize() override;
   int Run() override;

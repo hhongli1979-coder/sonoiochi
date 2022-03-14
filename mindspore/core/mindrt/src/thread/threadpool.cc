@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -319,6 +319,11 @@ int ThreadPool::InitAffinityInfo() {
     return THREAD_ERROR;
   }
 #endif
+
+#ifdef SERVER_INFERENCE
+  server_cpu_frequence = CoreAffinity::GetServerFrequency() / 1000.0f;  // 1GHz = 1000MHz
+#endif
+
   return THREAD_OK;
 }
 
