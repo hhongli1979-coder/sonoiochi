@@ -18,7 +18,7 @@
 #include <cmath>
 #include <memory>
 #include "ops/eltwise.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 namespace mindspore {
 namespace lite {

@@ -19,7 +19,7 @@
 #include <memory>
 #include <vector>
 #include "tools/common/tensor_util.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 namespace mindspore {
 namespace lite {

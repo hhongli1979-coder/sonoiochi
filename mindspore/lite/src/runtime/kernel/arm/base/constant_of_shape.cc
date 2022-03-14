@@ -45,16 +45,16 @@ int ConstantOfShapeCPUKernel::DoExecute(int task_id) {
   }
 
   switch (param_->data_type_) {
-    case kNumberTypeFloat32:
+    case DT_Float32:
       ConstantOfShapeFp32(reinterpret_cast<float *>(output_ptr_), start, start + current_stride,
                           param_->value_.f32_value_);
       break;
-    case kNumberTypeInt32:
+    case DT_Int32:
       ConstantOfShapeInt32(reinterpret_cast<int32_t *>(output_ptr_), start, start + current_stride,
                            param_->value_.int32_value_);
       break;
 #ifdef ENABLE_FP16
-    case kNumberTypeFloat16:
+    case DT_Float16:
       ConstantOfShapeFp16(reinterpret_cast<float16_t *>(output_ptr_), start, start + current_stride,
                           param_->value_.f32_value_);
       break;
@@ -71,7 +71,7 @@ int ConstantOfShapeCPUKernel::Run() {
   auto output = out_tensors_.front();
   CHECK_NULL_RETURN(output);
   CHECK_NULL_RETURN(param_);
-  param_->data_type_ = output->data_type();
+  param_->data_type_ = DataTypeCast(output->data_type());
   param_->element_size_ = output->ElementsNum();
   if (param_->element_size_ == 0) {
     MS_LOG(WARNING) << "ConstantOfShape's output element number is 0, it will output a tensor without any data.";

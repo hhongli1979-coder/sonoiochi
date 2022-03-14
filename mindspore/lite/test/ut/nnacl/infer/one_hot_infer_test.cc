@@ -34,7 +34,7 @@ TEST_F(OneHotInferTest, OneHotInferTest0) {
   std::vector<int> input1_data = {3};
   inputs[1]->data_ = input1_data.data();
   inputs[2] = new TensorC;
-  inputs[2]->data_type_ = kNumberTypeFloat32;
+  inputs[2]->data_type_ = DT_Float32;
   std::vector<TensorC *> outputs(1, NULL);
   outputs[0] = new TensorC;
   OneHotParameter *parameter = new OneHotParameter;
@@ -46,7 +46,7 @@ TEST_F(OneHotInferTest, OneHotInferTest0) {
   ASSERT_EQ(outputs[0]->shape_[0], 5);
   ASSERT_EQ(outputs[0]->shape_[1], 3);
   ASSERT_EQ(outputs[0]->shape_[2], 4);
-  ASSERT_EQ(outputs[0]->data_type_, kNumberTypeFloat32);
+  ASSERT_EQ(outputs[0]->data_type_, DT_Float32);
 
   delete parameter;
   for (size_t i = 0; i < inputs_size; i++) {

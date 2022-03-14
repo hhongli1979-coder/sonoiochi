@@ -19,7 +19,7 @@
 #include <utility>
 #include "mindspore/core/ir/dtype/type_id.h"
 #include "src/common/log_adapter.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 namespace mindspore::lite {
 static constexpr size_t kBiasAdd = 3;

@@ -20,7 +20,7 @@
 #include <vector>
 #include "src/inner_kernel.h"
 #include "nnacl/conv_parameter.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 #define WEIGHT_NEED_FREE 0001
 #define BIAS_NEED_FREE 0010

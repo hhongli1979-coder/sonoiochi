@@ -16,7 +16,7 @@
 #ifndef MINDSPORE_NNACL_RESIZE_GRAD_INFER_H_
 #define MINDSPORE_NNACL_RESIZE_GRAD_INFER_H_
 
-#include "nnacl/infer/common_infer.h"
+#include "nnacl/common.h"
 #include "nnacl/fp32_grad/resize_grad.h"
 
 #ifdef __cplusplus

@@ -16,7 +16,7 @@
 #ifndef MINDSPORE_LITE_SRC_OPS_POPULATE_DEFAULT_POPULATE_H_
 #define MINDSPORE_LITE_SRC_OPS_POPULATE_DEFAULT_POPULATE_H_
 
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 namespace mindspore {
 namespace lite {

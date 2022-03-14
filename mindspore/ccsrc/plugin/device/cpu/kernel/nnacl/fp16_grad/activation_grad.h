@@ -20,7 +20,7 @@
 #include <arm_neon.h>
 #endif
 #include <math.h>
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 #include "nnacl/int8/fixed_point.h"
 
 #ifdef __cplusplus

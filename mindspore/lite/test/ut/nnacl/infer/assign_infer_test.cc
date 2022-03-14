@@ -30,12 +30,12 @@ TEST_F(AssignInferTest, AssignInferTest0) {
   inputs[0]->shape_size_ = 2;
   inputs[0]->shape_[0] = 4;
   inputs[0]->shape_[1] = 3;
-  inputs[0]->data_type_ = kNumberTypeInt8;
+  inputs[0]->data_type_ = DT_Int8;
   inputs[1] = new TensorC;
   inputs[1]->shape_size_ = 2;
   inputs[1]->shape_[0] = 4;
   inputs[1]->shape_[1] = 3;
-  inputs[1]->data_type_ = kNumberTypeInt8;
+  inputs[1]->data_type_ = DT_Int8;
   std::vector<TensorC *> outputs(1, NULL);
   outputs[0] = new TensorC;
   OpParameter *parameter = new OpParameter;

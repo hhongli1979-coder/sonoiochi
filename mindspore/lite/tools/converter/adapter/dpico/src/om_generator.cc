@@ -28,6 +28,7 @@
 #include "op/preprocess_operator.h"
 #include "src/mapper_config_parser.h"
 #include "src/graph_split_api.h"
+#include "common/utils.h"
 
 namespace mindspore {
 namespace dpico {

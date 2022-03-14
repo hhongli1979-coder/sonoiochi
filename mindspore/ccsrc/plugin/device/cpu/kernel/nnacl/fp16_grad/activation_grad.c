@@ -22,7 +22,7 @@
 #include "nnacl/fp32/exp_fp32.h"
 #include "nnacl/intrinsics/ms_simd_instructions_fp16.h"
 #endif
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 #include "nnacl/errorcode.h"
 
 int ReluFp16Grad(const float16_t *src0, const float16_t *src1, int length, float16_t *dst) {

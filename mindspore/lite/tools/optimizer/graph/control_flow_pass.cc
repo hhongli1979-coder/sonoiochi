@@ -23,7 +23,7 @@
 #include "tools/optimizer/common/gllo_utils.h"
 #include "src/common/log_adapter.h"
 #include "tools/common/node_util.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 namespace mindspore::opt {
 void ControlFlowPass::ReplaceNode(const FuncGraphPtr &fg,

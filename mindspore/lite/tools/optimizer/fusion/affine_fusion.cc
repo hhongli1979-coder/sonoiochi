@@ -22,7 +22,7 @@
 #include "ops/splice.h"
 #include "ops/mat_mul.h"
 #include "tools/optimizer/common/gllo_utils.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 namespace mindspore::opt {
 constexpr auto kInputWithBiasNum = 4;

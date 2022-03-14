@@ -20,7 +20,7 @@
 #ifdef ENABLE_NEON
 #include <arm_neon.h>
 #endif
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 #define REVERSE_SHAPE_MAX_SIZE 4
 
 // For reverse.

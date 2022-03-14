@@ -24,7 +24,7 @@ int RandomStandardNormalInferShape(const TensorC *const *inputs, size_t inputs_s
     return check_ret;
   }
 
-  outputs[0]->data_type_ = kNumberTypeFloat32;
+  outputs[0]->data_type_ = DT_Float32;
   outputs[0]->format_ = inputs[0]->format_;
   if (!InferFlag(inputs, inputs_size)) {
     return NNACL_INFER_INVALID;

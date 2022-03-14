@@ -19,7 +19,7 @@
 #include <vector>
 #include <memory>
 #include "ops/broadcast_to.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 namespace mindspore {
 namespace lite {

@@ -14,16 +14,14 @@
  * limitations under the License.
  */
 #include "nnacl/kernel.h"
-#include "nnacl/tensor_c.h"
-#include "nnacl/op_base.h"
-static KernelCreator g_kernelCreatorRegistry[PrimType_MAX][kDataTypeMax][NUM_OF_FORMAT];
+#include "nnacl/common.h"
+static KernelCreator g_kernelCreatorRegistry[PrimType_MAX][DT_End];
 
-void RegKernelCreator(int opType, LiteDataType dataType, TensorCFormat format, KernelCreator creator) {
-  g_kernelCreatorRegistry[opType][dataType][format] = creator;
+void RegKernelCreator(int opType, NNACLDataType dataType, KernelCreator creator) {
+  g_kernelCreatorRegistry[opType][dataType] = creator;
 }
 
-KernelStru *CreateKernel(OpParameter *param, TensorC *in[], size_t insize, TensorC *out[], size_t outsize) {
-  int format = in[kInputIndex]->format_;
+KernelBase *CreateKernel(OpParameter *param, TensorC *in[], size_t insize, TensorC *out[], size_t outsize) {
   int dtype = in[kInputIndex]->data_type_;
-  return g_kernelCreatorRegistry[param->type_][format][dtype](param, in, insize, out, outsize);
+  return g_kernelCreatorRegistry[param->type_][dtype](param, in, insize, out, outsize);
 }

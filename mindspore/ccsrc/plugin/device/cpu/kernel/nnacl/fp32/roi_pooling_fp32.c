@@ -19,7 +19,7 @@
 #include <math.h>
 #include <string.h>
 #include "nnacl/errorcode.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 int ROIPooling(const float *in_ptr, float *out_ptr, const float *roi, float *max_c, int tid,
                const ROIPoolingParameter *param) {

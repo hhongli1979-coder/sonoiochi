@@ -219,23 +219,7 @@ int StridedSliceCPUKernel::FastRun() {
 
 int StridedSliceCPUKernel::NormalRun() {
   auto input = in_tensors_.at(0);
-  switch (input->data_type()) {
-    case kNumberTypeInt8:
-      param_->data_type = kDataTypeInt8;
-      break;
-    case kNumberTypeFloat32:
-      param_->data_type = kDataTypeFloat;
-      break;
-    case kNumberTypeFloat16:
-      param_->data_type = kDataTypeFloat16;
-      break;
-    case kNumberTypeInt32:
-      param_->data_type = kDataTypeInt;
-      break;
-    default:
-      MS_LOG(ERROR) << "Not supported data type: " << input->data_type();
-      return RET_ERROR;
-  }
+  param_->data_type = DataTypeCast(input->data_type());
   auto output = out_tensors_.at(0);
   CHECK_NULL_RETURN(input->data());
   CHECK_NULL_RETURN(output->data());

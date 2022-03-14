@@ -22,7 +22,7 @@
 #include "include/common/utils/utils.h"
 #include "tools/optimizer/common/gllo_utils.h"
 #include "securec/include/securec.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 #include "src/ops/ops_utils.h"
 
 namespace mindspore {

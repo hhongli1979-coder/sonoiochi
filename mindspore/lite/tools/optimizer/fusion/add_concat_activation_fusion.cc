@@ -20,7 +20,7 @@
 #include "ops/fusion/activation.h"
 #include "ops/fusion/add_fusion.h"
 #include "tools/optimizer/common/gllo_utils.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 namespace mindspore::opt {
 const BaseRef AddConcatActivationFusion::DefinePattern() const {

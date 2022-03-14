@@ -32,7 +32,7 @@ OpParameter *PopulateTensorListStackParameter(const void *prim) {
   }
   memset(stack_param, 0, sizeof(TensorListParameter));
   stack_param->op_parameter_.type_ = schema::PrimitiveType_TensorListStack;
-  stack_param->element_dtype_ = tensorList_prim->elementDType();
+  stack_param->element_dtype_ = DataTypeCast(static_cast<TypeId>(tensorList_prim->elementDType()));
   stack_param->num_element_ = tensorList_prim->numElements();
   return reinterpret_cast<OpParameter *>(stack_param);
 }

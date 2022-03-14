@@ -20,7 +20,7 @@
 #include <algorithm>
 #include "include/errorcode.h"
 #include "src/common/log_adapter.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 #include "schema/inner/model_generated.h"
 
 namespace {

@@ -32,7 +32,7 @@ TEST_F(CumSumInferTest, Test0) {
   inputs[0]->shape_[0] = 4;
   inputs[0]->shape_[1] = 3;
   inputs[0]->shape_[2] = 2;
-  inputs[0]->data_type_ = kNumberTypeInt32;
+  inputs[0]->data_type_ = DT_Int32;
   inputs[0]->format_ = Format_NHWC;
   inputs[1] = new TensorC;
   inputs[1]->shape_size_ = 1;
@@ -48,7 +48,7 @@ TEST_F(CumSumInferTest, Test0) {
   ASSERT_EQ(outputs[0]->shape_[0], 4);
   ASSERT_EQ(outputs[0]->shape_[1], 3);
   ASSERT_EQ(outputs[0]->shape_[2], 2);
-  ASSERT_EQ(outputs[0]->data_type_, kNumberTypeInt32);
+  ASSERT_EQ(outputs[0]->data_type_, DT_Int32);
   ASSERT_EQ(outputs[0]->format_, Format_NHWC);
   delete parameter;
   for (size_t i = 0; i < inputs_size; i++) {

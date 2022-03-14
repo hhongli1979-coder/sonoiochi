@@ -31,7 +31,7 @@
 #include "tools/common/tensor_util.h"
 #include "src/common/utils.h"
 #include "tools/common/node_util.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 #include "src/common/log_util.h"
 #include "tools/converter/quantizer/bias_correction_strategy.h"
 

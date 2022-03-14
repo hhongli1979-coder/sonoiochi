@@ -18,7 +18,7 @@
 #define MINDSPORE_NNACL_FP32_GRAD_GEMM_H_
 
 #include <stdlib.h>
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 #ifdef __cplusplus
 extern "C" {
 #endif

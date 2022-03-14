@@ -44,7 +44,7 @@
 #include "ops/eltwise.h"
 #include "ops/sin.h"
 #include "ops/reciprocal.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 namespace mindspore {
 namespace lite {

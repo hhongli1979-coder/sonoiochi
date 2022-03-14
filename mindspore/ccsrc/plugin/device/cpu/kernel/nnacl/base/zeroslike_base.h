@@ -16,7 +16,7 @@
 #ifndef MINDSPORE_NNACL_ZEROSLIKE_BASE_H_
 #define MINDSPORE_NNACL_ZEROSLIKE_BASE_H_
 
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 #ifdef __cplusplus
 extern "C" {

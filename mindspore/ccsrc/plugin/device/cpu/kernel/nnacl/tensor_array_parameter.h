@@ -15,7 +15,7 @@
  */
 #ifndef MINDSPORE_NNACL_TENSOR_ARRAY_PARAMETER_H_
 #define MINDSPORE_NNACL_TENSOR_ARRAY_PARAMETER_H_
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 typedef struct TensorArrayParameter {
   OpParameter op_parameter_;

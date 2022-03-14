@@ -33,7 +33,7 @@
 #include "tools/converter/quant_param_holder.h"
 #include "tools/optimizer/common/gllo_utils.h"
 #include "tools/optimizer/format/to_format_base.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 namespace mindspore::lite {
 namespace {
@@ -316,9 +316,9 @@ int UnifyConstConvWeight(const FuncGraphPtr &graph, const AnfNodePtr &weight_nod
                   << " failed, node : " << weight_node->fullname_with_scope();
     return RET_ERROR;
   }
-  auto type_id = static_cast<TypeId>(weight_value->data_type());
+  auto type_id = DataTypeCast(weight_value->data_type());
   auto shape = weight_value->shape();
-  auto abstract = CreateTensorAbstract(shape, type_id);
+  auto abstract = CreateTensorAbstract(shape, DataTypeCast(type_id));
   if (abstract == nullptr) {
     MS_LOG(ERROR) << "Create tensor abstarct failed";
     return RET_ERROR;

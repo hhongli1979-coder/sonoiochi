@@ -15,7 +15,7 @@
  */
 #ifdef ENABLE_AVX512
 #include "nnacl/fp32/matmul_avx512_fp32.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 void GemmRowxColKernelFp32(float *dst, const float *src, const float *weight, const float *bias, const size_t act_flag,
                            const size_t row_block, const size_t col_block, const size_t depth, const size_t src_stride,

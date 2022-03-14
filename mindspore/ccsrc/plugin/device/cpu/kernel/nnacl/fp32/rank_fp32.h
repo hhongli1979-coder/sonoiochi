@@ -16,7 +16,7 @@
 #ifndef MINDSPORE_NNACL_RANK_H_
 #define MINDSPORE_NNACL_RANK_H_
 
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 #ifdef __cplusplus
 extern "C" {

@@ -30,12 +30,12 @@ TEST_F(HashtableLookupInferTest, HashtableLookupInferTest0) {
   inputs[0]->shape_size_ = 2;
   inputs[0]->shape_[0] = 4;
   inputs[0]->shape_[1] = 3;
-  inputs[0]->data_type_ = kNumberTypeInt32;
+  inputs[0]->data_type_ = DT_Int32;
   inputs[0]->format_ = Format_NHWC;
   inputs[0]->data_ = NULL;  // if you don't set, it will have values;
   inputs[1] = new TensorC;
   inputs[2] = new TensorC;
-  inputs[2]->data_type_ = kNumberTypeFloat32;
+  inputs[2]->data_type_ = DT_Float32;
   std::vector<TensorC *> outputs(2, NULL);
   outputs[0] = new TensorC;
   outputs[1] = new TensorC;
@@ -43,11 +43,11 @@ TEST_F(HashtableLookupInferTest, HashtableLookupInferTest0) {
   int ret = HashtableLoopupInferShape((const TensorC **)inputs.data(), inputs.size(), outputs.data(), outputs.size(),
                                       reinterpret_cast<OpParameter *>(parameter));
   ASSERT_EQ(ret, NNACL_INFER_INVALID);
-  ASSERT_EQ(outputs[0]->data_type_, kNumberTypeFloat32);
+  ASSERT_EQ(outputs[0]->data_type_, DT_Float32);
   ASSERT_EQ(outputs[0]->format_, Format_NHWC);
   ASSERT_EQ(outputs[1]->shape_size_, 1);
   ASSERT_EQ(outputs[1]->shape_[0], 4);
-  ASSERT_EQ(outputs[1]->data_type_, kNumberTypeUInt8);
+  ASSERT_EQ(outputs[1]->data_type_, DT_UInt8);
   ASSERT_EQ(outputs[1]->format_, Format_NHWC);
   delete parameter;
   for (size_t i = 0; i < inputs_size; i++) {

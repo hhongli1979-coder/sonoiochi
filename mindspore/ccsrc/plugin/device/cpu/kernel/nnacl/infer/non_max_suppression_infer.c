@@ -26,7 +26,7 @@ int NonMaxSuppressionInferShape(const TensorC *const *inputs, size_t inputs_size
 
   const TensorC *input = inputs[0];
   TensorC *output = outputs[0];
-  output->data_type_ = kNumberTypeInt32;
+  output->data_type_ = DT_Int32;
   output->format_ = input->format_;
   return NNACL_INFER_INVALID;
 }

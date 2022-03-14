@@ -169,7 +169,7 @@ int KernelInferShape(const std::vector<lite::Tensor *> &inputs, const std::vecto
       continue;
     }
 #ifndef CONTROLFLOW_TENSORLIST_CLIP
-    if (reinterpret_cast<TensorListC *>(out_tensors.at(i))->data_type_ == TypeIdC::kObjectTypeTensorType) {
+    if (reinterpret_cast<TensorListC *>(out_tensors.at(i))->data_type_ == NNACLDataType::DT_Tensor) {
       auto *tensor_list_c = reinterpret_cast<TensorListC *>(out_tensors.at(i));
       auto *tensor_list = reinterpret_cast<TensorList *>(outputs.at(i));
       tensor_list->set_shape({static_cast<int>(tensor_list_c->element_num_)});
@@ -177,7 +177,7 @@ int KernelInferShape(const std::vector<lite::Tensor *> &inputs, const std::vecto
         tensor_list_c->element_num_,
         std::vector<int>(tensor_list_c->element_shape_,
                          tensor_list_c->element_shape_ + tensor_list_c->element_shape_size_));
-      tensor_list->MallocTensorListData(static_cast<TypeId>(tensor_list_c->data_type_), tensor_shape);
+      tensor_list->MallocTensorListData(DataTypeCast(tensor_list_c->data_type_), tensor_shape);
       auto tensor_ret = TensorListC2TensorList(tensor_list_c, tensor_list);
       if (tensor_ret != RET_OK) {
         MS_LOG(ERROR) << "TensorCList2TensorList failed";

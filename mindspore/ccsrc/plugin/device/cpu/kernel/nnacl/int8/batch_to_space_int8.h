@@ -15,7 +15,7 @@
  */
 #ifndef MINDSPORE_NNACL_INT8_BATCH_TO_SPACE_INT8_H_
 #define MINDSPORE_NNACL_INT8_BATCH_TO_SPACE_INT8_H_
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 #include "nnacl/int8/quantize.h"
 
 #ifdef __cplusplus

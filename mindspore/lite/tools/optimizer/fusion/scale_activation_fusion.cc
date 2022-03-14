@@ -20,7 +20,7 @@
 #include "ops/fusion/scale_fusion.h"
 #include "ops/op_utils.h"
 #include "tools/optimizer/common/gllo_utils.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 namespace mindspore::opt {
 const BaseRef ScaleActivationFusion::DefinePattern() const {

@@ -22,7 +22,7 @@
 #include "tools/optimizer/common/gllo_utils.h"
 #include "src/tensor.h"
 #include "src/common/log_adapter.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 namespace mindspore::opt {
 namespace {

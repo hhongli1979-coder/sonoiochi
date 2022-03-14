@@ -78,7 +78,7 @@
 #include "ops/grad/resize_grad.h"
 #include "ops/random_standard_normal.h"
 #include "tools/converter/parser/parser_utils.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 using mindspore::ops::kNameAdd;
 using mindspore::ops::kNameAdder;
 using mindspore::ops::kNameArgMax;
@@ -154,8 +154,6 @@ constexpr auto kNameResizeBilinearGrad = "ResizeBilinearGrad";
 constexpr auto kNameResizeNearestNeighborGrad = "ResizeNearestNeighborGrad";
 constexpr auto kNameStandardNormal = "StandardNormal";
 constexpr auto kNameDynamicShape = "DynamicShape";
-constexpr int kNCHW_H = 2;
-constexpr int kNCHW_W = 3;
 
 std::map<std::string, mindspore::ActivationType> activation_map = {{ops::kNameElu, mindspore::ELU},
                                                                    {ops::kNameGeLU, mindspore::GELU},

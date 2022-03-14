@@ -20,7 +20,7 @@
 #include <vector>
 #include <string>
 #include "ops/fusion/conv2d_fusion.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 namespace mindspore::lite {
 STATUS GetConvChannel(const onnx::GraphProto &onnx_graph, const onnx::NodeProto &onnx_node, int64_t group,

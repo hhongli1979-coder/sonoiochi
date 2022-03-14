@@ -23,7 +23,7 @@
 #include "include/common/utils/utils.h"
 #include "base/core_ops.h"
 #include "include/errorcode.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 namespace mindspore {
 namespace opt {

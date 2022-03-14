@@ -16,7 +16,7 @@
 
 #include "src/runtime/kernel/arm/int8/opt_op_handler.h"
 #include <cstdlib>
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 #ifdef __cplusplus
 extern "C" {

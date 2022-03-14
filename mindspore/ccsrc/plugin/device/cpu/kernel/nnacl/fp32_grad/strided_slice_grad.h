@@ -16,7 +16,7 @@
 #ifndef MINDSPORE_NNACL_FP32_GRAD_STRIDED_SLICE_GRAD_H_
 #define MINDSPORE_NNACL_FP32_GRAD_STRIDED_SLICE_GRAD_H_
 
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 #include "nnacl/strided_slice_parameter.h"
 
 #ifdef __cplusplus

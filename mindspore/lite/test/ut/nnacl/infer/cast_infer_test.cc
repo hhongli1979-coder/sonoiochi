@@ -30,9 +30,9 @@ TEST_F(CastInferTest, CastInferTest0) {
   inputs[0]->shape_size_ = 2;
   inputs[0]->shape_[0] = 4;
   inputs[0]->shape_[1] = 3;
-  inputs[0]->data_type_ = kNumberTypeFloat32;
+  inputs[0]->data_type_ = DT_Float32;
   inputs[1] = new TensorC;
-  inputs[1]->data_ = new int(kNumberTypeInt32);
+  inputs[1]->data_ = new int(DT_Int32);
   std::vector<TensorC *> outputs(1, NULL);
   outputs[0] = new TensorC;
   OpParameter *parameter = new OpParameter;
@@ -40,7 +40,7 @@ TEST_F(CastInferTest, CastInferTest0) {
                            reinterpret_cast<OpParameter *>(parameter));
   ASSERT_EQ(ret, NNACL_OK);
   ASSERT_EQ(outputs[0]->shape_size_, 2);
-  ASSERT_EQ(outputs[0]->data_type_, kNumberTypeInt32);
+  ASSERT_EQ(outputs[0]->data_type_, DT_Int32);
   ASSERT_EQ(outputs[0]->shape_[0], 4);
   ASSERT_EQ(outputs[0]->shape_[1], 3);
   delete parameter;

@@ -16,7 +16,7 @@
 #ifndef MINDSPORE_NNACL_LSTM_INFER_H
 #define MINDSPORE_NNACL_LSTM_INFER_H
 
-#include "nnacl/infer/common_infer.h"
+#include "nnacl/common.h"
 #include "nnacl/fp32/lstm_fp32.h"
 
 #ifdef __cplusplus

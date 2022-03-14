@@ -13,12 +13,12 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 #ifndef MINDSPORE_NNACL_FP32_BIAS_ADD_H_
 #define MINDSPORE_NNACL_FP32_BIAS_ADD_H_
 
 #include <stdint.h>
 #include <stdbool.h>
+#include "nnacl/common.h"
 
 #ifdef __cplusplus
 extern "C" {

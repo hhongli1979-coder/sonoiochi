@@ -19,7 +19,7 @@
 #include <string>
 #include <memory>
 #include "ops/splice.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 namespace mindspore {
 namespace lite {

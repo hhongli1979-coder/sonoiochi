@@ -34,6 +34,7 @@
 #include "include/registry/converter_context.h"
 #include "src/calib_data_generator.h"
 #include "src/custom_creator.h"
+#include "common/utils.h"
 
 namespace mindspore {
 namespace dpico {

@@ -17,7 +17,7 @@
 #define MINDSPORE_NNACL_FP32_GRAD_ACTIVATION_GRAD_H_
 
 #include <math.h>
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 #include "nnacl/fp32/arithmetic_fp32.h"
 #include "nnacl/errorcode.h"
 

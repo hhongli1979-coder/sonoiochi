@@ -16,7 +16,7 @@
 #ifndef MINDSPORE_NNACL_WHERE_PARAMETER_H_
 #define MINDSPORE_NNACL_WHERE_PARAMETER_H_
 
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 typedef struct WhereParameter {
   // primitive parameter

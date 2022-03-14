@@ -26,7 +26,7 @@
 #include "tools/common/tensor_util.h"
 #include "include/common/utils/utils.h"
 #include "securec/include/securec.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 namespace mindspore {
 namespace opt {

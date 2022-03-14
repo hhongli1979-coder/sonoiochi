@@ -29,7 +29,7 @@ TEST_F(Conv2dGradFilterInferTest, Conv2dGradFilterInferTest0) {
   for (size_t i = 0; i < inputs_size; i++) {
     inputs[i] = new TensorC;
   }
-  inputs[0]->data_type_ = kNumberTypeInt32;
+  inputs[0]->data_type_ = DT_Int32;
   inputs[0]->format_ = Format_NHWC;
   inputs[0]->shape_size_ = 4;
   inputs[2]->shape_size_ = 1;
@@ -47,7 +47,7 @@ TEST_F(Conv2dGradFilterInferTest, Conv2dGradFilterInferTest0) {
   ASSERT_EQ(outputs[0]->shape_[1], 15);
   ASSERT_EQ(outputs[0]->shape_[2], 15);
   ASSERT_EQ(outputs[0]->shape_[3], 3);
-  ASSERT_EQ(outputs[0]->data_type_, kNumberTypeInt32);
+  ASSERT_EQ(outputs[0]->data_type_, DT_Int32);
   ASSERT_EQ(outputs[0]->format_, Format_NHWC);
   delete parameter;
   for (size_t i = 0; i < inputs_size; i++) {

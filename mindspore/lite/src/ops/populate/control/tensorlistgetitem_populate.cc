@@ -36,7 +36,7 @@ OpParameter *PopulateTensorListGetItemParameter(const void *prim) {
   memset(param, 0, sizeof(TensorListParameter));
 
   param->op_parameter_.type_ = primitive->value_type();
-  param->element_dtype_ = value->element_dtype();
+  param->element_dtype_ = DataTypeCast(static_cast<TypeId>(value->element_dtype()));
   return reinterpret_cast<OpParameter *>(param);
 }
 REG_POPULATE(PrimitiveType_TensorListGetItem, PopulateTensorListGetItemParameter, SCHEMA_CUR);

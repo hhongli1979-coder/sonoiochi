@@ -17,7 +17,7 @@
 #define MINDSPORE_NNACL_RAGGED_RANGE_FP16_H_
 
 #include <math.h>
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 #include "nnacl/ragged_range_parameter.h"
 
 #ifdef __cplusplus

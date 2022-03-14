@@ -16,7 +16,7 @@
 #ifndef MINDSPORE_NNACL_INT8_SPACE_TO_BATCH_INT8_H_
 #define MINDSPORE_NNACL_INT8_SPACE_TO_BATCH_INT8_H_
 
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 #include "nnacl/fp32/space_to_batch_fp32.h"
 
 #ifdef __cplusplus

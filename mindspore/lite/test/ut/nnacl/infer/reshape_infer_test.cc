@@ -60,7 +60,7 @@ TEST_F(ReshapeInferTest, ReshapeInferTest1) {
   inputs[1] = new TensorC;
   std::vector<int32_t> shape_tensor = {6};
   inputs[1]->data_ = shape_tensor.data();
-  inputs[1]->data_type_ = kNumberTypeInt32;
+  inputs[1]->data_type_ = DT_Int32;
   inputs[1]->shape_size_ = 1;
   inputs[1]->shape_[0] = 1;
   std::vector<TensorC *> outputs(1, NULL);
@@ -92,7 +92,7 @@ TEST_F(ReshapeInferTest, ReshapeInferTest2) {
   inputs[1] = new TensorC;
   std::vector<int8_t> shape_tensor = {6};
   inputs[1]->data_ = shape_tensor.data();
-  inputs[1]->data_type_ = kNumberTypeInt8;
+  inputs[1]->data_type_ = DT_Int8;
   inputs[1]->shape_size_ = 1;
   inputs[1]->shape_[0] = 1;
   std::vector<TensorC *> outputs(1, NULL);
@@ -124,7 +124,7 @@ TEST_F(ReshapeInferTest, ReshapeInferTest3) {
   inputs[1] = new TensorC;
   std::vector<uint32_t> shape_tensor = {6};
   inputs[1]->data_ = shape_tensor.data();
-  inputs[1]->data_type_ = kNumberTypeUInt32;
+  inputs[1]->data_type_ = DT_UInt32;
   inputs[1]->shape_size_ = 1;
   inputs[1]->shape_[0] = 1;
   std::vector<TensorC *> outputs(1, NULL);
@@ -155,7 +155,7 @@ TEST_F(ReshapeInferTest, ReshapeInferTest4) {
   inputs[1] = new TensorC;
   std::vector<float> shape_tensor = {3.0, 4.0};
   inputs[1]->data_ = shape_tensor.data();
-  inputs[1]->data_type_ = kNumberTypeFloat;
+  inputs[1]->data_type_ = DT_Float;
   inputs[1]->shape_size_ = 1;
   inputs[1]->shape_[0] = 2;
   std::vector<TensorC *> outputs(1, NULL);
@@ -187,7 +187,7 @@ TEST_F(ReshapeInferTest, ReshapeInferTest5) {
   inputs[1] = new TensorC;
   std::vector<int64_t> shape_tensor = {3, 4};
   inputs[1]->data_ = shape_tensor.data();
-  inputs[1]->data_type_ = kNumberTypeInt64;
+  inputs[1]->data_type_ = DT_Int64;
   inputs[1]->shape_size_ = 1;
   inputs[1]->shape_[0] = 2;
   std::vector<TensorC *> outputs(1, NULL);
@@ -221,7 +221,7 @@ TEST_F(ReshapeInferTest, ReshapeInferTest6) {
   inputs[1] = new TensorC;
   std::vector<int64_t> shape_tensor = {3, 6};
   inputs[1]->data_ = shape_tensor.data();
-  inputs[1]->data_type_ = kNumberTypeInt64;
+  inputs[1]->data_type_ = DT_Int64;
   inputs[1]->shape_size_ = 1;
   inputs[1]->shape_[0] = 2;
   std::vector<TensorC *> outputs(1, NULL);
@@ -255,7 +255,7 @@ TEST_F(ReshapeInferTest, ReshapeInferTest7) {
   inputs[1] = new TensorC;
   std::vector<int64_t> shape_tensor = {3, -1};
   inputs[1]->data_ = shape_tensor.data();
-  inputs[1]->data_type_ = kNumberTypeInt64;
+  inputs[1]->data_type_ = DT_Int64;
   inputs[1]->shape_size_ = 1;
   inputs[1]->shape_[0] = 2;
   std::vector<TensorC *> outputs(1, NULL);
@@ -288,7 +288,7 @@ TEST_F(ReshapeInferTest, ReshapeInferTest8) {
   inputs[1] = new TensorC;
   std::vector<int64_t> shape_tensor = {1, 2, 5, 4};
   inputs[1]->data_ = shape_tensor.data();
-  inputs[1]->data_type_ = kNumberTypeInt64;
+  inputs[1]->data_type_ = DT_Int64;
   inputs[1]->shape_size_ = 1;
   inputs[1]->shape_[0] = 4;
   std::vector<TensorC *> outputs(1, NULL);
@@ -323,7 +323,7 @@ TEST_F(ReshapeInferTest, ReshapeInferTest9) {
   inputs[1] = new TensorC;
   std::vector<int64_t> shape_tensor = {8, 5, -1, 1};
   inputs[1]->data_ = shape_tensor.data();
-  inputs[1]->data_type_ = kNumberTypeInt64;
+  inputs[1]->data_type_ = DT_Int64;
   inputs[1]->shape_size_ = 1;
   inputs[1]->shape_[0] = 4;
   std::vector<TensorC *> outputs(1, NULL);

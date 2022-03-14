@@ -39,7 +39,7 @@ TEST_F(SelectInferTest, SelectInferTest0) {
   inputs[1]->shape_[1] = 5;
   inputs[1]->shape_[2] = 6;
   inputs[1]->shape_[3] = 7;
-  inputs[1]->data_type_ = kNumberTypeInt32;
+  inputs[1]->data_type_ = DT_Int32;
   inputs[1]->format_ = Format_NHWC;
   inputs[2] = new TensorC;
 
@@ -54,7 +54,7 @@ TEST_F(SelectInferTest, SelectInferTest0) {
   ASSERT_EQ(outputs[0]->shape_[1], 5);
   ASSERT_EQ(outputs[0]->shape_[2], 6);
   ASSERT_EQ(outputs[0]->shape_[3], 7);
-  ASSERT_EQ(outputs[0]->data_type_, kNumberTypeInt32);
+  ASSERT_EQ(outputs[0]->data_type_, DT_Int32);
   ASSERT_EQ(outputs[0]->format_, Format_NHWC);
   delete parameter;
   for (size_t i = 0; i < inputs_size; i++) {
@@ -83,7 +83,7 @@ TEST_F(SelectInferTest, SelectInferTest1) {
   inputs[1]->shape_[1] = 5;
   inputs[1]->shape_[2] = 6;
   inputs[1]->shape_[3] = 7;
-  inputs[1]->data_type_ = kNumberTypeInt32;
+  inputs[1]->data_type_ = DT_Int32;
   inputs[1]->format_ = Format_NHWC;
   inputs[2] = new TensorC;
   inputs[2]->shape_size_ = 4;
@@ -91,7 +91,7 @@ TEST_F(SelectInferTest, SelectInferTest1) {
   inputs[2]->shape_[1] = 9;
   inputs[2]->shape_[2] = 10;
   inputs[2]->shape_[3] = 11;
-  inputs[2]->data_type_ = kNumberTypeInt32;
+  inputs[2]->data_type_ = DT_Int32;
   inputs[2]->format_ = Format_NHWC;
   inputs[3] = new TensorC;
   inputs[4] = new TensorC;
@@ -109,14 +109,14 @@ TEST_F(SelectInferTest, SelectInferTest1) {
   ASSERT_EQ(outputs[0]->shape_[1], 5);
   ASSERT_EQ(outputs[0]->shape_[2], 6);
   ASSERT_EQ(outputs[0]->shape_[3], 7);
-  ASSERT_EQ(outputs[0]->data_type_, kNumberTypeInt32);
+  ASSERT_EQ(outputs[0]->data_type_, DT_Int32);
   ASSERT_EQ(outputs[0]->format_, Format_NHWC);
   ASSERT_EQ(outputs[1]->shape_size_, 4);
   ASSERT_EQ(outputs[1]->shape_[0], 8);
   ASSERT_EQ(outputs[1]->shape_[1], 9);
   ASSERT_EQ(outputs[1]->shape_[2], 10);
   ASSERT_EQ(outputs[1]->shape_[3], 11);
-  ASSERT_EQ(outputs[1]->data_type_, kNumberTypeInt32);
+  ASSERT_EQ(outputs[1]->data_type_, DT_Int32);
   ASSERT_EQ(outputs[1]->format_, Format_NHWC);
   delete parameter;
   for (size_t i = 0; i < inputs_size; i++) {
@@ -132,10 +132,10 @@ TEST_F(SelectInferTest, SelectInferTest2) {
   std::vector<TensorC *> inputs(inputs_size, NULL);
   inputs[0] = new TensorC;
   TensorListC *inputs1 = new TensorListC;
-  inputs1->data_type_ = kObjectTypeTensorType;
+  inputs1->data_type_ = DT_Tensor;
   inputs1->format_ = Format_NHWC;
   inputs1->max_elements_num_ = 8;
-  inputs1->tensors_data_type_ = kNumberTypeInt32;
+  inputs1->tensors_data_type_ = DT_Int32;
   inputs1->element_shape_size_ = 4;
   inputs1->element_shape_[0] = 4;
   inputs1->element_shape_[1] = 5;
@@ -156,7 +156,7 @@ TEST_F(SelectInferTest, SelectInferTest2) {
   ASSERT_EQ(outputs0->element_shape_[1], 5);
   ASSERT_EQ(outputs0->element_shape_[2], 6);
   ASSERT_EQ(outputs0->element_shape_[3], 7);
-  ASSERT_EQ(outputs0->tensors_data_type_, kNumberTypeInt32);
+  ASSERT_EQ(outputs0->tensors_data_type_, DT_Int32);
   ASSERT_EQ(outputs0->max_elements_num_, 8);
   ASSERT_EQ(outputs0->format_, Format_NHWC);
   delete parameter;
@@ -173,10 +173,10 @@ TEST_F(SelectInferTest, SelectInferTest3) {
   std::vector<TensorC *> inputs(inputs_size, NULL);
   inputs[0] = new TensorC;
   TensorListC *inputs1 = new TensorListC;
-  inputs1->data_type_ = kObjectTypeTensorType;
+  inputs1->data_type_ = DT_Tensor;
   inputs1->format_ = Format_NHWC;
   inputs1->max_elements_num_ = 8;
-  inputs1->tensors_data_type_ = kNumberTypeInt32;
+  inputs1->tensors_data_type_ = DT_Int32;
   inputs1->element_shape_size_ = 4;
   inputs1->element_shape_[0] = 4;
   inputs1->element_shape_[1] = 5;
@@ -185,10 +185,10 @@ TEST_F(SelectInferTest, SelectInferTest3) {
   inputs[1] = reinterpret_cast<TensorC *>(inputs1);
   // inputs[2] = new TensorC;
   TensorListC *inputs2 = new TensorListC;
-  inputs2->data_type_ = kObjectTypeTensorType;
+  inputs2->data_type_ = DT_Tensor;
   inputs2->format_ = Format_NHWC;
   inputs2->max_elements_num_ = 8;
-  inputs2->tensors_data_type_ = kNumberTypeInt32;
+  inputs2->tensors_data_type_ = DT_Int32;
   inputs2->element_shape_size_ = 4;
   inputs2->element_shape_[0] = 8;
   inputs2->element_shape_[1] = 9;
@@ -213,7 +213,7 @@ TEST_F(SelectInferTest, SelectInferTest3) {
   ASSERT_EQ(outputs0->element_shape_[1], 5);
   ASSERT_EQ(outputs0->element_shape_[2], 6);
   ASSERT_EQ(outputs0->element_shape_[3], 7);
-  ASSERT_EQ(outputs0->tensors_data_type_, kNumberTypeInt32);
+  ASSERT_EQ(outputs0->tensors_data_type_, DT_Int32);
   ASSERT_EQ(outputs0->max_elements_num_, 8);
   ASSERT_EQ(outputs0->format_, Format_NHWC);
 
@@ -222,7 +222,7 @@ TEST_F(SelectInferTest, SelectInferTest3) {
   ASSERT_EQ(outputs1->element_shape_[1], 9);
   ASSERT_EQ(outputs1->element_shape_[2], 10);
   ASSERT_EQ(outputs1->element_shape_[3], 11);
-  ASSERT_EQ(outputs1->tensors_data_type_, kNumberTypeInt32);
+  ASSERT_EQ(outputs1->tensors_data_type_, DT_Int32);
   ASSERT_EQ(outputs1->max_elements_num_, 8);
   ASSERT_EQ(outputs1->format_, Format_NHWC);
 

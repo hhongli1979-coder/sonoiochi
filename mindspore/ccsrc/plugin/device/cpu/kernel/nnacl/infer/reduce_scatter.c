@@ -15,7 +15,7 @@
  */
 #include "nnacl/errorcode.h"
 #include "nnacl/infer/infer_register.h"
-#include "nnacl/infer/common_infer.h"
+#include "nnacl/common.h"
 #include "nnacl/reduce_scatter_parameter.h"
 
 int ReduceScatterInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **outputs, size_t outputs_size,

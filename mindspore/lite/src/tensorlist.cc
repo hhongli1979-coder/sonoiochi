@@ -20,7 +20,7 @@
 #include "include/ms_tensor.h"
 #include "src/common/log_adapter.h"
 #include "src/tensor.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 namespace mindspore::lite {
 TensorList::TensorList(std::vector<int> shape, std::vector<int> element_shape, Category category)

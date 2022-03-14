@@ -187,7 +187,7 @@ void *OpenCLAllocator::Malloc(size_t weight, size_t height, DataType type) {
       img_size.dtype = CL_UNSIGNED_INT32;
       break;
     default:
-      MS_LOG(ERROR) << "Unsupported type " << static_cast<TypeId>(type);
+      MS_LOG(ERROR) << "Unsupported type " << static_cast<int>(type);
       return nullptr;
   }
   return _Malloc(MemType::IMG, nullptr, 0, img_size);

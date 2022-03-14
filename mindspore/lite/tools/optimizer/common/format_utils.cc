@@ -66,7 +66,7 @@
 #include "ops/split.h"
 #include "ops/strided_slice.h"
 #include "tools/anf_exporter/fetch_content.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 namespace mindspore {
 namespace opt {
@@ -241,7 +241,7 @@ int DetermineCertainVarInputFormat(const CNodePtr &cnode, size_t index, Format *
     MS_CHECK_TRUE_MSG(value_ptr->isa<mindspore::Int64Imm>(), RET_ERROR, "format attr must be an int64_t val.");
     auto value = GetValue<int64_t>(value_ptr);
     MS_CHECK_TRUE_MSG(value >= NCHW && value <= NCW, RET_ERROR, "format val is out of enum's range.");
-    *format = static_cast<Format>(value);
+    *format = FormatCast(value);
   }
   value_ptr = input_node_prim->GetAttr(kOutputsFormat);
   if (value_ptr != nullptr) {
@@ -250,7 +250,7 @@ int DetermineCertainVarInputFormat(const CNodePtr &cnode, size_t index, Format *
     if (item_index >= 0 && static_cast<size_t>(item_index) < formats.size()) {
       MS_CHECK_TRUE_MSG(formats[item_index] >= NCHW && formats[item_index] <= NCW, RET_ERROR,
                         "format val is out of enum's range.");
-      *format = static_cast<Format>(formats[item_index]);
+      *format = FormatCast(formats[item_index]);
     }
   }
   if (CheckPrimitiveType(real_input_cnode, prim::kPrimTranspose)) {

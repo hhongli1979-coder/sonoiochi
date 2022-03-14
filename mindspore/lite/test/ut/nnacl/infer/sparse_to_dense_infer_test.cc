@@ -33,7 +33,7 @@ TEST_F(SparseToDenseInferTest, SparseToDenseInferTest0) {
   std::vector<int> data_tmp = {2, 3, 4, 5};
   inputs[1]->data_ = data_tmp.data();
   inputs[2] = new TensorC;
-  inputs[2]->data_type_ = kNumberTypeInt32;
+  inputs[2]->data_type_ = DT_Int32;
   std::vector<TensorC *> outputs(1, NULL);
   outputs[0] = new TensorC;
   OpParameter *parameter = new OpParameter;
@@ -45,7 +45,7 @@ TEST_F(SparseToDenseInferTest, SparseToDenseInferTest0) {
   ASSERT_EQ(outputs[0]->shape_[1], 3);
   ASSERT_EQ(outputs[0]->shape_[2], 4);
   ASSERT_EQ(outputs[0]->shape_[3], 5);
-  ASSERT_EQ(outputs[0]->data_type_, kNumberTypeInt32);
+  ASSERT_EQ(outputs[0]->data_type_, DT_Int32);
   delete parameter;
   for (size_t i = 0; i < inputs_size; i++) {
     delete inputs[i];

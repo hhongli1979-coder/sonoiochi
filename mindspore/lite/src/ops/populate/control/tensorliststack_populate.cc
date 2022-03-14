@@ -33,7 +33,7 @@ OpParameter *PopulateTensorListStackParameter(const void *prim) {
   memset(param, 0, sizeof(TensorListParameter));
 
   param->op_parameter_.type_ = primitive->value_type();
-  param->element_dtype_ = value->element_dtype();
+  param->element_dtype_ = DataTypeCast(static_cast<TypeId>(value->element_dtype()));
   param->num_element_ = value->num_elements();
   return reinterpret_cast<OpParameter *>(param);
 }

@@ -18,7 +18,7 @@
 #include <memory>
 #include <vector>
 #include "ops/fusion/reduce_fusion.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 namespace mindspore {
 namespace lite {

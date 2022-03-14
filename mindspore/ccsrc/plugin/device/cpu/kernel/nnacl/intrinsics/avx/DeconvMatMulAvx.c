@@ -16,7 +16,7 @@
 #ifdef ENABLE_AVX
 #include "nnacl/intrinsics/ms_simd_instructions.h"
 #include "nnacl/fp32/matmul_fp32.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 void Deconv4X8AvxKernel(const float *src, const float *weight, float *dst, int col, int row, int depth, int stride) {
   __m256 res1 = _mm256_setzero_ps();

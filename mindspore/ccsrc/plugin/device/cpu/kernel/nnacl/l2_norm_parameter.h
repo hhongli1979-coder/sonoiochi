@@ -16,7 +16,7 @@
 #ifndef MINDSPORE_NNACL_L2NORM_PARAMETER_H_
 #define MINDSPORE_NNACL_L2NORM_PARAMETER_H_
 
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 #include "nnacl/int8/quantize.h"
 
 typedef struct L2NormParameter {

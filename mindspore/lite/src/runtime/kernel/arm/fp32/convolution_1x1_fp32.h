@@ -21,7 +21,7 @@
 #include <vector>
 #include "src/inner_kernel.h"
 #include "include/errorcode.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 #include "src/runtime/kernel/arm/base/convolution_base.h"
 #include "src/runtime/kernel/arm/base/layout_transform.h"
 #include "nnacl/base/conv1x1_base.h"

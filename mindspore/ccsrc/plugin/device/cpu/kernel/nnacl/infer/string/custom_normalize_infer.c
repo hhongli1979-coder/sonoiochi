@@ -35,7 +35,7 @@ int CustomNormalizeInferShape(const TensorC *const *inputs, size_t inputs_size, 
   if (GetElementNum(input) < 1) {
     return NNACL_ERR;
   }
-  if (input->data_type_ != kNumberTypeUInt32 && input->data_type_ != kObjectTypeString) {
+  if (input->data_type_ != DT_UInt32 && input->data_type_ != DT_String) {
     return NNACL_ERR;
   }
   int string_num = *((const int32_t *)(input->data_));  // also look custom_extract_features

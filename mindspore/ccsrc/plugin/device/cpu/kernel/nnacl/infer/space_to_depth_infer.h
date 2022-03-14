@@ -16,7 +16,7 @@
 #ifndef MINDSPORE_NNACL_SPACE_TO_DEPTH_INFER_H
 #define MINDSPORE_NNACL_SPACE_TO_DEPTH_INFER_H
 
-#include "nnacl/infer/common_infer.h"
+#include "nnacl/common.h"
 #include "nnacl/space_to_depth_parameter.h"
 
 #ifdef __cplusplus

@@ -17,7 +17,7 @@
 #ifndef MINDSPORE_NNACL_CALL_PARAMETER_H_
 #define MINDSPORE_NNACL_CALL_PARAMETER_H_
 
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 #include "nnacl/int8/quantize.h"
 
 typedef struct CallParameter {

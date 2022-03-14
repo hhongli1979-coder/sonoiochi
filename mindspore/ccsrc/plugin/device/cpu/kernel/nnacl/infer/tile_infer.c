@@ -64,7 +64,7 @@ int TileInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **o
   MS_CHECK_TRUE_RET(input1_shape_size <= MAX_TILE_DIM_SIZE, NNACL_ERR);
   int data_num = GetElementNum(inputs[1]);
   multiples_size = (size_t)(data_num);
-  if (inputs[1]->data_type_ != kNumberTypeInt && inputs[1]->data_type_ != kNumberTypeInt32) {
+  if (inputs[1]->data_type_ != DT_Int && inputs[1]->data_type_ != DT_Int32) {
     return NNACL_INPUT_TENSOR_ERROR;
   }
   int *input1_data = inputs[1]->data_;

@@ -20,7 +20,7 @@
 #include "src/common/utils.h"
 #include "tools/converter/quantizer/quant_helper/quant_node_helper.h"
 #include "tools/common/node_util.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 namespace mindspore::lite {
 STATUS InferQuantParamPass::Run(schema::MetaGraphT *graph) {

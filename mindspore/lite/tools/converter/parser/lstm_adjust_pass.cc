@@ -22,7 +22,7 @@
 #include "tools/anf_exporter/fetch_content.h"
 #include "tools/common/tensor_util.h"
 #include "utils/check_convert_utils.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 namespace mindspore {
 namespace opt {
@@ -187,7 +187,7 @@ int ReplaceLstmNode(const FuncGraphManagerPtr &manager, const FuncGraphPtr &func
     MS_LOG(DEBUG) << "default param is not fp32";
     return RET_ERROR;
   }
-  auto data_type = static_cast<TypeId>(data_info.data_type_);
+  auto data_type = DataTypeCast(data_info.data_type_);
   auto *flatten_weight = reinterpret_cast<char *>(data_info.data_.data());
   // bidirection flatten weight arrange is ih_fd weight,hh_fd_weight,ih_bd_weight,hh_bd_weight,fd_bias,bd_bias
   // need first convert to ih_fd weight,ih_bd weight,hh_fd_weight,hh_bd_weight,fd_bias,bd_bias

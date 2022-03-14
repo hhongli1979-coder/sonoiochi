@@ -24,7 +24,7 @@ int ArithmeticCompareInferShape(const TensorC *const *inputs, size_t inputs_size
   if (output == NULL) {
     return NNACL_NULL_PTR;
   }
-  output->data_type_ = kNumberTypeBool;
+  output->data_type_ = DT_Bool;
   return res;
 }
 

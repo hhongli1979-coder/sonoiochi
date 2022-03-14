@@ -19,7 +19,7 @@
 #include <vector>
 #include "tools/optimizer/common/format_utils.h"
 #include "src/common/log_adapter.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 namespace mindspore {
 namespace opt {

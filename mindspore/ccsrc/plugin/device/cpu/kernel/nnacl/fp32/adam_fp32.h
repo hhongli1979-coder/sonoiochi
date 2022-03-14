@@ -16,7 +16,7 @@
 #ifndef MINDSPORE_NNACL_ADAM_FP32_H
 #define MINDSPORE_NNACL_ADAM_FP32_H
 #include <math.h>
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 #include "nnacl/errorcode.h"
 
 #ifdef ENABLE_SSE

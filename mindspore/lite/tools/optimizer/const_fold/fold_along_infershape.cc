@@ -16,7 +16,7 @@
 
 #include "tools/optimizer/const_fold/fold_along_infershape.h"
 #include <memory>
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 namespace mindspore {
 namespace opt {

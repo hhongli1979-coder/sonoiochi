@@ -55,7 +55,7 @@ int GetOutputValueElementNum(const TensorC *const *inputs, const RaggedRangePara
                              int *output_value_element_num) {
   int count = 0;
   switch (inputs[0]->data_type_) {
-    case kNumberTypeInt32: {
+    case DT_Int32: {
       int *starts = (int *)(inputs[0]->data_);
       int *limits = (int *)(inputs[1]->data_);
       int *deltas = (int *)(inputs[2]->data_);
@@ -67,7 +67,7 @@ int GetOutputValueElementNum(const TensorC *const *inputs, const RaggedRangePara
         count += MSMAX((int)(ceil((float)(limit - start) / delta)), 0);
       }
     } break;
-    case kNumberTypeFloat32: {
+    case DT_Float32: {
       float *starts = (float *)(inputs[0]->data_);
       float *limits = (float *)(inputs[1]->data_);
       float *deltas = (float *)(inputs[2]->data_);
@@ -94,7 +94,7 @@ int RaggedRangeInferShape(const TensorC *const *inputs, size_t inputs_size, Tens
     return check_ret;
   }
 
-  outputs[0]->data_type_ = kNumberTypeInt32;
+  outputs[0]->data_type_ = DT_Int32;
   outputs[0]->format_ = inputs[0]->format_;
   SetDataTypeFormat(outputs[1], inputs[0]);
 

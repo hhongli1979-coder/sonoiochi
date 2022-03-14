@@ -17,7 +17,7 @@
 #include "nnacl/fp32/detection_post_process_fp32.h"
 #include <math.h>
 #include "nnacl/errorcode.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 #include "nnacl/nnacl_utils.h"
 
 float IntersectionOverUnion(const BboxCorner *a, const BboxCorner *b) {

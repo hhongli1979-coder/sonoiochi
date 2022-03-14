@@ -24,7 +24,7 @@
 #include "ops/strided_slice.h"
 #include "ops/op_utils.h"
 #include "include/registry/converter_context.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 namespace mindspore {
 namespace lite {

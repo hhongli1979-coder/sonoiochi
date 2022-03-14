@@ -17,7 +17,7 @@
 #include "tools/converter/parser/onnx/onnx_softmax_parser.h"
 #include <memory>
 #include "ops/softmax.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 namespace mindspore {
 namespace lite {

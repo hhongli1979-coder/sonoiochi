@@ -19,7 +19,7 @@
 #include "include/errorcode.h"
 #include "include/registry/register_kernel_interface.h"
 #include "common/log_adapter.h"
-#include "plugin/device/cpu/kernel/nnacl/op_base.h"
+#include "plugin/device/cpu/kernel/nnacl/common.h"
 
 namespace mindspore::kernel {
 namespace acl {

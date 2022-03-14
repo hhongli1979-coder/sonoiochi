@@ -23,7 +23,7 @@
 #include "src/kernel_registry.h"
 #include "src/runtime/kernel/opencl/utils.h"
 #include "nnacl/fp32/common_func_fp32.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 #include "include/errorcode.h"
 #include "src/runtime/kernel/opencl/cl/depthwise_conv2d.cl.inc"
 

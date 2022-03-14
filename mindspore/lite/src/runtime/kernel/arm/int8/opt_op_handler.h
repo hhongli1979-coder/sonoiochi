@@ -18,7 +18,7 @@
 
 #include <stdlib.h>
 #include <stdbool.h>
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 #ifdef __cplusplus
 extern "C" {
 #endif

@@ -30,7 +30,7 @@ TEST_F(DetectionPostProcessInferTest, DetectionPostProcessInferTest0) {
   inputs[0]->shape_size_ = 2;
   inputs[0]->shape_[0] = 4;
   inputs[0]->shape_[1] = 5;
-  inputs[0]->data_type_ = kNumberTypeInt32;
+  inputs[0]->data_type_ = DT_Int32;
   inputs[0]->format_ = Format_NHWC;
   inputs[1] = new TensorC;
   inputs[1]->shape_size_ = 3;
@@ -54,21 +54,21 @@ TEST_F(DetectionPostProcessInferTest, DetectionPostProcessInferTest0) {
   ASSERT_EQ(outputs[0]->shape_[0], 1);
   ASSERT_EQ(outputs[0]->shape_[1], 60);
   ASSERT_EQ(outputs[0]->shape_[2], 4);
-  ASSERT_EQ(outputs[0]->data_type_, kNumberTypeFloat32);
+  ASSERT_EQ(outputs[0]->data_type_, DT_Float32);
   ASSERT_EQ(outputs[0]->format_, Format_NHWC);
   ASSERT_EQ(outputs[1]->shape_size_, 2);
   ASSERT_EQ(outputs[1]->shape_[0], 1);
   ASSERT_EQ(outputs[1]->shape_[1], 60);
-  ASSERT_EQ(outputs[1]->data_type_, kNumberTypeFloat32);
+  ASSERT_EQ(outputs[1]->data_type_, DT_Float32);
   ASSERT_EQ(outputs[1]->format_, Format_NHWC);
   ASSERT_EQ(outputs[2]->shape_size_, 2);
   ASSERT_EQ(outputs[2]->shape_[0], 1);
   ASSERT_EQ(outputs[2]->shape_[1], 60);
-  ASSERT_EQ(outputs[2]->data_type_, kNumberTypeFloat32);
+  ASSERT_EQ(outputs[2]->data_type_, DT_Float32);
   ASSERT_EQ(outputs[2]->format_, Format_NHWC);
   ASSERT_EQ(outputs[3]->shape_size_, 1);
   ASSERT_EQ(outputs[3]->shape_[0], 1);
-  ASSERT_EQ(outputs[3]->data_type_, kNumberTypeFloat32);
+  ASSERT_EQ(outputs[3]->data_type_, DT_Float32);
   ASSERT_EQ(outputs[3]->format_, Format_NHWC);
   delete parameter;
   for (size_t i = 0; i < inputs_size; i++) {

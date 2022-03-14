@@ -15,7 +15,7 @@
  */
 #ifndef MINDSPORE_NNACL_FP32_CROP_H_
 #define MINDSPORE_NNACL_FP32_CROP_H_
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 #include "nnacl/crop_parameter.h"
 
 #define CROP_OFFSET_MAX_SIZE 4

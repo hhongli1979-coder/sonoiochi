@@ -17,7 +17,7 @@
 #define MINDSPORE_LITE_SRC_BACKEND_ARM_NNACL_FP32_SPACE_TO_BATCH_H_
 
 #include <string.h>
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 typedef struct SpaceToBatchParameter {
   // primitive parameter

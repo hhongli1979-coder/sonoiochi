@@ -19,7 +19,7 @@
 #include <vector>
 #include "src/inner_kernel.h"
 #include "nnacl/conv_parameter.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 using mindspore::lite::InnerContext;
 namespace mindspore::kernel {

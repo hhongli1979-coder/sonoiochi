@@ -20,7 +20,7 @@
 #include <vector>
 #include "include/errorcode.h"
 #include "tools/optimizer/common/format_utils.h"
-#include "nnacl//op_base.h"
+#include "nnacl/common.h"
 
 namespace mindspore {
 namespace opt {

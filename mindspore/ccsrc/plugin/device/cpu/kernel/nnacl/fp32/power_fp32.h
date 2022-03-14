@@ -18,7 +18,7 @@
 #define MINDSPORE_NNACL_FP32_POWER_FP32_H_
 
 #include <math.h>
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 #include "nnacl/power_parameter.h"
 #include "nnacl/intrinsics/ms_simd_instructions.h"
 

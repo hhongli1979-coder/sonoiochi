@@ -539,7 +539,7 @@ int Scheduler::ReplaceDelegateKernels(std::vector<kernel::LiteKernel *> *dst_ker
       }
       auto delegate_type = kNumberTypeFloat32;
       for (auto &input : kernel->inputs()) {
-        if (static_cast<TypeId>(input.DataType()) == kNumberTypeFloat16) {
+        if (static_cast<int>(input.DataType()) == kNumberTypeFloat16) {
           delegate_type = kNumberTypeFloat16;
           break;
         }

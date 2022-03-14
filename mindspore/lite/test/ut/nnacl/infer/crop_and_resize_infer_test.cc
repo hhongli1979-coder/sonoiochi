@@ -38,7 +38,7 @@ TEST_F(CropAndResizeInferTest, CropAndResizeInferTest0) {
   inputs[0]->shape_[1] = 4;
   inputs[0]->shape_[2] = 5;
   inputs[0]->shape_[3] = 6;
-  inputs[0]->data_type_ = kNumberTypeInt32;
+  inputs[0]->data_type_ = DT_Int32;
   inputs[0]->format_ = Format_NHWC;
   inputs[1] = new TensorC;
   inputs[1]->data_ = nullptr;
@@ -59,7 +59,7 @@ TEST_F(CropAndResizeInferTest, CropAndResizeInferTest0) {
   ASSERT_EQ(outputs[0]->shape_[1], 7);
   ASSERT_EQ(outputs[0]->shape_[2], 8);
   ASSERT_EQ(outputs[0]->shape_[3], 6);
-  ASSERT_EQ(outputs[0]->data_type_, kNumberTypeInt32);
+  ASSERT_EQ(outputs[0]->data_type_, DT_Int32);
   ASSERT_EQ(outputs[0]->format_, Format_NHWC);
   delete parameter;
   for (size_t i = 0; i < inputs_size; i++) {
@@ -86,7 +86,7 @@ TEST_F(CropAndResizeInferTest, CropAndResizeInferTest1) {
   inputs[0]->shape_[1] = 4;
   inputs[0]->shape_[2] = 5;
   inputs[0]->shape_[3] = 6;
-  inputs[0]->data_type_ = kNumberTypeInt32;
+  inputs[0]->data_type_ = DT_Int32;
   inputs[0]->format_ = Format_NHWC;
   inputs[1] = new TensorC;
   std::vector<int> inputs1 = {11};
@@ -110,7 +110,7 @@ TEST_F(CropAndResizeInferTest, CropAndResizeInferTest1) {
   ASSERT_EQ(outputs[0]->shape_[1], 7);
   ASSERT_EQ(outputs[0]->shape_[2], 8);
   ASSERT_EQ(outputs[0]->shape_[3], 6);
-  ASSERT_EQ(outputs[0]->data_type_, kNumberTypeInt32);
+  ASSERT_EQ(outputs[0]->data_type_, DT_Int32);
   ASSERT_EQ(outputs[0]->format_, Format_NHWC);
   delete parameter;
   for (size_t i = 0; i < inputs_size; i++) {
