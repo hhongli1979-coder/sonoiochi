@@ -187,4 +187,6 @@ class Adagrad(Optimizer):
         else:
             success = self.map_reverse(F.partial(_ada_grad_opt, self.opt, lr), params, accum,
                                        grads)
+
+        success = F.depend(success, self.assignadd(self.global_step, self.global_step_increase_tensor))
         return success

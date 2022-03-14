@@ -286,6 +286,7 @@ class LazyAdam(Optimizer):
                                                  lr),
                                        gradients, self.parameters, self.moment1, self.moment2, self.ps_parameters,
                                        self.cache_enable)
+        success = F.depend(success, self.assignadd(self.global_step, self.global_step_increase_tensor))
         return success
 
     @Optimizer.target.setter
