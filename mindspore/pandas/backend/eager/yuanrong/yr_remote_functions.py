@@ -10,7 +10,7 @@ import mindspore.pandas.backend.eager.ds_partition as partition
 def _remote_apply_func(data, func, *args, **kwargs):
     if isinstance(data, tuple) and data[0] == 'mpd_data':
         data = data[1]
-    output = func(data)
+    output = func(data, *args, **kwargs)
     if output is None:
         meta_data = partition.RemoteMetaData.create_meta_data(data)
     else:

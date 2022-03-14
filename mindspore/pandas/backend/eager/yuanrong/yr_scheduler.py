@@ -17,7 +17,7 @@ class YrScheduler():
 
     @classmethod
     def get(cls, obj_ids, meta=False):
-        # In yuanrong, when invoke functions that return mutliple outputs, 
+        # In yuanrong, when invoke functions that return mutliple outputs,
         # a single obj_id is return referencing a tuple containing the outputs.
         # Workaround: adds a special string and returns tuple('mpd_data', data, meta_data)
         # so can distiguish between actual tuple objects vs. remote function returns
@@ -33,7 +33,7 @@ class YrScheduler():
                 result.append(value)
         else:
             values = yr.get(obj_ids)
-            
+
             v0 = values[0]
             if isinstance(v0, tuple) and v0[0] == 'mpd_data':
                 for v in values:
@@ -50,7 +50,7 @@ class YrScheduler():
     def wait(cls, obj_ids):
         if not isinstance(obj_ids, list):
             obj_ids = [obj_ids]
-        # Yuanrong wait api is different than Ray. 
+        # Yuanrong wait api is different than Ray.
         # Without time-out arg, it is synchronous and will block untill all data is ready, and returns [ready_ids], [].
         # To be asynchronous like Ray, add time-out, which will return ready_ids and pending_ids list.
         ready_id, pending_id = yr.wait(obj_ids, len(obj_ids), 1) #asynch mode
@@ -59,9 +59,9 @@ class YrScheduler():
 
 
     @classmethod
-    def remote(cls, apply_func, *args):
+    def remote(cls, apply_func, *args, **kwargs):
         #yuanrong invoke return mutliple outputs as single tuple object
-        future_id = apply_func.invoke(*args)
+        future_id = apply_func.invoke(*args, **kwargs)
         return future_id, future_id
 
 
