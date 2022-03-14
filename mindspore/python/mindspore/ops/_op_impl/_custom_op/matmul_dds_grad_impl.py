@@ -146,8 +146,6 @@ def matmul_dds_grad(q,
                                0, size_per_head // 16, 16, bs * seq_len - 16, 0)
         with tik_inst.for_range(0, block_num) as block:
             # do backward softmax
-            # formula: grad_x = grad_softmax * softmax - sum(grad_softmax * softmax) * softmax
-            # apply for tensor in ub for grad_x out (64, 320) zN
             mat_ub_lg_d = tik_inst.Tensor("float16",
                                           ((global_size + block_size) //
                                            16, block_size // 16, 16, 16),
