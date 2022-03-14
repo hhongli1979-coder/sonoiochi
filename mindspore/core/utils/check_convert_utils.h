@@ -147,8 +147,8 @@ class MS_CORE_API CheckAndConvertUtils {
       MS_EXCEPTION(NotExistsError) << "compare_operator " << compare_operator << " cannot find in the compare map";
     }
     if (range.first >= range.second) {
-      MS_EXCEPTION(ArgumentError) << "The check range left must be smaller than right number but got left: "
-                                  << range.first << " and right: " << range.second << ".";
+      MS_EXCEPTION(ArgumentError) << "the check range left must be smaller than right number bug got [ " << range.first
+                                  << "," << range.second;
     }
     if (iter->second(arg_value, range)) {
       return;
@@ -264,6 +264,8 @@ class MS_CORE_API CheckAndConvertUtils {
                                                  const std::string &arg_name);
   static std::vector<int64_t> CheckTupleInt(const std::string &prim_name, const ValuePtr &attr,
                                             const std::string &arg_name);
+  static std::vector<int64_t> CheckListInt(const std::string &prim_name, const ValuePtr &attr,
+                                           const std::string &arg_name);
   static void CheckMinMaxShape(const ShapeVector &shape, ShapeVector *min_shape, ShapeVector *max_shape);
   static int64_t GetAndCheckFormat(const ValuePtr &value);
   static size_t GetRemoveMonadAbsNum(const AbstractBasePtrList &abs_list);
