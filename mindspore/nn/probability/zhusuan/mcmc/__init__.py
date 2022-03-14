@@ -17,3 +17,4 @@
 
 from .SGLD import SGLD
 from .HMC import SampleOneLeapFrogStepCell
+from .SWAG import SWAG
