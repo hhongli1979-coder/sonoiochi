@@ -926,7 +926,7 @@ class DataFrame(PlanOpMixin):
     def _string_function(self, func, *args, **kwargs):
         f = self._qc._validate_string_func(func)
         if f is not None:
-            return self._qc.default_to_pandas("agg", func, *args, **kwargs)
+            return self._qc.default_to_pandas(self, "agg", func, *args, **kwargs)
         raise ValueError("{} is an unknown string function".format(func))
 
     def transpose(self, copy=False):
