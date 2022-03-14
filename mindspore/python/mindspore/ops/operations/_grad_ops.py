@@ -2414,6 +2414,7 @@ class GridSampler2DGrad(Primitive):
     @prim_attr_register
     def __init__(self, interpolation_mode='bilinear', padding_mode='zeros', align_corners=False):
         """Initialize GridSampler2DGrad."""
+        self.add_prim_attr("cust_aicpu", self.name)
         validator.check_string(interpolation_mode, ['bilinear', 'nearest'], 'interpolation_mode', self.name)
         validator.check_string(padding_mode, ['zeros', 'border', 'reflection'], 'padding_mode', self.name)
         validator.check_bool(align_corners, 'align_corners', self.name)
