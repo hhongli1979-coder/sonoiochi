@@ -2767,7 +2767,7 @@ class Maximum(_MathBinaryOp):
     """
 
 
-class RealDiv(_MathBinaryOp):
+class RealDiv(Primitive):
     """
     Divides the first input tensor by the second input tensor in floating-point type element-wise.
 
@@ -2807,14 +2807,13 @@ class RealDiv(_MathBinaryOp):
         [0.25 0.4  0.5 ]
     """
 
-    def infer_value(self, x, y):
-        if x is not None and y is not None:
-            x = x.asnumpy()
-            y = y.asnumpy()
-            out = x / y
-            out = np.array(out, x.dtype)
-            return Tensor(out)
-        return None
+    __mindspore_signature__ = (sig.sig_dtype.T, sig.sig_dtype.T)
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize RealDiv"""
+        self.add_prim_attr("cust_aicpu", self.name)
+        self.init_prim_io_names(inputs=['x', 'y'], outputs=['output'])
 
 
 class Div(_MathBinaryOp):
