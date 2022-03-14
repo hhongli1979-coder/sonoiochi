@@ -96,3 +96,15 @@ def get_bprop_grid_sampler_3d(self):
         return dx, dgrid
 
     return bprop
+
+
+@bprop_getters.register(P.GridSampler2D)
+def get_bprop_grid_sampler_2d(self):
+    """Grad definition for `GridSampler2D` operation."""
+    grad = G.GridSampler2DGrad(self.interpolation_mode, self.padding_mode, self.align_corners)
+
+    def bprop(input_x, grid, out, dout):
+        dx, dgrid = grad(dout, input_x, grid)
+        return dx, dgrid
+
+    return bprop
