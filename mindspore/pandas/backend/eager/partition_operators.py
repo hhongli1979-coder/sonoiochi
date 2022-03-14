@@ -15,12 +15,15 @@ def map(partitions, map_func):
     return output_partitions
 
 
-def injective_map(partitions, func):
+def injective_map(partitions, cond_partitions, other, func, is_scalar):
     lrows, lcols = partitions.shape
     output_partitions = np.ndarray(partitions.shape, dtype=object)
     for i in range(lrows):
         for j in range(lcols):
-            output_partitions[i, j] = Partition.put(data=func(i, j)(partitions[i, j].get()), coord=(i, j))
+            if is_scalar:
+                output_partitions[i, j] = partitions[i, j].apply(func, cond_partitions[i,j].get(), other)
+            else:
+                output_partitions[i, j] = partitions[i, j].apply(func, cond_partitions[i,j].get(), other[i,j].get())
     return output_partitions
 
 

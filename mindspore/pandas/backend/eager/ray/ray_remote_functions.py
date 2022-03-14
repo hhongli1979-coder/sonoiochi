@@ -9,16 +9,10 @@ import mindspore.pandas.backend.eager.ds_partition as partition
 @ray.remote(num_returns=2)
 def _remote_apply_func(data, func, *args, **kwargs):
     output = func(data, *args, **kwargs)
-    if isinstance(output, pandas.Series):
-        meta_data = partition.RemoteMetaData(len(output.index), 1, type(output))
-    elif isinstance(output, list):
-        meta_data = partition.RemoteMetaData(len(output), 1, type(output))
-    elif output is None and isinstance(data, pandas.Series):
-        meta_data = partition.RemoteMetaData(len(data.index), 1, type(data))
-    elif output is None and isinstance(data, pandas.DataFrame):
-        meta_data = partition.RemoteMetaData(len(data.index), len(data.columns), type(data))
+    if output is None:
+        meta_data = partition.RemoteMetaData.create_meta_data(data)
     else:
-        meta_data = partition.RemoteMetaData(len(output.index), len(output.columns), type(output))
+        meta_data = partition.RemoteMetaData.create_meta_data(output)
     return output, meta_data
 
 
@@ -28,30 +22,17 @@ def _remote_apply_queue(data, func_id_list):
     output = data
     for func in func_queue:
         output = func(output)
-    if isinstance(output, numpy.ndarray):
-        meta_data = partition.RemoteMetaData(output.shape[0], output.shape[1] if output.ndim > 1 else 1, type(output))
-    elif isinstance(output, pandas.Series):
-        meta_data = partition.RemoteMetaData(len(output.index), 1, type(output))
-    elif isinstance(output, list):
-        meta_data = partition.RemoteMetaData(len(output), 1, type(output))
-    elif output is None and isinstance(data, pandas.Series):
-        meta_data = partition.RemoteMetaData(len(data.index), 1, type(data))
-    elif output is None and isinstance(data, pandas.DataFrame):
-        meta_data = partition.RemoteMetaData(len(data.index), len(data.columns), type(data))
+    if output is None:
+        meta_data = partition.RemoteMetaData.create_meta_data(data)
     else:
-        meta_data = partition.RemoteMetaData(len(output.index), len(output.columns), type(output))
+        meta_data = partition.RemoteMetaData.create_meta_data(output)
     return output, meta_data
 
 
 @ray.remote(num_returns=2)
 def _remote_groupby_apply_func(data, func, keys_data, *args, **kwargs):
     output = func(data, keys_data)
-    if isinstance(output, pandas.Series):
-        meta_data = partition.RemoteMetaData(len(output.index), 1, type(output))
-    elif isinstance(output, list):
-        meta_data = partition.RemoteMetaData(len(output), 1, type(output))
-    else:
-        meta_data = partition.RemoteMetaData(len(output.index), len(output.columns), type(output))
+    meta_data = partition.RemoteMetaData.create_meta_data(output)
     return output, meta_data
 
 
@@ -65,24 +46,14 @@ def _remote_mask(data, row_indices, column_indices):
         output = data[row_indices]
     else:
         output = data.iloc[row_indices, column_indices]
-    if isinstance(output, pandas.Series):
-        meta_data = partition.RemoteMetaData(len(output.index), 1, type(output))
-    elif isinstance(output, list):
-        meta_data = partition.RemoteMetaData(len(output), 1, type(output))
-    else:
-        meta_data = partition.RemoteMetaData(len(output.index), len(output.columns), type(output))
+    meta_data = partition.RemoteMetaData.create_meta_data(output)
     return output, meta_data
 
 
 @ray.remote(num_returns=2)
 def _remote_set_index(data, labels):
     data.index = labels
-    if isinstance(data, pandas.Series):
-        meta_data = partition.RemoteMetaData(len(data.index), 1, type(data))
-    elif isinstance(data, list):
-        meta_data = partition.RemoteMetaData(len(data), 1, type(data))
-    else:
-        meta_data = partition.RemoteMetaData(len(data.index), len(data.columns), type(data))
+    meta_data = partition.RemoteMetaData.create_meta_data(data)
     return data, meta_data
 
 
@@ -94,12 +65,7 @@ def _remote_squeeze(data, axis):
         output = data.squeeze(axis=0)
     else:
         output = data
-    if isinstance(output, pandas.Series):
-        meta_data = partition.RemoteMetaData(len(output.index), 1, type(output))
-    elif isinstance(output, list):
-        meta_data = partition.RemoteMetaData(len(output), 1, type(output))
-    else:
-        meta_data = partition.RemoteMetaData(len(output.index), len(output.columns), type(output))
+    meta_data = partition.RemoteMetaData.create_meta_data(output)
     return output, meta_data
 
 
@@ -114,12 +80,7 @@ def _remote_map_axis(data_id_list, func, axis):
     else:
         axis_df = pandas.concat(data_list, axis=axis)
     output = func(axis_df)
-    if isinstance(output, pandas.Series):
-        meta_data = partition.RemoteMetaData(len(output.index), 1, type(output))
-    elif isinstance(output, list):
-        meta_data = partition.RemoteMetaData(len(output), 1, type(output))
-    else:
-        meta_data = partition.RemoteMetaData(len(output.index), len(output.columns), type(output))
+    meta_data = partition.RemoteMetaData.create_meta_data(output)
     return output, meta_data
 
 
@@ -131,12 +92,7 @@ def _remote_concat_axis(data_id_list, axis):
         [output.extend(d) for d in data_list]
     else:
         output = pandas.concat(data_list, axis=axis)
-    if isinstance(output, pandas.Series):
-        meta_data = partition.RemoteMetaData(len(output.index), 1, type(output))
-    elif isinstance(output, list):
-        meta_data = partition.RemoteMetaData(len(output), 1, type(output))
-    else:
-        meta_data = partition.RemoteMetaData(len(output.index), len(output.columns), type(output))
+    meta_data = partition.RemoteMetaData.create_meta_data(output)
     return output, meta_data
 
 
@@ -158,10 +114,5 @@ def _remote_concat_segments(data_id_list, axis, range_dict):
         output = segments
     else:
         output = pandas.concat(segments, axis=axis)
-    if isinstance(output, pandas.Series):
-        meta_data = partition.RemoteMetaData(len(output.index), 1, type(output))
-    elif isinstance(output, list):
-        meta_data = partition.RemoteMetaData(len(output), 1, type(output))
-    else:
-        meta_data = partition.RemoteMetaData(len(output.index), len(output.columns), type(output))
+    meta_data = partition.RemoteMetaData.create_meta_data(output)
     return output, meta_data
