@@ -16,7 +16,7 @@
 #ifndef MINDSPORE_NNACL_INFER_STRING_LSH_PROJECTION_INFER_H
 #define MINDSPORE_NNACL_INFER_STRING_LSH_PROJECTION_INFER_H
 
-#include "nnacl/infer/common_infer.h"
+#include "nnacl/common.h"
 #include "nnacl/lsh_projection_parameter.h"
 
 #ifdef __cplusplus

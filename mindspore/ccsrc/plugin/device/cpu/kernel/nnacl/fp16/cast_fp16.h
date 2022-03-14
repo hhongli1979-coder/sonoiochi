@@ -16,7 +16,7 @@
 #ifndef MINDSPORE_NNACL_CAST_FP16_H_
 #define MINDSPORE_NNACL_CAST_FP16_H_
 
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 #if defined(ENABLE_ARM) && defined(ENABLE_FP16)
 #include <arm_neon.h>
 

@@ -34,7 +34,7 @@
 #include "src/common/graph_util.h"
 #include "ir/anf.h"
 #include "ir/func_graph.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 namespace mindspore {
 namespace lite {

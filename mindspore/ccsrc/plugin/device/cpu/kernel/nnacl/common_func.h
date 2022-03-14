@@ -18,7 +18,7 @@
 #define MINDSPORE_NNACL_COMMON_FUNC_H_
 
 #include <string.h>
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 #include "nnacl/conv_parameter.h"
 #include "nnacl/nnacl_common.h"
 

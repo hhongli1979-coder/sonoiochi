@@ -30,7 +30,7 @@
 #include "ops/fft_imag.h"
 #include "ops/mfcc.h"
 #include "ops/rfft.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 namespace mindspore {
 namespace lite {

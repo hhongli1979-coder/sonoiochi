@@ -17,7 +17,7 @@
 #include "include/registry/model_parser_registry.h"
 #include <map>
 #include "src/common/log_adapter.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 namespace mindspore {
 namespace registry {

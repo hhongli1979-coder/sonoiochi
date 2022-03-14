@@ -25,7 +25,7 @@ int TensorListStackInferShape(const TensorC *const *inputs, size_t inputs_size, 
   }
 
   TensorC *output = outputs[0];
-  if (inputs[0]->data_type_ != kObjectTypeTensorType) {
+  if (inputs[0]->data_type_ != DT_Tensor) {
     return NNACL_INPUT_TENSOR_ERROR;
   }
   TensorListC *input0 = (TensorListC *)(inputs[0]);
@@ -72,7 +72,7 @@ int TensorListStackInferShape(const TensorC *const *inputs, size_t inputs_size, 
   if (!TensorListIsFullyDefined(input0->element_shape_, input0->element_shape_size_)) {
     for (size_t i = 0; i < input0->element_num_; ++i) {
       TensorC *tensor_ele = &input0->tensors_[i];
-      if (tensor_ele->data_type_ != kTypeUnknown) {
+      if (tensor_ele->data_type_ != DT_Unknown) {
         status = TensorListMergeShape(output_shape, &output_shape_size, tensor_ele->shape_, tensor_ele->shape_size_);
         if (status == NNACL_ERR) {
           return NNACL_ERR;

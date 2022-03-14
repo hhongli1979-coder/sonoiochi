@@ -16,7 +16,7 @@
 #ifndef MINDSPORE_NNACL_BROADCAST_TO_INFER_H
 #define MINDSPORE_NNACL_BROADCAST_TO_INFER_H
 
-#include "nnacl/infer/common_infer.h"
+#include "nnacl/common.h"
 #include "nnacl/base/broadcast_to.h"
 
 #ifdef __cplusplus

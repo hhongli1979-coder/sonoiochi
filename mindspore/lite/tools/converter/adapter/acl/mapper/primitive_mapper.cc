@@ -24,7 +24,7 @@
 #include "include/registry/converter_context.h"
 #include "ops/op_utils.h"
 #include "ops/fusion/avg_pool_fusion.h"
-#include "plugin/device/cpu/kernel/nnacl/op_base.h"
+#include "plugin/device/cpu/kernel/nnacl/common.h"
 #include "src/common/log_util.h"
 
 namespace mindspore {

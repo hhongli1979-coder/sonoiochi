@@ -20,7 +20,7 @@
 #ifdef ENABLE_NEON
 #include <arm_neon.h>
 #endif
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 #include "nnacl/one_hot_parameter.h"
 
 #ifdef __cplusplus

@@ -22,7 +22,7 @@
 #include "nnacl/fp32/gatherNd_fp32.h"
 #include "src/inner_kernel.h"
 #include "include/context.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 using mindspore::lite::InnerContext;
 

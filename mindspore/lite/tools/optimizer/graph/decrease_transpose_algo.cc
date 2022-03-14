@@ -23,7 +23,7 @@
 #include "src/common/common.h"
 #include "src/common/utils.h"
 #include "tools/common/tensor_util.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 namespace mindspore {
 namespace opt {
@@ -180,7 +180,7 @@ int ConvertTensorToNCOrNH(const FuncGraphPtr &func_graph, const CNodePtr &cnode,
   } else if (data_info.shape_.size() == kInputSizeThree) {
     expand_shape = {1, data_info.shape_[0], data_info.shape_[1], data_info.shape_[kInputIndexTwo]};
   }
-  auto tensor = std::make_shared<tensor::Tensor>(static_cast<TypeId>(data_info.data_type_), expand_shape,
+  auto tensor = std::make_shared<tensor::Tensor>(DataTypeCast(data_info.data_type_), expand_shape,
                                                  data_info.data_.data(), data_info.data_.size());
   MS_CHECK_TRUE_MSG(tensor != nullptr, lite::RET_ERROR, "tensor is nullptr");
   if (trans_type == kNHWC2NCHW) {
@@ -531,7 +531,7 @@ int DecreaseTransposeAlgo::SetSubGraphInput(const CNodePtr &cnode, const FuncGra
       }
       ShapeVector shape_vec(data_info.shape_.begin(), data_info.shape_.end());
       auto tensor_info = lite::CreateTensorInfo(data_info.data_.data(), data_info.data_.size(), shape_vec,
-                                                static_cast<TypeId>(data_info.data_type_));
+                                                DataTypeCast(data_info.data_type_));
       MS_CHECK_TRUE_MSG(tensor_info != nullptr, RET_ERROR, "create a tensor failed.");
       param_node->set_default_param(tensor_info);
     }

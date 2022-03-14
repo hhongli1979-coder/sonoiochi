@@ -20,7 +20,7 @@
 #include "ops/squeeze.h"
 #include "ops/unsqueeze.h"
 #include "tools/optimizer/common/gllo_utils.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 namespace mindspore::opt {
 const BaseRef SqueezeFusion::DefinePattern() const {

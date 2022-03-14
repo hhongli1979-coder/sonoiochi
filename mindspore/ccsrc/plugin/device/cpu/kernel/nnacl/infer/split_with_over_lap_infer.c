@@ -16,7 +16,7 @@
 
 #include "nnacl/infer/split_with_over_lap_infer.h"
 #include "nnacl/infer/infer_register.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 int SplitWithOverlapInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **outputs, size_t outputs_size,
                                OpParameter *parameter) {

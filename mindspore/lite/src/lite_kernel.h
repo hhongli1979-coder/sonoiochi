@@ -26,7 +26,7 @@
 #ifdef ENABLE_ARM
 #include <arm_neon.h>
 #endif
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 #include "src/inner_context.h"
 #include "src/tensor.h"
 #include "include/errorcode.h"

@@ -16,7 +16,7 @@
 #ifndef MINDSPORE_NNACL_FP32_GRAD_LAYERNORMGRAD_PARAMETER_H_
 #define MINDSPORE_NNACL_FP32_GRAD_LAYERNORMGRAD_PARAMETER_H_
 
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 typedef struct {
   OpParameter op_parameter_;

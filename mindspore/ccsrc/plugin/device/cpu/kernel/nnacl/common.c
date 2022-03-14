@@ -13,14 +13,14 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "nnacl/infer/common_infer.h"
+#include "nnacl/common.h"
 #include <stdlib.h>
 #include <string.h>
 #include "nnacl/infer/infer_register.h"
 #include "nnacl/op_base.h"
 
 #ifndef CONTROLFLOW_TENSORLIST_CLIP
-int MallocTensorListData(TensorListC *tensor_list, TypeIdC dtype, const vvector *tensor_shape) {
+int MallocTensorListData(TensorListC *tensor_list, NNACLDataType dtype, const vvector *tensor_shape) {
   // This function will create a new tensors_
   // Your must to set shape(param2: tensor_shape) and data_type_(tensors_data_type_ = param1: dtype) of each tensor in
   // tensors_. After that, you need to call function:MallocData to malloc data buf of each tensor in tensors_.
@@ -446,7 +446,7 @@ int FftInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **ou
   }
   const TensorC *input = inputs[0];
   TensorC *output = outputs[0];
-  output->data_type_ = kNumberTypeFloat32;
+  output->data_type_ = DT_Float32;
   output->format_ = input->format_;
   if (!InferFlag(inputs, inputs_size)) {
     return NNACL_INFER_INVALID;
@@ -474,7 +474,7 @@ bool InferFlag(const TensorC *const *inputs, size_t inputs_size) {
       return false;
     }
 #ifndef CONTROLFLOW_TENSORLIST_CLIP
-    if (inputs[i]->data_type_ == kObjectTypeTensorType) {
+    if (inputs[i]->data_type_ == DT_Tensor) {
       TensorListC *input_tensor_list = (TensorListC *)inputs[i];
       if (input_tensor_list->shape_value_ == -1) {
         return false;

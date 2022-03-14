@@ -16,7 +16,7 @@
 
 #ifndef MINDSPORE_NNACL_FP16_REDUCE_FP16_H_
 #define MINDSPORE_NNACL_FP16_REDUCE_FP16_H_
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 #include "nnacl/reduce_parameter.h"
 
 #ifdef __cplusplus

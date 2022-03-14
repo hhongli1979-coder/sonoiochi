@@ -16,7 +16,7 @@
 
 #include "src/delegate/npu/op/deconvolution_npu.h"
 #include "src/delegate/npu/npu_converter_utils.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 #include "src/common/log_util.h"
 
 namespace mindspore {

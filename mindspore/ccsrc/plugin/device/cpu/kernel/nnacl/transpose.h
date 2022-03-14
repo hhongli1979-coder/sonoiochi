@@ -17,7 +17,7 @@
 #ifndef MINDSPORE_NNACL_TRANSPOSE_H_
 #define MINDSPORE_NNACL_TRANSPOSE_H_
 
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 // MAX_TRANSPOSE_SERIAL_SIZE = 64 * 3 * 512 * 512
 #define MAX_TRANSPOSE_SERIAL_SIZE 50331648

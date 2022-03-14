@@ -16,7 +16,7 @@
 #include "tools/converter/quantizer/quant_helper/bias_add_quant_param_propogator.h"
 #include "mindspore/core/ir/dtype/type_id.h"
 #include "mindspore/core/utils/log_adapter.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 namespace mindspore::lite {
 static constexpr size_t kBiasAddSize = 2;

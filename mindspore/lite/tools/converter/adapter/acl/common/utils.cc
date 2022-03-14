@@ -24,7 +24,7 @@
 #include "include/common/utils/utils.h"
 #include "src/common/log_util.h"
 #include "ir/func_graph.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 namespace mindspore {
 namespace lite {

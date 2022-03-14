@@ -17,7 +17,7 @@
 #define MINDSPORE_NNACL_STACK_H_
 
 #include <string.h>
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 #include "nnacl/stack_parameter.h"
 
 #ifdef __cplusplus

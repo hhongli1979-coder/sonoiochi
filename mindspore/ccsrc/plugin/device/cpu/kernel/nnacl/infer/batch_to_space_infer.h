@@ -16,7 +16,7 @@
 #ifndef MINDSPORE_NNACL_BATCH_TO_SPACE_INFER_H
 #define MINDSPORE_NNACL_BATCH_TO_SPACE_INFER_H
 
-#include "nnacl/infer/common_infer.h"
+#include "nnacl/common.h"
 #include "nnacl/batch_to_space.h"
 
 #ifdef __cplusplus

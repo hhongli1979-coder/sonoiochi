@@ -20,7 +20,7 @@
 #include "include/errorcode.h"
 #include "src/inner_kernel.h"
 #include "src/tensor.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 #include "nnacl/base/cast_base.h"
 
 namespace mindspore::kernel {

@@ -16,7 +16,7 @@
 #ifndef MINDSPORE_NNACL_FP16_UNIQUE_FP16_H
 #define MINDSPORE_NNACL_FP16_UNIQUE_FP16_H
 
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 #ifdef __cplusplus
 extern "C" {

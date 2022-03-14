@@ -19,7 +19,7 @@
 
 #include <math.h>
 #include <limits.h>
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 #define INPUT_PER_CHANNEL 0b001
 #define FILTER_PER_CHANNEL 0b010

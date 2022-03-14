@@ -26,7 +26,7 @@
 #include "GLES3/gl3.h"
 #include "GLES3/gl32.h"
 #include "src/common/log_adapter.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 #define OPEN_GL_CHECK_ERROR
 

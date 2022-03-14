@@ -26,7 +26,7 @@ int TensorListFromTensorInferShape(const TensorC *const *inputs, size_t inputs_s
 
   TensorListC *output = (TensorListC *)(outputs[0]);
   const TensorC *input0 = inputs[0];
-  output->data_type_ = kObjectTypeTensorType;
+  output->data_type_ = DT_Tensor;
   output->format_ = Format_NHWC;
   output->tensors_data_type_ = input0->data_type_;
 

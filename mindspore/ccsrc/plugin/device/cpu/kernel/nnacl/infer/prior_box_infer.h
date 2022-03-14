@@ -16,7 +16,7 @@
 #ifndef MINDSPORE_NNACL_PRIOR_BOX_INFER_H
 #define MINDSPORE_NNACL_PRIOR_BOX_INFER_H
 
-#include "nnacl/infer/common_infer.h"
+#include "nnacl/common.h"
 #include "nnacl/prior_box_parameter.h"
 
 #ifdef __cplusplus

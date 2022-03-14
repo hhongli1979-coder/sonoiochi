@@ -16,7 +16,7 @@
 #ifndef MINDSPORE_NNACL_BINARY_CROSS_ENTROPY_INFER_H
 #define MINDSPORE_NNACL_BINARY_CROSS_ENTROPY_INFER_H
 
-#include "nnacl/infer/common_infer.h"
+#include "nnacl/common.h"
 #include "nnacl/fp32_grad/binary_cross_entropy.h"
 
 #ifdef __cplusplus

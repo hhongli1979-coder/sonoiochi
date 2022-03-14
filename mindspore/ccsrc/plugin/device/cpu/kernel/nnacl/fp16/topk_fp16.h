@@ -17,7 +17,7 @@
 #define MINDSPORE_NNACL_FP16_TOPK_FP16_H_
 
 #include "nnacl/fp32/topk_fp32.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 typedef struct TopkFp16Node {
   float16_t element;

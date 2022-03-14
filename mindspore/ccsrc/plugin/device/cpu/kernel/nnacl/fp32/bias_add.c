@@ -15,7 +15,7 @@
  */
 
 #include "nnacl/fp32/bias_add.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 void BiasAddByInnerCore(const float *input, const float *bias, float *output, int64_t num) {
   int64_t index = 0;

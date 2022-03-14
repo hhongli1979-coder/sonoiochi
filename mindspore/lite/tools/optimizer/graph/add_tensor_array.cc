@@ -23,7 +23,7 @@
 #include "ops/tensor_array.h"
 #include "ops/tensor_array_read.h"
 #include "ops/tensor_array_write.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 #include "ops/make_tuple.h"
 #include "ops/return.h"
 

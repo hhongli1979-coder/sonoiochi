@@ -15,7 +15,7 @@
  */
 #include "src/ops/populate/populate_register.h"
 #include "nnacl/split_parameter.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 using mindspore::schema::PrimitiveType_Split;
 
 namespace mindspore {

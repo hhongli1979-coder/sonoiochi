@@ -18,7 +18,7 @@
 #include <memory>
 #include "ops/fusion/full_connection.h"
 #include "ops/op_utils.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 namespace mindspore {
 namespace lite {

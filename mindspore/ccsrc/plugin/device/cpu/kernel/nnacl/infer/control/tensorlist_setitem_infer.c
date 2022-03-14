@@ -22,7 +22,7 @@ int PreJudge(const TensorC *get_index, TensorListC *input0, const TensorC *value
     return NNACL_INFER_INVALID;
   }
 
-  if (get_index->data_type_ != kNumberTypeInt && get_index->data_type_ != kNumberTypeInt32) {
+  if (get_index->data_type_ != DT_Int && get_index->data_type_ != DT_Int32) {
     return NNACL_ERR;
   }
   if (GetElementNum(get_index) != 1) {
@@ -95,7 +95,7 @@ int TensorListSetItemInferShape(const TensorC *const *inputs, size_t inputs_size
         free(out_shape.shape_size_);
         return NNACL_NULL_PTR;
       }
-      if (src_ptr->data_type_ != kTypeUnknown) {
+      if (src_ptr->data_type_ != DT_Unknown) {
         out_shape.shape_[out_shape.size_] = src_ptr->shape_;
         out_shape.shape_size_[out_shape.size_] = (int)(src_ptr->shape_size_);
         out_shape.size_++;
@@ -107,7 +107,7 @@ int TensorListSetItemInferShape(const TensorC *const *inputs, size_t inputs_size
     }
   }
 
-  if (input0->tensors_data_type_ == kTypeUnknown) {
+  if (input0->tensors_data_type_ == DT_Unknown) {
     input0->tensors_data_type_ = value_tensor->data_type_;
   }
 

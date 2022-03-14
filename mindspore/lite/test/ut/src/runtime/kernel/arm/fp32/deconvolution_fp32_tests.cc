@@ -20,7 +20,7 @@
 #include "src/common/file_utils.h"
 #include "mindspore/lite/src/runtime/kernel/arm/fp32/deconvolution_fp32.h"
 #include "nnacl/fp32/deconv_fp32.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 #include "src/tensor_category.h"
 
 namespace mindspore {

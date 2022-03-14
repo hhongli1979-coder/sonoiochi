@@ -21,7 +21,7 @@
 #include <unordered_set>
 #include "include/errorcode.h"
 #include "tools/converter/ops/ops_def.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 #include "src/common/log_util.h"
 #include "ops/return.h"
 

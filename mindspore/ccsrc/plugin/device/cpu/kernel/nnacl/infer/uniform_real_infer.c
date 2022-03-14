@@ -23,7 +23,7 @@ int UniformRealInferShape(const TensorC *const *inputs, size_t inputs_size, Tens
   if (ret != NNACL_OK) {
     return ret;
   }
-  outputs[0]->data_type_ = kNumberTypeFloat32;
+  outputs[0]->data_type_ = DT_Float32;
   outputs[0]->format_ = inputs[0]->format_;
   if (!InferFlag(inputs, inputs_size)) {
     return NNACL_INFER_INVALID;

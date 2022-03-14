@@ -16,7 +16,7 @@
 #include "tools/converter/parser/onnx/onnx_erf_parser.h"
 #include <memory>
 #include "ops/erf.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 namespace mindspore {
 namespace lite {

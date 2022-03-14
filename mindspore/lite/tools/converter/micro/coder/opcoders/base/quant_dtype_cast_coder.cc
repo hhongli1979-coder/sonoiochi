@@ -25,14 +25,14 @@ using mindspore::schema::PrimitiveType_QuantDTypeCast;
 namespace mindspore::lite::micro {
 int QuantDTypeCastCoder::Prepare(CoderContext *const context) {
   auto *param = reinterpret_cast<QuantDTypeCastParameter *>(parameter_);
-  if (input_tensor_->data_type() != static_cast<TypeId>(param->srcT) ||
-      output_tensor_->data_type() != static_cast<TypeId>(param->dstT)) {
+  if (input_tensor_->data_type() != DataTypeCast(param->srcT) ||
+      output_tensor_->data_type() != DataTypeCast(param->dstT)) {
     MS_LOG(ERROR) << "param data type not supported:"
                   << " src: " << param->srcT << " dst: " << param->dstT;
     return RET_ERROR;
   }
-  src_dtype = static_cast<TypeId>(param->srcT);
-  dst_dtype = static_cast<TypeId>(param->dstT);
+  src_dtype = DataTypeCast(param->srcT);
+  dst_dtype = DataTypeCast(param->dstT);
   return RET_OK;
 }
 

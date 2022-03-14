@@ -15,7 +15,7 @@
  *
  */
 #include "nnacl/int8/dynamic_gather_int8.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 void DynamicGather(const int8_t *input, int outer_size, int inner_size, int limit, const int *indices,
                    int indices_element_size, float *output, const float *scale_in, const int *zp_in) {

@@ -116,11 +116,11 @@ void StridedSliceCpuKernelMod::InitParallelParam() {
 
 void StridedSliceCpuKernelMod::InitSliceParam(const CNodePtr &kernel_node, std::vector<int64_t> *begin,
                                               std::vector<int64_t> *end, std::vector<int64_t> *stride) {
-  static const std::unordered_map<TypeId, std::pair<LiteDataType, int>> type_convert_map = {
-    {kNumberTypeBool, {kDataTypeBool, sizeof(bool)}},
-    {kNumberTypeInt32, {kDataTypeInt, sizeof(int)}},
-    {kNumberTypeFloat32, {kDataTypeFloat, sizeof(float)}},
-    {kNumberTypeFloat64, {kDataTypeFloat64, sizeof(double)}}};
+  static const std::unordered_map<TypeId, std::pair<NNACLDataType, int>> type_convert_map = {
+    {kNumberTypeBool, {DT_Bool, sizeof(bool)}},
+    {kNumberTypeInt32, {DT_Int, sizeof(int)}},
+    {kNumberTypeFloat32, {DT_Float, sizeof(float)}},
+    {kNumberTypeFloat64, {DT_Float64, sizeof(double)}}};
 
   auto type_pair = type_convert_map.find(dtype_);
   if (type_pair == type_convert_map.end()) {

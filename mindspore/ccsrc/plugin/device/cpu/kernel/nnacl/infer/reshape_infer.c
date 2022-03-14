@@ -16,7 +16,7 @@
 
 #include "nnacl/infer/reshape_infer.h"
 #include "nnacl/infer/infer_register.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 int CalShape(const int *data, const TensorC *const *inputs, int *out_shape, size_t *out_shape_size, int shape_size) {
   int input_count = GetElementNum(inputs[0]);
@@ -98,7 +98,7 @@ int CalShapeByType(const TensorC *const *inputs, size_t shape_size, int *out_sha
     return NNACL_ERR;
   }
   switch (shape_tensor->data_type_) {
-    case kNumberTypeInt8: {
+    case DT_Int8: {
       int8_t *data = (int8_t *)(shape_tensor->data_);
       for (size_t i = 0; i < shape_size; i++) {
         data_int[i] = data[i];
@@ -109,7 +109,7 @@ int CalShapeByType(const TensorC *const *inputs, size_t shape_size, int *out_sha
         return NNACL_ERR;
       }
     } break;
-    case kNumberTypeInt32: {
+    case DT_Int32: {
       int32_t *data = (int32_t *)(shape_tensor->data_);
       for (size_t i = 0; i < shape_size; i++) {
         data_int[i] = data[i];
@@ -120,7 +120,7 @@ int CalShapeByType(const TensorC *const *inputs, size_t shape_size, int *out_sha
         return NNACL_ERR;
       }
     } break;
-    case kNumberTypeInt64: {
+    case DT_Int64: {
       int64_t *data = (int64_t *)(shape_tensor->data_);
       for (size_t i = 0; i < shape_size; i++) {
         data_int[i] = data[i];
@@ -131,7 +131,7 @@ int CalShapeByType(const TensorC *const *inputs, size_t shape_size, int *out_sha
         return NNACL_ERR;
       }
     } break;
-    case kNumberTypeFloat: {
+    case DT_Float: {
       float *data = (float *)(shape_tensor->data_);
       for (size_t i = 0; i < shape_size; i++) {
         data_int[i] = data[i];
@@ -142,7 +142,7 @@ int CalShapeByType(const TensorC *const *inputs, size_t shape_size, int *out_sha
         return NNACL_ERR;
       }
     } break;
-    case kNumberTypeUInt32: {
+    case DT_UInt32: {
       uint32_t *data = (uint32_t *)(shape_tensor->data_);
       for (size_t i = 0; i < shape_size; i++) {
         data_int[i] = (int)data[i];

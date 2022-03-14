@@ -15,7 +15,7 @@
  */
 #include "nnacl/fp16_grad/resize_grad.h"
 #include <math.h>
-#include "nnacl/infer/common_infer.h"
+#include "nnacl/common.h"
 
 int ResizeNearestNeighborFp16Grad(float16_t *in_addr, float16_t *out_addr, int batch_size, int channel, int format,
                                   ResizeFp16GradParameter *param) {

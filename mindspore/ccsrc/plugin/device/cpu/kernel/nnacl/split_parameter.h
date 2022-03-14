@@ -17,7 +17,7 @@
 #ifndef MINDSPORE_NNACL_SPLIT_PARAMETER_H_
 #define MINDSPORE_NNACL_SPLIT_PARAMETER_H_
 
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 #define SPLIT_STRIDES_SIZE 32
 #define SPLIT_MAX_SLICE_NUM 10

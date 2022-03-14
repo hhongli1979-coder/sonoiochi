@@ -17,7 +17,7 @@
 #ifndef MINDSPORE_NNACL_SCALE_H_
 #define MINDSPORE_NNACL_SCALE_H_
 
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 typedef struct ScaleParameter {
   // primitive parameter

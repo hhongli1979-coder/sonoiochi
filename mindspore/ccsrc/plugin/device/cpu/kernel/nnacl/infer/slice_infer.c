@@ -20,12 +20,12 @@
 static bool CheckInputsDataType(const TensorC *const *inputs, size_t inputs_size) {
   // not support data_type of slice's begin and size is not int32
   if (inputs_size >= 2) {
-    if (inputs[1]->data_type_ != kNumberTypeInt32) {
+    if (inputs[1]->data_type_ != DT_Int32) {
       return false;
     }
   }
   if (inputs_size == 3) {
-    if (inputs[2]->data_type_ != kNumberTypeInt32) {
+    if (inputs[2]->data_type_ != DT_Int32) {
       return false;
     }
   }

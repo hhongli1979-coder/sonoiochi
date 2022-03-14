@@ -17,7 +17,7 @@
 #ifndef MINDSPORE_NNACL_MUL_PARAMETER_H_
 #define MINDSPORE_NNACL_MUL_PARAMETER_H_
 
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 typedef struct MulQuantArg {
   QuantArg in_quant_args_[2];

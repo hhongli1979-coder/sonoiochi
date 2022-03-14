@@ -19,7 +19,7 @@
 #include <vector>
 #include <algorithm>
 #include "tools/optimizer/common/gllo_utils.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 #include "ops/fusion/activation.h"
 #include "ops/op_utils.h"
 

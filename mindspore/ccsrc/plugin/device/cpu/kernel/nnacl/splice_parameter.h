@@ -16,7 +16,7 @@
 
 #ifndef MINDSPORE_NNACL_SPLICE_PARAMETER_H_
 #define MINDSPORE_NNACL_SPLICE_PARAMETER_H_
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 typedef struct SpliceParameter {
   OpParameter op_parameter_;
   int context_dim_;

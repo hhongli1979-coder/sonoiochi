@@ -255,7 +255,7 @@ class Serializer {
   void GenCode(uint8_t t) { code << std::to_string(t); }
   void GenCode(decltype(nullptr) t) { code << "NULL"; }
   void GenCode(const char *t) { code << t; }
-  void GenCode(LiteDataType t) { code << "(LiteDataType)" << t; }
+  void GenCode(NNACLDataType t) { code << "(NNACLDataType)" << t; }
 };
 }  // namespace mindspore::lite::micro
 #endif  // MINDSPORE_LITE_MICRO_CODER_SERIALIZERS_SERIALIZER_H_

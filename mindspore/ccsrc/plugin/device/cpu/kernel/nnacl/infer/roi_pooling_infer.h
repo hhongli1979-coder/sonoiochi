@@ -16,7 +16,7 @@
 #ifndef MINDSPORE_NNACL_ROI_POOLING_INFER_H
 #define MINDSPORE_NNACL_ROI_POOLING_INFER_H
 
-#include "nnacl/infer/common_infer.h"
+#include "nnacl/common.h"
 #include "nnacl/fp32/roi_pooling_fp32.h"
 
 #ifdef __cplusplus

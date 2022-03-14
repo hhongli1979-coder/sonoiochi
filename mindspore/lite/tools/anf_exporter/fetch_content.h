@@ -24,7 +24,7 @@
 #include "ir/func_graph.h"
 #include "src/common/utils.h"
 #include "tools/converter/converter_flags.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 namespace mindspore {
 namespace lite {

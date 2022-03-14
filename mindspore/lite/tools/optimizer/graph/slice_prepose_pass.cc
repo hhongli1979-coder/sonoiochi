@@ -27,7 +27,7 @@
 #include "tools/optimizer/common/gllo_utils.h"
 #include "backend/common/optimizer/helper.h"
 #include "src/common/log_adapter.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 namespace mindspore::opt {
 namespace {

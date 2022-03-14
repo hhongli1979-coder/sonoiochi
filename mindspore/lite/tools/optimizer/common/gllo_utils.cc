@@ -30,7 +30,7 @@
 #include "frontend/operator/ops.h"
 #include "backend/common/optimizer/helper.h"
 #include "tools/converter/quant_param_holder.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 #include "src/common/log_util.h"
 #include "tools/converter/parser/parser_utils.h"
 

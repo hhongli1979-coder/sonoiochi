@@ -17,7 +17,7 @@
 #include "tools/converter/parser/caffe/caffe_reshape_parser.h"
 #include <memory>
 #include "ops/reshape.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 namespace mindspore {
 namespace lite {

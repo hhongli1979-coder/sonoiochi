@@ -19,7 +19,7 @@
 #include <vector>
 #include <memory>
 #include "ops/depth_to_space.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 namespace mindspore {
 namespace lite {

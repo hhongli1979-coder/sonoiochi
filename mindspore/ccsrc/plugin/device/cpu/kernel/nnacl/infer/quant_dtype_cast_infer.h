@@ -16,7 +16,7 @@
 #ifndef MINDSPORE_NNACL_QUANT_DTYPE_CAST_INFER_H
 #define MINDSPORE_NNACL_QUANT_DTYPE_CAST_INFER_H
 
-#include "nnacl/infer/common_infer.h"
+#include "nnacl/common.h"
 
 #ifdef __cplusplus
 extern "C" {

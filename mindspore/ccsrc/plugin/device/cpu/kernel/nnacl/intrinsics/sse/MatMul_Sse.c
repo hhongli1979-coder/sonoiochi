@@ -17,7 +17,7 @@
 #ifdef ENABLE_SSE
 #include "nnacl/intrinsics/ms_simd_instructions.h"
 #include "nnacl/fp32/matmul_fp32.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 #include "nnacl/matmul_parameter.h"
 #include "nnacl/intrinsics/sse/sse_common.h"
 #include "nnacl/base/minimal_filtering_generator.h"

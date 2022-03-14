@@ -17,7 +17,7 @@
 #ifndef MINDSPORE_NNACL_FP32_GRAD_BATCH_NORM_PARAMATER_H_
 #define MINDSPORE_NNACL_FP32_GRAD_BATCH_NORM_PARAMATER_H_
 
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 typedef struct BNGradParameter {
   OpParameter op_parameter_;

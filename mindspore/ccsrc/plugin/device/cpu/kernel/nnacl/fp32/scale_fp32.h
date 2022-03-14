@@ -17,7 +17,7 @@
 #ifndef MINDSPORE_NNACL_SCALE_FP32_H_
 #define MINDSPORE_NNACL_SCALE_FP32_H_
 
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 #include "nnacl/scale.h"
 #ifdef __cplusplus
 extern "C" {

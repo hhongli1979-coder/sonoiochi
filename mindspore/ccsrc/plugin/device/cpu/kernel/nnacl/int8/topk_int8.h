@@ -17,7 +17,7 @@
 #ifndef MINDSPORE_NNACL_INT8_TOPK_INT8_H_
 #define MINDSPORE_NNACL_INT8_TOPK_INT8_H_
 
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 #include "nnacl/fp32/topk_fp32.h"
 
 typedef struct TopkNodeInt8 {

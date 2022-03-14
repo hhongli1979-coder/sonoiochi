@@ -18,7 +18,7 @@
 #define MINDSPORE_NNACL_INT8_SPLIT_INT8_H_
 
 #include <math.h>
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 #include "nnacl/split_parameter.h"
 
 #ifdef __cplusplus

@@ -15,7 +15,7 @@
  */
 
 #include "tools/optimizer/fusion/onnx_gelu_fusion.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 namespace mindspore {
 namespace opt {

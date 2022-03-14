@@ -221,7 +221,7 @@ int UnifyConstConvWeight(const api::FuncGraphPtr &graph, const AnfNodePtr &weigh
                   << dpico::FormatEnumToString(dst_format) << " failed, node : " << weight_node->fullname_with_scope();
     return RET_ERROR;
   }
-  auto type_id = static_cast<TypeId>(weight_value->data_type());
+  auto type_id = DataTypeCast(weight_value->data_type());
   auto shape = weight_value->shape();
   auto abstract = dpico::CreateTensorAbstract(shape, type_id);
   if (abstract == nullptr) {

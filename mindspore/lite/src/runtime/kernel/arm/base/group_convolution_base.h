@@ -20,7 +20,7 @@
 #include <utility>
 #include <vector>
 #include "src/inner_kernel.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 #include "src/runtime/kernel/arm/base/convolution_base.h"
 #include "nnacl/fp32/conv_common_fp32.h"
 #include "src/runtime/kernel/arm/base/group_convolution_creator.h"

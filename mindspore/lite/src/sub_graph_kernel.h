@@ -198,9 +198,8 @@ class CpuFp16SubGraph : public CpuSubGraph {
       } else if (node->type() == schema::PrimitiveType_ConstantOfShape) {
         auto param = node->op_parameter();
         MS_ASSERT(param != nullptr);
-        if (static_cast<TypeId>(reinterpret_cast<ConstantOfShapeParameter *>(param)->data_type_ ==
-                                kNumberTypeFloat32)) {
-          reinterpret_cast<ConstantOfShapeParameter *>(param)->data_type_ = kNumberTypeFloat16;
+        if (DataTypeCast(reinterpret_cast<ConstantOfShapeParameter *>(param)->data_type_) == kNumberTypeFloat32) {
+          reinterpret_cast<ConstantOfShapeParameter *>(param)->data_type_ = DT_Float16;
         }
         auto outputs = node->out_tensors();
         MS_ASSERT(outputs.size() == 1);

@@ -16,7 +16,7 @@
 #ifndef MINDSPORE_NNACL_GLU_PARAMETER_H_
 #define MINDSPORE_NNACL_GLU_PARAMETER_H_
 
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 typedef struct GluParameter {
   OpParameter op_parameter_;

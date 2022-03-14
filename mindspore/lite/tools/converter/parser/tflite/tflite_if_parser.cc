@@ -18,7 +18,7 @@
 #include "tools/converter/parser/tflite/tflite_if_parser.h"
 #include <vector>
 #include <memory>
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 namespace mindspore {
 namespace lite {

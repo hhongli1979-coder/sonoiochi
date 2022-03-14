@@ -21,7 +21,7 @@
 #endif
 #include <memory.h>
 #include <float.h>
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 #include "nnacl/pad_parameter.h"
 
 #ifdef __cplusplus

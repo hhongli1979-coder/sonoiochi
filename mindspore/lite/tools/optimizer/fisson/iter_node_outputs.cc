@@ -16,7 +16,7 @@
 
 #include "tools/optimizer/fisson/iter_node_outputs.h"
 #include "tools/optimizer/parallel/spliter.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 namespace mindspore {
 namespace opt {

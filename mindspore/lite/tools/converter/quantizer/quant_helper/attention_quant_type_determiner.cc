@@ -18,7 +18,7 @@
 #include "tools/converter/quantizer/quantize_util.h"
 #include "mindspore/core/utils/log_adapter.h"
 #include "mindspore/core/ir/dtype/type_id.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 namespace mindspore::lite {
 const size_t kWeightQueryIndex = 4;

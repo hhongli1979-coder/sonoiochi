@@ -19,7 +19,7 @@
 #include <memory>
 #include "tools/common/tensor_util.h"
 #include "src//common/log_util.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 namespace mindspore::lite {
 int CarryDataQuantParamPropogator::PropogateQuantParams(schema::MetaGraphT *graph, const schema::CNodeT &node) {
   MS_CHECK_TRUE_MSG(graph != nullptr, RET_NULL_PTR, "Graph is nullptr.");

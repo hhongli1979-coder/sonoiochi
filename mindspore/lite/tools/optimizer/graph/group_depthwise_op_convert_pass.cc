@@ -23,7 +23,7 @@
 #include "src/common/log_adapter.h"
 #include "tools/common/tensor_util.h"
 #include "securec/include/securec.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 namespace mindspore::opt {
 namespace {
@@ -108,12 +108,12 @@ bool GroupDepthwiseOpConvertPass::Run(const FuncGraphPtr &graph) {
                       << EnumNameFormat(weight_dst_format) << " failed, node : " << node->fullname_with_scope();
         return false;
       }
-      auto type_id = static_cast<TypeId>(weight_value->data_type());
+      auto type_id = DataTypeCast(weight_value->data_type());
       auto shape = weight_value->shape();
       std::vector<int64_t> shape_vector;
       (void)std::transform(shape.begin(), shape.end(), std::back_inserter(shape_vector),
                            [](const int32_t &value) { return static_cast<int64_t>(value); });
-      auto abstract = lite::CreateTensorAbstract(shape_vector, type_id);
+      auto abstract = lite::CreateTensorAbstract(shape_vector, DataTypeCast(type_id));
       if (abstract == nullptr) {
         MS_LOG(ERROR) << "Create tensor abstarct failed";
         return false;

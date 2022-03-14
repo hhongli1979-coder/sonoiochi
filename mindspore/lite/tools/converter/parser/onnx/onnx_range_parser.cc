@@ -17,7 +17,7 @@
 #include "tools/converter/parser/onnx/onnx_range_parser.h"
 #include <memory>
 #include "ops/range.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 namespace mindspore {
 namespace lite {

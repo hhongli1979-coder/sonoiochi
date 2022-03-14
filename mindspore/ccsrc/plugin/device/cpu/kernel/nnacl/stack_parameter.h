@@ -17,7 +17,7 @@
 #ifndef MINDSPORE_NNACL_STACK_PARAMETER_H_
 #define MINDSPORE_NNACL_STACK_PARAMETER_H_
 
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 typedef struct StackParameter {
   // primitive parameter
   OpParameter op_parameter_;

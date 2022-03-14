@@ -18,7 +18,7 @@
 #define MINDSPORE_NNACL_INT8_DYNAMIC_MATMUL_H_
 
 #include <string.h>
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 #include "nnacl/matmul_parameter.h"
 
 #ifdef __cplusplus

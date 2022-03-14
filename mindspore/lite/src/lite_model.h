@@ -28,7 +28,7 @@
 #include "src/common/log_adapter.h"
 #include "src/common/version_manager.h"
 #include "src/schema_tensor_wrapper.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 #include "src/common/prim_util.h"
 #ifdef ENABLE_V0
 #include "schema/model_v0_generated.h"

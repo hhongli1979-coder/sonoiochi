@@ -23,7 +23,7 @@
 #include "ops/concat.h"
 #include "tools/optimizer/parallel/spliter.h"
 #include "tools/optimizer/parallel/split_strategy.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 #include "src/common/log_util.h"
 
 using mindspore::converter::FmkType;
@@ -396,8 +396,7 @@ bool CreateOutputsOfSplitWithOverlap(const FuncGraphPtr &func_graph, const AnfNo
   AbstractBasePtrList ptr_list;
   for (int64_t i = 0; i < split_info.out_num; i++) {
     // set date_type same with weight
-    auto type_id = static_cast<TypeId>(kNumberTypeFloat32);
-    auto type_ptr = TypeIdToType(type_id);
+    auto type_ptr = TypeIdToType(kNumberTypeFloat32);
     std::vector<int64_t> shape_vector;
     auto value_node = std::make_shared<abstract::AbstractTensor>(type_ptr, shape_vector);
     MS_CHECK_TRUE_MSG(value_node != nullptr, false, "create abstract::AbstractTensor return nullptr");

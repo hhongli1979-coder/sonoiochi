@@ -19,8 +19,8 @@
 
 int DataTypeJudge(const TensorC *input, const TensorC *output) {
   if ((input->data_type_ != output->data_type_) &&
-      !((input->data_type_ == kNumberTypeFloat16 && output->data_type_ == kNumberTypeFloat32) ||
-        (input->data_type_ == kNumberTypeFloat32 && output->data_type_ == kNumberTypeFloat16))) {
+      !((input->data_type_ == DT_Float16 && output->data_type_ == DT_Float32) ||
+        (input->data_type_ == DT_Float32 && output->data_type_ == DT_Float16))) {
     return NNACL_PARAM_INVALID;
   }
   return NNACL_OK;

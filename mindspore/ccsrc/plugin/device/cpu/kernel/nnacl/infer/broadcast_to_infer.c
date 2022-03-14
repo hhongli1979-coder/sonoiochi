@@ -26,31 +26,31 @@ int GetShapeByType(const TensorC *shape_tensor, int shape_size, int *dst_shape) 
   }
   NNACL_CHECK_NULL_RETURN_ERR(shape_tensor->data_);
   switch (shape_tensor->data_type_) {
-    case kNumberTypeInt8: {
+    case DT_Int8: {
       int8_t *data = (int8_t *)(shape_tensor->data_);
       for (int i = 0; i < shape_size; i++) {
         dst_shape[i] = data[i];
       }
     } break;
-    case kNumberTypeInt32: {
+    case DT_Int32: {
       int32_t *data = (int32_t *)(shape_tensor->data_);
       for (int i = 0; i < shape_size; i++) {
         dst_shape[i] = data[i];
       }
     } break;
-    case kNumberTypeInt64: {
+    case DT_Int64: {
       int64_t *data = (int64_t *)(shape_tensor->data_);
       for (int i = 0; i < shape_size; i++) {
         dst_shape[i] = (int)data[i];
       }
     } break;
-    case kNumberTypeFloat: {
+    case DT_Float: {
       float *data = (float *)(shape_tensor->data_);
       for (int i = 0; i < shape_size; i++) {
         dst_shape[i] = data[i];
       }
     } break;
-    case kNumberTypeUInt32: {
+    case DT_UInt32: {
       uint32_t *data = (uint32_t *)(shape_tensor->data_);
       for (int i = 0; i < shape_size; i++) {
         dst_shape[i] = (int)data[i];

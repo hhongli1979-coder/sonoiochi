@@ -35,7 +35,7 @@ int OutputTensor2TensorC(const std::vector<lite::Tensor *> &tensors, std::vector
       return RET_ERROR;
     }
     tensor_c->data_type_ = kNumberTypeFloat32;
-    tensor_c->format_ = tensors[i]->format();
+    tensor_c->format_ = static_cast<FormatC>(tensors[i]->format());
     tensor_c->data_ = nullptr;
     tensor_c->shape_size_ = 0;
     tensors_c->push_back(tensor_c);
@@ -70,7 +70,7 @@ void FreeAllTensorC(std::vector<TensorC *> *tensors_in) {
 int Tensor2TensorC(const Tensor *src, TensorC *dst) {
   MS_CHECK_TRUE_RET(src != nullptr && dst != nullptr, RET_ERROR);
   dst->is_ready_ = src->IsReady();
-  dst->format_ = static_cast<int>(src->format());
+  dst->format_ = static_cast<FormatC>(src->format());
   dst->data_ = src->data();
   dst->data_type_ = src->data_type();
   dst->shape_size_ = src->shape().size();
@@ -87,7 +87,7 @@ int Tensor2TensorC(const Tensor *src, TensorC *dst) {
 int TensorC2Tensor(const TensorC *src, Tensor *dst) {
   MS_CHECK_TRUE_RET(src != nullptr && dst != nullptr, RET_ERROR);
   dst->set_format(static_cast<mindspore::Format>(src->format_));
-  dst->set_data_type(static_cast<TypeId>(src->data_type_));  // get data during the runtime period
+  dst->set_data_type(DataTypeCast(src->data_type_));  // get data during the runtime period
   dst->set_shape(std::vector<int>(src->shape_, src->shape_ + src->shape_size_));
   if (src->data_ != nullptr) {
     auto data = dst->MutableData();
@@ -112,7 +112,7 @@ void FreeTensorListC(TensorListC *tensorlist_c) {
 int TensorList2TensorListC(TensorList *src, TensorListC *dst) {
   MS_CHECK_TRUE_RET(src != nullptr && dst != nullptr, RET_ERROR);
   dst->is_ready_ = src->IsReady();
-  dst->data_type_ = static_cast<TypeIdC>(src->data_type());
+  dst->data_type_ = static_cast<NNACLDataType>(src->data_type());
   dst->format_ = static_cast<int>(src->format());
   dst->shape_value_ = src->shape().empty() ? 0 : src->shape().front();
   dst->element_num_ = src->shape().empty() ? 0 : src->tensors().size();
@@ -146,10 +146,10 @@ int TensorList2TensorListC(TensorList *src, TensorListC *dst) {
 
 int TensorListC2TensorList(const TensorListC *src, TensorList *dst) {
   MS_CHECK_TRUE_RET(src != nullptr && dst != nullptr, RET_ERROR);
-  dst->set_data_type(static_cast<TypeId>(src->data_type_));
+  dst->set_data_type(DataTypeCast(src->data_type_));
   dst->set_format(static_cast<mindspore::Format>(src->format_));
   dst->set_shape(std::vector<int>(1, src->element_num_));
-  dst->set_tensors_data_type(static_cast<TypeId>(src->tensors_data_type_));
+  dst->set_tensors_data_type(DataTypeCast(src->tensors_data_type_));
 
   // Set Tensors
   for (size_t i = 0; i < src->element_num_; i++) {
