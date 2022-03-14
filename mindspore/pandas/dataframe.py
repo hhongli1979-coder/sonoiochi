@@ -236,7 +236,11 @@ class DataFrame(PlanOpMixin):
         return pandas.DataFrame._get_axis_number(axis) if axis is not None else 0
 
     def to_numpy(self, dtype=None, copy=False, na_value=no_default):
-        return self.backend_frame.to_numpy(dtype, copy, na_value)
+        if na_value is not no_default:
+            output_dataframe = self.fillna(value=na_value)
+        else:
+            output_dataframe = self
+        return output_dataframe.backend_frame.to_numpy(dtype, copy, no_default)
 
     def droplevel(self, level, axis=0):
         output_dataframe = self._qc.default_to_pandas(df=self, df_method=self.droplevel, level=level, axis=axis)
