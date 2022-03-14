@@ -59,7 +59,7 @@ class ModelPool {
   std::vector<MSTensor> model_inputs_;
   std::vector<MSTensor> model_outputs_;
   char *graph_buf_ = nullptr;
-  size_t num_models_ = 10;
+  size_t num_models_ = 5;
   std::mutex mtx_split_task_;
   bool is_user_data_ = false;
 };
