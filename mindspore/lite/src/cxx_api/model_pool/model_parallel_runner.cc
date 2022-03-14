@@ -19,7 +19,8 @@
 
 namespace mindspore {
 Status ModelParallelRunner::Init(const std::string &model_path, const std::shared_ptr<RunnerConfig> &runner_config) {
-  auto status = ModelPool::GetInstance()->Init(model_path, runner_config);
+  model_pool_ = std::make_shared<ModelPool>();
+  auto status = model_pool_->Init(model_path, runner_config);
   if (status != kSuccess) {
     MS_LOG(ERROR) << "model runner init failed.";
     return kLiteError;
@@ -28,12 +29,12 @@ Status ModelParallelRunner::Init(const std::string &model_path, const std::share
 }
 
 std::vector<MSTensor> ModelParallelRunner::GetInputs() {
-  auto inputs = ModelPool::GetInstance()->GetInputs();
+  auto inputs = model_pool_->GetInputs();
   return inputs;
 }
 
 std::vector<MSTensor> ModelParallelRunner::GetOutputs() {
-  auto outputs = ModelPool::GetInstance()->GetOutputs();
+  auto outputs = model_pool_->GetOutputs();
   return outputs;
 }
 
@@ -43,7 +44,7 @@ Status ModelParallelRunner::Predict(const std::vector<MSTensor> &inputs, std::ve
     MS_LOG(ERROR) << "predict output is nullptr.";
     return kLiteNullptr;
   }
-  auto status = ModelPool::GetInstance()->Predict(inputs, outputs, before, after);
+  auto status = model_pool_->Predict(inputs, outputs, before, after);
   if (status != kSuccess) {
     MS_LOG(ERROR) << "model runner predict failed.";
     return kLiteError;
