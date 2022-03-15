@@ -20,6 +20,7 @@
 #include <string>
 #include <vector>
 #include <memory>
+#include <iostream>
 #include "runtime/collective/communication_group.h"
 
 namespace mindspore {
@@ -32,7 +33,10 @@ class MsCommunicationGroup : public CommunicationGroup {
 
   ~MsCommunicationGroup() override = default;
 
-  bool Initialize(void *root_info) override { return true; }
+  bool Initialize(void *root_info) override {
+    std::cout << "lzylog init ms group\n";
+    return true;
+  }
   bool Finalize() override { return true; }
 };
 using MsCommunicationGroupPtr = std::shared_ptr<MsCommunicationGroup>;

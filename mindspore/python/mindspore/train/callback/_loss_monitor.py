@@ -73,7 +73,7 @@ class LossMonitor(Callback):
         loss = cb_params.net_outputs
 
         if isinstance(loss, (tuple, list)):
-            if isinstance(loss[0], Tensor) and isinstance(loss[0].asnumpy(), np.ndarray):
+            if len(loss) != 0 and isinstance(loss[0], Tensor) and isinstance(loss[0].asnumpy(), np.ndarray):
                 loss = loss[0]
 
         if isinstance(loss, Tensor) and isinstance(loss.asnumpy(), np.ndarray):
@@ -84,6 +84,13 @@ class LossMonitor(Callback):
         if isinstance(loss, float) and (np.isnan(loss) or np.isinf(loss)):
             raise ValueError("epoch: {} step: {}. Invalid loss, terminating training.".format(
                 cb_params.cur_epoch_num, cur_step_in_epoch + self._has_trained_epoch))
+
+        if self._per_print_times != 0 and (cb_params.cur_step_num <= self._last_print_time): 
+            while cb_params.cur_step_num <= self._last_print_time:
+                self._last_print_time -=\
+                    max(self._per_print_times, cb_params.batch_num if cb_params.dataset_sink_mode else 1)
+                print("lzylog run into loss callback")
+
         if self._per_print_times != 0 and (cb_params.cur_step_num - self._last_print_time) >= self._per_print_times:
             self._last_print_time = cb_params.cur_step_num
             print("epoch: %s step: %s, loss is %s" % (cb_params.cur_epoch_num + self._has_trained_epoch,

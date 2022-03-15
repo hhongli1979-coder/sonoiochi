@@ -17,6 +17,7 @@
 #include "runtime/graph_scheduler/actor/output_actor.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "utils/log_adapter.h"
+#include "runtime/recovery/recovery_context.h"
 
 namespace mindspore {
 namespace runtime {
@@ -36,8 +37,25 @@ void OutputActor::Init() {
 
 void OutputActor::RunOpControl(AID *const, OpContext<DeviceTensor> *const context) {
   MS_EXCEPTION_IF_NULL(context);
-
   ++current_count_;
+
+  if (runtime::recovery::RecoveryContext::GetInstance()->enable_recovery() &&
+      runtime::recovery::RecoveryContext::GetInstance()->need_reinit_collective()) {
+    MS_LOG(INFO) << "The collective communication is disconnected.";
+    current_outputs_num_ = 0;
+    current_count_ = 0;
+
+    output_node_to_tensor_device_address_.clear();
+    outputs_.clear();
+    outputs_.resize(outputs_num_);
+    output_nodes_.clear();
+    output_nodes_.resize(outputs_num_);
+    output_device_tensors_.clear();
+    output_device_tensors_.resize(outputs_num_);
+
+    SET_OPCONTEXT_SUCCESS_RET((*context));
+  }
+
   if (loop_count_ == current_count_) {
     if (current_outputs_num_ + device_tensor_store_keys_.size() != outputs_num_) {
       std::string error_info = "The outputs num is wrong, the total outputs num: " + std::to_string(outputs_num_) +

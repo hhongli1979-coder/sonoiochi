@@ -25,6 +25,8 @@
 #include "mindrt/include/async/async.h"
 #include "utils/log_adapter.h"
 #include "include/common/utils/convert_utils.h"
+#include "runtime/recovery/recovery_context.h"
+#include <fstream>  //lzylog
 
 namespace mindspore {
 namespace runtime {
@@ -56,6 +58,20 @@ void SyncTensorData(const TensorPtr &host_tensor, const DeviceTensorPtr &device_
                              ", device tensor size: " + std::to_string(device_tensor->GetSize());
     SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(strategy, (*context), error_info);
   }
+  // lzylog follow
+  std::string node_id = std::getenv("MS_NODE_ID");
+  std::ofstream fp;
+  std::string file_name = node_id + "_lzylog_load_input_to_device.txt";
+  fp.open(file_name, std::ios::app);
+  // static int sync_cnt = 1;
+
+  fp << node->DebugString() << ":";
+  float *ho = reinterpret_cast<float *>(host_tensor->data_c());
+  for (size_t j = 0; j < std::min((size_t)100, host_tensor_size / 4); j++) {
+    fp << std::to_string(ho[j]) << ",";
+  }
+  fp << "\n";
+  fp.close();
 }
 
 void FetchContinuousMemoryInfo(const CNodePtr &node, std::vector<DeviceTensorPtr> *const addr_list,
@@ -353,6 +369,10 @@ void DataPrepareActor::PrepareDataForDeviceTensorStore(const std::vector<std::ve
         PrepareDataForWeightNode(input_node, front_node, input_tensor, device_context, context);
       }
     }
+  }
+  if (runtime::recovery::RecoveryContext::GetInstance()->enable_recovery() &&
+      runtime::recovery::RecoveryContext::GetInstance()->need_sync_weight_to_device()) {
+    runtime::recovery::RecoveryContext::GetInstance()->set_need_sync_weight_to_device(false);
   }
 
   PrepareDeviceTensorStoreForControlNode(graph_compiler_info_->control_node_parser_, input_tensors.back(), context);
@@ -721,6 +741,11 @@ void DataPrepareActor::PrepareDataForWeightNode(const AnfNodePtr &backend_node, 
   // so need update the device tensor store always.
   host_tensor_address->SetNodeIndex(backend_node, 0);
   DeviceTensorStore::GetInstance().Insert(front_node.get(), host_tensor_address);
+
+  if (runtime::recovery::RecoveryContext::GetInstance()->enable_recovery() &&
+      runtime::recovery::RecoveryContext::GetInstance()->need_sync_weight_to_device()) {
+    is_need_sync = true;
+  }
 
   // If the ptr of device tensor is not nullptr, it indicates that the device data has been prepared.
   MS_EXCEPTION_IF_NULL(host_tensor_address);

@@ -31,6 +31,8 @@
 #ifdef ENABLE_DUMP_IR
 #include "debug/rdr/running_data_recorder.h"
 #endif
+#include "runtime/device/sync_stream.h"
+#include <fstream>  //lzylog
 
 namespace mindspore {
 namespace kernel {
@@ -149,10 +151,42 @@ bool DatasetIteratorKernelMod::Launch(const std::vector<AddressPtr> &, const std
                                cudaMemcpyAsync(output_addr, device_addr, data_len, cudaMemcpyDeviceToDevice,
                                                reinterpret_cast<cudaStream_t>(stream)),
                                "Cuda Memcpy Failed");
+
+    // lzylog follow
+    std::string node_id = std::getenv("MS_NODE_ID");
+    if (i == 0) {
+      std::ofstream fp;
+      std::string file_name = node_id + "_lzylog_getnext_output.txt";
+      fp.open(file_name, std::ios::app);
+      static int cnt = 1;
+
+      CHECK_OP_RET_WITH_EXCEPT_TRANCE(kernel_node_,
+                                      device::SyncStream::GetInstance()->SyncStreamWithTimeout(kGPUDevice),
+                                      "Sync stream failed.");  // lzylog
+      char *host_output = new char[data_len];
+      CHECK_CUDA_RET_WITH_EXCEPT(kernel_node_,
+                                 cudaMemcpyAsync(host_output, output_addr, data_len, cudaMemcpyDeviceToHost,
+                                                 reinterpret_cast<cudaStream_t>(stream)),
+                                 "Cuda Memcpy Failed");
+      CHECK_OP_RET_WITH_EXCEPT_TRANCE(kernel_node_,
+                                      device::SyncStream::GetInstance()->SyncStreamWithTimeout(kGPUDevice),
+                                      "Sync stream failed.");  // lzylog
+      fp << "step: " << std::to_string(cnt++) << "\n";
+      float *ho = reinterpret_cast<float *>(host_output);
+      for (size_t j = 0; j < 100; j++) {
+        fp << std::to_string(ho[i]) << ",";
+      }
+      fp << "\n";
+      fp.close();
+      delete[] host_output;
+    }
   }
 
-  CHECK_CUDA_RET_WITH_EXCEPT(kernel_node_, cudaStreamSynchronize(reinterpret_cast<cudaStream_t>(stream)),
-                             "cudaStreamSynchronize failed");
+  CHECK_OP_RET_WITH_EXCEPT_TRANCE(kernel_node_, device::SyncStream::GetInstance()->SyncStreamWithTimeout(kGPUDevice),
+                                  "Sync stream failed.");
+
+  // CHECK_CUDA_RET_WITH_EXCEPT(kernel_node_, cudaStreamSynchronize(reinterpret_cast<cudaStream_t>(stream)),
+  //                            "cudaStreamSynchronize failed");
   (void)GpuBufferMgr::GetInstance().Pop(handle_);
   return true;
 }

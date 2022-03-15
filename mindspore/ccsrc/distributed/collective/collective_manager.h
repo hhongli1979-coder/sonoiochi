@@ -68,6 +68,8 @@ class CollectiveManager {
 
   uint32_t local_rank_id() const;
 
+  void set_inited(bool inited) { inited_ = inited; }
+
  private:
   CollectiveManager();
 
@@ -79,6 +81,9 @@ class CollectiveManager {
 
   // Assign the local rank id for this process.
   bool AssignLocalRank();
+
+  std::mutex init_group_mutex_;
+  std::unique_ptr<std::thread> init_group_thread_;
 
   std::atomic_bool inited_;
   std::atomic_bool finalized_;

@@ -22,6 +22,7 @@ import numpy as np
 
 from mindspore import log as logger
 from .serialization import save_checkpoint
+from .serialization import load_checkpoint
 from .callback._checkpoint import ModelCheckpoint
 from .callback._checkpoint import _chg_ckpt_file_name_if_same_exist
 from ..common.tensor import Tensor
@@ -31,16 +32,17 @@ from .callback import _InternalCallbackParam, RunContext, _CallbackManager, Call
 from .. import context
 from ..parallel._utils import _get_parallel_mode, _get_device_num, _get_global_rank, \
     _get_parameter_broadcast, _device_number_check, _parameter_broadcast_check, _parallel_predict_check
-from ..parallel._ps_context import _is_role_pserver, _is_role_sched
+from ..parallel._ps_context import _is_role_worker, _is_role_pserver, _is_role_sched
 from ..nn.metrics import Loss
 from .. import nn
 from ..boost import AutoBoost
 from ..context import ParallelMode
 from ..parallel._cost_model_context import _set_multi_subgraphs
+from ..parallel._recovery_context import _set_recovery_context, _get_recovery_context
 from .dataset_helper import DatasetHelper, connect_network_with_dataset
 from . import amp
 from ..common.api import _pynative_executor, _cell_graph_executor
-from ..dataset.engine.datasets import _set_training_dataset
+from ..dataset.engine.datasets import _set_training_dataset, _reset_training_dataset
 
 def _transfer_tensor_to_tuple(inputs):
     """
@@ -529,6 +531,7 @@ class Model:
         cb_params.network = self._network
         if _is_role_pserver() or _is_role_sched():
             epoch = 1
+        cb_params.last_save_ckpt_step = None
 
         # build callback list
         with _CallbackManager(callbacks) as list_callback:
@@ -574,7 +577,7 @@ class Model:
         else:
             epoch_num = math.ceil(epoch * sink_size / train_dataset.get_dataset_size())
             train_dataset.__total_batch__ = epoch * sink_size
-
+ 
         cb_params.cur_step_num = 0
         cb_params.dataset_sink_mode = True
 
@@ -585,8 +588,25 @@ class Model:
         dataset_helper = None
         if hasattr(train_dataset, '_dataset_helper'):
             dataset_helper = train_dataset._dataset_helper
-        for i in range(epoch):
-            cb_params.cur_epoch_num = i + 1
+
+        epoch_iter = 0
+        # Check whether need perform recovery for process which is restarted.
+        need_load_ckpt = False
+        if is_graph and _is_role_worker() and _get_recovery_context("enable_recovery"):
+            lastest_ckpt_file = _get_recovery_context("lastest_ckpt_file")
+            if lastest_ckpt_file:
+                cur_epoch_num_recovery = _get_recovery_context("lastest_ckpt_epoch")
+                cur_step_num_recovery = _get_recovery_context("lastest_ckpt_step")
+                dataset_sink_size = sink_size if sink_size > 0 else train_dataset.get_dataset_size()
+                cb_params.cur_step_num = (cur_epoch_num_recovery - 1) * dataset_sink_size + cur_step_num_recovery
+                cb_params.last_save_ckpt_step = cb_params.cur_step_num
+                need_load_ckpt = True
+                epoch_iter = cur_epoch_num_recovery
+
+        # for epoch_iter in range(epoch):
+        while epoch_iter < epoch:
+            logger.info("lzylog begin epoch: " + str(epoch_iter + 1))
+            cb_params.cur_epoch_num = epoch_iter + 1
             self._current_epoch_num = cb_params.cur_epoch_num
             self._current_step_num = 0
             list_callback.epoch_begin(run_context)
@@ -599,7 +619,39 @@ class Model:
 
             cb_params.train_network = train_network
 
-            # for data sink dataset_helper only iter once, other wise iter epoch_size times.
+            # Perform recovery for process which is restarted.
+            if need_load_ckpt:
+                try:
+                    load_checkpoint(lastest_ckpt_file, train_network)
+                except BaseException as e:
+                    os.remove(lastest_ckpt_file)
+                    raise RuntimeError(e.__str__() + ", load ckpt failed and remove the ckpt: " + lastest_ckpt_file)
+                _reset_training_dataset(cb_params.cur_step_num)
+                need_load_ckpt = False
+                logger.info("lzylog new worker reset to step :" + str(cb_params.cur_step_num))
+
+            # Perform recovery and process need not exit.
+            if is_graph and _is_role_worker() and _get_recovery_context("enable_recovery") and _get_recovery_context("need_reset"):
+                lastest_ckpt_file = _get_recovery_context("lastest_ckpt_file")
+
+                if lastest_ckpt_file:
+                    load_checkpoint(lastest_ckpt_file, train_network)
+
+                    cur_epoch_num_recovery = _get_recovery_context("lastest_ckpt_epoch")
+                    cur_step_num_recovery = _get_recovery_context("lastest_ckpt_step")
+                    cb_params.cur_step_num = (cur_epoch_num_recovery - 1) * dataset_helper.sink_size() + cur_step_num_recovery
+                    epoch_iter = cur_epoch_num_recovery 
+                    cb_params.cur_epoch_num = epoch_iter + 1
+                    cb_params.last_save_ckpt_step = cb_params.cur_step_num
+                    _reset_training_dataset(cb_params.cur_step_num)
+                    logger.info("lzylog old worker reset to step: "+ str(cb_params.cur_step_num))
+                else:
+                    _reset_training_dataset(0)
+                    logger.info("lzylog old reset to step 0")
+
+                _set_recovery_context(need_reset=False)
+
+            # For data sink dataset_helper only iter once, other wise iter epoch_size times.
             for inputs in dataset_helper:
                 if is_graph:
                     cb_params.cur_step_num += dataset_helper.sink_size()
@@ -610,15 +662,29 @@ class Model:
                 list_callback.step_begin(run_context)
                 outputs = train_network(*inputs)
                 cb_params.net_outputs = outputs
-                list_callback.step_end(run_context)
+
+                if not (_get_recovery_context("enable_recovery") and _get_recovery_context("need_reset")):
+                    list_callback.step_end(run_context)
+
                 if _is_role_pserver() or _is_role_sched():
                     os._exit(0)
 
             dataset_helper.continue_send()
-            list_callback.epoch_end(run_context)
+            if not (_get_recovery_context("enable_recovery") and _get_recovery_context("need_reset")):
+                list_callback.epoch_end(run_context)
+
             should_stop = should_stop or run_context.get_stop_requested()
             if should_stop:
                 break
+
+            if is_graph and _is_role_worker() and _get_recovery_context("enable_recovery") and _get_recovery_context("need_reset") and len(_get_recovery_context("lastest_ckpt_file")) == 0:
+                epoch_iter = 0
+                cb_params.cur_step_num = 0
+                continue
+
+            logger.info("lzylog finish epoch: " + str(epoch_iter + 1))
+            epoch_iter += 1
+
         dataset_helper.stop_send()
         dataset_helper.release()
 
@@ -648,12 +714,43 @@ class Model:
         list_callback.begin(run_context)
         # used to stop training for early stop, such as stopAtTIme or stopATStep
         should_stop = False
-        for i in range(epoch):
-            cb_params.cur_epoch_num = i + 1
+
+        epoch_iter = 1
+        # Check whether need perform recovery for process which is restarted.
+        need_load_ckpt = False
+        need_reset_to_begin = False
+        lastest_ckpt_file = None
+        is_graph = (context.get_context("mode") == context.GRAPH_MODE)
+        if is_graph and _is_role_worker() and _get_recovery_context("enable_recovery"):
+            lastest_ckpt_file = _get_recovery_context("lastest_ckpt_file")
+            if lastest_ckpt_file:
+                cur_epoch_num_recovery = _get_recovery_context("lastest_ckpt_epoch")
+                cur_step_num_recovery = _get_recovery_context("lastest_ckpt_step")
+                cb_params.cur_step_num = (cur_epoch_num_recovery - 1) * train_dataset.get_dataset_size() +\
+                                          cur_step_num_recovery
+                cb_params.last_save_ckpt_step = cb_params.cur_step_num
+                epoch_iter = math.ceil((cb_params.cur_step_num + 1) / train_dataset.get_dataset_size())
+                need_load_ckpt = True
+
+
+        while epoch_iter <= epoch:
+            cb_params.cur_epoch_num = epoch_iter
             self._current_epoch_num = cb_params.cur_epoch_num
             self._current_step_num = 0
 
             list_callback.epoch_begin(run_context)
+
+            # Perform recovery for process which is restarted.
+            if need_load_ckpt:
+                load_checkpoint(lastest_ckpt_file, self._train_network)
+                _reset_training_dataset(cb_params.cur_step_num + 1)
+                need_load_ckpt = False
+                logger.info("lzylog new worker reset to step :" + str(cb_params.cur_step_num + 1))
+            
+            if need_reset_to_begin:
+                _reset_training_dataset(1)
+                need_reset_to_begin = False
+                logger.info("lzylog old reset to step 1")
 
             for next_element in dataset_helper:
                 len_element = len(next_element)
@@ -669,18 +766,53 @@ class Model:
                 list_callback.step_begin(run_context)
                 outputs = self._train_network(*next_element)
                 cb_params.net_outputs = outputs
-                if self._loss_scale_manager and self._loss_scale_manager.get_drop_overflow_update():
-                    _, overflow, _ = outputs
-                    overflow = np.all(overflow.asnumpy())
-                    self._loss_scale_manager.update_loss_scale(overflow)
 
-                list_callback.step_end(run_context)
+                if not (_get_recovery_context("enable_recovery") and _get_recovery_context("need_reset")):
+                    if self._loss_scale_manager and self._loss_scale_manager.get_drop_overflow_update():
+                        _, overflow, _ = outputs
+                        overflow = np.all(overflow.asnumpy())
+                        self._loss_scale_manager.update_loss_scale(overflow)
+
+                    list_callback.step_end(run_context)
+
+                # Perform recovery and process need not exit.
+                if is_graph and _is_role_worker() and _get_recovery_context("enable_recovery") and _get_recovery_context("need_reset"):
+                    lastest_ckpt_file = _get_recovery_context("lastest_ckpt_file")
+
+                    if lastest_ckpt_file:
+                        cur_epoch_num_recovery = _get_recovery_context("lastest_ckpt_epoch")
+                        cur_step_num_recovery = _get_recovery_context("lastest_ckpt_step")
+                        cb_params.cur_step_num = (cur_epoch_num_recovery - 1) * train_dataset.get_dataset_size() +\
+                                                cur_step_num_recovery
+                        reset_epoch = math.ceil((cb_params.cur_step_num + 1) / train_dataset.get_dataset_size())
+
+                        if reset_epoch == cb_params.cur_epoch_num:
+                            load_checkpoint(lastest_ckpt_file, self._train_network)
+                            _reset_training_dataset(cb_params.cur_step_num + 1)
+                            cb_params.last_save_ckpt_step = cb_params.cur_step_num
+                            _set_recovery_context(need_reset=False)
+                            logger.info("lzylog old worker reset to step: "+ str(cb_params.cur_step_num + 1))
+                        else:
+                            epoch_iter = reset_epoch - 1
+                            need_load_ckpt = True
+                            cb_params.last_save_ckpt_step = cb_params.cur_step_num
+                            _set_recovery_context(need_reset=False)
+                            break
+                    else:
+                        need_reset_to_begin = True
+                        epoch_iter = 0
+                        cb_params.cur_step_num = 0
+                        cb_params.last_save_ckpt_step = 0
+                        _set_recovery_context(need_reset=False)
+                        break
+
                 if _is_role_pserver() or _is_role_sched():
                     os._exit(0)
                 should_stop = should_stop or run_context.get_stop_requested()
                 if should_stop:
                     break
 
+            epoch_iter += 1
             train_dataset.reset()
 
             # if param is cache enable, flush data from cache to host before epoch end

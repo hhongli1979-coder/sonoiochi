@@ -70,6 +70,8 @@ PROTO_LIMIT_SIZE = 1024 * 1024 * 2
 TOTAL_SAVE = 1024 * 1024
 PARAMETER_SPLIT_SIZE = 1024 * 1024 * 1024
 
+#lzylog 
+global_save_cnt =None
 
 def _special_process_par(par, new_par):
     """
@@ -318,6 +320,16 @@ def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True,
 
     data_list = OrderedDict()
     with _ckpt_mutex:
+        #lzylog
+        # node_id = os.getenv("MS_NODE_ID")
+        # lzy_file_name = node_id+"_lzylog_save_ckpt.txt"
+        # lzylog_file = open(lzy_file_name,"a")
+        # global global_save_cnt
+        # if global_save_cnt is None:
+        #     global_save_cnt = 0
+
+        # global_save_cnt += 1
+
         for param in save_obj:
             key = param["name"]
             data_list[key] = []
@@ -334,6 +346,19 @@ def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True,
             data_list[key].append(tensor_type)
             data = param["data"].asnumpy().reshape(-1)
             data_list[key].append(data)
+
+            #lzylog
+            # lzylog_file.write(str(global_save_cnt) + " time to save ckpt")
+            # lzylog_file.write(str(key))
+            # lzylog_file.write(":\n")
+            # leng = len(data)
+            # min_len = min(leng, 100)
+            # for i in range(min_len):
+            #     lzylog_file.write(str(data))
+            #     lzylog_file.write(",")
+            # lzylog_file.write(":\n")
+        #lzylog
+        # lzylog_file.close()
 
     if async_save:
         data_copy = copy.deepcopy(data_list)

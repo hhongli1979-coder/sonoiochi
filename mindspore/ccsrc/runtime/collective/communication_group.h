@@ -91,6 +91,8 @@ using CommunicationGroupPtr = std::shared_ptr<CommunicationGroup>;
     if (ret != result) {                                                                         \
       std::ostringstream oss;                                                                    \
       oss << "Error in file " << __FILE__ << " | Error on line " << __LINE__ << ": " << message; \
+      oss << "lzylog Error in file " << __FILE__ << " | Error on line " << __LINE__ << ": "      \
+          << "error no: " << (int)ret;                                                           \
       pybind11::pybind11_fail(oss.str());                                                        \
     }                                                                                            \
   } while (0)
