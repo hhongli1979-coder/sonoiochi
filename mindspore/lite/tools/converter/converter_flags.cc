@@ -97,7 +97,7 @@ Flags::Flags() {
           "Whether to do pre-inference after convert."
           "true | false",
           "false");
-  AddFlag(&Flags::NoFusion, "NoFusion", "Avoid fusion optimization true|false", "false");
+  AddFlag(&Flags::noFusionStr, "NoFusion", "Avoid fusion optimization true|false", "false");
 }
 
 int Flags::InitInputOutputDataType() {
@@ -349,6 +349,20 @@ int Flags::InitPreInference() {
   return RET_OK;
 }
 
+int Flags::InitNoFusion() {
+  if (this->noFusionStr == "true") {
+    this-> disableFusion = true;
+  } else if (this->noFusionStr == "false") {
+    this-> disableFusion = false;
+  } else {
+    std::cerr << "INPUT ILLEGAL: NoFusion must be true|false " << std::endl;
+    return RET_INPUT_PARAM_INVALID;
+  }
+  return RET_OK;
+}
+
+
+
 int Flags::InitEncrypt() {
   if (this->encryptionStr == "true") {
     this->encryption = true;
@@ -475,6 +489,11 @@ int Flags::Init(int argc, const char **argv) {
   ret = InitPreInference();
   if (ret != RET_OK) {
     std::cerr << "Init pre inference failed." << std::endl;
+    return RET_INPUT_PARAM_INVALID;
+  }
+  ret = InitNoFusion();
+  if (ret != RET_OK) {
+    std::cerr << "Init no fusion failed." << std::endl;
     return RET_INPUT_PARAM_INVALID;
   }
   return RET_OK;

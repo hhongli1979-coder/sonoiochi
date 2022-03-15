@@ -119,11 +119,11 @@ fi
 if [ "${device}" = "arm" ]; then
  in_folder=${work_dir}
  out_folder=${work_dir}
- in_out="--inDataFile=${in_folder}/${base}.ms.bin --benchmarkDataFile=${out_folder}/${fname}.ms.out" 
+ in_out="--inDataFile=${in_folder}/${fname}.ms.bin --benchmarkDataFile=${out_folder}/${fname}.ms.out" 
  param="${param} ${in_out}"
  run_arm
 else
 param="${param} ${in_out}"
 LD_LIBRARY_PATH=mindspore/lite/build/src \
-  ${debug} mindspore/lite/build/tools/benchmark/benchmark --modelFile=${converted_folder}/${model}.ms ${param} --loopCount=2 --warmUpLoopCount=0
+  ${debug} mindspore/lite/build/tools/benchmark/benchmark --modelFile=${converted_folder}/${fname}.ms ${param} --loopCount=10 --warmUpLoopCount=3
 fi

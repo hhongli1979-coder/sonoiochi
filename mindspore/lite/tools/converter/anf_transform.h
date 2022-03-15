@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_ANF_TRANSFORM_H_
-#define MINDSPORE_LITE_TOOLS_CONVERTER_ANF_TRANSFORM_H_
+#ifndef MINDSPORE_LITE_TOOLS_CONVERTER_ANF_TRANSFORM_H
+#define MINDSPORE_LITE_TOOLS_CONVERTER_ANF_TRANSFORM_H
 
 #include <memory>
 #include <vector>
@@ -57,9 +57,9 @@ class AnfTransform {
 
   static STATUS MarkTrainWeightSharingOp(const FuncGraphPtr &func_graph, const CNodePtr &cnode);
 
-  static STATUS MarkTrainOp(const FuncGraphPtr &func_graph, bool mark_all);
+  static STATUS MarkTrainOp(const FuncGraphPtr &func_graph);
 };
 }  // namespace lite
 }  // namespace mindspore
 
-#endif  // MINDSPORE_LITE_TOOLS_CONVERTER_ANF_TRANSFORM_H_
+#endif
