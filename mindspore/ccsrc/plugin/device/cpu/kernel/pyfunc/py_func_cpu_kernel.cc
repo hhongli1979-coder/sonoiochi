@@ -181,7 +181,7 @@ py::tuple RawMemoryToPyObjects(const std::vector<AddressPtr> &inputs, const PyFu
         const tensor::TensorPtr &tensor = input_tensors[i];
         CHECK_RET_WITH_EXCEPT(memcpy_s(tensor->data_c(), tensor->Size(), inputs[i]->addr, inputs[i]->size), EOK,
                               "memcpy failed.");
-        result[1] = python_adapter::PyAdapterCallback::TensorToNumpy(*tensor);
+        result[i] = python_adapter::PyAdapterCallback::TensorToNumpy(*tensor);
         break;
       }
       default:
