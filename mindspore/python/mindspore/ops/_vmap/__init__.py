@@ -14,6 +14,6 @@
 # ============================================================================
 
 """vmap impl."""
-from .vmap_base import get_vmap_rule, match_out_axis, bind_in_axes, vmap_general_rule, vmap_monad_rule
+from .vmap_base import get_vmap_rule, vmap_general_rule, vmap_monad_rule, _broadcast_by_axis, vmap_bind_all_none
 
-__all__ = ['get_vmap_rule', 'match_out_axis', 'bind_in_axes', 'vmap_general_rule', 'vmap_monad_rule']
+__all__ = ['get_vmap_rule', 'vmap_general_rule', 'vmap_monad_rule', '_broadcast_by_axis', 'vmap_bind_all_none']
