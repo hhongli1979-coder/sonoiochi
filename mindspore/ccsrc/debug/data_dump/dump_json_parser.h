@@ -25,8 +25,10 @@
 #include "nlohmann/json.hpp"
 #include "utils/ms_utils.h"
 #include "backend/common/session/kernel_graph.h"
+#include "include/backend/visible.h"
+
 namespace mindspore {
-class DumpJsonParser {
+class BACKEND_EXPORT DumpJsonParser {
  public:
   static DumpJsonParser &GetInstance() {
     static DumpJsonParser instance;

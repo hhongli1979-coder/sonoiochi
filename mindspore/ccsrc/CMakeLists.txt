@@ -244,34 +244,35 @@ set(SUB_COMP
         frontend/operator
         pipeline/jit
         pipeline/pynative
-        debug pybind_api
-        profiler ps fl distributed
-        kernel
-        common/mem_reuse
-        backend/common/optimizer
-        backend/common/pass
-        backend/common/session
-        backend/common/somas
-        common/graph_kernel
-        backend/graph_compiler
-        runtime/collective
-        runtime/device
-        runtime/graph_scheduler
-        runtime/hardware
-        runtime/pynative
-        plugin/device/ascend/hal/device
-        plugin/device/ascend/hal/hardware
-        plugin/device/ascend/hal/hccl_adapter
-        plugin/device/ascend/kernel
-        plugin/device/ascend/optimizer
-        plugin/device/cpu/hal/device
-        plugin/device/cpu/hal/hardware
-        plugin/device/cpu/kernel
-        plugin/device/cpu/optimizer
-        plugin/device/gpu/hal/device
-        plugin/device/gpu/hal/hardware
-        plugin/device/gpu/kernel
-        plugin/device/gpu/optimizer
+        # debug
+        pybind_api
+        # profiler ps fl distributed
+        # kernel
+        # common/mem_reuse
+        # backend/common/optimizer
+        # backend/common/pass
+        # backend/common/session
+        # backend/common/somas
+        # common/graph_kernel
+        # backend/graph_compiler
+        # runtime/collective
+        # runtime/device
+        # runtime/graph_scheduler
+        # runtime/hardware
+        # runtime/pynative
+        # plugin/device/ascend/hal/device
+        # plugin/device/ascend/hal/hardware
+        # plugin/device/ascend/hal/hccl_adapter
+        # plugin/device/ascend/kernel
+        # plugin/device/ascend/optimizer
+        # plugin/device/cpu/hal/device
+        # plugin/device/cpu/hal/hardware
+        # plugin/device/cpu/kernel
+        # plugin/device/cpu/optimizer
+        # plugin/device/gpu/hal/device
+        # plugin/device/gpu/hal/hardware
+        # plugin/device/gpu/kernel
+        # plugin/device/gpu/optimizer
 )
 
 foreach(_comp ${SUB_COMP})
@@ -286,10 +287,12 @@ endforeach()
 set_property(SOURCE ${SUB_OBJECTS_SRC} PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_ME)
 add_library(mindspore STATIC ${SUB_OBJECTS_SRC})
 
+add_subdirectory(debug)
 set(COMMON_SUB_COMP
         transform/graph_ir
         utils
         common
+        common/debug
         )
 
 foreach(_comp ${COMMON_SUB_COMP})
@@ -436,13 +439,13 @@ set_target_properties(_c_expression PROPERTIES INSTALL_RPATH ${MINDSPORE_RPATH})
 if(CMAKE_SYSTEM_NAME MATCHES "Windows")
     target_link_libraries(mindspore PUBLIC mindspore::pybind11_module)
     target_link_libraries(_c_expression PRIVATE -Wl,--whole-archive mindspore -Wl,--no-whole-archive mindspore_core
-        mindspore_common)
+        mindspore_debug mindspore_common mindspore_backend)
 elseif(CMAKE_SYSTEM_NAME MATCHES "Darwin")
     target_link_libraries(mindspore PUBLIC proto_input mindspore::protobuf
         mindspore::event mindspore::event_pthreads mindspore::event_openssl mindspore::eigen mindspore::json)
     target_link_libraries(mindspore PUBLIC mindspore::event_core ps_cache)
     target_link_libraries(_c_expression PRIVATE -Wl,-all_load mindspore proto_input -Wl,-noall_load mindspore_core
-        mindspore_common)
+        mindspore_debug mindspore_common mindspore_backend)
     target_link_libraries(_c_expression PRIVATE mindspore::pybind11_module)
 else()
     if(ENABLE_CPU AND NOT WIN32)
@@ -454,7 +457,7 @@ else()
         endif()
     endif()
     target_link_libraries(_c_expression PRIVATE -Wl,--whole-archive mindspore proto_input -Wl,--no-whole-archive
-            mindspore_core mindspore_common)
+            mindspore_core mindspore_debug mindspore_common mindspore_backend)
     target_link_libraries(_c_expression PRIVATE mindspore::pybind11_module)
 endif()
 
@@ -465,6 +468,8 @@ endif()
 if(${CMAKE_SYSTEM_NAME} MATCHES "Linux")
     target_link_libraries(mindspore PUBLIC mindspore::crypto mindspore::ssl)
 endif()
+
+include(${CMAKE_CURRENT_SOURCE_DIR}/sharedlib.cmake)
 
 if(ENABLE_GPU)
     message("add gpu lib to c_expression")
@@ -513,4 +518,3 @@ if(ENABLE_D)
 endif()
 
 add_subdirectory(cxx_api)
-# include(${CMAKE_CURRENT_SOURCE_DIR}/sharedlib.cmake)

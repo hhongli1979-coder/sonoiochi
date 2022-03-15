@@ -23,15 +23,19 @@
 #include <mutex>
 
 #include "utils/ms_utils.h"
+#include "include/backend/visible.h"
 
 namespace mindspore {
 class Debugger;
 class TensorData;
-class CsvWriter {
+class BACKEND_EXPORT CsvWriter {
  public:
   static CsvWriter &GetInstance() {
-    static CsvWriter instance;
-    return instance;
+    std::lock_guard<std::mutex> lock(instance_mutex_);
+    if (instance_ == nullptr) {
+      instance_ = std::make_shared<CsvWriter>();
+    }
+    return *instance_;
   }
 
   CsvWriter() = default;
@@ -45,6 +49,9 @@ class CsvWriter {
   void Unlock() { dump_csv_lock_.unlock(); }
 
  private:
+  inline static std::shared_ptr<CsvWriter> instance_ = nullptr;
+  inline static std::mutex instance_mutex_ = {};
+
   const std::string kSeparator = ",";
   const std::string kEndLine = "\n";
   std::ofstream file_;
@@ -66,9 +73,6 @@ class TensorStatDump {
                              const Debugger *debugger);
 
  private:
-  static const char CSV_HEADER[];
-  static const char CSV_FILE_NAME[];
-
   const std::string op_type_;
   const std::string op_name_;
   const std::string task_id_;
