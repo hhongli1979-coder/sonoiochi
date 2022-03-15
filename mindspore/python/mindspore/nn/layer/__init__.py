@@ -28,6 +28,7 @@ from .rnn_cells import *
 from .basic import *
 from .embedding import *
 from .pooling import *
+from .padding import *
 from .image import *
 from .quant import *
 from .math import *
@@ -45,6 +46,7 @@ __all__.extend(rnns.__all__)
 __all__.extend(basic.__all__)
 __all__.extend(embedding.__all__)
 __all__.extend(pooling.__all__)
+__all__.extend(padding.__all__)
 __all__.extend(image.__all__)
 __all__.extend(quant.__all__)
 __all__.extend(math.__all__)

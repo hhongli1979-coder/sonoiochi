@@ -120,7 +120,6 @@ MindSpore中 `mindspore.nn` 接口与上一版本相比，新增、删除和支�
     mindspore.nn.L1Regularizer
     mindspore.nn.Norm
     mindspore.nn.OneHot
-    mindspore.nn.Pad
     mindspore.nn.Range
     mindspore.nn.ResizeBilinear
     mindspore.nn.Roll
@@ -175,6 +174,16 @@ MindSpore中 `mindspore.nn` 接口与上一版本相比，新增、删除和支�
     mindspore.nn.MaxPool1d
     mindspore.nn.MaxPool2d
 
+填充层
+--------------
+
+.. mscnplatformautosummary::
+    :toctree: nn
+    :nosignatures:
+    :template: classtemplate.rst
+
+    mindspore.nn.Pad
+    mindspore.nn.ZeroPad2d
 
 量化
 -----
