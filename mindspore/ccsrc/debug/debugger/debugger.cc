@@ -64,8 +64,6 @@ namespace mindspore {
 
 static constexpr auto g_chunk_size = 1024 * 1024 * 3;
 static constexpr int32_t heartbeat_period_second = 30;
-DebuggerPtr Debugger::debugger_ = nullptr;
-std::mutex Debugger::instance_lock_;
 
 Debugger::Debugger()
     : grpc_client_(nullptr),

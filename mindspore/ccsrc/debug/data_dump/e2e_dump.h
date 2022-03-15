@@ -29,6 +29,7 @@
 #ifdef ENABLE_D
 #include "proto/dump_data.pb.h"
 #endif
+#include "include/backend/visible.h"
 
 using mindspore::kernel::KernelLaunchInfo;
 #ifndef ENABLE_DEBUGGER
@@ -48,7 +49,7 @@ struct dump_data_t {
   uint32_t slot;
 };
 
-class E2eDump {
+class BACKEND_EXPORT E2eDump {
  public:
   E2eDump() = default;
   ~E2eDump() = default;
