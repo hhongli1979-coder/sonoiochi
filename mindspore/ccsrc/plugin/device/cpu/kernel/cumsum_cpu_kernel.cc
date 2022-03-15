@@ -62,15 +62,27 @@ void CumSumCpuKernelMod::InitInputOutputSize(const CNodePtr &kernel_node) {
     InitWorkspaceSize<float_t>();
   } else if (dtype_ == kNumberTypeFloat16) {
     InitWorkspaceSize<float16>();
+  } else if (dtype_ == kNumberTypeFloat64) {
+    InitWorkspaceSize<double>();
   } else if (dtype_ == kNumberTypeInt32) {
     InitWorkspaceSize<int32_t>();
   } else if (dtype_ == kNumberTypeInt8) {
     InitWorkspaceSize<int8_t>();
   } else if (dtype_ == kNumberTypeUInt8) {
     InitWorkspaceSize<uint8_t>();
+  } else if (dtype_ == kNumberTypeUInt16) {
+    InitWorkspaceSize<uint16_t>();
+  } else if (dtype_ == kNumberTypeInt16) {
+    InitWorkspaceSize<int16_t>();
+  } else if (dtype_ == kNumberTypeInt64) {
+    InitWorkspaceSize<int64_t>();
+  } else if (dtype_ == kNumberTypeComplex64) {
+    InitWorkspaceSize<std::complex<float>>();
+  } else if (dtype_ == kNumberTypeComplex128) {
+    InitWorkspaceSize<std::complex<double>>();
   } else {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_
-                      << ", the dtype of input should be in (float16, float32, uint8, int8, int32) on CPU, but got "
+                      << ", the dtype of input should be in (int, uint, float, double, complex) on CPU, but got "
                       << TypeIdToType(dtype_)->ToString();
   }
 }
@@ -85,15 +97,27 @@ bool CumSumCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs,
     LaunchKernel<float_t>(inputs, workspace, outputs);
   } else if (dtype_ == kNumberTypeFloat16) {
     LaunchKernel<float16>(inputs, workspace, outputs);
+  } else if (dtype_ == kNumberTypeFloat64) {
+    LaunchKernel<double>(inputs, workspace, outputs);
   } else if (dtype_ == kNumberTypeInt32) {
     LaunchKernel<int32_t>(inputs, workspace, outputs);
   } else if (dtype_ == kNumberTypeInt8) {
     LaunchKernel<int8_t>(inputs, workspace, outputs);
   } else if (dtype_ == kNumberTypeUInt8) {
     LaunchKernel<uint8_t>(inputs, workspace, outputs);
+  } else if (dtype_ == kNumberTypeUInt16) {
+    LaunchKernel<uint16_t>(inputs, workspace, outputs);
+  } else if (dtype_ == kNumberTypeInt16) {
+    LaunchKernel<int16_t>(inputs, workspace, outputs);
+  } else if (dtype_ == kNumberTypeInt64) {
+    LaunchKernel<int64_t>(inputs, workspace, outputs);
+  } else if (dtype_ == kNumberTypeComplex64) {
+    LaunchKernel<std::complex<float>>(inputs, workspace, outputs);
+  } else if (dtype_ == kNumberTypeComplex128) {
+    LaunchKernel<std::complex<double>>(inputs, workspace, outputs);
   } else {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_
-                      << ", the dtype of input should be in (float16, float32, uint8, int8, int32) on CPU, but got "
+                      << ", the dtype of input should be in (int, uint, float, double, complex) on CPU, but got "
                       << TypeIdToType(dtype_)->ToString();
   }
   return true;

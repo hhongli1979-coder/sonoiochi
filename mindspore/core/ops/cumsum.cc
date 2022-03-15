@@ -49,12 +49,15 @@ AbstractBasePtr CumSumInfer(const abstract::AnalysisEnginePtr &, const Primitive
   for (const auto &item : input_args) {
     MS_EXCEPTION_IF_NULL(item);
   }
+
   // infer shape
   auto out_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
   // infer type
+  (void)CheckAndConvertUtils::CheckTypeValid("axis", input_args[1]->BuildType(), {kInt}, prim_name);
   auto x_type = input_args[0]->BuildType()->cast<TensorTypePtr>()->element();
+  (void)CheckAndConvertUtils::CheckTensorTypeValid("x", input_args[0]->BuildType(), common_valid_types_with_complex, prim_name);
   return std::make_shared<abstract::AbstractTensor>(x_type, out_shape);
 }
-REGISTER_PRIMITIVE_C(kNameCumSum, CumSum);
+REGISTER_PRIMITIVE_EVAL_IMPL(CumSum, prim::kPrimCumSum, CumSumInfer, nullptr, true);
 }  // namespace ops
 }  // namespace mindspore
