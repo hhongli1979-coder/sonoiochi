@@ -24,13 +24,12 @@
 #endif
 
 #include "minddata/dataset/util/status.h"
-#include "core/utils/log_adapter.h"
-#include <iostream>
+
 namespace mindspore {
 namespace dataset {
 const int32_t CenterCropOp::kDefWidth = 0;
 
-Status CenterCropOp::Compute(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output) {
+Status CenterrCropOp::Compute(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output) {
   IO_CHECK(input, output);
   std::string err_msg;
   std::string err_head = "CenterCrop: ";
