@@ -18,9 +18,8 @@ Testing Normalize op in DE
 import numpy as np
 from PIL import Image
 import mindspore.dataset as ds
-import mindspore.dataset.transforms.py_transforms
-import mindspore.dataset.vision.c_transforms as c_vision
-import mindspore.dataset.vision.py_transforms as py_vision
+import mindspore.dataset.transforms.transforms
+import mindspore.dataset.vision.transforms as vision
 from mindspore import log as logger
 from util import diff_mse, save_and_check_md5, visualize_image
 
@@ -42,31 +41,29 @@ def normalize_np(image, mean, std):
     return image
 
 
-def util_test_normalize(mean, std, op_type):
+def util_test_normalize(mean, std, add_to_tensor):
     """
     Utility function for testing Normalize. Input arguments are given by other tests
     """
-    if op_type == "cpp":
+    if not add_to_tensor:
         # define map operations
-        decode_op = c_vision.Decode()
-        normalize_op = c_vision.Normalize(mean, std)
+        decode_op = vision.Decode()
+        normalize_op = vision.Normalize(mean, std, True)
         # Generate dataset
         data = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"], shuffle=False)
         data = data.map(operations=decode_op, input_columns=["image"])
         data = data.map(operations=normalize_op, input_columns=["image"])
-    elif op_type == "python":
+    else:
         # define map operations
         transforms = [
-            py_vision.Decode(),
-            py_vision.ToTensor(),
-            py_vision.Normalize(mean, std)
+            vision.Decode(True),
+            vision.ToTensor(),
+            vision.Normalize(mean, std, False)
         ]
-        transform = mindspore.dataset.transforms.py_transforms.Compose(transforms)
+        transform = mindspore.dataset.transforms.transforms.Compose(transforms)
         # Generate dataset
         data = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"], shuffle=False)
         data = data.map(operations=transform, input_columns=["image"])
-    else:
-        raise ValueError("Wrong parameter value")
     return data
 
 
@@ -75,12 +72,12 @@ def util_test_normalize_grayscale(num_output_channels, mean, std):
     Utility function for testing Normalize. Input arguments are given by other tests
     """
     transforms = [
-        py_vision.Decode(),
-        py_vision.Grayscale(num_output_channels),
-        py_vision.ToTensor(),
-        py_vision.Normalize(mean, std)
+        vision.Decode(True),
+        vision.Grayscale(num_output_channels),
+        vision.ToTensor(),
+        vision.Normalize(mean, std, False)
     ]
-    transform = mindspore.dataset.transforms.py_transforms.Compose(transforms)
+    transform = mindspore.dataset.transforms.transforms.Compose(transforms)
     # Generate dataset
     data = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"], shuffle=False)
     data = data.map(operations=transform, input_columns=["image"])
@@ -95,8 +92,8 @@ def test_normalize_op_c(plot=False):
     mean = [121.0, 115.0, 100.0]
     std = [70.0, 68.0, 71.0]
     # define map operations
-    decode_op = c_vision.Decode()
-    normalize_op = c_vision.Normalize(mean, std)
+    decode_op = vision.Decode()
+    normalize_op = vision.Normalize(mean, std, True)
 
     #  First dataset
     data1 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"], shuffle=False)
@@ -130,11 +127,11 @@ def test_normalize_op_py(plot=False):
     std = [0.275, 0.267, 0.278]
     # define map operations
     transforms = [
-        py_vision.Decode(),
-        py_vision.ToTensor()
+        vision.Decode(True),
+        vision.ToTensor()
     ]
-    transform = mindspore.dataset.transforms.py_transforms.Compose(transforms)
-    normalize_op = py_vision.Normalize(mean, std)
+    transform = mindspore.dataset.transforms.transforms.Compose(transforms)
+    normalize_op = vision.Normalize(mean, std, False)
 
     #  First dataset
     data1 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"], shuffle=False)
@@ -169,7 +166,7 @@ def test_decode_op():
                                shuffle=False)
 
     # define map operations
-    decode_op = c_vision.Decode()
+    decode_op = vision.Decode()
 
     # apply map operations on images
     data1 = data1.map(operations=decode_op, input_columns=["image"])
@@ -191,8 +188,8 @@ def test_decode_normalize_op():
                                shuffle=False)
 
     # define map operations
-    decode_op = c_vision.Decode()
-    normalize_op = c_vision.Normalize([121.0, 115.0, 100.0], [70.0, 68.0, 71.0])
+    decode_op = vision.Decode()
+    normalize_op = vision.Normalize([121.0, 115.0, 100.0], [70.0, 68.0, 71.0], True)
 
     # apply map operations on images
     data1 = data1.map(operations=[decode_op, normalize_op], input_columns=["image"])
@@ -210,12 +207,12 @@ def test_normalize_md5_01():
     expected to pass
     """
     logger.info("test_normalize_md5_01")
-    data_c = util_test_normalize([121.0, 115.0, 100.0], [70.0, 68.0, 71.0], "cpp")
-    data_py = util_test_normalize([0.475, 0.45, 0.392], [0.275, 0.267, 0.278], "python")
+    data_c = util_test_normalize([121.0, 115.0, 100.0], [70.0, 68.0, 71.0], False)
+    data_py = util_test_normalize([0.475, 0.45, 0.392], [0.275, 0.267, 0.278], True)
 
     # check results with md5 comparison
     filename1 = "normalize_01_c_result.npz"
-    filename2 = "normalize_01_py_result.npz"
+    filename2 = "normalize_01_to_tensor_result.npz"
     save_and_check_md5(data_c, filename1, generate_golden=GENERATE_GOLDEN)
     save_and_check_md5(data_py, filename2, generate_golden=GENERATE_GOLDEN)
 
@@ -226,10 +223,10 @@ def test_normalize_md5_02():
     expected to pass
     """
     logger.info("test_normalize_md5_02")
-    data_py = util_test_normalize([0.475], [0.275], "python")
+    data_py = util_test_normalize([0.475], [0.275], True)
 
     # check results with md5 comparison
-    filename2 = "normalize_02_py_result.npz"
+    filename2 = "normalize_02_to_tensor_result.npz"
     save_and_check_md5(data_py, filename2, generate_golden=GENERATE_GOLDEN)
 
 
@@ -240,7 +237,7 @@ def test_normalize_exception_unequal_size_c():
     """
     logger.info("test_normalize_exception_unequal_size_c")
     try:
-        _ = c_vision.Normalize([100, 250, 125], [50, 50, 75, 75])
+        _ = vision.Normalize([100, 250, 125], [50, 50, 75, 75])
     except ValueError as e:
         logger.info("Got an exception in DE: {}".format(str(e)))
         assert str(e) == "Length of mean and std must be equal."
@@ -253,12 +250,12 @@ def test_normalize_exception_out_of_range_c():
     """
     logger.info("test_normalize_exception_out_of_range_c")
     try:
-        _ = c_vision.Normalize([256, 250, 125], [50, 75, 75])
+        _ = vision.Normalize([256, 250, 125], [50, 75, 75])
     except ValueError as e:
         logger.info("Got an exception in DE: {}".format(str(e)))
         assert "not within the required interval" in str(e)
     try:
-        _ = c_vision.Normalize([255, 250, 125], [0, 75, 75])
+        _ = vision.Normalize([255, 250, 125], [0, 75, 75])
     except ValueError as e:
         logger.info("Got an exception in DE: {}".format(str(e)))
         assert "not within the required interval" in str(e)
@@ -271,7 +268,7 @@ def test_normalize_exception_unequal_size_py():
     """
     logger.info("test_normalize_exception_unequal_size_py")
     try:
-        _ = py_vision.Normalize([0.50, 0.30, 0.75], [0.18, 0.32, 0.71, 0.72])
+        _ = vision.Normalize([0.50, 0.30, 0.75], [0.18, 0.32, 0.71, 0.72])
     except ValueError as e:
         logger.info("Got an exception in DE: {}".format(str(e)))
         assert str(e) == "Length of mean and std must be equal."
@@ -283,12 +280,12 @@ def test_normalize_exception_invalid_size_py():
     expected to raise RuntimeError
     """
     logger.info("test_normalize_exception_invalid_size_py")
-    data = util_test_normalize([0.75, 0.25], [0.18, 0.32], "python")
+    data = util_test_normalize([0.75, 0.25], [0.18, 0.32], True)
     try:
         _ = data.create_dict_iterator(num_epochs=1).__next__()
     except RuntimeError as e:
         logger.info("Got an exception in DE: {}".format(str(e)))
-        assert "Length of mean and std must both be 1 or" in str(e)
+        assert "Normalize: number of channels does not match the size of mean and std vectors" in str(e)
 
 
 def test_normalize_exception_invalid_range_py():
@@ -298,7 +295,7 @@ def test_normalize_exception_invalid_range_py():
     """
     logger.info("test_normalize_exception_invalid_range_py")
     try:
-        _ = py_vision.Normalize([0.75, 1.25, 0.5], [0.1, 0.18, 1.32])
+        _ = vision.Normalize([0.75, 1.25, 0.5], [0.1, 0.18, 1.32])
     except ValueError as e:
         logger.info("Got an exception in DE: {}".format(str(e)))
         assert "Input mean_value is not within the required interval of [0.0, 1.0]." in str(e)
@@ -312,7 +309,7 @@ def test_normalize_grayscale_md5_01():
     logger.info("test_normalize_grayscale_md5_01")
     data = util_test_normalize_grayscale(1, [0.5], [0.175])
     # check results with md5 comparison
-    filename = "normalize_03_py_result.npz"
+    filename = "normalize_03_to_tensor_result.npz"
     save_and_check_md5(data, filename, generate_golden=GENERATE_GOLDEN)
 
 
@@ -324,7 +321,7 @@ def test_normalize_grayscale_md5_02():
     logger.info("test_normalize_grayscale_md5_02")
     data = util_test_normalize_grayscale(3, [0.5, 0.5, 0.5], [0.175, 0.235, 0.512])
     # check results with md5 comparison
-    filename = "normalize_04_py_result.npz"
+    filename = "normalize_04_to_tensor_result.npz"
     save_and_check_md5(data, filename, generate_golden=GENERATE_GOLDEN)
 
 
@@ -346,7 +343,7 @@ def test_multiple_channels():
 
     def util_test(item, mean, std):
         data = ds.NumpySlicesDataset([item], shuffle=False)
-        data = data.map(c_vision.Normalize(mean, std))
+        data = data.map(vision.Normalize(mean, std, True))
         for d in data.create_tuple_iterator(num_epochs=1, output_numpy=True):
             actual = d[0]
             mean = np.array(mean, dtype=item.dtype)
@@ -381,7 +378,7 @@ def test_normalize_c_eager():
     img_in = Image.open("../data/dataset/apple.jpg").convert("RGB")
     mean_vec = [1, 100, 255]
     std_vec = [1, 20, 255]
-    normalize_op = c_vision.Normalize(mean=mean_vec, std=std_vec)
+    normalize_op = vision.Normalize(mean=mean_vec, std=std_vec)
     img_out = normalize_op(img_in)
     assert img_out is not None
 
@@ -393,12 +390,82 @@ def test_normalize_py_eager():
     Expectation: Receive non-None output image from op
     """
     img_in = Image.open("../data/dataset/apple.jpg").convert("RGB")
-    img_in = py_vision.ToTensor()(img_in)
+    img_in = vision.ToTensor()(img_in)
     mean_vec = [0.1, 0.5, 1.0]
     std_vec = [0.1, 0.4, 1.0]
-    normalize_op = py_vision.Normalize(mean=mean_vec, std=std_vec)
+    normalize_op = vision.Normalize(mean=mean_vec, std=std_vec, is_hwc=False)
     img_out = normalize_op(img_in)
     assert img_out is not None
+
+
+def test_normalize_op_comp_chw():
+    """
+    Feature: Normalize with CHW input
+    Description: Test Normalize in python and c++ transformations with CHW input
+    Expectation: Normalize CHW input is supported for both totensor(python) and HWC2CHW(C++).
+    """
+    logger.info("Test Normalize in python and c++ with CHW input")
+    mean = [0.475, 0.45, 0.392]
+    std = [0.275, 0.267, 0.278]
+    # define map operations
+    transforms = [
+        vision.Decode(True),
+        vision.ToTensor()
+    ]
+    transform = mindspore.dataset.transforms.transforms.Compose(transforms)
+    normalize_op = vision.Normalize(mean, std, False)
+
+    #  First dataset
+    data1 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"], shuffle=False)
+    data1 = data1.map(operations=transform, input_columns=["image"])
+    data1 = data1.map(operations=normalize_op, input_columns=["image"])
+
+    #  Second dataset
+    data2 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"], shuffle=False)
+    data2 = data2.map(operations=vision.Decode(), input_columns=["image"])
+    data2 = data2.map(operations=vision.HWC2CHW(), input_columns=["image"])
+    data2 = data2.map(operations=vision.Normalize(mean, std, False), input_columns=["image"])
+
+    num_iter = 0
+    for item1, item2 in zip(data1.create_dict_iterator(num_epochs=1, output_numpy=True),
+                            data2.create_dict_iterator(num_epochs=1, output_numpy=True)):
+        image_de_normalized = item1["image"]
+        image_np_normalized = item2["image"]/255
+        mse = diff_mse(image_de_normalized, image_np_normalized)
+        logger.info("image_{}, mse: {}".format(num_iter + 1, mse))
+        assert mse < 0.01
+
+
+def test_normalize_op_comp_hwc():
+    """
+    Test Normalize in python and c++ transformations with HWC input
+    """
+    logger.info("Test Normalize in python and c++ with HWC input")
+    mean = [121.0, 115.0, 100.0]
+    std = [90.0, 68.0, 91.0]
+    # define map operations
+    transforms = [
+        vision.Decode(),
+        vision.Normalize(mean, std, True)
+    ]
+    transform = mindspore.dataset.transforms.transforms.Compose(transforms)
+    #  First dataset
+    data1 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"], shuffle=False)
+    data1 = data1.map(operations=transform, input_columns=["image"])
+
+    #  Second dataset
+    data2 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"], shuffle=False)
+    data2 = data2.map(operations=vision.Decode(), input_columns=["image"])
+    data2 = data2.map(operations=vision.Normalize(mean, std, True), input_columns=["image"])
+
+    num_iter = 0
+    for item1, item2 in zip(data1.create_dict_iterator(num_epochs=1, output_numpy=True),
+                            data2.create_dict_iterator(num_epochs=1, output_numpy=True)):
+        image_de_normalized = item1["image"]
+        image_np_normalized = item2["image"]
+        mse = diff_mse(image_de_normalized, image_np_normalized)
+        logger.info("image_{}, mse: {}".format(num_iter + 1, mse))
+        assert mse < 0.01
 
 
 if __name__ == "__main__":
@@ -417,3 +484,5 @@ if __name__ == "__main__":
     test_normalize_grayscale_exception()
     test_normalize_c_eager()
     test_normalize_py_eager()
+    test_normalize_op_comp_chw()
+    test_normalize_op_comp_hwc()

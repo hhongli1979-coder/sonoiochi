@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -28,7 +28,7 @@ namespace dataset {
 class NormalizePadOp : public TensorOp {
  public:
   NormalizePadOp(float mean_r, float mean_g, float mean_b, float std_r, float std_g, float std_b,
-                 std::string dtype = "float32");
+                 std::string dtype = "float32", bool is_hwc = true);
 
   ~NormalizePadOp() override = default;
 
@@ -42,6 +42,7 @@ class NormalizePadOp : public TensorOp {
   std::shared_ptr<Tensor> mean_;
   std::shared_ptr<Tensor> std_;
   std::string dtype_;
+  bool is_hwc_;
 };
 }  // namespace dataset
 }  // namespace mindspore

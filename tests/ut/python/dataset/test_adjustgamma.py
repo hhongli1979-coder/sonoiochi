@@ -20,9 +20,9 @@ from numpy.testing import assert_allclose
 import PIL
 
 import mindspore.dataset as ds
-import mindspore.dataset.transforms.py_transforms
-import mindspore.dataset.vision.py_transforms as F
-import mindspore.dataset.vision.c_transforms as C
+import mindspore.dataset.transforms.transforms
+import mindspore.dataset.vision.transforms as F
+import mindspore.dataset.vision.transforms as C
 from mindspore import log as logger
 
 DATA_DIR = "../data/dataset/testImageNetData/train/"
@@ -137,8 +137,8 @@ def test_adjust_gamma_invalid_gamma_param_py():
     logger.info("Test AdjustGamma python Op with invalid ignore parameter")
     try:
         data_set = ds.ImageFolderDataset(dataset_dir=DATA_DIR, shuffle=False)
-        trans = mindspore.dataset.transforms.py_transforms.Compose([
-            F.Decode(),
+        trans = mindspore.dataset.transforms.transforms.Compose([
+            F.Decode(True),
             F.Resize((224, 224)),
             F.AdjustGamma(gamma=-10.0),
             F.ToTensor()
@@ -149,8 +149,8 @@ def test_adjust_gamma_invalid_gamma_param_py():
         assert "Input is not within the required interval of " in str(error)
     try:
         data_set = ds.ImageFolderDataset(dataset_dir=DATA_DIR, shuffle=False)
-        trans = mindspore.dataset.transforms.py_transforms.Compose([
-            F.Decode(),
+        trans = mindspore.dataset.transforms.transforms.Compose([
+            F.Decode(True),
             F.Resize((224, 224)),
             F.AdjustGamma(gamma=[1, 2]),
             F.ToTensor()
@@ -185,8 +185,8 @@ def test_adjust_gamma_invalid_gain_param_py():
     logger.info("Test AdjustGamma python Op with invalid gain parameter")
     try:
         data_set = ds.ImageFolderDataset(dataset_dir=DATA_DIR, shuffle=False)
-        trans = mindspore.dataset.transforms.py_transforms.Compose([
-            F.Decode(),
+        trans = mindspore.dataset.transforms.transforms.Compose([
+            F.Decode(True),
             F.Resize((224, 224)),
             F.AdjustGamma(gamma=10.0, gain=[1, 10]),
             F.ToTensor()
@@ -203,7 +203,7 @@ def test_adjust_gamma_pipeline_c():
     """
     # First dataset
     transforms1 = [C.Decode(), C.Resize([64, 64])]
-    transforms1 = mindspore.dataset.transforms.py_transforms.Compose(
+    transforms1 = mindspore.dataset.transforms.transforms.Compose(
         transforms1)
     ds1 = ds.TFRecordDataset(DATA_DIR_2,
                              SCHEMA_DIR,
@@ -217,7 +217,7 @@ def test_adjust_gamma_pipeline_c():
         C.Resize([64, 64]),
         C.AdjustGamma(1.0, 1.0)
     ]
-    transform2 = mindspore.dataset.transforms.py_transforms.Compose(
+    transform2 = mindspore.dataset.transforms.transforms.Compose(
         transforms2)
     ds2 = ds.TFRecordDataset(DATA_DIR_2,
                              SCHEMA_DIR,
@@ -243,8 +243,8 @@ def test_adjust_gamma_pipeline_py():
     Test AdjustGamma python Op Pipeline
     """
     # First dataset
-    transforms1 = [F.Decode(), F.Resize([64, 64]), F.ToTensor()]
-    transforms1 = mindspore.dataset.transforms.py_transforms.Compose(
+    transforms1 = [F.Decode(True), F.Resize([64, 64]), F.ToTensor()]
+    transforms1 = mindspore.dataset.transforms.transforms.Compose(
         transforms1)
     ds1 = ds.TFRecordDataset(DATA_DIR_2,
                              SCHEMA_DIR,
@@ -254,12 +254,12 @@ def test_adjust_gamma_pipeline_py():
 
     # Second dataset
     transforms2 = [
-        F.Decode(),
+        F.Decode(True),
         F.Resize([64, 64]),
         F.AdjustGamma(1.0, 1.0),
         F.ToTensor()
     ]
-    transform2 = mindspore.dataset.transforms.py_transforms.Compose(
+    transform2 = mindspore.dataset.transforms.transforms.Compose(
         transforms2)
     ds2 = ds.TFRecordDataset(DATA_DIR_2,
                              SCHEMA_DIR,
@@ -285,8 +285,8 @@ def test_adjust_gamma_pipeline_py_gray():
     Test AdjustGamma python Op Pipeline 1-channel
     """
     # First dataset
-    transforms1 = [F.Decode(), F.Resize([64, 64]), F.Grayscale(), F.ToTensor()]
-    transforms1 = mindspore.dataset.transforms.py_transforms.Compose(
+    transforms1 = [F.Decode(True), F.Resize([64, 64]), F.Grayscale(), F.ToTensor()]
+    transforms1 = mindspore.dataset.transforms.transforms.Compose(
         transforms1)
     ds1 = ds.TFRecordDataset(DATA_DIR_2,
                              SCHEMA_DIR,
@@ -296,13 +296,13 @@ def test_adjust_gamma_pipeline_py_gray():
 
     # Second dataset
     transforms2 = [
-        F.Decode(),
+        F.Decode(True),
         F.Resize([64, 64]),
         F.Grayscale(),
         F.AdjustGamma(1.0, 1.0),
         F.ToTensor()
     ]
-    transform2 = mindspore.dataset.transforms.py_transforms.Compose(
+    transform2 = mindspore.dataset.transforms.transforms.Compose(
         transforms2)
     ds2 = ds.TFRecordDataset(DATA_DIR_2,
                              SCHEMA_DIR,

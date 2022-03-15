@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -39,7 +39,7 @@ TEST_F(MindDataTestNormalizeOP, TestOp) {
   std::vector<float> std = {70.0, 68.0, 71.0};
 
   // Normalize Op
-  std::unique_ptr<NormalizeOp> op(new NormalizeOp(mean, std));
+  std::unique_ptr<NormalizeOp> op(new NormalizeOp(mean, std, true));
   EXPECT_TRUE(op->OneToOne());
   Status s = op->Compute(input_tensor_, &output_tensor);
   EXPECT_TRUE(s.IsOk());

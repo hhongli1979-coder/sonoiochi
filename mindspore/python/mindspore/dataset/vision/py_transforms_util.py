@@ -1,4 +1,4 @@
-# Copyright 2019 Huawei Technologies Co., Ltd
+# Copyright 2019-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -41,7 +41,7 @@ def is_pil(img):
     return isinstance(img, Image.Image)
 
 
-def normalize(img, mean, std, pad_channel=False, dtype="float32"):
+def normalize(img, mean, std, is_hwc = False, pad_channel=False, dtype="float32"):
     """
     Normalize the image between [0, 1] with respect to mean and standard deviation.
 
@@ -49,8 +49,9 @@ def normalize(img, mean, std, pad_channel=False, dtype="float32"):
         img (numpy.ndarray): Image array of shape CHW to be normalized.
         mean (list): List of mean values for each channel, w.r.t channel order.
         std (list): List of standard deviations for each channel, w.r.t. channel order.
-        pad_channel (bool): Whether to pad a extra channel with value zero.
-        dtype (str): Output datatype of normalize, only worked when pad_channel is True. (default is "float32")
+        is_hwc (bool): Whether the input image is in HWC format. Default is False.
+        pad_channel (bool): Whether to pad a extra channel with value zero. Default is False.
+        dtype (str): Output datatype of normalize, only worked when pad_channel is True. Default is "float32".
 
     Returns:
         img (numpy.ndarray), Normalized image.
@@ -64,9 +65,11 @@ def normalize(img, mean, std, pad_channel=False, dtype="float32"):
     if np.issubdtype(img.dtype, np.integer):
         raise NotImplementedError("Unsupported image datatype: [{}], pls execute [ToTensor] before [Normalize]."
                                   .format(img.dtype))
-
-    num_channels = img.shape[0]  # shape is (C, H, W)
-
+    if is_hwc:
+        channel_index = 2
+    else:
+        channel_index = 0
+    num_channels = img.shape[channel_index]
     if len(mean) != len(std):
         raise ValueError("Length of mean and std must be equal.")
     # if length equal to 1, adjust the mean and std arrays to have the correct
@@ -81,10 +84,16 @@ def normalize(img, mean, std, pad_channel=False, dtype="float32"):
     mean = np.array(mean, dtype=img.dtype)
     std = np.array(std, dtype=img.dtype)
 
-    image = (img - mean[:, None, None]) / std[:, None, None]
+    if is_hwc:
+        image = (img - mean[None, None, :]) / std[None, None, :]
+    else:
+        image = (img - mean[:, None, None]) / std[:, None, None]
     if pad_channel:
-        zeros = np.zeros([1, image.shape[1], image.shape[2]], dtype=np.float32)
-        image = np.concatenate((image, zeros), axis=0)
+        if is_hwc:
+            zeros = np.zeros([image.shape[0], image.shape[1], 1], dtype=np.float32)
+        else:
+            zeros = np.zeros([1, image.shape[1], image.shape[2]], dtype=np.float32)
+        image = np.concatenate((image, zeros), axis=channel_index)
         if dtype == "float16":
             image = image.astype(np.float16)
     return image
@@ -1000,13 +1009,17 @@ def perspective(img, start_points, end_points, interpolation=Inter.BICUBIC):
     return img.transform(img.size, Image.PERSPECTIVE, coeffs, interpolation)
 
 
-def get_erase_params(np_img, scale, ratio, value, bounded, max_attempts):
-    """Helper function to get parameters for RandomErasing/Cutout.
+def get_erase_params(np_img, scale, ratio, value, bounded, max_attempts, is_hwc):
+    """
+    Helper function to get parameters for RandomErasing/CutOut.
     """
     if not is_numpy(np_img):
         raise TypeError('img should be NumPy array. Got {}.'.format(type(np_img)))
 
-    image_c, image_h, image_w = np_img.shape
+    if is_hwc:
+        image_h, image_w, image_c = np_img.shape
+    else:
+        image_c, image_h, image_w = np_img.shape
     area = image_h * image_w
 
     for _ in range(max_attempts):
@@ -1014,7 +1027,10 @@ def get_erase_params(np_img, scale, ratio, value, bounded, max_attempts):
         aspect_ratio = random.uniform(ratio[0], ratio[1])
         erase_w = int(round(math.sqrt(erase_area * aspect_ratio)))
         erase_h = int(round(erase_w / aspect_ratio))
-        erase_shape = (image_c, erase_h, erase_w)
+        if is_hwc:
+            erase_shape = (erase_h, erase_w, image_c)
+        else:
+            erase_shape = (image_c, erase_h, erase_w)
 
         if erase_h < image_h and erase_w < image_w:
             if bounded:
@@ -1050,7 +1066,7 @@ def get_erase_params(np_img, scale, ratio, value, bounded, max_attempts):
     return 0, 0, image_h, image_w, np_img
 
 
-def erase(np_img, i, j, height, width, erase_value, inplace=False):
+def erase(np_img, i, j, height, width, erase_value, is_hwc, inplace=False):
     """
     Erase the pixels, within a selected rectangle region, to the given value. Applied on the input NumPy image array.
 
@@ -1072,7 +1088,10 @@ def erase(np_img, i, j, height, width, erase_value, inplace=False):
     if not inplace:
         np_img = np_img.copy()
     # (i, j) here are the coordinates of axes (height, width) as in CHW
-    np_img[:, i:i + height, j:j + width] = erase_value
+    if is_hwc:
+        np_img[i:i + height, j:j + width, :] = erase_value
+    else:
+        np_img[:, i:i + height, j:j + width] = erase_value
     return np_img
 
 

@@ -257,8 +257,8 @@ class Cutout(py_transforms.PyTensorOperation):
 
         for _ in range(self.num_patches):
             i, j, erase_h, erase_w, erase_value = util.get_erase_params(np_img, (scale, scale), (1, 1), 0, bounded,
-                                                                        1)
-            np_img = util.erase(np_img, i, j, erase_h, erase_w, erase_value)
+                                                                        1, False)
+            np_img = util.erase(np_img, i, j, erase_h, erase_w, erase_value, False)
         return np_img
 
 
@@ -722,7 +722,7 @@ class Normalize(py_transforms.PyTensorOperation):
         Returns:
             numpy.ndarray, normalized numpy.ndarray.
         """
-        return util.normalize(img, self.mean, self.std)
+        return util.normalize(img, self.mean, self.std, False)
 
 
 class NormalizePad(py_transforms.PyTensorOperation):
@@ -790,7 +790,7 @@ class NormalizePad(py_transforms.PyTensorOperation):
         Returns:
             numpy.ndarray, normalized and padded numpy.ndarray.
         """
-        return util.normalize(img, self.mean, self.std, pad_channel=True, dtype=self.dtype)
+        return util.normalize(img, self.mean, self.std, is_hwc=False, pad_channel=True, dtype=self.dtype)
 
 
 class Pad(py_transforms.PyTensorOperation):
@@ -1231,8 +1231,8 @@ class RandomErasing(py_transforms.PyTensorOperation):
         bounded = True
         if self.prob > random.random():
             i, j, erase_h, erase_w, erase_value = util.get_erase_params(np_img, self.scale, self.ratio,
-                                                                        self.value, bounded, self.max_attempts)
-            return util.erase(np_img, i, j, erase_h, erase_w, erase_value, self.inplace)
+                                                                        self.value, bounded, self.max_attempts, False)
+            return util.erase(np_img, i, j, erase_h, erase_w, erase_value, False, self.inplace)
         return np_img
 
 
