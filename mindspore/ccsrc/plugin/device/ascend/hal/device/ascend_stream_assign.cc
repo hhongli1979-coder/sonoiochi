@@ -307,6 +307,7 @@ void AscendStreamAssign::AssignStream(const NotNull<KernelGraphPtr> &graph_ptr) 
   PrintStreamGroups();
   FindEventRelations(graph_ptr);
   PROF_END(assign_stream);
+  MS_LOG(INFO) << "Baseline case.";
   MS_LOG(INFO) << "Status record: end assign stream. graph id: " << graph_ptr->graph_id();
 }
 
