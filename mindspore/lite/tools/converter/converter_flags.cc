@@ -351,17 +351,15 @@ int Flags::InitPreInference() {
 
 int Flags::InitNoFusion() {
   if (this->noFusionStr == "true") {
-    this-> disableFusion = true;
+    this->disableFusion = true;
   } else if (this->noFusionStr == "false") {
-    this-> disableFusion = false;
+    this->disableFusion = false;
   } else {
     std::cerr << "INPUT ILLEGAL: NoFusion must be true|false " << std::endl;
     return RET_INPUT_PARAM_INVALID;
   }
   return RET_OK;
 }
-
-
 
 int Flags::InitEncrypt() {
   if (this->encryptionStr == "true") {
