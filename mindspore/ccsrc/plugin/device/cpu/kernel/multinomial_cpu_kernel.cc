@@ -15,22 +15,29 @@
  */
 
 #include "plugin/device/cpu/kernel/multinomial_cpu_kernel.h"
+#include <Eigen/Dense>
 #include <algorithm>
+#include <random>
+#include <cmath>
+#include <iostream>
+#include <iterator>
+#include <limits>
+#include <string>
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
+#include "plugin/device/cpu/kernel/cpu_kernel.h"
+#include "plugin/factory/ms_factory.h"
 
 namespace mindspore {
 namespace kernel {
-void MultinomialCpuKernel::InitKernel(const CNodePtr &kernel_node) {
+
+void MultinomialCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
   kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
   input_shape_ = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
+  output_dtype_ = AnfAlgo::GetOutputDeviceDataType(kernel_node, 0);
+  input0_dtype_ = AnfAlgo::GetInputDeviceDataType(kernel_node, 0);
+  input1_dtype_ = AnfAlgo::GetInputDeviceDataType(kernel_node, 1);
 
-  // The dimensions of input tensor must be 1 or 2, with data type of float32.
-  if (input_shape_.size() == 1) {
-    workspace_size_list_.push_back(input_shape_[0] * sizeof(float));
-  } else if (input_shape_.size() == 2) {
-    workspace_size_list_.push_back(input_shape_[1] * sizeof(float));
-  }
 
   seed_ = static_cast<int>(GetValue<int64_t>(common::AnfAlgo::GetCNodePrimitive(kernel_node)->GetAttr("seed")));
   seed2_ = static_cast<int>(GetValue<int64_t>(common::AnfAlgo::GetCNodePrimitive(kernel_node)->GetAttr("seed2")));
@@ -46,9 +53,21 @@ void MultinomialCpuKernel::InitKernel(const CNodePtr &kernel_node) {
   rng_.seed(LongToUlong(RNG_seed));
 }
 
-bool MultinomialCpuKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
-                                  const std::vector<kernel::AddressPtr> &workspace,
-                                  const std::vector<kernel::AddressPtr> &outputs) {
+template <typename T_in, typename T_out>
+bool MultinomialCpuKernelMod::MultinomialCompute(const std::vector<kernel::AddressPtr> &inputs,
+                                                 const std::vector<kernel::AddressPtr> &workspace,
+                                                 const std::vector<kernel::AddressPtr> &outputs) {
+  std::cout << "=============Enter Compute function=================" << std::endl;
+  std::cout << "=============Enter Compute function=================" << std::endl;
+  std::cout << "=============Enter Compute function=================" << std::endl;
+
+  // The dimensions of input tensor must be 1 or 2, with data type of float32.
+  if (input_shape_.size() == 1) {
+    workspace_size_list_.push_back(input_shape_[0] * sizeof(T_in));
+  } else if (input_shape_.size() == 2) {
+    workspace_size_list_.push_back(input_shape_[1] * sizeof(T_in));
+  }
+
   if (inputs.size() != 2) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of inputs should be 2, but got " << inputs.size()
                       << "input(s).";
@@ -66,10 +85,10 @@ bool MultinomialCpuKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
   MS_EXCEPTION_IF_NULL(workspace[0]);
   MS_EXCEPTION_IF_NULL(outputs[0]);
 
-  float *input_tensor = reinterpret_cast<float *>(inputs[0]->addr);
+  auto *input_tensor = reinterpret_cast<T_in *>(inputs[0]->addr);
   int num_sample = reinterpret_cast<int *>(inputs[1]->addr)[0];
-  int *output = reinterpret_cast<int *>(outputs[0]->addr);
-  float *cumulative_value = reinterpret_cast<float *>(workspace[0]->addr);
+  auto *output = reinterpret_cast<T_out *>(outputs[0]->addr);
+  auto *cumulative_value = reinterpret_cast<double *>(workspace[0]->addr);
 
   MS_EXCEPTION_IF_NULL(input_tensor);
   MS_EXCEPTION_IF_NULL(output);
@@ -83,15 +102,15 @@ bool MultinomialCpuKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
 
   for (int i = 0; i < num_row; ++i) {
     // Compute the cumulative array.
-    cumulative_value[i * num_col] = input_tensor[i * num_col];
+    cumulative_value[i * num_col] = static_cast<double>(input_tensor[i * num_col]);
     for (int j = 1; j < num_col; ++j) {
       size_t index = i * num_col + j;
-      cumulative_value[index] = cumulative_value[index - 1] + input_tensor[index];
+      cumulative_value[index] = cumulative_value[index - 1] + static_cast<double>(input_tensor[index]);
     }
 
     // Normalize the cumulative array.
-    float sum = cumulative_value[(i + 1) * num_col - 1];
-    if (sum != 0) {
+    double sum = cumulative_value[(i + 1) * num_col - 1];
+    if (sum != 0.0) {
       for (int k = 0; k < num_col; ++k) {
         size_t index = i * num_col + k;
         cumulative_value[index] /= sum;
@@ -99,7 +118,7 @@ bool MultinomialCpuKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
     }
 
     // Initialize random generator.
-    std::uniform_real_distribution<float> dist(0.0, 1.0);
+    std::uniform_real_distribution<double> dist(0.0, 1.0);
 
     // Sample data from cumulative array.
     for (int n = 0; n < num_sample; ++n) {
@@ -109,7 +128,7 @@ bool MultinomialCpuKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
 
       while (end - begin > 0) {
         int pivot = begin + (end - begin) / 2;
-        float pivot_prob = cumulative_value[i * num_col + pivot];
+        auto pivot_prob = cumulative_value[i * num_col + pivot];
         if (pivot_prob > rand_prob) {
           end = pivot;
         } else {
@@ -119,9 +138,47 @@ bool MultinomialCpuKernel::Launch(const std::vector<kernel::AddressPtr> &inputs,
       output[i * num_sample + n] = begin;
     }
   }
+  std::cout << "=============Finish Compute function=================" << std::endl;
   return true;
 }
 
-MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, Multinomial, MultinomialCpuKernel);
+bool MultinomialCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs,
+                                     const std::vector<kernel::AddressPtr> &workspace,
+                                     const std::vector<kernel::AddressPtr> &outputs) {
+  if (input0_dtype_ == kNumberTypeFloat16 && input1_dtype_ == kNumberTypeInt32 && output_dtype_ == kNumberTypeInt32) {
+    return MultinomialCompute<float16, int32_t>(inputs, outputs, workspace);
+  } else if (input0_dtype_ == kNumberTypeFloat32 && input1_dtype_ == kNumberTypeInt32 &&
+             output_dtype_ == kNumberTypeInt32) {
+    return MultinomialCompute<float, int32_t>(inputs, outputs, workspace);
+  } else if (input0_dtype_ == kNumberTypeFloat64 && input1_dtype_ == kNumberTypeInt32 &&
+             output_dtype_ == kNumberTypeInt32) {
+    return MultinomialCompute<double, int32_t>(inputs, outputs, workspace);
+  } else if (input0_dtype_ == kNumberTypeFloat16 && input1_dtype_ == kNumberTypeInt32 &&
+             output_dtype_ == kNumberTypeInt64) {
+    return MultinomialCompute<float16, int64_t>(inputs, outputs, workspace);
+  } else if (input0_dtype_ == kNumberTypeFloat32 && input1_dtype_ == kNumberTypeInt32 &&
+             output_dtype_ == kNumberTypeInt64) {
+    return MultinomialCompute<float, int64_t>(inputs, outputs, workspace);
+  } else if (input0_dtype_ == kNumberTypeFloat64 && input1_dtype_ == kNumberTypeInt32 &&
+             output_dtype_ == kNumberTypeInt64) {
+    return MultinomialCompute<double, int64_t>(inputs, outputs, workspace);
+  } else {
+    MS_LOG(EXCEPTION) << "unsupported datatype";
+  }
+  return true;
+}
+
+std::vector<KernelAttr> MultinomialCpuKernelMod::GetOpSupport() {
+  static std::vector<KernelAttr> support_list = {
+    KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32),
+    KernelAttr().AddInputAttr(kNumberTypeFloat16).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32),
+    KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32),
+    KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt64),
+    KernelAttr().AddInputAttr(kNumberTypeFloat16).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt64),
+    KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt64)};
+  return support_list;
+}
+
+MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, Multinomial, MultinomialCpuKernelMod);
 }  // namespace kernel
 }  // namespace mindspore
