@@ -354,13 +354,6 @@ void AscendDeviceContext::UpdateExecOrder(const KernelGraphPtr &graph) const {
   node_atomics_.clear();
 }
 
-void AscendDeviceContext::GenKernelEvents(const NotNull<KernelGraphPtr> &root_graph) const {
-  MS_LOG(INFO) << "Start GenKernelEvents for graph " << root_graph->graph_id();
-  MS_EXCEPTION_IF_NULL(runtime_instance_);
-  runtime_instance_->GenKernelEventsForMindRT(*root_graph.get());
-  MS_LOG(INFO) << "Finish!";
-}
-
 void AscendDeviceContext::PreprocessBeforeRunGraph(const KernelGraphPtr &graph) const {
   MS_EXCEPTION_IF_NULL(graph);
   MS_LOG(INFO) << "Status record: start preprocess before run graph. graph id: " << graph->graph_id();
@@ -383,6 +376,9 @@ void AscendDeviceContext::PreprocessBeforeRunGraph(const KernelGraphPtr &graph) 
     } else {
       PreprocessBeforeRunSingleOpGraph(graph);
       AscendStreamAssign::GetInstance().AssignStream(NOT_NULL(graph));
+      CreateKernel(graph->execution_order());
+      MS_EXCEPTION_IF_NULL(runtime_instance_);
+      runtime_instance_->SetKernelModRtStream(NOT_NULL(graph));
     }
   } catch (const std::exception &e) {
     ReportErrorMessage();
@@ -738,7 +734,7 @@ void *AscendDeviceContext::GetKernelStream(const CNodePtr &node) const {
     auto stream = kernel_mod->GetStream();
     if (stream == nullptr) {
       stream = compute_stream_;
-      MS_LOG(INFO) << "Assign default compute stream for node " << node->fullname_with_scope();
+      MS_LOG(ERROR) << "Assign default compute stream for node " << node->fullname_with_scope();
     }
     return stream;
   }
@@ -804,7 +800,7 @@ bool AscendDeviceContext::LaunchKernel(const CNodePtr &kernel, const vector<Addr
       dynamic_kernel->Execute();
       dynamic_kernel->PostExecute();
     } else {
-      ret = kernel_mod->Launch(real_inputs, workspace, outputs, compute_stream_);
+      ret = kernel_mod->Launch(real_inputs, workspace, outputs, GetKernelStream(kernel));
       if (!ret) {
         MS_LOG(ERROR) << "Launch kernel failed, kernel full name: " << kernel->fullname_with_scope();
         return false;
@@ -858,7 +854,7 @@ bool AscendDeviceContext::LaunchAtomicClean(const CNodePtr &node, const std::vec
   // Launch Atomic Node
   auto kernel_mod = AnfAlgo::GetKernelMod(atomic_node);
   MS_EXCEPTION_IF_NULL(kernel_mod);
-  return kernel_mod->Launch(atomic_inputs, {}, {}, compute_stream_);
+  return kernel_mod->Launch(atomic_inputs, {}, {}, GetKernelStream(node));
 }
 
 void AscendDeviceContext::InsertEventBeforeRunTask(const KernelGraphPtr &graph) const {
