@@ -306,7 +306,7 @@ Status ModelPool::Init(const std::string &model_path, const std::shared_ptr<Runn
   graph_buf_ = lite::ReadFile(model_path.c_str(), &size);
   if (graph_buf_ == nullptr) {
     MS_LOG(ERROR) << "read file failed.";
-    return kLiteError;
+    return kLiteNullptr;
   }
   auto ret = lite::PackWeightManager::GetInstance()->InitWeightManagerByBuf(graph_buf_);
   if (ret != kSuccess) {
