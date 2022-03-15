@@ -17,9 +17,13 @@
 #ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_EXPM1_CPU_KERNEL_H_
 #define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_EXPM1_CPU_KERNEL_H_
 
+#include <complex>
 #include <vector>
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
 #include "plugin/device/cpu/kernel/cpu_kernel_factory.h"
+
+using complex64 = std::complex<float>;
+using complex128 = std::complex<double>;
 
 namespace mindspore {
 namespace kernel {
@@ -43,9 +47,14 @@ class Expm1CpuKernelMod : public NativeCpuKernelMod {
 
 MS_REG_CPU_KERNEL(Expm1, KernelAttr().AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16),
                   Expm1CpuKernelMod);
-
 MS_REG_CPU_KERNEL(Expm1, KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
                   Expm1CpuKernelMod);
+MS_REG_CPU_KERNEL(Expm1, KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64),
+                  Expm1CpuKernelMod);
+MS_REG_CPU_KERNEL(Expm1, KernelAttr().AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeComplex64),
+                  Expm1CpuKernelMod);
+MS_REG_CPU_KERNEL(Expm1, KernelAttr().AddInputAttr(kNumberTypeComplex128).AddOutputAttr(kNumberTypeComplex128),
+                  Expm1CpuKernelMod);                             
 }  // namespace kernel
 }  // namespace mindspore
 
