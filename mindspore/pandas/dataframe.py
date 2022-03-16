@@ -1196,3 +1196,27 @@ class DataFrame(PlanOpMixin):
         iterator = DataFrameIterator(self, 0, wrap_row)
         for v in iterator:
             yield v
+
+    def get_object_id(self):
+        """Return object id in list when using shard memory backends."""
+        if mpd.config.concurrency not in ['ray', 'yr']:
+            print("Warning: Can only call get_object_id when using ray or yuanrong backend.")
+            return None
+        
+        id_list = []
+        for row in self.backend_frame.partitions:
+            id_row = []
+            for part in row:
+                id_row.append(part.data_id)
+            id_list.append(id_row)
+        return id_list
+
+    def repartition(self, shape):
+        if not isinstance(shape, tuple):
+            raise TypeError(f"Expected a tuple, got {type(shape)}")
+        if len(shape) != 2:
+            raise ValueError(f"Expected a tuple of length 2, got {len(shape)}")
+        for val in shape:
+            if not isinstance(val, int) or val < 1:
+                raise ValueError(f"Repartition shape has to be a positive integer, got '{val}'")
+        self.backend_frame = self.backend_frame.repartition(shape)
