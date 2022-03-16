@@ -324,72 +324,6 @@ bool CheckAndGetDynamicSlice(const AbstractBasePtr &input_arg, const std::string
   }
   return is_dynamic;
 }
-
-abstract::ShapePtr StridedSliceInferShape(const PrimitivePtr &primitive,
-                                          const std::vector<AbstractBasePtr> &input_args) {
-  MS_EXCEPTION_IF_NULL(primitive);
-  auto prim_name = primitive->name();
-  const size_t x_index = 0;
-  auto shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[x_index]->BuildShape());
-  auto x_shape = shape_map[kShape];
-  auto min_shape = shape_map[kMinShape];
-  auto max_shape = shape_map[kMaxShape];
-  bool x_is_dyn =
-    std::any_of(x_shape.begin(), x_shape.end(), [](int64_t value) { return value == abstract::Shape::SHP_ANY; });
-  if (x_is_dyn && (min_shape.size() == 0 || max_shape.size() == 0)) {
-    MS_EXCEPTION(ValueError)
-      << "For '" << prim_name
-      << "', Input x dynamic shape is currently not supported without giving the min and max shape";
-  }
-  ShapeVector begin_v;
-  ShapeVector end_v;
-  ShapeVector strides_v;
-  ShapeVector ret_in_shape;
-  size_t begin_len = 0;
-  size_t end_len = 0;
-  size_t stride_len = 0;
-  const size_t begin_index = 1;
-  const size_t end_index = 2;
-  const size_t stride_index = 3;
-  bool begin_dynamic = CheckAndGetDynamicSlice(input_args[begin_index], "begin", &begin_v, &begin_len);
-  bool end_dynamic = CheckAndGetDynamicSlice(input_args[end_index], "end", &end_v, &end_len);
-  bool stride_dynamic = CheckAndGetDynamicSlice(input_args[stride_index], "strides", &strides_v, &stride_len);
-  if (begin_len != stride_len || end_len != stride_len) {
-    MS_EXCEPTION(ValueError) << "For " << prim_name << ", 'begin', 'end' and 'strides' must be the same length, "
-                             << "but got length of 'begin': " << begin_len << ", 'end': " << end_len
-                             << ", 'strides': " << stride_len;
-  }
-  bool slice_dynamic = false;
-  if (begin_dynamic || end_dynamic || stride_dynamic || x_is_dyn) {
-    slice_dynamic = true;
-  }
-  if (!slice_dynamic) {
-    ret_in_shape = ComputeInferShape(primitive, begin_v, end_v, strides_v, x_shape);
-    bool has_zero_shape = std::any_of(ret_in_shape.begin(), ret_in_shape.end(), [](int64_t i) { return i == 0; });
-    if (has_zero_shape) {
-      MS_LOG(EXCEPTION) << "StridedSlice haven't support zero shape yet, now the out shape is " << ret_in_shape;
-    }
-    return std::make_shared<abstract::Shape>(ret_in_shape);
-  }
-  ret_in_shape = DynamicComputeInferShape(primitive, begin_v, end_v, strides_v, x_shape, begin_len);
-  ShapeVector ret_min_shape(x_shape.size(), 1);
-  ShapeVector ret_max_shape = x_shape;
-  for (size_t i = 0; i < ret_in_shape.size(); i++) {
-    if (ret_in_shape[i] > 0) {
-      ret_min_shape[i] = ret_in_shape[i];
-      ret_max_shape[i] = ret_in_shape[i];
-    } else {
-      ret_min_shape[i] = min_shape[i];
-      ret_max_shape[i] = max_shape[i];
-    }
-  }
-  return std::make_shared<abstract::Shape>(ret_in_shape, ret_min_shape, ret_max_shape);
-}
-
-TypePtr StridedSliceInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
-  const size_t x_index = 0;
-  return CheckAndConvertUtils::GetTensorInputType(primitive->name(), input_args, x_index);
-}
 }  // namespace
 
 void StridedSlice::set_begin_mask(int64_t begin_mask) {
@@ -447,14 +381,6 @@ void StridedSlice::Init(int64_t begin_mask, int64_t end_mask, int64_t ellipsis_m
   this->set_shrink_axis_mask(shrink_axis_mask);
 }
 
-AbstractBasePtr StridedSliceInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                  const std::vector<AbstractBasePtr> &input_args) {
-  MS_EXCEPTION_IF_NULL(primitive);
-  const int64_t input_num = 4;
-  CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, input_num, primitive->name());
-  return std::make_shared<abstract::AbstractTensor>(StridedSliceInferType(primitive, input_args),
-                                                    StridedSliceInferShape(primitive, input_args));
-}
 REGISTER_PRIMITIVE_C(kNameStridedSlice, StridedSlice);
 }  // namespace ops
 }  // namespace mindspore

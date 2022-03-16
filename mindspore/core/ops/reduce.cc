@@ -65,26 +65,6 @@ std::vector<int64_t> infer_shape_reduce(std::vector<int64_t> input_x_shape, cons
   }
   return out_shape;
 }
-
-abstract::ShapePtr ReduceInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
-  auto axis_value = input_args[1]->BuildValue();
-
-  MS_EXCEPTION_IF_NULL(primitive);
-  auto input_x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
-
-  auto keep_dims = GetValue<bool>(primitive->GetAttr(kKeepDims));
-  auto out_shape = infer_shape_reduce(input_x_shape, axis_value, keep_dims);
-
-  return std::make_shared<abstract::Shape>(out_shape);
-}
-
-TypePtr ReduceInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
-  for (const auto &item : input_args) {
-    MS_EXCEPTION_IF_NULL(item);
-  }
-  return CheckAndConvertUtils::CheckTensorTypeValid("input_x", input_args[0]->BuildType(), common_valid_types,
-                                                    prim->name());
-}
 }  // namespace
 
 void Reduce::set_keep_dims(const bool keep_dims) { (void)this->AddAttr(kKeepDims, MakeValue(keep_dims)); }
@@ -93,11 +73,6 @@ bool Reduce::get_keep_dims() const { return GetValue<bool>(GetAttr(kKeepDims)); 
 
 void Reduce::Init(const bool keep_dims) { this->set_keep_dims(keep_dims); }
 
-AbstractBasePtr ReduceInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                            const std::vector<AbstractBasePtr> &input_args) {
-  return std::make_shared<abstract::AbstractTensor>(ReduceInferType(primitive, input_args),
-                                                    ReduceInferShape(primitive, input_args)->shape());
-}
 REGISTER_PRIMITIVE_C(kNameReduce, Reduce);
 }  // namespace ops
 }  // namespace mindspore
