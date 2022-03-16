@@ -24,11 +24,7 @@
 #include <string>
 
 #include "actor/errcode.h"
-#ifdef USE_GLOG
-#include "utils/log_adapter.h"
-#else
 #include "common/log_adapter.h"
-#endif
 namespace mindspore {
 #define FlushHLogCache()
 // Kill the process for safe exiting.
