@@ -67,6 +67,7 @@ if(ENABLE_PYTHON)
     set(DATASET_ENGINE_IR_DATASETOPS_SOURCE_SRC_FILES
             ${DATASET_ENGINE_IR_DATASETOPS_SOURCE_SRC_FILES}
             generator_node.cc
+            mappable_generator_node.cc
             )
 endif()
 

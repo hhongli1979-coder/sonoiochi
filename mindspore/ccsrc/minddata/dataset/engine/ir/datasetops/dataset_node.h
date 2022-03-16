@@ -96,6 +96,7 @@ constexpr char kFakeImageNode[] = "FakeImageDataset";
 constexpr char kFashionMnistNode[] = "FashionMnistDataset";
 constexpr char kFlickrNode[] = "FlickrDataset";
 constexpr char kGeneratorNode[] = "GeneratorDataset";
+constexpr char kMappableGeneratorNode[] = "MappableGeneratorDataset";
 constexpr char kGTZANNode[] = "GTZANDataset";
 constexpr char kImageFolderNode[] = "ImageFolderDataset";
 constexpr char kIMDBNode[] = "IMDBDataset";

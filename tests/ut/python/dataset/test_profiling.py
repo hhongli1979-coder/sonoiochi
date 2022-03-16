@@ -353,7 +353,7 @@ class TestMinddataProfilingManager:
         dataset_iterator_file = str(tmp_path) + "/dataset_iterator_profiling_0.txt"
 
         # Confirm pipeline file and CPU util file each have 3 ops
-        self.confirm_ops_in_pipeline(pipeline_file, 3, ["GeneratorOp", "BatchOp", "ShuffleOp"])
+        self.confirm_ops_in_pipeline(pipeline_file, 3, ["MappableGeneratorOp", "BatchOp", "ShuffleOp"])
         self.confirm_cpuutil(cpu_util_file, 3)
 
         # Confirm dataset iterator file content
@@ -497,7 +497,7 @@ class TestMinddataProfilingManager:
         dataset_iterator_file = str(tmp_path) + "/dataset_iterator_profiling_0.txt"
 
         # Confirm pipeline file and CPU util file each have 3 ops
-        self.confirm_ops_in_pipeline(pipeline_file, 3, ["GeneratorOp", "BatchOp", "EpochCtrlOp"])
+        self.confirm_ops_in_pipeline(pipeline_file, 3, ["MappableGeneratorOp", "BatchOp", "EpochCtrlOp"])
         self.confirm_cpuutil(cpu_util_file, 3)
 
         # Test B - Call create_dict_iterator with num_epochs=1
@@ -518,7 +518,7 @@ class TestMinddataProfilingManager:
         self.md_profiler.save(str(tmp_path))
 
         # Confirm pipeline file and CPU util file each have 2 ops
-        self.confirm_ops_in_pipeline(pipeline_file, 2, ["GeneratorOp", "BatchOp"])
+        self.confirm_ops_in_pipeline(pipeline_file, 2, ["MappableGeneratorOp", "BatchOp"])
         self.confirm_cpuutil(cpu_util_file, 2)
 
         # Confirm dataset iterator file content
@@ -552,7 +552,7 @@ class TestMinddataProfilingManager:
         dataset_iterator_file = str(tmp_path) + "/dataset_iterator_profiling_0.txt"
 
         # Confirm pipeline file and CPU util file each have 2 ops
-        self.confirm_ops_in_pipeline(pipeline_file, 2, ["GeneratorOp", "BatchOp"])
+        self.confirm_ops_in_pipeline(pipeline_file, 2, ["MappableGeneratorOp", "BatchOp"])
         self.confirm_cpuutil(cpu_util_file, 2)
 
         # Test B - Call create_dict_iterator with num_epochs>1
@@ -573,7 +573,7 @@ class TestMinddataProfilingManager:
         self.md_profiler.save(str(tmp_path))
 
         # Confirm pipeline file and CPU util file each have 3 ops
-        self.confirm_ops_in_pipeline(pipeline_file, 3, ["GeneratorOp", "BatchOp", "EpochCtrlOp"])
+        self.confirm_ops_in_pipeline(pipeline_file, 3, ["MappableGeneratorOp", "BatchOp", "EpochCtrlOp"])
         self.confirm_cpuutil(cpu_util_file, 3)
 
         # Confirm dataset iterator file content
@@ -606,7 +606,7 @@ class TestMinddataProfilingManager:
         dataset_iterator_file = str(tmp_path) + "/dataset_iterator_profiling_0.txt"
 
         # Confirm pipeline file and CPU util file each have 2 ops
-        self.confirm_ops_in_pipeline(pipeline_file, 2, ["GeneratorOp", "BatchOp"])
+        self.confirm_ops_in_pipeline(pipeline_file, 2, ["MappableGeneratorOp", "BatchOp"])
         self.confirm_cpuutil(cpu_util_file, 2)
 
         # Test B - Add repeat op to pipeline.  Call create_dict_iterator with 3 ops in pipeline
@@ -626,7 +626,7 @@ class TestMinddataProfilingManager:
         self.md_profiler.save(str(tmp_path))
 
         # Confirm pipeline file and CPU util file each have 3 ops
-        self.confirm_ops_in_pipeline(pipeline_file, 3, ["GeneratorOp", "BatchOp", "RepeatOp"])
+        self.confirm_ops_in_pipeline(pipeline_file, 3, ["MappableGeneratorOp", "BatchOp", "RepeatOp"])
         self.confirm_cpuutil(cpu_util_file, 3)
 
         # Confirm dataset iterator file content
