@@ -19,13 +19,14 @@
 
 #include <vector>
 #include "ir/func_graph.h"
+#include "tools/converter/quantizer/cle_pattern.h"
 
 namespace mindspore::lite::quant {
 class CLEStrategy {
  public:
   explicit CLEStrategy(const FuncGraphPtr &func_graph) : func_graph_(func_graph) {}
 
-  ~CLEStrategy() = default;
+  ~CLEStrategy();
 
   int Run();
 
@@ -35,8 +36,13 @@ class CLEStrategy {
   int WeightEqualization();
   int AbsorbingHighBias();
 
+  int CalcRange(const CNodePtr &cnode, std::vector<float> *ranges,int preferred_dim);
+  int CalcScaleWithTwoLayer(const CombinationLayer2 &layer_group,  std::vector<double> *scales);
+  int CalcScaleWithThreeLayer(const CombinationLayer3 &layer_group,  std::vector<double> *scales1,  std::vector<double> *scales2);
+
  private:
   FuncGraphPtr func_graph_;
+  CLEPattern *cle_pattern_;
 };
 }  // namespace mindspore::lite::quant
 
