@@ -66,12 +66,12 @@ class MappableLeafOp : public ParallelOp<std::unique_ptr<IOBlock>, TensorRow>, p
 
   /// Op name getter
   /// @return Name of the current Op
-  std::string Name() const override { return "MappableLeafPp"; }
+  std::string Name() const override { return "MappableLeafOp"; }
 
  protected:
   /// Initialize Sampler, calls sampler->Init() within
   /// @return Status The status code returned
-  Status InitSampler();
+  Status InitSampler() const;
 
   virtual Status InitOp() {
     // The order of the following 2 functions must not be changed!

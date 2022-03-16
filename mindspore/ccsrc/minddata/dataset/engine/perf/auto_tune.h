@@ -199,18 +199,18 @@ class AutoTune {
   /// list of all map_ops
   std::vector<int32_t> parallel_ops_ids_;
   /// ID of the leaf op
-  int32_t leaf_op_id_;
+  int32_t leaf_op_id_ = -1;
   /// vector of pipeline time per epoch
   std::vector<double> avg_pipeline_times_;
 
   /// the current epoch and step indices (starts from 1)
-  int32_t cur_epoch_;
+  int32_t cur_epoch_ = 1;
   // step based auto-tuning specifics
   int32_t cur_step_;
-  int32_t mode_;
+  int32_t mode_ = 0;
   int64_t step_gap_;
-  int32_t last_step_profiled_;
-  bool skip_bool_;
+  int32_t last_step_profiled_ = 0;
+  bool skip_bool_ = true;
   /// True if should save AutoTune configuration
   bool save_autoconfig_;
 

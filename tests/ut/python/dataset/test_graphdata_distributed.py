@@ -80,12 +80,12 @@ class GNNGraphDataset():
         return nodes_neighbors, neg_nodes_neighbors, nodes_neighbors_features[0], neg_neighbors_features[1]
 
 
-def test_graphdata_distributed():
+def skip_test_graphdata_distributed():
     """
     Test distributed
     """
-    ASAN = os.environ.get('ASAN_OPTIONS')
-    if ASAN:
+    asan = os.environ.get('ASAN_OPTIONS')
+    if asan:
         logger.info("skip the graphdata distributed when asan mode")
         return
 
@@ -144,4 +144,4 @@ def test_graphdata_distributed():
 
 
 if __name__ == '__main__':
-    test_graphdata_distributed()
+    skip_test_graphdata_distributed()

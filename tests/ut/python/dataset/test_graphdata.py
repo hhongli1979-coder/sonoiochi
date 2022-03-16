@@ -196,7 +196,7 @@ class GNNGraphDataset():
         return nodes_neighbors, neg_nodes_neighbors, nodes_neighbors_features[0], neg_neighbors_features[1]
 
 
-def test_graphdata_generatordataset():
+def skip_test_graphdata_generatordataset():
     """
     Test generator dataset
     """
@@ -313,7 +313,7 @@ if __name__ == '__main__':
     test_graphdata_getsampledneighbors()
     test_graphdata_getnegsampledneighbors()
     test_graphdata_graphinfo()
-    test_graphdata_generatordataset()
+    skip_test_graphdata_generatordataset()
     test_graphdata_randomwalkdefault()
     test_graphdata_randomwalk()
     test_graphdata_getedgefeature()

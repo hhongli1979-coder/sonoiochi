@@ -70,6 +70,7 @@ if(ENABLE_PYTHON)
     set(DATASET_ENGINE_DATASETOPS_SOURCE_SRC_FILES
         ${DATASET_ENGINE_DATASETOPS_SOURCE_SRC_FILES}
         generator_op.cc
+        mappable_generator_op.cc
         voc_op.cc
         manifest_op.cc
         )

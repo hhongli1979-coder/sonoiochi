@@ -24,13 +24,12 @@
 namespace mindspore {
 namespace dataset {
 GeneratorOp::GeneratorOp(py::function generator_function, std::vector<std::string> column_names,
-                         std::vector<DataType> column_types, int32_t prefetch_size, int32_t connector_size,
-                         std::shared_ptr<SamplerRT> sampler, int32_t num_parallel_workers)
+                         std::vector<DataType> column_types, int32_t connector_size, std::shared_ptr<SamplerRT> sampler,
+                         int32_t num_parallel_workers)
     : PipelineOp(connector_size, std::move(sampler)),
       generator_function_(generator_function),
       column_names_(column_names),
       column_types_(std::move(column_types)),
-      prefetch_size_(prefetch_size),
       generator_counter_(0),
       num_parallel_workers_(num_parallel_workers) {}
 
@@ -90,7 +89,7 @@ Status GeneratorOp::Init() {
   return CreateGeneratorObject();
 }
 
-Status GeneratorOp::PyRowToTensorRow(py::object py_data, TensorRow *tensor_row) {
+Status GeneratorOp::PyRowToTensorRow(const py::object &py_data, TensorRow *tensor_row) {
   if (!py::isinstance<py::tuple>(py_data)) {
     return Status(StatusCode::kMDPyFuncException, __LINE__, __FILE__,
                   "Invalid python function, the 'source' of 'GeneratorDataset' should return a tuple of NumPy arrays, "

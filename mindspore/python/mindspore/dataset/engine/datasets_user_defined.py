@@ -24,15 +24,6 @@ After declaring the dataset object, you can further apply dataset operations
 import builtins
 import math
 import os
-import signal
-import time
-import multiprocessing
-from multiprocessing.util import Finalize
-import queue
-from functools import partial
-import threading
-import weakref
-import platform
 import psutil
 import numpy as np
 
@@ -41,14 +32,11 @@ import mindspore._c_dataengine as cde
 from mindspore.common import Tensor
 from mindspore import log as logger
 
-from .datasets import UnionBaseDataset, MappableDataset, Schema, to_list, _PythonMultiprocessing, _check_shm_usage
+from .datasets import UnionBaseDataset, MappableDataset, Schema, to_list, _PythonMultiprocessing
+from .datasets import _PythonCallable
 from . import samplers
-from .queue import _SharedQueue
 from .validators import check_generatordataset, check_numpyslicesdataset, check_paddeddataset
-from ..core.config import get_enable_shared_mem, get_prefetch_size, get_multiprocessing_timeout_interval, \
-    get_enable_watchdog
 from ..core.datatypes import mstypelist_to_detypelist
-from ..core.py_util_helpers import ExceptionHandler
 
 
 def _iter_fn(dataset, num_samples):
@@ -88,47 +76,6 @@ def _generator_fn(generator, num_samples):
             yield val
 
 
-def _cpp_sampler_fn(sample_ids, dataset):
-    """
-    Generator function wrapper for mappable dataset with cpp sampler.
-    """
-    if not isinstance(sample_ids, np.ndarray):
-        raise RuntimeError("Sample IDs are not in a numpy array.")
-    if sample_ids.size == 0:
-        raise RuntimeError("Sampler passed an empty sample IDs list.")
-
-    for i in sample_ids:
-        val = dataset[i]
-        # convert output tensors to ndarrays
-        yield _convert_row(val)
-
-
-def _cpp_sampler_fn_mp(sample_ids, sample_fn):
-    """
-    Multiprocessing generator function wrapper for mappable dataset with cpp sampler.
-    """
-    if not isinstance(sample_ids, np.ndarray):
-        raise RuntimeError("Sample IDs are not in a numpy array.")
-    if sample_ids.size == 0:
-        raise RuntimeError("Sampler passed an empty sample IDs list.")
-
-    return sample_fn.process(sample_ids)
-
-
-def _fill_worker_indices(workers, indices, idx):
-    """
-    Worker index queue filler, fill worker index queue in round robin order.
-    """
-    num_worker = len(workers)
-    while idx < len(indices):
-        try:
-            workers[idx % num_worker].put(indices[idx])
-            idx += 1
-        except queue.Full:
-            break
-    return idx
-
-
 def _convert_row(row):
     """
     Convert Op return value to numpy
@@ -144,328 +91,15 @@ def _convert_row(row):
 
     # convert each column in row into numpy array
     for x in row:
-        if isinstance(x, bytes):         # got image bytes from a file
+        if isinstance(x, bytes):  # got image bytes from a file
             value.append(np.frombuffer(x, np.uint8))
-        elif isinstance(x, Tensor):      # got mindspore.Tensor
+        elif isinstance(x, Tensor):  # got mindspore.Tensor
             value.append(x.asnumpy())
         elif isinstance(x, dict):
             raise ValueError("Return value in user defined python function should be numpy array, but got dict.")
         else:
             value.append(np.array(x, copy=False))
     return tuple(value)
-
-
-class SamplerFn:
-    """
-    Multiprocessing or multithread generator function wrapper master process.
-    """
-
-    def __init__(self, dataset, num_worker, multi_process, max_rowsize):
-        self.workers = []
-        self.num_worker = num_worker
-        self.multi_process = multi_process
-        self.need_join = False
-        self.ppid = os.getpid()
-        self.pids = []
-        self.check_interval = get_multiprocessing_timeout_interval()  # the interval of check queue's size
-        self._final_join = True
-
-        # Event for end of epoch
-        if multi_process is True:
-            try:
-                self.eof = multiprocessing.Event()
-            except Exception:
-                raise RuntimeError("Init multiprocessing.Event() failed, This might be caused by insufficient shm,"
-                                   + " and the recommended shm size is at least 5 GB.")
-        else:
-            self.eof = threading.Event()
-        # Create workers
-
-        # get default queue size and adjust queuesize per worker if there are large # workers
-        queue_size = get_prefetch_size()
-        queue_size = min(queue_size, queue_size * 4 // num_worker)
-        queue_size = max(2, queue_size)
-
-        if multi_process and get_enable_shared_mem():
-            _check_shm_usage(num_worker, queue_size, max_rowsize)
-        for _ in range(num_worker):
-            if multi_process is True:
-                try:
-                    worker = _GeneratorWorkerMp(dataset, self.eof, max_rowsize, queue_size, self.ppid)
-                except Exception:
-                    raise RuntimeError("Init multiprocessing.Queue() failed, This might be caused by insufficient shm, "
-                                       "and the recommended shm size is at least 5 GB.")
-                worker.daemon = True
-                # When multi processes fork a subprocess, the lock of the main process is copied to the subprocess,
-                # which may cause deadlock. Therefore, the subprocess startup is performed in che initialization phase.
-                # In this phase, the main process is not locked.
-                worker.start()
-                self.pids.append(worker.pid)
-                self.need_join = True
-            else:
-                worker = _GeneratorWorkerMt(dataset, self.eof)
-                worker.daemon = True
-            self.workers.append(worker)
-        self._launch_cleanup_worker(multi_process=multi_process)
-
-    def process(self, indices):
-        """
-        The main process, start the child process or child thread, and fill the index queue.
-        Get the result and return.
-        """
-        for w in self.workers:
-            # Check whether the queue of the subprocess is empty.
-            if not w.queue_empty():
-                raise Exception("The queue of the subprocess is not empty.")
-            # Start all workers
-            if not w.is_alive():
-                w.start()
-
-        # Fill initial index queues
-        idx_cursor = 0
-        idx_cursor = _fill_worker_indices(self.workers, indices, idx_cursor)
-
-        # Fetch results
-        for i in range(len(indices)):
-            if self.eof.is_set():
-                self._stop_subprocess()
-                return
-            if self.multi_process is True and not psutil.pid_exists(self.workers[i % self.num_worker].pid):
-                self._stop_subprocess()
-                return
-            # Fetch result and put index
-            try:
-                # To avoid get timeout from queue, check the res_queue size.
-                start_time = int(time.time())
-                wait_count = 1
-                while self.workers[i % self.num_worker].res_queue.empty():
-                    time.sleep(0.1)
-                    cost_time = int(time.time()) - start_time
-                    if cost_time / self.check_interval >= wait_count:
-                        wait_count += 1
-                        logger.warning("It has been waiting for " + str(cost_time) + "s because the multi "
-                                       "thread/process of the generator generates data had been hung by gil lock. "
-                                       "Check whether the source of generator has an infinite loop operation or the "
-                                       "output data is too large. You can also set the timeout interval by "
-                                       "ds.config.set_multiprocessing_interval to adjust the output frequency of this "
-                                       "log.")
-
-                result = self.workers[i % self.num_worker].get()
-                if isinstance(result, ExceptionHandler):
-                    result.reraise()
-            except queue.Empty:
-                self._stop_subprocess()
-                raise Exception("Generator worker process timeout.")
-            except KeyboardInterrupt:
-                self._stop_subprocess()
-                raise Exception("Generator worker receives KeyboardInterrupt.")
-            if self.eof.is_set():
-                self._stop_subprocess()
-                return
-            if idx_cursor < len(indices):
-                idx_cursor = _fill_worker_indices(self.workers, indices, idx_cursor)
-            yield _convert_row(result)
-
-    def _launch_cleanup_worker(self, multi_process):
-        """
-        We need a extra thread and process if main process or subprocess was killed.
-
-        Args:
-            multi_process: Whether use multiprocess.
-        """
-        if multi_process is True and platform.system().lower() != 'windows':
-            _clean_worker_func = _PythonMultiprocessing._clean_process  # pylint: disable=W0212
-            self.cleaning_process = multiprocessing.Process(target=_clean_worker_func, args=(self.ppid, self.workers))
-            self.cleaning_process.daemon = True
-            self.cleaning_process.start()
-
-            if get_enable_watchdog():
-                self.eot = threading.Event()
-                self.watch_dog = threading.Thread(target=_PythonMultiprocessing._watch_dog,  # pylint: disable=W0212
-                                                  args=(self.eot, self.workers + [self.cleaning_process]))
-                self.watch_dog.daemon = True
-                self.watch_dog.start()
-
-                if self._final_join is True:
-                    self._jointhread = Finalize(
-                        self.watch_dog, self._finalize_join,
-                        args=(weakref.ref(self.watch_dog), self.eot),
-                        exitpriority=-5
-                    )
-
-    def _stop_subprocess(self):
-        """Only the main process can call join."""
-        if self.need_join is True and self.ppid == os.getpid():
-            self.eof.set()
-            self.need_join = False
-            for w in self.workers:
-                if self.multi_process is True and hasattr(w, '_closed') and w._closed is False:  # pylint: disable=W0212
-                    w.join()
-            self._abort_watchdog()
-
-    def _abort_watchdog(self):
-        if hasattr(self, 'eot') and self.eot is not None and not self.eot.is_set():
-            self.eot.set()
-        if hasattr(self, 'cleaning_process') and self.cleaning_process is not None:
-            _PythonMultiprocessing._terminate_process([self.cleaning_process])  # pylint: disable=W0212
-
-    @classmethod
-    def _finalize_join(cls, twr, eot):
-        thread = twr()
-        if thread is not None:
-            if eot is not None and not eot.is_set():
-                eot.set()
-            thread.join()
-
-    def __del__(self):
-        self._stop_subprocess()
-
-
-def _subprocess_handle(eof, signum, frame):
-    threading.Thread(target=eof.set()).start()
-
-
-def _ignore_sigint(is_multiprocessing):
-    """
-    We need to ignore sigint signal here so subprocesses can exit normally and clear.
-    """
-    if is_multiprocessing:
-        signal.signal(signal.SIGINT, signal.SIG_IGN)
-
-
-def _main_process_already_exit(eof, is_multiprocessing, idx_queue, result_queue, ppid):
-    """
-    Judge whether main process already exit.
-    """
-    if eof.is_set() or (is_multiprocessing and platform.system().lower() != 'windows' and
-                        not _PythonMultiprocessing.process_still_alive(ppid)):
-        if is_multiprocessing:
-            idx_queue.cancel_join_thread()
-            result_queue.cancel_join_thread()
-        return True
-    return False
-
-
-def _generator_worker_loop(dataset, idx_queue, result_queue, eof, is_multiprocessing, ppid=-1):
-    """
-    Multithread or multiprocess generator worker process loop.
-    """
-    if is_multiprocessing:
-        signal.signal(signal.SIGTERM, partial(_subprocess_handle, eof))
-    while True:
-        _ignore_sigint(is_multiprocessing=is_multiprocessing)
-
-        # Fetch index, block
-        try:
-            idx = idx_queue.get(timeout=1)
-        except queue.Empty:
-            if _main_process_already_exit(eof, is_multiprocessing, idx_queue, result_queue, ppid) is True:
-                return
-            # If end-of-file (eof) is not set, continue to get data from idx_queue
-            continue
-        if idx is None:
-            # When the queue is out of scope from master process, a None item can be fetched from the queue.
-            # Upon receiving None, worker process should check if eof is set.
-            if not eof.is_set():
-                raise Exception("")
-            return
-        if eof.is_set():
-            if is_multiprocessing:
-                idx_queue.cancel_join_thread()
-                result_queue.cancel_join_thread()
-            return
-        # Fetch data, any exception from __getitem__ will terminate worker and timeout master process
-        try:
-            result = dataset[idx]
-        except Exception:  # pylint: disable=broad-except
-            result = ExceptionHandler(where="in GeneratorDataset worker process")
-        # Send data, block
-        while True:
-            try:
-                result_queue.put(result, timeout=5)
-            except queue.Full:
-                if _main_process_already_exit(eof, is_multiprocessing, idx_queue, result_queue, ppid) is True:
-                    return
-                # If eof is not set, continue to put data to result_queue
-                continue
-            break
-        del result, idx
-
-
-class _GeneratorWorkerMt(threading.Thread):
-    """
-    Worker process for multi-thread Generator.
-    """
-
-    def __init__(self, dataset, eof):
-        self.idx_queue = queue.Queue(16)
-        self.res_queue = queue.Queue(16)
-        super().__init__(target=_generator_worker_loop, args=(dataset, self.idx_queue, self.res_queue, eof, False))
-
-    def put(self, item):
-        """
-        Put function for worker index queue. Never block. Raise queue.Full on failure.
-        """
-        self.idx_queue.put_nowait(item)
-
-    def get(self):
-        """
-        Get function for worker result queue. Block with timeout.
-        """
-        return self.res_queue.get(timeout=30)
-
-    def queue_empty(self):
-        if not self.idx_queue.empty():
-            logger.warning("idx_queue is not empty")
-            return False
-        if not self.res_queue.empty():
-            logger.warning("res_queue is not empty")
-            return False
-        return True
-
-
-class _GeneratorWorkerMp(multiprocessing.Process):
-    """
-    Worker process for multiprocess Generator.
-    """
-
-    def __init__(self, dataset, eof, max_rowsize, queue_size, ppid):
-        self.idx_queue = multiprocessing.Queue(queue_size)
-        if get_enable_shared_mem():
-            self.res_queue = _SharedQueue(queue_size, max_rowsize=max_rowsize)
-        else:
-            self.res_queue = multiprocessing.Queue(queue_size)
-        self.idx_queue._joincancelled = True  # pylint: disable=W0212
-        self.res_queue._joincancelled = True  # pylint: disable=W0212
-        super().__init__(target=_generator_worker_loop, args=(dataset, self.idx_queue, self.res_queue, eof, True, ppid))
-
-    def put(self, item):
-        """
-        Put function for worker index queue. Never block. Raise queue.Full on failure.
-        """
-        self.idx_queue.put_nowait(item)
-
-    def get(self):
-        """
-        Get function for worker result queue. Block with timeout.
-        """
-        # Relax 10s to 30s, since it sometimes will cause "Generator worker process timeout"
-        # when we run too many iterators with infinite epoch(num_epoch=-1)
-        return self.res_queue.get(timeout=30)
-
-    def queue_empty(self):
-        if not self.idx_queue.empty():
-            logger.warning("idx_queue is not empty.")
-            return False
-        if not self.res_queue.empty():
-            logger.warning("res_queue is not empty.")
-            return False
-        return True
-
-    def __del__(self):
-        # del all the Queue & SharedQueue when the iter had been deleted from ITERATORS_LIST
-        del self.idx_queue
-        del self.res_queue
 
 
 class GeneratorDataset(MappableDataset, UnionBaseDataset):
@@ -491,7 +125,7 @@ class GeneratorDataset(MappableDataset, UnionBaseDataset):
         num_samples (int, optional): The number of samples to be included in the dataset
             (default=None, all images).
         num_parallel_workers (int, optional): Number of subprocesses used to fetch the dataset in parallel (default=1).
-        shuffle (bool, optional): Whether or not to perform shuffle on the dataset. Random accessible input is required.
+        shuffle (bool, optional): Whether to perform shuffle on the dataset. Random accessible input is required.
             (default=None, expected order behavior shown in the table).
         sampler (Union[Sampler, Iterable], optional): Object used to choose samples from the dataset. Random accessible
             input is required (default=None, expected order behavior shown in the table).
@@ -613,7 +247,7 @@ class GeneratorDataset(MappableDataset, UnionBaseDataset):
         super().__init__(num_parallel_workers=num_parallel_workers, sampler=sampler, num_samples=num_samples,
                          shuffle=shuffle, num_shards=num_shards, shard_id=shard_id)
         if isinstance(source, builtins.zip):
-            # Although zip is iteratable, it does not have the feature of repeated iteration, so pass it to the array.
+            # Although zip is iterable, it does not have the feature of repeated iteration, so pass it to the array.
             self.source = [item for item in source]
         else:
             self.source = source
@@ -622,11 +256,11 @@ class GeneratorDataset(MappableDataset, UnionBaseDataset):
             self.num_parallel_workers = 1
             logger.warning(
                 "Input 'source' of 'GeneratorDataset' includes network computing operators like in mindspore.nn, "
-                "mindspore.ops, mindspore.numpy module and etc, which do not support multi-thread compiling, recommend"
-                " to replace it with python implemented operator like numpy etc. Here decrease 'num_parallel_workers' "
-                "into 1.")
+                "mindspore.ops, mindspore.numpy module, etc, which do not support multi-thread compiling, recommend"
+                " to replace it with python implemented operator like numpy etc. 'num_parallel_workers' is set to 1.")
 
         self.python_multiprocessing = python_multiprocessing
+        self.process_pool = None
 
         self.column_names = to_list(column_names)
 
@@ -647,47 +281,36 @@ class GeneratorDataset(MappableDataset, UnionBaseDataset):
             self.source_len = len(self.source)
 
         self.max_rowsize = max_rowsize
-        self.sample_fn = None
 
     def __deepcopy__(self, memodict):
-        if id(self) in memodict:
-            return memodict[id(self)]
-        new_op = self.__safe_deepcopy__(memodict, exclude=("source", "__transfer_dataset__"))
+        return self.__safe_deepcopy__(memodict, exclude=("source", "__transfer_dataset__"))
 
-        sample_fn = None
-        if new_op.sampler is not None and hasattr(self.source, "__getitem__"):
-            # The reason why there is a try catch here is because when the new op is being constructed with shared
-            # memory enabled, there will be an exception thrown if there is not enough shared memory available
+    def iterator_bootstrap(self):
+        if self.is_mappable():
             if self.source_len == -1:
                 raise RuntimeError("Attempt to construct a random access dataset, '__len__' method is required!")
             try:
-                if new_op.num_parallel_workers > 1:
+                self.prepared_source = (lambda idx: _convert_row(self.source[idx]))
+                if self.python_multiprocessing and self.num_parallel_workers > 1:
                     self.__validate_memory_usage()
+                    self.process_pool = _PythonMultiprocessing(str(self), self.num_parallel_workers,
+                                                               [self.prepared_source], self.max_rowsize)
 
-                    sample_fn = SamplerFn(self.source, new_op.num_parallel_workers, self.python_multiprocessing,
-                                          self.max_rowsize)
-                    new_op.prepared_source = (lambda sample_ids: _cpp_sampler_fn_mp(sample_ids, sample_fn))
-                else:
-                    new_op.prepared_source = (lambda sample_ids: _cpp_sampler_fn(sample_ids, self.source))
-                new_op.sample_fn = sample_fn
+                self.prepared_source = _PythonCallable(self.prepared_source, 0, self.process_pool)
             except RuntimeError as e:
                 raise Exception(str(e))
         else:
             try:
-                new_op.sampler = None
-                new_op.sample_fn = sample_fn
-                new_op.source_len = min(new_op.source_len,
-                                        new_op.num_samples) if new_op.num_samples != 0 else new_op.source_len
+                self.sampler = None
+                self.source_len = min(self.source_len, self.num_samples) if self.num_samples != 0 else self.source_len
                 iter(self.source)
             except TypeError:
                 # Use generator function if input callable
-                new_op.prepared_source = (lambda: _generator_fn(self.source, new_op.num_samples))
+                self.prepared_source = (lambda: _generator_fn(self.source, self.num_samples))
             else:
                 # Use iterator function if input is iterable
                 # Random accessible input is also iterable
-                new_op.prepared_source = (lambda: _iter_fn(self.source, new_op.num_samples))
-
-        return new_op
+                self.prepared_source = (lambda: _iter_fn(self.source, self.num_samples))
 
     def is_shuffled(self):
         return self.sampler.is_shuffled()
@@ -695,23 +318,39 @@ class GeneratorDataset(MappableDataset, UnionBaseDataset):
     def is_sharded(self):
         return self.sampler.is_sharded()
 
+    def is_mappable(self):
+        return self.sampler and hasattr(self.source, "__getitem__")
+
     def parse(self, children=None):
+        return self.mappable_parse() if self.is_mappable() else self.non_mappable_parse()
+
+    def non_mappable_parse(self):
         if self.schema is None:
             return cde.GeneratorNode(self.prepared_source, self.column_names, self.column_types, self.source_len,
                                      self.sampler, self.num_parallel_workers)
         schema = self.schema
         if isinstance(schema, Schema):
             schema = self.schema.cpp_schema
-        return cde.GeneratorNode(self.prepared_source, schema, self.source_len, self.sampler,
-                                 self.num_parallel_workers)
+        return cde.GeneratorNode(self.prepared_source, schema, self.source_len, self.sampler, self.num_parallel_workers)
+
+    def mappable_parse(self):
+        if self.schema is None:
+            return cde.MappableGeneratorNode(self.prepared_source, self.column_names, self.column_types,
+                                             self.source_len, self.sampler, self.num_parallel_workers,
+                                             self.process_pool)
+        schema = self.schema
+        if isinstance(schema, Schema):
+            schema = self.schema.cpp_schema
+        return cde.MappableGeneratorNode(self.prepared_source, schema, self.source_len, self.sampler,
+                                         self.num_parallel_workers, self.process_pool)
 
     def __validate_memory_usage(self):
         """
         Check memory usage when mulit-processing mode, when 85% prompt warning and 100% raise error.
         """
         if self.python_multiprocessing:
-            # if use num_parallel_workers is to large when python_multiprocessing=True which would cause
-            # OOM error get the num_shards
+            # Large num_parallel_workers with python_multiprocessing=True may cause OOM error
+            # get the num_shards
             valid_num_shards = 1
             if isinstance(self.sampler, samplers.DistributedSampler):
                 valid_num_shards = self.sampler.num_shards

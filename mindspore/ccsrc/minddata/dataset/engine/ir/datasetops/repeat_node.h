@@ -32,6 +32,7 @@ class RepeatOp;
 class RepeatNode : public DatasetNode {
   // Allow GeneratorNode to access internal members
   friend class GeneratorNode;
+  friend class MappableGeneratorNode;
 
  public:
   /// \brief Constructor

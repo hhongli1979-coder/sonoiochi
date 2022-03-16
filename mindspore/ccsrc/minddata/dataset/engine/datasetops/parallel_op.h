@@ -114,7 +114,7 @@ class ParallelOp : public DatasetOp {
     do {
       RETURN_IF_NOT_OK(worker_out_queues_[num_rows++ % num_workers_]->PopFront(&row));
       if (row.wait()) {
-        // When collector receives the signal from workere thread, it increments a atomic int
+        // When collector receives the signal from worker thread, it increments an atomic int
         // If num_worker signals are received, wakes up the main thread
         if (++num_workers_paused_ == num_workers_) {
           wait_for_workers_post_.Set();
@@ -143,7 +143,7 @@ class ParallelOp : public DatasetOp {
     return Status::OK();
   }
 
-  Status WaitForWorkers() {
+  Status WaitForWorkers() override {
     // reset num_paused workers to 0
     num_workers_paused_ = 0;
     for (int32_t wkr_id = 0; wkr_id < num_workers_; wkr_id++) {
