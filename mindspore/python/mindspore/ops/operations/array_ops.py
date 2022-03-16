@@ -6388,6 +6388,7 @@ class Identity(Primitive):
     @prim_attr_register
     def __init__(self):
         """Initialize identity"""
+        self.add_prim_attr("cust_aicpu", self.name)
         self.add_prim_attr('side_effect_propagate', 1)
 
 
