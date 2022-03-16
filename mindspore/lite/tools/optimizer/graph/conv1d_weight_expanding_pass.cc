@@ -17,7 +17,7 @@
 #include <memory>
 #include <algorithm>
 #include <vector>
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 namespace mindspore::opt {
 namespace {

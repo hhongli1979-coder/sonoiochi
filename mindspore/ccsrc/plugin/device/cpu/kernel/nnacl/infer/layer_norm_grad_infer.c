@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 #include "nnacl/infer/layer_norm_grad_infer.h"
-#include "nnacl/infer/common_infer.h"
+#include "nnacl/common.h"
 #include "nnacl/fp32_grad/layernormgrad_parameter.h"
 #include "nnacl/infer/infer_register.h"
 

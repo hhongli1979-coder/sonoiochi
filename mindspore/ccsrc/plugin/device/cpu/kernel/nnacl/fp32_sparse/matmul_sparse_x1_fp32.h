@@ -21,7 +21,7 @@
 #include <string.h>
 #include "nnacl/errorcode.h"
 #include "nnacl/matmul_parameter.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 #ifdef __cplusplus
 extern "C" {

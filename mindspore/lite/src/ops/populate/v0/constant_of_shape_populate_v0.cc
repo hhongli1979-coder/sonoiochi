@@ -38,12 +38,12 @@ OpParameter *PopulateConstantOfShapeParameter(const void *prim) {
   }
   memset(param, 0, sizeof(ConstantOfShapeParameter));
   param->op_parameter_.type_ = schema::PrimitiveType_ConstantOfShape;
-  param->data_type_ = attr->dataType();
+  param->data_type_ = static_cast<NNACLDataType>(attr->dataType());
   switch (param->data_type_) {
-    case kNumberTypeFloat32:
+    case DT_Float32:
       param->value_.f32_value_ = value->data()[0];
       break;
-    case kNumberTypeInt32:
+    case DT_Int32:
       param->value_.int32_value_ = static_cast<int32_t>(value->data()[0]);
       break;
     default:

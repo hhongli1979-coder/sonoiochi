@@ -17,7 +17,7 @@
 #ifndef MINDSPORE_NNACL_INT8_MUL_INT8_H_
 #define MINDSPORE_NNACL_INT8_MUL_INT8_H_
 
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 #include "nnacl/mul_parameter.h"
 #include "nnacl/int8/common_func_int8.h"
 #include "nnacl/int8/fixed_point.h"

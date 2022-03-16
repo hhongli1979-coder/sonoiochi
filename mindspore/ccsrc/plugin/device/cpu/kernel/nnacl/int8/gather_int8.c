@@ -15,7 +15,7 @@
  *
  */
 #include "nnacl/int8/gather_int8.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 #include "nnacl/int8/quantize.h"
 #include "nnacl/errorcode.h"
 

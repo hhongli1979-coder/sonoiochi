@@ -16,7 +16,7 @@
 #ifndef MINDSPORE_NNACL_FP16_EXP_FP16_H_
 #define MINDSPORE_NNACL_FP16_EXP_FP16_H_
 
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 #include "nnacl/exp_parameter.h"
 #include "nnacl/fp32/exp_fp32.h"
 #include "nnacl/intrinsics/ms_simd_instructions_fp16.h"

@@ -17,7 +17,7 @@
 #ifndef MINDSPORE_NNACL_FP32_SMOOTH_L1_LOSS_PARAMETER_H_
 #define MINDSPORE_NNACL_FP32_SMOOTH_L1_LOSS_PARAMETER_H_
 
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 typedef struct {
   OpParameter op_parameter_;

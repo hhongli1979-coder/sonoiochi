@@ -15,7 +15,7 @@
  */
 #ifndef MINDSPORE_LITE_SRC_BACKEND_ARM_NNACL_SPACE_TO_DEPTH_PARAMETER_H_
 #define MINDSPORE_LITE_SRC_BACKEND_ARM_NNACL_SPACE_TO_DEPTH_PARAMETER_H_
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 typedef struct SpaceToDepthParameter {
   // primitive parameter

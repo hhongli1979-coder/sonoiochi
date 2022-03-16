@@ -17,7 +17,7 @@
 #define MINDSPORE_NNACL_INT8_RELU_INT8_H_
 
 #include <math.h>
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 #include "nnacl/errorcode.h"
 #include "nnacl/int8/fixed_point.h"
 #include "nnacl/int8/quantize.h"

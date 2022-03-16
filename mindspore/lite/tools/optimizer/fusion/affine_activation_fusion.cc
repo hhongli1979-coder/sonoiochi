@@ -19,7 +19,7 @@
 #include "tools/optimizer/common/gllo_utils.h"
 #include "ops/fusion/activation.h"
 #include "ops/affine.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 namespace mindspore::opt {
 const BaseRef AffineActivationFusion::DefinePattern() const {

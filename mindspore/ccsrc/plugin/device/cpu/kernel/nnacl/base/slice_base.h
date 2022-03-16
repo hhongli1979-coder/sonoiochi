@@ -16,7 +16,7 @@
 #ifndef MINDSPORE_NNACL_BASE_SLICE_BASE_H_
 #define MINDSPORE_NNACL_BASE_SLICE_BASE_H_
 
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 #include "nnacl/errorcode.h"
 #include "nnacl/slice_parameter.h"
 

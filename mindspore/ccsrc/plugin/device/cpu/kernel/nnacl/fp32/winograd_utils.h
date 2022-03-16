@@ -21,7 +21,7 @@
 #include <arm_neon.h>
 #endif
 #include "nnacl/conv_parameter.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 #ifdef __cplusplus
 extern "C" {

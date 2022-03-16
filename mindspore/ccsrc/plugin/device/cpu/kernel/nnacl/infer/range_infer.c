@@ -27,7 +27,7 @@ int RangeInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **
 
   const TensorC *input = inputs[0];
   TensorC *output = outputs[0];
-  output->data_type_ = inputs_size == C3NUM ? input->data_type_ : kNumberTypeInt32;
+  output->data_type_ = inputs_size == C3NUM ? input->data_type_ : DT_Int32;
   output->format_ = input->format_;
   if (!InferFlag(inputs, inputs_size)) {
     return NNACL_INFER_INVALID;
@@ -45,8 +45,8 @@ int RangeInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **
       return NNACL_ERR;
     }
     switch (inputs[0]->data_type_) {
-      case kNumberTypeInt:
-      case kNumberTypeInt32: {
+      case DT_Int:
+      case DT_Int32: {
         int start = *(int *)(inputs[0]->data_);
         int limit = *(int *)(inputs[1]->data_);
         int delta = *(int *)(inputs[2]->data_);
@@ -55,8 +55,8 @@ int RangeInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **
         }
         shape_size = imax((int)(ceil((float)(limit - start) / delta)), 0);
       } break;
-      case kNumberTypeFloat32:
-      case kNumberTypeFloat: {
+      case DT_Float32:
+      case DT_Float: {
         float start = *(float *)(inputs[0]->data_);
         float limit = *(float *)(inputs[1]->data_);
         float delta = *(float *)(inputs[2]->data_);

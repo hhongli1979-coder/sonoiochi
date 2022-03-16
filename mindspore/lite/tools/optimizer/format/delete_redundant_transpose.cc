@@ -17,7 +17,7 @@
 #include "tools/optimizer/format/delete_redundant_transpose.h"
 #include <vector>
 #include "tools/optimizer/common/format_utils.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 namespace mindspore {
 namespace opt {

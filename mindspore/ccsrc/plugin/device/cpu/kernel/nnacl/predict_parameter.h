@@ -16,7 +16,7 @@
 #ifndef MINDSPORE_NNACL_PREDICT_PARAMETER_H_
 #define MINDSPORE_NNACL_PREDICT_PARAMETER_H_
 
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 typedef struct {
   // Primitive parameter
   OpParameter op_parameter_;

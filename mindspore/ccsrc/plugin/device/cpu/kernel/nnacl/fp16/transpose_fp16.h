@@ -17,7 +17,7 @@
 #ifndef MINDSPORE_NNACL_FP16_TRANSPOSE_FP16_H_
 #define MINDSPORE_NNACL_FP16_TRANSPOSE_FP16_H_
 
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 #include "nnacl/intrinsics/ms_simd_instructions_fp16.h"
 #include "nnacl/transpose.h"
 

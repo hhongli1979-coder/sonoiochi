@@ -24,7 +24,7 @@
 #include "common/string_util.h"
 #include "ops/custom.h"
 #include "ops/transpose.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 namespace mindspore {
 namespace dpico {

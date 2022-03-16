@@ -26,7 +26,7 @@
 #include <unordered_map>
 #include "src/common/utils.h"
 #include "src/common/log_util.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 #include "src/inner_context.h"
 #include "src/tensor.h"
 #include "src/sub_graph_kernel.h"

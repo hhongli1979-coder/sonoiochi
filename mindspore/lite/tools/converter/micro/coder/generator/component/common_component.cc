@@ -22,7 +22,7 @@
 #include "coder/utils/coder_utils.h"
 #include "coder/log.h"
 #include "include/errorcode.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 namespace mindspore::lite::micro {
 void CodeMSModelCreate(std::ofstream &ofs, const std::unique_ptr<CoderContext> &ctx) {

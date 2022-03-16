@@ -22,7 +22,7 @@
 #include <cstdio>
 #include <map>
 #include "tools/converter/quantizer/quantize_util.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 #include "tools/common/statistic_utils.h"
 #include "src/tensor.h"
 

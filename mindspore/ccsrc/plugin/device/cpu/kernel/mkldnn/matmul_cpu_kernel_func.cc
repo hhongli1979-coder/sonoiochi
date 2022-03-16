@@ -17,7 +17,7 @@
 #include "plugin/device/cpu/kernel/mkldnn/matmul_cpu_kernel_func.h"
 #include <utility>
 #include "include/common/thread_pool.h"
-#include "plugin/device/cpu/kernel/nnacl/op_base.h"
+#include "plugin/device/cpu/kernel/nnacl/common.h"
 #include "plugin/device/cpu/kernel/nnacl/matmul_parameter.h"
 #include "plugin/device/cpu/kernel/nnacl/fp32/matmul_fp32.h"
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"

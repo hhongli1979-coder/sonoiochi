@@ -19,7 +19,7 @@
 #include "ops/glu.h"
 #include "include/common/utils/utils.h"
 #include "ops/op_utils.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 namespace mindspore {
 namespace opt {

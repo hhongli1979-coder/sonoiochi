@@ -21,7 +21,7 @@
 #include "backend/common/optimizer/optimizer.h"
 #include "backend/common/optimizer/pass_manager.h"
 #include "tools/optimizer/fusion/add_concat_activation_fusion.h"
-#include "plugin/device/cpu/kernel/nnacl/op_base.h"
+#include "plugin/device/cpu/kernel/nnacl/common.h"
 #include "ops/fusion/activation.h"
 #include "ops/concat.h"
 #include "ops/fusion/add_fusion.h"

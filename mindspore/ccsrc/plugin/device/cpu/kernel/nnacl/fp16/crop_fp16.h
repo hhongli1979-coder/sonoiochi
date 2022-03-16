@@ -17,7 +17,7 @@
 #ifndef MINDSPORE_NNACL_FP16_CROP_FP16_H_
 #define MINDSPORE_NNACL_FP16_CROP_FP16_H_
 
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 #include "nnacl/crop_parameter.h"
 
 #ifdef __cplusplus

@@ -17,7 +17,7 @@
 #ifndef MINDSPORE_NNACL_RESHAHPE_PARAMETER_H_
 #define MINDSPORE_NNACL_RESHAHPE_PARAMETER_H_
 
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 typedef struct ReshapeQuantArg {
   QuantArg in_args_;

@@ -21,7 +21,7 @@
 #include <string.h>
 #include "nnacl/errorcode.h"
 #include "nnacl/matmul_parameter.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 #include "nnacl/intrinsics/ms_simd_instructions_fp16.h"
 #include "nnacl/fp16/pack_fp16.h"
 

@@ -29,7 +29,7 @@ int LshProjectionInferShape(const TensorC *const *inputs, size_t inputs_size, Te
     return NNACL_ERR;
   }
   TensorC *out_tensor = outputs[0];
-  out_tensor->data_type_ = kNumberTypeInt32;
+  out_tensor->data_type_ = DT_Int32;
   out_tensor->format_ = Format_NHWC;
 
   int out_shape[MAX_SHAPE_SIZE] = {0};

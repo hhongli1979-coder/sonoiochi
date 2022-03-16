@@ -17,7 +17,7 @@
 #include <memory>
 #include "tools/optimizer/common/gllo_utils.h"
 #include "securec/include/securec.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 namespace mindspore::opt {
 const BaseRef ConvTupleGetItemFusion::DefinePattern() const {

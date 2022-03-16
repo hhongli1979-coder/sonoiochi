@@ -16,7 +16,7 @@
 #ifndef MINDSPORE_NNACL_FP16_CONSTANT_OF_SHAPE_FP16_H_
 #define MINDSPORE_NNACL_FP16_CONSTANT_OF_SHAPE_FP16_H_
 
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 #include "nnacl/errorcode.h"
 #include "nnacl/constant_of_shape_parameter.h"
 

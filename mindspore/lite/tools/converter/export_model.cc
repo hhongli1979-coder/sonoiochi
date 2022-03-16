@@ -31,7 +31,7 @@
 #include "tools/converter/parser/parser_utils.h"
 #include "tools/optimizer/graph/control_flow_pass.h"
 #include "tools/optimizer/graph/clip_convert_activation_pass.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 #include "src/common/log_util.h"
 
 namespace mindspore {
@@ -108,7 +108,7 @@ AnfNodePtr CloneParameterAndValueNode(const CNodePtr &cnode, size_t index, const
   if (data_info.data_type_ == kObjectTypeTensorType) {
     shape_vec = ShapeVector{static_cast<int64_t>(data_info.data_.size() / sizeof(int))};
   }
-  auto tensor_info = std::make_shared<tensor::Tensor>(static_cast<TypeId>(data_info.data_type_), shape_vec);
+  auto tensor_info = std::make_shared<tensor::Tensor>(DataTypeCast(data_info.data_type_), shape_vec);
   MS_CHECK_TRUE_RET(tensor_info != nullptr, nullptr);
   if (!data_info.data_.empty()) {
     auto tensor_data = reinterpret_cast<uint8_t *>(tensor_info->data_c());

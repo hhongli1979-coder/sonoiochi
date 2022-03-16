@@ -16,7 +16,7 @@
 #ifndef MINDSPORE_NNACL_RESIZE_PARAMETER_H_
 #define MINDSPORE_NNACL_RESIZE_PARAMETER_H_
 
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 typedef struct ResizeParameter {
   // primitive parameter
   OpParameter op_parameter_;

@@ -21,7 +21,7 @@
 #endif
 #include <memory.h>
 #include "nnacl/resize_parameter.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 #include "nnacl/crop_parameter.h"
 
 #ifdef __cplusplus

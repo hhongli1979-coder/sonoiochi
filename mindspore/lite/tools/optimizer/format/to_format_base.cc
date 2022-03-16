@@ -21,7 +21,7 @@
 #include "src/common/utils.h"
 #include "tools/common/tensor_util.h"
 #include "tools/converter/parser/parser_utils.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 using mindspore::lite::NHWC_SHAPE;
 namespace mindspore {

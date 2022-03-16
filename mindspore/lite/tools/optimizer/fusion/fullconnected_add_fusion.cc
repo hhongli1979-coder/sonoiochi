@@ -20,7 +20,7 @@
 #include "ops/fusion/add_fusion.h"
 #include "ops/fusion/full_connection.h"
 #include "tools/optimizer/common/gllo_utils.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 namespace mindspore {
 namespace opt {

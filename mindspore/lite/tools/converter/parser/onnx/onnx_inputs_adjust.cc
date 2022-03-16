@@ -22,7 +22,7 @@
 #include "ops/resize.h"
 #include "ops/random_normal.h"
 #include "include/errorcode.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 #include "tools/common/tensor_util.h"
 #include "tools/optimizer/common/gllo_utils.h"
 
@@ -389,7 +389,7 @@ STATUS AdjustRandomNormal(const FuncGraphPtr &func_graph, const CNodePtr &cnode)
   auto prim = GetValueNode<std::shared_ptr<ops::RandomNormal>>(cnode->input(0));
   MS_CHECK_TRUE_RET(prim != nullptr, RET_ERROR);
   MS_CHECK_TRUE_RET(prim->GetAttr(ops::kDataType) != nullptr, RET_ERROR);
-  TypeId data_type = static_cast<TypeId>(GetValue<int>(prim->GetAttr(ops::kDataType)));
+  TypeId data_type = DataTypeCast(GetValue<int>(prim->GetAttr(ops::kDataType)));
   MS_CHECK_TRUE_RET(prim->GetAttr(ops::kShape) != nullptr, RET_ERROR);
   std::vector<int64_t> shape = GetValue<std::vector<int64_t>>(prim->GetAttr(ops::kShape));
   size_t data_size = abstract::TypeIdSize(data_type);

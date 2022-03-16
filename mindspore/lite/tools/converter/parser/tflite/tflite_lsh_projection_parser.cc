@@ -18,7 +18,7 @@
 #include <vector>
 #include <memory>
 #include "ops/lsh_projection.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 namespace mindspore {
 namespace lite {

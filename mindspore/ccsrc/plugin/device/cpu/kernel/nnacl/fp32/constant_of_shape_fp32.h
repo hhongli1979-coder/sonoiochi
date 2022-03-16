@@ -17,7 +17,7 @@
 #define MINDSPORE_NNACL_FP32_CONSTANT_OF_SHAPE_FP32_H_
 #include <memory.h>
 #include <float.h>
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 #include "nnacl/errorcode.h"
 #include "nnacl/constant_of_shape_parameter.h"
 

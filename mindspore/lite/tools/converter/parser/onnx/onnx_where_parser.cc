@@ -17,7 +17,7 @@
 #include "tools/converter/parser/onnx/onnx_where_parser.h"
 #include <memory>
 #include "ops/where.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 namespace mindspore {
 namespace lite {

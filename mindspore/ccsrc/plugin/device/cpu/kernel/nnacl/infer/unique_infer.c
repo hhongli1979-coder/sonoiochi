@@ -29,7 +29,7 @@ int UniqueInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC *
   TensorC *output1 = outputs[1];
 
   SetDataTypeFormat(output0, input);
-  output1->data_type_ = kNumberTypeInt32;
+  output1->data_type_ = DT_Int32;
   output1->format_ = input->format_;
   if (!InferFlag(inputs, inputs_size)) {
     return NNACL_INFER_INVALID;

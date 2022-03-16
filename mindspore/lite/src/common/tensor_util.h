@@ -20,10 +20,9 @@
 #include <unordered_map>
 #include <memory>
 #include "src/tensor.h"
-#include "nnacl/tensor_c.h"
+#include "nnacl/common.h"
 #ifndef CONTROLFLOW_TENSORLIST_CLIP
 #include "src/tensorlist.h"
-#include "nnacl/infer/common_infer.h"
 #endif
 #include "src/cxx_api/tensor/tensor_impl.h"
 

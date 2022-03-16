@@ -17,7 +17,7 @@
 #define MINDSPORE_NNACL_FP16_ACTIVATION_FP16_H_
 
 #include <math.h>
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 #include "nnacl/intrinsics/ms_simd_instructions_fp16.h"
 #include "nnacl/int8/fixed_point.h"
 

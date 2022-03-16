@@ -23,12 +23,104 @@
 #include <set>
 #include <string>
 #include <utility>
+#include "nnacl/common.h"
 #include "src/common/log_adapter.h"
 #include "tools/common/option.h"
 #include "include/errorcode.h"
 #include "ir/dtype/type_id.h"
 
 namespace mindspore {
+
+inline TypeId DataTypeCast(NNACLDataType nnaclDataType) {
+  switch (nnaclDataType) {
+    case DT_Bool:
+      return kNumberTypeBool;
+    case DT_Int:
+      return kNumberTypeInt;
+    case DT_Int8:
+      return kNumberTypeInt8;
+    case DT_Int16:
+      return kNumberTypeInt16;
+    case DT_Int32:
+      return kNumberTypeInt32;
+    case DT_Int64:
+      return kNumberTypeInt64;
+    case DT_UInt:
+      return kNumberTypeUInt;
+    case DT_UInt8:
+      return kNumberTypeUInt8;
+    case DT_UInt16:
+      return kNumberTypeUInt16;
+    case DT_UInt32:
+      return kNumberTypeUInt32;
+    case DT_UInt64:
+      return kNumberTypeUInt64;
+    case DT_Float:
+      return kNumberTypeFloat;
+    case DT_Float16:
+      return kNumberTypeFloat16;
+    case DT_Float32:
+      return kNumberTypeFloat32;
+    case DT_Float64:
+      return kNumberTypeFloat64;
+    case DT_Complex64:
+      return kNumberTypeComplex64;
+    case DT_Tensor:
+      return kObjectTypeTensorType;
+    case DT_String:
+      return kObjectTypeString;
+    default:
+      return kTypeUnknown;
+  }
+  return kTypeUnknown;
+}
+
+inline NNACLDataType DataTypeCast(TypeId typeId) {
+  switch (typeId) {
+    case kNumberTypeBool:
+      return DT_Bool;
+    case kNumberTypeInt:
+      return DT_Int;
+    case kNumberTypeInt8:
+      return DT_Int8;
+    case kNumberTypeInt16:
+      return DT_Int16;
+    case kNumberTypeInt32:
+      return DT_Int32;
+    case kNumberTypeInt64:
+      return DT_Int64;
+    case kNumberTypeUInt:
+      return DT_UInt;
+    case kNumberTypeUInt8:
+      return DT_UInt8;
+    case kNumberTypeUInt16:
+      return DT_UInt16;
+    case kNumberTypeUInt32:
+      return DT_UInt32;
+    case kNumberTypeUInt64:
+      return DT_UInt64;
+    case kNumberTypeFloat:
+      return DT_Float;
+    case kNumberTypeFloat16:
+      return DT_Float16;
+    case kNumberTypeFloat32:
+      return DT_Float32;
+    case kNumberTypeFloat64:
+      return DT_Float64;
+    case kNumberTypeComplex64:
+      return DT_Complex64;
+    case kObjectTypeTensorType:
+      return DT_Tensor;
+    case kObjectTypeString:
+      return DT_String;
+    default:
+      return DT_Unknown;
+  }
+  return DT_Unknown;
+}
+
+inline TypeId DataTypeCast(int type) { return static_cast<TypeId>(type); }
+
 namespace lite {
 enum NodeType {
   NodeType_ValueNode,  // const

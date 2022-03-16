@@ -20,7 +20,7 @@
 #include <string>
 #include <algorithm>
 #include <utility>
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 #include "ops/fusion/conv2d_fusion.h"
 #include "tools/optimizer/common/gllo_utils.h"
 #include "include/common/utils/utils.h"

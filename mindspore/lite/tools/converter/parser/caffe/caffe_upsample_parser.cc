@@ -19,7 +19,7 @@
 #include <vector>
 #include "ops/resize.h"
 #include "ops/op_utils.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 namespace mindspore {
 namespace lite {

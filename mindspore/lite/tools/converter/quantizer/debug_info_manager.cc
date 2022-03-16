@@ -361,7 +361,7 @@ int DebugInfoManager::GetConstTensor(const std::map<std::string, mindspore::sche
     MS_LOG(ERROR) << tensor->tensor_name() << " find failed.";
     return RET_ERROR;
   }
-  new_tensor->set_data_type(static_cast<TypeId>(iter->second->dataType()));
+  new_tensor->set_data_type(DataTypeCast(iter->second->dataType()));
   new_tensor->set_shape(tensor->shape());
   new_tensor->set_quant_params(tensor->quant_params());
   new_tensor->set_tensor_name(tensor->tensor_name());

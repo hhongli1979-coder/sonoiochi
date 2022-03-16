@@ -19,7 +19,7 @@
 
 #include "src/common/log_adapter.h"
 #include "include/errorcode.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 #define MS_CHECK_PTR(ptr)                                        \
   do {                                                           \

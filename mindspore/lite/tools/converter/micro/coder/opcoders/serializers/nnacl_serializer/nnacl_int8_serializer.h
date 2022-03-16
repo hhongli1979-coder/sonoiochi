@@ -21,7 +21,7 @@
 #include "nnacl/pooling_parameter.h"
 #include "nnacl/softmax_parameter.h"
 #include "coder/opcoders/serializers/serializer.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 #include "nnacl/int8/add_int8.h"
 #include "nnacl/int8/arithmetic_int8.h"
 #include "nnacl/conv_parameter.h"

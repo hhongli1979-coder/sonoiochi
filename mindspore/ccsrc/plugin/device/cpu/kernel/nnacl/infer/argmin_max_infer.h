@@ -16,7 +16,7 @@
 #ifndef MINDSPORE_NNACL_ARGMAX_INFER_H
 #define MINDSPORE_NNACL_ARGMAX_INFER_H
 
-#include "nnacl/infer/common_infer.h"
+#include "nnacl/common.h"
 #include "nnacl/arg_min_max_parameter.h"
 
 #ifdef __cplusplus

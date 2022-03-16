@@ -20,7 +20,7 @@
 #include "ops/fusion/max_pool_fusion.h"
 #include "ops/op_utils.h"
 #include "include/registry/converter_context.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 #include "src/common/log_util.h"
 
 namespace mindspore {

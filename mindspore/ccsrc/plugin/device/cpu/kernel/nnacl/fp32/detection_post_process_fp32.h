@@ -17,7 +17,7 @@
 #ifndef MINDSPORE_NNACL_FP32_DETECTION_POST_PROCESS_H_
 #define MINDSPORE_NNACL_FP32_DETECTION_POST_PROCESS_H_
 
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 #include "nnacl/detection_post_process_parameter.h"
 
 typedef struct {

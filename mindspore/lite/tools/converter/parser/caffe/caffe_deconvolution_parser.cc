@@ -18,7 +18,7 @@
 #include <memory>
 #include "ops/fusion/conv2d_transpose_fusion.h"
 #include "include/registry/converter_context.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 namespace mindspore {
 namespace lite {

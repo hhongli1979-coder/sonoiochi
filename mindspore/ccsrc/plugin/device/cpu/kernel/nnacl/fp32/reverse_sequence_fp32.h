@@ -19,7 +19,7 @@
 
 #include <string.h>
 #include "nnacl/common_func.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 #include "nnacl/reverse_sequence_parameter.h"
 
 #ifdef __cplusplus

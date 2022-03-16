@@ -17,7 +17,7 @@
 #include <utility>
 #include <memory>
 #include "tools/common/tensor_util.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 namespace mindspore::lite {
 bool CarryDataQuantTypeDeterminer::DetermineQuantAll(const schema::MetaGraphT &graph, schema::CNodeT *node) {
   MS_CHECK_TRUE_MSG(node != nullptr, false, "node is nullptr.");

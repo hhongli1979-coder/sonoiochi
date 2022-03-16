@@ -28,9 +28,9 @@ int CustomExtractFeaturesInferShape(const TensorC *const *inputs, size_t inputs_
   TensorC *output0 = outputs[0];
   TensorC *output1 = outputs[1];
 
-  output0->data_type_ = kNumberTypeInt32;
+  output0->data_type_ = DT_Int32;
   output0->format_ = input->format_;
-  output1->data_type_ = kNumberTypeFloat32;
+  output1->data_type_ = DT_Float32;
   output1->format_ = input->format_;
 
   if (input->data_ == NULL) {

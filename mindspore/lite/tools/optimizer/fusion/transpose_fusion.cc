@@ -22,7 +22,7 @@
 #include "mindspore/core/ops/transpose.h"
 #include "tools/optimizer/common/format_utils.h"
 #include "ops/fusion/scale_fusion.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 namespace mindspore::opt {
 bool IsBNCNode(const BaseRef &n) {

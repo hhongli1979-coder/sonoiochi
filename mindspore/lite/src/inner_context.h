@@ -26,7 +26,7 @@
 #include "src/runtime/inner_allocator.h"
 #endif
 #include "thread/threadpool.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 #ifdef ENABLE_ARM
 #include "src/cpu_info.h"
 #endif

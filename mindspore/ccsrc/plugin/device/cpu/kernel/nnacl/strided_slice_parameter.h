@@ -16,7 +16,7 @@
 #ifndef MINDSPORE_NNACL_STRIDED_SLICE_PARAMETER_H_
 #define MINDSPORE_NNACL_STRIDED_SLICE_PARAMETER_H_
 
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 typedef struct StridedSliceParameter {
   // primitive parameter
@@ -32,7 +32,7 @@ typedef struct StridedSliceParameter {
 
   // other parameter
   int num_axes_;
-  LiteDataType data_type;
+  NNACLDataType data_type;
   int begins_mask_;
   int ends_mask_;
   int ellipsisMask_;

@@ -18,7 +18,7 @@
 #include <vector>
 #include <map>
 #include "ops/op_utils.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 namespace mindspore {
 namespace lite {

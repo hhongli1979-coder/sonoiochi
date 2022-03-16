@@ -27,7 +27,7 @@
 #include "tools/common/node_util.h"
 #include "src/common/log_adapter.h"
 #include "src/common/utils.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 #include "ops/make_tuple.h"
 
 namespace mindspore {

@@ -15,7 +15,7 @@
  */
 #include "nnacl/fp32_grad/resize_grad.h"
 #include <math.h>
-#include "nnacl/infer/common_infer.h"
+#include "nnacl/common.h"
 #include "nnacl/errorcode.h"
 
 int ResizeNearestNeighborGrad(const float *in_addr, float *out_addr, int batch_size, int channel, int format,

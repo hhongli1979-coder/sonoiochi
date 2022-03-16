@@ -17,7 +17,7 @@
 #define MINDSPORE_NNACL_BATCH_TO_SPACE_H_
 
 #include <string.h>
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 #define BATCH_TO_SPACE_BLOCK_SHAPE_SIZE 2
 

@@ -27,8 +27,7 @@ int UnsortedSegmentSumInferShape(const TensorC *const *inputs, size_t inputs_siz
   TensorC *out = outputs[0];
   const TensorC *x = inputs[0];
   const TensorC *segment_id = inputs[1];
-  if (inputs[2]->data_ == NULL ||
-      (inputs[2]->data_type_ != kNumberTypeInt && inputs[2]->data_type_ != kNumberTypeInt32)) {
+  if (inputs[2]->data_ == NULL || (inputs[2]->data_type_ != DT_Int && inputs[2]->data_type_ != DT_Int32)) {
     return NNACL_INPUT_TENSOR_ERROR;
   }
   int num_segments = *(int *)(inputs[2]->data_);

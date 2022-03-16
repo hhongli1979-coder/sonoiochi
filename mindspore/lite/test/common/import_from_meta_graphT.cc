@@ -48,7 +48,7 @@ int AnfImporterFromMetaGraphT::ConverterConstTensor() {
     auto parameter = func_graph_->add_parameter();
     std::vector<int> shape(tensor->dims.size());
     std::copy(tensor->dims.begin(), tensor->dims.end(), shape.begin());
-    auto type_id = static_cast<TypeId>(tensor->dataType);
+    auto type_id = DataTypeCast(tensor->dataType);
     auto type_ptr = TypeIdToType(type_id);
     std::vector<int64_t> shape_vector(shape.begin(), shape.end());
     if (!tensor->name.empty()) {
@@ -93,7 +93,7 @@ abstract::AbstractTensorPtr AnfImporterFromMetaGraphT::ConvertTensorToAbstractTe
   MS_ASSERT(nullptr != tensor);
   std::vector<int> shape(tensor->dims.size());
   std::copy(tensor->dims.begin(), tensor->dims.end(), shape.begin());
-  auto type_id = static_cast<TypeId>(tensor->dataType);
+  auto type_id = DataTypeCast(tensor->dataType);
   auto type_ptr = TypeIdToType(type_id);
   std::vector<int64_t> shape_vector;
   (void)std::transform(shape.begin(), shape.end(), std::back_inserter(shape_vector),

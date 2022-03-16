@@ -318,7 +318,7 @@ int BenchmarkCApi::CompareDataGetTotalBiasAndSize(const std::string &name, MSTen
   const int64_t *shape = MSTensorGetShape(tensor, &shape_num);
   std::vector<int64_t> vec_shape(shape, shape + shape_num);
   float bias = 0;
-  switch (static_cast<TypeId>(MSTensorGetDataType(tensor))) {
+  switch (DataTypeCast(MSTensorGetDataType(tensor))) {
     case TypeId::kNumberTypeFloat:
     case TypeId::kNumberTypeFloat32: {
       bias = CompareData<float, int64_t>(name, vec_shape, tensor_data);
@@ -362,7 +362,7 @@ int BenchmarkCApi::PrintInputData() {
   for (size_t i = 0; i < inputs_.handle_num; i++) {
     auto input = inputs_.handle_list[i];
     std::cout << "InData" << i << ": ";
-    auto data_type = static_cast<TypeId>(MSTensorGetDataType(input));
+    auto data_type = DataTypeCast(MSTensorGetDataType(input));
     if (data_type == TypeId::kObjectTypeString) {
       BENCHMARK_LOG_ERROR("Unsupported kMSDataTypeObjectTypeString.");
       return RET_ERROR;

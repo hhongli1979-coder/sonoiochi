@@ -17,7 +17,7 @@
 #ifndef MINDSPORE_NNACL_PARTIAL_FUSION_H_
 #define MINDSPORE_NNACL_PARTIAL_FUSION_H_
 
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 #include "nnacl/common_func.h"
 #include "nnacl/nnacl_utils.h"
 

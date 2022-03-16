@@ -30,7 +30,7 @@ int InvertPermutationInferShape(const TensorC *const *inputs, size_t inputs_size
   if (!InferFlag(inputs, inputs_size)) {
     return NNACL_INFER_INVALID;
   }
-  if (input->data_type_ != kNumberTypeInt32) {
+  if (input->data_type_ != DT_Int32) {
     return NNACL_ERR;
   }
   if (input->shape_size_ != 1) {

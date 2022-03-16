@@ -34,7 +34,7 @@
 #include "nnacl/infer/bn_grad_infer.h"
 #include "nnacl/infer/broadcast_to_infer.h"
 #include "nnacl/infer/cast_infer.h"
-#include "nnacl/infer/common_infer.h"
+#include "nnacl/common.h"
 #include "nnacl/infer/concat_infer.h"
 #include "nnacl/infer/constant_of_shape_infer.h"
 #include "nnacl/infer/conv2d_grad_filter_infer.h"

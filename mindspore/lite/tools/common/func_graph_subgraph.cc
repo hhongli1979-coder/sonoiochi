@@ -25,7 +25,7 @@
 #include "tools/common/graph_util.h"
 #include "tools/optimizer/common/gllo_utils.h"
 #include "ops/fusion/partial_fusion.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 namespace mindspore::lite {
 int SubGraph::Init(const std::set<CNodePtr> &head_nodes) {

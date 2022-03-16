@@ -17,7 +17,7 @@
 #define MINDSPORE_NNACL_FP32_ACTIVATION_H_
 
 #include <math.h>
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 #include "nnacl/int8/fixed_point.h"
 #include "nnacl/activation_parameter.h"
 

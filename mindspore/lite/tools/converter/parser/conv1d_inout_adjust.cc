@@ -24,7 +24,7 @@
 #include "ops/unsqueeze.h"
 #include "ops/primitive_c.h"
 #include "tools/optimizer/common/gllo_utils.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 namespace mindspore::lite {
 namespace {

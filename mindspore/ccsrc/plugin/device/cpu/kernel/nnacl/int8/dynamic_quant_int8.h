@@ -17,7 +17,7 @@
 #ifndef MINDSPORE_NNACL_INT8_DYNAMIC_QUANT_INT8_H_
 #define MINDSPORE_NNACL_INT8_DYNAMIC_QUANT_INT8_H_
 
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 #include "nnacl/power_parameter.h"
 #include "nnacl/int8/quantize.h"
 

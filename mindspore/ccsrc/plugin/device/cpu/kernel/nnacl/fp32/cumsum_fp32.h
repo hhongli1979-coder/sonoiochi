@@ -15,7 +15,7 @@
  */
 #ifndef MINDSPORE_NNACL_FP32_CUMSUM_H_
 #define MINDSPORE_NNACL_FP32_CUMSUM_H_
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 #include "nnacl/cumsum_parameter.h"
 
 #ifdef __cplusplus

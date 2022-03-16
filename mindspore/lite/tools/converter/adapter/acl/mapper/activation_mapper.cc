@@ -25,7 +25,7 @@
 #include "ops/relu6.h"
 #include "ops/sigmoid.h"
 #include "ops/tanh.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 namespace mindspore {
 namespace lite {

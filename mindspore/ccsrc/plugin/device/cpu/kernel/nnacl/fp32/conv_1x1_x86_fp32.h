@@ -17,7 +17,7 @@
 #ifndef MINDSPORE_NNACL_FP32_CONV_1X1_X86_FP32_H_
 #define MINDSPORE_NNACL_FP32_CONV_1X1_X86_FP32_H_
 
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 #include "nnacl/conv_parameter.h"
 
 #ifdef __cplusplus

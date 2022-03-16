@@ -29,7 +29,7 @@
 #include "tools/converter/converter_flags.h"
 #include "src/common/string_utils.h"
 #include "src/common/log_util.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 using mindspore::converter::kFmkTypeTf;
 namespace {

@@ -16,7 +16,7 @@
 
 #include "nnacl/infer/lstm_grad_weight_infer.h"
 #include "nnacl/infer/infer_register.h"
-#include "nnacl/infer/common_infer.h"
+#include "nnacl/common.h"
 #include "nnacl/fp32_grad/lstm_grad_fp32.h"
 
 int LstmGradWeightInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **outputs, size_t outputs_size,

@@ -18,7 +18,7 @@
 #define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_INT8_CONVOLUTION_INT8_CREATOR_H_
 
 #include <vector>
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 #include "src/inner_kernel.h"
 
 namespace mindspore::kernel {

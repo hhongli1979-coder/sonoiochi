@@ -20,7 +20,7 @@
 #include "ops/op_utils.h"
 #include "tools/optimizer/common/gllo_utils.h"
 #include "tools/anf_exporter/fetch_content.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 namespace mindspore::opt {
 namespace {

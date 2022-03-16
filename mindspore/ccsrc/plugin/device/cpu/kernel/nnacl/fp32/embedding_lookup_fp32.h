@@ -17,7 +17,7 @@
 #ifndef MINDSPORE_NNACL_FP32_EMBEDDING_LOOKUP_H_
 #define MINDSPORE_NNACL_FP32_EMBEDDING_LOOKUP_H_
 
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 typedef struct EmbeddingLookupParameter {
   OpParameter op_parameter_;

@@ -16,7 +16,7 @@
 #include "nnacl/fp32/instance_norm_fp32.h"
 #include <math.h>
 #include "nnacl/errorcode.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 #include "nnacl/intrinsics/ms_simd_instructions.h"
 
 int InstanceNorm(const float *src_data, float *dst_data, const float *gamma_data, const float *beta_data,

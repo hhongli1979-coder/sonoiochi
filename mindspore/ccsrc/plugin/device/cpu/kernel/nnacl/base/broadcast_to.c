@@ -16,7 +16,7 @@
 
 #include "nnacl/base/broadcast_to.h"
 #include <string.h>
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 #include "nnacl/errorcode.h"
 
 size_t accumulate(const int *shape, int start, int end) {

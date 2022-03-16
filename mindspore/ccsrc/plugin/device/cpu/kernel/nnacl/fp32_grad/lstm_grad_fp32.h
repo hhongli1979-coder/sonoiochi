@@ -17,7 +17,7 @@
 #ifndef MINDSPORE_NNACL_FP32_GRAD_LSTM_GRAD_H_
 #define MINDSPORE_NNACL_FP32_GRAD_LSTM_GRAD_H_
 
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 typedef struct LstmGradParameter {
   // Primitive parameter

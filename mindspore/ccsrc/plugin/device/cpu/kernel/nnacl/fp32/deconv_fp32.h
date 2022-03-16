@@ -18,7 +18,7 @@
 
 #include <string.h>
 #include "nnacl/pack.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 #include "nnacl/conv_parameter.h"
 #include "nnacl/errorcode.h"
 #include "nnacl/fp32/common_func_fp32.h"

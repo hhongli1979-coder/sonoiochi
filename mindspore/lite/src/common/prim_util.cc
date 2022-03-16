@@ -16,7 +16,7 @@
 
 #include "src/common/prim_util.h"
 #include <set>
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 #include "schema/model_generated.h"
 #include "src/common/log_adapter.h"
 #include "src/common/version_manager.h"
