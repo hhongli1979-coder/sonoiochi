@@ -658,6 +658,7 @@ bool ArithmeticSimplify::Run(const FuncGraphPtr &func_graph) {
       do_simplify = true;
     }
   }
+
   return do_simplify;
 }
 }  // namespace mindspore::graphkernel
