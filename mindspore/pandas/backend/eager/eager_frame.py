@@ -642,6 +642,9 @@ class EagerFrame(BaseFrame):
         if not deep:
             output_partitions = copy.copy(self.partitions)
         else:
+            # temporary fix, will remove when yr fixs the error
+            if mpd.config.concurrency == "yr":
+                self.ops.flush(self.partitions)
             output_partitions = copy.deepcopy(self.partitions)
         return EagerFrame(output_partitions)
 
