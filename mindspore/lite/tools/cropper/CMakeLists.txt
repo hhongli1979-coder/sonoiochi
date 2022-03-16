@@ -7,12 +7,24 @@ set(COMMON_SRC
         ${CMAKE_CURRENT_SOURCE_DIR}/../../src/errorcode.cc
         )
 
+if(MSLITE_ENABLE_RUNTIME_GLOG)
+        set(COMMON_SRC ${COMMON_SRC}
+            ${TOP_DIR}/mindspore/core/utils/log_adapter.cc
+            ${TOP_DIR}/mindspore/core/gvar/logging_level.cc
+            ${TOP_DIR}/mindspore/core/gvar/log_adapter_common.cc)
+        list(REMOVE_ITEM COMMON_SRC ${CMAKE_CURRENT_SOURCE_DIR}/../../src/common/log.cc)
+endif()
+
 add_executable(cropper
         ${CMAKE_CURRENT_SOURCE_DIR}/main.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/cropper.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/cropper_flags.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/cropper_utils.cc
         ${COMMON_SRC})
+
+if(MSLITE_ENABLE_RUNTIME_GLOG)
+        target_link_libraries(cropper mindspore::glog)
+endif()
 
 add_dependencies(cropper fbs_src)
 

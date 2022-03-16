@@ -157,7 +157,6 @@ if(BUILD_EXPERIMENT)
 endif()
 
 if(MSLITE_ENABLE_RUNTIME_GLOG)
-    add_definitions(-DPRIMITIVE_WRITEABLE)
     add_definitions(-DUSE_GLOG)
     string(REPLACE "-fno-rtti" "" CMAKE_C_FLAGS ${CMAKE_C_FLAGS})
     string(REPLACE "-fno-rtti" "" CMAKE_CXX_FLAGS ${CMAKE_CXX_FLAGS})
@@ -166,12 +165,13 @@ if(MSLITE_ENABLE_RUNTIME_GLOG)
             ${CORE_DIR}/utils/log_adapter.cc
             ${CORE_DIR}/gvar/logging_level.cc
             ${CORE_DIR}/gvar/log_adapter_common.cc)
+        list(REMOVE_ITEM LITE_SRC ${CMAKE_CURRENT_SOURCE_DIR}/common/log.cc)
     endif()
 endif()
 
 if(MSLITE_ENABLE_RUNTIME_CONVERT)
     add_definitions(-DRUNTIME_CONVERT)
-
+    add_definitions(-DPRIMITIVE_WRITEABLE)
     file(GLOB RUNTIME_CONVERT_SRC
             ${CMAKE_CURRENT_SOURCE_DIR}/ops/ops_def.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/ops/ops_utils.cc
