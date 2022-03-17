@@ -42,7 +42,9 @@ void BatchNormFp16(const float16_t *input, const float16_t *mean, const float16_
 #endif
     for (; c < param->channel_; c++) {
       float16_t variance_sqrt = sqrtf(variance[c] + param->epsilon_);
-      unit_output[c] = (unit_input[c] - mean[c]) / variance_sqrt;
+      if (variance_sqrt != 0) {
+        unit_output[c] = (unit_input[c] - mean[c]) / variance_sqrt;
+      }
     }
     cur_offset += param->channel_;
   }
@@ -75,8 +77,10 @@ void FusedBatchNormFp16(const float16_t *input, const float16_t *scale, const fl
 #endif
     for (; c < param->channel_; c++) {
       float16_t variance_sqrt = sqrtf(variance[c] + param->epsilon_);
-      float16_t norm_val = (unit_input[c] - mean[c]) / variance_sqrt;
-      unit_output[c] = norm_val * scale[c] + offset[c];
+      if (variance_sqrt != 0) {
+        float16_t norm_val = (unit_input[c] - mean[c]) / variance_sqrt;
+        unit_output[c] = norm_val * scale[c] + offset[c];
+      }
     }
     cur_offset += param->channel_;
   }
