@@ -168,30 +168,34 @@ class EagerFrame(BaseFrame):
         return result
 
     def get_columns(self, columns):
-        all_columns_list = self.columns_from_partitions().tolist()
-        columns_ids = []
-        try:
-            if isinstance(columns, (list, np.ndarray, pandas.Index, pandas.Series, mpd.Series)):
-                columns_ids = [all_columns_list.index(c) for c in columns]
-                original_columns_ids = columns_ids.copy()
-                columns_ids.sort()
-            elif hashable(columns):
-                columns_ids = [all_columns_list.index(columns)]
-        except TypeError:
-            print(f'type {type(columns)} is not a supported column type')
+        all_columns = self.columns_from_partitions()
+        if all_columns is None:
+            columns_ids = None
+        else:
+            columns_ids = []
+            try:
+                if isinstance(columns, (list, np.ndarray, pandas.Index, pandas.Series, mpd.Series)):
+                    columns_ids = all_columns.get_indexer_for(columns)
+                    original_columns_ids = columns_ids.copy()
+                    columns_ids.sort()
+                elif hashable(columns):
+                    all_columns_list = all_columns.to_list()
+                    columns_ids = [all_columns_list.index(columns)]
+            except TypeError:
+                print(f'type {type(columns)} is not a supported column type')
         output_eagerframe = self.mask(None, columns_ids)
         return output_eagerframe
 
     def get_rows(self, indices):
-        all_indices_list = self.index_from_partitions().tolist()
+        all_indices = self.index_from_partitions()
         index_ids = []
         try:
             if isinstance(indices, (list, np.ndarray, pandas.Index, pandas.Series, mpd.Series)):
-                indices_ids = [all_indices_list.index(i) for i in indices]
+                indices_ids = all_indices.get_indexer_for(indices)
                 original_indices_ids = indices_ids.copy()
                 indices_ids.sort()
             elif hashable(indices):
-                indices_ids = [all_indices_list.index(indices)]
+                indices_ids = all_indices.get_indexer_for(indices)
         except TypeError:
             print(f'type {type(indices)} is not a supported index type')
         output_eagerframe = self.mask(indices_ids, None)
