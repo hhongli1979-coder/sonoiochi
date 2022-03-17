@@ -16,6 +16,7 @@
 #ifndef MINDSPORE_CCSRC_KERNEL_CPU_ARM_FP32_TRANSPOSE_FP32_H_
 #define MINDSPORE_CCSRC_KERNEL_CPU_ARM_FP32_TRANSPOSE_FP32_H_
 
+#ifndef SERVER_INFERENCE
 #include <vector>
 #include "src/runtime/kernel/arm/base/transpose_base.h"
 
@@ -36,3 +37,4 @@ class TransposeCPUKernel : public TransposeBaseCPUKernel {
 }  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_CCSRC_KERNEL_CPU_ARM_FP32_TRANSPOSE_FP32_H_
+#endif
