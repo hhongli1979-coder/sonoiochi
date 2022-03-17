@@ -1,4 +1,4 @@
-# Copyright 2021 Huawei Technologies Co., Ltd
+# Copyright 2021-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -16,8 +16,8 @@ import pytest
 from mindspore.ops import composite as C
 import mindspore.common.dtype as mstype
 import mindspore.nn as nn
-import mindspore.context as context
 from mindspore.common.tensor import Tensor
+
 
 class Net(nn.Cell):
     def construct(self, x, y):
@@ -37,12 +37,13 @@ class GradNet(nn.Cell):
         return gradient_function(x, y)
 
 
-@pytest.mark.level1
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
 def test_while_grad():
-    context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
     x = Tensor([2.0], dtype=mstype.float32)
     y = Tensor([2.0], dtype=mstype.float32)
-    GradNet(Net())(x, y)
+    out = GradNet(Net())(x, y)
+    assert out == (Tensor([1.0], dtype=mstype.float32), Tensor([0], dtype=mstype.float32))

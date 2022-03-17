@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2020-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -14,12 +14,12 @@
 # ============================================================================
 """ test_tensor_in_list """
 import pytest
-from mindspore import nn, Tensor, context
+from mindspore import nn, Tensor
 from mindspore import dtype as mstype
 
 
 def setup_module():
-    context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
+    pass
 
 
 class Net(nn.Cell):
@@ -35,9 +35,10 @@ class Net(nn.Cell):
         return out
 
 
-@pytest.mark.level1
-@pytest.mark.platform_x86_ascend_training
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
 def test_tensor_in_list():
     net = Net()

@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2020-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -18,6 +18,7 @@ from mindspore.common import dtype as mstype
 from mindspore import ops
 import mindspore.nn as nn
 import numpy as np
+import pytest
 
 ZERO = Tensor([0], mstype.int32)
 ONE = Tensor([1], mstype.int32)
@@ -60,6 +61,9 @@ def f_pythonerr(x):
     return NOT_DEF
 
 
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
 def test_python_error():
     context.set_context(mode=context.GRAPH_MODE)
     x = Tensor([5], mstype.int32)
@@ -76,6 +80,9 @@ def f_recrusive_endless(x):
     return f_recrusive_endless(x + 1)
 
 
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
 def test_recrusive_endless():
     context.set_context(mode=context.GRAPH_MODE)
     x = Tensor([5], mstype.int32)
@@ -85,6 +92,9 @@ def test_recrusive_endless():
         assert 'loop' in str(e)
 
 
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
 def test_endless():
     context.set_context(mode=context.GRAPH_MODE)
     x = Tensor([5], mstype.int32)
@@ -101,6 +111,11 @@ def f_ok(x):
     return ONE
 
 
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
 def test_f_ok():
     context.set_context(mode=context.GRAPH_MODE)
     x = Tensor([3], mstype.int32)
@@ -109,6 +124,11 @@ def test_f_ok():
     assert ret == expect
 
 
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
 def test_recrusive_fun():
     context.set_context(mode=context.GRAPH_MODE)
     x = Tensor([5], mstype.int32)
@@ -116,12 +136,17 @@ def test_recrusive_fun():
     expect = Tensor([3], mstype.int32)
     assert ret == expect
 
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
 def test_branch_value_compatible():
     """
     Feature: control flow
     Description: test branch value must be compatible with the other branch.
     Expectation: Join Failed
     """
+
     class IfInWhileNet(nn.Cell):
         def __init__(self):
             super().__init__()
@@ -148,6 +173,7 @@ def test_branch_value_compatible():
         forward_net(x, y, i)
     except ValueError as e:
         assert 'Join Failed' in str(e)
+
 
 if __name__ == "__main__":
     test_endless()

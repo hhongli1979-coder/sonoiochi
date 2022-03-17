@@ -1,4 +1,4 @@
-# Copyright 2021 Huawei Technologies Co., Ltd
+# Copyright 2021-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -23,6 +23,8 @@ from mindspore.common import dtype as mstype
 from tests.security_utils import security_off_wrap
 
 grad_all = C.GradOperation(get_all=True)
+
+
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
@@ -76,7 +78,8 @@ def test_for_in_while_01():
     assert graph_forward_res == expect_forward_res
     assert graph_backward_res == expect_backward_res
 
-@pytest.mark.level1
+
+@pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -115,7 +118,7 @@ def test_for_in_while_02():
 
     # graph mode
     context.set_context(mode=context.GRAPH_MODE)
-    context.set_context(save_graphs=True)
+    context.set_context(save_graphs=False)
     for_in_while_net = ForInWhileNet()
     net = GradNet(for_in_while_net)
     graph_forward_res = for_in_while_net(x)
