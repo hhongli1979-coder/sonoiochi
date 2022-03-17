@@ -11,13 +11,13 @@ mindspore.nn.Adagrad
     公式如下：
 
     .. math::
-        \begin{array}{ll} \\
-            h_{t+1} = h_{t} + g*g\\
-            w_{t+1} = w_{t} - lr*\frac{1}{\sqrt{h_{t+1}}}*g
-        \end{array}
+        \begin{aligned}
+            h_{t} &= h_{t-1} + g\odot g\\
+            w_{t} &= w_{t_1} - \dfrac{\eta g}{\sqrt{h_{t}}}
+        \end{aligned}
 
-    :math:`h` 表示梯度平方的累积和，:math:`g` 表示 `grads` 。
-    :math:`lr` 代表 `learning_rate`，:math:`w` 代表 `params` 。
+    :math:`h_t` 代表 `t` 时刻梯度平方的累积和， :math:`g` 代表 `grads` ，
+    :math:`\eta` 代表 `learning_rate` ， :math:`w` 代表 `params` 。
 
     .. note::
         .. include:: mindspore.nn.optim_note_weight_decay.rst

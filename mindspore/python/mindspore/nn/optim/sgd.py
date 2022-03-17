@@ -39,23 +39,23 @@ class SGD(Optimizer):
     Introduction to SGD can be found at https://en.wikipedia.org/wiki/Stochastic_gradient_descent.
     Nesterov momentum is based on the formula from paper `On the importance of initialization and
     momentum in deep learning <http://proceedings.mlr.press/v28/sutskever13.html>`_.
+    The updating formulas are as follows,
 
     .. math::
-            v_{t+1} = u \ast v_{t} + gradient \ast (1-dampening)
+        w_{t+1} = w_t - \eta v_{t+1}
 
-    If nesterov is True:
-
-    .. math::
-            p_{t+1} = p_{t} - lr \ast (gradient + u \ast v_{t+1})
-
-    If nesterov is False:
+    If `use_nesterov = False`, the momentum is defined as classical momentum (CM), that is
 
     .. math::
-            p_{t+1} = p_{t} - lr \ast v_{t+1}
+        v_{t+1} = \mu v_t + \nabla f(w_t)
 
-    To be noticed, for the first step, :math:`v_{t+1} = gradient`
+    If `use_nesterov = True`, the momentum is defined as Nesterov's Accelerated Gradient (NAG), that is
 
-    Here : where p, v and u denote the parameters, accum, and momentum respectively.
+    .. math::
+        v_{t+1} = \mu v_t + \nabla f(w_t - \mu\eta v_t)
+
+    :math:`\eta` represents `learning_rate`, :math:`w` represents `params`,
+    :math:`v` represent moments, :math:`\mu` represents `momentum`.
 
     Args:
         params (Union[list[Parameter], list[dict]]): Must be list of `Parameter` or list of `dict`. When the

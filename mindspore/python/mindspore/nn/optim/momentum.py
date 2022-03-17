@@ -44,21 +44,23 @@ class Momentum(Optimizer):
 
     Refer to the paper `On the importance of initialization and momentum in deep
     learning <https://dl.acm.org/doi/10.5555/3042817.3043064>`_  for more details.
+    The updating formulas are as follows,
 
     .. math::
-            v_{t+1} = v_{t} \ast u + grad
+        w_{t+1} = w_t - \eta v_{t+1}
 
-    If use_nesterov is True:
-
-    .. math::
-            p_{t+1} =  p_{t} - (grad \ast lr + v_{t+1} \ast u \ast lr)
-
-    If use_nesterov is False:
+    If `use_nesterov = False`, the momentum is defined as classical momentum (CM), that is
 
     .. math::
-            p_{t+1} = p_{t} - lr \ast v_{t+1}
+        v_{t+1} = \mu v_t + \nabla f(w_t)
 
-    Here: where grad, lr, p, v and u denote the gradients, learning_rate, params, moments, and momentum respectively.
+    If `use_nesterov = True`, the momentum is defined as Nesterov's Accelerated Gradient (NAG), that is
+
+    .. math::
+        v_{t+1} = \mu v_t + \nabla f(w_t - \mu\eta v_t)
+
+    :math:`\eta` represents `learning_rate`, :math:`w` represents `params`,
+    :math:`v` represent moments, :math:`\mu` represents `momentum`.
 
     Note:
         If parameters are not grouped, the `weight_decay` in optimizer will be applied on the network parameters without

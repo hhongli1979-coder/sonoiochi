@@ -8,21 +8,22 @@ mindspore.nn.SGD
     SGD相关介绍参见 `SGD <https://en.wikipedia.org/wiki/Stochastic_gradient_dencent>`_ 。
 
     Nesterov动量公式参见论文 `On the importance of initialization and momentum in deep learning <http://proceedings.mlr.press/v28/sutskever13.html>`_ 。
+    公式如下：
 
     .. math::
-            v_{t+1} = u \ast v_{t} + gradient \ast (1-dampening)
+        w_{t+1} = w_t - \eta v_{t+1}
 
-    如果nesterov为True：
-
-    .. math::
-            p_{t+1} = p_{t} - lr \ast (gradient + u \ast v_{t+1})
-
-    如果nesterov为False：
+    如果 `use_nesterov = False`，则使用CM算法定义动量项：
 
     .. math::
-            p_{t+1} = p_{t} - lr \ast v_{t+1}
+        v_{t+1} = \mu v_t + \nabla f(w_t)
 
-    需要注意的是，对于训练的第一步 :math:`v_{t+1} = gradient`。其中，p、v和u分别表示 `parameters`、`accum` 和 `momentum`。
+    如果 `use_nesterov = True`，则使用NAG算法定义动量项：
+    .. math::
+        v_{t+1} = \mu v_t + \nabla f(w_t - \mu\eta v_t)
+
+    :math:`\eta` 代表 `learning_rate`， :math:`w` 代表 `params` ，
+    :math:`v` 代表动量矩， :math:`\mu`代表`momentum`。
 
     .. note::
 

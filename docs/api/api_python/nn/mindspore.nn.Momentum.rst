@@ -6,21 +6,22 @@ mindspore.nn.Momentum
     Momentum算法的实现。
 
     有关更多详细信息，请参阅论文 `On the importance of initialization and momentum in deep learning <https://dl.acm.org/doi/10.5555/3042817.3043064>`_。
+    公式如下：
 
     .. math::
-            v_{t+1} = v_{t} \ast u + grad
+        w_{t+1} = w_t - \eta v_{t+1}
 
-    如果 `use_nesterov` 为True：
-
-    .. math::
-            p_{t+1} =  p_{t} - (grad \ast lr + v_{t+1} \ast u \ast lr)
-
-    如果 `use_nesterov` 为False：
+    如果 `use_nesterov = False`，则使用CM算法定义动量项：
 
     .. math::
-            p_{t+1} = p_{t} - lr \ast v_{t+1}
+        v_{t+1} = \mu v_t + \nabla f(w_t)
 
-    其中，:math:`grad` 、:math:`lr` 、:math:`p` 、:math:`v` 和 :math:`u` 分别表示梯度、学习率、参数、矩（Moment）和动量（Momentum）。
+    如果 `use_nesterov = True`，则使用NAG算法定义动量项：
+    .. math::
+        v_{t+1} = \mu v_t + \nabla f(w_t - \mu\eta v_t)
+
+    :math:`\eta` 代表 `learning_rate`， :math:`w` 代表 `params` ，
+    :math:`v` 代表动量矩， :math:`\mu`代表`momentum`。
 
     .. note::
         .. include:: mindspore.nn.optim_note_weight_decay.rst

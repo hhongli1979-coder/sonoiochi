@@ -6,42 +6,14 @@ mindspore.nn.RMSProp
     均方根传播（RMSProp）算法的实现。
 
     根据RMSProp算法更新 `params`，算法详见 [http://www.cs.toronto.edu/~tijmen/csc321/slides/lecture_slides_lec6.pdf] 第29页。
-
     公式如下：
-
     .. math::
-        s_{t+1} = \rho s_{t} + (1 - \rho)(\nabla Q_{i}(w))^2
+        \begin{aligned}
+            h_{t} &= \rho h_{t-1} + (1-\rho) g\odot g\\
+            w_{t} &= w_{t_1} - \dfrac{\eta g}{\sqrt{h_{t}}}
+        \end{aligned}
 
-    .. math::
-        m_{t+1} = \beta m_{t} + \frac{\eta} {\sqrt{s_{t+1} + \epsilon}} \nabla Q_{i}(w)
-
-    .. math::
-        w = w - m_{t+1}
-
-    第一个方程计算每个权重的平方梯度的移动平均。然后将梯度除以 :math:`\sqrt{ms_{t+1} + \epsilon}`。
-
-    如果centered为True：
-
-    .. math::
-        g_{t+1} = \rho g_{t} + (1 - \rho)\nabla Q_{i}(w)
-
-    .. math::
-        s_{t+1} = \rho s_{t} + (1 - \rho)(\nabla Q_{i}(w))^2
-
-    .. math::
-        m_{t+1} = \beta m_{t} + \frac{\eta} {\sqrt{s_{t+1} - g_{t+1}^2 + \epsilon}} \nabla Q_{i}(w)
-
-    .. math::
-        w = w - m_{t+1}
-
-    其中 :math:`w` 代表待更新的网络参数 `params`。
-    :math:`g_{t+1}` 是平均梯度。
-    :math:`s_{t+1}` 是均方梯度。
-    :math:`m_{t+1}` 是moment，`w` 的delta。
-    :math:`\rho` 代表 `decay`。:math:`\beta` 是动量项，表示 `momentum`。
-    :math:`\epsilon` 是平滑项，可以避免除以零，表示 `epsilon`。
-    :math:`\eta` 是学习率，表示 `learning_rate`。 :math:`\nabla Q_{i}(w)` 是梯度，表示 `gradients`。
-    :math:`t` 表示当前step。
+    :math:`h_t` 代表 `t` 时刻梯度平方的累积和，:math:`g` 代表 `grads` ，:math:`\eta` 代表 `learning_rate` ， :math:`w` 代表 `params` ，:math:`rho` 代表 `decay` 。
 
     .. note::
         .. include:: mindspore.nn.optim_note_weight_decay.rst

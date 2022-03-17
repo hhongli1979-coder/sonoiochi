@@ -46,43 +46,17 @@ class RMSProp(Optimizer):
     Update `params` according to the RMSProp algorithm.
     The 29th of the original presentation slide
     [http://www.cs.toronto.edu/~tijmen/csc321/slides/lecture_slides_lec6.pdf] proposes RMSProp.
-    The equation is as follows:
-
+    The updating formulas are as follows,
     .. math::
-        s_{t+1} = \\rho s_{t} + (1 - \\rho)(\\nabla Q_{i}(w))^2
+        \begin{aligned}
+            h_{t} &= \rho h_{t-1} + (1-\rho) g\odot g\\
+            w_{t} &= w_{t_1} - \dfrac{\eta g}{\sqrt{h_{t}}}
+        \end{aligned}
 
-    .. math::
-        m_{t+1} = \\beta m_{t} + \\frac{\\eta} {\\sqrt{s_{t+1} + \\epsilon}} \\nabla Q_{i}(w)
-
-    .. math::
-        w = w - m_{t+1}
-
-    The first equation calculates moving average of the squared gradient for
-    each weight. Then dividing the gradient by :math:`\\sqrt{ms_{t+1} + \\epsilon}`.
-
-    If centered is True:
-
-    .. math::
-        g_{t+1} = \\rho g_{t} + (1 - \\rho)\\nabla Q_{i}(w)
-
-    .. math::
-        s_{t+1} = \\rho s_{t} + (1 - \\rho)(\\nabla Q_{i}(w))^2
-
-    .. math::
-        m_{t+1} = \\beta m_{t} + \\frac{\\eta} {\\sqrt{s_{t+1} - g_{t+1}^2 + \\epsilon}} \\nabla Q_{i}(w)
-
-    .. math::
-        w = w - m_{t+1}
-
-    where :math:`w` represents `params`, which will be updated.
-    :math:`g_{t+1}` is mean gradients.
-    :math:`s_{t+1}` is the mean square gradients.
-    :math:`m_{t+1}` is moment, the delta of `w`.
-    :math:`\\rho` represents `decay`. :math:`\\beta` is the momentum term, represents `momentum`.
-    :math:`\\epsilon` is a smoothing term to avoid division by zero, represents `epsilon`.
-    :math:`\\eta` is learning rate, represents `learning_rate`. :math:`\\nabla Q_{i}(w)` is gradients,
-    represents `gradients`.
-    :math:`t` represents the current step.
+    :math:`h_t` represents accumulated sum of :math:`g\odot g`,
+    :math:`g` represents `gradients`,
+    :math:`\eta` represents `learning_rate`, :math:`w` represents `params`,
+    :math:`rho` represents `decay`.
 
     Note:
         If parameters are not grouped, the `weight_decay` in optimizer will be applied on the network parameters without

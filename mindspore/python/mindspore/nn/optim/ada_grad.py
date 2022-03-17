@@ -45,27 +45,16 @@ class Adagrad(Optimizer):
     <https://proceedings.neurips.cc/paper/2009/file/621bf66ddb7c962aa0d22ac97d69b793-Paper.pdf>`_.
     Adagrad can adaptively assign different learning rates to each parameter in response to the uneven number of
     samples for different parameters.
-    The updating Pseudo codes are as follows,
+    The updating formulas are as follows,
 
     .. math::
-       \begin{aligned}
-            &\rule{110mm}{0.4pt}                                                                 \\
-            &\textbf{Input}      : lr \text{ (learning rate)}, \: w_0 \text{ (params)}, \: f(w)
-                \text{ (objective)}, \: \lambda \text{ (weight decay)},                          \\
-            &\hspace{12mm}    accum \text{ (initial accumulator value)} \\
-            &\textbf{Initialize} :  state\_sum_0 \leftarrow 0.1                             \\[-1.ex]
-            &\rule{110mm}{0.4pt}                                                                 \\
-            &\textbf{for} \: t=1 \: \textbf{to} \: \ldots \: \textbf{do}                         \\
-            &\hspace{5mm}g_t           \leftarrow   \nabla_{w} f_t (w_{t-1})           \\
-            &\hspace{5mm} \textbf{if} \: \lambda \neq 0                                          \\
-            &\hspace{10mm} g_t \leftarrow g_t + \lambda w_{t-1}                             \\
-            &\hspace{5mm}state\_sum_t  \leftarrow  state\_sum_{t-1} + g^2_t                      \\
-            &\hspace{5mm}w_t \leftarrow
-                w_{t-1}- lr \frac{g_t}{\sqrt{state\_sum_t}}            \\
-            &\rule{110mm}{0.4pt}                                                          \\[-1.ex]
-            &\bf{return} \:  w_t                                                     \\[-1.ex]
-            &\rule{110mm}{0.4pt}                                                          \\[-1.ex]
-       \end{aligned}
+        \begin{aligned}
+            h_{t} &= h_{t-1} + g\odot g\\
+            w_{t} &= w_{t_1} - \dfrac{\eta g}{\sqrt{h_{t}}}
+        \end{aligned}
+
+    :math:`h_t` represents accumulated sum of :math:`g\odot g`, :math:`g` represents `gradients`,
+    :math:`\eta` represents `learning_rate`, :math:`w` represents `params`.
 
     Note:
         If parameters are not grouped, the `weight_decay` in optimizer will be applied on the network parameters without
