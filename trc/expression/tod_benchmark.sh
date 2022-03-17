@@ -7,7 +7,7 @@ epoch_num=1
 threads=1
 in_folder=${base}/trc/system_test/train_io
 PATH=$PATH:/opt/tools/platform-tools
-#debug="gdb --args"
+debug="gdb --args"
 #debug="valgrind --leak-check=full --log-file=valgrind.txt"
 
 function run_test() {
@@ -62,21 +62,27 @@ case "${test_case}" in
       model_path=${models_path}/${model_name}_fwd.mindir.ms
       run_test
    ;;
-   2) 
+    2) 
+      do_api=--unifiedApi=true
+      model_name=lenet_expr
+      model_path=${models_path}/${model_name}.ms
+      run_test
+   ;;
+   3) 
       model_name=mobilenetv2
       model_path=${model_name}_export_train.ms
       run_test
    ;;
-   3)
+   4)
       model_name=lenet
       model_path=${model_name}_export_train.ms
       run_test
       ;;
-   4)
+   5)
       backend=x86_train
       run_script
       ;;
-   5) 
+   6) 
       backend=arm64_train
       run_script_lock
       ;;

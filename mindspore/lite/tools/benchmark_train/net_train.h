@@ -53,8 +53,8 @@ constexpr float relativeTolerance = 1e-5;
 constexpr float absoluteTolerance = 1e-8;
 
 template <typename T>
-float TensorSum(void *data, int size) {
-  T *typed_data = reinterpret_cast<T *>(data);
+float TensorSum(const void *data, int size) {
+  const T *typed_data = reinterpret_cast<const T *>(data);
   float sum = 0.f;
   for (int i = 0; i < size; i++) {
     sum += static_cast<float>(typed_data[i]);
@@ -186,6 +186,7 @@ class MS_API NetTrain {
       return nr_cb_(flags);
     }
     MS_LOG(WARNING) << "unified api was not tested";
+    std::cout << "unified api was not tested";
     return RET_OK;
   }
 

@@ -47,7 +47,8 @@ class NetRunner {
  private:
   void Usage();
   mindspore::Status InitAndFigureInputs();
-  int InitDB();
+  void CheckSum(const mindspore::MSTensor &tensor, std::string node_type, int id, std::string in_out);
+  int InitCallbackParameter();
   int TrainLoop();
   float CalculateAccuracy(int max_tests = 0);
   float GetLoss() const;
@@ -74,6 +75,7 @@ class NetRunner {
   int h_ = 32;
   int w_ = 32;
   mindspore::lite::NetTrainFlags *flags_;
+  mindspore::MSKernelCallBack after_call_back_;
 };
 
 #endif  // MINDSPORE_LITE_TOOLS_BENCHMARK_TRAIN_NET_RUNNER_H_

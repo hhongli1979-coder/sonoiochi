@@ -116,6 +116,7 @@ NetRunner::~NetRunner() {
 }
 
 mindspore::Status NetRunner::InitAndFigureInputs() {
+  std::cout << "Init\n";
   auto context = std::make_shared<mindspore::Context>();
   auto cpu_context = std::make_shared<mindspore::CPUDeviceInfo>();
   cpu_context->SetEnableFP16(enable_fp16_);
@@ -143,8 +144,11 @@ mindspore::Status NetRunner::InitAndFigureInputs() {
     cfg.get()->optimization_level_ = mindspore::kO2;
   }
 
-  model_ = new mindspore::Model();
-  MS_ASSERT(model_ != nullptr);
+  model_ = new (std::nothrow) mindspore::Model();
+  if (model_ == nullptr) {
+    std::cout << "model allocation failed" << std::endl;
+    return mindspore::kLiteMemoryFailed;
+  }
   mindspore::SoftMaxCrossEntropyCfg softmax_ce_cfg;
   softmax_ce_cfg.reduction = "none";
   auto netWithLoss = mindspore::NN::GraphWithLoss(graph_, mindspore::NN::SoftmaxCrossEntropy(softmax_ce_cfg));
@@ -156,9 +160,11 @@ mindspore::Status NetRunner::InitAndFigureInputs() {
   auto optimizer = mindspore::NN::Adam(net->trainable_params(), AdamCfg);
   status = model_->Build(mindspore::GraphCell(*netWithLoss), optimizer, {input, label}, context, cfg);
   if (status != mindspore::kSuccess) {
-    std::cout << "Error " << status << " during build of model " << ms_file_;
+    std::cout << "Error " << status << " during build of model " << ms_file_ << std::endl;
     return status;
   }
+  delete graph_;
+  graph_ = nullptr;
   auto inputs = model_->GetInputs();
   if (inputs.size() < 1) {
     return mindspore::kLiteError;
@@ -168,28 +174,6 @@ mindspore::Status NetRunner::InitAndFigureInputs() {
   h_ = nhwc_input_dims.at(1);
   w_ = nhwc_input_dims.at(kNCHWCDim);
   return mindspore::kSuccess;
-}
-
-int NetRunner::InitDB() {
-  train_ds_ = Mnist(data_dir_ + "/train", "all", std::make_shared<SequentialSampler>(0, 0));
-
-  TypeCast typecast_f(mindspore::DataType::kNumberTypeFloat32);
-  Resize resize({h_, w_});
-  train_ds_ = train_ds_->Map({&resize, &typecast_f}, {"image"});
-
-  TypeCast typecast(mindspore::DataType::kNumberTypeInt32);
-  train_ds_ = train_ds_->Map({&typecast}, {"label"});
-
-  train_ds_ = train_ds_->Batch(batch_size_, true);
-
-  if (verbose_) {
-    std::cout << "DatasetSize is " << train_ds_->GetDatasetSize() << std::endl;
-  }
-  if (train_ds_->GetDatasetSize() == 0) {
-    std::cout << "No relevant data was found in " << data_dir_ << std::endl;
-    MS_ASSERT(train_ds_->GetDatasetSize() != 0);
-  }
-  return 0;
 }
 
 int NetRunner::CompareOutput(const std::vector<mindspore::MSTensor> &outputs) {
@@ -255,18 +239,73 @@ int NetRunner::CompareOutput(const std::vector<mindspore::MSTensor> &outputs) {
   }
 }
 
+void NetRunner::CheckSum(const mindspore::MSTensor &tensor, std::string node_type, int id, std::string in_out) {
+  int tensor_size = tensor.ElementNum();
+  const void *data = tensor.Data().get();
+  const float *fdata = reinterpret_cast<const float *>(data);
+  mindspore::DataType type = tensor.DataType();
+  std::cout << node_type << " " << in_out << id << std::endl;
+  std::cout << "tensor name: " << tensor.Name() << std::endl;
+  if ((tensor_size) == 0 || (data == nullptr)) {
+    std::cout << "Empty tensor" << std::endl;
+    return;
+  }
+  switch (type) {
+    case mindspore::DataType::kNumberTypeFloat32:
+      std::cout << "sum=" << mindspore::lite::TensorSum<float>(data, tensor_size) << std::endl;
+      std::cout << "data: ";
+      for (int i = 0; i <= 4 && i < tensor_size; i++) {
+        std::cout << static_cast<float>(fdata[i]) << ", ";
+      }
+      std::cout << std::endl;
+      break;
+    case mindspore::DataType::kNumberTypeInt32:
+      std::cout << "sum=" << mindspore::lite::TensorSum<int>(data, tensor_size) << std::endl;
+      break;
+    default:
+      std::cout << "unsupported type:" << static_cast<int>(type) << std::endl;
+      break;
+  }
+}
+
+int NetRunner::InitCallbackParameter() {
+  // after callback
+  after_call_back_ = [&](const std::vector<mindspore::MSTensor> &after_inputs,
+                         const std::vector<mindspore::MSTensor> &after_outputs,
+                         const mindspore::MSCallBackParam &call_param) {
+    if (after_inputs.empty()) {
+      MS_LOG(INFO) << "The num of after inputs is empty";
+    }
+    if (after_outputs.empty()) {
+      MS_LOG(INFO) << "The num of after outputs is empty";
+    }
+    if (flags_->layer_checksum_) {
+      for (size_t i = 0; i < after_inputs.size(); i++) {
+        CheckSum(after_inputs.at(i), call_param.node_type, i, "in");
+      }
+      for (size_t i = 0; i < after_outputs.size(); i++) {
+        CheckSum(after_outputs.at(i), call_param.node_type, i, "out");
+      }
+      std::cout << std::endl;
+    }
+    return true;
+  };
+  return false;
+}
+
 int NetRunner::RunOnce() {
+  std::cout << "run once\n";
   auto inputs = model_->GetInputs();
   std::vector<mindspore::MSTensor> output;
   auto status = LoadInput(&inputs);
   if (status != mindspore::kSuccess) {
-    MS_LOG(ERROR) << "cannot load data";
+    std::cout << "cannot load data";
     return status;
   }
   model_->SetTrainMode(true);
   model_->RunStep();
   model_->SetTrainMode(false);
-  model_->Predict(inputs, &output);
+  model_->Predict(inputs, &output, nullptr, after_call_back_);
   return CompareOutput(output);
 }
 
@@ -310,7 +349,12 @@ int NetRunner::ReadInputFile(std::vector<mindspore::MSTensor> *ms_inputs) {
 
 int NetRunner::Main() {
   ms_file_ = flags_->model_file_;
-  InitAndFigureInputs();
+  InitCallbackParameter();
+  auto status = InitAndFigureInputs();
+  if (status != mindspore::kSuccess) {
+    std::cout << "failed to initialize network" << std::endl;
+    return status.StatusCode();
+  }
   return RunOnce();
 }
 

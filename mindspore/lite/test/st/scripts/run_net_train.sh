@@ -342,6 +342,9 @@ function Run_arm() {
           continue
         fi
         local model_prefix=${line_array[0]}
+        if [[ ${expression} == "1" ]]; then
+          model_prefix=${model_prefix}_expr
+        fi
         local run_result=""
         local log_suffix="_train"
         parse_line $1
