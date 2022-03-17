@@ -22,6 +22,7 @@
 #include <string>
 #include <utility>
 #include <vector>
+#include <unordered_map>
 
 #include "ir/dtype.h"
 #include "ir/tensor.h"
@@ -394,7 +395,7 @@ void AddCommOpFusionType(const CNodePtr &comm_node, const AnfNodePtr &param_node
   }
   int32_t fusion_type = param_info->comm_fusion();
   attrs[FUSION] = MakeValue<int64_t>(fusion_type);
-  prim->SetAttrs(attrs);
+  (void)prim->SetAttrs(attrs);
   bool parallel_optimizer_comm_recompute = param_info->parallel_optimizer_comm_recompute();
   std::string instance_name = prim->instance_name();
   if (instance_name == PARALLEL_OPTIMIZER_ALLGATHER_NOT_COMPUTE && parallel_optimizer_comm_recompute &&
@@ -412,7 +413,7 @@ void AddCommOpMeanFlag(const CNodePtr &comm_node) {
   MS_EXCEPTION_IF_NULL(ParallelContext::GetInstance());
   bool mean_flag = ParallelContext::GetInstance()->gradients_mean();
   attrs[MEAN_FLAG] = MakeValue<bool>(mean_flag);
-  prim->SetAttrs(attrs);
+  (void)prim->SetAttrs(attrs);
 }
 
 void AddCommOpMirrorFlag(const CNodePtr &comm_node, bool do_mirror) {
@@ -421,7 +422,7 @@ void AddCommOpMirrorFlag(const CNodePtr &comm_node, bool do_mirror) {
   auto attrs = prim->attrs();
   MS_EXCEPTION_IF_NULL(ParallelContext::GetInstance());
   attrs[DO_MIRROR] = MakeValue<bool>(do_mirror);
-  prim->SetAttrs(attrs);
+  (void)prim->SetAttrs(attrs);
 }
 
 void AddCommOpAddAccuFlag(const CNodePtr &comm_node, bool add_accu) {
@@ -430,7 +431,7 @@ void AddCommOpAddAccuFlag(const CNodePtr &comm_node, bool add_accu) {
   auto attrs = prim->attrs();
   MS_EXCEPTION_IF_NULL(ParallelContext::GetInstance());
   attrs[ADD_ACCU] = MakeValue<bool>(add_accu);
-  prim->SetAttrs(attrs);
+  (void)prim->SetAttrs(attrs);
 }
 
 void AddCommOpParamFlag(const CNodePtr &comm_node) {
@@ -1406,12 +1407,74 @@ Status GenerateStrategiesForIndependentInputs(int64_t stage_id, const Shapes &in
           continue;
         }
         auto new_stra_arrays{stra_arrays};
-        new_stra_arrays[i][j] = new_stra_arrays[i][j] * dev_num_not_2_power;
+        new_stra_arrays[i][j] = new_stra_arrays[i][j] * UlongToLong(dev_num_not_2_power);
         StrategyPtr new_stra = std::make_shared<Strategy>(stage_id, new_stra_arrays);
         sp_vector->push_back(new_stra);
       }
     }
   }
+  return SUCCESS;
+}
+
+// 'splittable_inputs' has the same dimensions as 'inputs_shape_'. '0' in 'splittable_inputs' means that
+// the corresponding dimension is unsplittable, otherwise means that the corresponding dimension is splittable.
+// In particular, if the same dimensions exist in 'splittable_inputs',
+// the corresponding dimensions in the strategy are the same.
+// 'sp' is the result of partitions.
+Status GenerateStrategiesForDependentInputs(int64_t stage_id, const Shapes &inputs_shape,
+                                            const Shapes &splittable_inputs, std::vector<StrategyPtr> *sp) {
+  if (inputs_shape.size() != splittable_inputs.size()) {
+    MS_LOG(EXCEPTION) << "Size of inputs_shape and splittable_inputs are not equal.";
+  }
+
+  std::unordered_map<int64_t, int64_t> mp;
+  for (size_t i = 0; i < inputs_shape.size(); ++i) {
+    auto input_shape = inputs_shape[i];
+    auto splittable_input = splittable_inputs[i];
+    for (size_t j = 0; j < input_shape.size(); ++j) {
+      int64_t indice = splittable_input[j];
+      int64_t shape = input_shape[j];
+      if (splittable_input[j] == 0) {
+        continue;
+      }
+      if (mp.find(indice) == mp.end()) {
+        mp[indice] = shape;
+      } else {
+        mp[indice] = std::gcd(mp[indice], shape);
+      }
+    }
+  }
+
+  std::unordered_map<int64_t, size_t> indices_mp;
+  Shape tmp_input_shape;
+  Shapes tmp_splittable_inputs = {Shape(mp.size(), 1)};
+
+  for (const auto &item : mp) {
+    indices_mp[item.first] = tmp_input_shape.size();
+    tmp_input_shape.push_back(item.second);
+  }
+  Shapes tmp_inputs_shape = {tmp_input_shape};
+  std::vector<StrategyPtr> tmp_sp_vector;
+  if (GenerateStrategiesForIndependentInputs(stage_id, tmp_inputs_shape, tmp_splittable_inputs, &tmp_sp_vector) !=
+      SUCCESS) {
+    return FAILED;
+  }
+
+  std::transform(tmp_sp_vector.begin(), tmp_sp_vector.end(), std::back_inserter(*sp),
+                 [stage_id, &indices_mp, &splittable_inputs](const StrategyPtr &sp) {
+                   auto tmp_strategy = sp->GetInputDim().at(0);
+                   Strategys strategies(splittable_inputs);
+                   for (size_t i = 0; i < strategies.size(); ++i) {
+                     for (size_t j = 0; j < strategies[i].size(); ++j) {
+                       if (splittable_inputs[i][j] == 0) {
+                         strategies[i][j] = 1;
+                       } else {
+                         strategies[i][j] = tmp_strategy[indices_mp[splittable_inputs[i][j]]];
+                       }
+                     }
+                   }
+                   return std::make_shared<Strategy>(stage_id, strategies);
+                 });
   return SUCCESS;
 }
 
@@ -1500,7 +1563,7 @@ Status OperatorInfo::SetCostUnderStrategyBase(const StrategyPtr &strategy) {
   std::shared_ptr<StrategyWithCost> swc =
     std::make_shared<StrategyWithCost>(strategy, inputs_tensor_info_, outputs_tensor_info_);
   swc->cost_list.push_back(result);
-  strategy_cost_.emplace_back(swc);
+  (void)strategy_cost_.emplace_back(swc);
 
   return SUCCESS;
 }
@@ -1617,7 +1680,6 @@ void OperatorInfo::ExactStrategiesAndRelatedEdges() {
   ClearStrategyCost();
   if (GenerateStrategies(0) != SUCCESS) {
     MS_LOG(EXCEPTION) << "Strategy search for Operator " << name() << " failed.";
-    return;
   }
   SetIsStrategyCostExactTrue();
   // re-init the previous edges
@@ -1673,7 +1735,7 @@ int64_t OperatorInfo::ComputeOpAndPrevEdgeParameterInvolved() {
   for (auto &p_edge : prev_edges) {
     auto input_index = p_edge->next_op_input_index();
     auto is_in_mem = p_edge->prev_operator()->operator_cost()->is_output_in_memory();
-    input_in_memory.emplace(std::make_pair(input_index, is_in_mem));
+    (void)input_in_memory.emplace(std::make_pair(input_index, is_in_mem));
   }
   operator_cost()->CalculateInputsInMemory(input_in_memory);
 
@@ -1708,7 +1770,6 @@ Status OperatorInfo::CalculateMemoryCostForInference() {
   // First, set the 'is_outputs_critical_' flag into OperatorCost.
   if (is_output_critical_ == -1) {
     MS_LOG(EXCEPTION) << "The critical flag is not set.";
-    return FAILED;
   }
   operator_cost()->set_output_critical(is_output_critical_);
   // Set the memory cost in the 'strategy_cost_'

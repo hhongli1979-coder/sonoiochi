@@ -63,7 +63,7 @@ void KernelMod::InferShape() {
     MS_EXCEPTION_IF_NULL(real_input);
     auto cnode_input = cnode->input(i + 1);
     MS_EXCEPTION_IF_NULL(cnode_input);
-    InferShapeForNopNode(&real_input);
+    InferShapeForNopNode(real_input);
     if (depend_list_.find(i) != depend_list_.end()) {
       auto pre_node_with_index = common::AnfAlgo::GetPrevNodeOutput(cnode, i);
       bool skip_nop_node = !context->get_param<bool>(MS_CTX_ENABLE_MINDRT);
@@ -101,6 +101,19 @@ void KernelMod::InferShape() {
   cnode->set_abstract(eval_result);
 }
 
+void KernelMod::UpdateOutputSizeList() {
+  auto node = anf_node_.lock();
+  MS_EXCEPTION_IF_NULL(node);
+  auto cnode = node->cast<CNodePtr>();
+  for (size_t i = 0; i < output_size_list_.size(); ++i) {
+    auto ori_output_size = output_size_list_[i];
+    auto real_output_size = AnfAlgo::GetOutputTensorMemSize(cnode, i);
+    if (ori_output_size != real_output_size) {
+      output_size_list_[i] = real_output_size;
+    }
+  }
+}
+
 bool KernelMod::InferShapeForDefiniteOutputNode(const CNodePtr &cnode) {
   MS_EXCEPTION_IF_NULL(cnode);
   if (!common::AnfAlgo::CheckPrimitiveType(cnode, prim::kPrimShape)) {
@@ -125,30 +138,32 @@ bool KernelMod::InferShapeForDefiniteOutputNode(const CNodePtr &cnode) {
   return true;
 }
 
-void KernelMod::InferShapeForNopNode(AnfNodePtr *input_node) {
-  MS_EXCEPTION_IF_NULL(*input_node);
-  if (!common::AnfAlgo::IsNopNode(*input_node) || !common::AnfAlgo::IsDynamicShape(*input_node)) {
+void KernelMod::InferShapeForNopNode(const AnfNodePtr &input_node) {
+  MS_EXCEPTION_IF_NULL(input_node);
+  if (!common::AnfAlgo::IsNopNode(input_node) || !common::AnfAlgo::IsDynamicShape(input_node)) {
     MS_LOG(INFO) << "Input node is not a nop node, no need infer.";
+    return;
+  }
+  if (!common::AnfAlgo::IsNeedSkipNopOpExecution(input_node)) {
+    MS_LOG(INFO) << "The Nop node need execution, no need the InferShapeForNopNode.";
     return;
   }
   MS_LOG(INFO) << "Infer shape for nop node.";
   std::stack<AnfNodePtr> nop_road;
-  nop_road.push(*input_node);
+  nop_road.push(input_node);
 
-  /*lint -e716*/
+  auto in_node = input_node;
   while (true) {
-    auto input_node_with_idx = common::AnfAlgo::GetPrevNodeOutput(*input_node, 0);
-    auto in_node = input_node_with_idx.first;
+    auto input_node_with_idx = common::AnfAlgo::GetPrevNodeOutput(in_node, 0);
+    in_node = input_node_with_idx.first;
     MS_EXCEPTION_IF_NULL(in_node);
     if (common::AnfAlgo::IsNopNode(in_node)) {
       nop_road.push(in_node);
-      *input_node = in_node;
     } else {
       break;
     }
   }
 
-  /*lint +e716*/
   while (!nop_road.empty()) {
     auto nop_node = nop_road.top();
     MS_EXCEPTION_IF_NULL(nop_node);
@@ -171,6 +186,32 @@ void KernelMod::GetDepndLists(const CNodePtr &cnode) {
   (void)std::transform(ret.begin(), ret.end(), std::inserter(depend_list_, depend_list_.begin()),
                        [](const int64_t &value) { return static_cast<int>(value); });
   MS_LOG(INFO) << "Init End.";
+}
+
+bool KernelMod::NeedSkipExecute(const CNodePtr &cnode) {
+  // Skip run ReduceSum when axis is a Empty Tensor
+  MS_EXCEPTION_IF_NULL(cnode);
+  auto op_name = common::AnfAlgo::GetCNodeName(cnode);
+  if (op_name != kReduceSumOpName) {
+    return false;
+  }
+
+  const size_t axes_index = 1;
+  if (cnode->inputs().size() <= axes_index + 1) {
+    return false;
+  }
+  auto input_axes = cnode->input(axes_index + 1);
+  // cppcheck-suppress unreadVariable
+  auto lock = AnfUtils::GetAbstractLock(input_axes.get());
+  auto axes_abs = input_axes->abstract()->Clone();
+  MS_EXCEPTION_IF_NULL(axes_abs);
+  auto axes_shape = AnfAlgo::GetInputDeviceShape(cnode, axes_index);
+  if (axes_abs->isa<abstract::AbstractTensor>()) {
+    if (std::any_of(axes_shape.begin(), axes_shape.end(), [](ssize_t shape) { return shape == 0; })) {
+      return true;
+    }
+  }
+  return false;
 }
 }  // namespace kernel
 }  // namespace mindspore

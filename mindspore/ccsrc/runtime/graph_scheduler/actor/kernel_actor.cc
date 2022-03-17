@@ -21,9 +21,12 @@
 #include "runtime/graph_scheduler/actor/debug_actor.h"
 #include "mindrt/include/async/async.h"
 #include "utils/log_adapter.h"
+#include "runtime/recovery/recovery_context.h"
 
 namespace mindspore {
 namespace runtime {
+using recovery::RecoveryContext;
+
 void KernelActor::Init() {
   // Check device contexts number.
   if (device_contexts_.size() != device::kDeviceContextsNumOne) {
@@ -121,10 +124,10 @@ void KernelActor::FetchWorkspaceDeviceTensor() {
   // the dynamic size of workspace.
   if (launch_info_.workspaces_.size() > workspace_sizes.size()) {
     size_t size = launch_info_.workspaces_.size() - workspace_sizes.size();
-    workspace_device_tensors_.erase(workspace_device_tensors_.end() - size, workspace_device_tensors_.end());
-    memory_alloc_list_.erase(memory_alloc_list_.end() - size, memory_alloc_list_.end());
-    memory_free_list_.erase(memory_free_list_.end() - size, memory_free_list_.end());
-    launch_info_.workspaces_.erase(launch_info_.workspaces_.end() - size, launch_info_.workspaces_.end());
+    (void)workspace_device_tensors_.erase(workspace_device_tensors_.end() - size, workspace_device_tensors_.end());
+    (void)memory_alloc_list_.erase(memory_alloc_list_.end() - size, memory_alloc_list_.end());
+    (void)memory_free_list_.erase(memory_free_list_.end() - size, memory_free_list_.end());
+    (void)launch_info_.workspaces_.erase(launch_info_.workspaces_.end() - size, launch_info_.workspaces_.end());
   } else if (launch_info_.workspaces_.size() < workspace_sizes.size()) {
     for (size_t i = launch_info_.workspaces_.size(); i < workspace_sizes.size(); ++i) {
       auto device_address =
@@ -136,7 +139,7 @@ void KernelActor::FetchWorkspaceDeviceTensor() {
       (void)workspace_device_tensors_.emplace_back(device_address.get());
       (void)memory_alloc_list_.emplace_back(device_address.get());
       (void)memory_free_list_.emplace_back(device_address.get());
-      launch_info_.workspaces_.emplace_back(std::make_shared<Address>());
+      (void)launch_info_.workspaces_.emplace_back(std::make_shared<Address>());
     }
   }
   // Set workspace address new size
@@ -240,11 +243,18 @@ void KernelActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *const context) {
   PreLaunchKernel(context);
 
   try {
-    auto ret = device_contexts_[0]->LaunchKernel(kernel_, launch_info_.inputs_, launch_info_.workspaces_,
-                                                 launch_info_.outputs_, is_dynamic_shape_);
-    if (!ret) {
-      std::string error_info = "Launch kernel failed: " + kernel_->fullname_with_scope();
-      SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(strategy_, (*context), error_info);
+    if (RecoveryContext::GetInstance()->enable_recovery() && RecoveryContext::GetInstance()->need_reinit_collective()) {
+      // In disaster recovery scenarios, run dag in this step failed, the rest operators of graph do not need launch,
+      // especially the collective communication operators.
+      MS_LOG(WARNING) << "Collective communication need reinitialize, skip launch kernel: "
+                      << kernel_->fullname_with_scope();
+    } else {
+      auto ret = device_contexts_[0]->LaunchKernel(kernel_, launch_info_.inputs_, launch_info_.workspaces_,
+                                                   launch_info_.outputs_, is_dynamic_shape_);
+      if (!ret) {
+        std::string error_info = "Launch kernel failed: " + kernel_->fullname_with_scope();
+        SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(strategy_, (*context), error_info);
+      }
     }
   } catch (const std::exception &e) {
     if (strategy_ == GraphExecutionStrategy::kPipeline) {
@@ -449,7 +459,7 @@ void KernelActor::PreLaunchKernel(OpContext<DeviceTensor> *) {
 void KernelActor::PostLaunchKernel(OpContext<DeviceTensor> *const context) {
   // The size of output address may be changed in dynamic shape scenario.
   if (is_dynamic_shape_) {
-    UpdateOutputAddrSize();
+    UpdateOutputAddrSize(kernel_info_, kernel_);
   }
 
   running_dependent_msg_num_ = SizeToInt(input_datas_num_ + input_controls_num_);
@@ -471,18 +481,6 @@ void KernelActor::PostLaunchKernel(OpContext<DeviceTensor> *const context) {
 
   if (strategy_ == GraphExecutionStrategy::kPipeline) {
     SendOutput(context);
-  }
-}
-
-void KernelActor::UpdateOutputAddrSize() {
-  auto &output_addresses = kernel_info_->output_address_list();
-  for (size_t i = 0; i < output_addresses.size(); ++i) {
-    auto output_address = output_addresses[i].get();
-    MS_EXCEPTION_IF_NULL(output_address);
-    auto output_addr_size = AnfAlgo::GetOutputTensorMemSize(kernel_, i);
-    if (output_addr_size != output_address->GetSize()) {
-      output_address->SetSize(output_addr_size);
-    }
   }
 }
 

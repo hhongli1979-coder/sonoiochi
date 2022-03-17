@@ -187,7 +187,7 @@ class KernelMod {
   explicit KernelMod(const AnfNodePtr &anf_node_ptr) : anf_node_(anf_node_ptr) {}
   virtual ~KernelMod() = default;
 
-  bool Launch(const KernelLaunchInfo &kernel_launch_address, void *stream_ptr) {
+  bool LaunchKernel(const KernelLaunchInfo &kernel_launch_address, void *stream_ptr) {
     return Launch(kernel_launch_address.inputs_, kernel_launch_address.workspaces_, kernel_launch_address.outputs_,
                   stream_ptr);
   }
@@ -200,7 +200,7 @@ class KernelMod {
   virtual const std::vector<size_t> &GetWorkspaceSizeList() const { return workspace_size_list_; }
   virtual bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
                       const std::vector<AddressPtr> &outputs, void *stream_ptr) = 0;
-  virtual device::DynamicKernelPtr GenDynamicKernel(const CNodePtr &cnode_ptr, void *stream_ptr) { return nullptr; }
+  virtual device::DynamicKernelPtr GenDynamicKernel(const CNodePtr &, void *) { return nullptr; }
   virtual std::vector<size_t> GenParameters() { return {}; }
   virtual void ReleaseResource() {}
 
@@ -223,6 +223,8 @@ class KernelMod {
  protected:
   void InferShape();
   void GetDepndLists(const CNodePtr &cnode);
+  void UpdateOutputSizeList();
+  bool NeedSkipExecute(const CNodePtr &cnode);
 
   std::string kernel_name_;
   std::string unique_name_;
@@ -238,7 +240,7 @@ class KernelMod {
   std::set<uint32_t> depend_list_;
 
  private:
-  void InferShapeForNopNode(AnfNodePtr *input_node);
+  void InferShapeForNopNode(const AnfNodePtr &input_node);
   bool InferShapeForDefiniteOutputNode(const CNodePtr &cnode);
 
   std::vector<AddressPtr> inputs_addr_;

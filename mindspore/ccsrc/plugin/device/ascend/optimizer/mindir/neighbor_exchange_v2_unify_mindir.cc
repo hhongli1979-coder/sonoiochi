@@ -363,8 +363,8 @@ CNodePtr CreateAllToAllvNode(const FuncGraphPtr &graph, const CNodePtr &neighbor
                             [](const int64_t item) { return item != kInvalidId; });
   auto iter2 = std::copy_if(recv_rank_ids.begin(), recv_rank_ids.end(), real_recv_rank_ids.begin(),
                             [](const int64_t item) { return item != kInvalidId; });
-  real_send_rank_ids.resize(std::distance(real_send_rank_ids.begin(), iter1));
-  real_recv_rank_ids.resize(std::distance(real_recv_rank_ids.begin(), iter2));
+  real_send_rank_ids.resize(LongToSize(std::distance(real_send_rank_ids.begin(), iter1)));
+  real_recv_rank_ids.resize(LongToSize(std::distance(real_recv_rank_ids.begin(), iter2)));
 
   std::vector<TypeId> dtypes(real_recv_rank_ids.size(), base_dtype);
 
@@ -493,7 +493,7 @@ std::vector<CNodePtr> NeighborExchangeV2UnifyMindIR::CreateSplitNodes(const Func
         max_shape[kHDim] = (is_dynamic) ? send_lens[0] : max_shape[kHDim];
       } else {
         (void)split_input.insert(split_input.end(), split_outputs_bottom.end() - 1, split_outputs_bottom.end());
-        shape_tmp[kHDim] = send_lens[1];
+        shape_tmp[kHDim] = LongToSize(send_lens[1]);
         min_shape[kHDim] = (is_dynamic) ? send_lens[1] : min_shape[kHDim];
         max_shape[kHDim] = (is_dynamic) ? send_lens[1] : max_shape[kHDim];
       }
@@ -626,7 +626,7 @@ CNodePtr NeighborExchangeV2UnifyMindIR::CreateMiddleConcat(
   }
 
   std::vector<TypeId> concat_output_dtype = {common::AnfAlgo::GetOutputInferDataType(all_to_all_v_outputs[0], 0)};
-  auto concat_all = CreateConcatNode(graph, concat_input_all, concat_dim, input_num_all);
+  auto concat_all = CreateConcatNode(graph, concat_input_all, SizeToLong(concat_dim), input_num_all);
   if (is_dynamic) {
     ShapeVector shape;
     std::transform(single_shape.begin(), single_shape.end(), std::back_inserter(shape), SizeToLong);
@@ -717,7 +717,7 @@ CNodePtr NeighborExchangeV2UnifyMindIR::CreateConcatNodes(const FuncGraphPtr &gr
     }
     (void)concat_input_all.insert(concat_input_all.end(), concat_left_outputs.begin(), concat_left_outputs.end());
     ++input_nums_all;
-    shape_all[kDim3] += recv_lens[kDim2];
+    shape_all[kDim3] += static_cast<size_t>(recv_lens[kDim2]);
   }
 
   // middle concat connect to concat_all
@@ -742,11 +742,11 @@ CNodePtr NeighborExchangeV2UnifyMindIR::CreateConcatNodes(const FuncGraphPtr &gr
     }
     (void)concat_input_all.insert(concat_input_all.end(), concat_right_outputs.begin(), concat_right_outputs.end());
     ++input_nums_all;
-    shape_all[kDim3] += recv_lens[kDim3];
+    shape_all[kDim3] += LongToSize(recv_lens[kDim3]);
   }
 
   std::vector<TypeId> concat_right_output_dtype = {common::AnfAlgo::GetOutputInferDataType(concat_input_all[1], 0)};
-  auto concat_all = CreateConcatNode(graph, concat_input_all, kWDim, input_nums_all);
+  auto concat_all = CreateConcatNode(graph, concat_input_all, static_cast<int64_t>(kWDim), input_nums_all);
   common::AnfAlgo::SetOutputInferTypeAndShape(concat_right_output_dtype, {shape_all}, concat_all.get());
   return concat_all;
 }

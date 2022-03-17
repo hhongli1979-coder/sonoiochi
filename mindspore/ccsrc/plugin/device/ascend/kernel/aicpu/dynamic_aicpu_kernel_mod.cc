@@ -69,6 +69,10 @@ void DynamicAicpuOpKernelMod::InitOp() {
   if (!common::AnfAlgo::IsDynamicShape(cnode)) {
     MS_LOG(EXCEPTION) << "The node is not dynamic shape: " << cnode->fullname_with_scope();
   }
+  // update output size after InferShape.
+  if (unknow_type_ != device::ascend::UnknowShapeOpType::DEPEND_COMPUTE) {
+    KernelMod::UpdateOutputSizeList();
+  }
 
   MS_LOG(INFO) << "UpdateExtInfo of " << cnode->fullname_with_scope() << " start";
   auto input_num = common::AnfAlgo::GetInputTensorNum(cnode);
@@ -162,9 +166,12 @@ bool DynamicAicpuOpKernelMod::Launch(const std::vector<AddressPtr> &inputs, cons
   }
   // cppcheck-suppress unreadVariable
   auto lock = device::KernelRuntime::LockRuntime();
-  ret = rtCpuKernelLaunchWithFlag(
-    reinterpret_cast<const void *>(node_so_.c_str()), reinterpret_cast<const void *>(node_name_.c_str()), 1,
-    reinterpret_cast<const void *>(args_.data()), static_cast<uint32_t>(args_.length()), nullptr, stream_, flag);
+  rtArgsEx_t argsInfo = {};
+  argsInfo.args = args_.data();
+  argsInfo.argsSize = static_cast<uint32_t>(args_.length());
+  ret = rtCpuKernelLaunchWithFlagV2(reinterpret_cast<const void *>(node_so_.c_str()),
+                                    reinterpret_cast<const void *>(node_name_.c_str()), 1, &argsInfo, nullptr, stream_,
+                                    flag);
   if (ret != RT_ERROR_NONE) {
     MS_LOG(ERROR) << "Aicpu op launch failed!";
     return false;

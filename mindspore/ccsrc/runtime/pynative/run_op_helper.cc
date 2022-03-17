@@ -19,11 +19,13 @@
 #include <string>
 #include <vector>
 #include <memory>
+#include <algorithm>
 #include "utils/log_adapter.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/convert_utils.h"
 #include "runtime/device/ms_device_shape_transfer.h"
 #include "runtime/pynative/op_runtime_info.h"
+#include "runtime/pynative/op_executor.h"
 
 namespace mindspore::runtime {
 namespace {
@@ -96,6 +98,7 @@ void UpdateInputNodeDeviceAddress(const std::vector<AnfNodePtr> &input_nodes,
     if (tensor_address == nullptr) {
       input_tensor->set_device_address(node_address);
       input_tensor->set_sync_status(kNeedSyncHostToDeviceImmediately);
+      input_tensor->set_lazy_callback([]() { runtime::OpExecutor::GetInstance().Wait(); });
       node_address->set_from_persistent_mem(input_tensor->is_parameter());
     }
 
@@ -363,7 +366,7 @@ void CopyDataToDevice(const KernelGraphPtr &graph, const std::vector<tensor::Ten
 }
 
 // kernel_mode launch
-void LaunchKernels(const KernelGraphPtr &graph, const device::DeviceContext *device_context, bool is_dynamic_shape) {
+void LaunchKernels(const KernelGraphPtr &graph, const device::DeviceContext *device_context) {
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(device_context);
   MS_LOG(DEBUG) << "Start";
@@ -372,6 +375,7 @@ void LaunchKernels(const KernelGraphPtr &graph, const device::DeviceContext *dev
   const auto &execution_order = graph->execution_order();
   for (auto const &node : execution_order) {
     MS_EXCEPTION_IF_NULL(node);
+    auto is_dynamic_shape = common::AnfAlgo::IsDynamicShape(node);
     auto runtime_info = node->user_data<runtime::OpRuntimeInfo>();
     MS_EXCEPTION_IF_NULL(runtime_info);
 
@@ -394,8 +398,9 @@ void LaunchKernels(const KernelGraphPtr &graph, const device::DeviceContext *dev
       MS_LOG(EXCEPTION) << "Malloc for kernel output failed, Memory isn't enough, node:" << node->fullname_with_scope();
     }
     auto outputs = CreateKernelOutputAddress(runtime_info);
-
-    device_context->LaunchKernel(node, inputs, workspaces, outputs, is_dynamic_shape);
+    if (!device_context->LaunchKernel(node, inputs, workspaces, outputs, is_dynamic_shape)) {
+      MS_LOG(EXCEPTION) << "Launch kernel failed, name:" << node->fullname_with_scope();
+    }
 
     if (is_dynamic_shape) {
       UpdateOutputAddrSize(node, runtime_info);
@@ -441,10 +446,10 @@ void UpdateDeviceAddress(const KernelGraphPtr &graph, const std::vector<tensor::
 }
 
 void RunSingleOpGraph(const KernelGraphPtr &graph, const std::vector<tensor::TensorPtr> &input_tensors,
-                      const device::DeviceContext *device_context, bool is_dynamic_shape) {
+                      const device::DeviceContext *device_context) {
   WaitCommunicationFinish(input_tensors);
   CopyDataToDevice(graph, input_tensors, device_context);
-  LaunchKernels(graph, device_context, is_dynamic_shape);
+  LaunchKernels(graph, device_context);
   ReleaseKernelResource(graph);
 }
 }  // namespace mindspore::runtime

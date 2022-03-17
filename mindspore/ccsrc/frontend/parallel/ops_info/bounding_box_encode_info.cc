@@ -59,9 +59,9 @@ Status BoundingBoxEncodeInfo::InferTensorMap() {
   inputs_tensor_map_.clear();
   outputs_tensor_map_.clear();
 
-  inputs_tensor_map_.emplace_back(TensorMap({0, -1}));
-  inputs_tensor_map_.emplace_back(TensorMap({0, -1}));
-  outputs_tensor_map_.emplace_back(TensorMap({0, -1}));
+  (void)inputs_tensor_map_.emplace_back(TensorMap({0, -1}));
+  (void)inputs_tensor_map_.emplace_back(TensorMap({0, -1}));
+  (void)outputs_tensor_map_.emplace_back(TensorMap({0, -1}));
   return SUCCESS;
 }
 
@@ -110,6 +110,13 @@ Status BoundingBoxEncodeInfo::PrepareStrategy(int64_t stage_id, int64_t split_nu
   Strategys strategies = {input0_partitions, input1_partitions};
   (*sp) = std::make_shared<Strategy>(stage_id, strategies);
   return SUCCESS;
+}
+
+void BoundingBoxEncodeInfo::ReComputeBatchSplitFlagList() {
+  auto anchor_box_shape = inputs_shape_.at(0);
+  auto gt_box_shape = inputs_shape_.at(1);
+  anchor_box_shape[0] == 1 ? split_flag_list_[0] = false : split_flag_list_[0] = true;
+  gt_box_shape[0] == 1 ? split_flag_list_[1] = false : split_flag_list_[1] = true;
 }
 }  // namespace parallel
 }  // namespace mindspore

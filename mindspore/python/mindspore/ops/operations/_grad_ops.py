@@ -212,9 +212,12 @@ class ConcatOffset(PrimitiveWithInfer):
         x_type = input_x['dtype']
         self.add_prim_attr('T', x_type[0].element_type())
 
-        # if input_x is dynamic shape
+        # if the dimension of input_x on the axis is dynamic
+        rank_base = len(x_shp[0])
+        if axis < 0:
+            axis = axis + rank_base
         for each in x_shp:
-            if -1 in each:
+            if each[axis] == -1:
                 return {
                     'shape': [len(x_shp), len(x_shp[0])],
                     'dtype': mstype.int64,
@@ -423,21 +426,15 @@ class Conv2DBackpropFilter(Primitive):
             validator.check_equal_int(len(pad), 4, 'pad size', self.name)
         self.add_prim_attr("pad", pad)
         self.format = validator.check_string(data_format, ['NCHW', 'NHWC'], 'format', self.name)
-        if context.get_context("device_target") != "GPU":
-            if self.format == "NHWC":
-                raise ValueError("NHWC format only support in GPU target.")
-            self.stride = _check_positive_int_or_tuple('stride', stride, self.name, allow_four=True, ret_four=True)
-            self.dilation = _check_positive_int_or_tuple('dilation', dilation, self.name, allow_four=True,
-                                                         ret_four=True)
-        else:
-            if isinstance(stride, tuple) and len(stride) == 4:
-                self.stride = (stride[2], stride[3])
-            self.dilation = dilation
+        if context.get_context("device_target") != "GPU" and self.format == "NHWC":
+            raise ValueError("NHWC format only support in GPU target.")
+        self.add_prim_attr('data_format', self.format)
+        self.stride = _check_positive_int_or_tuple('stride', stride, self.name, allow_four=True, ret_four=True)
+        self.add_prim_attr('stride', self.stride)
+        self.dilation = _check_positive_int_or_tuple('dilation', dilation, self.name, allow_four=True, ret_four=True)
+        self.add_prim_attr('dilation', self.dilation)
         self.group = group
         self.add_prim_attr('groups', group)
-        self.add_prim_attr('stride', self.stride)
-        self.add_prim_attr('dilation', self.dilation)
-        self.add_prim_attr('data_format', self.format)
 
 
 class DepthwiseConv2dNativeBackpropFilter(PrimitiveWithInfer):
