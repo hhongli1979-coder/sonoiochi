@@ -1,3 +1,4 @@
+#ifndef SERVER_INFERENCE
 /**
  * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
@@ -36,3 +37,4 @@ class TransposeCPUKernel : public TransposeBaseCPUKernel {
 }  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_CCSRC_KERNEL_CPU_ARM_FP32_TRANSPOSE_FP32_H_
+#endif
