@@ -2813,6 +2813,14 @@ class RealDiv(_MathBinaryOp):
         [0.25 0.4  0.5 ]
     """
 
+    __mindspore_signature__ = (sig.sig_dtype.T, sig.sig_dtype.T)
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize RealDiv"""
+        self.add_prim_attr("cust_aicpu", self.name)
+        self.init_prim_io_names(inputs=['x', 'y'], outputs=['output'])
+
     def infer_value(self, x, y):
         if x is not None and y is not None:
             x = x.asnumpy()
