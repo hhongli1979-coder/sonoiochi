@@ -637,7 +637,7 @@ void InputTransform8x8UnitFp16(const float16_t *src_data, float16_t *dst_data, i
   }
 }
 
-void InputTransform8x8StepFp16_uint(float16x8_t *s, float16x8_t *m) {
+void InputTransform8x8StepFp16_uint(float16x8_t *s, float16x8_t *m, int s_len, int m_len) {
   m[0] =
     vsubq_f16(vaddq_f16(vsubq_f16(vmulq_n_f16(s[0], 0.5625), vmulq_n_f16(s[2], 3.0625)), vmulq_n_f16(s[4], 3.5)), s[6]);
   float16x8_t tmp1 = vaddq_f16(vmulq_n_f16(s[1], 1.125), vmulq_n_f16(s[5], 0.5));
@@ -674,7 +674,9 @@ void InputTransform8x8StepFp16(const float16_t *src_data, float16_t *dst_data, i
     s[6] = vld1q_f16(src_ptr + 6 * src_step);
     s[7] = vld1q_f16(src_ptr + 7 * src_step);
 
-    InputTransform8x8StepFp16_uint(s, m);
+    int s_len = sizeof(s) / sizeof(float16x8_t);
+    int m_len = sizeof(m) / sizeof(float16x8_t);
+    InputTransform8x8StepFp16_uint(s, m, s_len, m_len);
 
     vst1q_f16(dst_ptr + 0 * dst_step, m[0]);
     vst1q_f16(dst_ptr + 1 * dst_step, m[1]);
