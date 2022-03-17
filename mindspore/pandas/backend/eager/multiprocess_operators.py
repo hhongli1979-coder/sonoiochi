@@ -66,6 +66,11 @@ def map(partitions, map_func, fuse=False):
 def injective_map(partitions, cond_partitions, other, inj_func, is_scalar):
     inj_func_id = Scheduler.put(inj_func)
     output_partitions = np.ndarray(partitions.shape, dtype=object)
+    if cond_partitions.shape [1] ==1 and partitions.shape[1] > 0:
+        # When series pass same cond_partitions to each column partition of partitions
+        is_broadcast = True
+    else:
+        is_broadcast = False
     input_futures = {part.data_id: part for row_parts in partitions for part in row_parts}
     pending_ids = list(input_futures.keys())
     while pending_ids:
@@ -73,10 +78,14 @@ def injective_map(partitions, cond_partitions, other, inj_func, is_scalar):
         for fid in ready_ids:
             if fid in input_futures:
                 part = input_futures[fid]
-                if is_scalar:
-                    output_part = part.apply(inj_func_id, cond_partitions[part.coord].data_id, other)
+                if is_broadcast:
+                    coord = (part.coord[0], 0)
                 else:
-                    output_part = part.apply(inj_func_id, cond_partitions[part.coord].data_id, other[part.coord].data_id)
+                    coord = part.coord
+                if is_scalar:
+                    output_part = part.apply(inj_func_id, cond_partitions[coord].data_id, other)
+                else:
+                    output_part = part.apply(inj_func_id, cond_partitions[coord].data_id, other[coord].data_id)
                 output_partitions[output_part.coord] = output_part
     return output_partitions
 

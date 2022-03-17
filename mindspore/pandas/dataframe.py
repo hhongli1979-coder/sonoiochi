@@ -975,6 +975,12 @@ class DataFrame(PlanOpMixin):
 
     def __setitem__(self, key, value):
         key = apply_if_callable(key, self)
+
+        # for simple common case of columns call quick version beforeo checking complex cases
+        if hashable(key) and key in self.columns:
+            self._set_item(0, key, value)
+            return
+
         indexer = convert_to_index_sliceable(self.to_pandas(), key)
         if indexer is not None:
             ### _ILoc object doesn't support getitem
@@ -1015,7 +1021,6 @@ class DataFrame(PlanOpMixin):
                 value = value.values
             if not isinstance(value, pandas.Series):
                 value = list(value)
-
         self._set_item(0, key, value)
 
     def __iter__(self):

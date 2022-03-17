@@ -1068,6 +1068,23 @@ class QueryCompiler:
 
     @classmethod
     def setitem(cls, input_dataframe, axis, key, value):
+        if is_scalar(value):
+            set_item_fn = ff.set_item(key, value)
+            input_dataframe.backend_frame = input_dataframe.backend_frame.map(set_item_fn)
+            return
+        elif isinstance(value, mpd.Series):
+            ##todo: move this repartition logic into injective_map function
+            #Note, since value is a series, we do not need to repartition columns
+            df_row_split_points = input_dataframe.backend_frame.get_axis_split_points(axis=0)
+            val_row_split_points = value.backend_frame.get_axis_split_points(axis=0)
+            if not np.array_equal(df_row_split_points, val_row_split_points):
+                value.backend_frame.axis_repartition(axis=0, by='split_pos', by_data=df_row_split_points)
+            set_item_fn = ff.set_item(key)
+            input_dataframe.backend_frame = input_dataframe.backend_frame.injective_map(value.backend_frame, None, set_item_fn, is_scalar=True)
+            return
+
+        #fall back to less optimal setitem
+        print("Warning, falling back to less optimal setitem implementaion, please report this warning")
         setitem_part_func = ff.setitem_part_func(axis=axis, value=value)
         new_dataframe = input_dataframe.backend_frame.apply_select_indice(
             axis,

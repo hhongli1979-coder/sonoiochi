@@ -18,10 +18,10 @@ class Partition(object):
 
     def apply(self, apply_func, *args, **kwargs):
         output_data = apply_func(self.data, *args, **kwargs)
-        if type(output_data) == pandas.Series or type(output_data) == pandas.DataFrame:
-            new_num_rows, new_num_columns = len(output_data.index), len(output_data.columns)
+        if type(output_data) == pandas.DataFrame:
+            new_num_rows, new_num_columns = output_data.shape
         else:
-            new_num_rows = len(self.data)
+            new_num_rows = len(output_data)
             new_num_columns = 1
         output_partition = Partition.put(output_data, coord=self.coord, num_rows=new_num_rows, num_cols=new_num_columns)
         return output_partition
