@@ -9,11 +9,19 @@ mindspore.nn.RMSProp
     公式如下：
     .. math::
         \begin{aligned}
-            h_{t} &= \rho h_{t-1} + (1-\rho) g\odot g\\
-            w_{t} &= w_{t_1} - \dfrac{\eta g}{\sqrt{h_{t}}}
+            \hline
+            &\text{\textbf{Input:}}\ \eta\text{（学习率）,}\ w_0\text{（参数初值）,}\ f(w)\text{（目标函数）,} \\
+            &\qquad\quad\ \lambda\text{（权重衰减）,}\ \rho\ \text{（$h$衰减）,}\ h_0\text{（初始$h$值）} \\
+            &\text{\textbf{Output:}}\ w_t\text{（输出参数）} \\
+            \hline
+            &\text{For}\ t\leftarrow 1\ \text{to}\ \dots \\
+            &\qquad g\leftarrow\nabla_w f(w_{t-1}) \\
+            &\qquad \text{If}\ \lambda\neq 0\ \text{then}\ g\leftarrow g+\lambda w_{t-1} \\
+            &\qquad h_{t} \leftarrow h_{t-1} + g\odot g \\
+            &\qquad w_{t} \leftarrow w_{t_1} - \dfrac{\eta g}{\sqrt{h_{t}}} \\
+            &\qquad \text{If converges then break} \\
+            \hline
         \end{aligned}
-
-    :math:`h_t` 代表 `t` 时刻梯度平方的累积和，:math:`g` 代表 `grads` ，:math:`\eta` 代表 `learning_rate` ， :math:`w` 代表 `params` ，:math:`rho` 代表 `decay` 。
 
     .. note::
         .. include:: mindspore.nn.optim_note_weight_decay.rst

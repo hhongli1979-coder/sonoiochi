@@ -6,22 +6,23 @@ mindspore.nn.Momentum
     Momentum算法的实现。
 
     有关更多详细信息，请参阅论文 `On the importance of initialization and momentum in deep learning <https://dl.acm.org/doi/10.5555/3042817.3043064>`_。
-    公式如下：
+    伪代码如下：
 
-    .. math::
-        w_{t+1} = w_t - \eta v_{t+1}
-
-    如果 `use_nesterov = False`，则使用CM算法定义动量项：
-
-    .. math::
-        v_{t+1} = \mu v_t + \nabla f(w_t)
-
-    如果 `use_nesterov = True`，则使用NAG算法定义动量项：
-    .. math::
-        v_{t+1} = \mu v_t + \nabla f(w_t - \mu\eta v_t)
-
-    :math:`\eta` 代表 `learning_rate`， :math:`w` 代表 `params` ，
-    :math:`v` 代表动量矩， :math:`\mu`代表`momentum`。
+    ..math::
+        \begin{aligned}
+            \hline
+            &\text{\textbf{Input:}}\ \eta\text{（学习率）,}\ w_0\text{（参数初值）,}\ f(w)\text{（目标函数）,} \\
+            &\qquad\quad\ \mu\ \text{（动量因数）, \texttt{use\_nesterov}} \\
+            &\text{\textbf{Output:}}\ w_t\text{（输出参数）} \\
+            \hline
+            &v_0 = 0 \\
+            &\text{For}\ t\leftarrow 1\ \text{to}\ \dots \\
+            &\qquad \text{If \texttt{use\_nesterov} then}\ v_{t} \leftarrow \mu v_{t-1} + \nabla_w f(w_{t-1} - \mu\eta v_{t-1}) \\
+            &\qquad \text{else}\ v_{t} \leftarrow \mu v_{t-1} + \nabla_w f(w_{t-1}) \\
+            &\qquad w_{t} \leftarrow w_{t-1} - \eta v_{t} \\
+            &\qquad \text{If converges then break} \\
+            \hline
+        \end{aligned}
 
     .. note::
         .. include:: mindspore.nn.optim_note_weight_decay.rst

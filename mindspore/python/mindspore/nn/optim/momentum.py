@@ -44,23 +44,23 @@ class Momentum(Optimizer):
 
     Refer to the paper `On the importance of initialization and momentum in deep
     learning <https://dl.acm.org/doi/10.5555/3042817.3043064>`_  for more details.
-    The updating formulas are as follows,
+    The updating pseudocodes are as follows,
 
-    .. math::
-        w_{t+1} = w_t - \eta v_{t+1}
-
-    If `use_nesterov = False`, the momentum is defined as classical momentum (CM), that is
-
-    .. math::
-        v_{t+1} = \mu v_t + \nabla f(w_t)
-
-    If `use_nesterov = True`, the momentum is defined as Nesterov's Accelerated Gradient (NAG), that is
-
-    .. math::
-        v_{t+1} = \mu v_t + \nabla f(w_t - \mu\eta v_t)
-
-    :math:`\eta` represents `learning_rate`, :math:`w` represents `params`,
-    :math:`v` represent moments, :math:`\mu` represents `momentum`.
+    ..math::
+        \begin{aligned}
+            \hline
+            &\text{\textbf{Input:}}\ \eta\text{(learning rate),}\ w_0\text{(initial params),}\ f(w)\text{(objective),} \\
+            &\qquad\quad\ \mu\ \text{(momentum), \texttt{use\_nesterov}} \\
+            &\text{\textbf{Output:}}\ w_t\text{(output params)} \\
+            \hline
+            &v_0 = 0 \\
+            &\text{For}\ t\leftarrow 1\ \text{to}\ \dots \\
+            &\qquad \text{If \texttt{use\_nesterov} then}\ v_{t} \leftarrow \mu v_{t-1} + \nabla_w f(w_{t-1} - \mu\eta v_{t-1}) \\
+            &\qquad \text{else}\ v_{t} \leftarrow \mu v_{t-1} + \nabla_w f(w_{t-1}) \\
+            &\qquad w_{t} \leftarrow w_{t-1} - \eta v_{t} \\
+            &\qquad \text{If converges then break} \\
+            \hline
+        \end{aligned}
 
     Note:
         If parameters are not grouped, the `weight_decay` in optimizer will be applied on the network parameters without

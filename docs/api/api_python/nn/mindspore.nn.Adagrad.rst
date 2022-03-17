@@ -7,17 +7,23 @@ mindspore.nn.Adagrad
 
     Adagrad用于在线学习和随机优化。
     请参阅论文 `Efficient Learning using Forward-Backward Splitting <https://proceedings.neurips.cc/paper/2009/file/621bf66ddb7c962aa0d22ac97d69b793-Paper.pdf>`_。
+    伪代码如下：
 
-    公式如下：
-
-    .. math::
+    ..math::
         \begin{aligned}
-            h_{t} &= h_{t-1} + g\odot g\\
-            w_{t} &= w_{t_1} - \dfrac{\eta g}{\sqrt{h_{t}}}
+            \hline
+            &\text{\textbf{Input:}}\ \eta\text{（学习率）,}\ w_0\text{（参数初值）,}\ f(w)\text{（目标函数）,} \\
+            &\qquad\quad\ \lambda\text{（权重衰减）,}\ h_0\text{（初始$h$值）} \\
+            &\text{\textbf{Output:}}\ w_t\text{（输出参数）} \\
+            \hline
+            &\text{For}\ t\leftarrow 1\ \text{to}\ \dots \\
+            &\qquad g\leftarrow\nabla_w f(w_{t-1}) \\
+            &\qquad \text{If}\ \lambda\neq 0\ \text{then}\ g\leftarrow g+\lambda w_{t-1} \\
+            &\qquad h_{t} \leftarrow h_{t-1} + g\odot g \\
+            &\qquad w_{t} \leftarrow w_{t_1} - \dfrac{\eta g}{\sqrt{h_{t}}} \\
+            &\qquad \text{If converges then break} \\
+            \hline
         \end{aligned}
-
-    :math:`h_t` 代表 `t` 时刻梯度平方的累积和， :math:`g` 代表 `grads` ，
-    :math:`\eta` 代表 `learning_rate` ， :math:`w` 代表 `params` 。
 
     .. note::
         .. include:: mindspore.nn.optim_note_weight_decay.rst

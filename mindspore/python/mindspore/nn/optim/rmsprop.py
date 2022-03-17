@@ -46,17 +46,23 @@ class RMSProp(Optimizer):
     Update `params` according to the RMSProp algorithm.
     The 29th of the original presentation slide
     [http://www.cs.toronto.edu/~tijmen/csc321/slides/lecture_slides_lec6.pdf] proposes RMSProp.
-    The updating formulas are as follows,
-    .. math::
-        \begin{aligned}
-            h_{t} &= \rho h_{t-1} + (1-\rho) g\odot g\\
-            w_{t} &= w_{t_1} - \dfrac{\eta g}{\sqrt{h_{t}}}
-        \end{aligned}
+    The updating pseudocodes are as follows,
 
-    :math:`h_t` represents accumulated sum of :math:`g\odot g`,
-    :math:`g` represents `gradients`,
-    :math:`\eta` represents `learning_rate`, :math:`w` represents `params`,
-    :math:`rho` represents `decay`.
+    ..math::
+        \begin{aligned}
+            \hline
+            &\text{\textbf{Input:}}\ \eta\text{(learning rate),}\ w_0\text{(initial params),}\ f(w)\text{(objective),} \\
+            &\qquad\quad\ \lambda\text{(weight decay),}\ \rho\ \text{(decay),}\ h_0\text{(initial accumulator value)} \\
+            &\text{\textbf{Output:}}\ w_t\text{(output params)} \\
+            \hline
+            &\text{For}\ t\leftarrow 1\ \text{to}\ \dots \\
+            &\qquad g\leftarrow\nabla_w f(w_{t-1}) \\
+            &\qquad \text{If}\ \lambda\neq 0\ \text{then}\ g\leftarrow g+\lambda w_{t-1} \\
+            &\qquad h_{t} \leftarrow \rho h_{t-1} + (1-\rho) g\odot g \\
+            &\qquad w_{t} \leftarrow w_{t_1} - \dfrac{\eta g}{\sqrt{h_{t}}} \\
+            &\qquad \text{If converges then break} \\
+            \hline
+        \end{aligned}
 
     Note:
         If parameters are not grouped, the `weight_decay` in optimizer will be applied on the network parameters without
