@@ -86,6 +86,8 @@ class GpuBufferMgr {
   EXPORT BlockQueueStatus_T Pop(unsigned int handle);
   EXPORT BlockQueueStatus_T Clear(unsigned int handle);
 
+  EXPORT BlockQueueStatus_T Clear(unsigned int handle);
+
   EXPORT void set_device_id(int device_id);
 
   EXPORT void Close(unsigned int handle) noexcept;
