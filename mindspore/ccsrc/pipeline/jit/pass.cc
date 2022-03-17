@@ -462,6 +462,7 @@ OptPassGroupMap GetOptPassesB(const opt::irpass::OptimizeIRPassLib &irpass) {
                                                irpass.incorporate_environ_get_switch_layer_,
                                                irpass.value_based_eliminate_,
                                                irpass.virtual_accu_grad_,
+                                               irpass.lin_space_val_,
                                                irpass.virtual_assign_add_,
                                                irpass.mirror_micro_step_},
                                               false, true);

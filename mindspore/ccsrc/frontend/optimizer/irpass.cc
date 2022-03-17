@@ -233,6 +233,8 @@ OptimizeIRPassLib::OptimizeIRPassLib() {
 
   // PipelineSplit
   receive_eliminate_ = MakeSubstitution(std::make_shared<ReceiveEliminater>(), "receive_eliminate", prim::kPrimReceive);
+  lin_space_val_ =
+    MakeSubstitution(std::make_shared<LinSpaceValue>(), "lin_space_val", prim::kPrimLinSpace);
   virtual_accu_grad_ =
     MakeSubstitution(std::make_shared<VirtualAccuGradEliminater>(), "virtual_accu_grad", prim::kPrimVirtualAccuGrad);
   virtual_assign_add_ =

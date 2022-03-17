@@ -134,6 +134,7 @@ class OptimizeIRPassLib {
   // PipelineSplit
   SubstitutionPtr receive_eliminate_;
   SubstitutionPtr virtual_accu_grad_;
+  SubstitutionPtr lin_space_val_;
   SubstitutionPtr virtual_assign_add_;
   SubstitutionPtr mirror_micro_step_;
 
