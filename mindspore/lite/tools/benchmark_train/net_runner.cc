@@ -327,8 +327,8 @@ int NetRunner::ReadInputFile(std::vector<mindspore::MSTensor> *ms_inputs) {
   for (size_t i = 0; i < ms_inputs->size(); i++) {
     auto cur_tensor = ms_inputs->at(i);
     if (cur_tensor == nullptr) {
-    std::cout << "empty tensor " << i << std::endl;
-    MS_LOG(ERROR) << "empty tensor " << i;
+      std::cout << "empty tensor " << i << std::endl;
+      MS_LOG(ERROR) << "empty tensor " << i;
     }
     size_t size;
     std::string file_name = flags_->in_data_file_ + std::to_string(i + 1) + ".bin";

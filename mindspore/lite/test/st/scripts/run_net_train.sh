@@ -341,13 +341,13 @@ function Run_arm() {
         if [[ ${line_array[0]} == \#* || ${line_array[0]} == "" ]]; then
           continue
         fi
+        parse_line $1
         local model_prefix=${line_array[0]}
         if [[ ${expression} == "1" ]]; then
           model_prefix=${model_prefix}_expr
         fi
         local run_result=""
         local log_suffix="_train"
-        parse_line $1
         if [[ "$?" == "1" ]]; then continue; fi
         local export_file="${tmp_dir}/${model_name}_tod"
         local inference_file="${tmp_dir}/${model_name}_infer"
