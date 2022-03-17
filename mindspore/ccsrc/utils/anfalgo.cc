@@ -156,7 +156,8 @@ std::vector<KernelWithIndex> GetAllOutputWithIndexInner(const AnfNodePtr &node) 
   }
 
   // If the node is a call, the outputs num should get from the abstract.
-  if (AnfAlgo::IsCallNode(node) || AnfAlgo::CheckPrimitiveType(node, prim::kPrimTupleGetItem)) {
+  if (AnfAlgo::IsCallNode(node) || AnfAlgo::CheckPrimitiveType(node, prim::kPrimTupleGetItem) ||
+      (node->abstract() != nullptr && node->abstract()->isa<abstract::AbstractCSRTensor>())) {
     auto abstract = node->abstract();
     MS_EXCEPTION_IF_NULL(abstract);
     outputs_num = AnfAlgo::GetOutputNumByAbstract(abstract);
