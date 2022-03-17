@@ -116,24 +116,24 @@ NetRunner::~NetRunner() {
 }
 
 mindspore::Status NetRunner::InitAndFigureInputs() {
-  std::cout << "Init\n";
   auto context = std::make_shared<mindspore::Context>();
   auto cpu_context = std::make_shared<mindspore::CPUDeviceInfo>();
   cpu_context->SetEnableFP16(enable_fp16_);
   context->MutableDeviceInfo().push_back(cpu_context);
 
-  graph_ = new mindspore::Graph(mindspore::Graph::Type::kExpressionGraph);
-  MS_ASSERT(graph_ != nullptr);
-
+  graph_ = new (std::nothrow) mindspore::Graph(mindspore::Graph::Type::kExpressionGraph);
+  if (graph_ == nullptr) {
+    std::cout << "Cannot allocate graph" << std::endl;
+    return mindspore::kLiteMemoryFailed;
+  }
   auto status = mindspore::Serialization::Load(ms_file_, mindspore::kMindIR, graph_);
   if (status != mindspore::kSuccess) {
     std::cout << "Error " << status << " during serialization of graph " << ms_file_;
-    MS_ASSERT(status != mindspore::kSuccess);
+    return status;
   }
   auto net = std::make_unique<mindspore::Net>(*graph_);
   auto input_shape = net->InputShape(0);
   auto label_shape = net->OutputShape(0);
-
   auto inputM = mindspore::NN::Input(input_shape);
   auto labelM = mindspore::NN::Input(label_shape);
   auto label = labelM->Create("label");
@@ -233,13 +233,14 @@ int NetRunner::CompareOutput(const std::vector<mindspore::MSTensor> &outputs) {
     }
   } else {
     MS_LOG(ERROR) << "Error in CompareData";
-    std::cerr << "Error in CompareData" << std::endl;
+    std::cout << "Error in CompareData" << std::endl;
     std::cout << "=======================================================" << std::endl << std::endl;
     return mindspore::kSuccess;
   }
 }
 
 void NetRunner::CheckSum(const mindspore::MSTensor &tensor, std::string node_type, int id, std::string in_out) {
+  constexpr int kPrintLen = 4;
   int tensor_size = tensor.ElementNum();
   const void *data = tensor.Data().get();
   const float *fdata = reinterpret_cast<const float *>(data);
@@ -254,7 +255,7 @@ void NetRunner::CheckSum(const mindspore::MSTensor &tensor, std::string node_typ
     case mindspore::DataType::kNumberTypeFloat32:
       std::cout << "sum=" << mindspore::lite::TensorSum<float>(data, tensor_size) << std::endl;
       std::cout << "data: ";
-      for (int i = 0; i <= 4 && i < tensor_size; i++) {
+      for (int i = 0; i <= kPrintLen && i < tensor_size; i++) {
         std::cout << static_cast<float>(fdata[i]) << ", ";
       }
       std::cout << std::endl;
@@ -294,7 +295,6 @@ int NetRunner::InitCallbackParameter() {
 }
 
 int NetRunner::RunOnce() {
-  std::cout << "run once\n";
   auto inputs = model_->GetInputs();
   std::vector<mindspore::MSTensor> output;
   auto status = LoadInput(&inputs);
@@ -312,7 +312,7 @@ int NetRunner::RunOnce() {
 int NetRunner::LoadInput(std::vector<mindspore::MSTensor> *ms_inputs) {
   auto status = ReadInputFile(ms_inputs);
   if (status != mindspore::kSuccess) {
-    std::cerr << "Read Input File error, " << status << std::endl;
+    std::cout << "Read Input File error, " << status << std::endl;
     MS_LOG(ERROR) << "Read Input File error, " << status;
     return status;
   }
@@ -321,21 +321,26 @@ int NetRunner::LoadInput(std::vector<mindspore::MSTensor> *ms_inputs) {
 
 int NetRunner::ReadInputFile(std::vector<mindspore::MSTensor> *ms_inputs) {
   if (ms_inputs->empty()) {
+    std::cout << "no inputs to input" << std::endl;
     return mindspore::kLiteError;
   }
   for (size_t i = 0; i < ms_inputs->size(); i++) {
     auto cur_tensor = ms_inputs->at(i);
-    MS_ASSERT(cur_tensor != nullptr);
+    if (cur_tensor == nullptr) {
+    std::cout << "empty tensor " << i << std::endl;
+    MS_LOG(ERROR) << "empty tensor " << i;
+    }
     size_t size;
     std::string file_name = flags_->in_data_file_ + std::to_string(i + 1) + ".bin";
     auto bin_buf = std::unique_ptr<float[]>(mindspore::lite::NetTrain::ReadFileBuf(file_name.c_str(), &size));
     if (bin_buf == nullptr) {
       MS_LOG(ERROR) << "ReadFile return nullptr";
+      std::cout << "ReadFile return nullptr" << std::endl;
       return mindspore::kLiteNullptr;
     }
     auto tensor_data_size = cur_tensor.DataSize();
     if (size != tensor_data_size) {
-      std::cerr << "Input binary file size error, required: " << tensor_data_size << ", in fact: " << size
+      std::cout << "Input binary file size error, required: " << tensor_data_size << ", in fact: " << size
                 << " ,file_name: " << file_name.c_str() << std::endl;
       MS_LOG(ERROR) << "Input binary file size error, required: " << tensor_data_size << ", in fact: " << size
                     << " ,file_name: " << file_name.c_str();
