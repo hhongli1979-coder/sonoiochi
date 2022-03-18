@@ -1,9 +1,9 @@
 if(ENABLE_GITEE)
-    set(REQ_URL "https://gitee.com/mirrors/abseil-cpp/repository/archive/20200923.3.tar.gz")
-    set(MD5 "daba6e99c7a84e2242a0107bbd873669")
+    set(REQ_URL "https://gitee.com/mirrors/abseil-cpp/repository/archive/20210324.2.tar.gz")
+    set(MD5 "e0b585398b89ee92a10d8c68ef7eed48")
 else()
-    set(REQ_URL "https://github.com/abseil/abseil-cpp/archive/20200923.3.tar.gz")
-    set(MD5 "daba6e99c7a84e2242a0107bbd873669")
+    set(REQ_URL "https://github.com/abseil/abseil-cpp/archive/20210324.2.tar.gz")
+    set(MD5 "e0b585398b89ee92a10d8c68ef7eed48")
 endif()
 
 if(NOT ENABLE_GLIBCXX)
@@ -11,7 +11,7 @@ if(NOT ENABLE_GLIBCXX)
 endif()
 
 mindspore_add_pkg(absl
-        VER 20200923.3
+        VER 20210324.2
         LIBS absl_strings absl_throw_delegate absl_raw_logging_internal absl_int128 absl_bad_optional_access
         URL ${REQ_URL}
         MD5 ${MD5}
