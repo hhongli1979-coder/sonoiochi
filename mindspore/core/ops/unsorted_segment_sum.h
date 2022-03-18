@@ -37,12 +37,7 @@ class MIND_API UnsortedSegmentSum : public BaseOperator {
   UnsortedSegmentSum() : BaseOperator(kNameUnsortedSegmentSum) {
     InitIOName({"x", "segment_ids", "num_segments"}, {"y"});
   }
-  /// \brief Init.
-  void Init() const {}
 };
-
-abstract::AbstractBasePtr UnsortedSegmentSumInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                                  const std::vector<abstract::AbstractBasePtr> &input_args);
 }  // namespace ops
 }  // namespace mindspore
 
