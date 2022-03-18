@@ -1,4 +1,5 @@
 from functools import reduce
+from locale import D_FMT
 
 def map_fn(fn, **kwargs):
     # create function that will be called on each partition
@@ -74,3 +75,20 @@ def merge_dict_fn(merge_fn):
 
 def dictionary_to_list_fn():
     return (lambda d:list(d[0].items()))
+
+import os
+def create_dir(dir):
+    os.mkdir(dir)
+
+def _saveAsTextFile(df, dir, **kwargs):
+    row_idx = kwargs.pop("coord", None)[0]
+    filename = dir + "/part-" + str(row_idx).zfill(5)
+    with open(filename, "w") as f:
+        for i in df:
+            print(i, file=f)
+    return df
+
+def saveAsTextFile(dir):
+    def out_fn(df, **kwargs):
+        _saveAsTextFile(df, dir, **kwargs)
+    return out_fn
