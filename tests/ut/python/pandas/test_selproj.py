@@ -316,11 +316,13 @@ def test_selection_projection(args):
 if __name__ == "__main__":
     import argparse
     parser = argparse.ArgumentParser()
-    parser.add_argument("--mode", default="pd", type=str, help="valid values: pd or ms")  # default is pandas, valid options are {"pd", "ms"}
+    # default is pandas, valid options are {"pd", "ms"}
+    parser.add_argument("--mode", default="pd", type=str, help="valid values: pd or ms")
     # default is run_test1, 0 is ms_pd baseline, 2 is run_test2
     parser.add_argument("--rows", default=N_ROWS, type=int, help=f"default: {N_ROWS}")
     parser.add_argument("--columns", default=N_COLS, type=int, help=f"default: {N_COLS}")
-    parser.add_argument("--partitions", default=N_PARTITIONS, type=int, help=f"default: {N_PARTITIONS}")  # valid only when mode="ms"
+    # valid only when mode="ms"
+    parser.add_argument("--partitions", default=N_PARTITIONS, type=int, help=f"default: {N_PARTITIONS}")
     # default is single-threading, valid options are {"st", "mt", "mp"}, "mt" and "mp" are valid only when mode="ms"
     parser.add_argument("--parallelism", default="st", type=str, help="valid values: st or mt")
     parser.add_argument("--repeat", default=1, type=int, help="run N times")

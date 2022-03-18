@@ -96,6 +96,8 @@ class EagerFrame(BaseFrame):
         columns_ids = []
         try:
             if isinstance(columns, (list, np.ndarray, pandas.Index, pandas.Series, mpd.Series)):
+                if not isinstance(columns, list):
+                    columns = list(columns)
                 columns_ids = [all_columns_list.index(c) for c in columns]
                 original_columns_ids = columns_ids.copy()
                 columns_ids.sort()
@@ -146,6 +148,8 @@ class EagerFrame(BaseFrame):
         column_ids = []
         try:
             if isinstance(columns, (list, np.ndarray, pandas.Index, pandas.Series, mpd.Series)):
+                if not isinstance(columns, list):
+                    columns = list(columns)
                 column_ids = [all_columns_list.index(c) for c in columns]
                 column_ids.sort()
             elif hashable(columns):
