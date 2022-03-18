@@ -52,6 +52,8 @@ from .cos import _cos_aicpu
 from .sinh import _sinh_aicpu
 from .cosh import _cosh_aicpu
 from .squeeze import _squeeze_aicpu
+from .sqrt import _sqrt_aicpu
+from .sqrt_grad import _sqrt_grad_aicpu
 from .acos import _acos_aicpu
 from .acos_grad import _acos_grad_aicpu
 from .expand_dims import _expand_dims_aicpu
