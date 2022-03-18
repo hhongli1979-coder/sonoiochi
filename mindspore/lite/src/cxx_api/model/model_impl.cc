@@ -33,7 +33,6 @@
 #include "src/common/log_adapter.h"
 #include "src/lite_session.h"
 #include "src/common/file_utils.h"
-#include "src/common/config_file.h"
 #ifdef SERVER_INFERENCE
 #include "src/common/common.h"
 #endif

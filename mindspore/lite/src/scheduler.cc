@@ -979,13 +979,14 @@ inline void RestoreTensorData(std::map<Tensor *, Tensor *> *restored_origin_tens
 }
 }  // namespace
 
-void Scheduler::ResetByExecutionPlan(std::string node_name, TypeId *data_type) {
+void Scheduler::ResetByExecutionPlan(std::string node_name, TypeId *data_type, DeviceType *device_type) {
   if (execution_plan_ == nullptr) {
     return;
   }
   auto iter = execution_plan_->find(node_name);
   if (iter != execution_plan_->end()) {
-    *data_type = iter->second;
+    *data_type = iter->second.data_type;
+    *device_type = iter->second.device_type;
   }
   return;
 }
@@ -1132,7 +1133,7 @@ int Scheduler::FindProviderKernel(const std::vector<Tensor *> &in_tensors, const
 
 kernel::LiteKernel *Scheduler::FindBackendKernel(const std::vector<Tensor *> &in_tensors,
                                                  const std::vector<Tensor *> &out_tensors, const Model::Node *node,
-                                                 TypeId prefer_data_type) {
+                                                 TypeId prefer_data_type, DeviceType prefer_device_type) {
   MS_ASSERT(node != nullptr);
   // why we need this
   TypeId data_type;
@@ -1184,8 +1185,9 @@ kernel::LiteKernel *Scheduler::FindBackendKernel(const std::vector<Tensor *> &in
 
 #ifdef GPU_OPENCL
   bool gpu_priority = DeviceTypePriority(context_, DT_GPU, DT_CPU);
-  bool use_gpu_kernel = node->device_type_ == DT_GPU || node->device_type_ == kDefaultDeviceType;
-  if (gpu_priority && use_gpu_kernel) {
+  bool use_gpu_kernel =
+    (prefer_device_type == DT_END) && (node->device_type_ == DT_GPU || node->device_type_ == kDefaultDeviceType);
+  if ((gpu_priority && use_gpu_kernel) || (prefer_device_type == DT_GPU)) {
     status = FindGpuKernel(in_tensors, out_tensors, op_parameter, desc, &kernel, prefer_data_type);
     if (status == RET_OK) {
       return kernel;
@@ -1363,6 +1365,7 @@ std::vector<kernel::LiteKernel *> Scheduler::ScheduleMainSubGraphToKernels() {
 
 kernel::LiteKernel *Scheduler::SchedulePartialToSubGraphKernel(const int &subgraph_index) {
   TypeId prefer_data_type = kTypeUnknown;
+  DeviceType prefer_device_type = DT_END;
 #ifdef ENABLE_FP16
   if (SubGraphPreferDataType(subgraph_index, &prefer_data_type) != RET_OK) {
     MS_LOG(ERROR) << "SubGraphPreferDataType failed, subgraph index: " << subgraph_index;
@@ -1372,7 +1375,8 @@ kernel::LiteKernel *Scheduler::SchedulePartialToSubGraphKernel(const int &subgra
   std::vector<kernel::LiteKernel *> kernels;
   std::vector<lite::Tensor *> in_tensors;
   std::vector<lite::Tensor *> out_tensors;
-  auto ret = ScheduleSubGraphToKernels(subgraph_index, &kernels, &in_tensors, &out_tensors, prefer_data_type);
+  auto ret = ScheduleSubGraphToKernels(subgraph_index, &kernels, &in_tensors, &out_tensors, prefer_data_type,
+                                       prefer_device_type);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Schedule subgraph failed, index: " << subgraph_index;
     return nullptr;
@@ -1406,15 +1410,16 @@ std::vector<kernel::LiteKernel *> Scheduler::ScheduleSubGraphToSubGraphKernels(c
   return {subgraph_kernel};
 }
 
-kernel::LiteKernel *Scheduler::ScheduleNodeToKernel(const lite::Model::Node *src_node, TypeId prefer_data_type) {
+kernel::LiteKernel *Scheduler::ScheduleNodeToKernel(const lite::Model::Node *src_node, TypeId prefer_data_type,
+                                                    DeviceType prefer_device_type) {
   std::vector<Tensor *> inputs;
   std::vector<Tensor *> outputs;
   MS_ASSERT(src_node != nullptr);
   FindNodeInoutTensors(*src_node, &inputs, &outputs);
 
-  ResetByExecutionPlan(src_node->name_, &prefer_data_type);
+  ResetByExecutionPlan(src_node->name_, &prefer_data_type, &prefer_device_type);
 
-  auto *kernel = this->FindBackendKernel(inputs, outputs, src_node, prefer_data_type);
+  auto *kernel = this->FindBackendKernel(inputs, outputs, src_node, prefer_data_type, prefer_device_type);
   if (kernel == nullptr) {
     MS_LOG(ERROR) << "FindBackendKernel return nullptr, name: " << src_node->name_
                   << ", type: " << GetPrimitiveTypeName(src_node->primitive_, schema_version_);
@@ -1445,7 +1450,8 @@ bool Scheduler::IsControlFlowPattern(const lite::Model::Node &partial_node) {
                                             IsSwitchLayerNode(partial_node_output->primitive_, schema_version_));
 }
 
-int Scheduler::ScheduleGraphToKernels(std::vector<kernel::LiteKernel *> *dst_kernels, TypeId prefer_data_type) {
+int Scheduler::ScheduleGraphToKernels(std::vector<kernel::LiteKernel *> *dst_kernels, TypeId prefer_data_type,
+                                      DeviceType prefer_device_type) {
   subgraphs_to_schedule_.push_back(kMainSubGraphIndex);
   while (!subgraphs_to_schedule_.empty()) {
     auto cur_subgraph_index = subgraphs_to_schedule_.front();
@@ -1462,7 +1468,8 @@ int Scheduler::ScheduleGraphToKernels(std::vector<kernel::LiteKernel *> *dst_ker
 
 int Scheduler::ScheduleSubGraphToKernels(size_t subgraph_index, std::vector<kernel::LiteKernel *> *dst_kernels,
                                          std::vector<lite::Tensor *> *in_tensors,
-                                         std::vector<lite::Tensor *> *out_tensors, TypeId prefer_data_type) {
+                                         std::vector<lite::Tensor *> *out_tensors, TypeId prefer_data_type,
+                                         DeviceType prefer_device_type) {
   MS_ASSERT(src_model_ != nullptr);
   MS_ASSERT(!src_model_->sub_graphs_.empty());
   MS_ASSERT(src_model_->sub_graphs_.size() > subgraph_index);
@@ -1480,7 +1487,7 @@ int Scheduler::ScheduleSubGraphToKernels(size_t subgraph_index, std::vector<kern
     if (IsPartialNode(primitive, schema_version_)) {
       if (IsControlFlowPattern(*node)) {
 #ifndef CONTROLFLOW_TENSORLIST_CLIP
-        kernel = ScheduleNodeToKernel(node, prefer_data_type);
+        kernel = ScheduleNodeToKernel(node, prefer_data_type, prefer_device_type);
         auto partial_subgraph_index = GetPartialGraphIndex(primitive, schema_version_);
         control_flow_scheduler_->RecordSubgraphCaller(partial_subgraph_index, kernel);
         if (SubGraphHasScheduled(partial_subgraph_index)) {
@@ -1500,7 +1507,7 @@ int Scheduler::ScheduleSubGraphToKernels(size_t subgraph_index, std::vector<kern
         kernel = SchedulePartialToKernel(node);
       }
     } else {
-      kernel = ScheduleNodeToKernel(node, prefer_data_type);
+      kernel = ScheduleNodeToKernel(node, prefer_data_type, prefer_device_type);
     }
     if (kernel == nullptr || ret != RET_OK) {
       MS_LOG(ERROR) << "schedule node return nullptr, name: " << node->name_

@@ -25,6 +25,7 @@
 #include <unordered_map>
 #include <set>
 #include <string>
+#include "src/common/config_file.h"
 #include "src/sub_graph_kernel.h"
 #include "src/inner_context.h"
 #include "include/model.h"
@@ -45,7 +46,7 @@ class Scheduler {
  public:
   Scheduler(InnerContext *ctx, const mindspore::Context *ms_ctx, Model *src_model, std::vector<Tensor *> *src_tensors,
             std::vector<Tensor *> *input_tensors, std::vector<Tensor *> *output_tensors, bool is_train_session,
-            int *is_infershape, bool *is_control_flow, std::map<std::string, TypeId> *executions,
+            int *is_infershape, bool *is_control_flow, std::map<std::string, ExecutionPlanContext> *executions,
             std::shared_ptr<Delegate> delegate = nullptr, int delegate_device_type = -1)
       : context_(ctx),
         ms_context_(ms_ctx),
@@ -81,12 +82,12 @@ class Scheduler {
   int HandleBuildinCpuKernelWeight(const kernel::SubGraphType &belong_subgraph_type, const kernel::LiteKernel *kernel);
   kernel::LiteKernel *FindBackendKernel(const std::vector<Tensor *> &in_tensors,
                                         const std::vector<Tensor *> &out_tensors, const Model::Node *node,
-                                        TypeId prefer_data_type = kTypeUnknown);
+                                        TypeId prefer_data_type = kTypeUnknown, DeviceType prefer_device_type = DT_END);
   int FindCpuKernel(const std::vector<Tensor *> &in_tensors, const std::vector<Tensor *> &out_tensors,
                     OpParameter *op_parameter, const kernel::KernelKey &desc, TypeId kernel_data_type,
                     kernel::LiteKernel **kernel);
   int CheckCpuValid(const std::vector<kernel::LiteKernel *> *dst_kernels) const;
-  void ResetByExecutionPlan(std::string node_name, TypeId *data_type);
+  void ResetByExecutionPlan(std::string node_name, TypeId *data_type, DeviceType *device_type);
 
 #ifdef GPU_OPENCL
   int FindGpuKernel(const std::vector<Tensor *> &in_tensors, const std::vector<Tensor *> &out_tensors,
@@ -101,13 +102,15 @@ class Scheduler {
   // schedule a partial node to a subgraph_kernel
   std::vector<kernel::LiteKernel *> ScheduleSubGraphToSubGraphKernels(const int &subgraph_index);
   // schedule a node to a kernel
-  kernel::LiteKernel *ScheduleNodeToKernel(const Model::Node *src_node, TypeId prefer_data_type = kTypeUnknown);
+  kernel::LiteKernel *ScheduleNodeToKernel(const Model::Node *src_node, TypeId prefer_data_type = kTypeUnknown,
+                                           DeviceType prefer_device_type = DT_END);
   // schedule a Model::Graph into a vector of subgraph_kernel
-  int ScheduleGraphToKernels(std::vector<kernel::LiteKernel *> *dst_kernels, TypeId prefer_data_type = kTypeUnknown);
+  int ScheduleGraphToKernels(std::vector<kernel::LiteKernel *> *dst_kernels, TypeId prefer_data_type = kTypeUnknown,
+                             DeviceType prefer_device_type = DT_END);
   // schedule a Model::SubGraph into a vector of kernel and subgraph_kernel
   int ScheduleSubGraphToKernels(size_t subgraph_index, std::vector<kernel::LiteKernel *> *dst_kernels,
                                 std::vector<lite::Tensor *> *in_tensors, std::vector<lite::Tensor *> *out_tensors,
-                                TypeId prefer_data_type = kTypeUnknown);
+                                TypeId prefer_data_type = kTypeUnknown, DeviceType prefer_device_type = DT_END);
   // vector<LiteKernel/SubGraphKernel> --> vector<SubGraphKernel>
   int ConstructNormalSubGraphs(const std::vector<kernel::LiteKernel *> &src_kernel,
                                std::vector<kernel::LiteKernel *> *dst_kernel,
@@ -178,7 +181,7 @@ class Scheduler {
   ControlFlowSchedulerPtr control_flow_scheduler_ = nullptr;
 #endif
   int schema_version_ = SCHEMA_VERSION::SCHEMA_CUR;
-  std::map<std::string, TypeId> *execution_plan_ = nullptr;
+  std::map<std::string, ExecutionPlanContext> *execution_plan_ = nullptr;
   const std::map<std::string, std::map<std::string, std::string>> *config_info_ = nullptr;
 #ifndef RUNTIME_PASS_CLIP
   std::shared_ptr<ShapeFusionPass> shape_fusion_pass_ = nullptr;
