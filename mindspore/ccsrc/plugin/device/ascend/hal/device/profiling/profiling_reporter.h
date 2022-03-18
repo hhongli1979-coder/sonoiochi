@@ -96,7 +96,7 @@ class ProfilingReporter {
     } else {
       property.type = static_cast<uint8_t>(MSPROF_MIX_DATA_STRING);
       uint64_t hash_id;
-      (void)ProfilingManager::GetInstance().QueryHashId(device_id, value, hash_id);
+      ProfilingManager::GetInstance().QueryHashId(device_id, value, hash_id);
       property.data.hashId = hash_id;
     }
   }

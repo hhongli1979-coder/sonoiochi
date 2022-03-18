@@ -247,7 +247,7 @@ void ProfilingManager::QueryHashId(const int32_t &device_id, const std::string &
   MsprofHashData hash_data{};
   hash_data.deviceId = device_id;
   hash_data.dataLen = src_str.size();
-  hash_data.data = reinterpret_cast<unsigned char *>(const_cast<char *>(src_str.c_str()));
+  hash_data.data = reinterpret_cast<std::string>(const_cast<char *>(src_str.c_str()));
 
   const int32_t ret = prof_cb_.msprofReporterCallback(
     static_cast<int32_t>(MsprofReporterModuleId::MSPROF_MODULE_FRAMEWORK),
@@ -260,7 +260,6 @@ void ProfilingManager::QueryHashId(const int32_t &device_id, const std::string &
 
   hash_id = hash_data.hashId;
 }
-
 }  // namespace ascend
 }  // namespace device
 }  // namespace mindspore
