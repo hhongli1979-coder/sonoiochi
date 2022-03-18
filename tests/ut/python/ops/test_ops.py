@@ -627,6 +627,17 @@ class SparseApplyFtrlNet(nn.Cell):
         return out
 
 
+class SparseApplyMomentumNet(nn.Cell):
+    def __init__(self):
+        super(SparseApplyMomentumNet, self).__init__()
+        self.sparse_apply_ftrl = P.SparseApplyMomentum(use_locking=False, use_nesterov=False)
+        self.var = Tensor(np.array([[0.6, 0.4], [0.1, 0.5]]).astype(np.float32))
+        self.accum = Tensor(np.array([[0.1, 0.3], [0.1, 0.5]]).astype(np.float32))
+
+    def construct(self, lr, momentum, grad, indices):
+        out = self.sparse_apply_ftrl(self.var, self.accum, lr, momentum, grad, indices)
+        return out
+
 class SparseApplyFtrlV2Net(nn.Cell):
     def __init__(self):
         super(SparseApplyFtrlV2Net, self).__init__()
@@ -2212,6 +2223,13 @@ test_case_nn_ops = [
     ('SparseApplyFtrlV2', {
         'block': SparseApplyFtrlV2Net(),
         'desc_inputs': [[3, 3], Tensor(np.ones((3,), np.int32))],
+        'skip': ['backward']}),
+    ('SparseApplyMomentum', {
+        'block': SparseApplyMomentumNet(),
+        'desc_inputs': [Tensor(0.001, mstype.float32),
+                        Tensor(0.001, mstype.float32),
+                        Tensor(np.array([[0.3, 0.4], [0.1, 0.2]]).astype(np.float32)),
+                        Tensor(np.array([0, 1]).astype(np.int32))],
         'skip': ['backward']}),
     ('ApplyProximalAdagrad', {
         'block': ApplyProximalAdagradNet(),
