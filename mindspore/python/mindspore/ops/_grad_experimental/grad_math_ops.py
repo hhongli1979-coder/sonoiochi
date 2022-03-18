@@ -1,4 +1,4 @@
-# Copyright 2021 Huawei Technologies Co., Ltd
+# Copyright 2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -346,5 +346,19 @@ def get_bprop_mul_no_nan(self):
         bc_x = mul_func(dout, y)
         bc_y = mul_func(x, dout)
         return binop_grad_common(x, y, bc_x, bc_y)
+
+    return bprop
+
+
+@bprop_getters.register(P.SparseSegmentSqrtN)
+def get_bprop_sparse_segment_sqrt_n(self):
+    """Grad definition for `SparseSegmentSqrtN` operation."""
+    input_grad = G.SparseSegmentSqrtNGrad()
+    shape = P.Shape()
+
+    def bprop(x, indices, segment_ids, out, dout):
+        output_dim0 = shape(x)[0]
+        dx = input_grad(dout[0], indices, segment_ids, output_dim0)
+        return (dx,)
 
     return bprop
