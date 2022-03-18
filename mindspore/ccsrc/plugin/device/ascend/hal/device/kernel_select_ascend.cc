@@ -15,7 +15,7 @@
  */
 
 #include "plugin/device/ascend/hal/device/kernel_select_ascend.h"
-
+#include "plugin/device/cpu/hal/device/kernel_select_cpu.h"
 #include <algorithm>
 #include <map>
 #include <memory>
@@ -804,10 +804,15 @@ void PrintNotMatchMessage(const std::vector<std::shared_ptr<kernel::KernelBuildI
 }
 
 KernelSelectStatus SelectKernelInfo(const CNodePtr &kernel_node, KernelType kernel_type) {
+
   std::vector<std::shared_ptr<kernel::KernelBuildInfo>> kernel_info_list;
   std::vector<std::shared_ptr<kernel::KernelBuildInfo>> aicpu_kernel_info_list;
   std::ostringstream aicore_in_out_info, aicpu_in_out_info;
   MS_EXCEPTION_IF_NULL(kernel_node);
+  if (IsPrimitiveCNode(kernel_node, prim::kPrimSub)) {
+    device::cpu::SetKernelInfo(kernel_node);
+    return kStatusAllMatched;
+  }
   if (common::AnfAlgo::IsGraphKernel(kernel_node)) {
     auto func_graph = GetValueNode<FuncGraphPtr>(kernel_node->input(kAnfPrimitiveIndex));
     MS_EXCEPTION_IF_NULL(func_graph);

@@ -87,6 +87,9 @@ static bool KernelBuildParallelCompile(const std::vector<CNodePtr> &kernels) {
         akg_nodes.push_back(anf_node);
         break;
       }
+      case KernelType::CPU_KERNEL: {
+        break;
+      }
       default: {
         other_nodes.push_back(anf_node);
         break;

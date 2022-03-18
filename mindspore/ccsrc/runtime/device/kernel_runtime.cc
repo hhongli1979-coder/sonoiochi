@@ -1078,6 +1078,9 @@ void KernelRuntime::AssignDynamicMemory(const session::KernelGraph &graph) {
 
   // then compute nodes
   for (auto &node : compute_nodes) {
+    if (AnfAlgo::GetKernelType(node) == KernelType::CPU_KERNEL) {
+      continue;
+    }
     AssignNodeOutputMem(mem_type, node, kGetAllOuts);
     AssignWorkSpaceMem(mem_type, node);
   }
