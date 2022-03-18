@@ -51,5 +51,7 @@ void Cublas2DTranspose(const float *in_addr, float *out_addr, const int *params,
 void CublasMM1Batch(const void *a_addr, const void *b_addr, void *c_addr, const int *params,
                     const cublasOperation_t *operations, const cudaDataType_t *data_types,
                     cublasComputeType_t type_compute, cublasHandle_t cublas_handle);
+void CublasScalarMul(const void *in_addr, const void *scalar, void *out_addr, int cnt, const cudaDataType_t data_type,
+                     cublasHandle_t handle, cudaStream_t stream);
 }  // namespace mindspore::lite
 #endif  // MINDSPORE_LITE_SRC_DELEGATE_TENSORRT_CDUA_IMPL_CUBLAS_UTILS_H_

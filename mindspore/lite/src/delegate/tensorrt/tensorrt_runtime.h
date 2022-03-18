@@ -39,7 +39,7 @@ class TensorRTLogger : public nvinfer1::ILogger {
   }
 };
 
-enum RuntimePrecisionMode : int { RuntimePrecisionMode_FP32, RuntimePrecisionMode_FP16 };
+enum RuntimePrecisionMode : int { RuntimePrecisionMode_FP32, RuntimePrecisionMode_FP16, RuntimePrecisionMode_INT8 };
 
 class TensorRTRuntime {
  public:

@@ -45,4 +45,12 @@ void CublasMM1Batch(const void *a_addr, const void *b_addr, void *c_addr, const 
   CUBLAS_CHECK_VOID(cublasGemmEx(cublas_handle, trans_b, trans_a, n, m, k, &alpha, b_addr, type_b, ldb, a_addr, type_a,
                                  lda, &beta, c_addr, type_c, ldc, type_compute, CUBLAS_GEMM_DEFAULT_TENSOR_OP));
 }
+
+void CublasScalarMul(const void *in_addr, const void *scalar, void *out_addr, int cnt, const cudaDataType_t data_type,
+                     cublasHandle_t handle, cudaStream_t stream) {
+  CUDA_CHECK_VOID(cudaMemsetAsync(out_addr, 0, cnt * sizeof(float), stream));
+  CUBLAS_CHECK_VOID(cublasSetPointerMode(handle, CUBLAS_POINTER_MODE_DEVICE));
+  CUBLAS_CHECK_VOID(
+    cublasAxpyEx(handle, cnt, scalar, data_type, in_addr, data_type, 1, out_addr, data_type, 1, data_type));
+}
 }  // namespace mindspore::lite

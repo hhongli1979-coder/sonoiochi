@@ -15,7 +15,10 @@
  */
 
 #include "src/delegate/tensorrt/op/elementwise_tensorrt.h"
+#include <memory>
 #include "src/delegate/tensorrt/tensorrt_utils.h"
+#include "src/delegate/tensorrt/op/elementwise_opt_plugin.h"
+#include "src/delegate/tensorrt/tensorrt_runtime.h"
 
 namespace mindspore::lite {
 int ElementWiseTensorRT::IsSupport(const schema::Primitive *primitive,
@@ -89,17 +92,24 @@ int ElementWiseTensorRT::AddInnerOp(nvinfer1::INetworkDefinition *network) {
     MS_LOG(ERROR) << "PreprocessInputTensors failed.";
     return RET_ERROR;
   }
-  nvinfer1::IElementWiseLayer *cal_layer =
-    network->addElementWise(*x_input.trt_tensor_, *y_input.trt_tensor_, element_wise_op_);
-
-  if (cal_layer == nullptr) {
+  if (RunOptPlugin(x_input, y_input)) {
+    MS_LOG(INFO) << "using opt plugin for " << op_name_;
+    nvinfer1::ITensor *inputTensors[] = {x_input.trt_tensor_, y_input.trt_tensor_};
+    auto plugin = std::make_shared<ElementwiseOptPlugin>(op_name_, element_wise_op_);
+    nvinfer1::IPluginV2Layer *ele_layer = network->addPluginV2(inputTensors, 2, *plugin);
+    this->layer_ = ele_layer;
+  } else {
+    nvinfer1::IElementWiseLayer *cal_layer =
+      network->addElementWise(*x_input.trt_tensor_, *y_input.trt_tensor_, element_wise_op_);
+    this->layer_ = cal_layer;
+  }
+  if (layer_ == nullptr) {
     MS_LOG(ERROR) << "addElementWise failed for TensorRT.";
     return RET_ERROR;
   }
-  cal_layer->setName(op_name_.c_str());
-  this->layer_ = cal_layer;
+  layer_->setName(op_name_.c_str());
 
-  nvinfer1::ITensor *op_out_tensor = cal_layer->getOutput(0);
+  nvinfer1::ITensor *op_out_tensor = layer_->getOutput(0);
   if (op_out_tensor == nullptr) {
     MS_LOG(ERROR) << "addElementWise out tensor is nullptr.";
     return RET_ERROR;
@@ -125,6 +135,18 @@ int ElementWiseTensorRT::AddInnerOp(nvinfer1::INetworkDefinition *network) {
   this->AddInnerOutTensors(ITensorHelper{op_out_tensor, x_input.format_, x_input.same_format_});
   MS_LOG(DEBUG) << "output " << GetTensorFormat(tensorrt_out_tensors_[0]);
   return RET_OK;
+}
+
+bool ElementWiseTensorRT::RunOptPlugin(ITensorHelper x_input, ITensorHelper y_input) {
+  if (quant_type_ == schema::QuantType_QUANT_NONE &&
+      runtime_->GetRuntimePrecisionMode() == RuntimePrecisionMode::RuntimePrecisionMode_FP32 &&
+      element_wise_op_ == nvinfer1::ElementWiseOperation::kPROD &&
+      (GetDimsVolume(in_tensors_[0].Shape()) == GetDimsVolume(in_tensors_[1].Shape()) ||
+       in_tensors_[0].Shape().size() == 0 || in_tensors_[1].Shape().size() == 1)) {
+    // broadcast tmp not use plugin because of precision error for unknown reason
+    return true;
+  }
+  return false;
 }
 
 int ElementWiseTensorRT::PreprocessInputTensors(nvinfer1::INetworkDefinition *network, ITensorHelper *x_input,
