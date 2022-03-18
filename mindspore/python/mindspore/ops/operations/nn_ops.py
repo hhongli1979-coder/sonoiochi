@@ -9057,3 +9057,48 @@ class GridSampler3D(Primitive):
         validator.check_string(padding_mode, ['zeros', 'border', 'reflection'], 'padding_mode', self.name)
         validator.check_bool(align_corners, 'align_corners', self.name)
         self.init_prim_io_names(inputs=['input_x', 'grid'], outputs=['output'])
+
+
+class Pdist(Primitive):
+    r"""
+    Computes the p-norm distance between each pair of row vectors in the input.
+
+    .. math::
+
+        y[n] = \sqrt[p]{{\mid x_{i} - x_{j} \mid}^p},
+
+    where :math:`x_{i}, x_{j}` are two different row vectors in the input.
+
+    Args:
+        p (float): p value for the p norm distance to calculate between each vector pair ∈[0,∞]. Default: 2.0.
+
+    Inputs:
+        - **x** (Tensor) - Input tensor of shape :math:`(N, M)`.
+
+    Outputs:
+        Tensor, has the same dtype as `x`, whose shape is :math:`(N * (N - 1) / 2)`.
+
+    Raises:
+        TypeError: If `x` is not a Tensor.
+        TypeError: If dtype of `x` is neither float16 nor float32.
+        TypeError: If `p` is not a float.
+        ValueError: If `p` is a negative float.
+        ValueError: If dimension of `x` is not 2.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> x = Tensor(np.array([[1.0, 1.0], [2.0, 2.0], [3.0, 3.0]]).astype(np.float32))
+        >>> op = ops.Pdist(p=2.0)
+        >>> y = op(x)
+        >>> print(y)
+        [1.4142137 2.8284273 1.4142137]
+    """
+
+    @prim_attr_register
+    def __init__(self, p=2.0):
+        """Initialize Pdist"""
+        validator.check_value_type("p", p, [float], self.name)
+        validator.check_non_negative_float(p, "p", self.name)
+        self.init_prim_io_names(inputs=['x'], outputs=['y'])

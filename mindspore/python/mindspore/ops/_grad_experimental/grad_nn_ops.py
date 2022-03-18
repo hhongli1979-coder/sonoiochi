@@ -96,3 +96,15 @@ def get_bprop_grid_sampler_3d(self):
         return dx, dgrid
 
     return bprop
+
+
+@bprop_getters.register(P.Pdist)
+def get_bprop_pdist(self):
+    """Generate bprop for Pdist"""
+    input_grad = G.PdistGrad(p=self.p)
+
+    def bprop(x, out, dout):
+        dx = input_grad(dout, x, out)
+        return (dx,)
+
+    return bprop
