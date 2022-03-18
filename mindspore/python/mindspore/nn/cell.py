@@ -1019,10 +1019,19 @@ class Cell(Cell_):
         """
         Defines the computation to be performed. This method must be overridden by all subclasses.
 
+        Note: The inputs are currently not supported for both tuple and non-tuple types.
+
+        Args:
+            inputs (tuple): Tuple of variable parameters.
+            kwargs (dict): Dictionary of variable keyword parameters.
+
         Returns:
             Tensor, returns the computed result.
         """
         return None
+
+    def params(self):
+        return self._params
 
     def remove_redundant_parameters(self):
         """
@@ -1032,10 +1041,10 @@ class Cell(Cell_):
         """
         cells = self.cells_and_names()
         for _, cell in cells:
-            params = cell._params.items()
+            params = cell.params().items()
             for param_name, param in list(params):
                 if param.name not in self.parallel_parameter_name_list:
-                    cell._params.pop(param_name)
+                    cell.params().pop(param_name)
                     logger.info("remove the redundant parameter: %s", param.name)
                     continue
             cell_dict = cell.__dict__
@@ -1084,13 +1093,13 @@ class Cell(Cell_):
         # replace all original usage.
         cells = self.cells_and_names()
         for _, cell in cells:
-            params = cell._params.items()
+            params = cell.params().items()
             for param_name, param in params:
                 if not auto_parallel_mode:
-                    cell._params[param_name] = _updata(param)
+                    cell.params()[param_name] = _updata(param)
                     continue
                 if param.name in self.parallel_parameter_name_list:
-                    cell._params[param_name] = _updata(param)
+                    cell.params()[param_name] = _updata(param)
             cell_dict = cell.__dict__
             for key in cell_dict:
                 if isinstance(cell_dict[key], ParameterTuple):
@@ -1272,7 +1281,7 @@ class Cell(Cell_):
 
         params_set = set()
         for cell_name, cell in cells:
-            params = cell._params.items()
+            params = cell.params().items()
             for par_name, par in params:
                 if par.inited_param is not None:
                     par = par.inited_param
@@ -1954,7 +1963,7 @@ class Cell(Cell_):
         for param in self.trainable_params():
             param.parallel_optimizer_comm_recompute = parallel_optimizer_comm_recompute
 
-    def _recompute_slice_activation(self, slice_activation=False):
+    def recompute_slice_activation(self, slice_activation=False):
         """
         Slice the cell output which would remains in memory.
         """
@@ -1962,7 +1971,7 @@ class Cell(Cell_):
             if value:
                 value.add_prim_attr("slice_activation", slice_activation)
         for cell in self.cells():
-            cell._recompute_slice_activation(slice_activation)
+            cell.recompute_slice_activation(slice_activation)
 
     def _recompute(self, mode=True, output_recompute=False):
         """
@@ -2026,7 +2035,7 @@ class Cell(Cell_):
             elif context.get_auto_parallel_context("pipeline_stages") == 1:
                 self._parallel_optimizer_comm_recompute(kwargs.get('parallel_optimizer_comm_recompute', False))
         if 'recompute_slice_activation' in kwargs.keys():
-            self._recompute_slice_activation(kwargs.get('recompute_slice_activation', False))
+            self.recompute_slice_activation(kwargs.get('recompute_slice_activation', False))
 
         for key, _ in kwargs.items():
             if key not in ('mp_comm_recompute', 'parallel_optimizer_comm_recompute', 'recompute_slice_activation'):
