@@ -182,28 +182,43 @@ class DataFrame(PlanOpMixin):
               fill_axis=0,
               broadcast_axis=None,
     ):
-        output_dataframe = self._qc.default_to_pandas(df=self,
-                                                      df_method="align",
-                                                      other=other,
-                                                      join=join,
-                                                      axis=None,
-                                                      level=None,
-                                                      copy=True,
-                                                      fill_value=None,
-                                                      method=None,
-                                                      limit=None,
-                                                      fill_axis=0,
-                                                      broadcast_axis=None)
-        return output_dataframe
+        if isinstance(other, mpd.Series) or isinstance(other, DataFrame):
+            other_dataframe = other.to_pandas()
+        else:
+            other_dataframe = other
+
+        output_dataframe_left, output_dataframe_right = self._qc.default_to_pandas(df=self,
+                                                                                   df_method="align",
+                                                                                   other=other_dataframe,
+                                                                                   join=join,
+                                                                                   axis=axis,
+                                                                                   level=level,
+                                                                                   copy=copy,
+                                                                                   fill_value=fill_value,
+                                                                                   method=method,
+                                                                                   limit=limit,
+                                                                                   fill_axis=fill_axis,
+                                                                                   broadcast_axis=broadcast_axis)
+        return (output_dataframe_left, output_dataframe_right)
 
     def all(self, axis=0, bool_only=None, skipna=True, level=None, **kwargs):
-        result = self._qc.all(self, axis=axis, bool_only=bool_only, skipna=skipna, level=level, **kwargs)
-        return result
+        if axis is None:
+            # Reduce along one dimension into series
+            result = self._qc.all(self, axis=0, bool_only=bool_only, skipna=skipna, level=level, **kwargs)
+            
+            # Reduce series to single bool
+            return result.to_pandas().all(bool_only=bool_only, skipna=skipna, level=level, **kwargs)
+        return self._qc.all(self, axis=axis, bool_only=bool_only, skipna=skipna, level=level, **kwargs)
 
     def any(self, axis=0, bool_only=None, skipna=True, level=None, **kwargs):
-        result = self._qc.any(self, axis=axis, bool_only=bool_only, skipna=skipna, level=level, **kwargs)
-        return result
-
+        if axis is None:
+            # Reduce along one dimension into series
+            result = self._qc.any(self, axis=0, bool_only=bool_only, skipna=skipna, level=level, **kwargs)
+            
+            # Reduce series to single bool
+            return result.to_pandas().any(bool_only=bool_only, skipna=skipna, level=level, **kwargs)
+        return self._qc.any(self, axis=axis, bool_only=bool_only, skipna=skipna, level=level, **kwargs)
+        
     def apply(self, func, axis=0, raw=False, result_type=None, args=(), **kwargs):
         axis = self._get_axis_number(axis)
         if result_type not in [None, "reduce", "broadcast", "expand"]:
