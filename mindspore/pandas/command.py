@@ -13,6 +13,7 @@
 # limitations under the License.
 # ============================================================================
 from .compiler.workspace import WorkSpace as ws
+import mindspore.pandas as mpd
 
 
 def explain(node):
@@ -32,8 +33,12 @@ def explain_full(node):
 
 
 def run(node):
-    result = ws.run(node)
-    return result
+    if mpd.config.mode == 'lazy':
+        result = ws.run(node)
+        return result
+    else:
+        # no-op
+        return node
 
 
 def debug(node, pr_stats=False, pr_details=False, pr_runtime=False):

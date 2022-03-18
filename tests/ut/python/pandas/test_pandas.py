@@ -795,6 +795,7 @@ def test_selection_projection():
 
     def test_select_project_1(df):
         # Return a Series
+        # mindspore.pandas does not support this OR predicate.
         return df[(df.id > 1) & (df.docid < 120)].docid
 
     def test_project_select_2(df):
@@ -803,12 +804,28 @@ def test_selection_projection():
 
     def test_select_project_2(df):
         # Return a DataFrame
+        # mindspore.pandas does not support this OR predicate.
         return df[(df.docid >= 110) | (df.id != 4)][['id']]
+
+    def test_non_exist_columns_1(df):
+        # pandas and mindspore.pandas return different error messages.
+        return df['x'][df['id'] <= 6]
+
+    def test_non_exist_columns_2(df):
+        return df[['x']][df['id'] <= 6]
+
+    def test_non_exist_columns_3(df):
+        return df[['x', 'y']][df['id'] <= 6]
 
     TESTUTIL.compare(test_project_select_1, create_input_dataframe)
     # TESTUTIL.compare(test_select_project_1, create_input_dataframe)
     TESTUTIL.compare(test_project_select_2, create_input_dataframe)
     # TESTUTIL.compare(test_select_project_2, create_input_dataframe)
+    # Negative cases
+    # TESTUTIL.compare does not support comparing when a test case returns an error.
+    # TESTUTIL.compare(test_non_exist_columns_1, create_input_dataframe)
+    # TESTUTIL.compare(test_non_exist_columns_2, create_input_dataframe)
+    # TESTUTIL.compare(test_non_exist_columns_3, create_input_dataframe)
 
 
 def test_selection_on_join():

@@ -337,18 +337,29 @@ class QueryCompiler:
                 return cls.from_pandas(pandas.DataFrame(columns=columns))
         else:
             if any(k not in columns for k in key):
+                # If this code is change, please update the error msg in `project_with_pred`.
                 msg = str([k for k in key if k not in columns]).replace(",", "")
                 raise KeyError(f"{msg} not in index")
             return cls.getitem_column_array(input_dataframe, key)
 
     @classmethod
     def project_with_pred(cls, df, columns, lhs: str, op: str, rhs: int):
-        if isinstance(columns, list):
+        df_columns = df.columns
+        if isinstance(columns, (list, np.ndarray, pandas.Index, pandas.Series, mpd.Series)):
             output_series = False
+            # Flag an error if the projected column(s) are not in the input dataframe
+            # This is in line with the error raised in `getitem_array`.
+            if any(c not in df_columns for c in columns):
+                msg = str([c for c in columns if c not in df_columns]).replace(",", "")
+                raise KeyError(f"{msg} not in index")
         else:
             output_series = True
+            # Flag an error if the projected column is not in the input dataframe
+            # This is in line with the error raised in `getitem_column`.
+            if columns not in df.columns:
+                raise AttributeError(f"{type(df).__name__} object has no attribute '{columns}'")
             columns = [columns]
-        frame = df.backend_frame.get_row_with_pred(columns, lhs, op, rhs)
+        frame = df.backend_frame.get_columns(columns, lhs, op, rhs)
         if output_series:
             return mpd.Series(frame)
         else:
@@ -358,6 +369,7 @@ class QueryCompiler:
     def getitem_column(cls, input_dataframe, key):
         key = apply_if_callable(key, input_dataframe)
         if key not in input_dataframe.columns or cls.has_multiindex(input_dataframe, axis=1):
+            # If this code is change, please update the error msg in `project_with_pred`.
             raise AttributeError(f"{type(input_dataframe).__name__} object has no attribute '{key}'")
         ser = cls.getitem_column_array(input_dataframe, key)
         # Does the squeeze on the column axis always results in a Series?
