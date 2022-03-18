@@ -35,6 +35,11 @@
 
 namespace mindspore {
 namespace parse {
+namespace {
+struct PyDataToValueRegister {
+  PyDataToValueRegister() { python_adapter::PyAdapterCallback::SetPyDataToValueHandler(data_converter::PyDataToValue); }
+} callback_register;
+}  // namespace
 using Tensor = mindspore::tensor::Tensor;
 using TensorPtr = mindspore::tensor::TensorPtr;
 using MetaTensor = mindspore::tensor::MetaTensor;
@@ -116,12 +121,12 @@ class ByTypeDataConverter : public DataConverter {
 // Convert the data according object attribute.
 class ByAttrDataConverter : public DataConverter {
  public:
-  ByAttrDataConverter(const char *attr_name, const ArgsObjConvertFunc &convert_func)
+  ByAttrDataConverter(const std::string &attr_name, const ArgsObjConvertFunc &convert_func)
       : DataConverter(
           [convert_func](const py::object &obj, bool, const TypePtr &) -> ValuePtr { return convert_func(obj); }),
         attr_name_(attr_name) {}
 
-  ByAttrDataConverter(const char *attr_name, const ArgsObjSigConvertFunc &convert_func)
+  ByAttrDataConverter(const std::string &attr_name, const ArgsObjSigConvertFunc &convert_func)
       : DataConverter([convert_func](const py::object &obj, bool use_sig, const TypePtr &) -> ValuePtr {
           return convert_func(obj, use_sig);
         }),
@@ -129,10 +134,10 @@ class ByAttrDataConverter : public DataConverter {
 
   ~ByAttrDataConverter() override = default;
 
-  bool Matched(const py::object &obj) override { return py::hasattr(obj, attr_name_); }
+  bool Matched(const py::object &obj) override { return py::hasattr(obj, attr_name_.c_str()); }
 
  private:
-  const char *attr_name_ = nullptr;
+  std::string attr_name_;
 };
 
 FuncGraphPtr ConvertToBpropCut(const py::object &obj) {
@@ -251,6 +256,15 @@ ValuePtr ConvertDataClass(const py::object &obj) {
   // desc has format "<class xxxx>", strip the '<' and '>' by offset 1
   auto converted = std::make_shared<ClassObject>(obj, std::string(desc.begin() + 1, desc.end() - 1));
   return converted;
+}
+
+ValuePtr ConvertMsClass(const py::object &obj) {
+  MS_LOG(DEBUG) << "Converting ms class";
+  // Convert class instance decorated with ms_class.
+  py::module mod = python_adapter::GetPyModule(PYTHON_MOD_PARSE_MODULE);
+  py::object name = python_adapter::CallPyModFn(mod, PYTHON_MOD_GET_MS_CLASS_NAME, obj);
+  auto cls_name = py::cast<std::string>(name);
+  return std::make_shared<MsClassObject>(obj, cls_name);
 }
 
 ValuePtr ConvertPrimitive(const py::object &obj, bool use_signature = false) {
@@ -502,6 +516,7 @@ static const std::vector<DataConverterPtr> &GetDataConverters() {
     std::make_shared<ByTypeDataConverter<py::ellipsis>>(kEllipsis),
     std::make_shared<ByTypeDataConverter<py::module>>(ConvertModuleNameSpace),
     std::make_shared<ByAttrDataConverter>(PYTHON_DATACLASS_FIELDS, ConvertDataClass),
+    std::make_shared<ByAttrDataConverter>(PYTHON_MS_CLASS, ConvertMsClass),
     std::make_shared<ByTypeDataConverter<Type>>(ObjCast<TypePtr>),
     std::make_shared<ByTypeDataConverter<UMonad>>(ObjCast<UMonadPtr>),
     std::make_shared<ByTypeDataConverter<IOMonad>>(ObjCast<IOMonadPtr>),
@@ -524,7 +539,7 @@ static const std::vector<DataConverterPtr> &GetDataConverters() {
 }
 }  // namespace
 
-bool ConvertData(const py::object &obj, ValuePtr *const data, bool use_signature, const TypePtr &dtype) {
+bool ConvertData(const py::object &obj, ValuePtr *data, bool use_signature, const TypePtr &dtype) {
   // Check parameter valid
   if (data == nullptr) {
     MS_LOG(ERROR) << "The value pointer should not be null.";
@@ -599,7 +614,7 @@ const mindspore::HashMap<std::string, std::vector<FuncGraphPtr>> &GetObjGraphs()
 
 void CacheObjectValue(const std::string &obj_key, const ValuePtr &data) { object_map_[obj_key] = data; }
 
-bool GetObjectValue(const std::string &obj_key, ValuePtr *const data) {
+bool GetObjectValue(const std::string &obj_key, ValuePtr *data) {
   if (object_map_.count(obj_key)) {
     *data = object_map_[obj_key];
     return true;

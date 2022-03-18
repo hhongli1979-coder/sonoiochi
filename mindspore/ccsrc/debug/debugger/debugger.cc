@@ -27,18 +27,18 @@
 #include <regex>
 #include "debug/debugger/debugger.h"
 #include "debug/data_dump/dump_json_parser.h"
-#include "pipeline/jit/pipeline.h"
+#include "backend/common/session/session_basic.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "runtime/device/kernel_runtime_manager.h"
 #include "runtime/device/kernel_runtime.h"
 #include "debug/data_dump/e2e_dump.h"
 #include "include/common/utils/config_manager.h"
-#include "debug/env_config_parser.h"
+#include "include/common/debug/env_config_parser.h"
 #include "include/common/utils/comm_manager.h"
 #include "runtime/hardware/device_context_manager.h"
-#include "debug/anf_ir_dump.h"
-#include "debug/anf_ir_utils.h"
+#include "include/common/debug/anf_ir_dump.h"
+#include "include/common/debug/anf_dump_utils.h"
 #include "runtime/graph_scheduler/device_tensor_store.h"
 #ifdef ENABLE_DEBUGGER
 #include "debug/debugger/proto_exporter.h"
@@ -64,8 +64,6 @@ namespace mindspore {
 
 static constexpr auto g_chunk_size = 1024 * 1024 * 3;
 static constexpr int32_t heartbeat_period_second = 30;
-DebuggerPtr Debugger::debugger_ = nullptr;
-std::mutex Debugger::instance_lock_;
 
 Debugger::Debugger()
     : grpc_client_(nullptr),
@@ -423,7 +421,7 @@ void Debugger::PreExecute(const KernelGraphPtr &graph_ptr) {
     // Multiple graph, and not the initial step,
     // stop only when receive the first sub run graph for each step for old runtime
     // if we have stopped for the last kernel before, no need to stop again
-    if (pipeline::GraphExecutorPy::GetDebugTerminate()) {
+    if (Common::GetDebugTerminate()) {
       return;
     }
     if (!(run_level_ == "node" && suspended_at_last_kernel_)) {
@@ -595,7 +593,7 @@ void Debugger::PostExecuteGraphDebugger() {
 void Debugger::PostExecute() {
   // access lock for public method
   std::lock_guard<std::mutex> a_lock(access_lock_);
-  if (pipeline::GraphExecutorPy::GetDebugTerminate()) {
+  if (Common::GetDebugTerminate()) {
     return;
   }
   if (debugger_ && debugger_->DebuggerBackendEnabled()) {
@@ -648,7 +646,7 @@ bool Debugger::ReadNodeDataRequired(const CNodePtr &kernel) const {
 void Debugger::PostExecuteNode(const CNodePtr &kernel, bool last_kernel) {
   // access lock for public method
   std::lock_guard<std::mutex> a_lock(access_lock_);
-  if (pipeline::GraphExecutorPy::GetDebugTerminate()) {
+  if (Common::GetDebugTerminate()) {
     return;
   }
   if (debugger_enabled_ && !is_dataset_graph_) {
@@ -1278,7 +1276,7 @@ void Debugger::Exit(bool exit_success) {
   // debugger will notify main thread to exit because main thread can only exit at step boundary.
   MS_LOG(INFO) << "Exit Debugger";
   SetEnableHeartbeat(false);
-  pipeline::GraphExecutorPy::DebugTerminate(true, exit_success);
+  Common::DebugTerminate(true, exit_success);
 }
 
 std::list<WatchpointHit> Debugger::CheckWatchpoints(const std::string &watchnode, const CNodePtr &kernel,
@@ -1296,10 +1294,10 @@ std::list<WatchpointHit> Debugger::CheckWatchpoints(const std::string &watchnode
   } else {
     tensor_list = debug_services_->GetNodeTensor(kernel);
   }
-  DebugServices::AsyncFilePool file_list;
+  DebugServices::ProcessedNPYFiles processed_npy_files;
   MS_LOG(INFO) << "checkwatchpoints call for step " << num_step_;
   debug_services_->CheckWatchpoints(&name, &slot, &condition, &watchpoint_id, &parameters, &error_codes, overflow_ops,
-                                    file_list, &tensor_list, initial_suspend_, watchnode.empty(), recheck);
+                                    &processed_npy_files, &tensor_list, initial_suspend_, watchnode.empty(), recheck);
   std::list<WatchpointHit> hits;
   for (unsigned int i = 0; i < name.size(); i++) {
     WatchpointHit hit;
@@ -1544,7 +1542,7 @@ void Debugger::LoadSingleAnfnode(const AnfNodePtr &anf_node, const size_t output
   } else {
     keep_prev = false;
   }
-  bool ret = addr->LoadMemToHost(tensor_name, exec_order, format, int_shapes, type, 0, keep_prev, root_graph_id);
+  bool ret = addr->LoadMemToHost(tensor_name, exec_order, format, int_shapes, type, 0, keep_prev, root_graph_id, false);
   if (!ret) {
     MS_LOG(ERROR) << "LoadMemToHost:"
                   << ", tensor_name:" << tensor_name << ", host_format:" << format << ".!";
@@ -1574,7 +1572,8 @@ void Debugger::LoadSingleParameterMindRT(const AnfNodePtr &node) {
     debug_services_->MoveTensorCurrentToPrev(tensor_name);
   }
   // Keep_prev is True for parameters.
-  bool ret = device_addr->LoadMemToHost(tensor_name, 0, format, int_shapes, type, 0, true, root_graph_id);
+  // force update for parameters.
+  bool ret = device_addr->LoadMemToHost(tensor_name, 0, format, int_shapes, type, 0, true, root_graph_id, true);
 
   if (!ret) {
     MS_LOG(ERROR) << "LoadMemToHost:"
@@ -1705,7 +1704,7 @@ void Debugger::LoadGraphOutputs() {
       auto format = kOpFormat_DEFAULT;
       string tensor_name = kernel_name + ':' + std::to_string(j);
       ShapeVector int_shapes = trans::GetRuntimePaddingShape(node, j);
-      auto ret = addr->LoadMemToHost(tensor_name, exec_order, format, int_shapes, type, j, false, root_graph_id);
+      auto ret = addr->LoadMemToHost(tensor_name, exec_order, format, int_shapes, type, j, false, root_graph_id, false);
       if (!ret) {
         MS_LOG(ERROR) << "LoadMemToHost:"
                       << ", tensor_name:" << tensor_name << ", host_format:" << format << ".!";

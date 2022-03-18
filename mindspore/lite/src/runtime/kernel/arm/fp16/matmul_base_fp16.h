@@ -42,7 +42,8 @@ class MatmulBaseFP16CPUKernel : public InnerKernel {
   int RunImpl(int task_id);
 
  protected:
-  void InitParameter();
+  virtual int InitAShape() = 0;
+  virtual int InitBShape() = 0;
   bool IsRepack() { return is_repack_; }
   bool is_repack_ = false;
 
@@ -67,6 +68,7 @@ class MatmulBaseFP16CPUKernel : public InnerKernel {
  private:
   int thread_stride_ = 0;
   int thread_count_ = 0;
+  int bias_count_ = 0;
   bool vec_matmul_ = false;
   float16_t *a_pack_ptr_ = nullptr;
   float16_t *b_pack_ptr_ = nullptr;

@@ -96,6 +96,10 @@ void DynamicTbeKernelMod::InitOp() {
     for (const auto &atomic_clean_node : atomic_clean_nodes_) {
       AnfAlgo::GetKernelMod(atomic_clean_node.lock())->InitOp();
     }
+  } else {
+    // update output size after InferShape.
+    // avoid atomic_clean memory violation, we need dynamic atomic_clean op.
+    KernelMod::UpdateOutputSizeList();
   }
 
   if (need_skip_execute_) {
@@ -194,32 +198,6 @@ bool DynamicTbeKernelMod::CopyTilingToDevice(void *stream_ptr) {
   return true;
 }
 
-bool DynamicTbeKernelMod::NeedSkipExecute(const CNodePtr &cnode) {
-  // Skip run ReduceSum when axis is a Empty Tensor
-  MS_EXCEPTION_IF_NULL(cnode);
-  auto op_name = common::AnfAlgo::GetCNodeName(cnode);
-  if (op_name != kReduceSumOpName) {
-    return false;
-  }
-
-  const size_t axes_index = 1;
-  if (cnode->inputs().size() <= axes_index + 1) {
-    return false;
-  }
-  auto input_axes = cnode->input(axes_index + 1);
-  // cppcheck-suppress unreadVariable
-  auto lock = AnfUtils::GetAbstractLock(input_axes.get());
-  auto axes_abs = input_axes->abstract()->Clone();
-  MS_EXCEPTION_IF_NULL(axes_abs);
-  auto axes_shape = AnfAlgo::GetInputDeviceShape(cnode, axes_index);
-  if (axes_abs->isa<abstract::AbstractTensor>()) {
-    if (std::any_of(axes_shape.begin(), axes_shape.end(), [](ssize_t shape) { return shape == 0; })) {
-      return true;
-    }
-  }
-  return false;
-}
-
 bool DynamicTbeKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
                                  const std::vector<AddressPtr> &outputs, void *stream_ptr) {
   if (stream_ptr == nullptr) {
@@ -302,10 +280,13 @@ bool DynamicTbeKernelMod::Launch(const std::vector<AddressPtr> &inputs, const st
     const auto kernel_info = node_info + "/" + std::to_string(tiling_key_);
     // cppcheck-suppress unreadVariable
     auto lock = device::KernelRuntime::LockRuntime();
-    auto ret = rtKernelLaunchWithHandle(handle_, dev_func.c_str(), block_dim_, runtimeargs.data(), args_size, l2ctrl,
-                                        stream_ptr, kernel_info.c_str());
+    rtArgsEx_t args_info = {};
+    args_info.args = runtimeargs.data();
+    args_info.argsSize = args_size;
+    auto ret = rtKernelLaunchWithHandleV2(handle_, dev_func.c_str(), block_dim_, &args_info, l2ctrl, stream_ptr,
+                                          kernel_info.c_str());
     if (ret != RT_ERROR_NONE) {
-      MS_LOG(ERROR) << "Call runtime rtKernelLaunchWithHandle error. Node info: " << node_info;
+      MS_LOG(ERROR) << "Call runtime rtKernelLaunchWithHandleV2 error. Node info: " << node_info;
       return false;
     }
   } else {

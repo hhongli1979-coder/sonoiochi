@@ -17,6 +17,7 @@
 #include "plugin/device/ascend/optimizer/mindir/all_to_all_unify_mindir.h"
 #include <vector>
 #include <string>
+#include <algorithm>
 #include "utils/trace_base.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
@@ -86,8 +87,21 @@ CNodePtr AllToAllUnifyMindIR::CreateSplitNode(const FuncGraphPtr &graph, const C
   }
   shape[LongToSize(split_dim)] /= static_cast<size_t>(split_count);
   std::vector<TypeId> dtypes(split_count, dtype);
-  std::vector<std::vector<size_t>> shapes(split_count, shape);
-  common::AnfAlgo::SetOutputInferTypeAndShape(dtypes, shapes, split_v.get());
+  if (AnfUtils::IsShapeDynamic(shape)) {
+    auto min_shape = common::AnfAlgo::GetOutputMinShape(all_to_all_input, 0);
+    auto max_shape = common::AnfAlgo::GetOutputMaxShape(all_to_all_input, 0);
+    max_shape[LongToSize(split_dim)] /= split_count;
+    min_shape[LongToSize(split_dim)] /= split_count;
+    ShapeVector new_shape;
+    std::transform(shape.begin(), shape.end(), std::back_inserter(new_shape), SizeToLong);
+
+    std::vector<BaseShapePtr> shapes(split_count, std::make_shared<abstract::Shape>(new_shape, min_shape, max_shape));
+    common::AnfAlgo::SetOutputTypeAndDetailShape(dtypes, shapes, split_v.get());
+  } else {
+    std::vector<std::vector<size_t>> shapes(split_count, shape);
+    common::AnfAlgo::SetOutputInferTypeAndShape(dtypes, shapes, split_v.get());
+  }
+
   common::AnfAlgo::SetNodeAttr(kAttrSplitDim, MakeValue<int64_t>(split_dim), split_v);
   common::AnfAlgo::SetNodeAttr(kAttrNumSplit, MakeValue<int64_t>(split_count), split_v);
   common::AnfAlgo::SetNodeAttr(kAttrSizeSplits,
@@ -103,6 +117,10 @@ CNodePtr AllToAllUnifyMindIR::CreateAllToAllvNode(const FuncGraphPtr &graph, con
   MS_EXCEPTION_IF_NULL(split);
   int64_t split_count = common::AnfAlgo::GetNodeAttr<int64_t>(all_to_all, kAttrSplitCount);
   std::string group = common::AnfAlgo::GetNodeAttr<std::string>(all_to_all, kAttrGroup);
+  std::vector<uint32_t> group_rank_ids =
+    common::AnfAlgo::HasNodeAttr(kAttrGroupRankIds, all_to_all)
+      ? common::AnfAlgo::GetNodeAttr<std::vector<uint32_t>>(all_to_all, kAttrGroupRankIds)
+      : std::vector<uint32_t>();
   std::vector<AnfNodePtr> split_outputs;
   CreateMultipleOutputsOfAnfNode(graph, split, static_cast<size_t>(split_count), &split_outputs);
   if (split_outputs.empty()) {
@@ -113,11 +131,11 @@ CNodePtr AllToAllUnifyMindIR::CreateAllToAllvNode(const FuncGraphPtr &graph, con
   (void)all_to_all_v_input.insert(all_to_all_v_input.end(), split_outputs.begin(), split_outputs.end());
   auto all_to_all_v = NewCNode(all_to_all_v_input, graph);
   MS_EXCEPTION_IF_NULL(all_to_all_v);
-  auto single_shape = common::AnfAlgo::GetOutputInferShape(split_outputs[0], 0);
+  auto single_shape = common::AnfAlgo::GetOutputDetailShape(split_outputs[0], 0);
   auto single_type = common::AnfAlgo::GetOutputInferDataType(split_outputs[0], 0);
   std::vector<TypeId> dtypes(split_count, single_type);
-  std::vector<std::vector<size_t>> shapes(split_count, single_shape);
-  common::AnfAlgo::SetOutputInferTypeAndShape(dtypes, shapes, all_to_all_v.get());
+  std::vector<BaseShapePtr> shapes(split_count, single_shape);
+  common::AnfAlgo::SetOutputTypeAndDetailShape(dtypes, shapes, all_to_all_v.get());
   uint32_t rank_size = GetRankSize(group);
   std::vector<int64_t> rank_ids(rank_size, 0);
   for (uint32_t i = 0; i < rank_size; ++i) {
@@ -127,6 +145,7 @@ CNodePtr AllToAllUnifyMindIR::CreateAllToAllvNode(const FuncGraphPtr &graph, con
   common::AnfAlgo::SetNodeAttr(kAttrSendRankIds, MakeValue<std::vector<int64_t>>(rank_ids), all_to_all_v);
   common::AnfAlgo::SetNodeAttr(kAttrRecvRankIds, MakeValue<std::vector<int64_t>>(rank_ids), all_to_all_v);
   common::AnfAlgo::SetNodeAttr(kAttrGroup, MakeValue<std::string>(group), all_to_all_v);
+  common::AnfAlgo::SetNodeAttr(kAttrGroupRankIds, MakeValue<std::vector<uint32_t>>(group_rank_ids), all_to_all_v);
   MS_LOG(INFO) << "Create AllToAllv success, split count " << split_count << ", rank size " << rank_size;
   return all_to_all_v;
 }
@@ -155,8 +174,21 @@ CNodePtr AllToAllUnifyMindIR::CreateConcatNode(const FuncGraphPtr &graph, const 
                       << trace::DumpSourceLines(all_to_all);
   }
   single_shape[LongToSize(concat_dim)] *= static_cast<size_t>(split_count);
-  common::AnfAlgo::SetOutputInferTypeAndShape({common::AnfAlgo::GetOutputInferDataType(all_to_all_v_outputs[0], 0)},
-                                              {single_shape}, concat.get());
+  if (AnfUtils::IsShapeDynamic(single_shape)) {
+    auto min_shape = common::AnfAlgo::GetOutputMinShape(all_to_all_v_outputs[0], 0);
+    auto max_shape = common::AnfAlgo::GetOutputMaxShape(all_to_all_v_outputs[0], 0);
+    max_shape[LongToSize(concat_dim)] *= split_count;
+    min_shape[LongToSize(concat_dim)] *= split_count;
+    ShapeVector new_shape;
+    std::transform(single_shape.begin(), single_shape.end(), std::back_inserter(new_shape), SizeToLong);
+    common::AnfAlgo::SetOutputTypeAndDetailShape({common::AnfAlgo::GetOutputInferDataType(all_to_all_v_outputs[0], 0)},
+                                                 {std::make_shared<abstract::Shape>(new_shape, min_shape, max_shape)},
+                                                 concat.get());
+  } else {
+    common::AnfAlgo::SetOutputInferTypeAndShape({common::AnfAlgo::GetOutputInferDataType(all_to_all_v_outputs[0], 0)},
+                                                {single_shape}, concat.get());
+  }
+
   common::AnfAlgo::SetNodeAttr(kAttrAxis, MakeValue<int64_t>(concat_dim), concat);
   common::AnfAlgo::SetNodeAttr(kAttrInputNums, MakeValue(split_count), concat);
   std::vector<int64_t> dyn_input_size{split_count};

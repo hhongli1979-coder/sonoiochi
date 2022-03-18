@@ -23,6 +23,7 @@
 #include <map>
 #include <iomanip>
 #include <thread>
+#include "utils/convert_utils_base.h"
 
 // namespace to support utils module definition
 namespace mindspore {
@@ -127,12 +128,10 @@ void LogWriter::set_exception_handler(const ExceptionHandler &exception_handler)
 }
 
 void LogWriter::set_trace_provider(const TraceProvider &trace_provider) {
-  // todo: delete has_set flag
-  static bool has_set = false;
-  if (!has_set) {
-    MS_LOG(WARNING) << "trace provider has been set, skip.";
+  if (trace_provider_ == nullptr) {
     trace_provider_ = trace_provider;
-    has_set = true;
+  } else {
+    MS_LOG(INFO) << "trace provider has been set, skip.";
   }
 }
 
@@ -191,8 +190,8 @@ void LogWriter::operator^(const LogStream &stream) const {
   throw std::runtime_error(oss.str());
 }
 
-static std::string GetEnv(const std::string &envvar) {
-  const char *value = ::getenv(envvar.c_str());
+static inline std::string GetEnv(const std::string &envvar) {
+  const char *value = std::getenv(envvar.c_str());
 
   if (value == nullptr) {
     return std::string();
@@ -478,13 +477,12 @@ const std::string GetSubModuleName(SubModuleId module_id) {
     "GE",                 // SM_GE
     "API",                // SM_API
   };
-  return sub_module_names[(module_id % NUM_SUBMODUES)];
+  return sub_module_names[IntToSize(module_id % NUM_SUBMODUES)];
 }
 
 std::string GetTimeString() {
   constexpr auto BUFLEN = 80;
-  char buf[BUFLEN];
-  (void)memset(buf, '\0', BUFLEN);
+  char buf[BUFLEN] = {'\0'};
 #if defined(_WIN32) || defined(_WIN64)
   time_t time_seconds = time(0);
   struct tm now_time;

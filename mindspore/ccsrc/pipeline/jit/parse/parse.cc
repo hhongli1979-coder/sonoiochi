@@ -32,7 +32,7 @@
 #include "frontend/operator/composite/composite.h"
 #include "utils/ms_context.h"
 #include "utils/interpret_node_recorder.h"
-#include "debug/trace.h"
+#include "pipeline/jit/debug/trace.h"
 #include "mindspore/core/ir/cell.h"
 #include "include/common/utils/utils.h"
 
@@ -188,8 +188,13 @@ void Parser::TransformParallelCall() {
     }
     auto middle_graph_output_cnode = dyn_cast<CNode>(middle_graph_output);
     MS_EXCEPTION_IF_NULL(middle_graph_output_cnode);
+    // If latter_call_graph is not the tail call in middle funcgraph, keep the dependency node for later use.
+    AnfNodePtr middle_graph_dependency_node = nullptr;
     if (IsDependOfIsolatedNodes(middle_graph_output_cnode)) {
       auto middle_graph_real_output_cnode = dyn_cast<CNode>(middle_graph_output_cnode->input(1));
+      // Get the dependency node;
+      constexpr auto dependency_node_index = 2;
+      middle_graph_dependency_node = middle_graph_output_cnode->input(dependency_node_index);
       MS_EXCEPTION_IF_NULL(middle_graph_real_output_cnode);
       middle_graph_output_cnode = middle_graph_real_output_cnode;
     }
@@ -202,13 +207,20 @@ void Parser::TransformParallelCall() {
     bool use_arguments_pack = false;
     auto latter_graph_node = middle_graph_output_cnode->input(0);
     constexpr auto output_inputs_num = 2;
+    AnfNodePtr new_middle_graph_output = nullptr;
     if (middle_graph_output_cnode_size == output_inputs_num) {  // Only one argument.
-      middle_graph_output_cnode->set_input(0, NewValueNode(prim::kPrimReturn));
-      middle_call_graph->set_return(middle_graph_output_cnode);
+      new_middle_graph_output = middle_graph_output_cnode->input(1);
     } else {  // More than one argument, pack them with tuple.
       middle_graph_output_cnode->set_input(0, NewValueNode(prim::kPrimMakeTuple));
+      new_middle_graph_output = middle_graph_output_cnode;
       use_arguments_pack = true;
     }
+    // Adjust the middle funcgraph output with Depend.
+    if (middle_graph_dependency_node != nullptr) {
+      new_middle_graph_output = middle_graph_output_cnode->func_graph()->NewCNode(
+        {NewValueNode(prim::kPrimDepend), new_middle_graph_output, middle_graph_dependency_node});
+    }
+    middle_call_graph->set_output(new_middle_graph_output);
 
     // Transform the call of {former_graph -> middle_graph}.
     auto latter_call_graph = GetValueNode<FuncGraphPtr>(latter_graph_node);
@@ -221,7 +233,7 @@ void Parser::TransformParallelCall() {
       MS_LOG(DEBUG) << "The latter graph is handled before, " << latter_call_graph->ToString();
       continue;
     }
-    latter_call_graphs_set.emplace(latter_call_graph);
+    (void)latter_call_graphs_set.emplace(latter_call_graph);
     auto former_graph_output = former_call_graph->output();
     MS_EXCEPTION_IF_NULL(former_graph_output);
     std::vector<AnfNodePtr> inputs({latter_graph_node});
@@ -229,10 +241,10 @@ void Parser::TransformParallelCall() {
       for (size_t i = 0; i < middle_graph_output_cnode_size - 1; ++i) {
         auto getitem_input = former_call_graph->NewCNodeInOrder(
           {NewValueNode(prim::kPrimTupleGetItem), former_graph_output, NewValueNode(SizeToLong(i))});
-        inputs.emplace_back(getitem_input);
+        (void)inputs.emplace_back(getitem_input);
       }
     } else {
-      inputs.emplace_back(former_graph_output);
+      (void)inputs.emplace_back(former_graph_output);
     }
     auto new_output = former_call_graph->NewCNodeInOrder(std::move(inputs));
     former_call_graph->set_output(new_output);
@@ -1397,7 +1409,12 @@ FunctionBlockPtr Parser::ParseIf(const FunctionBlockPtr &block, const py::object
   // If the return_ is set, it has its own continuation block
   if (true_end->func_graph()->get_return() == nullptr) {
     true_end->Jump(after_block, {});
-    true_branch_graphs.second = true_end;
+    if (ignored_latter_call_graphs_.find(true_end) == ignored_latter_call_graphs_.end()) {
+      true_branch_graphs.second = true_end;
+    } else {
+      MS_LOG(DEBUG) << "Ignore the true_end block for transform to parallem call, true_block: "
+                    << true_block->ToString() << ", true_end: " << true_end->ToString();
+    }
     MS_LOG(DEBUG) << "The true_end block jump to after, true_block: " << true_block->ToString()
                   << ", true_end: " << true_end->ToString();
   }
@@ -1410,20 +1427,31 @@ FunctionBlockPtr Parser::ParseIf(const FunctionBlockPtr &block, const py::object
   // If the return_ is set, it has its own continuation block
   if (false_end->func_graph()->get_return() == nullptr) {
     false_end->Jump(after_block, {});
-    false_branch_graphs.second = false_end;
+    if (ignored_latter_call_graphs_.find(false_end) == ignored_latter_call_graphs_.end()) {
+      false_branch_graphs.second = false_end;
+    } else {
+      MS_LOG(DEBUG) << "Ignore the false_end block for transform to parallem call, false_block: "
+                    << false_block->ToString() << ", false_end: " << false_end->ToString();
+    }
     MS_LOG(DEBUG) << "The false_end block jump to after, false_block: " << false_block->ToString()
                   << ", false_end: " << false_end->ToString();
   }
   block->ConditionalJump(bool_node, true_block, false_block);
 
   // Record the former, middle, latter graphs info.
+  if (true_end->func_graph()->get_return() != nullptr || false_end->func_graph()->get_return() != nullptr) {
+    MS_LOG(DEBUG) << "True_end or false_end will not call after_block, true_block: " << true_block->ToString()
+                  << ", true_end: " << true_end->ToString() << ", false_block: " << false_block->ToString()
+                  << ", false_end: " << false_end->ToString() << ", after_block: " << after_block->ToString();
+    ignored_latter_call_graphs_.insert(after_block);
+  }
   if (true_branch_graphs.second != nullptr && false_branch_graphs.second != nullptr) {
     true_branch_graphs.first = block;
-    parallel_call_graphs_.emplace_back(true_branch_graphs);
+    (void)parallel_call_graphs_.emplace_back(true_branch_graphs);
     MS_LOG(DEBUG) << "Record tail call graphs, true: {former: " << true_branch_graphs.first->func_graph()->ToString()
                   << ", middle: " << true_branch_graphs.second->func_graph()->ToString() << "}";
     false_branch_graphs.first = block;
-    parallel_call_graphs_.emplace_back(false_branch_graphs);
+    (void)parallel_call_graphs_.emplace_back(false_branch_graphs);
     MS_LOG(DEBUG) << "Record tail call graphs, false: {former: " << false_branch_graphs.first->func_graph()->ToString()
                   << ", middle: " << false_branch_graphs.second->func_graph()->ToString() << "}";
   }
@@ -2569,6 +2597,9 @@ FuncGraphPtr MakeTopGraph(const py::object &cell, const ValuePtr &cell_ptr) {
   // Top graph's construct flag
   if (py::hasattr(cell, "construct")) {
     parse::UpdateFuncGraphFlags(cell.attr("construct"), func_graph);
+  }
+  if (current_graph->has_flag(FUNC_GRAPH_FLAG_DUMP) && func_graph->has_flag(FUNC_GRAPH_FLAG_DUMP)) {
+    current_graph->erase_flag(FUNC_GRAPH_FLAG_DUMP);
   }
 
   auto unpacking = func_graph->has_vararg() || func_graph->has_kwarg();

@@ -24,4 +24,11 @@ typedef struct RandomParam {
   int seed2_;
 } RandomParam;
 
+typedef struct RandomNormalParam {
+  OpParameter op_parameter_;
+  float seed_;
+  float mean_;
+  float scale_;
+} RandomNormalParam;
+
 #endif  // MINDSPORE_NNACL_RNADOM_STANDARD_NORMAL_PARAMETER_H_

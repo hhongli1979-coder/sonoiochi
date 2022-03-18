@@ -20,22 +20,22 @@
 #include <utility>
 #include <algorithm>
 #include "runtime/graph_scheduler/graph_scheduler.h"
-#include "runtime/op_builder/op_lazy_builder.h"
+#include "runtime/pynative/op_executor.h"
 #include "runtime/device/device_address.h"
 #include "runtime/device/ms_device_shape_transfer.h"
+#include "runtime/pynative/op_runtime_info.h"
 #include "include/common/utils/convert_utils.h"
 #include "include/common/utils/context/graph_kernel_flags.h"
 #include "utils/ms_context.h"
 #include "ir/tensor.h"
 #include "backend/common/optimizer/helper.h"
 #include "base/base_ref_utils.h"
-#include "debug/dump_proto.h"
+#include "include/common/debug/dump_proto.h"
 #ifdef ENABLE_DEBUGGER
 #include "debug/debugger/debugger.h"
 #endif
 #ifdef ENABLE_DUMP_IR
-#include "debug/anf_ir_dump.h"
-#include "debug/rdr/running_data_recorder.h"
+#include "include/common/debug/anf_ir_dump.h"
 #endif
 #ifndef ENABLE_SECURITY
 #include "debug/data_dump/dump_json_parser.h"
@@ -100,10 +100,10 @@ void CreateParameterDeviceAddress(const DeviceContext *device_context, const Ker
       }
 
       size_t tensor_size = AnfAlgo::GetOutputTensorMemSize(item, index);
-      auto device_address = device_context->CreateDeviceAddress(nullptr, tensor_size,
-                                                                AnfAlgo::GetOutputFormat(item, index), output_type_id);
+      auto device_address =
+        device_context->CreateDeviceAddress(nullptr, tensor_size, AnfAlgo::GetOutputFormat(item, index), output_type_id,
+                                            trans::GetRuntimePaddingShape(item, index));
       device_address->set_from_persistent_mem(item->isa<Parameter>());
-      device_address->set_host_shape(trans::GetRuntimePaddingShape(item, index));
       MS_LOG(DEBUG) << "Create addr for node:" << common::AnfAlgo::GetNodeDebugString(item)
                     << " addr:" << device_address;
       AnfAlgo::SetOutputAddr(device_address, index, item.get());
@@ -112,7 +112,7 @@ void CreateParameterDeviceAddress(const DeviceContext *device_context, const Ker
 }
 
 void CreateDeviceAddressForTensorValue(const DeviceContext *device_context, const ValuePtr &node_value,
-                                       size_t output_idx, const ValueNodePtr &value_node) {
+                                       size_t output_idx, const ValueNodePtr &value_node, const KernelGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(device_context);
   MS_EXCEPTION_IF_NULL(node_value);
   MS_EXCEPTION_IF_NULL(value_node);
@@ -128,9 +128,9 @@ void CreateDeviceAddressForTensorValue(const DeviceContext *device_context, cons
     }
     auto output_address = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address());
     if (output_address != nullptr && output_address->DeviceType() == device_context->GetDeviceAddressType()) {
-      bool is_pynative_infer = ms_context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER);
-      bool is_graph_mode = (ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kGraphMode);
-      if (is_graph_mode || is_pynative_infer) {
+      // The input of PyNative bprop graph is ValueNode.
+      // Setting the address to the ValueNode will lead to memory leak.
+      if (!graph->is_bprop()) {
         AnfAlgo::SetOutputAddr(std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address()), output_idx++,
                                value_node.get());
       }
@@ -144,8 +144,8 @@ void CreateDeviceAddressForTensorValue(const DeviceContext *device_context, cons
     }
     std::string output_format = AnfAlgo::GetOutputFormat(value_node, output_idx);
 
-    device::DeviceAddressPtr address =
-      device_context->CreateDeviceAddress(nullptr, tensor_size, output_format, output_type_id);
+    device::DeviceAddressPtr address = device_context->CreateDeviceAddress(
+      nullptr, tensor_size, output_format, output_type_id, trans::GetRuntimePaddingShape(value_node, output_idx));
     MS_LOG(DEBUG) << "Create addr for node:" << common::AnfAlgo::GetNodeDebugString(value_node) << " addr:" << address;
     MS_EXCEPTION_IF_NULL(address);
     address->set_from_persistent_mem(true);
@@ -165,11 +165,12 @@ void CreateValueNodeDeviceAddress(const DeviceContext *device_context, const Ker
     const auto &node_value = value_node->value();
     MS_EXCEPTION_IF_NULL(node_value);
     if (node_value->isa<tensor::Tensor>() || node_value->isa<ValueTuple>()) {
-      CreateDeviceAddressForTensorValue(device_context, node_value, 0, value_node);
+      CreateDeviceAddressForTensorValue(device_context, node_value, 0, value_node, graph);
     } else if (node_value->isa<StringImm>()) {
       auto value = GetValue<std::string>(node_value);
       size_t tensor_size = value.size();
-      auto address = device_context->CreateDeviceAddress(nullptr, tensor_size, kOpFormat_DEFAULT, kNumberTypeUInt8);
+      auto address =
+        device_context->CreateDeviceAddress(nullptr, tensor_size, kOpFormat_DEFAULT, kNumberTypeUInt8, ShapeVector());
       MS_EXCEPTION_IF_NULL(address);
       address->set_from_persistent_mem(true);
       MS_LOG(DEBUG) << "Create addr for node:" << common::AnfAlgo::GetNodeDebugString(value_node)
@@ -199,8 +200,8 @@ void CreateKernelOutputDeviceAddress(const DeviceContext *device_context, const 
       auto output_format = AnfAlgo::GetOutputFormat(kernel, i);
       auto output_type = AnfAlgo::GetOutputDeviceDataType(kernel, i);
       auto address_size = AnfAlgo::GetOutputTensorMemSize(kernel, i);
-      auto device_address = device_context->CreateDeviceAddress(nullptr, address_size, output_format, output_type);
-      device_address->set_host_shape(trans::GetRuntimePaddingShape(kernel, i));
+      auto device_address = device_context->CreateDeviceAddress(nullptr, address_size, output_format, output_type,
+                                                                trans::GetRuntimePaddingShape(kernel, i));
       if (is_gradient_out) {
         device_address->set_from_persistent_mem(true);
       }
@@ -227,7 +228,8 @@ void CreateKernelWorkspaceDeviceAddress(const DeviceContext *device_context, con
       if (AnfAlgo::WorkspaceAddrExist(kernel, i)) {
         break;
       }
-      auto device_address = device_context->CreateDeviceAddress(nullptr, workspace_sizes[i], "", kTypeUnknown);
+      auto device_address =
+        device_context->CreateDeviceAddress(nullptr, workspace_sizes[i], "", kTypeUnknown, ShapeVector());
       MS_LOG(DEBUG) << "Create addr for node:" << common::AnfAlgo::GetNodeDebugString(kernel)
                     << " addr:" << device_address;
       AnfAlgo::SetWorkspaceAddr(device_address, i, kernel.get());
@@ -518,8 +520,8 @@ GraphId GraphCompiler::CompileGraph(const session::OpRunInfo &op_run_info, bool 
                                     const DeviceContext *device_context) {
   // Check if the graph cache exists.
   auto iter = run_op_graphs_.find(op_run_info.graph_info);
-  auto &op_lazy_builder = runtime::OpLazyBuilder::GetInstance();
-  if (iter != run_op_graphs_.end() && op_lazy_builder.QueueEmpty()) {
+  auto &op_executor = runtime::OpExecutor::GetInstance();
+  if (iter != run_op_graphs_.end() && op_executor.BuildQueueEmpty()) {
     const auto &graph = iter->second;
     MS_EXCEPTION_IF_NULL(graph);
     *single_op_cache_hit = true;
@@ -554,7 +556,6 @@ GraphId GraphCompiler::CompileGraph(const session::OpRunInfo &op_run_info, bool 
 
   UpdateRefCountForGraphOutput(outputs_with_index);
   AnfAlgo::UpdateGraphValidRefPair(graph);
-
   return graph->graph_id();
 }
 
@@ -572,6 +573,8 @@ void GraphCompiler::BuildSingleOpGraphs(const std::vector<KernelGraphPtr> &graph
   for (const auto &graph : graphs) {
     device_context->PreprocessBeforeRunSingleOpGraph(graph);
     CreateKernelWorkspaceDeviceAddress(device_context, graph);
+    // Need to execute after PreprocessBeforeRunSingleOpGraph
+    runtime::OpRuntimeInfo::CacheGraphOpRuntimeInfo(graph);
   }
 }
 

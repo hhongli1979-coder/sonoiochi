@@ -84,8 +84,8 @@ class Cell(Cell_):
     IGNORE_LIST = ['_scope', '_cell_init_args', '_auto_prefix', '_cells', '_params', '_construct_inputs_names',
                    '_construct_inputs_num', '_create_time', '_mindspore_flags', '_parallel_inputs_run',
                    '_parameter_layout_dict', '_params_list', '_tensor_list', '_phase', '_auto_parallel_mode',
-                   'forward_pre_hook', 'forward_hook', '_enable_forward_pre_hook', '_enable_forward_hook',
-                   '_bprop_debug', 'enable_backward_hook', 'cell_backward_hook', '_is_run', '_param_prefix',
+                   '_forward_pre_hook', '_forward_hook', '_enable_forward_pre_hook', '_enable_forward_hook',
+                   '_bprop_debug', '_enable_backward_hook', '_cell_backward_hook', '_is_run', '_param_prefix',
                    '_attr_synced', 'pynative', 'requires_grad', '_auto_parallel_compile_and_run', 'cell_type']
 
     def __init__(self, auto_prefix=True, flags=None):
@@ -127,12 +127,12 @@ class Cell(Cell_):
         if flags:
             self.add_flags(**flags)
         self._bprop_debug = False
-        self.forward_pre_hook = OrderedDict()
-        self.forward_hook = OrderedDict()
+        self._forward_pre_hook = OrderedDict()
+        self._forward_hook = OrderedDict()
         self._enable_forward_pre_hook = False
         self._enable_forward_hook = False
-        self.enable_backward_hook = False
-        self.cell_backward_hook = None
+        self._enable_backward_hook = False
+        self._cell_backward_hook = None
         self.cell_type = None
         self._auto_parallel_compile_and_run = False
         self.cast = Cast()
@@ -383,17 +383,36 @@ class Cell(Cell_):
                 self.parameter_broadcast_done = True
 
     def run_construct(self, cast_inputs, kwargs):
+        """
+        Run the construct function.
+
+        Note:
+            This function will be removed in a future version. It is not recommended to call this function.
+
+        Args:
+            cast_inputs (tuple): The input objects of Cell.
+            kwargs (dict): Provide keyword arguments.
+
+        Returns:
+            output, the output object of Cell.
+        """
+        logger.warning(f"The 'run_construct' function of '{self.cls_name}' will be removed in a future version. "
+                       f"Calling this function is not recommended.")
+        output = self._run_construct(cast_inputs, kwargs)
+        return output
+
+    def _run_construct(self, cast_inputs, kwargs):
         """Run the construct function"""
         if self._enable_forward_pre_hook:
-            cast_inputs = self.run_forward_pre_hook(cast_inputs)
-        if self.enable_backward_hook:
-            output = self.run_backward_hook(*cast_inputs)
+            cast_inputs = self._run_forward_pre_hook(cast_inputs)
+        if self._enable_backward_hook:
+            output = self._backward_hook_construct(*cast_inputs)
         elif hasattr(self, "_shard_fn"):
             output = self._shard_fn(*cast_inputs, **kwargs)
         else:
             output = self.construct(*cast_inputs, **kwargs)
         if self._enable_forward_hook:
-            output = self.run_forward_hook(cast_inputs, output)
+            output = self._run_forward_hook(cast_inputs, output)
         return output
 
     def _check_construct_args(self, *inputs, **kwargs):
@@ -419,6 +438,14 @@ class Cell(Cell_):
             raise TypeError(f"For 'Cell', the function construct need {positional_args} positional argument and "
                             f"{default_args} default argument, total {positional_args + default_args}, "
                             f"but got {len(inputs)}.")
+
+    def _hook_fn_registered(self):
+        if self._enable_forward_pre_hook or self._enable_forward_hook or self._enable_backward_hook:
+            return True
+        for cell in self.cells():
+            if cell._hook_fn_registered():
+                return True
+        return False
 
     def _get_prims_recursively(self):
         all_prims = list()
@@ -536,9 +563,9 @@ class Cell(Cell_):
         # Run in Graph mode.
         if context._get_mode() == context.GRAPH_MODE:
             self._check_construct_args(*args, **kwargs)
-            if self._enable_forward_pre_hook or self._enable_forward_hook or self.enable_backward_hook:
-                logger.warning(f"For 'Cell', it's not support hook function in graph mode, please use "
-                               f"context.set_context to set pynative mode.")
+            if self._hook_fn_registered():
+                logger.warning(f"For 'Cell', it's not support hook function in graph mode. If you want to use hook "
+                               f"function, please use context.set_context to set pynative mode.")
             out = self.compile_and_run(*args)
             return out
 
@@ -562,7 +589,7 @@ class Cell(Cell_):
 
         with self.CellGuard():
             try:
-                output = self.run_construct(cast_inputs, kwargs)
+                output = self._run_construct(cast_inputs, kwargs)
             except Exception as err:
                 _pynative_executor.clear_res()
                 raise err
@@ -1258,6 +1285,7 @@ class Cell(Cell_):
             ...         out = self.conv(x)
             ...         return out
             >>> names = []
+            >>> n = Net()
             >>> for m in n.cells_and_names():
             ...     if m[0]:
             ...         names.append(m[0])
@@ -1525,9 +1553,9 @@ class Cell(Cell_):
         self.add_flags(auto_parallel=True)
         self._get_construct_inputs_number_and_name()
 
-    def run_forward_pre_hook(self, inputs):
+    def _run_forward_pre_hook(self, inputs):
         """
-        Running forward pre hook function registered on cell object.
+        Running forward pre hook function registered on Cell object.
 
         Args:
             inputs: The input objects of cell object.
@@ -1539,7 +1567,7 @@ class Cell(Cell_):
         ``Ascend`` ``GPU`` ``CPU``
         """
         cell_id = self.cls_name + "(" + str(id(self)) + ")"
-        for fn in self.forward_pre_hook.values():
+        for fn in self._forward_pre_hook.values():
             ret = fn(cell_id, inputs)
             if ret is not None:
                 if not isinstance(ret, tuple):
@@ -1550,17 +1578,20 @@ class Cell(Cell_):
 
     def register_forward_pre_hook(self, hook_fn):
         """
-        Register forward pre hook function for cell object. Note that this function is only supported in pynative mode.
+        Register forward pre hook function for Cell object.
 
         Note:
+            - The `register_forward_pre_hook(hook_fn)` does not work in graph mode or ms_function.
             - 'hook_fn' must be defined as the following code.
-              `cell_id` is the information of registered cell object, including name and ID. `inputs` is the forward
-              input objects passed to the cell. The 'hook_fn' can modify the forward input objects by returning new
+              `cell_id` is the information of registered Cell object, including name and ID. `inputs` is the forward
+              input objects passed to the Cell. The 'hook_fn' can modify the forward input objects by returning new
               forward input objects.
             - It should have the following signature:
               hook_fn(cell_id, inputs) -> new input objects or none.
-            - In order to prevent running failed when switching to graph mode, it is not recommended to write in the
-              construct.
+            - In order to prevent running failed when switching to graph mode, it is not recommended to write it in the
+              `construct` function of Cell object. In the pynative mode, if the `register_forward_pre_hook` function is
+              called in the `construct` function of the Cell object, a hook function will be added at each run time of
+              Cell object.
 
         Args:
             hook_fn (function): Python function. Forward pre hook function.
@@ -1620,17 +1651,17 @@ class Cell(Cell_):
         if not hasattr(self, '_forward_pre_hook_key'):
             self._forward_pre_hook_key = -1
         self._forward_pre_hook_key += 1
-        self.forward_pre_hook[self._forward_pre_hook_key] = hook_fn
-        handle = HookHandle(self, self._forward_pre_hook_key, "forward_pre_hook")
+        self._forward_pre_hook[self._forward_pre_hook_key] = hook_fn
+        handle = HookHandle(self, self._forward_pre_hook_key, "_forward_pre_hook")
         return handle
 
-    def run_forward_hook(self, inputs, output):
+    def _run_forward_hook(self, inputs, output):
         """
-        Running forward hook function registered on cell object.
+        Running forward hook function registered on Cell object.
 
         Args:
-            inputs: The input objects of cell object.
-            output: The output object of cell object.
+            inputs: The input objects of Cell object.
+            output: The output object of Cell object.
 
         Returns:
             - **output** - New output object or none.
@@ -1639,7 +1670,7 @@ class Cell(Cell_):
         ``Ascend`` ``GPU`` ``CPU``
         """
         cell_id = self.cls_name + "(" + str(id(self)) + ")"
-        for fn in self.forward_hook.values():
+        for fn in self._forward_hook.values():
             ret = fn(cell_id, inputs, output)
             if ret is not None:
                 output = ret
@@ -1647,17 +1678,20 @@ class Cell(Cell_):
 
     def register_forward_hook(self, hook_fn):
         """
-        Set the cell forward hook function. Note that this function is only supported in pynative mode.
+        Set the Cell forward hook function.
 
         Note:
+            - The `register_forward_hook(hook_fn)` does not work in graph mode or ms_function.
             - 'hook_fn' must be defined as the following code.
-              `cell_id` is the information of registered cell object, including name and ID. `inputs` is the forward
-              input objects passed to the cell. `output` is the forward output object of the cell. The 'hook_fn' can
+              `cell_id` is the information of registered Cell object, including name and ID. `inputs` is the forward
+              input objects passed to the Cell. `output` is the forward output object of the Cell. The 'hook_fn' can
               modify the forward output object by returning new forward output object.
             - It should have the following signature:
               hook_fn(cell_id, inputs, output) -> new output object or none.
-            - In order to prevent running failed when switching to graph mode, it is not recommended to write in the
-              construct.
+            - In order to prevent running failed when switching to graph mode, it is not recommended to write it in the
+              `construct` function of Cell object. In the pynative mode, if the `register_forward_hook` function is
+              called in the `construct` function of the Cell object, a hook function will be added at each run time of
+              Cell object.
 
         Args:
             hook_fn (function): Python function. Forward hook function.
@@ -1719,47 +1753,50 @@ class Cell(Cell_):
         if not hasattr(self, '_forward_hook_key'):
             self._forward_hook_key = -1
         self._forward_hook_key += 1
-        self.forward_hook[self._forward_hook_key] = hook_fn
-        handle = HookHandle(self, self._forward_hook_key, "forward_hook")
+        self._forward_hook[self._forward_hook_key] = hook_fn
+        handle = HookHandle(self, self._forward_hook_key, "_forward_hook")
         return handle
 
-    def run_backward_hook(self, *inputs):
+    def _backward_hook_construct(self, *inputs):
         """
         Backward hook construct method to replace original construct method.
 
         Args:
-            inputs: The input objects of cell object.
+            inputs: The input objects of Cell object.
 
         Returns:
-            - **outputs** - The output objects of cell object.
+            - **outputs** - The output objects of Cell object.
 
         Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
         """
-        inputs = self.cell_backward_hook(*inputs)
-        if isinstance(inputs, tuple):
-            inputs = self.construct(*inputs)
+        if len(inputs) > 1:
+            inputs = self._cell_backward_hook(inputs)
         else:
-            inputs = self.construct(inputs)
+            inputs = self._cell_backward_hook(*inputs)
         if isinstance(inputs, tuple):
-            outputs = self.cell_backward_hook(*inputs)
+            outputs = self.construct(*inputs)
         else:
-            outputs = self.cell_backward_hook(inputs)
+            outputs = self.construct(inputs)
+        outputs = self._cell_backward_hook(outputs)
         return outputs
 
     def register_backward_hook(self, hook_fn):
         """
-        Register the backward hook function. Note that this function is only supported in pynative mode.
+        Register the backward hook function.
 
         Note:
+            - The `register_backward_hook(hook_fn)` does not work in graph mode or ms_function.
             - The 'hook_fn' must be defined as the following code.
-              `cell_id` is the information of registered cell, including name and ID. `grad_input` is the gradient
-              passed to the cell. `grad_output` is the gradient computed and passed to the next cell or primitive,
-              which may be modified by returning a new output gradient.
+              `cell_id` is the information of registered Cell object, including name and ID. `grad_input` is the
+              gradient passed to the Cell. `grad_output` is the gradient computed and passed to the next Cell or
+              primitive, which may be modified by returning a new output gradient.
             - The 'hook_fn' should have the following signature:
               hook_fn(cell_id, grad_input, grad_output) -> New output gradient or none.
             - The 'hook_fn' is executed in the python environment. In order to prevent running failed when switching to
-              graph mode, it is not recommended to write in the construct.
+              graph mode, it is not recommended to write it in the `construct` function of Cell object. In the pynative
+              mode, if the `register_backward_hook` function is called in the `construct` function of the Cell object,
+              a hook function will be added at each run time of Cell object.
 
         Args:
             hook_fn (function): Python function. Backward hook function.
@@ -1811,14 +1848,14 @@ class Cell(Cell_):
         if not isinstance(hook_fn, (FunctionType, MethodType)):
             raise TypeError(f"When using 'register_backward_hook(hook_fn)', the type of 'hook_fn' should be python "
                             f"function, but got {type(hook_fn)}.")
-        if self.cell_backward_hook is None:
-            self.enable_backward_hook = True
-            self.cell_backward_hook = inner.CellBackwardHook(self.cls_name + "(" + str(id(self)) + ")")
-            backward_hook_key = self.cell_backward_hook.register_backward_hook(hook_fn)
-            handle = HookHandle(self, backward_hook_key, "cell_backward_hook")
+        if self._cell_backward_hook is None:
+            self._enable_backward_hook = True
+            self._cell_backward_hook = inner.CellBackwardHook(self.cls_name + "(" + str(id(self)) + ")")
+            backward_hook_key = self._cell_backward_hook.register_backward_hook(hook_fn)
+            handle = HookHandle(self, backward_hook_key, "_cell_backward_hook")
         else:
-            backward_hook_key = self.cell_backward_hook.register_backward_hook(hook_fn)
-            handle = HookHandle(self, backward_hook_key, "cell_backward_hook")
+            backward_hook_key = self._cell_backward_hook.register_backward_hook(hook_fn)
+            handle = HookHandle(self, backward_hook_key, "_cell_backward_hook")
         return handle
 
     def set_param_ps(self, recurse=True, init_in_server=False):

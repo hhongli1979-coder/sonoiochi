@@ -51,13 +51,13 @@
 #include "utils/trace_base.h"
 #include "graphengine/inc/external/acl/error_codes/rt_error_codes.h"
 #include "common/util/error_manager/error_manager.h"
-#include "debug/anf_ir_dump.h"
+#include "include/common/debug/anf_ir_dump.h"
 #include "include/common/utils/parallel_context.h"
 #include "include/common/utils/comm_manager.h"
 #include "include/common/utils/runtime_error_codes.h"
 #ifdef MEM_REUSE_DEBUG
 #include "common/mem_reuse/mem_reuse_checker.h"
-#include "debug/env_config_parser.h"
+#include "include/common/debug/env_config_parser.h"
 #endif
 #include "plugin/device/ascend/hal/device/executor/hccl_dynamic_kernel.h"
 #include "include/common/utils/config_manager.h"
@@ -67,7 +67,7 @@
 using mindspore::dataset::TdtHandle;
 #endif
 #ifdef ENABLE_DUMP_IR
-#include "debug/rdr/running_data_recorder.h"
+#include "include/common/debug/rdr/recorder_manager.h"
 #endif
 
 #include "backend/common/session/pynative_task_manager.h"
@@ -365,7 +365,7 @@ bool AscendKernelRuntime::Init() {
   return true;
 }
 
-bool AscendKernelRuntime::LoadData(const session::KernelGraph & /* graph */) {
+bool AscendKernelRuntime::LoadData(const session::KernelGraph &) {
 #ifdef ENABLE_DEBUGGER
   MS_LOG(INFO) << "Start load step";
   MS_EXCEPTION_IF_NULL(debugger_);
@@ -498,7 +498,7 @@ bool AscendKernelRuntime::GenTask(const session::KernelGraph &graph) {
   }
   // Graph may have no compute node, such TensorAddGrad.
   if (task_info_list.empty()) {
-    MS_LOG(WARNING) << "Graph " << graph.graph_id() << " have no compute node";
+    MS_LOG(INFO) << "Graph " << graph.graph_id() << " have no compute node";
     return true;
   }
   AscendStreamAssign &assign_instance = AscendStreamAssign::GetInstance();
@@ -532,7 +532,7 @@ bool AscendKernelRuntime::LoadTask(const session::KernelGraph &graph) {
 
   MS_LOG(INFO) << "LoadTask start. GraphId:" << graph.graph_id();
   if (GraphWithEmptyTaskList(graph)) {
-    MS_LOG(WARNING) << "LoadTask end, task list is empty";
+    MS_LOG(INFO) << "LoadTask end, task list is empty";
     return true;
   }
 
@@ -1106,6 +1106,18 @@ bool AscendKernelRuntime::MemcpyAsync(void *dst, const void *src, uint64_t size,
   auto copy_kind = static_cast<rtMemcpyKind_t>(kind);
   if (copy_kind != RT_MEMCPY_HOST_TO_DEVICE_EX && copy_kind != RT_MEMCPY_DEVICE_TO_DEVICE) {
     MS_LOG(EXCEPTION) << "Memory copy async not support cache host buffer in kind: " << kind;
+  }
+  if (dst == nullptr) {
+    MS_LOG(ERROR) << "rtMemcpyAsync dst ptr is null, copy kind:" << kind;
+    return false;
+  }
+  if (src == nullptr) {
+    MS_LOG(ERROR) << "rtMemcpyAsync src ptr is null, copy kind:" << kind;
+    return false;
+  }
+  if (size == 0) {
+    MS_LOG(ERROR) << "rtMemcpyAsync size is 0, copy kind:" << kind;
+    return false;
   }
   if (RT_ERROR_NONE != rtMemcpyAsync(dst, size, src, size, static_cast<rtMemcpyKind_t>(kind), stream_)) {
     MS_LOG(ERROR) << "Call runtime rtMemcpyAsync error.";

@@ -19,7 +19,8 @@
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 #include "plugin/device/cpu/hal/device/cpu_memory_manager.h"
 #include "plugin/device/cpu/kernel/akg/akg_cpu_kernel_build.h"
-#include "plugin/device/cpu/kernel/cpu_kernel_factory.h"
+#include "plugin/factory/ms_factory.h"
+#include "plugin/device/cpu/kernel/cpu_kernel.h"
 #include "kernel/kernel_build_info.h"
 #include "plugin/device/cpu/hal/device/kernel_select_cpu.h"
 #include "utils/trace_base.h"
@@ -119,9 +120,11 @@ void CPUDeviceContext::FreeMemory(void *const ptr) const {
 }
 
 DeviceAddressPtr CPUDeviceContext::CreateDeviceAddress(void *const device_ptr, size_t device_size, const string &format,
-                                                       TypeId type_id) const {
-  return std::make_shared<CPUDeviceAddress>(device_ptr, device_size, format, type_id, device_context_key_.device_name_,
-                                            device_context_key_.device_id_);
+                                                       TypeId type_id, const ShapeVector &shape) const {
+  auto device_address = std::make_shared<CPUDeviceAddress>(
+    device_ptr, device_size, format, type_id, device_context_key_.device_name_, device_context_key_.device_id_);
+  device_address->set_host_shape(shape);
+  return device_address;
 }
 
 void CPUDeviceContext::OptimizeGraph(const KernelGraphPtr &graph) const {
@@ -218,11 +221,12 @@ void CPUDeviceContext::CreateKernel(const std::vector<CNodePtr> &nodes) const {
     }
     std::string kernel_name = common::AnfAlgo::GetCNodeName(node);
     std::shared_ptr<kernel::NativeCpuKernelMod> cpu_kernel =
-      kernel::NativeCpuKernelModFactory::GetInstance().Create(kernel_name, node);
+      kernel::Factory<kernel::NativeCpuKernelMod>::Instance().Create(kernel_name);
     if (!cpu_kernel) {
       MS_LOG(EXCEPTION) << "Build cpu operator[" << node->fullname_with_scope() << "] failed";
     }
 
+    cpu_kernel->SetCpuRefMapToKernelInfo(node);
     cpu_kernel->Init(node);
     AnfAlgo::SetKernelMod(cpu_kernel, node.get());
   }

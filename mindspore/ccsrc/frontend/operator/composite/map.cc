@@ -25,8 +25,8 @@
 #include "abstract/abstract_value.h"
 #include "abstract/abstract_function.h"
 #include "abstract/dshape.h"
-#include "pybind_api/api_register.h"
-#include "debug/trace.h"
+#include "include/common/pybind_api/api_register.h"
+#include "pipeline/jit/debug/trace.h"
 #include "frontend/operator/ops.h"
 
 namespace mindspore {
@@ -246,7 +246,8 @@ AnfNodePtr Map::Make(const FuncGraphPtr &func_graph, const AnfNodePtr &fn_arg, c
         } else if (idx == 1) {
           str_index = "third";
         } else {
-          str_index = std::to_string(idx + 2) + "th";
+          constexpr auto arg_start_idx = 2;
+          str_index = std::to_string(idx + arg_start_idx) + "th";
         }
         ++idx;
         oss << "The type of the " << str_index << " argument in Map is: " << item.second->ToString() << ".\n";

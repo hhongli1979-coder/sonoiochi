@@ -16,12 +16,13 @@
 from ... import nn, ms_function
 from ... import numpy as mnp
 from ...ops import functional as F
-from ...common import dtype as mstype
+from ...common import Tensor, CSRTensor, dtype as mstype
+from ...ops.composite.multitype_ops.zeros_like_impl import zeros_like
 from ..linalg import solve_triangular
 from ..linalg import cho_factor, cho_solve
 from ..utils import _normalize_matvec, _to_tensor, _safe_normalize, _eps, _norm, _type_check, _value_check, \
     _sparse_check
-from ..utils_const import _raise_value_error, _raise_type_error, _nullable_const
+from ..utils_const import _raise_value_error, _raise_type_error, is_within_graph
 
 
 def gram_schmidt(Q, q):
@@ -60,6 +61,17 @@ def rotate_vectors(H, i, cs, sn):
     return H
 
 
+def _high_precision_cho_solve(a, b, data_type=mstype.float64):
+    a = a.astype(mstype.float64)
+    b = b.astype(mstype.float64)
+    a_a = mnp.dot(a, a.T)
+    a_b = mnp.dot(a, b)
+    c, lower = cho_factor(a_a, lower=False)
+    factor = (c, lower)
+    y = cho_solve(factor, a_b)
+    return y.astype(data_type)
+
+
 class BatchedGmres(nn.Cell):
     """
     Implements a single restart of GMRES. The ``restart``-dimensional Krylov subspace
@@ -96,14 +108,10 @@ class BatchedGmres(nn.Cell):
                 k_iter += 1
             beta_vec = mnp.zeros((restart + 1,), dtype=dtype)
             beta_vec[0] = residual_norm
-            a2 = mnp.dot(H, H.T)
-            b2 = mnp.dot(H, beta_vec)
-            c, lower = cho_factor(a2, lower=False)
-            factor = (c, lower)
-            y = cho_solve(factor, b2)
+            y = _high_precision_cho_solve(H, beta_vec, data_type=dtype)
             dx = mnp.dot(V[..., :-1], y)
             x = x + dx
-            residual = b - A(x)
+            residual = M(b - A(x))
             unit_residual, residual_norm = _safe_normalize(residual)
             k += 1
 
@@ -188,8 +196,8 @@ class IterativeGmres(nn.Cell):
         return x0, F.select(r_norm > atol, iters, _INT_ZERO)
 
 
-def gmres(A, b, x0=None, *, tol=1e-5, atol=0.0, restart=20, maxiter=None,
-          M=None, solve_method='batched'):
+def gmres(A, b, x0=None, *, tol=1e-5, restart=20, maxiter=None,
+          M=None, callback=None, restrt=None, atol=0.0, callback_type=None, solve_method='batched'):
     """
     Given given A and b, GMRES solves the linear system:
 
@@ -215,23 +223,32 @@ def gmres(A, b, x0=None, *, tol=1e-5, atol=0.0, restart=20, maxiter=None,
             :math:`norm(residual) <= max(tol*norm(b), atol)`. We do not implement SciPy's
             "legacy" behavior, so MindSpore's tolerance will differ from SciPy unless you
             explicitly pass `atol` to SciPy's `gmres`. Default: 1e-5.
-        atol (float, optional): The same as `tol`. Default: 0.0.
         restart (integer, optional): Size of the Krylov subspace ("number of iterations")
             built between restarts. GMRES works by approximating the true solution x as its
             projection into a Krylov space of this dimension - this parameter
             therefore bounds the maximum accuracy achievable from any guess
             solution. Larger values increase both number of iterations and iteration
             cost, but may be necessary for convergence. The algorithm terminates
-            early if convergence is achieved before the full subspace is built.
-            Default: 20.
+            early if convergence is achieved before the full subspace is built. Default: 20.
         maxiter (int): Maximum number of times to rebuild the size-`restart`
             Krylov space starting from the solution found at the last iteration. If GMRES
-            halts or is very slow, decreasing this parameter may help.
-            Default: None.
+            halts or is very slow, decreasing this parameter may help. Default: None.
         M (Union[Tensor, function]): Preconditioner for A.  The preconditioner should approximate the
             inverse of A.  Effective preconditioning dramatically improves the
             rate of convergence, which implies that fewer iterations are needed
             to reach a given error tolerance. Default: None.
+        callback (function): User-supplied function to call after each iteration. It is called as callback(args),
+            where args are selected by callback_type. Default: None.
+        restrt (int, optional): Deprecated, use restart instead. Default: None.
+        atol (float, optional): The same as `tol`. Default: 0.0.
+        callback_type (str, optional): Callback function argument requested:
+            Default: None.
+
+            - x: current iterate (ndarray), called on every restart
+            - pr_norm: relative (preconditioned) residual norm (float), called on every inner iteration
+            - legacy (default): same as pr_norm, but also changes the meaning of ‘maxiter’ to count inner
+              iterations instead of restart cycles.
+
         solve_method (str): There are two kinds of solve methods,'incremental' or 'batched'. Default: "batched".
 
             - incremental: builds a QR decomposition for the Krylov subspace incrementally during
@@ -261,17 +278,20 @@ def gmres(A, b, x0=None, *, tol=1e-5, atol=0.0, restart=20, maxiter=None,
         >>> print(onp.allclose(mnp.dot(A,x).asnumpy(), b.asnumpy()))
         True
     """
-
-    if x0 is None:
-        x0 = mnp.zeros_like(b)
+    func_name = "gmres"
+    A, M, b, x0 = _sparse_check(func_name, A, M, b, x0)
     size = b.size
     if maxiter is None:
         maxiter = 10 * size  # copied from scipy
+    _type_check(func_name, tol, float, 'tol')
+    _type_check(func_name, restart, int, 'restart')
+    _type_check(func_name, maxiter, int, 'maxiter')
+    _type_check(func_name, solve_method, str, 'solve_method')
+    _value_check(func_name, callback, None, 'callback', op='is', fmt='todo')
+    _value_check(func_name, restrt, None, 'restrt', op='is', fmt='todo')
+    _value_check(func_name, callback_type, None, 'callback_type', op='is', fmt='todo')
     if restart > size:
         restart = size
-
-    if M is None:
-        M = lambda x: x
 
     if solve_method == 'incremental':
         x, info = IterativeGmres(A, M)(b, x0, tol, atol, restart, maxiter)
@@ -331,7 +351,7 @@ class CGv2(nn.Cell):
     def __init__(self):
         super(CGv2, self).__init__()
 
-    def construct(self, A, M, b, x0, tol, atol, maxiter):
+    def construct(self, A, b, x0, tol, atol, maxiter, M):
         # Constant tensor which avoids loop unrolling
         _INT_ZERO = _to_tensor(0)
 
@@ -360,6 +380,24 @@ class CGv2(nn.Cell):
             k += 1
 
         return x, F.select(_norm(r) > atol_, k, _INT_ZERO)
+
+    def bprop(self, A, b, x0, tol, atol, maxiter, M, out, dout):
+        """
+        Derivatives of `cg` are implemented via implicit differentiation with
+        another `cg` solve, rather than by differentiating *through* the solver.
+        They will be accurate only if both solves converge.
+        """
+        n = b.shape[0]
+        if not isinstance(M, (Tensor, CSRTensor)):
+            M = F.eye(n, n, b.dtype)
+        grad_b, _ = self.construct(A, dout[0], x0, tol, atol, maxiter, M)
+        if isinstance(A, CSRTensor):
+            grad_a_dense = -1 * F.reshape(grad_b, (n, 1)) * F.reshape(out[0], (1, n))
+            values = F.csr_gather(A.indptr, A.indices, grad_a_dense, A.shape)
+            grad_a = CSRTensor(A.indptr, A.indices, values, A.shape)
+        else:
+            grad_a = -1 * F.reshape(grad_b, (n, 1)) * F.reshape(out[0], (1, n))
+        return grad_a, grad_b, zeros_like(x0), zeros_like(tol), zeros_like(atol), zeros_like(maxiter), zeros_like(M)
 
 
 def cg(A, b, x0=None, *, tol=1e-5, atol=0.0, maxiter=None, M=None, callback=None):
@@ -436,26 +474,19 @@ def cg(A, b, x0=None, *, tol=1e-5, atol=0.0, maxiter=None, M=None, callback=None
         >>> print(info)
         0
     """
-    if x0 is None:
-        x0 = mnp.zeros_like(b)
-
-    if maxiter is None:
-        maxiter = 10 * b.shape[0]
-
-    if M is None:
-        M = lambda x: x
-
     func_name = 'cg'
+    A, M, b, x0 = _sparse_check(func_name, A, M, b, x0)
+    if maxiter is None:
+        maxiter = 10 * b.size  # copied from scipy
     _type_check(func_name, tol, float, 'tol')
     _type_check(func_name, atol, float, 'atol')
     _type_check(func_name, maxiter, int, 'maxiter')
     _value_check(func_name, callback, None, 'callback', op='is', fmt='todo')
-    A, M, b, x0 = _sparse_check(func_name, A, M, b, x0)
 
-    if not _nullable_const(A):
+    if not is_within_graph(A):
         x, info = CG(A, M)(b, x0, tol, atol, maxiter)
     else:
-        x, info = CGv2()(A, M, b, x0, tol, atol, maxiter)
+        x, info = CGv2()(A, b, x0, tol, atol, maxiter, M)
     return x, info
 
 

@@ -38,7 +38,8 @@
 #include "backend/common/session/kernel_graph.h"
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
 #ifdef ENABLE_DUMP_IR
-#include "debug/rdr/running_data_recorder.h"
+#include "include/common/debug/rdr/recorder_manager.h"
+#include "debug/rdr/mem_address_recorder.h"
 #endif
 #include "include/common/utils/comm_manager.h"
 #ifdef ENABLE_DEBUGGER
@@ -233,9 +234,11 @@ void GPUDeviceContext::FreeMemory(void *const ptr) const {
 }
 
 DeviceAddressPtr GPUDeviceContext::CreateDeviceAddress(void *const device_ptr, size_t device_size, const string &format,
-                                                       TypeId type_id) const {
-  return std::make_shared<GPUDeviceAddress>(device_ptr, device_size, format, type_id, device_context_key_.device_name_,
-                                            device_context_key_.device_id_);
+                                                       TypeId type_id, const ShapeVector &shape) const {
+  auto device_address = std::make_shared<GPUDeviceAddress>(
+    device_ptr, device_size, format, type_id, device_context_key_.device_name_, device_context_key_.device_id_);
+  device_address->set_host_shape(shape);
+  return device_address;
 }
 
 void GPUDeviceContext::OptimizeGraph(const KernelGraphPtr &graph) const {
@@ -266,9 +269,6 @@ void GPUDeviceContext::OptimizeGraphWithoutDeviceInfo(const KernelGraphPtr &grap
   MS_EXCEPTION_IF_NULL(graph);
   // Operator fusion optimization.
   FuseOperators(graph);
-
-  // Update Graph Dynamic Shape Attr.
-  opt::AddDynamicShapeAttrPass(graph);
 }
 
 void GPUDeviceContext::OptimizeGraphWithDeviceInfo(const KernelGraphPtr &graph) const {
@@ -307,6 +307,14 @@ void GPUDeviceContext::OptimizeGraphWithDeviceInfo(const KernelGraphPtr &graph) 
 
 void GPUDeviceContext::FuseOperators(const KernelGraphPtr &graph) const {
   MS_EXCEPTION_IF_NULL(graph);
+  // In the dynamic shape scene, the infershape stage needs to call the primitive infer function.
+  // When the fusion operator generates a new primitive, but there
+  // is no corresponding primitive infer function, an error will occur.
+  // Therefore, this kind of scene does not support dynamic shape.
+  if (graph->is_dynamic_shape()) {
+    MS_LOG(INFO) << "Dynamic shape skip fusion";
+    return;
+  }
   auto optimizer = std::make_shared<opt::GraphOptimizer>();
   auto pm = std::make_shared<opt::PassManager>();
   pm->AddPass(std::make_shared<opt::MatMulBiasAddFusion>());

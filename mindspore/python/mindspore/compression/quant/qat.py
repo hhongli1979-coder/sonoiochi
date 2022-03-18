@@ -19,6 +19,8 @@ User can use quantization aware to train a model. MindSpore supports quantizatio
 which models quantization errors in both the forward and backward passes using fake-quantization
 operations. Note that the entire computation is carried out in floating point. At the end of quantization
 aware training, MindSpore provides conversion functions to convert the trained model into lower precision.
+
+Note: This is an experimental interface that is subject to change and/or deletion.
 """
 
 import re
@@ -125,11 +127,11 @@ class _AddFakeQuantAfterSubCell(nn.Cell):
         self.fake_quant_act = quant.FakeQuantWithMinMaxObserver(min_init=self.min_init,
                                                                 max_init=self.max_init,
                                                                 ema=True,
-                                                                quant_dtype=kwargs["quant_dtype"],
-                                                                quant_delay=kwargs["quant_delay"],
-                                                                per_channel=kwargs["per_channel"],
-                                                                symmetric=kwargs["symmetric"],
-                                                                narrow_range=kwargs["narrow_range"],
+                                                                quant_dtype=kwargs.get("quant_dtype"),
+                                                                quant_delay=kwargs.get("quant_delay"),
+                                                                per_channel=kwargs.get("per_channel"),
+                                                                symmetric=kwargs.get("symmetric"),
+                                                                narrow_range=kwargs.get("narrow_range"),
                                                                 mode=self.mode)
 
     def construct(self, *data):
@@ -170,6 +172,9 @@ class QuantizationAwareTraining(Quantizer):
             scenario, and narrow_range will automatically match to False). Default: OptimizeOption.QAT.
         one_conv_fold (bool): Whether to use one conv bn fold ops for simulation inference operation. Default: True.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU``
+
     Raises:
         TypeError: If the element of `quant_delay` or `freeze_bn` is not int.
         TypeError: If `bn_fold`, `one_conv_fold` or the element of `per_channel`, `symmetric`, `narrow_range`
@@ -184,6 +189,7 @@ class QuantizationAwareTraining(Quantizer):
 
     Examples:
         >>> from mindspore.compression.quant import QuantizationAwareTraining
+        >>> from mindspore import nn
         >>> class LeNet5(nn.Cell):
         ...     def __init__(self, num_class=10, channel=1):
         ...         super(LeNet5, self).__init__()

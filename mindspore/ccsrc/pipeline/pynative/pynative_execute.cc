@@ -24,9 +24,9 @@
 
 #include "utils/hash_map.h"
 #include "utils/hash_set.h"
-#include "debug/trace.h"
-#include "debug/anf_ir_dump.h"
-#include "pybind_api/api_register.h"
+#include "pipeline/jit/debug/trace.h"
+#include "include/common/debug/anf_ir_dump.h"
+#include "include/common/pybind_api/api_register.h"
 #include "pybind_api/pybind_patch.h"
 #include "pybind_api/ir/tensor_py.h"
 #include "ir/param_info.h"
@@ -58,6 +58,7 @@
 #include "backend/common/session/session_factory.h"
 #include "backend/common/optimizer/const_input_to_attr.h"
 #include "backend/common/optimizer/helper.h"
+#include "runtime/pynative/op_executor.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "backend/graph_compiler/transform.h"
 
@@ -423,7 +424,8 @@ py::list FilterTensorArgs(const py::args &args, bool has_sens = false) {
   py::list only_tensors;
   size_t forward_args_size = has_sens ? size - 1 : size;
   for (size_t i = 0; i < forward_args_size; ++i) {
-    if (py::isinstance<tensor::Tensor>(args[i])) {
+    if (py::isinstance<tensor::Tensor>(args[i]) || py::isinstance<tensor::CSRTensor>(args[i]) ||
+        py::isinstance<tensor::COOTensor>(args[i])) {
       only_tensors.append(args[i]);
     }
   }
@@ -827,7 +829,7 @@ void UpdateTensorInfo(const tensor::TensorPtr &new_tensor, const std::vector<ten
     }
     for (auto &item : kMindRtBackends) {
       MS_EXCEPTION_IF_NULL(item.second);
-      item.second->SyncLazyTasks();
+      item.second->WaitTaskFinish();
     }
     // Replace data in device address when run in CPU device.
     if (pre_tensor->device_address() != nullptr) {
@@ -947,6 +949,19 @@ bool TopCellInfo::IsSubCell(const std::string &cell_id) const {
     return true;
   }
   return false;
+}
+
+void TopCellInfo::CheckSubCellHookChanged() {
+  if (!hook_changed_) {
+    for (const auto &sub_cell : sub_cell_list_) {
+      const auto sub_cell_id = sub_cell.substr(0, sub_cell.find('_'));
+      if (sub_cell_hook_changed_.find(sub_cell_id) != sub_cell_hook_changed_.end()) {
+        hook_changed_ = true;
+        break;
+      }
+    }
+  }
+  sub_cell_hook_changed_.clear();
 }
 
 void TopCellInfo::ClearDeviceMemory() {
@@ -1736,6 +1751,9 @@ void GradExecutor::SetHookChanged(const py::object &cell) {
         top_cell->set_hook_changed(true);
       }
     }
+  }
+  if (need_construct_graph() && top_cell_ != nullptr) {
+    top_cell_->set_sub_cell_hook_changed(cell_id);
   }
 }
 
@@ -2590,6 +2608,7 @@ void GradExecutor::EndGraphInner(py::object *ret, const py::object &cell, const 
     if (!cell_stack_.empty()) {
       (void)GetObjNode(out, GetId(out));
     }
+    top_cell()->CheckSubCellHookChanged();
     CheckNeedCompileGraph();
   }
 }
@@ -2824,6 +2843,33 @@ std::vector<size_t> GradExecutor::GetGradPositionArgs(const py::object &grad_pos
   MS_LOG(EXCEPTION) << "Grad position only support tuple.";
 }
 
+void GradExecutor::ShallowCopySensValue(const py::tuple &input_args, bool has_sens, VectorRef *run_args) {
+  if (!has_sens) {
+    return;
+  }
+  // Get index and number of sens args.
+  size_t sens_index = input_args.size() - 1;
+  size_t sens_num = 1;
+  if (py::isinstance<py::tuple>(input_args[sens_index])) {
+    py::tuple tuple_sens = py::cast<py::tuple>(input_args[sens_index]);
+    sens_num = ConvertArgs(tuple_sens).size();
+  }
+  // Shallow copy sens args to new sens args.
+  MS_EXCEPTION_IF_NULL(run_args);
+  for (size_t i = sens_index; i < sens_index + sens_num; ++i) {
+    const auto &original_sens = (*run_args)[i];
+    if (utils::isa<ValuePtr>(original_sens)) {
+      auto sens_value = utils::cast<ValuePtr>(original_sens);
+      MS_EXCEPTION_IF_NULL(sens_value);
+      auto new_sens_value = ShallowCopyTensorValue(sens_value);
+      MS_EXCEPTION_IF_NULL(new_sens_value);
+      MS_LOG(DEBUG) << "sens args [" << sens_value->ToString() << "] has been shallow copied to ["
+                    << new_sens_value->ToString() << "].";
+      (*run_args)[i] = new_sens_value;
+    }
+  }
+}
+
 void GradExecutor::UpdateParamAbsByArgs(const py::list &args, const FuncGraphPtr &bprop_graph) {
   MS_EXCEPTION_IF_NULL(bprop_graph);
   const auto &bprop_params = bprop_graph->parameters();
@@ -2964,7 +3010,7 @@ py::object GradExecutor::CheckAlreadyRun(const prim::GradOperationPtr &grad, con
     auto find_top_cell = GetTopCell(check_already_run_cell_id);
     if (find_top_cell != nullptr) {
       MS_LOG(DEBUG) << "Find already run top cell";
-      forward_run = find_top_cell->forward_already_run() && !find_top_cell->hook_changed();
+      forward_run = find_top_cell->forward_already_run();
       auto curr_top_cell = top_cell();
       set_top_cell(find_top_cell);
       bool input_args_changed =
@@ -3042,8 +3088,10 @@ void GradExecutor::RunGradGraph(py::object *ret, const py::object &cell, const p
   MS_LOG(DEBUG) << "Run resource ptr " << resource.get();
 
   VectorRef arg_list;
-  py::tuple converted_args = ConvertArgs(FilterTensorArgs(args, has_sens));
+  auto filter_args = FilterTensorArgs(args, has_sens);
+  py::tuple converted_args = ConvertArgs(filter_args);
   pipeline::ProcessVmArgInner(converted_args, resource, &arg_list);
+  ShallowCopySensValue(filter_args, has_sens, &arg_list);
   MS_LOG(DEBUG) << "Convert args size " << converted_args.size() << ", graph param size " << arg_list.size();
   compile::VmEvalFuncPtr run = resource->GetResult(pipeline::kOutput).cast<compile::VmEvalFuncPtr>();
   MS_EXCEPTION_IF_NULL(run);
@@ -3054,8 +3102,11 @@ void GradExecutor::RunGradGraph(py::object *ret, const py::object &cell, const p
   top_cell()->set_k_pynative_cell_ptr(nullptr);
   BaseRef value = (*run)(arg_list);
   grad_is_running_ = false;
+  FuncGraphPtr fg = resource->func_graph();
+  MS_EXCEPTION_IF_NULL(fg);
+  auto output_abs = fg->output()->abstract();
   MS_LOG(DEBUG) << "Eval run end " << value.ToString();
-  *ret = BaseRefToPyData(value);
+  *ret = BaseRefToPyData(value, output_abs);
   // Clear device memory resource of top cell when it has been ran.
   auto has_higher_order = std::any_of(top_cell_list_.begin(), top_cell_list_.end(),
                                       [](const TopCellInfoPtr &value) { return !value->is_topest(); });
@@ -3416,9 +3467,10 @@ void PynativeExecutor::ClearGrad(const py::object &cell, const py::args &args) {
 void PynativeExecutor::ClearRes() {
   MS_LOG(DEBUG) << "Clear all res";
   session::PynativeTaskManager::GetInstance().Reset();
+  runtime::OpExecutor::GetInstance().Reset();
   for (auto &item : kMindRtBackends) {
     MS_EXCEPTION_IF_NULL(item.second);
-    item.second->ClearOpBuilderResource();
+    item.second->ClearOpExecutorResource();
   }
   SetLazyBuild(false);
   cell_depth_ = 0;
@@ -3519,7 +3571,7 @@ void PynativeExecutor::ExecuteLazyTask() {
   session::PynativeTaskManager::GetInstance().ExecuteRemainingTasks();
   for (auto &item : kMindRtBackends) {
     MS_EXCEPTION_IF_NULL(item.second);
-    item.second->SyncLazyTasks();
+    item.second->WaitTaskFinish();
   }
 }
 

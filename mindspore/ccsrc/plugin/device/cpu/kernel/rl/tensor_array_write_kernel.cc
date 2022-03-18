@@ -45,7 +45,7 @@ bool TensorArrayWriteCpuKernelMod::Launch(const std::vector<AddressPtr> &inputs,
                                           const std::vector<AddressPtr> &) {
   auto handle_addr = GetDeviceAddress<int64_t>(inputs, 0);
   auto index = GetDeviceAddress<int64_t>(inputs, 1);
-  auto value = GetDeviceAddress<unsigned char>(inputs, 2);
+  auto value = GetDeviceAddress<unsigned char>(inputs, kSecondInputIndex);
   MS_EXCEPTION_IF_NULL(handle_addr);
   MS_EXCEPTION_IF_NULL(index);
   MS_EXCEPTION_IF_NULL(value);
@@ -78,5 +78,112 @@ bool TensorArrayWriteCpuKernelMod::Launch(const std::vector<AddressPtr> &inputs,
   }
   return true;
 }
+
+std::vector<KernelAttr> TensorArrayWriteCpuKernelMod::support_list_ = {  // index int64
+  KernelAttr()
+    .AddInputAttr(kNumberTypeInt64)
+    .AddInputAttr(kNumberTypeInt64)
+    .AddInputAttr(kNumberTypeInt64)
+    .AddOutputAttr(kNumberTypeInt64),
+  KernelAttr()
+    .AddInputAttr(kNumberTypeInt64)
+    .AddInputAttr(kNumberTypeInt64)
+    .AddInputAttr(kNumberTypeInt32)
+    .AddOutputAttr(kNumberTypeInt64),
+  KernelAttr()
+    .AddInputAttr(kNumberTypeInt64)
+    .AddInputAttr(kNumberTypeInt64)
+    .AddInputAttr(kNumberTypeInt16)
+    .AddOutputAttr(kNumberTypeInt64),
+  KernelAttr()
+    .AddInputAttr(kNumberTypeInt64)
+    .AddInputAttr(kNumberTypeInt64)
+    .AddInputAttr(kNumberTypeUInt64)
+    .AddOutputAttr(kNumberTypeInt64),
+  KernelAttr()
+    .AddInputAttr(kNumberTypeInt64)
+    .AddInputAttr(kNumberTypeInt64)
+    .AddInputAttr(kNumberTypeUInt32)
+    .AddOutputAttr(kNumberTypeInt64),
+  KernelAttr()
+    .AddInputAttr(kNumberTypeInt64)
+    .AddInputAttr(kNumberTypeInt64)
+    .AddInputAttr(kNumberTypeUInt16)
+    .AddOutputAttr(kNumberTypeInt64),
+  KernelAttr()
+    .AddInputAttr(kNumberTypeInt64)
+    .AddInputAttr(kNumberTypeInt64)
+    .AddInputAttr(kNumberTypeUInt8)
+    .AddOutputAttr(kNumberTypeInt64),
+  KernelAttr()
+    .AddInputAttr(kNumberTypeInt64)
+    .AddInputAttr(kNumberTypeInt64)
+    .AddInputAttr(kNumberTypeFloat32)
+    .AddOutputAttr(kNumberTypeInt64),
+  KernelAttr()
+    .AddInputAttr(kNumberTypeInt64)
+    .AddInputAttr(kNumberTypeInt64)
+    .AddInputAttr(kNumberTypeFloat16)
+    .AddOutputAttr(kNumberTypeInt64),
+  KernelAttr()
+    .AddInputAttr(kNumberTypeInt64)
+    .AddInputAttr(kNumberTypeInt64)
+    .AddInputAttr(kNumberTypeBool)
+    .AddOutputAttr(kNumberTypeInt64),
+  // index int32
+  KernelAttr()
+    .AddInputAttr(kNumberTypeInt64)
+    .AddInputAttr(kNumberTypeInt32)
+    .AddInputAttr(kNumberTypeInt64)
+    .AddOutputAttr(kNumberTypeInt64),
+  KernelAttr()
+    .AddInputAttr(kNumberTypeInt64)
+    .AddInputAttr(kNumberTypeInt32)
+    .AddInputAttr(kNumberTypeInt32)
+    .AddOutputAttr(kNumberTypeInt64),
+  KernelAttr()
+    .AddInputAttr(kNumberTypeInt64)
+    .AddInputAttr(kNumberTypeInt32)
+    .AddInputAttr(kNumberTypeInt16)
+    .AddOutputAttr(kNumberTypeInt64),
+  KernelAttr()
+    .AddInputAttr(kNumberTypeInt64)
+    .AddInputAttr(kNumberTypeInt32)
+    .AddInputAttr(kNumberTypeUInt64)
+    .AddOutputAttr(kNumberTypeInt64),
+  KernelAttr()
+    .AddInputAttr(kNumberTypeInt64)
+    .AddInputAttr(kNumberTypeInt32)
+    .AddInputAttr(kNumberTypeUInt32)
+    .AddOutputAttr(kNumberTypeInt64),
+  KernelAttr()
+    .AddInputAttr(kNumberTypeInt64)
+    .AddInputAttr(kNumberTypeInt32)
+    .AddInputAttr(kNumberTypeUInt16)
+    .AddOutputAttr(kNumberTypeInt64),
+  KernelAttr()
+    .AddInputAttr(kNumberTypeInt64)
+    .AddInputAttr(kNumberTypeInt32)
+    .AddInputAttr(kNumberTypeUInt8)
+    .AddOutputAttr(kNumberTypeInt64),
+  KernelAttr()
+    .AddInputAttr(kNumberTypeInt64)
+    .AddInputAttr(kNumberTypeInt32)
+    .AddInputAttr(kNumberTypeFloat32)
+    .AddOutputAttr(kNumberTypeInt64),
+  KernelAttr()
+    .AddInputAttr(kNumberTypeInt64)
+    .AddInputAttr(kNumberTypeInt32)
+    .AddInputAttr(kNumberTypeFloat16)
+    .AddOutputAttr(kNumberTypeInt64),
+  KernelAttr()
+    .AddInputAttr(kNumberTypeInt64)
+    .AddInputAttr(kNumberTypeInt32)
+    .AddInputAttr(kNumberTypeBool)
+    .AddOutputAttr(kNumberTypeInt64)};
+
+std::vector<KernelAttr> TensorArrayWriteCpuKernelMod::GetOpSupport() { return support_list_; }
+
+MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, TensorArrayWrite, TensorArrayWriteCpuKernelMod);
 }  // namespace kernel
 }  // namespace mindspore

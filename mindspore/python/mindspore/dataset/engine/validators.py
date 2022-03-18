@@ -22,6 +22,7 @@ import re
 from functools import wraps
 
 import numpy as np
+from mindspore import log
 from mindspore._c_expression import typing
 from ..core.validator_helpers import parse_user_args, type_check, type_check_list, check_value, \
     INT32_MAX, check_valid_detype, check_dir, check_file, check_sampler_shuffle_shard_options, \
@@ -348,6 +349,30 @@ def check_mnist_cifar_dataset(method):
         validate_dataset_param_value(nreq_param_int, param_dict, int)
         validate_dataset_param_value(nreq_param_bool, param_dict, bool)
 
+        check_sampler_shuffle_shard_options(param_dict)
+
+        cache = param_dict.get('cache')
+        check_cache_option(cache)
+
+        return method(self, *args, **kwargs)
+
+    return new_method
+
+
+def check_omniglotdataset(method):
+    """A wrapper that wraps a parameter checker around the original Dataset(OmniglotDataset)."""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        _, param_dict = parse_user_args(method, *args, **kwargs)
+
+        nreq_param_int = ['num_samples', 'num_parallel_workers', 'num_shards', 'shard_id']
+        nreq_param_bool = ['shuffle', 'background', 'decode']
+        dataset_dir = param_dict.get('dataset_dir')
+        check_dir(dataset_dir)
+
+        validate_dataset_param_value(nreq_param_int, param_dict, int)
+        validate_dataset_param_value(nreq_param_bool, param_dict, bool)
         check_sampler_shuffle_shard_options(param_dict)
 
         cache = param_dict.get('cache')
@@ -2790,3 +2815,26 @@ def check_multi30k_dataset(method):
         return method(self, *args, **kwargs)
 
     return new_method
+
+
+def deprecated(version, substitute=None):
+    """deprecated warning
+
+    Args:
+        version (str): version that the operator or function is deprecated.
+        substitute (str): the substitute name for deprecated operator or function.
+    """
+
+    def decorate(func):
+        def wrapper(*args, **kwargs):
+            name = func.__name__
+            message = f"'{name}' is deprecated from version {version} and will be removed in a future version. "
+            if substitute:
+                message += f"Use '{substitute}' instead."
+            log.warning(message)
+            ret = func(*args, **kwargs)
+            return ret
+
+        return wrapper
+
+    return decorate

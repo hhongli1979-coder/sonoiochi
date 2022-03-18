@@ -28,7 +28,7 @@
 #include "base/core_ops.h"
 #include "proto/mind_ir.pb.h"
 #include "utils/check_convert_utils.h"
-#include "debug/dump_proto.h"
+#include "include/common/debug/dump_proto.h"
 #include "utils/ms_utils.h"
 #include "include/common/utils/utils.h"
 #include "frontend/parallel/tensor_layout/tensor_layout.h"
@@ -38,6 +38,8 @@ namespace mindspore {
 using FloatPtr = std::shared_ptr<Float>;
 using IntPtr = std::shared_ptr<Int>;
 using UIntPtr = std::shared_ptr<UInt>;
+using ModelProtoPtr = std::shared_ptr<mind_ir::ModelProto>;
+
 // anf type to mindir type map
 static mindspore::HashMap<int, mind_ir::TensorProto_DataType> g_data_type_map = {
   {kNumberTypeBool, mind_ir::TensorProto_DataType_BOOL},
@@ -388,6 +390,10 @@ bool IrExportBuilder::BuildFuncGraphAttrs(const FuncGraphPtr &func_graph, mind_i
   MS_EXCEPTION_IF_NULL(graph_proto);
   for (auto attr : func_graph->attrs()) {
     MS_LOG(DEBUG) << "attr: " << attr.first << " " << attr.second->DumpText() << " " << attr.second->type_name();
+    auto iter = g_export_attr_blacklist.find(attr.first);
+    if (iter != g_export_attr_blacklist.end()) {
+      continue;
+    }
     mind_ir::AttributeProto *attr_proto = graph_proto->add_attribute();
     attr_proto->set_name(attr.first);
     if (!SetValueToAttributeProto(attr.second, attr_proto)) {

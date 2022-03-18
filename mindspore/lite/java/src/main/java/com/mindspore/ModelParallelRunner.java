@@ -17,6 +17,7 @@
 package com.mindspore;
 
 import com.mindspore.config.RunnerConfig;
+import com.mindspore.lite.NativeLibrary;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -28,7 +29,13 @@ import java.util.List;
  */
 public class ModelParallelRunner {
     static {
-        System.loadLibrary("mindspore-lite-jni");
+        try {
+            NativeLibrary.load();
+        } catch (Exception e) {
+            System.err.println("Failed to load MindSporLite native library.");
+            e.printStackTrace();
+            throw e;
+        }
     }
 
     private long modelParallelRunnerPtr;
@@ -86,6 +93,9 @@ public class ModelParallelRunner {
      * @return init status.
      */
     public boolean predict(List<MSTensor> inputs, List<MSTensor> outputs) {
+        if (inputs == null || outputs == null || inputs.size() == 0) {
+            return false;
+        }
         long[] inputsPtrArray = new long[inputs.size()];
         for (int i = 0; i < inputs.size(); i++) {
             inputsPtrArray[i] = inputs.get(i).getMSTensorPtr();

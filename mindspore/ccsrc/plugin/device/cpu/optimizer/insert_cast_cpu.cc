@@ -23,7 +23,8 @@
 #include <algorithm>
 #include "backend/common/optimizer/helper.h"
 #include "kernel/kernel_build_info.h"
-#include "plugin/device/cpu/kernel/cpu_kernel_factory.h"
+#include "plugin/factory/ms_factory.h"
+#include "plugin/device/cpu/kernel/cpu_kernel.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "backend/common/session/kernel_graph.h"
@@ -63,11 +64,12 @@ AnfNodePtr AddCastOpNodeToGraph(const FuncGraphPtr &func_graph, const AnfNodePtr
   common::AnfAlgo::SetOutputTypeAndDetailShape({origin_type}, {origin_shape}, cast.get());
   common::AnfAlgo::SetNodeAttr(kIsBackendCast, MakeValue(true), cast);
   std::shared_ptr<kernel::NativeCpuKernelMod> cpu_kernel =
-    kernel::NativeCpuKernelModFactory::GetInstance().Create(kCastOpName, cast);
+    kernel::Factory<kernel::NativeCpuKernelMod>::Instance().Create(kCastOpName);
   if (cpu_kernel == nullptr) {
     MS_LOG(EXCEPTION) << "Operator[Cast] " << cast->kernel_info() << " is not support.";
   }
   try {
+    cpu_kernel->SetCpuRefMapToKernelInfo(cast);
     cpu_kernel->Init(cast);
   } catch (std::exception &e) {
     MS_LOG(EXCEPTION) << e.what() << trace::DumpSourceLines(cast);
@@ -87,7 +89,7 @@ std::shared_ptr<std::vector<std::pair<AnfNodePtr, int>>> GetNodeUserList(const F
     return output_node_list;
   }
   auto output_info_list = iter->second;
-  std::copy(output_info_list.begin(), output_info_list.end(), std::back_inserter(*output_node_list));
+  (void)std::copy(output_info_list.begin(), output_info_list.end(), std::back_inserter(*output_node_list));
   return output_node_list;
 }
 
@@ -148,7 +150,7 @@ void InsertCast(const FuncGraphPtr &func_graph, const CNodePtr &cnode) {
         if (!used_node->isa<CNode>()) {
           continue;
         }
-        utils::cast<CNodePtr>(used_node)->set_input(used_node_list->at(j).second, second_depend_node);
+        utils::cast<CNodePtr>(used_node)->set_input(IntToSize(used_node_list->at(j).second), second_depend_node);
       }
     }
   }

@@ -48,17 +48,18 @@
 #include "utils/crypto.h"
 #include "include/common/utils/comm_manager.h"
 #include "utils/interpret_node_recorder.h"
-#include "debug/anf_ir_dump.h"
-#include "debug/dump_proto.h"
-#include "debug/anf_ir_utils.h"
-#include "debug/trace.h"
-#include "debug/draw.h"
-#include "debug/common.h"
+#include "include/common/debug/anf_ir_dump.h"
+#include "include/common/debug/dump_proto.h"
+#include "pipeline/jit/debug/anf_ir_utils.h"
+#include "pipeline/jit/debug/trace.h"
+#include "include/common/debug/draw.h"
+#include "include/common/debug/common.h"
 #include "load_mindir/load_model.h"
 #include "backend/graph_compiler/segment_runner.h"
 #include "backend/common/session/executor_manager.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "runtime/device/kernel_runtime_manager.h"
+#include "runtime/pynative/op_executor.h"
 
 #ifndef ENABLE_SECURITY
 #ifdef ENABLE_D
@@ -87,8 +88,8 @@
 #endif
 
 #ifdef ENABLE_DUMP_IR
-#include "debug/rdr/running_data_recorder.h"
-#include "debug/rdr/recorder_manager.h"
+#include "debug/rdr/graph_recorder.h"
+#include "include/common/debug/rdr/recorder_manager.h"
 #include "ir/cell.h"
 #endif
 
@@ -118,10 +119,6 @@ const char IR_TYPE_MINDIR[] = "mind_ir";
 
 GraphExecutorPyPtr GraphExecutorPy::executor_ = nullptr;
 std::mutex GraphExecutorPy::instance_lock_;
-#ifdef ENABLE_DEBUGGER
-bool GraphExecutorPy::debugger_terminate_ = false;
-bool GraphExecutorPy::exit_success_ = false;
-#endif
 
 std::unordered_map<abstract::AbstractBasePtrList, uint64_t, abstract::AbstractBasePtrListHasher,
                    abstract::AbstractBasePtrListEqual>
@@ -317,8 +314,6 @@ py::bool_ VerifyInputSignature(const py::list &input_signature, const py::tuple 
 
   return true;
 }
-
-GraphExecutorPy::GraphExecutorPy() {}
 
 ResourcePtr GraphExecutorPy::GetResource(const std::string &phase) {
   MS_LOG(DEBUG) << "Phase size:" << info_.size();
@@ -531,18 +526,15 @@ void GraphExecutorPy::DelOneNetRes(const py::handle &py_phase) {
   }
   auto phase = pybind11::cast<std::string>(py_phase);
   auto iter = info_.find(phase);
-  if (iter == info_.end()) {
-    MS_LOG(ERROR) << "ExecutorInfo for phase:" << phase << " not exist.";
-    return;
+  if (iter != info_.end()) {
+    auto res = iter->second->resource;
+    if (res->HasResult(kStepParallelGraph)) {
+      std::string layout_graph = phase + kStepParallelGraph;
+      (void)info_.erase(layout_graph);
+    }
+    (void)info_.erase(phase);
+    MS_LOG(DEBUG) << "Delete phase: " << phase << ", info size: " << info_.size();
   }
-
-  auto res = iter->second->resource;
-  if (res->HasResult(kStepParallelGraph)) {
-    std::string layout_graph = phase + kStepParallelGraph;
-    (void)info_.erase(layout_graph);
-  }
-  (void)info_.erase(phase);
-  MS_LOG(DEBUG) << "Delete phase: " << phase << ", info size: " << info_.size();
 }
 
 void GraphExecutorPy::ClearRes() {
@@ -779,7 +771,7 @@ void GraphExecutorPy::InitCompileCacheInfo(const ResourcePtr &resource, const st
   double t1 = GetTime();
 #endif
   static size_t idx = 0;
-  resource->GetCompileCacheResource(compile_cache_dep_files_, weights_, queue_name_, idx++);
+  resource->GetCompileCacheResource(compile_cache_dep_files_, weights_, queue_name_, idx++, &compile_cache_consistent_);
 #ifdef ENABLE_PROFILE
   double t2 = GetTime();
   MsProfile::StatTime("LoadCachedFuncGraph", t2 - t1);
@@ -1153,14 +1145,10 @@ void GraphExecutorPy::ProcessVmArg(const py::tuple &args, const std::string &pha
 
 #ifdef ENABLE_DEBUGGER
 void GraphExecutorPy::TerminateDebugger() {
-  if (debugger_terminate_) {
+  if (Common::GetDebugTerminate()) {
     MS_LOG(INFO) << "Terminate debugger and clear resources!";
     ClearResAtexit();
-    if (exit_success_) {
-      exit(0);
-    } else {
-      exit(1);
-    }
+    exit(static_cast<int>(!Common::GetDebugExitSuccess()));
   }
 }
 #endif
@@ -1593,6 +1581,7 @@ void MemoryRecycle() {
 
 void ClearResAtexit() {
   MS_LOG(INFO) << "Pipeline clear all resource";
+  runtime::OpExecutor::GetInstance().WorkerJoin();
   // When the python process exits, the kernels on the device may not have finished executing.
   device::KernelRuntimeManager::Instance().WaitTaskFinishOnDevice();
   device::DeviceContextManager::GetInstance().WaitTaskFinishOnDevice();

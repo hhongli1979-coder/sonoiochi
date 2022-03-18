@@ -41,7 +41,7 @@ constexpr size_t UNSORTEDSEGMENTOP_OUTPUTS_SIZE = 1;
 class UnsortedSegmentOpInfo : public OperatorInfo {
  public:
   UnsortedSegmentOpInfo(const std::string &name, const Shapes &inputs_shape, const Shapes &outputs_shape,
-                        const PrimitiveAttrs &attrs, OperatorCostPtr cost)
+                        const PrimitiveAttrs &attrs, const OperatorCostPtr &cost)
       : OperatorInfo(name, inputs_shape, outputs_shape, attrs, cost) {}
   ~UnsortedSegmentOpInfo() override = default;
 
@@ -50,52 +50,66 @@ class UnsortedSegmentOpInfo : public OperatorInfo {
   std::shared_ptr<Strategys> GenerateBatchStrategies() override;
 
  protected:
+  std::string reduce_method_;
   Status CheckStrategy(const StrategyPtr &strategy) override;
   Status InferForwardCommunication() override;
   Status InferMirrorOps() override;
   Status InferDevMatrixShape() override;
   Status InferTensorMap() override;
   Status GetAttrs() override;
-
- private:
-  Status ComputeReplaceGraph(const CNodePtr &cnode);
 };
 
 class UnsortedSegmentSumInfo : public UnsortedSegmentOpInfo {
  public:
   UnsortedSegmentSumInfo(const std::string &name, const Shapes &inputs_shape, const Shapes &outputs_shape,
                          const PrimitiveAttrs &attrs)
-      : UnsortedSegmentOpInfo(name, inputs_shape, outputs_shape, attrs, std::make_shared<UnsortedSegmentSumCost>()) {}
+      : UnsortedSegmentOpInfo(name, inputs_shape, outputs_shape, attrs, std::make_shared<UnsortedSegmentSumCost>()) {
+    reduce_method_ = REDUCE_OP_SUM;
+  }
   ~UnsortedSegmentSumInfo() override = default;
+};
+
+class UnsortedSegmentProdInfo : public UnsortedSegmentOpInfo {
+ public:
+  UnsortedSegmentProdInfo(const std::string &name, const Shapes &inputs_shape, const Shapes &outputs_shape,
+                          const PrimitiveAttrs &attrs)
+      : UnsortedSegmentOpInfo(name, inputs_shape, outputs_shape, attrs, std::make_shared<UnsortedSegmentProdCost>()) {
+    reduce_method_ = REDUCE_OP_PROD;
+  }
+  ~UnsortedSegmentProdInfo() override = default;
 };
 
 class UnsortedSegmentMinInfo : public UnsortedSegmentOpInfo {
  public:
   UnsortedSegmentMinInfo(const std::string &name, const Shapes &inputs_shape, const Shapes &outputs_shape,
                          const PrimitiveAttrs &attrs)
-      : UnsortedSegmentOpInfo(name, inputs_shape, outputs_shape, attrs, std::make_shared<UnsortedSegmentMinCost>()) {}
+      : UnsortedSegmentOpInfo(name, inputs_shape, outputs_shape, attrs, std::make_shared<UnsortedSegmentMinCost>()) {
+    reduce_method_ = REDUCE_OP_MIN;
+  }
   ~UnsortedSegmentMinInfo() override = default;
 
   ReplaceGraphPtr replace_graph(const CNodePtr &cnode) override;
-  Status InferForwardCommunication() override { return SUCCESS; }
 
  protected:
   Status ComputeReplaceGraph(const CNodePtr &cnode);
+  Status InferForwardCommunication() override { return SUCCESS; }
 };
+
 class UnsortedSegmentMaxInfo : public UnsortedSegmentOpInfo {
  public:
   UnsortedSegmentMaxInfo(const std::string &name, const Shapes &inputs_shape, const Shapes &outputs_shape,
                          const PrimitiveAttrs &attrs)
-      : UnsortedSegmentOpInfo(name, inputs_shape, outputs_shape, attrs, std::make_shared<UnsortedSegmentMaxCost>()) {}
+      : UnsortedSegmentOpInfo(name, inputs_shape, outputs_shape, attrs, std::make_shared<UnsortedSegmentMaxCost>()) {
+    reduce_method_ = REDUCE_OP_MAX;
+  }
   ~UnsortedSegmentMaxInfo() override = default;
 
   ReplaceGraphPtr replace_graph(const CNodePtr &cnode) override;
-  Status InferForwardCommunication() override { return SUCCESS; }
 
  protected:
   Status ComputeReplaceGraph(const CNodePtr &cnode);
+  Status InferForwardCommunication() override { return SUCCESS; }
 };
-
 }  // namespace parallel
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_FRONTEND_PARALLEL_OPS_INFO_UNSORTEDSEGMENTOP_INFO_H_

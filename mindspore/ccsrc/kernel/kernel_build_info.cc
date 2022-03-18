@@ -18,7 +18,8 @@
 
 #include <algorithm>
 #include "utils/log_adapter.h"
-#include "debug/anf_ir_dump.h"
+#include "include/common/debug/anf_dump_utils.h"
+
 namespace mindspore {
 namespace kernel {
 std::string KernelBuildInfo::GetInputFormat(size_t input_index) const {
@@ -62,6 +63,28 @@ const std::vector<std::string> &KernelBuildInfo::GetAllOutputFormats() const { r
 const std::vector<TypeId> &KernelBuildInfo::GetAllInputDeviceTypes() const { return inputs_device_type_; }
 
 const std::vector<TypeId> &KernelBuildInfo::GetAllOutputDeviceTypes() const { return outputs_device_type_; }
+
+void KernelBuildInfo::SetOutputFormat(const std::string &format, size_t index) {
+  if (index >= outputs_format_.size()) {
+    MS_LOG(EXCEPTION) << "The index [" << index << "] is exceed the number of output";
+  }
+  outputs_format_[index] = format;
+}
+
+void KernelBuildInfo::SetOutputsFormat(const std::vector<std::string> &outputs_format) {
+  outputs_format_ = outputs_format;
+}
+
+void KernelBuildInfo::SetOutputDeviceType(const TypeId &output_device_type, size_t index) {
+  if (index >= outputs_device_type_.size()) {
+    MS_LOG(EXCEPTION) << "The index [" << index << "] is exceed the number of output";
+  }
+  outputs_device_type_[index] = output_device_type;
+}
+
+void KernelBuildInfo::SetOutputsDeviceType(const std::vector<TypeId> &outputs_device_type) {
+  outputs_device_type_ = outputs_device_type;
+}
 
 size_t KernelBuildInfo::GetInputNum() const { return inputs_format_.size(); }
 
@@ -112,14 +135,14 @@ std::string KernelBuildInfo::ToString() const {
     if (index != 0) {
       output_buffer << ", ";
     }
-    output_buffer << "<" << ToShortString(GetInputDeviceType(index)) << "x" << GetInputFormat(index) << ">";
+    output_buffer << "<" << TypeToShortString(GetInputDeviceType(index)) << "x" << GetInputFormat(index) << ">";
   }
   output_buffer << ") -> (";
   for (size_t index = 0; index < GetOutputNum(); ++index) {
     if (index != 0) {
       output_buffer << ", ";
     }
-    output_buffer << "<" << ToShortString(GetOutputDeviceType(index)) << "x" << GetOutputFormat(index) << ">";
+    output_buffer << "<" << TypeToShortString(GetOutputDeviceType(index)) << "x" << GetOutputFormat(index) << ">";
   }
   output_buffer << ")";
   return output_buffer.str();

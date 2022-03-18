@@ -39,12 +39,12 @@ class AscendMemAdapter {
 
   uint8_t *MallocStaticDevMem(size_t size, const std::string &tag = "");
   uint8_t *MallocDynamicDevMem(size_t size, const std::string &tag = "");
-  bool FreeStaticDevMem(void *devPtr) { return true; }
+  bool FreeStaticDevMem(void *devPtr) const { return true; }
   void ResetDynamicMemory();
 
-  uint64_t FreeDevMemSize() { return static_mem_offset_ - max_dynamic_mem_offset_; }
-  uint64_t MaxHbmSizeForMs() { return max_available_ms_hbm_size_; }
-  uint64_t GetMsUsedHbmSize() { return ms_used_hbm_size_; }
+  [[nodiscard]] uint64_t FreeDevMemSize() const { return static_mem_offset_ - max_dynamic_mem_offset_; }
+  [[nodiscard]] uint64_t MaxHbmSizeForMs() const { return max_available_ms_hbm_size_; }
+  [[nodiscard]] uint64_t GetMsUsedHbmSize() const { return ms_used_hbm_size_; }
   std::string DevMemStatistics();
   std::string DevMemDetailInfo();
 
@@ -62,7 +62,7 @@ class AscendMemAdapter {
   };
 
   uint8_t *MallocFromRts(size_t size);
-  bool FreeToRts(void *devPtr);
+  bool FreeToRts(void *devPtr) const;
   size_t GetDeviceMemSizeFromContext();
 
   bool initialized_{false};

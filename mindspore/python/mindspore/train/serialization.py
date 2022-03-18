@@ -69,6 +69,7 @@ SLICE_SIZE = 512 * 1024
 PROTO_LIMIT_SIZE = 1024 * 1024 * 2
 TOTAL_SAVE = 1024 * 1024
 PARAMETER_SPLIT_SIZE = 1024 * 1024 * 1024
+ENCRYPT_BLOCK_SIZE = 64 * 1024
 
 
 def _special_process_par(par, new_par):
@@ -155,6 +156,39 @@ def _type_convert(param, new_param, strict_load):
     return False
 
 
+def _save_weight(checkpoint_dir, model_name, iteration, params):
+    """Save model weight into checkpoint."""
+    logger.debug(f"Checkpoint dir is: '{checkpoint_dir}'")
+    exist_ckpt_file_list = []
+    if os.path.exists(checkpoint_dir):
+        for exist_ckpt_name in os.listdir(checkpoint_dir):
+            file_prefix = model_name + "_iteration_"
+            if exist_ckpt_name.startswith(file_prefix):
+                exist_ckpt_file_list.append(exist_ckpt_name)
+
+        param_dict = OrderedDict()
+        for key in params.keys():
+            value = params[key]
+            weight_type = value[0]
+            weight_shape = value[1]
+            weight_data = value[2]
+            weight_size = value[3]
+            weight_np = np.array(weight_data, dtype=weight_type.lower())
+            logger.debug(f"weight_type: '{weight_type}', weight_shape: '{weight_shape}', weight_size: "
+                         f"'{weight_size}', weight_np.nbytes: '{weight_np.nbytes}'")
+
+            param_dict[key] = [weight_shape, weight_type, weight_np]
+        ckpt_file_save_name = model_name + "_iteration_" + iteration + ".ckpt"
+        ckpt_file_save_path = os.path.join(checkpoint_dir, ckpt_file_save_name)
+
+        _exec_save(ckpt_file_save_path, param_dict)
+
+        for exist_ckpt_name in exist_ckpt_file_list:
+            os.remove(os.path.join(checkpoint_dir, exist_ckpt_name))
+        logger.info(f"Save weight to checkpoint file path '{ckpt_file_save_path}' success.")
+    else:
+        logger.warning(f"Checkpoint dir: '{checkpoint_dir}' is not existed.")
+
 def _exec_save(ckpt_file_name, data_list, enc_key=None, enc_mode="AES-GCM"):
     """Execute the process of saving checkpoint into file."""
     try:
@@ -189,7 +223,7 @@ def _exec_save(ckpt_file_name, data_list, enc_key=None, enc_mode="AES-GCM"):
                         else:
                             plain_data += checkpoint_list.SerializeToString()
 
-                            max_block_size = SLICE_SIZE * 1024
+                            max_block_size = ENCRYPT_BLOCK_SIZE * 1024
                             while len(plain_data) >= max_block_size:
                                 cipher_data += _encrypt(plain_data[0: max_block_size], max_block_size, enc_key,
                                                         len(enc_key), enc_mode)
@@ -752,8 +786,8 @@ def export(net, *inputs, file_name, file_format='AIR', **kwargs):
 
     Args:
         net (Cell): MindSpore network.
-        inputs (Union[Tensor, tuple(Tensor), Dataset]): While the input type is Tensor, it represents the inputs
-             of the `net`, if the network has multiple inputs, incoming tuple(Tensor). While its type is Dataset,
+        inputs (Union[Tensor, Dataset]): While the input type is Tensor, it represents the inputs
+             of the `net`, if the network has multiple inputs, set them together. While its type is Dataset,
              it represents the preprocess behavior of the `net`, data preprocess operations will be serialized.
              In second situation, you should adjust batch size of dataset script manually which will impact on
              the batch size of 'net' input. Only supports parse "image" column from dataset currently.
@@ -1003,7 +1037,7 @@ def _save_mindir(net, file_name, *inputs, **kwargs):
 
     if 'dataset' in kwargs.keys() and kwargs.get('dataset') is not None:
         check_input_data(kwargs['dataset'], data_class=mindspore.dataset.Dataset)
-        dataset = kwargs['dataset']
+        dataset = kwargs.get('dataset')
         _save_dataset_to_mindir(model, dataset)
 
     save_together = _save_together(net_dict, model)

@@ -25,7 +25,7 @@
 #include "kernel/common_utils.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_kernel_compile.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_utils.h"
-#include "debug/anf_ir_dump.h"
+#include "include/common/debug/anf_ir_dump.h"
 #include "backend/common/optimizer/helper.h"
 
 namespace mindspore {
@@ -160,9 +160,9 @@ AnfNodePtr CreateTupleGetItem(const AnfNodePtr &buffer_fusion_kernel, session::K
   tuple_getitem_inputs_list.push_back(idx);
   auto tuple_item = kernel_graph->NewCNode(tuple_getitem_inputs_list);
   MS_EXCEPTION_IF_NULL(tuple_item);
-  common::AnfAlgo::SetOutputInferTypeAndShape(
+  common::AnfAlgo::SetOutputTypeAndDetailShape(
     {common::AnfAlgo::GetOutputInferDataType(buffer_fusion_kernel, output_index)},
-    {common::AnfAlgo::GetOutputInferShape(buffer_fusion_kernel, output_index)}, tuple_item.get());
+    {common::AnfAlgo::GetOutputDetailShape(buffer_fusion_kernel, output_index)}, tuple_item.get());
   return tuple_item;
 }
 
@@ -187,18 +187,14 @@ void ReplaceOldNode(mindspore::HashMap<int64_t, BufferFusionInfo_t> *buffer_fusi
   MS_EXCEPTION_IF_NULL(manager);
   auto buffer_fusion_info = (*buffer_fusion_infos)[fusion_id];
   if (buffer_fusion_info.outputs_list.size() == 1) {  // single output
-    if (kernel_graph != nullptr) {
-      kernel_graph->FrontBackendlMapUpdate(buffer_fusion_info.outputs_list[0], buffer_fusion_kernel);
-    }
+    kernel_graph->FrontBackendlMapUpdate(buffer_fusion_info.outputs_list[0], buffer_fusion_kernel);
     (void)manager->Replace(buffer_fusion_info.outputs_list[0], buffer_fusion_kernel);
     ReplaceInputNodeInOtherFusionScope(buffer_fusion_infos, fusion_id, buffer_fusion_info.outputs_list[0],
                                        buffer_fusion_kernel);
   } else {  // multiple output
     for (size_t index = 0; index < buffer_fusion_info.outputs_list.size(); ++index) {
       auto tuple_item = CreateTupleGetItem(buffer_fusion_kernel, kernel_graph, index);
-      if (kernel_graph != nullptr) {
-        kernel_graph->FrontBackendlMapUpdate(buffer_fusion_info.outputs_list[index], tuple_item);
-      }
+      kernel_graph->FrontBackendlMapUpdate(buffer_fusion_info.outputs_list[index], tuple_item);
       (void)manager->Replace(buffer_fusion_info.outputs_list[index], tuple_item);
       ReplaceInputNodeInOtherFusionScope(buffer_fusion_infos, fusion_id, buffer_fusion_info.outputs_list[index],
                                          tuple_item);
@@ -470,13 +466,13 @@ bool UbPatternFusion::FuseBufferFusionPattern(session::KernelGraph *kernel_graph
   GetBufferFusionInfo(kernel_graph, &buffer_fusion_infos);
 
   std::vector<mindspore::kernel::FusionScopeInfo> fusion_scope_infos;
-  std::transform(buffer_fusion_infos.begin(), buffer_fusion_infos.end(), std::back_inserter(fusion_scope_infos),
-                 [](const auto &buffer_fusion_info) -> mindspore::kernel::FusionScopeInfo {
-                   return mindspore::kernel::FusionScopeInfo(
-                     buffer_fusion_info.first, buffer_fusion_info.second.full_name, buffer_fusion_info.second.core_type,
-                     buffer_fusion_info.second.inputs_list, buffer_fusion_info.second.anf_nodes,
-                     buffer_fusion_info.second.outputs_list);
-                 });
+  (void)std::transform(buffer_fusion_infos.begin(), buffer_fusion_infos.end(), std::back_inserter(fusion_scope_infos),
+                       [](const auto &buffer_fusion_info) -> mindspore::kernel::FusionScopeInfo {
+                         return mindspore::kernel::FusionScopeInfo(
+                           buffer_fusion_info.first, buffer_fusion_info.second.full_name,
+                           buffer_fusion_info.second.core_type, buffer_fusion_info.second.inputs_list,
+                           buffer_fusion_info.second.anf_nodes, buffer_fusion_info.second.outputs_list);
+                       });
   auto &build_manager = kernel::ascend::TbeKernelCompileManager::GetInstance();
   auto id_names = build_manager.TbeFusionOpCompile(fusion_scope_infos);
   std::set<int64_t> fusion_ids;
@@ -517,19 +513,19 @@ bool UbPatternFusion::ReplaceFusionOp(mindspore::HashMap<int64_t, BufferFusionIn
   AnfAlgo::SetSelectKernelBuildInfo(buffer_fusion_info.kernel_build_info, buffer_fusion.get());
   // Set abstract of fusion_op node
   std::vector<TypeId> types;
-  std::vector<std::vector<size_t>> shapes;
+  std::vector<BaseShapePtr> shapes;
   for (const auto &out_node : buffer_fusion_info.outputs_list) {
     size_t out_num = common::AnfAlgo::GetOutputTensorNum(out_node);
     for (size_t idx = 0; idx < out_num; ++idx) {
       (void)types.emplace_back(common::AnfAlgo::GetOutputInferDataType(out_node, idx));
-      (void)shapes.emplace_back(common::AnfAlgo::GetOutputInferShape(out_node, idx));
+      (void)shapes.emplace_back(common::AnfAlgo::GetOutputDetailShape(out_node, idx));
     }
   }
   if (types.empty() || shapes.empty()) {
     MS_LOG(WARNING) << "The outputs_list of buffer_fusion_info is empty.";
     return false;
   }
-  common::AnfAlgo::SetOutputInferTypeAndShape(types, shapes, buffer_fusion.get());
+  common::AnfAlgo::SetOutputTypeAndDetailShape(types, shapes, buffer_fusion.get());
   common::AnfAlgo::SetNodeAttr(kAttrIsUBFusionOp, MakeValue(true), buffer_fusion);
   SetFusionOpRefInfos(kernel_graph, buffer_fusion_info.outputs_list, buffer_fusion);
   ReplaceOldNode(buffer_fusion_infos, fusion_id, buffer_fusion, kernel_graph);

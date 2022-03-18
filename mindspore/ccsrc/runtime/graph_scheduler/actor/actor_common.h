@@ -40,6 +40,7 @@ using mindspore::session::KernelWithIndex;
 using tensor::TensorPtr;
 using DeviceTensor = mindspore::device::DeviceAddress;
 using mindspore::device::DeviceContext;
+using mindspore::device::KernelInfo;
 
 // The execution result of actor.
 constexpr int kSuccess = 0;
@@ -221,6 +222,7 @@ void UpdateRefCount(DeviceTensor *const device_tensor, bool is_max_ref_count = f
 void UpdateRefCount(const AnfNodePtr &node, size_t output_idx, bool is_max_ref_count = false);
 void FreeMemoryByRefCount(DeviceTensor *const device_tensor, const DeviceContext *device_context,
                           const std::string &op_name);
+void FreeMemory(DeviceTensor *const device_tensor, const DeviceContext *device_context);
 
 // Get front node by backend node.
 AnfNodePtr FetchFrontNodeByBackendNode(const AnfNodePtr &backend_node, const KernelGraphPtr &graph);
@@ -241,6 +243,10 @@ bool HasAbstractRef(const AnfNodePtr &node);
 std::set<size_t> FetchModifiableRefInputIndex(const CNodePtr &node);
 // Fetch the output indexes which may be modified that exist in the ref node.
 std::set<size_t> FetchModifiableRefOutputIndex(const CNodePtr &node, const KernelGraphPtr &graph);
+
+// The size of output address may be changed in dynamic shape scenario, for example, the output shape of operator
+// 'Unique' will change after Launch, the output address size should update.
+void UpdateOutputAddrSize(KernelInfo *kernel_info, const CNodePtr &kernel);
 }  // namespace runtime
 }  // namespace mindspore
 

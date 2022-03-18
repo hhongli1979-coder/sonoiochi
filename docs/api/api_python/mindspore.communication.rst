@@ -31,7 +31,6 @@ mindspore.communication
 
     - **TypeError** – 参数 `backend_name` 不是字符串。
     - **RuntimeError** – 1）硬件设备类型无效；2）后台服务无效；3）分布式计算初始化失败；4）未设置环境变量 `RANK_ID` 或 `MINDSPORE_HCCL_CONFIG_PATH` 的情况下初始化HCCL服务。
-    - **ValueError** – 环境变量 `RANK_ID` 设置成非数字。
 
 .. py:class:: mindspore.communication.release()
 
@@ -214,3 +213,11 @@ mindspore.communication
     - **TypeError** – 在参数 `group` 不是字符串时抛出。
     - **ValueError** – 在参数 `group` 是 `hccl_world_group` 或后台不可用时抛出。
     - **RuntimeError** – 在 `HCCL` 或 `NCCL` 服务不可用时抛出。
+    
+.. py:data:: mindspore.communication.HCCL_WORLD_COMM_GROUP
+
+    "hccl_world_group"字符串，指的是由HCCL创建的默认通信组。
+    
+.. py:data:: mindspore.communication.NCCL_WORLD_COMM_GROUP
+
+    "nccl_world_group"字符串，指的是由NCCL创建的默认通信组。

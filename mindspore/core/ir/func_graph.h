@@ -90,6 +90,7 @@ const char FUNC_GRAPH_ATTR_GRAPH_KERNEL[] = "graph_kernel";
 const char FUNC_GRAPH_FLAG_SPECIALIZE_PARAMETER[] = "spec_param";
 const char FUNC_GRAPH_OUTPUT_NO_RECOMPUTE[] = "output_no_recompute";
 const char FUNC_GRAPH_FLAG_FORCE_INLINE[] = "force_inline";
+const char FUNC_GRAPH_FLAG_DUMP[] = "dump";
 
 const char kFuncGraphFlagUndetermined[] = "Undeterminate";
 const char kFuncGraphFlagBackPropEntry[] = "BackPropEntry";
@@ -255,12 +256,12 @@ class MS_CORE_API FuncGraph : public deprecated::api::FuncGraph, public FuncGrap
   bool AddFuncGraphUsed(const FuncGraphPtr &fg, int count = 1);
   bool DropFuncGraphUsed(const FuncGraphPtr &fg);
 
-  // Get all value nodes in the inputs of J directly used by this func graph.
-  const mindspore::HashMap<AnfNodePtr, int> &j_value_nodes() const;
-  void CopyJValueNodes(const FuncGraphPtr &source);
-  void ClearJValueNodes();
-  void AddJValueNode(const AnfNodePtr &value_node, int count = 1);
-  void DropJValueNode(const AnfNodePtr &value_node);
+  // Get all value nodes in the inputs of MetaFgPrim directly used by this func graph.
+  const mindspore::HashMap<AnfNodePtr, int> &meta_fg_prim_value_nodes() const;
+  void CopyMetaFgPrimValueNodes(const FuncGraphPtr &source);
+  void ClearMetaFgPrimValueNodes();
+  void AddMetaFgPrimValueNode(const AnfNodePtr &value_node, int count = 1);
+  void DropMetaFgPrimValueNode(const AnfNodePtr &value_node);
 
   // Get all func graphs nested used by this func graph.
   const FuncGraphSet &func_graphs_used_total();
@@ -288,8 +289,6 @@ class MS_CORE_API FuncGraph : public deprecated::api::FuncGraph, public FuncGrap
   std::shared_ptr<std::list<FuncGraphPtr>> recursive_graphs();
 
   std::size_t hash() const override { return std::hash<const FuncGraph *>{}(this); }
-
-  void DumpFuncGraph(const std::string &path = "./func_graph.dot");
 
   bool operator==(const Value &other) const override {
     if (other.isa<FuncGraph>()) {
@@ -342,7 +341,6 @@ class MS_CORE_API FuncGraph : public deprecated::api::FuncGraph, public FuncGrap
 
   bool stub() const { return stub_; }
   void set_stub(bool stub) { stub_ = stub; }
-  static void set_drawer(const Drawer &drawer) { drawer_ = drawer; }
   std::shared_ptr<bool> switch_input() const { return switch_input_; }
   void set_switch_input(const std::shared_ptr<bool> &switch_input) { switch_input_ = switch_input; }
   std::shared_ptr<bool> switch_layer_input() const { return switch_layer_input_; }
@@ -390,8 +388,8 @@ class MS_CORE_API FuncGraph : public deprecated::api::FuncGraph, public FuncGrap
   // All free variables of the function.
   AnfNodeCounterMap free_variables_;
 
-  // All value nodes calling J in the function.
-  mindspore::HashMap<AnfNodePtr, int> j_value_nodes_;
+  // All value nodes calling MetaFgPrim in the function.
+  mindspore::HashMap<AnfNodePtr, int> meta_fg_prim_value_nodes_;
 
   // All user value nodes of this func graph, recording by CNode and its input's index.
   CNodeIndexCounterMap func_graph_cnodes_index_;
@@ -437,7 +435,6 @@ class MS_CORE_API FuncGraph : public deprecated::api::FuncGraph, public FuncGrap
   // CNode order which relates to origin code order.
   OrderedSet<CNodePtr> order_;
   bool stub_;
-  static Drawer drawer_;
   // Design switch_input and switch_layer_input as a ptr to
   // share between derived backpropagator and cloned graphs.
   std::shared_ptr<bool> switch_input_;

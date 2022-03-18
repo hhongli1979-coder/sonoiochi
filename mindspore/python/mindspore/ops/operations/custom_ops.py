@@ -22,6 +22,7 @@ import hashlib
 import inspect
 import numpy as np
 from mindspore._c_expression import Oplib, typing
+from mindspore import context
 from mindspore.common import Tensor
 from mindspore.common import dtype as mstype
 from mindspore.ops import DataType
@@ -112,7 +113,7 @@ class Custom(ops.PrimitiveWithInfer):
 
                        Custom(func="{dir_path}/{file_name}:{func_name}",...)
                        (ex. Custom(func="./reorganize.so:CustomReorganize", out_shape=[1], out_dtype=mstype.float32,
-                       "aot")
+                       "aot"))
 
               2. for "julia":
 
@@ -129,7 +130,7 @@ class Custom(ops.PrimitiveWithInfer):
                    .. code-block::
 
                        Custom(func="{dir_path}/{file_name}:{module_name}:{func_name}",...)
-                       (ex. Custom(func="./add.jl:Add:add", out_shape=[1], out_dtype=mstype.float32, "julia")
+                       (ex. Custom(func="./add.jl:Add:add", out_shape=[1], out_dtype=mstype.float32, "julia"))
 
         out_shape (Union[function, list, tuple]): The output shape infer function or the value of output shape of
             `func`. Default: None.
@@ -143,7 +144,7 @@ class Custom(ops.PrimitiveWithInfer):
             shape mechanic will be enabled.
 
         out_dtype (Union[function, :class:`mindspore.dtype`, tuple[:class:`mindspore.dtype`]]): The output data type
-            infer function or the value of output data type of `func`.
+            infer function or the value of output data type of `func`. Default: None.
 
             If func has single output, then the value of output shape is a `mindspore.dtype`.
 
@@ -225,9 +226,11 @@ class Custom(ops.PrimitiveWithInfer):
         ...                 c[i0, i1] = c[i0, i1] + (a[i0, i2] * b[i2, i1])
         ...     return c
         >>>
-        >>> test_op_hybrid = ops.Custom(outer_product)
+        >>> test_op_hybrid = ops.Custom(outer_product_script)
         >>> output = test_op_hybrid(input_x, input_y)
-        >>>
+        >>> # the result will be a 16 * 16 tensor with all elements 16
+        >>> print(output.shape)
+        (16, 16)
         >>> # Example, func_type = "akg"
         >>> def outer_product(a_1, b_1):
         ...     d = output_tensor(a_1.shape, a_1.dtype)
@@ -420,14 +423,14 @@ class Custom(ops.PrimitiveWithInfer):
         elif self.func_type == "hybrid":
             if not hasattr(self.func, "ms_hybrid_flag"):
                 raise TypeError(
-                    "To use the mode ms_hybrid, the input func should a function decorated by ms_hybrid")
+                    "To use the mode hybrid, the input func should a function decorated by ms_hybrid")
             self._is_ms_hybrid = True
             self._func_compile_attrs = getattr(self.func, "compile_attrs", {})
         elif self.func_type == "akg":
             if hasattr(self.func, "ms_hybrid_flag"):
-                logger.warning("To have a better user experience, the mode ms_hybrid is suggested "
+                logger.warning("To have a better user experience, the mode hybrid is suggested "
                                "for the input function with decorator @ms_hybrid"
-                               "To enable this mode, set the func_type to be \"ms_hybrid\"")
+                               "To enable this mode, set the func_type to be \"hybrid\"")
         elif self.func_type == "pyfunc":
             if hasattr(self.func, "ms_hybrid_flag"):
                 logger.warning("Now you are using the function with decorator @ms_hybrid in the mode pyfunc"
@@ -443,7 +446,7 @@ class Custom(ops.PrimitiveWithInfer):
         """Update information of func"""
         if callable(self.func):
             # For the func_type other then hybrid, get the original function if func is decorated
-            if "__wrapped__" in self.func.__dict__ and not self._is_ms_hybrid:
+            if "__wrapped__" in self.func.__dict__ and not self.func_type in ["hybrid", "pyfunc"]:
                 self.func = self.func.__dict__["__wrapped__"]
             # func name
             self.func_name = self.func.__name__
@@ -683,9 +686,14 @@ class Custom(ops.PrimitiveWithInfer):
                 self.add_prim_attr("primitive_target", "CPU")
         elif self.func_type == "julia":
             self.add_prim_attr("primitive_target", "CPU")
-            if registered_targets and registered_targets != ["CPU"]:
+            device_target = context.get_context('device_target')
+            if device_target == "CPU":
+                pass
+            elif device_target == "GPU" and registered_targets and registered_targets == ["CPU"]:
                 logger.warning("CustomJulia only supports CPU platform, but gets registered target as {}."
                                "We will run CustomJulia on CPU".format(registered_targets))
+            else:
+                raise ValueError("CustomJulia only supports CPU platform, but gets target as {}.".format(device_target))
 
     def _update_attr(self):
         """Add input_names, attr_names, primitive_target to primitive's attr."""
@@ -782,7 +790,10 @@ class Custom(ops.PrimitiveWithInfer):
 
         # deal with the case of ms script
         # enable auto infer function if any infer information is missing
-        if self._is_ms_hybrid:
+        if self._is_ms_hybrid and (infer_dtype is None or infer_shape is None):
+            logger.warning("Now Custom Op is inferring the shape and dtype automatically. "
+                           "There might be some Python RuntimeWarning but it wouldn't influence the result.")
+
             fake_output, enable_infer_value = self._auto_infer(*args)
 
             # use automatically inferred shape/dtype if the input infer values are null

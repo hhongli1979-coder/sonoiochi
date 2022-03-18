@@ -40,7 +40,8 @@ abstract::ShapePtr FakeQuantWithMinMaxVarsInferShape(const PrimitivePtr &primiti
   for (size_t i = 0; i < in_shape.size(); i++) {
     shape_val = shape_val * in_shape[i];
     if (min_shape[0] > 1 && min_shape[0] != shape_val) {
-      MS_EXCEPTION(ValueError) << "For" + prim_name + " the shape of \'min\' cannot broadcast to the shape of  \'x\'";
+      MS_EXCEPTION(ValueError) << "For '" << prim_name
+                               << "', the shape of \'min\' cannot broadcast to the shape of  \'x\'";
     }
   }
   return std::make_shared<abstract::Shape>(in_shape);
@@ -49,7 +50,8 @@ abstract::ShapePtr FakeQuantWithMinMaxVarsInferShape(const PrimitivePtr &primiti
 TypePtr FakeQuantWithMinMaxVarsInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
   const std::set<TypePtr> valid_types = {kFloat16, kFloat32};
   if (std::any_of(input_args.begin(), input_args.end(), [](const AbstractBasePtr arg) { return arg == nullptr; })) {
-    MS_LOG(EXCEPTION) << "nullptr";
+    MS_LOG(EXCEPTION) << "For '" << prim->name()
+                      << "', the input args userd for infer shape and type, can not be a nullptr.";
   }
   std::map<std::string, TypePtr> types;
   (void)types.emplace("x", input_args[kInputIndex0]->BuildType());

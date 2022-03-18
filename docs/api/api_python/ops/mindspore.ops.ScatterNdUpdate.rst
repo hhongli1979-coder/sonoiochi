@@ -5,7 +5,7 @@ mindspore.ops.ScatterNdUpdate
 
     使用给定值以及输入索引更新输入数据的值。
 
-    `input_x` 的rank为P，而`indices` 的rank为Q， `Q >= 2` 。
+    `input_x` 的rank为P，而 `indices` 的rank为Q， `Q >= 2` 。
 
     `indices` 的shape为 :math:`(i_0, i_1, ..., i_{Q-2}, N)` ， `N <= P` 。
 
@@ -33,3 +33,4 @@ mindspore.ops.ScatterNdUpdate
 
     - **TypeError** - `use_locking` 不是bool。
     - **TypeError** - `indices` 不是int32。
+    - **RuntimeError** - 当 `input_x` 和 `updates` 类型不一致，需要进行类型转换时，如果 `updates` 不支持转成参数 `input_x` 需要的数据类型，就会报错。

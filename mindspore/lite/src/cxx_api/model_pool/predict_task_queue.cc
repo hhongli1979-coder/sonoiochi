@@ -16,7 +16,7 @@
 
 #include "src/cxx_api/model_pool/predict_task_queue.h"
 namespace mindspore {
-PredictTaskQueue::~PredictTaskQueue() {
+void PredictTaskQueue::SetPredictTaskDone() {
   predict_task_done_ = true;
   task_push_cond_.notify_all();
 }
@@ -26,7 +26,7 @@ void PredictTaskQueue::SetTaskQueueNum(int num) {
   waite_worker_num_.resize(num, 0);
 }
 
-void PredictTaskQueue::WaitUntilPredictActive(std::shared_ptr<PredictTask> task) {
+void PredictTaskQueue::WaitUntilPredictActive(const std::shared_ptr<PredictTask> &task) {
   std::unique_lock<std::mutex> result_lock(mtx_predict_task_);
   while (!task->ready) {
     task_pop_cond_.wait(result_lock);
@@ -35,11 +35,6 @@ void PredictTaskQueue::WaitUntilPredictActive(std::shared_ptr<PredictTask> task)
 }
 
 void PredictTaskQueue::ActiveTask() { task_pop_cond_.notify_all(); }
-
-PredictTaskQueue *PredictTaskQueue::GetInstance() {
-  static PredictTaskQueue instance;
-  return &instance;
-}
 
 void PredictTaskQueue::PushPredictTask(std::shared_ptr<PredictTask> task, int node_id) {
   std::unique_lock<std::mutex> task_lock(mtx_predict_task_);

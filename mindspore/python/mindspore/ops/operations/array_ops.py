@@ -355,6 +355,20 @@ class Cast(PrimitiveWithInfer):
         if 'min_shape' in x and 'max_shape' in x:
             out['min_shape'] = x['min_shape']
             out['max_shape'] = x['max_shape']
+        if 'min_value' in x and 'max_value' in x:
+            np_dst_type = mstype.dtype_to_nptype(dst_type)
+            if isinstance(x['min_value'], (int, float, tuple, list)):
+                min_value = Tensor(np.array(x['min_value']).astype(np_dst_type))
+            else:
+                min_value = Tensor(x['min_value'].asnumpy().astype(np_dst_type))
+            min_value = tuple(min_value.asnumpy())
+            if isinstance(x['max_value'], (int, float, tuple, list)):
+                max_value = Tensor(np.array(x['max_value']).astype(np_dst_type))
+            else:
+                max_value = Tensor(x['max_value'].asnumpy().astype(np_dst_type))
+            max_value = tuple(max_value.asnumpy())
+            out['min_value'] = min_value
+            out['max_value'] = max_value
         return out
 
 
@@ -392,7 +406,7 @@ class IsSubClass(PrimitiveWithInfer):
         validator.check_value_type("sub_type", sub_type_t, [mstype.Type], self.name)
         validator.check_value_type("type_", type_v, [mstype.Type], self.name)
 
-        value = mstype.issubclass_(sub_type_t, type_v)
+        value = mstype._issubclass_(sub_type_t, type_v)  # pylint: disable=W0212
 
         out = {'shape': (),
                'dtype': mstype.type_type,
@@ -439,7 +453,7 @@ class IsInstance(PrimitiveWithInfer):
         elif type_v == mstype.tuple_:
             value = isinstance(sub_type_t, tuple)
         else:
-            value = mstype.issubclass_(sub_type_t, type_v)
+            value = mstype._issubclass_(sub_type_t, type_v)  # pylint: disable=W0212
 
         out = {'shape': (),
                'dtype': mstype.type_type,
@@ -507,7 +521,7 @@ class Reshape(PrimitiveWithInfer):
             if len(min_shape) != shape_rank or len(max_shape) != shape_rank:
                 raise RuntimeError("The primitive[Reshape]'s input[shape] min or max value not math the shape rank.")
             for i in range(shape_rank):
-                if min_shape[i] == max_shape[i] and min_shape[i] != 1:
+                if min_shape[i] == max_shape[i]:
                     out_shape[i] = min_shape[i]
         elif is_shape_unknown(x_shp) and "max_shape" in x:
             # when dynamic memory allocation is supported, max_shape can be left out
@@ -515,9 +529,57 @@ class Reshape(PrimitiveWithInfer):
             max_shape = [int(np.prod(x["max_shape"]))] * shape_rank
         return out_shape, min_shape, max_shape
 
+    def _update_shape_range(self, out, x, shape_v, neg_index, dim_prod):
+        """ update min and max shape of output when input shape is dynamic"""
+        x_min_shape = x['shape']
+        x_max_shape = x['shape']
+        if 'max_shape' in x:
+            x_max_shape = x['max_shape']
+        if 'min_shape' in x:
+            x_min_shape = x['min_shape']
+        max_arr_prod = np.prod(x_max_shape)
+        min_arr_prod = np.prod(x_min_shape)
+        max_shape = list(shape_v)
+        min_shape = list(shape_v)
+        if neg_index != -1:
+            max_shape[neg_index] = int(max_arr_prod / dim_prod)
+            min_shape[neg_index] = int(min_arr_prod / dim_prod)
+        out['max_shape'] = tuple(max_shape)
+        out['min_shape'] = tuple(min_shape)
+        return out
+
+    def _update_shape_and_value(self, out, x, shape_v, dim_prod, neg_index):
+        """ update shape, value and min / max value of output when input shape is known"""
+        x_shp = x['shape']
+        if dim_prod <= 0:
+            raise ValueError(f"For '{self.name}', the shape of 'input_x' is {x_shp}, "
+                             f"the value of 'input_shape' is {shape_v}. "
+                             f"The product of 'input_shape' should > 0, but got {dim_prod}.")
+        arr_prod = np.prod(x_shp)
+        if neg_index != -1:
+            shape_v[neg_index] = int(arr_prod / dim_prod)
+            dim_prod *= shape_v[neg_index]
+        if dim_prod != arr_prod:
+            raise ValueError(f"For '{self.name}', the shape of 'input_x' is {x_shp}, "
+                             f"the value of 'input_shape' value is {shape_v}. "
+                             f"The product of the shape of 'input_x' should be equal to that of 'input_shape', "
+                             f"but got {arr_prod} and {dim_prod}.")
+        out['shape'] = tuple(shape_v)
+
+        if x['value'] is not None:
+            out['value'] = Tensor(x['value'].asnumpy().reshape(shape_v))
+
+        if ('min_value' in x and 'max_value' in x):
+            ret_min_value = np.array(x['min_value']).reshape(shape_v)
+            ret_max_value = np.array(x['max_value']).reshape(shape_v)
+            ret_min_value = tuple(ret_min_value.tolist())
+            ret_max_value = tuple(ret_max_value.tolist())
+            out['min_value'] = ret_min_value
+            out['max_value'] = ret_max_value
+        return out
+
     def __infer__(self, x, shape):
         shape_v = shape['value']
-        x_shp = x['shape']
         validator.check_subclass("x", x['dtype'], mstype.tensor, self.name)
         # for shape is not constant
         if shape_v is None:
@@ -555,50 +617,14 @@ class Reshape(PrimitiveWithInfer):
             else:
                 dim_prod *= shp_i
 
-        if is_shape_unknown(x_shp):
-            if 'max_shape' in x:
-                x_max_shape = x['max_shape']
-            else:
-                x_max_shape = x['shape']
-            if 'min_shape' in x:
-                x_min_shape = x['min_shape']
-            else:
-                x_min_shape = x['shape']
-            max_arr_prod = np.prod(x_max_shape)
-            min_arr_prod = np.prod(x_min_shape)
-            max_shape = list(shape_v)
-            min_shape = list(shape_v)
-            if neg_index != -1:
-                max_shape[neg_index] = int(max_arr_prod / dim_prod)
-                min_shape[neg_index] = int(min_arr_prod / dim_prod)
+        out = {'shape': shape_v,
+               'dtype': x['dtype'],
+               'value': None}
 
-            out = {'shape': shape_v,
-                   'dtype': x['dtype'],
-                   'value': None,
-                   'max_shape': tuple(max_shape),
-                   'min_shape': tuple(min_shape)}
+        if is_shape_unknown(x['shape']):
+            out = self._update_shape_range(out, x, shape_v, neg_index, dim_prod)
         else:
-            arr_prod = np.prod(x_shp)
-            if dim_prod <= 0:
-                raise ValueError(f"For '{self.name}', the shape of 'input_x' is {x_shp}, "
-                                 f"the value of 'input_shape' is {shape_v}. "
-                                 f"The product of 'input_shape' should > 0, but got {dim_prod}.")
-            if neg_index != -1:
-                shape_v[neg_index] = int(arr_prod / dim_prod)
-                dim_prod *= shape_v[neg_index]
-            if dim_prod != arr_prod:
-                raise ValueError(f"For '{self.name}', the shape of 'input_x' is {x_shp}, "
-                                 f"the value of 'input_shape' value is {shape_v}. "
-                                 f"The product of the shape of 'input_x' should be equal to product of 'input_shape', "
-                                 f"but product of the shape of 'input_x' is {arr_prod}, "
-                                 f"product of 'input_shape' is {dim_prod}.")
-            value = None
-            if x['value'] is not None:
-                value = Tensor(x['value'].asnumpy().reshape(shape_v))
-
-            out = {'shape': tuple(shape_v),
-                   'dtype': x['dtype'],
-                   'value': value}
+            out = self._update_shape_and_value(out, x, shape_v, dim_prod, neg_index)
         return out
 
 
@@ -804,8 +830,8 @@ class Unique(Primitive):
 
     Outputs:
         Tuple, containing Tensor objects (`y`, `idx`), `y` is a tensor with the
-        same type as `input_x`, and contains the unique elements in `x`, sorted in
-        ascending order. `idx` is a tensor containing indices of elements in
+        same type as `input_x`, and contains the unique elements in `x`.
+        `idx` is a tensor containing indices of elements in
         the input corresponding to the output tensor.
 
     Raises:
@@ -892,7 +918,8 @@ class Gather(Primitive):
         >>> output = ops.Gather()(input_params, input_indices, axis)
         >>> print(output)
         [1. 3. 5. 3. 7.]
-        >>> # case2: input_indices is a Tensor with shape (2, 2). When the input_params has one dimension, the output shape is equal to the input_indices shape.
+        >>> # case2: input_indices is a Tensor with shape (2, 2). When the input_params has one dimension,
+        the output shape is equal to the input_indices shape.
         >>> input_indices = Tensor(np.array([[0, 2], [2, 6]]), mindspore.int32)
         >>> axis = 0
         >>> output = ops.Gather()(input_params, input_indices, axis)
@@ -1337,20 +1364,32 @@ class Fill(PrimitiveWithInfer):
     def __infer__(self, dtype, dims, x):
         validator.check_value_type("shape", dims['value'], [tuple], self.name)
         validator.check_value_type("value", x['value'], [numbers.Number, bool], self.name)
-        for i, item in enumerate(dims['value']):
-            validator.check_positive_int(item, f'dims[{i}]', self.name)
         valid_dtypes = [mstype.bool_, mstype.int8, mstype.int16, mstype.int32, mstype.int64,
                         mstype.uint8, mstype.uint16, mstype.uint32, mstype.uint64,
                         mstype.float16, mstype.float32, mstype.float64, mstype.complex64,
                         mstype.complex128]
         validator.check_types_same_and_valid({"value": dtype['value']}, valid_dtypes, self.name)
         x_nptype = mstype.dtype_to_nptype(dtype['value'])
-        ret = np.full(dims['value'], x['value'], x_nptype)
-        out = {
-            'value': Tensor(ret),
-            'shape': dims['value'],
-            'dtype': x['dtype'],
-        }
+        if -1 not in dims['value']:
+            for i, item in enumerate(dims['value']):
+                validator.check_positive_int(item, f'dims[{i}]', self.name)
+            ret = np.full(dims['value'], x['value'], x_nptype)
+            out = {
+                'value': Tensor(ret),
+                'shape': dims['value'],
+                'dtype': x['dtype'],
+            }
+        else:
+            out = {
+                'value': None,
+                'shape': dims['value'],
+                'dtype': x['dtype'],
+            }
+            if ('min_value' in dims and 'max_value' in dims):
+                min_ret_shape = dims['min_shape']
+                max_ret_shape = dims['max_shape']
+                out['min_shape'] = min_ret_shape
+                out['max_shape'] = max_ret_shape
         return out
 
 
@@ -1675,7 +1714,7 @@ class InvertPermutation(PrimitiveWithInfer):
     def __infer__(self, x):
         x_shp = x['shape']
         x_value = x['value']
-        if mstype.issubclass_(x['dtype'], mstype.tensor):
+        if mstype._issubclass_(x['dtype'], mstype.tensor):  # pylint: disable=W0212
             raise ValueError(f"For \'{self.name}\', the value of 'input_x' must be non-Tensor, but got {x['dtype']}")
         if x_value is None:
             raise ValueError(f"For '{self.name}', the value of 'input_x' can not be None, but got {x_value}.")
@@ -1852,9 +1891,10 @@ class ArgMaxWithValue(PrimitiveWithInfer):
     Outputs:
         tuple (Tensor), tuple of 2 tensors, containing the corresponding index and the maximum value of the input
         tensor.
+
         - index (Tensor) - The index for the maximum value of the input tensor. If `keep_dims` is true, the shape of
-        output tensors is :math:`(x_1, x_2, ..., x_{axis-1}, 1, x_{axis+1}, ..., x_N)`. Otherwise, the shape is
-        :math:`(x_1, x_2, ..., x_{axis-1}, x_{axis+1}, ..., x_N)`.
+          output tensors is :math:`(x_1, x_2, ..., x_{axis-1}, 1, x_{axis+1}, ..., x_N)`. Otherwise, the shape is
+          :math:`(x_1, x_2, ..., x_{axis-1}, x_{axis+1}, ..., x_N)` .
         - output_x (Tensor) - The maximum value of input tensor, with the same shape as index.
 
     Raises:
@@ -1915,14 +1955,15 @@ class ArgMinWithValue(PrimitiveWithInfer):
 
     Inputs:
         - **input_x** (Tensor) - The input tensor, can be any dimension. Set the shape of input tensor as
-          :math:`(x_1, x_2, ..., x_N)`.
+          :math:`(x_1, x_2, ..., x_N)` .
 
     Outputs:
         tuple (Tensor), tuple of 2 tensors, containing the corresponding index and the minimum value of the input
         tensor.
+
         - index (Tensor) - The index for the minimum value of the input tensor. If `keep_dims` is true, the shape of
-        output tensors is :math:`(x_1, x_2, ..., x_{axis-1}, 1, x_{axis+1}, ..., x_N)`. Otherwise, the shape is
-        :math:`(x_1, x_2, ..., x_{axis-1}, x_{axis+1}, ..., x_N)`.
+          output tensors is :math:`(x_1, x_2, ..., x_{axis-1}, 1, x_{axis+1}, ..., x_N)`. Otherwise, the shape is
+          :math:`(x_1, x_2, ..., x_{axis-1}, x_{axis+1}, ..., x_N)` .
         - output_x (Tensor) - The minimum value of input tensor, with the same shape as index.
 
     Raises:
@@ -1975,7 +2016,7 @@ class Tile(PrimitiveWithInfer):
 
     Inputs:
         - **input_x** (Tensor) - 1-D or higher dimensional Tensor. Set the shape of input tensor as
-          :math:`(x_1, x_2, ..., x_S)`.
+          :math:`(x_1, x_2, ..., x_S)` .
 
         - **multiples** (tuple[int]) - The parameter that specifies the number of replications,
           the parameter type is tuple, and the data type is int, i.e., :math:`(y_1, y_2, ..., y_S)`.
@@ -2041,29 +2082,19 @@ class Tile(PrimitiveWithInfer):
             return (True, base_tensor)
         return (False, None)
 
-    def __infer__(self, x, multiples):
-        multiples_v = multiples['value']
-        if multiples_v is None:
-            if len(multiples['shape']) != 1:
-                raise ValueError(f'For \'{self.name}\' the dim of multiples must be 1.')
-            rank = max(len(x['shape']), multiples['shape'][0])
-            out_shape = [-1] * rank
-            # tile can't infer min/max shape if multiples_v is None
-            return {'shape': out_shape,
-                    'dtype': x['dtype'],
-                    'value': None,
-                    'min_shape': [1] * rank,
-                    'max_shape': [1] * rank
-                    }
-
+    def _get_shape_and_range(self, x, multiples):
+        """calculate tile shape and value"""
         x_shp = x['shape']
-        validator.check_value_type(
-            "multiples", multiples_v, [tuple], self.name)
-        for i, multiple in enumerate(multiples_v):
-            validator.check_positive_int(
-                multiple, "multiples[%d]" % i, self.name)
-        validator.check_value_type(
-            "x[\'dtype\']", x["dtype"], mstype.tensor_type, self.name)
+        multiples_v = multiples['value']
+        value = None
+        if multiples_v is None:
+            multiples_v = multiples['min_value']
+        if 'max_shape' in x and 'min_shape' in x:
+            max_shape = x['max_shape']
+            min_shape = x['min_shape']
+        else:
+            max_shape = list(x_shp)
+            min_shape = list(x_shp)
         len_sub = len(multiples_v) - len(x_shp)
         multiples_w = None
         if len_sub == 0:
@@ -2071,19 +2102,85 @@ class Tile(PrimitiveWithInfer):
         if len_sub > 0:
             for i in range(0, len_sub):
                 x_shp.insert(0, 1)
+                min_shape.insert(0, 1)
+                max_shape.insert(0, 1)
             multiples_w = multiples_v
         elif len_sub < 0:
             raise ValueError(f"For '{self.name}', the length of 'multiples' can not be smaller than "
                              f"the dimension of 'input_x', but got length of 'multiples': {len(multiples_v)} "
                              f"and dimension of 'input_x': {len(x_shp)}.")
-        for i, a in enumerate(multiples_w):
-            x_shp[i] *= a
-        value = None
-        if x['value'] is not None:
-            value = Tensor(np.tile(x['value'].asnumpy(), multiples_w))
-        return {'shape': x_shp,
+        if 'max_value' in multiples and 'min_value' in multiples:
+            multiples_v_max = multiples['max_value']
+            multiples_v_min = multiples['min_value']
+            i = 0
+            for a, b in zip(multiples_v_min, multiples_v_max):
+                if isinstance(a, (Tensor_, Tensor)):
+                    a = a.asnumpy()
+                if isinstance(b, (Tensor_, Tensor)):
+                    b = b.asnumpy()
+                x_shp[i] *= a
+                if a != b:
+                    x_shp[i] = -1
+                min_shape[i] *= a
+                max_shape[i] *= b
+                i += 1
+        else:
+            for i, a in enumerate(multiples_w):
+                x_shp[i] *= a
+                max_shape[i] *= a
+                min_shape[i] *= a
+            if x['value'] is not None:
+                value = Tensor(np.tile(x['value'].asnumpy(), multiples_w))
+        out_shape = {
+            'shape': x_shp,
+            'max_shape': max_shape,
+            'min_shape': min_shape
+        }
+        return out_shape, value
+
+    def __infer__(self, x, multiples):
+        multiples_v = multiples['value']
+        if multiples_v is None:
+            if 'max_value' not in multiples or 'min_value' not in multiples:
+                if len(multiples['shape']) != 1:
+                    raise ValueError(f'For \'{self.name}\', the dim of multiples must be 1.')
+                rank = max(len(x['shape']), multiples['shape'][0])
+                out_shape = [-1] * rank
+                return {
+                    'shape': out_shape,
+                    'dtype': x['dtype'],
+                    'value': None,
+                    'max_shape': [1] * rank,
+                    'min_shape': [1] * rank
+                }
+            out_shape, value = self._get_shape_and_range(x, multiples)
+            max_shape = out_shape.get('max_shape', None)
+            min_shape = out_shape.get('min_shape', None)
+            shape = out_shape.get('shape', None)
+            return {
+                'shape': shape,
                 'dtype': x['dtype'],
-                'value': value}
+                'value': value,
+                'max_shape': max_shape,
+                'min_shape': min_shape
+            }
+
+        validator.check_value_type(
+            "multiples", multiples_v, [tuple], self.name)
+        for i, multiple in enumerate(multiples_v):
+            validator.check_positive_int(
+                multiple, "multiples[%d]" % i, self.name)
+        validator.check_value_type(
+            "x[\'dtype\']", x["dtype"], mstype.tensor_type, self.name)
+        out_shp, value = self._get_shape_and_range(x, multiples)
+        shp = out_shp.get('shape', None)
+        out = {'shape': shp,
+               'dtype': x['dtype'],
+               'value': value}
+        if 'max_shape' in x and 'min_shape' in x:
+            out['max_shape'] = out_shp.get('max_shape', None)
+            out['min_shape'] = out_shp.get('min_shape', None)
+        return out
 
 
 class UnsortedSegmentSum(PrimitiveWithInfer):
@@ -2727,6 +2824,22 @@ class Stack(PrimitiveWithInfer):
         out = {'shape': all_shape,
                'dtype': x_type[0],
                'value': infered_value}
+        if ('min_value' in value and 'max_value' in value):
+            min_value_array = []
+            max_value_array = []
+            infered_min_value = None
+            infered_max_value = None
+            for i in range(len(value['min_value'])):
+                cur_min_value = value['min_value'][i]
+                cur_max_value = value['max_value'][i]
+                min_value_array.append(np.array(cur_min_value))
+                max_value_array.append(np.array(cur_max_value))
+            infered_min_value = np.stack(min_value_array, axis=self.axis)
+            infered_max_value = np.stack(max_value_array, axis=self.axis)
+            infered_min_value = tuple(infered_min_value.tolist())
+            infered_max_value = tuple(infered_max_value.tolist())
+            out['min_value'] = infered_min_value
+            out['max_value'] = infered_max_value
         return out
 
 
@@ -2901,6 +3014,13 @@ class Slice(PrimitiveWithInfer):
         x_shape = x['shape']
         x_shp_len = len(x_shape)
         begin_v, size_v = begin['value'], size['value']
+
+        if 'max_shape' in x:
+            max_shape = x['max_shape']
+            min_shape = x['min_shape']
+        else:
+            min_shape = x['shape']
+            max_shape = x['shape']
         if begin_v is None or size_v is None:
             # if size_v is not None and begin_v is None, it should be also a dynamic output shape.
             if size_v is None:
@@ -2909,12 +3029,6 @@ class Slice(PrimitiveWithInfer):
                 out_shape = [-1] * size['shape'][0]
             else:
                 out_shape = [-1] * len(size_v)
-            if 'max_shape' in x:
-                max_shape = x['max_shape']
-                min_shape = x['min_shape']
-            else:
-                min_shape = x['shape']
-                max_shape = x['shape']
             return {'shape': out_shape,
                     'dtype': x['dtype'],
                     'value': None,
@@ -2928,19 +3042,31 @@ class Slice(PrimitiveWithInfer):
             validator.check(f'len of {key}', len(value),
                             'len x\'s dim', x_shp_len)
         size_v = list(size_v)
-        if -1 not in x_shape:
-            for i in range(x_shp_len):
-                if size_v[i] == -1:
-                    size_v[i] = x_shape[i] - begin_v[i]
-                validator.check_positive_int(size_v[i], f'input size[{i}]')
-                validator.check_non_negative_int(begin_v[i], f'input begin[{i}]')
-                if x_shape[i] < begin_v[i] + size_v[i]:
-                    y = begin_v[i] + size_v[i]
-                    raise ValueError(f"For '{self.name}', the sliced shape can not be greater than origin shape, "
-                                     f"but got sliced shape is {y}, and origin shape is {x_shape}.")
+        is_dynamic = False
+        for i in range(x_shp_len):
+            validator.check_non_negative_int(begin_v[i], f'input begin[{i}]')
+            if x_shape[i] == -1:
+                is_dynamic = True
+                continue
+            if size_v[i] == -1:
+                size_v[i] = x_shape[i] - begin_v[i]
+            validator.check_positive_int(size_v[i], f'input size[{i}]')
+            if x_shape[i] < begin_v[i] + size_v[i]:
+                y = begin_v[i] + size_v[i]
+                raise ValueError(f"For '{self.name}', the sliced shape can not be greater than origin shape, "
+                                 f"but got sliced shape is {y}, and origin shape is {x_shape}.")
+        if not is_dynamic:
+            return {'shape': size_v,
+                    'dtype': x['dtype'],
+                    'value': None}
+        if size_v[i] >= 0:
+            min_shape[i] = size_v[i]
+            max_shape[i] = size_v[i]
         return {'shape': size_v,
                 'dtype': x['dtype'],
-                'value': None}
+                'value': None,
+                'min_shape': min_shape,
+                'max_shape': max_shape}
 
 
 class Coalesce(Primitive):
@@ -4097,6 +4223,26 @@ class TensorScatterUpdate(PrimitiveWithInfer):
     def __init__(self):
         self.init_prim_io_names(inputs=['input_x', 'indices', 'updates'], outputs=['y'])
 
+    def _infer_specified_value(self, input_x_value, indices_value, updates_value):
+        """Calculate min/max value for output of TensorScatterUpdate op"""
+        if isinstance(input_x_value, tuple):
+            input_x_value = list(input_x_value)
+        if isinstance(input_x_value, (Tensor, Tensor_)):
+            input_x_value = input_x_value.asnumpy()
+        indices = indices_value.asnumpy()
+        input_x = np.array(input_x_value)
+        updates = np.array(updates_value)
+        for i, indice in enumerate(indices):
+            input_x[indice] = updates[i]
+        output = tuple(input_x.tolist())
+        return output
+
+    def _infer_min_value(self, input_x_value, indices_value, updates_value):
+        return self._infer_specified_value(input_x_value, indices_value, updates_value)
+
+    def _infer_max_value(self, input_x_value, indices_value, updates_value):
+        return self._infer_specified_value(input_x_value, indices_value, updates_value)
+
     def infer_shape(self, input_x_shape, indices_shape, updates_shape):
         if len(indices_shape) < 2:
             raise ValueError(f"For '{self.name}', the dimension of 'indices' cannot be less than 2,"
@@ -4130,8 +4276,8 @@ class TensorScatterAdd(PrimitiveWithInfer):
     Creates a new tensor by adding the values from the positions in `input_x` indicated by
     `indices`, with values from `updates`. When multiple values are given for the same
     index, the updated result will be the sum of all values. This operation is almost
-    equivalent to using ScatterNdAdd, except that the updates are applied on `Tensor`
-    instead of `Parameter`.
+    equivalent to using ScatterNdAdd, except that the updates are applied on output `Tensor`
+    instead of input `Parameter`.
 
     The last axis of `indices` is the depth of each index vectors. For each index vector,
     there must be a corresponding value in `updates`. The shape of `updates` should be
@@ -6213,7 +6359,7 @@ class GatherD(Primitive):
         self.init_prim_io_names(inputs=['x', 'dim', 'index'], outputs=['output'])
 
 
-class Identity(PrimitiveWithInfer):
+class Identity(Primitive):
     """
     Returns a Tensor with the same shape and contents as input.
 
@@ -6243,14 +6389,6 @@ class Identity(PrimitiveWithInfer):
     def __init__(self):
         """Initialize identity"""
         self.add_prim_attr('side_effect_propagate', 1)
-
-    def __infer__(self, x):
-        validator.check_subclass("x", x['dtype'], mstype.tensor, self.name)
-        validator.check_tensor_dtype_valid('x', x['dtype'], mstype.number_type + (mstype.bool_,), self.name)
-        out = {'shape': x['shape'],
-               'dtype': x['dtype'],
-               'value': None}
-        return out
 
 
 class Range(PrimitiveWithCheck):
@@ -6627,7 +6765,8 @@ class TensorScatterSub(PrimitiveWithInfer):
     Creates a new tensor by subtracting the values from the positions in `input_x` indicated by
     `indices`, with values from `updates`. When multiple values are provided for the same
     index, the result of the update will be to subtract these values respectively. This operation is almost
-    equivalent to using ScatterNdSub, except that the updates are applied on `Tensor` instead of `Parameter`.
+    equivalent to using ScatterNdSub, except that the updates are applied on output `Tensor`
+    instead of input `Parameter`.
 
     The last axis of `indices` is the depth of each index vectors. For each index vector,
     there must be a corresponding value in `updates`. The shape of `updates` should be

@@ -21,7 +21,8 @@ from types import FunctionType
 
 from mindspore import context
 from ..._c_expression import GradOperation_, HyperMap_, Map_, MultitypeFuncGraph_, Tail_, Shard_, \
-    TupleAdd_, TupleSlice_, UnpackCall_, ZipOperation_, ListAppend_, TupleGetItemTensor_, ListInsert_, ListSlice_
+    TupleAdd_, TupleSlice_, UnpackCall_, ZipOperation_, ListAppend_, TupleGetItemTensor_, ListInsert_, \
+    ListSlice_, VmapOperation_, TaylorOperation_
 from ...common import dtype as mstype
 from ...common.api import ms_function, _pynative_executor, _wrap_func
 from ..primitive import Primitive
@@ -400,6 +401,29 @@ class GradOperation(GradOperation_):
         return self.grad_fn
 
 
+class _TaylorOperation(TaylorOperation_):
+    """
+    Generate the higher order derivatives function for the input function.
+    """
+    def __init__(self):
+        """Initialize TaylorOperation."""
+        TaylorOperation_.__init__(self, 'taylorgrad')
+        self.grad_fn = None
+        self.fn = None
+
+    def __call__(self, fn):
+        if self.grad_fn is not None and self.fn == fn:
+            return self.grad_fn
+        taylor_grad_ = _TaylorOperation()
+        # If calling Grad in GRAPH_MODE or calling Grad in ms_function, do grad in GRAPH_MODE
+        @ms_function
+        def after_taylor_grad(*args):
+            return taylor_grad_(fn)(*args)
+        self.grad_fn = after_taylor_grad
+        self.fn = fn
+        return self.grad_fn
+
+
 class _Grad(GradOperation_):
     """
     A higher-order function which is used to generate the gradient function by position for the input function.
@@ -500,6 +524,29 @@ class _Grad(GradOperation_):
         return self.grad_fn
 
 
+class _Vmap(VmapOperation_):
+    """
+    A higher-order function which is used to generate the vectorizing map function.
+    """
+
+    def __init__(self):
+        """Initialize _Vmap."""
+        VmapOperation_.__init__(self, 'vmap')
+        self.vmap_fn = None
+        self.fn = None
+
+    def __call__(self, fn, in_axes=0, out_axes=0):
+        vmap_ = self
+
+        @ms_function
+        def after_vmap(*args):
+            return vmap_(fn, in_axes, out_axes)(*args)
+
+        self.vmap_fn = after_vmap
+        self.fn = fn
+        return self.vmap_fn
+
+
 class MultitypeFuncGraph(MultitypeFuncGraph_):
     """
     Generates overloaded functions.
@@ -560,7 +607,7 @@ class MultitypeFuncGraph(MultitypeFuncGraph_):
         for sigs, fn in self.entries:
             if len(sigs) != len(types):
                 continue
-            if any(not mstype.issubclass_(type_, sig) for sig, type_ in zip(sigs, types)):
+            if any(not mstype._issubclass_(type_, sig) for sig, type_ in zip(sigs, types)):  # pylint: disable=W0212
                 continue
             output = fn(*args)
             return output

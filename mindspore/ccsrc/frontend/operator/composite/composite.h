@@ -166,6 +166,17 @@ class GradOperation : public MetaFuncGraph {
 };
 using GradOperationPtr = std::shared_ptr<GradOperation>;
 
+class TaylorOperation : public MetaFuncGraph {
+ public:
+  explicit TaylorOperation(const std::string &name);
+  ~TaylorOperation() override = default;
+  MS_DECLARE_PARENT(TaylorOperation, MetaFuncGraph);
+  FuncGraphPtr GetTaylorGrad(const AnfNodePtr &k, const std::vector<AnfNodePtr> &forward_graph_params);
+
+  FuncGraphPtr GenerateFuncGraph(const AbstractBasePtrList &args_spec_list) override;
+};
+using TaylorOperationPtr = std::shared_ptr<TaylorOperation>;
+
 class ListMap {
  public:
   explicit ListMap(const std::string &name) : name_(name) { cache_.clear(); }
@@ -252,6 +263,18 @@ class Shard : public MetaFuncGraph {
 
   FuncGraphPtr GenerateFuncGraph(const AbstractBasePtrList &args_spec_list) override;
 };
+
+class VmapOperation : public MetaFuncGraph {
+ public:
+  explicit VmapOperation(const std::string &name);
+  ~VmapOperation() override = default;
+  MS_DECLARE_PARENT(VmapOperation, MetaFuncGraph)
+
+  FuncGraphPtr GetVmap(const AnfNodePtr &k, const std::vector<AnfNodePtr> &forward_graph_params);
+
+  FuncGraphPtr GenerateFuncGraph(const AbstractBasePtrList &args_spec_list) override;
+};
+using VmapOperationPtr = std::shared_ptr<VmapOperation>;
 }  // namespace prim
 }  // namespace mindspore
 

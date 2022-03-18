@@ -94,10 +94,19 @@ class RoundKernel {
 
   void InitClientVisitedNum();
 
+  void InitClientUploadLoss();
+
+  void UpdateClientUploadLoss(const float upload_loss);
+
+  float upload_loss() const;
+
  protected:
-  // Generating response data of this round. The data is allocated on the heap to ensure it's not released before sent
-  // back to worker.
-  void GenerateOutput(const std::shared_ptr<ps::core::MessageHandler> &message, const void *data, size_t len);
+  // Send response to client, and the data can be released after the call.
+  void SendResponseMsg(const std::shared_ptr<ps::core::MessageHandler> &message, const void *data, size_t len);
+  // Send response to client, and the data will be released by cb after finished send msg.
+  void SendResponseMsgInference(const std::shared_ptr<ps::core::MessageHandler> &message, const void *data, size_t len,
+                                ps::core::RefBufferRelCallback cb);
+
   // Round kernel's name.
   std::string name_;
 
@@ -114,6 +123,8 @@ class RoundKernel {
 
   std::atomic<size_t> total_client_num_;
   std::atomic<size_t> accept_client_num_;
+
+  std::atomic<float> upload_loss_;
 };
 }  // namespace kernel
 }  // namespace server

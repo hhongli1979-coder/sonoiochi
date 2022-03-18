@@ -41,6 +41,18 @@ py::function GetBpropFunction(const std::string &name) {
   return fn;
 }
 
+py::function GetTaylorRuleFunctionByObj(const py::object &obj) {
+  static const std::string get_taylor_fprop_fn = "get_taylor_fprop_fn";
+  static const std::string ad_module = "mindspore.ops._grad";
+  py::function fn = python_adapter::GetPyFn(ad_module, get_taylor_fprop_fn)(obj);
+  return fn;
+}
+
+py::function GetTaylorRuleFunction(const std::string &name) {
+  auto fn = GetTaylorRuleFunctionByObj(py::str(name));
+  return fn;
+}
+
 py::function GetComputeFunction(const std::string &name) {
   static const std::string module = "mindspore._extends.builtin_operations";
   py::module mod = py::module::import(common::SafeCStr(module));
@@ -97,5 +109,29 @@ BaseRef RunComputeFunction(const PrimitivePtr &prim, const VectorRef &args) {
   auto py_args = ConvertDatatoPyTuple(args);
   py::object obj = func(*py_args);
   return std::make_shared<PyObjectRef>(obj);
+}
+
+py::function GetVmapRuleFunctionByObj(const py::object &obj, int axis_size) {
+  constexpr char get_vmap_rule_fn[] = "get_vmap_rule";
+  constexpr char vmap_module[] = "mindspore.ops._vmap";
+  py::function fn = python_adapter::GetPyFn(vmap_module, get_vmap_rule_fn)(obj, axis_size);
+  return fn;
+}
+
+py::function GetVmapRuleFunction(const std::string &name, int axis_size) {
+  auto fn = GetVmapRuleFunctionByObj(py::str(name), axis_size);
+  return fn;
+}
+
+py::function GetVmapGeneralRuleFunction(const std::string &name, const bool is_side_effect, int axis_size) {
+  auto fn = GetVmapGeneralRuleByObj(py::str(name), is_side_effect, axis_size);
+  return fn;
+}
+
+py::function GetVmapGeneralRuleByObj(const py::object &obj, const bool is_side_effect, int axis_size) {
+  std::string get_vmap_rule_fn = is_side_effect ? "vmap_monad_rule" : "vmap_general_rule";
+  constexpr char vmap_module[] = "mindspore.ops._vmap";
+  py::function fn = python_adapter::GetPyFn(vmap_module, get_vmap_rule_fn)(obj, axis_size);
+  return fn;
 }
 }  // namespace mindspore

@@ -282,6 +282,12 @@ def dtype_to_pytype(type_):
     }[type_]
 
 
+def _issubclass_(type_, dtype):
+    if not isinstance(type_, typing.Type):
+        return False
+    return typing.is_subclass(type_, dtype)
+
+
 def issubclass_(type_, dtype):
     """
     Determine whether `type_` is a subclass of `dtype`.
@@ -294,6 +300,21 @@ def issubclass_(type_, dtype):
         bool, True or False.
     """
     logger.warning("'issubclass_' will be deprecated and removed in a future version.")
-    if not isinstance(type_, typing.Type):
-        return False
-    return typing.is_subclass(type_, dtype)
+    return _issubclass_(type_, dtype)
+
+
+def type_size_in_bytes(dtype):
+    """
+    Return type size in bytes.
+
+    Args:
+        dtype (:class:`mindspore.dtype`): MindSpore dtype.
+
+    Returns:
+        Type size in bytes.
+    """
+
+    if not isinstance(dtype, typing.Type):
+        raise TypeError("The argument `dtype` should be instance of ", typing.Type)
+    return typing.type_size_in_bytes(dtype)
+

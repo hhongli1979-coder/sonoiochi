@@ -58,8 +58,8 @@ bool StartFLJobKernel::Launch(const uint8_t *req_data, size_t len,
   if (fbb == nullptr || req_data == nullptr) {
     std::string reason = "FBBuilder builder or req_data is nullptr.";
     MS_LOG(WARNING) << reason;
-    GenerateOutput(message, reason.c_str(), reason.size());
-    return true;
+    SendResponseMsg(message, reason.c_str(), reason.size());
+    return false;
   }
 
   flatbuffers::Verifier verifier(req_data, len);
@@ -67,14 +67,8 @@ bool StartFLJobKernel::Launch(const uint8_t *req_data, size_t len,
     std::string reason = "The schema of RequestFLJob is invalid.";
     BuildStartFLJobRsp(fbb, schema::ResponseCode_RequestError, reason, false, "");
     MS_LOG(WARNING) << reason;
-    GenerateOutput(message, fbb->GetBufferPointer(), fbb->GetSize());
-    return true;
-  }
-
-  ResultCode result_code = ReachThresholdForStartFLJob(fbb);
-  if (result_code != ResultCode::kSuccess) {
-    GenerateOutput(message, fbb->GetBufferPointer(), fbb->GetSize());
-    return ConvertResultCode(result_code);
+    SendResponseMsg(message, fbb->GetBufferPointer(), fbb->GetSize());
+    return false;
   }
 
   const schema::RequestFLJob *start_fl_job_req = flatbuffers::GetRoot<schema::RequestFLJob>(req_data);
@@ -84,48 +78,65 @@ bool StartFLJobKernel::Launch(const uint8_t *req_data, size_t len,
       fbb, schema::ResponseCode_RequestError, reason, false,
       std::to_string(LocalMetaStore::GetInstance().value<uint64_t>(kCtxIterationNextRequestTimestamp)));
     MS_LOG(WARNING) << reason;
-    GenerateOutput(message, reason.c_str(), reason.size());
-    return true;
+    SendResponseMsg(message, reason.c_str(), reason.size());
+    return false;
+  }
+
+  ResultCode result_code = ReachThresholdForStartFLJob(fbb, start_fl_job_req);
+  if (result_code != ResultCode::kSuccess) {
+    SendResponseMsg(message, fbb->GetBufferPointer(), fbb->GetSize());
+    return false;
   }
 
   if (ps::PSContext::instance()->pki_verify()) {
     if (!JudgeFLJobCert(fbb, start_fl_job_req)) {
-      GenerateOutput(message, fbb->GetBufferPointer(), fbb->GetSize());
-      return true;
+      SendResponseMsg(message, fbb->GetBufferPointer(), fbb->GetSize());
+      return false;
     }
     if (!StoreKeyAttestation(fbb, start_fl_job_req)) {
-      GenerateOutput(message, fbb->GetBufferPointer(), fbb->GetSize());
-      return true;
+      SendResponseMsg(message, fbb->GetBufferPointer(), fbb->GetSize());
+      return false;
     }
   }
 
   DeviceMeta device_meta = CreateDeviceMetadata(start_fl_job_req);
   result_code = ReadyForStartFLJob(fbb, device_meta);
   if (result_code != ResultCode::kSuccess) {
-    GenerateOutput(message, fbb->GetBufferPointer(), fbb->GetSize());
-    return ConvertResultCode(result_code);
+    SendResponseMsg(message, fbb->GetBufferPointer(), fbb->GetSize());
+    return false;
   }
   PBMetadata metadata;
   *metadata.mutable_device_meta() = device_meta;
   std::string update_reason = "";
   if (!DistributedMetadataStore::GetInstance().UpdateMetadata(kCtxDeviceMetas, metadata, &update_reason)) {
-    std::string reason = "Updating device metadata failed. " + update_reason;
+    std::string reason = "Updating device metadata failed for fl id " + device_meta.fl_id();
     BuildStartFLJobRsp(
       fbb, schema::ResponseCode_OutOfTime, reason, false,
       std::to_string(LocalMetaStore::GetInstance().value<uint64_t>(kCtxIterationNextRequestTimestamp)));
-    GenerateOutput(message, fbb->GetBufferPointer(), fbb->GetSize());
-    return update_reason == kNetworkError ? false : true;
+    SendResponseMsg(message, fbb->GetBufferPointer(), fbb->GetSize());
+    return false;
   }
 
-  StartFLJob(fbb, device_meta);
   // If calling ReportCount before ReadyForStartFLJob, the result will be inconsistent if the device is not selected.
   result_code = CountForStartFLJob(fbb, start_fl_job_req);
   if (result_code != ResultCode::kSuccess) {
-    GenerateOutput(message, fbb->GetBufferPointer(), fbb->GetSize());
-    return ConvertResultCode(result_code);
+    SendResponseMsg(message, fbb->GetBufferPointer(), fbb->GetSize());
+    return false;
   }
   IncreaseAcceptClientNum();
-  GenerateOutput(message, fbb->GetBufferPointer(), fbb->GetSize());
+  auto curr_iter_num = LocalMetaStore::GetInstance().curr_iter_num();
+  auto last_iteration = curr_iter_num - 1;
+  auto cache = ModelStore::GetInstance().GetModelResponseCache(name_, curr_iter_num, last_iteration);
+  if (cache == nullptr) {
+    StartFLJob(fbb);
+    cache = ModelStore::GetInstance().StoreModelResponseCache(name_, curr_iter_num, last_iteration,
+                                                              fbb->GetBufferPointer(), fbb->GetSize());
+    if (cache == nullptr) {
+      SendResponseMsg(message, fbb->GetBufferPointer(), fbb->GetSize());
+      return false;
+    }
+  }
+  SendResponseMsgInference(message, cache->data(), cache->size(), ModelStore::GetInstance().RelModelResponseCache);
   return true;
 }
 
@@ -226,14 +237,17 @@ void StartFLJobKernel::OnFirstCountEvent(const std::shared_ptr<ps::core::Message
   Iteration::GetInstance().SetIterationRunning();
 }
 
-ResultCode StartFLJobKernel::ReachThresholdForStartFLJob(const std::shared_ptr<FBBuilder> &fbb) {
-  if (DistributedCountService::GetInstance().CountReachThreshold(name_)) {
+ResultCode StartFLJobKernel::ReachThresholdForStartFLJob(const std::shared_ptr<FBBuilder> &fbb,
+                                                         const schema::RequestFLJob *start_fl_job_req) {
+  MS_ERROR_IF_NULL_W_RET_VAL(start_fl_job_req, ResultCode::kFail);
+  MS_ERROR_IF_NULL_W_RET_VAL(start_fl_job_req->fl_id(), ResultCode::kFail);
+  if (DistributedCountService::GetInstance().CountReachThreshold(name_, start_fl_job_req->fl_id()->str())) {
     std::string reason = "Current amount for startFLJob has reached the threshold. Please startFLJob later.";
     BuildStartFLJobRsp(
       fbb, schema::ResponseCode_OutOfTime, reason, false,
       std::to_string(LocalMetaStore::GetInstance().value<uint64_t>(kCtxIterationNextRequestTimestamp)));
     MS_LOG(DEBUG) << reason;
-    return ResultCode::kSuccessAndReturn;
+    return ResultCode::kFail;
   }
   return ResultCode::kSuccess;
 }
@@ -260,7 +274,7 @@ ResultCode StartFLJobKernel::ReadyForStartFLJob(const std::shared_ptr<FBBuilder>
   std::string reason = "";
   if (device_meta.data_size() < 1) {
     reason = "FL job data size is not enough.";
-    ret = ResultCode::kSuccessAndReturn;
+    ret = ResultCode::kFail;
   }
   if (ret != ResultCode::kSuccess) {
     BuildStartFLJobRsp(
@@ -273,22 +287,23 @@ ResultCode StartFLJobKernel::ReadyForStartFLJob(const std::shared_ptr<FBBuilder>
 
 ResultCode StartFLJobKernel::CountForStartFLJob(const std::shared_ptr<FBBuilder> &fbb,
                                                 const schema::RequestFLJob *start_fl_job_req) {
-  MS_ERROR_IF_NULL_W_RET_VAL(start_fl_job_req, ResultCode::kSuccessAndReturn);
-  MS_ERROR_IF_NULL_W_RET_VAL(start_fl_job_req->fl_id(), ResultCode::kSuccessAndReturn);
+  MS_ERROR_IF_NULL_W_RET_VAL(start_fl_job_req, ResultCode::kFail);
+  MS_ERROR_IF_NULL_W_RET_VAL(start_fl_job_req->fl_id(), ResultCode::kFail);
 
   std::string count_reason = "";
   if (!DistributedCountService::GetInstance().Count(name_, start_fl_job_req->fl_id()->str(), &count_reason)) {
-    std::string reason = "Counting start fl job request failed. Please retry later.";
+    std::string reason =
+      "Counting start fl job request failed for fl id " + start_fl_job_req->fl_id()->str() + ", Please retry later.";
     BuildStartFLJobRsp(
       fbb, schema::ResponseCode_OutOfTime, reason, false,
       std::to_string(LocalMetaStore::GetInstance().value<uint64_t>(kCtxIterationNextRequestTimestamp)));
     MS_LOG(WARNING) << reason;
-    return count_reason == kNetworkError ? ResultCode::kFail : ResultCode::kSuccessAndReturn;
+    return ResultCode::kFail;
   }
   return ResultCode::kSuccess;
 }
 
-void StartFLJobKernel::StartFLJob(const std::shared_ptr<FBBuilder> &fbb, const DeviceMeta &) {
+void StartFLJobKernel::StartFLJob(const std::shared_ptr<FBBuilder> &fbb) {
   size_t last_iteration = LocalMetaStore::GetInstance().curr_iter_num() - 1;
   auto feature_maps = ModelStore::GetInstance().GetModelByIterNum(last_iteration);
   if (feature_maps.empty()) {

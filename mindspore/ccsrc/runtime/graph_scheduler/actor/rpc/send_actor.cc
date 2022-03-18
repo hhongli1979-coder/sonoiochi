@@ -42,6 +42,7 @@ bool SendActor::ConnectServer() {
     if (!client_->Connect(server_url)) {
       MS_LOG(EXCEPTION) << "Failed to connect to server of actor " << peer_actor_id << ", server_url: " << server_url;
     }
+    MS_LOG(INFO) << "Successfully connect to server " << server_url;
     peer_actor_urls_[peer_actor_id] = server_url;
   }
   return true;
@@ -68,7 +69,7 @@ void SendActor::SendOutput(OpContext<DeviceTensor> *const context) {
     std::string peer_server_url = peer.second;
     auto message = BuildRpcMessage(send_output, peer_server_url);
     MS_ERROR_IF_NULL_WO_RET_VAL(message);
-    client_->Send(std::move(message));
+    client_->SendAsync(std::move(message));
   }
 }
 

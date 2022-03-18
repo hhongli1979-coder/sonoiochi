@@ -91,6 +91,9 @@ table RequestUpdateModel{
   feature_map:[FeatureMap];
   timestamp:string;
   signature:[ubyte];
+  upload_loss:float;
+  sign:int;
+  index_array:[int];
 }
 
 table ResponseUpdateModel{

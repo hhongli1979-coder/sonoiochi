@@ -34,12 +34,13 @@
 #include "ps/core/recovery_base.h"
 #include "ps/core/communicator/task_executor.h"
 #include "ps/core/communicator/communicator_base.h"
+#include "include/backend/visible.h"
 
 namespace mindspore {
 namespace ps {
 namespace core {
 class FollowerScaler;
-class AbstractNode : public Node {
+class BACKEND_EXPORT AbstractNode : public Node {
  public:
   AbstractNode()
       : heart_beat_thread_(nullptr),
@@ -198,7 +199,7 @@ class AbstractNode : public Node {
   bool CheckSchedulerTimeout() const;
   bool Disconnect(const std::shared_ptr<TcpClient> &client, const uint32_t &timeout);
   bool WaitForDisconnect(const uint32_t &timeout);
-  bool InitClientToScheduler();
+  virtual bool InitClientToScheduler();
   void InitClientToServer();
   const std::shared_ptr<TcpClient> &GetOrCreateTcpClient(const uint32_t &rank_id,
                                                          const NodeRole &role = NodeRole::SERVER);
