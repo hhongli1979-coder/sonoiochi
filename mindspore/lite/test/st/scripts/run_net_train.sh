@@ -215,7 +215,7 @@ function Run_x86() {
           continue
         fi
         local model_prefix=${line_array[0]}
-        
+        local bb_model_file=""
         local log_suffix="_train"
         parse_line x86
         if [[ "$?" == "1" ]]; then continue; fi
@@ -332,16 +332,17 @@ function Run_arm() {
     echo "cd ${tmp_dir}" > ${adb_cmd_file}
     echo 'chmod 777 benchmark_train' >> ${adb_cmd_file}
     adb -s ${device_id} shell < ${adb_cmd_file}
-
     local fail=0
     # Run mindir converted train models:
     while read line; do
         local line_array
+        local bb_model_file=""
         LFS=" " read -r -a line_array <<< ${line}
         if [[ ${line_array[0]} == \#* || ${line_array[0]} == "" ]]; then
           continue
         fi
         parse_line $1
+        if [[ "$?" == "1" ]]; then continue; fi
         local model_prefix=${line_array[0]}
         if [[ ${expression} == "1" ]]; then
           model_prefix=${model_prefix}_expr
@@ -352,7 +353,6 @@ function Run_arm() {
         local export_file="${tmp_dir}/${model_name}_tod"
         local inference_file="${tmp_dir}/${model_name}_infer"
         local model_file="${model_name}.ms"
-        local bb_model_file=""
         if [[ "${enable_transfer}" == "1" ]]; then
             model_file="${model_prefix}_head.ms"
             bb_model_file="${model_prefix}_bb.ms"

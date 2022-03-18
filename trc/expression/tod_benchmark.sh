@@ -82,11 +82,14 @@ case "${test_case}" in
       backend=x86_train
       run_script
       ;;
-   6) 
+   6)
       backend=arm64_train
       run_script_lock
       ;;
-   
+   7) 
+     backend=arm32_train
+     run_script_lock
+     ;;
 esac
 
 

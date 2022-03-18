@@ -52,7 +52,7 @@ void *DefaultAllocator::Malloc(size_t size) {
     return nullptr;
   }
   if (this->total_size_ >= lite::GetMaxMallocSize()) {
-    MS_LOG(ERROR) << "Memory pool is exhausted";
+    MS_LOG(ERROR) << "Memory pool is exhausted " << total_size_ << ">=" << lite::GetMaxMallocSize();
     return nullptr;
   }
   Lock();
