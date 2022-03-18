@@ -43,11 +43,11 @@ void WorkerNode::Initialize() {
   config_ = std::make_unique<FileConfiguration>(PSContext::instance()->config_file_path());
   MS_EXCEPTION_IF_NULL(config_);
   if (!config_->Initialize()) {
-    MS_LOG(INFO) << "The config file is empty, then init node by context.";
-    InitNodeNum();
+    MS_LOG(EXCEPTION) << "The config file is empty.";
   } else {
+    InitNodeNum();
     if (!Recover()) {
-      MS_LOG(WARNING) << "Recover the worker node is failed.";
+      MS_LOG(DEBUG) << "Recover the worker node is failed.";
     }
   }
   InitServerHandler();
