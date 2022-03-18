@@ -73,19 +73,19 @@ TEST_F(TestPynativeExecute, TestCreateContext) {
   ASSERT_EQ(ctx3->backend_policy(), "vm");
   ASSERT_EQ(ctx3->get_param<std::string>(MS_CTX_DEVICE_TARGET), "CPU");
 
-  ctx3->set_backend_policy("ge_only");
+  ctx3->set_backend_policy("ge");
   ctx3->set_param<std::string>(MS_CTX_DEVICE_TARGET, "GPU");
   auto ctx4 = MsContext::GetInstance();
 
   ASSERT_EQ(ctx3.get(), ctx4.get());
-  ASSERT_EQ(ctx4->backend_policy(), "ge_only");
+  ASSERT_EQ(ctx4->backend_policy(), "ge");
   ASSERT_EQ(ctx4->get_param<std::string>(MS_CTX_DEVICE_TARGET), "GPU");
 }
 
 TEST_F(TestPynativeExecute, TestDefaultContext) {
   auto ctx = MsContext::GetInstance();
 
-  ASSERT_EQ(std::string(ctx->backend_policy()), "ge_only");
+  ASSERT_EQ(std::string(ctx->backend_policy()), "ge");
 
   auto ctx2 = MsContext::GetInstance();
 

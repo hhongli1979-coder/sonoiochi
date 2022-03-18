@@ -196,7 +196,7 @@ class _Context:
     def set_backend_policy(self, policy):
         success = self._context_handle.set_backend_policy(policy)
         if not success:
-            raise RuntimeError("Backend policy must be one of values in ['ge', 'vm', 'ms']. "
+            raise RuntimeError("Backend policy must be one of values in ['ge', 'vm']. "
                                "But got {}.".format(policy))
 
     def set_save_graphs_path(self, save_graphs_path):

@@ -29,11 +29,7 @@ std::atomic<bool> thread_1_must_end(false);
 MsContext::DeviceSeter MsContext::seter_ = nullptr;
 MsContext::DeviceTypeSeter MsContext::device_type_seter_ = nullptr;
 std::shared_ptr<MsContext> MsContext::inst_context_ = nullptr;
-std::map<std::string, MsBackendPolicy> MsContext::policy_map_ = {{"ge", kMsBackendGePrior},
-                                                                 {"vm", kMsBackendVmOnly},
-                                                                 {"ms", kMsBackendMsPrior},
-                                                                 {"ge_only", kMsBackendGeOnly},
-                                                                 {"vm_prior", kMsBackendVmPrior}};
+std::map<std::string, MsBackendPolicy> MsContext::policy_map_ = {{"vm", kMsBackendVmOnly}, {"ge", kMsBackendGeOnly}};
 
 MsContext::MsContext(const std::string &policy, const std::string &target) {
 #ifndef ENABLE_SECURITY

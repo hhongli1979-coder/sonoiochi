@@ -20,7 +20,7 @@ set(CPACK_OSX_DEPLOYMENT_TARGET ${CMAKE_OSX_DEPLOYMENT_TARGET})
 
 
 if(ENABLE_CPU)
-    set(CPACK_MS_BACKEND "ms")
+    set(CPACK_MS_BACKEND "vm")
     set(CPACK_MS_TARGET "cpu")
     if(BUILD_DEV_MODE)
         set(CPACK_MS_PACKAGE_NAME "mindspore-dev")

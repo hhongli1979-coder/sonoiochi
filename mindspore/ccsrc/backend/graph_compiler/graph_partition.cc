@@ -32,7 +32,6 @@
 #include "include/transform/graph_ir/convert.h"
 #endif
 namespace mindspore {
-const char kMsConvert[] = "ms";
 const char kMsVm[] = "vm";
 const char kGeVm[] = "ge";
 namespace compile {
@@ -477,29 +476,6 @@ void RemoveUselessDependency(const std::vector<GraphSegmentPtr> *segments) {
   }
 }
 
-bool IsSubGraph(const AnfNodePtr &node) {
-  MS_EXCEPTION_IF_NULL(node);
-  if (node->isa<CNode>()) {
-    auto cnode = node->cast<CNodePtr>();
-    auto &inputs = cnode->inputs();
-    if (inputs.empty()) {
-      MS_LOG(EXCEPTION) << "Inputs of apply node is empty";
-    }
-
-    AnfNodePtr fn = inputs[0];
-    if (!IsValueNode<Primitive>(fn)) {
-      return false;
-    }
-    auto node_prim = GetValueNode<PrimitivePtr>(fn);
-    if (node_prim->name() == prim::kPrimPartial->name()) {
-      return true;
-    }
-  } else if (IsValueNode<FuncGraph>(node)) {
-    return true;
-  }
-  return false;
-}
-
 void AddSegment(const std::vector<AnfNodePtr> &nodes, std::vector<GraphSegmentPtr> *segments,
                 std::map<AnfNodePtr, GraphSegmentPtr> *node_to_segment) {
   MS_EXCEPTION_IF_NULL(segments);
@@ -644,13 +620,6 @@ bool GraphPartition::IsCut(const AnfNodePtr &node) {
           auto ms_context = MsContext::GetInstance();
           MS_EXCEPTION_IF_NULL(ms_context);
           ms_context->set_param<bool>(MS_CTX_ENABLE_PYNATIVE_HOOK, true);
-        }
-        if (backend_name_ == kMsConvert && prim->name() == prim::kPrimMakeTuple->name()) {
-          if (inputs.size() <= 1) {
-            return false;
-          }
-          auto ret = IsSubGraph(inputs[1]);
-          return ret;
         }
         return true;
       }

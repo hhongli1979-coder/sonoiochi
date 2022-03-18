@@ -1299,7 +1299,7 @@ bool InitExecDataset(const std::string &queue_name, int64_t iter_num, int64_t ba
   if (iter_num == -1) {
     iter_num = INT32_MAX;
   }
-  if (name == kMsConvert || name == kMsVm) {
+  if (name == kMsVm) {
     return InitExecDatasetVm(queue_name, iter_num, batch_size, types, shapes, input_indexes, need_run);
   }
   std::string backend = ms_context->backend_policy();
@@ -1442,9 +1442,7 @@ void InitHccl() {
     return;
   }
 #endif
-
   mindspore::python_adapter::set_python_env_flag(true);
-  uint32_t device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
 #if ENABLE_D
   bool task_sink = true;
   auto single_op = common::GetEnv(kGraphOpRun);
@@ -1459,27 +1457,13 @@ void InitHccl() {
     }
     auto rank_id = HcclCollectiveGroup::instance().GetRankId(kHcclWorldGroup);
     common::SetEnv(kRankID, std::to_string(rank_id).c_str());
-    device_id = IntToUint(HcclCollectiveGroup::instance().GetDeviceId());
+    uint32_t device_id = IntToUint(HcclCollectiveGroup::instance().GetDeviceId());
     ms_context->set_param<uint32_t>(MS_CTX_DEVICE_ID, device_id);
     ms_context->set_param<bool>(MS_CTX_ENABLE_TASK_SINK, false);
   }
 #endif
-  std::string device_name = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
   ms_context->set_param<bool>(MS_CTX_ENABLE_HCCL, true);
-  if (ms_context->backend_policy() == "ms" &&
-      ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice) {
-    auto runtime_instance = device::KernelRuntimeManager::Instance().GetKernelRuntime(device_name, device_id);
-    MS_EXCEPTION_IF_NULL(runtime_instance);
-#ifndef ENABLE_SECURITY
-    runtime_instance->PreInit();
-#endif
-    (void)context::OpenTsd(ms_context);
-    if (!runtime_instance->Init()) {
-      MS_LOG(EXCEPTION) << "Runtime init failed.";
-    }
-  } else {
-    (void)context::OpenTsd(ms_context);
-  }
+  (void)context::OpenTsd(ms_context);
 }
 
 void FinalizeHccl() {

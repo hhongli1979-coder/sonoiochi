@@ -247,7 +247,7 @@ session::SessionPtr GetCurrentSession(const std::string &device_target, uint32_t
 compile::MindRTBackendPtr GetMindRtBackend(const std::string &device_target, uint32_t device_id) {
   auto iter = kMindRtBackends.find(device_target);
   if (iter == kMindRtBackends.end()) {
-    auto backend = std::make_shared<compile::MindRTBackend>("ms", device_target, device_id);
+    auto backend = std::make_shared<compile::MindRTBackend>("vm", device_target, device_id);
     MS_EXCEPTION_IF_NULL(backend);
     kMindRtBackends[device_target] = backend;
     return backend;

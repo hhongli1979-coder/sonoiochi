@@ -42,7 +42,7 @@ std::map<DataType, size_t> kDtypeMap = {
 
 std::shared_ptr<compile::MsBackend> CreateBackend(const std::shared_ptr<AclModelOptions> &options) {
   MS_EXCEPTION_IF_NULL(options);
-  return std::make_shared<AclBackend>(kMsConvert, kDavinciMultiGraphInferenceDevice, options);
+  return std::make_shared<AclBackend>(kMsVm, kDavinciMultiGraphInferenceDevice, options);
 }
 
 bool HasMultiGraph(const FuncGraphPtr &fg) {
