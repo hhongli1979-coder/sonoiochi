@@ -13,12 +13,10 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifdef SERVER_INFERENCE
 #include "src/pack_weight_manager.h"
 namespace mindspore::lite {
 namespace {
 constexpr size_t kMemAliginSize = 64;
-
 size_t RoundMemSize(size_t size) { return (size + kMemAliginSize - 1) & (~(kMemAliginSize - 1)); }
 }  // namespace
 PackWeightManager *PackWeightManager::GetInstance() {
@@ -206,4 +204,3 @@ PackWeightManager::~PackWeightManager() {
   buf_model_weight_.clear();
 }
 }  // namespace mindspore::lite
-#endif
