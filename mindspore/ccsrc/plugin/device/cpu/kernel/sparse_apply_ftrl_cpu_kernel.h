@@ -22,7 +22,7 @@
 
 namespace mindspore {
 namespace kernel {
-class SparseApplyFtrlCpuKernelMod : public SparseOptimizerCpuKernelMod {
+class BACKEND_EXPORT SparseApplyFtrlCpuKernelMod : public SparseOptimizerCpuKernelMod {
  public:
   SparseApplyFtrlCpuKernelMod() = default;
   ~SparseApplyFtrlCpuKernelMod() override = default;
@@ -37,7 +37,6 @@ class SparseApplyFtrlCpuKernelMod : public SparseOptimizerCpuKernelMod {
   float l2_{0.0};
   float lr_power_{0.0};
 
- protected:
   std::vector<KernelAttr> GetOpSupport() override {
     static std::vector<KernelAttr> support_list = {KernelAttr()
                                                      .AddInputAttr(kNumberTypeFloat32)

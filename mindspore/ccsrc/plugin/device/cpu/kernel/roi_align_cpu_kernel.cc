@@ -240,7 +240,7 @@ void ROIAlignCpuKernelFunc<T>::bin_box(int thread_idx, const T *roi_boxes, int r
   const T *roi_box = roi_boxes + (*n) * roi_cols;
   int roi_batch_ind = 0;
   if (roi_cols == ROIS_COLS) {
-    roi_batch_ind = FloatToInt(rint(static_cast<float>(roi_box[0]) + eps));
+    roi_batch_ind = FloatToInt(rintf(static_cast<float>(roi_box[0]) + eps));
     roi_box++;
   }
 
@@ -298,8 +298,8 @@ void ROIAlignCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
 
 std::vector<KernelAttr> ROIAlignCpuKernelMod::GetOpSupport() {
   std::vector<KernelAttr> support_list;
-  std::transform(kernel_attr_list.begin(), kernel_attr_list.end(), std::back_inserter(support_list),
-                 [](const std::pair<KernelAttr, SpecializeROIAlignFuncCreator> &pair) { return pair.first; });
+  (void)std::transform(kernel_attr_list.begin(), kernel_attr_list.end(), std::back_inserter(support_list),
+                       [](const std::pair<KernelAttr, SpecializeROIAlignFuncCreator> &pair) { return pair.first; });
 
   return support_list;
 }

@@ -31,9 +31,66 @@
 #include "frontend/parallel/auto_parallel/graph_costmodel.h"
 #include "include/common/utils/parallel_context.h"
 #include "utils/log_adapter.h"
+#include "include/common/debug/anf_dump_utils.h"
 
 namespace mindspore {
 namespace parallel {
+namespace {
+struct InStrategyValueRegister {
+  InStrategyValueRegister() {
+    AnfDumpHandler::SetInStrategyValueHandler([](const std::shared_ptr<AnfNode> &node) -> ValuePtr {
+      auto operator_info = node->user_data<parallel::OperatorInfo>();
+      if (operator_info == nullptr) {
+        return nullptr;
+      }
+
+      auto in_strategy = operator_info->strategy();
+      if (in_strategy == nullptr) {
+        return nullptr;
+      }
+
+      return MakeValue(in_strategy->GetInputDim());
+    });
+  }
+} in_regist;
+
+struct InStrategyStageValueRegister {
+  InStrategyStageValueRegister() {
+    AnfDumpHandler::SetInStrategyStageValueHandler([](const std::shared_ptr<AnfNode> &node) -> ValuePtr {
+      auto operator_info = node->user_data<parallel::OperatorInfo>();
+      if (operator_info == nullptr) {
+        return nullptr;
+      }
+
+      auto in_strategy = operator_info->strategy();
+      if (in_strategy == nullptr) {
+        return nullptr;
+      }
+
+      return MakeValue(in_strategy->GetInputStage());
+    });
+  }
+} in_stage_regist;
+
+struct OutStrategyValueRegister {
+  OutStrategyValueRegister() {
+    AnfDumpHandler::SetOutStrategyValueHandler([](const std::shared_ptr<AnfNode> &node) -> ValuePtr {
+      auto operator_info = node->user_data<parallel::OperatorInfo>();
+      if (operator_info == nullptr) {
+        return nullptr;
+      }
+
+      auto in_strategy = operator_info->out_strategy();
+      if (in_strategy == nullptr) {
+        return nullptr;
+      }
+
+      return MakeValue(in_strategy->GetInputDim());
+    });
+  }
+} out_regist;
+}  // namespace
+
 std::string StrategyToString(const Strategys &strategy) {
   std::string strategy_str = "";
   strategy_str += "(";
@@ -1460,21 +1517,22 @@ Status GenerateStrategiesForDependentInputs(int64_t stage_id, const Shapes &inpu
     return FAILED;
   }
 
-  std::transform(tmp_sp_vector.begin(), tmp_sp_vector.end(), std::back_inserter(*sp),
-                 [stage_id, &indices_mp, &splittable_inputs](const StrategyPtr &sp) {
-                   auto tmp_strategy = sp->GetInputDim().at(0);
-                   Strategys strategies(splittable_inputs);
-                   for (size_t i = 0; i < strategies.size(); ++i) {
-                     for (size_t j = 0; j < strategies[i].size(); ++j) {
-                       if (splittable_inputs[i][j] == 0) {
-                         strategies[i][j] = 1;
-                       } else {
-                         strategies[i][j] = tmp_strategy[indices_mp[splittable_inputs[i][j]]];
-                       }
-                     }
-                   }
-                   return std::make_shared<Strategy>(stage_id, strategies);
-                 });
+  (void)std::transform(tmp_sp_vector.begin(), tmp_sp_vector.end(), std::back_inserter(*sp),
+                       [stage_id, &indices_mp, &splittable_inputs](const StrategyPtr &sp) {
+                         auto sp_strategies = sp->GetInputDim();
+                         auto sp_sub_strategy = sp_strategies.at(0);
+                         Strategys strategies(splittable_inputs);
+                         for (size_t i = 0; i < strategies.size(); ++i) {
+                           for (size_t j = 0; j < strategies[i].size(); ++j) {
+                             if (splittable_inputs[i][j] == 0) {
+                               strategies[i][j] = 1;
+                             } else {
+                               strategies[i][j] = sp_sub_strategy[indices_mp[splittable_inputs[i][j]]];
+                             }
+                           }
+                         }
+                         return std::make_shared<Strategy>(stage_id, strategies);
+                       });
   return SUCCESS;
 }
 

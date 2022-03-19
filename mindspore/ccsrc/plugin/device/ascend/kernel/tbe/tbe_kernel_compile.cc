@@ -36,7 +36,7 @@
 #include "include/common/utils/anfalgo.h"
 #include "backend/common/session/kernel_build_client.h"
 #include "common/util/error_manager/error_manager.h"
-#include "debug/anf_ir_dump.h"
+#include "include/common/debug/anf_ir_dump.h"
 #include "frontend/operator/ops.h"
 #include "utils/ms_context.h"
 #include "utils/ms_utils.h"
@@ -117,7 +117,7 @@ void ReportToErrorManager(const string &message) {
   }
   const auto &error_code = GetJsonValue<std::string>(exception_message, kErrorCode);
   std::map<std::string, std::string> arg_map;
-  for (auto it = exception_message.begin(); it != exception_message.end(); it++) {
+  for (auto it = exception_message.begin(); it != exception_message.end(); ++it) {
     const std::string arg_key = it.key();
     if (it.key() == kErrorCode) {
       continue;
@@ -529,7 +529,7 @@ void TbeKernelCompileManager::Query(const std::string &type) {
     if (!task_map_.empty()) {
       if (query_cnt % KSleepInterval == 0) {
         MS_LOG(INFO) << "Querying Parallel Compilation Job. Current Query Count: " << query_cnt;
-        sleep(KSleepSeconds);
+        (void)sleep(KSleepSeconds);
       }
     }
   }
@@ -669,7 +669,7 @@ void TbeKernelCompileManager::DistributePreBuildTask(const std::vector<CNodePtr>
     SaveTaskInfo(is_dynamic, build_json, json_name, full_name, task_id, INT64_MAX);
 
     // save pair<task_id, node> for exception print and get node trace
-    (void)job_id_to_node_.insert(std::pair<int, CNodePtr>(task_id, node));
+    (void)job_id_to_node_.emplace(std::pair<int, CNodePtr>(task_id, node));
     // start compile
     auto build_result = DispatchCompileTask(build_json);
     auto json_obj = TurnStrToJson(build_result);
@@ -730,7 +730,7 @@ void TbeKernelCompileManager::DistributeCompileTask(const std::vector<CNodePtr> 
     SaveTaskInfo(is_dynamic, build_json, json_name, full_name, task_id, INT64_MAX);
 
     // save pair<task_id, node> for exception print and get node trace
-    (void)job_id_to_node_.insert(std::pair<int, CNodePtr>(task_id, node));
+    (void)job_id_to_node_.emplace(std::pair<int, CNodePtr>(task_id, node));
     // start compile
     auto build_result = DispatchCompileTask(build_json);
     auto json_obj = TurnStrToJson(build_result);

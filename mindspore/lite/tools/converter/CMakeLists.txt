@@ -125,13 +125,25 @@ set(LITE_SRC ${API_SRC}
         ${SRC_DIR}/huffman_decode.cc
         ${SRC_DIR}/delegate/tensorrt/distribution/distribution_base.cc
         )
-if(MSLITE_ENABLE_SERVER_INFERENCE)
-set(LITE_SRC
+if(MSLITE_ENABLE_BFC_MEMORY)
+    set(LITE_SRC
         ${LITE_SRC}
-        ${SRC_DIR}/pack_weight_manager.cc
         ${SRC_DIR}/runtime/dynamic_mem_allocator.cc
         ${SRC_DIR}/runtime/dynamic_mem_manager.cc
         ${SRC_DIR}/runtime/numa_adapter.cc
+        )
+endif()
+
+if(MSLITE_ENABLE_SHARING_MODEL_WEIGHT)
+    set(LITE_SRC
+        ${LITE_SRC}
+        ${SRC_DIR}/pack_weight_manager.cc
+        )
+endif()
+
+if(MSLITE_ENABLE_DYNAMIC_THREAD_DISTRIBUTE)
+    set(LITE_SRC
+        ${LITE_SRC}
         ${SRC_DIR}/thread_cost_model.cc
         )
 endif()
@@ -208,6 +220,8 @@ add_dependencies(converter_src_mid fbs_src fbs_inner_src)
 
 add_library(ccsrc_src_mid OBJECT ${CCSRC_SRC})
 add_dependencies(ccsrc_src_mid fbs_src fbs_inner_src)
+target_compile_definitions(ccsrc_src_mid PRIVATE BACKEND_DLL)
+target_compile_definitions(converter_src_mid PRIVATE BACKEND_DLL)
 
 add_executable(converter_lite
         main.cc
@@ -223,12 +237,19 @@ if(MSLITE_GPU_BACKEND STREQUAL opencl)
     target_link_libraries(converter_lite PRIVATE opencl_kernel_mid)
 endif()
 
+if(MSLITE_ENABLE_FP16)
+    target_link_libraries(converter_lite PRIVATE
+        nnacl_fp16_mid
+        )
+endif()
+
 target_link_libraries(converter_lite PRIVATE
         ccsrc_src_mid
         converter_src_mid
         cpu_ops_mid
         nnacl_mid
         cpu_kernel_mid
+        cast_for_converter_mid
         tflite_parser_mid
         tf_parser_mid
         caffe_parser_mid

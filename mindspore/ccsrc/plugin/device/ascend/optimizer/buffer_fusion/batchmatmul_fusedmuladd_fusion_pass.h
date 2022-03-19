@@ -29,16 +29,16 @@ namespace mindspore {
 namespace opt {
 class BatchMatmulFusedMulAddFusionPass : public FusionBasePass {
  public:
-  explicit BatchMatmulFusedMulAddFusionPass(FusionIdAllocatorPtr idAllocator)
+  explicit BatchMatmulFusedMulAddFusionPass(const FusionIdAllocatorPtr &idAllocator)
       : FusionBasePass("BatchMatmulFusedMulAddFusionPass", idAllocator) {
     PassSwitchManager::GetInstance().RegistLicPass(name(), OptPassEnum::BatchMatmulFusedMulAddFusionPass);
   }
   ~BatchMatmulFusedMulAddFusionPass() override = default;
-  void MatchSingleFusionPattern(const session::KernelGraph &kernel_graph, FusedNodeRecord *candidate_fusion) override;
 
  private:
   void MatchBatchMatmulFusedMulAdd(const CNodePtr &cnode, const session::KernelGraph &kernel_graph,
                                    FusedNodeRecord *candidate_fusion);
+  void MatchSingleFusionPattern(const session::KernelGraph &kernel_graph, FusedNodeRecord *candidate_fusion) override;
 };
 }  // namespace opt
 }  // namespace mindspore

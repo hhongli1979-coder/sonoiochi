@@ -34,7 +34,7 @@
 #include "ir/graph_utils.h"
 #include "utils/ms_context.h"
 #include "utils/trace_base.h"
-#include "mindspore/ccsrc/debug/common.h"
+#include "mindspore/ccsrc/include/common/debug/common.h"
 
 namespace mindspore {
 namespace kernel {
@@ -156,7 +156,7 @@ std::string GetCompilerCachePath() {
     config_path = "./";
   } else {
     config_path = std::string(value);
-    FileUtils::CreateNotExistDirs(config_path);
+    (void)FileUtils::CreateNotExistDirs(config_path);
     if (config_path[config_path.length() - 1] != '/') {
       config_path += "/";
     }

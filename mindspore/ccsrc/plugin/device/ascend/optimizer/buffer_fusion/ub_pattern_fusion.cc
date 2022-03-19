@@ -25,7 +25,7 @@
 #include "kernel/common_utils.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_kernel_compile.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_utils.h"
-#include "debug/anf_ir_dump.h"
+#include "include/common/debug/anf_ir_dump.h"
 #include "backend/common/optimizer/helper.h"
 
 namespace mindspore {
@@ -187,18 +187,14 @@ void ReplaceOldNode(mindspore::HashMap<int64_t, BufferFusionInfo_t> *buffer_fusi
   MS_EXCEPTION_IF_NULL(manager);
   auto buffer_fusion_info = (*buffer_fusion_infos)[fusion_id];
   if (buffer_fusion_info.outputs_list.size() == 1) {  // single output
-    if (kernel_graph != nullptr) {
-      kernel_graph->FrontBackendlMapUpdate(buffer_fusion_info.outputs_list[0], buffer_fusion_kernel);
-    }
+    kernel_graph->FrontBackendlMapUpdate(buffer_fusion_info.outputs_list[0], buffer_fusion_kernel);
     (void)manager->Replace(buffer_fusion_info.outputs_list[0], buffer_fusion_kernel);
     ReplaceInputNodeInOtherFusionScope(buffer_fusion_infos, fusion_id, buffer_fusion_info.outputs_list[0],
                                        buffer_fusion_kernel);
   } else {  // multiple output
     for (size_t index = 0; index < buffer_fusion_info.outputs_list.size(); ++index) {
       auto tuple_item = CreateTupleGetItem(buffer_fusion_kernel, kernel_graph, index);
-      if (kernel_graph != nullptr) {
-        kernel_graph->FrontBackendlMapUpdate(buffer_fusion_info.outputs_list[index], tuple_item);
-      }
+      kernel_graph->FrontBackendlMapUpdate(buffer_fusion_info.outputs_list[index], tuple_item);
       (void)manager->Replace(buffer_fusion_info.outputs_list[index], tuple_item);
       ReplaceInputNodeInOtherFusionScope(buffer_fusion_infos, fusion_id, buffer_fusion_info.outputs_list[index],
                                          tuple_item);
@@ -206,7 +202,7 @@ void ReplaceOldNode(mindspore::HashMap<int64_t, BufferFusionInfo_t> *buffer_fusi
   }
 }
 
-void GetFusionScopeComputeNodeList(session::KernelGraph *kernel_graph,
+void GetFusionScopeComputeNodeList(const session::KernelGraph *kernel_graph,
                                    mindspore::HashMap<int64_t, BufferFusionInfo_t> *buffer_fusion_infos) {
   MS_EXCEPTION_IF_NULL(buffer_fusion_infos);
   MS_EXCEPTION_IF_NULL(kernel_graph);

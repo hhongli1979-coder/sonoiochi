@@ -32,7 +32,7 @@
 #include "frontend/operator/composite/composite.h"
 #include "utils/ms_context.h"
 #include "utils/interpret_node_recorder.h"
-#include "debug/trace.h"
+#include "pipeline/jit/debug/trace.h"
 #include "mindspore/core/ir/cell.h"
 #include "include/common/utils/utils.h"
 
@@ -233,7 +233,7 @@ void Parser::TransformParallelCall() {
       MS_LOG(DEBUG) << "The latter graph is handled before, " << latter_call_graph->ToString();
       continue;
     }
-    latter_call_graphs_set.emplace(latter_call_graph);
+    (void)latter_call_graphs_set.emplace(latter_call_graph);
     auto former_graph_output = former_call_graph->output();
     MS_EXCEPTION_IF_NULL(former_graph_output);
     std::vector<AnfNodePtr> inputs({latter_graph_node});
@@ -241,10 +241,10 @@ void Parser::TransformParallelCall() {
       for (size_t i = 0; i < middle_graph_output_cnode_size - 1; ++i) {
         auto getitem_input = former_call_graph->NewCNodeInOrder(
           {NewValueNode(prim::kPrimTupleGetItem), former_graph_output, NewValueNode(SizeToLong(i))});
-        inputs.emplace_back(getitem_input);
+        (void)inputs.emplace_back(getitem_input);
       }
     } else {
-      inputs.emplace_back(former_graph_output);
+      (void)inputs.emplace_back(former_graph_output);
     }
     auto new_output = former_call_graph->NewCNodeInOrder(std::move(inputs));
     former_call_graph->set_output(new_output);
@@ -1409,7 +1409,12 @@ FunctionBlockPtr Parser::ParseIf(const FunctionBlockPtr &block, const py::object
   // If the return_ is set, it has its own continuation block
   if (true_end->func_graph()->get_return() == nullptr) {
     true_end->Jump(after_block, {});
-    true_branch_graphs.second = true_end;
+    if (ignored_latter_call_graphs_.find(true_end) == ignored_latter_call_graphs_.end()) {
+      true_branch_graphs.second = true_end;
+    } else {
+      MS_LOG(DEBUG) << "Ignore the true_end block for transform to parallem call, true_block: "
+                    << true_block->ToString() << ", true_end: " << true_end->ToString();
+    }
     MS_LOG(DEBUG) << "The true_end block jump to after, true_block: " << true_block->ToString()
                   << ", true_end: " << true_end->ToString();
   }
@@ -1422,20 +1427,31 @@ FunctionBlockPtr Parser::ParseIf(const FunctionBlockPtr &block, const py::object
   // If the return_ is set, it has its own continuation block
   if (false_end->func_graph()->get_return() == nullptr) {
     false_end->Jump(after_block, {});
-    false_branch_graphs.second = false_end;
+    if (ignored_latter_call_graphs_.find(false_end) == ignored_latter_call_graphs_.end()) {
+      false_branch_graphs.second = false_end;
+    } else {
+      MS_LOG(DEBUG) << "Ignore the false_end block for transform to parallem call, false_block: "
+                    << false_block->ToString() << ", false_end: " << false_end->ToString();
+    }
     MS_LOG(DEBUG) << "The false_end block jump to after, false_block: " << false_block->ToString()
                   << ", false_end: " << false_end->ToString();
   }
   block->ConditionalJump(bool_node, true_block, false_block);
 
   // Record the former, middle, latter graphs info.
+  if (true_end->func_graph()->get_return() != nullptr || false_end->func_graph()->get_return() != nullptr) {
+    MS_LOG(DEBUG) << "True_end or false_end will not call after_block, true_block: " << true_block->ToString()
+                  << ", true_end: " << true_end->ToString() << ", false_block: " << false_block->ToString()
+                  << ", false_end: " << false_end->ToString() << ", after_block: " << after_block->ToString();
+    ignored_latter_call_graphs_.insert(after_block);
+  }
   if (true_branch_graphs.second != nullptr && false_branch_graphs.second != nullptr) {
     true_branch_graphs.first = block;
-    parallel_call_graphs_.emplace_back(true_branch_graphs);
+    (void)parallel_call_graphs_.emplace_back(true_branch_graphs);
     MS_LOG(DEBUG) << "Record tail call graphs, true: {former: " << true_branch_graphs.first->func_graph()->ToString()
                   << ", middle: " << true_branch_graphs.second->func_graph()->ToString() << "}";
     false_branch_graphs.first = block;
-    parallel_call_graphs_.emplace_back(false_branch_graphs);
+    (void)parallel_call_graphs_.emplace_back(false_branch_graphs);
     MS_LOG(DEBUG) << "Record tail call graphs, false: {former: " << false_branch_graphs.first->func_graph()->ToString()
                   << ", middle: " << false_branch_graphs.second->func_graph()->ToString() << "}";
   }

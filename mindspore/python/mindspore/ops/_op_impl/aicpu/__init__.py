@@ -45,6 +45,7 @@ from .is_finite import _is_finite_aicpu
 from .is_inf import _is_inf_aicpu
 from .is_nan import _is_nan_aicpu
 from .reshape import _reshape_aicpu
+from .fill_v2 import _fill_v2_aicpu
 from .flatten import _flatten_aicpu
 from .sin import _sin_aicpu
 from .cos import _cos_aicpu
@@ -125,3 +126,7 @@ from .cummax import _cummax_aicpu
 from .floor_div import _floor_div_aicpu
 from .one_hot import _one_hot_aicpu
 from .mul_no_nan import _mul_no_nan_aicpu
+from .priority_replay_buffer import _prb_create_op_cpu
+from .priority_replay_buffer import _prb_push_op_cpu
+from .priority_replay_buffer import _prb_sample_op_cpu
+from .priority_replay_buffer import _prb_update_op_cpu

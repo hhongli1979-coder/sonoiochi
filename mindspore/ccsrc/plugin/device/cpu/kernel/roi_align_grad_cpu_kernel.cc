@@ -96,6 +96,8 @@ void AtomicAdd(T *const address, const T val) {
       AtomicAddTask<T, int64_t>(address, val);
       break;
     }
+    default:
+      MS_LOG(EXCEPTION) << "For 'ROIAlignGrad', the dtype " << typeid(T).name() << " is unsupported.";
   }
 }
 
@@ -299,7 +301,7 @@ void ROIAlignGradCpuKernelFunc<T>::bin_box(int thread_idx, const T *roi_boxes, i
   const T *roi_box = roi_boxes + (*n) * roi_cols;
   int roi_batch_ind = 0;
   if (roi_cols == ROIS_COLS) {
-    roi_batch_ind = FloatToInt(rint(static_cast<float>(roi_box[0]) + eps));
+    roi_batch_ind = FloatToInt(rintf(static_cast<float>(roi_box[0]) + eps));
     roi_box++;
   }
 
@@ -357,8 +359,8 @@ void ROIAlignGradCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
 
 std::vector<KernelAttr> ROIAlignGradCpuKernelMod::GetOpSupport() {
   std::vector<KernelAttr> support_list;
-  std::transform(kernel_attr_list.begin(), kernel_attr_list.end(), std::back_inserter(support_list),
-                 [](const std::pair<KernelAttr, SpecializeROIAlignGradFuncCreator> &pair) { return pair.first; });
+  (void)std::transform(kernel_attr_list.begin(), kernel_attr_list.end(), std::back_inserter(support_list),
+                       [](const std::pair<KernelAttr, SpecializeROIAlignGradFuncCreator> &pair) { return pair.first; });
 
   return support_list;
 }

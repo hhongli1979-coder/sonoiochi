@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -697,7 +697,7 @@ lite::LiteSession *ModelImpl::CreateLiteSession(lite::InnerContext *context) {
     delete context;
     return nullptr;
   }
-#ifdef SERVER_INFERENCE
+#ifdef BFC_MEMORY
   auto iter = config_info_.find(lite::kConfigServerInference);
   if (iter != config_info_.end()) {
     auto numa_iter = iter->second.find(lite::kConfigNUMANodeId);

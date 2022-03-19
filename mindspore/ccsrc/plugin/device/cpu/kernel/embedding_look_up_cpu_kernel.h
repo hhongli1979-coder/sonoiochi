@@ -25,7 +25,7 @@
 
 namespace mindspore {
 namespace kernel {
-class EmbeddingLookUpCpuKernelMod : public NativeCpuKernelMod {
+class BACKEND_EXPORT EmbeddingLookUpCpuKernelMod : public NativeCpuKernelMod {
  public:
   EmbeddingLookUpCpuKernelMod() {}
   ~EmbeddingLookUpCpuKernelMod() override {}
@@ -44,7 +44,6 @@ class EmbeddingLookUpCpuKernelMod : public NativeCpuKernelMod {
     return support_list;
   }
 
- protected:
   template <typename T>
   void LaunchKernel(const std::vector<kernel::AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &outputs);
 

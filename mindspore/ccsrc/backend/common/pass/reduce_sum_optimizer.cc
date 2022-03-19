@@ -91,7 +91,7 @@ AnfNodePtr ReduceSumOptimizer::NewRangeOp(const AnfNodePtr &rank_op, const Kerne
 }
 
 AnfNodePtr ReduceSumOptimizer::InsertAssistNode(const CNodePtr &cnode, const KernelGraphPtr &kernel_graph) const {
-  // the input dim is unknown, need rank + range, can not supported now; ;
+  // the input dim is unknown, need rank + range, can not supported now;
   MS_LOG(EXCEPTION)
     << "Can not support the case that input is dim unknown and axis is empty or axis contain value less 0. node: "
     << trace::DumpSourceLines(cnode);
@@ -141,7 +141,7 @@ AnfNodePtr ReduceSumOptimizer::NewAssistValueNode(const CNodePtr &cnode, const K
         for (auto &iter : value_tuple->value()) {
           auto item = GetValue<int64_t>(iter->cast<ScalarPtr>());
           if (item < 0) {
-            axes_value.emplace_back(item + x_shape->shape().size());
+            (void)axes_value.emplace_back(item + x_shape->shape().size());
           } else {
             axes_value.emplace_back(item);
           }

@@ -454,13 +454,15 @@ void TbeKernelSelect::CreateNewOpInfo(const mindspore::kernel::OpInfo &op_info, 
   op_info_new->ClearInputs();
   op_info_new->ClearOutputs();
   for (size_t i = 0; i < op_info.inputs_ptr().size(); ++i) {
-    auto input = op_info.inputs_ptr().at(i);
+    auto inputs_ptr = op_info.inputs_ptr();
+    auto input = inputs_ptr.at(i);
     auto input_new = std::make_shared<OpIOInfo>();
     CreateNewOpIOInfo(*input, support_format.input_format, i, input_new.get());
     op_info_new->add_inputs_ptr(input_new);
   }
   for (size_t j = 0; j < op_info.outputs_ptr().size(); ++j) {
-    auto output = op_info.outputs_ptr().at(j);
+    auto outputs_ptr = op_info.outputs_ptr();
+    auto output = outputs_ptr.at(j);
     auto output_new = std::make_shared<OpIOInfo>();
     CreateNewOpIOInfo(*output, support_format.output_format, j, output_new.get());
     op_info_new->add_outputs_ptr(output_new);
@@ -560,13 +562,13 @@ void TbeKernelSelect::PrintSupportedFormat(const SupportFormat &support_format) 
     auto output_items = support_format.output_format.at(i);
     std::string print_str = "[";
     for (const auto &input : input_items) {
-      print_str.append(input);
-      print_str.append(", ");
+      (void)print_str.append(input);
+      (void)print_str.append(", ");
     }
-    print_str.append("] -->");
+    (void)print_str.append("] -->");
     for (const auto &output : output_items) {
-      print_str.append(output);
-      print_str.append(", ");
+      (void)print_str.append(output);
+      (void)print_str.append(", ");
     }
     MS_LOG(INFO) << "Support format: " << print_str;
   }
