@@ -39,7 +39,7 @@ class GPUDeviceContext : public DeviceContext {
   // Release device memory, stream, cudnn and cublas handle, etc.
   void Destroy() override;
 
-  bool BindDeviceToCurrentThread() const;
+  bool BindDeviceToCurrentThread() const override;
 
   bool AllocateMemory(DeviceAddress *const &address, size_t size) const override;
   void FreeMemory(DeviceAddress *const &address) const override;
@@ -77,6 +77,8 @@ class GPUDeviceContext : public DeviceContext {
   std::shared_ptr<Bucket> CreateBucket(uint32_t bucket_id, uint32_t bucket_size) const override;
 
   bool LoadCollectiveCommLib() override;
+
+  void PreprocessBeforeRunGraph(const KernelGraphPtr &graph) const override;
 
  private:
   DISABLE_COPY_AND_ASSIGN(GPUDeviceContext);

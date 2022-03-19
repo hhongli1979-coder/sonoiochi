@@ -135,8 +135,6 @@ class DeviceContext {
     return true;
   }
 
-  virtual bool LaunchCustomFunc(const AnfNodePtr &kernel) const { return true; }
-
   // Synchronize stream, device such as GPU and Ascend need stream to launch kernel asynchronously,
   // using 'SyncStream' to block thread and wait for completing all tasks in stream.
   // Devices that do not need stream could ignore the implementation of this function.
@@ -158,6 +156,8 @@ class DeviceContext {
 
   // Return collective communication object for caller to access
   CollectiveCommunicationLib *collective_comm_lib() const { return collective_comm_lib_; }
+
+  virtual bool BindDeviceToCurrentThread() const { return true; }
 
  protected:
   DeviceContextKey device_context_key_;

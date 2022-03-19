@@ -61,6 +61,7 @@ class UniqueGpuKernelMod : public NativeGpuKernelMod {
     output_size_ = input_size_;
     workspace_size_ = num_elements_ * sizeof(S);
     InitSizeLists();
+    is_need_updateop_ = true;
     return true;
   }
 
