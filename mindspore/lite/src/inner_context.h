@@ -33,9 +33,8 @@
 
 namespace mindspore::lite {
 #ifdef ENABLE_MINDRT
-#ifndef OPERATOR_PARALLELISM
 constexpr int kDefaultParallelNum = 2;
-#endif
+constexpr int kDefaultOperatorParallelNum = 4;
 #endif
 struct InnerContext : public Context {
  public:
