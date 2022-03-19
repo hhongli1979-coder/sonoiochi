@@ -242,12 +242,12 @@ Status ProfCtrlSwitchHandle(void *data) {
 
 Status ProfCommandHandle(ProfCommandHandleType type) { return ProfilingManager::GetInstance().ProfCommandHandle(type); }
 
-void ProfilingManager::QueryHashId(const int32_t &device_id, const std::string &src_str, uint64_t *hash_id) {
+void ProfilingManager::QueryHashId(const int32_t &device_id, const std::string &src_str, uint64_t &hash_id) {
   // when some profiling data size exceeds the specified size, query its hashId instead.
   MsprofHashData hash_data{};
   hash_data.deviceId = device_id;
   hash_data.dataLen = src_str.size();
-  hash_data.data = reinterpret_cast<unsigned char *>(const_cast<char *>(src_str.c_str()));
+  hash_data.data = reinterpret_cast<std::string>(const_cast<char *>(src_str.c_str()));
 
   const int32_t ret = prof_cb_.msprofReporterCallback(
     static_cast<int32_t>(MsprofReporterModuleId::MSPROF_MODULE_FRAMEWORK),
@@ -258,9 +258,8 @@ void ProfilingManager::QueryHashId(const int32_t &device_id, const std::string &
                       << ", ret is " << ret;
   }
 
-  *hash_id = hash_data.hashId;
+  hash_id = hash_data.hashId;
 }
-
 }  // namespace ascend
 }  // namespace device
 }  // namespace mindspore
