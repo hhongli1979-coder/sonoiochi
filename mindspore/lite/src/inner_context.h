@@ -96,6 +96,8 @@ struct InnerContext : public Context {
   ///
   /// \param[in] node Define the NUMA node id.
   inline void SetNodeId(int node_id) { node_id_ = node_id; }
+
+  inline int GetNodeId() { return node_id_; }
 #endif
 
  private:

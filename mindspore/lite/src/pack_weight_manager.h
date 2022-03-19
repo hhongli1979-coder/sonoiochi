@@ -45,7 +45,8 @@ class PackWeightManager {
   virtual ~PackWeightManager();
 
   void InitWeightManagerByPath(const std::string &model_path, const char *model_buf);
-  STATUS InitWeightManagerByBuf(const char *model_buf);
+  STATUS InitWeightManagerByBuf(const char *model_buf, const std::shared_ptr<Allocator> &allocator = nullptr,
+                                int numa_node_id = -1);
   void DeleteSavedModelPtr(LiteModel *delete_model);
   STATUS StoreLiteModel(const char *model_buf, const Model *model);
   void *GetTensorData(const LiteModel *model, const SchemaTensorWrapper *origin_tensor, size_t tensor_index);
@@ -60,6 +61,12 @@ class PackWeightManager {
   std::map<const void *, ModelConstWeight *> buf_model_weight_;
   std::map<const std::string, std::vector<const void *>> path_model_buf_;
   std::mutex mtx_weight_;
+  std::shared_ptr<Allocator> allocator_ = nullptr;
+  int numa_node_id_ = -1;
+
+
+  // 使用单例，但是得保证不同的numa id 使用不同的 拷贝常量或者packed，但是算子运算的时候怎么知道自己是那个节点上 ？？
+
 };
 }  // namespace mindspore::lite
 #endif  // MINDSPORE_LITE_SRC_PACK_WEIGHT_MANAGER_H_

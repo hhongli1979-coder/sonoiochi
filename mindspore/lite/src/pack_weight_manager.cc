@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifdef SHARING_MODEL_WEIGHT
 #include "src/pack_weight_manager.h"
 namespace mindspore::lite {
 namespace {
@@ -26,8 +25,16 @@ PackWeightManager *PackWeightManager::GetInstance() {
   return &instance;
 }
 
-STATUS PackWeightManager::InitWeightManagerByBuf(const char *model_buf) {
+STATUS PackWeightManager::InitWeightManagerByBuf(const char *model_buf, const std::shared_ptr<Allocator> &allocator,
+                                                 int numa_node_id) {
   MS_CHECK_TRUE_RET(model_buf != nullptr, RET_ERROR);
+  if (allocator == nullptr) {
+    allocator_ = std::make_shared<DefaultAllocator>();
+  } else {
+    allocator_ = allocator;
+  }
+  MS_LOG(ERROR) << "malloc allocator addr: " << allocator_ << "   origin allocator addr: " << allocator;
+  numa_node_id_ = numa_node_id;
   if (buf_model_weight_.find(model_buf) == buf_model_weight_.end()) {
     auto *model_const_weight = new (std::nothrow) ModelConstWeight();
     if (model_const_weight == nullptr) {
@@ -118,16 +125,17 @@ std::pair<PackStatus, void *> PackWeightManager::FindPackedTensor(ModelConstWeig
     return std::make_pair(PACKED, tensor->data());
   } else if (weight->origin_data_index.find(tensor->data()) != weight->origin_data_index.end()) {
     auto origin_index = weight->origin_data_index[tensor->data()];
-    void *data = nullptr;
-#ifdef _WIN32
-    data = _aligned_malloc(allocate_size, kMemAlginSize);
-#else
-    auto ret = posix_memalign(&data, kMemAliginSize, size);
-    if (ret != 0) {
-      MS_LOG(ERROR) << "posix_memalign failed.";
-      return std::make_pair(MALLOC, nullptr);
-    }
-#endif
+    MS_LOG(ERROR) << "malloc allocator addr: " << allocator_;
+    void *data = allocator_->Malloc(size);
+    //#ifdef _WIN32
+    //    data = _aligned_malloc(allocate_size, kMemAlginSize);
+    //#else
+    //    auto ret = posix_memalign(&data, kMemAliginSize, size);
+    //    if (ret != 0) {
+    //      MS_LOG(ERROR) << "posix_memalign failed.";
+    //      return std::make_pair(MALLOC, nullptr);
+    //    }
+    //#endif
     weight->packed_data.insert(data);
     packed_weights.insert(std::make_pair(origin_index, data));
     return std::make_pair(NOTPACK, packed_weights.at(origin_index));
@@ -137,17 +145,17 @@ std::pair<PackStatus, void *> PackWeightManager::FindPackedTensor(ModelConstWeig
 
 std::pair<PackStatus, void *> PackWeightManager::GetPackedTensor(const Tensor *tensor, const size_t size) {
   MS_CHECK_TRUE_RET(tensor != nullptr, std::make_pair(MALLOC, nullptr));
-  auto round_size = RoundMemSize(size);
+  //  auto round_size = RoundMemSize(size);
   for (auto &item : path_model_weight_) {
     auto &model_weight = item.second;
-    auto packed_tensor_pair = FindPackedTensor(model_weight, tensor, round_size);
+    auto packed_tensor_pair = FindPackedTensor(model_weight, tensor, size);
     if (packed_tensor_pair.second != nullptr) {
       return packed_tensor_pair;
     }
   }
   for (auto &item : buf_model_weight_) {
     auto &model_weight = item.second;
-    auto packed_tensor_pair = FindPackedTensor(model_weight, tensor, round_size);
+    auto packed_tensor_pair = FindPackedTensor(model_weight, tensor, size);
     if (packed_tensor_pair.second != nullptr) {
       return packed_tensor_pair;
     }
@@ -179,11 +187,12 @@ void PackWeightManager::FreePackedWeight(ModelConstWeight *weight) {
   for (auto &&packed_data : weight->packed_data) {
     auto data = const_cast<void *>(packed_data);
     if (data != nullptr) {
-#ifdef _WIN32
-      _aligned_free(data);
-#else
-      free(data);
-#endif
+      allocator_->Free(data);
+      //#ifdef _WIN32
+      //      _aligned_free(data);
+      //#else
+      //      free(data);
+      //#endif
       data = nullptr;
     }
   }
@@ -206,4 +215,3 @@ PackWeightManager::~PackWeightManager() {
   buf_model_weight_.clear();
 }
 }  // namespace mindspore::lite
-#endif
