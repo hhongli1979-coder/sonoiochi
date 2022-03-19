@@ -137,9 +137,7 @@ class MsClassObject final : public PyObjectWrapper {
       : PyObjectWrapper(obj, "MsClassObject: \'" + name + "\'") {}
   ~MsClassObject() override = default;
   MS_DECLARE_PARENT(MsClassObject, PyObjectWrapper);
-  abstract::AbstractBasePtr ToAbstract() override {
-    return std::make_shared<abstract::AbstractScalar>(shared_from_base<MsClassObject>(), std::make_shared<External>());
-  }
+  abstract::AbstractBasePtr ToAbstract() override;
 };
 using MsClassObjectPtr = std::shared_ptr<MsClassObject>;
 

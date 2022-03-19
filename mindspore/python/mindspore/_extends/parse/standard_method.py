@@ -15,11 +15,9 @@
 # limitations under the License.
 # ============================================================================
 """standard_method"""
-
-from dataclasses import dataclass
-
 from mindspore import Tensor, Parameter, CSRTensor, COOTensor
 from mindspore import dtype as mstype
+from mindspore import ms_class
 
 from ..._checkparam import Validator as validator
 from ...ops import functional as F
@@ -1818,16 +1816,21 @@ def float_floordiv(x, y):
 #############
 
 
-@dataclass(frozen=True)
+@ms_class
 class SequenceIterator:
     """
-    SequenceIterator is a util dataclass for iterating sequence object.
+    SequenceIterator is a util class for iterating sequence object.
 
     Iterator to use for sequences like List, Array.
     """
-
-    idx: int
-    seq: list
+    # Annotations for idx and seq are added here to resolve their types later.
+    # The creation of class instances in the __ms_next__ function is not supported in graph mode,
+    # so add a tag to SequenceIterator for special processing.
+    def __init__(self, idx: int, seq: list):
+        """Init SequenceIterator."""
+        self.idx = idx
+        self.seq = seq
+        self.__sequence_iterator__ = True
 
     @core(ignore_values=True)
     def __ms_hasnext__(self):
@@ -1905,37 +1908,45 @@ def csr_astype(x, dtype):
     data = F.cast(x.values, dtype)
     return F.make_csr_tensor(x.indptr, x.indices, data, x.shape)
 
+
 def csr_sum(x, axis):
     """Implementation of `sum` for CSRTensor."""
     return F.csr_reduce_sum(x, axis)
+
 
 def csr_abs(x):
     """Implementation of `abs` for CSRTensor."""
     data = F.absolute(x.values)
     return F.make_csr_tensor(x.indptr, x.indices, data, x.shape)
 
+
 def csr_mv(x, dense_vector):
     """Implementation of `abs` for CSRTensor."""
     return F.csr_mv(x, dense_vector)
+
 
 def csr_to_tuple(x):
     """Implementation of `to_tuple` for CSRTensor."""
     res = (x.indptr, x.indices, x.values, x.shape)
     return res
 
+
 def coo_astype(x, dtype):
     """Implementation of `astype` for COOTensor."""
     data = F.cast(x.values, dtype)
     return F.make_coo_tensor(x.indices, data, x.shape)
 
+
 def coo_to_tuple(x):
     """Implementation of `to_tuple` for COOTensor."""
     return x.indices, x.values, x.shape
+
 
 def coo_abs(x):
     """Implementation of `abs` for COOTensor."""
     data = F.absolute(x.values)
     return F.make_coo_tensor(x.indices, data, x.shape)
+
 
 ################
 # Sparse Attrs #
@@ -1947,6 +1958,7 @@ def sparse_size_(x):
     Return the size of SparseTensor.values. That is the number of non-zero values in SparseTensor.
     """
     return size_(x.values)
+
 
 def sparse_ndim_(x):
     """
