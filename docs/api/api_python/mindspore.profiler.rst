@@ -39,7 +39,7 @@ profiler模块简介。
         **参数：**
 
         - **network** (Cell) - 表示训练网络。
-        - **profile_option** (ProfileOption) - 该参数已弃用，该功能已不再支持。
+        - **profile_option** (ProfileOption) - 配置文件选项。
 
         **返回：**
 
