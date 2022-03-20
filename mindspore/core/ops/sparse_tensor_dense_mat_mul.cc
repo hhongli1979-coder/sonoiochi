@@ -13,10 +13,10 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#include "ops/sparse_tensor_dense_mat_mul.h"
 #include <set>
 #include <vector>
 #include <memory>
-#include "ops/sparse_tensor_dense_mat_mul.h"
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "abstract/primitive_infer_map.h"
@@ -54,7 +54,7 @@ namespace  mindspore{
       MS_LOG(EXCEPTION) << "shape of sparse tensor must be m x n.";
     }
     if(x2_shape.size() != 2){
-      MS_LOG(EXCEPTION) << "x2 must be a dense MATRIX.";
+      MS_LOG(EXCEPTION) << "x2 must be a dense matrix.";
     }
     auto adjoint_a = primitive->GetAttr("adjoint_st");
     auto adjoint_b = primitive->GetAttr("adjoint_dt");
@@ -67,15 +67,15 @@ namespace  mindspore{
     }
     auto x1_shape_tensor = x1_shape_value_->cast<tensor::TensorPtr>();
     MS_EXCEPTION_IF_NULL(x1_shape_tensor);
-    // x1_shape只有一种数据类型int64
+    // x1_shape has only on data type -- int64
     int64_t *x1_shape_data = (int64_t *) x1_shape_tensor->data_c();
-    // x1_shape 形状为[2] 这里可以直接用x1_shape_data[0], x1_shape_data[1]
+    // shape of x1_shape is "[2]" here I can directly use x1_shape_data[0], x1_shape_data[1]
     int64_t x1_row = x1_shape_data[0], x1_col = x1_shape_data[1];
     int64_t x2_row = x2_shape[0], x2_col = x2_shape[1];
     if(adjoint_av) swap(x1_row, x1_col);
     if(adjoint_bv) swap(x2_row, x2_col);
     if(x1_col != x2_row){
-      MS_LOG(EXCEPTION) << "SparseTensor.col's not equal to DenseMat.row.";
+      MS_LOG(EXCEPTION) << "columns of sparse tensor should be equal to dense matrix";
     }
     int64_t y_row = x1_row, y_col = x2_col;
     vector<int64_t> y_shape{y_row, y_col};
@@ -119,10 +119,10 @@ namespace  mindspore{
     for (const auto &item : input_args) {
       MS_EXCEPTION_IF_NULL(item);
     }
-    // infer shape
-    auto shape_ = SparseTensorDenseMatmulInferShape(primitive, input_args);
     // infer type
     auto type_ = SparseTensorDenseMatmulInferType(primitive, input_args);
+    // infer shape
+    auto shape_ = SparseTensorDenseMatmulInferShape(primitive, input_args);
     return std::make_shared<abstract::AbstractTensor>(type_, shape_);
   }
 REGISTER_PRIMITIVE_EVAL_IMPL(SparseTensorDenseMatMul, prim::kPrimSparseTensorDenseMatmul, SparseTensorDenseMatmulInfer, nullptr, true);
