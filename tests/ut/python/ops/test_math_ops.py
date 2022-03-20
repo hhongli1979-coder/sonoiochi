@@ -383,6 +383,16 @@ class ErfcNet(nn.Cell):
         return self.erfc(x)
 
 
+class IsRealFunc(nn.Cell):
+    def __init__(self):
+        super(IsRealFunc, self).__init__()
+        self.isreal = P.isreal
+
+    def construct(self, x):
+        y = self.isreal(x)
+        return y
+
+
 test_case_math_ops = [
     ('MatMulGrad', {
         'block': GradWrap(NetWithLoss(MatMulNet())),
@@ -437,6 +447,10 @@ test_case_math_ops = [
         'block': ErfcNet(),
         'desc_inputs': [Tensor(np.array([[1.0, 2.0, 4.0]], np.float32))],
         'desc_bprop': [Tensor(np.array([[1.0, 2.0, 4.0]], np.float32))],
+    }),
+    ('IsReal', {
+        'block': IsRealFunc(),
+        'desc_inputs': [Tensor([1, 1+1j, 2+0j])],
     }),
 ]
 

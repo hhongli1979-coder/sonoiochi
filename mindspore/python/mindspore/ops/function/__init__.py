@@ -12,3 +12,13 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
+
+"""
+Primitive operator classes.
+
+A collection of operators to build neural networks or to compute functions.
+"""
+
+from .math_func import isreal
+
+__all__ = ['isreal']
