@@ -105,7 +105,8 @@ TypePtr TileInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePt
   auto x_dtype = x_type_map->cast<TensorTypePtr>();
   MS_EXCEPTION_IF_NULL(x_dtype);
   std::set<TypePtr> template_types = {kTensorType};
-  return CheckAndConvertUtils::CheckTensorTypeValid("x_dtype", x_dtype, template_types, prim_name);
+  (void)CheckAndConvertUtils::CheckTensorTypeValid("x_dtype", x_dtype, template_types, prim_name);
+  return x_dtype;
 }
 }  // namespace
 
@@ -113,6 +114,6 @@ AbstractBasePtr TileInfer(const abstract::AnalysisEnginePtr &, const PrimitivePt
                           const std::vector<AbstractBasePtr> &input_args) {
   return abstract::MakeAbstract(TileInferShape(primitive, input_args), TileInferType(primitive, input_args));
 }
-REGISTER_PRIMITIVE_EVAL_IMPL(Tile, prim::kPrimTile, TileInfer, nullptr,true);
+REGISTER_PRIMITIVE_EVAL_IMPL(Tile, prim::kPrimTile, TileInfer, nullptr, true);
 }  // namespace ops
 }  // namespace mindspore
