@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_RUNTIME_HARDWARE_CPU_CPU_SOMAS_H_
-#define MINDSPORE_CCSRC_RUNTIME_HARDWARE_CPU_CPU_SOMAS_H_
+#ifndef MINDSPORE_CCSRC_plugin_DEVICE_CPU_HAL_HARDWARE_CPU_SOMAS_H__
+#define MINDSPORE_CCSRC_plugin_DEVICE_CPU_HAL_HARDWARE_CPU_SOMAS_H__
 
 #include "backend/common/somas/somas.h"
 
@@ -40,4 +40,4 @@ class CPUSomas : public Somas {
 }  // namespace device
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CCSRC_RUNTIME_HARDWARE_CPU_CPU_SOMAS_H_
+#endif  // MINDSPORE_CCSRC_plugin_DEVICE_CPU_HAL_HARDWARE_CPU_SOMAS_H__

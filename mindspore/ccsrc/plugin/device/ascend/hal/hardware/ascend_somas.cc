@@ -38,7 +38,16 @@ size_t AscendSomas::GetAlignSize(size_t original_size) const {
   return aligned_size;
 }
 
-bool AscendSomas::GetEnableExecOrderFlag(const session::KernelGraph *graph) const { return true; }
+bool AscendSomas::GetEnableExecOrderFlag(const session::KernelGraph *graph) const {
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto task_sink = ms_context->get_param<bool>(MS_CTX_ENABLE_TASK_SINK);
+  if (task_sink) {
+    return true;
+  } else {
+    return false;
+  }
+}
 
 bool AscendSomas::GetEnableSkipNopNodeFlag(const session::KernelGraph *graph) const {
   bool is_all_nop_node = opt::IsAllNopNode(graph);

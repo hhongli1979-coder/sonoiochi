@@ -429,7 +429,7 @@ bool Somas::InitSomasModel(const session::KernelGraph *graph) {
     DumpSomasInfoIR(file_path);
 
     std::string offline_file_path = GetSaveGraphsPathName(
-      "/" + device_name_ + "somas_offline_log_" + std::to_string(graph->graph_id()) + ".ir", save_graphs_path_);
+      "/" + device_name_ + "_somas_offline_log_" + std::to_string(graph->graph_id()) + ".ir", save_graphs_path_);
     DumpOfflineIR(offline_file_path);
   }
   MS_LOG(DEBUG) << "Somas InitSomasTensors end.";
