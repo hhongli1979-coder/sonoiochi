@@ -17,6 +17,10 @@
 #include "plugin/device/cpu/kernel/maximum_grad_cpu_kernel.h"
 #include <algorithm>
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
+#include "ir/tensor.h"
+
+using mindspore::tensor::Tensor;
+
 
 namespace mindspore {
 namespace kernel {
@@ -120,14 +124,85 @@ void GetShape(std::vector<size_t> *shape, const std::vector<size_t> &shape_, con
   }
 }
 
+
+template <typename T>
+TypeId CheckType() {
+  if constexpr (std::is_same_v<T, bool>) {
+    return kNumberTypeBool;
+  } else if constexpr (std::is_same_v<T, int8_t>) {
+    return kNumberTypeInt8;
+  } else if constexpr (std::is_same_v<T, int16_t>) {
+    return kNumberTypeInt16;
+  } else if constexpr (std::is_same_v<T, int>) {
+    return kNumberTypeInt32;
+  } else if constexpr (std::is_same_v<T, int64_t>) {
+    return kNumberTypeInt64;
+  } else if constexpr (std::is_same_v<T, uint8_t>) {
+    return kNumberTypeUInt8;
+  } else if constexpr (std::is_same_v<T, uint16_t>) {
+    return kNumberTypeUInt16;
+  } else if constexpr (std::is_same_v<T, uint32_t>) {
+    return kNumberTypeUInt32;
+  } else if constexpr (std::is_same_v<T, uint64_t>) {
+    return kNumberTypeUInt64;
+  } else if constexpr (std::is_same_v<T, float16>) {
+    return kNumberTypeFloat16;
+  } else if constexpr (std::is_same_v<T, float>) {
+    return kNumberTypeFloat32;
+  } else if constexpr (std::is_same_v<T, double>) {
+    return kNumberTypeFloat64;
+  }
+  return kTypeUnknown;
+}
+
 template <typename T>
 void MaximumGradCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs,
                                            const std::vector<AddressPtr> &outputs) {
+  auto data_type = CheckType<T>();
+  if (data_type == kTypeUnknown) {
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_
+                      << "', the dtype of 'input_x' should be bool, float, int, or uint, but got unsupported type.";
+  }
   auto x_addr = reinterpret_cast<T *>(inputs[0]->addr);
   auto y_addr = reinterpret_cast<T *>(inputs[1]->addr);
   auto dout_addr = reinterpret_cast<T *>(inputs[2]->addr);
   auto dx_addr = reinterpret_cast<T *>(outputs[0]->addr);
   auto dy_addr = reinterpret_cast<T *>(outputs[1]->addr);
+  auto x_size = std::accumulate(x_shape_.begin(), x_shape_.end(), 1, std::multiplies<size_t>());
+  auto y_size = std::accumulate(y_shape_.begin(), y_shape_.end(), 1, std::multiplies<size_t>());
+  auto dout_size = std::accumulate(dout_shape.begin(), dout_shape.end(), 1, std::multiplies<size_t>());
+  auto dx_size = std::accumulate(dx_shape.begin(), dx_shape.end(), 1, std::multiplies<size_t>());
+  auto dy_size = std::accumulate(dy_shape.begin(), dy_shape.end(), 1, std::multiplies<size_t>());
+
+  ShapeVector x_shape_int;
+  (void)std::transform(x_shape_.begin(), x_shape_.end(), std::back_inserter(x_shape_int),
+                       [](const size_t &value) { return SizeToLong(value); });
+  Tensor x_tensor(data_type, x_shape_int, x_addr, x_size * sizeof(T));
+  std::cout << "x_tensor: " << x_tensor.ToStringNoLimit() << std::endl;
+
+  ShapeVector y_shape_int;
+  (void)std::transform(y_shape_.begin(), y_shape_.end(), std::back_inserter(y_shape_int),
+                       [](const size_t &value) { return SizeToLong(value); });
+  Tensor y_tensor(data_type, y_shape_int, y_addr, y_size * sizeof(T));
+  std::cout << "y_tensor: " << y_tensor.ToStringNoLimit() << std::endl;
+
+  ShapeVector dout_shape_int;
+  (void)std::transform(dout_shape.begin(), dout_shape.end(), std::back_inserter(dout_shape_int),
+                       [](const size_t &value) { return SizeToLong(value); });
+  Tensor dout_tensor(data_type, dout_shape_int, dout_addr, dout_size * sizeof(T));
+  std::cout << "dout_tensor: " << dout_tensor.ToStringNoLimit() << std::endl;
+
+  ShapeVector dx_shape_int;
+  (void)std::transform(dx_shape.begin(), dx_shape.end(), std::back_inserter(dx_shape_int),
+                       [](const size_t &value) { return SizeToLong(value); });
+  Tensor dx_tensor(data_type, dx_shape_int, dx_addr, dx_size * sizeof(T));
+  std::cout << "dx_tensor: " << dx_tensor.ToStringNoLimit() << std::endl;
+
+  ShapeVector dy_shape_int;
+  (void)std::transform(dy_shape.begin(), dy_shape.end(), std::back_inserter(dy_shape_int),
+                       [](const size_t &value) { return SizeToLong(value); });
+  Tensor dy_tensor(data_type, dy_shape_int, dy_addr, dy_size * sizeof(T));
+  std::cout << "dy_tensor: " << dy_tensor.ToStringNoLimit() << std::endl;
 
   size_t x_tensor_len = GetTensorLen(x_shape_);
   size_t y_tensor_len = GetTensorLen(y_shape_);
