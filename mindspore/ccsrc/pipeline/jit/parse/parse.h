@@ -82,9 +82,11 @@ class LoopContext {
   }
   ~LoopContext() {
     try {
-      (void)loops_->pop();
+      loops_->pop();
     } catch (const std::exception &e) {
       MS_LOG(ERROR) << "Exception when pop. Error info " << e.what();
+    } catch (...) {
+      MS_LOG(ERROR) << "Throw exception when pop.";
     }
     loops_ = nullptr;
   }
@@ -198,6 +200,9 @@ class Parser {
 
   // Transform tail call to parallel call.
   void TransformParallelCall();
+
+  // If Tensor is present as type, not Tensor(xxx), should not make InterpretNode.
+  bool IsTensorType(const AnfNodePtr &node, const std::string &script_text) const;
 
   // Check if script_text is in global/local params.
   bool IsScriptInParams(const std::string &script_text, const py::dict &global_dict,
