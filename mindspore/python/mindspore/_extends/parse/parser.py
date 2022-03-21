@@ -22,7 +22,6 @@ import hashlib
 import inspect
 import types
 import platform
-from dataclasses import is_dataclass
 from textwrap import dedent
 
 import asttokens
@@ -308,12 +307,7 @@ def get_class_instance_type(obj):
 
 def _is_class_instance(obj):
     """Confirm the obj is class instance."""
-    return isinstance(obj, (nn.Cell, ops.Primitive)) or _is_dataclass_instance(obj)
-
-
-def _is_dataclass_instance(obj):
-    """check whether a class is an instance of a dataclass (and not a dataclass itself)"""
-    return is_dataclass(obj) and not isinstance(obj, type)
+    return isinstance(obj, (nn.Cell, ops.Primitive))
 
 
 def _convert_tuple_to_args_kwargs(params):
@@ -394,22 +388,6 @@ def get_class_member_namespace_symbol(obj):
     return class_namespace
 
 
-def get_dataclass_attributes(cls):
-    """Get attributes of dataclass."""
-    fields = cls.__dataclass_fields__
-    attributes = {name: pytype_to_dtype(field.type)
-                  for name, field in fields.items()}
-    return attributes
-
-
-def get_dataclass_methods(cls):
-    """Get functions of dataclass."""
-    methods = {name: getattr(cls, name)
-               for name in dir(cls)
-               if isinstance(getattr(cls, name), (types.FunctionType,))}
-    return methods
-
-
 def get_ms_class_name(cls):
     """Get the name of the class instance decorated by ms_class."""
     # Check if cls is nn.Cell.
@@ -432,6 +410,37 @@ def get_ms_class_attr(cls, name: str):
     if not hasattr(cls, name):
         raise AttributeError(f"{cls} has no attribute: {name}.")
     return getattr(cls, name)
+
+
+def get_iterator_attributes(cls):
+    """Get attributes of SequenceIterator."""
+    if hasattr(cls, '__init__'):
+        init_func = getattr(cls, '__init__')
+        annotations = init_func.__annotations__
+        varnames = init_func.__code__.co_varnames
+        # Check whether all input parameters have default types, excluding self.
+        if len(annotations) != len(varnames) - 1:
+            logger.error("Parse class failed.")
+            return None
+        if not annotations:
+            return {}
+        for varname, annotation in zip(varnames[1:], annotations):
+            if varname != annotation:
+                logger.error(f"The parameter `{varname}` is missing the corresponding annotation.")
+                return None
+
+        attributes = {name: pytype_to_dtype(pytype)
+                      for name, pytype in annotations.items()}
+        return attributes
+    return {}
+
+
+def get_iterator_methods(cls):
+    """Get methods of SequenceIterator."""
+    methods = {name: getattr(cls, name)
+               for name in dir(cls)
+               if isinstance(getattr(cls, name), (types.FunctionType,))}
+    return methods
 
 
 def convert_to_ms_tensor(data):

@@ -885,7 +885,6 @@ void GraphExecutorPy::ReleaseResource(const py::object &phase) {
   // Python threads is released.
   parse::data_converter::ClearObjectCache();
   parse::Parser::CleanParserResource();
-  parse::CleanDataClassToClassMap();
   trace::ClearTraceStack();
   // Reclaim all resource used by optimizer;
   ReclaimOptimizer();
@@ -1574,7 +1573,6 @@ void MemoryRecycle() {
   // Python threads is released.
   parse::data_converter::ClearObjectCache();
   parse::Parser::CleanParserResource();
-  parse::CleanDataClassToClassMap();
   trace::ClearTraceStack();
   FuncGraphLoopBreaker::Inst().BreakLoop();
 }
@@ -1684,10 +1682,6 @@ void ClearResAtexit() {
   MS_LOG(INFO) << "Start clear Parser...";
   parse::Parser::CleanParserResource();
   MS_LOG(INFO) << "End clear Parser...";
-
-  MS_LOG(INFO) << "Start CleanDataClassToClassMap...";
-  parse::CleanDataClassToClassMap();
-  MS_LOG(INFO) << "End CleanDataClassToClassMap...";
 
   MS_LOG(INFO) << "Start ClearTraceStack...";
   trace::ClearTraceStack();

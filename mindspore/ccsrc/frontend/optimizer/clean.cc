@@ -430,7 +430,7 @@ class SimplifyDataStructuresRewriter : public BaseRewriter {
 
   AnfNodePtr ConvertValueNode(const ValueNodePtr &, const ValuePtr &value) override {
     // Convert ClassObject value node.
-    if (value->isa<parse::ClassObject>()) {
+    if (value->isa<parse::MsClassObject>()) {
       return NewValueNode(prim::kPrimMakeTuple);
     }
     // Convert Dictionary value node.
