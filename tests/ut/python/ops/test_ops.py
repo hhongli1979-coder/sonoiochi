@@ -1858,6 +1858,11 @@ test_case_math_ops = [
         'block': P.Real(),
         'desc_inputs': [[2, 2]],
         'skip': ['backward']}),
+    ('TridiagonalSolve', {
+        'block': P.TridiagonalSolve(),
+        'desc_inputs': [Tensor(np.array([[1.0, 2.0, 3.0], [2.0, 3.0, 4.0], [3.0, 4.0, 5.0]]).astype(np.float32)),
+                        Tensor(np.array([[1.0], [2.0], [3.0]]).astype(np.float32))],
+        'desc_bprop': [Tensor(np.array([[0.], [1.], [-0.5]]).astype(np.float32))]}),
 ]
 
 test_case_nn_ops = [
