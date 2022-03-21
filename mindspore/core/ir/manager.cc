@@ -629,10 +629,10 @@ bool FuncGraphManager::Replace(const AnfNodePtr &old_node, const AnfNodePtr &new
   auto tr = Transact();
   bool success = tr.Replace(old_node, new_node);
   if (success) {
-    tr.Commit();
     if (func_graph != nullptr) {
       func_graph->ReplaceInOrder(old_node, new_node);
     }
+    tr.Commit();
   }
   return success;
 }
