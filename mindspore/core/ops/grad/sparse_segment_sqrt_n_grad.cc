@@ -17,6 +17,7 @@
 #include "ops/grad/sparse_segment_sqrt_n_grad.h"
 #include "abstract/primitive_infer_map.h"
 #include "ops/op_utils.h"
+#include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
@@ -55,24 +56,30 @@ abstract::ShapePtr SparseSegmentSqrtNGradInferShape(const PrimitivePtr &prim,
   }
   if (input_args[kIndex3]->isa<abstract::AbstractTensor>() && !input_args[kIndex3]->BuildValue()->isa<AnyValue>() &&
       !input_args[kIndex3]->BuildValue()->isa<None>()) {
+    std::cout << "动态shape2";
     auto output_dim0_value = input_args[kIndex3]->cast<abstract::AbstractTensorPtr>();
     MS_EXCEPTION_IF_NULL(output_dim0_value);
     auto output_dim0_value_ptr = output_dim0_value->BuildValue();
     MS_EXCEPTION_IF_NULL(output_dim0_value_ptr);
     auto output_dim0_value_ptr_tensor =
       CheckAndConvertUtils::CheckTensorIntValue("output_dim0_value_ptr", output_dim0_value_ptr, prim_name);
-    auto y_dim0_value = static_cast<size_t>(output_dim0_value_ptr_tensor[kIndex0]);
+    std::cout << "校验int tensor";
+    auto y_dim0_value = static_cast<size_t>(output_dim0_value_ptr_tensor[kIndex0]) + kIndex1;
     ShapeVector y_shape = x_shape;
-    if (y_dim0_value <= kIndex0) {
+    if (y_dim0_value <= kIndex1) {
       MS_EXCEPTION(ValueError) << "Input output_dim0 must > 0!";
     } else {
       y_shape[kIndex0] = y_dim0_value;
       return std::make_shared<abstract::Shape>(y_shape);
     }
+    ShapeVector infer_shape_min = {kIndex0};
+    ShapeVector infer_shape_max = {max_length};
+    return std::make_shared<abstract::Shape>(y_shape, infer_shape_min, infer_shape_max);
   } else {
     ShapeVector y_shape = {abstract::Shape::SHP_ANY};
     ShapeVector infer_shape_min = {kIndex0};
     ShapeVector infer_shape_max = {max_length};
+    std::cout << "动态shape1";
     return std::make_shared<abstract::Shape>(y_shape, infer_shape_min, infer_shape_max);
   }
 }
@@ -93,6 +100,7 @@ TypePtr SparseSegmentSqrtNGradInferType(const PrimitivePtr &prim, const std::vec
 }
 }  // namespace
 
+MIND_API_BASE_IMPL(SparseSegmentSqrtNGrad, PrimitiveC, BaseOperator);
 AbstractBasePtr SparseSegmentSqrtNGradInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &prim,
                                             const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(prim);

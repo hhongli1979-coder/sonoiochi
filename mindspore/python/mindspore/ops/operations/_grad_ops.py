@@ -1883,7 +1883,7 @@ class NLLLossGrad(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self, reduction="mean"):
         """Initialize NLLLoss"""
-        self.init_prim_io_names(inputs=['x', 'loss_grad', 'target', 'weight', 'total_weight'], outputs=['x_grad'])
+        self.init_prim_io_names(inputs=['x', 'target', "weight"], outputs=['loss'])
         self.reduction = validator.check_string(reduction, ['none', 'sum', 'mean'], 'reduction', self.name)
         self.add_prim_attr('reduction', self.reduction)
 
@@ -2424,3 +2424,4 @@ class SparseSegmentSqrtNGrad(Primitive):
         """Initialize SparseSegmentSqrtNGrad"""
         self.init_prim_io_names(inputs=['x', 'indices', 'segment_ids', 'output_dim0'], outputs=['y'])
         self.add_prim_attr("max_length", 1000000)
+        self.add_prim_attr("cust_aicpu", self.name)

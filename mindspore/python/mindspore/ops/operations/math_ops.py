@@ -32,7 +32,8 @@ def _infer_shape_reduce(x, axis, keep_dims, prim_name):
     """Common infer for reduce operator"""
 
     def reduce_one_axis(one_axis):
-        validator.check_int_range(one_axis, -dim, dim, Rel.INC_LEFT, 'axis', prim_name)
+        validator.check_int_range(
+            one_axis, -dim, dim, Rel.INC_LEFT, 'axis', prim_name)
         if one_axis < 0:
             one_axis += dim
         axis_reduce.add(one_axis)
@@ -49,7 +50,8 @@ def _infer_shape_reduce(x, axis, keep_dims, prim_name):
                 return [1] * dim
             return []
         for index, one_axis in enumerate(axis):
-            validator.check_value_type('axis[%d]' % index, one_axis, [int], prim_name)
+            validator.check_value_type(
+                'axis[%d]' % index, one_axis, [int], prim_name)
             reduce_one_axis(one_axis)
 
     out_shape = []
@@ -93,7 +95,8 @@ class _MathBinaryOp(_BinaryOp):
     def do_infer_dtype(x_dtype, y_dtype, valid_dtype=mstype.number_type, prim_name=None):
         """Staticmethod of infer dtype for _MathBinaryOp."""
         args_type = {"x": x_dtype, "y": y_dtype}
-        complex_types = [mstype.tensor_type(mstype.complex64), mstype.tensor_type(mstype.complex128)]
+        complex_types = [mstype.tensor_type(
+            mstype.complex64), mstype.tensor_type(mstype.complex128)]
         if x_dtype in complex_types or y_dtype in complex_types:
             type_infer_dict = {
                 (mstype.complex64, mstype.complex64): mstype.tensor_type(mstype.complex64),
@@ -110,7 +113,8 @@ class _MathBinaryOp(_BinaryOp):
                                 + f'but got : [{format(x_dtype)},{format(y_dtype)}].')
             return type_infer_dict.get((x_dtype.element_type(), y_dtype.element_type()))
 
-        validator.check_tensors_dtypes_same_and_valid(args_type, valid_dtype, prim_name)
+        validator.check_tensors_dtypes_same_and_valid(
+            args_type, valid_dtype, prim_name)
         return x_dtype
 
     def infer_dtype(self, x_dtype, y_dtype):
@@ -312,7 +316,8 @@ class Addcdiv(Primitive):
     @prim_attr_register
     def __init__(self):
         """Initialize Addcdiv """
-        self.init_prim_io_names(inputs=['input_data', 'x1', 'x2', 'value'], outputs=['y'])
+        self.init_prim_io_names(
+            inputs=['input_data', 'x1', 'x2', 'value'], outputs=['y'])
 
 
 class Addcmul(Primitive):
@@ -360,7 +365,8 @@ class Addcmul(Primitive):
     @prim_attr_register
     def __init__(self):
         """Initialize Addcmul """
-        self.init_prim_io_names(inputs=['input_data', 'x1', 'x2', 'value'], outputs=['y'])
+        self.init_prim_io_names(
+            inputs=['input_data', 'x1', 'x2', 'value'], outputs=['y'])
 
 
 class TensorAdd(_MathBinaryOp):
@@ -542,9 +548,11 @@ class _Reduce(PrimitiveWithInfer):
         axis_v = axis['value']
         input_shp = input_x['shape']
         args = {'input_x': input_x['dtype']}
-        validator.check_tensors_dtypes_same_and_valid(args, valid_dtype, self.name)
+        validator.check_tensors_dtypes_same_and_valid(
+            args, valid_dtype, self.name)
         if not isinstance(axis['dtype'], mstype.tensor_type) and axis_v is None:
-            raise ValueError(f"For '{self.name}', the 'axis' cannot be None, but got {axis}.")
+            raise ValueError(
+                f"For '{self.name}', the 'axis' cannot be None, but got {axis}.")
         if -1 in input_shp:
             if axis_v is None:
                 max_v = max(input_shp)
@@ -573,13 +581,18 @@ class _Reduce(PrimitiveWithInfer):
                     output_max_shape = max_v * np.ones_like(input_shp)
                     output_max_shape = output_max_shape.tolist()
             else:
-                output_max_shape = _infer_shape_reduce(input_x['max_shape'], axis_v, self.keep_dims, self.name)
-                output_min_shape = _infer_shape_reduce(input_x['min_shape'], axis_v, self.keep_dims, self.name)
-                out_shape = _infer_shape_reduce(input_shp, axis_v, self.keep_dims, self.name)
+                output_max_shape = _infer_shape_reduce(
+                    input_x['max_shape'], axis_v, self.keep_dims, self.name)
+                output_min_shape = _infer_shape_reduce(
+                    input_x['min_shape'], axis_v, self.keep_dims, self.name)
+                out_shape = _infer_shape_reduce(
+                    input_shp, axis_v, self.keep_dims, self.name)
         else:
             if axis_v is None:
-                raise ValueError(f"For {self.name}, axis must be const, its value cannot be None.")
-            out_shape = _infer_shape_reduce(input_shp, axis_v, self.keep_dims, self.name)
+                raise ValueError(
+                    f"For {self.name}, axis must be const, its value cannot be None.")
+            out_shape = _infer_shape_reduce(
+                input_shp, axis_v, self.keep_dims, self.name)
             output_max_shape = out_shape
             output_min_shape = out_shape
 
@@ -1196,8 +1209,10 @@ class CumProd(PrimitiveWithInfer):
     def __init__(self, exclusive=False, reverse=False):
         """Initialize CumProd."""
         cls_name = self.name
-        self.exclusive = validator.check_value_type("exclusive", exclusive, [bool], cls_name)
-        self.reverse = validator.check_value_type("reverse", reverse, [bool], cls_name)
+        self.exclusive = validator.check_value_type(
+            "exclusive", exclusive, [bool], cls_name)
+        self.reverse = validator.check_value_type(
+            "reverse", reverse, [bool], cls_name)
         self.init_prim_io_names(inputs=['x', 'axis'], outputs=['y'])
 
     def infer_shape(self, x_shape, axis_shape):
@@ -1205,13 +1220,15 @@ class CumProd(PrimitiveWithInfer):
 
     def infer_dtype(self, x_type, axis_type):
         cls_name = self.name
-        validator.check_tensor_dtype_valid('x', x_type, mstype.number_type, cls_name)
+        validator.check_tensor_dtype_valid(
+            'x', x_type, mstype.number_type, cls_name)
         validator.check_subclass("axis", axis_type, mstype.int_, cls_name)
         return x_type
 
     def infer_value(self, x, axis):
         if axis is None:
-            raise ValueError(f"For '{self.name}', the 'axis' cannot be None, but got {axis}.")
+            raise ValueError(
+                f"For '{self.name}', the 'axis' cannot be None, but got {axis}.")
 
 
 class Cdist(Primitive):
@@ -1257,7 +1274,8 @@ class Cdist(Primitive):
         """Initialize Cdist"""
         validator.check_value_type("p", p, [float], self.name)
         validator.check_non_negative_float(p, "p", self.name)
-        self.init_prim_io_names(inputs=['input_x', 'input_y'], outputs=['output'])
+        self.init_prim_io_names(
+            inputs=['input_x', 'input_y'], outputs=['output'])
 
 
 class LpNorm(Primitive):
@@ -1314,7 +1332,8 @@ class LpNorm(Primitive):
             self.add_prim_attr('axis', [self.axis])
         else:
             for element_of_axis in axis:
-                validator.check_value_type("element_of_axis", element_of_axis, [int], self.name)
+                validator.check_value_type(
+                    "element_of_axis", element_of_axis, [int], self.name)
         self.init_prim_io_names(inputs=['input'], outputs=['output'])
 
 
@@ -1364,8 +1383,10 @@ class MatMul(PrimitiveWithCheck):
         """Initialize MatMul."""
         self.init_prim_io_names(inputs=['x1', 'x2'], outputs=['output'])
         cls_name = self.name
-        validator.check_value_type("transpose_a", transpose_a, [bool], cls_name)
-        validator.check_value_type("transpose_b", transpose_b, [bool], cls_name)
+        validator.check_value_type(
+            "transpose_a", transpose_a, [bool], cls_name)
+        validator.check_value_type(
+            "transpose_b", transpose_b, [bool], cls_name)
 
     def check_shape_size(self, x1, x2):
         if len(x1) != 2 or len(x2) != 2:
@@ -1392,7 +1413,8 @@ class MatMul(PrimitiveWithCheck):
 
     def check_dtype(self, x1, x2):
         args = {"x1": x1, "x2": x2}
-        validator.check_tensors_dtypes_same_and_valid(args, mstype.float_type + mstype.int_type, self.name)
+        validator.check_tensors_dtypes_same_and_valid(
+            args, mstype.float_type + mstype.int_type, self.name)
 
 
 class BatchMatMul(MatMul):
@@ -1463,8 +1485,10 @@ class BatchMatMul(MatMul):
         """Initialize BatchMatMul."""
         self.init_prim_io_names(inputs=['x1', 'x2'], outputs=['output'])
         cls_name = self.name
-        validator.check_value_type("transpose_a", transpose_a, [bool], cls_name)
-        validator.check_value_type("transpose_b", transpose_b, [bool], cls_name)
+        validator.check_value_type(
+            "transpose_a", transpose_a, [bool], cls_name)
+        validator.check_value_type(
+            "transpose_b", transpose_b, [bool], cls_name)
 
     def check_shape_size(self, x, y):
         if len(x) < 3 or len(y) < 2:
@@ -1547,10 +1571,13 @@ class CumSum(PrimitiveWithInfer):
         cls_name = self.name
         x_shp = x['shape']
         if axis['value'] is None:
-            raise ValueError(f"For '{self.name}', the 'axis' cannot be None, but got {axis}.")
+            raise ValueError(
+                f"For '{self.name}', the 'axis' cannot be None, but got {axis}.")
         validator.check_value_type('axis', axis['value'], [int], cls_name)
-        valid_dtypes = [mstype.uint8, mstype.int8, mstype.int32, mstype.float16, mstype.float32, mstype.float64]
-        validator.check_tensor_dtype_valid('x', x['dtype'], valid_dtypes, cls_name)
+        valid_dtypes = [mstype.uint8, mstype.int8, mstype.int32,
+                        mstype.float16, mstype.float32, mstype.float64]
+        validator.check_tensor_dtype_valid(
+            'x', x['dtype'], valid_dtypes, cls_name)
         return {'shape': x_shp,
                 'dtype': x['dtype'],
                 'value': None}
@@ -1748,16 +1775,19 @@ class InplaceAdd(PrimitiveWithInfer):
         if isinstance(indices, int):
             self.indices = (indices,)
         for item in self.indices:
-            validator.check_value_type("item of indices", item, [int], self.name)
+            validator.check_value_type(
+                "item of indices", item, [int], self.name)
 
     def infer_dtype(self, x_dtype, v_dtype):
         args = {'x': x_dtype, 'v': v_dtype}
         valid_type = [mstype.int32, mstype.float16, mstype.float32]
-        validator.check_tensors_dtypes_same_and_valid(args, valid_type, self.name)
+        validator.check_tensors_dtypes_same_and_valid(
+            args, valid_type, self.name)
         return x_dtype
 
     def infer_shape(self, x_shape, v_shape):
-        validator.check("x", len(x_shape), "v", len(v_shape), Rel.EQ, self.name)
+        validator.check("x", len(x_shape), "v",
+                        len(v_shape), Rel.EQ, self.name)
         validator.check("size of indices", len(self.indices), "v's first dimension", v_shape[0],
                         Rel.EQ, self.name)
         for i in self.indices:
@@ -1766,7 +1796,8 @@ class InplaceAdd(PrimitiveWithInfer):
                                  f"in [0, {x_shape[0]}), but got {i}.")
         x_rank = len(x_shape)
         for idx in range(x_rank)[1:]:
-            validator.check('v dim %d' % idx, v_shape[idx], "x dim %d" % idx, x_shape[idx], Rel.EQ, self.name)
+            validator.check(
+                'v dim %d' % idx, v_shape[idx], "x dim %d" % idx, x_shape[idx], Rel.EQ, self.name)
 
         return x_shape
 
@@ -1817,16 +1848,19 @@ class InplaceSub(PrimitiveWithInfer):
         if isinstance(indices, int):
             self.indices = (indices,)
         for item in self.indices:
-            validator.check_value_type("item of indices", item, [int], self.name)
+            validator.check_value_type(
+                "item of indices", item, [int], self.name)
 
     def infer_dtype(self, x_dtype, v_dtype):
         args = {'x': x_dtype, 'v': v_dtype}
         valid_type = [mstype.int32, mstype.float16, mstype.float32]
-        validator.check_tensors_dtypes_same_and_valid(args, valid_type, self.name)
+        validator.check_tensors_dtypes_same_and_valid(
+            args, valid_type, self.name)
         return x_dtype
 
     def infer_shape(self, x_shape, v_shape):
-        validator.check("x", len(x_shape), "v", len(v_shape), Rel.EQ, self.name)
+        validator.check("x", len(x_shape), "v",
+                        len(v_shape), Rel.EQ, self.name)
         validator.check("size of indices", len(self.indices), "v's first dimension", v_shape[0],
                         Rel.EQ, self.name)
         for i in self.indices:
@@ -1835,7 +1869,8 @@ class InplaceSub(PrimitiveWithInfer):
                                  f"in [0, {x_shape[0]}), but got {i}.")
         x_rank = len(x_shape)
         for idx in range(x_rank)[1:]:
-            validator.check('v dim %d' % idx, v_shape[idx], "x dim %d" % idx, x_shape[idx], Rel.EQ, self.name)
+            validator.check(
+                'v dim %d' % idx, v_shape[idx], "x dim %d" % idx, x_shape[idx], Rel.EQ, self.name)
 
         return x_shape
 
@@ -2124,7 +2159,8 @@ class Sqrt(PrimitiveWithCheck):
         self.init_prim_io_names(inputs=['x'], outputs=['output'])
 
     def check_dtype(self, x_type):
-        validator.check_tensor_dtype_valid("x", x_type, mstype.number_type, self.name)
+        validator.check_tensor_dtype_valid(
+            "x", x_type, mstype.number_type, self.name)
 
     def infer_value(self, x):
         """Infer the value of input for Sqrt."""
@@ -2477,10 +2513,12 @@ class HistogramFixedWidth(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self, nbins, dtype='int32'):
         """Initialize HistogramFixedWidth."""
-        self.nbins = validator.check_value_type("nbins", nbins, [int], self.name)
+        self.nbins = validator.check_value_type(
+            "nbins", nbins, [int], self.name)
         validator.check_int(nbins, 1, Rel.GE, "nbins", self.name)
         valid_values = ['int32']
-        self.dtype = validator.check_string(dtype, valid_values, "dtype", self.name)
+        self.dtype = validator.check_string(
+            dtype, valid_values, "dtype", self.name)
         self.init_prim_io_names(inputs=['x', 'range'], outputs=['y'])
         self.add_prim_attr('dtype', 3)
 
@@ -2489,8 +2527,10 @@ class HistogramFixedWidth(PrimitiveWithInfer):
 
     def infer_dtype(self, x_dtype, range_dtype):
         valid_dtypes = (mstype.float16, mstype.float32, mstype.int32)
-        validator.check_tensor_dtype_valid("x", x_dtype, valid_dtypes, self.name)
-        validator.check_tensor_dtype_valid("range", range_dtype, valid_dtypes, self.name)
+        validator.check_tensor_dtype_valid(
+            "x", x_dtype, valid_dtypes, self.name)
+        validator.check_tensor_dtype_valid(
+            "range", range_dtype, valid_dtypes, self.name)
         y_dtype = mstype.int32
         return y_dtype
 
@@ -3610,7 +3650,8 @@ class _LogicBinaryOp(_BinaryOp):
     def do_infer_dtype(x_dtype, y_dtype, valid_type=mstype.number_type, prim_name=None):
         """Staticmethod of infer dtype for _LogicBinaryOp."""
         args_dtype = {"x": x_dtype, "y": y_dtype}
-        validator.check_tensors_dtypes_same_and_valid(args_dtype, valid_type, prim_name)
+        validator.check_tensors_dtypes_same_and_valid(
+            args_dtype, valid_type, prim_name)
         return mstype.tensor_type(mstype.bool_)
 
     def infer_dtype(self, x_dtype, y_dtype):
@@ -3767,13 +3808,15 @@ class EqualCount(PrimitiveWithInfer):
         self.init_prim_io_names(inputs=['x', 'y'], outputs=['output'])
 
     def infer_shape(self, x_shape, y_shape):
-        validator.check("x_shape", x_shape, "y_shape", y_shape, Rel.EQ, self.name)
+        validator.check("x_shape", x_shape, "y_shape",
+                        y_shape, Rel.EQ, self.name)
         output_shape = (1,)
         return output_shape
 
     def infer_dtype(self, x_dtype, y_dtype):
         args = {'x': x_dtype, 'y': y_dtype}
-        validator.check_tensors_dtypes_same_and_valid(args, mstype.number_type + (mstype.bool_,), self.name)
+        validator.check_tensors_dtypes_same_and_valid(
+            args, mstype.number_type + (mstype.bool_,), self.name)
         return x_dtype
 
 
@@ -3980,7 +4023,8 @@ class Lerp(Primitive):
 
     @prim_attr_register
     def __init__(self):
-        self.init_prim_io_names(inputs=['start', 'end', 'weight'], outputs=['output'])
+        self.init_prim_io_names(
+            inputs=['start', 'end', 'weight'], outputs=['output'])
 
 
 class Less(_LogicBinaryOp):
@@ -4353,7 +4397,8 @@ class IsFinite(PrimitiveWithInfer):
         return x_shape
 
     def infer_dtype(self, x_dtype):
-        validator.check_tensor_dtype_valid('x', x_dtype, mstype.number_type + (mstype.bool_,), self.name)
+        validator.check_tensor_dtype_valid(
+            'x', x_dtype, mstype.number_type + (mstype.bool_,), self.name)
         return mstype.tensor_type(mstype.bool_)
 
 
@@ -4391,7 +4436,8 @@ class FloatStatus(PrimitiveWithInfer):
         return [1]
 
     def infer_dtype(self, x_dtype):
-        validator.check_tensor_dtype_valid('x', x_dtype, [mstype.float32, mstype.float16, mstype.float64], self.name)
+        validator.check_tensor_dtype_valid(
+            'x', x_dtype, [mstype.float32, mstype.float16, mstype.float64], self.name)
         return mstype.float32
 
 
@@ -4501,7 +4547,8 @@ class NPUGetFloatStatus(PrimitiveWithInfer):
         return [8]
 
     def infer_dtype(self, x_dtype):
-        validator.check_tensor_dtype_valid('x', x_dtype, [mstype.float16, mstype.float32], self.name)
+        validator.check_tensor_dtype_valid(
+            'x', x_dtype, [mstype.float16, mstype.float32], self.name)
         return mstype.float32
 
 
@@ -4575,7 +4622,8 @@ class NPUClearFloatStatus(PrimitiveWithInfer):
         return [8]
 
     def infer_dtype(self, x_dtype):
-        validator.check_tensor_dtype_valid('x', x_dtype, [mstype.float16, mstype.float32], self.name)
+        validator.check_tensor_dtype_valid(
+            'x', x_dtype, [mstype.float16, mstype.float32], self.name)
         return mstype.float32
 
 
@@ -4782,20 +4830,26 @@ class NMSWithMask(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self, iou_threshold=0.5):
         """Initialize NMSWithMask"""
-        validator.check_value_type("iou_threshold", iou_threshold, [float], self.name)
-        self.init_prim_io_names(inputs=['bboxes'], outputs=['selected_boxes', 'selected_idx', 'selected_mask'])
+        validator.check_value_type(
+            "iou_threshold", iou_threshold, [float], self.name)
+        self.init_prim_io_names(inputs=['bboxes'], outputs=[
+                                'selected_boxes', 'selected_idx', 'selected_mask'])
         self.is_ge = context.get_context("enable_ge")
 
     def infer_shape(self, bboxes_shape):
         cls_name = self.name
-        validator.check_equal_int(len(bboxes_shape), 2, "bboxes rank", cls_name)
-        validator.check_positive_int(bboxes_shape[0], "bboxes.shape[0]", cls_name)
-        validator.check_equal_int(bboxes_shape[1], 5, "bboxes.shape[1]", cls_name)
+        validator.check_equal_int(
+            len(bboxes_shape), 2, "bboxes rank", cls_name)
+        validator.check_positive_int(
+            bboxes_shape[0], "bboxes.shape[0]", cls_name)
+        validator.check_equal_int(
+            bboxes_shape[1], 5, "bboxes.shape[1]", cls_name)
         num = bboxes_shape[0]
         return bboxes_shape, (num,), (num,)
 
     def infer_dtype(self, bboxes_dtype):
-        validator.check_tensor_dtype_valid("bboxes", bboxes_dtype, [mstype.float16, mstype.float32], self.name)
+        validator.check_tensor_dtype_valid(
+            "bboxes", bboxes_dtype, [mstype.float16, mstype.float32], self.name)
         return bboxes_dtype, mstype.int32, mstype.bool_
 
 
@@ -5094,13 +5148,15 @@ class SquareSumAll(PrimitiveWithInfer):
         """Initialize SquareSumAll"""
 
     def infer_shape(self, x_shape, y_shape):
-        validator.check("x1_shape", x_shape, "x2_shape", y_shape, Rel.EQ, self.name)
+        validator.check("x1_shape", x_shape, "x2_shape",
+                        y_shape, Rel.EQ, self.name)
         return [], []
 
     def infer_dtype(self, x_type, y_type):
         valid_types = (mstype.float16, mstype.float32)
         args = {"x1_type": x_type, "x2_type": y_type}
-        validator.check_tensors_dtypes_same_and_valid(args, valid_types, self.name)
+        validator.check_tensors_dtypes_same_and_valid(
+            args, valid_types, self.name)
         return x_type, y_type
 
 
@@ -5463,7 +5519,8 @@ class Eps(PrimitiveWithInfer):
 
     def __infer__(self, input_x):
         valid_dtypes = [mstype.float16, mstype.float32, mstype.float64]
-        validator.check_tensor_dtype_valid('input_x', input_x['dtype'], valid_dtypes, self.name)
+        validator.check_tensor_dtype_valid(
+            'input_x', input_x['dtype'], valid_dtypes, self.name)
 
         x_nptype = mstype.dtype_to_nptype(input_x['dtype'].element_type())
         if x_nptype == np.float16:
@@ -5525,11 +5582,14 @@ class LinSpace(PrimitiveWithInfer):
 
     def __infer__(self, start, stop, num):
         args = {"start": start['dtype'], "stop": start['dtype']}
-        validator.check_tensors_dtypes_same_and_valid(args, (mstype.float32,), self.name)
+        validator.check_tensors_dtypes_same_and_valid(
+            args, (mstype.float32,), self.name)
         start_shape = start['shape']
         stop_shape = stop['shape']
-        validator.check_equal_int(len(start_shape), 0, "rank of start_shape", self.name)
-        validator.check_equal_int(len(stop_shape), 0, "rank of stop_shape", self.name)
+        validator.check_equal_int(
+            len(start_shape), 0, "rank of start_shape", self.name)
+        validator.check_equal_int(
+            len(stop_shape), 0, "rank of stop_shape", self.name)
         num_v = num['value']
         validator.check_value_type('num', num_v, [int], self.name)
         validator.check_positive_int(num_v, "num", self.name)
@@ -5719,7 +5779,8 @@ class IndexAdd(Primitive):
     @prim_attr_register
     def __init__(self, axis, use_lock=True, check_index_bound=True):
         """Initialize InplaceAdd"""
-        self.init_prim_io_names(inputs=['input_x', 'indices', 'input_y'], outputs=['output'])
+        self.init_prim_io_names(
+            inputs=['input_x', 'indices', 'input_y'], outputs=['output'])
         self.axis = axis
         validator.check_value_type('axis', axis, [int], self.name)
 
@@ -5854,7 +5915,8 @@ class Complex(Primitive):
     @prim_attr_register
     def __init__(self):
         """Initialize Complex"""
-        self.init_prim_io_names(inputs=['input_real', 'input_imag'], outputs=['output'])
+        self.init_prim_io_names(
+            inputs=['input_real', 'input_imag'], outputs=['output'])
 
 
 class Imag(PrimitiveWithInfer):
@@ -5970,7 +6032,8 @@ class IsClose(Primitive):
         validator.check_value_type('atol', atol, [float], self.name)
         validator.check_value_type('equal_nan', equal_nan, [bool], self.name)
         if not equal_nan:
-            raise ValueError("For IsClose, the `equal_nan` must be True, but got False.")
+            raise ValueError(
+                "For IsClose, the `equal_nan` must be True, but got False.")
         validator.check_non_negative_float(rtol, 'rtol', self.name)
         validator.check_non_negative_float(atol, 'atol', self.name)
 
@@ -6166,5 +6229,7 @@ class SparseSegmentSqrtN(Primitive):
     @prim_attr_register
     def __init__(self):
         """Initialize SparseSegmentSqrtN"""
-        self.init_prim_io_names(inputs=['x', 'indices', 'segment_ids'], outputs=['y'])
+        self.init_prim_io_names(
+            inputs=['x', 'indices', 'segment_ids'], outputs=['y'])
         self.add_prim_attr("max_length", 1000000)
+        self.add_prim_attr("cust_aicpu", self.name)

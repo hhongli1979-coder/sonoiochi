@@ -36,6 +36,7 @@ sparse_segment_sqrt_n_op_info = AiCPURegOp("SparseSegmentSqrtN") \
     .dtype_format(DataType.F64_Default, DataType.I64_Default, DataType.I64_Default, DataType.F64_Default) \
     .get_op_info()
 
+
 @op_info_register(sparse_segment_sqrt_n_op_info)
 def _sparse_segment_sqrt_n_aicpu():
     """SparseSegmentSqrtN AiCPU register"""

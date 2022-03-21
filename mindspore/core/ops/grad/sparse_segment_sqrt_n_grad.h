@@ -23,25 +23,24 @@
 #include <set>
 #include <string>
 #include <vector>
-#include "abstract/abstract_value.h"
-#include "ops/primitive_c.h"
-#include "utils/check_convert_utils.h"
+#include "ops/base_operator.h"
+#include "mindapi/base/types.h"
 
 namespace mindspore {
 namespace ops {
 constexpr auto kNameSparseSegmentSqrtNGrad = "SparseSegmentSqrtNGrad";
-class MS_CORE_API SparseSegmentSqrtNGrad : public PrimitiveC {
+class MIND_API SparseSegmentSqrtNGrad : public BaseOperator {
  public:
-  SparseSegmentSqrtNGrad() : PrimitiveC(kNameSparseSegmentSqrtNGrad) {
+  MIND_API_BASE_MEMBER(SparseSegmentSqrtNGrad);
+  SparseSegmentSqrtNGrad() : BaseOperator(kNameSparseSegmentSqrtNGrad) {
     InitIOName({"x", "indices", "segment_ids", "output_dim0"}, {"y"});
   }
-  ~SparseSegmentSqrtNGrad() = default;
-  MS_DECLARE_PARENT(SparseSegmentSqrtNGrad, PrimitiveC);
 };
 
-AbstractBasePtr SparseSegmentSqrtNGradInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                            const std::vector<AbstractBasePtr> &input_args);
-using PrimSparseSegmentSqrtNGrad = std::shared_ptr<SparseSegmentSqrtNGrad>;
+abstract::AbstractBasePtr SparseSegmentSqrtNGradInfer(const abstract::AnalysisEnginePtr &,
+                                                      const PrimitivePtr &primitive,
+                                                      const std::vector<abstract::AbstractBasePtr> &input_args);
+using PrimSparseSegmentSqrtNGradPtr = std::shared_ptr<SparseSegmentSqrtNGrad>;
 }  // namespace ops
 }  // namespace mindspore
 

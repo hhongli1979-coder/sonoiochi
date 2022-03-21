@@ -21,27 +21,22 @@
 #include <vector>
 #include <string>
 #include <memory>
-#include "ops/primitive_c.h"
-#include "abstract/abstract_value.h"
-#include "utils/check_convert_utils.h"
+#include "ops/base_operator.h"
+#include "mindapi/base/types.h"
 
 namespace mindspore {
 namespace ops {
 constexpr auto kNameSparseSegmentSqrtN = "SparseSegmentSqrtN";
-/// \brief Computes the sum along sparse segments of a tensor divided by the sqrt of N.
-/// Refer to Python API @ref mindspore.ops.SparseSegmentSqrtN for more details.
-class MS_CORE_API SparseSegmentSqrtN : public PrimitiveC {
+class MIND_API SparseSegmentSqrtN : public BaseOperator {
  public:
-  /// \brief Constructor.
-  SparseSegmentSqrtN() : PrimitiveC(kNameSparseSegmentSqrtN) { InitIOName({"x", "indices", "segment_ids"}, {"y"}); }
-  /// \brief Destructor.
-  ~SparseSegmentSqrtN() = default;
-  MS_DECLARE_PARENT(SparseSegmentSqrtN, PrimitiveC);
-  /// \brief Init.
-  void Init() {}
+  MIND_API_BASE_MEMBER(SparseSegmentSqrtN);
+  SparseSegmentSqrtN() : BaseOperator(kNameSparseSegmentSqrtN) {
+    InitIOName("x", "indices", "segment_ids"}, {"y"});
+}
 };
-AbstractBasePtr SparseSegmentSqrtNInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                        const std::vector<AbstractBasePtr> &input_args);
+
+abstract::AbstractBasePtr SparseSegmentSqrtNInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                                  const std::vector<abstract::AbstractBasePtr> &input_args);
 using PrimSparseSegmentSqrtNPtr = std::shared_ptr<SparseSegmentSqrtN>;
 }  // namespace ops
 }  // namespace mindspore
