@@ -26,6 +26,8 @@
 #include "kernel/kernel.h"
 namespace mindspore {
 namespace kernel {
+constexpr auto kAdaptiveMaxPool3d = "AdaptiveMaxPool3d";
+constexpr auto kAdaptiveMaxPool3dGrad = "AdaptiveMaxPool3dGrad";
 constexpr auto kLibAicpuKernelSoName = "libaicpu_kernels.so";
 constexpr auto kLibCpuKernelSoName = "libcpu_kernels.so";
 constexpr auto kInitDataSetQueue = "InitDataSetQueue";
@@ -75,8 +77,9 @@ constexpr auto kEnvironCreate = "EnvironCreate";
 constexpr auto kEnvironSet = "EnvironSet";
 constexpr auto kEnvironGet = "EnvironGet";
 constexpr auto kEnvironDestroyAll = "EnvironDestroyAll";
-const std::set<std::string> kCpuKernelOps{kIdentity,     kMaskedSelect,   kMaskedSelectGrad,   kDynamicStitch,
-                                          kSearchSorted, kResizeBilinear, kResizeBilinearGrad, kScatterElements};
+const std::set<std::string> kCpuKernelOps{kAdaptiveMaxPool3d,  kAdaptiveMaxPool3dGrad, kIdentity,     kMaskedSelect,
+                                          kMaskedSelectGrad,   kDynamicStitch,         kSearchSorted, kResizeBilinear,
+                                          kResizeBilinearGrad, kScatterElements};
 const std::set<std::string> kCacheKernelOps{kUpdateCache, kCacheSwapTable,      kSubAndFilter, kPadAndShift, kDropout3D,
                                             kDropout2D,   kNonMaxSuppressionV3, kGetNext,      kInitData,    kPrint};
 const std::set<std::string> kCpuKernelBaseOps{kRandomChoiceWithMask, kEnvironCreate, kEnvironSet, kEnvironGet,

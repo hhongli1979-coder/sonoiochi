@@ -370,6 +370,8 @@ GVAR_DEF(PrimitivePtr, kPrimUpperBound, std::make_shared<Primitive>(kUpperBound)
 GVAR_DEF(PrimitivePtr, kPrimCummax, std::make_shared<Primitive>(kCummax));
 
 // NN
+GVAR_DEF(PrimitivePtr, kPrimAdaptiveMaxPool3d, std::make_shared<Primitive>("AdaptiveMaxPool3d"));
+GVAR_DEF(PrimitivePtr, kPrimAdaptiveMaxPool3dGrad, std::make_shared<Primitive>("AdaptiveMaxPool3dGrad"));
 GVAR_DEF(PrimitivePtr, kPrimCeLU, std::make_shared<Primitive>("CeLU"));
 GVAR_DEF(PrimitivePtr, kPrimAdam, std::make_shared<Primitive>("Adam"));
 GVAR_DEF(PrimitivePtr, kPrimApplyAdaMax, std::make_shared<Primitive>("ApplyAdaMax"));

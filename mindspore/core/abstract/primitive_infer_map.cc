@@ -48,6 +48,7 @@ namespace abstract {
 std::set<int64_t> GetDependsFormMap(const CNodePtr &cnode) {
   using ShapeSet = std::set<int64_t>;
   using PrimShapeDependMap = mindspore::HashMap<std::string, ShapeSet>;
+  static const auto &kAdaptiveMaxPool3d = prim::kPrimAdaptiveMaxPool3d->name();
   static const auto &kOneHot = prim::kPrimOneHot->name();
   static const auto &kDropoutGenMask = prim::kPrimDropoutGenMask->name();
   static const auto &kTranspose = prim::kPrimTranspose->name();
@@ -69,7 +70,8 @@ std::set<int64_t> GetDependsFormMap(const CNodePtr &cnode) {
   static const auto &kReshape = prim::kPrimReshape->name();
   static const auto &kFillV2 = prim::kPrimFillV2->name();
   // Common dynamic shape depends.
-  static const PrimShapeDependMap dynamic_shape_depends{{kUnsortedSegmentSum, ShapeSet{2}},
+  static const PrimShapeDependMap dynamic_shape_depends{{kAdaptiveMaxPool3d, ShapeSet{1}},
+                                                        {kUnsortedSegmentSum, ShapeSet{2}},
                                                         {kUnsortedSegmentMin, ShapeSet{2}},
                                                         {kUnsortedSegmentMax, ShapeSet{2}},
                                                         {kGather, ShapeSet{2}},

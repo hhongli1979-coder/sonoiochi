@@ -27,6 +27,15 @@ from ... import context
 from ...communication.management import GlobalComm
 
 
+class AdaptiveMaxPool3dGrad(Primitive):
+    """Computes gradients for AdaptiveMaxPool3d operation."""
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize AdaptiveMaxPool3d"""
+        self.add_prim_attr("cust_aicpu", self.name)
+
+
 class AbsGrad(PrimitiveWithInfer):
     """Computes gradients for abs operation."""
 
