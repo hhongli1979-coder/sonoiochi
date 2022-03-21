@@ -17,11 +17,11 @@ def _remote_apply_func(data, func, *args, **kwargs):
 
 
 @ray.remote(num_returns=2)
-def _remote_apply_queue(data, func_id_list):
+def _remote_apply_queue(data, func_id_list, **kwargs):
     func_queue = ray.get([*func_id_list])
     output = data
     for func in func_queue:
-        output = func(output)
+        output = func(output, **kwargs)
     if output is None:
         meta_data = partition.RemoteMetaData.create_meta_data(data)
     else:

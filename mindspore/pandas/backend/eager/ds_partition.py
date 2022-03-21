@@ -43,9 +43,11 @@ class DSPartition(object):
         return output_partition
 
 
-    def apply_queue(self):
+    def apply_queue(self, pass_coord=False, **kwargs):
         if self.func_queue:
-            future_id, meta_data_id = Scheduler.remote(rf._remote_apply_queue, self.data_id, self.func_queue)
+            if pass_coord:
+                kwargs["coord"] = self.coord
+            future_id, meta_data_id = Scheduler.remote(rf._remote_apply_queue, self.data_id, self.func_queue, **kwargs)
             output_partition = DSPartition(future_id, meta_data_id, coord=self.coord)
             return output_partition
         else:

@@ -33,7 +33,7 @@ def append_func_queue(partitions, func):
     return output_partitions
 
 
-def apply_func_queue(partitions):
+def apply_func_queue(partitions, pass_coord=False):
     # return immediately if there is no work to do
     if not partitions[0,0].func_queue:
         return partitions
@@ -51,15 +51,15 @@ def apply_func_queue(partitions):
         ready_ids, pending_ids = Scheduler.wait(pending_ids)
         for fid in ready_ids:
             if fid in input_futures:
-                output_part = input_futures[fid].apply_queue()
+                output_part = input_futures[fid].apply_queue(pass_coord)
                 output_partitions[output_part.coord] = output_part
     return output_partitions
 
 
-def map(partitions, map_func, fuse=False):
+def map(partitions, map_func, fuse=False, pass_coord=False):
     partitions = append_func_queue(partitions, map_func)
     if not fuse:
-        partitions = apply_func_queue(partitions)
+        partitions = apply_func_queue(partitions, pass_coord)
     return partitions
 
 

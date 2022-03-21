@@ -131,3 +131,7 @@ class Parallel(PlanOpMixin):
     ):
         raise NotImplementedError("Series groupby is not supported yet.")
 
+    def saveAsTextFile(self, dir):
+        ff.create_dir(dir)
+        write_one_chunk_fn = ff.saveAsTextFile(dir)
+        self.backend_frame.map(write_one_chunk_fn, fuse=False, pass_coord=True).flush()

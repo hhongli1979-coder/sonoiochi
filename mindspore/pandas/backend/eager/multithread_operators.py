@@ -20,10 +20,14 @@ from .partition import Partition
 ## These operators do not have parallel implementation, fall back to single thread
 from .partition_operators import to_pandas, to_numpy, mask, get_axis_repart_range, values, get_axis_split_points
 
-def map(partitions, map_func):
+def map(partitions, map_func, pass_coord = False):
     output_partitions = np.ndarray(partitions.shape, dtype=object)
     with concurrent.futures.ThreadPoolExecutor() as executor:
-        future_parts = {executor.submit(part.apply, map_func) : part for row_parts in partitions for part in row_parts}
+        if pass_coord:
+            future_parts = {executor.submit(part.apply, map_func, coord=(row_idx, col_idx)) :
+            part for row_idx, row_parts in enumerate(partitions) for col_idx, part in enumerate(row_parts)}
+        else:    
+            future_parts = {executor.submit(part.apply, map_func) : part for row_parts in partitions for part in row_parts}
         for future in concurrent.futures.as_completed(future_parts):
             input_part = future_parts[future]
             output_part = future.result()
