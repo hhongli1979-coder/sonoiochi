@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2020-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -15,7 +15,6 @@
 """ test_ascend_control_sink """
 import pytest
 import numpy as np
-import mindspore.context as context
 import mindspore.nn as nn
 import mindspore as ms
 from mindspore.ops import functional as F
@@ -191,12 +190,12 @@ class NotOperation(nn.Cell):
         return not x_sum
 
 
-@pytest.mark.level1
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
 def test_simple_if():
-    context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
     x = np.array(3).astype(np.float32)
     y = np.array(2).astype(np.float32)
     z = np.array(3).astype(np.float32)
@@ -209,12 +208,12 @@ def test_simple_if():
     assert np.allclose(expect, output.asnumpy(), 0.0001, 0.0001)
 
 
-@pytest.mark.level1
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
 def test_simple_if_with_assign():
-    context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
     x = np.array(0).astype(np.float32)
     y = np.array(1).astype(np.float32)
     input_shape = (127, 7, 53, 31)
@@ -225,12 +224,12 @@ def test_simple_if_with_assign():
     assert np.allclose(expect, output.asnumpy(), 0.0001, 0.0001)
 
 
-@pytest.mark.level1
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
 def test_if_in_if():
-    context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
     x = np.array(2.345678).astype(np.float32)
     y = np.array(1.234567).astype(np.float32)
     net = ControlIfinIf()
@@ -239,12 +238,12 @@ def test_if_in_if():
     assert np.allclose(expect, output.asnumpy(), 0.0001, 0.0001)
 
 
-@pytest.mark.level1
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
 def test_if_by_if_by_if():
-    context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
     x = np.array(2.345678).astype(np.float32)
     y = np.array(1.234567).astype(np.float32)
     cond1 = np.array(True).astype(np.bool)
@@ -258,11 +257,11 @@ def test_if_by_if_by_if():
 
 
 @pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
 def test_simple_while():
-    context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
     x = np.array(True).astype(np.bool)
     y = np.array(False).astype(np.bool)
     input_shape = (127, 7, 53, 31)
@@ -273,12 +272,12 @@ def test_simple_while():
     assert np.allclose(expect, output.asnumpy(), 0.0001, 0.0001)
 
 
-@pytest.mark.level1
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
 def test_mixed_while_if():
-    context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
     x = np.array(2).astype(np.int32)
     y = np.array(14).astype(np.int32)
     z = np.array(1).astype(np.int32)
@@ -291,11 +290,11 @@ def test_mixed_while_if():
 
 
 @pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
 def test_and_or_operation():
-    context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
     x = np.array([0, 1]).astype(np.float32)
     y = np.array([0, 0]).astype(np.float32)
     net = AndOperation()

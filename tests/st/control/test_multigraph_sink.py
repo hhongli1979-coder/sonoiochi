@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2020-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -14,15 +14,13 @@
 # ============================================================================
 """ test_multigraph_sink """
 import pytest
-
-import mindspore.context as context
 from mindspore.common import dtype as mstype
 from mindspore.common import ms_function
 from mindspore.common.tensor import Tensor
 
 
 def setup_module():
-    context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
+    pass
 
 
 c1 = Tensor([2], mstype.int32)
@@ -132,9 +130,10 @@ def while_in_while_in_while(x, y, z):
     return out
 
 
-@pytest.mark.level1
-@pytest.mark.platform_x86_ascend_training
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
 def test_simple_if():
     output = simple_if(c1, c2)
@@ -142,15 +141,21 @@ def test_simple_if():
     assert output == expect
 
 
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
 def test_if_by_if():
     output = if_by_if(c1, c2)
     expect = Tensor([8], mstype.int32)
     assert output == expect
 
 
-@pytest.mark.level1
-@pytest.mark.platform_x86_ascend_training
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
 def test_if_in_if():
     output = if_in_if(c1, c2, c3)
@@ -158,9 +163,10 @@ def test_if_in_if():
     assert output == expect
 
 
-@pytest.mark.level1
-@pytest.mark.platform_x86_ascend_training
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
 def test_simple_while():
     output = simple_while(c1, c2)
@@ -168,9 +174,10 @@ def test_simple_while():
     assert output == expect
 
 
-@pytest.mark.level1
-@pytest.mark.platform_x86_ascend_training
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
 def test_while_by_while():
     output = while_by_while(c1, c2, c3)
@@ -178,9 +185,10 @@ def test_while_by_while():
     assert output == expect
 
 
-@pytest.mark.level1
-@pytest.mark.platform_x86_ascend_training
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
 def test_while_in_while():
     output = while_in_while(c1, c2, c3)
@@ -188,9 +196,10 @@ def test_while_in_while():
     assert output == expect
 
 
-@pytest.mark.level1
-@pytest.mark.platform_x86_ascend_training
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
 def test_while_by_while_in_while():
     output = while_by_while_in_while(c1, c2, c3)
@@ -198,9 +207,10 @@ def test_while_by_while_in_while():
     assert output == expect
 
 
-@pytest.mark.level1
-@pytest.mark.platform_x86_ascend_training
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
 def test_while_in_while_in_while():
     output = while_in_while_in_while(c1, c2, c3)

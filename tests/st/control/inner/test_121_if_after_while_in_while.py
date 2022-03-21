@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2020-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -139,7 +139,7 @@ def test_backward_no_assign():
     y = Tensor(np.array(3), mstype.int32)
     # Graph Mode
     context.set_context(mode=context.GRAPH_MODE)
-    context.set_context(save_graphs=True)
+    context.set_context(save_graphs=False)
     graph_forward_net = ForwardNetNoAssign(max_cycles=3)
     graph_backward_net = BackwardNetNoAssign(graph_forward_net)
     graph_mode_grads = graph_backward_net(x, y)
