@@ -105,8 +105,6 @@ class AscendDeviceContext : public DeviceContext {
                     const std::vector<AddressPtr> &workspace, const std::vector<AddressPtr> &outputs,
                     bool is_dynamic_shape) const override;
 
-  bool LaunchCustomFunc(const AnfNodePtr &kernel) const override;
-
   // Synchronize stream, device such as GPU and Ascend need stream to launch kernel asynchronously,
   // using 'SyncStream' to block thread and wait for completing all tasks in stream.
   // Devices that do not need stream could ignore the implementation of this function.
