@@ -73,7 +73,7 @@ std::map<TensorType, std::string> tensor_type_name_map = {{kCommon, "Common"},
                                                           {kSummaryInput, "SummaryInput"},
                                                           {kRefNodeInput, "RefNodeInput"},
                                                           {kRefNodeOutput, "RefNodeOutput"},
-                                                          {kEventVirtualOutput, "EventVirtualOutput"},
+                                                          {kControl, "Control"},
                                                           {kUnknown, "Unknown"}};
 
 std::map<LifeLongType, std::string> life_long_name_map = {{kLifeLongNone, "LifeLongNone"},
@@ -148,7 +148,7 @@ bool Somas::Allocate(const session::KernelGraph *graph) {
     MS_LOG(EXCEPTION) << "Config Somas Failed.";
   }
 
-  ret = InitSomasTensors(graph);
+  ret = InitSomasModel(graph);
   if (!ret) {
     MS_LOG(EXCEPTION) << "Somas modeling Failed.";
   }
@@ -395,13 +395,15 @@ bool Somas::UpdateTensorsOffset(const std::vector<nlohmann::json> &tensors_json)
   return ret;
 }
 
-bool Somas::InitSomasTensors(const session::KernelGraph *graph) {
+bool Somas::InitSomasModel(const session::KernelGraph *graph) {
   MS_LOG(DEBUG) << "Somas InitSomasTensors start...";
   MS_EXCEPTION_IF_NULL(graph);
-  InitBasicInfo(graph);
-  InitControlInfo(graph);
+  InitBasicInfoFromGraph(graph);
+  InitDevSpecControlInfo(graph);
+
   CommonSpecNodeProcess(graph);
   DevSpecNodeProcess(graph);
+
   UnReuseNodeProcess(graph);
 
   if (tensors_list_.empty()) {
@@ -434,7 +436,80 @@ bool Somas::InitSomasTensors(const session::KernelGraph *graph) {
   return true;
 }
 
-void Somas::InitControlInfo(const session::KernelGraph *graph) { InitDevSpecControlInfo(graph); }
+void Somas::AddControlTensor(SomasNodePtr from, SomasNodePtr to) {
+  size_t control_tensor_index = control_tensors_list_.size();
+  SomasTensorPtr tensor =
+    std::make_shared<SomasTensor>(control_tensor_index, from->GetId(), from->GetStreamId(), 0, 0, kLifeLongNone);
+  tensor->lifetime_.start_ = from->GetId();
+  tensor->lifetime_.end_ = from->GetId();
+  tensor->type_ = kControl;
+  tensor->destination_nodes_.insert(to->GetId());
+  from->control_output_tensors_.push_back(tensor);
+  to->control_input_tensors_.push_back(tensor);
+  to->ancestor_nodes_.insert(from);
+  control_tensors_list_.push_back(tensor);
+}
+
+void Somas::AddControlTensorFromExecOrder(const session::KernelGraph *graph) {
+  // Loop to add edges within each stream (node order within stream)
+  for (const auto &stream : streams_list_) {
+    MS_EXCEPTION_IF_NULL(stream);
+    auto &nodes = stream->nodes_;
+    std::sort(nodes.begin(), nodes.end(), NodeSort);
+    for (size_t i = 1; i < nodes.size(); i++) {
+      const auto &previous_node = nodes[i - 1];
+      const auto &current_node = nodes[i];
+      MS_EXCEPTION_IF_NULL(current_node);
+      AddControlTensor(previous_node, current_node);
+    }
+  }
+
+  // Loop to add edges from end to beginning of next group
+  for (const auto &group : streams_groups_) {
+    for (size_t i = 1; i < group.size(); i++) {
+      int64_t previous_stream = group[i - 1];
+      int64_t current_stream = group[i];
+
+      auto stream = GetSomasStream(previous_stream);
+      if (stream == nullptr) {
+        continue;
+      }
+
+      auto &last_node_in_prev_stream = stream->nodes_.back();
+
+      stream = GetSomasStream(current_stream);
+      if (stream == nullptr) {
+        continue;
+      }
+      auto &first_node_in_cur_stream = stream->nodes_.front();
+      AddControlTensor(last_node_in_prev_stream, first_node_in_cur_stream);
+    }
+  }
+
+  // Loop to compute max destinations in each stream
+  for (const auto &tensor : tensors_list_) {
+    MS_EXCEPTION_IF_NULL(tensor);
+    mindspore::HashMap<size_t, size_t> stream_max_destination_node;
+    for (const auto &node_id : tensor->destination_nodes_) {
+      auto node = GetSomasNode(node_id);
+      MS_EXCEPTION_IF_NULL(node);
+      if (node_id > stream_max_destination_node[node->GetStreamId()]) {
+        stream_max_destination_node[node_id] = node_id;
+      }
+    }
+
+    tensor->destination_nodes_.clear();
+    for (auto &iter : stream_max_destination_node) {
+      tensor->destination_nodes_.insert(iter.second);
+    }
+  }
+}
+
+void Somas::InitControlInfo(const session::KernelGraph *graph) {
+  if (enable_exec_order_) {
+    AddControlTensorFromExecOrder(graph);
+  }
+}
 
 void Somas::CommonSpecNodeProcess(const session::KernelGraph *graph) {
 #ifndef ENABLE_SECURITY
@@ -522,7 +597,6 @@ void Somas::InitSomasOutputAndWorkspaceTensors(const session::KernelGraph *graph
       tensors_map_[output_tensor_index] = tensor;
       std::for_each(nodes.begin(), nodes.end(), [tensor](auto &node) {
         MS_EXCEPTION_IF_NULL(node);
-        node->tensors_.insert(tensor);
         node->output_tensors_.push_back(tensor);
       });
       index++;
@@ -548,7 +622,6 @@ void Somas::InitSomasOutputAndWorkspaceTensors(const session::KernelGraph *graph
       tensors_map_[workspace_tensor_index] = tensor;
       std::for_each(nodes.begin(), nodes.end(), [tensor](auto &node) {
         MS_EXCEPTION_IF_NULL(node);
-        node->tensors_.insert(tensor);
         node->workspace_tensors_.push_back(tensor);
       });
       index++;
@@ -574,7 +647,6 @@ void Somas::InitCommonNodeInputs(const CNodePtr &kernel) {
   auto nodes = nodes_map_[kernel.get()];
   auto node = nodes[0];
   MS_EXCEPTION_IF_NULL(node);
-  auto stream_id = node->GetStreamId();
 
   // Input Tensor
   auto input_tensor_num = common::AnfAlgo::GetInputTensorNum(kernel);
@@ -630,10 +702,6 @@ void Somas::InitCommonNodeInputs(const CNodePtr &kernel) {
 
     if (node != pre_somas_node) {
       node->ancestor_nodes_.insert(pre_somas_node);
-    }
-    auto input_tensor_stream_id = input_somas_tensor->GetSourceStreamId();
-    if (input_tensor_stream_id != stream_id) {
-      input_somas_tensor->between_streams_ = true;
     }
   }
 }
@@ -731,11 +799,12 @@ SomasParameterPtr Somas::GetSomasParameter(const AnfNodePtr &node, size_t index)
   }
 }
 
-void Somas::InitBasicInfo(const session::KernelGraph *graph) {
+void Somas::InitBasicInfoFromGraph(const session::KernelGraph *graph) {
   MS_EXCEPTION_IF_NULL(graph);
   InitSomasStreamAndNode(graph);
   InitSomasOutputAndWorkspaceTensors(graph);
   InitSomasInputTensors(graph);
+  InitControlInfo(graph);
 
 #ifdef ENABLE_DUMP_IR
   SubModuleId module = SubModuleId::SM_OPTIMIZER;
@@ -1043,56 +1112,6 @@ void Somas::UpdateTensorDestinations() {
       tensor->destination_nodes_.insert(tensor->GetSourceNodeId());
     }
   }
-
-  if (enable_exec_order_) {
-    // Loop to add edges within each stream (node order within stream)
-    for (const auto &stream : streams_list_) {
-      MS_EXCEPTION_IF_NULL(stream);
-      auto &nodes = stream->nodes_;
-      std::sort(nodes.begin(), nodes.end(), NodeSort);
-      for (size_t i = 1; i < nodes.size(); i++) {
-        const auto &previous_node = nodes[i - 1];
-        const auto &current_node = nodes[i];
-        MS_EXCEPTION_IF_NULL(current_node);
-        current_node->ancestor_nodes_.insert(previous_node);
-      }
-    }
-
-    // Loop to add edges from end to beginning of next group
-    for (const auto &group : streams_groups_) {
-      for (size_t i = 1; i < group.size(); i++) {
-        int64_t previous_stream = group[i - 1];
-        int64_t current_stream = group[i];
-
-        auto stream = GetSomasStream(previous_stream);
-        if (stream == nullptr) {
-          continue;
-        }
-
-        auto &last_node_in_prev_stream = stream->nodes_.back();
-
-        stream = GetSomasStream(current_stream);
-        if (stream == nullptr) {
-          continue;
-        }
-        auto &first_node_in_cur_stream = stream->nodes_.front();
-
-        first_node_in_cur_stream->ancestor_nodes_.insert(last_node_in_prev_stream);
-      }
-    }
-
-    // Loop to compute max destinations in each stream
-    for (const auto &tensor : tensors_list_) {
-      MS_EXCEPTION_IF_NULL(tensor);
-      for (const auto &node_id : tensor->destination_nodes_) {
-        auto node = GetSomasNode(node_id);
-        MS_EXCEPTION_IF_NULL(node);
-        if (node_id > tensor->stream_max_destination_node_[node->GetStreamId()]) {
-          tensor->stream_max_destination_node_[node_id] = node_id;
-        }
-      }
-    }
-  }
 }
 
 void Somas::ComputeMultiTensorConflicts(const std::vector<SomasTensorPtr> &calc_tensors_list,
@@ -1139,17 +1158,9 @@ void Somas::ComputeOneTensorConflicts(const std::shared_ptr<SomasTensor> &calc_t
     }
 
     std::vector<size_t> dest_nodes;
-    if (enable_exec_order_) {
-      for (const auto &dst_map : calc_tensor->stream_max_destination_node_) {
-        dest_nodes.push_back(dst_map.second);
-      }
-    } else {
-      dest_nodes.assign(calc_tensor->destination_nodes_.begin(), calc_tensor->destination_nodes_.end());
-    }
     bool reuse = true;
     // check calc_tensor's all consumers is target_tensor's source node's dependency or not
-    for (const auto &dst_map : calc_tensor->stream_max_destination_node_) {
-      const auto &dst_node_id = dst_map.second;
+    for (const auto &dst_node_id : calc_tensor->destination_nodes_) {
       if (nodes_dependency[target_src_node_id].IsBitTrue(dst_node_id) == false) {
         // calc_tensor's consumer is not in target_tensor's source node's dependency, not sure this consumer is done or
         // not when target_tensor produced
@@ -1480,14 +1491,6 @@ std::string Somas::SomasInfo(bool calc_hash) const {
     }
   }
 
-  for (const auto &event : event_map_) {
-    std::pair<CNodePtr, CNodePtr> send_recv_pair = event.second;
-    std::string send_split_name = GetSplitName(send_recv_pair.first->fullname_with_scope());
-    std::string recv_split_name = GetSplitName(send_recv_pair.second->fullname_with_scope());
-    oss << "event_id:" << event.first << " send:" << send_split_name << " recv:" << recv_split_name;
-    oss << "\n";
-  }
-
   return oss.str();
 }
 
@@ -1512,8 +1515,8 @@ void Somas::DumpNodes(std::ostringstream &oss) const {
         tensor_index++;
       }
     }
-
     oss << "]";
+
     oss << "\toutputs[";
     for (const auto &out : node->output_tensors_) {
       MS_EXCEPTION_IF_NULL(out);
@@ -1521,6 +1524,7 @@ void Somas::DumpNodes(std::ostringstream &oss) const {
           << ", ";
     }
     oss << "]";
+
     oss << "\tworkspace[";
     for (const auto &wk : node->workspace_tensors_) {
       MS_EXCEPTION_IF_NULL(wk);
@@ -1528,6 +1532,23 @@ void Somas::DumpNodes(std::ostringstream &oss) const {
           << ", ";
     }
     oss << "]";
+
+    oss << "\tctrl_inputs[";
+    for (const auto &ctrl_in : node->control_input_tensors_) {
+      MS_EXCEPTION_IF_NULL(ctrl_in);
+      oss << "%" << ctrl_in->GetId() << "CT"
+          << ", ";
+    }
+    oss << "]";
+
+    oss << "\tctrl_outputs[";
+    for (const auto &ctrl_out : node->control_output_tensors_) {
+      MS_EXCEPTION_IF_NULL(ctrl_out);
+      oss << "%" << ctrl_out->GetId() << "CT"
+          << ", ";
+    }
+    oss << "]";
+
     oss << "\tstreamID["
         << "@" << node->GetStreamId() << "]\n";
   }

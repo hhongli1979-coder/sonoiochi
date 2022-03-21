@@ -44,6 +44,8 @@ class AscendSomas : public Somas {
   //  void GetNextOutputProcess(const session::KernelGraph *graph);
   void IndependentNodeOutputProcess(const session::KernelGraph *graph);
   void NonTaskSplitProcess(const session::KernelGraph *graph);
+
+  std::map<size_t, std::pair<CNodePtr, CNodePtr>> event_map_;
 };
 using AscendSomasPtr = std::shared_ptr<AscendSomas>;
 }  // namespace ascend

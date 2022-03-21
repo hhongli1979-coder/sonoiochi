@@ -87,20 +87,7 @@ void AscendSomas::InitSomasEventInfos() {
 
     auto &somas_send = send_iter->second.at(0);
     auto &somas_recv = recv_iter->second.at(0);
-    auto output_tensor_index = tensor_index;
-    tensor_index++;
-    SomasTensorPtr tensor = std::make_shared<SomasTensor>(output_tensor_index, somas_send->GetId(),
-                                                          somas_send->GetStreamId(), 0, 0, kLifeLongNone);
-    tensor->lifetime_.start_ = somas_send->GetId();
-    tensor->lifetime_.end_ = somas_recv->GetId();
-    tensor->type_ = kEventVirtualOutput;
-    tensor->destination_nodes_.insert(somas_recv->GetId());
-    somas_send->tensors_.insert(tensor);
-    somas_send->output_tensors_.push_back(tensor);
-    somas_recv->input_tensors_.push_back(tensor);
-    somas_recv->ancestor_nodes_.insert(somas_send);
-    tensors_list_.push_back(tensor);
-    tensors_map_[output_tensor_index] = tensor;
+    AddControlTensor(somas_send, somas_recv);
   }
   MS_LOG(DEBUG) << "Somas InitSomasEventInfos end.";
 }

@@ -90,7 +90,6 @@ class Somas {
   size_t enable_exec_order_{false};
   bool enable_skip_nop_node_{false};
   bool enable_cache_{false};
-  // Save debug info
   bool enable_save_graphs_{false};
   std::string save_graphs_path_;
 
@@ -101,7 +100,6 @@ class Somas {
   std::vector<DynamicBitSet> reuse_matrix_;
   // hash id
   std::string hash_id_;
-  std::map<void *, vector<SomasParameterPtr>> parameters_map_;
 
   // Stream groups
   std::vector<vector<uint32_t>> streams_groups_;
@@ -128,8 +126,8 @@ class Somas {
   size_t lifelong_start_total_size_{0};
   size_t lifelong_end_total_size_{0};
 
-  bool InitSomasTensors(const session::KernelGraph *graph);
-  void InitBasicInfo(const session::KernelGraph *graph);
+  bool InitSomasModel(const session::KernelGraph *graph);
+  void InitBasicInfoFromGraph(const session::KernelGraph *graph);
   void InitSomasStreamAndNode(const session::KernelGraph *graph);
   void InitSomasOutputAndWorkspaceTensors(const session::KernelGraph *graph);
   void InitSomasInputTensors(const session::KernelGraph *graph);
@@ -186,17 +184,19 @@ class Somas {
 
  protected:
   std::vector<SomasParameterPtr> parameters_list_;
+  std::vector<SomasTensorPtr> control_tensors_list_;
   std::vector<SomasTensorPtr> tensors_list_;
   std::vector<SomasNodePtr> nodes_list_;
   std::vector<SomasStreamPtr> streams_list_;
 
+  std::map<void *, vector<SomasParameterPtr>> parameters_map_;
   mindspore::HashMap<size_t, SomasTensorPtr> tensors_map_;
   std::map<void *, std::vector<SomasNodePtr>> nodes_map_;
 
   std::vector<vector<size_t>> ref_node_constraints_;
   std::vector<vector<size_t>> contiguous_tensors_list_;
-
-  std::map<size_t, std::pair<CNodePtr, CNodePtr>> event_map_;
+  void AddControlTensor(SomasNodePtr from, SomasNodePtr to);
+  void AddControlTensorFromExecOrder(const KernelGraph *graph);
 };
 }  // namespace somas
 }  // namespace mindspore

@@ -36,16 +36,7 @@ struct Lifetime {
 using lifetime_t = struct Lifetime;
 
 // Tensor type
-enum TensorType {
-  kCommon,
-  kOutputOnly,
-  kWorkspace,
-  kSummaryInput,
-  kRefNodeInput,
-  kRefNodeOutput,
-  kEventVirtualOutput,
-  kUnknown
-};
+enum TensorType { kCommon, kOutputOnly, kWorkspace, kSummaryInput, kRefNodeInput, kRefNodeOutput, kControl, kUnknown };
 
 enum LifeLongType {
   kLifeLongNone,        // life time is from tensor start to tensor end
@@ -59,7 +50,6 @@ class SomasTensor {
   size_t aligned_size_{0};
   LifeLongType lifelong_value_;
 
-  bool between_streams_;
   bool contiguous_;
 
   lifetime_t lifetime_;
@@ -85,10 +75,8 @@ class SomasTensor {
   const size_t &GetAlignedSize() const { return aligned_size_; }
   const size_t &GetNumConstraints() const { return num_constraints_; }
   bool IsLifelong() const { return lifelong_value_ == kLifeLongGraphAll; }
-  bool IsWorkspace() const { return type_ == kWorkspace; }
   bool IsOutputOnly() const { return type_ == kOutputOnly; }
   size_t GetOffset() const { return offset_; }
-  bool IsBetweenStreams() const { return between_streams_; }
   bool IsSemiLifelongStart() const { return lifelong_value_ == kLifeLongGraphStart; }
   bool IsSemiLifelongEnd() const { return lifelong_value_ == kLifeLongGraphEnd; }
   bool IsRefOverlap() const { return ref_overlap_; }
