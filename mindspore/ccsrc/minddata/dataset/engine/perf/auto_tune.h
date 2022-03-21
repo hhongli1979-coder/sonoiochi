@@ -126,6 +126,8 @@ class AutoTune {
   const float_t MAP_OP_WORKER_LOW_THRESHOLD = 35;
   // Running mode specifics
   enum AutoTuneMode { kAutoTuneModeEpoch, kAutoTuneModeStep };
+  // Early stop specifics 
+  const int32_t EARLY_STOP_TRIAL_THRESHOLD = 20;
 
   /// Get the out connector capacity of the operator
   /// \param[in] op_id operator id
@@ -179,6 +181,14 @@ class AutoTune {
   template <typename T>
   double Mean(const std::vector<T> &items);
 
+
+  // DANISH ADD 
+  bool check_improv();
+  // track 
+  Status register_workers_queue();
+  // reset and exit
+  Status reset_workers_queue();
+
   /// Pointer to the tree adapter to get tree info
   TreeAdapter *tree_adapter_;
   /// Pointer to the profiler manager to get statistics
@@ -199,6 +209,8 @@ class AutoTune {
   int32_t leaf_op_id_;
   /// vector of pipeline time per epoch
   std::vector<double> avg_pipeline_times_;
+  std::vector<double> avg_batch_times_;
+  std::vector<double> avg_push_times_;
 
   /// the current epoch and step indices (starts from 1)
   int32_t cur_epoch_;
@@ -219,6 +231,13 @@ class AutoTune {
 
   /// Serialized json of the optimized ir tree that holds the updated configuration (workers and queue size)
   nlohmann::json autotune_config_json_;
+  
+  // Early stop 
+  bool end_flag_;
+  double best_times_;
+  int32_t no_improve_count_;
+  std::vector<int32_t> best_workers;
+  std::vector<int32_t> best_queue;
 };
 }  // namespace dataset
 }  // namespace mindspore
