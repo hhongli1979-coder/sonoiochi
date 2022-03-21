@@ -116,11 +116,7 @@ int InnerContext::CreateThreadPool() {
     }
 
 #ifdef ENABLE_MINDRT
-#ifdef OPERATOR_PARALLELISM
-    int actor_parallel_thread = this->enable_parallel_ ? (this->thread_num_ > 2 ? (this->thread_num_ / 2) : 1) : 1;
-#else
-    int actor_parallel_thread = this->enable_parallel_ ? kDefaultParallelNum : 1;
-#endif
+    int actor_parallel_thread = this->thread_num_;
     if (this->affinity_core_list_.empty()) {
       thread_pool_ = ActorThreadPool::CreateThreadPool(actor_parallel_thread, this->thread_num_, bind_mode);
       MS_CHECK_TRUE_MSG(thread_pool_ != nullptr, RET_NULL_PTR, "Create Allocator failed");

@@ -217,11 +217,7 @@ const schema::Primitive *SearchSubGraph::CreatePartialPrimitive(int64_t subgraph
 }
 
 void SearchSubGraph::ConvertSubGraphToModel(std::vector<Subgraph> *sub_graphs) {
-#ifndef OPERATOR_PARALLELISM
-  if (sub_graphs->size() != kDefaultSubGraphSize) {
-    return;
-  }
-#endif
+
   Model::SubGraph *main_graphs = model_->sub_graphs_.front();
 
   for (Subgraph &subgraph : *sub_graphs) {
@@ -1073,7 +1069,7 @@ void SearchSubGraph::SubGraphSplit() {
   return;
 }
 
-#ifdef OPERATOR_PARALLELISM
+
 void SearchSubGraph::InsertNodeBegin(uint32_t index, Subgraph *subgraph, std::vector<size_t> *outputs) {
   size_t last_index = index;
 
@@ -1163,5 +1159,4 @@ void SearchSubGraph::SubGraphSplitByOperator() {
   }
   ConvertSubGraphToModel(&sub_graphs_);
 }
-#endif
 }  // namespace mindspore::lite

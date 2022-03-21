@@ -37,25 +37,39 @@ void ActorWorker::RunWithSpin() {
 #endif
   while (alive_) {
     // only run either local KernelTask or PoolQueue ActorTask
-    if (RunLocalKernelTask()) {
+    if (RunLocalKernelTask() ||RunQueueActorTask()) {
       spin_count_ = 0;
     } else {
-      YieldAndDeactive();
-    }
-#ifdef OPERATOR_PARALLELISM
-    if (RunQueueActorTask() || RunQueueWorkTask()) {
-#else
-    if (RunQueueActorTask()) {
-#endif
-      if (spin_count_ > 0) {
-        spin_count_ = 1;
-      }
+      spin_count_++;
+      std::this_thread::yield();
     }
     if (spin_count_ > max_spin_count_) {
-      WaitUntilActive();
+      std::unique_lock<std::mutex> _l(mutex_);
+      pool_->cond_var_.wait(_l);
       spin_count_ = 1;
     }
   }
+}
+
+bool ActorWorker::RunLocalKernelTask() {
+  bool ret=false;
+  auto task_arr = pool_->tasks_;
+  for(size_t i=0; i<max_worker_num_;i++){
+    if(task_arr[i]->vaild) {
+      auto p_task = task_arr[i];
+      int e_i = p_task->started;
+      while(e_i < p_task->task_num) {
+        int set_i = e_i + 1;
+        if (p_task->started.compare_exchange_strong(e_i, set_i)) {
+          p_task->status |= p_task->func(p_task->content, set_i - 1, 0, 0);
+          (void)++p_task->finished;
+          ret = true;
+        }
+        e_i = p_task->started;
+      }
+    }
+  }
+  return ret;
 }
 
 bool ActorWorker::RunQueueActorTask() {
@@ -66,14 +80,6 @@ bool ActorWorker::RunQueueActorTask() {
   if (actor == nullptr) {
     return false;
   }
-
-  if (available() || check_task_nullptr()) {
-    status_ = kThreadBusy;
-    set_task_free(true);
-  } else {
-    set_task_free(false);
-  }
-
   actor->Run();
   return true;
 }
@@ -116,6 +122,11 @@ ActorThreadPool::~ActorThreadPool() {
     worker = nullptr;
   }
   workers_.clear();
+  for (auto &task : tasks_) {
+    delete task;
+    task = nullptr;
+  }
+  tasks_.clear();
 #ifdef USE_HQUEUE
   actor_queue_.Clean();
 #endif
@@ -150,12 +161,67 @@ void ActorThreadPool::PushActorToQueue(ActorBase *actor) {
   }
   THREAD_DEBUG("actor[%s] enqueue success", actor->GetAID().Name().c_str());
   // active one idle actor thread if exist
-  for (size_t i = 0; i < actor_thread_num_; ++i) {
-    auto worker = reinterpret_cast<ActorWorker *>(workers_[i]);
-    if (worker->ActorActive()) {
-      break;
+  cond_var_.notify_all();
+}
+
+int ActorThreadPool::ParallelLaunch(const Func &func, Content content, int task_num) {
+  // if single thread, run master thread
+  if (task_num <= 1) {
+    for (int i = 0; i < task_num; ++i) {
+      int ret = func(content, i, 0, 1);
+      if (ret != 0) {
+        return ret;
+      }
+    }
+    return THREAD_OK;
+  }
+
+  // distribute task to the KernelThread and the idle ActorThread,
+  // if the task num is greater than the KernelThread num
+  ActorWorker *curr = reinterpret_cast<ActorWorker *>(CurrentWorker());
+  if(curr==nullptr){
+    printf("\n\nerr : get curr worker.");
+    return THREAD_ERROR;
+  }
+  auto p_task = tasks_[curr->worker_id_];
+  p_task->vaild = false;
+  p_task->func=func;
+  p_task->content=content;
+  p_task->task_num=0;
+  p_task->started=1;
+  p_task->finished =1;
+  p_task->task_num=task_num;
+  p_task->vaild = true;
+
+  cond_var_.notify_all();
+
+  //DistributeTask(&task, task_num, curr);
+  // synchronization
+  // wait until the finished is equal to task_num
+  p_task->status |= p_task->func(p_task->content, 0, 0, 0);
+
+  int e_i = p_task->started;
+  while(e_i < p_task->task_num) {
+    int set_i = e_i + 1;
+    if (p_task->started.compare_exchange_strong(e_i, set_i)) {
+      p_task->status |= p_task->func(p_task->content, set_i - 1, 0, 0);
+      (void)++p_task->finished;
+    }
+    e_i = p_task->started;
+  }
+  p_task->vaild=false;
+  while (p_task->finished != task_num) {
+    if (curr->RunLocalKernelTask() == false) {//待测试一次返回
+      std::this_thread::yield();
+      //待测试睡眠
     }
   }
+
+  // check the return value of task
+  if (p_task->status != THREAD_OK) {
+    return THREAD_ERROR;
+  }
+  return THREAD_OK;
 }
 
 int ActorThreadPool::CreateThreads(size_t actor_thread_num, size_t all_thread_num, const std::vector<int> &core_list) {
@@ -164,47 +230,27 @@ int ActorThreadPool::CreateThreads(size_t actor_thread_num, size_t all_thread_nu
     THREAD_ERROR("init actor queue failed.");
     return THREAD_ERROR;
   }
-#ifdef OPERATOR_PARALLELISM
-  if (task_queue_.Init(MAX_READY_TASK_NR) != true) {
-    THREAD_ERROR("Init task queue failed");
-    return THREAD_ERROR;
-  }
-#endif
 #endif
   if (affinity_ != nullptr) {
     affinity_->SetCoreId(core_list);
   }
-  size_t core_num = std::thread::hardware_concurrency();
-  THREAD_INFO("ThreadInfo, Actor: [%zu], All: [%zu], CoreNum: [%zu]", actor_thread_num, all_thread_num, core_num);
-  actor_thread_num_ = actor_thread_num < core_num ? actor_thread_num : core_num;
-  if (actor_thread_num > all_thread_num) {
-    THREAD_ERROR("thread num is invalid");
-    return THREAD_ERROR;
+  max_worker_num_ = actor_thread_num_ = all_thread_num;
+  for (size_t i = 0; i < actor_thread_num_; ++i) {
+    std::lock_guard<std::mutex> _l(pool_mutex_);
+    auto task = new (std::nothrow)Task(nullptr, nullptr);
+    THREAD_ERROR_IF_NULL(task);
+    task->task_id = i;
+    tasks_.push_back(task);
   }
   for (size_t i = 0; i < actor_thread_num_; ++i) {
     std::lock_guard<std::mutex> _l(pool_mutex_);
-    auto worker = new (std::nothrow) ActorWorker(this);
+    auto worker = new (std::nothrow) ActorWorker(this, i);
     THREAD_ERROR_IF_NULL(worker);
-#ifdef OPERATOR_PARALLELISM
-    auto task_messages = reinterpret_cast<TaskMessage *>(malloc(sizeof(TaskMessage) * all_thread_num));
-    if (task_messages == nullptr) {
-      delete worker;
-      THREAD_ERROR("malloc TaskMessages failed.");
-      return THREAD_ERROR;
-    }
-    for (size_t j = 0; j < all_thread_num; j++) {
-      task_messages[j].task_id = j;
-    }
-    worker->SetTaskMessages(task_messages);
-#endif
+    worker->max_worker_num_=all_thread_num;
     worker->InitWorkerMask(core_list, workers_.size());
     worker->CreateThread();
     workers_.push_back(worker);
     THREAD_INFO("create actor thread[%zu]", i);
-  }
-  size_t kernel_thread_num = all_thread_num - actor_thread_num_;
-  if (kernel_thread_num > 0) {
-    return ThreadPool::CreateThreads(kernel_thread_num, core_list);
   }
   return THREAD_OK;
 }

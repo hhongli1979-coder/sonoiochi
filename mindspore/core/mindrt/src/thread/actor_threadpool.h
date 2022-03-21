@@ -33,14 +33,28 @@ namespace mindspore {
 class ActorThreadPool;
 class ActorWorker : public Worker {
  public:
-  explicit ActorWorker(ThreadPool *pool) : Worker(pool) {}
+  explicit ActorWorker(ThreadPool *pool, size_t num_id) : Worker(pool), worker_id_(num_id){}
+  bool RunLocalKernelTask() override ;
   void CreateThread() override;
   bool ActorActive();
-  ~ActorWorker() override{};
+  ~ActorWorker() override{
+    {
+      std::lock_guard<std::mutex> _l(mutex_);
+      alive_ = false;
+    }
+    pool_->cond_var_.notify_all();
+    if (thread_.joinable()) {
+      thread_.join();
+    }
+    pool_ = nullptr;
+  };
+  size_t worker_id_;
+  size_t max_worker_num_;
 
  private:
   void RunWithSpin();
   bool RunQueueActorTask();
+
 };
 
 class ActorThreadPool : public ThreadPool {
@@ -56,6 +70,7 @@ class ActorThreadPool : public ThreadPool {
 
   void PushActorToQueue(ActorBase *actor);
   ActorBase *PopActorFromQueue();
+  int ParallelLaunch(const Func &func, Content content, int task_num)  override ;
 
  private:
   ActorThreadPool() {}
