@@ -19,6 +19,7 @@
 #endif
 #include "thread/actor_threadpool.h"
 #include "thread/core_affinity.h"
+#include "src/lite_mindrt.h"
 
 namespace mindspore {
 constexpr size_t MAX_READY_ACTOR_NR = 4096;
@@ -53,22 +54,39 @@ void ActorWorker::RunWithSpin() {
 
 bool ActorWorker::RunLocalKernelTask() {
   bool ret=false;
-  auto task_arr = pool_->tasks_;
-  for(size_t i=0; i<max_worker_num_;i++){
-    if(task_arr[i]->vaild) {
-      auto p_task = task_arr[i];
-      int e_i = p_task->started;
-      while(e_i < p_task->task_num) {
-        int set_i = e_i + 1;
-        if (p_task->started.compare_exchange_strong(e_i, set_i)) {
-          p_task->status |= p_task->func(p_task->content, set_i - 1, 0, 0);
-          (void)++p_task->finished;
-          ret = true;
+  auto p_task = pool_->tasks_[pool_->last_task_num_];
+  if(p_task->vaild) {
+    int e_i = p_task->started;
+    while(e_i < p_task->task_num) {
+      int set_i = e_i + 1;
+      if (p_task->started.compare_exchange_strong(e_i, set_i)) {
+        p_task->status |= p_task->func(p_task->content, set_i - 1, 0, 0);
+        (void)++p_task->finished;
+        ret = true;
+      }
+      e_i = p_task->started;
+    }
+  }
+  if(!ret){
+    auto task_arr = pool_->tasks_;
+    for(size_t i=0; i<max_worker_num_;i++){
+      if(task_arr[i]->vaild) {
+        pool_->last_task_num_ = i;
+        p_task = task_arr[i];
+        int e_i = p_task->started;
+        while(e_i < p_task->task_num) {
+          int set_i = e_i + 1;
+          if (p_task->started.compare_exchange_strong(e_i, set_i)) {
+            p_task->status |= p_task->func(p_task->content, set_i - 1, 0, 0);
+            (void)++p_task->finished;
+            ret = true;
+          }
+          e_i = p_task->started;
         }
-        e_i = p_task->started;
       }
     }
   }
+
   return ret;
 }
 
@@ -76,6 +94,7 @@ bool ActorWorker::RunQueueActorTask() {
   if (pool_ == nullptr) {
     return false;
   }
+
   auto actor = reinterpret_cast<ActorThreadPool *>(pool_)->PopActorFromQueue();
   if (actor == nullptr) {
     return false;
@@ -192,7 +211,7 @@ int ActorThreadPool::ParallelLaunch(const Func &func, Content content, int task_
   p_task->finished =1;
   p_task->task_num=task_num;
   p_task->vaild = true;
-
+  last_task_num_ = curr->worker_id_;
   cond_var_.notify_all();
 
   //DistributeTask(&task, task_num, curr);

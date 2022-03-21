@@ -169,7 +169,7 @@ class MS_CORE_API ThreadPool {
 
   std::condition_variable cond_var_;
   size_t max_worker_num_{0};
-  size_t last_task_num_{0};
+  std::atomic<size_t >last_task_num_{0};
   std::vector<Task *> tasks_;
 
  protected:

@@ -1146,7 +1146,7 @@ void SearchSubGraph::SubGraphSplitByOperator() {
     Subgraph subgraph;
     subgraph.ends_.push_back(out);
     subgraph.device_ = DT_CPU;
-    subgraph.thread_ = context_->thread_num_ > 2 ? (context_->thread_num_ / 2) : 1;
+    subgraph.thread_ = context_->thread_num_;
 
     InsertNodeBegin(static_cast<uint32_t>(out), &subgraph, &outputs_vec);
     for (auto new_out : outputs_vec) {
