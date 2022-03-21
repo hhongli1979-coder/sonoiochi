@@ -1195,12 +1195,10 @@ class DataFrame(PlanOpMixin):
         return self._qc.replace(self, to_replace, value, inplace, limit, regex, method)
 
     def iterrows(self):
-        def wrap_row(r):
-            return r.backend_frame.partitions[0, 0].get().name, r
-
-        iterator = DataFrameIterator(self, 0, wrap_row)
+        iterator = DataFrameIterator(self, 0)
         for v in iterator:
-            yield v
+            idx, ser = v
+            yield (idx, mpd.Series(ser))
 
     def get_object_id(self):
         """Return object id in list when using shard memory backends."""

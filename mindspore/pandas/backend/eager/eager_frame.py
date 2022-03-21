@@ -660,6 +660,10 @@ class EagerFrame(BaseFrame):
         else:
             return False
 
+    def axis_frame(self, axis):
+        output_partitions = self.ops.axis_partition(self.partitions, axis)
+        return EagerFrame(output_partitions)
+
 
 class PredEval:
     def __init__(self, lhs, op, rhs):
