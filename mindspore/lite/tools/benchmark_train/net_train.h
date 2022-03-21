@@ -129,6 +129,16 @@ class MS_API NetTrain {
   int Init();
   int RunNetTrain();
   static float *ReadFileBuf(const std::string file, size_t *size);
+  static int SetNr(std::function<int(NetTrainFlags *)> param);
+  static int RunNr(NetTrainFlags *flags) {
+    if (nr_cb_ != nullptr) {
+      return nr_cb_(flags);
+    }
+    MS_LOG(WARNING) << "unified api was not tested";
+    std::cout << "unified api was not tested";
+    return RET_OK;
+  }
+  // tensorData need to be converter first
   template <typename T>
   static float CompareData(const float *refOutput, int size, const T *msTensorData) {
     size_t errorCount = 0;
@@ -180,24 +190,17 @@ class MS_API NetTrain {
     }
     return meanError;
   }
-  static int SetNr(std::function<int(NetTrainFlags *)> param);
-  static int RunNr(NetTrainFlags *flags) {
-    if (nr_cb_ != nullptr) {
-      return nr_cb_(flags);
-    }
-    MS_LOG(WARNING) << "unified api was not tested";
-    std::cout << "unified api was not tested";
-    return RET_OK;
-  }
-
- private:
+  
+  
+  
+  private:
   // call GenerateInputData or ReadInputFile to init inputTensors
   int LoadInput(Vector<tensor::MSTensor *> *ms_inputs);
   void CheckSum(mindspore::tensor::MSTensor *tensor, std::string node_type, int id, std::string in_out);
   // call GenerateRandomData to fill inputTensors
   int GenerateInputData(std::vector<mindspore::tensor::MSTensor *> *ms_inputs);
 
-  int GenerateRandomData(size_t size, void *data);
+  int GenerateRandomData(mindspore::tensor::MSTensor *tensor);
 
   int ReadInputFile(std::vector<mindspore::tensor::MSTensor *> *ms_inputs);
   int CreateAndRunNetwork(const std::string &filename, const std::string &bb_filename, int train_session, int epochs,
@@ -229,8 +232,7 @@ class MS_API NetTrain {
     std::cout << std::endl;
   }
 
-  // tensorData need to be converter first
-
+  
   int MarkPerformance(const std::unique_ptr<session::LiteSession> &session);
   int MarkAccuracy(const std::unique_ptr<session::LiteSession> &session, bool enforce_accuracy = true);
   int CompareOutput(const session::LiteSession &lite_session);

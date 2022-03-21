@@ -99,13 +99,6 @@ std::vector<std::vector<int>> BroadcastGradientArgs::operator()() {
   std::vector<int> grad_x_reduce_idx;
   std::vector<int> grad_y_reduce_idy;
   ComputeReduceIndex(reverse_x, reverse_y, &grad_x_reduce_idx, &grad_y_reduce_idy);
-
-  // std::vector<int> abs_list_x;
-  // std::vector<int> abs_list_y;
-  // (void)std::transform(grad_x_reduce_idx.begin(), grad_x_reduce_idx.end(), std::back_inserter(abs_list_x),
-  //                      [](int v) { return v; });
-  // (void)std::transform(grad_y_reduce_idy.begin(), grad_y_reduce_idy.end(), std::back_inserter(abs_list_y),
-  //                      [](int v) { return v; });
   return {grad_x_reduce_idx, grad_y_reduce_idy};
 }
 

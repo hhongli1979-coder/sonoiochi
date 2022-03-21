@@ -303,9 +303,9 @@ int NetRunner::RunOnce() {
     return status;
   }
   model_->SetTrainMode(true);
-  model_->RunStep();
+  model_->RunStep(nullptr, after_call_back_);
   model_->SetTrainMode(false);
-  model_->Predict(inputs, &output, nullptr, after_call_back_);
+  model_->Predict(inputs, &output, nullptr, nullptr);
   return CompareOutput(output);
 }
 

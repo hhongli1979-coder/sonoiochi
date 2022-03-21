@@ -88,7 +88,6 @@ if(MSLITE_MINDDATA_IMPLEMENT STREQUAL "full")
             ${CMAKE_CURRENT_SOURCE_DIR}/cxx_api/train/*.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/cxx_api/metrics/*.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/cxx_api/callback/*.cc
-          # ${CMAKE_CURRENT_SOURCE_DIR}/cxx_api/expression/*.cc
             )
     set(API_TRAIN_SRC
             ${CXX_API_TRAIN_SRCS}
