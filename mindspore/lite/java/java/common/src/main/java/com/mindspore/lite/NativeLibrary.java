@@ -3,6 +3,7 @@ package com.mindspore.lite;
 
 import java.io.*;
 import java.util.Locale;
+import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import org.apache.commons.io.IOUtils;
@@ -48,12 +49,13 @@ public class NativeLibrary {
     }
 
     private static void loadLib(String jniResourceDir, String jniResourceName) {
+        LOGGER.info("start load jniResourceName: " + jniResourceName);
         final Integer BUFFER_SIZE = 8024;
         final String TMPDIR_PROPERTY = "java.io.tmpdir";
         try {
             InputStream in = NativeLibrary.class.getClassLoader().getResourceAsStream(jniResourceName);
-            if (in.available() == 0) {
-                LOGGER.warning(String.format("jni file: %s not exist.", jniResourceName));
+            if (in == null || in.available() == 0) {
+                LOGGER.severe(String.format("jni file: %s not exist.", jniResourceName));
                 return;
             }
             String tmpPath = System.getProperty(TMPDIR_PROPERTY) + "/" + jniResourceDir;

@@ -125,13 +125,13 @@ build_lite_x86_64_jni_and_jar() {
     # build jar
     ${gradle_command} clean -p ${LITE_JAVA_PATH}/
     if [[ "${ENABLE_ASAN}" == "ON" || "${ENABLE_ASAN}" == "on" ]] ; then
-      ${gradle_command} releaseJar -p ${LITE_JAVA_PATH}/ -x test
+      ${gradle_command} releaseJar -p ${LITE_JAVA_PATH}/ -x test --info
     else
       if [[ "${MSLITE_ENABLE_TESTCASES}" == "ON" || "${MSLITE_ENABLE_TESTCASES}" == "on" ]] ; then
           export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:${LITE_JAVA_PATH}/native/libs/linux_x86/
-          ${gradle_command} releaseJar -p ${LITE_JAVA_PATH}/
+          ${gradle_command} releaseJar -p ${LITE_JAVA_PATH}/ --info
       else
-           ${gradle_command} releaseJar -p ${LITE_JAVA_PATH}/ -x test
+           ${gradle_command} releaseJar -p ${LITE_JAVA_PATH}/ -x test --info
       fi
     fi
     cp ${LITE_JAVA_PATH}/build/lib/jar/*.jar ${BASEPATH}/output/tmp/${pkg_name}/runtime/lib/
@@ -224,13 +224,13 @@ build_lite_aarch64_jni_and_jar() {
     # build jar
     ${gradle_command} clean -p ${LITE_JAVA_PATH}/
     if [[ "${ENABLE_ASAN}" == "ON" || "${ENABLE_ASAN}" == "on" ]] ; then
-      ${gradle_command} releaseJar -p ${LITE_JAVA_PATH}/ -x test
+      ${gradle_command} releaseJar -p ${LITE_JAVA_PATH}/ -x test --info
     else
       if [[ "${MSLITE_ENABLE_TESTCASES}" == "ON" || "${MSLITE_ENABLE_TESTCASES}" == "on" ]] ; then
           export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:${LITE_JAVA_PATH}/native/libs/linux_aarch64/
-          ${gradle_command} releaseJar -p ${LITE_JAVA_PATH}/
+          ${gradle_command} releaseJar -p ${LITE_JAVA_PATH}/ --info
       else
-           ${gradle_command} releaseJar -p ${LITE_JAVA_PATH}/ -x test
+           ${gradle_command} releaseJar -p ${LITE_JAVA_PATH}/ -x test --info
       fi
     fi
     cp ${LITE_JAVA_PATH}/build/lib/jar/*.jar ${BASEPATH}/output/tmp/${pkg_name}/runtime/lib/
