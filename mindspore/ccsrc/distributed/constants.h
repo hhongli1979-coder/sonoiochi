@@ -35,8 +35,9 @@ constexpr char kEnvRoleOfWorker[] = "MS_WORKER";
 constexpr char kEnvRoleOfScheduler[] = "MS_SCHED";
 const std::set<std::string> kValidRoleName = {kEnvRoleOfServer, kEnvRoleOfWorker, kEnvRoleOfScheduler};
 
-// The distributed execution mode enum.
+// The distributed execution mode enum. Only Parameter Server is supported for now.
 enum class DistributedExecutionMode { kPSMode = 0, kInvalidMode };
+inline DistributedExecutionMode GetDistributedMode() { return DistributedExecutionMode::kPSMode; }
 
 // The operator's label in distributed execution.
 constexpr char kOpLabelRankId[] = "rank_id";

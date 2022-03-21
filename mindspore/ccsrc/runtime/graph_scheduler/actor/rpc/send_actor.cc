@@ -22,7 +22,7 @@ namespace mindspore {
 namespace runtime {
 void SendActor::SetRouteInfo(uint32_t, const std::string &, const std::string &send_src_node_name,
                              const std::string &send_dst_node_name) {
-  auto peer_actor_id = send_src_node_name + kInterProcessEdgeMark + send_dst_node_name;
+  auto peer_actor_id = inter_process_edge_name_;
   peer_actor_ids_.emplace_back(peer_actor_id);
   rpc_output_node_name_.emplace_back(send_dst_node_name);
 }
@@ -54,12 +54,7 @@ void SendActor::SendOutput(OpContext<DeviceTensor> *const context) {
   // Step 1: Send data and control outputs.
   AbstractActor::SendOutput(context);
 
-  // Step 2: Erase inter-process inputs for this sequential number.
-  if (input_op_inter_process_.count(context->sequential_num_) != 0) {
-    input_op_inter_process_.erase(context->sequential_num_);
-  }
-
-  // Step 3: Send input data(inter-process data is the input of the Send kernel) to peers.
+  // Step 2: Send input data(inter-process data is the input of the Send kernel) to peers.
   if (launch_info_.inputs_.empty()) {
     MS_LOG(ERROR) << "Send kernel has no output tensor.";
     return;
