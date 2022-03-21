@@ -18,19 +18,16 @@
 
 namespace mindspore {
 namespace somas {
-SomasTensor::SomasTensor(size_t id, size_t source_node_id, size_t source_stream_id, size_t real_size,
-                         LifeLongType lifelong_value)
-    : lifelong_value_(lifelong_value),
+SomasTensor::SomasTensor(size_t id, size_t source_node_id, size_t source_stream_id, size_t ori_size,
+                         size_t aligned_size, LifeLongType lifelong_value)
+    : aligned_size_(aligned_size),
+      lifelong_value_(lifelong_value),
       type_(kUnknown),
       offset_(0),
       id_(id),
       source_node_id_(source_node_id),
       source_stream_id_(source_stream_id),
-      original_size_(real_size) {
-  const size_t alignment = 512;
-  const size_t alignment_complement = 31;
-  aligned_size_ = (real_size > 0) ? ((real_size + alignment + alignment_complement) / alignment) * alignment : 0;
-
+      original_size_(ori_size) {
   solver_tensor_desc_ = std::make_shared<SomasSolverTensorDesc>(id_, aligned_size_, offset_, false);
 
   ref_overlap_ = false;

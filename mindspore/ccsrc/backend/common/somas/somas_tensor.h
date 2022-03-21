@@ -40,7 +40,6 @@ enum TensorType {
   kCommon,
   kOutputOnly,
   kWorkspace,
-  kGetNextOutput,
   kSummaryInput,
   kRefNodeInput,
   kRefNodeOutput,
@@ -72,7 +71,7 @@ class SomasTensor {
   mindspore::HashMap<size_t, size_t> stream_max_destination_node_;
 
   // Constructors/Destructors
-  explicit SomasTensor(size_t id, size_t source_node_id, size_t source_stream_id, size_t real_size,
+  explicit SomasTensor(size_t id, size_t source_node_id, size_t source_stream_id, size_t ori_size, size_t aligned_size,
                        LifeLongType lifelong_value = kLifeLongNone);
   SomasTensor(const SomasTensor &) = delete;
   SomasTensor &operator=(const SomasTensor &) = delete;

@@ -35,7 +35,10 @@
 #include "backend/common/session/kernel_graph.h"
 
 namespace mindspore {
+
 namespace somas {
+using namespace session;
+enum UnReuseType { kUnReuseAll, kUnReuseInput, kUnReuseOutput, kUnReuseWorkspace };
 class Somas {
  public:
   // Constructors/Destructors
@@ -44,7 +47,7 @@ class Somas {
   Somas &operator=(const Somas &) = delete;
   ~Somas() { mem_base_addr_ = nullptr; }
 
-  bool Allocate(const session::KernelGraph *graph);
+  bool Allocate(const KernelGraph *graph);
   const size_t GetTotalMemSize() const { return mem_offset_; }
   void set_mem_base_addr(uint8_t *mem_base_addr) { mem_base_addr_ = mem_base_addr; }
   uint8_t *GetNodeOutputPtr(const AnfNodePtr &node, size_t index) const;
@@ -61,35 +64,52 @@ class Somas {
 #endif
 
  private:
+  // device implementation interface
+  virtual bool initialize() = 0;
+  virtual string GetDeviceName() const = 0;
+  virtual size_t GetCommunicationGapSize() const = 0;
+  virtual size_t GetAlignSize(size_t original_size) const = 0;
+
+  virtual bool GetEnableSomasCacheFlag(const KernelGraph *graph) const = 0;
+  virtual std::vector<vector<uint32_t>> GetStreamGroupInfo(const KernelGraph *graph) const = 0;
+  virtual bool GetEnableExecOrderFlag(const KernelGraph *graph) const = 0;
+  virtual bool GetEnableSkipNopNodeFlag(const KernelGraph *graph) const = 0;
+  virtual std::pair<bool, std::string> GetSaveGraphsConfig() const = 0;
+
+  virtual std::map<std::string, UnReuseType> GetUnReuseNodeType(const KernelGraph *graph) const = 0;
+  virtual std::map<std::string, UnReuseType> GetUnReuseNodeName(const KernelGraph *graph) const = 0;
+
+  virtual bool InitDevSpecControlInfo(const KernelGraph *graph) = 0;
+  virtual bool DevSpecNodeProcess(const KernelGraph *graph) = 0;
+  // end
+
+  // SOMAS Configuration
+  std::string device_name_{"SOMAS"};
+  size_t communication_gap_size_{0};
+
+  size_t enable_exec_order_{false};
+  bool enable_skip_nop_node_{false};
+  bool enable_cache_{false};
+  // Save debug info
+  bool enable_save_graphs_{false};
+  std::string save_graphs_path_;
+
+  std::map<std::string, UnReuseType> un_reuse_node_type_;
+  std::map<std::string, UnReuseType> un_reuse_node_name_;
+  // end
+
   std::vector<DynamicBitSet> reuse_matrix_;
   // hash id
   std::string hash_id_;
-  // Maps
-  mindspore::HashMap<size_t, SomasTensorPtr> tensors_map_;
-  std::map<void *, std::vector<SomasNodePtr>> nodes_map_;
   std::map<void *, vector<SomasParameterPtr>> parameters_map_;
-
-  // Vectors
-  std::vector<SomasNodePtr> nodes_list_;
-  std::vector<SomasStreamPtr> streams_list_;
-  std::vector<SomasTensorPtr> tensors_list_;
-  std::vector<SomasParameterPtr> parameters_list_;
 
   // Stream groups
   std::vector<vector<uint32_t>> streams_groups_;
-
-  // event info map
-  std::map<size_t, std::pair<CNodePtr, CNodePtr>> event_map_;
 
   // Solver
   TensorsDescMap solver_tensor_desc_map_;
   SomasSolverPrePtr somas_solver_;
 
-  // Contiguous list
-  std::vector<vector<size_t>> contiguous_tensors_list_;
-
-  // Ref lists
-  std::vector<vector<size_t>> ref_node_constraints_;
   std::vector<vector<size_t>> ref_overlap_constraints_;
 
   // total Offset
@@ -97,10 +117,6 @@ class Somas {
 
   // Memory base addr
   uint8_t *mem_base_addr_{nullptr};
-
-  // Save debug info
-  bool save_graphs_{false};
-  std::string save_graphs_path_;
 
   // statistic info
   size_t upper_bound_{0};
@@ -117,16 +133,12 @@ class Somas {
   void InitSomasStreamAndNode(const session::KernelGraph *graph);
   void InitSomasOutputAndWorkspaceTensors(const session::KernelGraph *graph);
   void InitSomasInputTensors(const session::KernelGraph *graph);
-  void InitSomasEventInfos();
-  void GetNextOutputProcess(const session::KernelGraph *graph);
-  void IndependentNodeOutputProcess(const session::KernelGraph *graph);
+
 #ifndef ENABLE_SECURITY
   void SummaryInputProcess(const session::KernelGraph *graph);
 #endif
   void RefNodeProcess(const session::KernelGraph *graph);
-  void NonTaskSplitProcess(const session::KernelGraph *graph);
   void UnReuseNodeProcess(const session::KernelGraph *graph);
-  SomasTensorPtr CreateGapTensor(size_t gap_tensor_id);
   void GenContiguousList(const session::KernelGraph *graph);
 
   void ComputeConflictPairs();
@@ -140,7 +152,7 @@ class Somas {
   void GenGraphStatisticInfo();
   SomasParameterPtr GetSomasParameter(const AnfNodePtr &node, size_t index);
   SomasParameterPtr CreateSomasParameter(const AnfNodePtr &node, size_t index);
-  void InitCommonNodeInputs(bool is_all_nop_node, const CNodePtr &kernel);
+  void InitCommonNodeInputs(const CNodePtr &kernel);
   void InitAtomicCleanInputs(bool is_all_nop_node, const CNodePtr &kernel);
   void ComputeOneTensorConflicts(const std::shared_ptr<SomasTensor> &calc_tensor,
                                  const std::vector<SomasTensorPtr> &all_tensors_list,
@@ -165,13 +177,27 @@ class Somas {
   bool LoadSomasResult(const session::KernelGraph *graph, const string &filename);
   bool UpdateTensorsOffset(const std::vector<nlohmann::json> &tensors_json);
   bool CalcSomasModelHash(const session::KernelGraph *graph);
-  void UpdateInputTensor(SomasNodePtr node, SomasNodePtr pre_somas_node, SomasTensorPtr input_somas_tensor) const;
   bool LoadSomasCache(const session::KernelGraph *graph);
   SomasStreamPtr GetSomasStream(size_t stream_id) const;
   SomasNodePtr GetSomasNode(size_t node_id) const;
-};
+  bool ConfigSomas(const KernelGraph *graph);
+  void InitControlInfo(const KernelGraph *graph);
+  void CommonSpecNodeProcess(const KernelGraph *graph);
 
-using SomasPtr = std::shared_ptr<Somas>;
+ protected:
+  std::vector<SomasParameterPtr> parameters_list_;
+  std::vector<SomasTensorPtr> tensors_list_;
+  std::vector<SomasNodePtr> nodes_list_;
+  std::vector<SomasStreamPtr> streams_list_;
+
+  mindspore::HashMap<size_t, SomasTensorPtr> tensors_map_;
+  std::map<void *, std::vector<SomasNodePtr>> nodes_map_;
+
+  std::vector<vector<size_t>> ref_node_constraints_;
+  std::vector<vector<size_t>> contiguous_tensors_list_;
+
+  std::map<size_t, std::pair<CNodePtr, CNodePtr>> event_map_;
+};
 }  // namespace somas
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_BACKEND_COMMON_SOMAS_SOMAS_H_

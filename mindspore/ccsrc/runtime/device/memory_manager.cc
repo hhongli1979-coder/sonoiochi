@@ -37,7 +37,7 @@ size_t MemoryManager::GetCommunicationAlignSize(size_t input_size) {
 }
 
 void MemoryManager::MallocSomasDynamicMem(const session::KernelGraph &graph) {
-  SomasPtr somas_reuse_util_ptr = std::make_shared<somas::Somas>();
+  SomasPtr somas_reuse_util_ptr = std::make_shared<device::ascend::AscendSomas>();
   MS_EXCEPTION_IF_NULL(somas_reuse_util_ptr);
   somas_reuse_util_ptr_ = somas_reuse_util_ptr;
 
