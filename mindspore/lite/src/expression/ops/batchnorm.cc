@@ -97,7 +97,7 @@ int BatchNorm2dM::UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) {
   }
   prim->epsilon = bn_param->epsilon_;
   prim->momentum = bn_param->momentum_;
-  prim->mode = (bn_param->is_training_ == false)?0:1;
+  prim->mode = (bn_param->is_training_ == false) ? 0 : 1;
   cnode->primitive->value.value = prim;
   return RET_OK;
 }

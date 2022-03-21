@@ -190,10 +190,8 @@ class MS_API NetTrain {
     }
     return meanError;
   }
-  
-  
-  
-  private:
+
+ private:
   // call GenerateInputData or ReadInputFile to init inputTensors
   int LoadInput(Vector<tensor::MSTensor *> *ms_inputs);
   void CheckSum(mindspore::tensor::MSTensor *tensor, std::string node_type, int id, std::string in_out);
@@ -232,7 +230,6 @@ class MS_API NetTrain {
     std::cout << std::endl;
   }
 
-  
   int MarkPerformance(const std::unique_ptr<session::LiteSession> &session);
   int MarkAccuracy(const std::unique_ptr<session::LiteSession> &session, bool enforce_accuracy = true);
   int CompareOutput(const session::LiteSession &lite_session);
