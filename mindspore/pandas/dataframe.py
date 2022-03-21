@@ -205,6 +205,8 @@ class DataFrame(PlanOpMixin):
         return result
 
     def apply(self, func, axis=0, raw=False, result_type=None, args=(), **kwargs):
+        if axis is None:
+            raise ValueError("No axis named None for object type DataFrame")
         axis = self._get_axis_number(axis)
         if result_type not in [None, "reduce", "broadcast", "expand"]:
             raise ValueError(
