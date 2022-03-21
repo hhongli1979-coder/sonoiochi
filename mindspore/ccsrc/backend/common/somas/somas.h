@@ -67,17 +67,17 @@ class Somas {
   // device implementation interface
   virtual bool initialize() = 0;
   virtual string GetDeviceName() const = 0;
-  virtual size_t GetCommunicationGapSize() const = 0;
   virtual size_t GetAlignSize(size_t original_size) const = 0;
+  virtual size_t GetCommunicationGapSize() const;
 
-  virtual bool GetEnableSomasCacheFlag(const KernelGraph *graph) const = 0;
-  virtual std::vector<vector<uint32_t>> GetStreamGroupInfo(const KernelGraph *graph) const = 0;
+  virtual bool GetEnableSomasCacheFlag(const KernelGraph *graph) const;
+  virtual std::vector<vector<uint32_t>> GetStreamGroupInfo(const KernelGraph *graph) const;
   virtual bool GetEnableExecOrderFlag(const KernelGraph *graph) const = 0;
   virtual bool GetEnableSkipNopNodeFlag(const KernelGraph *graph) const = 0;
-  virtual std::pair<bool, std::string> GetSaveGraphsConfig() const = 0;
+  virtual std::pair<bool, std::string> GetSaveGraphsConfig() const;
 
-  virtual std::map<std::string, UnReuseType> GetUnReuseNodeType(const KernelGraph *graph) const = 0;
-  virtual std::map<std::string, UnReuseType> GetUnReuseNodeName(const KernelGraph *graph) const = 0;
+  virtual std::map<std::string, UnReuseType> GetUnReuseNodeType(const KernelGraph *graph) const;
+  virtual std::map<std::string, UnReuseType> GetUnReuseNodeName(const KernelGraph *graph) const;
 
   virtual bool InitDevSpecControlInfo(const KernelGraph *graph) = 0;
   virtual bool DevSpecNodeProcess(const KernelGraph *graph) = 0;

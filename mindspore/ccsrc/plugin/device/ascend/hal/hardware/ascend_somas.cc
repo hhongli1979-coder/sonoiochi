@@ -38,31 +38,11 @@ size_t AscendSomas::GetAlignSize(size_t original_size) const {
   return aligned_size;
 }
 
-bool AscendSomas::GetEnableSomasCacheFlag(const session::KernelGraph *graph) const {
-  bool enable_cache = true;
-  constexpr size_t cache_node_size_threshold = 3000;
-  if (graph->execution_order().size() < cache_node_size_threshold) {
-    enable_cache = false;
-  }
-  return enable_cache;
-}
-
 bool AscendSomas::GetEnableExecOrderFlag(const session::KernelGraph *graph) const { return true; }
 
 bool AscendSomas::GetEnableSkipNopNodeFlag(const session::KernelGraph *graph) const {
   bool is_all_nop_node = opt::IsAllNopNode(graph);
   return !is_all_nop_node;
-}
-
-std::pair<bool, std::string> AscendSomas::GetSaveGraphsConfig() const {
-  auto context_ptr = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context_ptr);
-  auto enable_save_graphs = context_ptr->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG);
-  auto save_graphs_path = context_ptr->get_param<std::string>(MS_CTX_SAVE_GRAPHS_PATH);
-  if (save_graphs_path.empty()) {
-    save_graphs_path = ".";
-  }
-  return std::make_pair(enable_save_graphs, save_graphs_path);
 }
 
 std::vector<vector<uint32_t>> AscendSomas::GetStreamGroupInfo(const KernelGraph *graph) const {
@@ -77,11 +57,6 @@ std::map<std::string, UnReuseType> AscendSomas::GetUnReuseNodeType(const session
   std::map<std::string, UnReuseType> node_type;
   node_type[kGetNextOpName] = kUnReuseOutput;
   return node_type;
-}
-
-std::map<std::string, UnReuseType> AscendSomas::GetUnReuseNodeName(const session::KernelGraph *graph) const {
-  std::map<std::string, UnReuseType> name_type;
-  return name_type;
 }
 
 bool AscendSomas::InitDevSpecControlInfo(const session::KernelGraph *graph) {

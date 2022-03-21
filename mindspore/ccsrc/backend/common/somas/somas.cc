@@ -81,6 +81,43 @@ std::map<LifeLongType, std::string> life_long_name_map = {{kLifeLongNone, "LifeL
                                                           {kLifeLongGraphStart, "LifeLongGraphStart"},
                                                           {kLifeLongGraphEnd, "LifeLongGraphEnd"}};
 
+size_t Somas::GetCommunicationGapSize() const { return 0; }
+
+bool Somas::GetEnableSomasCacheFlag(const session::KernelGraph *graph) const {
+  bool enable_cache = true;
+  constexpr size_t cache_node_size_threshold = 3000;
+  if (graph->execution_order().size() < cache_node_size_threshold) {
+    enable_cache = false;
+  }
+  return enable_cache;
+}
+
+std::pair<bool, std::string> Somas::GetSaveGraphsConfig() const {
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  auto enable_save_graphs = context_ptr->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG);
+  auto save_graphs_path = context_ptr->get_param<std::string>(MS_CTX_SAVE_GRAPHS_PATH);
+  if (save_graphs_path.empty()) {
+    save_graphs_path = ".";
+  }
+  return std::make_pair(enable_save_graphs, save_graphs_path);
+}
+
+std::vector<vector<uint32_t>> Somas::GetStreamGroupInfo(const KernelGraph *graph) const {
+  std::vector<vector<uint32_t>> stream_group;
+  return stream_group;
+}
+
+std::map<std::string, UnReuseType> Somas::GetUnReuseNodeType(const session::KernelGraph *graph) const {
+  std::map<std::string, UnReuseType> node_type;
+  return node_type;
+}
+
+std::map<std::string, UnReuseType> Somas::GetUnReuseNodeName(const session::KernelGraph *graph) const {
+  std::map<std::string, UnReuseType> name_type;
+  return name_type;
+}
+
 bool Somas::ConfigSomas(const session::KernelGraph *graph) {
   auto ret = initialize();
   if (!ret) {
@@ -95,25 +132,17 @@ bool Somas::ConfigSomas(const session::KernelGraph *graph) {
   enable_save_graphs_ = save_graph_config.first;
   save_graphs_path_ = save_graph_config.second;
   streams_groups_ = GetStreamGroupInfo(graph);
+  un_reuse_node_type_.clear();
   auto device_un_reuse_type = GetUnReuseNodeType(graph);
   un_reuse_node_type_.insert(device_un_reuse_type.begin(), device_un_reuse_type.end());
+  un_reuse_node_name_.clear();
   auto device_un_reuse_name = GetUnReuseNodeName(graph);
   un_reuse_node_name_.insert(device_un_reuse_name.begin(), device_un_reuse_name.end());
   return true;
 }
 
-void Somas::InitControlInfo(const session::KernelGraph *graph) { InitDevSpecControlInfo(graph); }
-
-void Somas::CommonSpecNodeProcess(const session::KernelGraph *graph) {
-#ifndef ENABLE_SECURITY
-  SummaryInputProcess(graph);
-#endif
-  RefNodeProcess(graph);
-  GenContiguousList(graph);
-}
-
 bool Somas::Allocate(const session::KernelGraph *graph) {
-  MS_LOG(DEBUG) << "Somas Allocate start...";
+  MS_LOG(INFO) << "Somas Allocate start...";
   auto ret = ConfigSomas(graph);
   if (!ret) {
     MS_LOG(EXCEPTION) << "Config Somas Failed.";
@@ -403,6 +432,16 @@ bool Somas::InitSomasTensors(const session::KernelGraph *graph) {
   }
   MS_LOG(DEBUG) << "Somas InitSomasTensors end.";
   return true;
+}
+
+void Somas::InitControlInfo(const session::KernelGraph *graph) { InitDevSpecControlInfo(graph); }
+
+void Somas::CommonSpecNodeProcess(const session::KernelGraph *graph) {
+#ifndef ENABLE_SECURITY
+  SummaryInputProcess(graph);
+#endif
+  RefNodeProcess(graph);
+  GenContiguousList(graph);
 }
 
 void Somas::InitSomasStreamAndNode(const session::KernelGraph *graph) {
