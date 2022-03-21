@@ -1,7 +1,7 @@
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -54,6 +54,7 @@ std::set<int64_t> GetDependsFormMap(const CNodePtr &cnode) {
   static const auto &kTranspose = prim::kPrimTranspose->name();
   static const auto &kStridedSlice = prim::kPrimStridedSlice->name();
   static const auto &kStridedSliceGrad = prim::kPrimStridedSliceGrad->name();
+  static const auto &kSparseSegmentSqrtNWithNumSegments = prim::kPrimSparseSegmentSqrtNWithNumSegments->name();
   static const auto &kReduceSum = prim::kPrimReduceSum->name();
   static const auto &kDynamicBroadcastTo = prim::kPrimDynamicBroadcastTo->name();
   static const auto &kUnsortedSegmentSum = prim::kPrimUnsortedSegmentSum->name();
@@ -87,6 +88,7 @@ std::set<int64_t> GetDependsFormMap(const CNodePtr &cnode) {
                                                         {kReshape, ShapeSet{1}},
                                                         {kSlice, ShapeSet{1, 2}},
                                                         {kSliceGrad, ShapeSet{2, 3}},
+                                                        {kSparseSegmentSqrtNWithNumSegments, ShapeSet{0, 3}},
                                                         {kFillV2, ShapeSet{0}},
                                                         {kDynamicBroadcastTo, ShapeSet{1}},
                                                         {kNonDeterministicInts, ShapeSet{0}},
