@@ -63,8 +63,10 @@ BatchNorm2dGradM::BatchNorm2dGradM(BatchNorm2dM *bn_node) : Node() {
   expr()->SetSize(C6NUM);
   set_name(bn_node->name() + "/" + kGradName + "/bnGrad");
   auto bn_grad_param = reinterpret_cast<BNGradParameter *>(op_param);
-  auto bn_param = reinterpret_cast<const BatchNormParameter *>(bn_node->OpParam());
+  auto bn_param = reinterpret_cast<BatchNormParameter *>(bn_node->OpParam());
+  bn_param->is_training_ = true;
   bn_grad_param->epsilon_ = bn_param->epsilon_;
+  bn_grad_param->is_training_ = true;
   SetOpParam(op_param);
   set_primitive(schema::PrimitiveType_BatchNormGrad);
   EXPR e(this);
@@ -95,7 +97,7 @@ int BatchNorm2dM::UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) {
   }
   prim->epsilon = bn_param->epsilon_;
   prim->momentum = bn_param->momentum_;
-  prim->mode = 0;
+  prim->mode = (bn_param->is_training_ == false)?0:1;
   cnode->primitive->value.value = prim;
   return RET_OK;
 }
@@ -113,6 +115,7 @@ int BatchNorm2dGradM::UnPopulate(const std::unique_ptr<schema::CNodeT> &cnode) {
     return RET_ERROR;
   }
   prim->epsilon = param->epsilon_;
+  prim->is_training = param->is_training_;
   cnode->primitive->value.value = prim;
   return RET_OK;
 }

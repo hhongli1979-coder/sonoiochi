@@ -7,7 +7,7 @@ epoch_num=1
 threads=1
 in_folder=${base}/trc/system_test/train_io
 PATH=$PATH:/opt/tools/platform-tools
-#debug="gdb --args"
+debug="gdb --args"
 #debug="valgrind --leak-check=full --log-file=valgrind.txt"
 
 function run_test() {
