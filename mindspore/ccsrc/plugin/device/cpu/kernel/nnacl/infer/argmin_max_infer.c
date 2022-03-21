@@ -41,7 +41,7 @@ int ArgMinMaxInferShape(const TensorC *const *inputs, size_t inputs_size, Tensor
   }
 
   if (output_1 != NULL) {
-    if (  input->data_type_ == kNumberTypeInt8 ) {
+    if (input->data_type_ == kNumberTypeInt8) {
       // quant should output int8
       output_1->format_ = input->format_;
       output_1->data_type_ = kNumberTypeInt8;
