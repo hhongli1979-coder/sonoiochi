@@ -150,6 +150,7 @@ bool MirrorPadGradCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &in
 
 template <typename T>
 void MirrorPadGradCpuKernelMod::InitWorkspaceSize() {
+  workspace_size_list_.clear();
   (void)workspace_size_list_.emplace_back(workspace_size_ * sizeof(T));
 }
 

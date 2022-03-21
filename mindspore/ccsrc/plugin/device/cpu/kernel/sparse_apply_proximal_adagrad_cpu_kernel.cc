@@ -63,6 +63,7 @@ void ComputeProximalAdagrad(MultiThreadComputeParams<T> *input_params, size_t st
 
 template <typename T>
 void SparseApplyProximalAdagradCpuKernelMod::InitWorkspaceSize() {
+  workspace_size_list_.clear();
   (void)workspace_size_list_.emplace_back(indices_size_ * var_outer_dim_size_ * sizeof(float));
   (void)workspace_size_list_.emplace_back(indices_size_ * sizeof(T));
   (void)workspace_size_list_.emplace_back(indices_size_ * var_outer_dim_size_ * sizeof(float));

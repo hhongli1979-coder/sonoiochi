@@ -49,6 +49,7 @@ void CumSumCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
 
 template <typename T>
 void CumSumCpuKernelMod::InitWorkspaceSize() {
+  workspace_size_list_.clear();
   input_size_0_ = sizeof(T);
   for (size_t i = 0; i < shape_.size(); i++) {
     input_size_0_ *= shape_[i];

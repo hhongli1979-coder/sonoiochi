@@ -34,6 +34,7 @@ void BatchNormGradCpuKernelMod::InitInputOutputSize(const CNodePtr &kernel_node)
   std::vector<size_t> shape = AnfAlgo::GetInputDeviceShape(kernel_node, Y_BACKPROP);
   size_t tensor_size = shape[C] * kScaleShiftNum * type_size;
   input_size_list_.pop_back();
+  workspace_size_list_.clear();
   // [2, c] to store scale and bias
   (void)workspace_size_list_.emplace_back(tensor_size);
   // [2, c] to store diff_scale and diff_bias

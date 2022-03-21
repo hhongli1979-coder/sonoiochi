@@ -34,6 +34,7 @@ constexpr size_t kGradIndex = 2;
 void PoolingGradCpuKernelMod::InitInputOutputSize(const CNodePtr &kernel_node) {
   NativeCpuKernelMod::InitInputOutputSize(kernel_node);
   if (algorithm_ == dnnl::algorithm::pooling_max) {
+    workspace_size_list_.clear();
     (void)workspace_size_list_.emplace_back(workspace_size_);
   }
 }

@@ -129,6 +129,7 @@ void RandomChoiceWithMaskCpuKernelMod::InitInputOutputSize(const CNodePtr &kerne
   GetInputTotalCount(dims, &input_total_count, input_dim_size);
   int temp_output_length = count > 0 ? count : input_total_count;
 
+  workspace_size_list_.clear();
   workspace_size_list_.push_back(IntToSize(input_total_count) * sizeof(int));
   workspace_size_list_.push_back(IntToSize(temp_output_length) * sizeof(int));
   workspace_size_list_.push_back(IntToSize(temp_output_length) * sizeof(int));

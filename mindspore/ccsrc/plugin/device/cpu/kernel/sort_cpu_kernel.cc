@@ -58,6 +58,7 @@ void SortCpuKernelMod::InitInputOutputSize(const CNodePtr &kernel_node) {
   NativeCpuKernelMod::InitInputOutputSize(kernel_node);
   size_t element_size = axisIterator_.OuterSize() * axisIterator_.InnerSize() * axisIterator_.AxisSize();
   // id
+  workspace_size_list_.clear();
   (void)workspace_size_list_.emplace_back((sizeof(size_t) * element_size));
 }
 
