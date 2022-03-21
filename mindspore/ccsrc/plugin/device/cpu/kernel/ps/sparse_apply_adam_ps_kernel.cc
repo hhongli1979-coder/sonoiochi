@@ -71,6 +71,7 @@ void SparseApplyAdamPSKernelMod::InitKernel(
   if (common::AnfAlgo::HasNodeAttr(USE_NESTEROV, cnode)) {
     use_nesterov_ = common::AnfAlgo::GetNodeAttr<bool>(cnode, USE_NESTEROV);
   }
+  workspace_size_list_.clear();
   (void)workspace_size_list_.emplace_back(indices_size_ * var_outer_dim_size_ * sizeof(float) * worker_num_);
   (void)workspace_size_list_.emplace_back(indices_size_ * sizeof(int) * worker_num_);
   (void)workspace_size_list_.emplace_back(indices_size_ * var_outer_dim_size_ * sizeof(float) * worker_num_);
