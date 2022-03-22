@@ -41,8 +41,8 @@ int ArgMinMaxInferShape(const TensorC *const *inputs, size_t inputs_size, Tensor
   }
 
   if (output_1 != NULL) {
-      output_1->format_ = input->format_;
-      output_1->data_type_ = kNumberTypeInt32;
+    output_1->format_ = input->format_;
+    output_1->data_type_ = kNumberTypeInt32;
   }
   if (output_2 != NULL) {
     SetDataTypeFormat(output_2, input);
