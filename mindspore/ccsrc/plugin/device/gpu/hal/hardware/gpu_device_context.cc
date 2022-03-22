@@ -489,8 +489,7 @@ bool GPUDeviceContext::LaunchKernel(const CNodePtr &kernel, const std::vector<Ad
   }
 
   // Processing after execution of dynamic kernel to update output shape.
-  if (is_dynamic_shape && (ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode ||
-                           common::AnfAlgo::GetBooleanAttr(kernel, kAttrSingleOpCompile))) {
+  if (is_dynamic_shape) {
     kernel::NativeGpuKernelMod *gpu_kernel = dynamic_cast<kernel::NativeGpuKernelMod *>(kernel_mod);
     MS_EXCEPTION_IF_NULL(gpu_kernel);
     gpu_kernel->UpdateOp();
