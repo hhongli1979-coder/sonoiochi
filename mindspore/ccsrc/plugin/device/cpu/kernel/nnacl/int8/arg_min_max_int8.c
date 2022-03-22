@@ -31,14 +31,15 @@ void CalcParameter(const int *shape, int dims_number, int axis, int *pre_axis_co
   }
 }
 
-void SetOutputValue(float value, int32_t index, int8_t *output1, int8_t *output2, int offset, float output_inverse_scale, float output_zp, bool out_value) {
+void SetOutputValue(float value, int32_t index, int8_t *output1, int8_t *output2, int offset,
+                    float output_inverse_scale, float output_zp, bool out_value) {
   if (output2) {
     int32_t *output1_index = (int32_t *)output1;
     output1_index[offset] = index;
-    output2[offset] = value * output_inverse_scale + output_zp; 
+    output2[offset] = value * output_inverse_scale + output_zp;
   } else {
     if (out_value) {
-      output1[offset] = value * output_inverse_scale + output_zp; 
+      output1[offset] = value * output_inverse_scale + output_zp;
     } else {
       int32_t *output1_index = (int32_t *)output1;
       output1_index[offset] = index;
@@ -46,8 +47,8 @@ void SetOutputValue(float value, int32_t index, int8_t *output1, int8_t *output2
   }
 }
 
-void DoArgMinMaxQuant(const int8_t *input, int8_t *output1, int8_t *output2, const ArgMinMaxParameter *param, int pre_axis_count,
-                      int axis_count, int after_axis_count, const QuantArg *in_quant_arg,
+void DoArgMinMaxQuant(const int8_t *input, int8_t *output1, int8_t *output2, const ArgMinMaxParameter *param,
+                      int pre_axis_count, int axis_count, int after_axis_count, const QuantArg *in_quant_arg,
                       const QuantArg *out_quant_arg) {
   bool out_value = param->out_value_;
   const float output_inverse_scale = 1.f / out_quant_arg->scale_;
@@ -83,13 +84,14 @@ void DoArgMinMaxQuant(const int8_t *input, int8_t *output1, int8_t *output2, con
   }
 }
 
-void Int8ArgMinMaxQuant(const int8_t *input, int8_t *output1, int8_t *output2, const int *in_shape, const ArgMinMaxParameter *param,
-                        const QuantArg *in_quant_arg, const QuantArg *out_quant_arg) {
+void Int8ArgMinMaxQuant(const int8_t *input, int8_t *output1, int8_t *output2, const int *in_shape,
+                        const ArgMinMaxParameter *param, const QuantArg *in_quant_arg, const QuantArg *out_quant_arg) {
   int pre_axis_count = 1;
   int axis_count = 1;
   int after_axis_count = 1;
   CalcParameter(in_shape, param->dims_size_, param->axis_, &pre_axis_count, &axis_count, &after_axis_count);
-  DoArgMinMaxQuant(input, output1, output2, param, pre_axis_count, axis_count, after_axis_count, in_quant_arg, out_quant_arg);
+  DoArgMinMaxQuant(input, output1, output2, param, pre_axis_count, axis_count, after_axis_count, in_quant_arg,
+                   out_quant_arg);
   return;
 }
 
@@ -105,8 +107,8 @@ int8_t GetInt8Output(float real_out, float output_inverse_scale, int32_t output_
   return real_out * output_inverse_scale + output_zp;
 }
 
-void Int8ArgMinMaxDim0(const int8_t *input, int8_t *output1, int8_t *output2, const int *in_shape, ArgMinMaxParameter *param,
-                       const QuantArg *in_quant_arg, const QuantArg *out_quant_arg) {
+void Int8ArgMinMaxDim0(const int8_t *input, int8_t *output1, int8_t *output2, const int *in_shape,
+                       ArgMinMaxParameter *param, const QuantArg *in_quant_arg, const QuantArg *out_quant_arg) {
   bool out_value = param->out_value_;
   const float output_inverse_scale = 1.f / out_quant_arg->scale_;
   float bias = -in_quant_arg->zp_ * in_quant_arg->scale_;
@@ -125,15 +127,16 @@ void Int8ArgMinMaxDim0(const int8_t *input, int8_t *output1, int8_t *output2, co
 
     for (int j = 0; j < param->topk_; ++j) {
       int out_offset = j * param->out_strides_[0] + i;
-      SetOutputValue(param->arg_elements_[j].data_.f_data_, param->arg_elements_[j].index_, output1, output2, out_offset, output_inverse_scale, output_zp, out_value);
+      SetOutputValue(param->arg_elements_[j].data_.f_data_, param->arg_elements_[j].index_, output1, output2,
+                     out_offset, output_inverse_scale, output_zp, out_value);
       // float real_out = out_value ? param->arg_elements_[j].data_.f_data_ : param->arg_elements_[j].index_;
       // output[out_offset] = GetInt8Output(real_out, output_inverse_scale, output_zp);
     }
   }
 }
 
-void Int8ArgMinMaxDim1(const int8_t *input, int8_t *output1, int8_t *output2, const int *in_shape, ArgMinMaxParameter *param,
-                       const QuantArg *in_quant_arg, const QuantArg *out_quant_arg) {
+void Int8ArgMinMaxDim1(const int8_t *input, int8_t *output1, int8_t *output2, const int *in_shape,
+                       ArgMinMaxParameter *param, const QuantArg *in_quant_arg, const QuantArg *out_quant_arg) {
   bool out_value = param->out_value_;
   const float output_inverse_scale = 1.f / out_quant_arg->scale_;
   float bias = -in_quant_arg->zp_ * in_quant_arg->scale_;
@@ -156,7 +159,8 @@ void Int8ArgMinMaxDim1(const int8_t *input, int8_t *output1, int8_t *output2, co
 
       for (int k = 0; k < param->topk_; ++k) {
         int out_offset = out_dim0_offset + j + k * param->out_strides_[1];
-        SetOutputValue(param->arg_elements_[j].data_.f_data_, param->arg_elements_[j].index_, output1, output2, out_offset, output_inverse_scale, output_zp, out_value);
+        SetOutputValue(param->arg_elements_[j].data_.f_data_, param->arg_elements_[j].index_, output1, output2,
+                       out_offset, output_inverse_scale, output_zp, out_value);
         // float real_out = out_value ? param->arg_elements_[k].data_.f_data_ : param->arg_elements_[k].index_;
         // output[out_offset] = GetInt8Output(real_out, output_inverse_scale, output_zp);
       }
@@ -164,8 +168,8 @@ void Int8ArgMinMaxDim1(const int8_t *input, int8_t *output1, int8_t *output2, co
   }
 }
 
-void Int8ArgMinMaxDim2(const int8_t *input, int8_t *output1, int8_t *output2, const int *in_shape, ArgMinMaxParameter *param,
-                       const QuantArg *in_quant_arg, const QuantArg *out_quant_arg) {
+void Int8ArgMinMaxDim2(const int8_t *input, int8_t *output1, int8_t *output2, const int *in_shape,
+                       ArgMinMaxParameter *param, const QuantArg *in_quant_arg, const QuantArg *out_quant_arg) {
   bool out_value = param->out_value_;
   const float output_inverse_scale = 1.f / out_quant_arg->scale_;
   float bias = -in_quant_arg->zp_ * in_quant_arg->scale_;
@@ -191,7 +195,8 @@ void Int8ArgMinMaxDim2(const int8_t *input, int8_t *output1, int8_t *output2, co
         }
         for (int l = 0; l < param->topk_; ++l) {
           int out_offset = out_dim1_offset + k + l * param->out_strides_[2];
-          SetOutputValue(param->arg_elements_[j].data_.f_data_, param->arg_elements_[j].index_, output1, output2, out_offset, output_inverse_scale, output_zp, out_value);
+          SetOutputValue(param->arg_elements_[j].data_.f_data_, param->arg_elements_[j].index_, output1, output2,
+                         out_offset, output_inverse_scale, output_zp, out_value);
           // float real_out = out_value ? param->arg_elements_[l].data_.f_data_ : param->arg_elements_[l].index_;
           // output[out_offset] = GetInt8Output(real_out, output_inverse_scale, output_zp);
         }
@@ -200,8 +205,8 @@ void Int8ArgMinMaxDim2(const int8_t *input, int8_t *output1, int8_t *output2, co
   }
 }
 
-void Int8ArgMinMaxDim3(const int8_t *input, int8_t *output1, int8_t *output2, const int *in_shape, ArgMinMaxParameter *param,
-                       const QuantArg *in_quant_arg, const QuantArg *out_quant_arg) {
+void Int8ArgMinMaxDim3(const int8_t *input, int8_t *output1, int8_t *output2, const int *in_shape,
+                       ArgMinMaxParameter *param, const QuantArg *in_quant_arg, const QuantArg *out_quant_arg) {
   bool out_value = param->out_value_;
   const float output_inverse_scale = 1.f / out_quant_arg->scale_;
   float bias = -in_quant_arg->zp_ * in_quant_arg->scale_;
@@ -230,7 +235,8 @@ void Int8ArgMinMaxDim3(const int8_t *input, int8_t *output1, int8_t *output2, co
         }
         for (int l = 0; l < param->topk_; ++l) {
           int out_offset = out_dim2_offset + l;
-          SetOutputValue(param->arg_elements_[j].data_.f_data_, param->arg_elements_[j].index_, output1, output2, out_offset, output_inverse_scale, output_zp, out_value);
+          SetOutputValue(param->arg_elements_[j].data_.f_data_, param->arg_elements_[j].index_, output1, output2,
+                         out_offset, output_inverse_scale, output_zp, out_value);
           // float real_out = out_value ? param->arg_elements_[l].data_.f_data_ : param->arg_elements_[l].index_;
           // output[out_offset] = GetInt8Output(real_out, output_inverse_scale, output_zp);
         }
