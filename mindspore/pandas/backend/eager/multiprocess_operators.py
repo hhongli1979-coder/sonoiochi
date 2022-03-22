@@ -605,3 +605,24 @@ def reduceByKey(partitions, keyby_func, reduce_func):
             output_part = Partition(future_id, meta_data_id, coord=(i, 0))
         output_partitions[output_part.coord] = output_part
     return output_partitions
+
+
+def remove_empty_rows(partitions):
+    partitions = apply_func_queue(partitions)
+    del_list = []
+    for i, row_part in enumerate(partitions):
+        if row_part[0].num_rows == 0:
+            del_list.append(i)
+    output_partitions = np.delete(partitions, del_list, axis=0)
+
+    input_futures = {part.data_id: (part, i, j) for i, row_parts in enumerate(output_partitions)
+        for j, part in enumerate(row_parts)}
+    pending_ids = list(input_futures.keys())
+    while len(pending_ids) > 0:
+        ready_ids, pending_ids = Scheduler.wait(pending_ids)
+        for fid in ready_ids:
+            if fid in input_futures:
+                input_part, input_row_id, input_col_id = input_futures[fid][0], input_futures[fid][1], input_futures[fid][2]
+                input_part.coord = (input_row_id, input_col_id)
+
+    return output_partitions

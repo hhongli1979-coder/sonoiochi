@@ -51,7 +51,7 @@ class EagerFrame(BaseFrame):
         for first_col in self.partitions.T[0]:
             row_count += first_col.num_rows
         return row_count
-    
+
     @property
     def num_cols(self):
         col_count = 0
@@ -579,7 +579,6 @@ class EagerFrame(BaseFrame):
         #     new_columns = self.columns if axis == 0 else None
         return EagerFrame(self.partitions)
 
-
     def to_labels(self, column_list: list):
         extracted_columns = self.get_columns(column_list).to_pandas()
         if len(column_list) == 1:
@@ -684,6 +683,10 @@ class EagerFrame(BaseFrame):
 
     def reduceByKey(self, keyby_fn, reduce_fn):
         output_partitions= self.ops.reduceByKey(self.partitions, keyby_fn, reduce_fn)
+        return EagerFrame(output_partitions)
+
+    def remove_empty_rows(self):
+        output_partitions = self.ops.remove_empty_rows(self.partitions)
         return EagerFrame(output_partitions)
 
 

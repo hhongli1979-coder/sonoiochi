@@ -16,6 +16,7 @@ import multiprocessing
 import ray
 import mindspore.pandas as mpd
 
+
 class RayScheduler():
     num_cpus = multiprocessing.cpu_count()
     op_actors = None

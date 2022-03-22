@@ -18,7 +18,7 @@ from mindspore.pandas.util import *
 
 from .partition import Partition
 ## These operators do not have parallel implementation, fall back to single thread
-from .partition_operators import to_pandas, to_numpy, mask, get_axis_repart_range, values, get_axis_split_points
+from .partition_operators import to_pandas, to_numpy, mask, get_axis_repart_range, values, get_axis_split_points, remove_empty_rows
 
 def map(partitions, map_func, pass_coord = False):
     output_partitions = np.ndarray(partitions.shape, dtype=object)
@@ -26,7 +26,7 @@ def map(partitions, map_func, pass_coord = False):
         if pass_coord:
             future_parts = {executor.submit(part.apply, map_func, coord=(row_idx, col_idx)) :
             part for row_idx, row_parts in enumerate(partitions) for col_idx, part in enumerate(row_parts)}
-        else:    
+        else:
             future_parts = {executor.submit(part.apply, map_func) : part for row_parts in partitions for part in row_parts}
         for future in concurrent.futures.as_completed(future_parts):
             input_part = future_parts[future]
@@ -532,6 +532,7 @@ def axis_repartition(parts, axis=0, mblock_size=32, by='size', by_data=None):
                                                          mblock_size=mblock_size,
                                                          by=by,
                                                          by_data=by_data)
+
     if axis == 0:
         new_shape_row = axis_size
         new_shape_col = len(parts[0])

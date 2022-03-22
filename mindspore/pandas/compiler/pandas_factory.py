@@ -508,8 +508,14 @@ class SetItem:
         df = df.copy()
         if other is None:
             other = self.val
-        if self.columns in  df.columns:
+        if self.columns in df.columns:
             df[self.columns] = other
         return df
 
+class GetItem:
+    def __init__(self, **kwargs):
+        self.kwargs = kwargs
 
+    def __call__(self, df, key, other=None):
+        df = df[key]
+        return df
