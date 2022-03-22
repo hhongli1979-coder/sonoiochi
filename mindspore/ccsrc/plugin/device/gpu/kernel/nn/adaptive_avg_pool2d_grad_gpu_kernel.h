@@ -49,7 +49,7 @@ class AdaptiveAvgPool2DGradKernelMod : public NativeGpuKernelMod {
     if (is_null_input_) {
       return true;
     }
-    T *dy_addr = GetDeviceAddress<T>(inputs, 1);
+    T *dy_addr = GetDeviceAddress<T>(inputs, 0);
     T *dx_addr = GetDeviceAddress<T>(outputs, 0);
 
     ApplyAdaptiveAvgPool2DGrad(size_, input_height_, input_width_, output_height_, output_width_, dy_addr, dx_addr,
@@ -70,7 +70,7 @@ class AdaptiveAvgPool2DGradKernelMod : public NativeGpuKernelMod {
     input_size_ = sizeof(T);
     output_size_ = sizeof(T);
 
-    auto input_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 1);  // dy
+    auto input_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);  // dy
     auto output_shape = common::AnfAlgo::GetOutputInferShape(kernel_node, 0);         // dx
     is_null_input_ =
       CHECK_SHAPE_NULL(input_shape, kernel_name_, "input") || CHECK_SHAPE_NULL(output_shape, kernel_name_, "output");
