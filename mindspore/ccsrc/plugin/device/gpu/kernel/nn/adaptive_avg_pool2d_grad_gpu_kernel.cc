@@ -18,17 +18,14 @@
 
 namespace mindspore {
 namespace kernel {
-MS_REG_GPU_KERNEL_ONE(
-  AdaptiveAvgPool2DGrad,
-  KernelAttr().AddInputAttr(kNumberTypeFloat16).AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16),
-  AdaptiveAvgPool2DGradKernelMod, half)
-MS_REG_GPU_KERNEL_ONE(
-  AdaptiveAvgPool2DGrad,
-  KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
-  AdaptiveAvgPool2DGradKernelMod, float)
-MS_REG_GPU_KERNEL_ONE(
-  AdaptiveAvgPool2DGrad,
-  KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64),
-  AdaptiveAvgPool2DGradKernelMod, double)
+MS_REG_GPU_KERNEL_ONE(AdaptiveAvgPool2DGrad,
+                      KernelAttr().AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16),
+                      AdaptiveAvgPool2DGradKernelMod, half)
+MS_REG_GPU_KERNEL_ONE(AdaptiveAvgPool2DGrad,
+                      KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
+                      AdaptiveAvgPool2DGradKernelMod, float)
+MS_REG_GPU_KERNEL_ONE(AdaptiveAvgPool2DGrad,
+                      KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64),
+                      AdaptiveAvgPool2DGradKernelMod, double)
 }  // namespace kernel
 }  // namespace mindspore
