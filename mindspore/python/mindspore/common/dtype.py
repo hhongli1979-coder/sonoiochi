@@ -299,5 +299,5 @@ def issubclass_(type_, dtype):
     Returns:
         bool, True or False.
     """
-    logger.warning("'issubclass_' will be deprecated and removed in a future version.")
+    logger.warning("For 'issubclass_', it will be deprecated and removed in a future version.")
     return _issubclass_(type_, dtype)

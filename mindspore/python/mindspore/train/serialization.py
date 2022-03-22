@@ -275,11 +275,11 @@ def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True,
         raise TypeError("For 'save_checkpoint', the argument 'save_obj' should be nn.Cell or list, "
                         "but got {}.".format(type(save_obj)))
     if not isinstance(ckpt_file_name, str):
-        raise TypeError("The argument {} for checkpoint file name is invalid, 'ckpt_file_name' must be "
+        raise TypeError("For 'save_checkpoint',tThe argument {} for checkpoint file name is invalid, 'ckpt_file_name' must be "
                         "string, but got {}.".format(ckpt_file_name, type(ckpt_file_name)))
     ckpt_file_name = os.path.realpath(ckpt_file_name)
     if os.path.isdir(ckpt_file_name):
-        raise IsADirectoryError("The argument `ckpt_file_name`: {} is a directory, "
+        raise IsADirectoryError("For 'save_checkpoint', the argument `ckpt_file_name`: {} is a directory, "
                                 "it should be a file name.".format(ckpt_file_name))
     if not ckpt_file_name.endswith('.ckpt'):
         ckpt_file_name += ".ckpt"
@@ -484,10 +484,10 @@ def load_checkpoint(ckpt_file_name, net=None, strict_load=False, filter_prefix=N
         checkpoint_list.ParseFromString(pb_content)
     except BaseException as e:
         if _is_cipher_file(ckpt_file_name):
-            logger.critical("Failed to read the checkpoint file '%s'. The file may be encrypted, please pass in the "
+            logger.critical("For 'load_checkpoint', failed to read the checkpoint file '%s'. The file may be encrypted, please pass in the "
                             "correct 'dec_key'.", ckpt_file_name)
         else:
-            logger.critical("Failed to read the checkpoint file '%s' , may not have permission to read it, please "
+            logger.critical("For 'load_checkpoint', failed to read the checkpoint file '%s' , may not have permission to read it, please "
                             "check the correct of the file.", ckpt_file_name)
         raise ValueError(e.__str__() + "\nFor 'load_checkpoint', failed to read the checkpoint file {}, may not have "
                          "permission to read it.".format(ckpt_file_name))
@@ -531,7 +531,7 @@ def load_checkpoint(ckpt_file_name, net=None, strict_load=False, filter_prefix=N
         raise ValueError(e.__str__() + "\nFailed to load the checkpoint file {}.".format(ckpt_file_name))
 
     if not parameter_dict:
-        raise ValueError(f"The loaded parameter dict is empty after filtering, please check whether "
+        raise ValueError(f"For 'load_checkpoint', The loaded parameter dict is empty after filtering, please check whether "
                          f"'filter_prefix' was set to filter out all parameters.")
 
     if net is not None:
@@ -639,10 +639,10 @@ def load_param_into_net(net, parameter_dict, strict_load=False):
 
     logger.info("Loading parameters into net is finished.")
     if param_not_load:
-        logger.warning("{} parameters in the 'net' are not loaded, because they are not in the "
+        logger.warning("For 'parameter_dict', {} parameters in the 'net' are not loaded, because they are not in the "
                        "'parameter_dict'.".format(len(param_not_load)))
         for param_name in param_not_load:
-            logger.warning("{} is not loaded.".format(param_name))
+            logger.warning("For 'parameter_dict', {} is not loaded.".format(param_name))
     return param_not_load
 
 
@@ -833,7 +833,8 @@ def export(net, *inputs, file_name, file_format='AIR', **kwargs):
                 continue
             inputs.append(Tensor(np.random.uniform(-1.0, 1.0, size=s).astype(t)))
         if not inputs:
-            raise RuntimeError(f"Only supports parse \"image\" column from dataset now, given dataset has columns: "
+            raise RuntimeError(f"MindSpore only supports parse \"image\" column from dataset now, "
+                               f"but got dataset which has columns: "
                                + str(columns))
         inputs = tuple(inputs)
     else:
@@ -1362,7 +1363,7 @@ def restore_group_info_list(group_info_file_name):
         >>> restore_list = restore_group_info_list("./group_info.pb")
     """
     if not isinstance(group_info_file_name, str):
-        raise TypeError(f"The group_info_file_name should be str, but got {type(group_info_file_name)}.")
+        raise TypeError(f"For 'restore_group_info_list', the group_info_file_name should be str, but got {type(group_info_file_name)}.")
 
     if not os.path.isfile(group_info_file_name):
         raise ValueError(f"No such group info file: {group_info_file_name}.")
