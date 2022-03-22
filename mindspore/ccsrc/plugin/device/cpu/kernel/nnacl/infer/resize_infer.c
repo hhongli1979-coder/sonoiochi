@@ -40,17 +40,17 @@ int HandleTwoInputs(const TensorC *const *inputs, ResizeParameter *param) {
         height_index = kNHWC_H;
         width_index = kNHWC_W;
       }
-      if (shape_tensor->data_type_ == kNumberTypeInt32) {
+      if (shape_tensor->data_type_ == DT_Int32) {
         int32_t *data = (int32_t *)(origin_data);
         param->new_height_ = data[height_index];
         param->new_width_ = data[width_index];
-      } else if (shape_tensor->data_type_ == kNumberTypeFloat32) {
+      } else if (shape_tensor->data_type_ == DT_Float32) {
         float *data = (float *)(origin_data);
         MS_CHECK_INT_MUL_NOT_OVERFLOW((int)(data[height_index]), GetHeight(input), NNACL_ERRCODE_MUL_OVERFLOW);
         MS_CHECK_INT_MUL_NOT_OVERFLOW((int)(data[width_index]), GetWidth(input), NNACL_ERRCODE_MUL_OVERFLOW);
         param->new_height_ = round(data[height_index] * GetHeight(input));
         param->new_width_ = round(data[width_index] * GetWidth(input));
-      } else if (shape_tensor->data_type_ == kNumberTypeFloat16) {
+      } else if (shape_tensor->data_type_ == DT_Float16) {
         uint16_t *data = (uint16_t *)(shape_tensor->data_);
         float scale_height = ShortToFloat32(data[height_index]);
         float scale_width = ShortToFloat32(data[width_index]);
@@ -64,7 +64,7 @@ int HandleTwoInputs(const TensorC *const *inputs, ResizeParameter *param) {
     case 1: {
       // caffe zoom_factor
       int scale;
-      if (shape_tensor->data_type_ == kNumberTypeInt32) {
+      if (shape_tensor->data_type_ == DT_Int32) {
         int *data = (int *)(origin_data);
         scale = data[0];
       } else {

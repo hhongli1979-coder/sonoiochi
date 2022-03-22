@@ -20,7 +20,7 @@
 #include <arm_neon.h>
 #endif
 #include "nnacl/resize_parameter.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 #include "nnacl/crop_parameter.h"
 #include "nnacl/fp32/resize_fp32.h"
 

@@ -15,7 +15,7 @@
  */
 
 #include <math.h>
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 #include "nnacl/fp16_grad/arithmetic_self_grad.h"
 #include "nnacl/errorcode.h"
 

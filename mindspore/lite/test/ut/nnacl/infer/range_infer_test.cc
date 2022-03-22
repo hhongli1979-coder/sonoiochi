@@ -61,7 +61,7 @@ TEST_F(RangeInferTest, RangeInferTest1) {
   inputs[0]->shape_size_ = 1;
   inputs[0]->shape_[0] = 1;
   inputs[0]->data_ = input0_data.data();
-  inputs[0]->data_type_ = kNumberTypeInt32;
+  inputs[0]->data_type_ = DT_Int32;
   inputs[1] = new TensorC;
   inputs[1]->shape_size_ = 1;
   inputs[1]->shape_[0] = 1;
@@ -100,7 +100,7 @@ TEST_F(RangeInferTest, RangeInferTest2) {
   inputs[0]->shape_size_ = 1;
   inputs[0]->shape_[0] = 1;
   inputs[0]->data_ = input0_data.data();
-  inputs[0]->data_type_ = kNumberTypeFloat32;
+  inputs[0]->data_type_ = DT_Float32;
   inputs[1] = new TensorC;
   inputs[1]->shape_size_ = 1;
   inputs[1]->shape_[0] = 1;

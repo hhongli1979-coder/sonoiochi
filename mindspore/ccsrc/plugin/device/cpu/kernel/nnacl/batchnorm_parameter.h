@@ -17,7 +17,7 @@
 #ifndef MINDSPORE_CCSRC_PLUGIN_DEVICE_CPU_KERNEL_NNACL_BATCHNORM_PARAMETER_H_
 #define MINDSPORE_CCSRC_PLUGIN_DEVICE_CPU_KERNEL_NNACL_BATCHNORM_PARAMETER_H_
 
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 typedef struct BatchNormParameter {
   OpParameter op_parameter_;

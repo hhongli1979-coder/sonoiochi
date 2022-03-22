@@ -16,7 +16,7 @@
 
 #ifndef MINDSPORE_NNACL_AFFINE_PARAMETER_H_
 #define MINDSPORE_NNACL_AFFINE_PARAMETER_H_
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 #include "nnacl/matmul_parameter.h"
 typedef struct AffineParameter {
   OpParameter op_parameter_;

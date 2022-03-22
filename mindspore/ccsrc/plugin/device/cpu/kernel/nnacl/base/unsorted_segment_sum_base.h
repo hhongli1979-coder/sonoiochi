@@ -17,7 +17,7 @@
 #ifndef MINDSPORE_NNACL_UNSORTED_SEGMENT_SUM_BASE_H_
 #define MINDSPORE_NNACL_UNSORTED_SEGMENT_SUM_BASE_H_
 
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 #ifdef __cplusplus
 extern "C" {

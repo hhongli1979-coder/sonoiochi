@@ -40,12 +40,12 @@ OpParameter *PopulateConstantOfShapeParameter(const void *prim) {
   memset(param, 0, sizeof(ConstantOfShapeParameter));
 
   param->op_parameter_.type_ = primitive->value_type();
-  param->data_type_ = static_cast<int>(attr->data_type());
+  param->data_type_ = DataTypeCast(static_cast<TypeId>(attr->data_type()));
   switch (param->data_type_) {
-    case kNumberTypeFloat32:
+    case DT_Float32:
       param->value_.f32_value_ = val[0];
       break;
-    case kNumberTypeInt32:
+    case DT_Int32:
       param->value_.int32_value_ = static_cast<int32_t>(val[0]);
       break;
     default:

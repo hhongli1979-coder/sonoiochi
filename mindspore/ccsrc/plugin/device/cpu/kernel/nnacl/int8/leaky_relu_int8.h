@@ -17,7 +17,7 @@
 #ifndef MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_INT8_PRELU_INT8_H_
 #define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_OPCLIB_INT8_PRELU_INT8_H_
 
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 #include "nnacl/int8/quantize.h"
 
 #ifdef __cplusplus

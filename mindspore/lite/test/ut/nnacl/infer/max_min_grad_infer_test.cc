@@ -40,7 +40,7 @@ TEST_F(MaxMinGradInferTest, MaxMinGradInferTest0) {
   inputs[2]->shape_[0] = 7;
   inputs[2]->shape_[1] = 8;
   inputs[2]->shape_[2] = 9;
-  inputs[2]->data_type_ = kNumberTypeInt32;
+  inputs[2]->data_type_ = DT_Int32;
   inputs[2]->format_ = Format_NHWC;
   std::vector<TensorC *> outputs(2, NULL);
   outputs[0] = new TensorC;
@@ -52,12 +52,12 @@ TEST_F(MaxMinGradInferTest, MaxMinGradInferTest0) {
   ASSERT_EQ(outputs[0]->shape_size_, 2);
   ASSERT_EQ(outputs[0]->shape_[0], 4);
   ASSERT_EQ(outputs[0]->shape_[1], 3);
-  ASSERT_EQ(outputs[0]->data_type_, kNumberTypeInt32);
+  ASSERT_EQ(outputs[0]->data_type_, DT_Int32);
   ASSERT_EQ(outputs[0]->format_, Format_NHWC);
   ASSERT_EQ(outputs[1]->shape_size_, 2);
   ASSERT_EQ(outputs[1]->shape_[0], 5);
   ASSERT_EQ(outputs[1]->shape_[1], 6);
-  ASSERT_EQ(outputs[1]->data_type_, kNumberTypeInt32);
+  ASSERT_EQ(outputs[1]->data_type_, DT_Int32);
   ASSERT_EQ(outputs[1]->format_, Format_NHWC);
   ASSERT_EQ(parameter->ndim_, 3);
   ASSERT_EQ(parameter->out_elements_num_, 3);

@@ -32,12 +32,12 @@ TEST_F(TensorlistFromtensorInferTest, TensorlistFromtensorInferTest0) {
   inputs[0]->shape_[0] = 4;
   inputs[0]->shape_[1] = 6;
   inputs[0]->shape_[2] = 5;
-  inputs[0]->data_type_ = kNumberTypeInt32;
+  inputs[0]->data_type_ = DT_Int32;
   inputs[0]->format_ = Format_NHWC;
   inputs[1] = new TensorC;
   std::vector<int> tmp = {-1, 5};
   inputs[1]->data_ = tmp.data();
-  inputs[1]->data_type_ = kNumberTypeInt32;
+  inputs[1]->data_type_ = DT_Int32;
   inputs[1]->shape_size_ = 2;
   inputs[1]->shape_[0] = 1;
   inputs[1]->shape_[1] = 2;
@@ -54,7 +54,7 @@ TEST_F(TensorlistFromtensorInferTest, TensorlistFromtensorInferTest0) {
   ASSERT_EQ(out->element_shape_size_, 2);
   ASSERT_EQ(out->element_shape_[0], -1);
   ASSERT_EQ(out->element_shape_[1], 5);
-  ASSERT_EQ(out->tensors_data_type_, kNumberTypeInt32);
+  ASSERT_EQ(out->tensors_data_type_, DT_Int32);
   // ASSERT_EQ(outputs[0]->format_, Format_NHWC);
   for (size_t i = 0; i < out->element_num_; i++) {
     ASSERT_EQ(out->tensors_[i].shape_size_, 2);
@@ -66,7 +66,7 @@ TEST_F(TensorlistFromtensorInferTest, TensorlistFromtensorInferTest0) {
     delete inputs[i];
   }
   for (size_t i = 0; i < outputs.size(); i++) {
-    if (outputs[i]->data_type_ == kObjectTypeTensorType) {
+    if (outputs[i]->data_type_ == DT_Tensor) {
       TensorListC *tensorListC = reinterpret_cast<TensorListC *>(outputs[i]);
       lite::FreeTensorListC(tensorListC);
     } else {

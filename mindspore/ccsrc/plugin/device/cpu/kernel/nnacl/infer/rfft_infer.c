@@ -26,7 +26,7 @@ int RfftInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **o
 
   const TensorC *input = inputs[0];
   TensorC *output = outputs[0];
-  output->data_type_ = kNumberTypeComplex64;
+  output->data_type_ = DT_Complex64;
   output->format_ = input->format_;
   if (!InferFlag(inputs, inputs_size)) {
     return NNACL_INFER_INVALID;

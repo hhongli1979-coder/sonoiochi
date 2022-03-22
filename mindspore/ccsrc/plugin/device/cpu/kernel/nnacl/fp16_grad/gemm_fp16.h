@@ -18,7 +18,7 @@
 #define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_NNACL_FP16_GRAD_GEMM_FP16_H_
 
 #include <stdlib.h>
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 #ifdef __cplusplus
 extern "C" {
 #endif

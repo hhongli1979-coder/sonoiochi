@@ -15,7 +15,7 @@
  */
 #include "nnacl/fp32/crop_fp32.h"
 #include <string.h>
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 #include "nnacl/crop_parameter.h"
 
 void Pad4DOffset(const CropParameter *crop_param, int64_t *offset, int length) {

@@ -16,7 +16,7 @@
 #ifndef MINDSPORE_NNACL_ADD_INT8_H_
 #define MINDSPORE_NNACL_ADD_INT8_H_
 
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 #include "nnacl/errorcode.h"
 #include "nnacl/arithmetic.h"
 #include "nnacl/int8/arithmetic_int8.h"

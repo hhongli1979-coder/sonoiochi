@@ -28,7 +28,7 @@
 #include "tools/optimizer/parallel/operator_info_register.h"
 #include "tools/optimizer/parallel/spliter.h"
 #include "tools/optimizer/fisson/fisson_util.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 using mindspore::schema::PrimitiveType_Conv2DFusion;
 namespace mindspore {

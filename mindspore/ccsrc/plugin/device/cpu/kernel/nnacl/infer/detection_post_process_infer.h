@@ -16,7 +16,7 @@
 #ifndef MINDSPORE_NNACL_DETECTION_POST_PROCESS_INFER_H
 #define MINDSPORE_NNACL_DETECTION_POST_PROCESS_INFER_H
 
-#include "nnacl/infer/common_infer.h"
+#include "nnacl/common.h"
 #include "nnacl/detection_post_process_parameter.h"
 
 #ifdef __cplusplus

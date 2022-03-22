@@ -19,7 +19,7 @@
 #include "src/common/log_adapter.h"
 #include "ir/func_graph.h"
 #include "ops/fusion/conv2d_fusion.h"
-#include "plugin/device/cpu/kernel/nnacl/op_base.h"
+#include "plugin/device/cpu/kernel/nnacl/common.h"
 
 namespace mindspore {
 ValueNodePtr ConvFusionInoutTest::CreateConvPrimitiveValue() {

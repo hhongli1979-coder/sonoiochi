@@ -28,12 +28,12 @@ int TensorListReserveInferShape(const TensorC *const *inputs, size_t inputs_size
   TensorListParameter *reserve_param = (TensorListParameter *)parameter;
   const TensorC *input0 = inputs[0];
   int ele_shape_type = input0->data_type_;
-  if (ele_shape_type != kNumberTypeInt && ele_shape_type != kNumberTypeInt32) {
+  if (ele_shape_type != DT_Int && ele_shape_type != DT_Int32) {
     return NNACL_ERR;
   }
 
   TensorListC *output = (TensorListC *)(outputs[0]);
-  output->data_type_ = kObjectTypeTensorType;
+  output->data_type_ = DT_Tensor;
   output->format_ = Format_NHWC;
   output->tensors_data_type_ = reserve_param->element_dtype_;
 
@@ -44,7 +44,7 @@ int TensorListReserveInferShape(const TensorC *const *inputs, size_t inputs_size
 
   const TensorC *input1 = inputs[1];
   int num_ele_type = input1->data_type_;
-  if (num_ele_type != kNumberTypeInt && ele_shape_type != kNumberTypeInt32) {
+  if (num_ele_type != DT_Int && ele_shape_type != DT_Int32) {
     return NNACL_ERR;
   }
   if (input1->data_ == NULL) {

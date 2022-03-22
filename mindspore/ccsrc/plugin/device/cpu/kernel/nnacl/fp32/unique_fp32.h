@@ -17,7 +17,7 @@
 #ifndef MINDSPORE_NNACL_UNIQUE_H
 #define MINDSPORE_NNACL_UNIQUE_H
 
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 typedef struct UniqueParameter {
   // primitive parameter

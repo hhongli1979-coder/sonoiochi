@@ -18,7 +18,7 @@
 #define MINDSPORE_NNACL_FP32_CONV_COMMON_H_
 
 #include "nnacl/pack.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 #include "nnacl/common_func.h"
 #include "nnacl/conv_parameter.h"
 

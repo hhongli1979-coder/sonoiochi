@@ -22,7 +22,7 @@
 #include "include/errorcode.h"
 #include "include/dataset/iterator.h"
 #include "src/common/log_adapter.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 namespace mindspore {
 namespace lite {

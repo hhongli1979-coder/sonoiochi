@@ -31,7 +31,7 @@ TEST_F(GruInferTest, GruInferTest0) {
   inputs[0]->shape_[0] = 4;
   inputs[0]->shape_[1] = 5;
   inputs[0]->shape_[2] = 6;
-  inputs[0]->data_type_ = kNumberTypeInt32;
+  inputs[0]->data_type_ = DT_Int32;
   inputs[0]->format_ = Format_NHWC;
   inputs[1] = new TensorC;
   inputs[1]->shape_size_ = 3;
@@ -56,14 +56,14 @@ TEST_F(GruInferTest, GruInferTest0) {
   ASSERT_EQ(outputs[0]->shape_[1], 2);
   ASSERT_EQ(outputs[0]->shape_[2], 5);
   ASSERT_EQ(outputs[0]->shape_[3], 3);
-  ASSERT_EQ(outputs[0]->data_type_, kNumberTypeInt32);
+  ASSERT_EQ(outputs[0]->data_type_, DT_Int32);
   ASSERT_EQ(outputs[0]->format_, Format_NHWC);
 
   ASSERT_EQ(outputs[1]->shape_size_, 3);
   ASSERT_EQ(outputs[1]->shape_[0], 2);
   ASSERT_EQ(outputs[1]->shape_[1], 5);
   ASSERT_EQ(outputs[1]->shape_[2], 3);
-  ASSERT_EQ(outputs[1]->data_type_, kNumberTypeInt32);
+  ASSERT_EQ(outputs[1]->data_type_, DT_Int32);
   ASSERT_EQ(outputs[1]->format_, Format_NHWC);
   delete parameter;
   for (size_t i = 0; i < inputs_size; i++) {
@@ -83,7 +83,7 @@ TEST_F(GruInferTest, GruInferTest1) {
   inputs[0]->shape_[0] = 4;
   inputs[0]->shape_[1] = 5;
   inputs[0]->shape_[2] = 6;
-  inputs[0]->data_type_ = kNumberTypeInt32;
+  inputs[0]->data_type_ = DT_Int32;
   inputs[0]->format_ = Format_NHWC;
   inputs[1] = new TensorC;
   inputs[1]->shape_size_ = 3;
@@ -111,14 +111,14 @@ TEST_F(GruInferTest, GruInferTest1) {
   ASSERT_EQ(outputs[0]->shape_[1], 1);
   ASSERT_EQ(outputs[0]->shape_[2], 5);
   ASSERT_EQ(outputs[0]->shape_[3], 3);
-  ASSERT_EQ(outputs[0]->data_type_, kNumberTypeInt32);
+  ASSERT_EQ(outputs[0]->data_type_, DT_Int32);
   ASSERT_EQ(outputs[0]->format_, Format_NHWC);
 
   ASSERT_EQ(outputs[1]->shape_size_, 3);
   ASSERT_EQ(outputs[1]->shape_[0], 1);
   ASSERT_EQ(outputs[1]->shape_[1], 5);
   ASSERT_EQ(outputs[1]->shape_[2], 3);
-  ASSERT_EQ(outputs[1]->data_type_, kNumberTypeInt32);
+  ASSERT_EQ(outputs[1]->data_type_, DT_Int32);
   ASSERT_EQ(outputs[1]->format_, Format_NHWC);
   delete parameter;
   for (size_t i = 0; i < inputs_size; i++) {

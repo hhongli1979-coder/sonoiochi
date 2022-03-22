@@ -19,7 +19,7 @@
 #include "nnacl/fp32/pooling_fp32.h"
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 using mindspore::kernel::KERNEL_ARCH;
 using mindspore::lite::KernelRegistrar;

@@ -17,7 +17,7 @@
 #ifndef MINDSPORE_NNACL_BASE_TILE_H_
 #define MINDSPORE_NNACL_BASE_TILE_H_
 
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 #define MAX_TILE_DIM_SIZE 8
 typedef struct TileParameter {
   // primitive parameter

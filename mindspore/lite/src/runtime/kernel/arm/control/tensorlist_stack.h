@@ -31,7 +31,7 @@ class TensorListStackCPUKernel : public InnerKernel {
                            const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx)
       : InnerKernel(parameter, inputs, outputs, ctx),
         num_element_(reinterpret_cast<TensorListParameter *>(parameter)->num_element_),
-        dtype_(static_cast<TypeId>(reinterpret_cast<TensorListParameter *>(parameter)->element_dtype_)) {}
+        dtype_(DataTypeCast(reinterpret_cast<TensorListParameter *>(parameter)->element_dtype_)) {}
   ~TensorListStackCPUKernel() = default;
 
   int Prepare() override;

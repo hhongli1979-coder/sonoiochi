@@ -38,7 +38,7 @@ class ReduceFP32Coder final : public ReduceBaseCoder {
  private:
   int ReSize() override;
   int MallocTmpBuffer();
-  LiteDataType data_type_{kDataTypeFloat};
+  int data_type_{kNumberTypeFloat};
   std::vector<float *> data_buffers_;
 };
 }  // namespace mindspore::lite::micro::nnacl

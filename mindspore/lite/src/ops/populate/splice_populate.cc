@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 #include "src/ops/populate/populate_register.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 #include "nnacl/splice_parameter.h"
 using mindspore::schema::PrimitiveType_Splice;
 

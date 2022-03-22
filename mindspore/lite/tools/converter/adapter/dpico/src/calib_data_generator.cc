@@ -25,6 +25,8 @@
 #include "common/file_util.h"
 #include "src/mapper_config_parser.h"
 #include "src/data_preprocessor.h"
+#include "common/utils.h"
+
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
 namespace mindspore {

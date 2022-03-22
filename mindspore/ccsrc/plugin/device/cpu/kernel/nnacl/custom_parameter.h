@@ -15,7 +15,7 @@
  */
 #ifndef MINDSPORE_NNACL_CUSTOM_PARAMETER_H_
 #define MINDSPORE_NNACL_CUSTOM_PARAMETER_H_
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 #define MAX_STR_LEN 64
 #define MAX_ATTR_NUM 8

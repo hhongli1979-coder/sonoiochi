@@ -28,7 +28,7 @@ int ShapeFusionInferShape(const TensorC *const *inputs, size_t inputs_size, Tens
   size_t input_len = in_tensor->shape_size_ + 1;
   for (size_t out_idx = 0; out_idx < outputs_size; out_idx++) {
     TensorC *out_tensor = outputs[out_idx];
-    out_tensor->data_type_ = kNumberTypeInt32;
+    out_tensor->data_type_ = DT_Int32;
     out_tensor->format_ = in_tensor->format_;
     if (!InferFlag(inputs, inputs_size)) {
       return NNACL_INFER_INVALID;
@@ -47,10 +47,10 @@ int ShapeFusionInferShape(const TensorC *const *inputs, size_t inputs_size, Tens
     size_t matrix_data_size = input_len * out_size * sizeof(float);
     float *matrix_data = (float *)(malloc(matrix_data_size));
     NNACL_CHECK_NULL_RETURN_ERR(matrix_data);
-    if (matrix_tensor->data_type_ == kNumberTypeFloat32 || matrix_tensor->data_type_ == kNumberTypeFloat) {
+    if (matrix_tensor->data_type_ == DT_Float32 || matrix_tensor->data_type_ == DT_Float) {
       memcpy(matrix_data, matrix_tensor->data_, matrix_data_size);
 #ifdef ENABLE_FP16
-    } else if (matrix_tensor->data_type_ == kNumberTypeFloat16) {
+    } else if (matrix_tensor->data_type_ == DT_Float16) {
       for (size_t i = 0; i < input_len * out_size; i++) {
         matrix_data[i] = (float)(((float16_t *)(matrix_tensor->data_))[i]);
       }

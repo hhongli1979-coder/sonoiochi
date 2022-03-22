@@ -18,7 +18,7 @@
 #include <vector>
 #include <unordered_map>
 #include <string>
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 namespace mindspore {
 namespace opt {

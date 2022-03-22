@@ -15,7 +15,7 @@
  */
 #include "src/runtime/kernel/arm/fp32/nonzero_fp32.h"
 #include "include/errorcode.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
 #include "src/tensor.h"

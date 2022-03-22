@@ -17,7 +17,7 @@
 #ifndef MINDSPORE_NNACL_NNACL_SPLIT_WITH_OVER_LAP_BASE_H_
 #define MINDSPORE_NNACL_NNACL_SPLIT_WITH_OVER_LAP_BASE_H_
 
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 #include "nnacl/split_parameter.h"
 
 #ifdef __cplusplus

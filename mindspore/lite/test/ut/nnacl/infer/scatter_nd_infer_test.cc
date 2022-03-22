@@ -33,8 +33,8 @@ TEST_F(ScatterNdInferTest, ScatterNdInferTest0) {
   inputs[0]->data_ = input_data.data();
   inputs[1] = new TensorC;
   inputs[2] = new TensorC;
-  inputs[2]->data_type_ = kNumberTypeInt8;
-  inputs[2]->format_ = kNCHW_H;
+  inputs[2]->data_type_ = DT_Int8;
+  inputs[2]->format_ = Format_NHWC;
   std::vector<TensorC *> outputs(1, NULL);
   outputs[0] = new TensorC;
   OpParameter *parameter = new OpParameter;
@@ -46,8 +46,8 @@ TEST_F(ScatterNdInferTest, ScatterNdInferTest0) {
   ASSERT_EQ(outputs[0]->shape_[1], 2);
   ASSERT_EQ(outputs[0]->shape_[2], 3);
   ASSERT_EQ(outputs[0]->shape_[3], 4);
-  ASSERT_EQ(outputs[0]->format_, kNCHW_H);
-  ASSERT_EQ(outputs[0]->data_type_, kNumberTypeInt8);
+  ASSERT_EQ(outputs[0]->format_, Format_NHWC);
+  ASSERT_EQ(outputs[0]->data_type_, DT_Int8);
   delete parameter;
   for (size_t i = 0; i < inputs_size; i++) {
     delete inputs[i];

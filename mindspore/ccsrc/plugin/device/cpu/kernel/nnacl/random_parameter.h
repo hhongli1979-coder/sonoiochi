@@ -16,7 +16,7 @@
 #ifndef MINDSPORE_NNACL_RNADOM_PARAMETER_H_
 #define MINDSPORE_NNACL_RNADOM_PARAMETER_H_
 
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 typedef struct RandomParam {
   OpParameter op_parameter_;

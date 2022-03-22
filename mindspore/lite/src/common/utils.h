@@ -23,12 +23,27 @@
 #include <set>
 #include <string>
 #include <utility>
+#include "nnacl/common.h"
 #include "src/common/log_adapter.h"
 #include "tools/common/option.h"
 #include "include/errorcode.h"
 #include "ir/dtype/type_id.h"
+#include "mindapi/base/format.h"
 
 namespace mindspore {
+
+inline TypeId DataTypeCast(NNACLDataType nnaclDataType) { return static_cast<TypeId>(nnaclDataType); }
+
+inline NNACLDataType DataTypeCast(TypeId typeId) { return static_cast<NNACLDataType>(typeId); }
+
+inline TypeId DataTypeCast(int64_t type) { return static_cast<TypeId>(type); }
+
+inline Format FormatCast(FormatC fmt) { return static_cast<Format>(fmt); }
+
+inline FormatC FormatCast(Format fmt) { return static_cast<FormatC>(fmt); }
+
+inline Format FormatCast(int64_t fmt) { return static_cast<Format>(fmt); }
+
 namespace lite {
 enum NodeType {
   NodeType_ValueNode,  // const

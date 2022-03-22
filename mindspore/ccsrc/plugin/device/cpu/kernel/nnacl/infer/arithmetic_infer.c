@@ -29,8 +29,8 @@ void SetOutputDtypeFormat(const TensorC *input0, const TensorC *input1, TensorC 
     output->format_ = input1->format_;
   }
   // when input0 is const, it is quanted before insert quant trans op, so use input1 data type instead
-  if (((input0->data_ != NULL) && (input1->data_type_ != kTypeUnknown)) ||
-      ((input0->data_type_ == kNumberTypeInt8) && (input1->data_type_ == kNumberTypeFloat32))) {
+  if (((input0->data_ != NULL) && (input1->data_type_ != DT_Unknown)) ||
+      ((input0->data_type_ == DT_Int8) && (input1->data_type_ == DT_Float32))) {
     output->data_type_ = input1->data_type_;
   }
 }

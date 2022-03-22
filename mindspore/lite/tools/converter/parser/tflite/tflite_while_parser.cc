@@ -19,7 +19,7 @@
 #include <vector>
 #include <memory>
 #include "tools/converter/ops/while.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 namespace mindspore {
 namespace lite {

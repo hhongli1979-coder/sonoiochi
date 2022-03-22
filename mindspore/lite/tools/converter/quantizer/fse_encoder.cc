@@ -21,7 +21,7 @@
 #include "mindspore/core/ir/dtype/type_id.h"
 #include "src/common/log_adapter.h"
 #include "src/common/log_util.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 #include "include/errorcode.h"
 
 namespace mindspore::lite::quant {

@@ -16,7 +16,7 @@
 #include "nnacl/fp32/layer_norm_fp32.h"
 #include <math.h>
 #include "nnacl/errorcode.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 int LayerNormMeanAndSquare(const float *src, int num, float *mean, float *square_mean) {
   if (num <= 0) {

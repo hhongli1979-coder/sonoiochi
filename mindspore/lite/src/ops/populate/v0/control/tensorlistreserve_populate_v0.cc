@@ -35,7 +35,7 @@ OpParameter *PopulateTensorListReserveParameter(const void *prim) {
   }
   memset(reserve_param, 0, sizeof(TensorListParameter));
   reserve_param->op_parameter_.type_ = schema::PrimitiveType_TensorListReserve;
-  reserve_param->element_dtype_ = tensorList_prim->elementDType();
+  reserve_param->element_dtype_ = DataTypeCast(static_cast<TypeId>(tensorList_prim->elementDType()));
   return reinterpret_cast<OpParameter *>(reserve_param);
 }
 }  // namespace

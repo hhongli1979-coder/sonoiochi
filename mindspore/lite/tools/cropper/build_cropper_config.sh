@@ -161,14 +161,14 @@ getCommonFile() {
     mindspore/ccsrc/plugin/device/cpu/kernel/nnacl/infer/infer_register.h
     mindspore/ccsrc/plugin/device/cpu/kernel/nnacl/nnacl_utils.h
     mindspore/lite/src/ops/populate/populate_register.h
-    mindspore/ccsrc/plugin/device/cpu/kernel/nnacl/op_base.h
+    mindspore/ccsrc/plugin/device/cpu/kernel/nnacl/common.h
     mindspore/core/ir/dtype/type_id.h
     mindspore/core/utils/overload.h
     mindspore/lite/tools/common/option.h
     mindspore/ccsrc/plugin/device/cpu/kernel/nnacl/intrinsics/ms_simd_instructions.h
     mindspore/ccsrc/plugin/device/cpu/kernel/nnacl/intrinsics/ms_simd_instructions_fp16.h
     mindspore/ccsrc/plugin/device/cpu/kernel/nnacl/infer/infer.h
-    mindspore/ccsrc/plugin/device/cpu/kernel/nnacl/tensor_c.h
+    mindspore/ccsrc/plugin/device/cpu/kernel/nnacl/common.h
     mindspore/ccsrc/plugin/device/cpu/kernel/nnacl/errorcode.h
   )
   all_files_h=("${include_h[@]}" "${regist_include_h[@]}" "${src_files_h[@]}" "${common_files_h[@]}"

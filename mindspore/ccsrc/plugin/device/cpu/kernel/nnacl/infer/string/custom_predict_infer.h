@@ -16,7 +16,7 @@
 #ifndef MINDSPORE_NNACL_INFER_STRING_CUSTOM_PREDICT_INFER_H
 #define MINDSPORE_NNACL_INFER_STRING_CUSTOM_PREDICT_INFER_H
 
-#include "nnacl/infer/common_infer.h"
+#include "nnacl/common.h"
 
 #ifdef __cplusplus
 extern "C" {

@@ -18,7 +18,7 @@
 #ifdef ENABLE_AVX
 #include <vector>
 #include "src/lite_kernel.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 #include "src/runtime/kernel/arm/base/convolution_base.h"
 
 namespace mindspore::kernel {

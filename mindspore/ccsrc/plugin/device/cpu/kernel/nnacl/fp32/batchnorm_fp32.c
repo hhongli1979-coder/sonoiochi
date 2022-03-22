@@ -17,7 +17,7 @@
 #include "nnacl/fp32/batchnorm_fp32.h"
 #include <math.h>
 #include "nnacl/batchnorm_parameter.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 // 32 bits, block_size : (512/256/128/32), block_num : (16/8/4/1)
 #define SimdBatchNormFp32CoreCalc(block_size, block_num, unit_input, mean, variance, param, unit_output, c)        \

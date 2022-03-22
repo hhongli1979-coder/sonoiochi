@@ -17,7 +17,7 @@
 #include "tools/converter/parser/onnx/onnx_clip_parser.h"
 #include <memory>
 #include "ops/clip.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 namespace mindspore {
 namespace lite {

@@ -31,14 +31,14 @@ TEST_F(TensorlistReserveInferTest, TensorlistReserveInferTest0) {
   inputs[0]->shape_[0] = 3;
   std::vector<int> inputs0 = {2, 3, 4};
   inputs[0]->data_ = inputs0.data();
-  inputs[0]->data_type_ = kNumberTypeInt32;
+  inputs[0]->data_type_ = DT_Int32;
   // inputs[0]->format_ = Format_NHWC;
   inputs[1] = new TensorC;
   inputs[1]->shape_size_ = 1;
   inputs[1]->shape_[0] = 1;
   std::vector<int> inputs1 = {5};
   inputs[1]->data_ = inputs1.data();
-  inputs[1]->data_type_ = kNumberTypeInt32;
+  inputs[1]->data_type_ = DT_Int32;
 
   std::vector<TensorC *> outputs(1, NULL);
   outputs[0] = reinterpret_cast<TensorC *>(new TensorListC);

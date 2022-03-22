@@ -29,7 +29,7 @@ TEST_F(InvertPermutationInferTest, InvertPermutationInferTest0) {
   inputs[0] = new TensorC;
   inputs[0]->shape_size_ = 1;
   inputs[0]->shape_[0] = 4;
-  inputs[0]->data_type_ = kNumberTypeInt32;
+  inputs[0]->data_type_ = DT_Int32;
   inputs[0]->format_ = Format_NHWC;
   std::vector<TensorC *> outputs(1, NULL);
   outputs[0] = new TensorC;
@@ -39,7 +39,7 @@ TEST_F(InvertPermutationInferTest, InvertPermutationInferTest0) {
   ASSERT_EQ(ret, NNACL_OK);
   ASSERT_EQ(outputs[0]->shape_size_, 1);
   ASSERT_EQ(outputs[0]->shape_[0], 4);
-  ASSERT_EQ(outputs[0]->data_type_, kNumberTypeInt32);
+  ASSERT_EQ(outputs[0]->data_type_, DT_Int32);
   ASSERT_EQ(outputs[0]->format_, Format_NHWC);
   delete parameter;
   for (size_t i = 0; i < inputs_size; i++) {

@@ -18,7 +18,7 @@
 #include "nnacl/fp16/pooling_fp16.h"
 #include "src/kernel_registry.h"
 #include "include/errorcode.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 #include "src/runtime/kernel/arm/fp16/common_fp16.h"
 
 using mindspore::kernel::KERNEL_ARCH;

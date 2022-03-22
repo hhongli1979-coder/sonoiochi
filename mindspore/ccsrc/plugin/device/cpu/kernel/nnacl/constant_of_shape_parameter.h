@@ -16,7 +16,7 @@
 #ifndef MINDSPORE_NNACL_CONSTANT_OF_SHAPE_PARAMETER_H_
 #define MINDSPORE_NNACL_CONSTANT_OF_SHAPE_PARAMETER_H_
 
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 typedef struct ConstantOfShapeParameter {
   OpParameter op_parameter_;
@@ -24,7 +24,7 @@ typedef struct ConstantOfShapeParameter {
     float f32_value_;
     int32_t int32_value_;
   } value_;
-  int data_type_;
+  NNACLDataType data_type_;
   int element_size_;
 } ConstantOfShapeParameter;
 

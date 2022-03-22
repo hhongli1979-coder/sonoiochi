@@ -18,7 +18,7 @@
 #define MINDSPORE_LITE_SRC_THREAD_COST_MODEL_H
 
 #include <stdint.h>
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 #include "include/api/context.h"
 
 namespace mindspore::lite {

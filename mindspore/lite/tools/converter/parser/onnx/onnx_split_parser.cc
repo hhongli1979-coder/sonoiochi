@@ -19,7 +19,7 @@
 #include <vector>
 #include <algorithm>
 #include "ops/split.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 namespace mindspore {
 namespace lite {

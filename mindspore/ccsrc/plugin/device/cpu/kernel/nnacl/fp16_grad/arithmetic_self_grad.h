@@ -20,7 +20,7 @@
 #include <arm_neon.h>
 #endif
 #include <math.h>
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 typedef struct ArithmeticSelfGradParameterFp16 {
   OpParameter op_parameter;

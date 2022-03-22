@@ -18,7 +18,7 @@
 #define MINDSPORE_NNACL_FP32_CONCAT_BASE_H_
 
 #include <string.h>
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 #ifdef __cplusplus
 extern "C" {

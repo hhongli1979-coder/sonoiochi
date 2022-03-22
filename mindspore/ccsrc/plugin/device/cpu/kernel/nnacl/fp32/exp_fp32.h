@@ -17,7 +17,7 @@
 #ifndef MINDSPORE_NNACL_FP32_EXP_H_
 #define MINDSPORE_NNACL_FP32_EXP_H_
 
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 #include "nnacl/exp_parameter.h"
 #ifdef ENABLE_AVX512
 #include "nnacl/intrinsics/ms_simd_avx512_instructions.h"

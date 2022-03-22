@@ -68,7 +68,7 @@ TEST_F(ResizeInferTest, ResizeInferTest1) {
   inputs[1] = new TensorC;
   std::vector<int32_t> shape_tensor = {4, 3, 2, 5};
   inputs[1]->data_ = shape_tensor.data();
-  inputs[1]->data_type_ = kNumberTypeInt32;
+  inputs[1]->data_type_ = DT_Int32;
   inputs[1]->format_ = Format_NHWC;
   inputs[1]->shape_size_ = 1;
   inputs[1]->shape_[0] = 4;
@@ -107,7 +107,7 @@ TEST_F(ResizeInferTest, ResizeInferTest2) {
   inputs[1] = new TensorC;
   std::vector<float> shape_tensor = {4.0, 3.0, 2.0, 5.0};
   inputs[1]->data_ = shape_tensor.data();
-  inputs[1]->data_type_ = kNumberTypeFloat32;
+  inputs[1]->data_type_ = DT_Float32;
   inputs[1]->format_ = Format_NHWC;
   inputs[1]->shape_size_ = 1;
   inputs[1]->shape_[0] = 4;
@@ -146,7 +146,7 @@ TEST_F(ResizeInferTest, ResizeInferTest3) {
   inputs[1] = new TensorC;
   std::vector<int32_t> shape_tensor = {4, 3, 2, 5};
   inputs[1]->data_ = shape_tensor.data();
-  inputs[1]->data_type_ = kNumberTypeInt32;
+  inputs[1]->data_type_ = DT_Int32;
   inputs[1]->format_ = Format_NHWC;
   inputs[1]->shape_size_ = 1;
   inputs[1]->shape_[0] = 4;

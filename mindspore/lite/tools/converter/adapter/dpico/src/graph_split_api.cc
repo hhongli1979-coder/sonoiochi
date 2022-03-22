@@ -25,6 +25,7 @@
 #include "common/check_base.h"
 #include "common/anf_util.h"
 #include "common/op_enum.h"
+#include "common/utils.h"
 
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_NULL_PTR;
@@ -228,7 +229,7 @@ int DetermineOutputFormat(const AnfNodePtr &output_node, Format *format) {
     MS_LOG(ERROR) << "obtained format is out of range, which is invalid.";
     return RET_ERROR;
   }
-  *format = static_cast<Format>(local_format);
+  *format = FormatCast(local_format);
   if (CheckPrimitiveType(output_cnode, prim::kPrimTranspose)) {
     auto abstract = GetCNodeInputAbstract(output_cnode, 1);
     MS_CHECK_TRUE_MSG(abstract != nullptr, RET_ERROR, "input's abstract is nullptr.");

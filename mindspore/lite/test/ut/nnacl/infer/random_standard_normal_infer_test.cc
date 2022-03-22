@@ -31,7 +31,7 @@ TEST_F(RandomStandardNormalInferTest, RandomStandardNormalInferTest0) {
   inputs[0]->shape_[0] = 4;
   std::vector<int> inputs0 = {3, 4, 5, 6};
   inputs[0]->data_ = inputs0.data();
-  inputs[0]->data_type_ = kNumberTypeInt32;
+  inputs[0]->data_type_ = DT_Int32;
   inputs[0]->format_ = Format_NHWC;
   std::vector<TensorC *> outputs(1, NULL);
   outputs[0] = new TensorC;
@@ -44,7 +44,7 @@ TEST_F(RandomStandardNormalInferTest, RandomStandardNormalInferTest0) {
   ASSERT_EQ(outputs[0]->shape_[1], 4);
   ASSERT_EQ(outputs[0]->shape_[2], 5);
   ASSERT_EQ(outputs[0]->shape_[3], 6);
-  ASSERT_EQ(outputs[0]->data_type_, kNumberTypeFloat32);
+  ASSERT_EQ(outputs[0]->data_type_, DT_Float32);
   ASSERT_EQ(outputs[0]->format_, Format_NHWC);
   delete parameter;
   for (size_t i = 0; i < inputs_size; i++) {

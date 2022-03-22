@@ -22,7 +22,7 @@
 #include "ops/resize.h"
 #include "ops/random_normal.h"
 #include "include/errorcode.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 #include "tools/common/tensor_util.h"
 #include "tools/optimizer/common/gllo_utils.h"
 

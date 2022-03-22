@@ -18,7 +18,7 @@
 
 #include <vector>
 #include "src/inner_kernel.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 #include "nnacl/fp16/cast_fp16.h"
 #include "nnacl/base/cast_base.h"
 

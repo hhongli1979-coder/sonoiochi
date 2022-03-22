@@ -17,13 +17,13 @@
 #ifndef MINDSPORE_NNACL_TENSORLIST_PARAMETER_H_
 #define MINDSPORE_NNACL_TENSORLIST_PARAMETER_H_
 
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 typedef struct TensorListParameter {
   // primitive parameter
   OpParameter op_parameter_;
   int shape_type_;
-  int element_dtype_;
+  NNACLDataType element_dtype_;
 
   // other parameter
   int num_element_;

@@ -41,9 +41,9 @@ TEST_F(BnGradInferTest, BnGradInferTest0) {
   inputs[4] = new TensorC;
   inputs[5] = new TensorC;
 
-  inputs[1]->data_type_ = kNumberTypeInt32;
+  inputs[1]->data_type_ = DT_Int32;
   inputs[1]->format_ = Format_NHWC;
-  inputs[2]->data_type_ = kNumberTypeUInt8;
+  inputs[2]->data_type_ = DT_UInt8;
   inputs[2]->format_ = Format_NCHW;
   std::vector<TensorC *> outputs(3, NULL);
   outputs[0] = new TensorC;
@@ -58,17 +58,17 @@ TEST_F(BnGradInferTest, BnGradInferTest0) {
   ASSERT_EQ(outputs[0]->shape_[1], 3);
   ASSERT_EQ(outputs[0]->shape_[2], 5);
   ASSERT_EQ(outputs[0]->shape_[3], 6);
-  ASSERT_EQ(outputs[0]->data_type_, kNumberTypeInt32);
+  ASSERT_EQ(outputs[0]->data_type_, DT_Int32);
   ASSERT_EQ(outputs[0]->format_, Format_NHWC);
   ASSERT_EQ(outputs[1]->shape_size_, 2);
   ASSERT_EQ(outputs[1]->shape_[0], 7);
   ASSERT_EQ(outputs[1]->shape_[1], 8);
-  ASSERT_EQ(outputs[1]->data_type_, kNumberTypeUInt8);
+  ASSERT_EQ(outputs[1]->data_type_, DT_UInt8);
   ASSERT_EQ(outputs[1]->format_, Format_NCHW);
   ASSERT_EQ(outputs[2]->shape_size_, 2);
   ASSERT_EQ(outputs[2]->shape_[0], 7);
   ASSERT_EQ(outputs[2]->shape_[1], 8);
-  ASSERT_EQ(outputs[2]->data_type_, kNumberTypeUInt8);
+  ASSERT_EQ(outputs[2]->data_type_, DT_UInt8);
   ASSERT_EQ(outputs[2]->format_, Format_NCHW);
   delete parameter;
   for (size_t i = 0; i < inputs_size; i++) {

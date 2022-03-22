@@ -34,21 +34,21 @@ TEST_F(TensorlistGetItemInferTest, TensorlistGetItemInferTest0) {
   input0->tensors_[0].shape_size_ = 2;
   input0->tensors_[0].shape_[0] = 1;
   input0->tensors_[0].shape_[1] = 2;
-  input0->tensors_[0].data_type_ = kNumberTypeInt32;
+  input0->tensors_[0].data_type_ = DT_Int32;
   input0->tensors_[1].shape_size_ = 3;
   input0->tensors_[1].shape_[0] = 3;
   input0->tensors_[1].shape_[1] = 4;
   input0->tensors_[1].shape_[2] = 5;
-  input0->tensors_[1].data_type_ = kNumberTypeInt32;
+  input0->tensors_[1].data_type_ = DT_Int32;
   input0->tensors_[2].shape_size_ = 4;
   input0->tensors_[2].shape_[0] = 6;
   input0->tensors_[2].shape_[1] = 7;
   input0->tensors_[2].shape_[2] = 8;
   input0->tensors_[2].shape_[3] = 9;
-  input0->tensors_[2].data_type_ = kNumberTypeInt32;
+  input0->tensors_[2].data_type_ = DT_Int32;
   // input0->tensors_[2]->format_ = Format_NHWC;
   inputs[0] = reinterpret_cast<TensorC *>(input0);
-  inputs[0]->data_type_ = kObjectTypeTensorType;
+  inputs[0]->data_type_ = DT_Tensor;
 
   inputs[1] = reinterpret_cast<TensorC *>(malloc(sizeof(TensorC)));
   inputs[1]->shape_size_ = 1;
@@ -69,12 +69,12 @@ TEST_F(TensorlistGetItemInferTest, TensorlistGetItemInferTest0) {
   ASSERT_EQ(outputs[0]->shape_[1], 7);
   ASSERT_EQ(outputs[0]->shape_[2], 8);
   ASSERT_EQ(outputs[0]->shape_[3], 9);
-  ASSERT_EQ(outputs[0]->data_type_, kNumberTypeInt32);
+  ASSERT_EQ(outputs[0]->data_type_, DT_Int32);
   // ASSERT_EQ(outputs[0]->format_, Format_NHWC);
 
   delete parameter;
   for (size_t i = 0; i < inputs_size; i++) {
-    if (inputs[i]->data_type_ == kObjectTypeTensorType) {
+    if (inputs[i]->data_type_ == DT_Tensor) {
       TensorListC *tensorListC = reinterpret_cast<TensorListC *>(inputs[i]);
       lite::FreeTensorListC(tensorListC);
     } else {

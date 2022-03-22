@@ -17,7 +17,7 @@
 #include <string>
 #include <memory>
 #include "ops/primitive_c.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 namespace mindspore::lite {
 namespace {

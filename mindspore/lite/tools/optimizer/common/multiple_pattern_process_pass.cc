@@ -15,7 +15,7 @@
  */
 
 #include "tools/optimizer/common/multiple_pattern_process_pass.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 namespace mindspore::opt {
 MultiplePatternProcessPass::MultiplePatternProcessPass(const std::string &name, bool multigraph)

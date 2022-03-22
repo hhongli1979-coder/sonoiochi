@@ -18,7 +18,7 @@
 #include <memory>
 #include "ops/cast.h"
 #include "ops/quant_dtype_cast.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 namespace mindspore {
 namespace lite {

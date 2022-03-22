@@ -21,7 +21,7 @@
 #include "schema/model_generated.h"
 #include "src/tensor.h"
 #include "src/common/utils.h"
-#include "nnacl/infer/common_infer.h"
+#include "nnacl/common.h"
 #include "nnacl/infer/infer_register.h"
 #include "common/graph_kernel/lite_adapter/common/graph_kernel_op_parameter.h"
 

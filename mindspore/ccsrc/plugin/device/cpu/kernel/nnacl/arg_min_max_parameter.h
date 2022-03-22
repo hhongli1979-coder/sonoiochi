@@ -20,7 +20,7 @@
 #ifdef ENABLE_ARM64
 #include <arm_neon.h>
 #endif
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 typedef int (*COMPARE_FUNCTION)(const void *a, const void *b);
 

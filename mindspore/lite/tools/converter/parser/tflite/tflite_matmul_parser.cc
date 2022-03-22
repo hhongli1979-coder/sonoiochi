@@ -17,7 +17,7 @@
 #include "tools/converter/parser/tflite/tflite_matmul_parser.h"
 #include <memory>
 #include "ops/fusion/mat_mul_fusion.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 namespace mindspore {
 namespace lite {

@@ -72,7 +72,7 @@ STATUS UpdateConv2DParamPass::UpdateConv2DAttr(const CNodePtr &cnode) {
     MS_LOG(ERROR) << "current conv2d's format is undefined.";
     return lite::RET_ERROR;
   }
-  auto format = static_cast<mindspore::Format>(GetValue<int64_t>(prim->GetAttr(ops::kFormat)));
+  auto format = static_cast<Format>(GetValue<int64_t>(prim->GetAttr(ops::kFormat)));
   if (format != mindspore::NHWC && format != mindspore::NCHW) {
     MS_LOG(ERROR) << "conv2d's format only support nhwc or nchw, now is " << format;
     return lite::RET_ERROR;

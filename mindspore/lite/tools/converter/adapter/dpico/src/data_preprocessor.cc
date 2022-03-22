@@ -27,6 +27,7 @@
 #include "common/string_util.h"
 #include "src/mapper_config_parser.h"
 #include "opencv2/opencv.hpp"
+#include "common/utils.h"
 
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;

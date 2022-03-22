@@ -27,7 +27,7 @@
 #include "mindspore/core/ops/switch.h"
 #include "mindspore/core/ops/call.h"
 #include "mindspore/core/ops/fusion/partial_fusion.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 namespace mindspore {
 namespace lite {

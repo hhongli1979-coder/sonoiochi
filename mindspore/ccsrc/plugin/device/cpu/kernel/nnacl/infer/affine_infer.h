@@ -16,7 +16,7 @@
 
 #ifndef MINDSPORE_NNACL_INFER_AFFINE_INFER_H_
 #define MINDSPORE_NNACL_INFER_AFFINE_INFER_H_
-#include "nnacl/infer/common_infer.h"
+#include "nnacl/common.h"
 #include "nnacl/affine_parameter.h"
 
 #ifdef __cplusplus

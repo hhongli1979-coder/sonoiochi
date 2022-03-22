@@ -19,7 +19,7 @@
 #include <memory>
 #include <algorithm>
 #include "ops/squeeze.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 namespace mindspore {
 namespace lite {

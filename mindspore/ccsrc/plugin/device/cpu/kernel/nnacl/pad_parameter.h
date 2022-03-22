@@ -16,7 +16,7 @@
 #ifndef MINDSPORE_NNACL_PAD_PARAMETER_H_
 #define MINDSPORE_NNACL_PAD_PARAMETER_H_
 
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 #define MAX_PAD_SIZE 12
 #define DEFAULT_PAD_NDIMS 6

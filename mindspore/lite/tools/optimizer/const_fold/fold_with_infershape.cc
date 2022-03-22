@@ -18,7 +18,7 @@
 #include <memory>
 #include <set>
 #include "tools/optimizer/common/format_utils.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 namespace mindspore::opt {
 namespace {

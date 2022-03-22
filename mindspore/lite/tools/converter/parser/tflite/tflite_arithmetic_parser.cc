@@ -45,7 +45,7 @@
 #include "ops/less.h"
 #include "ops/less_equal.h"
 #include "ops/not_equal.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 namespace mindspore {
 namespace lite {

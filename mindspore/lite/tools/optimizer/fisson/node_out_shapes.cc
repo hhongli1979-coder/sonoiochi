@@ -18,7 +18,7 @@
 #include <vector>
 #include <string>
 #include "tools/optimizer/parallel/spliter.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 namespace mindspore {
 namespace opt {

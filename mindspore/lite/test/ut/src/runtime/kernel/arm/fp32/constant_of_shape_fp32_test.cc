@@ -48,7 +48,7 @@ TEST_F(TestConstantOfShapeFp32, Simple) {
   std::vector<lite::Tensor *> outputs_;
   auto param = new ConstantOfShapeParameter();
   param->value_.f32_value_ = 1;
-  param->data_type_ = kNumberTypeFloat32;
+  param->data_type_ = DT_Float32;
   float a[] = {1, 2, 3, 4};
   std::vector<int> a_shape = {4, 1, 1, 1};
   // std::vector<int> c_shape = {2, 2, 2, 1};

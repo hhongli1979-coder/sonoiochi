@@ -21,7 +21,7 @@
 #include "ops/fusion/prelu_fusion.h"
 #include "ops/elu.h"
 #include "ops/fusion/activation.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 #include "ops/softplus.h"
 
 namespace mindspore {

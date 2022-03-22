@@ -51,13 +51,13 @@ int DetectionPostProcessInferShape(const TensorC *const *inputs, size_t inputs_s
   TensorC *num_det = outputs[3];
 
   detected_boxes->format_ = boxes->format_;
-  detected_boxes->data_type_ = kNumberTypeFloat32;
+  detected_boxes->data_type_ = DT_Float32;
   detected_classes->format_ = boxes->format_;
-  detected_classes->data_type_ = kNumberTypeFloat32;
+  detected_classes->data_type_ = DT_Float32;
   detected_scores->format_ = boxes->format_;
-  detected_scores->data_type_ = kNumberTypeFloat32;
+  detected_scores->data_type_ = DT_Float32;
   num_det->format_ = boxes->format_;
-  num_det->data_type_ = kNumberTypeFloat32;
+  num_det->data_type_ = DT_Float32;
   if (!InferFlag(inputs, inputs_size)) {
     return NNACL_INFER_INVALID;
   }

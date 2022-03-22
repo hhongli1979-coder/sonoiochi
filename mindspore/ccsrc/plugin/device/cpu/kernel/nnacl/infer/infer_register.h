@@ -16,8 +16,7 @@
 #ifndef MINDSPORE_NNACL_INFER_INFER_REGISTER_H_
 #define MINDSPORE_NNACL_INFER_INFER_REGISTER_H_
 
-#include "nnacl/tensor_c.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 #include "nnacl/infer/infer.h"
 
 #ifdef __cplusplus

@@ -16,7 +16,7 @@
 
 #include "nnacl/infer/lstm_grad_data_infer.h"
 #include "nnacl/infer/infer_register.h"
-#include "nnacl/infer/common_infer.h"
+#include "nnacl/common.h"
 #include "nnacl/fp32/lstm_fp32.h"
 #include "nnacl/fp32_grad/lstm_grad_fp32.h"
 

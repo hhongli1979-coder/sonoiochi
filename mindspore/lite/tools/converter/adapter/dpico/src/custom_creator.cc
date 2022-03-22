@@ -28,6 +28,7 @@
 #include "src/om_generator.h"
 #include "src/graph_split_api.h"
 #include "ops/tuple_get_item.h"
+#include "common/utils.h"
 
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;

@@ -26,7 +26,7 @@ int SizeInferShape(const TensorC *const *inputs, size_t inputs_size, TensorC **o
 
   const TensorC *in_tensor = inputs[0];
   TensorC *out_tensor = outputs[0];
-  out_tensor->data_type_ = kNumberTypeInt32;
+  out_tensor->data_type_ = DT_Int32;
   out_tensor->format_ = in_tensor->format_;
   if (!InferFlag(inputs, inputs_size)) {
     return NNACL_INFER_INVALID;

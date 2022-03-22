@@ -22,6 +22,7 @@
 #include "common/data_transpose_utils.h"
 #include "ops/fusion/add_fusion.h"
 #include "common/op_attr.h"
+#include "common/utils.h"
 
 namespace mindspore {
 namespace dpico {

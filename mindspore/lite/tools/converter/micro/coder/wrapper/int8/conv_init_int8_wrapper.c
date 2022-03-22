@@ -15,7 +15,7 @@
  */
 
 #include "wrapper/int8/conv_init_int8_wrapper.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 #include "nnacl/int8/matmul_int8.h"
 #include "nnacl/errorcode.h"
 

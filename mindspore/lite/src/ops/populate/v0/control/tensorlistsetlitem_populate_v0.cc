@@ -35,7 +35,7 @@ OpParameter *PopulateTensorListSetItemParameter(const void *prim) {
   }
   memset(setItem_param, 0, sizeof(TensorListParameter));
   setItem_param->op_parameter_.type_ = schema::PrimitiveType_TensorListSetItem;
-  setItem_param->element_dtype_ = tensorList_prim->elementDType();
+  setItem_param->element_dtype_ = DataTypeCast(static_cast<TypeId>(tensorList_prim->elementDType()));
   return reinterpret_cast<OpParameter *>(setItem_param);
 }
 }  // namespace

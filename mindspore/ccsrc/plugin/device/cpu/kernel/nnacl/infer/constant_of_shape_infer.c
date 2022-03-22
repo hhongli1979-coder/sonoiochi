@@ -27,7 +27,7 @@ int ConstantOfShapeInferShape(const TensorC *const *inputs, size_t inputs_size, 
   const TensorC *in_tensor = inputs[0];
   TensorC *out_tensor = outputs[0];
   ConstantOfShapeParameter *param = (ConstantOfShapeParameter *)parameter;
-  out_tensor->data_type_ = (TypeIdC)(param->data_type_);
+  out_tensor->data_type_ = param->data_type_;
   out_tensor->format_ = in_tensor->format_;
   if (!InferFlag(inputs, inputs_size) || in_tensor->data_ == NULL) {
     return NNACL_INFER_INVALID;
@@ -39,7 +39,7 @@ int ConstantOfShapeInferShape(const TensorC *const *inputs, size_t inputs_size, 
   int out_shape[MAX_SHAPE_SIZE];
   int out_shape_size = size;
   switch (in_tensor->data_type_) {
-    case kNumberTypeInt32: {
+    case DT_Int32: {
       int32_t *in_data = (int32_t *)(in_tensor->data_);
       for (int i = 0; i < size; ++i) {
         out_shape[i] = in_data[i];
@@ -49,7 +49,7 @@ int ConstantOfShapeInferShape(const TensorC *const *inputs, size_t inputs_size, 
       }
       break;
     }
-    case kNumberTypeInt64: {
+    case DT_Int64: {
       int64_t *in_data = (int64_t *)(in_tensor->data_);
       for (int i = 0; i < size; ++i) {
         out_shape[i] = in_data[i];

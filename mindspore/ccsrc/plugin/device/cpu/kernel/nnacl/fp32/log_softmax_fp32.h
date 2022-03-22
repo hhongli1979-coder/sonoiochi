@@ -17,7 +17,7 @@
 #ifndef MINDSPORE_LITE_NNACL_FP32_LOG_SOFTMAX_H_
 #define MINDSPORE_LITE_NNACL_FP32_LOG_SOFTMAX_H_
 
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 #include "nnacl/softmax_parameter.h"
 #ifdef __cplusplus
 extern "C" {

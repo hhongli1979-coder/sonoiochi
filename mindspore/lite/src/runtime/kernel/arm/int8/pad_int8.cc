@@ -18,7 +18,7 @@
 #include <cfloat>
 #include <cmath>
 #include "src/kernel_registry.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_MEMORY_FAILED;

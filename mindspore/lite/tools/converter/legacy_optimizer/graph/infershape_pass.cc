@@ -29,7 +29,7 @@
 #include "tools/converter/converter_flags.h"
 #include "src/common/string_utils.h"
 #include "src/common/log_util.h"
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 using mindspore::converter::kFmkTypeTf;
 namespace {
@@ -165,8 +165,7 @@ namespace {
 std::unique_ptr<Tensor> CreateRuntimeTensor(const std::unique_ptr<TensorT> &src_tensor) {
   std::unique_ptr<Tensor> runtime_tensor = nullptr;
   auto tensor_shape = src_tensor->dims;
-  runtime_tensor = std::make_unique<Tensor>(TypeId(src_tensor->dataType), tensor_shape,
-                                            static_cast<mindspore::Format>(src_tensor->format),
+  runtime_tensor = std::make_unique<Tensor>(TypeId(src_tensor->dataType), tensor_shape, FormatCast(src_tensor->format),
                                             TensorCategory(src_tensor->nodeType, src_tensor->dims.size(),
                                                            TypeId(src_tensor->dataType), src_tensor->data.size()));
   if (runtime_tensor == nullptr) {

@@ -16,7 +16,7 @@
 #ifndef MINDSPORE_NNACL_FP32_BROADCAST_TO_PARAMETER_H_
 #define MINDSPORE_NNACL_FP32_BROADCAST_TO_PARAMETER_H_
 
-#include "nnacl/op_base.h"
+#include "nnacl/common.h"
 
 typedef struct BroadcastToParameter {
   OpParameter op_parameter_;
