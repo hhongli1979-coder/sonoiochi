@@ -4721,7 +4721,7 @@ class Asin(Primitive):
         self.init_prim_io_names(inputs=['x'], outputs=['y'])
 
 
-class NMSWithMask(PrimitiveWithInfer):
+class NMSWithMask(Primitive):
     r"""
     When object detection problem is performed in the computer vision field, object detection algorithm generates
     a plurality of bounding boxes. Selects some bounding boxes in descending order of score(Descending order is not
@@ -4782,18 +4782,6 @@ class NMSWithMask(PrimitiveWithInfer):
         validator.check_value_type("iou_threshold", iou_threshold, [float], self.name)
         self.init_prim_io_names(inputs=['bboxes'], outputs=['selected_boxes', 'selected_idx', 'selected_mask'])
         self.is_ge = context.get_context("enable_ge")
-
-    def infer_shape(self, bboxes_shape):
-        cls_name = self.name
-        validator.check_equal_int(len(bboxes_shape), 2, "bboxes rank", cls_name)
-        validator.check_positive_int(bboxes_shape[0], "bboxes.shape[0]", cls_name)
-        validator.check_equal_int(bboxes_shape[1], 5, "bboxes.shape[1]", cls_name)
-        num = bboxes_shape[0]
-        return bboxes_shape, (num,), (num,)
-
-    def infer_dtype(self, bboxes_dtype):
-        validator.check_tensor_dtype_valid("bboxes", bboxes_dtype, [mstype.float16, mstype.float32], self.name)
-        return bboxes_dtype, mstype.int32, mstype.bool_
 
 
 class Abs(Primitive):

@@ -380,6 +380,7 @@ from .iou import _iou_tbe
 from .iou_ds import _iou_ds_tbe
 from .arg_max import _arg_max_tbe
 from .nms_with_mask import _nms_with_mask_tbe
+from .nms_with_mask_ds import _nms_with_mask_ds_tbe
 from .sgd import _sgd_tbe
 from .lars_update import _lars_update_tbe
 from .lars_update_ds import _lars_update_ds_tbe
