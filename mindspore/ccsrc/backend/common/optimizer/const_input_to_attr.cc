@@ -61,7 +61,7 @@ ConstInputToAttrInfoRegistry::ConstInputToAttrInfoRegistry() {
   Register(prim::kPrimCSRGather->name(), {3});
   Register(prim::kPrimCSR2COO->name(), {1});
   Register(prim::kPrimCOO2CSR->name(), {1});
-  Register("AdaptiveAvgPool2DGrad", {0});
+  Register(kAdaptiveAvgPool2DGrad, {0});
   Register(kSparseGatherV2OpName, {2});
   Register(kUnsortedSegmentProdOpName, {2});
   Register(kSimpleMeanGradOpName, {1});

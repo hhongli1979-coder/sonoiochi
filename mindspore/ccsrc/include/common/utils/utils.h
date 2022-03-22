@@ -343,6 +343,7 @@ constexpr auto kEnvironCreateOpName = "EnvironCreate";
 constexpr auto kEnvironSetOpName = "EnvironSet";
 constexpr auto kEnvironGetOpName = "EnvironGet";
 constexpr auto kEnvironDestroyAllOpName = "EnvironDestroyAll";
+constexpr auto kAdaptiveAvgPool2DGrad = "AdaptiveAvgPool2DGrad";
 
 // Communication world group
 constexpr auto kNcclWorldGroup = "nccl_world_group";
