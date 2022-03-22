@@ -52,21 +52,6 @@ int64_t Pack::get_axis() const { return GetValue<int64_t>(GetAttr(kAxis)); }
 
 void Pack::Init(const int64_t &axis) { this->set_axis(axis); }
 
-AbstractBasePtr PackInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                          const std::vector<AbstractBasePtr> &input_args) {
-  MS_EXCEPTION_IF_NULL(primitive);
-  auto prim_name = primitive->name();
-
-  MS_EXCEPTION_IF_NULL(input_args[0]);
-  auto x_shapes = input_args[0]->BuildShape()->cast<abstract::TupleShapePtr>()->shape();
-  auto x_types = input_args[0]->BuildType()->cast<TuplePtr>()->elements();
-  auto all_shape = _get_pack_shape(x_shapes, x_types, GetValue<int64_t>(primitive->GetAttr(kAxis)), prim_name);
-  auto tensor_type = x_types[0]->cast<TensorTypePtr>();
-  MS_EXCEPTION_IF_NULL(tensor_type);
-  auto data_type = tensor_type->element();
-  MS_EXCEPTION_IF_NULL(data_type);
-  return std::make_shared<abstract::AbstractTensor>(data_type, all_shape);
-}
 REGISTER_PRIMITIVE_C(kNamePack, Pack);
 }  // namespace ops
 }  // namespace mindspore

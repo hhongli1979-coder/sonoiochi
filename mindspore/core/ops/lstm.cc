@@ -18,60 +18,6 @@
 
 namespace mindspore {
 namespace ops {
-namespace {
-AbstractBasePtr LstmInfer(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
-  // infer shape
-  MS_EXCEPTION_IF_NULL(primitive);
-  auto prim_name = primitive->name();
-  const int64_t input_num = 4;
-  for (const auto &item : input_args) {
-    MS_EXCEPTION_IF_NULL(item);
-  }
-  (void)CheckAndConvertUtils::CheckInteger("input number", SizeToLong(input_args.size()), kEqual, input_num, prim_name);
-  auto x_input_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex0]->BuildShape())[kShape];
-  auto h_input_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex1]->BuildShape())[kShape];
-  auto c_input_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex2]->BuildShape())[kShape];
-
-  int64_t input_x_size = GetValue<int64_t>(primitive->GetAttr(kInput_size));
-  const int64_t shape_size = 3;
-  (void)CheckAndConvertUtils::CheckInteger("x_shape.size()", SizeToLong(x_input_shape.size()), kEqual, shape_size,
-                                           prim_name);
-  (void)CheckAndConvertUtils::CheckInteger("x_shape[2]", x_input_shape[2], kEqual, input_x_size, prim_name);
-
-  (void)CheckAndConvertUtils::CheckInteger("h_shape.size()", SizeToLong(h_input_shape.size()), kEqual, shape_size,
-                                           prim_name);
-  CheckAndConvertUtils::Check("h_shape", h_input_shape, kEqual, c_input_shape, prim_name);
-
-  int64_t num_layers = GetValue<int64_t>(primitive->GetAttr(kNumLayers));
-  bool bidirectional = GetValue<bool>(primitive->GetAttr(kBidirectional));
-  int64_t num_directions = 1;
-  if (bidirectional) {
-    num_directions = 2;
-  }
-  int64_t hidden_size = GetValue<int64_t>(primitive->GetAttr(kHidden_size));
-  (void)CheckAndConvertUtils::CheckInteger("h_shape[0]", h_input_shape[0], kEqual, num_layers * num_directions,
-                                           prim_name);
-  (void)CheckAndConvertUtils::CheckInteger("h_shape[1]", h_input_shape[1], kEqual, x_input_shape[1], prim_name);
-  (void)CheckAndConvertUtils::CheckInteger("h_shape[2]", h_input_shape[2], kEqual, hidden_size, prim_name);
-
-  std::vector<int64_t> y_shape = {x_input_shape[0], x_input_shape[1], hidden_size * num_directions};
-  std::vector<int64_t> h_shape = {h_input_shape};
-  std::vector<int64_t> c_shape = {c_input_shape};
-  std::vector<int64_t> reverse_shape = {1, 1};
-  std::vector<int64_t> state_shape = {1, 1};
-
-  // infer type
-  auto infer_type0 = input_args[kInputIndex0]->BuildType()->cast<TensorTypePtr>()->element();
-  auto output0 = std::make_shared<abstract::AbstractTensor>(infer_type0, y_shape);
-  auto output1 = std::make_shared<abstract::AbstractTensor>(infer_type0, h_shape);
-  auto output2 = std::make_shared<abstract::AbstractTensor>(infer_type0, c_shape);
-  auto output3 = std::make_shared<abstract::AbstractTensor>(infer_type0, reverse_shape);
-  auto output4 = std::make_shared<abstract::AbstractTensor>(infer_type0, state_shape);
-  AbstractBasePtrList output = {output0, output1, output2, output3, output4};
-  return std::make_shared<abstract::AbstractTuple>(output);
-}
-}  // namespace
-
 void LSTM::set_input_size(const int64_t input_size) {
   (void)CheckAndConvertUtils::CheckInteger(kInput_size, input_size, kGreaterThan, 0, this->name());
   (void)AddAttr(kInput_size, MakeValue(input_size));
@@ -134,10 +80,6 @@ void LSTM::Init(const int64_t input_size, const int64_t hidden_size, const int64
   this->set_zoneout_hidden(zoneout_hidden);
 }
 
-AbstractBasePtr LstmInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                          const std::vector<AbstractBasePtr> &input_args) {
-  return LstmInfer(primitive, input_args);
-}
 REGISTER_PRIMITIVE_C(kNameLSTM, LSTM);
 }  // namespace ops
 }  // namespace mindspore
