@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+#include <algorithm>
 #include <map>
 #include "ops/tile.h"
 #include "ops/op_utils.h"
@@ -39,10 +40,9 @@ std::vector<int64_t> GetInferShape(const PrimitivePtr &prim, const std::vector<i
     multiples_w = multiples_v;
   }
   if (len_sub < 0) {
-    MS_EXCEPTION(ValueError)
-      << "For '" << prim->name()
-      << "', 'multiples' length cannot be smaller than 'input_x' dimension length, but got 'multiples' length:"
-      << multiples_v.size() << ", 'input_x' dimension length: " << input_shape.size() << ".";
+    MS_EXCEPTION(ValueError) << "For '" << prim->name()
+                             << "', the length of multiples can not be smaller than the"
+                                "length of dimension in input_x";
   }
   for (size_t i = 0; i < multiples_w.size(); i++) {
     if (infer_shape[i] == abstract::Shape::SHP_ANY) {
@@ -62,18 +62,35 @@ abstract::ShapePtr TileInferShape(const PrimitivePtr &primitive, const std::vect
     MS_EXCEPTION_IF_NULL(item);
   }
   auto shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape());
+  auto multiple_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->BuildShape())[kShape];
   auto input_shape = shape_map[kShape];
   auto min_shape = shape_map[kMinShape];
   auto max_shape = shape_map[kMaxShape];
   std::vector<int64_t> multiples_v;
   auto multiple_value = input_args[1]->BuildValue();
-  MS_EXCEPTION_IF_NULL(multiple_value);
-  if (multiple_value->isa<tensor::Tensor>()) {
-    multiples_v = CheckAndConvertUtils::CheckTensorIntValue("multiples", multiple_value, prim_name);
+  if (input_args[1]->isa<abstract::AbstractTensor>()) {
+    if (multiple_value->isa<tensor::Tensor>()) {
+      multiples_v = CheckAndConvertUtils::CheckTensorIntValue("multiples", multiple_value, prim_name);
+    } else {
+      auto min_value = input_args[1]->cast<abstract::AbstractTensorPtr>()->get_min_value();
+      auto max_value = input_args[1]->cast<abstract::AbstractTensorPtr>()->get_max_value();
+      if (!min_value || !max_value) {
+        if (multiple_shape.size() != 1) {
+          MS_EXCEPTION(ValueError) << "For " << prim_name << ", the dim of multiples must be 1.";
+        }
+        int64_t input_shape_size = input_shape.size();
+        int64_t multiple_shape_dim = multiple_shape[0];
+        int64_t rank = std::max(input_shape_size, multiple_shape_dim);
+        ShapeVector output_shape = {-1 * rank};
+        ShapeVector output_shape_min = {1 * rank};
+        ShapeVector output_shape_max = {1 * rank};
+        return std::make_shared<abstract::Shape>(output_shape, output_shape_min, output_shape_max);
+      }
+      multiples_v = GetValue<std::vector<int64_t>>(min_value);
+    }
   } else {
     multiples_v = CheckAndConvertUtils::CheckTupleInt("input[multiples]", multiple_value, prim_name);
   }
-
   for (auto multiple : multiples_v) {
     if (multiple <= 0) {
       MS_LOG(EXCEPTION) << "For '" << prim_name << "', multiples should be an int and must > 0, but got "
@@ -104,7 +121,8 @@ TypePtr TileInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePt
   auto x_dtype = x_type_map->cast<TensorTypePtr>();
   MS_EXCEPTION_IF_NULL(x_dtype);
   std::set<TypePtr> template_types = {kTensorType};
-  return CheckAndConvertUtils::CheckTensorTypeValid("x_dtype", x_dtype, template_types, prim_name);
+  (void)CheckAndConvertUtils::CheckTensorTypeValid("x_dtype", x_dtype, template_types, prim_name);
+  return x_dtype;
 }
 }  // namespace
 
@@ -113,6 +131,6 @@ AbstractBasePtr TileInfer(const abstract::AnalysisEnginePtr &, const PrimitivePt
                           const std::vector<AbstractBasePtr> &input_args) {
   return abstract::MakeAbstract(TileInferShape(primitive, input_args), TileInferType(primitive, input_args));
 }
-REGISTER_PRIMITIVE_C(kNameTile, Tile);
+REGISTER_PRIMITIVE_EVAL_IMPL(Tile, prim::kPrimTile, TileInfer, nullptr, true);
 }  // namespace ops
 }  // namespace mindspore
