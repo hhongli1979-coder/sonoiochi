@@ -79,11 +79,12 @@ class DataFrame(PlanOpMixin):
 
     @property
     def shape(self):
-        return len(self.index), len(self.columns)
-
+        return self.backend_frame.shape
+    
     @property
     def empty(self):
-        return len(self.index) == 0 or len(self.columns) == 0
+        num_rows, num_cols = self.backend_frame.shape
+        return num_rows == 0 or num_cols == 0
 
     def mean(self, axis=None, skipna=None, level=None, numeric_only=None, **kwargs):
         if axis is None:
@@ -162,7 +163,7 @@ class DataFrame(PlanOpMixin):
         return self.backend_frame.to_pandas().__repr__()
 
     def __len__(self):
-        return len(self.index)
+        return self.backend_frame.num_rows
 
     def to_pandas(self):
         return self.backend_frame.to_pandas()
@@ -666,7 +667,7 @@ class DataFrame(PlanOpMixin):
     def insert(self, loc, column, value, allow_duplicates=False):
         if not isinstance(loc, int):
             raise TypeError(f"loc has to be an integer, got {type(loc)}")
-        if loc < 0 or loc > len(self.columns):
+        if loc < 0 or loc > self.backend_frame.num_cols:
             raise ValueError(f"index out of range")
         if not allow_duplicates and column in self.columns:
             raise ValueError(f"Cannot insert {column}, already exists")
@@ -678,12 +679,12 @@ class DataFrame(PlanOpMixin):
             value = value.squeeze(axis=1)
 
         if is_list_like(value):
-            if len(value) != len(self.index):
-                raise ValueError(f"Length of values {len(value)} does not match length of index {len(self.index)}")
+            if len(value) != self.backend_frame.num_rows:
+                raise ValueError(f"Length of values {len(value)} does not match length of index {self.backend_frame.num_rows}")
             if not isinstance(value, set):
                 value = list(value)
         else:
-            value = [value] * len(self.index)
+            value = [value] * self.backend_frame.num_rows
 
         backend_frame = self._qc.insert(
             df=self,
@@ -722,7 +723,7 @@ class DataFrame(PlanOpMixin):
 
     def tail(self, n=5):
         if n == 0:
-            return self.iloc[len(self.index):]
+            return self.iloc[self.backend_frame.num_rows:]
         return self.iloc[-n:]
 
     def reindex(
@@ -1005,8 +1006,8 @@ class DataFrame(PlanOpMixin):
                 except:
                     print("Shape of new values must be compartible with manager shape")
                 value = value.T.reshape(-1)
-                if len(self.index) > 0:
-                    value = value[: len(self.index)]
+                if self.backend_frame.num_rows > 0:
+                    value = value[: self.backend_frame.num_rows]
             elif isinstance(value, mpd.Series):
                 value = value.values
             if not isinstance(value, pandas.Series):
