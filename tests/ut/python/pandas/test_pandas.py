@@ -31,7 +31,12 @@ def test_all():
         df = df.all()
         return df
 
+    def test_all_axis_none(df):
+        df = df.any(axis=None)
+        return df
+
     TESTUTIL.compare(test_all_fn, TESTUTIL.create_df_bool)
+    TESTUTIL.compare(test_all_axis_none, TESTUTIL.create_df_bool)
 
 def test_any():
     """
@@ -41,7 +46,12 @@ def test_any():
         df = df.any()
         return df
 
+    def test_any_axis_none(df):
+        df = df.any(axis=None)
+        return df
+
     TESTUTIL.compare(test_any_fn, TESTUTIL.create_df_bool)
+    TESTUTIL.compare(test_any_axis_none, TESTUTIL.create_df_bool)
 
 def test_properties():
     def test_index(df):
@@ -195,7 +205,7 @@ def test_align():
     """
     Test align(df1, df2, combine_func)
     """
-    def create_align_test(module):
+    def create_align_test_1(module):
         np.random.seed(100)
         x = np.random.randint(100, size=(500,100))
         y = np.random.randint(100, size=(500,50))
@@ -203,15 +213,53 @@ def test_align():
         df2 = module.DataFrame(y, columns=np.random.shuffle(list(range(y.shape[1]))))
         return (df1, df2)
 
-    def test_align_fn(dfs):
+    def create_align_test_2(module):
+        np.random.seed(100)
+        x = np.random.randint(100, size=(500,100))
+        y = np.random.randint(100, size=(100))
+        df1 = module.DataFrame(x)
+        df2 = module.Series(y)
+        return (df1, df2)
+
+    def create_align_test_3(module):
+        np.random.seed(100)
+        x = np.random.randint(100, size=(500,50))
+        y = np.random.randint(100, size=(400,50))
+        df1 = module.DataFrame(x, columns=np.random.shuffle(list(range(x.shape[1]))))
+        df2 = module.DataFrame(y, columns=np.random.shuffle(list(range(y.shape[1]))))
+        return (df1, df2)
+
+    def test_align_fn_1(dfs):
         df1 = dfs[0]
         df2 = dfs[1]
-        df1, df2 = df1.align(df2)
+        df1, df2 = df1.align(df2, axis=1)
+        return (df1, df2)
+
+    def test_align_fn_2(dfs):
+        df1 = dfs[0]
+        df2 = dfs[1]
+        df1, df2 = df1.align(df2, axis=1, join='inner')
+        return (df1, df2)
+
+    def test_align_fn_3(dfs):
+        df1 = dfs[0]
+        df2 = dfs[1]
+        df1, df2 = df1.align(df2,
+                             axis=0,
+                             join='left',
+                             copy=False,
+                             fill_value='test',
+                             method='bfill',
+                             limit=1,
+                             broadcast_axis=0)
         return (df1, df2)
 
     default_compare_fn = TESTUTIL.default_compare_fn
     TESTUTIL.default_compare_fn = TESTUTIL.run_compare_multiple_df
-    TESTUTIL.compare(test_align_fn, create_fn=create_align_test)
+    TESTUTIL.compare(test_align_fn_1, create_fn=create_align_test_1)
+    TESTUTIL.compare(test_align_fn_1, create_fn=create_align_test_2)
+    TESTUTIL.compare(test_align_fn_2, create_fn=create_align_test_3)
+    TESTUTIL.compare(test_align_fn_3, create_fn=create_align_test_3)
     TESTUTIL.default_compare_fn = default_compare_fn
 
 def test_combine():

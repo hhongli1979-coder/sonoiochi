@@ -827,18 +827,18 @@ class QueryCompiler:
 
     @classmethod
     def all(cls, input_dataframe, axis=0, bool_only=None, skipna=True, level=None, **kwargs):
-        reduce_func = ff.all(axis=axis, bool_only=bool_only, skipna=skipna, level=level, **kwargs)
+        fold_func = ff.all(axis=axis, bool_only=bool_only, skipna=skipna, level=level, **kwargs)
 
-        frame = input_dataframe.backend_frame.reduce(reduce_func)
+        frame = input_dataframe.backend_frame.fold(fold_func)
         if level == None or isinstance(input_dataframe, mpd.Series):
             return mpd.Series(backend_frame=frame)
         return mpd.DataFrame(backend_frame=frame)
 
     @classmethod
     def any(cls, input_dataframe, axis=0, bool_only=None, skipna=True, level=None, **kwargs):
-        reduce_func = ff.any(axis=axis, bool_only=bool_only, skipna=skipna, level=level, **kwargs)
+        fold_func = ff.any(axis=axis, bool_only=bool_only, skipna=skipna, level=level, **kwargs)
 
-        frame = input_dataframe.backend_frame.reduce(reduce_func)
+        frame = input_dataframe.backend_frame.fold(fold_func)
         if level == None or isinstance(input_dataframe, mpd.Series):
             return mpd.Series(backend_frame=frame)
         return mpd.DataFrame(backend_frame=frame)
