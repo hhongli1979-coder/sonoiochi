@@ -79,7 +79,8 @@ void NativeCpuKernelMod::Init(const CNodePtr &kernel_node) {
   if (cnode_ptr_.lock() == nullptr) {
     cnode_ptr_ = kernel_node;
   }
-
+  // Init will be called again in dynamic shape, so it needs to be cleared before init size.
+  workspace_size_list_.clear();
   InitKernel(kernel_node);
   InitInputOutputSize(kernel_node);
 }
