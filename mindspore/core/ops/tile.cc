@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,11 +14,15 @@
  * limitations under the License.
  */
 
-#include <map>
 #include "ops/tile.h"
+
+#include <algorithm>
+#include <set>
+
+#include "abstract/primitive_infer_map.h"
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
-#include "abstract/primitive_infer_map.h"
+#include "utils/tensor_construct_utils.h"
 
 namespace mindspore {
 namespace ops {
@@ -101,7 +105,8 @@ TypePtr TileInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePt
   auto x_dtype = x_type_map->cast<TensorTypePtr>();
   MS_EXCEPTION_IF_NULL(x_dtype);
   std::set<TypePtr> template_types = {kTensorType};
-  return CheckAndConvertUtils::CheckTensorTypeValid("x_dtype", x_dtype, template_types, prim_name);
+  (void)CheckAndConvertUtils::CheckTensorTypeValid("x_dtype", x_dtype, template_types, prim_name);
+  return x_dtype;
 }
 }  // namespace
 
@@ -109,6 +114,6 @@ AbstractBasePtr TileInfer(const abstract::AnalysisEnginePtr &, const PrimitivePt
                           const std::vector<AbstractBasePtr> &input_args) {
   return abstract::MakeAbstract(TileInferShape(primitive, input_args), TileInferType(primitive, input_args));
 }
-REGISTER_PRIMITIVE_C(kNameTile, Tile);
+REGISTER_PRIMITIVE_EVAL_IMPL(Tile, prim::kPrimTile, TileInfer, nullptr, true);
 }  // namespace ops
 }  // namespace mindspore
