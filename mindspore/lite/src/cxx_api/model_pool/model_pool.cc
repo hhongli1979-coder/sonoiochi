@@ -24,7 +24,6 @@
 #include "src/pack_weight_manager.h"
 #include "src/runtime/numa_adapter.h"
 #include "src/common/common.h"
-
 namespace mindspore {
 namespace {
 constexpr int32_t kNumThreads = 4;
