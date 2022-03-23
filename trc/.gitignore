@@ -1,0 +1,8 @@
+*.mindir
+*.ms
+*.bin
+release
+readfb
+readir
+readpb
+net_runner

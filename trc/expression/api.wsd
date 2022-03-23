@@ -1,0 +1,53 @@
+@startuml
+
+set namespaceSeparator ::
+
+class Graph {
+
+}
+
+class NetBase {
+  {abstract} construct()
+  {abstract} operator()
+}
+
+class Net {
+    operator()
+    construct()
+    Register()
+    trainable_params()
+    MakeMs()
+    TrainNet()
+   }
+
+class Node {
+  Create()
+  operator()
+}
+
+class Expr {
+}
+
+class NodeImpl {
+}
+
+class NetImpl {
+}
+
+class NetData {
+
+}
+
+Graph *-- NetData
+NetData *-- Net
+Net <|--NetBase
+Node <|-- NetBase
+Net *-- NetImpl
+Net --* NetImpl
+Node *-- NodeImpl
+Node --* NodeImpl
+NetImpl *-- lite::Net
+NodeImpl *-- lite::Node
+lite::Net *-- NetImpl
+lite::Node *-- NodeImpl
+@enduml

@@ -1,0 +1,171 @@
+{
+  // Use IntelliSense to learn about possible attributes.
+  // Hover to view descriptions of existing attributes.
+  // For more information, visit: https://go.microsoft.com/fwlink/?linkid=830387
+  "inputs": [
+    {
+      "id": "network",
+      "type": "pickString",
+      "description": "choose network",
+      "options": [
+        "mobilenetv2",
+        "googlenet",
+        "mobilenetv3",
+        "lenet",
+        "mynet",
+        "layer_norm",
+        "shufflenetv2",
+        "xception",
+        "mini_yolov3_darknet53"
+      ],
+      "default": "mobilenetv2"
+    },
+    {
+      "id": "tests",
+      "type": "pickString",
+      "description": "test filter",
+      "options": [
+        "NetworkTest.setname"
+      ]
+    },
+    {
+      "id": "ops",
+      "type": "pickString",
+      "description": "test ops",
+      "options": [
+        "bn",
+        "layer_norm"
+      ]
+    }
+  ],
+  "configurations": [
+    {
+      "name": "(gdb) converter",
+      "type": "cppdbg",
+      "request": "launch",
+      "program": "${workspaceFolder}/mindspore/lite/build/tools/converter/converter_lite",
+      "args": [
+        "--fmk=MINDIR",
+        "--trainModel=true",
+        "--modelFile=trc/system_test/models_train/${input:network}_train.mindir",
+        "--outputFile=${input:network}_train"
+      ],
+      "stopAtEntry": true,
+      "cwd": "${workspaceFolder}",
+      "environment": [],
+      "MIMode": "gdb",
+      "setupCommands": [
+        {
+          "description": "Enable pretty-printing for gdb",
+          "text": "-enable-pretty-printing",
+          "ignoreFailures": true
+        }
+      ]
+    },
+    {
+      "name": "(gdb) test application",
+      "type": "cppdbg",
+      "request": "launch",
+      "program": "${workspaceFolder}/mindspore/lite/build/test/lite-test",
+      "args": [
+        "--gtest_filter=${input:tests}"
+      ],
+      "stopAtEntry": true,
+      "cwd": "${workspaceFolder}/mindspore/lite/test/ut/src/runtime/kernel/arm",
+      "environment": [],
+      "externalConsole": false,
+      "MIMode": "gdb",
+      "setupCommands": [
+        {
+          "description": "Enable pretty-printing for gdb",
+          "text": "-enable-pretty-printing",
+          "ignoreFailures": true
+        }
+      ]
+    },
+    {
+      "name": "(gdb) benchmark_train",
+      "type": "cppdbg",
+      "request": "launch",
+      "program": "${workspaceFolder}/mindspore/lite/build/tools/benchmark_train/benchmark_train",
+      "args": [
+        "--epochs=1",
+        "--modelFile=${workspaceFolder}/mindspore/lite/test/st/benchmark_train_test/${input:network}_train.ms",
+        "--inDataFile=${workspaceFolder}/trc/system_test/train_io/${input:network}_input",
+        "--expectedDataFile=${workspaceFolder}/trc/system_test/train_io/${input:network}_output",
+        // "--exportFile=${workspaceFolder}/mindspore/lite/test/ms_models_train/${input:network}_train_exported.ms",
+        "--timeProfiling=true",
+        "--numThreads=1",
+        "--inferenceFile=${input:network}_infer"
+      ],
+      "stopAtEntry": true,
+      "cwd": "${workspaceFolder}",
+      "environment": [],
+      "externalConsole": false,
+      "MIMode": "gdb",
+      "setupCommands": [
+        {
+          "description": "Enable pretty-printing for gdb",
+          "text": "-enable-pretty-printing",
+          "ignoreFailures": true
+        }
+      ]
+    },
+    {
+      "name": "(gdb) ops benchmark_train",
+      "type": "cppdbg",
+      "request": "launch",
+      "program": "${workspaceFolder}/mindspore/lite/build/tools/benchmark_train/benchmark_train",
+      "args": [
+        "--epochs=1",
+        "--modelFile=${workspaceFolder}/mindspore/lite/test/st/benchmark_train_test/${input:ops}_train.ms",
+        "--inDataFile=${workspaceFolder}/trc/ops_test/train_io/${input:ops}_input",
+        "--expectedDataFile=${workspaceFolder}/trc/ops_test/train_io/${input:ops}_output",
+        "--exportFile=${workspaceFolder}/mindspore/lite/test/ms_models_train/${input:ops}_train_exported.ms",
+        "--timeProfiling=true",
+        "--numThreads=1",
+        "--layerCheckSum=true"
+      ],
+      "stopAtEntry": true,
+      "cwd": "${workspaceFolder}",
+      "environment": [],
+      "externalConsole": false,
+      "MIMode": "gdb",
+      "setupCommands": [
+        {
+          "description": "Enable pretty-printing for gdb",
+          "text": "-enable-pretty-printing",
+          "ignoreFailures": true
+        }
+      ]
+    },
+    {
+      "name": "(gdb) bert",
+      "type": "cppdbg",
+      "request": "launch",
+      "program": "${workspaceFolder}/mindspore/lite/build/tools/benchmark_train/benchmark_train",
+      "args": [
+        "--epochs=1",
+        "--modelFile=${workspaceFolder}/mindspore/lite/test/st/benchmark_train_test/tinybert_train.ms",
+        "--inDataFile=${workspaceFolder}/trc/system_test/train_io/tinybert_input",
+        "--expectedDataFile=${workspaceFolder}/trc/system_test/train_io/tinybert_output",
+        "--timeProfiling=true",
+        "--numThreads=1",
+        "--layerCheckSum=true",
+        "--lossName=\"Reshape-op712\""
+      ],
+      "stopAtEntry": true,
+      "cwd": "${workspaceFolder}",
+      "environment": [],
+      "externalConsole": false,
+      "MIMode": "gdb",
+      "setupCommands": [
+        {
+          "description": "Enable pretty-printing for gdb",
+          "text": "-enable-pretty-printing",
+          "ignoreFailures": true
+        }
+      ]
+    }
+  ]
+}
