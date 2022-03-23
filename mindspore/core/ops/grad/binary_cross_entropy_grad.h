@@ -29,7 +29,9 @@ namespace ops {
 constexpr auto kNameBinaryCrossEntropyGrad = "BinaryCrossEntropyGrad";
 class MS_CORE_API BinaryCrossEntropyGrad : public PrimitiveC {
  public:
-  BinaryCrossEntropyGrad() : PrimitiveC(kNameBinaryCrossEntropyGrad) {}
+  BinaryCrossEntropyGrad() : PrimitiveC(kNameBinaryCrossEntropyGrad) {
+    InitIOName({"x", "y", "grad_output", "weight"}, {"output"});
+  }
   ~BinaryCrossEntropyGrad() = default;
   MS_DECLARE_PARENT(BinaryCrossEntropyGrad, PrimitiveC);
   void Init(const Reduction &reduction = MEAN);
@@ -38,6 +40,7 @@ class MS_CORE_API BinaryCrossEntropyGrad : public PrimitiveC {
 };
 AbstractBasePtr BinaryCrossEntropyGradInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                             const std::vector<AbstractBasePtr> &input_args);
+using PrimBinaryCrossEntropyGradPtr=std::shared_ptr<BinaryCrossEntropyGrad>;
 }  // namespace ops
 }  // namespace mindspore
 #endif  // MINDSPORE_CORE_OPS_BINARY_CROSS_ENTROPY_GRAD_H_
