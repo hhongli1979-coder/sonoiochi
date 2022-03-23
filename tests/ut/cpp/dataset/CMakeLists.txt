@@ -141,6 +141,7 @@ SET(DE_UT_SRCS
         profiler_test.cc
         queue_test.cc
         random_affine_op_test.cc
+        random_clip_sampler_test.cc
         random_color_adjust_op_test.cc
         random_color_op_test.cc
         random_crop_and_resize_op_test.cc
@@ -186,6 +187,7 @@ SET(DE_UT_SRCS
         tree_modifying_function_test.cc
         trucate_pair_test.cc
         type_cast_op_test.cc
+        video_clips_test.cc
         weighted_random_sampler_test.cc
         )
 
