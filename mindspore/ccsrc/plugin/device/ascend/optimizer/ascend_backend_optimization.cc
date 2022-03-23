@@ -155,6 +155,7 @@
 #include "plugin/device/ascend/optimizer/mindir/all_to_all_unify_mindir.h"
 #include "plugin/device/ascend/optimizer/mindir/neighbor_exchange_v2_unify_mindir.h"
 #include "backend/common/pass/adjust_depend_for_parallel_optimizer_recompute_all_gather.h"
+#include "plugin/device/ascend/optimizer/FFTS/ffts_optimization.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_kernel_compile.h"
 #include "utils/ms_context.h"
 #include "include/common/utils/config_manager.h"
@@ -466,6 +467,10 @@ void AscendBackendOptimization(const std::shared_ptr<session::KernelGraph> &kern
   optimizer->AddPassManager(other_pm);
   (void)optimizer->Optimize(kernel_graph);
   kernel_graph->SetExecOrderByDefault();
+
+  // FFTS optimization before buffer fusion
+  AscendFFTSOptimization(kernel_graph);
+
   // buffer fusion
   AscendBackendUBFusionOptimization(kernel_graph);
 
@@ -616,6 +621,37 @@ void AscendUnifyMindIR(const std::shared_ptr<session::KernelGraph> &graph) {
   if (save_graphs) {
     std::string file_name = "hwopt_d_after_unify_mindir_graph_" + std::to_string(graph->graph_id()) + ".ir";
     DumpIR(file_name, graph);
+  }
+#endif
+}
+
+void AscendFFTSOptimization(const KernelGraphPtr &kernel_graph) {
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+
+  if (kernel_graph->is_dynamic_shape()) {
+    MS_LOG(INFO) << "Dynamic shape skip fusion";
+    return;
+  }
+
+#ifdef ENABLE_DUMP_IR
+  bool save_graphs = context_ptr->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG);
+  if (save_graphs) {
+    std::string file_name = "hwopt_d_ffts_before_graph_" + std::to_string(kernel_graph->graph_id()) + ".ir";
+    DumpIR(file_name, kernel_graph);
+  }
+#endif
+
+  auto optimizer = std::make_shared<GraphOptimizer>();
+  auto ffts_pm = std::make_shared<PassManager>("ffts_pm");
+  ffts_pm->AddPass(std::make_shared<FFTSOptimization>());
+  optimizer->AddPassManager(ffts_pm);
+  (void)optimizer->Optimize(kernel_graph);
+  kernel_graph->SetExecOrderByDefault();
+#ifdef ENABLE_DUMP_IR
+  if (save_graphs) {
+    std::string file_name = "hwopt_d_ffts_after_graph_" + std::to_string(kernel_graph->graph_id()) + ".ir";
+    DumpIR(file_name, kernel_graph);
   }
 #endif
 }
