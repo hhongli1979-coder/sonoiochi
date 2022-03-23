@@ -44,6 +44,7 @@ enum OpMergeMode {
   OP_MERGE_BATCH_NORM = 4,           // indicate `MindSpore BatchNorm(x)[0]` --> `ONNX Batch Normalization`
   OP_MERGE_MAXPOOL_WITH_ARGMAX = 5,  // indicate `MindSpore MaxPoolWithArgmax(x)[0]` --> `ONNX MaxPool`
   OP_MERGE_LAYER_NORM = 6,           // indicate `MindSpore LayerNorm(x)[0]` --> `ONNX MeanVarianceNormalization`
+  OP_MERGE_CONCAT = 7,           // indicate `MindSpore MakeTuple + Concat` --> `ONNX Concat`
 };
 
 struct OpMergedInfo {
@@ -52,7 +53,7 @@ struct OpMergedInfo {
 };
 
 using GenAttrFuncType =
-  std::function<void(ValuePtr, onnx::AttributeProto_AttributeType, onnx::AttributeProto *, const PrimitivePtr &)>;
+std::function<void(ValuePtr, onnx::AttributeProto_AttributeType, onnx::AttributeProto *, const PrimitivePtr &)>;
 
 static AnfNodePtr GetRealInput(const AnfNodePtr &origin_input) {
   AnfNodePtr input = origin_input;
@@ -137,10 +138,10 @@ class OpAttrInfo {
  public:
   OpAttrInfo(const std::string &attr_name, const string &onnx_attr_name,
              onnx::AttributeProto_AttributeType onnx_attr_type, const GenAttrFuncType &fn_gen_attr)
-      : attr_name_(attr_name),
-        onnx_attr_name_(onnx_attr_name),
-        onnx_attr_type_(onnx_attr_type),
-        fn_gen_attr_(fn_gen_attr) {}
+    : attr_name_(attr_name),
+      onnx_attr_name_(onnx_attr_name),
+      onnx_attr_type_(onnx_attr_type),
+      fn_gen_attr_(fn_gen_attr) {}
   ~OpAttrInfo() {}
 
   const std::string &attr_name() const { return attr_name_; }
@@ -297,6 +298,9 @@ OPERATOR_ONNX_CONVERT_DEFINE(LogSoftmax, LogSoftmax,
 
 OPERATOR_ONNX_CONVERT_DEFINE(Softsign, Softsign, OpNameInfo())
 OPERATOR_ONNX_CONVERT_DEFINE(Sqrt, Sqrt, OpNameInfo())
+OPERATOR_ONNX_CONVERT_DEFINE(Concat, Concat, OpNameInfo().Attr("axis", "axis", onnx::AttributeProto_AttributeType_INT,
+                                                               SetAttrValueToProto<Int64Imm>))
+OPERATOR_ONNX_CONVERT_DEFINE(GatherNd, GatherND, OpNameInfo())
 OPERATOR_ONNX_CONVERT_DEFINE(Equal, Equal, OpNameInfo())
 OPERATOR_ONNX_CONVERT_DEFINE(Floor, Floor, OpNameInfo())
 OPERATOR_ONNX_CONVERT_DEFINE(ACos, Acos, OpNameInfo())
@@ -304,6 +308,7 @@ OPERATOR_ONNX_CONVERT_DEFINE(ACos, Acos, OpNameInfo())
 #define OP_CONVERT_FUNCTION_NAME(name) GetOpOnnxConvertInfo_##name
 
 void RegisterOpConverters(const std::function<void(OpNameInfo &&)> &fn) {
+  fn(OP_CONVERT_FUNCTION_NAME(Concat)());
   fn(OP_CONVERT_FUNCTION_NAME(Add)());
   fn(OP_CONVERT_FUNCTION_NAME(Mul)());
   fn(OP_CONVERT_FUNCTION_NAME(ReLU)());
@@ -334,6 +339,7 @@ void RegisterOpConverters(const std::function<void(OpNameInfo &&)> &fn) {
   fn(OP_CONVERT_FUNCTION_NAME(Softsign)());
   fn(OP_CONVERT_FUNCTION_NAME(Sqrt)());
   fn(OP_CONVERT_FUNCTION_NAME(Equal)());
+  fn(OP_CONVERT_FUNCTION_NAME(GatherNd)());
   fn(OP_CONVERT_FUNCTION_NAME(Floor)());
   fn(OP_CONVERT_FUNCTION_NAME(ACos)());
 }
@@ -408,6 +414,8 @@ class OnnxExporter {
                       onnx::GraphProto *graph_proto);
   void ExportPrimConcat(const FuncGraphPtr &func_graph, const CNodePtr &node,
                         std::map<AnfNodePtr, size_t> *node_map_ptr, onnx::GraphProto *graph_proto);
+  void ExportPrimStack(const FuncGraphPtr &func_graph, const CNodePtr &node,
+                       std::map<AnfNodePtr, size_t> *node_map_ptr, onnx::GraphProto *graph_proto);
   void ExportPrimCast(const FuncGraphPtr &func_graph, const CNodePtr &node, std::map<AnfNodePtr, size_t> *node_map_ptr,
                       onnx::GraphProto *graph_proto);
   void ExportPrimPReLU(const FuncGraphPtr &func_graph, const CNodePtr &node, std::map<AnfNodePtr, size_t> *node_map_ptr,
@@ -426,6 +434,8 @@ class OnnxExporter {
                        onnx::GraphProto *graph_proto);
   void ExportMergeGemm(const FuncGraphPtr &func_graph, const CNodePtr &node, std::map<AnfNodePtr, size_t> *node_map_ptr,
                        onnx::GraphProto *graph_proto);
+  void ExportMergeConcatMakeTuple(const FuncGraphPtr &func_graph, const CNodePtr &node, std::map<AnfNodePtr, size_t> *node_map_ptr,
+                                  onnx::GraphProto *graph_proto);
   void ExportMergeBatchNorm(const FuncGraphPtr &func_graph, const CNodePtr &node,
                             std::map<AnfNodePtr, size_t> *node_map_ptr, onnx::GraphProto *graph_proto);
   void ExportMergeMaxPoolWithArgmax(const FuncGraphPtr &func_graph, const CNodePtr &node,
@@ -652,6 +662,11 @@ void OnnxExporter::MatchAndMark(const FuncGraphPtr &func_graph, const std::vecto
       op_merged_infos[cnode].mode = OP_MERGE_LAYER_NORM;
       op_merged_infos[cnode->input(1)].mode = OP_MERGE_IGNORE;
       op_merged_infos[cnode->input(1)].referred_count -= 1;
+    } else if (cnode->IsApply(std::make_shared<Primitive>("Concat")) &&
+               IsPrimitiveCNode(cnode->input(1), prim::kPrimMakeTuple)) {
+      op_merged_infos[cnode].mode = OP_MERGE_CONCAT;
+      op_merged_infos[cnode->input(1)].mode = OP_MERGE_IGNORE;
+      op_merged_infos[cnode->input(1)].referred_count -= 1;
     }
   }
 }
@@ -731,6 +746,9 @@ void OnnxExporter::ExportNodes(const FuncGraphPtr &func_graph, std::map<AnfNodeP
       case OP_MERGE_LAYER_NORM:
         ExportMergeLayerNorm(func_graph, cnode, node_map_ptr, graph_proto);
         break;
+      case OP_MERGE_CONCAT:
+        ExportMergeConcatMakeTuple(func_graph, cnode, node_map_ptr, graph_proto);
+        break;
       default:
         ExportCNode(func_graph, cnode, node_map_ptr, graph_proto);
         break;
@@ -793,7 +811,7 @@ void OnnxExporter::ExportPrimReduce(const FuncGraphPtr &, const CNodePtr &node,
     attr_proto->set_name("axes");
     attr_proto->set_type(onnx::AttributeProto_AttributeType_INTS);
     auto axis_value = dyn_cast<ValueNode>(input_axis)->value();
-    auto int_ptr = dyn_cast<Int32Imm>(axis_value);
+    auto int_ptr = dyn_cast<Int64Imm>(axis_value);
     if (int_ptr == nullptr) {
       auto tuple_ptr = dyn_cast<ValueTuple>(axis_value);
       if (tuple_ptr == nullptr) {
@@ -1306,17 +1324,44 @@ void OnnxExporter::ExportPrimConcat(const FuncGraphPtr &, const CNodePtr &node,
   AnfNodePtr op = node->input(kZeroNum);
   auto op_value = dyn_cast<ValueNode>(op);
   auto prim = dyn_cast<Primitive>(op_value->value());
+  node_proto->set_op_type("Concat");
+
+  // set attr axis
+  onnx::AttributeProto *onnx_attr_proto = node_proto->add_attribute();
+  onnx_attr_proto->set_name("axis");
+  SetAttrValueToProto<Int64Imm>(prim->GetAttr("axis"), onnx::AttributeProto_AttributeType_INT, onnx_attr_proto, prim);
+  node_proto->add_output(std::to_string(node_idx));
+  node_proto->add_input(input_data);
+}
+
+void OnnxExporter::ExportPrimStack(const FuncGraphPtr &, const CNodePtr &node,
+                                   std::map<AnfNodePtr, size_t> *node_map_ptr, onnx::GraphProto *const graph_proto) {
+  auto input_data = GetNodeInputName(node->input(1), node_map_ptr, graph_proto);
+  auto node_idx = AllocateNodeIndex();
+  (*node_map_ptr)[node] = node_idx;
+  onnx::NodeProto *node_proto = graph_proto->add_node();
+
+  AnfNodePtr op = node->input(kZeroNum);
+  auto op_value = dyn_cast<ValueNode>(op);
+  auto prim = dyn_cast<Primitive>(op_value->value());
   auto input_node = node->input(kOneNum)->cast<CNodePtr>();
   if (input_node->IsApply(prim::kPrimMakeTuple)) {
     node_proto->set_op_type("ConcatFromSequence");
   } else {
-    node_proto->set_op_type("Concat");
+    MS_LOG(EXCEPTION) << "Converting stack op to onnx ConcatFromSequence op requires that the previous operator is make_tuple op";
   }
 
   // set attr axis
   onnx::AttributeProto *onnx_attr_proto = node_proto->add_attribute();
   onnx_attr_proto->set_name("axis");
   SetAttrValueToProto<Int64Imm>(prim->GetAttr("axis"), onnx::AttributeProto_AttributeType_INT, onnx_attr_proto, prim);
+  // set attr new_axis with 1 to generate the stack behavior
+  onnx_attr_proto = node_proto->add_attribute();
+  onnx_attr_proto->set_name("new_axis");
+  int64_t axis = 1;
+  ValuePtr axes_value_ptr = MakeValue<int64_t>(axis);
+  SetAttrValueToProto<Int64Imm>(axes_value_ptr, onnx::AttributeProto_AttributeType_INT, onnx_attr_proto, prim);
+  // set input to onnx op
   node_proto->add_output(std::to_string(node_idx));
   node_proto->add_input(input_data);
 }
@@ -1590,7 +1635,9 @@ void OnnxExporter::ExportCNode(const FuncGraphPtr &func_graph, const CNodePtr &n
   if (node->IsApply(prim::kPrimConcat)) {
     return ExportPrimConcat(func_graph, node, node_map_ptr, graph_proto);
   }
-
+  if (node->IsApply(prim::kPrimStack)) {
+    return ExportPrimStack(func_graph, node, node_map_ptr, graph_proto);
+  }
   // MindSpore Cast(x, T) --> ONNX Cast[to=T](x)
   if (node->IsApply(prim::kPrimCast)) {
     return ExportPrimCast(func_graph, node, node_map_ptr, graph_proto);
@@ -1718,6 +1765,17 @@ void OnnxExporter::ExportMergeGemm(const FuncGraphPtr &func_graph, const CNodePt
   PrimitivePtr prim_matmul = dyn_cast<Primitive>((dyn_cast<ValueNode>(matmul_node->input(kZeroNum)))->value());
   std::vector<AnfNodePtr> inputs{input_x, input_y, input_b};
   (*node_map_ptr)[node] = ExportPrimitive(func_graph, node_map_ptr, prim_matmul, inputs, graph_proto);
+}
+
+void OnnxExporter::ExportMergeConcatMakeTuple(const FuncGraphPtr &func_graph, const CNodePtr &node,
+                                              std::map<AnfNodePtr, size_t> *node_map_ptr, onnx::GraphProto *const graph_proto) {
+  auto make_tuple_node = dyn_cast<CNode>(node->input(kOneNum));
+  auto input_x1 = make_tuple_node->input(kOneNum);  // make_tuple input x1
+  auto input_x2 = make_tuple_node->input(kTwoNum);  // make_tuple input x2
+
+  PrimitivePtr prim_concat = dyn_cast<Primitive>((dyn_cast<ValueNode>(node->input(kZeroNum)))->value());
+  std::vector<AnfNodePtr> inputs{input_x1, input_x2};
+  (*node_map_ptr)[node] = ExportPrimitive(func_graph, node_map_ptr, prim_concat, inputs, graph_proto);
 }
 
 void OnnxExporter::ExportMergeBatchNorm(const FuncGraphPtr &func_graph, const CNodePtr &node,
