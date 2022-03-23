@@ -700,7 +700,9 @@ void FuncGraphSpecializer::EliminateUnusedSequenceItem(const CNodePtr &cnode) {
       for (size_t i = 0; i < (*flags).size(); ++i) {
         auto old_input = cnode->input(i + 1);
         auto old_input_value = GetValueNode<StringImmPtr>(old_input);
-        if (!(*flags)[i]) {
+        auto &input_abs = old_input->abstract();
+        bool is_ref = (input_abs != nullptr) && input_abs->isa<abstract::AbstractRef>();
+        if (!(*flags)[i] && !is_ref) {
           auto zero_value = NewValueNode(MakeValue(0));
           zero_value->set_abstract(std::make_shared<abstract::AbstractScalar>(std::make_shared<Int32Imm>(0)));
           (void)inputs.emplace_back(zero_value);
