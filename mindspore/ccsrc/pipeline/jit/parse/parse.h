@@ -193,10 +193,11 @@ class Parser {
   AnfNodePtr ParseDict(const FunctionBlockPtr &block, const py::object &node);
   // Process ListComp expression
   AnfNodePtr ParseListComp(const FunctionBlockPtr &block, const py::object &node);
-  FunctionBlockPtr ParseListCompIter(const FunctionBlockPtr &block, const py::object &node,
-                                     const py::object &generator_node);
-  AnfNodePtr ParseListCompIfs(const FunctionBlockPtr &list_body_block, const ParameterPtr &list_param,
-                              const py::object &node, const py::object &generator_node);
+  AnfNodePtr ParseListCompIfs(const FunctionBlockPtr &body_block, const ParameterPtr &list_param,
+                              const py::object &list_comp, const py::list &comprehensions, size_t idx);
+
+  FunctionBlockPtr ParseOneComprehension(const FunctionBlockPtr &out_block, const py::object &list_comp,
+                                         const py::list &comprehensions, size_t idx, const AnfNodePtr &list_input);
 
   // Transform tail call to parallel call.
   void TransformParallelCall();
