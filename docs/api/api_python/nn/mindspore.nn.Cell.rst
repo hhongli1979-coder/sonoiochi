@@ -94,6 +94,14 @@
     .. py:method:: check_names()
 
         检查Cell中的网络参数名称是否重复。
+    
+    .. py:method:: set_inputs(*inputs)
+
+        设置C编译计算图所需的输入，输入需与实例中定义的输入一致。
+
+        **参数：**
+
+        - **inputs** (tuple) – Cell的输入。
 
     .. py:method:: compile(*inputs)
 
@@ -173,6 +181,14 @@
         **返回：**
 
         String类型，网络的作用域。
+    
+    .. py:method:: get_inputs()
+
+        返回编译计算图所设置的输入。
+
+        **返回：**
+
+        Tuple类型，编译计算图所设置的输入。
 
     .. py:method:: infer_param_pipeline_stage()
 
