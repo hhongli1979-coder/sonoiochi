@@ -111,6 +111,8 @@ nvinfer1::ReduceOperation ConvertTRTReduceMode(schema::ReduceMode mode);
 int PreprocessInputs2SameDim(nvinfer1::INetworkDefinition *network, const ITensorHelper &input_tensor_helper,
                              ITensorHelper *out_tensor_helper);
 
+int GetDimsVolume(const nvinfer1::DimsExprs &dims);
+
 int GetDimsVolume(const nvinfer1::Dims &dims);
 
 int GetDimsVolume(const std::vector<int64_t> &shape);

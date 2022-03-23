@@ -44,6 +44,8 @@ class ElementWiseTensorRT : public TensorRTOp {
 
   int PreprocessInputTensors(nvinfer1::INetworkDefinition *network, ITensorHelper *x_input, ITensorHelper *y_input);
 
+  bool RunOptPlugin(ITensorHelper x_input, ITensorHelper y_input);
+
   nvinfer1::ElementWiseOperation element_wise_op_;
 };
 }  // namespace mindspore::lite

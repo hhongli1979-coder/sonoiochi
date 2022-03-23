@@ -129,6 +129,7 @@ int TensorRTSubGraph::SetDeviceConfig(cudaStream_t stream) {
   if (IsInt8Mode() && runtime_->GetBuilder()->platformHasFastInt8()) {
     MS_LOG(INFO) << "set int8 flag successfully for tensorrt.";
     config_->setFlag(nvinfer1::BuilderFlag::kINT8);
+    runtime_->SetRuntimePrecisionMode(RuntimePrecisionMode_INT8);
     // Mark calibrator as null
     config_->setInt8Calibrator(nullptr);
     input_hw_index_ = -1;

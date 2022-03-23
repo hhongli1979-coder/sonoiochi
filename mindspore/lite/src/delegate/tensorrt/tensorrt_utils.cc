@@ -567,6 +567,19 @@ int GetDimsVolume(const nvinfer1::Dims &dims) {
   return std::accumulate(dims.d, dims.d + dims.nbDims, 1, std::multiplies<int64_t>());
 }
 
+int GetDimsVolume(const nvinfer1::DimsExprs &dims) {
+  if (dims.nbDims == 0) {
+    return 0;
+  }
+  int known_volume = 1;
+  for (int i = 0; i < dims.nbDims; i++) {
+    if (dims.d[i]->isConstant()) {
+      known_volume *= dims.d[i]->getConstantValue();
+    }
+  }
+  return known_volume;
+}
+
 int GetDimsVolume(const std::vector<int64_t> &shape) {
   if (shape.size() == 0) {
     return 0;
