@@ -24,11 +24,14 @@ from mindspore.common.parameter import Parameter, ParameterTuple
 from mindspore.ops import composite as C
 from mindspore.ops import operations as P
 
-
 grad_by_list = C.GradOperation(get_by_list=True)
 grad_all = C.GradOperation(get_all=True)
 
 
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.env_onecard
 def test_while_grad():
     class MyWhileNet(nn.Cell):
         def __init__(self):
@@ -59,8 +62,14 @@ def test_while_grad():
     while_net = MyWhileNet()
     net = GradNet(while_net)
     graph_output = net(idx, end, x)
-
-    assert  graph_output == 0
+    # pynative mode
+    context.set_context(mode=context.PYNATIVE_MODE)
+    while_net = MyWhileNet()
+    net = GradNet(while_net)
+    pynative_output = net(idx, end, x)
+    assert np.allclose(graph_output[0].asnumpy(), pynative_output[0].asnumpy(), 0.0001, 0.0001)
+    assert np.allclose(graph_output[1].asnumpy(), pynative_output[1].asnumpy(), 0.0001, 0.0001)
+    assert np.allclose(graph_output[2].asnumpy(), pynative_output[2].asnumpy(), 0.0001, 0.0001)
 
 
 @pytest.mark.level0
