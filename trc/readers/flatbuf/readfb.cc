@@ -50,8 +50,8 @@ class Graph {
   std::string TensorType(int type);
   std::string data_type_str(int datatype);
   void printSubGraph(const SubGraph *sg);
-  void printNode(const CNode *node);
-  void printTensor(const Tensor *tensor);
+  void printNode(const CNode *node, uint32_t index);
+  void printTensor(const Tensor *tensor, uint32_t index);
   std::string tensor_name(int index) { 
     return graph_->allTensors()->Get(index)->name()->str();
     }
@@ -63,6 +63,9 @@ class Graph {
   void Print(const T *element);
   const MetaGraph *graph_;
   const std::string g_empty="";
+  private:
+  std::unordered_map<uint32_t, std::vector<uint32_t>> tensor_input_;
+  std::unordered_map<uint32_t, std::vector<uint32_t>> tensor_output_;
 };
 
 
@@ -314,7 +317,7 @@ void Graph::Print<MaxPoolFusion>(const MaxPoolFusion *m) {
 }
 
 
-void Graph::printNode(const CNode *node) {
+void Graph::printNode(const CNode *node, uint32_t node_index) {
   if (node->name())
    std::cout << "full name: " << node->name()->str() << "\n";
   else
@@ -324,6 +327,7 @@ void Graph::printNode(const CNode *node) {
     std::cout << "inputs:\n";
     for (int i = 0; i < node->inputIndex()->size(); i++) {
       auto index = node->inputIndex()->Get(i);
+      tensor_input_[index].push_back(node_index);
       std::cout << " " << index;
       std::cout << " " << tensor_dimention(index);
       std::cout << "\n";
@@ -333,6 +337,7 @@ void Graph::printNode(const CNode *node) {
     std::cout << "outputs:\n";
     for (int i = 0; i < node->outputIndex()->size(); i++) {
       auto index = node->outputIndex()->Get(i);
+      tensor_output_[index].push_back(node_index);
       std::cout << " " << index;
       std::cout << " " << tensor_dimention(index);
       std::cout << "\n";
@@ -352,7 +357,7 @@ void Graph::printNode(const CNode *node) {
    std::cout << "quantType: " << PrintAttr(node->quantType()) << "\n";
 }
 
-void Graph::printTensor(const Tensor *tensor) {
+void Graph::printTensor(const Tensor *tensor, uint32_t tensor_index) {
   if (tensor->name())
   std::cout << "tensor name: " << tensor->name()->str() << "\n";
   else
@@ -398,6 +403,15 @@ void Graph::printTensor(const Tensor *tensor) {
     }
     // std::vector<float> min; std::vector<float> max; std::vector<float> scale; std::vector<int64_t> zero_point;
     // QuantizationDetailsUnion details; int32_t quantized_dimension;
+  }
+  std::cout << "input to:";
+  if (tensor_input_.find(tensor_index) != tensor_input_.end()) {
+  for (auto i : tensor_input_[tensor_index]) std::cout << i << " ";
+  }
+  std::cout << "\noutput to:";
+  if (tensor_output_.find(tensor_index) != tensor_output_.end()) {
+  for (auto i : tensor_output_[tensor_index]) std::cout << i << " ";
+  std::cout << std::endl;
   }
   std::cout << "\n";
 }
@@ -446,6 +460,7 @@ int Graph::Import(std::string file_name) {
   bool res = VerifyMetaGraphBuffer(verifier);
   if (res != true) {
     std::cout << "fault file: " << file_name << "(" << length << ")\n";
+    return 1;
   } else {
     std::cout << "verify pass file: " << file_name << "(" << length << ")\n";
   }
@@ -479,14 +494,14 @@ int Graph::Import(std::string file_name) {
   for (int i = 0; i < graph_->nodes()->size(); i++) {
     std::cout << "node #" << i << std::endl;
     auto node = graph_->nodes()->Get(i);
-    printNode(node);
+    printNode(node, i);
     std::cout << std::endl;
   }
   std::cout << "print tensors \n==================\n";
   for (int i = 0; i < graph_->allTensors()->size(); i++) {
     auto tensor = graph_->allTensors()->Get(i);
     std::cout << "tensor #" << i << "\n=============\n";
-    printTensor(tensor);
+    printTensor(tensor,i);
   }
   std::cout << "print subgraphs \n==================\n";
   for (int i = 0; i < graph_->subGraph()->size(); i++) {
@@ -506,7 +521,11 @@ int main(int argc, char **argv) {
   if (argc > 2 && strcmp(argv[2], "-v") == 0) {
     graph.g_verbose = true;
   }
-  graph.Import(argv[1]);
+  auto res = graph.Import(argv[1]);
+  if (res != 0) {
+    std::cout << "failed to read file " << argv[1] << std::endl;
+    return 1;
+  }
   graph.Dump();
 #if 0
   auto g = Graph(metaGraph);
