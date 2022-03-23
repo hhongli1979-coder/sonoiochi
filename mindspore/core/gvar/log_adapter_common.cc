@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -61,7 +61,10 @@ const std::string GetSubModuleName(SubModuleId module_id) { return sub_module_na
 std::string GetTimeString() {
   constexpr auto BUFLEN = 80;
   char buf[BUFLEN];
-  (void)memset(buf, '\0', BUFLEN);
+  auto ret = memset_s(buf, sizeof(buf), '\0', BUFLEN);
+  if (ret != EOK) {
+    MS_LOG(EXCEPTION) << "memset_s failed. Error no: " << ret;
+  }
 #if defined(_WIN32) || defined(_WIN64)
   time_t time_seconds = time(0);
   struct tm now_time;
