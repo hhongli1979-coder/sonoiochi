@@ -38,7 +38,7 @@ struct DumpConfig {
 };
 
 constexpr char PARALLEL_STRATEGY[] = "strategy";
-COMMON_EXPORT void DumpIR(const std::string &filename, const FuncGraphPtr &graph, bool dump_full_name = false,
+COMMON_EXPORT void DumpIR(const std::string &filename, const FuncGraphPtr &graph, bool dump_full_name = true,
                           LocDumpMode dump_location = kOff, const std::string &target_file = "");
 COMMON_EXPORT void DumpIR(std::ostringstream &graph_buffer, const FuncGraphPtr &graph, bool dump_full_name = false,
                           LocDumpMode dump_location = kOff);
