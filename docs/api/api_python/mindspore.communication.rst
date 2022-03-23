@@ -3,9 +3,9 @@ mindspore.communication
 集合通信接口。
 
 注意，集合通信接口需要预先设置环境变量。对于Ascend，用户需要配置rank_table，设置rank_id和device_id，相关教程可参考： 
-`<https://www.mindspore.cn/tutorials/zh-CN/master/intermediate/distributed_training/distributed_training_ascend.html>`_。
+`Ascend指导文档 <https://www.mindspore.cn/docs/programming_guide/zh-CN/master/distributed_training_ascend.html>`_。
 对于GPU，用户需要预先配置host_file以及mpi，相关教程参考： 
-`<https://www.mindspore.cn/tutorials/zh-CN/master/intermediate/distributed_training/distributed_training_gpu.html>`_。
+`GPU指导文档 <https://www.mindspore.cn/docs/programming_guide/zh-CN/master/distributed_training_gpu.html>`_。
 
 目前尚不支持CPU。
 
@@ -31,7 +31,6 @@ mindspore.communication
 
     - **TypeError** – 参数 `backend_name` 不是字符串。
     - **RuntimeError** – 1）硬件设备类型无效；2）后台服务无效；3）分布式计算初始化失败；4）未设置环境变量 `RANK_ID` 或 `MINDSPORE_HCCL_CONFIG_PATH` 的情况下初始化HCCL服务。
-    - **ValueError** – 环境变量 `RANK_ID` 设置成非数字。
 
 .. py:class:: mindspore.communication.release()
 
@@ -214,3 +213,11 @@ mindspore.communication
     - **TypeError** – 在参数 `group` 不是字符串时抛出。
     - **ValueError** – 在参数 `group` 是 `hccl_world_group` 或后台不可用时抛出。
     - **RuntimeError** – 在 `HCCL` 或 `NCCL` 服务不可用时抛出。
+    
+.. py:data:: mindspore.communication.HCCL_WORLD_COMM_GROUP
+
+    "hccl_world_group"字符串，指的是由HCCL创建的默认通信组。
+    
+.. py:data:: mindspore.communication.NCCL_WORLD_COMM_GROUP
+
+    "nccl_world_group"字符串，指的是由NCCL创建的默认通信组。

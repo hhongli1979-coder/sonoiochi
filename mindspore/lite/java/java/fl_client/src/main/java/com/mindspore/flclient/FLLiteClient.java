@@ -105,10 +105,18 @@ public class FLLiteClient {
         batchSize = flPlan.miniBatch();
         String serverMod = flPlan.serverMode();
         localFLParameter.setServerMod(serverMod);
+        // Get and set hyper parameters for compression.
+        byte uploadCompressType = flJob.uploadCompressType();
+        LOGGER.info(Common.addTag("[startFLJob] [compression] uploadCompressType: " + uploadCompressType));
+        localFLParameter.setUploadCompressType(uploadCompressType);
+        float uploadSparseRate = flJob.uploadSparseRate();
+        LOGGER.info(Common.addTag("[startFLJob] [compression] uploadSparseRate: " + uploadSparseRate));
+        localFLParameter.setUploadSparseRatio(uploadSparseRate);
+        int seed = flJob.iteration();
+        LOGGER.info(Common.addTag("[startFLJob] [compression] seed: " + seed));
+        localFLParameter.setSeed(seed);
         if (Common.checkFLName(flParameter.getFlName())) {
             deprecatedSetBatchSize(batchSize);
-        } else {
-            LOGGER.info(Common.addTag("[startFLJob] not set <batchSize> for client: " + batchSize));
         }
         LOGGER.info(Common.addTag("[startFLJob] the GlobalParameter <serverMod> from server: " + serverMod));
         LOGGER.info(Common.addTag("[startFLJob] the GlobalParameter <iterations> from server: " + iterations));
@@ -273,6 +281,9 @@ public class FLLiteClient {
                 retCode = ResponseCode.OutOfTime;
                 return status;
             }
+            if (Common.isSeverJobFinished(message)) {
+                return serverJobFinished("startFLJob");
+            }
             LOGGER.info(Common.addTag("[startFLJob] the response message length: " + message.length));
             Common.endTime(start, "single startFLJob");
             ByteBuffer buffer = ByteBuffer.wrap(message);
@@ -391,6 +402,9 @@ public class FLLiteClient {
                 retCode = ResponseCode.OutOfTime;
                 return status;
             }
+            if (Common.isSeverJobFinished(message)) {
+                return serverJobFinished("updateModel");
+            }
             LOGGER.info(Common.addTag("[updateModel] the response message length: " + message.length));
             Common.endTime(start, "single updateModel");
             ByteBuffer debugBuffer = ByteBuffer.wrap(message);
@@ -429,6 +443,9 @@ public class FLLiteClient {
                 retCode = ResponseCode.SucNotReady;
                 return status;
             }
+            if (Common.isSeverJobFinished(message)) {
+                return serverJobFinished("getModel");
+            }
             LOGGER.info(Common.addTag("[getModel] the response message length: " + message.length));
             Common.endTime(start, "single getModel");
             LOGGER.info(Common.addTag("[getModel] get model request success"));
@@ -446,7 +463,7 @@ public class FLLiteClient {
         return status;
     }
 
-    private Map<String, float[]> getFeatureMap() {
+    public Map<String, float[]> getFeatureMap() {
         Map<String, float[]> featureMap = new HashMap<>();
         if (Common.checkFLName(flParameter.getFlName())) {
             featureMap = deprecatedGetFeatureMap();
@@ -530,8 +547,7 @@ public class FLLiteClient {
                         localFLParameter.getEncryptLevel().toString() + "> : " + curStatus));
                 return curStatus;
             case DP_ENCRYPT:
-                // get the feature map before train
-                oldFeatureMap = getFeatureMap();
+                oldFeatureMap = localFLParameter.getOldFeatureMap();
                 curStatus = secureProtocol.setDPParameter(iteration, dpEps, dpDelta, dpNormClipAdapt, oldFeatureMap);
                 retCode = ResponseCode.SUCCEED;
                 if (curStatus != FLClientStatus.SUCCESS) {
@@ -542,8 +558,7 @@ public class FLLiteClient {
                 LOGGER.info(Common.addTag("[Encrypt] set parameters for DP_ENCRYPT!"));
                 return FLClientStatus.SUCCESS;
             case SIGNDS:
-                // get the feature map before train
-                oldFeatureMap = getFeatureMap();
+                oldFeatureMap = localFLParameter.getOldFeatureMap();
                 curStatus = secureProtocol.setDSParameter(signK, signEps, signThrRatio, signGlobalLr, signDimOut, oldFeatureMap);
                 retCode = ResponseCode.SUCCEED;
                 if (curStatus != FLClientStatus.SUCCESS) {
@@ -847,5 +862,11 @@ public class FLLiteClient {
             LOGGER.info(Common.addTag("[evaluate] evaluate acc: " + acc));
         }
         return status;
+    }
+
+    private FLClientStatus serverJobFinished(String logTag) {
+        LOGGER.info(Common.addTag("[" + logTag + "] " + Common.JOB_NOT_AVAILABLE + " will stop the task and exist."));
+        retCode = ResponseCode.SystemError;
+        return FLClientStatus.FAILED;
     }
 }

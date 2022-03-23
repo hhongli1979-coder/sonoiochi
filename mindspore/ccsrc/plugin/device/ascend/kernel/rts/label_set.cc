@@ -43,8 +43,8 @@ bool LabelSetKernel::Init(const AnfNodePtr &anf_node) {
   return true;
 }
 
-bool LabelSetKernel::Launch(const std::vector<AddressPtr> & /*inputs*/, const std::vector<AddressPtr> & /*workspace*/,
-                            const std::vector<AddressPtr> & /*outputs*/, void * /*stream_ptr*/) {
+bool LabelSetKernel::Launch(const std::vector<AddressPtr> &, const std::vector<AddressPtr> &,
+                            const std::vector<AddressPtr> &, void *) {
   MS_LOG(INFO) << "LabelSetKernel launch";
   return true;
 }
@@ -55,7 +55,7 @@ std::vector<TaskInfoPtr> LabelSetKernel::GenTask(const std::vector<AddressPtr> &
   std::vector<TaskInfoPtr> task_info_list;
   std::shared_ptr<LabelSetTaskInfo> task_info_ptr = std::make_shared<LabelSetTaskInfo>(unique_name_, stream_id, label_);
   MS_EXCEPTION_IF_NULL(task_info_ptr);
-  task_info_list.emplace_back(task_info_ptr);
+  (void)task_info_list.emplace_back(task_info_ptr);
   return task_info_list;
 }
 }  // namespace kernel

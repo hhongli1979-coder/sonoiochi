@@ -71,9 +71,12 @@ if(ENABLE_MINDDATA)
             ./fl/*.cc
             ./distributed/persistent/*.cc
             ./distributed/rpc/tcp/*.cc
+            ./distributed/cluster/*.cc
+            ./distributed/cluster/topology/*.cc
             ./cxx_api/*.cc
             ./tbe/*.cc
             ./mindapi/*.cc
+            ./runtime/graph_scheduler/*.cc
             )
     if(NOT ENABLE_SECURITY)
         file(GLOB_RECURSE UT_SRCS_DEBUG RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
@@ -123,6 +126,7 @@ file(GLOB_RECURSE MINDSPORE_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         "../../../mindspore/ccsrc/runtime/device/kernel_info.cc"
         "../../../mindspore/ccsrc/runtime/device/bucket.cc"
         "../../../mindspore/ccsrc/runtime/device/launch_kernel.cc"
+        "../../../mindspore/ccsrc/runtime/graph_scheduler/*.cc"
         "../../../mindspore/ccsrc/plugin/device/ascend/hal/device/profiling/*.cc"
         "../../../mindspore/ccsrc/plugin/device/ascend/hal/device/ge_runtime/*.cc"
         "../../../mindspore/ccsrc/plugin/device/ascend/hal/device/kernel_select_ascend.cc"
@@ -144,7 +148,7 @@ file(GLOB_RECURSE MINDSPORE_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         "../../../mindspore/ccsrc/plugin/device/ascend/hal/hardware/ascend_device_context.cc"
         "../../../mindspore/ccsrc/plugin/device/ascend/hal/hardware/ascend_graph_optimization.cc"
         "../../../mindspore/ccsrc/plugin/device/cpu/kernel/cpu_kernel.cc"
-        "../../../mindspore/ccsrc/plugin/device/cpu/kernel/cpu_kernel_factory.cc"
+        "../../../mindspore/ccsrc/plugin/factory/ms_factory.h"
         "../../../mindspore/ccsrc/plugin/device/cpu/kernel/sparse_apply_adam_cpu_kernel.cc"
         "../../../mindspore/ccsrc/plugin/device/cpu/kernel/sparse_apply_ftrl_cpu_kernel.cc"
         "../../../mindspore/ccsrc/plugin/device/cpu/kernel/sparse_apply_lazy_adam_cpu_kernel.cc"
@@ -180,9 +184,9 @@ file(GLOB_RECURSE MINDSPORE_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         "../../../mindspore/ccsrc/fl/*.cc"
         "../../../mindspore/ccsrc/distributed/cluster/actor_route_table_service.cc"
         "../../../mindspore/ccsrc/distributed/cluster/actor_route_table_proxy.cc"
-        "../../../mindspore/ccsrc/distributed/cluster/cluster_context.cc"
         "../../../mindspore/ccsrc/distributed/persistent/*.cc"
         "../../../mindspore/ccsrc/distributed/rpc/tcp/*.cc"
+        "../../../mindspore/ccsrc/distributed/cluster/topology/*.cc"
         "../../../mindspore/ccsrc/profiler/device/ascend/*.cc"
         "../../../mindspore/ccsrc/profiler/device/profiling.cc"
         "../../../mindspore/ccsrc/plugin/device/cpu/kernel/nnacl/fp32/adam_fp32.c"
@@ -223,9 +227,12 @@ list(REMOVE_ITEM MINDSPORE_SRC_LIST
   "../../../mindspore/ccsrc/common/graph_kernel/lite_adapter/graph_kernel_optimization.cc")
 list(REMOVE_ITEM MINDSPORE_SRC_LIST
   "../../../mindspore/ccsrc/common/graph_kernel/lite_adapter/graph_kernel_pass_manager.cc")
+list(REMOVE_ITEM MINDSPORE_SRC_LIST "../../../mindspore/ccsrc/common/graph_kernel/lite_adapter/runtime/akg_kernel.cc")
+list(REMOVE_ITEM MINDSPORE_SRC_LIST "../../../mindspore/ccsrc/common/graph_kernel/lite_adapter/common/infer_shape.cc")
 list(REMOVE_ITEM MINDSPORE_SRC_LIST "../../../mindspore/ccsrc/plugin/device/ascend/kernel/tbe/tbe_kernel_compile.cc")
 list(REMOVE_ITEM MINDSPORE_SRC_LIST "../../../mindspore/ccsrc/plugin/device/cpu/kernel/akg/akg_cpu_kernel_mod.cc")
 list(REMOVE_ITEM MINDSPORE_SRC_LIST "../../../mindspore/ccsrc/plugin/device/cpu/kernel/akg/akg_cpu_kernel_build.cc")
+list(REMOVE_ITEM MINDSPORE_SRC_LIST "../../../mindspore/ccsrc/runtime/graph_scheduler/rpc_node_scheduler.cc")
 
 if(ENABLE_SECURITY)
     list(REMOVE_ITEM MINDSPORE_SRC_LIST "../../../mindspore/ccsrc/profiler/device/profiling.cc")
@@ -263,7 +270,7 @@ list(APPEND MINDSPORE_PROTO_LIST ${DUMP_PROTOSRCS})
 
 if(MINDSPORE_PROTO_LIST)
     add_library(proto_input_ut STATIC ${MINDSPORE_PROTO_LIST})
-    set_target_properties(proto_input_ut PROPERTIES COMPILE_FLAGS "-Wno-unused-variable")
+    set_target_properties(proto_input_ut PROPERTIES COMPILE_FLAGS "-Wno-unused-variable -Wno-array-bounds")
 endif()
 
 if(CMAKE_SYSTEM_NAME MATCHES "Linux")
@@ -282,4 +289,25 @@ if(USE_GLOG)
     target_link_libraries(ut_tests PRIVATE mindspore::glog)
 endif()
 
-target_link_libraries(ut_tests PRIVATE mindspore securec)
+add_library(backend_static STATIC
+        $<TARGET_OBJECTS:_mindspore_debug_obj>
+        $<TARGET_OBJECTS:_mindspore_common_debug_obj>
+        $<TARGET_OBJECTS:_mindspore_profiler_obj>
+        $<TARGET_OBJECTS:_mindspore_ps_obj>
+        $<TARGET_OBJECTS:_mindspore_distributed_obj>
+        $<TARGET_OBJECTS:_mindspore_kernel_obj>
+        $<TARGET_OBJECTS:_mindspore_common_mem_reuse_obj>
+        $<TARGET_OBJECTS:_mindspore_backend_common_optimizer_obj>
+        $<TARGET_OBJECTS:_mindspore_backend_common_pass_obj>
+        $<TARGET_OBJECTS:_mindspore_backend_common_session_obj>
+        $<TARGET_OBJECTS:_mindspore_backend_common_somas_obj>
+        $<TARGET_OBJECTS:_mindspore_backend_graph_compiler_obj>
+        $<TARGET_OBJECTS:_mindspore_runtime_collective_obj>
+        $<TARGET_OBJECTS:_mindspore_runtime_device_obj>
+        $<TARGET_OBJECTS:_mindspore_runtime_graph_scheduler_obj>
+        $<TARGET_OBJECTS:_mindspore_runtime_hardware_obj>
+        $<TARGET_OBJECTS:_mindspore_runtime_pynative_obj>
+        $<TARGET_OBJECTS:_mindspore_runtime_recovery_obj>)
+target_link_libraries(ut_tests PRIVATE mindspore securec -Wl,--start-group proto_input mindspore::protobuf
+        backend_static -Wl,--end-group)
+target_link_libraries(ut_tests PRIVATE mindspore::grpc++)

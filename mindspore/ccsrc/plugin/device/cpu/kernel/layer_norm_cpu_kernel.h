@@ -21,7 +21,7 @@
 #include <unordered_map>
 #include <vector>
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
-#include "plugin/device/cpu/kernel/cpu_kernel_factory.h"
+#include "plugin/factory/ms_factory.h"
 
 namespace mindspore {
 namespace kernel {
@@ -45,8 +45,6 @@ class LayerNormCpuKernelMod : public NativeCpuKernelMod {
   size_t block_size_{1};
   size_t param_num_{1};
 };
-
-MS_REG_CPU_KERNEL(LayerNorm, KernelAttr(), LayerNormCpuKernelMod);
 }  // namespace kernel
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_LAYER_NORM_CPU_KERNEL_H_

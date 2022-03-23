@@ -85,6 +85,14 @@ class KernelBuildInfo {
 
   std::string core_type() const { return core_type_; }
 
+  void SetOutputFormat(const std::string &format, size_t index);
+
+  void SetOutputDeviceType(const TypeId &output_device_type, size_t index);
+
+  void SetOutputsFormat(const std::vector<std::string> &outputs_format);
+
+  void SetOutputsDeviceType(const std::vector<TypeId> &outputs_device_type);
+
   OpPattern op_pattern() const { return op_pattern_; }
 
   std::vector<nlohmann::json> output_data_desc() const { return output_data_desc_; }
@@ -140,15 +148,15 @@ class KernelBuildInfo::KernelBuildInfoBuilder {
     SetCoreType(kernel_build_info->core_type());
     SetOutputDataDesc(kernel_build_info->output_data_desc());
     for (size_t index = 0; index < kernel_build_info->GetInputNum(); ++index) {
-      kernel_build_info_->inputs_device_type_.emplace_back(kernel_build_info->GetInputDeviceType(index));
-      kernel_build_info_->inputs_format_.emplace_back(kernel_build_info->GetInputFormat(index));
-      kernel_build_info_->input_reshape_type_.emplace_back(kernel_build_info->GetInputReshapeType(index));
-      kernel_build_info_->input_value_depend_.emplace_back(kernel_build_info->GetInputValueDepend(index));
+      (void)kernel_build_info_->inputs_device_type_.emplace_back(kernel_build_info->GetInputDeviceType(index));
+      (void)kernel_build_info_->inputs_format_.emplace_back(kernel_build_info->GetInputFormat(index));
+      (void)kernel_build_info_->input_reshape_type_.emplace_back(kernel_build_info->GetInputReshapeType(index));
+      (void)kernel_build_info_->input_value_depend_.emplace_back(kernel_build_info->GetInputValueDepend(index));
     }
     for (size_t index = 0; index < kernel_build_info->GetOutputNum(); ++index) {
-      kernel_build_info_->outputs_device_type_.emplace_back(kernel_build_info->GetOutputDeviceType(index));
-      kernel_build_info_->outputs_format_.emplace_back(kernel_build_info->GetOutputFormat(index));
-      kernel_build_info_->output_reshape_type_.emplace_back(kernel_build_info->GetOutputReshapeType(index));
+      (void)kernel_build_info_->outputs_device_type_.emplace_back(kernel_build_info->GetOutputDeviceType(index));
+      (void)kernel_build_info_->outputs_format_.emplace_back(kernel_build_info->GetOutputFormat(index));
+      (void)kernel_build_info_->output_reshape_type_.emplace_back(kernel_build_info->GetOutputReshapeType(index));
     }
   }
 

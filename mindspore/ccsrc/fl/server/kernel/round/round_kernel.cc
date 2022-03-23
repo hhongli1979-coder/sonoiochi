@@ -55,19 +55,9 @@ void RoundKernel::set_name(const std::string &name) { name_ = name; }
 
 void RoundKernel::set_stop_timer_cb(const StopTimerCb &timer_stopper) { stop_timer_cb_ = timer_stopper; }
 
-void RoundKernel::GenerateOutput(const std::shared_ptr<ps::core::MessageHandler> &message, const void *data,
-                                 size_t len) {
-  if (message == nullptr) {
-    MS_LOG(WARNING) << "The message handler is nullptr.";
-    return;
-  }
-  if (data == nullptr || len == 0) {
-    std::string reason = "The output of the round " + name_ + " is empty.";
-    MS_LOG(WARNING) << reason;
-    if (!message->SendResponse(reason.c_str(), reason.size())) {
-      MS_LOG(WARNING) << "Sending response failed.";
-      return;
-    }
+void RoundKernel::SendResponseMsg(const std::shared_ptr<ps::core::MessageHandler> &message, const void *data,
+                                  size_t len) {
+  if (!verifyResponse(message, data, len)) {
     return;
   }
   IncreaseTotalClientNum();
@@ -75,6 +65,35 @@ void RoundKernel::GenerateOutput(const std::shared_ptr<ps::core::MessageHandler>
     MS_LOG(WARNING) << "Sending response failed.";
     return;
   }
+}
+
+void RoundKernel::SendResponseMsgInference(const std::shared_ptr<ps::core::MessageHandler> &message, const void *data,
+                                           size_t len, ps::core::RefBufferRelCallback cb) {
+  if (!verifyResponse(message, data, len)) {
+    return;
+  }
+  IncreaseTotalClientNum();
+  if (!message->SendResponseInference(data, len, cb)) {
+    MS_LOG(WARNING) << "Sending response failed.";
+    return;
+  }
+}
+
+bool RoundKernel::verifyResponse(const std::shared_ptr<ps::core::MessageHandler> &message, const void *data,
+                                 size_t len) {
+  if (message == nullptr) {
+    MS_LOG(WARNING) << "The message handler is nullptr.";
+    return false;
+  }
+  if (data == nullptr || len == 0) {
+    std::string reason = "The output of the round " + name_ + " is empty.";
+    MS_LOG(WARNING) << reason;
+    if (!message->SendResponse(reason.c_str(), reason.size())) {
+      MS_LOG(WARNING) << "Sending response failed.";
+    }
+    return false;
+  }
+  return true;
 }
 
 void RoundKernel::IncreaseTotalClientNum() { total_client_num_ += 1; }
@@ -86,6 +105,10 @@ void RoundKernel::Summarize() {
     MS_LOG(INFO) << "Round kernel " << name_ << " total client num is: " << total_client_num_
                  << ", accept client num is: " << accept_client_num_
                  << ", reject client num is: " << (total_client_num_ - accept_client_num_);
+  }
+
+  if (name_ == "updateModel" && accept_client_num() > 0) {
+    MS_LOG(INFO) << "Client Upload avg Loss: " << (upload_loss_ / accept_client_num());
   }
 }
 
@@ -99,6 +122,12 @@ void RoundKernel::InitClientVisitedNum() {
   total_client_num_ = 0;
   accept_client_num_ = 0;
 }
+
+void RoundKernel::InitClientUploadLoss() { upload_loss_ = 0.0f; }
+
+void RoundKernel::UpdateClientUploadLoss(const float upload_loss) { upload_loss_ = upload_loss_ + upload_loss; }
+
+float RoundKernel::upload_loss() const { return upload_loss_; }
 }  // namespace kernel
 }  // namespace server
 }  // namespace fl

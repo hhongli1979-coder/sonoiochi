@@ -48,17 +48,19 @@
 #include "utils/crypto.h"
 #include "include/common/utils/comm_manager.h"
 #include "utils/interpret_node_recorder.h"
-#include "debug/anf_ir_dump.h"
-#include "debug/dump_proto.h"
-#include "debug/anf_ir_utils.h"
-#include "debug/trace.h"
-#include "debug/draw.h"
-#include "debug/common.h"
+#include "include/common/debug/anf_ir_dump.h"
+#include "include/common/debug/dump_proto.h"
+#include "pipeline/jit/debug/anf_ir_utils.h"
+#include "pipeline/jit/debug/trace.h"
+#include "include/common/debug/draw.h"
+#include "include/common/debug/common.h"
 #include "load_mindir/load_model.h"
 #include "backend/graph_compiler/segment_runner.h"
 #include "backend/common/session/executor_manager.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "runtime/device/kernel_runtime_manager.h"
+#include "runtime/pynative/op_executor.h"
+#include "runtime/device/stream_synchronizer.h"
 
 #ifndef ENABLE_SECURITY
 #ifdef ENABLE_D
@@ -87,8 +89,8 @@
 #endif
 
 #ifdef ENABLE_DUMP_IR
-#include "debug/rdr/running_data_recorder.h"
-#include "debug/rdr/recorder_manager.h"
+#include "debug/rdr/graph_recorder.h"
+#include "include/common/debug/rdr/recorder_manager.h"
 #include "ir/cell.h"
 #endif
 
@@ -118,10 +120,6 @@ const char IR_TYPE_MINDIR[] = "mind_ir";
 
 GraphExecutorPyPtr GraphExecutorPy::executor_ = nullptr;
 std::mutex GraphExecutorPy::instance_lock_;
-#ifdef ENABLE_DEBUGGER
-bool GraphExecutorPy::debugger_terminate_ = false;
-bool GraphExecutorPy::exit_success_ = false;
-#endif
 
 std::unordered_map<abstract::AbstractBasePtrList, uint64_t, abstract::AbstractBasePtrListHasher,
                    abstract::AbstractBasePtrListEqual>
@@ -317,8 +315,6 @@ py::bool_ VerifyInputSignature(const py::list &input_signature, const py::tuple 
 
   return true;
 }
-
-GraphExecutorPy::GraphExecutorPy() {}
 
 ResourcePtr GraphExecutorPy::GetResource(const std::string &phase) {
   MS_LOG(DEBUG) << "Phase size:" << info_.size();
@@ -1150,14 +1146,10 @@ void GraphExecutorPy::ProcessVmArg(const py::tuple &args, const std::string &pha
 
 #ifdef ENABLE_DEBUGGER
 void GraphExecutorPy::TerminateDebugger() {
-  if (debugger_terminate_) {
+  if (Common::GetDebugTerminate()) {
     MS_LOG(INFO) << "Terminate debugger and clear resources!";
     ClearResAtexit();
-    if (exit_success_) {
-      exit(0);
-    } else {
-      exit(1);
-    }
+    exit(static_cast<int>(!Common::GetDebugExitSuccess()));
   }
 }
 #endif
@@ -1367,23 +1359,7 @@ bool InitExecDatasetVm(const std::string &queue_name, int64_t size, int64_t batc
   if (MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_MINDRT)) {
     const auto &mindrt_backend = std::dynamic_pointer_cast<compile::MindRTBackend>(backend);
     MS_EXCEPTION_IF_NULL(mindrt_backend);
-    auto context_ptr = MsContext::GetInstance();
-    MS_EXCEPTION_IF_NULL(context_ptr);
-    auto parallel_mode = parallel::ParallelContext::GetInstance()->parallel_mode();
-    auto is_parallel = (parallel_mode == parallel::kSemiAutoParallel || parallel_mode == parallel::kAutoParallel);
-    // Run in GRAPH_MODE if the func_graph is ms_function or the func_graph contain multi-subgraph.
-    bool pynative_switch_to_graph_mode = context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode &&
-                                         (!func_graph->is_bprop() || func_graph->manager()->func_graphs().size() > 1) &&
-                                         !is_parallel;
-    if (pynative_switch_to_graph_mode) {
-      MS_LOG(INFO) << "PyNative graph Compile and Run in GRAPH_MODE";
-      context_ptr->set_param<int>(MS_CTX_EXECUTION_MODE, kGraphMode);
-      SetRunMode(func_graph, mindrt_backend.get());
-    }
     auto &actor_info = mindrt_backend->CompileGraphs(func_graph);
-    if (pynative_switch_to_graph_mode) {
-      context_ptr->set_param<int>(MS_CTX_EXECUTION_MODE, kPynativeMode);
-    }
     VectorRef args;
     if (need_run) {
       VectorRef outputs;
@@ -1590,6 +1566,7 @@ void MemoryRecycle() {
 
 void ClearResAtexit() {
   MS_LOG(INFO) << "Pipeline clear all resource";
+  runtime::OpExecutor::GetInstance().WorkerJoin();
   // When the python process exits, the kernels on the device may not have finished executing.
   device::KernelRuntimeManager::Instance().WaitTaskFinishOnDevice();
   device::DeviceContextManager::GetInstance().WaitTaskFinishOnDevice();
@@ -1626,6 +1603,10 @@ void ClearResAtexit() {
   MS_LOG(INFO) << "Start clear kernel runtime...";
   device::KernelRuntimeManager::Instance().ClearRuntimeResource();
   MS_LOG(INFO) << "End clear kernel runtime.";
+
+  MS_LOG(INFO) << "Start Finalize StreamSynchronizer...";
+  device::StreamSynchronizer::GetInstance()->Finalize();
+  MS_LOG(INFO) << "End Finalize StreamSynchronizer...";
 
   PrimitivePy::ClearHookRes();
   ad::g_k_prims.clear();

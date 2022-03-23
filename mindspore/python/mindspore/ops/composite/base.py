@@ -22,7 +22,7 @@ from types import FunctionType
 from mindspore import context
 from ..._c_expression import GradOperation_, HyperMap_, Map_, MultitypeFuncGraph_, Tail_, Shard_, \
     TupleAdd_, TupleSlice_, UnpackCall_, ZipOperation_, ListAppend_, TupleGetItemTensor_, ListInsert_, \
-    ListSlice_, VmapOperation_
+    ListSlice_, VmapOperation_, TaylorOperation_
 from ...common import dtype as mstype
 from ...common.api import ms_function, _pynative_executor, _wrap_func
 from ..primitive import Primitive
@@ -401,6 +401,29 @@ class GradOperation(GradOperation_):
         return self.grad_fn
 
 
+class _TaylorOperation(TaylorOperation_):
+    """
+    Generate the higher order derivatives function for the input function.
+    """
+    def __init__(self):
+        """Initialize TaylorOperation."""
+        TaylorOperation_.__init__(self, 'taylorgrad')
+        self.grad_fn = None
+        self.fn = None
+
+    def __call__(self, fn):
+        if self.grad_fn is not None and self.fn == fn:
+            return self.grad_fn
+        taylor_grad_ = _TaylorOperation()
+        # If calling Grad in GRAPH_MODE or calling Grad in ms_function, do grad in GRAPH_MODE
+        @ms_function
+        def after_taylor_grad(*args):
+            return taylor_grad_(fn)(*args)
+        self.grad_fn = after_taylor_grad
+        self.fn = fn
+        return self.grad_fn
+
+
 class _Grad(GradOperation_):
     """
     A higher-order function which is used to generate the gradient function by position for the input function.
@@ -584,7 +607,7 @@ class MultitypeFuncGraph(MultitypeFuncGraph_):
         for sigs, fn in self.entries:
             if len(sigs) != len(types):
                 continue
-            if any(not mstype.issubclass_(type_, sig) for sig, type_ in zip(sigs, types)):
+            if any(not mstype._issubclass_(type_, sig) for sig, type_ in zip(sigs, types)):  # pylint: disable=W0212
                 continue
             output = fn(*args)
             return output
@@ -780,8 +803,14 @@ class Shard(Shard_):
 
     def __call__(self, fn, in_axes, out_axes, device="Ascend", level=0):
         if context.get_context("mode") != context.PYNATIVE_MODE or \
-            context.get_auto_parallel_context("parallel_mode") not in ["semi_auto_parallel", "auto_parallel"]:
-            raise AssertionError(f"'Shard' only supports semi_auto/auto parallel under PyNative mode")
+            context.get_auto_parallel_context("parallel_mode") not in ["auto_parallel"]:
+            raise AssertionError(f"'Shard' only supports auto parallel under PyNative mode")
+        if context.get_context("device_target") not in ["Ascend"]:
+            raise AssertionError(f"'Shard' now only supports 'Ascend'")
+        if context.get_auto_parallel_context("full_batch"):
+            raise AssertionError(f"'Shard' doesn't support 'full_batch'. Please set 'full_batch' as False")
+        if context.get_auto_parallel_context("search_mode") != "sharding_propagation":
+            raise AssertionError(f"'search_mode' must be 'sharding_propagation' for 'Shard'")
         if not isinstance(in_axes, tuple):
             raise TypeError(f"For 'Shard', the 'in_axes' should be a tuple, but got {type(in_axes).__name__}")
         if not isinstance(out_axes, tuple):

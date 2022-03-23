@@ -1,13 +1,13 @@
 mindspore.nn.ResizeBilinear
 ============================
 
-.. py:class:: mindspore.nn.ResizeBilinear
+.. py:class:: mindspore.nn.ResizeBilinear(half_pixel_centers=False)
 
     使用双线性插值调整输入Tensor为指定的大小。
 
     **参数：**
 
-    - **half_pixel_centers** (bool) - 是否几何中心对齐。如果设置为True, 那么`scale_factor`应该设置为False。默认值：False。
+    - **half_pixel_centers** (bool) - 是否几何中心对齐。如果设置为True, 那么 `scale_factor` 应该设置为False。默认值：False。
 
     **输入：**
 
@@ -27,8 +27,12 @@ mindspore.nn.ResizeBilinear
     - **TypeError** - `size` 不是tuple、list或None。
     - **TypeError** - `scale_factor` 既不是int也不是None。
     - **TypeError** - `align_corners` 不是bool。
+    - **TypeError** - `half_pixel_centers` 不是bool。
+    - **TypeError** - `align_corners` 和 `half_pixel_centers` 都为True。
+    - **TypeError** - `half_pixel_centers` 为True，且device_target不为Ascend。
     - **TypeError** - `x` 的数据类型既不是float16也不是float32。
     - **ValueError** - `size` 和 `scale_factor` 都为None或都不为None。
     - **ValueError** - `x` 的shape长度不等于4。
     - **ValueError** - `scale_factor` 是小于0的int。
     - **ValueError** - `size` 是长度不等于2的list或tuple。
+    

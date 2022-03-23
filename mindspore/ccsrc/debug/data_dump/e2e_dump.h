@@ -19,6 +19,7 @@
 
 #include <dirent.h>
 #include <map>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -29,6 +30,7 @@
 #ifdef ENABLE_D
 #include "proto/dump_data.pb.h"
 #endif
+#include "include/backend/visible.h"
 
 using mindspore::kernel::KernelLaunchInfo;
 #ifndef ENABLE_DEBUGGER
@@ -46,6 +48,7 @@ struct dump_data_t {
   int32_t sub_format;
   std::string in_out_str;
   uint32_t slot;
+  std::shared_ptr<tensor::Tensor> trans_buf{nullptr};
 };
 
 class E2eDump {
@@ -102,10 +105,9 @@ class E2eDump {
 
   static void DumpParameters(const session::KernelGraph *graph, const std::string &dump_path, const Debugger *debugger);
 
-  static void DumpGPUMemToFile(const std::string &file_path, const std::string &original_kernel_name,
-                               const device::DeviceAddress &addr, const ShapeVector &int_shapes,
-                               const TypeId &host_type, const TypeId &device_type, bool trans_flag, size_t slot,
-                               const Debugger *debugger);
+  static void DumpGPUMemToFile(const Debugger *debugger, const std::string &file_path, bool trans_flag,
+                               const device::DeviceAddress &addr, const std::string &original_kernel_name, size_t slot,
+                               const ShapeVector &int_shapes, const TypeId &host_type);
   static bool IsDeviceTargetGPU();
   static void DumpSingleAnfNode(const AnfNodePtr &anf_node, const size_t output_index, const std::string &dump_path,
                                 bool trans_flag, const Debugger *debugger);
@@ -116,13 +118,16 @@ class E2eDump {
 #ifdef ENABLE_D
   static nlohmann::json ParseOverflowInfo(char *data_ptr);
 
-  static bool ConvertFormatForTensorAndDump(const dump_data_t &dump_tensor_info);
+  static bool ConvertFormatForOneTensor(dump_data_t *dump_tensor_info);
 
-  static void ConvertFormatForTensors(const std::vector<dump_data_t> &dump_tensor_vec, uint32_t start_idx,
-                                      uint32_t end_idx);
+  static void ConvertFormatForTensors(std::vector<dump_data_t> *dump_tensor_vec, uint32_t start_idx, uint32_t end_idx);
+
+  static bool DumpTensorStatsIfNeeded(const dump_data_t &dump_tensor_info);
+
+  static bool DumpTensorDataIfNeeded(const dump_data_t &dump_tensor_info);
 #endif
 
-  inline static unsigned int starting_graph_id = INT32_MAX;
+  BACKEND_EXPORT inline static unsigned int starting_graph_id = INT32_MAX;
 };
 }  // namespace mindspore
 #endif  // MINDSPORE_MINDSPORE_CCSRC_DEBUG_DATA_DUMP_E_2_E_DUMP_UTIL_H_

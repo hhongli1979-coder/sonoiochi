@@ -83,6 +83,7 @@ using FuncGraphMap = OrderedMap<FuncGraphPtr, int>;
 
 const char FUNC_GRAPH_FLAG_IGNORE_VALUES[] = "ignore_values";
 const char FUNC_GRAPH_FLAG_DEFER_INLINE[] = "defer_inline";
+const char FUNC_GRAPH_FLAG_NO_INLINE[] = "no_inline";
 const char FUNC_GRAPH_FLAG_AFTER_BLOCK[] = "after_block";
 const char FUNC_GRAPH_FLAG_CORE[] = "core";
 const char FUNC_GRAPH_FLAG_K_GRAPH[] = "k_graph";
@@ -90,6 +91,7 @@ const char FUNC_GRAPH_ATTR_GRAPH_KERNEL[] = "graph_kernel";
 const char FUNC_GRAPH_FLAG_SPECIALIZE_PARAMETER[] = "spec_param";
 const char FUNC_GRAPH_OUTPUT_NO_RECOMPUTE[] = "output_no_recompute";
 const char FUNC_GRAPH_FLAG_FORCE_INLINE[] = "force_inline";
+const char FUNC_GRAPH_FLAG_DUMP[] = "dump";
 
 const char kFuncGraphFlagUndetermined[] = "Undeterminate";
 const char kFuncGraphFlagBackPropEntry[] = "BackPropEntry";
@@ -289,8 +291,6 @@ class MS_CORE_API FuncGraph : public deprecated::api::FuncGraph, public FuncGrap
 
   std::size_t hash() const override { return std::hash<const FuncGraph *>{}(this); }
 
-  void DumpFuncGraph(const std::string &path = "./func_graph.dot");
-
   bool operator==(const Value &other) const override {
     if (other.isa<FuncGraph>()) {
       return &other == this;
@@ -342,7 +342,6 @@ class MS_CORE_API FuncGraph : public deprecated::api::FuncGraph, public FuncGrap
 
   bool stub() const { return stub_; }
   void set_stub(bool stub) { stub_ = stub; }
-  static void set_drawer(const Drawer &drawer) { drawer_ = drawer; }
   std::shared_ptr<bool> switch_input() const { return switch_input_; }
   void set_switch_input(const std::shared_ptr<bool> &switch_input) { switch_input_ = switch_input; }
   std::shared_ptr<bool> switch_layer_input() const { return switch_layer_input_; }
@@ -366,6 +365,11 @@ class MS_CORE_API FuncGraph : public deprecated::api::FuncGraph, public FuncGrap
   const mindspore::HashSet<AnfNodePtr> &used_forward_nodes() const { return used_forward_nodes_; }
   void set_used_forward_nodes(const std::vector<AnfNodePtr> &used_forward_nodes);
   void ClearUsedForwardNodes() { used_forward_nodes_.clear(); }
+
+  bool is_tensor_condition_branch() const { return is_tensor_condition_branch_; }
+  void set_is_tensor_condition_branch(bool is_tensor_condition_branch) {
+    is_tensor_condition_branch_ = is_tensor_condition_branch;
+  }
 
  private:
   // Only used for func_graph manager to control resource free.
@@ -437,7 +441,6 @@ class MS_CORE_API FuncGraph : public deprecated::api::FuncGraph, public FuncGrap
   // CNode order which relates to origin code order.
   OrderedSet<CNodePtr> order_;
   bool stub_;
-  static Drawer drawer_;
   // Design switch_input and switch_layer_input as a ptr to
   // share between derived backpropagator and cloned graphs.
   std::shared_ptr<bool> switch_input_;
@@ -457,6 +460,8 @@ class MS_CORE_API FuncGraph : public deprecated::api::FuncGraph, public FuncGrap
   // forward nodes used in grad graph will be added to output for holding output values.
   bool modify_output_ = false;
   mindspore::HashSet<AnfNodePtr> used_forward_nodes_;
+  // If the func_graph is input of switch node, and the condition of switch is AbstractTensor, need set true.
+  bool is_tensor_condition_branch_ = false;
 };
 
 inline CNodePtr NewCNode(const std::vector<AnfNodePtr> &inputs, const FuncGraphPtr &fg) {

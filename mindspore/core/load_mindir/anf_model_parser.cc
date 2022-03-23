@@ -311,7 +311,7 @@ abstract::AbstractBasePtr MSANFModelParser::GetNodeAbstractFromAttrProtoWithType
       return BuildAbstractFunction(attr_proto);
     }
     default: {
-      MS_LOG(ERROR) << "Not support to get the abstract from AttrProto type: " << attr_proto.type();
+      MS_LOG(INFO) << "Not support to get the abstract from AttrProto type: " << attr_proto.type();
       return nullptr;
     }
   }
@@ -514,8 +514,8 @@ bool MSANFModelParser::GetTensorDataFromExternal(const mind_ir::TensorProto &ten
   }
   auto *tensor_data_buf = reinterpret_cast<uint8_t *>(tensor_info->data_c());
   MS_EXCEPTION_IF_NULL(tensor_data_buf);
-  auto ret = common::huge_memcpy_s(tensor_data_buf, tensor_info->data().nbytes(),
-                                   data + tensor_proto.external_data().offset(), tensor_proto.external_data().length());
+  auto ret = common::huge_memcpy(tensor_data_buf, tensor_info->data().nbytes(),
+                                 data + tensor_proto.external_data().offset(), tensor_proto.external_data().length());
   if (ret != 0) {
     MS_LOG(ERROR) << "Build parameter occur memcpy_s error.";
     return false;
@@ -1590,7 +1590,7 @@ FuncGraphPtr MSANFModelParser::Parse(const mind_ir::ModelProto &model_proto,
   anfnode_build_map_.clear();
 
   // Correct the null abstract for compatibility with previous versions.
-  if (!abstract_valid_) {
+  if (!abstract_valid_ && weights.empty()) {
     CorrectFuncGraph(dstGraph);
   }
   return dstGraph;

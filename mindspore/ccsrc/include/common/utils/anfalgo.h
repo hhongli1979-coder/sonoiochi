@@ -145,6 +145,7 @@ class COMMON_EXPORT AnfAlgo {
   static bool IsInplaceNode(const AnfNodePtr &node, const string &type);
   static bool IsGetNext(const NotNull<AnfNodePtr> &node);
   static bool IsNeedSkipNopOpAddr(const AnfNodePtr &node);
+  static bool IsNeedSkipNopOpExecution(const AnfNodePtr &node);
   static FuncGraphPtr GetValueNodeFuncGraph(const AnfNodePtr &node);
   static bool IsSwitchCall(const CNodePtr &call_node);
   static bool IsScalarInput(const CNodePtr &cnode, size_t index);
@@ -169,7 +170,7 @@ class COMMON_EXPORT AnfAlgo {
   static bool IsHostKernel(const CNodePtr &node);
   // return true if use cnode_input's abstract, false if use real_input's abstract
   static void AddArgList(AbstractBasePtrList *args_spec_list, const AnfNodePtr &cnode_input,
-                         const AnfNodePtr &real_input, size_t index);
+                         const AnfNodePtr &real_input);
   // Find real input nodes.
   static void GetAllFatherRealNode(const AnfNodePtr &anf_node, std::vector<AnfNodePtr> *result,
                                    std::set<AnfNodePtr> *visited);

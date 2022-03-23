@@ -29,6 +29,11 @@ void AbstractPSNode::StartHeartbeatTimer() {
       if (!DoHeartbeat()) {
         MS_LOG(WARNING)
           << "Heartbeat timeout, the tcp connection to scheduler is lost, please check the status of scheduler.";
+
+        if (CheckSchedulerTimeout()) {
+          MS_LOG(WARNING) << "Scheduler is Timeout, please recovery.";
+        }
+
         HandleHeartbeatTimeout();
       } else {
         UpdateSchedulerTime();
@@ -51,6 +56,9 @@ bool AbstractPSNode::DoHeartbeat() {
   HeartbeatMessage heartbeat_message;
   heartbeat_message.set_node_id(node_info_.node_id_);
   heartbeat_message.set_persistent_state(PersistentState::NOT_ENABLE_PERSIST);
+  heartbeat_message.set_has_address(true);
+  heartbeat_message.set_ip(node_info_.ip_);
+  heartbeat_message.set_port(node_info_.port_);
 
   // The worker role does not support disaster recovery currently.
   if (EnableRecovery() && role() == NodeRole::SERVER) {
@@ -93,7 +101,10 @@ bool AbstractPSNode::InitClientToScheduler() {
       }
     });
   client_to_scheduler_->Init();
-  client_to_scheduler_->set_connected_callback([&]() { is_connected_to_scheduler_ = true; });
+  client_to_scheduler_->set_connected_callback([&]() {
+    is_connected_to_scheduler_ = true;
+    MS_LOG(WARNING) << "The connection to scheduler has be established.";
+  });
 
   client_to_scheduler_->set_disconnected_callback([&]() {
     is_connected_to_scheduler_ = false;
@@ -109,8 +120,11 @@ bool AbstractPSNode::InitClientToScheduler() {
   });
   client_to_scheduler_thread_->detach();
 
-  // Timeout for waiting for the tcp connection to the scheduler.
-  uint32_t timeout = 10;
+  // Timeout for waiting for the tcp connection to the scheduler, 10 seconds in recovery mode, or 900 seconds for first
+  // build connection to scheduler.
+  const uint32_t timeout_for_reinit_in_recovery = 10;
+  uint32_t timeout = heartbeat_stopped_ ? timeout_for_reinit_in_recovery
+                                        : PSContext::instance()->cluster_config().cluster_available_timeout;
   bool wait_res = client_to_scheduler_->WaitConnected(timeout);
   if (!wait_res) {
     is_ready_ = true;
@@ -138,7 +152,7 @@ bool AbstractPSNode::HandleHeartbeatTimeout() {
 
     bool success = false;
     while (!success) {
-      MS_LOG(INFO) << "Trying to reconnect to the scheduler...";
+      MS_LOG(WARNING) << "Trying to reconnect to the scheduler...";
       success = InitClientToScheduler();
       if (success) {
         MS_LOG(INFO) << "Connection to the scheduler has been establised successfully.";

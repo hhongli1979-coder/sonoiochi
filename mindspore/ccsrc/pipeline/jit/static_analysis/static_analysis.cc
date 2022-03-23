@@ -21,6 +21,7 @@
 #include <mutex>
 #include <set>
 #include "abstract/abstract_value.h"
+#include "pipeline/jit/parse/resolve.h"
 #include "pipeline/jit/static_analysis/prim.h"
 #include "frontend/operator/ops.h"
 #include "utils/symbolic.h"
@@ -28,8 +29,8 @@
 #include "ir/func_graph_cloner.h"
 #include "pipeline/jit/parse/data_converter.h"
 #include "pipeline/jit/static_analysis/evaluator.h"
-#include "debug/trace.h"
-#include "debug/anf_ir_dump.h"
+#include "pipeline/jit/debug/trace.h"
+#include "include/common/debug/anf_ir_dump.h"
 #include "pipeline/jit/static_analysis/async_eval_result.h"
 
 namespace mindspore {
@@ -287,6 +288,20 @@ AbstractBasePtr AnalysisEngine::GetCNodeOperatorAbstract(const CNodePtr &cnode, 
   return possible_func;
 }
 
+void CheckInterpretedObject(const AbstractBasePtr &abs) {
+  static const auto support_fallback = common::GetEnv("MS_DEV_ENABLE_FALLBACK");
+  static const auto use_fallback = (support_fallback != "0");
+  if (!use_fallback) {
+    return;
+  }
+  auto value = abs->BuildValue();
+  if (value->isa<parse::InterpretedObject>()) {
+    MS_LOG(ERROR) << "Do not support " << value->ToString() << ". "
+                  << "\nIf you are using third-party modules, you can try setting: "
+                  << "'export MS_DEV_SUPPORT_MODULES=module1,module2,...'.";
+  }
+}
+
 EvalResultPtr AnalysisEngine::EvalCNode(const CNodePtr &cnode, const AnfNodeConfigPtr &conf) {
   MS_EXCEPTION_IF_NULL(conf);
   MS_EXCEPTION_IF_NULL(cnode);
@@ -298,6 +313,7 @@ EvalResultPtr AnalysisEngine::EvalCNode(const CNodePtr &cnode, const AnfNodeConf
 
   AbstractFunctionPtr func = dyn_cast<AbstractFunction>(possible_func);
   if (func == nullptr) {
+    CheckInterpretedObject(possible_func);
     MS_LOG(ERROR) << "Can not cast to a AbstractFunction from " << possible_func->ToString() << ".";
     MS_LOG(ERROR) << "It's called at: " << cnode->DebugString();
     MS_EXCEPTION(ValueError) << "This may be not defined, or it can't be a operator. Please check code.";
@@ -501,6 +517,14 @@ EvaluatorPtr AnalysisEngine::_GetEvaluatorFor(const std::shared_ptr<VmapTransfor
   return vmap_evaluator;
 }
 
+EvaluatorPtr AnalysisEngine::_GetEvaluatorFor(const std::shared_ptr<TaylorTransformedAbstractClosure> &func) {
+  MS_EXCEPTION_IF_NULL(func);
+  AbstractFunctionPtr func_orig = func->fn();
+  EvaluatorPtr evaluator_orig = GetEvaluatorFor(func_orig);
+  auto taylorevaluator = std::make_shared<TaylorEvaluator>(evaluator_orig, func_orig);
+  return taylorevaluator;
+}
+
 EvaluatorPtr AnalysisEngine::_GetEvaluatorFor(const std::shared_ptr<ShardTransformedAbstractClosure> &func) {
   MS_EXCEPTION_IF_NULL(func);
   AbstractFunctionPtr func_orig = func->fn();
@@ -548,6 +572,8 @@ EvaluatorPtr AnalysisEngine::_GetEvaluatorFor(const AbstractFunctionPtr &func) {
     return _GetEvaluatorFor(func->cast<std::shared_ptr<JTransformedAbstractClosure>>());
   } else if (func->isa<VmapTransformedAbstractClosure>()) {
     return _GetEvaluatorFor(func->cast<std::shared_ptr<VmapTransformedAbstractClosure>>());
+  } else if (func->isa<TaylorTransformedAbstractClosure>()) {
+    return _GetEvaluatorFor(func->cast<std::shared_ptr<TaylorTransformedAbstractClosure>>());
   } else if (func->isa<ShardTransformedAbstractClosure>()) {
     return _GetEvaluatorFor(func->cast<std::shared_ptr<ShardTransformedAbstractClosure>>());
   } else if (func->isa<VirtualAbstractClosure>()) {
@@ -716,9 +742,8 @@ std::string JoinBranchesFailedInfo(const AbstractBasePtr &spec, const AbstractBa
                                    const AnfNodePtr &node, const std::string &error_info) {
   constexpr int recursive_level = 2;
   std::ostringstream buffer;
-  buffer << "The return values of different branches do not join. \n"
-         << error_info << "\nFor more details, please refer to the FAQ at https://www.mindspore.cn.\n"
-         << "The abstract type of the return value of the current branch is " << spec->ToString()
+  buffer << "Cannot join the return values of different branches, perhaps you need to make them equal.\n"
+         << error_info << "\nThe abstract type of the return value of the current branch is " << spec->ToString()
          << ", and that of the previous branch is " << last_spec->ToString() << ".\n"
          << "The node is " << node->DebugString(recursive_level);
   if (node->isa<CNode>()) {

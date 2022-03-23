@@ -22,6 +22,7 @@ import hashlib
 import inspect
 import numpy as np
 from mindspore._c_expression import Oplib, typing
+from mindspore import context
 from mindspore.common import Tensor
 from mindspore.common import dtype as mstype
 from mindspore.ops import DataType
@@ -143,7 +144,7 @@ class Custom(ops.PrimitiveWithInfer):
             shape mechanic will be enabled.
 
         out_dtype (Union[function, :class:`mindspore.dtype`, tuple[:class:`mindspore.dtype`]]): The output data type
-            infer function or the value of output data type of `func`.
+            infer function or the value of output data type of `func`. Default: None.
 
             If func has single output, then the value of output shape is a `mindspore.dtype`.
 
@@ -216,7 +217,7 @@ class Custom(ops.PrimitiveWithInfer):
         >>> # In this case, the input func must be a function written in the Hybrid DSL
         >>> # and decorated by @ms_hybrid.
         >>> @ms_hybrid
-        >>> def outer_product_script(a, b):
+        ... def outer_product_script(a, b):
         ...     c = output_tensor(a.shape, a.dtype)
         ...     for i0 in range(a.shape[0]):
         ...         for i1 in range(b.shape[1]):
@@ -445,7 +446,7 @@ class Custom(ops.PrimitiveWithInfer):
         """Update information of func"""
         if callable(self.func):
             # For the func_type other then hybrid, get the original function if func is decorated
-            if "__wrapped__" in self.func.__dict__ and not self._is_ms_hybrid:
+            if "__wrapped__" in self.func.__dict__ and not self.func_type in ["hybrid", "pyfunc"]:
                 self.func = self.func.__dict__["__wrapped__"]
             # func name
             self.func_name = self.func.__name__
@@ -685,9 +686,14 @@ class Custom(ops.PrimitiveWithInfer):
                 self.add_prim_attr("primitive_target", "CPU")
         elif self.func_type == "julia":
             self.add_prim_attr("primitive_target", "CPU")
-            if registered_targets and registered_targets != ["CPU"]:
+            device_target = context.get_context('device_target')
+            if device_target == "CPU":
+                pass
+            elif device_target == "GPU" and registered_targets and registered_targets == ["CPU"]:
                 logger.warning("CustomJulia only supports CPU platform, but gets registered target as {}."
                                "We will run CustomJulia on CPU".format(registered_targets))
+            else:
+                raise ValueError("CustomJulia only supports CPU platform, but gets target as {}.".format(device_target))
 
     def _update_attr(self):
         """Add input_names, attr_names, primitive_target to primitive's attr."""

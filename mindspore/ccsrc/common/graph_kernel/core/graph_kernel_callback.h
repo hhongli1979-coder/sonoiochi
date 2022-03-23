@@ -28,6 +28,7 @@
 namespace mindspore::graphkernel {
 class Callback {
  public:
+  virtual ~Callback() = default;
   static Callback *Instance() { return instance_.get(); }
 
   /**
@@ -160,7 +161,7 @@ class Callback {
 
 class CallbackImplRegister {
  public:
-  explicit CallbackImplRegister(std::function<Callback *()> fn) { Callback::RegImpl(fn()); }
+  explicit CallbackImplRegister(const std::function<Callback *()> &fn) { Callback::RegImpl(fn()); }
   ~CallbackImplRegister() = default;
 
  protected:
@@ -169,6 +170,6 @@ class CallbackImplRegister {
 };
 
 #define GRAPH_KERNEL_CALLBACK_REGISTER(cls) \
-  static const CallbackImplRegister g_graphkernel_callback([]() { return static_cast<Callback *>(new cls()); })
+  const CallbackImplRegister g_graphkernel_callback([]() { return static_cast<Callback *>(new cls()); })
 }  // namespace mindspore::graphkernel
 #endif  // MINDSPORE_CCSRC_BACKEND_OPTIMIZER_GRAPH_KERNEL_CORE_GRAPH_KERNEL_CALLBACK_H_

@@ -20,6 +20,7 @@
 #include <csignal>
 #ifdef ENABLE_ARMOUR
 #include "fl/armour/secure_protocol/secret_sharing.h"
+#include "fl/armour/cipher/cipher_init.h"
 #endif
 #include "fl/server/round.h"
 #include "fl/server/model_store.h"
@@ -28,6 +29,7 @@
 #include "fl/server/distributed_metadata_store.h"
 #include "fl/server/distributed_count_service.h"
 #include "fl/server/kernel/round/round_kernel_factory.h"
+#include "ps/core/comm_util.h"
 
 namespace mindspore {
 namespace fl {
@@ -45,6 +47,11 @@ void SignalHandler(int signal) {
 
   MS_ERROR_IF_NULL_WO_RET_VAL(g_communicator_with_server);
   (void)g_communicator_with_server->Stop();
+}
+
+Server &Server::GetInstance() {
+  static Server instance;
+  return instance;
 }
 
 void Server::Initialize(bool use_tcp, bool use_http, uint16_t http_port, const std::vector<RoundConfig> &rounds_config,
@@ -190,7 +197,10 @@ bool Server::InitCommunicatorWithWorker() {
     communicators_with_worker_.push_back(tcp_comm);
   }
   if (use_http_) {
-    auto http_comm = server_node_->GetOrCreateHttpComm(server_node_->BoundIp(), http_port_, task_executor_);
+    std::string server_ip = "";
+    std::string interface = "";
+    ps::core::CommUtil::GetAvailableInterfaceAndIP(&interface, &server_ip);
+    auto http_comm = server_node_->GetOrCreateHttpComm(server_ip, http_port_, task_executor_);
     MS_EXCEPTION_IF_NULL(http_comm);
     communicators_with_worker_.push_back(http_comm);
   }
@@ -402,7 +412,7 @@ void Server::InitExecutor() {
   // so the required_cnt of these kernels must be the same as executor_threshold_.
   MS_LOG(INFO) << "Required count for push-type and pull-type kernels is " << executor_threshold_;
   Executor::GetInstance().Initialize(func_graph, executor_threshold_);
-  ModelStore::GetInstance().Initialize();
+  ModelStore::GetInstance().Initialize(server_node_->rank_id());
   // init weight memory to 0 after get model
   Executor::GetInstance().ResetAggregationStatus();
   return;
@@ -426,7 +436,11 @@ void Server::RegisterRoundKernel() {
     }
 
     // For some round kernels, the threshold count should be set.
-    round_kernel->InitKernel(round->threshold_count());
+    if (name == "reconstructSecrets") {
+      round_kernel->InitKernel(server_node_->server_num());
+    } else {
+      round_kernel->InitKernel(round->threshold_count());
+    }
     round->BindRoundKernel(round_kernel);
   }
   return;
@@ -457,6 +471,7 @@ void Server::StartCommunicator() {
   if (!communicator_with_server_->Start()) {
     MS_LOG(EXCEPTION) << "Starting communicator with server failed.";
   }
+
   DistributedMetadataStore::GetInstance().Initialize(server_node_);
   CollectiveOpsImpl::GetInstance().Initialize(server_node_);
   DistributedCountService::GetInstance().Initialize(server_node_, kLeaderServerRank);
@@ -500,6 +515,7 @@ void Server::Recover() {
   // Set the recovery handler to Iteration.
   MS_EXCEPTION_IF_NULL(iteration_);
   iteration_->set_recovery_handler(server_recovery_);
+  iteration_->set_instance_state(LocalMetaStore::GetInstance().curr_instance_state());
 }
 
 void Server::ProcessBeforeScalingOut() {
@@ -532,6 +548,11 @@ void Server::ProcessAfterScalingOut() {
   if (!Executor::GetInstance().ReInitForScaling()) {
     MS_LOG(WARNING) << "Executor reinitializing failed.";
   }
+#ifdef ENABLE_ARMOUR
+  if (!armour::CipherInit::GetInstance().ReInitForScaling()) {
+    MS_LOG(WARNING) << "CipherInit reinitializing failed.";
+  }
+#endif
   std::this_thread::sleep_for(std::chrono::milliseconds(kServerSleepTimeForNetworking));
   safemode_ = false;
 }
@@ -560,6 +581,11 @@ void Server::ProcessAfterScalingIn() {
   if (!Executor::GetInstance().ReInitForScaling()) {
     MS_LOG(WARNING) << "Executor reinitializing failed.";
   }
+#ifdef ENABLE_ARMOUR
+  if (!armour::CipherInit::GetInstance().ReInitForScaling()) {
+    MS_LOG(WARNING) << "CipherInit reinitializing failed.";
+  }
+#endif
   std::this_thread::sleep_for(std::chrono::milliseconds(kServerSleepTimeForNetworking));
   safemode_ = false;
 }

@@ -41,6 +41,7 @@ void PadAndShiftCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
                   << cum_sum_arr_shape.size() << ".";
   }
   cum_sum_size_ = cum_sum_arr_shape[0];
+  is_need_updateop_ = true;
 }
 
 bool PadAndShiftCpuKernelMod::Launch(const std::vector<kernel::AddressPtr> &inputs,
@@ -96,5 +97,7 @@ void PadAndShiftCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs
   }
   common::AnfAlgo::SetOutputInferTypeAndShape(dtypes, {out_shape}, node_.get());
 }
+
+MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, PadAndShift, PadAndShiftCpuKernelMod);
 }  // namespace kernel
 }  // namespace mindspore

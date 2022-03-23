@@ -36,13 +36,14 @@
 #include "plugin/device/ascend/hal/device/ascend_bucket.h"
 #include "common/util/error_manager/error_manager.h"
 #include "plugin/device/ascend/hal/device/ascend_memory_adapter.h"
+#include "backend/common/optimizer/common_backend_optimization.h"
 
 #ifndef ENABLE_SECURITY
 #include "debug/data_dump/dump_json_parser.h"
 #include "toolchain/adx_datadump_server.h"
 #include "toolchain/adx_datadump_callback.h"
-#include "debug/anf_ir_dump.h"
-#include "debug/dump_proto.h"
+#include "include/common/debug/anf_ir_dump.h"
+#include "include/common/debug/dump_proto.h"
 #include "debug/data_dump/e2e_dump.h"
 #include "debug/debugger/debugger_utils.h"
 #endif
@@ -53,8 +54,7 @@
 #include "debug/debugger/proto_exporter_stub.h"
 #endif
 #ifdef ENABLE_DUMP_IR
-#include "debug/rdr/running_data_recorder.h"
-#include "debug/rdr/recorder_manager.h"
+#include "include/common/debug/rdr/recorder_manager.h"
 #include "debug/rdr/graph_recorder.h"
 #endif
 
@@ -298,8 +298,6 @@ void AscendDeviceContext::Destroy() {
   graph_event_.clear();
   rank_id_ = 0;
   if (runtime_instance_) {
-    // TODO(lzlang): Destroy runtime instance after fully support MindRT, otherwise runtime will be destructed
-    // repeatedly. runtime_instance_->ReleaseDeviceRes();
     runtime_instance_ = nullptr;
   }
   AscendGraphOptimization::GetInstance().Reset();
@@ -410,7 +408,7 @@ void AscendDeviceContext::PreprocessBeforeRunGraph(const KernelGraphPtr &graph) 
     } else if (graph->is_dynamic_shape() && IsGraphMode()) {
       device::ascend::InsertAtomicCleanOps(graph->execution_order(), &node_atomics_);
       SetAtomicCleanToNodes(graph);  // graph mode may can do it too, instead of update execorder
-      opt::AscendDynamicShapeConvert(graph);
+      opt::DynamicShapeConvertPass(graph);
       AscendStreamAssign::GetInstance().AssignStream(NOT_NULL(graph));
       AssignOutputNopNodeDeviceAddress(graph);
       LaunchDeviceLibrary();
@@ -423,7 +421,6 @@ void AscendDeviceContext::PreprocessBeforeRunGraph(const KernelGraphPtr &graph) 
     MS_LOG(EXCEPTION) << "Preprocess failed before run graph " << graph->graph_id() << ", \nerror msg: " << e.what();
   }
 
-  // TODO(dsj): for ms_function running in graph_mode. should be delete later
   const std::vector<CNodePtr> &kernels = graph->execution_order();
   for (const auto &kernel : kernels) {
     common::AnfAlgo::SetNodeAttr(kAttrMSFunction, MakeValue(true), kernel);
@@ -725,7 +722,15 @@ void AscendDeviceContext::PreprocessBeforeRunSingleOpGraph(const KernelGraphPtr 
   LaunchDeviceLibrary();
 }
 
-void AscendDeviceContext::UpdateDynamicShape(const CNodePtr &kernel) const {}
+void AscendDeviceContext::UpdateDynamicShape(const CNodePtr &kernel) const {
+  MS_EXCEPTION_IF_NULL(kernel);
+  if (!(common::AnfAlgo::GetBooleanAttr(kernel, kAttrMSFunction))) {
+    auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
+    MS_EXCEPTION_IF_NULL(kernel_mod);
+    kernel_mod->InferOp();
+    kernel_mod->InitOp();
+  }
+}
 
 std::shared_ptr<Bucket> AscendDeviceContext::CreateBucket(uint32_t bucket_id, uint32_t bucket_size) const {
   auto bucket = std::make_shared<AscendBucket>(bucket_id, bucket_size);
@@ -825,7 +830,6 @@ bool AscendDeviceContext::LaunchKernel(const CNodePtr &kernel, const vector<Addr
 
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  // TODO(dsj): for ms_function running in graph_mode. should be delete later
   if (!is_dynamic_shape || !(common::AnfAlgo::GetBooleanAttr(kernel, kAttrMSFunction))) {
     std::lock_guard<std::mutex> locker(launch_mutex_);
     // launch atomic clean
@@ -840,26 +844,24 @@ bool AscendDeviceContext::LaunchKernel(const CNodePtr &kernel, const vector<Addr
     MemoryCopyAsync(kernel, real_inputs, outputs);
   } else {
     MS_LOG(DEBUG) << "Launch kernel " << kernel->fullname_with_scope();
-    // TODO(dsj): for ms_function running in graph_mode. should be delete later
     if (is_dynamic_shape && !(common::AnfAlgo::GetBooleanAttr(kernel, kAttrMSFunction))) {
-      kernel::AscendKernelMod *ascend_kernel = dynamic_cast<kernel::AscendKernelMod *>(kernel_mod);
-      MS_EXCEPTION_IF_NULL(ascend_kernel);
-      ascend_kernel->InitDynamicKernel(kernel, GetKernelStream(kernel));
-      auto dynamic_kernel = ascend_kernel->DynamicKernel();
-      MS_EXCEPTION_IF_NULL(dynamic_kernel);
-      dynamic_kernel->InferShape();
-      dynamic_kernel->UpdateArgs();
-      dynamic_kernel->Execute();
-      dynamic_kernel->PostExecute();
+      ret = kernel_mod->Launch(real_inputs, workspace, outputs, GetKernelStream(kernel));
+      if (!ret) {
+        MS_LOG(ERROR) << "Launch kernel failed, kernel full name: " << kernel->fullname_with_scope();
+        return false;
+      }
+      kernel_mod->UpdateOp();
     } else {
       auto stream = GetKernelStream(kernel);
 #ifndef ENABLE_SECURITY
       auto profiler_inst = profiler::ascend::PynativeProfiler::GetInstance();
-      (void)profiler_inst->OpDataProducerBegin(runtime_instance_, stream, kernel->fullname_with_scope());
+      MS_EXCEPTION_IF_NULL(profiler_inst);
+      std::thread::id t_id = std::this_thread::get_id();
+      (void)profiler_inst->OpDataProducerBegin(runtime_instance_, stream, t_id, kernel->fullname_with_scope());
 #endif
       ret = kernel_mod->Launch(real_inputs, workspace, outputs, stream);
 #ifndef ENABLE_SECURITY
-      (void)profiler_inst->OpDataProducerEnd();
+      (void)profiler_inst->OpDataProducerEnd(t_id);
 #endif
       if (!ret) {
         MS_LOG(ERROR) << "Launch kernel failed, kernel full name: " << kernel->fullname_with_scope();
@@ -932,6 +934,18 @@ void AscendDeviceContext::InsertEventBeforeRunTask(const KernelGraphPtr &graph) 
   compute_event->RecordEvent();
   compute_event->WaitEvent();
   graph_event_[graph->graph_id()] = compute_event;
+}
+
+DeviceAddressPtr AscendDeviceContext::CreateDeviceAddress(void *const device_ptr, size_t device_size,
+                                                          const string &format, TypeId type_id,
+                                                          const ShapeVector &shape) const {
+  auto device_address = std::make_shared<AscendDeviceAddress>(
+    device_ptr, device_size, format, type_id, device_context_key_.device_name_, device_context_key_.device_id_);
+  if (shape.empty()) {
+    MS_LOG(DEBUG) << "shape size is empty.";
+  }
+  device_address->set_host_shape(shape);
+  return device_address;
 }
 
 MS_REGISTER_DEVICE(kAscendDevice, AscendDeviceContext);

@@ -13,19 +13,20 @@
 # limitations under the License.
 # ============================================================================
 """utility functions for mindspore.scipy st tests"""
+import platform
 from typing import List
-from functools import cmp_to_key, partial
+from functools import cmp_to_key
 
 import numpy as onp
-import scipy as osp
 import scipy.sparse.linalg
+from scipy.linalg import eigvals
 from mindspore import Tensor, CSRTensor
 import mindspore.ops as ops
 import mindspore.numpy as mnp
 from mindspore.common import dtype as mstype
 
 
-def to_tensor(obj, dtype=None):
+def to_tensor(obj, dtype=None, indice_dtype=onp.int32):
     """
     This function is used to initialize Tensor or CSRTensor.
     'obj' can be three type:
@@ -39,19 +40,33 @@ def to_tensor(obj, dtype=None):
         if tensor_type == "Tensor":
             obj = onp.array(obj)
         elif tensor_type == "CSRTensor":
-            obj = osp.sparse.csr_matrix(obj)
+            obj = scipy.sparse.csr_matrix(obj)
 
     if dtype is None:
         dtype = obj.dtype
 
     if isinstance(obj, onp.ndarray):
-        tensor_fn = partial(Tensor, input_data=obj.astype(dtype))
-    else:
-        tensor_fn = partial(CSRTensor, indptr=Tensor(obj.indptr), indices=Tensor(obj.indices),
-                            values=Tensor(obj.data.astype(dtype)), shape=obj.shape)
+        obj = Tensor(obj.astype(dtype))
+    elif isinstance(obj, scipy.sparse.csr_matrix):
+        obj = CSRTensor(indptr=Tensor(obj.indptr.astype(indice_dtype)),
+                        indices=Tensor(obj.indices.astype(indice_dtype)),
+                        values=Tensor(obj.data.astype(dtype)),
+                        shape=obj.shape)
 
-    res = tensor_fn()
-    return res
+    return obj
+
+
+def to_ndarray(obj, dtype=None):
+    if isinstance(obj, Tensor):
+        obj = obj.asnumpy()
+    elif isinstance(obj, CSRTensor):
+        obj = scipy.sparse.csr_matrix((obj.values.asnumpy(), obj.indices.asnumpy(), obj.indptr.asnumpy()),
+                                      shape=obj.shape)
+        obj = obj.toarray()
+
+    if dtype is not None:
+        obj = obj.astype(dtype)
+    return obj
 
 
 def match_array(actual, expected, error=0, err_msg=''):
@@ -113,24 +128,18 @@ def create_sym_pos_matrix(shape, dtype):
             'Symmetric positive definite matrix must be a square matrix, but has shape: ', shape)
 
     n = shape[-1]
-    x = onp.random.random(shape)
-    return (onp.matmul(x, x.T) + onp.eye(n)).astype(dtype)
+    count = 0
+    while count < 100:
+        x = onp.random.random(shape).astype(dtype)
+        a = (onp.matmul(x, x.T) + onp.eye(n)).astype(dtype)
+        count += 1
+        if onp.min(eigvals(a)) > 0:
+            return a
+    raise ValueError('Symmetric positive definite matrix create failed')
 
 
-def create_sym_pos_sparse_matrix(shape, dtype, indice_dtype=onp.int32):
-    if len(shape) != 2 or shape[0] != shape[1]:
-        raise ValueError(
-            'Symmetric positive definite matrix must be a square matrix, but has shape: ', shape)
-
-    n = shape[-1]
-    indptr = onp.arange(n + 1).astype(indice_dtype)
-    indices = onp.arange(n).astype(indice_dtype)
-    values = onp.random.random(n).astype(dtype)
-    return scipy.sparse.csr_matrix((values, indices, indptr), shape=shape)
-
-
-def gradient_check(x, net, epsilon=1e-3, enumerate_fn=onp.ndenumerate):
-    # some utils
+def gradient_check(x, net, epsilon=1e-3, symmetric=False, enumerate_fn=onp.ndenumerate):
+    # Some utils
     def _tensor_to_numpy(arg: List[Tensor]) -> List[onp.ndarray]:
         return [_arg.asnumpy() for _arg in arg]
 
@@ -148,12 +157,12 @@ def gradient_check(x, net, epsilon=1e-3, enumerate_fn=onp.ndenumerate):
     if isinstance(x, Tensor):
         x = [x]
 
-    # using automatic differentiation to calculate gradient
+    # Using automatic differentiation to calculate gradient
     grad_net = ops.GradOperation(get_all=True)(net)
     x_grad = grad_net(*x)
     x_grad = _tensor_to_numpy(x_grad)
 
-    # using the definition of a derivative to calculate gradient
+    # Using the definition of a derivative to calculate gradient
     x = _tensor_to_numpy(x)
     x_grad_approx = [onp.zeros_like(_x) for _x in x_grad]
     for outer, _x in enumerate(x):
@@ -168,6 +177,8 @@ def gradient_check(x, net, epsilon=1e-3, enumerate_fn=onp.ndenumerate):
             x = _add_value(x, outer, inner, epsilon)
             x_grad_approx = _add_value(x_grad_approx, outer, inner, y_grad)
 
+    if symmetric:
+        x_grad_approx = [0.5 * (_x_grad + _x_grad.conj().T) for _x_grad in x_grad_approx]
     x_grad = _flatten(x_grad)
     x_grad_approx = _flatten(x_grad_approx)
     numerator = onp.linalg.norm(x_grad - x_grad_approx)
@@ -210,3 +221,7 @@ def compare_eigen_decomposition(src_res, tgt_res, compute_v, rtol, atol):
         phases = onp.sum(sv.conj() * mv, -2, keepdims=True)
         sv = phases / onp.abs(phases) * sv
         assert onp.allclose(sv, mv, rtol=rtol, atol=atol)
+
+
+def get_platform():
+    return platform.system().lower()

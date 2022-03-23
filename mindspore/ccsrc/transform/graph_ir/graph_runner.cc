@@ -46,7 +46,6 @@ std::shared_ptr<ge::Session> GraphRunner::NewSession(const SessionOptions &sess_
     ret = std::make_shared<ge::Session>(sess_options);
     if (ret == nullptr) {
       MS_LOG(EXCEPTION) << "Create GE session failed!";
-      return nullptr;
     }
     MS_LOG(INFO) << "Create new GE session success!";
     return ret;
@@ -79,12 +78,10 @@ GraphRunner::GraphRunner(const GraphRunnerOptions &options)
     // register the callback function
     if (sess_->RegisterCallBackFunc(callbacks::kCheckPoint, callbacks::CheckpointSaveCallback) != ge::GRAPH_SUCCESS) {
       MS_LOG(EXCEPTION) << "register callback failed!";
-      return;
     }
 
     if (sess_->RegisterCallBackFunc(callbacks::kSummary, callbacks::SummarySaveCallback) != ge::GRAPH_SUCCESS) {
       MS_LOG(EXCEPTION) << "register summary callback failed!";
-      return;
     }
   }
 #endif
@@ -106,7 +103,7 @@ GraphRunner::GraphRunner(const GraphRunnerOptions &options)
     }
     MS_LOG(INFO) << "Add the graph " << (*it).name_ << " to GE, it's id is: " << (*it).id_;
     graph_manager_.AddSavedGraphs(std::to_string(it->id_));
-    (void)sess_->AddGraph(it->id_, *(it->graph_ptr_), it->options_);
+    (void)sess_->AddGraph(static_cast<uint32_t>(it->id_), *(it->graph_ptr_), it->options_);
   }
 #endif
 }
@@ -150,7 +147,7 @@ Status GraphRunner::RunGraph(const RunOptions &options, const std::vector<GeTens
       MS_LOG(ERROR) << "The GE session is null, can't run the graph!";
       return Status::FAILED;
     }
-    ge::Status ret = sess_->RunGraph(wrap_ptr->id_, ge_inputs, ge_outputs);
+    ge::Status ret = sess_->RunGraph(static_cast<uint32_t>(wrap_ptr->id_), ge_inputs, ge_outputs);
     if (ret != ge::GRAPH_SUCCESS) {
       MS_LOG(ERROR) << "Call GE RunGraph Failed, ret is: " << ret;
       return Status::FAILED;
@@ -211,7 +208,7 @@ Status GraphRunner::RunGraph(const RunOptions &options, const std::vector<MeTens
     for (auto &it : ge_outputs) {
       auto tensor = TransformUtil::ConvertGeTensor(it);
       if (tensor != nullptr) {
-        outputs->emplace_back(tensor);
+        (void)outputs->emplace_back(tensor);
       }
     }
     MS_LOG(INFO) << "Return Me tensor outputs num is: " << outputs->size();

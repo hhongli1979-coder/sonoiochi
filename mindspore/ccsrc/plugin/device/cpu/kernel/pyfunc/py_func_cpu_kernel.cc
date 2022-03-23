@@ -22,8 +22,8 @@
 #include "Eigen/src/Core/arch/CUDA/Half.h"
 #include "abstract/utils.h"
 #include "plugin/device/cpu/hal/device/cpu_common.h"
-#include "pybind_api/ir/tensor_py.h"
-#include "plugin/device/cpu/kernel/cpu_kernel_factory.h"
+#include "include/common/utils/python_adapter.h"
+#include "plugin/factory/ms_factory.h"
 
 namespace mindspore {
 namespace kernel {
@@ -134,7 +134,8 @@ void ScalarToRawMemory(const py::object &obj, const TypeId &type, const AddressP
 }
 
 void ArrayToRawMemory(const py::array &array, const AddressPtr &address) {
-  if (static_cast<unsigned int>(array.flags()) & pybind11::detail::npy_api::NPY_ARRAY_C_CONTIGUOUS_) {
+  if (static_cast<unsigned int>(array.flags()) &
+      static_cast<unsigned int>(pybind11::detail::npy_api::NPY_ARRAY_C_CONTIGUOUS_)) {
     const py::buffer_info &buf_info = array.request();
     CHECK_RET_WITH_EXCEPT(
       memcpy_s(address->addr, address->size, buf_info.ptr, LongToSize(buf_info.size * buf_info.itemsize)), EOK,
@@ -181,7 +182,7 @@ py::tuple RawMemoryToPyObjects(const std::vector<AddressPtr> &inputs, const PyFu
         const tensor::TensorPtr &tensor = input_tensors[i];
         CHECK_RET_WITH_EXCEPT(memcpy_s(tensor->data_c(), tensor->Size(), inputs[i]->addr, inputs[i]->size), EOK,
                               "memcpy failed.");
-        result[i] = tensor::TensorPy::AsNumpy(*tensor);
+        result[i] = python_adapter::PyAdapterCallback::TensorToNumpy(*tensor);
         break;
       }
       default:
@@ -355,6 +356,6 @@ py::function PyFuncCpuKernelMod::GetPythonFunc() {
   return py_func_obj.cast<py::function>();
 }
 
-MS_REG_CPU_KERNEL(PyFunc, KernelAttr(), PyFuncCpuKernelMod)
+MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, PyFunc, PyFuncCpuKernelMod);
 }  // namespace kernel
 }  // namespace mindspore

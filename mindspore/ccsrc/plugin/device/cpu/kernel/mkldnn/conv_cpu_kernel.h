@@ -34,9 +34,6 @@ class ConvCpuKernelMod : public MKLCpuKernelMod {
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs) override;
 };
-
-MS_REG_CPU_KERNEL(Conv2D, KernelAttr(), ConvCpuKernelMod);
-MS_REG_CPU_KERNEL(Conv3D, KernelAttr(), ConvCpuKernelMod);
 }  // namespace kernel
 }  // namespace mindspore
 

@@ -26,14 +26,17 @@ class LambdaCallback(Callback):
     Note that each stage of callbacks expects one positional arguments: `run_context`.
 
     Args:
-        epoch_begin: called at the beginning of every epoch.
-        epoch_end: called at the end of every epoch.
-        step_begin: called at the beginning of every batch.
-        step_end: called at the end of every batch.
-        begin: called at the beginning of model train/eval.
-        end: called at the end of model train/eval.
+        epoch_begin (Function): called at the beginning of every epoch.
+        epoch_end (Function): called at the end of every epoch.
+        step_begin (Function): called at the beginning of every batch.
+        step_end (Function): called at the end of every batch.
+        begin (Function): called at the beginning of model train/eval.
+        end (Function): called at the end of model train/eval.
 
-    Example:
+    Examples:
+        >>> import numpy as np
+        >>> import mindspore.dataset as ds
+        >>> from mindspore.train.callback import LambdaCallback
         >>> from mindspore import Model, nn
         >>> data = {"x": np.float32(np.random.rand(64, 10)), "y": np.random.randint(0, 5, (64,))}
         >>> train_dataset = ds.NumpySlicesDataset(data=data).batch(32)

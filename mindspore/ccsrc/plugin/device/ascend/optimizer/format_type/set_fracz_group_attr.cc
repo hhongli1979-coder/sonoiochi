@@ -87,7 +87,7 @@ bool HasFraczGroupAttrAndSet(const AnfNodePtr &node, size_t index, int64_t group
       if (common::AnfAlgo::HasNodeAttr(kAttrFracZGroupIdx, cnode)) {
         fz_group_idx = common::AnfAlgo::GetNodeAttr<std::vector<int64_t>>(cnode, kAttrFracZGroupIdx);
         if (input_num > fz_group_idx.size()) {
-          fz_group_idx.insert(fz_group_idx.begin(), input_num - fz_group_idx.size(), 1);
+          (void)fz_group_idx.insert(fz_group_idx.begin(), input_num - fz_group_idx.size(), 1);
         }
         if (fz_group_idx[index] == 1) {
           fz_group_idx[index] = groups;
@@ -146,10 +146,10 @@ std::vector<KernelWithIndex> GetCNodeNeighborFraczNodes(const FuncGraphManagerPt
     if (AnfAlgo::GetOutputFormat(cnode, i) == kOpFormat_FRAC_Z) {
       auto output = GetOutputItem(manager, cnode, groups, i);
       if (output != nullptr) {
-        std::transform(node_user[output].begin(), node_user[output].end(), std::back_inserter(ret),
-                       [](KernelWithIndex node_index) {
-                         return KernelWithIndex{node_index.first, node_index.second - 1};
-                       });
+        (void)std::transform(node_user[output].begin(), node_user[output].end(), std::back_inserter(ret),
+                             [](KernelWithIndex node_index) {
+                               return KernelWithIndex{node_index.first, node_index.second - 1};
+                             });
       }
     }
   }
@@ -177,10 +177,10 @@ std::vector<KernelWithIndex> GetNeighborFraczNodes(const FuncGraphManagerPtr &ma
     (void)ret.emplace_back(cnode->input(index + 1), index);
     auto output = GetOutputItem(manager, cnode, groups, index);
     if (output != nullptr) {
-      std::transform(node_user[output].begin(), node_user[output].end(), std::back_inserter(ret),
-                     [](KernelWithIndex node_index) {
-                       return KernelWithIndex{node_index.first, node_index.second - 1};
-                     });
+      (void)std::transform(node_user[output].begin(), node_user[output].end(), std::back_inserter(ret),
+                           [](KernelWithIndex node_index) {
+                             return KernelWithIndex{node_index.first, node_index.second - 1};
+                           });
     }
   } else {
     ret = GetCNodeNeighborFraczNodes(manager, cnode, index, groups);
@@ -205,7 +205,7 @@ bool SetAttrFraczGroup(const FuncGraphPtr &func_graph, const CNodePtr &cnode) {
       continue;
     }
     auto next_nodes = GetNeighborFraczNodes(manager, node_index.first, node_index.second, groups);
-    std::copy(next_nodes.begin(), next_nodes.end(), std::back_inserter(todo));
+    (void)std::copy(next_nodes.begin(), next_nodes.end(), std::back_inserter(todo));
   }
   return true;
 }
@@ -229,7 +229,7 @@ bool SetAttrFraczGroup(const FuncGraphPtr &func_graph, const ParameterPtr &param
       continue;
     }
     auto next_nodes = GetNeighborFraczNodes(manager, node_index.first, node_index.second, groups);
-    std::copy(next_nodes.begin(), next_nodes.end(), std::back_inserter(todo));
+    (void)std::copy(next_nodes.begin(), next_nodes.end(), std::back_inserter(todo));
   }
   return true;
 }

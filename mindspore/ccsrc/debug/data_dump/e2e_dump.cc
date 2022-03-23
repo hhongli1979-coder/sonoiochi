@@ -26,8 +26,8 @@
 #include <vector>
 #include "debug/data_dump/dump_json_parser.h"
 #include "runtime/device/ms_device_shape_transfer.h"
-#include "debug/anf_ir_utils.h"
-#include "debug/common.h"
+#include "include/common/debug/anf_dump_utils.h"
+#include "include/common/debug/common.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "utils/ms_context.h"
@@ -124,15 +124,14 @@ bool E2eDump::IsDeviceTargetGPU() {
  * Runtime category: Old runtime, MindRT.
  * Description: This function is for dumping tensor in memory to disk in GPU machine.
  */
-void E2eDump::DumpGPUMemToFile(const std::string &file_path, const std::string &original_kernel_name,
-                               const device::DeviceAddress &addr, const ShapeVector &int_shapes,
-                               const TypeId &host_type, const TypeId &device_type, bool trans_flag, size_t slot,
-                               const Debugger *debugger) {
+void E2eDump::DumpGPUMemToFile(const Debugger *debugger, const std::string &file_path, bool trans_flag,
+                               const device::DeviceAddress &addr, const std::string &original_kernel_name, size_t slot,
+                               const ShapeVector &int_shapes, const TypeId &host_type) {
 #ifdef ENABLE_DEBUGGER
   auto format = kOpFormat_DEFAULT;
   MS_EXCEPTION_IF_NULL(debugger);
-  auto ret = debugger->DumpTensorToFile(original_kernel_name, trans_flag, file_path, format, int_shapes, host_type,
-                                        device_type, addr.format(), slot);
+  auto ret = debugger->DumpTensorToFile(file_path, trans_flag, format, addr.format(), original_kernel_name, slot,
+                                        int_shapes, host_type);
   if (!ret) {
     MS_LOG(INFO) << "DumpTensorToFile Failed: flag:" << trans_flag << ", path:" << file_path
                  << ", host_format:" << format;
@@ -189,7 +188,6 @@ void E2eDump::DumpOutputImpl(const CNodePtr &node, bool trans_flag, const std::s
     ShapeVector int_shapes;
     GetDumpIntShape(node, j, NOT_NULL(&int_shapes), trans_flag);
     auto type = common::AnfAlgo::GetOutputInferDataType(node, j);
-    auto device_type = AnfAlgo::GetOutputDeviceDataType(node, j);
     std::string op_type = common::AnfAlgo::GetCNodeName(node);
     std::string op_name = GetOpNameWithoutScope(*kernel_name);
     uint32_t task_id = 0;
@@ -205,8 +203,7 @@ void E2eDump::DumpOutputImpl(const CNodePtr &node, bool trans_flag, const std::s
     }
     if (DumpJsonParser::GetInstance().IsTensorDump()) {
       if (IsDeviceTargetGPU()) {
-        DumpGPUMemToFile(file_path, GetKernelNodeName(node), *addr, int_shapes, type, device_type, trans_flag, j,
-                         debugger);
+        DumpGPUMemToFile(debugger, file_path, trans_flag, *addr, GetKernelNodeName(node), j, int_shapes, type);
       } else {
         DumpMemToFile(file_path, *addr, int_shapes, type, trans_flag);
       }
@@ -286,7 +283,7 @@ std::shared_ptr<device::DeviceAddress> CreateAscendDeviceAddress(const KernelLau
     device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({kAscendDevice, device_id});
   auto format = kOpFormat_DEFAULT;
   MS_EXCEPTION_IF_NULL(addr_ptr);
-  return device_context->CreateDeviceAddress(addr_ptr->addr, addr_ptr->size, format, type);
+  return device_context->CreateDeviceAddress(addr_ptr->addr, addr_ptr->size, format, type, ShapeVector());
 }
 
 void E2eDump::DumpInputImpl(const CNodePtr &node, bool trans_flag, const std::string &dump_path,
@@ -312,7 +309,6 @@ void E2eDump::DumpInputImpl(const CNodePtr &node, bool trans_flag, const std::st
     ShapeVector int_shapes;
     GetDumpIntShape(input, index, NOT_NULL(&int_shapes), trans_flag);
     auto type = common::AnfAlgo::GetOutputInferDataType(input, index);
-    auto device_type = AnfAlgo::GetOutputDeviceDataType(input, index);
     std::string op_type = common::AnfAlgo::GetCNodeName(node);
     std::string op_name = GetOpNameWithoutScope(*kernel_name);
     uint64_t timestamp = GetTimeStamp();
@@ -329,7 +325,7 @@ void E2eDump::DumpInputImpl(const CNodePtr &node, bool trans_flag, const std::st
     }
     if (DumpJsonParser::GetInstance().IsTensorDump()) {
       if (IsDeviceTargetGPU()) {
-        DumpGPUMemToFile(file_path, tensor_name, *addr, int_shapes, type, device_type, trans_flag, slot, debugger);
+        DumpGPUMemToFile(debugger, file_path, trans_flag, *addr, tensor_name, slot, int_shapes, type);
       } else if (Debugger::GetInstance()->GetAscendKernelByKernelFlag()) {
         // load address from launch_info when it's Ascend Kernel by kernel mode.
         auto ascend_device_addr = CreateAscendDeviceAddress(launch_info, j, type);
@@ -402,7 +398,6 @@ void E2eDump::DumpSingleAnfNode(const AnfNodePtr &anf_node, const size_t output_
   ShapeVector int_shapes;
   GetDumpIntShape(anf_node, output_index, NOT_NULL(&int_shapes), trans_flag);
   auto type = common::AnfAlgo::GetOutputInferDataType(anf_node, output_index);
-  auto device_type = AnfAlgo::GetOutputDeviceDataType(anf_node, output_index);
   uint64_t timestamp = GetTimeStamp();
   uint32_t task_id = 0;
   uint32_t stream_id = 0;
@@ -414,7 +409,7 @@ void E2eDump::DumpSingleAnfNode(const AnfNodePtr &anf_node, const size_t output_
       (void)stat_dump.DumpTensorStatsToFile(node_name, dump_path, debugger);
     }
     if (dump_json_parser.IsTensorDump()) {
-      DumpGPUMemToFile(file_path, node_name, *addr, int_shapes, type, device_type, trans_flag, 0, debugger);
+      DumpGPUMemToFile(debugger, file_path, trans_flag, *addr, node_name, 0, int_shapes, type);
     }
   } else {
     DumpMemToFile(file_path, *addr, int_shapes, type, trans_flag);
@@ -457,7 +452,7 @@ void E2eDump::DumpSingleParameterNode(const AnfNodePtr &anf_node, const std::str
       (void)stat_dump.DumpTensorStatsToFile(node_name, dump_path, debugger);
     }
     if (dump_json_parser.IsTensorDump()) {
-      DumpGPUMemToFile(file_path, node_name, *addr, int_shapes, type, device_type, trans_flag, 0, debugger);
+      DumpGPUMemToFile(debugger, file_path, trans_flag, *addr, node_name, 0, int_shapes, type);
     }
   } else {
     DumpMemToFile(file_path, *addr, int_shapes, type, trans_flag);
@@ -766,35 +761,48 @@ void E2eDump::DumpTensorToFile(const std::string &dump_path, const debugger::dum
   if (dump_tensor_vec.empty()) {
     return;
   }
-  auto default_num_workers = std::max<uint32_t>(1, std::thread::hardware_concurrency() / 4);
-  auto num_threads = std::min<uint32_t>(default_num_workers, dump_tensor_vec.size());
-  uint32_t task_size = dump_tensor_vec.size() / num_threads;
-  uint32_t remainder = dump_tensor_vec.size() % num_threads;
-  std::vector<std::thread> threads;
-  threads.reserve(num_threads);
-  MS_LOG(INFO) << "Number of threads used for A+M dump: " << num_threads;
-  for (size_t t = 0; t < threads.capacity(); t++) {
-    uint32_t start_idx = t * task_size;
-    uint32_t end_idx = start_idx + task_size - 1;
-    if (t == num_threads - 1) {
-      end_idx += remainder;
+  constexpr int kMaxTensorSize = 1048576;
+  if (offset <= kMaxTensorSize) {
+    // If the total tensor size is less than 1Mb, do it in single thread.
+    ConvertFormatForTensors(&dump_tensor_vec, 0, dump_tensor_vec.size() - 1);
+  } else {
+    // In multi_thread process, we only use 1/4 of the total concurrent threads.
+    uint32_t ratio_divider = 4;
+    auto default_num_workers = std::max<uint32_t>(1, std::thread::hardware_concurrency() / ratio_divider);
+    auto num_threads = std::min<uint32_t>(default_num_workers, dump_tensor_vec.size());
+    uint32_t task_size = dump_tensor_vec.size() / num_threads;
+    uint32_t remainder = dump_tensor_vec.size() % num_threads;
+    std::vector<std::thread> threads;
+    threads.reserve(num_threads);
+    MS_LOG(INFO) << "Number of threads used for A+M dump: " << num_threads;
+    for (size_t t = 0; t < threads.capacity(); t++) {
+      uint32_t start_idx = t * task_size;
+      uint32_t end_idx = start_idx + task_size - 1;
+      if (t == num_threads - 1) {
+        end_idx += remainder;
+      }
+      threads.emplace_back(std::thread(&E2eDump::ConvertFormatForTensors, &dump_tensor_vec, start_idx, end_idx));
     }
-    threads.emplace_back(std::thread(&E2eDump::ConvertFormatForTensors, std::ref(dump_tensor_vec), start_idx, end_idx));
+    for (auto &thd : threads) {
+      if (thd.joinable()) {
+        thd.join();
+      }
+    }
   }
-
-  for (size_t t = 0; t < threads.capacity(); t++) {
-    threads[t].join();
+  for (auto &dump_tensor_item : dump_tensor_vec) {
+    (void)DumpTensorStatsIfNeeded(dump_tensor_item);
   }
 }
 
-void E2eDump::ConvertFormatForTensors(const std::vector<dump_data_t> &dump_tensor_vec, uint32_t start_idx,
-                                      uint32_t end_idx) {
+void E2eDump::ConvertFormatForTensors(std::vector<dump_data_t> *dump_tensor_vec, uint32_t start_idx, uint32_t end_idx) {
   for (uint32_t idx = start_idx; idx <= end_idx; idx++) {
-    auto succ = ConvertFormatForTensorAndDump(dump_tensor_vec[idx]);
+    auto &dump_data_obj = dump_tensor_vec->at(idx);
+    auto succ = ConvertFormatForOneTensor(&dump_data_obj);
     if (!succ) {
-      MS_LOG(INFO) << "Failed to convert format for tensor " << dump_tensor_vec[idx].dump_file_path << "."
-                   << dump_tensor_vec[idx].in_out_str << "." << dump_tensor_vec[idx].slot;
+      MS_LOG(INFO) << "Failed to convert format for tensor " << dump_data_obj.dump_file_path << "."
+                   << dump_data_obj.in_out_str << "." << dump_data_obj.slot;
     }
+    (void)DumpTensorDataIfNeeded(dump_data_obj);
   }
 }
 
@@ -802,9 +810,35 @@ void E2eDump::ConvertFormatForTensors(const std::vector<dump_data_t> &dump_tenso
  * Feature group: Dump.
  * Target device group: Ascend.
  * Runtime category: Old runtime, MindRT.
+ * Description: It serves for A+M dump. Save tensor into dump path as configured.
+ */
+bool E2eDump::DumpTensorDataIfNeeded(const dump_data_t &dump_tensor_info) {
+  if (!DumpJsonParser::GetInstance().IsTensorDump()) {
+    return true;
+  }
+  // dump_path: dump_dir/op_type.op_name.task_id.stream_id.timestamp
+  std::ostringstream dump_path_ss;
+  dump_path_ss << dump_tensor_info.dump_file_path << "." << dump_tensor_info.in_out_str << "." << dump_tensor_info.slot
+               << "." << dump_tensor_info.format;
+  std::string dump_path_slot = dump_path_ss.str();
+  std::shared_ptr<tensor::Tensor> trans_buf = dump_tensor_info.trans_buf;
+  bool dump_succ = false;
+  if (trans_buf) {
+    dump_succ = DumpJsonParser::DumpToFile(dump_path_slot, trans_buf->data_c(), trans_buf->Size(),
+                                           dump_tensor_info.host_shape, dump_tensor_info.data_type);
+  } else {
+    dump_succ = DumpJsonParser::DumpToFile(dump_path_slot, dump_tensor_info.data_ptr, dump_tensor_info.data_size,
+                                           dump_tensor_info.host_shape, dump_tensor_info.data_type);
+  }
+  return dump_succ;
+}
+/*
+ * Feature group: Dump.
+ * Target device group: Ascend.
+ * Runtime category: Old runtime, MindRT.
  * Description: It serves for A+M dump. Save statistic of the tensor data into dump path as configured.
  */
-bool DumpTensorStatsIfNeeded(const dump_data_t &dump_tensor_info, char *data_ptr) {
+bool E2eDump::DumpTensorStatsIfNeeded(const dump_data_t &dump_tensor_info) {
   // dump_path: dump_dir/op_type.op_name.task_id.stream_id.timestamp
   if (!DumpJsonParser::GetInstance().IsStatisticDump()) {
     return true;
@@ -834,10 +868,16 @@ bool DumpTensorStatsIfNeeded(const dump_data_t &dump_tensor_info, char *data_ptr
     MS_LOG(ERROR) << "Data type of operator " << file_name << " is not supported by statistic dump";
     return false;
   }
+  std::shared_ptr<tensor::Tensor> trans_buf = dump_tensor_info.trans_buf;
+  if (trans_buf) {
+    data->SetByteSize(trans_buf->Size());
+    data->SetDataPtr(static_cast<char *>(trans_buf->data_c()));
+  } else {
+    data->SetByteSize(dump_tensor_info.data_size);
+    data->SetDataPtr(dump_tensor_info.data_ptr);
+  }
   data->SetType(dump_tensor_info.data_type);
-  data->SetByteSize(dump_tensor_info.data_size);
   data->SetShape(dump_tensor_info.host_shape);
-  data->SetDataPtr(data_ptr);
   return stat_dump.DumpTensorStatsToFile(dump_path.substr(0, pos), data);
 }
 
@@ -845,22 +885,16 @@ bool DumpTensorStatsIfNeeded(const dump_data_t &dump_tensor_info, char *data_ptr
  * Feature group: Dump.
  * Target device group: Ascend.
  * Runtime category: Old runtime, MindRT.
- * Description: It serves for A+M dump. Parse each attributes in Dumpdata proto object from device format to mindspore
- * supported format and save tensor data or statistic as configured.
+ * Description: It serves for A+M dump. Convert tensor from device format to host format if needed.
  */
-bool E2eDump::ConvertFormatForTensorAndDump(const dump_data_t &dump_tensor_info) {
-  // dump_path: dump_dir/op_type.op_name.task_id.stream_id.timestamp
-  std::ostringstream dump_path_ss;
-  dump_path_ss << dump_tensor_info.dump_file_path << "." << dump_tensor_info.in_out_str << "." << dump_tensor_info.slot
-               << ".";
-  std::string dump_path_slot = dump_path_ss.str();
+bool E2eDump::ConvertFormatForOneTensor(dump_data_t *dump_tensor_info) {
   bool trans_success = false;
-  auto trans_buf = std::vector<uint8_t>(dump_tensor_info.data_size);
+  auto trans_buf = std::make_shared<tensor::Tensor>(dump_tensor_info->data_type, dump_tensor_info->host_shape);
   // convert format to host format. It can be either NCHW or ND (non 4-dimemsions).
   const uint8_t kNumFourDim = 4;
   std::string host_format;
-  std::string device_format = dump_tensor_info.format;
-  if (dump_tensor_info.host_shape.size() == kNumFourDim) {
+  std::string device_format = dump_tensor_info->format;
+  if (dump_tensor_info->host_shape.size() == kNumFourDim) {
     host_format = kOpFormat_NCHW;
   } else {
     host_format = kOpFormat_ND;
@@ -869,43 +903,28 @@ bool E2eDump::ConvertFormatForTensorAndDump(const dump_data_t &dump_tensor_info)
     auto iter = kSuppTransFormatPair.find(std::make_pair(device_format, host_format));
     if (iter == kSuppTransFormatPair.end()) {
       MS_LOG(INFO) << "Do not support convert from format " << device_format << " to " << host_format << " for tensor "
-                   << dump_path_slot;
+                   << dump_tensor_info->dump_file_path << "." << dump_tensor_info->in_out_str << "."
+                   << dump_tensor_info->slot;
     } else {
-      const trans::FormatArgs format_args{dump_tensor_info.data_ptr,
-                                          dump_tensor_info.data_size,
+      const trans::FormatArgs format_args{dump_tensor_info->data_ptr,
+                                          dump_tensor_info->data_size,
                                           host_format,
                                           device_format,
-                                          dump_tensor_info.host_shape,
-                                          dump_tensor_info.device_shape,
-                                          dump_tensor_info.data_type};
-      auto group = dump_tensor_info.sub_format > 1 ? dump_tensor_info.sub_format : 1;
-      trans_success = trans::TransFormatFromDeviceToHost(format_args, trans_buf.data(), group);
+                                          dump_tensor_info->host_shape,
+                                          dump_tensor_info->device_shape,
+                                          dump_tensor_info->data_type};
+      auto group = dump_tensor_info->sub_format > 1 ? dump_tensor_info->sub_format : 1;
+      trans_success = trans::TransFormatFromDeviceToHost(format_args, trans_buf->data_c(), group);
       if (!trans_success) {
         MS_LOG(ERROR) << "Trans format failed.";
       }
     }
   }
-  // dump tensor data into npy file
-  bool dump_success = true;
   if (trans_success) {
-    dump_success = DumpTensorStatsIfNeeded(dump_tensor_info, reinterpret_cast<char *>(trans_buf.data()));
-    if (DumpJsonParser::GetInstance().IsTensorDump()) {
-      dump_path_slot += host_format;
-      dump_success = DumpJsonParser::DumpToFile(dump_path_slot, trans_buf.data(), dump_tensor_info.data_size,
-                                                dump_tensor_info.host_shape, dump_tensor_info.data_type) &&
-                     dump_success;
-    }
-  } else {
-    dump_success = DumpTensorStatsIfNeeded(dump_tensor_info, dump_tensor_info.data_ptr);
-
-    if (DumpJsonParser::GetInstance().IsTensorDump()) {
-      dump_path_slot += device_format;
-      dump_success = DumpJsonParser::DumpToFile(dump_path_slot, dump_tensor_info.data_ptr, dump_tensor_info.data_size,
-                                                dump_tensor_info.host_shape, dump_tensor_info.data_type) &&
-                     dump_success;
-    }
+    dump_tensor_info->format = host_format;
+    dump_tensor_info->trans_buf = trans_buf;
   }
-  return dump_success;
+  return trans_success;
 }
 
 uint64_t UnpackUint64Value(char *ptr) {

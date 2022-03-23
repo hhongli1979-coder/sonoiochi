@@ -26,6 +26,7 @@
 #include "base/core_ops.h"
 #include "mindspore/core/utils/ms_context.h"
 #include "include/common/utils/anfalgo.h"
+#include "include/common/debug/draw.h"
 
 namespace mindspore {
 namespace parallel {
@@ -43,6 +44,144 @@ bool OperatorLabel::operator==(const OperatorLabel &label) const {
 bool OperatorLabel::operator!=(const OperatorLabel &label) const { return !(*this == label); }
 
 std::string OperatorLabel::to_string() const { return std::to_string(rank_id) + "_" + ms_role; }
+
+ValueNodePtr CreateFakeValueNode(bool use_origin_node, const AnfNodePtr &origin_node) {
+  tensor::TensorPtr fake_tensor = nullptr;
+  if (use_origin_node) {
+    MS_EXCEPTION_IF_NULL(origin_node);
+    auto origin_abstract = origin_node->abstract()->cast<abstract::AbstractTensorPtr>();
+    MS_EXCEPTION_IF_NULL(origin_abstract);
+    fake_tensor = std::make_shared<tensor::Tensor>(origin_abstract->element()->BuildType()->type_id(),
+                                                   origin_abstract->shape()->shape());
+    MS_EXCEPTION_IF_NULL(fake_tensor);
+  } else {
+    fake_tensor = std::make_shared<tensor::Tensor>(1.0);
+    MS_EXCEPTION_IF_NULL(fake_tensor);
+  }
+
+  auto fake_value = NewValueNode(fake_tensor);
+  MS_EXCEPTION_IF_NULL(fake_value);
+  fake_value->set_abstract(fake_tensor->ToAbstract());
+  return fake_value;
+}
+
+void SetSendNodeAttr(const AnfNodePtr &send_node, const InterProcessOpEdge &inter_process_edge) {
+  const auto &send_src_node = inter_process_edge.src_node;
+  const auto &send_dst_node = inter_process_edge.dst_node;
+  MS_EXCEPTION_IF_NULL(send_src_node);
+  MS_EXCEPTION_IF_NULL(send_dst_node);
+  MS_EXCEPTION_IF_NULL(send_node);
+
+  std::string src_node_name = send_src_node->fullname_with_scope();
+  std::string dst_node_name = send_dst_node->fullname_with_scope();
+
+  // These attributes are the inter-process edge information.
+  std::vector<uint32_t> dst_ranks = {inter_process_edge.dst_label.rank_id};
+  common::AnfAlgo::SetNodeAttr(kAttrSendDstRanks, MakeValue(dst_ranks), send_node);
+  std::vector<std::string> dst_roles = {inter_process_edge.dst_label.ms_role};
+  common::AnfAlgo::SetNodeAttr(kAttrSendDstRoles, MakeValue(dst_roles), send_node);
+
+  common::AnfAlgo::SetNodeAttr(kAttrSendSrcNodeName, MakeValue(src_node_name), send_node);
+  common::AnfAlgo::SetNodeAttr(kAttrSendDstNodeName, MakeValue(dst_node_name), send_node);
+  common::AnfAlgo::SetNodeAttr(kAttrInterProcessEdgeName, MakeValue(inter_process_edge.to_string()), send_node);
+
+  // Set send node to CPU for now.
+  common::AnfAlgo::SetNodeAttr(kAttrPrimitiveTarget, MakeValue(kCPUDevice), send_node);
+}
+
+void SetRecvNodeAttr(const AnfNodePtr &recv_node, const InterProcessOpEdge &inter_process_edge) {
+  const auto &recv_src_node = inter_process_edge.src_node;
+  const auto &recv_dst_node = inter_process_edge.dst_node;
+  MS_EXCEPTION_IF_NULL(recv_src_node);
+  MS_EXCEPTION_IF_NULL(recv_dst_node);
+  MS_EXCEPTION_IF_NULL(recv_node);
+
+  std::string src_node_name = recv_src_node->fullname_with_scope();
+  std::string dst_node_name = recv_dst_node->fullname_with_scope();
+
+  // These attributes are the inter-process edge information.
+  std::vector<uint32_t> src_ranks = {inter_process_edge.src_label.rank_id};
+  common::AnfAlgo::SetNodeAttr(kAttrRecvSrcRanks, MakeValue(src_ranks), recv_node);
+  std::vector<std::string> src_roles = {inter_process_edge.src_label.ms_role};
+  common::AnfAlgo::SetNodeAttr(kAttrRecvSrcRoles, MakeValue(src_roles), recv_node);
+
+  common::AnfAlgo::SetNodeAttr(kAttrRecvSrcNodeName, MakeValue(src_node_name), recv_node);
+  common::AnfAlgo::SetNodeAttr(kAttrRecvDstNodeName, MakeValue(dst_node_name), recv_node);
+  common::AnfAlgo::SetNodeAttr(kAttrInterProcessEdgeName, MakeValue(inter_process_edge.to_string()), recv_node);
+
+  // Set recv node to CPU for now.
+  common::AnfAlgo::SetNodeAttr(kAttrPrimitiveTarget, MakeValue(kCPUDevice), recv_node);
+}
+
+CNodePtr CreateSendNode(const FuncGraphPtr &func_graph, const InterProcessOpEdge &inter_process_edge) {
+  const auto &src_node = inter_process_edge.src_node;
+  const auto &dst_node = inter_process_edge.dst_node;
+  MS_EXCEPTION_IF_NULL(src_node);
+  MS_EXCEPTION_IF_NULL(dst_node);
+
+  std::vector<AnfNodePtr> send_inputs = {NewValueNode(std::make_shared<Primitive>(kRpcSendOpName))};
+  ValueNodePtr mock_value = nullptr;
+  if (IsPrimitiveCNode(src_node, prim::kPrimUpdateState)) {
+    mock_value = CreateFakeValueNode(false);
+    send_inputs.push_back(mock_value);
+    send_inputs.push_back(src_node);
+  } else {
+    send_inputs.push_back(src_node);
+    mock_value = CreateFakeValueNode(true, src_node);
+  }
+  CNodePtr send_node = func_graph->NewCNode(send_inputs);
+  MS_EXCEPTION_IF_NULL(send_node);
+  send_node->set_abstract(mock_value->abstract());
+
+  SetSendNodeAttr(send_node, inter_process_edge);
+  return send_node;
+}
+
+CNodePtr CreateRecvNode(const FuncGraphPtr &func_graph, const InterProcessOpEdge &inter_process_edge) {
+  const auto &src_node = inter_process_edge.src_node;
+  const auto &dst_node = inter_process_edge.dst_node;
+  MS_EXCEPTION_IF_NULL(src_node);
+  MS_EXCEPTION_IF_NULL(dst_node);
+
+  std::vector<AnfNodePtr> recv_inputs = {NewValueNode(std::make_shared<Primitive>(kRpcRecvOpName))};
+  CNodePtr recv_node = nullptr;
+  AbstractBasePtr recv_node_abs = nullptr;
+  if (IsPrimitiveCNode(src_node, prim::kPrimUpdateState)) {
+    ValuePtr monad_value = nullptr;
+    if (HasAbstractUMonad(src_node)) {
+      monad_value = kUMonad;
+    } else if (HasAbstractIOMonad(src_node)) {
+      monad_value = kIOMonad;
+    } else {
+      MS_LOG(EXCEPTION) << "The src_node is PrimUpdateState must have monad abstract.";
+    }
+    auto monad_input = NewValueNode(monad_value);
+    monad_input->set_abstract(monad_value->ToAbstract());
+    recv_inputs.push_back(monad_input);
+    recv_node_abs = src_node->abstract();
+  } else {
+    if (src_node->isa<CNode>() && common::AnfAlgo::HasNodeAttr(kAttrUpdateParameter, src_node->cast<CNodePtr>()) &&
+        common::AnfAlgo::HasNodeAttr(kAttrParameterInputIndex, src_node->cast<CNodePtr>())) {
+      int64_t parameter_index = common::AnfAlgo::GetNodeAttr<int64_t>(src_node, kAttrParameterInputIndex);
+      auto kernel_with_index =
+        common::AnfAlgo::VisitKernel(common::AnfAlgo::GetInputNode(src_node->cast<CNodePtr>(), parameter_index), 0);
+      auto param_node = kernel_with_index.first;
+      recv_inputs.push_back(param_node);
+      recv_node_abs = param_node->abstract();
+    } else {
+      auto mock_value = CreateFakeValueNode(true, src_node);
+      MS_EXCEPTION_IF_NULL(mock_value);
+      recv_inputs.push_back(mock_value);
+      recv_node_abs = src_node->abstract();
+    }
+  }
+  recv_node = func_graph->NewCNode(recv_inputs);
+  MS_EXCEPTION_IF_NULL(recv_node);
+  recv_node->set_abstract(recv_node_abs);
+
+  SetRecvNodeAttr(recv_node, inter_process_edge);
+  return recv_node;
+}
 
 GraphSplitter::GraphSplitter(const FuncGraphPtr &func_graph, uint32_t rank_id, const std::string &role)
     : func_graph_(func_graph), this_process_label_({rank_id, role}) {
@@ -71,7 +210,7 @@ void GraphSplitter::DyeGraph() {
   MS_EXCEPTION_IF_NULL(func_graph_);
 
   std::vector<AnfNodePtr> all_nodes = DeepScopedGraphSearch(func_graph_->get_return());
-  (void)std::for_each(all_nodes.begin(), all_nodes.end(), [this](AnfNodePtr &node) {
+  (void)std::for_each(all_nodes.begin(), all_nodes.end(), [this](const AnfNodePtr &node) {
     MS_EXCEPTION_IF_NULL(node);
     // Mark all nodes with original label at the beginning.
     node_labels_[node] = default_label_;
@@ -220,7 +359,7 @@ void GraphSplitter::DumpDistributedGraph(const InterProcessOpEdgesInfo &comm_edg
     func_graph_->manager()->SetEdge(user_node, user_node_index, recv_node);
   }
   MS_LOG(INFO) << "Cut graph without eliminating nodes.";
-  func_graph_->DumpFuncGraph("./single_node_graph.dot");
+  draw::Draw("single_node_graph.dot", func_graph_);
 }
 
 OperatorLabel GraphSplitter::GetSplitLabel(const AnfNodePtr &node) {
@@ -258,138 +397,22 @@ InterProcessOpEdgesInfo GraphSplitter::GenerateInterProcessOpsForNodeInputs(cons
       continue;
     }
 
-    auto send_node = GenerateSendNode(input_i, cnode);
-    MS_EXCEPTION_IF_NULL(send_node);
-    auto recv_node = GenerateRecvNode(input_i, cnode);
-    MS_EXCEPTION_IF_NULL(recv_node);
+    InterProcessOpEdge edge = {input_i, node_labels_[input_i], cnode, node_labels_[cnode]};
 
-    InterProcessOpEdge comm_edge = {input_i, cnode};
+    auto send_node = CreateSendNode(func_graph_, edge);
+    MS_EXCEPTION_IF_NULL(send_node);
+    // The label should be the same as the node which will 'launch' Send node.
+    node_labels_[send_node] = edge.src_label;
+
+    auto recv_node = CreateRecvNode(func_graph_, edge);
+    MS_EXCEPTION_IF_NULL(recv_node);
+    // The label should be the same as the node which Receives the 'input'.
+    node_labels_[recv_node] = edge.dst_label;
+
     auto comm_node_pair = std::make_tuple(send_node, recv_node, cnode, SizeToInt(i));
-    (void)comm_edges.insert(std::make_pair(comm_edge, comm_node_pair));
+    (void)comm_edges.insert(std::make_pair(edge, comm_node_pair));
   }
   return comm_edges;
-}
-
-CNodePtr GraphSplitter::GenerateSendNode(const AnfNodePtr &input, const AnfNodePtr &peer) {
-  MS_EXCEPTION_IF_NULL(input);
-  MS_EXCEPTION_IF_NULL(peer);
-
-  std::vector<AnfNodePtr> send_inputs = {NewValueNode(std::make_shared<Primitive>(kRpcSendOpName))};
-  ValueNodePtr mock_value = nullptr;
-  if (IsPrimitiveCNode(input, prim::kPrimUpdateState)) {
-    mock_value = GenerateMockValueNode(false);
-    send_inputs.push_back(mock_value);
-    send_inputs.push_back(input);
-  } else {
-    send_inputs.push_back(input);
-    mock_value = GenerateMockValueNode(true, input);
-  }
-  CNodePtr send_node = func_graph_->NewCNode(send_inputs);
-  MS_EXCEPTION_IF_NULL(send_node);
-  send_node->set_abstract(mock_value->abstract());
-
-  // The label should be the same as the node which will 'launch' Send node.
-  node_labels_[send_node] = node_labels_[input];
-
-  SetSendNodeAttr(send_node, input, peer);
-  return send_node;
-}
-
-CNodePtr GraphSplitter::GenerateRecvNode(const AnfNodePtr &input, const AnfNodePtr &peer) {
-  MS_EXCEPTION_IF_NULL(input);
-  MS_EXCEPTION_IF_NULL(peer);
-
-  std::vector<AnfNodePtr> recv_inputs = {NewValueNode(std::make_shared<Primitive>(kRpcRecvOpName))};
-  CNodePtr recv_node = nullptr;
-  AbstractBasePtr recv_node_abs = nullptr;
-  if (IsPrimitiveCNode(input, prim::kPrimUpdateState)) {
-    ValuePtr monad_value = nullptr;
-    if (HasAbstractUMonad(input)) {
-      monad_value = kUMonad;
-    } else if (HasAbstractIOMonad(input)) {
-      monad_value = kIOMonad;
-    } else {
-      MS_LOG(EXCEPTION) << "The input is PrimUpdateState must have monad abstract.";
-    }
-    auto monad_input = NewValueNode(monad_value);
-    monad_input->set_abstract(monad_value->ToAbstract());
-    recv_inputs.push_back(monad_input);
-    recv_node_abs = input->abstract();
-  } else {
-    if (input->isa<CNode>() && common::AnfAlgo::HasNodeAttr(kAttrUpdateParameter, input->cast<CNodePtr>()) &&
-        common::AnfAlgo::HasNodeAttr(kAttrParameterInputIndex, input->cast<CNodePtr>())) {
-      int64_t parameter_index = common::AnfAlgo::GetNodeAttr<int64_t>(input, kAttrParameterInputIndex);
-      auto kernel_with_index =
-        common::AnfAlgo::VisitKernel(common::AnfAlgo::GetInputNode(input->cast<CNodePtr>(), parameter_index), 0);
-      auto param_node = kernel_with_index.first;
-      recv_inputs.push_back(param_node);
-      recv_node_abs = param_node->abstract();
-    } else {
-      auto mock_value = GenerateMockValueNode(true, input);
-      MS_EXCEPTION_IF_NULL(mock_value);
-      recv_inputs.push_back(mock_value);
-      recv_node_abs = input->abstract();
-    }
-  }
-  recv_node = func_graph_->NewCNode(recv_inputs);
-  MS_EXCEPTION_IF_NULL(recv_node);
-  recv_node->set_abstract(recv_node_abs);
-
-  // The label should be the same as the node which Receives the 'input'.
-  node_labels_[recv_node] = node_labels_[peer];
-
-  SetRecvNodeAttr(recv_node, input, peer);
-  return recv_node;
-}
-
-void GraphSplitter::SetSendNodeAttr(const AnfNodePtr &send_node, const AnfNodePtr &send_from_node,
-                                    const AnfNodePtr &send_to_node) {
-  MS_EXCEPTION_IF_NULL(send_node);
-  MS_EXCEPTION_IF_NULL(send_from_node);
-  MS_EXCEPTION_IF_NULL(send_to_node);
-
-  std::string from_node_name = send_from_node->fullname_with_scope();
-  std::string to_node_name = send_to_node->fullname_with_scope();
-  if (node_labels_.count(send_to_node) == 0) {
-    MS_LOG(EXCEPTION) << "Send to node " << to_node_name << " has no operator label.";
-  }
-
-  // These attributes are the inter-process edge information.
-  std::vector<uint32_t> dst_ranks = {node_labels_[send_to_node].rank_id};
-  common::AnfAlgo::SetNodeAttr(kAttrSendDstRanks, MakeValue(dst_ranks), send_node);
-  std::vector<std::string> dst_roles = {node_labels_[send_to_node].ms_role};
-  common::AnfAlgo::SetNodeAttr(kAttrSendDstRoles, MakeValue(dst_roles), send_node);
-
-  common::AnfAlgo::SetNodeAttr(kAttrSendSrcNodeName, MakeValue(from_node_name), send_node);
-  common::AnfAlgo::SetNodeAttr(kAttrSendDstNodeName, MakeValue(to_node_name), send_node);
-
-  // Set send node to CPU for now.
-  common::AnfAlgo::SetNodeAttr(kAttrPrimitiveTarget, MakeValue(kCPUDevice), send_node);
-}
-
-void GraphSplitter::SetRecvNodeAttr(const AnfNodePtr &recv_node, const AnfNodePtr &recv_from_node,
-                                    const AnfNodePtr &recv_to_node) {
-  MS_EXCEPTION_IF_NULL(recv_node);
-  MS_EXCEPTION_IF_NULL(recv_from_node);
-  MS_EXCEPTION_IF_NULL(recv_to_node);
-
-  std::string from_node_name = recv_from_node->fullname_with_scope();
-  std::string to_node_name = recv_to_node->fullname_with_scope();
-  if (node_labels_.count(recv_from_node) == 0) {
-    MS_LOG(EXCEPTION) << "Recv from node " << from_node_name << " has no operator label.";
-  }
-
-  // These attributes are the inter-process edge information.
-  std::vector<uint32_t> src_ranks = {node_labels_[recv_from_node].rank_id};
-  common::AnfAlgo::SetNodeAttr(kAttrRecvSrcRanks, MakeValue(src_ranks), recv_node);
-  std::vector<std::string> src_roles = {node_labels_[recv_from_node].ms_role};
-  common::AnfAlgo::SetNodeAttr(kAttrRecvSrcRoles, MakeValue(src_roles), recv_node);
-
-  common::AnfAlgo::SetNodeAttr(kAttrRecvSrcNodeName, MakeValue(from_node_name), recv_node);
-  common::AnfAlgo::SetNodeAttr(kAttrRecvDstNodeName, MakeValue(to_node_name), recv_node);
-
-  // Set recv node to CPU for now.
-  common::AnfAlgo::SetNodeAttr(kAttrPrimitiveTarget, MakeValue(kCPUDevice), recv_node);
 }
 
 std::vector<AnfNodePtr> GraphSplitter::FindInterProcessInDegree(const std::vector<AnfNodePtr> &nodes,
@@ -403,16 +426,12 @@ std::vector<AnfNodePtr> GraphSplitter::FindInterProcessInDegree(const std::vecto
     CNodePtr cnode = n->cast<CNodePtr>();
     for (size_t i = 1; i < cnode->inputs().size(); i++) {
       auto input_i = cnode->inputs()[i];
-      if (comm_edges.count({input_i, cnode}) == 0) {
-        MS_LOG(DEBUG) << input_i->fullname_with_scope() << " to " << cnode->fullname_with_scope()
-                      << " is not a communication edge.";
-        continue;
+      InterProcessOpEdge edge = {input_i, node_labels_[input_i], cnode, node_labels_[cnode]};
+      if (comm_edges.count(edge) != 0 && edge.src_label == this_process_label_) {
+        MS_LOG(INFO) << edge.to_string() << " is a communication edge.";
+        auto comm_node_pair = comm_edges.at(edge);
+        (void)results.emplace_back(std::get<0>(comm_node_pair));
       }
-
-      MS_LOG(INFO) << input_i->fullname_with_scope() << " to " << cnode->fullname_with_scope()
-                   << " is a communication edge.";
-      auto comm_node_pair = comm_edges.at({input_i, cnode});
-      (void)results.emplace_back(std::get<0>(comm_node_pair));
     }
   }
   return results;
@@ -430,16 +449,12 @@ std::vector<AnfNodePtr> GraphSplitter::FindInterProcessOutDegree(const std::vect
     auto users = func_graph_->manager()->node_users()[cnode];
     for (auto &u : users) {
       auto user_node = u.first->cast<CNodePtr>();
-      if (comm_edges.count({cnode, user_node}) == 0) {
-        MS_LOG(DEBUG) << cnode->fullname_with_scope() << " to " << user_node->fullname_with_scope()
-                      << " is not a communication edge.";
-        continue;
+      InterProcessOpEdge edge = {cnode, node_labels_[cnode], user_node, node_labels_[user_node]};
+      if (comm_edges.count(edge) != 0 && edge.dst_label == this_process_label_) {
+        MS_LOG(INFO) << edge.to_string() << " is a communication edge.";
+        auto comm_node_pair = comm_edges.at(edge);
+        (void)results.emplace_back(std::get<1>(comm_node_pair));
       }
-
-      MS_LOG(INFO) << cnode->fullname_with_scope() << " to " << user_node->fullname_with_scope()
-                   << " is a communication edge.";
-      auto comm_node_pair = comm_edges.at({cnode, user_node});
-      (void)results.emplace_back(std::get<1>(comm_node_pair));
     }
   }
   return results;
@@ -453,24 +468,229 @@ bool GraphSplitter::IsNodesWithSameLabel(const AnfNodePtr &node1, const AnfNodeP
   return node_labels_[node1] == node_labels_[node2];
 }
 
-ValueNodePtr GraphSplitter::GenerateMockValueNode(bool use_origin_node, const AnfNodePtr &origin_node) {
-  tensor::TensorPtr mock_tensor = nullptr;
-  if (use_origin_node) {
-    MS_EXCEPTION_IF_NULL(origin_node);
-    auto origin_abstract = origin_node->abstract()->cast<abstract::AbstractTensorPtr>();
-    MS_EXCEPTION_IF_NULL(origin_abstract);
-    mock_tensor = std::make_shared<tensor::Tensor>(origin_abstract->element()->BuildType()->type_id(),
-                                                   origin_abstract->shape()->shape());
-    MS_EXCEPTION_IF_NULL(mock_tensor);
-  } else {
-    mock_tensor = std::make_shared<tensor::Tensor>(1.0);
-    MS_EXCEPTION_IF_NULL(mock_tensor);
+void ParameterServerMode::PreBuildDistributedGraph() {
+  MS_EXCEPTION_IF_NULL(node_labels_);
+  ProcessForSplittedOptimizer();
+}
+
+void ParameterServerMode::PostBuildDistributedGraph(const InterProcessOpEdgesInfo &comm_edges) {
+  MS_EXCEPTION_IF_NULL(node_labels_);
+  // Judge the node role number validation.
+  uint32_t worker_num = ClusterContext::instance()->node_num(distributed::kEnvRoleOfWorker);
+  if (worker_num == 0) {
+    MS_LOG(EXCEPTION) << "In PS mode, worker number should be greater than 0.";
+  }
+  uint32_t server_num = ClusterContext::instance()->node_num(distributed::kEnvRoleOfServer);
+  if (server_num == 0) {
+    MS_LOG(EXCEPTION) << "In PS mode, server number should be greater than 0.";
+  }
+  // Only multiple worker scenario needs this optimizer.
+  if (worker_num < kMinGradAccumWorkerNum) {
+    return;
   }
 
-  auto mock_value = NewValueNode(mock_tensor);
-  MS_EXCEPTION_IF_NULL(mock_value);
-  mock_value->set_abstract(mock_tensor->ToAbstract());
-  return mock_value;
+  MS_EXCEPTION_IF_NULL(func_graph_);
+  auto return_node = func_graph_->get_return();
+  MS_EXCEPTION_IF_NULL(return_node);
+  std::vector<AnfNodePtr> nodes = FuncGraph::TopoSort(return_node);
+  std::vector<CNodePtr> ps_optimizer_node_list = FilterServerAwareOptimizerList(nodes);
+
+  // Duplicate out degrees for ps optimizers because defaultly there's only one edge to the rank 0 worker.
+  for (const auto &ps_optimizer : ps_optimizer_node_list) {
+    for (const auto &edge_info : comm_edges) {
+      if (edge_info.first.src_node == ps_optimizer) {
+        // The optimizer's output should always connect to Send node which is the input of a MakeTuple node.
+        // We need to replace the MakeTuple node with a new one.
+        const auto &origin_send_node = std::get<0>(edge_info.second);
+        std::vector<AnfNodePtr> new_make_tuple_inputs = {NewValueNode(prim::kPrimMakeTuple), origin_send_node};
+        AnfNodePtr dst_node = edge_info.first.dst_node;
+        for (uint32_t i = 1; i < worker_num; i++) {
+          OperatorLabel worker_label = {i, distributed::kEnvRoleOfWorker};
+          InterProcessOpEdge edge = {ps_optimizer, node_labels_->at(ps_optimizer), dst_node, worker_label};
+          auto duplicated_send_node = CreateSendNode(func_graph_, edge);
+          node_labels_->at(duplicated_send_node) = edge.src_label;
+          new_make_tuple_inputs.emplace_back(duplicated_send_node);
+        }
+        auto new_make_tuple_node = func_graph_->NewCNode(new_make_tuple_inputs);
+        new_make_tuple_node->set_abstract(new_make_tuple_inputs.back()->abstract());
+        (void)func_graph_->manager()->Replace(origin_send_node, new_make_tuple_node);
+      }
+    }
+  }
+}
+
+void ParameterServerMode::ProcessForSplittedOptimizer() {
+  // Judge the node role number validation.
+  uint32_t worker_num = ClusterContext::instance()->node_num(distributed::kEnvRoleOfWorker);
+  if (worker_num == 0) {
+    MS_LOG(EXCEPTION) << "In PS mode, worker number should be greater than 0.";
+  }
+  uint32_t server_num = ClusterContext::instance()->node_num(distributed::kEnvRoleOfServer);
+  if (server_num == 0) {
+    MS_LOG(EXCEPTION) << "In PS mode, server number should be greater than 0.";
+  }
+  // Only multiple worker scenario needs this optimizer.
+  if (worker_num < kMinGradAccumWorkerNum) {
+    return;
+  }
+
+  MS_EXCEPTION_IF_NULL(func_graph_);
+  auto return_node = func_graph_->get_return();
+  MS_EXCEPTION_IF_NULL(return_node);
+  std::vector<AnfNodePtr> nodes = FuncGraph::TopoSort(return_node);
+  std::vector<CNodePtr> ps_optimizer_node_list = FilterServerAwareOptimizerList(nodes);
+  for (const auto &ps_optimizer : ps_optimizer_node_list) {
+    MS_EXCEPTION_IF_NULL(ps_optimizer);
+
+    // Load attributes for this optimizer.
+    size_t gradient_index = common::AnfAlgo::HasNodeAttr(kAttrGradientInputIndex, ps_optimizer)
+                              ? common::AnfAlgo::GetNodeAttr<int64_t>(ps_optimizer, kAttrGradientInputIndex)
+                              : UINT64_MAX;
+    size_t indices_index = common::AnfAlgo::HasNodeAttr(kAttrIndicesInputIndex, ps_optimizer)
+                             ? common::AnfAlgo::GetNodeAttr<int64_t>(ps_optimizer, kAttrIndicesInputIndex)
+                             : UINT64_MAX;
+    std::string gradient_type = (common::AnfAlgo::HasNodeAttr(kAttrGradientType, ps_optimizer))
+                                  ? common::AnfAlgo::GetNodeAttr<std::string>(ps_optimizer, kAttrGradientType)
+                                  : kDenseGradient;
+    if (kGradTypeToAccumOpName.count(gradient_type) == 0) {
+      MS_LOG(EXCEPTION) << "The gradient type " << gradient_type << " is invalid.";
+    }
+
+    for (size_t i = 0; i < common::AnfAlgo::GetInputNum(ps_optimizer); i++) {
+      auto input = common::AnfAlgo::GetInputNode(ps_optimizer, i);
+      // If the input is not a cnode, no inter-process edge is added so no node with multiple inputs should be created.
+      if (!input->isa<CNode>()) {
+        continue;
+      }
+
+      if (i == gradient_index) {
+        // Create the node to replace origin gradient which could be a RealDiv node.
+        auto grad_accum_nodes = CreateNodesForGradAccumulation(
+          input, (role_ == distributed::kEnvRoleOfWorker) ? rank_id_ : 0, gradient_type, worker_num);
+
+        const auto &accum_node = grad_accum_nodes.first;
+        const auto &real_div_node = grad_accum_nodes.second;
+        func_graph_->manager()->SetEdge(ps_optimizer, i + 1, real_div_node);
+        node_labels_->insert(std::make_pair(accum_node, node_labels_->at(ps_optimizer)));
+        node_labels_->insert(std::make_pair(real_div_node, node_labels_->at(ps_optimizer)));
+      } else if (i == indices_index) {
+        // Create the node to replace origin indices.
+        AnfNodePtr new_indices_input = CreateNodeWithInterProcessEdgeOnPServer(
+          kConcatOpName, input, (role_ == distributed::kEnvRoleOfWorker) ? rank_id_ : 0, worker_num);
+
+        func_graph_->manager()->SetEdge(ps_optimizer, i + 1, new_indices_input);
+        node_labels_->insert(std::make_pair(new_indices_input, node_labels_->at(ps_optimizer)));
+      } else {
+        AnfNodePtr new_input = CreateNodeWithInterProcessEdgeOnPServer(
+          prim::kMakeTuple, input, (role_ == distributed::kEnvRoleOfWorker) ? rank_id_ : 0, worker_num);
+        func_graph_->manager()->SetEdge(ps_optimizer, i + 1, new_input);
+        node_labels_->insert(std::make_pair(new_input, node_labels_->at(ps_optimizer)));
+      }
+    }
+  }
+}
+
+std::vector<CNodePtr> ParameterServerMode::FilterServerAwareOptimizerList(const std::vector<AnfNodePtr> &nodes) {
+  std::vector<CNodePtr> ps_optim_list = {};
+  for (const auto &node : nodes) {
+    if (!node->isa<CNode>()) {
+      continue;
+    }
+    const auto &cnode = node->cast<CNodePtr>();
+    if (common::AnfAlgo::HasNodeAttr(kAttrUpdateParameter, cnode)) {
+      ps_optim_list.emplace_back(cnode);
+    }
+  }
+  return ps_optim_list;
+}
+
+std::pair<CNodePtr, CNodePtr> ParameterServerMode::CreateNodesForGradAccumulation(const AnfNodePtr &gradient_input,
+                                                                                  size_t gradient_input_index,
+                                                                                  const std::string &gradient_type,
+                                                                                  size_t total_gradient_number) {
+  MS_EXCEPTION_IF_NULL(gradient_input);
+
+  if (kGradTypeToAccumOpName.count(gradient_type) == 0) {
+    MS_LOG(EXCEPTION) << "The gradient type " << gradient_type << " is invalid.";
+  }
+  const std::string &accum_node_name = kGradTypeToAccumOpName.at(gradient_type);
+  auto grad_accum_node = CreateNodeWithInterProcessEdgeOnPServer(accum_node_name, gradient_input, gradient_input_index,
+                                                                 total_gradient_number);
+  MS_EXCEPTION_IF_NULL(grad_accum_node);
+
+  CNodePtr real_div_node = CreateGradMeanNode(grad_accum_node, total_gradient_number);
+  MS_EXCEPTION_IF_NULL(real_div_node);
+  return std::make_pair(grad_accum_node, real_div_node);
+}
+
+CNodePtr ParameterServerMode::CreateGradMeanNode(const AnfNodePtr &gradient, size_t divisor) {
+  MS_EXCEPTION_IF_NULL(gradient);
+
+  // Step 1: Create the value node of divisor. The divisor's value is worker number.
+  auto addn_abstract = gradient->abstract()->cast<abstract::AbstractTensorPtr>();
+  MS_EXCEPTION_IF_NULL(addn_abstract);
+  auto divisor_tensor =
+    std::make_shared<tensor::Tensor>(static_cast<uint64_t>(divisor), addn_abstract->element()->BuildType());
+  MS_EXCEPTION_IF_NULL(divisor_tensor);
+  auto divisor_value_node = NewValueNode(divisor_tensor);
+  MS_EXCEPTION_IF_NULL(divisor_value_node);
+  divisor_value_node->set_abstract(divisor_tensor->ToAbstract());
+
+  // Step 2: Create RealDiv node.
+  std::vector<AnfNodePtr> real_div_inputs = {NewValueNode(std::make_shared<Primitive>(kRealDivOpName)), gradient,
+                                             divisor_value_node};
+  CNodePtr real_div_node = func_graph_->NewCNode(real_div_inputs);
+  MS_EXCEPTION_IF_NULL(real_div_node);
+  real_div_node->set_abstract(gradient->abstract());
+  return real_div_node;
+}
+
+CNodePtr ParameterServerMode::CreateNodeWithInterProcessEdgeOnPServer(const std::string &many_to_one_node_name,
+                                                                      const AnfNodePtr &real_input,
+                                                                      size_t index_of_real_input,
+                                                                      uint32_t total_inputs_number) {
+  if (index_of_real_input >= total_inputs_number) {
+    MS_LOG(EXCEPTION) << "The index of real input for " << many_to_one_node_name << " " << index_of_real_input
+                      << " is greater or equal to worker number " << total_inputs_number;
+  }
+
+  // Step 1: Create multiple inputs of new node including extra nodes.
+  std::vector<AnfNodePtr> new_node_inputs;
+  new_node_inputs.resize(total_inputs_number);
+  std::vector<AnfNodePtr> mock_node_inputs = {NewValueNode(
+    std::make_shared<Primitive>(IsPrimitiveCNode(real_input, prim::kPrimUpdateState) ? "UpdateState" : kVirtualNode))};
+  for (size_t i = 0; i < new_node_inputs.size(); i++) {
+    new_node_inputs[i] = func_graph_->NewCNode(mock_node_inputs);
+    MS_EXCEPTION_IF_NULL(new_node_inputs[i]);
+    new_node_inputs[i]->set_abstract(real_input->abstract());
+    new_node_inputs[i]->cast<CNodePtr>()->set_fullname_with_scope(real_input->fullname_with_scope());
+
+    // Set operator label for new node's inputs.
+    OperatorLabel input_label = {SizeToUint(i), distributed::kEnvRoleOfWorker};
+    node_labels_->insert(std::make_pair(new_node_inputs[i], input_label));
+  }
+  new_node_inputs[index_of_real_input] = real_input;
+
+  // Step 2: Create the new node.
+  auto new_node_prim = NewValueNode(std::make_shared<Primitive>(many_to_one_node_name));
+  new_node_inputs.insert(new_node_inputs.begin(), new_node_prim);
+
+  auto new_node = func_graph_->NewCNode(new_node_inputs);
+  MS_EXCEPTION_IF_NULL(new_node);
+
+  // Step 3: Set the new node's abstract.
+  if (many_to_one_node_name == kConcatOpName) {
+    auto origin_abs = real_input->abstract()->cast<abstract::AbstractTensorPtr>();
+    MS_EXCEPTION_IF_NULL(origin_abs);
+
+    ShapeVector origin_shape = origin_abs->shape()->shape();
+    origin_shape[0] = origin_shape[0] * total_inputs_number;
+    origin_abs->shape()->set_shape(origin_shape);
+    new_node->set_abstract(origin_abs);
+  } else {
+    new_node->set_abstract(real_input->abstract());
+  }
+  return new_node;
 }
 }  // namespace parallel
 }  // namespace mindspore

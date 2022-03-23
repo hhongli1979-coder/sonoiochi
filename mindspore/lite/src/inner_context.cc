@@ -31,9 +31,6 @@
 
 namespace mindspore::lite {
 namespace {
-#ifdef ENABLE_MINDRT
-constexpr int kDefaultParallelNum = 2;
-#endif
 const constexpr int kMaxLiteContextDeviceNums = 2;
 const constexpr int kMaxInnerContextDeviceNums = 3;
 }  // namespace
@@ -111,11 +108,7 @@ void InnerContext::SetContextDevice(const Context *context) {
   return;
 }
 
-int InnerContext::Init() {
-  if (RET_OK != this->IsValid()) {
-    MS_LOG(ERROR) << "Context is not valid";
-    return RET_NOT_SUPPORT;
-  }
+int InnerContext::CreateThreadPool() {
   if (this->thread_pool_ == nullptr) {
     BindMode bind_mode = Power_NoBind;
     if (this->IsCpuEnabled()) {
@@ -123,7 +116,11 @@ int InnerContext::Init() {
     }
 
 #ifdef ENABLE_MINDRT
+#ifdef OPERATOR_PARALLELISM
+    int actor_parallel_thread = this->enable_parallel_ ? (this->thread_num_ > 2 ? (this->thread_num_ / 2) : 1) : 1;
+#else
     int actor_parallel_thread = this->enable_parallel_ ? kDefaultParallelNum : 1;
+#endif
     if (this->affinity_core_list_.empty()) {
       thread_pool_ = ActorThreadPool::CreateThreadPool(actor_parallel_thread, this->thread_num_, bind_mode);
       MS_CHECK_TRUE_MSG(thread_pool_ != nullptr, RET_NULL_PTR, "Create Allocator failed");
@@ -137,9 +134,21 @@ int InnerContext::Init() {
     thread_pool_->SetCpuAffinity(static_cast<mindspore::BindMode>(bind_mode));
 #endif
   }
+  return RET_OK;
+}
+int InnerContext::Init() {
+  if (this->IsValid() != RET_OK) {
+    MS_LOG(ERROR) << "Context is not valid";
+    return RET_NOT_SUPPORT;
+  }
+
+  if (CreateThreadPool()) {
+    MS_LOG(ERROR) << "CreateThreadPool failed.";
+    return RET_ERROR;
+  }
 
   if (this->allocator == nullptr) {
-#ifdef SERVER_INFERENCE
+#ifdef BFC_MEMORY
     this->allocator = std::make_shared<DynamicMemAllocator>(node_id_);
 #else
     this->allocator = mindspore::Allocator::Create();
@@ -401,67 +410,6 @@ void InnerContext::ReplaceLinkInfoSenderWithNewOne(void *new_sender, void *old_s
     this->SetLinkInfo(new_sender, item);
   }
 }
-
-#ifdef SERVER_INFERENCE
-float DtCostModel::per_unit_load_cost_ = 1.0 / 64 * 11;   // 64: L2 cache size, 11 : L2 cache latency on Haswell
-float DtCostModel::per_unit_store_cost_ = 1.0 / 64 * 11;  // 64: L2 cache size, 11 : L2 cache latency on Haswell
-int64_t DtCostModel::per_unit_compute_num_ = 1;           // 1 : per unit compute num
-
-float DtCostModel::thread_startup_cost_ = 100000.0f;  // 100000 : thread startup inherent cost
-float DtCostModel::single_thread_cost_ = 100000.0f;   // 100000 : Minimum cost of single-threaded
-float DtCostModel::parallel_thread_cost_ = 40000.0f;  // 40000 : Minimum cost of per thread in parallel-thread
-
-int DtCostModel::get_optimal_thread_num(const ThreadCostContext *dt_cost_context, const int thread_num) {
-  const int64_t max_oversharding_factor = 4;
-
-  int64_t block_size =
-    MSVALID(max_oversharding_factor * thread_num, thread_block_size(dt_cost_context), dt_cost_context->total_unit_num_);
-  int64_t block_count = UP_DIV(dt_cost_context->total_unit_num_, block_size);
-
-  int64_t max_block_size = MSMIN(dt_cost_context->total_unit_num_, 2 * block_size);
-  double max_efficiency = static_cast<double>(block_count) / (UP_DIV(block_count, thread_num) * thread_num);
-  for (int64_t prev_block_count = block_count; max_efficiency < 1.0 && prev_block_count > 1;) {
-    int64_t cur_block_size = UP_DIV(dt_cost_context->total_unit_num_, prev_block_count - 1);
-    if (cur_block_size > max_block_size) {
-      break;
-    }
-    const int64_t cur_block_count = UP_DIV(dt_cost_context->total_unit_num_, cur_block_size);
-    MS_ASSERT(cur_block_count < prev_block_count);
-    prev_block_count = cur_block_count;
-    const double cur_efficiency =
-      static_cast<double>(cur_block_count) / (UP_DIV(cur_block_count, thread_num) * thread_num);
-    if (cur_efficiency + 0.01 >= max_efficiency) {  // update threshold : 0.01
-      block_size = cur_block_size;
-      block_count = cur_block_count;
-      if (max_efficiency < cur_efficiency) {
-        max_efficiency = cur_efficiency;
-      }
-    }
-  }
-
-  return block_count;
-}
-
-int UpdateThreadNum(const Context *context, const ThreadCostContext *dt_cost_context, int task_num) {
-  if (task_num <= 1) {
-    return task_num;
-  }
-  ThreadPool *pool = static_cast<const lite::InnerContext *>(context)->thread_pool();
-  if (pool == nullptr) {
-    MS_LOG(ERROR) << "thread pool is nullptr";
-    return RET_NULL_PTR;
-  }
-
-  if (dt_cost_context != nullptr) {
-    if (DtCostModel::thread_num(dt_cost_context) == 1) {
-      return 1;
-    }
-    int opt_thread = static_cast<int>(DtCostModel::parallel_degree(dt_cost_context));
-    task_num = MSVALID(1, opt_thread, task_num);
-  }
-  return task_num;
-}
-#endif
 
 int ParallelLaunch(const Context *context, const Func &func, Content content, int task_num) {
   ThreadPool *pool = static_cast<const lite::InnerContext *>(context)->thread_pool();

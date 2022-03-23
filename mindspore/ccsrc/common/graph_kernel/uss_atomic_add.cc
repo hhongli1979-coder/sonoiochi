@@ -43,29 +43,28 @@ bool UssAtomicAdd::Run(const FuncGraphPtr &func_graph) {
     kernel_graph->set_manager(mng);
   }
 
-  bool changed = false;
-  std::shared_ptr<AtomicAddChecker> atomic_add_checker =
+  bool has_change = false;
+  std::shared_ptr<AtomicAddChecker> checker =
     std::make_shared<UssChecker>(std::make_shared<Primitive>("UnsortedSegmentSum"));
-  if (atomic_add_checker == nullptr) {
-    return changed;
+  if (checker == nullptr) {
+    return has_change;
   }
 
   auto topo_nodes = TopoSort(kernel_graph->get_return());
   for (const auto &node : topo_nodes) {
-    if (!atomic_add_checker->Check(node)) {
+    if (!checker->Check(node)) {
       continue;
     }
-
-    auto atomic_add_infos = atomic_add_checker->GetAtomicAddInfo();
+    auto atomic_add_infos = checker->GetAtomicAddInfo();
     InsertAtomicClean(kernel_graph, node, atomic_add_infos, mng);
-    changed = true;
+    has_change = true;
   }
 
-  if (changed) {
+  if (has_change) {
     mng->RemoveRoots();
     mng->KeepRoots({func_graph});
   }
 
-  return changed;
+  return has_change;
 }
 }  // namespace mindspore::graphkernel

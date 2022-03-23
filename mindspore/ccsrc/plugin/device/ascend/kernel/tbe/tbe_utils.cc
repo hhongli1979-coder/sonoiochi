@@ -39,7 +39,7 @@
 #include "plugin/device/ascend/kernel/tbe/tbe_json/single_tbe_json_creator.h"
 #include "securec/include/securec.h"
 #include "include/common/utils/json_operation_utils.h"
-#include "mindspore/ccsrc/debug/common.h"
+#include "mindspore/ccsrc/include/common/debug/common.h"
 #include "kernel/common_utils.h"
 
 namespace mindspore {
@@ -114,12 +114,12 @@ std::string TbeUtils::GetOpDebugPath() {
 }
 
 std::string GetOpDebugLevel() {
-  static const std::set<int> value_ranges = {OP_DEBUG_LEVEL_0, OP_DEBUG_LEVEL_1, OP_DEBUG_LEVEL_2, OP_DEBUG_LEVEL_3,
-                                             OP_DEBUG_LEVEL_4};
+  static const std::set<size_t> value_ranges = {OP_DEBUG_LEVEL_0, OP_DEBUG_LEVEL_1, OP_DEBUG_LEVEL_2, OP_DEBUG_LEVEL_3,
+                                                OP_DEBUG_LEVEL_4};
   std::string op_debug_level = std::to_string(OP_DEBUG_LEVEL_3);
   auto env_level = common::GetEnv(kCOMPILER_OP_LEVEL);
   if (!env_level.empty()) {
-    if (!TbeUtils::IsOneOf(value_ranges, std::atoi(env_level.c_str()))) {
+    if (!TbeUtils::IsOneOf(value_ranges, std::stoul(env_level.c_str()))) {
       MS_LOG(WARNING) << "Invalid environment variable '" << kCOMPILER_OP_LEVEL << "': " << env_level
                       << ", the value should be in [0, 1, 2, 3, 4], now using the default value 3."
                          "Get more detail info at https://www.mindspore.cn/docs/note/zh-CN/master/env_var_list.html";
@@ -131,7 +131,7 @@ std::string GetOpDebugLevel() {
 }
 
 nlohmann::json TbeUtils::GenSocInfo() {
-  static nlohmann::json soc_info_json;
+  static nlohmann::json soc_info_json = nlohmann::json();
   if (!soc_info_json.empty()) {
     return soc_info_json;
   }
@@ -221,10 +221,6 @@ void TbeUtils::UpdateCache(const std::string &kernel_name) {
 KernelPackPtr TbeUtils::SearchCache(const std::string &kernel_name, const bool is_akg) {
   // search cache.
   KernelMeta *bin_map = KernelMeta::GetInstance();
-  if (bin_map == nullptr) {
-    MS_LOG(INFO) << "kernel cache is invalid.";
-    return nullptr;
-  }
   return bin_map->GetKernelPack(kernel_name, is_akg);
 }
 
@@ -265,8 +261,7 @@ int KernelManager::BinaryRegister(const mindspore::kernel::FlexArray &kernel_buf
 }
 
 uintptr_t KernelManager::GenFuncStub(const mindspore::kernel::KernelPack &kernel_pack, bool force_reload,
-                                     uint32_t *block_dim, const bool dynamic_flag, void **handle,
-                                     std::string *origin_key) {
+                                     uint32_t *block_dim, void **handle, std::string *origin_key) {
   MS_EXCEPTION_IF_NULL(block_dim);
   auto kernel = kernel_pack.GetKernel();
   if (kernel == nullptr) {
@@ -327,7 +322,7 @@ std::string KernelManager::GetStubFuncName(const KernelPackPtr &kernel_pack) {
 }
 
 KernelMeta *KernelMeta::GetInstance() {
-  static KernelMeta inst;
+  static KernelMeta inst{};
   return &inst;
 }
 

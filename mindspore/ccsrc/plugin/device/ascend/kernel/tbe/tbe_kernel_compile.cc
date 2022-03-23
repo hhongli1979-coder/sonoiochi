@@ -36,7 +36,7 @@
 #include "include/common/utils/anfalgo.h"
 #include "backend/common/session/kernel_build_client.h"
 #include "common/util/error_manager/error_manager.h"
-#include "debug/anf_ir_dump.h"
+#include "include/common/debug/anf_ir_dump.h"
 #include "frontend/operator/ops.h"
 #include "utils/ms_context.h"
 #include "utils/ms_utils.h"
@@ -117,7 +117,7 @@ void ReportToErrorManager(const string &message) {
   }
   const auto &error_code = GetJsonValue<std::string>(exception_message, kErrorCode);
   std::map<std::string, std::string> arg_map;
-  for (auto it = exception_message.begin(); it != exception_message.end(); it++) {
+  for (auto it = exception_message.begin(); it != exception_message.end(); ++it) {
     const std::string arg_key = it.key();
     if (it.key() == kErrorCode) {
       continue;
@@ -137,13 +137,13 @@ void PrintInfo(const nlohmann::json &info, const std::string &job_name, const in
   auto message = GetJsonValue<std::string>(info, kMessage);
   if (level == 0) {
     MS_LOG(DEBUG) << "Job id:" << job_id << ", name :" << job_name << ", message:" << message;
-  } else if (level == INFO) {
+  } else if (level == static_cast<size_t>(INFO)) {
     MS_LOG(INFO) << "Job id:" << job_id << ", name :" << job_name << ", message:" << message;
-  } else if (level == WARNING) {
+  } else if (level == static_cast<size_t>(WARNING)) {
     MS_LOG(WARNING) << "Job id:" << job_id << ", name :" << job_name << ", message:" << message;
-  } else if (level == ERROR) {
+  } else if (level == static_cast<size_t>(ERROR)) {
     MS_LOG(ERROR) << "Job id:" << job_id << ", name :" << job_name << ", message:" << message;
-  } else if (level == EXCEPTION) {
+  } else if (level == static_cast<size_t>(EXCEPTION)) {
     ReportToErrorManager(message);
   }
 }
@@ -212,33 +212,6 @@ std::string GetParaDebugPath() {
     save_path = "";
   }
   return save_path;
-}
-
-std::string GetTbePath() {
-  auto tbe_path = common::GetEnv(kTBE_IMPL_PATH);
-  char real_path[PATH_MAX] = {0};
-  if (!tbe_path.empty()) {
-    if (realpath(tbe_path.c_str(), real_path)) {
-      tbe_path = real_path;
-    } else {
-      MS_LOG(EXCEPTION) << "Invalid environment variable '" << kTBE_IMPL_PATH << "', the path is " << tbe_path
-                        << ". Please check (1) whether the path exists, (2) whether the path has the access "
-                           "permission, (3) whether the path is too long. ";
-    }
-  } else {
-    if (realpath(kDefPath, real_path)) {
-      tbe_path = real_path;
-    } else if (realpath(kBkPath, real_path)) {
-      tbe_path = real_path;
-    } else {
-      MS_LOG(WARNING) << "Invalid path is [" << kDefPath << "] or [" << kBkPath << "]. "
-                      << "Please check (1) whether the path exists, (2) whether the path has the access "
-                      << "permission, (3) whether the path is too long. ";
-      // unknown TBE_IMPL_PATH
-      tbe_path = "";
-    }
-  }
-  return tbe_path;
 }
 
 std::vector<std::string> GetTuneOpsList(const std::string &d) {
@@ -343,7 +316,7 @@ void TbeKernelCompileManager::JsonAssemble(const std::string &job_type, const nl
     static auto process_num = GetProcessNum();
     job_info[kProcessNum] = process_num;
     job_info[kParaDebugPath] = GetParaDebugPath();
-    job_info[kTbeImplPath] = GetTbePath();
+    job_info[kTbeImplPath] = "";
     job_info[kSocInfo] = src_json;
     nlohmann::json tune_infos;
     tune_infos[kTuneOpList] = GetTuneOpsList(",");
@@ -529,7 +502,7 @@ void TbeKernelCompileManager::Query(const std::string &type) {
     if (!task_map_.empty()) {
       if (query_cnt % KSleepInterval == 0) {
         MS_LOG(INFO) << "Querying Parallel Compilation Job. Current Query Count: " << query_cnt;
-        sleep(KSleepSeconds);
+        (void)sleep(KSleepSeconds);
       }
     }
   }
@@ -616,7 +589,7 @@ std::string TbeKernelCompileManager::ParseSelectAndCheckResult(const nlohmann::j
       return kFailed;
     }
     if (res != kFullySupported) {
-      PrintProcessLog(json, WARNING);
+      PrintProcessLog(json, static_cast<int>(WARNING));
     }
   } else if (json.at(kStatus) == kFailed) {
     auto all_logs = GetJsonValue<std::vector<nlohmann::json>>(json, kProcessInfo);
@@ -635,9 +608,9 @@ JsonNameMap TbeKernelCompileManager::GetAllSuccessFusion() {
     auto full_name = iter->second;
     auto json_name = full_name_to_json_name_[full_name];
     if (TbeUtils::SearchCache(json_name) != nullptr) {
-      success_fusion_ops_.insert(std::pair<int64_t, std::string>(scope_id, full_name));
+      (void)success_fusion_ops_.emplace(scope_id, full_name);
     }
-    iter++;
+    (void)iter++;
   }
   return success_fusion_ops_;
 }
@@ -669,7 +642,7 @@ void TbeKernelCompileManager::DistributePreBuildTask(const std::vector<CNodePtr>
     SaveTaskInfo(is_dynamic, build_json, json_name, full_name, task_id, INT64_MAX);
 
     // save pair<task_id, node> for exception print and get node trace
-    (void)job_id_to_node_.insert(std::pair<int, CNodePtr>(task_id, node));
+    (void)job_id_to_node_.emplace(std::pair<int, CNodePtr>(task_id, node));
     // start compile
     auto build_result = DispatchCompileTask(build_json);
     auto json_obj = TurnStrToJson(build_result);
@@ -730,7 +703,7 @@ void TbeKernelCompileManager::DistributeCompileTask(const std::vector<CNodePtr> 
     SaveTaskInfo(is_dynamic, build_json, json_name, full_name, task_id, INT64_MAX);
 
     // save pair<task_id, node> for exception print and get node trace
-    (void)job_id_to_node_.insert(std::pair<int, CNodePtr>(task_id, node));
+    (void)job_id_to_node_.emplace(std::pair<int, CNodePtr>(task_id, node));
     // start compile
     auto build_result = DispatchCompileTask(build_json);
     auto json_obj = TurnStrToJson(build_result);
@@ -870,6 +843,8 @@ void TbeKernelCompileManager::TbeInitialize() {
   auto init_ret = DispatchCompileTask(init_json);
   auto json_ret = TurnStrToJson(init_ret);
   PrintInitResult(json_ret);
+  // load cache before kernel build
+  TbeUtils::LoadCache();
 }
 
 void TbeKernelCompileManager::TbeFinalize() {

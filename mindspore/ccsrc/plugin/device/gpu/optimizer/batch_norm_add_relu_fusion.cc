@@ -78,12 +78,12 @@ const AnfNodePtr BatchNormAddReluFusion::Process(const FuncGraphPtr &graph, cons
     return nullptr;
   }
 
-  auto x = common::AnfAlgo::GetInputNode(utils::cast<CNodePtr>(batch_norm), 0);
-  auto scale = common::AnfAlgo::GetInputNode(utils::cast<CNodePtr>(batch_norm), 1);
-  auto bias = common::AnfAlgo::GetInputNode(utils::cast<CNodePtr>(batch_norm), 2);
-  auto mean = common::AnfAlgo::GetInputNode(utils::cast<CNodePtr>(batch_norm), 3);
-  auto var = common::AnfAlgo::GetInputNode(utils::cast<CNodePtr>(batch_norm), 4);
-  auto z = common::AnfAlgo::GetInputNode(utils::cast<CNodePtr>(tensor_add), 1);
+  auto x = common::AnfAlgo::GetInputNode(utils::cast<CNodePtr>(batch_norm), kIndex0);
+  auto scale = common::AnfAlgo::GetInputNode(utils::cast<CNodePtr>(batch_norm), kIndex1);
+  auto bias = common::AnfAlgo::GetInputNode(utils::cast<CNodePtr>(batch_norm), kIndex2);
+  auto mean = common::AnfAlgo::GetInputNode(utils::cast<CNodePtr>(batch_norm), kIndex3);
+  auto var = common::AnfAlgo::GetInputNode(utils::cast<CNodePtr>(batch_norm), kIndex4);
+  auto z = common::AnfAlgo::GetInputNode(utils::cast<CNodePtr>(tensor_add), kIndex1);
 
   MS_EXCEPTION_IF_NULL(x);
   MS_EXCEPTION_IF_NULL(scale);
@@ -99,13 +99,13 @@ const AnfNodePtr BatchNormAddReluFusion::Process(const FuncGraphPtr &graph, cons
   MS_EXCEPTION_IF_NULL(fused_batch_norm_with_add_relu);
 
   std::vector<TypeId> outputs_type;
-  std::vector<std::vector<size_t>> outputs_shape;
+  std::vector<BaseShapePtr> outputs_shape;
   auto output_num = common::AnfAlgo::GetOutputTensorNum(batch_norm);
   for (size_t i = 0; i < output_num; i++) {
     outputs_type.push_back(common::AnfAlgo::GetOutputInferDataType(batch_norm, i));
-    outputs_shape.push_back(common::AnfAlgo::GetOutputInferShape(batch_norm, i));
+    outputs_shape.push_back(common::AnfAlgo::GetOutputDetailShape(batch_norm, i));
   }
-  common::AnfAlgo::SetOutputInferTypeAndShape(outputs_type, outputs_shape, fused_batch_norm_with_add_relu.get());
+  common::AnfAlgo::SetOutputTypeAndDetailShape(outputs_type, outputs_shape, fused_batch_norm_with_add_relu.get());
   common::AnfAlgo::CopyNodeAttrs(batch_norm, fused_batch_norm_with_add_relu);
 
   auto manager = graph->manager();

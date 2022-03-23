@@ -33,7 +33,8 @@ void MPICollective::FinalizeMPI() {
 }
 void MPICollective::DestroyHcclComm() {
   for (auto &it : group_comm_) {
-    CHECK_RET(HcclCommDestroy(it.second), ::HcclResult::HCCL_SUCCESS, "HcclCommDestroy failed");
+    CHECK_RET(static_cast<int32_t>(HcclCommDestroy(it.second)), static_cast<int32_t>(::HcclResult::HCCL_SUCCESS),
+              "HcclCommDestroy failed");
   }
 }
 MPICollective &MPICollective::instance() {
@@ -41,15 +42,15 @@ MPICollective &MPICollective::instance() {
   return instance;
 }
 int MPICollective::GetRankIdByGroup(const std::string &name) {
-  CHECK_RET(group_info_.count(name), 1, "Failed to get MPI group rank by group name " + name);
+  CHECK_RET(group_info_.count(name), 1, ("Failed to get MPI group rank by group name " + name));
   return group_info_[name].first;
 }
 int MPICollective::GetGroupSize(const std::string &name) {
-  CHECK_RET(group_info_.count(name), 1, "Failed to get MPI group size by group name " + name);
+  CHECK_RET(group_info_.count(name), 1, ("Failed to get MPI group size by group name " + name));
   return group_info_[name].second;
 }
 HcclComm MPICollective::GetGroupComm(const std::string &name) {
-  CHECK_RET(group_comm_.count(name), 1, "Failed to get MPI group comm by group name " + name);
+  CHECK_RET(group_comm_.count(name), 1, ("Failed to get MPI group comm by group name " + name));
   return group_comm_[name];
 }
 int MPICollective::GetDeviceId() const { return local_rank_id_; }
@@ -81,7 +82,8 @@ bool MPICollective::CreateCommGroup(const std::string &name, const std::vector<u
   CHECK_RET(rtSetDevice(local_rank_id_), RT_ERROR_NONE, "Call rtSetDevice error.");
   HcclRootInfo rootInfo;
   if (static_cast<unsigned int>(rank_id_) == ranks[0]) {
-    CHECK_RET(HcclGetRootInfo(&rootInfo), ::HcclResult::HCCL_SUCCESS, "HcclGetRootInfo failed.");
+    CHECK_RET(static_cast<int32_t>(HcclGetRootInfo(&rootInfo)), static_cast<int32_t>(::HcclResult::HCCL_SUCCESS),
+              "HcclGetRootInfo failed.");
   }
   MPI_Group mpi_group = MPI_GROUP_NULL;
   CHECK_RET(MPI_Group_incl(comm_group_world_, group_ranks.size(), group_ranks.data(), &mpi_group), MPI_SUCCESS,
@@ -102,9 +104,9 @@ bool MPICollective::CreateCommGroup(const std::string &name, const std::vector<u
     return false;
   }
 
-  CHECK_RET(HcclCommInitRootInfo(static_cast<uint32_t>(ranks.size()), &rootInfo, static_cast<uint32_t>(group_rank[0]),
-                                 &group_hcomm),
-            ::HcclResult::HCCL_SUCCESS, "HcclCommInitRootInfo failed.");
+  CHECK_RET(static_cast<int32_t>(HcclCommInitRootInfo(static_cast<uint32_t>(ranks.size()), &rootInfo,
+                                                      static_cast<uint32_t>(group_rank[0]), &group_hcomm)),
+            static_cast<int32_t>(::HcclResult::HCCL_SUCCESS), "HcclCommInitRootInfo failed.");
   group_comm_[name] = group_hcomm;
   group_info_[name] = {group_rank[0], static_cast<int>(ranks.size())};
   return true;

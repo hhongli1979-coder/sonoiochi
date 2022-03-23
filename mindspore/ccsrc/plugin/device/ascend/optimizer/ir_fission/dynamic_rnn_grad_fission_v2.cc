@@ -142,13 +142,13 @@ void DynamicRnnGradFissionV2::CreateTLoopNode(const FuncGraphPtr &func_graph, co
                                    MakeValue(std::vector<std::vector<int64_t>>{Convert2Long(input_shape)}), split_v);
     }
 
-    basic_lstm_cell_c_state_grad_nodes.emplace_back(basic_lstm_cell_c_state_grad);
-    matmul_nodes.emplace_back(matmul);
-    split_nodes.emplace_back(split_v);
+    (void)basic_lstm_cell_c_state_grad_nodes.emplace_back(basic_lstm_cell_c_state_grad);
+    (void)matmul_nodes.emplace_back(matmul);
+    (void)split_nodes.emplace_back(split_v);
   }
-  result_nodes->emplace_back(basic_lstm_cell_c_state_grad_nodes);
-  result_nodes->emplace_back(matmul_nodes);
-  result_nodes->emplace_back(split_nodes);
+  (void)result_nodes->emplace_back(basic_lstm_cell_c_state_grad_nodes);
+  (void)result_nodes->emplace_back(matmul_nodes);
+  (void)result_nodes->emplace_back(split_nodes);
 }
 
 AnfNodePtr DynamicRnnGradFissionV2::CreateLSTMSPlitV(const FuncGraphPtr &func_graph, const AnfNodePtr &input,
@@ -290,9 +290,9 @@ AnfNodePtr DynamicRnnGradFissionV2::AddLSTMInputGradNode(const FuncGraphPtr &fun
   std::vector<TypeId> split_types;
   std::vector<int64_t> size_split;
   for (size_t i = 0; i < num_split_x; ++i) {
-    split_shapes.emplace_back(split_c_dims);
-    split_types.emplace_back(kNumberTypeFloat32);
-    size_split.emplace_back(1);
+    (void)split_shapes.emplace_back(split_c_dims);
+    (void)split_types.emplace_back(kNumberTypeFloat32);
+    (void)size_split.emplace_back(1);
   }
   // Create lstm_split_c
   auto lstm_split_c = CreateLSTMSPlitV(func_graph, origin_input7, split_shapes, split_types, size_split, num_split_x);
@@ -343,11 +343,11 @@ AnfNodePtr DynamicRnnGradFissionV2::AddLSTMInputGradNode(const FuncGraphPtr &fun
     CreateMultipleOutputsOfAnfNode(func_graph, lstm_split_tanh, num_split_x, &lstm_split_tanh_outputs);
     result_nodes.push_back(lstm_split_tanh_outputs);
   } else {
-    result_nodes.push_back(std::vector<AnfNodePtr>{dynamic_rnn_grad_cnode->input(kIndex12)});
-    result_nodes.push_back(std::vector<AnfNodePtr>{dynamic_rnn_grad_cnode->input(kIndex13)});
-    result_nodes.push_back(std::vector<AnfNodePtr>{dynamic_rnn_grad_cnode->input(kIndex14)});
-    result_nodes.push_back(std::vector<AnfNodePtr>{dynamic_rnn_grad_cnode->input(kIndex15)});
-    result_nodes.push_back(std::vector<AnfNodePtr>{dynamic_rnn_grad_cnode->input(kIndex16)});
+    (void)result_nodes.emplace_back(1, dynamic_rnn_grad_cnode->input(kIndex12));
+    (void)result_nodes.emplace_back(1, dynamic_rnn_grad_cnode->input(kIndex13));
+    (void)result_nodes.emplace_back(1, dynamic_rnn_grad_cnode->input(kIndex14));
+    (void)result_nodes.emplace_back(1, dynamic_rnn_grad_cnode->input(kIndex15));
+    (void)result_nodes.emplace_back(1, dynamic_rnn_grad_cnode->input(kIndex16));
   }
 
   // Add edges
@@ -382,14 +382,14 @@ AnfNodePtr DynamicRnnGradFissionV2::AddLSTMInputGradNode(const FuncGraphPtr &fun
                                  lstm_gage_concat);
     common::AnfAlgo::SetNodeAttr(kAttrAxis, MakeValue(SizeToLong(0)), lstm_gage_concat);
 
-    outputs->emplace_back(lstm_x_concat);
-    outputs->emplace_back(pre_split_outputs[1]);
-    outputs->emplace_back(pre_basic_lstm_cell_c_state_grad_outputs[1]);
+    (void)outputs->emplace_back(lstm_x_concat);
+    (void)outputs->emplace_back(pre_split_outputs[1]);
+    (void)outputs->emplace_back(pre_basic_lstm_cell_c_state_grad_outputs[1]);
     return lstm_gage_concat;
   } else {
-    outputs->emplace_back(lstm_x_concat_input[1]);
-    outputs->emplace_back(pre_split_outputs[1]);
-    outputs->emplace_back(pre_basic_lstm_cell_c_state_grad_outputs[1]);
+    (void)outputs->emplace_back(lstm_x_concat_input[1]);
+    (void)outputs->emplace_back(pre_split_outputs[1]);
+    (void)outputs->emplace_back(pre_basic_lstm_cell_c_state_grad_outputs[1]);
     return lstm_gage_concat_input[1];
   }
 }
@@ -564,11 +564,9 @@ AnfNodePtr DynamicRnnGradFissionV2::CreateConcatNodeT1(const FuncGraphPtr &func_
     auto reshape_in0 = NewCNode(reshape_inputs, func_graph);
     std::vector<size_t> shape = {origin_input0_shape[kDim0] * origin_input0_shape[kDim1], origin_input0_shape[kDim2]};
     common::AnfAlgo::SetOutputInferTypeAndShape({origin_input0_dtype}, {shape}, reshape_in0.get());
-    // t_size * batch_size, input_size (t_size = 1)
-    concat_inputs.push_back(reshape_in0);
+    (void)concat_inputs.emplace_back(reshape_in0);
   } else {
-    // t_size, batch_size, input_size (t_size = 1)
-    concat_inputs.push_back(origin_input0);
+    (void)concat_inputs.emplace_back(origin_input0);
   }
 
   auto origin_input4 = dynamic_rnn_grad_cnode->input(kIndex5);
@@ -887,7 +885,7 @@ const AnfNodePtr DynamicRnnGradFissionV2::Process(const FuncGraphPtr &func_graph
   auto value_node = CreateValueNode(func_graph, dynamic_rnn_grad_cnode, specs);
   // create reduce_sum_2
   auto db_reduce_sum = CreateDbReduceSum(func_graph, dynamic_rnn_grad_cnode, lstm_input_grad, value_node, specs);
-  make_tuple_inputs.emplace_back(db_reduce_sum);
+  (void)make_tuple_inputs.emplace_back(db_reduce_sum);
   make_tuple_inputs.insert(make_tuple_inputs.end(), new_outputs.begin(), new_outputs.end());
   auto make_tuple = func_graph->NewCNode(make_tuple_inputs);
   return make_tuple;

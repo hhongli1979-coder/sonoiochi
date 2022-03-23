@@ -25,7 +25,7 @@
 #include <utility>
 #include "dnnl.hpp"
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
-#include "plugin/device/cpu/kernel/cpu_kernel_factory.h"
+#include "plugin/factory/ms_factory.h"
 #ifdef USE_MS_THREADPOOL_FOR_DNNL
 #include "dnnl_threadpool.hpp"
 #include "dnnl_threadpool_iface.hpp"
@@ -148,7 +148,7 @@ class mkl_threadpool : public dnnl::threadpool_interop::threadpool_iface {
       fn(i, n_jobs);
       return 0;
     };
-    tp_->ParallelLaunch(func, nullptr, n_jobs);
+    (void)tp_->ParallelLaunch(func, nullptr, n_jobs);
   }
 };
 #endif

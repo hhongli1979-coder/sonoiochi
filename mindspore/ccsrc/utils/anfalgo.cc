@@ -961,6 +961,25 @@ bool AnfAlgo::IsNeedSkipNopOpAddr(const AnfNodePtr &node) {
   return GetValue<bool>(skip_nop_op_addr_attr);
 }
 
+bool AnfAlgo::IsNeedSkipNopOpExecution(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  if (!node->isa<CNode>()) {
+    return false;
+  }
+
+  auto primitive = AnfAlgo::GetCNodePrimitive(node);
+  if (primitive == nullptr) {
+    return false;
+  }
+
+  auto skip_nop_execution_attr = primitive->GetAttr(kAttrSkipNopOpExecution);
+  if (skip_nop_execution_attr == nullptr) {
+    return false;
+  }
+
+  return GetValue<bool>(skip_nop_execution_attr);
+}
+
 FuncGraphPtr AnfAlgo::GetValueNodeFuncGraph(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   auto value_node = node->cast<ValueNodePtr>();
@@ -1403,7 +1422,7 @@ bool AnfAlgo::IsHostKernel(const CNodePtr &kernel_node) {
 }
 
 void AnfAlgo::AddArgList(AbstractBasePtrList *args_spec_list, const AnfNodePtr &cnode_input,
-                         const AnfNodePtr &real_input, size_t index) {
+                         const AnfNodePtr &real_input) {
   if (AnfAlgo::CheckPrimitiveType(cnode_input, prim::kPrimTupleGetItem)) {
     // cppcheck-suppress unreadVariable
     auto lock = AnfUtils::GetAbstractLock(real_input.get());

@@ -26,6 +26,7 @@
 #define private public
 #include "distributed/rpc/tcp/tcp_server.h"
 #include "distributed/rpc/tcp/tcp_client.h"
+#include "distributed/rpc/tcp/constants.h"
 #include "common/common_test.h"
 
 namespace mindspore {
@@ -74,16 +75,17 @@ class TCPTest : public UT::Common {
   void SetUp() {}
   void TearDown() {}
 
-  std::unique_ptr<MessageBase> CreateMessage(const std::string &serverUrl, const std::string &client_url);
+  std::unique_ptr<MessageBase> CreateMessage(const std::string &serverUrl, const std::string &client_url,
+                                             size_t msg_size = 100);
 
   bool CheckRecvNum(int expectedRecvNum, int _timeout);
   bool CheckExitNum(int expectedExitNum, int _timeout);
 };
 
-std::unique_ptr<MessageBase> TCPTest::CreateMessage(const std::string &serverUrl, const std::string &clientUrl) {
+std::unique_ptr<MessageBase> TCPTest::CreateMessage(const std::string &serverUrl, const std::string &clientUrl,
+                                                    size_t msg_size) {
   std::unique_ptr<MessageBase> message = std::make_unique<MessageBase>();
-  size_t len = 100;
-  std::string data(len, 'A');
+  std::string data(msg_size, 'A');
   message->name = "testname";
   message->from = AID("client", clientUrl);
   message->to = AID("server", serverUrl);
@@ -165,7 +167,7 @@ TEST_F(TCPTest, SendOneMessage) {
 
   // Send the message.
   client->Connect(server_url);
-  client->Send(std::move(message));
+  client->SendAsync(std::move(message));
 
   // Wait timeout: 5s
   WaitForDataMsg(1, 5);
@@ -182,7 +184,7 @@ TEST_F(TCPTest, SendOneMessage) {
 /// Feature: test sending two message continuously.
 /// Description: start a socket server and send two normal message to it.
 /// Expectation: the server received the two messages sented from client.
-TEST_F(TCPTest, sendTwoMessages) {
+TEST_F(TCPTest, SendTwoMessages) {
   Init();
 
   // Start the tcp server.
@@ -205,8 +207,8 @@ TEST_F(TCPTest, sendTwoMessages) {
 
   // Send messages.
   client->Connect(server_url);
-  client->Send(std::move(message1));
-  client->Send(std::move(message2));
+  client->SendAsync(std::move(message1));
+  client->SendAsync(std::move(message2));
 
   // Wait timeout: 5s
   WaitForDataMsg(2, 5);
@@ -228,6 +230,87 @@ TEST_F(TCPTest, StartServerWithRandomPort) {
 
   auto port = server->GetPort();
   EXPECT_LT(0, port);
+  server->Finalize();
+}
+
+/// Feature: test send the message synchronously.
+/// Description: start a socket server and send the message synchronously.
+/// Expectation: the number of bytes sent could be got synchronously.
+TEST_F(TCPTest, SendSyncMessage) {
+  Init();
+
+  // Start the tcp server.
+  auto server_url = "127.0.0.1:8081";
+  std::unique_ptr<TCPServer> server = std::make_unique<TCPServer>();
+  bool ret = server->Initialize(server_url);
+  ASSERT_TRUE(ret);
+
+  server->SetMessageHandler([](const std::shared_ptr<MessageBase> &message) -> void { IncrDataMsgNum(1); });
+
+  // Start the tcp client.
+  auto client_url = "127.0.0.1:1234";
+  std::unique_ptr<TCPClient> client = std::make_unique<TCPClient>();
+  ret = client->Initialize();
+  ASSERT_TRUE(ret);
+
+  // Create the message.
+  auto message = CreateMessage(server_url, client_url);
+  auto msg_size = GetMessageSize(*message);
+
+  // Send the message.
+  client->Connect(server_url);
+  auto bytes_num = client->SendSync(std::move(message));
+
+  EXPECT_EQ(msg_size, bytes_num);
+
+  WaitForDataMsg(1, 5);
+  EXPECT_EQ(1, GetDataMsgNum());
+
+  // Destroy
+  client->Disconnect(server_url);
+  client->Finalize();
+  server->Finalize();
+}
+
+/// Feature: test sending large messages.
+/// Description: start a socket server and send several large messages to it.
+/// Expectation: the server received these large messages sented from client.
+TEST_F(TCPTest, SendLargeMessages) {
+  Init();
+
+  // Start the tcp server.
+  auto server_url = "127.0.0.1:8081";
+  std::unique_ptr<TCPServer> server = std::make_unique<TCPServer>();
+  bool ret = server->Initialize(server_url);
+  ASSERT_TRUE(ret);
+
+  server->SetMessageHandler([](const std::shared_ptr<MessageBase> &message) -> void { IncrDataMsgNum(1); });
+
+  // Start the tcp client.
+  auto client_url = "127.0.0.1:1234";
+  std::unique_ptr<TCPClient> client = std::make_unique<TCPClient>();
+  ret = client->Initialize();
+  ASSERT_TRUE(ret);
+
+  // Send the message.
+  client->Connect(server_url);
+
+  size_t msg_cnt = 100;
+  size_t large_msg_size = 102400;
+  for (int i = 0; i < msg_cnt; ++i) {
+    auto message = CreateMessage(server_url, client_url, large_msg_size);
+    client->SendAsync(std::move(message));
+  }
+
+  // Wait timeout: 15s
+  WaitForDataMsg(msg_cnt, 15);
+
+  // Check result
+  EXPECT_EQ(msg_cnt, GetDataMsgNum());
+
+  // Destroy
+  client->Disconnect(server_url);
+  client->Finalize();
   server->Finalize();
 }
 }  // namespace rpc

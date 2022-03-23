@@ -120,7 +120,7 @@ bool AicpuExtInfoHandler::ParseExtInputShape(AicpuExtInfo *aicpu_ext_info) {
   auto input = reinterpret_cast<AicpuShapeAndType *>(aicpu_ext_info->infoMsg);
 
   for (uint32_t index = 0; index < input_num_; ++index) {
-    input_shape_and_type_.emplace_back(&input[index]);
+    (void)input_shape_and_type_.emplace_back(&input[index]);
   }
   MS_LOG(INFO) << "Node:" << node_name_ << " parse ext input shape success infoLen=" << aicpu_ext_info->infoLen;
   return true;
@@ -138,7 +138,7 @@ bool AicpuExtInfoHandler::ParseExtOutputShape(AicpuExtInfo *aicpu_ext_info) {
 
   auto output = reinterpret_cast<AicpuShapeAndType *>(aicpu_ext_info->infoMsg);
   for (uint32_t index = 0; index < output_num_; ++index) {
-    output_shape_and_type_.emplace_back(&output[index]);
+    (void)output_shape_and_type_.emplace_back(&output[index]);
   }
   MS_LOG(INFO) << "Node:" << node_name_ << " parse ext output shape success infoLen=" << aicpu_ext_info->infoLen;
   return true;
@@ -152,7 +152,7 @@ bool AicpuExtInfoHandler::UpdateInputShapeAndType(uint32_t input_index, const No
 
   auto input_shape = AnfAlgo::GetInputDeviceShape(anf_node, input_index);
   std::vector<int64_t> tmp_shape;
-  std::transform(input_shape.begin(), input_shape.end(), std::back_inserter(tmp_shape), SizeToLong);
+  (void)std::transform(input_shape.begin(), input_shape.end(), std::back_inserter(tmp_shape), SizeToLong);
   if (input_index >= input_shape_and_type_.size()) {
     MS_LOG(ERROR) << "Invalid input_index: " << input_index
                   << " the size of input_shape_and_type_ is: " << input_shape_and_type_.size();
@@ -187,7 +187,7 @@ bool AicpuExtInfoHandler::UpdateOutputShapeAndType(uint32_t output_index, const 
   }
 
   std::vector<int64_t> tmp_shape;
-  std::transform(shape.begin(), shape.end(), std::back_inserter(tmp_shape), SizeToLong);
+  (void)std::transform(shape.begin(), shape.end(), std::back_inserter(tmp_shape), SizeToLong);
   if (output_index >= output_shape_and_type_.size()) {
     MS_LOG(ERROR) << "Invalid output_index: " << output_index
                   << " the size of output_shape_and_type_ is: " << output_shape_and_type_.size();
@@ -230,13 +230,14 @@ bool AicpuExtInfoHandler::UpdateShapeAndType(const std::vector<int64_t> &shape,
   return true;
 }
 
-void AicpuExtInfoHandler::GetShapeAndType(NotNull<const AicpuShapeAndType *> shape_and_type,
-                                          NotNull<std::vector<int64_t> *> shape, NotNull<TypeId *> data_type) {
+void AicpuExtInfoHandler::GetShapeAndType(const NotNull<const AicpuShapeAndType *> &shape_and_type,
+                                          const NotNull<std::vector<int64_t> *> &shape,
+                                          const NotNull<TypeId *> &data_type) {
   for (int64_t tmpDim : shape_and_type->dims) {
     if (tmpDim == kDimEndFlag) {
       break;
     }
-    shape->emplace_back(tmpDim);
+    (void)shape->emplace_back(tmpDim);
     MS_LOG(DEBUG) << "Debug tmpDim:" << tmpDim;
   }
 

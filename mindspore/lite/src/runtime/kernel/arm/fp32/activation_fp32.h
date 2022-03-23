@@ -36,7 +36,10 @@ class ActivationCPUKernel : public InnerKernel {
   }
   ~ActivationCPUKernel() override = default;
 
-  int SetThreadCostContext();
+#ifdef DYNAMIC_THREAD_DISTRIBUTE
+  int UpdateThreadNumPass();
+#endif
+
   int Prepare() override;
   int ReSize() override;
   int Run() override;

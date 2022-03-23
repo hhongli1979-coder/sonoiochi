@@ -14,15 +14,9 @@ set(CCSRC_SRC
 
 include_directories(${TOP_DIR}/mindspore/ccsrc/plugin/device/cpu/kernel)
 
-if(NOT WIN32 AND NOT MSLITE_ENABLE_ACL)
-    set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -rdynamic -fvisibility=hidden")
-    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -rdynamic -fvisibility=hidden")
-endif()
-
 file(GLOB_RECURSE CONVERTER_SRC RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         ${CMAKE_CURRENT_SOURCE_DIR}/ops/*.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/converter.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/converter_context.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/converter_flags.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/anf_transform.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/graphdef_transform.cc
@@ -80,7 +74,7 @@ if(MSLITE_ENABLE_ACL)
     include_directories(${TOP_DIR}/graphengine/inc/external)
     include(${TOP_DIR}/cmake/dependency_graphengine.cmake)
     add_subdirectory(adapter/acl)
-    link_directories(${ASCEND_RUNTIME_PATH} ${ASCEND_TOOLKIT_RUNTIME_PATH})
+    link_directories(${ASCEND_RUNTIME_PATH} ${ASCEND_TOOLKIT_RUNTIME_PATH} ${ASCEND_CANN_RUNTIME_PATH})
 endif()
 
 file(GLOB CXX_API_SRCS
@@ -131,13 +125,26 @@ set(LITE_SRC ${API_SRC}
         ${SRC_DIR}/huffman_decode.cc
         ${SRC_DIR}/delegate/tensorrt/distribution/distribution_base.cc
         )
-if(MSLITE_ENABLE_SERVER_INFERENCE)
-set(LITE_SRC
+if(MSLITE_ENABLE_BFC_MEMORY)
+    set(LITE_SRC
         ${LITE_SRC}
-        ${SRC_DIR}/pack_weight_manager.cc
         ${SRC_DIR}/runtime/dynamic_mem_allocator.cc
         ${SRC_DIR}/runtime/dynamic_mem_manager.cc
         ${SRC_DIR}/runtime/numa_adapter.cc
+        )
+endif()
+
+if(MSLITE_ENABLE_SHARING_MODEL_WEIGHT)
+    set(LITE_SRC
+        ${LITE_SRC}
+        ${SRC_DIR}/pack_weight_manager.cc
+        )
+endif()
+
+if(MSLITE_ENABLE_DYNAMIC_THREAD_DISTRIBUTE)
+    set(LITE_SRC
+        ${LITE_SRC}
+        ${SRC_DIR}/thread_cost_model.cc
         )
 endif()
 
@@ -213,6 +220,8 @@ add_dependencies(converter_src_mid fbs_src fbs_inner_src)
 
 add_library(ccsrc_src_mid OBJECT ${CCSRC_SRC})
 add_dependencies(ccsrc_src_mid fbs_src fbs_inner_src)
+target_compile_definitions(ccsrc_src_mid PRIVATE BACKEND_DLL)
+target_compile_definitions(converter_src_mid PRIVATE BACKEND_DLL)
 
 add_executable(converter_lite
         main.cc
@@ -228,12 +237,19 @@ if(MSLITE_GPU_BACKEND STREQUAL opencl)
     target_link_libraries(converter_lite PRIVATE opencl_kernel_mid)
 endif()
 
+if(MSLITE_ENABLE_FP16)
+    target_link_libraries(converter_lite PRIVATE
+        nnacl_fp16_mid
+        )
+endif()
+
 target_link_libraries(converter_lite PRIVATE
         ccsrc_src_mid
         converter_src_mid
         cpu_ops_mid
         nnacl_mid
         cpu_kernel_mid
+        cast_for_converter_mid
         tflite_parser_mid
         tf_parser_mid
         caffe_parser_mid

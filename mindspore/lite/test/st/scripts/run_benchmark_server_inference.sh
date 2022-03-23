@@ -33,7 +33,7 @@ function Run_server_inference_avx512() {
     cd ${path}/server || exit 1
     tar -zxf mindspore-lite-${version}-linux-x64.tar.gz || exit 1
     cd ${path}/server/mindspore-lite-${version}-linux-x64 || exit 1
-    export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:./runtime/lib
+    export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:./runtime/lib:./runtime/third_party/glog
     cp tools/benchmark/benchmark ./ || exit 1
     # $1:cfgFileList; $2:modelPath; $3:dataPath; $4:logFile; $5:resultFile; $6:platform; $7:processor; $8:phoneId; $9:benchmark_mode
     Run_Benchmark "${models_server_inference_cfg_file_list[*]}" $ms_models_path $models_path $run_server_inference_x86_log_file $run_benchmark_result_file 'x86_avx512' 'CPU' '' $run_fail_not_return
@@ -49,7 +49,7 @@ function Run_server_inference_arm64() {
     cd ${path}/server || exit 1
     tar -zxf mindspore-lite-${version}-linux-aarch64.tar.gz || exit 1
     cd ${path}/server/mindspore-lite-${version}-linux-aarch64 || exit 1
-    export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:./runtime/lib
+    export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:./runtime/lib:./runtime/third_party/glog
     cp tools/benchmark/benchmark ./ || exit 1
     # $1:cfgFileList; $2:modelPath; $3:dataPath; $4:logFile; $5:resultFile; $6:platform; $7:processor; $8:phoneId; $9:benchmark_mode
     Run_Benchmark "${models_server_inference_cfg_file_list[*]}" $ms_models_path $models_path $run_server_inference_arm64_log_file $run_benchmark_result_file 'x86_avx512' 'CPU' '' $run_fail_not_return
@@ -61,7 +61,7 @@ function Run_server_inference_arm64() {
 }
 
 # Example:sh run_benchmark_gpu.sh -r /home/temp_test -m /home/temp_test/models -d "8KE5T19620002408" -e arm_cpu
-while getopts "r:m:d:e:p:" opt; do
+while getopts "r:m:d:e:p:l:" opt; do
     case ${opt} in
         r)
             release_path=${OPTARG}
@@ -78,6 +78,10 @@ while getopts "r:m:d:e:p:" opt; do
         p)
             run_fail_not_return=${OPTARG}
             echo "run_fail_not_return is ${OPTARG}"
+            ;;
+        l)
+            level=${OPTARG}
+            echo "level is ${OPTARG}"
             ;;
         ?)
         echo "unknown para"
@@ -103,7 +107,11 @@ version=${file_name_array[2]}
 cd ${basepath}
 
 # Set models config filepath
-models_server_inference_config=${basepath}/../config/models_server_inference.cfg
+config_folder="config_level0"
+if [[ ${level} == "level1" ]]; then
+    config_folder="config_level1"
+fi
+models_server_inference_config=${basepath}/../${config_folder}/models_server_inference.cfg
 
 ms_models_path=${basepath}/ms_models
 
@@ -132,6 +140,11 @@ else
     cat ${run_converter_log_file}
     Print_Converter_Result $run_converter_result_file
     exit 1
+fi
+# Empty config file is allowed, but warning message will be shown
+if [[ $(Exist_File_In_Path ${ms_models_path} ".ms") != "true" ]]; then
+  echo "No ms model found in ${ms_models_path}, please check if config file is empty!"
+  exit 0
 fi
 
 # Write benchmark result to temp file

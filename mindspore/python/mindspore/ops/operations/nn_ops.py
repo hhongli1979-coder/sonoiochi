@@ -1139,8 +1139,8 @@ class BatchNorm(PrimitiveWithInfer):
         Tuple of 5 Tensors, the normalized inputs and the updated parameters.
 
         - **output_x** (Tensor) - The same type and shape as the input_x. The shape is :math:`(N, C)`.
-        - **updated_scale** (Tensor) - Tensor of shape :math:`(C,)`.
-        - **updated_bias** (Tensor) - Tensor of shape :math:`(C,)`.
+        - **batch_mean** (Tensor) - Tensor of shape :math:`(C,)`.
+        - **batch_variance** (Tensor) - Tensor of shape :math:`(C,)`.
         - **reserve_space_1** (Tensor) - Tensor of shape :math:`(C,)`.
         - **reserve_space_2** (Tensor) - Tensor of shape :math:`(C,)`.
 
@@ -2235,7 +2235,7 @@ class NLLLoss(PrimitiveWithInfer):
                     and `weight` should be equal to each other.
 
     Supported Platforms:
-        ``Ascend`` ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> logits = Tensor(np.array([[0.5488135, 0.71518934],
@@ -3484,6 +3484,7 @@ class GetNext(Primitive):
         >>> import mindspore
         >>> from mindspore import ops
         >>> from mindspore import dataset as ds
+        >>> from mindspore.common import dtype as mstype
         >>> data_path = "/path/to/MNIST_Data/train/"
         >>> train_dataset = ds.MnistDataset(data_path, num_samples=10)
         >>> dataset_helper = mindspore.DatasetHelper(train_dataset, dataset_sink_mode=True)
@@ -3493,7 +3494,7 @@ class GetNext(Primitive):
         >>> get_next = ops.GetNext(dataset_types, dataset_shapes, len(dataset_types), queue_name)
         >>> data, label = get_next()
         >>> relu = ops.ReLU()
-        >>> result = relu(data).asnumpy()
+        >>> result = relu(data.astype(mstype.float32))
         >>> print(result.shape)
         (28, 28, 1)
     """
@@ -5155,8 +5156,8 @@ class BinaryCrossEntropy(Primitive):
           And it must have the same shape and data type as `logits`. Default: None.
 
     Outputs:
-        Tensor or Scalar, if `reduction` is 'none', then output is a tensor and has the same shape as `logits`.
-        Otherwise, the output is a scalar.
+        Tensor, has the same dtype as `logits`. if `reduction` is 'none', then it has the same shape as `logits`.
+        Otherwise, it is a scalar Tensor.
 
     Raises:
         TypeError: If dtype of `logits`, `labels` or `weight` (if given) is neither float16 nor float32.

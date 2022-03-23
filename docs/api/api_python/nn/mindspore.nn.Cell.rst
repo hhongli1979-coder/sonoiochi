@@ -121,6 +121,13 @@
 
         定义要执行的计算逻辑。所有子类都必须重写此方法。
 
+        .. note::当前不支持inputs同时输入tuple类型和非tuple类型。
+
+        **参数：**
+
+        - **inputs** – 可变参数列表，默认值：()。
+        - **kwargs** – 可变的关键字参数的字典，默认值：{}。
+
         **返回：**
 
         Tensor类型，返回计算结果。
@@ -182,6 +189,21 @@
         **异常：**
 
         - **RuntimeError** – 如果参数不属于任何stage。
+
+    .. py:method:: init_parameters_data(auto_parallel_mode=False)
+
+        初始化并替换Cell中所有的parameter的值。
+
+        .. note::
+            在调用 `init_parameters_data` 后，`trainable_params()` 或其他相似的接口可能返回不同的参数对象，不要保存这些结果。
+
+        **参数：**
+
+        - **auto_parallel_mode** (bool) – 是否在自动并行模式下执行。 默认值：False。
+
+        **返回：**
+
+        Dict[Parameter, Parameter], 返回一个原始参数和替换参数的字典。
 
     .. py:method:: insert_child_to_cell(child_name, child_cell)
 
@@ -302,12 +324,14 @@
 
     .. py:method:: register_forward_pre_hook(hook_fn)
 
-        设置Cell对象的正向pre_hook函数。此函数仅在PyNative模式下支持。
+        设置Cell对象的正向pre_hook函数。
 
         .. note::
+            - `register_forward_pre_hook(hook_fn)` 在图模式下，或者在PyNative模式下使用 `ms_function` 功能时不起作用。
             - hook_fn必须有如下代码定义。 `cell_id` 是已注册Cell对象的信息，包括名称和ID。 `inputs` 是网络正向传播时Cell对象的输入数据。用户可以在hook_fn中打印输入数据或者返回新的输入数据。
             - hook_fn返回新的输入数据或者None：hook_fn(cell_id, inputs) -> New inputs or None。
-            - 为了避免脚本在切换到图模式时运行失败，不建议在Cell对象的 `construct` 函数中调用 `register_forward_pre_hook(hook_fn)`。
+            - 为了避免脚本在切换到图模式时运行失败，不建议在Cell对象的 `construct` 函数中调用 `register_forward_pre_hook(hook_fn)` 。
+            - PyNative模式下，如果在Cell对象的 `construct` 函数中调用 `register_forward_pre_hook(hook_fn)` ，那么Cell对象每次运行都将增加一个 `hook_fn` 。
 
         **参数：**
 
@@ -323,12 +347,14 @@
 
     .. py:method:: register_forward_hook(hook_fn)
 
-        设置Cell对象的正向hook函数。此函数仅在PyNative模式下支持。
+        设置Cell对象的正向hook函数。
 
         .. note::
+            - `register_forward_hook(hook_fn)` 在图模式下，或者在PyNative模式下使用 `ms_function` 功能时不起作用。
             - hook_fn必须有如下代码定义。 `cell_id` 是已注册Cell对象的信息，包括名称和ID。 `inputs` 是网络正向传播时Cell对象的输入数据。 `outputs` 是网络正向传播时Cell对象的输出数据。用户可以在hook_fn中打印数据或者返回新的输出数据。
             - hook_fn返回新的输出数据或者None：hook_fn(cell_id, inputs, outputs) -> New outputs or None。
-            - 为了避免脚本在切换到图模式时运行失败，不建议在Cell对象的 `construct` 函数中调用 `register_forward_hook(hook_fn)`。
+            - 为了避免脚本在切换到图模式时运行失败，不建议在Cell对象的 `construct` 函数中调用 `register_forward_hook(hook_fn)` 。
+            - PyNative模式下，如果在Cell对象的 `construct` 函数中调用 `register_forward_hook(hook_fn)` ，那么Cell对象每次运行都将增加一个 `hook_fn` 。
 
         **参数：**
 
@@ -344,12 +370,14 @@
 
     .. py:method:: register_backward_hook(hook_fn)
 
-        设置Cell对象的反向hook函数。此函数仅在PyNative模式下支持。
+        设置Cell对象的反向hook函数。
 
         .. note::
+            - `register_backward_hook(hook_fn)` 在图模式下，或者在PyNative模式下使用 `ms_function` 功能时不起作用。
             - hook_fn必须有如下代码定义。 `cell_id` 是已注册Cell对象的信息，包括名称和ID。 `grad_input` 是反向传递给Cell对象的梯度。 `grad_output` 是Cell对象的反向输出梯度。用户可以在hook_fn中打印梯度数据或者返回新的输出梯度。
             - hook_fn返回新的输出梯度或者None：hook_fn(cell_id, grad_input, grad_output) -> New grad_output or None。
-            - 为了避免脚本在切换到图模式时运行失败，不建议在Cell对象的 `construct` 函数中调用 `register_backward_hook(hook_fn)`。
+            - 为了避免脚本在切换到图模式时运行失败，不建议在Cell对象的 `construct` 函数中调用 `register_backward_hook(hook_fn)` 。
+            - PyNative模式下，如果在Cell对象的 `construct` 函数中调用 `register_backward_hook(hook_fn)` ，那么Cell对象每次运行都将增加一个 `hook_fn` 。
 
         **参数：**
 
@@ -369,6 +397,22 @@
 
         这个接口通常不需要显式调用。
 
+    .. py:method:: run_construct(cast_inputs, kwargs)
+
+        运行construct方法。
+
+        .. note::
+            - 该函数已经弃用，将会在未来版本中删除，不推荐使用此函数。
+
+        **参数：**
+
+        - **cast_inputs** (tuple) – Cell的输入。
+        - **kwargs** (dict) – 关键字参数。
+
+        **返回：**
+
+        Cell的输出。
+
     .. py:method:: set_auto_parallel()
 
         将Cell设置为自动并行模式。
@@ -386,6 +430,14 @@
         - **fusion_type** (int) – Parameter的 `comm_fusion` 属性的设置值。
         - **recurse** (bool) – 是否递归地设置子Cell的可训练参数。默认值：True。
 
+    .. py:method:: set_broadcast_flag(mode=True)
+
+        设置该Cell的参数广播模式。
+
+        **参数：**
+
+        - **mode** (bool) – 指定当前模式是否进行参数广播。默认值：True。
+
     .. py:method:: set_data_parallel()
 
         递归设置该Cell中的所有算子的并行策略为数据并行。
@@ -397,8 +449,8 @@
         指定输入/输出Tensor的分布策略，其余算子的策略推导得到。在PyNative模式下，可以利用此方法指定某个Cell以图模式进行分布式执行。 in_axes/out_axes需要为元组类型，
         其中的每一个元素指定对应的输入/输出的Tensor分布策略，可参考： `mindspore.ops.Primitive.shard` 的描述，也可以设置为None，会默认以数据并行执行。
         其余算子的并行策略由输入输出指定的策略推导得到。
-        
-        .. note:: 需设置为PyNative模式，并且全自动并行(AUTO_PARALLEL)，同时设置 `set_auto_parallel_context` 中的搜索模式(search mode)为"sharding_propagation"，或半自动并行（SEMI_AUTO_PARALLEL)。
+
+        .. note:: 需设置为PyNative模式，并且全自动并行(AUTO_PARALLEL)，同时设置 `set_auto_parallel_context` 中的搜索模式(search mode)为"sharding_propagation"。
 
         **参数：**
 
@@ -487,6 +539,28 @@
 
         - **ValueError** – 如果 `dst_type` 不是 `mindspore.dtype.float32` ，也不是 `mindspore.dtype.float16`。
 
+    .. py:method:: set_boost(boost_type)
+
+        为了提升网络性能，可以配置boost内的算法让框架自动使能该算法来加速网络训练。
+
+        请确保 `boost_type` 所选择的算法在
+        `algorithm library <https://gitee.com/mindspore/mindspore/tree/master/mindspore/python/mindspore/boost>`_ 算法库中。
+
+        .. note:: 部分加速算法可能影响网络精度，请谨慎选择。
+
+        **参数：**
+
+        - **boost_type** (str) – 加速算法。
+
+        **返回：**
+
+        Cell类型，Cell本身。
+
+        **异常：**
+
+        - **ValueError** – 如果 `boost_type` 不在boost算法库内。
+
+
     .. py:method:: trainable_params(recurse=True)
 
         返回Cell的可训练参数。
@@ -531,7 +605,7 @@
 
         - **cell_type** (str) – 被更新的类型，`cell_type` 可以是"quant"或"second-order"。
 
-    .. py:method:: update_parameters_name(prefix="", recurse=True)
+    .. py:method:: update_parameters_name(prefix='', recurse=True)
 
         给网络参数名称添加 `prefix` 前缀字符串。
 

@@ -46,7 +46,7 @@ constexpr size_t k2DDilationSize = 4;
 constexpr size_t kHeight2DDilationIndex = 2;
 constexpr size_t kWidth2DDilationIndex = 3;
 
-template <typename T>
+template <typename T, typename S = int64_t>
 class ConvGradFilterBkwGpuKernelMod : public NativeGpuKernelMod {
  public:
   ConvGradFilterBkwGpuKernelMod()
@@ -228,6 +228,41 @@ class ConvGradFilterBkwGpuKernelMod : public NativeGpuKernelMod {
                                "cudnnDestroyTensorDescriptor failed");
   }
 
+  void ResetResource() noexcept override {
+    cudnn_handle_ = nullptr;
+    dw_desc_ = nullptr;
+    conv_desc_ = nullptr;
+    dy_desc_ = nullptr;
+    x_desc_ = nullptr;
+    padded_descriptor_ = nullptr;
+    algo_ = CUDNN_CONVOLUTION_BWD_FILTER_ALGO_0;
+    pad_mode_ = "";
+    data_format_ = kOpFormat_NCHW;
+    format_attr_ = kOpFormat_NCHW;
+    cudnn_data_type_ = CUDNN_DATA_FLOAT;
+    compute_format_ = CUDNN_TENSOR_NCHW;
+    old_height_ = 0;
+    old_width_ = 0;
+    pad_height_ = 0;
+    pad_width_ = 0;
+    pad_top_ = 0;
+    pad_left_ = 0;
+    n_ = 0;
+    c_ = 0;
+    group_ = 1;
+    is_null_input_ = false;
+    kernel_name_ = "Conv2dGradFilter";
+    input_size_ = 0;
+    dy_size_ = 0;
+    output_size_ = 0;
+    padded_size_ = 0;
+    workspace_size_ = 0;
+    use_pad_ = 0;
+    input_size_list_.clear();
+    output_size_list_.clear();
+    workspace_size_list_.clear();
+  }
+
  protected:
   void InitResource() override {
     cudnn_handle_ = device::gpu::GPUDeviceManager::GetInstance().GetCudnnHandle();
@@ -353,12 +388,8 @@ class ConvGradFilterBkwGpuKernelMod : public NativeGpuKernelMod {
     (void)std::transform(dilation_me.begin(), dilation_me.end(), std::back_inserter(dilation_),
                          [](const int64_t &value) { return static_cast<int>(value); });
     if (stride_.size() != k2DStrideSize) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the length of 'stride' should be 4, but got "
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the length of 'stride' should be 2, but got "
                         << stride_.size();
-    }
-    if (stride_[0] != 1 || stride_[1] != 1) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the value of 'stride' at 0 and 1 axis should be 1, but got "
-                        << "stride[0]: " << stride_[0] << ", stride[1]: " << stride_[1];
     }
     if (dilation_.size() != k2DDilationSize) {
       MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the length of 'dilation' should be 4, but got "

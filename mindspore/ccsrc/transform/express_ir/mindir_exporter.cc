@@ -28,7 +28,7 @@
 #include "base/core_ops.h"
 #include "proto/mind_ir.pb.h"
 #include "utils/check_convert_utils.h"
-#include "debug/dump_proto.h"
+#include "include/common/debug/dump_proto.h"
 #include "utils/ms_utils.h"
 #include "include/common/utils/utils.h"
 #include "frontend/parallel/tensor_layout/tensor_layout.h"
@@ -38,6 +38,8 @@ namespace mindspore {
 using FloatPtr = std::shared_ptr<Float>;
 using IntPtr = std::shared_ptr<Int>;
 using UIntPtr = std::shared_ptr<UInt>;
+using ModelProtoPtr = std::shared_ptr<mind_ir::ModelProto>;
+
 // anf type to mindir type map
 static mindspore::HashMap<int, mind_ir::TensorProto_DataType> g_data_type_map = {
   {kNumberTypeBool, mind_ir::TensorProto_DataType_BOOL},
@@ -116,6 +118,7 @@ class IrExportBuilder {
   bool SetValueInfoProto(const AnfNodePtr &node, mind_ir::ValueInfoProto *const value_proto);
   bool SetParamToTensorProto(const ParameterPtr &param, mind_ir::TensorProto *const tensor_proto);
   bool SetTensorProto(const AbstractBasePtr &abstract, mind_ir::TensorProto *const tensor_proto);
+  bool SetCSRTensorToProto(const AbstractBasePtr &abstract, mind_ir::AttributeProto *const attr_proto);
   bool SetAttributeProto(const AnfNodePtr &node, mind_ir::NodeProto *const node_proto);
   bool SetAbstractToNodeProto(const CNodePtr &node, mind_ir::NodeProto *const node_proto);
   bool SetAbstractToNodeProto(const abstract::AbstractBasePtr &abstract, mind_ir::AttributeProto *const attr_proto);
@@ -388,6 +391,10 @@ bool IrExportBuilder::BuildFuncGraphAttrs(const FuncGraphPtr &func_graph, mind_i
   MS_EXCEPTION_IF_NULL(graph_proto);
   for (auto attr : func_graph->attrs()) {
     MS_LOG(DEBUG) << "attr: " << attr.first << " " << attr.second->DumpText() << " " << attr.second->type_name();
+    auto iter = g_export_attr_blacklist.find(attr.first);
+    if (iter != g_export_attr_blacklist.end()) {
+      continue;
+    }
     mind_ir::AttributeProto *attr_proto = graph_proto->add_attribute();
     attr_proto->set_name(attr.first);
     if (!SetValueToAttributeProto(attr.second, attr_proto)) {
@@ -521,6 +528,17 @@ bool IrExportBuilder::SetTensorToAttributeProto(const ValuePtr &value, mind_ir::
     tensor_proto->add_dims(dim);
   }
   return true;
+}
+
+bool IrExportBuilder::SetCSRTensorToProto(const AbstractBasePtr &abstract, mind_ir::AttributeProto *const attr_proto) {
+  abstract::AbstractCSRTensorPtr csr_tensor_abs = abstract->cast<abstract::AbstractCSRTensorPtr>();
+  MS_EXCEPTION_IF_NULL(csr_tensor_abs);
+  attr_proto->set_type(mind_ir::AttributeProto_AttributeType_CSR_TENSOR);
+  (void)SetTensorProto(csr_tensor_abs->indptr(), attr_proto->add_tensors());
+  (void)SetTensorProto(csr_tensor_abs->indices(), attr_proto->add_tensors());
+  (void)SetTensorProto(csr_tensor_abs->values(), attr_proto->add_tensors());
+  auto dense_proto = attr_proto->add_values();
+  return SetAbstractToNodeProto(csr_tensor_abs->dense_shape(), dense_proto);
 }
 
 bool IrExportBuilder::SetTensorProto(const AbstractBasePtr &abstract, mind_ir::TensorProto *const tensor_proto) {
@@ -685,7 +703,7 @@ bool IrExportBuilder::SetAbstractToNodeProto(const AbstractBasePtr &abs, mind_ir
     attr_proto->set_type(mind_ir::AttributeProto_AttributeType_IOMONAD);
   } else if (type->isa<CSRTensorType>()) {
     auto csr_tensor_abs = abs->cast<abstract::AbstractCSRTensorPtr>();
-    if (!SetAbstractToNodeProto(csr_tensor_abs->element(), attr_proto)) {
+    if (!SetCSRTensorToProto(csr_tensor_abs, attr_proto)) {
       return false;
     }
   } else {

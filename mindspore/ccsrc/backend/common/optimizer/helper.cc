@@ -275,7 +275,7 @@ tensor::TensorPtr CreateTupleTensor(const ValueTuplePtr &value_tuple) {
   MS_EXCEPTION_IF_NULL(v);
   // Currently we only deal with the scalar tuple
   if (!v->isa<Scalar>()) {
-    MS_LOG(WARNING) << "The value " << v << "of tuple is not a scalar";
+    MS_LOG(DEBUG) << "The value " << v << "of tuple is not a scalar";
     return nullptr;
   }
   ScalarPtr scalar = v->cast<ScalarPtr>();
@@ -337,6 +337,7 @@ void HideNopNode(session::KernelGraph *const graph) {
     MS_EXCEPTION_IF_NULL(cnode);
     if (NeedHideNode(outputs, cnode, is_dynamic_graph)) {
       common::AnfAlgo::SetNodeAttr(kAttrSkipNopOpAddr, MakeValue(true), cnode);
+      common::AnfAlgo::SetNodeAttr(kAttrSkipNopOpExecution, MakeValue(true), cnode);
     } else {
       new_nodes.push_back(cnode);
     }
@@ -361,6 +362,7 @@ void RemoveNopNode(session::KernelGraph *const graph) {
       // ignore nop node itself
       if (NeedHideNode(outputs, cnode, is_dynamic_graph)) {
         common::AnfAlgo::SetNodeAttr(kAttrSkipNopOpAddr, MakeValue(true), cnode);
+        common::AnfAlgo::SetNodeAttr(kAttrSkipNopOpExecution, MakeValue(true), cnode);
         continue;
       }
       // Replace the input which is nop node
@@ -827,6 +829,14 @@ AnfNodePtr GetAnfNodeByVar(const EquivPtr &equiv, const VarPtr &var_node) {
   return res;
 }
 
+int64_t GetGetitemIndex(const AnfNodePtr &getitem) {
+  if (!getitem->isa<CNode>() || IsPrimitive(getitem, prim::kPrimTupleGetItem)) {
+    MS_LOG(EXCEPTION) << "Expect TupleGetItem, but got " << getitem->DebugString();
+  }
+  auto vnode = GetValueNode(getitem->cast<CNodePtr>()->input(kInputNodeOutputIndexInTupleGetItem));
+  return GetValue<int64_t>(vnode);
+}
+
 bool CompareTupleGetitem(const AnfNodePtr &n1, const AnfNodePtr &n2) {
   MS_EXCEPTION_IF_NULL(n1);
   MS_EXCEPTION_IF_NULL(n2);
@@ -1012,7 +1022,7 @@ void GetCustomOpAttrIndex(const PrimitivePtr &primitive, mindspore::HashSet<size
         MS_LOG(EXCEPTION) << primitive->name() << " found mismatching attr name " << input_names_vec[i]
                           << "in input_names and " << attr_names_vec[i - offset] << " in attr_names";
       }
-      indexes->insert(i);
+      (void)indexes->insert(i);
     }
   }
 }

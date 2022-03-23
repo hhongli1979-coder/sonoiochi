@@ -42,12 +42,12 @@ bool WorkerNode::Start(const uint32_t &timeout) {
 void WorkerNode::Initialize() {
   config_ = std::make_unique<FileConfiguration>(PSContext::instance()->config_file_path());
   MS_EXCEPTION_IF_NULL(config_);
+  InitNodeNum();
   if (!config_->Initialize()) {
-    MS_LOG(INFO) << "The config file is empty, then init node by context.";
-    InitNodeNum();
+    MS_LOG(WARNING) << "The config file is empty.";
   } else {
     if (!Recover()) {
-      MS_LOG(WARNING) << "Recover the worker node is failed.";
+      MS_LOG(DEBUG) << "Recover the worker node is failed.";
     }
   }
   InitServerHandler();
@@ -95,6 +95,13 @@ bool WorkerNode::Finish(const uint32_t &timeout) {
     MS_LOG(INFO) << "The node is already stop.";
     return true;
   }
+
+  if (!is_connected_to_scheduler_) {
+    MS_LOG(INFO) << "[Worker finish]: Not connect to scheduler, no need to disconnect!";
+    return true;
+  }
+  client_to_scheduler_->set_disconnected();
+
   bool res = Disconnect(client_to_scheduler_, timeout);
   if (res) {
     MS_LOG(INFO) << "[Worker finish]: 2. Successfully finish worker node!";

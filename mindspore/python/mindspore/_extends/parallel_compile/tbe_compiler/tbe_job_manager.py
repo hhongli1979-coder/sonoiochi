@@ -366,7 +366,7 @@ class TbeJobManager:
             return TuneMode.RL_TUNE
         if TuneMode.GA_TUNE.value in auto_tiling_mode:
             for func_name in func_names:
-                if func_name in self.auto_tune_op_list:
+                if func_name.lower() in self.auto_tune_op_list:
                     return TuneMode.GA_TUNE
         if TuneMode.RL_TUNE.value in auto_tiling_mode:
             return TuneMode.RL_TUNE
@@ -393,7 +393,7 @@ class TbeJobManager:
                 pre_compile_result = dict()
                 pre_compile_result["op_pattern"] = target_job.result
                 pre_compile_result["op_params"] = op_params
-                pre_compile_result["core_type"] = new_job["core_type"]
+                pre_compile_result["core_type"] = new_job["core_type"] if "core_type" in new_job else ""
                 target_job.result = json.dumps(pre_compile_result)
             target_job.info("Query result:{}".format(new_job["result"]))
             if new_job["status_code"] == 0:

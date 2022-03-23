@@ -27,11 +27,12 @@ from mindspore.nn.grad.cell_grad import _JvpInner
 from mindspore.nn.grad.cell_grad import _VjpInner
 from mindspore.ops import _constants
 from mindspore.ops.primitive import constexpr
+import numpy as np
 from .primitive import Primitive
 from . import operations as P
 from .operations import _grad_ops
 from .operations import _csr_ops
-from .composite import _Grad, Shard, _Vmap
+from .composite import _Grad, Shard, _Vmap, _TaylorOperation
 from .._c_expression import security
 
 typeof = Primitive('typeof')
@@ -47,6 +48,7 @@ eye = P.Eye()
 fill = P.Fill()
 tile = P.Tile()
 size = P.Size()
+ones = P.Ones()
 ones_like = P.OnesLike()
 shape = P.Shape()
 dyn_shape = P.TensorShape()
@@ -169,8 +171,6 @@ def csr_mul(x, y):
     Supported Platforms:
         ``GPU`` ``CPU``
     """
-    if x.shape[0] != 1 and y.shape[0] == 1:
-        y = y.expand_as(x)
     return _csr_ops.CSRMul()(x, y)
 
 def csr_div(x, y):
@@ -193,8 +193,6 @@ def csr_div(x, y):
     Supported Platforms:
         ``GPU`` ``CPU``
     """
-    if x.shape[0] != 1 and y.shape[0] == 1:
-        y = y.expand_as(x)
     return _csr_ops.CSRDiv()(x, y)
 
 csr_mv = _csr_ops.CSRMV()
@@ -283,6 +281,187 @@ def grad(fn, grad_position=0, sens_param=False):
     if sens_param:
         return grad_by_position_with_sens(fn, None, grad_position)
     return grad_by_position(fn, None, grad_position)
+
+@constexpr
+def _trans_jet_inputs(primals_item, series_item):
+    """Trans inputs of jet"""
+    value_type = [mstype.int32, mstype.int64, mstype.float32, mstype.float64]
+    if not dtype(primals_item) in value_type or dtype(primals_item) != dtype(series_item):
+        raise TypeError(f"For `F.jet`, the elements' types of primals and series should be the same and belong to "
+                        f"`mstype.int32, mstype.int64, mstype.float32, mstype.float64`, but got"
+                        f" {dtype(primals_item).__name__} and {dtype(series_item).__name__}.")
+    if dtype(primals_item) in [mstype.int32, mstype.int64]:
+        return cast(primals_item, mstype.float64), cast(series_item, mstype.float64)
+    return primals_item, series_item
+
+@constexpr
+def _check_jet_inputs(primals, series):
+    """Check inputs of jet"""
+    if not isinstance(primals, type(series)) or not isinstance(primals, (Tensor, tuple)):
+        raise TypeError(f"For 'F.jet', the 'primals' and `series` should be both Tensor or tuple, "
+                        f"but got {type(primals).__name__} and {type(series).__name__}.")
+    if isinstance(primals, Tensor):
+        if primals.shape != series.shape[1:]:
+            raise ValueError("The shape of each element should be the same as the primals.")
+        return _trans_jet_inputs(primals, series)
+    if isinstance(primals, tuple):
+        if len(primals) != len(series):
+            raise ValueError("The lengths of primals and series should be the same.")
+        check_primals = []
+        check_series = []
+        for i, j in zip(primals, series):
+            trans_primals_item, trans_series_item = _trans_jet_inputs(i, j)
+            check_primals.append(trans_primals_item)
+            check_series.append(trans_series_item)
+    return check_primals, check_series
+
+_taylor = _TaylorOperation()
+
+def jet(fn, primals, series):
+    """
+    This function is designed to calculate the higher order differentiation of given composite function. To figure out
+    first to `n`-th order differentiations, original inputs and first to `n`-th order derivative of original inputs
+    must be provided together. Generally, it is recommended to set the values of given first order derivative to 1,
+    while the other to 0.
+
+    Args:
+        fn (Union(Cell, function)): Function to do TaylorOperation.
+        primals (Union(Tensor, Tuple of Tensors)): The inputs to `fn`.
+        series (Union(Tensor, Tuple of Tensors)): If tuple, the length and type of series should be the same as inputs.
+            For each Tensor, the length of first dimension `i` represents the `1` to `i+1`-th order of derivative of
+            output with respect to the inputs will be figured out.
+
+    Returns:
+        Tuple, tuple of out_primals and out_series.
+
+        - **out_primals** (Tensors or List of Tensors) - The output of `fn(primals)`.
+        - **out_series** (Tensors or List of Tensors) - The `1` to `i+1`-th order of derivative of output with respect
+            to the inputs.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import numpy as np
+        >>> import mindspore.nn as nn
+        >>> import mindspore.context as context
+        >>> import mindspore.ops as P
+        >>> from mindspore import Tensor
+        >>> from mindspore.ops.functional import jet
+        >>> context.set_context(mode=context.GRAPH_MODE)
+        >>> class Net(nn.Cell):
+        ...     def __init__(self):
+        ...         super().__init__()
+        ...         self.sin = P.Sin()
+        ...         self.exp = P.Exp()
+        ...     def construct(self, x):
+        ...         out1 = self.sin(x)
+        ...         out2 = self.exp(out1)
+        ...         return out2
+        >>> primals = Tensor(np.array([[1, 2], [3, 4]]).astype(np.float32))
+        >>> series = Tensor(np.array([[[1, 1], [1, 1]], [[0, 0], [0, 0]], [[0, 0], [0, 0]]]).astype(np.float32))
+        >>> net = Net()
+        >>> out_primals, out_series = jet(net, primals, series)
+        >>> print(out_primals, out_series)
+    """
+    primals, series = _check_jet_inputs(primals, series)
+    derivative_fn = _taylor(fn)
+    concat_op = P.Concat()
+    if isinstance(primals, list) and list_len(primals) > 1:
+        inputs = list(map(lambda x, y: concat_op(((expand_dims(x, 0), y))), primals, series))
+        outputs = derivative_fn(*inputs)
+    else:
+        inputs = concat_op((expand_dims(primals, 0), series))
+        outputs = derivative_fn(inputs)
+    if isinstance(outputs, list) and list_len(outputs) > 1:
+        out_primals = [element[0] for element in outputs]
+        out_series = [element[1:] for element in outputs]
+    else:
+        out_primals = outputs[0]
+        out_series = outputs[1:]
+    return out_primals, out_series
+
+
+@constexpr
+def _trans_derivative_inputs(primals_item):
+    """Trans inputs of derivative"""
+    value_type = [mstype.int32, mstype.int64, mstype.float32, mstype.float64]
+    if not dtype(primals_item) in value_type:
+        raise TypeError(f"For `F.derivative`, the elements of primals should belong to "
+                        f"`mstype.int32, mstype.int64, mstype.float32, mstype.float64`, but got"
+                        f" {dtype(primals_item).__name__}.")
+    if dtype(primals_item) in [mstype.int32, mstype.int64]:
+        return cast(primals_item, mstype.float64)
+    return primals_item
+
+
+def derivative(fn, primals, order):
+    """
+    This function is designed to calculate the higher order differentiation of given composite function. To figure out
+    `order`-th order differentiations, original inputs and order must be provided together. In particular, the value of
+    input first order derivative is set to 1, while the other to 0.
+
+    Args:
+        fn (Union(Cell, function)): Function to do TaylorOperation.
+        primals (Union(Tensor, Tuple of Tensors)): The inputs to `fn`.
+        order (int): For each Tensor, the `order`-th order of derivative of output with respect to the inputs will be
+            figured out.
+
+    Returns:
+        Tuple, tuple of out_primals and out_series.
+
+        - **out_primals** (Tensors or List of Tensors) - The output of `fn(primals)`.
+        - **out_series** (Tensors or List of Tensors) - The `order`-th order of derivative of output with respect
+            to the inputs.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import numpy as np
+        >>> import mindspore.nn as nn
+        >>> import mindspore.context as context
+        >>> import mindspore.ops as P
+        >>> from mindspore import Tensor
+        >>> from mindspore.ops.functional import derivative
+        >>> context.set_context(mode=context.GRAPH_MODE)
+        >>> class Net(nn.Cell):
+        ...     def __init__(self):
+        ...         super().__init__()
+        ...         self.sin = P.Sin()
+        ...         self.exp = P.Exp()
+        ...     def construct(self, x):
+        ...         out1 = self.sin(x)
+        ...         out2 = self.exp(out1)
+        ...         return out2
+        >>> primals = Tensor(np.array([[1, 2], [3, 4]]).astype(np.float32))
+        >>> order = 3
+        >>> net = Net()
+        >>> out_primals, out_series = derivative(net, primals, order)
+        >>> print(out_primals, out_series)
+    """
+    derivative_fn = _taylor(fn)
+    concat_op = P.Concat()
+    series_one = 1
+    if isinstance(primals, tuple):
+        trans_primals = [_trans_derivative_inputs(item) for item in primals]
+        inputs = list(map(lambda x: concat_op((expand_dims(x, 0), ones((1,) + x.shape, dtype(x)))), trans_primals))
+        if order > 1:
+            inputs = list(map(lambda x: concat_op((x, zeros((order - 1,) + x[0].shape, dtype(x)))), inputs))
+        outputs = derivative_fn(*inputs)
+    else:
+        primals = _trans_derivative_inputs(primals)
+        series = zeros((order,) + primals.shape, dtype(primals))
+        series[0] = series_one
+        inputs = concat_op((expand_dims(primals, 0), series))
+        outputs = derivative_fn(inputs)
+    if isinstance(outputs, tuple) and tuple_len(outputs) > 1:
+        out_primals = [element[0] for element in outputs]
+        out_series = [element[-1] for element in outputs]
+    else:
+        out_primals = outputs[0]
+        out_series = outputs[-1]
+    return out_primals, out_series
 
 
 def jvp(fn, inputs, v):
@@ -394,6 +573,96 @@ def vjp(fn, inputs, v):
 shard_fn = Shard()
 def shard(fn, in_axes, out_axes, device="Ascend", level=0):
     return shard_fn(fn, in_axes, out_axes, device, level)
+
+
+def arange(start=0, stop=None, step=1, rtype=None):
+    """
+    Returns evenly spaced values within a given interval.
+
+    Args:
+        start(Union[int, float]): Start value of interval. The interval includes this value. When
+            `stop` is None, `start` must be greater than 0, and the interval is :math:`[0, start)`.
+            When `stop` is not None, `start` must be less than `stop`.
+        stop(Union[int, float], optional): End value of interval. The interval does not
+            include this value. Default is None.
+        step(Union[int, float], optional): Spacing between values. For any output
+            `out`, this is the distance between two adjacent values, :math:`out[i+1] - out[i]`.
+            The default step size is 1. If `step` is specified as a position argument,
+            `start` must also be given.
+        rtype (Union[:class:`mindspore.dtype`, str], optional): Designated tensor type.
+            If rtype is None, the data type of the new tensor will be inferred from start,
+            stop and step. Default is None.
+
+    Returns:
+        Tensor with evenly spaced values.
+
+    Raises:
+        TypeError: If input arguments have types not specified above.
+        ValueError: If input arguments have values not specified above.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore.ops as ops
+        >>> print(ops.arange(0, 5, 1))
+        [0 1 2 3 4]
+        >>> print(ops.arange(3))
+        [0 1 2]
+        >>> print(ops.arange(start=0, stop=3))
+        [0 1 2]
+        >>> print(ops.arange(0, stop=3, step=0.5))
+        [0.  0.5 1.  1.5 2.  2.5]
+    """
+    if stop is None:
+        start, stop = 0, start
+
+    arg_map = {"start": start, "stop": stop, "step": step}
+    for arg in ("start", "stop", "step"):
+        arg_value = arg_map.get(arg)
+        if not isinstance(arg_value, int) and not isinstance(arg_value, float):
+            _raise_arange_type_error(arg, arg_value)
+    if start >= stop:
+        _raise_arange_value_error(start, stop)
+
+    if rtype is None:
+        if isinstance(start, float) or isinstance(stop, float) or isinstance(step, float):
+            rtype = mstype.float32
+        else:
+            rtype = mstype.int32
+    data = _arange(start, stop, step)
+    return _make_tensor(data, rtype)
+
+
+@constexpr
+def _make_tensor(data, rtype):
+    """Make Tensor"""
+    return Tensor(data, dtype=rtype)
+
+
+@constexpr
+def _arange(start, stop, step):
+    """Arange compute"""
+    return np.arange(start, stop, step)
+
+
+@constexpr
+def _raise_arange_type_error(arg, arg_value):
+    """
+    Raise TypeError in both graph/pynative mode.
+    """
+    raise TypeError("For mindspore.ops.arange, the argument '{}' must be int or float, but got {}."
+                    .format(arg, type(arg_value)))
+
+
+@constexpr
+def _raise_arange_value_error(start, stop):
+    """
+    Raise TypeError in both graph/pynative mode
+    """
+    raise ValueError("For mindspore.ops.arange, the argument 'start' must be < 'stop', but got 'start': {}, "
+                     "'stop': {}.".format(start, stop))
+
 
 def narrow(inputs, axis, start, length):
     """
@@ -725,6 +994,7 @@ coo_tensor_get_dense_shape = Primitive('COOTensorGetDenseShape')
 @constexpr
 def print_info(info):
     print(info)
+
 
 def make_sparse_tensor(indices, values, dense_shape):
     """Call make_coo_tensor in this function."""

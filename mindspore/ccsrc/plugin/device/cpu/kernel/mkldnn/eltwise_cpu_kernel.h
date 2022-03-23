@@ -19,13 +19,25 @@
 
 #include <memory>
 #include <vector>
+#include <map>
+#include <string>
 #include "plugin/device/cpu/kernel/mkldnn/mkl_cpu_kernel.h"
 
 namespace mindspore {
 namespace kernel {
+constexpr auto kElu = "Elu";
+constexpr auto kReLU = "ReLU";
+constexpr auto kReLU6 = "ReLU6";
+constexpr auto kExp = "Exp";
+constexpr auto kLog = "Log";
+constexpr auto kSigmoid = "Sigmoid";
+constexpr auto kTanh = "Tanh";
+constexpr auto kSoftplus = "Softplus";
+constexpr auto kUnKnown = "UnKnown";
 class EltWiseCpuKernelMod : public MKLCpuKernelMod {
  public:
   EltWiseCpuKernelMod() = default;
+  explicit EltWiseCpuKernelMod(const std::string &kernel_type) : kernel_type_(kernel_type) {}
   ~EltWiseCpuKernelMod() override = default;
 
   void InitKernel(const CNodePtr &kernel_node) override;
@@ -33,30 +45,31 @@ class EltWiseCpuKernelMod : public MKLCpuKernelMod {
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
               const std::vector<AddressPtr> &outputs) override;
 
+ protected:
+  std::vector<KernelAttr> GetOpSupport() override {
+    static std::map<std::string, std::vector<KernelAttr>> support_list_map = {
+      {kElu, {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32)}},
+      {kReLU, {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32)}},
+      {kReLU6, {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32)}},
+      {kExp, {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32)}},
+      {kLog, {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32)}},
+      {kSigmoid, {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32)}},
+      {kTanh, {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32)}},
+      {kSoftplus, {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32)}}};
+    auto iter = support_list_map.find(kernel_type_);
+    if (iter == support_list_map.end()) {
+      MS_LOG(EXCEPTION) << "Does not support " << kernel_type_ << "!";
+    }
+    return iter->second;
+  }
+
  private:
   dnnl::eltwise_forward::desc GetForwardEltwiseDesc(const dnnl::memory::desc src_desc);
 
   dnnl::prop_kind dnnl_forward_{dnnl::prop_kind::forward_training};
-};
 
-MS_REG_CPU_KERNEL(Elu, KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
-                  EltWiseCpuKernelMod);
-MS_REG_CPU_KERNEL(ReLU, KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
-                  EltWiseCpuKernelMod);
-MS_REG_CPU_KERNEL(ReLU6, KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
-                  EltWiseCpuKernelMod);
-MS_REG_CPU_KERNEL(Exp, KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
-                  EltWiseCpuKernelMod);
-MS_REG_CPU_KERNEL(Log, KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
-                  EltWiseCpuKernelMod);
-MS_REG_CPU_KERNEL(Sigmoid, KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
-                  EltWiseCpuKernelMod);
-MS_REG_CPU_KERNEL(Sqrt, KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
-                  EltWiseCpuKernelMod);
-MS_REG_CPU_KERNEL(Tanh, KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
-                  EltWiseCpuKernelMod);
-MS_REG_CPU_KERNEL(Softplus, KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
-                  EltWiseCpuKernelMod);
+  std::string kernel_type_{kUnKnown};
+};
 }  // namespace kernel
 }  // namespace mindspore
 

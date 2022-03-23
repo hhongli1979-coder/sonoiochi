@@ -23,7 +23,7 @@
 #include "pipeline/jit/parse/data_converter.h"
 #include "include/common/utils/python_adapter.h"
 #include "pybind11/pytypes.h"
-#include "pybind_api/api_register.h"
+#include "include/common/pybind_api/api_register.h"
 #include "pybind_api/export_flags.h"
 #include "pybind_api/ir/base_ref_py.h"
 #include "utils/convert_utils_base.h"
@@ -102,6 +102,17 @@ py::tuple ConstructCellHookFnArgs(const std::string &cell_id, const py::object &
   }
   return hook_fn_args;
 }
+
+struct RunPrimitivePyHookFunctionRegister {
+  RunPrimitivePyHookFunctionRegister() {
+    python_adapter::PyAdapterCallback::SetRunPrimitivePyHookFunctionHandler(
+      [](const PrimitivePtr &prim, const VectorRef &args) -> BaseRef {
+        auto py_prim = prim->cast<PrimitivePyPtr>();
+        MS_EXCEPTION_IF_NULL(py_prim);
+        return py_prim->RunHookFunction(args);
+      });
+  }
+} callback_register;
 }  // namespace
 std::map<std::string, py::object> PrimitivePy::hook_grad_;
 
@@ -128,16 +139,12 @@ void PrimitivePy::set_signatures(const std::vector<Signature> &signatures) {
 }
 
 py::function PrimitivePy::GetVmapRuleFunction(const bool is_side_effect, int axis_size) {
-  static const char *const get_vmap_rule_func_name = "get_vmap_rule";
+  constexpr char get_vmap_rule_func_name[] = "get_vmap_rule";
   if (py::hasattr(python_obj_, get_vmap_rule_func_name)) {
     py::function fn = python_obj_.attr(get_vmap_rule_func_name)().cast<py::function>();
     return fn;
   } else {
     auto fn = GetVmapRuleFunctionByObj(python_obj_, axis_size);
-    if (!fn || py::isinstance<py::none>(fn)) {
-      MS_LOG(DEBUG) << "Fail to find vmap rule function for " << this->name() << ", try to get the vmap general rule";
-      fn = GetVmapGeneralRuleByObj(python_obj_, is_side_effect, axis_size);
-    }
     return fn;
   }
 }
@@ -151,6 +158,18 @@ py::function PrimitivePy::GetBpropFunction() {
     auto fn = GetBpropFunctionByObj(python_obj_);
     return fn;
   }
+  auto fn = GetBpropFunctionByObj(python_obj_);
+  return fn;
+}
+
+py::function PrimitivePy::GetTaylorRuleFunction() {
+  static const char *const get_taylor_rule_func_name = "get_taylor_rule";
+  if (py::hasattr(python_obj_, get_taylor_rule_func_name)) {
+    py::function fn = python_obj_.attr(get_taylor_rule_func_name)().cast<py::function>();
+    return fn;
+  }
+  auto fn = GetTaylorRuleFunctionByObj(python_obj_);
+  return fn;
 }
 
 py::tuple check_bprop_out(const py::object &grads_obj, const py::tuple &py_args, const std::string &bprop_cls_name) {

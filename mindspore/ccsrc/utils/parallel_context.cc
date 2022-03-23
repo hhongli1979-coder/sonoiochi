@@ -74,6 +74,7 @@ void ParallelContext::Reset() {
   parallel_optimizer_threshold_ = -1;
   sharding_propagation_ = false;
   dataset_strategy_.clear();
+  dp_fusion_threshold_mb_ = kDataParallelFusionThreshold;
   fusion_threshold_mb_ = kFusionThreshold;
   allgather_fusion_threshold_mb_ = kFusionThreshold;
   reducescatter_fusion_threshold_mb_ = kFusionThreshold;
@@ -88,6 +89,7 @@ void ParallelContext::set_device_num(int64_t device_num) {
 
 void ParallelContext::set_fusion_threshold_mb(int64_t fusion_threshold) {
   fusion_threshold_mb_ = fusion_threshold;
+  dp_fusion_threshold_mb_ = fusion_threshold;
   fusion_threshold_is_set_ = true;
   enable_all_reduce_fusion_ = true;
 }
@@ -300,7 +302,6 @@ void ParallelContext::ParallelParameterContextCkptShape(const FuncGraphPtr &func
   auto ret = param_shapes.try_emplace(param_node->name(), shape);
   if (!ret.second) {
     MS_LOG(EXCEPTION) << "The shape for parameter name " << param_node->name() << " is existed";
-    return;
   }
 
   MS_LOG(DEBUG) << "The parameter name is " << param_node->name() << ", the shape is " << shape;

@@ -14,16 +14,18 @@
  * limitations under the License.
  */
 
-#include "minddata/dataset/text/sentence_piece_vocab.h"
-
-#include <sentencepiece_trainer.h>
 #include <sentencepiece_processor.h>
+#include <sentencepiece_trainer.h>
+
 #include <fstream>
 
+#include "include/common/utils/utils.h"
+#include "minddata/dataset/include/dataset/constants.h"
+#include "minddata/dataset/include/dataset/text.h"
+#include "minddata/dataset/util/path.h"
+#include "minddata/dataset/util/status.h"
 #include "utils/file_utils.h"
 #include "utils/ms_utils.h"
-#include "include/common/utils/utils.h"
-#include "minddata/dataset/util/path.h"
 
 namespace mindspore {
 namespace dataset {
@@ -86,7 +88,7 @@ Status SentencePieceVocab::BuildFromFile(const std::vector<std::string> &path_li
   return Status::OK();
 }
 
-Status SentencePieceVocab::SaveModel(const std::shared_ptr<SentencePieceVocab> *vocab, std::string path,
+Status SentencePieceVocab::SaveModel(const std::shared_ptr<SentencePieceVocab> *vocab, const std::string path,
                                      std::string filename) {
   if (vocab == nullptr) {
     RETURN_STATUS_UNEXPECTED("SentencePieceVocab::SaveModel: input vocab can not be null");

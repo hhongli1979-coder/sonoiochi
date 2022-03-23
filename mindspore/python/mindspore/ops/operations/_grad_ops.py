@@ -17,7 +17,7 @@
 import math
 from functools import partial
 from mindspore._checkparam import _check_3d_int_or_tuple
-from .nn_ops import _check_positive_int_or_tuple, _update_attr_by_format
+from .nn_ops import _check_positive_int_or_tuple
 from .. import signature as sig
 from ..primitive import Primitive, PrimitiveWithInfer, prim_attr_register
 from ..._checkparam import Validator as validator, Rel
@@ -212,9 +212,12 @@ class ConcatOffset(PrimitiveWithInfer):
         x_type = input_x['dtype']
         self.add_prim_attr('T', x_type[0].element_type())
 
-        # if input_x is dynamic shape
+        # if the dimension of input_x on the axis is dynamic
+        rank_base = len(x_shp[0])
+        if axis < 0:
+            axis = axis + rank_base
         for each in x_shp:
-            if -1 in each:
+            if each[axis] == -1:
                 return {
                     'shape': [len(x_shp), len(x_shp[0])],
                     'dtype': mstype.int64,
@@ -427,12 +430,9 @@ class Conv2DBackpropFilter(Primitive):
             raise ValueError("NHWC format only support in GPU target.")
         self.add_prim_attr('data_format', self.format)
         self.stride = _check_positive_int_or_tuple('stride', stride, self.name, allow_four=True, ret_four=True)
-        self.stride = _update_attr_by_format(self.stride, self.format)
         self.add_prim_attr('stride', self.stride)
         self.dilation = _check_positive_int_or_tuple('dilation', dilation, self.name, allow_four=True, ret_four=True)
-        self.dilation = _update_attr_by_format(self.dilation, self.format)
         self.add_prim_attr('dilation', self.dilation)
-        self.dilation = dilation
         self.group = group
         self.add_prim_attr('groups', group)
 
@@ -1883,7 +1883,7 @@ class NLLLossGrad(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self, reduction="mean"):
         """Initialize NLLLoss"""
-        self.init_prim_io_names(inputs=['x', 'target', "weight"], outputs=['loss'])
+        self.init_prim_io_names(inputs=['x', 'loss_grad', 'target', 'weight', 'total_weight'], outputs=['x_grad'])
         self.reduction = validator.check_string(reduction, ['none', 'sum', 'mean'], 'reduction', self.name)
         self.add_prim_attr('reduction', self.reduction)
 

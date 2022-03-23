@@ -1,4 +1,3 @@
-
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
@@ -29,9 +28,9 @@
 #include "frontend/operator/cc_implementations.h"
 #include "frontend/optimizer/opt.h"
 #include "utils/symbolic.h"
-#include "pybind_api/api_register.h"
+#include "include/common/pybind_api/api_register.h"
 #include "ir/signature.h"
-#include "debug/trace.h"
+#include "pipeline/jit/debug/trace.h"
 #include "utils/ms_context.h"
 #include "include/common/utils/utils.h"
 
@@ -271,7 +270,7 @@ AnfNodePtr HyperMap::Make(const FuncGraphPtr &func_graph, const AnfNodePtr &fn_a
           << trace::GetDebugInfo(func_graph->debug_info()) << "\n";
       int64_t idx = 0;
       std::string str_index = "first";
-      const size_t diff_index = 2;
+      const int64_t diff_index = 2;
       for (auto &item : arg_map) {
         // The first element in HyperMap is func_graph
         if (idx == 0) {
@@ -805,6 +804,7 @@ VmapOperation::VmapOperation(const std::string &name) : MetaFuncGraph(name) {
 FuncGraphPtr VmapOperation::GetVmap(const AnfNodePtr &vmap, const std::vector<AnfNodePtr> &forward_graph_params) {
   FuncGraphPtr vmap_child = std::make_shared<FuncGraph>();
   vmap_child->set_flag(FUNC_GRAPH_FLAG_CORE, true);
+  vmap_child->set_flag(FUNC_GRAPH_FLAG_K_GRAPH, true);
 
   std::vector<AnfNodePtr> inputs;
   inputs.push_back(vmap);
@@ -848,23 +848,23 @@ ValuePtr CheckAxes(const AbstractBasePtr &axes_abs, const bool &is_in_axes = fal
       ValueSequencePtr in_axes_seq = dyn_cast<ValueSequence>(axes_value);
       int in_axes_size = SizeToInt(in_axes_seq->size());
       if (nparam != in_axes_size) {
-        MS_LOG(EXCEPTION) << "When vmap`s `" << axes_name
-                          << "` is a tuple or list, and its size must be equal to the number of arguments of `fn`: "
+        MS_LOG(EXCEPTION) << "When vmap`s '" << axes_name
+                          << "' is a tuple or list, and its size must be equal to the number of arguments of 'fn': "
                           << nparam << ", but got size: " << in_axes_size << ".";
       }
     }
     bool elem_all_none = IsAxesAllNone(axes_value);
     if (elem_all_none) {
-      MS_LOG(EXCEPTION) << "The `" << axes_name << "` of `vmap` cannot be all None, but got " << axes_value->ToString()
+      MS_LOG(EXCEPTION) << "The '" << axes_name << "' of 'vmap' cannot be all None, but got " << axes_value->ToString()
                         << ".";
     }
   } else {
     axes_value = axes_abs->BuildValue();
     MS_EXCEPTION_IF_NULL(axes_value);
     if (axes_value->isa<None>()) {
-      MS_LOG(EXCEPTION) << "The `" << axes_name << "` of `vmap` cannot be a single None.";
+      MS_LOG(EXCEPTION) << "The '" << axes_name << "' of 'vmap' cannot be a single None.";
     } else if (!axes_value->isa<Int64Imm>()) {
-      MS_LOG(EXCEPTION) << "The axis in vmap`s `" << axes_name << "` can only be of type Int or None, but got "
+      MS_LOG(EXCEPTION) << "The axis in vmap`s '" << axes_name << "' can only be of type Int or None, but got "
                         << axes_abs->ToString() << ".";
     }
   }
@@ -892,7 +892,7 @@ FuncGraphPtr VmapOperation::GenerateFuncGraph(const AbstractBasePtrList &args_sp
 
   auto real_fn = dyn_cast<FuncGraphAbstractClosure>(fn);
   if (real_fn == nullptr) {
-    MS_LOG(EXCEPTION) << "'VmapOperation' arg0 " << fn->ToString() << " cast to `FuncGraphAbstractClosure` failed.";
+    MS_LOG(EXCEPTION) << "'VmapOperation' arg0 " << fn->ToString() << " cast to 'FuncGraphAbstractClosure' failed.";
   }
 
   FuncGraphPtr orig_graph = real_fn->func_graph();
@@ -919,12 +919,12 @@ FuncGraphPtr VmapOperation::GenerateFuncGraph(const AbstractBasePtrList &args_sp
   ValuePtr in_axes = CheckAxes(in_axes_arg, true, nparam);
   ValuePtr out_axes = CheckAxes(out_axes_arg);
 
-  PrimitivePtr kPrimVmap = std::make_shared<Primitive>(prim::kVmap, kSideEffectPropagate);
-  kPrimVmap->set_attr("in_axes", in_axes);
-  kPrimVmap->set_attr("out_axes", out_axes);
+  PrimitivePtr kprim_vmap = std::make_shared<Primitive>(prim::kVmap, kSideEffectPropagate);
+  kprim_vmap->set_attr("in_axes", in_axes);
+  kprim_vmap->set_attr("out_axes", out_axes);
 
   std::vector<AnfNodePtr> inputs;
-  inputs.push_back(NewValueNode(kPrimVmap));
+  inputs.push_back(NewValueNode(kprim_vmap));
   inputs.push_back(param_graph);
   auto vmap = vmap_fg->NewCNodeInOrder(inputs);
 
@@ -941,7 +941,81 @@ FuncGraphPtr VmapOperation::GenerateFuncGraph(const AbstractBasePtrList &args_sp
 REGISTER_PYBIND_DEFINE(VmapOperation_, ([](const py::module *m) {
                          (void)py::class_<VmapOperation, MetaFuncGraph, std::shared_ptr<VmapOperation>>(
                            *m, "VmapOperation_")
-                           .def(py::init<std::string &>(), py::arg("fn"));
+                           .def(py::init<const std::string &>(), py::arg("fn"));
+                       }));
+
+TaylorOperation::TaylorOperation(const std::string &name) : MetaFuncGraph(name) {
+  // def Taylor(func:read):
+  signatures_ = std::vector<Signature>({{"func", SignatureEnumRW::kRWRead, SignatureEnumKind::kKindDefault}});
+}
+
+FuncGraphPtr TaylorOperation::GetTaylorGrad(const AnfNodePtr &k, const std::vector<AnfNodePtr> &forward_graph_params) {
+  FuncGraphPtr k_child = std::make_shared<FuncGraph>();
+  k_child->set_flag(FUNC_GRAPH_FLAG_CORE, true);
+
+  std::vector<AnfNodePtr> inputs;
+  inputs.push_back(k);
+  MS_LOG(INFO) << "TaylorOperation forward input size " << forward_graph_params.size();
+  for (size_t i = 0; i < forward_graph_params.size(); ++i) {
+    inputs.push_back(k_child->add_parameter());
+  }
+  // Taylor(fn)(input params)
+  auto k_app = k_child->NewCNodeInOrder(inputs);
+
+  k_child->set_output(k_app);
+  return k_child;
+}
+
+// Generate the graph to calculate higher order derivatives.
+FuncGraphPtr TaylorOperation::GenerateFuncGraph(const AbstractBasePtrList &args_spec_list) {
+  if (args_spec_list.empty()) {
+    MS_LOG(EXCEPTION)
+      << "'TaylorOperation' requires a forward network or function as an input, while the input is empty.";
+  }
+
+  MS_EXCEPTION_IF_NULL(args_spec_list[0]);
+  AbstractFunctionPtr fn = dyn_cast<AbstractFunction>(args_spec_list[0]);
+  if (fn == nullptr) {
+    MS_LOG(EXCEPTION) << "'TaylorOperation' arg0 must be a 'Function' or 'Cell', but got "
+                      << args_spec_list[0]->ToString();
+  }
+
+  auto real_fn = dyn_cast<FuncGraphAbstractClosure>(fn);
+  MS_EXCEPTION_IF_NULL(real_fn);
+
+  FuncGraphPtr forward_graph = real_fn->func_graph();
+  MS_EXCEPTION_IF_NULL(forward_graph);
+  forward_graph->set_flag(FUNC_GRAPH_FLAG_DEFER_INLINE, true);
+  FuncGraphPtr grad_fg = nullptr;
+  MS_LOG(INFO) << "'TaylorOperation' forward_graph" << forward_graph->debug_info();
+  grad_fg = std::make_shared<FuncGraph>();
+  auto nparam = forward_graph->parameters().size();
+
+  std::ostringstream ss;
+  ss << "taylorgrad{" << nparam << "}";
+  grad_fg->set_flag(FUNC_GRAPH_FLAG_CORE, true);
+  grad_fg->debug_info()->set_name(ss.str());
+  ParameterPtr param_graph = grad_fg->add_parameter();
+
+  std::vector<AnfNodePtr> inputs;
+  inputs.push_back(NewValueNode(prim::kPrimTaylor));
+  inputs.push_back(param_graph);
+  // Taylor(fn)
+  auto mark_taylor = grad_fg->NewCNodeInOrder(inputs);
+  FuncGraphPtr k_child = nullptr;
+  {
+    TraceGuard guard(std::make_shared<TraceGradOperation>(forward_graph->debug_info()));
+    k_child = GetTaylorGrad(mark_taylor, forward_graph->parameters());
+  }
+  grad_fg->set_output(NewValueNode(k_child));
+  // return Taylor(fn)(inputs)
+  return grad_fg;
+}
+
+REGISTER_PYBIND_DEFINE(TaylorOperation_, ([](const py::module *m) {
+                         (void)py::class_<TaylorOperation, MetaFuncGraph, std::shared_ptr<TaylorOperation>>(
+                           *m, "TaylorOperation_")
+                           .def(py::init<const std::string &>(), py::arg("fn"));
                        }));
 
 // Generate the ListMap func graph.
@@ -1367,7 +1441,7 @@ FuncGraphPtr Shard::GenerateFuncGraph(const AbstractBasePtrList &args_spec_list)
 
 REGISTER_PYBIND_DEFINE(Shard_, ([](const py::module *m) {
                          (void)py::class_<Shard, MetaFuncGraph, std::shared_ptr<Shard>>(*m, "Shard_")
-                           .def(py::init<std::string &>(), py::arg("fn"));
+                           .def(py::init<const std::string &>(), py::arg("fn"));
                        }));
 }  // namespace prim
 }  // namespace mindspore

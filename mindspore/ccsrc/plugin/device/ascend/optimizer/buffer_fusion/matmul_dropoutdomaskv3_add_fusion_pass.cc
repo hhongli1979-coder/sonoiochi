@@ -15,7 +15,7 @@
  */
 #include "plugin/device/ascend/optimizer/buffer_fusion/matmul_dropoutdomaskv3_add_fusion_pass.h"
 #include "kernel/kernel_fusion.h"
-#include "debug/anf_ir_dump.h"
+#include "include/common/debug/anf_ir_dump.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "base/core_ops.h"
@@ -25,7 +25,6 @@
 namespace mindspore {
 namespace opt {
 void MatmulDropoutDoMaskV3AddFusionPass::MatchMatmulDropoutDoMaskV3Add(const CNodePtr &cnode,
-                                                                       const session::KernelGraph & /* kernel_graph */,
                                                                        FusedNodeRecord *candidate_fusion) {
   MS_EXCEPTION_IF_NULL(cnode);
   MS_EXCEPTION_IF_NULL(candidate_fusion);
@@ -59,7 +58,7 @@ void MatmulDropoutDoMaskV3AddFusionPass::MatchSingleFusionPattern(const session:
     MS_EXCEPTION_IF_NULL(cnode);
 
     if (common::AnfAlgo::GetCNodeName(cnode) == kAddOpName) {
-      MatchMatmulDropoutDoMaskV3Add(cnode, kernel_graph, candidate_fusion);
+      MatchMatmulDropoutDoMaskV3Add(cnode, candidate_fusion);
     }
   }
 }

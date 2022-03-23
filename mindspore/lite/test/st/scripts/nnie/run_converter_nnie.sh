@@ -1,4 +1,5 @@
 #!/bin/bash
+source ./scripts/base_functions.sh
 
 # Run converter for NNIE models on x86 platform:
 function Run_Converter() {
@@ -29,7 +30,7 @@ function Run_Converter() {
     # Convert nnie models:
     while read line; do
         nnie_line_info=${line}
-        if [[ $nnie_line_info == \#* ]]; then
+        if [[ $nnie_line_info == \#* || $nnie_line_info == "" ]]; then
           continue
         fi
         model_location=`echo ${nnie_line_info}|awk -F ' ' '{print $1}'`
@@ -79,7 +80,7 @@ echo ${basepath}
 #set -e
 
 # Example:sh run_nnie_nets.sh r /home/temp_test -m /home/temp_test/models -e arm32_3516D -d 192.168.1.1
-while getopts "r:m:d:e:" opt; do
+while getopts "r:m:d:e:l:" opt; do
     case ${opt} in
         r)
             release_path=${OPTARG}
@@ -97,25 +98,15 @@ while getopts "r:m:d:e:" opt; do
             backend=${OPTARG}
             echo "backend is ${OPTARG}"
             ;;
+        l)
+            level=${OPTARG}
+            echo "level is ${OPTARG}"
+            ;;
         ?)
         echo "unknown para"
         exit 1;;
     esac
 done
-
-# Print start msg after run testcase
-function MS_PRINT_TESTCASE_END_MSG() {
-    echo -e "-----------------------------------------------------------------------------------------------------------------------------------"
-}
-
-function Print_Converter_Result() {
-    MS_PRINT_TESTCASE_END_MSG
-    while read line; do
-        arr=("${line}")
-        printf "%-15s %-20s %-90s %-7s\n" ${arr[0]} ${arr[1]} ${arr[2]} ${arr[3]}
-    done < ${run_converter_result_file}
-    MS_PRINT_TESTCASE_END_MSG
-}
 
 x86_path=${release_path}/centos_x86
 arm32_path=${release_path}/linux_aarch32
@@ -125,7 +116,11 @@ IFS="-" read -r -a file_name_array <<< "$file_name"
 version=${file_name_array[2]}
 
 # Set models config filepath
-models_nnie_config=${basepath}/../config/models_nnie.cfg
+config_folder="config_level0"
+if [[ ${level} == "level1" ]]; then
+    config_folder="config_level1"
+fi
+models_nnie_config=${basepath}/../${config_folder}/models_nnie.cfg
 run_hi3516_script=${basepath}/scripts/nnie/run_benchmark_nnie.sh
 
 # Set ms models output path
@@ -148,12 +143,17 @@ wait ${Run_converter_PID}
 Run_converter_status=$?
 if [[ ${Run_converter_status} = 0 ]];then
     echo "Run converter for NNIE models success"
-    Print_Converter_Result
+    Print_Converter_Result ${run_converter_result_file}
 else
     echo "Run converter for NNIE models failed"
     cat ${run_converter_log_file}
-    Print_Converter_Result
+    Print_Converter_Result ${run_converter_result_file}
     exit 1
+fi
+
+if [[ $(Exist_File_In_Path ${ms_models_path} ".ms") != "true" ]]; then
+  echo "No ms model found in ${ms_models_path}, please check if config file is empty!"
+  exit 0
 fi
 
 # Write benchmark result to temp file
