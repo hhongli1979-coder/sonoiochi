@@ -241,7 +241,10 @@ class QueryCompiler:
         frame = input_dataframe.backend_frame.fold(map_func, axis=axis)
 
         # maybe return mpd.Series
-        return mpd.DataFrame(backend_frame=frame)
+        if level is None:
+            return mpd.Series(backend_frame=frame)
+        else:
+            return mpd.DataFrame(backend_frame=frame)
 
     @classmethod
     def rename(cls, input_dataframe, mapper=None, *, index=None, columns=None, axis=None,
