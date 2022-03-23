@@ -1,7 +1,7 @@
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -576,10 +576,30 @@ FunctionBlockPtr Parser::ParseStatement(const FunctionBlockPtr &block, const py:
     TraceManager::ClearParseOrResolveDebugInfo();
     return stmt_block;
   } else {
+    // The fallback feature is enabled in default.
+    static const auto use_fallback = (support_fallback() != "0");
+    if (use_fallback && kFallbackSyntaxList.count(node_name)) {
+      // Supported by JIT Fallback.
+      return ParseUnsupportedStatement(block, node);
+    }
     errcode_ = PARSE_NODE_METHOD_UNSUPPORTED;
     MS_LOG(EXCEPTION) << "Unsupported statement '" << node_name
                       << "'.\nMore details please refer to syntax support at https://www.mindspore.cn";
   }
+}
+
+FunctionBlockPtr Parser::ParseUnsupportedStatement(const FunctionBlockPtr &block, const py::object &node) {
+  MS_LOG(DEBUG) << "Process unsupported statement.";
+  std::string script_text = py::cast<std::string>(ast()->GetAstNodeText(node));
+  ValuePtr script_value = MakeValue(script_text);
+  auto value_node = NewValueNode(script_value);
+  auto interpret_node = MakeInterpretNode(block, value_node, script_text);
+  // Create the `return` CNode.
+  auto func_graph = block->func_graph();
+  MS_EXCEPTION_IF_NULL(func_graph);
+  CNodePtr return_cnode = func_graph->NewCNodeInOrder({NewValueNode(prim::kPrimReturn), interpret_node});
+  func_graph->set_return(return_cnode);
+  return block;
 }
 
 AnfNodePtr Parser::ParseExprNode(const FunctionBlockPtr &block, const py::object &node) {

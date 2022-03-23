@@ -136,6 +136,10 @@ AnalysisResult AnalysisEngine::Run(const FuncGraphPtr &func_graph, const Abstrac
     result.eval_result = eval_result;
     result.context = root_context;
   } catch (const std::exception &ex) {
+    // If the exception is thrown by fallback exec.
+    if (fallback_exception()) {
+      MS_LOG(DEBUG) << "The exception is thrown by fallback.";
+    }
     MS_LOG(INFO) << "Eval " << func_graph->ToString() << " threw exception.";
     AnalysisSchedule::GetInstance().HandleException(ex);
   }

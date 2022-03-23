@@ -1689,7 +1689,27 @@ class PyInterpretEvaluator : public TransitionPrimEvaluator {
 
     // Call python script string.
     MS_LOG(DEBUG) << "Call script: " << script_obj->script() << ", params: " << py::str(params);
-    auto obj = parse::data_converter::CallPythonScript(py::str(script_obj->script()), params);
+    // If exist raise in script, will exec the script_obj.
+    bool is_exception = CheckScriptHasException(script_obj->script());
+    if (is_exception) {
+      // Check whether there is an AbstractTensor type in the conditional statement
+      // corresponding to the current exception.
+      auto cur_node = out_conf->node();
+      MS_EXCEPTION_IF_NULL(cur_node);
+      auto cur_func_graph = cur_node->func_graph();
+      MS_EXCEPTION_IF_NULL(cur_func_graph);
+      if (cur_func_graph->switch_cond_has_tensor()) {
+        MS_LOG(EXCEPTION) << "Currently only supports raise in constant scenarios."
+                          << "Please check your conditions which location:" << script_obj->script() << "."
+                          << "Tensor type data cannot exist in the conditional statement.";
+      }
+      engine->set_fallback_exception(true);
+      // Currently only exec is used to execute Python exception statements, for example: raise.
+      MS_LOG(EXCEPTION) << parse::data_converter::CallPythonScriptExec(py::str(script_obj->script()), params);
+    }
+
+    auto obj = parse::data_converter::CallPythonScriptEval(py::str(script_obj->script()), params);
+    MS_LOG(DEBUG) << "Eval result:" << py::str(obj);
     if (py::isinstance<py::none>(obj)) {
       AbstractBasePtr res = std::make_shared<abstract::AbstractNone>();
       auto infer_result = std::make_shared<EvalResult>(res, nullptr);
@@ -1708,6 +1728,16 @@ class PyInterpretEvaluator : public TransitionPrimEvaluator {
     auto infer_result = std::make_shared<EvalResult>(res, std::make_shared<AttrValueMap>());
     evaluator_cache_mgr_->SetValue(args_spec_list, infer_result);
     return infer_result;
+  }
+
+  bool CheckScriptHasException(std::string script) {
+    const std::set<std::string> kFallbackSyntaxList = {"raise"};
+    for (auto &syntax : kFallbackSyntaxList) {
+      if (script.find(syntax) != std::string::npos) {
+        return true;
+      }
+    }
+    return false;
   }
 
   py::tuple MakeParameters(const AbstractBasePtrList &args_spec_list) const {

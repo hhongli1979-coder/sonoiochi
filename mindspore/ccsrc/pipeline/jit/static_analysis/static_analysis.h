@@ -345,6 +345,9 @@ class AnalysisEngine : public std::enable_shared_from_this<AnalysisEngine> {
   bool enable_recursive_eval() const { return enable_recursive_eval_; }
   static EvalResultPtr ProcessEvalResults(const AbstractBasePtrList &out_specs, const AnfNodePtr &node);
 
+  bool fallback_exception() const { return fallback_exception_; }
+  void set_fallback_exception(bool fallback_exception) { fallback_exception_ = fallback_exception; }
+
  private:
   void SetUndeterminedFlag(const EvaluatorPtr &evaluator, const FuncGraphPtr &possible_parent_fg);
   EvaluatorPtr HandleNestedRecursion(const std::vector<EvaluatorPtr> &evaluators, const EvaluatorPtr &eval,
@@ -381,6 +384,8 @@ class AnalysisEngine : public std::enable_shared_from_this<AnalysisEngine> {
   std::atomic_long forward_count_;
 
   bool enable_recursive_eval_;
+
+  bool fallback_exception_ = false;
 
 #ifdef DEBUG
   std::vector<AnfNodePtr> compute_conf_stack_;

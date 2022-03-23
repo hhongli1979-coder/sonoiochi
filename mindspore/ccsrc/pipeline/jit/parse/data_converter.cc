@@ -670,12 +670,20 @@ py::object CreatePythonObject(const py::object &type, const py::tuple &args_kwar
                              : python_adapter::CallPyModFn(mod, PYTHON_MOD_CREATE_INSTANCE, type, args_kwargs);
 }
 
-// Call the python script string.
-py::object CallPythonScript(const py::object &script, const py::tuple &args_kwargs) {
+// Call the python script string by eval.
+py::object CallPythonScriptEval(const py::object &script, const py::tuple &args_kwargs) {
   py::module mod = python_adapter::GetPyModule(PYTHON_MOD_PARSE_MODULE);
   // `args_kwargs` is a tuple(dict(global), dict(local)).
   return args_kwargs.empty() ? python_adapter::CallPyModFn(mod, PYTHON_MOD_EVAL_PY_SCRIPT, script)
                              : python_adapter::CallPyModFn(mod, PYTHON_MOD_EVAL_PY_SCRIPT, script, args_kwargs);
+}
+
+// Call the python script string by exec.
+py::object CallPythonScriptExec(const py::object &script, const py::tuple &args_kwargs) {
+  py::module mod = python_adapter::GetPyModule(PYTHON_MOD_PARSE_MODULE);
+  // `args_kwargs` is a tuple(dict(global), dict(local)).
+  return args_kwargs.empty() ? python_adapter::CallPyModFn(mod, PYTHON_MOD_EXEC_PY_SCRIPT, script)
+                             : python_adapter::CallPyModFn(mod, PYTHON_MOD_EXEC_PY_SCRIPT, script, args_kwargs);
 }
 
 // Generate an appropriate name and set to graph debuginfo,
