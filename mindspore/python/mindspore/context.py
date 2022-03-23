@@ -251,7 +251,7 @@ class _Context:
 
     def set_variable_memory_max_size(self, variable_memory_max_size):
         """set values of variable_memory_max_size and graph_memory_max_size"""
-        logger.warning("The parameter 'variable_memory_max_size' is deprecated, and will be removed in a future "
+        logger.warning("For 'context.set_context', the parameter 'variable_memory_max_size' is deprecated, and will be removed in a future "
                        "version. Please use parameter 'max_device_memory' instead.")
         if not Validator.check_str_by_regular(variable_memory_max_size, _re_pattern):
             raise ValueError("For 'context.set_context', the argument 'variable_memory_max_size' should be in correct"
@@ -894,7 +894,7 @@ def set_context(**kwargs):
     for key, value in kwargs.items():
         if key in ('enable_profiling', 'profiling_options', 'enable_auto_mixed_precision',
                    'enable_dump', 'save_dump_path'):
-            logger.warning(f" '{key}' parameters will be deprecated."
+            logger.warning(f"For 'context.set_context', '{key}' parameters will be deprecated."
                            "For details, please see the interface parameter API comments")
             continue
         if not _check_target_specific_cfgs(device, key):

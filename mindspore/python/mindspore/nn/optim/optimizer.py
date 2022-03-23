@@ -242,7 +242,8 @@ class Optimizer(Cell):
                                    "'AdamWeightDecay' and 'AdaFactor', but got {}.".format(self.cls_name))
             self.dev_num = _get_device_num()
             if self.dev_num > self.param_length:
-                raise RuntimeError("Parallel optimizer can not be applied when the number of parameters {} is"
+                raise RuntimeError("For 'Optimizer', parallel optimizer can not be applied "
+                                   "when the number of parameters {} is"
                                    " less than the number of devices {}".format(self.param_length, self.dev_num))
             self.param_rank = self._get_parameter_group_id()
             self.optim_filter = tuple(map(lambda x: x == _get_global_rank(), self.param_rank))

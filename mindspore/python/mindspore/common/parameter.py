@@ -269,7 +269,8 @@ class Parameter(Tensor_):
                 initialized on server. Default: False.
         """
         if not(_is_role_worker() or _is_role_pserver() or _is_role_sched()):
-            raise RuntimeError("Must complete following two steps before calling set_param_ps: \n"
+            raise RuntimeError("Must complete following two steps before \n"
+                               "calling set_param_ps: \n"
                                "1. context.set_ps_context(enable_ps=True) \n"
                                "2. export MS_ROLE environment variable \n"
                                "Please refer to the official website for detailed usage.")
@@ -363,7 +364,8 @@ class Parameter(Tensor_):
     def comm_fusion(self, comm_fusion_):
         if context.get_context("mode") == context.PYNATIVE_MODE and "auto_parallel" in _get_parallel_mode():
             raise RuntimeError(
-                "`comm_fusion` does not support PYNATIVE_MODE in AUTO_PARALLEL and SEMI_AUTO_PARALLEL mode.")
+                "For 'Parameter', `comm_fusion` does not support PYNATIVE_MODE in AUTO_PARALLEL" 
+                "and SEMI_AUTO_PARALLEL mode.")
         Validator.check_non_negative_int(comm_fusion_)
         self.param_info.comm_fusion = comm_fusion_
 
@@ -441,7 +443,7 @@ class Parameter(Tensor_):
     @layerwise_parallel.setter
     def layerwise_parallel(self, value=True):
         if not isinstance(value, bool):
-            raise TypeError("The argument `layerwise_parallel` must be bool type.")
+            raise TypeError("For 'Parameter', the argument `layerwise_parallel` must be bool type.")
         self.param_info.layerwise_parallel = value
 
     @property
@@ -457,7 +459,7 @@ class Parameter(Tensor_):
     @parallel_optimizer.setter
     def parallel_optimizer(self, value=True):
         if not isinstance(value, bool):
-            raise TypeError("The argument `parallel_optimizer` must be bool type.")
+            raise TypeError("For 'Parameter', the argument `parallel_optimizer` must be bool type.")
         self.param_info.parallel_optimizer = value
 
     @property
@@ -468,7 +470,7 @@ class Parameter(Tensor_):
     @cache_enable.setter
     def cache_enable(self, value=True):
         if not isinstance(value, bool):
-            raise TypeError("The argument `cache_enable` must be bool type.")
+            raise TypeError("For 'Parameter', the argument `cache_enable` must be bool type.")
         self.param_info.cache_enable = value
 
     @property
@@ -479,7 +481,7 @@ class Parameter(Tensor_):
     @cache_shape.setter
     def cache_shape(self, value):
         if not isinstance(value, (tuple, list)):
-            raise TypeError("The argument `cache_shape` must be tuple or list type.")
+            raise TypeError("For 'Parameter', the argument `cache_shape` must be tuple or list type.")
         self.param_info.cache_shape = value
 
     @property
@@ -496,7 +498,8 @@ class Parameter(Tensor_):
     @requires_grad.setter
     def requires_grad(self, value=True):
         if not isinstance(value, bool):
-            raise TypeError("The argument `requires_grad` must be bool type")
+            raise TypeError(f"For 'requires_grad', the argument `requires_grad` must be bool type, "
+                            f"but got type {type(requires_grad)}")
         self.param_info.requires_grad = value
 
     @property
@@ -517,7 +520,8 @@ class Parameter(Tensor_):
     def add_pipeline_stage(self, stage):
         logger.warning(f"This interface may be deleted in the future.")
         if not isinstance(stage, int) or stage < 0:
-            raise TypeError("`stage` must be a positive number of int type")
+            raise TypeError(f"For 'add_pipeline_stage', `stage` must be a positive number of int type, "
+                            f"but got type {type(stage)}.")
         self._pipeline_stage_list.append(stage)
 
     def _raise_type_error(self, incoming):
@@ -550,8 +554,8 @@ class Parameter(Tensor_):
             Parameter, the parameter after set data.
         """
         if not isinstance(data, (Tensor, int, float)):
-            raise TypeError(f"Parameter data must be [`Tensor`, `int`, `float`] or a kind of `Tensor` "
-                            f"(like `Tensor`). But with type {type(data)}.")
+            raise TypeError(f"For 'set_data', parameter data must be [`Tensor`, `int`, `float`] or a kind of `Tensor` "
+                            f"(like `Tensor`). But got type {type(data)}.")
         if isinstance(data, (int, float)):
             if self.dtype in mstype.int_type and isinstance(data, float):
                 self._raise_type_error(mstype.float_)
@@ -668,11 +672,11 @@ class ParameterTuple(tuple):
         names = set()
         for x in data:
             if not isinstance(x, Parameter):
-                raise TypeError(f"ParameterTuple input should be `Parameter` collection."
+                raise TypeError(f"For 'ParameterTuple', tuple input should be `Parameter` collection."
                                 f"But got a {type(iterable)}, {iterable}")
             if id(x) not in ids:
                 if x.name in names:
-                    raise ValueError("The value {} , its name '{}' already exists. "
+                    raise ValueError("For 'ParameterTuple', The value {} , its name '{}' already exists. "
                                      "Please set a unique name for the parameter.".format(x, x.name))
                 names.add(x.name)
                 ids.add(id(x))

@@ -211,7 +211,7 @@ class Model:
         if not isinstance(self._network, nn.GraphCell):
             return
         if self._amp_level != "O0":
-            logger.warning("amp_level will not work when network is a GraphCell.")
+            logger.warning("For 'Model', amp_level will not work when network is a GraphCell.")
 
         if self._loss_fn is not None or self._optimizer is not None:
             raise ValueError("For 'Model', 'loss_fn' and 'optimizer' should be None when network is a GraphCell, "
@@ -229,13 +229,13 @@ class Model:
     def _check_amp_level_arg(self, optimizer, amp_level):
         if optimizer is None and amp_level != "O0":
             raise ValueError(
-                "Auto mixed precision will not work because 'optimizer' is None.Please set amp_level='O0' "
+                "For 'Model', Auto mixed precision will not work because 'optimizer' is None.Please set amp_level='O0' "
                 "to disable auto mixed precision or set 'optimizer' not be None to use auto mixed precision.")
 
     def _check_kwargs(self, kwargs):
         for arg in kwargs:
             if arg not in ['loss_scale_manager', 'keep_batchnorm_fp32', 'boost_config_dict', 'acc_level']:
-                raise ValueError(f"The argument in 'kwargs' should be 'loss_scale_manager' or "
+                raise ValueError(f"For 'Model', the argument in 'kwargs' should be 'loss_scale_manager' or "
                                  f"'keep_batchnorm_fp32' or 'boost_config_dict' or 'acc_level', but got '{arg}'.")
 
     def _check_reuse_dataset(self, dataset):
@@ -252,15 +252,15 @@ class Model:
             boost_config_dict = kwargs['boost_config_dict']
         if 'acc_level' in kwargs:
             self._boost_level = kwargs['acc_level']
-            logger.warning("Next version acc_level will be removed, please replace with boost_level")
+            logger.warning("For 'Model', next version acc_level will be removed, please replace with boost_level")
         processor = AutoBoost(self._boost_level, boost_config_dict)
         if processor.level not in ["O1", "O2"]:
             return
         if self._optimizer is None:
-            logger.warning("In boost mode, the optimizer must be defined.")
+            logger.warning("For 'Model', in boost mode, the optimizer must be defined.")
             return
         if self._eval_network is None and self._metrics is None:
-            logger.warning("In boost mode, the eval_network and metrics cannot be undefined at the same time.")
+            logger.warning("For 'Model', in boost mode, the eval_network and metrics cannot be undefined at the same time.")
             return
 
         self._network, self._optimizer = processor.network_auto_process_train(self._network, self._optimizer)
@@ -271,7 +271,9 @@ class Model:
         """Build train network"""
         network = self._network
         if self._loss_scale_manager is not None and self._optimizer is None:
-            raise ValueError("The argument 'optimizer' can not be None when set 'loss_scale_manager'.")
+            raise ValueError("For 'Model', the argument 'optimizer' can not be None when set 'loss_scale_manager'."
+                             "but got '_loss_scale_manager': {}, 'optimizer': {}."
+                             .format(self._loss_scale_manager, self._optimizer))
 
         if self._optimizer:
             amp_config = {}
@@ -304,7 +306,7 @@ class Model:
 
         if eval_network is not None:
             if eval_indexes is not None and not (isinstance(eval_indexes, list) and len(eval_indexes) == 3):
-                raise ValueError("The argument 'eval_indexes' must be a list or None. If 'eval_indexes' is a list, "
+                raise ValueError("For 'Model', the argument 'eval_indexes' must be a list or None. If 'eval_indexes' is a list, "
                                  "length of it must be three. But got 'eval_indexes' {}".format(eval_indexes))
 
             self._eval_network = eval_network
@@ -346,10 +348,10 @@ class Model:
         if isinstance(outputs, Tensor):
             outputs = (outputs,)
         if not isinstance(outputs, tuple):
-            raise ValueError(f"The argument 'outputs' should be tuple, but got {type(outputs)}.")
+            raise ValueError(f"For 'Model', the argument 'outputs' should be tuple, but got {type(outputs)}.")
 
         if self._eval_indexes is not None and len(outputs) < 3:
-            raise ValueError("The length of 'outputs' must be >= 3, but got {}".format(len(outputs)))
+            raise ValueError("For 'Model', the length of 'outputs' must be >= 3, but got {}".format(len(outputs)))
 
         for metric in self._metric_fns.values():
             if self._eval_indexes is None:
@@ -450,7 +452,8 @@ class Model:
             raise RuntimeError('Pre-init process only supports GRAPH MODE and Ascend target currently.')
 
         if not train_dataset and not valid_dataset:
-            raise ValueError("The argument 'train_dataset' and 'valid_dataset' can not both be None or empty.")
+            raise ValueError(f"For 'Model', the argument 'train_dataset' and 'valid_dataset' can not both be None or empty."
+                             f"but got {train_dataset} and {valid_dataset}")
 
         _device_number_check(self._parallel_mode, self._device_number)
 
@@ -473,7 +476,7 @@ class Model:
 
         if valid_dataset:
             if not self._metric_fns:
-                raise RuntimeError("If define `valid_dataset`, metric fn can not be None or empty, "
+                raise RuntimeError("For 'Model', if define `valid_dataset`, metric fn can not be None or empty, "
                                    "you should set the argument 'metrics' for model.")
 
             valid_dataset.__no_send__ = True
@@ -878,7 +881,7 @@ class Model:
 
         if hasattr(train_dataset, '_warmup_epoch') and train_dataset._warmup_epoch != epoch:
             raise ValueError("Use Model.build to initialize model, but the value of parameter `epoch` in Model.build "
-                             "is not equal to value in Model.train, got {} and {} separately."
+                             "is not equal to value in Model.train, but got {} and {} separately."
                              .format(train_dataset._warmup_epoch, epoch))
 
         Validator.check_is_int(sink_size)
@@ -888,7 +891,7 @@ class Model:
         if sink_size == -1:
             sink_size = dataset_size
         if sink_size < -1 or sink_size == 0:
-            raise ValueError("The argument 'sink_size' must be -1 or positive, but got {}.".format(sink_size))
+            raise ValueError("For 'Model', the argument 'sink_size' must be -1 or positive, but got {}.".format(sink_size))
 
         _device_number_check(self._parallel_mode, self._device_number)
 
@@ -1124,7 +1127,7 @@ class Model:
             raise RuntimeError("Pre-compile process that generate parameter layout for the train network "
                                "only supports GRAPH MODE and Ascend target currently.")
         if _get_parallel_mode() not in (ParallelMode.SEMI_AUTO_PARALLEL, ParallelMode.AUTO_PARALLEL):
-            raise RuntimeError("'infer_train_layout' only supports 'semi_auto_parallel' and 'auto_parallel' "
+            raise RuntimeError("For 'Model', the 'infer_train_layout' only supports 'semi_auto_parallel' and 'auto_parallel' "
                                "mode, but got {}.".format(_get_parallel_mode()))
         dataset_sink_mode = Validator.check_bool(dataset_sink_mode)
         if not dataset_sink_mode:
@@ -1138,7 +1141,7 @@ class Model:
         if sink_size == -1:
             sink_size = dataset_size
         if sink_size < -1 or sink_size == 0:
-            raise ValueError("The 'sink_size' must be -1 or positive, but got sink_size {}.".format(sink_size))
+            raise ValueError("For 'infer_train_layout', the 'sink_size' must be -1 or positive, but got sink_size {}.".format(sink_size))
 
     def infer_train_layout(self, train_dataset, dataset_sink_mode=True, sink_size=-1):
         """

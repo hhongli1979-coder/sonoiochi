@@ -1997,7 +1997,7 @@ class Tensor(Tensor_):
         shape = v.shape
         if sorter is not None:
             if sorter.ndim != 1 or sorter.size != a.size:
-                raise ValueError('sorter must be 1-D array with the same size as the Tensor')
+                raise ValueError(f"For 'Tensor.searchsorted', sorter must be 1-D array with the same size as the Tensor")
             sorter = tensor_operator_registry.get('make_tensor')(sorter)
             sorter = sorter.reshape(sorter.shape + (1,))
             a = tensor_operator_registry.get('gather_nd')(a, sorter)

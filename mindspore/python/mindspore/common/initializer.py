@@ -189,12 +189,12 @@ def _calculate_gain(nonlinearity, param=None):
             # True/False are instances of int, hence check above
             negative_slope = param
         else:
-            raise ValueError("'negative_slope' {} is not a valid number. When 'nonlinearity' has been set to "
+            raise ValueError("For 'HeUniform', 'negative_slope' {} is not a valid number. When 'nonlinearity' has been set to "
                              "'leaky_relu', 'negative_slope' should be int or float type, but got "
                              "{}.".format(param, type(param)))
         res = math.sqrt(2.0 / (1 + negative_slope ** 2))
     else:
-        raise ValueError("The argument 'nonlinearity' should be one of ['sigmoid', 'tanh', 'relu' or 'leaky_relu'], "
+        raise ValueError("For 'HeUniform', the argument 'nonlinearity' should be one of ['sigmoid', 'tanh', 'relu' or 'leaky_relu'], "
                          "but got {}.".format(nonlinearity))
     return res
 
@@ -718,14 +718,14 @@ def initializer(init, shape=None, dtype=mstype.float32):
         >>> tensor4 = initializer(0, [1, 2, 3], mindspore.float32)
     """
     if not isinstance(init, (Tensor, numbers.Number, str, Initializer)):
-        raise TypeError("The type of the 'init' argument should be 'Tensor', 'number', 'string' "
+        raise TypeError("For 'initializer', the type of the 'init' argument should be 'Tensor', 'number', 'string' "
                         "or 'initializer', but got {}.".format(type(init)))
 
     if isinstance(init, Tensor):
         init_shape = init.shape
         shape = shape if isinstance(shape, (tuple, list)) else [shape]
         if shape is not None and init_shape != tuple(shape):
-            raise ValueError("The shape of the 'init' argument should be same as the argument 'shape', but got the "
+            raise ValueError("For 'initializer', the shape of the 'init' argument should be same as the argument 'shape', but got the "
                              "'init' shape {} and the 'shape' {}.".format(list(init.shape), shape))
         return init
 
@@ -736,13 +736,13 @@ def initializer(init, shape=None, dtype=mstype.float32):
 
     for value in shape if shape is not None else ():
         if not isinstance(value, int) or value <= 0:
-            raise ValueError(f"The argument 'shape' is invalid, the value of 'shape' must be positive integer, "
+            raise ValueError(f"For 'initializer', the argument 'shape' is invalid, the value of 'shape' must be positive integer, "
                              f"but got {shape}")
 
     if isinstance(init, str):
         init = _INITIALIZER_ALIAS[init.lower()]()
         if init is None:
-            raise ValueError("The class corresponding to '{}' was not found.".format(init))
+            raise ValueError("For 'initializer', the class corresponding to '{}' was not found.".format(init))
     elif isinstance(init, numbers.Number):
         init = Constant(init)
     shape = shape if shape is not None else init.shape

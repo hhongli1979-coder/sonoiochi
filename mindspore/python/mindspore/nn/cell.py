@@ -659,13 +659,13 @@ class Cell(Cell_):
                 continue
             exist_objs.add(item)
             if item.name == PARAMETER_NAME_DEFAULT:
-                logger.warning("The parameter definition is deprecated.\n"
+                logger.warning("For 'Cell', the parameter definition is deprecated.\n"
                                "Please set a unique name for the parameter in ParameterTuple '{}'.". format(value))
                 item.name = item.name + "$" + str(self._id)
                 self._id += 1
             self.insert_param_to_cell(item.name, item, check_name_contain_dot=False)
             if item.name in exist_names:
-                raise ValueError("The value {} , its name '{}' already exists. "
+                raise ValueError("For 'Cell', the value {} , its name '{}' already exists. "
                                  "Please set a unique name for the parameter.".format(value, item.name))
             exist_names.add(item.name)
 
@@ -689,7 +689,7 @@ class Cell(Cell_):
                 item.name = item.name + "$" + str(self._id)
                 self._id += 1
             if item.name in self.exist_names:
-                raise ValueError("The value {} , its name '{}' already exists. "
+                raise ValueError("For 'Cell', the value {} , its name '{}' already exists. "
                                  "Please set a unique name for the parameter.".format(value, item.name))
             self.exist_names.add(item.name)
         object.__setattr__(self, name, value)
@@ -868,9 +868,11 @@ class Cell(Cell_):
             raise ValueError(f"For 'set_auto_parallel', the number of inputs must be greater than 0,"
                              f"but got {self._construct_inputs_num}.")
         if self._construct_inputs_names[0] != 'self':
-            raise ValueError(f"First member of fn function must be self, but got {self._construct_inputs_names[0]}")
+            raise ValueError(f"For 'set_auto_parallel',first member of fn function must be self, "
+                             f"but got {self._construct_inputs_names[0]}")
         if self._construct_inputs_num - 1 > len(self._construct_inputs_names):
-            raise ValueError(f"Num of inputs must be greater than num of fn function members, num of inputs is \
+            raise ValueError(f"For 'set_auto_parallel', num of inputs must be greater than num of fn function members,"
+                             f" num of inputs is \
                 {self._construct_inputs_names - 1}, num of fn function members is {len(self._construct_inputs_names)}")
         self._construct_inputs_names = self._construct_inputs_names[1:self._construct_inputs_num]
         self._construct_inputs_num = self._construct_inputs_num - 1
@@ -2056,7 +2058,7 @@ class Cell(Cell_):
             RuntimeError: If there is a parameter does not belong to any stage.
         """
         from mindspore.parallel._utils import _get_global_rank, _get_device_num
-        logger.warning(f"This interface may be deleted in the future.")
+        logger.warning(f"For 'infer_param_pipeline_stage', this interface may be deleted in the future.")
         stage_num = context.get_auto_parallel_context("pipeline_stages")
         device_num = _get_device_num()
         rank_id = _get_global_rank()
@@ -2121,10 +2123,10 @@ class GraphCell(Cell):
 
         params_init = {} if params_init is None else params_init
         if not isinstance(params_init, dict):
-            raise TypeError(f"The 'params_init' must be a dict, but got {type(params_init)}.")
+            raise TypeError(f"For 'GraphCell', the argument 'params_init' must be a dict, but got {type(params_init)}.")
         for name, value in params_init.items():
             if not isinstance(name, str) or not isinstance(value, Tensor):
-                raise TypeError("The key of the 'params_init' must be str, and the value must be Tensor or Parameter, "
+                raise TypeError("For 'GraphCell', the key of the 'params_init' must be str, and the value must be Tensor or Parameter, "
                                 f"but got the key type: {type(name)}, and the value type: {type(value)}")
 
         params_dict = update_func_graph_hyper_params(self.graph, params_init)
