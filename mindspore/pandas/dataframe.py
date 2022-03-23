@@ -426,7 +426,7 @@ class DataFrame(PlanOpMixin):
             numeric_only = True
 
         # get final output from query compiler object (qc)
-        output_dataframe = qc.std(input_dataframe=self, axis=axis, skipna=skipna, level=level,
+        output_dataframe = self._qc.std(input_dataframe=self, axis=axis, skipna=skipna, level=level,
                                     ddof=ddof, numeric_only=numeric_only,**kwargs)
         # return final output
         return output_dataframe
@@ -440,19 +440,21 @@ class DataFrame(PlanOpMixin):
 
         if (columns != None or index != None):
             if (columns != None):
-                output_dataframe = qc.rename(input_dataframe=self, mapper=mapper, index=None, columns=columns, axis=axis,
+                output_dataframe = self._qc.rename(input_dataframe=self, mapper=mapper, index=None, columns=columns, axis=axis,
                                     copy=copy, inplace=inplace, level=level, errors=errors)
                 if (index != None):
-                    output_dataframe = qc.rename(input_dataframe=output_dataframe, mapper=mapper, index=index, columns=None, axis=axis,
+                    output_dataframe = self._qc.rename(input_dataframe=output_dataframe, mapper=mapper, index=index, columns=None, axis=axis,
                                     copy=copy, inplace=inplace, level=level, errors=errors)
                     return output_dataframe
 
             if (index != None):
-                output_dataframe = qc.rename(input_dataframe=self, mapper=mapper, index=index, columns=None, axis=axis,
+                output_dataframe = self._qc.rename(input_dataframe=self, mapper=mapper, index=index, columns=None, axis=axis,
                                    copy=copy, inplace=inplace, level=level, errors=errors)
         else:
-            output_dataframe = qc.rename(input_dataframe=self, mapper=mapper, index=index, columns=columns, axis=axis,
+            output_dataframe = self._qc.rename(input_dataframe=self, mapper=mapper, index=index, columns=columns, axis=axis,
                                     copy=copy, inplace=inplace, level=level, errors=errors)
+        if inplace == False:
+            return output_dataframe
 
     def isna(self):
         output_dataframe = self._qc.isna(input_dataframe=self)

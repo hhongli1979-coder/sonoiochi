@@ -140,6 +140,37 @@ def test_isna():
 
     TESTUTIL.compare(test_isna_fn, TESTUTIL.create_df_range_float)
 
+def test_std():
+    """
+    Test for DataFrame.Std()
+    """
+    def test_std_fn_axis0(df):
+        df = df.std(axis=0)
+        return df
+
+    def test_std_fn_axis1(df):
+        df = df.std(axis=1)
+        return df
+
+    TESTUTIL.compare(test_std_fn_axis0, TESTUTIL.create_df_range_float)
+    TESTUTIL.compare(test_std_fn_axis1, TESTUTIL.create_df_range_float)
+
+def test_rename():
+    """
+    Test for DataFrame.Rename()
+    """
+
+    def test_rename_fn_axis0(df):
+        df = df.rename(lambda x : x + 10, axis=0)
+        return df
+
+    def test_rename_fn_axis1(df):
+        df = df.rename(str.lower, axis=1)
+        return df
+
+    TESTUTIL.compare(test_rename_fn_axis0, TESTUTIL.create_df_range_float)
+    TESTUTIL.compare(test_rename_fn_axis1, TESTUTIL.create_df_range_float)
+
 def test_concat():
     def test_concat_axis0(module):
         df1 = TESTUTIL.default_create_fn(module)
@@ -1268,6 +1299,8 @@ if __name__ == "__main__":
     test_fillna()
     test_concat()
     test_isna()
+    test_std()
+    test_rename()
     test_dropna()
     test_groupby()
     test_merge()
