@@ -1,5 +1,5 @@
 base=`git rev-parse --show-toplevel`
-version=1.6.1
+version=1.7.0
 
 case $1 in
 "arm64")

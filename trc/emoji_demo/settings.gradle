@@ -1,4 +1,0 @@
-include ':jni-module'
-include ':emojiGame'
-include ':app'
-rootProject.name = "MindSpore"

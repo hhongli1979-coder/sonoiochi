@@ -1,9 +1,9 @@
 #!/bin/bash
 base=`git rev-parse --show-toplevel`
-image=mindspore/mindspore-gpu:1.2.0
+image=mindspore:1.6.0
 models_path=${base}/trc/ops_test/models_train
 mindir_path=${base}/trc/ops_test/mindir
-version=1.5.0
+version=1.7.0
 docker run --user "$(id -u):$(id -g)" \
 -w ${models_path} --runtime=nvidia -v /home/$USER:/home/$USER \
 -v /opt/share:/opt/share \

@@ -34,7 +34,7 @@ fi
 
 lib_base=${base}/trc/system_test/release/ubuntu_x86/mindspore-lite-${version}-linux-x64
 model_path=${models_path}/$1
-if [ $enable_fp16 -eq 1 ]; then
+if [ "${enable_fp16}" == "1" ]; then
   model_path=${models_path}/$1_mix_precision
 fi  
 echo "model path:" ${model_path}
