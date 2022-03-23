@@ -110,3 +110,15 @@ def get_bprop_fractional_max_pool(self):
         return (dx,)
 
     return bprop
+
+
+@bprop_getters.register(P.FractionalMaxPool3DWithFixedKsize)
+def get_bprop_fractional_max_pool3d_with_fixed_ksize(self):
+    """Grad definition for `FractionalMaxPool3DWithFixedKsize` operation."""
+    fractional_max_pool3d_grad_with_fixed_ksize = G.FractionalMaxPool3DGradWithFixedKsize(data_format=self.data_format)
+
+    def bprop(x, random_samples, out, dout):
+        dx = fractional_max_pool3d_grad_with_fixed_ksize(x, dout[0], out[1])
+        return (dx, zeros_like(random_samples))
+
+    return bprop

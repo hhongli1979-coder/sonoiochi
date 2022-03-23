@@ -99,7 +99,7 @@ from .nn_ops import (LSTM, SGD, Adam, AdamWeightDecay, FusedSparseAdam, FusedSpa
                      ApplyAdaMax, ApplyAdadelta, ApplyAdagrad, ApplyAdagradV2, ApplyAdagradDA,
                      ApplyAddSign, ApplyPowerSign, ApplyGradientDescent, ApplyProximalGradientDescent,
                      ApplyRMSProp, ApplyCenteredRMSProp, BasicLSTMCell, InTopK, AdaptiveAvgPool2D, SoftShrink,
-                     ApplyAdamWithAmsgrad, GridSampler3D)
+                     ApplyAdamWithAmsgrad, GridSampler3D, FractionalMaxPool3DWithFixedKsize)
 from .other_ops import (Assign, IOU, BoundingBoxDecode, BoundingBoxEncode,
                         ConfusionMatrix, PopulationCount, UpdateState, Load,
                         CheckValid, Partial, Depend, identity, CheckBprop, Push, Pull, PullWeight, PushWeight,
@@ -364,6 +364,7 @@ __all__ = [
     'UpdateState',
     'identity',
     'AvgPool',
+    'FractionalMaxPool3DWithFixedKsize',
     # Back Primitive
     'Equal',
     'EqualCount',
