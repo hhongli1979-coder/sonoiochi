@@ -112,15 +112,14 @@ def test_roi_align_layout():
     assert validator.check_node_attrs('ROIAlign-0', roi_expect_attrs)
 
     # check inputs
-    roi_expect_inputs = ['Reshape-1', 'TensorScatterUpdate-0']
+    roi_expect_inputs = ['Reshape-1', 'Add-0']
     assert validator.check_node_inputs('ROIAlign-0', roi_expect_inputs)
 
     # check sub_graph
     sub_graph = {
-        'TensorScatterUpdate-0': ['Reshape-3', 'Stack-0', 'Minimum-0'],
         'Equal-0': ['Sub-0', 'Minimum-0'],
-        'ROIAlign-0': ['Reshape-1', 'TensorScatterUpdate-0'],
-        'Mul-0': ['ROIAlign-0', 'ExpandDims-2'],
+        'ROIAlign-0': ['Reshape-1', 'Add-0'],
+        'Mul-0': ['ROIAlign-0', 'ExpandDims-3'],
         'AllReduce-0': ['Mul-0']
     }
     assert validator.check_graph_structure(sub_graph)
