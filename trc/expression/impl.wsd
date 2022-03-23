@@ -1,0 +1,103 @@
+@startuml
+
+set namespaceSeparator ::
+
+rectangle "Special Nodes (ops)\n only several are shown" {
+    class DenseM
+    class ConvM
+    class InputM
+}
+
+note left of EXPR::params_ 
+ hold input connection data
+end note
+
+class EXPR {
+    {static} Traverse()
+    std::vector<EXPR *> params_
+    format_
+    data_type_
+}
+
+class Node {
+ primitive()
+__export__
++{abstract} UnPopulate()
+__training__
++{abstract} Grad()
++trainable_params()
+}
+
+note left of Node::trainable_params 
+ trainable parameters for this node
+end note
+
+note left of Node::UnPopulate 
+ convert node parameter to fb table
+end note
+
+class Param {
+Copy()
+Fill()
+std::vector<uint8_t> data_
+}
+
+class Net {
+    input_
+    output_
+    __export__
+    MakeMs()
+    __training__
+    Sort()
+    BuildGrad()
+    +{abstract} construct()
+}
+
+note left of Net::Sort
+ topological sort
+end note
+
+
+note left of Net::MakeMs 
+ export to  ms file
+end note
+
+class Sequential {
+    Add()
+    construct()
+}
+
+class ConvM {
+ Grad()
+ UnPopulate()
+}
+
+class DenseM {
+ Grad()
+ UnPopulate()
+}
+
+class InputM {
+__Data Node__
+}
+
+class Import {
+ -CreateNode()
+ -GetAttr()
+ +ImportMs()
+}
+
+class ExportSession {
+    meta_graph_
+}
+
+Node *--  "per output" EXPR
+InputM *--Param
+Net *--ExportSession
+Net <|-- Node
+DenseM <|-- Node
+ConvM <|--Node
+InputM <|--Node
+Sequential <|-- Net
+
+@enduml

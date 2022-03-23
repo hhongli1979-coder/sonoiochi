@@ -4,7 +4,7 @@ export MSLITE_ENABLE_TOOLS=on
 export MSLITE_ENABLE_TESTCASES=on
 export MSLITE_ENABLE_NPU=on
 export MSLIBS_SERVER=localHost
-version=1.5.0
+version=1.6.1
 PATH=$PATH:/opt/tools/platform-tools
 while getopts "net:vm:" opt; do
     case ${opt} in

@@ -6,12 +6,14 @@ adb=/opt/tools/platform-tools/adb
 models_folder=/opt/share/server_models/hiai
 converted_folder=/opt/share/server_models/converted_models
 release=${base}/trc/system_test/release
-version=1.2.0
+version=1.6.1
 
 function file_fmt() {
  model=$1
  ext="${model##*.}"
+ fname="${model%.*}"
  model_path=${models_folder}/${model}
+ weight_path=${models_folder}/${fname}.caffemodel
  case ${ext} in
    'tflite')
     fmt=TFLITE
@@ -27,7 +29,7 @@ function file_fmt() {
    
    'prototxt')
     fmt=CAFFE
-    weightParam="--weightFile=${model_path}.caffemodel"
+    weightParam="--weightFile=${weight_path}"
     ;;
    
    'ms')
@@ -39,6 +41,7 @@ function file_fmt() {
     exit 1
     ;;
   esac
+  echo "fmk=${fmt}"
 }
 
 run_arm() {
@@ -91,21 +94,24 @@ cvparam=""
 if [ "${fmt}" != "MS" ]; then
   cvparam="${weightParam}"
   LD_LIBRARY_PATH=${release}/ubuntu_x86/mindspore-lite-${version}-linux-x64/tools/converter/lib \
-  ${release}/ubuntu_x86/mindspore-lite-${version}-linux-x64/tools/converter/converter/converter_lite --fmk=${fmt} ${cvparam} --modelFile=${model_path} --outputFile=${converted_folder}/${model}.ms
+  ${release}/ubuntu_x86/mindspore-lite-${version}-linux-x64/tools/converter/converter/converter_lite \
+    --fmk=${fmt} ${cvparam} \
+    --modelFile=${model_path} \
+    --outputFile=${converted_folder}/${fname}.ms
   if [ "$?" != "0" ];  then
   echo "cannot convert ${file}"
   exit 1
   fi
 fi
-echo model=${model}
-files=("${models_folder}/input_output/input/${model}.ms.bin*")
+echo model=${fname}
+files=("${models_folder}/input_output/input/${fname}.ms.bin*")
 if [ "${float16}" = "y" ]; then
   param="--enableFp16=true "
 fi
 in_folder=${models_folder}/input_output/input
 out_folder=${models_folder}/input_output/output
 if [ -e ${files[0]} ]; then
-  in_out="--inDataFile=${in_folder}/${model}.ms.bin --benchmarkDataFile=${out_folder}/${model}.ms.out" 
+  in_out="--inDataFile=${in_folder}/${fname}.ms.bin --benchmarkDataFile=${out_folder}/${fname}.ms.out" 
 else
   in_out="--inputShapes=1,1,1,100:1,64,64,3"
 fi
@@ -113,10 +119,11 @@ fi
 if [ "${device}" = "arm" ]; then
  in_folder=${work_dir}
  out_folder=${work_dir}
- in_out="--inDataFile=${in_folder}/${model}.ms.bin --benchmarkDataFile=${out_folder}/${model}.ms.out" 
+ in_out="--inDataFile=${in_folder}/${fname}.ms.bin --benchmarkDataFile=${out_folder}/${fname}.ms.out" 
  param="${param} ${in_out}"
  run_arm
 else
 param="${param} ${in_out}"
-${debug} mindspore/lite/build/tools/benchmark/benchmark --modelFile=${converted_folder}/${model}.ms ${param} --loopCount=2 --warmUpLoopCount=0
+LD_LIBRARY_PATH=mindspore/lite/build/src \
+  ${debug} mindspore/lite/build/tools/benchmark/benchmark --modelFile=${converted_folder}/${fname}.ms ${param} --loopCount=10 --warmUpLoopCount=3
 fi

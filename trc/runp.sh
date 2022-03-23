@@ -1,8 +1,7 @@
 #!/bin/bash
 base=`git rev-parse --show-toplevel`
-version=1.6.0
-image=mindspore/mindspore-gpu:1.2.0
-enable_fp16=0
+version=1.7.0
+image=mindspore:1.6.0
 models_path=${base}/trc/system_test/models_train
 args=$@
 for i in $@

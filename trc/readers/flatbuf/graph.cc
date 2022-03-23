@@ -5,7 +5,7 @@
 #include "topological.h"
 #include "inner_allocator.h"
 
-Graph::Graph(const MetaGraph *graph) : graph_(graph) {
+TGraph::TGraph(const MetaGraph *graph) : graph_(graph) {
   for (int i = 0; i < graph->nodes()->size(); i++) {
     auto node = graph->nodes()->Get(i);
     for (int j = 0; j < node->inputIndex()->size(); j++) {
@@ -14,7 +14,7 @@ Graph::Graph(const MetaGraph *graph) : graph_(graph) {
       map_in_i_[t].push_back(i);
     }
     for (int j = 0; j < node->outputIndex()->size(); j++) {
-      auto t = node->inputIndex()->Get(j);
+      auto t = node->outputIndex()->Get(j);
       map_out_[j].push_back(node);
       map_out_i_[j].push_back(i);
     }
@@ -22,7 +22,7 @@ Graph::Graph(const MetaGraph *graph) : graph_(graph) {
   InitRefCount();
 }
 
-void Graph::InitRefCount() {
+void TGraph::InitRefCount() {
   for (int i = 0; i < graph_->allTensors()->size(); i++) {
     tensor_refcount.push_back(map_in_[i].size());
   }
@@ -30,8 +30,8 @@ void Graph::InitRefCount() {
 
 
 
-void Graph::TopologicalSortNodes1(std::vector<const CNode *> *nodes) {
-  TGraph g(nodes->size());
+void TGraph::TopologicalSortNodes1(std::vector<const CNode *> *nodes) {
+  TopoGraph g(nodes->size());
   for (int i = 0; i < nodes->size(); i++) {
     auto node = nodes->at(i);
     for (int j = 0; j < node->outputIndex()->size(); j++) {
@@ -50,7 +50,7 @@ void Graph::TopologicalSortNodes1(std::vector<const CNode *> *nodes) {
   }
 }
 
-int Graph::TopologicalSortNodes(std::vector<CNode *> *nodes) {
+int TGraph::TopologicalSortNodes(std::vector<CNode *> *nodes) {
   auto old_nodes = *nodes;
   nodes->clear();
   std::queue<const CNode *> node_queue;
@@ -92,7 +92,7 @@ int Graph::TopologicalSortNodes(std::vector<CNode *> *nodes) {
   return 0;
 }
 
-size_t Graph::tensor_size(const Tensor *t) {
+size_t TGraph::tensor_size(const Tensor *t) {
   size_t res = 1;
   if (t->dims()) {
   for (int i = 0; i < t->dims()->size(); i++) {
@@ -118,7 +118,7 @@ size_t Graph::tensor_size(const Tensor *t) {
   return res;
 }
 
-void Graph::MemoryTest1(const std::vector<const CNode *> &nodes, std::string file_name) {
+void TGraph::MemoryTest1(const std::vector<const CNode *> &nodes, std::string file_name) {
   mindspore::DefaultAllocator d1;
   std::ofstream dumpfile;
   if (file_name != "") {

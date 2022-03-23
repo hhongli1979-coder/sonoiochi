@@ -16,12 +16,12 @@ bool IsContain(const std::vector<T> &vec, T element) {
   return false;
 }
 
-class Graph {
+class TGraph {
   using MapCNode = std::map<int, std::vector<const CNode *>>;
   using MapCNodeIdx = std::map<int, std::vector<int>>;
 
  public:
-  explicit Graph(const MetaGraph *graph);
+  explicit TGraph(const MetaGraph *graph);
   int TopologicalSortNodes(std::vector<CNode *> *nodes);
   void TopologicalSortNodes1(std::vector<const CNode *> *nodes);
   void InitTensorInitRefCount();

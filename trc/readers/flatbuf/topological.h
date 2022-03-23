@@ -4,7 +4,7 @@
 #include <vector>
  
 // Class to represent a graph
-class TGraph {
+class TopoGraph {
     // No. of vertices'
 private:    
     int V;
@@ -18,8 +18,8 @@ private:
  
 public:
     // Constructor
-    explicit TGraph(int V);
-    // ~TGraph() { delete adj; }
+    explicit TopoGraph(int V);
+    // ~TopoGraph() { delete adj; }
     // function to add an edge to graph
     void addEdge(int v, int w);
  

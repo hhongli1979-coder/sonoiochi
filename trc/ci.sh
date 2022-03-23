@@ -6,7 +6,8 @@ else
 fi
 list="$(git diff --name-only ${repo} mindspore/lite) "
 list+="$(git diff --name-only ${repo} mindspore/core) "
-list+="$(git diff --name-only ${repo} mindspore/ccsrc)"
+list+="$(git diff --name-only ${repo} mindspore/ccsrc) "
+list+="$(git diff --name-only ${repo} include/api)"
 if [ -z "${list// }" ]; then
   echo "not change in files"
   exit 0
@@ -33,10 +34,13 @@ echo "=======CODESPELL===="
 codespell ${list}
 echo "=======PYLINT====="
 pylist=$(ls ${list} | grep '**/*\.py$') 
-pylint --rcfile=trc/pylintrc -j 4 --output-format=parseable ${pylist}
+if [ ! -z "${pylist// }" ]; then
+  pylint --rcfile=trc/pylintrc -j 4 --output-format=parseable ${pylist}
+fi
 echo "===== GIT ====="
 grep "<<< HEAD" ${list}
-
+echo "======OTHER====="
+pcregrep -M -H -n '\{[\n\r]{2,}.*\{$' ${list}
 if [ "$1" = "pr" ]; then
  echo "${list}" > ${branch}.add
 fi

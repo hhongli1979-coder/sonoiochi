@@ -35,8 +35,8 @@ class ConvRelu(nn.Cell):
 
 def export(epoch_num=1):
     context.set_context(mode=context.PYNATIVE_MODE, device_target="CPU", save_graphs=False)
-    n = SingleLayer(nn.Conv2d(CHANNELS, CHANNELS, 1, has_bias=False, weight_init='normal'), CHANNELS)
-    n = SingleLayer(nn.Conv2d(CHANNELS, CHANNELS, 3, group=CHANNELS, has_bias=False, weight_init='normal'), CHANNELS)
+    n = SingleLayer(nn.Conv2d(CHANNELS, CHANNELS, 1, has_bias=True, weight_init='normal'), CHANNELS)
+    #n = SingleLayer(nn.Conv2d(CHANNELS, CHANNELS, 3, group=CHANNELS, has_bias=False, weight_init='normal'), CHANNELS)
     # n = SingleLayer(nn.Conv2d(CHANNELS, CHANNELS, (3,5), has_bias=False, weight_init='normal'), CHANNELS)
     # n = SingleLayer(nn.Conv2d(CHANNELS, CHANNELS, (3,5), group=CHANNELS, has_bias=False, weight_init='normal'), CHANNELS)
     # n = SingleLayer(nn.Conv2d(CHANNELS, CHANNELS, 3, has_bias=False, weight_init='normal'), CHANNELS)

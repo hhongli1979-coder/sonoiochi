@@ -1,7 +1,11 @@
 BASE_DIR=$(realpath ../..)
 APP:=net_runner
-MSLIB:=mindspore-lite-train
+LITELIB=mindspore-lite
+TRAINLIB:=mindspore-lite-train
 MSDIR:=$(BASE_DIR)/mindspore/lite/build/src
+MDDIR:=$(BASE_DIR)/mindspore/lite/build/minddata
+JPEG:=$(BASE_DIR)/mindspore/lite/test/do_test
+
 
 SRC:=net_runner.cc  dataset.cc
 OBJ:=$(SRC:.cc=.o)
@@ -15,7 +19,8 @@ CFLAGS := -g -O0 -std=c++17  \
 	-I $(BASE_DIR)/mindspore/lite/build \
 	-I $(BASE_DIR)/mindspore/ccsrc/backend/kernel_compiler/cpu \
 	-I $(BASE_DIR)/mindspore/core \
-	-I $(BASE_DIR)/third_party/flatbuffers/include \
+	-I $(BASE_DIR)/mindspore/core/mindrt/src \
+	-I $(BASE_DIR)/mindspore/lite/build/_deps/flatbuffers-src/include \
 	-I $(BASE_DIR)/third_party/securec/include  \
 	-I $(BASE_DIR)/graphengine/third_party/fwkacllib/inc \
 	-I $(BASE_DIR) \
@@ -24,14 +29,15 @@ CFLAGS := -g -O0 -std=c++17  \
 ifeq ($(TARGET),rpi4)
 CXX := aarch64-linux-gnu-g++-10
 LD :=  aarch64-linux-gnu-ld
-LDFLAGS := -L$(MSDIR) -l$(MSLIB) -ldl -pthread -Wl,-rpath,$(MSDIR)/
+LDFLAGS := -L$(MSDIR) -l$(LITELIB) -l$(TRAINLIB) -ldl -pthread -Wl,-rpath,$(MSDIR)/
 else
-LDFLAGS := -L$(MSDIR) -l$(MSLIB) -lpthread -Wl,-rpath,$(MSDIR)
+LDFLAGS := -L$(JPEG) -L$(MDDIR) -L$(MSDIR) -l$(LITELIB) -l$(TRAINLIB) -lpthread \
+-Wl,-rpath,$(MSDIR) -Wl,-rpath,$(MDDIR) -Wl,-rpath,$(JPEG)
 endif  
 
 all:$(APP)
 
-$(APP): $(OBJ) $(MSDIR)/lib$(MSLIB).so
+$(APP): $(OBJ)
 	$(CXX)  $(OBJ) $(LDFLAGS) -o $@
 
 clean:
