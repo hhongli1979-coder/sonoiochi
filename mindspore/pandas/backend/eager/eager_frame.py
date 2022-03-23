@@ -46,6 +46,24 @@ class EagerFrame(BaseFrame):
         return self.columns_from_partitions()
 
     @property
+    def num_rows(self):
+        row_count = 0
+        for first_col in self.partitions.T[0]:
+            row_count += first_col.num_rows
+        return row_count
+    
+    @property
+    def num_cols(self):
+        col_count = 0
+        for first_row in self.partitions[0]:
+            col_count += first_row.num_cols
+        return col_count
+
+    @property
+    def shape(self):
+        return self.num_rows, self.num_cols
+
+    @property
     def partition_shape(self):
         return self.partitions.shape
 
