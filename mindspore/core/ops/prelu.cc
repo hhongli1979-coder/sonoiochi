@@ -55,6 +55,6 @@ AbstractBasePtr PReLUInfer(const abstract::AnalysisEnginePtr &, const PrimitiveP
   return std::make_shared<abstract::AbstractTensor>(PReLUInferType(primitive, input_args),
                                                     PReLUInferShape(primitive, input_args));
 }
-REGISTER_PRIMITIVE_C(kNamePReLU, PReLU);
+REGISTER_PRIMITIVE_EVAL_IMPL(PReLU, prim::kPrimPRelu, PReLUInfer, nullptr, true);
 }  // namespace ops
 }  // namespace mindspore
