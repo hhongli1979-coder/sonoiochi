@@ -158,6 +158,7 @@
 #include "plugin/device/ascend/optimizer/mindir/neighbor_exchange_v2_unify_mindir.h"
 #include "plugin/device/ascend/optimizer/ffts/ffts_optimizer.h"
 #include "plugin/device/ascend/optimizer/ffts/ffts_knowledge_lib_manager.h"
+#include "plugin/device/ascend/optimizer/ffts/graph_partition.h"
 #include "backend/common/pass/adjust_depend_for_parallel_optimizer_recompute_all_gather.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_kernel_compile.h"
 #include "utils/ms_context.h"
@@ -543,15 +544,23 @@ void AscendFFTSOptimization(const std::shared_ptr<session::KernelGraph> &kernel_
   }
 #endif
 
+  auto partitioner = GraphPartition::GetInstance();
+  partitioner.Partition(kernel_graph);
+  auto sub_graphs = partitioner.GetSubComputeGraph(kernel_graph);
+
   // load knowledge libs
   FFTSKnowledgeLibManager::Instance().Load();
   // static optimize
   auto ffts_optimizer = std::make_shared<FFTSOptimizer>();
-  ffts_optimizer->StaticOptimize(kernel_graph);
-  // ffts_optimizer->AddScopeIdForAllStub(kernel_graph);
-  // ffts_optimizer->AddScopeIdForConvReluStub(kernel_graph);
-  ffts_optimizer->TransSubGraphToFFTSOp(kernel_graph);
 
+  for (const auto &sub_graph : sub_graphs) {
+    ffts_optimizer->StaticOptimize(sub_graph);
+    // ffts_optimizer->AddScopeIdForAllStub(kernel_graph);
+    // ffts_optimizer->AddScopeIdForConvReluStub(kernel_graph);
+    ffts_optimizer->TransSubGraphToFFTSOp(sub_graph);
+  }
+
+  partitioner.MergeSubGraph(kernel_graph);
 #ifdef ENABLE_DUMP_IR
   if (save_graphs) {
     std::string file_name = "hwopt_d_ffts_optimization_after_graph_" + std::to_string(kernel_graph->graph_id()) + ".ir";
