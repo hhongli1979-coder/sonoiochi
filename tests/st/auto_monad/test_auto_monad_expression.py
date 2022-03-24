@@ -14,7 +14,7 @@
 # ==============================================================================
 import pytest
 from mindspore.nn import Cell
-from mindspore import context, Tensor, Parameter
+from mindspore import context, Tensor, Parameter, ParameterTuple
 import mindspore.ops.operations as P
 from mindspore.ops import functional as F
 from mindspore.ops import composite as C
@@ -228,3 +228,49 @@ def test_load_eliminate():
     net = Net()
     out = net(x)
     assert out == 5
+
+
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_auto_monad_hyper_map():
+    """
+    Feature: Auto monad feature.
+    Description: Detecting side effects of hyper_map.
+    Expectation: No exception.
+    """
+    class UpdateParamNet(Cell):
+        def __init__(self, factor, behavior_param, target_param):
+            super(UpdateParamNet, self).__init__()
+            self.factor = factor
+            self.behavior_params = ParameterTuple((behavior_param, behavior_param))
+            self.target_params = ParameterTuple((target_param, target_param))
+            self.assign = P.Assign()
+            self.hyper_map = C.HyperMap()
+            self.print = P.Print()
+
+        def update(self, factor, behavior_param, target_param):
+            new_param = (1 - factor) * target_param + factor * behavior_param
+            self.assign(target_param, new_param)
+            return target_param
+
+        def construct(self):
+            self.print("Update parameter")
+            updater = F.partial(self.update, self.factor)
+            self.hyper_map(updater, self.behavior_params, self.target_params)
+            return self.target_params
+
+    class TestNet(Cell):
+        def __init__(self):
+            super(TestNet, self).__init__()
+            self.param_a = Parameter(Tensor(1, ms.float32), name="name_a")
+            self.param_b = Parameter(Tensor(2, ms.float32), name="name_b")
+            self.update_param = UpdateParamNet(1, self.param_a, self.param_b)
+
+        def construct(self):
+            return self.update_param()
+
+    net = TestNet()
+    res = net()
+    assert res == (Tensor(1, ms.float32), Tensor(1, ms.float32))
