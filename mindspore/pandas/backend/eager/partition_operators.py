@@ -17,13 +17,20 @@ def map(partitions, map_func):
 
 def injective_map(partitions, cond_partitions, other, func, is_scalar):
     lrows, lcols = partitions.shape
+    if lcols > 1 and cond_partitions.shape[1] ==1:
+        is_broadcast = True
+    else:
+        is_broadcast = False
     output_partitions = np.ndarray(partitions.shape, dtype=object)
     for i in range(lrows):
         for j in range(lcols):
             if is_scalar:
-                output_partitions[i, j] = partitions[i, j].apply(func, cond_partitions[i,j].get(), other)
+                if is_broadcast:
+                    output_partitions[i, j] = partitions[i, j].apply(func, cond_partitions[i, 0].get(), other)
+                else:
+                    output_partitions[i, j] = partitions[i, j].apply(func, cond_partitions[i, j].get(), other)
             else:
-                output_partitions[i, j] = partitions[i, j].apply(func, cond_partitions[i,j].get(), other[i,j].get())
+                output_partitions[i, j] = partitions[i, j].apply(func, cond_partitions[i, j].get(), other[i, j].get())
     return output_partitions
 
 
@@ -454,3 +461,12 @@ def update(partitions, new_partitions):
 
 def flush(partitions):
     return partitions
+
+def remove_empty_rows(partitions):
+    del_list = []
+    for i, row_part in enumerate(partitions):
+        if len(row_part[0].get().index) == 0:
+            del_list.append(i)
+    output_partitions = np.delete(partitions, del_list, axis=0)
+    reset_coord(output_partitions)
+    return output_partitions

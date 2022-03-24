@@ -321,8 +321,19 @@ class QueryCompiler:
     def getitem_array(cls, input_dataframe, key):
         index = input_dataframe.backend_frame.index
         columns = input_dataframe.backend_frame.columns
+
         if isinstance(key, mpd.Series):
-            key = key.values
+            get_item_fn = ff.get_item()
+            df_row_split_points = input_dataframe.backend_frame.get_axis_split_points(axis=0)
+            key_row_split_points = key.backend_frame.get_axis_split_points(axis=0)
+            if not np.array_equal(df_row_split_points, key_row_split_points):
+                key = key.backend_frame.axis_repartition(axis=0, by='split_pos', by_data=df_row_split_points)
+                frame = input_dataframe.backend_frame.injective_map(key, None, get_item_fn, is_scalar=True)
+            else:
+                frame = input_dataframe.backend_frame.injective_map(key.backend_frame, None, get_item_fn, is_scalar=True)
+            ###delete the empty dataframe if any exists in the output_partitions
+            frame = frame.remove_empty_rows()
+            return type(input_dataframe)(frame)
         if is_bool_indexer(key) or is_boolean_array(key):
             if isinstance(key, pandas.Series) and not key.index.equals(index):
                 warning.warn(
@@ -624,7 +635,7 @@ class QueryCompiler:
         '''
         Based on pivot_table from pandas, with modifications:
         (1) Use parallelized groupby,
-        (2) Aggregrate grouped columns using only the 
+        (2) Aggregrate grouped columns using only the
             available Mindspore DataFrameGroupBy reduction
             methods,
         (3) Convert to pandas for handling fp accuracy, margins,
@@ -923,7 +934,7 @@ class QueryCompiler:
     @classmethod
     def view(cls, indexer, row_ids, col_ids, return_df=False):
         # if len(col_ids) > 1:
-        # output is a series if we changed rows or columns to 1 
+        # output is a series if we changed rows or columns to 1
         # if input was already 1, we take type of input
         if return_df:
             return_type = mpd.DataFrame
@@ -1090,12 +1101,14 @@ class QueryCompiler:
         elif isinstance(value, mpd.Series):
             ##todo: move this repartition logic into injective_map function
             #Note, since value is a series, we do not need to repartition columns
+            set_item_fn = ff.set_item(key)
             df_row_split_points = input_dataframe.backend_frame.get_axis_split_points(axis=0)
             val_row_split_points = value.backend_frame.get_axis_split_points(axis=0)
             if not np.array_equal(df_row_split_points, val_row_split_points):
-                value.backend_frame.axis_repartition(axis=0, by='split_pos', by_data=df_row_split_points)
-            set_item_fn = ff.set_item(key)
-            input_dataframe.backend_frame = input_dataframe.backend_frame.injective_map(value.backend_frame, None, set_item_fn, is_scalar=True)
+                value = value.backend_frame.axis_repartition(axis=0, by='split_pos', by_data=df_row_split_points)
+                input_dataframe.backend_frame = input_dataframe.backend_frame.injective_map(value, None, set_item_fn, is_scalar=True)
+            else:
+                input_dataframe.backend_frame = input_dataframe.backend_frame.injective_map(value.backend_frame, None, set_item_fn, is_scalar=True)
             return
 
         #fall back to less optimal setitem
