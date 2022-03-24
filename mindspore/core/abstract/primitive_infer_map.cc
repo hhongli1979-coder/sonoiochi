@@ -42,6 +42,7 @@
 #include "ops/slice.h"
 #include "ops/grad/slice_grad.h"
 #include "ops/lstm.h"
+#include "ops/Stack.h"
 
 namespace mindspore {
 namespace abstract {
@@ -305,6 +306,7 @@ PrimitiveEvalImplMap &GetPrimitiveToBackendEvalImplMap() {
     {prim::kPrimFusedSparseAdam, R{InferImplFusedSparseAdam, nullptr, true}},
     {prim::kPrimTransData, R{InferImplTransData, nullptr, true}},
     {prim::kPrimLstm, R{ops::LstmInfer, nullptr, true}},
+    {prim::kPrimStack, R{ops::StackInfer, nullptr, true}},
   };
   return prim_backend_eval_implement_map;
 }
