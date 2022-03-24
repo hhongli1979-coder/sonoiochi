@@ -5913,6 +5913,7 @@ class Trunc(Primitive):
         """Initialize Trunc"""
 
 
+<<<<<<< HEAD:mindspore/python/mindspore/ops/operations/math_ops.py
 class IsClose(Primitive):
     r"""
     Returns a boolean tensor where two tensors are element-wise equal within a tolerance.
@@ -6122,3 +6123,53 @@ class Cross(Primitive):
     def __init__(self, dim=-65530):
         validator.check_value_type('dim', dim, [int], self.name)
         self.init_prim_io_names(inputs=['x1', 'x2'], outputs=['y'])
+=======
+class Cross(Primitive):
+    """
+    Summary:
+        Return the cross vectors in dimension dim of x1 and x2.
+        x1 and x2 must have the same size, and the size of their dim dimension should be 3.
+
+    Args:
+        dim(int): The dimension along which to index. Default: The first dimension where the size is 3.
+
+    Inputs:
+        -**x1**(Tensor) - the input tensor.
+        -**x2**(Tensor) - the second input tensor. The shape of `x2` must be same with `x1`
+
+    Outputs:
+        Tensor, the shape is the same as the 'x1' and 'x2'
+
+    Raises:
+        TypeError: If `x1` and `x2` is not a Tensor.
+        ValueError: If dim is out of `x1` or `x2` shape's range.
+        ValueError: If `x1`'s shape is not the same as `x2`' shape.
+        ValueError: If the `dim` dimension of `x1` and `x2` is not equal 3.
+
+    Supported Platforms:
+         ``Ascend``
+
+    Examples:
+        >>> cross = ops.Cross()
+        >>> y = cross(Tensor(np.array([[-0.3956,  1.1455,  1.6895],
+                                       [-0.5849,  1.3672,  0.3599],
+                                       [-1.1626,  0.7180, -0.0521],
+                                       [-0.1339,  0.9902, -2.0225]])),
+                      Tensor(np.array([[-0.0257, -1.4725, -1.2251],
+                                       [-1.1479, -0.7005, -1.9757],
+                                       [-1.3904,  0.3726, -1.1836],
+                                       [-0.9688, -0.7153,  0.2159]])),
+                      mindspore.float32)
+        >>> print(y)
+        [[ 1.0844, -0.5281,  0.6120],
+         [-2.4490, -1.5687,  1.9792],
+         [-0.8304, -1.3037,  0.5650],
+         [-1.2329,  1.9883,  1.0551]]
+    """
+
+    @prim_attr_register
+    def __init__(self, dim):
+        self.init_prim_io_names(
+            inputs=['x1', 'x2'],
+            outputs=['y'])
+        self.dim = dim

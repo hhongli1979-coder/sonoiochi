@@ -64,6 +64,7 @@ constexpr auto kDependMode = "depend_mode";
 constexpr auto kDepthRadius = "depth_radius";
 constexpr auto kDetectionsPerClass = "detections_per_class";
 constexpr auto kDilation = "dilation";
+constexpr auto kDim = "dim";
 constexpr auto kDropout = "dropout";
 constexpr auto kDstT = "dst_t";
 constexpr auto kDType = "d_type";

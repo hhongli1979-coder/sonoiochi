@@ -382,6 +382,13 @@ class ErfcNet(nn.Cell):
     def construct(self, x):
         return self.erfc(x)
 
+class CrossNet(nn.Cell):
+    def __init__(self):
+        super(CrossNet, self).__init__()
+        self.cross = P.Cross(dim=1)
+
+    def construct(self, x1, x2):
+        return self.cross(x1, x2)
 
 test_case_math_ops = [
     ('MatMulGrad', {
@@ -438,6 +445,23 @@ test_case_math_ops = [
         'desc_inputs': [Tensor(np.array([[1.0, 2.0, 4.0]], np.float32))],
         'desc_bprop': [Tensor(np.array([[1.0, 2.0, 4.0]], np.float32))],
     }),
+    ('Cross', {
+        'block': CrossNet(),
+        'desc_inputs': [Tensor(np.array([[-0.3956, 1.1455, 1.6895],
+                                         [-0.5849, 1.3672, 0.3599],
+                                         [-1.1626, 0.7180, -0.0521],
+                                         [-0.1339, 0.9902, -2.0225]],
+                                        np.float32)),
+                        Tensor(np.array([[-0.0257, -1.4725, -1.2251],
+                                         [-1.1479, -0.7005, -1.9757],
+                                         [-1.3904, 0.3726, -1.1836],
+                                         [-0.9688, -0.7153, 0.2159]],
+                                        np.float32))],
+        'desc_bprop': [Tensor(np.array([[1.0884, -0.5281, 0.6120],
+                                        [-2.4490, -1.5687, 1.9792],
+                                        [-0.8304, -1.3017, 0.5650],
+                                        [-1.2329, 1.9883, 1.0551]],
+                                       np.float32))]}),
 ]
 
 test_case_lists = [test_case_math_ops]
