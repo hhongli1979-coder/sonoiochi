@@ -489,6 +489,7 @@ from .tensor_scatter_update import _tensor_scatter_update_tbe
 from .inplace_update import _inplace_update_tbe
 from .split_v import _split_v_tbe
 from .in_top_k import _in_top_k_tbe
+from .in_top_k_ds import _in_top_k_ds_tbe
 from .lin_space import _lin_space_tbe
 from .diag import _diag_tbe
 from .diag_part import _diag_part_tbe
