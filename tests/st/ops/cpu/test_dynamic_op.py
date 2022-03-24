@@ -311,6 +311,7 @@ def test_reducemean_dynamic_grad_cpu():
     dout = Tensor(np.array([1, 3]), mstype.float32)
     reduce_mean = GradReduceMean(ReduceMeanNet())
     out = reduce_mean(x, x2, dout)
+    print("-----out: ", out)
     expect = np.array([[0.5, 1.5, 0.5, 1.5]])
     #assert (out[0].asnumpy() == expect).all()
 
