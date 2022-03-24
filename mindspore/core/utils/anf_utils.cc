@@ -69,6 +69,16 @@ struct CustomActorInfo {
 };
 using CustomActorInfoPtr = std::shared_ptr<CustomActorInfo>;
 
+struct CNodeCustomInfo {
+  CNodeCustomInfo(const CNodePtr &inferop, const CNodePtr &initop) : infer_node(inferop), init_node(initop) {}
+  CNodeCustomInfo(const CNodePtr &inferop, const CNodePtr &initop, const CNodePtr &updateop)
+      : infer_node(inferop), init_node(initop), update_node(updateop) {}
+  ~CNodeCustomInfo() = default;
+  CNodeWeakPtr infer_node;
+  CNodeWeakPtr init_node;
+  CNodeWeakPtr update_node;
+};
+
 AnfNodePtr NewCustomActorNode(const CustomActorInfoPtr &actor_info, const FuncGraphPtr &g) {
   MS_EXCEPTION_IF_NULL(g);
   auto custom_actor_node = std::make_shared<AnfNode>(g);
@@ -523,4 +533,42 @@ AnfNodePtr AnfUtils::NewUpdateActorNode(AnfUtils::CustomActorCallback f, const C
   auto actor_info = std::make_shared<CustomActorInfo>(f, kUpdate, base_cnode, false);
   return NewCustomActorNode(actor_info, base_cnode->func_graph());
 }
+
+void SetCustomInfoToBaseNode(const AnfNodePtr &base_cnode, const AnfNodePtr &inferop, const AnfNodePtr &initop,
+                             const AnfNodePtr &updateop) {
+  MS_EXCEPTION_IF_NULL(base_cnode);
+  MS_EXCEPTION_IF_NULL(inferop);
+  MS_EXCEPTION_IF_NULL(initop);
+  if (updateop == nullptr) {
+    auto actor_info = std::make_shared<CNodeCustomInfo>(inferop, initop);
+    base_cnode->set_user_data<CNodeCustomInfo>(actor_info);
+  } else {
+    auto actor_info = std::make_shared<CNodeCustomInfo>(inferop, initop, updateop);
+    base_cnode->set_user_data<CNodeCustomInfo>(actor_info);
+  }
+}
+void ResetCustomUpdateInfoToBaseNode(const AnfNodePtr &base_cnode, const AnfNodePtr &updateop) {
+  MS_EXCEPTION_IF_NULL(base_cnode);
+  auto actor_info = node->user_data<CNodeCustomInfo>();
+  if (actor_info == nullptr) {
+    MS_LOG(WARNING) << "base_cnode " << base_cnode->fullname_with_scope() << " don't have custom node info yet.";
+    auto actor_info = std::make_shared<CNodeCustomInfo>(nullptr, nullptr, updateop);
+    base_cnode->set_user_data<CNodeCustomInfo>(actor_info);
+  } else {
+    actor_info->update_node = updateop;
+    base_cnode->set_user_data<CNodeCustomInfo>(actor_info);
+  }
+}
+vector<AnfNodePtr> GetNodeCustomInfo(const AnfNodePtr &base_cnode) {
+  MS_EXCEPTION_IF_NULL(base_cnode);
+  auto actor_info = node->user_data<CNodeCustomInfo>();
+  vector<AnfNodePtr> res;
+  if (actor_info != nullptr) {
+    res.emplace_back(actor_info->infer_node.lock());
+    res.emplace_back(actor_info->init_node.lock());
+    res.emplace_back(actor_info->update_node.lock());
+  }
+  return res;
+}
+
 }  // namespace mindspore
