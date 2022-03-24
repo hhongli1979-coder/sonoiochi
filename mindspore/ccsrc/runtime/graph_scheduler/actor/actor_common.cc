@@ -24,6 +24,7 @@ namespace runtime {
 bool ActorDispatcher::is_multi_thread_execution_ = true;
 
 void ComputeThreadNums(size_t *actor_thread_num, size_t *actor_and_kernel_thread_num) {
+  /**
   MS_EXCEPTION_IF_NULL(actor_thread_num);
   MS_EXCEPTION_IF_NULL(actor_and_kernel_thread_num);
   auto context_ptr = MsContext::GetInstance();
@@ -46,7 +47,9 @@ void ComputeThreadNums(size_t *actor_thread_num, size_t *actor_and_kernel_thread
   if (runtime_num_threads != *actor_and_kernel_thread_num) {
     MS_LOG(WARNING) << "The runtime_num_threads is " << runtime_num_threads
                     << ", but actually the num of threads in threadpool is " << *actor_and_kernel_thread_num;
-  }
+  }*/
+  *actor_thread_num = 2;
+  *actor_and_kernel_thread_num = 3;
 }
 
 bool IsDeviceQueueDSActor(const AnfNodePtr &node, GraphExecutionStrategy strategy) {
