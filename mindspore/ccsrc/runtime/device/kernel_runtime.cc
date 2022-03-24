@@ -766,8 +766,8 @@ void KernelRuntime::AssignCommunicationNodeOutputMem(MemType type, const AnfNode
 
   uint8_t *output_ptr = nullptr;
   int64_t valid_reuse_index = -1;
-  if (common::AnfAlgo::HasNodeAttr(kAttrReuseCommunication, cnode)) {
-    auto reuse_index = common::AnfAlgo::GetNodeAttr<int64_t>(cnode, kAttrReuseCommunication);
+  if (AnfAlgo::HasNodeAttr(kAttrReuseCommunication, cnode)) {
+    auto reuse_index = AnfAlgo::GetNodeAttr<int64_t>(cnode, kAttrReuseCommunication);
     auto it = reuse_communication_address_.find(reuse_index);
     if (it != reuse_communication_address_.end()) {
       valid_reuse_index = reuse_index;
@@ -874,8 +874,8 @@ void KernelRuntime::AssignCommunicationNodeInputMem(MemType type, const AnfNodeP
 
   int64_t valid_reuse_index = -1;
   uint8_t *input_ptr = nullptr;
-  if (common::AnfAlgo::HasNodeAttr(kAttrReuseCommunication, cnode)) {
-    auto reuse_index = common::AnfAlgo::GetNodeAttr<int64_t>(cnode, kAttrReuseCommunication);
+  if (AnfAlgo::HasNodeAttr(kAttrReuseCommunication, cnode)) {
+    auto reuse_index = AnfAlgo::GetNodeAttr<int64_t>(cnode, kAttrReuseCommunication);
     auto it = reuse_communication_address_.find(reuse_index);
     if (it != reuse_communication_address_.end()) {
       valid_reuse_index = reuse_index;
@@ -885,7 +885,7 @@ void KernelRuntime::AssignCommunicationNodeInputMem(MemType type, const AnfNodeP
 
   if (input_ptr == nullptr) {
     auto first_input_node = cnode->input(1);
-    auto prenode_index = common::AnfAlgo::VisitKernelWithReturnType(first_input_node, 0, true);
+    auto prenode_index = AnfAlgo::VisitKernelWithReturnType(first_input_node, 0, true);
     input_ptr = mem_manager_->MallocOutputMem(prenode_index.first, prenode_index.second, type, total_size,
                                                      addr_size[0].first, true);
     if (valid_reuse_index != -1) {
