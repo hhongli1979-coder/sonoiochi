@@ -197,6 +197,7 @@ class Somas {
   std::vector<vector<size_t>> contiguous_tensors_list_;
   void AddControlTensor(SomasNodePtr from, SomasNodePtr to);
   void AddControlTensorFromExecOrder(const KernelGraph *graph);
+  void GraphOutputProcess();
 };
 }  // namespace somas
 }  // namespace mindspore

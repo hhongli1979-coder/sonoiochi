@@ -405,6 +405,7 @@ bool Somas::InitSomasModel(const session::KernelGraph *graph) {
   DevSpecNodeProcess(graph);
 
   UnReuseNodeProcess(graph);
+  GraphOutputProcess();
 
   if (tensors_list_.empty()) {
     MS_LOG(INFO) << "No Tensor from graph " << graph->graph_id();
@@ -862,6 +863,17 @@ void Somas::SummaryInputProcess(const session::KernelGraph *graph) {
   MS_LOG(INFO) << "Special Tensor total size: SummaryNodes: " << total_summary_size;
 }
 #endif
+
+void Somas::GraphOutputProcess() {
+  size_t count = 0;
+  for(auto &tensor:tensors_list_) {
+    if (tensor->type_ == kOutputOnly) {
+      tensor->aligned_size_ = 0;
+      count++;
+    }
+  }
+  MS_LOG(INFO) << "Set " << count << " OutputOnly tensors' aligned size to 0.";
+}
 
 void Somas::RefNodeProcess(const session::KernelGraph *graph) {
   MS_EXCEPTION_IF_NULL(graph);
