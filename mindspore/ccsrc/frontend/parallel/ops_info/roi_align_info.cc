@@ -167,14 +167,16 @@ Status ROIAlignInfo::ComputeReplaceGraph(const CNodePtr &cnode) {
   auto sub = gen_g.PushBack({gen_g.NewOpInst(SUB), strided_slice, cast_bias});
   auto relu = gen_g.PushBack({gen_g.NewOpInst(RELU), sub});
   auto minimum = gen_g.PushBack({gen_g.NewOpInst(MINIMUM), relu, cast_slice_max_index});
-  auto stack = gen_g.PushBack(
-    {gen_g.NewOpInst(STACK, {std::make_pair(AXIS, MakeValue(-1))}),
-     CreateTensorTupleAnfNodePtr({std::make_shared<tensor::Tensor>(CreateRangeVector(rois_slice_size_)),
-                                  std::make_shared<tensor::Tensor>(std::vector<int64_t>(rois_slice_size_, 0))})});
-  auto tensor_scatter_update =
-    gen_g.PushBack({gen_g.NewOpInst(TENSOR_SCATTER_UPDATE), gen_g.virtual_input_node(), stack, minimum});
-  auto roi_align =
-    gen_g.PushBack({gen_g.NewOpInst(ROI_ALIGN, roi_align_attrs), gen_g.virtual_input_node(), tensor_scatter_update});
+
+  // calculate delta for index and update
+  auto sub2 = gen_g.PushBack({gen_g.NewOpInst(SUB), minimum, strided_slice});
+  auto expand_dims = gen_g.PushBack({gen_g.NewOpInst(EXPAND_DIMS), sub2, CreatInt64Imm(-1)});
+  auto paddings_tuple = MakeTupleListValue(Shapes{Shape{0, 0}, Shape{0, 4}});
+  OperatorAttrs padding_attrs = {std::make_pair(PADDINGS, paddings_tuple)};
+  auto pad = gen_g.PushBack({gen_g.NewOpInst(PAD_PRIM, padding_attrs), expand_dims});
+  auto add = gen_g.PushBack({gen_g.NewOpInst(ADD), gen_g.virtual_input_node(), pad});
+
+  auto roi_align = gen_g.PushBack({gen_g.NewOpInst(ROI_ALIGN, roi_align_attrs), gen_g.virtual_input_node(), add});
   auto equal = gen_g.PushBack({gen_g.NewOpInst(EQUAL), sub, minimum});
   auto dtype_features = gen_g.PushBack({gen_g.NewOpInst(DTYPE), gen_g.virtual_input_node()});
   auto cast_equal = gen_g.PushBack({gen_g.NewOpInst(CAST), equal, dtype_features});
@@ -188,7 +190,7 @@ Status ROIAlignInfo::ComputeReplaceGraph(const CNodePtr &cnode) {
   AnfNodePtr reduce_op = gen_g.PushBack({gen_g.NewOpInst(ALL_REDUCE, attrs_reduce), mul});
 
   std::vector<std::pair<AnfNodePtr, int64_t>> inputs_nodes = {
-    std::make_pair(strided_slice, 2), std::make_pair(dtype_rois, 2), std::make_pair(tensor_scatter_update, 2),
+    std::make_pair(strided_slice, 2), std::make_pair(dtype_rois, 2), std::make_pair(add, 2),
     std::make_pair(roi_align, 1), std::make_pair(dtype_features, 1)};
   replace_graph_ = std::make_shared<std::pair<std::vector<std::pair<AnfNodePtr, int64_t>>, AnfNodePtr>>(
     std::make_pair(inputs_nodes, reduce_op));
