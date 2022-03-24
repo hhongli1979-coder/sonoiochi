@@ -1,6 +1,11 @@
 file(GLOB_RECURSE _CURRENT_SRC_FILES RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "*.cc")
 set_property(SOURCE ${_CURRENT_SRC_FILES} PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_MD)
 
+if(NOT (CMAKE_SYSTEM_NAME MATCHES "Windows"))
+    set(FFMPEG_DEPEND_FILES
+            uniform_clip_sampler.cc)
+endif()
+
 set(DATASET_ENGINE_DATASETOPS_SOURCE_SAMPLER_SRC_FILES
         distributed_sampler.cc
         pk_sampler.cc
@@ -11,6 +16,7 @@ set(DATASET_ENGINE_DATASETOPS_SOURCE_SAMPLER_SRC_FILES
         subset_sampler.cc
         weighted_random_sampler.cc
         mind_record_sampler.cc
+        ${FFMPEG_DEPEND_FILES}
         )
 
 if(ENABLE_PYTHON)
