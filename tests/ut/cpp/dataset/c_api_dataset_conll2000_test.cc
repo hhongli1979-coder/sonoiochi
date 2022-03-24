@@ -151,6 +151,87 @@ TEST_F(MindDataTestPipeline, TestCoNLL2000DatasetBasicWithPipeline) {
   GlobalContext::config_manager()->set_num_parallel_workers(original_num_parallel_workers);
 }
 
+/// Feature: CoNLL2000IteratorOneColumn.
+/// Description: test iterator of CoNLL2000Dataset with only the "word" column.
+/// Expectation: get correct data.
+TEST_F(MindDataTestPipeline, TestCoNLL2000IteratorOneColumn) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestCoNLL2000IteratorOneColumn.";
+  // Create a CoNLL2000 Dataset
+  // Set configuration.
+  uint32_t original_seed = GlobalContext::config_manager()->seed();
+  uint32_t original_num_parallel_workers = GlobalContext::config_manager()->num_parallel_workers();
+  MS_LOG(DEBUG) << "ORIGINAL seed: " << original_seed << ", num_parallel_workers: " << original_num_parallel_workers;
+  GlobalContext::config_manager()->set_seed(987);
+  GlobalContext::config_manager()->set_num_parallel_workers(2);
+
+  // Create a CoNLL2000Dataset, with single text file.
+  // Note: valid.txt has 3 rows.
+  // Use 2 samples.
+  // Use defaults for other input parameters.
+  std::string dataset_dir = datasets_root_path_ + "/testCoNLL2000Dataset";
+  std::shared_ptr<Dataset> ds = CoNLL2000(dataset_dir, "train", 0, ShuffleMode::kFalse);
+  EXPECT_NE(ds, nullptr);
+
+  // Create a Batch operation on ds
+  int32_t batch_size = 1;
+  ds = ds->Batch(batch_size);
+  EXPECT_NE(ds, nullptr);
+
+  // Create an iterator over the result of the above dataset
+  // Only select "word" column and drop others
+  std::vector<std::string> columns = {"word"};
+  std::shared_ptr<Iterator> iter = ds->CreateIterator(columns, -1);
+  EXPECT_NE(iter, nullptr);
+
+  // Iterate the dataset and get each row
+  std::vector<mindspore::MSTensor> row;
+  ASSERT_OK(iter->GetNextRow(&row));
+  std::vector<int64_t> expect_word = {1, 6};
+
+  uint64_t i = 0;
+  while (row.size() != 0) {
+    for (auto &v : row) {
+      MS_LOG(INFO) << "word shape:" << v.Shape();
+      EXPECT_EQ(expect_word, v.Shape());
+    }
+    ASSERT_OK(iter->GetNextRow(&row));
+    i++;
+  }
+
+  EXPECT_EQ(i, 3);
+
+  // Manually terminate the pipeline
+  iter->Stop();
+}
+
+/// Feature: CoNLL2000IteratorWrongColumn.
+/// Description: test iterator of CoNLL2000Dataset with wrong column.
+/// Expectation: get none piece of data.
+TEST_F(MindDataTestPipeline, TestCoNLL2000IteratorWrongColumn) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestCoNLL2000IteratorWrongColumn.";
+  // Create a CoNLL2000 Dataset
+  // Set configuration.
+  uint32_t original_seed = GlobalContext::config_manager()->seed();
+  uint32_t original_num_parallel_workers = GlobalContext::config_manager()->num_parallel_workers();
+  MS_LOG(DEBUG) << "ORIGINAL seed: " << original_seed << ", num_parallel_workers: " << original_num_parallel_workers;
+  GlobalContext::config_manager()->set_seed(987);
+  GlobalContext::config_manager()->set_num_parallel_workers(2);
+
+  // Create a CoNLL2000Dataset, with single text file.
+  // Note: valid.txt has 3 rows.
+  // Use 2 samples.
+  // Use defaults for other input parameters.
+  std::string dataset_dir = datasets_root_path_ + "/testCoNLL2000Dataset";
+  std::vector<std::string> column_names = {"word", "pos_tag", "chunk_tag"};
+  std::shared_ptr<Dataset> ds = CoNLL2000(dataset_dir, "train", 0, ShuffleMode::kFalse);
+  EXPECT_NE(ds, nullptr);
+
+  // Pass wrong column name
+  std::vector<std::string> columns = {"digital"};
+  std::shared_ptr<Iterator> iter = ds->CreateIterator(columns);
+  EXPECT_EQ(iter, nullptr);
+}
+
 /// Feature: CoNLL2000ChunkingDataset.
 /// Description: test CoNLL2000ChunkingDataset in pipeline mode.
 /// Expectation: the data is processed successfully.
