@@ -766,6 +766,8 @@ void KernelRuntime::AssignCommunicationNodeOutputMem(MemType type, const AnfNode
 
   uint8_t *output_ptr = nullptr;
   int64_t valid_reuse_index = -1;
+  auto cnode = node->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(cnode);
   if (AnfAlgo::HasNodeAttr(kAttrReuseCommunication, cnode)) {
     auto reuse_index = AnfAlgo::GetNodeAttr<int64_t>(cnode, kAttrReuseCommunication);
     auto it = reuse_communication_address_.find(reuse_index);
