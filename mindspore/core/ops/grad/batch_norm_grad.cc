@@ -45,6 +45,7 @@ bool BatchNormGrad::get_is_training() const {
   return GetValue<bool>(value_ptr);
 }
 
+namespace {
 constexpr auto kInputNum = 6;
 
 abstract::TupleShapePtr BatchNormGradInferShape(const PrimitivePtr &primitive,
@@ -66,6 +67,7 @@ TuplePtr BatchNormGradInferType(const PrimitivePtr &primitive, const std::vector
   auto scale_type_ptr = input_args[kInputIndex2]->BuildType();
   return std::make_shared<Tuple>(std::vector<TypePtr>{x_type_ptr, scale_type_ptr, scale_type_ptr});
 }
+}  // namespace
 
 AbstractBasePtr BatchNormGradInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                    const std::vector<AbstractBasePtr> &input_args) {

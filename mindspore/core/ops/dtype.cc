@@ -27,6 +27,7 @@
 
 namespace mindspore {
 namespace ops {
+namespace {
 ValuePtr DTypeInferValue(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto op_name = primitive->name();
@@ -45,6 +46,7 @@ ValuePtr DTypeInferValue(const PrimitivePtr &primitive, const std::vector<Abstra
                           << "must be a Tensor, CSRTensor or COOTensor, but got " << type->ToString() << ".";
   return nullptr;
 }
+}  // namespace
 
 AbstractBasePtr DTypeInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                            const std::vector<AbstractBasePtr> &input_args) {
