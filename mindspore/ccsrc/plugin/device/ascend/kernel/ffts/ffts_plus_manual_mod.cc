@@ -19,6 +19,8 @@
 #include <algorithm>
 #include "runtime/rt.h"
 #include "utils/ms_context.h"
+#include "debug/anf_ir_dump.h"
+#include "debug/dump_proto.h"
 #include "plugin/device/ascend/hal/device/ge_runtime/task_info.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_kernel_mod.h"
 #include "plugin/device/ascend/kernel/ffts/ffts_plus_utils.h"
@@ -34,63 +36,54 @@ std::vector<TaskInfoPtr> FftsPlusManualMod::GenTask(const std::vector<AddressPtr
                                                     const std::vector<AddressPtr> &, uint32_t stream_id) {
   auto anf_node = anf_node_.lock();
   MS_EXCEPTION_IF_NULL(anf_node);
-  MS_LOG(INFO) << "Node in ffts subgraph: " << anf_node->fullname_with_scope();
+  MS_LOG(INFO) << "ffts plus node: " << anf_node->fullname_with_scope() << " ("
+               << AnfAlgo::GetCNodePrimitive(anf_node)->name() << ")";
 
   KernelGraphPtr ffts_subgraph = AnfAlgo::GetNodeAttr<KernelGraphPtr>(anf_node, kAttrFftsGraph);
   MS_EXCEPTION_IF_NULL(ffts_subgraph);
-  auto nodes = ffts_subgraph->execution_order();
 
-  for (size_t node_idx = 0; node_idx < nodes.size(); ++node_idx) {
-    auto &node = nodes[node_idx];
+#ifdef ENABLE_DUMP_IR
+  MS_LOG(DEBUG) << "ffts plus graph: " << ffts_subgraph->ToString();
+
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  bool save_graphs = context_ptr->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG);
+  if (save_graphs) {
+    std::string file_name = "ffts_plus_graph_" + std::to_string(ffts_subgraph->graph_id());
+    DumpIR(file_name + ".ir", ffts_subgraph);
+    DumpIRProto(ffts_subgraph, file_name);
+  }
+#endif
+
+  auto exec_nodes = ffts_subgraph->execution_order();
+  for (size_t node_idx = 0; node_idx < exec_nodes.size(); ++node_idx) {
+    auto &node = exec_nodes[node_idx];
     MS_EXCEPTION_IF_NULL(node);
     node_ctx_id_map_[node] = node_idx;
-    MS_LOG(DEBUG) << "Ctx " << node_idx << ": " << node->fullname_with_scope();
+    MS_LOG(DEBUG) << "ffts plus thread subtask " << node_idx << ": " << node->fullname_with_scope();
   }
 
-  // pred & successor
-  for (auto &node : nodes) {
-    auto &pred_nodes = pred_nodes_[node];
-    size_t input_num = AnfAlgo::GetInputTensorNum(node);
-    for (size_t input_idx = 0; input_idx < input_num; ++input_idx) {
-      if (AnfAlgo::IsNoneInput(node, input_idx)) {
-        MS_LOG(DEBUG) << "Skip input, node: << " << node->fullname_with_scope() << ", input index: " << input_idx;
-        continue;
-      }
-      auto real_input_index = AnfAlgo::GetRealInputIndex(node, input_idx);
-      auto pred_node_with_index = AnfAlgo::GetPrevNodeOutput(node, real_input_index);
-      AnfNodePtr pred_node = pred_node_with_index.first;
-      MS_EXCEPTION_IF_NULL(pred_node);
-      MS_LOG(INFO) << "pred_node: " << pred_node->fullname_with_scope();
-      if (AnfUtils::IsRealCNodeKernel(pred_node) && AnfAlgo::IsNonTaskOp(pred_node->cast<CNodePtr>())) {
-        auto split_node_with_index = AnfAlgo::GetPrevNodeOutput(pred_node, 0);
-        pred_node = split_node_with_index.first;
-        MS_EXCEPTION_IF_NULL(pred_node);
-        MS_LOG(INFO) << "pred_split_node: " << pred_node->fullname_with_scope();
-      }
+  GetPreds(ffts_subgraph, pred_nodes_);
 
-      if (node_ctx_id_map_.find(pred_node) != node_ctx_id_map_.end()) {
-        pred_nodes.emplace(pred_node);
-        MS_LOG(DEBUG) << "pred of " << node->fullname_with_scope() << ": " << pred_node->fullname_with_scope();
-      } else {
-        MS_LOG(DEBUG) << "pred of " << node->fullname_with_scope() << ": " << pred_node->fullname_with_scope()
-                      << " (Skipped)";
-      }
-    }
-  }
-
+  // successor
   size_t ready_ctx_num = 0;
-  for (const auto &pred_pair : pred_nodes_) {
-    for (const auto &pred_node : pred_pair.second) {
-      succ_ctx_ids_[pred_node].emplace(node_ctx_id_map_[pred_pair.first]);
+  for (const auto &[node, pred_nodes] : pred_nodes_) {
+    if (node_ctx_id_map_.find(node) == node_ctx_id_map_.end()) {
+      continue;
     }
-    if (pred_pair.second.empty()) {
+
+    for (const auto &pred_node : pred_nodes) {
+      succ_ctx_ids_[pred_node].emplace(node_ctx_id_map_.at(node));
+    }
+
+    if (pred_nodes.empty()) {
       ++ready_ctx_num;
     }
   }
 
   std::vector<FftsPlusTaskInfo::CtxPtr> ctxs;
-  for (size_t node_idx = 0; node_idx < nodes.size(); ++node_idx) {
-    auto &node = nodes[node_idx];
+  for (size_t node_idx = 0; node_idx < exec_nodes.size(); ++node_idx) {
+    auto &node = exec_nodes[node_idx];
     auto aic_aiv_ctx = GenAicAivCtx(node, node_idx);
     ctxs.emplace_back(aic_aiv_ctx);
   }
@@ -108,6 +101,63 @@ std::vector<TaskInfoPtr> FftsPlusManualMod::GenTask(const std::vector<AddressPtr
   DumpFftsPlusTaskInfo(*task_info_ptr);
 
   return {task_info_ptr};
+}
+
+void FftsPlusManualMod::GetPreds(const KernelGraphPtr &ffts_subgraph,
+                                 std::map<AnfNodePtr, std::set<AnfNodePtr>> &preds_map) {
+  auto all_nodes = TopoSort(ffts_subgraph->get_return());
+  for (auto &node : all_nodes) {
+    if (!node->isa<CNode>()) {
+      continue;
+    }
+
+    auto node_name = node->fullname_with_scope();
+    auto cnode = node->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(cnode);
+
+    MS_LOG(DEBUG) << "node in ffts plus graph: " << node->fullname_with_scope() << " ("
+                  << AnfAlgo::GetCNodePrimitive(node)->name() << ")";
+    std::string inputs_str;
+    for (const auto &input : cnode->inputs()) {
+      inputs_str += " " + input->fullname_with_scope();
+    }
+    MS_LOG(DEBUG) << "inputs of " << node_name << ":" << inputs_str;
+
+    std::set<AnfNodePtr> pred_nodes;
+    size_t input_num = cnode->size() - 1;
+    for (size_t input_idx = 0; input_idx < input_num; ++input_idx) {
+      AnfNodePtr pred_node = AnfAlgo::GetInputNode(cnode, input_idx);
+      MS_EXCEPTION_IF_NULL(pred_node);
+
+      if (node_ctx_id_map_.find(pred_node) != node_ctx_id_map_.end()) {
+        pred_nodes.emplace(pred_node);
+      } else {
+        pred_nodes.insert(preds_map[pred_node].begin(), preds_map[pred_node].end());
+      }
+    }
+
+    std::string pred_str = "";
+    for (const auto &pred_node : pred_nodes) {
+      pred_str += " " + pred_node->fullname_with_scope();
+    }
+    MS_LOG(DEBUG) << "preds of " << node_name << ":" << pred_str;
+
+    std::set<AnfNodePtr> pred_preds;
+    for (auto &pred : pred_nodes) {
+      pred_preds.insert(preds_map[pred].begin(), preds_map[pred].end());
+    }
+    std::set<AnfNodePtr> new_preds;
+    std::set_difference(pred_nodes.begin(), pred_nodes.end(), pred_preds.begin(), pred_preds.end(),
+                        std::inserter(new_preds, new_preds.end()));
+
+    std::string new_pred_str = "";
+    for (const auto &pred_node : new_preds) {
+      new_pred_str += " " + pred_node->fullname_with_scope();
+    }
+    MS_LOG(DEBUG) << "new preds of " << node_name << ":" << new_pred_str;
+
+    preds_map[node] = new_preds;
+  }
 }
 
 FftsPlusTaskInfo::CtxPtr FftsPlusManualMod::GenAicAivCtx(const CNodePtr &node, size_t ctx_id) {
@@ -143,6 +193,9 @@ FftsPlusTaskInfo::CtxPtr FftsPlusManualMod::GenAicAivCtx(const CNodePtr &node, s
   if (magic == "RT_DEV_BINARY_MAGIC_ELF_AIVEC") {
     rt_ctx.contextType = RT_CTX_TYPE_AIV;
   } else if (magic == "RT_DEV_BINARY_MAGIC_ELF_AICUBE") {
+    rt_ctx.contextType = RT_CTX_TYPE_AICORE;
+  } else if (magic == "RT_DEV_BINARY_MAGIC_ELF") {
+    MS_LOG(WARNING) << "not support 1980";
     rt_ctx.contextType = RT_CTX_TYPE_AICORE;
   } else {
     MS_LOG(EXCEPTION) << "not supported kernel magic: " << magic << ", node: " << node->fullname_with_scope();
