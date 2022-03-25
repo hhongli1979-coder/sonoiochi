@@ -74,6 +74,7 @@ bool LinkInternalOp(const FuncGraphPtr &g, const AnfNodePtr &node, AnfNodePtrLis
 
   if (IsNeedUpdateOp(node) && custom_nodes.update_node != nullptr) {
     InsertDepend(g, node, custom_nodes.update_node, depend_nodes);  // link launch => update
+    ResetCustomUpdateInfoToBaseNode(node, custom_nodes.update_node);
     changed = true;
   }
 
@@ -119,6 +120,7 @@ bool LinkInputOp(const FuncGraphPtr &g, const CNodePtr &cnode, AnfNodePtrList *d
       if (prev_custom_nodes.update_node != nullptr) {
         // link prev.update => curr.infer
         InsertDepend(g, prev_custom_nodes.update_node, custom_nodes.infer_node, depend_nodes);
+        ResetCustomUpdateInfoToBaseNode(prev_node, prev_custom_nodes.update_node);
         changed = true;
       } else {
         // for CPU, its Updateop is in Launch function, so its update_node is set to nullptr, for reduce the time cast
