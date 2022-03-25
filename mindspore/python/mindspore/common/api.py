@@ -44,10 +44,10 @@ from .._checkparam import Validator
 # store ms_function class compiled pipeline cache
 ms_compile_cache = set()
 # store cell compiled pipeline cache,
-# {cell1:set_cache1, cell2:set_cache2, ...}
 cells_compile_cache = {}
 
 BROADCAST_PHASE = "_broadcast_"
+
 
 def _convert_data(data):
     """
@@ -72,6 +72,7 @@ def _convert_data(data):
     if isinstance(data, dict):
         return dict((_convert_data(key), _convert_data(value)) for key, value in data.items())
     return data
+
 
 def _wrap_func(fn):
     """
@@ -214,6 +215,7 @@ class _MindsporeFunctionExecutor:
         if obj and hasattr(obj, fn.__name__):
             self.obj = obj
         self.shard_parent_obj = obj
+        self.enable_tuple_broaden = False
         self._graph_executor = GraphExecutor_.get_instance()
         self._create_time = ms_create_time
 
@@ -310,8 +312,7 @@ class _MindsporeFunctionExecutor:
 
         if hasattr(self.obj, "enable_tuple_broaden"):
             self.enable_tuple_broaden = self.obj.enable_tuple_broaden
-        else:
-            self.enable_tuple_broaden = False
+
         self._graph_executor.set_enable_tuple_broaden(self.enable_tuple_broaden)
         key = self._graph_executor.generate_arguments_key(args_list, self.enable_tuple_broaden)
         phase = generate_name + '.' + str(key)
@@ -508,6 +509,9 @@ def ms_class(cls):
 
 
 def is_pynative_parallel():
+    """
+    Whether pynative parallel
+    """
     run_mode = context.get_context('mode')
     parallel_mode = context.get_auto_parallel_context('parallel_mode')
     return run_mode == context.PYNATIVE_MODE and parallel_mode in (
@@ -579,6 +583,11 @@ class _PynativeExecutor:
         self._optimizer = None
         self._top_cell = None
 
+    @staticmethod
+    def parameter_broadcast(obj, phase, auto_parallel_mode):
+        if BROADCAST_PHASE not in phase and _get_parameter_broadcast():
+            _parameter_broadcast(obj, auto_parallel_mode)
+
     def new_graph(self, obj, *args, **kwargs):
         self._executor.new_graph(obj, *args, *(kwargs.values()))
 
@@ -589,6 +598,9 @@ class _PynativeExecutor:
         return self._executor.check_graph(obj, *args, *(kwargs.values()))
 
     def check_run(self, grad, obj, *args, **kwargs):
+        """
+        Check run
+        """
         return self._executor.check_run(grad, obj, *args, *(kwargs.values()))
 
     def set_grad_position(self, grad, grad_position):
@@ -596,12 +608,18 @@ class _PynativeExecutor:
         return self._executor.set_grad_position(grad, grad_position)
 
     def grad(self, grad, obj, weights, grad_position, *args, **kwargs):
+        """
+        Grad
+        """
         self._executor.grad_net(grad, obj, weights, grad_position, *args, *(kwargs.values()))
 
     def del_cell(self, cell_id=""):
         self._executor.clear_cell(cell_id)
 
     def clear_res(self):
+        """
+        Clear resource
+        """
         return self._executor.clear_res()
 
     def clear_grad(self, obj, *args, **kwargs):
@@ -611,9 +629,15 @@ class _PynativeExecutor:
         self._executor.sync()
 
     def set_lazy_build(self, enable):
+        """
+        Set lazy build
+        """
         self._executor.set_lazy_build(enable)
 
     def execute_lazy_task(self):
+        """
+        Execute lazy task
+        """
         self._executor.execute_lazy_task()
 
     def grad_ms_function(self, output, *args):
@@ -628,26 +652,37 @@ class _PynativeExecutor:
     def set_grad_flag(self, flag):
         self._executor.set_grad_flag(flag)
 
-    def parameter_broadcast(self, obj, phase, auto_parallel_mode):
-        if BROADCAST_PHASE not in phase and _get_parameter_broadcast():
-            _parameter_broadcast(obj, auto_parallel_mode)
-
     def enter_cell(self):
+        """
+        Enter cell
+        """
         self._executor.enter_cell()
 
     def exit_cell(self):
+        """
+        Exit cell
+        """
         self._executor.exit_cell()
 
     def is_top_cell(self):
+        """
+        Judge whether it is top cell
+        """
         return self._executor.is_top_cell()
 
     def set_hook_changed(self, cell):
         self._executor.set_hook_changed(cell)
 
     def get_optimizer(self):
+        """
+        Get optimizer
+        """
         return self._optimizer
 
     def get_top_cell(self):
+        """
+        Get top cell
+        """
         return self._top_cell
 
     def __call__(self, obj, *args, **kwargs):
@@ -677,6 +712,7 @@ class _CellGraphExecutor:
     def __init__(self):
         # create needed graph by lazy mode
         self.is_init = False
+        self.enable_tuple_broaden = False
         self._graph_executor = GraphExecutor_.get_instance()
         self._graph_executor.set_py_exe_path(sys.executable)
         self._graph_executor.set_kernel_build_server_dir(os.path.split(kernel_build_server.__file__)[0] + os.sep)
@@ -766,8 +802,7 @@ class _CellGraphExecutor:
         args_list = args
         if hasattr(obj, "enable_tuple_broaden"):
             self.enable_tuple_broaden = obj.enable_tuple_broaden
-        else:
-            self.enable_tuple_broaden = False
+
         self._graph_executor.set_enable_tuple_broaden(self.enable_tuple_broaden)
         key = self._graph_executor.generate_arguments_key(args_list, self.enable_tuple_broaden)
         obj.arguments_key = str(key)
