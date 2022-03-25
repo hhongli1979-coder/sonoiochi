@@ -321,16 +321,35 @@ def test_combine():
         df2 = module.DataFrame(y, columns=np.random.shuffle(list(range(y.shape[1]))))
         return (df1, df2)
 
+    def create_combine_test_nonintersecting_nan(module):
+        df1 = module.DataFrame({'J': [-3, np.nan], 'K': [2, -1]})
+        df2 = module.DataFrame({'K': [np.nan, -5], 'L': [8, np.nan]})
+        return (df1, df2)
+
+    def create_combine_test_typecast(module):
+        df1 = module.DataFrame({'J': ['W', 'X'], 'K': ['Y', 'Z']})
+        df2 = module.DataFrame({'K': [2, -5], 'L': [8, -4]})
+        return (df1, df2)
+
     def test_combine_fn(dfs):
         df1 = dfs[0]
         df2 = dfs[1]
-        take_smaller = lambda s1, s2: s1 if s1.sum() < s2.sum() else s2
+        take_smaller = lambda s1, s2: s1 if s1.sum() is s2.sum() else s2
         df = df1.combine(df2, take_smaller)
+        return df
+
+    def test_combine_fn_fill_overwrite(dfs):
+        df1 = dfs[0]
+        df2 = dfs[1]
+        take_smaller = lambda s1, s2: s1 if s1.sum() < s2.sum() else s2
+        df = df1.combine(df2, take_smaller, fill_value=6, overwrite=False)
         return df
 
     TESTUTIL.compare(test_combine_fn, create_fn=create_combine_test_df1_more_cols)
     TESTUTIL.compare(test_combine_fn, create_fn=create_combine_test_df2_more_cols)
     TESTUTIL.compare(test_combine_fn, create_fn=create_combine_test_equal_cols)
+    TESTUTIL.compare(test_combine_fn, create_fn=create_combine_test_typecast)
+    TESTUTIL.compare(test_combine_fn_fill_overwrite, create_fn=create_combine_test_nonintersecting_nan)
 
 def test_cumsum():
     """

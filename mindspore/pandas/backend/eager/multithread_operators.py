@@ -97,7 +97,7 @@ def reduce(partitions, reduce_func, axis=0):
 
     return output_parts
 
-def combine_reduce(partitions, other_df_partitions, reduce_func):
+def combine_reduce(partitions, other_df_partitions, orig_df_cols, orig_other_cols, reduce_func):
     num_cols = partitions.shape[1]
     other_cols = other_df_partitions.shape[1]
 
@@ -140,9 +140,10 @@ def combine_reduce(partitions, other_df_partitions, reduce_func):
             data_r, data_c = data.shape
 
         if idx >= num_cols:
-            data = reduce_func(data2, data)
+            data = reduce_func(data2, data, orig_other_cols, orig_df_cols)
         else:
-            data = reduce_func(data, data2)
+            data = reduce_func(data, data2, orig_df_cols, orig_other_cols)
+
         return Partition.put(data=data, coord=coord, num_rows=data_r, num_cols=data_c)
 
     with concurrent.futures.ThreadPoolExecutor() as executor:

@@ -1,5 +1,10 @@
 import pandas
-
+from pandas.core.dtypes.missing import isna as missing_type_isna
+import numpy as np
+from pandas.core.dtypes.cast import (
+    find_common_type,
+    maybe_downcast_to_dtype,
+)
 
 class SumCount:
     def __init__(self, axis=0, skipna=True, numeric_only=False, **kwargs):
@@ -286,7 +291,7 @@ class Combine:
         self.overwrite = overwrite
         self.kwargs = kwargs
 
-    def __call__(self, df, other):
+    def __call__(self, df, other, orig_df_cols, orig_other_cols):
         '''
         Custom Combine call based on Pandas API's Combine
 
@@ -306,11 +311,38 @@ class Combine:
             series = df[col]
             otherSeries = other[col]
 
-            '''
-            TODO: Implement usage of optional arguments fill_value and overwrite
-            '''
+            this_dtype = series.dtype
+            other_dtype = otherSeries.dtype
+
+            this_mask = missing_type_isna(series)
+            other_mask = missing_type_isna(otherSeries)
+
+            if not self.overwrite and other_mask.all():
+                result[col] = df[col].copy()
+                continue
+
+            if do_fill:
+                series = series.copy()
+                otherSeries = otherSeries.copy()
+                series[this_mask] = self.fill_value
+                otherSeries[other_mask] = self.fill_value
+
+            if col not in orig_df_cols:
+                new_dtype = other_dtype
+                try:
+                    series = series.astype(new_dtype, copy=False)
+                except ValueError:
+                    pass
+            else:
+                new_dtype = find_common_type([this_dtype, other_dtype])
+                series = series.astype(new_dtype, copy=False)
+                otherSeries = otherSeries.astype(new_dtype, copy=False)
 
             arr = self.func(series, otherSeries)
+
+            if isinstance(new_dtype, np.dtype):
+                arr = maybe_downcast_to_dtype(arr, new_dtype)
+
             result[col] = arr
 
         return pandas.DataFrame.from_dict(result)

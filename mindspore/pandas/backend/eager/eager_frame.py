@@ -426,7 +426,7 @@ class EagerFrame(BaseFrame):
         output_partitions = self.ops.reduce(mapped_partitions, reduce_func, axis)
         return EagerFrame(output_partitions)
 
-    def combine_fold(self, other_dataframe, fold_func, df_shapes):
+    def combine_fold(self, other_dataframe, orig_df_cols, orig_other_cols, fold_func, df_shapes):
         '''
         Repartitions one of the dfs if they do not have the same number of columns
 
@@ -445,7 +445,7 @@ class EagerFrame(BaseFrame):
             output_shape = (other_dataframe.partitions.shape[0], output_cols)
             other_dataframe.partitions = self.ops.repartition(other_dataframe.partitions, output_shape, mpd.config.mblock_size)
 
-        output_partitions = self.ops.combine_reduce(self.partitions, other_dataframe.partitions, fold_func)
+        output_partitions = self.ops.combine_reduce(self.partitions, other_dataframe.partitions, orig_df_cols, orig_other_cols, fold_func)
         return EagerFrame(output_partitions)
 
     def fold(self, fold_func, axis=0):
