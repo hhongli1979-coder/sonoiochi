@@ -18,15 +18,23 @@
 #include "nnacl/op_base.h"
 #include "nnacl/infer/common_infer.h"
 
+typedef struct FloatFuncs {
+  int pack;
+  int byte;
+  void (*InitMatmulTileCount)(int *row_tile, int *deep_tile, int *col_tile);
+} CoreFuncs;
+
 typedef struct ExecEnv {
-  void *(*alloc)(size_t sz);
-  void (*free)(void *ptr);
+  void *allocator;
+  void *threadPool;
+  void *(*alloc)(void *allocator, size_t sz);
+  void (*free)(void *allocator, void *ptr);
   int threadNum;
-  void (*parallelLaunch)(void *task, void *param, int taskNr);
+  int (*parallelLaunch)(void *threadPool, void *task, void *param, int taskNr);
 } ExecEnv;
 
 typedef struct KernelBase {
-  int (*prepare)(struct KernelBase *self, ExecEnv *env);  // prepare, e.g. pack weight
+  int (*prepare)(struct KernelBase *self);  // prepare, e.g. pack weight
   int (*release)(struct KernelBase *self);
   int (*compute)(struct KernelBase *self);
   int (*inferShape)(struct KernelBase *self);
@@ -40,17 +48,29 @@ typedef struct KernelBase {
   size_t outsize;
   ExecEnv *env;
   bool inferShape_;
+  CoreFuncs *funcs;
 } KernelBase;
 
-KernelBase *CreateKernel(OpParameter *param, TensorC *in[], size_t insize, TensorC *out[], size_t outsize);
 typedef KernelBase *(*KernelCreator)(OpParameter *param, TensorC *in[], size_t insize, TensorC *out[], size_t outsize);
 void RegKernelCreator(int opType, int dataType, KernelCreator func);
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+KernelBase *CreateKernel(OpParameter *param, TensorC *in[], size_t insize, TensorC *out[], size_t outsize);
+ExecEnv *GetExecEnv(void);
+CoreFuncs *GetCoreFuncs(bool use_fp16);
+#ifdef __cplusplus
+}
+#endif
+
 #ifdef _MSC_VER
-#define REG_KERNEL_CREATOR(op, op_type, data_type, func)
+#define REG_KERNEL_CREATOR(op_type, data_type, func)
 #else
-#define REG_KERNEL_CREATOR(op, op_type, data_type, func) \
-  __attribute__((constructor(102))) void Reg##op##Creator() { RegKernelCreator(op_type, data_type, func); }
+#define REG_KERNEL_CREATOR(op_type, data_type, func)                          \
+  __attribute__((constructor(102))) void Reg##op_type##data_type##Creator() { \
+    RegKernelCreator(op_type, data_type, func);                               \
+  }
 #endif
 
 #endif
