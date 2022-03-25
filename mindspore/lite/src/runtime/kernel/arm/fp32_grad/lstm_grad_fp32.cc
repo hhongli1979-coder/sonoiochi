@@ -16,6 +16,7 @@
 #include "src/runtime/kernel/arm/fp32_grad/lstm_grad_fp32.h"
 #include <string>
 #include <memory>
+#include <algorithm>
 #include "utils/ms_utils.h"
 #include "schema/model_generated.h"
 #include "src/kernel_registry.h"
@@ -47,140 +48,157 @@ int LSTMGradCPUKernel::Run() {
     return RET_ERROR;
   }
 
-  PackWeights();
-  auto output = out_tensors_.at(0);
-  auto output_ptr = reinterpret_cast<float *>(output->data());
-  CHECK_NULL_RETURN(output_ptr);
+  // get input tensors
+  auto dC_tensor = in_tensors_.at(dC_index);
+  MS_ASSERT(dC_tensor != nullptr);
+  auto dH_tensor = in_tensors_.at(dH_index);
+  MS_ASSERT(dH_tensor != nullptr);
+  auto dy_tensor = in_tensors_.at(dy_index);
+  MS_ASSERT(dy_tensor != nullptr);
+  auto input_tensor = in_tensors_.at(input_index);
+  MS_ASSERT(input_tensor != nullptr);
+  auto weights_tensor = in_tensors_.at(weights_index);
+  MS_ASSERT(weights_tensor != nullptr);
+  auto intermediate_tensor = in_tensors_.at(intermediate_data_index);
+  MS_ASSERT(intermediate_tensor != nullptr);
+  auto cell_input_tensor = in_tensors_.at(cell_input_index);
+  MS_ASSERT(cell_input_tensor != nullptr);
+  auto hidden_input_tensor = in_tensors_.at(hidden_input_index);
+  MS_ASSERT(hidden_input_tensor != nullptr);
 
-  LstmBackpropUnidirectional(output_ptr, false);
+  // Get output tensors
+  auto dW_tensor = out_tensors_.at(dW_out_index);
+  MS_ASSERT(dW_tensor != nullptr);
+  auto dX_tensor = out_tensors_.at(dX_out_index);
+  MS_ASSERT(dX_tensor != nullptr);
+  auto dH_out_tensor = out_tensors_.at(dH_out_index);
+  MS_ASSERT(dH_out_tensor != nullptr);
+  auto dC_out_tensor = out_tensors_.at(dC_out_index);
+  MS_ASSERT(dC_out_tensor != nullptr);
+
+  // Get Tensors Data
+  int time_stamp_len = lstm_param_->batch_ * lstm_param_->hidden_size_;
+
+  weights_ = reinterpret_cast<float *>(weights_tensor->data());
+  ReorderLstmWeightGrad(weights_tmp_, weights_, getLstmOrderIFGO(), false);
+
+  dC_ = reinterpret_cast<float *>(dC_tensor->data());
+  dH_ = reinterpret_cast<float *>(dH_tensor->data());
+  dX_ = reinterpret_cast<float *>(dX_tensor->data());
+  input_ = reinterpret_cast<float *>(input_tensor->data());
+  memset(dH_, 0, dH_tensor->Size());
+  memset(dC_, 0, dC_tensor->Size());
+  memset(dX_, 0, dX_tensor->Size());
+  memset(dW_tmp_, 0, dW_tensor->Size());
+
+  if (lstm_param_->bidirectional_) {
+    // Adjust pointer to backward cell
+    cell_input_data_ = reinterpret_cast<float *>(cell_input_tensor->data()) + time_stamp_len;
+    hidden_input_data_ = reinterpret_cast<float *>(hidden_input_tensor->data()) + time_stamp_len;
+    intermediate_data_ = reinterpret_cast<float *>(intermediate_tensor->data()) + time_stamp_len;
+    dC_ = reinterpret_cast<float *>(dC_tensor->data()) + time_stamp_len;
+    dH_ = reinterpret_cast<float *>(dH_tensor->data()) + time_stamp_len;
+    dY_ = reinterpret_cast<float *>(dy_tensor->data()) + lstm_param_->hidden_size_;
+    int w_offset = num_of_gates * lstm_param_->hidden_size_ * lstm_param_->input_size_;
+    int v_offset = weight_batch_ * lstm_param_->hidden_size_ * lstm_param_->input_size_ +
+                   num_of_gates * lstm_param_->hidden_size_ * lstm_param_->hidden_size_;
+    int b_offset = weight_batch_ * lstm_param_->hidden_size_ * lstm_param_->input_size_ +
+                   weight_batch_ * lstm_param_->hidden_size_ * lstm_param_->hidden_size_ +
+                   num_of_gates * lstm_param_->hidden_size_;
+    float *w = weights_tmp_ + w_offset;
+    float *v = weights_tmp_ + v_offset;
+    float *dw = dW_tmp_ + w_offset;
+    float *dv = dW_tmp_ + v_offset;
+    float *db = (lstm_param_->has_bias_) ? dW_tmp_ + b_offset : nullptr;
+    LstmBackpropUnidirectional(true, w, v, dw, dv, db);
+  }
+  // adjust to forward cell
+  cell_input_data_ = reinterpret_cast<float *>(cell_input_tensor->data());
+  hidden_input_data_ = reinterpret_cast<float *>(hidden_input_tensor->data());
+  intermediate_data_ = reinterpret_cast<float *>(intermediate_tensor->data());
+  dC_ = reinterpret_cast<float *>(dC_tensor->data());
+  dH_ = reinterpret_cast<float *>(dH_tensor->data());
+  dY_ = reinterpret_cast<float *>(dy_tensor->data());
+  int w_offset = 0;
+  int v_offset = weight_batch_ * lstm_param_->hidden_size_ * lstm_param_->input_size_;
+  int b_offset = weight_batch_ * lstm_param_->hidden_size_ * lstm_param_->input_size_ +
+                 weight_batch_ * lstm_param_->hidden_size_ * lstm_param_->hidden_size_;
+  float *w = weights_tmp_ + w_offset;
+  float *v = weights_tmp_ + v_offset;
+  float *dw = dW_tmp_ + w_offset;
+  float *dv = dW_tmp_ + v_offset;
+  float *db = (lstm_param_->has_bias_) ? dW_tmp_ + b_offset : nullptr;
+  LstmBackpropUnidirectional(false, w, v, dw, dv, db);
+  // setup output tensors
+  dW_ = reinterpret_cast<float *>(dW_tensor->data());
+  dh_out_ = reinterpret_cast<float *>(dH_out_tensor->data());
+  dc_out_ = reinterpret_cast<float *>(dC_out_tensor->data());
+  std::copy(&(dH_[0]), &(dH_[dH_tensor->ElementsNum()]), &(dh_out_[0]));
+  std::copy(&(dC_[0]), &(dC_[dC_tensor->ElementsNum()]), &(dc_out_[0]));
+  ReorderLstmWeightGrad(dW_, dW_tmp_, getLstmOrderIOFG(), lstm_param_->has_bias_);
   FreeRunBuffer();
   return RET_OK;
 }
 
-int LSTMGradCPUKernel::LstmBackpropUnidirectional(float *output, bool is_backward) {
-  // auto dy_tensor = in_tensors_.at(dy_index);  / * [SeqLen, Batch, insize ] * / AA Temporary
-  auto dC_tensor = in_tensors_.at(dC_index); /* [1, Batch, hidden_size ] */
-  auto dH_tensor = in_tensors_.at(dH_index); /* [1, Batch, hidden_size ] */
-  auto dy_tensor = in_tensors_.at(dy_index);
-  auto dW_tensor = out_tensors_.at(dW_out_index);
-  auto dX_tensor = out_tensors_.at(dX_out_index);
-  auto weights_tensor = in_tensors_.at(weights_index); /* [all weights + biases, 1, 1] */
-  auto intermediate_tensor = in_tensors_.at(intermediate_data_index);
-  auto input_tensor = in_tensors_.at(input_index);
-  MS_ASSERT(dy_tensor != nullptr);
-  MS_ASSERT(dC_tensor != nullptr);
-  MS_ASSERT(dH_tensor != nullptr);
-  MS_ASSERT(dW_tensor != nullptr);
-  MS_ASSERT(dX_tensor != nullptr);
-  MS_ASSERT(weights_tensor != nullptr);
-  MS_ASSERT(intermediate_tensor != nullptr);
-  MS_ASSERT(input_tensor != nullptr);
-  auto intermediate_data = reinterpret_cast<float *>(intermediate_tensor->data());
-  auto dC = reinterpret_cast<float *>(dC_tensor->data());
-  auto dH = reinterpret_cast<float *>(dH_tensor->data());
-  auto dY = reinterpret_cast<float *>(dy_tensor->data());
-  auto dW = reinterpret_cast<float *>(dW_tensor->data());
-  auto dX = reinterpret_cast<float *>(dX_tensor->data());
-  auto weights = reinterpret_cast<float *>(weights_tensor->data());
+int LSTMGradCPUKernel::LstmBackpropUnidirectional(bool is_backward, float *w, float *v, float *dw, float *dv,
+                                                  float *db) {
+  auto seq_stride = lstm_param_->seq_len_ * lstm_param_->output_step_;
+  float *hidden_state = intermediate_data_;
+  float *cell_state = intermediate_data_ + seq_stride * 1;
+  float *input_gate = intermediate_data_ + seq_stride * 2;
+  float *output_gate = intermediate_data_ + seq_stride * 3;
+  float *forget_gate = intermediate_data_ + seq_stride * 4;
+  float *cell_gate = intermediate_data_ + seq_stride * 5;
 
-  auto input = reinterpret_cast<float *>(input_tensor->data());
-
-  auto state_size = lstm_param_->batch_ * lstm_param_->hidden_size_;
-  auto seq_stride = lstm_param_->seq_len_ * state_size;
-  float *hidden_state = intermediate_data;
-  float *cell_state = intermediate_data + seq_stride * 1;
-  float *input_gate = intermediate_data + seq_stride * 2;
-  float *output_gate = intermediate_data + seq_stride * 3;
-  float *forget_gate = intermediate_data + seq_stride * 4;
-  float *cell_gate = intermediate_data + seq_stride * 5;
-  float *cell_state_minus1 = intermediate_data + seq_stride * 6;
-
-  memset(dW_tmp_, 0, dW_tensor->Size());  // dW_tmp is summed in the loop
-  bool first_time = true;
+  float *workspace_gemm = workspace_ + GetRunWorkspaceGemmOffset(lstm_param_);
+  int dir_mult = lstm_param_->bidirectional_ ? 2 : 1;
+  int prev_time_stamp_offset = (is_backward) ? 1 : -1;
+  int first_time_stamp = (is_backward) ? lstm_param_->seq_len_ - 1 : 0;
   for (int t = lstm_param_->seq_len_ - 1; t >= 0; t--) {
     int real_t = is_backward ? lstm_param_->seq_len_ - t - 1 : t;
-    auto stride = real_t * state_size;
-    float *hidden_state_t = hidden_state + stride;
-    float *cell_state_t = cell_state + stride;
-    float *input_gate_t = input_gate + stride;
-    float *forget_gate_t = forget_gate + stride;
-    float *cell_gate_t = cell_gate + stride;
-    float *output_gate_t = output_gate + stride;
-    float *cell_state_minus1_t = cell_state_minus1 + stride;
-    float *output_ptr = output + real_t * lstm_param_->output_step_;
-    float *input_ptr = input + real_t * lstm_param_->batch_ * lstm_param_->input_size_;
-    float *dX_t = dX + real_t * lstm_param_->batch_ * lstm_param_->input_size_;
-    float *dY_t = nullptr;
-    if (first_time) {
-      dY_t = dY + real_t * lstm_param_->batch_ * lstm_param_->hidden_size_;
-      LstmGradStepUnitInit(output_gate_t, cell_state_t, dY_t, dC, dH, workspace_, lstm_param_);
-      first_time = false;
+    auto stride = real_t * lstm_param_->output_step_;
+
+    float *prev_hidden_state = (real_t == first_time_stamp)
+                                 ? hidden_input_data_
+                                 : hidden_state + (real_t + prev_time_stamp_offset) * lstm_param_->output_step_;
+    float *curr_cell_state = cell_state + stride;
+    float *prev_cell_state = (real_t == first_time_stamp)
+                               ? cell_input_data_
+                               : cell_state + (real_t + prev_time_stamp_offset) * lstm_param_->output_step_;
+    float *curr_input_gate = input_gate + stride;
+    float *curr_forget_gate = forget_gate + stride;
+    float *curr_cell_gate = cell_gate + stride;
+    float *curr_output_gate = output_gate + stride;
+    float *curr_input = input_ + real_t * lstm_param_->batch_ * lstm_param_->input_size_;
+    float *curr_dx = dX_ + real_t * lstm_param_->batch_ * lstm_param_->input_size_;
+
+    int seq_offset = real_t * lstm_param_->output_step_;
+    for (int b = 0; b < lstm_param_->batch_; b++) {
+      int batch_offset = b * dir_mult * lstm_param_->hidden_size_;
+      float *dy = dY_ + seq_offset + batch_offset;
+      memcpy(curr_dy_ + b * lstm_param_->hidden_size_, dy, lstm_param_->hidden_size_ * sizeof(float));
     }
-    dY_t = (real_t > 0) ? dY + (real_t - 1) * lstm_param_->batch_ * lstm_param_->hidden_size_ : nullptr;
-    LstmGradStepUnit(input_ptr, output_ptr, input_gate_t, forget_gate_t, cell_gate_t, output_gate_t, hidden_state_t,
-                     cell_state_t, dC, dH, dY_t, dW_tmp_, dX_t, cell_state_minus1_t, weights, workspace_, lstm_param_);
+    float *dA = nullptr;
+    LstmGradDoInputStep(curr_output_gate, curr_cell_state, prev_cell_state, curr_cell_gate, curr_input_gate,
+                        curr_forget_gate, curr_dy_, dC_, dH_, &dA, curr_dx, w, v, workspace_, lstm_param_);
+    LstmGradDoWeightStep(curr_input, prev_hidden_state, dA, dw, dv, db, workspace_gemm, lstm_param_);
   }
-  ReorderLstmWeightGrad(dW, dW_tmp_);
   return RET_OK;
 }
 
-void LSTMGradCPUKernel::ReorderLstmWeightGrad(float *dst, float *src) {
-  ReorderLstmWeights(dst, src, weight_batch_, lstm_param_->hidden_size_, lstm_param_->input_size_, weights_order_IOFG);
+void LSTMGradCPUKernel::ReorderLstmWeightGrad(float *dst, float *src, const int *order, bool include_bias) {
+  ReorderLstmWeights(dst, src, weight_batch_, lstm_param_->hidden_size_, lstm_param_->input_size_, order);
   src += weight_batch_ * lstm_param_->hidden_size_ * lstm_param_->input_size_;
   dst += weight_batch_ * lstm_param_->hidden_size_ * lstm_param_->input_size_;
-  ReorderLstmWeights(dst, src, weight_batch_, lstm_param_->hidden_size_, lstm_param_->hidden_size_, weights_order_IOFG);
+  ReorderLstmWeights(dst, src, weight_batch_, lstm_param_->hidden_size_, lstm_param_->hidden_size_, order);
   src += weight_batch_ * lstm_param_->hidden_size_ * lstm_param_->hidden_size_;
   dst += weight_batch_ * lstm_param_->hidden_size_ * lstm_param_->hidden_size_;
-  ReorderLstmWeights(dst, src, weight_batch_, 1, lstm_param_->hidden_size_, weights_order_IOFG);
+  if (include_bias) {
+    ReorderLstmWeights(dst, src, weight_batch_, 1, lstm_param_->hidden_size_, order);
+  }
 }
 
 int LSTMGradCPUKernel::DoGrad(int thread_id) { return RET_OK; }
-
-float *LSTMGradCPUKernel::InputWeightPtr() { return reinterpret_cast<float *>(in_tensors_.at(weights_index)->data()); }
-
-float *LSTMGradCPUKernel::StateWeightPtr() {
-  int weight_i_size = num_of_gates * lstm_param_->hidden_size_ * lstm_param_->input_size_;
-  return (reinterpret_cast<float *>(in_tensors_.at(weights_index)->data()) + weight_i_size);
-}
-
-float *LSTMGradCPUKernel::InputBiasPtr() {
-  int bias_offset = num_of_gates * lstm_param_->hidden_size_ * (lstm_param_->input_size_ + lstm_param_->hidden_size_);
-  return (reinterpret_cast<float *>(in_tensors_.at(weights_index)->data()) + bias_offset);
-}
-
-float *LSTMGradCPUKernel::StateBiasPtr() {
-  int bias_offset = num_of_gates * lstm_param_->hidden_size_ * (lstm_param_->input_size_ + lstm_param_->hidden_size_);
-  bias_offset += (num_of_gates * (num_of_gates + lstm_param_->hidden_size_));
-  return (reinterpret_cast<float *>(in_tensors_.at(weights_index)->data()) + bias_offset);
-}
-
-void LSTMGradCPUKernel::FreeTmpBuffer() {
-  if (weight_i_ptr_ != nullptr) {
-    free(weight_i_ptr_);
-    weight_i_ptr_ = nullptr;
-  }
-  if (input_bias_ != nullptr) {
-    free(input_bias_);
-    input_bias_ = nullptr;
-  }
-#ifdef ENABLE_AVX
-  if (weight_h_ptr_ != nullptr) {
-    free(weight_h_ptr_);
-    weight_h_ptr_ = nullptr;
-  }
-#else
-  if (!state_is_vec_) {
-    if (weight_h_ptr_ != nullptr) {
-      free(weight_h_ptr_);
-      weight_h_ptr_ = nullptr;
-    }
-  }
-#endif
-  if (state_bias_ != nullptr) {
-    free(state_bias_);
-    state_bias_ = nullptr;
-  }
-}
 
 int LSTMGradCPUKernel::InitParam() {
   auto input = in_tensors_.front();
@@ -189,11 +207,6 @@ int LSTMGradCPUKernel::InitParam() {
   lstm_param_->seq_len_ = in_shape.at(FIRST_INPUT);
   lstm_param_->batch_ = in_shape.at(SECOND_INPUT);
   lstm_param_->input_size_ = in_shape.at(THIRD_INPUT);
-
-  auto dy = in_tensors_.at(dy_index);
-  MS_ASSERT(dy != nullptr);
-  std::vector<int> dy_shape = dy->shape();
-  lstm_param_->hidden_size_ = dy_shape.at(THIRD_INPUT);
 
   int dir_multiplier = lstm_param_->bidirectional_ ? 2 : 1;
   lstm_param_->output_step_ = dir_multiplier * lstm_param_->batch_ * lstm_param_->hidden_size_;
@@ -226,50 +239,15 @@ int LSTMGradCPUKernel::InitParam() {
   lstm_param_->state_col_align_ =
     state_is_vec_ ? lstm_param_->hidden_size_ : UP_ROUND(lstm_param_->hidden_size_, state_col_tile_);
 
-  return AllocateWeights();
-}
-
-int LSTMGradCPUKernel::AllocateWeights() {
-  if (weight_i_ptr_ == nullptr) {
-    weight_i_ptr_ = reinterpret_cast<float *>(
-      malloc(weight_batch_ * lstm_param_->input_size_ * lstm_param_->input_col_align_ * sizeof(float)));
-    if (weight_i_ptr_ == nullptr) {
-      MS_LOG(ERROR) << "LstmCPUKernel malloc weight_i_ptr_ error.";
-      return RET_ERROR;
-    }
-  }
-  if (input_bias_ == nullptr) {
-    input_bias_ = reinterpret_cast<float *>(malloc(weight_batch_ * lstm_param_->input_col_align_ * sizeof(float)));
-    if (input_bias_ == nullptr) {
-      MS_LOG(ERROR) << "LstmCPUKernel malloc input_bias_ error.";
-      return RET_ERROR;
-    }
-  }
-  if (weight_h_ptr_ == nullptr) {
-    weight_h_ptr_ = reinterpret_cast<float *>(
-      malloc(weight_batch_ * lstm_param_->state_col_align_ * lstm_param_->hidden_size_ * sizeof(float)));
-    if (weight_h_ptr_ == nullptr) {
-      MS_LOG(ERROR) << "LstmCPUKernel malloc weight_h_ptr_ error.";
-      return RET_ERROR;
-    }
-  }
-  if (state_bias_ == nullptr) {
-    state_bias_ = reinterpret_cast<float *>(malloc(weight_batch_ * lstm_param_->state_col_align_ * sizeof(float)));
-    if (state_bias_ == nullptr) {
-      MS_LOG(ERROR) << "LstmCPUKernel malloc state_bias_ error.";
-      return RET_ERROR;
-    }
-  }
   return RET_OK;
 }
-
 int LSTMGradCPUKernel::MallocRunBuffer() {
   int workspace_size = GetRunWorkspaceSize(lstm_param_);
-  if ((workspace_size == 0) || (workspace_size > LSTMGRAD_MAX_WORKSPACE_SIZE)) {
+  if (workspace_size == 0) {
     MS_LOG(ERROR) << "LstmCPUKernel malloc run workspace 0 error.";
     return RET_ERROR;
   }
-  workspace_ = reinterpret_cast<float *>(malloc(workspace_size * sizeof(float)));
+  workspace_ = reinterpret_cast<float *>(ms_context_->allocator->Malloc(workspace_size * sizeof(float)));
   if (workspace_ == nullptr) {
     MS_LOG(ERROR) << "LstmCPUKernel malloc run workspace error.";
     return RET_ERROR;
@@ -277,13 +255,26 @@ int LSTMGradCPUKernel::MallocRunBuffer() {
   auto dW_tensor = out_tensors_.at(dW_out_index);
   MS_ASSERT(dW_tensor != nullptr);
   auto dW_size = dW_tensor->Size();
-  if ((dW_size == 0) || (dW_size > LSTMGRAD_MAX_WEIGHTS_SIZE)) {
+  if (dW_size == 0) {
     MS_LOG(ERROR) << "LstmCPUKernel malloc run dW_tmp size error.";
     return RET_ERROR;
   }
-  dW_tmp_ = reinterpret_cast<float *>(malloc(dW_size));
+  dW_tmp_ = reinterpret_cast<float *>(ms_context_->allocator->Malloc(dW_size));
   if (dW_tmp_ == nullptr) {
     MS_LOG(ERROR) << "LstmCPUKernel malloc run dW_tmp alloc error.";
+    return RET_ERROR;
+  }
+  int weights_size = weight_batch_ * lstm_param_->hidden_size_ * lstm_param_->input_size_ +  // IW matrics
+                     weight_batch_ * lstm_param_->hidden_size_ * lstm_param_->hidden_size_;  // V matrics
+  weights_tmp_ = reinterpret_cast<float *>(ms_context_->allocator->Malloc(weights_size * sizeof(float)));
+  if (weights_tmp_ == nullptr) {
+    MS_LOG(ERROR) << "LstmCPUKernel malloc run weights_tmp_ alloc error.";
+    return RET_ERROR;
+  }
+  int curr_dy_size = lstm_param_->hidden_size_ * lstm_param_->batch_;
+  curr_dy_ = reinterpret_cast<float *>(ms_context_->allocator->Malloc(curr_dy_size * sizeof(float)));
+  if (curr_dy_ == nullptr) {
+    MS_LOG(ERROR) << "LstmCPUKernel malloc run curr_dy_ alloc error.";
     return RET_ERROR;
   }
   return RET_OK;
@@ -291,26 +282,21 @@ int LSTMGradCPUKernel::MallocRunBuffer() {
 
 void LSTMGradCPUKernel::FreeRunBuffer() {
   if (workspace_ != nullptr) {
-    free(workspace_);
+    ms_context_->allocator->Free(workspace_);
     workspace_ = nullptr;
   }
   if (dW_tmp_ != nullptr) {
-    free(dW_tmp_);
+    ms_context_->allocator->Free(dW_tmp_);
     dW_tmp_ = nullptr;
   }
-}
-
-int LSTMGradCPUKernel::PackWeights() {
-  auto weight_i_data = InputWeightPtr();
-  CHECK_NULL_RETURN(weight_i_data);
-  PackLstmWeightTranspose(weight_i_ptr_, weight_i_data, weight_batch_, lstm_param_->hidden_size_,
-                          lstm_param_->input_size_, input_size_align_, weights_order_IFOG);
-
-  auto weight_h_data = StateWeightPtr();
-  CHECK_NULL_RETURN(weight_h_data);
-  PackLstmWeightTranspose(weight_h_ptr_, weight_h_data, weight_batch_, lstm_param_->hidden_size_,
-                          lstm_param_->hidden_size_, lstm_param_->state_col_align_, weights_order_IFOG);
-  return RET_OK;
+  if (weights_tmp_ != nullptr) {
+    ms_context_->allocator->Free(weights_tmp_);
+    weights_tmp_ = nullptr;
+  }
+  if (curr_dy_ != nullptr) {
+    ms_context_->allocator->Free(curr_dy_);
+    curr_dy_ = nullptr;
+  }
 }
 
 REG_KERNEL(kCPU, kNumberTypeFloat32, PrimitiveType_LSTMGrad, LiteKernelCreator<LSTMGradCPUKernel>)
