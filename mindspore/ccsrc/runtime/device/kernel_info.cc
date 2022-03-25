@@ -108,43 +108,43 @@ bool KernelInfo::SetWorkspaceAddr(const DeviceAddressPtr &output_address, size_t
   return true;
 }
 
-bool KernelInfo::SetSomasOutputOffset(const size_t &offset, size_t index) {
-  if (somas_output_offset_list_.empty()) {
+bool KernelInfo::SetSomasOutputOffsetAndAlignedSize(const std::pair<size_t, size_t> &offset, size_t index) {
+  if (somas_output_offset_aligned_size_list_.empty()) {
     // parameter and valuenode
     if (kernel_mod_ == nullptr) {
-      somas_output_offset_list_.emplace_back(0);
+      somas_output_offset_aligned_size_list_.emplace_back(std::make_pair(0, 0));
     } else {
       // set cnode
       for (size_t i = 0; i < kernel_mod_->GetWorkspaceSizeList().size(); i++) {
-        somas_output_offset_list_.emplace_back(0);
+        somas_output_offset_aligned_size_list_.emplace_back(std::make_pair(0, 0));
       }
     }
   }
-  if (index >= somas_output_offset_list_.size()) {
+  if (index >= somas_output_offset_aligned_size_list_.size()) {
     MS_LOG(ERROR) << "Index [" << index << "] out of range";
     return false;
   }
-  somas_output_offset_list_[index] = offset;
+  somas_output_offset_aligned_size_list_[index] = offset;
   return true;
 }
 
-bool KernelInfo::SetSomasWorkspaceOffset(const size_t &offset, size_t index) {
-  if (somas_workspace_offset_list_.empty()) {
+bool KernelInfo::SetSomasWorkspaceOffsetAndAlignedSize(const std::pair<size_t, size_t> &offset, size_t index) {
+  if (somas_workspace_offset_aligned_size_list_.empty()) {
     // parameter and valuenode
     if (kernel_mod_ == nullptr) {
-      somas_workspace_offset_list_.emplace_back(0);
+      somas_workspace_offset_aligned_size_list_.emplace_back(std::make_pair(0, 0));
     } else {
       // set cnode
       for (size_t i = 0; i < kernel_mod_->GetWorkspaceSizeList().size(); i++) {
-        somas_workspace_offset_list_.emplace_back(0);
+        somas_workspace_offset_aligned_size_list_.emplace_back(std::make_pair(0, 0));
       }
     }
   }
-  if (index >= somas_workspace_offset_list_.size()) {
+  if (index >= somas_workspace_offset_aligned_size_list_.size()) {
     MS_LOG(ERROR) << "Index [" << index << "] out of range";
     return false;
   }
-  somas_workspace_offset_list_[index] = offset;
+  somas_workspace_offset_aligned_size_list_[index] = offset;
   return true;
 }
 

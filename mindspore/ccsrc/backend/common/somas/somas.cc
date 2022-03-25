@@ -255,13 +255,13 @@ bool Somas::SaveSomasResultToGraph(session::KernelGraph *graph) {
   for (auto &node : execution_nodes) {
     auto kernel_mod = AnfAlgo::GetKernelMod(node);
     MS_EXCEPTION_IF_NULL(kernel_mod);
-    for (auto &size : kernel_mod->GetOutputSizeList()) {
-      size_t offset = GetNodeOutputOffset(node, size);
-      AnfAlgo::SetSomasOutputOffset(offset, size, node.get());
+    for (int i = 0; i < kernel_mod->GetOutputSizeList().size(); ++i) {
+      auto offset_aligned_size = GetNodeOutputOffsetAndAlignedSize(node, i);
+      AnfAlgo::SetSomasOutputOffsetAndAlignedSize(offset_aligned_size, i, node.get());
     }
-    for (auto &size : kernel_mod->GetWorkspaceSizeList()) {
-      size_t offset = GetNodeWorkSpaceOffset(node, size);
-      AnfAlgo::SetSomasWorkspaceOffset(offset, size, node.get());
+    for (int i = 0; i < kernel_mod->GetWorkspaceSizeList().size(); ++i) {
+      auto offset_aligned_size = GetNodeWorkSpaceOffsetAndAlignedSize(node, i);
+      AnfAlgo::SetSomasWorkspaceOffsetAndAlignedSize(offset_aligned_size, i, node.get());
     }
   }
   graph->SetSomasTotalMemSize(mem_offset_);
@@ -1868,11 +1868,11 @@ uint8_t *Somas::GetNodeWorkSpacePtr(const AnfNodePtr &node, size_t index) const 
   return ptr;
 }
 
-size_t Somas::GetNodeOutputOffset(const AnfNodePtr &node, size_t index) const {
+std::pair<size_t, size_t> Somas::GetNodeOutputOffsetAndAlignedSize(const AnfNodePtr &node, size_t index) const {
   MS_EXCEPTION_IF_NULL(node);
   auto key = node.get();
   auto iter = nodes_map_.find(key);
-  size_t offset = 0;
+  std::pair<size_t, size_t> offset_aligned_size;
   if (iter != nodes_map_.end()) {
     auto &somas_node = iter->second.at(0);
     MS_EXCEPTION_IF_NULL(somas_node);
@@ -1881,18 +1881,19 @@ size_t Somas::GetNodeOutputOffset(const AnfNodePtr &node, size_t index) const {
                         << somas_node->output_tensors_.size() << "]";
     }
     auto output_tensor = somas_node->output_tensors_[index];
-    offset = output_tensor->offset_;
+    offset_aligned_size.first = output_tensor->offset_;
+    offset_aligned_size.second = output_tensor->aligned_size_;
   } else {
     MS_LOG(EXCEPTION) << "node [" << common::AnfAlgo::GetCNodeName(node) << "] don't exist in nodes_map";
   }
-  return offset;
+  return offset_aligned_size;
 }
 
-size_t Somas::GetNodeWorkSpaceOffset(const AnfNodePtr &node, size_t index) const {
+std::pair<size_t, size_t> Somas::GetNodeWorkSpaceOffsetAndAlignedSize(const AnfNodePtr &node, size_t index) const {
   MS_EXCEPTION_IF_NULL(node);
   auto key = node.get();
   auto iter = nodes_map_.find(key);
-  size_t offset = 0;
+  std::pair<size_t, size_t> offset_aligned_size;
   if (iter != nodes_map_.end()) {
     auto &somas_node = iter->second.at(0);
     MS_EXCEPTION_IF_NULL(somas_node);
@@ -1901,9 +1902,10 @@ size_t Somas::GetNodeWorkSpaceOffset(const AnfNodePtr &node, size_t index) const
                         << somas_node->workspace_tensors_.size() << "]";
     }
     auto workspace_tensor = somas_node->workspace_tensors_[index];
-    offset = workspace_tensor->offset_;
+    offset_aligned_size.first = workspace_tensor->offset_;
+    offset_aligned_size.second = workspace_tensor->aligned_size_;
   }
-  return offset;
+  return offset_aligned_size;
 }
 
 #ifndef ENABLE_SECURITY

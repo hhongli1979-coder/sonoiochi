@@ -57,8 +57,8 @@ class KernelInfo : public KernelInfoDevice {
   DeviceAddressPtr GetMutableWorkspaceAddr(size_t index) const;
   bool WorkspaceAddrExist(size_t index) const;
   bool SetWorkspaceAddr(const DeviceAddressPtr &output_address, size_t index);
-  bool SetSomasOutputOffset(const size_t &offset, size_t index);
-  bool SetSomasWorkspaceOffset(const size_t &offset, size_t index);
+  bool SetSomasOutputOffsetAndAlignedSize(const std::pair<size_t, size_t> &offset, size_t index);
+  bool SetSomasWorkspaceOffsetAndAlignedSize(const std::pair<size_t, size_t> &offset, size_t index);
   void set_kernel_mod(const kernel::KernelModPtr &kernel_mod);
   kernel::KernelMod *MutableKernelMod() const;
   const kernel::KernelMod *kernel_mod() const;
@@ -87,8 +87,8 @@ class KernelInfo : public KernelInfoDevice {
   kernel::KernelBuildInfoPtr select_kernel_build_info_;
   std::vector<std::shared_ptr<DeviceAddress>> output_address_list_;
   std::vector<std::shared_ptr<DeviceAddress>> workspace_address_list_;
-  std::vector<size_t> somas_output_offset_list_;
-  std::vector<size_t> somas_workspace_offset_list_;
+  std::vector<std::pair<size_t, size_t>> somas_output_offset_aligned_size_list_;
+  std::vector<std::pair<size_t, size_t>> somas_workspace_offset_aligned_size_list_;
   kernel::KernelModPtr kernel_mod_;
   // stream_id_ is the index of stream object vector
   uint32_t stream_id_;
