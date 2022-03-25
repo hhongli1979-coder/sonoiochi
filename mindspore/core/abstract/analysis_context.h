@@ -23,6 +23,7 @@
 #include <string>
 #include <list>
 #include <unordered_map>
+#include <vector>
 
 #include "utils/hash_map.h"
 #include "abstract/abstract_value.h"
@@ -64,6 +65,7 @@ class MS_CORE_API AnalysisContext {
   static void ClearContext();
   static AnalysisContextPtr CreateContext(const AnalysisContextPtr &parent, const FuncGraphPtr &fg,
                                           const AbstractBasePtrList &args_spec_list);
+  static const HashMap<FuncGraphPtr, std::vector<AnalysisContextPtr>> &GetAllContext();
 
  private:
   AnalysisContextPtr parent_;
@@ -79,7 +81,7 @@ class MS_CORE_API AnalysisContext {
   // There may may be shared_ptr loop like:
   // FuncGraphAbstactClosur->AnalysisContext->children_cache_->ArgsSpec->FuncGraphAbstactClosur.
   // For break the loop, using all_context_ to clear context_.
-  static std::list<AnalysisContextPtr> all_context_;
+  static HashMap<FuncGraphPtr, std::vector<AnalysisContextPtr>> all_context_;
 };
 
 struct ContextHasher {

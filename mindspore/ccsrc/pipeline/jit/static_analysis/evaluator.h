@@ -41,9 +41,7 @@ using EvaluatorAttrCachePtr = std::shared_ptr<EvaluatorAttrCache>;
 class Evaluator : public Base {
  public:
   explicit Evaluator(const std::string &id)
-      : identifier_(id),
-        evaluator_cache_mgr_(std::make_shared<EvaluatorCacheMgr>()),
-        attr_cache_(std::make_shared<EvaluatorAttrCache>()) {}
+      : identifier_(id), evaluator_cache_mgr_(std::make_shared<EvaluatorCacheMgr>()) {}
   ~Evaluator() override = default;
   MS_DECLARE_PARENT(Evaluator, Base);
 
@@ -74,10 +72,7 @@ class Evaluator : public Base {
     }
 
     auto is_abstract = std::any_of(args_spec_list.begin(), args_spec_list.end(), [](auto &arg) -> bool {
-      if (arg->BuildType()->type_id() == kObjectTypeUndeterminedType) {
-        return true;
-      }
-      return false;
+      return arg->BuildType()->type_id() == kObjectTypeUndeterminedType;
     });
     if (is_abstract) {
       MS_LOG(DEBUG) << "Eval " << identifier_ << " return abstract result";
@@ -93,7 +88,6 @@ class Evaluator : public Base {
   virtual void set_bound_node(const AnfNodePtr &node) { bound_node_ = AnfNodeWeakPtr(node); }
 
   EvaluatorCacheMgrPtr evaluator_cache_mgr() const { return evaluator_cache_mgr_; }
-  EvaluatorAttrCachePtr attr_cache() const { return attr_cache_; }
 
   const std::recursive_timed_mutex &eval_lock() const { return eval_lock_; }
 
@@ -102,9 +96,6 @@ class Evaluator : public Base {
   AnfNodeWeakPtr bound_node_;
   EvaluatorCacheMgrPtr evaluator_cache_mgr_;
   std::recursive_timed_mutex eval_lock_;
-
- private:
-  EvaluatorAttrCachePtr attr_cache_;
 };
 
 class PrimEvaluator : public Evaluator {
@@ -229,6 +220,9 @@ class BaseFuncGraphEvaluator : public Evaluator {
     }
     return always_eval_flags_.back();
   }
+  // Eval parameters' abstract from args.
+  void EvalParameters(const AnalysisEnginePtr &engine, const AbstractBasePtrList &args,
+                      const AnalysisContextPtr &current_context);
 
  protected:
   AnalysisContextPtr parent_context_;
@@ -236,6 +230,7 @@ class BaseFuncGraphEvaluator : public Evaluator {
  private:
   // As evaluator can be recursively called, so use a vector to simulate a stack of flags.
   std::vector<bool> always_eval_flags_;
+
   AbstractBasePtr LaunchRecursiveEval(const AnalysisEnginePtr &engine, const FuncGraphPtr &fg,
                                       const AnalysisContextPtr &context);
   // Add functions for stack frame routine.
@@ -265,7 +260,6 @@ class FuncGraphEvaluator : public BaseFuncGraphEvaluator {
  private:
   FuncGraphPtr func_graph_;
   FuncGraphCacheMap func_graph_cache_;
-  std::vector<AbstractBasePtrList> trace_;
 };
 using FuncGraphEvaluatorPtr = std::shared_ptr<FuncGraphEvaluator>;
 

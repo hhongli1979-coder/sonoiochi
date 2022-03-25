@@ -72,8 +72,8 @@ def test_for_after_for_in_while_01():
         def construct(self, *inputs):
             return grad_all(self.net)(*inputs)
 
-    x = Tensor([11], mstype.int32)
-    y = Tensor([7], mstype.int32)
+    x = Tensor([11], mstype.float32)
+    y = Tensor([7], mstype.float32)
 
     # graph mode
     context.set_context(mode=context.GRAPH_MODE)
@@ -84,8 +84,8 @@ def test_for_after_for_in_while_01():
     graph_forward_res = forward_net(x, y)
     graph_backward_res = net(x, y)
 
-    assert graph_forward_res == Tensor([1], mstype.int32)
-    assert graph_backward_res == (Tensor([0], mstype.int32), Tensor([0], mstype.int32))
+    assert graph_forward_res == Tensor([1], mstype.float32)
+    assert graph_backward_res == (Tensor([0], mstype.float32), Tensor([0], mstype.float32))
 
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training

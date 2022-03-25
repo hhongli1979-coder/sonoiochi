@@ -17,6 +17,7 @@
 #include "abstract/analysis_context.h"
 
 #include <algorithm>
+#include <vector>
 
 #include "utils/symbolic.h"
 #include "utils/trace_base.h"
@@ -24,7 +25,8 @@
 
 namespace mindspore {
 namespace abstract {
-std::list<AnalysisContextPtr> AnalysisContext::all_context_;
+HashMap<FuncGraphPtr, std::vector<AnalysisContextPtr>> AnalysisContext::all_context_;
+
 AnalysisContextPtr AnalysisContext::NewContext(const FuncGraphPtr &func_graph,
                                                const AbstractBasePtrList &args_spec_list) {
   // Find func graph's parent and its parent context firstly.
@@ -211,11 +213,15 @@ std::string AnalysisContext::ToString() const {
 
 void AnalysisContext::ClearContext() {
   for (auto &item : all_context_) {
-    item->parent_ = nullptr;
-    item->func_graph_ = nullptr;
-    item->args_spec_list_.clear();
-    item->extant_context_cache_.clear();
-    item->children_cache_.clear();
+    auto &contexts = item.second;
+    for (const auto &context : contexts) {
+      context->parent_ = nullptr;
+      context->func_graph_ = nullptr;
+      context->args_spec_list_.clear();
+      context->extant_context_cache_.clear();
+      context->children_cache_.clear();
+    }
+    contexts.clear();
   }
   all_context_.clear();
 }
@@ -223,8 +229,10 @@ void AnalysisContext::ClearContext() {
 AnalysisContextPtr AnalysisContext::CreateContext(const AnalysisContextPtr &parent, const FuncGraphPtr &fg,
                                                   const AbstractBasePtrList &args_spec_list) {
   auto context = std::make_shared<AnalysisContext>(parent, fg, args_spec_list);
-  (void)all_context_.emplace_back(context);
+  all_context_[fg].emplace_back(context);
   return context;
 }
+
+const HashMap<FuncGraphPtr, std::vector<AnalysisContextPtr>> &AnalysisContext::GetAllContext() { return all_context_; }
 }  // namespace abstract
 }  // namespace mindspore

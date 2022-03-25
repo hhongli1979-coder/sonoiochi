@@ -33,9 +33,10 @@ namespace abstract {
 using mindspore::common::IsEqual;
 AbstractBase::TraceNodeProvider AbstractBase::trace_node_provider_ = nullptr;
 
-std::string JoinSupplementaryInfo(const AbstractBasePtr &abstract1, const AbstractBasePtr &abstract2) {
+std::string JoinSupplementaryInfo(const AbstractBasePtr &abstract1, const AbstractBasePtr &abstract2,
+                                  const std::string &search_str) {
   std::ostringstream oss;
-  oss << "\nFor more details, please refer to https://www.mindspore.cn/search?inputValue=Type%20Join%20Failed\n"
+  oss << "\nFor more details, please refer to https://www.mindspore.cn/search?inputValue=" << search_str << "\n"
       << "This: " << abstract1->ToString() << ", other: " << abstract2->ToString();
   // Get trace info of node.
   AnfNodePtr node = nullptr;
@@ -52,7 +53,7 @@ inline void AbstractTypeJoinLogging(const AbstractBasePtr &abstract1, const Abst
   std::ostringstream oss;
   oss << "Type Join Failed: abstract type " << abstract1->type_name() << " cannot join with " << abstract2->type_name()
       << ".";
-  oss << JoinSupplementaryInfo(abstract1, abstract2);
+  oss << JoinSupplementaryInfo(abstract1, abstract2, "Type%20Join%20Failed");
   MS_EXCEPTION(TypeError) << oss.str();
 }
 
@@ -60,7 +61,7 @@ inline void TypeJoinLogging(const TypePtr &type1, const TypePtr &type2, const Ab
                             const AbstractBasePtr &abstract2) {
   std::ostringstream oss;
   oss << "Type Join Failed: dtype1 = " << type1->ToString() << ", dtype2 = " << type2->ToString() << ".";
-  oss << JoinSupplementaryInfo(abstract1, abstract2);
+  oss << JoinSupplementaryInfo(abstract1, abstract2, "Type%20Join%20Failed");
   MS_EXCEPTION(TypeError) << oss.str();
 }
 
@@ -68,13 +69,13 @@ inline void ShapeJoinLogging(const BaseShapePtr &shape1, const BaseShapePtr &sha
                              const AbstractBasePtr &abstract2) {
   std::ostringstream oss;
   oss << "Shape Join Failed: shape1 = " << shape1->ToString() << ", shape2 = " << shape2->ToString() << ".";
-  oss << JoinSupplementaryInfo(abstract1, abstract2);
+  oss << JoinSupplementaryInfo(abstract1, abstract2, "Shape%20Join%20Failed");
   MS_EXCEPTION(ValueError) << oss.str();
 }
 
 std::string ExtractLoggingInfo(const std::string &info) {
   // Extract log information based on the keyword "Type Join Failed" or "Shape Join Failed"
-  std::regex e("(Type Join Failed|Shape Join Failed).*?\n.*?(Type%20Join%20Failed)");
+  std::regex e("(Type Join Failed|Shape Join Failed).*?\n.*?(Type%20Join%20Failed|Shape%20Join%20Failed)");
   std::smatch result;
   bool found = std::regex_search(info, result, e);
   if (found) {
