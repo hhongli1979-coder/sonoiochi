@@ -160,6 +160,7 @@ bool Somas::Allocate(const session::KernelGraph *graph) {
 
   ret = LoadSomasCache(graph);
   if (ret) {
+    SaveSomasResultToGraph(graph);
     GenGraphStatisticInfo();
     return ret;
   }
@@ -173,6 +174,7 @@ bool Somas::Allocate(const session::KernelGraph *graph) {
   if (!ret) {
     MS_LOG(EXCEPTION) << "Somas Assign Failed.";
   }
+  SaveSomasResultToGraph(graph);
   SaveSomasResult(graph);
   GenGraphStatisticInfo();
   MS_LOG(DEBUG) << "Somas Allocate end.";
@@ -245,6 +247,23 @@ bool Somas::SaveSomasResult(const session::KernelGraph *graph) {
   std::string filename = Common::GetCompilerCachePath() + "/somas_meta/somas_graph_" +
                          std::to_string(graph->graph_id()) + "_" + hash_id_ + ".json";
   (void)Common::SaveStringToFile(filename, somas_json.dump());
+  return true;
+}
+
+bool Somas::SaveSomasResultToGraph(const session::KernelGraph *graph) {
+  auto &execution_nodes = graph->execution_order();
+  for (auto &node : execution_nodes) {
+    auto kernel_mod = AnfAlgo::GetKernelMod(node);
+    MS_EXCEPTION_IF_NULL(kernel_mod);
+    for (auto &size : kernel_mod->GetOutputSizeList()) {
+      size_t offset = GetNodeOutputOffset(node, size);
+      AnfAlgo::SetSomasOutputOffset(offset, size, node.get());
+    }
+    for (auto &size : kernel_mod->GetWorkspaceSizeList()) {
+      size_t offset = GetNodeWorkSpaceOffset(node, size);
+      AnfAlgo::SetSomasWorkspaceOffset(offset, size, node.get());
+    }
+  }
   return true;
 }
 
@@ -1847,6 +1866,45 @@ uint8_t *Somas::GetNodeWorkSpacePtr(const AnfNodePtr &node, size_t index) const 
   }
   return ptr;
 }
+
+size_t Somas::GetNodeOutputOffset(const AnfNodePtr &node, size_t index) const {
+  MS_EXCEPTION_IF_NULL(node);
+  auto key = node.get();
+  auto iter = nodes_map_.find(key);
+  size_t offset = 0;
+  if (iter != nodes_map_.end()) {
+    auto &somas_node = iter->second.at(0);
+    MS_EXCEPTION_IF_NULL(somas_node);
+    if (index >= somas_node->output_tensors_.size()) {
+      MS_LOG(EXCEPTION) << "index:[" << index << "] is larger than it's output size:["
+                        << somas_node->output_tensors_.size() << "]";
+    }
+    auto output_tensor = somas_node->output_tensors_[index];
+    offset = output_tensor->offset_;
+  } else {
+    MS_LOG(EXCEPTION) << "node [" << common::AnfAlgo::GetCNodeName(node) << "] don't exist in nodes_map";
+  }
+  return offset;
+}
+
+size_t Somas::GetNodeWorkSpaceOffset(const AnfNodePtr &node, size_t index) const {
+  MS_EXCEPTION_IF_NULL(node);
+  auto key = node.get();
+  auto iter = nodes_map_.find(key);
+  size_t offset = 0;
+  if (iter != nodes_map_.end()) {
+    auto &somas_node = iter->second.at(0);
+    MS_EXCEPTION_IF_NULL(somas_node);
+    if (index >= somas_node->workspace_tensors_.size()) {
+      MS_LOG(EXCEPTION) << "index:[" << index << "] is larger than it's workspace size:["
+                        << somas_node->workspace_tensors_.size() << "]";
+    }
+    auto workspace_tensor = somas_node->workspace_tensors_[index];
+    offset = workspace_tensor->offset_;
+  }
+  return offset;
+}
+
 #ifndef ENABLE_SECURITY
 void Somas::ConvertToProfilingNode(uint32_t graph_id) const {
 #ifdef ENABLE_D

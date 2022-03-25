@@ -577,6 +577,28 @@ void AnfRuntimeAlgorithm::SetWorkspaceAddr(const DeviceAddressPtr &addr, size_t 
   }
 }
 
+// set somas output offset of anf_node
+void AnfRuntimeAlgorithm::SetSomasOutputOffset(const size_t &offset, size_t output_idx, AnfNode *node) {
+  MS_EXCEPTION_IF_NULL(node);
+  auto kernel_info = dynamic_cast<device::KernelInfo *>(node->kernel_info());
+  MS_EXCEPTION_IF_NULL(kernel_info);
+  if (!kernel_info->SetSomasOutputOffset(offset, output_idx)) {
+    MS_LOG(EXCEPTION) << "Node " << node->DebugString() << "set somas offset index:" << output_idx << " fail."
+                      << trace::DumpSourceLines(node);
+  }
+}
+
+// set somas workspace offset of anf_node
+void AnfRuntimeAlgorithm::SetSomasWorkspaceOffset(const size_t &offset, size_t output_idx, AnfNode *node) {
+  MS_EXCEPTION_IF_NULL(node);
+  auto kernel_info = dynamic_cast<device::KernelInfo *>(node->kernel_info());
+  MS_EXCEPTION_IF_NULL(kernel_info);
+  if (!kernel_info->SetSomasWorkspaceOffset(offset, output_idx)) {
+    MS_LOG(EXCEPTION) << "Node " << node->DebugString() << "set somas offset index:" << output_idx << " fail."
+                      << trace::DumpSourceLines(node);
+  }
+}
+
 // get workspace device addr of anf_node
 DeviceAddress *AnfRuntimeAlgorithm::GetWorkspaceAddr(const AnfNodePtr &node, size_t output_idx) {
   MS_EXCEPTION_IF_NULL(node);

@@ -108,6 +108,46 @@ bool KernelInfo::SetWorkspaceAddr(const DeviceAddressPtr &output_address, size_t
   return true;
 }
 
+bool KernelInfo::SetSomasOutputOffset(const size_t &offset, size_t index) {
+  if (somas_output_offset_list_.empty()) {
+    // parameter and valuenode
+    if (kernel_mod_ == nullptr) {
+      somas_output_offset_list_.emplace_back(0);
+    } else {
+      // set cnode
+      for (size_t i = 0; i < kernel_mod_->GetWorkspaceSizeList().size(); i++) {
+        somas_output_offset_list_.emplace_back(0);
+      }
+    }
+  }
+  if (index >= somas_output_offset_list_.size()) {
+    MS_LOG(ERROR) << "Index [" << index << "] out of range";
+    return false;
+  }
+  somas_output_offset_list_[index] = offset;
+  return true;
+}
+
+bool KernelInfo::SetSomasWorkspaceOffset(const size_t &offset, size_t index) {
+  if (somas_workspace_offset_list_.empty()) {
+    // parameter and valuenode
+    if (kernel_mod_ == nullptr) {
+      somas_workspace_offset_list_.emplace_back(0);
+    } else {
+      // set cnode
+      for (size_t i = 0; i < kernel_mod_->GetWorkspaceSizeList().size(); i++) {
+        somas_workspace_offset_list_.emplace_back(0);
+      }
+    }
+  }
+  if (index >= somas_workspace_offset_list_.size()) {
+    MS_LOG(ERROR) << "Index [" << index << "] out of range";
+    return false;
+  }
+  somas_workspace_offset_list_[index] = offset;
+  return true;
+}
+
 void KernelInfo::set_kernel_mod(const kernel::KernelModPtr &kernel_mod) { kernel_mod_ = kernel_mod; }
 
 kernel::KernelMod *KernelInfo::MutableKernelMod() const { return kernel_mod_.get(); }

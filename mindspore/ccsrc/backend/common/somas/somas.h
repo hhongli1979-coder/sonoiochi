@@ -181,6 +181,9 @@ class Somas {
   bool ConfigSomas(const KernelGraph *graph);
   void InitControlInfo(const KernelGraph *graph);
   void CommonSpecNodeProcess(const KernelGraph *graph);
+  size_t GetNodeOutputOffset(const AnfNodePtr &node, size_t index) const;
+  size_t GetNodeWorkSpaceOffset(const AnfNodePtr &node, size_t index) const;
+  bool SaveSomasResultToGraph(const session::KernelGraph *graph);
 
  protected:
   std::vector<SomasParameterPtr> parameters_list_;
