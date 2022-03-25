@@ -81,6 +81,10 @@ class MS_CORE_API Named : public Value {
   ///
   /// \return The restored name of Named.
   std::string ToString() const override { return name(); }
+  /// \brief Get abstract of the Named object.
+  ///
+  /// \return The abstract of the Named object.
+  abstract::AbstractBasePtr ToAbstract() override;
 
  private:
   std::string name_;
