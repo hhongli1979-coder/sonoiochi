@@ -200,6 +200,7 @@ class GraphSplitByPattern:
             self.is_recompute = False
             self.is_output = is_output
             self.output_excluded = set()
+            self.width = len(self.ops)
             if self.pattern == PrimLib.REDUCE:
                 def _gather_reduce_exclude(op):
                     for to in op.output.to_ops:
@@ -299,6 +300,10 @@ class GraphSplitByPattern:
             if not area.is_recompute:
                 self.reach_tab.fuse(self.unique_id, area.unique_id)
             self.recompute_ops.extend(area.recompute_ops)
+            if len(area.out_relations) > 1:
+                self.width += len(area.ops)
+            else:
+                self.width = max(self.width, area.width)
 
         def check_acyclic(self, to):
             """Check circle. It returns false if circle exists"""
@@ -736,6 +741,7 @@ class GraphSplitGpu(GraphSplitByPattern):
     """Graph splitter"""
     BROADCAST_FUSE_DEPTH = 20
     REDUCE_FUSE_DEPTH = 20
+    REDUCE_FUSE_WIDTH = 10
     TRANSPOSE_FUSE_DEPTH = 6
 
     def get_default_mode(self, op):
@@ -776,7 +782,7 @@ class GraphSplitGpu(GraphSplitByPattern):
             return fused, False
 
         def _reduce_pat_exclude(_, a, r):
-            if len(a.ops) > self.REDUCE_FUSE_DEPTH:
+            if len(a.ops) > self.REDUCE_FUSE_DEPTH or a.width > self.REDUCE_FUSE_WIDTH:
                 return True
             return a.pattern > PrimLib.ELEMWISE or r > PrimLib.REDUCE or r == PrimLib.BROADCAST
 
@@ -1070,6 +1076,7 @@ class GraphSplitAscend(GraphSplitByPattern):
     """Graph splitter"""
     BROADCAST_FUSE_DEPTH = 6
     REDUCE_FUSE_DEPTH = 10
+    REDUCE_FUSE_WIDTH = 10
 
     def get_default_mode(self, op):
         """Get default mode for Ascend"""
@@ -1121,7 +1128,7 @@ class GraphSplitAscend(GraphSplitByPattern):
             return fused, False
 
         def _reduce_pat_exclude(dom, a, r):
-            if len(a.ops) > self.REDUCE_FUSE_DEPTH:
+            if len(a.ops) > self.REDUCE_FUSE_DEPTH or a.width > self.REDUCE_FUSE_WIDTH:
                 return True
             if r == PrimLib.BROADCAST and _likely_multicore(dom) and \
                     (dom.is_output or len(dom.ops) > self.BROADCAST_FUSE_DEPTH):
@@ -1274,6 +1281,7 @@ class GraphSplitCpu(GraphSplitByPattern):
     """Graph splitter"""
     BROADCAST_FUSE_DEPTH = 20
     REDUCE_FUSE_DEPTH = 20
+    REDUCE_FUSE_WIDTH = 10
 
     def get_default_mode(self, op):
         """Get default mode in CPU"""
@@ -1310,7 +1318,7 @@ class GraphSplitCpu(GraphSplitByPattern):
             return fused, False
 
         def _reduce_pat_exclude(_, a, r):
-            if len(a.ops) > self.REDUCE_FUSE_DEPTH:
+            if len(a.ops) > self.REDUCE_FUSE_DEPTH or a.width > self.REDUCE_FUSE_WIDTH:
                 return True
             return a.pattern > PrimLib.ELEMWISE or r > PrimLib.REDUCE or r == PrimLib.BROADCAST
 
