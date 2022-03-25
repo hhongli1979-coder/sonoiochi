@@ -104,6 +104,10 @@ void KernelMod::InferShape() {
     common::AnfAlgo::AddArgList(&args_spec_list, real_input, real_input_index);
   }
   auto eval_result = opt::CppInferShape(primitive, args_spec_list);
+  if (common::AnfAlgo::GetBooleanAttr(node, kAttrOutputReType)) {
+    MS_LOG(DEBUG) << "The node:" << node->fullname_with_scope() << " uses origin type.";
+    eval_result->set_type(node->Type());
+  }
   cnode->set_abstract(eval_result);
 }
 
