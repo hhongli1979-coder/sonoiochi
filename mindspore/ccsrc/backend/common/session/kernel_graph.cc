@@ -189,7 +189,7 @@ std::vector<AnfNodePtr> KernelGraph::outputs() const {
   return std::vector<AnfNodePtr>(1, graph_output);
 }
 
-void KernelGraph::EnqueueReadyNodes(const AnfNodePtr &node, std::queue<AnfNodePtr> *visit_queue,
+void KernelGraph::EnqueueReadyNodes(const AnfNodePtr &node, std::deque<AnfNodePtr> *visit_queue,
                                     mindspore::HashSet<AnfNodePtr> *visited_nodes, bool comm_first) {
   MS_EXCEPTION_IF_NULL(visit_queue);
   MS_EXCEPTION_IF_NULL(visited_nodes);
@@ -225,35 +225,44 @@ void KernelGraph::EnqueueReadyNodes(const AnfNodePtr &node, std::queue<AnfNodePt
         EnqueueReadyNodes(next_node, visit_queue, visited_nodes);
       } else if ((is_comm_node && comm_first) || (!is_comm_node && !comm_first)) {
         MS_LOG(DEBUG) << "Visit node:" << next_node->DebugString();
-        visit_queue->push(next_node);
+        //visit_queue->push_back(next_node);
+        visit_queue->push_front(next_node);
       } else {
         active_nodes.emplace_back(next_node);
       }
     }
   }
   for (auto &active_node : active_nodes) {
-    visit_queue->push(active_node);
+    //visit_queue->push_back(active_node);
+    visit_queue->push_front(active_node);
   }
 }
 
 void KernelGraph::SetExecOrderByDefault() {
-  std::queue<AnfNodePtr> seed_nodes;
-  UpdateNodeEdgeList(&seed_nodes);
+  std::queue<AnfNodePtr> init_seed_nodes;
+  UpdateNodeEdgeList(&init_seed_nodes);
   execution_order_.clear();
   mindspore::HashSet<AnfNodePtr> visited_nodes;
-  std::queue<AnfNodePtr> ready_nodes;
-  std::queue<AnfNodePtr> delay_comm_stack;
-  std::queue<AnfNodePtr> ready_comm_descendants;
-  std::queue<AnfNodePtr> *handle_queue_ptr;
+  std::deque<AnfNodePtr> ready_nodes;
+  std::queue<AnfNodePtr> delay_comm_nodes;
+  std::deque<AnfNodePtr> ready_comm_descendants;
+  std::deque<AnfNodePtr> *handle_queue_ptr;
   std::string optimized_comm_group;
-  while (!seed_nodes.empty() || !delay_comm_stack.empty()) {
+  std::deque<AnfNodePtr> seed_nodes;
+  while(!init_seed_nodes.empty()) {
+    auto node = init_seed_nodes.front();
+    EnqueueReadyNodes(node, &seed_nodes, &visited_nodes, false);
+    init_seed_nodes.pop();
+  }
+
+  while (!seed_nodes.empty() || !delay_comm_nodes.empty()) {
     // seed nodes first, then delay comm nodes
     if (seed_nodes.empty()) {
-      EnqueueReadyNodes(delay_comm_stack.front(), &ready_comm_descendants, &visited_nodes, false);
-      delay_comm_stack.pop();
+      EnqueueReadyNodes(delay_comm_nodes.front(), &ready_comm_descendants, &visited_nodes, false);
+      delay_comm_nodes.pop();
     } else {
-      ready_nodes.push(seed_nodes.front());
-      seed_nodes.pop();
+      ready_nodes.push_back(seed_nodes.front());
+      seed_nodes.pop_front();
     }
     // comm descendant first, then common queue
     while (!ready_nodes.empty() || !ready_comm_descendants.empty()) {
@@ -261,11 +270,11 @@ void KernelGraph::SetExecOrderByDefault() {
       if (ready_comm_descendants.empty()) {
         handle_queue_ptr = &ready_nodes;
         node = ready_nodes.front();
-        ready_nodes.pop();
+        ready_nodes.pop_front();
       } else {
         handle_queue_ptr = &ready_comm_descendants;
         node = ready_comm_descendants.front();
-        ready_comm_descendants.pop();
+        ready_comm_descendants.pop_front();
       }
       // add execute node
       MS_EXCEPTION_IF_NULL(node);
@@ -277,17 +286,17 @@ void KernelGraph::SetExecOrderByDefault() {
       bool optimize_comm = NeedOptimize(node, optimized_comm_group);
       if (optimize_comm) {
         optimized_comm_group = GetNodeGroup(node);
-        while (!delay_comm_stack.empty()) {
-          EnqueueReadyNodes(delay_comm_stack.front(), &ready_comm_descendants, &visited_nodes, false);
-          delay_comm_stack.pop();
+        while (!delay_comm_nodes.empty()) {
+          EnqueueReadyNodes(delay_comm_nodes.front(), &ready_comm_descendants, &visited_nodes, false);
+          delay_comm_nodes.pop();
         }
-        delay_comm_stack.push(node);
+        delay_comm_nodes.push(node);
       } else if (is_comm) {
-        if (delay_comm_stack.size() > 1) {
-          EnqueueReadyNodes(delay_comm_stack.front(), &ready_comm_descendants, &visited_nodes, false);
-          delay_comm_stack.pop();
+        if (delay_comm_nodes.size() > 1) {
+          EnqueueReadyNodes(delay_comm_nodes.front(), &ready_comm_descendants, &visited_nodes, false);
+          delay_comm_nodes.pop();
         }
-        delay_comm_stack.push(node);
+        delay_comm_nodes.push(node);
       } else {
         EnqueueReadyNodes(node, handle_queue_ptr, &visited_nodes);
       }
