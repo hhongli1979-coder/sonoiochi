@@ -75,7 +75,7 @@ def test_two_matmul():
 
     context.set_auto_parallel_context(device_num=8, global_rank=0)
     strategy1 = ((1, 1), (1, 8))
-    strategy2 = ((4, 2), (2, 1))
+    strategy2 = ((1, 1), (1, 8))
     strategy3 = ((1, 8), (8, 1))
     strategy4 = ((2, 4), (4, 1))
     net = GradWrap(NetWithLoss(Net2(strategy1, strategy2, strategy3, strategy4).add_flags_recursive(fp16=True)))
