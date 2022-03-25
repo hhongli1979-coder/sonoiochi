@@ -17,6 +17,25 @@ import pandas
 import yr
 import mindspore.pandas.backend.eager.ds_partition as partition
 
+def check_args(args):
+    mod_args = []
+    for arg in args:
+        if isinstance(arg, tuple) and arg[0] == 'mpd_data':
+            arg = arg[1]
+        mod_args.append(arg)
+    return mod_args
+
+
+def check_kwargs(kwargs):
+    mod_kwargs = {}
+    for key in kwargs.keys():
+        value = kwargs[key]
+        if isinstance(value, tuple) and value[0] == 'mpd_data':
+            value = value[1]
+        mod_args[key] = value
+    return mod_kwargs
+
+
 #-------------------------------
 # Single data remote functions
 #-------------------------------
@@ -24,6 +43,8 @@ import mindspore.pandas.backend.eager.ds_partition as partition
 def _remote_apply_func(data, func, *args, **kwargs):
     if isinstance(data, tuple) and data[0] == 'mpd_data':
         data = data[1]
+    args = check_args(args)
+    kwargs = check_kwargs(kwargs)
     output = func(data, *args, **kwargs)
     if output is None:
         meta_data = partition.RemoteMetaData.create_meta_data(data)
@@ -53,6 +74,10 @@ def _remote_apply_queue(data, func_id_list):
 def _remote_groupby_apply_func(data, func, keys_data, *args, **kwargs):
     if isinstance(data, tuple) and data[0] == 'mpd_data':
         data = data[1]
+    if isinstance(keys_data, tuple) and keys_data[0] == 'mpd_data':
+        keys_data = keys_data[1]
+    args = check_args(args)
+    kwargs = check_kwargs(kwargs)
     output = func(data, keys_data)
     meta_data = partition.RemoteMetaData.create_meta_data(output)
     return "mpd_data", output, meta_data
