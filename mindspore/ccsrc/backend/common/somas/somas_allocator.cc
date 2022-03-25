@@ -43,6 +43,11 @@ bool SomasAllocator::AllocateSingleBlock(DeviceContext &device_context, std::vec
     max_graph_size = std::max(max_graph_size, graph->somas_total_mem_size());
   }
 
+  if (max_graph_size == 0) {
+    MS_LOG(INFO) << "SOMAS total memory size is 0 in all graph.";
+    return true;
+  }
+
   auto memory_block = std::make_shared<MemoryBlock>(0, max_graph_size);
   memory_block_list_.push_back(memory_block);
   auto ret = MallocDeviceMemory(device_context);
@@ -90,6 +95,11 @@ bool SomasAllocator::UpdateTensorDevicePtr(std::vector<KernelGraph *> graphs) {
 
 bool SomasAllocator::UpdateTensorDevicePtr(KernelGraph *graph) {
   MS_EXCEPTION_IF_NULL(graph);
+  if (graph->somas_total_mem_size() == 0) {
+    MS_LOG(INFO) << "SOMAS total memory size is 0 in graph " << graph->graph_id();
+    return true;
+  }
+
   auto kernels = graph->execution_order();
   for (auto &kernel : kernels) {
     auto kernel_info = dynamic_cast<device::KernelInfo *>(kernel->kernel_info());
@@ -202,6 +212,10 @@ void SomasAllocator::MergeBlocks(std::vector<BlockPtr> &block_list, std::stack<B
 
 void SomasAllocator::GatherBlocks(std::vector<KernelGraph *> &graphs, std::vector<BlockPtr> &block_list) const {
   for (auto &graph : graphs) {
+    if (graph->somas_total_mem_size() == 0) {
+      continue;
+    }
+
     auto kernels = graph->execution_order();
     for (auto &kernel : kernels) {
       auto kernel_info = dynamic_cast<device::KernelInfo *>(kernel->kernel_info());
