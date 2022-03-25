@@ -381,35 +381,81 @@ def test_groupby():
 
     def test_gb_only(df):
         return df.groupby(by=by_keys)
+
     def test_gb_count(df):
         return df.groupby(by=by_keys).count()
+
     def test_gb_size(df):
         return df.groupby(by=by_keys).size()
+
     def test_gb_min(df):
         return df.groupby(by=by_keys).min()
+
     def test_gb_max(df):
         return df.groupby(by=by_keys).max()
+
     def test_gb_sum(df):
         return df.groupby(by=by_keys).sum()
+
     def test_gb_prod(df):
         return df.groupby(by=by_keys).prod()
+
     def test_gb_mean(df):
         return df.groupby(by=by_keys).mean()
+
     def test_gb_cumsum(df):
         return df.groupby(by=by_keys).cumsum()
+
     def test_gb_median(df):
         return df.groupby(by=by_keys).median()
 
+    def test_gb_size_2(df):
+        return df.groupby(by=by_keys, as_index=False).size()
+
+    def test_gb_count_2(df):
+        return df.groupby(by=by_keys, as_index=False).count()
+
+    def test_gb_min_2(df):
+        return df.groupby(by=by_keys, as_index=False).min()
+
+    def test_gb_sum_2(df):
+        return df.groupby(by=by_keys, as_index=False).sum()
+
+    def test_gb_prod_2(df):
+        return df.groupby(by=by_keys, as_index=False).prod()
+
+    def test_gb_mean_2(df):
+        return df.groupby(by=by_keys, as_index=False).mean()
+
+    def test_gb_cumsum_2(df):
+        x = df.groupby(by=by_keys, as_index=False).cumsum()
+        return x
+
+    def test_gb_median_2(df):
+        x = df.groupby(by=by_keys, as_index=False).median()
+        return x
+
     by_keys = 'A'
     ##error saying DataFrameGroupBy doesn' thave method to_numpy ## TESTUTIL.compare(test_gb_only)
-    TESTUTIL.compare(test_gb_count)
-    #TESTUTIL.compare(test_gb_size)
-    #TESTUTIL.compare(test_gb_min)
-    #TESTUTIL.compare(test_gb_max)
+    # TESTUTIL.compare(test_gb_count)
+    TESTUTIL.compare(test_gb_size)
+    TESTUTIL.compare(test_gb_min)
+    TESTUTIL.compare(test_gb_max)
     TESTUTIL.compare(test_gb_sum)
-    #TESTUTIL.compare(test_gb_prod)
-    #TESTUTIL.compare(test_gb_cumsum)
-    #TESTUTIL.compare(test_gb_median)
+    TESTUTIL.compare(test_gb_prod)
+    TESTUTIL.compare(test_gb_mean)
+    TESTUTIL.compare(test_gb_cumsum)
+    TESTUTIL.compare(test_gb_median)
+    TESTUTIL.compare(test_gb_count_2)
+    TESTUTIL.compare(test_gb_min_2)
+    TESTUTIL.compare(test_gb_sum_2)
+    TESTUTIL.compare(test_gb_prod_2)
+    by_keys = ['A']
+    TESTUTIL.compare(test_gb_size_2)
+    TESTUTIL.compare(test_gb_mean_2)
+    TESTUTIL.compare(test_gb_cumsum_2)
+    TESTUTIL.compare(test_gb_median_2)
+
 
 def test_groupby_grouper():
     def test_gb_count(df):

@@ -57,21 +57,22 @@ class QueryCompiler:
     ):
         by_dataframe = None
         by_names = None
-        drop = False
+        drop = as_index
         if hashable(by) and not isinstance(by, pandas.Grouper):
-            drop = by in input_dataframe.columns
             if axis == 0 and by in input_dataframe.columns:
                 by_dataframe = input_dataframe.backend_frame.get_columns(by)
                 by_names = by
             else:
                 raise NotImplementedError("Current groupby doesn't support the single key not in the columns.")
         elif isinstance(by, list):
+            if not isinstance(input_dataframe, mpd.DataFrame):
+                raise NotImplementedError(f"Current Groupby doesn't support input type {type(input_dataframe)}.")
             # Implementing all by in the dataframe columns
             if axis == 0 and all((hashable(b) and b in input_dataframe.columns) for b in by):
                 by_dataframe = input_dataframe.backend_frame.get_columns(by)
                 by_names = by
-            drop = True
         elif isinstance(by, pandas.Grouper):
+            drop = True
             pass
         else:
             raise NotImplementedError(f"Current DataFrame groupby doesn't support {type(by)} type keys.")
@@ -169,20 +170,54 @@ class QueryCompiler:
         input_dataframe: DataFrameGroupBy type
         """
         map_func, reduce_func = get_groupby_reduce_functions(groupby_method_name, by_names)
-        if drop:
+        if axis == 0:  # The value in argument `drop` is passed into `groupby_reduce()`.
             by_list = [by] if not isinstance(by, list) else by
-            if axis == 0:
-                masked_dataframe = cls.groupby_drop(input_dataframe, columns=by_list)
-            else:
-                masked_dataframe = cls.groupby_drop(input_dataframe, index=by_list)
-            frame = masked_dataframe.groupby_reduce(axis, by_dataframe, map_func, reduce_func, **kwargs)
+            masked_dataframe = cls.groupby_drop(input_dataframe, columns=by_list)
+            frame = masked_dataframe.groupby_reduce(axis, by_dataframe, drop, map_func, reduce_func, **kwargs)
+        elif drop:  # and axis == 1 or grouped by column(s)
+            by_list = [by] if not isinstance(by, list) else by
+            masked_dataframe = cls.groupby_drop(input_dataframe, index=by_list)
+            frame = masked_dataframe.groupby_reduce(axis, by_dataframe, drop, map_func, reduce_func, **kwargs)
         else:
-            frame = input_dataframe._backend_frame.groupby_reduce(axis, by_dataframe, map_func, reduce_func, **kwargs)
-        # Get the partitions in the first-column chunk
+            frame = input_dataframe._backend_frame.groupby_reduce(axis, by_dataframe, drop, map_func, reduce_func,
+                                                                  **kwargs)
+
+        """
+        Aggregate function `size()` needs a special handle. The output contains only the column name "size".
+        If the `groupby`'s argument as_index is set to False, then the output will include the grouping column.
+        For example:
+        if the input dataframe is
+
+        df = pd.DataFrame({'c1': [1, 2, 1, 3]})
+
+        The output of `df.groupby(by='c1').size()` is a Series shown below
+
+        c1
+        1  2
+        2  1
+        3  1
+        dtype: int64
+
+        The output of `df.groupby(by='c1', as_index=False).size()` is a DataFrame shown below
+
+           c1  size
+        0   2     2
+        1   4     2
+        2   6     2
+
+        """
+        squeeze = False
         if groupby_method_name == 'size':
-            frame = frame.mask(rows_index=None, columns_index=[0])
-        if isinstance(input_dataframe, mpd.groupby.SeriesGroupBy) or groupby_method_name == 'size':
-            result = mpd.Series(backend_frame=frame.squeeze())
+            if drop:
+                frame = frame.mask(rows_index=None, columns_index=[0])
+                squeeze = True
+            else:
+                frame = frame.mask(rows_index=None, columns_index=[0, 1])
+                map_func = ff.rename(columns={0: 'size'})
+                frame = frame.fold(map_func, axis=1)
+
+        if isinstance(input_dataframe, mpd.groupby.SeriesGroupBy) or squeeze:
+                result = mpd.Series(backend_frame=frame.squeeze())
         else:
             result = mpd.DataFrame(backend_frame=frame)
         return result
@@ -547,7 +582,8 @@ class QueryCompiler:
 
     @classmethod
     def groupby_default_to_pandas(cls, input_dataframe, groupby_method_name, **kwargs):
-        pandas_groupbyframe = input_dataframe._backend_frame.to_pandas().groupby(input_dataframe._by)
+        pandas_groupbyframe = input_dataframe._backend_frame.to_pandas().groupby(input_dataframe._by,
+                                                                                 as_index=input_dataframe._drop)
 
         for param_name, param in kwargs.items():
             if hasattr(param, "backend_frame"):
