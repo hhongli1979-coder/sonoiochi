@@ -1,0 +1,233 @@
+/**
+ * Copyright 2022 Huawei Technologies Co., Ltd
+
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+
+ * http://www.apache.org/licenses/LICENSE-2.0
+
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+*/
+
+#include "backend/common/somas/somas_allocator.h"
+
+namespace mindspore {
+namespace somas {
+bool SomasAllocator::Allocate(DeviceContext &device_context, std::vector<KernelGraph *> graphs) {
+  if (graphs.empty()) {
+    return true;
+  }
+
+  if (AllocateSingleBlock(device_context, graphs)) {
+    MS_LOG(INFO) << "Allocate device memory from single block success, block start address:" << graphs[0]->graph_id()
+                 << ", size:" << graphs[0]->graph_id();
+  } else if (AllocateMultiBlock(device_context, graphs)) {
+    MS_LOG(INFO) << "Allocate device memory from multi block success, block info:" << graphs[0]->graph_id()
+                 << ", size:" << graphs[0]->graph_id();
+  } else {
+    MS_LOG(INFO) << "Allocate device memory failed, block info:" << graphs[0]->graph_id()
+                 << ", size:" << graphs[0]->graph_id();
+    return false;
+  }
+  return true;
+}
+
+bool SomasAllocator::AllocateSingleBlock(DeviceContext &device_context, std::vector<KernelGraph *> graphs) {
+  uint64_t max_graph_size = 0;
+  for (auto &graph : graphs) {
+    max_graph_size = std::max(max_graph_size, graph->somas_total_mem_size());
+  }
+
+  auto memory_block = std::make_shared<MemoryBlock>(0, max_graph_size);
+  memory_block_list_.push_back(memory_block);
+  auto ret = MallocDeviceMemory(device_context);
+  if (!ret) {
+    MS_LOG(INFO) << "Allocate device memory from single block failed, max size of all graph is " << max_graph_size;
+    memory_block_list_.clear();
+    offset_block_map_.clear();
+    return false;
+  }
+  return UpdateTensorDevicePtr(graphs);
+}
+
+bool SomasAllocator::MallocDeviceMemory(DeviceContext &device_context) {
+  std::sort(memory_block_list_.begin(), memory_block_list_.end(), [](MemoryBlockPtr &block1, MemoryBlockPtr &block2) {
+    return (block1->size_ > block2->size_) ||
+           ((block1->size_ == block2->size_) && (block1->start_offset_ < block2->start_offset_));
+  });
+
+  bool ret = true;
+  for (auto &block : memory_block_list_) {
+    auto device_addr = device_context.CreateDeviceAddress(nullptr, block->size_, kOpFormat_DEFAULT, kNumberTypeInt8,
+                                                          {static_cast<long>(block->size_)});
+    ret = device_context.AllocateMemory(reinterpret_cast<DeviceAddress *const>(&device_addr), block->size_);
+    if (!ret) {
+      MS_LOG(ERROR) << "Failed to malloc device memory, block start offset: " << block->start_offset_
+                    << " size: " << block->size_;
+      return false;
+    }
+    block->device_address_ = device_addr;
+    offset_block_map_[block->start_offset_] = block;
+  }
+  return ret;
+}
+
+bool SomasAllocator::UpdateTensorDevicePtr(std::vector<KernelGraph *> graphs) {
+  bool ret = true;
+  for (auto &graph : graphs) {
+    ret = UpdateTensorDevicePtr(graph);
+    if (!ret) {
+      MS_LOG(ERROR) << "Update tensor device ptr failed for graph " << graph->graph_id();
+    }
+  }
+  return ret;
+}
+
+bool SomasAllocator::UpdateTensorDevicePtr(KernelGraph *graph) {
+  MS_EXCEPTION_IF_NULL(graph);
+  auto kernels = graph->execution_order();
+  for (auto &kernel : kernels) {
+    auto kernel_info = dynamic_cast<device::KernelInfo *>(kernel->kernel_info());
+    // get output address
+    auto output_addr_list = kernel_info->output_address_list();
+    for (size_t i = 0; i < output_addr_list.size(); i++) {
+      auto somas_offset = kernel_info->somas_output_offset_list()[i];
+      auto device_addr = output_addr_list[i];
+      auto size = 0;
+      if (size > 0) {
+        auto device_ptr = GetDevicePtr(somas_offset);
+        auto ori_dev_ptr = device_addr->GetPtr();
+        if (ori_dev_ptr != nullptr) {
+          MS_LOG(INFO) << "Overwrite " << kernel->fullname_with_scope() << "'s output" << i << "'s device ptr from "
+                       << ori_dev_ptr << " to " << device_addr;
+        }
+        device_addr->set_ptr(device_ptr);
+      }
+    }
+
+    // update workspace device address
+    auto workspace_addr_list = kernel_info->workspace_address_list();
+    for (size_t i = 0; i < workspace_addr_list.size(); i++) {
+      auto somas_offset = kernel_info->somas_workspace_offset_list()[i];
+      auto device_addr = workspace_addr_list[i];
+      auto size = 0;  //@todo
+      if (size > 0) {
+        auto device_ptr = GetDevicePtr(somas_offset);
+        auto ori_dev_ptr = device_addr->GetPtr();
+        if (ori_dev_ptr != nullptr) {
+          MS_LOG(INFO) << "Overwrite " << kernel->fullname_with_scope() << "'s workspace" << i << "'s device ptr from "
+                       << ori_dev_ptr << " to " << device_addr;
+        }
+        device_addr->set_ptr(device_ptr);
+      }
+    }
+  }
+
+  // add device address to graph to increase device address share ptr refcount
+  // memory will be free when device address ptr deconstruct
+  for (auto &block : memory_block_list_) {
+    graph->AddToSomasDeviceAddrList(block->device_address_);
+  }
+
+  return true;
+}
+
+void *SomasAllocator::GetDevicePtr(int64_t offset) {
+  auto iter = offset_block_map_.upper_bound(offset);
+  if (iter == offset_block_map_.begin()) {
+    MS_LOG(ERROR) << "Can't find offset block for offset " << offset;
+    return nullptr;
+  }
+
+  iter--;
+  auto block = iter->second;
+  auto offset_in_block = offset - block->start_offset_;
+  void *start_ptr = const_cast<void *>(block->device_address_->GetPtr());
+  auto device_ptr = static_cast<int8_t *>(start_ptr) + offset_in_block;
+  return static_cast<void *>(device_ptr);
+}
+
+bool SomasAllocator::AllocateMultiBlock(DeviceContext &device_context, std::vector<KernelGraph *> graphs) {
+  std::vector<BlockPtr> block_list;
+  GatherBlocks(graphs, block_list);
+  std::stack<BlockPtr> merged_blocks;
+  MergeBlocks(block_list, merged_blocks);
+  while (!merged_blocks.empty()) {
+    auto block = merged_blocks.top();
+    merged_blocks.pop();
+    auto mem_block = std::make_shared<MemoryBlock>(block->start_offset_, block->size_);
+    memory_block_list_.push_back(mem_block);
+  }
+  auto ret = MallocDeviceMemory(device_context);
+  if (!ret) {
+    MS_LOG(INFO) << "Allocate device memory from multi block failed.";
+    PrintMemBlockInfo();
+    memory_block_list_.clear();
+    offset_block_map_.clear();
+    return false;
+  }
+  PrintMemBlockInfo();
+  return UpdateTensorDevicePtr(graphs);
+}
+
+void SomasAllocator::PrintMemBlockInfo() {
+  MS_LOG(INFO) << "Memory block info:";
+  for (auto &mem_block : this->memory_block_list_) {
+    MS_LOG(INFO) << "start: " << mem_block->start_offset_ << " end: " << mem_block->end_offset_
+                 << " size: " << mem_block->size_ << " device ptr: " << mem_block->device_address_->GetPtr();
+  }
+}
+
+void SomasAllocator::MergeBlocks(std::vector<BlockPtr> &block_list, std::stack<BlockPtr> &merged_blocks) const {
+  std::sort(block_list.begin(), block_list.end(), [](BlockPtr &block1, BlockPtr &block2) {
+    return (block1->start_offset_ < block2->start_offset_) ||
+           ((block1->start_offset_ == block2->start_offset_) && (block1->end_offset_ < block2->end_offset_));
+  });
+  merged_blocks.push(block_list[0]);
+  for (size_t i = 1; i < block_list.size(); i++) {
+    BlockPtr &top = merged_blocks.top();
+    BlockPtr &block = block_list[i];
+    if (block->start_offset_ > top->end_offset_) {
+      merged_blocks.push(block);
+    } else if (block->end_offset_ > top->end_offset_) {
+      top->end_offset_ = block->end_offset_;
+    }
+  }
+}
+
+void SomasAllocator::GatherBlocks(std::vector<KernelGraph *> &graphs, std::vector<BlockPtr> &block_list) const {
+  for (auto &graph : graphs) {
+    auto kernels = graph->execution_order();
+    for (auto &kernel : kernels) {
+      auto kernel_info = dynamic_cast<device::KernelInfo *>(kernel->kernel_info());
+
+      auto output_addr_list = kernel_info->output_address_list();
+      for (size_t i = 0; i < output_addr_list.size(); i++) {
+        auto somas_offset = kernel_info->somas_output_offset_list()[i];
+        auto size = 0;
+        if (size > 0) {
+          auto block = std::make_shared<Block>(somas_offset, size);
+          block_list.push_back(block);
+        }
+      }
+
+      auto workspace_addr_list = kernel_info->workspace_address_list();
+      for (size_t i = 0; i < workspace_addr_list.size(); i++) {
+        auto somas_offset = kernel_info->somas_workspace_offset_list()[i];
+        auto device_addr = workspace_addr_list[i];
+        auto size = 0;  //@todo
+        if (size > 0) {
+          auto block = std::make_shared<Block>(somas_offset, size);
+          block_list.push_back(block);
+        }
+      }
+    }
+  }
+}
+}  // namespace somas
+}  // namespace mindspore

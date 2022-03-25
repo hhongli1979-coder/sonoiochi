@@ -47,7 +47,7 @@ class Somas {
   Somas &operator=(const Somas &) = delete;
   ~Somas() { mem_base_addr_ = nullptr; }
 
-  bool Allocate(const KernelGraph *graph);
+  bool Allocate(KernelGraph *graph);
   const size_t GetTotalMemSize() const { return mem_offset_; }
   void set_mem_base_addr(uint8_t *mem_base_addr) { mem_base_addr_ = mem_base_addr; }
   uint8_t *GetNodeOutputPtr(const AnfNodePtr &node, size_t index) const;
@@ -183,7 +183,7 @@ class Somas {
   void CommonSpecNodeProcess(const KernelGraph *graph);
   size_t GetNodeOutputOffset(const AnfNodePtr &node, size_t index) const;
   size_t GetNodeWorkSpaceOffset(const AnfNodePtr &node, size_t index) const;
-  bool SaveSomasResultToGraph(const session::KernelGraph *graph);
+  bool SaveSomasResultToGraph(session::KernelGraph *graph);
 
  protected:
   std::vector<SomasParameterPtr> parameters_list_;

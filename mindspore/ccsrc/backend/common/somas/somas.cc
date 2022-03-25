@@ -141,7 +141,7 @@ bool Somas::ConfigSomas(const session::KernelGraph *graph) {
   return true;
 }
 
-bool Somas::Allocate(const session::KernelGraph *graph) {
+bool Somas::Allocate(session::KernelGraph *graph) {
   MS_LOG(INFO) << "Somas Allocate start...";
   auto ret = ConfigSomas(graph);
   if (!ret) {
@@ -250,7 +250,7 @@ bool Somas::SaveSomasResult(const session::KernelGraph *graph) {
   return true;
 }
 
-bool Somas::SaveSomasResultToGraph(const session::KernelGraph *graph) {
+bool Somas::SaveSomasResultToGraph(session::KernelGraph *graph) {
   auto &execution_nodes = graph->execution_order();
   for (auto &node : execution_nodes) {
     auto kernel_mod = AnfAlgo::GetKernelMod(node);
@@ -264,6 +264,7 @@ bool Somas::SaveSomasResultToGraph(const session::KernelGraph *graph) {
       AnfAlgo::SetSomasWorkspaceOffset(offset, size, node.get());
     }
   }
+  graph->SetSomasTotalMemSize(mem_offset_);
   return true;
 }
 
@@ -885,7 +886,7 @@ void Somas::SummaryInputProcess(const session::KernelGraph *graph) {
 
 void Somas::GraphOutputProcess() {
   size_t count = 0;
-  for(auto &tensor:tensors_list_) {
+  for (auto &tensor : tensors_list_) {
     if (tensor->type_ == kOutputOnly) {
       tensor->aligned_size_ = 0;
       count++;

@@ -59,6 +59,8 @@ class BACKEND_EXPORT KernelGraph : public FuncGraph {
     inputs_ = std::make_shared<std::vector<AnfNodePtr>>();
     execution_order_ = {};
     mem_reuse_exec_order_ = {};
+    somas_total_mem_size_ = 0;
+    somas_device_address_list_ = {};
     executable_ = true;
     summary_node_exist_ = false;
     stream_distinction_label_ = kInvalidDistincLabel;
@@ -70,6 +72,8 @@ class BACKEND_EXPORT KernelGraph : public FuncGraph {
     child_graph_result_ = graph.child_graph_result_;
     execution_order_ = graph.execution_order_;
     mem_reuse_exec_order_ = graph.mem_reuse_exec_order_;
+    somas_total_mem_size_ = graph.somas_total_mem_size_;
+    somas_device_address_list_ = graph.somas_device_address_list_;
     graph_id_ = graph.graph_id_;
     device_target_ = graph.device_target_;
     stream_distinction_label_ = graph.stream_distinction_label_;
@@ -449,6 +453,14 @@ class BACKEND_EXPORT KernelGraph : public FuncGraph {
   AnfNodePtrList front_outputs() const { return front_outputs_; }
   void set_front_outputs(const AnfNodePtrList &outputs) { front_outputs_ = outputs; }
 
+  // somas total memory size
+  uint64_t somas_total_mem_size() const { return somas_total_mem_size_; }
+  void SetSomasTotalMemSize(uint64_t size) { somas_total_mem_size_ = size; }
+  // somas tensor address list operation
+  device::DeviceAddressPtrList somas_device_address_list() const { return somas_device_address_list_; }
+  void ClearSomasDeviceAddrList() { somas_device_address_list_.clear(); }
+  void AddToSomasDeviceAddrList(const device::DeviceAddressPtr &addr) { somas_device_address_list_.push_back(addr); }
+
  private:
   // remove value node form graph
   bool RemoveValueNodeFromGraph(const ValueNodePtr &value_node);
@@ -476,7 +488,9 @@ class BACKEND_EXPORT KernelGraph : public FuncGraph {
   std::shared_ptr<std::vector<AnfNodePtr>> inputs_;
   std::vector<AnfNodePtr> child_graph_result_;
   std::vector<CNodePtr> execution_order_;
+  uint64_t somas_total_mem_size_;
   std::vector<CNodePtr> mem_reuse_exec_order_;
+  device::DeviceAddressPtrList somas_device_address_list_;
   uint32_t graph_id_;
   uint32_t stream_distinction_label_;
   DeviceType device_target_;
