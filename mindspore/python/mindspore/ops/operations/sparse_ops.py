@@ -20,8 +20,8 @@
 
 from ..._checkparam import Validator as validator
 from ...common import dtype as mstype
-from ..primitive import PrimitiveWithInfer, prim_attr_register
-
+from ..primitive import Primitive,PrimitiveWithInfer, prim_attr_register
+from ..._checkparam import Rel
 
 class SparseToDense(PrimitiveWithInfer):
     """
@@ -185,3 +185,12 @@ class SparseTensorDenseMatmul(PrimitiveWithInfer):
                'dtype': values['dtype'],
                'value': None}
         return out
+class SparseConcat(Primitive):
+    @prim_attr_register
+    def __init__(self,concat_dim=0,N=1):
+        """Initialize SparseConcat."""
+        self.add_prim_attr("cust_aicpu", self.name)
+        self.init_prim_io_names(inputs=['indices', 'values', 'shapes'], outputs=['y_indices','y_values','y_shape'])
+        validator.check_value_type("concat_dim",concat_dim, [int], self.name)
+        validator.check_value_type("N",N, [int], self.name)
+        validator.check_number("N", N, 1, Rel.GT, self.name)
