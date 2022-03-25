@@ -177,7 +177,7 @@ Boost能够自动加速网络，如减少BN/梯度冻结/累积梯度等。
 
     .. py:method:: build_gc_params_group(params_dict, parameters)
 
-        构建网络权重的dict。
+        梯度中心化的参数组。
 
         **参数：**
 
