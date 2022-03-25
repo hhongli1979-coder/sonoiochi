@@ -24,6 +24,7 @@
 #include "backend/common/session/session_factory.h"
 #include "runtime/pynative/op_executor.h"
 #include "backend/common/optimizer/helper.h"
+#include "backend/common/somas/somas_allocator.h"
 #include "pipeline/pynative/pynative_execute.h"
 #include "pipeline/jit/action.h"
 #include "pipeline/jit/parse/data_converter.h"
@@ -467,6 +468,30 @@ void MindRTBackend::ProcessNotSupportCnode(const FuncGraphPtr &func_graph,
   }
 }
 
+void MindRTBackend::AllocateSomasMemory() {
+  std::map<DeviceContext *, std::vector<KernelGraph *>> context_graphs_map;
+  for (const auto &graph_id_to_context : graph_id_to_device_context_) {
+    auto context = graph_id_to_context.second;
+    auto graph = graph_compiler_->Fetch(graph_id_to_context.first);
+    auto iter = context_graphs_map.find(context);
+    if (iter == context_graphs_map.end()) {
+      context_graphs_map[context] = {graph.get()};
+    } else {
+      iter->second.push_back(graph.get());
+    }
+  }
+
+  for (auto &iter : context_graphs_map) {
+    auto context = iter.first;
+    auto graphs = iter.second;
+    auto somas_allocator = std::make_shared<somas::SomasAllocator>();
+    bool ret = somas_allocator->Allocate(*context, graphs);
+    if (!ret) {
+      MS_LOG(WARNING) << "Failed to allocate memory for somas offset on " << context->device_context_key().device_name_;
+    }
+  }
+}
+
 const ActorInfo &MindRTBackend::CompileGraphs(const FuncGraphPtr &func_graph) {
   MS_EXCEPTION_IF_NULL(graph_compiler_);
   MS_EXCEPTION_IF_NULL(func_graph);
@@ -504,6 +529,10 @@ const ActorInfo &MindRTBackend::CompileGraphs(const FuncGraphPtr &func_graph) {
     ProcessNotSupportCnode(func_graph, device_context->GetDeviceType(), mindspore::device::DeviceType::kCPU);
     CompileSubGraph(func_graph);
   }
+
+  // try to allocate device memory for somas
+  // @todo check context set
+  AllocateSomasMemory();
 
   // Construct the graph compiler info.
   auto graph_compiler_info = ConstructGraphCompilerInfo(root_graph);

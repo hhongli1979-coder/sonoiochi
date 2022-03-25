@@ -19,7 +19,7 @@
 
 namespace mindspore {
 namespace device {
-namespace ascend {
+namespace gpu {
 bool GPUSomas::initialize() { return true; }
 
 std::string GPUSomas::GetDeviceName() const { return "GPU"; }
@@ -38,6 +38,6 @@ bool GPUSomas::InitDevSpecControlInfo(const session::KernelGraph *graph) { retur
 
 bool GPUSomas::DevSpecNodeProcess(const session::KernelGraph *graph) { return true; }
 
-}  // namespace ascend
+}  // namespace gpu
 }  // namespace device
 }  // namespace mindspore

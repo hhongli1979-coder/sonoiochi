@@ -21,7 +21,7 @@
 
 namespace mindspore {
 namespace device {
-namespace ascend {
+namespace cpu {
 using namespace somas;
 using namespace session;
 class CPUSomas : public Somas {
@@ -36,7 +36,7 @@ class CPUSomas : public Somas {
   bool InitDevSpecControlInfo(const KernelGraph *graph) override;
   bool DevSpecNodeProcess(const KernelGraph *graph) override;
 };
-}  // namespace ascend
+}  // namespace cpu
 }  // namespace device
 }  // namespace mindspore
 

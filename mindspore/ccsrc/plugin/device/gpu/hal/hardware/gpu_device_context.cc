@@ -26,6 +26,7 @@
 #include "plugin/device/gpu/hal/device/distribution/collective_init.h"
 #include "plugin/device/gpu/hal/device/gpu_device_manager.h"
 #include "plugin/device/gpu/hal/device/gpu_buffer_mgr.h"
+#include "plugin/device/gpu/hal/hardware/gpu_somas.h"
 #include "kernel/common_utils.h"
 #include "plugin/device/gpu/hal/device/gpu_common.h"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/cuda_common.h"
@@ -441,6 +442,20 @@ void GPUDeviceContext::SetOperatorInfo(const KernelGraphPtr &graph) const {
 void GPUDeviceContext::CreateKernel(const std::vector<CNodePtr> &nodes) const {
   SetKernelInfoBeforeCreateKernel(nodes);
   CreateGPUKernel(nodes);
+}
+
+void GPUDeviceContext::PreprocessBeforeRunGraph(const KernelGraphPtr &graph) const {
+  MS_EXCEPTION_IF_NULL(graph);
+  MS_LOG(INFO) << "Status record: start preprocess before run graph. graph id: " << graph->graph_id();
+  auto somas = std::make_shared<GPUSomas>();
+  bool ret = somas->Allocate(graph);
+  if (ret) {
+    MS_LOG(INFO) << "Somas allocate success for graph " << graph->graph_id()
+                 << " somas size: " << graph->somas_total_mem_size();
+  } else {
+    MS_LOG(WARNING) << "Somas allocate failed for graph " << graph->graph_id();
+  }
+  MS_LOG(INFO) << "Status record: end preprocess before run graph. graph id: " << graph->graph_id();
 }
 
 bool GPUDeviceContext::LaunchKernel(const CNodePtr &kernel, const std::vector<AddressPtr> &inputs,
