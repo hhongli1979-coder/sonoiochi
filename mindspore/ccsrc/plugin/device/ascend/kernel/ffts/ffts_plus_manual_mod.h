@@ -37,6 +37,7 @@ class FftsPlusManualMod : public FftsPlusKernelMod {
                                    const std::vector<AddressPtr> &outputs, uint32_t stream_id) override;
 
  protected:
+  void GetPreds(const KernelGraphPtr &ffts_subgraph, std::map<AnfNodePtr, std::set<AnfNodePtr>> &preds_map);
   mindspore::ge::model_runner::FftsPlusTaskInfo::CtxPtr GenAicAivCtx(const CNodePtr &node, size_t ctx_idx);
 
   std::map<AnfNodePtr, size_t> node_ctx_id_map_;
