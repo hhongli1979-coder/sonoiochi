@@ -181,10 +181,15 @@ struct KernelLaunchInfo {
   AddressPtrList workspaces_;
 };
 
+struct InitOpArgs {
+  std::map<uint32_t, tensor::TensorPtr> depend_tensor_map;
+  // Key for user data.
+  constexpr static char key[] = "InitOpArgs";
+};
+
 class KernelMod {
  public:
   KernelMod() {}
-  explicit KernelMod(const AnfNodePtr &anf_node_ptr) : anf_node_(anf_node_ptr) {}
   virtual ~KernelMod() = default;
 
   bool LaunchKernel(const KernelLaunchInfo &kernel_launch_address, void *stream_ptr) {
@@ -203,8 +208,7 @@ class KernelMod {
   virtual std::vector<size_t> GenParameters() { return {}; }
   virtual void ReleaseResource() {}
 
-  virtual void InferOp() {}
-  virtual void InitOp() {}
+  virtual void InitOp(const std::shared_ptr<InitOpArgs> &args) {}
   virtual void UpdateOp() {}
   void set_unique_name(const std::string &unique_name) { unique_name_ = unique_name; }
   void set_fullname(const std::string &fullname) { fullname_ = fullname; }
@@ -217,34 +221,21 @@ class KernelMod {
   const std::vector<AddressPtr> &GetOutputsAddr() const { return outputs_addr_; }
   void set_stream(StreamType stream) { stream_ = stream; }
   StreamType stream() const { return stream_; }
-  void SetAtomicCleanNodes(const std::vector<CNodePtr> &atomic_clean_node);
   // set true if need to update output's shape after launch in dynamic_shape, like Unique
   virtual bool IsNeedUpdateOp() { return is_need_updateop_; }
 
  protected:
-  void InferShape();
-  void GetDepndLists(const CNodePtr &cnode);
-  void UpdateOutputSizeList();
-  bool NeedSkipExecute(const CNodePtr &cnode);
-
   std::string kernel_name_;
   std::string unique_name_;
   std::string fullname_;
   bool is_monad_{false};
   StreamType stream_{nullptr};
-  AnfNodeWeakPtr anf_node_;
-  std::map<uint32_t, tensor::TensorPtr> depend_tensor_map_;
-  std::vector<CNodeWeakPtr> atomic_clean_nodes_;
   std::vector<size_t> input_size_list_;
   std::vector<size_t> output_size_list_;
   std::vector<size_t> workspace_size_list_;
-  std::set<uint32_t> depend_list_;
   bool is_need_updateop_ = false;
 
  private:
-  void InferShapeForNopNode(const AnfNodePtr &input_node);
-  bool InferShapeForDefiniteOutputNode(const CNodePtr &cnode);
-
   std::vector<AddressPtr> inputs_addr_;
   std::vector<AddressPtr> workspaces_addr_;
   std::vector<AddressPtr> outputs_addr_;

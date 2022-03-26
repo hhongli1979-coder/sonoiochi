@@ -43,26 +43,12 @@ void CheckDeviceSm(const KernelAttr &kernel_attr) {
   }
 }
 }  // namespace
-void NativeGpuKernelMod::InferOp() {
-  anf_node_ = kernel_node_.lock();
-  if (common::AnfAlgo::IsDynamicShape(kernel_node_.lock())) {
-    auto cnode = kernel_node_.lock();
-    if (NeedSkipExecute(cnode)) {
-      std::vector<TypeId> dtypes{common::AnfAlgo::GetOutputInferDataType(cnode, 0)};
-      common::AnfAlgo::SetOutputInferTypeAndShape(dtypes, {common::AnfAlgo::GetPrevNodeOutputInferShape(cnode, 0)},
-                                                  cnode.get());
-    } else {
-      KernelMod::InferShape();
-    }
-  }
-}
-
-void NativeGpuKernelMod::InitOp() {
+void NativeGpuKernelMod::InitOp(const std::shared_ptr<InitOpArgs> &args) {
   auto cnode = kernel_node_.lock();
   MS_EXCEPTION_IF_NULL(cnode);
-  KernelMod::GetDepndLists(cnode);
   if (!common::AnfAlgo::GetBooleanAttr(cnode, kAttrInputIsDynamicShape) &&
-      common::AnfAlgo::GetBooleanAttr(cnode, kAttrOutputIsDynamicShape) && depend_list_.empty()) {
+      common::AnfAlgo::GetBooleanAttr(cnode, kAttrOutputIsDynamicShape) &&
+      abstract::GetDependsFormMap(common::AnfAlgo::GetCNodeName(cnode), input_size_list_.size()).empty()) {
     return;
   }
 

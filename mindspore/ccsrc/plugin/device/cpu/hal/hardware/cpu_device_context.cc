@@ -28,6 +28,7 @@
 #include "backend/common/optimizer/optimizer.h"
 #include "backend/common/optimizer/pass_manager.h"
 #include "backend/common/optimizer/common_backend_optimization.h"
+#include "backend/common/optimizer/dynamic_shape/dynamic_shape_helper.h"
 #include "plugin/device/cpu/optimizer/insert_cast_cpu.h"
 #include "plugin/device/cpu/optimizer/insert_format_transform_op.h"
 #include "backend/common/pass/replace_node_by_proxy.h"
@@ -249,8 +250,8 @@ void CPUDeviceContext::UpdateDynamicShape(const CNodePtr &kernel) const {
 
   kernel::NativeCpuKernelMod *cpu_kernel = dynamic_cast<kernel::NativeCpuKernelMod *>(kernel_mod);
   MS_EXCEPTION_IF_NULL(cpu_kernel);
-  cpu_kernel->InferOp();
-  cpu_kernel->InitOp();
+  opt::dynamic_shape::InferOp(kernel);
+  cpu_kernel->InitOp(kernel->user_data<kernel::InitOpArgs>());
 }
 
 void CPUDeviceContext::PreprocessBeforeRunGraph(const KernelGraphPtr &graph) const {
