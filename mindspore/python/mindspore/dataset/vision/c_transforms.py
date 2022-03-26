@@ -1266,6 +1266,10 @@ class RandomCrop(ImageTensorOperation):
         >>> transforms_list = [decode_op, random_crop_op]
         >>> image_folder_dataset = image_folder_dataset.map(operations=transforms_list,
         ...                                                 input_columns=["image"])
+        >>> # crop videos
+        >>> video_frames = np.random.randint(0, 255, size=(32, 64, 64, 3), dtype=np.uint8)
+        >>> random_crop_op = c_vision.RandomCrop(32)
+        >>> video_frames = random_crop_op(video_frames)
     """
 
     @check_random_crop
