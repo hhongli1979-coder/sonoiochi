@@ -28,6 +28,8 @@
 #ifdef GPU_OPENCL
 #include "src/runtime/gpu/opencl/opencl_runtime.h"
 #endif
+#include "nnacl/kernel.h"
+#include "src/runtime/inner_allocator.h"
 
 namespace mindspore::lite {
 namespace {
@@ -174,6 +176,12 @@ int InnerContext::Init() {
   if (IsGpuEnabled()) {
     MS_LOG(DEBUG) << "GPU enabled.";
   }
+
+  GetExecEnv()->allocator = this->allocator.get();
+  GetExecEnv()->threadPool = this->thread_pool_;
+  GetExecEnv()->alloc = DefaultAllocatorMalloc;
+  GetExecEnv()->free = DefaultAllocatorFree;
+  GetExecEnv()->parallelLaunch = DefaultThreadPoolParallelLunch;
   return RET_OK;
 }
 
@@ -418,5 +426,32 @@ int ParallelLaunch(const Context *context, const Func &func, Content content, in
     return RET_NULL_PTR;
   }
   return pool->ParallelLaunch(func, content, task_num);
+}
+
+void *DefaultAllocatorMalloc(void *allocator, size_t sz) {
+  if (allocator == nullptr || sz == 0) {
+    MS_LOG(ERROR) << "in param invalid";
+    return nullptr;
+  }
+  auto default_allocator = static_cast<mindspore::DefaultAllocator *>(allocator);
+  return default_allocator->Malloc(sz);
+}
+
+void DefaultAllocatorFree(void *allocator, void *ptr) {
+  if (allocator == nullptr || ptr == nullptr) {
+    MS_LOG(ERROR) << "in param invalid";
+    return;
+  }
+  auto default_allocator = static_cast<mindspore::DefaultAllocator *>(allocator);
+  return default_allocator->Free(ptr);
+}
+
+int DefaultThreadPoolParallelLunch(void *threadPool, void *task, void *param, int taskNr) {
+  ThreadPool *pool = static_cast<ThreadPool *>(threadPool);
+  if (pool == nullptr) {
+    MS_LOG(ERROR) << "thread pool is nullptr";
+    return RET_NULL_PTR;
+  }
+  return pool->ParallelLaunch((Func)task, param, taskNr);
 }
 }  // namespace mindspore::lite

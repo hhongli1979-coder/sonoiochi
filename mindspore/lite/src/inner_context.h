@@ -128,6 +128,16 @@ struct InnerContext : public Context {
 };
 
 int ParallelLaunch(const Context *context, const Func &func, Content content, int task_num);
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+void *DefaultAllocatorMalloc(void *allocator, size_t sz);
+void DefaultAllocatorFree(void *allocator, void *ptr);
+int DefaultThreadPoolParallelLunch(void *threadPool, void *task, void *param, int taskNr);
+#ifdef __cplusplus
+}
+#endif
 }  // namespace mindspore::lite
 
 #endif  // MINDSPORE_LITE_SRC_INNER_CONTEXT_H
