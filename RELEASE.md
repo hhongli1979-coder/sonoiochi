@@ -1,3 +1,19 @@
+# MindSpore 1.7.0
+
+## MindSpore Lite 1.7.0 Release Notes
+
+### Major Features and Improvements
+
+#### Converter and runtime
+
+* [STABLE] Support dynamic shape model inference trained by MindSpore.
+* [DEMO] Support parallel predict on x86/ARM server.
+
+#### Post quantization
+
+* [STABLE] Post training quantization support dynamic quant.
+* [BETA] Support NVIDIA GPU quantization models.
+
 # MindSpore 1.6.0
 
 ## MindSpore 1.6.0 Release Notes
