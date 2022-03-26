@@ -3133,6 +3133,14 @@ test_case_other_ops = [
         'desc_inputs': [Tensor([2, 3], mstype.int32),
                         Tensor(1, mstype.float32)],
         'desc_bprop': [Tensor([[1, 1, 1], [1, 1, 1]], mstype.float32)]}),
+    ('CropAndResizeGradImage', {
+        'block': P.CropAndResizeGradImage(mstype.float32),
+        'desc_inputs': [Tensor(np.random.uniform(0, 10, size=(2, 5, 5, 2)).astype(np.float32)),
+                        Tensor(np.random.uniform(0, 1, size=(2, 4)).astype(np.float32)),
+                        Tensor(np.random.randint(0, 2, size=(2)).astype(np.int32)),
+                        Tensor(np.array([2, 10, 10, 2]).astype(np.int32))
+                        ],
+        'skip': ['backward']}),
 ]
 
 test_case_quant_ops = [
