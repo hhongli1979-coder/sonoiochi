@@ -32,7 +32,8 @@ namespace mindspore {
 namespace opt {
 class RunOpInsertTransData : public Pass {
  public:
-  RunOpInsertTransData() : Pass("insert_transdata_for_runop"), kernel_select_(std::make_shared<KernelSelect>()) {}
+  RunOpInsertTransData()
+      : Pass("insert_transdata_for_runop"), kernel_select_(std::make_shared<KernelSelect>()), input_size_(0) {}
   ~RunOpInsertTransData() override = default;
   bool Run(const FuncGraphPtr &graph) override;
 
