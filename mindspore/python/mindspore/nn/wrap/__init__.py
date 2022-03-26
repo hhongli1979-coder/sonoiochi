@@ -19,7 +19,8 @@ Use the Wrapper to combine the loss or build the training steps.
 """
 from .cell_wrapper import ForwardValueAndGrad, TrainOneStepCell, WithLossCell, WithGradCell, WithEvalCell, \
      ParameterUpdate, GetNextSingleOp, VirtualDatasetCellTriple, MicroBatchInterleaved, PipelineCell
-from .loss_scale import TrainOneStepWithLossScaleCell, DynamicLossScaleUpdateCell, FixedLossScaleUpdateCell
+from .loss_scale import TrainOneStepWithLossScaleCell, TrainOneStepWithLossScaleCellAndGradClip, \
+     DynamicLossScaleUpdateCell, FixedLossScaleUpdateCell
 from .grad_reducer import DistributedGradReducer
 from ..layer.timedistributed import TimeDistributed
 
@@ -35,6 +36,7 @@ __all__ = [
     "WithEvalCell",
     "GetNextSingleOp",
     "TrainOneStepWithLossScaleCell",
+    "TrainOneStepWithLossScaleCellAndGradClip",
     "DistributedGradReducer",
     "ParameterUpdate",
     "DynamicLossScaleUpdateCell",
