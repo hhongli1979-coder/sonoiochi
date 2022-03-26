@@ -52,7 +52,9 @@ class LogWriterImpl {
   void WriteAndThrow(const LogStream &stream) const __attribute__((noreturn)) {
     mindspore::LogStream log_stream;
     log_stream << stream.stream_.rdbuf();
+#ifndef BUILD_LITE_INFERENCE
     writer_ ^ log_stream;
+#endif
   }
 
  private:
