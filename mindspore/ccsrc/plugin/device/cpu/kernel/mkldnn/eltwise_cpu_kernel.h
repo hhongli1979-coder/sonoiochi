@@ -31,7 +31,6 @@ constexpr auto kReLU6 = "ReLU6";
 constexpr auto kExp = "Exp";
 constexpr auto kLog = "Log";
 constexpr auto kSigmoid = "Sigmoid";
-constexpr auto kTanh = "Tanh";
 constexpr auto kSoftplus = "Softplus";
 constexpr auto kUnKnown = "UnKnown";
 class EltWiseCpuKernelMod : public MKLCpuKernelMod {
@@ -54,7 +53,6 @@ class EltWiseCpuKernelMod : public MKLCpuKernelMod {
       {kExp, {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32)}},
       {kLog, {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32)}},
       {kSigmoid, {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32)}},
-      {kTanh, {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32)}},
       {kSoftplus, {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32)}}};
     auto iter = support_list_map.find(kernel_type_);
     if (iter == support_list_map.end()) {

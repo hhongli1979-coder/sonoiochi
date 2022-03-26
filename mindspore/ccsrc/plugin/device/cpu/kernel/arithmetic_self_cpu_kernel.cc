@@ -56,6 +56,7 @@ constexpr auto kCos = "Cos";
 constexpr auto kTan = "Tan";
 constexpr auto kSinh = "Sinh";
 constexpr auto kCosh = "Cosh";
+constexpr auto kTanh = "Tanh";
 constexpr auto kAsinh = "Asinh";
 constexpr auto kAcosh = "Acosh";
 constexpr auto kAtanh = "Atanh";
@@ -307,6 +308,20 @@ void Cosh(ArithmeticSelfCpuKernelFunc *content, const T *in, T *out, size_t size
 }
 
 template <typename T>
+void Tanh(ArithmeticSelfCpuKernelFunc *content, const T *in, T *out, size_t size) {
+  auto task = [&in, &out](size_t start, size_t end) {
+    for (size_t i = start; i < end; i++) {
+      if constexpr (std::is_same<T, float>::value) {
+        out[i] = static_cast<T>(tanh(static_cast<double>(in[i])));
+      } else {
+        out[i] = static_cast<T>(tanh(in[i]));
+      }
+    }
+  };
+  ParallelLaunchAutoSearch(task, size, content, &content->parallel_search_info_);
+}
+
+template <typename T>
 void ComplexAsinh(ArithmeticSelfCpuKernelFunc *content, const T *in, T *out, size_t size) {
   auto task = [&in, &out](size_t start, size_t end) {
     for (size_t i = start; i < end; i++) {
@@ -442,10 +457,11 @@ bool ArithmeticSelfCpuKernelFunc::RunFunc(const std::vector<kernel::AddressPtr> 
   } else if (dtype_ == kNumberTypeBool) {
     LaunchLogicalNot(inputs, outputs);
   } else {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_
-                      << "', the type of 'x' should be float16, float32, float64, int16, int32, int64, or bool, "
-                         "but got "
-                      << TypeIdLabel(dtype_);
+    MS_LOG(EXCEPTION)
+      << "For '" << kernel_name_
+      << "', the type of 'x' should be float16, float32, float64, complex64, complex128, int16, int32, int64, or bool, "
+         "but got "
+      << TypeIdLabel(dtype_);
   }
   return true;
 }
@@ -466,27 +482,17 @@ void ArithmeticSelfCpuKernelFunc::LaunchKernel(const std::vector<AddressPtr> &in
   const size_t lens = outputs[0]->size / sizeof(T);
   static const std::unordered_map<std::string,
                                   std::function<void(ArithmeticSelfCpuKernelFunc *, const T *, T *, size_t)>>
-    arithmeticSelfFuncMap{{prim::kPrimSquare->name(), Square<T>},
-                          {prim::kPrimSign->name(), Sign<T>},
-                          {prim::kPrimNeg->name(), Neg<T>},
-                          {prim::kPrimAtanh->name(), Atanh<T>},
-                          {prim::kPrimAcosh->name(), Acosh<T>},
-                          {prim::kPrimFloor->name(), Floor<T>},
-                          {prim::kPrimSin->name(), Sin<T>},
-                          {prim::kPrimGeLU->name(), Gelu<T>},
-                          {prim::kPrimCos->name(), Cos<T>},
-                          {prim::kPrimTan->name(), Tan<T>},
-                          {prim::kPrimAsin->name(), Asin<T>},
-                          {prim::kPrimACos->name(), ACos<T>},
-                          {prim::kPrimAtan->name(), Atan<T>},
-                          {prim::kPrimSinh->name(), Sinh<T>},
-                          {prim::kPrimCosh->name(), Cosh<T>},
-                          {prim::kPrimAsinh->name(), Asinh<T>},
-                          {prim::kPrimReciprocal->name(), Reciprocal<T>},
-                          {prim::kPrimRint->name(), Rint<T>},
-                          {prim::kPrimRound->name(), Round<T>},
-                          {prim::kPrimAbs->name(), Abs<T>},
-                          {prim::kPrimSqrt->name(), Sqrt<T>},
+    arithmeticSelfFuncMap{{prim::kPrimSquare->name(), Square<T>}, {prim::kPrimSign->name(), Sign<T>},
+                          {prim::kPrimNeg->name(), Neg<T>},       {prim::kPrimAtanh->name(), Atanh<T>},
+                          {prim::kPrimAcosh->name(), Acosh<T>},   {prim::kPrimFloor->name(), Floor<T>},
+                          {prim::kPrimSin->name(), Sin<T>},       {prim::kPrimGeLU->name(), Gelu<T>},
+                          {prim::kPrimCos->name(), Cos<T>},       {prim::kPrimTan->name(), Tan<T>},
+                          {prim::kPrimAsin->name(), Asin<T>},     {prim::kPrimACos->name(), ACos<T>},
+                          {prim::kPrimAtan->name(), Atan<T>},     {prim::kPrimSinh->name(), Sinh<T>},
+                          {prim::kPrimCosh->name(), Cosh<T>},     {prim::kPrimTanh->name(), Tanh<T>},
+                          {prim::kPrimAsinh->name(), Asinh<T>},   {prim::kPrimReciprocal->name(), Reciprocal<T>},
+                          {prim::kPrimRint->name(), Rint<T>},     {prim::kPrimRound->name(), Round<T>},
+                          {prim::kPrimAbs->name(), Abs<T>},       {prim::kPrimSqrt->name(), Sqrt<T>},
                           {prim::kPrimRsqrt->name(), Rsqrt<T>}};
 
   const auto func_pair = arithmeticSelfFuncMap.find(kernel_name_);
@@ -509,10 +515,10 @@ void ArithmeticSelfCpuKernelFunc::LaunchKernelComplex(const std::vector<AddressP
                           {prim::kPrimAsinh->name(), ComplexAsinh<T>}, {prim::kPrimNeg->name(), Neg<T>},
                           {prim::kPrimSinh->name(), ComplexSinh<T>},   {prim::kPrimCosh->name(), ComplexCosh<T>},
                           {prim::kPrimSin->name(), ComplexSin<T>},     {prim::kPrimCos->name(), ComplexCos<T>},
-                          {prim::kPrimRsqrt->name(), Rsqrt<T>}};
+                          {prim::kPrimTanh->name(), Tanh<T>},          {prim::kPrimRsqrt->name(), Rsqrt<T>}};
   const auto func_pair = arithmeticSelfFuncMap.find(kernel_name_);
   if (arithmeticSelfFuncMap.find(kernel_name_) == arithmeticSelfFuncMap.end()) {
-    MS_LOG(EXCEPTION) << "ArithmeticSelfCpuKernelFunc does not support " << kernel_name_;
+    MS_LOG(EXCEPTION) << "ArithmeticSelfCpuKernelFunc does not support " << kernel_name_ << " with complex as input. ";
   }
   func_pair->second(this, input, output, lens);
 }
@@ -609,6 +615,11 @@ static std::map<std::string, std::vector<std::pair<KernelAttr, ArithFuncCreator>
     {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), CreateArithSelfFunc},
     {KernelAttr().AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeComplex64), CreateArithSelfFunc},
     {KernelAttr().AddInputAttr(kNumberTypeComplex128).AddOutputAttr(kNumberTypeComplex128), CreateArithSelfFunc}}},
+  {kTanh,
+   {{KernelAttr().AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeComplex64), CreateArithSelfFunc},
+    {KernelAttr().AddInputAttr(kNumberTypeComplex128).AddOutputAttr(kNumberTypeComplex128), CreateArithSelfFunc},
+    {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), CreateArithSelfFunc},
+    {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), CreateArithSelfFunc}}},
   {kAsinh,
    {{KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32), CreateArithSelfFunc},
     {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64), CreateArithSelfFunc},
@@ -718,6 +729,8 @@ MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeCpuKernelMod, Sinh,
                                  []() { return std::make_shared<ArithmeticSelfCpuKernelMod>(kSinh); });
 MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeCpuKernelMod, Cosh,
                                  []() { return std::make_shared<ArithmeticSelfCpuKernelMod>(kCosh); });
+MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeCpuKernelMod, Tanh,
+                                 []() { return std::make_shared<ArithmeticSelfCpuKernelMod>(kTanh); });
 MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeCpuKernelMod, Asinh,
                                  []() { return std::make_shared<ArithmeticSelfCpuKernelMod>(kAsinh); });
 MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeCpuKernelMod, Acosh,

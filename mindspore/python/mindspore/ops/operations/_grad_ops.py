@@ -1,4 +1,4 @@
-# Copyright 2020-2021 Huawei Technologies Co., Ltd
+# Copyright 2020-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -1966,12 +1966,15 @@ class SoftplusGrad(Primitive):
 
 
 class TanhGrad(Primitive):
-    """Computes gradient of hyperbolic tangent of input element-wise."""
+    r"""
+    Computes gradient of hyperbolic tangent of input element-wise.
+    """
 
     @prim_attr_register
     def __init__(self):
         """Initialize TanhGrad"""
         self.init_prim_io_names(inputs=['y', 'dy'], outputs=['z'])
+        self.add_prim_attr("cust_aicpu", self.name)
 
 
 class MirrorPadGrad(PrimitiveWithInfer):
