@@ -121,10 +121,11 @@ void RandomCropOp::GenRandomXY(int *x, int *y, const int32_t &padded_image_w, co
 Status RandomCropOp::Compute(const TensorRow &input, TensorRow *output) {
   IO_CHECK_VECTOR(input, output);
   if (input.size() > 1) {
+    const int least_rank_supported = 2;
     for (size_t i = 0; i < input.size() - 1; i++) {
-      if (input[i]->Rank() != 2 && input[i]->Rank() != 3) {
+      if (input[i]->Rank() < least_rank_supported) {
         std::string err_msg =
-          "RandomCropOp: image shape is not <H,W,C> or <H, W>, but got rank:" + std::to_string(input[i]->Rank());
+          "RandomCropOp: image shape is not <..., H,W,C> or <H, W>, but got rank:" + std::to_string(input[i]->Rank());
         RETURN_STATUS_UNEXPECTED(err_msg);
       }
       if (input[i]->shape()[0] != input[i + 1]->shape()[0] || input[i]->shape()[1] != input[i + 1]->shape()[1]) {
@@ -134,12 +135,12 @@ Status RandomCropOp::Compute(const TensorRow &input, TensorRow *output) {
       }
     }
   }
+
   int x = 0;
   int y = 0;
   const auto output_count = input.size();
   output->resize(output_count);
   for (size_t i = 0; i < input.size(); i++) {
-    RETURN_IF_NOT_OK(ValidateImageRank("RandomCrop", static_cast<int32_t>(input[i]->shape().Size())));
     std::shared_ptr<Tensor> pad_image = nullptr;
     int32_t t_pad_top = 0;
     int32_t t_pad_bottom = 0;
@@ -149,18 +150,58 @@ Status RandomCropOp::Compute(const TensorRow &input, TensorRow *output) {
     int32_t padded_image_h = 0;
     bool crop_further = true;  // whether image needs further cropping based on new size & requirements
 
-    RETURN_IF_NOT_OK(  // error code sent back directly
-      ImagePadding(input[i], &pad_image, &t_pad_top, &t_pad_bottom, &t_pad_left, &t_pad_right, &padded_image_w,
-                   &padded_image_h, &crop_further));
-    if (!crop_further) {
-      (*output)[i] = pad_image;
-      continue;
+    const int image_rank = 3;
+    if(input[i]->Rank() <= image_rank) // keep original logic untained
+    {
+      RETURN_IF_NOT_OK(  // error code sent back directly
+        ImagePadding(input[i], &pad_image, &t_pad_top, &t_pad_bottom, &t_pad_left, &t_pad_right, &padded_image_w,
+                    &padded_image_h, &crop_further));
+      if (!crop_further) {
+        (*output)[i] = pad_image;
+        continue;
+      }
+      if (i == 0) {
+        GenRandomXY(&x, &y, padded_image_w, padded_image_h);
+      }
+      RETURN_IF_NOT_OK(Crop(pad_image, &(*output)[i], x, y, crop_width_, crop_height_));
     }
-    if (i == 0) {
-      GenRandomXY(&x, &y, padded_image_w, padded_image_h);
+    else // deal with videos
+    {
+       // reshape input to hwc
+      TensorPtr temp_input;
+      Tensor::CreateFromTensor(input[i], &temp_input);
+      TensorShape input_shape = input[i]->shape();
+      TensorShape toShape{input_shape[-3], input_shape[-2], temp_input->Size()/(input_shape[-3]*input_shape[-2])};
+      RETURN_IF_NOT_OK(temp_input->Reshape(toShape));
+
+      // perform randomCrop
+      RETURN_IF_NOT_OK(  // error code sent back directly
+      ImagePadding(temp_input, &pad_image, &t_pad_top, &t_pad_bottom, &t_pad_left, &t_pad_right, &padded_image_w,
+                    &padded_image_h, &crop_further));
+      if (!crop_further) {
+        (*output)[i] = pad_image;
+        continue;
+      }
+      if (i == 0) {
+        GenRandomXY(&x, &y, padded_image_w, padded_image_h);
+      }
+      RETURN_IF_NOT_OK(Crop(pad_image, &(*output)[i], x, y, crop_width_, crop_height_));
+
+      // reshape output back, only height and width are changed 
+      auto output_shape{((*output)[i])->shape()};
+      auto input_shape_vec = input_shape.AsVector();
+      std::vector<dsize_t> shape_vec(input_shape_vec.size());
+      shape_vec.assign(input_shape_vec.begin(), input_shape_vec.end());
+
+      const int h_index{-3}, w_index{-2};
+      shape_vec[h_index] = output_shape[0];
+      shape_vec[w_index] = output_shape[1];
+      TensorShape output_shape_new{shape_vec};
+
+      RETURN_IF_NOT_OK((*output)[i]->Reshape(output_shape_new));
     }
-    RETURN_IF_NOT_OK(Crop(pad_image, &(*output)[i], x, y, crop_width_, crop_height_));
   }
+  
   return Status::OK();
 }
 
