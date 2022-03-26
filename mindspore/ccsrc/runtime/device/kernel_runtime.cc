@@ -933,7 +933,18 @@ void KernelRuntime::AssignNodeOutputMem(MemType type, const AnfNodePtr &node, in
     auto device_address = CreateDeviceAddress(nullptr, output_sizes[i], output_format, output_type, {node, i});
     MS_EXCEPTION_IF_NULL(device_address);
     uint8_t *ptr = mem_manager_->MallocOutputMem(node, i, type, output_sizes[i], device_address, false);
-    MS_EXCEPTION_IF_NULL(ptr);
+    if (type == kSomasReuseDynamicMem && ptr == nullptr) {
+      auto context_ptr = MsContext::GetInstance();
+      MS_EXCEPTION_IF_NULL(context_ptr);
+      bool is_task_sink = context_ptr->get_param<bool>(MS_CTX_IS_MULTI_GRAPH_SINK);
+      if (is_task_sink) {
+        MS_LOG(EXCEPTION) << "Failed to allocate memory from somasin task sink mode for node "
+                          << node->fullname_with_scope() << " output " << index;
+      }
+    } else {
+      MS_EXCEPTION_IF_NULL(ptr);
+    }
+
     device_address->set_host_shape(trans::GetRuntimePaddingShape(node, i));
     AnfAlgo::SetOutputAddr(device_address, i, node.get());
   }
