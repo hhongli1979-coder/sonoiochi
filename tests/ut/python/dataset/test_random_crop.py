@@ -566,6 +566,24 @@ def test_random_crop_09_c():
         assert mse == 0
         num_iter += 1
 
+def test_random_crop_high_dimensions():
+    """
+    Test RandomCrop with [N,H,W,C] inputs.
+    """
+
+    # use randomly generated tensor for testing
+    video_frames = np.random.randint(0, 255, size=(32, 64, 64, 3), dtype=np.uint8)
+    video_dataset = ds.NumpySlicesDataset(video_frames, column_names=["image"], shuffle=False)
+    video_dataset_batch = video_dataset.batch(batch_size = 8)
+    random_crop_op = c_vision.RandomCrop([32, 32])
+    video_dataset_batch.map(operations=random_crop_op, input_columns=["image"])
+
+    for batch_images in video_dataset_batch.craete_dict_iterator(num_epochs=1, output_numpy=True):
+        assert (batch_images.shape[0] == 8)
+        assert (batch_images.shape[1] == 32)
+        assert (batch_images.shape[2] == 32)
+        assert (batch_images.shape[3] == 3)
+
 
 if __name__ == "__main__":
     test_random_crop_01_c()
@@ -589,3 +607,4 @@ if __name__ == "__main__":
     test_random_crop_op_py(True)
     test_random_crop_comp(True)
     test_random_crop_09_c()
+    test_random_crop_high_dimensions()
