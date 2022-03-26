@@ -68,17 +68,16 @@ class AscendStreamAssign {
   AscendStreamAssign() = default;
   ~AscendStreamAssign() = default;
 
+  // Assign Stream ID
   void AssignAllNodesStream(const NotNull<KernelGraphPtr> &graph_ptr);
-  std::set<uint32_t> AssignNodeStreamInOrder(const std::vector<CNodePtr> node_list);
+  std::set<uint32_t> AssignNodeStreamInOrder(std::vector<CNodePtr> node_list);
   void ClassifyNodeByKernel(const NotNull<KernelGraphPtr> &graph_ptr, std::vector<CNodePtr> *common_list,
                             std::vector<CNodePtr> *hcom_list, std::vector<CNodePtr> *independent_list);
-  void ClassifyNodeByGroupAndGraph(const std::vector<CNodePtr> hcom_list, GroupGraphMap *group_graph_map);
-  void ClassifyNodeByGraph(const std::vector<CNodePtr> indepent_list,
+  void ClassifyNodeByGroupAndGraph(const std::vector<CNodePtr>& hcom_list, GroupGraphMap *group_graph_map);
+  void ClassifyNodeByGraph(const std::vector<CNodePtr>& indepent_list,
                            std::map<uint32_t, std::vector<CNodePtr>> *graph_node_map);
   uint32_t GetNodeTaskNum(const CNodePtr &cnode);
 
-  CNodePtr CreateSendApplyKernel(const NotNull<KernelGraphPtr> &graph_ptr, uint32_t event_id, uint32_t stream_id);
-  CNodePtr CreateRecvApplyKernel(const NotNull<KernelGraphPtr> &graph_ptr, uint32_t event_id, uint32_t stream_id);
   void CheckResourceAssign(const NotNull<KernelGraphPtr> &graph_ptr);
   void CheckStreamAssign(const NotNull<KernelGraphPtr> &graph_ptr);
   void CheckEventAssign(const NotNull<KernelGraphPtr> &graph_ptr);
@@ -93,25 +92,9 @@ class AscendStreamAssign {
                                   const std::set<uint32_t> &independent_streams);
   void ActiveOtherGraphParallel(const NotNull<KernelGraphPtr> &graph_ptr,
                                 std::map<uint32_t, std::set<uint32_t>> other_graph);
-  void InsertEventForIndependentParallel(const NotNull<KernelGraphPtr> &graph_ptr);
   void InsertCtrlForIndependentParallel(const NotNull<KernelGraphPtr> &graph_ptr);
-  void InsertEventForHcomParallel(const NotNull<KernelGraphPtr> &graph_ptr);
-  void InsertEventForIndependentHcom(const NotNull<KernelGraphPtr> &graph_ptr);
-  void InsertEventCommonDependHcom(const NotNull<KernelGraphPtr> &graph_ptr);
-  void InsertEventHcomDependCommon(const NotNull<KernelGraphPtr> &graph_ptr);
-  void InsertEventHcomDependCommonBak(const NotNull<KernelGraphPtr> &graph_ptr);
-  void InsertEventHcomDependHcom(const NotNull<KernelGraphPtr> &graph_ptr);
-  void InsertEventBetweenHcom(const NotNull<KernelGraphPtr> &graph_ptr,
-                              const std::vector<std::pair<uint32_t, vector<size_t>>> &hcom_index);
-  void InsertEventHcomDependHcomAtSameGroup(const NotNull<KernelGraphPtr> &graph_ptr,
-                                            std::pair<std::string, std::map<uint32_t, std::set<uint32_t>>> group_item);
-  std::vector<std::pair<uint32_t, vector<size_t>>> GetStreamIDHcomMap(std::vector<CNodePtr> cnode_ptr_list,
-                                                                      std::string group, size_t graph_id);
-
   void AdjustAtomicAddrCleanOrder(const NotNull<KernelGraphPtr> &graph_ptr);
   vector<CNodePtr> GetLastInputCnode(const NotNull<KernelGraphPtr> &graph_ptr, const CNodePtr &cur_cnode_ptr);
-  bool IsSatisfiedHcom(const std::vector<std::pair<uint32_t, vector<size_t>>> &hcom_index, const CNodePtr &node_ptr,
-                       size_t index);
 
   void GetProcessedStream(const NotNull<KernelGraphPtr> &graph_ptr);
   void GetNeedActiveStreams(const NotNull<KernelGraphPtr> &graph_ptr);
@@ -156,30 +139,48 @@ class AscendStreamAssign {
   bool IsSatisfiedEvent(uint32_t send_stream_id, uint32_t recv_stream_id) const;
   vector<CNodePtr> GetInputKernels(const CNodePtr &cnode);
 
-  bool ExistStreamSendAfterLastHcomNode(const NotNull<KernelGraphPtr> &graph_ptr, uint32_t graph_id);
-  void GetAllGraphID(const NotNull<KernelGraphPtr> &graph_ptr, std::vector<uint32_t> *graphs_id);
-  void GraphLoopSync(const NotNull<KernelGraphPtr> &root_graph, uint32_t graph_id);
-
+  // Insert Event
+  void InsertEvent(const NotNull<KernelGraphPtr> &graph_ptr);
+  void GenerateNodeIndex(const NotNull<KernelGraphPtr> &graph_ptr);
+  void InsertEventBetweenHcomAtSameGroupGraph(const NotNull<KernelGraphPtr> &graph_ptr);
+  void InsertEventForParallelOutput(const NotNull<KernelGraphPtr> &graph_ptr);
+  void InsertEventForHcomInput(const NotNull<KernelGraphPtr> &graph_ptr);
+  void InsertEventForNoUsersNode(const CNodePtr &cnode);
   void InsertEventForMicroBatchIndependent(const NotNull<KernelGraphPtr> &graph_ptr);
+  void InsertEventInExecutionOrder(const NotNull<KernelGraphPtr> &graph_ptr);
+  void PrintEventMap();
+
+  // Utils
+  uint32_t GetIndexByCNode(const CNodePtr &cnode);
+  CNodePtr GetCNodeByIndex(uint32_t index);
+  std::vector<uint32_t> GetIndexesByStream(uint32_t stream_id);
+
+  std::vector<CNodePtr> common_node_list_;
+  std::vector<CNodePtr> hcom_node_list_;
+  std::vector<CNodePtr> independent_node_list_;
+
+  std::map<CNodePtr, uint32_t> cnode_index_map_;
+  std::map<uint32_t, CNodePtr> index_cnode_map_;
+  std::map<uint32_t, std::vector<uint32_t>> stream_index_map_;
+  std::map<CNodePtr, std::vector<uint32_t>> cnode_send_id_map_;
+  std::map<CNodePtr, std::vector<uint32_t>> cnode_recv_id_map_;
 
   bool independent_stream_activated_{false};
   bool hcom_stream_activated_{false};
   bool loop_sink_{false};
 
-  // key:stream id, value:task number
   std::set<uint32_t> common_stream_{};
   std::set<uint32_t> independent_stream_{};
   std::set<uint32_t> hcom_stream_{};
+  // key:group name, value:key1:graph id, value1:stream id
+  std::map<std::string, std::map<uint32_t, std::set<uint32_t>>> group_hcom_graph_map_;
+  // key:graph id, value:stream set
+  std::map<uint32_t, std::set<uint32_t>> independent_graph_map_;
 
   std::set<uint32_t> processed_streams_{};
   std::vector<uint32_t> need_first_active_streams_{};
   std::set<CNodeKey> independent_targets_;
   std::map<std::string, uint32_t> group_stream_id_map_;
-
-  // key:group name, value:key1:graph id, value1:stream id
-  std::map<std::string, std::map<uint32_t, std::set<uint32_t>>> group_hcom_graph_map_;
-  // key:graph id, value:stream set
-  std::map<uint32_t, std::set<uint32_t>> independent_graph_map_;
 
   // attr for memory copy reuse
   std::map<uint32_t, std::vector<uint32_t>> stream_relations_{};
