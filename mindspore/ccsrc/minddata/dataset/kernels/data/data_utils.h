@@ -21,7 +21,7 @@
 #include <vector>
 #include <unordered_map>
 #include "minddata/dataset/include/dataset/constants.h"
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
 #include "minddata/dataset/core/cv_tensor.h"
 #endif
 #include "minddata/dataset/core/data_type.h"

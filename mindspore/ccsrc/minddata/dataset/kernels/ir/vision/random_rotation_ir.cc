@@ -17,7 +17,7 @@
 
 #include "minddata/dataset/kernels/ir/vision/random_rotation_ir.h"
 
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
 #include "minddata/dataset/kernels/image/random_rotation_op.h"
 #endif
 
@@ -27,7 +27,7 @@
 namespace mindspore {
 namespace dataset {
 namespace vision {
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
 constexpr size_t dimension_zero = 0;
 constexpr size_t dimension_one = 1;
 constexpr size_t dimension_two = 2;

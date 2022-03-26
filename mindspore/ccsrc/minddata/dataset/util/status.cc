@@ -20,7 +20,7 @@
 #include <string>
 #include "./securec.h"
 
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
 #include "minddata/dataset/util/task_manager.h"
 #else
 #include "minddata/dataset/util/log_adapter.h"

@@ -26,7 +26,7 @@
 
 #include "minddata/dataset/engine/ir/datasetops/source/samplers/samplers_ir.h"
 #include "include/api/status.h"
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
 #include "minddata/mindrecord/include/shard_operator.h"
 #endif
 
@@ -46,7 +46,7 @@ class DistributedSamplerObj : public SamplerObj {
 
   std::shared_ptr<SamplerObj> SamplerCopy() override;
 
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
   std::shared_ptr<mindrecord::ShardOperator> BuildForMindDataset() override;
 #endif
 
@@ -55,7 +55,7 @@ class DistributedSamplerObj : public SamplerObj {
   /// \return Status of the function
   Status to_json(nlohmann::json *const out_json) override;
 
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
   /// \brief Function for read sampler from JSON object
   /// \param[in] json_obj JSON object to be read
   /// \param[in] num_samples number of sample in the sampler

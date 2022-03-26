@@ -17,7 +17,7 @@
 
 #include "minddata/dataset/kernels/ir/vision/random_solarize_ir.h"
 
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
 #include "minddata/dataset/kernels/image/random_solarize_op.h"
 #endif
 
@@ -27,7 +27,7 @@
 namespace mindspore {
 namespace dataset {
 namespace vision {
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
 // RandomSolarizeOperation.
 RandomSolarizeOperation::RandomSolarizeOperation(const std::vector<uint8_t> &threshold)
     : TensorOperation(true), threshold_(threshold) {}

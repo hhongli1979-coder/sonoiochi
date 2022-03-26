@@ -16,7 +16,7 @@
 
 #include "minddata/dataset/engine/ir/datasetops/source/samplers/samplers_ir.h"
 #include "minddata/dataset/engine/datasetops/source/sampler/sampler.h"
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
 #include "minddata/dataset/engine/serdes.h"
 #endif
 
@@ -76,7 +76,7 @@ Status SamplerObj::to_json(nlohmann::json *const out_json) {
   return Status::OK();
 }
 
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
 Status SamplerObj::from_json(nlohmann::json json_obj, std::shared_ptr<SamplerObj> *parent_sampler) {
   for (nlohmann::json child : json_obj["child_sampler"]) {
     std::shared_ptr<SamplerObj> child_sampler;

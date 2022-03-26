@@ -18,7 +18,7 @@
 
 #include "minddata/dataset/core/client.h"
 #include "minddata/dataset/engine/ir/datasetops/root_node.h"
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
 #include "minddata/dataset/engine/opt/optional/tensor_op_fusion_pass.h"
 #include "minddata/dataset/engine/opt/pre/cache_transform_pass.h"
 #include "minddata/dataset/engine/opt/pre/node_offload_pass.h"
@@ -65,7 +65,7 @@ Status TreeAdapter::PrePass(std::shared_ptr<DatasetNode> ir) {
   actions.emplace_back(std::make_unique<NodeRemovalPass>());
   actions.emplace_back(std::make_unique<EpochCtrlPass>());
   if (usage_ == kDeGetter) actions.emplace_back(std::make_unique<GetterPass>());
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
   actions.emplace_back(std::make_unique<CacheTransformPass>());
 
   std::unique_ptr<NodeOffloadPass> offload = std::make_unique<NodeOffloadPass>();
@@ -94,7 +94,7 @@ Status TreeAdapter::Optimize(std::shared_ptr<DatasetNode> ir) {
   // Vector of optimizations
   std::vector<std::unique_ptr<IRNodePass>> optimizations;
   MS_LOG(INFO) << "Running optimization pass loops";
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
   optimizations.emplace_back(std::make_unique<TensorOpFusionPass>());
 #endif
   // Apply optimization pass actions
@@ -120,7 +120,7 @@ Status TreeAdapter::PostPass(std::shared_ptr<DatasetNode> ir) {
 #ifdef ENABLE_PYTHON
   actions.emplace_back(std::make_unique<GeneratorNodePass>());
 #endif
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
   actions.emplace_back(std::make_unique<RepeatPass>());
 #endif
   // We will gradually move RepeatPass from ExecutionTree::PrepareTreePostAction to here.

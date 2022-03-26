@@ -61,7 +61,7 @@ class AutoTune {
   /// \return Status object
   Status SummarizeTreeConfiguration(std::vector<std::string> *out);
 
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
   /// \brief Serialize the dataset and save the AT config (workers and queue size) to a json file
   /// \param file_name Name of the file
   /// \return Status object

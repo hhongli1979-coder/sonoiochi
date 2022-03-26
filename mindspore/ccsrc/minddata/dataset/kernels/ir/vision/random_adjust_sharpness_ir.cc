@@ -15,7 +15,7 @@
  */
 #include "minddata/dataset/kernels/ir/vision/random_adjust_sharpness_ir.h"
 
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
 #include "minddata/dataset/kernels/image/random_adjust_sharpness_op.h"
 #endif
 
@@ -25,7 +25,7 @@
 namespace mindspore {
 namespace dataset {
 namespace vision {
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
 // RandomAdjustSharpnessOperation
 RandomAdjustSharpnessOperation::RandomAdjustSharpnessOperation(float degree, float prob)
     : degree_(degree), probability_(prob) {}

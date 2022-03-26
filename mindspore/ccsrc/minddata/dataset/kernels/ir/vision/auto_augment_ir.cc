@@ -15,7 +15,7 @@
  */
 #include "minddata/dataset/kernels/ir/vision/auto_augment_ir.h"
 
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
 #include "minddata/dataset/kernels/image/auto_augment_op.h"
 #endif
 
@@ -25,7 +25,7 @@
 namespace mindspore {
 namespace dataset {
 namespace vision {
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
 // AutoAugmentOperation
 AutoAugmentOperation::AutoAugmentOperation(AutoAugmentPolicy policy, InterpolationMode interpolation,
                                            const std::vector<uint8_t> &fill_value)

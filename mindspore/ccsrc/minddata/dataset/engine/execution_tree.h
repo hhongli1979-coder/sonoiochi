@@ -21,7 +21,7 @@
 #include <stack>
 #include <string>
 #include <vector>
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
 #if !defined(_WIN32) && !defined(_WIN64) && !defined(__APPLE__)
 #include <sys/sysinfo.h>
 #include <opencv2/imgproc/imgproc.hpp>

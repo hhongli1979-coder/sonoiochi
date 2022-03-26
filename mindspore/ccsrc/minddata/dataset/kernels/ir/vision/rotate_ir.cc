@@ -45,7 +45,7 @@ RotateOperation::~RotateOperation() = default;
 std::string RotateOperation::Name() const { return kRotateOperation; }
 
 Status RotateOperation::ValidateParams() {
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
   // interpolation
   if (interpolation_mode_ != InterpolationMode::kLinear &&
       interpolation_mode_ != InterpolationMode::kNearestNeighbour && interpolation_mode_ != InterpolationMode::kCubic &&
@@ -71,7 +71,7 @@ Status RotateOperation::ValidateParams() {
 }
 
 std::shared_ptr<TensorOp> RotateOperation::Build() {
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
   uint8_t fill_r, fill_g, fill_b;
   fill_r = fill_value_[0];
   fill_g = fill_value_[0];
@@ -95,7 +95,7 @@ std::shared_ptr<TensorOp> RotateOperation::Build() {
 
 Status RotateOperation::to_json(nlohmann::json *out_json) {
   nlohmann::json args;
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
   args["degree"] = degrees_;
   args["resample"] = interpolation_mode_;
   args["expand"] = expand_;
@@ -109,7 +109,7 @@ Status RotateOperation::to_json(nlohmann::json *out_json) {
 }
 
 Status RotateOperation::from_json(nlohmann::json op_params, std::shared_ptr<TensorOperation> *operation) {
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
   RETURN_IF_NOT_OK(ValidateParamInJson(op_params, "degree", kRotateOperation));
   RETURN_IF_NOT_OK(ValidateParamInJson(op_params, "resample", kRotateOperation));
   RETURN_IF_NOT_OK(ValidateParamInJson(op_params, "expand", kRotateOperation));

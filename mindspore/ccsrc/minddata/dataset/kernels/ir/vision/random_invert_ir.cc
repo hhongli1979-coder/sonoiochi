@@ -15,7 +15,7 @@
  */
 #include "minddata/dataset/kernels/ir/vision/random_invert_ir.h"
 
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
 #include "minddata/dataset/kernels/image/random_invert_op.h"
 #endif
 
@@ -25,7 +25,7 @@
 namespace mindspore {
 namespace dataset {
 namespace vision {
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
 // RandomInvertOperation
 RandomInvertOperation::RandomInvertOperation(float prob) : TensorOperation(true), probability_(prob) {}
 

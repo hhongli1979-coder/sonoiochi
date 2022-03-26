@@ -17,7 +17,7 @@
 
 #include "minddata/dataset/kernels/ir/vision/rgba_to_rgb_ir.h"
 
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
 #include "minddata/dataset/kernels/image/rgba_to_rgb_op.h"
 #endif
 
@@ -26,7 +26,7 @@
 namespace mindspore {
 namespace dataset {
 namespace vision {
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
 // RgbaToRgbOperation.
 RgbaToRgbOperation::RgbaToRgbOperation() {}
 

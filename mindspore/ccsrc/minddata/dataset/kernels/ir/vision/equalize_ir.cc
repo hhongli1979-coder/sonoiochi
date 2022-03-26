@@ -17,7 +17,7 @@
 
 #include "minddata/dataset/kernels/ir/vision/equalize_ir.h"
 
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
 #include "minddata/dataset/kernels/image/equalize_op.h"
 #endif
 
@@ -26,7 +26,7 @@
 namespace mindspore {
 namespace dataset {
 namespace vision {
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
 // EqualizeOperation
 EqualizeOperation::~EqualizeOperation() = default;
 

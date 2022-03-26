@@ -26,7 +26,7 @@
 
 #include "include/api/status.h"
 #include "minddata/dataset/util/validators.h"
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
 #include "minddata/mindrecord/include/shard_operator.h"
 #endif
 
@@ -67,7 +67,7 @@ class SamplerObj {
 
   virtual Status to_json(nlohmann::json *const out_json);
 
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
   /// \brief Function to construct children samplers
   /// \param[in] json_obj The JSON object to be deserialized
   /// \param[out] parent_sampler given parent sampler, output constructed parent sampler with children samplers added
@@ -77,7 +77,7 @@ class SamplerObj {
 
   std::vector<std::shared_ptr<SamplerObj>> GetChild() { return children_; }
 
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
   /// \brief Virtual function to convert a SamplerObj class into a runtime mindrecord sampler object,
   ///     only override by SubsetRandomSampler, PkSampler, RandomSampler, SequentialSampler, DistributedSampler
   /// \return Shared pointers to the newly created Sampler

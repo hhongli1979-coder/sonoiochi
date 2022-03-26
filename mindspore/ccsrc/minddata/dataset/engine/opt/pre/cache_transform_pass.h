@@ -60,7 +60,7 @@ class CacheTransformPass : public IRTreePass {
     /// \return Status The status code returned
     Status VisitAfter(std::shared_ptr<DatasetNode> node, bool *const modified) override;
 
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
 
     /// \brief Perform non-mappable leaf node cache transform identifications
     /// \param[in] node The node being visited
@@ -89,7 +89,7 @@ class CacheTransformPass : public IRTreePass {
     Status Visit(std::shared_ptr<GeneratorNode> node, bool *const modified) override;
 #endif
 
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
     /// \brief Perform leaf node cache transform identifications
     /// \param[in] node The node being visited
     /// \param[in,out] modified Indicator if the node was changed at all

@@ -30,7 +30,7 @@ namespace dataset {
 class BatchNode;
 class BucketBatchByLengthNode;
 class BuildVocabNode;
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
 class CacheLookupNode;
 class CacheMergeNode;
 class CacheNode;
@@ -52,7 +52,7 @@ class ZipNode;
 #ifdef ENABLE_PYTHON
 class SyncWaitNode;
 #endif
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
 class BuildSentenceVocabNode;
 #endif
 // Leaf IR node
@@ -69,7 +69,7 @@ class VOCNode;
 #ifdef ENABLE_PYTHON
 class GeneratorNode;
 #endif
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
 class CLUENode;
 class CSVNode;
 class MindDataNode;
@@ -160,7 +160,7 @@ class IRNodePass : public IRPass {
   virtual Status VisitAfter(std::shared_ptr<BatchNode> node, bool *const modified);
   virtual Status Visit(std::shared_ptr<BucketBatchByLengthNode> node, bool *const modified);
   virtual Status VisitAfter(std::shared_ptr<BucketBatchByLengthNode> node, bool *const modified);
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
   virtual Status Visit(std::shared_ptr<BuildSentenceVocabNode> node, bool *const modified);
   virtual Status VisitAfter(std::shared_ptr<BuildSentenceVocabNode> node, bool *const modified);
 #endif
@@ -168,7 +168,7 @@ class IRNodePass : public IRPass {
   virtual Status VisitAfter(std::shared_ptr<BuildVocabNode> node, bool *const modified);
   virtual Status Visit(std::shared_ptr<ConcatNode> node, bool *const modified);
   virtual Status VisitAfter(std::shared_ptr<ConcatNode> node, bool *const modified);
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
   virtual Status Visit(std::shared_ptr<CacheMergeNode> node, bool *const modified);
   virtual Status VisitAfter(std::shared_ptr<CacheMergeNode> node, bool *const modified);
   virtual Status Visit(std::shared_ptr<CacheLookupNode> node, bool *const modified);
@@ -186,7 +186,7 @@ class IRNodePass : public IRPass {
 #endif
   virtual Status Visit(std::shared_ptr<MapNode> node, bool *const modified);
   virtual Status VisitAfter(std::shared_ptr<MapNode> node, bool *const modified);
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
   virtual Status Visit(std::shared_ptr<MindDataNode> node, bool *const modified);
   virtual Status VisitAfter(std::shared_ptr<MindDataNode> node, bool *const modified);
 #endif

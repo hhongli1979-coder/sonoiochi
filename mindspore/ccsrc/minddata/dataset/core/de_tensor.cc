@@ -18,7 +18,7 @@
 #include "minddata/dataset/core/device_tensor.h"
 #include "minddata/dataset/include/dataset/constants.h"
 #include "minddata/dataset/core/type_id.h"
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
 #include "utils/log_adapter.h"
 #define EXCEPTION_IF_NULL(ptr) MS_EXCEPTION_IF_NULL(ptr)
 #else
@@ -36,7 +36,7 @@ DETensor::DETensor(std::shared_ptr<dataset::Tensor> tensor_impl)
       shape_(tensor_impl_->shape().AsVector()),
       is_device_(false) {}
 
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
 DETensor::DETensor(std::shared_ptr<dataset::DeviceTensor> device_tensor_impl, bool is_device)
     : device_tensor_impl_(device_tensor_impl), name_("MindDataDeviceTensor"), is_device_(is_device) {
   // The sequence of shape_ is (width, widthStride, height, heightStride) in Dvpp module
@@ -60,7 +60,7 @@ DETensor::DETensor(std::shared_ptr<dataset::DeviceTensor> device_tensor_impl, bo
 const std::string &DETensor::Name() const { return name_; }
 
 enum mindspore::DataType DETensor::DataType() const {
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
   if (is_device_) {
     EXCEPTION_IF_NULL(device_tensor_impl_);
     return static_cast<mindspore::DataType>(DETypeToMSType(device_tensor_impl_->DeviceDataType()));
@@ -71,7 +71,7 @@ enum mindspore::DataType DETensor::DataType() const {
 }
 
 size_t DETensor::DataSize() const {
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
   if (is_device_) {
     EXCEPTION_IF_NULL(device_tensor_impl_);
     return device_tensor_impl_->DeviceDataSize();
@@ -92,7 +92,7 @@ int64_t DETensor::ElementNum() const {
 }
 
 std::shared_ptr<const void> DETensor::Data() const {
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
   if (is_device_) {
     EXCEPTION_IF_NULL(device_tensor_impl_);
     return std::shared_ptr<const void>(device_tensor_impl_->GetHostBuffer(), [](const void *) {});
@@ -102,7 +102,7 @@ std::shared_ptr<const void> DETensor::Data() const {
 }
 
 void *DETensor::MutableData() {
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
   if (is_device_) {
     EXCEPTION_IF_NULL(device_tensor_impl_);
     return static_cast<void *>(device_tensor_impl_->GetDeviceMutableBuffer());
@@ -115,7 +115,7 @@ void *DETensor::MutableData() {
 bool DETensor::IsDevice() const { return is_device_; }
 
 std::shared_ptr<mindspore::MSTensor::Impl> DETensor::Clone() const {
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
   if (is_device_) {
     EXCEPTION_IF_NULL(device_tensor_impl_);
     return std::make_shared<DETensor>(device_tensor_impl_, is_device_);

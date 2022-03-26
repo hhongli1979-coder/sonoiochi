@@ -83,7 +83,7 @@ class QMnistNode : public MappableSourceNode {
   /// \return Status of the function.
   Status to_json(nlohmann::json *out_json) override;
 
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
   /// \brief Function to read dataset in json
   /// \param[in] json_obj The JSON object to be deserialized
   /// \param[out] ds Deserialized dataset

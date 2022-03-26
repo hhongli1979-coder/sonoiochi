@@ -24,7 +24,7 @@
 #include <string>
 #include <sstream>
 #include <iomanip>
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
 #include "minddata/dataset/engine/datasetops/source/nonmappable_leaf_op.h"
 #include "minddata/dataset/engine/serdes.h"
 #endif
@@ -68,7 +68,7 @@ Status AutoTune::Main() {
   Status rc;
   int loop_cnt = 0;
   while (!this_thread::is_interrupted() && !(tree_adapter_->tree_->isFinished())) {
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
     auto last_epoch = cur_epoch_;
     auto last_step = cur_step_;
 #endif
@@ -82,7 +82,7 @@ Status AutoTune::Main() {
       RETURN_IF_NOT_OK(profiling_manager_->Stop());
       break;
     }
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
     if (last_epoch != cur_epoch_ || last_step != cur_step_) {
       if (output_intermediate_config &&
           (SaveAutotuneConfig(tree_adapter_->tree_->GetUniqueId() + "_autotune_" + std::to_string(loop_cnt) + ".json")
@@ -100,7 +100,7 @@ Status AutoTune::Main() {
   }
   RETURN_IF_NOT_OK(profiling_manager_->Stop());
   PostMainLogging();
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
   if (output_final_config && (SaveAutotuneConfig(autotune_json_filepath_).IsError())) {
     MS_LOG(WARNING) << "Failed to write final autotune configuration to disk";
   }
@@ -108,7 +108,7 @@ Status AutoTune::Main() {
   return Status::OK();
 }
 
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
 Status AutoTune::SaveAutotuneConfig(const std::string &file_name) {
   RETURN_IF_NOT_OK(SetAutotuneConfigJson());
   // The Execution Tree is built by visiting the optimized IR Tree in DFS order.
@@ -225,7 +225,7 @@ Status AutoTune::GetOpsCpuUtil(std::map<int32_t, double> *ops_cpu_util) {
   for (auto itr = ops_.begin(); itr != ops_.end(); ++itr) {
     std::vector<uint16_t> sys_util;
     std::vector<uint16_t> user_util;
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
     if (mode_ == AutoTuneMode::kAutoTuneModeEpoch) {
       RETURN_IF_NOT_OK(profiling_manager_->GetSysCpuUtilByEpoch(itr->first, cur_epoch_, &sys_util));
       RETURN_IF_NOT_OK(profiling_manager_->GetUserCpuUtilByEpoch(itr->first, cur_epoch_, &user_util));
@@ -463,7 +463,7 @@ Status AutoTune::Analyse() {
       continue;
     }
     //  NonMappableDataset is not supported in AutoTune
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
     if (std::dynamic_pointer_cast<NonMappableLeafOp>(ops_[op_id]) != nullptr) {
       continue;
     }

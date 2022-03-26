@@ -17,7 +17,7 @@
 
 #include "minddata/dataset/kernels/ir/vision/auto_contrast_ir.h"
 
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
 #include "minddata/dataset/kernels/image/auto_contrast_op.h"
 #endif
 
@@ -27,7 +27,7 @@
 namespace mindspore {
 namespace dataset {
 namespace vision {
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
 // AutoContrastOperation
 AutoContrastOperation::AutoContrastOperation(float cutoff, const std::vector<uint32_t> &ignore)
     : cutoff_(cutoff), ignore_(ignore) {}

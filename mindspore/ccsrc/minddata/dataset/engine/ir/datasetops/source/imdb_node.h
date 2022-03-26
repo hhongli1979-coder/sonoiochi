@@ -95,7 +95,7 @@ class IMDBNode : public MappableSourceNode {
   /// \param[in] sampler Tells IMDBOp what to read.
   void SetSampler(std::shared_ptr<SamplerObj> sampler) override { sampler_ = sampler; }
 
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
   /// \brief Function to read dataset in json
   /// \param[in] json_obj The JSON object to be deserialized
   /// \param[out] ds Deserialized dataset

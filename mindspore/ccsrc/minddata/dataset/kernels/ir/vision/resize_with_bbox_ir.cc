@@ -17,7 +17,7 @@
 
 #include "minddata/dataset/kernels/ir/vision/resize_with_bbox_ir.h"
 
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
 #include "minddata/dataset/kernels/image/resize_with_bbox_op.h"
 #endif
 
@@ -27,7 +27,7 @@
 namespace mindspore {
 namespace dataset {
 namespace vision {
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
 // ResizeWithBBoxOperation
 ResizeWithBBoxOperation::ResizeWithBBoxOperation(const std::vector<int32_t> &size, InterpolationMode interpolation)
     : size_(size), interpolation_(interpolation) {}

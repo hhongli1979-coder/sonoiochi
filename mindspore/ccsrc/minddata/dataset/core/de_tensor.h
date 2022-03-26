@@ -32,7 +32,7 @@ class DETensor : public mindspore::MSTensor::Impl {
   DETensor() = default;
   ~DETensor() = default;
   explicit DETensor(std::shared_ptr<dataset::Tensor> tensor_impl);
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
   DETensor(std::shared_ptr<dataset::DeviceTensor> device_tensor_impl, bool is_device);
 #endif
   const std::string &Name() const override;
@@ -55,7 +55,7 @@ class DETensor : public mindspore::MSTensor::Impl {
 
  private:
   std::shared_ptr<dataset::Tensor> tensor_impl_;
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
   std::shared_ptr<dataset::DeviceTensor> device_tensor_impl_;
 #endif
   bool is_device_;

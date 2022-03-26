@@ -80,7 +80,7 @@
 #include "minddata/dataset/kernels/ir/vision/uniform_aug_ir.h"
 #include "minddata/dataset/kernels/ir/vision/vertical_flip_ir.h"
 
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
 #include "utils/log_adapter.h"
 #else
 #include "mindspore/lite/src/common/log_adapter.h"
@@ -121,7 +121,7 @@ std::shared_ptr<TensorOperation> Affine::Parse() {
                                            data_->interpolation_, data_->fill_value_);
 }
 
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
 // AdjustGamma Transform Operation.
 struct AdjustGamma::Data {
   Data(float gamma, float gain) : gamma_(gamma), gain_(gain) {}
@@ -192,7 +192,7 @@ BoundingBoxAugment::BoundingBoxAugment(const std::reference_wrapper<TensorTransf
 std::shared_ptr<TensorOperation> BoundingBoxAugment::Parse() {
   return std::make_shared<BoundingBoxAugmentOperation>(data_->transform_, data_->ratio_);
 }
-#endif  // not ENABLE_ANDROID
+#endif  // not MINDDATA_LITE
 
 // CenterCrop Transform Operation.
 struct CenterCrop::Data {
@@ -220,7 +220,7 @@ std::shared_ptr<TensorOperation> CenterCrop::Parse(const MapTargetDevice &env) {
   return nullptr;
 }
 
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
 // ConvertColor Transform Operation.
 struct ConvertColor::Data {
   explicit Data(ConvertMode convert_mode) : convert_mode_(convert_mode) {}
@@ -232,7 +232,7 @@ ConvertColor::ConvertColor(ConvertMode convert_mode) : data_(std::make_shared<Da
 std::shared_ptr<TensorOperation> ConvertColor::Parse() {
   return std::make_shared<ConvertColorOperation>(data_->convert_mode_);
 }
-#endif  // not ENABLE_ANDROID
+#endif  // not MINDDATA_LITE
 
 // Crop Transform Operation.
 struct Crop::Data {
@@ -249,7 +249,7 @@ std::shared_ptr<TensorOperation> Crop::Parse() {
   return std::make_shared<CropOperation>(data_->coordinates_, data_->size_);
 }
 
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
 // CutMixBatch Transform Operation.
 struct CutMixBatch::Data {
   Data(ImageBatchFormat image_batch_format, float alpha, float prob)
@@ -278,7 +278,7 @@ CutOut::CutOut(int32_t length, int32_t num_patches) : data_(std::make_shared<Dat
 std::shared_ptr<TensorOperation> CutOut::Parse() {
   return std::make_shared<CutOutOperation>(data_->length_, data_->num_patches_);
 }
-#endif  // not ENABLE_ANDROID
+#endif  // not MINDDATA_LITE
 
 // Decode Transform Operation.
 struct Decode::Data {
@@ -361,12 +361,12 @@ std::shared_ptr<TensorOperation> DvppDecodePng::Parse(const MapTargetDevice &env
 }
 #endif  // ENABLE_ACL
 
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
 // Equalize Transform Operation.
 Equalize::Equalize() = default;
 
 std::shared_ptr<TensorOperation> Equalize::Parse() { return std::make_shared<EqualizeOperation>(); }
-#endif  // not ENABLE_ANDROID
+#endif  // not MINDDATA_LITE
 
 // GaussianBlur Transform Operation.
 struct GaussianBlur::Data {
@@ -383,19 +383,19 @@ std::shared_ptr<TensorOperation> GaussianBlur::Parse() {
   return std::make_shared<GaussianBlurOperation>(data_->kernel_size_, data_->sigma_);
 }
 
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
 // HorizontalFlip Transform Operation.
 HorizontalFlip::HorizontalFlip() = default;
 
 std::shared_ptr<TensorOperation> HorizontalFlip::Parse() { return std::make_shared<HorizontalFlipOperation>(); }
-#endif  // not ENABLE_ANDROID
+#endif  // not MINDDATA_LITE
 
 // HwcToChw Transform Operation.
 HWC2CHW::HWC2CHW() = default;
 
 std::shared_ptr<TensorOperation> HWC2CHW::Parse() { return std::make_shared<HwcToChwOperation>(); }
 
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
 // Invert Transform Operation.
 Invert::Invert() = default;
 
@@ -410,7 +410,7 @@ struct MixUpBatch::Data {
 MixUpBatch::MixUpBatch(float alpha) : data_(std::make_shared<Data>(alpha)) {}
 
 std::shared_ptr<TensorOperation> MixUpBatch::Parse() { return std::make_shared<MixUpBatchOperation>(data_->alpha_); }
-#endif  // not ENABLE_ANDROID
+#endif  // not MINDDATA_LITE
 
 // Normalize Transform Operation.
 struct Normalize::Data {
@@ -438,7 +438,7 @@ std::shared_ptr<TensorOperation> Normalize::Parse(const MapTargetDevice &env) {
   return nullptr;
 }
 
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
 // NormalizePad Transform Operation.
 struct NormalizePad::Data {
   Data(const std::vector<float> &mean, const std::vector<float> &std, const std::string &dtype)
@@ -484,7 +484,7 @@ RandomAdjustSharpness::RandomAdjustSharpness(float degree, float prob) : data_(s
 std::shared_ptr<TensorOperation> RandomAdjustSharpness::Parse() {
   return std::make_shared<RandomAdjustSharpnessOperation>(data_->degree_, data_->probability_);
 }
-#endif  // not ENABLE_ANDROID
+#endif  // not MINDDATA_LITE
 
 // RandomAffine Transform Operation.
 struct RandomAffine::Data {
@@ -515,7 +515,7 @@ std::shared_ptr<TensorOperation> RandomAffine::Parse() {
                                                  data_->shear_ranges_, data_->interpolation_, data_->fill_value_);
 }
 
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
 // RandomAutoContrast Transform Operation.
 struct RandomAutoContrast::Data {
   Data(float cutoff, const std::vector<uint32_t> &ignore, float prob)
@@ -914,7 +914,7 @@ Rescale::Rescale(float rescale, float shift) : data_(std::make_shared<Data>(resc
 std::shared_ptr<TensorOperation> Rescale::Parse() {
   return std::make_shared<RescaleOperation>(data_->rescale_, data_->shift_);
 }
-#endif  // not ENABLE_ANDROID
+#endif  // not MINDDATA_LITE
 
 // Resize Transform Operation.
 struct Resize::Data {
@@ -963,7 +963,7 @@ std::shared_ptr<TensorOperation> ResizePreserveAR::Parse() {
   return std::make_shared<ResizePreserveAROperation>(data_->height_, data_->width_, data_->img_orientation_);
 }
 
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
 // ResizeWithBBox Transform Operation.
 struct ResizeWithBBox::Data {
   Data(const std::vector<int32_t> &size, InterpolationMode interpolation)
@@ -978,7 +978,7 @@ ResizeWithBBox::ResizeWithBBox(const std::vector<int32_t> &size, InterpolationMo
 std::shared_ptr<TensorOperation> ResizeWithBBox::Parse() {
   return std::make_shared<ResizeWithBBoxOperation>(data_->size_, data_->interpolation_);
 }
-#endif  // not ENABLE_ANDROID
+#endif  // not MINDDATA_LITE
 
 // RGB2BGR Transform Operation.
 std::shared_ptr<TensorOperation> RGB2BGR::Parse() { return std::make_shared<RgbToBgrOperation>(); }
@@ -986,7 +986,7 @@ std::shared_ptr<TensorOperation> RGB2BGR::Parse() { return std::make_shared<RgbT
 // RGB2GRAY Transform Operation.
 std::shared_ptr<TensorOperation> RGB2GRAY::Parse() { return std::make_shared<RgbToGrayOperation>(); }
 
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
 // RgbaToBgr Transform Operation.
 RGBA2BGR::RGBA2BGR() = default;
 
@@ -1019,7 +1019,7 @@ Rotate::Rotate(float degrees, InterpolationMode resample, bool expand, const std
     : data_(std::make_shared<Data>(degrees, resample, expand, center, fill_value)) {}
 
 std::shared_ptr<TensorOperation> Rotate::Parse() {
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
   if (!data_->lite_impl_) {
     return std::make_shared<RotateOperation>(data_->degrees_, data_->interpolation_mode_, data_->expand_,
                                              data_->center_, data_->fill_value_);
@@ -1028,7 +1028,7 @@ std::shared_ptr<TensorOperation> Rotate::Parse() {
   if (data_->lite_impl_) {
     return std::make_shared<RotateOperation>(data_->angle_id_);
   }
-#endif  // not ENABLE_ANDROID
+#endif  // not MINDDATA_LITE
   std::string platform = data_->lite_impl_ ? "Cloud" : "Android";
   MS_LOG(ERROR) << "This Rotate API is not supported for " + platform + ", use another Rotate API.";
   return nullptr;
@@ -1130,7 +1130,7 @@ std::shared_ptr<TensorOperation> UniformAugment::Parse() {
 VerticalFlip::VerticalFlip() = default;
 
 std::shared_ptr<TensorOperation> VerticalFlip::Parse() { return std::make_shared<VerticalFlipOperation>(); }
-#endif  // not ENABLE_ANDROID
+#endif  // not MINDDATA_LITE
 }  // namespace vision
 }  // namespace dataset
 }  // namespace mindspore

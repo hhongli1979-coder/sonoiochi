@@ -29,7 +29,7 @@ class DatasetNode;
 class DatasetOp;
 class MappableSourceNode;
 class MapNode;
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
 class MindDataNode;
 #endif
 class NonMappableSourceNode;
@@ -101,7 +101,7 @@ class SkipPushdownPass : public IRTreePass {
     /// \return Status The status code returned
     Status Visit(std::shared_ptr<NonMappableSourceNode> node, bool *const modified) override;
 
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
     /// \brief Perform skip node pushdown check on a MindDataNode
     /// \param[in] node The node being visited
     /// \param[in, out] modified Indicator if the node was changed at all

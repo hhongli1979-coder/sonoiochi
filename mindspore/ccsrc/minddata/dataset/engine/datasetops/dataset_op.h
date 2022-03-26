@@ -303,7 +303,7 @@ class DatasetOp : public std::enable_shared_from_this<DatasetOp> {
   // \return Status error code
   Status FetchRemoveSampler(std::shared_ptr<SamplerRT> *sampler);
 
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
   // Computes a CRC value for the operator
   static uint32_t GenerateCRC(const std::shared_ptr<DatasetOp> &op);
 #endif

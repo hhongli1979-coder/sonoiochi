@@ -50,7 +50,7 @@ Status AddSkipPass::InjectionFinder::Visit(std::shared_ptr<BuildVocabNode> node,
   return Status::OK();
 }
 
-#ifndef ENABLE_ANDROID
+#ifndef MINDDATA_LITE
 // Performs finder work for BuildSentencePieceVocabNode that has special rules about skip injection
 Status AddSkipPass::InjectionFinder::Visit(std::shared_ptr<BuildSentenceVocabNode> node, bool *const modified) {
   RETURN_UNEXPECTED_IF_NULL(node);
