@@ -69,6 +69,7 @@ std::set<int64_t> GetDependsFormMap(const CNodePtr &cnode) {
   static const auto &kSliceGrad = prim::kPrimSliceGrad->name();
   static const auto &kReshape = prim::kPrimReshape->name();
   static const auto &kFillV2 = prim::kPrimFillV2->name();
+  static const auto &kRandomPoisson = prim::kPrimRandomPoisson->name();
   // Common dynamic shape depends.
   static const PrimShapeDependMap dynamic_shape_depends{{kUnsortedSegmentSum, ShapeSet{2}},
                                                         {kUnsortedSegmentMin, ShapeSet{2}},
@@ -87,6 +88,7 @@ std::set<int64_t> GetDependsFormMap(const CNodePtr &cnode) {
                                                         {kSlice, ShapeSet{1, 2}},
                                                         {kSliceGrad, ShapeSet{2, 3}},
                                                         {kFillV2, ShapeSet{0}},
+                                                        {kRandomPoisson, ShapeSet{0}},
                                                         {kDynamicBroadcastTo, ShapeSet{1}},
                                                         {kReduceSum, ShapeSet{1}}};
 
