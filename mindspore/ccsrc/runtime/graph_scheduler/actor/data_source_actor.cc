@@ -100,6 +100,11 @@ void DeviceQueueDataSourceActor::Init() {
 
 void DeviceQueueDataSourceActor::FillDataBuffer() {
   MS_EXCEPTION_IF_NULL(kernel_info_);
+  // The size of output address may be changed in dynamic shape scenario.
+  if (common::AnfAlgo::IsDynamicShape(data_kernel_)) {
+    UpdateOutputAddrSize(kernel_info_, data_kernel_);
+  }
+
   // Construct device tensors.
   std::vector<DeviceTensor *> device_tensors;
   for (auto &device_tensor : kernel_info_->output_address_list()) {
@@ -162,6 +167,7 @@ void DeviceQueueDataSourceActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *co
     return;
   }
 
+  // The size of output address may be changed in dynamic shape scenario.
   if (common::AnfAlgo::IsDynamicShape(data_kernel_)) {
     UpdateOutputAddrSize(kernel_info_, data_kernel_);
   }
