@@ -105,8 +105,7 @@ class NativeGpuKernelMod : public GpuKernelMod {
 
   void SetGpuRefMapToKernelInfo(const CNodePtr &apply_kernel);
   bool IsDynamicShape() { return common::AnfAlgo::IsDynamicShape(kernel_node_.lock()); }
-  void InferOp() override;
-  void InitOp() override;
+  void InitOp(const std::shared_ptr<InitOpArgs> &args) override;
 
  protected:
   virtual void InitResource() {}
@@ -413,14 +412,14 @@ class NativeGpuKernelMod : public GpuKernelMod {
   }
 
   inline bool GetDynamicAttrIntValue(const CNodePtr &kernel_node, const size_t input_index,
-                                     std::vector<int64_t> *attr_value) {
+                                     std::vector<int64_t> *attr_value, const std::shared_ptr<InitOpArgs> &args) {
     // The value of dynamic attr can only be obtained after the InferShape() is executed
-    if (depend_tensor_map_.empty()) {
+    if (args == nullptr || args->depend_tensor_map.empty()) {
       MS_LOG(DEBUG) << "For '" << kernel_name_ << "', the depend_tensor_map is currently empty";
       return false;
     }
-    auto depend_iter = depend_tensor_map_.find(input_index);
-    if (depend_iter == depend_tensor_map_.end()) {
+    auto depend_iter = args->depend_tensor_map.find(input_index);
+    if (depend_iter == args->depend_tensor_map.end()) {
       MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', fail to find the " << input_index
                         << "th input in the depend_tensor_map";
     }

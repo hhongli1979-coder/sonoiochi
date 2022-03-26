@@ -144,8 +144,7 @@ class BACKEND_EXPORT NativeCpuKernelMod : public CpuKernelMod {
   void SetCNodePtr(const CNodePtr &kernel_node) { cnode_ptr_ = kernel_node; }
   const CNodeWeakPtr &GetCNodePtr() { return cnode_ptr_; }
 
-  void InferOp() override;
-  void InitOp() override;
+  void InitOp(const std::shared_ptr<InitOpArgs> &args) override;
 
   ParallelSearchInfo parallel_search_info_;
 

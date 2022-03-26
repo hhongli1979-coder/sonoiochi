@@ -339,7 +339,8 @@ class ConvGradInputBkwGpuKernelMod : public NativeGpuKernelMod {
     if (input_num == DynamicInput) {
       is_dynamic_attr_ = true;
     }
-    if (GetDynamicAttrIntValue(kernel_node, kShapeIndex_, &input_shape_)) {
+    if (GetDynamicAttrIntValue(kernel_node, kShapeIndex_, &input_shape_,
+                               kernel_node->user_data<kernel::InitOpArgs>())) {
       get_dynamic_attr_value_ = true;
     }
     if (is_dynamic_attr_ && !get_dynamic_attr_value_) {

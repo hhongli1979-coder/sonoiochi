@@ -27,19 +27,12 @@
 
 namespace mindspore {
 namespace kernel {
-void NativeCpuKernelMod::InferOp() {
-  if (common::AnfAlgo::IsDynamicShape(cnode_ptr_.lock())) {
-    anf_node_ = cnode_ptr_.lock();
-    KernelMod::InferShape();
-  }
-}
-
-void NativeCpuKernelMod::InitOp() {
+void NativeCpuKernelMod::InitOp(const std::shared_ptr<InitOpArgs> &args) {
   auto cnode = cnode_ptr_.lock();
   MS_EXCEPTION_IF_NULL(cnode);
-  KernelMod::GetDepndLists(cnode);
   if (!common::AnfAlgo::GetBooleanAttr(cnode, kAttrInputIsDynamicShape) &&
-      common::AnfAlgo::GetBooleanAttr(cnode, kAttrOutputIsDynamicShape) && depend_list_.empty()) {
+      common::AnfAlgo::GetBooleanAttr(cnode, kAttrOutputIsDynamicShape) &&
+      abstract::GetDependsFormMap(common::AnfAlgo::GetCNodeName(cnode), input_size_list_.size()).empty()) {
     return;
   }
 

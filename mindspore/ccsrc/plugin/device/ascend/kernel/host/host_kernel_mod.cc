@@ -74,15 +74,6 @@ bool HostKernelMod::Launch(const std::vector<AddressPtr> &, const std::vector<Ad
   return true;
 }
 
-void HostKernelMod::InferOp() {
-  auto node = anf_node_.lock();
-  MS_EXCEPTION_IF_NULL(node);
-  if (!common::AnfAlgo::IsDynamicShape(node)) {
-    MS_LOG(EXCEPTION) << "The node is not dynamic shape.";
-  }
-  KernelMod::InferShape();
-}
-
 std::vector<TaskInfoPtr> HostKernelMod::GenTask(const std::vector<AddressPtr> &, const std::vector<AddressPtr> &,
                                                 const std::vector<AddressPtr> &, uint32_t) {
   return {};
