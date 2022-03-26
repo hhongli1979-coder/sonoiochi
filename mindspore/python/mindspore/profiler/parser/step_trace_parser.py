@@ -486,6 +486,7 @@ class AscendStepTraceParser(BaseStepTraceParser):
             }
         if os.path.exists(output_path):
             return points
+        output_path = os.path.realpath(output_path)
         try:
             with open(output_path, 'w') as json_file:
                 json.dump(points, json_file)
@@ -597,7 +598,7 @@ class AscendStepTraceParser(BaseStepTraceParser):
                         if len(binary_data) < step_trace_size:
                             break
                         unpacked_data = StructType.unpack_binary_data(TS_TRACK_STEP_TRACE_STRUCT, binary_data)
-                        if unpacked_data['rptType'] != STEP_TRACE_RPT_TYPE:
+                        if unpacked_data.get('rptType') != STEP_TRACE_RPT_TYPE:
                             continue
                         ts_tracks.append(unpacked_data)
             except (IOError, OSError) as err:
