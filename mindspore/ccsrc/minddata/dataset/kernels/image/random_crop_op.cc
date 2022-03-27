@@ -150,11 +150,7 @@ Status RandomCropOp::Compute(const TensorRow &input, TensorRow *output) {
     int32_t padded_image_h = 0;
     bool crop_further = true;  // whether image needs further cropping based on new size & requirements
 
-<<<<<<< HEAD
     if(input[i].shape().rank <= 3) // keep original logic untained
-=======
-    if(input[i].rank <= 3) // keep original logic untained
->>>>>>> fa76afd091 (RandomCropFirstCommit)
     {
       RETURN_IF_NOT_OK(  // error code sent back directly
         ImagePadding(input[i], &pad_image, &t_pad_top, &t_pad_bottom, &t_pad_left, &t_pad_right, &padded_image_w,
