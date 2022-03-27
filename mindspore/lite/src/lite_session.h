@@ -26,6 +26,7 @@
 #include "src/lite_kernel.h"
 #include "include/ms_tensor.h"
 #include "include/lite_session.h"
+#include "src/common/config_file.h"
 #include "src/lite_model.h"
 #include "src/inner_context.h"
 #include "src/runtime/runtime_allocator.h"
@@ -81,7 +82,7 @@ class LiteSession : public session::LiteSession {
 #endif
   int Resize(const std::vector<mindspore::tensor::MSTensor *> &inputs,
              const std::vector<std::vector<int>> &dims) override;
-  void InitExecutionConfig(std::map<std::string, TypeId> *config) { execution_plan_ = config; }
+  void InitExecutionConfig(std::map<std::string, ExecutionPlanContext> *config) { execution_plan_ = config; }
   void set_model(Model *model) { this->model_ = model; }
   const std::vector<kernel::LiteKernel *> &get_kernels() const { return this->kernels_; }
   const Delegate *get_delegate() const { return this->delegate_.get(); }
@@ -184,7 +185,7 @@ class LiteSession : public session::LiteSession {
   std::unique_ptr<SchedulerCb> sched_cb_;
   std::shared_ptr<Delegate> delegate_ = nullptr;
   int delegate_device_type_ = -1;  // -1: not specified; 0: CPU; 1: GPU; 2: NPU
-  std::map<std::string, TypeId> *execution_plan_ = nullptr;
+  std::map<std::string, ExecutionPlanContext> *execution_plan_ = nullptr;
   const std::map<std::string, std::map<std::string, std::string>> *config_info_ = nullptr;
   std::vector<kernel::LiteKernel *> non_tail_call_kernels_;
 };
