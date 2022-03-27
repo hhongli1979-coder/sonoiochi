@@ -22,6 +22,7 @@ import mindspore.context as context
 import mindspore.nn as nn
 from mindspore import Tensor
 from mindspore.common import dtype as mstype
+from mindspore import ops
 from mindspore.ops import composite as C
 from mindspore.ops import operations as P
 from mindspore.ops import functional as F
@@ -94,7 +95,6 @@ class PowNet(nn.Cell):
 
     def construct(self, x, y):
         return self.pow(x, y)
-
 
 def test_pow():
     """ test_pow """
@@ -382,8 +382,34 @@ class ErfcNet(nn.Cell):
     def construct(self, x):
         return self.erfc(x)
 
+class RemainderFunc(nn.Cell):
+    def __init__(self):
+        super(RemainderFunc, self).__init__()
+        self.remainder = ops.remainder
+
+    def construct(self, x, y):
+        return self.remainder(x, y)
+
+class KronFunc(nn.Cell):
+    def __init__(self):
+        super(KronFunc, self).__init__()
+        self.kron = P.kron
+
+    def construct(self, x1, x2):
+        return self.kron(x1, x2);
+
 
 test_case_math_ops = [
+    ('Kron', {
+        'block': KronFunc(),
+        'desc_inputs': [Tensor(np.array([[0, 1, 2], [3, 4, 5]]).astype(np.float32)),
+                        Tensor(np.array([[-1, -2, -3], [-4, -6, -8]]).astype(np.float32))],
+    }),
+    ('Remainder', {
+	'block': RemainderFunc(),
+	'desc_inputs': [Tensor(np.array([-4.0, 5.0, 6.0]), mindspore.float32),
+                    Tensor(np.array([3.0, 2.0, 3.0]), mindspore.float32)],
+	'skip': ['backward']}), 
     ('MatMulGrad', {
         'block': GradWrap(NetWithLoss(MatMulNet())),
         'desc_inputs': [Tensor(np.ones([3, 3]).astype(np.int32)),
