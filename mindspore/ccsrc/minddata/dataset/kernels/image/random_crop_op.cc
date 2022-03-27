@@ -176,7 +176,7 @@ Status RandomCropOp::Compute(const TensorRow &input, TensorRow *output) {
 
       // perform randomCrop
       RETURN_IF_NOT_OK(  // error code sent back directly
-      ImagePadding(input[i], &pad_image, &t_pad_top, &t_pad_bottom, &t_pad_left, &t_pad_right, &padded_image_w,
+      ImagePadding(temp_input, &pad_image, &t_pad_top, &t_pad_bottom, &t_pad_left, &t_pad_right, &padded_image_w,
                     &padded_image_h, &crop_further));
       if (!crop_further) {
         (*output)[i] = pad_image;
