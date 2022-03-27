@@ -80,7 +80,7 @@ def _quadmin(a, fa, fpa, b, fb):
     return xmin
 
 
-def _zoom(fn, a_low, phi_low, dphi_low, a_high, phi_high, dphi_high, phi_0, g_0, dphi_0, c1, c2, is_run):
+def _zoom(fn, a_low, phi_low, dphi_low, a_high, phi_high, dphi_high, phi_0, g_0, dphi_0, c1, c2):
     """Implementation of zoom algorithm.
     Algorithm 3.6 from Wright and Nocedal, 'Numerical Optimization', 1999, pg. 59-61.
     Tries cubic, quadratic, and bisection methods of zooming.
@@ -88,6 +88,7 @@ def _zoom(fn, a_low, phi_low, dphi_low, a_high, phi_high, dphi_high, phi_0, g_0,
     # Constant tensors which avoid loop unrolling
     _FLOAT_ONE = _to_tensor(1., dtype=a_low.dtype)
     _BOOL_FALSE = _to_tensor(False)
+    _BOOL_TRUE = _to_tensor(True)
     _INT_ZERO = _to_tensor(0)
     state = {
         "done": _BOOL_FALSE,
@@ -109,13 +110,10 @@ def _zoom(fn, a_low, phi_low, dphi_low, a_high, phi_high, dphi_high, phi_0, g_0,
         "ngev": _INT_ZERO,
     }
 
-    if mnp.logical_not(is_run):
-        return state
-
     delta1 = 0.2
     delta2 = 0.1
     maxiter = 10  # scipy: 10 jax: 30
-    while mnp.logical_not(state["done"]) and state["j"] < maxiter:
+    while state["j"] < maxiter:
         dalpha = state["a_high"] - state["a_low"]
         a = mnp.minimum(state["a_low"], state["a_high"])
         b = mnp.maximum(state["a_low"], state["a_high"])
@@ -144,34 +142,33 @@ def _zoom(fn, a_low, phi_low, dphi_low, a_high, phi_high, dphi_high, phi_0, g_0,
         state["nfev"] += 1
         state["ngev"] += 1
 
-        j_to_high = (phi_j > phi_0 + c1 * a_j * dphi_0) or (phi_j >= state["phi_low"])
-        state["a_rec"] = mnp.where(j_to_high, state["a_high"], state["a_rec"])
-        state["phi_rec"] = mnp.where(j_to_high, state["phi_high"], state["phi_rec"])
-        state["a_high"] = mnp.where(j_to_high, a_j, state["a_high"])
-        state["phi_high"] = mnp.where(j_to_high, phi_j, state["phi_high"])
-        state["dphi_high"] = mnp.where(j_to_high, dphi_j, state["dphi_high"])
+        if (phi_j > phi_0 + c1 * a_j * dphi_0) or (phi_j >= state["phi_low"]):
+            state["a_rec"] = state["a_high"]
+            state["phi_rec"] = state["phi_high"]
+            state["a_high"] = a_j
+            state["phi_high"] = phi_j
+            state["dphi_high"] = dphi_j
+        else:
+            if mnp.abs(dphi_j) <= -c2 * dphi_0:
+                state["a_star"] = a_j
+                state["phi_star"] = phi_j
+                state["g_star"] = g_j
+                state["dphi_star"] = dphi_j
+                state["done"] = _BOOL_TRUE
+                break
+            if dphi_j * (state["a_high"] - state["a_low"]) >= 0.:
+                state["a_rec"] = state["a_high"]
+                state["phi_rec"] = state["phi_high"]
+                state["a_high"] = a_low
+                state["phi_high"] = phi_low
+                state["dphi_high"] = dphi_low
+            else:
+                state["a_rec"] = state["a_low"]
+                state["phi_rec"] = state["phi_low"]
 
-        j_to_star = mnp.logical_not(j_to_high) and mnp.abs(dphi_j) <= -c2 * dphi_0
-        state["done"] = j_to_star
-        state["a_star"] = mnp.where(j_to_star, a_j, state["a_star"])
-        state["phi_star"] = mnp.where(j_to_star, phi_j, state["phi_star"])
-        state["g_star"] = mnp.where(j_to_star, g_j, state["g_star"])
-        state["dphi_star"] = mnp.where(j_to_star, dphi_j, state["dphi_star"])
-
-        low_to_high = mnp.logical_not(j_to_high) and mnp.logical_not(j_to_star) and \
-                      dphi_j * (state["a_high"] - state["a_low"]) >= 0.
-        state["a_rec"] = mnp.where(low_to_high, state["a_high"], state["a_rec"])
-        state["phi_rec"] = mnp.where(low_to_high, state["phi_high"], state["phi_rec"])
-        state["a_high"] = mnp.where(low_to_high, a_low, state["a_high"])
-        state["phi_high"] = mnp.where(low_to_high, phi_low, state["phi_high"])
-        state["dphi_high"] = mnp.where(low_to_high, dphi_low, state["dphi_high"])
-
-        j_to_low = mnp.logical_not(j_to_high) and mnp.logical_not(j_to_star)
-        state["a_rec"] = mnp.where(j_to_low, state["a_low"], state["a_rec"])
-        state["phi_rec"] = mnp.where(j_to_low, state["phi_low"], state["phi_rec"])
-        state["a_low"] = mnp.where(j_to_low, a_j, state["a_low"])
-        state["phi_low"] = mnp.where(j_to_low, phi_j, state["phi_low"])
-        state["dphi_low"] = mnp.where(j_to_low, dphi_j, state["dphi_low"])
+            state["a_low"] = a_j
+            state["phi_low"] = phi_j
+            state["dphi_low"] = dphi_j
 
         state["j"] += 1
 
@@ -198,6 +195,7 @@ class LineSearch(nn.Cell):
         _FLOAT_ZERO = _to_tensor(0., dtype=xk.dtype)
         _FLOAT_ONE = _to_tensor(1., dtype=xk.dtype)
         _BOOL_FALSE = _to_tensor(False)
+        _BOOL_TRUE = _to_tensor(True)
         _INT_ZERO = _to_tensor(0)
         _INT_ONE = _to_tensor(1)
 
@@ -235,46 +233,46 @@ class LineSearch(nn.Cell):
             "g_star": g_0,
         }
 
-        while mnp.logical_not(state["done"]) and state["i"] <= maxiter:
-            a_i = mnp.where(state["i"] > 1, state["a_i"] * 2.0, start_value)
+        while state["i"] <= maxiter:
+            a_i = mnp.where(_to_tensor(state["i"] > 1), state["a_i"] * 2.0, start_value)
             phi_i, g_i, dphi_i = fval_and_grad(a_i)
             state["nfev"] += 1
             state["ngev"] += 1
 
-            # Armijo condition
-            cond1 = (phi_i > phi_0 + c1 * a_i * dphi_0) or \
-                    (phi_i >= state["phi_i"] and state["i"] > 1)
-            zoom1 = _zoom(fval_and_grad, state["a_i"], state["phi_i"], state["dphi_i"],
-                          a_i, phi_i, dphi_i, phi_0, g_0, dphi_0, c1, c2, cond1)
-            state["nfev"] += zoom1["nfev"]
-            state["ngev"] += zoom1["ngev"]
-            state["done"] = cond1
-            state["failed"] = cond1 and zoom1["failed"]
-            state["a_star"] = mnp.where(cond1, zoom1["a_star"], state["a_star"])
-            state["phi_star"] = mnp.where(cond1, zoom1["phi_star"], state["phi_star"])
-            state["g_star"] = mnp.where(cond1, zoom1["g_star"], state["g_star"])
-            state["dphi_star"] = mnp.where(cond1, zoom1["dphi_star"], state["dphi_star"])
+            if (phi_i > phi_0 + c1 * a_i * dphi_0) or \
+                    (phi_i >= state["phi_i"] and _to_tensor(state["i"] > 1)):
+                zoom_state = _zoom(fval_and_grad, state["a_i"], state["phi_i"], state["dphi_i"],
+                                   a_i, phi_i, dphi_i, phi_0, g_0, dphi_0, c1, c2)
+                state["done"] = zoom_state["done"]
+                state["failed"] = zoom_state["failed"]
+                state["nfev"] += zoom_state["nfev"]
+                state["ngev"] += zoom_state["ngev"]
+                state["a_star"] = zoom_state["a_star"]
+                state["phi_star"] = zoom_state["phi_star"]
+                state["g_star"] = zoom_state["g_star"]
+                state["dphi_star"] = zoom_state["dphi_star"]
+                break
 
-            # Curvature condition
-            cond2 = mnp.logical_not(cond1) and mnp.abs(dphi_i) <= -c2 * dphi_0
-            state["done"] = state["done"] or cond2
-            state["a_star"] = mnp.where(cond2, a_i, state["a_star"])
-            state["phi_star"] = mnp.where(cond2, phi_i, state["phi_star"])
-            state["g_star"] = mnp.where(cond2, g_i, state["g_star"])
-            state["dphi_star"] = mnp.where(cond2, dphi_i, state["dphi_star"])
+            if mnp.abs(dphi_i) <= -c2 * dphi_0:
+                state["done"] = _BOOL_TRUE
+                state["a_star"] = a_i
+                state["phi_star"] = phi_i
+                state["g_star"] = g_i
+                state["dphi_star"] = dphi_i
+                break
 
-            # Satisfying the strong wolf conditions
-            cond3 = mnp.logical_not(cond1) and mnp.logical_not(cond2) and dphi_i >= 0.
-            zoom2 = _zoom(fval_and_grad, a_i, phi_i, dphi_i, state["a_i"], state["phi_i"],
-                          state["dphi_i"], phi_0, g_0, dphi_0, c1, c2, cond3)
-            state["nfev"] += zoom2["nfev"]
-            state["ngev"] += zoom2["ngev"]
-            state["done"] = state["done"] or cond3
-            state["failed"] = state["failed"] or (cond3 and zoom2["failed"])
-            state["a_star"] = mnp.where(cond3, zoom2["a_star"], state["a_star"])
-            state["phi_star"] = mnp.where(cond3, zoom2["phi_star"], state["phi_star"])
-            state["g_star"] = mnp.where(cond3, zoom2["g_star"], state["g_star"])
-            state["dphi_star"] = mnp.where(cond3, zoom2["dphi_star"], state["dphi_star"])
+            if dphi_i >= 0.:
+                zoom_state = _zoom(fval_and_grad, a_i, phi_i, dphi_i, state["a_i"], state["phi_i"],
+                                   state["dphi_i"], phi_0, g_0, dphi_0, c1, c2)
+                state["done"] = zoom_state["done"]
+                state["failed"] = zoom_state["failed"]
+                state["nfev"] += zoom_state["nfev"]
+                state["ngev"] += zoom_state["ngev"]
+                state["a_star"] = zoom_state["a_star"]
+                state["phi_star"] = zoom_state["phi_star"]
+                state["g_star"] = zoom_state["g_star"]
+                state["dphi_star"] = zoom_state["dphi_star"]
+                break
 
             state["i"] += 1
             state["a_i"] = a_i
