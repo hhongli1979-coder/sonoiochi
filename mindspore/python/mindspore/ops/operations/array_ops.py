@@ -2725,28 +2725,30 @@ class ParallelConcat(PrimitiveWithInfer):
         return out
 
 
-def _get_stack_shape(value, x_shape, x_type, axis, prim_name):
+def _get_stack_shape(value, x_shape,x_type, axis, prim_name):
     """for stack output shape"""
     validator.check_value_type("shape", x_shape, [tuple, list], prim_name)
     validator.check_int(len(x_shape), 1, Rel.GE, "len of input_x", prim_name)
     validator.check_subclass("input_x[0]", x_type[0], mstype.tensor, prim_name)
     rank_base = len(x_shape[0])
-    n = len(x_shape)
-    out_shape = x_shape[0]
-
-    out = {}
-    if -1 in out_shape:
-        x_min_shp = value['min_shape']
-        ret_min_shp = x_min_shp[0].copy()
-        out['min_shape'] = ret_min_shp
-        x_max_shp = value['max_shape']
-        ret_max_shp = x_max_shp[0].copy()
-        out['max_shape'] = ret_max_shp
-        return out
-
     validator.check_int_range(axis, -rank_base - 1, rank_base, Rel.INC_BOTH, 'axis', prim_name)
     if axis < 0:
         axis = axis + rank_base + 1
+    out_shape = x_shape[0]
+    print("value= ",value)
+    out = {}
+    if 'min_shape' in value and 'max_shape' in value:
+        x_min_shp = value['min_shape']
+        ret_min_shp = x_min_shp.copy()
+        print("ret_min_shp= ",ret_min_shp)
+        out['min_shape'] = ret_min_shp
+        x_max_shp = value['max_shape']
+        ret_max_shp = x_max_shp.copy()
+        out['max_shape'] = ret_max_shp
+        out['shape'] = x_shape
+        print("out= ",out)
+        return out
+
     for i in range(1, n):
         validator.check('x_type[%d]' % i, x_type[i], 'base', x_type[0], Rel.EQ, prim_name, TypeError)
         if x_shape[i] != x_shape[0]:
@@ -2772,7 +2774,7 @@ class Pack(PrimitiveWithInfer):
         x_shape = value['shape']
         x_type = value['dtype']
         self.add_prim_attr('num', len(x_shape))
-        all_shape = _get_stack_shape(value, x_shape, x_type, self.axis, self.name)
+        all_shape = _get_stack_shape(value, x_shape, 0,x_type, self.axis, self.name)
         out = {'shape': all_shape,
                'dtype': x_type[0],
                'value': None}
@@ -2825,10 +2827,10 @@ class Stack(PrimitiveWithInfer):
         self.axis = axis
 
     def __infer__(self, value):
+        print("===进入infer===")
         x_shape = value['shape']
         x_type = value['dtype']
         self.add_prim_attr('num', len(x_shape))
-        all_shape = _get_stack_shape(value, x_shape, x_type, self.axis, self.name)
         out = {}
         tuple_value = value['value']
         input_array = []
@@ -2839,8 +2841,9 @@ class Stack(PrimitiveWithInfer):
                 input_array.append(npy_item)
             infered_value = Tensor(np.stack(input_array, axis=self.axis))
 
+        all_shape = _get_stack_shape(value, x_shape,x_type, self.axis, self.name)
         if 'min_shape' in all_shape and 'max_shape' in all_shape:
-            out = {'shape': x_shape[0],
+            out = {'shape': all_shape.get('shape'),
                    'min_shape': all_shape.get('min_shape'),
                    'max_shape': all_shape.get('max_shape'),
                    'dtype': x_type[0],
@@ -2849,6 +2852,9 @@ class Stack(PrimitiveWithInfer):
             out = {'shape': all_shape,
                    'dtype': x_type[0],
                    'value': infered_value}
+
+        print("_get_stack_shape之后的out= ",out)
+
 
         if 'min_value' in value and 'max_value' in value:
             min_value_array = []
@@ -2876,6 +2882,7 @@ class Stack(PrimitiveWithInfer):
             infered_max_value = tuple(infered_max_value.tolist())
             out['min_value'] = infered_min_value
             out['max_value'] = infered_max_value
+        print("===infer的最后一句执行了===")
         return out
 
 

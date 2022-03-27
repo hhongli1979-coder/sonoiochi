@@ -29,6 +29,8 @@ int64_t Stack::get_axis() const { return GetValue<int64_t>(GetAttr(kAxis)); }
 void Stack::Init(const int64_t axis) { this->set_axis(axis); }
 namespace {
 abstract::ShapePtr StackInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+  MS_LOG(ERROR) << "===进入c++ infer1===";
+  std::cout<<"input-args= "<<input_args<<std::endl;
   MS_EXCEPTION_IF_NULL(primitive);
   if (input_args.size() != 1) {
     MS_LOG(ERROR) << "Invalid output size:" << input_args.size();
@@ -39,10 +41,12 @@ abstract::ShapePtr StackInferShape(const PrimitivePtr &primitive, const std::vec
   for (const auto &item : input_args) {
     MS_EXCEPTION_IF_NULL(item);
   }
+  MS_LOG(ERROR) << "===进入c++ infe2r===";
   if (!input_args[0]->isa<abstract::AbstractTuple>() && !input_args[0]->isa<abstract::AbstractList>() &&
       !input_args[0]->isa<abstract::AbstractTensor>()) {
     MS_EXCEPTION(TypeError) << "The input of Stack must be list or tuple of tensors.";
   }
+  MS_LOG(ERROR) << "===进入c++ infer3===";
   auto elements =
     input_args[0]->isa<abstract::AbstractTensor>()
       ? input_args
@@ -67,8 +71,9 @@ abstract::ShapePtr StackInferShape(const PrimitivePtr &primitive, const std::vec
       if (input_shape_tmp.size() != input_shape.size()) {
         MS_EXCEPTION(ValueError) << "All input shape size should be the same!";
       }
-      for (size_t j = 0; j < input_shape.size() && input_shape_tmp.at(j) != input_shape.at(j); ++j) {
-        MS_EXCEPTION(ValueError) << "All input shape should be the same! " << input_shape_tmp << " And " << input_shape;
+      for (size_t j = 0; j < input_shape.size(); ++j) {
+        if(input_shape_tmp.at(j) != input_shape.at(j))
+            MS_EXCEPTION(ValueError) << "All input shape should be the same! " << input_shape_tmp << " And " << input_shape;
       }
     }
     std::vector<int64_t> infer_shape = input_shape;
