@@ -150,7 +150,7 @@ Status RandomCropOp::Compute(const TensorRow &input, TensorRow *output) {
     int32_t padded_image_h = 0;
     bool crop_further = true;  // whether image needs further cropping based on new size & requirements
 
-    if(input[i].shape().rank <= 3) // keep original logic untained
+    if(input[i]->Rank() <= 3) // keep original logic untained
     {
       RETURN_IF_NOT_OK(  // error code sent back directly
         ImagePadding(input[i], &pad_image, &t_pad_top, &t_pad_bottom, &t_pad_left, &t_pad_right, &padded_image_w,
@@ -169,7 +169,7 @@ Status RandomCropOp::Compute(const TensorRow &input, TensorRow *output) {
        // reshape input to hwc
       TensorPtr temp_input;
       Tensor::CreateFromTensor(input[i], &temp_input);
-      TensorShape input_shape = input[i].shape();
+      TensorShape input_shape = input[i]->shape();
       TensorShape toShape{input_shape[-3], input_shape[-2], input->Size()/(input_shape[-3]*input_shape[-2])};
 
       RETURN_IF_NOT_OK(temp_input->Reshape(toShape));
