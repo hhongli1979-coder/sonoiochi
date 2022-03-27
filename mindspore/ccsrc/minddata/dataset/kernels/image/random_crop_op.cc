@@ -187,18 +187,18 @@ Status RandomCropOp::Compute(const TensorRow &input, TensorRow *output) {
       }
       RETURN_IF_NOT_OK(Crop(pad_image, &(*output)[i], x, y, crop_width_, crop_height_));
 
+      // reshape output back, only height and width are changed 
+      auto output_shape{((*output)[i])->shape()};
+      auto input_shape_vec = input_shape.AsVector();
+      std::vector<dsize_t> shape_vec(input_shape_vec.size());
+      shape_vec.assign(input_shape_vec.begin(), input_shape_vec.end());
+
+      shape_vec[shape_vec.size()-3] = output_shape[0];
+      shape_vec[shape_vec.size()-2] = output_shape[1];
+      TensorShape output_shape_new{shape_vec};
+
+      RETURN_IF_NOT_OK((*output)[i]->Reshape(output_shape_new));
     }
-    // reshape output back, only height and width are changed 
-    auto output_shape{((*output)[i])->shape()};
-    auto input_shape_vec = input_shape.AsVector();
-    std::vector<dsize_t> shape_vec(input_shape_vec.size());
-    shape_vec.assign(input_shape_vec.begin(), input_shape_vec.end());
-
-    shape_vec[shape_vec.size()-3] = output_shape[0];
-    shape_vec[shape_vec.size()-2] = output_shape[1];
-    TensorShape output_shape_new{shape_vec};
-
-    RETURN_IF_NOT_OK((*output)[i].Reshape(output_shape_new));
   }
   return Status::OK();
 }
