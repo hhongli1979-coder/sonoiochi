@@ -7,7 +7,7 @@ mindspore.dataset.transforms.c_transforms.RandomApply
 
     **参数：**
 
-    - **transforms** (transforms) - 一个数据增强的列表。
+    - **transforms** (list) - 一个数据增强的列表。
     - **prob** (float, 可选) - 随机应用某个数据增强的概率，默认值：0.5。
 
     **异常：**
