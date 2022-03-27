@@ -173,11 +173,7 @@ Status RandomCropOp::Compute(const TensorRow &input, TensorRow *output) {
        // reshape input to hwc
       TensorPtr temp_input;
       Tensor::CreateFromTensor(input[i], &temp_input);
-<<<<<<< HEAD
       TensorShape input_shape = input[i].shape();
-=======
-      TensorShape input_shape = input[i]->shape();
->>>>>>> fa76afd091 (RandomCropFirstCommit)
       TensorShape toShape{input_shape[-3], input_shape[-2], input->Size()/(input_shape[-3]*input_shape[-2])};
 
       RETURN_IF_NOT_OK(temp_input->Reshape(toShape));
