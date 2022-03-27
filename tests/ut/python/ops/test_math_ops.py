@@ -390,7 +390,21 @@ class RemainderFunc(nn.Cell):
     def construct(self, x, y):
         return self.remainder(x, y)
 
+class KronFunc(nn.Cell):
+    def __init__(self):
+        super(KronFunc, self).__init__()
+        self.kron = P.kron
+
+    def construct(self, x1, x2):
+        return self.kron(x1, x2);
+
+
 test_case_math_ops = [
+    ('Kron', {
+        'block': KronFunc(),
+        'desc_inputs': [Tensor(np.array([[0, 1, 2], [3, 4, 5]]).astype(np.float32)),
+                        Tensor(np.array([[-1, -2, -3], [-4, -6, -8]]).astype(np.float32))],
+    }),
     ('Remainder', {
 	'block': RemainderFunc(),
 	'desc_inputs': [Tensor(np.array([-4.0, 5.0, 6.0]), mindspore.float32),

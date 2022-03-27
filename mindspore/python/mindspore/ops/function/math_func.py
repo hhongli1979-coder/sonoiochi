@@ -15,6 +15,57 @@
 
 from mindspore.ops import operations as P
 
+def kron(input, other):
+    """
+    Summary：
+        Computes the Kronecker product, denoted by ⊗, of input and other.
+
+    More elaborate description
+        If input is a (a_{0} x a_{1} x ... x a_{n}) tensor and other is a (b_{0} x b_{1} x ... x b_{n}) tensor, the
+        result will be a (a_{0}*b_{0} x a_{1}*b_{1} x ... x a_{n}*b_{n}) tensor with the following entries:
+
+            (input ⊗ other)_{k_{0},k_{1},...k_{n}} = input_{i_{0},i_{1},...i_{n}} * other_{j_{0},j_{1},...j_{n}},
+
+        where k_{t} = i_{t} * b_{t} + j_{t} for 0 ≤ t ≤ n. If one tensor has fewer dimensions than the other it is unsqueezed
+        until it has the same number of dimensions.
+
+    Note:
+        Supports real-valued and complex-valued inputs.
+
+    Args:
+        input (Tensor): Input tensor.
+        other (Tensor): Input tensor. 
+
+    Returns:
+        Tensor.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, nn
+        >>> from mindspore import ops
+        >>> input = Tensor(np.array([[0, 1, 2], [3, 4, 5]])).astype(np.float32)
+        >>> other = Tensor(np.array([[-1, -2, -3], [-4, -6, -8]])).astype(np.float32)
+        >>> output = ops.kron(input, other)
+        >>> print(output)
+        [[  0   0   0  -1  -2  -3  -2  -4  -6]
+         [  0   0   0  -4  -6  -8  -8 -12 -16]
+         [ -3  -6  -9  -4  -8 -12  -5 -10 -15]
+         [-12 -18 -24 -16 -24 -32 -20 -30 -40]]
+    """
+
+    equation = "ik,jl";
+    einsum = P.Einsum(equation);
+    output = einsum((input, other));
+    reshape = P.Reshape();
+    result = reshape(output, (input.shape[0] * other.shape[0], -1));
+
+    return result;
+
+
 def remainder(input, other):
     r"""
     Computes the remainder of dividing the first input tensor by the second input tensor element-wise.

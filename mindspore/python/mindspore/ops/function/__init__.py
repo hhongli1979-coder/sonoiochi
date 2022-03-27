@@ -13,6 +13,6 @@
 # limitations under the License.
 # ============================================================================
 
-from .math_func import (remainder)
+from .math_func import (remainder, kron)
 
-__all__ = ['remainder']
+__all__ = ['remainder', 'kron']
