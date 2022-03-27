@@ -579,10 +579,11 @@ def test_random_crop_high_dimensions():
     video_dataset_batch.map(operations=random_crop_op, input_columns=["image"])
 
     for batch_images in video_dataset_batch.create_dict_iterator(num_epochs=1, output_numpy=True):
-        assert (batch_images.shape[0] == 8)
-        assert (batch_images.shape[1] == 32)
-        assert (batch_images.shape[2] == 32)
-        assert (batch_images.shape[3] == 3)
+        shape = batch_images["image"].shape
+        assert (shape[0] == 8)
+        assert (shape[1] == 32)
+        assert (shape[2] == 32)
+        assert (shape[3] == 3)
 
 
 if __name__ == "__main__":
