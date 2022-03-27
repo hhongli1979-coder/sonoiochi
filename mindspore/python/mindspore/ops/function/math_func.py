@@ -16,7 +16,7 @@
 from mindspore.ops import operations as P
 from ...common.tensor import Tensor
 
-def remainder(input: tensor/scalar, other:tensor/scalar) -> tensor:
+def remainder(input, other):
     r"""
     Computes the remainder of dividing the first input tensor by the second input tensor element-wise.
 
@@ -49,9 +49,7 @@ def remainder(input: tensor/scalar, other:tensor/scalar) -> tensor:
 
     Raises:
         TypeError: If neither `input` nor `other` is one of the following: Tensor, number, bool.
-        TypeError: If neither `input` nor `other` is a Tensor.
         ValueError: If the shape `input` and `other` cannot be broadcasted to each other.
-
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -68,8 +66,6 @@ def remainder(input: tensor/scalar, other:tensor/scalar) -> tensor:
         [-1.  1.  0.]
     """
 
-    if not isinstance(input, Tensor) and not isinstance(other, Tensor):
-        raise TypeError(f"Both the dividend and the divisor are not Tensors. One of parameters should be a Tensor.")
     remainder_ops = P.Mod()
     out = remainder_ops(input, other)
     return out
