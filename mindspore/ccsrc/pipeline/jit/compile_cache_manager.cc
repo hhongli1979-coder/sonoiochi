@@ -22,11 +22,12 @@
 #include <fstream>
 #include "pipeline/jit/parse/data_converter.h"
 #include "include/common/utils/parallel_context.h"
-#include "debug/common.h"
-#include "debug/anf_ir_dump.h"
-#include "debug/dump_proto.h"
+#include "include/common/debug/common.h"
+#include "include/common/debug/anf_ir_dump.h"
+#include "include/common/debug/dump_proto.h"
 #include "utils/system/sha256.h"
 #include "include/common/utils/utils.h"
+#include "frontend/parallel/step_parallel.h"
 
 #if ((defined ENABLE_CPU) && (!defined _WIN32))
 #include "ps/ps_context.h"
@@ -44,6 +45,7 @@ constexpr char kDepFilesHashPath[] = "compile_dependency.hash";
 constexpr char kRoleServer[] = "server_";
 constexpr char kRolePServer[] = "pserver_";
 constexpr char kRolePScheduler[] = "pscheduler_";
+constexpr char kGroupCkptFileName[] = "group.ckpt";
 
 std::string GetUserDefinedCachePath() {
   auto user_defined_path = MsContext::GetInstance()->get_param<std::string>(MS_CTX_COMPILE_CACHE_PATH);
@@ -106,6 +108,8 @@ std::string GetDepFilesHashPath() {
   return dep_files_hash_path;
 }
 
+std::string GetGroupCkptSavePath() { return GetCompileCacheDir() + "/" + kGroupCkptFileName; }
+
 std::string GetCompileDepFilesHash(const py::list &dep_files) {
   MS_LOG(DEBUG) << "Dependency files size: " << dep_files.size();
   std::vector<std::string> dep_files_path;
@@ -121,36 +125,6 @@ std::string GetCompileDepFilesHash(const py::list &dep_files) {
     files_hash += file_hash;
   }
   return files_hash;
-}
-
-bool CheckDepFilesHashConsistency(const std::string &current_dep_files_hash) {
-  if (current_dep_files_hash.empty()) {
-    MS_LOG(ERROR) << "Get current dependency files hash failed.";
-    return false;
-  }
-  std::string dep_files_hash_path = GetDepFilesHashPath();
-  auto realpath = Common::CreatePrefixPath(dep_files_hash_path, true);
-  if (!realpath.has_value()) {
-    MS_LOG(ERROR) << "Get real path of file " << dep_files_hash_path << " failed.";
-    return false;
-  }
-  std::fstream input(realpath.value(), std::ios::in | std::ios::binary);
-  if (!input) {
-    MS_LOG(WARNING) << "Open the hash file " << realpath.value() << " failed. The file may not exist."
-                    << ErrnoToString(errno);
-    return false;
-  }
-  std::string checkpoint_hash;
-  input >> checkpoint_hash;
-  if (checkpoint_hash.empty()) {
-    MS_LOG(ERROR) << "Get the compilation dependency files hash from " << realpath.value() << " failed.";
-    return false;
-  }
-  if (checkpoint_hash != current_dep_files_hash) {
-    MS_LOG(WARNING) << "The compilation dependency files are changed.";
-    return false;
-  }
-  return true;
 }
 
 std::map<string, ValuePtr> GenerateWeightsValueMap(const py::dict &weights) {
@@ -210,6 +184,23 @@ bool ExportDepFilesHash(const std::string &compile_cache_dep_files_hash) {
   ChangeFileMode(realpath.value(), S_IRUSR);
   return true;
 }
+
+bool CreateParallelGroupsByCkptFile() {
+  static const std::string group_ckpt_save_path = GetGroupCkptSavePath();
+  auto realpath = Common::CreatePrefixPath(group_ckpt_save_path, true);
+  if (!realpath.has_value()) {
+    MS_LOG(ERROR) << "Get real path of file " << group_ckpt_save_path << " failed.";
+    return false;
+  }
+  std::ifstream f(realpath.value());
+  bool file_is_good = f.good();
+  f.close();
+  if (!file_is_good) {
+    MS_LOG(ERROR) << "Open the group checkpoint file " << realpath.value() << " failed.";
+    return false;
+  }
+  return parallel::CreateGroupsByCkptFile(group_ckpt_save_path);
+}
 }  // namespace
 
 void CompileCacheManager::CacheFuncGraph(const FuncGraphPtr &fg, const FuncGraphPtr &layout_fg) const {
@@ -230,18 +221,46 @@ void CompileCacheManager::InitCompileCacheHash(const py::list &compile_cache_dep
   compile_cache_dep_files_hash_ = GetCompileDepFilesHash(compile_cache_dep_files);
 }
 
+bool CompileCacheManager::CheckDepFilesHashConsistency() {
+  if (compile_cache_dep_files_hash_.empty()) {
+    MS_LOG(ERROR) << "Get current dependency files hash failed.";
+    return false;
+  }
+  std::string dep_files_hash_path = GetDepFilesHashPath();
+  auto realpath = Common::CreatePrefixPath(dep_files_hash_path, true);
+  if (!realpath.has_value()) {
+    MS_LOG(ERROR) << "Get real path of file " << dep_files_hash_path << " failed.";
+    return false;
+  }
+  std::fstream input(realpath.value(), std::ios::in | std::ios::binary);
+  if (!input) {
+    MS_LOG(WARNING) << "Open the hash file " << realpath.value() << " failed. The file may not exist."
+                    << ErrnoToString(errno);
+    return false;
+  }
+  std::string checkpoint_hash;
+  input >> checkpoint_hash;
+  if (checkpoint_hash.empty()) {
+    MS_LOG(ERROR) << "Get the compilation dependency files hash from " << realpath.value() << " failed.";
+    return false;
+  }
+  if (checkpoint_hash != compile_cache_dep_files_hash_) {
+    MS_LOG(WARNING) << "The compilation dependency files are changed.";
+    return false;
+  }
+  return true;
+}
+
 FuncGraphPtr CompileCacheManager::GetCachedFuncGraph(const FuncGraphManagerPtr &manager, const py::dict &weights,
                                                      const std::string &queue_name) {
-  // Compare the dependency files hash.
-  if (!CheckDepFilesHashConsistency(compile_cache_dep_files_hash_)) {
-    MS_LOG(WARNING) << "Check the consistency of dependency files hash failed. Execute all the compilation actions.";
-    return nullptr;
-  }
-
   // Determine whether to load parallel information.
   std::string parallel_mode = parallel::ParallelContext::GetInstance()->parallel_mode();
   bool has_parallel_info = false;
   if ((parallel_mode == parallel::kAutoParallel) || (parallel_mode == parallel::kSemiAutoParallel)) {
+    if (!CreateParallelGroupsByCkptFile()) {
+      MS_LOG(WARNING) << "Failed to create the parallel groups info. Execute all the compilation actions.";
+      return nullptr;
+    }
     has_parallel_info = true;
   }
   // Load the compilation cache file.
@@ -273,6 +292,13 @@ FuncGraphPtr CompileCacheManager::GetCachedFuncGraph(const FuncGraphManagerPtr &
     DumpIR("cache_loaded_graph_" + std::to_string(compile_cache_id_) + ".ir", fg);
   }
   return fg;
+}
+
+void CompileCacheManager::InitParallelGroupCkptSaveFile() {
+  std::string parallel_mode = parallel::ParallelContext::GetInstance()->parallel_mode();
+  if ((parallel_mode == parallel::kAutoParallel) || (parallel_mode == parallel::kSemiAutoParallel)) {
+    parallel::ParallelContext::GetInstance()->set_group_ckpt_save_file(GetGroupCkptSavePath());
+  }
 }
 }  // namespace pipeline
 }  // namespace mindspore

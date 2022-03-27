@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -19,25 +19,21 @@
 #include <vector>
 #include <string>
 #include <memory>
-#include "ops/primitive_c.h"
-#include "abstract/abstract_value.h"
-#include "utils/check_convert_utils.h"
+#include "ops/base_operator.h"
+#include "mindapi/base/types.h"
 
 namespace mindspore {
 namespace ops {
 constexpr auto kNameRaggedRange = "RaggedRange";
 /// \brief RaggedRange operator prototype.
-class MS_CORE_API RaggedRange : public PrimitiveC {
+class MIND_API RaggedRange : public BaseOperator {
  public:
+  MIND_API_BASE_MEMBER(RaggedRange);
   /// \brief Constructor
-  RaggedRange() : PrimitiveC(kNameRaggedRange) {}
-  /// \brief Destructor
-  ~RaggedRange() = default;
-  MS_DECLARE_PARENT(RaggedRange, PrimitiveC);
+  RaggedRange() : BaseOperator(kNameRaggedRange) {}
   /// \brief Method to init the op.
   void Init() const {}
 };
-
 }  // namespace ops
 }  // namespace mindspore
 

@@ -16,14 +16,14 @@
 #include "debug/data_dump/dump_json_parser.h"
 #include <fstream>
 #include "utils/log_adapter.h"
-#include "debug/common.h"
+#include "include/common/debug/common.h"
 #include "debug/utils.h"
 #include "utils/ms_context.h"
 #include "utils/convert_utils_base.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "debug/data_dump/npy_header.h"
-#include "debug/anf_ir_utils.h"
+#include "include/common/debug/anf_dump_utils.h"
 #include "include/common/utils/comm_manager.h"
 
 namespace {
@@ -263,6 +263,7 @@ bool DumpJsonParser::DumpToFile(const std::string &filename, const void *data, s
     return false;
   }
   const std::string file_path_str = file_path.value();
+  MS_LOG(INFO) << "Dump path is " << file_path_str;
   ChangeFileMode(file_path_str, S_IWUSR);
   std::ofstream fd(file_path_str, std::ios::out | std::ios::trunc | std::ios::binary);
   if (!fd.is_open()) {
@@ -365,10 +366,10 @@ void DumpJsonParser::ParseDumpMode(const nlohmann::json &content) {
   MS_EXCEPTION_IF_NULL(context);
   CheckJsonUnsignedType(content, kDumpMode);
   dump_mode_ = content;
-  if (dump_mode_ < DUMP_ALL || dump_mode_ > DUMP_KERNELS_WITH_FLAG) {
+  if (dump_mode_ > static_cast<uint32_t>(DUMP_KERNELS_WITH_FLAG)) {
     MS_LOG(EXCEPTION) << "Dump config parse failed, dump_mode should be 0, 1 or 2, but got " << dump_mode_;
   }
-  if (dump_mode_ == DUMP_KERNELS_WITH_FLAG) {
+  if (dump_mode_ == static_cast<uint32_t>(DUMP_KERNELS_WITH_FLAG)) {
     if (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) != kAscendDevice || e2e_dump_enabled_) {
       MS_LOG(EXCEPTION) << "Cell dump is only supported in Ascend async dump. Please set dump_mode to 0 or 1.";
     }
@@ -537,7 +538,7 @@ void DumpJsonParser::ParseInputOutput(const nlohmann::json &content) {
 
 void DumpJsonParser::ParseKernels(const nlohmann::json &content) {
   CheckJsonArrayType(content, kKernels);
-  if (dump_mode_ != DUMP_KERNEL) {
+  if (dump_mode_ != static_cast<uint32_t>(DUMP_KERNEL)) {
     MS_LOG(INFO) << "Dump config field <" << kKernels << "> is not used as the dump mode is not 1.";
     return;
   }
@@ -688,7 +689,7 @@ void DumpJsonParser::MatchKernel(const std::string &kernel_name) {
 }
 
 void DumpJsonParser::PrintUnusedKernel() {
-  if ((!e2e_dump_enabled_ && !async_dump_enabled_) || dump_mode_ != DUMP_KERNEL) {
+  if ((!e2e_dump_enabled_ && !async_dump_enabled_) || dump_mode_ != static_cast<uint32_t>(DUMP_KERNEL)) {
     return;
   }
   for (const auto &iter : kernels_) {
@@ -748,7 +749,7 @@ bool DumpJsonParser::OutputNeedDump() const {
  * Description: Obtain the cell dump flag of each operators in the given kernel graph.
  */
 void DumpJsonParser::GetCellDumpFlag(const session::KernelGraph &kernel_graph) {
-  if (dump_mode_ != DUMP_KERNELS_WITH_FLAG) {
+  if (dump_mode_ != static_cast<uint32_t>(DUMP_KERNELS_WITH_FLAG)) {
     return;
   }
   for (const auto &kernel : kernel_graph.execution_order()) {

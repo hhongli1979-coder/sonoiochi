@@ -30,6 +30,10 @@ COMMON_EXPORT py::function GetBpropFunctionByObj(const py::object &obj);
 
 COMMON_EXPORT py::function GetBpropFunction(const std::string &name);
 
+COMMON_EXPORT py::function GetTaylorRuleFunctionByObj(const py::object &obj);
+
+COMMON_EXPORT py::function GetTaylorRuleFunction(const std::string &name);
+
 COMMON_EXPORT py::function GetComputeFunction(const std::string &name);
 
 COMMON_EXPORT BaseRef RunComputeFunction(const PrimitivePtr &prim, const VectorRef &args);
@@ -39,6 +43,10 @@ COMMON_EXPORT py::function GetComputeFunctionWithoutPyObj(const std::string &nam
 COMMON_EXPORT BaseRef RunComputeFunctionWithoutPyObj(const PrimitivePtr &prim, const VectorRef &args);
 
 COMMON_EXPORT py::tuple ConvertDatatoPyTuple(const VectorRef &args);
+
+COMMON_EXPORT py::function GetVmapRuleFunctionByObj(const py::object &obj, int axis_size);
+
+COMMON_EXPORT py::function GetVmapRuleFunction(const std::string &name, int axis_size);
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CCSRC_INCLUDE_COMMON_UTILS_PRIMITIVE_UTILS_H_

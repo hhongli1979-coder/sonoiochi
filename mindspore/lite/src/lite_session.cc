@@ -16,7 +16,7 @@
 
 #include "src/lite_session.h"
 #include <set>
-#ifdef SERVER_INFERENCE
+#ifdef SHARING_MODEL_WEIGHT
 #include "src/pack_weight_manager.h"
 #endif
 #ifndef RUNTIME_PASS_CLIP
@@ -40,9 +40,6 @@
 #include "src/lite_model.h"
 #include "src/weight_decoder.h"
 #include "src/runtime/runtime_allocator.h"
-#ifdef SERVER_INFERENCE
-#include "src/runtime/dynamic_mem_allocator.h"
-#endif
 #include "src/lite_kernel_util.h"
 #ifndef CUSTOM_KERNEL_REGISTRY_CLIP
 #include "src/registry/register_kernel_impl.h"
@@ -66,13 +63,13 @@
 namespace mindspore {
 #ifdef USE_GLOG
 extern "C" {
-extern void common_log_init();
+extern void mindspore_log_init();
 }
 #endif
 namespace lite {
 namespace {
 #ifndef CUSTOM_KERNEL_REGISTRY_CLIP
-const char *const kArchCPU = "CPU";
+constexpr auto kArchCPU = "CPU";
 #endif
 bool NeedBitUppackCheck(const SchemaTensorWrapper &src_tensor) {
   MS_ASSERT(src_tensor.handler() != nullptr);
@@ -140,7 +137,13 @@ bool ExistCustomCpuKernel() {
 
 LiteSession::LiteSession() {
 #ifdef USE_GLOG
-  mindspore::common_log_init();
+#if defined(_WIN32) || defined(_WIN64) || defined(__APPLE__)
+#ifdef _MSC_VER
+  mindspore::mindspore_log_init();
+#endif
+#else
+  mindspore::mindspore_log_init();
+#endif
 #endif
   this->is_running_.store(false);
 }
@@ -508,38 +511,6 @@ void LiteSession::InitGraphOutputTensorMap(const lite::Model *model) {
   }
 }
 
-void LiteSession::UpdateGraphOutputMap(const std::vector<kernel::LiteKernel *> &kernels) {
-  if (!context_->float_mode) {
-    return;
-  }
-  output_tensor_map_.clear();
-  output_tensor_names_.clear();
-  output_node_map_.clear();
-  // output kernels may be modified during schedule runtime pass,need update node output tensor and node map
-  for (auto iter_kernel : kernels) {
-    auto subgraph = reinterpret_cast<kernel::SubGraphKernel *>(iter_kernel);
-    for (auto out_kernel : subgraph->out_nodes()) {
-      if (out_kernel->is_model_output()) {
-        for (auto out_tensor : out_kernel->out_tensors())
-          if (out_tensor->IsGraphOutput()) {
-            output_node_map_[out_kernel->name()].emplace_back(out_tensor);
-            if (!out_tensor->tensor_name().empty()) {
-              output_tensor_map_[out_tensor->tensor_name()] = out_tensor;
-              output_tensor_names_.emplace_back(out_tensor->tensor_name());
-            } else {
-              auto tensor_iter = std::find(tensors_.begin(), tensors_.end(), out_tensor);
-              if (tensor_iter != tensors_.end()) {
-                auto tensor_index = std::to_string(tensor_iter - tensors_.begin());
-                output_tensor_map_[tensor_index] = out_tensor;
-                output_tensor_names_.emplace_back(tensor_index);
-              }
-            }
-          }
-      }
-    }
-  }
-}
-
 void LiteSession::AdjustModelOutputTensorInitRefCount(const lite::Model *model) {
   MS_ASSERT(model != nullptr);
   auto graph_out_size = model->output_indices_.size();
@@ -567,9 +538,9 @@ int LiteSession::IsolateOutputTensor() {
     if (src_tensor->IsGraphInput()) {
       continue;
     }
-    Tensor *new_tensor =
-      new Tensor(src_tensor->data_type(), src_tensor->shape(), src_tensor->format(), Category::GRAPH_OUTPUT);
-    if (new_tensor == nullptr) {
+    Tensor *new_tensor = new (std::nothrow)
+      Tensor(src_tensor->data_type(), src_tensor->shape(), src_tensor->format(), Category::GRAPH_OUTPUT);
+    if (MS_UNLIKELY(new_tensor == nullptr)) {
       MS_LOG(ERROR) << "duplicate new output failed.";
       return RET_NULL_PTR;
     }
@@ -593,12 +564,14 @@ int LiteSession::IsolateOutputTensor() {
     /* set new tensor for calculate */
     for (auto subgraph : kernels_) {
       /* subgraph input and output */
-      for (size_t i = 0; i < subgraph->in_tensors().size(); i++) {
+      auto in_size = subgraph->in_tensors().size();
+      for (size_t i = 0; i < in_size; ++i) {
         if (subgraph->in_tensors()[i] == src_tensor) {
           subgraph->set_in_tensor(new_tensor, i);
         }
       }
-      for (size_t i = 0; i < subgraph->out_tensors().size(); i++) {
+      auto out_size = subgraph->out_tensors().size();
+      for (size_t i = 0; i < out_size; ++i) {
         if (subgraph->out_tensors()[i] == src_tensor) {
           subgraph->set_out_tensor(new_tensor, i);
         }
@@ -610,14 +583,18 @@ int LiteSession::IsolateOutputTensor() {
 #endif
       /* node input and output */
       auto nodes = reinterpret_cast<kernel::SubGraphKernel *>(subgraph)->nodes();
-      for (size_t i = 0; i < nodes.size(); i++) {
+      auto nodes_size = nodes.size();
+      for (size_t i = 0; i < nodes_size; ++i) {
         auto node = nodes[i];
-        for (size_t j = 0; j < node->out_tensors().size(); j++) {
+        out_size = node->out_tensors().size();
+        for (size_t j = 0; j < out_size; ++j) {
           if (node->out_tensors()[j] == src_tensor) {
             node->set_out_tensor(new_tensor, j);
+            break;
           }
         }
-        for (size_t j = 0; j < node->in_tensors().size(); j++) {
+        in_size = node->in_tensors().size();
+        for (size_t j = 0; j < in_size; ++j) {
           if (node->in_tensors()[j] == src_tensor) {
             node->set_in_tensor(new_tensor, j);
           }
@@ -660,7 +637,7 @@ void LiteSession::FreePackOpWeight(const std::vector<kernel::LiteKernel *> &kern
     }
   }
 }
-#ifdef SERVER_INFERENCE
+#ifdef SHARING_MODEL_WEIGHT
 int LiteSession::IniPackWeightData(Model *model) {
   auto lite_model = reinterpret_cast<LiteModel *>(model);
   auto kernel_num = model->all_nodes_.size();
@@ -703,7 +680,7 @@ int LiteSession::CompileGraph(Model *model) {
     is_running_.store(false);
     return ret;
   }
-#ifdef SERVER_INFERENCE
+#ifdef SHARING_MODEL_WEIGHT
   ret = IniPackWeightData(model);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "IniPackWeightData failed.";
@@ -725,7 +702,6 @@ int LiteSession::CompileGraph(Model *model) {
     return ret;
   }
   InitGraphInOutTensorsMap(model);
-  UpdateGraphOutputMap(kernels_);
 
   non_tail_call_kernels_ = scheduler.NonTailCallNodes();
 
@@ -908,11 +884,7 @@ int LiteSession::RunGraph(const KernelCallBack &before, const KernelCallBack &af
     return ret;
   }
   MS_ASSERT(this->context_ != nullptr);
-  if (before == nullptr && after == nullptr) {
-    ret = executor_->Run(this->inputs_, this->outputs_, this->kernels_);
-  } else {
-    ret = executor_->Run(this->inputs_, this->outputs_, this->kernels_, before, after);
-  }
+  ret = executor_->Run(this->inputs_, this->outputs_, this->kernels_, before, after);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "RunGraph failed : " << ret;
   }
@@ -1238,7 +1210,7 @@ void LiteSession::ResetInputsShape(const std::vector<std::vector<int>> &dims) {
 }
 
 int LiteSession::ReSizeKernels(const std::vector<kernel::LiteKernel *> &kernels,
-                               const std::unordered_map<Tensor *, Tensor *> isolate_input_map) {
+                               const std::unordered_map<Tensor *, Tensor *> &isolate_input_map) {
   for (auto kernel : kernels) {
     if (kernel == nullptr) {
       MS_LOG(ERROR) << "input kernel is nullptr!";
@@ -1497,6 +1469,48 @@ void LiteSession::RuntimeAllocatorInitGraphOutput() {
   return;
 }
 
+void RuntimeAllocatorInitSubgraphInputs(const kernel::LiteKernel *subgraph, const AllocatorPtr &default_allocator,
+                                        const RuntimeAllocatorPtr &runtime_allocator,
+                                        const std::unordered_map<Tensor *, Tensor *> &isolate_input_map,
+                                        std::unordered_map<Tensor *, int> *tensor_ref_count,
+                                        std::unordered_map<size_t, int> *data_ref_count) {
+  MS_ASSERT(subgraph != nullptr && tensor_ref_count != nullptr && data_ref_count != nullptr);
+  for (auto in_tensor : subgraph->in_tensors()) {
+    auto iter = isolate_input_map.find(in_tensor);
+    if (isolate_input_map.end() == iter) break;
+    auto src_t = iter->second;
+
+    if (src_t->data_type() == in_tensor->data_type()) {
+      in_tensor->set_allocator(src_t->allocator());
+      if (src_t->allocator() == runtime_allocator) {
+        (*tensor_ref_count)[in_tensor] = in_tensor->init_ref_count();
+        (*data_ref_count)[runtime_allocator->GetOffsetMap().at(src_t)] += in_tensor->init_ref_count();
+        runtime_allocator->SetDataOffset(in_tensor, runtime_allocator->GetOffsetMap().at(src_t));
+      }
+    } else {
+      if (in_tensor->allocator() == default_allocator) {
+        in_tensor->set_allocator(runtime_allocator);
+        runtime_allocator->MallocTensorData(in_tensor);
+        (*tensor_ref_count)[in_tensor] = in_tensor->init_ref_count();
+        (*data_ref_count)[runtime_allocator->GetOffsetMap().at(in_tensor)] = in_tensor->init_ref_count();
+      }
+    }
+
+    if (src_t->allocator() != runtime_allocator) {
+      continue;
+    }
+
+    (*tensor_ref_count)[src_t]--;
+    (*data_ref_count)[runtime_allocator->GetOffsetMap().at(src_t)]--;
+
+    if ((*tensor_ref_count)[src_t] <= 0) {
+      if ((*data_ref_count)[runtime_allocator->GetOffsetMap().at(src_t)] <= 0) {
+        runtime_allocator->FreeTensorData(src_t);
+      }
+    }
+  }
+}
+
 void LiteSession::RuntimeAllocatorInitSubgraph() {
   AllocatorPtr default_allocator = context_->allocator;
   std::unordered_map<lite::Tensor *, int> tensor_ref_count;
@@ -1507,40 +1521,8 @@ void LiteSession::RuntimeAllocatorInitSubgraph() {
       continue;
     }
 
-    for (auto in_tensor : subgraph->in_tensors()) {
-      auto iter = isolate_input_map_.find(in_tensor);
-      if (isolate_input_map_.end() == iter) break;
-      auto src_t = iter->second;
-
-      if (src_t->data_type() == in_tensor->data_type()) {
-        in_tensor->set_allocator(src_t->allocator());
-        if (src_t->allocator() == runtime_allocator_) {
-          tensor_ref_count[in_tensor] = in_tensor->init_ref_count();
-          data_ref_count[runtime_allocator_->GetOffsetMap().at(src_t)] += in_tensor->init_ref_count();
-          runtime_allocator_->SetDataOffset(in_tensor, runtime_allocator_->GetOffsetMap().at(src_t));
-        }
-      } else {
-        if (in_tensor->allocator() == default_allocator) {
-          in_tensor->set_allocator(runtime_allocator_);
-          runtime_allocator_->MallocTensorData(in_tensor);
-          tensor_ref_count[in_tensor] = in_tensor->init_ref_count();
-          data_ref_count[runtime_allocator_->GetOffsetMap().at(in_tensor)] = in_tensor->init_ref_count();
-        }
-      }
-
-      if (src_t->allocator() != runtime_allocator_) {
-        continue;
-      }
-
-      tensor_ref_count[src_t]--;
-      data_ref_count[runtime_allocator_->GetOffsetMap().at(src_t)]--;
-
-      if (tensor_ref_count[src_t] <= 0) {
-        if (data_ref_count[runtime_allocator_->GetOffsetMap().at(src_t)] <= 0) {
-          runtime_allocator_->FreeTensorData(src_t);
-        }
-      }
-    }
+    RuntimeAllocatorInitSubgraphInputs(subgraph, default_allocator, runtime_allocator_, isolate_input_map_,
+                                       &tensor_ref_count, &data_ref_count);
 
     auto kernel_list = reinterpret_cast<kernel::SubGraphKernel *>(subgraph)->nodes();
     for (auto kernel : kernel_list) {
@@ -1816,7 +1798,7 @@ const char *lite::LiteSession::LoadModelByPath(const std::string &file, mindspor
     delete[] model_buf;
     model_buf = nullptr;
   }
-#ifdef SERVER_INFERENCE
+#ifdef SHARING_MODEL_WEIGHT
   lite::PackWeightManager::GetInstance()->InitWeightManagerByPath(file, model_buf);
 #endif
   return lite_buf;
@@ -1840,7 +1822,7 @@ const char *lite::LiteSession::LoadModelByPath(const std::string &file, mindspor
     delete[] model_buf;
     model_buf = nullptr;
   }
-#ifdef SERVER_INFERENCE
+#ifdef SHARING_MODEL_WEIGHT
   lite::PackWeightManager::GetInstance()->InitWeightManagerByPath(file, model_buf);
 #endif
   return lite_buf;

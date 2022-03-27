@@ -51,6 +51,7 @@
 #include "utils/ms_utils.h"
 #include "backend/graph_compiler/transform.h"
 #include "load_mindir/infer_mindir.h"
+#include "debug/data_dump/dump_json_parser.h"
 #if ((defined ENABLE_CPU) && (!defined _WIN32))
 #include "ps/parameter_server.h"
 #include "ps/scheduler.h"
@@ -533,14 +534,19 @@ bool InferenceOptPrepareAction(const ResourcePtr &res) {
 }
 
 bool EliminateUnusedParameterAction(const ResourcePtr &res) {
-  static const auto transform_tail_call_to_parallel_call = (common::GetEnv("MS_DEV_PARALLEL_CALL") == "1");
-  if (!transform_tail_call_to_parallel_call) {
+  static const auto transform_tail_call_to_parallel_call = (common::GetEnv("MS_DEV_IF_PARALLEL_CALL") == "1");
+  static const auto transform_for_half_unroll_call = (common::GetEnv("MS_DEV_FOR_HALF_UNROLL") == "1");
+  if (!transform_tail_call_to_parallel_call && !transform_for_half_unroll_call) {
     return true;
   }
   MS_EXCEPTION_IF_NULL(res);
   FuncGraphPtr func_graph = res->func_graph();
   MS_EXCEPTION_IF_NULL(func_graph);
-  bool changed = opt::irpass::ParameterEliminator()(func_graph, nullptr);
+  auto parameter_eliminator = opt::irpass::ParameterEliminator();
+  if (transform_for_half_unroll_call) {
+    parameter_eliminator.set_eliminate_only_returned_parameter(true);
+  }
+  bool changed = parameter_eliminator(func_graph, nullptr);
   MS_LOG(DEBUG) << "Eliminate parameter, changed: " << changed;
   return true;
 }
@@ -621,7 +627,7 @@ bool OptimizeAction(const ResourcePtr &res, const std::vector<PassItem> &passes)
         MS_EXCEPTION_IF_NULL(func_graph);
         DumpIR(fg_name + ".ir", func_graph);
         ExportIR(fg_name + ".dat", func_graph);
-        func_graph->DumpFuncGraph(fg_name);
+        draw::Draw(fg_name + ".dot", func_graph);
         MS_LOG(DEBUG) << "Dump " << fg_name << " func graph.";
       }
 #endif
@@ -815,6 +821,32 @@ bool ExistTarget(const std::vector<AnfNodePtr> &all_nodes, const std::string &ta
   return false;
 }
 
+// If the return value of subgraph is Ref in control flow scenarios, should run graph mode with kernelbykernel.
+bool ExistSwitchRef(const FuncGraphPtr &func_graph, const std::vector<AnfNodePtr> &all_nodes) {
+  // %1 = switch(cond, func1, func2)
+  // %2 = %1()  if the abstract of the node is AbstractRef, return true.
+  auto manager = func_graph->manager();
+  MS_EXCEPTION_IF_NULL(manager);
+  auto &node_users = manager->node_users();
+  for (const auto &node : all_nodes) {
+    if (!IsPrimitiveCNode(node, prim::kPrimSwitch)) {
+      continue;
+    }
+    auto iter = node_users.find(node);
+    if (iter != node_users.end()) {
+      auto &users = iter->second;
+      for (auto &user : users) {
+        auto &user_node = user.first;
+        const auto &abs = user_node->abstract();
+        if (abs != nullptr && abs->isa<abstract::AbstractRef>()) {
+          return true;
+        }
+      }
+    }
+  }
+  return false;
+}
+
 void SetRunMode(const FuncGraphPtr &func_graph, compile::Backend *backend_ptr) {
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
@@ -857,11 +889,18 @@ void SetRunMode(const FuncGraphPtr &func_graph, compile::Backend *backend_ptr) {
   // GRAPH | Closure\ENV\While scenario : KernelByKernel path in MindRT.
   auto graphs = func_graph->func_graphs_used_total();
   (void)graphs.insert(func_graph);
-  bool exist_func = ExistControlFlow(func_graph) ? HasIncorporateCall(all_nodes) : false;
+  bool exist_control_flow = ExistControlFlow(func_graph);
+  bool exist_func = exist_control_flow && HasIncorporateCall(all_nodes);
+  MS_LOG(INFO) << func_graph->ToString() << " exist_func: " << exist_func;
+  if (exist_func) {
+    MS_LOG(INFO) << "Run graph mode with kernelbykernel.";
+    set_ctx(false, false, false);
+    return;
+  }
   bool exist_while =
     std::any_of(graphs.cbegin(), graphs.cend(), [](const FuncGraphPtr &fg) { return fg->recursive(); });
-  MS_LOG(INFO) << func_graph->ToString() << " exist_func: " << exist_func << " exist_while: " << exist_while;
-  if (exist_while || exist_func) {
+  MS_LOG(INFO) << func_graph->ToString() << " exist_while: " << exist_while;
+  if (exist_while || ExistSwitchRef(func_graph, all_nodes)) {
     MS_LOG(INFO) << "Run graph mode with kernelbykernel.";
     set_ctx(false, false, false);
     return;
@@ -870,7 +909,7 @@ void SetRunMode(const FuncGraphPtr &func_graph, compile::Backend *backend_ptr) {
   // Multiple device targets scenario.
   if (func_graph->exist_multi_target()) {
     // Heterogeneous scenario + ControlFlow : KernelByKernel path in MindRT.
-    if (ExistControlFlow(func_graph)) {
+    if (exist_control_flow) {
       MS_LOG(INFO) << "Run graph mode with kernelbykernel.";
       set_ctx(false, false, false);
       return;
@@ -933,10 +972,23 @@ bool TaskEmitAction(const ResourcePtr &res) {
   }
 
   func_graph->SetMultiTarget();
+  if (DumpJsonParser::GetInstance().IsDumpEnabled() && func_graph->exist_multi_target()) {
+    MS_LOG(WARNING) << "Multi device target is detected, CPU data is dumped in rank_0 directory";
+  }
   DisableMindRT(res);
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
+  auto parallel_mode = parallel::ParallelContext::GetInstance()->parallel_mode();
+  auto is_parallel = (parallel_mode == parallel::kSemiAutoParallel || parallel_mode == parallel::kAutoParallel);
+  bool pynative_switch_to_graph_mode = context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode &&
+                                       (!func_graph->is_bprop() || func_graph->manager()->func_graphs().size() > 1) &&
+                                       !is_parallel;
   if (context_ptr->get_param<bool>(MS_CTX_ENABLE_MINDRT) && common::GetEnv("DISABLE_ASCEND_MINDRT") != "1") {
+    // Run in GRAPH_MODE if the func_graph is ms_function or the func_graph contain multi-subgraph.
+    if (pynative_switch_to_graph_mode) {
+      context_ptr->set_param<int>(MS_CTX_EXECUTION_MODE, kGraphMode);
+      MS_LOG(INFO) << "PyNative graph Compile and Run in GRAPH_MODE";
+    }
     SetRunMode(res->func_graph(), res->GetResult(kBackend).cast<compile::BackendPtr>().get());
   } else {
     OriginSetRunMode(res);
@@ -948,6 +1000,9 @@ bool TaskEmitAction(const ResourcePtr &res) {
   // The graph compiling of mindRT.
   if ((backend == kMsConvert) && context_ptr->get_param<bool>(MS_CTX_ENABLE_MINDRT)) {
     TaskEmitActionForMindRT(res);
+    if (pynative_switch_to_graph_mode) {
+      context_ptr->set_param<int>(MS_CTX_EXECUTION_MODE, kPynativeMode);
+    }
     return true;
   }
 
@@ -1228,8 +1283,8 @@ bool SetMindIRGraphAction(const ResourcePtr &res) {
   if (mng == nullptr) {
     auto res_mng = res->manager();
     MS_EXCEPTION_IF_NULL(res_mng);
+    res_mng->Clear();
     res_mng->AddFuncGraph(fg);
-    fg->set_manager(res_mng);
   }
   abstract::AbstractBasePtrList broaded_args;
   const auto &args_spec_list = res->args_spec();
@@ -1358,7 +1413,7 @@ static std::vector<ActionItem> CommonPipeline() {
 
 std::vector<ActionItem> GePipeline() {
   auto actions = CommonPipeline();
-  // optimize
+  // Optimize
   (void)actions.emplace_back(std::make_pair("optimize", GeOptimizeAction));
   // Add opt-stage python pass stub
   (void)actions.emplace_back(std::make_pair("py_opt", OptActionGePyStub));
@@ -1376,7 +1431,7 @@ std::vector<ActionItem> VmPipeline(const ResourcePtr &resource) {
   if (!resource->EnableCompileCache() || resource->func_graph() == nullptr) {
     actions = CommonPipeline();
 
-    // optimize
+    // Optimize
     (void)actions.emplace_back(std::make_pair("optimize", VmOptimizeAction));
 
     // Add opt-stage python pass stub
@@ -1384,10 +1439,10 @@ std::vector<ActionItem> VmPipeline(const ResourcePtr &resource) {
 
     (void)actions.emplace_back(std::make_pair("auto_monad_reorder", OrderEnforceAction));
 
-    // eliminate forward cnode for grad graph
+    // Eliminate forward cnode for grad graph
     (void)actions.emplace_back(std::make_pair("eliminate_forward_cnode", EliminateForwardCNode));
 
-    // eliminate the virtual mirror node
+    // Eliminate the virtual mirror node
     (void)actions.emplace_back(std::make_pair("eliminate_ad_related_special_op_node", EliminateAdRelatedSpecialOpNode));
 
     (void)actions.emplace_back(std::make_pair("validate", ValidateAction));
@@ -1407,10 +1462,10 @@ std::vector<ActionItem> VmPipeline(const ResourcePtr &resource) {
     }
   }
 #endif
-  // compile the ANF graph
+  // Compile the ANF graph
   (void)actions.emplace_back(std::make_pair("task_emit", TaskEmitAction));
 
-  // to execute the graph
+  // Execute the graph
   (void)actions.emplace_back(std::make_pair("execute", ExecuteAction));
 
   return actions;
@@ -1427,9 +1482,9 @@ std::vector<ActionItem> MindIRPipeline() {
   // Set funcGraph loaded from MindIR to resource.
   (void)actions.emplace_back(std::make_pair("load_mindir", SetMindIRGraphAction));
   (void)actions.emplace_back(std::make_pair("validate", ValidateAction));
-  // compile the ANF graph
+  // Compile the ANF graph
   (void)actions.emplace_back(std::make_pair("task_emit", TaskEmitAction));
-  // to execute the graph
+  // Execute the graph
   (void)actions.emplace_back(std::make_pair("execute", ExecuteAction));
   return actions;
 }

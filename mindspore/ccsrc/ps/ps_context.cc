@@ -40,15 +40,17 @@ void PSContext::SetPSEnable(bool enabled) {
   ps_enabled_ = enabled;
   if (ps_enabled_) {
     std::string ms_role = common::GetEnv(kEnvRole);
+    if (ms_role == "") {
+      ms_role = this->ms_role();
+    }
     MS_LOG(INFO) << "PS mode is enabled. MS_ROLE is " << ms_role;
+
     if (ms_role == kEnvRoleOfWorker) {
       is_worker_ = true;
     } else if (ms_role == kEnvRoleOfPServer) {
       is_pserver_ = true;
     } else if (ms_role == kEnvRoleOfScheduler) {
       is_sched_ = true;
-    } else {
-      MS_LOG(INFO) << "MS_ROLE is " << ms_role;
     }
 
     worker_num_ = std::strtol(common::GetEnv(kEnvWorkerNum).c_str(), nullptr, kBase);
@@ -207,9 +209,8 @@ void PSContext::set_rank_id(uint32_t rank_id) const {
 }
 
 void PSContext::set_server_mode(const std::string &server_mode) {
-  if (server_mode != kServerModePS && server_mode != kServerModeFL && server_mode != kServerModeHybrid) {
-    MS_LOG(EXCEPTION) << server_mode << " is invalid. Server mode must be " << kServerModePS << " or " << kServerModeFL
-                      << " or " << kServerModeHybrid;
+  if (server_mode != kServerModePS && server_mode != kServerModeFL) {
+    MS_LOG(EXCEPTION) << server_mode << " is invalid. Server mode must be " << kServerModePS << " or " << kServerModeFL;
     return;
   }
   MS_LOG(INFO) << "Server mode: " << server_mode << " is used for Server and Worker. Scheduler will ignore it.";
@@ -330,6 +331,7 @@ void PSContext::set_ms_role(const std::string &role) {
     MS_LOG(EXCEPTION) << "ms_role " << role << " is invalid.";
     return;
   }
+  MS_LOG(INFO) << "MS_ROLE of this node is " << role;
   role_ = role;
 }
 
@@ -546,5 +548,22 @@ void PSContext::set_global_iteration_time_window(const uint64_t &global_iteratio
 }
 
 uint64_t PSContext::global_iteration_time_window() const { return global_iteration_time_window_; }
+
+void PSContext::set_upload_compress_type(const std::string &upload_compress_type) {
+  upload_compress_type_ = upload_compress_type;
+}
+std::string PSContext::upload_compress_type() const { return upload_compress_type_; }
+
+void PSContext::set_upload_sparse_rate(float upload_sparse_rate) { upload_sparse_rate_ = upload_sparse_rate; }
+float PSContext::upload_sparse_rate() const { return upload_sparse_rate_; }
+
+void PSContext::set_download_compress_type(const std::string &download_compress_type) {
+  download_compress_type_ = download_compress_type;
+}
+std::string PSContext::download_compress_type() const { return download_compress_type_; }
+
+std::string PSContext::checkpoint_dir() const { return checkpoint_dir_; }
+
+void PSContext::set_checkpoint_dir(const std::string &checkpoint_dir) { checkpoint_dir_ = checkpoint_dir; }
 }  // namespace ps
 }  // namespace mindspore

@@ -13,6 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+
+#define USE_DEPRECATED_API
 #include "tools/converter/parser/conv1d_inout_adjust.h"
 #include <string>
 #include <vector>
@@ -25,6 +27,7 @@
 #include "ops/primitive_c.h"
 #include "tools/optimizer/common/gllo_utils.h"
 #include "nnacl/op_base.h"
+#include "ops/op_utils.h"
 
 namespace mindspore::lite {
 namespace {
@@ -39,8 +42,10 @@ CNodePtr Conv1DInOutAdjust::NewUnsqueezeOpNode(const FuncGraphPtr &func_graph, c
   MS_CHECK_TRUE_MSG(!axis.empty(), nullptr, "axis is empty");
   auto unsqueeze_prim = std::make_shared<ops::Unsqueeze>();
   MS_CHECK_TRUE_MSG(unsqueeze_prim != nullptr, nullptr, "create unsqueeze failed.");
-  unsqueeze_prim->set_attr("axis", MakeValue(axis));
-  ValueNodePtr value_node = NewValueNode(unsqueeze_prim);
+  auto unsqueeze_prim_c = unsqueeze_prim->GetPrim();
+  MS_CHECK_TRUE_MSG(unsqueeze_prim_c != nullptr, nullptr, "create unsqueeze_prim_c failed.");
+  unsqueeze_prim_c->set_attr("axis", MakeValue(axis));
+  ValueNodePtr value_node = NewValueNode(unsqueeze_prim_c);
   MS_CHECK_TRUE_MSG(value_node != nullptr, nullptr, "new valueNode failed.");
   std::vector<AnfNodePtr> op_inputs = {value_node, input_node};
   auto unsqueeze = func_graph->NewCNode(op_inputs);
@@ -53,8 +58,10 @@ CNodePtr Conv1DInOutAdjust::NewSqueezeOpNode(const FuncGraphPtr &func_graph, con
                                              const std::vector<int64_t> &axis) {
   auto squeeze_prim = std::make_shared<ops::Squeeze>();
   MS_CHECK_TRUE_MSG(squeeze_prim != nullptr, nullptr, "create squeeze failed.");
-  squeeze_prim->set_attr("axis", MakeValue(axis));
-  ValueNodePtr value_node = NewValueNode(squeeze_prim);
+  auto squeeze_prim_c = squeeze_prim->GetPrim();
+  MS_CHECK_TRUE_MSG(squeeze_prim_c != nullptr, nullptr, "create squeeze_prim_c failed.");
+  squeeze_prim_c->set_attr("axis", MakeValue(axis));
+  ValueNodePtr value_node = NewValueNode(squeeze_prim_c);
   MS_CHECK_TRUE_MSG(value_node != nullptr, nullptr, "new valueNode failed.");
   std::vector<AnfNodePtr> op_inputs = {value_node, input_node};
   auto squeeze = func_graph->NewCNode(op_inputs);
@@ -105,20 +112,22 @@ bool Conv1DInOutAdjust::Run(const FuncGraphPtr &func_graph) {
     }
     auto cnode = node->cast<CNodePtr>();
     if (!opt::CheckPrimitiveType(cnode, prim::kPrimConv2D) &&
-        !opt::CheckPrimitiveType(cnode, prim::kPrimConv2DFusion)) {
+        !opt::CheckPrimitiveType(cnode, prim::kPrimConv2DFusion) &&
+        !opt::CheckPrimitiveType(cnode, prim::kPrimConv2DTranspose) &&
+        !opt::CheckPrimitiveType(cnode, prim::kPrimConv2dTransposeFusion)) {
       continue;
     }
-    auto conv2d_node = GetValueNode<std::shared_ptr<mindspore::ops::Conv2D>>(cnode->input(0));
-    MS_CHECK_TRUE_MSG(conv2d_node != nullptr, false, "conv2d is nullptr.");
-    MS_CHECK_TRUE_MSG(conv2d_node->GetAttr(ops::kOriginalFormat) != nullptr, false, "The format of conv2d is nullptr.");
+    auto conv2d_prim = ops::GetOperator<mindspore::ops::Conv2D>(cnode->input(0));
+    MS_CHECK_TRUE_MSG(conv2d_prim != nullptr, false, "conv2d is nullptr.");
+    MS_CHECK_TRUE_MSG(conv2d_prim->GetAttr(ops::kOriginalFormat) != nullptr, false, "The format of conv2d is nullptr.");
     std::vector<int64_t> axis;
-    switch (Format(GetValue<int64_t>(conv2d_node->GetAttr(ops::kOriginalFormat)))) {
+    switch (Format(GetValue<int64_t>(conv2d_prim->GetAttr(ops::kOriginalFormat)))) {
       case mindspore::Format::NWC:
-        (void)conv2d_node->AddAttr(mindspore::ops::kOriginalFormat, MakeValue<int64_t>(mindspore::NHWC));
+        (void)conv2d_prim->AddAttr(mindspore::ops::kOriginalFormat, api::MakeValue<int64_t>(mindspore::NHWC));
         axis = {1};
         break;
       case mindspore::Format::NCW:
-        (void)conv2d_node->AddAttr(mindspore::ops::kOriginalFormat, MakeValue<int64_t>(mindspore::NCHW));
+        (void)conv2d_prim->AddAttr(mindspore::ops::kOriginalFormat, api::MakeValue<int64_t>(mindspore::NCHW));
         axis = {2};
         break;
       default:
@@ -132,13 +141,10 @@ bool Conv1DInOutAdjust::Run(const FuncGraphPtr &func_graph) {
     auto squeeze = NewSqueezeOpNode(func_graph, cnode, axis);
     MS_CHECK_TRUE_MSG(squeeze != nullptr, false, "New squeeze node failed.");
     (void)manager->Replace(cnode, squeeze);
-    auto conv_cnode = cnode->cast<CNodePtr>();
-    MS_ASSERT(conv_cnode->inputs().size() > kConvWeightIndex);
-    auto weight_node = conv_cnode->input(kConvWeightIndex);
+
+    MS_ASSERT(cnode->inputs().size() > kConvWeightIndex);
+    auto weight_node = cnode->input(kConvWeightIndex);
     MS_ASSERT(weight_node != nullptr);
-    auto prim = GetValueNode<PrimitivePtr>(conv_cnode->input(0));
-    MS_ASSERT(prim != nullptr);
-    schema::Format schema_format = schema::Format::Format_KCHW;
     // expand weight tensor to 4 dimensions.
     auto weight_tensor = opt::GetTensorInfo(weight_node);
     if (weight_tensor == nullptr) {
@@ -146,11 +152,14 @@ bool Conv1DInOutAdjust::Run(const FuncGraphPtr &func_graph) {
       auto unsqueeze_weight =
         NewUnsqueezeOpNode(func_graph, weight_node, axis, cnode->fullname_with_scope() + "_unsqueeze_weight");
       MS_CHECK_TRUE_MSG(unsqueeze_weight != nullptr, false, "New unsqueeze node failed.");
-      (void)manager->Replace(input_node, unsqueeze_weight);
-      return true;
+      (void)manager->SetEdge(cnode, THIRD_INPUT, unsqueeze_weight);
     } else {
+      schema::Format schema_format = schema::Format::Format_KCHW;
       auto status = ExpandFilterShape(weight_node, schema_format);
-      MS_CHECK_TRUE_MSG(status == RET_OK, false, "Expand filter shape failed.");
+      if (status != RET_OK) {
+        MS_LOG(ERROR) << "Expand filter shape failed.";
+        return false;
+      }
     }
   }
   return true;

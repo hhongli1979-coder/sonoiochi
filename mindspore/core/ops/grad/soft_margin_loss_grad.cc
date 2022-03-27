@@ -19,6 +19,7 @@
 #include "utils/check_convert_utils.h"
 #include "utils/tensor_construct_utils.h"
 #include "abstract/primitive_infer_map.h"
+#include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
@@ -50,10 +51,12 @@ TypePtr SoftMarginLossGradInferType(const PrimitivePtr &primitive, const std::ve
   (void)types.emplace("labels", input_args[kInputIndex1]->BuildType());
   (void)types.emplace("dout", input_args[kInputIndex2]->BuildType());
   (void)CheckAndConvertUtils::CheckTensorTypeSame(types, valid_types, op_name);
-  return CheckAndConvertUtils::CheckTensorTypeValid("logits", input_args[0]->BuildType(), valid_types, op_name);
+  return CheckAndConvertUtils::CheckTensorTypeValid("logits", input_args[kInputIndex0]->BuildType(), valid_types,
+                                                    op_name);
 }
 }  // namespace
 
+MIND_API_BASE_IMPL(SoftMarginLossGrad, PrimitiveC, BaseOperator);
 AbstractBasePtr SoftMarginLossGradInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                         const std::vector<AbstractBasePtr> &input_args) {
   return abstract::MakeAbstract(SoftMarginLossGradInferShape(primitive, input_args),

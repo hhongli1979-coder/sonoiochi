@@ -19,13 +19,20 @@
 
 #include <vector>
 #include <memory>
+#include <unordered_map>
+#include <map>
+#include <string>
 #include "plugin/device/cpu/kernel/mkldnn/mkl_cpu_kernel.h"
 
 namespace mindspore {
 namespace kernel {
+constexpr auto kUnkown = "Unknown";
+constexpr size_t kPoolingDilation = 1;
+
 class PoolingCpuKernelMod : public MKLCpuKernelMod {
  public:
   PoolingCpuKernelMod() = default;
+  explicit PoolingCpuKernelMod(const std::string &kernel_type) : kernel_type_(kernel_type) {}
   ~PoolingCpuKernelMod() override = default;
 
   void InitKernel(const CNodePtr &kernel_node) override;
@@ -34,18 +41,22 @@ class PoolingCpuKernelMod : public MKLCpuKernelMod {
               const std::vector<AddressPtr> &outputs) override;
 
  protected:
-  void InitInputOutputSize(const CNodePtr &kernel_node) override;
+  std::vector<KernelAttr> GetOpSupport() override;
+  void EliminateInvalidPadding(float *output);
+  void ReComputeDivisor(float *output);
+
+  dnnl::algorithm algorithm_{dnnl::algorithm::pooling_max};
+  bool ceil_mode_{false};
+  int64_t divisor_override_{0};
+  std::vector<size_t> dst_shape_;
+  std::vector<int64_t> kernel_;
+  std::vector<int64_t> padding_invalid_;
 
  private:
-  size_t workspace_size_{0};
-};
+  void InitPoolingFields(const CNodePtr &kernel_node);
 
-MS_REG_CPU_KERNEL(MaxPool, KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
-                  PoolingCpuKernelMod);
-MS_REG_CPU_KERNEL(MaxPool3D, KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
-                  PoolingCpuKernelMod);
-MS_REG_CPU_KERNEL(AvgPool, KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
-                  PoolingCpuKernelMod);
+  std::string kernel_type_{kUnkown};
+};
 }  // namespace kernel
 }  // namespace mindspore
 

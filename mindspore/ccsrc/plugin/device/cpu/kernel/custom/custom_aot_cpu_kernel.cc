@@ -25,7 +25,6 @@
 #include <functional>
 #include "abstract/utils.h"
 #include "plugin/device/cpu/hal/device/cpu_common.h"
-#include "plugin/device/cpu/kernel/cpu_kernel_factory.h"
 #include "utils/file_utils.h"
 
 namespace mindspore {
@@ -82,17 +81,17 @@ void CustomAOTCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
   for (size_t i = 0; i < num_output_; i++) {
     std::vector<size_t> out_shape = AnfAlgo::GetOutputDeviceShape(kernel_node, i);
     std::vector<int64_t> out_shape_tmp;
-    std::for_each(out_shape.begin(), out_shape.end(),
-                  [&out_shape_tmp](size_t c) { out_shape_tmp.push_back(SizeToLong(c)); });
+    (void)std::transform(out_shape.begin(), out_shape.end(), std::back_inserter(out_shape_tmp),
+                         [](const size_t &c) { return SizeToLong(c); });
     shape_list_.emplace_back(out_shape_tmp);
     ndims_.push_back(SizeToInt(out_shape_tmp.size()));
     type_list_.emplace_back(TypeIdToString(output_type_list[i], true));
   }
 
-  std::transform(std::begin(shape_list_), std::end(shape_list_), std::back_inserter(shapes_),
-                 [](auto &v) { return &v[0]; });
-  std::transform(std::begin(type_list_), std::end(type_list_), std::back_inserter(type_pointer_list_),
-                 [](auto &str) { return str.c_str(); });
+  (void)std::transform(std::begin(shape_list_), std::end(shape_list_), std::back_inserter(shapes_),
+                       [](auto &v) { return &v[0]; });
+  (void)std::transform(std::begin(type_list_), std::end(type_list_), std::back_inserter(type_pointer_list_),
+                       [](auto &str) { return str.c_str(); });
 }
 
 bool CustomAOTCpuKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,

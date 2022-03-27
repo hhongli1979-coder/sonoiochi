@@ -31,6 +31,7 @@ from mindspore.profiler.common.util import combine_stream_task_id
 
 
 class PointTag(Enum):
+    """Initializing indexes."""
     MODEL_START = 0
     MODEL_END = 1
     FP_START = 2
@@ -255,6 +256,7 @@ class GpuStepTraceParser(BaseStepTraceParser):
     def __init__(self, *args, **kwargs):
         super(GpuStepTraceParser, self).__init__(*args, **kwargs)
         self._source_file_path = self._input_dir
+        self._reduce_op_type = []
 
     def get_fp_bp(self, f_obj, all_step_fp, all_step_bp):
         """Parser the fp and bp."""
@@ -351,6 +353,8 @@ class GpuStepTraceParser(BaseStepTraceParser):
         except (IOError, OSError) as err:
             log.warning(f'Failed to read {source_file}', err)
             raise ProfilerIOException
+        finally:
+            pass
 
         for step_num in range(num_of_step):
             step_trace = {
@@ -398,6 +402,7 @@ class GpuStepTraceParser(BaseStepTraceParser):
             # add communication op start and end time, time unit from ns to 10ns.
             reduce_time_info.append(reduce_item.split(',')[1][:-1])
             reduce_time_info.append(reduce_item.split(',')[2][:-1])
+            self._reduce_op_type.append(reduce_item.split(',')[0].split('/')[-1])
         step_trace = {
             'start': start_time,
             'fp': fp_time,
@@ -438,7 +443,8 @@ class GpuStepTraceParser(BaseStepTraceParser):
         """
         reduce_info = {}
 
-        op_type = 'AllReduce'
+        index = int(field_name.split('_')[2])
+        op_type = self._reduce_op_type[index]
         # append field name with op type.
         field_name += '_' + op_type
         reduce_info[field_name] = int(end_point) - int(start_point)
@@ -455,6 +461,7 @@ class AscendStepTraceParser(BaseStepTraceParser):
         self._task_id_op_name_dict = {}
 
     def set_task_id_op_name_dict(self, task_id_op_name_dict):
+        """The operator task id matches the operator name."""
         self._task_id_op_name_dict = task_id_op_name_dict
 
     def record_point_info(self, output_path):
@@ -564,7 +571,7 @@ class AscendStepTraceParser(BaseStepTraceParser):
         """Save step trace data to result."""
         step_trace = {'reduce': defaultdict(list), 'start': '-'}
         for ts_track in ts_tracks:
-            if ts_track['rptType'] != STEP_TRACE_RPT_TYPE:
+            if ts_track.get('rptType') != STEP_TRACE_RPT_TYPE:
                 continue
             self._construct_step_trace(ts_track, step_trace)
 
@@ -596,6 +603,8 @@ class AscendStepTraceParser(BaseStepTraceParser):
             except (IOError, OSError) as err:
                 log.critical("Can not parse profiler file, open file %s failed, detail: %s.", path, str(err))
                 raise ProfilerIOException()
+            finally:
+                pass
         log.info("Profiler found %d ts track step trace data.", len(ts_tracks))
         return ts_tracks
 

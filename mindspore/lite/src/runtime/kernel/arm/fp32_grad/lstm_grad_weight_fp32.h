@@ -23,14 +23,12 @@
 
 namespace mindspore {
 namespace kernel {
-constexpr int LSTMGRADWEIGHT_MAX_WORKSPACE_SIZE = 100000;
-constexpr int LSTMGRADWEIGHT_MAX_WEIGHTS_SIZE = 100000;
 class LSTMGradWeightCPUKernel : public InnerKernel {
  public:
   explicit LSTMGradWeightCPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
                                    const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx)
-      : InnerKernel(parameter, inputs, outputs, ctx), thread_count_(ctx->thread_num_) {
-    lstm_param_ = reinterpret_cast<LstmParameter *>(op_parameter_);
+      : InnerKernel(parameter, inputs, outputs, ctx) {
+    lstm_param_ = reinterpret_cast<LstmGradParameter *>(op_parameter_);
   }
   ~LSTMGradWeightCPUKernel() {}
   int Prepare() override;
@@ -39,39 +37,24 @@ class LSTMGradWeightCPUKernel : public InnerKernel {
   int DoGrad(int thread_id);
 
  private:
-  int LstmBackpropUnidirectional(float *output, bool is_backward);
+  int LstmBackpropUnidirectional(bool is_backward, float *dw, float *dv, float *db);
 
   int InitParam();
   int MallocRunBuffer();
   void FreeRunBuffer();
-  int InitInputWeightBias();
-  int InitStateWeightBias();
-  void ReorderLstmWeightGrad(float *dst, float *src);
+  void ReorderLstmWeightGrad(float *dst, float *src, LstmGradParameter *param);
 
-  int thread_count_;
   static const int input_index = 0;
-  static const int hidden_state_index = 1;
+  static const int hidden_input_index = 1;
   static const int y_index = 2;
   static const int intermediate_data_index = 3;
   static const int dW_out_index = 0;
   static const int num_of_gates = 4;
-  const int weights_order_IOFG[2 * 4] = {0, 3, 1, 2, 4, 7, 5, 6};  // IOFG order to IFGO order
 
   int input_size_align_ = 1;
   float *dW_tmp_ = nullptr;
   float *workspace_ = nullptr;
 
-  int64_t weight_size_ = 0;
-  int64_t weight_h_size_ = 0;
-  int64_t input_size_;
-  int64_t hidden_size_;
-  int64_t num_layers_;
-  int64_t batch_size_;
-  int64_t seq_len_;
-  int num_directions_;
-  bool bidirectional_;
-  bool has_bias_;
-  size_t reserve_size_;
   int row_tile_ = 0;
   int col_tile_ = 0;
   int state_row_tile_ = 0;
@@ -80,8 +63,12 @@ class LSTMGradWeightCPUKernel : public InnerKernel {
   bool state_is_vec_ = false;
   int input_thread_count_ = 0;
   int input_thread_stride_ = 0;
-
-  LstmParameter *lstm_param_ = nullptr;
+  float *input_ = nullptr;
+  float *hidden_input_data_ = nullptr;
+  float *intermediate_data_ = nullptr;
+  float *dW_ = nullptr;
+  float *dA_ = nullptr;
+  LstmGradParameter *lstm_param_ = nullptr;
 };
 }  // namespace kernel
 }  // namespace mindspore

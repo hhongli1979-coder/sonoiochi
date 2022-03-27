@@ -22,6 +22,7 @@ import hashlib
 import inspect
 import numpy as np
 from mindspore._c_expression import Oplib, typing
+from mindspore import context
 from mindspore.common import Tensor
 from mindspore.common import dtype as mstype
 from mindspore.ops import DataType
@@ -57,77 +58,79 @@ class Custom(ops.PrimitiveWithInfer):
               This could be used when func_type is "aot" or "julia".
 
               1. for "aot":
-                Currently "aot" supports GPU/CPU(linux only) platform.
-                "aot" means ahead of time, in which case Custom directly launches user defined "xxx.so" file as an
-                operator. Users need to compile a handwriting "xxx.cu"/"xxx.cc" file into "xxx.so" ahead of time,
-                and offer the path of the file along with a function name.
 
-                - "xxx.so" file generation:
+                 Currently "aot" supports GPU/CPU(linux only) platform.
+                 "aot" means ahead of time, in which case Custom directly launches user defined "xxx.so" file as an
+                 operator. Users need to compile a handwriting "xxx.cu"/"xxx.cc" file into "xxx.so" ahead of time,
+                 and offer the path of the file along with a function name.
 
-                  1) GPU Platform: Given user defined "xxx.cu" file (ex. "{path}/add.cu"), use nvcc command to compile
-                  it.(ex. "nvcc --shared -Xcompiler -fPIC -o add.so add.cu")
+                 - "xxx.so" file generation:
 
-                  2) CPU Platform: Given user defined "xxx.cc" file (ex. "{path}/add.cc"), use g++/gcc command to
-                  compile it.(ex. "g++ --shared -fPIC  -o add.so add.cc")
+                   1) GPU Platform: Given user defined "xxx.cu" file (ex. "{path}/add.cu"), use nvcc command to compile
+                   it.(ex. "nvcc --shared -Xcompiler -fPIC -o add.so add.cu")
 
-                - Define a "xxx.cc"/"xxx.cu" file:
+                   2) CPU Platform: Given user defined "xxx.cc" file (ex. "{path}/add.cc"), use g++/gcc command to
+                   compile it.(ex. "g++ --shared -fPIC  -o add.so add.cc")
 
-                  "aot" is a cross-platform identity. The functions defined in "xxx.cc" or "xxx.cu" share the same args.
-                  Typically, the function should be as:
+                 - Define a "xxx.cc"/"xxx.cu" file:
 
-                  .. code-block::
+                   "aot" is a cross-platform identity. The functions defined in "xxx.cc" or "xxx.cu" share
+                   the same args. Typically, the function should be as:
 
-                      int func(int nparam, void **params, int *ndims, int64_t **shapes, const char **dtypes,
+                   .. code-block::
+
+                       int func(int nparam, void **params, int *ndims, int64_t **shapes, const char **dtypes,
                                void *stream, void *extra)
 
-                  Parameters:
+                   Parameters:
 
-                  - nparam(int): total number of inputs plus outputs; suppose the operator has 2 inputs and 3 outputs,
-                    then nparam=5
-                  - params(void \*\*): a pointer to the array of inputs and outputs' pointer; the pointer type of inputs
-                    and outputs is void \* ; suppose the operator has 2 inputs and 3 outputs, then the first input's
-                    pointer is params[0] and the second output's pointer is params[3]
-                  - ndims(int \*): a pointer to the array of inputs and outputs' dimension num; suppose params[i] is a
-                    1024x1024 tensor and params[j] is a 77x83x4 tensor, then ndims[i]=2, ndims[j]=3.
-                  - shapes(int64_t \*\*): a pointer to the array of inputs and outputs' shapes(int64_t \*); the ith
-                    input's jth dimension's size is shapes[i][j](0<=j<ndims[i]); suppose params[i] is a 2x3 tensor and
-                    params[j] is a 3x3x4 tensor, then shapes[i][0]=2, shapes[j][2]=4.
-                  - dtypes(const char \*\*): a pointer to the array of inputs and outputs' types(const char \*);
-                    (ex. "float32", "float16", "float", "float64", "int", "int8", "int16", "int32", "int64", "uint",
-                    "uint8", "uint16", "uint32", "uint64", "bool")
-                  - stream(void \*): stream pointer, only used in cuda file
-                  - extra(void \*): used for further extension
+                   - nparam(int): total number of inputs plus outputs; suppose the operator has 2 inputs and 3 outputs,
+                     then nparam=5
+                   - params(void \*\*): a pointer to the array of inputs and outputs' pointer; the pointer type of
+                     inputs and outputs is void \* ; suppose the operator has 2 inputs and 3 outputs, then the first
+                     input's pointer is params[0] and the second output's pointer is params[3]
+                   - ndims(int \*): a pointer to the array of inputs and outputs' dimension num; suppose params[i] is a
+                     1024x1024 tensor and params[j] is a 77x83x4 tensor, then ndims[i]=2, ndims[j]=3.
+                   - shapes(int64_t \*\*): a pointer to the array of inputs and outputs' shapes(int64_t \*); the ith
+                     input's jth dimension's size is shapes[i][j](0<=j<ndims[i]); suppose params[i] is a 2x3 tensor and
+                     params[j] is a 3x3x4 tensor, then shapes[i][0]=2, shapes[j][2]=4.
+                   - dtypes(const char \*\*): a pointer to the array of inputs and outputs' types(const char \*);
+                     (ex. "float32", "float16", "float", "float64", "int", "int8", "int16", "int32", "int64", "uint",
+                     "uint8", "uint16", "uint32", "uint64", "bool")
+                   - stream(void \*): stream pointer, only used in cuda file
+                   - extra(void \*): used for further extension
 
-                  Return Value(int):
+                   Return Value(int):
 
-                  - 0: MindSpore will continue to run if this aot kernel is successfully executed
-                  - others: MindSpore will raise exception and exit
+                   - 0: MindSpore will continue to run if this aot kernel is successfully executed
+                   - others: MindSpore will raise exception and exit
 
-                  Examples: see details in tests/st/ops/graph_kernel/custom/aot_test_files/
+                   Examples: see details in tests/st/ops/graph_kernel/custom/aot_test_files/
 
-                - Use it in Custom:
+                 - Use it in Custom:
 
-                  .. code-block::
+                   .. code-block::
 
-                      Custom(func="{dir_path}/{file_name}:{func_name}",...)
-                      (ex. Custom(func="./reorganize.so:CustomReorganize", out_shape=[1], out_dtype=mstype.float32,
-                      "aot")
+                       Custom(func="{dir_path}/{file_name}:{func_name}",...)
+                       (ex. Custom(func="./reorganize.so:CustomReorganize", out_shape=[1], out_dtype=mstype.float32,
+                       "aot"))
 
               2. for "julia":
-                Currently "julia" supports CPU(linux only) platform.
-                For julia use JIT compiler, and julia support c api to call julia code.
-                The Custom can directly launches user defined "xxx.jl" file as an operator.
-                Users need to write a "xxx.jl" file which include modules and functions,
-                and offer the path of the file along with a module name and function name.
 
-                Examples: see details in tests/st/ops/graph_kernel/custom/julia_test_files/
+                 Currently "julia" supports CPU(linux only) platform.
+                 For julia use JIT compiler, and julia support c api to call julia code.
+                 The Custom can directly launches user defined "xxx.jl" file as an operator.
+                 Users need to write a "xxx.jl" file which include modules and functions,
+                 and offer the path of the file along with a module name and function name.
 
-                - Use it in Custom:
+                 Examples: see details in tests/st/ops/graph_kernel/custom/julia_test_files/
 
-                  .. code-block::
+                 - Use it in Custom:
 
-                      Custom(func="{dir_path}/{file_name}:{module_name}:{func_name}",...)
-                      (ex. Custom(func="./add.jl:Add:add", out_shape=[1], out_dtype=mstype.float32, "julia")
+                   .. code-block::
+
+                       Custom(func="{dir_path}/{file_name}:{module_name}:{func_name}",...)
+                       (ex. Custom(func="./add.jl:Add:add", out_shape=[1], out_dtype=mstype.float32, "julia"))
 
         out_shape (Union[function, list, tuple]): The output shape infer function or the value of output shape of
             `func`. Default: None.
@@ -141,7 +144,7 @@ class Custom(ops.PrimitiveWithInfer):
             shape mechanic will be enabled.
 
         out_dtype (Union[function, :class:`mindspore.dtype`, tuple[:class:`mindspore.dtype`]]): The output data type
-            infer function or the value of output data type of `func`.
+            infer function or the value of output data type of `func`. Default: None.
 
             If func has single output, then the value of output shape is a `mindspore.dtype`.
 
@@ -155,8 +158,8 @@ class Custom(ops.PrimitiveWithInfer):
 
             ["hybrid", "akg", "tbe", "aot", "pyfunc", "julia", "aicpu"].
 
-        Each `func_type` only supports specific platforms(targets). Default: "hybrid".
-        The supported platforms of `func_type`:
+            Each `func_type` only supports specific platforms(targets). Default: "hybrid".
+            The supported platforms of `func_type`:
 
             - "hybrid": supports ["Ascend", "GPU"].
             - "akg": supports ["Ascend", "GPU"].
@@ -214,7 +217,7 @@ class Custom(ops.PrimitiveWithInfer):
         >>> # In this case, the input func must be a function written in the Hybrid DSL
         >>> # and decorated by @ms_hybrid.
         >>> @ms_hybrid
-        >>> def outer_product_script(a, b):
+        ... def outer_product_script(a, b):
         ...     c = output_tensor(a.shape, a.dtype)
         ...     for i0 in range(a.shape[0]):
         ...         for i1 in range(b.shape[1]):
@@ -223,9 +226,11 @@ class Custom(ops.PrimitiveWithInfer):
         ...                 c[i0, i1] = c[i0, i1] + (a[i0, i2] * b[i2, i1])
         ...     return c
         >>>
-        >>> test_op_hybrid = ops.Custom(outer_product)
+        >>> test_op_hybrid = ops.Custom(outer_product_script)
         >>> output = test_op_hybrid(input_x, input_y)
-        >>>
+        >>> # the result will be a 16 * 16 tensor with all elements 16
+        >>> print(output.shape)
+        (16, 16)
         >>> # Example, func_type = "akg"
         >>> def outer_product(a_1, b_1):
         ...     d = output_tensor(a_1.shape, a_1.dtype)
@@ -418,14 +423,14 @@ class Custom(ops.PrimitiveWithInfer):
         elif self.func_type == "hybrid":
             if not hasattr(self.func, "ms_hybrid_flag"):
                 raise TypeError(
-                    "To use the mode ms_hybrid, the input func should a function decorated by ms_hybrid")
+                    "To use the mode hybrid, the input func should a function decorated by ms_hybrid")
             self._is_ms_hybrid = True
             self._func_compile_attrs = getattr(self.func, "compile_attrs", {})
         elif self.func_type == "akg":
             if hasattr(self.func, "ms_hybrid_flag"):
-                logger.warning("To have a better user experience, the mode ms_hybrid is suggested "
+                logger.warning("To have a better user experience, the mode hybrid is suggested "
                                "for the input function with decorator @ms_hybrid"
-                               "To enable this mode, set the func_type to be \"ms_hybrid\"")
+                               "To enable this mode, set the func_type to be \"hybrid\"")
         elif self.func_type == "pyfunc":
             if hasattr(self.func, "ms_hybrid_flag"):
                 logger.warning("Now you are using the function with decorator @ms_hybrid in the mode pyfunc"
@@ -441,7 +446,7 @@ class Custom(ops.PrimitiveWithInfer):
         """Update information of func"""
         if callable(self.func):
             # For the func_type other then hybrid, get the original function if func is decorated
-            if "__wrapped__" in self.func.__dict__ and not self._is_ms_hybrid:
+            if "__wrapped__" in self.func.__dict__ and not self.func_type in ["hybrid", "pyfunc"]:
                 self.func = self.func.__dict__["__wrapped__"]
             # func name
             self.func_name = self.func.__name__
@@ -459,7 +464,7 @@ class Custom(ops.PrimitiveWithInfer):
                 inplace_assign_output = determine_variable_usage(root, self.func_name)
                 if inplace_assign_output:
                     self.add_prim_attr("inplace_assign_output",
-                                       " ".join([str(j) for i in inplace_assign_output for j in i]))
+                                       " ".join((str(j) for i in inplace_assign_output for j in i)))
                 self.add_prim_attr('func_source_str', self.func_source_str)
 
             # unique func name
@@ -681,9 +686,14 @@ class Custom(ops.PrimitiveWithInfer):
                 self.add_prim_attr("primitive_target", "CPU")
         elif self.func_type == "julia":
             self.add_prim_attr("primitive_target", "CPU")
-            if registered_targets and registered_targets != ["CPU"]:
+            device_target = context.get_context('device_target')
+            if device_target == "CPU":
+                pass
+            elif device_target == "GPU" and registered_targets and registered_targets == ["CPU"]:
                 logger.warning("CustomJulia only supports CPU platform, but gets registered target as {}."
                                "We will run CustomJulia on CPU".format(registered_targets))
+            else:
+                raise ValueError("CustomJulia only supports CPU platform, but gets target as {}.".format(device_target))
 
     def _update_attr(self):
         """Add input_names, attr_names, primitive_target to primitive's attr."""
@@ -740,7 +750,7 @@ class Custom(ops.PrimitiveWithInfer):
 
             if any(i[1] != -1 for i in inplace_assign_output):
                 self.add_prim_attr("inplace_assign_output", " ".join(
-                    [str(j) for i in inplace_assign_output for j in i]))
+                    (str(j) for i in inplace_assign_output for j in i)))
 
     def _auto_infer(self, *args):
         """
@@ -763,7 +773,16 @@ class Custom(ops.PrimitiveWithInfer):
 
         fake_output = self.func(*fake_input)
 
-        return fake_output, enable_infer_value
+        if hasattr(fake_output, 'shape'):
+            infer_shape = fake_output.shape
+            infer_dtype = mstype.tensor_type(mstype.pytype_to_dtype(fake_output.dtype))
+        else:
+            infer_shape = (1,)
+            infer_dtype = mstype.pytype_to_dtype(fake_output.dtype)
+
+        infer_value = Tensor(fake_output) if enable_infer_value else None
+
+        return infer_shape, infer_dtype, infer_value
 
     def __infer__(self, *args):
         if callable(self.out_shape):
@@ -780,19 +799,16 @@ class Custom(ops.PrimitiveWithInfer):
 
         # deal with the case of ms script
         # enable auto infer function if any infer information is missing
-        if self._is_ms_hybrid:
-            fake_output, enable_infer_value = self._auto_infer(*args)
+        if self._is_ms_hybrid and (infer_dtype is None or infer_shape is None):
+            logger.warning("Now Custom Op is inferring the shape and dtype automatically. "
+                           "There might be some Python RuntimeWarning but it wouldn't influence the result.")
+
+            auto_infer_result = self._auto_infer(*args)
 
             # use automatically inferred shape/dtype if the input infer values are null
-            infer_shape = fake_output.shape if infer_shape is None else infer_shape
-            if infer_dtype is None:
-                if hasattr(fake_output, 'shape'):
-                    infer_dtype = mstype.tensor_type(
-                        mstype.pytype_to_dtype(fake_output.dtype))
-                else:
-                    infer_dtype = mstype.pytype_to_dtype(fake_output.dtype)
-
-            infer_value = Tensor(fake_output) if enable_infer_value else None
+            infer_shape = auto_infer_result[0] if infer_shape is None else infer_shape
+            infer_dtype = auto_infer_result[1] if infer_dtype is None else infer_dtype
+            infer_value = auto_infer_result[2]
 
         # deal with case that the custom op is of type pyfunc with empty output
         if self.func_type == "pyfunc":

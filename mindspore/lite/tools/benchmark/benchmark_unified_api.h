@@ -29,6 +29,7 @@
 #include <memory>
 #include <cfloat>
 #include <utility>
+#include <atomic>
 #ifndef BENCHMARK_CLIP_JSON
 #include <nlohmann/json.hpp>
 #endif
@@ -42,7 +43,7 @@
 #ifdef ENABLE_OPENGL_TEXTURE
 #include "tools/common/opengl_util.h"
 #endif
-#ifdef SERVER_INFERENCE
+#ifdef PARALLEL_INFERENCE
 #include "include/api/model_parallel_runner.h"
 #endif
 
@@ -61,6 +62,8 @@ class MS_API BenchmarkUnifiedApi : public BenchmarkBase {
   int CompareDataGetTotalCosineDistanceAndSize(const std::string &name, mindspore::MSTensor *tensor,
                                                float *total_cosine_distance, int *total_size);
   void InitContext(const std::shared_ptr<mindspore::Context> &context);
+
+  int CompileGraph(ModelType model_type, const std::shared_ptr<Context> &context, const std::string &model_name);
 
 #ifdef ENABLE_OPENGL_TEXTURE
   int GenerateGLTexture(std::map<std::string, GLuint> *inputGlTexture);
@@ -84,7 +87,7 @@ class MS_API BenchmarkUnifiedApi : public BenchmarkBase {
   int GetDataTypeByTensorName(const std::string &tensor_name) override;
 
   int CompareOutput() override;
-#ifdef SERVER_INFERENCE
+#ifdef PARALLEL_INFERENCE
   int CompareOutputForModelPool(std::vector<mindspore::MSTensor> *outputs);
 #endif
   int CompareOutputByCosineDistance(float cosine_distance_threshold);
@@ -98,7 +101,7 @@ class MS_API BenchmarkUnifiedApi : public BenchmarkBase {
   int InitPrintTensorDataCallbackParameter() override;
 
   int PrintInputData();
-#ifdef SERVER_INFERENCE
+#ifdef PARALLEL_INFERENCE
   int RunModelPool(std::shared_ptr<mindspore::Context> context);
 #endif
 
@@ -132,6 +135,8 @@ class MS_API BenchmarkUnifiedApi : public BenchmarkBase {
   MSKernelCallBack ms_after_call_back_ = nullptr;
   std::vector<std::vector<mindspore::MSTensor>> all_inputs_;
   std::vector<std::vector<mindspore::MSTensor>> all_outputs_;
+  std::atomic<int> all_require_num_{-1};
+  std::atomic<bool> model_parallel_runner_ret_failed_{false};
 };
 
 }  // namespace mindspore::lite

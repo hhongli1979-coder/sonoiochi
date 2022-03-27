@@ -18,6 +18,7 @@
 
 #include <set>
 #include "utils/check_convert_utils.h"
+#include "ops/op_utils.h"
 
 namespace mindspore {
 namespace ops {
@@ -40,7 +41,8 @@ abstract::ShapePtr DynamicBroadcastToInferShape(const PrimitivePtr &primitive,
     y_shape = CheckAndConvertUtils::GetTensorInputShape(prim_name, input_args, 1);
     auto shape_value = y_shape->shape();
     if (shape_value.size() != 1) {
-      MS_EXCEPTION(TypeError) << "shape size error: " << shape_value.size();
+      MS_EXCEPTION(TypeError) << "For '" << prim_name << "', the shape size should be 1, but got "
+                              << shape_value.size();
     }
     std::vector<int64_t> output_shape;
     std::vector<int64_t> max_shape;
@@ -83,6 +85,7 @@ TypePtr DynamicBroadcastToInferType(const PrimitivePtr &prim, const std::vector<
 }
 }  // namespace
 
+MIND_API_BASE_IMPL(DynamicBroadcastTo, PrimitiveC, BaseOperator);
 AbstractBasePtr DynamicBroadcastToInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                         const std::vector<AbstractBasePtr> &input_args) {
   return abstract::MakeAbstract(DynamicBroadcastToInferShape(primitive, input_args),

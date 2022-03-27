@@ -18,7 +18,6 @@
 #include "src/common/log_adapter.h"
 #include "src/common/utils.h"
 #include "src/common/common.h"
-#include "src/runtime/numa_adapter.h"
 
 using mindspore::numa::NUMAAdapter;
 
@@ -38,36 +37,29 @@ static constexpr int kInvalidIndex = -1;
 // invalid numa node id
 static constexpr int kInvalidNodeId = -1;
 static constexpr int kInvalidRefCount = -1;
-static constexpr float kDefaultMemoryLeastRatio = 0.1;
-
 size_t Rounded(size_t size) { return (size + kMemAlginSize - 1) & (~(kMemAlginSize - 1)); }
 }  // namespace
 
 void *MemOperator::Allocate(size_t rounded_size, int node_id, size_t *allocate_size) {
   int64_t allocate_tmp_size = static_cast<int64_t>(rounded_size < kAllocUnitSize ? kAllocUnitSize : rounded_size);
+  static const auto kMaxMallocSize = static_cast<int64_t>(lite::GetMaxMallocSize());
+  if (allocate_tmp_size > kMaxMallocSize) {
+    MS_LOG(ERROR) << "request invalid memory size " << allocate_tmp_size << ", total: " << kMaxMallocSize;
+    return nullptr;
+  }
+
   int64_t free_count = 0;
-  int64_t left = 0;
   if (node_id >= 0) {
     // allocate memory from numa node
-    MemoryInfo mem_info = NUMAAdapter::GetInstance()->GetNodeSize(node_id);
+    MemoryInfo mem_info = numa_instance_->GetNodeSize(node_id);
     free_count = mem_info.free;
   } else {
     free_count = lite::GetFreeMemory();
   }
-
-  if (UNLIKELY(static_cast<int64_t>(rounded_size) >= free_count)) {
-    MS_LOG(ERROR) << "No enough memory left!node_id: " << node_id << ", request: " << rounded_size
-                  << ", free: " << free_count << ", least free request: " << least_free_memory_;
-    return nullptr;
-  }
-  if (free_count < allocate_tmp_size) {
-    allocate_tmp_size = rounded_size;
-  }
-  left = free_count - allocate_tmp_size;
-  if (left <= least_free_memory_) {
-    MS_LOG(ERROR) << "No enough memory left!node_id: " << node_id << ", request: " << rounded_size
-                  << ", free: " << free_count << ", least free request: " << least_free_memory_;
-    return nullptr;
+  MS_LOG(DEBUG) << "node_id " << node_id << ", request " << allocate_tmp_size << ", free memory " << free_count;
+  if (MS_UNLIKELY(allocate_tmp_size >= free_count)) {
+    MS_LOG(WARNING) << "No enough memory left!node_id: " << node_id << ", request: " << allocate_tmp_size
+                    << ", free: " << free_count;
   }
   *allocate_size = allocate_tmp_size;
   void *data = nullptr;
@@ -75,17 +67,19 @@ void *MemOperator::Allocate(size_t rounded_size, int node_id, size_t *allocate_s
   data = _aligned_malloc(allocate_tmp_size, kMemAlginSize);
 #else
   if (node_id >= 0) {
-    data = NUMAAdapter::GetInstance()->Malloc(node_id, static_cast<size_t>(allocate_tmp_size));
+    data = numa_instance_->Malloc(node_id, static_cast<size_t>(allocate_tmp_size));
   } else {
     auto ret = posix_memalign(&data, kMemAlginSize, static_cast<size_t>(allocate_tmp_size));
-    if (UNLIKELY(ret != 0)) {
-      MS_LOG(ERROR) << "posix_memalign failed!ret: " << ret;
+    if (MS_UNLIKELY(ret != 0)) {
+      MS_LOG(ERROR) << "posix_memalign failed!ret: " << ret << ", node_id: " << node_id
+                    << ", request: " << allocate_tmp_size << ", free: " << free_count;
       return nullptr;
     }
   }
 #endif
-  if (UNLIKELY(data == nullptr)) {
-    MS_LOG(ERROR) << "malloc data failed!";
+  if (MS_UNLIKELY(data == nullptr)) {
+    MS_LOG(ERROR) << "malloc data failed!node_id: " << node_id << ", request: " << allocate_tmp_size
+                  << ", free: " << free_count;
     return nullptr;
   }
 
@@ -147,7 +141,7 @@ void *MemOperator::Malloc(size_t size) {
   // todo kAllocUnitSize can be replaced by config
   size_t allocate_size;
   void *data = Allocate(rounded_size, node_id_, &allocate_size);
-  if (UNLIKELY(data == nullptr)) {
+  if (MS_UNLIKELY(data == nullptr)) {
     return nullptr;
   }
   all_datas_.emplace(data, allocate_size);
@@ -169,7 +163,7 @@ void *MemOperator::Malloc(size_t size) {
 
 // return memory to the memory pool
 void MemOperator::Free(void *ptr) {
-  if (UNLIKELY(ptr == nullptr)) {
+  if (MS_UNLIKELY(ptr == nullptr)) {
     return;
   }
   std::lock_guard<std::mutex> locker(mutex_);
@@ -230,16 +224,9 @@ void MemOperator::EraseFreeBlock(const int64_t index) {
 }
 
 MemOperator::MemOperator(int node_id) {
-  if (node_id >= 0 && NUMAAdapter::GetInstance()->Available()) {
+  numa_instance_ = NUMAAdapter::GetInstance();
+  if (node_id >= 0 && numa_instance_->Available()) {
     node_id_ = node_id;
-    auto mem_info = NUMAAdapter::GetInstance()->GetNodeSize(node_id_);
-    if (mem_info.total <= 0) {
-      return;
-    }
-    least_free_memory_ = mem_info.total * kDefaultMemoryLeastRatio;
-  } else {
-    auto total = lite::GetMaxMallocSize();
-    least_free_memory_ = total * kDefaultMemoryLeastRatio;
   }
 
   blocks_.resize(kBlockSize);
@@ -247,7 +234,7 @@ MemOperator::MemOperator(int node_id) {
   auto *block = GetBlock();
   size_t allocate_size;
   block->data_ = Allocate(kAllocUnitSize, node_id, &allocate_size);
-  if (UNLIKELY(block->data_ == nullptr)) {
+  if (MS_UNLIKELY(block->data_ == nullptr)) {
     return;
   }
   all_datas_.emplace(block->data_, allocate_size);
@@ -262,7 +249,7 @@ MemOperator::~MemOperator() {
     _aligned_free(data.first);
 #else
     if (node_id_ >= 0) {
-      NUMAAdapter::GetInstance()->Free(data.first, data.second);
+      numa_instance_->Free(data.first, data.second);
     } else {
       free(data.first);
     }
@@ -328,7 +315,7 @@ std::shared_ptr<MemOperator> DynamicMemManager::GetMemOperator(const int node_id
   iter = nodes_mem_.find(numa_node_id);
   if (iter == nodes_mem_.end()) {
     mem_oper = std::make_shared<MemOperator>(numa_node_id);
-    if (UNLIKELY(mem_oper == nullptr)) {
+    if (MS_UNLIKELY(mem_oper == nullptr)) {
       MS_LOG(ERROR) << "make_shared MemOperator failed!";
       return nullptr;
     }

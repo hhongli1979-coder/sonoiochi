@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifdef SERVER_INFERENCE
+#ifdef SHARING_MODEL_WEIGHT
 #include "src/pack_weight_manager.h"
 namespace mindspore::lite {
 namespace {
@@ -198,12 +198,12 @@ void PackWeightManager::FreePackedWeight(ModelConstWeight *weight) {
 PackWeightManager::~PackWeightManager() {
   for (auto &item : path_model_weight_) {
     FreePackedWeight(item.second);
-    path_model_weight_.erase(item.first);
   }
+  path_model_weight_.clear();
   for (auto &item : buf_model_weight_) {
     FreePackedWeight(item.second);
-    buf_model_weight_.erase(item.first);
   }
+  buf_model_weight_.clear();
 }
 }  // namespace mindspore::lite
 #endif

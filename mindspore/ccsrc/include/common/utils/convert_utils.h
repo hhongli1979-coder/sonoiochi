@@ -38,7 +38,6 @@
 namespace mindspore {
 namespace tensor {
 class Tensor;
-using TensorPtr = std::shared_ptr<Tensor>;
 }  // namespace tensor
 
 COMMON_EXPORT bool BaseRefToBool(const BaseRef &in, bool *out);
@@ -79,6 +78,8 @@ std::vector<T> TensorValueToVector(const tensor::TensorPtr &tensor) {
 
 COMMON_EXPORT void TensorValueToTensor(const ValuePtr &value, std::vector<tensor::TensorPtr> *tensors);
 
+COMMON_EXPORT ValuePtr ShallowCopyTensorValue(const ValuePtr &value);
+
 COMMON_EXPORT size_t CountValueNum(const ValueTuplePtr &value_tuple);
 
 // sparse_attr_map converts CNode{kPrimSparseGetAttr, SparseTensor}
@@ -96,14 +97,14 @@ const mindspore::HashSet<std::string> make_sparse_set = {{prim::kMakeCSRTensor},
 // and (possibly) dense tensors, used in backend common optimization pass:
 // sparse_process.cc
 const mindspore::HashSet<std::string> sparse_op_set = {{prim::kSparseTensorDenseMatmul},
-                                                       {prim::kCSRDenseMul},
                                                        {prim::kCSRReduceSum},
                                                        {prim::kCSRMV},
                                                        {prim::kCSRMul},
                                                        {prim::kCSRGather},
-                                                       {prim::kCSR2COO}};
+                                                       {prim::kCSR2COO},
+                                                       {prim::kCSRDiv}};
 
-COMMON_EXPORT bool IsCustomCSROP(const AnfNodePtr &cnode);
+COMMON_EXPORT bool IsAKGSparseOP(const AnfNodePtr &cnode);
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CCSRC_INCLUDE_COMMON_UTILS_CONVERT_UTILS_H_

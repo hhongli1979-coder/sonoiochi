@@ -20,6 +20,8 @@
 
 #include "ops/grad/conv2d_backprop_filter.h"
 #include "ops/op_utils.h"
+#include "utils/check_convert_utils.h"
+#include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
@@ -27,33 +29,11 @@ namespace {
 constexpr size_t kConv2DBackpropFilterDoutIndex = 0;
 constexpr size_t kConv2DBackpropFilterInputIndex = 1;
 
-void TransStrideTo4D(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
-  auto prim_name = primitive->name();
-  auto x_shape = CheckAndConvertUtils::GetTensorInputShape(prim_name, input_args, kConv2DBackpropFilterInputIndex);
-  auto dout_shape = CheckAndConvertUtils::GetTensorInputShape(prim_name, input_args, kConv2DBackpropFilterDoutIndex);
-  if (!x_shape->IsDynamic() && !dout_shape->IsDynamic()) {
-    return;
-  }
-
-  auto stride = primitive->GetAttr(kStride);
-  MS_EXCEPTION_IF_NULL(stride);
-  auto stride_value = GetValue<std::vector<int64_t>>(stride);
-  constexpr size_t kStride2dSize = 2;
-  if (stride_value.size() == kStride2dSize) {
-    std::vector<int64_t> stride_value_4d(stride_value);
-    (void)stride_value_4d.insert(stride_value_4d.begin(), 1);
-    (void)stride_value_4d.insert(stride_value_4d.begin(), 1);
-    primitive->set_attr(kStride, MakeValue(stride_value_4d));
-  }
-  return;
-}
-
 abstract::ShapePtr Conv2DBackpropFilterInferShape(const PrimitivePtr &primitive,
                                                   const std::vector<AbstractBasePtr> &input_args) {
   auto prim_name = primitive->name();
   std::vector<int64_t> out_shape;
   abstract::ShapePtr ret_shape;
-  TransStrideTo4D(primitive, input_args);
   constexpr size_t kFilterSizeIndex = 2;
   auto filter_size = input_args[kFilterSizeIndex];
   auto filter_size_v = filter_size->BuildValue();
@@ -68,7 +48,7 @@ abstract::ShapePtr Conv2DBackpropFilterInferShape(const PrimitivePtr &primitive,
       MS_EXCEPTION_IF_NULL(shape_ptr);
       auto shape_shape = shape_ptr->shape();
       if (shape_shape.size() != 1) {
-        MS_LOG(EXCEPTION) << "The " << prim_name << "'s filter size must be 1-D.";
+        MS_LOG(EXCEPTION) << "For '" << prim_name << "', filter size must be 1-D, but got " << shape_shape.size();
       }
 
       auto abstract_tensor = filter_size->cast<abstract::AbstractTensorPtr>();
@@ -76,7 +56,8 @@ abstract::ShapePtr Conv2DBackpropFilterInferShape(const PrimitivePtr &primitive,
       auto shape_max_value = abstract_tensor->get_max_value();
       auto shape_min_value = abstract_tensor->get_min_value();
       if (shape_max_value == nullptr || shape_min_value == nullptr) {
-        MS_LOG(EXCEPTION) << "Max_value or min value of filter size can not be empty when its value is dynamic.";
+        MS_LOG(EXCEPTION) << "For '" << prim_name
+                          << "', Max_value or min value of filter size can not be empty when its value is dynamic.";
       }
 
       auto shape_max = GetValue<std::vector<int64_t>>(shape_max_value);
@@ -121,6 +102,7 @@ TypePtr Conv2DBackpropFilterInferType(const PrimitivePtr &prim, const std::vecto
 }
 }  // namespace
 
+MIND_API_BASE_IMPL(Conv2DBackpropFilter, PrimitiveC, BaseOperator);
 void Conv2DBackpropFilter::Init(const int64_t out_channel, const std::vector<int64_t> &kernel_size,
                                 const PadMode &pad_mode, const std::vector<int64_t> &pad_list, const int64_t mode,
                                 const std::vector<int64_t> &stride, const std::vector<int64_t> &dilation,
@@ -142,7 +124,7 @@ void Conv2DBackpropFilter::Init(const int64_t out_channel, const std::vector<int
 }
 
 void Conv2DBackpropFilter::set_out_channel(const int64_t out_channel) {
-  (void)this->AddAttr(kOutChannel, MakeValue(out_channel));
+  (void)this->AddAttr(kOutChannel, api::MakeValue(out_channel));
 }
 
 int64_t Conv2DBackpropFilter::get_out_channel() const {
@@ -152,7 +134,7 @@ int64_t Conv2DBackpropFilter::get_out_channel() const {
 }
 
 void Conv2DBackpropFilter::set_kernel_size(const std::vector<int64_t> &kernel_size) {
-  (void)this->AddAttr(kKernelSize, MakeValue(kernel_size));
+  (void)this->AddAttr(kKernelSize, api::MakeValue(kernel_size));
 }
 
 std::vector<int64_t> Conv2DBackpropFilter::get_kernel_size() const {
@@ -163,7 +145,7 @@ std::vector<int64_t> Conv2DBackpropFilter::get_kernel_size() const {
 
 void Conv2DBackpropFilter::set_pad_mode(const PadMode &pad_mode) {
   int64_t swi = pad_mode;
-  (void)this->AddAttr(kPadMode, MakeValue(swi));
+  (void)this->AddAttr(kPadMode, api::MakeValue(swi));
 }
 
 PadMode Conv2DBackpropFilter::get_pad_mode() const {
@@ -173,7 +155,7 @@ PadMode Conv2DBackpropFilter::get_pad_mode() const {
 }
 
 void Conv2DBackpropFilter::set_pad_list(const std::vector<int64_t> &pad_list) {
-  (void)this->AddAttr(kPadList, MakeValue(pad_list));
+  (void)this->AddAttr(kPadList, api::MakeValue(pad_list));
 }
 
 std::vector<int64_t> Conv2DBackpropFilter::get_pad_list() const {
@@ -182,7 +164,7 @@ std::vector<int64_t> Conv2DBackpropFilter::get_pad_list() const {
   return GetValue<std::vector<int64_t>>(value_ptr);
 }
 
-void Conv2DBackpropFilter::set_mode(const int64_t mode) { (void)this->AddAttr(kMode, MakeValue(mode)); }
+void Conv2DBackpropFilter::set_mode(const int64_t mode) { (void)this->AddAttr(kMode, api::MakeValue(mode)); }
 
 int64_t Conv2DBackpropFilter::get_mode() const {
   auto value_ptr = GetAttr(kMode);
@@ -191,7 +173,7 @@ int64_t Conv2DBackpropFilter::get_mode() const {
 }
 
 void Conv2DBackpropFilter::set_stride(const std::vector<int64_t> &stride) {
-  (void)this->AddAttr(kStride, MakeValue(stride));
+  (void)this->AddAttr(kStride, api::MakeValue(stride));
 }
 
 std::vector<int64_t> Conv2DBackpropFilter::get_stride() const {
@@ -201,7 +183,7 @@ std::vector<int64_t> Conv2DBackpropFilter::get_stride() const {
 }
 
 void Conv2DBackpropFilter::set_dilation(const std::vector<int64_t> &dilation) {
-  (void)this->AddAttr(kDilation, MakeValue(dilation));
+  (void)this->AddAttr(kDilation, api::MakeValue(dilation));
 }
 
 std::vector<int64_t> Conv2DBackpropFilter::get_dilation() const {
@@ -210,7 +192,7 @@ std::vector<int64_t> Conv2DBackpropFilter::get_dilation() const {
   return GetValue<std::vector<int64_t>>(value_ptr);
 }
 
-void Conv2DBackpropFilter::set_group(const int64_t group) { (void)this->AddAttr(kGroup, MakeValue(group)); }
+void Conv2DBackpropFilter::set_group(const int64_t group) { (void)this->AddAttr(kGroup, api::MakeValue(group)); }
 
 int64_t Conv2DBackpropFilter::get_group() const {
   auto value_ptr = GetAttr(kGroup);
@@ -220,7 +202,7 @@ int64_t Conv2DBackpropFilter::get_group() const {
 
 void Conv2DBackpropFilter::set_format(const Format &format) {
   int64_t swi = format;
-  (void)this->AddAttr(kFormat, MakeValue(swi));
+  (void)this->AddAttr(kFormat, api::MakeValue(swi));
 }
 
 Format Conv2DBackpropFilter::get_format() const {

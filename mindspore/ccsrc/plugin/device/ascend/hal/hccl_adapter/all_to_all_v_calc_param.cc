@@ -104,26 +104,27 @@ void AllToAllvCalcParam::CalcMemOffset(const std::vector<size_t> &mem_sizes, con
       if (rank_ids[i] < 0 || static_cast<size_t>(rank_ids[i]) >= rank_size_) {
         MS_LOG(EXCEPTION) << "Invalid rank id " << rank_ids[i] << " at index " << i << " as rank size " << rank_size_;
       }
-      (*counts)[rank_ids[i]] = real_sizes[i];
-      (*displs)[rank_ids[i]] = mem_offset[i];
+      (*counts)[LongToSize(rank_ids[i])] = static_cast<int64_t>(real_sizes[i]);
+      (*displs)[LongToSize(rank_ids[i])] = static_cast<int64_t>(mem_offset[i]);
     }
     return;
   }
 
   std::map<int64_t, size_t> rank_id_map;
   for (size_t i = 0; i < rank_ids.size(); ++i) {
-    if (rank_ids[i] < 0 || static_cast<size_t>(rank_ids[i]) >= rank_size_) {
-      MS_LOG(EXCEPTION) << "Invalid rank id " << rank_ids[i] << " at index " << i << " as rank size " << rank_size_;
+    auto rank_id = rank_ids.at(i);
+    if (rank_id < 0 || LongToSize(rank_id) >= rank_size_) {
+      MS_LOG(EXCEPTION) << "Invalid rank id " << rank_id << " at index " << i << " as rank size " << rank_size_;
     }
-    rank_id_map.emplace(rank_ids[i], i);
+    (void)rank_id_map.emplace(rank_id, i);
   }
 
   size_t offset = 0;
   for (uint32_t i = 0; i < rank_size_; ++i) {
-    (*displs)[i] = offset;
+    (*displs)[i] = SizeToLong(offset);
     auto iter = rank_id_map.find(i);
     if (iter != rank_id_map.end()) {
-      (*counts)[i] = real_sizes[iter->second];
+      (*counts)[i] = static_cast<int64_t>(real_sizes[iter->second]);
       offset += mem_sizes[iter->second];
     } else {
       (*counts)[i] = 0;

@@ -983,12 +983,21 @@ class MS_API ZipDataset : public Dataset {
 /// \param[in] schema_file Path of schema file.
 /// \note The reason for using this API is that std::string will be constrained by the
 ///    compiler option '_GLIBCXX_USE_CXX11_ABI' while char is free of this restriction.
+///    Check API `mindspore::dataset::Schema` and find more usage.
 /// \return Shared pointer to the current schema.
 std::shared_ptr<SchemaObj> MS_API SchemaCharIF(const std::vector<char> &schema_file);
 
 /// \brief Function to create a SchemaObj.
 /// \param[in] schema_file Path of schema file.
 /// \return Shared pointer to the current schema.
+/// \par Example
+/// \code
+///      /* Define a schema to make RandomDataset generate specific data. */
+///      std::shared_ptr<SchemaObj> schema = Schema();
+///      schema->add_column("image", mindspore::DataType::kNumberTypeUInt8, {2});
+///      schema->add_column("label", mindspore::DataType::kNumberTypeUInt8, {1});
+///      std::shared_ptr<Dataset> ds = RandomData(50, schema);
+/// \endcode
 inline std::shared_ptr<SchemaObj> MS_API Schema(const std::string &schema_file = "") {
   return SchemaCharIF(StringToChar(schema_file));
 }
@@ -1826,7 +1835,7 @@ class MS_API CMUArcticDataset : public Dataset {
                    const std::reference_wrapper<Sampler> &sampler, const std::shared_ptr<DatasetCache> &cache);
 
   /// \brief Destructor of CMUArcticDataset.
-  ~CMUArcticDataset() = default;
+  ~CMUArcticDataset() override = default;
 };
 
 /// \brief Function to create a CMUArcticDataset.
@@ -2076,7 +2085,7 @@ class MS_API CoNLL2000Dataset : public Dataset {
 /// \par Example
 /// \code
 ///      /* Define dataset path and MindData object */
-///      std::string folder_path = "/path/to/conll2000_dataset_directory";
+///      std::string dataset_dir = "/path/to/conll2000_dataset_directory";
 ///      std::shared_ptr<Dataset> ds = CoNLL2000(dataset_dir, "all", 0, ShuffleMode::kGlobal);
 ///
 ///      /* Create iterator to read dataset */
@@ -2780,7 +2789,7 @@ class MS_API GTZANDataset : public Dataset {
                const std::reference_wrapper<Sampler> &sampler, const std::shared_ptr<DatasetCache> &cache);
 
   /// \brief Destructor of GTZANDataset.
-  ~GTZANDataset() = default;
+  ~GTZANDataset() override = default;
 };
 
 /// \brief Function to create a GTZANDataset.
@@ -3162,6 +3171,105 @@ inline std::shared_ptr<IWSLT2017Dataset> MS_API IWSLT2017(const std::string &dat
                                             shard_id, cache);
 }
 
+/// \class KITTIDataset
+/// \brief A source dataset that reads KITTI images and labels.
+class MS_API KITTIDataset : public Dataset {
+ public:
+  /// \brief Constructor of KITTIDataset.
+  /// \param[in] dataset_dir Path to the root directory that contains the dataset.
+  /// \param[in] usage The type of data file to read.
+  /// \param[in] decode Decode the images after reading.
+  /// \param[in] sampler Shared pointer to a sampler object used to choose samples from the dataset.
+  /// \param[in] cache Tensor cache to use.
+  KITTIDataset(const std::vector<char> &dataset_dir, const std::vector<char> &usage, bool decode,
+               const std::shared_ptr<Sampler> &sampler, const std::shared_ptr<DatasetCache> &cache);
+
+  /// \brief Constructor of KITTIDataset.
+  /// \param[in] dataset_dir Path to the root directory that contains the dataset.
+  /// \param[in] usage The type of data file to read.
+  /// \param[in] decode Decode the images after reading.
+  /// \param[in] sampler Shared pointer to a sampler object used to choose samples from the dataset.
+  /// \param[in] cache Tensor cache to use.
+  KITTIDataset(const std::vector<char> &dataset_dir, const std::vector<char> &usage, bool decode,
+               const Sampler *sampler, const std::shared_ptr<DatasetCache> &cache);
+
+  /// \brief Constructor of KITTIDataset.
+  /// \param[in] dataset_dir Path to the root directory that contains the dataset.
+  /// \param[in] usage The type of data file to read.
+  /// \param[in] decode Decode the images after reading.
+  /// \param[in] sampler Shared pointer to a sampler object used to choose samples from the dataset.
+  /// \param[in] cache Tensor cache to use.
+  KITTIDataset(const std::vector<char> &dataset_dir, const std::vector<char> &usage, bool decode,
+               const std::reference_wrapper<Sampler> &sampler, const std::shared_ptr<DatasetCache> &cache);
+
+  /// \brief Destructor of KITTIDataset.
+  ~KITTIDataset() override = default;
+};
+
+/// \brief Function to create a KITTIDataset.
+/// \notes When usage is 'train', the generated dataset has multi-columns, 'image', 'label', 'truncated',
+///     'occluded', 'alpha', 'bbox', 'dimensions', 'location', 'rotation_y'; When usage is 'test',
+///     the generated dataset has one column 'image'.
+/// \param[in] dataset_dir Path to the root directory that contains the dataset.
+/// \param[in] usage The type of data file to read (default = "train").
+/// \param[in] decode Decode the images after reading (default = false).
+/// \param[in] sampler Sampler object used to choose samples from the dataset. If sampler is not
+///     given, a `RandomSampler` will be used to randomly iterate the entire dataset (default = RandomSampler()).
+/// \param[in] cache Tensor cache to use (default=nullptr, which means no cache is used).
+/// \return Shared pointer to the current Dataset.
+/// \par Example
+/// \code
+///      /* Define dataset path and MindData object */
+///      std::string folder_path = "/path/to/kitti_dataset_directory";
+///      std::shared_ptr<Dataset> ds = KITTI(folder_path);
+///
+///      /* Create iterator to read dataset */
+///      std::shared_ptr<Iterator> iter = ds->CreateIterator();
+///      std::unordered_map<std::string, mindspore::MSTensor> row;
+///      iter->GetNextRow(&row);
+///
+///      /* Note: In KITTI dataset, each dictionary has key "image" */
+///      auto image = row["image"];
+/// \endcode
+inline std::shared_ptr<KITTIDataset> MS_API
+KITTI(const std::string &dataset_dir, const std::string &usage = "train", bool decode = false,
+      const std::shared_ptr<Sampler> &sampler = std::make_shared<RandomSampler>(),
+      const std::shared_ptr<DatasetCache> &cache = nullptr) {
+  return std::make_shared<KITTIDataset>(StringToChar(dataset_dir), StringToChar(usage), decode, sampler, cache);
+}
+
+/// \brief Function to create a KITTIDataset.
+/// \notes When usage is 'train', the generated dataset has multi-columns, 'image', 'label', 'truncated',
+///     'occluded', 'alpha', 'bbox', 'dimensions', 'location', 'rotation_y'; When usage is 'test',
+///     the generated dataset has one column 'image'.
+/// \param[in] dataset_dir Path to the root directory that contains the dataset.
+/// \param[in] usage The type of data file to read.
+/// \param[in] decode Decode the images after reading.
+/// \param[in] sampler Sampler object used to choose samples from the dataset.
+/// \param[in] cache Tensor cache to use (default=nullptr, which means no cache is used).
+/// \return Shared pointer to the current Dataset.
+inline std::shared_ptr<KITTIDataset> MS_API KITTI(const std::string &dataset_dir, const std::string &usage, bool decode,
+                                                  const Sampler *sampler,
+                                                  const std::shared_ptr<DatasetCache> &cache = nullptr) {
+  return std::make_shared<KITTIDataset>(StringToChar(dataset_dir), StringToChar(usage), decode, sampler, cache);
+}
+
+/// \brief Function to create a KITTIDataset.
+/// \notes When usage is 'train', the generated dataset has multi-columns, 'image', 'label', 'truncated',
+///     'occluded', 'alpha', 'bbox', 'dimensions', 'location', 'rotation_y'; When usage is 'test',
+///     the generated dataset has one column 'image'.
+/// \param[in] dataset_dir Path to the root directory that contains the dataset.
+/// \param[in] usage The type of data file to read.
+/// \param[in] decode Decode the images after reading.
+/// \param[in] sampler Sampler object used to choose samples from the dataset.
+/// \param[in] cache Tensor cache to use (default=nullptr, which means no cache is used).
+/// \return Shared pointer to the current Dataset.
+inline std::shared_ptr<KITTIDataset> MS_API KITTI(const std::string &dataset_dir, const std::string &usage, bool decode,
+                                                  const std::reference_wrapper<Sampler> &sampler,
+                                                  const std::shared_ptr<DatasetCache> &cache = nullptr) {
+  return std::make_shared<KITTIDataset>(StringToChar(dataset_dir), StringToChar(usage), decode, sampler, cache);
+}
+
 /// \class KMnistDataset.
 /// \brief A source dataset for reading and parsing KMnist dataset.
 class MS_API KMnistDataset : public Dataset {
@@ -3280,7 +3388,7 @@ class MS_API LFWDataset : public Dataset {
              const std::shared_ptr<DatasetCache> &cache);
 
   /// \brief Destructor of LFWDataset.
-  ~LFWDataset() = default;
+  ~LFWDataset() override = default;
 };
 
 /// \brief Function to create a LFWDataset.
@@ -3390,7 +3498,7 @@ class MS_API LibriTTSDataset : public Dataset {
                   const std::reference_wrapper<Sampler> &sampler, const std::shared_ptr<DatasetCache> &cache);
 
   /// \brief Destructor of LibriTTSDataset.
-  ~LibriTTSDataset() = default;
+  ~LibriTTSDataset() override = default;
 };
 
 /// \brief Function to create a LibriTTSDataset.
@@ -3562,7 +3670,7 @@ class MS_API LSUNDataset : public Dataset {
               const std::shared_ptr<DatasetCache> &cache);
 
   /// \brief Destructor of LSUNDataset.
-  ~LSUNDataset() = default;
+  ~LSUNDataset() override = default;
 };
 
 /// \brief Function to create a LSUNDataset.
@@ -4173,7 +4281,7 @@ class MS_API Multi30kDataset : public Dataset {
                   int32_t num_shards, int32_t shard_id, const std::shared_ptr<DatasetCache> &cache);
 
   /// \brief Destructor of Multi30kDataset.
-  ~Multi30kDataset() = default;
+  ~Multi30kDataset() override = default;
 };
 
 /// \brief Function to create a Multi30kDataset.
@@ -4217,6 +4325,99 @@ inline std::shared_ptr<Multi30kDataset> MS_API Multi30k(const std::string &datas
   return std::make_shared<Multi30kDataset>(StringToChar(dataset_dir), StringToChar(usage),
                                            VectorStringToChar(language_pair), num_samples, shuffle, num_shards,
                                            shard_id, cache);
+}
+
+/// \class OmniglotDataset
+/// \brief A source dataset for reading and parsing Omniglot dataset.
+class MS_API OmniglotDataset : public Dataset {
+ public:
+  /// \brief Constructor of OmniglotDataset.
+  /// \param[in] dataset_dir Path to the root directory that contains the dataset.
+  /// \param[in] background A flag to use background dataset or evaluation dataset.
+  /// \param[in] decode Decode the images after reading.
+  /// \param[in] sampler Shared pointer to a sampler object used to choose samples from the dataset.
+  /// \param[in] cache Tensor cache to use.
+  OmniglotDataset(const std::vector<char> &dataset_dir, bool background, bool decode,
+                  const std::shared_ptr<Sampler> &sampler, const std::shared_ptr<DatasetCache> &cache);
+
+  /// \brief Constructor of OmniglotDataset.
+  /// \param[in] dataset_dir Path to the root directory that contains the dataset.
+  /// \param[in] background A flag to use background dataset or evaluation dataset.
+  /// \param[in] decode Decode the images after reading.
+  /// \param[in] sampler Raw pointer to a sampler object used to choose samples from the dataset.
+  /// \param[in] cache Tensor cache to use.
+  OmniglotDataset(const std::vector<char> &dataset_dir, bool background, bool decode, const Sampler *sampler,
+                  const std::shared_ptr<DatasetCache> &cache);
+
+  /// \brief Constructor of OmniglotDataset.
+  /// \param[in] dataset_dir Path to the root directory that contains the dataset.
+  /// \param[in] background A flag to use background dataset or evaluation dataset.
+  /// \param[in] decode Decode the images after reading.
+  /// \param[in] sampler Sampler object used to choose samples from the dataset.
+  /// \param[in] cache Tensor cache to use.
+  OmniglotDataset(const std::vector<char> &dataset_dir, bool background, bool decode,
+                  const std::reference_wrapper<Sampler> &sampler, const std::shared_ptr<DatasetCache> &cache);
+
+  /// Destructor of OmniglotDataset.
+  ~OmniglotDataset() override = default;
+};
+
+/// \brief Function to create an OmniglotDataset.
+/// \notes The generated dataset has two columns ["image", "label"].
+/// \param[in] dataset_dir Path to the root directory that contains the dataset.
+/// \param[in] background A flag to use background dataset or evaluation dataset (Default=true).
+/// \param[in] decode Decode the images after reading (Default=false).
+/// \param[in] sampler Shared pointer to a sampler object used to choose samples from the dataset. If sampler is not
+///     given, a `RandomSampler` will be used to randomly iterate the entire dataset (default = RandomSampler()).
+/// \param[in] cache Tensor cache to use (default=nullptr, which means no cache is used).
+/// \return Shared pointer to the current OmniglotDataset.
+/// \par Example
+/// \code
+///      /* Define dataset path and MindData object */
+///      std::string folder_path = "/path/to/omniglot_dataset_directory";
+///      std::shared_ptr<Dataset> ds = Omniglot(folder_path, true, false, std::make_shared<RandomSampler>(false, 5));
+///
+///      /* Create iterator to read dataset */
+///      std::shared_ptr<Iterator> iter = ds->CreateIterator();
+///      std::unordered_map<std::string, mindspore::MSTensor> row;
+///      iter->GetNextRow(&row);
+///
+///      /* Note: In Omniglot dataset, each dictionary has keys "image" and "label" */
+///      auto image = row["image"];
+/// \endcode
+inline std::shared_ptr<OmniglotDataset> MS_API
+Omniglot(const std::string &dataset_dir, bool background = true, bool decode = false,
+         const std::shared_ptr<Sampler> &sampler = std::make_shared<RandomSampler>(),
+         const std::shared_ptr<DatasetCache> &cache = nullptr) {
+  return std::make_shared<OmniglotDataset>(StringToChar(dataset_dir), background, decode, sampler, cache);
+}
+
+/// \brief Function to create an OmniglotDataset.
+/// \notes The generated dataset has two columns ["image", "label"].
+/// \param[in] dataset_dir Path to the root directory that contains the dataset.
+/// \param[in] background A flag to use background dataset or evaluation dataset.
+/// \param[in] decode Decode the images after reading.
+/// \param[in] sampler Raw pointer to a sampler object used to choose samples from the dataset.
+/// \param[in] cache Tensor cache to use (default=nullptr, which means no cache is used).
+/// \return Shared pointer to the current OmniglotDataset.
+inline std::shared_ptr<OmniglotDataset> MS_API Omniglot(const std::string &dataset_dir, bool background, bool decode,
+                                                        const Sampler *sampler,
+                                                        const std::shared_ptr<DatasetCache> &cache = nullptr) {
+  return std::make_shared<OmniglotDataset>(StringToChar(dataset_dir), background, decode, sampler, cache);
+}
+
+/// \brief Function to create an OmniglotDataset.
+/// \notes The generated dataset has two columns ["image", "label"].
+/// \param[in] dataset_dir Path to the root directory that contains the dataset.
+/// \param[in] background A flag to use background dataset or evaluation dataset.
+/// \param[in] decode Decode the images after reading.
+/// \param[in] sampler Sampler object used to choose samples from the dataset.
+/// \param[in] cache Tensor cache to use (default=nullptr, which means no cache is used).
+/// \return Shared pointer to the current OmniglotDataset.
+inline std::shared_ptr<OmniglotDataset> MS_API Omniglot(const std::string &dataset_dir, bool background, bool decode,
+                                                        const std::reference_wrapper<Sampler> &sampler,
+                                                        const std::shared_ptr<DatasetCache> &cache = nullptr) {
+  return std::make_shared<OmniglotDataset>(StringToChar(dataset_dir), background, decode, sampler, cache);
 }
 
 /// \class PennTreebankDataset
@@ -4937,7 +5138,7 @@ class MS_API SQuADDataset : public Dataset {
                ShuffleMode shuffle, int32_t num_shards, int32_t shard_id, const std::shared_ptr<DatasetCache> &cache);
 
   /// \brief Destructor of SQuADUDataset.
-  ~SQuADDataset() = default;
+  ~SQuADDataset() override = default;
 };
 
 /// \brief Function to create a SQuADDataset.
@@ -5968,6 +6169,7 @@ inline std::shared_ptr<YesNoDataset> MS_API YesNo(const std::string &dataset_dir
 /// \brief Function to create a cache to be attached to a dataset.
 /// \note The reason for providing this API is that std::string will be constrained by the
 ///    compiler option '_GLIBCXX_USE_CXX11_ABI' while char is free of this restriction.
+///    Check API `mindspore::dataset::CreateDatasetCache` and find more usage.
 /// \param[in] id A user assigned session id for the current pipeline.
 /// \param[in] mem_sz Size of the memory set aside for the row caching (default=0 which means unlimited,
 ///     note that it might bring in the risk of running out of memory on the machine).

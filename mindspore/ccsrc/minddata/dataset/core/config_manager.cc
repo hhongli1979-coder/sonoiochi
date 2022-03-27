@@ -41,12 +41,12 @@ ConfigManager::ConfigManager()
       sending_batches_(kCfgSendingBatch),
       rank_id_(kCfgDefaultRankId),
       seed_(kCfgDefaultSeed),
-      numa_enable_(false),
       monitor_sampling_interval_(kCfgMonitorSamplingInterval),
       callback_timout_(kCfgCallbackTimeout),
       cache_host_(kCfgDefaultCacheHost),
       cache_port_(kCfgDefaultCachePort),
       num_connections_(kDftNumConnections),
+      numa_enable_(false),
       cache_prefetch_size_(kDftCachePrefetchSize),
       auto_num_workers_(kDftAutoNumWorkers),
       num_cpu_threads_(std::thread::hardware_concurrency()),
@@ -56,7 +56,9 @@ ConfigManager::ConfigManager()
       auto_offload_(false),
       enable_autotune_(false),
       save_autoconfig_(false),
-      autotune_interval_(kCfgAutoTuneInterval) {
+      autotune_interval_(kCfgAutoTuneInterval),
+      enable_watchdog_(true),
+      multiprocessing_timeout_interval_(kCfgMultiprocessingTimeoutInterval) {
   autotune_json_filepath_ = kEmptyString;
   num_cpu_threads_ = num_cpu_threads_ > 0 ? num_cpu_threads_ : std::numeric_limits<uint16_t>::max();
   num_parallel_workers_ = num_parallel_workers_ < num_cpu_threads_ ? num_parallel_workers_ : num_cpu_threads_;

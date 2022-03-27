@@ -25,7 +25,7 @@
 #include <utility>
 #include "dnnl.hpp"
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
-#include "plugin/device/cpu/kernel/cpu_kernel_factory.h"
+#include "plugin/factory/ms_factory.h"
 #ifdef USE_MS_THREADPOOL_FOR_DNNL
 #include "dnnl_threadpool.hpp"
 #include "dnnl_threadpool_iface.hpp"
@@ -148,10 +148,21 @@ class mkl_threadpool : public dnnl::threadpool_interop::threadpool_iface {
       fn(i, n_jobs);
       return 0;
     };
-    tp_->ParallelLaunch(func, nullptr, n_jobs);
+    (void)tp_->ParallelLaunch(func, nullptr, n_jobs);
   }
 };
 #endif
+
+struct PaddingInfo {
+  const std::string &pad_mode;
+  const dnnl::memory::dims &kernel_size;
+  const dnnl::memory::dims &stride;
+  const dnnl::memory::dims &dilation;
+  dnnl::memory::dims *padding_l{nullptr};
+  dnnl::memory::dims *padding_r{nullptr};
+  std::vector<int64_t> *padding_invalid{nullptr};
+  bool ceil_mode{false};
+};
 
 class MKLCpuKernelMod : public NativeCpuKernelMod {
  public:
@@ -171,9 +182,8 @@ class MKLCpuKernelMod : public NativeCpuKernelMod {
  protected:
   bool BinaryBroadCast(std::vector<size_t> *src0_shape, std::vector<size_t> *src1_shape,
                        std::vector<size_t> *dst_shape) const;
-  void GetPadding(const CNodePtr &kernel_node, const std::string &pad_mode, const std::vector<size_t> &src_shape,
-                  const std::vector<size_t> &kernel_size, const std::vector<int> &stride, std::vector<int> *padding_l,
-                  std::vector<int> *padding_r, const std::vector<int> &dilation) const;
+  void GetPadding(const CNodePtr &kernel_node, const std::vector<size_t> &src_shape,
+                  const PaddingInfo &padding_info) const;
   void AddArgument(int arg_key, const dnnl::memory::desc &mem_desc, bool alloc = false);
   void SetArgumentHandle(int arg_key, void *ptr);
   dnnl::memory::format_tag GetDefaultFormatTag(const dnnl::memory::dims &dims) const;

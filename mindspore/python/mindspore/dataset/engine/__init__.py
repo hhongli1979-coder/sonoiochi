@@ -33,6 +33,7 @@ from .datasets_standard_format import *
 from .datasets_user_defined import *
 from .graphdata import GraphData, SamplingStrategy, OutputFormat
 from .iterators import *
+from .obs.obs_mindrecord_dataset import *
 from .samplers import *
 from .serializer_deserializer import compare, deserialize, serialize, show
 
@@ -50,11 +51,13 @@ __all__ = ["Caltech101Dataset",        # Vision
            "FlickrDataset",            # Vision
            "Flowers102Dataset",        # Vision
            "ImageFolderDataset",       # Vision
+           "KITTIDataset",             # Vision
            "KMnistDataset",            # Vision
            "LFWDataset",               # Vision
            "LSUNDataset",              # Vision
            "ManifestDataset",          # Vision
            "MnistDataset",             # Vision
+           "OmniglotDataset",          # Vision
            "PhotoTourDataset",         # Vision
            "Places365Dataset",         # Vision
            "QMnistDataset",            # Vision
@@ -94,6 +97,7 @@ __all__ = ["Caltech101Dataset",        # Vision
            "YesNoDataset",             # Audio
            "CSVDataset",               # Standard Format
            "MindDataset",              # Standard Format
+           "OBSMindDataset",           # Standard Format
            "TFRecordDataset",          # Standard Format
            "GeneratorDataset",         # User Defined
            "NumpySlicesDataset",       # User Defined
@@ -114,4 +118,5 @@ __all__ = ["Caltech101Dataset",        # Vision
            "deserialize",
            "serialize",
            "show",
+           "sync_wait_for_dataset",
            "zip"]

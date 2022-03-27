@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -19,22 +19,19 @@
 #include <vector>
 #include <memory>
 
-#include "ops/primitive_c.h"
-#include "abstract/abstract_value.h"
-#include "utils/check_convert_utils.h"
+#include "ops/base_operator.h"
+#include "mindapi/base/types.h"
 
 namespace mindspore {
 namespace ops {
+constexpr auto kNameOneHot = "OneHot";
+
 /// \brief Computes a one-hot tensor. Refer to Python API @ref mindspore.ops.OneHot for more details.
-class MS_CORE_API OneHot : public PrimitiveC {
+class MIND_API OneHot : public BaseOperator {
  public:
+  MIND_API_BASE_MEMBER(OneHot);
   /// \brief Constructor.
-  OneHot() : PrimitiveC(prim::kPrimOneHot->name()) {
-    InitIOName({"indices", "depth", "on_value", "off_value"}, {"output"});
-  }
-  /// \brief Destructor.
-  ~OneHot() = default;
-  MS_DECLARE_PARENT(OneHot, PrimitiveC);
+  OneHot() : BaseOperator(kNameOneHot) { InitIOName({"indices", "depth", "on_value", "off_value"}, {"output"}); }
   /// \brief Init. Refer to the parameters of Python API @ref mindspore.ops.OneHot for the inputs.
   void Init(const int64_t axis);
   /// \brief Set axis.

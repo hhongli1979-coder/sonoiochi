@@ -20,9 +20,12 @@
 #include <algorithm>
 #include <memory>
 #include "ops/resize.h"
+#include "ops/random_normal.h"
 #include "include/errorcode.h"
 #include "nnacl/op_base.h"
+#include "tools/common/tensor_util.h"
 #include "tools/optimizer/common/gllo_utils.h"
+#include "tools/common/node_util.h"
 
 namespace mindspore::lite {
 namespace {
@@ -71,7 +74,8 @@ STATUS AddAttrToInput(const FuncGraphPtr &func_graph, const CNodePtr &cnode, int
   return lite::RET_OK;
 }
 
-STATUS ReplaceInt64ParameterNode(const FuncGraphPtr &func_graph, const ParameterPtr &param_node) {
+STATUS ReplaceTypeParameterNode(const FuncGraphPtr &func_graph, const ParameterPtr &param_node, TypeId input,
+                                TypeId output) {
   MS_ASSERT(func_graph != nullptr);
   MS_ASSERT(param_node != nullptr);
   if (param_node->abstract() == nullptr) {
@@ -87,8 +91,8 @@ STATUS ReplaceInt64ParameterNode(const FuncGraphPtr &func_graph, const Parameter
     MS_LOG(ERROR) << "get typePtr failed.";
     return lite::RET_NULL_PTR;
   }
-  if (abstract_tensor->element()->GetTypeTrack()->type_id() != kNumberTypeInt64) {
-    MS_LOG(DEBUG) << "don't need to convert to int32.";
+  if (abstract_tensor->element()->GetTypeTrack()->type_id() != input) {
+    MS_LOG(DEBUG) << "The actual type is not the input type, don't need to convert.";
     return lite::RET_OK;
   }
   auto manager = func_graph->manager();
@@ -113,7 +117,9 @@ STATUS ReplaceInt64ParameterNode(const FuncGraphPtr &func_graph, const Parameter
     func_graph->DropNode(param_node);
   } else {
     // set graph input
-    param_node->abstract()->set_type(TypeIdToType(kNumberTypeInt32));
+    if (abstract_tensor->element()->GetTypeTrack()->type_id() == input) {
+      param_node->abstract()->set_type(TypeIdToType(output));
+    }
   }
   return lite::RET_OK;
 }
@@ -319,7 +325,7 @@ STATUS AdjustResize(bool *need_update_manager, const CNodePtr &cnode) {
   MS_CHECK_TRUE_RET(!cnode->inputs().empty(), lite::RET_ERROR);
   auto node = cnode->input(0);
   MS_ASSERT(node != nullptr);
-  auto resize_prim = GetValueNode<std::shared_ptr<ops::Resize>>(node);
+  auto resize_prim = GetValueNode<std::shared_ptr<ops::PrimitiveC>>(node);
   if (resize_prim == nullptr) {
     MS_LOG(ERROR) << "cnode is invalid.";
     return lite::RET_ERROR;
@@ -375,6 +381,46 @@ STATUS AdjustResize(bool *need_update_manager, const CNodePtr &cnode) {
   }
   return lite::RET_OK;
 }
+
+STATUS AdjustRandomNormal(const FuncGraphPtr &func_graph, const CNodePtr &cnode) {
+  MS_ASSERT(func_graph != nullptr && cnode != nullptr);
+  if (cnode->size() != 1) {
+    return RET_OK;
+  }
+  auto random_normal_node = ops::GetOperator<ops::RandomNormal>(cnode->input(0));
+  MS_CHECK_TRUE_RET(random_normal_node != nullptr, RET_ERROR);
+  auto prim = random_normal_node->GetPrim();
+  MS_CHECK_TRUE_RET(prim != nullptr, RET_ERROR);
+  MS_CHECK_TRUE_RET(prim->GetAttr(ops::kDataType) != nullptr, RET_ERROR);
+  TypeId data_type = static_cast<TypeId>(GetValue<int>(prim->GetAttr(ops::kDataType)));
+  MS_CHECK_TRUE_RET(prim->GetAttr(ops::kShape) != nullptr, RET_ERROR);
+  std::vector<int64_t> shape = GetValue<std::vector<int64_t>>(prim->GetAttr(ops::kShape));
+  size_t data_size = abstract::TypeIdSize(data_type);
+  for (auto dim : shape) {
+    MS_CHECK_INT_MUL_NOT_OVERFLOW(static_cast<int>(data_size), static_cast<int>(dim), RET_ERROR);
+    data_size *= static_cast<size_t>(dim);
+  }
+  MS_CHECK_TRUE_RET(data_size != 0, RET_ERROR);
+  auto data = malloc(data_size);
+  if (data == nullptr) {
+    MS_LOG(ERROR) << "malloc data failed.";
+    return RET_ERROR;
+  }
+  if (memset_s(data, data_size, 0, data_size) != EOK) {
+    MS_LOG(ERROR) << "malloc data failed.";
+    return RET_ERROR;
+  }
+  auto tensor_info = CreateTensorInfo(data, data_size, shape, data_type);
+  free(data);
+  MS_CHECK_TRUE_RET(tensor_info != nullptr, RET_ERROR);
+  auto parameter = opt::BuildParameterNode(func_graph, cnode, tensor_info);
+  if (parameter == nullptr) {
+    MS_LOG(ERROR) << "BuildParameterNode failed.";
+    return RET_ERROR;
+  }
+  cnode->set_input(1, parameter);
+  return RET_OK;
+}
 }  // namespace
 
 bool OnnxInputAdjust::Adjust(const FuncGraphPtr &func_graph) {
@@ -390,7 +436,12 @@ bool OnnxInputAdjust::Adjust(const FuncGraphPtr &func_graph) {
   for (auto &node : node_list) {
     if (utils::isa<ParameterPtr>(node)) {
       auto param_node = node->cast<ParameterPtr>();
-      status = ReplaceInt64ParameterNode(func_graph, param_node);
+      status = ReplaceTypeParameterNode(func_graph, param_node, kNumberTypeFloat64, kNumberTypeFloat32);
+      if (status != lite::RET_OK) {
+        MS_LOG(ERROR) << "replace fp64 param node failed.";
+        return status;
+      }
+      status = ReplaceTypeParameterNode(func_graph, param_node, kNumberTypeInt64, kNumberTypeInt32);
       if (status != lite::RET_OK) {
         MS_LOG(ERROR) << "replace int64 param node failed.";
         return status;
@@ -409,6 +460,8 @@ bool OnnxInputAdjust::Adjust(const FuncGraphPtr &func_graph) {
       status = AdjustStridedSlice(func_graph, cnode);
     } else if (opt::CheckPrimitiveType(node, prim::kPrimResize)) {
       status = AdjustResize(&need_update_manager, cnode);
+    } else if (opt::CheckPrimitiveType(node, prim::kPrimRandomNormal)) {
+      status = AdjustRandomNormal(func_graph, cnode);
     } else {
       continue;
     }

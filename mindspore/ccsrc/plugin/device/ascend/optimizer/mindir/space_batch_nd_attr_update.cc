@@ -40,7 +40,7 @@ const BaseRef SpaceToBatchNDAttrUpdate::DefinePattern() const {
 }
 
 const AnfNodePtr SpaceToBatchNDAttrUpdate::Process(const FuncGraphPtr &graph, const AnfNodePtr &node,
-                                                   const EquivPtr &equiv) const {
+                                                   const EquivPtr &) const {
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(node);
 
@@ -64,7 +64,7 @@ const BaseRef BatchToSpaceNDAttrUpdate::DefinePattern() const {
 }
 
 const AnfNodePtr BatchToSpaceNDAttrUpdate::Process(const FuncGraphPtr &graph, const AnfNodePtr &node,
-                                                   const EquivPtr &equiv) const {
+                                                   const EquivPtr &) const {
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(node);
 
@@ -75,7 +75,7 @@ const AnfNodePtr BatchToSpaceNDAttrUpdate::Process(const FuncGraphPtr &graph, co
   }
   auto crops = common::AnfAlgo::GetNodeAttr<std::vector<std::vector<int64_t>>>(node, kAttrCrops);
   if (crops.size() == kBlockShapeDimNum) {
-    crops.emplace(crops.begin(), std::vector<int64_t>{0, 0});
+    (void)crops.emplace(crops.begin(), std::vector<int64_t>{0, 0});
     common::AnfAlgo::SetNodeAttr(kAttrCrops, MakeValue(crops), node);
   }
   return node;

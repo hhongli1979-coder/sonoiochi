@@ -21,6 +21,7 @@
 #include "utils/check_convert_utils.h"
 #include "utils/tensor_construct_utils.h"
 #include "abstract/primitive_infer_map.h"
+#include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
@@ -47,7 +48,7 @@ TypePtr OnesInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePt
   // check
   auto dtype_value = input_args[1]->BuildValue();
   if (!dtype_value->isa<Type>()) {
-    MS_EXCEPTION(TypeError) << "The dtype of Ones is invalid!";
+    MS_EXCEPTION(TypeError) << "For '" << prim_name << "', The dtype of Ones is invalid!";
   }
   auto output_type = dtype_value->cast<TypePtr>();
   const std::set<TypePtr> valid_types = {kBool,   kInt8,   kInt16,  kInt32,   kInt64,   kUInt8,
@@ -73,6 +74,8 @@ ValuePtr OnesInferValue(const PrimitivePtr &prim, const std::vector<AbstractBase
   return TensorConstructUtils::CreateOnesTensor(out_type, out_shape);
 }
 }  // namespace
+
+MIND_API_BASE_IMPL(Ones, PrimitiveC, BaseOperator);
 REGISTER_PRIMITIVE_EVAL_IMPL(Ones, prim::kPrimOnes, OnesInfer, OnesInferValue, false);
 }  // namespace ops
 }  // namespace mindspore

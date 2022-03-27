@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -22,7 +22,7 @@
 #include "utils/hash_set.h"
 #include "ir/func_graph_cloner.h"
 #include "abstract/utils.h"
-#include "debug/trace.h"
+#include "pipeline/jit/debug/trace.h"
 #include "utils/ms_context.h"
 #include "pipeline/jit/static_analysis/stack_frame.h"
 #include "pipeline/jit/static_analysis/async_eval_result.h"
@@ -58,6 +58,25 @@ void EvalFailLogging(const EvaluatorPtr &evaluator, const AbstractBasePtrList &,
   }
 }
 }  // namespace
+
+bool CheckIfAlwaysEval(const AnfNodeConfigPtr &conf, const AbstractBasePtr &arg) {
+  auto new_sequence = dyn_cast<AbstractSequence>(arg);
+  if (new_sequence != nullptr && new_sequence->sequence_nodes() != nullptr && new_sequence->size() != 0) {
+    static AnalysisResultCacheMgr &cache_mgr = AnalysisResultCacheMgr::GetInstance();
+    auto prev_result = cache_mgr.GetValue(conf);
+    if (prev_result == nullptr) {
+      return false;
+    }
+    auto prev_abs = prev_result->abstract();
+    auto old_sequence = dyn_cast<AbstractSequence>(prev_abs);
+    if (old_sequence != nullptr &&
+        (old_sequence->sequence_nodes() == nullptr || old_sequence->sequence_nodes()->empty()) && *arg == *prev_abs) {
+      MS_LOG(DEBUG) << "Always eval";
+      return true;
+    }
+  }
+  return false;
+}
 
 void BaseFuncGraphEvaluator::EnterStackFrame(const AnalysisEnginePtr &engine, const StackFramePtr &current_stack_frame,
                                              const StackFramePtr &new_stack_frame) {
@@ -172,7 +191,13 @@ AbstractBasePtr BaseFuncGraphEvaluator::LaunchRecursiveEval(const AnalysisEngine
     AnfNodeConfigPtr node_conf = engine->MakeConfig(node, context, fg);
     MS_LOG(DEBUG) << "Analysis node begin, func graph: " << fg << "/" << fg->ToString()
                   << ", node_conf: " << node_conf->ToString();
-    auto node_eval_result = engine->ObtainEvalResultWithCache(node_conf);
+    EvalResultPtr node_eval_result = nullptr;
+    if (always_eval_flag()) {
+      MS_LOG(DEBUG) << "Always eval node";
+      node_eval_result = engine->ObtainEvalResultWithoutCache(node_conf);
+    } else {
+      node_eval_result = engine->ObtainEvalResultWithCache(node_conf);
+    }
     MS_EXCEPTION_IF_NULL(node_eval_result);
     res_base = node_eval_result->abstract();
     MS_EXCEPTION_IF_NULL(res_base);
@@ -234,15 +259,19 @@ EvalResultPtr BaseFuncGraphEvaluator::Eval(AnalysisEnginePtr engine, const Abstr
       engine->set_root_context(context);
     }
   }
+  bool always_eval_flag = false;
   const auto &parameters = fg->parameters();
   for (size_t i = 0; i < nargs; i++) {
     const auto &arg = args_abs_list[i];
     const auto &node = parameters[i];
     AnfNodeConfigPtr conf = engine->MakeConfig(node, context, fg);
+    always_eval_flag = always_eval_flag || CheckIfAlwaysEval(conf, arg);
     engine->SaveEvalResultInCache(conf, std::make_shared<EvalResult>(arg, nullptr));
     MS_LOG(DEBUG) << GetInferThread() << ", Save argument[" << i << "] result for " << fg->ToString()
                   << ", NodeConfig: " << conf->ToString() << ", result: " << arg << "/" << arg->ToString();
   }
+  PushAlwaysEvalFlag(always_eval_flag);
+
   MS_LOG(DEBUG) << "Analysis FuncGraph begin, func graph: " << fg << "/" << fg->ToString()
                 << ", context: " << context->ToString() << ", return node: " << fg->get_return()->DebugString()
                 << ", parent: " << (parent_context_->func_graph() ? parent_context_->func_graph()->ToString() : "NULL")
@@ -253,6 +282,7 @@ EvalResultPtr BaseFuncGraphEvaluator::Eval(AnalysisEnginePtr engine, const Abstr
   } else {
     res_base = LaunchStackFrame(engine, fg, context);
   }
+  PopAlwaysEvalFlag();
 
   MS_EXCEPTION_IF_NULL(res_base);
   MS_LOG(DEBUG) << "Analysis FuncGraph end, " << fg << "/" << fg->ToString()
@@ -285,7 +315,7 @@ void BroadenArgs(const AbstractBasePtrList &args_spec_list, AbstractBasePtrList 
 
 AbstractBasePtrList FuncGraphEvaluator::NormalizeArgs(const AbstractBasePtrList &args_spec_list) const {
   MS_EXCEPTION_IF_NULL(func_graph_);
-  if (func_graph_->has_flag(FUNC_GRAPH_FLAG_IGNORE_VALUES)) {
+  if (func_graph_->has_flag(FUNC_GRAPH_FLAG_IGNORE_VALUE)) {
     AbstractBasePtrList broaded_list;
     BroadenArgs(args_spec_list, &broaded_list);
     MS_LOG(DEBUG) << func_graph_->ToString() << ", original: " << mindspore::ToString(args_spec_list)
@@ -297,12 +327,12 @@ AbstractBasePtrList FuncGraphEvaluator::NormalizeArgs(const AbstractBasePtrList 
 
 AbstractBasePtrList FuncGraphEvaluator::BroadenUndeterminedArgs(const AbstractBasePtrList &args_spec_list) {
   MS_EXCEPTION_IF_NULL(func_graph_);
-  if (func_graph_->has_flag(FUNC_GRAPH_FLAG_IGNORE_VALUES)) {
+  if (func_graph_->has_flag(FUNC_GRAPH_FLAG_IGNORE_VALUE)) {
     return args_spec_list;
   }
 
   if (func_graph_->has_flag(kFuncGraphFlagUndetermined)) {
-    func_graph_->set_flag(FUNC_GRAPH_FLAG_IGNORE_VALUES, true);
+    func_graph_->set_flag(FUNC_GRAPH_FLAG_IGNORE_VALUE, true);
     auto normalized_args_spec_list = NormalizeArgs(args_spec_list);
     MS_LOG(DEBUG) << "Set " << func_graph_->ToString() << " with IGNORE_VALUES flag.";
     MS_LOG(DEBUG) << "Normalized args " << mindspore::ToString(normalized_args_spec_list);
@@ -437,7 +467,8 @@ EvalResultPtr TrivialPrimEvaluator::Run(AnalysisEnginePtr engine, const ConfigPt
 
 EvalResultPtr TransitionPrimEvaluator::Run(AnalysisEnginePtr engine, const ConfigPtrList &args_conf_list,
                                            const AnfNodeConfigPtr &out_conf) {
-  if (args_conf_list.empty() && identifier_ != "MakeTupleEvaluator" && identifier_ != "MakeListEvaluator") {
+  if (args_conf_list.empty() && identifier_ != "MakeTupleEvaluator" && identifier_ != "MakeListEvaluator" &&
+      identifier_ != "RaiseEvaluator") {
     MS_LOG(EXCEPTION) << "Size should be greater than 0, during running " << identifier_;
   }
   AbstractBasePtrList args_spec_list;
@@ -542,6 +573,27 @@ EvalResultPtr JEvaluator::Run(AnalysisEnginePtr engine, const ConfigPtrList &arg
   return res;
 }
 
+EvalResultPtr TaylorEvaluator::Run(AnalysisEnginePtr engine, const ConfigPtrList &args_conf_list,
+                                   const AnfNodeConfigPtr &) {
+  AbstractBasePtrList args_spec_list;
+  (void)std::transform(args_conf_list.begin(), args_conf_list.end(), std::back_inserter(args_spec_list),
+                       [](const ConfigPtr &conf) -> AbstractBasePtr {
+                         MS_EXCEPTION_IF_NULL(conf);
+                         return conf->ObtainEvalResult()->abstract();
+                       });
+  MS_EXCEPTION_IF_NULL(evaluator_cache_mgr_);
+  auto eval_result = evaluator_cache_mgr_->GetValue(args_spec_list);
+  if (eval_result != nullptr) {
+    return eval_result;
+  }
+
+  // Call the original evaluator, get the result: y = f(x)
+  EvalResultPtr result = evaluator_->Run(engine, args_conf_list, nullptr);
+  MS_EXCEPTION_IF_NULL(result);
+  evaluator_cache_mgr_->SetValue(args_spec_list, result);
+  return result;
+}
+
 EvalResultPtr ShardEvaluator::Run(AnalysisEnginePtr engine, const ConfigPtrList &args_conf_list,
                                   const AnfNodeConfigPtr &) {
   AbstractBasePtrList args_spec_list;
@@ -560,6 +612,215 @@ EvalResultPtr ShardEvaluator::Run(AnalysisEnginePtr engine, const ConfigPtrList 
   EvalResultPtr result = evaluator_->Run(engine, args_conf_list, nullptr);
   MS_EXCEPTION_IF_NULL(result);
   auto res = std::make_shared<EvalResult>(result->abstract(), std::make_shared<AttrValueMap>());
+  evaluator_cache_mgr_->SetValue(args_spec_list, res);
+  return res;
+}
+
+namespace {
+AbstractBasePtr ReduceDim(int *axis, const AbstractBasePtr &orig_abs, int *axis_size) {
+  if (!orig_abs->isa<abstract::AbstractTensor>()) {
+    MS_LOG(EXCEPTION) << "ValueError: orig_abs should be AbstractTensor, but got a " << orig_abs->ToString() << ".";
+  }
+  ShapeVector orig_shape = dyn_cast<abstract::Shape>(orig_abs->BuildShape())->shape();
+  int shape_len = SizeToInt(orig_shape.size());
+  if (*axis < -shape_len || *axis >= shape_len) {
+    MS_LOG(EXCEPTION) << "ValueError: The axis: " << *axis << " in 'in_axes' is out of bounds for array of dimension ["
+                      << -shape_len << "," << shape_len << ").";
+  }
+  *axis = *axis < 0 ? shape_len + *axis : *axis;
+  auto temp_axes_size = orig_shape[IntToSize(*axis)];
+  if (*axis_size == -1) {
+    *axis_size = LongToInt(temp_axes_size);
+  } else if (*axis_size != temp_axes_size) {
+    MS_LOG(EXCEPTION) << "The 'axis_size' of each argument in the scope of 'vmap' should be equal, but got "
+                      << *axis_size << " and " << temp_axes_size << ".";
+  }
+  (void)orig_shape.erase(orig_shape.begin() + *axis);
+  BaseShapePtr new_shape = std::make_shared<abstract::Shape>(orig_shape);
+  AbstractBasePtr abs_clone = orig_abs->Clone()->Broaden();
+  abs_clone->set_shape(new_shape);
+  return abs_clone;
+}
+
+AbstractBasePtr GetLogicalViewAbs(const AbstractBasePtr &physical_view_abs, const ValuePtr &in_axes, int *axis_size) {
+  MS_EXCEPTION_IF_NULL(physical_view_abs);
+  MS_EXCEPTION_IF_NULL(in_axes);
+  auto physical_view_abs_sequence = dyn_cast<abstract::AbstractSequence>(physical_view_abs);
+  if (physical_view_abs_sequence != nullptr) {
+    AbstractBasePtrList abs_list = physical_view_abs_sequence->elements();
+    AbstractBasePtrList logical_view_abs_list;
+    auto in_axes_seq = dyn_cast<ValueSequeue>(in_axes);
+    int index = 0;
+    (void)std::transform(
+      abs_list.begin(), abs_list.end(), std::back_inserter(logical_view_abs_list),
+      [&axis_size, &index, &in_axes_seq, in_axes](const AbstractBasePtr &sub_abs) -> AbstractBasePtr {
+        ValuePtr sub_in_axes = in_axes;
+        if (in_axes->isa<ValueSequeue>()) {
+          sub_in_axes = (*in_axes_seq)[index];
+          index++;
+        }
+        return GetLogicalViewAbs(sub_abs, sub_in_axes, axis_size);
+      });
+    if (physical_view_abs->isa<AbstractList>()) {
+      return std::make_shared<AbstractList>(logical_view_abs_list);
+    }
+    return std::make_shared<AbstractTuple>(logical_view_abs_list);
+  }
+  ValuePtr in_axis = in_axes;
+  if (in_axis->isa<Int64Imm>()) {
+    int axis = dyn_cast<Int64Imm>(in_axis)->value();
+    auto logical_view_abs = ReduceDim(&axis, physical_view_abs, axis_size);
+    return logical_view_abs;
+  }
+  if (!in_axis->isa<None>()) {
+    MS_LOG(EXCEPTION) << "The axis in vmap's 'in_axes' should be a None or a scalar of type Int64Imm, but got a "
+                      << in_axis->ToString() << ".";
+  }
+  // in_axis is None.
+  return physical_view_abs;
+}
+
+AbstractBasePtr ExtendDim(int *axis, const AbstractBasePtr &orig_abs, int axis_size) {
+  MS_EXCEPTION_IF_NULL(orig_abs);
+  AbstractBasePtr out_abs = nullptr;
+  ShapeVector orig_shape;
+  if (orig_abs->isa<abstract::AbstractTensor>()) {
+    orig_shape = dyn_cast<abstract::Shape>(orig_abs->BuildShape())->shape();
+  }
+  int shape_len = SizeToInt(orig_shape.size() + 1);
+  if (*axis < -shape_len || *axis >= shape_len) {
+    MS_LOG(EXCEPTION) << "ValueError: The axis: " << *axis << " in 'out_axes' is out of bounds for array of dimension ["
+                      << -shape_len << "," << shape_len << ").";
+  }
+  *axis = *axis < 0 ? shape_len + *axis : *axis;
+  (void)orig_shape.insert(orig_shape.begin() + *axis, axis_size);
+  BaseShapePtr new_shape = std::make_shared<abstract::Shape>(orig_shape);
+  if (orig_abs->isa<abstract::AbstractTensor>()) {
+    out_abs = orig_abs->Clone()->Broaden();
+    out_abs->set_shape(new_shape);
+  } else if (orig_abs->isa<AbstractScalar>()) {
+    out_abs = std::make_shared<abstract::AbstractTensor>(orig_abs, new_shape);
+  } else {
+    MS_LOG(EXCEPTION) << "The outputs of vmap's 'fn' should be consisting of tensors or constants, but got "
+                      << orig_abs->ToString() << ".";
+  }
+  return out_abs;
+}
+
+AbstractBasePtr GetPhysicalViewAbs(const AbstractBasePtr &logical_view_abs, const ValuePtr &out_axes, int axis_size) {
+  MS_EXCEPTION_IF_NULL(logical_view_abs);
+  auto logical_view_abs_sequence = dyn_cast<abstract::AbstractSequence>(logical_view_abs);
+  if (logical_view_abs_sequence != nullptr) {
+    AbstractBasePtrList logical_view_abs_list = logical_view_abs_sequence->elements();
+    AbstractBasePtrList physical_view_abs_list;
+    auto out_axes_seq = dyn_cast<ValueSequeue>(out_axes);
+    if (out_axes_seq != nullptr) {
+      if (logical_view_abs_list.size() != out_axes_seq->size()) {
+        MS_LOG(EXCEPTION) << "The size of vmap's 'out_axes' should be equal to the number of results of 'fn': "
+                          << logical_view_abs_list.size() << ", but got size: " << out_axes_seq->size() << ".";
+      }
+    }
+    int index = 0;
+    (void)std::transform(
+      logical_view_abs_list.begin(), logical_view_abs_list.end(), std::back_inserter(physical_view_abs_list),
+      [&axis_size, &index, &out_axes_seq, out_axes](const AbstractBasePtr &arg_spec) -> AbstractBasePtr {
+        ValuePtr sub_out_axes = out_axes;
+        if (out_axes->isa<ValueSequeue>()) {
+          sub_out_axes = (*out_axes_seq)[index];
+          index++;
+        }
+        if (arg_spec->isa<AbstractSequence>()) {
+          return GetPhysicalViewAbs(arg_spec, sub_out_axes, axis_size);
+        }
+        if (sub_out_axes->isa<Int64Imm>()) {
+          int axis = dyn_cast<Int64Imm>(sub_out_axes)->value();
+          return ExtendDim(&axis, arg_spec, axis_size);
+        } else if (sub_out_axes->isa<None>()) {
+          return arg_spec;
+        }
+        MS_LOG(EXCEPTION) << "The axis in vmap's 'out_axes' should be a None or a scalar of type Int64Imm, but got a "
+                          << sub_out_axes->ToString() << ".";
+      });
+    if (logical_view_abs->isa<AbstractList>()) {
+      return std::make_shared<AbstractList>(physical_view_abs_list);
+    }
+    return std::make_shared<AbstractTuple>(physical_view_abs_list);
+  }
+
+  // for the single output case, outputs: A, and out_axes: 1 or (1,).
+  ValuePtr sub_out_axes = out_axes;
+  ValueSequeuePtr out_axes_seq = dyn_cast<ValueSequeue>(out_axes);
+  if (out_axes_seq != nullptr) {
+    if (out_axes_seq->size() != 1) {
+      MS_LOG(EXCEPTION) << "The  size of vmap's 'out_axes' should be equal to the result size: 1, but got size: "
+                        << out_axes_seq->size() << ".";
+    }
+    sub_out_axes = (*out_axes_seq)[0];
+  }
+
+  int axis = 0;
+  auto axis_int_ptr = dyn_cast<Int64Imm>(sub_out_axes);
+  if (axis_int_ptr != nullptr) {
+    axis = LongToInt(axis_int_ptr->value());
+  } else {
+    MS_LOG(EXCEPTION) << "The axis in vmap's 'out_axes' should be a None or a scalar of type Int64Imm, but got a "
+                      << sub_out_axes->ToString() << ".";
+  }
+  return ExtendDim(&axis, logical_view_abs, axis_size);
+}
+}  // namespace
+
+// According to the in_axes (e.g. (1,(None,3))), the abstraction of input parameters with the
+// physical view (e.g. (A,(B,C))) are converted into that with the logical view (e.g.(a,(b,c))),
+// more specific, the input `A` with shape (32, 16, 8) fitting the axis index `1` is converted in to
+// `a` with shape (32, 8). And then leverage the original graph to perform the evaluation.
+// Finally, the outputs with the logical view are converted back into the physical view in
+// combination with the out_axes. The inferring result is consistent with that after eliminating
+// the VmapOperator.
+EvalResultPtr VmapEvaluator::Run(AnalysisEnginePtr engine, const ConfigPtrList &args_conf_list,
+                                 const AnfNodeConfigPtr &) {
+  AbstractBasePtrList args_spec_list;
+  int axis_size = -1;
+  int index = 0;
+  auto in_axes = in_axes_;
+  auto in_axes_seq = dyn_cast<ValueSequeue>(in_axes);
+  (void)std::transform(args_conf_list.begin(), args_conf_list.end(), std::back_inserter(args_spec_list),
+                       [&axis_size, &index, &in_axes_seq, in_axes](const ConfigPtr &conf) -> AbstractBasePtr {
+                         MS_EXCEPTION_IF_NULL(conf);
+                         AbstractBasePtr abs = conf->ObtainEvalResult()->abstract();
+                         // Drop the side effect tag parameters, because it has no mapping axis.
+                         // e.g. args=(A,(B,C),U), in_axes=(1,(None,3))
+                         if (abs->isa<AbstractMonad>()) {
+                           return abs;
+                         }
+                         ValuePtr sub_in_axes = in_axes;
+                         if (in_axes->isa<ValueSequeue>()) {
+                           sub_in_axes = (*in_axes_seq)[index];
+                           index++;
+                         }
+                         auto arg_abs = GetLogicalViewAbs(abs, sub_in_axes, &axis_size);
+                         return arg_abs;
+                       });
+  MS_EXCEPTION_IF_NULL(evaluator_cache_mgr_);
+  auto eval_result = evaluator_cache_mgr_->GetValue(args_spec_list);
+  if (eval_result != nullptr) {
+    return eval_result;
+  }
+  ConfigPtrList virtual_conf_list;
+  (void)std::transform(args_spec_list.begin(), args_spec_list.end(), std::back_inserter(virtual_conf_list),
+                       [](const AbstractBasePtr &arg) -> ConfigPtr { return std::make_shared<VirtualConfig>(arg); });
+
+  // Call the original evaluator, get the result: y = f(x)
+  EvalResultPtr result = evaluator_->Run(engine, virtual_conf_list, nullptr);
+  MS_EXCEPTION_IF_NULL(result);
+
+  // If the primal func graph's output is sequence, set its elements use flags all true.
+  SetSequenceElementsUseFlagsRecursively(result->abstract(), true);
+
+  AbstractBasePtr result_abs = result->abstract();
+  AbstractBasePtr after_vmap = GetPhysicalViewAbs(result_abs, out_axes_, axis_size);
+
+  auto res = std::make_shared<EvalResult>(after_vmap, std::make_shared<AttrValueMap>());
   evaluator_cache_mgr_->SetValue(args_spec_list, res);
   return res;
 }

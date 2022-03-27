@@ -75,7 +75,9 @@ class ControlActor : public MemoryAwareActor {
   const std::map<size_t, std::set<DeviceTensorPtr>> &ref_node_formal_parameter_device_tensors() const {
     return ref_node_formal_parameter_device_tensors_;
   }
-  size_t branch_id() const { return output_branch_id_; }
+  int branch_id() const { return output_branch_id_; }
+  // Free memory by the dynamic ref count decremented. It corresponds to the EraseInput.
+  void SendMemoryFreeReq(OpContext<DeviceTensor> *const context) override;
 
  protected:
   friend class ControlNodeScheduler;
@@ -83,8 +85,9 @@ class ControlActor : public MemoryAwareActor {
   void Init() override;
 
   // The basic interfaces for op partial and op real parameter.
-  std::vector<DeviceTensor *> GetAllDeviceTensors(const OpPartialPtr &op_partial);
-  std::vector<DeviceTensor *> GetAllDeviceTensors(const OpRealParameterWithBranchID &op_real_parameter);
+  void GetAllDeviceTensors(const OpPartialPtr &op_partial, std::vector<DeviceTensor *> *device_tensors);
+  void GetAllDeviceTensors(const OpRealParameterWithBranchID &op_real_parameter,
+                           std::vector<DeviceTensor *> *device_tensors);
   void IncreaseDynamicRefCount(const OpData<DeviceTensor> *op_data);
   void IncreaseDynamicRefCount(const OpPartialPtr &op_partial);
   void IncreaseDynamicRefCount(const OpRealParameterWithBranchID &op_real_parameter);
@@ -98,13 +101,14 @@ class ControlActor : public MemoryAwareActor {
   bool CheckRunningCondition(const OpContext<DeviceTensor> *context) const override;
   void UpdateOutputData(OpData<DeviceTensor> *const output_data, const DataArrowPtr &data_arrow,
                         const AnfNodePtr &output_node, OpContext<DeviceTensor> *const context) override;
+
+  // Update the dynamic shape in backend parameters.
+  void UpdateDynamicShapeInParameter();
   void SendOutput(OpContext<DeviceTensor> *const context) override;
   void EraseInput(const OpContext<DeviceTensor> *context) override;
 
   // Increase the dynamic ref count by the outputs. It corresponds to the SendOutput.
   virtual void IncreaseDynamicRefCounts(OpContext<DeviceTensor> *const context);
-  // Free memory by the dynamic ref count decremented. It corresponds to the EraseInput.
-  void SendMemoryFreeReq(OpContext<DeviceTensor> *const context) override;
 
   // Input data.
   // 1.Input partial.
@@ -157,6 +161,10 @@ class ControlActor : public MemoryAwareActor {
   // formal parameter. Used to update the ptr of device tensors when receive the real parameters for ref nodes.
   std::map<size_t, std::set<DeviceTensorPtr>> ref_formal_parameter_device_tensors_;
   std::map<size_t, std::set<DeviceTensorPtr>> ref_node_formal_parameter_device_tensors_;
+
+  // Backend parameters in the kernel graph.In the dynamic shape, when parameters are passed between the kernel
+  // graphs, the shape in the backend parameters needs to be updated.
+  std::vector<std::vector<AnfNodePtr>> backend_parameters_;
 
   // local node for control actor, such as return node for exit actor, switch node for switch actor.
   AnfNodePtr node_;

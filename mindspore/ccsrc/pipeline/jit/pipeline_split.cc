@@ -32,6 +32,9 @@
 
 namespace mindspore {
 namespace pipeline {
+static const std::set<std::string> ELEMENT_WISE_NODE_ = {"Add",       "BiasAdd",  "ScalarAdd",     "Sub",
+                                                         "ScalarSub", "Mul",      "ScalarMul",     "RealDiv",
+                                                         "ScalarDiv", "FloorDiv", "ScalarFloorDiv"};
 std::string GetWorldGroup() {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
@@ -139,9 +142,6 @@ static std::set<FuncGraphPtr> FindForwardGraph(const FuncGraphPtr &root, const s
     }
     auto expect_prim = GetValueNode<PrimitivePtr>(cnode->input(0));
     FuncGraphPtr fun_graph = nullptr;
-    if (!root->has_flag(mindspore::parallel::kTraining)) {
-      graph_sets.insert(root);
-    }
     if (expect_prim->name() == mindspore::parallel::J || expect_prim->name() == mindspore::parallel::SHARD) {
       if (IsValueNode<FuncGraph>(cnode->inputs()[1])) {
         fun_graph = GetValueNode<FuncGraphPtr>(cnode->inputs()[1]);
@@ -151,6 +151,7 @@ static std::set<FuncGraphPtr> FindForwardGraph(const FuncGraphPtr &root, const s
       graph_sets.insert(fun_graph);
     }
   }
+  graph_sets.insert(root);
   return graph_sets;
 }
 
@@ -172,20 +173,25 @@ static void InsertVirtualDataset(const FuncGraphPtr &root, const std::vector<Anf
       for (auto node_user : node_users) {
         auto cnode = node_user.first->cast<CNodePtr>();
         for (size_t input_index = 1; input_index < cnode->inputs().size(); input_index++) {
+          if (!IsValueNode<Primitive>(cnode->inputs()[0])) {
+            continue;
+          }
           bool is_node_input_flag = !(IsValueNode<mindspore::tensor::Tensor>(cnode->inputs()[input_index]) ||
                                       IsValueNode<ValueList>(cnode->inputs()[input_index]) ||
                                       IsValueNode<ValueTuple>(cnode->inputs()[input_index]));
-          if (find(graph_inputs.begin(), graph_inputs.end(), cnode->inputs()[input_index]) != graph_inputs.end() &&
-              is_node_input_flag && !HasAbstractMonad(cnode->inputs()[input_index])) {
-            auto node_input_iter = find(graph_inputs.begin(), graph_inputs.end(), cnode->inputs()[input_index]);
-            size_t node_input_index = node_input_iter - graph_inputs.begin();
-            if (parameter_index_map.empty() || parameter_index_map.count(node_input_index) == 0) {
-              parameter_index_map[node_input_index] =
-                CreateTupleGetItem(virtual_dataset_node, node_input_index, forward_graph);
-            }
-            manager->SetEdge(cnode, input_index, parameter_index_map[node_input_index]);
-            manager->SetEdge(parameter_index_map[node_input_index], 1, virtual_dataset_node);
+          auto node_input_iter = find(graph_inputs.begin(), graph_inputs.end(), cnode->inputs()[input_index]);
+          bool is_match = node_input_iter != graph_inputs.end() && is_node_input_flag &&
+                          !HasAbstractMonad(cnode->inputs()[input_index]);
+          if (!is_match) {
+            continue;
           }
+          size_t node_input_index = node_input_iter - graph_inputs.begin();
+          if (parameter_index_map.empty() || parameter_index_map.count(node_input_index) == 0) {
+            parameter_index_map[node_input_index] =
+              CreateTupleGetItem(virtual_dataset_node, node_input_index, forward_graph);
+          }
+          manager->SetEdge(cnode, input_index, parameter_index_map[node_input_index]);
+          manager->SetEdge(parameter_index_map[node_input_index], 1, virtual_dataset_node);
         }
       }
     }
@@ -235,6 +241,12 @@ bool CheckLayout(const ValueNodePtr &axes, bool *need_default_strategy, size_t *
   return true;
 }
 
+bool IsElementWiseNode(const CNodePtr &cnode) {
+  auto prim = GetCNodePrimitive(cnode);
+  MS_EXCEPTION_IF_NULL(prim);
+  return ELEMENT_WISE_NODE_.find(prim->name()) != ELEMENT_WISE_NODE_.end();
+}
+
 void HandleStrategyForOneHot(std::vector<ValuePtr> *strategy) {
   // onehot needs to set layout for output, modify the strategy with an additional dimension
   auto input_strategy = GetValue<std::vector<int64_t>>(strategy->at(0));
@@ -265,6 +277,47 @@ void HandleStrategyForMatMul(std::vector<ValuePtr> *strategy, const CNodePtr &cn
     }
     strategy->at(0) = MakeValue(left_matrix_strategy);
     strategy->at(1) = MakeValue(right_matrix_strategy);
+  }
+}
+
+void HandleStrategyForElementWiseNode(std::vector<ValuePtr> *strategy, const CNodePtr &cnode) {
+  auto left_strategy = GetValue<std::vector<int64_t>>(strategy->at(kIndexZero));
+  auto right_strategy = GetValue<std::vector<int64_t>>(strategy->at(kIndexOne));
+  if (left_strategy.size() != right_strategy.size()) {
+    return;
+  }
+  int64_t strategy_mul = 1;
+  std::for_each(left_strategy.begin(), left_strategy.end(), [&](int64_t const &data) { strategy_mul *= data; });
+  auto left_shape = cnode->input(kIndexOne)->Shape()->cast<abstract::ShapePtr>();
+  auto left_batch = left_shape->shape()[kIndexZero];
+  auto right_shape = cnode->input(kIndexTwo)->Shape()->cast<abstract::ShapePtr>();
+  auto right_batch = right_shape->shape()[kIndexZero];
+
+  if (strategy_mul == 1) {
+    left_strategy = right_strategy;
+  } else {
+    right_strategy = left_strategy;
+  }
+
+  if (left_batch == 1) {
+    left_strategy[kIndexZero] = 1;
+  }
+  if (right_batch == 1) {
+    right_strategy[kIndexZero] = 1;
+  }
+  strategy->at(kIndexZero) = MakeValue(left_strategy);
+  strategy->at(kIndexOne) = MakeValue(right_strategy);
+}
+
+void HandleSpecialStrategy(std::vector<ValuePtr> *strategy, const CNodePtr &cnode) {
+  if (IsPrimitiveCNode(cnode, prim::kPrimMatMul) || IsPrimitiveCNode(cnode, prim::kPrimBatchMatMul)) {
+    HandleStrategyForMatMul(strategy, cnode);
+  }
+  if (IsPrimitiveCNode(cnode, prim::kPrimOneHot)) {
+    HandleStrategyForOneHot(strategy);
+  }
+  if (IsElementWiseNode(cnode)) {
+    HandleStrategyForElementWiseNode(strategy, cnode);
   }
 }
 
@@ -349,8 +402,32 @@ void SetOutputLayout(const FuncGraphPtr &func_graph, const AnfNodePtr &out_axes,
     auto attrs_temp = prim->attrs();
     ValueTuplePtr strategy = std::make_shared<ValueTuple>(elements);
     attrs_temp[parallel::OUT_STRATEGY] = strategy;
-    (void)prim->SetAttrs(attrs_temp);
   }
+}
+
+std::vector<ValuePtr> GetStrategyElements(const CNodePtr &cnode, const std::vector<AnfNodePtr> &parameters,
+                                          const std::vector<std::vector<int64_t>> &input_strategy) {
+  auto current_inputs = cnode->inputs();
+  std::vector<ValuePtr> elements;
+  for (size_t i = 1; i < current_inputs.size(); ++i) {
+    auto current_input = current_inputs[i];
+    if (current_input->isa<ValueNode>()) {
+      auto current_value = current_input->cast<ValueNodePtr>()->value();
+      if (!current_value->isa<mindspore::tensor::Tensor>()) {
+        continue;
+      }
+    }
+    auto iter = std::find(parameters.begin(), parameters.end(), current_input);
+    if (iter != parameters.end()) {
+      elements.push_back(MakeValue(input_strategy[iter - parameters.begin()]));
+    } else {
+      auto shape = current_input->Shape()->cast<abstract::ShapePtr>();
+      auto dimension = shape->shape().size();
+      std::vector<int64_t> default_strategy(dimension, 1);
+      elements.push_back(MakeValue(default_strategy));
+    }
+  }
+  return elements;
 }
 
 void SetInputLayout(const FuncGraphPtr &func_graph, const AnfNodePtr &in_axes, const int64_t &device_num) {
@@ -395,32 +472,10 @@ void SetInputLayout(const FuncGraphPtr &func_graph, const AnfNodePtr &in_axes, c
     }
   }
   for (auto &cnode : concerned_nodes) {
-    auto current_inputs = cnode->inputs();
-    std::vector<ValuePtr> elements;
-    for (size_t i = 1; i < current_inputs.size(); ++i) {
-      auto current_input = current_inputs[i];
-      if (current_input->isa<ValueNode>()) {
-        auto current_value = current_input->cast<ValueNodePtr>()->value();
-        if (!current_value->isa<mindspore::tensor::Tensor>()) {
-          continue;
-        }
-      }
-      auto iter = std::find(parameters.begin(), parameters.end(), current_input);
-      if (iter != parameters.end()) {
-        elements.push_back(MakeValue(input_strategy[iter - parameters.begin()]));
-      } else {
-        auto shape = current_input->Shape()->cast<abstract::ShapePtr>();
-        auto dimension = shape->shape().size();
-        std::vector<int64_t> default_strategy(dimension, 1);
-        elements.push_back(MakeValue(default_strategy));
-      }
-    }
-    if (IsPrimitiveCNode(cnode, prim::kPrimMatMul) || IsPrimitiveCNode(cnode, prim::kPrimBatchMatMul)) {
-      HandleStrategyForMatMul(&elements, cnode);
-    }
-    if (IsPrimitiveCNode(cnode, prim::kPrimOneHot)) {
-      HandleStrategyForOneHot(&elements);
-    }
+    auto elements = GetStrategyElements(cnode, parameters, input_strategy);
+    // Some operators has a special requirements for parallel strategy
+    HandleSpecialStrategy(&elements, cnode);
+    // Set in_strategy
     ValueTuplePtr strategy = std::make_shared<ValueTuple>(elements);
     PrimitivePtr prim = GetValueNode<PrimitivePtr>(cnode->input(0));
     auto attrs_temp = prim->attrs();

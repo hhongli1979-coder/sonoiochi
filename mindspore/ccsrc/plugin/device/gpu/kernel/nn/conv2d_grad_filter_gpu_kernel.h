@@ -38,15 +38,15 @@ constexpr size_t kBottom2DPadIndex = 1;
 constexpr size_t kLeft2DPadIndex = 2;
 constexpr size_t kRight2DPadIndex = 3;
 
-constexpr size_t k2DStrideSize = 2;
-constexpr size_t kHeight2DStrideIndex = 0;
-constexpr size_t kWidth2DStrideIndex = 1;
+constexpr size_t k2DStrideSize = 4;
+constexpr size_t kHeight2DStrideIndex = 2;
+constexpr size_t kWidth2DStrideIndex = 3;
 
 constexpr size_t k2DDilationSize = 4;
 constexpr size_t kHeight2DDilationIndex = 2;
 constexpr size_t kWidth2DDilationIndex = 3;
 
-template <typename T>
+template <typename T, typename S = int64_t>
 class ConvGradFilterBkwGpuKernelMod : public NativeGpuKernelMod {
  public:
   ConvGradFilterBkwGpuKernelMod()
@@ -228,6 +228,41 @@ class ConvGradFilterBkwGpuKernelMod : public NativeGpuKernelMod {
                                "cudnnDestroyTensorDescriptor failed");
   }
 
+  void ResetResource() noexcept override {
+    cudnn_handle_ = nullptr;
+    dw_desc_ = nullptr;
+    conv_desc_ = nullptr;
+    dy_desc_ = nullptr;
+    x_desc_ = nullptr;
+    padded_descriptor_ = nullptr;
+    algo_ = CUDNN_CONVOLUTION_BWD_FILTER_ALGO_0;
+    pad_mode_ = "";
+    data_format_ = kOpFormat_NCHW;
+    format_attr_ = kOpFormat_NCHW;
+    cudnn_data_type_ = CUDNN_DATA_FLOAT;
+    compute_format_ = CUDNN_TENSOR_NCHW;
+    old_height_ = 0;
+    old_width_ = 0;
+    pad_height_ = 0;
+    pad_width_ = 0;
+    pad_top_ = 0;
+    pad_left_ = 0;
+    n_ = 0;
+    c_ = 0;
+    group_ = 1;
+    is_null_input_ = false;
+    kernel_name_ = "Conv2dGradFilter";
+    input_size_ = 0;
+    dy_size_ = 0;
+    output_size_ = 0;
+    padded_size_ = 0;
+    workspace_size_ = 0;
+    use_pad_ = 0;
+    input_size_list_.clear();
+    output_size_list_.clear();
+    workspace_size_list_.clear();
+  }
+
  protected:
   void InitResource() override {
     cudnn_handle_ = device::gpu::GPUDeviceManager::GetInstance().GetCudnnHandle();
@@ -315,11 +350,13 @@ class ConvGradFilterBkwGpuKernelMod : public NativeGpuKernelMod {
     }
   }
   void GetFilterShape(const CNodePtr &kernel_node, std::vector<size_t> *filter_shape) {
-    auto prim = common::AnfAlgo::GetCNodePrimitive(kernel_node);
-    MS_EXCEPTION_IF_NULL(prim);
-    auto shp_tuple_x = prim->GetAttr("filter_sizes")->cast<ValueTuplePtr>()->value();
+    auto shp_tuple_x = GetAttrAndConvertValueTuple(kernel_node, "filter_sizes");
     (void)std::transform(std::begin(shp_tuple_x), std::end(shp_tuple_x), std::back_inserter(*filter_shape),
-                         [](const ValuePtr &e) -> size_t { return static_cast<int>(e->cast<Int64ImmPtr>()->value()); });
+                         [](const ValuePtr &e) -> size_t {
+                           auto cast_value = e->cast<Int64ImmPtr>();
+                           MS_EXCEPTION_IF_NULL(cast_value);
+                           return static_cast<int>(cast_value->value());
+                         });
   }
   void Set4DDesc(const std::vector<size_t> &dy_shape, const std::vector<size_t> &filter_shape,
                  const std::vector<size_t> &in_shape) {

@@ -20,6 +20,7 @@
 #include <memory>
 #include <map>
 #include <set>
+#include <utility>
 #include "nlohmann/json.hpp"
 #include "ir/anf.h"
 #include "ir/dtype.h"
@@ -187,7 +188,7 @@ class KernelMod {
   explicit KernelMod(const AnfNodePtr &anf_node_ptr) : anf_node_(anf_node_ptr) {}
   virtual ~KernelMod() = default;
 
-  bool Launch(const KernelLaunchInfo &kernel_launch_address, void *stream_ptr) {
+  bool LaunchKernel(const KernelLaunchInfo &kernel_launch_address, void *stream_ptr) {
     return Launch(kernel_launch_address.inputs_, kernel_launch_address.workspaces_, kernel_launch_address.outputs_,
                   stream_ptr);
   }
@@ -200,7 +201,7 @@ class KernelMod {
   virtual const std::vector<size_t> &GetWorkspaceSizeList() const { return workspace_size_list_; }
   virtual bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
                       const std::vector<AddressPtr> &outputs, void *stream_ptr) = 0;
-  virtual device::DynamicKernelPtr GenDynamicKernel(const CNodePtr &cnode_ptr, void *stream_ptr) { return nullptr; }
+  virtual device::DynamicKernelPtr GenDynamicKernel(const CNodePtr &, void *) { return nullptr; }
   virtual std::vector<size_t> GenParameters() { return {}; }
   virtual void ReleaseResource() {}
 
@@ -219,10 +220,18 @@ class KernelMod {
   void set_stream(StreamType stream) { stream_ = stream; }
   StreamType stream() const { return stream_; }
   void SetAtomicCleanNodes(const std::vector<CNodePtr> &atomic_clean_node);
+  // set true if need to update output's shape after launch in dynamic_shape, like Unique
+  virtual bool IsNeedUpdateOp() { return is_need_updateop_; }
+
+  void InsertRealInputNode(const AnfNodePtr &pre_node, size_t pre_node_out_index, size_t input_index) {
+    real_input_nodes_[input_index] = {pre_node, pre_node_out_index};
+  }
 
  protected:
   void InferShape();
   void GetDepndLists(const CNodePtr &cnode);
+  void UpdateOutputSizeList();
+  bool NeedSkipExecute(const CNodePtr &cnode);
 
   std::string kernel_name_;
   std::string unique_name_;
@@ -236,14 +245,20 @@ class KernelMod {
   std::vector<size_t> output_size_list_;
   std::vector<size_t> workspace_size_list_;
   std::set<uint32_t> depend_list_;
+  bool is_need_updateop_ = false;
 
  private:
-  void InferShapeForNopNode(AnfNodePtr *input_node);
+  void InferShapeForNopNode(const AnfNodePtr &input_node);
   bool InferShapeForDefiniteOutputNode(const CNodePtr &cnode);
 
   std::vector<AddressPtr> inputs_addr_;
   std::vector<AddressPtr> workspaces_addr_;
   std::vector<AddressPtr> outputs_addr_;
+
+  // HashMap <input_index, pair<pre_node, pre_node_output_index>> is used to record the real input node to infer the
+  // dynamic shape information of the nodes located at the boundary of the graph partition, such as heterogeneous
+  // scenario and so on.
+  mindspore::HashMap<size_t, std::pair<AnfNodeWeakPtr, size_t>> real_input_nodes_;
 };
 using KernelModPtr = std::shared_ptr<KernelMod>;
 }  // namespace kernel

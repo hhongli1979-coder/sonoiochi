@@ -15,17 +15,24 @@
  */
 
 #include "distributed/collective/collective_manager.h"
+#include <algorithm>
 #include <string>
 #include <vector>
+#include <functional>
+#include <csignal>
 #include <memory>
 #include "utils/ms_context.h"
+#include "distributed/recovery/recovery_context.h"
 
 namespace mindspore {
 namespace distributed {
 namespace collective {
+using recovery::RecoveryContext;
+
 CollectiveManager::CollectiveManager()
     : inited_(false),
       finalized_(true),
+      need_reinit_(false),
       host_ctx_(nullptr),
       device_ctx_(nullptr),
       host_comm_lib_instance_(nullptr),
@@ -59,8 +66,75 @@ std::shared_ptr<CollectiveManager> CollectiveManager::instance() {
   return instance;
 }
 
+namespace {
+// The wrapper to provide a timeout mechanism for executing functions.
+bool ExecuteFuncInThread(const std::function<bool()> &func, const int64_t timeout) {
+  bool execute_success = false;
+  bool execute_fail = false;
+  std::mutex exec_ret_mutex;
+  std::condition_variable thread_blocker;
+
+  std::unique_ptr<std::thread> executive_thread = std::make_unique<std::thread>([&] {
+    if (!func()) {
+      MS_LOG(ERROR) << "Failed to execute function asynchronously";
+      std::unique_lock<std::mutex> lock(exec_ret_mutex);
+      execute_fail = true;
+      thread_blocker.notify_one();
+      return;
+    }
+
+    {
+      std::unique_lock<std::mutex> lock(exec_ret_mutex);
+      execute_success = true;
+      thread_blocker.notify_one();
+    }
+  });
+  executive_thread->detach();
+
+  std::unique_lock<std::mutex> locker(exec_ret_mutex);
+  (void)thread_blocker.wait_for(locker, std::chrono::seconds(timeout), [&] { return execute_success || execute_fail; });
+
+  if (!execute_success && !execute_fail) {
+    std::string node_id = common::GetEnv("MS_NODE_ID");
+#if !defined(_WIN32) && !defined(_WIN64)
+    MS_LOG(ERROR) << "Execute function asynchronously timeout, node id: " << node_id << " exit process";
+    (void)kill(getpid(), SIGTERM);
+#endif
+  }
+  return execute_success;
+}
+
+// In a disaster recovery scenario, the comparison between the current unique id and the last generated unique id
+// ensures that the acquired unique id is newly generated, and the latest unique id will be persisted.
+bool CheckUniqueIDLatest(const std::string &group_name, size_t root_info_size, const void *root_info) {
+  MS_EXCEPTION_IF_NULL(root_info);
+  auto persistent_json = RecoveryContext::GetInstance()->persistent_json();
+  MS_EXCEPTION_IF_NULL(persistent_json);
+
+  std::string new_unique_id(static_cast<const char *>(root_info), root_info_size);
+  std::vector<int> new_unique_id_integer_seq;
+  (void)std::transform(new_unique_id.begin(), new_unique_id.end(), std::back_inserter(new_unique_id_integer_seq),
+                       [](char c) { return static_cast<int>(c); });
+
+  const char unique_id_str[] = "_unique_id";
+  std::string unique_id_key = group_name + unique_id_str;
+  if (!persistent_json->Exists(unique_id_key)) {
+    persistent_json->Insert(unique_id_key, new_unique_id_integer_seq);
+    return true;
+  }
+
+  std::vector<int> old_unique_id_integer_seq = persistent_json->Get<std::vector<int>>(unique_id_key);
+  if (new_unique_id_integer_seq == old_unique_id_integer_seq) {
+    return false;
+  }
+
+  persistent_json->Insert(unique_id_key, new_unique_id_integer_seq);
+  return true;
+}
+}  // namespace
+
 bool CollectiveManager::Initialize() {
-  if (inited_) {
+  if (inited_ && !need_reinit_) {
     return true;
   }
 
@@ -97,6 +171,8 @@ bool CollectiveManager::Initialize() {
   MS_LOG(INFO) << "End initializing collective communication for backend: " << device_type_;
   inited_ = true;
   finalized_ = false;
+  need_reinit_ = false;
+
   return true;
 }
 
@@ -119,23 +195,41 @@ bool CollectiveManager::CreateCommunicationGroup(const std::string &group_name,
   // Step 3: Generate device information of the root node.
   CommunicationGroupPtr group = device_comm_lib_instance_->GetGroup(group_name);
   MS_EXCEPTION_IF_NULL(group);
+  bool is_root_node = (group->GetGroupRank(global_rank_id_) == 0);
   size_t root_info_size = 0;
   void *root_info = group->GenerateRootInfo(&root_info_size);
   MS_EXCEPTION_IF_NULL(root_info);
 
+  bool ret = false;
   // Step 4: Broadcast the device root information to all nodes on host side.
-  if (!host_comm_lib_instance_->Broadcast(root_info, root_info, root_info_size, TypeId::kNumberTypeInt8, 0,
-                                          group_name)) {
-    MS_LOG(ERROR) << "Broadcast for device root info failed on the host side.";
-    return false;
+  while (!ret) {
+    ret = host_comm_lib_instance_->BroadcastUniqueID(group_name, is_root_node, root_info_size, root_info);
+    if (!ret) {
+      MS_LOG(ERROR) << "Broadcast for device root info failed on the host side.";
+      return false;
+    }
+
+    // In disaster recovery scenarios, it is necessary to ensure that the unique id obtained from the Scheduler is a
+    // newly generated one.
+    if (RecoveryContext::GetInstance()->enable_recovery()) {
+      ret = CheckUniqueIDLatest(group_name, root_info_size, root_info);
+    }
   }
 
   // Step 5: Initialize communication group on the device side.
-  if (!group->Initialize(root_info)) {
-    MS_LOG(ERROR) << "Initialize group on the device side failed.";
-    return false;
-  }
-  return true;
+  std::function<bool()> init_device_comm_group_func = [&, this]() {
+    device_ctx_->Initialize();
+    return group->Initialize(root_info);
+  };
+  MS_LOG(INFO) << "Begin initialize communication group on the device side.";
+
+  // Timeout limit 180 seconds to wait finish initializing device communication group.
+  const int64_t kTimeToWait = 180;
+  // Initialize communication group on the device side in thread with timeout limit.
+  ret = ExecuteFuncInThread(init_device_comm_group_func, kTimeToWait);
+
+  MS_LOG(INFO) << "End initialize communication group on the device side.";
+  return ret;
 }
 
 bool CollectiveManager::DestroyCommunicationGroup(const std::string &group_name) {
@@ -164,22 +258,34 @@ uint32_t CollectiveManager::GetGroupSize(const std::string &group_name) {
 }
 
 bool CollectiveManager::Finalize() {
-  if (finalized_) {
+  if (!inited_.load() || finalized_.load()) {
     return true;
   }
 
-  MS_EXCEPTION_IF_NULL(host_comm_lib_instance_);
-  if (!host_comm_lib_instance_->Finalize()) {
-    MS_LOG(WARNING) << "Failed to finalize host communication library.";
-  }
+  std::function<bool()> finalize_func = [&, this]() {
+    MS_EXCEPTION_IF_NULL(host_comm_lib_instance_);
+    if (!host_comm_lib_instance_->Finalize()) {
+      MS_LOG(WARNING) << "Failed to finalize host communication library.";
+    }
 
-  MS_EXCEPTION_IF_NULL(device_comm_lib_instance_);
-  if (!device_comm_lib_instance_->Finalize()) {
-    MS_LOG(WARNING) << "Failed to finalize device communication library.";
-  }
+    MS_EXCEPTION_IF_NULL(device_comm_lib_instance_);
+    if (!device_comm_lib_instance_->Finalize()) {
+      MS_LOG(WARNING) << "Failed to finalize device communication library.";
+    }
 
-  finalized_ = true;
-  return true;
+    finalized_ = true;
+    return true;
+  };
+
+  MS_LOG(INFO) << "Begin finalize collective manager.";
+
+  // Timeout limit 5 seconds to wait to finish finalizing device communication group.
+  const int64_t kTimeToWait = 5;
+  // Finalize collective manager in thread with timeout limit.
+  bool ret = ExecuteFuncInThread(finalize_func, kTimeToWait);
+
+  MS_LOG(INFO) << "End finalize collective manager.";
+  return ret;
 }
 
 void CollectiveManager::set_global_rank_id(uint32_t global_rank_id) { global_rank_id_ = global_rank_id; }
@@ -206,6 +312,10 @@ bool CollectiveManager::InitHostCommlib() {
   if (!host_comm_lib_instance_->Initialize(global_rank_id_, global_rank_size_)) {
     MS_LOG(ERROR) << "Failed to initialize communication library on host side.";
     return false;
+  }
+
+  if (!global_group_ranks_.empty()) {
+    global_group_ranks_.clear();
   }
 
   // Reassign 'global_rank_id_' and 'global_rank_size_'. Generate global communication group ranks.
@@ -264,7 +374,7 @@ bool CollectiveManager::AssignLocalRank() {
   // that local rank id won't repeat.
   size_t host_hash = std::hash<std::string>()(host_name);
   const uint32_t kGlobalRankSize = global_rank_size_;
-  size_t all_host_hashs[kGlobalRankSize];
+  std::vector<size_t> all_host_hashs(kGlobalRankSize);
   if (global_rank_id_ >= global_rank_size_) {
     MS_LOG(ERROR) << "The global rank id " << global_rank_id_ << " should be less than global rank size "
                   << global_rank_size_;
@@ -273,14 +383,15 @@ bool CollectiveManager::AssignLocalRank() {
   all_host_hashs[global_rank_id_] = host_hash;
 
   MS_EXCEPTION_IF_NULL(host_comm_lib_instance_);
-  // AllGather host names across the global communication group.
-  if (!host_comm_lib_instance_->AllGather(&host_hash, all_host_hashs, 1, TypeId::kNumberTypeUInt64,
-                                          host_global_group_name_)) {
+  if (!host_comm_lib_instance_->AllGatherHostHashName(host_hash, &all_host_hashs)) {
     MS_LOG(ERROR) << "AllGather for host names failed.";
     return false;
   }
 
   // Accumulate rank id.
+  // In disaster recovery scenario, this function will enter multiple times when the network is reconfigured, so old
+  // local rank id need to be cleaned.
+  local_rank_id_ = 0;
   for (uint32_t rank = 0; rank < global_rank_size_; rank++) {
     if (rank == global_rank_id_) {
       break;

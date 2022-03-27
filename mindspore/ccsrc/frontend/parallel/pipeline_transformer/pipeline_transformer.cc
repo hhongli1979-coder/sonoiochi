@@ -181,9 +181,17 @@ void PipelineTransformer::LabelMicroBatch() {
 void PipelineTransformer::CreateForwardGroup() {
   std::vector<int64_t> rank_list = g_device_manager->GetDeviceListBetweenStage();
   auto dev_list = g_device_manager->CreateDeviceListByRankList(rank_list);
-  auto g = g_device_manager->CreateGroup(rank_list);
+  Group g;
+  if (g_device_manager->CreateGroup(rank_list, &g) != SUCCESS) {
+    MS_LOG(EXCEPTION) << "Create forward communication group between all pipeline stages failed, the rank_list is: "
+                      << rank_list;
+  }
   auto g_back_name = g.name() + BACKWARD;
-  auto g_back = g_device_manager->CreateGroup(g_back_name, dev_list);
+  Group g_back;
+  if (g_device_manager->CreateGroup(g_back_name, dev_list, &g_back) != SUCCESS) {
+    MS_LOG(EXCEPTION) << "Create backward communication group between all pipeline stages failed, the rank_list is: "
+                      << rank_list;
+  }
   group_.push_back(g.name());
   group_.push_back(g_back.name());
 }
@@ -1007,28 +1015,32 @@ void PipelineTransformer::RedundancyNode(const AnfNodePtr &node,
 
 bool PipelineTransformer::IsRedundancyParameter(const AnfNodePtr &parameter) {
   // RedundancyParameter: other stage's parameters included corresponding cloned parameters.
-  auto parameters = root_->parameters();
   auto param_ptr = parameter->cast<ParameterPtr>();
   MS_EXCEPTION_IF_NULL(param_ptr);
   if (!param_ptr->has_default()) {
     return false;
   }
-  auto param_name = param_ptr->name();
-  for (auto &param : parameters) {
-    if (ParameterIsCloned(param)) {
-      continue;
+  std::set<int64_t> stage_set;
+  if (!ParameterIsCloned(parameter)) {
+    stage_set = parameter_color_map.at(parameter);
+  } else {
+    auto parameters = root_->parameters();
+    auto param_name = param_ptr->name();
+    for (auto &param : parameters) {
+      if (ParameterIsCloned(param)) {
+        continue;
+      }
+      auto non_cloned_param = param->cast<ParameterPtr>();
+      if (param_name.find(non_cloned_param->name()) == std::string::npos) {
+        continue;
+      }
+      stage_set = parameter_color_map.at(param);
     }
-    auto non_cloned_param = param->cast<ParameterPtr>();
-    if (param_name.find(non_cloned_param->name()) == std::string::npos) {
-      continue;
-    }
-    auto stage_set = parameter_color_map.at(param);
-    if (stage_set.empty()) {
-      return false;
-    }
-    return !stage_set.count(stage_);
   }
-  return false;
+  if (stage_set.empty()) {
+    return false;
+  }
+  return !stage_set.count(stage_);
 }
 
 void PipelineTransformer::ElimParameter() {
@@ -1038,6 +1050,7 @@ void PipelineTransformer::ElimParameter() {
     if (!IsRedundancyParameter(parameter)) {
       continue;
     }
+    MS_LOG(DEBUG) << "Parameter:" << parameter->DebugString() << " is Redundancy.";
     RedundancyNode(parameter, &make_tuple_map);
   }
   for (auto &temp : make_tuple_map) {

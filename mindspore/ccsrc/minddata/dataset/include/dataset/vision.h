@@ -73,13 +73,14 @@ class MS_API AutoAugment final : public TensorTransform {
  public:
   /// \brief Constructor.
   /// \param[in] policy An enum for the data auto augmentation policy (default=AutoAugmentPolicy::kImageNet).
-  ///     - AutoAugmentPolicy::kIMAGENET, AutoAugment policy learned on the ImageNet dataset.
-  ///     - AutoAugmentPolicy::kCIFAR10, AutoAugment policy learned on the Cifar10 dataset.
+  ///     - AutoAugmentPolicy::kImageNet, AutoAugment policy learned on the ImageNet dataset.
+  ///     - AutoAugmentPolicy::kCifar10, AutoAugment policy learned on the Cifar10 dataset.
   ///     - AutoAugmentPolicy::kSVHN, AutoAugment policy learned on the SVHN dataset.
   /// \param[in] interpolation An enum for the mode of interpolation (default=InterpolationMode::kNearestNeighbour).
-  ///     - InterpolationMode::kLinear, Interpolation method is blinear interpolation.
   ///     - InterpolationMode::kNearestNeighbour, Interpolation method is nearest-neighbor interpolation.
+  ///     - InterpolationMode::kLinear, Interpolation method is blinear interpolation.
   ///     - InterpolationMode::kCubic, Interpolation method is bicubic interpolation.
+  ///     - InterpolationMode::kArea, Interpolation method is pixel area interpolation.
   /// \param[in] fill_value A vector representing the pixel intensity of the borders (default={0, 0, 0}).
   /// \par Example
   /// \code
@@ -323,28 +324,6 @@ class MS_API HorizontalFlip final : public TensorTransform {
 
   /// \brief Destructor.
   ~HorizontalFlip() = default;
-
- protected:
-  /// \brief The function to convert a TensorTransform object into a TensorOperation object.
-  /// \return Shared pointer to TensorOperation object.
-  std::shared_ptr<TensorOperation> Parse() override;
-};
-
-/// \brief Transpose the input image; shape (H, W, C) to shape (C, H, W).
-class MS_API HWC2CHW final : public TensorTransform {
- public:
-  /// \brief Constructor.
-  /// \par Example
-  /// \code
-  ///     /* dataset is an instance of Dataset object */
-  ///     dataset = dataset->Map({std::make_shared<vision::Decode>(),
-  ///                             std::make_shared<vision::HWC2CHW>()}, // operations
-  ///                            {"image"});                            // input columns
-  /// \endcode
-  HWC2CHW();
-
-  /// \brief Destructor.
-  ~HWC2CHW() = default;
 
  protected:
   /// \brief The function to convert a TensorTransform object into a TensorOperation object.

@@ -24,6 +24,10 @@
 
 namespace mindspore {
 namespace kernel {
+namespace {
+constexpr size_t kNcdhwShapeSize = 5;
+}  // namespace
+
 bool HostCheck::CheckValidDeviceShape(const AnfNodePtr &node) {
   size_t real_input_num = common::AnfAlgo::GetInputTensorNum(node);
   for (size_t i = 0; i < real_input_num; i++) {
@@ -62,17 +66,17 @@ std::vector<int64_t> HostCheck::GetFinalInferShape(const AnfNodePtr &node, const
   }
 
   if (trans::IsNeedPadding(format, infer_shape.size())) {
-    infer_shape = trans::PaddingShape(infer_shape, format, AnfAlgo::GetOutputReshapeType(node, output_idx));
+    infer_shape = trans::PaddingShape(infer_shape, format, AnfAlgo::GetOutputReshapeType(node, output_idx), node);
   }
 
   auto temp_shape = infer_shape;
   if (kNoPaddingFormatSet.find(format) == kNoPaddingFormatSet.end() && format != kOpFormat_FRACTAL_ZN_LSTM &&
       infer_shape.size() < kShape4dDims && k3DFormatSet.find(format) == k3DFormatSet.end()) {
     MS_LOG(DEBUG) << "Get Device Shape using a shape size is less than 4 ,should be Padding shape by Default firstly";
-    temp_shape = trans::PaddingShapeTo4dDefault(infer_shape);
+    temp_shape = trans::PaddingShapeTo4dDefault(infer_shape, node);
   }
-  if (infer_shape.size() != trans::kNcdhw && k3DFormatSet.find(format) != k3DFormatSet.end()) {
-    temp_shape = trans::PaddingShapeTo5dDefault(infer_shape);
+  if (infer_shape.size() != kNcdhwShapeSize && k3DFormatSet.find(format) != k3DFormatSet.end()) {
+    temp_shape = trans::PaddingShapeTo5dDefault(infer_shape, node);
   }
   return temp_shape;
 }

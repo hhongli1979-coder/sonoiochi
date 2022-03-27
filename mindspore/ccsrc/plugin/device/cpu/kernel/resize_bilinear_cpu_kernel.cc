@@ -44,8 +44,8 @@ void ResizeBilinearCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
   }
   size_t in_height = shape_[2];
   size_t in_width = shape_[3];
-  size_t out_height = size_[0];
-  size_t out_width = size_[1];
+  size_t out_height = LongToSize(size_[0]);
+  size_t out_width = LongToSize(size_[1]);
   height_scale = Scaling(in_height, out_height, align_corners_);
   width_scale = Scaling(in_width, out_width, align_corners_);
 }
@@ -97,13 +97,16 @@ bool ResizeBilinearCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inp
     MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the dtype of input should be float16 or float32, but got "
                       << TypeIdLabel(dtype_);
   }
+  MS_EXCEPTION_IF_NULL(output_addr_T2);
+  MS_EXCEPTION_IF_NULL(float_input_addr);
+  MS_EXCEPTION_IF_NULL(float_output_addr);
 
   size_t batch_size = shape_[0];
   size_t channel = shape_[1];
   size_t in_height = shape_[2];
   size_t in_width = shape_[3];
-  size_t out_height = size_[0];
-  size_t out_width = size_[1];
+  size_t out_height = LongToSize(size_[0]);
+  size_t out_width = LongToSize(size_[1]);
   size_t out_hw_size = out_height * out_width;
   size_t in_hw_size = in_height * in_width;
   size_t bhwc_size = in_hw_size * channel * batch_size;
@@ -151,5 +154,7 @@ bool ResizeBilinearCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inp
   }
   return true;
 }
+
+MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, ResizeBilinear, ResizeBilinearCpuKernelMod);
 }  // namespace kernel
 }  // namespace mindspore

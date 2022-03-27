@@ -44,7 +44,7 @@ class Round {
   bool ReInitForScaling(uint32_t server_num);
 
   // After hyper-parameters are updated, some rounds and kernels should be reinitialized.
-  bool ReInitForUpdatingHyperParams(size_t updated_threshold_count, size_t updated_time_window);
+  bool ReInitForUpdatingHyperParams(size_t updated_threshold_count, size_t updated_time_window, uint32_t server_num);
 
   // Bind a round kernel to this Round. This method should be called after Initialize.
   void BindRoundKernel(const std::shared_ptr<kernel::RoundKernel> &kernel);
@@ -73,6 +73,10 @@ class Round {
   size_t kernel_reject_client_num() const;
 
   void InitkernelClientVisitedNum();
+
+  void InitkernelClientUploadLoss();
+
+  float kernel_upload_loss() const;
 
  private:
   // The callbacks which will be set to DistributedCounterService.
@@ -110,7 +114,6 @@ class Round {
 
   // The callbacks which will be set to the round kernel.
   StopTimerCb stop_timer_cb_;
-  FinishIterCb finish_iteration_cb_;
 };
 }  // namespace server
 }  // namespace fl

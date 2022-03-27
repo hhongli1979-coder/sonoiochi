@@ -33,9 +33,9 @@ namespace mindspore::kernel {
 using mindspore::kernel::tbe::TbeAdapter;
 bool FusionBuildTbeJsonCreator::GenJson(const FusionScopeInfo &fusion_scope_info, nlohmann::json *fusion_json) {
   MS_EXCEPTION_IF_NULL(fusion_json);
-
   MS_LOG(DEBUG) << "Start Generate Fusion Json, Fusion Node: " << fusion_scope_info.full_name;
   nlohmann::json soc_info_json = kernel::tbe::TbeUtils::GenSocInfo();
+  soc_info_json[kJCoreType] = fusion_scope_info.core_type;
   (*fusion_json)[kJSocInfo] = soc_info_json;
 
   std::vector<nlohmann::json> op_list_json;
@@ -44,7 +44,6 @@ bool FusionBuildTbeJsonCreator::GenJson(const FusionScopeInfo &fusion_scope_info
     return false;
   }
   (*fusion_json)[kJOpList] = op_list_json;
-
   GenFusionOpName(fusion_json, kJFusionKernelNamePrefix);
   AddOpNameForComputeNode(fusion_json);
   (*fusion_json)[kJL1Size] = -1;
@@ -195,7 +194,7 @@ bool FusionBuildTbeJsonCreator::GenInputsJson(const AnfNodePtr &anf_node, nlohma
     if (is_dynamic_input) {
       input_desc[kJDynIndex] = (i - 1);
     }
-    input_desc_list_tmp.emplace_back(input_desc);
+    (void)input_desc_list_tmp.emplace_back(input_desc);
     input_index++;
   }
   std::vector<size_t> inputs_tensor_num;
@@ -211,10 +210,9 @@ bool FusionBuildTbeJsonCreator::GenInputsJson(const AnfNodePtr &anf_node, nlohma
     optional_input_desc[kJShape] = kJNull;
     optional_input_desc[kJDataType] = 0;
     optional_index_++;
-    input_desc_list_tmp.emplace_back(optional_input_desc);
+    (void)input_desc_list_tmp.emplace_back(optional_input_desc);
   }
   std::vector<nlohmann::json> input_desc_list;
-  // TODO(jjf): error when reordered op have input not in input_nodes.
   TbeAdapter::InputOrderPass<nlohmann::json>(cnode, input_desc_list_tmp, &input_desc_list);
   (*compute_json)[kJInputDesc] = input_desc_list;
   return true;
@@ -295,18 +293,16 @@ void FusionBuildTbeJsonCreator::GenReusedOutputDesc(const AnfNodePtr &anf_node, 
 std::vector<size_t> FusionBuildTbeJsonCreator::GetDescOutputIndex(const std::vector<int64_t> &output_used_nums) {
   std::vector<size_t> desc_output_index = {};
   for (size_t idx = 0; idx < output_used_nums.size(); ++idx) {
-    desc_output_index.emplace_back(idx);
-    if (output_used_nums[idx] > 1) {
-      desc_output_index.emplace_back(idx);
+    auto index = idx;
+    (void)desc_output_index.emplace_back(index);
+    if (output_used_nums[index] > 1) {
+      (void)desc_output_index.emplace_back(index);
     }
   }
   return desc_output_index;
 }
 
-bool FusionBuildTbeJsonCreator::AttrsJsonPostProcessing(const AnfNodePtr &anf_node, const OpInfoPtr &op_info_ptr,
-                                                        nlohmann::json *attrs_json) {
-  // just keep it
-  // tbe::TbeAdapter::CastAttrJsonPost(anf_node, attrs_json);
+bool FusionBuildTbeJsonCreator::AttrsJsonPostProcessing(const AnfNodePtr &, const OpInfoPtr &, nlohmann::json *) {
   return true;
 }
 

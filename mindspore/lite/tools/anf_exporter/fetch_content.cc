@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+#define USE_DEPRECATED_API
 #include "tools/anf_exporter/fetch_content.h"
 #include <algorithm>
 #include <string>
@@ -30,6 +31,8 @@
 #include "tools/common/node_util.h"
 #include "src/ops/ops_utils.h"
 #include "src/ops/populate/populate_register.h"
+#include "mindapi/base/format.h"
+#include "ops/op_utils.h"
 
 namespace mindspore {
 namespace lite {
@@ -267,9 +270,9 @@ int FetchFromDefaultParam(const ParameterPtr &param_node, const converter::FmkTy
     // tensor_list tensor
     if (data_type == kObjectTypeTensorType && tensor_info->Size() >= kTensorListMinSize) {
       data_info->data_.resize(tensor_info->Size() - offset);
-      if (EOK != common::huge_memcpy_s(data_info->data_.data(), data_info->data_.size(),
-                                       static_cast<uint8_t *>(tensor_info->data_c()) + offset,
-                                       tensor_info->Size() - offset)) {
+      if (EOK != common::huge_memcpy(data_info->data_.data(), data_info->data_.size(),
+                                     static_cast<uint8_t *>(tensor_info->data_c()) + offset,
+                                     tensor_info->Size() - offset)) {
         MS_LOG(ERROR) << "memcpy_s failed.";
         return RET_ERROR;
       }
@@ -278,9 +281,9 @@ int FetchFromDefaultParam(const ParameterPtr &param_node, const converter::FmkTy
     if (data_type != kObjectTypeTensorType) {
       if (copy_data) {
         data_info->data_.resize(tensor_info->Size() - offset);
-        if (EOK != common::huge_memcpy_s(data_info->data_.data(), data_info->data_.size(),
-                                         static_cast<uint8_t *>(tensor_info->data_c()) + offset,
-                                         tensor_info->Size() - offset)) {
+        if (EOK != common::huge_memcpy(data_info->data_.data(), data_info->data_.size(),
+                                       static_cast<uint8_t *>(tensor_info->data_c()) + offset,
+                                       tensor_info->Size() - offset)) {
           MS_LOG(ERROR) << "memcpy_s failed.";
           return RET_ERROR;
         }

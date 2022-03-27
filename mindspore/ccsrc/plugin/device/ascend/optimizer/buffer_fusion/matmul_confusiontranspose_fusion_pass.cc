@@ -23,8 +23,12 @@
 
 namespace mindspore {
 namespace opt {
+namespace {
+constexpr auto kAttrTransposeX2 = "transpose_x2";
+}  // namespace
+
 void MatmulConfusionTranposeFusionPass::MatchMatmulConfusionTranpose(const CNodePtr &cnode,
-                                                                     const session::KernelGraph & /* kernel_graph */,
+                                                                     const session::KernelGraph &,
                                                                      FusedNodeRecord *candidate_fusion) {
   MS_EXCEPTION_IF_NULL(cnode);
   MS_EXCEPTION_IF_NULL(candidate_fusion);
@@ -32,6 +36,9 @@ void MatmulConfusionTranposeFusionPass::MatchMatmulConfusionTranpose(const CNode
   MS_EXCEPTION_IF_NULL(matmul);
   if (matmul->isa<CNode>() && (common::AnfAlgo::CheckPrimitiveType(matmul, prim::kPrimMatMul) ||
                                common::AnfAlgo::CheckPrimitiveType(matmul, prim::kPrimBatchMatMul))) {
+    if (common::AnfAlgo::GetBooleanAttr(matmul, kAttrTransposeX2) == true) {
+      return;
+    }
     mindspore::HashSet<AnfNodePtr> record{cnode, matmul};
     candidate_fusion->push_back(record);
     SetRecordFusionId(record);

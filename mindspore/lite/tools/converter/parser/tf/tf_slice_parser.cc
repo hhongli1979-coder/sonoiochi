@@ -23,14 +23,14 @@
 
 namespace mindspore {
 namespace lite {
-ops::PrimitiveC *TFSliceParser::Parse(const tensorflow::NodeDef &tf_op,
-                                      const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
-                                      std::vector<std::string> *inputs, int *output_size) {
+PrimitiveCPtr TFSliceParser::Parse(const tensorflow::NodeDef &tf_op,
+                                   const std::map<string, const tensorflow::NodeDef *> &tf_node_map,
+                                   std::vector<std::string> *inputs, int *output_size) {
   auto prim = std::make_unique<ops::SliceFusion>();
   MS_CHECK_TRUE_RET(prim != nullptr, nullptr);
   // begin
   tensorflow::AttrValue attr_value;
-  auto begin_node = GetConstInputNode(tf_node_map, tf_op.input(1));
+  auto begin_node = GetConstInputNode(tf_node_map, tf_op.input(SECOND_INPUT));
   if (begin_node != nullptr) {
     if (!TensorFlowUtils::FindAttrValue(*begin_node, "value", &attr_value)) {
       MS_LOG(ERROR) << "The value attr should be specified";
@@ -68,7 +68,7 @@ ops::PrimitiveC *TFSliceParser::Parse(const tensorflow::NodeDef &tf_op,
     }
   }
 
-  return prim.release();
+  return prim->GetPrim();
 }
 TFNodeRegistrar g_tfSliceParser("Slice", new TFSliceParser());
 }  // namespace lite

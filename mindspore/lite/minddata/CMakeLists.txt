@@ -144,6 +144,7 @@ if(MSLITE_MINDDATA_IMPLEMENT STREQUAL "full")
         ${MINDDATA_DIR}/engine/ir/datasetops/repeat_node.cc
         ${MINDDATA_DIR}/engine/ir/datasetops/project_node.cc
         ${MINDDATA_DIR}/engine/ir/datasetops/shuffle_node.cc
+        ${MINDDATA_DIR}/engine/ir/datasetops/skip_node.cc
         ${MINDDATA_DIR}/engine/ir/datasetops/source/album_node.cc
         ${MINDDATA_DIR}/engine/ir/datasetops/source/mnist_node.cc
         ${MINDDATA_DIR}/engine/ir/datasetops/source/samplers/distributed_sampler_ir.cc
@@ -152,6 +153,7 @@ if(MSLITE_MINDDATA_IMPLEMENT STREQUAL "full")
         ${MINDDATA_DIR}/engine/ir/datasetops/source/samplers/random_sampler_ir.cc
         ${MINDDATA_DIR}/engine/ir/datasetops/source/samplers/samplers_ir.cc
         ${MINDDATA_DIR}/engine/ir/datasetops/source/samplers/sequential_sampler_ir.cc
+        ${MINDDATA_DIR}/engine/ir/datasetops/source/samplers/skip_first_epoch_sampler_ir.cc
         ${MINDDATA_DIR}/engine/ir/datasetops/source/samplers/subset_random_sampler_ir.cc
         ${MINDDATA_DIR}/engine/ir/datasetops/source/samplers/subset_sampler_ir.cc
         ${MINDDATA_DIR}/engine/ir/datasetops/source/samplers/weighted_random_sampler_ir.cc
@@ -161,6 +163,7 @@ if(MSLITE_MINDDATA_IMPLEMENT STREQUAL "full")
         ${MINDDATA_DIR}/engine/datasetops/device_queue_op.cc
         ${MINDDATA_DIR}/engine/datasetops/project_op.cc
         ${MINDDATA_DIR}/engine/datasetops/shuffle_op.cc
+        ${MINDDATA_DIR}/engine/datasetops/skip_op.cc
         ${MINDDATA_DIR}/engine/datasetops/pipeline_op.cc
         ${MINDDATA_DIR}/engine/datasetops/batch_op.cc
         ${MINDDATA_DIR}/engine/datasetops/map_op/map_op.cc
@@ -170,12 +173,14 @@ if(MSLITE_MINDDATA_IMPLEMENT STREQUAL "full")
         ${MINDDATA_DIR}/engine/datasetops/source/mappable_leaf_op.cc
 
         ${MINDDATA_DIR}/engine/datasetops/source/io_block.cc
+        ${MINDDATA_DIR}/engine/opt/pre/add_skip_pass.cc
         ${MINDDATA_DIR}/engine/opt/pre/getter_pass.cc
         ${MINDDATA_DIR}/engine/opt/pre/input_validation_pass.cc
         ${MINDDATA_DIR}/engine/opt/pre/cache_validation_pass.cc
         ${MINDDATA_DIR}/engine/opt/pre/node_removal_pass.cc
         ${MINDDATA_DIR}/engine/opt/pre/epoch_ctrl_pass.cc
         ${MINDDATA_DIR}/engine/opt/pre/deep_copy_pass.cc
+        ${MINDDATA_DIR}/engine/opt/pre/skip_pushdown_pass.cc
         ${MINDDATA_DIR}/engine/opt/post/auto_worker_pass.cc
         ${MINDDATA_DIR}/engine/opt/pass.cc
         ${MINDDATA_DIR}/engine/perf/auto_tune.cc
@@ -190,6 +195,7 @@ if(MSLITE_MINDDATA_IMPLEMENT STREQUAL "full")
         ${MINDDATA_DIR}/engine/datasetops/source/sampler/pk_sampler.cc
         ${MINDDATA_DIR}/engine/datasetops/source/sampler/random_sampler.cc
         ${MINDDATA_DIR}/engine/datasetops/source/sampler/sequential_sampler.cc
+        ${MINDDATA_DIR}/engine/datasetops/source/sampler/skip_first_epoch_sampler.cc
         ${MINDDATA_DIR}/engine/datasetops/source/sampler/subset_random_sampler.cc
         ${MINDDATA_DIR}/engine/datasetops/source/sampler/weighted_random_sampler.cc
         ${MINDDATA_DIR}/engine/runtime_context.cc
@@ -212,6 +218,7 @@ if(MSLITE_MINDDATA_IMPLEMENT STREQUAL "full")
         ${MINDDATA_DIR}/kernels/image/crop_op.cc
         ${MINDDATA_DIR}/kernels/image/decode_op.cc
         ${MINDDATA_DIR}/kernels/image/gaussian_blur_op.cc
+        ${MINDDATA_DIR}/kernels/image/hwc_to_chw_op.cc
         ${MINDDATA_DIR}/kernels/image/normalize_op.cc
         ${MINDDATA_DIR}/kernels/image/resize_op.cc
         ${MINDDATA_DIR}/kernels/image/resize_preserve_ar_op.cc
@@ -358,6 +365,7 @@ elseif(MSLITE_MINDDATA_IMPLEMENT STREQUAL "wrapper")
             ${MINDDATA_DIR}/kernels/image/lite_image_utils.cc
             ${MINDDATA_DIR}/kernels/image/center_crop_op.cc
             ${MINDDATA_DIR}/kernels/image/crop_op.cc
+            ${MINDDATA_DIR}/kernels/image/hwc_to_chw_op.cc
             ${MINDDATA_DIR}/kernels/image/normalize_op.cc
             ${MINDDATA_DIR}/kernels/image/resize_op.cc
             ${MINDDATA_DIR}/kernels/image/resize_preserve_ar_op.cc

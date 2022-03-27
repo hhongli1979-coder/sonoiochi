@@ -20,10 +20,11 @@ A collection of operators to build neural networks or to compute functions.
 """
 
 from ..function.math_func import (remainder)
+from ..function.array_func import (unique)
 from . import _quant_ops
 from ._embedding_cache_ops import (CacheSwapTable, UpdateCache, MapCacheIdx, SubAndFilter,
                                    MapUniform, DynamicAssign, PadAndShift)
-from ._inner_ops import (MatmulDDS, DSDMatmul, NonZero)
+from ._inner_ops import (FillV2, MatmulDDS, DSDMatmul, NonZero)
 from ._quant_ops import *
 from ._thor_ops import (CusBatchMatMul, CusCholeskyTrsm, CusFusedAbsMax1, CusImg2Col, CusMatMulCubeDenseLeft,
                         CusMatMulCubeFraczRightMul, CusMatMulCube, CusMatrixCombine, CusTranspose02314,
@@ -129,6 +130,7 @@ from .sponge_update_ops import (ConstrainForceCycleWithVirial, RefreshUintCrd, L
 
 __all__ = [
     'remainder',
+    'unique',
     'HSVToRGB',
     'CeLU',
     'Ger',
@@ -172,6 +174,7 @@ __all__ = [
     'Conv3D',
     'Conv2DTranspose',
     'Conv3DTranspose',
+    'FillV2',
     'Flatten',
     'MaxPoolWithArgmax',
     'BNTrainingReduce',

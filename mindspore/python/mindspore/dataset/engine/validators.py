@@ -22,6 +22,7 @@ import re
 from functools import wraps
 
 import numpy as np
+from mindspore import log
 from mindspore._c_expression import typing
 from ..core.validator_helpers import parse_user_args, type_check, type_check_list, check_value, \
     INT32_MAX, check_valid_detype, check_dir, check_file, check_sampler_shuffle_shard_options, \
@@ -258,6 +259,35 @@ def check_iwslt2017_dataset(method):
     return new_method
 
 
+def check_kittidataset(method):
+    """A wrapper that wraps a parameter checker around the original Dataset(KITTIDataset)."""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        _, param_dict = parse_user_args(method, *args, **kwargs)
+
+        nreq_param_int = ['num_samples', 'num_parallel_workers', 'num_shards', 'shard_id']
+        nreq_param_bool = ['shuffle', 'decode']
+
+        dataset_dir = param_dict.get('dataset_dir')
+        check_dir(dataset_dir)
+
+        usage = param_dict.get('usage')
+        if usage is not None:
+            check_valid_str(usage, ["train", "test"], "usage")
+
+        validate_dataset_param_value(nreq_param_int, param_dict, int)
+        validate_dataset_param_value(nreq_param_bool, param_dict, bool)
+        check_sampler_shuffle_shard_options(param_dict)
+
+        cache = param_dict.get('cache')
+        check_cache_option(cache)
+
+        return method(self, *args, **kwargs)
+
+    return new_method
+
+
 def check_lsun_dataset(method):
     """A wrapper that wraps a parameter checker around the original Dataset(LSUNDataset)."""
 
@@ -319,6 +349,30 @@ def check_mnist_cifar_dataset(method):
         validate_dataset_param_value(nreq_param_int, param_dict, int)
         validate_dataset_param_value(nreq_param_bool, param_dict, bool)
 
+        check_sampler_shuffle_shard_options(param_dict)
+
+        cache = param_dict.get('cache')
+        check_cache_option(cache)
+
+        return method(self, *args, **kwargs)
+
+    return new_method
+
+
+def check_omniglotdataset(method):
+    """A wrapper that wraps a parameter checker around the original Dataset(OmniglotDataset)."""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        _, param_dict = parse_user_args(method, *args, **kwargs)
+
+        nreq_param_int = ['num_samples', 'num_parallel_workers', 'num_shards', 'shard_id']
+        nreq_param_bool = ['shuffle', 'background', 'decode']
+        dataset_dir = param_dict.get('dataset_dir')
+        check_dir(dataset_dir)
+
+        validate_dataset_param_value(nreq_param_int, param_dict, int)
+        validate_dataset_param_value(nreq_param_bool, param_dict, bool)
         check_sampler_shuffle_shard_options(param_dict)
 
         cache = param_dict.get('cache')
@@ -2755,6 +2809,63 @@ def check_multi30k_dataset(method):
 
         validate_dataset_param_value(nreq_param_int, param_dict, int)
         validate_dataset_param_value(nreq_param_bool, param_dict, bool)
+
+        check_sampler_shuffle_shard_options(param_dict)
+
+        return method(self, *args, **kwargs)
+
+    return new_method
+
+
+def deprecated(version, substitute=None):
+    """deprecated warning
+
+    Args:
+        version (str): version that the operator or function is deprecated.
+        substitute (str): the substitute name for deprecated operator or function.
+    """
+
+    def decorate(func):
+        def wrapper(*args, **kwargs):
+            name = func.__name__
+            message = f"'{name}' is deprecated from version {version} and will be removed in a future version. "
+            if substitute:
+                message += f"Use '{substitute}' instead."
+            log.warning(message)
+            ret = func(*args, **kwargs)
+            return ret
+
+        return wrapper
+
+    return decorate
+
+
+def check_obsminddataset(method):
+    """A wrapper that wraps a parameter checker around the original Dataset(OBSMindDataset)."""
+
+    @wraps(method)
+    def new_method(self, *args, **kwargs):
+        _, param_dict = parse_user_args(method, *args, **kwargs)
+
+        nreq_param_int = ['num_shards', 'shard_id']
+        nreq_param_list = ['columns_list']
+        nreq_param_bool = ['shard_equal_rows']
+        nreq_param_str = ['server', 'ak', 'sk', 'sync_obs_path']
+
+        dataset_files = param_dict.get('dataset_files')
+        type_check(dataset_files, (list,), "dataset_files")
+        for dataset_file in dataset_files:
+            if not isinstance(dataset_file, str):
+                raise TypeError("Item of dataset files is not of type [{}], but got {}.".format(type(''),
+                                                                                                type(dataset_file)))
+        validate_dataset_param_value(nreq_param_int, param_dict, int)
+        validate_dataset_param_value(nreq_param_list, param_dict, list)
+        validate_dataset_param_value(nreq_param_bool, param_dict, bool)
+        validate_dataset_param_value(nreq_param_str, param_dict, str)
+
+        server = param_dict.get('server')
+        if not server.startswith(('http://', 'https://')):
+            raise ValueError("server should be a str that starts with http:// or https://, but got {}.".format(server))
 
         check_sampler_shuffle_shard_options(param_dict)
 

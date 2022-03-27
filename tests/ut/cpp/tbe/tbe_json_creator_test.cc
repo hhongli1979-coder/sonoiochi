@@ -17,7 +17,7 @@
 #include "utils/ms_context.h"
 #include "common/backend_common_test.h"
 #include "common/py_func_graph_fetcher.h"
-#include "debug/anf_ir_dump.h"
+#include "include/common/debug/anf_ir_dump.h"
 #include "kernel/kernel.h"
 #include "runtime/device/kernel_info.h"
 #include "backend/common/optimizer/optimizer.h"
@@ -120,11 +120,11 @@ TEST_F(TestHWTBEJsonCreator, test_tbe_single_conv2d_backprop_filter) {
   auto tbe_json_creator_build = std::make_shared<BuildTbeJsonCreator>();
   nlohmann::json kernel_json;
   EXPECT_TRUE(tbe_json_creator_select->GenJson(conv2d_backprop_filter, &kernel_json));
-  EXPECT_EQ(tbe_json_creator_select->GetJsonHash(), 751738472046426254U);
+  EXPECT_EQ(tbe_json_creator_select->GetJsonHash(), 3927968868169541779U);
   EXPECT_TRUE(tbe_json_creator_check->GenJson(conv2d_backprop_filter, &kernel_json));
-  EXPECT_EQ(tbe_json_creator_check->GetJsonHash(), 8516089404045447470U);
+  EXPECT_EQ(tbe_json_creator_check->GetJsonHash(), 5438793620486689761U);
   EXPECT_TRUE(tbe_json_creator_build->GenJson(conv2d_backprop_filter, &kernel_json));
-  EXPECT_EQ(tbe_json_creator_build->GetJsonHash(), 8516089404045447470U);
+  EXPECT_EQ(tbe_json_creator_build->GetJsonHash(), 5438793620486689761U);
 }
 
 TEST_F(TestHWTBEJsonCreator, test_tbe_single_dynamic_rnn) {
@@ -304,7 +304,7 @@ TEST_F(TestHWTBEJsonCreator, test_tbe_fusion_common) {
     }
   }
 
-  FusionScopeInfo fusion_scope_info(0, full_name, input_nodes, compute_nodes, {});
+  FusionScopeInfo fusion_scope_info(0, full_name, "", input_nodes, compute_nodes, {});
   nlohmann::json fusion_json;
   auto tbe_json_creator = std::make_shared<FusionBuildTbeJsonCreator>();
   EXPECT_TRUE(tbe_json_creator->GenJson(fusion_scope_info, &fusion_json));
@@ -364,7 +364,7 @@ TEST_F(TestHWTBEJsonCreator, test_fusion_add_conv2d) {
     }
   }
 
-  FusionScopeInfo fusion_scope_info(0, full_name, input_nodes, compute_nodes, {});
+  FusionScopeInfo fusion_scope_info(0, full_name, "", input_nodes, compute_nodes, {});
   nlohmann::json fusion_json;
   auto tbe_json_creator = std::make_shared<FusionBuildTbeJsonCreator>();
   EXPECT_TRUE(tbe_json_creator->GenJson(fusion_scope_info, &fusion_json));

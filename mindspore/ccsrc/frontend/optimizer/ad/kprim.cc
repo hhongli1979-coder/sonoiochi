@@ -38,12 +38,13 @@
 #include "include/common/utils/primitive_utils.h"
 #include "utils/ms_context.h"
 #include "utils/info.h"
-#include "debug/trace.h"
-#include "debug/common.h"
-#include "debug/dump_proto.h"
+#include "pipeline/jit/debug/trace.h"
+#include "include/common/debug/common.h"
+#include "include/common/debug/dump_proto.h"
 #include "mindspore/core/load_mindir/load_model.h"
 #include "utils/system/sha256.h"
 #include "utils/file_utils.h"
+#include "utils/anf_utils.h"
 
 namespace mindspore {
 namespace ad {
@@ -522,6 +523,16 @@ std::vector<NodeDebugInfoPtr> GeneratePrimalDebugInfo(const ValueNodePtr &value_
   return primal_debug_infos;
 }
 
+void SetDumpFlag(const PrimitivePtr &prim, const FuncGraphPtr &bprop_fg) {
+  if (prim == nullptr || bprop_fg == nullptr) {
+    return;
+  }
+  auto attr = prim->GetAttr(kAttrDump);
+  if (attr != nullptr && attr->isa<StringImm>() && attr->cast<StringImmPtr>()->value() == kValueTrue) {
+    bprop_fg->set_flag(FUNC_GRAPH_FLAG_DUMP, true);
+  }
+}
+
 FuncGraphPtr KPrim::KPrimitive(const CNodePtr &cnode, const ValueNodePtr &value_node,
                                const pipeline::ResourceBasePtr &resources) {
   if (!IsValueNode<Primitive>(value_node)) {
@@ -552,6 +563,7 @@ FuncGraphPtr KPrim::KPrimitive(const CNodePtr &cnode, const ValueNodePtr &value_
     bprop_fg = GetPrimBprop(prim, value_node, resources);
   }
 
+  SetDumpFlag(prim, bprop_fg);
   AdjustForAutoMonad(prim, bprop_fg);
   mindspore::HashMap<std::string, ValuePtr> primal_attrs;
   std::vector<NodeDebugInfoPtr> primal_debug_infos = GeneratePrimalDebugInfo(value_node, resources);
@@ -637,7 +649,7 @@ AnfNodePtr KPrim::BuildOutput(const FuncGraphPtr &bprop_fg, const FuncGraphPtr &
 }
 
 static void TransformNormalArgs(const FuncGraphManagerPtr &mng, const FuncGraphPtr &bprop_fg, const FuncGraphPtr &outer,
-                                std::vector<AnfNodePtr> *const transf_args) {
+                                std::vector<AnfNodePtr> *transf_args) {
   // bprop_fg has been checked in caller
   // transform except the last 2 parameters: out, dout.
   const size_t last_parameter_sizes = 2;
@@ -655,7 +667,7 @@ static void TransformNormalArgs(const FuncGraphManagerPtr &mng, const FuncGraphP
 }
 void KPrim::TransformArgsForPrimitive(const FuncGraphManagerPtr &mng, const FuncGraphPtr &bprop_fg,
                                       const PrimitivePtr &primitive, const FuncGraphPtr &outer,
-                                      std::vector<AnfNodePtr> *const transf_args) {
+                                      std::vector<AnfNodePtr> *transf_args) {
   MS_EXCEPTION_IF_NULL(mng);
   TransformNormalArgs(mng, bprop_fg, outer, transf_args);
   // Fprop_fg for Primitive with side effect should append extra U or IO monad parameter.
@@ -675,7 +687,7 @@ void KPrim::TransformArgsForPrimitive(const FuncGraphManagerPtr &mng, const Func
 template <typename T>
 void KPrim::TransformArgsForFuncGraph(const FuncGraphManagerPtr &mng, const FuncGraphPtr &bprop_fg,
                                       const T &current_primal_fg, const FuncGraphPtr &outer,
-                                      std::vector<AnfNodePtr> *const transf_args) {
+                                      std::vector<AnfNodePtr> *transf_args) {
   MS_EXCEPTION_IF_NULL(mng);
   TransformNormalArgs(mng, bprop_fg, outer, transf_args);
   constexpr size_t need_filter_size = 2;

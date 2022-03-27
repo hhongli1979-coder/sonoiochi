@@ -27,6 +27,7 @@ set(DATASET_ENGINE_DATASETOPS_SOURCE_SRC_FILES
     imdb_op.cc
     iwslt_op.cc
     io_block.cc
+    kitti_op.cc
     kmnist_op.cc
     lfw_op.cc
     libri_tts_op.cc
@@ -36,6 +37,7 @@ set(DATASET_ENGINE_DATASETOPS_SOURCE_SRC_FILES
     mnist_op.cc
     multi30k_op.cc
     nonmappable_leaf_op.cc
+    omniglot_op.cc
     penn_treebank_op.cc
     photo_tour_op.cc
     places365_op.cc

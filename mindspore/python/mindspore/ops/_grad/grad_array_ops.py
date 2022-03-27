@@ -35,7 +35,7 @@ reduce_sum = P.ReduceSum()
 unsorted_segment_sum = P.UnsortedSegmentSum()
 transpose = P.Transpose()
 shape_op = P.Shape()
-dyn_shape_op = P.DynamicShape()
+dyn_shape_op = P.TensorShape()
 reshape = P.Reshape()
 size_op = P.Size()
 invert_permutation = P.InvertPermutation()
@@ -145,7 +145,16 @@ def get_bprop_shape(self):
 
 @bprop_getters.register(P.DynamicShape)
 def get_bprop_dynamicshape(self):
-    """Generate bprop for Shape"""
+    """Generate bprop for DynamicShape"""
+
+    def bprop(x, out, dout):
+        return (zeros_like(x),)
+
+    return bprop
+
+@bprop_getters.register(P.TensorShape)
+def get_bprop_tensorshape(self):
+    """Generate bprop for TensorShape"""
 
     def bprop(x, out, dout):
         return (zeros_like(x),)
@@ -208,6 +217,8 @@ def get_bprop_squeeze(self):
 
     def bprop(x, out, dout):
         shapex = shape_op(x)
+        if is_shape_unknown(shapex):
+            shapex = dyn_shape_op(x)
         return (reshape(dout, shapex),)
 
     return bprop

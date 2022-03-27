@@ -17,6 +17,7 @@
 #include "ops/layer_norm.h"
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
+#include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
@@ -35,6 +36,7 @@ ShapeVector CalLayerNormMeanAndVarShape(int64_t begin_norm_axis, const ShapeVect
 }
 }  // namespace
 
+MIND_API_BASE_IMPL(LayerNorm, PrimitiveC, BaseOperator);
 AbstractBasePtr LayerNormInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                const std::vector<AbstractBasePtr> &input_args) {
   // Inputs: three tensors(x, gamma, beta).
@@ -56,7 +58,7 @@ AbstractBasePtr LayerNormInfer(const abstract::AnalysisEnginePtr &, const Primit
   auto const &input_shape_list = input_shape->shape();
   const size_t input_rank = input_shape_list.size();
   if (input_rank == 0) {
-    MS_LOG(EXCEPTION) << "input_rank should not be zero";
+    MS_LOG(EXCEPTION) << "For '" << op_name << "', input_rank should not be zero, but got " << input_rank;
   }
 
   // begin_norm_axis and begin_params_axis should be smaller than the size of input_x and >= -1
@@ -91,14 +93,15 @@ AbstractBasePtr LayerNormInfer(const abstract::AnalysisEnginePtr &, const Primit
   if ((begin_params_axis_u > input_shape_list.size()) ||
       (gamma_shape_list.size() + begin_params_axis_u < input_shape_list.size()) ||
       (beta_shape_list.size() + begin_params_axis_u < input_shape_list.size())) {
-    MS_LOG(EXCEPTION) << "Gamma and beta shape get wrong size.";
+    MS_LOG(EXCEPTION) << "For '" << op_name << "', Gamma and beta shape get wrong size.";
   }
   for (size_t i = begin_params_axis_u; i < input_shape_list.size(); ++i) {
     size_t gamma_beta_shape_dim = i - begin_params_axis_u;
     if ((gamma_shape_list[gamma_beta_shape_dim] != input_shape_list[i]) ||
         (beta_shape_list[gamma_beta_shape_dim] != input_shape_list[i])) {
-      MS_LOG(EXCEPTION) << "Gamma or beta shape not match input shape, input_shape=" << input_shape->ToString()
-                        << ", gamma_shape=" << gamma_shape->ToString() << ", beta_shape=" << beta_shape->ToString();
+      MS_LOG(EXCEPTION) << "For '" << op_name << "', Gamma or beta shape should match input shape, but got input_shape="
+                        << input_shape->ToString() << ", gamma_shape=" << gamma_shape->ToString()
+                        << ", beta_shape=" << beta_shape->ToString();
     }
   }
 
@@ -128,12 +131,12 @@ void LayerNorm::Init(const int64_t begin_norm_axis, const int64_t begin_params_a
   this->set_epsilon(epsilon);
 }
 void LayerNorm::set_begin_norm_axis(const int64_t begin_norm_axis) {
-  (void)this->AddAttr(kBeginNormAxis, MakeValue(begin_norm_axis));
+  (void)this->AddAttr(kBeginNormAxis, api::MakeValue(begin_norm_axis));
 }
 void LayerNorm::set_begin_params_axis(const int64_t begin_params_axis) {
-  (void)this->AddAttr(kBeginParamsAxis, MakeValue(begin_params_axis));
+  (void)this->AddAttr(kBeginParamsAxis, api::MakeValue(begin_params_axis));
 }
-void LayerNorm::set_epsilon(const float epsilon) { (void)this->AddAttr(kEpsilon, MakeValue(epsilon)); }
+void LayerNorm::set_epsilon(const float epsilon) { (void)this->AddAttr(kEpsilon, api::MakeValue(epsilon)); }
 
 int64_t LayerNorm::get_begin_norm_axis() const {
   auto value_ptr = this->GetAttr(kBeginNormAxis);

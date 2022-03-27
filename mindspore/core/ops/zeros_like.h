@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -19,25 +19,24 @@
 #include <memory>
 #include <vector>
 
-#include "ops/primitive_c.h"
-#include "abstract/abstract_value.h"
-#include "utils/check_convert_utils.h"
+#include "ops/base_operator.h"
+#include "mindapi/base/types.h"
 
 namespace mindspore {
 namespace ops {
+constexpr auto kNameZerosLike = "ZerosLike";
+
 /// \brief Creates a new tensor. Refer to Python API @ref mindspore.ops.ZerosLike for more details.
-class MS_CORE_API ZerosLike : public PrimitiveC {
+class MIND_API ZerosLike : public BaseOperator {
  public:
+  MIND_API_BASE_MEMBER(ZerosLike);
   /// \brief Constructor.
-  ZerosLike() : PrimitiveC(prim::kPrimZerosLike->name()) { InitIOName({"x"}, {"y"}); }
-  /// \brief Destructor.
-  ~ZerosLike() = default;
-  MS_DECLARE_PARENT(ZerosLike, PrimitiveC);
+  ZerosLike() : BaseOperator(kNameZerosLike) { InitIOName({"x"}, {"y"}); }
   /// \brief Init.
   void Init() const {}
 };
-AbstractBasePtr ZerosLikeInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                               const std::vector<AbstractBasePtr> &input_args);
+abstract::AbstractBasePtr ZerosLikeInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                         const std::vector<abstract::AbstractBasePtr> &input_args);
 }  // namespace ops
 }  // namespace mindspore
 

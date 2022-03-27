@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -52,7 +52,7 @@ std::set<string> kSkipOpNames = {
 
 // opname, input idx
 std::map<string, uint32_t> kAggregatesOpNames = {
-  {kConv2DBackpropInputOpName, 0}, {kmaxPoolGradOpName, 2}, {kBatchNormGradWithAddAndActivation, 0}};
+  {kConv2DBackpropInputOpName, 0}, {kMaxPoolGradOpName, 2}, {kBatchNormGradWithAddAndActivation, 0}};
 
 constexpr size_t inplace_node_size = 2;
 
@@ -72,7 +72,7 @@ bool ExistRoute(const CNodePtr &src, const CNodePtr &dst) {
     return true;
   }
 
-  size_t seen = NewSeenGeneration();
+  auto seen = NewSeenGeneration();
   std::queue<CNodePtr> to_do;
   to_do.push(dst);
   while (!to_do.empty()) {
@@ -151,12 +151,12 @@ void CopyKernelInfo(AnfNodePtr src, AnfNodePtr dst) {
   AnfAlgo::SetSelectKernelBuildInfo(build_info, dst.get());
   size_t output_num = common::AnfAlgo::GetOutputTensorNum(src);
   std::vector<TypeId> types;
-  std::vector<std::vector<size_t>> shapes;
+  std::vector<BaseShapePtr> shapes;
   for (size_t i = 0; i < output_num; i++) {
     types.emplace_back(common::AnfAlgo::GetOutputInferDataType(src, i));
-    shapes.emplace_back(common::AnfAlgo::GetOutputInferShape(src, i));
+    shapes.emplace_back(common::AnfAlgo::GetOutputDetailShape(src, i));
   }
-  common::AnfAlgo::SetOutputInferTypeAndShape(types, shapes, dst.get());
+  common::AnfAlgo::SetOutputTypeAndDetailShape(types, shapes, dst.get());
 }
 
 void CheckInplaceNodeInputs(std::vector<AnfNodeIndex> *inplace_node, size_t cover_index, const FuncGraphPtr &graph) {

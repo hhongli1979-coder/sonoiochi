@@ -37,6 +37,7 @@
 #include "include/common/utils/contract.h"
 #include "utils/anf_utils.h"
 #include "backend/common/session/kernel_graph.h"
+#include "include/backend/visible.h"
 
 namespace mindspore {
 namespace session {
@@ -45,29 +46,7 @@ using DeviceAddressPtr = device::DeviceAddressPtr;
 using Address = kernel::Address;
 using AddressPtr = kernel::AddressPtr;
 
-class OpRuntimeInfo {
- public:
-  OpRuntimeInfo(std::vector<std::string> output_format, std::vector<TypeId> output_type,
-                std::vector<size_t> output_tensor_size)
-      : output_format_(std::move(output_format)),
-        output_type_(std::move(output_type)),
-        output_tensor_size_(std::move(output_tensor_size)) {}
-  ~OpRuntimeInfo() = default;
-
-  // Key for user data.
-  constexpr static char key[] = "OpRuntimeInfo";
-
-  std::string output_format(size_t index) const;
-  TypeId output_type(size_t index) const;
-  size_t output_tensor_size(size_t index) const;
-
- private:
-  std::vector<std::string> output_format_;
-  std::vector<TypeId> output_type_;
-  std::vector<size_t> output_tensor_size_;
-};
-
-class AnfRuntimeAlgorithm {
+class BACKEND_EXPORT AnfRuntimeAlgorithm {
  public:
   static AnfNodePtr MakeMonadValueNode(const KernelGraphPtr &kg);
   static void KeepOrder(const KernelGraphPtr &kg, const AnfNodePtr &former, const AnfNodePtr &latter);
@@ -147,6 +126,9 @@ class AnfRuntimeAlgorithm {
   static void SetFusionType(const AnfNodePtr &node, const kernel::FusionType &type);
   static void SetOutputDataDesc(const AnfNodePtr &node, const std::vector<nlohmann::json> &desc);
   static std::vector<nlohmann::json> GetOutputDataDesc(const AnfNodePtr &node);
+  // core type
+  static void SetCoreType(const AnfNodePtr &node, const std::string &core_type);
+  static std::string GetCoreType(const AnfNodePtr &node);
   // set select kernel_build_info
   static void SetSelectKernelBuildInfo(const kernel::KernelBuildInfoPtr &select_kernel_build_info, AnfNode *node);
   // get select kernel_build_info

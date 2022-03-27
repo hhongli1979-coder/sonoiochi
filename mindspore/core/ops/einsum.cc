@@ -24,6 +24,8 @@
 #include "ir/dtype/tensor_type.h"
 #include "utils/check_convert_utils.h"
 #include "abstract/primitive_infer_map.h"
+#include "mindapi/src/helper.h"
+
 namespace mindspore {
 namespace ops {
 namespace {
@@ -50,9 +52,8 @@ static void seg_left_equation(const std::string &left_equation, const std::strin
       (*element_count)[char_to_index(label)] += 1;
     } else if (label == '.') {
       if (found_ell) {
-        MS_EXCEPTION(ValueError)
-          << "For " << prim_name
-          << ", each operand can contain contain only one ellipsis, but it has been found again.";
+        MS_EXCEPTION(ValueError) << "For '" << prim_name
+                                 << "', each operand can contain only one ellipsis, but it has been found again.";
       }
       if (idx + kEinsumEllLen - 1 >= left_equation.length() || left_equation[idx + 1] != label ||
           left_equation[idx + kEinsumEllLen - 1] != label) {
@@ -218,9 +219,10 @@ static void element_map_shape(const std::string &prim_name, const std::vector<st
 }
 }  // namespace
 
+MIND_API_BASE_IMPL(Einsum, PrimitiveC, BaseOperator);
 void Einsum::Init(const std::string &equation) { this->set_equation(equation); }
 
-void Einsum::set_equation(const std::string &equation) { (void)this->AddAttr(kEquation, MakeValue(equation)); }
+void Einsum::set_equation(const std::string &equation) { (void)this->AddAttr(kEquation, api::MakeValue(equation)); }
 
 std::string Einsum::get_equation() const {
   auto value_ptr = this->GetAttr(kEquation);

@@ -32,8 +32,8 @@ from mindspore._checkparam import Rel, Validator
 from ..cell import Cell
 from .activation import get_activation
 
-__all__ = ['Dropout', 'Flatten', 'Dense', 'ClipByNorm', 'Norm', 'OneHot', 'Pad', 'Unfold',
-           'Tril', 'Triu', 'ResizeBilinear', 'MatrixDiag', 'MatrixDiagPart', 'MatrixSetDiag', 'L1Regularizer', 'Roll']
+__all__ = ['Dropout', 'Flatten', 'Dense', 'ClipByNorm', 'Norm', 'OneHot', 'Pad', 'Unfold', 'Tril', 'Triu',
+           'ResizeBilinear', 'MatrixDiag', 'MatrixDiagPart', 'MatrixSetDiag', 'L1Regularizer', 'Roll']
 
 
 class L1Regularizer(Cell):
@@ -44,6 +44,8 @@ class L1Regularizer(Cell):
 
     .. math::
         \text{loss}=\lambda * \text{reduce_sum}(\text{abs}(\omega))
+
+    where :math:`\lambda` is `scale` .
 
     Note:
         scale(regularization factor) should be a number which greater than 0
@@ -851,6 +853,10 @@ class ResizeBilinear(Cell):
     r"""
     Samples the input tensor to the given size or scale_factor by using bilinear interpolate.
 
+    Args:
+        half_pixel_centers (bool): Whether half pixel center. If set to True, `align_corners` should be False.
+            Default: False.
+
     Inputs:
         - **x** (Tensor) - Tensor to be resized. Input tensor must be a 4-D tensor with shape
           :math:`(batch, channels, height, width)`, with data type of float16 or float32.
@@ -874,6 +880,9 @@ class ResizeBilinear(Cell):
         TypeError: If `size` is not one of tuple, list, None.
         TypeError: If `scale_factor` is neither int nor None.
         TypeError: If `align_corners` is not a bool.
+        TypeError: If `half_pixel_centers` is not a bool.
+        TypeError: If `align_corners` and `half_pixel_centers` are all True.
+        TypeError: If `half_pixel_centers` is True and device_target not Ascend.
         TypeError: If dtype of `x` is neither float16 nor float32.
         ValueError: If `size` and `scale_factor` are both None or not None.
         ValueError: If length of shape of `x` is not equal to 4.
@@ -900,13 +909,14 @@ class ResizeBilinear(Cell):
         (1, 1, 5, 5)
     """
 
-    def __init__(self):
+    def __init__(self, half_pixel_centers=False):
         """Initialize ResizeBilinear."""
         super(ResizeBilinear, self).__init__()
+        self.half_pixel_centers = half_pixel_centers
 
     def construct(self, x, size=None, scale_factor=None, align_corners=False):
         shape = bilinear(x.shape, size, scale_factor, align_corners, self.cls_name)
-        resize_bilinear = P.ResizeBilinear(shape, align_corners)
+        resize_bilinear = P.ResizeBilinear(shape, align_corners, self.half_pixel_centers)
         return resize_bilinear(x)
 
 
@@ -1258,7 +1268,7 @@ class MatrixDiag(Cell):
         >>> print(output)
         [[[ 1.  0.  0.]
           [ 0. -1.  0.]
-          [ 0.  0.  1.]
+          [ 0.  0.  1.]]
          [[ 1.  0.  0.]
           [ 0. -1.  0.]
           [ 0.  0.  1.]]]

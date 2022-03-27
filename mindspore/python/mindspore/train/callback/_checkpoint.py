@@ -27,6 +27,7 @@ from mindspore.train._utils import _make_directory
 from mindspore.train.serialization import save_checkpoint, _save_graph
 from mindspore.parallel._ps_context import _is_role_pserver, _get_ps_mode_rank
 from mindspore.parallel._cell_wrapper import destroy_allgather_cell
+from mindspore.parallel._recovery_context import _set_recovery_context, _get_recovery_context
 from ._callback import Callback, set_cur_net
 from ...common.tensor import Tensor
 
@@ -168,10 +169,7 @@ class CheckpointConfig:
                 not keep_checkpoint_max and not keep_checkpoint_per_n_minutes:
             raise ValueError("The input arguments 'save_checkpoint_steps', 'save_checkpoint_seconds', "
                              "'keep_checkpoint_max' and 'keep_checkpoint_per_n_minutes' can't be all None or 0.")
-
-        if not isinstance(exception_save, bool):
-            raise TypeError(f"For 'CheckpointConfig', the argument 'exception_save' should be bool, "
-                            f"but got {str(type(exception_save))}.")
+        Validator.check_bool(exception_save)
         self.exception_save = exception_save
 
         self._save_checkpoint_steps = save_checkpoint_steps
@@ -347,6 +345,8 @@ class ModelCheckpoint(Callback):
     Note:
         In the distributed training scenario, please specify different directories for each training process
         to save the checkpoint file. Otherwise, the training may fail.
+        If this callback is used in the `model` function, the checkpoint file will saved
+        parameters of the optimizer by default.
 
     Args:
         prefix (str): The prefix name of checkpoint files. Default: "CKP".
@@ -379,6 +379,9 @@ class ModelCheckpoint(Callback):
         else:
             self._directory = _cur_dir
 
+        if _get_recovery_context("enable_recovery"):
+            _set_recovery_context(ckpt_path=self._directory)
+
         if config is None:
             self._config = CheckpointConfig()
         else:
@@ -406,6 +409,13 @@ class ModelCheckpoint(Callback):
         if _is_role_pserver():
             self._prefix = "PServer_" + str(_get_ps_mode_rank()) + "_" + self._prefix
         cb_params = run_context.original_args()
+
+        # In disaster recovery scenario, the training process may be rolled back to the last step where
+        # the ckpt was successfully saved, so the _last_triggered_step should be updated.
+        if _get_recovery_context("enable_recovery") and cb_params.last_save_ckpt_step is not None:
+            self._last_triggered_step = cb_params.last_save_ckpt_step
+            cb_params.last_save_ckpt_step = None
+
         _make_directory(self._directory)
         # save graph (only once)
         if not self._graph_saved:

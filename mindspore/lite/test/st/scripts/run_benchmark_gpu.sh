@@ -125,7 +125,7 @@ echo ${basepath}
 #set -e
 
 # Example:sh run_benchmark_gpu.sh -r /home/temp_test -m /home/temp_test/models -d "8KE5T19620002408" -e arm_cpu
-while getopts "r:m:d:e:p:" opt; do
+while getopts "r:m:d:e:p:l:" opt; do
     case ${opt} in
         r)
             release_path=${OPTARG}
@@ -147,6 +147,10 @@ while getopts "r:m:d:e:p:" opt; do
             gpu_fail_not_return=${OPTARG}
             echo "gpu_fail_not_return is ${OPTARG}"
             ;;
+        l)
+            level=${OPTARG}
+            echo "level is ${OPTARG}"
+            ;;
         ?)
         echo "unknown para"
         exit 1;;
@@ -161,20 +165,24 @@ IFS="-" read -r -a file_name_array <<< "$file_name"
 version=${file_name_array[2]}
 
 # Set models config filepath
-models_caffe_gpu_fp32_config=${basepath}/../config/models_caffe_gpu_fp32.cfg
-models_caffe_gpu_fp16_config=${basepath}/../config/models_caffe_gpu_fp16.cfg
-models_mindspore_gpu_fp32_config=${basepath}/../config/models_mindspore_gpu_fp32.cfg
-models_mindspore_gpu_fp16_config=${basepath}/../config/models_mindspore_gpu_fp16.cfg
-models_onnx_gpu_fp32_config=${basepath}/../config/models_onnx_gpu_fp32.cfg
-models_onnx_gpu_fp16_config=${basepath}/../config/models_onnx_gpu_fp16.cfg
-models_tf_gpu_fp32_config=${basepath}/../config/models_tf_gpu_fp32.cfg
-models_tf_gpu_fp16_config=${basepath}/../config/models_tf_gpu_fp16.cfg
-models_tflite_gpu_fp32_config=${basepath}/../config/models_tflite_gpu_fp32.cfg
-models_tflite_gpu_fp16_config=${basepath}/../config/models_tflite_gpu_fp16.cfg
-cropper_config=${basepath}/../config/models_cropper.cfg
-models_gpu_gl_texture_fp32_config=${basepath}/../config/models_gpu_gl_texture_fp32.cfg
-models_gpu_weightquant_config=${basepath}/../config/models_weightquant_8bit_gpu.cfg
-models_mindrt_parallel_config=${basepath}/../config/models_mindrt_parallel.cfg
+config_folder="config_level0"
+if [[ ${level} == "level1" ]]; then
+    config_folder="config_level1"
+fi
+models_caffe_gpu_fp32_config=${basepath}/../${config_folder}/models_caffe_gpu_fp32.cfg
+models_caffe_gpu_fp16_config=${basepath}/../${config_folder}/models_caffe_gpu_fp16.cfg
+models_mindspore_gpu_fp32_config=${basepath}/../${config_folder}/models_mindspore_gpu_fp32.cfg
+models_mindspore_gpu_fp16_config=${basepath}/../${config_folder}/models_mindspore_gpu_fp16.cfg
+models_onnx_gpu_fp32_config=${basepath}/../${config_folder}/models_onnx_gpu_fp32.cfg
+models_onnx_gpu_fp16_config=${basepath}/../${config_folder}/models_onnx_gpu_fp16.cfg
+models_tf_gpu_fp32_config=${basepath}/../${config_folder}/models_tf_gpu_fp32.cfg
+models_tf_gpu_fp16_config=${basepath}/../${config_folder}/models_tf_gpu_fp16.cfg
+models_tflite_gpu_fp32_config=${basepath}/../${config_folder}/models_tflite_gpu_fp32.cfg
+models_tflite_gpu_fp16_config=${basepath}/../${config_folder}/models_tflite_gpu_fp16.cfg
+cropper_config=${basepath}/../${config_folder}/models_cropper.cfg
+models_gpu_gl_texture_fp32_config=${basepath}/../${config_folder}/models_gpu_gl_texture_fp32.cfg
+models_gpu_weightquant_config=${basepath}/../${config_folder}/models_weightquant_8bit_gpu.cfg
+models_mindrt_parallel_config=${basepath}/../${config_folder}/models_mindrt_parallel.cfg
 
 ms_models_path=${basepath}/ms_models
 
@@ -198,6 +206,11 @@ else
     cat ${run_converter_log_file}
     Print_Converter_Result $run_converter_result_file
     exit 1
+fi
+# Empty config file is allowed, but warning message will be shown
+if [[ $(Exist_File_In_Path ${ms_models_path} ".ms") != "true" ]]; then
+  echo "No ms model found in ${ms_models_path}, please check if config file is empty!"
+  exit 0
 fi
 
 # Write benchmark result to temp file
@@ -241,7 +254,7 @@ fi
 if [[ $backend == "all" || $backend == "gpu_gl_texture" || $backend == "cropper" ]]; then
     echo "start Run Cropper ... "
     cd ${basepath} || exit 1
-    bash ${basepath}/scripts/run_cropper.sh -r ${release_path} -d ${device_id}
+    bash ${basepath}/scripts/run_cropper.sh -r ${release_path} -d ${device_id} -l ${level}
     Run_cropper_status=$?
     # Run_cropper_PID=$!
     # sleep 1

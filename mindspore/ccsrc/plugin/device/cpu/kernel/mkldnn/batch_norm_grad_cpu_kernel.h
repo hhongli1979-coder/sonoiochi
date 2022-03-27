@@ -21,10 +21,6 @@
 
 namespace mindspore {
 namespace kernel {
-constexpr size_t SCALE_SHIFT_NUM = 2;
-constexpr size_t NC = 2;
-constexpr size_t NCHW = 4;
-
 class BatchNormGradCpuKernelMod : public MKLCpuKernelMod {
  public:
   BatchNormGradCpuKernelMod() = default;
@@ -37,6 +33,19 @@ class BatchNormGradCpuKernelMod : public MKLCpuKernelMod {
 
  protected:
   void InitInputOutputSize(const CNodePtr &kernel_node) override;
+  std::vector<KernelAttr> GetOpSupport() override {
+    static std::vector<KernelAttr> support_list = {KernelAttr()
+                                                     .AddInputAttr(kNumberTypeFloat32)
+                                                     .AddInputAttr(kNumberTypeFloat32)
+                                                     .AddInputAttr(kNumberTypeFloat32)
+                                                     .AddInputAttr(kNumberTypeFloat32)
+                                                     .AddInputAttr(kNumberTypeFloat32)
+                                                     .AddInputAttr(kNumberTypeFloat32)
+                                                     .AddOutputAttr(kNumberTypeFloat32)
+                                                     .AddOutputAttr(kNumberTypeFloat32)
+                                                     .AddOutputAttr(kNumberTypeFloat32)};
+    return support_list;
+  }
 
  private:
   float momentum{0.9};
@@ -49,19 +58,6 @@ class BatchNormGradCpuKernelMod : public MKLCpuKernelMod {
   enum workspace_list_ { SCALE_BIAS, DIFF_SCALE_BIAS };
   enum output_list_ { DX, DSCALE, DBIAS };
 };
-
-MS_REG_CPU_KERNEL(BatchNormGrad,
-                  KernelAttr()
-                    .AddInputAttr(kNumberTypeFloat32)
-                    .AddInputAttr(kNumberTypeFloat32)
-                    .AddInputAttr(kNumberTypeFloat32)
-                    .AddInputAttr(kNumberTypeFloat32)
-                    .AddInputAttr(kNumberTypeFloat32)
-                    .AddInputAttr(kNumberTypeFloat32)
-                    .AddOutputAttr(kNumberTypeFloat32)
-                    .AddOutputAttr(kNumberTypeFloat32)
-                    .AddOutputAttr(kNumberTypeFloat32),
-                  BatchNormGradCpuKernelMod)
 }  // namespace kernel
 }  // namespace mindspore
 

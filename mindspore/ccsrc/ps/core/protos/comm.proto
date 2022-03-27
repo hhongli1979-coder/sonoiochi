@@ -49,6 +49,20 @@ enum NodeCommand {
   DELETE_ACTOR_ROUTE = 16;
   // Lookup address of the actor.
   LOOKUP_ACTOR_ROUTE = 17;
+  // Send host name to scheduler.
+  SEND_HOST_NAME = 18;
+  // Query all worker nodes' host name.
+  QUERY_HOST_NAMES = 19;
+  // Send unique id used to initialize collective communication.
+  SEND_UNIQUE_ID = 20;
+  // Query unique id used to initialize collective communication.
+  QUERY_UNIQUE_ID = 21;
+  // Send the ready status to finish transform graph of computed node,
+  // used in disaster recovery mode to prevent timeout of waiting for graph transformation.
+  SEND_FINISH_TRANSFORM = 22;
+  // Query the ready status to finish transform graph of computed node,
+  // used in disaster recovery mode to prevent timeout of waiting for graph transformation.
+  QUERY_FINISH_TRANSFORM = 23;
 }
 
 enum NodeRole {
@@ -68,7 +82,18 @@ enum PersistentState {
   PREPARING_PERSIST = 1;
   READY_PERSIST = 2;
   PERSISTING = 3;
-  FINISH_PERSIST = 4; 
+  FINISH_PERSIST = 4;
+}
+
+message CollectiveMessageMeta {
+  bool enable_flag = 1;
+  uint32 send_rank_id = 2;
+  uint32 recv_rank_id = 3;
+  uint32 iteration = 4;
+  bytes weight_name = 5;
+  bytes phase = 6; // ring, gather, reduce, broadcast
+  uint32 chunk_index = 7;
+  uint32 for_index = 8;
 }
 
 message MessageMeta {
@@ -82,6 +107,8 @@ message MessageMeta {
   uint32 rank_id = 4;
   // User-defined commands
   int32 user_cmd = 5;
+
+  CollectiveMessageMeta collective_meta = 6;
 }
 
 message RegisterMessage {
@@ -104,6 +131,9 @@ message HeartbeatMessage {
   // the current Node unique id:0,1,2...
   string node_id = 1;
   PersistentState persistent_state = 2;
+  bool has_address = 3;
+  string ip = 4;
+  uint32 port = 5;
 }
 
 enum NodeState {
@@ -147,7 +177,7 @@ message ServersMeta {
   bool is_alive = 4;
   NodeRole role = 5;
   string node_id = 6;
-  PersistentState persistent_state = 7; 
+  PersistentState persistent_state = 7;
 }
 
 message SendMetadataMessage {
@@ -224,4 +254,79 @@ message ActorAddress {
   string actor_id = 1;
   string ip = 2;
   uint32 port = 3;
+}
+
+message GeneralQueryMessage {
+  // The unique node id.
+  string node_id = 1;
+  // The rank id of the node in the cluster.
+  uint32 rank_id = 2;
+}
+
+message SendHostHashNameMessage {
+  // The unique node id.
+  string node_id = 1;
+  // The rank id of the node in the cluster.
+  uint32 rank_id = 2;
+  // The host hash name of the node.
+  uint64 host_hash_name = 3;
+}
+
+message QueryHostHashNameRespMessage {
+  bool is_success = 1;
+  // The host hash names of all worker nodes.
+  repeated uint64 host_hash_names = 2;
+}
+
+message SendUniqueIDMessage {
+  // The unique node id.
+  string node_id = 1;
+  // The rank id of the node in the cluster.
+  uint32 rank_id = 2;
+  // The group name of goupt which need to initialize collective communication.
+  string group_name = 3;
+  // The unique id used to initialize collective communication.
+  bytes unique_id = 4;
+}
+
+message QueryUniqueIDMessage {
+  // The unique node id.
+  string node_id = 1;
+  // The rank id of the node in the cluster.
+  uint32 rank_id = 2;
+  // The group name of goupt which need to initialize collective communication.
+  string group_name = 3;
+}
+
+message QueryUniqueIDRespMessage {
+  bool is_success = 1;
+  // The unique id used to initialize collective communication.
+  bytes unique_id = 2;
+}
+
+message SendFinishTransformMessage {
+  // The unique node id.
+  string node_id = 1;
+  // The rank id of the node in the cluster.
+  uint32 rank_id = 2;
+  // Whether finish transform graph.
+  bool is_ready = 3;
+  // The actor set name of actor set which finish transform.
+  string actor_set_name = 4;
+}
+
+message QueryFinishTransformMessage {
+  // The unique node id.
+  string node_id = 1;
+  // The rank id of the node in the cluster.
+  uint32 rank_id = 2;
+  // The actor set name of actor set which queries finish transform status.
+  string actor_set_name = 3;
+}
+
+message QueryFinishTransformRespMessage {
+  // Whether all computed nodes are ready to run dag.
+  bool is_ready = 1;
+  // Whether there is any worker timeout.
+  bool is_worker_timeout = 2;
 }

@@ -50,10 +50,9 @@ class COMMON_EXPORT GraphKernelFlags {
 
   GraphKernelFlags(const GraphKernelFlags &flags) = delete;
   GraphKernelFlags(GraphKernelFlags &&flags) = delete;
-  void operator=(const GraphKernelFlags &flags) = delete;
+  GraphKernelFlags &operator=(const GraphKernelFlags &flags) = delete;
   ~GraphKernelFlags() = default;
 
- public:
   /**
    * Dump info as human-readable text.
    * A directory "graph_kernel_dump" will be created, and all information will be dumped in this directory.
@@ -78,6 +77,11 @@ class COMMON_EXPORT GraphKernelFlags {
    * Experimental feature, enabled by default when opt_level=3
    */
   bool enable_parallel_fusion{false};
+
+  /**
+   * Enable horizontal fusion in graph kernel fusion strategy, default is false.
+   */
+  bool enable_horizontal_fusion{false};
 
   /**
    * Parallel AKG's operators by level.

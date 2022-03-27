@@ -1,4 +1,4 @@
-# Copyright 2020-2021 Huawei Technologies Co., Ltd
+# Copyright 2020-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -18,14 +18,17 @@ import json
 import os
 import stat
 from decimal import Decimal
+from enum import Enum
 
 from mindspore import log as logger
+from mindspore import context
 from mindspore.context import get_auto_parallel_context
 from mindspore.profiler.common.exceptions.exceptions import ProfilerIOException, \
     ProfilerFileNotFoundException, ProfilerRawFileException, ProfilerParamValueErrorException
 from mindspore.profiler.common.util import query_latest_trace_time_file, to_int, to_millisecond
 from mindspore.profiler.common.validator.validate_path import validate_and_normalize_path
 from mindspore.profiler.parser.container import TimelineContainer
+from mindspore.profiler.parser.op_intermediate_parser import OPIntermediateParser
 
 SIZE_LIMIT_DEFAULT = 20 * 1024 * 1024  # 20MB
 
@@ -72,21 +75,26 @@ class Integrator:
         self._parse_aicpu_time()
 
     def get_aicore_data(self):
+        """Get ai core data."""
         self._aicore_data_load()
         return self._aicore_data
 
     def get_aicore_detail_data(self):
+        """Get ai core detail data."""
         self._aicore_detail_data_load()
         return self._aicore_detail_data
 
     def get_aicore_trace_data(self):
+        """Get ai core trace data."""
         self._aicore_trace_data_load()
         return self._aicore_trace_data
 
     def query_for_all_reduce(self):
+        """Query all reduce data."""
         return self._query_for_all_reduce()
 
     def query_and_sort_by_op_type(self, filter_condition, op_type_order):
+        """Query and sort by op type."""
         return self._query_and_sort_by_op_type(filter_condition, op_type_order)
 
     def _parse_aicore_type_time(self):
@@ -103,18 +111,19 @@ class Integrator:
         with open(framework_file, 'r') as src_file:
             csv_reader = csv.reader(src_file)
             _ = next(csv_reader)
-
             for row in csv_reader:
                 op_name_type_cache[row[3]] = row[5]
 
         op_type_time_cache = {}
         for full_op_name, op_time in self._op_time_cache.items():
             op_type = op_name_type_cache.get(full_op_name)
-            if op_type_time_cache.get(op_type) is None:
-                op_type_time_cache[op_type] = [op_time, 1]
+            op_type_time = op_type_time_cache.get(op_type)
+            if not op_type_time:
+                op_type_time = [op_time, 1]
+                op_type_time_cache[op_type] = op_type_time
             else:
-                op_type_time_cache[op_type][0] += op_time
-                op_type_time_cache[op_type][1] += 1
+                op_type_time[0] += op_time
+                op_type_time[1] += 1
 
         if self._total_time == 0:
             raise ValueError("The total time of operations can not be 0.")
@@ -351,7 +360,9 @@ class Integrator:
             if not (reduce_start and reduce_duration):
                 logger.info("Reduce event missing value.")
                 continue
-            cur_stream_id = reduce_field.split('_', 2)[1]
+            cur_stream_id = reduce_field.split('_', 3)[1]
+            if reduce_field.split('_', 2)[1] == 'ops':
+                cur_stream_id = reduce_field.split('_', 3)[2]
             reduce_meta = [reduce_field, int(cur_stream_id), reduce_start,
                            reduce_duration, reduce_pid]
             reduce_info.append(reduce_meta)
@@ -499,6 +510,13 @@ class Integrator:
             self._display_col_names_detail.append(self._col_names_detail[5])
 
 
+class DeviceTarget(Enum):
+    """The device target enum."""
+    CPU = 'cpu'
+    GPU = 'gpu'
+    ASCEND = 'ascend'
+
+
 class BaseTimelineGenerator:
     """
     Analyse timeline data from file.
@@ -515,6 +533,10 @@ class BaseTimelineGenerator:
     _HOST_CPU_PID = 11000
     _OP_OVERLAP_PID = 12000
 
+    _OP_GPU_ACTIVITY_PID = 13000
+
+    _RECEIVE_ALONE = 7997
+    _ALLREDUCE_ALONE = 7998
     _MERGED_COMPUTATION_TID = 7999
     _PURE_COMMUNICATION_TID = 8000
     _MERGED_COMMUNICATION_TID = 8001
@@ -523,6 +545,9 @@ class BaseTimelineGenerator:
     _SCOPE_NAME_TID = 100001
     _GPU_OP_TID = 100002
     _HOST_CPU_OP_TID = 100003
+    _SINGLE_TID = 0
+
+    _STEPS_SORT_INDEX = -4
 
     _map_tid_name_to_int = {
         "Steps": (-4, _STEPS_TID),
@@ -539,26 +564,45 @@ class BaseTimelineGenerator:
     }
     _op_name_idx, _tid_idx, _start_time_idx, _duration_idx = 0, 1, 2, 3
     _max_scope_name_num = 0
-    _host_cpu_op_label = 'HostCpuOps'
+    _host_cpu_op_label = 'Host CPU OP'
+    _gpu_op_label = "GPU Op"
+    _ascend_op_label = "Ascend Op"
+    _aicore_op_label = "AICORE OP"
+    _aicpu_op_label = "AICPU OP"
 
-    def __init__(self):
+    _device_id = 0
+    _profiling_dir = ""
+    _timeline_summary_filename = ""
+    _display_filename = ""
+    _op_name_list = []
+    _device_target = DeviceTarget.ASCEND.value
+    _model = context.GRAPH_MODE
+
+    def __init__(self, device_target, model):
         self._tid_dict = {
             "computation_op": (self._MERGED_COMPUTATION_TID, self._OP_OVERLAP_PID),
             "communication_not_overlapped": (self._PURE_COMMUNICATION_TID, self._OP_OVERLAP_PID),
             "communication": (self._MERGED_COMMUNICATION_TID, self._OP_OVERLAP_PID),
             "free_time": (self._FREE_TIME_TID, self._OP_OVERLAP_PID)
         }
+        self._device_target = str(device_target).lower()
+        self._model = model
+        self._step_end_op_name = ""
 
     def get_thread_label_name(self):
         """Get process and thread config."""
+        device_process_label = self._get_device_process_label()
         return [
-            {"name": "process_labels", "ph": "M", "pid": self._device_id, "args": {"labels": "AI Core Op"}},
-            {"name": "process_labels", "ph": "M", "pid": self._AI_CPU_PID, "args": {"labels": "AI CPU Op"}},
+            {"name": "process_labels", "ph": "M", "pid": self._device_id, "args": {"labels": device_process_label}},
+            {"name": "process_labels", "ph": "M", "pid": self._AI_CPU_PID, "args": {"labels": self._aicpu_op_label}},
             {"name": "process_labels", "ph": "M", "pid": self._COMMUNICATION_OP_PID,
              "args": {"labels": "Communication Op"}},
-            {"name": "process_labels", "ph": "M", "pid": self._HOST_CPU_PID, "args": {"labels": "Host CPU Op"}},
+            {"name": "process_labels", "ph": "M", "pid": self._HOST_CPU_PID,
+             "args": {"labels": self._host_cpu_op_label}},
             {"name": "process_labels", "ph": "M", "pid": self._OP_OVERLAP_PID,
              "args": {"labels": "Op Overlap Analyse"}},
+            {"name": "process_labels", "ph": "M", "pid": self._OP_GPU_ACTIVITY_PID,
+             "args": {"labels": "Activity Op"}},
 
             {"name": "process_sort_index", "ph": "M", "pid": self._device_id, "args": {"sort_index": 0}},
             {"name": "process_sort_index", "ph": "M", "pid": self._AI_CPU_PID, "args": {"sort_index": 10}},
@@ -576,6 +620,10 @@ class BaseTimelineGenerator:
              "args": {"name": "Merged Communication Op"}},
             {"name": "thread_name", "ph": "M", "pid": self._OP_OVERLAP_PID, "tid": self._FREE_TIME_TID,
              "args": {"name": "Free Time"}},
+            {"name": "thread_name", "ph": "M", "pid": self._device_id, "tid": self._STEPS_TID,
+             "args": {"name": "Steps"}},
+            {"name": "thread_name", "ph": "M", "pid": self._device_id, "tid": self._SINGLE_TID,
+             "args": {"name": "Ops"}},
 
             {"name": "thread_sort_index", "ph": "M", "pid": self._OP_OVERLAP_PID, "tid": self._MERGED_COMPUTATION_TID,
              "args": {"sort_index": self._MERGED_COMPUTATION_TID}},
@@ -584,8 +632,24 @@ class BaseTimelineGenerator:
             {"name": "thread_sort_index", "ph": "M", "pid": self._OP_OVERLAP_PID, "tid": self._MERGED_COMMUNICATION_TID,
              "args": {"sort_index": self._MERGED_COMMUNICATION_TID}},
             {"name": "thread_sort_index", "ph": "M", "pid": self._OP_OVERLAP_PID, "tid": self._FREE_TIME_TID,
-             "args": {"sort_index": self._FREE_TIME_TID}}
+             "args": {"sort_index": self._FREE_TIME_TID}},
+            {"name": "thread_sort_index", "ph": "M", "pid": self._device_id, "tid": self._STEPS_TID,
+             "args": {"sort_index": self._STEPS_SORT_INDEX}},
         ]
+
+    def _get_device_process_label(self):
+        """Get device process label."""
+        device_process_label = self._aicore_op_label
+        if self._device_target == DeviceTarget.ASCEND.value:
+            if self._model == context.GRAPH_MODE:
+                device_process_label = self._aicore_op_label
+            elif self._model == context.PYNATIVE_MODE:
+                device_process_label = self._ascend_op_label
+        elif self._device_target == DeviceTarget.GPU.value:
+            device_process_label = self._gpu_op_label
+        elif self._device_target == DeviceTarget.CPU.value:
+            device_process_label = self._host_cpu_op_label
+        return device_process_label
 
     def _get_merged_time_list(self, time_list, get_interval_time=False, display_name="computation_op", factor=1):
         """
@@ -613,8 +677,8 @@ class BaseTimelineGenerator:
         # merged_display_list data used for ui page.
         merged_display_list = [
             [display_name, tid, time_merged_segment_list[i * 2],
-             (time_merged_segment_list[i * 2 + 1] - time_merged_segment_list[i * 2]) * factor, pid]
-            for i in range(len(time_merged_segment_list) // 2)
+             (time_merged_segment_list[i * 2 + 1] - time_merged_segment_list[i * 2]) * factor, pid] for i in \
+            range(len(time_merged_segment_list) // 2)
         ]
 
         if get_interval_time:
@@ -622,8 +686,8 @@ class BaseTimelineGenerator:
 
         # merged_res_list data used to compute overlap with other time_list.
         merged_res_list = [
-            [display_name, tid, time_merged_segment_list[i * 2], time_merged_segment_list[i * 2 + 1], pid]
-            for i in range(len(time_merged_segment_list) // 2)
+            [display_name, tid, time_merged_segment_list[i * 2], time_merged_segment_list[i * 2 + 1], pid] for i in \
+            range(len(time_merged_segment_list) // 2)
         ]
 
         # interval_display_list is interval time used for ui page.
@@ -787,7 +851,8 @@ class BaseTimelineGenerator:
                         or time_item[op_full_name_idx] == self._step_end_op_name:
                     start_time = timeline_list[val['start_item_idx']][self._start_time_idx]
                     duration = (float(timeline_list[val['end_item_idx']][self._start_time_idx]) - float(start_time)) * \
-                        factor_start_time_to_duration + float(timeline_list[val['end_item_idx']][self._duration_idx])
+                               factor_start_time_to_duration + \
+                               float(timeline_list[val['end_item_idx']][self._duration_idx])
                     scope_name_time_item = [key, tid, start_time, duration]
                     scope_name_time_list.append(scope_name_time_item)
                     scope_name_start_duration_dict[key]['start_item_idx'] = invalid_idx
@@ -829,12 +894,70 @@ class BaseTimelineGenerator:
                 cur_step_start_time = time_item[self._start_time_idx]
             if time_item[self._op_name_idx] == self._step_end_op_name:
                 cur_step_duration_time = (float(time_item[self._start_time_idx]) - float(cur_step_start_time)) * \
-                    factor_start_time_to_duration + float(time_item[self._duration_idx])
+                                         float(factor_start_time_to_duration) + float(time_item[self._duration_idx])
                 step_time_item = [str(step_num), tid, float(cur_step_start_time), cur_step_duration_time]
                 step_time_list.append(step_time_item)
                 step_num += 1
 
         return step_time_list
+
+    @staticmethod
+    def get_parallel_context():
+        """Get parallel context."""
+        try:
+            parallel_mode = get_auto_parallel_context("parallel_mode")
+            stage_num = get_auto_parallel_context("pipeline_stages")
+        except RuntimeError:
+            logger.warning("[profiler] the feature of cluster bottleneck analyse "
+                           "is not supported in offline parse mode.")
+            parallel_mode = "data_parallel"
+            stage_num = 1
+        if stage_num > 1:
+            parallel_mode = "pipeline-parallel"
+        elif parallel_mode != "data_parallel":
+            parallel_mode = "model-parallel"
+        else:
+            parallel_mode = "data-parallel"
+        return parallel_mode, stage_num
+
+    def _write_cluster_metrices(self, metrices, is_pipeline_parallel, device_target, dev_id):
+        """Write cluster metric."""
+        # Note that the feature of cluster bottleneck analyse is not supported in offline parse mode,
+        # due to that parallel context is not set.
+        parallel_mode, stage_num = BaseTimelineGenerator.get_parallel_context()
+
+        unit = 1 if device_target == "Ascend" else 1e3
+        time_decimal_digits = 4
+        cluster_analyse_file_path = os.path.join(
+            self._profiling_dir,
+            self._cluster_analyse_filename.format(parallel_mode, stage_num, self._rank_size, dev_id)
+        )
+        cluster_analyse_file_path = validate_and_normalize_path(cluster_analyse_file_path)
+
+        try:
+            with open(cluster_analyse_file_path, 'w') as file_handle:
+                csv_writer = csv.writer(file_handle)
+                if is_pipeline_parallel:
+                    header = ['computation_time', 'communication_alone_time', 'stage_time',
+                              'receive_alone_time', 'collective_communication_alone_time']
+                    zip_metrices = zip(metrices[0], metrices[1], metrices[2], metrices[3], metrices[4])
+                else:
+                    header = ['computation_time', 'communication_alone_time']
+                    zip_metrices = zip(metrices[0], metrices[1])
+                csv_writer.writerow(header)
+                for row_data in zip_metrices:
+                    row_data = [round(val / unit, time_decimal_digits) for val in row_data]
+                    csv_writer.writerow(row_data)
+            os.chmod(cluster_analyse_file_path, stat.S_IREAD | stat.S_IWRITE)
+        except (IOError, OSError) as err:
+            logger.warning(f'Failed to save {cluster_analyse_file_path}. {err}')
+            raise ProfilerIOException
+
+    def _register_op_name(self, timeline_list):
+        """Register op name to op name list."""
+        for timeline in timeline_list:
+            if timeline and timeline[self._op_name_idx] not in self._op_name_list:
+                self._op_name_list.append(timeline[self._op_name_idx])
 
 
 class GpuTimelineGenerator(BaseTimelineGenerator):
@@ -845,15 +968,26 @@ class GpuTimelineGenerator(BaseTimelineGenerator):
     _output_activity_execute_time_file_path = "activity_execute_timestamp_{}.txt"
     _output_gpu_activity_info_file_path = "gpu_activity_data_{}.csv"
     _step_trace_original_filename = 'step_trace_profiling_{}.txt'
+    _cluster_analyse_filename = 'gpu_cluster_analyse_{}_{}_{}_{}.csv'
     _activity_keys_list = []
 
-    def __init__(self, profiling_dir, device_id):
-        super().__init__()
+    def __init__(self, profiling_dir, device_id, rank_size, model):
+        super().__init__(DeviceTarget.GPU.value, model)
+        self._device_id = device_id
+        self._rank_size = rank_size
         self._profiling_dir = profiling_dir
         self._device_id = device_id
         self._timeline_meta = []
         self._display_filename = self._display_filename.format(device_id)
         self._timeline_summary_filename = self._timeline_summary_filename.format(device_id)
+        self._tid_dict = {
+            "receive_op_not_overlapped": (self._RECEIVE_ALONE, self._OP_OVERLAP_PID),
+            "exclude_receive_op": (self._ALLREDUCE_ALONE, self._OP_OVERLAP_PID),
+            "computation_op": (self._MERGED_COMPUTATION_TID, self._OP_OVERLAP_PID),
+            "communication_not_overlapped": (self._PURE_COMMUNICATION_TID, self._OP_OVERLAP_PID),
+            "communication": (self._MERGED_COMMUNICATION_TID, self._OP_OVERLAP_PID),
+            "free_time": (self._FREE_TIME_TID, self._OP_OVERLAP_PID)
+        }
 
     def _get_and_validate_path(self, file_name):
         """Generate op or activity file path from file name, and validate this path."""
@@ -880,7 +1014,10 @@ class GpuTimelineGenerator(BaseTimelineGenerator):
         timeline_dict['ts'] = (op_meta.start_time - min_cycle_counter) / factor
         dur = op_meta.duration
         timeline_dict['dur'] = dur
-        timeline_dict['pid'] = int(self._device_id)
+        if op_meta.pid is None:
+            timeline_dict['pid'] = int(self._device_id)
+        else:
+            timeline_dict['pid'] = op_meta.pid
         if op_meta.stream_id == "Scope Name":
             # remove the level of scope name which has a format like "0-conv2-Conv2d".
             timeline_dict['name'] = "-".join(op_meta.op_name.split('-')[1:])
@@ -904,7 +1041,7 @@ class GpuTimelineGenerator(BaseTimelineGenerator):
         self._update_format_meta_data(timeline_dict)
         self._timeline_meta.append(timeline_dict)
 
-    def _load_timeline_data(self):
+    def _load_timeline_data(self, reduce_op_type):
         """Load timeline data from file."""
         op_file_path = self._get_and_validate_path(
             self._output_op_execute_time_file_path)
@@ -913,10 +1050,10 @@ class GpuTimelineGenerator(BaseTimelineGenerator):
         activity_args_file_path = self._get_and_validate_path(
             self._output_gpu_activity_info_file_path)
 
-        timeline_list = self._load_op_data(op_file_path)
-
+        timeline_list, communication_info = self._load_op_data(op_file_path, reduce_op_type)
+        communication_info.sort(key=lambda x: float(x[2]))
         # Add host cpu op timeline.
-        cpu_timeline_generator = CpuTimelineGenerator(self._profiling_dir, self._device_id)
+        cpu_timeline_generator = CpuTimelineGenerator(self._profiling_dir, self._model)
         cpu_timeline_list = cpu_timeline_generator.load_cpu_op_data()
         if cpu_timeline_list:
             self._clock_synchronize_to_gpu(cpu_timeline_list)
@@ -941,15 +1078,27 @@ class GpuTimelineGenerator(BaseTimelineGenerator):
                                                                        factor_start_time_uint_to_duration)
         recompute_scope_name_time_list = self._get_scope_name_time_list(timeline_list, "recompute_Default",
                                                                         factor_start_time_uint_to_duration)
+
+        activity_timeline_list, cuda_compute_ops_timeline_list = self._load_activity_data( \
+            activity_file_path, activity_args_file_path)
+
+        # Add AllReduce info to timeline temp list and sort by start time.
+        if communication_info:
+            logger.debug('Allreduce info found, Start adding info to timeline...')
+            cluster_related_timeline = self._get_cluster_timeline(
+                timeline_list, cuda_compute_ops_timeline_list, communication_info, step_time_list)
+            timeline_list.extend(cluster_related_timeline)
+            timeline_list.extend(communication_info)
+            timeline_list.sort(key=lambda x: float(x[self._start_time_idx]))
+
         timeline_list.extend(default_scope_name_time_list)
         timeline_list.extend(gradient_scope_name_time_list)
         timeline_list.extend(recompute_scope_name_time_list)
         timeline_list.extend(step_time_list)
 
-        timeline_list.sort(key=lambda x: (float(x[self._start_time_idx]), x[self._tid_idx]))
+        timeline_list.sort(key=lambda x: (float(x[self._start_time_idx])))
 
         # Add cuda activity timeline.
-        activity_timeline_list = self._load_activity_data(activity_file_path, activity_args_file_path)
         timeline_list.extend(activity_timeline_list)
         timeline_list.sort(key=lambda x: float(x[2]))
 
@@ -974,9 +1123,10 @@ class GpuTimelineGenerator(BaseTimelineGenerator):
         for idx, time_item in enumerate(timeline_list):
             timeline_list[idx][self._start_time_idx] = int(time_item[self._start_time_idx]) + time_diff
 
-    def _load_op_data(self, op_file_path):
+    def _load_op_data(self, op_file_path, reduce_op_type):
         """Load operator data from file"""
         op_timeline_list = []
+        communication_info = []
         try:
             with open(op_file_path, 'r') as f_obj:
                 for line in f_obj:
@@ -986,23 +1136,22 @@ class GpuTimelineGenerator(BaseTimelineGenerator):
                     time_arr = time_arr.split(" ")
                     for time in time_arr:
                         time = time.split(",")
-                        if len(time) == 3:
-                            # for time value is [start_timestamp, duration, tid]
-                            # line_list[1] would be like "HostCpuOps" + str(tid)
-                            line_list = op_list[:1] + [op_list[1] + str(time[-1])] + time[:-1]
+                        line_list = op_list[:2] + time
+                        communication_op_name = line_list[0].strip().split('/')[-1]
+                        if communication_op_name not in reduce_op_type:
+                            op_timeline_list.append(line_list)
                         else:
-                            # for time value is [start_timestamp, duration]
-                            line_list = op_list[:2] + time
-                        op_timeline_list.append(line_list)
+                            communication_info.append(line_list)
         except (IOError, OSError) as err:
             logger.critical('Error occurred when load operator timeline data intermediate file: %s', err)
             raise ProfilerIOException()
 
-        return op_timeline_list
+        return op_timeline_list, communication_info
 
     def _load_activity_data(self, activity_file_path, activity_args_file_path):
         """Load activity data from file"""
         activity_timeline_list = []
+        cuda_compute_ops_timeline_list = []
         try:
             args_dict = {}
             with open(activity_args_file_path, 'r') as args_file:
@@ -1017,16 +1166,18 @@ class GpuTimelineGenerator(BaseTimelineGenerator):
                     line_list = line.strip('\n').split(';')
                     # concat activity args info.
                     line_list += args_dict[line_list[0]]
+                    if not line_list[0].startswith('nccl'):
+                        cuda_compute_ops_timeline_list.append(line_list)
                     activity_timeline_list.append(line_list)
         except (IOError, OSError) as err:
             logger.critical('Error occurred when load activity timeline data intermediate file: %s', err)
             raise ProfilerIOException()
 
-        return activity_timeline_list
+        return activity_timeline_list, cuda_compute_ops_timeline_list
 
-    def init_timeline(self):
+    def init_timeline(self, reduce_op_type):
         """Init timeline metadata, adding all collected info."""
-        timeline_list = self._load_timeline_data()
+        timeline_list = self._load_timeline_data(reduce_op_type)
 
         # Init a dict for counting the num of streams.
         stream_count_dict = {}
@@ -1108,6 +1259,181 @@ class GpuTimelineGenerator(BaseTimelineGenerator):
             logger.critical(f'Error occurred when read {step_trace_profiling_path}: {err}')
             raise ProfilerIOException()
 
+    def _get_cluster_timeline(self, timeline, activity_info, comm_info, step_info):
+        """
+        Analyse the cluster communication and computation data, and write result to file.
+
+        To analyse the cluster performance bottleneck based on timeline, define the time of a training
+        step as "t_total", propose five metrics as follows:
+            1) The time that "receive" operators not overlapped by others(t1)
+            2) The time that is consumed inside the stage(t_total - t1)
+            3) The time that "communication" operators not overlapped by others(t2)
+            4) The time that consumed by computation(t_total - t2)
+            5) The time that "collective communication" operators not overlapped by others(t3)
+        In pipeline parallel mode, we can locate slow stage based on t_total - t1. Inside each stage,
+        we can locate slow card based on t_total - t2. The value of t1 indicates the degree that
+        communication time between stages slow down the training. The value of t3 indicates the degree
+        that communication inside each stage slow down the training.
+        """
+        step_num = len(step_info)
+        is_pipeline_parallel = False
+        comm_merged_timeline, _, comm_display_timeline = self._get_merged_time_list(
+            comm_info,
+            display_name="communication",
+            factor=1e-3
+        )
+        compute_op_timeline = timeline + activity_info
+        compute_op_timeline.sort(key=lambda x: float(x[self._start_time_idx]))
+        compute_op_timeline_interval, _, compute_op_display_timeline = self._get_merged_time_list(
+            compute_op_timeline,
+            get_interval_time=True,
+            factor=1e-3
+        )
+        # Consider if the overlap will be 0 or not.
+        comm_not_overlapped_timeline = self._get_intersection_time(
+            compute_op_timeline_interval,
+            comm_merged_timeline
+        )
+
+        # Process receive part.
+        all_timeline = timeline + comm_info
+        all_timeline.sort(key=lambda x: float(x[self._start_time_idx]))
+        receive_op_timeline = self._produce_two_separated_timeline(
+            all_timeline,
+            "Receive-op"
+        )[0]
+        if receive_op_timeline:
+            is_pipeline_parallel = True
+        receive_op_merged_timeline = self._get_merged_time_list(receive_op_timeline,
+                                                                factor=1e-3)[0]
+
+        receive_op_not_overlapped_timeline = self._get_intersection_time(
+            compute_op_timeline_interval,
+            receive_op_merged_timeline,
+            display_name="receive_op_not_overlapped"
+        )
+
+        # Process collective communication part.
+        collective_comm_timeline = self._produce_two_separated_timeline(
+            comm_info,
+            "Receive-op"
+        )[-1]
+        collective_comm_merged_timeline = self._get_merged_time_list(collective_comm_timeline,
+                                                                     factor=1e-3)[0]
+        collective_comm_not_overlapped_timeline = self._get_intersection_time(
+            compute_op_timeline_interval,
+            collective_comm_merged_timeline,
+            display_name="exclude_receive_op"
+        )
+
+        # Generate free time that exclude computation and communication time.
+        all_timeline = compute_op_timeline + comm_info
+        all_timeline.sort(key=lambda x: float(x[self._start_time_idx]))
+        free_timeline = self._get_merged_time_list(
+            all_timeline,
+            get_interval_time=True,
+            display_name="free_time",
+            factor=1e-3
+        )[1]
+
+        # Compute these five metrics mentioned above per step.
+        recieve_alone_time = self._compute_time_inside_step(receive_op_not_overlapped_timeline, step_info)
+        stage_time, computation_time = [], []
+        comm_alone_time = self._compute_time_inside_step(comm_not_overlapped_timeline, step_info)
+        collective_comm_alone_time = self._compute_time_inside_step(
+            collective_comm_not_overlapped_timeline,
+            step_info
+        )
+        for step in range(step_num):
+            try:
+                if is_pipeline_parallel:
+                    stage_time.append(step_info[step][self._duration_idx] - recieve_alone_time[step])
+                computation_time.append(step_info[step][self._duration_idx] - comm_alone_time[step])
+            except IndexError as e:
+                logger.error(e)
+
+        metrices_per_step_list = [computation_time, comm_alone_time, stage_time,
+                                  recieve_alone_time, collective_comm_alone_time]
+        if step_num > 1:
+            for metric in metrices_per_step_list:
+                metric.append(sum(metric[1:]) / (step_num - 1))
+        self._write_cluster_metrices(metrices_per_step_list, is_pipeline_parallel, "Gpu", self._device_id)
+
+        res_timeline = []
+        res_timeline.extend(comm_not_overlapped_timeline)
+        res_timeline.extend(compute_op_display_timeline)
+        res_timeline.extend(comm_display_timeline)
+        res_timeline.extend(free_timeline)
+        return res_timeline
+
+    def _compute_time_inside_step(self, metric_timeline, step_time_list):
+        """Compute per step time of metric_timeline."""
+        per_step_time_list = []
+        step = 0
+        cur_step_metric_time = 0
+        factor_us_to_ns = 1e3
+        step_end_time = step_time_list[step][self._start_time_idx] + \
+                        step_time_list[step][self._duration_idx] * factor_us_to_ns
+        for time_item in metric_timeline:
+            start_time = time_item[self._start_time_idx]
+            if start_time > step_end_time:
+                per_step_time_list.append(cur_step_metric_time)
+                step += 1
+                if step >= len(step_time_list):
+                    logger.warning("Compute profiler compute_time_inside_step time, "
+                                   "find the data length is more than step count, "
+                                   "maybe current graph has multi sub graph, skip the last data.")
+                    break
+                step_end_time = step_time_list[step][self._start_time_idx] + \
+                                step_time_list[step][self._duration_idx] * factor_us_to_ns
+                cur_step_metric_time = 0
+            cur_step_metric_time += time_item[self._duration_idx]
+        per_step_time_list.append(cur_step_metric_time)
+
+        return per_step_time_list
+
+    def _get_intersection_time(self, first_time_list, second_time_list,
+                               display_name="communication_not_overlapped"):
+        """Get intersection time of two time list."""
+        first_list_idx, second_list_idx = 0, 0
+        first_list_len = len(first_time_list)
+        second_list_len = len(second_time_list)
+        intersection_segment_display_list = []
+        factor_ns_to_us = 1e-3
+        while first_list_idx < first_list_len and second_list_idx < second_list_len:
+            intersection_start = max(
+                first_time_list[first_list_idx][self._start_time_idx],
+                second_time_list[second_list_idx][self._start_time_idx]
+            )
+            intersection_end = min(
+                first_time_list[first_list_idx][self._duration_idx],
+                second_time_list[second_list_idx][self._duration_idx]
+            )
+            if intersection_start < intersection_end:
+                intersection_segment_display_list.append(
+                    [display_name, self._tid_dict[display_name][0],
+                     intersection_start, (intersection_end - intersection_start) * factor_ns_to_us,
+                     self._tid_dict[display_name][1]]
+                )
+            if first_time_list[first_list_idx][self._duration_idx] >= \
+                    second_time_list[second_list_idx][self._duration_idx]:
+                second_list_idx += 1
+            else:
+                first_list_idx += 1
+
+        return intersection_segment_display_list
+
+    def _produce_two_separated_timeline(self, timeline, op_name):
+        """Produce two separated timeline based on op_name."""
+        timeline_include_op_name = []
+        timeline_exclude_op_name = []
+        for time_item in timeline:
+            if op_name in time_item[self._op_name_idx]:
+                timeline_include_op_name.append(time_item)
+            else:
+                timeline_exclude_op_name.append(time_item)
+        return timeline_include_op_name, timeline_exclude_op_name
+
 
 class AscendTimelineGenerator(BaseTimelineGenerator):
     """Generate ascend Timeline data from file."""
@@ -1115,8 +1441,8 @@ class AscendTimelineGenerator(BaseTimelineGenerator):
     _timeline_summary_filename = 'ascend_timeline_summary_{}.json'
     _cluster_analyse_filename = 'ascend_cluster_analyse_{}_{}_{}_{}.csv'
 
-    def __init__(self, profiling_dir, device_id, rank_id, rank_size):
-        super().__init__()
+    def __init__(self, profiling_dir, device_id, rank_id, rank_size, model):
+        super().__init__(DeviceTarget.ASCEND.value, model)
         self._profiling_dir = profiling_dir
         self._device_id = device_id
         self._rank_id = rank_id
@@ -1124,32 +1450,15 @@ class AscendTimelineGenerator(BaseTimelineGenerator):
         self._display_filename = self._display_filename.format(rank_id)
         self._timeline_summary_filename = self._timeline_summary_filename.format(rank_id)
 
-    def _load_timeline_data(self, all_reduce_names=None):
-        """Load timeline data from file."""
-        all_reduce_names = all_reduce_names or []
-        file_path = os.path.join(
-            self._profiling_dir,
-            self._output_timeline_data_file_path.format(self._rank_id)
-        )
-        file_path = validate_and_normalize_path(file_path)
-        if not os.path.exists(file_path):
-            logger.critical("Failed to find parsed timeline file.")
-            raise ProfilerFileNotFoundException('parsed timeline file')
-
-        timeline_list = []
-        try:
-            with open(file_path, 'r') as f_obj:
-                for line in f_obj:
-                    line_list = line.strip('\n').split(',')
-                    if line_list[0] == 'op_name' or line_list[0] in all_reduce_names:
-                        continue
-                    line_list[self._tid_idx] = f"Stream #{line_list[self._tid_idx]}"
-                    timeline_list.append(line_list)
-        except (IOError, OSError) as err:
-            logger.critical('Error occurred when read timeline intermediate file: %s', err)
-            raise ProfilerIOException()
-
-        return timeline_list
+    @staticmethod
+    def _get_all_reduce_names(communication_info):
+        names = []
+        for info in communication_info:
+            # all_reduce_name format: stream_stream_id_stream_op_index_opname
+            all_reduce_name = info[0][info[0].rindex('_') + 1:]
+            if all_reduce_name not in names:
+                names.append(all_reduce_name)
+        return names
 
     def _parse_timeline_data(self, timeline, min_cycle_counter):
         """Parse timeline data."""
@@ -1181,6 +1490,24 @@ class AscendTimelineGenerator(BaseTimelineGenerator):
         self._update_format_meta_data(timeline_dict)
         self._timeline_meta.append(timeline_dict)
 
+    def _get_op_timeline(self, communication_info, source_path):
+        """get ai_core and cpu timeline."""
+        all_reduce_names = AscendTimelineGenerator._get_all_reduce_names(communication_info)
+        timeline_list = OPIntermediateParser(self._profiling_dir, self._rank_id).get_timeline_data(all_reduce_names)
+        for timeline in timeline_list:
+            timeline[self._tid_idx] = f"Stream #{timeline[self._tid_idx]}"
+
+        cpu_timeline_generator = CpuTimelineGenerator(self._profiling_dir, self._model)
+        cpu_timeline_list = cpu_timeline_generator.get_timeline_data()
+        if cpu_timeline_list:
+            self._clock_synchronize_to_device(cpu_timeline_list, source_path)
+            timeline_list.extend(cpu_timeline_list)
+        timeline_list.sort(key=lambda x: float(x[self._start_time_idx]))
+        self._max_scope_name_num = self._get_max_scope_name_num(timeline_list)
+        self._timeline_summary['op_exe_times'] = len(timeline_list)
+        self._timeline_summary['max_scope_name_num'] = self._max_scope_name_num
+        return timeline_list
+
     def init_timeline(self, communication_info, framework_info, aicpu_info, min_cycle_counter, source_path):
         """
         Init timeline metadata, adding all collected info.
@@ -1196,23 +1523,9 @@ class AscendTimelineGenerator(BaseTimelineGenerator):
             min_cycle_counter = 0
 
         logger.info('Initiating timeline...')
-        all_reduce_names = []
-        for info in communication_info:
-            # stream_{stream_id}_{stream_op_index}_{opname}
-            all_reduce_name = info[0][info[0].rindex('_')+1:]
-            if all_reduce_name not in all_reduce_names:
-                all_reduce_names.append(all_reduce_name)
-
-        timeline_list = self._load_timeline_data(all_reduce_names)
-        cpu_timeline_generator = CpuTimelineGenerator(self._profiling_dir, self._rank_id)
-        cpu_timeline_list = cpu_timeline_generator.get_timeline_data()
-        if cpu_timeline_list:
-            self._clock_synchronize_to_device(cpu_timeline_list, source_path)
-            timeline_list.extend(cpu_timeline_list)
-        timeline_list.sort(key=lambda x: float(x[self._start_time_idx]))
-        self._max_scope_name_num = self._get_max_scope_name_num(timeline_list)
-        self._timeline_summary['op_exe_times'] = len(timeline_list)
-        self._timeline_summary['max_scope_name_num'] = self._max_scope_name_num
+        timeline_list = []
+        op_timeline_list = self._get_op_timeline(communication_info, source_path)
+        timeline_list.extend(op_timeline_list)
 
         # Generate step time.
         self._set_step_start_and_end_op_name(timeline_list)
@@ -1237,7 +1550,7 @@ class AscendTimelineGenerator(BaseTimelineGenerator):
         # Add AllReduce info to timeline temp list and sort by start time.
         if communication_info:
             logger.debug('AllReduce info found. Start adding info into timeline...')
-            cluster_related_timeline = self._analyse_and_write_cluster_profiling_data(
+            cluster_related_timeline = self._get_cluster_timeline(
                 timeline_list, communication_info, step_time_list)
             timeline_list.extend(cluster_related_timeline)
             timeline_list.extend(communication_info)
@@ -1316,14 +1629,15 @@ class AscendTimelineGenerator(BaseTimelineGenerator):
             op_type = framework_obj[1]
             op_full_name = framework_obj[4]
             op_info = framework_obj[5]
-            framework_info_dict[op_full_name] = {
+            framework_info = {
                 'name': op_name,
                 'args': {
                     'type': op_type,
                     'fullname': op_full_name
                 }
             }
-            framework_info_dict[op_full_name]['args'].update(op_info)
+            framework_info.get('args').update(op_info)
+            framework_info_dict[op_full_name] = framework_info
 
         # Insert framework info into timeline.
         for timeline_item in self._timeline_meta:
@@ -1345,7 +1659,7 @@ class AscendTimelineGenerator(BaseTimelineGenerator):
                 timeline_exclude_op_name.append(time_item)
         return timeline_include_op_name, timeline_exclude_op_name
 
-    def _analyse_and_write_cluster_profiling_data(self, aicore_timeline, communication_timeline, step_time_list):
+    def _get_cluster_timeline(self, aicore_info, comm_info, step_info):
         """
         Analyse the cluster communication and computation data, and write result to file.
 
@@ -1361,133 +1675,83 @@ class AscendTimelineGenerator(BaseTimelineGenerator):
         communication time between stages slow down the training. The value of t3 indicates the degree
         that communication inside each stage slow down the training.
         """
-        step_num = len(step_time_list)
         is_pipeline_parallel = False
         comm_merged_timeline, _, comm_display_timeline = self._get_merged_time_list(
-            communication_timeline,
-            display_name="communication"
+            comm_info, display_name="communication"
         )
         aicore_timeline_interval, _, aicore_display_timeline = self._get_merged_time_list(
-            aicore_timeline,
-            get_interval_time=True
+            aicore_info, get_interval_time=True
         )
         # Consider if the overlap will be 0 or not.
-        comm_not_overlaped_timeline = self._get_intersection_time(
-            aicore_timeline_interval,
-            comm_merged_timeline
+        comm_not_overlapped_timeline = self._get_intersection_time(
+            aicore_timeline_interval, comm_merged_timeline
         )
 
         # Process receive part.
-        all_timeline = aicore_timeline + communication_timeline
+        all_timeline = aicore_info + comm_info
         all_timeline.sort(key=lambda x: float(x[self._start_time_idx]))
         receive_op_timeline, timeline_exclude_receive_op = self._produce_two_separated_timeline(
-            all_timeline,
-            "Receive-op"
+            all_timeline, "Receive-op"
         )
         if receive_op_timeline:
             is_pipeline_parallel = True
         receive_op_merged_timeline = self._get_merged_time_list(receive_op_timeline)[0]
         timeline_exclude_receive_op_interval = self._get_merged_time_list(
-            timeline_exclude_receive_op,
-            get_interval_time=True
+            timeline_exclude_receive_op, get_interval_time=True
         )[0]
-        receive_op_not_overlaped_timeline = self._get_intersection_time(
-            timeline_exclude_receive_op_interval,
-            receive_op_merged_timeline
+        receive_op_not_overlapped_timeline = self._get_intersection_time(
+            timeline_exclude_receive_op_interval, receive_op_merged_timeline
         )
 
         # Process collective communication part.
         collective_comm_timeline = self._produce_two_separated_timeline(
-            communication_timeline,
-            "Receive-op"
+            comm_info, "Receive-op"
         )[-1]
         collective_comm_merged_timeline = self._get_merged_time_list(collective_comm_timeline)[0]
-        collective_comm_not_overlaped_timeline = self._get_intersection_time(
-            aicore_timeline_interval,
-            collective_comm_merged_timeline
+        collective_comm_not_overlapped_timeline = self._get_intersection_time(
+            aicore_timeline_interval, collective_comm_merged_timeline
         )
 
         # Generate free time that exclude computation and communication time.
         free_timeline = self._get_merged_time_list(
-            all_timeline,
-            get_interval_time=True,
-            display_name="free_time"
+            all_timeline, get_interval_time=True, display_name="free_time"
         )[1]
 
-        try:
-            # Compute these five metrics mentioned above per step.
-            recieve_alone_time = self._compute_time_inside_step(receive_op_not_overlaped_timeline, step_time_list)
-            stage_time, computation_time = [], []
-            comm_alone_time = self._compute_time_inside_step(comm_not_overlaped_timeline, step_time_list)
-            collective_comm_alone_time = self._compute_time_inside_step(
-                collective_comm_not_overlaped_timeline,
-                step_time_list
-            )
-            for step in range(step_num):
-                if is_pipeline_parallel:
-                    stage_time.append(step_time_list[step][self._duration_idx] - recieve_alone_time[step])
-                computation_time.append(step_time_list[step][self._duration_idx] - comm_alone_time[step])
-
-            metrices_per_step_list = [computation_time, comm_alone_time, stage_time,
-                                      recieve_alone_time, collective_comm_alone_time]
-            if step_num > 1:
-                for metric in metrices_per_step_list:
-                    metric.append(sum(metric[1:]) / (step_num - 1))
-            self._write_cluster_metrices(metrices_per_step_list, is_pipeline_parallel)
-        except IndexError as e:
-            logger.error(e)
+        self._parse_cluster_metrices(step_info, receive_op_not_overlapped_timeline, comm_not_overlapped_timeline
+                                     , collective_comm_not_overlapped_timeline, is_pipeline_parallel)
 
         res_timeline = []
-        res_timeline.extend(comm_not_overlaped_timeline)
+        res_timeline.extend(comm_not_overlapped_timeline)
         res_timeline.extend(aicore_display_timeline)
         res_timeline.extend(comm_display_timeline)
         res_timeline.extend(free_timeline)
 
         return res_timeline
 
-    def _write_cluster_metrices(self, metrices, is_pipeline_parallel):
-        """Write cluster metric."""
-        # Note that the feature of cluster bottleneck analyse is not supported in offline parse mode,
-        # due to that parallel context is not set.
-        try:
-            parallel_mode = get_auto_parallel_context("parallel_mode")
-            stage_num = get_auto_parallel_context("pipeline_stages")
-        except RuntimeError:
-            logger.warning("[profiler] the feature of cluster bottleneck analyse "
-                           "is not supported in offline parse mode.")
-            parallel_mode = "data_parallel"
-            stage_num = 1
-        if stage_num > 1:
-            parallel_mode = "pipeline-parallel"
-        elif parallel_mode != "data_parallel":
-            parallel_mode = "model-parallel"
-        else:
-            parallel_mode = "data-parallel"
-
-        cluster_analyse_file_path = os.path.join(
-            self._profiling_dir,
-            self._cluster_analyse_filename.format(parallel_mode, stage_num, self._rank_size, self._rank_id)
+    def _parse_cluster_metrices(self, step_info, receive_op_not_overlapped_timeline, comm_not_overlapped_timeline
+                                , collective_comm_not_overlapped_timeline, is_pipeline_parallel):
+        """Write the cluster metrices"""
+        step_num = len(step_info)
+        # Compute these five metrics mentioned above per step.
+        recieve_alone_time = self._compute_time_inside_step(receive_op_not_overlapped_timeline, step_info)
+        stage_time, computation_time = [], []
+        comm_alone_time = self._compute_time_inside_step(comm_not_overlapped_timeline, step_info)
+        collective_comm_alone_time = self._compute_time_inside_step(
+            collective_comm_not_overlapped_timeline, step_info
         )
-        cluster_analyse_file_path = validate_and_normalize_path(cluster_analyse_file_path)
-
-        try:
-            with open(cluster_analyse_file_path, 'w') as file_handle:
-                csv_writer = csv.writer(file_handle)
+        for step in range(step_num):
+            try:
                 if is_pipeline_parallel:
-                    header = ['computation_time', 'communication_alone_time', 'stage_time',
-                              'receive_alone_time', 'collective_communication_alone_time']
-                    zip_metrices = zip(metrices[0], metrices[1], metrices[2], metrices[3], metrices[4])
-                else:
-                    header = ['computation_time', 'communication_alone_time']
-                    zip_metrices = zip(metrices[0], metrices[1])
-                csv_writer.writerow(header)
-                for row_data in zip_metrices:
-                    row_data = [round(val, 4) for val in row_data]
-                    csv_writer.writerow(row_data)
-            os.chmod(cluster_analyse_file_path, stat.S_IREAD | stat.S_IWRITE)
-        except (IOError, OSError) as err:
-            logger.warning(f'Failed to save {cluster_analyse_file_path}. {err}')
-            raise ProfilerIOException
+                    stage_time.append(step_info[step][self._duration_idx] - recieve_alone_time[step])
+                computation_time.append(step_info[step][self._duration_idx] - comm_alone_time[step])
+            except IndexError as err:
+                logger.error(err)
+        metrices_per_step_list = [computation_time, comm_alone_time, stage_time,
+                                  recieve_alone_time, collective_comm_alone_time]
+        if step_num > 1:
+            for metric in metrices_per_step_list:
+                metric.append(sum(metric[1:]) / (step_num - 1))
+        self._write_cluster_metrices(metrices_per_step_list, is_pipeline_parallel, "Ascend", self._rank_id)
 
     def _compute_time_inside_step(self, metric_timeline, step_time_list):
         """Compute per step time of metric_timeline."""
@@ -1495,7 +1759,7 @@ class AscendTimelineGenerator(BaseTimelineGenerator):
         step = 0
         cur_step_metric_time = 0
         step_end_time = step_time_list[step][self._start_time_idx] + \
-            step_time_list[step][self._duration_idx]
+                        step_time_list[step][self._duration_idx]
         for time_item in metric_timeline:
             start_time = time_item[self._start_time_idx]
             if start_time > step_end_time:
@@ -1507,7 +1771,7 @@ class AscendTimelineGenerator(BaseTimelineGenerator):
                                    "maybe current graph has multi sub graph, skip the last data.")
                     break
                 step_end_time = step_time_list[step][self._start_time_idx] + \
-                    step_time_list[step][self._duration_idx]
+                                step_time_list[step][self._duration_idx]
                 cur_step_metric_time = 0
             cur_step_metric_time += time_item[self._duration_idx]
         per_step_time_list.append(cur_step_metric_time)
@@ -1533,9 +1797,10 @@ class AscendTimelineGenerator(BaseTimelineGenerator):
                 second_time_list[second_list_idx][self._duration_idx]
             )
             if intersection_start < intersection_end:
+                tid = self._tid_dict.get(display_name, [0, 0])
                 intersection_segment_display_list.append(
-                    [display_name, self._tid_dict[display_name][0],
-                     intersection_start, intersection_end - intersection_start, self._tid_dict[display_name][1]]
+                    [display_name, tid[0],
+                     intersection_start, intersection_end - intersection_start, tid[1]]
                 )
             if first_time_list[first_list_idx][self._duration_idx] >= \
                     second_time_list[second_list_idx][self._duration_idx]:
@@ -1545,12 +1810,92 @@ class AscendTimelineGenerator(BaseTimelineGenerator):
 
         return intersection_segment_display_list
 
+    def init_pynative_timeline(self):
+        """Init timeline for pynative model."""
+        timeline_list = OPIntermediateParser(self._profiling_dir, self._rank_id).get_timeline_data()
+        cpu_timeline_generator = CpuTimelineGenerator(self._profiling_dir, self._model)
+        cpu_timeline_list = cpu_timeline_generator.load_cpu_op_data()
+        if cpu_timeline_list:
+            self._pynative_clock_synchronize(cpu_timeline_list)
+            timeline_list.extend(cpu_timeline_list)
+
+        self._register_op_name(timeline_list)
+        self._timeline_summary['op_exe_times'] = len(timeline_list)
+        self._max_scope_name_num = self._get_max_scope_name_num(timeline_list)
+        self._timeline_summary['max_scope_name_num'] = self._max_scope_name_num
+        self._timeline_summary['num_of_ops'] = len(self._op_name_list)
+
+        timeline_list.sort(key=lambda x: float(x[self._start_time_idx]))
+        min_cycle_counter = float(timeline_list[0][self._start_time_idx])
+
+        step_timeline = self._pynative_get_step_timeline_list(timeline_list)
+        timeline_list.extend(step_timeline)
+
+        stream_count_dict = {}
+        max_scope_name_num = 0
+        for timeline in timeline_list:
+            self._parse_timeline_data(timeline, min_cycle_counter)
+            self._update_num_of_streams(timeline, stream_count_dict)
+            cur_scope_name_num = len(timeline[self._op_name_idx].split('/')) - 1
+            max_scope_name_num = max(cur_scope_name_num, max_scope_name_num)
+
+        self._timeline_summary['max_scope_name_num'] = max_scope_name_num
+        self._timeline_summary['num_of_streams'] = len(stream_count_dict)
+
+    def _pynative_get_step_timeline_list(self, timeline_list):
+        """Get step timeline list for pynative model."""
+        step_list = []
+        if 'GetNext' not in timeline_list[0][self._op_name_idx]:
+            return step_list
+        step = [-1, -1]
+        step_num = 0
+        tid = "Steps"
+        for timeline in timeline_list:
+            if 'GetNext' not in timeline[self._op_name_idx]:
+                continue
+            start_time = float(timeline[self._start_time_idx])
+            if step[0] == -1:
+                step[0] = start_time
+            else:
+                step[1] = start_time - step[0]
+                step_num = step_num + 1
+                step_list.append([str(step_num), tid, float(step[0]), step[1]])
+                step = [start_time, -1]
+        if step[0] != -1 and step[1] == -1:
+            step_num = step_num + 1
+            step_list.append([str(step_num), tid, float(step[0]),
+                              float(timeline_list[-1][self._start_time_idx]) - step[0]])
+        return step_list
+
+    def _pynative_clock_synchronize(self, timeline_list):
+        """Synchronize the timestamp from device to host."""
+        start_time_file_path = os.path.join(self._profiling_dir, f"start_time_{self._rank_id}.txt")
+        try:
+            with open(start_time_file_path) as f_obj:
+                lines = f_obj.readlines()
+                # lines[0] stores the host monotonic time of start training.
+                host_monotonic_start_time = int(lines[0].strip().split(':')[-1])
+                # lines[1] stores the gpu time of start training.
+                gpu_start_time = int(lines[1].strip().split(':')[-1])
+        except (IOError, OSError) as err:
+            logger.critical(f'Error occurred when read {start_time_file_path}: {err}')
+            raise ProfilerIOException()
+        time_diff = gpu_start_time * 1000 - host_monotonic_start_time
+        for idx, time_item in enumerate(timeline_list):
+            timeline_list[idx][self._start_time_idx] = int(time_item[self._start_time_idx]) + time_diff
+            timeline_list[idx][self._start_time_idx] = timeline_list[idx][self._start_time_idx] / 1000000
+            timeline_list[idx][self._duration_idx] = timeline_list[idx][self._duration_idx] / 1000
+
 
 class CpuTimelineGenerator(GpuTimelineGenerator):
     """Generate cpu Timeline data from file."""
     _output_op_execute_time_file_path = "cpu_op_execute_timestamp_{}.txt"
     _display_filename = 'cpu_timeline_display_{}.json'
     _timeline_summary_filename = 'cpu_timeline_summary_{}.json'
+
+    def __init__(self, profiling_dir, model):
+        super().__init__(profiling_dir, 0, 0, model)
+        self._device_target = DeviceTarget.CPU.value
 
     def _get_and_validate_path(self, file_name):
         """Generate op or activity file path from file name, and validate this path."""
@@ -1576,6 +1921,32 @@ class CpuTimelineGenerator(GpuTimelineGenerator):
             time_item[self._duration_idx] = float(time_item[self._duration_idx]) / factor_ms_to_us
 
         return timeline_list
+
+    def _load_op_data(self, op_file_path):
+        """Load operator data from file"""
+        op_timeline_list = []
+        try:
+            with open(op_file_path, 'r') as f_obj:
+                for line in f_obj:
+                    self._timeline_summary['num_of_ops'] += 1
+                    op_list = line.strip('\n').strip().split(';')
+                    time_arr = op_list[-1]
+                    time_arr = time_arr.split(" ")
+                    for time in time_arr:
+                        time = time.split(",")
+                        if len(time) == 3:
+                            # for time value is [start_timestamp, duration, tid]
+                            # line_list[1] would be like "HostCpuOps" + str(tid)
+                            line_list = op_list[:1] + [op_list[1] + str(time[-1])] + time[:-1]
+                        else:
+                            # for time value is [start_timestamp, duration]
+                            line_list = op_list[:2] + time
+                        op_timeline_list.append(line_list)
+        except (IOError, OSError) as err:
+            logger.critical('Error occurred when load operator timeline data intermediate file: %s', err)
+            raise ProfilerIOException()
+
+        return op_timeline_list
 
     def get_timeline_data(self):
         """Get timeline data from file."""

@@ -330,6 +330,10 @@ class DatasetHelper:
         """Continue to send data to device at the beginning of epoch."""
         self.iter.continue_send()
 
+    def _reset(self, step):
+        """Reset the dataset to the provided step."""
+        self.iter._reset(step) # pylint: disable=W0212
+
     def get_data_info(self):
         """
         In sink mode, it returns the types and shapes of the current data.
@@ -365,7 +369,7 @@ class _DatasetIter:
         if not hasattr(dataset, '__transfer_dataset__'):
             if hasattr(dataset, '__loop_size__'):
                 # PS mode does not support loop sink and need get the real sink size.
-                if not _is_role_worker():
+                if not (_is_role_worker() and _is_ps_mode()):
                     self.sink_size = dataset.__loop_size__
             create_data_info_queue = (sink_size == 1 and self.sink_count == 1 and dataset.get_dataset_size() != 1
                                       and context.get_context("device_target") == "Ascend")
@@ -386,6 +390,8 @@ class _DatasetIter:
         self.get_data_info = dataset.__transfer_dataset__.get_data_info
         self.dynamic_min_max_shapes = dataset.dynamic_min_max_shapes
         self.dataset_types, self.dataset_shapes = _get_types_and_shapes(dataset)
+        if hasattr(dataset.__transfer_dataset__, "_reset"):
+            self._reset = dataset.__transfer_dataset__._reset  # pylint: disable=W0212
 
     def __iter__(self):
         self.index = 0
@@ -398,8 +404,10 @@ class _DatasetIter:
         return self.op()
 
     def types_shapes(self):
-        """Return the types and shapes of the dataset. The type and shape of each data in the dataset
-        should be consistent."""
+        """
+        Return the types and shapes of the dataset. The type and shape of each data in the dataset
+        should be consistent.
+        """
         return self.dataset_types, self.dataset_shapes
 
     def get_sink_count(self, dataset):

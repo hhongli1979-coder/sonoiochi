@@ -108,8 +108,17 @@ bool IsInternalParameter(const AnfNodePtr &node, const KernelGraphPtr &graph) {
   return false;
 }
 
+bool IsCustomActor(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  return AnfUtils::IsCustomActorNode(node);
+}
+
 bool IsKernelActor(const AnfNodePtr &node, GraphExecutionStrategy strategy) {
   MS_EXCEPTION_IF_NULL(node);
+  if (IsCustomActor(node)) {
+    return false;
+  }
+
   if (!AnfUtils::IsRealCNodeKernel(node)) {
     return false;
   }
@@ -191,6 +200,42 @@ void UpdateRefCount(const AnfNodePtr &node, size_t output_idx, bool is_max_ref_c
   UpdateRefCount(device_tensor.get(), is_max_ref_count);
 }
 
+void FreeMemory(DeviceTensor *const device_tensor, const DeviceContext *device_context) {
+  MS_EXCEPTION_IF_NULL(device_tensor);
+  // The device context may be not accurate in the control flow scene, so need fetch by device name and device id.
+  if ((device_context == nullptr) || (device_context->GetDeviceAddressType() != device_tensor->DeviceType())) {
+    const auto &new_device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
+      {device_tensor->device_name(), device_tensor->device_id()});
+    MS_EXCEPTION_IF_NULL(new_device_context);
+    new_device_context->FreeMemory(device_tensor);
+  } else {
+    device_context->FreeMemory(device_tensor);
+  }
+}
+
+// Only one of the static and dynamic reference counts will take effect.
+void FreeMemoryByRefCount(DeviceTensor *const device_tensor, const DeviceContext *device_context,
+                          const std::string &op_name) {
+  MS_EXCEPTION_IF_NULL(device_tensor);
+  if (device_tensor->original_ref_count() != SIZE_MAX) {
+    // The static reference count is decremented to zero to free memory, and reset to the original count.
+    device_tensor->DecreaseRefCount();
+    if (device_tensor->ref_count() == 0) {
+      if (device_tensor->GetPtr() != nullptr) {
+        FreeMemory(device_tensor, device_context);
+      }
+      device_tensor->ResetRefCount();
+    }
+  } else if (device_tensor->dynamic_ref_count() != INT32_MAX) {
+    // The dynamic reference count is decremented to zero to free memory.
+    device_tensor->DecreaseDynamicRefCount(op_name);
+    if ((device_tensor->dynamic_ref_count() == 0) && (device_tensor->GetPtr() != nullptr)) {
+      MS_LOG(DEBUG) << "Free memory by the dynamic reference count, device address" << device_tensor->GetPtr();
+      FreeMemory(device_tensor, device_context);
+    }
+  }
+}
+
 AnfNodePtr FetchFrontNodeByBackendNode(const AnfNodePtr &backend_node, const KernelGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(backend_node);
   MS_EXCEPTION_IF_NULL(graph);
@@ -246,6 +291,8 @@ KernelTransformType FetchKernelTransformType(const AnfNodePtr &node, const Kerne
     type = KernelTransformType::kDeviceDataSourceActor;
   } else if (IsHostQueueDSActor(node, kernel_graph, host_parameters, strategy)) {
     type = KernelTransformType::kHostDataSourceActor;
+  } else if (IsCustomActor(node)) {
+    type = KernelTransformType::kCustomActor;
   } else if (IsKernelActor(node, strategy)) {
     type = KernelTransformType::kKernelActor;
   } else if (IsInternalParameter(node, kernel_graph)) {
@@ -276,13 +323,17 @@ std::string FetchActorName(KernelTransformType kernel_type, const std::string &a
   std::string actor_name = "";
   switch (kernel_type) {
     case KernelTransformType::kSuperKernelActor:
-      actor_name = kernel_graph->ToString() + "_SuperKernelActor";
+      actor_name = kernel_graph->ToString() + kSuperKernelActorNameSuffix;
       break;
     case KernelTransformType::kDeviceDataSourceActor:
-      actor_name = actor_set_name + "_DeviceDSActor" + "_" + std::to_string(kernel_graph->graph_id());
+      actor_name = actor_set_name + kDeviceDSActorNameSuffix + "_" + std::to_string(kernel_graph->graph_id());
       break;
     case KernelTransformType::kHostDataSourceActor:
-      actor_name = actor_set_name + "_HostDSActor";
+      actor_name = actor_set_name + kHostDSActorNameSuffix;
+      break;
+    case KernelTransformType::kCustomActor:
+      MS_EXCEPTION_IF_NULL(node);
+      actor_name = AnfUtils::GetCustomActorName(node);
       break;
     case KernelTransformType::kKernelActor:
       MS_EXCEPTION_IF_NULL(node);
@@ -344,6 +395,18 @@ std::set<size_t> FetchModifiableRefOutputIndex(const CNodePtr &cnode, const Kern
     }
   }
   return ref_output_indexes;
+}
+
+void UpdateOutputAddrSize(KernelInfo *kernel_info, const CNodePtr &kernel) {
+  auto &output_addresses = kernel_info->output_address_list();
+  for (size_t i = 0; i < output_addresses.size(); ++i) {
+    auto output_address = output_addresses[i].get();
+    MS_EXCEPTION_IF_NULL(output_address);
+    auto output_addr_size = AnfAlgo::GetOutputTensorMemSize(kernel, i);
+    if (output_addr_size != output_address->GetSize()) {
+      output_address->SetSize(output_addr_size);
+    }
+  }
 }
 }  // namespace runtime
 }  // namespace mindspore

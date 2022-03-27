@@ -25,6 +25,8 @@
 
 #include "abstract/primitive_infer_map.h"
 #include "utils/tensor_construct_utils.h"
+#include "utils/check_convert_utils.h"
+#include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
@@ -66,7 +68,8 @@ TypePtr ModInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr
       return type_y;
     } else {
       MS_EXCEPTION(TypeError)
-        << "Complex math binary op expecting Tensor [complex64, complex64],[complex64, float32], [float32, "
+        << "For '" << op_name
+        << "', Complex math binary op expecting Tensor [complex64, complex64],[complex64, float32], [float32, "
            "complex64],[complex128, complex128],[complex128, float64], [float64, complex128], but got["
         << type_x->ToString() << ", " << type_y->ToString() << "].";
     }
@@ -81,6 +84,7 @@ AbstractBasePtr ModInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr
   auto infer_shape = ModInferShape(primitive, input_args);
   return abstract::MakeAbstract(infer_shape, infer_type);
 }
+MIND_API_BASE_IMPL(Mod, PrimitiveC, BaseOperator);
 REGISTER_PRIMITIVE_C(kNameMod, Mod);
 }  // namespace ops
 }  // namespace mindspore

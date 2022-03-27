@@ -20,6 +20,8 @@
 #include "ops/op_utils.h"
 #include "utils/tensor_construct_utils.h"
 #include "abstract/primitive_infer_map.h"
+#include "utils/check_convert_utils.h"
+#include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
@@ -55,7 +57,8 @@ abstract::TupleShapePtr SplitVInferShape(const PrimitivePtr &primitive,
     (void)size_splits.erase(default_idx);
     auto excessive_default_idx = std::find(size_splits.begin(), size_splits.end(), -1);
     if (excessive_default_idx != size_splits.end()) {
-      MS_EXCEPTION(ValueError) << "Got more than one default value -1 in size_splits.";
+      MS_EXCEPTION(ValueError) << "For '" << prim_name
+                               << "', size_splits default value can contain one -1,but got  more than one -1.";
     } else {
       int64_t sum_of_size_splits = 0;
       for (int64_t i = 0; i < num_split - 1; i++) {
@@ -95,6 +98,7 @@ TuplePtr SplitVInferType(const PrimitivePtr &prim, const std::vector<AbstractBas
 }
 }  // namespace
 
+MIND_API_BASE_IMPL(SplitV, PrimitiveC, BaseOperator);
 AbstractBasePtr SplitVInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                             const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);

@@ -49,7 +49,7 @@ std::string GetKernelFormat(const CNodePtr &kernel_node, size_t index) {
   }
   auto input_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, index);
   if (op_name == kAllGatherOpName && input_shape.size() <= kShape4dDims) {
-    auto pad_shape = trans::PaddingShapeTo4dDefault(input_shape);
+    auto pad_shape = trans::PaddingShapeTo4dDefault(input_shape, kernel_node);
     if (pad_shape[N_nchw] % kCubeSize != 0 || pad_shape[C_nchw] % kCubeSize != 0) {
       return kOpFormat_DEFAULT;
     }
@@ -96,7 +96,7 @@ void HcclMetadataInfo(const CNodePtr &kernel_node, std::vector<std::shared_ptr<K
     std::vector<TypeId> outputs_type;
     size_t output_num = common::AnfAlgo::GetOutputTensorNum(kernel_node);
     for (size_t output_index = 0; output_index < output_num; ++output_index) {
-      outputs_format.emplace_back(GetKernelFormat(kernel_node, output_index));
+      (void)outputs_format.emplace_back(GetKernelFormat(kernel_node, output_index));
       if (op_name == kReceive) {
         outputs_type.push_back(recv_type);
       } else {

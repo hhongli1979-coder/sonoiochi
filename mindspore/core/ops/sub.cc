@@ -23,6 +23,7 @@
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "abstract/primitive_infer_map.h"
+#include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
@@ -52,9 +53,15 @@ TypePtr SubInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr
 }
 }  // namespace
 
+MIND_API_BASE_IMPL(Sub, PrimitiveC, BaseOperator);
 AbstractBasePtr SubInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                          const std::vector<AbstractBasePtr> &input_args) {
-  return abstract::MakeAbstract(SubInferShape(primitive, input_args), SubInferType(primitive, input_args));
+  auto shape = SubInferShape(primitive, input_args);
+  auto type = SubInferType(primitive, input_args);
+  if (shape->IsDimZero()) {
+    type = input_args[0]->BuildType();
+  }
+  return abstract::MakeAbstract(shape, type);
 }
 REGISTER_PRIMITIVE_C(kNameSub, Sub);
 }  // namespace ops

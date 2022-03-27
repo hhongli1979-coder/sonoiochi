@@ -23,6 +23,9 @@
 
 #include "abstract/primitive_infer_map.h"
 #include "utils/tensor_construct_utils.h"
+#include "utils/check_convert_utils.h"
+#include "ops/op_utils.h"
+#include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
@@ -150,13 +153,17 @@ ValuePtr DivNoNanInferValue(const PrimitivePtr &prim, const std::vector<Abstract
       break;
     }
     default: {
-      MS_EXCEPTION(TypeError) << "DivNoNan not supported type " << result_type->ToString();
+      MS_EXCEPTION(TypeError) << "For '" << prim->name()
+                              << "', the supported type is in the list: ['bool', 'int8', 'int16', 'int32', 'int64', "
+                                 "'uint8', 'uint16', 'uint32', 'uint64', 'float16', 'float32', 'float64'], but got "
+                              << result_type->ToString();
     }
   }
   return result_tensor;
 }
 }  // namespace
 
+MIND_API_BASE_IMPL(DivNoNan, PrimitiveC, BaseOperator);
 AbstractBasePtr DivNoNanInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                               const std::vector<AbstractBasePtr> &input_args) {
   auto infer_shape = DivNoNanInferShape(primitive, input_args);

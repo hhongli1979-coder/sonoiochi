@@ -19,6 +19,9 @@
 #include <set>
 #include <vector>
 #include "ops/op_utils.h"
+#include "utils/check_convert_utils.h"
+#include "abstract/primitive_infer_map.h"
+#include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
@@ -39,7 +42,7 @@ abstract::ShapePtr AvgPool3DGradInferShape(const PrimitivePtr &primitive,
   if (input_args[0]->isa<abstract::AbstractTuple>()) {  // origin_size is tuple
     origin_input_size = GetValue<std::vector<int64_t>>(input_args[0]->BuildValue());
   } else {
-    MS_LOG(EXCEPTION) << "origin_input_size must be a tuple for" << op_name;
+    MS_LOG(EXCEPTION) << "For '" << op_name << "', the first input data size must be a tuple.";
   }
   return std::make_shared<abstract::Shape>(origin_input_size);
 }
@@ -58,6 +61,7 @@ TypePtr AvgPool3DGradInferType(const PrimitivePtr &primitive, const std::vector<
 }
 }  // namespace
 
+MIND_API_BASE_IMPL(AvgPool3DGrad, PrimitiveC, BaseOperator);
 AbstractBasePtr AvgPool3DGradInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                    const std::vector<AbstractBasePtr> &input_args) {
   auto res = std::make_shared<abstract::AbstractTensor>(AvgPool3DGradInferType(primitive, input_args),

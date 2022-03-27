@@ -22,6 +22,7 @@
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "abstract/primitive_infer_map.h"
+#include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
@@ -30,23 +31,24 @@ constexpr size_t kAvgPool3DPadDims = 6;
 
 void GetAttrs(const PrimitivePtr &primitive, std::vector<int64_t> *kernel_size, std::vector<int64_t> *strides,
               int64_t *pad_mode, std::vector<int64_t> *pad_list, bool *ceil_mode, bool *count_include_pad) {
-  constexpr size_t kKernelDims = 3;
-  constexpr size_t kStridesDims = 3;
+  constexpr size_t kKernelDims = 5;
+  constexpr size_t kStridesDims = 5;
   MS_EXCEPTION_IF_NULL(primitive);
   // attr kernel size
   *kernel_size = GetValue<std::vector<int64_t>>(primitive->GetAttr(kKernelSize));
   if (kernel_size->size() != kKernelDims) {
-    MS_LOG(EXCEPTION) << "kernel_size of AvgPool3D must be 3.";
+    MS_LOG(EXCEPTION) << "For '" << primitive->name() << "', kernel_size must be 5, but got " << kernel_size->size();
   }
   // attr strides
   *strides = GetValue<std::vector<int64_t>>(primitive->GetAttr(kStrides));
   if (strides->size() != kStridesDims) {
-    MS_LOG(EXCEPTION) << "strides of AvgPool3D must be 3.";
+    MS_LOG(EXCEPTION) << "For '" << primitive->name() << "',strides must be 5, but got " << strides->size();
   }
   if (std::any_of(strides->begin(), strides->end(), [](int64_t stride) { return stride <= 0; })) {
-    MS_EXCEPTION(ValueError) << "invalid strides, strides must be all positive.";
+    MS_EXCEPTION(ValueError) << "For '" << primitive->name()
+                             << "', strides must be all positive, but got invalid strides.";
   }
-  // sttr pad_list
+  // attr pad_list
   *pad_list = GetValue<std::vector<int64_t>>(primitive->GetAttr(kPadList));
   // attr count include pad
   *count_include_pad = GetValue<bool>(primitive->GetAttr(kCountIncludePad));
@@ -56,9 +58,10 @@ void GetAttrs(const PrimitivePtr &primitive, std::vector<int64_t> *kernel_size, 
   *ceil_mode = GetValue<bool>(primitive->GetAttr(kCeilMode));
 }
 
-std::vector<int64_t> GetOutputShape(const std::vector<int64_t> &in_shape, int64_t kernel_d, int64_t kernel_h,
-                                    int64_t kernel_w, int64_t stride_d, int64_t stride_h, int64_t stride_w,
-                                    const std::vector<int64_t> &pad_list, bool ceil_mode) {
+std::vector<int64_t> GetOutputShape(const PrimitivePtr &primitive, const std::vector<int64_t> &in_shape,
+                                    int64_t kernel_d, int64_t kernel_h, int64_t kernel_w, int64_t stride_d,
+                                    int64_t stride_h, int64_t stride_w, const std::vector<int64_t> &pad_list,
+                                    bool ceil_mode) {
   auto in_d = in_shape[2];
   auto in_h = in_shape[3];
   auto in_w = in_shape[4];
@@ -66,7 +69,7 @@ std::vector<int64_t> GetOutputShape(const std::vector<int64_t> &in_shape, int64_
   int64_t out_h = 0;
   int64_t out_w = 0;
   if (stride_d == 0 || stride_h == 0 || stride_w == 0) {
-    MS_LOG(EXCEPTION) << "stride_d or stride_h or stride_w must be non-zero";
+    MS_LOG(EXCEPTION) << "For '" << primitive->name() << "', stride_d or stride_h or stride_w must be non-zero.";
   }
   if (ceil_mode) {
     out_d =
@@ -94,14 +97,15 @@ std::vector<int64_t> GetOutputShape(const std::vector<int64_t> &in_shape, int64_
   return output_shape;
 }
 
-void GetPadsByPadding(int64_t in_d, int64_t in_h, int64_t in_w, int64_t kernel_d, int64_t kernel_h, int64_t kernel_w,
-                      int64_t stride_d, int64_t stride_h, int64_t stride_w, const int64_t &pad_mode,
-                      const std::vector<int64_t> &padding, std::vector<int64_t> *pad_list) {
+void GetPadsByPadding(const PrimitivePtr &primitive, int64_t in_d, int64_t in_h, int64_t in_w, int64_t kernel_d,
+                      int64_t kernel_h, int64_t kernel_w, int64_t stride_d, int64_t stride_h, int64_t stride_w,
+                      const int64_t &pad_mode, const std::vector<int64_t> &padding, std::vector<int64_t> *pad_list) {
+  MS_EXCEPTION_IF_NULL(pad_list);
   if (pad_mode == PadMode::VALID) {
     (void)pad_list->insert(pad_list->begin(), kAvgPool3DPadDims, 0);
   } else if (pad_mode == PadMode::SAME) {
     if (stride_d == 0 || stride_h == 0 || stride_w == 0) {
-      MS_LOG(EXCEPTION) << "stride_d or stride_h or stride_w must be non-zero";
+      MS_LOG(EXCEPTION) << "For '" << primitive->name() << "', stride_d or stride_h or stride_w must be non-zero.";
     }
     int64_t tail_d = in_d % stride_d;
     int64_t tail_h = in_h % stride_h;
@@ -142,24 +146,25 @@ abstract::ShapePtr AvgPool3DInferShape(const PrimitivePtr &primitive, const std:
   auto in_d = in_shape[2];
   auto in_h = in_shape[3];
   auto in_w = in_shape[4];
-  auto kernel_d = kernel_size[0];
-  auto kernel_h = kernel_size[1];
-  auto kernel_w = kernel_size[2];
-  auto stride_d = strides[0];
-  auto stride_h = strides[1];
-  auto stride_w = strides[2];
+  auto kernel_d = kernel_size[2];
+  auto kernel_h = kernel_size[3];
+  auto kernel_w = kernel_size[4];
+  auto stride_d = strides[2];
+  auto stride_h = strides[3];
+  auto stride_w = strides[4];
   std::vector<int64_t> new_pad_list;
-  GetPadsByPadding(in_d, in_h, in_w, kernel_d, kernel_h, kernel_w, stride_d, stride_h, stride_w, pad_mode, pad_list,
-                   &new_pad_list);
+  GetPadsByPadding(primitive, in_d, in_h, in_w, kernel_d, kernel_h, kernel_w, stride_d, stride_h, stride_w, pad_mode,
+                   pad_list, &new_pad_list);
   if (new_pad_list.size() != kAvgPool3DPadDims) {
-    MS_LOG(EXCEPTION) << "pad_list size must be 6.";
+    MS_LOG(EXCEPTION) << "For '" << primitive->name() << "', pad_list size must be 6, but got " << new_pad_list.size()
+                      << ".";
   }
   primitive->set_attr(kPadList, MakeValue(new_pad_list));
 
-  std::vector<int64_t> out_shape =
-    GetOutputShape(in_shape, kernel_d, kernel_h, kernel_w, stride_d, stride_h, stride_w, new_pad_list, ceil_mode);
+  std::vector<int64_t> out_shape = GetOutputShape(primitive, in_shape, kernel_d, kernel_h, kernel_w, stride_d, stride_h,
+                                                  stride_w, new_pad_list, ceil_mode);
   if (std::any_of(out_shape.begin(), out_shape.end(), [](int64_t shp_v) { return shp_v <= 0; })) {
-    MS_LOG(EXCEPTION) << "output size is not valid.";
+    MS_LOG(EXCEPTION) << "For '" << primitive->name() << "', output size should be positive, but got not valid.";
   }
   return std::make_shared<abstract::Shape>(out_shape);
 }
@@ -177,6 +182,7 @@ TypePtr AvgPool3DInferType(const PrimitivePtr &primitive, const std::vector<Abst
 }
 }  // namespace
 
+MIND_API_BASE_IMPL(AvgPool3D, PrimitiveC, BaseOperator);
 AbstractBasePtr AvgPool3DInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                const std::vector<AbstractBasePtr> &input_args) {
   return abstract::MakeAbstract(AvgPool3DInferShape(primitive, input_args), AvgPool3DInferType(primitive, input_args));

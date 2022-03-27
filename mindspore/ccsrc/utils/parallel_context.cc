@@ -74,6 +74,7 @@ void ParallelContext::Reset() {
   parallel_optimizer_threshold_ = -1;
   sharding_propagation_ = false;
   dataset_strategy_.clear();
+  dp_fusion_threshold_mb_ = kDataParallelFusionThreshold;
   fusion_threshold_mb_ = kFusionThreshold;
   allgather_fusion_threshold_mb_ = kFusionThreshold;
   reducescatter_fusion_threshold_mb_ = kFusionThreshold;
@@ -88,6 +89,7 @@ void ParallelContext::set_device_num(int64_t device_num) {
 
 void ParallelContext::set_fusion_threshold_mb(int64_t fusion_threshold) {
   fusion_threshold_mb_ = fusion_threshold;
+  dp_fusion_threshold_mb_ = fusion_threshold;
   fusion_threshold_is_set_ = true;
   enable_all_reduce_fusion_ = true;
 }
@@ -270,12 +272,13 @@ void ParallelContext::ParallelParameterContextRestoreShape(const FuncGraphPtr &f
   if (init_param_shape_) {
     return;
   }
-  auto iter = param_shapes.find(param_node->name());
-  if (iter == param_shapes.end()) {
-    MS_LOG(WARNING) << "Can not found the shape for parameter " << param_node->name();
+  auto param_info = param_node->param_info();
+  if (!param_info) return;
+  auto shape = param_info->parameter_shape();
+  if (shape.empty()) {
+    MS_LOG(WARNING) << "The parameter " << param_node->name() << "'s parameter_shape in param_info is empty";
     return;
   }
-  auto shape = iter->second;
   std::shared_ptr<abstract::BaseShape> base_shape = std::make_shared<abstract::Shape>(shape);
   ptr->set_shape(base_shape);
   MS_LOG(INFO) << "The parameter name is " << param_node->name() << ", the shape is " << shape;
@@ -299,7 +302,6 @@ void ParallelContext::ParallelParameterContextCkptShape(const FuncGraphPtr &func
   auto ret = param_shapes.try_emplace(param_node->name(), shape);
   if (!ret.second) {
     MS_LOG(EXCEPTION) << "The shape for parameter name " << param_node->name() << " is existed";
-    return;
   }
 
   MS_LOG(DEBUG) << "The parameter name is " << param_node->name() << ", the shape is " << shape;

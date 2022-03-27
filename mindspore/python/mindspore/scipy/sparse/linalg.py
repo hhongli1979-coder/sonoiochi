@@ -13,20 +13,21 @@
 # limitations under the License.
 # ============================================================================
 """Sparse linear algebra submodule"""
-from ... import nn, ms_function
+from ... import nn
 from ... import numpy as mnp
 from ...ops import functional as F
-from ...common import dtype as mstype
+from ...ops import operations as P
+from ...common import Tensor, CSRTensor, COOTensor, dtype as mstype
+from ...ops.composite.multitype_ops.zeros_like_impl import zeros_like
 from ..linalg import solve_triangular
 from ..linalg import cho_factor, cho_solve
-from ..utils import _normalize_matvec, _to_tensor, _to_scalar, _safe_normalize, _eps, _norm
-from ..utils_const import _raise_value_error, _raise_type_error
+from ..utils import _normalize_matvec, _to_tensor, _safe_normalize, _eps, _norm, _type_check, _value_check, \
+    _sparse_check
+from ..utils_const import _raise_value_error, _raise_type_error, is_within_graph
 
 
 def gram_schmidt(Q, q):
-    """
-    do Gram–Schmidt process to normalize vector v
-    """
+    """Do Gram–Schmidt process to normalize vector v"""
     h = mnp.dot(Q.T, q)
     Qh = mnp.dot(Q, h)
     q = q - Qh
@@ -34,7 +35,7 @@ def gram_schmidt(Q, q):
 
 
 def arnoldi_iteration(k, A, M, V, H):
-    """ Performs a single (the k'th) step of the Arnoldi process."""
+    """Performs a single (the k'th) step of the Arnoldi process."""
     v_ = V[..., k]
     v = M(A(v_))
     v, h = gram_schmidt(V, v)
@@ -48,8 +49,8 @@ def arnoldi_iteration(k, A, M, V, H):
     return V, H, breakdown
 
 
-@ms_function
 def rotate_vectors(H, i, cs, sn):
+    """Rotate vectors."""
     x1 = H[i]
     y1 = H[i + 1]
     x2 = cs * x1 - sn * y1
@@ -59,136 +60,203 @@ def rotate_vectors(H, i, cs, sn):
     return H
 
 
-class BatchedGmres(nn.Cell):
+def _high_precision_cho_solve(a, b, data_type=mstype.float64):
+    """As a core computing module of gmres, cholesky solver must explicitly cast to double precision."""
+    a = a.astype(mstype.float64)
+    b = b.astype(mstype.float64)
+    a_a = mnp.dot(a, a.T)
+    a_b = mnp.dot(a, b)
+    c, lower = cho_factor(a_a, lower=False)
+    factor = (c, lower)
+    y = cho_solve(factor, a_b)
+    return y.astype(data_type)
+
+
+def _batch_gmres(A, b, x0, tol, restart, maxiter, M, atol):
     """
-    Implements a single restart of GMRES. The ``restart``-dimensional Krylov subspace
-    This implementation solves a dense linear problem instead of building
-    a QR factorization during the Arnoldi process.
+    batched gmres: solve the least squares problem from scratch at the end of each GMRES iteration.
+    It does not allow for early termination, but has much less overhead on GPUs.
     """
-
-    def __init__(self, A, M):
-        super(BatchedGmres, self).__init__()
-        self.A = A
-        self.M = M
-
-    def construct(self, b, x0=None, tol=1e-5, atol=0.0, restart=20, maxiter=None):
-        # Constant tensor which avoids loop unrolling
-        _INT_ZERO = _to_tensor(0)
-
-        A = _normalize_matvec(self.A)
-        M = _normalize_matvec(self.M)
-        dtype = b.dtype
-        _, b_norm = _safe_normalize(b)
-        atol = mnp.maximum(tol * b_norm, _to_tensor(atol), dtype=dtype)
-        residual = M(b - A(x0))
+    # Constant tensor which avoids loop unrolling
+    _INT_ZERO = _to_tensor(0)
+    dtype = b.dtype
+    _, b_norm = _safe_normalize(b)
+    atol = mnp.maximum(tol * b_norm, _to_tensor(atol), dtype=dtype)
+    residual = M(b - A(x0))
+    unit_residual, residual_norm = _safe_normalize(residual)
+    k = _INT_ZERO
+    x = x0
+    while k < maxiter and residual_norm > atol:
+        pad_width = ((0, 0),) * unit_residual.ndim + ((0, restart),)
+        V = mnp.pad(unit_residual[..., None], pad_width=pad_width)
+        H = mnp.eye(restart, restart + 1, dtype=dtype)
+        k_iter = _INT_ZERO
+        breakdown = _to_tensor(False)
+        while k_iter < restart and mnp.logical_not(breakdown):
+            V, H, breakdown = arnoldi_iteration(k_iter, A, M, V, H)
+            k_iter += 1
+        beta_vec = mnp.zeros((restart + 1,), dtype=dtype)
+        beta_vec[0] = residual_norm
+        y = _high_precision_cho_solve(H, beta_vec, data_type=dtype)
+        dx = mnp.dot(V[..., :-1], y)
+        x = x + dx
+        residual = M(b - A(x))
         unit_residual, residual_norm = _safe_normalize(residual)
+        k += 1
+    return x, F.select(residual_norm > atol, k, _INT_ZERO)
+
+
+def _incremental_gmres(A, b, x0, tol, restart, maxiter, M, atol):
+    """
+    incremental gmres: builds a QR decomposition for the Krylov subspace incrementally during
+    the GMRES process using Givens rotations. This improves numerical stability and gives a free estimate of
+    the residual norm that allows for early termination within a single "restart".
+    """
+    _INT_ZERO = _to_tensor(0)
+    _, b_norm = _safe_normalize(b)
+    atol = mnp.maximum(tol * b_norm, atol)
+
+    Mb = M(b)
+    _, Mb_norm = _safe_normalize(Mb)
+    ptol = Mb_norm * mnp.minimum(1.0, atol / b_norm)
+
+    r = M(b - A(x0))
+    r, r_norm = _safe_normalize(r)
+
+    iters = _INT_ZERO
+    while iters < maxiter and r_norm > atol:
+        V = mnp.pad(r[..., None], ((0, 0),) * r.ndim + ((0, restart),))
+        dtype = mnp.result_type(b)
+        # Use eye() to avoid constructing a singular matrix in case of early
+        # Termination
+        R = mnp.eye(restart, restart + 1, dtype=dtype)
+        givens = mnp.zeros((restart, 2), dtype=dtype)
+        beta_vec = mnp.zeros((restart + 1), dtype=dtype)
+        beta_vec[0] = r_norm
+
         k = _INT_ZERO
-        x = x0
-        while k < maxiter and residual_norm > atol:
-            pad_width = ((0, 0),) * unit_residual.ndim + ((0, restart),)
-            V = mnp.pad(unit_residual[..., None], pad_width=pad_width)
-            H = mnp.eye(restart, restart + 1, dtype=dtype)
-            k_iter = _INT_ZERO
-            breakdown = _to_tensor(False)
-            while k_iter < restart and mnp.logical_not(breakdown):
-                V, H, breakdown = arnoldi_iteration(k_iter, A, M, V, H)
-                k_iter += 1
-            beta_vec = mnp.zeros((restart + 1,), dtype=dtype)
-            beta_vec[0] = residual_norm
-            a2 = mnp.dot(H, H.T)
-            b2 = mnp.dot(H, beta_vec)
-            c, lower = cho_factor(a2, lower=False)
-            factor = (c, lower)
-            y = cho_solve(factor, b2)
-            dx = mnp.dot(V[..., :-1], y)
-            x = x + dx
-            residual = b - A(x)
-            unit_residual, residual_norm = _safe_normalize(residual)
+        err = r_norm
+        while mnp.logical_and(mnp.less(k, restart), mnp.less(ptol, err)):
+            V, R, _ = arnoldi_iteration(k, A, M, V, R)
+            # Givens rotation
+            row_k = R[k, :]
+            i = _INT_ZERO
+            while i < k:
+                row_k = rotate_vectors(row_k, i, givens[i, 0], givens[i, 1])
+                i += 1
+
+            if row_k[k + 1] == 0:
+                givens[k, 0] = 1
+                givens[k, 1] = 0
+            else:
+                increase = mnp.absolute(row_k[k]) < mnp.absolute(row_k[k + 1])
+                t = mnp.where(increase, -row_k[k] / row_k[k + 1], -row_k[k + 1] / row_k[k])
+                r = 1 / F.sqrt(1 + mnp.absolute(t) ** 2)
+                givens[k, 0] = mnp.where(increase, r * t, r)
+                givens[k, 1] = mnp.where(increase, r, r * t)
+
+            R[k, :] = rotate_vectors(row_k, k, givens[k, 0], givens[k, 1])
+            beta_vec = rotate_vectors(beta_vec, k, givens[k, 0], givens[k, 1])
+            err = mnp.absolute(beta_vec[k + 1])
             k += 1
 
-        return x, F.select(residual_norm > atol, k, _INT_ZERO)
+        y = solve_triangular(R[:, :-1], beta_vec[:-1], trans='T', lower=True)
+        dx = mnp.dot(V[:, :-1], y)
+
+        x = x0 + dx
+        r = M(b - A(x))
+        r, r_norm = _safe_normalize(r)
+        x0 = x
+        iters += 1
+    return x0, F.select(r_norm > atol, iters, _INT_ZERO)
 
 
-class IterativeGmres(nn.Cell):
+class GMRES(nn.Cell):
     """
-    Implements a iterative GMRES. While building the ``restart``-dimensional
-    Krylov subspace iteratively using Givens Rotation method, the algorithm
-    constructs a Triangular matrix R which could be more easily solved.
+    Given given A and b, GMRES solves the linear system:
+
+    .. math::
+        A x = b
     """
 
-    def __init__(self, A, M):
-        super(IterativeGmres, self).__init__()
+    def __init__(self, A, M, solve_method):
+        super(GMRES, self).__init__()
         self.A = A
         self.M = M
+        self.solve_method = solve_method
 
-    def construct(self, b, x0, tol, atol, restart, maxiter):
+    def construct(self, b, x0, tol, restart, maxiter, atol):
         # Constant tensor which avoids loop unrolling
-        _INT_ZERO = _to_tensor(0)
-
         A = _normalize_matvec(self.A)
         M = _normalize_matvec(self.M)
-
-        _, b_norm = _safe_normalize(b)
-        atol = mnp.maximum(tol * b_norm, atol)
-
-        Mb = M(b)
-        _, Mb_norm = _safe_normalize(Mb)
-        ptol = Mb_norm * mnp.minimum(1.0, atol / b_norm)
-
-        r = M(b - A(x0))
-        r, r_norm = _safe_normalize(r)
-
-        iters = _INT_ZERO
-        while iters < maxiter and r_norm > atol:
-            V = mnp.pad(r[..., None], ((0, 0),) * r.ndim + ((0, restart),))
-            dtype = mnp.result_type(b)
-            # use eye() to avoid constructing a singular matrix in case of early
-            # termination
-            R = mnp.eye(restart, restart + 1, dtype=dtype)
-            givens = mnp.zeros((restart, 2), dtype=dtype)
-            beta_vec = mnp.zeros((restart + 1), dtype=dtype)
-            beta_vec[0] = r_norm
-
-            k = _INT_ZERO
-            err = r_norm
-            while mnp.logical_and(mnp.less(k, restart), mnp.less(ptol, err)):
-                V, R, _ = arnoldi_iteration(k, A, M, V, R)
-                # givens rotation
-                row_k = R[k, :].copy()
-                i = _INT_ZERO
-                while i < k:
-                    row_k = rotate_vectors(row_k, i, givens[i, 0], givens[i, 1])
-                    i += 1
-
-                if row_k[k + 1] == 0:
-                    givens[k, 0] = 1
-                    givens[k, 1] = 0
-                else:
-                    increase = mnp.absolute(row_k[k]) < mnp.absolute(row_k[k + 1])
-                    t = mnp.where(increase, -row_k[k] / row_k[k + 1], -row_k[k + 1] / row_k[k])
-                    r = 1 / F.sqrt(1 + mnp.absolute(t) ** 2)
-                    givens[k, 0] = mnp.where(increase, r * t, r)
-                    givens[k, 1] = mnp.where(increase, r, r * t)
-
-                R[k, :] = rotate_vectors(row_k, k, givens[k, 0], givens[k, 1])
-                beta_vec = rotate_vectors(beta_vec, k, givens[k, 0], givens[k, 1])
-                err = mnp.absolute(beta_vec[k + 1])
-                k += 1
-
-            y = solve_triangular(R[:, :-1], beta_vec[:-1], trans='T', lower=True)
-            dx = mnp.dot(V[:, :-1], y)
-
-            x = x0 + dx
-            r = M(b - A(x))
-            r, r_norm = _safe_normalize(r)
-            x0 = x
-            iters += 1
-
-        return x0, F.select(r_norm > atol, iters, _INT_ZERO)
+        x = x0
+        info = _to_tensor(0)
+        if self.solve_method == 'batched':
+            x, info = _batch_gmres(A, b, x0, tol, restart, maxiter, M, atol)
+        elif self.solve_method == "incremental":
+            x, info = _incremental_gmres(A, b, x0, tol, restart, maxiter, M, atol)
+        else:
+            _raise_value_error("solve_method should be in ('incremental' or 'batched'), but got ", self.solve_method,
+                               ".")
+        return x, info
 
 
-def gmres(A, b, x0=None, *, tol=1e-5, atol=0.0, restart=20, maxiter=None,
-          M=None, solve_method='batched'):
+class GMRESV2(nn.Cell):
+    """
+    This is a new version of GMRES, which contains all parameters in a graph.
+    """
+
+    def __init__(self, solve_method):
+        super(GMRESV2, self).__init__()
+        self.solve_method = solve_method
+
+    def transpose(self, a):
+        if isinstance(a, CSRTensor):
+            a_coo = a.to_coo()
+            row_indices = a_coo.indices[:, 0]
+            col_indices = a_coo.indices[:, 1]
+            coo_indices = P.Stack(1)([col_indices, row_indices])
+            a_t_coo = COOTensor(coo_indices, a_coo.values, a_coo.shape)
+            a_t_csr = a_t_coo.to_csr()
+            return a_t_csr
+        return a.T
+
+    def construct(self, A, b, x0, tol, restart, maxiter, M, atol):
+        A = _normalize_matvec(A)
+        M = _normalize_matvec(M)
+        x = x0
+        info = _to_tensor(0)
+        if self.solve_method == 'batched':
+            x, info = _batch_gmres(A, b, x0, tol, restart, maxiter, M, atol)
+        elif self.solve_method == "incremental":
+            x, info = _incremental_gmres(A, b, x0, tol, restart, maxiter, M, atol)
+        else:
+            _raise_value_error("solve_method should be in ('incremental' or 'batched'), but got ", self.solve_method,
+                               ".")
+        return x, info
+
+    def bprop(self, A, b, x0, tol, restart, maxiter, M, atol, out, dout):
+        """
+        Derivatives of `gmres` are implemented via implicit differentiation with
+        another `gmres` solve, rather than by differentiating *through* the solver.
+        They will be accurate only if both solves converge.
+        """
+        n = b.shape[0]
+        if not isinstance(M, (Tensor, CSRTensor)):
+            M = F.eye(n, n, b.dtype)
+        A_T = self.transpose(A)
+        grad_b, _ = self.construct(A_T, dout[0], x0, tol, restart, maxiter, M, atol)
+        if isinstance(A, CSRTensor):
+            grad_a_dense = -1 * F.reshape(grad_b, (n, 1)) * F.reshape(out[0], (1, n))
+            values = F.csr_gather(A.indptr, A.indices, grad_a_dense, A.shape)
+            grad_a = CSRTensor(A.indptr, A.indices, values, A.shape)
+        else:
+            grad_a = -1 * F.reshape(grad_b, (n, 1)) * F.reshape(out[0], (1, n))
+        return grad_a, grad_b, zeros_like(x0), zeros_like(tol), zeros_like(atol), zeros_like(maxiter), zeros_like(M)
+
+
+def gmres(A, b, x0=None, *, tol=1e-5, restart=20, maxiter=None,
+          M=None, callback=None, restrt=None, atol=0.0, callback_type=None, solve_method='batched'):
     """
     Given given A and b, GMRES solves the linear system:
 
@@ -214,23 +282,32 @@ def gmres(A, b, x0=None, *, tol=1e-5, atol=0.0, restart=20, maxiter=None,
             :math:`norm(residual) <= max(tol*norm(b), atol)`. We do not implement SciPy's
             "legacy" behavior, so MindSpore's tolerance will differ from SciPy unless you
             explicitly pass `atol` to SciPy's `gmres`. Default: 1e-5.
-        atol (float, optional): The same as `tol`. Default: 0.0.
         restart (integer, optional): Size of the Krylov subspace ("number of iterations")
             built between restarts. GMRES works by approximating the true solution x as its
             projection into a Krylov space of this dimension - this parameter
             therefore bounds the maximum accuracy achievable from any guess
             solution. Larger values increase both number of iterations and iteration
             cost, but may be necessary for convergence. The algorithm terminates
-            early if convergence is achieved before the full subspace is built.
-            Default: 20.
+            early if convergence is achieved before the full subspace is built. Default: 20.
         maxiter (int): Maximum number of times to rebuild the size-`restart`
             Krylov space starting from the solution found at the last iteration. If GMRES
-            halts or is very slow, decreasing this parameter may help.
-            Default: None.
+            halts or is very slow, decreasing this parameter may help. Default: None.
         M (Union[Tensor, function]): Preconditioner for A.  The preconditioner should approximate the
             inverse of A.  Effective preconditioning dramatically improves the
             rate of convergence, which implies that fewer iterations are needed
             to reach a given error tolerance. Default: None.
+        callback (function): User-supplied function to call after each iteration. It is called as callback(args),
+            where args are selected by callback_type. Default: None.
+        restrt (int, optional): Deprecated, use restart instead. Default: None.
+        atol (float, optional): The same as `tol`. Default: 0.0.
+        callback_type (str, optional): Callback function argument requested:
+            Default: None.
+
+            - x: current iterate (ndarray), called on every restart
+            - pr_norm: relative (preconditioned) residual norm (float), called on every inner iteration
+            - legacy (default): same as pr_norm, but also changes the meaning of ‘maxiter’ to count inner
+              iterations instead of restart cycles.
+
         solve_method (str): There are two kinds of solve methods,'incremental' or 'batched'. Default: "batched".
 
             - incremental: builds a QR decomposition for the Krylov subspace incrementally during
@@ -241,7 +318,7 @@ def gmres(A, b, x0=None, *, tol=1e-5, atol=0.0, restart=20, maxiter=None,
 
     Returns:
         - Tensor, the converged solution. Has the same structure as `b`.
-        - int, placeholder for convergence information: 0 : successful exit.
+        - Tensor, placeholder for convergence information: 0 : successful exit.
           >0 : convergence to tolerance not achieved, number of iterations. <0 : illegal input or breakdown.
 
     Supported Platforms:
@@ -260,30 +337,63 @@ def gmres(A, b, x0=None, *, tol=1e-5, atol=0.0, restart=20, maxiter=None,
         >>> print(onp.allclose(mnp.dot(A,x).asnumpy(), b.asnumpy()))
         True
     """
-
-    if x0 is None:
-        x0 = mnp.zeros_like(b)
+    func_name = "gmres"
+    A, M, b, x0 = _sparse_check(func_name, A, M, b, x0)
     size = b.size
     if maxiter is None:
         maxiter = 10 * size  # copied from scipy
+    _type_check(func_name, tol, float, 'tol')
+    _type_check(func_name, restart, int, 'restart')
+    _type_check(func_name, maxiter, int, 'maxiter')
+    _type_check(func_name, solve_method, str, 'solve_method')
+    _value_check(func_name, callback, None, 'callback', op='is', fmt='todo')
+    _value_check(func_name, restrt, None, 'restrt', op='is', fmt='todo')
+    _value_check(func_name, callback_type, None, 'callback_type', op='is', fmt='todo')
     if restart > size:
         restart = size
-
-    if M is None:
-        M = lambda x: x
-
-    if solve_method == 'incremental':
-        x, info = IterativeGmres(A, M)(b, x0, tol, atol, restart, maxiter)
-    elif solve_method == 'batched':
-        x, info = BatchedGmres(A, M)(b, x0, tol, atol, restart, maxiter)
+    if not is_within_graph(A):
+        x, info = GMRES(A, M, solve_method)(b, x0, tol, restart, maxiter, atol)
     else:
-        _raise_value_error("solve_method should be in ('incremental' or 'batched'), but got ", solve_method, ".")
-    return x, _to_scalar(info)
+        x, info = GMRESV2(solve_method)(A, b, x0, tol, restart, maxiter, M, atol)
+    return x, info
+
+
+def _cg(A, b, x0, tol, atol, maxiter, M):
+    """
+    Figure 2.5 from Barrett R, et al. 'Templates for the sulution of linear systems:
+    building blocks for iterative methods', 1994, pg. 12-14
+    """
+    # Constant tensor which avoids loop unrolling
+    _INT_ZERO = _to_tensor(0)
+    atol_ = mnp.maximum(atol, tol * _norm(b))
+
+    r = b - A(x0)
+    z = p = M(r)
+    rho = mnp.dot(r, z)
+    k = _INT_ZERO
+    x = x0
+    while k < maxiter and _norm(r) > atol_:
+        q = A(p)
+        alpha = rho / mnp.dot(p, q)
+        x = x + alpha * p
+        r = r - alpha * q
+
+        z = M(r)
+        rho_ = mnp.dot(r, z)
+        beta = rho_ / rho
+        p = z + beta * p
+        rho = rho_
+
+        k += 1
+
+    return x, F.select(_norm(r) > atol_, k, _INT_ZERO)
 
 
 class CG(nn.Cell):
-    """Figure 2.5 from Barrett R, et al. 'Templates for the sulution of linear systems:
-    building blocks for iterative methods', 1994, pg. 12-14
+    """Use Conjugate Gradient iteration to solve the linear system:
+
+    .. math::
+        A x = b
     """
 
     def __init__(self, A, M):
@@ -292,37 +402,44 @@ class CG(nn.Cell):
         self.M = M
 
     def construct(self, b, x0, tol, atol, maxiter):
-        # Constant tensor which avoids loop unrolling
-        _INT_ZERO = _to_tensor(0)
-
         A = _normalize_matvec(self.A)
         M = _normalize_matvec(self.M)
-
-        atol_ = mnp.maximum(atol, tol * _norm(b))
-
-        r = b - A(x0)
-        z = p = M(r)
-        rho = mnp.dot(r, z)
-        k = _INT_ZERO
-        x = x0
-        while k < maxiter and _norm(r) > atol_:
-            q = A(p)
-            alpha = rho / mnp.dot(p, q)
-            x = x + alpha * p
-            r = r - alpha * q
-
-            z = M(r)
-            rho_ = mnp.dot(r, z)
-            beta = rho_ / rho
-            p = z + beta * p
-            rho = rho_
-
-            k += 1
-
-        return x, F.select(_norm(r) > atol_, k, _INT_ZERO)
+        return _cg(A, b, x0, tol, atol, maxiter, M)
 
 
-def cg(A, b, x0=None, *, tol=1e-5, atol=0.0, maxiter=None, M=None):
+class CGv2(nn.Cell):
+    """
+    This is a new version of CG, which contains all parameters in a graph.
+    """
+
+    def __init__(self):
+        super(CGv2, self).__init__()
+
+    def construct(self, A, b, x0, tol, atol, maxiter, M):
+        A = _normalize_matvec(A)
+        M = _normalize_matvec(M)
+        return _cg(A, b, x0, tol, atol, maxiter, M)
+
+    def bprop(self, A, b, x0, tol, atol, maxiter, M, out, dout):
+        """
+        Derivatives of `cg` are implemented via implicit differentiation with
+        another `cg` solve, rather than by differentiating *through* the solver.
+        They will be accurate only if both solves converge.
+        """
+        n = b.shape[0]
+        if not isinstance(M, (Tensor, CSRTensor)):
+            M = F.eye(n, n, b.dtype)
+        grad_b, _ = self.construct(A, dout[0], x0, tol, atol, maxiter, M)
+        if isinstance(A, CSRTensor):
+            grad_a_dense = -1 * F.reshape(grad_b, (n, 1)) * F.reshape(out[0], (1, n))
+            values = F.csr_gather(A.indptr, A.indices, grad_a_dense, A.shape)
+            grad_a = CSRTensor(A.indptr, A.indices, values, A.shape)
+        else:
+            grad_a = -1 * F.reshape(grad_b, (n, 1)) * F.reshape(out[0], (1, n))
+        return grad_a, grad_b, zeros_like(x0), zeros_like(tol), zeros_like(atol), zeros_like(maxiter), zeros_like(M)
+
+
+def cg(A, b, x0=None, *, tol=1e-5, atol=0.0, maxiter=None, M=None, callback=None):
     """Use Conjugate Gradient iteration to solve the linear system:
 
     .. math::
@@ -342,7 +459,7 @@ def cg(A, b, x0=None, *, tol=1e-5, atol=0.0, maxiter=None, M=None):
         - `cg` is not supported on Windows platform yet.
 
     Args:
-        A (Union[Tensor, function]): 2D Tensor or function that calculates the linear
+        A (Union[Tensor, CSRTensor, function]): 2D Tensor, CSRTensor or function that calculates the linear
             map (matrix-vector product) :math:`Ax` when called like :math:`A(x)`.
             As function, `A` must return Tensor with the same structure and shape as its input matrix.
         b (Tensor): Right hand side of the linear system representing a single vector. Can be
@@ -358,14 +475,28 @@ def cg(A, b, x0=None, *, tol=1e-5, atol=0.0, maxiter=None, M=None):
             inverse of A. Effective preconditioning dramatically improves the
             rate of convergence, which implies that fewer iterations are needed
             to reach a given error tolerance. Default: None.
+        callback (function, optional): User-supplied function to call after each iteration.
+            It is called as callback(xk), where xk is the current solution vector. Default: None.
 
     Returns:
         - Tensor, the converged solution. Has the same structure as `b`.
-        - int, placeholder for convergence information: 0 : successful exit.
+        - Tensor, placeholder for convergence information: 0 : successful exit.
           >0 : convergence to tolerance not achieved, number of iterations. <0 : illegal input or breakdown.
+
     Raises:
-        ValueError: If `x0` and `b` don't have the same structure.
-        TypeError: If `A`, `x0` and `b` don't have the same float types(`mstype.float32` or `mstype.float64`).
+        TypeError: If `tol` is not float.
+        TypeError: If `atol` is not float.
+        TypeError: If `maxiter` is not int.
+        ValueError: If `callback` is not None.
+        TypeError: If `A` is not Tensor, CSRTensor, or Function.
+        TypeError: If `M` is not None, Tensor, CSRTensor, or Function.
+        TypeError: If `b` is not Tensor.
+        TypeError: If `x0` is not None or Tensor.
+        ValueError: If `b` is not 1 or 2 dimension.
+        ValueError: If `x0` and `b` don't have the same structure and type.
+        ValueError: If `A` is a square matrix.
+        ValueError: If `M` is a square matrix when `M` is not a function.
+        TypeError: If `A` and `b` don't have the same data types.
 
     Supported Platforms:
         ``CPU`` ``GPU``
@@ -382,25 +513,20 @@ def cg(A, b, x0=None, *, tol=1e-5, atol=0.0, maxiter=None, M=None):
         >>> print(info)
         0
     """
-    if x0 is None:
-        x0 = mnp.zeros_like(b)
-
+    func_name = 'cg'
+    A, M, b, x0 = _sparse_check(func_name, A, M, b, x0)
     if maxiter is None:
-        maxiter = 10 * b.shape[0]
+        maxiter = 10 * b.size  # copied from scipy
+    _type_check(func_name, tol, float, 'tol')
+    _type_check(func_name, atol, float, 'atol')
+    _type_check(func_name, maxiter, int, 'maxiter')
+    _value_check(func_name, callback, None, 'callback', op='is', fmt='todo')
 
-    if M is None:
-        M = lambda x: x
-
-    if x0.shape != b.shape:
-        _raise_value_error(
-            'Input x0 and b must have matching shapes: ', x0.shape, ' vs ', b.shape)
-
-    if (F.dtype(b) not in (mstype.float32, mstype.float64)) or (F.dtype(b) != F.dtype(x0)) or (
-            F.dtype(b) != F.dtype(A)):
-        _raise_type_error('Input A, x0 and b must have same float types')
-
-    x, info = CG(A, M)(b, x0, tol, atol, maxiter)
-    return x, _to_scalar(info)
+    if not is_within_graph(A):
+        x, info = CG(A, M)(b, x0, tol, atol, maxiter)
+    else:
+        x, info = CGv2()(A, b, x0, tol, atol, maxiter, M)
+    return x, info
 
 
 class BiCGStab(nn.Cell):
@@ -492,7 +618,7 @@ def bicgstab(A, b, x0=None, *, tol=1e-5, atol=0.0, maxiter=None, M=None):
 
     Returns:
         - Tensor, the converged solution. Has the same structure as `b`.
-        - int, placeholder for convergence information: 0 : successful exit.
+        - Tensor, placeholder for convergence information: 0 : successful exit.
           >0 : convergence to tolerance not achieved, number of iterations. <0 : illegal input or breakdown.
 
     Raises:
@@ -532,4 +658,4 @@ def bicgstab(A, b, x0=None, *, tol=1e-5, atol=0.0, maxiter=None, M=None):
         _raise_type_error('Input A, x0 and b must have same float types')
 
     x, info = BiCGStab(A, M)(b, x0, tol, atol, maxiter)
-    return x, _to_scalar(info)
+    return x, info

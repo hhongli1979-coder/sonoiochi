@@ -25,6 +25,7 @@
 #include <vector>
 #include <set>
 #include <map>
+#include <algorithm>
 
 #include "utils/log_adapter.h"
 #include "ir/dtype/type.h"
@@ -138,6 +139,7 @@ constexpr auto kPReluOpName = "PReLU";
 constexpr auto kGreaterOpName = "Greater";
 constexpr auto kSqrtOpName = "Sqrt";
 constexpr auto kRsqrtOpName = "Rsqrt";
+constexpr auto kRsqrtGradOpName = "RsqrtGrad";
 constexpr auto kErfOpName = "Erf";
 constexpr auto kRealDivOpName = "RealDiv";
 constexpr auto kLambUpdateWithLROpName = "LambUpdateWithLR";
@@ -250,9 +252,13 @@ constexpr auto kGatherV2OpName = "Gather";
 constexpr auto kPaddingOpName = "Padding";
 constexpr auto kAvgPoolOpName = "AvgPool";
 constexpr auto kAvgPoolGradOpName = "AvgPoolGrad";
+constexpr auto kAvgPool3DOpName = "AvgPool3D";
+constexpr auto kAvgPool3DGradOpName = "AvgPool3DGrad";
 constexpr auto kAvgPoolGradVmOpName = "AvgPoolGradVm";
 constexpr auto kMaxPoolOpName = "MaxPool";
-constexpr auto kmaxPoolGradOpName = "MaxPoolGrad";
+constexpr auto kMaxPoolGradOpName = "MaxPoolGrad";
+constexpr auto kMaxPool3DOpName = "MaxPool3D";
+constexpr auto kMaxPool3DGradOpName = "MaxPool3DGrad";
 constexpr auto kMaxPoolWithArgmaxOpName = "MaxPoolWithArgmax";
 constexpr auto kMaxPoolGradWithArgmaxOpName = "MaxPoolGradWithArgmax";
 constexpr auto kTensorAddOpName = "Add";
@@ -343,6 +349,12 @@ constexpr auto kEnvironCreateOpName = "EnvironCreate";
 constexpr auto kEnvironSetOpName = "EnvironSet";
 constexpr auto kEnvironGetOpName = "EnvironGet";
 constexpr auto kEnvironDestroyAllOpName = "EnvironDestroyAll";
+constexpr auto kNonDeterministicInts = "NonDeterministicInts";
+constexpr auto kUpdateStateOpName = "UpdateState";
+constexpr auto kPriorityReplayBufferCreate = "PriorityReplayBufferCreate";
+constexpr auto kPriorityReplayBufferPush = "PriorityReplayBufferPush";
+constexpr auto kPriorityReplayBufferSample = "PriorityReplayBufferSample";
+constexpr auto kPriorityReplayBufferUpdate = "PriorityReplayBufferUpdate";
 
 // Communication world group
 constexpr auto kNcclWorldGroup = "nccl_world_group";
@@ -514,6 +526,7 @@ constexpr auto kAttrInputSize = "input_size";
 constexpr auto kAttrDstType = "dst_type";
 constexpr auto kAttrDump = "dump";
 constexpr auto kAttrSkipNopOpAddr = "skip_nop_op_addr";
+constexpr auto kAttrSkipNopOpExecution = "skip_nop_op_execution";
 constexpr auto kAttrFixedInputFormat = "fixed_input_format";
 constexpr auto kAttrFixedOutputFormat = "fixed_output_format";
 constexpr auto kAttrFixedInputDeviceShape = "fixed_input_device_shape";
@@ -536,9 +549,15 @@ constexpr auto kAttrRecvSrcNodeName = "recv_src_node_name";
 constexpr auto kAttrRecvDstNodeName = "recv_dst_node_name";
 constexpr auto kAttrRecvSrcRanks = "recv_src_ranks";
 constexpr auto kAttrRecvSrcRoles = "recv_src_roles";
+constexpr auto kAttrInterProcessEdgeName = "inter_process_edge_name";
+constexpr auto kAttrForwardOpOutputId = "forward_op_output_id";
+constexpr auto kAttrGroupRankIds = "group_rank_ids";
+constexpr auto kAttrReuseCommunication = "reuse_communication_node";
 
 // TODO(dsj): for ms_function running in graph_mode. should be delete later
 constexpr auto kAttrMSFunction = "ms_function_graph";
+// for single_op_compile_and_run condition and set_context GraphMode. should be delete later
+constexpr auto kAttrSingleOpCompile = "compile_and_run_in_single_op";
 
 // custom operator func type
 constexpr auto kCustomTypeAOT = "aot";
@@ -614,36 +633,31 @@ constexpr auto kLoadStateInput = 2;
 constexpr int kBasicTimeTransferUnit = 1000;
 constexpr int kMaxVectorSize = 10000;
 // index of input or output
-enum Index : size_t {
-  kIndex0 = 0,
-  kIndex1,
-  kIndex2,
-  kIndex3,
-  kIndex4,
-  kIndex5,
-  kIndex6,
-  kIndex7,
-  kIndex8,
-  kIndex9,
-  kIndex10,
-  kIndex11,
-  kIndex12,
-  kIndex13,
-  kIndex14,
-  kIndex15,
-  kIndex16,
-};
+constexpr size_t kIndex0 = 0;
+constexpr size_t kIndex1 = 1;
+constexpr size_t kIndex2 = 2;
+constexpr size_t kIndex3 = 3;
+constexpr size_t kIndex4 = 4;
+constexpr size_t kIndex5 = 5;
+constexpr size_t kIndex6 = 6;
+constexpr size_t kIndex7 = 7;
+constexpr size_t kIndex8 = 8;
+constexpr size_t kIndex9 = 9;
+constexpr size_t kIndex10 = 10;
+constexpr size_t kIndex11 = 11;
+constexpr size_t kIndex12 = 12;
+constexpr size_t kIndex13 = 13;
+constexpr size_t kIndex14 = 14;
+constexpr size_t kIndex15 = 15;
+constexpr size_t kIndex16 = 16;
 // dim of shape
-enum Dim : size_t {
-  kDim0 = 0,
-  kDim1,
-  kDim2,
-  kDim3,
-  kDim4,
-  kDim5,
-  kDim6,
-};
-
+constexpr size_t kDim0 = 0;
+constexpr size_t kDim1 = 1;
+constexpr size_t kDim2 = 2;
+constexpr size_t kDim3 = 3;
+constexpr size_t kDim4 = 4;
+constexpr size_t kDim5 = 5;
+constexpr size_t kDim6 = 6;
 // format
 constexpr auto kOpFormat_DEFAULT = "DefaultFormat";
 constexpr auto kOpFormat_ChannelFirst = "ChannelFirst";
@@ -762,7 +776,7 @@ const std::set<TypeId> kFloatDataTypeSet = {kNumberTypeFloat16, kNumberTypeFloat
 const std::set<std::string> kComputeDepend = {
   kUniqueOpName,           kComputeAccidentalHitsOpName, kSubAndFilterOpName, kPadAndShiftOpName,
   kCTCGreedyDecoderOpName, kDropoutGenMaskOpName,        kMaskedSelectOpName, kDynamicStitchOpName,
-  kGetNextOpName,          kNonMaxSuppressionV3OpName,   kCoalesceOpName};
+  kGetNextOpName,          kNonMaxSuppressionV3OpName,   kCoalesceOpName,     kNonDeterministicInts};
 
 const std::set<std::string> k3DFormatSet = {kOpFormat_NCDHW, kOpFormat_NDC1HWC0, kOpFormat_FRACTAL_Z_3D,
                                             kOpFormat_NDHWC, kOpFormat_DHWCN,    kOpFormat_DHWNC};
@@ -780,9 +794,23 @@ const std::set<std::string> DynamicShapeConstInputToAttrCPU = {
   kCastOpName,      kExpandDimsOpName, kEmbeddingLookupOpName, kReduceMinOpName, kReduceMeanOpName,
   kReduceMaxOpName, kReduceAllOpName,  kReduceAnyOpName,       kConcatOpName,    kReduceSumOpName};
 
-const std::set<std::string> DynamicShapeConstInputToAttrGPU = {
-  kCastOpName,      kExpandDimsOpName, kReshapeOpName,   kEmbeddingLookupOpName, kTransposeOpName, kReduceSumOpName,
-  kReduceMinOpName, kReduceMeanOpName, kReduceMaxOpName, kReduceAllOpName,       kReduceAnyOpName, kConcatOpName};
+const std::set<std::string> DynamicShapeConstInputToAttrGPU = {kCastOpName,
+                                                               kExpandDimsOpName,
+                                                               kReshapeOpName,
+                                                               kEmbeddingLookupOpName,
+                                                               kTransposeOpName,
+                                                               kReduceSumOpName,
+                                                               kReduceMinOpName,
+                                                               kReduceMeanOpName,
+                                                               kReduceMaxOpName,
+                                                               kReduceAllOpName,
+                                                               kReduceAnyOpName,
+                                                               kConcatOpName,
+                                                               kConv2DBackpropFilterOpName};
+
+// The map between kernel's output and input ref relationship.
+// Key is the output index while the value is input index which will be used as the reference of output.
+using OutputInputRefMap = std::map<size_t, size_t>;
 
 static inline void ChangeFileMode(const std::string &file_name, mode_t mode) {
   if (access(file_name.c_str(), F_OK) == -1) {
@@ -813,13 +841,17 @@ static inline uint64_t GetCurrentUSec() {
     MS_LOG(INFO) << "[PROF]" << #stage << " costs " << (end_usec_##stage - start_usec_##stage) << " usec."; \
   } while (0)
 
-#define PROF_MULTI_DEFINE(stage)     \
-  static uint64_t total_##stage = 0; \
-  static uint64_t count_##stage = 0;
+#define PROF_MULTI_DEFINE(stage)       \
+  do {                                 \
+    static uint64_t total_##stage = 0; \
+    static uint64_t count_##stage = 0; \
+  } while (0)
 
 #define PROF_LOCAL_DEFINE(stage) \
-  uint64_t total_##stage = 0;    \
-  uint64_t count_##stage = 0;
+  do {                           \
+    uint64_t total_##stage = 0;  \
+    uint64_t count_##stage = 0;  \
+  } while (0)
 
 #define PROF_MULTI_START(stage) uint64_t start_usec_##stage = mindspore::GetCurrentUSec()
 

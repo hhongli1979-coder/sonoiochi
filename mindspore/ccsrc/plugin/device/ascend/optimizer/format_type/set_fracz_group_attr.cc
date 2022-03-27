@@ -78,17 +78,25 @@ bool HasFraczGroupAttrAndSet(const AnfNodePtr &node, size_t index, int64_t group
       return true;
     }
     if (kInOutOperatorSet.find(node_name) != kInOutOperatorSet.end()) {
-      auto index_l = SizeToLong(index);
+      auto input_num = common::AnfAlgo::GetInputTensorNum(node);
+      if (index >= input_num) {
+        MS_LOG(EXCEPTION) << "Index out of range, node[" << node->fullname_with_scope() << "] only have " << input_num
+                          << " inputs, but get index " << index;
+      }
+      std::vector<int64_t> fz_group_idx(input_num, 1);
       if (common::AnfAlgo::HasNodeAttr(kAttrFracZGroupIdx, cnode)) {
-        auto fz_group_idx = common::AnfAlgo::GetNodeAttr<std::vector<int64_t>>(cnode, kAttrFracZGroupIdx);
-        if (std::find(fz_group_idx.begin(), fz_group_idx.end(), index_l) != fz_group_idx.end()) {
-          return true;
+        fz_group_idx = common::AnfAlgo::GetNodeAttr<std::vector<int64_t>>(cnode, kAttrFracZGroupIdx);
+        if (input_num > fz_group_idx.size()) {
+          (void)fz_group_idx.insert(fz_group_idx.begin(), input_num - fz_group_idx.size(), 1);
         }
-        fz_group_idx.push_back(index_l);
-        common::AnfAlgo::SetNodeAttr(kAttrFracZGroupIdx, MakeValue(fz_group_idx), cnode);
-        return false;
+        if (fz_group_idx[index] == 1) {
+          fz_group_idx[index] = groups;
+          common::AnfAlgo::SetNodeAttr(kAttrFracZGroupIdx, MakeValue(fz_group_idx), cnode);
+          return false;
+        }
       } else {
-        common::AnfAlgo::SetNodeAttr(kAttrFracZGroupIdx, MakeValue(std::vector<int64_t>{index_l}), cnode);
+        fz_group_idx[index] = groups;
+        common::AnfAlgo::SetNodeAttr(kAttrFracZGroupIdx, MakeValue(fz_group_idx), cnode);
       }
     }
     if (common::AnfAlgo::HasNodeAttr(kAttrFracZGroup, cnode)) {
@@ -117,6 +125,7 @@ std::vector<KernelWithIndex> GetCNodeNeighborFraczNodes(const FuncGraphManagerPt
     input_num = 1;
     output_num = 1;
   }
+  // traverse input
   for (size_t i = 0; i < input_num; ++i) {
     if (AnfAlgo::GetInputFormat(cnode, i) == kOpFormat_FRAC_Z) {
       auto input = cnode->input(i + 1);
@@ -132,16 +141,15 @@ std::vector<KernelWithIndex> GetCNodeNeighborFraczNodes(const FuncGraphManagerPt
       }
     }
   }
-  if (kOptOperatorSet.find(node_name) == kOptOperatorSet.end()) {
-    for (size_t i = 0; i < output_num; ++i) {
-      if (AnfAlgo::GetOutputFormat(cnode, i) == kOpFormat_FRAC_Z) {
-        auto output = GetOutputItem(manager, cnode, groups, i);
-        if (output != nullptr) {
-          std::transform(node_user[output].begin(), node_user[output].end(), std::back_inserter(ret),
-                         [](KernelWithIndex node_index) {
-                           return KernelWithIndex{node_index.first, node_index.second - 1};
-                         });
-        }
+  // traverse output
+  for (size_t i = 0; i < output_num; ++i) {
+    if (AnfAlgo::GetOutputFormat(cnode, i) == kOpFormat_FRAC_Z) {
+      auto output = GetOutputItem(manager, cnode, groups, i);
+      if (output != nullptr) {
+        (void)std::transform(node_user[output].begin(), node_user[output].end(), std::back_inserter(ret),
+                             [](KernelWithIndex node_index) {
+                               return KernelWithIndex{node_index.first, node_index.second - 1};
+                             });
       }
     }
   }
@@ -169,10 +177,10 @@ std::vector<KernelWithIndex> GetNeighborFraczNodes(const FuncGraphManagerPtr &ma
     (void)ret.emplace_back(cnode->input(index + 1), index);
     auto output = GetOutputItem(manager, cnode, groups, index);
     if (output != nullptr) {
-      std::transform(node_user[output].begin(), node_user[output].end(), std::back_inserter(ret),
-                     [](KernelWithIndex node_index) {
-                       return KernelWithIndex{node_index.first, node_index.second - 1};
-                     });
+      (void)std::transform(node_user[output].begin(), node_user[output].end(), std::back_inserter(ret),
+                           [](KernelWithIndex node_index) {
+                             return KernelWithIndex{node_index.first, node_index.second - 1};
+                           });
     }
   } else {
     ret = GetCNodeNeighborFraczNodes(manager, cnode, index, groups);
@@ -197,7 +205,7 @@ bool SetAttrFraczGroup(const FuncGraphPtr &func_graph, const CNodePtr &cnode) {
       continue;
     }
     auto next_nodes = GetNeighborFraczNodes(manager, node_index.first, node_index.second, groups);
-    std::copy(next_nodes.begin(), next_nodes.end(), std::back_inserter(todo));
+    (void)std::copy(next_nodes.begin(), next_nodes.end(), std::back_inserter(todo));
   }
   return true;
 }
@@ -221,7 +229,7 @@ bool SetAttrFraczGroup(const FuncGraphPtr &func_graph, const ParameterPtr &param
       continue;
     }
     auto next_nodes = GetNeighborFraczNodes(manager, node_index.first, node_index.second, groups);
-    std::copy(next_nodes.begin(), next_nodes.end(), std::back_inserter(todo));
+    (void)std::copy(next_nodes.begin(), next_nodes.end(), std::back_inserter(todo));
   }
   return true;
 }
@@ -231,11 +239,19 @@ bool SetFraczGroupAttr::Run(const FuncGraphPtr &func_graph) {
   MS_EXCEPTION_IF_NULL(func_graph);
   bool changed = false;
   std::vector<AnfNodePtr> node_list = TopoSort(func_graph->get_return());
-  for (auto node : node_list) {
+  // clear cnode fracz_group first, since the fracz_group info may be out-of-date in later graph of multi-graph scene
+  for (auto &node : node_list) {
+    if (node->isa<CNode>() && common::AnfAlgo::HasNodeAttr(kAttrFracZGroup, node->cast<CNodePtr>())) {
+      common::AnfAlgo::EraseNodeAttr(kAttrFracZGroup, node);
+    }
+  }
+  // set fracz_group attr
+  for (auto &node : node_list) {
     if (node == nullptr) {
       continue;
     }
     if (node->isa<Parameter>()) {
+      // transmit fracz_group attr through multi graph by parameter
       auto param = node->cast<ParameterPtr>();
       changed = SetAttrFraczGroup(func_graph, param) || changed;
     }

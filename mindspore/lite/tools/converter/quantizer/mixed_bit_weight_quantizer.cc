@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -16,7 +16,6 @@
 
 #include "tools/converter/quantizer/mixed_bit_weight_quantizer.h"
 #include <cmath>
-#include <map>
 #include "tools/common/statistic_utils.h"
 
 namespace mindspore::lite::quant {
@@ -27,8 +26,9 @@ void MixedBitWeightQuantizer::GetBiasCorrection(float *weights, int element_num,
   MS_ASSERT(element_num > 0);
   double average_dequant = 0;
   double average_raw = 0;
+  const float upround_offset = 0.5;
   for (int i = 0; i < element_num; i++) {
-    float dequant = scale * (floorf(weights[i] / scale + 0.5));
+    float dequant = scale * (floorf(weights[i] / scale + upround_offset));
     origin_dequant_datas[i] = dequant;
     average_raw += weights[i];
     average_dequant += dequant;
@@ -89,9 +89,10 @@ float MixedBitWeightQuantizer::MeasureQuantizationError(float *weights, const in
   int bucket_count = shape[preferred_dim];
   std::vector<float> norms2(bucket_count);
   std::vector<float> dnorms2(bucket_count);
+  const float init_number = 0.0;
   for (int i = 0; i < bucket_count; i++) {
-    norms2[i] = 0.0;
-    dnorms2[i] = 0.0;
+    norms2[i] = init_number;
+    dnorms2[i] = init_number;
   }
 
   // Bucketing
@@ -102,29 +103,19 @@ float MixedBitWeightQuantizer::MeasureQuantizationError(float *weights, const in
     bucket_volume *= shape[i];
   }
   MS_ASSERT(bucket_volume != 0);
+  const float upround_offset = 0.5;
   // Bias Correction
   GetBiasCorrection(weights, element_num, scale, origin_dequant_datas.data());
   for (int i = 0; i < element_num; i++) {
     int bucket = (i / bucket_volume) % bucket_count;
     norms2[bucket] += weights[i] * weights[i];
-    float dequant = var_corr_ * (scale * (floorf(weights[i] / scale + 0.5))) + mean_corr_;
+    float dequant = var_corr_ * (scale * (floorf(weights[i] / scale + upround_offset))) + mean_corr_;
     corr_dequant_datas[i] = dequant;
     float d = weights[i] - dequant;
     dnorms2[bucket] += d * d;
   }
   auto mean_error = CalculateMeanError(norms2, dnorms2);
   return mean_error;
-}
-
-LayerParam MixedBitWeightQuantizer::CalculateLayerParams(const float *weights, int element_num) {
-  MS_ASSERT(weights != nullptr);
-  float temp_norm_tot = 0.0;
-  for (int i = 0; i < element_num; i++) {
-    temp_norm_tot += weights[i] * weights[i];
-  }
-
-  LayerParam ret = {std::sqrt(1.0f / temp_norm_tot), GetMinMax(weights, element_num)};
-  return ret;
 }
 
 MinMax MixedBitWeightQuantizer::GetMinMax(const float *arr, int arrc) {
@@ -153,13 +144,13 @@ BinarySearchResult MixedBitWeightQuantizer::BinarySearchForQuantizationScale(flo
   }
   // start a binary search
   float curr_scale = (mm.max - mm.min) * target_err;
-  float right_hs_dx = curr_scale * 2.0;
+  float right_hs_dx = curr_scale * kBinarySearchStep;
   while (MeasureQuantizationError(weights, shape, dims, preferred_dim, right_hs_dx) < target_err) {
-    right_hs_dx *= 2.0;
+    right_hs_dx *= kBinarySearchStep;
   }
-  float left_hs_dx = curr_scale / 2.0;
+  float left_hs_dx = curr_scale / kBinarySearchStep;
   while (MeasureQuantizationError(weights, shape, dims, preferred_dim, left_hs_dx) > target_err) {
-    left_hs_dx /= 2.0;
+    left_hs_dx /= kBinarySearchStep;
   }
   int iter_count = 0;
   BinarySearchResult res = {0, curr_scale};
@@ -180,37 +171,14 @@ BinarySearchResult MixedBitWeightQuantizer::BinarySearchForQuantizationScale(flo
       right_hs_dx = res.scale;
     else
       left_hs_dx = res.scale;
-    res.scale = (left_hs_dx + right_hs_dx) / 2.0;
+    res.scale = (left_hs_dx + right_hs_dx) / kBinarySearchStep;
     iter_count += 1;
   }
 }
 
-float MixedBitWeightQuantizer::GetDx(float *weights, int *shape, int dims, int preferred_dim,
-                                     const std::string &description) {
-  MS_ASSERT(weights != nullptr);
-  MS_ASSERT(shape != nullptr);
-  static std::map<std::string, LayerParam> param_map;
-
-  int element_num = 1;
-  for (int i = 0; i < dims; i++) {
-    element_num *= shape[i];
-  }
-
-  LayerParam params;
-  auto params_it = param_map.find(description);
-  if (params_it == param_map.end()) {
-    params = CalculateLayerParams(weights, element_num);
-    param_map.insert({description, params});
-  } else {
-    params = params_it->second;
-  }
-  return (target_relative_err_ + target_search_tolerance_ * std::sqrt(24.0f / element_num)) / params.inv_norm;
-}
-
 int MixedBitWeightQuantizer::DoQuantization(float *weights, std::vector<int64_t> shape, int preferred_dim,
                                             std::vector<schema::QuantParamT> *quant_params,
-                                            std::vector<int16_t> *quant_datas, const std::string &description,
-                                            bool use_auto_tune_alg) {
+                                            std::vector<int16_t> *quant_datas) {
   MS_ASSERT(weights != nullptr);
   MS_ASSERT(quant_params != nullptr);
   MS_ASSERT(quant_datas != nullptr);
@@ -223,21 +191,14 @@ int MixedBitWeightQuantizer::DoQuantization(float *weights, std::vector<int64_t>
     input_shape[i] = shape[i];
   }
 
-  float scale = 1.0;
-  if (use_auto_tune_alg) {
-    scale = GetDx(weights, input_shape, dims, preferred_dim, description);
-  } else {
-    BinarySearchResult br = BinarySearchForQuantizationScale(
-      weights, input_shape, dims, preferred_dim, max_search_iters_, target_relative_err_, target_search_tolerance_);
-    if (br.status != RET_OK) {
-      MS_LOG(WARNING) << "this layer reached max iters.";
-      return RET_NO_CHANGE;
-    }
-    scale = br.scale;
+  BinarySearchResult br = BinarySearchForQuantizationScale(weights, input_shape, dims, preferred_dim, max_search_iters_,
+                                                           target_relative_err_, target_search_tolerance_);
+  if (br.status != RET_OK) {
+    MS_LOG(WARNING) << "this layer reached max iters.";
+    return RET_NO_CHANGE;
   }
-
   schema::QuantParamT quant_param;
-  int qr = QuantizeByScale(weights, weight_count, scale, &quant_param, quant_datas);
+  int qr = QuantizeByScale(weights, weight_count, br.scale, &quant_param, quant_datas);
   if (qr != RET_OK) {
     MS_LOG(ERROR) << "quant failed.";
     return RET_ERROR;
@@ -250,8 +211,9 @@ int MixedBitWeightQuantizer::QuantizeByScale(const float *weights, int weightsc,
                                              schema::QuantParamT *quant_params, std::vector<int16_t> *quant_datas) {
   MS_ASSERT(weights != nullptr);
   MS_ASSERT(weightsc <= quant_datas->size());
+  const float upround_offset = 0.5;
   for (int i = 0; i < weightsc; i++) {
-    auto q = static_cast<int>(floorf(weights[i] / scale + 0.5));
+    auto q = static_cast<int>(floorf(weights[i] / scale + upround_offset));
     quant_datas->at(i) = q;
   }
   quant_params->meanCorr = mean_corr_;

@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -22,6 +22,7 @@
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "abstract/primitive_infer_map.h"
+#include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
@@ -76,7 +77,6 @@ ValuePtr AbsInferValue(const PrimitivePtr &prim, const std::vector<AbstractBaseP
     return nullptr;
   }
   auto x_tensor = x->cast<tensor::TensorPtr>();
-
   if (x_tensor == nullptr) {
     return nullptr;
   }
@@ -133,12 +133,17 @@ ValuePtr AbsInferValue(const PrimitivePtr &prim, const std::vector<AbstractBaseP
       break;
     }
     default: {
-      MS_EXCEPTION(TypeError) << "Abs unsupported data type: " << x_tensor->ToString();
+      MS_EXCEPTION(TypeError) << "For '" << prim->name()
+                              << "', the supported data type is ['int8', 'int16', 'int32', 'int64', 'uint8', "
+                                 "'uint16','uint32', 'uint64','float16', 'float32', 'float64'], but got "
+                              << x_tensor->ToString();
     }
   }
   return result_tensor;
 }
 }  // namespace
+
+MIND_API_BASE_IMPL(Abs, PrimitiveC, BaseOperator);
 REGISTER_PRIMITIVE_EVAL_IMPL(Abs, prim::kPrimAbs, AbsInfer, AbsInferValue, true);
 }  // namespace ops
 }  // namespace mindspore

@@ -48,7 +48,9 @@ class PrimitivePy : public Primitive {
   ~PrimitivePy() override;
   MS_DECLARE_PARENT(PrimitivePy, Primitive);
   const bool parse_info_ = true;
+  py::function GetVmapRuleFunction(const bool is_side_effect = false, int axis_size = 0);
   py::function GetBpropFunction();
+  py::function GetTaylorRuleFunction();
   void set_signatures(const std::vector<Signature> &signatures);
   const std::vector<Signature> &signatures() const { return signatures_; }
   const std::map<int, py::function> &backward_hook_fn() const { return backward_hook_fn_; }
@@ -76,6 +78,7 @@ class PrimitivePy : public Primitive {
 
  private:
   py::function GetComputeFunction() const;
+  py::object UnpackRetValueOfCellHook(const py::object &grad_out) const;
   void CheckHookConsistency(const py::object &grad_out, const py::object &expected_grad_out, const py::object &code_obj,
                             const py::object &co_name) const;
   py::object python_obj_;

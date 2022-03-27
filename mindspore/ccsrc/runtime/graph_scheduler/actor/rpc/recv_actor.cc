@@ -16,12 +16,61 @@
 
 #include "runtime/graph_scheduler/actor/rpc/recv_actor.h"
 
+#include <memory>
 #include <utility>
+#include <functional>
+#include <condition_variable>
 #include "plugin/device/cpu/kernel/rpc/rpc_recv_kernel.h"
 
 namespace mindspore {
 namespace runtime {
-void RecvActor::RunOpInterProcessData(std::unique_ptr<MessageBase> &&msg, OpContext<DeviceTensor> *const context) {
+void RecvActor::SetOpcontext(OpContext<DeviceTensor> *const op_context) {
+  std::unique_lock<std::mutex> lock(context_mtx_);
+  op_context_ = op_context;
+  is_context_valid_ = true;
+  context_cv_.notify_all();
+}
+
+void RecvActor::ResetOpcontext() {
+  std::unique_lock<std::mutex> lock(context_mtx_);
+  is_context_valid_ = false;
+}
+
+void RecvActor::SetRouteInfo(uint32_t, const std::string &, const std::string &recv_src_node_name,
+                             const std::string &recv_dst_node_name) {
+  rpc_input_node_name_.emplace_back(recv_src_node_name);
+  input_inter_process_num_++;
+}
+
+bool RecvActor::StartServer() {
+  // Step 1: Create a tcp server and start listening.
+  server_ = std::make_unique<TCPServer>();
+  MS_EXCEPTION_IF_NULL(server_);
+  if (!server_->Initialize()) {
+    MS_LOG(EXCEPTION) << "Failed to initialize tcp server for recv actor";
+  }
+  ip_ = server_->GetIP();
+  port_ = server_->GetPort();
+  std::string server_url = ip_ + ":" + std::to_string(port_);
+  MS_LOG(INFO) << "Start server for recv actor. Server address: " << server_url;
+
+  // Step 2: Set the message handler of the server.
+  server_->SetMessageHandler(std::bind(&RecvActor::HandleMessage, this, std::placeholders::_1));
+
+  // Step 2: Register the server address to route table. The server should not be connected before this step is done.
+  ActorAddress recv_actor_addresss;
+  recv_actor_addresss.set_actor_id(inter_process_edge_name_);
+  recv_actor_addresss.set_ip(ip_);
+  recv_actor_addresss.set_port(port_);
+  MS_EXCEPTION_IF_NULL(actor_route_table_proxy_);
+  if (!actor_route_table_proxy_->RegisterRoute(inter_process_edge_name_, recv_actor_addresss)) {
+    MS_LOG(EXCEPTION) << "Failed to register route for " << inter_process_edge_name_ << " " << server_url
+                      << " when starting server.";
+  }
+  return true;
+}
+
+void RecvActor::RunOpInterProcessData(const std::shared_ptr<MessageBase> &msg, OpContext<DeviceTensor> *const context) {
   MS_ERROR_IF_NULL_WO_RET_VAL(msg);
   MS_ERROR_IF_NULL_WO_RET_VAL(op_context_);
   auto &sequential_num = context->sequential_num_;
@@ -35,42 +84,12 @@ void RecvActor::RunOpInterProcessData(std::unique_ptr<MessageBase> &&msg, OpCont
   auto recv_kernel_mod = dynamic_cast<kernel::RpcKernelMod *>(kernel_info_->MutableKernelMod());
   MS_ERROR_IF_NULL_WO_RET_VAL(recv_kernel_mod);
   // We set remote data by the interface of the rpc kernel, because currently there's no remote input for a kernel mod.
-  recv_kernel_mod->SetRemoteInput(std::move(msg));
+  recv_kernel_mod->SetRemoteInput(msg);
 
   if (is_run) {
     Run(context);
   }
   return;
-}
-
-void RecvActor::SetRouteInfo(uint32_t, const std::string &, const std::string &recv_src_node_name,
-                             const std::string &recv_dst_node_name) {
-  rpc_input_node_name_.emplace_back(recv_src_node_name);
-  input_inter_process_num_++;
-}
-
-bool RecvActor::StartServer() {
-  // Step 1: Create a tcp server and start listening.
-  std::string server_url = ip_ + ":" + std::to_string(port_);
-  server_ = std::make_unique<TCPServer>();
-  MS_EXCEPTION_IF_NULL(server_);
-  if (!server_->Initialize(server_url)) {
-    MS_LOG(EXCEPTION) << "Failed to initialize tcp server for recv actor. Server url: " << server_url;
-  }
-
-  // Step 2: Set the message handler of the server.
-
-  // Step 2: Register the server address to route table. The server should not be connected before this step is done.
-  ActorAddress recv_actor_addresss;
-  recv_actor_addresss.set_actor_id(inter_process_edge_name_);
-  recv_actor_addresss.set_ip(ip_);
-  recv_actor_addresss.set_port(static_cast<uint32_t>(port_));
-  MS_EXCEPTION_IF_NULL(actor_route_table_proxy_);
-  if (!actor_route_table_proxy_->RegisterRoute(inter_process_edge_name_, recv_actor_addresss)) {
-    MS_LOG(EXCEPTION) << "Failed to register route for " << inter_process_edge_name_ << " " << server_url
-                      << " when starting server.";
-  }
-  return true;
 }
 
 bool RecvActor::CheckRunningCondition(const OpContext<DeviceTensor> *context) const {
@@ -100,10 +119,15 @@ bool RecvActor::CheckRunningCondition(const OpContext<DeviceTensor> *context) co
   return true;
 }
 
-void RecvActor::HandleMessage(std::unique_ptr<MessageBase> &&msg) {
+void RecvActor::HandleMessage(const std::shared_ptr<MessageBase> &msg) {
+  // Block the message handler if the context is invalid.
+  std::unique_lock<std::mutex> lock(context_mtx_);
+  context_cv_.wait(lock, [this] { return is_context_valid_; });
+  lock.unlock();
+
   MS_ERROR_IF_NULL_WO_RET_VAL(msg);
   MS_ERROR_IF_NULL_WO_RET_VAL(op_context_);
-  RunOpInterProcessData(std::move(msg), op_context_);
+  ActorDispatcher::Send(GetAID(), &RecvActor::RunOpInterProcessData, msg, op_context_);
 }
 }  // namespace runtime
 }  // namespace mindspore

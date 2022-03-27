@@ -21,7 +21,8 @@ from types import FunctionType
 
 from mindspore import context
 from ..._c_expression import GradOperation_, HyperMap_, Map_, MultitypeFuncGraph_, Tail_, Shard_, \
-    TupleAdd_, TupleSlice_, UnpackCall_, ZipOperation_, ListAppend_, TupleGetItemTensor_, ListInsert_, ListSlice_
+    TupleAdd_, TupleSlice_, UnpackCall_, ZipOperation_, ListAppend_, TupleGetItemTensor_, ListInsert_, \
+    ListSlice_, VmapOperation_, TaylorOperation_
 from ...common import dtype as mstype
 from ...common.api import ms_function, _pynative_executor, _wrap_func
 from ..primitive import Primitive
@@ -400,6 +401,32 @@ class GradOperation(GradOperation_):
         return self.grad_fn
 
 
+class _TaylorOperation(TaylorOperation_):
+    """
+    Generate the higher order derivatives function for the input function.
+    """
+    def __init__(self):
+        """Initialize TaylorOperation."""
+        TaylorOperation_.__init__(self, 'taylorgrad')
+        self.grad_fn = None
+        self.fn = None
+
+    def __call__(self, fn):
+        if self.grad_fn is not None and self.fn == fn:
+            return self.grad_fn
+        taylor_grad_ = _TaylorOperation()
+
+        # If calling Grad in GRAPH_MODE or calling Grad in ms_function, do grad in GRAPH_MODE
+
+        @ms_function
+        def after_taylor_grad(*args):
+            return taylor_grad_(fn)(*args)
+
+        self.grad_fn = after_taylor_grad
+        self.fn = fn
+        return self.grad_fn
+
+
 class _Grad(GradOperation_):
     """
     A higher-order function which is used to generate the gradient function by position for the input function.
@@ -425,28 +452,6 @@ class _Grad(GradOperation_):
         self.pynative_ = False
         self.grad_position = None
 
-    def _pynative_forward_run(self, grad, args, kwargs, fn, grad_position):
-        """ Pynative forward run to build grad graph. """
-        new_kwargs = kwargs
-        if self.sens_param:
-            if not 'sens' in kwargs.keys():
-                args = args[:-1]
-            else:
-                new_kwargs = kwargs.copy()
-                new_kwargs.pop('sens')
-        if isinstance(fn, FunctionType):
-            if not _pynative_executor.check_run(grad, fn, *args, **new_kwargs):
-                _pynative_executor.set_grad_flag(True)
-                _pynative_executor.new_graph(fn, *args, **new_kwargs)
-                output = fn(*args, **new_kwargs)
-                _pynative_executor.end_graph(fn, output, *args, **new_kwargs)
-        else:
-            # Check if fn have run already
-            if not _pynative_executor.check_run(grad, fn, *args, **new_kwargs):
-                fn.set_grad()
-                fn(*args, **new_kwargs)
-                fn.set_grad(False)
-
     def __call__(self, fn, weights=None, grad_position=0):
         if self.grad_fn is not None and self.fn == fn and self.grad_position == grad_position:
             return self.grad_fn
@@ -471,11 +476,12 @@ class _Grad(GradOperation_):
                         return grad_(fn)(*args)
         elif self.pynative_:
             _pynative_executor.set_grad_position(grad_, grad_position)
+
             @_wrap_func
             def after_grad(*args, **kwargs):
                 if _pynative_executor.check_graph(fn, *args, **kwargs):
                     print("Another grad step is running")
-                self._pynative_forward_run(grad_, args, kwargs, fn, grad_position)
+                self._pynative_forward_run(grad_, args, kwargs, fn)
                 _pynative_executor.grad(grad_, fn, weights, grad_position, *args, **kwargs)
                 out = _pynative_executor(fn, *args, **kwargs)
                 _pynative_executor.clear_grad(fn, *args, **kwargs)
@@ -498,6 +504,51 @@ class _Grad(GradOperation_):
         self.fn = fn
         self.grad_position = grad_position
         return self.grad_fn
+
+    def _pynative_forward_run(self, grad, args, kwargs, fn):
+        """ Pynative forward runs to build grad graph. """
+        new_kwargs = kwargs
+        if self.sens_param:
+            if 'sens' in kwargs.keys():
+                new_kwargs = kwargs.copy()
+                new_kwargs.pop('sens')
+            else:
+                args = args[:-1]
+        if isinstance(fn, FunctionType):
+            if not _pynative_executor.check_run(grad, fn, *args, **new_kwargs):
+                _pynative_executor.set_grad_flag(True)
+                _pynative_executor.new_graph(fn, *args, **new_kwargs)
+                outputs = fn(*args, **new_kwargs)
+                _pynative_executor.end_graph(fn, outputs, *args, **new_kwargs)
+        else:
+            # Check if fn has run already.
+            if not _pynative_executor.check_run(grad, fn, *args, **new_kwargs):
+                fn.set_grad()
+                fn(*args, **new_kwargs)
+                fn.set_grad(False)
+
+
+class _Vmap(VmapOperation_):
+    """
+    A higher-order function which is used to generate the vectorizing map function.
+    """
+
+    def __init__(self):
+        """Initialize _Vmap."""
+        VmapOperation_.__init__(self, 'vmap')
+        self.vmap_fn = None
+        self.fn = None
+
+    def __call__(self, fn, in_axes=0, out_axes=0):
+        vmap_ = self
+
+        @ms_function
+        def after_vmap(*args):
+            return vmap_(fn, in_axes, out_axes)(*args)
+
+        self.vmap_fn = after_vmap
+        self.fn = fn
+        return self.vmap_fn
 
 
 class MultitypeFuncGraph(MultitypeFuncGraph_):
@@ -560,7 +611,7 @@ class MultitypeFuncGraph(MultitypeFuncGraph_):
         for sigs, fn in self.entries:
             if len(sigs) != len(types):
                 continue
-            if any(not mstype.issubclass_(type_, sig) for sig, type_ in zip(sigs, types)):
+            if any(not mstype._issubclass_(type_, sig) for sig, type_ in zip(sigs, types)):  # pylint: disable=W0212
                 continue
             output = fn(*args)
             return output
@@ -756,8 +807,14 @@ class Shard(Shard_):
 
     def __call__(self, fn, in_axes, out_axes, device="Ascend", level=0):
         if context.get_context("mode") != context.PYNATIVE_MODE or \
-            context.get_auto_parallel_context("parallel_mode") not in ["semi_auto_parallel", "auto_parallel"]:
-            raise AssertionError(f"'Shard' only supports semi_auto/auto parallel under PyNative mode")
+            context.get_auto_parallel_context("parallel_mode") not in ["auto_parallel"]:
+            raise AssertionError(f"'Shard' only supports auto parallel under PyNative mode")
+        if context.get_context("device_target") not in ["Ascend"]:
+            raise AssertionError(f"'Shard' now only supports 'Ascend'")
+        if context.get_auto_parallel_context("full_batch"):
+            raise AssertionError(f"'Shard' doesn't support 'full_batch'. Please set 'full_batch' as False")
+        if context.get_auto_parallel_context("search_mode") != "sharding_propagation":
+            raise AssertionError(f"'search_mode' must be 'sharding_propagation' for 'Shard'")
         if not isinstance(in_axes, tuple):
             raise TypeError(f"For 'Shard', the 'in_axes' should be a tuple, but got {type(in_axes).__name__}")
         if not isinstance(out_axes, tuple):

@@ -132,8 +132,7 @@ class Iteration {
   // The round kernels whose Launch method has not returned yet.
   std::atomic_uint32_t running_round_num_;
 
-  // Update count with client visited num in round
-  void UpdateRoundClientNumMap(const std::string &name, const size_t num);
+  void set_instance_state(InstanceState staet);
 
  private:
   Iteration()
@@ -189,10 +188,10 @@ class Iteration {
   void HandleNotifyLeaderMoveToNextIterRequest(const std::shared_ptr<ps::core::MessageHandler> &message);
 
   // Step 2: leader server broadcasts to all follower servers to prepare for next iteration and switch to safemode..
-  bool BroadcastPrepareForNextIterRequest(bool is_last_iter_valid, const std::string &reason);
+  bool BroadcastPrepareForNextIterRequest(size_t last_iteration, bool is_last_iter_valid, const std::string &reason);
   void HandlePrepareForNextIterRequest(const std::shared_ptr<ps::core::MessageHandler> &message);
   // The server prepare for the next iteration. This method will switch the server to safemode.
-  void PrepareForNextIter();
+  void PrepareForNextIter(size_t last_iteration, bool is_last_iter_valid);
 
   // Step 3: leader server broadcasts to all follower servers to move to next iteration.
   bool BroadcastMoveToNextIterRequest(bool is_last_iter_valid, const std::string &reason);
@@ -219,6 +218,10 @@ class Iteration {
   bool ReInitRounds();
 
   void UpdateRoundClientNumMap(const std::shared_ptr<std::vector<unsigned char>> &client_info_rsp_msg);
+
+  void UpdateRoundClientUploadLoss(const std::shared_ptr<std::vector<unsigned char>> &client_info_rsp_msg);
+
+  void StartNewInstance();
 
   std::shared_ptr<ps::core::ServerNode> server_node_;
   std::shared_ptr<ps::core::TcpCommunicator> communicator_;
@@ -287,6 +290,11 @@ class Iteration {
 
   // The result for current iteration result.
   std::atomic<IterationResult> iteration_result_;
+
+  nlohmann::json new_instance_json_;
+
+  // mutex for iter move to next, avoid core dump
+  std::mutex iter_move_mtx_;
 };
 }  // namespace server
 }  // namespace fl

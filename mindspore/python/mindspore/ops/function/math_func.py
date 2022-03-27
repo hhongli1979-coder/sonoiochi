@@ -14,7 +14,6 @@
 # ============================================================================
 
 from mindspore.ops import operations as P
-from ...common.tensor import Tensor
 
 def remainder(input, other):
     r"""

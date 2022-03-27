@@ -20,12 +20,12 @@
 
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
+#include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
 namespace {
 TuplePtr AdamInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
-  MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
   auto var_type = input_args[kInputIndex0]->BuildType();
   auto m_type = input_args[kInputIndex1]->BuildType();
@@ -57,7 +57,6 @@ TuplePtr AdamInferType(const PrimitivePtr &primitive, const std::vector<Abstract
   return std::make_shared<Tuple>(std::vector<TypePtr>{var_type, m_type, v_type});
 }
 abstract::TupleShapePtr AdamInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
-  MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
   auto var_shape_ptr = input_args[kInputIndex0]->BuildShape();
   auto m_shape_ptr = input_args[kInputIndex1]->BuildShape();
@@ -79,14 +78,18 @@ abstract::TupleShapePtr AdamInferShape(const PrimitivePtr &primitive, const std:
     std::vector<abstract::BaseShapePtr>{var_shape_ptr, m_shape_ptr, v_shape_ptr});
 }
 }  // namespace
+
+MIND_API_BASE_IMPL(Adam, PrimitiveC, BaseOperator);
 void Adam::Init(const bool use_locking, const bool use_nesterov) {
   this->set_use_locking(use_locking);
   this->set_use_nesterov(use_nesterov);
 }
 
-void Adam::set_use_locking(const bool use_locking) { (void)this->AddAttr(kUseLocking, MakeValue(use_locking)); }
+void Adam::set_use_locking(const bool use_locking) { (void)this->AddAttr(kUseLocking, api::MakeValue(use_locking)); }
 
-void Adam::set_use_nesterov(const bool use_nesterov) { (void)this->AddAttr(kUseNesterov, MakeValue(use_nesterov)); }
+void Adam::set_use_nesterov(const bool use_nesterov) {
+  (void)this->AddAttr(kUseNesterov, api::MakeValue(use_nesterov));
+}
 
 bool Adam::get_use_locking() const {
   auto value_ptr = GetAttr(kUseLocking);
@@ -100,7 +103,11 @@ bool Adam::get_use_nesterov() const {
 
 AbstractBasePtr AdamInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                           const std::vector<AbstractBasePtr> &input_args) {
+  MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
+  for (auto item : input_args) {
+    MS_EXCEPTION_IF_NULL(item);
+  }
   const int64_t kInputNum = 10;
   CheckAndConvertUtils::CheckInputArgs(input_args, kGreaterEqual, kInputNum, prim_name);
   auto infer_type = AdamInferType(primitive, input_args);

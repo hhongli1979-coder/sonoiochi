@@ -15,21 +15,65 @@
  */
 
 #include <string>
-#include <sstream>
 
 #include "ir/dtype.h"
 #include "utils/ms_utils.h"
-#include "base/core_ops.h"
 #include "abstract/param_validator.h"
 #include "abstract/infer_functions.h"
 #include "abstract/utils.h"
+#include "utils/anf_utils.h"
 #include "utils/ms_context.h"
 #include "utils/symbolic.h"
 #include "utils/shape_utils.h"
 
 namespace {
 constexpr auto kRankSize = "rank_size";
+inline void CheckSparseShape(ShapeVector sparse_shp, ShapeVector dense_shp) {
+  constexpr auto kCSRMulBatchPos = 2;
+  int dlen = mindspore::SizeToInt(sparse_shp.size()) - mindspore::SizeToInt(dense_shp.size());
+  if (dlen < 0) {
+    MS_EXCEPTION(mindspore::ValueError) << "Currently, only support dense tensor broadcast to sparse tensor, "
+                                        << "but sparse tensor has " << sparse_shp.size() << " dimensions, "
+                                        << "and dense tensor has " << dense_shp.size() << " dimensions, ";
+  }
+  for (int i = 0; i < dlen; i++) {
+    (void)dense_shp.insert(dense_shp.begin(), 1);
+  }
+  if (sparse_shp.size() != dense_shp.size()) {
+    MS_LOG(EXCEPTION) << "Failure: sparse_shp.size() != dense_shp.size().";
+  }
+  if (sparse_shp.size() < 1) {
+    MS_LOG(EXCEPTION) << "Failure: dense tensor and sparse tensor shapes cannot be zero.";
+  }
+  for (size_t i = 0; i < sparse_shp.size(); i++) {
+    auto s = sparse_shp[i];
+    auto d = dense_shp[i];
+    if (i < kCSRMulBatchPos) {
+      if (d != s && d != 1) {
+        MS_EXCEPTION(mindspore::ValueError) << "Dense shape cannot broadcast to sparse shape.";
+      }
+    } else {
+      if (d != s) {
+        MS_EXCEPTION(mindspore::ValueError)
+          << "Currently, sparse shape and dense shape must equal in feature dimensions.";
+      }
+    }
+  }
 }
+inline void CheckSparseShape(const size_t shape_size, const size_t expected_dim, const std::string &arg_name) {
+  if (shape_size != expected_dim) {
+    MS_EXCEPTION(mindspore::ValueError) << arg_name << " must be a " << expected_dim
+                                        << "-dimensional tensor, but got a " << shape_size << "-dimensional tensor.";
+  }
+}
+inline void CheckSparseIndicesDtype(const mindspore::TypePtr data_type, const std::string &arg_name) {
+  if (!(data_type->equal(mindspore::kInt16) || data_type->equal(mindspore::kInt32) ||
+        data_type->equal(mindspore::kInt64))) {
+    MS_EXCEPTION(mindspore::TypeError) << "The dtype of " << arg_name << " must be Int16 or Int32 or Int64, but got "
+                                       << data_type->ToString() << ".";
+  }
+}
+}  // namespace
 
 namespace mindspore {
 namespace abstract {
@@ -37,6 +81,7 @@ constexpr auto kCSRDenseShape = "dense_shape";
 constexpr auto kCSRAxis = "axis";
 constexpr auto kCSRAvgRows = "csr_avg_rows";
 constexpr auto kIsCSR = "is_csr";
+
 AbstractBasePtr InferImplIdentity(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                   const AbstractBasePtrList &args_spec_list) {
   // An object of a subclass of AbstractBase
@@ -48,7 +93,7 @@ AbstractBasePtr InferImplEnvironCreate(const AnalysisEnginePtr &, const Primitiv
                                        const AbstractBasePtrList &args_spec_list) {
   // args: None.
   CheckArgsSize(primitive->name(), args_spec_list, 0);
-  static AbstractBasePtr abs_env = std::make_shared<AbstractScalar>(kAnyValue, std::make_shared<EnvType>());
+  static const AbstractBasePtr abs_env = std::make_shared<AbstractScalar>(kAnyValue, std::make_shared<EnvType>());
   return abs_env;
 }
 
@@ -56,9 +101,9 @@ AbstractBasePtr InferImplEnvironGet(const AnalysisEnginePtr &, const PrimitivePt
                                     const AbstractBasePtrList &args_spec_list) {
   MS_EXCEPTION_IF_NULL(primitive);
   // args: Three objects of a subclass of AbstractBase, env, key, dflt(default).
-  CheckArgsSize(primitive->name(), args_spec_list, 3);
-  auto key = args_spec_list[1];
-  auto dflt = args_spec_list[2];
+  CheckArgsSize(primitive->name(), args_spec_list, kSizeThree);
+  auto key = args_spec_list[kIndexOne];
+  auto dflt = args_spec_list[kIndexTwo];
   TypePtr type = key->GetTypeTrack();
   MS_EXCEPTION_IF_NULL(type);
   if (type->type_id() != kObjectTypeSymbolicKeyType) {
@@ -116,8 +161,8 @@ AbstractBasePtr InferImplEnvironAdd(const AnalysisEnginePtr &, const PrimitivePt
   return std::make_shared<AbstractScalar>(kAnyValue, std::make_shared<EnvType>());
 }
 
-AbstractBasePtr InferImplEnvironDestroyAll(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                           const AbstractBasePtrList &args_spec_list) {
+AbstractBasePtr InferImplEnvironDestroyAll(const AnalysisEnginePtr &, const PrimitivePtr &,
+                                           const AbstractBasePtrList &) {
   return std::make_shared<abstract::AbstractScalar>(kAnyValue, std::make_shared<Bool>());
 }
 
@@ -331,40 +376,42 @@ AbstractBasePtr InferImplRowTensorAdd(const AnalysisEnginePtr &, const Primitive
 AbstractBasePtr InferImplMakeCOOTensor(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                        const AbstractBasePtrList &args_spec_list) {
   // Inputs: two tensors and a tuple.
-  constexpr auto kMakeSparseInputNum = 3;
   const std::string op_name = primitive->name();
-  CheckArgsSize(op_name, args_spec_list, kMakeSparseInputNum);
-  auto indices = CheckArg<AbstractTensor>(op_name, args_spec_list, 0);
-  auto values = CheckArg<AbstractTensor>(op_name, args_spec_list, 1);
-  auto dense_shape = CheckArg<AbstractTuple>(op_name, args_spec_list, 2);
+  CheckArgsSize(op_name, args_spec_list, kSizeThree);
+  auto indices = CheckArg<AbstractTensor>(op_name, args_spec_list, kIndexZero);
+  auto values = CheckArg<AbstractTensor>(op_name, args_spec_list, kIndexOne);
+  auto dense_shape = CheckArg<AbstractTuple>(op_name, args_spec_list, kIndexTwo);
 
   auto indices_dtype = indices->element()->BuildType();
-  if (!indices_dtype->isa<Int>()) {
-    MS_EXCEPTION(TypeError) << "The dtype of indices must be a Int, but got " << indices_dtype->ToString();
-  }
+  CheckSparseIndicesDtype(indices_dtype, "indices");
+
   auto indices_shp = indices->shape()->shape();
-  if (indices_shp.size() != 2) {
-    MS_EXCEPTION(TypeError) << "Indices must be a 2 dimension tensor, but got a " << indices_shp.size()
-                            << " dimension tensor";
-  }
+  CheckSparseShape(indices_shp.size(), kSizeTwo, "Indices");
+
   auto values_shp = values->shape()->shape();
-  if (values_shp.size() != 1) {
-    MS_EXCEPTION(TypeError) << "Values must be a 1 dimension tensor, but got a " << values_shp.size()
-                            << " dimension tensor";
+  CheckSparseShape(values_shp.size(), kSizeOne, "Values");
+
+  if (indices_shp[kIndexZero] != values_shp[kIndexZero]) {
+    MS_EXCEPTION(TypeError) << "Indices and values must equal in their shape, but got indices shape: " << indices_shp[0]
+                            << ", values shape: " << values_shp[kIndexZero];
   }
-  if (indices_shp[0] != values_shp[0]) {
-    MS_EXCEPTION(TypeError) << "The first dimension of indices must be the same with the first dimension of values "
-                            << values_shp[0] << ", but got " << indices_shp[0];
+  constexpr int64_t kDimTwo = 2;
+  if (indices_shp[kIndexOne] != kDimTwo) {
+    MS_EXCEPTION(ValueError) << "Indices must be a 2 dimensional tensor, and the second dimension must be 2, but got "
+                             << indices_shp[kIndexOne];
   }
 
   for (const auto &elem_type : dense_shape->ElementsType()) {
     if (!elem_type->isa<Int>()) {
-      MS_EXCEPTION(TypeError) << "The element type of dense_shape must be Int, but got " << elem_type->ToString();
+      MS_EXCEPTION(TypeError) << "The element type of shape must be Int, but got " << elem_type->ToString();
     }
   }
   auto dense_shape_value = dense_shape->BuildValue()->cast<ValueTuplePtr>();
   MS_EXCEPTION_IF_NULL(dense_shape_value);
   auto shp = dense_shape_value->value();
+  if (*std::min_element(std::begin(shp), std::end(shp)) <= 0) {
+    MS_EXCEPTION(ValueError) << "The element of dense_shape must positive integer.";
+  }
   ShapeVector dense_shape_vec;
   (void)std::transform(std::begin(shp), std::end(shp), std::back_inserter(dense_shape_vec),
                        [](const ValuePtr &e) -> int64_t {
@@ -376,9 +423,8 @@ AbstractBasePtr InferImplMakeCOOTensor(const AnalysisEnginePtr &, const Primitiv
                             << indices_shp[1] << ", but got " << dense_shape_vec.size();
   }
   for (auto dense_shape_elem : dense_shape_vec) {
-    if (dense_shape_elem < 0) {
-      MS_EXCEPTION(TypeError) << "The element of dense_shape must be positive, but got "
-                              << dense_shape_value->ToString();
+    if (dense_shape_elem <= 0) {
+      MS_EXCEPTION(TypeError) << "The element of shape must be positive, but got " << dense_shape_value->ToString();
     }
   }
   auto ret = std::make_shared<AbstractCOOTensor>(values->element()->BuildType(), dense_shape_vec);
@@ -418,13 +464,12 @@ AbstractBasePtr InferImplCOOTensorGetDenseShape(const AnalysisEnginePtr &, const
   return sparse_tensor->dense_shape();
 }
 
-AbstractBasePtr InferImplCSRMul(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                const AbstractBasePtrList &args_spec_list) {
+AbstractBasePtr InferImplCSRElementWise(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                        const AbstractBasePtrList &args_spec_list) {
   // Inputs: a sparse tensor and a dense tensor.
-  constexpr auto kCSRMulInputsNum = 2;
-  constexpr auto kCSRMulShapeSize = 2;
+  constexpr auto kCSRElementwiseInputsNum = 2;
   const std::string op_name = primitive->name();
-  CheckArgsSize(op_name, args_spec_list, kCSRMulInputsNum);
+  CheckArgsSize(op_name, args_spec_list, kCSRElementwiseInputsNum);
   auto sparse = CheckArg<AbstractCSRTensor>(op_name, args_spec_list, 0);
   auto dense = CheckArg<AbstractTensor>(op_name, args_spec_list, 1);
   MS_EXCEPTION_IF_NULL(sparse);
@@ -435,19 +480,12 @@ AbstractBasePtr InferImplCSRMul(const AnalysisEnginePtr &, const PrimitivePtr &p
 
   auto sparse_shape = sparse->shape()->shape();
   auto dense_shape = dense->shape()->shape();
-  if (sparse_shape.size() != kCSRMulShapeSize || dense_shape.size() != kCSRMulShapeSize) {
-    MS_EXCEPTION(ValueError) << "Currently, only support " << kCSRMulShapeSize << "-D inputs!"
-                             << "but sparse tensor has " << sparse_shape.size() << " dimensions, "
-                             << "and dense tensor has " << dense_shape.size() << " dimensions, ";
-  }
-  if (dense_shape[0] != sparse_shape[0]) {
-    MS_EXCEPTION(ValueError) << "Currently, only support dense tensor broadcast with last dim!";
-  }
+  CheckSparseShape(sparse_shape, dense_shape);
   auto ret = sparse->values()->Broaden();
 
   MS_EXCEPTION_IF_NULL(sparse->indices()->shape());
   auto nnz_vec = sparse->indices()->shape()->shape();
-  int csr_avg_rows = SizeToInt(nnz_vec[0] / dense_shape[0]);
+  auto csr_avg_rows = nnz_vec[0] / dense_shape[0];
   primitive->set_attr(kCSRAvgRows, MakeValue(csr_avg_rows));
   primitive->set_attr(kCSRDenseShape, MakeValue(sparse_shape));
   primitive->set_attr(kIsCSR, MakeValue(true));
@@ -476,14 +514,19 @@ AbstractBasePtr InferImplCSRMV(const AnalysisEnginePtr &, const PrimitivePtr &pr
                              << "but sparse tensor has " << sparse_shape.size() << " dimensions, "
                              << "and dense tensor has " << dense_shape.size() << " dimensions, ";
   }
+  if (dense_shape[kIndexZero] != sparse_shape[kIndexOne] || dense_shape[kIndexOne] != 1) {
+    MS_EXCEPTION(ValueError) << "The dense_vector's shape should be (" << sparse_shape[kIndexOne] << ", 1)"
+                             << ", but its current shape is: "
+                             << "(" << dense_shape[kIndexZero] << ", " << dense_shape[kIndexOne] << ").";
+  }
 
   MS_EXCEPTION_IF_NULL(sparse->values()->element());
-  ShapeVector out_shape = {sparse_shape[0], dense_shape[1]};
+  ShapeVector out_shape = {sparse_shape[kIndexZero], dense_shape[kIndexOne]};
   auto ret = std::make_shared<AbstractTensor>(sparse->values()->element()->BuildType(), out_shape);
 
   MS_EXCEPTION_IF_NULL(sparse->indices()->shape());
   auto nnz_vec = sparse->indices()->shape()->shape();
-  int csr_avg_rows = SizeToInt(nnz_vec[0] / dense_shape[0]);
+  auto csr_avg_rows = nnz_vec[kIndexZero] / dense_shape[kIndexZero];
   primitive->set_attr(kCSRAvgRows, MakeValue(csr_avg_rows));
   primitive->set_attr(kCSRDenseShape, MakeValue(sparse_shape));
   primitive->set_attr(kIsCSR, MakeValue(true));
@@ -510,17 +553,19 @@ AbstractBasePtr InferImplCSRReduceSum(const AnalysisEnginePtr &, const Primitive
     MS_EXCEPTION(ValueError) << "Currently, only support " << kCSRReduceSumShapeSize << "-D inputs!"
                              << "but sparse tensor has " << sparse_shape.size() << " dimensions.";
   }
-
   ShapeVector out_shape = sparse_shape;
   MS_EXCEPTION_IF_NULL(axis->BuildValue());
   if (axis->BuildValue()->isa<Int32Imm>() || axis->BuildValue()->isa<Int64Imm>()) {
     int64_t axis_value = GetValue<int64_t>(axis->BuildValue());
     int64_t dim = static_cast<int64_t>(sparse_shape.size());
     if (axis_value < -dim || axis_value >= dim) {
-      MS_LOG(EXCEPTION) << "axis should be in [" << -dim << ", " << dim << "). But got axis = " << axis_value;
+      MS_EXCEPTION(ValueError) << "axis should be in [" << -dim << ", " << dim << "). But got axis = " << axis_value;
     }
     if (axis_value >= -dim && axis_value < 0) {
       axis_value += dim;
+    }
+    if (axis_value != 1) {
+      MS_EXCEPTION(ValueError) << "axis must be 1, but got " << axis_value;
     }
     out_shape[LongToSize(axis_value)] = 1;
     primitive->set_attr(kCSRAxis, MakeValue(axis_value));
@@ -533,7 +578,7 @@ AbstractBasePtr InferImplCSRReduceSum(const AnalysisEnginePtr &, const Primitive
 
   MS_EXCEPTION_IF_NULL(sparse->indices()->shape());
   auto nnz_vec = sparse->indices()->shape()->shape();
-  int csr_avg_rows = SizeToInt(nnz_vec[0] / sparse_shape[0]);
+  auto csr_avg_rows = nnz_vec[0] / sparse_shape[0];
   primitive->set_attr(kCSRAvgRows, MakeValue(csr_avg_rows));
   primitive->set_attr(kCSRDenseShape, MakeValue(sparse_shape));
   primitive->set_attr(kIsCSR, MakeValue(true));
@@ -544,13 +589,12 @@ AbstractBasePtr InferImplCSRGather(const AnalysisEnginePtr &, const PrimitivePtr
                                    const AbstractBasePtrList &args_spec_list) {
   // Inputs: the indptr and indices of a sparse csr tensor, a dense tensor, and the shape of the sparse tensor.
   constexpr auto kCSRShapeSize = 2;
-  constexpr auto kCSRArgsSize = 4;
   const std::string op_name = primitive->name();
-  CheckArgsSize(op_name, args_spec_list, kCSRArgsSize);
-  auto indptr = CheckArg<AbstractTensor>(op_name, args_spec_list, 0);
-  auto indices = CheckArg<AbstractTensor>(op_name, args_spec_list, 1);
-  auto dense = CheckArg<AbstractTensor>(op_name, args_spec_list, 2);
-  auto sparse_shape = CheckArg<AbstractTuple>(op_name, args_spec_list, 3);
+  CheckArgsSize(op_name, args_spec_list, kSizeFour);
+  auto indptr = CheckArg<AbstractTensor>(op_name, args_spec_list, kIndexZero);
+  auto indices = CheckArg<AbstractTensor>(op_name, args_spec_list, kIndexOne);
+  auto dense = CheckArg<AbstractTensor>(op_name, args_spec_list, kIndexTwo);
+  auto sparse_shape = CheckArg<AbstractTuple>(op_name, args_spec_list, kIndexThree);
   MS_EXCEPTION_IF_NULL(indptr);
   MS_EXCEPTION_IF_NULL(indices);
   MS_EXCEPTION_IF_NULL(dense);
@@ -634,42 +678,32 @@ AbstractBasePtr InferImplCOO2CSR(const AnalysisEnginePtr &, const PrimitivePtr &
 AbstractBasePtr InferImplMakeCSRTensor(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                        const AbstractBasePtrList &args_spec_list) {
   // Inputs: three tensors and a tuple.
-  constexpr auto kMakeCSRInputNum = 4;
   const std::string op_name = primitive->name();
-  CheckArgsSize(op_name, args_spec_list, kMakeCSRInputNum);
-  auto indptr = CheckArg<AbstractTensor>(op_name, args_spec_list, 0);
-  auto indices = CheckArg<AbstractTensor>(op_name, args_spec_list, 1);
-  auto values = CheckArg<AbstractTensor>(op_name, args_spec_list, 2);
-  auto shape = CheckArg<AbstractTuple>(op_name, args_spec_list, 3);
+  CheckArgsSize(op_name, args_spec_list, kSizeFour);
+  auto indptr = CheckArg<AbstractTensor>(op_name, args_spec_list, kIndexZero);
+  auto indices = CheckArg<AbstractTensor>(op_name, args_spec_list, kIndexOne);
+  auto values = CheckArg<AbstractTensor>(op_name, args_spec_list, kIndexTwo);
+  auto shape = CheckArg<AbstractTuple>(op_name, args_spec_list, kIndexThree);
 
+  auto indptr_dtype = indptr->element()->BuildType();
   auto indices_dtype = indices->element()->BuildType();
-  if (!indices_dtype->isa<Int>()) {
-    MS_EXCEPTION(TypeError) << "The dtype of indices must be a Int, but got " << indices_dtype->ToString();
-  }
+  CheckSparseIndicesDtype(indptr_dtype, "indptr");
+  CheckSparseIndicesDtype(indices_dtype, "indices");
+
   auto indptr_shp = indptr->shape()->shape();
-  if (indptr_shp.size() != 1) {
-    MS_EXCEPTION(ValueError) << "Indptr must be a 1 dimension tensor, but got a " << indptr_shp.size()
-                             << " dimension tensor";
-  }
+  CheckSparseShape(indptr_shp.size(), kSizeOne, "Indptr");
+
   auto indices_shp = indices->shape()->shape();
-  if (indices_shp.size() != 1) {
-    MS_EXCEPTION(ValueError) << "Indices must be a 1 dimension tensor, but got a " << indices_shp.size()
-                             << " dimension tensor";
-  }
+  CheckSparseShape(indices_shp.size(), kSizeOne, "Indices");
+
   auto values_shp = values->shape()->shape();
-  if (values_shp.size() != 1) {
-    MS_EXCEPTION(ValueError) << "Values must be a 1 dimension tensor, but got a " << values_shp.size()
-                             << " dimension tensor";
+  CheckSparseShape(values_shp.size(), kSizeOne, "Values");
+
+  if (indices_shp[kIndexZero] != values_shp[kIndexZero]) {
+    MS_EXCEPTION(ValueError) << "Indices and values must have same size, but got: values length: "
+                             << values_shp[kIndexZero] << ", indices length " << indices_shp[kIndexZero];
   }
-  if (indices_shp[0] != values_shp[0]) {
-    MS_EXCEPTION(ValueError) << "indices and values must have same size, but got: values length: " << values_shp[0]
-                             << ", indices length " << indices_shp[0];
-  }
-  for (const auto &elem_type : shape->ElementsType()) {
-    if (!elem_type->isa<Int>()) {
-      MS_EXCEPTION(TypeError) << "The element type of shape must be Int, but got " << elem_type->ToString();
-    }
-  }
+
   auto shape_value = shape->BuildValue()->cast<ValueTuplePtr>();
   MS_EXCEPTION_IF_NULL(shape_value);
   auto shp = shape_value->value();
@@ -678,14 +712,33 @@ AbstractBasePtr InferImplMakeCSRTensor(const AnalysisEnginePtr &, const Primitiv
     auto elem = GetValue<int64_t>(e);
     return elem;
   });
-
-  for (auto shape_elem : shape_vec) {
-    if (shape_elem < 0) {
-      MS_EXCEPTION(TypeError) << "The element of shape must be positive, but got " << shape_value->ToString();
-    }
+  if (shape_vec.size() != kSizeTwo) {
+    MS_EXCEPTION(ValueError) << "Currently only supports 2-dimensional csr tensor, got shape length = "
+                             << shape_vec.size() << ".";
   }
-  if (shape_vec[0] + 1 != indptr_shp[0]) {
-    MS_EXCEPTION(ValueError) << "indptr must have length (1 + shape[0]), but got: " << indptr_shp[0];
+  if (values_shp.size() + 1 != shape_vec.size()) {
+    MS_EXCEPTION(ValueError) << "Values' dimension should equal to csr_tensor's dimension - 1.";
+  }
+  if (shape_vec[kIndexZero] + 1 != indptr_shp[kIndexZero]) {
+    MS_EXCEPTION(ValueError) << "Indptr must have length (1 + shape[0]), but got: " << indptr_shp[kIndexZero];
+  }
+  size_t shape_size = 1;
+  auto shape_types = shape->ElementsType();
+  for (size_t i = 0; i < shape_vec.size(); ++i) {
+    if (shape_vec[i] <= 0) {
+      MS_EXCEPTION(ValueError) << "The element of shape must be positive, but got " << shape_value->ToString();
+    }
+    if ((i > 1) && (shape_vec[i] != values_shp[i - 1])) {
+      MS_EXCEPTION(ValueError) << "csr_tensor's shape should match with values' shape.";
+    }
+    if (!shape_types[i]->isa<Int>()) {
+      MS_EXCEPTION(TypeError) << "The element type of shape must be Int, but got " << shape_types[i]->ToString();
+    }
+    shape_size *= shape_vec[i];
+  }
+  if (static_cast<int64_t>(shape_size) < values_shp[kIndexZero]) {
+    MS_EXCEPTION(ValueError) << "Shape total size: " << shape_size << " is too small to hold " << values_shp[kIndexZero]
+                             << " non-zero values.";
   }
   auto ret = std::make_shared<AbstractCSRTensor>(values->element()->BuildType(), shape_vec);
   ret->set_indptr(indptr);

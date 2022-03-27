@@ -90,6 +90,11 @@ bool StepAutoParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &) {
   if (ParallelInit() != SUCCESS) {
     MS_LOG(EXCEPTION) << "Parallel init failed";
   }
+  if (strategy_search_mode == kRecursiveProgramming &&
+      ((g_device_manager->DeviceNum() & (g_device_manager->DeviceNum() - 1)) != 0)) {
+    MS_LOG(EXCEPTION)
+      << "The recursive auto parallel strategy searching mode requires the device num be the power of 2.";
+  }
   // mark the forward cnodes, parallel only care these nodes
   MarkForwardCNode(root);
   if (IsInsertVirtualOutput(root)) {
@@ -168,8 +173,13 @@ bool IsSplittableOperator(const std::string &op_name) {
      SOFTPLUS, SOFTSIGN, GREATEREQUAL, LESSEQUAL, LESS, APPROXIMATEEQUAL, MOD, UNIQUE, UNSORTED_SEGMENT_SUM,
      UNSORTED_SEGMENT_MIN, REPEAT_ELEMENTS, TENSOR_DOT, RANGE, UNIFORM_CANDIDATE_SAMPLER, SLICE, SELECT, GATHERD,
      UNSORTED_SEGMENT_MAX, GATHER_ND, TOPK, SCATTER_UPDATE, VIRTUAL_OUTPUT, CONV2D_BACK_PROP_INPUT, CONV2D_TRANSPOSE,
-     MATMUL_DDS, DSD_MATMUL, UNIFORMREAL, RESIZE_BILINEAR, RESIZE_NEAREST_NEIGHBOR, CUMSUM, FAST_GELU, IOU,
-     BOUNDING_BOX_ENCODE, RANDOM_CHOICE_WITH_MASK, CROP_AND_RESIZE, ROI_ALIGN};
+     MATMUL_DDS, DSD_MATMUL, UNIFORMREAL, RESIZE_BILINEAR, RESIZE_NEAREST_NEIGHBOR, FAST_GELU, IOU, BOUNDING_BOX_ENCODE,
+     RANDOM_CHOICE_WITH_MASK, CROP_AND_RESIZE, ROI_ALIGN, REDUCE_PROD, REDUCE_ANY, REDUCE_ALL, ARGMAX, ARGMIN,
+     UNSORTED_SEGMENT_PROD, SQUARE_SUM_ALL, MATMUL_DDS, DSD_MATMUL, UNIFORMREAL, RESIZE_BILINEAR,
+     RESIZE_NEAREST_NEIGHBOR, CUM_SUM, FAST_GELU, IOU, BOUNDING_BOX_ENCODE, RANDOM_CHOICE_WITH_MASK, CROP_AND_RESIZE,
+     ROI_ALIGN, IS_FINITE, RINT, HSHRINK, HSIGMOID, MISH, SELU, SOFT_SHRINK, XLOGY, XDIVY, CUM_PROD, BITWISE_AND,
+     BITWISE_OR, BITWISE_XOR, MUL_NO_NAN, TRUNCATE_DIV, TRUNCATE_MOD, INPLACE_ADD, INPLACE_SUB, L2_LOSS, LERP, ADDN,
+     CDIST};
   // clang-format on
 
   auto iter = splittable_op.find(op_name);
@@ -354,6 +364,7 @@ OperatorInfoPtr CreateTheOperatorInfo(const PrimitivePtr &prim, const CNodePtr &
   operator_info->set_input_value(input_value);
   operator_info->set_outputs_dtype(cnode->Type());
   operator_info->set_cnode(cnode);
+  operator_info->set_auto_parallel(true);
 
   AddOperatorToIgnoreCandidates(prim, operator_info);
   // key of strategy map
@@ -418,17 +429,17 @@ bool IsFindWrong(const OperatorInfoPtr current_op_ptr, const std::string &prim_n
   return is_find_wrong;
 }
 
-void AddSharedTensorWhenMultiUsers(
+void AddUsersUniqueIdWhenSharingParameter(
   const std::pair<std::string, std::pair<AnfNodePtr, AnfNodeIndexSet>> &parameter_users_info) {
   auto users_set = parameter_users_info.second.second;
   if (users_set.size() > 1) {
     MS_LOG(INFO) << "Parameter " << parameter_users_info.first << " has " << users_set.size() << " users.";
-    std::vector<std::string> user_names;
+    std::vector<std::string> param_users_uniqueid;
     for (auto user : users_set) {
       MS_LOG(INFO) << "with ID: " << user.first->UniqueId();
-      user_names.push_back(user.first->UniqueId());
+      param_users_uniqueid.push_back(user.first->UniqueId());
     }
-    entire_costgraph->add_shared_tensor(user_names);
+    entire_costgraph->add_param_users_uniqueid(param_users_uniqueid);
   }
 }
 
@@ -528,7 +539,7 @@ Status ConstructCostGraphNodesByUniqueId(const std::vector<AnfNodePtr> &all_node
   for (auto &node : all_nodes) {
     if (node->isa<Parameter>()) {
       ParameterUsersInfo parameter_users_info = FindParameterUsers(node, IsParallelCareNode);
-      AddSharedTensorWhenMultiUsers(parameter_users_info);
+      AddUsersUniqueIdWhenSharingParameter(parameter_users_info);
     }
   }
 
@@ -647,7 +658,7 @@ Status ConstructCostGraphNodesByUniqueIdTC(const std::vector<AnfNodePtr> &all_no
   for (auto &node : all_nodes) {
     if (node->isa<Parameter>()) {
       ParameterUsersInfo parameter_users_info = FindParameterUsers(node, IsParallelCareNode);
-      AddSharedTensorWhenMultiUsers(parameter_users_info);
+      AddUsersUniqueIdWhenSharingParameter(parameter_users_info);
     }
   }
 
@@ -1150,21 +1161,21 @@ size_t FindOperatorIndexById(const std::string &unique_id,
   return SIZE_MAX;
 }
 
-std::vector<std::vector<size_t>> GetSharedTensorsOps(
-  const std::vector<std::vector<std::string>> &shared_tensors_ops_names,
+std::vector<std::vector<size_t>> GetIndexOfOpsSharingInputTensor(
+  const std::vector<std::vector<std::string>> &param_users_uniqueid_list,
   const std::vector<std::vector<std::string>> &input_tensor_names) {
-  std::vector<std::vector<size_t>> shared_tensors_ops;
-  for (auto user_names : shared_tensors_ops_names) {
+  std::vector<std::vector<size_t>> param_users_ops_index;
+  for (auto users_uniqueid : param_users_uniqueid_list) {
     std::vector<size_t> users_index;
-    for (size_t i = 0; i < user_names.size(); i++) {
-      size_t user_index = FindOperatorIndexById(user_names[i], input_tensor_names);
+    for (size_t i = 0; i < users_uniqueid.size(); i++) {
+      size_t user_index = FindOperatorIndexById(users_uniqueid[i], input_tensor_names);
       if (user_index != SIZE_MAX) {
         users_index.push_back(user_index);
       }
     }
-    shared_tensors_ops.push_back(users_index);
+    param_users_ops_index.push_back(users_index);
   }
-  return shared_tensors_ops;
+  return param_users_ops_index;
 }
 
 Status ParallelStrategyRecSearch(const std::vector<AnfNodePtr> &all_nodes, const FuncGraphPtr &root) {
@@ -1190,14 +1201,14 @@ Status ParallelStrategyRecSearch(const std::vector<AnfNodePtr> &all_nodes, const
   auto ops = entire_costgraph->GetOperators();
   std::vector<std::vector<std::string>> input_tensor_names = entire_costgraph->get_inputs_tensor_name_list();
   // Needed by rec_parser 2
-  auto shared_tensors_ops_name_list = entire_costgraph->get_shared_tensors_ops_name_list();
+  auto param_users_uniqueid_list = entire_costgraph->get_param_users_uniqueid_list();
   auto tuple_getitem_list = entire_costgraph->get_tuple_getitem_list();
   for (auto it = tuple_getitem_list.begin(); it != tuple_getitem_list.end();) {
     input_tensor_names = RecInputTensorNames(it++, input_tensor_names);
   }
   std::shared_ptr<Graph> graph = ParseGraph(ops, input_tensor_names);
-  std::vector<std::vector<size_t>> shared_tensors_ops =
-    GetSharedTensorsOps(shared_tensors_ops_name_list, input_tensor_names);
+  std::vector<std::vector<size_t>> param_users_ops_index =
+    GetIndexOfOpsSharingInputTensor(param_users_uniqueid_list, input_tensor_names);
 
   std::shared_ptr<std::vector<std::vector<size_t>>> eli_list = std::make_shared<std::vector<std::vector<size_t>>>();
   std::shared_ptr<std::vector<size_t>> index_list = std::make_shared<std::vector<size_t>>();
@@ -1216,7 +1227,7 @@ Status ParallelStrategyRecSearch(const std::vector<AnfNodePtr> &all_nodes, const
   if (!root->has_flag(kTraining)) {
     is_training = false;
   }
-  GenerateStrategy(graph, ops, eli_list, input_tensor_names, index_list, is_training, shared_tensors_ops);
+  GenerateStrategy(graph, ops, eli_list, input_tensor_names, index_list, is_training, param_users_ops_index);
 
   if (entire_costgraph->InitSelectedStrategy() == SUCCESS) {
     MS_LOG(INFO) << "Init selected strategy succeeded.";
@@ -1231,6 +1242,8 @@ Status ParallelStrategyRecSearch(const std::vector<AnfNodePtr> &all_nodes, const
     MS_LOG(INFO) << op->name() << " : The strategy is:";
     PrintStrategy(s_strategy);
   }
+
+  (void)IgnoreOperatorsInCostGraph();
 
   return SUCCESS;
 }

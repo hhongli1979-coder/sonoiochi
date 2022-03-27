@@ -961,6 +961,25 @@ bool AnfAlgo::IsNeedSkipNopOpAddr(const AnfNodePtr &node) {
   return GetValue<bool>(skip_nop_op_addr_attr);
 }
 
+bool AnfAlgo::IsNeedSkipNopOpExecution(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  if (!node->isa<CNode>()) {
+    return false;
+  }
+
+  auto primitive = AnfAlgo::GetCNodePrimitive(node);
+  if (primitive == nullptr) {
+    return false;
+  }
+
+  auto skip_nop_execution_attr = primitive->GetAttr(kAttrSkipNopOpExecution);
+  if (skip_nop_execution_attr == nullptr) {
+    return false;
+  }
+
+  return GetValue<bool>(skip_nop_execution_attr);
+}
+
 FuncGraphPtr AnfAlgo::GetValueNodeFuncGraph(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   auto value_node = node->cast<ValueNodePtr>();
@@ -1402,29 +1421,22 @@ bool AnfAlgo::IsHostKernel(const CNodePtr &kernel_node) {
   return true;
 }
 
-void AnfAlgo::AddArgList(AbstractBasePtrList *args_spec_list, const AnfNodePtr &cnode_input,
-                         const AnfNodePtr &real_input, size_t index) {
-  if (AnfAlgo::CheckPrimitiveType(cnode_input, prim::kPrimTupleGetItem)) {
-    // cppcheck-suppress unreadVariable
-    auto lock = AnfUtils::GetAbstractLock(real_input.get());
-    auto base_shape = real_input->Shape();
-    if (!base_shape->isa<abstract::TupleShape>()) {
-      MS_LOG(EXCEPTION) << "Node input is a tuple_get_item but real input node shape is not a TupleShape. trace: "
-                        << trace::DumpSourceLines(real_input);
-    }
-    auto abs = real_input->abstract()->Clone()->cast<abstract::AbstractTuplePtr>();
-    MS_EXCEPTION_IF_NULL(abs);
-    auto tuple_get_item_indexk = AnfAlgo::GetTupleGetItemOutIndex(cnode_input->cast<CNodePtr>());
-    auto abs_i = abs->elements()[tuple_get_item_indexk];
-    (void)args_spec_list->emplace_back(abs_i);
-  } else if (cnode_input->isa<CNode>() && AnfAlgo::GetCNodeName(cnode_input) == prim::kPrimReshape->name()) {
-    // cppcheck-suppress unreadVariable
-    auto lock = AnfUtils::GetAbstractLock(cnode_input.get());
-    (void)args_spec_list->emplace_back(cnode_input->abstract()->Clone());
+void AnfAlgo::AddArgList(AbstractBasePtrList *args_spec_list, const AnfNodePtr &real_input, size_t real_input_index) {
+  MS_EXCEPTION_IF_NULL(args_spec_list);
+  MS_EXCEPTION_IF_NULL(real_input);
+
+  // cppcheck-suppress unreadVariable
+  auto lock = AnfUtils::GetAbstractLock(real_input.get());
+  auto real_abs = real_input->abstract();
+  MS_EXCEPTION_IF_NULL(real_abs);
+  if (real_abs->isa<abstract::AbstractTuple>()) {
+    auto abs_tuple = real_abs->Clone()->cast<abstract::AbstractTuplePtr>();
+    MS_EXCEPTION_IF_NULL(abs_tuple);
+    MS_EXCEPTION_IF_CHECK_FAIL((real_input_index < abs_tuple->elements().size()), "Index is out of range.");
+    auto abs_index = abs_tuple->elements()[real_input_index];
+    (void)args_spec_list->emplace_back(abs_index);
   } else {
-    // cppcheck-suppress unreadVariable
-    auto lock = AnfUtils::GetAbstractLock(real_input.get());
-    (void)args_spec_list->emplace_back(real_input->abstract()->Clone());
+    (void)args_spec_list->emplace_back(real_abs->Clone());
   }
 }
 
@@ -1521,13 +1533,12 @@ int64_t AnfAlgo::GetAttrGroups(const AnfNodePtr &node, size_t index) {
     if (AnfAlgo::HasNodeAttr(kAttrFracZGroup, cnode)) {
       auto node_name = AnfAlgo::GetCNodeName(cnode);
       if (node_name == kAllReduceOpName || node_name == kBroadcastOpName) {
-        // if index not exists in fracz_group_idx, return default value 1
         auto fz_group_idx = AnfAlgo::GetNodeAttr<std::vector<int64_t>>(cnode, kAttrFracZGroupIdx);
-        int64_t out_index = SizeToLong(index);
-        auto fz_iter = std::find(std::begin(fz_group_idx), std::end(fz_group_idx), out_index);
-        if (fz_iter == std::end(fz_group_idx)) {
-          return 1;
+        if (index >= fz_group_idx.size()) {
+          MS_LOG(EXCEPTION) << "Index out of range, attr fracz_group_idx of node[" << node->fullname_with_scope()
+                            << "] only have " << fz_group_idx.size() << " numbers, but get index " << index;
         }
+        return fz_group_idx[index];
       }
       return AnfAlgo::GetNodeAttr<int64_t>(cnode, kAttrFracZGroup);
     }

@@ -14,7 +14,7 @@ function Run_Export(){
     while read line; do
         LFS=" " read -r -a line_array <<< ${line}
         model_name=${line_array[0]}
-        if [[ $model_name == \#* ]]; then
+        if [[ $model_name == \#* || $model_name == "" ]]; then
           continue
         fi
         echo ${model_name}'_train_export.py' >> "${export_log_file}"
@@ -50,12 +50,12 @@ function Run_Converter() {
     # Convert mindspore train models:
     while read line; do
         LFS=" " read -r -a line_array <<< ${line}
+        if [[ ${line_array[0]} == \#* || ${line_array[0]} == "" ]]; then
+          continue
+        fi
         local model_prefix=${line_array[0]}_train
         parse_line convert
         if [[ "$?" == "1" ]]; then continue; fi
-        if [[ $model_name == \#* ]]; then
-          continue
-        fi
         if [[ "${enable_transfer}" == "1" ]]; then
             model_prefix="${line_array[0]}_head"
             model_name=${line_array[0]}'_head'
@@ -99,7 +99,7 @@ function should_run_example() {
   while read line; do
     LFS=" " read -r -a line_array <<< ${line}
     model_name=${line_array[0]}
-    if [[ $model_name == \#* ]]; then
+    if [[ $model_name == \#* || $model_name == "" ]]; then
       continue
     fi
     if [[ $model_name == "$1" ]]; then
@@ -194,15 +194,14 @@ function Run_x86() {
     # Run mindspore converted train models:
     local fail=0
     while read line; do
-        
         LFS=" " read -r -a line_array <<< ${line}
+        if [[ ${line_array[0]} == \#* || ${line_array[0]} == "" ]]; then
+          continue
+        fi
         local model_prefix=${line_array[0]}
         local log_suffix="_train"
         parse_line x86
         if [[ "$?" == "1" ]]; then continue; fi
-        if [[ $model_name == \#* ]]; then
-          continue
-        fi
         local model_file="${ms_models_path}/${model_name}.ms"
         local bb_model_file=""
         local export_file="${ms_models_path}/${model_name}_tod"
@@ -285,7 +284,7 @@ function Run_arm() {
     benchmark_train_test_path="${basepath}/benchmark_train_test_$1"
     rm -rf ${benchmark_train_test_path}
     mkdir -p ${benchmark_train_test_path}
-    cp -a ${ms_models_path}/*.ms ${benchmark_train_test_path}
+    cp -a ${ms_models_path}/*.ms ${benchmark_train_test_path} || exit 1
 
     # Unzip
     cd ${arm_path} || exit 1
@@ -319,14 +318,14 @@ function Run_arm() {
     while read line; do
         local line_array
         LFS=" " read -r -a line_array <<< ${line}
+        if [[ ${line_array[0]} == \#* || ${line_array[0]} == "" ]]; then
+          continue
+        fi
         local model_prefix=${line_array[0]}
         local run_result=""
         local log_suffix="_train"
         parse_line $1
         if [[ "$?" == "1" ]]; then continue; fi
-        if [[ $model_name == \#* ]]; then
-            continue
-        fi
         local export_file="${tmp_dir}/${model_name}_tod"
         local inference_file="${tmp_dir}/${model_name}_infer"
         local model_file="${model_name}.ms"
@@ -487,18 +486,12 @@ function Print_Result() {
     MS_PRINT_TESTCASE_END_MSG
 }
 
-basepath=$(pwd)
-echo "base path is: ${basepath}"
-
-# Set models config filepath
-models_ms_train_config=${basepath}/../config/models_ms_train.cfg
-
 # Example:run_benchmark_train.sh -r /home/emir/Work/TestingEnv/release -m /home/emir/Work/TestingEnv/train_models -i /home/emir/Work/TestingEnv/train_io -d "8KE5T19620002408"
 # For running on arm64, use -t to set platform tools path (for using adb commands)
 epoch_num=1
 threads=2
 train_io_path=""
-while getopts "r:c:m:d:i:e:vt:q:D:M" opt; do
+while getopts "r:c:m:d:i:e:vt:q:D:M:l:" opt; do
     case ${opt} in
         r)
            release_path=${OPTARG}
@@ -507,10 +500,6 @@ while getopts "r:c:m:d:i:e:vt:q:D:M" opt; do
         m)
             models_path=${OPTARG}
             echo "models_path is ${OPTARG}"
-            ;;
-        c)
-           models_ms_train_config=${OPTARG}
-           echo  "models_ms_train_config ${models_ms_train_config}"
             ;;
         i)
             train_io_path=${OPTARG}
@@ -541,11 +530,25 @@ while getopts "r:c:m:d:i:e:vt:q:D:M" opt; do
             epoch_num=${OPTARG}
             echo "train epoch num is ${epoch_num}"
             ;;
+        l)
+            level=${OPTARG}
+            echo "level is ${OPTARG}"
+            ;;
         ?)
             echo "unknown para"
             exit 1;;
     esac
 done
+
+basepath=$(pwd)
+echo "base path is: ${basepath}"
+
+# Set models config filepath
+config_folder="config_level0"
+if [[ ${level} == "level1" ]];then
+    config_folder="config_level1"
+fi
+models_ms_train_config=${basepath}/../${config_folder}/models_ms_train.cfg
 
 if [[ $train_io_path == "" ]]; then
   echo "train_io path is empty"
@@ -616,6 +619,12 @@ else
     cat ${run_converter_log_file}
     Print_Result ${run_converter_result_file}
     exit 1
+fi
+
+# Empty config file is allowed, but warning message will be shown
+if [[ $(Exist_File_In_Path ${ms_models_path} ".ms") != "true" ]]; then
+  echo "No ms model found in ${ms_models_path}, please check if config file is empty!"
+  exit 0
 fi
 
 # Write benchmark_train result to temp file

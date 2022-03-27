@@ -25,9 +25,11 @@
 #include "mindrt/include/async/async.h"
 #include "utils/log_adapter.h"
 #include "include/common/utils/convert_utils.h"
+#include "distributed/recovery/recovery_context.h"
 
 namespace mindspore {
 namespace runtime {
+using distributed::recovery::RecoveryContext;
 namespace {
 void SyncTensorData(const TensorPtr &host_tensor, const DeviceTensorPtr &device_tensor, const AnfNodePtr &node,
                     const DeviceContext *device_context, OpContext<DeviceTensor> *const context,
@@ -38,6 +40,8 @@ void SyncTensorData(const TensorPtr &host_tensor, const DeviceTensorPtr &device_
   MS_EXCEPTION_IF_NULL(device_context);
   MS_EXCEPTION_IF_NULL(context);
 
+  auto allocator_type = node->isa<ValueNode>() ? device::AllocatorType::kConstantValue : device::AllocatorType::kWeight;
+  device::DynamicMemAllocatorDebugInfo::SetDebugInfo(node->fullname_with_scope(), allocator_type, 0);
   if ((device_tensor->GetPtr() == nullptr) &&
       (!device_context->AllocateMemory(device_tensor.get(), device_tensor->GetSize()))) {
     SET_OPCONTEXT_MEMORY_ALLOC_FAIL_BY_STRATEGY(strategy, *context, *device_context, node->fullname_with_scope(),
@@ -128,6 +132,8 @@ void PrepareDataForValue(const ValuePtr &value, const KernelWithIndex &node_with
     return;
   }
 
+  device::DynamicMemAllocatorDebugInfo::SetDebugInfo(node->fullname_with_scope(), device::AllocatorType::kConstantValue,
+                                                     0);
   if (!device_context->AllocateMemory(device_tensor.get(), device_tensor->GetSize())) {
     SET_OPCONTEXT_MEMORY_ALLOC_FAIL_BY_STRATEGY(GraphExecutionStrategy::kPipeline, *context, *device_context,
                                                 node->fullname_with_scope(), device_tensor->GetSize());
@@ -145,6 +151,9 @@ void PrepareDataForValue(const ValuePtr &value, const KernelWithIndex &node_with
   } else if (value->isa<Int32Imm>()) {
     type = kNumberTypeInt32;
     (reinterpret_cast<int32_t *>(host_addr.get()))[0] = GetValue<int32_t>(value);
+  } else if (value->isa<FloatImm>()) {
+    type = kNumberTypeFloat;
+    (reinterpret_cast<float *>(host_addr.get()))[0] = GetValue<float>(value);
   } else if (value->isa<Monad>()) {
     return;
   } else {
@@ -334,7 +343,8 @@ void DataPrepareActor::PrepareDataForDeviceTensorStore(const std::vector<std::ve
     // Prepare the data of device tensor store(value nodes of graph).
     for (const auto &value_node : graph->graph_value_nodes()) {
       if (AnfAlgo::OutputAddrExist(value_node, 0)) {
-        PrepareDataForValueNode(value_node, device_context, context);
+        const auto &front_node = FetchFrontNodeByBackendNode(value_node, graph);
+        PrepareDataForValueNode(value_node, front_node, device_context, context);
       }
     }
 
@@ -345,11 +355,15 @@ void DataPrepareActor::PrepareDataForDeviceTensorStore(const std::vector<std::ve
       const auto &input_node = input_nodes[j];
       const auto &input_tensor = tensors[j];
       MS_EXCEPTION_IF_NULL(input_node);
-      const auto front_node = FetchFrontNodeByBackendNode(input_node, graph);
+      const auto &front_node = FetchFrontNodeByBackendNode(input_node, graph);
       if (IsPersistentDeviceTensor(input_node) && parser->IsRootGraphPersistentDeviceTensor(front_node)) {
         PrepareDataForWeightNode(input_node, front_node, input_tensor, device_context, context);
       }
     }
+  }
+  if (RecoveryContext::GetInstance()->enable_recovery() &&
+      RecoveryContext::GetInstance()->need_sync_weight_to_device()) {
+    RecoveryContext::GetInstance()->set_need_sync_weight_to_device(false);
   }
 
   PrepareDeviceTensorStoreForControlNode(graph_compiler_info_->control_node_parser_, input_tensors.back(), context);
@@ -403,6 +417,7 @@ void DataPrepareActor::PrepareDataForHostTensorQueue(const std::vector<std::vect
         AnfAlgo::SetOutputAddr(tensor_address, 0, input_node.get());
         tensor_address->SetNodeIndex(input_node, 0);
       }
+      device_address->SetSize(host_tensors[tensor_position]->data().nbytes());
     }
   }
 
@@ -465,8 +480,9 @@ void DataPrepareActor::PrepareDataForStepMode(const std::vector<std::vector<Tens
           output_type_id = common::AnfAlgo::GetOutputInferDataType(input_node, 0);
         }
         size_t tensor_size = AnfAlgo::GetOutputTensorMemSize(input_node, 0);
-        auto device_address = device_context->CreateDeviceAddress(
-          nullptr, tensor_size, AnfAlgo::GetOutputFormat(input_node, 0), output_type_id);
+        auto device_address =
+          device_context->CreateDeviceAddress(nullptr, tensor_size, AnfAlgo::GetOutputFormat(input_node, 0),
+                                              output_type_id, trans::GetRuntimePaddingShape(input_node, 0));
         MS_EXCEPTION_IF_NULL(device_address);
         AnfAlgo::SetOutputAddr(device_address, 0, input_node.get());
         device_address->SetNodeIndex(input_node, 0);
@@ -486,7 +502,7 @@ void DataPrepareActor::PrepareDataForStepMode(const std::vector<std::vector<Tens
 
 //  The branch processing of PrepareDataForValueNode that value type is tensor.
 void DataPrepareActor::PrepareDataForValueNodeTensor(const ValueNodePtr &node, const ValuePtr &node_value,
-                                                     const DeviceContext *device_context,
+                                                     const AnfNodePtr &front_node, const DeviceContext *device_context,
                                                      OpContext<DeviceTensor> *const context) {
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(node_value);
@@ -513,6 +529,7 @@ void DataPrepareActor::PrepareDataForValueNodeTensor(const ValueNodePtr &node, c
     UpdateRefCount(device_tensor.get(), true);
 
     SyncTensorData(tensor, device_tensor, node, device_context, context, real_strategy_);
+    CopyDataFromDeviceTensorStore(front_node, node, device_tensor, device_context, context);
   }
 }
 
@@ -555,6 +572,7 @@ void DataPrepareActor::PrepareDataForControlValueNode(const KernelWithIndex &nod
     tensor->set_device_address(device_tensor);
     UpdateRefCount(device_tensor.get(), true);
 
+    device::DynamicMemAllocatorDebugInfo::SetDebugInfo(node->DebugString(), device::AllocatorType::kConstantValue, 0);
     if (!device_context->AllocateMemory(device_tensor.get(), device_tensor->GetSize())) {
       SET_OPCONTEXT_MEMORY_ALLOC_FAIL_BY_STRATEGY(real_strategy_, *context, *device_context,
                                                   node->fullname_with_scope(), device_tensor->GetSize());
@@ -574,9 +592,11 @@ void DataPrepareActor::PrepareDataForControlValueNode(const KernelWithIndex &nod
 }
 
 // Prepare the device data for persistent device tensor of value node.
-void DataPrepareActor::PrepareDataForValueNode(const ValueNodePtr &node, const DeviceContext *device_context,
+void DataPrepareActor::PrepareDataForValueNode(const ValueNodePtr &node, const AnfNodePtr &front_node,
+                                               const DeviceContext *device_context,
                                                OpContext<DeviceTensor> *const context) {
   MS_EXCEPTION_IF_NULL(node);
+  MS_EXCEPTION_IF_NULL(front_node);
   MS_EXCEPTION_IF_NULL(device_context);
   MS_EXCEPTION_IF_NULL(context);
   auto &node_value = node->value();
@@ -584,7 +604,7 @@ void DataPrepareActor::PrepareDataForValueNode(const ValueNodePtr &node, const D
 
   if (node_value->isa<tensor::Tensor>() || node_value->isa<ValueTuple>()) {
     //  The branch processing that value type is tensor.
-    PrepareDataForValueNodeTensor(node, node_value, device_context, context);
+    PrepareDataForValueNodeTensor(node, node_value, front_node, device_context, context);
   } else if (node_value->isa<StringImm>()) {
     const auto &device_tensor = AnfAlgo::GetMutableOutputAddr(node, 0, false);
     MS_EXCEPTION_IF_NULL(device_tensor);
@@ -594,6 +614,8 @@ void DataPrepareActor::PrepareDataForValueNode(const ValueNodePtr &node, const D
     }
     MS_LOG(INFO) << "Prepare device data for value node: " << node->fullname_with_scope();
 
+    device::DynamicMemAllocatorDebugInfo::SetDebugInfo(node->fullname_with_scope(),
+                                                       device::AllocatorType::kConstantValue, 0);
     if (!device_context->AllocateMemory(device_tensor.get(), device_tensor->GetSize())) {
       SET_OPCONTEXT_MEMORY_ALLOC_FAIL_BY_STRATEGY(real_strategy_, *context, *device_context,
                                                   node->fullname_with_scope(), device_tensor->GetSize());
@@ -607,10 +629,13 @@ void DataPrepareActor::PrepareDataForValueNode(const ValueNodePtr &node, const D
       std::string error_info = "SyncHostToDevice failed, node name: " + node->fullname_with_scope();
       SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(real_strategy_, (*context), error_info);
     }
+    CopyDataFromDeviceTensorStore(front_node, node, device_tensor, device_context, context);
+  } else {
+    MS_LOG(WARNING) << "Not support the value type: " << node->fullname_with_scope();
   }
 }
 
-void DataPrepareActor::CopyDataFromHostToOtherDevice(const AnfNodePtr &front_node, const AnfNodePtr &backend_node,
+void DataPrepareActor::CopyDataFromDeviceTensorStore(const AnfNodePtr &front_node, const AnfNodePtr &backend_node,
                                                      const device::DeviceAddressPtr &host_tensor_address,
                                                      const DeviceContext *device_context,
                                                      OpContext<DeviceTensor> *context) const {
@@ -625,6 +650,8 @@ void DataPrepareActor::CopyDataFromHostToOtherDevice(const AnfNodePtr &front_nod
     const auto &another_device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
       {device::kDeviceTypeToName.at(another_device_type), device_context->device_context_key().device_id_});
     MS_EXCEPTION_IF_NULL(another_device_context);
+    auto type = backend_node->isa<ValueNode>() ? device::AllocatorType::kConstantValue : device::AllocatorType::kWeight;
+    device::DynamicMemAllocatorDebugInfo::SetDebugInfo(backend_node->fullname_with_scope(), type, 0);
     if ((another_device_tensor->GetPtr() == nullptr) &&
         (!another_device_context->AllocateMemory(another_device_tensor.get(), another_device_tensor->GetSize()))) {
       SET_OPCONTEXT_MEMORY_ALLOC_FAIL_BY_STRATEGY(real_strategy_, *context, *another_device_context,
@@ -663,8 +690,9 @@ void DataPrepareActor::PrepareDataForWeightNode(const AnfNodePtr &backend_node, 
       // The step mode can't reuse the device tensor, because other actors may use the device tensor in step mode.
       if ((strategy_ == GraphExecutionStrategy::kStep) ||
           (device_tensor->DeviceType() != device_context->GetDeviceAddressType())) {
-        host_tensor_address = device_context->CreateDeviceAddress(nullptr, device_tensor->GetSize(),
-                                                                  device_tensor->format(), device_tensor->type_id());
+        host_tensor_address =
+          device_context->CreateDeviceAddress(nullptr, device_tensor->GetSize(), device_tensor->format(),
+                                              device_tensor->type_id(), device_tensor->host_shape());
         host_tensor_address->set_from_persistent_mem(tensor->is_parameter());
       } else {
         host_tensor_address = device_tensor;
@@ -708,6 +736,11 @@ void DataPrepareActor::PrepareDataForWeightNode(const AnfNodePtr &backend_node, 
   host_tensor_address->SetNodeIndex(backend_node, 0);
   DeviceTensorStore::GetInstance().Insert(front_node.get(), host_tensor_address);
 
+  if (RecoveryContext::GetInstance()->enable_recovery() &&
+      RecoveryContext::GetInstance()->need_sync_weight_to_device()) {
+    is_need_sync = true;
+  }
+
   // If the ptr of device tensor is not nullptr, it indicates that the device data has been prepared.
   MS_EXCEPTION_IF_NULL(host_tensor_address);
   if (is_need_sync || (host_tensor_address->GetPtr() == nullptr)) {
@@ -717,7 +750,7 @@ void DataPrepareActor::PrepareDataForWeightNode(const AnfNodePtr &backend_node, 
   }
 
   // Allocate another device memory and copy data from host tensor to another device(if exist).
-  CopyDataFromHostToOtherDevice(front_node, backend_node, host_tensor_address, device_context, context);
+  CopyDataFromDeviceTensorStore(front_node, backend_node, host_tensor_address, device_context, context);
 }
 
 void DataPrepareActor::PrepareDeviceTensorStoreForControlNode(const ControlNodeParserPtr &control_node_parser,

@@ -24,7 +24,7 @@
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "abstract/primitive_infer_map.h"
-#include "ops/primitive_c.h"
+#include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
@@ -70,7 +70,8 @@ TypePtr TruncateDivInferType(const PrimitivePtr &primitive, const std::vector<Ab
       return type_y;
     } else {
       MS_EXCEPTION(TypeError)
-        << "Complex math binary op expecting Tensor [complex64, complex64],[complex64, float32], [float32, "
+        << "For '" << prim_name
+        << "', Complex math binary op expecting Tensor [complex64, complex64],[complex64, float32], [float32, "
            "complex64],[complex128, complex128],[complex128, float64], [float64, complex128], but got["
         << type_x->ToString() << ", " << type_y->ToString() << "].";
     }
@@ -82,6 +83,7 @@ TypePtr TruncateDivInferType(const PrimitivePtr &primitive, const std::vector<Ab
 }
 }  // namespace
 
+MIND_API_BASE_IMPL(TruncateDiv, PrimitiveC, BaseOperator);
 AbstractBasePtr TruncateDivInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                  const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);

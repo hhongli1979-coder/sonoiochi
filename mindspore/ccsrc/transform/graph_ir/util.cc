@@ -365,7 +365,7 @@ MeTensorPtr TransformUtil::GenerateMeTensor(const GeTensorPtr &ge_tensor, const 
 
   // Use memcpy here, not memcpy_s, just because the size of ge_tensor may be bigger than 2GB
   // which is the size limit of memcpy_s
-  memcpy(me_data_ptr, ge_tensor->GetData(), ge_tensor->GetSize());
+  (void)memcpy(me_data_ptr, ge_tensor->GetData(), ge_tensor->GetSize());
 
   return make_shared<MeTensor>(me_tensor);
 }
@@ -408,7 +408,7 @@ std::string TransformUtil::PrintGeTensor(const GeTensorPtr ge_tensor) {
   }
 
   MS_LOG(INFO) << "Ge Tensor data type is : " << static_cast<int>(ge_tensor->GetTensorDesc().GetDataType());
-  switch (ge_tensor->GetTensorDesc().GetDataType()) {
+  switch (static_cast<int>(ge_tensor->GetTensorDesc().GetDataType())) {
     case GeDataType::DT_UINT32:
       ret = PrintVector(MakeVector<uint32_t>(ge_tensor->GetData(), ge_tensor->GetSize()));
       break;
