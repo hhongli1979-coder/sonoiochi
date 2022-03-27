@@ -393,8 +393,8 @@ class RemainderFunc(nn.Cell):
 test_case_math_ops = [
     ('Remainder', {
 	'block': RemainderFunc(),
-	'desc_inputs': [Tensor(np.array([-4.0, 5.0, 6.0]), mindspore.float32),
-                    Tensor(np.array([3.0, 2.0, 3.0]), mindspore.float32)],
+	'desc_inputs': [Tensor(np.array([-4.0, 5.0, 6.0]), ms.float32),
+                    Tensor(np.array([3.0, 2.0, 3.0]), ms.float32)],
 	'skip': ['backward']}), 
     ('MatMulGrad', {
         'block': GradWrap(NetWithLoss(MatMulNet())),

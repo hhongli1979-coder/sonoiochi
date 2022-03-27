@@ -16,11 +16,11 @@
 from mindspore.ops import operations as P
 from ...common.tensor import Tensor
 
-def remainder(input, other):
+def remainder(x, y):
     r"""
     Computes the remainder of dividing the first input tensor by the second input tensor element-wise.
 
-    Inputs of `input` and `other` comply with the implicit type conversion rules to make the data types consistent.
+    Inputs of `x` and `y` comply with the implicit type conversion rules to make the data types consistent.
     The inputs must be two tensors or one tensor and one scalar. When the inputs are two tensors,
     both dtypes cannot be bool, and the shapes of them could be broadcast. When the inputs are one tensor
     and one scalar, the scalar could only be a constant.
@@ -37,19 +37,18 @@ def remainder(input, other):
         - If shape is expressed as (D1,D2... ,Dn), then D1\*D2... \*DN<=1000000,n<=8.
 
     Inputs:
-        - **input** (Union[Tensor, numbers.Number, bool]) - The first input is a number, a bool
+        - **x** (Union[Tensor, numbers.Number, bool]) - The first input is a number, a bool
           or a tensor whose data type is number.
-        - **other** (Union[Tensor, numbers.Number, bool]) - When the first input is a tensor, The second input
-          could be a number, a bool or a tensor whose data type is number. When the first input is a number or a bool
-          the second input must be a tensor whose data type is number.
+        - **y** (Union[Tensor, numbers.Number, bool]) - When the first input is a tensor, The second input
+          could be a number, a bool or a tensor whose data type is number.
 
     Outputs:
         Tensor, the shape is the same as the one after broadcasting,
         and the data type is the one with higher precision or higher digits among the two inputs.
 
     Raises:
-        TypeError: If neither `input` nor `other` is one of the following: Tensor, number, bool.
-        ValueError: If the shape `input` and `other` cannot be broadcasted to each other.
+        TypeError: If neither `x` nor `y` is one of the following: Tensor, number, bool.
+        ValueError: If the shape `x` and `y` cannot be broadcasted to each other.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -67,5 +66,5 @@ def remainder(input, other):
     """
 
     remainder_ops = P.Mod()
-    out = remainder_ops(input, other)
+    out = remainder_ops(x, y)
     return out
