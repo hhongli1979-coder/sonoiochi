@@ -272,6 +272,15 @@ def thor(net, learning_rate, damping, momentum, weight_decay=0.0, loss_scale=1.0
     :math:`\lambda` represents :math:`damping`, :math:`g_i` represents gradients of the i-th layer,
     :math:`\otimes` represents Kronecker product, :math:`\gamma` represents 'learning rate'
 
+     Note:
+          When a parameter group is separated, 'weight_decay' of each group is applied to the corresponding parameter.
+          'weight_decay' in the optimizer is applied to arguments that do not have 'beta' or 'gamma' in their name
+          when the argument group is not separated.
+          When separating parameter groups, set grad_centralization to True if you want to concentrate gradients,
+          but concentration gradients can only be applied to parameters of the convolution layer.
+          If the parameter for the unconvolutional layer is set to True, an error will be reported.
+          To improve the performance of parameter groups, you can customize the order of parameters.
+        
     Args:
         net (Cell): The training network.
 
@@ -1301,3 +1310,4 @@ class ThorAscend(Optimizer):
         lr = self.get_lr()
         success = self.hyper_map(F.partial(_momentum_opt, self.opt, self.momentum, lr), gradients, params, moments)
         return success
+        
