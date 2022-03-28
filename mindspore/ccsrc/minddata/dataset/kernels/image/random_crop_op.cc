@@ -197,9 +197,6 @@ Status RandomCropOp::Compute(const TensorRow &input, TensorRow *output) {
       TensorShape output_shape_new{shape_vec};
 
       RETURN_IF_NOT_OK((*output)[i]->Reshape(output_shape_new));
-
-
-      MS_LOG(WARNING) << "reshaped output shape: " << (*output)[i]->shape() << std::endl;
     }
   }
   
