@@ -192,6 +192,9 @@ Status RandomCropOp::Compute(const TensorRow &input, TensorRow *output) {
 
       // reshape output back, only height and width are changed 
       auto output_shape{((*output)[i])->shape()};
+
+      MS_LOG(WARNING) << "output shape: " << output_shape << std::endl;
+
       auto input_shape_vec = input_shape.AsVector();
       std::vector<dsize_t> shape_vec(input_shape_vec.size());
       shape_vec.assign(input_shape_vec.begin(), input_shape_vec.end());
@@ -201,6 +204,9 @@ Status RandomCropOp::Compute(const TensorRow &input, TensorRow *output) {
       TensorShape output_shape_new{shape_vec};
 
       RETURN_IF_NOT_OK((*output)[i]->Reshape(output_shape_new));
+
+
+      MS_LOG(WARNING) << "reshaped output shape: " << (*output)[i]->shape() << std::endl;
     }
   }
   return Status::OK();
