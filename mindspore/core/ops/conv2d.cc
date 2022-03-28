@@ -205,12 +205,12 @@ abstract::ShapePtr Conv2dInferShape(const PrimitivePtr &primitive, const std::ve
   }
   std::vector<int64_t> kernel_size = CheckAttrIntOrTuple(primitive->GetAttr("kernel_size"), 0, kernel_size_num);
   if ((w_shape[h_axis] != Shape::SHP_ANY) && (w_shape[h_axis] != kernel_size[0])) {
-    MS_LOG(EXCEPYION) << "For '" << prim_name << "', 'w_shape[" << h_axis
+    MS_LOG(EXCEPTION) << "For '" << prim_name << "', 'w_shape[" << h_axis
                       << "]' must be equal to 'kernel_size[0]', but got 'w_shape[" << h_axis
                       << "]': " << w_shape[h_axis] << ", 'kernel_size[0]': " << kernel_size[0] << ".";
   }
   if ((w_shape[w_axis] != Shape::SHP_ANY) && (w_shape[w_axis] != kernel_size[1])) {
-    MS_LOG(EXCEPYION) << "For '" << prim_name << "', 'w_shape[" << w_axis
+    MS_LOG(EXCEPTION) << "For '" << prim_name << "', 'w_shape[" << w_axis
                       << "]' must be equal to 'kernel_size[1]', but got 'w_shape[" << w_axis
                       << "]': " << w_shape[w_axis] << ", 'kernel_size[1]': " << kernel_size[1] << ".";
   }
