@@ -26,12 +26,10 @@ from mindspore import ms_function
 from mindspore.common import dtype as mstype
 from mindspore.ops import functional as F
 from mindspore.ops import operations as P
-from mindspore.ops.operations.image_ops import CropAndResizeGradBoxes
 from mindspore.ops.operations import _grad_ops as G
 from mindspore.ops.operations import _inner_ops as inner
 from mindspore.ops.operations import _quant_ops as Q
 from mindspore.ops.operations import nn_ops as nps
-from mindspore.ops.operations.random_ops import NonDeterministicInts
 from mindspore.nn.layer import normalization
 from mindspore._c_expression import security
 from tests.security_utils import security_off_wrap
