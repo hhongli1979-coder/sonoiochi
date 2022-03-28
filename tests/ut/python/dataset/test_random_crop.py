@@ -582,7 +582,7 @@ def test_random_crop_high_dimensions():
     # First dataset
     data1 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"], shuffle=False)
     decode_op = c_vision.Decode()
-    random_crop_op = c_vision.RandomCrop([32)
+    random_crop_op = c_vision.RandomCrop(32)
     data1 = data1.map(operations=decode_op, input_columns=["image"])
     data1_batch = data1.batch(batch_size = 2)
 
