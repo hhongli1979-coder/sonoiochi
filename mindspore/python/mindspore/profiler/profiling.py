@@ -83,6 +83,9 @@ class Profiler:
             to be parsed are located. This parameter is used to support offline parsing.
         profile_communication (bool): Whether to collect communication performance data in a multi devices training,
             collect when True. Default is False. Setting this parameter has no effect during single device training.
+            The hccl_parser package should be installed before enabling this option. See the
+            `profiling document <https://mindspore.cn/mindinsight/docs/zh-CN/master/performance_profiling_ascend_of_cluster.html>`_
+            for details.
         profile_memory (bool): Whether to collect tensor memory data, collect when True. Default is False.
         start_profile (bool): The start_profile parameter controls whether to enable or disable performance data
             collection based on conditions. The default value is True.
