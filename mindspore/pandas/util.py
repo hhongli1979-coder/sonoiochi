@@ -85,4 +85,52 @@ def is_boolean_array(obj):
     return is_list(obj) and all(map(is_boolean, obj))
 
 
+def is_range_like(obj):
+    """
+    Check if the object is range-like.
+    Objects that are considered range-like have information about the range (start and
+    stop positions, and step) and also have to be iterable. Examples of range-like
+    objects are: Python range, pandas.RangeIndex.
+    Parameters
+    ----------
+    obj : object
+    Returns
+    -------
+    bool
+    """
+    return (
+        hasattr(obj, "__iter__")
+        and hasattr(obj, "start")
+        and hasattr(obj, "stop")
+        and hasattr(obj, "step")
+    )
+
+
+def is_full_grab_slice(slc, sequence_len=None):
+    """
+    Check that the passed slice grabs the whole sequence.
+    Parameters
+    ----------
+    slc : slice
+        Slice object to check.
+    sequence_len : int, optional
+        Length of the sequence to index with the passed `slc`.
+        If not specified the function won't be able to check whether
+        ``slc.stop`` is equal or greater than the sequence length to
+        consider `slc` to be a full-grab, and so, only slices with
+        ``.stop is None`` are considered to be a full-grab.
+    Returns
+    -------
+    bool
+    """
+    assert isinstance(slc, slice), "slice object required"
+    return (
+        slc.start in (None, 0)
+        and slc.step in (None, 1)
+        and (
+            slc.stop is None or (sequence_len is not None and slc.stop >= sequence_len)
+        )
+    )
+
+
 NaT = pandas.NaT

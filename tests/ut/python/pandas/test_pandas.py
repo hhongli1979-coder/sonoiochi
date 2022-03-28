@@ -736,6 +736,10 @@ def test_getitem():
         output = df[pandas.Series([True, False, True, False, True, False])]
         return output
 
+    def test_getitem_by_slice(df):
+        output = df[2:]
+        return output
+
     TESTUTIL.compare(test_getitem_by_name, create_fn=TESTUTIL.create_df_small)
     TESTUTIL.compare(test_getitem_by_list, create_fn=TESTUTIL.create_df_small)
     TESTUTIL.compare(test_getitem_by_array, create_fn=TESTUTIL.create_df_small)
@@ -746,6 +750,7 @@ def test_getitem():
     TESTUTIL.compare(test_getitem_by_np_boolean, create_fn=TESTUTIL.create_df_small)
     TESTUTIL.compare(test_getitem_by_series_boolean, create_fn=TESTUTIL.create_df_small)
     TESTUTIL.compare(test_getitem_by_series_boolean_all_false, create_fn=TESTUTIL.create_df_small)
+    TESTUTIL.compare(test_getitem_by_slice, create_fn=TESTUTIL.create_df_small)
 
 
 def test_getattr():

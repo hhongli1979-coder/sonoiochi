@@ -80,7 +80,7 @@ class DataFrame(PlanOpMixin):
     @property
     def shape(self):
         return self.backend_frame.shape
-    
+
     @property
     def empty(self):
         num_rows, num_cols = self.backend_frame.shape
@@ -206,7 +206,7 @@ class DataFrame(PlanOpMixin):
         if axis is None:
             # Reduce along one dimension into series
             result = self._qc.all(self, axis=0, bool_only=bool_only, skipna=skipna, level=level, **kwargs)
-            
+
             # Reduce series to single bool
             return result.to_pandas().all(bool_only=bool_only, skipna=skipna, level=level, **kwargs)
         return self._qc.all(self, axis=axis, bool_only=bool_only, skipna=skipna, level=level, **kwargs)
@@ -215,11 +215,11 @@ class DataFrame(PlanOpMixin):
         if axis is None:
             # Reduce along one dimension into series
             result = self._qc.any(self, axis=0, bool_only=bool_only, skipna=skipna, level=level, **kwargs)
-            
+
             # Reduce series to single bool
             return result.to_pandas().any(bool_only=bool_only, skipna=skipna, level=level, **kwargs)
         return self._qc.any(self, axis=axis, bool_only=bool_only, skipna=skipna, level=level, **kwargs)
-        
+
     def apply(self, func, axis=0, raw=False, result_type=None, args=(), **kwargs):
         if axis is None:
             raise ValueError("No axis named None for object type DataFrame")
@@ -915,7 +915,7 @@ class DataFrame(PlanOpMixin):
             return self._qc.getitem_column(self, key)
         except (KeyError, ValueError, TypeError):
             pass
-        if isinstance(key, (list, np.ndarray, pandas.Index, pandas.Series, mpd.Series)):
+        if isinstance(key, (slice, list, np.ndarray, pandas.Index, pandas.Series, mpd.Series)):
             return self._qc.getitem_array(self, key)
         # elif isinstance(key, (pandas.DataFrame, mpd.DataFrame)):
         #     return self.where(key) ### will use DataFrame.where() API
@@ -1225,7 +1225,7 @@ class DataFrame(PlanOpMixin):
         if mpd.config.concurrency not in ['ray', 'yr']:
             print("Warning: Can only call get_object_id when using ray or yuanrong backend.")
             return None
-        
+
         id_list = []
         for row in self.backend_frame.partitions:
             id_row = []

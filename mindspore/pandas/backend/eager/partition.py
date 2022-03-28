@@ -59,15 +59,18 @@ class Partition(object):
         return self.data.columns
 
     def mask(self, row_indices, column_indices):
-        if row_indices is None or isinstance(row_indices, slice):
+        if row_indices is None:
             new_data = self.data.iloc[:, column_indices]
-        elif column_indices is None or isinstance(column_indices, slice):
+        elif column_indices is None:
             if isinstance(self.data, pandas.Series):
                 new_data = self.data.iloc[row_indices]
             else:
                 new_data = self.data.iloc[row_indices, :]
         else:
-            new_data = self.data.iloc[row_indices, column_indices]
+            if isinstance(self.data, pandas.Series):
+                new_data = self.data.iloc[row_indices]
+            else:
+                new_data = self.data.iloc[row_indices, column_indices]
 
         output_partition = Partition.put(data=new_data, coord=self.coord)
         return output_partition

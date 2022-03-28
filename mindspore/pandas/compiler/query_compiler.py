@@ -319,8 +319,8 @@ class QueryCompiler:
 
     @classmethod
     def getitem_array(cls, input_dataframe, key):
-        index = input_dataframe.backend_frame.index
-        columns = input_dataframe.backend_frame.columns
+        if isinstance(key, slice):
+            return cls.getitem_row_array(input_dataframe, key)
 
         if isinstance(key, mpd.Series):
             get_item_fn = ff.get_item()
@@ -334,6 +334,9 @@ class QueryCompiler:
             ###delete the empty dataframe if any exists in the output_partitions
             frame = frame.remove_empty_rows()
             return type(input_dataframe)(frame)
+            
+        index = input_dataframe.backend_frame.index
+        columns = input_dataframe.backend_frame.columns
         if is_bool_indexer(key) or is_boolean_array(key):
             if isinstance(key, pandas.Series) and not key.index.equals(index):
                 warning.warn(
@@ -411,7 +414,6 @@ class QueryCompiler:
         frame = input_dataframe.backend_frame.get_rows(indexes)
         input_type = type(input_dataframe)
         return input_type(frame)
-        # return mpd.DataFrame(frame)
 
     @classmethod
     def getitem_row_array_with_pred(cls, input_dataframe, columns, lhs: str, op: str, rhs: int):
