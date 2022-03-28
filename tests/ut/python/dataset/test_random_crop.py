@@ -566,10 +566,11 @@ def test_random_crop_09_c():
         assert mse == 0
         num_iter += 1
 
-def test_random_crop_high_dimensions(height, width):
+def test_random_crop_high_dimensions():
     """
     Test RandomCrop with [N,H,W,C] inputs.
     """
+    height, width = 32, 32
 
     # use randomly generated tensor for testing
     video_frames = np.random.randint(0, 255, size=(32, 64, 64, 3), dtype=np.uint8)
