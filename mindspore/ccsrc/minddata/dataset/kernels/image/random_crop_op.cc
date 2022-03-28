@@ -119,7 +119,7 @@ void RandomCropOp::GenRandomXY(int *x, int *y, const int32_t &padded_image_w, co
 }
 
 Status RandomCropOp::Compute(const TensorRow &input, TensorRow *output) {
-
+/*
   MS_LOG_EXCEPTION << " exception: " << input[0]->shape() << std::endl;
 
   IO_CHECK_VECTOR(input, output);
@@ -211,6 +211,7 @@ Status RandomCropOp::Compute(const TensorRow &input, TensorRow *output) {
       MS_LOG(WARNING) << "reshaped output shape: " << (*output)[i]->shape() << std::endl;
     }
   }
+  */
   return Status::OK();
 }
 
