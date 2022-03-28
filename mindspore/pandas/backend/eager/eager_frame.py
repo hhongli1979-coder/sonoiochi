@@ -421,10 +421,14 @@ class EagerFrame(BaseFrame):
         output_partitions = self.ops.mask(self.partitions, rows_index, columns_index, rows_partition_index_dict, columns_partition_index_dict)
         return EagerFrame(output_partitions)
 
-    def groupby_reduce(self, axis, keys, map_func, reduce_func, **kwargs):
+    def groupby_reduce(self, axis, keys, as_index, map_func, reduce_func, **kwargs):
         mapped_partitions = self.ops.groupby_map(self.partitions, axis, keys.partitions, map_func)
-        output_partitions = self.ops.reduce(mapped_partitions, reduce_func, axis)
-        return EagerFrame(output_partitions)
+        reduced_partitions = self.ops.reduce(mapped_partitions, reduce_func, axis)
+        if as_index:
+            return EagerFrame(reduced_partitions)
+        else:
+            output_partitions = self.ops.reset_index(reduced_partitions)
+            return EagerFrame(output_partitions)
 
     def combine_fold(self, other_dataframe, fold_func, df_shapes):
         '''
