@@ -1690,8 +1690,8 @@ Status SlicePatches(const std::shared_ptr<Tensor> &input, std::vector<std::share
 }
 
 Status ValidateImageRank(const std::string &op_name, int32_t rank) {
-  if (rank < 2) {
-    std::string err_msg = op_name + ": image shape is not <..., H,W,C> or <..., H, W>, but got rank:" + std::to_string(rank);
+  if (rank != 2  && rank != 3) {
+    std::string err_msg = op_name + ": image shape is not <H,W,C> or <H, W>, but got rank:" + std::to_string(rank);
     if (rank == 1) {
       err_msg = err_msg + ", may need to do Decode operation first.";
     }
