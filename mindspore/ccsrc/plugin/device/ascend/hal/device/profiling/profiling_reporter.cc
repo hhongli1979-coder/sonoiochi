@@ -238,8 +238,8 @@ void ProfilingReporter::ReportNode(const CNodePtr &node, uint32_t stream_id, uin
   ReportData(device_id_, reinterpret_cast<unsigned char *>(&tensor_info), sizeof(tensor_info), tag_name);
 }
 
-void ProfilingReporter::BuildProfTensorDataCommon(MsprofGeProfTensorData *tensor_info, uint32_t stream_id,
-                                                  uint32_t task_id) {
+void ProfilingReporter::BuildProfTensorDataCommon const(MsprofGeProfTensorData *tensor_info, uint32_t stream_id,
+                                                        uint32_t task_id) {
   MS_EXCEPTION_IF_NULL(tensor_info);
   tensor_info->modelId = graph_id_;
   tensor_info->streamId = stream_id;
