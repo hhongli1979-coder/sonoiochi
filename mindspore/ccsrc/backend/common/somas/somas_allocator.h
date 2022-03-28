@@ -25,21 +25,21 @@ namespace somas {
 using namespace session;
 using DeviceContext = device::DeviceContext;
 struct Block {
-  uint64_t start_offset_;
-  uint64_t size_;
-  uint64_t end_offset_;
+  size_t start_offset_;
+  size_t size_;
+  size_t end_offset_;
 
-  Block(uint64_t start, uint64_t size) : start_offset_(start), size_(size) { end_offset_ = start_offset_ + size_; }
+  Block(size_t start, size_t size) : start_offset_(start), size_(size) { end_offset_ = start_offset_ + size_; }
 };
 using BlockPtr = std::shared_ptr<Block>;
 
 struct MemoryBlock {
-  uint64_t start_offset_;
-  uint64_t size_;
-  uint64_t end_offset_;
+  size_t start_offset_;
+  size_t size_;
+  size_t end_offset_;
   device::DeviceAddressPtr device_address_;
 
-  MemoryBlock(uint64_t start, uint64_t size) : start_offset_(start), size_(size) {
+  MemoryBlock(size_t start, size_t size) : start_offset_(start), size_(size) {
     end_offset_ = start_offset_ + size_;
     device_address_ = nullptr;
   }

@@ -106,10 +106,11 @@ bool SomasAllocator::UpdateTensorDevicePtr(KernelGraph *graph) {
     // get output address
     auto output_addr_list = kernel_info->output_address_list();
     for (size_t i = 0; i < output_addr_list.size(); i++) {
-      auto somas_offset = kernel_info->somas_output_offset_list()[i];
+      auto somas_offset_aligned_size = kernel_info->somas_output_offset_aligned_size_list()[i];
+      auto somas_offset = somas_offset_aligned_size.first;
+      auto somas_aligned_size = somas_offset_aligned_size.second;
       auto device_addr = output_addr_list[i];
-      auto size = 0;
-      if (size > 0) {
+      if (somas_aligned_size > 0) {
         auto device_ptr = GetDevicePtr(somas_offset);
         auto ori_dev_ptr = device_addr->GetPtr();
         if (ori_dev_ptr != nullptr) {
@@ -123,10 +124,11 @@ bool SomasAllocator::UpdateTensorDevicePtr(KernelGraph *graph) {
     // update workspace device address
     auto workspace_addr_list = kernel_info->workspace_address_list();
     for (size_t i = 0; i < workspace_addr_list.size(); i++) {
-      auto somas_offset = kernel_info->somas_workspace_offset_list()[i];
+      auto somas_offset_aligned_size = kernel_info->somas_workspace_aligned_size_offset_list()[i];
+      auto somas_offset = somas_offset_aligned_size.first;
+      auto somas_aligned_size = somas_offset_aligned_size.second;
       auto device_addr = workspace_addr_list[i];
-      auto size = 0;  //@todo
-      if (size > 0) {
+      if (somas_aligned_size > 0) {
         auto device_ptr = GetDevicePtr(somas_offset);
         auto ori_dev_ptr = device_addr->GetPtr();
         if (ori_dev_ptr != nullptr) {
@@ -222,21 +224,22 @@ void SomasAllocator::GatherBlocks(std::vector<KernelGraph *> &graphs, std::vecto
 
       auto output_addr_list = kernel_info->output_address_list();
       for (size_t i = 0; i < output_addr_list.size(); i++) {
-        auto somas_offset = kernel_info->somas_output_offset_list()[i];
-        auto size = 0;
-        if (size > 0) {
-          auto block = std::make_shared<Block>(somas_offset, size);
+        auto somas_offset_aligned_size = kernel_info->somas_output_aligned_size_offset_list()[i];
+        auto somas_offset = somas_offset_aligned_size.first;
+        auto somas_aligned_size = somas_offset_aligned_size.second;
+        if (somas_aligned_size > 0) {
+          auto block = std::make_shared<Block>(somas_offset, somas_aligned_size);
           block_list.push_back(block);
         }
       }
 
       auto workspace_addr_list = kernel_info->workspace_address_list();
       for (size_t i = 0; i < workspace_addr_list.size(); i++) {
-        auto somas_offset = kernel_info->somas_workspace_offset_list()[i];
-        auto device_addr = workspace_addr_list[i];
-        auto size = 0;  //@todo
-        if (size > 0) {
-          auto block = std::make_shared<Block>(somas_offset, size);
+        auto somas_offset_aligned_size = kernel_info->somas_workspace_aligned_size_offset_list()[i];
+        auto somas_offset = somas_offset_aligned_size.first;
+        auto somas_aligned_size = somas_offset_aligned_size.second;
+        if (somas_aligned_size > 0) {
+          auto block = std::make_shared<Block>(somas_offset, somas_aligned_size);
           block_list.push_back(block);
         }
       }

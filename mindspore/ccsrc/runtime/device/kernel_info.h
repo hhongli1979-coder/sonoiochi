@@ -72,8 +72,12 @@ class KernelInfo : public KernelInfoDevice {
   uint32_t graph_id() const { return graph_id_; }
   bool operator==(const KernelInfo &other) const;
   bool is_feature_map() const { return is_feature_map_; }
-  const std::vector<size_t> &somas_output_offset_list() const { return somas_output_offset_list_; }
-  const std::vector<size_t> &somas_workspace_offset_list() const { return somas_workspace_offset_list_; }
+  const std::vector<std::pair<size_t, size_t>> &somas_output_offset_aligned_size_list() const {
+    return somas_output_offset_aligned_size_list_;
+  }
+  const std::vector<std::pair<size_t, size_t>> &somas_workspace_offset_aligned_size_list() const {
+    return somas_workspace_offset_aligned_size_list_;
+  }
   const std::vector<std::shared_ptr<DeviceAddress>> &output_address_list() const { return output_address_list_; }
   const std::vector<std::shared_ptr<DeviceAddress>> &workspace_address_list() const { return workspace_address_list_; }
 
