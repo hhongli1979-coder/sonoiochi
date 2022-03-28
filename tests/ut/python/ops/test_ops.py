@@ -1,4 +1,4 @@
-# Copyright 2021 Huawei Technologies Co., Ltd
+# Copyright 2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -2215,6 +2215,15 @@ test_case_nn_ops = [
         'block': SparseApplyFtrlV2Net(),
         'desc_inputs': [[3, 3], Tensor(np.ones((3,), np.int32))],
         'skip': ['backward']}),
+    ('SparseSegmentSqrtN', {
+        'block': P.SparseSegmentSqrtN(),
+        'desc_inputs': [Tensor(np.array([[1, 2, 4], [2, 4, 5], [2, 2, 6]]).astype(np.float32)),
+                        Tensor(np.array([0, 1]).astype(np.int32)),
+                        Tensor(np.array([0, 1]).astype(np.int32))],
+        'desc_bprop': [Tensor(np.array([[1, 2, 4], [2, 4, 5], [2, 2, 6]]).astype(np.float32)),
+                       Tensor(np.array([0, 1]).astype(np.int32)),
+                       Tensor(np.array([0, 1]).astype(np.int32)),
+                       Tensor(np.array(2).astype(np.int32))]}),
     ('ApplyProximalAdagrad', {
         'block': ApplyProximalAdagradNet(),
         'desc_inputs': [[3, 3]],

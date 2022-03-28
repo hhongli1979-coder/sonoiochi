@@ -1,4 +1,4 @@
-# Copyright 2020-2021 Huawei Technologies Co., Ltd
+# Copyright 2020-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -1883,7 +1883,7 @@ class NLLLossGrad(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self, reduction="mean"):
         """Initialize NLLLoss"""
-        self.init_prim_io_names(inputs=['x', 'loss_grad', 'target', 'weight', 'total_weight'], outputs=['x_grad'])
+        self.init_prim_io_names(inputs=['x', 'target', "weight"], outputs=['loss'])
         self.reduction = validator.check_string(reduction, ['none', 'sum', 'mean'], 'reduction', self.name)
         self.add_prim_attr('reduction', self.reduction)
 
@@ -2389,3 +2389,39 @@ class GridSampler3DGrad(Primitive):
         validator.check_string(padding_mode, ['zeros', 'border', 'reflection'], 'padding_mode', self.name)
         validator.check_bool(align_corners, 'align_corners', self.name)
         self.init_prim_io_names(inputs=['grad', 'input_x', 'grid'], outputs=['dx', 'dgrid'])
+
+
+class SparseSegmentSqrtNGrad(Primitive):
+    """
+    Computes gradients for SparseSegmentSqrtNGrad operation.
+
+    Inputs:
+        - **x** (Tensor) - A tensor.
+        - **indices** (Tensor) - Indices is a 1-D tensor.
+        - **segment_ids** (Tensor) - Segment_ids is a 1-D tensor.
+        - **output_dim0** (Tensor) - Output_dim0 is a 1-D tensor.
+
+    Outputs:
+        - **y** (Tensor) - A tensor.
+
+    Rasise:
+        TypeError: If the dtype of 'x' is not any of the following data types: {float16, float32, float64}.
+        TypeError: If the dtype of 'indices' is not int32.
+        TypeError: If the dtype of 'segment_ids' is not int32.
+        TypeError: If the dtype of 'output_dim0' is not int32.
+        ValueError: If 'x' is not a tensor.
+        ValueError: If dimension size of 'x' less than 1.
+        ValueError: If dimension size of 'output_dim0' less than 1.
+        ValueError: If any of 'indices' 'output_dim0' and 'segment_ids' is not a 1-D tensor.
+        ValueError: If shape[0] of 'indices' is not corresponding to shape[0] of 'segment_ids'.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize SparseSegmentSqrtNGrad"""
+        self.init_prim_io_names(inputs=['x', 'indices', 'segment_ids', 'output_dim0'], outputs=['y'])
+        self.add_prim_attr("max_length", 1000000)
+        self.add_prim_attr("cust_aicpu", self.name)
