@@ -101,7 +101,9 @@ elif [[ "${PACKAGE_TYPE}" == "cpp" ]]; then
 fi
 
 export LD_LIBRARY_PATH=${MINDSPORE_PKG_PATH}:${MINDSPORE_PKG_PATH}/lib:${PROJECT_PATH}/tests/st/cpp:$LD_LIBRARY_PATH
-export GLOG_v=2
+export ASCEND_SLOG_PRINT_TO_STDOUT=1
+export ASCEND_GLOBAL_LOG_LEVEL=1
+export GLOG_v=1
 export GC_COLLECT_IN_CELL=1
 export DEVICE_ID=$DEVICE_ID_OPT
 if [[ "X$DEVICE_TARGET_OPT" == "Xascend310" ]]; then
