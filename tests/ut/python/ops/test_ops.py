@@ -2849,10 +2849,6 @@ test_case_image_ops = [
 ]
 
 test_case_other_ops = [
-    ('NonDeterministicInts', {
-        'block': NonDeterministicInts(dtype=mstype.int32),
-        'desc_inputs': [Tensor(np.array([2, 2]), mstype.int32)],
-        'skip': ['backward']}),
     ('ScalarLog', {
         'block': F.scalar_log,
         'desc_const': [0.0],
