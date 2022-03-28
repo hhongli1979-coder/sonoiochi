@@ -141,8 +141,6 @@ Status RandomCropOp::Compute(const TensorRow &input, TensorRow *output) {
   output->resize(output_count);
   for (size_t i = 0; i < input.size(); i++) {
 
-    MS_LOG_WARNING << "RandomCropOP: input[i].shape: " << input[i]->shape() << std::endl;
-
     RETURN_IF_NOT_OK(ValidateImageRank("RandomCrop", static_cast<int32_t>(input[i]->shape().Size())));
     std::shared_ptr<Tensor> pad_image = nullptr;
     int32_t t_pad_top = 0;
