@@ -31,7 +31,7 @@ constexpr auto kNameCholeskyGrad = "CholeskyGrad";
 
 class MIND_API CholeskyGrad : public BaseOperator {
  public:
-  MIND_API_BASE_MEMBER(Coalesce);
+  MIND_API_BASE_MEMBER(CholeskyGrad);
   /// \brief Constructor.
   CholeskyGrad() : BaseOperator(kNameCholeskyGrad) { InitIOName({"x", "grad"}, {"y"}); }
 };

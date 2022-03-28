@@ -2415,13 +2415,13 @@ class CholeskyGrad(Primitive):
         ``Ascend````CPU``
 
     Examples:
-        >>> x = Tensor(np.array([[2.0, 4.0], [6.0, 8.0]]).astype(np.float32))
-        >>> grad = Tensor(np.array([[2.0, 3.0], [4.0, 5.0]]).astype(np.float32))
+        >>> x = Tensor(np.array([[4, 2],[2, 3]]), mstype.float64)
+        >>> grad = Tensor(np.array([[4, 2],[2, 3]]), mstype.float64)
         >>> choleskygrad = G.CholeskyGrad()
         >>> output = choleskygrad(x, grad)
         >>> print (output)
-        [[0.25   0.125 ]
-         [0.125  0.3125]]
+        [[0.5 0. ]
+         [0.  0.5]]
 
     """
 
