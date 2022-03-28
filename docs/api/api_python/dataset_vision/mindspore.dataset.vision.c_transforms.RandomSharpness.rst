@@ -7,7 +7,7 @@ mindspore.dataset.vision.c_transforms.RandomSharpness
 
     **参数：**
 
-    - **degrees** (Union[list, tuple], optional) - 锐度调节系数的随机选取范围，按照(min, max)顺序排列。如果 min=max，那么它是一个单一的固定锐度调整操作，默认值：(0.1, 1.9)。
+    - **degrees** (Union[list, tuple], optional) - 锐度调节系数的随机选取范围，必须为非负数。按照(min, max)顺序排列。如果 min=max，那么它是一个单一的固定锐度调整操作，默认值：(0.1, 1.9)。
 
     **异常：**
 
