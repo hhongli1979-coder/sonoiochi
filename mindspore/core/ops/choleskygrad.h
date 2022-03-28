@@ -37,7 +37,7 @@ class MIND_API CholeskyGrad : public BaseOperator {
 };
 
 abstract::AbstractBasePtr CholeskyGradInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                  const std::vector<AbstractBasePtr> &input_args);
+                                            const std::vector<AbstractBasePtr> &input_args);
 }  // namespace ops
 }  // namespace mindspore
 #endif  // MINDSPORE_CORE_OPS_CHOLESKYGRAD_H
