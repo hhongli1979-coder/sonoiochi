@@ -35,28 +35,64 @@ inline void Uint8ToFloat32(const uint8_t *input, float *output, int number) {
   }
 }
 
+// 32 bits, block_size : (512/256/128/32), block_num : (16/8/4/1)
+#define SimdInt32ToFloat32CoreCalc(block_size, block_num, input, output, number, index)           \
+  for (int block_max_size = number - block_num + 1; index < block_max_size; index += block_num) { \
+    MS_INT_32xN(block_num) value = MS_LD_EPI32(block_size, input + index);                        \
+    MS_ST_F32(block_size, output + index, MS_INT32_TO_FLOAT32(block_size, value));                \
+  }
+
 inline void Int32ToFloat32(const int32_t *input, float *output, int number) {
-  for (int i = 0; i < number; ++i) {
-    output[i] = (float)input[i];
+  int index = 0;
+
+  MS_SIMD_RUN_NO_SCALAR(SimdInt32ToFloat32CoreCalc, input, output, number, index);
+
+  for (; index < number; ++index) {
+    output[index] = (float)input[index];
   }
 }
 
+// 32 bits, block_size : (512/256/128/32), block_num : (16/8/4/1)
+#define SimdInt64ToFloat32CoreCalc(block_size, block_num, input, output, number, index, index_half) \
+  for (int block_max_size = number - block_num + 1; index < block_max_size; index += block_num) {   \
+    MS_INT_32xN(block_num) value = MS_LD_EPI32(block_size, input + index_half);                     \
+    MS_ST_F32(block_size, output + index, MS_INT64_TO_FLOAT32(block_size, value));                  \
+    index_half += (block_num / 2);                                                                  \
+  }
+
 inline void Int64ToFloat32(const int64_t *input, float *output, int number) {
-  for (int i = 0; i < number; ++i) {
-    output[i] = (float)input[i];
+  int index = 0;
+  int index_half = 0;
+
+  MS_SIMD_RUN_X86_NO_SCALAR(SimdInt64ToFloat32CoreCalc, input, output, number, index, index_half);
+
+  for (; index < number; ++index) {
+    output[index] = (float)input[index];
   }
 }
 
 #ifdef ENABLE_FP16
 inline void Int64ToFp16(const int64_t *input, float16_t *output, int number) {
-  for (int i = 0; i < number; ++i) {
-    output[i] = (float16_t)input[i];
+  for (int index = 0; index < number; ++index) {
+    output[index] = (float16_t)input[index];
   }
 }
 
+// 32 bits, block_size : (512/256/128/32), block_num : (16/8/4/1)
+#define SimdInt32ToFp16CoreCalc(block_size, block_num, input, output, number, index, index_half)  \
+  for (int block_max_size = number - block_num + 1; index < block_max_size; index += block_num) { \
+    MS_INT_32xN(block_num) value = MS_LD_EPI32(block_size, input + index);                        \
+    MS_ST_F32(block_size, output + index_half, MS_INT32_TO_FLOAT16(block_size, value));           \
+    index_half += (block_num / 2);                                                                \
+  }
+
 inline void Int32ToFp16(const int32_t *input, float16_t *output, int number) {
-  for (int i = 0; i < number; ++i) {
-    output[i] = (float16_t)input[i];
+  int index = 0, index_half = 0;
+
+  MS_SIMD_RUN_X86_NO_SCALAR(SimdInt32ToFp16CoreCalc, input, output, number, index, index_half);
+
+  for (; index < number; ++index) {
+    output[index] = (float16_t)input[index];
   }
 }
 
@@ -97,21 +133,56 @@ inline void Float32ToFp16(const float *input, uint16_t *output, int number) {
 }
 #endif
 
+// 32 bits, block_size : (512/256/128/32), block_num : (16/8/4/1)
+#define SimdFloat32ToInt32CoreCalc(block_size, block_num, input, output, number, index)           \
+  for (int block_max_size = number - block_num + 1; index < block_max_size; index += block_num) { \
+    MS_FLOAT_32xN(block_num) value = MS_LD_F32(block_size, input + index);                        \
+    MS_ST_EPI32(block_size, output + index, MS_FLOAT32_TO_INT32(block_size, value));              \
+  }
+
 inline void Float32ToInt32(const float *input, int32_t *output, int number) {
-  for (int i = 0; i < number; ++i) {
-    output[i] = (int32_t)input[i];
+  int index = 0;
+
+  MS_SIMD_RUN_X86_NO_SCALAR(SimdFloat32ToInt32CoreCalc, input, output, number, index);
+
+  for (; index < number; ++index) {
+    output[index] = (int32_t)input[index];
   }
 }
+
+// 32 bits, block_size : (512/256/128/32), block_num : (16/8/4/1)
+#define SimdFloat32ToInt64CoreCalc(block_size, block_num, input, output, number, index, index_double)   \
+  for (int block_max_size = number - block_num + 1; index < block_max_size; index += (block_num / 2)) { \
+    MS_FLOAT_32xN(block_num) value = MS_LD_F32(block_size, input + index);                              \
+    MS_ST_EPI32(block_size, output + index_double, MS_FLOAT32_TO_INT64(block_size, value));             \
+    index_double += block_num;                                                                          \
+  }
 
 inline void Float32ToInt64(const float *input, int64_t *output, int number) {
-  for (int i = 0; i < number; ++i) {
-    output[i] = (int64_t)input[i];
+  int index = 0, index_double = 0;
+
+  MS_SIMD_RUN_X86_NO_SCALAR(SimdFloat32ToInt64CoreCalc, input, output, number, index, index_double);
+
+  for (; index < number; ++index) {
+    output[index] = (int64_t)input[index];
   }
 }
 
+// 32 bits, block_size : (512/256/128/32), block_num : (16/8/4/1)
+#define SimdInt32ToInt64CoreCalc(block_size, block_num, input, output, number, index, index_half)       \
+  for (int block_max_size = number - block_num + 1; index < block_max_size; index += (block_num / 2)) { \
+    MS_FLOAT_32xN(block_num) value = MS_LD_F32(block_size, input + index_half);                         \
+    MS_ST_EPI32(block_size, output + index, MS_Int32_TO_INT64(block_size, value));                      \
+    index_half += (block_num / 2);                                                                      \
+  }
+
 inline void Int32ToInt64(const int32_t *input, int64_t *output, int number) {
-  for (int i = 0; i < number; ++i) {
-    output[i] = (int64_t)input[i];
+  int index = 0, index_half = 0;
+
+  MS_SIMD_RUN_X86_NO_SCALAR(SimdInt32ToInt64CoreCalc, input, output, number, index, index_half);
+
+  for (; index < number; ++index) {
+    output[index] = (int64_t)input[index];
   }
 }
 
