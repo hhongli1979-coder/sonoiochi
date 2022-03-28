@@ -119,6 +119,9 @@ void RandomCropOp::GenRandomXY(int *x, int *y, const int32_t &padded_image_w, co
 }
 
 Status RandomCropOp::Compute(const TensorRow &input, TensorRow *output) {
+
+  MS_LOG_EXCEPTION << "fucking exception: " << input[0]->shape() << std::endl;
+
   IO_CHECK_VECTOR(input, output);
   if (input.size() > 1) {
     for (size_t i = 0; i < input.size() - 1; i++) {
