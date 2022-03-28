@@ -147,6 +147,7 @@ class Profiler:
         self._has_started_twice = False
         self.start_profile = True
         self._profile_memory = False
+        self._stop_time = 0
 
         # Setup and start MindData Profiling
         self._md_profiler = cde.GlobalContext.profiling_manager()
@@ -165,39 +166,53 @@ class Profiler:
             self._cpu_profiler.init(self._output_path)
 
         if self._device_target and self._device_target == DeviceTarget.CPU.value:
-            if context.get_context("mode") == context.PYNATIVE_MODE:
-                raise RuntimeError("Pynative model is not supported on CPU currently.")
-
-            self.start_profile = kwargs.pop("start_profile", True)
-            if not isinstance(self.start_profile, bool):
-                raise TypeError(f"For '{self.__class__.__name__}', the parameter start_profile must be bool, "
-                                f"but got type {type(self.start_profile)}")
+            self._cpu_init(**kwargs)
 
         if self._device_target and self._device_target == DeviceTarget.GPU.value:
-            if context.get_context("mode") == context.PYNATIVE_MODE:
-                raise RuntimeError("Pynative model is not supported on GPU currently.")
-            self._parse_parameter_for_gpu(**kwargs)
-
-            gpu_profiler = c_expression.GPUProfiler
-            self._gpu_profiler = gpu_profiler.get_instance()
-            self._gpu_profiler.init(self._output_path)
-            if GlobalComm.WORLD_COMM_GROUP == "nccl_world_group":
-                self._dev_id = str(get_rank())
-            os.environ['DEVICE_ID'] = self._dev_id
+            self._gpu_init(**kwargs)
 
         elif self._device_target and self._device_target == DeviceTarget.ASCEND.value:
-            self._init_time = int(time.time() * 10000000)
-            logger.info("Profiling: profiling init time: %d", self._init_time)
-            self._parse_parameter_for_ascend(**kwargs)
-            os.environ['DEVICE_ID'] = self._dev_id
+            self._ascend_init(**kwargs)
 
-            self._ascend_profiling_options = json.dumps(self._construct_profiling_options())
-            # Characters longer than 2048 are ignored, resulting in profiling option resolution errors
-            if len(self._ascend_profiling_options) > 2048:
-                msg = f"For '{self.__class__.__name__}', the environment parameter length exceeds " \
-                      f"the limit (2048), please input valid parameters."
-                logger.critical(msg)
-                raise ValueError(msg)
+        if self.start_profile:
+            self.start()
+        elif context.get_context("mode") == context.PYNATIVE_MODE:
+            raise RuntimeError("Pynative model does not support conditional collection of performance data.")
+
+    def _cpu_init(self, **kwargs):
+        if context.get_context("mode") == context.PYNATIVE_MODE:
+            raise RuntimeError("Pynative model is not supported on CPU currently.")
+
+        self.start_profile = kwargs.pop("start_profile", True)
+        if not isinstance(self.start_profile, bool):
+            raise TypeError(f"For '{self.__class__.__name__}', the parameter start_profile must be bool, "
+                            f"but got type {type(self.start_profile)}")
+
+    def _gpu_init(self, **kwargs):
+        if context.get_context("mode") == context.PYNATIVE_MODE:
+            raise RuntimeError("Pynative model is not supported on GPU currently.")
+        self._parse_parameter_for_gpu(**kwargs)
+
+        gpu_profiler = c_expression.GPUProfiler
+        self._gpu_profiler = gpu_profiler.get_instance()
+        self._gpu_profiler.init(self._output_path)
+        if GlobalComm.WORLD_COMM_GROUP == "nccl_world_group":
+            self._dev_id = str(get_rank())
+        os.environ['DEVICE_ID'] = self._dev_id
+
+    def _ascend_init(self,**kwargs):
+        self._init_time = int(time.time() * 10000000)
+        logger.info("Profiling: profiling init time: %d", self._init_time)
+        self._parse_parameter_for_ascend(**kwargs)
+        os.environ['DEVICE_ID'] = self._dev_id
+
+        self._ascend_profiling_options = json.dumps(self._construct_profiling_options())
+        # Characters longer than 2048 are ignored, resulting in profiling option resolution errors
+        if len(self._ascend_profiling_options) > 2048:
+            msg = f"For '{self.__class__.__name__}', the environment parameter length exceeds " \
+                  f"the limit (2048), please input valid parameters."
+            logger.critical(msg)
+            raise ValueError(msg)
 
     def _construct_profiling_options(self):
         """
@@ -429,6 +444,28 @@ class Profiler:
         finally:
             pass
 
+    def _ascend_graph_hccl_analyse(self):
+        # analyse hccl profiler info
+        if self._profile_communication:
+            try:
+                logger.info("Profiling: analyzing the hccl profiler info.")
+                self._analyse_hccl_info()
+            except (ProfilerIOException, ProfilerFileNotFoundException, ProfilerRawFileException) as err:
+                logger.warning(err.message)
+            finally:
+                pass
+
+    def _ascend_graph_memory_analyse(self, points):
+        # analyse memory usage info
+        if self._profile_memory:
+            try:
+                logger.info("Profiling: analyzing the memory usage info.")
+                self._analyse_memory_usage(points)
+            except (ProfilerIOException, ProfilerFileNotFoundException, ProfilerRawFileException) as err:
+                logger.warning(err.message)
+            finally:
+                pass
+
     def _ascend_graph_analyse(self):
         """Ascend graph mode analyse."""
         self._ascend_profiler.finalize()
@@ -476,25 +513,8 @@ class Profiler:
         finally:
             pass
 
-        # analyse memory usage info
-        if self._profile_memory:
-            try:
-                logger.info("Profiling: analyzing the memory usage info.")
-                self._analyse_memory_usage(points)
-            except (ProfilerIOException, ProfilerFileNotFoundException, ProfilerRawFileException) as err:
-                logger.warning(err.message)
-            finally:
-                pass
-
-        # analyse hccl profiler info
-        if self._profile_communication:
-            try:
-                logger.info("Profiling: analyzing the hccl profiler info.")
-                self._analyse_hccl_info()
-            except (ProfilerIOException, ProfilerFileNotFoundException, ProfilerRawFileException) as err:
-                logger.warning(err.message)
-            finally:
-                pass
+        self._ascend_graph_memory_analyse(self, points)
+        self._ascend_graph_hccl_analyse()
 
         # get op FLOPs from aicore.data.x.slice.0 file, and compute FLOPS, write output_op_flops_x.txt
         flops_parser = FlopsParser(source_path, self._output_path, op_task_dict,
@@ -699,8 +719,8 @@ class Profiler:
             pass
 
         logger.warning(
-            '\nThe training and inference process does not support profiler currently, '
-            'only individual training or inference is supported.'
+            '\nThe GPU supports only the training mode or inference mode,\n'
+            ' it does not support train and infer at the same time.'
         )
 
     def _get_step_reduce_op_type(self):
