@@ -3148,13 +3148,6 @@ test_case_other_ops = [
         'desc_inputs': [Tensor([2, 3], mstype.int32),
                         Tensor(1, mstype.float32)],
         'desc_bprop': [Tensor([[1, 1, 1], [1, 1, 1]], mstype.float32)]}),
-    ('CropAndResizeGradBoxes', {
-        'block': CropAndResizeGradBoxes(),
-        'desc_inputs': [Tensor(np.random.uniform(0, 10, size=(4, 10, 10, 3)).astype(np.float32)),
-                        Tensor(np.random.randint(0, 10, size=(4, 50, 50, 3)).astype(np.int32)),
-                        Tensor(np.random.uniform(0, 1, size=(4, 4)).astype(np.float32)),
-                        Tensor(np.random.randint(0, 4, size=(4)).astype(np.int32))
-                       ]}),
     ('CholeskyGrad', {
         'block': CholeskyGradNet(),
         'desc_inputs': [Tensor(np.array([[1, 2], [3, 4]]).astype(np.float32)),
