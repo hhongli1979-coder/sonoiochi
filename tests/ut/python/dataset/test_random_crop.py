@@ -581,8 +581,8 @@ def test_random_crop_high_dimensions():
     # use a batch of real image for testing
     # First dataset
     data1 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"], shuffle=False)
-    decode_op = c_vision.Decode()
-    random_crop_op = c_vision.RandomCrop(32)
+    decode_op = py_vision.Decode()
+    random_crop_op = py_vision.RandomCrop(32)
     data1 = data1.map(operations=decode_op, input_columns=["image"])
     data1_batch = data1.batch(batch_size = 2)
 
@@ -599,6 +599,7 @@ def test_random_crop_high_dimensions():
         assert( shape[-1] == original_channel)
     
 if __name__ == "__main__":
+    test_random_crop_high_dimensions()
     test_random_crop_01_c()
     test_random_crop_02_c()
     test_random_crop_03_c()
@@ -620,4 +621,4 @@ if __name__ == "__main__":
     test_random_crop_op_py(True)
     test_random_crop_comp(True)
     test_random_crop_09_c()
-    test_random_crop_high_dimensions()
+    
