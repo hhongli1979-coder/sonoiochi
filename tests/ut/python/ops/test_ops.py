@@ -1738,6 +1738,16 @@ test_case_math_ops = [
                         Tensor(np.array([1, 1, 3, 7]).astype(np.float32))],
         'desc_bprop': [Tensor(np.array(0.1).astype(np.float32)),
                        Tensor(np.array(0.1).astype(np.float32))]}),
+    ('SparseSegmentMeanGrad', {
+        'block': G.SparseSegmentMeanGrad(),
+        'desc_inputs': [Tensor(np.array([[1, 2, 4], [2, 4, 5], [2, 2, 6]]).astype(np.float32)),
+                        Tensor(np.array([0, 1]).astype(np.int32)),
+                        Tensor(np.array([0, 1]).astype(np.int32))],
+        'desc_bprop': [Tensor(np.array([[1, 2, 4], [2, 4, 5], [2, 2, 6]]).astype(np.float32)),
+                       Tensor(np.array([0, 1]).astype(np.int32)),
+                       Tensor(np.array([0, 1]).astype(np.int32)),
+                       Tensor(np.array(2).astype(np.int32))]}),
+        'skip': ['backward']}),               
     ('Cos', {
         'block': P.Cos(),
         'desc_inputs': [[2, 3]],

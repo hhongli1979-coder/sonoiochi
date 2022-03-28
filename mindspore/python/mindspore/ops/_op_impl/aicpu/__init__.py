@@ -133,3 +133,4 @@ from .priority_replay_buffer import _prb_create_op_cpu
 from .priority_replay_buffer import _prb_push_op_cpu
 from .priority_replay_buffer import _prb_sample_op_cpu
 from .priority_replay_buffer import _prb_update_op_cpu
+from .sparse_segment_mean_grad import _sparse_segment_mean_grad_aicpu
