@@ -105,6 +105,10 @@ class MS_CORE_API ValueSequence : public Value {
   ///
   /// \return The description of the ValueSequence object.
   std::string DumpText() const override;
+  /// \brief Get abstract of the ValueSequence object.
+  ///
+  /// \return The abstract of the ValueSequence object.
+  abstract::AbstractBasePtr ToAbstract() override;
 
  protected:
   ValuePtrList elements_;
