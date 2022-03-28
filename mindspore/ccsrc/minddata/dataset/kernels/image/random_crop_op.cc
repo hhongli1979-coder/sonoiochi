@@ -124,7 +124,7 @@ Status RandomCropOp::Compute(const TensorRow &input, TensorRow *output) {
     for (size_t i = 0; i < input.size() - 1; i++) {
       if (input[i]->Rank() < 2) {
         std::string err_msg =
-          "RandomCropOp: image shape is not <...,H,W,C> or <..., H, W>, but got rank:" + std::to_string(input[i]->Rank());
+          "RandomCropOp: image shape is not <..., H,W,C> or <..., H, W>, but got rank:" + std::to_string(input[i]->Rank());
         RETURN_STATUS_UNEXPECTED(err_msg);
       }
       if (input[i]->shape()[0] != input[i + 1]->shape()[0] || input[i]->shape()[1] != input[i + 1]->shape()[1]) {
@@ -140,6 +140,9 @@ Status RandomCropOp::Compute(const TensorRow &input, TensorRow *output) {
   const auto output_count = input.size();
   output->resize(output_count);
   for (size_t i = 0; i < input.size(); i++) {
+
+    MS_LOG_WARNING << "RandomCropOP: input[i].shape: " << input[i]->shape() << std::endl;
+
     RETURN_IF_NOT_OK(ValidateImageRank("RandomCrop", static_cast<int32_t>(input[i]->shape().Size())));
     std::shared_ptr<Tensor> pad_image = nullptr;
     int32_t t_pad_top = 0;
