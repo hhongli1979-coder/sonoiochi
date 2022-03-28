@@ -274,7 +274,8 @@ def thor(net, learning_rate, damping, momentum, weight_decay=0.0, loss_scale=1.0
 
      Note:
           When a parameter group is separated, 'weight_decay' of each group is applied to the corresponding parameter.
-          'weight_decay' in the optimizer is applied to arguments that do not have 'beta' or 'gamma' in their name when the argument group is not separated.
+          'weight_decay' in the optimizer is applied to arguments that do not have 'beta' or 'gamma' in their name
+          when the argument group is not separated.
           When separating parameter groups, set grad_centralization to True if you want to concentrate gradients,
           but concentration gradients can only be applied to parameters of the convolution layer.
           If the parameter for the unconvolutional layer is set to True, an error will be reported.
