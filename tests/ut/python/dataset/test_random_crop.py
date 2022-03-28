@@ -570,7 +570,7 @@ def test_random_crop_high_dimensions():
     """
     Test RandomCrop with [N,H,W,C] inputs.
     """
-
+    """
     # use randomly generated tensor for testing
     video_frames = np.random.randint(0, 255, size=(32, 64, 64, 3), dtype=np.uint8)
     video_dataset = ds.NumpySlicesDataset(video_frames, column_names=["image"], shuffle=False)
@@ -585,7 +585,23 @@ def test_random_crop_high_dimensions():
         print("shape: {}".format(shape), file=f)
 
     f.close()
+    """
+    data1 = ds.TFRecordDataset(DATA_DIR, SCHEMA_DIR, columns_list=["image"], shuffle=False)
+    random_crop_op = c_vision.RandomCrop(512)
+    decode_op = c_vision.Decode()
+    data1 = data1.map(operations=decode_op, input_columns=["image"])
+    #data1 = data1.map(operations=random_crop_op, input_columns=["image"])
+    data1_batch = data1.batch(batch_size=2)
+    data1_batch = data1_batch.map(operations=random_crop_op, input_columns=["image"])
 
+    f = open("test.txt", "w")
+
+    for batch_images in data1_batch.create_dict_iterator(num_epochs=1, output_numpy=True):
+        shape = batch_images["image"].shape
+        print("shape: {}".format(shape), file=f)
+
+    f.close()
+    
 if __name__ == "__main__":
     test_random_crop_01_c()
     test_random_crop_02_c()
