@@ -156,6 +156,7 @@ class Profiler:
         self._has_started_twice = False
         self.start_profile = True
         self._profile_memory = False
+        self._stop_time = 0
 
         # Setup and start MindData Profiling
         self._md_profiler = cde.GlobalContext.profiling_manager()
@@ -445,6 +446,28 @@ class Profiler:
         finally:
             pass
 
+    def _ascend_graph_hccl_analyse(self):
+        # analyse hccl profiler info
+        if self._profile_communication:
+            try:
+                logger.info("Profiling: analyzing the hccl profiler info.")
+                self._analyse_hccl_info()
+            except (ProfilerIOException, ProfilerFileNotFoundException, ProfilerRawFileException) as err:
+                logger.warning(err.message)
+            finally:
+                pass
+
+    def _ascend_graph_memory_analyse(self, points):
+        # analyse memory usage info
+        if self._profile_memory:
+            try:
+                logger.info("Profiling: analyzing the memory usage info.")
+                self._analyse_memory_usage(points)
+            except (ProfilerIOException, ProfilerFileNotFoundException, ProfilerRawFileException) as err:
+                logger.warning(err.message)
+            finally:
+                pass
+
     def _ascend_graph_analyse(self):
         """Ascend graph mode analyse."""
         self._ascend_profiler.finalize()
@@ -492,25 +515,9 @@ class Profiler:
         finally:
             pass
 
-        # analyse memory usage info
-        if self._profile_memory:
-            try:
-                logger.info("Profiling: analyzing the memory usage info.")
-                self._analyse_memory_usage(points)
-            except (ProfilerIOException, ProfilerFileNotFoundException, ProfilerRawFileException) as err:
-                logger.warning(err.message)
-            finally:
-                pass
+        self._ascend_graph_memory_analyse(self, points)
 
-        # analyse hccl profiler info
-        if self._profile_communication:
-            try:
-                logger.info("Profiling: analyzing the hccl profiler info.")
-                self._analyse_hccl_info()
-            except (ProfilerIOException, ProfilerFileNotFoundException, ProfilerRawFileException) as err:
-                logger.warning(err.message)
-            finally:
-                pass
+        self._ascend_graph_hccl_analyse()
 
         # get op FLOPs from aicore.data.x.slice.0 file, and compute FLOPS, write output_op_flops_x.txt
         flops_parser = FlopsParser(source_path, self._output_path, op_task_dict,
@@ -715,8 +722,8 @@ class Profiler:
             pass
 
         logger.warning(
-            '\nThe training and inference process does not support profiler currently, '
-            'only individual training or inference is supported.'
+            '\nThe GPU support only training mode or inference mode,\n'
+            ' and does not support simultaneous training and inference.'
         )
 
     def _get_step_reduce_op_type(self):
