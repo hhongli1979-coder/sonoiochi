@@ -620,4 +620,4 @@ if __name__ == "__main__":
     test_random_crop_op_py(True)
     test_random_crop_comp(True)
     test_random_crop_09_c()
-    test_random_crop_high_dimensions(32, 32)
+    test_random_crop_high_dimensions()
