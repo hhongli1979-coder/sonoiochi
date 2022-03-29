@@ -35,6 +35,10 @@ extern "C" JNIEXPORT jlong JNICALL Java_com_mindspore_ModelParallelRunner_init(J
     }
   } else {
     auto *c_runner_config = reinterpret_cast<mindspore::RunnerConfig *>(runner_config_ptr);
+    if (c_runner_config->context == nullptr) {
+      MS_LOGE("c_runner_config context is nullptr");
+      return (jlong) nullptr;
+    }
     auto runner_config = std::make_shared<mindspore::RunnerConfig>();
     if (runner_config == nullptr) {
       delete runner;
