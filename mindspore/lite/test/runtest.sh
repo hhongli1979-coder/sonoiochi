@@ -12,6 +12,7 @@ mkdir -pv ${CUR_DIR}/do_test
 # prepare data for ut
 cd ${CUR_DIR}/do_test
 cp ${BUILD_DIR}/test/lite-test ./
+cp ${BUILD_DIR}/test/lite-test-converter ./
 cp ${BUILD_DIR}/googletest/googlemock/gtest/libgtest.so ./
 cp ${BUILD_DIR}/googletest/googlemock/gtest/libgmock.so ./
 ls -l *.so*
@@ -57,9 +58,9 @@ echo 'run common ut tests'
 ## ./lite-test --gtest_filter=TestPadInt8.*
 ./lite-test --gtest_filter=TestDeconvInt8.*
 
-./lite-test --gtest_filter="ModelParserRegistryTest.TestRegistry"
-./lite-test --gtest_filter="NodeParserRegistryTest.TestRegistry"
-./lite-test --gtest_filter="PassRegistryTest.TestRegistry"
+./lite-test-converter --gtest_filter="ModelParserRegistryTest.TestRegistry"
+./lite-test-converter --gtest_filter="NodeParserRegistryTest.TestRegistry"
+./lite-test-converter --gtest_filter="PassRegistryTest.TestRegistry"
 ./lite-test --gtest_filter="TestRegistry.TestAdd"
 ./lite-test --gtest_filter="TestRegistryCustomOp.TestCustomAdd"
 
@@ -81,7 +82,7 @@ echo 'run inference ut tests'
 ./lite-test --gtest_filter="ControlFlowTest.TestMergeWhileModel"
 
 echo 'run mindrt parallel ut test'
-./lite-test --gtest_filter="MindrtParallelTest.*"
+./lite-test-converter --gtest_filter="MindrtParallelTest.*"
 ./lite-test --gtest_filter="BenchmarkTest.mindrtParallelOffline*"
 
 echo 'user set output tensors st test'
