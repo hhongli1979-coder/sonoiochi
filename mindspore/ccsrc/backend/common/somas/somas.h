@@ -47,7 +47,7 @@ class Somas {
   Somas &operator=(const Somas &) = delete;
   ~Somas() { mem_base_addr_ = nullptr; }
 
-  bool Allocate(KernelGraph *graph);
+  bool Assign(KernelGraph *graph);
   const size_t GetTotalMemSize() const { return mem_offset_; }
   void set_mem_base_addr(uint8_t *mem_base_addr) { mem_base_addr_ = mem_base_addr; }
   uint8_t *GetNodeOutputPtr(const AnfNodePtr &node, size_t index) const;
@@ -200,7 +200,7 @@ class Somas {
   std::vector<vector<size_t>> contiguous_tensors_list_;
   void AddControlTensor(SomasNodePtr from, SomasNodePtr to);
   void AddControlTensorFromExecOrder(const KernelGraph *graph);
-  void GraphOutputProcess();
+  void GraphOutputProcess(const session::KernelGraph *graph);
 };
 }  // namespace somas
 }  // namespace mindspore

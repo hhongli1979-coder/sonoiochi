@@ -76,6 +76,8 @@ bool SomasAllocator::MallocDeviceMemory(DeviceContext &device_context) {
                     << " size: " << block->size_;
       return false;
     }
+    device_addr->set_original_ref_count(SIZE_MAX);
+    device_addr->set_is_ptr_persisted(true);
     block->device_address_ = device_addr;
     offset_block_map_[block->start_offset_] = block;
   }
@@ -104,6 +106,7 @@ bool SomasAllocator::UpdateTensorDevicePtr(KernelGraph *graph) {
   for (auto &kernel : kernels) {
     auto kernel_info = dynamic_cast<device::KernelInfo *>(kernel->kernel_info());
     // get output address
+    // @todo check or create device address
     auto output_addr_list = kernel_info->output_address_list();
     for (size_t i = 0; i < output_addr_list.size(); i++) {
       auto somas_offset_aligned_size = kernel_info->somas_output_offset_aligned_size_list()[i];
@@ -143,7 +146,7 @@ bool SomasAllocator::UpdateTensorDevicePtr(KernelGraph *graph) {
   // add device address to graph to increase device address share ptr refcount
   // memory will be free when device address ptr deconstruct
   for (auto &block : memory_block_list_) {
-    graph->AddToSomasDeviceAddrList(block->device_address_);
+    graph->AddToSomasDeviceMemoryList(block->device_address_);
   }
 
   return true;
@@ -205,7 +208,8 @@ void SomasAllocator::MergeBlocks(std::vector<BlockPtr> &block_list, std::stack<B
     BlockPtr &top = merged_blocks.top();
     BlockPtr &block = block_list[i];
     if (block->start_offset_ > top->end_offset_) {
-      merged_blocks.push(block);
+      auto block_copy = std::make_shared<Block>(block->start_offset_, block->size_);
+      merged_blocks.push(block_copy);
     } else if (block->end_offset_ > top->end_offset_) {
       top->end_offset_ = block->end_offset_;
     }

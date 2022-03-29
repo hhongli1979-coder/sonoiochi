@@ -457,9 +457,9 @@ class BACKEND_EXPORT KernelGraph : public FuncGraph {
   uint64_t somas_total_mem_size() const { return somas_total_mem_size_; }
   void SetSomasTotalMemSize(uint64_t size) { somas_total_mem_size_ = size; }
   // somas tensor address list operation
-  device::DeviceAddressPtrList somas_device_address_list() const { return somas_device_address_list_; }
-  void ClearSomasDeviceAddrList() { somas_device_address_list_.clear(); }
-  void AddToSomasDeviceAddrList(const device::DeviceAddressPtr &addr) { somas_device_address_list_.push_back(addr); }
+  device::DeviceAddressPtrList GetSomasDeviceMemoryList() const { return somas_device_address_list_; }
+  void ReleaseSomasDeviceMemory() { somas_device_address_list_.clear(); }
+  void AddToSomasDeviceMemoryList(const device::DeviceAddressPtr &addr) { somas_device_address_list_.push_back(addr); }
 
  private:
   // remove value node form graph
