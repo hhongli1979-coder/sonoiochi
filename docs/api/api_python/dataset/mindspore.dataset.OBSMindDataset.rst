@@ -41,4 +41,4 @@
         - 分布式训练中，假如使用多个节点（服务器），则必须使用每个节点全部的8张卡。如果只有一个节点（服务器），则没有这样的限制。
 
 
-    .. include:: mindspore.dataset.sync_wait_dataset.rst
+    .. include:: mindspore.dataset.sync_wait_for_dataset.rst
