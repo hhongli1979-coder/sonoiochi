@@ -78,7 +78,7 @@ def dictionary_to_list_fn():
 
 import os
 def create_dir(dir):
-    os.mkdir(dir)
+    os.makedirs(dir, exist_ok=True)
 
 def _saveAsTextFile(df, dir, **kwargs):
     row_idx = kwargs.pop("coord", None)[0]
@@ -89,6 +89,4 @@ def _saveAsTextFile(df, dir, **kwargs):
     return df
 
 def saveAsTextFile(dir):
-    def out_fn(df, **kwargs):
-        _saveAsTextFile(df, dir, **kwargs)
-    return out_fn
+    return (lambda df, **kwargs: _saveAsTextFile(df, dir, **kwargs))
