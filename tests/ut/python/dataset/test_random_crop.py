@@ -597,7 +597,6 @@ def test_random_crop_high_dimensions():
         assert( shape[-1] == original_channel)
     
 if __name__ == "__main__":
-    test_random_crop_high_dimensions()
     test_random_crop_01_c()
     test_random_crop_02_c()
     test_random_crop_03_c()
@@ -619,4 +618,5 @@ if __name__ == "__main__":
     test_random_crop_op_py(True)
     test_random_crop_comp(True)
     test_random_crop_09_c()
+    test_random_crop_high_dimensions()
     
