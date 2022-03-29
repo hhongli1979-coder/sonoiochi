@@ -27,7 +27,7 @@ mindspore.dataset.vision.c_transforms.RandomAffine
       - **Inter.NEAREST**: 最近邻插值。
       - **Inter.BICUBIC**: 双三次插值。
 
-    - **fill_value**  (Union[int, tuple], 可选) - 用于填充输出图像中变换之外的区域。元组中必须有三个值，取值范围是[0, 255], 默认值：0。
+    - **fill_value**  (Union[int, tuple], 可选) - 用于填充输出图像中变换之外的区域。元组中必须有三个值，取值范围是[0, 255]。(默认值：0，执行填充)
 
     **异常：**
 
