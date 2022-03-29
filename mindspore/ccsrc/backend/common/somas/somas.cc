@@ -749,6 +749,10 @@ void Somas::GraphOutputProcess(const session::KernelGraph *graph) {
   for (const auto &output_with_index : outputs) {
     auto output_kernel = output_with_index.first;
     MS_EXCEPTION_IF_NULL(output_kernel);
+    if (!AnfUtils::IsRealCNodeKernel(output_kernel)) {
+      continue;
+    }
+
     auto output_index = output_with_index.second;
     auto iter = nodes_map_.find(output_kernel.get());
     if (iter != nodes_map_.end()) {
