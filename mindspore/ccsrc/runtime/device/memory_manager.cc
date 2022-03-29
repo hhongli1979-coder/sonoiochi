@@ -96,6 +96,8 @@ uint8_t *MemoryManager::MallocOutputMem(const AnfNodePtr &node, size_t index, Me
     } else if (type == kSomasReuseDynamicMem) {
       MS_EXCEPTION_IF_NULL(somas_reuse_util_ptr_);
       ptr = somas_reuse_util_ptr_->GetNodeOutputPtr(node, index);
+      address->set_original_ref_count(SIZE_MAX);
+      address->set_is_ptr_persisted(true);
     } else {
       ptr = MallocDynamicMem(size, communication_mem);
     }
@@ -111,6 +113,8 @@ uint8_t *MemoryManager::MallocOutputMem(const AnfNodePtr &node, size_t index, Me
   } else if (type == kSomasReuseDynamicMem) {
     MS_EXCEPTION_IF_NULL(somas_reuse_util_ptr_);
     ptr = somas_reuse_util_ptr_->GetNodeOutputPtr(node, index);
+    address->set_original_ref_count(SIZE_MAX);
+    address->set_is_ptr_persisted(true);
   }
   address->ptr_ = ptr;
   return ptr;

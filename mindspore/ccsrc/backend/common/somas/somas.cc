@@ -85,7 +85,7 @@ std::map<LifeLongType, std::string> life_long_name_map = {{kLifeLongNone, "LifeL
                                                           {kLifeLongGraphEnd, "LifeLongGraphEnd"}};
 
 bool Somas::Allocate(const session::KernelGraph *graph) {
-  MS_LOG(DEBUG) << "Somas Allocate start...";
+  MS_LOG(INFO) << "Start Somas Allocate for graph " << graph->graph_id();
   auto ret = InitSomasTensors(graph);
   if (!ret) {
     MS_LOG(EXCEPTION) << "Somas Initialize Failed.";
@@ -350,7 +350,7 @@ bool Somas::InitSomasTensors(const session::KernelGraph *graph) {
   GenContiguousList(graph);
   GetNextOutputProcess(graph);
 
-  GraphOutputProcess();
+  GraphOutputProcess(graph);
 
   if (tensors_list_.empty()) {
     MS_LOG(INFO) << "No Tensor from graph " << graph->graph_id();
@@ -743,15 +743,31 @@ void Somas::InitBasicInfo(const session::KernelGraph *graph) {
   }
 }
 
-void Somas::GraphOutputProcess() {
+void Somas::GraphOutputProcess(const session::KernelGraph *graph) {
   size_t count = 0;
-  for (auto &tensor : tensors_list_) {
-    if (tensor->type_ == kOutputOnly) {
-      tensor->aligned_size_ = 0;
-      count++;
+  auto outputs = common::AnfAlgo::GetAllOutputWithIndex(graph->output());
+  for (const auto &output_with_index : outputs) {
+    auto output_kernel = output_with_index.first;
+    MS_EXCEPTION_IF_NULL(output_kernel);
+    auto output_index = output_with_index.second;
+    auto iter = nodes_map_.find(output_kernel.get());
+    if (iter != nodes_map_.end()) {
+      auto &node = iter->second.at(0);
+      MS_EXCEPTION_IF_NULL(node);
+      if (output_index <= node->output_tensors_.size()) {
+        auto &tensor = node->output_tensors_[output_index];
+        tensor->aligned_size_ = 0;
+        count++;
+      } else {
+        MS_LOG(EXCEPTION) << "Graph's output node " << output_kernel->fullname_with_scope() << "'s output index"
+                          << output_index << " is larger than its output tensor number "
+                          << node->output_tensors_.size();
+      }
+    } else {
+      MS_LOG(EXCEPTION) << "Can't find somas node for graph output node " << output_kernel->fullname_with_scope();
     }
   }
-  MS_LOG(INFO) << "Set " << count << " OutputOnly tensors' aligned size to 0.";
+  MS_LOG(INFO) << "Set " << count << " graph output tensors' aligned size to 0.";
 }
 
 void Somas::GetNextOutputProcess(const session::KernelGraph *graph) {

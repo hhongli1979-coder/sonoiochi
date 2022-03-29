@@ -169,7 +169,7 @@ class Somas {
   bool LoadSomasCache(const session::KernelGraph *graph);
   SomasStreamPtr GetSomasStream(size_t stream_id) const;
   SomasNodePtr GetSomasNode(size_t node_id) const;
-  void GraphOutputProcess();
+  void GraphOutputProcess(const session::KernelGraph *graph);
 };
 
 using SomasPtr = std::shared_ptr<Somas>;

@@ -1143,8 +1143,14 @@ void KernelRuntime::AssignWorkSpaceMem(MemType type, const AnfNodePtr &node) {
       MS_LOG(INFO) << "Op " << node->fullname_with_scope() << " has workspace device address";
       return;
     }
+    auto address = CreateDeviceAddress(nullptr, size, "", kTypeUnknown);
     auto ptr = mem_manager_->MallocWorkSpaceMem(node, index, type, size);
-    AnfAlgo::SetWorkspaceAddr(CreateDeviceAddress(ptr, size, "", kTypeUnknown), index, node.get());
+    address->set_ptr(ptr);
+    if (type == kSomasReuseDynamicMem) {
+      address->set_original_ref_count(SIZE_MAX);
+      address->set_is_ptr_persisted(true);
+    }
+    AnfAlgo::SetWorkspaceAddr(address, index, node.get());
     index++;
   }
 }
