@@ -1123,25 +1123,26 @@ Status Conv2DBackpropInputInfo::InferMirrorOps() {
 }
 
 void Conv2DBackpropInputInfo::UpdateOutShape() {
-  auto cnode = cnode_;
-  MS_EXCEPTION_IF_NULL(cnode);
-  if (cnode->size() != 4) {
-    MS_LOG(EXCEPTION) << name_ << ": The size of cnode's inputs must be 4, but got " << cnode->size();
-  }
+  for (auto &cnode : cnodes_) {
+    MS_EXCEPTION_IF_NULL(cnode);
+    if (cnode->size() != 4) {
+      MS_LOG(EXCEPTION) << name_ << ": The size of cnode's inputs must be 4, but got " << cnode->size();
+    }
 
-  if (!IsValueNode<ValueTuple>(cnode->input(3))) {
-    MS_LOG(EXCEPTION) << name_ << ": The cnode's input[3] is not value node";
-  }
+    if (!IsValueNode<ValueTuple>(cnode->input(3))) {
+      MS_LOG(EXCEPTION) << name_ << ": The cnode's input[3] is not value node";
+    }
 
-  auto func_graph = cnode->func_graph();
-  MS_EXCEPTION_IF_NULL(func_graph);
-  auto manager = func_graph->manager();
-  MS_EXCEPTION_IF_NULL(manager);
+    auto func_graph = cnode->func_graph();
+    MS_EXCEPTION_IF_NULL(func_graph);
+    auto manager = func_graph->manager();
+    MS_EXCEPTION_IF_NULL(manager);
 
-  ValuePtr out_shape = MakeValue(out_slice_shape_);
-  AnfNodePtr val = NewValueNode(out_shape);
-  (void)manager->Replace(cnode->input(3), val);
-  MS_LOG(INFO) << name_ << ": Update the output shape " << out_slice_shape_;
+    ValuePtr out_shape = MakeValue(out_slice_shape_);
+    AnfNodePtr val = NewValueNode(out_shape);
+    (void)manager->Replace(cnode->input(3), val);
+    MS_LOG(INFO) << name_ << ": Update the output shape " << out_slice_shape_;
+  } 
 }
 
 int64_t Conv2DBackpropInputInfo::ComputeOverlapTopSizeByRankBias(int64_t rank_bias) {
