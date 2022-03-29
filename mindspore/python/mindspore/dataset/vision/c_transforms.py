@@ -1249,6 +1249,7 @@ class RandomCrop(ImageTensorOperation):
 
     Examples:
         >>> # crop videos
+        >>> import mindspore.dataset.vision.c_transforms as c_vision
         >>> video_frames = np.random.randint(0, 255, size=(32, 64, 64, 3), dtype=np.uint8)
         >>> random_crop_op = c_vision.RandomCrop(32)
         >>> video_frames = random_crop_op(video_frames)
