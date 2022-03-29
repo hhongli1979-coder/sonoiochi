@@ -6,7 +6,7 @@ from functools import partial
 
 from .ds_partition import DSPartition as Partition
 from .multithread_operators import to_csv
-from .partition_operators import get_axis_repart_range, values, get_axis_split_points, reset_index
+from .partition_operators import get_axis_repart_range, values, get_axis_split_points
 
 import mindspore.pandas as mpd
 if mpd.config.concurrency == "multiprocess":

@@ -513,7 +513,13 @@ class EagerFrame(BaseFrame):
         if as_index:
             return EagerFrame(reduced_partitions)
         else:
-            output_partitions = self.ops.reset_index(reduced_partitions)
+            rows, cols = reduced_partitions.shape
+            output_partitions = np.ndarray(reduced_partitions.shape, dtype=object)
+            l_kwargs = {'drop': True}
+            for i in range(rows):
+                output_partitions[i, 0] = reduced_partitions[i, 0].apply(pandas.DataFrame.reset_index)
+                for j in range(1, cols):
+                    output_partitions[i, j] = reduced_partitions[i, j].apply(pandas.DataFrame.reset_index, **l_kwargs)
             return EagerFrame(output_partitions)
 
     def combine_fold(self, other_dataframe, orig_df_cols, orig_other_cols, fold_func, df_shapes):
