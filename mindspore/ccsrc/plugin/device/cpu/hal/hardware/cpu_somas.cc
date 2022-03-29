@@ -20,7 +20,7 @@
 namespace mindspore {
 namespace device {
 namespace cpu {
-bool CPUSomas::initialize() { return true; }
+bool CPUSomas::Initialize() { return true; }
 
 std::string CPUSomas::GetDeviceName() const { return "CPU"; }
 
@@ -30,11 +30,11 @@ size_t CPUSomas::GetAlignSize(size_t original_size) const {
   return aligned_size;
 }
 
-bool CPUSomas::GetEnableExecOrderFlag(const session::KernelGraph *graph) const { return false; }
+bool CPUSomas::GetDependExecOrderFlag(const session::KernelGraph *graph) const { return false; }
 
-bool CPUSomas::GetEnableSkipNopNodeFlag(const session::KernelGraph *graph) const { return false; }
+bool CPUSomas::GetSkipNopNodeFlag(const session::KernelGraph *graph) const { return false; }
 
-bool CPUSomas::InitDevSpecControlInfo(const session::KernelGraph *graph) { return true; }
+bool CPUSomas::InitDevSpecControlTensors(const session::KernelGraph *graph) { return true; }
 
 bool CPUSomas::DevSpecNodeProcess(const session::KernelGraph *graph) { return true; }
 

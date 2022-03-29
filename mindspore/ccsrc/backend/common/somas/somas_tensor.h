@@ -36,7 +36,7 @@ struct Lifetime {
 using lifetime_t = struct Lifetime;
 
 // Tensor type
-enum TensorType { kCommon, kOutputOnly, kWorkspace, kSummaryInput, kRefNodeInput, kRefNodeOutput, kControl, kUnknown };
+enum TensorType { kCommon, kWorkspace, kOutputOnly, kGraphOutput, kSummaryInput, kUnion, kControl, kUnknown };
 
 enum LifeLongType {
   kLifeLongNone,        // life time is from tensor start to tensor end

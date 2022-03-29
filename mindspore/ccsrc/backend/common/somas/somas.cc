@@ -68,11 +68,11 @@ constexpr auto kOffset = "offset";
 constexpr auto kCachedResultThreshold = 2000;
 
 std::map<TensorType, std::string> tensor_type_name_map = {{kCommon, "Common"},
-                                                          {kOutputOnly, "OutputOnly"},
                                                           {kWorkspace, "Workspace"},
+                                                          {kOutputOnly, "OutputOnly"},
+                                                          {kGraphOutput, "GraphOutput"},
                                                           {kSummaryInput, "SummaryInput"},
-                                                          {kRefNodeInput, "RefNodeInput"},
-                                                          {kRefNodeOutput, "RefNodeOutput"},
+                                                          {kUnion, "Union"},
                                                           {kControl, "Control"},
                                                           {kUnknown, "Unknown"}};
 
@@ -81,9 +81,62 @@ std::map<LifeLongType, std::string> life_long_name_map = {{kLifeLongNone, "LifeL
                                                           {kLifeLongGraphStart, "LifeLongGraphStart"},
                                                           {kLifeLongGraphEnd, "LifeLongGraphEnd"}};
 
+bool Somas::Assign(session::KernelGraph *graph) {
+  MS_LOG(INFO) << "Start Somas Assign for graph " << graph->graph_id();
+  auto ret = ConfigSomas(graph);
+  if (!ret) {
+    MS_LOG(EXCEPTION) << "Config Somas Failed.";
+  } else {
+    MS_LOG(INFO) << "Somas Configure success, configuration info: "
+                 << "\nDevice Name: " << device_name_ << "\nRun by execution order: " << depend_exec_order_
+                 << "\nEnable debug log: " << save_debug_info_ << "\nDebug log path: " << debug_info_path_
+                 << "\nSkip Nop Node: " << skip_nop_node_;
+  }
+
+  MS_LOG(INFO) << "Start Initialize SOMAS Model";
+  ret = InitSomasModel(graph);
+  if (!ret) {
+    MS_LOG(EXCEPTION) << "Somas modeling Failed for graph " << graph->graph_id();
+  }
+  MS_LOG(INFO) << "End Initialize SOMAS Model";
+
+  if (tensors_list_.empty()) {
+    MS_LOG(INFO) << "No Somas Tensor in graph " << graph->graph_id();
+    return true;
+  }
+
+  if (enable_cache_) {
+    ret = LoadSomasCache(graph);
+    if (ret) {
+      SaveSomasResultToGraph(graph);
+      GenGraphStatisticInfo();
+      return ret;
+    }
+  }
+
+  // Computing Conflict pairs
+  MS_LOG(INFO) << "Start Computing Conflict Matrix";
+  ComputeConflictMatrix();
+  MS_LOG(INFO) << "End Computing Conflict Matrix";
+
+  ret = Solve(graph);
+  if (!ret) {
+    MS_LOG(EXCEPTION) << "Somas Assign Failed.";
+  }
+  GenGraphStatisticInfo();
+  SaveSomasResultToGraph(graph);
+
+  if (enable_cache_) {
+    SaveSomasResult(graph);
+  }
+
+  MS_LOG(INFO) << "Somas Allocate end.";
+  return ret;
+}
+
 size_t Somas::GetCommunicationGapSize() const { return 0; }
 
-bool Somas::GetEnableSomasCacheFlag(const session::KernelGraph *graph) const {
+bool Somas::GetEnableCacheFlag(const session::KernelGraph *graph) const {
   bool enable_cache = true;
   constexpr size_t cache_node_size_threshold = 3000;
   if (graph->execution_order().size() < cache_node_size_threshold) {
@@ -92,7 +145,7 @@ bool Somas::GetEnableSomasCacheFlag(const session::KernelGraph *graph) const {
   return enable_cache;
 }
 
-std::pair<bool, std::string> Somas::GetSaveGraphsConfig() const {
+std::pair<bool, std::string> Somas::GetDebugConfig() const {
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
   auto enable_save_graphs = context_ptr->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG);
@@ -119,18 +172,19 @@ std::map<std::string, UnReuseType> Somas::GetUnReuseNodeName(const session::Kern
 }
 
 bool Somas::ConfigSomas(const session::KernelGraph *graph) {
-  auto ret = initialize();
+  auto ret = Initialize();
   if (!ret) {
     MS_LOG(ERROR) << "Somas Initialize failed. Please Check!!!";
+    return false;
   }
   device_name_ = GetDeviceName();
   communication_gap_size_ = GetCommunicationGapSize();
-  enable_skip_nop_node_ = GetEnableSkipNopNodeFlag(graph);
-  enable_cache_ = GetEnableSomasCacheFlag(graph);
-  enable_exec_order_ = GetEnableExecOrderFlag(graph);
-  auto save_graph_config = GetSaveGraphsConfig();
-  enable_save_graphs_ = save_graph_config.first;
-  save_graphs_path_ = save_graph_config.second;
+  skip_nop_node_ = GetSkipNopNodeFlag(graph);
+  enable_cache_ = GetEnableCacheFlag(graph);
+  depend_exec_order_ = GetDependExecOrderFlag(graph);
+  auto debug_config = GetDebugConfig();
+  save_debug_info_ = debug_config.first;
+  debug_info_path_ = debug_config.second;
   streams_groups_ = GetStreamGroupInfo(graph);
   un_reuse_node_type_.clear();
   auto device_un_reuse_type = GetUnReuseNodeType(graph);
@@ -141,53 +195,9 @@ bool Somas::ConfigSomas(const session::KernelGraph *graph) {
   return true;
 }
 
-bool Somas::Assign(session::KernelGraph *graph) {
-  MS_LOG(INFO) << "Somas Allocate start...";
-  auto ret = ConfigSomas(graph);
-  if (!ret) {
-    MS_LOG(EXCEPTION) << "Config Somas Failed.";
-  }
-
-  ret = InitSomasModel(graph);
-  if (!ret) {
-    MS_LOG(EXCEPTION) << "Somas modeling Failed.";
-  }
-
-  if (tensors_list_.empty()) {
-    MS_LOG(INFO) << "No Tensor for Somas";
-    return true;
-  }
-
-  ret = LoadSomasCache(graph);
-  if (ret) {
-    SaveSomasResultToGraph(graph);
-    GenGraphStatisticInfo();
-    return ret;
-  }
-
-  // Computing Conflict pairs
-  MS_LOG(INFO) << "Start Computing Conflict Pairs";
-  ComputeConflictPairs();
-  MS_LOG(INFO) << "End Computing Conflict Pairs";
-
-  ret = Assign(graph);
-  if (!ret) {
-    MS_LOG(EXCEPTION) << "Somas Assign Failed.";
-  }
-  SaveSomasResultToGraph(graph);
-  SaveSomasResult(graph);
-  GenGraphStatisticInfo();
-  MS_LOG(DEBUG) << "Somas Allocate end.";
-  return ret;
-}
-
 bool Somas::LoadSomasCache(const session::KernelGraph *graph) {
   MS_EXCEPTION_IF_NULL(graph);
   MS_LOG(DEBUG) << "Somas LoadSomasCache start...";
-  if (!enable_cache_) {
-    return false;
-  }
-
   bool ret = CalcSomasModelHash(graph);
   if (ret) {
     std::string filename = Common::GetCompilerCachePath() + "/somas_meta/somas_graph_" +
@@ -215,10 +225,6 @@ bool Somas::CalcSomasModelHash(const session::KernelGraph *graph) {
 
 bool Somas::SaveSomasResult(const session::KernelGraph *graph) {
   MS_EXCEPTION_IF_NULL(graph);
-  if (!enable_cache_) {
-    return true;
-  }
-
   nlohmann::json somas_json;
   somas_json[kGraphId] = graph->graph_id();
   somas_json[kHashId] = hash_id_;
@@ -226,7 +232,7 @@ bool Somas::SaveSomasResult(const session::KernelGraph *graph) {
   somas_json[kNodeSize] = nodes_list_.size();
   somas_json[kTensorSize] = tensors_list_.size();
   somas_json[kContiguousSize] = contiguous_tensors_list_.size();
-  somas_json[kRefNodeSize] = ref_node_constraints_.size();
+  somas_json[kRefNodeSize] = union_tensors_list_.size();
   somas_json[kStreamSize] = streams_list_.size();
   somas_json[kStreamGroupSize] = streams_groups_.size();
   std::vector<nlohmann::json> tensors_json;
@@ -338,8 +344,8 @@ bool Somas::VerifySomasResult(const session::KernelGraph *graph, const nlohmann:
     return false;
   }
 
-  if (ref_node_size != ref_node_constraints_.size()) {
-    MS_LOG(WARNING) << "Mismatch ref node size " << ref_node_size << " vs " << ref_node_constraints_.size();
+  if (ref_node_size != union_tensors_list_.size()) {
+    MS_LOG(WARNING) << "Mismatch ref node size " << ref_node_size << " vs " << union_tensors_list_.size();
     return false;
   }
 
@@ -416,13 +422,25 @@ bool Somas::UpdateTensorsOffset(const std::vector<nlohmann::json> &tensors_json)
 }
 
 bool Somas::InitSomasModel(const session::KernelGraph *graph) {
-  MS_LOG(DEBUG) << "Somas InitSomasTensors start...";
   MS_EXCEPTION_IF_NULL(graph);
-  InitBasicInfoFromGraph(graph);
-  InitDevSpecControlInfo(graph);
+  MS_EXCEPTION_IF_CHECK_FAIL(InitBasicInfoFromGraph(graph), "Init SOMAS basic info from graph failed.");
 
-  CommonSpecNodeProcess(graph);
-  DevSpecNodeProcess(graph);
+  MS_EXCEPTION_IF_CHECK_FAIL(InitDevSpecControlTensors(graph), "Init device special control tensors failed.");
+  if (save_debug_info_) {
+    std::string file_path = GetSaveGraphsPathName(
+      "/" + device_name_ + "_somas_device_control_info_" + std::to_string(graph->graph_id()) + ".ir", debug_info_path_);
+    DumpSomasInfoIR(file_path);
+  }
+
+  MS_EXCEPTION_IF_CHECK_FAIL(CommonSpecNodeProcess(graph), "Common special node process failed.");
+
+  MS_EXCEPTION_IF_CHECK_FAIL(DevSpecNodeProcess(graph), "Device specify special node process failed.");
+  if (save_debug_info_) {
+    std::string file_path = GetSaveGraphsPathName(
+      "/" + device_name_ + "_somas_device_spec_node_process_" + std::to_string(graph->graph_id()) + ".ir",
+      debug_info_path_);
+    DumpSomasInfoIR(file_path);
+  }
 
   UnReuseNodeProcess(graph);
   GraphOutputProcess(graph);
@@ -433,8 +451,8 @@ bool Somas::InitSomasModel(const session::KernelGraph *graph) {
   }
 
   MS_LOG(INFO) << "Created " << streams_list_.size() << " streams (" << streams_groups_.size() << " groups), "
-               << nodes_list_.size() << " nodes, " << tensors_list_.size() << " tensors, and "
-               << contiguous_tensors_list_.size() << " contiguous lists";
+               << nodes_list_.size() << " nodes, " << tensors_list_.size() << " tensors, " << union_tensors_list_.size()
+               << " union tensors lists, and " << contiguous_tensors_list_.size() << " contiguous tensors lists";
 
 #ifdef ENABLE_DUMP_IR
   SubModuleId module = SubModuleId::SM_OPTIMIZER;
@@ -444,16 +462,15 @@ bool Somas::InitSomasModel(const session::KernelGraph *graph) {
   (void)mindspore::RDR::RecordString(module, name, Offline());
 #endif
 
-  if (enable_save_graphs_) {
+  if (save_debug_info_) {
     std::string file_path = GetSaveGraphsPathName(
-      "/" + device_name_ + "_somas_pre_processed_info_" + std::to_string(graph->graph_id()) + ".ir", save_graphs_path_);
+      "/" + device_name_ + "_somas_pre_processed_info_" + std::to_string(graph->graph_id()) + ".ir", debug_info_path_);
     DumpSomasInfoIR(file_path);
 
     std::string offline_file_path = GetSaveGraphsPathName(
-      "/" + device_name_ + "_somas_offline_log_" + std::to_string(graph->graph_id()) + ".ir", save_graphs_path_);
+      "/" + device_name_ + "_somas_offline_log_" + std::to_string(graph->graph_id()) + ".ir", debug_info_path_);
     DumpOfflineIR(offline_file_path);
   }
-  MS_LOG(DEBUG) << "Somas InitSomasTensors end.";
   return true;
 }
 
@@ -472,7 +489,7 @@ void Somas::AddControlTensor(SomasNodePtr from, SomasNodePtr to) {
 }
 
 void Somas::AddControlTensorFromExecOrder(const session::KernelGraph *graph) {
-  // Loop to add edges within each stream (node order within stream)
+  // Loop to add control edges within each stream (node order within stream)
   for (const auto &stream : streams_list_) {
     MS_EXCEPTION_IF_NULL(stream);
     auto &nodes = stream->nodes_;
@@ -485,7 +502,7 @@ void Somas::AddControlTensorFromExecOrder(const session::KernelGraph *graph) {
     }
   }
 
-  // Loop to add edges from end to beginning of next group
+  // Loop to add control edges from end to beginning of next group
   for (const auto &group : streams_groups_) {
     for (size_t i = 1; i < group.size(); i++) {
       int64_t previous_stream = group[i - 1];
@@ -526,18 +543,25 @@ void Somas::AddControlTensorFromExecOrder(const session::KernelGraph *graph) {
   }
 }
 
-void Somas::InitControlInfo(const session::KernelGraph *graph) {
-  if (enable_exec_order_) {
+void Somas::InitControlTensors(const session::KernelGraph *graph) {
+  if (depend_exec_order_) {
     AddControlTensorFromExecOrder(graph);
   }
 }
 
-void Somas::CommonSpecNodeProcess(const session::KernelGraph *graph) {
+bool Somas::CommonSpecNodeProcess(const session::KernelGraph *graph) {
 #ifndef ENABLE_SECURITY
   SummaryInputProcess(graph);
 #endif
   RefNodeProcess(graph);
-  GenContiguousList(graph);
+  CommunicationNodeProcess(graph);
+  if (save_debug_info_) {
+    std::string file_path = GetSaveGraphsPathName(
+      "/" + device_name_ + "_somas_common_spec_node_process_" + std::to_string(graph->graph_id()) + ".ir",
+      debug_info_path_);
+    DumpSomasInfoIR(file_path);
+  }
+  return true;
 }
 
 void Somas::InitSomasStreamAndNode(const session::KernelGraph *graph) {
@@ -552,11 +576,15 @@ void Somas::InitSomasStreamAndNode(const session::KernelGraph *graph) {
   } else {
     kernel_cnodes = graph->execution_order();
   }
+
   for (size_t i = 0; i < kernel_cnodes.size(); i++) {
     auto kernel = kernel_cnodes[i];
     MS_EXCEPTION_IF_NULL(kernel);
     SomasStreamPtr stream;
-    auto stream_id = AnfAlgo::GetStreamId(kernel);
+    uint32_t stream_id = node_index;
+    if (depend_exec_order_) {
+      stream_id = AnfAlgo::GetStreamId(kernel);
+    }
     auto it = find_if(streams_list_.begin(), streams_list_.end(),
                       [stream_id](const SomasStreamPtr &s) { return s->GetId() == stream_id; });
     if (it == streams_list_.end()) {
@@ -598,15 +626,11 @@ void Somas::InitSomasOutputAndWorkspaceTensors(const session::KernelGraph *graph
     auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
     MS_EXCEPTION_IF_NULL(kernel_mod);
     auto output_sizes = kernel_mod->GetOutputSizeList();
-    auto index = 0;
+    size_t index = 0;
     for (const auto &size : output_sizes) {
       auto output_tensor_index = tensor_index;
       tensor_index++;
-      // Set all output tensor lifelong to true.
       size_t aligned_size = GetAlignSize(size);
-      if (AnfAlgo::OutputAddrExist(kernel, IntToSize(index))) {
-        aligned_size = 0;
-      }
       auto tensor =
         std::make_shared<SomasTensor>(output_tensor_index, node->GetId(), stream_id, size, aligned_size, kLifeLongNone);
       MS_EXCEPTION_IF_NULL(tensor);
@@ -630,9 +654,6 @@ void Somas::InitSomasOutputAndWorkspaceTensors(const session::KernelGraph *graph
       auto workspace_tensor_index = tensor_index;
       tensor_index++;
       size_t aligned_size = GetAlignSize(size);
-      if (AnfAlgo::WorkspaceAddrExist(kernel, IntToSize(index))) {
-        aligned_size = 0;
-      }
       SomasTensorPtr tensor = std::make_shared<SomasTensor>(workspace_tensor_index, node->GetId(), stream_id, size,
                                                             aligned_size, kLifeLongNone);
       MS_EXCEPTION_IF_NULL(tensor);
@@ -676,9 +697,10 @@ void Somas::InitCommonNodeInputs(const CNodePtr &kernel) {
     auto input_node = kernel->input(i + 1);
     MS_EXCEPTION_IF_NULL(input_node);
     session::KernelWithIndex prenode_index;
-    prenode_index = common::AnfAlgo::VisitKernelWithReturnType(input_node, 0, enable_skip_nop_node_);
+    prenode_index = common::AnfAlgo::VisitKernelWithReturnType(input_node, 0, skip_nop_node_);
     if (common::AnfAlgo::CheckPrimitiveType(prenode_index.first, prim::kPrimMakeTuple)) {
-      MS_LOG(EXCEPTION) << "Input node [" << input_node->DebugString() << "]'s input " << i << " is MakeTuple";
+      MS_LOG(EXCEPTION) << "Node " << node->scope_full_name_ << "'s input node [" << input_node->DebugString()
+                        << "]'s input " << i << " is MakeTuple";
     }
     MS_EXCEPTION_IF_NULL(prenode_index.first);
     if (!AnfUtils::IsRealCNodeKernel(prenode_index.first)) {
@@ -820,23 +842,24 @@ SomasParameterPtr Somas::GetSomasParameter(const AnfNodePtr &node, size_t index)
   }
 }
 
-void Somas::InitBasicInfoFromGraph(const session::KernelGraph *graph) {
+bool Somas::InitBasicInfoFromGraph(const session::KernelGraph *graph) {
   MS_EXCEPTION_IF_NULL(graph);
   InitSomasStreamAndNode(graph);
   InitSomasOutputAndWorkspaceTensors(graph);
   InitSomasInputTensors(graph);
-  InitControlInfo(graph);
+  InitControlTensors(graph);
 
 #ifdef ENABLE_DUMP_IR
   SubModuleId module = SubModuleId::SM_OPTIMIZER;
   std::string name = device_name_ + "_somas_initial_info." + std::to_string(graph->graph_id());
   (void)mindspore::RDR::RecordString(module, name, SomasInfo());
 #endif
-  if (enable_save_graphs_) {
+  if (save_debug_info_) {
     std::string file_path = GetSaveGraphsPathName(
-      "/" + device_name_ + "_somas_initial_info_" + std::to_string(graph->graph_id()) + ".ir", save_graphs_path_);
+      "/" + device_name_ + "_somas_initial_info_" + std::to_string(graph->graph_id()) + ".ir", debug_info_path_);
     DumpSomasInfoIR(file_path);
   }
+  return true;
 }
 
 #ifndef ENABLE_SECURITY
@@ -902,6 +925,7 @@ void Somas::GraphOutputProcess(const session::KernelGraph *graph) {
       if (output_index <= node->output_tensors_.size()) {
         auto &tensor = node->output_tensors_[output_index];
         tensor->aligned_size_ = 0;
+        tensor->type_ = kGraphOutput;
         count++;
       } else {
         MS_LOG(EXCEPTION) << "Graph's output node " << output_kernel->fullname_with_scope() << "'s output index"
@@ -914,7 +938,6 @@ void Somas::GraphOutputProcess(const session::KernelGraph *graph) {
   }
   MS_LOG(INFO) << "Set " << count << " graph output tensors' aligned size to 0.";
 }
-
 
 void Somas::RefNodeProcess(const session::KernelGraph *graph) {
   MS_EXCEPTION_IF_NULL(graph);
@@ -940,10 +963,11 @@ void Somas::RefNodeProcess(const session::KernelGraph *graph) {
         MS_EXCEPTION_IF_NULL(node);
         auto output_tensor = node->output_tensors_[out_index];
         MS_EXCEPTION_IF_NULL(output_tensor);
-        output_tensor->type_ = kRefNodeOutput;
+        output_tensor->type_ = kUnion;
         total_output_size += size;
 
         if (AnfUtils::IsRealCNodeKernel(origin_pair.first)) {
+          output_tensor->type_ = kUnion;
           auto ori_node = origin_pair.first->cast<CNodePtr>();
           auto ori_index = origin_pair.second;
           if (nodes_map_.find(ori_node.get()) == nodes_map_.end()) {
@@ -955,12 +979,12 @@ void Somas::RefNodeProcess(const session::KernelGraph *graph) {
           MS_EXCEPTION_IF_NULL(repeat_node);
           auto input_tensor = repeat_node->output_tensors_[ori_index];
           MS_EXCEPTION_IF_NULL(input_tensor);
-          input_tensor->type_ = kRefNodeInput;
+          input_tensor->type_ = kUnion;
           total_input_size += input_tensor->aligned_size_;
           std::vector<size_t> refnode_input_output;
           refnode_input_output.push_back(input_tensor->GetId());
           refnode_input_output.push_back(output_tensor->GetId());
-          ref_node_constraints_.push_back(refnode_input_output);
+          union_tensors_list_.push_back(refnode_input_output);
           MS_LOG(INFO) << "RefNode: input " << input_tensor->GetId() << " output " << output_tensor->GetId();
         }
       }
@@ -999,13 +1023,13 @@ void Somas::UnReuseNodeProcess(const session::KernelGraph *graph) {
     if (iter == full_name_type.end()) {
       continue;
     }
-    auto unreuse_type = iter->second;
-    MS_LOG(INFO) << "Set UnReuse Node in somas, Node:" << iter->first << ", UnReuse type:" << unreuse_type;
+    auto un_reuse_type = iter->second;
+    MS_LOG(INFO) << "Set UnReuse Node in somas, Node:" << iter->first << ", UnReuse type:" << un_reuse_type;
     auto key = kernel.get();
     auto somas_node = nodes_map_[key].at(0);
     MS_EXCEPTION_IF_NULL(somas_node);
     // input
-    if (unreuse_type == kUnReuseAll || unreuse_type == kUnReuseInput) {
+    if (un_reuse_type == kUnReuseAll || un_reuse_type == kUnReuseInput) {
       auto inputs = somas_node->input_tensors_;
       for (auto &input : inputs) {
         MS_EXCEPTION_IF_NULL(input);
@@ -1014,7 +1038,7 @@ void Somas::UnReuseNodeProcess(const session::KernelGraph *graph) {
     }
 
     // output
-    if (unreuse_type == kUnReuseAll || unreuse_type == kUnReuseOutput) {
+    if (un_reuse_type == kUnReuseAll || un_reuse_type == kUnReuseOutput) {
       auto outputs = somas_node->output_tensors_;
       MS_LOG(INFO) << "Output size of " << kernel->fullname_with_scope() << " is  " << outputs.size();
       for (auto &output : outputs) {
@@ -1024,7 +1048,7 @@ void Somas::UnReuseNodeProcess(const session::KernelGraph *graph) {
     }
 
     // workspace
-    if (unreuse_type == kUnReuseAll || unreuse_type == kUnReuseWorkspace) {
+    if (un_reuse_type == kUnReuseAll || un_reuse_type == kUnReuseWorkspace) {
       auto workspaces = somas_node->workspace_tensors_;
       for (auto &workspace : workspaces) {
         MS_EXCEPTION_IF_NULL(workspace);
@@ -1034,7 +1058,7 @@ void Somas::UnReuseNodeProcess(const session::KernelGraph *graph) {
   }
 }
 
-void Somas::GenContiguousList(const session::KernelGraph *graph) {
+void Somas::CommunicationNodeProcess(const session::KernelGraph *graph) {
   MS_EXCEPTION_IF_NULL(graph);
   for (const auto &node : nodes_list_) {
     MS_EXCEPTION_IF_NULL(node);
@@ -1044,12 +1068,14 @@ void Somas::GenContiguousList(const session::KernelGraph *graph) {
 
     // Contiguous input
     if ((!node->input_tensors_.empty()) && (!node->input_tensors_[0]->contiguous_)) {
+      // add gap for first and last input
       if (node->input_tensors_[0]->aligned_size_) {
         node->input_tensors_[0]->aligned_size_ += communication_gap_size_;
       }
       if (node->input_tensors_[node->input_tensors_.size() - 1]->aligned_size_) {
         node->input_tensors_[node->input_tensors_.size() - 1]->aligned_size_ += communication_gap_size_;
       }
+
       std::vector<size_t> inputs;
       for (const auto &input_tensor : node->input_tensors_) {
         MS_EXCEPTION_IF_NULL(input_tensor);
@@ -1066,12 +1092,14 @@ void Somas::GenContiguousList(const session::KernelGraph *graph) {
 
     // Contiguous output
     if ((!node->output_tensors_.empty()) && (!node->output_tensors_[0]->contiguous_)) {
+      // add gap for first and last output
       if (node->output_tensors_[0]->aligned_size_) {
         node->output_tensors_[0]->aligned_size_ += communication_gap_size_;
       }
       if (node->output_tensors_[node->output_tensors_.size() - 1]->aligned_size_) {
         node->output_tensors_[node->output_tensors_.size() - 1]->aligned_size_ += communication_gap_size_;
       }
+
       std::vector<size_t> outputs;
       for (const auto &output_tensor : node->output_tensors_) {
         MS_EXCEPTION_IF_NULL(output_tensor);
@@ -1088,7 +1116,7 @@ void Somas::GenContiguousList(const session::KernelGraph *graph) {
   }
 }
 
-void Somas::ComputeConflictPairs() {
+void Somas::ComputeConflictMatrix() {
   if (tensors_list_.empty()) {
     MS_LOG(INFO) << "No Tensor for Conflict computing";
     return;
@@ -1240,7 +1268,7 @@ void Somas::ComputeOneTensorConflicts(const std::shared_ptr<SomasTensor> &calc_t
 
 bool Somas::NodeSort(const SomasNodePtr &node1, const SomasNodePtr &node2) { return node1->GetId() < node2->GetId(); }
 
-bool Somas::Assign(const session::KernelGraph *graph) {
+bool Somas::Solve(const session::KernelGraph *graph) {
   MS_LOG(DEBUG) << "Somas Assign start...";
   if (tensors_list_.empty()) {
     MS_LOG(INFO) << "No Tensor for Assigner";
@@ -1331,6 +1359,13 @@ bool Somas::Assign(const session::KernelGraph *graph) {
 
   // Set mem_offset_ value by solver result
   mem_offset_ = static_cast<size_t>(somas_solver_->GetMaxOffset());
+
+  if (save_debug_info_) {
+    std::string file_path = GetSaveGraphsPathName(
+      "/" + device_name_ + "_somas_tensor_offset_" + std::to_string(graph->graph_id()) + ".ir", debug_info_path_);
+    DumpSomasInfoIR(file_path);
+  }
+
   MS_LOG(DEBUG) << "Somas Assign end.";
   return true;
 }
@@ -1415,7 +1450,7 @@ std::map<size_t, size_t> Somas::GetContiguousListContainRefTensor() {
 std::map<size_t, size_t> Somas::GetRefTensorsInContiguousList() {
   // key: refnode input value: refnode output
   std::map<size_t, size_t> ref_tensors_in_contiguous_map;
-  for (auto ref_node_list : ref_node_constraints_) {
+  for (auto ref_node_list : union_tensors_list_) {
     // Count contiguous tensors in ref list
     auto contiguous_in_ref_list = std::count_if(ref_node_list.begin(), ref_node_list.end(),
                                                 [this](size_t tid) { return tensors_map_[tid]->contiguous_; });
@@ -1456,7 +1491,7 @@ void Somas::UpdateRefTensorsOffset() {
   // Ref Node Postprocessing
   MS_LOG(INFO) << "\nStart Solving Postprocessing for Ref Node";
   // Set offset for rest of ref node list (ignored by solver due to ref node preprocessing)
-  for (auto ref_node_list : ref_node_constraints_) {
+  for (auto ref_node_list : union_tensors_list_) {
     for (size_t i = 1; i < ref_node_list.size(); ++i) {
       tensors_map_[ref_node_list[i]]->offset_ = tensors_map_[ref_node_list[0]]->offset_;
     }
@@ -1481,7 +1516,7 @@ void Somas::UpdateRefOverlapTensorsConflicts() {
 
 void Somas::UpdateRefTensorsConflict() {
   // Keep all constraints for first tensor in list
-  for (auto ref_node_list : ref_node_constraints_) {
+  for (auto ref_node_list : union_tensors_list_) {
     size_t tid_0 = ref_node_list[0];
     for (SomasTensorPtr tensor : tensors_list_) {
       if (reuse_matrix_[tid_0].IsBitTrue(tensor->GetId()) == false) {
@@ -1533,9 +1568,9 @@ std::string Somas::SomasInfo(bool calc_hash) const {
     oss << "\n";
   }
 
-  if (!ref_node_constraints_.empty()) {
+  if (!union_tensors_list_.empty()) {
     oss << "\n\nAll Ref Node Info:\n\n";
-    for (const auto &ref_in_out : ref_node_constraints_) {
+    for (const auto &ref_in_out : union_tensors_list_) {
       oss << "refnode input-output:";
       for (const auto &item : ref_in_out) {
         oss << "%" << item << "T ";
@@ -1665,7 +1700,7 @@ std::string Somas::Offline() const {
 
   for (auto tensor : tensors_list_) {
     MS_EXCEPTION_IF_NULL(tensor);
-    if (tensor->IsOutputOnly() || tensor->type_ == TensorType::kRefNodeOutput) {
+    if (tensor->IsOutputOnly() || tensor->type_ == TensorType::kUnion) {
       oss << "Somas EDGE ERROR src=n" << tensor->GetSourceNodeId() << ", srcstm=" << tensor->GetSourceStreamId()
           << ", dst=nc"
           << ", dststm=nc"

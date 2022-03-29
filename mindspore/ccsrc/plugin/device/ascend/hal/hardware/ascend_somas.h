@@ -26,18 +26,18 @@ using namespace somas;
 using namespace session;
 class AscendSomas : public Somas {
  private:
-  bool initialize() override;
+  bool Initialize() override;
   string GetDeviceName() const override;
   size_t GetCommunicationGapSize() const override;
   size_t GetAlignSize(size_t original_size) const override;
 
-  bool GetEnableExecOrderFlag(const KernelGraph *graph) const override;
-  bool GetEnableSkipNopNodeFlag(const KernelGraph *graph) const override;
+  bool GetDependExecOrderFlag(const KernelGraph *graph) const override;
+  bool GetSkipNopNodeFlag(const KernelGraph *graph) const override;
 
   std::vector<vector<uint32_t>> GetStreamGroupInfo(const KernelGraph *graph) const override;
   std::map<std::string, UnReuseType> GetUnReuseNodeType(const KernelGraph *graph) const override;
 
-  bool InitDevSpecControlInfo(const KernelGraph *graph) override;
+  bool InitDevSpecControlTensors(const KernelGraph *graph) override;
   bool DevSpecNodeProcess(const KernelGraph *graph) override;
 
   void InitSomasEventInfos();

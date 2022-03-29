@@ -21,7 +21,7 @@
 namespace mindspore {
 namespace device {
 namespace ascend {
-bool AscendSomas::initialize() { return true; }
+bool AscendSomas::Initialize() { return true; }
 
 std::string AscendSomas::GetDeviceName() const { return "Ascend"; }
 
@@ -38,7 +38,7 @@ size_t AscendSomas::GetAlignSize(size_t original_size) const {
   return aligned_size;
 }
 
-bool AscendSomas::GetEnableExecOrderFlag(const session::KernelGraph *graph) const {
+bool AscendSomas::GetDependExecOrderFlag(const session::KernelGraph *graph) const {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   auto task_sink = ms_context->get_param<bool>(MS_CTX_ENABLE_TASK_SINK);
@@ -49,7 +49,7 @@ bool AscendSomas::GetEnableExecOrderFlag(const session::KernelGraph *graph) cons
   }
 }
 
-bool AscendSomas::GetEnableSkipNopNodeFlag(const session::KernelGraph *graph) const {
+bool AscendSomas::GetSkipNopNodeFlag(const session::KernelGraph *graph) const {
   bool is_all_nop_node = opt::IsAllNopNode(graph);
   return !is_all_nop_node;
 }
@@ -68,7 +68,7 @@ std::map<std::string, UnReuseType> AscendSomas::GetUnReuseNodeType(const session
   return node_type;
 }
 
-bool AscendSomas::InitDevSpecControlInfo(const session::KernelGraph *graph) {
+bool AscendSomas::InitDevSpecControlTensors(const session::KernelGraph *graph) {
   InitSomasEventInfos();
   return true;
 }
@@ -147,12 +147,12 @@ void AscendSomas::NonTaskSplitProcess(const session::KernelGraph *graph) {
       }
       auto input_tensor = node->input_tensors_[0];
       MS_EXCEPTION_IF_NULL(input_tensor);
-      input_tensor->type_ = kRefNodeInput;
+      input_tensor->type_ = kUnion;
       refnode_input_output.push_back(input_tensor->GetId());
 
       for (auto &output_tensor : node->output_tensors_) {
         MS_EXCEPTION_IF_NULL(output_tensor);
-        output_tensor->type_ = kRefNodeOutput;
+        output_tensor->type_ = kUnion;
         refnode_input_output.push_back(output_tensor->GetId());
       }
       ref_node_constraints_.push_back(refnode_input_output);

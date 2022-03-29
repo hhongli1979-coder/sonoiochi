@@ -20,7 +20,7 @@
 namespace mindspore {
 namespace device {
 namespace gpu {
-bool GPUSomas::initialize() { return true; }
+bool GPUSomas::Initialize() { return true; }
 
 std::string GPUSomas::GetDeviceName() const { return "GPU"; }
 
@@ -30,11 +30,11 @@ size_t GPUSomas::GetAlignSize(size_t original_size) const {
   return aligned_size;
 }
 
-bool GPUSomas::GetEnableExecOrderFlag(const session::KernelGraph *graph) const { return false; }
+bool GPUSomas::GetDependExecOrderFlag(const session::KernelGraph *graph) const { return false; }
 
-bool GPUSomas::GetEnableSkipNopNodeFlag(const session::KernelGraph *graph) const { return false; }
+bool GPUSomas::GetSkipNopNodeFlag(const session::KernelGraph *graph) const { return false; }
 
-bool GPUSomas::InitDevSpecControlInfo(const session::KernelGraph *graph) { return true; }
+bool GPUSomas::InitDevSpecControlTensors(const session::KernelGraph *graph) { return true; }
 
 bool GPUSomas::DevSpecNodeProcess(const session::KernelGraph *graph) {
   MS_EXCEPTION_IF_NULL(graph);
@@ -54,24 +54,24 @@ bool GPUSomas::InplaceNodeProcess(const session::KernelGraph *graph) {
       auto input_tensors = node->input_tensors_;
       auto output_tensors = node->output_tensors_;
       std::vector<SomasTensorPtr> union_tensors;
-      union_tensors.insert(union_tensors.end(),input_tensors.begin(),input_tensors.end());
-      union_tensors.insert(union_tensors.end(),output_tensors.begin(),output_tensors.end());
+      union_tensors.insert(union_tensors.end(), input_tensors.begin(), input_tensors.end());
+      union_tensors.insert(union_tensors.end(), output_tensors.begin(), output_tensors.end());
       // check whether the union tensor already in other union tensors
-      for (auto &tensor: union_tensors) {
+      for (auto &tensor : union_tensors) {
         auto tensor_id = tensor->GetId();
-        for (auto &union_list:ref_node_constraints_) {
-          if(std::count(union_list.begin(), union_list.end(), tensor_id)) {
-            MS_LOG(EXCEPTION) << "Inplace node union Tensor " << tensor_id<< " already in other union tensor list.";
+        for (auto &union_list : union_tensors_list_) {
+          if (std::count(union_list.begin(), union_list.end(), tensor_id)) {
+            MS_LOG(EXCEPTION) << "Inplace node union Tensor " << tensor_id << " already in other union tensor list.";
           }
         }
       }
       std::vector<size_t> inplace_union_tensor_list;
-      for (auto &tensor: union_tensors) {
-        tensor->type_ = somas::kRefNodeInput;
+      for (auto &tensor : union_tensors) {
+        tensor->type_ = somas::kUnion;
         inplace_union_tensor_list.push_back(tensor->GetId());
       }
 
-      ref_node_constraints_.push_back(inplace_union_tensor_list);
+      union_tensors_list_.push_back(inplace_union_tensor_list);
     } else {
       MS_LOG(EXCEPTION) << "Can't find somas node for inplace node " << kernel->fullname_with_scope();
     }

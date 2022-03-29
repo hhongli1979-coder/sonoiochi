@@ -65,21 +65,21 @@ class Somas {
 
  private:
   // device implementation interface
-  virtual bool initialize() = 0;
+  virtual bool Initialize() = 0;
   virtual string GetDeviceName() const = 0;
   virtual size_t GetAlignSize(size_t original_size) const = 0;
   virtual size_t GetCommunicationGapSize() const;
 
-  virtual bool GetEnableSomasCacheFlag(const KernelGraph *graph) const;
+  virtual bool GetEnableCacheFlag(const KernelGraph *graph) const;
   virtual std::vector<vector<uint32_t>> GetStreamGroupInfo(const KernelGraph *graph) const;
-  virtual bool GetEnableExecOrderFlag(const KernelGraph *graph) const = 0;
-  virtual bool GetEnableSkipNopNodeFlag(const KernelGraph *graph) const = 0;
-  virtual std::pair<bool, std::string> GetSaveGraphsConfig() const;
+  virtual bool GetDependExecOrderFlag(const KernelGraph *graph) const = 0;
+  virtual bool GetSkipNopNodeFlag(const KernelGraph *graph) const = 0;
+  virtual std::pair<bool, std::string> GetDebugConfig() const;
 
   virtual std::map<std::string, UnReuseType> GetUnReuseNodeType(const KernelGraph *graph) const;
   virtual std::map<std::string, UnReuseType> GetUnReuseNodeName(const KernelGraph *graph) const;
 
-  virtual bool InitDevSpecControlInfo(const KernelGraph *graph) = 0;
+  virtual bool InitDevSpecControlTensors(const KernelGraph *graph) = 0;
   virtual bool DevSpecNodeProcess(const KernelGraph *graph) = 0;
   // end
 
@@ -87,11 +87,11 @@ class Somas {
   std::string device_name_{"SOMAS"};
   size_t communication_gap_size_{0};
 
-  size_t enable_exec_order_{false};
-  bool enable_skip_nop_node_{false};
+  size_t depend_exec_order_{false};
+  bool skip_nop_node_{false};
   bool enable_cache_{false};
-  bool enable_save_graphs_{false};
-  std::string save_graphs_path_;
+  bool save_debug_info_{false};
+  std::string debug_info_path_;
 
   std::map<std::string, UnReuseType> un_reuse_node_type_;
   std::map<std::string, UnReuseType> un_reuse_node_name_;
@@ -127,7 +127,7 @@ class Somas {
   size_t lifelong_end_total_size_{0};
 
   bool InitSomasModel(const session::KernelGraph *graph);
-  void InitBasicInfoFromGraph(const session::KernelGraph *graph);
+  bool InitBasicInfoFromGraph(const session::KernelGraph *graph);
   void InitSomasStreamAndNode(const session::KernelGraph *graph);
   void InitSomasOutputAndWorkspaceTensors(const session::KernelGraph *graph);
   void InitSomasInputTensors(const session::KernelGraph *graph);
@@ -137,11 +137,11 @@ class Somas {
 #endif
   void RefNodeProcess(const session::KernelGraph *graph);
   void UnReuseNodeProcess(const session::KernelGraph *graph);
-  void GenContiguousList(const session::KernelGraph *graph);
+  void CommunicationNodeProcess(const session::KernelGraph *graph);
 
-  void ComputeConflictPairs();
+  void ComputeConflictMatrix();
 
-  bool Assign(const session::KernelGraph *graph);
+  bool Solve(const session::KernelGraph *graph);
 
   std::string Offline() const;
   void DumpOfflineIR(const string filename) const;
@@ -151,7 +151,7 @@ class Somas {
   SomasParameterPtr GetSomasParameter(const AnfNodePtr &node, size_t index);
   SomasParameterPtr CreateSomasParameter(const AnfNodePtr &node, size_t index);
   void InitCommonNodeInputs(const CNodePtr &kernel);
-  void InitAtomicCleanInputs(bool is_all_nop_node, const CNodePtr &kernel);
+  void InitAtomicCleanInputs(bool enable_fusion_clear, const CNodePtr &kernel);
   void ComputeOneTensorConflicts(const std::shared_ptr<SomasTensor> &calc_tensor,
                                  const std::vector<SomasTensorPtr> &all_tensors_list,
                                  const vector<DynamicBitSet> &nodes_dependency,
@@ -179,8 +179,8 @@ class Somas {
   SomasStreamPtr GetSomasStream(size_t stream_id) const;
   SomasNodePtr GetSomasNode(size_t node_id) const;
   bool ConfigSomas(const KernelGraph *graph);
-  void InitControlInfo(const KernelGraph *graph);
-  void CommonSpecNodeProcess(const KernelGraph *graph);
+  void InitControlTensors(const KernelGraph *graph);
+  bool CommonSpecNodeProcess(const KernelGraph *graph);
   std::pair<size_t, size_t> GetNodeOutputOffsetAndAlignedSize(const AnfNodePtr &node, size_t index) const;
   std::pair<size_t, size_t> GetNodeWorkSpaceOffsetAndAlignedSize(const AnfNodePtr &node, size_t index) const;
   bool SaveSomasResultToGraph(session::KernelGraph *graph);
@@ -196,7 +196,7 @@ class Somas {
   mindspore::HashMap<size_t, SomasTensorPtr> tensors_map_;
   std::map<void *, std::vector<SomasNodePtr>> nodes_map_;
 
-  std::vector<vector<size_t>> ref_node_constraints_;
+  std::vector<vector<size_t>> union_tensors_list_;
   std::vector<vector<size_t>> contiguous_tensors_list_;
   void AddControlTensor(SomasNodePtr from, SomasNodePtr to);
   void AddControlTensorFromExecOrder(const KernelGraph *graph);
