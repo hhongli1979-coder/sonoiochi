@@ -52,6 +52,7 @@
 #include "frontend/parallel/ops_info/select_info.h"
 #include "frontend/parallel/ops_info/gathernd_info.h"
 #include "frontend/parallel/ops_info/topk_info.h"
+#include "frontend/parallel/ops_info/scatter_nd_ops_info.h"
 #include "frontend/parallel/ops_info/scatter_update_info.h"
 #include "frontend/parallel/ops_info/virtual_output_info.h"
 #include "frontend/parallel/ops_info/conv2d_info.h"
