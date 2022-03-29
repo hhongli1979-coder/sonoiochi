@@ -88,6 +88,22 @@ def get_bprop_sparse_tensor_dense_matmul(self):
         return zeros_like(indices), values_grad, zeros_like(dense_shape), dense_grad
     return bprop
 
+@bprop_getters.register(P.SparseMatMul)
+def get_bprop_sparse_matmul(self):
+    """Generate bprop for SparseMatMul"""
+    sparse_mat_mul = P.SparseMatMul
+
+    def bprop(indices, values, dense_shape, dense, out, dout):
+        dense_grad = sparse_mat_mul(indices, values, dense_shape, dout)
+        perm = (1, 0)
+        rows = indices[:, 0]
+        cols = indices[:, 1]
+        parts_a = F.gather(dout, rows, 0)
+        parts_b = F.gather(dense, cols, 0)
+        values_grad = F.reduce_sum(parts_a * parts_b, 1)
+        return zeros_like(indices), values_grad, zeros_like(dense_shape), dense_grad
+    return bprop
+
 
 @bprop_getters.register(_csr_ops.CSRReduceSum)
 def get_bprop_csr_reduce_sum(self):
