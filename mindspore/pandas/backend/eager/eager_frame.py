@@ -180,8 +180,10 @@ class EagerFrame(BaseFrame):
             try:
                 if isinstance(columns, (list, np.ndarray, pandas.Index, pandas.Series, mpd.Series)):
                     columns_ids = all_columns.get_indexer_for(columns)
-                    original_columns_ids = columns_ids.copy()
-                    columns_ids.sort()
+                    columns_ids = np.array(columns_ids, dtype=np.int64)
+                    columns_ids = np.sort(columns_ids)
+                    # original_columns_ids = columns_ids.copy()
+                    # columns_ids.sort()
                 elif hashable(columns):
                     all_columns_list = all_columns.to_list()
                     columns_ids = [all_columns_list.index(columns)]
@@ -201,14 +203,18 @@ class EagerFrame(BaseFrame):
         try:
             if isinstance(indices, (list, np.ndarray, pandas.Index, pandas.Series, mpd.Series)):
                 indices_ids = all_indices.get_indexer_for(indices)
-                original_indices_ids = indices_ids.copy()
-                indices_ids.sort()
+                indices_ids = np.array(indices_ids, dtype=np.int64)
+                indices_ids = np.sort(indices_ids)
+                # original_indices_ids = indices_ids.copy()
+                # indices_ids.sort()
             elif hashable(indices):
                 indices_ids = all_indices.get_indexer_for(indices)
+            elif isinstance(indices, slice):
+                indices_ids = indices
+            output_eagerframe = self.mask(indices_ids, None)
+            return output_eagerframe
         except TypeError:
             print(f'type {type(indices)} is not a supported index type')
-        output_eagerframe = self.mask(indices_ids, None)
-        return output_eagerframe
 
     def map(self, map_func, fuse=False, pass_coord=False):
         if self.partitions.shape == (1,1):
@@ -320,17 +326,97 @@ class EagerFrame(BaseFrame):
         row_lengths = [part.num_rows for part in self.partitions[:, 0]]
         return row_lengths
 
-    def get_dict_of_partition_index(self, axis, indices):
+    def get_dict_of_partition_index(self, axis, indices, are_indices_sorted=False):
         ###NOTE: reference of Modin source code
         """
         Parameters:
         axis (int, {0 or 1}): get indices along the rows or columns (0 - rows, 1 - columns)
         indices (list-like): the global indices to convert
         """
-        # Sort and convert negative indices to positive
-        indices = np.sort(
-            [i if i >= 0 else max(0, len(self.axes[axis]) + i) for i in indices]
-        )
+        # TODO: Support handling of slices with specified 'step'. For now, converting them into a range
+        if isinstance(indices, slice) and (
+            indices.step is not None and indices.step != 1
+        ):
+            indices = range(*indices.indices(len(self.axes[axis])))
+        # Fasttrack slices
+        if isinstance(indices, slice) or (is_range_like(indices) and indices.step == 1):
+            # Converting range-like indexer to slice
+            indices = slice(indices.start, indices.stop, indices.step)
+            if is_full_grab_slice(indices, sequence_len=len(self.axes[axis])):
+                return OrderedDict(
+                    zip(
+                        range(self.partitions.shape[axis]),
+                        [slice(None)] * self.partitions.shape[axis],
+                    )
+                )
+            # Empty selection case
+            if indices.start == indices.stop and indices.start is not None:
+                return OrderedDict()
+            if indices.start is None or indices.start == 0:
+                last_part, last_idx = list(
+                    self.get_dict_of_partition_index(axis, [indices.stop]).items()
+                )[0]
+                dict_of_slices = OrderedDict(
+                    zip(range(last_part), [slice(None)] * last_part)
+                )
+                dict_of_slices.update({last_part: slice(last_idx[0])})
+                return dict_of_slices
+            elif indices.stop is None or indices.stop >= len(self.axes[axis]):
+                first_part, first_idx = list(
+                    self.get_dict_of_partition_index(axis, [indices.start]).items()
+                )[0]
+                dict_of_slices = OrderedDict({first_part: slice(first_idx[0], None)})
+                num_partitions = np.size(self.partitions, axis=axis)
+                part_list = range(first_part + 1, num_partitions)
+                dict_of_slices.update(
+                    OrderedDict(zip(part_list, [slice(None)] * len(part_list)))
+                )
+                return dict_of_slices
+            else:
+                first_part, first_idx = list(
+                    self.get_dict_of_partition_index(axis, [indices.start]).items()
+                )[0]
+                last_part, last_idx = list(
+                    self.get_dict_of_partition_index(axis, [indices.stop]).items()
+                )[0]
+                if first_part == last_part:
+                    return OrderedDict({first_part: slice(first_idx[0], last_idx[0])})
+                else:
+                    if last_part - first_part == 1:
+                        return OrderedDict(
+                            # TODO: it might not maintain the order
+                            {
+                                first_part: slice(first_idx[0], None),
+                                last_part: slice(None, last_idx[0]),
+                            }
+                        )
+                    else:
+                        dict_of_slices = OrderedDict(
+                            {first_part: slice(first_idx[0], None)}
+                        )
+                        part_list = range(first_part + 1, last_part)
+                        dict_of_slices.update(
+                            OrderedDict(zip(part_list, [slice(None)] * len(part_list)))
+                        )
+                        dict_of_slices.update({last_part: slice(None, last_idx[0])})
+                        return dict_of_slices
+        if isinstance(indices, list):
+            # Converting python list to numpy for faster processing
+            indices = np.array(indices, dtype=np.int64)
+        negative_mask = np.less(indices, 0)
+        has_negative = np.any(negative_mask)
+        if has_negative:
+            # We're going to modify 'indices' inplace in a numpy way, so doing a copy/converting indices to numpy.
+            indices = (
+                indices.copy()
+                if isinstance(indices, np.ndarray)
+                else np.array(indices, dtype=np.int64)
+            )
+            indices[negative_mask] = indices[negative_mask] % len(self.axes[axis])
+        # If the `indices` array was modified because of the negative indices conversion
+        # then the original order was broken and so we have to sort anyway:
+        if has_negative or not are_indices_sorted:
+            indices = np.sort(indices)
         if axis == 0:
             bins = np.array(self.get_row_lengths_of_partitions())
         else:
