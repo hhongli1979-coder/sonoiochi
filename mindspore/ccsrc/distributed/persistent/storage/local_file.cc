@@ -26,7 +26,7 @@
 #include "utils/convert_utils_base.h"
 #include "utils/file_utils.h"
 #include "utils/log_adapter.h"
-#include "utils/utils.h"
+#include "include/common/utils/utils.h"
 #include "distributed/persistent/storage/constants.h"
 
 namespace mindspore {
@@ -48,7 +48,7 @@ void LocalFile::Write(const std::vector<InputData> &inputs, const DirtyInfo &dir
     TransformDirtyInfoToBlockIndices(dirty_info, &block_indices);
 
     for (const auto &block_index : block_indices) {
-      WriteOneBlockFile(block_index, inputs);
+      WriteOneBlockFile(IntToSize(block_index), inputs);
     }
     return;
   }

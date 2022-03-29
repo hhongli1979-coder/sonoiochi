@@ -49,8 +49,8 @@ class GPUDeviceContext : public DeviceContext {
   void *AllocateMemory(size_t size) const override;
   void FreeMemory(void *const ptr) const override;
 
-  DeviceAddressPtr CreateDeviceAddress(void *const device_ptr, size_t device_size, const string &format,
-                                       TypeId type_id) const override;
+  DeviceAddressPtr CreateDeviceAddress(void *const device_ptr, size_t device_size, const string &format, TypeId type_id,
+                                       const ShapeVector &shape = ShapeVector()) const override;
   DeviceAddressType GetDeviceAddressType() const override { return DeviceAddressType::kGPU; }
 
   // Optimize the kernel graph for graph mode.
@@ -66,7 +66,7 @@ class GPUDeviceContext : public DeviceContext {
 
   bool LaunchKernel(const CNodePtr &kernel, const std::vector<AddressPtr> &inputs,
                     const std::vector<AddressPtr> &workspace, const std::vector<AddressPtr> &outputs,
-                    bool is_dynamic_shape = false) const override;
+                    bool is_dynamic_shape) const override;
 
   bool SyncStream(size_t stream_id = 0) const override;
 
@@ -77,6 +77,10 @@ class GPUDeviceContext : public DeviceContext {
   std::shared_ptr<Bucket> CreateBucket(uint32_t bucket_id, uint32_t bucket_size) const override;
 
   bool LoadCollectiveCommLib() override;
+
+  void PreprocessBeforeRunGraph(const KernelGraphPtr &graph) const override;
+
+  bool LaunchCustomFunc(const AnfNodePtr &kernel) const override;
 
  private:
   DISABLE_COPY_AND_ASSIGN(GPUDeviceContext);

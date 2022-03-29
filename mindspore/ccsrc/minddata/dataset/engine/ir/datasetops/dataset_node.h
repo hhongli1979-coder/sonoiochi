@@ -102,7 +102,9 @@ constexpr char kImageFolderNode[] = "ImageFolderDataset";
 constexpr char kIMDBNode[] = "IMDBDataset";
 constexpr char kIWSLT2016Node[] = "IWSLT2016Dataset";
 constexpr char kIWSLT2017Node[] = "IWSLT2017Dataset";
+constexpr char kKITTINode[] = "KITTIDataset";
 constexpr char kKMnistNode[] = "KMnistDataset";
+constexpr char kLFWNode[] = "LFWDataset";
 constexpr char kLibriTTSNode[] = "LibriTTSDataset";
 constexpr char kLJSpeechNode[] = "LJSpeechDataset";
 constexpr char kLSUNNode[] = "LSUNDataset";
@@ -110,6 +112,7 @@ constexpr char kManifestNode[] = "ManifestDataset";
 constexpr char kMindDataNode[] = "MindDataDataset";
 constexpr char kMnistNode[] = "MnistDataset";
 constexpr char kMulti30kNode[] = "Multi30kDataset";
+constexpr char kOmniglotNode[] = "OmniglotDataset";
 constexpr char kPennTreebankNode[] = "PennTreebankDataset";
 constexpr char kPhotoTourNode[] = "PhotoTourDataset";
 constexpr char kPlaces365Node[] = "Places365Dataset";
@@ -302,6 +305,9 @@ class DatasetNode : public std::enable_shared_from_this<DatasetNode> {
   /// \brief Getter of the number of workers
   int32_t NumWorkers() const { return num_workers_; }
 
+  /// \brief Getter of the connector queue size
+  int32_t ConnectorQueueSize() { return connector_que_size_; }
+
   /// \brief Getter of dataset cache
   std::shared_ptr<DatasetCache> GetDatasetCache() { return cache_; }
 
@@ -309,6 +315,8 @@ class DatasetNode : public std::enable_shared_from_this<DatasetNode> {
   /// \param[in] num_workers The number of threads in this operator
   /// \return Shared pointer to the original object
   std::shared_ptr<DatasetNode> SetNumWorkers(int32_t num_workers);
+
+  std::shared_ptr<DatasetNode> SetConnectorQueueSize(int32_t connector_queue_size);
 
   /// \brief Setter function for DatasetCache
   /// \param[in] cache Shared pointer to DatasetCache

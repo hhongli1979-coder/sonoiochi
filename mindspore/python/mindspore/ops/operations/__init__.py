@@ -19,16 +19,18 @@ Primitive operator classes.
 A collection of operators to build neural networks or to compute functions.
 """
 
+from ..function.array_func import (unique)
 from . import _quant_ops
 from ._embedding_cache_ops import (CacheSwapTable, UpdateCache, MapCacheIdx, SubAndFilter,
                                    MapUniform, DynamicAssign, PadAndShift)
-from ._inner_ops import (MatmulDDS, DSDMatmul, NonZero)
+from ._inner_ops import (FillV2, MatmulDDS, DSDMatmul, NonZero)
 from ._quant_ops import *
 from ._thor_ops import (CusBatchMatMul, CusCholeskyTrsm, CusFusedAbsMax1, CusImg2Col, CusMatMulCubeDenseLeft,
                         CusMatMulCubeFraczRightMul, CusMatMulCube, CusMatrixCombine, CusTranspose02314,
                         CusMatMulCubeDenseRight, CusMatMulCubeFraczLeftCast, Im2Col, NewIm2Col,
                         LoadIm2Col, UpdateThorGradient, Cholesky, CholeskyTrsm,
                         DetTriangle, ProdForceSeA)
+from ._ms_hybrid import (ms_hybrid)
 from .array_ops import (Argmax, Argmin, Cast, Concat, Pack, Stack, Unpack, Unstack,
                         Diag, DiagPart, DType, ExpandDims, Eye,
                         Fill, Ones, Zeros, GatherNd, GatherV2, Gather, SparseGatherV2, InvertPermutation,
@@ -126,6 +128,7 @@ from .sponge_update_ops import (ConstrainForceCycleWithVirial, RefreshUintCrd, L
                                 ConstrainForceVirial, ConstrainForce, Constrain)
 
 __all__ = [
+    'unique',
     'HSVToRGB',
     'CeLU',
     'Ger',
@@ -169,6 +172,7 @@ __all__ = [
     'Conv3D',
     'Conv2DTranspose',
     'Conv3DTranspose',
+    'FillV2',
     'Flatten',
     'MaxPoolWithArgmax',
     'BNTrainingReduce',
@@ -585,6 +589,11 @@ __sponge__ = [
     "Constrain",
 ]
 
+__custom__ = [
+    "ms_hybrid",
+]
+
 __all__.extend(__sponge__)
+__all__.extend(__custom__)
 
 __all__.sort()

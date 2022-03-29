@@ -18,14 +18,14 @@
 #define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP16_GRAD_CONVOLUTION_FP16_GRAD_INPUT_H_
 
 #include <vector>
-#include "src/inner_kernel.h"
+#include "src/lite_kernel.h"
 
 namespace mindspore::kernel {
-class ConvolutionGradInputCPUKernelFp16 : public InnerKernel {
+class ConvolutionGradInputCPUKernelFp16 : public LiteKernel {
  public:
   explicit ConvolutionGradInputCPUKernelFp16(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
                                              const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx)
-      : InnerKernel(parameter, inputs, outputs, ctx) {}
+      : LiteKernel(parameter, inputs, outputs, ctx) {}
   ~ConvolutionGradInputCPUKernelFp16() override {}
 
   int Prepare() override;
@@ -37,7 +37,7 @@ class ConvolutionGradInputCPUKernelFp16 : public InnerKernel {
   size_t ws_size_ = 0;
   size_t mat_alloc_ = 0;
   bool do_img2col_ = true;
-  bool do_dw_ = false;
+  bool do_dw_fp16_ = false;
   const int chunk_ = C16NUM;
 };
 }  // namespace mindspore::kernel

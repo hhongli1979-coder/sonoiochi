@@ -355,6 +355,13 @@ class _AutoParallelContext:
             ValueError: If parallel mode is not supported.
         """
         self.check_context_handle()
+        run_mode = context.get_context("mode")
+        if run_mode == context.PYNATIVE_MODE and parallel_mode not in (
+                context.ParallelMode.DATA_PARALLEL, context.ParallelMode.STAND_ALONE,
+                context.ParallelMode.AUTO_PARALLEL):
+            raise ValueError(f"Pynative Only support STAND_ALONE, DATA_PARALLEL and AUTO_PARALLEL under shard function"
+                             f"for ParallelMode, "
+                             f"but got {parallel_mode.upper()}.")
         ret = self._context_handle.set_parallel_mode(parallel_mode)
         if ret is False:
             raise ValueError("The context configuration parameter 'parallel_mode' only support 'stand_alone', "
@@ -379,7 +386,8 @@ class _AutoParallelContext:
         ret = self._context_handle.set_strategy_search_mode(search_mode)
         if ret is False:
             raise ValueError("The context configuration parameter 'auto_parallel_search_mode' only support "
-                             "'recursive_programming' and 'dynamic_programming', but got the value : {}."
+                             "'recursive_programming', 'dynamic_programming' and 'sharding_propagation', "
+                             "but got the value: {}."
                              .format(search_mode))
 
     def get_strategy_search_mode(self):
@@ -401,7 +409,8 @@ class _AutoParallelContext:
         ret = self._context_handle.set_strategy_search_mode(search_mode)
         if ret is False:
             raise ValueError("The context configuration parameter 'search_mode' only support "
-                             "'recursive_programming' and 'dynamic_programming', but got the value : {}."
+                             "'recursive_programming', 'dynamic_programming' and 'sharding_propagation', "
+                             "but got the value: {}."
                              .format(search_mode))
 
     def get_auto_parallel_search_mode(self):
@@ -757,7 +766,7 @@ class _AutoParallelContext:
         return self._context_handle.get_enable_parallel_optimizer()
 
     def set_parallel_optimizer_config(self, parallel_optimizer_config):
-        """
+        r"""
         Set the configure for parallel optimizer. The configure provides more detailed behavior control about parallel
         training when parallel optimizer is enabled.
         Currently it supports the key `gradient_accumulation_shard`. The configure will be effective
@@ -775,9 +784,10 @@ class _AutoParallelContext:
                                                  This configuration is effective only when the model runs on pipeline
                                                  training or gradient accumulation with data parallel.
 
-            - parallel_optimizer_threshold(int): Set the threshold of parallel optimizer. When parallel optimizer
-                                                 is enabled, parameters with size smaller than this threshold will
-                                                 not be sharded across the devices. Unit: KB. Default: 64.
+            - parallel_optimizer_threshold(int): Set the threshold of parallel optimizer. When parallel optimizer is
+                                                 enabled, parameters with size smaller than this threshold will not be
+                                                 sharded across the devices. Parameter size = shape[0] \* ... \*
+                                                 shape[n] \* size(dtype). Non-negative. Unit: KB. Default: 64.
         """
         self.check_context_handle()
         grad_shard_name = _ParallelOptimizerConfig.GRADIENT_ACCUMULATION_SHARD
@@ -789,7 +799,7 @@ class _AutoParallelContext:
                 parallel_optimizer_config[grad_shard_name])
 
         if threshold_name in parallel_optimizer_config:
-            Validator.check_positive_int(
+            Validator.check_non_negative_int(
                 parallel_optimizer_config[threshold_name])
             self._context_handle.set_parallel_optimizer_threshold(
                 parallel_optimizer_config[threshold_name])

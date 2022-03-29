@@ -18,6 +18,7 @@
 #include <vector>
 #include <string>
 #include "backend/common/session/anf_runtime_algorithm.h"
+#include "include/common/utils/anfalgo.h"
 #include "kernel/common_utils.h"
 #include "common/graph_kernel/graph_kernel_helper.h"
 
@@ -32,8 +33,8 @@ void UpdateBuildInfo(const AnfNodePtr &matmul_node, const AnfNodePtr &cast_node)
   input_types.push_back(cast_types.front());
   std::vector<std::string> output_formats = AnfAlgo::GetAllOutputFormats(matmul_node);
   std::vector<TypeId> output_types = AnfAlgo::GetAllOutputDeviceTypes(matmul_node);
-  auto graph_sel_info =
-    BuildSelectKernelBuildInfo(input_formats, input_types, output_formats, output_types, matmul_node);
+  auto graph_sel_info = BuildSelectKernelBuildInfo(input_formats, input_types, output_formats, output_types,
+                                                   AnfAlgo::GetProcessor(matmul_node));
   AnfAlgo::SetSelectKernelBuildInfo(graph_sel_info, matmul_node.get());
 }
 
@@ -98,8 +99,8 @@ bool CastMatmulFusion::Run(const FuncGraphPtr &func_graph) {
   auto changed = false;
   auto nodes = TopoSort(func_graph->get_return());
   for (auto node : nodes) {
-    if (!AnfAlgo::IsGraphKernel(node)) continue;
-    auto graph_kernel_fg = AnfAlgo::GetCNodeFuncGraphPtr(node);
+    if (!common::AnfAlgo::IsGraphKernel(node)) continue;
+    auto graph_kernel_fg = common::AnfAlgo::GetCNodeFuncGraphPtr(node);
     MS_EXCEPTION_IF_NULL(graph_kernel_fg);
     changed = DoFuse(graph_kernel_fg) || changed;
   }

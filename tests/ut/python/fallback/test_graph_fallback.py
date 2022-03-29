@@ -13,6 +13,7 @@
 # limitations under the License.
 # ============================================================================
 """ test graph fallback """
+import functools
 import pytest
 import numpy as np
 
@@ -23,6 +24,7 @@ from mindspore.ops import functional as F
 from mindspore.nn.probability import distribution
 import mindspore.common.dtype as mstype
 import mindspore.common._monad as monad
+import mindspore.scipy.linalg as alg
 
 context.set_context(mode=context.GRAPH_MODE)
 
@@ -226,114 +228,19 @@ def test_context():
     print(out)
 
 
-def test_self_attr():
+def test_scipy_module():
     """
     Feature: JIT Fallback
-    Description: Test self.attr in graph.
+    Description: Test scipy module in graph.
     Expectation: No exception.
     """
     class Network(nn.Cell):
-        def __init__(self):
-            super(Network, self).__init__()
-            self.dim = 1
-
         def construct(self, x):
-            batch = x.shape[0]
-            one = Tensor(np.ones([batch, self.dim]), mstype.float16)
-            return one * x
+            return alg.eigh(x)
 
     net = Network()
-    x = Tensor([1, 2], mstype.float32)
+    x = Tensor([[2, 0, 0, 0], [0, 1, 0, 0], [0, 0, 2, 0], [0, 0, 0, 1]])
     out = net(x)
-    print(out)
-
-
-def test_self_attr_2():
-    """
-    Feature: JIT Fallback
-    Description: Test self.attr in graph.
-    Expectation: No exception.
-    """
-    class Network(nn.Cell):
-        def __init__(self, fn):
-            super(Network, self).__init__()
-            self.fn = fn
-
-        def construct(self):
-            x = np.array([1, 2, 3])
-            y = np.array([3, 4, 5])
-            out = Tensor(self.fn(x, y))
-            return out
-
-    def fn(x, y):
-        return x + y
-
-    net = Network(fn)
-    out = net()
-    print(out)
-
-
-def test_self_attr_3():
-    """
-    Feature: JIT Fallback
-    Description: Test self.attr in graph.
-    Expectation: No exception.
-    """
-    class Network(nn.Cell):
-        def __init__(self):
-            super(Network, self).__init__()
-            self.value = [2, 2, 3]
-
-        def construct(self):
-            x = np.array(self.value.count(2))
-            return Tensor(x)
-
-    net = Network()
-    out = net()
-    print(out)
-
-
-def test_self_method():
-    """
-    Feature: JIT Fallback
-    Description: Test self.method in graph.
-    Expectation: No exception.
-    """
-    class Network(nn.Cell):
-        def construct(self):
-            x = np.array([1, 2, 3])
-            y = np.array([3, 4, 5])
-            out = Tensor(self.fn(x, y))
-            return out
-
-        def fn(self, x, y):
-            return x + y
-
-    net = Network()
-    out = net()
-    print(out)
-
-
-@pytest.mark.skip(reason='Not support in graph jit fallback feature yet')
-def test_self_method_2():
-    """
-    Feature: JIT Fallback
-    Description: Test self.method in graph.
-    Expectation: No exception.
-    """
-    class Network(nn.Cell):
-        def construct(self):
-            x = np.array([1, 2, 3])
-            y = np.array([3, 4, 5])
-            z = self.fn(x, y)
-            out = Tensor(z)
-            return out
-
-        def fn(self, x, y):
-            return x + y
-
-    net = Network()
-    out = net()
     print(out)
 
 
@@ -366,3 +273,22 @@ def test_probability_cauchy():
 
     net = CauchyProb(loc, scale)
     net(Tensor(value), Tensor(loc_a), Tensor(scale_a))
+
+
+def test_third_party_module_functools():
+    """
+    Feature: JIT Fallback
+    Description: functools is a python built-in module and does not perform JIT Fallback.
+    Expectation: No exception.
+    """
+    class ModuleNet(nn.Cell):
+        def construct(self, x, y):
+            func = functools.partial(add_func, x)
+            out = func(y)
+            return out
+
+    x = Tensor([1, 2, 3], mstype.int32)
+    y = Tensor([4, 5, 6], mstype.int32)
+    net = ModuleNet()
+    out = net(x, y)
+    print(out)

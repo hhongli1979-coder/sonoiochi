@@ -40,8 +40,8 @@ constexpr size_t kPadMaxSupportDim = 4;
 
 void MirrorPadCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
-  kernel_name_ = AnfAlgo::GetCNodeName(kernel_node);
-  std::string mode = AnfAlgo::GetNodeAttr<std::string>(kernel_node, "mode");
+  kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
+  std::string mode = common::AnfAlgo::GetNodeAttr<std::string>(kernel_node, "mode");
   dtype_ = AnfAlgo::GetInputDeviceDataType(kernel_node, 0);
   pad_dtype_ = AnfAlgo::GetInputDeviceDataType(kernel_node, 1);
   if (mode == "REFLECT") {
@@ -53,7 +53,7 @@ void MirrorPadCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
                       << mode;
   }
 
-  std::vector<size_t> input_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
+  std::vector<size_t> input_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
   shape_size_ = input_shape.size();
   (void)input_shape.insert(input_shape.begin(), kPadMaxSupportDim - shape_size_, 1);
   shape_size_ = kPadMaxSupportDim;
@@ -63,10 +63,10 @@ void MirrorPadCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
     input_shape_.push_back(SizeToLong(input_shape[i]));
   }
 
-  std::vector<size_t> padding_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 1);
+  std::vector<size_t> padding_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 1);
   num_paddings_ = SizeToLong(padding_shape[0]);
 
-  auto output_shape = AnfAlgo::GetOutputInferShape(kernel_node, 0);
+  auto output_shape = common::AnfAlgo::GetOutputInferShape(kernel_node, 0);
   for (auto x : output_shape) {
     output_size_ *= x;
     output_shape_.push_back(SizeToLong(x));
@@ -177,31 +177,30 @@ void MirrorPadCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs,
     int64_t matchval_y_index = padded_y;
     int64_t matchval_channel_index = padded_channel;
     int64_t matchval_batch_index = padded_batch;
-    int64_t equiv_block_num = 0;
 
     // update matching index in original tensor across all 4 dims
     if ((padded_x < ap1_x) || (padded_x > ap2_x)) {
       int64_t x_dist = (padded_x < ap1_x) ? (ap1_x - padded_x) : (padded_x - ap2_x);
-      matchval_x_index = (padded_x < ap1_x) ? (ap1_x + x_dist - mode) : (ap2_x - x_dist + mode);
+      matchval_x_index = (padded_x < ap1_x) ? ((ap1_x + x_dist) - mode) : ((ap2_x - x_dist) + mode);
     }
     if ((padded_y < ap1_y) || (padded_y > ap2_y)) {
       int64_t y_dist = (padded_y < ap1_y) ? (ap1_y - padded_y) : (padded_y - ap2_y);
-      matchval_y_index = (padded_y < ap1_y) ? (ap1_y + y_dist - mode) : (ap2_y - y_dist + mode);
+      matchval_y_index = (padded_y < ap1_y) ? ((ap1_y + y_dist) - mode) : ((ap2_y - y_dist) + mode);
     }
     if ((padded_channel < ap1_channel) || (padded_channel > ap2_channel)) {
       int64_t channel_dist =
         (padded_channel < ap1_channel) ? (ap1_channel - padded_channel) : (padded_channel - ap2_channel);
       matchval_channel_index =
-        (padded_channel < ap1_channel) ? (ap1_channel + channel_dist - mode) : (ap2_channel - channel_dist + mode);
+        (padded_channel < ap1_channel) ? ((ap1_channel + channel_dist) - mode) : ((ap2_channel - channel_dist) + mode);
     }
     if ((padded_batch < ap1_batch) || (padded_batch > ap2_batch)) {
       int64_t batch_dist = (padded_batch < ap1_batch) ? (ap1_batch - padded_batch) : (padded_batch - ap2_batch);
       matchval_batch_index =
-        (padded_batch < ap1_batch) ? (ap1_batch + batch_dist - mode) : (ap2_batch - batch_dist + mode);
+        (padded_batch < ap1_batch) ? ((ap1_batch + batch_dist) - mode) : ((ap2_batch - batch_dist) + mode);
     }
 
     // calculate equivalent block in input
-    equiv_block_num =
+    int64_t equiv_block_num =
       ((matchval_batch_index - paddings[BATCH]) * old_channel) + (matchval_channel_index - paddings[CHANNEL]);
 
     // copy data from equiv block and adjusted x and y values in unpadded tensor
@@ -210,5 +209,7 @@ void MirrorPadCpuKernelMod::LaunchKernel(const std::vector<AddressPtr> &inputs,
     outputs_addr[pos] = inputs_addr[pos_index];
   }
 }
+
+MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, MirrorPad, MirrorPadCpuKernelMod);
 }  // namespace kernel
 }  // namespace mindspore

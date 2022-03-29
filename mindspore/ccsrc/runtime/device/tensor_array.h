@@ -22,6 +22,7 @@
 #include <memory>
 #include "backend/common/session/kernel_graph.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
+#include "include/common/utils/anfalgo.h"
 #include "kernel/kernel.h"
 
 namespace mindspore {
@@ -82,7 +83,6 @@ class TensorArray {
   // Using a vector tensors_ to store the dev_tensor_addr from Write().
   std::vector<mindspore::kernel::AddressPtr> tensors_;
 };
-using TensorArray = TensorArray;
 using TensorArrayPtr = std::shared_ptr<TensorArray>;
 }  // namespace device
 }  // namespace mindspore

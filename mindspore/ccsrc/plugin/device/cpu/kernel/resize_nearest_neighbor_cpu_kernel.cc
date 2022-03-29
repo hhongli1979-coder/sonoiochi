@@ -29,10 +29,10 @@ constexpr size_t kResizeNearestNeighborAttrSize = 2;
 
 void ResizeNearestNeighborCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
-  kernel_name_ = AnfAlgo::GetCNodeName(kernel_node);
-  std::vector<size_t> input_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
-  std::vector<int64_t> output_size = AnfAlgo::GetNodeAttr<std::vector<int64_t>>(kernel_node, SIZE);
-  align_corners_ = AnfAlgo::GetNodeAttr<bool>(kernel_node, "align_corners");
+  kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
+  std::vector<size_t> input_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
+  std::vector<int64_t> output_size = common::AnfAlgo::GetNodeAttr<std::vector<int64_t>>(kernel_node, SIZE);
+  align_corners_ = common::AnfAlgo::GetNodeAttr<bool>(kernel_node, "align_corners");
   dtype_ = AnfAlgo::GetInputDeviceDataType(kernel_node, 0);
   if (input_shape.size() != kResizeNearestNeighborInputsShapeSize) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the dimension of 'input_x' should be "
@@ -48,8 +48,8 @@ void ResizeNearestNeighborCpuKernelMod::InitKernel(const CNodePtr &kernel_node) 
   channel_ = input_shape[1];
   in_height_ = input_shape[2];
   in_width_ = input_shape[3];
-  out_height_ = output_size[0];
-  out_width_ = output_size[1];
+  out_height_ = LongToSize(output_size[0]);
+  out_width_ = LongToSize(output_size[1]);
   height_scale_ = Scaling(in_height_, out_height_, align_corners_);
   width_scale_ = Scaling(in_width_, out_width_, align_corners_);
   output_size_ = batch_size_ * channel_ * out_height_ * out_width_;
@@ -106,5 +106,7 @@ void ResizeNearestNeighborCpuKernelMod::LaunchKernel(const std::vector<AddressPt
     output_addr[i] = input_addr[input_pos];
   }
 }
+
+MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, ResizeNearestNeighbor, ResizeNearestNeighborCpuKernelMod);
 }  // namespace kernel
 }  // namespace mindspore

@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -17,7 +17,9 @@
 #define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_ARITHMETIC_SELF_H_
 
 #include <vector>
-#include "src/inner_kernel.h"
+#include <map>
+#include <memory>
+#include "src/lite_kernel.h"
 
 using mindspore::schema::PrimitiveType_Abs;
 using mindspore::schema::PrimitiveType_Ceil;
@@ -37,16 +39,19 @@ using mindspore::schema::PrimitiveType_Square;
 namespace mindspore::kernel {
 typedef int (*ArithmeticSelfFunc)(const float *input, float *output, const int element_size);
 typedef int (*ArithmeticSelfBoolFunc)(const bool *input, bool *output, const int element_size);
-class ArithmeticSelfCPUKernel : public InnerKernel {
+class ArithmeticSelfCPUKernel : public LiteKernel {
  public:
   explicit ArithmeticSelfCPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
                                    const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx)
-      : InnerKernel(parameter, inputs, outputs, ctx) {
+      : LiteKernel(parameter, inputs, outputs, ctx) {
     func_ = GetArithmeticSelfFun(parameter->type_);
     func_bool_ = GetArithmeticSelfBoolFun(parameter->type_);
   }
   ~ArithmeticSelfCPUKernel() override = default;
 
+#ifdef DYNAMIC_THREAD_DISTRIBUTE
+  int UpdateThreadNumPass();
+#endif
   int Prepare() override;
   int ReSize() override;
   int Run() override;

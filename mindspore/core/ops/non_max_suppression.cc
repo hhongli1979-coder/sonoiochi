@@ -17,11 +17,16 @@
 #include <set>
 
 #include "ops/non_max_suppression.h"
+#include "ops/op_utils.h"
+#include "utils/check_convert_utils.h"
+#include "abstract/primitive_infer_map.h"
+#include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
+MIND_API_BASE_IMPL(NonMaxSuppression, PrimitiveC, BaseOperator);
 void NonMaxSuppression::set_center_point_box(const int64_t center_point_box) {
-  (void)AddAttr(kCenterPointBox, MakeValue(center_point_box));
+  (void)AddAttr(kCenterPointBox, api::MakeValue(center_point_box));
 }
 int64_t NonMaxSuppression::get_center_point_box() const {
   auto value_ptr = this->GetAttr(kCenterPointBox);
@@ -29,11 +34,6 @@ int64_t NonMaxSuppression::get_center_point_box() const {
 }
 void NonMaxSuppression::Init(const int64_t center_point_box) { this->set_center_point_box(center_point_box); }
 
-AbstractBasePtr NonMaxSuppressionInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                       const std::vector<AbstractBasePtr> &input_args) {
-  MS_LOG(INFO) << "NonMaxSuppression infer shape in runtime.";
-  return std::make_shared<abstract::AbstractTensor>(kInt32, std::vector<int64_t>{});
-}
 REGISTER_PRIMITIVE_C(kNameNonMaxSuppression, NonMaxSuppression);
 }  // namespace ops
 }  // namespace mindspore

@@ -8,6 +8,8 @@ mindspore
     :toctree: mindspore
 
     mindspore.Tensor
+    mindspore.COOTensor
+    mindspore.CSRTensor
     mindspore.RowTensor
     mindspore.SparseTensor
 
@@ -85,6 +87,7 @@ mindspore
     mindspore.merge_sliced_parameter
     mindspore.load_distributed_checkpoint
     mindspore.async_ckpt_thread_status
+    mindspore.restore_group_info_list
 
 即时编译
 --------
@@ -93,6 +96,7 @@ mindspore
     :toctree: mindspore
 
     mindspore.ms_function
+    mindspore.ms_class
 
 日志
 ----

@@ -18,16 +18,16 @@
 #define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP16_GRAD_BN_FP16_GRAD_H_
 
 #include <vector>
-#include "src/lite_kernel.h"
+#include "src/kernel_exec.h"
 #include "nnacl/fp32_grad/batch_norm.h"
 
 namespace mindspore::kernel {
 
-class BNGradCPUKernelFp16 : public InnerKernel {
+class BNGradCPUKernelFp16 : public LiteKernel {
  public:
   explicit BNGradCPUKernelFp16(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
                                const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx)
-      : InnerKernel(parameter, inputs, outputs, ctx) {}
+      : LiteKernel(parameter, inputs, outputs, ctx) {}
   ~BNGradCPUKernelFp16() override {}
   int Prepare() override;
   int ReSize() override;

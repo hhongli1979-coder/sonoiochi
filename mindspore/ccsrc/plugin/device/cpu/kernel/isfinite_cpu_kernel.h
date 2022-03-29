@@ -20,7 +20,7 @@
 #include <vector>
 #include <map>
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
-#include "plugin/device/cpu/kernel/cpu_kernel_factory.h"
+#include "plugin/factory/ms_factory.h"
 
 namespace mindspore {
 namespace kernel {
@@ -42,7 +42,6 @@ class IsFiniteCpuKernelMod : public NativeCpuKernelMod {
 
   void LaunchKernelFloat16(const std::vector<AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &outputs) const;
 
- private:
   std::map<TypeId, size_t> dtype_map_ = {{kNumberTypeBool, sizeof(bool)},       {kNumberTypeInt8, sizeof(int8_t)},
                                          {kNumberTypeInt16, sizeof(int16_t)},   {kNumberTypeInt32, sizeof(int32_t)},
                                          {kNumberTypeInt64, sizeof(int64_t)},   {kNumberTypeFloat16, sizeof(float16)},
@@ -51,8 +50,6 @@ class IsFiniteCpuKernelMod : public NativeCpuKernelMod {
                                          {kNumberTypeUInt32, sizeof(uint32_t)}, {kNumberTypeUInt64, sizeof(uint64_t)}};
   TypeId input_dtype_{kTypeUnknown};
 };
-
-MS_REG_CPU_KERNEL(IsFinite, KernelAttr(), IsFiniteCpuKernelMod);
 }  // namespace kernel
 }  // namespace mindspore
 

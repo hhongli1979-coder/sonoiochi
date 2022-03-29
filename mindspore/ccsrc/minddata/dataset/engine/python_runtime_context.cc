@@ -39,8 +39,7 @@ PythonRuntimeContext::~PythonRuntimeContext() {
   if (rc.IsError()) {
     MS_LOG(ERROR) << "Error while terminating the consumer. Message:" << rc;
   }
-  {
-    py::gil_scoped_acquire gil_acquire;
+  if (tree_consumer_) {
     tree_consumer_.reset();
   }
 }

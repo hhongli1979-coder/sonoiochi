@@ -30,12 +30,20 @@ import mindspore._c_dataengine as cde
 from mindspore import log as logger
 from .validator_helpers import replace_none
 
-__all__ = ['set_seed', 'get_seed', 'set_prefetch_size', 'get_prefetch_size', 'set_num_parallel_workers',
-           'get_num_parallel_workers', 'set_numa_enable', 'get_numa_enable', 'set_monitor_sampling_interval',
-           'get_monitor_sampling_interval', 'set_callback_timeout', 'get_callback_timeout',
-           'set_auto_num_workers', 'get_auto_num_workers', 'set_enable_shared_mem', 'get_enable_shared_mem',
-           'set_sending_batches', 'load', '_init_device_info', 'set_enable_autotune', 'get_enable_autotune',
-           'set_autotune_interval', 'get_autotune_interval']
+__all__ = ['set_sending_batches', 'load', '_init_device_info',
+           'set_seed', 'get_seed',
+           'set_prefetch_size', 'get_prefetch_size',
+           'set_num_parallel_workers', 'get_num_parallel_workers',
+           'set_numa_enable', 'get_numa_enable',
+           'set_monitor_sampling_interval', 'get_monitor_sampling_interval',
+           'set_callback_timeout', 'get_callback_timeout',
+           'set_auto_num_workers', 'get_auto_num_workers',
+           'set_enable_shared_mem', 'get_enable_shared_mem',
+           'set_enable_autotune', 'get_enable_autotune',
+           'set_autotune_interval', 'get_autotune_interval',
+           'set_auto_offload', 'get_auto_offload',
+           'set_enable_watchdog', 'get_enable_watchdog',
+           'set_multiprocessing_timeout_interval', 'get_multiprocessing_timeout_interval']
 
 INT32_MAX = 2147483647
 UINT32_MAX = 4294967295
@@ -99,17 +107,18 @@ def set_seed(seed):
         seed(int): Random number seed. It is used to generate deterministic random numbers.
 
     Raises:
-        ValueError: If seed is invalid when seed < 0 or seed > MAX_UINT_32.
+        TypeError: If `seed` isn't of type int.
+        ValueError: If `seed` < 0 or `seed` > UINT32_MAX(4294967295).
 
     Examples:
         >>> # Set a new global configuration value for the seed value.
         >>> # Operations with randomness will use the seed value to generate random values.
         >>> ds.config.set_seed(1000)
     """
-    if not isinstance(seed, int):
-        raise ValueError("seed isn't of type int.")
+    if not isinstance(seed, int) or isinstance(seed, bool):
+        raise TypeError("seed isn't of type int.")
     if seed < 0 or seed > UINT32_MAX:
-        raise ValueError("Seed given is not within the required range.")
+        raise ValueError("seed given is not within the required range [0, UINT32_MAX(4294967295)].")
     _config.set_seed(seed)
     random.seed(seed)
     # numpy.random isn't thread safe
@@ -141,7 +150,8 @@ def set_prefetch_size(size):
         size (int): The length of the cache queue.
 
     Raises:
-        ValueError: If the queue capacity of the thread is invalid when size <= 0 or size > MAX_INT_32.
+        TypeError: If `size` is not of type int.
+        ValueError: If `size` <= 0 or `size` > INT32_MAX(2147483647).
 
     Note:
         Since total memory used for prefetch can grow very large with high number of workers,
@@ -152,10 +162,10 @@ def set_prefetch_size(size):
         >>> # Set a new global configuration value for the prefetch size.
         >>> ds.config.set_prefetch_size(1000)
     """
-    if not isinstance(size, int):
-        raise ValueError("size isn't of type int.")
+    if not isinstance(size, int) or isinstance(size, bool):
+        raise TypeError("size isn't of type int.")
     if size <= 0 or size > INT32_MAX:
-        raise ValueError("Prefetch size given is not within the required range.")
+        raise ValueError("size is not within the required range (0, INT32_MAX(2147483647)].")
     _config.set_op_connector_size(size)
 
 
@@ -183,17 +193,19 @@ def set_num_parallel_workers(num):
         num (int): Number of parallel workers to be used as a default for each operation.
 
     Raises:
-        ValueError: If num_parallel_workers is invalid when num <= 0 or num > MAX_INT_32.
+        TypeError: If `num` is not of type int.
+        ValueError: If `num` <= 0 or `num` > INT32_MAX(2147483647).
 
     Examples:
         >>> # Set a new global configuration value for the number of parallel workers.
         >>> # Now parallel dataset operators will run with 8 workers.
         >>> ds.config.set_num_parallel_workers(8)
     """
-    if not isinstance(num, int):
-        raise ValueError("num isn't of type int.")
+    if not isinstance(num, int) or isinstance(num, bool):
+        raise TypeError("num isn't of type int.")
     if num <= 0 or num > INT32_MAX:
-        raise ValueError("Number of parallel workers given is not within the required range.")
+        raise ValueError("Number of parallel workers given is not within the required range"
+                         " (0, INT32_MAX(2147483647)].")
     _config.set_num_parallel_workers(num)
 
 
@@ -222,7 +234,7 @@ def set_numa_enable(numa_enable):
         numa_enable (bool): Whether to use numa bind feature.
 
     Raises:
-        TypeError: If numa_enable is not a boolean data type.
+        TypeError: If `numa_enable` is not a boolean data type.
 
     Examples:
         >>> # Set a new global configuration value for the state of numa enabled.
@@ -257,16 +269,17 @@ def set_monitor_sampling_interval(interval):
         interval (int): Interval (in milliseconds) to be used for performance monitor sampling.
 
     Raises:
-        ValueError: If interval is invalid when interval <= 0 or interval > MAX_INT_32.
+        TypeError: If `interval` is not type int.
+        ValueError: If `interval` <= 0 or `interval` > INT32_MAX(2147483647).
 
     Examples:
         >>> # Set a new global configuration value for the monitor sampling interval.
         >>> ds.config.set_monitor_sampling_interval(100)
     """
-    if not isinstance(interval, int):
-        raise ValueError("interval isn't of type int.")
+    if not isinstance(interval, int) or isinstance(interval, bool):
+        raise TypeError("interval isn't of type int.")
     if interval <= 0 or interval > INT32_MAX:
-        raise ValueError("Interval given is not within the required range.")
+        raise ValueError("Interval given is not within the required range (0, INT32_MAX(2147483647)].")
     _config.set_monitor_sampling_interval(interval)
 
 
@@ -301,7 +314,7 @@ def set_auto_num_workers(enable):
         enable (bool): Whether to enable auto num_workers feature or not.
 
     Raises:
-        TypeError: If enable is not of boolean type.
+        TypeError: If `enable` is not of boolean type.
 
     Examples:
         >>> # Enable auto_num_worker feature, this might override the num_parallel_workers passed in by user
@@ -323,13 +336,16 @@ def _set_auto_workers_config(option):
     Option #4 leaf_num_workers:batch_num_workers:map_num_workers=2:2:1
     Option #5 leaf_num_workers:batch_num_workers:map_num_workers=2:1:2
     Option #6 leaf_num_workers:batch_num_workers:map_num_workers=1:2:2
+
     Args:
         option (int): The id of the profile to use.
+
     Raises:
-        ValueError: If option is not int or not within the range of [0, 6]
+        TypeError: If `option` is not of type int.
+        ValueError: If `option` is not within the range of [0, 6].
     """
-    if not isinstance(option, int):
-        raise ValueError("option isn't of type int.")
+    if not isinstance(option, int) or isinstance(option, bool):
+        raise TypeError("option isn't of type int.")
     if option < 0 or option > 6:
         raise ValueError("option isn't within the required range of [0, 6].")
     _config.set_auto_worker_config(option)
@@ -358,14 +374,15 @@ def set_callback_timeout(timeout):
         timeout (int): Timeout (in seconds) to be used to end the wait in DSWaitedCallback in case of a deadlock.
 
     Raises:
-        ValueError: If timeout is invalid when timeout <= 0 or timeout > MAX_INT_32.
+        TypeError: If `timeout` is not type int.
+        ValueError: If `timeout` <= 0 or `timeout` > INT32_MAX(2147483647).
 
     Examples:
         >>> # Set a new global configuration value for the timeout value.
         >>> ds.config.set_callback_timeout(100)
     """
-    if not isinstance(timeout, int):
-        raise ValueError("timeout isn't of type int.")
+    if not isinstance(timeout, int) or isinstance(timeout, bool):
+        raise TypeError("timeout isn't of type int.")
     if timeout <= 0 or timeout > INT32_MAX:
         raise ValueError("Timeout given is not within the required range.")
     _config.set_callback_timeout(timeout)
@@ -405,7 +422,7 @@ def load(file):
         file (str): Path of the configuration file to be loaded.
 
     Raises:
-        RuntimeError: If file is invalid and parsing fails.
+        RuntimeError: If `file` is invalid and parsing fails.
 
     Examples:
         >>> # Set new default configuration according to values in the configuration file.
@@ -424,34 +441,37 @@ def load(file):
 
 def set_enable_autotune(enable, json_filepath=None):
     """
-    Set the default state of AutoTune flag. If it is True, will facilitate users to improve the
-    performance for a given workload by automatically finding better settings for data pipeline.
-    Optionally save the AutoTuned data pipeline configuration to a JSON file, which
-    can be loaded with deserialize().
+    Set whether to enable AutoTune.
+
+    AutoTune is used to automatically adjust the global configuration of the data pipeline
+    according to the workload of environmental resources during the training process to
+    improve the speed of data processing.
+
+    The optimized global configuration can be saved as a JSON file by setting `json_filepath`
+    for subsequent reuse.
 
     Args:
-        enable (bool): Whether to use AutoTune feature when running data pipeline.
-        json_filepath (str, optional): The filepath where the AutoTuned data pipeline
-            configuration will be generated as a JSON file. If the file already exists,
-            it will be overwritten. If no AutoTuned data pipeline configuration is desired,
-            then set json_filepath to None (Default=None).
+        enable (bool): Whether to enable AutoTune.
+        json_filepath (str, optional): The filepath to save the optimized global configuration.
+            If the file already exists, it will be automatically overwritten. Default: None,
+            means not to save the configuration file.
 
     Raises:
-        TypeError: If enable is not a boolean data type.
-        TypeError: If json_filepath is not a str value.
-        RuntimeError: If the value of json_filepath is the empty string.
-        RuntimeError: If json_filepath a directory.
-        RuntimeError: If parent path for json_filepath does not exist.
-        RuntimeError: If parent path for json_filepath does not have write permission.
+        TypeError: If `enable` is not of type boolean.
+        TypeError: If `json_filepath` is not of type str.
+        RuntimeError: If `json_filepath` is an empty string.
+        RuntimeError: If `json_filepath` is a directory.
+        RuntimeError: If `json_filepath` does not exist.
+        RuntimeError: If `json_filepath` does not have write permission.
 
     Note:
-        When using enable is False, the value of json_filepath is ignored.
+        When `enable` is False, `json_filepath` will be ignored.
 
     Examples:
-        >>> # Enable AutoTune and save AutoTuned data pipeline configuration
+        >>> # enable AutoTune and save optimized data pipeline configuration
         >>> ds.config.set_enable_autotune(True, "/path/to/autotune_out.json")
         >>>
-        >>> # Enable AutoTune
+        >>> # enable AutoTune
         >>> ds.config.set_enable_autotune(True)
     """
     if not isinstance(enable, bool):
@@ -475,13 +495,13 @@ def set_enable_autotune(enable, json_filepath=None):
 
 def get_enable_autotune():
     """
-    Get the default state of AutoTune enabled variable.
+    Get whether AutoTune is currently enabled.
 
     Returns:
-        bool, the state of AutoTune enabled variable (default=True).
+        bool, whether AutoTune is currently enabled.
 
     Examples:
-        >>> # Get the flag of AutoTune feature.
+        >>> # get the state of AutoTune
         >>> autotune_flag = ds.config.get_enable_autotune()
     """
     return _config.get_enable_autotune()
@@ -489,37 +509,38 @@ def get_enable_autotune():
 
 def set_autotune_interval(interval):
     """
-    Set the interval (in steps) for data pipeline autotuning. Setting interval to 0
-    configures autotune to run after every epoch instead of after a certain number of steps.
-    Default value is set to 0, meaning epoch based autotuning.
+    Set the configuration adjustment interval (in steps) for AutoTune.
+
+    The default setting is 0, which will adjust the configuration after each epoch.
+    Otherwise, the configuration will be adjusted every `interval` steps.
 
     Args:
-        interval (int): Interval (in steps) to serve as gap for consecutive AutoTune runs.
+        interval (int): Interval (in steps) to adjust the configuration of the data pipeline.
 
     Raises:
-        ValueError: If interval is invalid when interval < 0 or interval > MAX_INT_32.
+        TypeError: If `interval` is not of type int.
+        ValueError: If `interval` is not non-negative.
 
     Examples:
-        >>> # Set a new global configuration value for the autotuning interval.
+        >>> # set a new interval for AutoTune
         >>> ds.config.set_autotune_interval(30)
     """
-    if not isinstance(interval, int):
+    if not isinstance(interval, int) or isinstance(interval, bool):
         raise TypeError("interval must be of type int.")
     if interval < 0 or interval > INT32_MAX:
-        raise ValueError("Interval given is not within the required range.")
+        raise ValueError("Interval given is not within the required range [0, INT32_MAX(2147483647)].")
     _config.set_autotune_interval(interval)
 
 
 def get_autotune_interval():
     """
-    Get the global configuration of pipeline autotuning step interval.
+    Get the current configuration adjustment interval (in steps) for AutoTune.
 
     Returns:
-        int, interval (in steps) for data pipeline autotuning.
+        int, the configuration adjustment interval (in steps) for AutoTune.
 
     Examples:
-        >>> # Get the global configuration of the autotuning interval.
-        >>> # If set_autotune_interval() is never called before, the default value(30) will be returned.
+        >>> # get the global configuration of the autotuning interval
         >>> autotune_interval = ds.config.get_autotune_interval()
     """
     return _config.get_autotune_interval()
@@ -558,7 +579,7 @@ def set_enable_shared_mem(enable):
         enable (bool): Whether to use shared memory in operators when python_multiprocessing=True.
 
     Raises:
-        TypeError: If enable is not a boolean data type.
+        TypeError: If `enable` is not a boolean data type.
 
     Examples:
         >>> # Enable shared memory feature to improve the performance of Python multiprocessing.
@@ -586,13 +607,13 @@ def set_sending_batches(batch_num):
          increase, default is 0 which means will send all batches in dataset.
 
     Raises:
-        TypeError: If batch_num is not in int type.
+        TypeError: If `batch_num` is not of type int.
 
     Examples:
         >>> # Set a new global configuration value for the sending batches
         >>> ds.config.set_sending_batches(10)
     """
-    if not isinstance(batch_num, int):
+    if not isinstance(batch_num, int) or isinstance(batch_num, bool):
         raise TypeError("batch_num must be an int dtype.")
     _config.set_sending_batches(batch_num)
 
@@ -629,3 +650,80 @@ def get_auto_offload():
         >>> auto_offload = ds.config.get_auto_offload()
     """
     return _config.get_auto_offload()
+
+
+def set_enable_watchdog(enable):
+    """
+    Set the default state of watchdog Python thread as enabled, the default state of watchdog Python thread is enabled.
+    Watchdog is a thread which cleans up hanging subprocesses.
+
+    Args:
+        enable (bool): Whether to launch a watchdog Python thread. System default: True.
+
+    Raises:
+        TypeError: If `enable` is not a boolean data type.
+
+    Examples:
+        >>> # Set a new global configuration value for the state of watchdog Python thread as enabled.
+        >>> ds.config.set_enable_watchdog(True)
+    """
+    if not isinstance(enable, bool):
+        raise TypeError("enable must be a boolean dtype.")
+    _config.set_enable_watchdog(enable)
+
+
+def get_enable_watchdog():
+    """
+    Get the state of watchdog Python thread to indicate enabled or disabled state.
+    This is the DEFAULT watchdog Python thread state value used for the all processes.
+
+    Returns:
+        bool, the default state of watchdog Python thread enabled.
+
+    Examples:
+        >>> # Get the global configuration of watchdog Python thread.
+        >>> watchdog_state = ds.config.get_enable_watchdog()
+    """
+    return _config.get_enable_watchdog()
+
+
+def set_multiprocessing_timeout_interval(interval):
+    """
+    Set the default interval (in seconds) for multiprocessing/multithreading timeout when main process/thread gets
+    data from subprocesses/child threads.
+
+    Args:
+        interval (int): Interval (in seconds) to be used for multiprocessing/multithreading timeout when main
+          process/thread gets data from subprocess/child threads. System default: 300s.
+
+    Raises:
+        TypeError: If `interval` is not of type int.
+        ValueError: If `interval` <= 0 or `interval` > INT32_MAX(2147483647).
+
+    Examples:
+        >>> # Set a new global configuration value for multiprocessing/multithreading timeout when getting data.
+        >>> ds.config.set_multiprocessing_timeout_interval(300)
+    """
+    if not isinstance(interval, int) or isinstance(interval, bool):
+        raise TypeError("interval isn't of type int.")
+    if interval <= 0 or interval > INT32_MAX:
+        raise ValueError("Interval given is not within the required range (0, INT32_MAX(2147483647)).")
+    _config.set_multiprocessing_timeout_interval(interval)
+
+
+def get_multiprocessing_timeout_interval():
+    """
+    Get the global configuration of multiprocessing/multithreading timeout when main process/thread gets data from
+    subprocesses/child threads.
+
+    Returns:
+        int, interval (in seconds) for multiprocessing/multithreading timeout when main process/thread gets data from
+          subprocesses/child threads (default is 300s).
+
+    Examples:
+        >>> # Get the global configuration of multiprocessing/multithreading timeout when main process/thread gets data
+        >>> # from subprocesses/child threads. If set_multiprocessing_timeout_interval() is never called before, the
+        >>> # default value(300) will be returned.
+        >>> multiprocessing_timeout_interval = ds.config.get_multiprocessing_timeout_interval()
+    """
+    return _config.get_multiprocessing_timeout_interval()

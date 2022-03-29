@@ -62,7 +62,7 @@ class Vocab:
         If token does not exist, return id with value -1.
 
         Args:
-            tokens(Union[str, list[str]]): One or several token(s) to convert to token id(s).
+            tokens (Union[str, list[str]]): One or several token(s) to convert to token id(s).
 
         Returns:
             The token id or list of token ids.
@@ -85,7 +85,7 @@ class Vocab:
         If id does not exist, return empty string.
 
         Args:
-            ids(Union[int, list[int]]): The token id (or token ids) to convert to tokens.
+            ids (Union[int, list[int]]): The token id (or token ids) to convert to tokens.
 
         Returns:
             The decoded token(s).
@@ -105,7 +105,7 @@ class Vocab:
     @check_from_dataset
     def from_dataset(cls, dataset, columns=None, freq_range=None, top_k=None, special_tokens=None, special_first=True):
         """
-        Build a vocab from a dataset.
+        Build a Vocab from a dataset.
 
         This would collect all unique words in a dataset and return a vocab within
         the frequency range specified by user in freq_range. User would be warned if no words fall into the frequency.
@@ -113,24 +113,25 @@ class Vocab:
         would be ordered lexicographically.
 
         Args:
-            dataset(Dataset): dataset to build vocab from.
-            columns(list[str], optional): column names to get words from. It can be a list of column names.
+            dataset (Dataset): dataset to build vocab from.
+            columns (list[str], optional): column names to get words from. It can be a list of column names.
                 (default=None, where all columns will be used. If any column isn't string type, will return error).
-            freq_range(tuple, optional): A tuple of integers (min_frequency, max_frequency). Words within the frequency
+            freq_range (tuple, optional): A tuple of integers (min_frequency, max_frequency). Words within the frequency
                 range would be kept. 0 <= min_frequency <= max_frequency <= total_words. min_frequency=0 is the same as
                 min_frequency=1. max_frequency > total_words is the same as max_frequency = total_words.
                 min_frequency/max_frequency can be None, which corresponds to 0/total_words separately
                 (default=None, all words are included).
-            top_k(int, optional): top_k is greater than 0. Number of words to be built into vocab. top_k means most
+            top_k (int, optional): top_k is greater than 0. Number of words to be built into vocab. top_k means most
                 frequent words are taken. top_k is taken after freq_range. If not enough top_k, all words will be taken
                 (default=None, all words are included).
-            special_tokens(list, optional):  A list of strings, each one is a special token. For example
+            special_tokens (list, optional):  A list of strings, each one is a special token. For example
                 special_tokens=["<pad>","<unk>"] (default=None, no special tokens will be added).
-            special_first(bool, optional): Whether special_tokens will be prepended/appended to vocab. If special_tokens
-                is specified and special_first is set to True, special_tokens will be prepended (default=True).
+            special_first (bool, optional): Whether special_tokens will be prepended/appended to vocab. If
+                special_tokens is specified and special_first is set to True, special_tokens will be prepended
+                (default=True).
 
         Returns:
-            Vocab, vocab built from the dataset.
+            Vocab, Vocab object built from the dataset.
 
         Examples:
             >>> dataset = ds.TextFileDataset("/path/to/sentence/piece/vocab/file", shuffle=False)
@@ -139,7 +140,8 @@ class Vocab:
             ...                                 special_first=True)
             >>> dataset = dataset.map(operations=text.Lookup(vocab, "<unk>"), input_columns=["text"])
         """
-        vocab = Vocab()
+
+        vocab = cls()
         vocab.c_vocab = dataset.build_vocab(columns, freq_range, top_k, special_tokens, special_first)
         return vocab
 
@@ -150,18 +152,19 @@ class Vocab:
         Build a vocab object from a list of word.
 
         Args:
-            word_list(list): A list of string where each element is a word of type string.
-            special_tokens(list, optional):  A list of strings, each one is a special token. For example
+            word_list (list): A list of string where each element is a word of type string.
+            special_tokens (list, optional):  A list of strings, each one is a special token. For example
                 special_tokens=["<pad>","<unk>"] (default=None, no special tokens will be added).
-            special_first(bool, optional): Whether special_tokens is prepended or appended to vocab. If special_tokens
+            special_first (bool, optional): Whether special_tokens is prepended or appended to vocab. If special_tokens
                 is specified and special_first is set to True, special_tokens will be prepended (default=True).
 
         Returns:
-            Vocab, vocab built from the `list`.
+            Vocab, Vocab object built from the list.
 
         Examples:
             >>> vocab = text.Vocab.from_list(["w1", "w2", "w3"], special_tokens=["<unk>"], special_first=True)
         """
+
         if special_tokens is None:
             special_tokens = []
         vocab = Vocab()
@@ -172,7 +175,7 @@ class Vocab:
     @check_from_file
     def from_file(cls, file_path, delimiter="", vocab_size=None, special_tokens=None, special_first=True):
         """
-        Build a vocab object from a list of word.
+        Build a vocab object from a file.
 
         Args:
             file_path (str): Path to the file which contains the vocab list.
@@ -186,7 +189,7 @@ class Vocab:
                 special_tokens will be prepended (default=True).
 
         Returns:
-            Vocab, vocab built from the file.
+            Vocab, Vocab object built from the file.
 
         Examples:
             >>> # Assume vocab file contains the following content:
@@ -203,11 +206,12 @@ class Vocab:
             >>> # Finally, there are 5 words in the vocab: "<pad>", "<unk>", "apple", "banana", "cat".
             >>> vocabulary = vocab.vocab()
         """
+
         if vocab_size is None:
             vocab_size = -1
         if special_tokens is None:
             special_tokens = []
-        vocab = Vocab()
+        vocab = cls()
         vocab.c_vocab = cde.Vocab.from_file(file_path, delimiter, vocab_size, special_tokens, special_first)
         return vocab
 
@@ -222,20 +226,24 @@ class Vocab:
                 to start from 0 and be continuous. ValueError will be raised if id is negative.
 
         Returns:
-            Vocab, vocab built from the `dict`.
+            Vocab, Vocab object built from the dict.
 
         Examples:
             >>> vocab = text.Vocab.from_dict({"home": 3, "behind": 2, "the": 4, "world": 5, "<unk>": 6})
         """
-        vocab = Vocab()
+
+        vocab = cls()
         vocab.c_vocab = cde.Vocab.from_dict(word_dict)
         return vocab
 
 
-class SentencePieceVocab(cde.SentencePieceVocab):
+class SentencePieceVocab:
     """
     SentencePiece object that is used to do words segmentation.
     """
+
+    def __init__(self):
+        self.c_sentence_piece_vocab = None
 
     @classmethod
     @check_from_dataset_sentencepiece
@@ -244,13 +252,13 @@ class SentencePieceVocab(cde.SentencePieceVocab):
         Build a SentencePiece from a dataset.
 
         Args:
-            dataset(Dataset): Dataset to build SentencePiece.
-            col_names(list): The list of the col name.
-            vocab_size(int): Vocabulary size.
-            character_coverage(float): Amount of characters covered by the model, good defaults are: 0.9995 for
+            dataset (Dataset): Dataset to build SentencePiece.
+            col_names (list): The list of the col name.
+            vocab_size (int): Vocabulary size.
+            character_coverage (float): Amount of characters covered by the model, good defaults are: 0.9995 for
                 languages with rich character set like Japanese or Chinese and 1.0 for other languages with small
                 character set.
-            model_type(SentencePieceModel): It can be any of [SentencePieceModel.UNIGRAM, SentencePieceModel.BPE,
+            model_type (SentencePieceModel): It can be any of [SentencePieceModel.UNIGRAM, SentencePieceModel.BPE,
                 SentencePieceModel.CHAR, SentencePieceModel.WORD], default is SentencePieceModel.UNIGRAM. The input
                 sentence must be pre-tokenized when using SentencePieceModel.WORD type.
 
@@ -261,7 +269,7 @@ class SentencePieceVocab(cde.SentencePieceVocab):
                 - SentencePieceModel.CHAR, refers to char based sentencePiece Model type.
                 - SentencePieceModel.WORD, refers to word based sentencePiece Model type.
 
-            params(dict): A dictionary with no incoming parameters.
+            params (dict): A dictionary with no incoming parameters.
 
         Returns:
             SentencePieceVocab, vocab built from the dataset.
@@ -273,22 +281,25 @@ class SentencePieceVocab(cde.SentencePieceVocab):
             ...                                              SentencePieceModel.UNIGRAM, {})
         """
 
-        return dataset.build_sentencepiece_vocab(col_names, vocab_size, character_coverage,
-                                                 model_type, params)
+        sentence_piece_vocab = cls()
+        sentence_piece_vocab.c_sentence_piece_vocab = dataset.build_sentencepiece_vocab(col_names, vocab_size,
+                                                                                        character_coverage,
+                                                                                        model_type, params)
+        return sentence_piece_vocab
 
     @classmethod
     @check_from_file_sentencepiece
     def from_file(cls, file_path, vocab_size, character_coverage, model_type, params):
         """
-        Build a SentencePiece object from a list of word.
+        Build a SentencePiece object from a file.
 
         Args:
-            file_path(list): Path to the file which contains the SentencePiece list.
-            vocab_size(int): Vocabulary size.
-            character_coverage(float): Amount of characters covered by the model, good defaults are: 0.9995 for
+            file_path (list): Path to the file which contains the SentencePiece list.
+            vocab_size (int): Vocabulary size.
+            character_coverage (float): Amount of characters covered by the model, good defaults are: 0.9995 for
                 languages with rich character set like Japanese or Chinese and 1.0 for other languages with small
                 character set.
-            model_type(SentencePieceModel): It can be any of [SentencePieceModel.UNIGRAM, SentencePieceModel.BPE,
+            model_type (SentencePieceModel): It can be any of [SentencePieceModel.UNIGRAM, SentencePieceModel.BPE,
                 SentencePieceModel.CHAR, SentencePieceModel.WORD], default is SentencePieceModel.UNIGRAM. The input
                 sentence must be pre-tokenized when using SentencePieceModel.WORD type.
 
@@ -299,7 +310,7 @@ class SentencePieceVocab(cde.SentencePieceVocab):
                 - SentencePieceModel.CHAR, refers to char based sentencePiece Model type.
                 - SentencePieceModel.WORD, refers to word based sentencePiece Model type.
 
-            params(dict): A dictionary with no incoming parameters(The parameters are derived from SentencePiece
+            params (dict): A dictionary with no incoming parameters(The parameters are derived from SentencePiece
                 library).
 
                 .. code-block::
@@ -315,8 +326,12 @@ class SentencePieceVocab(cde.SentencePieceVocab):
             >>> vocab = text.SentencePieceVocab.from_file(["/path/to/sentence/piece/vocab/file"], 5000, 0.9995,
             ...                                           SentencePieceModel.UNIGRAM, {})
         """
-        return super().from_file(file_path, vocab_size, character_coverage,
-                                 DE_C_INTER_SENTENCEPIECE_MODE[model_type], params)
+
+        sentence_piece_vocab = cls()
+        sentence_piece_vocab.c_sentence_piece_vocab = \
+        cde.SentencePieceVocab.from_file(file_path, vocab_size, character_coverage,
+                                         DE_C_INTER_SENTENCEPIECE_MODE[model_type], params)
+        return sentence_piece_vocab
 
     @classmethod
     @check_save_model
@@ -325,9 +340,9 @@ class SentencePieceVocab(cde.SentencePieceVocab):
         Save model into given filepath.
 
         Args:
-            vocab(SentencePieceVocab): A SentencePiece object.
-            path(str): Path to store model.
-            filename(str): The name of the file.
+            vocab (SentencePieceVocab): A SentencePiece object.
+            path (str): Path to store model.
+            filename (str): The name of the file.
 
         Examples:
             >>> from mindspore.dataset.text import SentencePieceModel
@@ -335,7 +350,8 @@ class SentencePieceVocab(cde.SentencePieceVocab):
             ...                                           SentencePieceModel.UNIGRAM, {})
             >>> text.SentencePieceVocab.save_model(vocab, "./", "m.model")
         """
-        super().save_model(vocab, path, filename)
+
+        cde.SentencePieceVocab.save_model(vocab.c_sentence_piece_vocab, path, filename)
 
 
 def to_str(array, encoding='utf8'):
@@ -390,6 +406,7 @@ class JiebaMode(IntEnum):
     - JiebaMode.MP: tokenize with MPSegment algorithm.
     - JiebaMode.HMM: tokenize with Hidden Markov Model Segment algorithm.
     """
+
     MIX = 0
     MP = 1
     HMM = 2
@@ -408,6 +425,7 @@ class NormalizeForm(IntEnum):
     - NormalizeForm.NFD: normalize with Normalization Form D.
     - NormalizeForm.NFKD: normalize with Normalization Form KD.
     """
+
     NONE = 0
     NFC = 1
     NFKC = 2
@@ -422,13 +440,14 @@ class SentencePieceModel(IntEnum):
     Possible enumeration values are: SentencePieceModel.UNIGRAM, SentencePieceModel.BPE, SentencePieceModel.CHAR,
     SentencePieceModel.WORD.
 
-    - SentencePieceModel,UNIGRAM: Unigram Language Model means the next word in the sentence is assumed to be
+    - SentencePieceModel.UNIGRAM: Unigram Language Model means the next word in the sentence is assumed to be
       independent of the previous words generated by the model.
     - SentencePieceModel.BPE: refers to byte pair encoding algorithm, which replaces the most frequent pair of bytes in
       a sentence with a single, unused byte.
     - SentencePieceModel.CHAR: refers to char based sentencePiece Model type.
     - SentencePieceModel.WORD: refers to word based sentencePiece Model type.
     """
+
     UNIGRAM = 0
     BPE = 1
     CHAR = 2
@@ -449,22 +468,24 @@ class SPieceTokenizerOutType(IntEnum):
 
     Possible enumeration values are: SPieceTokenizerOutType.STRING, SPieceTokenizerOutType.INT.
 
-    - SPieceTokenizerOutType.STRING: means output type of SentencePice Tokenizer is string.
-    - SPieceTokenizerOutType.INT: means output type of SentencePice Tokenizer is int.
+    - SPieceTokenizerOutType.STRING: means output type of SentencePiece Tokenizer is string.
+    - SPieceTokenizerOutType.INT: means output type of SentencePiece Tokenizer is int.
     """
+
     STRING = 0
     INT = 1
 
 
 class SPieceTokenizerLoadType(IntEnum):
     """
-    An enumeration for SPieceTokenizerLoadType.
+    An enumeration for loading type of SentencePieceTokenizer.
 
-    Possible enumeration values are: SPieceTokenizerLoadType.FILE, SPieceTokenizerLoadTypeMODEL.
+    Possible enumeration values are: SPieceTokenizerLoadType.FILE, SPieceTokenizerLoadType.MODEL.
 
-    - SPieceTokenizerLoadType.FILE: Load sentencepiece tokenizer from local sentencepiece vocab file.
-    - SPieceTokenizerLoadType.MODEL: Load sentencepiece tokenizer from sentencepiece vocab instance.
+    - SPieceTokenizerLoadType.FILE: Load SentencePiece tokenizer from a Vocab file.
+    - SPieceTokenizerLoadType.MODEL: Load SentencePiece tokenizer from a Vocab instance.
     """
+
     FILE = 0
     MODEL = 1
 

@@ -64,7 +64,7 @@ int DoSgdInit(float *weight, float *accumulate, float *gradient, float *stat, fl
       weight[i] -= accumulate[i] * learning_rate;
     }
   }
-  *stat = 1.0f;
+  *stat = 0.0f;
   return RET_OK;
 }
 
@@ -227,9 +227,9 @@ int SgdCPUKernel::OptimizerStep() {
   return RET_OK;
 }
 
-kernel::InnerKernel *CpuSgdFp32KernelCreator(const std::vector<lite::Tensor *> &inputs,
-                                             const std::vector<lite::Tensor *> &outputs, OpParameter *opParameter,
-                                             const lite::Context *ctx, const kernel::KernelKey &desc) {
+kernel::LiteKernel *CpuSgdFp32KernelCreator(const std::vector<lite::Tensor *> &inputs,
+                                            const std::vector<lite::Tensor *> &outputs, OpParameter *opParameter,
+                                            const lite::Context *ctx, const kernel::KernelKey &desc) {
   MS_ASSERT(opParameter != nullptr);
   MS_ASSERT(desc.type == schema::PrimitiveType_SGD);
   auto *kernel =

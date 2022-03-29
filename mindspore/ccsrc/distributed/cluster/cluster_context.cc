@@ -22,7 +22,7 @@
 #include "distributed/collective/collective_manager.h"
 #include "utils/ms_context.h"
 #include "ps/ps_context.h"
-#include "debug/common.h"
+#include "include/common/debug/common.h"
 
 namespace mindspore {
 namespace distributed {
@@ -30,10 +30,12 @@ namespace cluster {
 ClusterContext::ClusterContext()
     : inited_(false),
       finalized_(true),
+      cluster_ready_(false),
       node_num_each_role_({}),
       scheduler_host_(kLocalHost),
       scheduler_port_(kDefaultSchedPort),
       node_(nullptr),
+      abstract_node_(nullptr),
       node_role_(""),
       cluster_config_(nullptr) {}
 
@@ -84,6 +86,14 @@ bool ClusterContext::Initialize() {
     return false;
   }
 
+  // Step 3: Initialize some modules for the node, e.g., actor route table proxy.
+  if (!IsScheduler()) {
+    // Only node which is not the scheduler needs route table proxy.
+    actor_route_table_proxy_ =
+      std::make_shared<ActorRouteTableProxy>(std::dynamic_pointer_cast<ps::core::AbstractNode>(node_));
+    MS_EXCEPTION_IF_NULL(actor_route_table_proxy_);
+  }
+
   inited_ = true;
   finalized_ = false;
   return true;
@@ -105,6 +115,8 @@ bool ClusterContext::Finalize(uint32_t timeout) {
   return true;
 }
 
+bool ClusterContext::IsScheduler() { return (abstract_node_ == nullptr) ? true : false; }
+
 const std::shared_ptr<ps::core::Node> &ClusterContext::node() const { return node_; }
 
 const std::string &ClusterContext::node_role() const { return node_role_; }
@@ -119,6 +131,8 @@ uint32_t ClusterContext::node_num(const std::string &node_role) {
 }
 
 bool ClusterContext::initialized() const { return inited_; }
+
+const ActorRouteTableProxyPtr &ClusterContext::actor_route_table_proxy() const { return actor_route_table_proxy_; }
 
 void ClusterContext::InitClusterConfig() {
   InitNodeRole();
@@ -138,11 +152,11 @@ void ClusterContext::InitClusterConfig() {
 bool ClusterContext::BuildCluster() {
   // Create node according to different role.
   if (node_role_ == kEnvRoleOfWorker) {
-    node_ = std::make_shared<ps::core::WorkerNode>();
+    node_ = std::make_shared<ps::core::PSWorkerNode>();
   } else if (node_role_ == kEnvRoleOfServer) {
-    node_ = std::make_shared<ps::core::ServerNode>();
+    node_ = std::make_shared<ps::core::PSServerNode>();
   } else if (node_role_ == kEnvRoleOfScheduler) {
-    node_ = std::make_shared<ps::core::SchedulerNode>();
+    node_ = std::make_shared<ps::core::PSSchedulerNode>();
   } else {
     MS_LOG(EXCEPTION) << "The role " << node_role_ << " is invalid.";
     return false;
@@ -154,6 +168,7 @@ bool ClusterContext::BuildCluster() {
     MS_LOG(ERROR) << "Building network failed.";
     return false;
   }
+  abstract_node_ = std::dynamic_pointer_cast<ps::core::AbstractNode>(node_);
   MS_LOG(INFO) << "Cluster is successfully initialized.";
   return true;
 }
@@ -244,7 +259,19 @@ void ClusterContext::RegisterEventCallback() {
         MsException::Instance().SetException();
       }
     });
+
+    abstract_node->RegisterEventCallback(ps::core::ClusterEvent::ON_SEND_META_DATA,
+                                         [this]() { cluster_ready_ = true; });
   }
+}
+
+void ClusterContext::WaitForClusterReady() {
+  while (!cluster_ready_) {
+    const int kWaitDuration = 200;
+    std::this_thread::sleep_for(std::chrono::milliseconds(kWaitDuration));
+  }
+
+  cluster_ready_ = false;
 }
 }  // namespace cluster
 }  // namespace distributed

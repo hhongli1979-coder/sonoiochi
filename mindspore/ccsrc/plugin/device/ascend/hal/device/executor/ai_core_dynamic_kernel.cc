@@ -27,7 +27,7 @@
 #include "runtime/mem.h"
 #include "pipeline/jit/static_analysis/static_analysis.h"
 #include "plugin/device/ascend/hal/device/executor/tiling/op_tiling_adapter.h"
-#include "utils/ms_device_shape_transfer.h"
+#include "runtime/device/ms_device_shape_transfer.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_utils.h"
 #include "acl/acl_rt.h"
 
@@ -46,7 +46,7 @@ AiCoreDynamicKernel::~AiCoreDynamicKernel() {
 bool AiCoreDynamicKernel::NeedSkipExecute(const CNodePtr &cnode) {
   // Skip run ReduceSum when axis is a Empty Tensor
   MS_EXCEPTION_IF_NULL(cnode);
-  auto op_name = AnfAlgo::GetCNodeName(cnode);
+  auto op_name = common::AnfAlgo::GetCNodeName(cnode);
   if (op_name != "ReduceSum") {
     return false;
   }
@@ -84,8 +84,8 @@ void AiCoreDynamicKernel::Execute() {
     if (status != RT_ERROR_NONE) {
       MS_LOG(EXCEPTION) << "rtMemcpyAsync failed for " << node_info;
     }
-    std::vector<TypeId> dtypes{AnfAlgo::GetOutputInferDataType(cnode, 0)};
-    AnfAlgo::SetOutputInferTypeAndShape(dtypes, {AnfAlgo::GetInputDeviceShape(cnode, 0)}, cnode.get());
+    std::vector<TypeId> dtypes{common::AnfAlgo::GetOutputInferDataType(cnode, 0)};
+    common::AnfAlgo::SetOutputInferTypeAndShape(dtypes, {AnfAlgo::GetInputDeviceShape(cnode, 0)}, cnode.get());
 
     MS_LOG(INFO) << "Execute node:" << cnode->fullname_with_scope() << " success.";
     return;
@@ -96,9 +96,12 @@ void AiCoreDynamicKernel::Execute() {
   if (handle_ != nullptr) {
     const auto dev_func = std::to_string(tiling_key_);
     const auto kernel_info = node_info + "/" + std::to_string(tiling_key_);
-    if (RT_ERROR_NONE != rtKernelLaunchWithHandle(handle_, dev_func.c_str(), block_dim_, runtime_args_.data(),
-                                                  args_size, l2ctrl, stream_, kernel_info.c_str())) {
-      MS_LOG(EXCEPTION) << "Call runtime rtKernelLaunchWithHandle error. Node info: " << node_info;
+    rtArgsEx_t args_info = {};
+    args_info.args = runtime_args_.data();
+    args_info.argsSize = args_size;
+    if (RT_ERROR_NONE != rtKernelLaunchWithHandleV2(handle_, dev_func.c_str(), block_dim_, &args_info, l2ctrl, stream_,
+                                                    kernel_info.c_str())) {
+      MS_LOG(EXCEPTION) << "Call runtime rtKernelLaunchWithHandleV2 error. Node info: " << node_info;
     }
   } else {
     if (RT_ERROR_NONE != rtKernelLaunch(stub_func_, block_dim_, runtime_args_.data(), args_size, l2ctrl, stream_)) {
@@ -111,7 +114,7 @@ void AiCoreDynamicKernel::Execute() {
 void AiCoreDynamicKernel::ParseCompileJson() {
   auto cnode = cnode_ptr_.lock();
   MS_EXCEPTION_IF_NULL(cnode);
-  if (!AnfAlgo::IsDynamicShape(cnode)) {
+  if (!common::AnfAlgo::IsDynamicShape(cnode)) {
     return;
   }
   bool get_flag = true;
@@ -171,7 +174,10 @@ void AiCoreDynamicKernel::ComputeTiling() {
   tiling::OpTilingCalculateAdapter converter;
   ge::ComputeGraphPtr ge_graph = std::make_shared<ge::ComputeGraph>("default");
   auto ge_node = converter.AnfNodeToGeNodeAdapter(cnode, &ge_graph, depend_tensor_map_, op_compile_info_);
-  (void)optiling::OpParaCalculateV2(ge_node, op_run_info_v2);
+  auto ret = optiling::OpParaCalculateV2(ge_node, op_run_info_v2);
+  if (ret != ::ge::GRAPH_SUCCESS) {
+    MS_LOG(EXCEPTION) << "Compute tiling failed!";
+  }
 
   block_dim_ = op_run_info_v2.GetBlockDim();
   op_run_info_v2.GetAllWorkspaces(workspaces_size_);

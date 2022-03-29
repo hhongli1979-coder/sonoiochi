@@ -23,10 +23,11 @@
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "abstract/abstract_value.h"
-#include "abstract/primitive_infer_map.h"
+#include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
+MIND_API_BASE_IMPL(DType, PrimitiveC, BaseOperator);
 ValuePtr DTypeInferValue(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto op_name = primitive->name();
@@ -37,17 +38,20 @@ ValuePtr DTypeInferValue(const PrimitivePtr &primitive, const std::vector<Abstra
   if (type->isa<TensorType>()) {
     const std::set<TypePtr> valid_types = {kTensorType};
     return CheckAndConvertUtils::CheckTensorTypeValid("input_x", type, valid_types, op_name);
-  } else if (type->isa<CSRTensorType>()) {
-    const std::set<TypePtr> valid_types = {kCSRTensorType};
-    return CheckAndConvertUtils::CheckCSRTensorTypeValid("input_x", type, valid_types, op_name);
+  } else if (type->isa<CSRTensorType>() || type->isa<COOTensorType>()) {
+    const std::set<TypePtr> valid_types = {kCSRTensorType, kCOOTensorType};
+    return CheckAndConvertUtils::CheckSparseTensorTypeValid("input_x", type, valid_types, op_name);
   }
   MS_EXCEPTION(TypeError) << "For Primitive[" << op_name << "], the input argument[input_x] "
-                          << "must be a Tensor or CSRTensor but got " << type->ToString() << ".";
+                          << "must be a Tensor, CSRTensor or COOTensor, but got " << type->ToString() << ".";
   return nullptr;
 }
 
 AbstractBasePtr DTypeInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                            const std::vector<AbstractBasePtr> &input_args) {
+  for (auto item : input_args) {
+    MS_EXCEPTION_IF_NULL(item);
+  }
   auto value = DTypeInferValue(primitive, input_args);
   MS_EXCEPTION_IF_NULL(value);
   auto type = value->cast<TypePtr>();

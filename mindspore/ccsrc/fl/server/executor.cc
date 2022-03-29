@@ -25,13 +25,15 @@ namespace fl {
 namespace server {
 void Executor::Initialize(const FuncGraphPtr &func_graph, size_t aggregation_count) {
   MS_EXCEPTION_IF_NULL(func_graph);
+  MS_LOG(INFO) << "Start Initialize Executor.";
   if (aggregation_count == 0) {
     MS_LOG(EXCEPTION) << "Server aggregation count must be greater than 0";
     return;
   }
   aggregation_count_ = aggregation_count;
 
-  // Initialize each trainable parameter's aggregator, including memory register, aggregation algorithms and optimizers.
+  // Initialize each trainable parameter's aggregator, including memory register, aggregation algorithms and
+  // optimizers.
   bool ret = InitParamAggregator(func_graph);
   if (!ret) {
     MS_LOG(EXCEPTION) << "Initializing parameter aggregators failed.";
@@ -140,6 +142,27 @@ std::map<std::string, AddressPtr> Executor::HandlePullWeight(const std::vector<s
 
 bool Executor::IsAllWeightAggregationDone() { return IsWeightAggrDone(param_names_); }
 
+bool Executor::RunAllWeightAggregation() {
+  for (const auto &name : param_names_) {
+    if (param_aggrs_.count(name) == 0) {
+      MS_LOG(ERROR) << "Weight " << name << " is invalid in server.";
+      return false;
+    }
+    std::mutex &mtx = parameter_mutex_[name];
+    std::unique_lock<std::mutex> lock(mtx);
+    auto &param_aggr = param_aggrs_[name];
+    MS_ERROR_IF_NULL_W_RET_VAL(param_aggr, false);
+    if (!param_aggr->requires_aggr()) {
+      continue;
+    }
+    if (!param_aggr->RunAggregation()) {
+      MS_LOG(WARNING) << "Failed to run aggregation for " << name;
+      return false;
+    }
+  }
+  return true;
+}
+
 bool Executor::IsWeightAggrDone(const std::vector<std::string> &param_names) {
   for (const auto &name : param_names) {
     if (param_aggrs_.count(name) == 0) {
@@ -213,13 +236,14 @@ bool Executor::unmasked() const {
 
 std::string Executor::GetTrainableParamName(const CNodePtr &cnode) {
   MS_EXCEPTION_IF_NULL(cnode);
-  std::string cnode_name = AnfAlgo::GetCNodeName(cnode);
+  std::string cnode_name = common::AnfAlgo::GetCNodeName(cnode);
   if (kNameToIdxMap.count(cnode_name) == 0) {
     return "";
   }
   const OptimParamNameToIndex &index_info = kNameToIdxMap.at(cnode_name);
   size_t weight_idx = index_info.at("inputs").at(kWeight);
-  AnfNodePtr weight_node = AnfAlgo::VisitKernelWithReturnType(AnfAlgo::GetInputNode(cnode, weight_idx), 0).first;
+  AnfNodePtr weight_node =
+    common::AnfAlgo::VisitKernelWithReturnType(common::AnfAlgo::GetInputNode(cnode, weight_idx), 0).first;
   MS_EXCEPTION_IF_NULL(weight_node);
   if (!weight_node->isa<Parameter>()) {
     MS_LOG(EXCEPTION) << weight_idx << " input of " << cnode_name << " is not a Parameter.";
@@ -251,7 +275,7 @@ bool Executor::InitParamAggregator(const FuncGraphPtr &func_graph) {
       MS_LOG(EXCEPTION) << "Initializing parameter aggregator for param_name " << param_name << " failed.";
       return false;
     }
-    MS_LOG(DEBUG) << "Initializing parameter aggregator for param_name " << param_name << " success.";
+    MS_LOG(INFO) << "Initializing parameter aggregator for param_name " << param_name << " success.";
   }
   return true;
 }

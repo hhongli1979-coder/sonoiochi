@@ -17,19 +17,28 @@
 
 #include <algorithm>
 #include <chrono>
+#include <iomanip>
+#include "debug/utils.h"
 
 namespace mindspore {
+constexpr float ms_to_s = 1000.0;
+constexpr int precision = 2;
+constexpr int percentage = 100;
 DbgServices::DbgServices() { debug_services_ = std::make_shared<DebugServices>(); }
 
 DbgServices::DbgServices(const DbgServices &other) {
   MS_LOG(INFO) << "cpp DbgServices object is created via copy";
   debug_services_ = other.debug_services_;
+  check_wp_in_progress_ = other.check_wp_in_progress_;
+  total_tensor_count_ = other.total_tensor_count_;
 }
 
 DbgServices &DbgServices::operator=(const DbgServices &other) {
   MS_LOG(INFO) << "cpp DbgServices object is being assigned a different state";
   if (this != &other) {
     debug_services_ = other.debug_services_;
+    check_wp_in_progress_ = other.check_wp_in_progress_;
+    total_tensor_count_ = other.total_tensor_count_;
   }
   return *this;
 }
@@ -77,7 +86,7 @@ int32_t DbgServices::Initialize(const std::string net_name, const std::string du
 }
 
 int32_t DbgServices::AddWatchpoint(
-  unsigned int id, int watch_condition,
+  int id, int watch_condition,
   std::map<std::string, std::map<std::string, std::variant<bool, std::vector<std::string>>>> check_nodes,
   std::vector<parameter_t> parameter_list) {
   MS_EXCEPTION_IF_NULL(debug_services_);
@@ -94,9 +103,14 @@ int32_t DbgServices::AddWatchpoint(
 
     std::vector<std::string> rank_id_str = std::get<std::vector<std::string>>(attr_map["rank_id"]);
     std::vector<std::uint32_t> rank_id;
-    (void)std::transform(
-      rank_id_str.begin(), rank_id_str.end(), std::back_inserter(rank_id),
-      [](const std::string &id_str) -> std::uint32_t { return static_cast<uint32_t>(std::stoul(id_str)); });
+    (void)std::transform(rank_id_str.begin(), rank_id_str.end(), std::back_inserter(rank_id),
+                         [](const std::string &id_str) -> std::uint32_t {
+                           size_t id_inter = 0;
+                           if (!CheckStoul(&id_inter, id_str)) {
+                             MS_LOG(EXCEPTION) << "Failed to extract rand_id!";
+                           }
+                           return static_cast<uint32_t>(id_inter);
+                         });
     MS_LOG(DEBUG) << "cpp DbgServices AddWatchpoint rank_id: ";
     for (auto const &i : rank_id) {
       MS_LOG(DEBUG) << i << " ";
@@ -104,9 +118,14 @@ int32_t DbgServices::AddWatchpoint(
 
     std::vector<std::string> root_graph_id_str = std::get<std::vector<std::string>>(attr_map["root_graph_id"]);
     std::vector<std::uint32_t> root_graph_id;
-    (void)std::transform(
-      root_graph_id_str.begin(), root_graph_id_str.end(), std::back_inserter(root_graph_id),
-      [](const std::string &graph_str) -> std::uint32_t { return static_cast<uint32_t>(std::stoul(graph_str)); });
+    (void)std::transform(root_graph_id_str.begin(), root_graph_id_str.end(), std::back_inserter(root_graph_id),
+                         [](const std::string &graph_str) -> std::uint32_t {
+                           size_t graph_inter = 0;
+                           if (!CheckStoul(&graph_inter, graph_str)) {
+                             MS_LOG(EXCEPTION) << "Failed to extract graph_id!";
+                           }
+                           return static_cast<uint32_t>(graph_inter);
+                         });
     MS_LOG(DEBUG) << "cpp DbgServices AddWatchpoint root_graph_id: ";
     for (auto const &j : root_graph_id) {
       MS_LOG(DEBUG) << j << " ";
@@ -139,7 +158,11 @@ int32_t DbgServices::AddWatchpoint(
                          std::vector<std::uint32_t> rank_id;
                          (void)std::transform(rank_id_str.begin(), rank_id_str.end(), std::back_inserter(rank_id),
                                               [](std::string &id_str) -> std::uint32_t {
-                                                return static_cast<uint32_t>(std::stoul(id_str));
+                                                size_t id_inter = 0;
+                                                if (!CheckStoul(&id_inter, id_str)) {
+                                                  MS_LOG(EXCEPTION) << "Failed to extract rand_id!";
+                                                }
+                                                return static_cast<uint32_t>(id_inter);
                                               });
                          return std::make_tuple(node.first, rank_id);
                        });
@@ -150,9 +173,14 @@ int32_t DbgServices::AddWatchpoint(
       auto attr_map = node.second;
       std::vector<std::string> root_graph_id_str = std::get<std::vector<std::string>>(attr_map["root_graph_id"]);
       std::vector<std::uint32_t> root_graph_id;
-      (void)std::transform(
-        root_graph_id_str.begin(), root_graph_id_str.end(), std::back_inserter(root_graph_id),
-        [](std::string &graph_str) -> std::uint32_t { return static_cast<uint32_t>(std::stoul(graph_str)); });
+      (void)std::transform(root_graph_id_str.begin(), root_graph_id_str.end(), std::back_inserter(root_graph_id),
+                           [](std::string &graph_str) -> std::uint32_t {
+                             size_t graph_inter = 0;
+                             if (!CheckStoul(&graph_inter, graph_str)) {
+                               MS_LOG(EXCEPTION) << "Failed to extract graph_id!";
+                             }
+                             return static_cast<uint32_t>(graph_inter);
+                           });
       return std::make_tuple(node.first, root_graph_id);
     });
 
@@ -189,13 +217,25 @@ std::vector<watchpoint_hit_t> DbgServices::CheckWatchpoints(unsigned int iterati
   std::vector<unsigned int> rank_id;
   std::vector<unsigned int> root_graph_id;
   std::vector<std::shared_ptr<TensorData>> tensor_list;
-  DebugServices::AsyncFilePool file_paths;
+  // a map with processed npy files, where key is the specific dump dir and value is a vector of DumpFileAttr.
+  DebugServices::ProcessedNPYFiles file_paths;
 
   const bool init_dbg_suspend = (iteration == UINT_MAX);
+  auto t1 = std::chrono::high_resolution_clock::now();
   tensor_list = debug_services_->ReadNeededDumpedTensors(iteration, &file_paths, error_on_no_value);
+  auto t2 = std::chrono::high_resolution_clock::now();
+  std::chrono::duration<double, std::milli> ms_double = t2 - t1;
+  MS_LOG(INFO) << "ReadNeededDumpedTensors Took: " << std::fixed << std::setprecision(precision)
+               << (ms_double.count()) / ms_to_s << "s";
+  total_tensor_count_ = tensor_list.size();
+  check_wp_in_progress_ = true;
   debug_services_->CheckWatchpoints(&name, &slot, &condition, &watchpoint_id, &parameters, &error_codes, overflow_ops,
-                                    file_paths, &tensor_list, init_dbg_suspend, true, true, &rank_id, &root_graph_id,
+                                    &file_paths, &tensor_list, init_dbg_suspend, true, true, &rank_id, &root_graph_id,
                                     error_on_no_value);
+  auto t3 = std::chrono::high_resolution_clock::now();
+  std::chrono::duration<double, std::milli> ms_double2 = t3 - t1;
+  MS_LOG(INFO) << "Total checkwatchpoint + ReadDumpedTensor Took: " << std::fixed << std::setprecision(precision)
+               << (ms_double2.count()) / ms_to_s << "s";
   std::vector<watchpoint_hit_t> hits;
   for (unsigned int i = 0; i < name.size(); i++) {
     std::vector<DebugServices::parameter_t> &parameter = parameters[i];
@@ -204,8 +244,12 @@ std::vector<watchpoint_hit_t> DbgServices::CheckWatchpoints(unsigned int iterati
       parameter_t api_parameter(p.name, p.disabled, p.value, p.hit, p.actual_value);
       api_parameter_vector.push_back(api_parameter);
     }
-    watchpoint_hit_t hit(name[i], std::stoi(slot[i]), condition[i], watchpoint_id[i], api_parameter_vector,
-                         error_codes[i], rank_id[i], root_graph_id[i]);
+    size_t slot_inter = 0;
+    if (!CheckStoul(&slot_inter, slot[i])) {
+      MS_LOG(EXCEPTION) << "Failed to extract slot_id!";
+    }
+    watchpoint_hit_t hit(name[i], static_cast<uint32_t>(slot_inter), condition[i], watchpoint_id[i],
+                         api_parameter_vector, error_codes[i], rank_id[i], root_graph_id[i]);
 
     MS_LOG(DEBUG) << "cpp DbgServices watchpoint_hit_t name " << hit.name;
     MS_LOG(DEBUG) << "cpp DbgServices watchpoint_hit_t slot " << hit.slot;
@@ -224,9 +268,20 @@ std::vector<watchpoint_hit_t> DbgServices::CheckWatchpoints(unsigned int iterati
 
     hits.push_back(hit);
   }
+  check_wp_in_progress_ = false;
   return hits;
 }
 
+float DbgServices::CheckWatchpointProgress() {
+  if (!check_wp_in_progress_ || total_tensor_count_ == 0) {
+    // we are not checking the watchpoints
+    return -1;
+  }
+  float progress =
+    static_cast<float>(debug_services_->GetProcessedTensorCount()) / static_cast<float>(total_tensor_count_);
+  float result = progress * percentage;
+  return result;
+}
 std::string GetTensorFullName(const tensor_info_t info) { return info.node_name + ":" + std::to_string(info.slot); }
 
 unsigned int GetTensorRankId(const tensor_info_t info) { return info.rank_id; }
@@ -262,14 +317,16 @@ std::vector<std::shared_ptr<TensorData>> DbgServices::ReadTensorsUtil(std::vecto
   (void)std::transform(info.begin(), info.end(), std::back_inserter(is_output), GetTensorIsOutput);
 
   MS_LOG(INFO) << "cpp before";
-  DebugServices::AsyncFilePool file_paths;
+  DebugServices::NPYFilePool file_paths;
   auto t1 = std::chrono::high_resolution_clock::now();
+  DebugServices::ProcessedNPYFiles processed_npy_files;
   // Convert the dumped data to npy format if it's async mode.
   if (!debug_services_->GetSyncMode()) {
     debug_services_->ConvertReadTensors(backend_name, slot, rank_id, iteration, root_graph_id, &file_paths);
+    processed_npy_files = debug_services_->ProcessNPYFilePool(file_paths);
   }
-  debug_services_->ReadDumpedTensor(backend_name, slot, rank_id, iteration, root_graph_id, is_output, file_paths,
-                                    &result_list);
+  debug_services_->ReadDumpedTensor(backend_name, slot, rank_id, iteration, root_graph_id, is_output,
+                                    &processed_npy_files, &result_list);
   for (auto result : result_list) {
     std::string output = "0";
     if (result->GetIsOutput()) {

@@ -47,9 +47,7 @@ class SoftmaxGpuKernelMod : public NativeGpuKernelMod {
         batch_size_(0),
         channel_size_(0),
         height_(0),
-        width_(0) {
-    ResetResource();
-  }
+        width_(0) {}
   ~SoftmaxGpuKernelMod() override { DestroyResource(); }
 
   bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
@@ -100,26 +98,26 @@ class SoftmaxGpuKernelMod : public NativeGpuKernelMod {
   }
 
   bool Init(const CNodePtr &kernel_node) override {
-    kernel_name_ = AnfAlgo::GetCNodeName(kernel_node);
+    kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
     kernel_node_ = kernel_node;
     InitResource();
     cudnn_data_type_ = GetCudnnDataType(TypeIdLabel(AnfAlgo::GetInputDeviceDataType(kernel_node, 0)));
-    size_t input_num = AnfAlgo::GetInputTensorNum(kernel_node);
+    size_t input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
     if (input_num != 1) {
       MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of inputs should be 1, but got " << input_num;
     }
-    size_t output_num = AnfAlgo::GetOutputTensorNum(kernel_node);
+    size_t output_num = common::AnfAlgo::GetOutputTensorNum(kernel_node);
     if (output_num != 1) {
       MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of outputs should be 1, but got " << output_num;
     }
-    auto input_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
+    auto input_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
     is_null_input_ = CHECK_SHAPE_NULL(input_shape, kernel_name_, "input");
     if (is_null_input_) {
       InitSizeLists();
       return true;
     }
     shape_size_ = input_shape.size();
-    auto kernel_name = AnfAlgo::GetCNodeName(kernel_node);
+    auto kernel_name = common::AnfAlgo::GetCNodeName(kernel_node);
     if (kernel_name == "LogSoftmax") {
       algo_ = CUDNN_SOFTMAX_LOG;
       auto axis = LongToInt(GetAttr<int64_t>(kernel_node, "axis"));
@@ -281,24 +279,24 @@ class SoftmaxGpuKernelMod : public NativeGpuKernelMod {
   }
 
   void InitSizeByAxisND(const std::vector<size_t> &input_shape, const int &axis) {
-    size_t axis_pos = axis;
+    int axis_pos = axis;
     if (axis_pos < 0) {
       axis_pos += input_shape.size();
     }
 
-    if (axis_pos >= input_shape.size()) {
+    if (axis_pos >= SizeToInt(input_shape.size())) {
       MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the value of 'axis' should be in range [-"
                         << input_shape.size() << ", " << input_shape.size() << "), but got " << axis;
     }
     // n keep tracks of squeezed size
     size_t n = 1;
-    for (size_t i = 0; i < input_shape.size(); i++) {
+    for (int i = 0; i < SizeToInt(input_shape.size()); i++) {
       input_shape_.push_back(input_shape[i]);
       if (i == axis_pos) {
         size_t lastIndex = input_shape.size() - 1;
         transpose_shape_.push_back(input_shape[lastIndex]);
         transpose_axis_.push_back(lastIndex);
-      } else if (i == (input_shape.size() - 1)) {
+      } else if (i == SizeToInt(input_shape.size() - 1)) {
         transpose_shape_.push_back(input_shape[axis_pos]);
         transpose_axis_.push_back(axis_pos);
         n *= input_shape[i];

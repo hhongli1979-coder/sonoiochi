@@ -20,7 +20,7 @@
 
 #include "frontend/parallel/ops_info/crop_and_resize_info.h"
 #include "frontend/parallel/graph_util/generate_graph.h"
-#include "frontend/parallel/context.h"
+#include "include/common/utils/parallel_context.h"
 
 namespace mindspore {
 namespace parallel {
@@ -57,8 +57,9 @@ Status CropAndResizeInfo::CheckStrategy(const StrategyPtr &strategy) {
 Status CropAndResizeInfo::InferDevMatrixShape() {
   dev_matrix_shape_.clear();
 
-  auto x_strategy = strategy_->GetInputDim().at(0);
-  auto boxes_strategy = strategy_->GetInputDim().at(1);
+  auto strategies = strategy_->GetInputDim();
+  auto x_strategy = strategies.at(0);
+  auto boxes_strategy = strategies.at(1);
   dev_matrix_shape_ = {x_strategy[0], x_strategy[3], boxes_strategy[0]};
   return SUCCESS;
 }
@@ -83,7 +84,8 @@ Status CropAndResizeInfo::InferBias() {
   CheckGlobalDeviceManager();
 
   int64_t rank = g_device_manager->rank_index_in_stage();
-  auto x_strategy = strategy_->GetInputDim().at(0);
+  auto strategies = strategy_->GetInputDim();
+  auto x_strategy = strategies.at(0);
   Shape x_shape = inputs_shape_.at(0);
   if (x_shape[0] % x_strategy[0] != 0) {
     return FAILED;
@@ -121,7 +123,10 @@ Status CropAndResizeInfo::InferGroup() {
   }
 
   MS_LOG(INFO) << name_ << ": The group rank is " << group_devices;
-  group_ = g_device_manager->CreateGroup(group_devices);
+  if (g_device_manager->CreateGroup(group_devices, &group_) != SUCCESS) {
+    MS_LOG(ERROR) << "The node " << cnode_->fullname_with_scope() << " create sync allreduce failed";
+    return FAILED;
+  }
   return SUCCESS;
 }
 
@@ -144,18 +149,19 @@ Status CropAndResizeInfo::ComputeReplaceGraph(const CNodePtr &cnode) {
   auto sub = gen_g.PushBack({gen_g.NewOpInst(SUB), gen_g.virtual_input_node(), CreateInt32Tensor(bias_)});
   auto relu = gen_g.PushBack({gen_g.NewOpInst(RELU), sub});
   auto minimum = gen_g.PushBack({gen_g.NewOpInst(MINIMUM), relu, CreateInt32Tensor(slice_size_ - 1)});
-  auto not_equal = gen_g.PushBack({gen_g.NewOpInst(NOT_EQUAL), minimum, sub});
+  auto equal = gen_g.PushBack({gen_g.NewOpInst(EQUAL), minimum, sub});
+  auto cast_equal = gen_g.PushBack({gen_g.NewOpInst(CAST), equal, CreateTypeFloat(32)});
   auto crop_and_resize = gen_g.PushBack({gen_g.NewOpInst(CROP_AND_RESIZE), gen_g.virtual_input_node(),
                                          gen_g.virtual_input_node(), minimum, gen_g.virtual_input_node()});
-  auto expand_dims_0 = gen_g.PushBack({gen_g.NewOpInst(EXPAND_DIMS), not_equal, CreatInt64Imm(-1)});
+  auto expand_dims_0 = gen_g.PushBack({gen_g.NewOpInst(EXPAND_DIMS), cast_equal, CreatInt64Imm(-1)});
   auto expand_dims_1 = gen_g.PushBack({gen_g.NewOpInst(EXPAND_DIMS), expand_dims_0, CreatInt64Imm(-1)});
   auto expand_dims_2 = gen_g.PushBack({gen_g.NewOpInst(EXPAND_DIMS), expand_dims_1, CreatInt64Imm(-1)});
-  auto masked_fill = gen_g.PushBack({gen_g.NewOpInst(MASKED_FILL), crop_and_resize, expand_dims_2, CreateFP32Imm(0.0)});
+  auto mul = gen_g.PushBack({gen_g.NewOpInst(MUL), crop_and_resize, expand_dims_2});
 
   Attr attr_op = std::make_pair(OP, MakeValue(REDUCE_OP_SUM));
   Attr attr_group = std::make_pair(GROUP, MakeValue(group_.name()));
   OperatorAttrs attrs = {attr_op, attr_group};
-  AnfNodePtr reduce_op = gen_g.PushBack({gen_g.NewOpInst(ALL_REDUCE, attrs), masked_fill});
+  AnfNodePtr reduce_op = gen_g.PushBack({gen_g.NewOpInst(ALL_REDUCE, attrs), mul});
 
   std::vector<std::pair<AnfNodePtr, int64_t>> input_nodes = {std::make_pair(sub, 3), std::make_pair(crop_and_resize, 1),
                                                              std::make_pair(crop_and_resize, 2),
@@ -177,7 +183,8 @@ Status CropAndResizeInfo::InitForCostModel(const StrategyPtr &strategy, const St
 
   constexpr size_t CROP_SIZE_INDEX = 3;
   auto crop_size = GetValue<std::vector<int64_t>>(input_value_[CROP_SIZE_INDEX]);
-  auto x_strategy = strategy_->GetInputDim().at(0);
+  auto strategies = strategy_->GetInputDim();
+  auto x_strategy = strategies.at(0);
   auto crop_and_resize_cost = std::dynamic_pointer_cast<CropAndResizeCost>(operator_cost());
   crop_and_resize_cost->set_crop_size(crop_size);
   crop_and_resize_cost->set_strategy(x_strategy);
@@ -186,7 +193,8 @@ Status CropAndResizeInfo::InitForCostModel(const StrategyPtr &strategy, const St
 }
 
 ReplaceGraphPtr CropAndResizeInfo::replace_graph(const CNodePtr &cnode) {
-  auto x_strategy = strategy_->GetInputDim().at(0);
+  auto strategies = strategy_->GetInputDim();
+  auto x_strategy = strategies.at(0);
   if (x_strategy[0] != 1 && ComputeReplaceGraph(cnode) != SUCCESS) {
     MS_LOG(EXCEPTION) << name_ << ": ComputeReplaceGraph failed.";
   }
@@ -214,6 +222,19 @@ std::vector<StrategyPtr> CropAndResizeInfo::GenerateOpStrategies(int64_t stage_i
                          return std::make_shared<Strategy>(stage_id, strategies);
                        });
   return sp_vector;
+}
+
+Status CropAndResizeInfo::InferMirrorOps() {
+  if (OperatorInfo::InferMirrorOps() != SUCCESS) {
+    return FAILED;
+  }
+  if (mirror_ops_.empty()) {
+    return SUCCESS;
+  }
+
+  OperatorVector op_for_crop_size;
+  (void)mirror_ops_.emplace_back(std::move(op_for_crop_size));
+  return SUCCESS;
 }
 }  // namespace parallel
 }  // namespace mindspore

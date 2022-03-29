@@ -170,6 +170,32 @@ int ConvolutionDelegateCPUKernel::SetInputOutputShapeInfo() {
   return RET_OK;
 }
 
+kernel::LiteKernel *ConvolutionDelegateCPUKernel::CpuConvFp32NC4KernelSelect() {
+  /* runtime c4 pass
+   * arm64: conv1x1 convComm support nc4
+   * Avx: convComm support nc4
+   * */
+#ifdef ENABLE_ARM64
+  auto conv_param = reinterpret_cast<ConvParameter *>(op_parameter_);
+  if (conv_param->kernel_h_ == 1 && conv_param->kernel_w_ == 1) {
+    auto kernel = new (std::nothrow) kernel::Convolution1x1CPUKernel(
+      op_parameter_, in_tensors_, out_tensors_, static_cast<const lite::InnerContext *>(this->ms_context_),
+      origin_weight_, origin_bias_);
+    return kernel;
+  }
+#endif
+
+#if defined(ENABLE_ARM64) || defined(ENABLE_AVX)
+  auto kernel = new (std::nothrow) kernel::ConvolutionCPUKernel(
+    op_parameter_, in_tensors_, out_tensors_, static_cast<const lite::InnerContext *>(this->ms_context_),
+    origin_weight_, origin_bias_);
+  return kernel;
+#endif
+
+  MS_LOG(ERROR) << "Not valid for c4 runtime pass. " << name_;
+  return nullptr;
+}
+
 bool ConvolutionDelegateCPUKernel::CheckAvxUseSWConv(const ConvParameter *conv_param) {
   if (conv_param->input_channel_ / op_parameter_->thread_num_ <= 64 &&
       conv_param->input_h_ >= conv_param->thread_num_ &&
@@ -181,13 +207,13 @@ bool ConvolutionDelegateCPUKernel::CheckAvxUseSWConv(const ConvParameter *conv_p
   }
 }
 
-kernel::InnerKernel *ConvolutionDelegateCPUKernel::CpuConvFp32KernelSelect() {
-  kernel::InnerKernel *kernel = nullptr;
+kernel::LiteKernel *ConvolutionDelegateCPUKernel::CpuConvFp32NHWCKernelSelect() {
+  kernel::LiteKernel *kernel = nullptr;
   auto conv_param = reinterpret_cast<ConvParameter *>(op_parameter_);
   if (conv_param->kernel_h_ == 1 && conv_param->kernel_w_ == 1) {
 #ifdef ENABLE_AVX
     if (conv_param->pad_d_ == 0 && conv_param->pad_l_ == 0 && conv_param->pad_r_ == 0 && conv_param->pad_u_ == 0 &&
-        conv_param->stride_h_ == 1 && conv_param->stride_w_ == 1 && conv_param->input_channel_ % 8 == 0 &&
+        conv_param->stride_h_ == 1 && conv_param->stride_w_ == 1 && conv_param->input_channel_ % C8NUM == 0 &&
         (conv_param->input_w_ * conv_param->input_h_ >= conv_param->thread_num_)) {
       kernel = new (std::nothrow) kernel::ConvolutionSWCPUKernel(
         op_parameter_, in_tensors_, out_tensors_, static_cast<const lite::InnerContext *>(this->ms_context_),
@@ -226,6 +252,16 @@ kernel::InnerKernel *ConvolutionDelegateCPUKernel::CpuConvFp32KernelSelect() {
 #endif
     }
   }
+  return kernel;
+}
+
+kernel::LiteKernel *ConvolutionDelegateCPUKernel::CpuConvFp32KernelSelect() {
+  kernel::LiteKernel *kernel = nullptr;
+  if (out_tensors().front()->format() == NC4HW4) {
+    kernel = CpuConvFp32NC4KernelSelect();
+  } else {
+    kernel = CpuConvFp32NHWCKernelSelect();
+  }
 
   if (kernel != nullptr) {
     auto ret = kernel->Prepare();
@@ -251,14 +287,14 @@ bool ConvolutionDelegateCPUKernel::CheckInputsValid() const {
   return input_tensor->data_type() == weight_tensor->data_type();
 }
 
-kernel::InnerKernel *CpuConvDwFp32KernelCreator(const std::vector<lite::Tensor *> &inputs,
-                                                const std::vector<lite::Tensor *> &outputs, OpParameter *opParameter,
-                                                const InnerContext *ctx) {
+kernel::LiteKernel *CpuConvDwFp32KernelCreator(const std::vector<lite::Tensor *> &inputs,
+                                               const std::vector<lite::Tensor *> &outputs, OpParameter *opParameter,
+                                               const InnerContext *ctx) {
   if (opParameter == nullptr) {
     MS_LOG(ERROR) << "Get null opParameter for CpuConvDwFp32KernelCreator.";
     return nullptr;
   }
-  kernel::InnerKernel *kernel = nullptr;
+  kernel::LiteKernel *kernel = nullptr;
   auto shape = outputs.front()->shape();
   if (std::find(shape.begin(), shape.end(), -1) == shape.end()) {
 #ifdef ENABLE_AVX
@@ -286,9 +322,9 @@ kernel::InnerKernel *CpuConvDwFp32KernelCreator(const std::vector<lite::Tensor *
   return kernel;
 }
 
-kernel::InnerKernel *CpuGroupConvFp32KernelCreator(const std::vector<lite::Tensor *> &inputs,
-                                                   const std::vector<lite::Tensor *> &outputs,
-                                                   OpParameter *op_parameter, const lite::InnerContext *ctx) {
+kernel::LiteKernel *CpuGroupConvFp32KernelCreator(const std::vector<lite::Tensor *> &inputs,
+                                                  const std::vector<lite::Tensor *> &outputs, OpParameter *op_parameter,
+                                                  const lite::InnerContext *ctx) {
   auto *group_conv_creator = new GroupConvCreator(inputs, outputs, op_parameter, false, kNumberTypeFloat32);
   auto group_kernel = new (std::nothrow) GroupConvolutionFp32CPUKernel(
     op_parameter, inputs, outputs, ctx, group_conv_creator, reinterpret_cast<ConvParameter *>(op_parameter)->group_);
@@ -300,15 +336,15 @@ kernel::InnerKernel *CpuGroupConvFp32KernelCreator(const std::vector<lite::Tenso
 }
 
 /* creator func */
-kernel::InnerKernel *CpuConvFp32KernelCreator(const std::vector<lite::Tensor *> &inputs,
-                                              const std::vector<lite::Tensor *> &outputs, OpParameter *op_parameter,
-                                              const lite::Context *ctx, const kernel::KernelKey &desc) {
+kernel::LiteKernel *CpuConvFp32KernelCreator(const std::vector<lite::Tensor *> &inputs,
+                                             const std::vector<lite::Tensor *> &outputs, OpParameter *op_parameter,
+                                             const lite::Context *ctx, const kernel::KernelKey &desc) {
   MS_ASSERT(op_parameter != nullptr);
   MS_ASSERT(desc.type == schema::PrimitiveType_Conv2DFusion);
   MS_ASSERT(desc.data_type == kNumberTypeFloat32);
 
   auto conv_param = reinterpret_cast<ConvParameter *>(op_parameter);
-  kernel::InnerKernel *kernel = nullptr;
+  kernel::LiteKernel *kernel = nullptr;
   if (conv_param->group_ == 1) {
     kernel = new (std::nothrow)
       kernel::ConvolutionDelegateCPUKernel(op_parameter, inputs, outputs, static_cast<const lite::InnerContext *>(ctx));

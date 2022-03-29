@@ -398,8 +398,11 @@ class GetNextSingleOp(Cell):
     Examples:
         >>> import mindspore
         >>> from mindspore import ops, nn
+        >>> from mindspore import dataset as ds
+        >>> from mindspore.common import dtype as mstype
         >>>
-        >>> train_dataset = create_custom_dataset()
+        >>> data_path =  "/path/to/MNIST_Data/train/"
+        >>> train_dataset = ds.MnistDataset(data_path, num_samples=10)
         >>> dataset_helper = mindspore.DatasetHelper(train_dataset, dataset_sink_mode=True)
         >>> dataset = dataset_helper.iter.dataset
         >>> dataset_types, dataset_shapes = dataset_helper.types_shapes()
@@ -407,9 +410,9 @@ class GetNextSingleOp(Cell):
         >>> get_next_single_op_net = nn.GetNextSingleOp(dataset_types, dataset_shapes, queue_name)
         >>> data, label = get_next_single_op_net()
         >>> relu = ops.ReLU()
-        >>> result = relu(data).asnumpy()
+        >>> result = relu(data.astype(mstype.float32))
         >>> print(result.shape)
-        (32, 1, 32, 32)
+        (28, 28, 1)
     """
 
     def __init__(self, dataset_types, dataset_shapes, queue_name):

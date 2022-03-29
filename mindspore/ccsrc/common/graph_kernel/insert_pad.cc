@@ -18,7 +18,7 @@
 #include <tuple>
 #include <vector>
 #include "backend/common/session/anf_runtime_algorithm.h"
-#include "kernel/common_utils.h"
+#include "include/common/utils/anfalgo.h"
 #include "common/graph_kernel/graph_kernel_helper.h"
 
 namespace mindspore {
@@ -29,9 +29,11 @@ inline const PrimitivePtr kPrimPadAkg = std::make_shared<Primitive>("PadAkg");
 namespace graphkernel {
 namespace {
 using vec = std::vector<size_t>;
+constexpr size_t MAX_PER_DIM_SHAPE = 4096;
+constexpr int64_t MAX_ALL_SHAPE = static_cast<int64_t>(3e10);
 
 // M,N pad 32, K pad 16
-auto GetPadShape = [](size_t K, size_t M, size_t N) {
+const auto GetPadShape = [](size_t K, size_t M, size_t N) {
   size_t pad_K = ((K - 1) / 16 + 1) * 16;
   size_t pad_M = ((M - 1) / 32 + 1) * 32;
   size_t pad_N = ((N - 1) / 32 + 1) * 32;
@@ -39,7 +41,7 @@ auto GetPadShape = [](size_t K, size_t M, size_t N) {
 };
 
 // Get (K M .. pad_N) when tran_a is true and tran_b is false
-auto TransANotTransB = [](const vec &shape_a, const vec &shape_b, vec *pad_shape_a, vec *pad_shape_b) {
+const auto TransANotTransB = [](const vec &shape_a, const vec &shape_b, vec *pad_shape_a, vec *pad_shape_b) {
   size_t K, M, N, pad_K, pad_M, pad_N;
   size_t size = shape_a.size();
   K = shape_a[size - 2];
@@ -54,7 +56,7 @@ auto TransANotTransB = [](const vec &shape_a, const vec &shape_b, vec *pad_shape
 };
 
 // Get (K M .. pad_N) when tran_a is true and tran_b is true
-auto TransATransB = [](const vec &shape_a, const vec &shape_b, vec *pad_shape_a, vec *pad_shape_b) {
+const auto TransATransB = [](const vec &shape_a, const vec &shape_b, vec *pad_shape_a, vec *pad_shape_b) {
   size_t K, M, N, pad_K, pad_M, pad_N;
   size_t size = shape_a.size();
   K = shape_a[size - 2];
@@ -69,7 +71,7 @@ auto TransATransB = [](const vec &shape_a, const vec &shape_b, vec *pad_shape_a,
 };
 
 // Get (K M .. pad_N) when tran_a is false and tran_b is true
-auto NotTransATransB = [](const vec &shape_a, const vec &shape_b, vec *pad_shape_a, vec *pad_shape_b) {
+const auto NotTransATransB = [](const vec &shape_a, const vec &shape_b, vec *pad_shape_a, vec *pad_shape_b) {
   size_t K, M, N, pad_K, pad_M, pad_N;
   size_t size = shape_a.size();
   K = shape_a[size - 1];
@@ -84,7 +86,7 @@ auto NotTransATransB = [](const vec &shape_a, const vec &shape_b, vec *pad_shape
 };
 
 // Get (K M .. pad_N) when tran_a is false and tran_b is false
-auto NotTransANotTransB = [](const vec &shape_a, const vec &shape_b, vec *pad_shape_a, vec *pad_shape_b) {
+const auto NotTransANotTransB = [](const vec &shape_a, const vec &shape_b, vec *pad_shape_a, vec *pad_shape_b) {
   size_t K, M, N, pad_K, pad_M, pad_N;
   size_t size = shape_a.size();
   K = shape_a[size - 1];
@@ -99,7 +101,8 @@ auto NotTransANotTransB = [](const vec &shape_a, const vec &shape_b, vec *pad_sh
 };
 
 bool IsAkgMatMul(size_t K, size_t M, size_t N) {
-  if (K > 4096 || M * N * K >= 3e10) {
+  if (K > MAX_PER_DIM_SHAPE ||
+      (static_cast<int64_t>(M) * static_cast<int64_t>(N) * static_cast<int64_t>(K)) >= MAX_ALL_SHAPE) {
     return false;
   }
   return true;
@@ -108,7 +111,7 @@ bool IsAkgMatMul(size_t K, size_t M, size_t N) {
 // Return ture if (K, M, N) need pad
 std::tuple<bool, bool, bool> NeedPad(const CNodePtr &matmul, vec *pad_shape_a, vec *pad_shape_b, vec *unpad_shape,
                                      vec *tail_shape_a, vec *tail_shape_b, vec *tail_shape_unpad) {
-  auto mm_attrs = AnfAlgo::GetCNodePrimitive(matmul)->attrs();
+  auto mm_attrs = common::AnfAlgo::GetCNodePrimitive(matmul)->attrs();
   if (mm_attrs.count("transpose_a") == 0 || mm_attrs.count("transpose_b") == 0) {
     MS_LOG(ERROR) << "attrs transpose_a and transpose_b need to be set in node " << matmul->fullname_with_scope();
     return std::tuple(false, false, false);
@@ -150,8 +153,8 @@ std::tuple<bool, bool, bool> NeedPad(const CNodePtr &matmul, vec *pad_shape_a, v
 }
 
 // Insert pad for A if left is true, insert pad for B if left is false
-void InsertPad(const CNodePtr &matmul, const FuncGraphPtr &func_graph, const FuncGraphManagerPtr &mng, bool left,
-               const vec &pad_shape, const vec &tail_shape) {
+void InsertPad(const CNodePtr &matmul, const FuncGraphPtr &func_graph, bool left, const vec &pad_shape,
+               const vec &tail_shape) {
   size_t input_index = left ? 1 : 2;
   AnfNodePtrList pad_inp = {NewValueNode(prim::kPrimPadAkg), matmul->input(input_index)};
   auto pad_cnode = func_graph->NewCNode(pad_inp);
@@ -164,7 +167,7 @@ void InsertPad(const CNodePtr &matmul, const FuncGraphPtr &func_graph, const Fun
   SetNodeAttrSafely("head", MakeValue(head), pad_cnode);
   SetNodeAttrSafely("tail", MakeValue(tail), pad_cnode);
   SetNodeAttrSafely("pad_val", MakeValue(std::make_shared<Int32Imm>(0)), pad_cnode);
-  std::vector<TypeId> pad_type = {AnfAlgo::GetPrevNodeOutputInferDataType(matmul, 0)};
+  std::vector<TypeId> pad_type = {common::AnfAlgo::GetPrevNodeOutputInferDataType(matmul, 0)};
 
   ShapeVector abs_shape;
   (void)abs_shape.insert(abs_shape.begin(), pad_shape.begin(), pad_shape.end());
@@ -194,7 +197,7 @@ void InsertUnpad(const CNodePtr &matmul, const FuncGraphPtr &func_graph, const F
   ShapeVector tail;
   (void)tail.insert(tail.begin(), tail_shape.begin(), tail_shape.end());
   SetNodeAttrSafely("tail", MakeValue(tail), unpad_cnode);
-  std::vector<TypeId> unpad_type = {AnfAlgo::GetOutputInferDataType(matmul, 0)};
+  std::vector<TypeId> unpad_type = {common::AnfAlgo::GetOutputInferDataType(matmul, 0)};
 
   ShapeVector abs_shape;
   (void)abs_shape.insert(abs_shape.begin(), unpad_shape.begin(), unpad_shape.end());
@@ -221,7 +224,7 @@ void UpdateMatmulInfo(const AnfNodePtr &matmul_node, const vec &unpad_shape, con
     abs_shape.push_back(unpad_shape[i] + tail_shape[i]);
   }
   auto abs_shape_ptr = std::make_shared<abstract::Shape>(abstract::Shape(abs_shape));
-  TypeId abs_type = AnfAlgo::GetOutputInferDataType(matmul_node, 0);
+  TypeId abs_type = common::AnfAlgo::GetOutputInferDataType(matmul_node, 0);
   auto abstract = std::make_shared<abstract::AbstractTensor>(TypeIdToType(abs_type), abs_shape_ptr);
   matmul_node->set_abstract(abstract);
 
@@ -229,8 +232,8 @@ void UpdateMatmulInfo(const AnfNodePtr &matmul_node, const vec &unpad_shape, con
   std::vector<TypeId> input_types = AnfAlgo::GetAllInputDeviceTypes(matmul_node);
   std::vector<std::string> output_formats = AnfAlgo::GetAllOutputFormats(matmul_node);
   std::vector<TypeId> output_types = AnfAlgo::GetAllOutputDeviceTypes(matmul_node);
-  auto graph_sel_info =
-    BuildSelectKernelBuildInfo(input_formats, input_types, output_formats, output_types, matmul_node);
+  auto graph_sel_info = BuildSelectKernelBuildInfo(input_formats, input_types, output_formats, output_types,
+                                                   AnfAlgo::GetProcessor(matmul_node));
   AnfAlgo::SetSelectKernelBuildInfo(graph_sel_info, matmul_node.get());
 }
 
@@ -240,7 +243,7 @@ bool InsertPadUnpad(const FuncGraphPtr &func_graph) {
   auto todos = TopoSort(func_graph->get_return());
   bool changed = false;
   for (const auto &n : todos) {
-    if (!AnfAlgo::CheckPrimitiveType(n, prim::kPrimMatMul)) continue;
+    if (!common::AnfAlgo::CheckPrimitiveType(n, prim::kPrimMatMul)) continue;
     auto mm_cnode = n->cast<CNodePtr>();
     vec pad_shape_a, pad_shape_b, tail_shape_a, tail_shape_b, tail_shape_unpad, unpad_shape;
     bool pad_K{false}, pad_M{false}, pad_N{false};
@@ -248,10 +251,10 @@ bool InsertPadUnpad(const FuncGraphPtr &func_graph) {
       NeedPad(mm_cnode, &pad_shape_a, &pad_shape_b, &unpad_shape, &tail_shape_a, &tail_shape_b, &tail_shape_unpad);
     if (!pad_K && !pad_M && !pad_N) continue;
     if (pad_K || pad_M) {
-      InsertPad(mm_cnode, func_graph, mng, true, pad_shape_a, tail_shape_a);
+      InsertPad(mm_cnode, func_graph, true, pad_shape_a, tail_shape_a);
     }
     if (pad_K || pad_N) {
-      InsertPad(mm_cnode, func_graph, mng, false, pad_shape_b, tail_shape_b);
+      InsertPad(mm_cnode, func_graph, false, pad_shape_b, tail_shape_b);
     }
     if (pad_M || pad_N) {
       UpdateMatmulInfo(mm_cnode, unpad_shape, tail_shape_unpad);
@@ -283,8 +286,8 @@ bool InsertPadOps::Run(const FuncGraphPtr &func_graph) {
   auto changed = false;
   auto nodes = TopoSort(func_graph->get_return());
   for (auto node : nodes) {
-    if (!AnfAlgo::IsGraphKernel(node)) continue;
-    auto graph_kernel_fg = AnfAlgo::GetCNodeFuncGraphPtr(node);
+    if (!common::AnfAlgo::IsGraphKernel(node)) continue;
+    auto graph_kernel_fg = common::AnfAlgo::GetCNodeFuncGraphPtr(node);
     MS_EXCEPTION_IF_NULL(graph_kernel_fg);
     changed = InsertPadUnpad(graph_kernel_fg) || changed;
   }

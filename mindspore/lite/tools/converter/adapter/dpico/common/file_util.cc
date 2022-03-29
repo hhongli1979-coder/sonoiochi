@@ -14,16 +14,22 @@
  * limitations under the License.
  */
 
+#include "common/file_util.h"
 #include <vector>
 #include <string>
 #include <fstream>
 #include <climits>
 #include <memory>
-#include "utils/log_adapter.h"
-#include "common/file_util.h"
+#include <cstring>
+#include "mindapi/base/logging.h"
 
 namespace mindspore {
 namespace dpico {
+namespace {
+#ifdef _WIN32
+constexpr size_t kMaxPathLen = 1024;
+#endif
+}  // namespace
 int CreateDir(std::string *file_path) {  // support multi-level directory generated.
   if (file_path == nullptr) {
     MS_LOG(ERROR) << "file_path is nullptr.";
@@ -64,7 +70,7 @@ std::string RealPath(const char *path) {
     MS_LOG(ERROR) << "path is nullptr";
     return "";
   }
-  if ((strlen(path)) >= PATH_MAX) {
+  if ((std::strlen(path)) >= PATH_MAX) {
     MS_LOG(ERROR) << "path is too long";
     return "";
   }
@@ -74,7 +80,7 @@ std::string RealPath(const char *path) {
     return "";
   }
 #ifdef _WIN32
-  char *real_path = _fullpath(resolved_path.get(), path, 1024);
+  char *real_path = _fullpath(resolved_path.get(), path, kMaxPathLen);
 #else
   char *real_path = realpath(path, resolved_path.get());
 #endif
@@ -147,7 +153,7 @@ int RemoveDir(const std::string &path) {
     struct dirent *dt = nullptr;
     dt = readdir(d);
     while (dt != nullptr) {
-      if (strcmp(dt->d_name, "..") != 0 && strcmp(dt->d_name, ".") != 0) {
+      if (std::strcmp(dt->d_name, "..") != 0 && std::strcmp(dt->d_name, ".") != 0) {
         struct stat st {};
         auto file_name = str_path + std::string(dt->d_name);
         stat(file_name.c_str(), &st);

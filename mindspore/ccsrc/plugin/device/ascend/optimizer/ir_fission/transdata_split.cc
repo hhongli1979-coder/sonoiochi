@@ -15,19 +15,43 @@
  */
 #include "plugin/device/ascend/optimizer/ir_fission/transdata_split.h"
 #include <set>
-#include "debug/anf_ir_dump.h"
+#include "include/common/debug/anf_ir_dump.h"
 
 namespace mindspore {
 namespace opt {
+namespace {
+constexpr size_t kNchwDimNum = 4;
+constexpr size_t kDimC = 1;
+
 const std::set<std::pair<string, string>> invalid_formats_pair = {
   {kOpFormat_C1HWNCoC0, kOpFormat_NCHW},          {kOpFormat_NCHW, kOpFormat_C1HWNCoC0},
   {kOpFormat_C1HWNCoC0, kOpFormat_DEFAULT},       {kOpFormat_DEFAULT, kOpFormat_FRACTAL_ZN_LSTM},
   {kOpFormat_FRACTAL_ZN_LSTM, kOpFormat_DEFAULT}, {kOpFormat_DEFAULT, kOpFormat_C1HWNCoC0}};
 
+bool IsDepthwiseCase(const CNodePtr &node, const std::string &input_format, const std::string &output_format) {
+  MS_EXCEPTION_IF_NULL(node);
+  abstract::BaseShapePtr base_shape;
+  if (input_format == kOpFormat_FRAC_Z && output_format == kOpFormat_DEFAULT) {
+    base_shape = common::AnfAlgo::GetPrevNodeOutputDetailShape(node, 0);
+  } else if (input_format == kOpFormat_DEFAULT && output_format == kOpFormat_FRAC_Z) {
+    base_shape = common::AnfAlgo::GetOutputDetailShape(node, 0);
+  } else {
+    return false;
+  }
+  MS_EXCEPTION_IF_NULL(base_shape);
+  if (base_shape->isa<abstract::Shape>()) {
+    auto shape_ptr = base_shape->cast<abstract::ShapePtr>();
+    auto shape_vec = shape_ptr->shape();
+    return shape_vec.size() == kNchwDimNum && shape_vec[kDimC] == 1;
+  }
+  return false;
+}
+}  // namespace
+
 const AnfNodePtr TransDataSplit::Process(const FuncGraphPtr &func_graph, const AnfNodePtr &node,
                                          const EquivPtr &) const {
   MS_EXCEPTION_IF_NULL(func_graph);
-  if (node != nullptr && node->isa<CNode>() && AnfAlgo::GetCNodeName(node) == kTransDataOpName) {
+  if (node != nullptr && node->isa<CNode>() && common::AnfAlgo::GetCNodeName(node) == kTransDataOpName) {
     CheckCNodeInputSize(node->cast<CNodePtr>(), kTransOpInputTensorNum);
     if (IsFormatInvaild(node)) {
       TraceGuard guard(std::make_shared<TraceOpt>(node->debug_info()));
@@ -45,7 +69,8 @@ bool TransDataSplit::IsFormatInvaild(const AnfNodePtr &node) const {
   auto output_format = AnfAlgo::GetOutputFormat(node, 0);
   auto format_pair = std::make_pair(input_format, output_format);
 
-  return invalid_formats_pair.find(format_pair) != invalid_formats_pair.end();
+  return invalid_formats_pair.find(format_pair) != invalid_formats_pair.end() ||
+         IsDepthwiseCase(cnode, input_format, output_format);
 }
 
 const BaseRef TransDataSplit::DefinePattern() const {
@@ -71,7 +96,7 @@ CNodePtr TransDataSplit::DoSplit(const FuncGraphPtr &func_graph, const AnfNodePt
   // if output_format=default transdata need split transdata->transpose else transpose->transdata
   if (output_format == kOpFormat_DEFAULT || output_format == kOpFormat_NCHW) {
     // trans input_format to hwcn
-    new_transdata_node = NewTransOpNode(func_graph, AnfAlgo::GetInputNode(node->cast<CNodePtr>(), 0), node,
+    new_transdata_node = NewTransOpNode(func_graph, common::AnfAlgo::GetInputNode(node->cast<CNodePtr>(), 0), node,
                                         kernel_select_, false, prim::kPrimTransData->name());
     RefreshKernelBuildInfo(input_format, kOpFormat_HWCN, new_transdata_node, padding_axis);
     // trans hwcn to default_format
@@ -82,10 +107,10 @@ CNodePtr TransDataSplit::DoSplit(const FuncGraphPtr &func_graph, const AnfNodePt
   } else {
     // trans default to hwcn
     new_transpose_node =
-      NewTransOpNode(func_graph, AnfAlgo::GetInputNode(node->cast<CNodePtr>(), 0), node, kernel_select_, false,
+      NewTransOpNode(func_graph, common::AnfAlgo::GetInputNode(node->cast<CNodePtr>(), 0), node, kernel_select_, false,
                      prim::kPrimTranspose->name(), std::vector<int64_t>{2, 3, 1, 0});
     if (output_format == kOpFormat_FRACTAL_ZN_LSTM) {
-      AnfAlgo::SetNodeAttr(kAttrNopOp, MakeValue(true), new_transpose_node);
+      common::AnfAlgo::SetNodeAttr(kAttrNopOp, MakeValue(true), new_transpose_node);
     }
     RefreshKernelBuildInfo(input_format, kOpFormat_HWCN, new_transpose_node);
 

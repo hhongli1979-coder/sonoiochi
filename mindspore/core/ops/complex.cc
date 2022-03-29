@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -21,6 +21,8 @@
 #include <set>
 #include "abstract/primitive_infer_map.h"
 #include "ops/op_utils.h"
+#include "utils/check_convert_utils.h"
+#include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
@@ -73,7 +75,6 @@ ValuePtr ComplexInferValue(const PrimitivePtr &prim, const std::vector<AbstractB
     return nullptr;
   }
   auto real_tensor = real->cast<tensor::TensorPtr>();
-
   if (real_tensor == nullptr) {
     return nullptr;
   }
@@ -83,7 +84,6 @@ ValuePtr ComplexInferValue(const PrimitivePtr &prim, const std::vector<AbstractB
     return nullptr;
   }
   auto imag_tensor = imag->cast<tensor::TensorPtr>();
-
   if (imag_tensor == nullptr) {
     return nullptr;
   }
@@ -111,7 +111,10 @@ ValuePtr ComplexInferValue(const PrimitivePtr &prim, const std::vector<AbstractB
       break;
     }
     default: {
-      MS_EXCEPTION(TypeError) << "Complex unsupported data type: " << real_tensor->ToString();
+      MS_EXCEPTION(TypeError)
+        << "For '" << prim->name()
+        << "', the supported data type is in the list: ['kNumberTypeFloat32', 'kNumberTypeFloat64'], but got "
+        << real_tensor->ToString() << ".";
     }
   }
   return result_tensor;
@@ -125,6 +128,9 @@ AbstractBasePtr ComplexInfer(const abstract::AnalysisEnginePtr &, const Primitiv
 
   return abstract::MakeAbstract(ComplexInferShape(primitive, input_args), ComplexInferType(primitive, input_args));
 }
+
+
+MIND_API_BASE_IMPL(Complex, PrimitiveC, BaseOperator);
 REGISTER_PRIMITIVE_EVAL_IMPL(Complex, prim::kPrimComplex, ComplexInfer, ComplexInferValue, true);
 }  // namespace ops
 }  // namespace mindspore

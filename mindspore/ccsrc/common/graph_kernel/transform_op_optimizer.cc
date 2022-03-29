@@ -25,9 +25,10 @@
 #include <string>
 #include "base/core_ops.h"
 #include "ir/graph_utils.h"
-#include "debug/common.h"
+#include "include/common/debug/common.h"
 #include "kernel/common_utils.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
+#include "include/common/utils/anfalgo.h"
 #include "common/graph_kernel/graph_kernel_helper.h"
 #include "common/graph_kernel/model/lite_graph.h"
 #include "common/graph_kernel/model/op_register.h"
@@ -156,10 +157,11 @@ class MinCut {
   std::vector<std::pair<size_t, TransOpType>> GetOneNodeOps() const {
     std::vector<std::pair<size_t, TransOpType>> one_node_ops;
     for (size_t i = 1; i <= origin_nodes_num_; ++i) {
+      auto tmpi = i;  // to evade pclint warning "for statement index variable modified in body."
       if (nodes_[i].format == kFormatA && nodes_[i + origin_nodes_num_].format != kFormatA) {
-        (void)one_node_ops.emplace_back(i, kTransAB);
+        (void)one_node_ops.emplace_back(tmpi, kTransAB);
       } else if (nodes_[i].format != kFormatA && nodes_[i + origin_nodes_num_].format == kFormatA) {
-        (void)one_node_ops.emplace_back(i, kTransBA);
+        (void)one_node_ops.emplace_back(tmpi, kTransBA);
       }
     }
     return one_node_ops;
@@ -439,8 +441,8 @@ bool TransformOpOptimizer::Run(const FuncGraphPtr &kernel_graph) {
   auto todos = TopoSort(kernel_graph->get_return());
   bool changed = false;
   for (auto node : todos) {
-    if (!AnfAlgo::IsGraphKernel(node)) continue;
-    auto sub_func_graph = AnfAlgo::GetCNodeFuncGraphPtr(node);
+    if (!common::AnfAlgo::IsGraphKernel(node)) continue;
+    auto sub_func_graph = common::AnfAlgo::GetCNodeFuncGraphPtr(node);
     auto litegraph = GkUtils::AnfGraph2LiteGraph(sub_func_graph);
     if (Process(litegraph)) {
       changed = true;

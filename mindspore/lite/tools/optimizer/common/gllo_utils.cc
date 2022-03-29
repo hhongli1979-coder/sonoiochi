@@ -33,6 +33,7 @@
 #include "nnacl/op_base.h"
 #include "src/common/log_util.h"
 #include "tools/converter/parser/parser_utils.h"
+#include "ops/op_utils.h"
 
 namespace mindspore {
 namespace opt {
@@ -206,10 +207,25 @@ int CopyTensorDataFromTensorInfo(const tensor::TensorPtr &tensor_info,
     auto *origin_data = reinterpret_cast<int64_t *>(tensor_info->data_c());
     for (size_t i = 0; i < data_count; ++i) {
       if (origin_data[i] > static_cast<int64_t>(INT32_MAX) || origin_data[i] < static_cast<int64_t>(INT32_MIN)) {
-        MS_LOG(WARNING) << "int64 data " << origin_data[i] << " cannot fit into int32";
+        MS_LOG(WARNING) << "int64 data " << origin_data[i] << "too big to fit into int32";
         tensor_data[i] = origin_data[i] > 0 ? INT32_MAX : INT32_MIN;
       } else {
         tensor_data[i] = static_cast<int>(origin_data[i]);
+      }
+    }
+  } else if (tensor_info->data_type() == kNumberTypeFloat64) {
+    auto *tensor_data = reinterpret_cast<float *>(tensor_info_dst->data_c());
+    if (tensor_data == nullptr) {
+      MS_LOG(ERROR) << "new data failed";
+      return RET_ERROR;
+    }
+    auto *origin_data = reinterpret_cast<double_t *>(tensor_info->data_c());
+    for (size_t i = 0; i < data_count; ++i) {
+      if (origin_data[i] > static_cast<double_t>(FLT_MAX) || origin_data[i] < static_cast<double_t>(FLT_MIN)) {
+        MS_LOG(WARNING) << "float64 data " << origin_data[i] << " cannot fit into float32";
+        tensor_data[i] = origin_data[i] > 0 ? FLT_MAX : FLT_MIN;
+      } else {
+        tensor_data[i] = static_cast<float>(origin_data[i]);
       }
     }
   } else {
@@ -469,6 +485,9 @@ AbstractBasePtr GetCNodeInputAbstract(const CNodePtr &cnode, size_t index) {
   if (utils::isa<ParameterPtr>(input)) {
     auto parameter = input->cast<ParameterPtr>();
     abstract = parameter->abstract();
+  } else if (utils::isa<ValueNodePtr>(input)) {
+    auto value_node = input->cast<ValueNodePtr>();
+    abstract = value_node->abstract();
   } else if (utils::isa<CNodePtr>(input)) {
     auto input_cnode = input->cast<CNodePtr>();
     if (CheckPrimitiveType(input_cnode, prim::kPrimTupleGetItem)) {
@@ -721,7 +740,12 @@ ParameterPtr BuildParameterNode(const FuncGraphPtr &func_graph, const AnfNodePtr
   std::vector<int64_t> shape_vector;
   std::transform(shape.begin(), shape.end(), std::back_inserter(shape_vector),
                  [](const int &val) { return static_cast<int64_t>(val); });
-  auto data_type = tensor_info->data_type() == kNumberTypeInt64 ? kNumberTypeInt32 : tensor_info->data_type();
+  auto data_type = tensor_info->data_type();
+  if (tensor_info->data_type() == kNumberTypeInt64) {
+    data_type = kNumberTypeInt32;
+  } else if (tensor_info->data_type() == kNumberTypeFloat64) {
+    data_type = kNumberTypeFloat32;
+  }
   param_node->set_name(node->fullname_with_scope());
   auto tensor_info_new = std::make_shared<tensor::Tensor>(data_type, shape_vector);
   if (tensor_info_new == nullptr) {
@@ -886,7 +910,8 @@ CNodePtr GenTransposeNode(const FuncGraphPtr &func_graph, const AnfNodePtr &inpu
   MS_CHECK_TRUE_RET(input_node != nullptr, nullptr);
   auto perm_node = BuildIntVecParameterNode(func_graph, perm, cnode_name + "_perm");
   MS_ASSERT(perm_node != nullptr);
-  auto trans_prim = std::make_shared<ops::Transpose>();
+  ops::Transpose transpose_node;
+  auto trans_prim = transpose_node.GetPrim();
   MS_CHECK_TRUE_RET(trans_prim != nullptr, nullptr);
   auto cnode = func_graph->NewCNode(trans_prim, {input_node, perm_node});
   MS_ASSERT(cnode != nullptr);
@@ -917,7 +942,8 @@ CNodePtr GenGatherNode(const FuncGraphPtr &func_graph, const AnfNodePtr &input_n
     MS_LOG(ERROR) << "make indices node failed.";
     return nullptr;
   }
-  auto gather_prim = std::make_shared<ops::Gather>();
+  ops::Gather gather_node;
+  auto gather_prim = gather_node.GetPrim();
   MS_CHECK_TRUE_RET(gather_prim != nullptr, nullptr);
   auto cnode = func_graph->NewCNode(gather_prim, {input_node, indices_node, axis_node});
   MS_ASSERT(cnode != nullptr);
@@ -942,7 +968,9 @@ CNodePtr GenTupleGetItemNode(const FuncGraphPtr &func_graph, const CNodePtr &inp
   MS_CHECK_TRUE_RET(tuple_get_item_prim != nullptr, nullptr);
   auto second_input = NewValueNode(MakeValue<int>(index));
   MS_CHECK_TRUE_RET(second_input != nullptr, nullptr);
-  auto tuple_cnode = func_graph->NewCNode(tuple_get_item_prim, {input, second_input});
+  auto tuple_get_item_prim_c = tuple_get_item_prim->GetPrim();
+  MS_CHECK_TRUE_RET(tuple_get_item_prim_c != nullptr, nullptr);
+  auto tuple_cnode = func_graph->NewCNode(tuple_get_item_prim_c, {input, second_input});
   MS_ASSERT(tuple_cnode != nullptr);
   tuple_cnode->set_fullname_with_scope(input->fullname_with_scope() + "_getitem_" + std::to_string(index));
   return tuple_cnode;
@@ -968,15 +996,15 @@ STATUS FetchShapeFromAbstract(const abstract::AbstractBasePtr &abstract, ShapeVe
 
 bool IsTrainOp(const CNodePtr &cnode) {
   auto prim = GetValueNode<PrimitivePtr>(cnode->input(0));
-  auto cnode_type = prim->type_name();
+  auto cnode_type = prim->name();
   // optimizer op
   if (cnode_type == "Adam" || cnode_type == "SGD" || cnode_type == "ApplyMomentum") {
     return true;
   }
   // loss op
-  if (cnode_type == "SoftmaxCrossEntropyWithLogits" || cnode_type == "SpareSoftmaxCrossEntropyWithLogits" ||
+  if (cnode_type == "SoftmaxCrossEntropyWithLogits" || cnode_type == "SparseSoftmaxCrossEntropyWithLogits" ||
       cnode_type == "SmoothL1Loss" || cnode_type == "SmoothL1LossGrad" ||
-      cnode_type == "SigmoidCrossEntropyWithLogits" || cnode_type == "SigmoidCrossEntropyWithLogpitsGrad") {
+      cnode_type == "SigmoidCrossEntropyWithLogits" || cnode_type == "SigmoidCrossEntropyWithLogitsGrad") {
     return true;
   }
   // grad op
@@ -1026,6 +1054,7 @@ int GetDataTypeFromAnfNode(const AnfNodePtr &anf_node, TypeId *type_id) {
   }
   if (utils::isa<abstract::AbstractTensorPtr>(abstract_base)) {
     auto abstract_tensor = utils::cast<abstract::AbstractTensorPtr>(abstract_base);
+    MS_CHECK_TRUE_MSG(abstract_tensor != nullptr, RET_ERROR, "Cast to abstract tensor failed!");
     auto type_ptr = abstract_tensor->element()->GetTypeTrack();
     MS_CHECK_TRUE_MSG(type_ptr != nullptr, RET_ERROR, "type_ptr is nullptr");
     *type_id = type_ptr->type_id();

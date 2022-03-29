@@ -17,235 +17,22 @@ MindSpore中 `mindspore.nn` 接口与上一版本相比，新增、删除和支�
 
     mindspore.nn.Cell
     mindspore.nn.GraphCell
+    mindspore.nn.LossBase
+    mindspore.nn.Optimizer
 
 容器
 -----------
 
 .. mscnplatformautosummary::
     :toctree: nn
+    :nosignatures:
+    :template: classtemplate.rst
 
     mindspore.nn.CellList
     mindspore.nn.SequentialCell
 
-卷积层
---------------------
-
-.. mscnplatformautosummary::
-    :toctree: nn
-
-    mindspore.nn.Conv1d
-    mindspore.nn.Conv1dTranspose
-    mindspore.nn.Conv2d
-    mindspore.nn.Conv2dTranspose
-    mindspore.nn.Conv3d
-    mindspore.nn.Conv3dTranspose
-
-梯度
------
-
-.. mscnplatformautosummary::
-    :toctree: nn
-
-    mindspore.nn.Jvp
-    mindspore.nn.Vjp
-
-循环层
---------
-
-.. mscnplatformautosummary::
-    :toctree: nn
-    :nosignatures:
-    :template: classtemplate.rst
-
-    mindspore.nn.GRUCell
-    mindspore.nn.GRU
-    mindspore.nn.LSTMCell
-    mindspore.nn.LSTM
-    mindspore.nn.RNNCell
-    mindspore.nn.RNN
-
-稀疏层
--------------
-
-.. mscnplatformautosummary::
-    :toctree: nn
-    :nosignatures:
-    :template: classtemplate.rst
-
-    mindspore.nn.Embedding
-    mindspore.nn.EmbeddingLookup
-    mindspore.nn.MultiFieldEmbeddingLookup
-    mindspore.nn.SparseToDense
-    mindspore.nn.SparseTensorDenseMatmul
-
-非线性激活函数
---------------
-
-.. mscnplatformautosummary::
-    :toctree: nn
-    :nosignatures:
-    :template: classtemplate.rst
-
-    mindspore.nn.CELU
-    mindspore.nn.ELU
-    mindspore.nn.FastGelu
-    mindspore.nn.GELU
-    mindspore.nn.get_activation
-    mindspore.nn.HShrink
-    mindspore.nn.HSigmoid
-    mindspore.nn.HSwish
-    mindspore.nn.LeakyReLU
-    mindspore.nn.LogSigmoid
-    mindspore.nn.LogSoftmax
-    mindspore.nn.PReLU
-    mindspore.nn.ReLU
-    mindspore.nn.ReLU6
-    mindspore.nn.Sigmoid
-    mindspore.nn.Softmax
-    mindspore.nn.SoftShrink
-    mindspore.nn.Tanh
-
-工具
------
-
-.. mscnplatformautosummary::
-    :toctree: nn
-    :nosignatures:
-    :template: classtemplate.rst
-
-    mindspore.nn.ClipByNorm
-    mindspore.nn.Dense
-    mindspore.nn.Dropout
-    mindspore.nn.Flatten
-    mindspore.nn.L1Regularizer
-    mindspore.nn.Norm
-    mindspore.nn.OneHot
-    mindspore.nn.Pad
-    mindspore.nn.Range
-    mindspore.nn.ResizeBilinear
-    mindspore.nn.Roll
-    mindspore.nn.Tril
-    mindspore.nn.Triu
-    mindspore.nn.Unfold
-
-图像
------
-
-.. mscnplatformautosummary::
-    :toctree: nn
-    :nosignatures:
-    :template: classtemplate.rst
-
-    mindspore.nn.CentralCrop
-    mindspore.nn.ImageGradients
-    mindspore.nn.MSSSIM
-    mindspore.nn.PSNR
-    mindspore.nn.SSIM
-
-归一化层
----------
-
-.. mscnplatformautosummary::
-    :toctree: nn
-    :nosignatures:
-    :template: classtemplate.rst
-
-    mindspore.nn.BatchNorm1d
-    mindspore.nn.BatchNorm2d
-    mindspore.nn.BatchNorm3d
-    mindspore.nn.GlobalBatchNorm
-    mindspore.nn.GroupNorm
-    mindspore.nn.InstanceNorm2d
-    mindspore.nn.LayerNorm
-    mindspore.nn.MatrixDiag
-    mindspore.nn.MatrixDiagPart
-    mindspore.nn.MatrixSetDiag
-    mindspore.nn.SyncBatchNorm
-
-池化层
---------------
-
-.. mscnplatformautosummary::
-    :toctree: nn
-    :nosignatures:
-    :template: classtemplate.rst
-
-    mindspore.nn.AvgPool1d
-    mindspore.nn.AvgPool2d
-    mindspore.nn.MaxPool1d
-    mindspore.nn.MaxPool2d
-
-
-量化
------
-
-.. mscnplatformautosummary::
-    :toctree: nn
-    :nosignatures:
-    :template: classtemplate.rst
-
-    mindspore.nn.ActQuant
-    mindspore.nn.Conv2dBnAct
-    mindspore.nn.Conv2dBnFoldQuant
-    mindspore.nn.Conv2dBnFoldQuantOneConv
-    mindspore.nn.Conv2dBnWithoutFoldQuant
-    mindspore.nn.Conv2dQuant
-    mindspore.nn.DenseBnAct
-    mindspore.nn.DenseQuant
-    mindspore.nn.FakeQuantWithMinMaxObserver
-    mindspore.nn.MulQuant
-    mindspore.nn.TensorAddQuant
-
-损失函数
---------
-
-.. mscnplatformautosummary::
-    :toctree: nn
-    :nosignatures:
-    :template: classtemplate.rst
-
-    mindspore.nn.BCELoss
-    mindspore.nn.BCEWithLogitsLoss
-    mindspore.nn.CosineEmbeddingLoss
-    mindspore.nn.DiceLoss
-    mindspore.nn.FocalLoss
-    mindspore.nn.L1Loss
-    mindspore.nn.LossBase
-    mindspore.nn.MSELoss
-    mindspore.nn.MultiClassDiceLoss
-    mindspore.nn.RMSELoss
-    mindspore.nn.SampledSoftmaxLoss
-    mindspore.nn.SmoothL1Loss
-    mindspore.nn.SoftMarginLoss
-    mindspore.nn.SoftmaxCrossEntropyWithLogits
-
-优化器
--------
-
-.. mscnplatformautosummary::
-    :toctree: nn
-    :nosignatures:
-    :template: classtemplate.rst
-
-    mindspore.nn.Adagrad
-    mindspore.nn.Adam
-    mindspore.nn.AdamOffload
-    mindspore.nn.AdamWeightDecay
-    mindspore.nn.ASGD
-    mindspore.nn.FTRL
-    mindspore.nn.Lamb
-    mindspore.nn.LARS
-    mindspore.nn.LazyAdam
-    mindspore.nn.Momentum
-    mindspore.nn.Optimizer
-    mindspore.nn.ProximalAdagrad
-    mindspore.nn.RMSProp
-    mindspore.nn.Rprop
-    mindspore.nn.SGD
-    mindspore.nn.thor
-
-Wrapper
----------
+封装层
+-----------
 
 .. mscnplatformautosummary::
     :toctree: nn
@@ -267,22 +54,187 @@ Wrapper
     mindspore.nn.WithGradCell
     mindspore.nn.WithLossCell
 
-数学运算
-----------
+卷积神经网络层
+--------------------
 
 .. mscnplatformautosummary::
     :toctree: nn
     :nosignatures:
     :template: classtemplate.rst
 
-    mindspore.nn.MatMul
-    mindspore.nn.Moments
-    mindspore.nn.ReduceLogSumExp
+    mindspore.nn.Conv1d
+    mindspore.nn.Conv1dTranspose
+    mindspore.nn.Conv2d
+    mindspore.nn.Conv2dTranspose
+    mindspore.nn.Conv3d
+    mindspore.nn.Conv3dTranspose
+    mindspore.nn.Unfold
+
+循环神经网络层
+-----------------
+
+.. mscnplatformautosummary::
+    :toctree: nn
+    :nosignatures:
+    :template: classtemplate.rst
+
+    mindspore.nn.RNN
+    mindspore.nn.RNNCell
+    mindspore.nn.GRU
+    mindspore.nn.GRUCell
+    mindspore.nn.LSTM
+    mindspore.nn.LSTMCell
+    
+嵌入层
+-----------------
+
+.. mscnplatformautosummary::
+    :toctree: nn
+    :nosignatures:
+    :template: classtemplate.rst
+
+    mindspore.nn.Embedding
+    mindspore.nn.EmbeddingLookup
+    mindspore.nn.MultiFieldEmbeddingLookup
+
+非线性激活函数层
+--------------
+
+.. mscnplatformautosummary::
+    :toctree: nn
+    :nosignatures:
+    :template: classtemplate.rst
+
+    mindspore.nn.CELU
+    mindspore.nn.ELU
+    mindspore.nn.FastGelu
+    mindspore.nn.GELU
+    mindspore.nn.HShrink
+    mindspore.nn.HSigmoid
+    mindspore.nn.HSwish
+    mindspore.nn.LeakyReLU
+    mindspore.nn.LogSigmoid
+    mindspore.nn.LogSoftmax
+    mindspore.nn.PReLU
+    mindspore.nn.ReLU
+    mindspore.nn.ReLU6
+    mindspore.nn.Sigmoid
+    mindspore.nn.Softmax
+    mindspore.nn.SoftShrink
+    mindspore.nn.Tanh
+    
+线性层
+-----------------
+
+.. mscnplatformautosummary::
+    :toctree: nn
+    :nosignatures:
+    :template: classtemplate.rst
+
+    mindspore.nn.Dense
+
+Dropout层
+-----------------
+
+.. mscnplatformautosummary::
+    :toctree: nn
+    :nosignatures:
+    :template: classtemplate.rst
+
+    mindspore.nn.Dropout
+
+归一化层
+---------
+
+.. mscnplatformautosummary::
+    :toctree: nn
+    :nosignatures:
+    :template: classtemplate.rst
+
+    mindspore.nn.BatchNorm1d
+    mindspore.nn.BatchNorm2d
+    mindspore.nn.BatchNorm3d
+    mindspore.nn.GlobalBatchNorm
+    mindspore.nn.GroupNorm
+    mindspore.nn.InstanceNorm2d
+    mindspore.nn.LayerNorm
+    mindspore.nn.SyncBatchNorm
+
+池化层
+--------------
+
+.. mscnplatformautosummary::
+    :toctree: nn
+    :nosignatures:
+    :template: classtemplate.rst
+
+    mindspore.nn.AvgPool1d
+    mindspore.nn.AvgPool2d
+    mindspore.nn.MaxPool1d
+    mindspore.nn.MaxPool2d
+
+填充层
+--------------
+
+.. mscnplatformautosummary::
+    :toctree: nn
+    :nosignatures:
+    :template: classtemplate.rst
+
+    mindspore.nn.Pad
+
+损失函数
+--------
+
+.. mscnplatformautosummary::
+    :toctree: nn
+    :nosignatures:
+    :template: classtemplate.rst
+
+    mindspore.nn.BCELoss
+    mindspore.nn.BCEWithLogitsLoss
+    mindspore.nn.CosineEmbeddingLoss
+    mindspore.nn.DiceLoss
+    mindspore.nn.FocalLoss
+    mindspore.nn.L1Loss
+    mindspore.nn.MSELoss
+    mindspore.nn.MultiClassDiceLoss
+    mindspore.nn.RMSELoss
+    mindspore.nn.SampledSoftmaxLoss
+    mindspore.nn.SmoothL1Loss
+    mindspore.nn.SoftMarginLoss
+    mindspore.nn.SoftmaxCrossEntropyWithLogits
+
+优化器
+-------
+
+.. mscnplatformautosummary::
+    :toctree: nn
+    :nosignatures:
+    :template: classtemplate.rst
+
+    mindspore.nn.Adagrad
+    mindspore.nn.Adam
+    mindspore.nn.AdamOffload
+    mindspore.nn.AdamWeightDecay
+    mindspore.nn.AdaSumByDeltaWeightWrapCell
+    mindspore.nn.AdaSumByGradWrapCell
+    mindspore.nn.ASGD
+    mindspore.nn.FTRL
+    mindspore.nn.Lamb
+    mindspore.nn.LARS
+    mindspore.nn.LazyAdam
+    mindspore.nn.Momentum
+    mindspore.nn.ProximalAdagrad
+    mindspore.nn.RMSProp
+    mindspore.nn.Rprop
+    mindspore.nn.SGD
+    mindspore.nn.thor
 
 评估指标
 --------
 
-.. mscnautosummary::
+.. mscnplatformautosummary::
     :toctree: nn
     :nosignatures:
     :template: classtemplate.rst
@@ -337,6 +289,8 @@ LearningRateSchedule类
 
 .. mscnplatformautosummary::
     :toctree: nn
+    :nosignatures:
+    :template: classtemplate.rst
 
     mindspore.nn.CosineDecayLR
     mindspore.nn.ExponentialDecayLR
@@ -367,6 +321,8 @@ Dynamic LR函数
     
 .. mscnplatformautosummary::
     :toctree: nn
+    :nosignatures:
+    :template: classtemplate.rst
 
     mindspore.nn.cosine_decay_lr
     mindspore.nn.exponential_decay_lr
@@ -375,3 +331,83 @@ Dynamic LR函数
     mindspore.nn.piecewise_constant_lr
     mindspore.nn.polynomial_decay_lr
     mindspore.nn.warmup_lr
+
+稀疏层
+-------------
+
+.. mscnplatformautosummary::
+    :toctree: nn
+    :nosignatures:
+    :template: classtemplate.rst
+
+    mindspore.nn.SparseTensorDenseMatmul
+    mindspore.nn.SparseToDense
+
+图像处理层
+-----------
+
+.. mscnplatformautosummary::
+    :toctree: nn
+    :nosignatures:
+    :template: classtemplate.rst
+
+    mindspore.nn.CentralCrop
+    mindspore.nn.ImageGradients
+    mindspore.nn.MSSSIM
+    mindspore.nn.PSNR
+    mindspore.nn.ResizeBilinear
+    mindspore.nn.SSIM
+
+矩阵处理
+-----------
+
+.. mscnplatformautosummary::
+    :toctree: nn
+    :nosignatures:
+    :template: classtemplate.rst
+
+    mindspore.nn.MatrixDiag
+    mindspore.nn.MatrixDiagPart
+    mindspore.nn.MatrixSetDiag
+
+工具
+-----
+
+.. mscnplatformautosummary::
+    :toctree: nn
+    :nosignatures:
+    :template: classtemplate.rst
+
+    mindspore.nn.ClipByNorm
+    mindspore.nn.Flatten
+    mindspore.nn.get_activation
+    mindspore.nn.L1Regularizer
+    mindspore.nn.Norm
+    mindspore.nn.OneHot
+    mindspore.nn.Range
+    mindspore.nn.Roll
+    mindspore.nn.Tril
+    mindspore.nn.Triu
+
+数学运算
+----------
+
+.. mscnplatformautosummary::
+    :toctree: nn
+    :nosignatures:
+    :template: classtemplate.rst
+
+    mindspore.nn.MatMul
+    mindspore.nn.Moments
+    mindspore.nn.ReduceLogSumExp
+
+梯度
+-----
+
+.. mscnplatformautosummary::
+    :toctree: nn
+    :nosignatures:
+    :template: classtemplate.rst
+
+    mindspore.nn.Jvp
+    mindspore.nn.Vjp

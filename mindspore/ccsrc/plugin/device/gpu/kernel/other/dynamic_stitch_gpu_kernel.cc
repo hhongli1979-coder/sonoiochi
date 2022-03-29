@@ -31,18 +31,18 @@ DynamicStitchKernelMod::~DynamicStitchKernelMod() {}
 bool DynamicStitchKernelMod::Init(const CNodePtr &kernel_node) {
   kernel_node_ = kernel_node;
   // Inputs: (indexlist, datalist)
-  size_t input_num = AnfAlgo::GetInputTensorNum(kernel_node);
+  size_t input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
   n_ = input_num / kDivNum2;
 
-  auto output_shape = AnfAlgo::GetOutputRealDeviceShapeIfExist(kernel_node, 0);
+  auto output_shape = AnfAlgo::GetOutputDeviceShapeAdaptively(kernel_node, 0);
   auto data_type = AnfAlgo::GetInputDeviceDataType(kernel_node, n_);
   // Index type is restricted to int32 by kernel prim.
   size_t index_type_size = sizeof(int);
   data_type_size_ = GetDtypeNbyte(TypeIdToString(data_type, true));
-  auto first_data_shape = AnfAlgo::GetInputRealDeviceShapeIfExist(kernel_node, n_);
+  auto first_data_shape = AnfAlgo::GetInputDeviceShapeAdaptively(kernel_node, n_);
   one_data_ele_num_ = first_data_shape[first_data_shape.size() - 1];
   for (size_t i = 0; i < n_; i++) {
-    auto data_shape = AnfAlgo::GetInputRealDeviceShapeIfExist(kernel_node, n_ + i);
+    auto data_shape = AnfAlgo::GetInputDeviceShapeAdaptively(kernel_node, n_ + i);
     size_t data_size = std::accumulate(data_shape.begin(), data_shape.end(), 1, std::multiplies<size_t>());
     //  Data size
     input_size_list_.push_back(data_size * data_type_size_);
@@ -56,14 +56,17 @@ bool DynamicStitchKernelMod::Init(const CNodePtr &kernel_node) {
   workspace_size_list_.push_back(index_type_size);
   // One output
   output_size_list_.push_back(output_size);
+  is_need_updateop_ = true;
   return true;
 }
 
-void DynamicStitchKernelMod::PostExecute() {
-  auto output_shape = AnfAlgo::GetOutputRealDeviceShapeIfExist(kernel_node_.lock(), 0);
-  output_shape[0] = max_index_ + 1;
+void DynamicStitchKernelMod::UpdateOp() {
+  CHECK_CUDA_RET_WITH_EXCEPT(kernel_node_, cudaStreamSynchronize(reinterpret_cast<cudaStream_t>(stream_ptr_)),
+                             "DynamicStitch cudaStreamSynchronized failed");
+  auto output_shape = AnfAlgo::GetOutputDeviceShapeAdaptively(kernel_node_.lock(), 0);
+  output_shape[0] = IntToSize(max_index_) + 1;
   auto data_type = AnfAlgo::GetInputDeviceDataType(kernel_node_.lock(), n_);
-  AnfAlgo::SetOutputInferTypeAndShape({data_type}, {output_shape}, kernel_node_.lock().get());
+  common::AnfAlgo::SetOutputInferTypeAndShape({data_type}, {output_shape}, kernel_node_.lock().get());
   MS_LOG(DEBUG) << "Run PostExecute for dynamicstitch, real output shape is " << output_shape;
 }
 
@@ -78,6 +81,7 @@ void DynamicStitchKernelMod::InitSizeLists() { return; }
 bool DynamicStitchKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
                                     const std::vector<AddressPtr> &outputs, void *stream) {
   auto cuda_stream = reinterpret_cast<cudaStream_t>(stream);
+  stream_ptr_ = stream;
   auto max_index_dev = GetDeviceAddress<int>(workspace, 0);
   auto output_addr = GetDeviceAddress<unsigned char>(outputs, 0);
   // Init output  and max_index with 0
@@ -93,11 +97,9 @@ bool DynamicStitchKernelMod::Launch(const std::vector<AddressPtr> &inputs, const
     CallStitch(index_addr, data_addr, output_addr, index_num, one_data_ele_num_ * data_type_size_, max_index_dev,
                cuda_stream);
   }
-  int temp = 0;
-  CHECK_CUDA_RET_WITH_EXCEPT(kernel_node_,
-                             cudaMemcpyAsync(&temp, max_index_dev, sizeof(int), cudaMemcpyDeviceToHost, cuda_stream),
-                             "Copy max_index failed")
-  max_index_ = IntToSize(temp);
+  CHECK_CUDA_RET_WITH_EXCEPT(
+    kernel_node_, cudaMemcpyAsync(&max_index_, max_index_dev, sizeof(int), cudaMemcpyDeviceToHost, cuda_stream),
+    "Copy max_index failed")
   return true;
 }
 }  // namespace kernel

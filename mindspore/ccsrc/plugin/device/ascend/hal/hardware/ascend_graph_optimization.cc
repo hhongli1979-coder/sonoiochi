@@ -21,13 +21,13 @@
 #include "plugin/device/ascend/optimizer/ascend_backend_optimization.h"
 #include "common/graph_kernel/adapter/graph_kernel_optimization.h"
 #include "backend/common/session/ascend_auto_monad.h"
-#include "utils/context/graph_kernel_flags.h"
+#include "include/common/utils/context/graph_kernel_flags.h"
 #include "plugin/device/ascend/hal/device/kernel_select_ascend.h"
 #include "runtime/device/kernel_adjust.h"
 
 #ifndef ENABLE_SECURITY
-#include "debug/anf_ir_dump.h"
-#include "debug/dump_proto.h"
+#include "include/common/debug/anf_ir_dump.h"
+#include "include/common/debug/dump_proto.h"
 #endif
 
 namespace mindspore {
@@ -122,13 +122,12 @@ void AscendGraphOptimization::OptimizeExecutionOrder(const KernelGraphPtr &graph
   }
 #endif
 
-  // TODO(sida): do not hide nop op in kernel_by_kernel mode
   if (graph->is_executing_sink()) {
     opt::HideNopNode(graph.get());
   }
 
   auto execution_order = graph->execution_order();
-  AnfAlgo::ReorderExecList(NOT_NULL(&execution_order));
+  common::AnfAlgo::ReorderExecList(NOT_NULL(&execution_order));
   graph->set_execution_order(execution_order);
 
   device::KernelAdjust::GetInstance().InsertOverflowCheckOperations(NOT_NULL(graph));
@@ -257,12 +256,12 @@ void AscendGraphOptimization::SelectKernel(const KernelGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(ms_context);
   if (ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kGraphMode) {
     if (raise_precision_count_ > 0) {
-      MS_LOG(WARNING) << "There are " << raise_precision_count_
-                      << " node/nodes used raise precision to selected the kernel!";
+      MS_LOG(INFO) << "There are " << raise_precision_count_
+                   << " node/nodes used raise precision to selected the kernel!";
     }
     if (reduce_precision_count_ > 0) {
-      MS_LOG(WARNING) << "There are " << reduce_precision_count_
-                      << " node/nodes used reduce precision to selected the kernel!";
+      MS_LOG(INFO) << "There are " << reduce_precision_count_
+                   << " node/nodes used reduce precision to selected the kernel!";
     }
   }
   PROF_END(select_kernel);
@@ -306,8 +305,8 @@ void AscendGraphOptimization::UnifyMindIR(const KernelGraphPtr &graph) {
 void AscendGraphOptimization::SetOperatorInfo(const std::vector<CNodePtr> &nodes) {
   for (const auto &node : nodes) {
     auto status = device::ascend::SelectKernelInfo(node);
-    AnfAlgo::EraseNodeAttr(kAttrPynativeNextOpName, node);
-    AnfAlgo::EraseNodeAttr(kAttrPynativeNextIndex, node);
+    common::AnfAlgo::EraseNodeAttr(kAttrPynativeNextOpName, node);
+    common::AnfAlgo::EraseNodeAttr(kAttrPynativeNextIndex, node);
     if (status == device::ascend::kStatusRaisePrecision) {
       raise_precision_count_++;
     } else if (status == device::ascend::kStatusReducePrecision) {

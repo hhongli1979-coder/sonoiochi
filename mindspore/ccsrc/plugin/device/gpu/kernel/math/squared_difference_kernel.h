@@ -52,10 +52,11 @@ class SquaredDifferenceOpGpuKernelMod : public NativeGpuKernelMod {
   }
 
   bool Init(const CNodePtr &kernel_node) override {
-    auto kernel_name = AnfAlgo::GetCNodeName(kernel_node);
-    auto input_shape1 = AnfAlgo::GetInputRealDeviceShapeIfExist(kernel_node, 0);
-    auto input_shape2 = AnfAlgo::GetInputRealDeviceShapeIfExist(kernel_node, 1);
-    auto output_shape = AnfAlgo::GetOutputRealDeviceShapeIfExist(kernel_node, 0);
+    auto kernel_name = common::AnfAlgo::GetCNodeName(kernel_node);
+    auto input_shape1 = AnfAlgo::GetInputDeviceShapeAdaptively(kernel_node, 0);
+    auto input_shape2 = AnfAlgo::GetInputDeviceShapeAdaptively(kernel_node, 1);
+    auto output_shape = AnfAlgo::GetOutputDeviceShapeAdaptively(kernel_node, 0);
+    kernel_node_ = kernel_node;
     is_null_input_ = CHECK_SHAPE_NULL(input_shape1, kernel_name, "input") ||
                      CHECK_SHAPE_NULL(input_shape2, kernel_name, "input") ||
                      CHECK_SHAPE_NULL(output_shape, kernel_name, "output");
@@ -63,7 +64,7 @@ class SquaredDifferenceOpGpuKernelMod : public NativeGpuKernelMod {
       InitSizeLists();
       return true;
     }
-    need_broadcast_ = IsBroadcast(input_shape1, input_shape2);
+    need_broadcast_ = common::AnfAlgo::IsTensorBroadcast(input_shape1, input_shape2);
     if (need_broadcast_ && output_shape.size() > MAX_DIMS) {
       MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the dimension of output cannot be greater than " << MAX_DIMS
                         << ", but got " << output_shape.size();
@@ -134,18 +135,6 @@ class SquaredDifferenceOpGpuKernelMod : public NativeGpuKernelMod {
   }
 
  private:
-  bool IsBroadcast(const std::vector<size_t> &lhs, const std::vector<size_t> &rhs) {
-    if (lhs.size() != rhs.size()) {
-      return true;
-    }
-    for (size_t i = 0; i < lhs.size(); i++) {
-      if (lhs[i] != rhs[i]) {
-        return true;
-      }
-    }
-    return false;
-  }
-
   BroadcastOpType op_type_;
   bool need_broadcast_;
   bool is_comp_op_;

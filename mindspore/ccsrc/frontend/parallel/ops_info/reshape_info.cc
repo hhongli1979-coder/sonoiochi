@@ -24,7 +24,7 @@
 #include "frontend/parallel/device_matrix.h"
 #include "frontend/parallel/step_parallel.h"
 #include "frontend/parallel/auto_parallel/graph_costmodel.h"
-#include "utils/convert_utils.h"
+#include "include/common/utils/convert_utils.h"
 #include "utils/log_adapter.h"
 
 namespace mindspore {
@@ -51,7 +51,7 @@ Status ReshapeInfo::InferMirrorOps() {
   Shape input_tensor_map = input_layout_.tensor_map().array();
   std::vector<Group> input_group;
   if (CreateGroupByTensorMap(input_tensor_map, &input_group) != SUCCESS) {
-    MS_LOG(ERROR) << name_ << ": Infer MirrorOps failed.";
+    ReportError(name_ + ": Create group failed.");
     return FAILED;
   }
 

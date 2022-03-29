@@ -26,6 +26,7 @@ ControlActor::ControlActor(const std::string &name, KernelTransformType type, co
     (void)input_partials_.emplace_back(std::make_shared<OpPartial>());
   }
   input_device_tensors_.resize(parameters.size());
+  backend_parameters_.resize(parameters.size());
 }
 
 void ControlActor::Init() {
@@ -42,34 +43,28 @@ void ControlActor::Init() {
   }
 }
 
-std::vector<DeviceTensor *> ControlActor::GetAllDeviceTensors(const OpPartialPtr &op_partial) {
+void ControlActor::GetAllDeviceTensors(const OpPartialPtr &op_partial, std::vector<DeviceTensor *> *device_tensors) {
   MS_EXCEPTION_IF_NULL(op_partial);
-  std::vector<DeviceTensor *> ret;
-  for (auto &device_tensor : op_partial->device_tensors_) {
-    (void)ret.emplace_back(device_tensor.second);
-  }
+  (void)std::transform(op_partial->device_tensors_.begin(), op_partial->device_tensors_.end(),
+                       std::back_inserter(*device_tensors),
+                       [](const auto &device_tensor) { return device_tensor.second; });
 
   // Foreach the op partial to fetch the device tensors.
   for (auto &partial : op_partial->partials_) {
-    const auto &ret_inner = GetAllDeviceTensors(partial.second);
-    (void)std::copy(ret_inner.begin(), ret_inner.end(), std::back_inserter(ret));
+    GetAllDeviceTensors(partial.second, device_tensors);
   }
-
-  return ret;
 }
 
-std::vector<DeviceTensor *> ControlActor::GetAllDeviceTensors(const OpRealParameterWithBranchID &op_real_parameter) {
-  std::vector<DeviceTensor *> ret;
+void ControlActor::GetAllDeviceTensors(const OpRealParameterWithBranchID &op_real_parameter,
+                                       std::vector<DeviceTensor *> *device_tensors) {
   for (auto &device_tensor : op_real_parameter.device_tensors_) {
-    (void)ret.emplace_back(device_tensor.second);
+    (void)device_tensors->emplace_back(device_tensor.second);
   }
 
   // Foreach the op partial to fetch the device tensors.
   for (auto &partial : op_real_parameter.partials_) {
-    const auto &ret_inner = GetAllDeviceTensors(partial.second);
-    (void)std::copy(ret_inner.begin(), ret_inner.end(), std::back_inserter(ret));
+    GetAllDeviceTensors(partial.second, device_tensors);
   }
-  return ret;
 }
 
 void ControlActor::IncreaseDynamicRefCount(const OpData<DeviceTensor> *op_data) {
@@ -80,7 +75,8 @@ void ControlActor::IncreaseDynamicRefCount(const OpData<DeviceTensor> *op_data) 
 
 void ControlActor::IncreaseDynamicRefCount(const OpPartialPtr &op_partial) {
   MS_EXCEPTION_IF_NULL(op_partial);
-  const auto &partial_device_tensors = GetAllDeviceTensors(op_partial);
+  std::vector<DeviceTensor *> partial_device_tensors;
+  GetAllDeviceTensors(op_partial, &partial_device_tensors);
   for (auto &partial_device_tensor : partial_device_tensors) {
     MS_EXCEPTION_IF_NULL(partial_device_tensor);
     partial_device_tensor->IncreaseDynamicRefCount(GetAID().Name());
@@ -88,7 +84,8 @@ void ControlActor::IncreaseDynamicRefCount(const OpPartialPtr &op_partial) {
 }
 
 void ControlActor::IncreaseDynamicRefCount(const OpRealParameterWithBranchID &op_real_parameter) {
-  const auto &partial_device_tensors = GetAllDeviceTensors(op_real_parameter);
+  std::vector<DeviceTensor *> partial_device_tensors;
+  GetAllDeviceTensors(op_real_parameter, &partial_device_tensors);
   for (auto &partial_device_tensor : partial_device_tensors) {
     MS_EXCEPTION_IF_NULL(partial_device_tensor);
     partial_device_tensor->IncreaseDynamicRefCount(GetAID().Name());
@@ -115,6 +112,7 @@ void ControlActor::Run(OpContext<DeviceTensor> *const context) {
     SendMemoryFreeReq(context);
 
     EraseInput(context);
+    UpdateDynamicShapeInParameter();
     SendOutput(context);
   } catch (const std::exception &e) {
     MsException::Instance().SetException();
@@ -308,9 +306,7 @@ void ControlActor::SendMemoryFreeReq(OpContext<DeviceTensor> *const context) {
 
   if (input_op_partials_.count(sequential_num) > 0) {
     for (auto &input_op_partial : input_op_partials_[sequential_num]) {
-      const auto &partial_device_tensors = GetAllDeviceTensors(input_op_partial.second);
-      (void)std::copy(partial_device_tensors.begin(), partial_device_tensors.end(),
-                      std::back_inserter(memory_free_list));
+      GetAllDeviceTensors(input_op_partial.second, &memory_free_list);
     }
   }
 
@@ -394,6 +390,7 @@ void ControlActor::UpdateOutputData(OpData<DeviceTensor> *const output_data, con
       const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
         {device_tensor->device_name(), device_tensor->device_id()});
       MS_EXCEPTION_IF_NULL(device_context);
+      device::DynamicMemAllocatorDebugInfo::SetDebugInfo(GetAID().Name(), device::AllocatorType::kOther, 0);
       if ((device_tensor->GetPtr() == nullptr) &&
           (!device_context->AllocateMemory(device_tensor.get(), device_tensor->GetSize()))) {
         SET_OPCONTEXT_MEMORY_ALLOC_FAIL_BY_STRATEGY(GraphExecutionStrategy::kPipeline, *context, *device_context,
@@ -438,6 +435,22 @@ void ControlActor::SendOutput(OpContext<DeviceTensor> *const context) {
     MS_EXCEPTION_IF_NULL(output_partial->func_graph_);
     ActorDispatcher::Send(partial_arrow->to_op_id_, &ControlActor::RunOpPartial, output_partial,
                           IntToSize(partial_arrow->to_input_index_), context);
+  }
+}
+
+void ControlActor::UpdateDynamicShapeInParameter() {
+  for (size_t i = 0; i < backend_parameters_.size(); ++i) {
+    if (backend_parameters_[i].empty() || input_device_tensors_[i] == nullptr) {
+      continue;
+    }
+
+    auto shape = input_device_tensors_[i]->host_shape();
+    std::vector<size_t> shape_tmp;
+    (void)std::transform(shape.begin(), shape.end(), std::back_inserter(shape_tmp), IntToSize);
+
+    for (const auto &parameter : backend_parameters_[i]) {
+      common::AnfAlgo::SetOutputInferTypeAndShape({input_device_tensors_[i]->type_id()}, {shape_tmp}, parameter.get());
+    }
   }
 }
 }  // namespace runtime

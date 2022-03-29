@@ -43,12 +43,13 @@
 #include "ps/core/recovery_base.h"
 #include "ps/core/instance_manager.h"
 #include "distributed/cluster/actor_route_table_service.h"
+#include "include/backend/visible.h"
 
 namespace mindspore {
 namespace ps {
 namespace core {
 using distributed::cluster::ActorRouteTableService;
-class SchedulerNode : public Node {
+class BACKEND_EXPORT SchedulerNode : public Node {
  public:
   SchedulerNode()
       : server_(nullptr),
@@ -75,7 +76,7 @@ class SchedulerNode : public Node {
   bool Stop() override;
   bool Finish(const uint32_t &timeout = kTimeoutInSeconds) override;
 
- private:
+ protected:
   void Initialize();
 
   void InitCommandHandler();
@@ -87,6 +88,21 @@ class SchedulerNode : public Node {
   // Register and initialize the actor route table service.
   void RegisterActorRouteTableServiceHandler();
   void InitializeActorRouteTableService();
+
+  // Register collective communication initialization service.
+  virtual void RegisterInitCollectCommServiceHandler() {}
+
+  // Register recovery service.
+  virtual void RegisterRecoveryServiceHandler() {}
+
+  // Handle node timeout info and update nodes which finish transform graph.
+  virtual void HandleNodeTimeoutForRecovery(const std::unordered_map<std::string, NodeInfo> &timeout_nodes_infos) {}
+
+  // Recover finish transform nodes info when nodes recover heartbeat.
+  virtual void HandleNodeRecoverByHeartBeat(uint32_t rank_id) {}
+
+  // Disaster recovery for operation aspects in PS mode.
+  virtual void RecoverFromPersistence() {}
 
   const std::shared_ptr<TcpClient> &GetOrCreateClient(const NodeInfo &node_info);
 
@@ -187,13 +203,13 @@ class SchedulerNode : public Node {
 
   bool CheckIfNodeDisconnected() const;
 
-  void RunRecovery();
+  virtual void RunRecovery();
 
   void BroadcastTimeoutEvent();
 
   void SetRegisterConnectionFd(const std::shared_ptr<TcpConnection> &conn, const std::string &node_id);
 
-  bool SendPrepareBuildingNetwork(const std::unordered_map<std::string, NodeInfo> &node_infos);
+  virtual bool SendPrepareBuildingNetwork(const std::unordered_map<std::string, NodeInfo> &node_infos);
 
   // Responding peer with the general response message.
   void GeneralResponse(const std::shared_ptr<TcpServer> &server, const std::shared_ptr<TcpConnection> &conn,

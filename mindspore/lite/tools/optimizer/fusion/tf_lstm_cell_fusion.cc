@@ -13,12 +13,14 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+
+#define USE_DEPRECATED_API
 #include "tools/optimizer/fusion/tf_lstm_cell_fusion.h"
 #include <memory>
 #include "ops/lstm.h"
 #include "src/common/utils.h"
 #include "tools/common/tensor_util.h"
-#include "utils/utils.h"
+#include "include/common/utils/utils.h"
 #include "tools/optimizer/common/gllo_utils.h"
 #include "securec/include/securec.h"
 #include "tools/optimizer/fusion/tflite_lstm_cell_fusion.h"
@@ -357,10 +359,12 @@ CNodePtr TfLstmCellFusion::CreateLSTMNode(const FuncGraphPtr &func_graph, const 
   MS_ASSERT(equiv != nullptr);
   auto lstm_prim = std::make_shared<ops::LSTM>();
   MS_CHECK_TRUE_RET(lstm_prim != nullptr, nullptr);
+  auto lstm_prim_c = lstm_prim->GetPrim();
+  MS_CHECK_TRUE_RET(lstm_prim_c != nullptr, nullptr);
   lstm_prim->set_bidirectional(false);
   lstm_prim->set_zoneout_cell(zoneout_cell);
   lstm_prim->set_zoneout_hidden(zoneout_hidden);
-  auto value_node = NewValueNode(lstm_prim);
+  auto value_node = NewValueNode(lstm_prim_c);
   MS_CHECK_TRUE_RET(value_node != nullptr, nullptr);
 
   auto &vars = while_input_vars_;
@@ -385,6 +389,7 @@ CNodePtr TfLstmCellFusion::CreateLSTMNode(const FuncGraphPtr &func_graph, const 
     return nullptr;
   }
   auto abstract_tensor = utils::cast<abstract::AbstractTensorPtr>(hidden_param->abstract());
+  MS_CHECK_TRUE_MSG(abstract_tensor != nullptr, nullptr, "Cast to abstract tensor failed!");
   auto hidden_shape = utils::cast<abstract::ShapePtr>(abstract_tensor->BuildShape())->shape();
   if (hidden_shape.empty()) {
     MS_LOG(DEBUG) << "can't get hidden shape";

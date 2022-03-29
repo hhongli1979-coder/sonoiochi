@@ -24,6 +24,7 @@
 #include "utils/ms_utils.h"
 #include "distributed/constants.h"
 #include "runtime/hardware/device_context_manager.h"
+#include "include/backend/visible.h"
 
 namespace mindspore {
 namespace distributed {
@@ -37,7 +38,7 @@ using CommunicationGroupPtr = device::CommunicationGroupPtr;
 // The collective communication API.
 // MindSpore uses OpenMPI on CPU, NCCL on GPU, HCCL on Ascend, to achieve distributed training.
 // Besides, MindSpore also has its own communication library which is implemented on the CPU side.
-class CollectiveManager {
+class BACKEND_EXPORT CollectiveManager {
  public:
   ~CollectiveManager();
   DISABLE_COPY_AND_ASSIGN(CollectiveManager);
@@ -68,6 +69,14 @@ class CollectiveManager {
 
   uint32_t local_rank_id() const;
 
+  // Set whether need reinitialize collective communication.
+  void set_need_reinit(bool need_reinit) { need_reinit_ = need_reinit; }
+  // Get whether need reinitialize collective communication.
+  bool need_reinit() const { return need_reinit_.load(); }
+
+  // Return collective manager is initialized.
+  bool initialized() const { return inited_.load(); }
+
  private:
   CollectiveManager();
 
@@ -82,6 +91,10 @@ class CollectiveManager {
 
   std::atomic_bool inited_;
   std::atomic_bool finalized_;
+
+  // Whether need reinitialize collective communication, this value should be set to true once a training process
+  // exits unexpectedly is detected.
+  std::atomic_bool need_reinit_;
 
   // The device type read from MindSpore context.
   std::string device_type_;
@@ -111,8 +124,8 @@ class CollectiveManager {
   // Global group ranks.
   std::vector<uint32_t> global_group_ranks_;
 
-  // The global group name on the host side. This is used for Creating global group on host side for AllGather operation
-  // of host name while assigning local rank.
+  // The global group name on the host side. This is used for Creating global group on host side for AllGather
+  // operation of host name while assigning local rank.
   std::string host_global_group_name_;
 };
 }  // namespace collective

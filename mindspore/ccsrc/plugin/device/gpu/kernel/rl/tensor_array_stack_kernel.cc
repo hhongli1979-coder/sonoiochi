@@ -55,10 +55,11 @@ bool TensorArrayStackKernelMod::Init(const CNodePtr &kernel_node) {
     value_size_ = ele_size_ * LongToSize(size);
   }
   InitSizeLists();
+  is_need_updateop_ = true;
   return true;
 }
 
-void TensorArrayStackKernelMod::PostExecute() {
+void TensorArrayStackKernelMod::UpdateOp() {
   CHECK_CUDA_RET_WITH_EXCEPT(kernel_node_, cudaStreamSynchronize(reinterpret_cast<cudaStream_t>(stream_ptr_)),
                              "TensorArrayStack cudaStreamSynchronized failed");
   TensorArrayPtr tensors_ = TensorArrayMgr::GetInstance().GetTensorArray(handle_);
@@ -67,7 +68,7 @@ void TensorArrayStackKernelMod::PostExecute() {
   auto shape = shapes_;
   shape.insert(shape.begin(), tensor_size);
   MS_LOG(DEBUG) << "After postexecute, the real shape of TensorArrayStack is " << shape;
-  AnfAlgo::SetOutputInferTypeAndShape({type_->type_id()}, {shape}, kernel_node_.lock().get());
+  common::AnfAlgo::SetOutputInferTypeAndShape({type_->type_id()}, {shape}, kernel_node_.lock().get());
 }
 
 void TensorArrayStackKernelMod::ResetResource() noexcept {

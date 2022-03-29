@@ -29,6 +29,7 @@
 #include "backend/common/session/session_basic.h"
 #include "backend/common/session/session_factory.h"
 #include "ir/tensor.h"
+#include "include/backend/visible.h"
 
 namespace mindspore {
 using device::DeviceContext;
@@ -55,7 +56,7 @@ using KernelMapPosition = std::map<KernelWithIndex, std::vector<size_t>, session
 // The origin parameters order is used to correspond to the input args.
 // The origin outputs order is used to correspond to the output args.
 // The need_erase means need erase this GraphCompilerInfo object after run actor set.
-struct GraphCompilerInfo {
+struct BACKEND_EXPORT GraphCompilerInfo {
   GraphCompilerInfo(const std::vector<KernelGraphPtr> &graphs, const std::vector<DeviceContext *> &device_contexts,
                     const std::vector<std::vector<int64_t> *> &tensors_mask,
                     const std::vector<std::vector<TensorPtr> *> &input_tensors,
@@ -188,6 +189,9 @@ class GraphCompiler {
   // The implementation of compiling graph in Graph Mode, including optimizing graph,
   // setting operator info, creating kernel and transforming kernel graph to ActorSet.
   GraphId CompileGraphImpl(const KernelGraphPtr &graph, const DeviceContext *device_context) const;
+
+  // Add operators' output and input reference map to the graph.
+  void AddOutInRefToGraph(const KernelGraphPtr &graph) const;
 
   // Create device address for all anf nodes of graph.
   void CreateDeviceAddress(const KernelGraphPtr &graph, const DeviceContext *device_context,

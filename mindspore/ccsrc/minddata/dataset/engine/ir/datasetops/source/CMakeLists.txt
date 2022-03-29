@@ -28,7 +28,9 @@ set(DATASET_ENGINE_IR_DATASETOPS_SOURCE_SRC_FILES
         imdb_node.cc
         iwslt2016_node.cc
         iwslt2017_node.cc
+        kitti_node.cc
         kmnist_node.cc
+        lfw_node.cc
         libri_tts_node.cc
         lj_speech_node.cc
         lsun_node.cc
@@ -36,6 +38,7 @@ set(DATASET_ENGINE_IR_DATASETOPS_SOURCE_SRC_FILES
         minddata_node.cc
         mnist_node.cc
         multi30k_node.cc
+        omniglot_node.cc
         penn_treebank_node.cc
         photo_tour_node.cc
         places365_node.cc

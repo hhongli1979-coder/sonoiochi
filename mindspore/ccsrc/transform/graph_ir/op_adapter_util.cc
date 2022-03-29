@@ -20,7 +20,7 @@
 #include <vector>
 #include <algorithm>
 
-#include "utils/utils.h"
+#include "include/common/utils/utils.h"
 #include "utils/check_convert_utils.h"
 #include "transform/graph_ir/op_adapter_base.h"
 #include "transform/graph_ir/io_format_map.h"
@@ -173,8 +173,6 @@ GeTensor VectorToTensorUtil(const ValuePtr &value) {
   } else {
     MS_LOG(EXCEPTION) << "Unsupported data type of tuple or list elements: " << vec[0]->type_name();
   }
-
-  return GeTensor();
 }
 
 GeTensor ConvertAnyUtil(const ValuePtr &value, const AnyTraits<AnyValue>) {
@@ -220,7 +218,7 @@ GeTensor ConvertAnyUtil(const ValuePtr &value, const AnyTraits<AnyValue>) {
     GeShape shape(ge_shape);
     GeTensorDesc desc(shape, ge::FORMAT_NCHW, ge::DT_STRING);
     GeTensor str_tensor(desc);
-    str_tensor.SetData(v);
+    (void)str_tensor.SetData(v);
     return str_tensor;
   } else {
     MS_LOG(WARNING) << "Unsupported value type: " << value->type_name()

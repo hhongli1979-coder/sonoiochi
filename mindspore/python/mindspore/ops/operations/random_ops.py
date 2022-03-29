@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2020-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -16,8 +16,59 @@
 
 from ..._checkparam import Validator, Rel
 from ...common import dtype as mstype
-from ..primitive import PrimitiveWithInfer, prim_attr_register
+from ..primitive import PrimitiveWithInfer, prim_attr_register, Primitive
 from .._utils import get_broadcast_shape
+
+
+class NonDeterministicInts(Primitive):
+    r"""
+    Generates some integers that match the given type.
+
+    Returns the tensor with the given shape, the random numbers in it drawn from the data range
+    that a given type can represent.
+
+    .. warning::
+        The value of "shape" must be greater than zero. The output length must be less than 1000000.
+
+    Args:
+        dtype (mindspore.dtype): The type of output. Its value must be one of the following types: mindspore.int32
+            and mindspore.int64. Default: mindspore.int64.
+
+    Inputs:
+        - **shape** (Tensor) - The shape of random tensor to be generated. Its type must be one of the following types:
+          mindspore.int32 and mindspore.int64.
+
+    Outputs:
+        Tensor. Its shape is spcified by the input `shape`. Its type is spcified by `dtype`.
+
+    Raises:
+        TypeError: If `shape` is not a Tensor.
+        TypeError: If `dtype` and input tensor type are not allowed.
+        ValueError: If `shape` has negative elements.
+        ValueError: If `shape` has less than 2 elements.
+        ValueError: If `shape` is not a 1-D tensor.
+        ValueError: If the number of elements of output is more than 1000000.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> shape = Tensor(np.array([2,2]), mstype.int32)
+        >>> ndints = ops.NonDeterministicInts(dtype=mstype.int32)
+        >>> output = ndints(shape)
+        >>> print(output)
+        [[13031056   -141954883 ]
+         [ 140364228  290834494 ]]
+    """
+
+    @prim_attr_register
+    def __init__(self, dtype=mstype.int64):
+        """Initialize NonDeterministicInts"""
+        self.dtype = dtype
+        self.add_prim_attr("max_length", 1000000)
+        self.init_prim_io_names(inputs=["shape"], outputs=["output"])
+        valid_values = (mstype.int32, mstype.int64)
+        Validator.check_type_name("dtype", dtype, valid_values, self.name)
 
 
 class StandardNormal(PrimitiveWithInfer):
@@ -62,7 +113,7 @@ class StandardNormal(PrimitiveWithInfer):
     def __init__(self, seed=0, seed2=0):
         """Initialize StandardNormal"""
         self.init_prim_io_names(inputs=['shape'], outputs=['output'])
-        self.add_prim_attr("_random_effect", True)
+        self.add_prim_attr("side_effect_hidden", True)
         Validator.check_non_negative_int(seed, "seed", self.name)
         Validator.check_non_negative_int(seed2, "seed2", self.name)
 
@@ -119,7 +170,7 @@ class StandardLaplace(PrimitiveWithInfer):
     def __init__(self, seed=0, seed2=0):
         """Initialize StandardLaplace"""
         self.init_prim_io_names(inputs=['shape'], outputs=['output'])
-        self.add_prim_attr("_random_effect", True)
+        self.add_prim_attr("side_effect_hidden", True)
         Validator.check_value_type('seed', seed, [int], self.name)
         Validator.check_value_type('seed2', seed2, [int], self.name)
 
@@ -196,7 +247,7 @@ class Gamma(PrimitiveWithInfer):
     def __init__(self, seed=0, seed2=0):
         """Initialize Gamma"""
         self.init_prim_io_names(inputs=['shape', 'alpha', 'beta'], outputs=['output'])
-        self.add_prim_attr("_random_effect", True)
+        self.add_prim_attr("side_effect_hidden", True)
         Validator.check_non_negative_int(seed, "seed", self.name)
         Validator.check_non_negative_int(seed2, "seed2", self.name)
 
@@ -262,7 +313,7 @@ class Poisson(PrimitiveWithInfer):
     def __init__(self, seed=0, seed2=0):
         """Initialize Poisson"""
         self.init_prim_io_names(inputs=['shape', 'mean'], outputs=['output'])
-        self.add_prim_attr("_random_effect", True)
+        self.add_prim_attr("side_effect_hidden", True)
         Validator.check_non_negative_int(seed, "seed", self.name)
         Validator.check_non_negative_int(seed2, "seed2", self.name)
 
@@ -334,7 +385,7 @@ class UniformInt(PrimitiveWithInfer):
     def __init__(self, seed=0, seed2=0):
         """Initialize UniformInt"""
         self.init_prim_io_names(inputs=['shape', 'minval', 'maxval'], outputs=['output'])
-        self.add_prim_attr("_random_effect", True)
+        self.add_prim_attr("side_effect_hidden", True)
         Validator.check_non_negative_int(seed, "seed", self.name)
         Validator.check_non_negative_int(seed2, "seed2", self.name)
 
@@ -451,7 +502,7 @@ class RandomChoiceWithMask(PrimitiveWithInfer):
         Validator.check_positive_int(count, "count", self.name)
         Validator.check_value_type('seed', seed, [int], self.name)
         Validator.check_value_type('seed2', seed2, [int], self.name)
-        self.add_prim_attr("_random_effect", True)
+        self.add_prim_attr("side_effect_hidden", True)
 
     def infer_shape(self, x_shape):
         Validator.check_int(len(x_shape), 1, Rel.GE, "input_x rank", self.name)
@@ -513,7 +564,7 @@ class RandomCategorical(PrimitiveWithInfer):
         Validator.check_type_name("dtype", dtype, valid_values, self.name)
         self.init_prim_io_names(inputs=['logits', 'num_samples', 'seed'],
                                 outputs=['output'])
-        self.add_prim_attr("_random_effect", True)
+        self.add_prim_attr("side_effect_hidden", True)
 
     def __infer__(self, logits, num_samples, seed):
         logits_dtype = logits['dtype']
@@ -580,7 +631,7 @@ class Multinomial(PrimitiveWithInfer):
         Validator.check_non_negative_int(seed, "seed", self.name)
         Validator.check_non_negative_int(seed2, "seed2", self.name)
         self.init_prim_io_names(inputs=['input', 'num_sample'], outputs=['output'])
-        self.add_prim_attr("_random_effect", True)
+        self.add_prim_attr("side_effect_hidden", True)
 
     def __infer__(self, inputs, num_samples):
         input_shape = inputs["shape"]

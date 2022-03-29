@@ -28,9 +28,13 @@ using mindspore::lite::RET_OK;
 using mindspore::schema::PrimitiveType_MatMulFusion;
 
 namespace mindspore::kernel {
+namespace {
+constexpr int min_matmul_input = 2;
+constexpr int min_matmul_output = 1;
+}  // namespace
 int MatmulInt8CPUKernel::Prepare() {
-  CHECK_LESS_RETURN(in_tensors_.size(), 2);
-  CHECK_LESS_RETURN(out_tensors_.size(), 1);
+  CHECK_LESS_RETURN(in_tensors_.size(), min_matmul_input);
+  CHECK_LESS_RETURN(out_tensors_.size(), min_matmul_output);
   InitParameter();
 
   auto ret = MatmulBaseInt8CPUKernel::Prepare();
@@ -71,15 +75,15 @@ int MatmulInt8CPUKernel::ReSize() {
   return RET_OK;
 }
 
-kernel::InnerKernel *MatmulInt8CPUKernelCreator(const std::vector<lite::Tensor *> &inputs,
-                                                const std::vector<lite::Tensor *> &outputs, OpParameter *parameter,
-                                                const lite::Context *ctx, const kernel::KernelKey &desc) {
+kernel::LiteKernel *MatmulInt8CPUKernelCreator(const std::vector<lite::Tensor *> &inputs,
+                                               const std::vector<lite::Tensor *> &outputs, OpParameter *parameter,
+                                               const lite::Context *ctx, const kernel::KernelKey &desc) {
   if (parameter == nullptr) {
     MS_LOG(ERROR) << "parameter is nullptr.";
     return nullptr;
   }
 
-  InnerKernel *kernel = nullptr;
+  LiteKernel *kernel = nullptr;
   if (parameter->quant_type_ == schema::QuantType_QUANT_ALL) {
     kernel =
       new (std::nothrow) MatmulInt8CPUKernel(parameter, inputs, outputs, static_cast<const lite::InnerContext *>(ctx));

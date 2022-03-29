@@ -96,6 +96,7 @@ tensor::TensorPtr CreateTensorInfo(const void *data, size_t data_size, const std
     MS_LOG(ERROR) << "input tensor data is nullptr";
     return nullptr;
   }
+  MS_CHECK_TRUE_MSG(tensor_info->Size() == data_size, nullptr, "invalid const tensor");
   auto ret = memcpy_s(tensor_info->data_c(), tensor_info->data().nbytes(), data, data_size);
   if (ret != EOK) {
     MS_LOG(ERROR) << "memcpy_s error : " << ret;
@@ -147,6 +148,7 @@ int SetTensorData(const tensor::TensorPtr &tensor_info, const void *data, size_t
     MS_LOG(ERROR) << "data is nullptr.";
     return RET_ERROR;
   }
+  MS_CHECK_TRUE_MSG(tensor_info->Size() == data_size, RET_ERROR, "invalid const tensor");
   auto ret = memcpy_s(tensor_info->data_c(), tensor_info->data().nbytes(), data, data_size);
   if (ret != EOK) {
     MS_LOG(ERROR) << "memcpy_s error : " << ret;
@@ -335,6 +337,34 @@ int GenerateRandomData(mindspore::tensor::MSTensor *tensor) {
     status = StringsToMSTensor({"you're the best."}, tensor);
   } else {
     status = GenerateRandomData(tensor->Size(), input_data, static_cast<int>(tensor->data_type()));
+  }
+  if (status != RET_OK) {
+    std::cerr << "GenerateRandomData for inTensor failed: " << status << std::endl;
+    MS_LOG(ERROR) << "GenerateRandomData for inTensor failed:" << status;
+    return status;
+  }
+  return RET_OK;
+}
+
+int GenerateRandomData(mindspore::MSTensor *tensor) {
+  MS_ASSERT(tensor != nullptr);
+  auto input_data = tensor->MutableData();
+  if (input_data == nullptr) {
+    MS_LOG(ERROR) << "MallocData for inTensor failed";
+    return RET_ERROR;
+  }
+  int status = RET_ERROR;
+  if (static_cast<TypeId>(tensor->DataType()) == kObjectTypeString) {
+    MSTensor *input = MSTensor::StringsToTensor(tensor->Name(), {"you're the best."});
+    if (input == nullptr) {
+      std::cerr << "StringsToTensor failed" << std::endl;
+      MS_LOG(ERROR) << "StringsToTensor failed";
+      return RET_ERROR;
+    }
+    *tensor = *input;
+    delete input;
+  } else {
+    status = GenerateRandomData(tensor->DataSize(), input_data, static_cast<int>(tensor->DataType()));
   }
   if (status != RET_OK) {
     std::cerr << "GenerateRandomData for inTensor failed: " << status << std::endl;

@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -20,6 +20,7 @@
 #include "ir/scalar.h"
 #include "common/graph_kernel/graph_kernel_helper.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
+#include "include/common/utils/anfalgo.h"
 
 namespace mindspore::graphkernel {
 int64_t AxisNormalizer::NormAxis(int64_t x, size_t rank) const { return x >= 0 ? x : x + static_cast<int64_t>(rank); }
@@ -28,7 +29,7 @@ bool AxisNormalizer::IsReduce(const AnfNodePtr &node) const {
   std::vector<PrimitivePtr> node_with_axis = {prim::kPrimReduceSum, prim::kPrimReduceMax, prim::kPrimReduceMin,
                                               prim::kPrimArgMax, prim::kPrimArgMin};
   return std::any_of(node_with_axis.begin(), node_with_axis.end(),
-                     [&node](PrimitivePtr &p) { return IsPrimitiveCNode(node, p); });
+                     [&node](const PrimitivePtr &p) { return IsPrimitiveCNode(node, p); });
 }
 
 bool AxisNormalizer::Process(const FuncGraphPtr &func_graph) const {
@@ -83,8 +84,8 @@ bool AxisNormalizer::Run(const FuncGraphPtr &func_graph) {
   bool changed = false;
   auto todos = TopoSort(func_graph->get_return());
   for (auto node : todos) {
-    if (AnfAlgo::IsGraphKernel(node)) {
-      auto sub_func_graph = AnfAlgo::GetCNodeFuncGraphPtr(node);
+    if (common::AnfAlgo::IsGraphKernel(node)) {
+      auto sub_func_graph = common::AnfAlgo::GetCNodeFuncGraphPtr(node);
       changed = Process(sub_func_graph) || changed;
     }
   }

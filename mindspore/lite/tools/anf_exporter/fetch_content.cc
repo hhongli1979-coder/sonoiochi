@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+#define USE_DEPRECATED_API
 #include "tools/anf_exporter/fetch_content.h"
 #include <algorithm>
 #include <string>
@@ -30,6 +31,8 @@
 #include "tools/common/node_util.h"
 #include "src/ops/ops_utils.h"
 #include "src/ops/populate/populate_register.h"
+#include "mindapi/base/format.h"
+#include "ops/op_utils.h"
 
 namespace mindspore {
 namespace lite {
@@ -122,7 +125,7 @@ int FetchFromTensorValue(const ValueNodePtr &value_node, const PrimitivePtr &pri
   MS_ASSERT(value_node != nullptr && primitive != nullptr && data_info != nullptr);
   auto valueAbstract = value_node->abstract();
   MS_CHECK_TRUE_MSG(valueAbstract != nullptr, RET_ERROR, "valueAbstract is nullptr");
-  auto abstract_tensor = utils::cast<abstract::AbstractTensorPtr>(valueAbstract);
+  auto abstract_tensor = valueAbstract->cast<abstract::AbstractTensorPtr>();
   if (abstract_tensor == nullptr || abstract_tensor->element() == nullptr) {
     MS_LOG(ERROR) << "abstract_tensor or abstract_tensor->element() is nullptr";
     return RET_ERROR;
@@ -267,9 +270,9 @@ int FetchFromDefaultParam(const ParameterPtr &param_node, const converter::FmkTy
     // tensor_list tensor
     if (data_type == kObjectTypeTensorType && tensor_info->Size() >= kTensorListMinSize) {
       data_info->data_.resize(tensor_info->Size() - offset);
-      if (EOK != common::huge_memcpy_s(data_info->data_.data(), data_info->data_.size(),
-                                       static_cast<uint8_t *>(tensor_info->data_c()) + offset,
-                                       tensor_info->Size() - offset)) {
+      if (EOK != common::huge_memcpy(data_info->data_.data(), data_info->data_.size(),
+                                     static_cast<uint8_t *>(tensor_info->data_c()) + offset,
+                                     tensor_info->Size() - offset)) {
         MS_LOG(ERROR) << "memcpy_s failed.";
         return RET_ERROR;
       }
@@ -278,9 +281,9 @@ int FetchFromDefaultParam(const ParameterPtr &param_node, const converter::FmkTy
     if (data_type != kObjectTypeTensorType) {
       if (copy_data) {
         data_info->data_.resize(tensor_info->Size() - offset);
-        if (EOK != common::huge_memcpy_s(data_info->data_.data(), data_info->data_.size(),
-                                         static_cast<uint8_t *>(tensor_info->data_c()) + offset,
-                                         tensor_info->Size() - offset)) {
+        if (EOK != common::huge_memcpy(data_info->data_.data(), data_info->data_.size(),
+                                       static_cast<uint8_t *>(tensor_info->data_c()) + offset,
+                                       tensor_info->Size() - offset)) {
           MS_LOG(ERROR) << "memcpy_s failed.";
           return RET_ERROR;
         }
@@ -451,6 +454,42 @@ int RemoveIfDepend(const CNodePtr &cnode) {
   return RET_OK;
 }
 
+int TraceRealInputOfMakeTuple(const CNodePtr &cnode, std::vector<AnfNodePtr> *inputs, bool *has_make_tuple) {
+  MS_CHECK_TRUE_MSG(cnode != nullptr, RET_NULL_PTR, "Cnode is nullptr.");
+  MS_CHECK_TRUE_MSG(inputs != nullptr, RET_NULL_PTR, "Inputs is nullptr.");
+  MS_CHECK_TRUE_MSG(has_make_tuple != nullptr, RET_NULL_PTR, "Has make tuple is nullptr.");
+  for (size_t i = 1; i < cnode->inputs().size(); ++i) {
+    AnfNodePtr input_node = cnode->input(i);
+    MS_CHECK_TRUE_MSG(input_node != nullptr, RET_NULL_PTR, "Input_node is nullptr");
+    if (!input_node->isa<CNode>()) {
+      inputs->emplace_back(cnode->input(i));
+      continue;
+    }
+    auto input_cnode = utils::cast<CNodePtr>(input_node);
+    MS_CHECK_TRUE_MSG(input_cnode != nullptr, RET_NULL_PTR, "input_cnode is nullptr");
+    MS_CHECK_TRUE_MSG(input_cnode->input(0) != nullptr, RET_NULL_PTR, "Input of input_cnode is nullptr");
+    auto value_node = input_cnode->input(0)->cast<ValueNodePtr>();
+    MS_CHECK_TRUE_MSG(value_node != nullptr, RET_NULL_PTR, "Value node is invalid.");
+    if (value_node->value() != nullptr && (opt::CheckPrimitiveType(input_cnode, prim::kPrimMakeTuple) ||
+                                           opt::CheckPrimitiveType(input_cnode, opt::kPrimMakeTupleV2))) {
+      *has_make_tuple = true;
+      for (size_t j = 1; j < input_cnode->inputs().size(); ++j) {
+        auto make_tuple_input = utils::cast<CNodePtr>(input_cnode->input(j));
+        MS_CHECK_TRUE_MSG(make_tuple_input != nullptr, RET_NULL_PTR, "Make tuple input is invalid.");
+        if (opt::CheckPrimitiveType(make_tuple_input, prim::kPrimMakeTuple) ||
+            opt::CheckPrimitiveType(make_tuple_input, opt::kPrimMakeTupleV2)) {
+          TraceRealInputOfMakeTuple(make_tuple_input, inputs, has_make_tuple);
+        } else {
+          inputs->emplace_back(input_cnode->input(j));
+        }
+      }
+    } else {
+      inputs->emplace_back(cnode->input(i));
+    }
+  }
+  return RET_OK;
+}
+
 int RemoveIfMakeTuple(const CNodePtr &cnode) {
   MS_CHECK_TRUE_MSG(cnode != nullptr, RET_ERROR, "cnode is nullptr");
   bool has_make_tuple = false;
@@ -458,26 +497,9 @@ int RemoveIfMakeTuple(const CNodePtr &cnode) {
   inputs.clear();
 
   inputs.emplace_back(cnode->input(0));
-  for (size_t i = 1; i < cnode->inputs().size(); ++i) {
-    AnfNodePtr input_node = cnode->input(i);
-    MS_CHECK_TRUE_MSG(input_node != nullptr, RET_NULL_PTR, "input_node is nullptr");
-    if (!input_node->isa<CNode>()) {
-      inputs.emplace_back(cnode->input(i));
-      continue;
-    }
-    auto make_tuple_node = utils::cast<CNodePtr>(input_node);
-    MS_CHECK_TRUE_MSG(make_tuple_node != nullptr, RET_NULL_PTR, "make_tuple_node is nullptr");
-    auto value_node = make_tuple_node->input(0)->cast<ValueNodePtr>();
-    MS_CHECK_TRUE_MSG(value_node != nullptr, RET_NULL_PTR, "value node is invalid.");
-    if (value_node->value() != nullptr && (opt::CheckPrimitiveType(make_tuple_node, prim::kPrimMakeTuple) ||
-                                           opt::CheckPrimitiveType(make_tuple_node, opt::kPrimMakeTupleV2))) {
-      has_make_tuple = true;
-      for (size_t j = 1; j < make_tuple_node->inputs().size(); ++j) {
-        inputs.emplace_back(make_tuple_node->input(j));
-      }
-    } else {
-      inputs.emplace_back(cnode->input(i));
-    }
+  if (TraceRealInputOfMakeTuple(cnode, &inputs, &has_make_tuple) != RET_OK) {
+    MS_LOG(ERROR) << "Trace real input of make tuple failed, name: " << cnode->fullname_with_scope();
+    return RET_ERROR;
   }
   if (has_make_tuple) {
     cnode->set_inputs(inputs);

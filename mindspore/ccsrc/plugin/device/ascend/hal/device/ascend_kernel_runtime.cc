@@ -14,19 +14,20 @@
  * limitations under the License.
  */
 #include "plugin/device/ascend/hal/device/ascend_kernel_runtime.h"
+#include <locale>
 #include <string>
 #include <vector>
 #include <memory>
 #include <utility>
 #include <algorithm>
 #include <set>
-#include "utils/signal_util.h"
+#include "include/common/utils/signal_util.h"
 #include "plugin/device/ascend/hal/device/ascend_device_address.h"
 #include "plugin/device/ascend/hal/device/distribute/ascend_collective.h"
 #include "utils/ms_context.h"
-#include "utils/context/context_extends.h"
-#include "utils/mpi/mpi_config.h"
-#include "utils/ms_device_shape_transfer.h"
+#include "runtime/device/context_extends.h"
+#include "include/common/utils/mpi/mpi_config.h"
+#include "runtime/device/ms_device_shape_transfer.h"
 #include "runtime/rt.h"
 #include "acl/acl_rt.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
@@ -34,6 +35,7 @@
 #include "plugin/device/ascend/hal/device/ge_runtime/model_runner.h"
 #include "plugin/device/ascend/hal/device/tasksink/task_generator.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
+#include "include/common/utils/anfalgo.h"
 #include "backend/common/session/kernel_build_client.h"
 #include "plugin/device/ascend/kernel/aicpu/aicpu_kernel_load.h"
 #ifndef ENABLE_SECURITY
@@ -50,23 +52,23 @@
 #include "utils/trace_base.h"
 #include "graphengine/inc/external/acl/error_codes/rt_error_codes.h"
 #include "common/util/error_manager/error_manager.h"
-#include "debug/anf_ir_dump.h"
-#include "frontend/parallel/context.h"
-#include "utils/comm_manager.h"
-#include "utils/runtime_error_codes.h"
+#include "include/common/debug/anf_ir_dump.h"
+#include "include/common/utils/parallel_context.h"
+#include "include/common/utils/comm_manager.h"
+#include "include/common/utils/runtime_error_codes.h"
 #ifdef MEM_REUSE_DEBUG
 #include "common/mem_reuse/mem_reuse_checker.h"
-#include "debug/env_config_parser.h"
+#include "include/common/debug/env_config_parser.h"
 #endif
 #include "plugin/device/ascend/hal/device/executor/hccl_dynamic_kernel.h"
-#include "utils/config_manager.h"
+#include "include/common/utils/config_manager.h"
 #include "plugin/device/ascend/hal/hccl_adapter/hccl_adapter.h"
 #ifdef ENABLE_TDTQUE
 #include "minddata/dataset/engine/tdt/tdt_handle.h"
 using mindspore::dataset::TdtHandle;
 #endif
 #ifdef ENABLE_DUMP_IR
-#include "debug/rdr/running_data_recorder.h"
+#include "include/common/debug/rdr/recorder_manager.h"
 #endif
 
 #include "backend/common/session/pynative_task_manager.h"
@@ -114,7 +116,7 @@ void IntHandler(int, siginfo_t *, void *) {
   (void)kill(this_pid, SIGTERM);
 }
 
-void AscendEnableDynamicRuntimeCache(const KernelGraph *graph) {
+void AscendEnableDynamicRuntimeCache(const session::KernelGraph *graph) {
   const auto &node_list = graph->TopoSort(graph->get_return());
   for (auto &node : node_list) {
     auto kernel_info = node->kernel_info();
@@ -248,6 +250,12 @@ bool AscendKernelRuntime::NeedDestroyHccl() {
 #ifndef ENABLE_SECURITY
 void AsyncDataDumpUninit() {
   if (DumpJsonParser::GetInstance().async_dump_enabled()) {
+#if ENABLE_D
+    // When it is A+M dump mode, wait until file save is finished.
+    if (DumpJsonParser::GetInstance().FileFormatIsNpy()) {
+      Debugger::GetInstance()->WaitForWriteFileFinished();
+    }
+#endif
     if (AdxDataDumpServerUnInit() != 0) {
       MS_LOG(ERROR) << "Adx data dump server uninit failed";
     }
@@ -364,7 +372,7 @@ bool AscendKernelRuntime::Init() {
   return true;
 }
 
-bool AscendKernelRuntime::LoadData(const session::KernelGraph & /* graph */) {
+bool AscendKernelRuntime::LoadData(const session::KernelGraph &) {
 #ifdef ENABLE_DEBUGGER
   MS_LOG(INFO) << "Start load step";
   MS_EXCEPTION_IF_NULL(debugger_);
@@ -446,7 +454,8 @@ bool AscendKernelRuntime::GenDynamicKernel(const session::KernelGraph &graph) {
     MS_EXCEPTION_IF_NULL(kernel_mod);
     auto dynamic_kernel = kernel_mod->GenDynamicKernel(cnode, stream_);
     if (dynamic_kernel == nullptr) {
-      MS_LOG(EXCEPTION) << "Dynamic shape is not supported with the operator [" << AnfAlgo::GetCNodeName(cnode) << "].";
+      MS_LOG(EXCEPTION) << "Dynamic shape is not supported with the operator [" << common::AnfAlgo::GetCNodeName(cnode)
+                        << "].";
     }
     dynamic_kernel->Initialize();
     dynamic_kernels.emplace_back(dynamic_kernel);
@@ -496,7 +505,7 @@ bool AscendKernelRuntime::GenTask(const session::KernelGraph &graph) {
   }
   // Graph may have no compute node, such TensorAddGrad.
   if (task_info_list.empty()) {
-    MS_LOG(WARNING) << "Graph " << graph.graph_id() << " have no compute node";
+    MS_LOG(INFO) << "Graph " << graph.graph_id() << " have no compute node";
     return true;
   }
   AscendStreamAssign &assign_instance = AscendStreamAssign::GetInstance();
@@ -530,7 +539,7 @@ bool AscendKernelRuntime::LoadTask(const session::KernelGraph &graph) {
 
   MS_LOG(INFO) << "LoadTask start. GraphId:" << graph.graph_id();
   if (GraphWithEmptyTaskList(graph)) {
-    MS_LOG(WARNING) << "LoadTask end, task list is empty";
+    MS_LOG(INFO) << "LoadTask end, task list is empty";
     return true;
   }
 
@@ -672,7 +681,7 @@ std::string AscendKernelRuntime::GetDumpPath() {
   uint32_t rank_id = 0;
   auto inst = parallel::ParallelContext::GetInstance();
   MS_EXCEPTION_IF_NULL(inst);
-  if (inst->parallel_mode() != parallel::STAND_ALONE) {
+  if (inst->parallel_mode() != parallel::kStandalone) {
     if (!CommManager::GetInstance().GetRankID(kHcclWorldGroup, &rank_id)) {
       MS_LOG(WARNING) << "Get rank id failed, now using the default value 0.";
     }
@@ -692,7 +701,7 @@ std::string AscendKernelRuntime::GetDumpPath() {
 }
 
 #ifndef ENABLE_SECURITY
-void AscendKernelRuntime::DumpTaskExceptionInfo(const session::KernelGraph & /* graph */) {
+void AscendKernelRuntime::DumpTaskExceptionInfo(const session::KernelGraph &) {
   const std::string path = GetDumpPath();
   if (access(path.c_str(), F_OK) == 0) {
     if (!DeleteDumpDir(path)) {
@@ -711,8 +720,25 @@ void AscendKernelRuntime::DumpTaskExceptionInfo(const session::KernelGraph & /* 
     auto full_scope_name = node->fullname_with_scope();
     MS_LOG(ERROR) << "Dump node (" << full_scope_name << ") task error input/output data to: " << path
                   << trace::DumpSourceLines(node);
-    E2eDump::DumpInputImpl(node, false, path, &full_scope_name, nullptr);
-    E2eDump::DumpOutputImpl(node, false, path, &full_scope_name, nullptr);
+
+    // full_scope_name: Default/GetNext-op1
+    std::string lower_full_scope_name(full_scope_name.length(), ' ');
+    (void)std::transform(full_scope_name.begin(), full_scope_name.end(), lower_full_scope_name.begin(), ::tolower);
+    if (lower_full_scope_name.find("getnext") != std::string::npos) {
+      MS_LOG(WARNING) << "GetNext error may be caused by slow data processing (bigger than 20s / batch) or "
+                      << "transfer data to device error.";
+      MS_LOG(WARNING) << "Suggestion: ";
+      MS_LOG(WARNING) << "    1) Set the parameter dataset_sink_mode=False of model.train(...) or "
+                      << "model.eval(...) and try again.";
+      MS_LOG(WARNING) << "    2) Reduce the batch_size in data processing and try again.";
+      MS_LOG(WARNING) << "    3) You can create iterator by interface create_dict_iterator() of dataset class to "
+                      << "independently verify the performance of data processing without training. "
+                      << "Refer to the link for data processing optimization suggestions: "
+                      << "https://www.mindspore.cn/docs/programming_guide/zh-CN/r1.6/optimize_data_processing.html";
+    }
+
+    E2eDump::DumpInputData(node, false, path, &full_scope_name);
+    E2eDump::DumpOutputData(node, false, path, &full_scope_name);
   }
 }
 #endif
@@ -784,7 +810,7 @@ void AscendKernelRuntime::GetShadowBackendNodeMap(const session::KernelGraph &gr
     auto front_node = AnfAlgo::FetchFrontNodeByBackendNode(node, graph);
     for (auto &knode : input_nodes) {
       if (knode == node) break;
-      if (!AnfAlgo::IsTupleOutput(front_node) && front_node != nullptr &&
+      if (!common::AnfAlgo::IsTupleOutput(front_node) && front_node != nullptr &&
           front_node == AnfAlgo::FetchFrontNodeByBackendNode(knode, graph)) {
         shadow_backend_node_map->emplace(node, knode);
         break;
@@ -842,7 +868,7 @@ void AscendKernelRuntime::GenKernelEvents(const session::KernelGraph &graph) {
     std::vector<bool> stream_hit(stream_num, false);
     std::vector<AnfNodePtr> used_kernels;
     std::set<AnfNodePtr> visited_kernels;
-    AnfAlgo::GetAllVisitedCNode(kernel, &used_kernels, &visited_kernels);
+    common::AnfAlgo::GetAllVisitedCNode(kernel, &used_kernels, &visited_kernels);
     bool found_depend = false;
     for (int k = SizeToInt(i) - 1; k >= 0; --k) {
       auto pre_cnode = kernels[IntToSize(k)];
@@ -897,7 +923,7 @@ void AscendKernelRuntime::GenKernelEventsForMindRT(const session::KernelGraph &g
     auto wait_stream = stream_id_map_[curr_stream_id];
     std::vector<AnfNodePtr> used_kernels;
     std::set<AnfNodePtr> visited_kernels;
-    AnfAlgo::GetAllVisitedCNode(kernel, &used_kernels, &visited_kernels);
+    common::AnfAlgo::GetAllVisitedCNode(kernel, &used_kernels, &visited_kernels);
     bool found_depend = false;
     std::set<AnfNodePtr> record_nodes;
     // set events for nodes and its input: [input_node_stream, node_stream]
@@ -978,7 +1004,8 @@ void AscendKernelRuntime::ProcessBoundaryEvent(
       MS_EXCEPTION_IF_NULL(child);
       auto input_size = child->inputs().size() - 1;
       for (size_t k = 0; k < input_size; ++k) {
-        auto kernel_index = AnfAlgo::VisitKernelWithReturnType(AnfAlgo::GetInputNode(child, k), 0, true);
+        auto kernel_index =
+          common::AnfAlgo::VisitKernelWithReturnType(common::AnfAlgo::GetInputNode(child, k), 0, true);
         if (kernel_index.first == kernel) {
           found_nearest_child = true;
           break;
@@ -1051,7 +1078,7 @@ bool AscendKernelRuntime::RunTask(const session::KernelGraph &graph) {
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
   if (GraphWithEmptyTaskList(graph)) {
-    MS_LOG(WARNING) << "RunTask end, no task info found";
+    MS_LOG(INFO) << "RunTask end, no task info found";
     return true;
   }
 
@@ -1103,6 +1130,18 @@ bool AscendKernelRuntime::MemcpyAsync(void *dst, const void *src, uint64_t size,
   auto copy_kind = static_cast<rtMemcpyKind_t>(kind);
   if (copy_kind != RT_MEMCPY_HOST_TO_DEVICE_EX && copy_kind != RT_MEMCPY_DEVICE_TO_DEVICE) {
     MS_LOG(EXCEPTION) << "Memory copy async not support cache host buffer in kind: " << kind;
+  }
+  if (dst == nullptr) {
+    MS_LOG(ERROR) << "rtMemcpyAsync dst ptr is null, copy kind:" << kind;
+    return false;
+  }
+  if (src == nullptr) {
+    MS_LOG(ERROR) << "rtMemcpyAsync src ptr is null, copy kind:" << kind;
+    return false;
+  }
+  if (size == 0) {
+    MS_LOG(ERROR) << "rtMemcpyAsync size is 0, copy kind:" << kind;
+    return false;
   }
   if (RT_ERROR_NONE != rtMemcpyAsync(dst, size, src, size, static_cast<rtMemcpyKind_t>(kind), stream_)) {
     MS_LOG(ERROR) << "Call runtime rtMemcpyAsync error.";
@@ -1377,5 +1416,18 @@ std::string AscendKernelRuntime::GetRealPath(const std::string &path) {
     return "";
   }
   return std::string(real_path_mem);
+}
+
+void AscendKernelRuntime::SetReuseCommunicationAddress(const session::KernelGraph &graph) {
+  auto cnode_list = graph.execution_order();
+  for (const auto &cnode : cnode_list) {
+    MS_EXCEPTION_IF_NULL(cnode);
+    if (common::AnfAlgo::HasNodeAttr(kAttrReuseCommunication, cnode)) {
+      auto reuse_index = common::AnfAlgo::GetNodeAttr<int64_t>(cnode, kAttrReuseCommunication);
+      if (reuse_communication_address_.find(reuse_index) == reuse_communication_address_.end()) {
+        (void)reuse_communication_address_.emplace(reuse_index, std::make_pair(nullptr, nullptr));
+      }
+    }
+  }
 }
 }  // namespace mindspore::device::ascend

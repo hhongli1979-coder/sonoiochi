@@ -21,8 +21,9 @@
 #include <string>
 #include <memory>
 #include <functional>
+#include <utility>
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
-#include "plugin/device/cpu/kernel/cpu_kernel_factory.h"
+#include "plugin/factory/ms_factory.h"
 #include "ps/ps_context.h"
 #include "fl/worker/fl_worker.h"
 
@@ -30,7 +31,6 @@ namespace mindspore {
 namespace kernel {
 // The duration between two PushWeight requests when return code is ResponseCode_SucNotReady.
 constexpr int kRetryDurationOfPushWeights = 200;
-template <typename T>
 class FusedPushWeightKernelMod : public NativeCpuKernelMod {
  public:
   FusedPushWeightKernelMod()
@@ -111,37 +111,21 @@ class FusedPushWeightKernelMod : public NativeCpuKernelMod {
     return true;
   }
 
-  void Init(const CNodePtr &kernel_node) {
-    MS_EXCEPTION_IF_NULL(kernel_node);
-    size_t input_num = AnfAlgo::GetInputTensorNum(kernel_node);
-    for (size_t i = 0; i < input_num; i++) {
-      auto weight_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, i);
-      size_t weight_size_ = std::accumulate(weight_shape.begin(), weight_shape.end(), sizeof(T), std::multiplies<T>());
-      input_size_list_.push_back(weight_size_);
+  void Init(const CNodePtr &kernel_node) override {
+    auto kernel_attr = GetKernelAttrFromNode(kernel_node);
+    auto [is_match, index] = MatchKernelAttr(kernel_attr, GetOpSupport());
+    if (!is_match) {
+      MS_LOG(EXCEPTION) << "FusedPushWeight does not support this kernel data type: " << kernel_attr;
     }
-
-    server_num_ = ps::PSContext::instance()->server_num();
-    indices_ = AnfAlgo::GetNodeAttr<std::vector<int64_t>>(kernel_node, kAttrIndex);
-    weight_full_names_ = AnfAlgo::GetNodeAttr<std::vector<std::string>>(kernel_node, kAttrPsKey);
-    MS_LOG(INFO) << "Weight full name as key " << weight_full_names_ << ", key index is " << indices_
-                 << ", server number is " << server_num_;
-    if (server_num_ == 0 || weight_full_names_.empty() || indices_.empty()) {
-      MS_LOG(EXCEPTION)
-        << "Attributes of FusedPushWeightKernelMod are invalid: server number is 0 or weight_full_names_ is "
-           "empty or indices_ is UINT32_MAX.";
-    }
-
-    size_t output_num = AnfAlgo::GetOutputTensorNum(kernel_node);
-    for (size_t i = 0; i < output_num; i++) {
-      output_size_list_.push_back(sizeof(size_t));
-    }
-    return;
+    init_func_ = func_list_[index].second;
+    init_func_(this, kernel_node);
   }
 
-  void InitKernel(const CNodePtr &kernel_node) { return; }
+  void InitKernel(const CNodePtr &kernel_node) override { return; }
 
  protected:
   void InitSizeLists() { return; }
+  std::vector<KernelAttr> GetOpSupport() override;
 
  private:
   bool BuildPushWeightReq(std::shared_ptr<fl::FBBuilder> fbb, const std::vector<AddressPtr> &weights) {
@@ -163,6 +147,38 @@ class FusedPushWeightKernelMod : public NativeCpuKernelMod {
     fbb->Finish(req_push_weight);
     return true;
   }
+
+  template <typename T>
+  void InitFunc(const CNodePtr &kernel_node) {
+    MS_EXCEPTION_IF_NULL(kernel_node);
+    size_t input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
+    for (size_t i = 0; i < input_num; i++) {
+      auto weight_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, i);
+      size_t weight_size_ = std::accumulate(weight_shape.begin(), weight_shape.end(), sizeof(T), std::multiplies<T>());
+      input_size_list_.push_back(weight_size_);
+    }
+
+    server_num_ = ps::PSContext::instance()->server_num();
+    indices_ = common::AnfAlgo::GetNodeAttr<std::vector<int64_t>>(kernel_node, kAttrIndex);
+    weight_full_names_ = common::AnfAlgo::GetNodeAttr<std::vector<std::string>>(kernel_node, kAttrPsKey);
+    MS_LOG(INFO) << "Weight full name as key " << weight_full_names_ << ", key index is " << indices_
+                 << ", server number is " << server_num_;
+    if (server_num_ == 0 || weight_full_names_.empty() || indices_.empty()) {
+      MS_LOG(EXCEPTION)
+        << "Attributes of FusedPushWeightKernelMod are invalid: server number is 0 or weight_full_names_ is "
+           "empty or indices_ is UINT32_MAX.";
+    }
+
+    size_t output_num = common::AnfAlgo::GetOutputTensorNum(kernel_node);
+    for (size_t i = 0; i < output_num; i++) {
+      output_size_list_.push_back(sizeof(size_t));
+    }
+    return;
+  }
+
+  using FusedPushWeightInitFunc = std::function<void(FusedPushWeightKernelMod *, const CNodePtr &)>;
+  static std::vector<std::pair<KernelAttr, FusedPushWeightInitFunc>> func_list_;
+  FusedPushWeightInitFunc init_func_;
 
   uint32_t server_num_;
   std::vector<int64_t> indices_;

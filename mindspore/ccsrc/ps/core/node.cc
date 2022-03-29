@@ -25,10 +25,6 @@ uint32_t Node::rank_id() const { return node_info_.rank_id_; }
 
 NodeRole Node::role() const { return node_info_.node_role_; }
 
-uint16_t Node::BoundPort() const { return node_info_.port_; }
-
-std::string Node::BoundIp() const { return node_info_.ip_; }
-
 bool Node::WaitForStart(const uint32_t &timeout) {
   MS_LOG(INFO) << "The node id:" << node_info_.node_id_ << " is Waiting for start!";
   std::unique_lock<std::mutex> lock(wait_start_mutex_);
@@ -106,9 +102,6 @@ bool Node::Wait(uint64_t request_id, const uint32_t &timeout) {
   // The messages should be already copied before message_tracker_cond_ is notified.
   if (receive_messages_.count(request_id) != 0) {
     (void)receive_messages_.erase(request_id);
-  }
-  if (received_scheduler_messages_.count(request_id) != 0) {
-    (void)received_scheduler_messages_.erase(request_id);
   }
   msgs_lock.unlock();
   return res;

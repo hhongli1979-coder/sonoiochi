@@ -20,12 +20,14 @@ namespace mindspore::graphkernel::inner {
 namespace {
 class OpRegister {
  public:
-  OpRegister(const std::string &name, const CreatorFunc &func) { OpRegistry::Instance().Register(name, func); }
+  OpRegister(const std::string &name, const CreatorFunc &func) : name_(name) {
+    OpRegistry::Instance().Register(name, func);
+  }
   ~OpRegister() = default;
 
  protected:
   // for pclint-plus
-  bool rev_{false};
+  std::string name_;
 };
 
 #define JOIN(x, y) x##y
@@ -108,6 +110,7 @@ OP_REGISTER("PadAkg", PadAkgOp);
 OP_REGISTER("UnPadAkg", UnPadAkgOp);
 OP_REGISTER("BatchMatMul", OpaqueOp);
 OP_REGISTER("CumSum", OpaqueOp);
+OP_REGISTER("OneHot", OpaqueOp);
 OP_REGISTER("StridedSlice", OpaqueOp);
 OP_REGISTER("TensorScatterAdd", OpaqueOp);
 OP_REGISTER("Gather", OpaqueOp);

@@ -18,47 +18,30 @@
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "abstract/primitive_infer_map.h"
+#include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
-namespace {
-abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
-  MS_EXCEPTION_IF_NULL(primitive);
-  (void)CheckAndConvertUtils::CheckInteger("input args size", SizeToLong(input_args.size()), kEqual, 1,
-                                           "ConstantOfShape");
-  auto input_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
-  return std::make_shared<abstract::Shape>(input_shape);
-}
-
-TypePtr InferType(const PrimitivePtr &primitive) {
-  MS_EXCEPTION_IF_NULL(primitive);
-  auto data_type = TypeId(GetValue<int64_t>(primitive->GetAttr(kDataType)));
-  return TypeIdToType(data_type);
-}
-}  // namespace
-
 void ConstantOfShape::Init(int64_t data_type, const std::vector<float> &value) {
   this->set_data_type(data_type);
   this->set_value(value);
 }
 
-void ConstantOfShape::set_data_type(int64_t data_type) { (void)this->AddAttr(kDataType, MakeValue(data_type)); }
+void ConstantOfShape::set_data_type(int64_t data_type) { (void)this->AddAttr(kDataType, api::MakeValue(data_type)); }
 
 int64_t ConstantOfShape::get_data_type() const {
   auto value_ptr = this->GetAttr(kDataType);
   return GetValue<int64_t>(value_ptr);
 }
 
-void ConstantOfShape::set_value(const std::vector<float> &value) { (void)this->AddAttr(kValue, MakeValue(value)); }
+void ConstantOfShape::set_value(const std::vector<float> &value) { (void)this->AddAttr(kValue, api::MakeValue(value)); }
 
 std::vector<float> ConstantOfShape::get_value() const {
   auto value_ptr = this->GetAttr(kValue);
   return GetValue<std::vector<float>>(value_ptr);
 }
-AbstractBasePtr ConstantOfShapeInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                     const std::vector<AbstractBasePtr> &input_args) {
-  return std::make_shared<abstract::AbstractTensor>(InferType(primitive), InferShape(primitive, input_args)->shape());
-}
+
+MIND_API_BASE_IMPL(ConstantOfShape, PrimitiveC, BaseOperator);
 REGISTER_PRIMITIVE_C(kNameConstantOfShape, ConstantOfShape);
 }  // namespace ops
 }  // namespace mindspore

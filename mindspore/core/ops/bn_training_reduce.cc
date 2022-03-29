@@ -24,20 +24,17 @@
 #include "utils/tensor_construct_utils.h"
 #include "utils/check_convert_utils.h"
 #include "abstract/primitive_infer_map.h"
+#include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
 namespace {
-constexpr auto kIndex1 = 1;
-constexpr auto kIndex3 = 3;
-constexpr auto kInputDim = 4;
-constexpr auto kInputNum = 1;
-
-int64_t GetAndCheckFormat(const ValuePtr &value) {
+int64_t BNTrainingReduceGetAndCheckFormat(const PrimitivePtr &primitive, const ValuePtr &value) {
   int64_t data_format;
   bool result = CheckAndConvertUtils::GetDataFormatEnumValue(value, &data_format);
   if (!result || (data_format != Format::NHWC && data_format != Format::NCHW && data_format != Format::NCDHW)) {
-    MS_LOG(EXCEPTION) << "data format is invalid, only support NCHW, NHWC and NCDHW";
+    MS_LOG(EXCEPTION) << "For '" << primitive->name()
+                      << "', data format is invalid, only support NCHW, NHWC and NCDHW.";
   }
   return data_format;
 }
@@ -48,13 +45,14 @@ abstract::TupleShapePtr BNTrainingReduceInferShape(const PrimitivePtr &primitive
   auto min_shape = input_shape[kMinShape];
   auto max_shape = input_shape[kMaxShape];
 
+  constexpr auto kInputDim = 4;
   (void)CheckAndConvertUtils::CheckInteger("x_dim", SizeToLong(shape.size()), kEqual, kInputDim, primitive->name());
   auto data_format_ptr = primitive->GetAttr("format");
   MS_EXCEPTION_IF_NULL(data_format_ptr);
-  int64_t data_format = GetAndCheckFormat(data_format_ptr);
-  size_t c_axis = kIndex1;
+  int64_t data_format = BNTrainingReduceGetAndCheckFormat(primitive, data_format_ptr);
+  size_t c_axis = kInputIndex1;
   if (data_format == Format::NHWC) {
-    c_axis = kIndex3;
+    c_axis = kInputIndex3;
   }
   ShapeVector batch = {shape[c_axis]};
   abstract::ShapePtr sum_shape;
@@ -80,9 +78,12 @@ TypePtr BNTrainingReduceInferType(const PrimitivePtr &primitive, const std::vect
   return std::make_shared<Tuple>(std::vector<TypePtr>{input_type, input_type});
 }
 }  // namespace
+
+MIND_API_BASE_IMPL(BNTrainingReduce, PrimitiveC, BaseOperator);
 AbstractBasePtr BNTrainingReduceInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                       const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
+  constexpr int64_t kInputNum = 1;
   (void)CheckAndConvertUtils::CheckInputArgs(input_args, kGreaterEqual, kInputNum, primitive->name());
   auto infer_type = BNTrainingReduceInferType(primitive, input_args);
   auto infer_shape = BNTrainingReduceInferShape(primitive, input_args);

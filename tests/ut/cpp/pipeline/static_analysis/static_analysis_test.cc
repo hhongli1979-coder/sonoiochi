@@ -26,13 +26,12 @@
 #include "pipeline/jit/parse/parse.h"
 #include "pipeline/jit/parse/data_converter.h"
 #include "pipeline/jit/resource.h"
-#include "debug/draw.h"
+#include "include/common/debug/draw.h"
 #include "utils/log_adapter.h"
 #include "base/core_ops.h"
 
 namespace mindspore {
 namespace abstract {
-namespace python_adapter = mindspore::parse::python_adapter;
 namespace {
 
 AbstractBasePtr InferImplScalarAddStub(const AnalysisEnginePtr &engine, const PrimitivePtr &,

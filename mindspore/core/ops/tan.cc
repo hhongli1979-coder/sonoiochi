@@ -22,6 +22,7 @@
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "abstract/primitive_infer_map.h"
+#include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
@@ -45,9 +46,12 @@ TypePtr TanInferType(const PrimitivePtr &primitive, const std::vector<AbstractBa
   return x_dtype;
 }
 }  // namespace
+
+MIND_API_BASE_IMPL(Tan, PrimitiveC, BaseOperator);
 AbstractBasePtr TanInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                          const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
+  MS_EXCEPTION_IF_NULL(input_args[0]);
   const int64_t kInputNum = 1;
   CheckAndConvertUtils::CheckInputArgs(input_args, kGreaterEqual, kInputNum, primitive->name());
   return abstract::MakeAbstract(TanInferShape(primitive, input_args), TanInferType(primitive, input_args));

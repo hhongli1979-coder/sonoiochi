@@ -23,7 +23,7 @@
 #include <string>
 #include <algorithm>
 #include "mindspore/core/base/core_ops.h"
-#include "utils/utils.h"
+#include "include/common/utils/utils.h"
 #include "frontend/parallel/tensor_layout/construct_operator.h"
 #include "frontend/parallel/step_parallel.h"
 
@@ -114,6 +114,9 @@ void InsertSliceAllGatherNode(const std::vector<std::pair<std::shared_ptr<AnfNod
     return;
   }
   auto group = groups[0];
+  if (group.GetDevNum() == 0) {
+    MS_LOG(EXCEPTION) << "The dev num of group should not be 0.";
+  }
   if (out_shape_element[0] % group.GetDevNum() != 0) {
     MS_LOG(WARNING) << "The output_shape first dim:" << out_shape_element[0]
                     << " cannot be divisible by the repeated size: " << group.GetDevNum()
@@ -217,8 +220,8 @@ void SpreadRecomputeDepend(const FuncGraphManagerPtr &manager, const std::vector
 }  // namespace
 
 void SliceRecomputedActivationNodes(const FuncGraphPtr &graph) {
-  if (parallel::ParallelContext::GetInstance()->parallel_mode() != parallel::SEMI_AUTO_PARALLEL &&
-      parallel::ParallelContext::GetInstance()->parallel_mode() != parallel::AUTO_PARALLEL) {
+  if (parallel::ParallelContext::GetInstance()->parallel_mode() != parallel::kSemiAutoParallel &&
+      parallel::ParallelContext::GetInstance()->parallel_mode() != parallel::kAutoParallel) {
     return;
   }
   MS_EXCEPTION_IF_NULL(graph);

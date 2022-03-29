@@ -16,13 +16,15 @@
 #include "debug/data_dump/dump_json_parser.h"
 #include <fstream>
 #include "utils/log_adapter.h"
-#include "debug/common.h"
+#include "include/common/debug/common.h"
+#include "debug/utils.h"
 #include "utils/ms_context.h"
 #include "utils/convert_utils_base.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
+#include "include/common/utils/anfalgo.h"
 #include "debug/data_dump/npy_header.h"
-#include "debug/anf_ir_utils.h"
-#include "utils/comm_manager.h"
+#include "include/common/debug/anf_dump_utils.h"
+#include "include/common/utils/comm_manager.h"
 
 namespace {
 constexpr auto kCommonDumpSettings = "common_dump_settings";
@@ -261,6 +263,7 @@ bool DumpJsonParser::DumpToFile(const std::string &filename, const void *data, s
     return false;
   }
   const std::string file_path_str = file_path.value();
+  MS_LOG(INFO) << "Dump path is " << file_path_str;
   ChangeFileMode(file_path_str, S_IWUSR);
   std::ofstream fd(file_path_str, std::ios::out | std::ios::trunc | std::ios::binary);
   if (!fd.is_open()) {
@@ -363,10 +366,10 @@ void DumpJsonParser::ParseDumpMode(const nlohmann::json &content) {
   MS_EXCEPTION_IF_NULL(context);
   CheckJsonUnsignedType(content, kDumpMode);
   dump_mode_ = content;
-  if (dump_mode_ < DUMP_ALL || dump_mode_ > DUMP_KERNELS_WITH_FLAG) {
+  if (dump_mode_ > static_cast<uint32_t>(DUMP_KERNELS_WITH_FLAG)) {
     MS_LOG(EXCEPTION) << "Dump config parse failed, dump_mode should be 0, 1 or 2, but got " << dump_mode_;
   }
-  if (dump_mode_ == DUMP_KERNELS_WITH_FLAG) {
+  if (dump_mode_ == static_cast<uint32_t>(DUMP_KERNELS_WITH_FLAG)) {
     if (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) != kAscendDevice || e2e_dump_enabled_) {
       MS_LOG(EXCEPTION) << "Cell dump is only supported in Ascend async dump. Please set dump_mode to 0 or 1.";
     }
@@ -465,7 +468,13 @@ bool IsIterInRange(uint32_t iteration, const std::string &range) {
   std::size_t range_idx = range.find(dash);
   // no dash in range, compare the value directly
   if (range_idx == std::string::npos) {
-    return iteration == std::stoul(range);
+    size_t range_d = 0;
+    if (!CheckStoul(&range_d, range)) {
+      MS_LOG(INFO) << "Failed to convert the single step range: " << range
+                   << " into an integer, so the iteration: " << iteration << " is regarded as not in dump range.";
+      return false;
+    }
+    return iteration == range_d;
   }
   // make sure there is only one dash in range
   if (range.find(dash, range_idx + 1) != std::string::npos) {
@@ -476,8 +485,18 @@ bool IsIterInRange(uint32_t iteration, const std::string &range) {
   if (low_range_str.empty() || high_range_str.empty()) {
     return false;
   }
-  uint32_t low_range = static_cast<uint32_t>(std::stoul(low_range_str));
-  uint32_t high_range = static_cast<uint32_t>(std::stoul(high_range_str));
+  size_t low_range = 0;
+  if (!CheckStoul(&low_range, low_range_str)) {
+    MS_LOG(INFO) << "Failed to convert the low_range_str: " << low_range_str
+                 << " into an integer, so the iteration: " << iteration << " is regarded as not in dump range.";
+    return false;
+  }
+  size_t high_range = 0;
+  if (!CheckStoul(&high_range, high_range_str)) {
+    MS_LOG(INFO) << "Failed to convert the high_range_str: " << high_range_str
+                 << " into an integer, so the iteration: " << iteration << " is regarded as not in dump range.";
+    return false;
+  }
   return (low_range <= iteration) && (iteration <= high_range);
 }
 
@@ -519,7 +538,7 @@ void DumpJsonParser::ParseInputOutput(const nlohmann::json &content) {
 
 void DumpJsonParser::ParseKernels(const nlohmann::json &content) {
   CheckJsonArrayType(content, kKernels);
-  if (dump_mode_ != DUMP_KERNEL) {
+  if (dump_mode_ != static_cast<uint32_t>(DUMP_KERNEL)) {
     MS_LOG(INFO) << "Dump config field <" << kKernels << "> is not used as the dump mode is not 1.";
     return;
   }
@@ -670,7 +689,7 @@ void DumpJsonParser::MatchKernel(const std::string &kernel_name) {
 }
 
 void DumpJsonParser::PrintUnusedKernel() {
-  if ((!e2e_dump_enabled_ && !async_dump_enabled_) || dump_mode_ != DUMP_KERNEL) {
+  if ((!e2e_dump_enabled_ && !async_dump_enabled_) || dump_mode_ != static_cast<uint32_t>(DUMP_KERNEL)) {
     return;
   }
   for (const auto &iter : kernels_) {
@@ -730,12 +749,12 @@ bool DumpJsonParser::OutputNeedDump() const {
  * Description: Obtain the cell dump flag of each operators in the given kernel graph.
  */
 void DumpJsonParser::GetCellDumpFlag(const session::KernelGraph &kernel_graph) {
-  if (dump_mode_ != DUMP_KERNELS_WITH_FLAG) {
+  if (dump_mode_ != static_cast<uint32_t>(DUMP_KERNELS_WITH_FLAG)) {
     return;
   }
   for (const auto &kernel : kernel_graph.execution_order()) {
     MS_EXCEPTION_IF_NULL(kernel);
-    auto dump_flag = AnfAlgo::GetDumpFlag(kernel);
+    auto dump_flag = common::AnfAlgo::GetDumpFlag(kernel);
     if (dump_flag.has_value() && dump_flag.value().compare("true") == 0) {
       MS_LOG(DEBUG) << "Dump flag is true for " << GetKernelNodeName(kernel);
       cell_dump_kernels_.push_back(GetKernelNodeName(kernel));
@@ -757,9 +776,9 @@ void DumpJsonParser::UpdateNeedDumpKernels(const session::KernelGraph &kernel_gr
     MS_EXCEPTION_IF_NULL(kernel);
     if (AnfAlgo::GetKernelType(kernel) == HCCL_KERNEL &&
         DumpJsonParser::GetInstance().NeedDump(GetKernelNodeName(kernel))) {
-      auto input_size = AnfAlgo::GetInputTensorNum(kernel);
+      auto input_size = common::AnfAlgo::GetInputTensorNum(kernel);
       for (size_t i = 0; i < input_size; ++i) {
-        auto input_with_index = AnfAlgo::GetPrevNodeOutput(kernel, i);
+        auto input_with_index = common::AnfAlgo::GetPrevNodeOutput(kernel, i);
         auto input = input_with_index.first;
         MS_EXCEPTION_IF_NULL(input);
         if (input->isa<CNode>()) {

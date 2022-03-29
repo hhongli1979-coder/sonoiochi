@@ -1,4 +1,4 @@
-# Copyright 2021 Huawei Technologies Co., Ltd
+# Copyright 2021-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -26,11 +26,15 @@ from mindspore import ms_function
 from mindspore.common import dtype as mstype
 from mindspore.ops import functional as F
 from mindspore.ops import operations as P
+from mindspore.ops.operations.image_ops import CropAndResizeGradBoxes
 from mindspore.ops.operations import _grad_ops as G
 from mindspore.ops.operations import _inner_ops as inner
 from mindspore.ops.operations import _quant_ops as Q
 from mindspore.ops.operations import nn_ops as nps
+from mindspore.ops.operations.array_ops import Tril
+from mindspore.ops.operations.random_ops import NonDeterministicInts
 from mindspore.nn.layer import normalization
+from mindspore.ops.operations.array_ops import RightShift
 from mindspore._c_expression import security
 from tests.security_utils import security_off_wrap
 from ..ut_filter import non_graph_engine
@@ -2559,6 +2563,11 @@ test_case_array_ops = [
         'desc_const': [(64,)],
         'desc_inputs': [[64, 1]],
         'desc_bprop': [[64]]}),
+    ('RightShift', {
+        'block': RightShift(),
+        'desc_inputs': [Tensor(np.array([1, 2, 3]), mstype.int32),
+                        Tensor(np.array([5, 2, 3]), mstype.int32)],
+        'skip': ['backward']}),
     ('Cast', {
         'block': P.Cast(),
         'desc_const': [mstype.int32],
@@ -2833,6 +2842,11 @@ test_case_array_ops = [
         'desc_inputs': [Tensor([[1, 2, 3], [4, 5, 6], [7, 8, 9]])],
         'skip': ['backward'],
     }),
+    ('Tril', {
+        'block': Tril(),
+        'desc_inputs': [Tensor(np.random.rand(3, 8, 9), mstype.float32)],
+        'desc_brop': [Tensor(np.random.rand(5, 6, 6), mstype.float32)]
+    }),
 ]
 
 test_case_image_ops = [
@@ -2852,6 +2866,10 @@ test_case_image_ops = [
 ]
 
 test_case_other_ops = [
+    ('NonDeterministicInts', {
+        'block': NonDeterministicInts(dtype=mstype.int32),
+        'desc_inputs': [Tensor(np.array([2, 2]), mstype.int32)],
+        'skip': ['backward']}),
     ('ScalarLog', {
         'block': F.scalar_log,
         'desc_const': [0.0],
@@ -3139,6 +3157,19 @@ test_case_other_ops = [
     ('HSVToRGB', {
         'block': P.HSVToRGB(),
         'desc_inputs': [Tensor(np.array([[[[0.5, 0.5, 0.5]]]], np.float32))],
+        'skip': ['backward']}),
+    ('FillV2', {
+        'block': inner.FillV2(),
+        'desc_inputs': [Tensor([2, 3], mstype.int32),
+                        Tensor(1, mstype.float32)],
+        'desc_bprop': [Tensor([[1, 1, 1], [1, 1, 1]], mstype.float32)]}),
+    ('CropAndResizeGradBoxes', {
+        'block': CropAndResizeGradBoxes(),
+        'desc_inputs': [Tensor(np.random.uniform(0, 10, size=(4, 10, 10, 3)).astype(np.float32)),
+                        Tensor(np.random.randint(0, 10, size=(4, 50, 50, 3)).astype(np.int32)),
+                        Tensor(np.random.uniform(0, 1, size=(4, 4)).astype(np.float32)),
+                        Tensor(np.random.randint(0, 4, size=(4)).astype(np.int32))
+                       ],
         'skip': ['backward']}),
 ]
 

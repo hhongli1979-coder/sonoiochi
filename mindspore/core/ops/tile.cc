@@ -19,11 +19,13 @@
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "abstract/primitive_infer_map.h"
+#include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
 namespace {
-std::vector<int64_t> GetInferShape(const std::vector<int64_t> &input_shape, const std::vector<int64_t> &multiples_v) {
+std::vector<int64_t> GetInferShape(const PrimitivePtr &prim, const std::vector<int64_t> &input_shape,
+                                   const std::vector<int64_t> &multiples_v) {
   int64_t len_sub = SizeToLong(multiples_v.size() - input_shape.size());
   std::vector<int64_t> infer_shape = input_shape;
   std::vector<int64_t> multiples_w;
@@ -37,7 +39,8 @@ std::vector<int64_t> GetInferShape(const std::vector<int64_t> &input_shape, cons
     multiples_w = multiples_v;
   }
   if (len_sub < 0) {
-    MS_EXCEPTION(ValueError) << "the length of multiples can not be smaller than the"
+    MS_EXCEPTION(ValueError) << "For '" << prim->name()
+                             << "', the length of multiples can not be smaller than the"
                                 "length of dimension in input_x";
   }
   for (size_t i = 0; i < multiples_w.size(); i++) {
@@ -63,6 +66,7 @@ abstract::ShapePtr TileInferShape(const PrimitivePtr &primitive, const std::vect
   auto max_shape = shape_map[kMaxShape];
   std::vector<int64_t> multiples_v;
   auto multiple_value = input_args[1]->BuildValue();
+  MS_EXCEPTION_IF_NULL(multiple_value);
   if (multiple_value->isa<tensor::Tensor>()) {
     multiples_v = CheckAndConvertUtils::CheckTensorIntValue("multiples", multiple_value, prim_name);
   } else {
@@ -71,16 +75,17 @@ abstract::ShapePtr TileInferShape(const PrimitivePtr &primitive, const std::vect
 
   for (auto multiple : multiples_v) {
     if (multiple <= 0) {
-      MS_LOG(EXCEPTION) << "multiples in Tile should be an int and must > 0, but got " << multiples_v;
+      MS_LOG(EXCEPTION) << "For '" << prim_name << "', multiples should be an int and must > 0, but got "
+                        << multiples_v;
     }
   }
 
-  auto infer_shape = GetInferShape(input_shape, multiples_v);
+  auto infer_shape = GetInferShape(primitive, input_shape, multiples_v);
   if (max_shape.empty() && min_shape.empty()) {
     return std::make_shared<abstract::Shape>(infer_shape);
   }
-  auto infer_shape_min = GetInferShape(min_shape, multiples_v);
-  auto infer_shape_max = GetInferShape(max_shape, multiples_v);
+  auto infer_shape_min = GetInferShape(primitive, min_shape, multiples_v);
+  auto infer_shape_max = GetInferShape(primitive, max_shape, multiples_v);
   return std::make_shared<abstract::Shape>(infer_shape, infer_shape_min, infer_shape_max);
 }
 
@@ -102,6 +107,7 @@ TypePtr TileInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePt
 }
 }  // namespace
 
+MIND_API_BASE_IMPL(Tile, PrimitiveC, BaseOperator);
 AbstractBasePtr TileInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                           const std::vector<AbstractBasePtr> &input_args) {
   return abstract::MakeAbstract(TileInferShape(primitive, input_args), TileInferType(primitive, input_args));

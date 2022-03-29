@@ -14,9 +14,10 @@
  * limitations under the License.
  */
 #include "plugin/device/ascend/kernel/tbe/tbe_kernel_select/tbe_kernel_broadcast_selecter.h"
-#include "utils/utils.h"
+#include "include/common/utils/utils.h"
 #include "utils/trace_base.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
+#include "include/common/utils/anfalgo.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_kernel_select/common_utils.h"
 
 namespace mindspore {
@@ -34,34 +35,34 @@ bool TbeKernelBroadCastSelecter::GetShapeInfo(SupportFormat *support_format) {
   output_num_ = 0;
   input_shapes_.clear();
   output_shapes_.clear();
-  if (AnfAlgo::HasNodeAttr(kAttrDynInputSizes, cnode_ptr_)) {
-    auto dynamic_size_vec = AnfAlgo::GetNodeAttr<std::vector<int64_t>>(cnode_ptr_, kAttrDynInputSizes);
+  if (common::AnfAlgo::HasNodeAttr(kAttrDynInputSizes, cnode_ptr_)) {
+    auto dynamic_size_vec = common::AnfAlgo::GetNodeAttr<std::vector<int64_t>>(cnode_ptr_, kAttrDynInputSizes);
     constexpr int64_t DYNAMIC_INPUT_NUM = 2;
     if (dynamic_size_vec.empty()) {
-      MS_LOG(EXCEPTION) << "Node [" << AnfAlgo::GetCNodeName(cnode_ptr_) << "]'s attr [dyn_input_sizes] is empty"
-                        << trace::DumpSourceLines(cnode_ptr_);
+      MS_LOG(EXCEPTION) << "Node [" << common::AnfAlgo::GetCNodeName(cnode_ptr_)
+                        << "]'s attr [dyn_input_sizes] is empty" << trace::DumpSourceLines(cnode_ptr_);
     }
     if (dynamic_size_vec[0] < DYNAMIC_INPUT_NUM) {
-      MS_LOG(EXCEPTION) << "Node [" << AnfAlgo::GetCNodeName(cnode_ptr_)
+      MS_LOG(EXCEPTION) << "Node [" << common::AnfAlgo::GetCNodeName(cnode_ptr_)
                         << "]'s attr [dyn_input_sizes] value less than " << DYNAMIC_INPUT_NUM
                         << trace::DumpSourceLines(cnode_ptr_);
     }
-    auto dynamic_input_shape0_ = AnfAlgo::GetPrevNodeOutputInferShape(cnode_ptr_, kInputIndex_0);
+    auto dynamic_input_shape0_ = common::AnfAlgo::GetPrevNodeOutputInferShape(cnode_ptr_, kInputIndex_0);
     PadScalarShape(&dynamic_input_shape0_);
-    input_shapes_.emplace_back(dynamic_input_shape0_);
+    (void)input_shapes_.emplace_back(dynamic_input_shape0_);
     input_num_ = 1;
   } else {
-    input_num_ = AnfAlgo::GetInputTensorNum(cnode_ptr_);
+    input_num_ = common::AnfAlgo::GetInputTensorNum(cnode_ptr_);
     for (size_t i = 0; i < input_num_; ++i) {
-      auto input_shape = AnfAlgo::GetPrevNodeOutputInferShape(cnode_ptr_, i);
+      auto input_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(cnode_ptr_, i);
       PadScalarShape(&input_shape);
       input_shapes_.emplace_back(input_shape);
     }
   }
 
-  output_num_ = AnfAlgo::GetOutputTensorNum(cnode_ptr_);
+  output_num_ = common::AnfAlgo::GetOutputTensorNum(cnode_ptr_);
   for (size_t i = 0; i < output_num_; ++i) {
-    auto output = AnfAlgo::GetOutputInferShape(cnode_ptr_, i);
+    auto output = common::AnfAlgo::GetOutputInferShape(cnode_ptr_, i);
     PadScalarShape(&output);
     output_shapes_.emplace_back(output);
   }
@@ -112,8 +113,8 @@ bool TbeKernelBroadCastSelecter::IsBroadCastSupport5HD(SupportFormat *support_fo
     input_support_format.assign(input_num_, kOpFormat_NC1HWC0);
   }
   GenOutputSupportFormat(kOpFormat_NC1HWC0, &output_support_format);
-  support_format->input_format.emplace_back(input_support_format);
-  support_format->output_format.emplace_back(output_support_format);
+  (void)support_format->input_format.emplace_back(input_support_format);
+  (void)support_format->output_format.emplace_back(output_support_format);
   return true;
 }
 
@@ -132,7 +133,7 @@ bool TbeKernelBroadCastSelecter::IsBroadCastSupportFracZ(SupportFormat *support_
   if (HasScalarInput()) {
     for (const auto &shape : input_shapes_) {
       if (IsScalarShape(shape)) {
-        input_support_format.emplace_back(kOpFormat_DEFAULT);
+        (void)input_support_format.emplace_back(kOpFormat_DEFAULT);
       } else {
         if (!Is4DShape(shape)) {
           return false;
@@ -140,15 +141,15 @@ bool TbeKernelBroadCastSelecter::IsBroadCastSupportFracZ(SupportFormat *support_
         if (shape[kChannelN] % kAlignmented16 != 0 || shape[kChannelC] % kAlignmented16 != 0) {
           return false;
         }
-        input_support_format.emplace_back(kOpFormat_FRAC_Z);
+        (void)input_support_format.emplace_back(kOpFormat_FRAC_Z);
       }
     }
   } else {
     return false;
   }
   GenOutputSupportFormat(kOpFormat_FRAC_Z, &output_support_format);
-  support_format->input_format.emplace_back(input_support_format);
-  support_format->output_format.emplace_back(output_support_format);
+  (void)support_format->input_format.emplace_back(input_support_format);
+  (void)support_format->output_format.emplace_back(output_support_format);
   return true;
 }
 bool TbeKernelBroadCastSelecter::IsBroadCastSupportC1HWNCoC0(SupportFormat *support_format) const {
@@ -249,8 +250,8 @@ bool TbeKernelBroadCastSelecter::IsBroadCastSupportFracNZ(SupportFormat *support
     input_support_format.assign(input_num_, kOpFormat_FRAC_NZ);
   }
   GenOutputSupportFormat(kOpFormat_FRAC_NZ, &output_support_format);
-  support_format->input_format.emplace_back(input_support_format);
-  support_format->output_format.emplace_back(output_support_format);
+  (void)support_format->input_format.emplace_back(input_support_format);
+  (void)support_format->output_format.emplace_back(output_support_format);
   return true;
 }
 
@@ -294,8 +295,8 @@ bool TbeKernelBroadCastSelecter::IsBroadCastSupportNDC1HWC0(SupportFormat *suppo
     input_support_format.assign(input_num_, kOpFormat_NDC1HWC0);
   }
   GenOutputSupportFormat(kOpFormat_NDC1HWC0, &output_support_format);
-  support_format->input_format.emplace_back(input_support_format);
-  support_format->output_format.emplace_back(output_support_format);
+  (void)support_format->input_format.emplace_back(input_support_format);
+  (void)support_format->output_format.emplace_back(output_support_format);
   return true;
 }
 
@@ -363,8 +364,8 @@ void TbeKernelBroadCastSelecter::AssignSupportFormat(const std::string &support_
   SupportFormatItem output_support_format;
   input_support_format.assign(input_num_, support_format_str);
   output_support_format.assign(output_num_, support_format_str);
-  support_format->input_format.emplace_back(input_support_format);
-  support_format->output_format.emplace_back(output_support_format);
+  (void)support_format->input_format.emplace_back(input_support_format);
+  (void)support_format->output_format.emplace_back(output_support_format);
 }
 }  // namespace kernel
 }  // namespace mindspore

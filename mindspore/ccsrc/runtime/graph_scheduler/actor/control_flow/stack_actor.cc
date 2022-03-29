@@ -343,14 +343,14 @@ void StackActor::EraseInput(const OpContext<DeviceTensor> *const context) {
         MS_LOG(ERROR) << "Input stack control aid:" << stack_iter->first << " is null in actor:" << GetAID();
         return;
       } else if (stack_iter->second == 1) {
-        control_iter->second.erase(stack_iter++);
+        (void)control_iter->second.erase(stack_iter++);
       } else {
         stack_iter->second--;
-        stack_iter++;
+        (void)stack_iter++;
       }
     }
     if (control_iter->second.empty()) {
-      input_stack_controls_.erase(control_iter);
+      (void)input_stack_controls_.erase(control_iter);
     }
   }
 }
@@ -361,7 +361,7 @@ void StackActor::SendMemoryFreeReq(OpContext<DeviceTensor> *const context) {
 
   // Collect the input device tensors.
   std::vector<DeviceTensor *> memory_free_list;
-  if (input_op_datas_.count(sequential_num) > 0) {
+  if (input_op_datas_.find(sequential_num) != input_op_datas_.end()) {
     for (auto &input_data : input_op_datas_[sequential_num]) {
       MS_EXCEPTION_IF_NULL(input_data);
       MS_EXCEPTION_IF_NULL(input_data->data_);
@@ -369,11 +369,9 @@ void StackActor::SendMemoryFreeReq(OpContext<DeviceTensor> *const context) {
     }
   }
 
-  if (input_op_partials_.count(sequential_num) > 0) {
+  if (input_op_partials_.find(sequential_num) != input_op_partials_.end()) {
     for (auto &input_partial_pair : input_op_partials_[sequential_num]) {
-      const auto &partial_device_tensors = GetAllDeviceTensors(input_partial_pair.second);
-      (void)std::copy(partial_device_tensors.begin(), partial_device_tensors.end(),
-                      std::back_inserter(memory_free_list));
+      GetAllDeviceTensors(input_partial_pair.second, &memory_free_list);
     }
   }
 
@@ -388,9 +386,7 @@ void StackActor::SendMemoryFreeReq(OpContext<DeviceTensor> *const context) {
   if ((input_stack_partials_num_ != 0) && (input_stack_partials_.count(sequential_num) > 0)) {
     for (auto &stack_partial_pair : input_stack_partials_[sequential_num]) {
       if (!stack_partial_pair.second.empty()) {
-        const auto &partial_device_tensors = GetAllDeviceTensors(stack_partial_pair.second.top());
-        (void)std::copy(partial_device_tensors.begin(), partial_device_tensors.end(),
-                        std::back_inserter(memory_free_list));
+        GetAllDeviceTensors(stack_partial_pair.second.top(), &memory_free_list);
       }
     }
   }

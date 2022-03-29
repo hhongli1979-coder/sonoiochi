@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -19,18 +19,15 @@
 #include <vector>
 #include <memory>
 
-#include "ops/primitive_c.h"
-#include "ops/op_utils.h"
-#include "abstract/abstract_value.h"
+#include "ops/base_operator.h"
 
 namespace mindspore {
 namespace ops {
 constexpr auto kNameSign = "Sign";
-class Sign : public PrimitiveC {
+class MIND_API Sign : public BaseOperator {
  public:
-  Sign() : PrimitiveC(kNameSign) { InitIOName({"x"}, {"y"}); }
-  ~Sign() = default;
-  MS_DECLARE_PARENT(Sign, PrimitiveC);
+  MIND_API_BASE_MEMBER(Sign);
+  Sign() : BaseOperator(kNameSign) { InitIOName({"x"}, {"y"}); }
 };
 }  // namespace ops
 }  // namespace mindspore

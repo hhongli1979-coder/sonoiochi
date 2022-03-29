@@ -74,9 +74,7 @@ def get_bprop_cholesky(self):
         dout_middle = matrix_set_diag(dout_middle, middle_diag)
         dout_middle = _matrix_band_part(dout_middle, -1, 0)
         grad_a = matmul(matmul(_adjoint(l_inverse), dout_middle), l_inverse)
-        grad_a = _matrix_band_part(grad_a + _adjoint(grad_a), -1, 0)
-        middle_diag = 0.5 * grad_a.diagonal(0, -2, -1)
-        grad_a = matrix_set_diag(grad_a, middle_diag)
+        grad_a = 0.5 * (grad_a + _adjoint(grad_a))
         return (grad_a,)
 
     return bprop
@@ -121,15 +119,14 @@ def get_bprpo_eigh(self):
             _raise_type_error(
                 "For 'Eigh' operation, the data type of input 'a' don't support the complex64 or complex128.")
         if not is_compute_v:
-            w, grad_w = out, dout
             _, v = eigh(a)
-            grad_a = _matmul(v * F.expand_dims(grad_w, -2), _adjoint(v))
+            grad_a = _matmul(v * F.expand_dims(dout, -2), _adjoint(v))
         else:
-            w, v, grad_w, grad_v = out[0], out[1], dout[0], dout[1]
-            vh_gv = _matmul(_adjoint(v), grad_v)
-            f = _compute_f(w)
-            mid_part = _diag(grad_w) + f * vh_gv
-            grad_a = _matmul(v, _matmul(mid_part, _adjoint(v)))
+            vh = _adjoint(out[1])
+            vh_gv = _matmul(vh, dout[1])
+            f = _compute_f(out[0])
+            mid_part = _diag(dout[0]) + f * vh_gv
+            grad_a = _matmul(out[1], _matmul(mid_part, vh))
 
         # The forward implementation only focus on lower part or upper part,
         # so we only retain the corresponding part.
@@ -154,11 +151,10 @@ def get_bprpo_trsm(self):
     solve_triangular = SolveTriangular(is_lower, is_unit_diagonal, bp_trans)
 
     def bprop(a, b, out, dout):
-        x, grad_x = out, dout
         row_size = F.shape(a)[-2]
-        grad_b = solve_triangular(a, grad_x)
+        grad_b = solve_triangular(a, dout)
         grad_b_align = F.reshape(grad_b, (row_size, -1))
-        x_align = F.reshape(x, (row_size, -1))
+        x_align = F.reshape(out, (row_size, -1))
         if bp_trans in ["T", "C"]:
             grad_a = _matmul(grad_b_align, _adjoint(x_align))
         else:

@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 #include <vector>
-#include "mindspore/lite/src/lite_kernel.h"
+#include "mindspore/lite/src/kernel_exec.h"
 #include "mindspore/lite/src/tensor.h"
 #include "common/common_test.h"
 #include "nnacl/pad_parameter.h"
@@ -50,7 +50,7 @@ class TestScaleFp32 : public mindspore::CommonTest {
   kernel::KernelKey desc_ = {kernel::KERNEL_ARCH::kCPU, kNumberTypeFloat32, schema::PrimitiveType_ScaleFusion};
   lite::InnerContext ctx_ = lite::InnerContext();
   kernel::KernelCreator creator_ = nullptr;
-  kernel::InnerKernel *kernel_ = nullptr;
+  kernel::LiteKernel *kernel_ = nullptr;
 };
 
 void TestScaleFp32::TearDown() {

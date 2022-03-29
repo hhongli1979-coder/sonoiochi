@@ -20,7 +20,7 @@
 #include <unistd.h>
 #include <fstream>
 
-#include "utils/utils.h"
+#include "include/common/utils/utils.h"
 #include "utils/convert_utils_base.h"
 #include "utils/log_adapter.h"
 
@@ -151,6 +151,39 @@ void FileIOUtils::CreateDir(const std::string &dir_path, mode_t mode) {
 #endif
   if (ret != 0) {
     MS_LOG(EXCEPTION) << "Failed to create directory " << dir_path << ". Errno = " << errno;
+  }
+}
+
+void FileIOUtils::CreateDirRecursive(const std::string &dir_path, mode_t mode) {
+  if (dir_path.empty()) {
+    MS_LOG(EXCEPTION) << "The directory path need to be create is empty";
+  }
+  size_t dir_path_len = dir_path.length();
+  if (dir_path_len > PATH_MAX) {
+    MS_LOG(EXCEPTION) << "Directory path is too long to exceed max length limit: " << PATH_MAX
+                      << ", the path: " << dir_path;
+  }
+
+  char tmp_dir_path[PATH_MAX] = {0};
+  for (size_t i = 0; i < dir_path_len; ++i) {
+    tmp_dir_path[i] = dir_path[i];
+    if (tmp_dir_path[i] == '/' || dir_path == tmp_dir_path) {
+      if (access(tmp_dir_path, F_OK) == 0) {
+        continue;
+      }
+
+#if defined(_WIN32) || defined(_WIN64)
+      int32_t ret = mkdir(tmp_dir_path);
+#else
+      int32_t ret = mkdir(tmp_dir_path, mode);
+      if (ret == 0) {
+        ChangeFileMode(tmp_dir_path, mode);
+      }
+#endif
+      if (ret != 0) {
+        MS_LOG(EXCEPTION) << "Failed to create directory recursion: " << dir_path << ". Errno = " << errno;
+      }
+    }
   }
 }
 }  // namespace storage

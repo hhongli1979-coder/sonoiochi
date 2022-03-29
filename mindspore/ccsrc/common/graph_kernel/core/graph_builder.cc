@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -24,9 +24,10 @@
 
 #include "base/core_ops.h"
 #include "ir/func_graph.h"
-#include "utils/utils.h"
+#include "include/common/utils/utils.h"
 #include "utils/anf_utils.h"
 #include "utils/ordered_set.h"
+#include "backend/common/pass/getitem_tuple.h"
 #include "common/graph_kernel/core/graph_kernel_callback.h"
 #include "common/graph_kernel/core/graph_kernel_utils.h"
 
@@ -53,7 +54,7 @@ AnfNodePtrList FindOutputs(const AnfNodePtrList &nodes, const AnfNodePtrToAnfNod
   return output;
 }
 
-AnfNodePtr RefSubGraphNode(const FuncGraphPtr &fg, const AnfNodePtr &node, AnfNodePtrList *const inputs_ptr,
+AnfNodePtr RefSubGraphNode(const FuncGraphPtr &fg, const AnfNodePtr &node, AnfNodePtrList *inputs_ptr,
                            AnfNodePtrToAnfNodePtrMap *eqv_ptr) {
   auto &eqv = *eqv_ptr;
   if (node->isa<ValueNode>() && !IsValueNode<FuncGraph>(node)) {
@@ -83,7 +84,7 @@ bool InlineInnerFuncGraph(const FuncGraphPtr &fg) {
   return changed;
 }
 
-void EliminateMakeTuple(const FuncGraphPtr &fg) {
+void EliminateTupleOfTuple(const FuncGraphPtr &fg) {
   if (!IsPrimitiveCNode(fg->output(), prim::kPrimMakeTuple)) {
     return;
   }
@@ -102,7 +103,7 @@ void EliminateMakeTuple(const FuncGraphPtr &fg) {
   fg->output()->set_abstract(std::make_shared<abstract::AbstractTuple>(abs_list));
 }
 
-bool ConvertNonscalarTensorToParameter(const FuncGraphPtr &fg, AnfNodePtrList *const inputs_ptr) {
+bool ConvertNonscalarTensorToParameter(const FuncGraphPtr &fg, AnfNodePtrList *inputs_ptr) {
   auto cnodes = fg->GetOrderedCnodes();
   mindspore::OrderedSet<AnfNodePtr> value_nodes;
   for (const auto &cnode : cnodes) {
@@ -110,10 +111,11 @@ bool ConvertNonscalarTensorToParameter(const FuncGraphPtr &fg, AnfNodePtrList *c
     for (size_t i = 1; i < inputs.size(); ++i) {
       const auto &tnode = inputs[i];
       auto tensor = GetValueNode<tensor::TensorPtr>(tnode);
-      if (tensor == nullptr || tensor->DataSize() == 1) {
-        continue;
+      if (tensor == nullptr) continue;
+      // data is nullptr means uninitialized.
+      if (tensor->data().const_data() == nullptr || tensor->DataSize() > 1) {
+        (void)value_nodes.insert(tnode);
       }
-      (void)value_nodes.insert(tnode);
     }
   }
   if (value_nodes.empty()) return false;
@@ -189,7 +191,7 @@ void ReplaceNewFuseCNode(const FuncGraphPtr &func_graph, const AnfNodePtr &new_f
 }
 
 // remove parameter which is not used
-void EliminateRedundantParameters(const FuncGraphPtr &func_graph, AnfNodePtrList *const inputs) {
+void EliminateRedundantParameters(const FuncGraphPtr &func_graph, AnfNodePtrList *inputs) {
   MS_EXCEPTION_IF_NULL(inputs);
   const auto &ori_parameter = func_graph->parameters();
   auto todos = TopoSort(func_graph->get_return());
@@ -258,15 +260,14 @@ std::tuple<FuncGraphPtr, AnfNodePtrList, AnfNodePtrList> BuildSingleGraphFromNod
   AnfNodePtrList outputs;
   std::tie(fg, inputs, outputs) = BuildGraphFromNodes(nodes);
 
-  FuncGraphManagerPtr mng = fg->manager();
-  if (mng == nullptr) {
-    mng = Manage(fg, false);
-    fg->set_manager(mng);
-  }
+  FuncGraphManagerPtr mng = GkUtils::GetFuncGraphManager(fg);
+  MS_EXCEPTION_IF_NULL(mng);
 
   (void)InlineInnerFuncGraph(fg);
   // eliminate tuple of tuple, and set Abstract for output MakeTuple
-  EliminateMakeTuple(fg);
+  EliminateTupleOfTuple(fg);
+  // eliminate the inner MakeTuple-GetItem edges
+  (void)std::static_pointer_cast<opt::Pass>(std::make_shared<opt::GetitemTuple>())->Run(fg);
   (void)ConvertNonscalarTensorToParameter(fg, &inputs);
 
   return std::make_tuple(fg, inputs, outputs);

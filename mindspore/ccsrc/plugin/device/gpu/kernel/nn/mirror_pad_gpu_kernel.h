@@ -30,6 +30,8 @@ constexpr size_t kInputNum = 2;
 constexpr size_t kInputIndex1st = 1;
 constexpr size_t kInputIndex2nd = 2;
 constexpr size_t kInputIndex3rd = 3;
+constexpr size_t kDimMin = 2;
+constexpr size_t kDimMax = 4;
 constexpr size_t kDimNeedPadBatch = 3;
 constexpr size_t kDimNeedPadBatchAndChannel = 2;
 constexpr size_t kInputXDimLowerLimit = 4;
@@ -71,16 +73,17 @@ class MirrorPadFwdGpuKernelMod : public NativeGpuKernelMod {
   }
 
   bool Init(const CNodePtr &kernel_node) override {
-    auto kernel_name = AnfAlgo::GetCNodeName(kernel_node);
-    size_t input_num = AnfAlgo::GetInputTensorNum(kernel_node);
+    auto kernel_name = common::AnfAlgo::GetCNodeName(kernel_node);
+    size_t input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
+    kernel_node_ = kernel_node;
     if (input_num != kInputNum) {
       MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of inputs should be 2, but got " << input_num;
     }
-    size_t output_num = AnfAlgo::GetOutputTensorNum(kernel_node);
+    size_t output_num = common::AnfAlgo::GetOutputTensorNum(kernel_node);
     if (output_num != 1) {
       MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of outputs should be 1, but got " << output_num;
     }
-    auto prim = AnfAlgo::GetCNodePrimitive(kernel_node);
+    auto prim = common::AnfAlgo::GetCNodePrimitive(kernel_node);
     MS_EXCEPTION_IF_NULL(prim);
     string mode = GetValue<string>(prim->GetAttr("mode"));
     if (mode == "REFLECT") {
@@ -89,9 +92,9 @@ class MirrorPadFwdGpuKernelMod : public NativeGpuKernelMod {
       mode_ = 1;  // symmetric mirroring
     }
 
-    auto input_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
-    auto padding_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 1);
-    auto output_shape = AnfAlgo::GetOutputInferShape(kernel_node, 0);
+    auto input_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
+    auto padding_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 1);
+    auto output_shape = common::AnfAlgo::GetOutputInferShape(kernel_node, 0);
     is_null_input_ = CHECK_SHAPE_NULL(input_shape, kernel_name, "input_x") ||
                      CHECK_SHAPE_NULL(padding_shape, kernel_name, "paddings") ||
                      CHECK_SHAPE_NULL(output_shape, kernel_name, "output");
@@ -99,6 +102,11 @@ class MirrorPadFwdGpuKernelMod : public NativeGpuKernelMod {
       InitSizeLists();
       return true;
     }
+    if (input_shape.size() < kDimMin || input_shape.size() > kDimMax) {
+      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the dimension of input_x should be in [2, 4], but "
+                        << "got the " << input_shape.size();
+    }
+
     // shape adjustment -> from 2d/3d to 4d to standardize
     if (input_shape.size() == kDimNeedPadBatch) {
       auto it = input_shape.begin();
@@ -106,10 +114,6 @@ class MirrorPadFwdGpuKernelMod : public NativeGpuKernelMod {
     } else if (input_shape.size() == kDimNeedPadBatchAndChannel) {
       auto it = input_shape.begin();
       (void)input_shape.insert(it, 2, 1);  // channel padding
-    }
-    if (input_shape.size() < kInputXDimLowerLimit) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the dimension of input_x cannot be less than 4, but "
-                        << "got the " << input_shape.size();
     }
 
     for (auto in_shape : input_shape) {

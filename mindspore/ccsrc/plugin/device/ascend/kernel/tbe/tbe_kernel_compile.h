@@ -50,6 +50,7 @@ struct TaskInfo {
 };
 
 struct PreBuildResult {
+  std::string core_type;
   std::string json_name;
   kernel::FusionType fusion_type;
   nlohmann::json output_data_desc;
@@ -65,9 +66,7 @@ class TbeKernelCompileManager {
  public:
   static TbeKernelCompileManager &GetInstance() {
     static TbeKernelCompileManager instance;
-    if (!instance.tbe_init_flag_) {
-      instance.TbeInitialize();
-    }
+    instance.TbeInitialize();
     return instance;
   }
   void TbeFinalize();

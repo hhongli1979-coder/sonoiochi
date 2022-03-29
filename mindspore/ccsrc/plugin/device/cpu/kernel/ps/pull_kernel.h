@@ -22,17 +22,17 @@
 #include "ps/worker.h"
 #include "ps/util.h"
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
-#include "plugin/device/cpu/kernel/cpu_kernel_factory.h"
+#include "plugin/factory/ms_factory.h"
 
 namespace mindspore {
 namespace kernel {
-template <typename T>
 class PullKernelMod : public NativeCpuKernelMod {
  public:
   PullKernelMod() : key_(UINT64_MAX), keys_size_(sizeof(size_t)), var_size_(sizeof(size_t)) {}
   ~PullKernelMod() override = default;
 
-  bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &, const std::vector<AddressPtr> &) {
+  bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
+              const std::vector<AddressPtr> &) override {
     if (inputs.size() != 2) {
       MS_LOG(EXCEPTION) << "Inputs size is " << inputs.size() << ", but PullKernelMod needs 2.";
     }
@@ -43,33 +43,35 @@ class PullKernelMod : public NativeCpuKernelMod {
     }
     return true;
   }
-  void Init(const CNodePtr &kernel_node) {
+
+  void Init(const CNodePtr &kernel_node) override {
     MS_EXCEPTION_IF_NULL(kernel_node);
-    size_t input_num = AnfAlgo::GetInputTensorNum(kernel_node);
+    size_t input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
     if (input_num != 2) {
       MS_LOG(ERROR) << "Input number is " << input_num << ", but pull needs 2 inputs.";
       return;
     }
 
-    auto key_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
+    auto key_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
     for (size_t i = 0; i < key_shape.size(); i++) {
       keys_size_ *= key_shape[i];
     }
-    auto var_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 1);
+    auto var_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 1);
     for (size_t i = 0; i < var_shape.size(); i++) {
       var_size_ *= var_shape[i];
     }
-    auto param_node = AnfAlgo::GetInputNode(kernel_node, 1);
+    auto param_node = common::AnfAlgo::GetInputNode(kernel_node, 1);
     MS_EXCEPTION_IF_NULL(param_node);
     param_name_ = param_node->fullname_with_scope();
 
     if (mindspore::ps::PSContext::instance()->is_worker()) {
-      key_ = AnfAlgo::GetNodeAttr<size_t>(kernel_node, kAttrPsKey);
+      key_ = common::AnfAlgo::GetNodeAttr<size_t>(kernel_node, kAttrPsKey);
     }
     InitSizeLists();
     return;
   }
-  void InitKernel(const CNodePtr &kernel_node) { return; }
+
+  void InitKernel(const CNodePtr &kernel_node) override { return; }
 
  protected:
   void InitSizeLists() {
@@ -77,6 +79,8 @@ class PullKernelMod : public NativeCpuKernelMod {
     input_size_list_.push_back(var_size_);
     output_size_list_.push_back(0);
   }
+
+  std::vector<KernelAttr> GetOpSupport() override;
 
  private:
   size_t key_;

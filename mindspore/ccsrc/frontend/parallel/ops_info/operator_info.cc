@@ -22,17 +22,75 @@
 #include <string>
 #include <utility>
 #include <vector>
+#include <unordered_map>
 
 #include "ir/dtype.h"
 #include "ir/tensor.h"
 #include "ir/value.h"
 #include "frontend/parallel/auto_parallel/edge_costmodel.h"
 #include "frontend/parallel/auto_parallel/graph_costmodel.h"
-#include "frontend/parallel/context.h"
+#include "include/common/utils/parallel_context.h"
 #include "utils/log_adapter.h"
+#include "include/common/debug/anf_dump_utils.h"
 
 namespace mindspore {
 namespace parallel {
+namespace {
+struct InStrategyValueRegister {
+  InStrategyValueRegister() {
+    AnfDumpHandler::SetInStrategyValueHandler([](const std::shared_ptr<AnfNode> &node) -> ValuePtr {
+      auto operator_info = node->user_data<parallel::OperatorInfo>();
+      if (operator_info == nullptr) {
+        return nullptr;
+      }
+
+      auto in_strategy = operator_info->strategy();
+      if (in_strategy == nullptr) {
+        return nullptr;
+      }
+
+      return MakeValue(in_strategy->GetInputDim());
+    });
+  }
+} in_regist;
+
+struct InStrategyStageValueRegister {
+  InStrategyStageValueRegister() {
+    AnfDumpHandler::SetInStrategyStageValueHandler([](const std::shared_ptr<AnfNode> &node) -> ValuePtr {
+      auto operator_info = node->user_data<parallel::OperatorInfo>();
+      if (operator_info == nullptr) {
+        return nullptr;
+      }
+
+      auto in_strategy = operator_info->strategy();
+      if (in_strategy == nullptr) {
+        return nullptr;
+      }
+
+      return MakeValue(in_strategy->GetInputStage());
+    });
+  }
+} in_stage_regist;
+
+struct OutStrategyValueRegister {
+  OutStrategyValueRegister() {
+    AnfDumpHandler::SetOutStrategyValueHandler([](const std::shared_ptr<AnfNode> &node) -> ValuePtr {
+      auto operator_info = node->user_data<parallel::OperatorInfo>();
+      if (operator_info == nullptr) {
+        return nullptr;
+      }
+
+      auto in_strategy = operator_info->out_strategy();
+      if (in_strategy == nullptr) {
+        return nullptr;
+      }
+
+      return MakeValue(in_strategy->GetInputDim());
+    });
+  }
+} out_regist;
+}  // namespace
+
 std::string StrategyToString(const Strategys &strategy) {
   std::string strategy_str = "";
   strategy_str += "(";
@@ -187,7 +245,7 @@ Status OperatorInfo::InferMirrorOps() {
   for (size_t i = 0; i < inputs_tensor_map_.size(); ++i) {
     std::vector<Group> group;
     if (CreateGroupByTensorMap(inputs_tensor_map_[i], &group) != SUCCESS) {
-      MS_LOG(ERROR) << name_ << ": Create group failed, the input index is " << i;
+      ReportError(name_ + ": Create group failed, the input index is " + std::to_string(i));
       mirror_ops_.clear();
       return FAILED;
     }
@@ -394,7 +452,7 @@ void AddCommOpFusionType(const CNodePtr &comm_node, const AnfNodePtr &param_node
   }
   int32_t fusion_type = param_info->comm_fusion();
   attrs[FUSION] = MakeValue<int64_t>(fusion_type);
-  prim->SetAttrs(attrs);
+  (void)prim->SetAttrs(attrs);
   bool parallel_optimizer_comm_recompute = param_info->parallel_optimizer_comm_recompute();
   std::string instance_name = prim->instance_name();
   if (instance_name == PARALLEL_OPTIMIZER_ALLGATHER_NOT_COMPUTE && parallel_optimizer_comm_recompute &&
@@ -412,7 +470,7 @@ void AddCommOpMeanFlag(const CNodePtr &comm_node) {
   MS_EXCEPTION_IF_NULL(ParallelContext::GetInstance());
   bool mean_flag = ParallelContext::GetInstance()->gradients_mean();
   attrs[MEAN_FLAG] = MakeValue<bool>(mean_flag);
-  prim->SetAttrs(attrs);
+  (void)prim->SetAttrs(attrs);
 }
 
 void AddCommOpMirrorFlag(const CNodePtr &comm_node, bool do_mirror) {
@@ -421,7 +479,7 @@ void AddCommOpMirrorFlag(const CNodePtr &comm_node, bool do_mirror) {
   auto attrs = prim->attrs();
   MS_EXCEPTION_IF_NULL(ParallelContext::GetInstance());
   attrs[DO_MIRROR] = MakeValue<bool>(do_mirror);
-  prim->SetAttrs(attrs);
+  (void)prim->SetAttrs(attrs);
 }
 
 void AddCommOpAddAccuFlag(const CNodePtr &comm_node, bool add_accu) {
@@ -430,7 +488,7 @@ void AddCommOpAddAccuFlag(const CNodePtr &comm_node, bool add_accu) {
   auto attrs = prim->attrs();
   MS_EXCEPTION_IF_NULL(ParallelContext::GetInstance());
   attrs[ADD_ACCU] = MakeValue<bool>(add_accu);
-  prim->SetAttrs(attrs);
+  (void)prim->SetAttrs(attrs);
 }
 
 void AddCommOpParamFlag(const CNodePtr &comm_node) {
@@ -590,8 +648,24 @@ Status OperatorInfo::CreateGroupByTensorMap(const Shape &tensor_map, std::vector
     MS_LOG(INFO) << "The dev size is 1, no need to create group.";
     return SUCCESS;
   }
+  if (is_auto_parallel_) {
+    if (g_device_manager->CheckDeviceList(group_devices) != SUCCESS) {
+      MS_LOG(INFO) << "Try to create communication group : " << group_devices
+                   << " failed in auto parallel mode, "
+                      "this error can be ignored in parallel strategies searching step";
+      return FAILED;
+    }
+    return SUCCESS;
+  }
 
-  Group g = g_device_manager->CreateGroup(group_devices);
+  Group g;
+  if (g_device_manager->CreateGroup(group_devices, &g) != SUCCESS) {
+    MS_LOG(ERROR) << "Operator " << name_
+                  << " create communication group by tensor_map failed, the rank_list is: " << group_devices
+                  << ", the input strategy is " << strategy_->GetInputDim()
+                  << ", the full_name of node is: " << cnode_->fullname_with_scope();
+    return FAILED;
+  }
   group->push_back(g);
   return SUCCESS;
 }
@@ -630,7 +704,15 @@ Status OperatorInfo::CreateGroupForOptShard(TensorLayout *const tensor_layout, s
     RankList new_group_devices(
       group_devices.begin() + index / optimizer_weight_shard_size * optimizer_weight_shard_size,
       group_devices.begin() + (index / optimizer_weight_shard_size + 1) * optimizer_weight_shard_size);
-    Group allgather_group = g_device_manager->CreateGroup(new_group_devices);
+    Group allgather_group;
+    if (g_device_manager->CreateGroup(new_group_devices, &allgather_group) != SUCCESS) {
+      MS_LOG(ERROR) << "Operator " << name_
+                    << " create communication group for allgather in optimizer parallel failed,"
+                       " the rank_list is: "
+                    << group_devices << ", the input strategy is " << strategy_->GetInputDim()
+                    << ", the full_name of node is: " << cnode_->fullname_with_scope();
+      return FAILED;
+    }
     groups->push_back(allgather_group);
     tensor_layout->set_opt_shard_group(allgather_group.name());
     MS_LOG(INFO) << "Parallel optimizer: create allgather group " << allgather_group.name();
@@ -643,14 +725,30 @@ Status OperatorInfo::CreateGroupForOptShard(TensorLayout *const tensor_layout, s
     if (temp_dev_matrix.GetDevicesAlongDim(0, &mirror_group_devices) != SUCCESS) {
       return FAILED;
     }
-    Group mirror_group = g_device_manager->CreateGroup(mirror_group_devices);
+    Group mirror_group;
+    if (g_device_manager->CreateGroup(mirror_group_devices, &mirror_group)) {
+      MS_LOG(ERROR) << "Operator " << name_
+                    << " create communication group for mirror in optimizer parallel failed,"
+                       " the rank_list is: "
+                    << group_devices << ", the input strategy is " << strategy_->GetInputDim()
+                    << ", the full_name of node is: " << cnode_->fullname_with_scope();
+      return FAILED;
+    }
     groups->push_back(mirror_group);
     tensor_layout->set_opt_shard_mirror_group(mirror_group.name());
     MS_LOG(INFO) << "Parallel optimizer: create mirror group " << mirror_group.name();
   } else {
     // fully use opt shard
     // create allgather group
-    Group allgather_group = g_device_manager->CreateGroup(group_devices);
+    Group allgather_group;
+    if (g_device_manager->CreateGroup(group_devices, &allgather_group) != SUCCESS) {
+      MS_LOG(ERROR) << "Operator " << name_
+                    << " create communication group for allgather in optimizer parallel failed,"
+                       " the rank_list is: "
+                    << group_devices << ", the input strategy is " << strategy_->GetInputDim()
+                    << ", the full_name of node is: " << cnode_->fullname_with_scope();
+      return FAILED;
+    }
     groups->push_back(allgather_group);
     tensor_layout->set_opt_shard_group(allgather_group.name());
     MS_LOG(INFO) << "Parallel optimizer: create allgather group " << allgather_group.name();
@@ -684,8 +782,23 @@ Status OperatorInfo::CreateGroupByDim(size_t axis, std::vector<Group> *group) {
     MS_LOG(INFO) << "The dev size is 1, no need to create group.";
     return SUCCESS;
   }
-
-  Group g = g_device_manager->CreateGroup(group_devices);
+  if (is_auto_parallel_) {
+    if (g_device_manager->CheckDeviceList(group_devices) != SUCCESS) {
+      MS_LOG(INFO) << "Try to create communication group : " << group_devices
+                   << " failed in auto parallel mode, "
+                      "this error can be ignored in parallel strategies searching step";
+      return FAILED;
+    }
+    return SUCCESS;
+  }
+  Group g;
+  if (g_device_manager->CreateGroup(group_devices, &g) != SUCCESS) {
+    MS_LOG(ERROR) << "Operator " << name_
+                  << " create communication group by dim failed, the rank_list is: " << group_devices
+                  << ", the input strategy is " << strategy_->GetInputDim()
+                  << ", the full_name of node is: " << cnode_->fullname_with_scope();
+    return FAILED;
+  }
   group->push_back(g);
   return SUCCESS;
 }
@@ -774,7 +887,7 @@ Status OperatorInfo::Init(const StrategyPtr &in_strategy, const StrategyPtr &out
 
 Status OperatorInfo::InitForCostModel(const StrategyPtr &in_strategy, const StrategyPtr &out_strategy) {
   if (InitForCostModelWithAutoRepeatCalc(in_strategy, out_strategy) != SUCCESS) {
-    MS_LOG(ERROR) << name_ << " : Init for cost model failed.";
+    ReportError(name_ + " : Init for cost model failed.");
     return FAILED;
   }
 
@@ -844,7 +957,19 @@ Status OperatorInfo::InitForCostModelWithAutoRepeatCalc(const StrategyPtr &in_st
     MS_LOG(ERROR) << name_ << ": InferTensorInfo failed.";
     return FAILED;
   }
+  auto stage_dev_num = g_device_manager->stage_device_num();
+  if ((stage_dev_num & (stage_dev_num - 1)) == 0) {
+    return SUCCESS;
+  }
+  if (InferForwardCommunication() != SUCCESS) {
+    MS_LOG(WARNING) << name_ << ": InferForwardCommunication failed in auto parallel searching strategies step.";
+    return FAILED;
+  }
 
+  if (InferMirrorOps() != SUCCESS) {
+    MS_LOG(WARNING) << name_ << ": InferMirrorOps failed in auto parallel searching strategies step.";
+    return FAILED;
+  }
   return SUCCESS;
 }
 
@@ -1244,26 +1369,9 @@ Status GenerateStrategiesForBroadcastBoth(int64_t stage_id, const Shapes &inputs
   return SUCCESS;
 }
 
-// 'splittable_inputs' has the same dimensions as 'inputs_shape_'. '0' in 'splittable_inputs' means that
-// the corresponding dimension is unsplittable, '1' in 'splittable_inputs' means that the corresponding
-// dimension is splittable. 'inputs_partitions' is the result of partitions.
-// NOTE: This implementation would partition all splittable dimensions in all inputs. Some operators requiring
-// specific dimensions in inputs have the identical partition should have individual implementation.
-Status GenerateStrategiesForIndependentInputs(int64_t stage_id, const Shapes &inputs_shape,
-                                              const Shapes &splittable_inputs,
-                                              std::vector<StrategyPtr> *const sp_vector) {
-  if (sp_vector == nullptr) {
-    MS_LOG(ERROR) << "The sp_vector is null.";
-    return FAILED;
-  }
-  if (splittable_inputs.size() != inputs_shape.size()) {
-    MS_LOG(ERROR) << "Splittable_inputs do not have the same input number of inputs shape, " << splittable_inputs.size()
-                  << " : " << inputs_shape.size();
-    return FAILED;
-  }
-  CheckGlobalDeviceManager();
-  size_t dev_num = g_device_manager->GetDeviceListByStageId(stage_id).size();
-
+Status GenerateStrategiesForIndependentInputsBase(int64_t stage_id, size_t dev_num, const Shapes &inputs_shape,
+                                                  const Shapes &splittable_inputs,
+                                                  std::vector<StrategyPtr> *const sp_vector) {
   Shape combined_inputs_shape, combined_splittable_inputs, combined_partitions;
   for (size_t j = 0; j < inputs_shape.size(); ++j) {
     (void)combined_inputs_shape.insert(combined_inputs_shape.end(), inputs_shape[j].begin(), inputs_shape[j].end());
@@ -1311,6 +1419,127 @@ Status GenerateStrategiesForIndependentInputs(int64_t stage_id, const Shapes &in
   if (sp_vector->empty()) {
     MS_LOG(EXCEPTION) << "No available strategy for current OperatorInfo.";
   }
+  return SUCCESS;
+}
+
+// 'splittable_inputs' has the same dimensions as 'inputs_shape_'. '0' in 'splittable_inputs' means that
+// the corresponding dimension is unsplittable, '1' in 'splittable_inputs' means that the corresponding
+// dimension is splittable. 'inputs_partitions' is the result of partitions.
+// NOTE: This implementation would partition all splittable dimensions in all inputs. Some operators requiring
+// specific dimensions in inputs have the identical partition should have individual implementation.
+Status GenerateStrategiesForIndependentInputs(int64_t stage_id, const Shapes &inputs_shape,
+                                              const Shapes &splittable_inputs,
+                                              std::vector<StrategyPtr> *const sp_vector) {
+  if (sp_vector == nullptr) {
+    MS_LOG(ERROR) << "The sp_vector is null.";
+    return FAILED;
+  }
+  if (splittable_inputs.size() != inputs_shape.size()) {
+    MS_LOG(ERROR) << "Splittable_inputs do not have the same input number of inputs shape, " << splittable_inputs.size()
+                  << " : " << inputs_shape.size();
+    return FAILED;
+  }
+  CheckGlobalDeviceManager();
+  size_t dev_num = g_device_manager->GetDeviceListByStageId(stage_id).size();
+  auto dev_num_2_power = (dev_num & (dev_num - 1));
+  if (dev_num_2_power == 0) {
+    return GenerateStrategiesForIndependentInputsBase(stage_id, dev_num, inputs_shape, splittable_inputs, sp_vector);
+  }
+  auto dev_num_not_2_power = dev_num / (dev_num - dev_num_2_power);
+  std::vector<StrategyPtr> sp_vector_2_power_part;
+  if (GenerateStrategiesForIndependentInputsBase(stage_id, dev_num - dev_num_2_power, inputs_shape, splittable_inputs,
+                                                 &sp_vector_2_power_part) != SUCCESS) {
+    MS_LOG(ERROR) << "Generate strategy in the power of 2 devices part failed.";
+    return FAILED;
+  }
+  // Handle the not power of 2 part.
+  for (auto &stra : sp_vector_2_power_part) {
+    auto stra_arrays = stra->GetInputDim();
+    size_t stras_size = stra_arrays.size();
+    for (size_t i = 0; i < stras_size; ++i) {
+      auto split_input = splittable_inputs[i];
+      size_t stra_size = stra_arrays[i].size();
+      for (size_t j = 0; j < stra_size; ++j) {
+        if (split_input[j] == 0) {
+          continue;
+        }
+        auto new_stra_arrays{stra_arrays};
+        new_stra_arrays[i][j] = new_stra_arrays[i][j] * UlongToLong(dev_num_not_2_power);
+        StrategyPtr new_stra = std::make_shared<Strategy>(stage_id, new_stra_arrays);
+        sp_vector->push_back(new_stra);
+      }
+    }
+  }
+  // add the repeated strategy
+  auto repeated_stra_arrays{splittable_inputs};
+  for (auto &stra_array : repeated_stra_arrays) {
+    std::fill(stra_array.begin(), stra_array.end(), 1);
+  }
+  StrategyPtr repeated_stra = std::make_shared<Strategy>(stage_id, repeated_stra_arrays);
+  sp_vector->push_back(repeated_stra);
+  return SUCCESS;
+}
+
+// 'splittable_inputs' has the same dimensions as 'inputs_shape_'. '0' in 'splittable_inputs' means that
+// the corresponding dimension is unsplittable, otherwise means that the corresponding dimension is splittable.
+// In particular, if the same dimensions exist in 'splittable_inputs',
+// the corresponding dimensions in the strategy are the same.
+// 'sp' is the result of partitions.
+Status GenerateStrategiesForDependentInputs(int64_t stage_id, const Shapes &inputs_shape,
+                                            const Shapes &splittable_inputs, std::vector<StrategyPtr> *sp) {
+  if (inputs_shape.size() != splittable_inputs.size()) {
+    MS_LOG(EXCEPTION) << "Size of inputs_shape and splittable_inputs are not equal.";
+  }
+
+  std::unordered_map<int64_t, int64_t> mp;
+  for (size_t i = 0; i < inputs_shape.size(); ++i) {
+    auto input_shape = inputs_shape[i];
+    auto splittable_input = splittable_inputs[i];
+    for (size_t j = 0; j < input_shape.size(); ++j) {
+      int64_t indice = splittable_input[j];
+      int64_t shape = input_shape[j];
+      if (splittable_input[j] == 0) {
+        continue;
+      }
+      if (mp.find(indice) == mp.end()) {
+        mp[indice] = shape;
+      } else {
+        mp[indice] = std::gcd(mp[indice], shape);
+      }
+    }
+  }
+
+  std::unordered_map<int64_t, size_t> indices_mp;
+  Shape tmp_input_shape;
+  Shapes tmp_splittable_inputs = {Shape(mp.size(), 1)};
+
+  for (const auto &item : mp) {
+    indices_mp[item.first] = tmp_input_shape.size();
+    tmp_input_shape.push_back(item.second);
+  }
+  Shapes tmp_inputs_shape = {tmp_input_shape};
+  std::vector<StrategyPtr> tmp_sp_vector;
+  if (GenerateStrategiesForIndependentInputs(stage_id, tmp_inputs_shape, tmp_splittable_inputs, &tmp_sp_vector) !=
+      SUCCESS) {
+    return FAILED;
+  }
+
+  (void)std::transform(tmp_sp_vector.begin(), tmp_sp_vector.end(), std::back_inserter(*sp),
+                       [stage_id, &indices_mp, &splittable_inputs](const StrategyPtr &sp) {
+                         auto sp_strategies = sp->GetInputDim();
+                         auto sp_sub_strategy = sp_strategies.at(0);
+                         Strategys strategies(splittable_inputs);
+                         for (size_t i = 0; i < strategies.size(); ++i) {
+                           for (size_t j = 0; j < strategies[i].size(); ++j) {
+                             if (splittable_inputs[i][j] == 0) {
+                               strategies[i][j] = 1;
+                             } else {
+                               strategies[i][j] = sp_sub_strategy[indices_mp[splittable_inputs[i][j]]];
+                             }
+                           }
+                         }
+                         return std::make_shared<Strategy>(stage_id, strategies);
+                       });
   return SUCCESS;
 }
 
@@ -1399,7 +1628,7 @@ Status OperatorInfo::SetCostUnderStrategyBase(const StrategyPtr &strategy) {
   std::shared_ptr<StrategyWithCost> swc =
     std::make_shared<StrategyWithCost>(strategy, inputs_tensor_info_, outputs_tensor_info_);
   swc->cost_list.push_back(result);
-  strategy_cost_.emplace_back(swc);
+  (void)strategy_cost_.emplace_back(swc);
 
   return SUCCESS;
 }
@@ -1516,7 +1745,6 @@ void OperatorInfo::ExactStrategiesAndRelatedEdges() {
   ClearStrategyCost();
   if (GenerateStrategies(0) != SUCCESS) {
     MS_LOG(EXCEPTION) << "Strategy search for Operator " << name() << " failed.";
-    return;
   }
   SetIsStrategyCostExactTrue();
   // re-init the previous edges
@@ -1572,7 +1800,7 @@ int64_t OperatorInfo::ComputeOpAndPrevEdgeParameterInvolved() {
   for (auto &p_edge : prev_edges) {
     auto input_index = p_edge->next_op_input_index();
     auto is_in_mem = p_edge->prev_operator()->operator_cost()->is_output_in_memory();
-    input_in_memory.emplace(std::make_pair(input_index, is_in_mem));
+    (void)input_in_memory.emplace(std::make_pair(input_index, is_in_mem));
   }
   operator_cost()->CalculateInputsInMemory(input_in_memory);
 
@@ -1607,7 +1835,6 @@ Status OperatorInfo::CalculateMemoryCostForInference() {
   // First, set the 'is_outputs_critical_' flag into OperatorCost.
   if (is_output_critical_ == -1) {
     MS_LOG(EXCEPTION) << "The critical flag is not set.";
-    return FAILED;
   }
   operator_cost()->set_output_critical(is_output_critical_);
   // Set the memory cost in the 'strategy_cost_'
@@ -1948,6 +2175,30 @@ AnfNodePtr CreateTensorTupleAnfNodePtr(const tensor::TensorPtrList &tensor_tuple
   auto tensor_ptr = MakeValue(tensor_tuple)->cast<ValueTuplePtr>();
   auto tensor_node = NewValueNode(tensor_ptr);
   return tensor_node->cast<AnfNodePtr>();
+}
+
+ForwardOp CreateReduceMeanForwardOp(const std::vector<Group> &forward_group, const TypePtr &dtype) {
+  // Create AllReduceSum op
+  Operator op0 = CreateAllReduceOp(REDUCE_OP_SUM, forward_group[0].name());
+  std::string group_name = forward_group[0].name();
+  MS_LOG(INFO) << "The group of forward all reduce is " << group_name;
+
+  // Create RealDiv op
+  OperatorName operator1_name = REAL_DIV;
+  std::vector<Device> device_list = forward_group[0].GetDevicesList();
+  auto divisor = static_cast<float>(device_list.size());
+  mindspore::tensor::TensorPtr tensor_ptr = std::make_shared<mindspore::tensor::Tensor>(divisor, dtype);
+  ValuePtr op1_param_value = MakeValue(tensor_ptr);
+  Attr op1_param = std::make_pair("divisor", op1_param_value);
+  OperatorParams operator1_params = {std::make_pair(op1_param, 2)};
+  OperatorAttrs operator1_attrs;
+  OperatorArgs operator1_args = std::make_pair(operator1_attrs, operator1_params);
+  Operator op1 = std::make_pair(operator1_name, operator1_args);
+  ForwardOp forward_op = {op0, op1};
+
+  std::string dtype_name = dtype->ToString();
+  MS_LOG(INFO) << "The divisor of Div op is " << device_list.size() << ", the dtype is " << dtype_name;
+  return forward_op;
 }
 }  // namespace parallel
 }  // namespace mindspore

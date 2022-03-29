@@ -104,7 +104,7 @@ Status UnsortedSegmentOpInfo::InferMirrorOps() {
   Shape tensor_map = inputs_tensor_map_[0];
   std::vector<Group> group;
   if (CreateGroupByTensorMap(tensor_map, &group) != SUCCESS) {
-    MS_LOG(ERROR) << name_ << " : Create group failed.";
+    ReportError(name_ + ": Create group failed.");
     return FAILED;
   }
 
@@ -157,9 +157,9 @@ Status UnsortedSegmentOpInfo::InferTensorMap() {
     return FAILED;
   }
 
-  inputs_tensor_map_.emplace_back(std::move(tensor_map_in));
-  inputs_tensor_map_.emplace_back(std::move(tensor_map_in_index));
-  outputs_tensor_map_.emplace_back(std::move(tensor_map_out));
+  (void)inputs_tensor_map_.emplace_back(std::move(tensor_map_in));
+  (void)inputs_tensor_map_.emplace_back(std::move(tensor_map_in_index));
+  (void)outputs_tensor_map_.emplace_back(std::move(tensor_map_out));
   return SUCCESS;
 }
 
@@ -198,14 +198,14 @@ Status UnsortedSegmentOpInfo::InferForwardCommunication() {
     tmp_group_tensor_map.push_back(0);
   }
   if (CreateGroupByTensorMap(tmp_group_tensor_map, &group_list) != SUCCESS) {
-    MS_LOG(ERROR) << name_ << " : Infer forward communication, create group failed.";
+    ReportError(name_ + ": Create group failed.");
     return FAILED;
   } else if (group_list.empty()) {
     MS_LOG(INFO) << name_ << " : Forward all reduce is not required.";
     return SUCCESS;
   }
 
-  Operator op = CreateAllReduceOp(REDUCE_OP_SUM, group_list[0].name());
+  Operator op = CreateAllReduceOp(reduce_method_, group_list[0].name());
   forward_op_.push_back(op);
   MS_LOG(INFO) << name_ << " : The group name of forward communication is " << group_list[0].name();
   return SUCCESS;
@@ -242,7 +242,8 @@ std::shared_ptr<Strategys> UnsortedSegmentOpInfo::GenerateBatchStrategies() {
 // a special case is when the shape input equals the shape of ids, we regard it as column slice,
 // thus there is no need for repalce graphs
 ReplaceGraphPtr UnsortedSegmentMinInfo::replace_graph(const CNodePtr &cnode) {
-  auto input_id_strategy = strategy_->GetInputDim().at(1);
+  auto strategies = strategy_->GetInputDim();
+  auto input_id_strategy = strategies.at(1);
   // 1. the two input shapes are same, and the strategy is not all ones
   if (std::any_of(input_id_strategy.begin(), input_id_strategy.end(), [](const int64_t &shard) { return shard > 1; })) {
     if (ComputeReplaceGraph(cnode) != SUCCESS) {
@@ -277,7 +278,8 @@ Status UnsortedSegmentMinInfo::ComputeReplaceGraph(const CNodePtr &cnode) {
 // The UnsortedSegmentMaxInfo is almost same with UnsortedSegmentMinInfo
 // Except the reduceMin op in the ComputeReplaceGraph is replaced with reduceMax op
 ReplaceGraphPtr UnsortedSegmentMaxInfo::replace_graph(const CNodePtr &cnode) {
-  auto input_id_strategy = strategy_->GetInputDim().at(1);
+  auto strategies = strategy_->GetInputDim();
+  auto input_id_strategy = strategies.at(1);
   // 1. the two input shapes are same, and the strategy is not all ones
   if (std::any_of(input_id_strategy.begin(), input_id_strategy.end(), [](const int64_t &shard) { return shard > 1; })) {
     if (ComputeReplaceGraph(cnode) != SUCCESS) {

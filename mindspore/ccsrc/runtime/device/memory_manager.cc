@@ -17,9 +17,10 @@
 #include "runtime/device/memory_manager.h"
 #include <string>
 #include "backend/common/session/anf_runtime_algorithm.h"
-#include "debug/common.h"
+#include "include/common/utils/anfalgo.h"
+#include "include/common/debug/common.h"
 #ifdef ENABLE_DUMP_IR
-#include "debug/rdr/running_data_recorder.h"
+#include "debug/rdr/string_recorder.h"
 #endif
 #include "utils/ms_context.h"
 
@@ -28,11 +29,11 @@ namespace device {
 constexpr size_t kAlignBytes = 32;
 
 size_t MemoryManager::GetCommonAlignSize(size_t input_size) {
-  return (input_size + kMemAlignSize + kAlignBytes - 1) / kMemAlignSize * kMemAlignSize;
+  return ((input_size + kMemAlignSize + kAlignBytes - 1) / kMemAlignSize) * kMemAlignSize;
 }
 
 size_t MemoryManager::GetCommunicationAlignSize(size_t input_size) {
-  return (input_size + kMemAlignSize - 1) / kMemAlignSize * kMemAlignSize + kTwiceMemAlignSize;
+  return ((input_size + kMemAlignSize - 1) / kMemAlignSize) * kMemAlignSize + kTwiceMemAlignSize;
 }
 
 void MemoryManager::MallocSomasDynamicMem(const session::KernelGraph &graph) {

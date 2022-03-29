@@ -20,12 +20,57 @@ import numpy as np
 from mindspore.common import Tensor
 from .. import signature as sig
 from ..operations.math_ops import _infer_shape_reduce
-from ..primitive import PrimitiveWithCheck, PrimitiveWithInfer, prim_attr_register, Primitive
+from ..primitive import PrimitiveWithCheck, PrimitiveWithInfer, prim_attr_register, Primitive, _run_op
 from ... import context
 from ..._checkparam import Rel
 from ..._checkparam import Validator as validator
 from ...common import dtype as mstype
+from ...common.parameter import Parameter
 from ...communication.management import GlobalComm
+
+
+class FillV2(Primitive):
+    """
+    Creates a tensor filled with a scalar value.
+
+    Creates a tensor with shape described by the first argument and fills it with values in the second argument.
+
+    Inputs:
+        - **shape** (tensor) - The specified shape of output tensor. The shape of the input1 must be 1D and
+          the data type of the input1 must be int32 or int64.
+        - **value** (tensor) - Value to fill the returned tensor. The shape of the input2 must be 0D and
+          the data type of the input2 must be one of the following types:
+          bool, int8, int16, int32, int64, uint8, uint16, uint32, uint64, float16, float32, float64.
+
+    Outputs:
+        A tensor, has the same type and shape as input value.
+
+    Raises:
+        ValueError: If `shape` is not a 1D tensor.
+        TypeError: If the data type of `shape` is not int32 or int64.
+        ValueError: If `value` is not a 0D tensor.
+        ValueError: If the number of output elements is greater than 1000000.
+
+    Supported Platforms:
+        ``CPU``
+
+    Examples:
+        >>> fillV2 = ops.FillV2()
+        >>> output = fillV2(Tensor([2, 3], mindspore.int32), Tensor(1, mindspore.float32))
+        >>> print(output)
+        [[1. 1. 1.]
+         [1. 1. 1.]]
+        >>> output = fillV2(Tensor([3, 3], mindspore.int64), Tensor(0, mindspore.int32))
+        >>> print(output)
+        [[0 0 0]
+         [0 0 0]
+         [0 0 0]]
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize FillV2"""
+        self.add_prim_attr("max_length", 1000000)
 
 
 class ExtractImagePatches(PrimitiveWithInfer):
@@ -73,6 +118,7 @@ class ExtractImagePatches(PrimitiveWithInfer):
         _check_tuple_or_list("ksize", ksizes, self.name)
         _check_tuple_or_list("stride", strides, self.name)
         _check_tuple_or_list("rate", rates, self.name)
+        validator.check_value_type('padding', padding, [str], self.name)
         self.padding = validator.check_string(padding.upper(), ['VALID', 'SAME'], 'padding', self.name)
         self.add_prim_attr("padding", self.padding)
         self.is_ge = context.get_context("enable_ge")
@@ -1763,6 +1809,14 @@ class CellBackwardHook(PrimitiveWithInfer):
         self.add_prim_attr("cell_id", cell_id)
         self.init_attrs["cell_id"] = cell_id
 
+    def __call__(self, args):
+        if not isinstance(args, tuple):
+            args = (args,)
+        for arg in args:
+            if isinstance(arg, Parameter) and arg.has_init:
+                arg.init_data()
+        return _run_op(self, self.name, args)
+
     def infer_shape(self, *inputs_shape):
         if len(inputs_shape) == 1:
             return inputs_shape[0]
@@ -1818,3 +1872,42 @@ class CellBackwardHook(PrimitiveWithInfer):
             None.
         """
         self.remove_backward_hook_fn(key)
+
+
+class Format(PrimitiveWithInfer):
+    r"""
+    This operator is used to format a string.
+
+    Note:
+     Current not supported to using by customer.
+     Only support convert str.format() in user code and it will be converted to be Format
+     operation by ME-Compiler automatically.
+
+
+    Inputs:
+     - **input** -
+     string : the string to be formatted.
+     args : the format args.
+
+    Outputs:
+     - **output** - Returns formatted string.
+
+    Supported Platforms:
+     ``Ascend`` ``GPU`` ``CPU``
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        self.init_prim_io_names(inputs=['string', 'args'], outputs=['string'])
+
+    def __infer__(self, str_, *var):
+        str_value = str_["value"]
+        var_value = list()
+        if str_value is None and str_["dtype"] is not None:
+            raise ValueError("str.format not support to input a variable.")
+        for item in var:
+            if item["value"] is None and item["dtype"] is not None:
+                raise ValueError("str.format not support to input a variable.")
+            var_value.append(item["value"])
+        value = str_value.format(*var_value)
+        return {'dtype': mstype.string, 'shape': [], 'value': value}

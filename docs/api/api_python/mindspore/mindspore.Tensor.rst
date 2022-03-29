@@ -1,7 +1,7 @@
 mindspore.Tensor
 ================
 
-.. py:class:: mindspore.Tensor(input_data=None, dtype=None, shape=None, init=None)
+.. py:class:: mindspore.Tensor(input_data=None, dtype=None, shape=None, init=None, internal=False)
 
     张量，即存储多维数组（n-dimensional array）的数据结构。
 
@@ -11,7 +11,8 @@ mindspore.Tensor
     - **dtype** (:class:`mindspore.dtype`) - 用于定义该Tensor的数据类型，必须是 *mindSpore.dtype* 中定义的类型。如果该参数为None，则数据类型与 `input_data` 一致，默认值：None。
     - **shape** (Union[tuple, list, int]) - 用于定义该Tensor的形状。如果指定了 `input_data` ，则无需设置该参数。默认值：None。
     - **init** (Initializer) - 用于在并行模式中延迟Tensor的数据的初始化，如果指定该参数，则 `dtype` 和 `shape` 也必须被指定。不推荐在非自动并行之外的场景下使用该接口。只有当调用 `Tensor.init_data` 时，才会使用指定的 `init` 来初始化Tensor数据。默认值：None。
-
+    - **internal** (bool) - Tensor是否由框架创建。 如果为True，表示Tensor是由框架创建的，如果为False，表示Tensor是由用户创建的。默认值：False。
+    
     **输出：**
 
     Tensor。
@@ -95,13 +96,25 @@ mindspore.Tensor
 
         NumPy的ndarray，该ndarray与Tensor共享内存地址。
 
+    .. py:method:: assign_value(value)
+
+        将另一个Tensor的值赋给当前Tensor。
+
+        **参数：**
+
+        - **value** (Tensor) - 用于赋值的Tensor。
+        
+        **返回：**
+
+        Tensor，赋值后的Tensor。
+
     .. py:method:: astype(dtype, copy=True)
 
         将Tensor转为指定数据类型，可指定是否返回副本。
 
         **参数：**
 
-        - **dtype** (Union[`mindspore.dtype` , str]) - 指定的Tensor数据类型，可以是: `mindspore.dtype.float32` 或 `float32` 的格式。默认值：`mindspore.dtype.float32` 。
+        - **dtype** (Union[`mindspore.dtype` , `numpy.dtype` , str]) - 指定的Tensor数据类型，可以是: `mindspore.dtype.float32` , `numpy.float32` 或 `float32` 的格式。默认值：`mindspore.dtype.float32` 。
         - **copy** (bool, optional) - 默认情况下，astype返回新拷贝的Tensor。如果该参数设为False，则返回输入Tensor而不是副本。默认值：True。
 
         **返回：**
@@ -224,6 +237,20 @@ mindspore.Tensor
 
         维度与输入张量的相同的Tensor。输出张量的维度必须遵守广播规则。广播规则指输出张量的维度需要扩展为输入张量的维度，如果目标张量的维度大于输入张量的维度，则不满足广播规则。
 
+    .. py:method:: expand_dims(axis)
+
+        沿指定轴扩展Tensor维度。
+
+        **参数：**
+            - **axis** (int) - 扩展维度指定的轴。
+
+        **返回：**
+            Tensor, 指定轴上扩展的维度为1。
+
+        **异常：**
+            - **TypeError** - axis不是int类型。
+            - **ValueError** - axis的取值不在[-self.ndim - 1, self.ndim + 1)。
+
     .. py:method:: fill(value)
 
         用标量值填充数组。
@@ -342,6 +369,22 @@ mindspore.Tensor
 
         返回一个Tensor元素的长度（以字节为单位）。
 
+    .. py:method:: masked_fill(mask, value)
+
+        根据mask矩阵，将值为True对应位置填充为value值。mask矩阵的shape必须与原Tensor相同。
+
+        **参数：**
+            - **mask** (Tensor[bool]) - mask矩阵，值为bool类型的Tensor。
+            - **value** (Union[int, float]) - 填充值，可以为int或float类型。
+
+        **返回：**
+            Tensor, shape和dtype与原Tensor相同。
+
+        **异常：**
+            - **TypeError** - mask不是Tensor。
+            - **TypeError** - mask不是bool类型的Tensor。
+            - **TypeError** - value不是int或float类型。
+
     .. py:method:: max(axis=None, keepdims=False, initial=None, where=True)
 
         返回Tensor的最大值或轴方向上的最大值。
@@ -392,6 +435,26 @@ mindspore.Tensor
         **异常：**
 
         - **TypeError** - 参数具有前面未指定的类型。
+
+    .. py:method:: narrow(axis, start, length)
+
+        沿指定轴，指定起始位置获取指定长度的Tensor。
+
+        **参数：**
+            - **axis** (int) - 指定的轴。
+            - **start** (int) - 指定的起始位置。
+            - **length** (int) - 指定的长度。
+
+        **返回：**
+            Tensor。
+
+        **异常：**
+            - **TypeError** - axis不是int类型。
+            - **TypeError** - start不是int类型。
+            - **TypeError** - length不是int类型。
+            - **ValueError** - axis取值不在[0, ndim-1]范围内。
+            - **ValueError** - start取值不在[0, shape[axis]-1]范围内。
+            - **ValueError** - start+length超出Tensor的维度范围shape[axis]-1。
 
     .. py:method:: nbytes
         :property:

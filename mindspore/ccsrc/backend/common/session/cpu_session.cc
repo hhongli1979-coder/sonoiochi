@@ -21,11 +21,13 @@
 #include "ir/anf.h"
 #include "utils/ms_utils.h"
 #include "utils/trace_base.h"
-#include "utils/context/graph_kernel_flags.h"
+#include "include/common/utils/context/graph_kernel_flags.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
+#include "include/common/utils/anfalgo.h"
+#include "plugin/factory/ms_factory.h"
 #include "runtime/device/kernel_runtime.h"
+#include "plugin/device/cpu/kernel/cpu_kernel.h"
 #include "plugin/device/cpu/kernel/akg/akg_cpu_kernel_build.h"
-#include "plugin/device/cpu/kernel/cpu_kernel_factory.h"
 #include "plugin/device/cpu/hal/device/kernel_select_cpu.h"
 #include "backend/common/optimizer/optimizer.h"
 #include "backend/common/optimizer/pass_manager.h"
@@ -34,9 +36,9 @@
 #include "common/graph_kernel/adapter/graph_kernel_optimization.h"
 #include "backend/common/pass/replace_node_by_proxy.h"
 #include "backend/common/pass/erase_visit_attr.h"
-#include "debug/anf_ir_dump.h"
+#include "include/common/debug/anf_ir_dump.h"
 #include "backend/common/optimizer/common_backend_optimization.h"
-#include "debug/dump_proto.h"
+#include "include/common/debug/dump_proto.h"
 #ifndef ENABLE_SECURITY
 #include "debug/data_dump/dump_json_parser.h"
 #endif
@@ -46,7 +48,6 @@
 #endif
 #ifdef ENABLE_DUMP_IR
 #include "debug/rdr/graph_recorder.h"
-#include "debug/rdr/running_data_recorder.h"
 #endif
 
 namespace mindspore {
@@ -79,7 +80,9 @@ ParameterPtr CPUSession::CreateNewParameterFromParameter(const AnfNodePtr &anf, 
 }
 
 // Remove after PS feature finish adapting push/pull in auto_monad.
-void CPUSession::Reorder(std::vector<CNodePtr> *node_list) { AnfAlgo::ReorderPosteriorExecList(NOT_NULL(node_list)); }
+void CPUSession::Reorder(std::vector<CNodePtr> *node_list) {
+  common::AnfAlgo::ReorderPosteriorExecList(NOT_NULL(node_list));
+}
 
 void CPUSession::Optimize(const std::shared_ptr<KernelGraph> &kernel_graph) {
   auto optimizer = std::make_shared<opt::GraphOptimizer>();
@@ -135,8 +138,8 @@ GraphId CPUSession::CompileGraphImpl(const AnfNodePtrList &lst, const AnfNodePtr
   if (!runtime_.Init()) {
     MS_LOG(EXCEPTION) << "Kernel runtime init error.";
   }
-  MS_LOG(INFO) << "Assign kernel address";
-  runtime_.AssignKernelAddress(graph.get());
+  MS_LOG(INFO) << "Assign kernel graph address";
+  runtime_.AssignKernelGraphAddress(graph.get());
   // set summary node
 #ifndef ENABLE_SECURITY
   SetSummaryNodes(graph.get());
@@ -178,7 +181,7 @@ void CPUSession::LoadInputData(const std::shared_ptr<KernelGraph> &kernel_graph,
       continue;
     }
     auto input_param = input_node->cast<ParameterPtr>();
-    if (AnfAlgo::IsParameterWeight(input_param) && !tensor->IsUpdatedByDevice()) {
+    if (common::AnfAlgo::IsParameterWeight(input_param) && !tensor->IsUpdatedByDevice()) {
       continue;
     }
     if (std::dynamic_pointer_cast<device::DeviceAddress>(tensor_address)->DeviceType() !=
@@ -249,10 +252,10 @@ void CPUSession::SetOutputFlags(const VectorRef &base_ref) {
 
 void CPUSession::UpdateDynamicOutputShape(const std::map<tensor::TensorPtr, KernelWithIndex> &tensor_to_node) {
   for (const auto &tensor_node : tensor_to_node) {
-    if (AnfAlgo::IsDynamicShape(tensor_node.second.first)) {
+    if (common::AnfAlgo::IsDynamicShape(tensor_node.second.first)) {
       const auto &kernel = tensor_node.second.first;
       const auto &output_index = tensor_node.second.second;
-      const auto &shape = AnfAlgo::GetOutputInferShape(kernel, output_index);
+      const auto &shape = common::AnfAlgo::GetOutputInferShape(kernel, output_index);
       std::vector<int64_t> refresh_shape;
       (void)std::copy(shape.begin(), shape.end(), std::back_inserter(refresh_shape));
       MS_EXCEPTION_IF_NULL(tensor_node.first);
@@ -285,7 +288,7 @@ void CPUSession::RunOpImpl(const GraphInfo &graph_info, OpRunInfo *op_run_info,
   if (!runtime_.Init()) {
     MS_LOG(EXCEPTION) << "Kernel runtime init error.";
   }
-  runtime_.AssignKernelAddress(kernel_graph.get());
+  runtime_.AssignKernelGraphAddress(kernel_graph.get());
   std::map<tensor::TensorPtr, session::KernelWithIndex> tensor_to_node;
   runtime_.CreateOutputTensors(kernel_graph.get(), *input_tensors, outputs, &tensor_to_node);
   runtime_.BindInputOutput(kernel_graph.get(), *input_tensors, outputs);
@@ -314,7 +317,7 @@ void CPUSession::SetKernelInfo(const KernelGraph *kernel_graph) {
 
 namespace {
 void KernelNotSupportException(const AnfNodePtr &kernel_node) {
-  std::string kernel_name = AnfAlgo::GetCNodeName(kernel_node);
+  std::string kernel_name = common::AnfAlgo::GetCNodeName(kernel_node);
   std::stringstream operator_info;
   operator_info << "Operator[" << kernel_name << "] ";
   auto kernel_info = dynamic_cast<device::KernelInfo *>(kernel_node->kernel_info());
@@ -362,7 +365,7 @@ void CPUSession::BuildKernel(const KernelGraph *kernel_graph) {
   std::vector<AnfNodePtr> akg_nodes;
   for (const auto &kernel_node : kernel_nodes) {
     MS_EXCEPTION_IF_NULL(kernel_node);
-    std::string kernel_name = AnfAlgo::GetCNodeName(kernel_node);
+    std::string kernel_name = common::AnfAlgo::GetCNodeName(kernel_node);
     MS_LOG(INFO) << "Cpu building operator[" << kernel_name << "].";
     if (session::AnfRuntimeAlgorithm::GetKernelType(kernel_node) == KernelType::AKG_KERNEL) {
       if (!bin_map->initialized()) {
@@ -372,11 +375,12 @@ void CPUSession::BuildKernel(const KernelGraph *kernel_graph) {
       continue;
     }
     std::shared_ptr<kernel::NativeCpuKernelMod> cpu_kernel_mod =
-      kernel::NativeCpuKernelModFactory::GetInstance().Create(kernel_name, kernel_node);
+      kernel::Factory<kernel::NativeCpuKernelMod>::Instance().Create(kernel_name);
     if (cpu_kernel_mod == nullptr) {
       KernelNotSupportException(kernel_node);
     }
     try {
+      cpu_kernel_mod->SetCpuRefMapToKernelInfo(kernel_node);
       cpu_kernel_mod->Init(kernel_node);
     } catch (std::exception &e) {
       MS_LOG(EXCEPTION) << e.what() << trace::DumpSourceLines(kernel_node);

@@ -124,6 +124,9 @@ class TypeCast(TensorOperation):
     """
     Tensor operation to cast to a given MindSpore data type.
 
+    Note:
+        This operation supports running on Ascend or GPU platforms by Offload.
+
     Args:
         data_type (mindspore.dtype): mindspore.dtype to be cast to.
 
@@ -131,7 +134,7 @@ class TypeCast(TensorOperation):
         TypeError: If `data_type` is not of type bool, int, float or string.
 
     Supported Platforms:
-        ``CPU``
+        ``CPU`` ``Ascend`` ``GPU``
 
     Examples:
         >>> import numpy as np
@@ -195,13 +198,14 @@ class Slice(TensorOperation):
 
             1.  :py:obj:`int`: Slice this index only along the first dimension. Negative index is supported.
             2.  :py:obj:`list(int)`: Slice these indices along the first dimension. Negative indices are supported.
-            3.  :py:obj:`slice`: Slice the generated indices from the slice object along the first dimension.
-                Similar to start:stop:step.
+            3.  :py:obj:`slice`: Slice the generated indices from the
+                `slice <https://docs.python.org/3.7/library/functions.html?highlight=slice#slice>`_ object along the
+                first dimension. Similar to start:stop:step.
             4.  :py:obj:`None`: Slice the whole dimension. Similar to :py:obj:`[:]` in Python indexing.
             5.  :py:obj:`Ellipsis`: Slice the whole dimension, same result with `None`.
 
     Raises:
-        TypeError: If `slices` is not of type int, list[int], slice, None or Ellipsis.
+        TypeError: If `slices` is not of type int, list[int], :py:obj:`slice`, :py:obj:`None` or :py:obj:`Ellipsis`.
 
     Supported Platforms:
         ``CPU``
@@ -273,7 +277,7 @@ class Mask(TensorOperation):
             Relational.GT, Relational.LE, Relational.GE], take Relational.EQ as example, EQ refers to equal.
         constant (Union[str, int, float, bool]): Constant to be compared to.
             Constant will be cast to the type of the input tensor.
-        dtype (mindspore.dtype, optional): Type of the generated mask (Default mstype.bool\_).
+        dtype (mindspore.dtype, optional): Type of the generated mask. Default: mindspore.dtype.bool\_.
 
     Raises:
         TypeError: `operator` is not of type Relational.
@@ -366,9 +370,9 @@ class Concatenate(TensorOperation):
         append (numpy.array, optional): NumPy array to be appended to the already concatenated tensors (Default=None).
 
     Raises:
-        TypeError: If `axis` is of type int.
-        TypeError: If `prepend` not of type numpy.ndarray.
-        TypeError: If `append` not of type numpy.ndarray.
+        TypeError: If `axis` is not of type int.
+        TypeError: If `prepend` is not of type numpy.ndarray.
+        TypeError: If `append` is not of type numpy.ndarray.
 
     Supported Platforms:
         ``CPU``
@@ -433,18 +437,16 @@ class Unique(TensorOperation):
 
     Return 3 tensor: unique output tensor, index tensor, count tensor.
 
-    Unique output tensor contains all the unique elements of the input tensor
-    in the same order that they occur in the input tensor.
-
-    Index tensor that contains the index of each element of the input tensor in the unique output tensor.
-
-    Count tensor that contains the count of each element of the output tensor in the input tensor.
+    - Output tensor contains all the unique elements of the input tensor
+      in the same order that they occur in the input tensor.
+    - Index tensor that contains the index of each element of the input tensor in the unique output tensor.
+    - Count tensor that contains the count of each element of the output tensor in the input tensor.
 
     Note:
         Call batch op before calling this function.
 
     Raises:
-        RuntimeError: If given tensor has two columns.
+        RuntimeError: If given Tensor has two columns.
 
     Supported Platforms:
         ``CPU``
@@ -466,7 +468,6 @@ class Unique(TensorOperation):
         >>> # +---------+-----------------+---------+
         >>> # | [0,1,2,3] | [0,1,2,1,2,3] | [1,2,2,1]
         >>> # +---------+-----------------+---------+
-
     """
 
     def parse(self):
@@ -483,8 +484,8 @@ class Compose(TensorOperation):
     Raises:
         TypeError: If `transforms` is not of type list.
         ValueError: If `transforms` is empty.
-        TypeError: If elements of `transforms` are neither Python callable objects nor have
-            type :class:`mindspore.dataset.transforms.c_transforms.TensorOperation` .
+        TypeError: If elements of `transforms` are neither Python callable objects nor data
+            processing operations in c_transforms.
 
     Supported Platforms:
         ``CPU``
@@ -519,9 +520,9 @@ class RandomApply(TensorOperation):
     Raises:
         TypeError: If `transforms` is not of type list.
         ValueError: If `transforms` is empty.
-        TypeError: If elements of `transforms` are neither Python callable objects nor have
-            type :class:`mindspore.dataset.transforms.c_transforms.TensorOperation` .
-        TypeError: If `prob` is not of type bool.
+        TypeError: If elements of `transforms` are neither Python callable objects nor data
+            processing operations in c_transforms.
+        TypeError: If `prob` is not of type float.
         ValueError: If `prob` is not in range [0.0, 1.0].
 
     Supported Platforms:
@@ -557,8 +558,8 @@ class RandomChoice(TensorOperation):
     Raises:
         TypeError: If `transforms` is not of type list.
         ValueError: If `transforms` is empty.
-        TypeError: If elements of `transforms` are neither Python callable objects nor have
-            type :class:`mindspore.dataset.transforms.c_transforms.TensorOperation` .
+        TypeError: If elements of `transforms` are neither Python callable objects nor data
+            processing operations in c_transforms.
 
     Supported Platforms:
         ``CPU``
@@ -592,9 +593,9 @@ class Plugin(TensorOperation):
         user_args (str, optional): Serialized args to pass to the plugin. Only needed if "func_name" requires one.
 
     Raises:
-        TypeError: If `lib_path` is of type string.
-        TypeError: If `func_name` not of type string.
-        TypeError: If `user_args` not of type string.
+        TypeError: If `lib_path` is not of type string.
+        TypeError: If `func_name` is not of type string.
+        TypeError: If `user_args` is not of type string.
 
     Supported Platforms:
         ``CPU``

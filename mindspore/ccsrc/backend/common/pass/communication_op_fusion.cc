@@ -24,9 +24,10 @@
 #include "base/core_ops.h"
 #include "runtime/device/kernel_info.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
+#include "include/common/utils/anfalgo.h"
 #include "kernel/kernel_build_info.h"
 #include "backend/common/optimizer/helper.h"
-#include "frontend/parallel/context.h"
+#include "include/common/utils/parallel_context.h"
 
 namespace mindspore {
 namespace opt {
@@ -34,6 +35,7 @@ namespace {
 constexpr auto kAttrDefaultGroup = "default_group";
 constexpr auto kAttrDefaultOp = "default_op";
 constexpr size_t kAlignSize = 2 << 9;
+constexpr int64_t kDefaultThresholdMb2Byte = 262144;
 
 kernel::KernelBuildInfoPtr GenerateKernelBuildInfo(const CommunicationOpInfo &communication_op_info, size_t start_index,
                                                    size_t end_index) {
@@ -49,29 +51,30 @@ kernel::KernelBuildInfoPtr GenerateKernelBuildInfo(const CommunicationOpInfo &co
   for (size_t idx = start_index; idx <= end_index; ++idx) {
     auto cnode = communication_op_info.communication_op_nodes[idx];
     int64_t rank_size = 1;
-    if (AnfAlgo::HasNodeAttr(kAttrRankSize, cnode) && AnfAlgo::GetCNodeName(cnode) == kAllGatherOpName) {
-      rank_size = AnfAlgo::GetNodeAttr<int64_t>(cnode, kAttrRankSize);
+    if (common::AnfAlgo::HasNodeAttr(kAttrRankSize, cnode) &&
+        common::AnfAlgo::GetCNodeName(cnode) == kAllGatherOpName) {
+      rank_size = common::AnfAlgo::GetNodeAttr<int64_t>(cnode, kAttrRankSize);
     }
     size_t rank_size_t = LongToSize(rank_size);
     if (rank_size_t == 0) {
       MS_LOG(EXCEPTION) << "Rank size should not be zero.";
     }
     MS_EXCEPTION_IF_NULL(cnode);
-    size_t input_num = AnfAlgo::GetInputTensorNum(cnode);
+    size_t input_num = common::AnfAlgo::GetInputTensorNum(cnode);
     for (size_t input_index = 0; input_index < input_num; ++input_index) {
       inputs_device_format.push_back(AnfAlgo::GetInputFormat(cnode, input_index));
       inputs_device_type.push_back(AnfAlgo::GetInputDeviceDataType(cnode, input_index));
     }
     for (size_t rank_index = 0; rank_index < rank_size_t; ++rank_index) {
-      size_t output_num = AnfAlgo::GetOutputTensorNum(cnode);
+      size_t output_num = common::AnfAlgo::GetOutputTensorNum(cnode);
       for (size_t output_index = 0; output_index < output_num; ++output_index) {
         outputs_device_format.push_back(AnfAlgo::GetOutputFormat(cnode, output_index));
         outputs_device_type.push_back(AnfAlgo::GetOutputDeviceDataType(cnode, output_index));
-        std::vector<size_t> shape = AnfAlgo::GetOutputInferShape(cnode, output_index);
+        std::vector<size_t> shape = common::AnfAlgo::GetOutputInferShape(cnode, output_index);
         if (!shape.empty()) {
           shape[0] /= rank_size_t;
         }
-        outputs_shape.push_back(AnfAlgo::GetOutputInferShape(cnode, output_index));
+        outputs_shape.push_back(common::AnfAlgo::GetOutputInferShape(cnode, output_index));
       }
     }
     builder.SetFusionType(AnfAlgo::GetFusionType(cnode));
@@ -86,7 +89,7 @@ kernel::KernelBuildInfoPtr GenerateKernelBuildInfo(const CommunicationOpInfo &co
 }
 
 std::string GetFusionGroupKey(const AnfNodePtr &node) {
-  auto primitive = AnfAlgo::GetCNodePrimitive(node);
+  auto primitive = common::AnfAlgo::GetCNodePrimitive(node);
   MS_EXCEPTION_IF_NULL(primitive);
   ValuePtr attr_fusion = primitive->GetAttr(kAttrFusion);
   if (attr_fusion == nullptr) {
@@ -106,7 +109,7 @@ std::string GetFusionGroupKey(const AnfNodePtr &node) {
   if (attr_op != nullptr) {
     op = GetValue<std::string>(attr_op);
   }
-  auto dtype = AnfAlgo::GetPrevNodeOutputInferDataType(node, 0);
+  auto dtype = common::AnfAlgo::GetPrevNodeOutputInferDataType(node, 0);
   return group + op + std::to_string(fusion) + TypeIdLabel(dtype);
 }
 
@@ -117,13 +120,9 @@ void CheckInputs(const std::vector<AnfNodePtr> &fusion_inputs) {
   }
 }
 
-bool CheckSegments(size_t segments, size_t communication_op_node_size, const std::vector<size_t> *segment_index) {
+bool CheckSegments(size_t communication_op_node_size, const std::vector<size_t> *segment_index) {
   MS_EXCEPTION_IF_NULL(segment_index);
-  if (segments >= communication_op_node_size) {
-    MS_LOG(INFO) << "fusion not changed: segment_num=" << segments
-                 << ", communication_op_node_size=" << communication_op_node_size;
-    return false;
-  }
+  auto segments = segment_index->size();
   if (segment_index->at(segments - 1) != communication_op_node_size - 1) {
     MS_LOG(EXCEPTION) << "the last segment index is invalid.";
   }
@@ -137,15 +136,13 @@ bool CheckSegments(size_t segments, size_t communication_op_node_size, const std
 }
 }  // namespace
 
-bool CommunicationOpFusion::GetSplitSegments(const CommunicationOpInfo &communication_op_info, size_t *segment_num,
+bool CommunicationOpFusion::GetSplitSegments(const CommunicationOpInfo &communication_op_info,
                                              std::vector<size_t> *segment_index, const std::string &group) const {
-  MS_EXCEPTION_IF_NULL(segment_num);
   MS_EXCEPTION_IF_NULL(segment_index);
   size_t communication_op_node_size = communication_op_info.communication_op_nodes.size();
   MS_LOG(INFO) << "graph " << op_name_ << " node size " << communication_op_node_size;
 
   if (op_name_ == kHcomSendOpName || op_name_ == kReceiveOpName) {
-    *segment_num = 1;
     if (communication_op_node_size == 0) {
       return false;
     }
@@ -160,7 +157,6 @@ bool CommunicationOpFusion::GetSplitSegments(const CommunicationOpInfo &communic
     split_indices = parallel_context->GetAllReduceFusionSplitIndices(group);
   }
 
-  size_t segments = 0;
   if (!split_indices.empty()) {
     uint32_t last_index = 0;
     for (size_t i = 0; i < split_indices.size(); ++i) {
@@ -175,22 +171,57 @@ bool CommunicationOpFusion::GetSplitSegments(const CommunicationOpInfo &communic
       }
       segment_index->push_back(index);
       last_index = index;
-      segments++;
     }
     if (last_index != communication_op_node_size - 1) {
       segment_index->push_back(communication_op_node_size - 1);
-      segments++;
     }
   } else {
-    segments = groups_;
-    for (size_t i = 0; i < segments - 1; ++i) {
-      segment_index->push_back((i + 1) * (communication_op_node_size / segments) - 1);
+    for (size_t i = 0; i < groups_ - 1; ++i) {
+      segment_index->push_back((i + 1) * (communication_op_node_size / groups_) - 1);
     }
     segment_index->push_back(communication_op_node_size - 1);
   }
+  auto parallel_mode = parallel_context->parallel_mode();
+  if (parallel_mode == parallel::kDataParallel && op_name_ == kAllReduceOpName) {
+    auto threshold = parallel_context->dp_fusion_threshold_mb();
+    GetAllReduceSplitSegment(communication_op_info.communication_op_nodes, threshold, segment_index);
+    MS_LOG(INFO) << "The split threshold for AllReduce is " << threshold << ", the segment num is "
+                 << segment_index->size();
+  }
+  return CheckSegments(communication_op_node_size, segment_index);
+}
 
-  *segment_num = segments;
-  return CheckSegments(segments, communication_op_node_size, segment_index);
+void CommunicationOpFusion::GetAllReduceSplitSegment(const std::vector<CNodePtr> &nodes, int64_t threshold,
+                                                     std::vector<size_t> *segment_index) const {
+  MS_EXCEPTION_IF_NULL(segment_index);
+  if (threshold <= 0) {
+    MS_LOG(WARNING) << "Split threshold is " << threshold << ". AllReduce nodes will take default fusion strategy.";
+    return;
+  }
+  threshold *= kDefaultThresholdMb2Byte;
+  std::vector<size_t> real_segment_index;
+  size_t start_index = 0;
+  for (auto index : *segment_index) {
+    if (index >= nodes.size()) {
+      MS_LOG(WARNING) << "split index is greater than or equal to total gradient's number " << nodes.size();
+      continue;
+    }
+    size_t accumulate = 0;
+    for (size_t j = start_index; j <= index; ++j) {
+      auto tensor_size = AnfAlgo::GetOutputTensorMemSize(nodes[j], 0);
+      if (accumulate + tensor_size > LongToSize(threshold)) {
+        real_segment_index.push_back(j);
+        accumulate = 0;
+      } else {
+        accumulate += tensor_size;
+      }
+    }
+    if (accumulate != 0) {
+      real_segment_index.push_back(index);
+    }
+    start_index = index + 1;
+  }
+  *segment_index = std::move(real_segment_index);
 }
 
 // Hard coded Load(%paraxxx, cnode()) to Load(%paraxxx, U) to prevent
@@ -338,22 +369,23 @@ AnfNodePtr CommunicationOpFusion::CreateFusedCommunicationOp(const FuncGraphPtr 
   auto final_node = communication_op_info.communication_op_nodes[end_index];
   size_t node_num = end_index - start_index + 1;
   int64_t rank_size = 1;
-  if (AnfAlgo::HasNodeAttr(kAttrRankSize, final_node) && AnfAlgo::GetCNodeName(final_node) == kAllGatherOpName) {
-    rank_size = AnfAlgo::GetNodeAttr<int64_t>(final_node, kAttrRankSize);
+  if (common::AnfAlgo::HasNodeAttr(kAttrRankSize, final_node) &&
+      common::AnfAlgo::GetCNodeName(final_node) == kAllGatherOpName) {
+    rank_size = common::AnfAlgo::GetNodeAttr<int64_t>(final_node, kAttrRankSize);
   }
   size_t rank_size_t = LongToSize(rank_size);
   if (rank_size_t == 0) {
     MS_LOG(EXCEPTION) << "Rank size should not be zero.";
   }
   size_t output_num = node_num * rank_size_t;
-  std::vector<TypeId> dtypes(output_num, AnfAlgo::GetOutputInferDataType(final_node, 0));
+  std::vector<TypeId> dtypes(output_num, common::AnfAlgo::GetOutputInferDataType(final_node, 0));
   std::vector<std::vector<size_t>> shapes;
   int64_t fusion_total_size = 0;
   for (size_t i = 0; i < rank_size_t; ++i) {
     for (size_t idx = start_index; idx <= end_index; ++idx) {
       auto input_node = communication_op_info.communication_op_nodes[idx];
       MS_EXCEPTION_IF_NULL(input_node);
-      std::vector<size_t> shape = AnfAlgo::GetOutputInferShape(input_node, 0);
+      std::vector<size_t> shape = common::AnfAlgo::GetOutputInferShape(input_node, 0);
       if (!shape.empty()) {
         shape[0] /= rank_size_t;
       }
@@ -368,44 +400,44 @@ AnfNodePtr CommunicationOpFusion::CreateFusedCommunicationOp(const FuncGraphPtr 
       fusion_total_size += static_cast<int64_t>(tensor_size);
     }
   }
-  AnfAlgo::SetOutputInferTypeAndShape(dtypes, shapes, fused_node.get());
+  common::AnfAlgo::SetOutputInferTypeAndShape(dtypes, shapes, fused_node.get());
   auto kernel_build_info = GenerateKernelBuildInfo(communication_op_info, start_index, end_index);
   AnfAlgo::SetSelectKernelBuildInfo(kernel_build_info, fused_node.get());
-  const std::vector<std::string> kHcclFusionAttrs = {kAttrFusion, kAttrGroup,    kAttrGroupBack,
-                                                     kAttrSrTag,  kAttrDestRank, kAttrSrcRank,
-                                                     kAttrDType,  kAttrOp,       kAttrRankSize};
+  const std::vector<std::string> kHcclFusionAttrs = {
+    kAttrFusion, kAttrGroup, kAttrGroupBack, kAttrSrTag,        kAttrDestRank,          kAttrSrcRank,
+    kAttrDType,  kAttrOp,    kAttrRankSize,  kAttrGroupRankIds, kAttrReuseCommunication};
   for (const auto &attr : kHcclFusionAttrs) {
-    if (AnfAlgo::HasNodeAttr(attr, final_node)) {
-      AnfAlgo::CopyNodeAttr(attr, final_node, fused_node);
+    if (common::AnfAlgo::HasNodeAttr(attr, final_node)) {
+      common::AnfAlgo::CopyNodeAttr(attr, final_node, fused_node);
     }
   }
-  if (AnfAlgo::HasNodeAttr(kAttrShape, final_node)) {
+  if (common::AnfAlgo::HasNodeAttr(kAttrShape, final_node)) {
     std::vector<int64_t> fusion_total_shape{fusion_total_size};
-    AnfAlgo::SetNodeAttr(kAttrShape, MakeValue(fusion_total_shape), fused_node);
+    common::AnfAlgo::SetNodeAttr(kAttrShape, MakeValue(fusion_total_shape), fused_node);
   }
   bool is_recompute =
     final_node->GetAttr(kAttrDuplicated) != nullptr && GetValue<bool>(final_node->GetAttr(kAttrDuplicated));
-  if (AnfAlgo::GetCNodeName(final_node) == kAllGatherOpName && is_recompute) {
+  if (common::AnfAlgo::GetCNodeName(final_node) == kAllGatherOpName && is_recompute) {
     auto fused_cnode = fused_node->cast<CNodePtr>();
     fused_cnode->AddAttr("duplicated", MakeValue(true));
     auto fused_prim = GetCNodePrimitive(fused_cnode);
     auto final_node_prim = GetCNodePrimitive(final_node);
     fused_prim->set_instance_name(final_node_prim->instance_name());
   }
-  if (AnfAlgo::HasNodeAttr(kAttrNotDelayFusion, final_node)) {
-    AnfAlgo::CopyNodeAttr(kAttrNotDelayFusion, final_node, fused_node);
+  if (common::AnfAlgo::HasNodeAttr(kAttrNotDelayFusion, final_node)) {
+    common::AnfAlgo::CopyNodeAttr(kAttrNotDelayFusion, final_node, fused_node);
   }
   return fused_node;
 }
 
 bool CommunicationOpFusion::DoFusion(const FuncGraphPtr &func_graph, const CommunicationOpInfo &communication_op_info,
-                                     size_t segment_num, const std::vector<size_t> &segment_index) const {
+                                     const std::vector<size_t> &segment_index) const {
   MS_EXCEPTION_IF_NULL(func_graph);
   auto manager = func_graph->manager();
   MS_EXCEPTION_IF_NULL(manager);
   bool changed = false;
   size_t start_index = 0;
-  for (size_t segment_idx = 0; segment_idx < segment_num; ++segment_idx) {
+  for (size_t segment_idx = 0; segment_idx < segment_index.size(); ++segment_idx) {
     size_t end_index = segment_index.at(segment_idx);
     if (end_index - start_index < 1) {
       start_index = end_index + 1;
@@ -457,7 +489,7 @@ bool CommunicationOpFusion::Run(const FuncGraphPtr &func_graph) {
   mindspore::HashMap<std::string, CommunicationOpInfo> candidate_groups;
   std::vector<AnfNodePtr> node_list = TopoSort(func_graph->get_return());
   for (auto &node : node_list) {
-    if (node != nullptr && node->isa<CNode>() && AnfAlgo::GetCNodeName(node) == op_name_) {
+    if (node != nullptr && node->isa<CNode>() && common::AnfAlgo::GetCNodeName(node) == op_name_) {
       std::string key = GetFusionGroupKey(node);
       if (key.empty()) {
         continue;
@@ -479,17 +511,17 @@ bool CommunicationOpFusion::Run(const FuncGraphPtr &func_graph) {
     }
     auto first_node = it.second.communication_op_nodes[0];
     TraceGuard guard(std::make_shared<TraceOpt>(first_node->debug_info()));
-    if (AnfAlgo::HasNodeAttr(kAttrIndex, first_node) && AnfAlgo::GetNodeAttr<int64_t>(first_node, kAttrIndex) > 0) {
+    if (common::AnfAlgo::HasNodeAttr(kAttrIndex, first_node) &&
+        common::AnfAlgo::GetNodeAttr<int64_t>(first_node, kAttrIndex) > 0) {
       std::stable_sort(it.second.communication_op_nodes.begin(), it.second.communication_op_nodes.end(),
                        [](const CNodePtr &a, const CNodePtr &b) {
-                         return AnfAlgo::GetNodeAttr<int64_t>(a, kAttrIndex) <
-                                AnfAlgo::GetNodeAttr<int64_t>(b, kAttrIndex);
+                         return common::AnfAlgo::GetNodeAttr<int64_t>(a, kAttrIndex) <
+                                common::AnfAlgo::GetNodeAttr<int64_t>(b, kAttrIndex);
                        });
     }
-    size_t segment_num = 0;
     std::vector<size_t> segment_index;
-    if (GetSplitSegments(it.second, &segment_num, &segment_index, it.first)) {
-      if (DoFusion(func_graph, it.second, segment_num, segment_index)) {
+    if (GetSplitSegments(it.second, &segment_index, it.first)) {
+      if (DoFusion(func_graph, it.second, segment_index)) {
         changed = true;
       }
     }

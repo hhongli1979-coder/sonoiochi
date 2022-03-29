@@ -17,7 +17,7 @@
 #include "plugin/device/cpu/kernel/transpose_cpu_kernel.h"
 #include <vector>
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
-#include "common/thread_pool.h"
+#include "include/common/thread_pool.h"
 #include "nnacl/fp32/transpose_fp32.h"
 #include "nnacl/int8/transpose_int8.h"
 
@@ -33,11 +33,18 @@ constexpr size_t kMaxTransposeSerialSize = 50331648;
 
 void TransposeFwdCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
-  kernel_name_ = AnfAlgo::GetCNodeName(kernel_node);
+  kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
   input_shape_ = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
   output_shape_ = AnfAlgo::GetOutputDeviceShape(kernel_node, 0);
-  auto tmp = AnfAlgo::GetNodeAttr<std::vector<int64_t>>(kernel_node, "perm");
-  axes_ = {tmp.begin(), tmp.end()};
+  auto perm = common::AnfAlgo::GetNodeAttr<std::vector<int64_t>>(kernel_node, "perm");
+  for (auto p : perm) {
+    p = (p >= 0) ? p : (perm.size() + p);
+    if (p < 0) {
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the perm value should in [-" << perm.size() << ", "
+                        << (perm.size() - 1) << "], but got " << perm;
+    }
+    axes_.emplace_back(p);
+  }
   dtype_ = AnfAlgo::GetInputDeviceDataType(kernel_node, 0);
   if (axes_.size() > MAX_TRANSPOSE_DIM_SIZE) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the max dimension of input is " << MAX_TRANSPOSE_DIM_SIZE
@@ -166,5 +173,7 @@ void TransposeFwdCpuKernelMod::ParallelRun(const T *input_addr, T *output_addr, 
   };
   ParallelLaunchAutoSearch(task, thread_num, this, &parallel_search_info_);
 }
+
+MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, Transpose, TransposeFwdCpuKernelMod);
 }  // namespace kernel
 }  // namespace mindspore

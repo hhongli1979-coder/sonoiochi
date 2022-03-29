@@ -23,10 +23,12 @@
 #include <algorithm>
 #include "backend/common/optimizer/helper.h"
 #include "kernel/kernel_build_info.h"
-#include "plugin/device/cpu/kernel/cpu_kernel_factory.h"
+#include "plugin/factory/ms_factory.h"
+#include "plugin/device/cpu/kernel/cpu_kernel.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
+#include "include/common/utils/anfalgo.h"
 #include "backend/common/session/kernel_graph.h"
-#include "utils/utils.h"
+#include "include/common/utils/utils.h"
 #include "utils/ms_context.h"
 #include "kernel/common_utils.h"
 #include "base/core_ops.h"
@@ -37,7 +39,7 @@ namespace {
 constexpr unsigned int kLstmReserveIndex = 3;
 AnfNodePtr AddCastOpNodeToGraph(const FuncGraphPtr &func_graph, const AnfNodePtr &input, const std::string &format,
                                 const TypeId &input_type, const TypeId &output_type,
-                                const abstract::BaseShapePtr &origin_shape, const TypeId &origin_type) {
+                                const abstract::BaseShapePtr &origin_shape) {
   MS_EXCEPTION_IF_NULL(func_graph);
   std::string input_format = format;
   std::string output_format = format;
@@ -54,24 +56,21 @@ AnfNodePtr AddCastOpNodeToGraph(const FuncGraphPtr &func_graph, const AnfNodePtr
     cast->set_kernel_info(kernel_info);
   }
   if (origin_shape->IsDynamic()) {
-    AnfAlgo::SetNodeAttr(kAttrInputIsDynamicShape, MakeValue(true), cast);
-    AnfAlgo::SetNodeAttr(kAttrOutputIsDynamicShape, MakeValue(true), cast);
+    common::AnfAlgo::SetNodeAttr(kAttrInputIsDynamicShape, MakeValue(true), cast);
+    common::AnfAlgo::SetNodeAttr(kAttrOutputIsDynamicShape, MakeValue(true), cast);
   }
-  AnfAlgo::SetNodeAttr("dst_type", TypeIdToType(output_type), cast);
+  common::AnfAlgo::SetNodeAttr("dst_type", TypeIdToType(output_type), cast);
   AnfAlgo::SetSelectKernelBuildInfo(builder.Build(), cast.get());
-  AnfAlgo::SetOutputTypeAndDetailShape({origin_type}, {origin_shape}, cast.get());
-  AnfAlgo::SetNodeAttr(kIsBackendCast, MakeValue(true), cast);
+  common::AnfAlgo::SetOutputTypeAndDetailShape({output_type}, {origin_shape}, cast.get());
+  common::AnfAlgo::SetNodeAttr(kIsBackendCast, MakeValue(true), cast);
   std::shared_ptr<kernel::NativeCpuKernelMod> cpu_kernel =
-    kernel::NativeCpuKernelModFactory::GetInstance().Create(kCastOpName, cast);
+    kernel::Factory<kernel::NativeCpuKernelMod>::Instance().Create(kCastOpName);
   if (cpu_kernel == nullptr) {
     MS_LOG(EXCEPTION) << "Operator[Cast] " << cast->kernel_info() << " is not support.";
   }
   try {
+    cpu_kernel->SetCpuRefMapToKernelInfo(cast);
     cpu_kernel->Init(cast);
-    cpu_kernel->InitDynamicKernel(cast);
-    auto cpu_dynamic_kernel = cpu_kernel->DynamicKernel();
-    MS_EXCEPTION_IF_NULL(cpu_dynamic_kernel);
-    cpu_dynamic_kernel->Initialize();
   } catch (std::exception &e) {
     MS_LOG(EXCEPTION) << e.what() << trace::DumpSourceLines(cast);
   }
@@ -90,7 +89,7 @@ std::shared_ptr<std::vector<std::pair<AnfNodePtr, int>>> GetNodeUserList(const F
     return output_node_list;
   }
   auto output_info_list = iter->second;
-  std::copy(output_info_list.begin(), output_info_list.end(), std::back_inserter(*output_node_list));
+  (void)std::copy(output_info_list.begin(), output_info_list.end(), std::back_inserter(*output_node_list));
   return output_node_list;
 }
 
@@ -101,37 +100,36 @@ void SyncWeightNodeWithCast(const FuncGraphPtr &func_graph, const CNodePtr &cnod
   auto first_depend_node =
     func_graph->NewCNode({NewValueNode(std::make_shared<Primitive>(prim::kPrimDepend->name())), cast, cnode});
   first_depend_node->set_abstract(cast->abstract());
-  auto post_cast =
-    AddCastOpNodeToGraph(func_graph, first_depend_node, format, device_type, origin_type, origin_shape, origin_type);
+  auto post_cast = AddCastOpNodeToGraph(func_graph, first_depend_node, format, device_type, origin_type, origin_shape);
   auto kernel_graph = func_graph->cast<KernelGraphPtr>();
   MS_EXCEPTION_IF_NULL(kernel_graph);
-  kernel_graph->AddRefCorrespondPairs(std::make_pair(post_cast, 0), AnfAlgo::VisitKernel(cur_input, 0));
+  kernel_graph->AddRefCorrespondPairs(std::make_pair(post_cast, 0), common::AnfAlgo::VisitKernel(cur_input, 0));
   make_tuple_inputs->push_back(post_cast);
 }
 
 void InsertCast(const FuncGraphPtr &func_graph, const CNodePtr &cnode) {
   MS_EXCEPTION_IF_NULL(cnode);
-  size_t in_num = AnfAlgo::GetInputTensorNum(cnode);
+  size_t in_num = common::AnfAlgo::GetInputTensorNum(cnode);
   std::vector<AnfNodePtr> make_tuple_inputs{NewValueNode(std::make_shared<Primitive>(prim::kPrimMakeTuple->name()))};
   for (size_t input_index = 0; input_index < in_num; ++input_index) {
-    auto prev_node = AnfAlgo::GetPrevNodeOutput(cnode, input_index);
+    auto prev_node = common::AnfAlgo::GetPrevNodeOutput(cnode, input_index);
     auto origin_type = AnfAlgo::GetOutputDeviceDataType(prev_node.first, prev_node.second);
     if (origin_type == kTypeUnknown) {
-      origin_type = AnfAlgo::GetOutputInferDataType(prev_node.first, prev_node.second);
+      origin_type = common::AnfAlgo::GetOutputInferDataType(prev_node.first, prev_node.second);
     }
-    auto cur_input = AnfAlgo::GetInputNode(cnode, input_index);
+    auto cur_input = common::AnfAlgo::GetInputNode(cnode, input_index);
     MS_EXCEPTION_IF_NULL(cur_input);
     const std::string dev_fmt = AnfAlgo::GetInputFormat(cnode, input_index);
-    const abstract::BaseShapePtr origin_shape = AnfAlgo::GetOutputDetailShape(prev_node.first, prev_node.second);
+    const abstract::BaseShapePtr origin_shape =
+      common::AnfAlgo::GetOutputDetailShape(prev_node.first, prev_node.second);
     if (TypeId device_type = AnfAlgo::GetInputDeviceDataType(cnode, input_index); origin_type != device_type) {
-      auto cast =
-        AddCastOpNodeToGraph(func_graph, cur_input, dev_fmt, origin_type, device_type, origin_shape, device_type);
+      auto cast = AddCastOpNodeToGraph(func_graph, cur_input, dev_fmt, origin_type, device_type, origin_shape);
       MS_EXCEPTION_IF_NULL(cast);
       cast->set_scope(cnode->scope());
       cnode->set_input(input_index + 1, cast);
-      auto real_input = AnfAlgo::VisitKernel(cur_input, 0).first;
-      if (AnfAlgo::IsUpdateParameterKernel(cnode) && real_input->isa<Parameter>() &&
-          AnfAlgo::IsParameterWeight(real_input->cast<ParameterPtr>())) {
+      auto real_input = common::AnfAlgo::VisitKernel(cur_input, 0).first;
+      if (common::AnfAlgo::IsUpdateParameterKernel(cnode) && real_input->isa<Parameter>() &&
+          common::AnfAlgo::IsParameterWeight(real_input->cast<ParameterPtr>())) {
         SyncWeightNodeWithCast(func_graph, cnode, cur_input, cast, dev_fmt, device_type, origin_type, origin_shape,
                                &make_tuple_inputs);
       }
@@ -150,40 +148,46 @@ void InsertCast(const FuncGraphPtr &func_graph, const CNodePtr &cnode) {
         if (!used_node->isa<CNode>()) {
           continue;
         }
-        utils::cast<CNodePtr>(used_node)->set_input(used_node_list->at(j).second, second_depend_node);
+        utils::cast<CNodePtr>(used_node)->set_input(IntToSize(used_node_list->at(j).second), second_depend_node);
       }
     }
   }
 }
 
-void InsertCastForGraphOutput(const FuncGraphPtr &func_graph, const CNodePtr &cnode, const AnfNodePtr &func_output) {
-  MS_EXCEPTION_IF_NULL(cnode);
-  size_t output_num = AnfAlgo::GetOutputTensorNum(cnode);
-  for (size_t i = 0; i < output_num; i++) {
-    auto infer_type = AnfAlgo::GetOutputInferDataType(cnode, i);
-    auto device_type = AnfAlgo::GetOutputDeviceDataType(cnode, i);
-    const std::string dev_fmt = AnfAlgo::GetOutputFormat(cnode, i);
-    // The shape of LSTM's reserved output will be changed in InitKernel, and this output is only used
-    // by its gradient operator, so we don't handle it in this pass.
-    if (IsPrimitiveCNode(cnode, prim::kPrimLstm) && i == kLstmReserveIndex) {
+void InsertCastForGraphOutput(const FuncGraphPtr &func_graph, const AnfNodePtr &func_output) {
+  size_t input_num = common::AnfAlgo::GetInputTensorNum(func_output);
+  if (!func_output->isa<CNode>()) {
+    return;
+  }
+  auto func_output_node = func_output->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(func_output_node);
+  for (size_t i = 0; i < input_num; i++) {
+    auto input_node = common::AnfAlgo::GetInputNode(func_output_node, i);
+    auto abstract = input_node->abstract();
+    MS_EXCEPTION_IF_NULL(abstract);
+    if (!abstract->isa<abstract::AbstractTensor>()) {
+      MS_LOG(INFO) << "The " << i << "th output of graph is not a tensor type, skipping insert cast.";
       continue;
     }
-    if (infer_type != device_type) {
-      auto used_node_list = GetRealNodeUsedListByOutputIdx(func_graph, cnode, i);
-      for (size_t j = 0; j < used_node_list->size(); j++) {
-        auto used_node = used_node_list->at(j).first;
-        if (used_node != func_output) {
-          continue;
-        }
-        auto used_node_index = static_cast<size_t>(used_node_list->at(j).second - 1);
-        auto cur_input = AnfAlgo::GetInputNode(utils::cast<CNodePtr>(used_node), used_node_index);
-        const abstract::BaseShapePtr origin_shape =
-          AnfAlgo::GetPrevNodeOutputDetailShape(utils::cast<CNodePtr>(used_node), used_node_index);
-        auto cast =
-          AddCastOpNodeToGraph(func_graph, cur_input, dev_fmt, device_type, infer_type, origin_shape, infer_type);
-        MS_EXCEPTION_IF_NULL(cast);
-        cast->set_scope(used_node->scope());
-        utils::cast<CNodePtr>(used_node)->set_input(used_node_index + 1, cast);
+    if (!input_node->isa<CNode>()) {
+      MS_LOG(INFO) << "The " << i << "th output of graph is not a CNode, skipping insert cast.";
+      continue;
+    }
+    auto kernel_node = common::AnfAlgo::VisitKernel(input_node, 0).first;
+    auto infer_type = common::AnfAlgo::GetPrevNodeOutputInferDataType(func_output, i);
+    auto device_type = AnfAlgo::GetPrevNodeOutputDeviceDataType(func_output, i);
+    const std::string dev_fmt = AnfAlgo::GetPrevNodeOutputFormat(func_output, i);
+    if (infer_type != device_type && device_type != kTypeUnknown) {
+      const abstract::BaseShapePtr origin_shape = common::AnfAlgo::GetPrevNodeOutputDetailShape(func_output_node, i);
+      auto cast = AddCastOpNodeToGraph(func_graph, input_node, dev_fmt, device_type, infer_type, origin_shape);
+      MS_EXCEPTION_IF_NULL(cast);
+      cast->set_scope(func_output->scope());
+      func_output_node->set_input(i + 1, cast);
+      auto kernel_graph = std::dynamic_pointer_cast<session::KernelGraph>(func_graph);
+      if (kernel_graph != nullptr) {
+        MS_LOG(INFO) << "Replace internal output from:" << kernel_node->DebugString() << " to:" << cast->DebugString()
+                     << " for graph:" << kernel_graph->ToString();
+        kernel_graph->ReplaceInternalOutput(kernel_node, cast);
       }
     }
   }
@@ -202,15 +206,8 @@ bool InsertCastCPU::Run(const FuncGraphPtr &func_graph) {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   if (ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) != kPynativeMode) {
-    AnfNodePtrList outputs;
-    kernel::GetFuncGraphOutputNodes(func_graph, &outputs);
     auto func_output = func_graph->output();
-    for (auto node : outputs) {
-      if (node != nullptr && node->isa<CNode>() && AnfUtils::IsRealKernel(node)) {
-        auto cnode = node->cast<CNodePtr>();
-        InsertCastForGraphOutput(func_graph, cnode, func_output);
-      }
-    }
+    InsertCastForGraphOutput(func_graph, func_output);
   }
   return true;
 }

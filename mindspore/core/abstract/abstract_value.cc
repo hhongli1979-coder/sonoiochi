@@ -1,7 +1,7 @@
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -20,6 +20,7 @@
 
 #include <regex>
 #include <algorithm>
+#include <utility>
 
 #include "utils/hash_map.h"
 #include "utils/ms_utils.h"
@@ -30,56 +31,50 @@
 namespace mindspore {
 namespace abstract {
 using mindspore::common::IsEqual;
+AbstractBase::TraceNodeProvider AbstractBase::trace_node_provider_ = nullptr;
 
-AnfNodePtr GetTraceNode(const AbstractBasePtr &abs) {
+std::string JoinSupplementaryInfo(const AbstractBasePtr &abstract1, const AbstractBasePtr &abstract2) {
+  std::ostringstream oss;
+  oss << "\nFor more details, please refer to https://www.mindspore.cn/search?inputValue=Type%20Join%20Failed\n"
+      << "This: " << abstract1->ToString() << ", other: " << abstract2->ToString();
+  // Get trace info of node.
   AnfNodePtr node = nullptr;
-  if (mindspore::abstract::AbstractBase::trace_node_provider_ != nullptr) {
-    mindspore::abstract::AbstractBase::trace_node_provider_(&node);
+  if (AbstractBase::trace_node_provider_ != nullptr) {
+    AbstractBase::trace_node_provider_(&node);
   }
-  return node;
+  if (node != nullptr) {
+    oss << ". Please check the node: " << node->DebugString() << trace::DumpSourceLines(node);
+  }
+  return oss.str();
 }
 
 inline void AbstractTypeJoinLogging(const AbstractBasePtr &abstract1, const AbstractBasePtr &abstract2) {
   std::ostringstream oss;
   oss << "Type Join Failed: abstract type " << abstract1->type_name() << " cannot join with " << abstract2->type_name()
-      << ". For more details, please refer to the FAQ at https://www.mindspore.cn. "
-      << "this: " << abstract1->ToString() << ", other: " << abstract2->ToString();
-  auto node = GetTraceNode(abstract1);
-  if (node != nullptr) {
-    oss << ". Please check the node " << node->DebugString() << trace::DumpSourceLines(node);
-  }
+      << ".";
+  oss << JoinSupplementaryInfo(abstract1, abstract2);
   MS_EXCEPTION(TypeError) << oss.str();
 }
 
 inline void TypeJoinLogging(const TypePtr &type1, const TypePtr &type2, const AbstractBasePtr &abstract1,
                             const AbstractBasePtr &abstract2) {
   std::ostringstream oss;
-  oss << "Type Join Failed: dtype1 = " << type1->ToString() << ", dtype2 = " << type2->ToString()
-      << ". For more details, please refer to the FAQ at https://www.mindspore.cn. "
-      << "this: " << abstract1->ToString() << ", other: " << abstract2->ToString();
-  auto node = GetTraceNode(abstract1);
-  if (node != nullptr) {
-    oss << ". Please check the node " << node->DebugString() << trace::DumpSourceLines(node);
-  }
+  oss << "Type Join Failed: dtype1 = " << type1->ToString() << ", dtype2 = " << type2->ToString() << ".";
+  oss << JoinSupplementaryInfo(abstract1, abstract2);
   MS_EXCEPTION(TypeError) << oss.str();
 }
 
 inline void ShapeJoinLogging(const BaseShapePtr &shape1, const BaseShapePtr &shape2, const AbstractBasePtr &abstract1,
                              const AbstractBasePtr &abstract2) {
   std::ostringstream oss;
-  oss << "Shape Join Failed: shape1 = " << shape1->ToString() << ", shape2 = " << shape2->ToString()
-      << ". For more details, please refer to the FAQ at https://www.mindspore.cn. "
-      << "this: " << abstract1->ToString() << ", other: " << abstract2->ToString();
-  auto node = GetTraceNode(abstract1);
-  if (node != nullptr) {
-    oss << ". Please check the node " << node->DebugString() << trace::DumpSourceLines(node);
-  }
+  oss << "Shape Join Failed: shape1 = " << shape1->ToString() << ", shape2 = " << shape2->ToString() << ".";
+  oss << JoinSupplementaryInfo(abstract1, abstract2);
   MS_EXCEPTION(ValueError) << oss.str();
 }
 
 std::string ExtractLoggingInfo(const std::string &info) {
   // Extract log information based on the keyword "Type Join Failed" or "Shape Join Failed"
-  std::regex e("(Type Join Failed|Shape Join Failed).*?\\.");
+  std::regex e("(Type Join Failed|Shape Join Failed).*?\n.*?(Type%20Join%20Failed)");
   std::smatch result;
   bool found = std::regex_search(info, result, e);
   if (found) {
@@ -91,8 +86,6 @@ std::string ExtractLoggingInfo(const std::string &info) {
 static inline bool IsUndeterminedType(const TypePtr &type) {
   return (type != nullptr) && (type->type_id() == kObjectTypeUndeterminedType);
 }
-
-AbstractBase::TraceNodeProvider AbstractBase::trace_node_provider_ = nullptr;
 
 bool AbstractBase::operator==(const AbstractBase &other) const {
   if (this == &other) {
@@ -137,6 +130,28 @@ std::string AbstractBase::ToString() const {
   MS_EXCEPTION_IF_NULL(shape_);
   buffer << type_name() << "("
          << "Type: " << type_->ToString() << ", Value: " << value << ", Shape: " << shape_->ToString() << ")";
+  return buffer.str();
+}
+
+std::string AbstractBase::ToString(bool verbose) const {
+  if (verbose) {
+    return ToString();
+  }
+  std::ostringstream buffer;
+  auto tensor_value = BuildValue();
+  auto shape = BuildShape();
+  auto type = BuildType();
+  if (shape != nullptr && type != nullptr) {
+    buffer << type << ", " << shape->ToString();
+    if (tensor_value != nullptr && tensor_value != kAnyValue) {
+      buffer << ", value=...";
+    }
+  } else if (type != nullptr) {
+    buffer << type;
+    if (tensor_value != nullptr && tensor_value != kAnyValue) {
+      buffer << ", value=...";
+    }
+  }
   return buffer.str();
 }
 
@@ -388,6 +403,14 @@ AnfNodeWeakPtrList SynchronizeSequenceNodesElementsUseFlags(const AnfNodeWeakPtr
 }
 }  // namespace
 
+AbstractSequence::AbstractSequence(AbstractBasePtrList &&elements,
+                                   const std::shared_ptr<AnfNodeWeakPtrList> &sequence_nodes)
+    : elements_(std::move(elements)), sequence_nodes_(sequence_nodes) {
+  if (sequence_nodes != nullptr) {
+    CheckSequenceNodesValid(*sequence_nodes);
+  }
+}
+
 AbstractSequence::AbstractSequence(const AbstractBasePtrList &elements,
                                    const std::shared_ptr<AnfNodeWeakPtrList> &sequence_nodes)
     : elements_(elements), sequence_nodes_(sequence_nodes) {
@@ -445,6 +468,26 @@ std::string AbstractSequence::ToString() const {
   }
   ss << "}";
   return ss.str();
+}
+
+std::string AbstractSequence::ToString(bool verbose) const {
+  if (verbose) {
+    return ToString();
+  }
+  std::ostringstream buffer;
+  size_t i = 0;
+  size_t size = elements_.size();
+  buffer << type_name() << " {";
+  for (const auto &element : elements_) {
+    MS_EXCEPTION_IF_NULL(element);
+    buffer << element->ToString(false);
+    if (i < size - 1) {
+      buffer << ", ";
+    }
+    i++;
+  }
+  buffer << "}";
+  return buffer.str();
 }
 
 AnfNodeWeakPtrList AbstractSequence::SequenceNodesJoin(const AbstractBasePtr &other) {
@@ -665,8 +708,8 @@ ValuePtr AbstractSequence::ElementsBuildValue() const {
   }
   return std::make_shared<T>(element_value_list);
 }
-template ValuePtr AbstractSequence::ElementsBuildValue<ValueTuple>() const;
-template ValuePtr AbstractSequence::ElementsBuildValue<ValueList>() const;
+template MS_CORE_API ValuePtr AbstractSequence::ElementsBuildValue<ValueTuple>() const;
+template MS_CORE_API ValuePtr AbstractSequence::ElementsBuildValue<ValueList>() const;
 
 template <typename T>
 AbstractBasePtr AbstractSequence::ElementsJoin(const AbstractBasePtr &other) {
@@ -1681,15 +1724,15 @@ AbstractBasePtr AbstractCOOTensor::BroadenWithShape() const {
 }
 
 std::string AbstractCOOTensor::ToString() const {
-  std::ostringstream buffer;
   BaseShapePtr shape_track = GetShapeTrack();
   MS_EXCEPTION_IF_NULL(shape_track);
-  MS_EXCEPTION_IF_NULL(element());
   auto value_track = GetValueTrack();
   MS_EXCEPTION_IF_NULL(value_track);
   MS_EXCEPTION_IF_NULL(indices_);
   MS_EXCEPTION_IF_NULL(values_);
   MS_EXCEPTION_IF_NULL(dense_shape_);
+  MS_EXCEPTION_IF_NULL(element());
+  std::ostringstream buffer;
   buffer << type_name() << "("
          << "shape: " << shape_track->ToString() << ", element: " << element()->ToString()
          << ", value_ptr: " << value_track << ", value: " << value_track->ToString() << ")"

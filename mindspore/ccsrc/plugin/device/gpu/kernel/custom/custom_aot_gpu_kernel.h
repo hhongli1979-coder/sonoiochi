@@ -95,8 +95,9 @@ class CustomAOTGpuKernelMod : public NativeGpuKernelMod {
   }
 
   bool Init(const CNodePtr &kernel_node) override {
-    kernel_name_ = AnfAlgo::GetCNodeName(kernel_node);
-    const auto &exec_info = AnfAlgo::GetNodeAttr<std::string>(kernel_node, "func_name");
+    kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
+    const auto &exec_info = common::AnfAlgo::GetNodeAttr<std::string>(kernel_node, "func_name");
+    kernel_node_ = kernel_node;
     if (auto pos = exec_info.find(":"); pos != std::string::npos) {
       auto path = exec_info.substr(0, pos);
       auto real_path = FileUtils::GetRealPath(path.c_str());
@@ -111,7 +112,7 @@ class CustomAOTGpuKernelMod : public NativeGpuKernelMod {
         << "' is illegal. Proper function path should follow the format of 'dir_path/file_name:func_name'";
     }
 
-    num_input_ = AnfAlgo::GetInputTensorNum(kernel_node);
+    num_input_ = common::AnfAlgo::GetInputTensorNum(kernel_node);
     auto input_type_list = AnfAlgo::GetAllInputDeviceTypes(kernel_node);
     if (num_input_ != input_type_list.size()) {
       MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "' on GPU, number of input types '" << input_type_list.size()
@@ -128,7 +129,7 @@ class CustomAOTGpuKernelMod : public NativeGpuKernelMod {
       shape_list_.emplace_back(in_shape_tmp);
     }
 
-    num_output_ = AnfAlgo::GetOutputTensorNum(kernel_node);
+    num_output_ = common::AnfAlgo::GetOutputTensorNum(kernel_node);
     auto output_type_list = AnfAlgo::GetAllOutputDeviceTypes(kernel_node);
 
     if (num_output_ != output_type_list.size()) {
@@ -173,19 +174,19 @@ class CustomAOTGpuKernelMod : public NativeGpuKernelMod {
   }
 
  private:
-  std::vector<std::vector<int64_t>> shape_list_;
-  std::vector<int> ndims_;
-  std::vector<std::string> type_list_;
-
-  std::vector<int64_t *> shapes_;
-  std::vector<const char *> type_pointer_list_;
-
   size_t num_input_;
   size_t num_output_;
   std::string file_path_;
   std::string func_name_;
   void *handle_;
   int (*aot_func_)(int, void **, int *, int64_t **, const char **, void *, void *);
+
+  std::vector<std::vector<int64_t>> shape_list_;
+  std::vector<int> ndims_;
+  std::vector<std::string> type_list_;
+
+  std::vector<int64_t *> shapes_;
+  std::vector<const char *> type_pointer_list_;
 };
 }  // namespace kernel
 }  // namespace mindspore

@@ -20,6 +20,7 @@ import sys
 import os
 import time
 import ast
+import inspect
 import importlib
 from collections import OrderedDict
 from functools import wraps
@@ -34,6 +35,7 @@ from .tensor import COOTensor as MsCOOTensor
 from .initializer import initializer
 from .._c_expression import GraphExecutor_, Tensor, MetaTensor, CSRTensor, COOTensor, PynativeExecutor_
 from .._c_expression import verify_inputs_signature, init_exec_dataset, _set_dataset_mode_config, init_pipeline
+from ..parallel._tensor import _load_tensor_by_layout
 from ..parallel._ps_context import _is_role_pserver, _is_role_sched
 from ..parallel._utils import _get_device_num, _get_global_rank, _need_to_full, _check_full_batch, _to_full_tensor, \
     _get_parameter_broadcast, _get_pipeline_stages
@@ -42,10 +44,34 @@ from .._checkparam import Validator
 # store ms_function class compiled pipeline cache
 ms_compile_cache = set()
 # store cell compiled pipeline cache,
-# {cell1:set_cache1, cell2:set_cache2, ...}
 cells_compile_cache = {}
 
 BROADCAST_PHASE = "_broadcast_"
+
+
+def _convert_data(data):
+    """
+    Convert C++ data to python.
+
+    Args:
+        data : The data need be convert.
+
+    Returns:
+        data, a data convert C++ to python
+    """
+    if isinstance(data, Tensor) and not isinstance(data, MsTensor):
+        return MsTensor(data, internal=True)
+    if isinstance(data, CSRTensor) and not isinstance(data, MsCSRTensor):
+        return MsCSRTensor(csr_tensor=data)
+    if isinstance(data, COOTensor) and not isinstance(data, MsCOOTensor):
+        return MsCOOTensor(coo_tensor=data)
+    if isinstance(data, tuple):
+        return tuple(_convert_data(x) for x in data)
+    if isinstance(data, list):
+        return list(_convert_data(x) for x in data)
+    if isinstance(data, dict):
+        return dict((_convert_data(key), _convert_data(value)) for key, value in data.items())
+    return data
 
 
 def _wrap_func(fn):
@@ -62,20 +88,6 @@ def _wrap_func(fn):
     @wraps(fn)
     def wrapper(*arg, **kwargs):
         results = fn(*arg, **kwargs)
-
-        def _convert_data(data):
-            if isinstance(data, Tensor) and not isinstance(data, MsTensor):
-                return MsTensor(data, internal=True)
-            if isinstance(data, CSRTensor) and not isinstance(data, MsCSRTensor):
-                return MsCSRTensor(csr_tensor=data)
-            if isinstance(data, COOTensor) and not isinstance(data, MsCOOTensor):
-                return MsCOOTensor(coo_tensor=data)
-            if isinstance(data, tuple):
-                return tuple(_convert_data(x) for x in data)
-            if isinstance(data, list):
-                return list(_convert_data(x) for x in data)
-            return data
-
         return _convert_data(results)
 
     return wrapper
@@ -203,6 +215,7 @@ class _MindsporeFunctionExecutor:
         if obj and hasattr(obj, fn.__name__):
             self.obj = obj
         self.shard_parent_obj = obj
+        self.enable_tuple_broaden = False
         self._graph_executor = GraphExecutor_.get_instance()
         self._create_time = ms_create_time
 
@@ -253,11 +266,22 @@ class _MindsporeFunctionExecutor:
             for states in states_tuple:
                 for param, state in zip(params, states):
                     if param.shape != state.shape:
-                        state.set_data(initializer(state.init, param.shape), True)
+                        if state.has_init:
+                            state.set_data(initializer("zeros", param.shape), True)
+                        else:
+                            layout = obj.parameter_layout_dict[param.name]
+                            new_tensor = _load_tensor_by_layout(state.data, layout)
+                            state.set_data(new_tensor, True)
         _pynative_executor.get_top_cell().parameter_layout_dict = obj.parameter_layout_dict
 
     def compile(self, args_list, method_name):
         """Returns pipeline for the given args."""
+        # Check whether hook function registered on Cell object.
+        if self.obj and hasattr(self.obj, "_hook_fn_registered"):
+            if self.obj._hook_fn_registered():
+                logger.warning(f"For 'Cell', it's not support hook function when using ms_function. If you want to "
+                               f"use hook function, please use context.set_context to set pynative mode and remove "
+                               f"`ms_function`.")
         # Verify the signature for both function and method
         if self.input_signature is not None:
             signatures = []
@@ -288,8 +312,7 @@ class _MindsporeFunctionExecutor:
 
         if hasattr(self.obj, "enable_tuple_broaden"):
             self.enable_tuple_broaden = self.obj.enable_tuple_broaden
-        else:
-            self.enable_tuple_broaden = False
+
         self._graph_executor.set_enable_tuple_broaden(self.enable_tuple_broaden)
         key = self._graph_executor.generate_arguments_key(args_list, self.enable_tuple_broaden)
         phase = generate_name + '.' + str(key)
@@ -430,11 +453,67 @@ def ms_function(fn=None, obj=None, input_signature=None):
         return wrap_mindspore(fn)
     return wrap_mindspore
 
+
+def ms_class(cls):
+    """
+    Class decorator for user-defined classes.
+
+    This allows MindSpore to identify user-defined classes and thus obtain their attributes and methods.
+
+    Args:
+        cls (Class): User-defined class.
+
+    Returns:
+        Class with __ms_class__ attribute.
+
+    Raises:
+        TypeError: If ms_class is used for non-class types or nn.Cell.
+        AttributeError: If the private attributes or magic methods of the class decorated by ms_class is called.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore.nn as nn
+        >>> from mindspore import ms_class
+        ...
+        >>> @ms_class
+        ... class UserDefinedNet:
+        ...     def __init__(self):
+        ...         self.value = 10
+        ...
+        ...     def func(self, x):
+        ...         return 2 * x
+        ...
+        >>> class Net(nn.Cell):
+        ...     def __init__(self):
+        ...         super(Net, self).__init__()
+        ...         self.net = UserDefinedNet()
+        ...
+        ...     def construct(self, x):
+        ...         out = self.net.value + self.net.func(x)
+        ...         return out
+        ...
+        >>> net = Net()
+        >>> out = net(5)
+        >>> print(out)
+        20
+    """
+
+    # Check if cls is of type class.
+    if not inspect.isclass(cls):
+        raise TypeError(f'Decorator ms_class can only be used for class type, but got {cls}.')
+    logger.info(f'Found ms_class: {cls}.')
+    setattr(cls, '__ms_class__', True)
+    return cls
+
+
 def is_pynative_parallel():
     run_mode = context.get_context('mode')
     parallel_mode = context.get_auto_parallel_context('parallel_mode')
     return run_mode == context.PYNATIVE_MODE and parallel_mode in (
         context.ParallelMode.SEMI_AUTO_PARALLEL, context.ParallelMode.AUTO_PARALLEL)
+
 
 def _get_auto_split_param_names(parameter_layout_dict):
     auto_split_param_names = []
@@ -501,77 +580,292 @@ class _PynativeExecutor:
         self._optimizer = None
         self._top_cell = None
 
-    def new_graph(self, obj, *args, **kwargs):
-        self._executor.new_graph(obj, *args, *(kwargs.values()))
+    @staticmethod
+    def parameter_broadcast(obj, phase, auto_parallel_mode):
+        """
+        Run broadcast for parameter.
 
-    def end_graph(self, obj, output, *args, **kwargs):
-        self._executor.end_graph(obj, output, *args, *(kwargs.values()))
+        Args:
+            obj (Cell): The cell instance.
+            phase (str): The phase of cell instance.
+            auto_parallel_mode (bool): The flag of running auto parallel.
 
-    def check_graph(self, obj, *args, **kwargs):
-        return self._executor.check_graph(obj, *args, *(kwargs.values()))
-
-    def check_run(self, grad, obj, *args, **kwargs):
-        return self._executor.check_run(grad, obj, *args, *(kwargs.values()))
-
-    def set_grad_position(self, grad, grad_position):
-        return self._executor.set_grad_position(grad, grad_position)
-
-    def grad(self, grad, obj, weights, grad_position, *args, **kwargs):
-        self._executor.grad_net(grad, obj, weights, grad_position, *args, *(kwargs.values()))
-
-    def del_cell(self, cell_id=""):
-        self._executor.clear_cell(cell_id)
-
-    def clear_res(self):
-        return self._executor.clear_res()
-
-    def clear_grad(self, obj, *args, **kwargs):
-        self._executor.clear_grad(obj, *args, *(kwargs.values()))
-
-    def sync(self):
-        self._executor.sync()
-
-    def set_lazy_build(self, enable):
-        self._executor.set_lazy_build(enable)
-
-    def execute_lazy_task(self):
-        self._executor.execute_lazy_task()
-
-    def grad_ms_function(self, output, *args):
-        return self._executor.grad_ms_function(output, *args)
-
-    def set_graph_phase(self, phase):
-        self._executor.set_graph_phase(phase)
-
-    def grad_flag(self):
-        return self._executor.grad_flag()
-
-    def set_grad_flag(self, flag):
-        self._executor.set_grad_flag(flag)
-
-    def parameter_broadcast(self, obj, phase, auto_parallel_mode):
+        Return:
+            None.
+        """
         if BROADCAST_PHASE not in phase and _get_parameter_broadcast():
             _parameter_broadcast(obj, auto_parallel_mode)
 
+    def new_graph(self, obj, *args, **kwargs):
+        """
+        Initialize resources for building forward and backward graph.
+
+        Args:
+            obj (Function/Cell): The function or cell instance.
+            args (tuple): Function or cell input arguments.
+            kwargs (dict): keyword arguments.
+
+        Return:
+            None.
+        """
+        self._executor.new_graph(obj, *args, *(kwargs.values()))
+
+    def end_graph(self, obj, output, *args, **kwargs):
+        """
+        Clean resources after building forward and backward graph.
+
+        Args:
+            obj (Function/Cell): The function or cell instance.
+            output (Tensor/tuple/list): Function or cell output object.
+            args (tuple): Function or cell input arguments.
+            kwargs (dict): keyword arguments.
+
+        Return:
+            None.
+        """
+        self._executor.end_graph(obj, output, *args, *(kwargs.values()))
+
+    def check_graph(self, obj, *args, **kwargs):
+        """
+        Determines the order of the function or cell.
+
+        Args:
+            obj (Function/Cell): The function or cell instance.
+            args (tuple): Function or cell input arguments.
+            kwargs (dict): keyword arguments.
+
+        Return:
+            bool, specifies whether the running function or cell is high-order.
+        """
+        return self._executor.check_graph(obj, *args, *(kwargs.values()))
+
+    def check_run(self, grad, obj, *args, **kwargs):
+        """
+        Whether the forward graph need to construct.
+
+        Args:
+            grad (GradOperation): The gradoperation object.
+            obj (Function/Cell): The function or cell instance.
+            args (tuple): Function or cell input arguments.
+            kwargs (dict): keyword arguments.
+
+        Return:
+            bool, specifies whether the forward graph need to construct.
+        """
+        return self._executor.check_run(grad, obj, *args, *(kwargs.values()))
+
+    def set_grad_position(self, grad, grad_position):
+        """
+        Set position of grad.
+
+        Args:
+            grad (GradOperation): The gradoperation object.
+            grad_position (Union(int, tuple[int])): If int, get the gradient with respect to single input.
+              If tuple, get the gradients with respect to selected inputs. 'grad_position' begins with 0. Default: 0.
+
+        Return:
+            None.
+        """
+        return self._executor.set_grad_position(grad, grad_position)
+
+    def grad(self, grad, obj, weights, grad_position, *args, **kwargs):
+        """
+        Get grad graph.
+
+        Args:
+            grad (GradOperation): The gradoperation object.
+            obj (Function/Cell): The function or cell instance.
+            weights (ParameterTuple): The weights of cell instance.
+            grad_position (Union(int, tuple[int])): If int, get the gradient with respect to single input.
+              If tuple, get the gradients with respect to selected inputs. 'grad_position' begins with 0. Default: 0.
+            args (tuple): Function or cell input arguments.
+            kwargs (dict): keyword arguments.
+
+        Return:
+            None.
+        """
+        self._executor.grad_net(grad, obj, weights, grad_position, *args, *(kwargs.values()))
+
+    def del_cell(self, cell_id=""):
+        """
+        Clean resource for cell.
+
+        Args:
+            cell_id (str): The ID of cell object.
+
+        Return:
+            None.
+        """
+        self._executor.clear_cell(cell_id)
+
+    def clear_res(self):
+        """
+        Clean resource for _PynativeExecutor.
+
+        Return:
+            None.
+        """
+        return self._executor.clear_res()
+
+    def clear_grad(self, obj, *args, **kwargs):
+        """
+        Clean resource after building grad graph.
+
+        Args:
+            obj (Function/Cell): The function or cell instance.
+            args (tuple): Function or cell input arguments.
+            kwargs (dict): keyword arguments.
+
+        Return:
+            None.
+        """
+        self._executor.clear_grad(obj, *args, *(kwargs.values()))
+
+    def sync(self):
+        """
+        SyncStream.
+
+        Return:
+            None.
+        """
+        self._executor.sync()
+
+    def set_lazy_build(self, enable):
+        """
+        The switch of lazy build.
+
+        Args:
+            enable (bool): Specifies whether the lazy build is enable.
+
+        Return:
+            None.
+        """
+        self._executor.set_lazy_build(enable)
+
+    def execute_lazy_task(self):
+        """
+        Executing lazy task.
+
+        Return:
+            None.
+        """
+        self._executor.execute_lazy_task()
+
+    def grad_ms_function(self, output, *args):
+        """
+        Building grad graph decorated by ms_function.
+
+        Args:
+            output (tuple): The function or cell decorated by ms_function output object.
+            args (tuple): Function or cell decorated by ms_function input arguments.
+
+        Return:
+            None.
+        """
+        return self._executor.grad_ms_function(output, *args)
+
+    def set_graph_phase(self, phase):
+        """
+        Set the phase of cell/function instance.
+
+        Args:
+            phase (str): The phase of cell/function instance.
+
+        Return:
+            None.
+        """
+        self._executor.set_graph_phase(phase)
+
+    def grad_flag(self):
+        """
+        The flag of building grad graph.
+
+        Return:
+            bool, whether building grad graph.
+        """
+        return self._executor.grad_flag()
+
+    def set_grad_flag(self, flag):
+        """
+        Set the flag of building grad graph.
+
+        Args:
+            flag (bool): Specifying whether building grad graph.
+
+        Return:
+            None.
+        """
+        self._executor.set_grad_flag(flag)
+
     def enter_cell(self):
+        """
+        The flag of enter cell instance.
+
+        Return:
+            None.
+        """
         self._executor.enter_cell()
 
     def exit_cell(self):
+        """
+        The flag of exit cell instance.
+
+        Return:
+            None.
+        """
         self._executor.exit_cell()
 
     def is_top_cell(self):
+        """
+        The flag of top cell instance.
+
+        Return:
+            bool, specifies whether is the top cell.
+        """
         return self._executor.is_top_cell()
 
     def set_hook_changed(self, cell):
+        """
+        The flag of registering or removing a hook function on Cell instance.
+
+        Args:
+            cell (Cell): The cell instance.
+
+        Return:
+            None.
+        """
         self._executor.set_hook_changed(cell)
 
     def get_optimizer(self):
+        """
+        Get the optimizer.
+
+        Return:
+            The optimizer.
+        """
         return self._optimizer
 
     def get_top_cell(self):
+        """
+        Get the top cell object.
+
+        Return:
+            The top cell object.
+        """
         return self._top_cell
 
     def __call__(self, obj, *args, **kwargs):
+        """
+        PyNative executor run grad graph.
+
+        Args:
+            obj (Function/Cell): The function or cell instance.
+            args (tuple): Function or cell input arguments.
+            kwargs (dict): keyword arguments.
+
+        Return:
+            The return object after running grad graph.
+        """
         args = args + tuple(kwargs.values())
         return self._executor(obj, args)
 
@@ -598,6 +892,7 @@ class _CellGraphExecutor:
     def __init__(self):
         # create needed graph by lazy mode
         self.is_init = False
+        self.enable_tuple_broaden = False
         self._graph_executor = GraphExecutor_.get_instance()
         self._graph_executor.set_py_exe_path(sys.executable)
         self._graph_executor.set_kernel_build_server_dir(os.path.split(kernel_build_server.__file__)[0] + os.sep)
@@ -687,8 +982,7 @@ class _CellGraphExecutor:
         args_list = args
         if hasattr(obj, "enable_tuple_broaden"):
             self.enable_tuple_broaden = obj.enable_tuple_broaden
-        else:
-            self.enable_tuple_broaden = False
+
         self._graph_executor.set_enable_tuple_broaden(self.enable_tuple_broaden)
         key = self._graph_executor.generate_arguments_key(args_list, self.enable_tuple_broaden)
         obj.arguments_key = str(key)
@@ -727,7 +1021,7 @@ class _CellGraphExecutor:
         if enable_ge:
             self._build_data_graph(obj, phase)
             if "export" not in phase:
-                init_phase = "init_subgraph." + str(obj.create_time) + "." + str(id(obj))
+                init_phase = "init_subgraph." + str(obj.create_time) + "." + str(id(obj)) + '.' + obj.arguments_key
                 _exec_init_graph(obj, init_phase)
         elif "export" in phase:
             self._build_data_graph(obj, phase)
@@ -808,7 +1102,8 @@ class _CellGraphExecutor:
             Tensor/Tuple, return execute result.
         """
         if phase == 'save':
-            return self._graph_executor((), phase + '.' + str(obj.create_time) + '.' + str(id(obj)))
+            exe_phase = phase + '.' + str(obj.create_time) + '.' + str(id(obj)) + '.' + obj.arguments_key
+            return self._graph_executor((), exe_phase)
 
         phase_real = phase + '.' + str(obj.create_time) + '.' + str(id(obj)) + '.' + obj.arguments_key
         if self.has_compiled(phase_real):
@@ -889,4 +1184,4 @@ def ms_memory_recycle():
 _cell_graph_executor = _CellGraphExecutor()
 _pynative_executor = _PynativeExecutor()
 
-__all__ = ['ms_function', 'ms_memory_recycle']
+__all__ = ['ms_function', 'ms_memory_recycle', 'ms_class']

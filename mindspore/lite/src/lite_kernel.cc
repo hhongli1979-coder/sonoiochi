@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -18,76 +18,88 @@
 #include <algorithm>
 #include "src/tensor.h"
 #include "src/common/utils.h"
-#include "src/common/version_manager.h"
+#include "src/runtime/infer_manager.h"
 
 namespace mindspore::kernel {
 using mindspore::lite::RET_ERROR;
 using mindspore::lite::RET_OK;
 
-bool LiteKernel::IsReady(const std::vector<lite::Tensor *> &scope_tensors) {
-  MS_ASSERT(kernel_ != nullptr);
-  auto &in_tensors = this->in_tensors();
-  return std::all_of(in_tensors.begin(), in_tensors.end(), [&](lite::Tensor *in_tensor) {
-    if (IsContain(scope_tensors, in_tensor)) {
-      return in_tensor->IsReady();
-    } else {
-      return true;
-    }
-  });
+void LiteKernel::AllocWorkspace() {
+  workspace_ = malloc(workspace_size());
+  if (workspace_ == nullptr) {
+    MS_LOG(ERROR) << "fail to alloc " << workspace_size() << "in kernel" << name();
+    return;
+  }
+  ws_allocated_ = true;
 }
 
-void LiteKernel::InitOutTensorInitRefCount(const std::vector<LiteKernel *> *mask_kernels) {
-  for (auto *tensor : this->out_tensors()) {
-    MS_ASSERT(tensor != nullptr);
-    int init_ref_count = 0;
-    for (auto *post_kernel : this->out_kernels_) {
-      if ((mask_kernels == nullptr) ||
-          std::find(mask_kernels->begin(), mask_kernels->end(), post_kernel) != mask_kernels->end()) {
-        auto &post_in_tensors = post_kernel->in_tensors();
-        init_ref_count += std::count_if(
-          post_in_tensors.begin(), post_in_tensors.end(),
-          [&tensor](const lite::Tensor *post_kernel_in_tensor) { return post_kernel_in_tensor == tensor; });
-      }
-    }
-    tensor->set_init_ref_count(init_ref_count);
+void LiteKernel::FreeWorkspace() {
+  if (ws_allocated_) {
+    free(workspace_);
   }
+  workspace_ = nullptr;
+  ws_allocated_ = false;
 }
 
-std::string LiteKernel::ToString() const {
-  std::ostringstream oss;
-  oss << "LiteKernel: " << this->name();
-  oss << ", Type: " << this->type_str();
-  oss << ", " << this->in_tensors().size() << " InputTensors:";
-  for (auto tensor : in_tensors()) {
-    oss << " " << tensor;
+int LiteKernel::PreProcess() {
+  if (!InferShapeDone()) {
+    auto ret = lite::KernelInferShape(in_tensors_, out_tensors_, op_parameter_);
+    if (ret != 0) {
+      MS_LOG(ERROR) << "InferShape fail!";
+      return ret;
+    }
+    ret = ReSize();
+    if (ret != 0) {
+      MS_LOG(ERROR) << "ReSize fail!ret: " << ret;
+      return ret;
+    }
   }
-  oss << ", " << this->out_tensors().size() << " OutputTensors:";
-  for (auto tensor : out_tensors()) {
-    oss << " " << tensor;
+
+  // check if inputs are valid
+  if (!CheckInputsValid()) {
+    MS_LOG(ERROR) << "The input is not valid.";
+    return RET_ERROR;
   }
-  oss << ", " << this->in_kernels_.size() << " InputKernels:";
-  for (auto in_kernel : in_kernels_) {
-    oss << " " << in_kernel->name();
+  // check if parameters are valid
+  if (!CheckParamsValid()) {
+    MS_LOG(ERROR) << "The parameter is not valid.";
+    return RET_ERROR;
   }
-  oss << ", " << this->out_kernels_.size() << " OutputKernels:";
-  for (auto out_kernel : out_kernels_) {
-    oss << " " << out_kernel->name();
+  for (auto *output : this->out_tensors()) {
+    MS_ASSERT(output != nullptr);
+    if (registry_data_type_ == kNumberTypeFloat16 && output->data_type() == kNumberTypeFloat32) {
+      output->set_data_type(kNumberTypeFloat16);
+    }
+    auto ret = output->MallocData();
+    if (ret != RET_OK) {
+      MS_LOG(ERROR) << "MallocData failed";
+      return ret;
+    }
+    output->ResetRefCount();
   }
-  return oss.str();
+  return RET_OK;
 }
 
-int LiteKernel::DoExecute() {
-  auto ret = kernel_->Execute();
-  if ((ret == lite::RET_OK) && (desc_.provider != kBuiltin)) {
-    for (auto *output : out_tensors()) {
-      MS_ASSERT(output != nullptr);
-      output->ResetRefCount();
-    }
-    for (auto &in_tensor : in_tensors()) {
-      MS_ASSERT(in_tensor != nullptr);
-      in_tensor->DecRefCount();
+int LiteKernel::Execute() {
+  auto ret = PreProcess();
+  if (lite::RET_OK != ret) {
+    MS_LOG(ERROR) << "run kernel PreProcess failed, name: " << this->name();
+    return ret;
+  }
+
+  if (op_parameter_->is_zero_shape_ == false) {
+    ret = Run();
+    if (lite::RET_OK != ret) {
+      MS_LOG(ERROR) << "run kernel failed, name: " << this->name();
+      return ret;
     }
   }
-  return ret;
+
+  ret = PostProcess();
+  if (lite::RET_OK != ret) {
+    MS_LOG(ERROR) << "run kernel PostProcess failed, name: " << this->name();
+    return ret;
+  }
+  return lite::RET_OK;
 }
 }  // namespace mindspore::kernel

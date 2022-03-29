@@ -210,8 +210,8 @@ class AutoAugment(ImageTensorOperation):
             (default=0).
 
     Raises:
-        TypeError: If `policy` is of type AutoAugmentPolicy.
-        TypeError: If `interpolation` not of type Inter.
+        TypeError: If `policy` is not of type AutoAugmentPolicy.
+        TypeError: If `interpolation` is not of type Inter.
         TypeError: If `fill_value` is not an integer or a tuple of length 3.
         RuntimeError: If given tensor shape is not <H, W, C>.
 
@@ -282,18 +282,19 @@ class AutoContrast(ImageTensorOperation):
 
 class BoundingBoxAugment(ImageTensorOperation):
     """
-    Apply a given image transform on a random selection of bounding box regions of a given image.
+    Apply a given image processing operation on a random selection of bounding box regions of a given image.
 
     Args:
-        transform (TensorOperation): C++ transformation operator to be applied on random selection
+        transform (TensorOperation): C++ transformation operation to be applied on random selection
             of bounding box regions of a given image.
         ratio (float, optional): Ratio of bounding boxes to apply augmentation on.
-            Range: [0, 1] (default=0.3).
+            Range: [0.0, 1.0] (default=0.3).
 
     Raises:
-        TypeError: If `transform` is not of type :class:`mindspore.dataset.vision.c_transforms.ImageTensorOperation`.
+        TypeError: If `transform` is not an image processing operation
+            in :class:`mindspore.dataset.vision.c_transforms`.
         TypeError: If `ratio` is not of type float.
-        ValueError: If `ratio` is not in range [0, 1].
+        ValueError: If `ratio` is not in range [0.0, 1.0].
         RuntimeError: If given bounding box is invalid.
 
     Supported Platforms:
@@ -330,7 +331,7 @@ class CenterCrop(ImageTensorOperation):
     Args:
         size (Union[int, sequence]): The output size of the cropped image.
             If size is an integer, a square crop of size (size, size) is returned.
-            If size is a sequence of length 2, it should be (height, width).
+            If size is a sequence of length 2, an image of size (height, width) will be cropped.
             The size value(s) must be larger than 0.
 
     Raises:
@@ -445,7 +446,7 @@ class Crop(ImageTensorOperation):
             values, in the form of (top, left).
         size (Union[int, sequence]): The output size of the cropped image.
             If size is an integer, a square crop of size (size, size) is returned.
-            If size is a sequence of length 2, it should be (height, width).
+            If size is a sequence of length 2, an image of size (height, width) will be cropped.
             The size value(s) must be larger than 0.
 
     Raises:
@@ -555,11 +556,11 @@ class CutOut(ImageTensorOperation):
 
 class Decode(ImageTensorOperation):
     """
-    Decode the input image in RGB mode(default) or BGR mode(option is deprecated).
+    Decode the input image.
 
     Args:
         rgb (bool, optional): Mode of decoding input image (default=True).
-            If True means format of decoded image is RGB else BGR(option is deprecated).
+            If True means format of decoded image is RGB else BGR (deprecated).
 
     Raises:
         RuntimeError: If `rgb` is False, since this option is deprecated.
@@ -624,11 +625,11 @@ class GaussianBlur(ImageTensorOperation):
 
     Args:
         kernel_size (Union[int, sequence]): Size of the Gaussian kernel to use. The value must be positive and odd. If
-            only an integer is provided, the kernel size will be (size, size). If a sequence of integer is provided, it
-            must be a sequence of 2 values which represents (width, height).
+            only an integer is provided, the kernel size will be (kernel_size, kernel_size). If a sequence of integer
+            is provided, it must be a sequence of 2 values which represents (width, height).
         sigma (Union[float, sequence], optional): Standard deviation of the Gaussian kernel to use (default=None). The
             value must be positive. If only a float is provided, the sigma will be (sigma, sigma). If a sequence of
-            float is provided, it must be a sequence of 2 values which represents the sigma of width and height. If None
+            float is provided, it must be a sequence of 2 values which represents (width, height). If None
             is provided, the sigma will be calculated as ((kernel_size - 1) * 0.5 - 1) * 0.3 + 0.8.
 
     Raises:
@@ -684,13 +685,16 @@ class HorizontalFlip(ImageTensorOperation):
 
 class HWC2CHW(ImageTensorOperation):
     """
-    Transpose the input image from shape (H, W, C) to shape (C, H, W). The input image should be 3 channels image.
+    Transpose the input image from shape <H, W, C> to shape <C, H, W>. The input image should be 3 channels image.
+
+    Note:
+        This operation supports running on Ascend or GPU platforms by Offload.
 
     Raises:
         RuntimeError: If given tensor shape is not <H, W, C>.
 
     Supported Platforms:
-        ``CPU``
+        ``CPU`` ``Ascend`` ``GPU``
 
     Examples:
         >>> transforms_list = [c_vision.Decode(),
@@ -770,6 +774,9 @@ class Normalize(ImageTensorOperation):
     Normalize the input image with respect to mean and standard deviation. This operator will normalize
     the input image with: output[channel] = (input[channel] - mean[channel]) / std[channel], where channel >= 1.
 
+    Note:
+        This operation supports running on Ascend or GPU platforms by Offload.
+
     Args:
         mean (sequence): List or tuple of mean values for each channel, with respect to channel order.
             The mean values must be in range [0.0, 255.0].
@@ -784,7 +791,7 @@ class Normalize(ImageTensorOperation):
         RuntimeError: If given tensor shape is not <H, W> or <H, W, C>.
 
     Supported Platforms:
-        ``CPU``
+        ``CPU`` ``Ascend`` ``GPU``
 
     Examples:
         >>> decode_op = c_vision.Decode()
@@ -812,14 +819,14 @@ class NormalizePad(ImageTensorOperation):
             The mean values must be in range (0.0, 255.0].
         std (sequence): List or tuple of standard deviations for each channel, with respect to channel order.
             The standard deviation values must be in range (0.0, 255.0].
-        dtype (str, optional): Set the output data type of normalized image (default is "float32").
+        dtype (str, optional): Set the dtype of the output image (default is "float32").
 
     Raises:
         TypeError: If `mean` is not of type sequence.
         TypeError: If `std` is not of type sequence.
         TypeError: If `dtype` is not of type string.
         ValueError: If `mean` is not in range [0.0, 255.0].
-        ValueError: If `mean` is not in range (0.0, 255.0].
+        ValueError: If `std` is not in range (0.0, 255.0].
         RuntimeError: If given tensor shape is not <H, W, C>.
 
     Supported Platforms:
@@ -847,10 +854,10 @@ class NormalizePad(ImageTensorOperation):
 
 class Pad(ImageTensorOperation):
     """
-    Pad the image according to padding parameters.
+    Pad the image.
 
     Args:
-        padding (Union[int, sequence]): The number of pixels to pad the image.
+        padding (Union[int, sequence]): The number of pixels to pad each border of the image.
             If a single number is provided, it pads all borders with this value.
             If a tuple or lists of 2 values are provided, it pads the (left and top)
             with the first value and (right and bottom) with the second value.
@@ -1096,7 +1103,7 @@ class RandomAutoContrast(ImageTensorOperation):
 class RandomColor(ImageTensorOperation):
     """
     Adjust the color of the input image by a fixed or random degree.
-    This operation works only with 3-channel color images.
+    This operation works only with 3-channel RGB images.
 
     Args:
          degrees (sequence, optional): Range of random color adjustment degrees, which must be non-negative.
@@ -1129,6 +1136,9 @@ class RandomColorAdjust(ImageTensorOperation):
     """
     Randomly adjust the brightness, contrast, saturation, and hue of the input image.
 
+    Note:
+        This operation supports running on Ascend or GPU platforms by Offload.
+
     Args:
         brightness (Union[float, list, tuple], optional): Brightness adjustment factor (default=(1, 1)).
             Cannot be negative.
@@ -1158,7 +1168,7 @@ class RandomColorAdjust(ImageTensorOperation):
         RuntimeError: If given tensor shape is not <H, W, C>.
 
     Supported Platforms:
-        ``CPU``
+        ``CPU`` ``Ascend`` ``GPU``
 
     Examples:
         >>> decode_op = c_vision.Decode()
@@ -1207,8 +1217,8 @@ class RandomCrop(ImageTensorOperation):
     Args:
         size (Union[int, sequence]): The output size of the cropped image. The size value(s) must be positive.
             If size is an integer, a square crop of size (size, size) is returned.
-            If size is a sequence of length 2, it should be (height, width).
-        padding (Union[int, sequence], optional): The number of pixels to pad the image
+            If size is a sequence of length 2, an image of size (height, width) will be cropped.
+        padding (Union[int, sequence], optional): The number of pixels to pad each border of the image.
             The padding value(s) must be non-nagetive (default=None).
             If padding is not None, pad image first with padding values.
             If a single number is provided, pad all borders with this value.
@@ -1288,10 +1298,10 @@ class RandomCropDecodeResize(ImageTensorOperation):
     Args:
         size (Union[int, sequence]): The output size of the resized image. The size value(s) must be positive.
             If size is an integer, a square crop of size (size, size) is returned.
-            If size is a sequence of length 2, it should be (height, width).
-        scale (list, tuple, optional): Range [min, max) of respective size of the
+            If size is a sequence of length 2, an image of size (height, width) will be cropped.
+        scale (Union[list, tuple], optional): Range [min, max) of respective size of the
             original size to be cropped, which must be non-negative (default=(0.08, 1.0)).
-        ratio (list, tuple, optional): Range [min, max) of aspect ratio to be
+        ratio (Union[list, tuple], optional): Range [min, max) of aspect ratio to be
             cropped, which must be non-negative (default=(3. / 4., 4. / 3.)).
         interpolation (Inter, optional): Image interpolation mode for resize operator(default=Inter.BILINEAR).
             It can be any of [Inter.BILINEAR, Inter.NEAREST, Inter.BICUBIC, Inter.AREA, Inter.PILCUBIC].
@@ -1312,8 +1322,8 @@ class RandomCropDecodeResize(ImageTensorOperation):
 
     Raises:
         TypeError: If `size` is not of type integer or sequence of integer.
-        TypeError: If `scale` is not of type tuple.
-        TypeError: If `ratio` is not of type tuple.
+        TypeError: If `scale` is not of type tuple or list.
+        TypeError: If `ratio` is not of type tuple or list.
         TypeError: If `interpolation` is not of type :class:`mindspore.dataset.vision.Inter`.
         TypeError: If `max_attempts` is not of type integer.
         ValueError: If `size` is not positive.
@@ -1369,7 +1379,7 @@ class RandomCropWithBBox(ImageTensorOperation):
     Args:
         size (Union[int, sequence]): The output size of the cropped image. The size value(s) must be positive.
             If size is an integer, a square crop of size (size, size) is returned.
-            If size is a sequence of length 2, it should be (height, width).
+            If size is a sequence of length 2, an image of size (height, width) will be cropped.
         padding (Union[int, sequence], optional): The number of pixels to pad the image
             The padding value(s) must be non-nagetive (default=None).
             If padding is not None, first pad image with padding values.
@@ -1476,6 +1486,9 @@ class RandomHorizontalFlip(ImageTensorOperation):
     """
     Randomly flip the input image horizontally with a given probability.
 
+    Note:
+        This operation supports running on Ascend or GPU platforms by Offload.
+
     Args:
         prob (float, optional): Probability of the image being flipped, which must be in range of [0, 1] (default=0.5).
 
@@ -1485,7 +1498,7 @@ class RandomHorizontalFlip(ImageTensorOperation):
         RuntimeError: If given tensor shape is not <H, W> or <H, W, C>.
 
     Supported Platforms:
-        ``CPU``
+        ``CPU`` ``Ascend`` ``GPU``
 
     Examples:
         >>> transforms_list = [c_vision.Decode(), c_vision.RandomHorizontalFlip(0.75)]
@@ -1591,10 +1604,10 @@ class RandomLighting(ImageTensorOperation):
 
 class RandomPosterize(ImageTensorOperation):
     """
-    Reduce the number of bits for each color channel to posterize the input image randomly with a given probability.
+    Reduce the number of bits for each RGB channel to posterize the input image randomly with a given probability.
 
     Args:
-        bits (sequence or int, optional): Range of random posterize to compress image.
+        bits (Union[int, Sequence[int]], optional): Range of random posterize to compress image.
             Bits values must be in range of [1,8], and include at
             least one integer value in the given range. It must be in
             (min, max) or integer format. If min=max, then it is a single fixed
@@ -1634,13 +1647,13 @@ class RandomResizedCrop(ImageTensorOperation):
 
     Args:
         size (Union[int, sequence]): The output size of the resized image. The size value(s) must be positive.
-            If size is an integer, a square crop of size (size, size) is returned.
-            If size is a sequence of length 2, it should be (height, width).
-        scale (list, tuple, optional): Range [min, max) of respective size of the original
+            If size is an integer, a square of size (size, size) will be cropped with this value.
+            If size is a sequence of length 2, an image of size (height, width) will be cropped.
+        scale (Union[list, tuple], optional): Range [min, max) of respective size of the original
             size to be cropped, which must be non-negative (default=(0.08, 1.0)).
-        ratio (list, tuple, optional): Range [min, max) of aspect ratio to be
+        ratio (Union[list, tuple], optional): Range [min, max) of aspect ratio to be
             cropped, which must be non-negative (default=(3. / 4., 4. / 3.)).
-        interpolation (Inter, optional): Image interpolation mode for resize operator (default=Inter.BILINEAR).
+        interpolation (Inter, optional): Method of interpolation (default=Inter.BILINEAR).
             It can be any of [Inter.BILINEAR, Inter.NEAREST, Inter.BICUBIC, Inter.AREA, Inter.PILCUBIC].
 
             - Inter.BILINEAR, means interpolation method is bilinear interpolation.
@@ -1659,9 +1672,9 @@ class RandomResizedCrop(ImageTensorOperation):
 
     Raises:
         TypeError: If `size` is not of type integer or sequence of integer.
-        TypeError: If `scale` is not of type tuple.
-        TypeError: If `ratio` is not of type tuple.
-        TypeError: If `interpolation` is not of type Inter.
+        TypeError: If `scale` is not of type tuple or list.
+        TypeError: If `ratio` is not of type tuple or list.
+        TypeError: If `interpolation` is not of type :class:`mindspore.dataset.vision.Inter`.
         TypeError: If `max_attempts` is not of type integer.
         ValueError: If `size` is not positive.
         ValueError: If `scale` is negative.
@@ -1704,14 +1717,14 @@ class RandomResizedCropWithBBox(ImageTensorOperation):
 
     Args:
         size (Union[int, sequence]): The size of the output image. The size value(s) must be positive.
-            If size is an integer, a square crop of size (size, size) is returned.
-            If size is a sequence of length 2, it should be (height, width).
-        scale (list, tuple, optional): Range (min, max) of respective size of the original
+            If size is an integer, a square of size (size, size) will be cropped with this value.
+            If size is a sequence of length 2, an image of size (height, width) will be cropped.
+        scale (Union[list, tuple], optional): Range (min, max) of respective size of the original
             size to be cropped, which must be non-negative (default=(0.08, 1.0)).
-        ratio (list, tuple, optional): Range (min, max) of aspect ratio to be
+        ratio (Union[list, tuple], optional): Range (min, max) of aspect ratio to be
             cropped, which must be non-negative (default=(3. / 4., 4. / 3.)).
-        interpolation (Inter mode, optional): Image interpolation mode (default=Inter.BILINEAR).
-            It can be any of [Inter.BILINEAR, Inter.NEAREST, Inter.BICUBIC].
+        interpolation (Inter mode, optional): Method of interpolation (default=Inter.BILINEAR).
+            It can be any of [Inter.BILINEAR, Inter.NEAREST, Inter.BICUBIC] .
 
             - Inter.BILINEAR, means interpolation method is bilinear interpolation.
 
@@ -1724,8 +1737,8 @@ class RandomResizedCropWithBBox(ImageTensorOperation):
 
     Raises:
         TypeError: If `size` is not of type integer or sequence of integer.
-        TypeError: If `scale` is not of type tuple.
-        TypeError: If `ratio` is not of type tuple.
+        TypeError: If `scale` is not of type tuple or list.
+        TypeError: If `ratio` is not of type tuple or list.
         TypeError: If `interpolation` is not of type Inter.
         TypeError: If `max_attempts` is not of type integer.
         ValueError: If `size` is not positive.
@@ -1768,9 +1781,8 @@ class RandomResize(ImageTensorOperation):
 
     Args:
         size (Union[int, sequence]): The output size of the resized image. The size value(s) must be positive.
-            If size is an integer, smaller edge of the image will be resized to this value with
-            the same image aspect ratio.
-            If size is a sequence of length 2, it should be (height, width).
+            If size is an integer, a square of size (size, size) will be cropped with this value.
+            If size is a sequence of length 2, an image of size (height, width) will be cropped.
 
     Raises:
         TypeError: If `size` is not of type integer or sequence of integer.
@@ -1809,9 +1821,8 @@ class RandomResizeWithBBox(ImageTensorOperation):
 
     Args:
         size (Union[int, sequence]): The output size of the resized image. The size value(s) must be positive.
-            If size is an integer, smaller edge of the image will be resized to this value with
-            the same image aspect ratio.
-            If size is a sequence of length 2, it should be (height, width).
+            If size is an integer, a square of size (size, size) will be cropped with this value.
+            If size is a sequence of length 2, an image of size (height, width) will be cropped.
 
     Raises:
         TypeError: If `size` is not of type integer or sequence of integer.
@@ -1925,13 +1936,14 @@ class RandomSelectSubpolicy(ImageTensorOperation):
     Choose a random sub-policy from a policy list to be applied on the input image.
 
     Args:
-        policy (list(list(tuple(TensorOp, prob (float))))): List of sub-policies to choose from.
-            A sub-policy is a list of tuples (op, prob), where op is a TensorOp operation and prob is the probability
-            that this op will be applied, and the prob values must be in range [0, 1]. Once a sub-policy is selected,
-            each op within the sub-policy with be applied in sequence according to its probability.
+        policy (list[list[tuple[TensorOperation, float]]]): List of sub-policies to choose from.
+            A sub-policy is a list of tuple[operation, prob], where operation is a data processing operation and prob
+            is the probability that this operation will be applied, and the prob values must be in range [0, 1].
+            Once a sub-policy is selected, each operation within the sub-policy with be applied in sequence according
+            to its probability.
 
     Raises:
-        TypeError: If `policy` contains invalid TensorOp.
+        TypeError: If `policy` contains invalid data processing operations.
 
     Supported Platforms:
         ``CPU``
@@ -1968,18 +1980,21 @@ class RandomSharpness(ImageTensorOperation):
     Adjust the sharpness of the input image by a fixed or random degree. Degree of 0.0 gives a blurred image,
     degree of 1.0 gives the original image, and degree of 2.0 gives a sharpened image.
 
+    Note:
+        This operation supports running on Ascend or GPU platforms by Offload.
+
     Args:
         degrees (Union[list, tuple], optional): Range of random sharpness adjustment degrees,
             which must be non-negative. It should be in (min, max) format. If min=max, then
             it is a single fixed magnitude operation (default = (0.1, 1.9)).
 
     Raises:
-        TypeError : If `degrees` is not a list or a tuple.
+        TypeError : If `degrees` is not of type list or tuple.
         ValueError: If `degrees` is negative.
         ValueError: If `degrees` is in (max, min) format instead of (min, max).
 
     Supported Platforms:
-        ``CPU``
+        ``CPU`` ``Ascend`` ``GPU``
 
     Examples:
         >>> transforms_list = [c_vision.Decode(), c_vision.RandomSharpness(degrees=(0.2, 1.9))]
@@ -2007,8 +2022,8 @@ class RandomSolarize(ImageTensorOperation):
             If min=max, then invert all pixel values above min(max).
 
     Raises:
-        TypeError : If `threshold` is not a tuple.
-        ValueError: If `threshold` is not in range [0, 255].
+        TypeError : If `threshold` is not of type tuple.
+        ValueError: If `threshold` is not in range of [0, 255].
 
     Supported Platforms:
         ``CPU``
@@ -2031,6 +2046,9 @@ class RandomVerticalFlip(ImageTensorOperation):
     """
     Randomly flip the input image vertically with a given probability.
 
+    Note:
+        This operation supports running on Ascend or GPU platforms by Offload.
+
     Args:
         prob (float, optional): Probability of the image being flipped (default=0.5).
 
@@ -2040,7 +2058,7 @@ class RandomVerticalFlip(ImageTensorOperation):
         RuntimeError: If given tensor shape is not <H, W> or <H, W, C>.
 
     Supported Platforms:
-        ``CPU``
+        ``CPU`` ``Ascend`` ``GPU``
 
     Examples:
         >>> transforms_list = [c_vision.Decode(), c_vision.RandomVerticalFlip(0.25)]
@@ -2090,6 +2108,9 @@ class Rescale(ImageTensorOperation):
     Rescale the input image with the given rescale and shift. This operator will rescale the input image
     with: output = image * rescale + shift.
 
+    Note:
+        This operation supports running on Ascend or GPU platforms by Offload.
+
     Args:
         rescale (float): Rescale factor.
         shift (float): Shift factor.
@@ -2099,7 +2120,7 @@ class Rescale(ImageTensorOperation):
         TypeError: If `shift` is not of type float.
 
     Supported Platforms:
-        ``CPU``
+        ``CPU`` ``Ascend`` ``GPU``
 
     Examples:
         >>> transforms_list = [c_vision.Decode(), c_vision.Rescale(1.0 / 255.0, -1.0)]
@@ -2122,9 +2143,8 @@ class Resize(ImageTensorOperation):
 
     Args:
         size (Union[int, sequence]): The output size of the resized image. The size value(s) must be positive.
-            If size is an integer, the smaller edge of the image will be resized to this value with
-            the same image aspect ratio.
-            If size is a sequence of length 2, it should be (height, width).
+            If size is an integer, a square of size (size, size) will be cropped with this value.
+            If size is a sequence of length 2, an image of size (height, width) will be cropped.
         interpolation (Inter, optional): Image interpolation mode (default=Inter.LINEAR).
             It can be any of [Inter.LINEAR, Inter.NEAREST, Inter.BICUBIC, Inter.AREA, Inter.PILCUBIC].
 
@@ -2177,7 +2197,7 @@ class ResizeWithBBox(ImageTensorOperation):
             If size is an integer, smaller edge of the image will be resized to this value with
             the same image aspect ratio.
             If size is a sequence of length 2, it should be (height, width).
-        interpolation (Inter mode, optional): Image interpolation mode (default=Inter.LINEAR).
+        interpolation (Inter, optional): Image interpolation mode (default=Inter.LINEAR).
             It can be any of [Inter.LINEAR, Inter.NEAREST, Inter.BICUBIC].
 
             - Inter.LINEAR, means interpolation method is bilinear interpolation.
@@ -2247,13 +2267,11 @@ class Rotate(ImageTensorOperation):
     Args:
         degrees (Union[int, float]): Rotation degrees.
 
-        resample (Inter mode, optional): An optional resampling filter (default=Inter.NEAREST).
+        resample (Inter, optional): An optional resampling filter (default=Inter.NEAREST).
             It can be any of [Inter.BILINEAR, Inter.NEAREST, Inter.BICUBIC].
 
             - Inter.BILINEAR, means resample method is bilinear interpolation.
-
             - Inter.NEAREST, means resample method is nearest-neighbor interpolation.
-
             - Inter.BICUBIC, means resample method is bicubic interpolation.
 
         expand (bool, optional):  Optional expansion flag (default=False). If set to True, expand the output
@@ -2268,9 +2286,9 @@ class Rotate(ImageTensorOperation):
             The fill_value values must be in range [0, 255] (default=0).
 
     Raises:
-        TypeError: If `degrees` is not of type integer, float or sequence.
+        TypeError: If `degrees` is not of type integer or float.
         TypeError: If `resample` is not of type Inter.
-        TypeError: If `expand` is not of type boolean.
+        TypeError: If `expand` is not of type bool.
         TypeError: If `center` is not of type tuple.
         TypeError: If `fill_value` is not of type integer or tuple of integer.
         ValueError: If `fill_value` is not in range [0, 255].
@@ -2374,18 +2392,18 @@ class SoftDvppDecodeRandomCropResizeJpeg(ImageTensorOperation):
     Args:
         size (Union[int, sequence]): The size of the output image. The size value(s) must be positive.
             If size is an integer, a square crop of size (size, size) is returned.
-            If size is a sequence of length 2, it should be (height, width).
-        scale (list, tuple, optional): Range [min, max) of respective size of the
+            If size is a sequence of length 2, an image of size (height, width) will be cropped.
+        scale (Union[list, tuple], optional): Range [min, max) of respective size of the
             original size to be cropped, which must be non-negative (default=(0.08, 1.0)).
-        ratio (list, tuple, optional): Range [min, max) of aspect ratio to be
+        ratio (Union[list, tuple], optional): Range [min, max) of aspect ratio to be
             cropped, which must be non-negative (default=(3. / 4., 4. / 3.)).
         max_attempts (int, optional): The maximum number of attempts to propose a valid crop_area (default=10).
             If exceeded, fall back to use center_crop instead. The max_attempts value must be positive.
 
     Raises:
         TypeError: If `size` is not of type integer or sequence of integer.
-        TypeError: If `scale` is not of type tuple.
-        TypeError: If `ratio` is not of type tuple.
+        TypeError: If `scale` is not of type tuple or list.
+        TypeError: If `ratio` is not of type tuple or list.
         TypeError: If `max_attempts` is not of type integer.
         ValueError: If `size` is not positive.
         ValueError: If `scale` is negative.
@@ -2436,7 +2454,7 @@ class SoftDvppDecodeResizeJpeg(ImageTensorOperation):
         size (Union[int, sequence]): The output size of the resized image. The size value(s) must be positive.
             If size is an integer, smaller edge of the image will be resized to this value with
             the same image aspect ratio.
-            If size is a sequence of length 2, it should be (height, width).
+            If size is a sequence of length 2, an image of size (height, width) will be cropped.
 
     Raises:
         TypeError: If `size` is not of type integer or sequence of integer.
@@ -2472,11 +2490,13 @@ class UniformAugment(ImageTensorOperation):
     Perform randomly selected augmentation on input image.
 
     Args:
-        transforms: List of C++ operations (Python operations are not accepted).
+        transforms (TensorOperation): C++ transformation operation to be applied on random selection
+            of bounding box regions of a given image (Python operations are not accepted).
         num_ops (int, optional): Number of operations to be selected and applied, which must be positive (default=2).
 
     Raises:
-        TypeError: If `transforms` contains uncallable Python object.
+        TypeError: If `transform` is not an image processing operation
+            in :class:`mindspore.dataset.vision.c_transforms`.
         TypeError: If `num_ops` is not of type integer.
         ValueError: If `num_ops` is not positive.
 

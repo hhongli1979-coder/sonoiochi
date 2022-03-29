@@ -14,8 +14,8 @@
  * limitations under the License.
 */
 
-#ifndef MINDSPORE_CCSRC_BACKEND_OPTIMIZER_SOMAS_SOMAS_SOLVER_ALG_H_
-#define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_SOMAS_SOMAS_SOLVER_ALG_H_
+#ifndef MINDSPORE_CCSRC_BACKEND_COMMON_SOMAS_SOMAS_SOLVER_ALG_H_
+#define MINDSPORE_CCSRC_BACKEND_COMMON_SOMAS_SOMAS_SOLVER_ALG_H_
 
 #include <algorithm>
 #include <cassert>
@@ -44,7 +44,7 @@ namespace somas {
 class Interval {
  public:
   Interval() { m_a_ = m_b_ = 0; }
-  explicit Interval(SomasSolverTensorDescPtr t) {
+  explicit Interval(const SomasSolverTensorDescPtr &t) {
     m_a_ = t->offset_;
     m_b_ = m_a_ + t->size_;
   }
@@ -54,8 +54,8 @@ class Interval {
   }
   ~Interval() = default;
 
-  bool intersect(const Interval &i) { return (in(i.m_a_) || in(i.m_b_)); }
-  bool in(const size_t &a) { return ((a > m_a_) && (a < m_b_)); }
+  bool intersect(const Interval &i) const { return (in(i.m_a_) || in(i.m_b_)); }
+  bool in(const size_t &a) const { return ((a > m_a_) && (a < m_b_)); }
   Interval intersection(const Interval &i) {
     if (m_a_ < i.m_a_)
       return Interval(m_a_, i.m_b_);
@@ -68,9 +68,12 @@ class Interval {
   }
   size_t &lb() { return m_a_; }
   size_t &ub() { return m_b_; }
-  bool contains(size_t width) { return (m_b_ - m_a_) >= width; }
-  bool contains(const Interval &a) { return ((a.m_a_ >= m_a_) && (a.m_b_ <= m_b_)); }
+  bool contains(size_t width) const { return (m_b_ - m_a_) >= width; }
+  bool contains(const Interval &a) const { return ((a.m_a_ >= m_a_) && (a.m_b_ <= m_b_)); }
   Interval &operator=(const Interval &in) {
+    if (this == &in) {
+      return *this;
+    }
     m_a_ = in.m_a_;
     m_b_ = in.m_b_;
     return *this;
@@ -101,6 +104,9 @@ class BlockTensor {
   ~BlockTensor() = default;
 
   BlockTensor &operator=(const BlockTensor &bt) {
+    if (this == &bt) {
+      return *this;
+    }
     m_bre_allocate_ = bt.m_bre_allocate_;
     m_current_sol_ = 0;
     m_start_tensor_ = bt.m_start_tensor_;
@@ -134,7 +140,7 @@ class FootPrint : public std::enable_shared_from_this<FootPrint> {
   std::shared_ptr<FootPrint> &Next() { return m_foot_print_next_; }
   vector<BlockTensor *> &getStarts() { return m_starts_; }
   void Destroy();
-  const size_t getOffset() { return m_offset_; }
+  const size_t getOffset() const { return m_offset_; }
   void setOffset(const size_t &offset) { m_offset_ = offset; }
   bool findOffset(const std::vector<DynamicBitSet> *constraints, const BlockTensor &block, size_t *offset);
   void Merge(vector<Interval> *l_interval, stack<Interval> *l_merged);
@@ -168,4 +174,4 @@ class FastHeuristic {
 }  // namespace somas
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CCSRC_BACKEND_OPTIMIZER_SOMAS_SOMAS_SOLVER_ALG_H_
+#endif  // MINDSPORE_CCSRC_BACKEND_COMMON_SOMAS_SOMAS_SOLVER_ALG_H_

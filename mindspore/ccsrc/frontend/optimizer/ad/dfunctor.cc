@@ -32,7 +32,7 @@
 #include "pipeline/jit/action.h"
 #include "pipeline/jit/parse/resolve.h"
 #include "pipeline/pynative/pynative_execute.h"
-#include "debug/anf_ir_dump.h"
+#include "include/common/debug/anf_ir_dump.h"
 
 namespace mindspore {
 namespace ad {
@@ -368,7 +368,6 @@ AdjointPtr DFunctor::MapMorphism(const AnfNodePtr &morph) {
     auto grad_exec = pynative_exec->grad_executor();
     if (grad_exec->eliminate_forward()) {
       PynativeDFunctor::ReplaceEquivdout(k_app, cnode_morph);
-      cnode_morph->clear_inputs_value();
     }
   }
 

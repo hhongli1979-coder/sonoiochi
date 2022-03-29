@@ -16,17 +16,23 @@
 
 #ifndef MINDSPORE_LITE_SRC_RUNTIME_NUMA_ADAPTER_H_
 #define MINDSPORE_LITE_SRC_RUNTIME_NUMA_ADAPTER_H_
-#include <numa.h>
+#include <cstdint>
 #include <cstddef>
+#include <memory>
+#include <unordered_map>
 #include <vector>
 
 namespace mindspore {
 namespace numa {
+struct bitmask {
+  uint64_t size;
+  uint64_t *maskp;
+};
+
 struct NUMAInterface {
   int (*numa_available)(void);
   int (*numa_num_configured_nodes)(void);
   int (*numa_num_task_cpus)();
-  int (*numa_node_to_cpus)(int node, struct bitmask *mask);
   struct bitmask *(*numa_allocate_nodemask)(void);
   struct bitmask *(*numa_bitmask_clearall)(struct bitmask *);
   struct bitmask *(*numa_bitmask_setbit)(struct bitmask *, unsigned int);
@@ -44,13 +50,14 @@ struct MemoryInfo {
 
 class NUMAAdapter {
  public:
-  static NUMAAdapter *GetInstance() {
-    static NUMAAdapter instance;
-    return &instance;
+  static std::shared_ptr<NUMAAdapter> GetInstance() {
+    static std::shared_ptr<NUMAAdapter> instance = std::make_shared<NUMAAdapter>();
+    return instance;
   }
 
-  virtual ~NUMAAdapter();
-  inline bool Available() const { return false; }
+  NUMAAdapter();
+  ~NUMAAdapter();
+  inline bool Available() const { return available_; }
   void Bind(int node_id);
   void *Malloc(int node_id, size_t size);
   void Free(void *data, size_t size);
@@ -60,11 +67,10 @@ class NUMAAdapter {
   MemoryInfo GetNodeSize(int node_id);
 
  private:
-  NUMAAdapter();
-
   void *handle_;  // numa.so handle
   bool available_ = false;
   NUMAInterface numa_interfaces_;
+  std::unordered_map<int, std::vector<int>> node_cpu_list_;
 };
 }  // namespace numa
 }  // namespace mindspore

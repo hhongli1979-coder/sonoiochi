@@ -17,7 +17,7 @@
 #include "common/common_test.h"
 #include "mindspore/lite/src/runtime/kernel/arm/fp32/l2_norm_fp32.h"
 #include "src/kernel_registry.h"
-#include "src/lite_kernel.h"
+#include "src/kernel_exec.h"
 
 namespace mindspore {
 class TestL2NormFp32 : public mindspore::CommonTest {
@@ -37,7 +37,7 @@ class TestL2NormFp32 : public mindspore::CommonTest {
   kernel::KernelKey desc = {kernel::KERNEL_ARCH::kCPU, kNumberTypeFloat32, schema::PrimitiveType_Resize};
   lite::InnerContext ctx_ = lite::InnerContext();
   kernel::KernelCreator creator_ = nullptr;
-  kernel::InnerKernel *kernel_ = nullptr;
+  kernel::LiteKernel *kernel_ = nullptr;
 };
 
 void TestL2NormFp32::TearDown() {

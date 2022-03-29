@@ -37,13 +37,16 @@ SET(DE_UT_SRCS
         c_api_dataset_imdb_test.cc
         c_api_dataset_iterator_test.cc
         c_api_dataset_iwslt_test.cc
+        c_api_dataset_kitti_test.cc
         c_api_dataset_kmnist_test.cc
+        c_api_dataset_lfw_test.cc
         c_api_dataset_libri_tts.cc
         c_api_dataset_lj_speech_test.cc
         c_api_dataset_lsun_test.cc
         c_api_dataset_manifest_test.cc
         c_api_dataset_minddata_test.cc
         c_api_dataset_multi30k_test.cc
+        c_api_dataset_omniglot_test.cc
         c_api_dataset_ops_test.cc
         c_api_dataset_penn_treebank_test.cc
         c_api_dataset_photo_tour_test.cc
@@ -160,6 +163,8 @@ SET(DE_UT_SRCS
         rgba_to_bgr_op_test.cc
         rgba_to_rgb_op_test.cc
         schema_test.cc
+        skip_first_epoch_sampler_test.cc
+        skip_pushdown_optimization_pass_test.cc
         slice_op_test.cc
         sliding_window_op_test.cc
         solarize_op_test.cc

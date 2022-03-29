@@ -18,7 +18,7 @@
 #define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_SOFTMAX_H_
 
 #include <vector>
-#include "src/inner_kernel.h"
+#include "src/lite_kernel.h"
 #include "src/runtime/kernel/arm/base/softmax_base.h"
 
 namespace mindspore::kernel {
@@ -37,6 +37,9 @@ class SoftmaxCPUKernel : public SoftmaxBaseCPUKernel {
   int ReSize() override;
   int Run() override;
   int DoSoftmaxLastAxis(int task_id);
+#ifdef DYNAMIC_THREAD_DISTRIBUTE
+  int UpdateThreadNumPass();
+#endif
 
  private:
   float *sum_data_ = nullptr;

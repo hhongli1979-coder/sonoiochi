@@ -22,16 +22,14 @@
 
 #include "ops/accumulate_n_v2.h"
 #include "ops/op_utils.h"
+#include "utils/check_convert_utils.h"
+#include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
 namespace {
 abstract::ShapePtr AccumulateNV2InferShape(const PrimitivePtr &primitive,
                                            const std::vector<AbstractBasePtr> &input_args) {
-  MS_EXCEPTION_IF_NULL(primitive);
-  if (!input_args[0]->isa<abstract::AbstractTuple>() && !input_args[0]->isa<abstract::AbstractList>()) {
-    MS_EXCEPTION(TypeError) << "The input of AccumulateNV2 must be list or tuple of tensors.";
-  }
   auto elements = input_args[0]->isa<abstract::AbstractTuple>()
                     ? input_args[0]->cast<abstract::AbstractTuplePtr>()->elements()
                     : input_args[0]->cast<abstract::AbstractListPtr>()->elements();
@@ -47,14 +45,15 @@ abstract::ShapePtr AccumulateNV2InferShape(const PrimitivePtr &primitive,
       const auto &shape_0_vec = shape_0->cast<abstract::ShapePtr>()->shape();
       if ((shape_vec == ShapeVector({1}) && shape_0_vec == ShapeVector()) ||
           (shape_vec == ShapeVector() && shape_0_vec == ShapeVector({1}))) {
-        MS_LOG(DEBUG) << primitive->name() << "Shape of input[" << i << "]: " << shape->ToString()
-                      << " are consistent with the shape of input[0]" << shape_0->ToString();
+        MS_LOG(DEBUG) << "For '" << primitive->name() << "', Shape of input[" << i << "]: " << shape->ToString()
+                      << " are consistent with the shape of input[0]: " << shape_0->ToString();
         continue;
       }
     }
     if (*shape != *shape_0) {
-      MS_EXCEPTION(ValueError) << primitive->name() << "Shape of input[" << i << "]: " << shape->ToString()
-                               << " are not consistent with the shape of input[0]" << shape_0->ToString();
+      MS_EXCEPTION(ValueError) << "For '" << primitive->name() << "', Shape of input[" << i
+                               << "]: " << shape->ToString()
+                               << " are not consistent with the shape of input[0]: " << shape_0->ToString();
     }
   }
   auto in_shape = element0_shape_map[kShape];
@@ -64,11 +63,7 @@ abstract::ShapePtr AccumulateNV2InferShape(const PrimitivePtr &primitive,
 }
 
 TypePtr AccumulateNV2InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
-  MS_EXCEPTION_IF_NULL(prim);
   auto prim_name = prim->name();
-  if (!input_args[0]->isa<abstract::AbstractTuple>() && !input_args[0]->isa<abstract::AbstractList>()) {
-    MS_EXCEPTION(TypeError) << "The input of AccumulateNV2 must be list or tuple of tensors.";
-  }
   auto elements = input_args[0]->isa<abstract::AbstractTuple>()
                     ? input_args[0]->cast<abstract::AbstractTuplePtr>()->elements()
                     : input_args[0]->cast<abstract::AbstractListPtr>()->elements();
@@ -90,10 +85,14 @@ TypePtr AccumulateNV2InferType(const PrimitivePtr &prim, const std::vector<Abstr
 }
 }  // namespace
 
+MIND_API_BASE_IMPL(AccumulateNV2, PrimitiveC, BaseOperator);
 AbstractBasePtr AccumulateNV2Infer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                    const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
+  if (!input_args[0]->isa<abstract::AbstractTuple>() && !input_args[0]->isa<abstract::AbstractList>()) {
+    MS_EXCEPTION(TypeError) << "For '" << prim_name << "', the input data type must be list or tuple of tensors.";
+  }
   (void)CheckAndConvertUtils::CheckInteger("input number", SizeToLong(input_args.size()), kGreaterEqual, 1, prim_name);
   for (const auto &item : input_args) {
     MS_EXCEPTION_IF_NULL(item);

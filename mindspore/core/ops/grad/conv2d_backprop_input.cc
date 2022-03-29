@@ -21,13 +21,16 @@
 #include <set>
 
 #include "ops/grad/conv2d_backprop_input.h"
+#include "utils/check_convert_utils.h"
+#include "ops/op_utils.h"
+#include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
 namespace {
-constexpr size_t kDoutIndex = 0;
-constexpr size_t kInputIndex = 1;
-constexpr size_t kSizeIndex = 2;
+constexpr size_t kConv2DBackpropInputDoutIndex = 0;
+constexpr size_t kConv2DBackpropInputInputIndex = 1;
+constexpr size_t kConv2DBackpropInputSizeIndex = 2;
 
 void SetPadList(const PrimitivePtr &primitive, const std::vector<int64_t> &dout_shape_norm,
                 const std::vector<int64_t> &x_size_v) {
@@ -41,6 +44,7 @@ void SetPadList(const PrimitivePtr &primitive, const std::vector<int64_t> &dout_
     CheckAndConvertUtils::CheckIntOrTupleInt("attribute[dilation]", primitive->GetAttr(kDilation), prim_name);
   // default pad mode is valid
   auto attr_pad_list_prt = primitive->GetAttr(kPadList);
+  MS_EXCEPTION_IF_NULL(attr_pad_list_prt);
   int64_t pad_mode;
   CheckAndConvertUtils::GetPadModEnumValue(primitive->GetAttr(kPadMode), &pad_mode, true);
   ShapeVector pad_list = {0, 0, 0, 0};
@@ -86,7 +90,7 @@ abstract::ShapePtr Conv2DBackpropInputInferShape(const PrimitivePtr &primitive,
   auto prim_name = primitive->name();
   std::vector<int64_t> out_shape;
   abstract::ShapePtr ret_shape;
-  auto input_size = input_args[kSizeIndex];
+  auto input_size = input_args[kConv2DBackpropInputSizeIndex];
   auto input_size_v = input_size->BuildValue();
   MS_EXCEPTION_IF_NULL(input_size_v);
 
@@ -95,7 +99,7 @@ abstract::ShapePtr Conv2DBackpropInputInferShape(const PrimitivePtr &primitive,
       out_shape = CheckAndConvertUtils::CheckTensorIntValue("input x size", input_size_v, prim_name);
       ret_shape = std::make_shared<abstract::Shape>(out_shape);
     } else {
-      auto shape_ptr = CheckAndConvertUtils::GetTensorInputShape(prim_name, input_args, kSizeIndex);
+      auto shape_ptr = CheckAndConvertUtils::GetTensorInputShape(prim_name, input_args, kConv2DBackpropInputSizeIndex);
       MS_EXCEPTION_IF_NULL(shape_ptr);
       auto shape_shape = shape_ptr->shape();
       if (shape_shape.size() != 1) {
@@ -137,7 +141,8 @@ abstract::ShapePtr Conv2DBackpropInputInferShape(const PrimitivePtr &primitive,
     MS_EXCEPTION(TypeError) << "The primitive[" << prim_name << "]'s input[x size] must be a tuple or Tensor, "
                             << "but got " << size_type->ToString();
   }
-  auto dout_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kDoutIndex]->BuildShape())[kShape];
+  auto dout_shape =
+    CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kConv2DBackpropInputDoutIndex]->BuildShape())[kShape];
 
   auto format = CheckAndConvertUtils::GetAndCheckFormat(primitive->GetAttr(kFormat));
   ShapeVector tmp_shape = {dout_shape[0], dout_shape[2], dout_shape[3], dout_shape[1]};
@@ -152,12 +157,14 @@ TypePtr Conv2DBackpropInputInferType(const PrimitivePtr &prim, const std::vector
   // check
   std::map<std::string, TypePtr> types;
   // todo: check input_sizes
-  (void)types.emplace("x", input_args[kInputIndex]->BuildType());
-  (void)types.emplace("doutput", input_args[kDoutIndex]->BuildType());
+  (void)types.emplace("x", input_args[kConv2DBackpropInputInputIndex]->BuildType());
+  (void)types.emplace("doutput", input_args[kConv2DBackpropInputDoutIndex]->BuildType());
   std::set<TypePtr> valid_x_type = {kInt8, kInt32, kFloat16, kFloat32};
   return CheckAndConvertUtils::CheckTensorTypeSame(types, valid_x_type, prim_name);
 }
 }  // namespace
+
+MIND_API_BASE_IMPL(Conv2DBackpropInput, PrimitiveC, BaseOperator);
 AbstractBasePtr Conv2DBackpropInputInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                          const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
@@ -192,19 +199,20 @@ void Conv2DBackpropInput::Init(int64_t out_channel, const std::vector<int64_t> &
 
 void Conv2DBackpropInput::set_out_channel(int64_t out_channel) {
   (void)AddAttr(kOutChannel,
-                MakeValue(CheckAndConvertUtils::CheckInteger(kOutChannel, out_channel, kGreaterThan, 0, name())));
+                api::MakeValue(CheckAndConvertUtils::CheckInteger(kOutChannel, out_channel, kGreaterThan, 0, name())));
 }
 
 void Conv2DBackpropInput::set_kernel_size(const std::vector<int64_t> &kernel_size) {
-  (void)AddAttr(kKernelSize, MakeValue(CheckAndConvertUtils::CheckPositiveVector(kKernelSize, kernel_size, name())));
+  (void)AddAttr(kKernelSize,
+                api::MakeValue(CheckAndConvertUtils::CheckPositiveVector(kKernelSize, kernel_size, name())));
 }
 
 void Conv2DBackpropInput::set_stride(const std::vector<int64_t> &stride) {
-  (void)AddAttr(kStride, MakeValue(CheckAndConvertUtils::CheckPositiveVector(kStride, stride, name())));
+  (void)AddAttr(kStride, api::MakeValue(CheckAndConvertUtils::CheckPositiveVector(kStride, stride, name())));
 }
 
 void Conv2DBackpropInput::set_dilation(const std::vector<int64_t> &dilation) {
-  (void)AddAttr(kDilation, MakeValue(CheckAndConvertUtils::CheckPositiveVector(kDilation, dilation, name())));
+  (void)AddAttr(kDilation, api::MakeValue(CheckAndConvertUtils::CheckPositiveVector(kDilation, dilation, name())));
 }
 
 void Conv2DBackpropInput::set_pad_mode(const PadMode &pad_mode) {
@@ -217,30 +225,30 @@ void Conv2DBackpropInput::set_pad_mode(const PadMode &pad_mode) {
     CheckAndConvertUtils::Check(kPad, pad, kEqual, {0, 0, 0, 0}, name());
   }
   int64_t swi = pad_mode;
-  (void)AddAttr(kPadMode, MakeValue(swi));
+  (void)AddAttr(kPadMode, api::MakeValue(swi));
 }
 
 void Conv2DBackpropInput::set_pad(const std::vector<int64_t> &pad) {
   const int64_t pad_size = 4;
   (void)CheckAndConvertUtils::CheckInteger("pad_size", SizeToLong(pad.size()), kEqual, pad_size, name());
-  (void)AddAttr(kPad, MakeValue(CheckAndConvertUtils::CheckPositiveVector(kPad, pad, name())));
+  (void)AddAttr(kPad, api::MakeValue(CheckAndConvertUtils::CheckPositiveVector(kPad, pad, name())));
 }
 
 void Conv2DBackpropInput::set_mode(int64_t mode) {
-  (void)AddAttr(kMode, MakeValue(CheckAndConvertUtils::CheckInteger(kMode, mode, kEqual, 1, name())));
+  (void)AddAttr(kMode, api::MakeValue(CheckAndConvertUtils::CheckInteger(kMode, mode, kEqual, 1, name())));
 }
 
 void Conv2DBackpropInput::set_group(int64_t group) {
-  (void)AddAttr(kGroup, MakeValue(CheckAndConvertUtils::CheckInteger(kGroup, group, kGreaterThan, 0, name())));
+  (void)AddAttr(kGroup, api::MakeValue(CheckAndConvertUtils::CheckInteger(kGroup, group, kGreaterThan, 0, name())));
 }
 
 void Conv2DBackpropInput::set_format(const Format &format) {
   int64_t f = format;
-  (void)AddAttr(kFormat, MakeValue(f));
+  (void)AddAttr(kFormat, api::MakeValue(f));
 }
 
 void Conv2DBackpropInput::set_pad_list(const std::vector<int64_t> &pad_list) {
-  (void)this->AddAttr(kPadList, MakeValue(pad_list));
+  (void)this->AddAttr(kPadList, api::MakeValue(pad_list));
 }
 
 int64_t Conv2DBackpropInput::get_out_channel() const {

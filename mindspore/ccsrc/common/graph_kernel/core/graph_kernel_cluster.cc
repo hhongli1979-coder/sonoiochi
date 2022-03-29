@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -27,15 +27,12 @@
 #include "utils/anf_utils.h"
 #include "utils/ms_context.h"
 #include "utils/file_utils.h"
-#include "utils/context/graph_kernel_flags.h"
-#include "backend/common/pass/getitem_tuple.h"
+#include "include/common/utils/context/graph_kernel_flags.h"
 #include "common/graph_kernel/core/graph_kernel_callback.h"
 #include "common/graph_kernel/core/graph_kernel_utils.h"
 #include "common/graph_kernel/core/graph_builder.h"
 
 namespace mindspore::graphkernel {
-using opt::GetitemTuple;
-
 std::vector<PrimitivePtr> GraphKernelCluster::GetClusterableOpList() {
   std::vector<OpWithLevel> clusterable_ops_with_level = {
     // all target
@@ -101,6 +98,7 @@ std::vector<PrimitivePtr> GraphKernelCluster::GetClusterableOpList() {
     {kGPUDevice, OpLevel_0, prim::kPrimSin},
     {kGPUDevice, OpLevel_0, prim::kPrimStridedSlice},
     {kGPUDevice, OpLevel_1, prim::kPrimCumSum},
+    {kGPUDevice, OpLevel_1, prim::kPrimOneHot},
     // cpu
     {kCPUDevice, OpLevel_0, prim::kPrimLogicalNot},
     {kCPUDevice, OpLevel_0, prim::kPrimMod},
@@ -110,8 +108,9 @@ std::vector<PrimitivePtr> GraphKernelCluster::GetClusterableOpList() {
     {kCPUDevice, OpLevel_0, prim::kPrimLessEqual},
   };
   const auto &flags = GraphKernelFlags::GetInstance();
-  return GkUtils::GetValidOps(clusterable_ops_with_level, flags.fusion_ops_level, flags.enable_cluster_ops_only,
-                              flags.enable_cluster_ops, flags.disable_cluster_ops);
+  auto ops = GkUtils::GetValidOps(clusterable_ops_with_level, flags.fusion_ops_level, flags.enable_cluster_ops_only,
+                                  flags.enable_cluster_ops, flags.disable_cluster_ops);
+  return GkUtils::FilterExcludedOps(ops);
 }
 
 bool GraphKernelCluster::IsClusterableOp(const AnfNodePtr &node) {
@@ -372,7 +371,8 @@ bool GraphKernelCluster::Process(const FuncGraphPtr &func_graph) {
       continue;
     }
     auto candidates = FindCandidates(IntToSize(i));
-    CircleChecker(graph_).RemoveCircle(&candidates);
+    CircleChecker circle_checker(graph_);
+    circle_checker.RemoveCircle(&candidates);
     RemoveWildGetitem(&candidates);
     if (candidates.empty()) continue;
     // merge candidates into one cluster
@@ -405,8 +405,6 @@ void GraphKernelCluster::CreateFuncGraph(const FuncGraphPtr &func_graph, const s
   (void)std::transform(nodes_id.begin(), nodes_id.end(), std::back_inserter(old_nodes),
                        [this](size_t id) { return this->nodes_[id]; });
   auto new_node = ReplaceNodesWithGraphKernelNode(old_nodes, func_graph, "fusion");
-  std::shared_ptr<Pass> eliminate_getitem_pass = std::make_shared<GetitemTuple>();
-  (void)eliminate_getitem_pass->Run(GetCNodeFuncGraph(new_node));
   if (GraphKernelFlags::GetInstance().dump_as_text) {
     DumpClusterInfo(old_nodes, new_node);
   }

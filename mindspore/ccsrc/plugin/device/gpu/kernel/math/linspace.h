@@ -47,18 +47,19 @@ class LinSpaceGpuKernelMod : public NativeGpuKernelMod {
   }
 
   bool Init(const CNodePtr &kernel_node) override {
-    auto kernel_name = AnfAlgo::GetCNodeName(kernel_node);
-    size_t input_num = AnfAlgo::GetInputTensorNum(kernel_node);
+    auto kernel_name = common::AnfAlgo::GetCNodeName(kernel_node);
+    size_t input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
+    kernel_node_ = kernel_node;
     if (input_num != 3) {
       MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of inputs should be 3, but got " << input_num;
     }
-    size_t output_num = AnfAlgo::GetOutputTensorNum(kernel_node);
+    size_t output_num = common::AnfAlgo::GetOutputTensorNum(kernel_node);
     if (output_num != 1) {
       MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the number of outputs should be 1, but got " << output_num;
     }
-    auto input_1 = AnfAlgo::GetInputRealDeviceShapeIfExist(kernel_node, 0);
-    auto input_2 = AnfAlgo::GetInputRealDeviceShapeIfExist(kernel_node, 1);
-    auto value_count = AnfAlgo::GetOutputRealDeviceShapeIfExist(kernel_node, 0);
+    auto input_1 = AnfAlgo::GetInputDeviceShapeAdaptively(kernel_node, 0);
+    auto input_2 = AnfAlgo::GetInputDeviceShapeAdaptively(kernel_node, 1);
+    auto value_count = AnfAlgo::GetOutputDeviceShapeAdaptively(kernel_node, 0);
     is_null_input_ = CHECK_SHAPE_NULL(input_1, kernel_name, "start") ||
                      CHECK_SHAPE_NULL(input_2, kernel_name, "stop") ||
                      CHECK_SHAPE_NULL(value_count, kernel_name, "output");

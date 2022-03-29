@@ -14,8 +14,8 @@
  * limitations under the License.
 */
 
-#ifndef MINDSPORE_CCSRC_BACKEND_OPTIMIZER_SOMAS_SOMAS_H_
-#define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_SOMAS_SOMAS_H_
+#ifndef MINDSPORE_CCSRC_BACKEND_COMMON_SOMAS_SOMAS_H_
+#define MINDSPORE_CCSRC_BACKEND_COMMON_SOMAS_SOMAS_H_
 
 #include <map>
 #include <memory>
@@ -31,6 +31,7 @@
 #include "backend/common/somas/somas_stream.h"
 #include "backend/common/somas/somas_parameter.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
+#include "include/common/utils/anfalgo.h"
 #include "backend/common/session/kernel_graph.h"
 
 namespace mindspore {
@@ -41,10 +42,10 @@ class Somas {
   Somas() = default;
   Somas(const Somas &) = delete;
   Somas &operator=(const Somas &) = delete;
-  ~Somas() = default;
+  ~Somas() { mem_base_addr_ = nullptr; }
 
   bool Allocate(const session::KernelGraph *graph);
-  size_t GetTotalMemSize() { return mem_offset_; }
+  const size_t GetTotalMemSize() const { return mem_offset_; }
   void set_mem_base_addr(uint8_t *mem_base_addr) { mem_base_addr_ = mem_base_addr; }
   uint8_t *GetNodeOutputPtr(const AnfNodePtr &node, size_t index) const;
   uint8_t *GetNodeWorkSpacePtr(const AnfNodePtr &node, size_t index) const;
@@ -56,7 +57,7 @@ class Somas {
 
   static bool NodeSort(const SomasNodePtr &node1, const SomasNodePtr &node2);
 #ifndef ENABLE_SECURITY
-  void ConvertToProfilingNode(uint32_t graph_id);
+  void ConvertToProfilingNode(uint32_t graph_id) const;
 #endif
 
  private:
@@ -166,9 +167,11 @@ class Somas {
   bool CalcSomasModelHash(const session::KernelGraph *graph);
   void UpdateInputTensor(SomasNodePtr node, SomasNodePtr pre_somas_node, SomasTensorPtr input_somas_tensor) const;
   bool LoadSomasCache(const session::KernelGraph *graph);
+  SomasStreamPtr GetSomasStream(size_t stream_id) const;
+  SomasNodePtr GetSomasNode(size_t node_id) const;
 };
 
 using SomasPtr = std::shared_ptr<Somas>;
 }  // namespace somas
 }  // namespace mindspore
-#endif  // MINDSPORE_CCSRC_BACKEND_OPTIMIZER_SOMAS_SOMAS_H_
+#endif  // MINDSPORE_CCSRC_BACKEND_COMMON_SOMAS_SOMAS_H_

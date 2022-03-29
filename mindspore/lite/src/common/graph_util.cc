@@ -17,6 +17,7 @@
 #include <fstream>
 #include <sstream>
 #include <utility>
+#include <deque>
 #include "src/common/graph_util.h"
 #include "src/common/utils.h"
 #include "src/common/log_adapter.h"
@@ -91,6 +92,11 @@ bool IsPackedOp(int op_type) {
   static const std::vector<int> packed_ops = {schema::PrimitiveType_Conv2DFusion,
                                               schema::PrimitiveType_Conv2dTransposeFusion,
                                               schema::PrimitiveType_FullConnection, schema::PrimitiveType_MatMulFusion};
+  return IsContain(packed_ops, op_type);
+}
+
+bool IsShareConstOp(int op_type) {
+  static const std::vector<int> packed_ops = {schema::PrimitiveType_Gather};
   return IsContain(packed_ops, op_type);
 }
 }  // namespace lite

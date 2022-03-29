@@ -15,12 +15,13 @@
  */
 
 #include "ops/grad/asinh_grad.h"
+#include "utils/check_convert_utils.h"
+#include "ops/op_utils.h"
+#include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
 namespace {
-const size_t InputNum = 2;
-
 abstract::ShapePtr AsinhGradInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   auto prim_name = primitive->name();
   (void)CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(prim_name, input_args, 0);
@@ -42,10 +43,12 @@ TypePtr AsinhGradInferType(const PrimitivePtr &primitive, const std::vector<Abst
 }
 }  // namespace
 
+MIND_API_BASE_IMPL(AsinhGrad, PrimitiveC, BaseOperator);
 AbstractBasePtr AsinhGradInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
+  const size_t InputNum = 2;
   (void)CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, InputNum, prim_name);
   auto types = AsinhGradInferType(primitive, input_args);
   auto shapes = AsinhGradInferShape(primitive, input_args);

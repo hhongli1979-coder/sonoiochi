@@ -1251,7 +1251,7 @@ class BCEWithLogitsLoss(LossBase):
         ValueError: If `reduction` is not one of 'none', 'mean', 'sum'.
 
     Supported Platforms:
-        ``Ascend``  ``GPU``
+        ``Ascend``  ``GPU``  ``CPU``
 
     Examples:
         >>> logits = Tensor(np.array([[-0.8, 1.2, 0.7], [-0.1, -0.4, 0.7]]).astype(np.float32))
@@ -1265,6 +1265,7 @@ class BCEWithLogitsLoss(LossBase):
     def __init__(self, reduction='mean', weight=None, pos_weight=None):
         """Initialize BCEWithLogitsLoss."""
         super(BCEWithLogitsLoss, self).__init__()
+        self.reduction = reduction
         self.bce_with_logits_loss = P.BCEWithLogitsLoss(reduction=reduction)
         if isinstance(weight, Parameter):
             raise TypeError(f"For '{self.cls_name}', the 'weight' can not be a Parameter.")
@@ -1273,10 +1274,42 @@ class BCEWithLogitsLoss(LossBase):
         self.weight = weight
         self.pos_weight = pos_weight
         self.ones = P.OnesLike()
+        self.is_cpu = context.get_context("device_target") == "CPU"
+
+    def _construct_cpu(self, logits, labels):
+        """Use native implementation for CPU."""
+        max_val = F.maximum(-logits, 0)
+
+        if self.pos_weight is not None:
+            log_weight = ((self.pos_weight - 1) * labels) + 1
+            loss = (1 - labels) * logits
+            loss_1 = F.log(F.exp(F.neg_tensor(max_val)) + F.exp(F.neg_tensor(logits) - max_val)) + max_val
+            loss += log_weight * loss_1
+        else:
+            loss = (1 - labels) * logits
+            loss += max_val
+            loss += F.log(F.exp(F.neg_tensor(max_val)) + F.exp(F.neg_tensor(logits) - max_val))
+
+        if self.weight is not None:
+            output = loss * self.weight
+        else:
+            output = loss
+
+        if self.reduction == "mean":
+            return F.reduce_mean(output)
+        if self.reduction == "sum":
+            return F.reduce_sum(output)
+        return output
 
     def construct(self, logits, labels):
         _check_is_tensor('logits', logits, self.cls_name)
         _check_is_tensor('labels', labels, self.cls_name)
+        if self.is_cpu:
+            return self._construct_cpu(logits, labels)
+        return self._construct_gpu_ascend(logits, labels)
+
+    def _construct_gpu_ascend(self, logits, labels):
+        """Use P.BCEWithLogitsLoss for Ascend and GPU."""
         ones_input = self.ones(logits)
         if self.weight is not None:
             weight = self.weight
@@ -1341,13 +1374,13 @@ class FocalLoss(LossBase):
                          If "none", do not perform reduction. Default: "mean".
 
     Inputs:
-        - **logits** (Tensor) - Tensor of shape should be :math:`(B, C)` or :math:`(B, C, H)` or :math:`(B, C, H, W)`.
-          Where :math:`C` is the number of classes. Its value is greater than 1. If the shape is :math:`(B, C, H, W)`
-          or :math:`(B, C, H)`, the :math:`H` or product of :math:`H` and :math:`W` should be the same as labels.
-        - **labels** (Tensor) - Tensor of shape should be :math:`(B, C)` or :math:`(B, C, H)` or :math:`(B, C, H, W)`.
+        - **logits** (Tensor) - Tensor of shape should be :math:`(N, C)` or :math:`(N, C, H)` or :math:`(N, C, H, W)`.
+          Where :math:`C` is the number of classes. Its value is greater than 1. If the shape is :math:`(N, C, H, W)`
+          or :math:`(N, C, H)`, the :math:`H` or product of :math:`H` and :math:`W` should be the same as labels.
+        - **labels** (Tensor) - Tensor of shape should be :math:`(N, C)` or :math:`(N, C, H)` or :math:`(N, C, H, W)`.
           The value of :math:`C` is 1 or it needs to be the same as predict's :math:`C`. If :math:`C` is not 1,
           the shape of target should be the same as that of predict, where :math:`C` is the number of classes.
-          If the shape is :math:`(B, C, H, W)` or :math:`(B, C, H)`, the :math:`H` or product of :math:`H`
+          If the shape is :math:`(N, C, H, W)` or :math:`(N, C, H)`, the :math:`H` or product of :math:`H`
           and :math:`W` should be the same as logits. The value of `labels` is should be in the
           range [-:math:`C`, :math:`C`). Where :math:`C` is the number of classes in logits.
 

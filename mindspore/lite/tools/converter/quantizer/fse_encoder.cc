@@ -260,12 +260,6 @@ int FSEEncoder::NormalizeFrequency(FSEQuant *q, int *table_log) {
   return RET_OK;
 }
 
-// Encoding is therefore just a repeat of this process :
-// - get Symbol to encode
-// - look at current state value
-// - determine nbBits, flush them
-// - determine sub-Range Id
-// - look for Symbol position of same Id : you get your next state
 int FSEEncoder::FSEEncode(FSEBitStream *bs, const uint16_t *data, int data_count, uint32_t *frequency,
                           int frequency_count, int table_log) {
   MS_ASSERT(bs != nullptr);
@@ -396,7 +390,7 @@ int FSEEncoder::SerializingToOut(schema::TensorT *tensor_input, FSEBitStream *bs
                                  int table_log) {
   MSLITE_CHECK_PTR(tensor_input);
   MSLITE_CHECK_PTR(bs);
-  const int extend_size = 8;
+  const int extend_size = 2;
   auto max_size = tensor_input->data.size() * extend_size;
   auto *out8 = static_cast<uint8_t *>(malloc(max_size));
   MSLITE_CHECK_PTR(out8);

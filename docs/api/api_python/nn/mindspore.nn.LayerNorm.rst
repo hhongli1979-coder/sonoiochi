@@ -1,7 +1,7 @@
 mindspore.nn.LayerNorm
 =======================
 
-.. py:class:: mindspore.nn.LayerNorm(normalized_shape, begin_norm_axis=-1, begin_params_axis=-1, gamma_init='ones', beta_init='zeros', epsilon=1e-07)
+.. py:class:: mindspore.nn.LayerNorm(normalized_shape, begin_norm_axis=-1, begin_params_axis=-1, gamma_init='ones', beta_init='zeros', epsilon=1e-7)
 
     在mini-batch输入上应用层归一化（Layer Normalization）。
 
@@ -35,7 +35,3 @@ mindspore.nn.LayerNorm
     - **TypeError** - `normalized_shape` 既不是列表也不是元组。
     - **TypeError** - `begin_norm_axis` 或 `begin_params_axis` 不是整数。
     - **TypeError** - `epsilon` 不是float。
-
-    .. py:method:: extend_repr()
-
-        实例对象显示为字符串。

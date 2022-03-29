@@ -27,27 +27,24 @@ bool ServerNode::Start(const uint32_t &timeout) {
   MS_LOG(INFO) << "[Server start]: 4. The node role:" << CommUtil::NodeRoleToString(node_info_.node_role_)
                << " the node id:" << node_info_.node_id_ << " successfully registered to the scheduler!";
 
-  StartHeartbeatTimer(client_to_scheduler_);
-  MS_LOG(INFO) << "[Server start]: 5. Server start heartbeat timer!";
-
   if (!WaitForStart(timeout)) {
     MS_LOG(ERROR) << "Start server node timeout!";
     return false;
   }
   MsException::Instance().CheckException();
-  MS_LOG(INFO) << "[Server start]: 6. Successfully start server node!";
+  MS_LOG(INFO) << "[Server start]: 5. Successfully start server node!";
   return true;
 }
 
 void ServerNode::Initialize() {
   config_ = std::make_unique<FileConfiguration>(PSContext::instance()->config_file_path());
   MS_EXCEPTION_IF_NULL(config_);
+  InitNodeNum();
   if (!config_->Initialize()) {
-    MS_LOG(INFO) << "The config file is empty, then init node by context.";
-    InitNodeNum();
+    MS_LOG(WARNING) << "The config file is empty.";
   } else {
     if (!Recover()) {
-      MS_LOG(WARNING) << "Recover the server node is failed.";
+      MS_LOG(DEBUG) << "Recover the server node is failed.";
     }
   }
   InitServerHandler();
@@ -91,6 +88,11 @@ bool ServerNode::Finish(const uint32_t &timeout) {
   is_already_finished_ = true;
   if (is_already_stopped_) {
     MS_LOG(INFO) << "The node has already stopped.";
+    return true;
+  }
+
+  if (client_to_scheduler_->connection_status() != 1) {
+    MS_LOG(INFO) << "[Server finish]: Not connect to scheduler, no need to disconnect!";
     return true;
   }
 

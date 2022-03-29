@@ -260,6 +260,28 @@ def test_offload_rescale_op():
         np.testing.assert_almost_equal(img_0, img_1, decimal=6)
 
 
+def test_offload_typecast_op():
+    """
+    Feature: test map offload TypeCast op.
+    Description: Input is image dataset.
+    Expectation: Output should be the same with activated or deactivated offload for TypeCast op.
+    """
+    # Dataset without offload activated.
+    ds_baseline = ds.ImageFolderDataset(DATA_DIR)
+    ds_baseline = ds_baseline.map(operations=[C.Decode(), C2.TypeCast(mstype.float32)], input_columns="image")
+    ds_baseline = ds_baseline.map(operations=[C2.TypeCast(mstype.int32)], input_columns="label")
+
+    # Dataset with offload activated.
+    ds_offload = ds.ImageFolderDataset(DATA_DIR)
+    ds_offload = ds_offload.map(operations=[C.Decode(), C2.TypeCast(mstype.float32)],
+                                input_columns="image", offload=True)
+    ds_offload = ds_offload.map(operations=[C2.TypeCast(mstype.int32)], input_columns="label", offload=True)
+
+    for (img_0, _), (img_1, _) in zip(ds_baseline.create_tuple_iterator(num_epochs=1, output_numpy=True),
+                                      ds_offload.create_tuple_iterator(num_epochs=1, output_numpy=True)):
+        np.testing.assert_almost_equal(img_0, img_1, decimal=6)
+
+
 def test_offload_different_column_end_of_pipeline():
     """
     Feature: Test offload end_of_pipeline check.
@@ -317,6 +339,32 @@ def test_offload_dim_check():
             continue
 
 
+def test_offload_random_sharpness_op():
+    """
+    Feature: test map offload RandomSharpness op.
+    Description: Input is image dataset.
+    Expectation: Output should be same with activated or deactivated offload for RandomSharpness op.
+    """
+
+    # Dataset with offload activated.
+    dataset_0 = ds.ImageFolderDataset(DATA_DIR)
+    dataset_0 = dataset_0.map(operations=[C.Decode()], input_columns="image")
+    dataset_0 = dataset_0.map(operations=[C.RandomSharpness(degrees=[1.0, 1.0])], input_columns="image", offload=True)
+    dataset_0 = dataset_0.map(operations=[C.HWC2CHW()], input_columns="image", offload=True)
+    dataset_0 = dataset_0.batch(8, drop_remainder=True)
+
+    # Dataset with offload not activated.
+    dataset_1 = ds.ImageFolderDataset(DATA_DIR)
+    dataset_1 = dataset_1.map(operations=[C.Decode()], input_columns="image")
+    dataset_1 = dataset_1.map(operations=[C.RandomSharpness(degrees=[1.0, 1.0])], input_columns="image")
+    dataset_1 = dataset_1.map(operations=[C.HWC2CHW()], input_columns="image")
+    dataset_1 = dataset_1.batch(8, drop_remainder=True)
+
+    for (img_0, _), (img_1, _) in zip(dataset_0.create_tuple_iterator(num_epochs=1, output_numpy=True),
+                                      dataset_1.create_tuple_iterator(num_epochs=1, output_numpy=True)):
+        np.testing.assert_almost_equal(img_0, img_1, decimal=6)
+
+
 if __name__ == "__main__":
     test_offload()
     test_auto_offload()
@@ -327,6 +375,8 @@ if __name__ == "__main__":
     test_offload_concat_dataset_2()
     test_offload_normalize_op()
     test_offload_rescale_op()
+    test_offload_typecast_op()
     test_offload_different_column_end_of_pipeline()
     test_offload_not_end_of_pipeline()
     test_offload_dim_check()
+    test_offload_random_sharpness_op()

@@ -21,16 +21,16 @@
 #include <arm_neon.h>
 #endif
 #include <vector>
-#include "src/inner_kernel.h"
+#include "src/lite_kernel.h"
 #include "src/common/common.h"
 #include "nnacl/matmul_parameter.h"
 
 namespace mindspore::kernel {
-class MatmulBaseFP16CPUKernel : public InnerKernel {
+class MatmulBaseFP16CPUKernel : public LiteKernel {
  public:
   explicit MatmulBaseFP16CPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
                                    const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx)
-      : InnerKernel(parameter, inputs, outputs, ctx) {
+      : LiteKernel(parameter, inputs, outputs, ctx) {
     params_ = reinterpret_cast<MatMulParameter *>(op_parameter_);
   }
   ~MatmulBaseFP16CPUKernel() override;
@@ -42,7 +42,8 @@ class MatmulBaseFP16CPUKernel : public InnerKernel {
   int RunImpl(int task_id);
 
  protected:
-  void InitParameter();
+  virtual int InitAShape() = 0;
+  virtual int InitBShape() = 0;
   bool IsRepack() { return is_repack_; }
   bool is_repack_ = false;
 
@@ -67,6 +68,7 @@ class MatmulBaseFP16CPUKernel : public InnerKernel {
  private:
   int thread_stride_ = 0;
   int thread_count_ = 0;
+  int bias_count_ = 0;
   bool vec_matmul_ = false;
   float16_t *a_pack_ptr_ = nullptr;
   float16_t *b_pack_ptr_ = nullptr;

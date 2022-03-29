@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -20,16 +20,16 @@
 #include <vector>
 #include "include/errorcode.h"
 #include "include/context.h"
-#include "src/inner_kernel.h"
+#include "src/lite_kernel.h"
 #include "nnacl/split_parameter.h"
 #include "nnacl/base/split_base.h"
 
 namespace mindspore::kernel {
-class SplitBaseCPUKernel : public InnerKernel {
+class SplitBaseCPUKernel : public LiteKernel {
  public:
   SplitBaseCPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
                      const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx)
-      : InnerKernel(parameter, inputs, outputs, ctx) {
+      : LiteKernel(parameter, inputs, outputs, ctx) {
     param = reinterpret_cast<SplitParameter *>(op_parameter_);
   }
   ~SplitBaseCPUKernel() override {
@@ -43,10 +43,12 @@ class SplitBaseCPUKernel : public InnerKernel {
   int Run() override;
   virtual int Split(int task_id);
   static int CheckAndInitSplitParam(const lite::Tensor &in_tensor, SplitParameter *param);
+#ifdef DYNAMIC_THREAD_DISTRIBUTE
+  int UpdateThreadNumPass();
+#endif
 
  protected:
   int thread_n_stride_ = 0;
-  int thread_n_num_ = 0;
   int num_unit_ = 0;
   SplitParameter *param = nullptr;
   void *input_ptr_ = nullptr;

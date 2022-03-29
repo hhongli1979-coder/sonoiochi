@@ -21,6 +21,7 @@
 #include "acl/acl_rt.h"
 #include "utils/ms_context.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
+#include "include/common/utils/anfalgo.h"
 #include "runtime/device/kernel_runtime.h"
 #include "backend/common/optimizer/helper.h"
 #include "framework/common/debug/log.h"
@@ -32,8 +33,8 @@
 #include "pipeline/jit/static_analysis/static_analysis.h"
 #include "plugin/device/ascend/hal/device/executor/tiling/op_tiling_adapter.h"
 #include "plugin/device/ascend/hal/device/ascend_memory_manager.h"
-#include "utils/ms_device_shape_transfer.h"
-#include "utils/utils.h"
+#include "runtime/device/ms_device_shape_transfer.h"
+#include "include/common/utils/utils.h"
 #include "register/op_tiling.h"
 #include "nlohmann/json.hpp"
 
@@ -60,15 +61,15 @@ DynamicTbeKernelMod::~DynamicTbeKernelMod() {
 }
 
 void DynamicTbeKernelMod::InferOp() {
-  if (AnfAlgo::IsDynamicShape(anf_node_.lock())) {
+  if (common::AnfAlgo::IsDynamicShape(anf_node_.lock())) {
     auto node = anf_node_.lock();
     MS_EXCEPTION_IF_NULL(node);
     auto cnode = node->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(cnode);
     need_skip_execute_ = NeedSkipExecute(cnode);
     if (need_skip_execute_) {
-      std::vector<TypeId> dtypes{AnfAlgo::GetOutputInferDataType(cnode, 0)};
-      AnfAlgo::SetOutputInferTypeAndShape(dtypes, {AnfAlgo::GetInputDeviceShape(cnode, 0)}, cnode.get());
+      std::vector<TypeId> dtypes{common::AnfAlgo::GetOutputInferDataType(cnode, 0)};
+      common::AnfAlgo::SetOutputInferTypeAndShape(dtypes, {AnfAlgo::GetInputDeviceShape(cnode, 0)}, cnode.get());
     } else {
       KernelMod::InferShape();
     }
@@ -87,7 +88,7 @@ void DynamicTbeKernelMod::InitOp() {
   auto cnode = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
 
-  if (!AnfAlgo::IsDynamicShape(cnode)) {
+  if (!common::AnfAlgo::IsDynamicShape(cnode)) {
     MS_LOG(EXCEPTION) << "The node is not dynamic shape: " << cnode->fullname_with_scope();
   }
 
@@ -95,6 +96,10 @@ void DynamicTbeKernelMod::InitOp() {
     for (const auto &atomic_clean_node : atomic_clean_nodes_) {
       AnfAlgo::GetKernelMod(atomic_clean_node.lock())->InitOp();
     }
+  } else {
+    // update output size after InferShape.
+    // avoid atomic_clean memory violation, we need dynamic atomic_clean op.
+    KernelMod::UpdateOutputSizeList();
   }
 
   if (need_skip_execute_) {
@@ -102,8 +107,8 @@ void DynamicTbeKernelMod::InitOp() {
   }
 
   // gen FuncStub
-  if (func_stub_ == nullptr || handle_ == nullptr) {
-    auto func_stub = KernelManager::GenFuncStub(*kernel_pack_, false, &block_dim_, true, &handle_, &origin_key_);
+  if (func_stub_ == nullptr && handle_ == nullptr) {
+    auto func_stub = KernelManager::GenFuncStub(*kernel_pack_, false, &block_dim_, &handle_, &origin_key_);
     if (kernel_pack_->kernel_json_info().has_kernel_list) {
       if (func_stub != 1) {
         MS_LOG(EXCEPTION) << "GenFuncStub failed.";
@@ -122,7 +127,10 @@ void DynamicTbeKernelMod::InitOp() {
   device::tiling::OpTilingCalculateAdapter converter;
   ::ge::ComputeGraphPtr ge_graph = std::make_shared<::ge::ComputeGraph>("default");
   auto ge_node = converter.AnfNodeToGeNodeAdapter(cnode, &ge_graph, depend_tensor_map_, op_compile_info_);
-  (void)optiling::OpParaCalculateV2(ge_node, op_run_info_v2);
+  auto ret = optiling::OpParaCalculateV2(ge_node, op_run_info_v2);
+  if (ret != ::ge::GRAPH_SUCCESS) {
+    MS_LOG(EXCEPTION) << "Compute tiling failed!";
+  }
 
   block_dim_ = op_run_info_v2.GetBlockDim();
   std::vector<int64_t> workspace_size_list;
@@ -190,32 +198,6 @@ bool DynamicTbeKernelMod::CopyTilingToDevice(void *stream_ptr) {
   return true;
 }
 
-bool DynamicTbeKernelMod::NeedSkipExecute(const CNodePtr &cnode) {
-  // Skip run ReduceSum when axis is a Empty Tensor
-  MS_EXCEPTION_IF_NULL(cnode);
-  auto op_name = AnfAlgo::GetCNodeName(cnode);
-  if (op_name != kReduceSumOpName) {
-    return false;
-  }
-
-  const size_t axes_index = 1;
-  if (cnode->inputs().size() <= axes_index + 1) {
-    return false;
-  }
-  auto input_axes = cnode->input(axes_index + 1);
-  // cppcheck-suppress unreadVariable
-  auto lock = AnfUtils::GetAbstractLock(input_axes.get());
-  auto axes_abs = input_axes->abstract()->Clone();
-  MS_EXCEPTION_IF_NULL(axes_abs);
-  auto axes_shape = AnfAlgo::GetInputDeviceShape(cnode, axes_index);
-  if (axes_abs->isa<abstract::AbstractTensor>()) {
-    if (std::any_of(axes_shape.begin(), axes_shape.end(), [](ssize_t shape) { return shape == 0; })) {
-      return true;
-    }
-  }
-  return false;
-}
-
 bool DynamicTbeKernelMod::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
                                  const std::vector<AddressPtr> &outputs, void *stream_ptr) {
   if (stream_ptr == nullptr) {
@@ -237,7 +219,7 @@ bool DynamicTbeKernelMod::Launch(const std::vector<AddressPtr> &inputs, const st
   MS_EXCEPTION_IF_NULL(cnode);
 
   // is dynamic shape
-  if (!AnfAlgo::IsDynamicShape(cnode)) {
+  if (!common::AnfAlgo::IsDynamicShape(cnode)) {
     MS_LOG(EXCEPTION) << "The cnode is not dynamic shape:" << cnode->fullname_with_scope();
   }
 
@@ -278,12 +260,12 @@ bool DynamicTbeKernelMod::Launch(const std::vector<AddressPtr> &inputs, const st
   // pack all addresses into a vector.
   std::vector<void *> runtimeargs;
   (void)std::transform(std::begin(inputs), std::end(inputs), std::back_inserter(runtimeargs),
-                       [](const AddressPtr &input) -> void * { return input->addr; });
+                       [](const AddressPtr &input) { return input->addr; });
   (void)std::transform(std::begin(outputs), std::end(outputs), std::back_inserter(runtimeargs),
-                       [](const AddressPtr &output) -> void * { return output->addr; });
+                       [](const AddressPtr &output) { return output->addr; });
   if (!workspace.empty()) {
     (void)std::transform(std::begin(workspace), std::end(workspace), std::back_inserter(runtimeargs),
-                         [](const AddressPtr &addr) -> void * { return addr->addr; });
+                         [](const AddressPtr &addr) { return addr->addr; });
   }
 
   if (!tiling_data_.empty() && tiling_data_ptr_ != nullptr) {
@@ -298,10 +280,13 @@ bool DynamicTbeKernelMod::Launch(const std::vector<AddressPtr> &inputs, const st
     const auto kernel_info = node_info + "/" + std::to_string(tiling_key_);
     // cppcheck-suppress unreadVariable
     auto lock = device::KernelRuntime::LockRuntime();
-    auto ret = rtKernelLaunchWithHandle(handle_, dev_func.c_str(), block_dim_, runtimeargs.data(), args_size, l2ctrl,
-                                        stream_ptr, kernel_info.c_str());
+    rtArgsEx_t args_info = {};
+    args_info.args = runtimeargs.data();
+    args_info.argsSize = args_size;
+    auto ret = rtKernelLaunchWithHandleV2(handle_, dev_func.c_str(), block_dim_, &args_info, l2ctrl, stream_ptr,
+                                          kernel_info.c_str());
     if (ret != RT_ERROR_NONE) {
-      MS_LOG(ERROR) << "Call runtime rtKernelLaunchWithHandle error. Node info: " << node_info;
+      MS_LOG(ERROR) << "Call runtime rtKernelLaunchWithHandleV2 error. Node info: " << node_info;
       return false;
     }
   } else {

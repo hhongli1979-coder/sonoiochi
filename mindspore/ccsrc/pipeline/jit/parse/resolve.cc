@@ -24,15 +24,49 @@
 #include "ir/param_info.h"
 #include "pipeline/jit/parse/data_converter.h"
 #include "pipeline/jit/parse/parse.h"
-#include "pipeline/jit/parse/python_adapter.h"
+#include "include/common/utils/python_adapter.h"
 #include "utils/any.h"
 #include "frontend/operator/ops.h"
 #include "frontend/optimizer/opt.h"
 #include "frontend/optimizer/irpass.h"
 #include "frontend/optimizer/irpass/symbol_resolver.h"
+#include "include/common/debug/anf_dump_utils.h"
 
 namespace mindspore {
 namespace parse {
+namespace {
+std::string ReplaceSpecialChar(const std::string &str) {
+  std::ostringstream oss;
+  for (size_t i = 0; i < str.size(); i++) {
+    if (str[i] == '<') {
+      oss << "「";
+    } else if (str[i] == '>') {
+      oss << "」";
+    } else {
+      oss << str[i];
+    }
+  }
+  return oss.str();
+}
+
+struct AnfDumpHandlerRegister {
+  AnfDumpHandlerRegister() {
+    AnfDumpHandler::SetValueNodeStrHandler([](const std::shared_ptr<ValueNode> &node) -> std::string {
+      if (node == nullptr) {
+        return "";
+      }
+      if (IsValueNode<MetaFuncGraph>(node)) {
+        return node->value()->cast<MetaFuncGraphPtr>()->name();
+      } else if (IsValueNode<parse::NameSpace>(node)) {
+        return node->value()->cast<parse::NameSpacePtr>()->name();
+      } else if (IsValueNode<parse::Symbol>(node)) {
+        return ReplaceSpecialChar(node->value()->cast<parse::SymbolPtr>()->name());
+      }
+      return "";
+    });
+  }
+} callback_register;
+}  // namespace
 abstract::AbstractBasePtr ClassObject::ToAbstract() {
   ClassPtr cls_ptr = ParseDataClass(obj());
   auto abs_scalar = std::make_shared<abstract::AbstractScalar>();
@@ -75,7 +109,7 @@ abstract::AbstractBasePtr ClassType::ToAbstract() {
 
 namespace {
 std::string GetPyObjId(const py::object &obj) {
-  py::object out = parse::python_adapter::CallPyFn(parse::PYTHON_MOD_PARSE_MODULE, parse::PYTHON_MOD_GET_OBJ_ID, obj);
+  py::object out = python_adapter::CallPyFn(parse::PYTHON_MOD_PARSE_MODULE, parse::PYTHON_MOD_GET_OBJ_ID, obj);
   if (py::isinstance<py::none>(out)) {
     MS_LOG(EXCEPTION) << "Get pyobj failed";
   }
@@ -217,7 +251,7 @@ bool ResolveObjectToNode(const FuncGraphPtr &func_graph, const py::object &obj, 
     output = NewCNode(std::move(args), func_graph);
   } else {
     ValuePtr convert_result = nullptr;
-    bool converted = ConvertData(obj, &convert_result, parse::python_adapter::UseSignatureInResolve());
+    bool converted = ConvertData(obj, &convert_result, python_adapter::UseSignatureInResolve());
     if (!converted) {
       MS_LOG(ERROR) << "Convert data failed";
       return false;
@@ -307,7 +341,7 @@ AnfNodePtr ResolveObjectAndAddToManager(const FuncGraphManagerPtr &manager, cons
   AnfNodePtr resolved_node = nullptr;
   bool success = ResolveObjectToNode(node->func_graph(), obj, &resolved_node);
   if (!success) {
-    MS_LOG(EXCEPTION) << "Parse Resolve covert failed NodeInfo.";
+    MS_LOG(EXCEPTION) << "Parse Resolve covert failed.";
   }
   if (IsValueNode<FuncGraph>(resolved_node)) {
     auto new_fg = GetValueNode<FuncGraphPtr>(resolved_node);
@@ -345,7 +379,7 @@ py::object GetObjectFromSequence(const NameSpacePtr &name_space, const SymbolPtr
   const std::string fn = PYTHON_MOD_GET_ITEM_FROM_SEQUENCE;
   const std::string module = "mindspore._extends.parse.parser";
   auto index = imm_value->value();
-  py::object item_obj = parse::python_adapter::GetPyFn(module, fn)(obj, py::int_(index));
+  py::object item_obj = python_adapter::GetPyFn(module, fn)(obj, py::int_(index));
   return item_obj;
 }
 
@@ -440,7 +474,7 @@ AnfNodePtr ResolveCellWithAttr(const FuncGraphManagerPtr &manager, const py::obj
 
   const std::string fn = PYTHON_MOD_GET_MEMBER_NAMESPACE_SYMBOL;
   const std::string module = "mindspore._extends.parse.parser";
-  py::object namespace_obj = parse::python_adapter::GetPyFn(module, fn)(obj);
+  py::object namespace_obj = python_adapter::GetPyFn(module, fn)(obj);
   auto new_namespace = std::make_shared<NameSpace>(RESOLVE_NAMESPACE_NAME_CLASS_MEMBER, namespace_obj);
   std::string attr_as_string = GetValueNode<StringImmPtr>(attr)->value();
   auto new_symbol = std::make_shared<Symbol>(attr_as_string);
@@ -465,6 +499,40 @@ bool IsResolveNodeWithGetItem(const AnfNodePtr &node) {
   return false;
 }
 
+bool IsGetItemCNode(const AnfNodePtr &node) {
+  if (!node->isa<CNode>()) {
+    return false;
+  }
+  auto cnode = node->cast<CNodePtr>();
+  constexpr size_t getitem_inputs_size = 3;
+  if (cnode->size() != getitem_inputs_size) {
+    return false;
+  }
+  constexpr auto prim_index = 0;
+  return IsResolveNodeWithGetItem(cnode->input(prim_index));
+}
+
+AnfNodePtr ResolveMsClassWithAttr(const FuncGraphManagerPtr &manager, const MsClassObjectPtr &ms_class,
+                                  const std::string &attr, const AnfNodePtr &node) {
+  // Get attribute or method from ms_class obj.
+  MS_EXCEPTION_IF_NULL(manager);
+  MS_EXCEPTION_IF_NULL(node);
+  MS_LOG(DEBUG) << "Resolve ms_class obj (" << ms_class->name() << ") with attr " << attr << ".";
+  TraceGuard trace_guard(std::make_shared<TraceResolve>(node->debug_info()));
+
+  py::object cls_obj = ms_class->obj();
+  if (!py::hasattr(cls_obj, attr.c_str())) {
+    MS_LOG(EXCEPTION) << ms_class->name() << " has not attribute: " << attr << ".";
+  }
+
+  const std::string fn = PYTHON_MOD_GET_MS_CLASS_ATTR;
+  const std::string module = "mindspore._extends.parse.parser";
+  py::object attr_obj = python_adapter::GetPyFn(module, fn)(cls_obj, attr);
+  AnfNodePtr res_node = ResolveObjectAndAddToManager(manager, attr_obj, node);
+  TraceManager::ClearParseOrResolveDebugInfo();
+  return res_node;
+}
+
 namespace {
 opt::OptPassGroupMap GetOptResolvePasses(const opt::irpass::ResolveIRPassLib &irpass) {
   // For resolve and getattr primitive.
@@ -487,7 +555,7 @@ bool ResolveFuncGraph(const FuncGraphPtr &func_graph, const pipeline::ResourceBa
   opt::OptimizerPtr opt_resolve =
     opt::Optimizer::MakeOptimizer("opt_resolve", res, GetOptResolvePasses(irpass), false, false, false);
 
-  (void)parse::python_adapter::set_python_scoped();
+  (void)python_adapter::set_python_scoped();
 
   MS_EXCEPTION_IF_NULL(opt_resolve);
   (void)opt_resolve->step(func_graph, use_profile);

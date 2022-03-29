@@ -37,6 +37,7 @@
 #include "ir/func_graph.h"
 #include "backend/common/session/session_basic.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
+#include "include/common/utils/anfalgo.h"
 #include "backend/common/session/session_factory.h"
 #include "ps/optimizer_info.h"
 #include "ps/optimizer_info_builder.h"
@@ -44,7 +45,6 @@
 #include "plugin/device/cpu/hal/device/kernel_select_cpu.h"
 #include "utils/ms_context.h"
 #include "kernel/kernel.h"
-#include "plugin/device/cpu/kernel/cpu_kernel_factory.h"
 #include "plugin/device/cpu/kernel/ps/pserver_kernel.h"
 #include "plugin/device/cpu/kernel/ps/sparse_apply_adam_ps_kernel.h"
 #include "plugin/device/cpu/kernel/ps/sparse_apply_lazy_adam_ps_kernel.h"
@@ -63,16 +63,13 @@
 #include "proto/ps.pb.h"
 #include "ps/core/ps_server_node.h"
 #include "ps/core/node.h"
+#include "include/backend/visible.h"
 
 namespace mindspore {
 namespace ps {
-class ParameterServer {
+class BACKEND_EXPORT ParameterServer {
  public:
-  static ParameterServer &GetInstance() {
-    static ParameterServer instance;
-    return instance;
-  }
-
+  static ParameterServer &GetInstance();
   void Run(const FuncGraphPtr &func_graph);
 
  private:
@@ -238,7 +235,7 @@ class ParameterServer {
   std::mutex access_weight_mutex_;
   std::unique_ptr<std::thread> thread_;
   std::unique_ptr<std::thread> persist_thread_;
-  std::shared_ptr<core::ServerNode> server_node_;
+  std::shared_ptr<core::PSServerNode> server_node_;
   std::map<Key, ParameterPtr> embedding_tables_;
 
   friend class ServerHandler;

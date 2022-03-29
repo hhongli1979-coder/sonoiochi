@@ -13,6 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+
 #include "plugin/device/cpu/kernel/pyfunc/py_func_cpu_kernel.h"
 
 #include <memory>
@@ -21,8 +22,8 @@
 #include "Eigen/src/Core/arch/CUDA/Half.h"
 #include "abstract/utils.h"
 #include "plugin/device/cpu/hal/device/cpu_common.h"
-#include "pybind_api/ir/tensor_py.h"
-#include "plugin/device/cpu/kernel/cpu_kernel_factory.h"
+#include "include/common/utils/python_adapter.h"
+#include "plugin/factory/ms_factory.h"
 
 namespace mindspore {
 namespace kernel {
@@ -133,10 +134,12 @@ void ScalarToRawMemory(const py::object &obj, const TypeId &type, const AddressP
 }
 
 void ArrayToRawMemory(const py::array &array, const AddressPtr &address) {
-  if (static_cast<unsigned int>(array.flags()) & pybind11::detail::npy_api::NPY_ARRAY_C_CONTIGUOUS_) {
+  if (static_cast<unsigned int>(array.flags()) &
+      static_cast<unsigned int>(pybind11::detail::npy_api::NPY_ARRAY_C_CONTIGUOUS_)) {
     const py::buffer_info &buf_info = array.request();
-    CHECK_RET_WITH_EXCEPT(memcpy_s(address->addr, address->size, buf_info.ptr, buf_info.size * buf_info.itemsize), EOK,
-                          "memcpy failed.");
+    CHECK_RET_WITH_EXCEPT(
+      memcpy_s(address->addr, address->size, buf_info.ptr, LongToSize(buf_info.size * buf_info.itemsize)), EOK,
+      "memcpy failed.");
   } else {
     // Transform numpy array to row major buffer.
     Py_buffer pybuf;
@@ -179,7 +182,7 @@ py::tuple RawMemoryToPyObjects(const std::vector<AddressPtr> &inputs, const PyFu
         const tensor::TensorPtr &tensor = input_tensors[i];
         CHECK_RET_WITH_EXCEPT(memcpy_s(tensor->data_c(), tensor->Size(), inputs[i]->addr, inputs[i]->size), EOK,
                               "memcpy failed.");
-        result[i] = tensor::TensorPy::AsNumpy(*tensor);
+        result[i] = python_adapter::PyAdapterCallback::TensorToNumpy(*tensor);
         break;
       }
       default:
@@ -212,9 +215,9 @@ void PyObjectToRawMemorys(const py::object &object, const PyFuncArgumentInfo &ou
 }  // namespace
 
 void PyFuncCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
-  func_id_ = AnfAlgo::GetNodeAttr<int64_t>(kernel_node, "fn_id");
-  fake_output_ = AnfAlgo::GetNodeAttr<bool>(kernel_node, "fake_output");
-  single_scalar_output_ = AnfAlgo::GetNodeAttr<bool>(kernel_node, "single_scalar_output");
+  func_id_ = common::AnfAlgo::GetNodeAttr<int64_t>(kernel_node, "fn_id");
+  fake_output_ = common::AnfAlgo::GetNodeAttr<bool>(kernel_node, "fake_output");
+  single_scalar_output_ = common::AnfAlgo::GetNodeAttr<bool>(kernel_node, "single_scalar_output");
   BuildFuncInfo(kernel_node);
 }
 
@@ -234,26 +237,26 @@ void PyFuncCpuKernelMod::BuildFuncInfo(const CNodePtr &kernel_node) {
   std::vector<std::vector<int64_t>> in_shapes;
   std::vector<std::vector<int64_t>> out_shapes;
 
-  if (AnfAlgo::HasNodeAttr("in_types", kernel_node)) {
-    const auto &in_type_ptrs = AnfAlgo::GetNodeAttr<std::vector<TypePtr>>(kernel_node, "in_types");
+  if (common::AnfAlgo::HasNodeAttr("in_types", kernel_node)) {
+    const auto &in_type_ptrs = common::AnfAlgo::GetNodeAttr<std::vector<TypePtr>>(kernel_node, "in_types");
     (void)std::for_each(in_type_ptrs.begin(), in_type_ptrs.end(),
                         [&in_types](auto p) { (void)in_types.emplace_back(p->type_id()); });
   } else {
     in_types = AnfAlgo::GetAllInputDeviceTypes(kernel_node);
   }
 
-  if (AnfAlgo::HasNodeAttr("out_types", kernel_node)) {
-    const auto &out_type_ptrs = AnfAlgo::GetNodeAttr<std::vector<TypePtr>>(kernel_node, "out_types");
+  if (common::AnfAlgo::HasNodeAttr("out_types", kernel_node)) {
+    const auto &out_type_ptrs = common::AnfAlgo::GetNodeAttr<std::vector<TypePtr>>(kernel_node, "out_types");
     (void)std::for_each(out_type_ptrs.begin(), out_type_ptrs.end(),
                         [&out_types](auto p) { (void)out_types.emplace_back(p->type_id()); });
   } else {
     out_types = AnfAlgo::GetAllOutputDeviceTypes(kernel_node);
   }
 
-  if (AnfAlgo::HasNodeAttr("in_shapes", kernel_node)) {
-    in_shapes = AnfAlgo::GetNodeAttr<std::vector<std::vector<int64_t>>>(kernel_node, "in_shapes");
+  if (common::AnfAlgo::HasNodeAttr("in_shapes", kernel_node)) {
+    in_shapes = common::AnfAlgo::GetNodeAttr<std::vector<std::vector<int64_t>>>(kernel_node, "in_shapes");
   } else {
-    for (size_t i = 0; i < AnfAlgo::GetInputTensorNum(kernel_node); i++) {
+    for (size_t i = 0; i < common::AnfAlgo::GetInputTensorNum(kernel_node); i++) {
       std::vector<size_t> in_shape = AnfAlgo::GetInputDeviceShape(kernel_node, i);
       std::vector<int64_t> in_shape_tmp;
       (void)std::for_each(in_shape.begin(), in_shape.end(),
@@ -262,10 +265,10 @@ void PyFuncCpuKernelMod::BuildFuncInfo(const CNodePtr &kernel_node) {
     }
   }
 
-  if (AnfAlgo::HasNodeAttr("out_shapes", kernel_node)) {
-    out_shapes = AnfAlgo::GetNodeAttr<std::vector<std::vector<int64_t>>>(kernel_node, "out_shapes");
+  if (common::AnfAlgo::HasNodeAttr("out_shapes", kernel_node)) {
+    out_shapes = common::AnfAlgo::GetNodeAttr<std::vector<std::vector<int64_t>>>(kernel_node, "out_shapes");
   } else {
-    for (size_t i = 0; i < AnfAlgo::GetOutputTensorNum(kernel_node); i++) {
+    for (size_t i = 0; i < common::AnfAlgo::GetOutputTensorNum(kernel_node); i++) {
       std::vector<size_t> out_shape = AnfAlgo::GetOutputDeviceShape(kernel_node, i);
       std::vector<int64_t> out_shape_tmp;
       (void)std::for_each(out_shape.begin(), out_shape.end(),
@@ -353,6 +356,6 @@ py::function PyFuncCpuKernelMod::GetPythonFunc() {
   return py_func_obj.cast<py::function>();
 }
 
-MS_REG_CPU_KERNEL(PyFunc, KernelAttr(), PyFuncCpuKernelMod)
+MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, PyFunc, PyFuncCpuKernelMod);
 }  // namespace kernel
 }  // namespace mindspore

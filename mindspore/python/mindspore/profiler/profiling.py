@@ -17,7 +17,6 @@ import os
 import stat
 import time
 import json
-from enum import Enum
 
 from mindspore import log as logger, context
 from mindspore.communication.management import GlobalComm, get_rank, get_group_size
@@ -33,8 +32,8 @@ from mindspore.profiler.common.validator.validate_path import \
 from mindspore.profiler.parser.aicpu_data_parser import DataPreProcessParser
 from mindspore.profiler.parser.framework_parser import FrameworkParser
 from mindspore.profiler.parser.hwts_log_parser import HWTSLogParser
-from mindspore.profiler.parser.integrator import Integrator
-from mindspore.profiler.parser.integrator import GpuTimelineGenerator, AscendTimelineGenerator, CpuTimelineGenerator
+from mindspore.profiler.parser.integrator import Integrator, DeviceTarget
+from mindspore.profiler.parser.integrator import GpuTimelineGenerator, CpuTimelineGenerator, AscendTimelineGenerator
 from mindspore.profiler.parser.memory_usage_parser import MemoryUsageParser
 from mindspore.profiler.parser.minddata_parser import MinddataParser
 from mindspore.profiler.parser.minddata_analyzer import MinddataProfilingAnalyzer
@@ -44,52 +43,36 @@ from mindspore.profiler.parser.minddata_pipeline_parser import \
 from mindspore.profiler.parser.optime_parser import OPComputeTimeParser
 from mindspore.profiler.parser.step_trace_parser import GpuStepTraceParser, AscendStepTraceParser
 from mindspore.profiler.parser.hccl_parser import HcclParser
-from mindspore.nn.cell import Cell
+from mindspore.profiler.parser.op_intermediate_parser import OPIntermediateParser
 
 INIT_OP_NAME = 'Default/InitDataSetQueue'
-
-
-def deprecated(name, version):
-    msg = f"The {name} is deprecated from MindSpore {version} and will be removed in a future version."
-    logger.warning(msg)
 
 
 def _environment_check():
     if c_expression.security.enable_security():
         raise RuntimeError("Profiler is not supported if compiled with \'-s on\'")
-    if context.get_context("mode") == context.PYNATIVE_MODE:
-        raise RuntimeError("Profiler is not supported in pynative mode currently, "
-                           "and it is only supported in graph mode.")
-
-
-class ProfileOption(Enum):
-    """This Class is deprecated. Profile Option Enum which be used in Profiler.profile."""
-    trainable_parameters = 0
 
 
 class Profiler:
     """
-    Performance profiling API.
-
-    This API enables MindSpore users to profile the performance of neural network.
-    Profiler supports Ascend and GPU, both of them are used in the same way,
-    but only output_path in args works on GPU. And it can only be initialized once.
+    MindSpore users can use this class to collect the performance of neural networks.
 
     Args:
-        output_path (str): Output data path.
-        optypes_not_deal (str): This parameter is deprecated. (Ascend only) Op type names, determine the data of
-            which optype should be collected and analysed, will deal with all op if null.
-            Different op types should be separated by comma.
-        ascend_job_id (str): This parameter is deprecated. (Ascend only) The directory where the profiling files
-            to be parsed are located. This parameter is used to support offline parsing.
-        profile_communication (bool): Whether to collect communication performance data in a multi devices training,
-            collect when True. Default is False. Setting this parameter has no effect during single device training.
-        profile_memory (bool): Whether to collect tensor memory data, collect when True. Default is False.
-        start_profile (bool): The start_profile parameter controls whether to enable or disable performance data
-            collection based on conditions. The default value is True.
+        output_path (str, optional): Output data path. Default: "./data".
+        profile_communication (bool, optional): (Ascend only) Whether to collect communication performance data in
+            a multi devices training,collect when True. Setting this parameter has no effect during single device
+            training. Default: False.
+        profile_memory (bool, optional): (Ascend only) Whether to collect tensor memory data, collect when True.
+            Default: False.
+        start_profile (bool, optional): The start_profile parameter controls whether to enable or disable performance
+            data collection based on conditions. Default: True.
 
     Raises:
-        RuntimeError: If ascend_job_id is transferred with data that does not match the current MindSpore version.
+        RuntimeError: When the version of CANN does not match the version of MindSpore,
+            MindSpore cannot parse the generated ascend_job_id directory structure.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU``
 
     Examples:
         >>> import numpy as np
@@ -140,12 +123,22 @@ class Profiler:
     _aicpu_op_output_filename_target = "output_data_preprocess_aicpu_"
     _has_analysed = False
     _has_initialized = False
+    _ascend_profiling_options = ""
+    _ascend_job_id = ""
 
     def __init__(self, **kwargs):
         if Profiler._has_initialized:
             msg = "Do not init twice in the profiler."
             raise RuntimeError(msg)
         Profiler._has_initialized = True
+        self._dev_id = None
+        self._cpu_profiler = None
+        self._gpu_profiler = None
+        self._init_time = None
+        self._ascend_job_id = ''
+        self._job_id_env = None
+        self._filt_optype_names = ''
+        self._output_path = ''
         _environment_check()
         # get device_id and device_target
         self._get_devid_rankid_and_devtarget()
@@ -154,63 +147,80 @@ class Profiler:
         self._has_started = False
         self._has_started_twice = False
         self.start_profile = True
+        self._profile_memory = False
+        self._stop_time = 0
 
         # Setup and start MindData Profiling
         self._md_profiler = cde.GlobalContext.profiling_manager()
         self._md_profiler.init()
+        self._decide_device_target(kwargs)
+        if self.start_profile:
+            self.start()
+        elif context.get_context("mode") == context.PYNATIVE_MODE:
+            raise RuntimeError("Pynative model does not support conditional collection of performance data.")
 
+    def _decide_device_target(self, kwargs):
+        """Complete Profiler initialization according to device_target"""
         if self._device_target:
             cpu_profiler = c_expression.CPUProfiler
             self._cpu_profiler = cpu_profiler.get_instance()
             self._cpu_profiler.init(self._output_path)
 
-        if self._device_target and self._device_target == "CPU":
-            self.start_profile = kwargs.pop("start_profile", True)
-            if not isinstance(self.start_profile, bool):
-                raise TypeError(f"For '{self.__class__.__name__}', the parameter start_profile must be bool, "
-                                f"but got type {type(self.start_profile)}")
+        if self._device_target and self._device_target == DeviceTarget.CPU.value:
+            self._cpu_profiler_init(kwargs)
 
-        if self._device_target and self._device_target == "GPU":
-            gpu_profiler = c_expression.GPUProfiler
-            self._gpu_profiler = gpu_profiler.get_instance()
-            self._gpu_profiler.init(self._output_path)
-            if GlobalComm.WORLD_COMM_GROUP == "nccl_world_group":
-                self._dev_id = str(get_rank())
-            os.environ['DEVICE_ID'] = self._dev_id
+        if self._device_target and self._device_target == DeviceTarget.GPU.value:
+            self._gpu_profiler_init(kwargs)
 
-            self.start_profile = kwargs.pop("start_profile", True)
-            if not isinstance(self.start_profile, bool):
-                raise TypeError(f"For '{self.__class__.__name__}', the parameter start_profile must be bool, "
-                                f"but got type {type(self.start_profile)}")
+        elif self._device_target and self._device_target == DeviceTarget.ASCEND.value:
+            self._ascend_profiler_init(kwargs)
 
-        elif self._device_target and self._device_target == "Ascend":
-            self._init_time = int(time.time() * 10000000)
-            logger.info("Profiling: profiling init time: %d", self._init_time)
-            self._parse_parameter_for_ascend(**kwargs)
-            os.environ['DEVICE_ID'] = self._dev_id
+    def _cpu_profiler_init(self, kwargs):
+        """Cpu profiler init."""
+        if context.get_context("mode") == context.PYNATIVE_MODE:
+            raise RuntimeError("Pynative model is not supported on CPU currently.")
 
-            profiling_options = json.dumps(self._construct_profiling_options())
-            # Characters longer than 2048 are ignored, resulting in profiling option resolution errors
-            if len(profiling_options) > 2048:
-                msg = f"For '{self.__class__.__name__}', the environment parameter length exceeds " \
-                      f"the limit (2048), please input valid parameters."
-                logger.critical(msg)
-                raise ValueError(msg)
-            # use context interface to open profiling, for the new mindspore version(after 2020.5.21)
-            self._ascend_profiler = c_expression.AscendProfiler.get_instance()
-            self._ascend_profiler.init(self._output_path, int(self._dev_id), profiling_options)
-            base_profiling_container_path = os.path.join(self._output_path, "container")
-            container_path = os.path.join(base_profiling_container_path, self._dev_id)
-            data_path = os.path.join(container_path, "data")
-            data_path = validate_and_normalize_path(data_path)
-            if not os.path.exists(data_path):
-                os.makedirs(data_path, exist_ok=True)
+        self.start_profile = kwargs.pop("start_profile", True)
+        if not isinstance(self.start_profile, bool):
+            raise TypeError(f"For '{self.__class__.__name__}', the parameter start_profile must be bool, "
+                            f"but got type {type(self.start_profile)}")
 
-            # add job id env through user input later
-            self._job_id_env = 0
+    def _gpu_profiler_init(self, kwargs):
+        """Gpu profiler init."""
+        if context.get_context("mode") == context.PYNATIVE_MODE:
+            raise RuntimeError("Pynative model is not supported on GPU currently.")
+        self._parse_parameter_for_gpu(kwargs)
 
-        if self.start_profile:
-            self.start()
+        gpu_profiler = c_expression.GPUProfiler
+        self._gpu_profiler = gpu_profiler.get_instance()
+        self._gpu_profiler.init(self._output_path)
+        if GlobalComm.WORLD_COMM_GROUP == "nccl_world_group":
+            self._dev_id = str(get_rank())
+        os.environ['DEVICE_ID'] = self._dev_id
+
+    def _ascend_profiler_init(self, kwargs):
+        """Ascend profiler init."""
+        self._init_time = int(time.time() * 10000000)
+        logger.info("Profiling: profiling init time: %d", self._init_time)
+        self._parse_parameter_for_ascend(kwargs)
+        os.environ['DEVICE_ID'] = self._dev_id
+
+        self._ascend_profiling_options = json.dumps(self._construct_profiling_options())
+        # Characters longer than 2048 are ignored, resulting in profiling option resolution errors
+        if len(self._ascend_profiling_options) > 2048:
+            msg = f"For '{self.__class__.__name__}', the environment parameter length exceeds " \
+                  f"the limit (2048), please input valid parameters."
+            logger.critical(msg)
+            raise ValueError(msg)
+        # use context interface to open profiling, for the new mindspore version(after 2020.5.21)
+        self._ascend_profiler = c_expression.AscendProfiler.get_instance()
+        self._ascend_profiler.init(self._output_path, int(self._dev_id), self._ascend_profiling_options)
+        base_profiling_container_path = os.path.join(self._output_path, "container")
+        container_path = os.path.join(base_profiling_container_path, self._dev_id)
+        data_path = os.path.join(container_path, "data")
+        data_path = validate_and_normalize_path(data_path)
+        if not os.path.exists(data_path):
+            os.makedirs(data_path, exist_ok=True)
 
     def _construct_profiling_options(self):
         """
@@ -240,26 +250,30 @@ class Profiler:
 
         return profiling_options
 
-    def _parse_parameter_for_ascend(self, **kwargs):
+    def _parse_parameter_for_gpu(self, kwargs):
+        """Parse parameter in Proflier when the device target is GPU."""
+
+        self.start_profile = kwargs.pop("start_profile", True)
+        if not isinstance(self.start_profile, bool):
+            raise TypeError(f"For '{self.__class__.__name__}', the parameter start_profile must be bool, "
+                            f"but got type {type(self.start_profile)}")
+
+        self._profile_communication = kwargs.pop("profile_communication", False)
+        if not isinstance(self._profile_communication, bool):
+            raise TypeError(f"For '{self.__class__.__name__}', the parameter profile_communication must be bool, "
+                            f"but got type {type(self._profile_communication)}")
+        if self._profile_communication:
+            raise RuntimeError(f"The parameter profile_communication is not supported on GPU currently.")
+
+        self._profile_memory = kwargs.pop("profile_memory", False)
+        if not isinstance(self._profile_memory, bool):
+            raise TypeError(f"For '{self.__class__.__name__}', the parameter _profile_memory must be bool, "
+                            f"but got type {type(self._profile_memory)}")
+        if self._profile_memory:
+            raise RuntimeError(f"The parameter profile_memory is not supported on GPU currently.")
+
+    def _parse_parameter_for_ascend(self, kwargs):
         """Parse parameter in Proflier when the device target is Ascend."""
-        if 'optypes_not_deal' in kwargs:
-            deprecated('optypes_not_deal', '1.6')
-        optypes_not_deal = kwargs.pop("optypes_not_deal", "Variable")
-        if not isinstance(optypes_not_deal, str):
-            raise TypeError(f"For '{self.__class__.__name__}', the parameter optypes_not_deal "
-                            f"must be str, but got type {type(optypes_not_deal)}")
-        self._filt_optype_names = optypes_not_deal.split(",") if optypes_not_deal else []
-
-        self._ascend_job_id = kwargs.pop("ascend_job_id", "")
-        if self._ascend_job_id:
-            deprecated('ascend_job_id', '1.6')
-            self._ascend_job_id = validate_and_normalize_path(self._ascend_job_id)
-            if not os.path.exists(self._ascend_job_id):
-                msg = f"Invalid ascend_job_id: {self._ascend_job_id}, Please pass the absolute path of the JOB dir"
-                logger.critical(msg)
-                raise ValueError(msg)
-            self._output_path, _ = os.path.split(self._ascend_job_id)
-
         self.start_profile = kwargs.pop("start_profile", True)
         if not isinstance(self.start_profile, bool):
             raise TypeError(f"For '{self.__class__.__name__}', the parameter start_profile must be bool, "
@@ -287,15 +301,24 @@ class Profiler:
         if task_sink and task_sink == "1":
             logger.warning("Profiling is not supported when task is not sink.")
 
+    def _set_ascend_job_id(self, ascend_job_id):
+        """Set output_path for offline parsing performance data."""
+        self._ascend_job_id = validate_and_normalize_path(ascend_job_id)
+        if not os.path.exists(self._ascend_job_id):
+            msg = f"Invalid ascend_job_id: {self._ascend_job_id}, Please pass the absolute path of the JOB dir"
+            logger.critical(msg)
+            raise ValueError(msg)
+        self._output_path, _ = os.path.split(self._ascend_job_id)
+
     def _is_offline_parser(self):
         """Return whether offline parser or online parser."""
-        if self._device_target and self._device_target == "Ascend":
+        if self._device_target and self._device_target == DeviceTarget.ASCEND.value:
             return bool(self._ascend_job_id)
         return False
 
     def analyse(self):
         """
-        Collect and analyse performance data, called after training or during training. The example shows above.
+        Collect and analyze training performance data, support calls during and after training. The example shows above.
         """
         if Profiler._has_analysed:
             msg = "Do not analyze twice in the profiler."
@@ -306,18 +329,41 @@ class Profiler:
 
         self._cpu_profiler.stop()
 
-        if self._device_target and self._device_target == "CPU":
+        if self._device_target and self._device_target == DeviceTarget.CPU.value:
             self._cpu_analyse()
 
-        if self._device_target and self._device_target == "GPU":
+        if self._device_target and self._device_target == DeviceTarget.GPU.value:
             self._gpu_analyse()
 
-        elif self._device_target and self._device_target == "Ascend":
+        elif self._device_target and self._device_target == DeviceTarget.ASCEND.value:
             self._ascend_analyse()
         logger.info("Profiling: all the data have been analyzed.")
 
+    def _ascend_pynative_analyse(self):
+        """Collect and analyse ascend pynative model performance data."""
+        op_intermediate_parser = OPIntermediateParser(self._output_path, self._rank_id)
+        op_intermediate_parser.parser_pynative_op_type()
+        op_intermediate_parser.parser_pynative_op_intermediate_detail()
+
+        job_id = self._get_profiling_job_id()
+        logger.info("Profiling: job id is %s ", job_id)
+        self._check_output_path(output_path=self._output_path)
+        source_path = os.path.join(self._output_path, job_id)
+        MinddataParser.execute(source_path, self._output_path, self._rank_id)
+
+        pipeline_parser = MinddataPipelineParser(self._output_path, self._rank_id, self._output_path)
+        logger.info("Profiling: analyzing the minddata pipeline operator and queue.")
+        pipeline_parser.parse()
+
+        timeline_analyser = AscendTimelineGenerator(self._output_path, self._dev_id, self._rank_id,
+                                                    self._rank_size, context.get_context("mode"))
+        timeline_analyser.init_pynative_timeline()
+        size_limit = 100 * 1024 * 1024  # 100MB
+        timeline_analyser.write_timeline(size_limit)
+        timeline_analyser.write_timeline_summary()
+
     def _ascend_analyse(self):
-        """Collect and analyse ascend performance data"""
+        """Collect and analyse ascend performance data."""
         self._rank_size = 1
         if self._profile_communication and not GlobalComm.INITED:
             self._profile_communication = False
@@ -330,14 +376,40 @@ class Profiler:
         else:
             logger.info("No need to stop profiler because profiler has been stopped.")
 
-        self._ascend_profiler.finalize()
+        if context.get_context("mode") == context.PYNATIVE_MODE:
+            self._ascend_pynative_analyse()
+        else:
+            self._ascend_graph_analyse()
 
-        job_id = self._get_profiling_job_id()
-        logger.info("Profiling: job id is %s ", job_id)
+    def _ascend_graph_memory_analyse(self, points):
+        """Analyse memory usage info."""
+        if self._profile_memory:
+            try:
+                logger.info("Profiling: analyzing the memory usage info.")
+                self._analyse_memory_usage(points)
+            except (ProfilerIOException, ProfilerFileNotFoundException, ProfilerRawFileException) as err:
+                logger.warning(err.message)
+            finally:
+                pass
 
-        self._check_output_path(output_path=self._output_path)
+    def _ascend_graph_hccl_analyse(self):
+        """Analyse hccl profiler info."""
+        if self._profile_communication:
+            try:
+                logger.info("Profiling: analyzing the hccl profiler info.")
+                self._analyse_hccl_info()
+            except (ProfilerIOException, ProfilerFileNotFoundException, ProfilerRawFileException) as err:
+                logger.warning(err.message)
+            finally:
+                pass
 
-        source_path = os.path.join(self._output_path, job_id)
+    def _ascend_graph_op_analyse(self, source_path):
+        """
+        Ascend graph model hwts analyse.
+
+        Returns:
+            list[obj]: The list is: framework_parser, aicpu_data_parser, optime_parser, op_task_dict
+        """
         # parse hwts.log.data.45.dev file, and get task profiling data
         hwts_output_filename = self._hwts_output_filename_target + self._rank_id + ".txt"
         hwts_output_filename = os.path.join(self._output_path, hwts_output_filename)
@@ -353,8 +425,7 @@ class Profiler:
         framework_parser.parse()
         op_task_dict = framework_parser.to_task_id_full_op_name_dict()
         if not op_task_dict:
-            logger.error("Profiling: fail to parse framework files.")
-            return
+            raise RuntimeError('Profiling: fail to parse framework files.')
 
         # get op compute time from hwts data and framework data, write output_op_compute_time.txt
         opcompute_output_filename = self._opcompute_output_filename_target + self._rank_id + ".txt"
@@ -375,6 +446,10 @@ class Profiler:
         logger.info("Profiling: analyzing the data preprocess data.")
         aicpu_data_parser.execute()
 
+        return [framework_parser, aicpu_data_parser, optime_parser, op_task_dict]
+
+    def _ascend_graph_minddata_analyse(self, source_path):
+        """Analyse mindadata for ascend graph model."""
         # Parsing minddata AICPU profiling
         logger.info("Profiling: analyzing the minddata AICPU data.")
         MinddataParser.execute(source_path, self._output_path, self._rank_id)
@@ -386,6 +461,8 @@ class Profiler:
             pipeline_parser.parse()
         except ProfilerException as err:
             logger.warning(err.message)
+        finally:
+            pass
 
         # Analyze minddata information
         try:
@@ -394,6 +471,25 @@ class Profiler:
             md_analyzer.analyze()
         except ProfilerException as err:
             logger.warning(err.message)
+        finally:
+            pass
+
+    def _ascend_graph_analyse(self):
+        """Ascend graph mode analyse."""
+        self._ascend_profiler.finalize()
+
+        job_id = self._get_profiling_job_id()
+        logger.info("Profiling: job id is %s ", job_id)
+
+        self._check_output_path(output_path=self._output_path)
+        source_path = os.path.join(self._output_path, job_id)
+        op_parser_obj = self._ascend_graph_op_analyse(source_path)
+        framework_parser = op_parser_obj[0]
+        aicpu_data_parser = op_parser_obj[1]
+        optime_parser = op_parser_obj[2]
+        op_task_dict = op_parser_obj[3]
+
+        self._ascend_graph_minddata_analyse(source_path)
 
         # analyse op compute time info
         try:
@@ -401,6 +497,8 @@ class Profiler:
             self._analyser_op_info()
         except ProfilerException as err:
             logger.warning(err.message)
+        finally:
+            pass
 
         # analyse step trace info
         points = None
@@ -411,6 +509,8 @@ class Profiler:
             points, is_training_mode_flag = self._analyse_step_trace(source_path, framework_parser)
         except ProfilerException as err:
             logger.warning(err.message)
+        finally:
+            pass
 
         # analyse timeline info
         try:
@@ -418,22 +518,11 @@ class Profiler:
             self._analyse_timeline(aicpu_data_parser, optime_parser, source_path)
         except (ProfilerIOException, ProfilerFileNotFoundException, RuntimeError) as err:
             logger.warning('Fail to write timeline data: %s', err)
+        finally:
+            pass
 
-        # analyse memory usage info
-        if self._profile_memory:
-            try:
-                logger.info("Profiling: analyzing the memory usage info.")
-                self._analyse_memory_usage(points)
-            except (ProfilerIOException, ProfilerFileNotFoundException, ProfilerRawFileException) as err:
-                logger.warning(err.message)
-
-        # analyse hccl profiler info
-        if self._profile_communication:
-            try:
-                logger.info("Profiling: analyzing the hccl profiler info.")
-                self._analyse_hccl_info()
-            except (ProfilerIOException, ProfilerFileNotFoundException, ProfilerRawFileException) as err:
-                logger.warning(err.message)
+        self._ascend_graph_memory_analyse(points)
+        self._ascend_graph_hccl_analyse()
 
         # get op FLOPs from aicore.data.x.slice.0 file, and compute FLOPS, write output_op_flops_x.txt
         flops_parser = FlopsParser(source_path, self._output_path, op_task_dict,
@@ -443,10 +532,13 @@ class Profiler:
 
     @staticmethod
     def _check_output_path(output_path):
+        """Checking path validity."""
         try:
             output_path = validate_and_normalize_path(output_path)
         except RuntimeError:
             raise ProfilerPathErrorException(f'profiling data output path {output_path} is invalid.')
+        finally:
+            pass
         if not os.path.isdir(output_path):
             raise ProfilerDirNotFoundException(output_path)
         return output_path
@@ -497,17 +589,31 @@ class Profiler:
             raise RuntimeError("The profiler has already started. Use profiler.start() only when start_profile value "
                                "is set to False.")
 
-        #No need to start anything if parse profiling data offline
+        # No need to start anything if parse profiling data offline
         if self._is_offline_parser():
             return
 
         self._md_profiler.start()
         self._cpu_profiler.step_profiling_enable(True)
 
-        if self._device_target and self._device_target == "GPU":
+        if self._device_target and self._device_target == DeviceTarget.GPU.value:
             self._gpu_profiler.step_profiling_enable(True)
-        elif self._device_target and self._device_target == "Ascend":
-            self._ascend_profiler.start()
+        elif self._device_target and self._device_target == DeviceTarget.ASCEND.value:
+            if context.get_context("mode") == context.PYNATIVE_MODE:
+                self._ascend_pynative_start()
+            else:
+                self._ascend_graph_start()
+
+    def _ascend_pynative_start(self):
+        """Ascend pynative mode start profiling."""
+        pynative_profiler = c_expression.PynativeProfiler
+        self._pynative_profiler = pynative_profiler.get_instance()
+        self._pynative_profiler.init(self._output_path)
+        self._ascend_profiler.start()
+
+    def _ascend_graph_start(self):
+        """Ascend graph mode start profiling."""
+        self._ascend_profiler.start()
 
     def stop(self):
         """
@@ -544,32 +650,40 @@ class Profiler:
         else:
             raise RuntimeError("The profiler has not started, so can not stop.")
 
-        #No need to stop anything if parse profiling data offline
+        # No need to stop anything if parse profiling data offline
         if self._is_offline_parser():
             return
 
         self._md_profiler.stop()
         self._md_profiler.save(self._output_path)
 
-        if self._device_target and self._device_target == "GPU":
+        if self._device_target and self._device_target == DeviceTarget.GPU.value:
             self._gpu_profiler.stop()
-        elif self._device_target and self._device_target == "Ascend":
+        elif self._device_target and self._device_target == DeviceTarget.ASCEND.value:
+            if context.get_context("mode") == context.PYNATIVE_MODE:
+                self._pynative_profiler.stop()
             self._ascend_profiler.stop()
+
             self._stop_time = int(time.time() * 10000000)
             logger.info("Profiling: stop time: %d", self._stop_time)
 
     def _gpu_analyse(self):
-        """Collect and analyse gpu performance data"""
+        """Collect and analyse gpu performance data."""
         self._dev_id = context.get_context("device_id")
+        self._rank_size = 1
         if GlobalComm.WORLD_COMM_GROUP == "nccl_world_group":
             self._dev_id = str(get_rank())
+
+        if GlobalComm.INITED:
+            self._rank_size = get_group_size()
 
         if self._has_started:
             self.stop()
         else:
             logger.info("No need to stop profiler because profiler has been stopped.")
 
-        timeline_generator = self._generate_timeline()
+        reduce_op_type = self._get_step_reduce_op_type()
+        timeline_generator = self._generate_timeline(reduce_op_type)
 
         # parse minddata pipeline operator and queue for GPU
         try:
@@ -596,19 +710,34 @@ class Profiler:
             )
         except ProfilerException as err:
             logger.warning(err.message)
+        finally:
+            pass
 
         logger.warning(
-            '\nMemory Usage is not supported on GPU currently.\n'
-            'Please running on Ascend if you would like to see memory analysis, '
-            'otherwise, this warning can be ignored.'
+            '\nThe training and inference process does not support profiler currently, '
+            'only individual training or inference is supported.'
         )
 
+    def _get_step_reduce_op_type(self):
+        """Gets all communication operator names."""
+
+        step_trace_original_filename = f'step_trace_profiling_{self._dev_id}.txt'
+        step_trace_file_path = os.path.join(self._output_path, step_trace_original_filename)
+        step_trace_file_path = validate_and_normalize_path(step_trace_file_path)
+        reduce_op_type = []
+        with open(step_trace_file_path, 'r') as f_obj:
+            one_step_info = f_obj.readline().strip().split()
+            # The communication operator starts at index 4.
+            for reduce_item in one_step_info[4:]:
+                reduce_op_type.append(reduce_item.split(',')[0].split('/')[-1])
+        return reduce_op_type
+
     def _cpu_analyse(self):
-        """Collect and analyse cpu performance data"""
+        """Collect and analyse cpu performance data."""
 
         try:
             size_limit = 100 * 1024 * 1024  # 100MB
-            timeline_generator = CpuTimelineGenerator(self._output_path, 0)
+            timeline_generator = CpuTimelineGenerator(self._output_path, context.get_context("mode"))
             timeline_generator.init_timeline()
             timeline_generator.write_timeline(size_limit)
             timeline_generator.write_timeline_summary()
@@ -616,7 +745,6 @@ class Profiler:
         except (ProfilerIOException, ProfilerFileNotFoundException, RuntimeError) as err:
             logger.warning('Fail to write timeline data: %s', err)
             raise RuntimeError('Fail to write timeline data.')
-
 
     def _analyse_step_trace(self, source_path=None, framework_parser=None, is_training_mode_flag=True,
                             is_gpu_kernel_async_launch_flag=False):
@@ -630,7 +758,7 @@ class Profiler:
         """
         logger.info("Begin to parse step trace.")
         # construct output path
-        dev_id = self._rank_id if self._device_target == "Ascend" else self._dev_id
+        dev_id = self._rank_id if self._device_target == DeviceTarget.ASCEND.value else self._dev_id
         step_trace_intermediate_file_path = os.path.join(
             self._output_path,
             f'step_trace_raw_{dev_id}_detail_time.csv'
@@ -642,7 +770,7 @@ class Profiler:
         step_trace_intermediate_file_path = validate_and_normalize_path(step_trace_intermediate_file_path)
         point_info_file_path = validate_and_normalize_path(point_info_file_path)
 
-        if self._device_target and self._device_target == 'GPU':
+        if self._device_target and self._device_target == DeviceTarget.GPU.value:
             input_file_path = os.path.join(self._output_path, f'step_trace_profiling_{self._dev_id}.txt')
             input_file_path = validate_and_normalize_path(input_file_path)
             parser = GpuStepTraceParser(input_dir=input_file_path,
@@ -683,7 +811,8 @@ class Profiler:
             optime_parser (OPComputeTimeParserParser): The parser instance for AI Core
                 operator execution time calculation.
         """
-        timeline_analyser = AscendTimelineGenerator(self._output_path, self._dev_id, self._rank_id, self._rank_size)
+        timeline_analyser = AscendTimelineGenerator(self._output_path, self._dev_id, self._rank_id,
+                                                    self._rank_size, context.get_context("mode"))
         # Get framework info
         integrator = Integrator(self._output_path, self._rank_id)
         aicore_detail_data = integrator.get_aicore_detail_data()
@@ -711,12 +840,13 @@ class Profiler:
         timeline_analyser.write_timeline(size_limit)
         timeline_analyser.write_timeline_summary()
 
-    def _generate_timeline(self):
+    def _generate_timeline(self, reduce_op_type):
         """Used for gpu, generate timeline info, write to json format file."""
         try:
             size_limit = 100 * 1024 * 1024  # 100MB
-            timeline_generator = GpuTimelineGenerator(self._output_path, self._dev_id)
-            timeline_generator.init_timeline()
+            timeline_generator = GpuTimelineGenerator(self._output_path, self._dev_id, self._rank_size,
+                                                      context.get_context("mode"))
+            timeline_generator.init_timeline(reduce_op_type)
             timeline_generator.write_timeline(size_limit)
             timeline_generator.write_timeline_summary()
             return timeline_generator
@@ -894,7 +1024,7 @@ class Profiler:
         rank_id = ""
         try:
             dev_id = str(context.get_context("device_id"))
-            device_target = context.get_context("device_target")
+            device_target = context.get_context("device_target").lower()
         except ValueError as err:
             logger.error("Profiling: fail to get context, %s", err)
 
@@ -904,7 +1034,8 @@ class Profiler:
             dev_id = "0"
             logger.warning("Fail to get DEVICE_ID, use 0 instead.")
 
-        if device_target and device_target not in ["Ascend", "GPU", "CPU"]:
+        if device_target and device_target not in [DeviceTarget.ASCEND.value, DeviceTarget.GPU.value,
+                                                   DeviceTarget.CPU.value]:
             msg = "Profiling: unsupported backend: %s" % device_target
             raise RuntimeError(msg)
 
@@ -915,7 +1046,7 @@ class Profiler:
                            f"use 0 instead.")
 
         self._dev_id = dev_id
-        self._device_target = device_target
+        self._device_target = device_target.lower()
         self._rank_id = rank_id
 
     def _get_output_path(self, kwargs):
@@ -968,30 +1099,3 @@ class Profiler:
         hccl_parse = HcclParser(hccl_path, self._dev_id, self._rank_id, self._output_path)
         hccl_parse.parse()
         logger.info("Analyse hccl info successfully.")
-
-    @staticmethod
-    def profile(network, profile_option):
-        """
-        Get the number of trainable parameters in the training network.
-
-        Args:
-            network (Cell): The training network.
-            profile_option (ProfileOption): The profile option.
-
-        Returns:
-            dict, the key is the option name, the value is the result of option.
-        """
-        deprecated('profile', '1.6')
-        if not profile_option:
-            raise ValueError("The parameter profile_option must pass a value using ProfileOption.")
-
-        if profile_option == ProfileOption.trainable_parameters:
-            if not isinstance(network, Cell):
-                msg = "Profiling: The network should be an object of nn.Cell"
-                raise ValueError(msg)
-            param_nums = len(network.parameters_dict())
-            result = {"trainable_parameters": param_nums}
-        else:
-            raise ValueError("profile_option value must be ProfileOption.trainable_parameters")
-
-        return result

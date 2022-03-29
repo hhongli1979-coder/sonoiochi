@@ -17,7 +17,8 @@
 #include <vector>
 #include "backend/common/optimizer/helper.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
-#include "utils/utils.h"
+#include "include/common/utils/anfalgo.h"
+#include "include/common/utils/utils.h"
 #include "utils/trace_base.h"
 
 namespace mindspore {
@@ -35,15 +36,15 @@ AnfNodePtr MatmulBiasaddFusion::CreateMatmulWithBias(const FuncGraphPtr &graph, 
   }
 
   std::vector<AnfNodePtr> inputs;
-  inputs.emplace_back(NewValueNode(std::make_shared<Primitive>(prim::kPrimMatMul->name())));
-  inputs.emplace_back(GetAnfNodeByVar(equiv, x0_));
-  inputs.emplace_back(GetAnfNodeByVar(equiv, x1_));
-  inputs.emplace_back(GetAnfNodeByVar(equiv, x2_));
+  (void)inputs.emplace_back(NewValueNode(std::make_shared<Primitive>(prim::kPrimMatMul->name())));
+  (void)inputs.emplace_back(GetAnfNodeByVar(equiv, x0_));
+  (void)inputs.emplace_back(GetAnfNodeByVar(equiv, x1_));
+  (void)inputs.emplace_back(GetAnfNodeByVar(equiv, x2_));
   auto new_node = NewCNode(inputs, graph);
   MS_EXCEPTION_IF_NULL(new_node);
   new_node->set_scope(node->scope());
   new_node->set_abstract(node->abstract());
-  AnfAlgo::CopyNodeAttrs(matmul, new_node);
+  common::AnfAlgo::CopyNodeAttrs(matmul, new_node);
   return new_node;
 }
 
@@ -62,7 +63,7 @@ const AnfNodePtr MatmulBiasaddFusion::Process(const FuncGraphPtr &graph, const A
 }
 
 bool MatmulAddFusion::NeedFusion(const AnfNodePtr &add) const {
-  auto bias_shape = AnfAlgo::GetPrevNodeOutputInferShape(add, kIndex1);
+  auto bias_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(add, kIndex1);
   if (bias_shape.size() != 1) {
     return false;
   }

@@ -30,16 +30,15 @@
 
 namespace mindspore {
 namespace opt {
-using FusedNodeRecord = std::vector<mindspore::HashSet<AnfNodePtr>>;
-
 class UbPatternFusion : public PassWithSwitch {
  public:
   UbPatternFusion() : PassWithSwitch("TbeBufferFusion") {}
   ~UbPatternFusion() override = default;
 
- private:
+ protected:
   bool RunPass(const FuncGraphPtr &graph) override;
 
+ private:
   void GetBufferFusionInfo(session::KernelGraph *kernel_graph,
                            mindspore::HashMap<int64_t, BufferFusionInfo_t> *buffer_fusion_infos) const;
   bool ReplaceFusionOp(mindspore::HashMap<int64_t, BufferFusionInfo_t> *buffer_fusion_infos, int64_t fusion_id,

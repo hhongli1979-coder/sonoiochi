@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -21,6 +21,7 @@
 #include "src/kernel_registry.h"
 #include "src/runtime/kernel/opencl/utils.h"
 #include "src/runtime/kernel/opencl/cl/arithmetic.cl.inc"
+#include "nnacl/arithmetic.h"
 
 using mindspore::kernel::KERNEL_ARCH::kGPU;
 using mindspore::lite::KernelRegistrar;
@@ -34,8 +35,25 @@ using mindspore::schema::ActivationType_RELU6;
 using mindspore::schema::EltwiseMode_MAXIMUM;
 using mindspore::schema::EltwiseMode_PROD;
 using mindspore::schema::EltwiseMode_SUM;
+using mindspore::schema::PrimitiveType_AddFusion;
 using mindspore::schema::PrimitiveType_BiasAdd;
+using mindspore::schema::PrimitiveType_DivFusion;
 using mindspore::schema::PrimitiveType_Eltwise;
+using mindspore::schema::PrimitiveType_Equal;
+using mindspore::schema::PrimitiveType_FloorDiv;
+using mindspore::schema::PrimitiveType_FloorMod;
+using mindspore::schema::PrimitiveType_Greater;
+using mindspore::schema::PrimitiveType_GreaterEqual;
+using mindspore::schema::PrimitiveType_Less;
+using mindspore::schema::PrimitiveType_LessEqual;
+using mindspore::schema::PrimitiveType_LogicalAnd;
+using mindspore::schema::PrimitiveType_LogicalOr;
+using mindspore::schema::PrimitiveType_Maximum;
+using mindspore::schema::PrimitiveType_Minimum;
+using mindspore::schema::PrimitiveType_MulFusion;
+using mindspore::schema::PrimitiveType_NotEqual;
+using mindspore::schema::PrimitiveType_SquaredDifference;
+using mindspore::schema::PrimitiveType_SubFusion;
 
 namespace mindspore::kernel {
 int ArithmeticOpenCLKernel::CheckSpecsWithoutShape() {
@@ -128,11 +146,11 @@ int ArithmeticOpenCLKernel::InitWeights() {
 int ArithmeticOpenCLKernel::SetConstArgs() {
   int arg_idx = CLARGSINDEX3;
   if (!element_flag_) {
-    cl_int4 in0_shape = {static_cast<int>(in0_shape_->N), static_cast<int>(in0_shape_->H),
+    cl_int4 in0_shape = {static_cast<int>(in0_shape_->N), static_cast<int>(in0_shape_->D * in0_shape_->H),
                          static_cast<int>(in0_shape_->W), static_cast<int>(in0_shape_->Slice)};
-    cl_int4 in1_shape = {static_cast<int>(in1_shape_->N), static_cast<int>(in1_shape_->H),
+    cl_int4 in1_shape = {static_cast<int>(in1_shape_->N), static_cast<int>(in1_shape_->D * in1_shape_->H),
                          static_cast<int>(in1_shape_->W), static_cast<int>(in1_shape_->Slice)};
-    cl_int4 out_shape = {static_cast<int>(out_shape_->N), static_cast<int>(out_shape_->H),
+    cl_int4 out_shape = {static_cast<int>(out_shape_->N), static_cast<int>(out_shape_->D * out_shape_->H),
                          static_cast<int>(out_shape_->W), static_cast<int>(out_shape_->Slice)};
     int broadcastC_flag = 0;  // do not need broadcast in C4
     if (in0_shape_->C == 1 && in1_shape_->C != 1) {
@@ -195,6 +213,12 @@ int ArithmeticOpenCLKernel::InitGpuTensorInfoShape() {
   }
   if (shape0.size() == DIMENSION_4D && shape1.size() == DIMENSION_2D) {
     if (shape0.at(kNHWC_W) == shape1.at(kNHWC_N) && shape0.at(kNHWC_C) == shape1.at(kNHWC_H)) {
+      SwitchGpuTensorInfoNWDim(in1_shape_.get());
+      in1_shape_switch_flag_ = true;
+    }
+  }
+  if (shape0.size() == DIMENSION_5D && shape1.size() == DIMENSION_2D) {
+    if (shape0.at(kNDHWC_W) == shape1.at(kNHWC_N) && shape0.at(kNDHWC_C) == shape1.at(kNHWC_H)) {
       SwitchGpuTensorInfoNWDim(in1_shape_.get());
       in1_shape_switch_flag_ = true;
     }

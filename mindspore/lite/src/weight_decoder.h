@@ -26,7 +26,7 @@
 #include <cmath>
 #include "nnacl/matmul_parameter.h"
 #include "nnacl/gather_parameter.h"
-#include "src/lite_kernel.h"
+#include "src/kernel_exec.h"
 #include "src/common/utils.h"
 #include "src/tensor.h"
 #include "src/lite_model.h"
@@ -134,7 +134,7 @@ int GetDataIndex(const std::vector<int> &dims, int preferred_dim, int bucket_ind
 class WeightDecoder {
  public:
   static int DequantNode(OpParameter *op_parameter, const std::vector<Tensor *> &in_tensors, TypeId dst_data_type,
-                         const std::string &model_version);
+                         const std::string &model_version, bool float_mode);
 
   static int UnPack(const SchemaTensorWrapper &src_tensor, lite::Tensor *dst_tensor);
 

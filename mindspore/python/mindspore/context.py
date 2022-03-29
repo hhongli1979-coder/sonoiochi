@@ -279,6 +279,7 @@ class _Context:
         self.set_param(ms_ctx_param.max_device_memory, max_device_memory_value)
 
     def set_mempool_block_size(self, mempool_block_size):
+        """Set the block size of memory pool."""
         if _get_mode() == GRAPH_MODE:
             logger.warning("Graph mode not support mempool_block_size context currently")
             return
@@ -398,7 +399,7 @@ def _context():
 
 @args_type_check(device_num=int, global_rank=int, gradients_mean=bool, gradient_fp32_sync=bool, parallel_mode=str,
                  auto_parallel_search_mode=str, search_mode=str, parameter_broadcast=bool, strategy_ckpt_load_file=str,
-                 strategy_ckpt_save_file=str, full_batch=bool, enable_parallel_optimizer=bool,
+                 strategy_ckpt_save_file=str, full_batch=bool, enable_parallel_optimizer=bool, enable_alltoall=bool,
                  all_reduce_fusion_config=list, pipeline_stages=int, grad_accumulation_step=int,
                  parallel_optimizer_config=dict, comm_fusion=dict)
 def set_auto_parallel_context(**kwargs):
@@ -427,7 +428,7 @@ def set_auto_parallel_context(**kwargs):
     all_reduce_fusion_config     strategy_ckpt_save_file
     enable_parallel_optimizer    dataset_strategy
     parallel_optimizer_config    pipeline_stages
-               \                 grad_accumulation_step
+    enable_alltoall              grad_accumulation_step
                \                 auto_parallel_search_mode
                \                 comm_fusion
     ===========================  ===========================
@@ -481,6 +482,9 @@ def set_auto_parallel_context(**kwargs):
                        data parallel training in the benefit of time and memory saving. Currently, auto and semi auto
                        parallel mode support all optimizers in both Ascend and GPU. Data parallel mode only supports
                        `Lamb` and `AdamWeightDecay` in Ascend . Default: False.
+        enable_alltoall (bool): A switch that allows AllToAll operators to be generated during communication. If its
+                        value is False, there will be a combination of operators such as AllGather, Split and Concat
+                        instead of AllToAll. Default: False.
         all_reduce_fusion_config (list): Set allreduce fusion strategy by parameters indices. Only support ReduceOp.SUM
                        and HCCL_WORLD_GROUP/NCCL_WORLD_GROUP. No Default, if it is not set, the fusion is closed.
         pipeline_stages (int): Set the stage information for pipeline parallel. This indicates how the devices are
@@ -507,7 +511,8 @@ def set_auto_parallel_context(**kwargs):
 
                         - parallel_optimizer_threshold(int): Set the threshold of parallel optimizer. When parallel
                           optimizer is enabled, parameters with size smaller than this threshold will not be sharded
-                          across the devices. Unit: KB. Default: 64.
+                          across the devices. Parameter size = shape[0] \* ... \* shape[n] \* size(dtype). Non-negative.
+                          Unit: KB. Default: 64.
 
         comm_fusion (dict): A dict contains the types and configurations for setting the communication fusion. each
                         communication fusion config has two keys: "mode" and "config".
@@ -544,9 +549,10 @@ def set_auto_parallel_context(**kwargs):
         >>> context.set_auto_parallel_context(strategy_ckpt_save_file="./strategy_stage1.ckpt")
         >>> context.set_auto_parallel_context(dataset_strategy=((1, 8), (1, 8)))
         >>> context.set_auto_parallel_context(enable_parallel_optimizer=False)
+        >>> context.set_auto_parallel_context(enable_alltoall=False)
         >>> context.set_auto_parallel_context(all_reduce_fusion_config=[8, 160])
         >>> context.set_auto_parallel_context(pipeline_stages=2)
-        >>> parallel_config = {"gradient_accumulation_shard": True}
+        >>> parallel_config = {"gradient_accumulation_shard": True, "parallel_optimizer_threshold": 24}
         >>> context.set_auto_parallel_context(parallel_optimizer_config=parallel_config, enable_parallel_optimizer=True)
         >>> config = {"allreduce": {"mode": "size", "config": 32}, "allgather": {"mode": "size", "config": 32}}
         >>> context.set_auto_parallel_context(comm_fusion=config)
@@ -591,6 +597,7 @@ def reset_auto_parallel_context():
     - strategy_ckpt_save_file: ''.
     - full_batch: False.
     - enable_parallel_optimizer: False.
+    - enable_alltoall: False.
     - pipeline_stages: 1.
     - fusion_threshold: 64.
     """
@@ -836,7 +843,6 @@ def set_context(**kwargs):
             if enable_compile_cache is still set to True and the network scripts are not changed,
             the compile cache is loaded. Note that only limited automatic detection for the changes of
             python scripts is supported by now, which means that there is a correctness risk. Default: False.
-            Note that it isn't yet supported in PS mode.
             This is an experimental prototype that is subject to change and/or deletion.
         compile_cache_path (str): Path to save the cache of the graph compiled by front-end. Default: ".".
             If the specified directory does not exist, the system will automatically create the directory.
@@ -1122,7 +1128,9 @@ def set_fl_context(**kwargs):
         http_url_prefix (string): The http url prefix for http server.
             Default: "".
         global_iteration_time_window (unsigned long): The global iteration time window for one iteration
-            with rounds(ms). Default: 21600000.
+            with rounds(ms). Default: 3600000.
+        checkpoint_dir (string): The Server model checkpoint directory. If no checkpoint dir is set,
+            the startup script directory is used by default. Default: "".
     Raises:
         ValueError: If input key is not the attribute in federated learning mode context.
 

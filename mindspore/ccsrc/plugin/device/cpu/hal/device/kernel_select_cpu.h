@@ -23,7 +23,7 @@
 
 #include "ir/anf.h"
 #include "ir/dtype/type.h"
-#include "utils/utils.h"
+#include "include/common/utils/utils.h"
 
 namespace mindspore {
 namespace device {
@@ -31,44 +31,6 @@ namespace cpu {
 using DataType = std::pair<TypeId, std::string>;
 
 void SetKernelInfo(const CNodePtr &apply_kernel_ptr);
-// Indicate whether the kernel input/output number are variable.
-bool IsDynamicParamKernel(const std::string &op_name);
-
-class KernelAttr {
- public:
-  KernelAttr() : all_same_(0) {}
-  ~KernelAttr() = default;
-
-  KernelAttr &AddInputAttr(const TypeId &ms_type, const std::string &format = kOpFormat_DEFAULT) {
-    input_type_.emplace_back(ms_type, format);
-    return *this;
-  }
-
-  KernelAttr &AddOutputAttr(const TypeId &ms_type, const std::string &format = kOpFormat_DEFAULT) {
-    output_type_.emplace_back(ms_type, format);
-    return *this;
-  }
-
-  KernelAttr &SetAllSameAttr(bool all_same) {
-    all_same_ = all_same;
-    return *this;
-  }
-
-  const DataType &GetInputAttr(const size_t index) const { return input_type_[index]; }
-  const DataType &GetOutputAttr(const size_t index) const { return output_type_[index]; }
-  bool GetAllSame() const { return all_same_; }
-  void SetInputAttrList(const std::vector<DataType> &addr_list) {
-    input_type_.assign(addr_list.begin(), addr_list.end());
-  }
-
-  size_t GetInputSize() const { return input_type_.size(); }
-  size_t GetOutputSize() const { return output_type_.size(); }
-
- private:
-  std::vector<DataType> input_type_;
-  std::vector<DataType> output_type_;
-  bool all_same_;
-};
 }  // namespace cpu
 }  // namespace device
 }  // namespace mindspore

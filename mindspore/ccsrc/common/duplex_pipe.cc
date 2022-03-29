@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "common/duplex_pipe.h"
+#include "include/common/duplex_pipe.h"
 
 #include <sys/wait.h>
 #include <iostream>
@@ -151,7 +151,7 @@ DuplexPipe &DuplexPipe::operator>>(std::string &buf) {
   return *this;
 }
 
-void DuplexPipe::Close() {
+void DuplexPipe::Close() noexcept {
   close(fd1_[0]);
   close(fd1_[1]);
   close(fd2_[0]);

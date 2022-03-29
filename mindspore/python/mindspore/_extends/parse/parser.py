@@ -17,10 +17,12 @@
 """The module of parser python object, called by c++."""
 
 import os
+import sys
 import ast
 import hashlib
 import inspect
 import types
+import importlib
 from dataclasses import is_dataclass
 from textwrap import dedent
 
@@ -30,10 +32,11 @@ from mindspore import Tensor
 from mindspore import log as logger
 from mindspore import nn
 from mindspore import ops
-from mindspore.common.api import _MindsporeFunctionExecutor
+from mindspore.common.api import _MindsporeFunctionExecutor, _convert_data
 from mindspore.common.dtype import pytype_to_dtype
 from .namespace import CellNamespace, ClosureNamespace, ClassMemberNamespace, ClassAttrNamespace
 from .resources import parse_object_map, ops_symbol_map, convert_object_map, trope_ns, SYMBOL_UNDEFINE, NO_IMPLEMENT
+from .jit_fallback_modules import jit_fallback_third_party_modules_whitelist
 
 # define return value
 RET_SUCCESS = 0
@@ -85,7 +88,7 @@ parse_expr_statement_white_list = (
 _builtin_function_or_method_type = type(abs)
 
 _unsupported_python_builtin_type = (
-    list, tuple, set, dict, slice, bool, int, float, str, complex, reversed,
+    list, tuple, set, dict, slice, bool, int, float, str, complex, reversed, type,
 )
 
 _unsupported_internal_type = (
@@ -123,8 +126,8 @@ def get_parse_method_of_class(obj, parse_method=None):
     if parse_method is not None:
         method_name = parse_method
     elif isinstance(obj, nn.Cell):
-        if obj.enable_backward_hook:
-            method_name = "run_backward_hook"
+        if obj._enable_backward_hook:
+            method_name = "_backward_hook_construct"
         else:
             method_name = "construct"
     if method_name is not None:
@@ -151,9 +154,35 @@ def get_bprop_method_of_class(obj, parse_method=None):
             method = getattr(obj, method_name)
     return method
 
+
+def get_env_support_modules():
+    """Get support modules from environment variable."""
+    support_modules = os.getenv('MS_DEV_SUPPORT_MODULES')
+    if support_modules is None:
+        return []
+    env_support_modules = []
+    modules = support_modules.split(',')
+    for module in modules:
+        try:
+            module_spec = importlib.util.find_spec(module)
+        except (ModuleNotFoundError, ValueError):
+            module = module[0:module.rfind('.')]
+            module_spec = importlib.util.find_spec(module)
+        finally:
+            pass
+        if module_spec is None:
+            raise ModuleNotFoundError(f"Cannot find module: {module}. " \
+                f"Please check if {module} is installed, or if MS_DEV_SUPPORT_MODULES is set correctly.")
+        # Add the outermost module.
+        env_support_modules.append(module.split('.')[0])
+    logger.debug(f"Get support modules from env: {env_support_modules}")
+    return env_support_modules
+
+
 # The fallback feature is enabled in default.
 # Not support change the flag during the process is alive.
 support_fallback_ = os.getenv('MS_DEV_ENABLE_FALLBACK')
+support_modules_ = get_env_support_modules()
 
 
 def resolve_symbol(namespace, symbol):
@@ -311,11 +340,12 @@ def _is_class_instance(obj):
 
 
 def _is_dataclass_instance(obj):
-    """check whether a class is an instance of a dataclass (and not a dataclass itself)"""
+    """Check whether a class is an instance of a dataclass (and not a dataclass itself)"""
     return is_dataclass(obj) and not isinstance(obj, type)
 
 
 def _convert_tuple_to_args_kwargs(params):
+    """Convert tuple to args and kwargs."""
     args = tuple()
     kwargs = dict()
     for param in params:
@@ -327,6 +357,7 @@ def _convert_tuple_to_args_kwargs(params):
 
 
 def is_supported_create_instance_type(cls_type):
+    """Check if cls_type is a supported instance type."""
     return issubclass(cls_type, (nn.Cell, ops.Primitive))
 
 
@@ -407,6 +438,30 @@ def get_dataclass_methods(cls):
                for name in dir(cls)
                if isinstance(getattr(cls, name), (types.FunctionType,))}
     return methods
+
+
+def get_ms_class_name(cls):
+    """Get the name of the class instance decorated by ms_class."""
+    # Check if cls is nn.Cell.
+    if isinstance(cls, nn.Cell):
+        raise TypeError(f"ms_class is used for user-defined classes and cannot be used for nn.Cell: {cls}.")
+    if isinstance(cls, type):
+        name = cls.__name__
+    else:
+        name = cls.__class__.__name__
+    # Get the name of cls.
+    cls_name = cls.__module__ + '.' + name
+    return cls_name
+
+
+def get_ms_class_attr(cls, name: str):
+    """Get attribute or method of ms_class obj."""
+    # Don't take into account python magic methods and private variables.
+    if name.startswith('_'):
+        raise AttributeError(f"{name} is a private variable or magic method, which is not supported.")
+    if not hasattr(cls, name):
+        raise AttributeError(f"{cls} has no attribute: {name}.")
+    return getattr(cls, name)
 
 
 def convert_to_ms_tensor(data):
@@ -546,6 +601,38 @@ def get_args(node):
     return args
 
 
+def _in_sys_path(file_path):
+    """To check if file_path is under system path."""
+    for path in list(sys.path):
+        if file_path.startswith(path):
+            return True
+    return False
+
+
+def is_third_party_module(value):
+    """To check if value is a third-party module."""
+    # Check if value is a module or package, check if module file is under the sys path.
+    if not inspect.ismodule(value) or not hasattr(value, '__file__') or not _in_sys_path(value.__file__):
+        return False
+
+    # Get module leftmost name.
+    if not hasattr(value, '__name__'):
+        return False
+    module_name = value.__name__
+    module_leftmost_name = module_name.split('.')[0]
+    # Ignore mindspore package.
+    if module_leftmost_name == "mindspore":
+        return False
+    # Check if module is in whitelist.
+    if module_leftmost_name in support_modules_:
+        logger.debug(f"Found support modules from env: {module_name}")
+        return True
+    if module_leftmost_name in jit_fallback_third_party_modules_whitelist:
+        logger.debug(f"Found third-party module: {module_name}")
+        return True
+    return False
+
+
 def eval_script(exp_str, params):
     """Evaluate a python expression."""
     if not isinstance(params, tuple):
@@ -558,16 +645,17 @@ def eval_script(exp_str, params):
     global_params = params[0]
     local_params = params[1]
     try:
+        local_params = _convert_data(local_params)
         obj = eval(exp_str, global_params, local_params)
     except Exception as e:
-        error_info = f"When eval '{exp_str}' by using Fallback feature, an error occurred: " + str(e) + \
-            ". You can try to turn off the Fallback feature by 'export MS_DEV_ENABLE_FALLBACK=0'."
+        error_info = f"When eval '{exp_str}' by using JIT Fallback feature, an error occurred: " + str(e) + \
+            ". You can try to turn off JIT Fallback feature by 'export MS_DEV_ENABLE_FALLBACK=0'."
         logger.error(error_info)
         raise e
 
     # Convert set to tuple.
     if isinstance(obj, set):
-        obj = tuple(obj)
+        return tuple(obj)
     return obj
 
 
@@ -588,13 +676,6 @@ class Parser:
         self.line_offset = 0
         self.filename: str = inspect.getfile(inspect.unwrap(self.fn))
 
-        # Used to resolve mindspore builtin ops namespace.
-        self.ms_common_ns = CellNamespace('mindspore.common')
-        self.ms_nn_ns = CellNamespace('mindspore.nn')
-        self.ms_ops_ns = CellNamespace('mindspore.ops')
-        self.ms_ops_c_ns = CellNamespace('mindspore.ops.composite')
-        self.ms_ops_c_multitype_ns = CellNamespace('mindspore.ops.composite.multitype_ops')
-        self.ms_ops_p_ns = CellNamespace('mindspore.ops.operations')
         # Used to resolve the function's globals namespace.
         self.global_namespace = CellNamespace(fn.__module__)
         self.function_module = fn.__module__
@@ -602,6 +683,37 @@ class Parser:
         self.closure_namespace = ClosureNamespace(inspect.unwrap(self.fn))
         self.function_name = fn.__name__
         self.col_offset = 0
+
+    @staticmethod
+    def is_unsupported_special_type(value):
+        """To check if not supported special type, such as print"""
+        if value in _unsupported_special_type:
+            logger.debug(f"Found unsupported special type: '{value}'.")
+            return True
+        return False
+
+    @staticmethod
+    def is_unsupported_namespace(value):
+        """To check if not supported for namespace"""
+        unsupported = isinstance(value, _builtin_function_or_method_type) and value not in convert_object_map
+        logger.debug(f"'{value}' unsupported: {unsupported}.")
+        return unsupported
+
+    @staticmethod
+    def is_unsupported_python_builtin_type(value):
+        """To check if not supported for builtin type"""
+        unsupported = value in _unsupported_python_builtin_type
+        logger.debug(f"value: '{value}', unsupported builtin type: {unsupported}.")
+        return unsupported
+
+    @staticmethod
+    def is_unsupported_internal_type(value):
+        """To check if not supported internal type, such as Tensor"""
+        for item in _unsupported_internal_type:
+            if value == item:
+                logger.debug(f"Found unsupported internal type: '{value}'.")
+                return True
+        return False
 
     def parse(self):
         """Parse the function or method."""
@@ -640,38 +752,13 @@ class Parser:
         return None, None
 
     def is_constant_value(self, var, attr):
+        """Check whether the value is a constant."""
         if var in self.global_namespace:
             module = self.global_namespace[var]
             if hasattr(module, attr):
                 value = getattr(module, attr)
                 # Check if value is constant.
                 return isinstance(value, (int, float, bool))
-        return False
-
-    def is_unsupported_namespace(self, value):
-        unsupported = isinstance(value, _builtin_function_or_method_type) and value not in convert_object_map
-        logger.debug(f"'{value}' unsupported: {unsupported}.")
-        return unsupported
-
-    def is_unsupported_python_builtin_type(self, value):
-        """To check if not supported builtin type"""
-        unsupported = value in _unsupported_python_builtin_type
-        logger.debug(f"value: '{value}', unsupported builtin type: {unsupported}.")
-        return unsupported
-
-    def is_unsupported_internal_type(self, value):
-        """To check if not supported internal type, such as Tensor"""
-        for item in _unsupported_internal_type:
-            if value == item:
-                logger.debug(f"Found unsupported internal type: '{value}'.")
-                return True
-        return False
-
-    def is_unsupported_special_type(self, value):
-        """To check if not supported special type, such as print"""
-        if value in _unsupported_special_type:
-            logger.debug(f"Found unsupported special type: '{value}'.")
-            return True
         return False
 
     def get_namespace_symbol(self, var: str):
@@ -690,70 +777,6 @@ class Parser:
         error_info = f"The name '{var}' is not defined in function '{self.function_name}'."
         return None, error_info
 
-    def is_supported_namespace_module(self, value):
-        """To check if the module is allowed to support."""
-        # Check `mindspore` namespace.
-        if not hasattr(value, '__name__'):
-            logger.debug(f"'{str(value)}' has no '__name__' attribute, we suppose it's supported.")
-            return True
-        name = value.__name__
-        if name == 'mindspore':
-            logger.debug(f"Found 'mindspore' root namespace.")
-            return True
-        if name == 'mindspore.ops':
-            logger.debug(f"Found 'mindspore.ops' namespace.")
-            return True
-        if name == 'mindspore.nn':
-            logger.debug(f"Found 'mindspore.nn' namespace.")
-            return True
-        if name == 'mindspore.numpy':
-            logger.debug(f"Found 'mindspore.numpy' namespace.")
-            return True
-        if name == 'mindspore.context':
-            logger.debug(f"Found 'mindspore.context' namespace.")
-            return True
-
-        # Check `builtins` namespace.
-        if hasattr(value, '__module__'):  # Not types.ModuleType
-            mod = value.__module__
-            if mod == 'builtins':
-                logger.debug(f"Found '{name}' in 'builtins' namespace.")
-                return True
-
-        # We suppose it's supported if not a Module.
-        if not isinstance(value, types.ModuleType):
-            logger.debug(f"Found '{name}', not a module.")
-            return True
-
-        # Check supported Module namespace.
-        rightmost_name = name.split('.')[-1]
-        if rightmost_name in self.ms_ops_ns:
-            logger.debug(f"Found '{name}'({rightmost_name}) in ops namespace: {str(self.ms_ops_ns)}.")
-            return True
-        if rightmost_name in self.ms_ops_c_ns:
-            logger.debug(f"Found '{name}'({rightmost_name}) in C namespace: {str(self.ms_ops_c_ns)}.")
-            return True
-        if rightmost_name in self.ms_ops_c_multitype_ns:
-            logger.debug(
-                f"Found '{name}'({rightmost_name}) in C.multitype namespace: {str(self.ms_ops_c_multitype_ns)}.")
-            return True
-        if rightmost_name in self.ms_ops_p_ns:
-            logger.debug(f"Found '{name}'({rightmost_name}) in P namespace: {str(self.ms_ops_p_ns)}.")
-            return True
-        if rightmost_name in self.ms_common_ns:
-            logger.debug(f"Found '{name}'({rightmost_name}) in common namespace: {str(self.ms_common_ns)}.")
-            return True
-        # Support nn.layer. To check if exclude other module.
-        if rightmost_name in self.ms_nn_ns:
-            logger.debug(f"Found '{name}'({rightmost_name}) in nn namespace: {str(self.ms_nn_ns)}.")
-            return True
-        if rightmost_name in trope_ns:
-            logger.debug(f"Found '{name}'({rightmost_name}) in trope namespace: {str(trope_ns)}.")
-            return True
-
-        logger.info(f"Not found '{name}' in mindspore supported namespace.")
-        return False
-
     def get_builtin_namespace_symbol(self, var: str):
         """Get mindspore builtin namespace and symbol."""
         if var in self.closure_namespace:
@@ -766,14 +789,16 @@ class Parser:
             logger.debug(f"value: {type(value)}, '{value_str}', hasattr(__name__): {hasattr(value, '__name__')}.")
             # To check if allowed to support.
             if self.is_unsupported_internal_type(value):
-                return self.global_namespace, var, value, SYNTAX_UNSUPPORTED_INTERNAL_TYPE
-            if self.is_unsupported_python_builtin_type(value):
-                return self.global_namespace, var, value, SYNTAX_UNSUPPORTED_EXTERNAL_TYPE
-            if self.is_unsupported_special_type(value):
-                return self.global_namespace, var, value, SYNTAX_UNSUPPORTED_SPECIAL_TYPE
-            if self.is_unsupported_namespace(value) or not self.is_supported_namespace_module(value):
-                return self.global_namespace, var, value, SYNTAX_UNSUPPORTED_NAMESPACE
-            return self.global_namespace, var, value, SYNTAX_SUPPORTED
+                support_info = self.global_namespace, var, value, SYNTAX_UNSUPPORTED_INTERNAL_TYPE
+            elif self.is_unsupported_python_builtin_type(value):
+                support_info = self.global_namespace, var, value, SYNTAX_UNSUPPORTED_EXTERNAL_TYPE
+            elif self.is_unsupported_special_type(value):
+                support_info = self.global_namespace, var, value, SYNTAX_UNSUPPORTED_SPECIAL_TYPE
+            elif self.is_unsupported_namespace(value) or is_third_party_module(value):
+                support_info = self.global_namespace, var, value, SYNTAX_UNSUPPORTED_NAMESPACE
+            else:
+                support_info = self.global_namespace, var, value, SYNTAX_SUPPORTED
+            return support_info
 
         error_info = f"The name '{var}' is not defined, or not supported in graph mode."
         logger.debug(f"error_info: {error_info}")

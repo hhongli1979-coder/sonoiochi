@@ -21,7 +21,7 @@
 #include <map>
 #include <memory>
 #include "frontend/parallel/ops_info/operator_info.h"
-#include "frontend/parallel/context.h"
+#include "include/common/utils/parallel_context.h"
 #include "ir/dtype/type_id.h"
 
 namespace mindspore {
@@ -148,7 +148,6 @@ class OptParamMgrImpl : public OptParamMgr {
     return true;
   }
 
- private:
   FuncGraphPtr root_;
   int64_t DEFAULT_VAL = 64;  // unit: KB
   int64_t DIVISOR_K = 1024;

@@ -223,6 +223,9 @@ union PrimitiveType {
     DynamicQuant,
     LSTMGradData,
     LSTMGradWeight,
+    RandomNormal,
+    NLLLoss,
+    NLLLossGrad,
 }
 
 table Abs {
@@ -335,6 +338,7 @@ table BatchNorm {
 
 table BatchNormGrad {
     epsilon: float;
+    is_training: bool;
 }
 
 table BatchToSpace {
@@ -1247,4 +1251,18 @@ table LSTMGradWeight {
     dropout: float;
     zoneout_cell: float = 0;
     zoneout_hidden: float = 0;
+}
+
+table RandomNormal {
+    seed: float;
+    mean: float;
+    scale: float;
+}
+
+table NLLLoss {
+    reduction: Reduction;
+}
+
+table NLLLossGrad {
+    reduction: Reduction;
 }

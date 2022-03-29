@@ -1,7 +1,7 @@
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -70,6 +70,11 @@ class MS_CORE_API AbstractBase : public Base {
   ///
   /// \return A string.
   std::string ToString() const override;
+
+  /// \brief Get the formatted text to describe the abstract.
+  ///
+  /// \return A string.
+  virtual std::string ToString(bool verbose) const;
 
   /// \brief Overwrite the operator '==' to compare other abstract.
   ///
@@ -690,6 +695,12 @@ class MS_CORE_API AbstractSequence : public AbstractBase {
   ///
   /// \param[in] elements A list of abstracts.
   /// \param[in] sequence_nodes The nodes of tuple/list, usually are MakeTuple/MakeList CNodes or tuple/list ValueNodes.
+  explicit AbstractSequence(AbstractBasePtrList &&elements, const std::shared_ptr<AnfNodeWeakPtrList> &sequence_nodes);
+
+  /// \brief Constructor of AbstractSequence.
+  ///
+  /// \param[in] elements A list of abstracts.
+  /// \param[in] sequence_nodes The nodes of tuple/list, usually are MakeTuple/MakeList CNodes or tuple/list ValueNodes.
   explicit AbstractSequence(const AbstractBasePtrList &elements,
                             const std::shared_ptr<AnfNodeWeakPtrList> &sequence_nodes);
 
@@ -790,6 +801,7 @@ class MS_CORE_API AbstractSequence : public AbstractBase {
 
   std::string ToStringInternal() const;
   std::string ToString() const override;
+  std::string ToString(bool verbose) const override;
 
   /// \brief Overwrite the operator '[]' to get an element.
   ///
@@ -814,6 +826,14 @@ using AbstractSequencePtr = std::shared_ptr<AbstractSequence>;
 /// \brief Class AbstractTuple describes a tuple.
 class MS_CORE_API AbstractTuple final : public AbstractSequence {
  public:
+  /// \brief Constructor of AbstractTuple.
+  ///
+  /// \param[in] elements A list of abstracts.
+  /// \param[in] tuple_node The nodes of tuple, usually are MakeTuple CNodes or tuple ValueNodes.
+  explicit AbstractTuple(AbstractBasePtrList &&elements,
+                         const std::shared_ptr<AnfNodeWeakPtrList> &tuple_nodes = nullptr)
+      : AbstractSequence(std::move(elements), tuple_nodes) {}
+
   /// \brief Constructor of AbstractTuple.
   ///
   /// \param[in] elements A list of abstracts.
@@ -869,6 +889,13 @@ using AbstractTuplePtr = std::shared_ptr<AbstractTuple>;
 /// \brief Class AbstractList describes a list.
 class MS_CORE_API AbstractList final : public AbstractSequence {
  public:
+  /// \brief Constructor of AbstractList.
+  ///
+  /// \param[in] elements A list of abstracts.
+  /// \param[in] list_node The nodes of list, usually are MakeList CNodes or list ValueNodes.
+  explicit AbstractList(AbstractBasePtrList &&elements, const std::shared_ptr<AnfNodeWeakPtrList> &list_nodes = nullptr)
+      : AbstractSequence(std::move(elements), list_nodes) {}
+
   /// \brief Constructor of AbstractList.
   ///
   /// \param[in] elements A list of abstracts.
@@ -1625,8 +1652,6 @@ class MS_CORE_API AbstractIOMonad final : public AbstractMonad {
   bool operator==(const AbstractBase &other) const override;
 };
 using AbstractIOMonadPtr = std::shared_ptr<AbstractIOMonad>;
-
-AnfNodePtr GetTraceNode(const AbstractBasePtr &abs);
 
 MS_CORE_API std::string ExtractLoggingInfo(const std::string &info);
 

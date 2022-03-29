@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2020-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -163,7 +163,8 @@ FuncGraphPtr FunctionalizeCond::CreateBranchGraph(const AnfNodePtr &node, std::s
       MS_LOG(ERROR) << "GetReturnPrim return nullptr";
       return nullptr;
     }
-    auto value_node = NewValueNode(return_prim_ptr);
+    auto return_prim_c = return_prim_ptr->GetPrim();
+    auto value_node = NewValueNode(return_prim_c);
     MS_CHECK_TRUE_RET(value_node != nullptr, nullptr);
     std::vector<AnfNodePtr> op_inputs{value_node, node};  // If subgraph only has one output tensor
     auto return_cnode = graph->NewCNode(op_inputs);
@@ -191,6 +192,7 @@ CNodePtr FunctionalizeCond::CreateNewIf(const FuncGraphPtr &else_branch, const F
   }
   auto if_value_node = NewValueNode(if_primc);
   if (if_value_node == nullptr) {
+    MS_LOG(ERROR) << "new if_value_node failed";
     return nullptr;
   }
   auto then_value_node = NewValueNode(then_branch);

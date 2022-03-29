@@ -32,11 +32,10 @@ def check_add_offload_sink_mode(dataset, dataset_helper, network):
     if hasattr(dataset, '__no_send__'):
         # Dataset was not sent to device. Skip adding offload.
         return network
-    offload_model = dataset.__transfer_dataset__.get_offload_model()
-    # See if the offload pass identified any operations to be offloaded
-    if offload_model.transform_list != []:
-        check_concat_zip_dataset(dataset.__transfer_dataset__)
-        network = ApplyPreTransform(offload_model, network)
+    # We don't use dataset.__transfer_dataset__ because there will be a device_queue rdr warning log
+    iterator = dataset.create_tuple_iterator(num_epochs=1)
+    if iterator.offload_model is not None:
+        network = ApplyPreTransform(iterator.offload_model, network)
     return network
 
 
@@ -151,7 +150,6 @@ class RandomHorizontalFlip(nn.Cell):
 
         self.cast = P.Cast()
         self.shape = P.Shape()
-        self.uniformReal = P.UniformReal()
         self.reshape = P.Reshape()
         self.h_flip = P.ReverseV2(axis=[2])
         self.mul = P.Mul()
@@ -163,7 +161,7 @@ class RandomHorizontalFlip(nn.Cell):
         check_input_dims(x_shape, 4, 'RandomHorizontalFlip')
         bs, h, w, c = x_shape
 
-        flip_rand_factor = self.uniformReal((bs, 1))
+        flip_rand_factor = Tensor(np.random.uniform(size=(bs, 1)), dtype=mstype.float32)
         flip_rand_factor = self.cast((self.prob > flip_rand_factor), mstype.float32)
         flip_rand_factor = self.reshape(C.repeat_elements(flip_rand_factor, rep=(h*w*c)), (bs, h, w, c))
 
@@ -185,7 +183,6 @@ class RandomVerticalFlip(nn.Cell):
 
         self.cast = P.Cast()
         self.shape = P.Shape()
-        self.uniformReal = P.UniformReal()
         self.reshape = P.Reshape()
         self.h_flip = P.ReverseV2(axis=[1])
         self.mul = P.Mul()
@@ -197,7 +194,7 @@ class RandomVerticalFlip(nn.Cell):
         check_input_dims(x_shape, 4, 'RandomVerticalFlip')
         bs, h, w, c = x_shape
 
-        flip_rand_factor = self.uniformReal((bs, 1))
+        flip_rand_factor = Tensor(np.random.uniform(size=(bs, 1)), dtype=mstype.float32)
         flip_rand_factor = self.cast((self.prob > flip_rand_factor), mstype.float32)
         flip_rand_factor = self.reshape(C.repeat_elements(flip_rand_factor, rep=(h*w*c)), (bs, h, w, c))
 
@@ -207,12 +204,35 @@ class RandomVerticalFlip(nn.Cell):
         return x
 
 
+class GenerateRandBatch(nn.Cell):
+    """
+    Generate batch with random values uniformly selected from [degree_min, degree_max].
+    """
+
+    def __init__(self):
+        super(GenerateRandBatch, self).__init__()
+
+        self.ones = P.Ones()
+        self.reshape = P.Reshape()
+
+    def __call__(self, degree_min, degree_max, check_rand, shape):
+
+        bs, h, w, c = shape
+        rand_factor = Tensor(np.random.uniform(size=(bs, 1)), dtype=mstype.float32)
+        rand_factor = degree_min + (degree_max - degree_min)*rand_factor
+        degree_factor = degree_min * self.ones((bs, 1), mstype.float32)
+        rand_factor = (check_rand * degree_factor) + (~check_rand * rand_factor)
+        rand_factor = self.reshape(C.repeat_elements(rand_factor, rep=(h*w*c)), (bs, h, w, c))
+
+        return rand_factor
+
+
 class RandomColorAdjust(nn.Cell):
     """
     Applies Random Color Adjust transform on given input tensors.
     """
 
-    def __init__(self, brightness, saturation):
+    def __init__(self, brightness, contrast, saturation, hue):
         super(RandomColorAdjust, self).__init__()
 
         if isinstance(brightness, (list, tuple)):
@@ -222,6 +242,13 @@ class RandomColorAdjust(nn.Cell):
             self.br_min = max(0, 1 - brightness)
             self.br_max = 1 + brightness
 
+        if isinstance(contrast, (list, tuple)):
+            self.cont_min = contrast[0]
+            self.cont_max = contrast[1]
+        else:
+            self.cont_min = max(0, 1 - contrast)
+            self.cont_max = 1 + contrast
+
         if isinstance(saturation, (list, tuple)):
             self.sa_min = saturation[0]
             self.sa_max = saturation[1]
@@ -229,13 +256,35 @@ class RandomColorAdjust(nn.Cell):
             self.sa_min = max(0, 1 - saturation)
             self.sa_max = 1 + saturation
 
+        if isinstance(hue, (list, tuple)):
+            self.hue_min = hue[0]
+            self.hue_max = hue[1]
+        else:
+            self.hue_min = max(0, 1 - hue)
+            self.hue_max = 1 + hue
+
+        self.check_rand_br = Tensor(self.br_min == self.br_max)
+        self.check_rand_cont = Tensor(self.cont_min == self.cont_max)
+        self.check_rand_sa = Tensor(self.sa_min == self.sa_max)
+        self.check_rand_hue = Tensor(self.hue_min == self.hue_max)
+
         self.cast = P.Cast()
         self.shape = P.Shape()
-        self.uniformReal = P.UniformReal()
         self.reshape = P.Reshape()
         self.unstack = P.Unstack(axis=-1)
         self.expand_dims = P.ExpandDims()
         self.mul = P.Mul()
+
+        self.mean = P.ReduceMean()
+        self.argmaxvalue = P.ArgMaxWithValue(axis=3, keep_dims=False)
+        self.argminvalue = P.ArgMinWithValue(axis=3, keep_dims=False)
+        self.stack = P.Stack(axis=0)
+        self.epsilon = Tensor(np.finfo(np.float32).eps, mstype.float32)
+        self.squeeze_0 = P.Squeeze(axis=0)
+        self.expand_dims = P.ExpandDims()
+        self.gatherd = P.GatherD()
+
+        self.generate_rand_batch = GenerateRandBatch()
 
     def construct(self, x):
 
@@ -244,20 +293,66 @@ class RandomColorAdjust(nn.Cell):
         check_input_dims(x_shape, 4, 'RandomColorAdjust')
         bs, h, w, c = x_shape
 
-        br_rand_factor = self.br_min + (self.br_max - self.br_min)*self.uniformReal((bs, 1))
-        br_rand_factor = self.reshape(C.repeat_elements(br_rand_factor, rep=(h*w*c)), (bs, h, w, c))
-
-        sa_rand_factor = self.sa_min + (self.sa_max - self.sa_min)*self.uniformReal((bs, 1))
-        sa_rand_factor = self.reshape(C.repeat_elements(sa_rand_factor, rep=(h*w*c)), (bs, h, w, c))
+        br_rand_factor = self.generate_rand_batch(self.br_min, self.br_max, self.check_rand_br, x_shape)
+        cont_rand_factor = self.generate_rand_batch(self.cont_min, self.cont_max, self.check_rand_cont, x_shape)
+        sat_rand_factor = self.generate_rand_batch(self.sa_min, self.sa_max, self.check_rand_sa, x_shape)
 
         r, g, b = self.unstack(x)
-        x_gray = C.repeat_elements(self.expand_dims((0.2989 * r + 0.587 * g + 0.114 * b), -1), rep=c, axis=-1)
 
+        x_gray = 0.2989 * r + 0.587 * g + 0.114 * b
+        x_gray_mean = self.expand_dims(self.mean(x_gray, (1, 2)) + 0.5, -1)
+        x_gray_mean = self.reshape(C.repeat_elements(x_gray_mean, rep=(h*w*c)), (bs, h, w, c))
+        x_gray = C.repeat_elements(self.expand_dims(x_gray, -1), rep=c, axis=-1)
+
+        # Apply brightness
         x = self.mul(x, br_rand_factor)
         x = C.clip_by_value(x, 0.0, 255.0)
 
-        x = self.mul(x, sa_rand_factor) + self.mul((1 - sa_rand_factor), x_gray)
+        # Apply contrast
+        x = self.mul(x, cont_rand_factor) + self.mul((1 - cont_rand_factor), x_gray_mean)
         x = C.clip_by_value(x, 0.0, 255.0)
+
+        # Apply saturation
+        x = self.mul(x, sat_rand_factor) + self.mul((1 - sat_rand_factor), x_gray)
+        x = C.clip_by_value(x, 0.0, 255.0)
+
+        # Apply Hue Transform
+        # Convert tensor from rgb to hsv
+        r, g, b = self.unstack(x)
+        max_c, max_v = self.argmaxvalue(x)
+        _, min_v = self.argminvalue(x)
+        hsv_denum = max_v - min_v + self.epsilon
+        h1 = self.floormod(((b - g) * 60 / hsv_denum), 360)
+        h2 = (g - r) * 60 / hsv_denum + 120
+        h3 = (r - g) * 60 / hsv_denum + 240
+        h = self.stack((h1, h2, h3))
+        h = self.gatherd(h, 0, self.expand_dims(max_c, 0))
+        h = self.squeeze(h)
+        s = self.cast((max_v > 0), mstype.float32)
+        s = s * (1 - min_v / (max_v + self.epsilon))
+        v = self.cast(max_v, mstype.float32)
+
+        # Adjust hue
+        hue_rand_factor = self.generate_rand_batch(self.hue_min, self.hue_max, self.check_rand_hue, x_shape)
+        h = h + hue_rand_factor * 360.0
+
+        # Convert tensor from hsv to rgb
+        h_ = (h - self.floor(h / 360.0) * 360.0) / 60.0
+        c = self.mul(s, v)
+        x_ = self.mul(c, (1 - self.abs(self.fmod(h_, 2) - 1)))
+        zero_tensor = self.zeros_like(c)
+
+        y = self.stack((self.stack_axis_1((c, x_, zero_tensor)), self.stack_axis_1((x_, c, zero_tensor)),
+                        self.stack_axis_1((zero_tensor, c, x_)), self.stack_axis_1((zero_tensor, x_, c)),
+                        self.stack_axis_1((x_, zero_tensor, c)), self.stack_axis_1((c, zero_tensor, x_)),
+                        ))
+
+        index = self.expand_dims(self.floor(h_), 1)
+        index = self.expand_dims(C.repeat_elements(index, 3, 1), 0)
+        index = self.cast(index, mstype.int32)
+
+        x = self.squeeze(self.gatherd(y, 0, index))
+        x = x + self.reshape(C.repeat_elements((v - c), rep=(3)), self.shape(x))
 
         return x
 
@@ -279,18 +374,20 @@ class RandomSharpness(nn.Cell):
 
         self.cast = P.Cast()
         self.shape = P.Shape()
-        self.uniformReal = P.UniformReal()
+        self.ones = P.Ones()
         self.reshape = P.Reshape()
         self.expand_dims = P.ExpandDims()
         self.mul = P.Mul()
         self.transpose = P.Transpose()
+
+        self.check_rand = Tensor(self.degree_min == self.degree_max)
 
         self.weight = np.array([[1, 1, 1], [1, 5, 1], [1, 1, 1]])/13.0
         self.weight = np.repeat(self.weight[np.newaxis, :, :], 3, axis=0)
         self.weight = np.repeat(self.weight[np.newaxis, :, :], 3, axis=0)
         self.weight = Tensor(self.weight, mstype.float32)
 
-        self.filter = P.Conv2D(out_channel=3, kernel_size=(3, 3), pad_mode='same')
+        self.filter = P.Conv2D(out_channel=3, kernel_size=(3, 3), pad_mode='pad', pad=1)
 
     def construct(self, x):
 
@@ -299,7 +396,10 @@ class RandomSharpness(nn.Cell):
         check_input_dims(x_shape, 4, 'RandomSharpness')
         bs, h, w, c = x_shape
 
-        degree_rand_factor = self.degree_min + (self.degree_max - self.degree_min)*self.uniformReal((bs, 1))
+        degree_rand_factor = Tensor(np.random.uniform(size=(bs, 1)), dtype=mstype.float32)
+        degree_rand_factor = self.degree_min + (self.degree_max - self.degree_min)*degree_rand_factor
+        degree_factor = self.degree_min * self.ones((bs, 1), mstype.float32)
+        degree_rand_factor = (self.check_rand * degree_factor) + (~self.check_rand * degree_rand_factor)
         degree_rand_factor = self.reshape(C.repeat_elements(degree_rand_factor, rep=(h*w*c)), (bs, h, w, c))
 
         x_sharp = self.filter(self.transpose(x, (0, 3, 1, 2)), self.weight)
@@ -369,6 +469,22 @@ class Normalize(nn.Cell):
         return x
 
 
+class TypeCast(nn.Cell):
+    """
+    Applies TypeCast transform on given input tensors.
+    """
+
+    def __init__(self, data_type_str):
+        super(TypeCast, self).__init__()
+
+        self.cast = P.Cast()
+        self.data_type = mstype.typing.str_to_type(data_type_str)
+
+    def construct(self, x):
+
+        return self.cast(x, self.data_type)
+
+
 class OffloadModel():
     def __init__(self, func, args_names=None):
         self.func = func
@@ -384,7 +500,8 @@ op_to_model = {
     "RandomHorizontalFlip": OffloadModel(RandomHorizontalFlip, ["prob"]),
     "RandomSharpness": OffloadModel(RandomSharpness, ["degrees"]),
     "RandomVerticalFlip": OffloadModel(RandomVerticalFlip, ["prob"]),
-    "Rescale": OffloadModel(Rescale, ["rescale", "shift"])
+    "Rescale": OffloadModel(Rescale, ["rescale", "shift"]),
+    "TypeCast": OffloadModel(TypeCast, ["data_type"])
 }
 
 

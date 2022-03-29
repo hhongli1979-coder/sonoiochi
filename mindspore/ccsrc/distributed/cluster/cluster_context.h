@@ -33,6 +33,11 @@
 #include "ps/core/worker_node.h"
 #include "ps/core/server_node.h"
 #include "ps/core/scheduler_node.h"
+#include "ps/core/ps_worker_node.h"
+#include "ps/core/ps_server_node.h"
+#include "ps/core/ps_scheduler_node.h"
+#include "distributed/cluster/actor_route_table_proxy.h"
+#include "include/backend/visible.h"
 
 namespace mindspore {
 namespace distributed {
@@ -45,7 +50,7 @@ constexpr char kDetailedFailureReason[] =
   "https://www.mindspore.cn/docs/programming_guide/zh-CN/master/distributed_training_gpu.html#openmpi.";
 
 // Node role based cluster built by MindSpore communication framework.
-class ClusterContext {
+class BACKEND_EXPORT ClusterContext {
  public:
   ~ClusterContext();
   DISABLE_COPY_AND_ASSIGN(ClusterContext)
@@ -56,6 +61,10 @@ class ClusterContext {
 
   // Finalize the cluster and process exits. If timeout is set to UINT32_MAX, this method will block without timeout.
   bool Finalize(uint32_t timeout = kDefaultFinishTimeout);
+
+  // Return whether this node is the scheduler node.
+  // In a cluster, the scheduler node is special because it's responsible for building network.
+  bool IsScheduler();
 
   // Return node object of this process.
   const std::shared_ptr<ps::core::Node> &node() const;
@@ -68,6 +77,13 @@ class ClusterContext {
 
   // Return cluster is initialized.
   bool initialized() const;
+
+  // Return actor route proxy for AbstractNode.
+  const ActorRouteTableProxyPtr &actor_route_table_proxy() const;
+
+  // Wait cluster networking or re-networking successly, using in disaster recovery to prevent collective communication
+  // ops flapping.
+  void WaitForClusterReady();
 
  private:
   ClusterContext();
@@ -93,6 +109,9 @@ class ClusterContext {
   // The flag that whether this cluster context instance is already finalized.
   std::atomic_bool finalized_;
 
+  // The cluster networking or re-networking successly.
+  std::atomic_bool cluster_ready_;
+
   // The mutex about exiting status of this node.
   std::mutex finish_mutex_;
 
@@ -106,11 +125,17 @@ class ClusterContext {
   // The node could be Worker, Server or Scheduler, etc.
   std::shared_ptr<ps::core::Node> node_;
 
+  // abstract_node_ is nullptr only when this is node is scheduler.
+  std::shared_ptr<ps::core::AbstractNode> abstract_node_;
+
   // The role of this process in the cluster.
   std::string node_role_;
 
   // The configuration of this cluster.
   std::unique_ptr<ps::core::ClusterConfig> cluster_config_;
+
+  // The actor route table proxy. It only created in abstract nodes because scheduler does not use proxy.
+  ActorRouteTableProxyPtr actor_route_table_proxy_;
 };
 }  // namespace cluster
 }  // namespace distributed

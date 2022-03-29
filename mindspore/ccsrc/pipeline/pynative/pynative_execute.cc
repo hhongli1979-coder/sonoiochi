@@ -24,9 +24,9 @@
 
 #include "utils/hash_map.h"
 #include "utils/hash_set.h"
-#include "debug/trace.h"
-#include "debug/anf_ir_dump.h"
-#include "pybind_api/api_register.h"
+#include "pipeline/jit/debug/trace.h"
+#include "include/common/debug/anf_ir_dump.h"
+#include "include/common/pybind_api/api_register.h"
 #include "pybind_api/pybind_patch.h"
 #include "pybind_api/ir/tensor_py.h"
 #include "ir/param_info.h"
@@ -34,18 +34,18 @@
 #include "ir/cell.h"
 #include "ir/tensor.h"
 #include "utils/any.h"
-#include "utils/utils.h"
+#include "include/common/utils/utils.h"
 #include "utils/ms_context.h"
 #include "utils/check_convert_utils.h"
-#include "utils/context/context_extends.h"
-#include "utils/config_manager.h"
-#include "utils/convert_utils_py.h"
-#include "utils/scoped_long_running.h"
+#include "runtime/device/context_extends.h"
+#include "include/common/utils/config_manager.h"
+#include "include/common/utils/convert_utils_py.h"
+#include "include/common/utils/scoped_long_running.h"
 #include "frontend/optimizer/ad/grad.h"
 #include "frontend/optimizer/ad/prim_bprop_optimizer.h"
 #include "frontend/operator/ops.h"
 #include "frontend/operator/composite/do_signature.h"
-#include "frontend/parallel/context.h"
+#include "include/common/utils/parallel_context.h"
 #include "pipeline/jit/action.h"
 #include "pipeline/jit/pass.h"
 #include "pipeline/jit/parse/data_converter.h"
@@ -58,6 +58,7 @@
 #include "backend/common/session/session_factory.h"
 #include "backend/common/optimizer/const_input_to_attr.h"
 #include "backend/common/optimizer/helper.h"
+#include "runtime/pynative/op_executor.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "backend/graph_compiler/transform.h"
 
@@ -136,7 +137,7 @@ inline ValuePtr PyObjToValue(const py::object &obj) {
 }
 
 std::string GetPyObjId(const py::handle &obj) {
-  py::object out = parse::python_adapter::CallPyFn(parse::PYTHON_MOD_PARSE_MODULE, parse::PYTHON_MOD_GET_OBJ_ID, obj);
+  py::object out = python_adapter::CallPyFn(parse::PYTHON_MOD_PARSE_MODULE, parse::PYTHON_MOD_GET_OBJ_ID, obj);
   if (py::isinstance<py::none>(out)) {
     MS_LOG(EXCEPTION) << "Get pyobj failed";
   }
@@ -186,6 +187,14 @@ std::string GetId(const py::handle &obj) {
   } else {
     return GetPyObjId(obj);
   }
+}
+
+bool IsFunctionType(const py::object &cell) {
+  if (!py::isinstance<Cell>(cell)) {
+    return true;
+  }
+
+  return false;
 }
 
 void GetTypeIndex(const std::vector<SignatureEnumDType> &dtypes,
@@ -357,7 +366,7 @@ void GetSingleOpGraphInfo(const OpExecInfoPtr &op_exec_info, const std::vector<t
   bool has_const_input = false;
   const auto &op_prim = op_exec_info->py_primitive;
   MS_EXCEPTION_IF_NULL(op_prim);
-  bool is_random_effect_op = op_prim->HasAttr(GRAPH_FLAG_RANDOM_EFFECT);
+  bool has_hidden_side_effect = op_prim->HasAttr(GRAPH_FLAG_SIDE_EFFECT_HIDDEN);
   for (size_t index = 0; index < input_tensors.size(); ++index) {
     MS_EXCEPTION_IF_NULL(input_tensors[index]);
     buf << input_tensors[index]->shape();
@@ -365,7 +374,7 @@ void GetSingleOpGraphInfo(const OpExecInfoPtr &op_exec_info, const std::vector<t
     buf << input_tensors[index]->padding_type();
     // In the case of the same shape, but dtype and format are inconsistent
     auto tensor_addr = input_tensors[index]->device_address();
-    if (tensor_addr != nullptr && !is_random_effect_op) {
+    if (tensor_addr != nullptr && !has_hidden_side_effect) {
       auto p_address = std::dynamic_pointer_cast<device::DeviceAddress>(tensor_addr);
       MS_EXCEPTION_IF_NULL(p_address);
       buf << p_address->type_id();
@@ -407,8 +416,8 @@ void GetSingleOpGraphInfo(const OpExecInfoPtr &op_exec_info, const std::vector<t
     buf << build_type->type_id();
   }
 
-  // Random effect operator
-  if (is_random_effect_op) {
+  // Operator with hidden side effect.
+  if (has_hidden_side_effect) {
     buf << "_" << std::to_string(op_prim->id());
   }
 
@@ -423,7 +432,8 @@ py::list FilterTensorArgs(const py::args &args, bool has_sens = false) {
   py::list only_tensors;
   size_t forward_args_size = has_sens ? size - 1 : size;
   for (size_t i = 0; i < forward_args_size; ++i) {
-    if (py::isinstance<tensor::Tensor>(args[i])) {
+    if (py::isinstance<tensor::Tensor>(args[i]) || py::isinstance<tensor::CSRTensor>(args[i]) ||
+        py::isinstance<tensor::COOTensor>(args[i])) {
       only_tensors.append(args[i]);
     }
   }
@@ -725,7 +735,7 @@ void RunReplace(const CNodePtr &added_make_tuple, const std::vector<tensor::Tens
     MS_EXCEPTION_IF_NULL(output_vnode);
     grad_graph->AddValueNode(output_vnode);
     MS_LOG(DEBUG) << "Original output value node: " << output_vnode << " info: " << output_vnode->ToString();
-    size_t output_num = AnfAlgo::GetOutputTensorNum(cnode);
+    size_t output_num = common::AnfAlgo::GetOutputTensorNum(cnode);
     if (index + output_num > total_output_tensors.size()) {
       MS_LOG(EXCEPTION) << "The size of total_output_tensors: " << total_output_tensors.size()
                         << ", but the current index: " << index << ", output num: " << output_num;
@@ -827,7 +837,7 @@ void UpdateTensorInfo(const tensor::TensorPtr &new_tensor, const std::vector<ten
     }
     for (auto &item : kMindRtBackends) {
       MS_EXCEPTION_IF_NULL(item.second);
-      item.second->SyncLazyTasks();
+      item.second->WaitTaskFinish();
     }
     // Replace data in device address when run in CPU device.
     if (pre_tensor->device_address() != nullptr) {
@@ -947,6 +957,28 @@ bool TopCellInfo::IsSubCell(const std::string &cell_id) const {
     return true;
   }
   return false;
+}
+
+void TopCellInfo::RecordCellBackwardHookOp(const std::string &cell_order, const AnfNodePtr &hook_op) {
+  MS_EXCEPTION_IF_NULL(hook_op);
+  cell_backward_hook_op_[cell_order].emplace_back(hook_op);
+  constexpr size_t cell_backward_hook_max_num = 2;
+  if (cell_backward_hook_op_[cell_order].size() > cell_backward_hook_max_num) {
+    MS_LOG(EXCEPTION) << "Cell order: " << cell_order << " only has two backward hook op.";
+  }
+}
+
+void TopCellInfo::CheckSubCellHookChanged() {
+  if (!hook_changed_) {
+    for (const auto &sub_cell : sub_cell_list_) {
+      const auto sub_cell_id = sub_cell.substr(0, sub_cell.find('_'));
+      if (sub_cell_hook_changed_.find(sub_cell_id) != sub_cell_hook_changed_.end()) {
+        hook_changed_ = true;
+        break;
+      }
+    }
+  }
+  sub_cell_hook_changed_.clear();
 }
 
 void TopCellInfo::ClearDeviceMemory() {
@@ -1124,6 +1156,45 @@ void ForwardExecutor::GetInputsArgsSpec(const OpExecInfoPtr &op_exec_info,
   }
 }
 
+AnfNodePtr ForwardExecutor::GetRealInputNodeBySkipHook(const AnfNodePtr &input_node) {
+  if (input_node == nullptr) {
+    MS_LOG(DEBUG) << "The input node is nullptr.";
+    return input_node;
+  }
+  const auto &cell_backward_hook_op = grad()->top_cell()->cell_backward_hook_op();
+  for (const auto &elem : cell_backward_hook_op) {
+    constexpr size_t cell_backward_hook_num = 2;
+    if (elem.second.size() < cell_backward_hook_num) {  // In cell own scope, no need to skip backward hook op.
+      continue;
+    }
+    // The input node is the first backward hook op of another cell, skip the backward hook op.
+    if (IsPrimitiveCNode(input_node, prim::kPrimCellBackwardHook) && input_node == elem.second[0]) {
+      // Single input.
+      auto backward_hook_op = input_node->cast<CNodePtr>();
+      MS_EXCEPTION_IF_NULL(backward_hook_op);
+      return backward_hook_op->input(1);
+    } else if (IsPrimitiveCNode(input_node, prim::kPrimTupleGetItem)) {
+      // Multi inputs.
+      auto tuple_get_item = input_node->cast<CNodePtr>();
+      MS_EXCEPTION_IF_NULL(tuple_get_item);
+      auto inp_in_tuple = tuple_get_item->input(1);
+      MS_EXCEPTION_IF_NULL(inp_in_tuple);
+      if (IsPrimitiveCNode(inp_in_tuple, prim::kPrimCellBackwardHook) && inp_in_tuple == elem.second[0]) {
+        constexpr size_t idx = 2;
+        auto idx_node = tuple_get_item->input(idx);
+        MS_EXCEPTION_IF_NULL(idx_node);
+        auto value_node = idx_node->cast<ValueNodePtr>();
+        MS_EXCEPTION_IF_NULL(value_node);
+        auto out_idx = GetValue<int64_t>(value_node->value());
+        auto backward_hook_op = inp_in_tuple->cast<CNodePtr>();
+        MS_EXCEPTION_IF_NULL(backward_hook_op);
+        return backward_hook_op->input(1 + out_idx);
+      }
+    }
+  }
+  return input_node;
+}
+
 CNodePtr ForwardExecutor::ConstructForwardGraph(const OpExecInfoPtr &op_exec_info) {
   MS_EXCEPTION_IF_NULL(op_exec_info);
   auto prim = op_exec_info->py_primitive;
@@ -1147,7 +1218,7 @@ CNodePtr ForwardExecutor::ConstructForwardGraph(const OpExecInfoPtr &op_exec_inf
     if (grad()->need_construct_graph()) {
       const auto &id = GetId(obj);
       AnfNodePtr input_node = nullptr;
-      input_node = grad()->GetInput(obj, op_mask);
+      input_node = GetRealInputNodeBySkipHook(grad()->GetInput(obj, op_mask));
       // update abstract
       if (input_node != nullptr) {
         if (input_node->abstract() != nullptr) {
@@ -1162,6 +1233,9 @@ CNodePtr ForwardExecutor::ConstructForwardGraph(const OpExecInfoPtr &op_exec_inf
   CNodePtr cnode = nullptr;
   if (grad()->need_construct_graph()) {
     cnode = grad()->curr_g()->NewCNodeInOrder(inputs);
+    if (IsPrimitiveCNode(cnode, prim::kPrimCellBackwardHook)) {
+      grad()->top_cell()->RecordCellBackwardHookOp(grad()->GetCurCellOrder(), cnode);
+    }
     MS_LOG(DEBUG) << "Make CNode for " << op_exec_info->op_name << ", new cnode is " << cnode->DebugString();
   }
   return cnode;
@@ -1285,7 +1359,7 @@ void ForwardExecutor::GetOpOutput(const OpExecInfoPtr &op_exec_info,
 
 py::object ForwardExecutor::DoAutoCast(const py::object &arg, const TypeId &type_id, const std::string &op_name,
                                        size_t index) {
-  static py::object cast_prim = parse::python_adapter::GetPyFn(kOpsFunctionModelName, "cast");
+  static py::object cast_prim = python_adapter::GetPyFn(kOpsFunctionModelName, "cast");
   const auto &op_exec_info = std::make_shared<OpExecInfo>();
   op_exec_info->op_name = prim::kPrimCast->name();
   const auto &adapter = py::cast<PrimitivePyAdapterPtr>(cast_prim);
@@ -1504,7 +1578,7 @@ AnfNodePtr GradExecutor::GetInput(const py::object &obj, bool op_mask) {
   if (op_mask) {
     MS_LOG(DEBUG) << "Cell parameters(weights)";
     // get the parameter name from parameter object
-    auto name_attr = parse::python_adapter::GetPyObjAttr(obj, "name");
+    auto name_attr = python_adapter::GetPyObjAttr(obj, "name");
     if (py::isinstance<py::none>(name_attr)) {
       MS_LOG(EXCEPTION) << "Parameter object should have name attribute";
     }
@@ -1736,6 +1810,9 @@ void GradExecutor::SetHookChanged(const py::object &cell) {
         top_cell->set_hook_changed(true);
       }
     }
+  }
+  if (need_construct_graph() && top_cell_ != nullptr) {
+    top_cell_->set_sub_cell_hook_changed(cell_id);
   }
 }
 
@@ -2006,6 +2083,10 @@ void GradExecutor::SaveForwardTensorInfoInBpropGraph(const pipeline::ResourcePtr
                   << " device address: " << tensor->device_address() << " shape and dtype "
                   << tensor->GetShapeAndDataTypeInfo();
   }
+  common::AnfAlgo::SetNodeAttr(kAttrForwardOpOutputId,
+                               MakeValue<std::vector<std::string>>(std::vector<std::string>(
+                                 top_cell()->forward_op_output_id().begin(), top_cell()->forward_op_output_id().end())),
+                               bprop_graph->get_return());
 }
 
 py::tuple ForwardExecutor::RunOpWithInitBackendPolicy(const OpExecInfoPtr &op_exec_info) {
@@ -2020,7 +2101,7 @@ py::tuple ForwardExecutor::RunOpWithInitBackendPolicy(const OpExecInfoPtr &op_ex
 MsBackendPolicy ForwardExecutor::GetBackendPolicy(const OpExecInfoPtr &op_exec_info) {
   MS_EXCEPTION_IF_NULL(op_exec_info);
   MS_LOG(DEBUG) << "RunOp start, op name is: " << op_exec_info->op_name;
-  parse::python_adapter::set_python_env_flag(true);
+  python_adapter::set_python_env_flag(true);
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
 
@@ -2207,13 +2288,23 @@ FuncGraphPtr GradExecutor::curr_g() const {
   return fg;
 }
 
-void GradExecutor::PushCellStack(const std::string &cell_id) { cell_stack_.push(cell_id); }
+void GradExecutor::PushCellStack(const std::string &cell_id) {
+  cell_stack_.push(cell_id);
+  ++cell_order_;
+}
 
 void GradExecutor::PopCellStack() {
   if (cell_stack_.empty()) {
     MS_LOG(EXCEPTION) << "Stack cell_stack_ is empty";
   }
   cell_stack_.pop();
+}
+
+std::string GradExecutor::GetCurCellOrder() const {
+  if (cell_stack_.empty()) {
+    MS_LOG(EXCEPTION) << "The cell_stack_ is empty!";
+  }
+  return cell_stack_.top() + "_" + std::to_string(cell_order_);
 }
 
 void GradExecutor::PushHighOrderGraphStack(const TopCellInfoPtr &top_cell) { high_order_stack_.push(top_cell); }
@@ -2578,6 +2669,8 @@ void GradExecutor::EndGraphInner(py::object *ret, const py::object &cell, const 
     auto k_pynative_cell_ptr = top_cell()->k_pynative_cell_ptr();
     MS_EXCEPTION_IF_NULL(k_pynative_cell_ptr);
     k_pynative_cell_ptr->UpdateOutputNodeOfTopCell(GetObjNode(out, GetId(out)));
+    top_cell()->ClearCellHookOp();
+    cell_order_ = 0;
     set_grad_flag(false);
   }
   // Checkout whether need to compile graph when each top cell has ran finished
@@ -2586,6 +2679,7 @@ void GradExecutor::EndGraphInner(py::object *ret, const py::object &cell, const 
     if (!cell_stack_.empty()) {
       (void)GetObjNode(out, GetId(out));
     }
+    top_cell()->CheckSubCellHookChanged();
     CheckNeedCompileGraph();
   }
 }
@@ -2599,7 +2693,7 @@ void GradExecutor::DoGradForCustomBprop(const py::object &cell, const py::object
     return;
   }
   MS_LOG(DEBUG) << "Do grad for custom bprop";
-  size_t par_number = py::tuple(parse::python_adapter::CallPyObjMethod(cell, "get_parameters")).size();
+  size_t par_number = py::tuple(python_adapter::CallPyObjMethod(cell, "get_parameters")).size();
   if (par_number > 0) {
     MS_LOG(EXCEPTION) << "When user defines the net bprop, the 'Parameter' data type is not supported in the net.";
   }
@@ -2689,7 +2783,11 @@ void GradExecutor::MarkMsFunctionNodes(const pipeline::ResourcePtr &resource) {
   auto grads = ret_cnode->input(1)->cast<CNodePtr>();
   for (size_t i = 1; i < grads->inputs().size(); i++) {
     if (in_ms_function[i - 1]) {
-      auto cnode = grads->input(i)->cast<CNodePtr>();
+      auto node = grads->input(i);
+      if (!node->isa<CNode>()) {
+        continue;
+      }
+      auto cnode = node->cast<CNodePtr>();
       cnode->set_parallel(true);
     }
   }
@@ -2740,7 +2838,7 @@ void GradExecutor::GradNetInner(py::object *ret, const prim::GradOperationPtr &g
   resource->SetResult(pipeline::kBackend, compile::CreateBackend());
   MS_LOG(DEBUG) << "Start task emit action";
   auto parallel_mode = parallel::ParallelContext::GetInstance()->parallel_mode();
-  if (parallel_mode == parallel::SEMI_AUTO_PARALLEL || parallel_mode == parallel::AUTO_PARALLEL) {
+  if (parallel_mode == parallel::kSemiAutoParallel || parallel_mode == parallel::kAutoParallel) {
     MarkMsFunctionNodes(resource);
   }
   TaskEmitAction(resource);
@@ -2784,7 +2882,7 @@ std::vector<AnfNodePtr> GradExecutor::GetWeightsArgs(const py::object &weights, 
       w_args.emplace_back(para_node);
       continue;
     }
-    const auto &name_attr = parse::python_adapter::GetPyObjAttr(param, "name");
+    const auto &name_attr = python_adapter::GetPyObjAttr(param, "name");
     if (py::isinstance<py::none>(name_attr)) {
       MS_LOG(EXCEPTION) << "Parameter object should have name attribute";
     }
@@ -2818,6 +2916,33 @@ std::vector<size_t> GradExecutor::GetGradPositionArgs(const py::object &grad_pos
     return pos_args;
   }
   MS_LOG(EXCEPTION) << "Grad position only support tuple.";
+}
+
+void GradExecutor::ShallowCopySensValue(const py::tuple &input_args, bool has_sens, VectorRef *run_args) {
+  if (!has_sens) {
+    return;
+  }
+  // Get index and number of sens args.
+  size_t sens_index = input_args.size() - 1;
+  size_t sens_num = 1;
+  if (py::isinstance<py::tuple>(input_args[sens_index])) {
+    py::tuple tuple_sens = py::cast<py::tuple>(input_args[sens_index]);
+    sens_num = ConvertArgs(tuple_sens).size();
+  }
+  // Shallow copy sens args to new sens args.
+  MS_EXCEPTION_IF_NULL(run_args);
+  for (size_t i = sens_index; i < sens_index + sens_num; ++i) {
+    const auto &original_sens = (*run_args)[i];
+    if (utils::isa<ValuePtr>(original_sens)) {
+      auto sens_value = utils::cast<ValuePtr>(original_sens);
+      MS_EXCEPTION_IF_NULL(sens_value);
+      auto new_sens_value = ShallowCopyTensorValue(sens_value);
+      MS_EXCEPTION_IF_NULL(new_sens_value);
+      MS_LOG(DEBUG) << "sens args [" << sens_value->ToString() << "] has been shallow copied to ["
+                    << new_sens_value->ToString() << "].";
+      (*run_args)[i] = new_sens_value;
+    }
+  }
 }
 
 void GradExecutor::UpdateParamAbsByArgs(const py::list &args, const FuncGraphPtr &bprop_graph) {
@@ -2960,7 +3085,7 @@ py::object GradExecutor::CheckAlreadyRun(const prim::GradOperationPtr &grad, con
     auto find_top_cell = GetTopCell(check_already_run_cell_id);
     if (find_top_cell != nullptr) {
       MS_LOG(DEBUG) << "Find already run top cell";
-      forward_run = find_top_cell->forward_already_run() && !find_top_cell->hook_changed();
+      forward_run = find_top_cell->forward_already_run();
       auto curr_top_cell = top_cell();
       set_top_cell(find_top_cell);
       bool input_args_changed =
@@ -3038,8 +3163,10 @@ void GradExecutor::RunGradGraph(py::object *ret, const py::object &cell, const p
   MS_LOG(DEBUG) << "Run resource ptr " << resource.get();
 
   VectorRef arg_list;
-  py::tuple converted_args = ConvertArgs(FilterTensorArgs(args, has_sens));
+  auto filter_args = FilterTensorArgs(args, has_sens);
+  py::tuple converted_args = ConvertArgs(filter_args);
   pipeline::ProcessVmArgInner(converted_args, resource, &arg_list);
+  ShallowCopySensValue(filter_args, has_sens, &arg_list);
   MS_LOG(DEBUG) << "Convert args size " << converted_args.size() << ", graph param size " << arg_list.size();
   compile::VmEvalFuncPtr run = resource->GetResult(pipeline::kOutput).cast<compile::VmEvalFuncPtr>();
   MS_EXCEPTION_IF_NULL(run);
@@ -3050,13 +3177,19 @@ void GradExecutor::RunGradGraph(py::object *ret, const py::object &cell, const p
   top_cell()->set_k_pynative_cell_ptr(nullptr);
   BaseRef value = (*run)(arg_list);
   grad_is_running_ = false;
+  FuncGraphPtr fg = resource->func_graph();
+  MS_EXCEPTION_IF_NULL(fg);
+  auto output_abs = fg->output()->abstract();
   MS_LOG(DEBUG) << "Eval run end " << value.ToString();
-  *ret = BaseRefToPyData(value);
+  *ret = BaseRefToPyData(value, output_abs);
   // Clear device memory resource of top cell when it has been ran.
   auto has_higher_order = std::any_of(top_cell_list_.begin(), top_cell_list_.end(),
                                       [](const TopCellInfoPtr &value) { return !value->is_topest(); });
   if (top_cell()->is_topest() && !has_higher_order) {
     top_cell()->ClearDeviceMemory();
+    if (IsFunctionType(cell)) {
+      ClearCellRes(cell_id);
+    }
   }
   // High order
   if (top_cell()->vm_compiled()) {
@@ -3292,7 +3425,7 @@ py::object GradExecutor::GradMsFunction(const py::object &out, const py::args &a
   MS_EXCEPTION_IF_NULL(grad_graph);
   GradMsFunctionInner(phase, out, args, ms_func_graph, grad_graph);
   auto parallel_mode = parallel::ParallelContext::GetInstance()->parallel_mode();
-  if (parallel_mode == parallel::SEMI_AUTO_PARALLEL || parallel_mode == parallel::AUTO_PARALLEL) {
+  if (parallel_mode == parallel::kSemiAutoParallel || parallel_mode == parallel::kAutoParallel) {
     for (auto &parameter : ms_func_graph->parameters()) {
       auto param = parameter->cast<ParameterPtr>();
       if (param->has_default()) {
@@ -3412,9 +3545,10 @@ void PynativeExecutor::ClearGrad(const py::object &cell, const py::args &args) {
 void PynativeExecutor::ClearRes() {
   MS_LOG(DEBUG) << "Clear all res";
   session::PynativeTaskManager::GetInstance().Reset();
+  runtime::OpExecutor::GetInstance().Reset();
   for (auto &item : kMindRtBackends) {
     MS_EXCEPTION_IF_NULL(item.second);
-    item.second->ClearOpBuilderResource();
+    item.second->ClearOpExecutorResource();
   }
   SetLazyBuild(false);
   cell_depth_ = 0;
@@ -3515,7 +3649,7 @@ void PynativeExecutor::ExecuteLazyTask() {
   session::PynativeTaskManager::GetInstance().ExecuteRemainingTasks();
   for (auto &item : kMindRtBackends) {
     MS_EXCEPTION_IF_NULL(item.second);
-    item.second->SyncLazyTasks();
+    item.second->WaitTaskFinish();
   }
 }
 

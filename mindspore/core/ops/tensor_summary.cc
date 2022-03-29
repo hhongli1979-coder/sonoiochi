@@ -19,6 +19,7 @@
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "abstract/primitive_infer_map.h"
+#include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
@@ -29,12 +30,15 @@ abstract::ShapePtr TensorSummaryInferShape(const PrimitivePtr &primitive,
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
   // check
+  MS_EXCEPTION_IF_NULL(input_args[1]);
   auto v_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->BuildShape())[kShape];
   (void)CheckAndConvertUtils::CheckInteger("v rank", int64_t(v_shape.size()), kGreaterEqual, 1, prim_name);
   return std::make_shared<abstract::Shape>(ShapeVector(1));
 }
 }  // namespace
-void TensorSummary::set_side_effect_io() { (void)this->AddAttr(kSideEffectIO, MakeValue(true)); }
+
+MIND_API_BASE_IMPL(TensorSummary, PrimitiveC, BaseOperator);
+void TensorSummary::set_side_effect_io() { (void)this->AddAttr(kSideEffectIO, api::MakeValue(true)); }
 
 bool TensorSummary::get_side_effect_io() const {
   auto value_ptr = GetAttr(kSideEffectIO);

@@ -23,6 +23,7 @@
 #include "base/core_ops.h"
 #include "backend/common/optimizer/helper.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
+#include "include/common/utils/anfalgo.h"
 #include "common/graph_kernel/graph_kernel_helper.h"
 
 namespace mindspore::graphkernel {
@@ -37,7 +38,7 @@ namespace {
  */
 std::map<size_t, AnfNodePtr> FindAssignAndOutputVal(const CNodePtr &fg_cnode) {
   // Check output includes assign
-  auto func_graph = AnfAlgo::GetCNodeFuncGraphPtr(fg_cnode);
+  auto func_graph = common::AnfAlgo::GetCNodeFuncGraphPtr(fg_cnode);
   MS_EXCEPTION_IF_NULL(func_graph);
   auto out_cnode = func_graph->output()->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(out_cnode);
@@ -73,7 +74,7 @@ std::map<size_t, AnfNodePtr> FindAssignAndOutputVal(const CNodePtr &fg_cnode) {
 }
 
 bool HasPathToParamUser(const AnfNodePtr &gk_node, const AnfNodePtr &param_user, const AnfNodePtr &getitem) {
-  auto mng = AnfAlgo::GetCNodeFuncGraphPtr(gk_node)->manager();
+  auto mng = common::AnfAlgo::GetCNodeFuncGraphPtr(gk_node)->manager();
   MS_EXCEPTION_IF_NULL(mng);
   bool result = false;
   auto IncludeUser = [&result, &gk_node, &getitem](const AnfNodePtr &node) {
@@ -106,7 +107,7 @@ void KeepExecOrder(const FuncGraphPtr &func_graph, const AnfNodePtr &getitem, co
   load_node->set_abstract(assign_to_node->abstract());
   func_graph->AddNode(load_node);
 
-  mng->Replace(getitem, load_node);
+  (void)mng->Replace(getitem, load_node);
 }
 
 int64_t GetitemIndex(const AnfNodePtr &getitem) {
@@ -130,7 +131,7 @@ void UpdateUsersOfGraphKernel(const FuncGraphPtr &func_graph, const AnfNodePtr &
       // 2. If the `cnode` has another path to the getitem_user, it's unnecessary to add update_state and load node to
       //    keep exec_order.
       if (HasPathToParamUser(cnode, getitem_user, getitem)) {
-        mng->Replace(getitem, assign_to);
+        (void)mng->Replace(getitem, assign_to);
         continue;
       }
       KeepExecOrder(func_graph, getitem, assign_to, mng);
@@ -145,7 +146,7 @@ bool RepalceOutputByParameter(const FuncGraphPtr &func_graph) {
 
   bool changed = false;
   for (const auto &n : todos) {
-    if (!AnfAlgo::IsGraphKernel(n)) continue;
+    if (!common::AnfAlgo::IsGraphKernel(n)) continue;
     auto cnode = n->cast<CNodePtr>();
     auto replaceable_nodes = FindAssignAndOutputVal(cnode);
     if (replaceable_nodes.empty()) continue;
@@ -163,7 +164,7 @@ bool ReplaceAssignByInplaceAssignInGraphkernel(const FuncGraphPtr &func_graph) {
   auto todos = TopoSort(func_graph->get_return());
   bool changed = false;
   for (const auto &n : todos) {
-    if (!AnfAlgo::CheckPrimitiveType(n, prim::kPrimAssign)) continue;
+    if (!common::AnfAlgo::CheckPrimitiveType(n, prim::kPrimAssign)) continue;
     changed = true;
     auto cnode = n->cast<CNodePtr>();
     AnfNodePtrList inputs = {NewValueNode(prim::kPrimInplaceAssign), cnode->input(1), cnode->input(2), cnode->input(2)};
@@ -177,9 +178,10 @@ bool ReplaceAssignByInplaceAssignInGraphkernel(const FuncGraphPtr &func_graph) {
     input_types.push_back(input_types.back());
     std::vector<std::string> output_formats = {input_formats.back()};
     std::vector<TypeId> output_types = {input_types.back()};
-    auto graph_sel_info = BuildSelectKernelBuildInfo(input_formats, input_types, output_formats, output_types, cnode);
+    auto graph_sel_info = BuildSelectKernelBuildInfo(input_formats, input_types, output_formats, output_types,
+                                                     AnfAlgo::GetProcessor(cnode));
     AnfAlgo::SetSelectKernelBuildInfo(graph_sel_info, new_cnode.get());
-    mng->Replace(cnode, new_cnode);
+    (void)mng->Replace(cnode, new_cnode);
   }
   return changed;
 }
@@ -192,8 +194,8 @@ bool RepalceAssignByInplaceAssign(const FuncGraphPtr &func_graph) {
 
   auto changed = false;
   for (const auto &n : todos) {
-    if (!AnfAlgo::IsGraphKernel(n)) continue;
-    auto graph_kernel_fg = AnfAlgo::GetCNodeFuncGraphPtr(n);
+    if (!common::AnfAlgo::IsGraphKernel(n)) continue;
+    auto graph_kernel_fg = common::AnfAlgo::GetCNodeFuncGraphPtr(n);
     MS_EXCEPTION_IF_NULL(graph_kernel_fg);
     changed = ReplaceAssignByInplaceAssignInGraphkernel(graph_kernel_fg) || changed;
   }

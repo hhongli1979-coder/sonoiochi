@@ -11,7 +11,9 @@
 "mindspore/mindspore/python/mindspore/_check_deps_version.py"                                                            "broad-except"
 "mindspore/mindspore/python/mindspore/_check_version.py"                                                                 "unused-import"
 "mindspore/mindspore/python/mindspore/_check_version.py"                                                                 "broad-except"
+"mindspore/mindspore/python/mindspore/common/api.py"                                                                     "protected-access"
 "mindspore/mindspore/python/mindspore/common/parameter.py"                                                               "protected-access"
+"mindspore/mindspore/python/mindspore/common/hook_handle.py"                                                             "protected-access"
 "mindspore/mindspore/python/mindspore/common/dtype.py"                                                                   "undefined-all-variable"
 "mindspore/mindspore/python/mindspore/context.py"                                                                        "protected-access"
 "mindspore/mindspore/python/mindspore/ops/operations"                                                                    "super-init-not-called"
@@ -28,6 +30,7 @@
 "mindspore/mindspore/python/mindspore/nn/cell.py"                                                                        "assignment-from-none"
 "mindspore/mindspore/python/mindspore/_extends/parse/resources.py"                                                       "bad-whitespace"
 "mindspore/mindspore/python/mindspore/_extends/parse/parser.py"                                                          "broad-except"
+"mindspore/mindspore/python/mindspore/_extends/parse/parser.py"                                                          "protected-access"
 "mindspore/mindspore/python/mindspore/_extends/parse/parser.py"                                                          "eval-used"
 "mindspore/mindspore/python/mindspore/nn/cell.py"                                                                        "protected-access"
 "mindspore/mindspore/python/mindspore/nn/optim/ftrl.py"                                                                  "unused-import"
@@ -120,6 +123,6 @@
 "mindspore/tests/ut/python/optimizer/test_auto_grad.py"                                                 "broad-except"
 
 #MindSpore Lite
-"mindspore/mindspore/ccsrc/plugin/device/cpu/kernel/nnacl/experiment/HPC-generator/generator.py"                                         "redefined-builtin"
-"mindspore/mindspore/ccsrc/plugin/device/cpu/kernel/nnacl/experiment/HPC-generator/generator.py"                                         "exec-used"
-"mindspore/mindspore/ccsrc/plugin/device/cpu/kernel/nnacl/experiment/HPC-generator/generator.py"                                         "global-variable-undefined"
+"mindspore/mindspore/ccsrc/plugin/device/cpu/kernel/nnacl/experimental/HPC-generator/generator.py"                                         "redefined-builtin"
+"mindspore/mindspore/ccsrc/plugin/device/cpu/kernel/nnacl/experimental/HPC-generator/generator.py"                                         "exec-used"
+"mindspore/mindspore/ccsrc/plugin/device/cpu/kernel/nnacl/experimental/HPC-generator/generator.py"                                         "global-variable-undefined"

@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+#include <algorithm>
 #include "runtime/graph_scheduler/actor/control_flow/exit_actor.h"
 #include "runtime/graph_scheduler/actor/output_actor.h"
 
@@ -31,6 +32,11 @@ void ExitActor::Init() {
       auto data = std::make_unique<OpData<DeviceTensor>>(data_arrow->to_op_id_, nullptr, data_arrow->to_input_index_);
       (void)output_branch_data_[i].emplace_back(data_arrow->from_output_index_, std::move(data));
     }
+  }
+
+  // Check device contexts number.
+  if (device_contexts_.size() != input_device_tensors_.size()) {
+    MS_LOG(EXCEPTION) << "The device contexts number is wrong.";
   }
 }
 
@@ -128,6 +134,14 @@ void ExitActor::IncreaseDynamicRefCounts(OpContext<DeviceTensor> *const context)
       IncreaseDynamicRefCount(output_partial);
     }
   }
+
+  // The input device tensor may not have users and needs to free the memory.
+  for (size_t i = 0; i < input_device_tensors_.size(); ++i) {
+    if ((input_device_tensors_[i] != nullptr) && (input_device_tensors_[i]->dynamic_ref_count() == 0)) {
+      MS_LOG(WARNING) << GetAID().Name() << " input index:" << i << " has no user and free the memory.";
+      device_contexts_[i]->FreeMemory(input_device_tensors_[i]);
+    }
+  }
 }
 
 void ExitActor::CopyDeviceAddress(OpContext<DeviceTensor> *const context) {
@@ -146,12 +160,11 @@ void ExitActor::CopyDeviceAddress(OpContext<DeviceTensor> *const context) {
   std::vector<DeviceTensor *> new_device_tensors;
   for (size_t i = 0; i < input_device_tensors_.size(); ++i) {
     auto input_device_tensor = input_device_tensors_[i];
-    if (!is_need_copy_device_tensors_[i]) {
+    if ((input_device_tensor == nullptr) || (!is_need_copy_device_tensors_[i])) {
       (void)new_device_tensors.emplace_back(input_device_tensor);
       continue;
     }
 
-    MS_EXCEPTION_IF_NULL(input_device_tensor);
     const KernelWithIndex &node_with_index = input_device_tensor->GetNodeIndex();
     MS_EXCEPTION_IF_NULL(node_with_index.first);
     if (HasAbstractRef(node_with_index.first)) {
@@ -159,13 +172,23 @@ void ExitActor::CopyDeviceAddress(OpContext<DeviceTensor> *const context) {
       continue;
     }
     MS_EXCEPTION_IF_NULL(device_contexts_[i]);
+
+    auto host_shape = input_device_tensor->host_shape();
+    if (common::AnfAlgo::IsDynamicShape(node_with_index.first)) {
+      // If there is a dynamic shape, the shape in the kernel should be used.
+      MS_LOG(DEBUG) << "Update dynamic shape in kernel output:" << node_with_index.first->DebugString()
+                    << " for actor:" << GetAID();
+      auto shape_tmp = common::AnfAlgo::GetOutputInferShape(node_with_index.first, node_with_index.second);
+      host_shape.clear();
+      (void)std::transform(shape_tmp.begin(), shape_tmp.end(), std::back_inserter(host_shape), IntToSize);
+    }
     // Create the new device tensor to take over the input_device_tensors which are the outputs of kernel graphs.
-    auto new_device_tensor = device_contexts_[i]->CreateDeviceAddress(
-      nullptr, input_device_tensor->GetSize(), input_device_tensor->format(), input_device_tensor->type_id());
+    auto new_device_tensor =
+      device_contexts_[i]->CreateDeviceAddress(nullptr, input_device_tensor->GetSize(), input_device_tensor->format(),
+                                               input_device_tensor->type_id(), host_shape);
     MS_EXCEPTION_IF_NULL(new_device_tensor);
     (void)created_device_tensors_.emplace_back(new_device_tensor);
     (void)new_device_tensors.emplace_back(new_device_tensor.get());
-
     new_device_tensor->SetNodeIndex(node_with_index.first, node_with_index.second);
     new_device_tensor->set_from_persistent_mem(input_device_tensor->from_persistent_mem());
     // The device address which is created by actor uses the dynamic ref count.
@@ -175,6 +198,7 @@ void ExitActor::CopyDeviceAddress(OpContext<DeviceTensor> *const context) {
 
     // If the address ptr can't be changed, then alloc the new device memory and copy the data.
     if (input_device_tensor->is_ptr_persisted()) {
+      device::DynamicMemAllocatorDebugInfo::SetDebugInfo(GetAID().Name(), device::AllocatorType::kOther);
       if (!device_contexts_[i]->AllocateMemory(new_device_tensor.get(), new_device_tensor->GetSize())) {
         SET_OPCONTEXT_MEMORY_ALLOC_FAIL_BY_STRATEGY(GraphExecutionStrategy::kPipeline, *context, *device_contexts_[i],
                                                     GetAID().Name(), new_device_tensor->GetSize());
@@ -201,11 +225,11 @@ void ExitActor::CopyDeviceAddress(OpContext<DeviceTensor> *const context) {
       continue;
     }
 
-    const auto &data = input_device_tensors_[i];
-    MS_EXCEPTION_IF_NULL(data);
+    const auto &device_tensor = input_device_tensors_[i];
+    MS_EXCEPTION_IF_NULL(device_tensor);
     for (auto &output_data : output_data_by_output_index_[i]) {
       MS_EXCEPTION_IF_NULL(output_data);
-      output_data->data_ = data;
+      output_data->data_ = device_tensor;
     }
   }
 }

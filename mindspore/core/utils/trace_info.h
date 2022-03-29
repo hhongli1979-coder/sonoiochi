@@ -162,6 +162,14 @@ class TraceForBody : public TraceInfo {
   TraceInfoPtr clone() override { return std::make_shared<TraceForBody>(*this); }
 };
 
+class TraceForRolledBody : public TraceInfo {
+ public:
+  explicit TraceForRolledBody(const DebugInfoPtr &info) : TraceInfo(info) {}
+  ~TraceForRolledBody() override = default;
+  MS_DECLARE_TRACE_NAME_SYMBOL("for_rolled_body", "R-");
+  TraceInfoPtr clone() override { return std::make_shared<TraceForRolledBody>(*this); }
+};
+
 class TraceForAfter : public TraceInfo {
  public:
   explicit TraceForAfter(const DebugInfoPtr &info) : TraceInfo(info) {}
@@ -250,6 +258,14 @@ class TraceGradOperation : public TraceInfo {
   ~TraceGradOperation() override = default;
   std::string name() const override { return "grad_ops"; }
   TraceInfoPtr clone() override { return std::make_shared<TraceGradOperation>(*this); }
+};
+
+class TraceVmapOperation : public TraceInfo {
+ public:
+  explicit TraceVmapOperation(const DebugInfoPtr &info) : TraceInfo(info) {}
+  ~TraceVmapOperation() override = default;
+  std::string name() const override { return "vmap_ops"; }
+  TraceInfoPtr clone() override { return std::make_shared<TraceVmapOperation>(*this); }
 };
 
 class TraceForceBool : public TraceInfo {

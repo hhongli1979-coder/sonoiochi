@@ -24,6 +24,7 @@
 #include <string>
 #include "base/core_ops.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
+#include "include/common/utils/anfalgo.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_convert_utils.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_dynaminc_shape_util.h"
 #include "runtime/dev.h"
@@ -82,6 +83,7 @@ constexpr auto kJPyModulePath = "py_module_path";
 constexpr auto kJAttrs = "attrs";
 constexpr auto kJAttrDesc = "attr_desc";
 constexpr auto kJSocInfo = "SocInfo";
+constexpr auto kJCoreType = "coreType";
 constexpr auto kJFusionOpName = "fusion_op_name";
 constexpr auto kJGraphID = "graph_id";
 constexpr auto kJType = "type";

@@ -21,7 +21,7 @@
 #include <memory>
 #include <string>
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
-#include "plugin/device/cpu/kernel/cpu_kernel_factory.h"
+#include "plugin/factory/ms_factory.h"
 
 namespace mindspore {
 namespace kernel {
@@ -46,8 +46,6 @@ class TopKCpuKernelMod : public NativeCpuKernelMod {
   bool sorted_{false};
   TypeId dtype_{kTypeUnknown};
 };
-
-MS_REG_CPU_KERNEL(TopK, KernelAttr(), TopKCpuKernelMod)
 }  // namespace kernel
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_TOPK_CPU_KERNEL_H_

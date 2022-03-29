@@ -36,7 +36,7 @@ constexpr char kEnvRoleOfScheduler[] = "MS_SCHED";
 const std::set<std::string> kValidRoleName = {kEnvRoleOfServer, kEnvRoleOfWorker, kEnvRoleOfScheduler};
 
 // The distributed execution mode enum.
-enum class DistributedExecutionMode { kPSMode = 0, kInvalidMode };
+enum class DistExecutionMode { kPSMode = 0, kInvalidMode };
 
 // The operator's label in distributed execution.
 constexpr char kOpLabelRankId[] = "rank_id";
@@ -50,7 +50,7 @@ constexpr uint32_t kDefaultFinishTimeout = 30;
 
 // This macro the current timestamp in milliseconds.
 #define CURRENT_TIMESTAMP_MILLI \
-  std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch())
+  (std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()))
 }  // namespace distributed
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_DISTRIBUTED_CONSTANTS_H_

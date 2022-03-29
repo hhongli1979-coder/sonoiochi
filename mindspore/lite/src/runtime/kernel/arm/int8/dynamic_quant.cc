@@ -15,6 +15,7 @@
  */
 #include "src/runtime/kernel/arm/int8/dynamic_quant.h"
 #include <vector>
+#include <algorithm>
 #include "src/kernel_registry.h"
 #include "schema/model_generated.h"
 #include "include/errorcode.h"
@@ -191,9 +192,9 @@ int DynamicQuantCPUKernel::Run() {
   return RET_OK;
 }
 
-kernel::InnerKernel *DynamicQuantCPUCreator(const std::vector<lite::Tensor *> &inputs,
-                                            const std::vector<lite::Tensor *> &outputs, OpParameter *parameter,
-                                            const lite::Context *ctx, const kernel::KernelKey &desc) {
+kernel::LiteKernel *DynamicQuantCPUCreator(const std::vector<lite::Tensor *> &inputs,
+                                           const std::vector<lite::Tensor *> &outputs, OpParameter *parameter,
+                                           const lite::Context *ctx, const kernel::KernelKey &desc) {
   if (parameter == nullptr) {
     MS_LOG(ERROR) << "parameter is nullptr.";
     return nullptr;

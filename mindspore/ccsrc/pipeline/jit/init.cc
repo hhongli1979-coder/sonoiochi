@@ -20,15 +20,15 @@
 #include "frontend/operator/composite/composite.h"
 #include "pipeline/pynative/pynative_execute.h"
 #include "utils/symbolic.h"
-#include "pybind_api/api_register.h"
-#include "pipeline/jit/parse/python_adapter.h"
+#include "include/common/pybind_api/api_register.h"
+#include "include/common/utils/python_adapter.h"
 #ifndef ENABLE_SECURITY
-#include "utils/summary/event_writer.h"
+#include "include/common/utils/summary/event_writer.h"
 #endif
-#include "utils/config_manager.h"
-#include "utils/mpi/mpi_config.h"
+#include "include/common/utils/config_manager.h"
+#include "include/common/utils/mpi/mpi_config.h"
 #include "utils/ms_utils.h"
-#include "frontend/parallel/context.h"
+#include "include/common/utils/parallel_context.h"
 #include "frontend/parallel/costmodel_context.h"
 #include "frontend/optimizer/ad/dfunctor.h"
 #ifdef ENABLE_GPU_COLLECTIVE
@@ -40,6 +40,7 @@
 #include "ps/util.h"
 #endif
 #include "ps/ps_context.h"
+#include "distributed/recovery/recovery_context.h"
 
 #include "pybind_api/gil_scoped_long_running.h"
 
@@ -57,6 +58,7 @@ using ParallelContext = mindspore::parallel::ParallelContext;
 using CostModelContext = mindspore::parallel::CostModelContext;
 using mindspore::MsCtxParam;
 using PSContext = mindspore::ps::PSContext;
+using RecoveryContext = mindspore::distributed::recovery::RecoveryContext;
 
 // Interface with python
 PYBIND11_MODULE(_c_expression, m) {
@@ -86,6 +88,8 @@ PYBIND11_MODULE(_c_expression, m) {
          py::arg("params"), "Fetch the inputs of Conv or Matmul for quant export.")
     .def("get_parameter_layout", &GraphExecutorPy::GetParameterLayout, py::arg("phase") = py::str("train"),
          "Get Parameter Tensor Layout Dictionary.")
+    .def("get_parallel_graph_info", &GraphExecutorPy::GetParallelGraphInfo, py::arg("phase") = py::str("train"),
+         "Get graph info in step_parallel stage.")
     .def("get_parallel_parameter_name_list", &GraphExecutorPy::GetParallelParameterNameList,
          py::arg("phase") = py::str("train"), "Get Parallel Parameter Name List.")
     .def("get_strategy", &GraphExecutorPy::GetCNodeStrategy, py::arg("phase") = py::str("train"),
@@ -341,7 +345,7 @@ PYBIND11_MODULE(_c_expression, m) {
     MS_LOG(INFO) << "End release dataset handles.";
 #endif
     // only in case that c++ calling python interface, ClearResAtexit should be called.
-    if (mindspore::parse::python_adapter::IsPythonEnv()) {
+    if (mindspore::python_adapter::IsPythonEnv()) {
       mindspore::pipeline::ClearResAtexit();
     }
   }});
@@ -397,6 +401,7 @@ PYBIND11_MODULE(_c_expression, m) {
     .def("insert_accumu_init_info", &PSContext::InsertAccumuInitInfo, "Insert accumulation initialization value.")
     .def("clone_hash_table", &PSContext::CloneHashTable, "Clone a hash table.")
     .def("set_cache_enable", &PSContext::set_cache_enable, "Set ps mode cache enable or not.")
+    .def("cache_enable", &PSContext::cache_enable, "Get ps mode cache enable or not.")
     .def("set_rank_id", &PSContext::set_rank_id, "Set rank id for worker on ps mode.")
     .def("set_server_mode", &PSContext::set_server_mode, "Set server mode.")
     .def("server_mode", &PSContext::server_mode, "Get server mode.")
@@ -502,10 +507,33 @@ PYBIND11_MODULE(_c_expression, m) {
     .def("http_url_prefix", &PSContext::http_url_prefix, "http url prefix for http communication.")
     .def("set_global_iteration_time_window", &PSContext::set_global_iteration_time_window,
          "Set global iteration time window.")
-    .def("global_iteration_time_window", &PSContext::global_iteration_time_window, "Get global iteration time window.");
+    .def("global_iteration_time_window", &PSContext::global_iteration_time_window, "Get global iteration time window.")
+    .def("set_upload_compress_type", &PSContext::set_upload_compress_type, "Set upload compress type.")
+    .def("upload_compress_type", &PSContext::upload_compress_type, "Get upload compress type.")
+    .def("set_upload_sparse_rate", &PSContext::set_upload_sparse_rate, "Set upload sparse rate.")
+    .def("upload_sparse_rate", &PSContext::upload_sparse_rate, "Get upload sparse rate.")
+    .def("set_download_compress_type", &PSContext::set_download_compress_type, "Set download compress type.")
+    .def("download_compress_type", &PSContext::download_compress_type, "Get download compress type.")
+    .def("set_checkpoint_dir", &PSContext::set_checkpoint_dir, "Set server checkpoint directory.")
+    .def("checkpoint_dir", &PSContext::checkpoint_dir, "Server checkpoint directory.");
   (void)m.def("_encrypt", &mindspore::pipeline::PyEncrypt, "Encrypt the data.");
   (void)m.def("_decrypt", &mindspore::pipeline::PyDecrypt, "Decrypt the data.");
   (void)m.def("_is_cipher_file", &mindspore::pipeline::PyIsCipherFile, "Determine whether the file is encrypted");
+
+  (void)py::class_<RecoveryContext, std::shared_ptr<RecoveryContext>>(m, "RecoveryContext")
+    .def_static("get_instance", &RecoveryContext::GetInstance, "Get recovery context instance.")
+    .def("enable_recovery", &RecoveryContext::enable_recovery, "Get whether enable recovery.")
+    .def("latest_ckpt_file", &RecoveryContext::latest_ckpt_file, "Get latest checkpoint file path.")
+    .def("latest_ckpt_epoch", &RecoveryContext::latest_ckpt_epoch, "Get the epoch of latest checkpoint.")
+    .def("latest_ckpt_step", &RecoveryContext::latest_ckpt_step, "Get the step of latest checkpoint.")
+    .def("set_need_reset", &RecoveryContext::set_need_reset,
+         "Set whether should call reset minddata and load ckpt for disaster recovery.")
+    .def("need_reset", &RecoveryContext::need_reset,
+         "Get whether should call reset minddata and load ckpt for disaster recovery.")
+    .def("recovery_path", &RecoveryContext::recovery_path,
+         "Get the recovery path used to save that need to be persisted.")
+    .def("ckpt_path", &RecoveryContext::GetCkptPath, "Get the recovery path used to save checkpoint.")
+    .def("set_ckpt_path", &RecoveryContext::SetCkptPath, "Set the recovery path used to save checkpoint.");
 
 #ifndef _WIN32
   (void)m.def("_export_bprop_mindir", &mindspore::ad::KPrim::ExportBpropMindir,

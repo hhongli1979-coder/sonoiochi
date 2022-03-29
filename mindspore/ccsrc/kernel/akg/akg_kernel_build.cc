@@ -34,10 +34,11 @@
 #include "nlohmann/json.hpp"
 #include "ir/dtype.h"
 #include "ir/func_graph.h"
-#include "utils/context/graph_kernel_flags.h"
+#include "include/common/utils/context/graph_kernel_flags.h"
 #include "kernel/common_utils.h"
 #include "kernel/akg/akg_kernel_json_generator.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
+#include "include/common/utils/anfalgo.h"
 
 namespace mindspore {
 namespace kernel {
@@ -66,7 +67,7 @@ bool AkgKernelPool::LockMng::TryLock() const {
   uint32_t trial = 2000;
   const uint32_t sleep_time_us = 5000;
 
-  int32_t ret = -1;
+  int32_t ret;
   while (trial > 0) {
     ret = lockf(fd_, F_TLOCK, 0);
     if (ret == 0 || (errno != EACCES && errno != EAGAIN)) {
@@ -86,7 +87,7 @@ bool AkgKernelPool::LockMng::TryLock() const {
   return true;
 }
 
-void AkgKernelPool::LockMng::Unlock() const {
+void AkgKernelPool::LockMng::Unlock() const noexcept {
   auto ret = lockf(fd_, F_ULOCK, 0);
   if (ret == -1) {
     MS_LOG(ERROR) << "Failed to release the lock, error msg:" << GetErrorInfo();
@@ -117,7 +118,8 @@ void *AkgKernelPool::CreateSharedMem(const std::string &path) {
 
   auto hash_id = std::hash<std::string>()(path);
   auto key_id = static_cast<key_t>(hash_id);
-  auto mem_size = sizeof(size_t) * kListNum_ * (kMaxKernelNum_ + 1) + 512;
+  const size_t min_mem_size = 512;
+  auto mem_size = sizeof(size_t) * kListNum_ * (kMaxKernelNum_ + 1) + min_mem_size;
 
   {
     ACQUIRE_LOCK;
@@ -417,7 +419,7 @@ std::vector<JsonNodePair> AkgKernelBuilder::GetNotCachedKernels(const std::vecto
       (void)repeat_nodes_.emplace_back(json_generator, anf_node);
       continue;
     }
-    kernel_name_set.insert(kernel_name);
+    (void)kernel_name_set.insert(kernel_name);
     (void)new_build_args.emplace_back(json_generator, anf_node);
   }
   return new_build_args;
@@ -585,10 +587,10 @@ bool AkgKernelBuilder::AkgKernelParallelBuild(const std::vector<AnfNodePtr> &anf
     AkgKernelJsonGenerator akg_kernel_json_generator(option);
     auto cnode = anf_node->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(cnode);
-    bool is_custom_node = IsPrimitiveCNode(cnode, prim::kPrimCustom) || IsCustomCSROP(cnode);
+    bool is_custom_node = IsPrimitiveCNode(cnode, prim::kPrimCustom) || IsAKGSparseOP(cnode);
     // Graph kernel node and Custom node need to generate composite json
-    if (AnfAlgo::IsGraphKernel(cnode) || is_custom_node) {
-      FuncGraphPtr func_graph = is_custom_node ? cnode->func_graph() : AnfAlgo::GetCNodeFuncGraphPtr(cnode);
+    if (common::AnfAlgo::IsGraphKernel(cnode) || is_custom_node) {
+      FuncGraphPtr func_graph = is_custom_node ? cnode->func_graph() : common::AnfAlgo::GetCNodeFuncGraphPtr(cnode);
       MS_EXCEPTION_IF_NULL(func_graph);
       auto mng = func_graph->manager();
       if (mng == nullptr) {
@@ -615,7 +617,7 @@ bool AkgKernelBuilder::AkgKernelParallelBuild(const std::vector<AnfNodePtr> &anf
         MS_EXCEPTION(UnknownError) << "Collect op info failed. op[" << anf_node->fullname_with_scope() << "].";
       }
     }
-    json_and_node.push_back({akg_kernel_json_generator, anf_node});
+    (void)json_and_node.emplace_back(std::move(akg_kernel_json_generator), anf_node);
   }
 
   if (json_and_node.empty()) {

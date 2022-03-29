@@ -25,11 +25,12 @@
 #include "backend/common/session/kernel_graph.h"
 #include "debug/debugger/grpc_client.h"
 #include "debug/debug_services.h"
-#include "utils/ms_device_shape_transfer.h"
+#include "runtime/device/ms_device_shape_transfer.h"
 #ifdef ENABLE_D
 #include "debug/dump_data_builder.h"
 #endif
 #include "runtime/device/device_address.h"
+#include "include/backend/visible.h"
 
 using debugger::Chunk;
 using debugger::DataType;
@@ -61,7 +62,7 @@ enum class DebuggerCommand {
   kUnknownCMD = -1
 };
 
-class Debugger : public std::enable_shared_from_this<Debugger> {
+class BACKEND_EXPORT Debugger : public std::enable_shared_from_this<Debugger> {
  public:
   static std::shared_ptr<Debugger> GetInstance() {
     std::lock_guard<std::mutex> i_lock(instance_lock_);
@@ -106,7 +107,7 @@ class Debugger : public std::enable_shared_from_this<Debugger> {
 
   void DumpConstantDataAscend(const KernelGraphPtr &graph);
 
-  void DumpSingleNode(const CNodePtr &node, uint32_t graph_id, const KernelLaunchInfo *launch_info = nullptr);
+  void DumpSingleNode(const CNodePtr &node, uint32_t graph_id);
 
   void DumpInGraphCompiler(const KernelGraphPtr &kernel_graph);
 
@@ -116,9 +117,7 @@ class Debugger : public std::enable_shared_from_this<Debugger> {
 
   void PostExecuteNode(const CNodePtr &kernel, bool last_kernel);
 
-  bool DumpTensorToFile(const std::string &tensor_name, bool trans_flag, const std::string &filepath,
-                        const std::string &host_fmt, const std::vector<int64_t> &host_shape, TypeId host_type,
-                        TypeId device_type, const std::string &addr_format, size_t slot) const;
+  bool DumpTensorToFile(const std::string &filepath, const std::string &tensor_name, size_t slot) const;
 
   bool LoadNewTensor(const std::shared_ptr<TensorData> &tensor, bool keep_prev);
 
@@ -199,6 +198,8 @@ class Debugger : public std::enable_shared_from_this<Debugger> {
   std::shared_ptr<DumpDataBuilder> LoadDumpDataBuilder(const std::string &node_name);
 
   void ClearDumpDataBuilder(const std::string &node_name);
+
+  void WaitForWriteFileFinished();
 #endif
 
  private:
@@ -331,8 +332,8 @@ class Debugger : public std::enable_shared_from_this<Debugger> {
 #endif
 
   // singleton
-  static std::mutex instance_lock_;
-  static std::shared_ptr<Debugger> debugger_;
+  inline static std::mutex instance_lock_ = {};
+  inline static std::shared_ptr<Debugger> debugger_ = nullptr;
   uint32_t not_dataset_graph_sum_;
   std::list<uint32_t> rungraph_id_list_;
   bool ascend_kernel_by_kernel_;

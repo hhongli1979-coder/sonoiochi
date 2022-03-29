@@ -26,7 +26,7 @@
 #include "proto/ps.pb.h"
 #include "proto/fl.pb.h"
 #include "ir/anf.h"
-#include "utils/utils.h"
+#include "include/common/utils/utils.h"
 #include "ir/dtype/type_id.h"
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
 #include "schema/fl_job_generated.h"
@@ -149,6 +149,11 @@ constexpr auto kUpdateModelRejectClientNum = "updateModelRejectClientNum";
 constexpr auto kGetModelTotalClientNum = "getModelTotalClientNum";
 constexpr auto kGetModelAcceptClientNum = "getModelAcceptClientNum";
 constexpr auto kGetModelRejectClientNum = "getModelRejectClientNum";
+constexpr auto kMinVal = "min_val";
+constexpr auto kMaxVal = "max_val";
+constexpr auto kQuant = "QUANT";
+constexpr auto kDiffSparseQuant = "DIFF_SPARSE_QUANT";
+constexpr auto kNoCompress = "NO_COMPRESS";
 
 // OptimParamNameToIndex represents every inputs/workspace/outputs parameter's offset when an optimizer kernel is
 // launched.
@@ -242,31 +247,32 @@ constexpr auto kCtxGetKeysClientList = "get_keys_client_list";
 constexpr auto kCtxFedAvgTotalDataSize = "fed_avg_total_data_size";
 constexpr auto kCtxCipherPrimer = "cipher_primer";
 constexpr auto kCurrentIteration = "current_iteration";
+constexpr auto kInstanceState = "instance_state";
+const char PYTHON_MOD_SERIALIZE_MODULE[] = "mindspore.train.serialization";
+const char PYTHON_MOD_SAFE_WEIGHT[] = "_save_weight";
 
 // This macro the current timestamp in milliseconds.
 #define CURRENT_TIME_MILLI \
   std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch())
 
 // This method returns the size in bytes of the given TypeId.
-inline size_t GetTypeIdByte(const TypeId &type) {
+inline std::string GetTypeIdByte(const TypeId &type) {
   switch (type) {
     case kNumberTypeFloat16:
-      return kNumberTypeFloat16Type;
-    case kNumberTypeUInt32:
+      return "Float16";
     case kNumberTypeFloat32:
-      return kNumberTypeFloat32Type;
-    case kNumberTypeUInt64:
-      return kNumberTypeUInt64Type;
+      return "Float32";
+    case kNumberTypeFloat64:
+      return "Float64";
     default:
       MS_LOG(EXCEPTION) << "TypeId " << type << " not supported.";
-      return 0;
   }
 }
 
 inline AddressPtr GenerateParameterNodeAddrPtr(const CNodePtr &kernel_node, size_t param_idx) {
   MS_ERROR_IF_NULL_W_RET_VAL(kernel_node, nullptr);
-  auto param_node =
-    AnfAlgo::VisitKernelWithReturnType(AnfAlgo::GetInputNode(kernel_node, param_idx), 0).first->cast<ParameterPtr>();
+  auto param_node = common::AnfAlgo::VisitKernelWithReturnType(common::AnfAlgo::GetInputNode(kernel_node, param_idx), 0)
+                      .first->cast<ParameterPtr>();
   MS_ERROR_IF_NULL_W_RET_VAL(param_node, nullptr);
   auto param_tensor = param_node->default_param()->cast<tensor::TensorPtr>();
   MS_ERROR_IF_NULL_W_RET_VAL(param_tensor, nullptr);
@@ -292,27 +298,34 @@ constexpr auto kNetworkError = "Cluster networking failed.";
 enum class ResultCode {
   // If the method is successfully called and round kernel's residual methods should be called, return kSuccess.
   kSuccess = 0,
-  // If there's error happened in the method and residual methods should not be called but this iteration continues,
-  // return kSuccessAndReturn so that framework won't drop this iteration.
-  kSuccessAndReturn,
-  // If there's error happened and this iteration should be dropped, return kFail.
+  // If there's error happened, return kFail.
   kFail
 };
 
-bool inline ConvertResultCode(ResultCode result_code) {
-  switch (result_code) {
-    case ResultCode::kSuccess:
-      return true;
-    case ResultCode::kSuccessAndReturn:
-      return true;
-    case ResultCode::kFail:
-      return false;
+inline std::string GetInstanceStateStr(const InstanceState &instance_state) {
+  switch (instance_state) {
+    case InstanceState::kRunning:
+      return "kRunning";
+    case InstanceState::kFinish:
+      return "kFinish";
+    case InstanceState::kDisable:
+      return "kDisable";
     default:
-      return true;
+      MS_LOG(EXCEPTION) << "InstanceState " << instance_state << " is not supported.";
   }
 }
 
-// Definitions for Parameter Server.
+inline InstanceState GetInstanceState(const std::string &instance_state) {
+  if (instance_state == "kRunning") {
+    return InstanceState::kRunning;
+  } else if (instance_state == "kFinish") {
+    return InstanceState::kFinish;
+  } else if (instance_state == "kDisable") {
+    return InstanceState::kDisable;
+  }
+
+  MS_LOG(EXCEPTION) << "InstanceState " << instance_state << " is not supported.";
+}
 }  // namespace server
 }  // namespace fl
 }  // namespace mindspore

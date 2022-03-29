@@ -17,6 +17,7 @@
 import math
 from functools import partial
 from mindspore._checkparam import _check_3d_int_or_tuple
+from .nn_ops import _check_positive_int_or_tuple
 from .. import signature as sig
 from ..primitive import Primitive, PrimitiveWithInfer, prim_attr_register
 from ..._checkparam import Validator as validator, Rel
@@ -118,7 +119,7 @@ class SqrtGrad(PrimitiveWithInfer):
         return x_dtype
 
 
-class BatchNormGrad(PrimitiveWithInfer):
+class BatchNormGrad(Primitive):
     """Performs grad of BatchNorm operation."""
 
     @prim_attr_register
@@ -126,13 +127,6 @@ class BatchNormGrad(PrimitiveWithInfer):
         self.is_training = validator.check_value_type('is_training', is_training, (bool,), self.name)
         self.epsilon = validator.check_float_range(epsilon, 0, 1, Rel.INC_RIGHT, 'epsilon', self.name)
         self.data_format = validator.check_string(data_format, ['NCHW', 'NHWC'], 'format', self.name)
-
-    def infer_shape(self, y_backprop_shape, x_shape, scale_shape, save_mean_shape, save_variance_shape, reserve):
-        validator.check("BatchNorm y_backprop_shape", y_backprop_shape, "BatchNorm x_shape", x_shape)
-        return (x_shape, scale_shape, scale_shape)
-
-    def infer_dtype(self, y_backprop_type, x_type, scale_type, save_mean_shape, save_variance_shape, reserve):
-        return (x_type, scale_type, scale_type)
 
 
 class SyncBatchNormGrad(PrimitiveWithInfer):
@@ -218,9 +212,12 @@ class ConcatOffset(PrimitiveWithInfer):
         x_type = input_x['dtype']
         self.add_prim_attr('T', x_type[0].element_type())
 
-        # if input_x is dynamic shape
+        # if the dimension of input_x on the axis is dynamic
+        rank_base = len(x_shp[0])
+        if axis < 0:
+            axis = axis + rank_base
         for each in x_shp:
-            if -1 in each:
+            if each[axis] == -1:
                 return {
                     'shape': [len(x_shp), len(x_shp[0])],
                     'dtype': mstype.int64,
@@ -313,6 +310,7 @@ class Conv3DBackpropFilter(PrimitiveWithInfer):
         self.pad_list = pad
         self.add_prim_attr('pad_list', self.pad_list)
 
+        validator.check_value_type('pad_mode', pad_mode, [str], self.name)
         self.pad_mode = validator.check_string(pad_mode.lower(), ['valid', 'same', 'pad'], 'pad_mode', self.name)
         if self.pad_mode != 'pad' and self.pad_list != (0, 0, 0, 0, 0, 0):
             raise ValueError(f"For '{self.name}', when pad is not 0, pad_mode should be set as 'pad'.")
@@ -427,16 +425,16 @@ class Conv2DBackpropFilter(Primitive):
         else:
             validator.check_equal_int(len(pad), 4, 'pad size', self.name)
         self.add_prim_attr("pad", pad)
-        if isinstance(stride, tuple) and len(stride) == 4:
-            self.stride = (stride[2], stride[3])
-            self.add_prim_attr('stride', self.stride)
-        self.dilation = dilation
-        self.group = group
-        self.add_prim_attr('groups', group)
         self.format = validator.check_string(data_format, ['NCHW', 'NHWC'], 'format', self.name)
         if context.get_context("device_target") != "GPU" and self.format == "NHWC":
             raise ValueError("NHWC format only support in GPU target.")
         self.add_prim_attr('data_format', self.format)
+        self.stride = _check_positive_int_or_tuple('stride', stride, self.name, allow_four=True, ret_four=True)
+        self.add_prim_attr('stride', self.stride)
+        self.dilation = _check_positive_int_or_tuple('dilation', dilation, self.name, allow_four=True, ret_four=True)
+        self.add_prim_attr('dilation', self.dilation)
+        self.group = group
+        self.add_prim_attr('groups', group)
 
 
 class DepthwiseConv2dNativeBackpropFilter(PrimitiveWithInfer):
@@ -682,6 +680,7 @@ class BNTrainingUpdateGrad(Primitive):
         self.init_prim_io_names(inputs=['grads', 'x', 'batch_mean', 'batch_variance'],
                                 outputs=['diff_scale', 'diff_offset'])
 
+
 class NeighborExchangeV2Grad(PrimitiveWithInfer):
     """"Gradients of NeighborExchangeV2 operation."""
 
@@ -744,6 +743,7 @@ class _PoolGrad(PrimitiveWithInfer):
 
         validator.check_value_type('kernel_size', kernel_size, [int, tuple], self.name)
         validator.check_value_type('strides', strides, [int, tuple], self.name)
+        validator.check_value_type('pad_mode', pad_mode, [str], self.name)
         self.pad_mode = validator.check_string(pad_mode.upper(), ['VALID', 'SAME'], 'pad_mode', self.name)
         self.add_prim_attr("pad_mode", self.pad_mode)
         self.format = validator.check_string(data_format, ['NCHW', 'NHWC'], 'format', self.name)
@@ -832,12 +832,14 @@ class AvgPool3DGrad(Primitive):
 
     @prim_attr_register
     def __init__(self, kernel_size=1, strides=1, pads=0, ceil_mode=False,
-                 count_include_pad=True, divisor_override=0, data_format="NCDHW"):
+                 count_include_pad=True, divisor_override=0, data_format="NCDHW", pad_mode="pad"):
         self.init_prim_io_names(inputs=['origin_input_shape', 'grads'], outputs=['output'])
-        self.kernel_size = _check_3d_int_or_tuple('kernel_size', kernel_size, self.name)
+        self.kernel_size = _check_3d_int_or_tuple('kernel_size', kernel_size, self.name, allow_five=True, ret_five=True)
         self.add_prim_attr('kernel_size', self.kernel_size)
-        self.strides = _check_3d_int_or_tuple('strides', strides, self.name)
+        self.strides = _check_3d_int_or_tuple('strides', strides, self.name, allow_five=True, ret_five=True)
         self.add_prim_attr('strides', self.strides)
+        validator.check_value_type('pad_mode', pad_mode, [str], self.name)
+        self.pad_mode = validator.check_string(pad_mode.upper(), ['VALID', 'SAME', 'PAD'], 'pad_mode', self.name)
         validator.check_value_type('pads', pads, (int, tuple), self.name)
         if isinstance(pads, int):
             pads = (pads,) * 6
@@ -1693,8 +1695,19 @@ class ResizeBilinearGrad(PrimitiveWithInfer):
     """Performs grad of ResizeBilinear operation."""
 
     @prim_attr_register
-    def __init__(self, align_corners=False):
+    def __init__(self, align_corners=False, half_pixel_centers=False):
         """init"""
+        validator.check_value_type("align_corners", align_corners, [bool], self.name)
+        validator.check_value_type("half_pixel_centers", half_pixel_centers, [bool], self.name)
+        self.align_corners = validator.check_value_type("align_corners", align_corners, [bool], self.name)
+        self.half_pixel_centers = validator.check_value_type("half_pixel_centers",
+                                                             half_pixel_centers, [bool], self.name)
+        if half_pixel_centers and align_corners:
+            raise ValueError(f"If half_pixel_centers is True, align_corners should be False, but got {align_corners}")
+        target = context.get_context("device_target")
+        if half_pixel_centers and target.lower() != "ascend":
+            raise ValueError(f"Currently `half_pixel_centers`=True only support in Ascend device_target, "
+                             f"but got {target}")
 
     def infer_shape(self, dout_shape, orig_shape):
         return orig_shape
@@ -1798,7 +1811,6 @@ class SigmoidGrad(Primitive):
         self.init_prim_io_names(inputs=['y', 'dy'], outputs=['output'])
 
 
-
 class _ActivationGrad(PrimitiveWithInfer):
     """_ActivationGrad base class."""
 
@@ -1871,7 +1883,7 @@ class NLLLossGrad(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self, reduction="mean"):
         """Initialize NLLLoss"""
-        self.init_prim_io_names(inputs=['x', 'target', "weight"], outputs=['loss'])
+        self.init_prim_io_names(inputs=['x', 'loss_grad', 'target', 'weight', 'total_weight'], outputs=['x_grad'])
         self.reduction = validator.check_string(reduction, ['none', 'sum', 'mean'], 'reduction', self.name)
         self.add_prim_attr('reduction', self.reduction)
 

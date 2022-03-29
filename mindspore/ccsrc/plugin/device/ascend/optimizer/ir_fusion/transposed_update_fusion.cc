@@ -18,7 +18,8 @@
 #include <algorithm>
 #include "plugin/device/ascend/optimizer/ascend_helper.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
-#include "debug/anf_ir_dump.h"
+#include "include/common/utils/anfalgo.h"
+#include "include/common/debug/anf_ir_dump.h"
 #include "utils/trace_base.h"
 
 namespace mindspore {
@@ -27,7 +28,7 @@ namespace {
 constexpr size_t kInt32Len = 4;
 
 tensor::TensorPtr CreatePermTensor(const CNodePtr &transposed) {
-  auto perm_attr = AnfAlgo::GetNodeAttr<std::vector<int64_t>>(transposed, kAttrPerm);
+  auto perm_attr = common::AnfAlgo::GetNodeAttr<std::vector<int64_t>>(transposed, kAttrPerm);
   std::vector<int32_t> perm;
   (void)std::transform(perm_attr.begin(), perm_attr.end(), std::back_inserter(perm), LongToInt);
   std::vector<int64_t> perm_shape = {SizeToLong(perm.size())};
@@ -63,6 +64,24 @@ ValueNodePtr CreatePermValueNode(const CNodePtr &transposed) {
   AnfAlgo::SetSelectKernelBuildInfo(op_builder.Build(), perm_const.get());
   return perm_const;
 }
+
+void UpdateRefNodeMap(const KernelGraphPtr &graph, const AnfNodePtr &old_node, const AnfNodePtr &new_node) {
+  for (const auto &iter : graph->GetRefMap()) {
+    auto k_node = iter.first.first;
+    auto k_index = iter.first.second;
+    auto v_node = iter.second.first;
+    auto v_index = iter.second.second;
+
+    if (k_node == old_node || v_node == old_node) {
+      auto new_k_node = k_node == old_node ? new_node : k_node;
+      auto new_v_node = v_node == old_node ? new_node : v_node;
+
+      MS_LOG(DEBUG) << "Update ref pairs key<node:" << new_k_node->fullname_with_scope() << ", index:" << k_index
+                    << "> value<node:" << new_v_node->fullname_with_scope() << ", index:" << v_index << ">";
+      graph->ReplaceRefPairs({new_k_node, k_index}, {new_v_node, v_index});
+    }
+  }
+}
 }  // namespace
 
 const BaseRef TransposedUpdateFusion::DefinePattern() const {
@@ -78,7 +97,8 @@ const AnfNodePtr TransposedUpdateFusion::Process(const FuncGraphPtr &func_graph,
   MS_EXCEPTION_IF_NULL(transposed);
   auto kernel_graph = func_graph->cast<KernelGraphPtr>();
   MS_EXCEPTION_IF_NULL(kernel_graph);
-  if (AnfAlgo::HasNodeAttr(kAttrNopOp, transposed) && AnfAlgo::GetNodeAttr<bool>(transposed, kAttrNopOp)) {
+  if (common::AnfAlgo::HasNodeAttr(kAttrNopOp, transposed) &&
+      common::AnfAlgo::GetNodeAttr<bool>(transposed, kAttrNopOp)) {
     MS_LOG(INFO) << "Node [" << transposed->fullname_with_scope() << "] is a nop op, skip update.";
     return nullptr;
   }
@@ -108,7 +128,8 @@ const AnfNodePtr TransposedUpdateFusion::Process(const FuncGraphPtr &func_graph,
   builder->SetOutputsFormat({output_format});
   AnfAlgo::SetSelectKernelBuildInfo(builder->Build(), transpose.get());
   kernel_graph->AddValueNodeToGraph(perm_vnode);
-  AnfAlgo::CopyNodeAttrs(transposed, transpose);
+  common::AnfAlgo::CopyNodeAttrs(transposed, transpose);
+  UpdateRefNodeMap(kernel_graph, transposed, transpose);
   return transpose;
 }
 }  // namespace opt

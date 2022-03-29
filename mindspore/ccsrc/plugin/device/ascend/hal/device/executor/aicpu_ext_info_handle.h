@@ -22,7 +22,7 @@
 #include <utility>
 #include <memory>
 #include "plugin/device/ascend/kernel/aicpu/aicpu_util.h"
-#include "utils/contract.h"
+#include "include/common/utils/contract.h"
 
 namespace mindspore {
 namespace device {
@@ -62,17 +62,16 @@ class AicpuExtInfoHandler {
                                            NotNull<TypeId *> data_type);
 
  private:
-  [[nodiscard]] bool ParseExtShapeType(AicpuExtInfo *aicpu_ext_info);
+  [[nodiscard]] bool ParseExtShapeType(const AicpuExtInfo &aicpu_ext_info) const;
   [[nodiscard]] bool ParseExtInputShape(AicpuExtInfo *aicpu_ext_info);
   [[nodiscard]] bool ParseExtOutputShape(AicpuExtInfo *aicpu_ext_info);
 
   [[nodiscard]] static bool UpdateShapeAndType(const std::vector<int64_t> &shape,
                                                NotNull<AicpuShapeAndType *> shape_and_type);
 
-  static void GetShapeAndType(NotNull<const AicpuShapeAndType *> shape_and_type, NotNull<std::vector<int64_t> *> shape,
-                              NotNull<TypeId *> data_type);
+  static void GetShapeAndType(const NotNull<const AicpuShapeAndType *> &shape_and_type,
+                              const NotNull<std::vector<int64_t> *> &shape, const NotNull<TypeId *> &data_type);
 
- private:
   const std::string node_name_;
   const uint32_t input_num_;
   const uint32_t output_num_;

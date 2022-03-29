@@ -30,17 +30,19 @@
 #include "plugin/device/gpu/hal/device/gpu_common.h"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/cuda_common.h"
 #include "plugin/device/gpu/hal/hardware/optimizer.h"
-#include "utils/ms_device_shape_transfer.h"
-#include "utils/context/graph_kernel_flags.h"
+#include "runtime/device/ms_device_shape_transfer.h"
+#include "include/common/utils/context/graph_kernel_flags.h"
 #include "plugin/device/gpu/hal/device/gpu_bucket.h"
 #include "profiler/device/gpu/gpu_profiling.h"
 #include "profiler/device/gpu/gpu_profiling_utils.h"
 #include "backend/common/session/kernel_graph.h"
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
+#include "backend/common/optimizer/common_backend_optimization.h"
 #ifdef ENABLE_DUMP_IR
-#include "debug/rdr/running_data_recorder.h"
+#include "include/common/debug/rdr/recorder_manager.h"
+#include "debug/rdr/mem_address_recorder.h"
 #endif
-#include "utils/comm_manager.h"
+#include "include/common/utils/comm_manager.h"
 #ifdef ENABLE_DEBUGGER
 #include "debug/debugger/debugger.h"
 #endif
@@ -233,9 +235,11 @@ void GPUDeviceContext::FreeMemory(void *const ptr) const {
 }
 
 DeviceAddressPtr GPUDeviceContext::CreateDeviceAddress(void *const device_ptr, size_t device_size, const string &format,
-                                                       TypeId type_id) const {
-  return std::make_shared<GPUDeviceAddress>(device_ptr, device_size, format, type_id, device_context_key_.device_name_,
-                                            device_context_key_.device_id_);
+                                                       TypeId type_id, const ShapeVector &shape) const {
+  auto device_address = std::make_shared<GPUDeviceAddress>(
+    device_ptr, device_size, format, type_id, device_context_key_.device_name_, device_context_key_.device_id_);
+  device_address->set_host_shape(shape);
+  return device_address;
 }
 
 void GPUDeviceContext::OptimizeGraph(const KernelGraphPtr &graph) const {
@@ -262,13 +266,18 @@ void GPUDeviceContext::OptimizeGraph(const KernelGraphPtr &graph) const {
   device::gpu::AssignGpuStream(graph);
 }
 
+void GPUDeviceContext::PreprocessBeforeRunGraph(const KernelGraphPtr &graph) const {
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  if (graph->is_dynamic_shape() && ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kGraphMode) {
+    opt::DynamicShapeConvertPass(graph);
+  }
+}
+
 void GPUDeviceContext::OptimizeGraphWithoutDeviceInfo(const KernelGraphPtr &graph) const {
   MS_EXCEPTION_IF_NULL(graph);
   // Operator fusion optimization.
   FuseOperators(graph);
-
-  // Update Graph Dynamic Shape Attr.
-  opt::AddDynamicShapeAttrPass(graph);
 }
 
 void GPUDeviceContext::OptimizeGraphWithDeviceInfo(const KernelGraphPtr &graph) const {
@@ -307,6 +316,14 @@ void GPUDeviceContext::OptimizeGraphWithDeviceInfo(const KernelGraphPtr &graph) 
 
 void GPUDeviceContext::FuseOperators(const KernelGraphPtr &graph) const {
   MS_EXCEPTION_IF_NULL(graph);
+  // In the dynamic shape scene, the infershape stage needs to call the primitive infer function.
+  // When the fusion operator generates a new primitive, but there
+  // is no corresponding primitive infer function, an error will occur.
+  // Therefore, this kind of scene does not support dynamic shape.
+  if (graph->is_dynamic_shape()) {
+    MS_LOG(INFO) << "Dynamic shape skip fusion";
+    return;
+  }
   auto optimizer = std::make_shared<opt::GraphOptimizer>();
   auto pm = std::make_shared<opt::PassManager>();
   pm->AddPass(std::make_shared<opt::MatMulBiasAddFusion>());
@@ -412,11 +429,22 @@ void GPUDeviceContext::UpdateDynamicShape(const CNodePtr &kernel) const {
 
   kernel::NativeGpuKernelMod *gpu_kernel = dynamic_cast<kernel::NativeGpuKernelMod *>(kernel_mod);
   MS_EXCEPTION_IF_NULL(gpu_kernel);
-  device::DynamicKernelPtr dynamic_kernel = gpu_kernel->DynamicKernel();
-  MS_EXCEPTION_IF_NULL(dynamic_kernel);
 
-  dynamic_kernel->InferShape();
-  dynamic_kernel->UpdateArgs();
+  if (ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode ||
+      common::AnfAlgo::GetBooleanAttr(kernel, kAttrSingleOpCompile)) {
+    gpu_kernel->InferOp();
+    gpu_kernel->InitOp();
+  }
+}
+
+bool GPUDeviceContext::LaunchCustomFunc(const AnfNodePtr &kernel) const {
+  MS_EXCEPTION_IF_NULL(kernel);
+  auto custom_func = AnfUtils::GetCustomFunc(kernel);
+  if (!BindDeviceToCurrentThread()) {
+    return false;
+  }
+  custom_func(nullptr);
+  return true;
 }
 
 bool GPUDeviceContext::LaunchKernel(const CNodePtr &kernel, const std::vector<AddressPtr> &inputs,
@@ -430,6 +458,7 @@ bool GPUDeviceContext::LaunchKernel(const CNodePtr &kernel, const std::vector<Ad
   auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
   MS_EXCEPTION_IF_NULL(kernel_mod);
   bool ret = true;
+
 #ifndef ENABLE_SECURITY
   const auto &profiler_inst = profiler::gpu::GPUProfiler::GetInstance();
   MS_EXCEPTION_IF_NULL(profiler_inst);
@@ -460,10 +489,11 @@ bool GPUDeviceContext::LaunchKernel(const CNodePtr &kernel, const std::vector<Ad
   }
 
   // Processing after execution of dynamic kernel to update output shape.
-  if (is_dynamic_shape) {
+  if (is_dynamic_shape && (ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode ||
+                           common::AnfAlgo::GetBooleanAttr(kernel, kAttrSingleOpCompile))) {
     kernel::NativeGpuKernelMod *gpu_kernel = dynamic_cast<kernel::NativeGpuKernelMod *>(kernel_mod);
     MS_EXCEPTION_IF_NULL(gpu_kernel);
-    gpu_kernel->PostExecute();
+    gpu_kernel->UpdateOp();
   }
   return ret;
 }

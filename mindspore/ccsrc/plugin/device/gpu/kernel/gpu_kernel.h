@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_GPU_GPU_KERNEL_H_
-#define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_GPU_GPU_KERNEL_H_
+#ifndef MINDSPORE_CCSRC_PLUGIN_DEVICE_GPU_KERNEL_GPU_KERNEL_H_
+#define MINDSPORE_CCSRC_PLUGIN_DEVICE_GPU_KERNEL_GPU_KERNEL_H_
 
 #include <cuda.h>
 #include <cudnn.h>
@@ -28,13 +28,21 @@
 #include <numeric>
 #include <functional>
 #include <algorithm>
+#include <tuple>
+#include <set>
 #include "kernel/kernel.h"
 #include "plugin/device/gpu/kernel/gpu_kernel_mod.h"
+#include "plugin/factory/ms_factory.h"
 #include "plugin/device/gpu/kernel/kernel_constants.h"
 #include "plugin/device/gpu/hal/device/gpu_device_manager.h"
 #include "plugin/device/gpu/hal/device/gpu_common.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
+#include "include/common/utils/anfalgo.h"
 #include "runtime/device/executor/dynamic_kernel.h"
+#include "kernel/kernel_build_info.h"
+#include "kernel/common_utils.h"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/cuda_common.h"
+
 using AnfAlgo = mindspore::session::AnfRuntimeAlgorithm;
 
 // The max_limit of tensor shape size: 2 Giga-elements(2^31, the largest number in 32 bits).
@@ -72,18 +80,6 @@ inline int GetPad(int input, int kernel, int stride) {
   return std::max<int>(0, (CeilDivide(input, stride) - 1) * stride + kernel - input);
 }
 
-class GpuDynamicKernel : public device::DynamicKernel {
- public:
-  explicit GpuDynamicKernel(const CNodePtr &cnode_ptr) : DynamicKernel(nullptr, cnode_ptr) {}
-  ~GpuDynamicKernel() = default;
-
-  void UpdateArgs() override;
-  void PostExecute() final { MS_LOG(EXCEPTION) << "`PostExecute()` should not invoked with gpu backend"; };
-  void Execute() final { MS_LOG(EXCEPTION) << "`Execute()` should not invoked with gpu backend"; }
-
-  std::map<uint32_t, tensor::TensorPtr> GetDependTensorMap() { return depend_tensor_map_; }
-};
-
 class NativeGpuKernelMod : public GpuKernelMod {
  public:
   virtual ~NativeGpuKernelMod() = default;
@@ -92,15 +88,48 @@ class NativeGpuKernelMod : public GpuKernelMod {
     MS_LOG(ERROR) << "kernel must override the `ResetResource()` method when dynamic shape";
   }
   virtual void DestroyResource() noexcept {}
-  virtual void PostExecute() {}
 
-  void InitDynamicKernel(const CNodePtr &cnode_ptr) { dynamic_kernel_ = std::make_shared<GpuDynamicKernel>(cnode_ptr); }
-  device::DynamicKernelPtr DynamicKernel() const { return dynamic_kernel_; }
+  static std::vector<KernelAttr> GetGpuSupportedList(const std::string &kernel_name) {
+    if (!Factory<NativeGpuKernelMod>::Instance().IsRegistered(kernel_name)) {
+      return {};
+    }
+    return Factory<NativeGpuKernelMod>::Instance().Create(kernel_name)->GetAllSupportedList(kernel_name);
+  }
+
+  static bool GpuCheckSupport(const std::string &kernel_name, const KernelAttr &kernel_attr);
+
+  using ReduceDetail = std::tuple<size_t, TypeId, TypeId>;
+  using ReducePrecisonRes = std::tuple<bool, std::vector<ReduceDetail>, std::vector<ReduceDetail>>;
+  static ReducePrecisonRes GpuReducePrecisionCheck(const std::string &kernel_name, const KernelAttr &kernel_attr) {
+    return Factory<NativeGpuKernelMod>::Instance().Create(kernel_name)->ReducePrecisionCheck(kernel_name, kernel_attr);
+  }
+
+  void SetGpuRefMapToKernelInfo(const CNodePtr &apply_kernel);
+  bool IsDynamicShape() { return common::AnfAlgo::IsDynamicShape(kernel_node_.lock()); }
+  void InferOp() override;
+  void InitOp() override;
 
  protected:
   virtual void InitResource() {}
   virtual void InitSizeLists() = 0;
+  virtual std::vector<KernelAttr> GetOpSupport() { return {}; }
+  bool CheckSupport(const std::string &kernel_name, const KernelAttr &kernel_attr);
+  std::vector<KernelAttr> GetAllSupportedList(const std::string &kernel_name);
+  ReducePrecisonRes ReducePrecisionCheck(const std::string &kernel_name, const KernelAttr &kernel_attr);
+
   std::weak_ptr<CNode> kernel_node_;
+  static std::map<std::string, std::vector<KernelAttr>> support_map_;
+  static std::set<std::string> initialize_;
+
+  size_t GetMatchKernelAttrIdxWithException(const AnfNodePtr &node, const std::vector<KernelAttr> &kernel_attrs) {
+    auto kernel_attr = GetKernelAttrFromNode(node);
+    auto [is_match, index] = MatchKernelAttr(kernel_attr, kernel_attrs);
+    if (!is_match) {
+      MS_LOG(EXCEPTION) << common::AnfAlgo::GetCNodeName(node)
+                        << " does not support this kernel data type: " << kernel_attr;
+    }
+    return index;
+  }
 
   inline void ResetSizeLists() {
     input_size_list_.clear();
@@ -116,11 +145,19 @@ class NativeGpuKernelMod : public GpuKernelMod {
 
     if ((addr_list[index] == nullptr) || (addr_list[index]->addr == nullptr) || (addr_list[index]->size == 0)) {
       auto kernel_node = kernel_node_.lock();
-      const std::string &prim_name = (kernel_node == nullptr ? "" : AnfAlgo::GetCNodeName(kernel_node));
+      const std::string &prim_name = (kernel_node == nullptr ? "" : common::AnfAlgo::GetCNodeName(kernel_node));
       MS_LOG(EXCEPTION) << "The device address is empty, address index: " << index << ", op name is: " << prim_name;
     }
 
     return reinterpret_cast<T *>(addr_list[index]->addr);
+  }
+
+  std::vector<void *> ConvertPtrs(const std::vector<AddressPtr> &input_ptrs) {
+    std::vector<void *> out_ptrs;
+    for (auto &cur_addr : input_ptrs) {
+      out_ptrs.emplace_back(cur_addr->addr);
+    }
+    return out_ptrs;
   }
 
   template <typename T>
@@ -140,23 +177,43 @@ class NativeGpuKernelMod : public GpuKernelMod {
 
   template <typename T>
   inline T GetAttr(const CNodePtr &kernel_node, const std::string &key) const {
-    const PrimitivePtr &prim = AnfAlgo::GetCNodePrimitive(kernel_node);
+    const PrimitivePtr &prim = common::AnfAlgo::GetCNodePrimitive(kernel_node);
     const ValuePtr &attr = prim->GetAttr(key);
     if (attr == nullptr) {
-      const std::string &prim_name = AnfAlgo::GetCNodeName(kernel_node);
+      const std::string &prim_name = common::AnfAlgo::GetCNodeName(kernel_node);
       MS_LOG(EXCEPTION) << "The attr(" << key << ") of kernel(" << prim_name << ") not exist";
     }
     return GetValue<T>(attr);
   }
   template <typename T>
   inline T GetAttrWithDefault(const CNodePtr &kernel_node, const std::string &key, const T &value) const {
-    const PrimitivePtr &prim = AnfAlgo::GetCNodePrimitive(kernel_node);
+    const PrimitivePtr &prim = common::AnfAlgo::GetCNodePrimitive(kernel_node);
     const ValuePtr &attr = prim->GetAttr(key);
     if (attr == nullptr) {
       return value;
     }
     return GetValue<T>(attr);
   }
+
+  inline std::vector<ValuePtr> GetAttrAndConvertValueTuple(const CNodePtr &kernel_node, const std::string &key) const {
+    const PrimitivePtr prim = common::AnfAlgo::GetCNodePrimitive(kernel_node);
+    MS_EXCEPTION_IF_NULL(prim);
+    const ValuePtr &attr = prim->GetAttr(key);
+    if (attr == nullptr) {
+      const std::string &prim_name = common::AnfAlgo::GetCNodeName(kernel_node);
+      MS_LOG(EXCEPTION) << "The attr(" << key << ") of kernel(" << prim_name << ") not exist";
+    }
+
+    auto attr_ptr = attr->cast<ValueTuplePtr>();
+    MS_EXCEPTION_IF_NULL(attr_ptr);
+
+    auto values = attr_ptr->value();
+    for (auto value : values) {
+      MS_EXCEPTION_IF_NULL(value);
+    }
+    return values;
+  }
+
   // expand Nd Shape to 4d (N in [0,4])
   void ShapeNdTo4d(const std::vector<size_t> &src, std::vector<size_t> *dst) {
     const size_t nd_maximum_size = 4;
@@ -329,14 +386,6 @@ class NativeGpuKernelMod : public GpuKernelMod {
     return type->second;
   }
 
-  inline std::map<uint32_t, tensor::TensorPtr> GetDependTensorMap() {
-    auto gpu_dynamic_kernel = dynamic_cast<GpuDynamicKernel *>(DynamicKernel().get());
-    if (gpu_dynamic_kernel != nullptr) {
-      return gpu_dynamic_kernel->GetDependTensorMap();
-    }
-    return {};
-  }
-
   inline std::vector<int64_t> GetTensorIntValue(const tensor::TensorPtr input_tensor, const size_t input_index) {
     std::vector<int64_t> tensor_value;
     MS_EXCEPTION_IF_NULL(input_tensor);
@@ -364,18 +413,20 @@ class NativeGpuKernelMod : public GpuKernelMod {
     return std::equal(s1.begin(), s1.end(), s2_trans.begin(), s2_trans.end());
   }
 
-  inline std::vector<int64_t> GetDynamicAttrIntValue(const CNodePtr &kernel_node, const size_t input_index) {
-    const auto &depend_tensor_map = GetDependTensorMap();
-    if (depend_tensor_map.empty()) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the depend_tensor_map is empty!";
+  inline bool GetDynamicAttrIntValue(const CNodePtr &kernel_node, const size_t input_index,
+                                     std::vector<int64_t> *attr_value) {
+    // The value of dynamic attr can only be obtained after the InferShape() is executed
+    if (depend_tensor_map_.empty()) {
+      MS_LOG(DEBUG) << "For '" << kernel_name_ << "', the depend_tensor_map is currently empty";
+      return false;
     }
-    auto depend_iter = depend_tensor_map.find(input_index);
-    if (depend_iter == depend_tensor_map.end()) {
+    auto depend_iter = depend_tensor_map_.find(input_index);
+    if (depend_iter == depend_tensor_map_.end()) {
       MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', fail to find the " << input_index
                         << "th input in the depend_tensor_map";
     }
     auto input_tensor = depend_iter->second;
-    const auto &input_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, input_index);
+    const auto &input_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, input_index);
     if (!ShapeEqual(input_shape, input_tensor->shape())) {
       MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the " << input_index
                         << "th input is different between the InferShape and the TensorShape";
@@ -385,12 +436,19 @@ class NativeGpuKernelMod : public GpuKernelMod {
       MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "',  the format of the " << input_index
                         << "th input currently should be the default format and does not support " << data_format;
     }
-    return GetTensorIntValue(input_tensor, input_index);
+    *attr_value = GetTensorIntValue(input_tensor, input_index);
+    return true;
   }
-
-  device::DynamicKernelPtr dynamic_kernel_{nullptr};
 };
+
+// This is necessary for gpu kernels to support uint8 data type. In cuda, an unsigned,
+// 8 bit integral type is represented by an unsigned char, but the MS_REG_GPU_KERNEL
+// macros defined below will create compilation errors when datatype T contains a space,
+// because the variable created by the macro will also contain a space. So, we solve this
+// problem by writing uchar when calling these macros, and expanding uchar after the
+// variable has been created.
+using uchar = unsigned char;
 }  // namespace kernel
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_GPU_GPU_KERNEL_H_
+#endif  // MINDSPORE_CCSRC_PLUGIN_DEVICE_GPU_KERNEL_GPU_KERNEL_H_

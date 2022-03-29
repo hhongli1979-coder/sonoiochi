@@ -20,11 +20,12 @@
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "abstract/primitive_infer_map.h"
+#include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+abstract::ShapePtr HSVToRGBInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   auto input_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape())[kShape];
   const int64_t kNumDims = 4;
   const int64_t kLastDim = 3;
@@ -37,7 +38,7 @@ abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<A
   return std::make_shared<abstract::Shape>(input_shape);
 }
 
-TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+TypePtr HSVToRGBInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   auto input_dtype = input_args[0]->BuildType();
   const std::set<TypePtr> input_valid_types = {kFloat16, kFloat32, kFloat64};
   CheckAndConvertUtils::CheckTensorTypeValid("x", input_dtype, input_valid_types, kNameHSVToRGB);
@@ -45,13 +46,14 @@ TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBaseP
 }
 }  // namespace
 
+MIND_API_BASE_IMPL(HSVToRGB, PrimitiveC, BaseOperator);
 AbstractBasePtr HSVToRGBInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                               const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   constexpr int64_t input_num = 1;
   CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, input_num, primitive->name());
-  auto types = InferType(primitive, input_args);
-  auto shapes = InferShape(primitive, input_args);
+  auto types = HSVToRGBInferType(primitive, input_args);
+  auto shapes = HSVToRGBInferShape(primitive, input_args);
   return abstract::MakeAbstract(shapes, types);
 }
 

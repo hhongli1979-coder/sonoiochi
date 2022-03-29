@@ -21,17 +21,16 @@
 #include <utility>
 #include "ir/signature.h"
 #include "pipeline/jit/parse/data_converter.h"
-#include "pipeline/jit/parse/python_adapter.h"
+#include "include/common/utils/python_adapter.h"
 #include "pybind11/pytypes.h"
-#include "pybind_api/api_register.h"
+#include "include/common/pybind_api/api_register.h"
 #include "pybind_api/export_flags.h"
 #include "pybind_api/ir/base_ref_py.h"
 #include "utils/convert_utils_base.h"
-#include "utils/convert_utils_py.h"
+#include "include/common/utils/convert_utils_py.h"
 #include "utils/ms_context.h"
-#include "utils/primitive_utils.h"
+#include "include/common/utils/primitive_utils.h"
 #include "utils/check_convert_utils.h"
-#include "pipeline/jit/resource.h"
 #include "pipeline/pynative/pynative_execute.h"
 
 namespace mindspore {
@@ -64,8 +63,8 @@ void ConvertCTensorToPyTensor(const py::tuple &input_args, py::tuple *convert_ar
   }
   for (size_t i = 0; i < input_args.size(); ++i) {
     if (py::isinstance<tensor::Tensor>(input_args[i])) {
-      (*convert_args)[i] = parse::python_adapter::CallPyFn(parse::PYTHON_MOD_PARSE_MODULE,
-                                                           parse::PYTHON_MOD_CONVERT_TO_MS_TENSOR, input_args[i]);
+      (*convert_args)[i] =
+        python_adapter::CallPyFn(parse::PYTHON_MOD_PARSE_MODULE, parse::PYTHON_MOD_CONVERT_TO_MS_TENSOR, input_args[i]);
     } else if (py::isinstance<py::tuple>(input_args[i])) {
       auto tuple_inp_arg = py::cast<py::tuple>(input_args[i]);
       py::tuple convert_tuple_arg(tuple_inp_arg.size());
@@ -103,6 +102,17 @@ py::tuple ConstructCellHookFnArgs(const std::string &cell_id, const py::object &
   }
   return hook_fn_args;
 }
+
+struct RunPrimitivePyHookFunctionRegister {
+  RunPrimitivePyHookFunctionRegister() {
+    python_adapter::PyAdapterCallback::SetRunPrimitivePyHookFunctionHandler(
+      [](const PrimitivePtr &prim, const VectorRef &args) -> BaseRef {
+        auto py_prim = prim->cast<PrimitivePyPtr>();
+        MS_EXCEPTION_IF_NULL(py_prim);
+        return py_prim->RunHookFunction(args);
+      });
+  }
+} callback_register;
 }  // namespace
 std::map<std::string, py::object> PrimitivePy::hook_grad_;
 
@@ -128,6 +138,17 @@ void PrimitivePy::set_signatures(const std::vector<Signature> &signatures) {
   set_has_signature(!signatures.empty());
 }
 
+py::function PrimitivePy::GetVmapRuleFunction(const bool is_side_effect, int axis_size) {
+  constexpr char get_vmap_rule_func_name[] = "get_vmap_rule";
+  if (py::hasattr(python_obj_, get_vmap_rule_func_name)) {
+    py::function fn = python_obj_.attr(get_vmap_rule_func_name)().cast<py::function>();
+    return fn;
+  } else {
+    auto fn = GetVmapRuleFunctionByObj(python_obj_, axis_size);
+    return fn;
+  }
+}
+
 py::function PrimitivePy::GetBpropFunction() {
   static const char *const get_bprop_func_name = "get_bprop";
   if (py::hasattr(python_obj_, get_bprop_func_name)) {
@@ -137,6 +158,18 @@ py::function PrimitivePy::GetBpropFunction() {
     auto fn = GetBpropFunctionByObj(python_obj_);
     return fn;
   }
+  auto fn = GetBpropFunctionByObj(python_obj_);
+  return fn;
+}
+
+py::function PrimitivePy::GetTaylorRuleFunction() {
+  static const char *const get_taylor_rule_func_name = "get_taylor_rule";
+  if (py::hasattr(python_obj_, get_taylor_rule_func_name)) {
+    py::function fn = python_obj_.attr(get_taylor_rule_func_name)().cast<py::function>();
+    return fn;
+  }
+  auto fn = GetTaylorRuleFunctionByObj(python_obj_);
+  return fn;
 }
 
 py::tuple check_bprop_out(const py::object &grads_obj, const py::tuple &py_args, const std::string &bprop_cls_name) {
@@ -217,6 +250,19 @@ void PrimitivePy::RemoveBackwardHookFn(const int &key) {
       bprop_cut_prim->RemoveBackwardHookFn(key);
     }
   }
+}
+
+py::object PrimitivePy::UnpackRetValueOfCellHook(const py::object &grad_out) const {
+  if (!py::isinstance<py::tuple>(grad_out)) {
+    hook_grad_.clear();
+    MS_EXCEPTION(TypeError) << "The return gradient of cell backward hook function should be a tuple!";
+  }
+  auto out_tuple = py::cast<py::tuple>(grad_out);
+  if (out_tuple.size() == 1) {
+    // The input number of current cell is 1.
+    return out_tuple[0];
+  }
+  return grad_out;
 }
 
 void PrimitivePy::CheckHookConsistency(const py::object &grad_out, const py::object &expected_grad_out,
@@ -312,7 +358,7 @@ BaseRef PrimitivePy::RunCellHookFunction(const py::tuple &py_args) const {
       py::tuple hook_fn_args = ConstructCellHookFnArgs(cell_id, iter->second, grad_output);
       py::object ret = elem.second(*hook_fn_args);
       if (!py::isinstance<py::none>(ret)) {
-        grad_output = ret;
+        grad_output = UnpackRetValueOfCellHook(ret);
       }
       CheckHookConsistency(grad_output, py_args[args_size - 1], code_obj, co_name);
     }
@@ -374,7 +420,7 @@ py::function PrimitivePy::GetComputeFunction() const {
   static const std::string vm_module = "mindspore.ops.vm_impl_registry";
   static const std::string get_vm_impl_fn = "get_vm_impl_fn";
   MS_LOG(DEBUG) << name() << ": get_vm_impl_fn";
-  py::function get_fn = parse::python_adapter::GetPyFn(vm_module, get_vm_impl_fn);
+  py::function get_fn = python_adapter::GetPyFn(vm_module, get_vm_impl_fn);
   py::function vm_fn = get_fn(python_obj_);
   if (py::isinstance<py::none>(vm_fn)) {
     MS_LOG(DEBUG) << "Cannot find " << python_obj_.attr("__class__").attr("__name__").cast<std::string>();

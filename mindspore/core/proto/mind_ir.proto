@@ -1,6 +1,11 @@
 syntax = "proto2";
 package mind_ir;
 
+enum Version {
+  IR_VERSION_START = 0;
+  IR_VERSION = 1;
+}
+
 message AttributeProto {
   enum AttributeType {
     UNDEFINED = 0;
@@ -29,6 +34,13 @@ message AttributeProto {
     UMONAD = 23;
     IOMONAD = 24;
     NONE = 25;
+    PRIMITIVECLOSURE = 26;
+    FUNCGRAPHCLOSURE = 27;
+    PARTIALCLOSURE = 28;
+    UNIONFUNCCLOSURE = 29;
+    CSR_TENSOR= 30;
+    COO_TENSOR= 31;
+    ROW_TENSOR= 32;
   }
   optional string name = 1;
   optional float f = 2;
@@ -82,6 +94,8 @@ message ModelProto {
   optional PreprocessorProto preprocessor = 9;  // data graph from MindData.
   optional bool little_endian = 10; // bytes order in load device.
   optional ParallelProto parallel = 11; // information for parallel.
+  repeated PrimitiveProto primitives = 12; // all the primitives of the model.
+  optional int64 mind_ir_version = 13;
 }
 
 
@@ -170,4 +184,10 @@ message LayoutProto {
   optional int64 field_size = 5;
   optional bool uniform_split = 6;
   optional string opt_shard_group = 7;
+}
+
+message PrimitiveProto {
+  optional string name = 1;
+  optional string op_type = 2;
+  repeated AttributeProto attribute = 3;
 }

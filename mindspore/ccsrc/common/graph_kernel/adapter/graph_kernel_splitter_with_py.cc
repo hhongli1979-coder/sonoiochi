@@ -23,12 +23,12 @@
 #include <map>
 #include "utils/hash_map.h"
 #include "utils/ms_context.h"
-#include "pipeline/jit/parse/python_adapter.h"
+#include "include/common/utils/python_adapter.h"
 #include "kernel/akg/akg_kernel_json_generator.h"
 #include "kernel/common_utils.h"
+#include "common/graph_kernel/core/graph_kernel_utils.h"
 #include "common/graph_kernel/graph_kernel_helper.h"
-#include "backend/common/session/anf_runtime_algorithm.h"
-#include "utils/context/graph_kernel_flags.h"
+#include "include/common/utils/context/graph_kernel_flags.h"
 
 namespace mindspore::graphkernel {
 class CostModelSplitSchemer : public SplitSchemer {
@@ -71,7 +71,7 @@ class CostModelSplitSchemer : public SplitSchemer {
     auto flags_str = CollectSplitFlags();
     MS_LOG(DEBUG) << "CallPyFn: [" << kGraphKernelSplitFunc << "] with input json: " << json_desc_str
                   << ". flag: " << flags_str;
-    auto ret = parse::python_adapter::CallPyFn(kGraphKernelModule, kGraphKernelSplitFunc, json_desc_str, flags_str);
+    auto ret = python_adapter::CallPyFn(kGraphKernelModule, kGraphKernelSplitFunc, json_desc_str, flags_str);
     if (py::isinstance<py::none>(ret)) {
       MS_LOG(ERROR) << "CallPyFn: [" << kGraphKernelSplitFunc << "] return invalid result. input json:\n"
                     << json_desc_str << ". flag: " << flags_str;
@@ -108,13 +108,13 @@ class CostModelSplitSchemer : public SplitSchemer {
         MS_LOG(ERROR) << "Failed decode sub graph, " << graph_desc;
         return false;
       }
-      split_plan_.emplace_back(std::move(res_graph));
+      (void)split_plan_.emplace_back(std::move(res_graph));
     }
 
     // ops to be inlined.
     need_inline_.clear();
-    std::transform(graph_modes.begin(), graph_modes.end(), std::back_inserter(need_inline_),
-                   [](const std::string &mode) { return mode == "basic" ? 1 : 0; });
+    (void)std::transform(graph_modes.begin(), graph_modes.end(), std::back_inserter(need_inline_),
+                         [](const std::string &mode) { return mode == "basic" ? 1 : 0; });
     return true;
   }
 
@@ -152,8 +152,8 @@ class CostModelSplitSchemer : public SplitSchemer {
   virtual void GetValidKernelNodes() {
     topo_all_nodes_ = TopoSort(func_graph_->get_return());
     topo_valid_nodes_.clear();
-    std::copy_if(topo_all_nodes_.begin(), topo_all_nodes_.end(), std::back_inserter(topo_valid_nodes_),
-                 [this](const AnfNodePtr &node) { return IsValidKernelNode(node); });
+    (void)std::copy_if(topo_all_nodes_.begin(), topo_all_nodes_.end(), std::back_inserter(topo_valid_nodes_),
+                       [this](const AnfNodePtr &node) { return IsValidKernelNode(node); });
   }
 
   void MapNodeGroup() {
@@ -176,14 +176,14 @@ class CostModelSplitSchemer : public SplitSchemer {
     if (IsValidKernelNode(output)) {
       auto group_id = node_group_[output];
       node_group_[ret_node] = group_id;
-      split_plan_[group_id].emplace_back(ret_node);
+      (void)split_plan_[group_id].emplace_back(ret_node);
       return;
     }
     // assign the make_tuple node to a new group.
-    if (AnfAlgo::CheckPrimitiveType(output, prim::kPrimMakeTuple)) {
+    if (common::AnfAlgo::CheckPrimitiveType(output, prim::kPrimMakeTuple)) {
       auto group_id = split_plan_.size();
-      split_plan_.emplace_back(AnfNodePtrList{output, ret_node});
-      need_inline_.emplace_back(1);
+      (void)split_plan_.emplace_back(AnfNodePtrList{output, ret_node});
+      (void)need_inline_.emplace_back(1);
       node_group_[output] = group_id;
       node_group_[ret_node] = group_id;
       return;
@@ -219,6 +219,7 @@ class CostModelSplitSchemer : public SplitSchemer {
     flag_json["dump_as_text"] = flags.dump_as_text;
     flag_json["enable_stitch_fusion"] = flags.enable_stitch_fusion;
     flag_json["enable_recompute_fusion"] = flags.enable_recompute_fusion;
+    flag_json["enable_horizontal_fusion"] = flags.enable_horizontal_fusion;
     return flag_json.dump();
   }
 
@@ -231,7 +232,7 @@ class CostModelSplitSchemer : public SplitSchemer {
 
 std::shared_ptr<SplitSchemer> GraphKernelSplitterWithPy::GetSplitSchema(const std::string &processor) {
   // default use c++ split model for CPU target.
-  if (processor != kCPUDevice || common::GetEnv("MS_DEV_GRAPH_KERNEL_PY_SPLIT_MODEL") == "on") {
+  if (processor != kCPUDevice) {
     MS_LOG(DEBUG) << "use py split model";
     return std::make_shared<CostModelSplitSchemer>();
   } else {

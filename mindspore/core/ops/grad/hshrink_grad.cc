@@ -22,9 +22,11 @@
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "abstract/primitive_infer_map.h"
+#include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
+MIND_API_BASE_IMPL(HShrinkGrad, PrimitiveC, BaseOperator);
 abstract::ShapePtr HShrinkGradInferShape(const PrimitivePtr &primitive,
                                          const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
@@ -56,8 +58,10 @@ TypePtr HShrinkGradInferType(const PrimitivePtr &prim, const std::vector<Abstrac
 
 AbstractBasePtr HShrinkGradInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                  const std::vector<AbstractBasePtr> &input_args) {
-  return std::make_shared<abstract::AbstractTensor>(HShrinkGradInferType(primitive, input_args),
-                                                    HShrinkGradInferShape(primitive, input_args)->shape());
+  auto infer_type = HShrinkGradInferType(primitive, input_args);
+  auto infer_shape = HShrinkGradInferShape(primitive, input_args);
+  MS_EXCEPTION_IF_NULL(infer_shape);
+  return std::make_shared<abstract::AbstractTensor>(infer_type, infer_shape->shape());
 }
 REGISTER_PRIMITIVE_EVAL_IMPL(HShrinkGrad, prim::kPrimHShrinkGrad, HShrinkGradInfer, nullptr, true);
 }  // namespace ops

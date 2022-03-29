@@ -31,11 +31,11 @@ void SparseApplyFtrlPSKernelMod::InitKernel(
     MS_LOG(EXCEPTION) << "SparseApplyAdamPSKernelMod needs " << kSparseApplyFtrlPSInputSize << " input shapes, but got "
                       << shape_vec.size();
   }
-  std::vector<size_t> var_shape = *(shape_vec[0]);
-  std::vector<size_t> accum_shape = *(shape_vec[1]);
-  std::vector<size_t> linear_shape = *(shape_vec[2]);
-  std::vector<size_t> grad_shape = *(shape_vec[3]);
-  std::vector<size_t> indices_shape = *(shape_vec[4]);
+  std::vector<size_t> var_shape = *(shape_vec[var_index_]);
+  std::vector<size_t> accum_shape = *(shape_vec[accum_index_]);
+  std::vector<size_t> linear_shape = *(shape_vec[linear_index_]);
+  std::vector<size_t> grad_shape = *(shape_vec[grad_index_]);
+  std::vector<size_t> indices_shape = *(shape_vec[indices_index_]);
 
   Shard(&var_shape, 0);
   Shard(&accum_shape, 0);
@@ -63,23 +63,23 @@ void SparseApplyFtrlPSKernelMod::InitKernel(
   if (grad_shape[0] != indices_size_) {
     MS_LOG(EXCEPTION) << "The first dimension of grad shape must be equal to indices";
   }
-  init_accum_ = AnfAlgo::GetNodeAttr<float>(cnode, "init_accum");
+  init_accum_ = common::AnfAlgo::GetNodeAttr<float>(cnode, "init_accum");
   if (init_accum_ < 0) {
     MS_LOG(EXCEPTION) << "init_accum should be a non-negative scalar";
   }
-  lr_ = AnfAlgo::GetNodeAttr<float>(cnode, "lr");
+  lr_ = common::AnfAlgo::GetNodeAttr<float>(cnode, "lr");
   if (lr_ <= 0) {
     MS_LOG(EXCEPTION) << "lr should be a positive scalar";
   }
-  l1_ = AnfAlgo::GetNodeAttr<float>(cnode, "l1");
+  l1_ = common::AnfAlgo::GetNodeAttr<float>(cnode, "l1");
   if (l1_ < 0) {
     MS_LOG(EXCEPTION) << "l1 should be a non-negative scalar";
   }
-  l2_ = AnfAlgo::GetNodeAttr<float>(cnode, "l2");
+  l2_ = common::AnfAlgo::GetNodeAttr<float>(cnode, "l2");
   if (l2_ < 0) {
     MS_LOG(EXCEPTION) << "l2 should be a non-negative scalar";
   }
-  lr_power_ = AnfAlgo::GetNodeAttr<float>(cnode, "lr_power");
+  lr_power_ = common::AnfAlgo::GetNodeAttr<float>(cnode, "lr_power");
   if (lr_power_ > 0) {
     MS_LOG(EXCEPTION) << "lr_power should be a non-positive scalar";
   }
@@ -104,7 +104,7 @@ void SparseApplyFtrlPSKernelMod::ReInit(const std::vector<AddressPtr> &inputs) {
     MS_LOG(EXCEPTION) << "Input numbers should not be less than " << kSparseApplyFtrlPSInputSize << ", but got "
                       << inputs.size();
   }
-  const auto &indices_addr = inputs[4];
+  const auto &indices_addr = inputs[indices_index_];
   indices_size_ = indices_addr->size / sizeof(int);
   workspace_size_list_[0] = indices_size_ * var_outer_dim_size_ * sizeof(float) * worker_num_;
   workspace_size_list_[1] = indices_size_ * sizeof(int) * worker_num_;

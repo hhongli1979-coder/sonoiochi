@@ -23,6 +23,7 @@
 #include "ops/resize_nearest_neighbor.h"
 #include "utils/check_convert_utils.h"
 #include "abstract/primitive_infer_map.h"
+#include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
@@ -30,9 +31,11 @@ void ResizeNearestNeighbor::Init(const std::vector<int64_t> &size, const bool al
   this->set_size(size);
   this->set_align_corners(align_corners);
 }
-void ResizeNearestNeighbor::set_size(const std::vector<int64_t> &size) { (void)this->AddAttr(kSize, MakeValue(size)); }
+void ResizeNearestNeighbor::set_size(const std::vector<int64_t> &size) {
+  (void)this->AddAttr(kSize, api::MakeValue(size));
+}
 void ResizeNearestNeighbor::set_align_corners(const bool align_corners) {
-  (void)this->AddAttr(kAlignCorners, MakeValue(align_corners));
+  (void)this->AddAttr(kAlignCorners, api::MakeValue(align_corners));
 }
 std::vector<int64_t> ResizeNearestNeighbor::get_size() const {
   auto value_ptr = GetAttr(kSize);
@@ -44,7 +47,8 @@ bool ResizeNearestNeighbor::get_align_corners() const {
 }
 
 namespace {
-abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+abstract::ShapePtr ResizeNearestNeighborInferShape(const PrimitivePtr &primitive,
+                                                   const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
   auto x_shape_ptr = CheckAndConvertUtils::GetTensorInputShape(prim_name, input_args, 0);
@@ -77,20 +81,23 @@ abstract::ShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<A
   return std::make_shared<abstract::Shape>(x_shape);
 }
 
-TypePtr InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
+TypePtr ResizeNearestNeighborInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
   auto valid_types = common_valid_types;
   valid_types.insert(kComplex128);
   valid_types.insert(kComplex64);
   return CheckAndConvertUtils::CheckTensorTypeValid("x", input_args[0]->BuildType(), valid_types, prim->name());
 }
 }  // namespace
+
+MIND_API_BASE_IMPL(ResizeNearestNeighbor, PrimitiveC, BaseOperator);
 AbstractBasePtr ResizeNearestNeighborInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                            const std::vector<AbstractBasePtr> &input_args) {
   auto prim_name = primitive->name();
   const int64_t input_num = 1;
   (void)CheckAndConvertUtils::CheckInteger("infer", SizeToLong(CheckAndConvertUtils::GetRemoveMonadAbsNum(input_args)),
                                            kEqual, input_num, prim_name);
-  return abstract::MakeAbstract(InferShape(primitive, input_args), InferType(primitive, input_args));
+  return abstract::MakeAbstract(ResizeNearestNeighborInferShape(primitive, input_args),
+                                ResizeNearestNeighborInferType(primitive, input_args));
 }
 REGISTER_PRIMITIVE_EVAL_IMPL(ResizeNearestNeighbor, prim::kPrimResizeNearestNeighbor, ResizeNearestNeighborInfer,
                              nullptr, true);

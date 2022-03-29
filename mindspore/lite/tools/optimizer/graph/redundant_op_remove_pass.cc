@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+#define USE_DEPRECATED_API
 #include "tools/optimizer/graph/redundant_op_remove_pass.h"
 #include <memory>
 #include <vector>
@@ -28,6 +29,7 @@
 
 namespace mindspore::opt {
 namespace {
+const size_t kIndexNum = 2;
 int ProcessInputIsMonad(const FuncGraphPtr &func_graph, const CNodePtr &cnode) {
   MS_ASSERT(func_graph != nullptr && cnode != nullptr);
   auto first_input = cnode->input(1);
@@ -104,7 +106,10 @@ int ProcessDependencyWithTwoNodes(const FuncGraphPtr &func_graph, const CNodePtr
   tr.SetEdge(post_node, iter->second, NewValueNode(std::make_shared<UMonad>()));
   tr.Commit();
   auto depend_prim = std::make_shared<ops::Depend>();
-  auto depend_node = func_graph->NewCNode(depend_prim, {post_node, pre_node});
+  MS_ASSERT(depend_prim != nullptr);
+  auto depend_prim_c = depend_prim->GetPrim();
+  MS_ASSERT(depend_prim_c != nullptr);
+  auto depend_node = func_graph->NewCNode(depend_prim_c, {post_node, pre_node});
   MS_CHECK_TRUE_MSG(depend_prim != nullptr, lite::RET_NULL_PTR, "NewCNode Failed");
   MS_CHECK_TRUE_MSG(depend_node != nullptr, lite::RET_NULL_PTR, "NewCNode Failed");
   depend_node->set_fullname_with_scope(cnode->fullname_with_scope());
@@ -120,7 +125,11 @@ int ProcessInputHaveDependency(const FuncGraphPtr &func_graph, const CNodePtr &c
   if (ProcessDependencyWithTwoNodes(func_graph, cnode, false) == lite::RET_OK) {
     return lite::RET_OK;
   }
-  auto make_tuple_prim = NewValueNode(std::make_shared<ops::MakeTuple>());
+  auto make_tuple_node = std::make_shared<ops::MakeTuple>();
+  MS_CHECK_TRUE_MSG(make_tuple_node != nullptr, lite::RET_NULL_PTR, "make_tuple_node Failed");
+  auto make_tuple_prim_c = make_tuple_node->GetPrim();
+  MS_CHECK_TRUE_MSG(make_tuple_prim_c != nullptr, lite::RET_NULL_PTR, "make_tuple_prim_c Failed");
+  auto make_tuple_prim = NewValueNode(make_tuple_prim_c);
   auto manager = func_graph->manager();
   MS_CHECK_TRUE_MSG(make_tuple_prim != nullptr, lite::RET_NULL_PTR, "NewCNode Failed");
   MS_ASSERT(manager != nullptr);
@@ -255,8 +264,8 @@ int RemoveRedundantOpPass::RemoveDropoutOp(const AnfNodePtr &anf_node, const Fun
       }
       auto get_index = CastToInt(get_index_node->value()).front();
       if (get_index > 0 && !manager->node_users()[node].empty()) {
-        MS_LOG(ERROR) << "dropout's second output is useful.";
-        return lite::RET_ERROR;
+        MS_LOG(DEBUG) << "dropout's second output is useful.";
+        continue;
       }
       manager->Replace(node, cnode->input(1));
     }
@@ -270,13 +279,13 @@ int RemoveRedundantOpPass::GetConstDataFromInputNode(const CNodePtr &cnode, lite
   auto padding_node = cnode->input(kInputIndexTwo);
   MS_ASSERT(padding_node != nullptr);
   if (utils::isa<Parameter>(padding_node)) {
-    auto status = lite::FetchDataFromParameterNode(cnode, 2, converter::kFmkTypeMs, data_info, true);
+    auto status = lite::FetchDataFromParameterNode(cnode, kIndexNum, converter::kFmkTypeMs, data_info, true);
     if (status != lite::RET_OK && status != lite::RET_NO_CHANGE) {
       MS_LOG(ERROR) << "fetch data from parameter node failed.";
       return lite::RET_ERROR;
     }
   } else if (utils::isa<ValueNode>(padding_node)) {
-    auto status = lite::FetchDataFromValueNode(cnode, 2, converter::kFmkTypeMs, false, data_info, true);
+    auto status = lite::FetchDataFromValueNode(cnode, kIndexNum, converter::kFmkTypeMs, false, data_info, true);
     if (status != lite::RET_OK && status != lite::RET_NO_CHANGE) {
       MS_LOG(ERROR) << "fetch data from value node failed.";
       return lite::RET_ERROR;
@@ -317,7 +326,7 @@ int RemoveRedundantOpPass::RemoveInvalidPadOp(const AnfNodePtr &anf_node, const 
       is_invalid = false;
     }
   } else {
-    auto pad_prim = utils::cast<std::shared_ptr<mindspore::ops::PadFusion>>(primitive);
+    auto pad_prim = api::MakeShared<mindspore::ops::PadFusion>(primitive);
     MS_ASSERT(pad_prim != nullptr);
     MS_CHECK_TRUE_RET(pad_prim->GetAttr(ops::kPaddings) != nullptr, lite::RET_ERROR);
     auto pad_data = pad_prim->get_paddings();

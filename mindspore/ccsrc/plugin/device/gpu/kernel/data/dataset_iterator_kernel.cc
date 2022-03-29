@@ -19,7 +19,7 @@
 #include <string>
 #include <vector>
 #include <algorithm>
-#include "utils/convert_utils.h"
+#include "include/common/utils/convert_utils.h"
 #include "plugin/device/gpu/kernel/data/dataset_utils.h"
 #include "kernel/common_utils.h"
 
@@ -29,7 +29,7 @@
 #include "plugin/device/gpu/hal/device/gpu_buffer_mgr.h"
 #include "plugin/device/gpu/hal/device/gpu_common.h"
 #ifdef ENABLE_DUMP_IR
-#include "debug/rdr/running_data_recorder.h"
+#include "include/common/debug/rdr/recorder_manager.h"
 #endif
 
 namespace mindspore {
@@ -37,14 +37,14 @@ namespace kernel {
 using mindspore::device::GpuBufferMgr;
 
 DatasetIteratorKernelMod::DatasetIteratorKernelMod()
-    : handle_(GpuBufferMgr::INVALID_HANDLE), profiling_enable_(false), profiling_op_(nullptr) {}
+    : is_opened_(false), profiling_enable_(false), profiling_op_(nullptr) {}
 
-DatasetIteratorKernelMod::~DatasetIteratorKernelMod() { GpuBufferMgr::GetInstance().Close(handle_); }
+DatasetIteratorKernelMod::~DatasetIteratorKernelMod() { GpuBufferMgr::GetInstance().Close(queue_name_); }
 
 bool DatasetIteratorKernelMod::Init(const CNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
   kernel_node_ = kernel_node;
-  kernel_name_ = AnfAlgo::GetCNodeName(kernel_node);
+  kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
   queue_name_ = GetAttr<std::string>(kernel_node, "shared_name");
   std::vector<std::vector<int>> shapes;
   std::vector<TypePtr> type_ptrs;
@@ -61,6 +61,8 @@ bool DatasetIteratorKernelMod::Init(const CNodePtr &kernel_node) {
     int bytes = unit * nums;
     output_size_list_.push_back(bytes);
   }
+
+  is_need_updateop_ = true;
 
 #ifndef ENABLE_SECURITY
   auto profiler_inst = profiler::gpu::GPUProfiler::GetInstance();
@@ -90,10 +92,10 @@ bool DatasetIteratorKernelMod::ReadDevice(std::vector<DataItemGpu> *data) {
     profiling_enable_ = profiler_inst->GetEnableFlag();
     if (profiling_enable_) {
       start_time_stamp = profiling_op_->GetTimeStamp();
-      queue_size = GpuBufferMgr::GetInstance().Size(handle_);
+      queue_size = GpuBufferMgr::GetInstance().Size(queue_name_);
     }
 #endif
-    auto ret = GpuBufferMgr::GetInstance().Front(handle_, data);
+    auto ret = GpuBufferMgr::GetInstance().Front(queue_name_, data);
     if (ret == device::SUCCESS) {
 #ifndef ENABLE_SECURITY
       if (profiling_enable_) {
@@ -113,7 +115,7 @@ bool DatasetIteratorKernelMod::ReadDevice(std::vector<DataItemGpu> *data) {
 #ifdef ENABLE_DUMP_IR
         mindspore::RDR::TriggerAll();
 #endif
-        MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', get data timeout";
+        MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', get data timeout. Queue name: " << queue_name_;
       }
     }
 #ifndef ENABLE_SECURITY
@@ -122,7 +124,8 @@ bool DatasetIteratorKernelMod::ReadDevice(std::vector<DataItemGpu> *data) {
       profiling_op_->RecordData(queue_size, start_time_stamp, end_time_stamp);
     }
 #endif
-    MS_LOG(ERROR) << "For '" << kernel_name_ << "', get data failed, errcode " << ret;
+    MS_LOG(ERROR) << "For '" << kernel_name_ << "', get data failed, errcode " << ret
+                  << ", queue name: " << queue_name_;
     return false;
   }
   return true;
@@ -130,11 +133,12 @@ bool DatasetIteratorKernelMod::ReadDevice(std::vector<DataItemGpu> *data) {
 
 bool DatasetIteratorKernelMod::Launch(const std::vector<AddressPtr> &, const std::vector<AddressPtr> &,
                                       const std::vector<AddressPtr> &outputs, void *stream) {
-  if (handle_ == GpuBufferMgr::INVALID_HANDLE) {
-    handle_ = GpuBufferMgr::GetInstance().Open(0, queue_name_, output_size_list_);
-    if (handle_ == GpuBufferMgr::INVALID_HANDLE) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', gpu Queue(" << queue_name_ << ") Open Failed";
+  if (!is_opened_) {
+    auto ret = GpuBufferMgr::GetInstance().Open(queue_name_, output_size_list_);
+    if (ret != device::BlockQueueStatus_T::SUCCESS) {
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', gpu Queue(" << queue_name_ << ") Open Failed: " << ret;
     }
+    is_opened_ = true;
   }
 
   if (!ReadDevice(&output_data_)) {
@@ -153,18 +157,18 @@ bool DatasetIteratorKernelMod::Launch(const std::vector<AddressPtr> &, const std
 
   CHECK_CUDA_RET_WITH_EXCEPT(kernel_node_, cudaStreamSynchronize(reinterpret_cast<cudaStream_t>(stream)),
                              "cudaStreamSynchronize failed");
-  (void)GpuBufferMgr::GetInstance().Pop(handle_);
+  (void)GpuBufferMgr::GetInstance().Pop(queue_name_);
   return true;
 }
 
-void DatasetIteratorKernelMod::PostExecute() {
+void DatasetIteratorKernelMod::UpdateOp() {
   std::vector<std::vector<size_t>> shapes;
   for (const auto &item : output_data_) {
     std::vector<size_t> shape;
     std::transform(item.shapes_.begin(), item.shapes_.end(), std::back_inserter(shape), LongToSize);
     shapes.push_back(shape);
   }
-  AnfAlgo::SetOutputInferTypeAndShape(types_, shapes, kernel_node_.lock().get());
+  common::AnfAlgo::SetOutputInferTypeAndShape(types_, shapes, kernel_node_.lock().get());
 }
 }  // namespace kernel
 }  // namespace mindspore

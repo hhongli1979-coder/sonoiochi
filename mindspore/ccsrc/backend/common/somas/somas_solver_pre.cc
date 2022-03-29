@@ -19,11 +19,11 @@
 #include <memory>
 #include <string>
 #include <utility>
-#include "common/thread_pool.h"
+#include "include/common/thread_pool.h"
 
 #include "backend/common/somas/somas_solver_core.h"
 #include "backend/common/somas/somas_solver_pre.h"
-#include "debug/common.h"
+#include "include/common/debug/common.h"
 
 namespace mindspore {
 namespace somas {
@@ -54,7 +54,7 @@ Status SomasSolverPre::AddContiguousInfoInMap(const vector<vector<size_t>> &cont
     for (size_t i = 0; i < aux.size() - 1; i++) {
       auto index1 = aux[i];
       auto index2 = aux[i + 1];
-      if (CheckTensors(pTensors, index1, index2) == FAILED) {
+      if (CheckTensors(pTensors, SizeToUint(index1), SizeToUint(index2)) == FAILED) {
         return FAILED;
       }
       tensors[index1]->right_ = tensors[index2];
@@ -71,7 +71,7 @@ Status SomasSolverPre::AddContiguousInfoInMultiMaps(const vector<vector<size_t>>
     for (size_t i = 0; i < aux.size() - 1; i++) {
       auto index1 = aux[i];
       auto index2 = aux[i + 1];
-      if (CheckTensors(pTensors, index1, index2) == FAILED) {
+      if (CheckTensors(pTensors, SizeToUint(index1), SizeToUint(index2)) == FAILED) {
         return FAILED;
       }
       for (size_t sol = 0; sol < vecTensorsMap->size(); sol++) {
@@ -102,7 +102,10 @@ Status SomasSolverPre::Solving(const session::KernelGraph *graph, TensorsDescMap
   Status ret = SUCCESS;
   try {
     TensorsDescMap &tensors = *ptensors;
-    size_t total_sol = kNumSortingTypes * kNumFittingTypes * kNumAlgorithmTypes;
+    constexpr size_t numSortingTypes = static_cast<size_t>(kNumSortingTypes);
+    constexpr size_t numFittingTypes = static_cast<size_t>(kNumFittingTypes);
+    constexpr size_t numAlgorithmTypes = static_cast<size_t>(kNumAlgorithmTypes);
+    constexpr size_t total_sol = numSortingTypes * numFittingTypes * numAlgorithmTypes;
     size_t process_num = common::ThreadPool::GetInstance().GetSyncRunThreadNum();
     bool isMultiThreadPermit = ball && process_num >= total_sol && total_sol > 1;
     bool isMultiThreadValid = isMultiThreadPermit && (total_sol > kSolNumThresholdMultiThread ||
@@ -116,9 +119,9 @@ Status SomasSolverPre::Solving(const session::KernelGraph *graph, TensorsDescMap
         return FAILED;
       }
       auto start = std::chrono::system_clock::now();
-      for (size_t algorithm_strategy = 0, sol = 0; algorithm_strategy < kNumAlgorithmTypes; algorithm_strategy++) {
-        for (size_t sort_strategy = 0; sort_strategy < kNumSortingTypes; sort_strategy++) {
-          for (size_t branching_strategy = 0; branching_strategy < kNumFittingTypes; branching_strategy++) {
+      for (size_t algorithm_strategy = 0, sol = 0; algorithm_strategy < numAlgorithmTypes; algorithm_strategy++) {
+        for (size_t sort_strategy = 0; sort_strategy < numSortingTypes; sort_strategy++) {
+          for (size_t branching_strategy = 0; branching_strategy < numFittingTypes; branching_strategy++) {
             std::shared_ptr<SomasSolverCore> pSolver =
               std::make_shared<SomasSolverCore>(vecTensorsMap[sol], pConstraints, sol);
             pSolver->SetAlgorithmStrategy(AlgorithmType(algorithm));
@@ -146,7 +149,7 @@ Status SomasSolverPre::Solving(const session::KernelGraph *graph, TensorsDescMap
         if (upperbound <= best) {
           best = upperbound;
           best_sol = sol;
-          best_timing = solver->timing_;
+          best_timing = LongToSize(solver->timing_);
         }
       }
       auto end = std::chrono::system_clock::now();
@@ -188,7 +191,6 @@ Status SomasSolverPre::Solving(const session::KernelGraph *graph, TensorsDescMap
     Log(graph, tensors, pConstraints, continuous_v);
   } catch (const std::exception &e) {
     MS_LOG(EXCEPTION) << "SomasSolver::Solving FAILED: " << e.what();
-    ret = FAILED;
   }
   return ret;
 }

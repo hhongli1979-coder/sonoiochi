@@ -1,52 +1,121 @@
 #!/bin/bash
-set -ex
+# Copyright 2022 Huawei Technologies Co., Ltd
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+# ============================================================================
 
-# sudo cp -a /etc/apt/sources.list /etc/apt/sources.list.bak  单独执行
-PYTHON_VERSION=${PYTHON_VERSION:-3.7.5}
-MINDSPORE_VERSION=${MINDSPORE_VERSION:-1.5.0}
-ARCH=`uname -m`
+# Prepare and Install mindspore ascend by pip on EulerOS 2.8.
+#
+# This file will:
+#   - install mindspore dependencies via apt like gcc, libgmp
+#   - install conda and set up environment for mindspore
+#
+# Augments:
+#   - PYTHON_VERSION: python version to set up. [3.7(default), 3.8, 3.9]
+#   - MINDSPORE_VERSION: mindspore version to install, required
+#   - OPENMPI: whether to install optional package Open MPI for distributed training. [on, off(default)]
+#
+# Usage:
+#   Run script like `MINDSPORE_VERSION=1.6.1 bash ./euleros-ascend-pip.sh`.
+#   To set augments, run it as `PYTHON_VERSION=3.9 MINDSPORE_VERSION=1.5.0 bash ./euleros-ascend-pip.sh`.
 
-if [[ "${PYTHON_VERSION}" == "3.7.5" ]]; then
-    VERSION="${MINDSPORE_VERSION}-cp37-cp37m"
-else
-    VERSION="${MINDSPORE_VERSION}-cp39-cp39"
+set -e
+
+PYTHON_VERSION=${PYTHON_VERSION:-3.7}
+MINDSPORE_VERSION=${MINDSPORE_VERSION:-EMPTY}
+OPENMPI=${OPENMPI:-off}
+
+if [[ $MINDSPORE_VERSION == "EMPTY" ]]; then
+    echo "MINDSPORE_VERSION not set, please check available versions at https://www.mindspore.cn/versions."
+    exit 1
 fi
 
-#use huaweicloud mirror in China
-repo_path=/etc/yum.repos.d/euleros.repo
-cat > ${repo_path} << END
-[base]
-name=EulerOS-2.0SP8 base
-baseurl=http://repo.huaweicloud.com/euler/2.8/os/${ARCH}
-enabled=1
-gpgcheck=1
-gpgkey=http://repo.huaweicloud.com/euler/2.8/os/RPM-GPG-KEY-EulerOS
+available_py_version=(3.7 3.8 3.9)
+if [[ " ${available_py_version[*]} " != *" $PYTHON_VERSION "* ]]; then
+    echo "PYTHON_VERSION is '$PYTHON_VERSION', but available versions are [${available_py_version[*]}]."
+    exit 1
+fi
+
+declare -A version_map=()
+version_map["3.7"]="${MINDSPORE_VERSION}-cp37-cp37m"
+version_map["3.8"]="${MINDSPORE_VERSION}-cp38-cp38"
+version_map["3.9"]="${MINDSPORE_VERSION}-cp39-cp39"
+
+# add value to environment variable if value is not in it
+add_env() {
+    local name=$1
+    if [[ ":${!name}:" != *":$2:"* ]]; then
+        echo -e "export $1=$2:\$$1" >> ~/.bashrc
+    fi
+}
+
+sudo yum install gcc gmp-devel -y
+
+install_conda() {
+    conda_file_name="Miniconda3-py3${PYTHON_VERSION##*.}_4.10.3-Linux-$(arch).sh"
+    cd /tmp
+    curl -O https://mirrors.tuna.tsinghua.edu.cn/anaconda/miniconda/$conda_file_name
+    bash $conda_file_name -b
+    cd -
+    . ~/miniconda3/etc/profile.d/conda.sh
+    conda init bash
+    # setting up conda mirror with tsinghua source
+    cat >~/.condarc <<END
+channels:
+  - defaults
+show_channel_urls: true
+default_channels:
+  - https://mirrors.tuna.tsinghua.edu.cn/anaconda/pkgs/main
+  - https://mirrors.tuna.tsinghua.edu.cn/anaconda/pkgs/r
+  - https://mirrors.tuna.tsinghua.edu.cn/anaconda/pkgs/msys2
+custom_channels:
+  conda-forge: https://mirrors.tuna.tsinghua.edu.cn/anaconda/cloud
+  msys2: https://mirrors.tuna.tsinghua.edu.cn/anaconda/cloud
+  bioconda: https://mirrors.tuna.tsinghua.edu.cn/anaconda/cloud
+  menpo: https://mirrors.tuna.tsinghua.edu.cn/anaconda/cloud
+  simpleitk: https://mirrors.tuna.tsinghua.edu.cn/anaconda/cloud
 END
-cat ${repo_path}
+}
 
-yum clean all
-yum makecache
+# install conda
+set +e && type conda &>/dev/null
+if [[ $? -eq 0 ]]; then
+    echo "conda has been installed, skip."
+    source "$(conda info --base)"/etc/profile.d/conda.sh
+else
+    install_conda
+fi
+set -e
 
-yum install gmp-devel
-yum install 
+# set up conda env
+env_name=mindspore_py3${PYTHON_VERSION##*.}
+conda create -n $env_name python=${PYTHON_VERSION} -y
+conda activate $env_name
 
-# install python 3.7 
-cd /tmp
-wget https://github.com/python/cpython/archive/v3.7.5.tar.gz
-tar -xvf v3.7.5.tar.gz
-cd /tmp/cpython-3.7.5
-mkdir -p ${PYTHON_ROOT_PATH}
-./configure --prefix=${PYTHON_ROOT_PATH} --enable-shared
-make -j4
-make install -j4
-rm -f /usr/local/bin/python
-rm -f /usr/local/bin/pip
-rm -f /usr/local/lib/libpython3.7m.so.1.0
-ln -s ${PYTHON_ROOT_PATH}/bin/python3.7 /usr/local/bin/python
-ln -s ${PYTHON_ROOT_PATH}/bin/pip3.7 /usr/local/bin/pip
-ln -s ${PYTHON_ROOT_PATH}/lib/libpython3.7m.so.1.0 /usr/local/lib/libpython3.7m.so.1.0
-ldconfig
-rm -rf /tmp/cpython-3.7.5
-rm -f /tmp/v3.7.5.tar.gz
+# optional openmpi for distributed training
+if [[ X"$OPENMPI" == "Xon" ]]; then
+    origin_wd=$PWD
+    cd /tmp
+    curl -O https://download.open-mpi.org/release/open-mpi/v4.0/openmpi-4.0.3.tar.gz
+    tar xzf openmpi-4.0.3.tar.gz
+    cd openmpi-4.0.3
+    ./configure --prefix=$HOME/openmpi-4.0.3
+    make
+    sudo make install
+    add_env PATH $HOME/openmpi-4.0.3/bin
+    add_env LD_LIBRARY_PATH $HOME/openmpi-4.0.3/lib
+    cd $origin_wd
+fi
 
-pip install https://ms-release.obs.cn-north-4.myhuaweicloud.com/${MINDSPORE_VERSION}/MindSpore/ascend/${ARCH}/mindspore-${VERSION}-linux_${ARCH}.whl --trusted-host ms-release.obs.cn-north-4.myhuaweicloud.com -i https://pypi.tuna.tsinghua.edu.cn/simple
+ARCH=`uname -m`
+pip install https://ms-release.obs.cn-north-4.myhuaweicloud.com/${MINDSPORE_VERSION}/MindSpore/ascend/${ARCH}/mindspore_ascend-${version_map["$PYTHON_VERSION"]}-linux_${ARCH}.whl --trusted-host ms-release.obs.cn-north-4.myhuaweicloud.com -i https://pypi.tuna.tsinghua.edu.cn/simple

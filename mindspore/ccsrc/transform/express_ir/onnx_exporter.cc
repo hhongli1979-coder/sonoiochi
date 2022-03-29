@@ -14,20 +14,21 @@
  * limitations under the License.
  */
 
+#include <algorithm>
+#include <functional>
 #include <map>
 #include <memory>
-#include <vector>
 #include <utility>
-#include <functional>
-#include <algorithm>
+#include <vector>
 
-#include "utils/hash_map.h"
-#include "ir/tensor.h"
-#include "ir/param_info.h"
-#include "ir/func_graph.h"
 #include "base/core_ops.h"
+#include "ir/func_graph.h"
+#include "ir/param_info.h"
+#include "ir/tensor.h"
 #include "proto/onnx.pb.h"
 #include "utils/check_convert_utils.h"
+#include "utils/hash_map.h"
+#include "utils/ms_context.h"
 
 namespace mindspore {
 const int ONNX_VERSION = 11;
@@ -36,6 +37,7 @@ const int kOneNum = 1;
 const int kTwoNum = 2;
 const int kThreeNum = 3;
 const int kFourNum = 4;
+const int kFiveNum = 5;
 const int64_t kOneNumLong = 1;
 const float weight_for_mul = 0.5;
 enum OpMergeMode {
@@ -60,6 +62,12 @@ using GenAttrFuncType =
 bool IsIgnoredIdentityNode(const AnfNodePtr &node) {
   return IsPrimitiveCNode(node, prim::kPrimDepend) || IsPrimitiveCNode(node, prim::kPrimLoad);
 }
+
+/*
+ If true, the node should not be referenced by anything and should not be contributing to any
+ ref counts itself
+ */
+bool IsZeroRefcountNode(const AnfNodePtr &node) { return HasAbstractMonad(node) || IsIgnoredIdentityNode(node); }
 
 // Ideally this should be applied to every node->input() call, not only inside GetNodeInputName
 static AnfNodePtr GetRealInput(const AnfNodePtr &origin_input) {
@@ -197,6 +205,21 @@ std::string MakeOutputName(const std::string &node_name, int output_index) {
   return node_name + "_" + std::to_string(output_index);
 }
 
+size_t RavelIndex(const std::vector<int64_t> &index, const std::vector<int64_t> &shape) {
+  MS_EXCEPTION_IF_CHECK_FAIL(index.size() <= shape.size(), "Index ndims must be <= shape ndims");
+  size_t result = 0;
+  size_t stride = 1;
+  for (size_t i = 0; i < shape.size() - index.size(); ++i) {
+    stride *= shape[shape.size() - 1 - i];
+  }
+  for (size_t i = 0; i < index.size(); ++i) {
+    size_t rev_i = index.size() - 1 - i;
+    result += index[rev_i] * stride;
+    stride *= shape[rev_i];
+  }
+  return result;
+}
+
 namespace fp16 {
 uint32_t FieldMask(unsigned int field_size) {
   const unsigned int BYTE_SIZE = 8;
@@ -213,7 +236,11 @@ uint32_t Fp32ToFp16(float value) {
   const unsigned int FP16_E = 16 - 1 - FP16_M;
 
   uint32_t fp32_bits;
-  std::memcpy(reinterpret_cast<std::byte *>(&fp32_bits), reinterpret_cast<std::byte *>(&value), sizeof(value));
+  auto ret = memcpy_s(reinterpret_cast<std::byte *>(&fp32_bits), sizeof(fp32_bits),
+                      reinterpret_cast<std::byte *>(&value), sizeof(value));
+  if (ret != 0) {
+    MS_LOG(ERROR) << "Set data memcpy_s failed, ret = " << ret;
+  }
 
   uint32_t mantissa = fp32_bits & FieldMask(FP32_M);
   uint32_t fp32_exp_mask = FieldMask(FP32_E);
@@ -309,18 +336,22 @@ void AddClipOp(const std::string &input, const std::string &output, float min, f
   AddOp("Clip", {input, min_input_name, max_input_name}, {output}, graph_proto);
 }
 
-void AddSliceOp(const std::string &input, const std::string &output, int64_t start, int64_t end, int64_t axis,
+void AddSliceOp(const std::string &input, const std::string &output, const std::vector<int64_t> &start,
+                const std::vector<int64_t> &end, const std::vector<int64_t> &axis, const std::vector<int64_t> &step,
                 onnx::GraphProto *graph_proto) {
   auto starts_name = output + "__starts_initializer";
-  AddInt64Tensor1DInitializer(starts_name, {start}, graph_proto);
+  AddInt64Tensor1DInitializer(starts_name, start, graph_proto);
 
   auto ends_name = output + "__ends_initializer";
-  AddInt64Tensor1DInitializer(ends_name, {end}, graph_proto);
+  AddInt64Tensor1DInitializer(ends_name, end, graph_proto);
 
   auto axes_name = output + "__axes_initializer";
-  AddInt64Tensor1DInitializer(axes_name, {axis}, graph_proto);
+  AddInt64Tensor1DInitializer(axes_name, axis, graph_proto);
 
-  AddOp("Slice", {input, starts_name, ends_name, axes_name}, {output}, graph_proto);
+  auto steps_name = output + "__steps_initializer";
+  AddInt64Tensor1DInitializer(steps_name, step, graph_proto);
+
+  AddOp("Slice", {input, starts_name, ends_name, axes_name, steps_name}, {output}, graph_proto);
 }
 
 void AddSplitOp(const std::string &input, const std::vector<std::string> &outputs, const std::vector<int64_t> &split,
@@ -510,9 +541,239 @@ void ConvertBoxesToXyxy(const std::string &centerpoints, const std::string &dime
 void ClipPointsComponent(const std::string &points, const std::string &clipped, float max, int64_t component_idx,
                          onnx::TensorProto_DataType type, onnx::GraphProto *graph_proto) {
   auto res_to_clip_name = clipped + "__clip";
-  AddSliceOp(points, res_to_clip_name, component_idx, component_idx + 1, 1, graph_proto);
+  AddSliceOp(points, res_to_clip_name, {component_idx}, {component_idx + 1}, {1}, {1}, graph_proto);
   AddClipOp(res_to_clip_name, clipped, 0.0f, max, type, graph_proto);
 }
+
+namespace while_loop_export {
+namespace {
+const char CONTROL_PATTERN[] = "⤾";
+const char LOOP_BODY_PATTERN[] = "⥁";
+const char AFTER_LOOP_PATTERN[] = "↓";
+
+const size_t LOOP_BODY_INPUT = 2;
+const size_t AFTER_LOOP_INPUT = 3;
+
+bool IsSubgraphNameCorrect(const FuncGraphPtr &func_graph, const std::string &part_pattern) {
+  auto name = func_graph->ToString();
+  return name.find("construct") != std::string::npos && name.find(part_pattern) != std::string::npos;
+}
+
+template <typename T>
+const std::shared_ptr<T> GetNodeInput(const CNodePtr &node, size_t i) {
+  auto input = GetRealInput(node->input(i));
+  auto result = dyn_cast<T>(input);
+  if (result == nullptr) {
+    MS_LOG(EXCEPTION) << "Failed to get input " << i << " of node " << node->DebugString();
+  }
+  return result;
+}
+
+template <typename T>
+const std::shared_ptr<T> GetNodeInputValue(const CNodePtr &node, size_t i) {
+  auto input = GetNodeInput<ValueNode>(node, i);
+  auto result = dyn_cast<T>(input->value());
+  if (result == nullptr) {
+    MS_LOG(EXCEPTION) << "Failed to get a value from input " << i << " of node " << node->DebugString();
+  }
+  return result;
+}
+
+CNodePtr FindLoopSwitchNode(const FuncGraphPtr &control_subgraph) {
+  if (!IsSubgraphNameCorrect(control_subgraph, CONTROL_PATTERN)) {
+    MS_LOG(EXCEPTION) << "Expected a loop control structure";
+  }
+  auto lazy_call_node = GetNodeInput<CNode>(control_subgraph->get_return(), kOneNum);
+  if (lazy_call_node->inputs().size() != kOneNum || !lazy_call_node->input(kZeroNum)->isa<CNode>()) {
+    MS_LOG(EXCEPTION) << "Expected a lazy call node";
+  }
+  auto switch_node = GetNodeInput<CNode>(lazy_call_node, kZeroNum);
+  if (!switch_node->IsApply(prim::kPrimSwitch)) {
+    MS_LOG(EXCEPTION) << "Expected a switch node";
+  }
+  return switch_node;
+}
+
+FuncGraphPtr GetSubgraph(const CNodePtr &switch_node, size_t input_index, const std::string &name_pattern) {
+  auto input_node = GetNodeInput<CNode>(switch_node, input_index);
+  if (!input_node->IsApply(prim::kPrimPartial)) {
+    MS_LOG(EXCEPTION) << "Expected a partial node";
+  }
+
+  auto subgraph = GetNodeInputValue<FuncGraph>(input_node, kOneNum);
+  if (!IsSubgraphNameCorrect(subgraph, name_pattern)) {
+    MS_LOG(EXCEPTION) << "Expected a loop part: " << name_pattern;
+  }
+
+  return subgraph;
+}
+
+// The inputs of this node are the outputs of ONNX Loop
+CNodePtr FindLoopRepeatNode(const FuncGraphPtr &loop_subgraph, const FuncGraphPtr &control_subgraph) {
+  auto repeat_node = GetNodeInput<CNode>(loop_subgraph->return_node(), kOneNum);
+  auto maybe_control_graph = GetNodeInputValue<FuncGraph>(repeat_node, kZeroNum);
+  MS_EXCEPTION_IF_CHECK_FAIL(maybe_control_graph == control_subgraph, "Loop matching failed");
+  return repeat_node;
+}
+
+struct LoopConditionInfo {
+  int64_t begin;
+  int64_t end;
+  int64_t step;
+};
+
+/*
+  NOTE: loop support is currently very limited, because proper condition export requires more graph surgery (copying
+  condition expression before and inside Loop subgraph)
+  The only while loop form supported currently is the one used in GNMT v2's Beam Search. Python example:
+    i = begin
+    while i < end
+        ...
+        i += step
+  To enable proper support for arbitrary while loop contitions, condition calculation should be duplicated inside the
+  Loop supgraph. But exporting the same ops twice with different names is not currently supported.
+ */
+LoopConditionInfo TraceLoopConditionInfo(const CNodePtr &start_node, const CNodePtr &cond_node,
+                                         const FuncGraphPtr &control_subgraph, const CNodePtr &loop_repeat_node) {
+  MS_EXCEPTION_IF_CHECK_FAIL(cond_node->IsApply(prim::kPrimLess), "Expected Less node");
+
+  auto counter = GetNodeInput<Parameter>(cond_node, kOneNum);
+  auto end_tensor = GetNodeInputValue<tensor::Tensor>(cond_node, kTwoNum);
+  MS_EXCEPTION_IF_CHECK_FAIL(end_tensor->shape_c().empty(), "Expected a scalar tensor");
+  auto end = *reinterpret_cast<const int32_t *>(end_tensor->data_c());
+
+  const auto &subgraph_args = control_subgraph->parameters();
+  auto counter_input_pos = std::find(subgraph_args.begin(), subgraph_args.end(), counter) - subgraph_args.begin();
+
+  auto begin_tensor = GetNodeInputValue<tensor::Tensor>(start_node, 1 + counter_input_pos);
+  MS_EXCEPTION_IF_CHECK_FAIL(begin_tensor->shape_c().empty(), "Expected a scalar tensor");
+  auto begin = *reinterpret_cast<const int32_t *>(begin_tensor->data_c());
+
+  auto increment_node = GetNodeInput<CNode>(loop_repeat_node, 1 + counter_input_pos);
+  MS_EXCEPTION_IF_CHECK_FAIL(increment_node->IsApply(prim::kPrimAdd), "Expected Add node");
+  auto step_tensor = GetNodeInputValue<tensor::Tensor>(increment_node, kTwoNum);
+  MS_EXCEPTION_IF_CHECK_FAIL(step_tensor->shape_c().empty(), "Expected a scalar tensor");
+  auto step = *reinterpret_cast<const int32_t *>(step_tensor->data_c());
+
+  return LoopConditionInfo{begin, end, step};
+}
+
+// result[i] is which control subgraph input should be taken for pos i to match the order of loop subgraph inputs
+std::vector<size_t> TraceLoopToControlMap(const FuncGraphPtr &control_subgraph) {
+  std::vector<size_t> result;
+
+  auto switch_node = FindLoopSwitchNode(control_subgraph);
+  auto loop_partial_node = GetNodeInput<CNode>(switch_node, kTwoNum);
+  const auto &control_params = control_subgraph->parameters();
+  auto auxiliary_inputs_num = 2;
+  for (size_t i = auxiliary_inputs_num; i < loop_partial_node->inputs().size(); ++i) {
+    auto loop_param = GetNodeInput<Parameter>(loop_partial_node, i);
+    auto control_param_pos =
+      std::find(control_params.begin(), control_params.end(), loop_param) - control_params.begin();
+    result.push_back(control_param_pos);
+  }
+
+  return result;
+}
+
+std::vector<size_t> TraceAfterToLoopMap(const FuncGraphPtr &control_subgraph) {
+  std::vector<size_t> result;
+
+  auto switch_node = FindLoopSwitchNode(control_subgraph);
+  auto loop_partial_node = GetNodeInput<CNode>(switch_node, kTwoNum);
+  auto after_partial_node = GetNodeInput<CNode>(switch_node, kThreeNum);
+  const auto &loop_params = loop_partial_node->inputs();
+  auto auxiliary_inputs_num = 2;
+  for (size_t i = auxiliary_inputs_num; i < after_partial_node->inputs().size(); ++i) {
+    auto after_param = GetNodeInput<Parameter>(after_partial_node, i);
+    auto after_param_pos = std::find(loop_params.begin(), loop_params.end(), after_param) - loop_params.begin();
+    result.push_back(after_param_pos - auxiliary_inputs_num);
+  }
+
+  return result;
+}
+
+std::vector<bool> TraceIgnoredLoopParams(const CNodePtr &start_node, const std::vector<size_t> &loop_to_control_map) {
+  auto inputs_num = start_node->inputs().size() - 1;
+  std::vector<bool> result(inputs_num);
+  for (size_t loop_i = 0; loop_i < inputs_num; ++loop_i) {
+    auto control_i = loop_to_control_map.at(loop_i);
+    const auto &input = start_node->input(control_i + 1);
+    if ((input->isa<Parameter>() && input->cast<ParameterPtr>()->has_default()) || HasAbstractMonad(input)) {
+      result.at(loop_i) = true;
+    }
+  }
+  return result;
+}
+}  // namespace
+
+bool IsControlSubgraph(const ValuePtr &func_graph_node) {
+  auto func_graph = dyn_cast<FuncGraph>(func_graph_node);
+  return func_graph != nullptr && IsSubgraphNameCorrect(func_graph, CONTROL_PATTERN);
+}
+
+bool IsLoopBodyReturnNode(const CNodePtr &node, const FuncGraphPtr &func_graph) {
+  return IsSubgraphNameCorrect(func_graph, LOOP_BODY_PATTERN) && node == func_graph->get_return();
+}
+
+bool IsAfterLoopReturnNode(const CNodePtr &node, const FuncGraphPtr &func_graph) {
+  return IsSubgraphNameCorrect(func_graph, AFTER_LOOP_PATTERN) && node == func_graph->get_return();
+}
+
+struct LoopParts {
+  LoopConditionInfo loop_condition_info;
+  std::vector<std::pair<size_t, size_t>> after_param_to_output_indices;
+  std::vector<size_t> ignored_loop_param_indices;
+  std::vector<std::pair<size_t, size_t>> used_loop_to_control_param_indices;
+  CNodePtr repeat_node;
+  FuncGraphPtr loop_subgraph;
+  FuncGraphPtr after_loop_subgraph;
+};
+
+LoopParts MatchGraph(const CNodePtr &start_node) {
+  LoopParts result;
+
+  auto control_subgraph_value = dyn_cast<ValueNode>(start_node->input(0));
+  MS_EXCEPTION_IF_NULL(control_subgraph_value);
+  auto control_subgraph = dyn_cast<FuncGraph>(control_subgraph_value->value());
+  MS_EXCEPTION_IF_NULL(control_subgraph);
+
+  auto switch_node = FindLoopSwitchNode(control_subgraph);
+  auto cond_node = GetNodeInput<CNode>(switch_node, kOneNum);
+
+  result.loop_subgraph = GetSubgraph(switch_node, LOOP_BODY_INPUT, LOOP_BODY_PATTERN);
+
+  result.repeat_node = FindLoopRepeatNode(result.loop_subgraph, control_subgraph);
+  result.loop_condition_info = TraceLoopConditionInfo(start_node, cond_node, control_subgraph, result.repeat_node);
+
+  result.after_loop_subgraph = GetSubgraph(switch_node, AFTER_LOOP_INPUT, AFTER_LOOP_PATTERN);
+
+  auto loop_to_control_order_map = TraceLoopToControlMap(control_subgraph);
+  auto ignored_loop_params_mask = TraceIgnoredLoopParams(start_node, loop_to_control_order_map);
+  auto loop_inputs_num = start_node->inputs().size() - 1;
+  for (size_t i = 0; i < loop_inputs_num; ++i) {
+    if (ignored_loop_params_mask.at(i)) {
+      result.ignored_loop_param_indices.push_back(i);
+    } else {
+      result.used_loop_to_control_param_indices.push_back(std::make_pair(i, loop_to_control_order_map.at(i)));
+    }
+  }
+
+  auto after_to_loop_order_map = TraceAfterToLoopMap(control_subgraph);
+  for (size_t after_i = 0; after_i < result.after_loop_subgraph->parameters().size(); ++after_i) {
+    auto loop_i = after_to_loop_order_map.at(after_i);
+    if (!ignored_loop_params_mask.at(loop_i)) {
+      auto output_i = loop_i;
+      for (size_t i = 0; i < loop_i; ++i) {
+        output_i -= ignored_loop_params_mask.at(i);
+      }
+      result.after_param_to_output_indices.push_back(std::make_pair(after_i, output_i));
+    }
+  }
+
+  return result;
+}
+}  // namespace while_loop_export
 
 class OpAttrInfo {
  public:
@@ -718,7 +979,6 @@ OPERATOR_ONNX_CONVERT_DEFINE(Minimum, Min,
                                .CastInput(1, onnx::TensorProto_DataType_INT32, onnx::TensorProto_DataType_FLOAT)
                                .CastOutputToInputType(0))
 OPERATOR_ONNX_CONVERT_DEFINE(Transpose, Transpose, OpNameInfo())
-OPERATOR_ONNX_CONVERT_DEFINE(StridedSlice, Slice, OpNameInfo())
 OPERATOR_ONNX_CONVERT_DEFINE(Exp, Exp, OpNameInfo())
 OPERATOR_ONNX_CONVERT_DEFINE(Softplus, Softplus, OpNameInfo())
 OPERATOR_ONNX_CONVERT_DEFINE(Tanh, Tanh, OpNameInfo())
@@ -747,6 +1007,17 @@ OPERATOR_ONNX_CONVERT_DEFINE(Select, Where, OpNameInfo())
 OPERATOR_ONNX_CONVERT_DEFINE(Log, Log, OpNameInfo())
 OPERATOR_ONNX_CONVERT_DEFINE(Greater, Greater, OpNameInfo())
 OPERATOR_ONNX_CONVERT_DEFINE(LogicalAnd, And, OpNameInfo())
+OPERATOR_ONNX_CONVERT_DEFINE(ReverseSequence, ReverseSequence,
+                             OpNameInfo()
+                               .Attr("seq_dim", "time_axis", onnx::AttributeProto_AttributeType_INT,
+                                     SetAttrValueToProto<Int64Imm>)
+                               .Attr("batch_dim", "batch_axis", onnx::AttributeProto_AttributeType_INT,
+                                     SetAttrValueToProto<Int64Imm>)
+                               .CastInput(1, onnx::TensorProto_DataType_INT32, onnx::TensorProto_DataType_INT64))
+OPERATOR_ONNX_CONVERT_DEFINE(Less, Less, OpNameInfo())
+OPERATOR_ONNX_CONVERT_DEFINE(TensorScatterUpdate, ScatterND,
+                             OpNameInfo().CastInput(1, onnx::TensorProto_DataType_INT32,
+                                                    onnx::TensorProto_DataType_INT64))
 
 #define OP_CONVERT_FUNCTION_NAME(name) GetOpOnnxConvertInfo_##name
 
@@ -789,8 +1060,11 @@ void RegisterOpConverters(const std::function<void(OpNameInfo &&)> &fn) {
   fn(OP_CONVERT_FUNCTION_NAME(GatherNd)());
   fn(OP_CONVERT_FUNCTION_NAME(Select)());
   fn(OP_CONVERT_FUNCTION_NAME(Log)());
+  fn(OP_CONVERT_FUNCTION_NAME(Less)());
   fn(OP_CONVERT_FUNCTION_NAME(Greater)());
   fn(OP_CONVERT_FUNCTION_NAME(LogicalAnd)());
+  fn(OP_CONVERT_FUNCTION_NAME(ReverseSequence)());
+  fn(OP_CONVERT_FUNCTION_NAME(TensorScatterUpdate)());
 }
 
 class OpConvertRegistry {
@@ -826,12 +1100,14 @@ class OnnxExporter {
  private:
   void InitModelInfo();
 
-  void ExportFuncGraph(const FuncGraphPtr &func_graph, onnx::GraphProto *graph_proto);
-  void ExportParameters(const FuncGraphPtr &func_graph, onnx::GraphProto *graph_proto);
+  void ExportFuncGraph(const FuncGraphPtr &func_graph, std::map<AnfNodePtr, std::string> *node_map_ptr,
+                       onnx::GraphProto *graph_proto, bool export_inputs = true);
+  void ExportInputs(const FuncGraphPtr &func_graph, std::map<AnfNodePtr, std::string> *node_map_ptr,
+                    onnx::GraphProto *graph_proto);
 
-  size_t ExportPrimitive(const FuncGraphPtr &func_graph, std::map<AnfNodePtr, size_t> *node_map_ptr,
-                         const PrimitivePtr &prim, const std::vector<AnfNodePtr> &inputs,
-                         onnx::GraphProto *graph_proto);
+  std::string ExportPrimitive(const FuncGraphPtr &func_graph, std::map<AnfNodePtr, std::string> *node_map_ptr,
+                              const PrimitivePtr &prim, const std::vector<AnfNodePtr> &inputs,
+                              onnx::GraphProto *graph_proto);
 
   static onnx::TensorProto_DataType GetOnnxDataType(TypeId type_id);
   static onnx::TensorProto_DataType GetOutputType(const AnfNodePtr &node, int64_t output_index = -1);
@@ -841,93 +1117,104 @@ class OnnxExporter {
                     mindspore::HashMap<AnfNodePtr, OpMergedInfo> *op_merged_infos_ptr);
   void MatchAndMarkCNode(const FuncGraphPtr &func_graph, const CNodePtr &cnode,
                          mindspore::HashMap<AnfNodePtr, OpMergedInfo> *op_merged_infos_ptr);
-  void ExportNodes(const FuncGraphPtr &func_graph, std::map<AnfNodePtr, size_t> *node_map_ptr,
+  void ExportNodes(const FuncGraphPtr &func_graph, std::map<AnfNodePtr, std::string> *node_map_ptr,
                    onnx::GraphProto *graph_proto);
 
-  void ExportCNode(const FuncGraphPtr &func_graph, const CNodePtr &node, std::map<AnfNodePtr, size_t> *node_map_ptr,
-                   onnx::GraphProto *graph_proto);
+  void ExportCNode(const FuncGraphPtr &func_graph, const CNodePtr &node,
+                   std::map<AnfNodePtr, std::string> *node_map_ptr, onnx::GraphProto *graph_proto);
+  void ExportWhileLoop(const CNodePtr &start_node, std::map<AnfNodePtr, std::string> *node_map_ptr,
+                       onnx::GraphProto *graph_proto);
 
   void ExportPrimReshape(const FuncGraphPtr &func_graph, const CNodePtr &node,
-                         std::map<AnfNodePtr, size_t> *node_map_ptr, onnx::GraphProto *graph_proto);
+                         std::map<AnfNodePtr, std::string> *node_map_ptr, onnx::GraphProto *graph_proto);
   void ExportPrimReduce(const FuncGraphPtr &func_graph, const CNodePtr &node,
-                        std::map<AnfNodePtr, size_t> *node_map_ptr, onnx::GraphProto *graph_proto);
+                        std::map<AnfNodePtr, std::string> *node_map_ptr, onnx::GraphProto *graph_proto);
   void ExportPrimTranspose(const FuncGraphPtr &func_graph, const CNodePtr &node,
-                           std::map<AnfNodePtr, size_t> *node_map_ptr, onnx::GraphProto *graph_proto);
+                           std::map<AnfNodePtr, std::string> *node_map_ptr, onnx::GraphProto *graph_proto);
   void ExportPrimStridedSlice(const FuncGraphPtr &func_graph, const CNodePtr &node,
-                              std::map<AnfNodePtr, size_t> *node_map_ptr, onnx::GraphProto *graph_proto);
+                              std::map<AnfNodePtr, std::string> *node_map_ptr, onnx::GraphProto *graph_proto);
   onnx::NodeProto *PrimResizeExportHelper(const FuncGraphPtr &, const CNodePtr &node,
-                                          std::map<AnfNodePtr, size_t> *node_map_ptr,
+                                          std::map<AnfNodePtr, std::string> *node_map_ptr,
                                           onnx::GraphProto *const graph_proto);
   void ExportPrimResizeNearestNeighbor(const FuncGraphPtr &func_graph, const CNodePtr &node,
-                                       std::map<AnfNodePtr, size_t> *node_map_ptr, onnx::GraphProto *graph_proto);
+                                       std::map<AnfNodePtr, std::string> *node_map_ptr, onnx::GraphProto *graph_proto);
   void ExportPrimResizeBilinear(const FuncGraphPtr &func_graph, const CNodePtr &node,
-                                std::map<AnfNodePtr, size_t> *node_map_ptr, onnx::GraphProto *graph_proto);
+                                std::map<AnfNodePtr, std::string> *node_map_ptr, onnx::GraphProto *graph_proto);
   void ExportPrimExpandDims(const FuncGraphPtr &func_graph, const CNodePtr &node,
-                            std::map<AnfNodePtr, size_t> *node_map_ptr, onnx::GraphProto *graph_proto);
+                            std::map<AnfNodePtr, std::string> *node_map_ptr, onnx::GraphProto *graph_proto);
   void ExportPrimBatchMatMul(const FuncGraphPtr &func_graph, const CNodePtr &node,
-                             std::map<AnfNodePtr, size_t> *node_map_ptr, onnx::GraphProto *graph_proto);
-  void ExportPrimGeLU(const FuncGraphPtr &func_graph, const CNodePtr &node, std::map<AnfNodePtr, size_t> *node_map_ptr,
-                      onnx::GraphProto *graph_proto);
+                             std::map<AnfNodePtr, std::string> *node_map_ptr, onnx::GraphProto *graph_proto);
+  void ExportPrimGeLU(const FuncGraphPtr &func_graph, const CNodePtr &node,
+                      std::map<AnfNodePtr, std::string> *node_map_ptr, onnx::GraphProto *graph_proto);
   void ExportPrimConcat(const FuncGraphPtr &func_graph, const CNodePtr &node,
-                        std::map<AnfNodePtr, size_t> *node_map_ptr, onnx::GraphProto *graph_proto);
-  void ExportPrimCast(const FuncGraphPtr &func_graph, const CNodePtr &node, std::map<AnfNodePtr, size_t> *node_map_ptr,
-                      onnx::GraphProto *graph_proto);
-  void ExportPrimPReLU(const FuncGraphPtr &func_graph, const CNodePtr &node, std::map<AnfNodePtr, size_t> *node_map_ptr,
-                       onnx::GraphProto *graph_proto);
-  void ExportPrimReLU6(const FuncGraphPtr &func_graph, const CNodePtr &node, std::map<AnfNodePtr, size_t> *node_map_ptr,
-                       onnx::GraphProto *graph_proto);
+                        std::map<AnfNodePtr, std::string> *node_map_ptr, onnx::GraphProto *graph_proto);
+  void ExportPrimCast(const FuncGraphPtr &func_graph, const CNodePtr &node,
+                      std::map<AnfNodePtr, std::string> *node_map_ptr, onnx::GraphProto *graph_proto);
+  void ExportPrimPReLU(const FuncGraphPtr &func_graph, const CNodePtr &node,
+                       std::map<AnfNodePtr, std::string> *node_map_ptr, onnx::GraphProto *graph_proto);
+  void ExportPrimReLU6(const FuncGraphPtr &func_graph, const CNodePtr &node,
+                       std::map<AnfNodePtr, std::string> *node_map_ptr, onnx::GraphProto *graph_proto);
   void ExportPrimDepthwiseConv2d(const FuncGraphPtr &func_graph, const CNodePtr &node,
-                                 std::map<AnfNodePtr, size_t> *node_map_ptr, onnx::GraphProto *graph_proto);
-  void ExportPrimTile(const FuncGraphPtr &func_graph, const CNodePtr &node, std::map<AnfNodePtr, size_t> *node_map_ptr,
-                      onnx::GraphProto *graph_proto);
+                                 std::map<AnfNodePtr, std::string> *node_map_ptr, onnx::GraphProto *graph_proto);
+  void ExportPrimTile(const FuncGraphPtr &func_graph, const CNodePtr &node,
+                      std::map<AnfNodePtr, std::string> *node_map_ptr, onnx::GraphProto *graph_proto);
   void ExportPrimSquare(const FuncGraphPtr &func_graph, const CNodePtr &node,
-                        std::map<AnfNodePtr, size_t> *node_map_ptr, onnx::GraphProto *graph_proto);
+                        std::map<AnfNodePtr, std::string> *node_map_ptr, onnx::GraphProto *graph_proto);
   void ExportPrimGatherV2(const FuncGraphPtr &func_graph, const CNodePtr &node,
-                          std::map<AnfNodePtr, size_t> *node_map_ptr, onnx::GraphProto *graph_proto);
+                          std::map<AnfNodePtr, std::string> *node_map_ptr, onnx::GraphProto *graph_proto);
   void ExportPrimTupleGetItem(const FuncGraphPtr &func_graph, const CNodePtr &node,
-                              std::map<AnfNodePtr, size_t> *node_map_ptr, onnx::GraphProto *graph_proto);
-  void ExportPrimTopK(const FuncGraphPtr &func_graph, const CNodePtr &node, std::map<AnfNodePtr, size_t> *node_map_ptr,
-                      onnx::GraphProto *graph_proto);
+                              std::map<AnfNodePtr, std::string> *node_map_ptr, onnx::GraphProto *graph_proto);
+  void ExportPrimTopK(const FuncGraphPtr &func_graph, const CNodePtr &node,
+                      std::map<AnfNodePtr, std::string> *node_map_ptr, onnx::GraphProto *graph_proto);
   void ExportPrimBoundingBoxDecode(const FuncGraphPtr &func_graph, const CNodePtr &node,
-                                   std::map<AnfNodePtr, size_t> *node_map_ptr, onnx::GraphProto *graph_proto);
+                                   std::map<AnfNodePtr, std::string> *node_map_ptr, onnx::GraphProto *graph_proto);
   void ExportPrimNMSWithMask(const FuncGraphPtr &func_graph, const CNodePtr &node,
-                             std::map<AnfNodePtr, size_t> *node_map_ptr, onnx::GraphProto *graph_proto);
-  void ExportPrimSplit(const FuncGraphPtr &func_graph, const CNodePtr &node, std::map<AnfNodePtr, size_t> *node_map_ptr,
-                       onnx::GraphProto *graph_proto);
+                             std::map<AnfNodePtr, std::string> *node_map_ptr, onnx::GraphProto *graph_proto);
+  void ExportPrimSplit(const FuncGraphPtr &func_graph, const CNodePtr &node,
+                       std::map<AnfNodePtr, std::string> *node_map_ptr, onnx::GraphProto *graph_proto);
   void ExportPrimROIAlign(const FuncGraphPtr &func_graph, const CNodePtr &node,
-                          std::map<AnfNodePtr, size_t> *node_map_ptr, onnx::GraphProto *graph_proto);
-  void ExportPrimSlice(const FuncGraphPtr &func_graph, const CNodePtr &node, std::map<AnfNodePtr, size_t> *node_map_ptr,
-                       onnx::GraphProto *graph_proto);
+                          std::map<AnfNodePtr, std::string> *node_map_ptr, onnx::GraphProto *graph_proto);
+  void ExportPrimSlice(const FuncGraphPtr &func_graph, const CNodePtr &node,
+                       std::map<AnfNodePtr, std::string> *node_map_ptr, onnx::GraphProto *graph_proto);
   void ExportPrimOnesLike(const FuncGraphPtr &func_graph, const CNodePtr &node,
-                          std::map<AnfNodePtr, size_t> *node_map_ptr, onnx::GraphProto *graph_proto);
+                          std::map<AnfNodePtr, std::string> *node_map_ptr, onnx::GraphProto *graph_proto);
   void ExportPrimArgMaxWithValue(const FuncGraphPtr &func_graph, const CNodePtr &node,
-                                 std::map<AnfNodePtr, size_t> *node_map_ptr, onnx::GraphProto *graph_proto);
+                                 std::map<AnfNodePtr, std::string> *node_map_ptr, onnx::GraphProto *graph_proto);
   void ExportPrimOneHot(const FuncGraphPtr &func_graph, const CNodePtr &node,
-                        std::map<AnfNodePtr, size_t> *node_map_ptr, onnx::GraphProto *graph_proto);
+                        std::map<AnfNodePtr, std::string> *node_map_ptr, onnx::GraphProto *graph_proto);
   void PrimConv2DTransposeExportHelper(const CNodePtr &conv_node, const CNodePtr &bias_add_node,
-                                       std::map<AnfNodePtr, size_t> *node_map_ptr, onnx::GraphProto *const graph_proto);
+                                       std::map<AnfNodePtr, std::string> *node_map_ptr,
+                                       onnx::GraphProto *const graph_proto);
   void ExportPrimConv2DTranspose(const FuncGraphPtr &func_graph, const CNodePtr &node,
-                                 std::map<AnfNodePtr, size_t> *node_map_ptr, onnx::GraphProto *graph_proto);
+                                 std::map<AnfNodePtr, std::string> *node_map_ptr, onnx::GraphProto *graph_proto);
   void ExportPrimGreaterEqual(const FuncGraphPtr &func_graph, const CNodePtr &node,
-                              std::map<AnfNodePtr, size_t> *node_map_ptr, onnx::GraphProto *graph_proto);
+                              std::map<AnfNodePtr, std::string> *node_map_ptr, onnx::GraphProto *graph_proto);
   void ExportPrimSqueeze(const FuncGraphPtr &func_graph, const CNodePtr &node,
-                         std::map<AnfNodePtr, size_t> *node_map_ptr, onnx::GraphProto *graph_proto);
-  void ExportMergeConv(const FuncGraphPtr &func_graph, const CNodePtr &node, std::map<AnfNodePtr, size_t> *node_map_ptr,
-                       onnx::GraphProto *graph_proto);
-  void ExportMergeGemm(const FuncGraphPtr &func_graph, const CNodePtr &node, std::map<AnfNodePtr, size_t> *node_map_ptr,
-                       onnx::GraphProto *graph_proto);
+                         std::map<AnfNodePtr, std::string> *node_map_ptr, onnx::GraphProto *graph_proto);
+  void ExportPrimLSTM(const FuncGraphPtr &func_graph, const CNodePtr &node,
+                      std::map<AnfNodePtr, std::string> *node_map_ptr, onnx::GraphProto *graph_proto);
+  void ExportPrimReverseV2(const FuncGraphPtr &func_graph, const CNodePtr &node,
+                           std::map<AnfNodePtr, std::string> *node_map_ptr, onnx::GraphProto *graph_proto);
+  void ExportPrimTensorCopySlices(const FuncGraphPtr &func_graph, const CNodePtr &node,
+                                  std::map<AnfNodePtr, std::string> *node_map_ptr, onnx::GraphProto *graph_proto);
+  void ExportPrimStack(const FuncGraphPtr &func_graph, const CNodePtr &node,
+                       std::map<AnfNodePtr, std::string> *node_map_ptr, onnx::GraphProto *graph_proto);
+  void ExportMergeConv(const FuncGraphPtr &func_graph, const CNodePtr &node,
+                       std::map<AnfNodePtr, std::string> *node_map_ptr, onnx::GraphProto *graph_proto);
+  void ExportMergeGemm(const FuncGraphPtr &func_graph, const CNodePtr &node,
+                       std::map<AnfNodePtr, std::string> *node_map_ptr, onnx::GraphProto *graph_proto);
   void ExportMergeBatchNorm(const FuncGraphPtr &func_graph, const CNodePtr &node,
-                            std::map<AnfNodePtr, size_t> *node_map_ptr, onnx::GraphProto *graph_proto);
+                            std::map<AnfNodePtr, std::string> *node_map_ptr, onnx::GraphProto *graph_proto);
   void ExportMergeMaxPoolWithArgmax(const FuncGraphPtr &func_graph, const CNodePtr &node,
-                                    std::map<AnfNodePtr, size_t> *node_map_ptr, onnx::GraphProto *graph_proto);
+                                    std::map<AnfNodePtr, std::string> *node_map_ptr, onnx::GraphProto *graph_proto);
   void ExportMergeLayerNorm(const FuncGraphPtr &func_graph, const CNodePtr &node,
-                            std::map<AnfNodePtr, size_t> *node_map_ptr, onnx::GraphProto *graph_proto);
+                            std::map<AnfNodePtr, std::string> *node_map_ptr, onnx::GraphProto *graph_proto);
   void ExportMergeConv2DTranspose(const FuncGraphPtr &func_graph, const CNodePtr &node,
-                                  std::map<AnfNodePtr, size_t> *node_map_ptr, onnx::GraphProto *graph_proto);
+                                  std::map<AnfNodePtr, std::string> *node_map_ptr, onnx::GraphProto *graph_proto);
 
-  void ExportOutput(const FuncGraphPtr &func_graph, const CNodePtr &node, std::map<AnfNodePtr, size_t> *node_map_ptr,
-                    onnx::GraphProto *graph_proto);
-  std::string GetNodeInputName(const AnfNodePtr &node, std::map<AnfNodePtr, size_t> *node_map_ptr,
+  void ExportOutput(const FuncGraphPtr &func_graph, const AnfNodePtr &return_arg,
+                    std::map<AnfNodePtr, std::string> *node_map_ptr, onnx::GraphProto *graph_proto);
+  std::string GetNodeInputName(const AnfNodePtr &node, std::map<AnfNodePtr, std::string> *node_map_ptr,
                                onnx::GraphProto *const graph_proto);
 
   void ConvertTupleToTensor(const ValuePtr &value, onnx::TensorProto *tensor_proto);
@@ -936,7 +1223,22 @@ class OnnxExporter {
   void AddOutputWithCast(onnx::NodeProto *node_proto, const std::string &output_name,
                          onnx::TensorProto_DataType target_type, onnx::GraphProto *graph_proto);
 
-  size_t AllocateNodeIndex() { return ++onnx_node_index_; }
+  std::string GenerateUniqueName() { return std::to_string(++onnx_node_index_); }
+  std::string RegisterNodeWithUniqueName(const AnfNodePtr &node, std::map<AnfNodePtr, std::string> *node_map_ptr) {
+    auto name = GenerateUniqueName();
+    (*node_map_ptr)[node] = name;
+    return name;
+  }
+  std::string GenerateUniqueParameterName(const ParameterPtr &node, std::map<AnfNodePtr, std::string> *node_map_ptr) {
+    auto node_name = node->ToString();
+    MS_EXCEPTION_IF_CHECK_FAIL(node_name != "", "Cannot get the name of an ignored parameter");
+    auto dup_iter = std::find_if(node_map_ptr->begin(), node_map_ptr->end(),
+                                 [&node_name](const auto &pair) { return pair.second == node_name; });
+    if (dup_iter != node_map_ptr->end()) {
+      node_name = GenerateUniqueName() + node_name;
+    }
+    return node_name;
+  }
 
   void ResetNodeIndex() { onnx_node_index_ = 0; }
 
@@ -949,6 +1251,8 @@ class OnnxExporter {
   onnx::ModelProto model_;
 
   size_t onnx_node_index_ = 0;
+
+  std::map<AnfNodePtr, std::string> renamed_node_map_;
 };
 
 std::string OnnxExporter::GetOnnxProtoString(const FuncGraphPtr &func_graph) {
@@ -960,7 +1264,8 @@ std::string OnnxExporter::GetOnnxProtoString(const FuncGraphPtr &func_graph) {
   OpConvertRegistry::RegisterAllOpConverters();
   InitModelInfo();
   onnx::GraphProto *graph_proto = model_.mutable_graph();
-  ExportFuncGraph(func_graph, graph_proto);
+  std::map<AnfNodePtr, std::string> node_map;
+  ExportFuncGraph(func_graph, &node_map, graph_proto);
   return model_.SerializeAsString();
 }
 
@@ -972,40 +1277,59 @@ void OnnxExporter::InitModelInfo() {
   opset_proto->set_version(ONNX_VERSION);
 }
 
-void OnnxExporter::ExportFuncGraph(const FuncGraphPtr &func_graph, onnx::GraphProto *const graph_proto) {
-  std::map<AnfNodePtr, size_t> node_map;
-
+void OnnxExporter::ExportFuncGraph(const FuncGraphPtr &func_graph, std::map<AnfNodePtr, std::string> *node_map_ptr,
+                                   onnx::GraphProto *const graph_proto, bool export_inputs) {
   MS_LOG(INFO) << "Begin exporting onnx model for graph " << func_graph->ToString();
-
-  onnx_node_index_ = func_graph->parameters().size();
 
   // set graph name
   graph_proto->set_name(func_graph->ToString());
 
-  // export parameters
-  // 1. all parameters (with or without default value) will be mapped to ONNX parameters
-  // 2. parameters with default value will mapped to ONNX initializers
-  ExportParameters(func_graph, graph_proto);
+  // export inputs if graph is not inlined
+  if (export_inputs) {
+    ExportInputs(func_graph, node_map_ptr, graph_proto);
+  }
 
   // export computational nodes and output nodes
-  ExportNodes(func_graph, &node_map, graph_proto);
+  ExportNodes(func_graph, node_map_ptr, graph_proto);
+
+  // add names for easier debugging
+  for (auto &node : *graph_proto->mutable_node()) {
+    if (!node.has_name()) {
+      node.set_name(node.output(0) + node.op_type());
+    }
+  }
 
   MS_LOG(INFO) << "End exporting onnx model for graph " << func_graph->ToString();
 }
 
-void OnnxExporter::ExportParameters(const FuncGraphPtr &func_graph, onnx::GraphProto *const graph_proto) {
+void OnnxExporter::ExportInputs(const FuncGraphPtr &func_graph, std::map<AnfNodePtr, std::string> *node_map_ptr,
+                                onnx::GraphProto *const graph_proto) {
   for (auto &param : func_graph->parameters()) {
     const ParameterPtr param_ptr = dyn_cast<Parameter>(param);
     if (param_ptr == nullptr) {
       MS_LOG(EXCEPTION) << "Parameter '" << param->ToString() << "' could not cast to parameter.";
     }
 
-    // set onnx input.
-    if (!param_ptr->has_default()) {
-      onnx::ValueInfoProto *input_proto = graph_proto->add_input();
-      input_proto->set_name(param_ptr->ToString());
-      SetValueInfoType(param_ptr, input_proto);
+    if (param_ptr->has_default()) {
+      continue;
     }
+
+    // set onnx input.
+    std::string name;
+    auto renamed_iter = renamed_node_map_.find(param_ptr);
+    if (renamed_iter != renamed_node_map_.end()) {
+      name = renamed_iter->second;
+      if (name == "") {
+        continue;
+      }
+    } else {
+      name = GenerateUniqueParameterName(param_ptr, node_map_ptr);
+      (*node_map_ptr)[param_ptr] = name;
+    }
+
+    onnx::ValueInfoProto *input_proto = graph_proto->add_input();
+    input_proto->set_name(name);
+    SetValueInfoType(param_ptr, input_proto);
   }
 }
 
@@ -1069,7 +1393,7 @@ void OnnxExporter::MatchAndMark(const FuncGraphPtr &func_graph, const std::vecto
   auto &op_merged_infos = *op_merged_infos_ptr;
 
   for (auto &node : nodes) {
-    if (!node->isa<CNode>() || IsIgnoredIdentityNode(node)) {
+    if (!node->isa<CNode>() || IsZeroRefcountNode(node)) {
       continue;
     }
     auto cnode = node->cast<CNodePtr>();
@@ -1078,12 +1402,8 @@ void OnnxExporter::MatchAndMark(const FuncGraphPtr &func_graph, const std::vecto
       op_merged_infos[cnode].referred_count += 1;
     }
     for (auto &orig_input : cnode->inputs()) {
-      if (HasAbstractMonad(orig_input)) {
-        // Skip monad inputs.
-        continue;
-      }
       auto input = GetRealInput(orig_input);
-      if (!input->isa<CNode>()) {
+      if (!input->isa<CNode>() || IsZeroRefcountNode(input)) {
         continue;
       }
       // if the key `input` does not exist, just create a new one
@@ -1102,6 +1422,10 @@ struct MergeRule {
 void OnnxExporter::MatchAndMarkCNode(const FuncGraphPtr &func_graph, const CNodePtr &cnode,
                                      mindspore::HashMap<AnfNodePtr, OpMergedInfo> *op_merged_infos_ptr) {
   auto &op_merged_infos = *op_merged_infos_ptr;
+  const auto ignore = [&op_merged_infos](const AnfNodePtr &node) {
+    op_merged_infos[node].mode = OP_MERGE_IGNORE;
+    op_merged_infos[node].referred_count -= 1;
+  };
 
   const std::vector<MergeRule> first_input_merge_rules = {
     {prim::kPrimBiasAdd, prim::kPrimConv2D, OP_MERGE_CONV},
@@ -1122,20 +1446,30 @@ void OnnxExporter::MatchAndMarkCNode(const FuncGraphPtr &func_graph, const CNode
       MS_LOG(EXCEPTION) << "Multiple outputs for node \"" << cnode->input(1)->ToString() << "\" are not supported";
     }
     op_merged_infos[cnode].mode = rule->merge_mode;
-    op_merged_infos[cnode->input(1)].mode = OP_MERGE_IGNORE;
-    op_merged_infos[cnode->input(1)].referred_count -= 1;
+    ignore(cnode->input(1));
+  } else if (while_loop_export::IsLoopBodyReturnNode(cnode, func_graph)) {
+    // Ignore to replace with other outputs
+    ignore(cnode);
+    auto repeat_node = dyn_cast<CNode>(GetRealInput(cnode->input(1)));
+    MS_EXCEPTION_IF_NULL(repeat_node);
+    ignore(repeat_node);
+  } else if (while_loop_export::IsAfterLoopReturnNode(cnode, func_graph)) {
+    // Ignore to inline after-loop subgraph in main graph
+    ignore(cnode);
+    auto first_input = GetRealInput(cnode->input(1));
+    if (IsPrimitiveCNode(first_input, prim::kPrimMakeTuple)) {
+      ignore(first_input);
+    }
   } else if (cnode == func_graph->get_return()) {
     auto first_input = GetRealInput(cnode->input(1));  // Unpack Depend
     if (IsPrimitiveCNode(first_input, prim::kPrimMakeTuple)) {
       // Ignore MakeTuple output node to avoid exporting it to SequenceConstruct
       // and handle multiple outputs in ExportOutput
-      op_merged_infos[first_input].mode = OP_MERGE_IGNORE;
-      op_merged_infos[first_input].referred_count -= 1;
+      ignore(first_input);
     }
   } else if (cnode->IsApply(prim::kPrimConcat) && IsPrimitiveCNode(cnode->input(1), prim::kPrimMakeTuple)) {
     // Ignore MakeTuple to handle it in ExportPrimConcat
-    op_merged_infos[cnode->input(1)].mode = OP_MERGE_IGNORE;
-    op_merged_infos[cnode->input(1)].referred_count -= 1;
+    ignore(cnode->input(1));
   }
 }
 
@@ -1146,31 +1480,17 @@ void OnnxExporter::MatchAndMarkCNode(const FuncGraphPtr &func_graph, const CNode
  * |   +-- Parameter
  * |   `-- ValueNode
  */
-void OnnxExporter::ExportNodes(const FuncGraphPtr &func_graph, std::map<AnfNodePtr, size_t> *node_map_ptr,
+void OnnxExporter::ExportNodes(const FuncGraphPtr &func_graph, std::map<AnfNodePtr, std::string> *node_map_ptr,
                                onnx::GraphProto *const graph_proto) {
   std::vector<AnfNodePtr> nodes = TopoSort(func_graph->get_return(), SuccIncoming, AlwaysInclude);
 
   mindspore::HashMap<AnfNodePtr, OpMergedInfo> op_merged_infos;
   MatchAndMark(func_graph, nodes, &op_merged_infos);
-  int count = -1;
   for (const AnfNodePtr &node : nodes) {
-    // skip when MakeTuple + UpdateState
-    count++;
     if (!node->isa<CNode>()) {
       continue;
     }
     auto cnode = node->cast<CNodePtr>();
-    if (cnode->IsApply(prim::kPrimMakeTuple)) {
-      size_t i = IntToSize(count + 1);
-      while (!nodes[i]->isa<CNode>()) {
-        i++;
-      }
-      auto nextCNode = nodes[i]->cast<CNodePtr>();
-      if (nextCNode->IsApply(prim::kPrimUpdateState) &&
-          IsPrimitiveCNode(nextCNode->input(kTwoNum), prim::kPrimMakeTuple)) {
-        continue;
-      }
-    }
 
     auto iter = op_merged_infos.find(cnode);
     // the node is not referenced by any other nodes, skip it
@@ -1183,7 +1503,7 @@ void OnnxExporter::ExportNodes(const FuncGraphPtr &func_graph, std::map<AnfNodeP
       continue;
     }
     if (cnode == func_graph->get_return()) {
-      ExportOutput(func_graph, cnode, node_map_ptr, graph_proto);
+      ExportOutput(func_graph, cnode->input(kOneNum), node_map_ptr, graph_proto);
       continue;
     }
     switch (merged_info.mode) {
@@ -1213,15 +1533,14 @@ void OnnxExporter::ExportNodes(const FuncGraphPtr &func_graph, std::map<AnfNodeP
 }
 
 void OnnxExporter::ExportPrimReshape(const FuncGraphPtr &, const CNodePtr &node,
-                                     std::map<AnfNodePtr, size_t> *node_map_ptr, onnx::GraphProto *const graph_proto) {
+                                     std::map<AnfNodePtr, std::string> *node_map_ptr,
+                                     onnx::GraphProto *const graph_proto) {
   auto name_x = GetNodeInputName(node->input(kOneNum), node_map_ptr, graph_proto);
   auto input_shape = node->input(kTwoNum);
   std::string name_shape;
   if (input_shape->isa<ValueNode>()) {
-    auto const_node_idx = AllocateNodeIndex();
-    (*node_map_ptr)[input_shape] = const_node_idx;
+    name_shape = RegisterNodeWithUniqueName(input_shape, node_map_ptr);
     onnx::NodeProto *node_proto = graph_proto->add_node();
-    name_shape = std::to_string(const_node_idx);
     auto name = prim::kPrimReshape->name();
 
     node_proto->set_name(name_shape + name);
@@ -1236,23 +1555,22 @@ void OnnxExporter::ExportPrimReshape(const FuncGraphPtr &, const CNodePtr &node,
     MS_LOG(EXCEPTION) << "Need to insert op convert variable from tuple to tensor for Reshape.";
   }
 
-  auto node_idx = AllocateNodeIndex();
-  (*node_map_ptr)[node] = node_idx;
+  auto node_name = RegisterNodeWithUniqueName(node, node_map_ptr);
   onnx::NodeProto *node_proto = graph_proto->add_node();
   node_proto->set_op_type(prim::kPrimReshape->name());
-  node_proto->add_output(std::to_string(node_idx));
+  node_proto->add_output(node_name);
   node_proto->add_input(name_x);
   node_proto->add_input(name_shape);
 }
 
 void OnnxExporter::ExportPrimReduce(const FuncGraphPtr &, const CNodePtr &node,
-                                    std::map<AnfNodePtr, size_t> *node_map_ptr, onnx::GraphProto *const graph_proto) {
+                                    std::map<AnfNodePtr, std::string> *node_map_ptr,
+                                    onnx::GraphProto *const graph_proto) {
   auto input_data = GetNodeInputName(node->input(kOneNum), node_map_ptr, graph_proto);
   auto input_axis = node->input(kTwoNum);
   auto keep_dims = GetOpAttribute<bool>(node, "keep_dims");
 
-  auto node_idx = AllocateNodeIndex();
-  (*node_map_ptr)[node] = node_idx;
+  auto node_name = RegisterNodeWithUniqueName(node, node_map_ptr);
 
   std::string name;
   if (node->IsApply(prim::kPrimReduceSum)) {
@@ -1283,22 +1601,21 @@ void OnnxExporter::ExportPrimReduce(const FuncGraphPtr &, const CNodePtr &node,
     MS_LOG(EXCEPTION) << "Need to insert op convert variable from tuple to attributes for " << name;
   }
 
-  AddReduceOp(name, input_data, std::to_string(node_idx), axes, keep_dims, graph_proto);
+  AddReduceOp(name, input_data, node_name, axes, keep_dims, graph_proto);
 }
 
 void OnnxExporter::ExportPrimTranspose(const FuncGraphPtr &, const CNodePtr &node,
-                                       std::map<AnfNodePtr, size_t> *node_map_ptr,
+                                       std::map<AnfNodePtr, std::string> *node_map_ptr,
                                        onnx::GraphProto *const graph_proto) {
   auto input_data = GetNodeInputName(node->input(kOneNum), node_map_ptr, graph_proto);
   auto input_perm = node->input(kTwoNum);
-  auto node_idx = AllocateNodeIndex();
-  (*node_map_ptr)[node] = node_idx;
+  auto node_name = RegisterNodeWithUniqueName(node, node_map_ptr);
   onnx::NodeProto *node_proto = graph_proto->add_node();
   auto name = prim::kPrimTranspose->name();
 
-  node_proto->set_name(std::to_string(node_idx) + name);
+  node_proto->set_name(node_name + name);
   node_proto->set_op_type(name);
-  node_proto->add_output(std::to_string(node_idx));
+  node_proto->add_output(node_name);
   node_proto->add_input(input_data);
 
   if (input_perm->isa<ValueNode>()) {
@@ -1322,105 +1639,93 @@ void OnnxExporter::ExportPrimTranspose(const FuncGraphPtr &, const CNodePtr &nod
   }
 }
 
+/*
+  See:
+    - mindspore/ccsrc/backend/kernel_compiler/cpu/stridedslice_cpu_kernel.cc
+    - mindspore/ccsrc/backend/kernel_compiler/common_utils.cc
+ */
 void OnnxExporter::ExportPrimStridedSlice(const FuncGraphPtr &, const CNodePtr &node,
-                                          std::map<AnfNodePtr, size_t> *node_map_ptr,
+                                          std::map<AnfNodePtr, std::string> *node_map_ptr,
                                           onnx::GraphProto *const graph_proto) {
   auto input_data = GetNodeInputName(node->input(kOneNum), node_map_ptr, graph_proto);
+  auto node_name = RegisterNodeWithUniqueName(node, node_map_ptr);
+  auto name = node_name + prim::kPrimStridedSlice->name();
+
   auto begin = node->input(kTwoNum);
-  auto name = prim::kPrimStridedSlice->name();
-  std::string name_begin;
-  if (begin->isa<ValueNode>()) {
-    auto const_node_idx = AllocateNodeIndex();
-    (*node_map_ptr)[begin] = const_node_idx;
-    onnx::NodeProto *node_proto = graph_proto->add_node();
-    name_begin = std::to_string(const_node_idx);
-    node_proto->add_output(name_begin);
-
-    node_proto->set_op_type("Constant");
-    onnx::AttributeProto *attr_proto = node_proto->add_attribute();
-    attr_proto->set_name("value");
-
-    attr_proto->set_type(onnx::AttributeProto_AttributeType_TENSOR);
-    ConvertTupleToTensor(dyn_cast<ValueNode>(begin)->value(), attr_proto->mutable_t());
-  } else {
+  if (!begin->isa<ValueNode>()) {
     MS_LOG(EXCEPTION) << "The input begin of StridedSlice is not a ValueNode! "
                       << "Need to insert op convert variable from tuple to tensor for " << name;
   }
+  auto begin_value_node = dyn_cast<ValueNode>(begin);
+  auto begin_value = GetValue<std::vector<int64_t>>(begin_value_node->value());
+  auto begin_ignore_mask = GetOpAttribute<int64_t>(node, "begin_mask");
+  for (size_t i = 0; i < begin_value.size(); ++i) {
+    if (begin_ignore_mask & (1 << i)) {
+      begin_value[i] = 0;
+    }
+  }
 
   auto end = node->input(kThreeNum);
-  std::string name_end;
-  if (end->isa<ValueNode>()) {
-    auto const_node_idx = AllocateNodeIndex();
-    (*node_map_ptr)[end] = const_node_idx;
-    onnx::NodeProto *node_proto = graph_proto->add_node();
-    name_end = std::to_string(const_node_idx);
-    node_proto->add_output(name_end);
-
-    node_proto->set_op_type("Constant");
-    onnx::AttributeProto *attr_proto = node_proto->add_attribute();
-    attr_proto->set_name("value");
-
-    attr_proto->set_type(onnx::AttributeProto_AttributeType_TENSOR);
-    ConvertTupleToTensor(dyn_cast<ValueNode>(end)->value(), attr_proto->mutable_t());
-  } else {
+  if (!end->isa<ValueNode>()) {
     MS_LOG(EXCEPTION) << "The input end of StridedSlice is not a ValueNode! "
                       << "Need to insert op convert variable from tuple to tensor for " << name;
   }
-
-  auto x_shape = dyn_cast<abstract::Shape>(node->input(1)->Shape());
-  int size = SizeToInt(x_shape->shape().size());
-  std::vector<int32_t> axes_value;
-  ValuePtr axes_value_ptr = nullptr;
-  for (int i = 0; i < size; ++i) {
-    axes_value.push_back(i);
+  auto end_value_node = dyn_cast<ValueNode>(end);
+  auto end_value = GetValue<std::vector<int64_t>>(end_value_node->value());
+  const auto &x_shape = dyn_cast<abstract::Shape>(node->input(kOneNum)->Shape())->shape();
+  auto end_ignore_mask = GetOpAttribute<int64_t>(node, "end_mask");
+  for (size_t i = 0; i < end_value.size(); ++i) {
+    if (end_ignore_mask & (1 << i)) {
+      end_value[i] = x_shape[i];
+    }
   }
-  axes_value_ptr = MakeValue<std::vector<int32_t>>(axes_value);
-  auto axes = NewValueNode(axes_value_ptr)->cast<AnfNodePtr>();
-  std::string name_axes;
-  auto const_node_idx_axes = AllocateNodeIndex();
-  (*node_map_ptr)[axes] = const_node_idx_axes;
-  onnx::NodeProto *node_proto_axes = graph_proto->add_node();
-  name_axes = std::to_string(const_node_idx_axes);
-  node_proto_axes->add_output(name_axes);
-  node_proto_axes->set_op_type("Constant");
-  onnx::AttributeProto *attr_proto_axes = node_proto_axes->add_attribute();
-  attr_proto_axes->set_name("value");
-  attr_proto_axes->set_type(onnx::AttributeProto_AttributeType_TENSOR);
-  ConvertTupleToTensor(dyn_cast<ValueNode>(axes)->value(), attr_proto_axes->mutable_t());
+
+  std::vector<int64_t> axes_value;
+  for (size_t i = 0; i < x_shape.size(); ++i) {
+    axes_value.push_back(static_cast<int64_t>(i));
+  }
 
   auto strides = node->input(kFourNum);
-  std::string name_strides;
-  if (strides->isa<ValueNode>()) {
-    auto const_node_idx = AllocateNodeIndex();
-    (*node_map_ptr)[strides] = const_node_idx;
-    onnx::NodeProto *node_proto = graph_proto->add_node();
-    name_strides = std::to_string(const_node_idx);
-    node_proto->add_output(name_strides);
-
-    node_proto->set_op_type("Constant");
-    onnx::AttributeProto *attr_proto_steps = node_proto->add_attribute();
-    attr_proto_steps->set_name("value");
-    attr_proto_steps->set_type(onnx::AttributeProto_AttributeType_TENSOR);
-    ConvertTupleToTensor(dyn_cast<ValueNode>(strides)->value(), attr_proto_steps->mutable_t());
-  } else {
+  if (!strides->isa<ValueNode>()) {
     MS_LOG(EXCEPTION) << "The input strides of StridedSlice is not a ValueNode! "
                       << "Need to insert op convert variable from tuple to tensor for " << name;
   }
+  auto strides_value_node = dyn_cast<ValueNode>(strides);
+  auto strides_value = GetValue<std::vector<int64_t>>(strides_value_node->value());
 
-  auto node_idx = AllocateNodeIndex();
-  (*node_map_ptr)[node] = node_idx;
-  onnx::NodeProto *node_proto = graph_proto->add_node();
-  node_proto->set_op_type("Slice");
-  node_proto->add_output(std::to_string(node_idx));
-  node_proto->add_input(input_data);
-  node_proto->add_input(name_begin);
-  node_proto->add_input(name_end);
-  node_proto->add_input(name_axes);
-  node_proto->add_input(name_strides);
+  auto shrink_axis_mask = GetOpAttribute<int64_t>(node, "shrink_axis_mask");
+  for (size_t i = 0; i < end_value.size(); ++i) {
+    if (shrink_axis_mask & (1 << i)) {
+      strides_value[i] = end_value[i] > begin_value[i] ? 1 : -1;
+      end_value[i] = begin_value[i] + strides_value[i];
+    }
+  }
+
+  auto slice_name = node_name;
+  if (shrink_axis_mask != 0) {
+    slice_name = node_name + "__reshape";
+  }
+
+  AddSliceOp(input_data, slice_name, begin_value, end_value, axes_value, strides_value, graph_proto);
+
+  if (shrink_axis_mask != 0) {
+    onnx::NodeProto *squeeze_op = graph_proto->add_node();
+    squeeze_op->set_op_type("Squeeze");
+    squeeze_op->add_input(slice_name);
+    squeeze_op->add_output(node_name);
+    onnx::AttributeProto *axes_attr = squeeze_op->add_attribute();
+    axes_attr->set_name("axes");
+    axes_attr->set_type(onnx::AttributeProto_AttributeType_INTS);
+    for (size_t i = 0; i < x_shape.size(); ++i) {
+      if (shrink_axis_mask & (1 << i)) {
+        axes_attr->add_ints(i);
+      }
+    }
+  }
 }
 
 onnx::NodeProto *OnnxExporter::PrimResizeExportHelper(const FuncGraphPtr &, const CNodePtr &node,
-                                                      std::map<AnfNodePtr, size_t> *node_map_ptr,
+                                                      std::map<AnfNodePtr, std::string> *node_map_ptr,
                                                       onnx::GraphProto *const graph_proto) {
   auto input_data = GetNodeInputName(node->input(kOneNum), node_map_ptr, graph_proto);
   auto x_shape = dyn_cast<abstract::Shape>(node->input(kOneNum)->Shape());
@@ -1445,12 +1750,9 @@ onnx::NodeProto *OnnxExporter::PrimResizeExportHelper(const FuncGraphPtr &, cons
   }
   auto resize_size_ptr = MakeValue<std::vector<int64_t>>(resize_size);
   auto size = NewValueNode(resize_size_ptr)->cast<AnfNodePtr>();
-  std::string name_size;
 
-  auto const_node_idx = AllocateNodeIndex();
-  (*node_map_ptr)[size] = const_node_idx;
+  auto name_size = RegisterNodeWithUniqueName(size, node_map_ptr);
   onnx::NodeProto *node_proto_size = graph_proto->add_node();
-  name_size = std::to_string(const_node_idx);
   node_proto_size->add_output(name_size);
   node_proto_size->set_op_type("Constant");
   onnx::AttributeProto *attr_proto = node_proto_size->add_attribute();
@@ -1458,25 +1760,24 @@ onnx::NodeProto *OnnxExporter::PrimResizeExportHelper(const FuncGraphPtr &, cons
   attr_proto->set_type(onnx::AttributeProto_AttributeType_TENSOR);
   ConvertTupleToTensor(resize_size_ptr, attr_proto->mutable_t());
 
-  auto node_idx = AllocateNodeIndex();
+  auto node_name = RegisterNodeWithUniqueName(node, node_map_ptr);
 
   onnx::TensorProto *roi_initializer_proto = graph_proto->add_initializer();
-  auto roi_name = std::to_string(node_idx) + "roi_initializer";
+  auto roi_name = node_name + "roi_initializer";
   roi_initializer_proto->set_name(roi_name);
   roi_initializer_proto->set_data_type(GetOnnxDataType(kNumberTypeFloat32));
   roi_initializer_proto->add_dims(0);
 
   onnx::TensorProto *scales_initializer_proto = graph_proto->add_initializer();
-  auto scales_name = std::to_string(node_idx) + "scales_initializer";
+  auto scales_name = node_name + "scales_initializer";
   scales_initializer_proto->set_name(scales_name);
   scales_initializer_proto->set_data_type(GetOnnxDataType(kNumberTypeFloat32));
   scales_initializer_proto->add_dims(0);
 
-  (*node_map_ptr)[node] = node_idx;
   onnx::NodeProto *node_proto = graph_proto->add_node();
 
   node_proto->set_op_type("Resize");
-  node_proto->add_output(std::to_string(node_idx));
+  node_proto->add_output(node_name);
   node_proto->add_input(input_data);
   node_proto->add_input(roi_name);
   node_proto->add_input(scales_name);
@@ -1486,7 +1787,7 @@ onnx::NodeProto *OnnxExporter::PrimResizeExportHelper(const FuncGraphPtr &, cons
 }
 
 void OnnxExporter::ExportPrimResizeNearestNeighbor(const FuncGraphPtr &graph, const CNodePtr &node,
-                                                   std::map<AnfNodePtr, size_t> *node_map_ptr,
+                                                   std::map<AnfNodePtr, std::string> *node_map_ptr,
                                                    onnx::GraphProto *const graph_proto) {
   onnx::NodeProto *node_proto = PrimResizeExportHelper(graph, node, node_map_ptr, graph_proto);
 
@@ -1508,7 +1809,7 @@ void OnnxExporter::ExportPrimResizeNearestNeighbor(const FuncGraphPtr &graph, co
 }
 
 void OnnxExporter::ExportPrimResizeBilinear(const FuncGraphPtr &graph, const CNodePtr &node,
-                                            std::map<AnfNodePtr, size_t> *node_map_ptr,
+                                            std::map<AnfNodePtr, std::string> *node_map_ptr,
                                             onnx::GraphProto *const graph_proto) {
   onnx::NodeProto *node_proto = PrimResizeExportHelper(graph, node, node_map_ptr, graph_proto);
 
@@ -1528,7 +1829,7 @@ void OnnxExporter::ExportPrimResizeBilinear(const FuncGraphPtr &graph, const CNo
 
 // MindSpore ExpandDims -> ONNX Reshape
 void OnnxExporter::ExportPrimExpandDims(const FuncGraphPtr &, const CNodePtr &node,
-                                        std::map<AnfNodePtr, size_t> *node_map_ptr,
+                                        std::map<AnfNodePtr, std::string> *node_map_ptr,
                                         onnx::GraphProto *const graph_proto) {
   auto input_x = GetNodeInputName(node->input(kOneNum), node_map_ptr, graph_proto);
   auto axis = GetInt64Value(node->input(kTwoNum));
@@ -1548,10 +1849,8 @@ void OnnxExporter::ExportPrimExpandDims(const FuncGraphPtr &, const CNodePtr &no
   std::string name_shape;
 
   if (shape->isa<ValueNode>()) {
-    auto const_node_idx = AllocateNodeIndex();
-    (*node_map_ptr)[shape] = const_node_idx;
+    name_shape = RegisterNodeWithUniqueName(shape, node_map_ptr);
     onnx::NodeProto *node_proto = graph_proto->add_node();
-    name_shape = std::to_string(const_node_idx);
     node_proto->add_output(name_shape);
     node_proto->set_op_type("Constant");
     onnx::AttributeProto *attr_proto = node_proto->add_attribute();
@@ -1563,18 +1862,17 @@ void OnnxExporter::ExportPrimExpandDims(const FuncGraphPtr &, const CNodePtr &no
     MS_LOG(EXCEPTION) << "Need to insert op convert variable from tuple to tensor for " << name;
   }
 
-  auto node_idx = AllocateNodeIndex();
-  (*node_map_ptr)[node] = node_idx;
+  auto node_name = RegisterNodeWithUniqueName(node, node_map_ptr);
   onnx::NodeProto *node_proto = graph_proto->add_node();
   node_proto->set_op_type("Reshape");
-  node_proto->add_output(std::to_string(node_idx));
+  node_proto->add_output(node_name);
   node_proto->add_input(input_x);
   node_proto->add_input(name_shape);
 }
 
 // MindSpore BatchMatMul -> ONNX Transpose + MatMul
 void OnnxExporter::ExportPrimBatchMatMul(const FuncGraphPtr &, const CNodePtr &node,
-                                         std::map<AnfNodePtr, size_t> *node_map_ptr,
+                                         std::map<AnfNodePtr, std::string> *node_map_ptr,
                                          onnx::GraphProto *const graph_proto) {
   auto input_x = GetNodeInputName(node->input(kOneNum), node_map_ptr, graph_proto);
   auto input_y = GetNodeInputName(node->input(kTwoNum), node_map_ptr, graph_proto);
@@ -1590,10 +1888,10 @@ void OnnxExporter::ExportPrimBatchMatMul(const FuncGraphPtr &, const CNodePtr &n
   if (transpose_a) {
     auto input_x_shape = dyn_cast<abstract::Shape>(node->input(kOneNum)->Shape());
     // Add Transpose node after input_x of BatchMatMul
-    auto transpose_input_x_index = AllocateNodeIndex();
+    transpose_input_x_name = GenerateUniqueName();
     onnx::NodeProto *transpose_inputx_node_proto = graph_proto->add_node();
     transpose_inputx_node_proto->add_input(input_x);
-    transpose_inputx_node_proto->add_output(std::to_string(transpose_input_x_index));
+    transpose_inputx_node_proto->add_output(transpose_input_x_name);
     transpose_inputx_node_proto->set_op_type(prim::kPrimTranspose->name());
     onnx::AttributeProto *attr_proto = transpose_inputx_node_proto->add_attribute();
     attr_proto->set_name("perm");
@@ -1603,15 +1901,14 @@ void OnnxExporter::ExportPrimBatchMatMul(const FuncGraphPtr &, const CNodePtr &n
     }
     attr_proto->add_ints(SizeToLong(input_x_shape->shape().size()) - IntToLong(kOneNum));
     attr_proto->add_ints(SizeToLong(input_x_shape->shape().size()) - IntToLong(kTwoNum));
-    transpose_input_x_name = std::to_string(transpose_input_x_index);
   }
   if (transpose_b) {
     auto input_y_shape = dyn_cast<abstract::Shape>(node->input(kTwoNum)->Shape());
     // Add Transpose node after input_y of BatchMatMul
-    auto transpose_input_y_index = AllocateNodeIndex();
+    transpose_input_y_name = GenerateUniqueName();
     onnx::NodeProto *transpose_inputy_node_proto = graph_proto->add_node();
     transpose_inputy_node_proto->add_input(input_y);
-    transpose_inputy_node_proto->add_output(std::to_string(transpose_input_y_index));
+    transpose_inputy_node_proto->add_output(transpose_input_y_name);
     transpose_inputy_node_proto->set_op_type(prim::kPrimTranspose->name());
     onnx::AttributeProto *attr_proto = transpose_inputy_node_proto->add_attribute();
     attr_proto->set_name("perm");
@@ -1621,15 +1918,13 @@ void OnnxExporter::ExportPrimBatchMatMul(const FuncGraphPtr &, const CNodePtr &n
     }
     attr_proto->add_ints(SizeToLong(input_y_shape->shape().size()) - IntToLong(kOneNum));
     attr_proto->add_ints(SizeToLong(input_y_shape->shape().size()) - IntToLong(kTwoNum));
-    transpose_input_y_name = std::to_string(transpose_input_y_index);
   }
 
-  auto node_idx = AllocateNodeIndex();
-  (*node_map_ptr)[node] = node_idx;
+  auto node_name = RegisterNodeWithUniqueName(node, node_map_ptr);
   onnx::NodeProto *node_proto = graph_proto->add_node();
   node_proto->set_op_type("MatMul");
-  node_proto->add_output(std::to_string(node_idx));
-  node_proto->set_name(std::to_string(node_idx) + "MatMul");
+  node_proto->add_output(node_name);
+  node_proto->set_name(node_name + "MatMul");
   if (transpose_a) {
     node_proto->add_input(transpose_input_x_name);
   } else {
@@ -1644,60 +1939,58 @@ void OnnxExporter::ExportPrimBatchMatMul(const FuncGraphPtr &, const CNodePtr &n
 
 // MindSpore GeLU -> ONNX 0.5 * X * (1.0 + tanh((sqrt(2/pi) * (x + 0.044715 * pow(x, 3)))))
 void OnnxExporter::ExportPrimGeLU(const FuncGraphPtr &, const CNodePtr &node,
-                                  std::map<AnfNodePtr, size_t> *node_map_ptr, onnx::GraphProto *const graph_proto) {
+                                  std::map<AnfNodePtr, std::string> *node_map_ptr,
+                                  onnx::GraphProto *const graph_proto) {
   auto input_x = GetNodeInputName(node->input(kOneNum), node_map_ptr, graph_proto);
   auto onnx_type = GetOutputType(node->input(kOneNum));
 
   // Add pow node
-  auto pow_name = std::to_string(AllocateNodeIndex());
+  auto pow_name = GenerateUniqueName();
   auto exp_node_name = pow_name + "exponent_initializer";
   AddFloatTensor1DInitializer(exp_node_name, {3.0}, onnx_type, graph_proto);
   AddOp("Pow", {input_x, exp_node_name}, {pow_name}, graph_proto);
 
   // Add first Mul Node
-  auto fmul_name = std::to_string(AllocateNodeIndex());
+  auto fmul_name = GenerateUniqueName();
   auto fmul_input_node_name = fmul_name + "input_y_for_mul_initializer";
   AddFloatTensor1DInitializer(fmul_input_node_name, {0.044715}, onnx_type, graph_proto);
   AddOp("Mul", {pow_name, fmul_input_node_name}, {fmul_name}, graph_proto);
 
   // Add first Add node
-  auto fadd_name = std::to_string(AllocateNodeIndex());
+  auto fadd_name = GenerateUniqueName();
   AddOp("Add", {input_x, fmul_name}, {fadd_name}, graph_proto);
 
   // Add second Mul Node
-  auto smul_name = std::to_string(AllocateNodeIndex());
+  auto smul_name = GenerateUniqueName();
   auto smul_input_node_name = smul_name + "input_y_for_smul_initializer";
   AddFloatTensor1DInitializer(smul_input_node_name, {0.7978845608}, onnx_type, graph_proto);
   AddOp("Mul", {fadd_name, smul_input_node_name}, {smul_name}, graph_proto);
 
   // Add tanh node
-  auto tanh_name = std::to_string(AllocateNodeIndex());
+  auto tanh_name = GenerateUniqueName();
   AddOp("Tanh", {smul_name}, {tanh_name}, graph_proto);
 
   // Add second Add node
-  auto sadd_name = std::to_string(AllocateNodeIndex());
+  auto sadd_name = GenerateUniqueName();
   auto sadd_input_node_name = sadd_name + "input_y_for_sadd_initializer";
   AddFloatTensor1DInitializer(sadd_input_node_name, {1.0}, onnx_type, graph_proto);
   AddOp("Add", {tanh_name, sadd_input_node_name}, {sadd_name}, graph_proto);
 
   // Add third Mul Node
-  auto tmul_name = std::to_string(AllocateNodeIndex());
+  auto tmul_name = GenerateUniqueName();
   auto tmul_input_node_name = tmul_name + "input_y_for_tmul_initializer";
   AddFloatTensor1DInitializer(tmul_input_node_name, {0.5}, onnx_type, graph_proto);
   AddOp("Mul", {sadd_name, tmul_input_node_name}, {tmul_name}, graph_proto);
 
   // Add fourth Mul Node
-  auto fomul_node_idx = AllocateNodeIndex();
-  auto fomul_node_name = std::to_string(fomul_node_idx);
+  auto fomul_node_name = RegisterNodeWithUniqueName(node, node_map_ptr);
   AddOp("Mul", {input_x, tmul_name}, {fomul_node_name}, graph_proto);
-
-  (*node_map_ptr)[node] = fomul_node_idx;
 }
 
 void OnnxExporter::ExportPrimConcat(const FuncGraphPtr &, const CNodePtr &node,
-                                    std::map<AnfNodePtr, size_t> *node_map_ptr, onnx::GraphProto *const graph_proto) {
-  auto node_idx = AllocateNodeIndex();
-  (*node_map_ptr)[node] = node_idx;
+                                    std::map<AnfNodePtr, std::string> *node_map_ptr,
+                                    onnx::GraphProto *const graph_proto) {
+  auto node_name = RegisterNodeWithUniqueName(node, node_map_ptr);
 
   // Get inputs first: otherwise if an input is a constant, topological order will break
   auto input_node = node->input(kOneNum)->cast<CNodePtr>();
@@ -1712,19 +2005,19 @@ void OnnxExporter::ExportPrimConcat(const FuncGraphPtr &, const CNodePtr &node,
     input_names.push_back(input_data);
   }
 
-  AddConcatOp(input_names, std::to_string(node_idx), GetOpAttribute<int64_t>(node, "axis"), graph_proto);
+  AddConcatOp(input_names, node_name, GetOpAttribute<int64_t>(node, "axis"), graph_proto);
 }
 
 void OnnxExporter::ExportPrimCast(const FuncGraphPtr &, const CNodePtr &node,
-                                  std::map<AnfNodePtr, size_t> *node_map_ptr, onnx::GraphProto *const graph_proto) {
+                                  std::map<AnfNodePtr, std::string> *node_map_ptr,
+                                  onnx::GraphProto *const graph_proto) {
   auto input_data = GetNodeInputName(node->input(kOneNum), node_map_ptr, graph_proto);
   auto input_type = node->input(kTwoNum);
 
-  auto node_idx = AllocateNodeIndex();
-  (*node_map_ptr)[node] = node_idx;
+  auto node_name = RegisterNodeWithUniqueName(node, node_map_ptr);
   onnx::NodeProto *node_proto = graph_proto->add_node();
   node_proto->set_op_type(prim::kPrimCast->name());
-  node_proto->add_output(std::to_string(node_idx));
+  node_proto->add_output(node_name);
   node_proto->add_input(input_data);
 
   if (input_type->isa<ValueNode>()) {
@@ -1741,7 +2034,8 @@ void OnnxExporter::ExportPrimCast(const FuncGraphPtr &, const CNodePtr &node,
 }
 
 void OnnxExporter::ExportPrimPReLU(const FuncGraphPtr &, const CNodePtr &node,
-                                   std::map<AnfNodePtr, size_t> *node_map_ptr, onnx::GraphProto *const graph_proto) {
+                                   std::map<AnfNodePtr, std::string> *node_map_ptr,
+                                   onnx::GraphProto *const graph_proto) {
   auto input_x = GetNodeInputName(node->input(kOneNum), node_map_ptr, graph_proto);
   auto input_slope = GetNodeInputName(node->input(kTwoNum), node_map_ptr, graph_proto);
 
@@ -1752,10 +2046,10 @@ void OnnxExporter::ExportPrimPReLU(const FuncGraphPtr &, const CNodePtr &node,
 
   // format of x is NCHW, input format is NCHW, if length of input_slope is 1, insert Unsqueeze [1,2]
   if (x_shape->shape().size() == kFourNum && slope_shape->shape().size() == kOneNum) {
-    auto node_idx = AllocateNodeIndex();
+    auto node_name = GenerateUniqueName();
     onnx::NodeProto *node_proto = graph_proto->add_node();
     node_proto->set_op_type("Unsqueeze");
-    node_proto->add_output(std::to_string(node_idx));
+    node_proto->add_output(node_name);
 
     onnx::AttributeProto *attr_proto = node_proto->add_attribute();
     attr_proto->set_type(onnx::AttributeProto_AttributeType_INTS);
@@ -1764,23 +2058,21 @@ void OnnxExporter::ExportPrimPReLU(const FuncGraphPtr &, const CNodePtr &node,
     attr_proto->add_ints(kTwoNum);
 
     node_proto->add_input(input_slope);
-    input_slope = std::to_string(node_idx);
+    input_slope = node_name;
   }
 
-  auto node_idx = AllocateNodeIndex();
-  (*node_map_ptr)[node] = node_idx;
+  auto node_name = RegisterNodeWithUniqueName(node, node_map_ptr);
   onnx::NodeProto *node_proto = graph_proto->add_node();
   node_proto->set_op_type("PRelu");
-  node_proto->add_output(std::to_string(node_idx));
+  node_proto->add_output(node_name);
   node_proto->add_input(input_x);
   node_proto->add_input(input_slope);
 }
 
 void OnnxExporter::ExportPrimReLU6(const FuncGraphPtr &, const CNodePtr &node,
-                                   std::map<AnfNodePtr, size_t> *node_map_ptr, onnx::GraphProto *const graph_proto) {
-  auto node_idx = AllocateNodeIndex();
-  auto node_name = std::to_string(node_idx);
-  (*node_map_ptr)[node] = node_idx;
+                                   std::map<AnfNodePtr, std::string> *node_map_ptr,
+                                   onnx::GraphProto *const graph_proto) {
+  auto node_name = RegisterNodeWithUniqueName(node, node_map_ptr);
 
   auto input_x_name = GetNodeInputName(node->input(kOneNum), node_map_ptr, graph_proto);
   auto onnx_input_type = GetOutputType(node->input(kOneNum));
@@ -1788,7 +2080,7 @@ void OnnxExporter::ExportPrimReLU6(const FuncGraphPtr &, const CNodePtr &node,
 }
 
 void OnnxExporter::ExportPrimDepthwiseConv2d(const FuncGraphPtr &, const CNodePtr &node,
-                                             std::map<AnfNodePtr, size_t> *node_map_ptr,
+                                             std::map<AnfNodePtr, std::string> *node_map_ptr,
                                              onnx::GraphProto *const graph_proto) {
   auto input_x = GetNodeInputName(node->input(kOneNum), node_map_ptr, graph_proto);
   auto input_w = GetNodeInputName(node->input(kTwoNum), node_map_ptr, graph_proto);
@@ -1803,9 +2095,9 @@ void OnnxExporter::ExportPrimDepthwiseConv2d(const FuncGraphPtr &, const CNodePt
     MS_LOG(EXCEPTION) << "DepthwiseConv2d weight shape[0] != 1 and shape[1] != 1, cannot reshape";
   }
   // create w_shape constant node
-  auto node_idx = AllocateNodeIndex();
+  auto node_name = GenerateUniqueName();
   onnx::NodeProto *node_proto = graph_proto->add_node();
-  std::string name_w_shape = std::to_string(node_idx);
+  auto name_w_shape = node_name;
   node_proto->add_output(name_w_shape);
   node_proto->set_op_type("Constant");
   // create Value Tensor
@@ -1822,22 +2114,21 @@ void OnnxExporter::ExportPrimDepthwiseConv2d(const FuncGraphPtr &, const CNodePt
   tensor_proto->add_int64_data(w_shape->shape()[kThreeNum]);
 
   // add reshape node
-  node_idx = AllocateNodeIndex();
+  node_name = GenerateUniqueName();
   node_proto = graph_proto->add_node();
   node_proto->set_op_type(prim::kPrimReshape->name());
   node_proto->add_input(input_w);
   node_proto->add_input(name_w_shape);
-  input_w = std::to_string(node_idx);
+  input_w = node_name;
   node_proto->add_output(input_w);
 
   // add conv node
-  node_idx = AllocateNodeIndex();
-  (*node_map_ptr)[node] = node_idx;
+  node_name = RegisterNodeWithUniqueName(node, node_map_ptr);
   node_proto = graph_proto->add_node();
   node_proto->set_op_type("Conv");
   node_proto->add_input(input_x);
   node_proto->add_input(input_w);
-  node_proto->add_output(std::to_string(node_idx));
+  node_proto->add_output(node_name);
   // set attributes
   AnfNodePtr op = node->input(0);
   auto op_value = dyn_cast<ValueNode>(op);
@@ -1879,15 +2170,14 @@ void OnnxExporter::ExportPrimDepthwiseConv2d(const FuncGraphPtr &, const CNodePt
 }
 
 void OnnxExporter::ExportPrimTile(const FuncGraphPtr &, const CNodePtr &node,
-                                  std::map<AnfNodePtr, size_t> *node_map_ptr, onnx::GraphProto *const graph_proto) {
+                                  std::map<AnfNodePtr, std::string> *node_map_ptr,
+                                  onnx::GraphProto *const graph_proto) {
   auto name_x = GetNodeInputName(node->input(kOneNum), node_map_ptr, graph_proto);
   auto multiples = node->input(kTwoNum);
   std::string name_multiples;
   if (multiples->isa<ValueNode>()) {
-    auto const_node_idx = AllocateNodeIndex();
-    (*node_map_ptr)[multiples] = const_node_idx;
     onnx::NodeProto *node_proto = graph_proto->add_node();
-    name_multiples = std::to_string(const_node_idx);
+    name_multiples = RegisterNodeWithUniqueName(multiples, node_map_ptr);
     node_proto->add_output(name_multiples);
     node_proto->set_op_type("Constant");
     onnx::AttributeProto *attr_proto = node_proto->add_attribute();
@@ -1899,22 +2189,20 @@ void OnnxExporter::ExportPrimTile(const FuncGraphPtr &, const CNodePtr &node,
     MS_LOG(EXCEPTION) << "Need to insert op convert variable from tuple to tensor for Tile.";
   }
 
-  auto node_idx = AllocateNodeIndex();
-  (*node_map_ptr)[node] = node_idx;
+  auto node_name = RegisterNodeWithUniqueName(node, node_map_ptr);
   onnx::NodeProto *node_proto = graph_proto->add_node();
   node_proto->set_op_type("Tile");
-  node_proto->add_output(std::to_string(node_idx));
+  node_proto->add_output(node_name);
   node_proto->add_input(name_x);
   node_proto->add_input(name_multiples);
 }
 
 void OnnxExporter::ExportPrimSquare(const FuncGraphPtr &, const CNodePtr &node,
-                                    std::map<AnfNodePtr, size_t> *node_map_ptr, onnx::GraphProto *const graph_proto) {
+                                    std::map<AnfNodePtr, std::string> *node_map_ptr,
+                                    onnx::GraphProto *const graph_proto) {
   auto name_x = GetNodeInputName(node->input(kOneNum), node_map_ptr, graph_proto);
-  std::string name_exponent;
-  auto const_node_idx = AllocateNodeIndex();
+  auto name_exponent = GenerateUniqueName();
   onnx::NodeProto *node_proto_exp = graph_proto->add_node();
-  name_exponent = std::to_string(const_node_idx);
   node_proto_exp->add_output(name_exponent);
 
   node_proto_exp->set_op_type("Constant");
@@ -1928,25 +2216,24 @@ void OnnxExporter::ExportPrimSquare(const FuncGraphPtr &, const CNodePtr &node,
   tensor_proto->set_data_type(GetOnnxDataType(kNumberTypeFloat32));
   tensor_proto->add_float_data(exponent_value);
 
-  auto node_idx = AllocateNodeIndex();
-  (*node_map_ptr)[node] = node_idx;
+  auto node_name = RegisterNodeWithUniqueName(node, node_map_ptr);
   onnx::NodeProto *node_proto = graph_proto->add_node();
   node_proto->set_op_type("Pow");
-  node_proto->add_output(std::to_string(node_idx));
+  node_proto->add_output(node_name);
   node_proto->add_input(name_x);
   node_proto->add_input(name_exponent);
 }
 
 void OnnxExporter::ExportPrimGatherV2(const FuncGraphPtr &, const CNodePtr &node,
-                                      std::map<AnfNodePtr, size_t> *node_map_ptr, onnx::GraphProto *const graph_proto) {
+                                      std::map<AnfNodePtr, std::string> *node_map_ptr,
+                                      onnx::GraphProto *const graph_proto) {
   auto name_x = GetNodeInputName(node->input(kOneNum), node_map_ptr, graph_proto);
   auto name_indices = GetNodeInputName(node->input(kTwoNum), node_map_ptr, graph_proto);
   auto axis = node->input(kThreeNum)->cast<ValueNodePtr>()->value();
-  auto node_idx = AllocateNodeIndex();
-  (*node_map_ptr)[node] = node_idx;
+  auto node_name = RegisterNodeWithUniqueName(node, node_map_ptr);
   onnx::NodeProto *node_proto = graph_proto->add_node();
   node_proto->set_op_type("Gather");
-  node_proto->add_output(std::to_string(node_idx));
+  node_proto->add_output(node_name);
   node_proto->add_input(name_x);
   node_proto->add_input(name_indices);
   onnx::AttributeProto *attr_proto = node_proto->add_attribute();
@@ -1966,29 +2253,27 @@ void OnnxExporter::ExportPrimGatherV2(const FuncGraphPtr &, const CNodePtr &node
   See OnnxExporter::ExportPrimTopK for a usage example
 */
 void OnnxExporter::ExportPrimTupleGetItem(const FuncGraphPtr &, const CNodePtr &node,
-                                          std::map<AnfNodePtr, size_t> *node_map_ptr,
+                                          std::map<AnfNodePtr, std::string> *node_map_ptr,
                                           onnx::GraphProto *const graph_proto) {
   auto index = GetInt64Value(node->input(kTwoNum));
 
   auto input_node_name = GetNodeInputName(node->input(kOneNum), node_map_ptr, graph_proto);
   auto input_name = MakeOutputName(input_node_name, index);
 
-  auto node_idx = AllocateNodeIndex();
-  (*node_map_ptr)[node] = node_idx;
+  auto node_name = RegisterNodeWithUniqueName(node, node_map_ptr);
 
   onnx::NodeProto *node_proto = graph_proto->add_node();
   node_proto->set_op_type("Identity");
   node_proto->add_input(input_name);
-  node_proto->add_output(std::to_string(node_idx));
+  node_proto->add_output(node_name);
 }
 
 void OnnxExporter::ExportPrimTopK(const FuncGraphPtr &, const CNodePtr &node,
-                                  std::map<AnfNodePtr, size_t> *node_map_ptr, onnx::GraphProto *const graph_proto) {
+                                  std::map<AnfNodePtr, std::string> *node_map_ptr,
+                                  onnx::GraphProto *const graph_proto) {
   auto x_input_name = GetNodeInputName(node->input(kOneNum), node_map_ptr, graph_proto);
 
-  auto node_idx = AllocateNodeIndex();
-  auto node_name = std::to_string(node_idx);
-  (*node_map_ptr)[node] = node_idx;
+  auto node_name = RegisterNodeWithUniqueName(node, node_map_ptr);
 
   auto k_input_name = node_name + "k_initializer";
   auto k = GetInt64Value(node->input(kTwoNum));
@@ -2013,11 +2298,9 @@ void OnnxExporter::ExportPrimTopK(const FuncGraphPtr &, const CNodePtr &node,
 
 // Based on mindspore/ccsrc/backend/kernel_compiler/cpu/boundingbox_decode_cpu_kernel.cc
 void OnnxExporter::ExportPrimBoundingBoxDecode(const FuncGraphPtr &, const CNodePtr &node,
-                                               std::map<AnfNodePtr, size_t> *node_map_ptr,
+                                               std::map<AnfNodePtr, std::string> *node_map_ptr,
                                                onnx::GraphProto *const graph_proto) {
-  auto node_idx = AllocateNodeIndex();
-  auto node_name = std::to_string(node_idx);
-  (*node_map_ptr)[node] = node_idx;
+  auto node_name = RegisterNodeWithUniqueName(node, node_map_ptr);
 
   auto anchor_bbox_input_name = GetNodeInputName(node->input(kOneNum), node_map_ptr, graph_proto);
   auto deltas_input_name = GetNodeInputName(node->input(kTwoNum), node_map_ptr, graph_proto);
@@ -2092,11 +2375,9 @@ void OnnxExporter::ExportPrimBoundingBoxDecode(const FuncGraphPtr &, const CNode
 }
 
 void OnnxExporter::ExportPrimNMSWithMask(const FuncGraphPtr &, const CNodePtr &node,
-                                         std::map<AnfNodePtr, size_t> *node_map_ptr,
+                                         std::map<AnfNodePtr, std::string> *node_map_ptr,
                                          onnx::GraphProto *const graph_proto) {
-  auto node_idx = AllocateNodeIndex();
-  auto node_name = std::to_string(node_idx);
-  (*node_map_ptr)[node] = node_idx;
+  auto node_name = RegisterNodeWithUniqueName(node, node_map_ptr);
 
   auto bboxes_input_name = GetNodeInputName(node->input(kOneNum), node_map_ptr, graph_proto);
   auto iou_threshold = GetOpAttribute<float>(node, "iou_threshold");
@@ -2111,7 +2392,7 @@ void OnnxExporter::ExportPrimNMSWithMask(const FuncGraphPtr &, const CNodePtr &n
   auto max_output_boxes_to_squeeze_name = boxes_count_name + "_to_reshape";
   auto input_shape_name = node_name + "input_shape";
   AddOp("Shape", {bboxes_input_name}, {input_shape_name}, graph_proto);
-  AddSliceOp(input_shape_name, max_output_boxes_to_squeeze_name, 0, 1, 0, graph_proto);
+  AddSliceOp(input_shape_name, max_output_boxes_to_squeeze_name, {0}, {1}, {0}, {1}, graph_proto);
   AddReshapeOp(max_output_boxes_to_squeeze_name, boxes_count_name, {}, graph_proto);
 
   auto scores_name = node_name + "scores";
@@ -2120,7 +2401,7 @@ void OnnxExporter::ExportPrimNMSWithMask(const FuncGraphPtr &, const CNodePtr &n
   auto scores_to_flatten_name = scores_name + "_to_reshape";
   auto descending_order_name = node_name + "descending_indices";
   const int BBOX_NUM_EL = 4;
-  AddSliceOp(bboxes_input_name, scores_to_flatten_name, BBOX_NUM_EL, BBOX_NUM_EL + 1, 1, graph_proto);
+  AddSliceOp(bboxes_input_name, scores_to_flatten_name, {BBOX_NUM_EL}, {BBOX_NUM_EL + 1}, {1}, {1}, graph_proto);
   AddReshapeOp(scores_to_flatten_name, flat_scores_name, {-1}, graph_proto);
   AddOp("TopK", {flat_scores_name, max_output_boxes_to_squeeze_name}, {sorted_scores_name, descending_order_name},
         graph_proto);
@@ -2132,7 +2413,7 @@ void OnnxExporter::ExportPrimNMSWithMask(const FuncGraphPtr &, const CNodePtr &n
         graph_proto);  // Output 0: boxes
   auto boxes_name = node_name + "boxes";
   auto boxes_to_reshape_name = boxes_name + "_to_reshape";
-  AddSliceOp(selected_boxes_output_name, boxes_to_reshape_name, 0, BBOX_NUM_EL, 1, graph_proto);
+  AddSliceOp(selected_boxes_output_name, boxes_to_reshape_name, {0}, {BBOX_NUM_EL}, {1}, {1}, graph_proto);
   AddReshapeOp(boxes_to_reshape_name, boxes_name, {1, -1, BBOX_NUM_EL}, graph_proto);
 
   if (onnx_input_type == onnx::TensorProto_DataType_FLOAT16) {
@@ -2156,7 +2437,8 @@ void OnnxExporter::ExportPrimNMSWithMask(const FuncGraphPtr &, const CNodePtr &n
   auto flat_indices_name = node_name + "flat_indices";
   auto flat_indices_to_squeeze_name = flat_indices_name + "__reshape";
   const int BOX_INDEX_POS = 2;
-  AddSliceOp(selected_indices_name, flat_indices_to_squeeze_name, BOX_INDEX_POS, BOX_INDEX_POS + 1, 1, graph_proto);
+  AddSliceOp(selected_indices_name, flat_indices_to_squeeze_name, {BOX_INDEX_POS}, {BOX_INDEX_POS + 1}, {1}, {1},
+             graph_proto);
   AddReshapeOp(flat_indices_to_squeeze_name, flat_indices_name, {-1}, graph_proto);
 
   auto zero_name = node_name + "zero_initializer";
@@ -2194,10 +2476,9 @@ void OnnxExporter::ExportPrimNMSWithMask(const FuncGraphPtr &, const CNodePtr &n
 }
 
 void OnnxExporter::ExportPrimSplit(const FuncGraphPtr &, const CNodePtr &node,
-                                   std::map<AnfNodePtr, size_t> *node_map_ptr, onnx::GraphProto *const graph_proto) {
-  auto node_idx = AllocateNodeIndex();
-  auto node_name = std::to_string(node_idx);
-  (*node_map_ptr)[node] = node_idx;
+                                   std::map<AnfNodePtr, std::string> *node_map_ptr,
+                                   onnx::GraphProto *const graph_proto) {
+  auto node_name = RegisterNodeWithUniqueName(node, node_map_ptr);
   auto input_name = GetNodeInputName(node->input(kOneNum), node_map_ptr, graph_proto);
 
   auto axis = GetOpAttribute<int64_t>(node, "axis");
@@ -2241,10 +2522,9 @@ void OnnxExporter::ExportPrimSplit(const FuncGraphPtr &, const CNodePtr &node,
     * MS has two ROI end modes, implemented with pre-processing
  */
 void OnnxExporter::ExportPrimROIAlign(const FuncGraphPtr &, const CNodePtr &node,
-                                      std::map<AnfNodePtr, size_t> *node_map_ptr, onnx::GraphProto *const graph_proto) {
-  auto node_idx = AllocateNodeIndex();
-  auto node_name = std::to_string(node_idx);
-  (*node_map_ptr)[node] = node_idx;
+                                      std::map<AnfNodePtr, std::string> *node_map_ptr,
+                                      onnx::GraphProto *const graph_proto) {
+  auto node_name = RegisterNodeWithUniqueName(node, node_map_ptr);
   auto features_input_name = GetNodeInputName(node->input(kOneNum), node_map_ptr, graph_proto);
   auto rois_input_name = GetNodeInputName(node->input(kTwoNum), node_map_ptr, graph_proto);
   auto onnx_input_type = GetOutputType(node->input(kOneNum));
@@ -2305,10 +2585,9 @@ void OnnxExporter::ExportPrimROIAlign(const FuncGraphPtr &, const CNodePtr &node
 }
 
 void OnnxExporter::ExportPrimSlice(const FuncGraphPtr &, const CNodePtr &node,
-                                   std::map<AnfNodePtr, size_t> *node_map_ptr, onnx::GraphProto *const graph_proto) {
-  auto node_idx = AllocateNodeIndex();
-  auto node_name = std::to_string(node_idx);
-  (*node_map_ptr)[node] = node_idx;
+                                   std::map<AnfNodePtr, std::string> *node_map_ptr,
+                                   onnx::GraphProto *const graph_proto) {
+  auto node_name = RegisterNodeWithUniqueName(node, node_map_ptr);
   auto input_x_name = GetNodeInputName(node->input(kOneNum), node_map_ptr, graph_proto);
   auto begin_input_name = GetNodeInputName(node->input(kTwoNum), node_map_ptr, graph_proto);
   auto size_input_name = GetNodeInputName(node->input(kThreeNum), node_map_ptr, graph_proto);
@@ -2319,10 +2598,9 @@ void OnnxExporter::ExportPrimSlice(const FuncGraphPtr &, const CNodePtr &node,
 }
 
 void OnnxExporter::ExportPrimOnesLike(const FuncGraphPtr &, const CNodePtr &node,
-                                      std::map<AnfNodePtr, size_t> *node_map_ptr, onnx::GraphProto *const graph_proto) {
-  auto node_idx = AllocateNodeIndex();
-  auto node_name = std::to_string(node_idx);
-  (*node_map_ptr)[node] = node_idx;
+                                      std::map<AnfNodePtr, std::string> *node_map_ptr,
+                                      onnx::GraphProto *const graph_proto) {
+  auto node_name = RegisterNodeWithUniqueName(node, node_map_ptr);
   auto input_x_name = GetNodeInputName(node->input(kOneNum), node_map_ptr, graph_proto);
 
   auto shape_name = node_name + "shape";
@@ -2356,11 +2634,9 @@ void OnnxExporter::ExportPrimOnesLike(const FuncGraphPtr &, const CNodePtr &node
 }
 
 void OnnxExporter::ExportPrimArgMaxWithValue(const FuncGraphPtr &, const CNodePtr &node,
-                                             std::map<AnfNodePtr, size_t> *node_map_ptr,
+                                             std::map<AnfNodePtr, std::string> *node_map_ptr,
                                              onnx::GraphProto *const graph_proto) {
-  auto node_idx = AllocateNodeIndex();
-  auto node_name = std::to_string(node_idx);
-  (*node_map_ptr)[node] = node_idx;
+  auto node_name = RegisterNodeWithUniqueName(node, node_map_ptr);
   auto input_x_name = GetNodeInputName(node->input(kOneNum), node_map_ptr, graph_proto);
   auto axis = GetOpAttribute<int64_t>(node, "axis");
   auto keep_dims = GetOpAttribute<bool>(node, "keep_dims");
@@ -2388,10 +2664,9 @@ void OnnxExporter::ExportPrimArgMaxWithValue(const FuncGraphPtr &, const CNodePt
 }
 
 void OnnxExporter::ExportPrimOneHot(const FuncGraphPtr &, const CNodePtr &node,
-                                    std::map<AnfNodePtr, size_t> *node_map_ptr, onnx::GraphProto *const graph_proto) {
-  auto node_idx = AllocateNodeIndex();
-  auto node_name = std::to_string(node_idx);
-  (*node_map_ptr)[node] = node_idx;
+                                    std::map<AnfNodePtr, std::string> *node_map_ptr,
+                                    onnx::GraphProto *const graph_proto) {
+  auto node_name = RegisterNodeWithUniqueName(node, node_map_ptr);
   auto indices_input_name = GetNodeInputName(node->input(kOneNum), node_map_ptr, graph_proto);
   auto depth_input_name = GetNodeInputName(node->input(kTwoNum), node_map_ptr, graph_proto);
   auto on_input_name = GetNodeInputName(node->input(kThreeNum), node_map_ptr, graph_proto);
@@ -2430,16 +2705,16 @@ void OnnxExporter::ExportPrimOneHot(const FuncGraphPtr &, const CNodePtr &node,
            it is not possible to change the output shape in runtime
  */
 void OnnxExporter::PrimConv2DTransposeExportHelper(const CNodePtr &conv_node, const CNodePtr &bias_add_node,
-                                                   std::map<AnfNodePtr, size_t> *node_map_ptr,
+                                                   std::map<AnfNodePtr, std::string> *node_map_ptr,
                                                    onnx::GraphProto *const graph_proto) {
-  auto node_idx = AllocateNodeIndex();
+  std::string node_name;
 
   std::vector<AnfNodePtr> inputs{conv_node->input(kOneNum), conv_node->input(kTwoNum)};
   if (bias_add_node != nullptr) {
     inputs.push_back(bias_add_node->input(kTwoNum));
-    (*node_map_ptr)[bias_add_node] = node_idx;
+    node_name = RegisterNodeWithUniqueName(bias_add_node, node_map_ptr);
   } else {
-    (*node_map_ptr)[conv_node] = node_idx;
+    node_name = RegisterNodeWithUniqueName(conv_node, node_map_ptr);
   }
 
   onnx::NodeProto *node_proto = graph_proto->add_node();
@@ -2447,7 +2722,7 @@ void OnnxExporter::PrimConv2DTransposeExportHelper(const CNodePtr &conv_node, co
   for (const auto &input : inputs) {
     node_proto->add_input(GetNodeInputName(input, node_map_ptr, graph_proto));
   }
-  node_proto->add_output(std::to_string(node_idx));
+  node_proto->add_output(node_name);
 
   auto prim = GetPrimitive(conv_node);
   auto attrs_convert_info =
@@ -2486,17 +2761,15 @@ void OnnxExporter::PrimConv2DTransposeExportHelper(const CNodePtr &conv_node, co
 }
 
 void OnnxExporter::ExportPrimConv2DTranspose(const FuncGraphPtr &, const CNodePtr &node,
-                                             std::map<AnfNodePtr, size_t> *node_map_ptr,
+                                             std::map<AnfNodePtr, std::string> *node_map_ptr,
                                              onnx::GraphProto *graph_proto) {
   PrimConv2DTransposeExportHelper(node, nullptr, node_map_ptr, graph_proto);
 }
 
 void OnnxExporter::ExportPrimGreaterEqual(const FuncGraphPtr &, const CNodePtr &node,
-                                          std::map<AnfNodePtr, size_t> *node_map_ptr,
+                                          std::map<AnfNodePtr, std::string> *node_map_ptr,
                                           onnx::GraphProto *const graph_proto) {
-  auto node_idx = AllocateNodeIndex();
-  auto node_name = std::to_string(node_idx);
-  (*node_map_ptr)[node] = node_idx;
+  auto node_name = RegisterNodeWithUniqueName(node, node_map_ptr);
 
   auto input_x_name = GetNodeInputName(node->input(kOneNum), node_map_ptr, graph_proto);
   auto input_y_name = GetNodeInputName(node->input(kTwoNum), node_map_ptr, graph_proto);
@@ -2507,16 +2780,16 @@ void OnnxExporter::ExportPrimGreaterEqual(const FuncGraphPtr &, const CNodePtr &
 }
 
 void OnnxExporter::ExportPrimSqueeze(const FuncGraphPtr &, const CNodePtr &node,
-                                     std::map<AnfNodePtr, size_t> *node_map_ptr, onnx::GraphProto *const graph_proto) {
-  auto node_idx = AllocateNodeIndex();
-  (*node_map_ptr)[node] = node_idx;
+                                     std::map<AnfNodePtr, std::string> *node_map_ptr,
+                                     onnx::GraphProto *const graph_proto) {
+  auto node_name = RegisterNodeWithUniqueName(node, node_map_ptr);
 
   auto input_name = GetNodeInputName(node->input(kOneNum), node_map_ptr, graph_proto);
 
   onnx::NodeProto *node_proto = graph_proto->add_node();
   node_proto->set_op_type("Squeeze");
   node_proto->add_input(input_name);
-  node_proto->add_output(std::to_string(node_idx));
+  node_proto->add_output(node_name);
 
   auto axes = GetOpAttributePtr<ValueSequence>(node, "axis");
   auto axes_value = GetValue<std::vector<int64_t>>(axes);
@@ -2530,10 +2803,290 @@ void OnnxExporter::ExportPrimSqueeze(const FuncGraphPtr &, const CNodePtr &node,
   }
 }
 
+void MakeLSTMWeight(const std::string &input, const std::string &output, const std::vector<int64_t> &output_shape,
+                    onnx::GraphProto *graph_proto) {
+  auto reshaped_name = output + "__split";
+  AddReshapeOp(input, reshaped_name, output_shape, graph_proto);
+
+  auto split_i_name = output + "__concat_i";
+  auto split_o_name = output + "__concat_o";
+  auto split_f_name = output + "__concat_f";
+  auto split_c_name = output + "__concat_c";
+  int64_t hidden_size = output_shape[kOneNum] / kFourNum;
+  AddSplitOp(reshaped_name, {split_i_name, split_f_name, split_c_name, split_o_name},
+             {hidden_size, hidden_size, hidden_size, hidden_size}, 1, graph_proto);
+
+  AddConcatOp({split_i_name, split_o_name, split_f_name, split_c_name}, output, 1, graph_proto);
+}
+
+void ExportLSTMWeights(const CNodePtr &node, const std::string &node_name, const std::string &weights_name,
+                       onnx::TensorProto_DataType dtype, const std::string &onnx_input_weights_name,
+                       const std::string &onnx_hidden_weights_name, const std::string &onnx_bias_name,
+                       onnx::GraphProto *graph_proto) {
+  auto input_size = GetOpAttribute<int64_t>(node, "input_size");
+  auto hidden_size = GetOpAttribute<int64_t>(node, "hidden_size");
+  auto num_layers = GetOpAttribute<int64_t>(node, "num_layers");
+  auto has_bias = GetOpAttribute<bool>(node, "has_bias");
+  auto bidirectional = GetOpAttribute<bool>(node, "bidirectional");
+  auto num_dir = 1 + bidirectional;
+  auto num_gates = 4;
+  auto gate_size = num_gates * hidden_size;
+
+  if (num_layers != 1) {
+    MS_LOG(EXCEPTION) << "Converter for multilayer LSTM is not implemented";
+  }
+  if (bidirectional) {
+    MS_LOG(EXCEPTION) << "Bidirectional mode for P.LSTM is not implemented";
+  }
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto target_device = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  if (target_device != "CPU" && target_device != "GPU") {
+    MS_LOG(EXCEPTION) << "Unsupported target device: " << target_device;
+  }
+
+  auto input_weights_name = node_name + "_input_weights";
+  auto hidden_weights_name = node_name + "_hidden_weights";
+  auto input_bias_name = node_name + "_input_bias";
+  auto hidden_bias_name = node_name + "_hidden_bias";
+
+  std::vector<int64_t> split_sizes = {input_size * gate_size, hidden_size * gate_size};
+  std::vector<std::string> split_outputs = {input_weights_name, hidden_weights_name};
+  if (has_bias) {
+    if (target_device == "GPU") {
+      split_sizes.insert(split_sizes.end(), {gate_size, gate_size});
+      split_outputs.insert(split_outputs.end(), {input_bias_name, hidden_bias_name});
+    } else if (target_device == "CPU") {
+      split_sizes.push_back(gate_size);
+      split_outputs.push_back(input_bias_name);
+    } else {
+      MS_LOG(EXCEPTION) << "Impossible branch";
+    }
+  }
+  AddSplitOp(weights_name, split_outputs, split_sizes, 0, graph_proto);
+
+  MakeLSTMWeight(input_weights_name, onnx_input_weights_name, {num_dir, gate_size, input_size}, graph_proto);
+  MakeLSTMWeight(hidden_weights_name, onnx_hidden_weights_name, {num_dir, gate_size, hidden_size}, graph_proto);
+  if (has_bias) {
+    auto onnx_input_bias_name = node_name + "_onnx_input_bias";
+    auto onnx_hidden_bias_name = node_name + "_onnx_hidden_bias";
+    if (target_device == "GPU") {
+      MakeLSTMWeight(input_bias_name, onnx_input_bias_name, {num_dir, gate_size}, graph_proto);
+      MakeLSTMWeight(hidden_bias_name, onnx_hidden_bias_name, {num_dir, gate_size}, graph_proto);
+    } else if (target_device == "CPU") {
+      MakeLSTMWeight(input_bias_name, onnx_input_bias_name, {num_dir, gate_size}, graph_proto);
+      auto bias_shape_name = node_name + "_bias_shape";
+      AddOp("Shape", {onnx_input_bias_name}, {bias_shape_name}, graph_proto);
+      onnx::TensorProto *zero_padding = AddConstantOfShapeOp(bias_shape_name, onnx_hidden_bias_name, graph_proto);
+      zero_padding->set_data_type(dtype);
+      if (dtype == onnx::TensorProto_DataType_FLOAT16) {
+        zero_padding->add_int32_data(0);  // float 0 and int 0 have identical representations
+      } else if (dtype == onnx::TensorProto_DataType_FLOAT) {
+        zero_padding->add_float_data(0.0f);
+      } else {
+        MS_LOG(EXCEPTION) << "Unsupported type: " << dtype;
+      }
+    } else {
+      MS_LOG(EXCEPTION) << "Impossible branch";
+    }
+    AddConcatOp({onnx_input_bias_name, onnx_hidden_bias_name}, onnx_bias_name, 1, graph_proto);
+  }
+}
+
+void OnnxExporter::ExportPrimLSTM(const FuncGraphPtr &func_graph, const CNodePtr &node,
+                                  std::map<AnfNodePtr, std::string> *node_map_ptr,
+                                  onnx::GraphProto *const graph_proto) {
+  auto node_name = RegisterNodeWithUniqueName(node, node_map_ptr);
+
+  // MS inputs
+  auto x_input_name = GetNodeInputName(node->input(kOneNum), node_map_ptr, graph_proto);
+  auto init_h_input_name = GetNodeInputName(node->input(kTwoNum), node_map_ptr, graph_proto);
+  auto init_c_input_name = GetNodeInputName(node->input(kThreeNum), node_map_ptr, graph_proto);
+
+  auto hidden_size = GetOpAttribute<int64_t>(node, "hidden_size");
+  auto has_bias = GetOpAttribute<bool>(node, "has_bias");
+  auto bidirectional = GetOpAttribute<bool>(node, "bidirectional");
+  std::string direction = bidirectional ? "bidirectional" : "forward";
+  auto x_input_shape = dyn_cast<abstract::Shape>(node->input(kOneNum)->Shape())->shape();
+  auto seq_len = x_input_shape[0];
+  auto batch_size = x_input_shape[1];
+  auto num_dir = 1 + bidirectional;
+
+  auto weights_name = GetNodeInputName(node->input(kFourNum), node_map_ptr, graph_proto);
+  auto dtype = GetOutputType(node->input(kOneNum));
+  auto onnx_input_weights_name = node_name + "_onnx_input_weights";
+  auto onnx_hidden_weights_name = node_name + "_onnx_hidden_weights";
+  auto onnx_bias_name = node_name + "_onnx_bias";
+
+  ExportLSTMWeights(node, node_name, weights_name, dtype, onnx_input_weights_name, onnx_hidden_weights_name,
+                    onnx_bias_name, graph_proto);
+
+  // Create LSTM node
+  onnx::NodeProto *lstm_node_proto = graph_proto->add_node();
+  lstm_node_proto->set_op_type("LSTM");
+  lstm_node_proto->add_input(x_input_name);
+  lstm_node_proto->add_input(onnx_input_weights_name);
+  lstm_node_proto->add_input(onnx_hidden_weights_name);
+  lstm_node_proto->add_input(has_bias ? onnx_bias_name : "");
+  lstm_node_proto->add_input("");  // seqlens
+  lstm_node_proto->add_input(init_h_input_name);
+  lstm_node_proto->add_input(init_c_input_name);
+
+  auto Y_output_name = node_name + "_Y";
+  lstm_node_proto->add_output(Y_output_name);
+  lstm_node_proto->add_output(MakeOutputName(node_name, kOneNum));
+  lstm_node_proto->add_output(MakeOutputName(node_name, kTwoNum));
+
+  onnx::AttributeProto *hidden_size_proto = lstm_node_proto->add_attribute();
+  hidden_size_proto->set_name("hidden_size");
+  hidden_size_proto->set_type(onnx::AttributeProto_AttributeType_INT);
+  hidden_size_proto->set_i(hidden_size);
+
+  onnx::AttributeProto *direction_proto = lstm_node_proto->add_attribute();
+  direction_proto->set_name("direction");
+  direction_proto->set_type(onnx::AttributeProto_AttributeType_STRING);
+  direction_proto->set_s(direction);
+
+  // Transpose 1st output of the LSTM node
+  onnx::NodeProto *transpose_node_proto = graph_proto->add_node();
+  auto transpose_node_name = node_name + "_Y_transposed";
+  transpose_node_proto->set_name(transpose_node_name);
+  transpose_node_proto->set_op_type("Transpose");
+  transpose_node_proto->add_input(Y_output_name);
+  transpose_node_proto->add_output(transpose_node_name);
+
+  onnx::AttributeProto *perm_proto = transpose_node_proto->add_attribute();
+  perm_proto->set_name("perm");
+  perm_proto->set_type(onnx::AttributeProto_AttributeType_INTS);
+  perm_proto->add_ints(kZeroNum);
+  perm_proto->add_ints(kTwoNum);
+  perm_proto->add_ints(kOneNum);
+  perm_proto->add_ints(kThreeNum);
+
+  // Reshape
+  auto output_name = MakeOutputName(node_name, kZeroNum);
+  AddReshapeOp(transpose_node_name, output_name, {seq_len, batch_size, num_dir * hidden_size}, graph_proto);
+}
+
+void OnnxExporter::ExportPrimReverseV2(const FuncGraphPtr &, const CNodePtr &node,
+                                       std::map<AnfNodePtr, std::string> *node_map_ptr,
+                                       onnx::GraphProto *const graph_proto) {
+  auto output = RegisterNodeWithUniqueName(node, node_map_ptr);
+  auto input = GetNodeInputName(node->input(kOneNum), node_map_ptr, graph_proto);
+
+  auto axes_ptr = GetOpAttributePtr<ValueSequeue>(node, "axis");
+  auto axes_vec = GetValue<std::vector<int64_t>>(axes_ptr);
+  size_t n_axes = axes_vec.size();
+  auto shape = dyn_cast<abstract::Shape>(node->input(kOneNum)->Shape())->shape();
+
+  std::vector<int64_t> starts_vec(n_axes, -1);
+  std::vector<int64_t> ends_vec(n_axes);
+  std::transform(axes_vec.begin(), axes_vec.end(), ends_vec.begin(),
+                 [&shape](int64_t ax) { return -shape.at(ax) - 1; });
+  std::vector<int64_t> steps_vec(n_axes, -1);
+
+  AddSliceOp(input, output, starts_vec, ends_vec, axes_vec, steps_vec, graph_proto);
+}
+
+void OnnxExporter::ExportPrimTensorCopySlices(const FuncGraphPtr &func_graph, const CNodePtr &node,
+                                              std::map<AnfNodePtr, std::string> *node_map_ptr,
+                                              onnx::GraphProto *graph_proto) {
+  auto node_name = RegisterNodeWithUniqueName(node, node_map_ptr);
+
+  auto x_input = node->input(kOneNum);
+  auto value_input = node->input(kTwoNum);
+
+  auto x_input_name = GetNodeInputName(x_input, node_map_ptr, graph_proto);
+  auto value_input_name = GetNodeInputName(value_input, node_map_ptr, graph_proto);
+
+  const auto &x_shape = dyn_cast<abstract::Shape>(x_input->Shape())->shape();
+  const auto &value_shape = dyn_cast<abstract::Shape>(value_input->Shape())->shape();
+
+  auto begin_node = dyn_cast<ValueNode>(node->input(kThreeNum));
+  MS_EXCEPTION_IF_NULL(begin_node);
+  auto begin = GetValue<std::vector<int64_t>>(begin_node->value());
+
+  auto end_node = dyn_cast<ValueNode>(node->input(kFourNum));
+  MS_EXCEPTION_IF_NULL(end_node);
+  auto end = GetValue<std::vector<int64_t>>(end_node->value());
+
+  auto strides_node = dyn_cast<ValueNode>(node->input(kFiveNum));
+  MS_EXCEPTION_IF_NULL(strides_node);
+  auto strides = GetValue<std::vector<int64_t>>(strides_node->value());
+
+  MS_EXCEPTION_IF_CHECK_FAIL(
+    begin.size() == end.size() && end.size() == strides.size() && strides.size() <= x_shape.size(),
+    "Sizes of begin, end, and strides must be equal");
+  // MindSpore only allows contuguous slices of memory
+  // Contiguous slice size follows the pattern: [1, ..., 1, n, :, ..., :]
+  bool found_slice = false;
+  for (size_t i = 0; i < begin.size(); ++i) {
+    int64_t dim = end[i] - begin[i];
+    if (!found_slice && dim != 1) {
+      found_slice = true;
+    } else if (found_slice && dim != x_shape[i]) {
+      MS_LOG(EXCEPTION) << "Slice must be contiguous";
+    }
+  }
+  for (auto stride : strides) {
+    MS_EXCEPTION_IF_CHECK_FAIL(stride == 1, "Slice must be contiguous");
+  }
+
+  size_t flat_begin_index = RavelIndex(begin, x_shape);
+
+  std::vector<int64_t> end_inclusive;
+  std::transform(end.begin(), end.end(), std::back_inserter(end_inclusive), [](auto x) { return x - 1; });
+  std::transform(x_shape.begin() + end.size(), x_shape.end(), std::back_inserter(end_inclusive),
+                 [](auto x) { return x - 1; });
+  size_t flat_end_index = RavelIndex(end_inclusive, x_shape) + 1;
+
+  size_t x_size = std::accumulate(x_shape.begin(), x_shape.end(), 1, std::multiplies<size_t>());
+  size_t value_size = std::accumulate(value_shape.begin(), value_shape.end(), 1, std::multiplies<size_t>());
+  MS_EXCEPTION_IF_CHECK_FAIL(value_size == flat_end_index - flat_begin_index, "Cannot copy 'value' to target slice");
+
+  auto flat_x_name = node_name + "_flat_x";
+  AddReshapeOp(x_input_name, flat_x_name, {-1}, graph_proto);
+  auto begin_slice_name = node_name + "_begin_slice";
+  AddSliceOp(flat_x_name, begin_slice_name, {0}, {static_cast<int64_t>(flat_begin_index)}, {0}, {1}, graph_proto);
+  auto end_slice_name = node_name + "_end_slice";
+  AddSliceOp(flat_x_name, end_slice_name, {static_cast<int64_t>(flat_end_index)}, {static_cast<int64_t>(x_size)}, {0},
+             {1}, graph_proto);
+
+  auto flat_value_name = node_name + "_flat_value";
+  AddReshapeOp(value_input_name, flat_value_name, {-1}, graph_proto);
+
+  auto flat_result_name = node_name + "_flat_result";
+  AddConcatOp({begin_slice_name, flat_value_name, end_slice_name}, flat_result_name, 0, graph_proto);
+  AddReshapeOp(flat_result_name, node_name, x_shape, graph_proto);
+}
+
+void OnnxExporter::ExportPrimStack(const FuncGraphPtr &func_graph, const CNodePtr &node,
+                                   std::map<AnfNodePtr, std::string> *node_map_ptr, onnx::GraphProto *graph_proto) {
+  auto node_name = RegisterNodeWithUniqueName(node, node_map_ptr);
+
+  auto input_name = GetNodeInputName(node->input(kOneNum), node_map_ptr, graph_proto);
+
+  onnx::NodeProto *node_proto = graph_proto->add_node();
+  node_proto->set_name(node_name + "Stack");
+  node_proto->set_op_type("ConcatFromSequence");
+  node_proto->add_input(input_name);
+  node_proto->add_output(node_name);
+
+  onnx::AttributeProto *axis_proto = node_proto->add_attribute();
+  axis_proto->set_name("axis");
+  axis_proto->set_type(onnx::AttributeProto_AttributeType_INT);
+  axis_proto->set_i(GetOpAttribute<int64_t>(node, "axis"));
+
+  onnx::AttributeProto *new_axis_proto = node_proto->add_attribute();
+  new_axis_proto->set_name("new_axis");
+  new_axis_proto->set_type(onnx::AttributeProto_AttributeType_INT);
+  new_axis_proto->set_i(true);
+}
+
 void OnnxExporter::ExportCNode(const FuncGraphPtr &func_graph, const CNodePtr &node,
-                               std::map<AnfNodePtr, size_t> *node_map_ptr, onnx::GraphProto *const graph_proto) {
+                               std::map<AnfNodePtr, std::string> *node_map_ptr, onnx::GraphProto *const graph_proto) {
   using ExportFunc = std::function<void(OnnxExporter *, const FuncGraphPtr &, const CNodePtr &,
-                                        std::map<AnfNodePtr, size_t> *, onnx::GraphProto *const)>;
+                                        std::map<AnfNodePtr, std::string> *, onnx::GraphProto *const)>;
   static std::vector<std::pair<PrimitivePtr, ExportFunc>> export_table = {
     {prim::kPrimReshape, &OnnxExporter::ExportPrimReshape},
     {prim::kPrimReduceMean, &OnnxExporter::ExportPrimReduce},
@@ -2566,6 +3119,10 @@ void OnnxExporter::ExportCNode(const FuncGraphPtr &func_graph, const CNodePtr &n
     {prim::kPrimExpandDims, &OnnxExporter::ExportPrimExpandDims},
     {prim::kPrimBatchMatMul, &OnnxExporter::ExportPrimBatchMatMul},
     {prim::kPrimGeLU, &OnnxExporter::ExportPrimGeLU},
+    {prim::kPrimLstm, &OnnxExporter::ExportPrimLSTM},
+    {prim::kPrimReverseV2, &OnnxExporter::ExportPrimReverseV2},
+    {prim::kPrimTensorCopySlices, &OnnxExporter::ExportPrimTensorCopySlices},
+    {prim::kPrimStack, &OnnxExporter::ExportPrimStack},
   };
 
   auto iter = std::find_if(export_table.begin(), export_table.end(),
@@ -2588,16 +3145,115 @@ void OnnxExporter::ExportCNode(const FuncGraphPtr &func_graph, const CNodePtr &n
       op_inputs.push_back(inputs[i]);
     }
   }
-  auto op_value = dyn_cast<ValueNode>(op);
-  if (op_value == nullptr) {
+
+  if (!op->isa<ValueNode>()) {
     MS_LOG(EXCEPTION) << "Need to support node op type " << op->type_name();
   }
-  auto prim = dyn_cast<Primitive>(op_value->value());
-  if (prim == nullptr) {
-    MS_LOG(EXCEPTION) << "Need to support node op type " << op_value->value()->type_name();
+
+  auto op_value = dyn_cast<ValueNode>(op)->value();
+  if (op_value->isa<Primitive>()) {
+    auto prim = dyn_cast<Primitive>(op_value);
+    (*node_map_ptr)[node] = ExportPrimitive(func_graph, node_map_ptr, prim, op_inputs, graph_proto);
+  } else if (while_loop_export::IsControlSubgraph(op_value)) {
+    ExportWhileLoop(node, node_map_ptr, graph_proto);
+  } else {
+    MS_LOG(EXCEPTION) << "Need to support node op value type " << op_value->type_name();
+  }
+}
+
+void OnnxExporter::ExportWhileLoop(const CNodePtr &start_node, std::map<AnfNodePtr, std::string> *node_map_ptr,
+                                   onnx::GraphProto *graph_proto) {
+  auto node_name = RegisterNodeWithUniqueName(start_node, node_map_ptr);
+  auto loop_parts = while_loop_export::MatchGraph(start_node);
+
+  // 1. Make Loop op
+
+  onnx::NodeProto *loop_proto = graph_proto->add_node();
+  loop_proto->set_op_type("Loop");
+
+  auto loop_count_name = node_name + "_M";
+  const auto &loop_counter_params = loop_parts.loop_condition_info;
+  int64_t loop_count = (loop_counter_params.end - loop_counter_params.begin) / loop_counter_params.step;
+  onnx::TensorProto *loop_count_proto = graph_proto->add_initializer();
+  loop_count_proto->set_name(loop_count_name);
+  loop_count_proto->set_data_type(onnx::TensorProto_DataType_INT64);
+  loop_count_proto->add_int64_data(loop_count);
+
+  auto loop_cond_name = node_name + "_cond";
+  auto *cond_value = graph_proto->add_initializer();
+  cond_value->set_name(loop_cond_name);
+  cond_value->set_data_type(onnx::TensorProto_DataType_BOOL);
+  cond_value->add_int32_data(true);
+
+  loop_proto->add_input(loop_count_name);
+  loop_proto->add_input(loop_cond_name);
+  for (const auto &[loop_i, control_i] : loop_parts.used_loop_to_control_param_indices) {
+    auto name = GetNodeInputName(start_node->input(control_i + 1), node_map_ptr, graph_proto);
+    loop_proto->add_input(name);
+    loop_proto->add_output(MakeOutputName(node_name + "_loop", loop_i));
   }
 
-  (*node_map_ptr)[node] = ExportPrimitive(func_graph, node_map_ptr, prim, op_inputs, graph_proto);
+  onnx::AttributeProto *subgraph_attr = loop_proto->add_attribute();
+  subgraph_attr->set_type(onnx::AttributeProto_AttributeType_GRAPH);
+  subgraph_attr->set_name("body");
+  onnx::GraphProto *loop_subgraph_proto = subgraph_attr->mutable_g();
+
+  // 2. Create subgraph for loop body
+
+  auto subgraph_name = loop_parts.loop_subgraph->ToString();
+  auto subgraph_input_cond_name = subgraph_name + "_input_cond";
+
+  auto *iter_num_input = loop_subgraph_proto->add_input();
+  iter_num_input->set_name(subgraph_name + "_input_M");
+  (void)iter_num_input->mutable_type()->mutable_tensor_type()->mutable_shape();  // side-effect: shape created
+  iter_num_input->mutable_type()->mutable_tensor_type()->set_elem_type(onnx::TensorProto_DataType_INT64);
+
+  auto *cond_input = loop_subgraph_proto->add_input();
+  cond_input->set_name(subgraph_input_cond_name);
+  cond_input->mutable_type()->mutable_tensor_type()->set_elem_type(cond_value->data_type());
+
+  auto *cond_output = loop_subgraph_proto->add_output();
+  cond_output->set_name(cond_input->name());
+  cond_output->mutable_type()->mutable_tensor_type()->set_elem_type(cond_value->data_type());
+
+  MS_EXCEPTION_IF_CHECK_FAIL(renamed_node_map_.empty(), "renamed_nodes must be cleared after subgraph export");
+  for (size_t i : loop_parts.ignored_loop_param_indices) {
+    const auto &param = loop_parts.loop_subgraph->parameters().at(i);
+    renamed_node_map_[param] = "";
+  }
+
+  // Export everything except the control call and the output (see MatchAndMark)
+  ExportFuncGraph(loop_parts.loop_subgraph, node_map_ptr, loop_subgraph_proto);
+
+  // Export outputs manually
+  for (const auto &loop_to_control_i : loop_parts.used_loop_to_control_param_indices) {
+    const auto &input = loop_parts.repeat_node->input(loop_to_control_i.second + 1);
+    ExportOutput(loop_parts.loop_subgraph, input, node_map_ptr, loop_subgraph_proto);
+  }
+  renamed_node_map_.clear();
+
+  // 3. Export part after loop
+
+  MS_EXCEPTION_IF_CHECK_FAIL(renamed_node_map_.empty(), "renamed_nodes must be cleared after subgraph export");
+  const auto &after_loop_params = loop_parts.after_loop_subgraph->parameters();
+  for (const auto &[after_i, output_i] : loop_parts.after_param_to_output_indices) {
+    MS_EXCEPTION_IF_CHECK_FAIL(static_cast<int>(output_i) < loop_proto->output_size(), "Output index out of bounds");
+    renamed_node_map_[after_loop_params.at(after_i)] = loop_proto->output(output_i);
+  }
+  ExportFuncGraph(loop_parts.after_loop_subgraph, node_map_ptr, graph_proto, false);
+
+  auto after_loop_retval = GetRealInput(loop_parts.after_loop_subgraph->get_return()->input(1));
+  if (after_loop_retval->isa<CNode>() && after_loop_retval->cast<CNodePtr>()->IsApply(prim::kPrimMakeTuple)) {
+    auto tuple_retval = dyn_cast<CNode>(after_loop_retval);
+    for (size_t i = 1; i < tuple_retval->inputs().size(); ++i) {
+      auto output_name = GetNodeInputName(tuple_retval->input(i), node_map_ptr, graph_proto);
+      AddOp("Identity", {output_name}, {MakeOutputName(node_name, i - 1)}, graph_proto);
+    }
+  } else {
+    auto output_name = GetNodeInputName(after_loop_retval, node_map_ptr, graph_proto);
+    AddOp("Identity", {output_name}, {node_name}, graph_proto);
+  }
+  renamed_node_map_.clear();
 }
 
 onnx::TensorProto_DataType OnnxExporter::GetOutputType(const AnfNodePtr &node, int64_t output_index) {
@@ -2654,9 +3310,9 @@ void OnnxExporter::AddOutputWithCast(onnx::NodeProto *node_proto, const std::str
   }
 }
 
-size_t OnnxExporter::ExportPrimitive(const FuncGraphPtr &, std::map<AnfNodePtr, size_t> *node_map_ptr,
-                                     const PrimitivePtr &prim, const std::vector<AnfNodePtr> &inputs,
-                                     onnx::GraphProto *const graph_proto) {
+std::string OnnxExporter::ExportPrimitive(const FuncGraphPtr &, std::map<AnfNodePtr, std::string> *node_map_ptr,
+                                          const PrimitivePtr &prim, const std::vector<AnfNodePtr> &inputs,
+                                          onnx::GraphProto *const graph_proto) {
   auto op_map = OpConvertRegistry::GetOpConvertMap();
   MS_EXCEPTION_IF_NULL(prim);
   auto op_iter = op_map.find(prim->name());
@@ -2672,8 +3328,7 @@ size_t OnnxExporter::ExportPrimitive(const FuncGraphPtr &, std::map<AnfNodePtr, 
   }
 
   const OpNameInfo &op_convert_info = op_iter->second;
-  auto node_idx = AllocateNodeIndex();
-  auto node_name = std::to_string(node_idx);
+  auto node_name = GenerateUniqueName();
 
   std::vector<onnx::TensorProto_DataType> output_cast_types(op_convert_info.num_outputs(),
                                                             onnx::TensorProto_DataType_UNDEFINED);
@@ -2736,11 +3391,12 @@ size_t OnnxExporter::ExportPrimitive(const FuncGraphPtr &, std::map<AnfNodePtr, 
     onnx_attr_proto->set_name(attr.onnx_attr_name());
     attr.fn_gen_attr()(attr_value, attr.onnx_attr_type(), onnx_attr_proto, prim);
   }
-  return node_idx;
+  return node_name;
 }
 
 void OnnxExporter::ExportMergeConv(const FuncGraphPtr &func_graph, const CNodePtr &node,
-                                   std::map<AnfNodePtr, size_t> *node_map_ptr, onnx::GraphProto *const graph_proto) {
+                                   std::map<AnfNodePtr, std::string> *node_map_ptr,
+                                   onnx::GraphProto *const graph_proto) {
   auto conv_node = dyn_cast<CNode>(node->input(kOneNum));
   auto input_x = conv_node->input(kOneNum);  // conv input x
   auto input_w = conv_node->input(kTwoNum);  // conv weight(filter)
@@ -2752,7 +3408,8 @@ void OnnxExporter::ExportMergeConv(const FuncGraphPtr &func_graph, const CNodePt
 }
 
 void OnnxExporter::ExportMergeGemm(const FuncGraphPtr &func_graph, const CNodePtr &node,
-                                   std::map<AnfNodePtr, size_t> *node_map_ptr, onnx::GraphProto *const graph_proto) {
+                                   std::map<AnfNodePtr, std::string> *node_map_ptr,
+                                   onnx::GraphProto *const graph_proto) {
   auto matmul_node = dyn_cast<CNode>(node->input(kOneNum));
   auto input_x = matmul_node->input(kOneNum);  // matmul input x
   auto input_y = matmul_node->input(kTwoNum);  // matmul input y
@@ -2764,7 +3421,7 @@ void OnnxExporter::ExportMergeGemm(const FuncGraphPtr &func_graph, const CNodePt
 }
 
 void OnnxExporter::ExportMergeBatchNorm(const FuncGraphPtr &func_graph, const CNodePtr &node,
-                                        std::map<AnfNodePtr, size_t> *node_map_ptr,
+                                        std::map<AnfNodePtr, std::string> *node_map_ptr,
                                         onnx::GraphProto *const graph_proto) {
   auto batch_norm_node = dyn_cast<CNode>(node->input(kOneNum));
 
@@ -2776,9 +3433,7 @@ void OnnxExporter::ExportMergeBatchNorm(const FuncGraphPtr &func_graph, const CN
 
     auto onnx_type = GetOutputType(batch_norm_node->input(kOneNum));
 
-    auto output_index = AllocateNodeIndex();
-    auto output_name = std::to_string(output_index);
-    (*node_map_ptr)[node] = output_index;
+    auto output_name = RegisterNodeWithUniqueName(node, node_map_ptr);
 
     auto input_shape_ptr = batch_norm_node->input(kOneNum)->Shape();
     auto input_shape = input_shape_ptr->cast<abstract::ShapePtr>()->shape();
@@ -2809,7 +3464,7 @@ void OnnxExporter::ExportMergeBatchNorm(const FuncGraphPtr &func_graph, const CN
 }
 
 void OnnxExporter::ExportMergeMaxPoolWithArgmax(const FuncGraphPtr &func_graph, const CNodePtr &node,
-                                                std::map<AnfNodePtr, size_t> *node_map_ptr,
+                                                std::map<AnfNodePtr, std::string> *node_map_ptr,
                                                 onnx::GraphProto *const graph_proto) {
   auto maxpool_with_argmax_node = dyn_cast<CNode>(node->input(kOneNum));
 
@@ -2824,7 +3479,7 @@ void OnnxExporter::ExportMergeMaxPoolWithArgmax(const FuncGraphPtr &func_graph, 
 
 // LayerNorm(N, C1, H, W) --> reshape(1, C2, 1, W) + MeanVarianceNormalization + reshape(N, C1, H, W)
 void OnnxExporter::ExportMergeLayerNorm(const FuncGraphPtr &, const CNodePtr &node,
-                                        std::map<AnfNodePtr, size_t> *node_map_ptr,
+                                        std::map<AnfNodePtr, std::string> *node_map_ptr,
                                         onnx::GraphProto *const graph_proto) {
   auto LayerNormNode = dyn_cast<CNode>(node->input(kOneNum));
   auto layernorm_input_x = GetNodeInputName(LayerNormNode->input(kOneNum), node_map_ptr, graph_proto);
@@ -2839,17 +3494,16 @@ void OnnxExporter::ExportMergeLayerNorm(const FuncGraphPtr &, const CNodePtr &no
 
   auto onnx_type = GetOutputType(LayerNormNode->input(kOneNum));
   auto input_shape = dyn_cast<abstract::Shape>(LayerNormNode->input(kOneNum)->Shape())->shape();
-  auto node_idx = AllocateNodeIndex();
-  (*node_map_ptr)[node] = node_idx;
+  auto node_name = RegisterNodeWithUniqueName(node, node_map_ptr);
   auto epsilon = GetOpAttribute<float>(LayerNormNode, "epsilon");
   std::vector<int64_t> reduce_axes = {static_cast<int64_t>(input_shape.size()) - 1};
 
-  AddMeanVarianceNormalizationOp(layernorm_input_x, layernorm_input_gamma, layernorm_input_beta,
-                                 std::to_string(node_idx), reduce_axes, epsilon, input_shape, onnx_type, graph_proto);
+  AddMeanVarianceNormalizationOp(layernorm_input_x, layernorm_input_gamma, layernorm_input_beta, node_name, reduce_axes,
+                                 epsilon, input_shape, onnx_type, graph_proto);
 }
 
 void OnnxExporter::ExportMergeConv2DTranspose(const FuncGraphPtr &func_graph, const CNodePtr &node,
-                                              std::map<AnfNodePtr, size_t> *node_map_ptr,
+                                              std::map<AnfNodePtr, std::string> *node_map_ptr,
                                               onnx::GraphProto *const graph_proto) {
   auto conv_node = dyn_cast<CNode>(node->input(kOneNum));
   PrimConv2DTransposeExportHelper(conv_node, node, node_map_ptr, graph_proto);
@@ -2873,13 +3527,9 @@ void OnnxExporter::ExportMergeConv2DTranspose(const FuncGraphPtr &func_graph, co
                 return self.x, self.x
 
  */
-void OnnxExporter::ExportOutput(const FuncGraphPtr &, const CNodePtr &node, std::map<AnfNodePtr, size_t> *node_map_ptr,
-                                onnx::GraphProto *const graph_proto) {
-  if (node->inputs().size() != kTwoNum) {
-    MS_LOG(EXCEPTION) << "Number of inputs of return node is not equal to 2.";
-  }
-
-  AnfNodePtr arg = GetRealInput(node->input(kOneNum));
+void OnnxExporter::ExportOutput(const FuncGraphPtr &, const AnfNodePtr &return_arg,
+                                std::map<AnfNodePtr, std::string> *node_map_ptr, onnx::GraphProto *const graph_proto) {
+  AnfNodePtr arg = GetRealInput(return_arg);
   if (IsPrimitiveCNode(arg, prim::kPrimMakeTuple)) {
     auto arg_cnode = dyn_cast<CNode>(arg);
     for (size_t i = 1; i < arg_cnode->inputs().size(); ++i) {
@@ -2894,9 +3544,7 @@ void OnnxExporter::ExportOutput(const FuncGraphPtr &, const CNodePtr &node, std:
     auto tuple = arg->cast<ValueNodePtr>()->value()->cast<ValueTuplePtr>();
     for (size_t i = 0; i < tuple->value().size(); ++i) {
       const auto &element = tuple->value().at(i);
-      auto node_idx = AllocateNodeIndex();
-      (*node_map_ptr)[node] = node_idx;
-      std::string output_name = std::to_string(node_idx);
+      std::string output_name = GenerateUniqueName();
 
       onnx::TensorProto *initializer = graph_proto->add_initializer();
       initializer->set_name(output_name);
@@ -2927,45 +3575,49 @@ void OnnxExporter::ExportOutput(const FuncGraphPtr &, const CNodePtr &node, std:
   }
 }
 
-std::string OnnxExporter::GetNodeInputName(const AnfNodePtr &orig_node, std::map<AnfNodePtr, size_t> *node_map_ptr,
+std::string OnnxExporter::GetNodeInputName(const AnfNodePtr &orig_node, std::map<AnfNodePtr, std::string> *node_map_ptr,
                                            onnx::GraphProto *const graph_proto) {
   auto node = GetRealInput(orig_node);
-  if (node->isa<CNode>()) {
-    auto iter = node_map_ptr->find(node);
-    if (iter == node_map_ptr->end()) {
-      MS_LOG(EXCEPTION) << "Can not find node '" << node->DebugString() << "' in node_map";
-    }
-    return std::to_string(iter->second);
+
+  // if node is renamed and not ignored, use alternative name
+  // if it is ignored, try to find the actual name in global map
+  auto renamed_iter = renamed_node_map_.find(node);
+  if (renamed_iter != renamed_node_map_.end() && renamed_iter->second != "") {
+    return renamed_iter->second;
   }
 
-  if (node->isa<Parameter>() && !node->cast<ParameterPtr>()->has_default()) {
-    return node->ToString();
+  auto iter = node_map_ptr->find(node);
+  if (iter != node_map_ptr->end()) {
+    return iter->second;
+  }
+
+  if (node->isa<CNode>() || (node->isa<Parameter>() && !node->cast<ParameterPtr>()->has_default())) {
+    MS_LOG(EXCEPTION) << "Can not find node '" << node->DebugString() << "' in node_map";
   }
 
   // for ValueNode or Parameter with default input, create an initializer
-  if (node->isa<ValueNode>() || node->isa<Parameter>()) {
-    auto iter = node_map_ptr->find(node);
-    if (iter != node_map_ptr->end()) {
-      return std::to_string(iter->second);
-    }
-    // the id number starts at 1, so the id of created node should be size of map plus one
-    auto node_idx = AllocateNodeIndex();
-    (*node_map_ptr)[node] = node_idx;
-    std::string node_name = std::to_string(node_idx);
+  // same value can be used in several subgraphs, so create initializers in root graph
+  if (node->isa<ValueNode>()) {
+    auto node_name = RegisterNodeWithUniqueName(node, node_map_ptr);
+    auto value = node->cast<ValueNodePtr>()->value();
 
-    ValuePtr value;
-    if (node->isa<ValueNode>()) {
-      value = node->cast<ValueNodePtr>()->value();
-    } else if (node->isa<Parameter>()) {
-      value = node->cast<ParameterPtr>()->default_param();
-    } else {
-      MS_LOG(EXCEPTION) << "Impossible branch";
-    }
-
-    onnx::TensorProto *initializer_proto = graph_proto->add_initializer();
+    onnx::TensorProto *initializer_proto = model_.mutable_graph()->add_initializer();
     initializer_proto->set_name(node_name);
     SetTensorData(value, initializer_proto);
 
+    (*node_map_ptr)[node] = node_name;
+    return node_name;
+  }
+
+  if (node->isa<Parameter>()) {
+    auto param = dyn_cast<Parameter>(node);
+    auto node_name = GenerateUniqueParameterName(param, node_map_ptr);
+
+    onnx::TensorProto *initializer_proto = model_.mutable_graph()->add_initializer();
+    initializer_proto->set_name(node_name);
+    SetTensorData(param->default_param(), initializer_proto);
+
+    (*node_map_ptr)[node] = node_name;
     return node_name;
   }
 

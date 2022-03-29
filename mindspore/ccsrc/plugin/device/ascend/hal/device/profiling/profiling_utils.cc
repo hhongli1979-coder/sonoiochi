@@ -19,8 +19,9 @@
 #include "kernel/kernel.h"
 #include "plugin/device/ascend/hal/device/profiling/profiling_manager.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
+#include "include/common/utils/anfalgo.h"
 #include "utils/ms_utils.h"
-#include "utils/utils.h"
+#include "include/common/utils/utils.h"
 #include "utils/ms_context.h"
 #include "nlohmann/json.hpp"
 #include "base/core_ops.h"
@@ -67,7 +68,7 @@ ProfilingTraceInfo ProfilingUtils::GenerateProfilingTrace(const session::KernelG
   auto set_string_converter = [](const std::set<std::string> &str_set) {
     std::ostringstream stream;
     stream << "(";
-    std::copy(str_set.begin(), str_set.end(), std::ostream_iterator<std::string>(stream, ","));
+    (void)std::copy(str_set.begin(), str_set.end(), std::ostream_iterator<std::string>(stream, ","));
     stream << ")";
     return stream.str();
   };
@@ -81,9 +82,9 @@ ProfilingTraceInfo ProfilingUtils::GenerateProfilingTrace(const session::KernelG
 void ProfilingUtils::GetTraceHccl(const session::KernelGraph &kernel_graph,
                                   NotNull<ProfilingTraceInfo *> profiling_trace) {
   for (const auto &node : kernel_graph.execution_order()) {
-    if (AnfAlgo::IsCommunicationOp(node)) {
+    if (common::AnfAlgo::IsCommunicationOp(node)) {
       MS_EXCEPTION_IF_NULL(node);
-      profiling_trace->trace_custom_node.insert(node->fullname_with_scope());
+      (void)profiling_trace->trace_custom_node.insert(node->fullname_with_scope());
       MS_LOG(INFO) << "Profiling graph:" << kernel_graph.graph_id() << " Get hccl node:" << node->fullname_with_scope();
     }
   }
@@ -128,13 +129,13 @@ void ProfilingUtils::GetCNodeOutputRealNode(const std::string &node_name, const 
   for (const auto &cnode : kernel_graph.execution_order()) {
     MS_EXCEPTION_IF_NULL(cnode);
     for (const auto &input : cnode->inputs()) {
-      auto prev_cnode = AnfAlgo::VisitKernel(input, 0);
+      auto prev_cnode = common::AnfAlgo::VisitKernel(input, 0);
       MS_EXCEPTION_IF_NULL(prev_cnode.first);
       if (!prev_cnode.first->isa<CNode>()) {
         continue;
       }
-      if (AnfAlgo::GetCNodeName(prev_cnode.first) == node_name) {
-        getnext_outputs->insert(cnode->fullname_with_scope());
+      if (common::AnfAlgo::GetCNodeName(prev_cnode.first) == node_name) {
+        (void)getnext_outputs->insert(cnode->fullname_with_scope());
         MS_LOG(INFO) << "Profiling graph:" << kernel_graph.graph_id()
                      << " Find GetNext Output CNode:" << cnode->fullname_with_scope();
       }
@@ -154,7 +155,7 @@ void ProfilingUtils::GetTraceBpEnd(const session::KernelGraph &kernel_graph, con
     if (!bp_point_str.empty()) {
       MS_LOG(INFO) << "Profiling graph:" << kernel_graph.graph_id()
                    << " Get bp_point from profiling_option:" << bp_point_str;
-      trace_info->trace_bp_end.insert(bp_point_str);
+      (void)trace_info->trace_bp_end.insert(bp_point_str);
       return;
     }
   }
@@ -164,15 +165,15 @@ void ProfilingUtils::GetTraceBpEnd(const session::KernelGraph &kernel_graph, con
   auto &execution_orders = kernel_graph.execution_order();
   auto iter = execution_orders.rbegin();
   while (iter != execution_orders.rend()) {
-    if (AnfAlgo::IsCommunicationOp(*iter)) {
+    if (common::AnfAlgo::IsCommunicationOp(*iter)) {
       // store communication op input nodes' name
       std::set<std::string> ar_input_node_names;
-      size_t input_num = AnfAlgo::GetInputTensorNum(*iter);
+      size_t input_num = common::AnfAlgo::GetInputTensorNum(*iter);
       for (size_t i = 0; i < input_num; ++i) {
-        auto input_node_with_index = AnfAlgo::GetPrevNodeOutput(*iter, i);
+        auto input_node_with_index = common::AnfAlgo::GetPrevNodeOutput(*iter, i);
         auto input_node = input_node_with_index.first;
         MS_EXCEPTION_IF_NULL(input_node);
-        ar_input_node_names.insert(input_node->fullname_with_scope());
+        (void)ar_input_node_names.insert(input_node->fullname_with_scope());
       }
       // start from previous node
       ++iter;
@@ -204,7 +205,7 @@ std::string ProfilingUtils::GetGraphLastKernelName(const session::KernelGraph &k
   for (auto iter = execution_order.rbegin(); iter != execution_order.rend(); ++iter) {
     MS_EXCEPTION_IF_NULL(*iter);
     if (AnfAlgo::GetKernelType(*iter) == TBE_KERNEL || AnfAlgo::GetKernelType(*iter) == AKG_KERNEL ||
-        AnfAlgo::IsCommunicationOp(*iter)) {
+        common::AnfAlgo::IsCommunicationOp(*iter)) {
       last_tbe_kernel_name = (*iter)->fullname_with_scope();
       break;
     }
@@ -220,10 +221,10 @@ void ProfilingUtils::GetTraceIterEnd(const session::KernelGraph &kernel_graph, P
   // Find last execute node in control flow
   auto &execution_orders = kernel_graph.execution_order();
   for (auto &node : execution_orders) {
-    if (AnfAlgo::HasNodeAttr(kAttrProfilingIterEnd, node)) {
+    if (common::AnfAlgo::HasNodeAttr(kAttrProfilingIterEnd, node)) {
       MS_LOG(INFO) << "Profiling graph:" << kernel_graph.graph_id()
                    << " Found PROFILING_ITER_END:" << node->fullname_with_scope();
-      trace_info->trace_iter_end.insert(node->fullname_with_scope());
+      (void)trace_info->trace_iter_end.insert(node->fullname_with_scope());
     }
   }
 
@@ -237,7 +238,7 @@ void ProfilingUtils::GetTraceIterEnd(const session::KernelGraph &kernel_graph, P
   if (last_kernel_name.empty()) {
     MS_LOG(WARNING) << "Profiling graph:" << kernel_graph.graph_id() << " No TBE or AKG or HCCL op found in graph";
   } else {
-    trace_info->trace_iter_end.insert(last_kernel_name);
+    (void)trace_info->trace_iter_end.insert(last_kernel_name);
   }
 }
 
@@ -252,7 +253,7 @@ NotNull<CNodePtr> ProfilingUtils::CreateProfilingCNode(const ProfilingContent &p
   abstract::AbstractBasePtr type_none_abstract = std::make_shared<abstract::AbstractNone>();
   auto primitive = std::make_shared<Primitive>(ProfilingUtils::kProfiling);
   std::vector<AnfNodePtr> inputs;
-  inputs.emplace_back(NewValueNode(primitive));
+  (void)inputs.emplace_back(NewValueNode(primitive));
   CNodePtr cnode_ptr = graph_ptr->NewCNode(inputs);
   MS_EXCEPTION_IF_NULL(cnode_ptr);
   AnfAlgo::SetSelectKernelBuildInfo(selected_kernel_builder.Build(), cnode_ptr.get());
@@ -261,9 +262,9 @@ NotNull<CNodePtr> ProfilingUtils::CreateProfilingCNode(const ProfilingContent &p
   ValuePtr notify_value = MakeValue(profiling_content.notify);
   ValuePtr trace_id_value = MakeValue(profiling_content.profiler_trace_id);
   ValuePtr flags_value = MakeValue(profiling_content.flags);
-  AnfAlgo::SetNodeAttr(ProfilingUtils::kNotify, notify_value, cnode_ptr);
-  AnfAlgo::SetNodeAttr(ProfilingUtils::kProfilerTraceId, trace_id_value, cnode_ptr);
-  AnfAlgo::SetNodeAttr(ProfilingUtils::kFlags, flags_value, cnode_ptr);
+  common::AnfAlgo::SetNodeAttr(ProfilingUtils::kNotify, notify_value, cnode_ptr);
+  common::AnfAlgo::SetNodeAttr(ProfilingUtils::kProfilerTraceId, trace_id_value, cnode_ptr);
+  common::AnfAlgo::SetNodeAttr(ProfilingUtils::kFlags, flags_value, cnode_ptr);
   return NOT_NULL(cnode_ptr);
 }
 
@@ -273,9 +274,9 @@ void ProfilingUtils::SaveProfilingPoint(uint32_t graph_id, const std::string &no
   std::shared_ptr<StepPointDesc> point_desc_ptr = std::make_shared<StepPointDesc>(node_name, point_id);
   auto iter = graph_point_.find(graph_id);
   if (iter == graph_point_.end()) {
-    graph_point_.emplace(graph_id, std::vector<std::shared_ptr<StepPointDesc>>{point_desc_ptr});
+    (void)graph_point_.emplace(graph_id, std::vector<std::shared_ptr<StepPointDesc>>{point_desc_ptr});
   } else {
-    iter->second.emplace_back(point_desc_ptr);
+    (void)iter->second.emplace_back(point_desc_ptr);
   }
 }
 
@@ -290,7 +291,7 @@ void ProfilingUtils::InsertProfilingTraceFp(const mindspore::AnfNodePtr &anf_nod
     InsertProfilingTraceJobId(anf_node, graph_ptr, kernel_list);
     ProfilingContent fp_profiling_content = {false, kProfilingFpStartLogId, 0};
     auto fp_profiling_node = CreateProfilingCNodeWithStream(anf_node, fp_profiling_content, graph_ptr);
-    kernel_list->emplace_back(fp_profiling_node);
+    (void)kernel_list->emplace_back(fp_profiling_node);
     // insert ProfDesc
     SaveProfilingPoint(graph_ptr->graph_id(), anf_node->fullname_with_scope(), kProfilingFpStartLogId);
   }
@@ -301,7 +302,7 @@ void ProfilingUtils::InsertProfilingTraceJobId(const AnfNodePtr &anf_node, NotNu
   auto job_id = ProfilingManager::GetInstance().GetJobId();
   ProfilingContent job_profiling_context = {false, job_id, 0};
   auto job_profiling_node = CreateProfilingCNodeWithStream(anf_node, job_profiling_context, graph_ptr);
-  kernel_list->emplace_back(job_profiling_node);
+  (void)kernel_list->emplace_back(job_profiling_node);
 }
 
 CNodePtr ProfilingUtils::CreateProfilingCNodeWithStream(const mindspore::AnfNodePtr &anf_node,
@@ -326,12 +327,12 @@ void ProfilingUtils::InsertProfilingCustomOp(const AnfNodePtr &anf_node, const P
   auto custom_point_id = kDouble * custom_node_index_;
   ProfilingContent front_profiling_content = {false, custom_point_id, 0};
   CNodePtr front_node = CreateProfilingCNodeWithStream(anf_node, front_profiling_content, graph_ptr);
-  kernel_list->insert(kernel_list->end() - 1, front_node);
+  (void)kernel_list->insert(kernel_list->end() - 1, front_node);
   SaveProfilingPoint(graph_ptr->graph_id(), anf_node->fullname_with_scope(), custom_point_id);
 
   ProfilingContent back_profiling_content = {false, custom_point_id + 1, 0};
   CNodePtr back_node = CreateProfilingCNodeWithStream(anf_node, back_profiling_content, graph_ptr);
-  kernel_list->insert(kernel_list->end(), back_node);
+  (void)kernel_list->insert(kernel_list->end(), back_node);
   SaveProfilingPoint(graph_ptr->graph_id(), anf_node->fullname_with_scope(), custom_point_id + 1);
   ++custom_node_index_;
 }
@@ -346,7 +347,7 @@ void ProfilingUtils::InsertProfilingTraceBpEnd(const AnfNodePtr &anf_node,
     MS_LOG(INFO) << "Profiling graph:" << graph_ptr->graph_id() << " Match BpEnd:" << node_name;
     ProfilingContent bp_end_profiling_content = {false, kProfilingBpEndLogId, 0};
     CNodePtr bp_end_node = CreateProfilingCNodeWithStream(anf_node, bp_end_profiling_content, graph_ptr);
-    kernel_list->emplace_back(bp_end_node);
+    (void)kernel_list->emplace_back(bp_end_node);
     SaveProfilingPoint(graph_ptr->graph_id(), node_name, kProfilingBpEndLogId);
   }
 }
@@ -361,7 +362,7 @@ void ProfilingUtils::InsertProfilingTraceIterEnd(const AnfNodePtr &anf_node,
     MS_LOG(INFO) << "Profiling graph:" << graph_ptr->graph_id() << " Match IterEnd:" << full_scope_name;
     ProfilingContent iter_end_profiling_content = {true, kProfilingIterEndLogId, 0};
     auto iter_end_kernel_ptr = CreateProfilingCNodeWithStream(anf_node, iter_end_profiling_content, graph_ptr);
-    kernel_list->emplace_back(iter_end_kernel_ptr);
+    (void)kernel_list->emplace_back(iter_end_kernel_ptr);
     SaveProfilingPoint(graph_ptr->graph_id(), full_scope_name, kProfilingIterEndLogId);
   }
 }
@@ -425,7 +426,7 @@ void ProfilingUtils::ReportProfilingData(const std::vector<uint32_t> &task_ids, 
 void ProfilingUtils::SetReportProfilingData(const std::vector<uint32_t> &task_ids,
                                             const std::vector<uint32_t> &stream_ids, uint32_t graph_id) {
   GraphProfilingData report_data = {task_ids, stream_ids, graph_id};
-  report_data_.emplace_back(report_data);
+  (void)report_data_.emplace_back(report_data);
 }
 }  // namespace ascend
 }  // namespace device

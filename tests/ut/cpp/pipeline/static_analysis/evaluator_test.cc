@@ -22,12 +22,10 @@
 
 #include "pipeline/static_analysis/helper.h"
 
-#include "debug/draw.h"
+#include "include/common/debug/draw.h"
 
 namespace mindspore {
 namespace abstract {
-namespace python_adapter = mindspore::parse::python_adapter;
-
 class TestEvaluatorCacheMap : public UT::Common {
  public:
   void SetUp() {}

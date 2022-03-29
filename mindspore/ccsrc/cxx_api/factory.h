@@ -21,7 +21,7 @@
 #include <vector>
 #include <memory>
 #include <utility>
-#include "utils/utils.h"
+#include "include/common/utils/utils.h"
 
 namespace mindspore {
 inline enum DeviceType g_device_target = kInvalidDeviceType;
@@ -44,7 +44,7 @@ class Factory {
 
  public:
   Factory(const Factory &) = delete;
-  void operator=(const Factory &) = delete;
+  Factory &operator=(const Factory &) = delete;
 
   static Factory &Instance() {
     static Factory instance;

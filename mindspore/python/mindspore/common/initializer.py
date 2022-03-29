@@ -282,9 +282,9 @@ class HeUniform(Initializer):
             (only used when `nonlinearity` is 'leaky_relu'). Default: 0.
         mode (str): Either 'fan_in' or 'fan_out'. Choosing 'fan_in' preserves the magnitude of the
             variance of the weights in the forward pass. Choosing 'fan_out' preserves the magnitudes
-            in the backwards pass. Default: fan_in.
+            in the backwards pass. Default: 'fan_in'.
         nonlinearity (str): The non-linear function, recommended to use only with 'relu' or 'leaky_relu'.
-            Default: leaky_relu.
+            Default: 'leaky_relu'.
 
 
     Examples:
@@ -328,9 +328,9 @@ class HeNormal(Initializer):
             (only used when `nonlinearity` is 'leaky_relu'). Default: 0.
         mode (str): Either 'fan_in' or 'fan_out'. Choosing 'fan_in' preserves the magnitude of the
             variance of the weights in the forward pass. Choosing 'fan_out' preserves the magnitudes
-            in the backwards pass. Default: fan_in.
+            in the backwards pass. Default: 'fan_in'.
         nonlinearity (str): The non-linear function, recommended to use only with 'relu' or 'leaky_relu'.
-            Default: leaky_relu.
+            Default: 'leaky_relu'.
 
 
     Examples:
@@ -379,7 +379,7 @@ class Constant(Initializer):
 @_register()
 class Identity(Initializer):
     """
-    Initialize a 2 dimension identity matrix to fill the input tensor.
+    Generates a 2 dimension identity matrix array in order to initialize a tensor.
 
     Raises:
         ValueError: If the dimension of input tensor is not equal to 2.
@@ -401,8 +401,8 @@ class Identity(Initializer):
 @_register()
 class Sparse(Initializer):
     """
-    Initialize a 2 dimension sparse matrix to fill the input tensor. The non-zero positions will be filled with
-    the value sampled from the normal distribution :math:`{N}(0, 0.01)`
+    Generates a 2 dimension sparse matrix array in order to initialize a tensor. The non-zero positions
+    will be filled with the value sampled from the normal distribution :math:`{N}(0, 0.01)`
 
     Args:
          sparsity (float): The fraction of elements being set to zero in each column.
@@ -436,14 +436,16 @@ class Sparse(Initializer):
 
 @_register()
 class Dirac(Initializer):
-    """Initialize input tensor with the Dirac delta function. It tries to preserves the identity of
-    input for convolution layers. For group convolution, each group of channels will be preserved respectively.
+    """
+    Generates an array with the Dirac delta function in order to initialize a tensor.
+    It tries to preserves the identity of input for convolution layers.
+    For group convolution, each group of channels will be preserved respectively.
 
     Args:
         groups (int): The number of group in convolution layer. Default: 1.
 
     Raises:
-        ValueError: If the value of group is not in [3, 4, 5].
+        ValueError: If the dimension of the initialized tensor is not in [3, 4, 5].
         ValueError: The first dimension of the initialized tensor cannot be divisible by group.
 
     Examples:
@@ -487,8 +489,9 @@ class Dirac(Initializer):
 @_register()
 class Orthogonal(Initializer):
     r"""
-    Initialize a (semi) orthogonal matrix to fill the input tensor. The dimension of input tensor must have at least 2
-    dimensions. If the dimension is greater than 2, the trailing dimensions will be flattened.
+    Generates a (semi) orthogonal matrix array in order to initialize a tensor.
+    The dimension of input tensor must have at least 2 dimensions.
+    If the dimension is greater than 2, the trailing dimensions will be flattened.
 
     Args:
          gain (float): An optional scaling factor. Default: 1.
@@ -532,23 +535,24 @@ class Orthogonal(Initializer):
 @_register()
 class VarianceScaling(Initializer):
     r"""
-    Randomly initialize an array with scaling to fill the input tensor.
-    When distribution is truncated_normal or untruncated_normal, the value will be sampled from truncated or
-    untruncated normal distribution with a mean of 0 and a scaled standard deviation :math:`stddev = sqrt(scale/n)`.
-    :math:`n` will be the number of input units if mode is fan_in, the number of output units if mode is fan_out,
-    the average of fan_in and fan_out if mode is fan_avg.
-    When distribution is uniform, the value will be sampled from a uniform distribution within the limit of
-    [`-sqrt(3*scale/n)`, `sqrt(3*scale/n)`].
+    Generates an random array with scaling in order to initialize a tensor.
+    When `distribution` is 'truncated_normal' or 'untruncated_normal', the value will be sampled from truncated or
+    untruncated normal distribution with a mean of 0 and a scaled standard deviation
+    :math:`stddev = \sqrt{\scale{6}{n}}`. :math:`n` will be the number of input units if `mode` is 'fan_in',
+    the number of output units if `mode` is 'fan_out', the average of 'fan_in' and 'fan_out' if `mode` is 'fan_avg'.
+    When `distribution` is 'uniform', the value will be sampled from a uniform distribution within the limit of
+    :math:`[-\sqrt{\scale{3*scale}{n}}, \sqrt{\scale{3*scale}{n}}]`.
 
     Args:
         scale (float): The scaling factor. Default: 1.0.
         mode (str): Should be 'fan_in', 'fan_out' or 'fan_avg'. Default: 'fan_in'.
-        distribution(str): The type of distribution chose to sample values. Default: 'truncated_normal'.
+        distribution(str): The type of distribution chose to sample values. It should be
+            'uniform', 'truncated_normal' or 'untruncated_normal'. Default: 'truncated_normal'.
 
     Raises:
-        ValueError: If scale is not greater than 0.
-        ValueError: If mode is not fan_in, fan_out or fan_avg.
-        ValueError: If distribution is not uniform, truncated_normal or untruncated_normal.
+        ValueError: If `scale` is not greater than 0.
+        ValueError: If `mode` is not 'fan_in', 'fan_out' or 'fan_avg'.
+        ValueError: If `distribution` is not 'uniform', 'truncated_normal' or 'untruncated_normal'.
 
     Examples:
         >>> import mindspore
@@ -690,6 +694,8 @@ def initializer(init, shape=None, dtype=mstype.float32):
             - `Initializer`: The `init` should be the class inheriting from `Initializer` to initialize tensor.
 
             - `numbers.Number`: The `Constant` will be called to initialize tensor.
+
+            - `Tensor`: The tensor will be called to initialize tensor.
 
         shape (Union[tuple, list, int]): The shape of the initialized tensor. Default: None.
         dtype (:class:`mindspore.dtype`): The type of data in initialized tensor. Default: mindspore.float32.

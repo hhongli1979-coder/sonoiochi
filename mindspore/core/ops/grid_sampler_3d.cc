@@ -16,47 +16,46 @@
 
 #include <set>
 #include "ops/grid_sampler_3d.h"
+#include "ops/op_utils.h"
+#include "utils/check_convert_utils.h"
+#include "mindapi/src/helper.h"
 
 namespace mindspore {
 namespace ops {
 namespace {
-const size_t kZero = 0;
-const size_t kOne = 1;
-const size_t kTwo = 2;
-const size_t kThree = 3;
-const size_t kFour = 4;
-const size_t kFive = 5;
-
 abstract::ShapePtr GridSampler3DInferShape(const PrimitivePtr &primitive,
                                            const std::vector<AbstractBasePtr> &input_args) {
-  auto input_x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kZero]->BuildShape())[kShape];
-  auto grid_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kOne]->BuildShape())[kShape];
+  auto input_x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex0]->BuildShape())[kShape];
+  auto grid_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex1]->BuildShape())[kShape];
+  const size_t kFive = 5;
   if (input_x_shape.size() != kFive) {
-    MS_EXCEPTION(ValueError) << "Input_x must be a 5-dimensional tensor, but got "
+    MS_EXCEPTION(ValueError) << "For '" << primitive->name() << "', Input_x must be a 5-dimensional tensor, but got "
                              << std::to_string(input_x_shape.size()) << "-dimensional tensor.";
   }
   if (grid_shape.size() != kFive) {
-    MS_EXCEPTION(ValueError) << "Grid must be a 5-dimensional tensor, but got " << std::to_string(grid_shape.size())
-                             << "-dimensional tensor.";
+    MS_EXCEPTION(ValueError) << "For '" << primitive->name() << "', Grid must be a 5-dimensional tensor, but got "
+                             << std::to_string(grid_shape.size()) << "-dimensional tensor.";
   }
-  if (input_x_shape[kZero] != grid_shape[kZero]) {
-    MS_EXCEPTION(ValueError) << "The shape of grid is " << input_args[kOne]->BuildShape()->ToString()
-                             << " , but the shape of input_x is " << input_args[kZero]->BuildShape()->ToString()
+  if (input_x_shape[kInputIndex0] != grid_shape[kInputIndex0]) {
+    MS_EXCEPTION(ValueError) << "For '" << primitive->name() << "', The shape of grid is "
+                             << input_args[kInputIndex1]->BuildShape()->ToString() << " , but the shape of input_x is "
+                             << input_args[kInputIndex0]->BuildShape()->ToString()
                              << " . The first dimension of grid and input_x must be equal.";
   }
-  if (grid_shape[kFour] != kThree) {
-    MS_EXCEPTION(ValueError) << "The last dimension of grid must be 3, but got " << std::to_string(grid_shape[kFour]);
+  if (grid_shape[kInputIndex4] != kInputIndex3) {
+    MS_EXCEPTION(ValueError) << "For '" << primitive->name() << "', The last dimension of grid must be 3, but got "
+                             << std::to_string(grid_shape[kInputIndex4]);
   }
-  std::vector<int64_t> output_shape = {input_x_shape[kZero], input_x_shape[kOne], grid_shape[kOne], grid_shape[kTwo],
-                                       grid_shape[kThree]};
+  std::vector<int64_t> output_shape = {input_x_shape[kInputIndex0], input_x_shape[kInputIndex1],
+                                       grid_shape[kInputIndex1], grid_shape[kInputIndex2], grid_shape[kInputIndex3]};
   return std::make_shared<abstract::Shape>(output_shape);
 }
 
 TypePtr GridSampler3DInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   std::map<std::string, TypePtr> types;
   std::set<TypePtr> valid_types = {kFloat32, kFloat64};
-  TypePtr input_x_type = input_args[kZero]->BuildType();
-  TypePtr grid_type = input_args[kOne]->BuildType();
+  TypePtr input_x_type = input_args[kInputIndex0]->BuildType();
+  TypePtr grid_type = input_args[kInputIndex1]->BuildType();
   (void)types.emplace("input_x", input_x_type);
   (void)types.emplace("grid", grid_type);
   (void)CheckAndConvertUtils::CheckTensorTypeSame(types, valid_types, primitive->name());
@@ -64,10 +63,11 @@ TypePtr GridSampler3DInferType(const PrimitivePtr &primitive, const std::vector<
 }
 }  // namespace
 
+MIND_API_BASE_IMPL(GridSampler3D, PrimitiveC, BaseOperator);
 AbstractBasePtr GridSampler3DInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                    const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
-  const int64_t input_num = kTwo;
+  const int64_t input_num = kInputIndex2;
   CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, input_num, primitive->name());
   auto infer_type = GridSampler3DInferType(primitive, input_args);
   auto infer_shape = GridSampler3DInferShape(primitive, input_args);

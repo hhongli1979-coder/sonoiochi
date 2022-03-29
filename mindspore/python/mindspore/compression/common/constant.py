@@ -12,7 +12,11 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-"""Constant module for compression"""
+"""
+Note:
+    Constant module for compression. This is interface that is subject to change or deletion.
+"""
+
 import enum
 import re
 from types import DynamicClassAttribute
@@ -94,7 +98,7 @@ class QuantDtype(enum.Enum):
             QuantDtype.UINT7: QuantDtype.INT7,
             QuantDtype.UINT8: QuantDtype.INT8
         }
-        return type_map[dtype]
+        return type_map.get(dtype)
 
     @DynamicClassAttribute
     def _value(self):

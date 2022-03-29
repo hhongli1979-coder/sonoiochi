@@ -101,11 +101,12 @@ class SummaryRecord:
     can be added by calling add_value.
 
     Note:
-        1. Make sure to close the SummaryRecord at the end, otherwise the process will not exit.
+        1. When using SummaryRecord, you need to run the code in `if __name__ == "__main__"` .
+        2. Make sure to close the SummaryRecord at the end, otherwise the process will not exit.
            Please see the Example section below to learn how to close properly in two ways.
-        2. Only one SummaryRecord instance is allowed at a time, otherwise it will cause data writing problems.
-        3. SummaryRecord only supports Linux systems.
-        4. The Summary is not supported when compile source with `-s on` option.
+        3. Only one SummaryRecord instance is allowed at a time, otherwise it will cause data writing problems.
+        4. SummaryRecord only supports Linux systems.
+        5. The Summary is not supported when compile source with `-s on` option.
 
     Args:
         log_dir (str): The log_dir is a directory location to save the summary.
@@ -162,8 +163,6 @@ class SummaryRecord:
             'file_name': None,
             'file_path': None
         }
-        Validator.check_str_by_regular(file_prefix)
-        Validator.check_str_by_regular(file_suffix)
 
         log_path = _make_directory(log_dir, "log_dir")
 
@@ -174,6 +173,9 @@ class SummaryRecord:
         if not isinstance(file_prefix, str) or not isinstance(file_suffix, str):
             raise TypeError(f"For '{self.__class__.__name__}', `file_prefix` and `file_suffix`  should be str, "
                             f"but got type {type(file_prefix)}")
+
+        Validator.check_str_by_regular(file_prefix)
+        Validator.check_str_by_regular(file_suffix)
 
         if max_file_size is not None and max_file_size < 0:
             logger.warning("The 'max_file_size' should be greater than 0.")
@@ -207,7 +209,7 @@ class SummaryRecord:
         """Enter the context manager."""
         if self._status.get('closed'):
             raise ValueError(f'For "{self.__class__.__name__}", SummaryRecord has been closed, '
-                             f'please check if calling close() method')
+                             f'please check if close() method is called')
         return self
 
     def __exit__(self, *err):
@@ -321,7 +323,7 @@ class SummaryRecord:
         elif plugin == PluginEnum.LANDSCAPE.value:
             self._data_pool[plugin].append(dict(tag=name, value=value.SerializeToString()))
         else:
-            raise ValueError(f'For "{self.__class__.__name__}", No such plugin of {repr(plugin)}, '
+            raise ValueError(f'For "{self.__class__.__name__}", no such plugin of {repr(plugin)}, '
                              f'expect value is one of [tensor, scalar, image, histogram, train_lineage, '
                              f'eval_lineage, dataset_graph, custom_lineage_data, graph, landscape]')
 
@@ -333,7 +335,7 @@ class SummaryRecord:
             step (int): Represents training step number.
             train_network (Cell): The spare network for saving graph.
                 Default: None, it means just do not save the graph summary when the original network graph is None.
-            plugin_filter (Optional[Callable[[str], bool]]): The filter function, \
+            plugin_filter (Callable[[str], bool], optional): The filter function, \
                 which is used to filter out which plugin should be written. Default: None.
 
         Returns:
@@ -358,7 +360,7 @@ class SummaryRecord:
 
         if self._status.get('closed'):
             logger.error(f"For '{self.__class__.__name__}', The record writer is closed, "
-                         f"please check if calling close() method")
+                         f"please check if close() method is called")
             return False
         # Set the current summary of train step
         if self.network is not None and not self._status.get('has_graph'):
@@ -436,7 +438,7 @@ class SummaryRecord:
         """
         if self._status.get('closed'):
             logger.error(f"For '{self.__class__.__name__}', the record writer is closed and can not flush, "
-                         f"please check if calling close() method")
+                         f"please check if close() method is called")
         elif self._event_writer:
             self._event_writer.flush()
 

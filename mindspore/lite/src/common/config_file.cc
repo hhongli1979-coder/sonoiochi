@@ -24,7 +24,6 @@ constexpr size_t kLengthOfParentheses = 2;
 constexpr size_t kMinSectionLineLength = 2;
 constexpr size_t kMaxValidLineCount = 100000;
 constexpr size_t kMaxLineCount = 100100;
-
 }  // namespace
 
 namespace mindspore {
@@ -100,6 +99,7 @@ int GetAllSectionInfoFromConfigFile(const std::string &file,
     line_count++;
     if (line_count >= kMaxLineCount || valid_line_count >= kMaxValidLineCount) {
       MS_LOG(ERROR) << "config too many lines!";
+      ifs.close();
       return RET_ERROR;
     }
     lite::Trim(&line);

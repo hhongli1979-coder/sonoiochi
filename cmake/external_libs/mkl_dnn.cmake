@@ -5,6 +5,14 @@ if(USE_MS_THREADPOOL_FOR_DNNL)
 else()
     set(USE_MS_THREADPOOL "")
 endif()
+if(ENABLE_GITEE_EULER)
+        set(GIT_REPOSITORY "git@gitee.com:src-openeuler/onednn.git")
+        set(GIT_TAG "0d726f1")
+        set(MD5 "6a062e36ea1bee03ff55bf44ee243e27")
+    __download_pkg_with_git(ONEDNN ${GIT_REPOSITORY} ${GIT_TAG} ${MD5})
+    set(ONE_DNN_SRC "${TOP_DIR}/mindspore/lite/build/_deps/onednn-src")
+    execute_process(COMMAND tar -xf ${ONE_DNN_SRC}/v2.2.tar.gz --strip-components 1 -C ${ONE_DNN_SRC})
+endif()
 if(CMAKE_SYSTEM_NAME MATCHES "Windows")
     mindspore_add_pkg(onednn
         VER 2.2
@@ -28,6 +36,7 @@ else()
         MD5 ${MD5}
         PATCHES ${CMAKE_SOURCE_DIR}/third_party/patch/onednn/0001-fix-user-threadpool-bug.patch
         PATCHES ${CMAKE_SOURCE_DIR}/third_party/patch/onednn/0002-fix-pool-nthr-bug.patch
+        PATCHES ${CMAKE_SOURCE_DIR}/third_party/patch/onednn/0003-fix-zero-threads-identified-on-AMD.patch
         CMAKE_OPTION -DDNNL_ARCH_OPT_FLAGS='' -DDNNL_BUILD_EXAMPLES=OFF -DDNNL_BUILD_TESTS=OFF
             ${USE_MS_THREADPOOL} -DDNNL_ENABLE_CONCURRENT_EXEC=ON)
 endif()

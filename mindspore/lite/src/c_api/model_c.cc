@@ -34,23 +34,23 @@ class ModelC {
 
   Status Build(const void *model_data, size_t data_size, ModelType model_type, const ContextC *model_context);
   Status Build(const std::string &model_path, ModelType model_type, const ContextC *model_context);
-  Status Resize(const std::vector<MSTensor::Impl *> &inputs, const std::vector<std::vector<int64_t>> &shapes);
+  Status Resize(const std::vector<LiteTensorImpl *> &inputs, const std::vector<std::vector<int64_t>> &shapes);
 
   Status Predict(const MSTensorHandle *inputs, size_t input_num, MSTensorHandle **outputs, size_t *output_num,
                  const MSKernelCallBackC &before, const MSKernelCallBackC &after);
 
-  MSTensor::Impl **GetInputs(size_t *input_num);
-  MSTensor::Impl **GetOutputs(size_t *output_num);
+  LiteTensorImpl **GetInputs(size_t *input_num);
+  LiteTensorImpl **GetOutputs(size_t *output_num);
 
  private:
   std::shared_ptr<lite::LiteSession> session_ = nullptr;
   std::shared_ptr<const ContextC> context_ = nullptr;
-  std::map<mindspore::tensor::MSTensor *, MSTensor::Impl *> tensor_map_;
-  std::vector<MSTensor::Impl *> inputs_;
-  std::vector<MSTensor::Impl *> outputs_;
+  std::map<mindspore::tensor::MSTensor *, LiteTensorImpl *> tensor_map_;
+  std::vector<LiteTensorImpl *> inputs_;
+  std::vector<LiteTensorImpl *> outputs_;
   Status RunGraph(const MSKernelCallBackC &before, const MSKernelCallBackC &after);
   void ResetTensorData(std::vector<void *> old_data, std::vector<tensor::MSTensor *> tensors);
-  MSTensor::Impl *TensorToTensorImpl(mindspore::tensor::MSTensor *tensor);
+  LiteTensorImpl *TensorToTensorImpl(mindspore::tensor::MSTensor *tensor);
 };
 
 Status ModelC::Build(const void *model_data, size_t data_size, ModelType model_type, const ContextC *model_context) {
@@ -91,7 +91,7 @@ Status ModelC::Build(const std::string &model_path, ModelType model_type, const 
   return static_cast<StatusCode>(ret);
 }
 
-Status ModelC::Resize(const std::vector<MSTensor::Impl *> &inputs, const std::vector<std::vector<int64_t>> &shapes) {
+Status ModelC::Resize(const std::vector<LiteTensorImpl *> &inputs, const std::vector<std::vector<int64_t>> &shapes) {
   std::vector<tensor::MSTensor *> inner_input;
   size_t input_num = inputs.size();
   for (size_t i = 0; i < input_num; i++) {
@@ -136,7 +136,7 @@ Status ModelC::Predict(const MSTensorHandle *inputs, size_t input_num, MSTensorH
   std::vector<void *> old_data;
   for (size_t i = 0; i < input_num; i++) {
     auto real_input = model_inputs[i];
-    auto user_input = static_cast<mindspore::MSTensor::Impl *>(inputs[i]);
+    auto user_input = static_cast<LiteTensorImpl *>(inputs[i]);
     if (user_input->DataType() != static_cast<DataType>(real_input->data_type())) {
       ResetTensorData(old_data, model_inputs);
       MS_LOG(ERROR) << "DataType does not match, input:" << user_input->Name()
@@ -178,68 +178,69 @@ Status ModelC::Predict(const MSTensorHandle *inputs, size_t input_num, MSTensorH
 }
 
 Status ModelC::RunGraph(const MSKernelCallBackC &before, const MSKernelCallBackC &after) {
-  if (before == nullptr || after == nullptr) {
-    auto ret = session_->RunGraph();
-    return static_cast<StatusCode>(ret);
+  KernelCallBack before_call_back = nullptr;
+  KernelCallBack after_call_back = nullptr;
+  if (before != nullptr) {
+    before_call_back = [&](const std::vector<mindspore::tensor::MSTensor *> &before_inputs,
+                           const std::vector<mindspore::tensor::MSTensor *> &before_outputs,
+                           const CallBackParam &call_param) {
+      std::vector<LiteTensorImpl> inputs_impl;
+      std::vector<LiteTensorImpl> outputs_impl;
+      std::vector<MSTensorHandle> op_inputs;
+      std::vector<MSTensorHandle> op_outputs;
+      size_t op_input_num = before_inputs.size();
+      for (size_t i = 0; i < op_input_num; i++) {
+        inputs_impl.emplace_back(before_inputs[i]);
+        op_inputs.push_back(&(inputs_impl.back()));
+      }
+      size_t op_output_num = before_outputs.size();
+      for (size_t i = 0; i < op_output_num; i++) {
+        outputs_impl.emplace_back(before_outputs[i]);
+        op_outputs.push_back(&(outputs_impl.back()));
+      }
+      const MSCallBackParamC op_info = {const_cast<char *>(call_param.node_name.c_str()),
+                                        const_cast<char *>(call_param.node_type.c_str())};
+      MSTensorHandleArray inputs = {op_input_num, op_inputs.data()};
+      MSTensorHandleArray outputs = {op_output_num, op_outputs.data()};
+      return before(inputs, outputs, op_info);
+    };
   }
-  auto before_call_back = [&](const std::vector<mindspore::tensor::MSTensor *> &before_inputs,
-                              const std::vector<mindspore::tensor::MSTensor *> &before_outputs,
-                              const CallBackParam &call_param) {
-    std::vector<mindspore::MSTensor::Impl> inputs_impl;
-    std::vector<mindspore::MSTensor::Impl> outputs_impl;
-    std::vector<MSTensorHandle> op_inputs;
-    std::vector<MSTensorHandle> op_outputs;
-    size_t op_input_num = before_inputs.size();
-    for (size_t i = 0; i < op_input_num; i++) {
-      inputs_impl.emplace_back(before_inputs[i]);
-      op_inputs.push_back(&(inputs_impl.back()));
-    }
-    size_t op_output_num = before_outputs.size();
-    for (size_t i = 0; i < op_output_num; i++) {
-      outputs_impl.emplace_back(before_outputs[i]);
-      op_outputs.push_back(&(outputs_impl.back()));
-    }
-    const MSCallBackParamC op_info = {const_cast<char *>(call_param.node_name.c_str()),
-                                      const_cast<char *>(call_param.node_type.c_str())};
-    MSTensorHandleArray inputs = {op_input_num, op_inputs.data()};
-    MSTensorHandleArray outputs = {op_output_num, op_outputs.data()};
-    return before(inputs, outputs, op_info);
-  };
-
-  auto after_call_back = [&](const std::vector<mindspore::tensor::MSTensor *> &after_inputs,
-                             const std::vector<mindspore::tensor::MSTensor *> &after_outputs,
-                             const CallBackParam &call_param) {
-    std::vector<mindspore::MSTensor::Impl> inputs_impl;
-    std::vector<mindspore::MSTensor::Impl> outputs_impl;
-    std::vector<MSTensorHandle> op_inputs;
-    std::vector<MSTensorHandle> op_outputs;
-    size_t op_input_num = after_inputs.size();
-    for (size_t i = 0; i < op_input_num; i++) {
-      inputs_impl.emplace_back(after_inputs[i]);
-      op_inputs.push_back(&(inputs_impl.back()));
-    }
-    size_t op_output_num = after_outputs.size();
-    for (size_t i = 0; i < op_output_num; i++) {
-      outputs_impl.emplace_back(after_outputs[i]);
-      op_outputs.push_back(&(outputs_impl.back()));
-    }
-    const MSCallBackParamC op_info = {const_cast<char *>(call_param.node_name.c_str()),
-                                      const_cast<char *>(call_param.node_type.c_str())};
-    MSTensorHandleArray inputs = {op_input_num, op_inputs.data()};
-    MSTensorHandleArray outputs = {op_output_num, op_outputs.data()};
-    return after(inputs, outputs, op_info);
-  };
+  if (after != nullptr) {
+    after_call_back = [&](const std::vector<mindspore::tensor::MSTensor *> &after_inputs,
+                          const std::vector<mindspore::tensor::MSTensor *> &after_outputs,
+                          const CallBackParam &call_param) {
+      std::vector<LiteTensorImpl> inputs_impl;
+      std::vector<LiteTensorImpl> outputs_impl;
+      std::vector<MSTensorHandle> op_inputs;
+      std::vector<MSTensorHandle> op_outputs;
+      size_t op_input_num = after_inputs.size();
+      for (size_t i = 0; i < op_input_num; i++) {
+        inputs_impl.emplace_back(after_inputs[i]);
+        op_inputs.push_back(&(inputs_impl.back()));
+      }
+      size_t op_output_num = after_outputs.size();
+      for (size_t i = 0; i < op_output_num; i++) {
+        outputs_impl.emplace_back(after_outputs[i]);
+        op_outputs.push_back(&(outputs_impl.back()));
+      }
+      const MSCallBackParamC op_info = {const_cast<char *>(call_param.node_name.c_str()),
+                                        const_cast<char *>(call_param.node_type.c_str())};
+      MSTensorHandleArray inputs = {op_input_num, op_inputs.data()};
+      MSTensorHandleArray outputs = {op_output_num, op_outputs.data()};
+      return after(inputs, outputs, op_info);
+    };
+  }
   auto ret = session_->RunGraph(before_call_back, after_call_back);
   return static_cast<StatusCode>(ret);
 }
 
-MSTensor::Impl *ModelC::TensorToTensorImpl(mindspore::tensor::MSTensor *tensor) {
-  MSTensor::Impl *impl = nullptr;
+LiteTensorImpl *ModelC::TensorToTensorImpl(mindspore::tensor::MSTensor *tensor) {
+  LiteTensorImpl *impl = nullptr;
   auto iter = tensor_map_.find(tensor);
   if (iter != tensor_map_.end()) {
     impl = iter->second;
   } else {
-    impl = new (std::nothrow) MSTensor::Impl(tensor);
+    impl = new (std::nothrow) LiteTensorImpl(tensor);
     if (impl == nullptr || impl->lite_tensor() == nullptr) {
       MS_LOG(ERROR) << "Create tensor failed.";
       return nullptr;
@@ -249,7 +250,7 @@ MSTensor::Impl *ModelC::TensorToTensorImpl(mindspore::tensor::MSTensor *tensor) 
   return impl;
 }
 
-MSTensor::Impl **ModelC::GetInputs(size_t *input_num) {
+LiteTensorImpl **ModelC::GetInputs(size_t *input_num) {
   if (session_ == nullptr || input_num == nullptr) {
     MS_LOG(ERROR) << "Session is null.";
     return nullptr;
@@ -265,7 +266,7 @@ MSTensor::Impl **ModelC::GetInputs(size_t *input_num) {
   return inputs_.data();
 }
 
-MSTensor::Impl **ModelC::GetOutputs(size_t *output_num) {
+LiteTensorImpl **ModelC::GetOutputs(size_t *output_num) {
   if (session_ == nullptr || output_num == nullptr) {
     MS_LOG(ERROR) << "Session is null.";
     return nullptr;
@@ -344,9 +345,9 @@ MSStatus MSModelResize(MSModelHandle model, const MSTensorHandleArray inputs, MS
     MS_LOG(ERROR) << "param is nullptr.";
     return kMSStatusLiteNullptr;
   }
-  std::vector<mindspore::MSTensor::Impl *> vec_inputs;
+  std::vector<mindspore::LiteTensorImpl *> vec_inputs;
   std::transform(inputs.handle_list, inputs.handle_list + inputs.handle_num, std::back_inserter(vec_inputs),
-                 [](MSTensorHandle value) { return static_cast<mindspore::MSTensor::Impl *>(value); });
+                 [](MSTensorHandle value) { return static_cast<mindspore::LiteTensorImpl *>(value); });
   std::vector<std::vector<int64_t>> vec_dims;
   for (size_t i = 0; i < shape_info_num; i++) {
     std::vector<int64_t> shape(shape_infos[i].shape, shape_infos[i].shape + shape_infos[i].shape_num);

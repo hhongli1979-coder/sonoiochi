@@ -58,6 +58,16 @@ bool CommUtil::CheckIp(const std::string &ip) {
   return true;
 }
 
+bool CommUtil::CheckHttpUrl(const std::string &http_url) {
+  std::regex pattern(
+    "https?:\\/\\/(www\\.)?[-a-zA-Z0-9@:%._\\+~#=]{1,256}\\.[a-zA-Z0-9()]{1,6}\\b([-a-zA-Z0-9()@:%_\\+.~#?&//=]*)");
+  std::smatch res;
+  if (regex_match(http_url, res, pattern)) {
+    return true;
+  }
+  return false;
+}
+
 bool CommUtil::CheckPort(const uint16_t &port) {
   if (port > 65535) {
     MS_LOG(ERROR) << "The range of port should be 1 to 65535.";
@@ -208,15 +218,9 @@ void CommUtil::LogCallback(int severity, const char *msg) {
   }
 }
 
-bool CommUtil::IsFileExists(const std::string &file) {
-  std::ifstream f(file.c_str());
-  if (!f.good()) {
-    return false;
-  } else {
-    f.close();
-    return true;
-  }
-}
+bool CommUtil::IsFileExists(const std::string &file) { return access(file.c_str(), F_OK) != -1; }
+
+bool CommUtil::IsFileReadable(const std::string &file) { return access(file.c_str(), R_OK) != -1; }
 
 bool CommUtil::IsFileEmpty(const std::string &file) {
   if (!IsFileExists(file)) {
@@ -256,7 +260,7 @@ std::string CommUtil::ClusterStateToString(const ClusterState &state) {
   if (state < SizeToInt(kClusterState.size())) {
     return kClusterState.at(state);
   } else {
-    return "";
+    return std::to_string(state);
   }
 }
 

@@ -22,15 +22,16 @@
 #include <algorithm>
 
 #include "utils/hash_map.h"
-#include "debug/anf_ir_dump.h"
+#include "include/common/debug/anf_ir_dump.h"
 #include "ir/tensor.h"
-#include "transform/graph_ir/convert.h"
-#include "transform/graph_ir/df_graph_manager.h"
-#include "transform/graph_ir/graph_builder.h"
-#include "transform/graph_ir/graph_runner.h"
-#include "debug/draw.h"
+#include "include/transform/graph_ir/convert.h"
+#include "include/transform/graph_ir/df_graph_manager.h"
+#include "include/transform/graph_ir/graph_builder.h"
+#include "include/transform/graph_ir/graph_runner.h"
+#include "include/common/debug/draw.h"
 #include "abstract/abstract_value.h"
-#include "utils/convert_utils_py.h"
+#include "include/common/utils/convert_utils_py.h"
+#include "include/common/utils/utils.h"
 
 namespace mindspore {
 namespace pipeline {
@@ -88,24 +89,13 @@ Status CreateSessionAndGraphRunner(bool is_training = true) {
 
     options["ge.enablePrintOpPass"] = "0";
     sess = transform::GraphRunner::NewSession(options);
-    if (sess == nullptr) {
-      MS_LOG(ERROR) << "Init data graph failed, because of create Ge session failed";
-      return Status::FAILED;
-    } else {
-      DfGraphManager::GetInstance().SetGeSession(sess);
-    }
+    DfGraphManager::GetInstance().SetGeSession(sess);
   }
 
   transform::GraphRunnerOptions options;
   options.sess_ptr = sess;
   auto graph_runner = std::make_shared<transform::GraphRunner>(options);
-  if (graph_runner == nullptr) {
-    MS_LOG(ERROR) << "Create new graph runner failed";
-    return Status::FAILED;
-  } else {
-    DfGraphManager::GetInstance().SetGraphRunner(graph_runner);
-  }
-
+  DfGraphManager::GetInstance().SetGraphRunner(graph_runner);
   return Status::SUCCESS;
 }
 
@@ -129,9 +119,10 @@ bool InitExecDatasetGe(const std::string &queue_name, int64_t size, int64_t batc
     return false;
   }
 
+  auto env_ge = common::GetEnv("MS_ENABLE_GE");
   auto env_training = common::GetEnv("MS_GE_TRAIN");
   bool training = false;
-  if (env_training == "1") {
+  if (env_ge == "1" && env_training == "1") {
     training = true;
   }
   if (training) {
@@ -261,9 +252,10 @@ FuncGraphPtr BuildDFGraph(const std::map<std::string, ExecutorInfoPtr> &info, co
     return nullptr;
   }
 
+  auto env_ge = common::GetEnv("MS_ENABLE_GE");
   auto env_training = common::GetEnv("MS_GE_TRAIN");
   bool training = false;
-  if (env_training == "1") {
+  if (env_ge == "1" && env_training == "1") {
     training = true;
   }
   if (training) {

@@ -1,7 +1,7 @@
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -36,8 +36,10 @@
 #include "pipeline/jit/resource.h"
 #include "pipeline/jit/parse/resolve.h"
 #include "pipeline/jit/pipeline.h"
-#include "utils/convert_utils.h"
-#include "utils/convert_utils_py.h"
+#include "pipeline/jit/static_analysis/static_analysis.h"
+#include "pipeline/jit/debug/trace.h"
+#include "include/common/utils/convert_utils.h"
+#include "include/common/utils/convert_utils_py.h"
 #include "utils/ms_context.h"
 #include "pipeline/jit/parse/data_converter.h"
 #include "abstract/primitive_infer_map.h"
@@ -362,6 +364,9 @@ py::dict AbstractTupleToPython(const AbstractBasePtr &abs_base, bool only_conver
       min_value_tuple[i] = out[ATTR_MIN_VALUE];
       max_value_tuple[i] = out[ATTR_MAX_VALUE];
       dyn_value = true;
+    } else {
+      min_value_tuple[i] = out[ATTR_VALUE];
+      max_value_tuple[i] = out[ATTR_VALUE];
     }
 
     // Elements in tuple is tensor, which shape is dynamic.
@@ -369,6 +374,9 @@ py::dict AbstractTupleToPython(const AbstractBasePtr &abs_base, bool only_conver
       min_shape_tuple[i] = out[ATTR_MIN_SHAPE];
       max_shape_tuple[i] = out[ATTR_MAX_SHAPE];
       dyn_shape = true;
+    } else {
+      min_shape_tuple[i] = out[ATTR_SHAPE];
+      max_shape_tuple[i] = out[ATTR_SHAPE];
     }
   }
   dic[ATTR_SHAPE] = shape_tuple;
@@ -419,8 +427,11 @@ py::dict AbstractListToPython(const AbstractBasePtr &abs_base, bool only_convert
   py::list shape_list(len);
   py::list dtype_list(len);
   py::list value_list(len);
+  py::list min_value_list(len);
+  py::list max_value_list(len);
   py::list min_shape_list(len);
   py::list max_shape_list(len);
+  bool dyn_value = false;
   bool dyn_shape = false;
 
   for (size_t i = 0; i < len; i++) {
@@ -429,11 +440,24 @@ py::dict AbstractListToPython(const AbstractBasePtr &abs_base, bool only_convert
     dtype_list[i] = out[ATTR_DTYPE];
     value_list[i] = out[ATTR_VALUE];
 
+    // Elements in list is tensor, which value is dynamic.
+    if (out.contains(py::str(ATTR_MIN_VALUE)) && out.contains(py::str(ATTR_MAX_VALUE))) {
+      min_value_list[i] = out[ATTR_MIN_VALUE];
+      max_value_list[i] = out[ATTR_MAX_VALUE];
+      dyn_value = true;
+    } else {
+      min_value_list[i] = out[ATTR_VALUE];
+      max_value_list[i] = out[ATTR_VALUE];
+    }
+
     // Elements in list is tensor, which shape is dynamic.
     if (out.contains(py::str(ATTR_MIN_SHAPE)) && out.contains(py::str(ATTR_MAX_SHAPE))) {
       min_shape_list[i] = out[ATTR_MIN_SHAPE];
       max_shape_list[i] = out[ATTR_MAX_SHAPE];
       dyn_shape = true;
+    } else {
+      min_shape_list[i] = out[ATTR_SHAPE];
+      max_shape_list[i] = out[ATTR_SHAPE];
     }
   }
 
@@ -446,6 +470,10 @@ py::dict AbstractListToPython(const AbstractBasePtr &abs_base, bool only_convert
     dic[ATTR_VALUE] = value_list;
   }
 
+  if (dyn_value) {
+    dic[ATTR_MIN_VALUE] = min_value_list;
+    dic[ATTR_MAX_VALUE] = max_value_list;
+  }
   if (dyn_shape) {
     dic[ATTR_MIN_SHAPE] = min_shape_list;
     dic[ATTR_MAX_SHAPE] = max_shape_list;
@@ -637,6 +665,149 @@ void CheckCustomPrimOutputInferResult(const PrimitivePtr &prim, const AbstractBa
   }
 }
 
+void SetValueRange(const AbstractBasePtr &tensor, const py::object &output) {
+  if (output.is_none()) {
+    return;
+  }
+  py::object obj_min =
+    output.contains(py::str(ATTR_MIN_VALUE)) ? (py::object)output[ATTR_MIN_VALUE] : (py::object)py::none();
+  py::object obj_max =
+    output.contains(py::str(ATTR_MAX_VALUE)) ? (py::object)output[ATTR_MAX_VALUE] : (py::object)py::none();
+  if (!obj_min.is_none() && !obj_max.is_none()) {
+    bool converted = true;
+    ValuePtr min_value = nullptr;
+    ValuePtr max_value = nullptr;
+    converted = parse::ConvertData(obj_min, &min_value);
+    if (!converted) {
+      MS_LOG(EXCEPTION) << "Convert shape min value data failed";
+    }
+    converted = parse::ConvertData(obj_max, &max_value);
+    if (!converted) {
+      MS_LOG(EXCEPTION) << "Convert shape max value data failed";
+    }
+    auto abs_tensor = dyn_cast<abstract::AbstractTensor>(tensor);
+    abs_tensor->set_value_range(min_value, max_value);
+  }
+}
+
+static bool IsMonadType(const py::object &type_obj) {
+  if (py::isinstance<Type>(type_obj)) {
+    auto type = type_obj.cast<Type *>();
+    return type->isa<MonadType>();
+  }
+  return false;
+}
+
+AbstractBasePtr ToMonadAbstract(const py::object &type_obj) {
+  if (py::isinstance<Type>(type_obj)) {
+    auto type = type_obj.cast<Type *>();
+    if (!type->isa<MonadType>()) {
+      MS_LOG(EXCEPTION) << "Not a monad type object: " << py::str(type_obj);
+    }
+    return abstract::MakeMonadAbstract(type->cast<MonadTypePtr>());
+  }
+  MS_LOG(EXCEPTION) << "Not a type object: " << py::str(type_obj);
+}
+
+py::object GetPyAbsItemOfTupleOut(const py::object &output, const size_t index) {
+  auto out_dict = output.cast<py::dict>();
+  auto type_obj = out_dict[ATTR_DTYPE];
+  auto shape_obj = out_dict[ATTR_SHAPE];
+  auto out_item = py::dict();
+  auto shape_tuple = shape_obj.cast<py::tuple>();
+  auto typeid_tuple = type_obj.cast<py::tuple>();
+  out_item[ATTR_DTYPE] = typeid_tuple[index];
+  out_item[ATTR_SHAPE] = shape_tuple[index];
+  if (output.contains(py::str(ATTR_MIN_SHAPE))) {
+    out_item[ATTR_MIN_SHAPE] = output[ATTR_MIN_SHAPE].cast<py::tuple>()[index];
+  }
+  if (output.contains(py::str(ATTR_MAX_SHAPE))) {
+    out_item[ATTR_MAX_SHAPE] = output[ATTR_MAX_SHAPE].cast<py::tuple>()[index];
+  }
+  out_item[ATTR_VALUE] = py::none();
+  return out_item;
+}
+
+AbstractBasePtr MakePyInferRes2AbstractTensor(const py::object &shape_obj, const py::object &type_obj,
+                                              const py::object &output) {
+  auto ret_vec = shape_obj.cast<ShapeVector>();
+  auto ret_dtype = type_obj.cast<TypePtr>();
+  ShapeVector min_shape_vec;
+  ShapeVector max_shape_vec;
+
+  if (!output.is_none()) {
+    py::object min_shape =
+      output.contains(py::str(ATTR_MIN_SHAPE)) ? (py::object)output[ATTR_MIN_SHAPE] : (py::object)py::none();
+    py::object max_shape =
+      output.contains(py::str(ATTR_MAX_SHAPE)) ? (py::object)output[ATTR_MAX_SHAPE] : (py::object)py::none();
+    if (!min_shape.is_none()) {
+      min_shape_vec = min_shape.cast<ShapeVector>();
+    }
+    if (!max_shape.is_none()) {
+      max_shape_vec = max_shape.cast<ShapeVector>();
+    }
+  }
+
+  auto ret_shape = std::make_shared<abstract::Shape>(ret_vec, min_shape_vec, max_shape_vec);
+  AbstractBasePtr tensor = MakeAbstractTensor(ret_shape, ret_dtype);
+
+  SetValueRange(tensor, output);
+  return tensor;
+}
+
+AbstractBasePtr MakePyInferRes2Abstract(const py::object &output) {
+  auto out_dict = output.cast<py::dict>();
+  auto type_obj = out_dict[ATTR_DTYPE];
+  auto shape_obj = out_dict[ATTR_SHAPE];
+  if ((py::isinstance<py::list>(shape_obj) || py::isinstance<py::tuple>(shape_obj)) && py::isinstance<Type>(type_obj)) {
+    auto ret_vec = shape_obj.cast<ShapeVector>();
+    auto ret_dtype = type_obj.cast<TypePtr>();
+    MS_EXCEPTION_IF_NULL(ret_dtype);
+    // if the size of shape list is empty, return an scalar abstract
+    if (ret_vec.empty() && (!ret_dtype->isa<TensorType>())) {
+      abstract::AbstractScalarPtr abs_scalar = std::make_shared<abstract::AbstractScalar>(kAnyValue, ret_dtype);
+      return abs_scalar;
+    }
+    return MakePyInferRes2AbstractTensor(shape_obj, type_obj, output);
+  } else if (py::isinstance<py::tuple>(shape_obj) && py::isinstance<py::tuple>(type_obj)) {
+    auto typeid_tuple = type_obj.cast<py::tuple>();
+    AbstractBasePtrList ptr_list;
+    for (size_t it = 0; it < typeid_tuple.size(); ++it) {
+      auto output_it = GetPyAbsItemOfTupleOut(output, it);
+      auto tensor_it = MakePyInferRes2Abstract(output_it);
+      ptr_list.push_back(tensor_it);
+    }
+    auto tuple = std::make_shared<abstract::AbstractTuple>(ptr_list);
+    return tuple;
+  } else if (py::isinstance<py::list>(shape_obj) && py::isinstance<py::list>(type_obj)) {
+    auto typeid_list = type_obj.cast<py::list>();
+    AbstractBasePtrList ptr_list;
+    for (size_t it = 0; it < typeid_list.size(); ++it) {
+      auto output_it = GetPyAbsItemOfTupleOut(output, it);
+      auto tensor_it = MakePyInferRes2Abstract(output_it);
+      ptr_list.push_back(tensor_it);
+    }
+    auto list = std::make_shared<abstract::AbstractList>(ptr_list);
+    return list;
+  } else if (shape_obj.is_none() && type_obj.is_none()) {
+    // AbstractNone indicates there is no output for this CNode node.
+    auto abstract_none = std::make_shared<abstract::AbstractNone>();
+    return abstract_none;
+  } else if (IsMonadType(type_obj)) {
+    // Return monad abstract if it is monad type.
+    return ToMonadAbstract(type_obj);
+  } else {
+    // When sparse enabled, the undetermined might be raised and eliminated in opt passes
+    auto context = MsContext::GetInstance();
+    MS_EXCEPTION_IF_NULL(context);
+    bool enable_sparse = context->get_param<bool>(MS_CTX_ENABLE_SPARSE);
+    if (enable_sparse) {
+      return std::make_shared<abstract::AbstractUndetermined>();
+    }
+    MS_LOG(EXCEPTION) << "Python evaluator return invalid shape or type. " << (std::string)py::str(type_obj);
+  }
+}
+
 AbstractBasePtr PyInferRes2Abstract(const PrimitivePyPtr &prim_py, const py::dict &output) {
   // Convert to AbstractValue based on type and shape
   if (output[ATTR_VALUE].is_none()) {
@@ -700,11 +871,12 @@ EvalResultPtr StandardPrimEvaluator::RunPyInferValue(const AnalysisEnginePtr &en
 }
 
 // Apply EvalResult from cached result for a given primitive.
-static inline void ApplyCacheEvalResult(const PrimitivePtr &prim, const EvalResultPtr &result) {
+static inline EvalResultPtr ApplyCacheEvalResult(const PrimitivePtr &prim, const EvalResultPtr &result) {
   auto &attrs = result->attribute();
   if (attrs != nullptr) {
     prim->set_evaluate_added_attrs(*attrs);
   }
+  return std::make_shared<EvalResult>(result->abstract()->Clone(), attrs);
 }
 
 EvalResultPtr StandardPrimEvaluator::EvalPyCheckPrim(const AnalysisEnginePtr &engine, const AbstractBasePtrList &args) {
@@ -712,7 +884,7 @@ EvalResultPtr StandardPrimEvaluator::EvalPyCheckPrim(const AnalysisEnginePtr &en
   auto eval_result = evaluator_cache_mgr_->GetValue(args);
   if (eval_result != nullptr) {
     // Evaluator cache hit.
-    return eval_result;
+    return std::make_shared<EvalResult>(eval_result->abstract()->Clone(), eval_result->attribute());
   }
   // In pynative mode (engine == nullptr), it is difficult to set added_attrs to
   // python object by C++ code, so we disable global eval cache in pynative mode.
@@ -722,9 +894,8 @@ EvalResultPtr StandardPrimEvaluator::EvalPyCheckPrim(const AnalysisEnginePtr &en
     eval_result = eval_cache_->Get(prim_, args);
     if (eval_result != nullptr) {
       // Global primitive evaluate cache hit.
-      ApplyCacheEvalResult(prim_, eval_result);
       evaluator_cache_mgr_->SetValue(args, eval_result);
-      return eval_result;
+      return ApplyCacheEvalResult(prim_, eval_result);
     }
   }
   // PrimitivePy is expected for EvalPyCheckPrim.
@@ -862,38 +1033,38 @@ EvalResultPtr PythonPrimEvaluator::EvalPrim(const AnalysisEnginePtr &engine, con
   }
   // Try to get infer result from evaluator cache.
   auto eval_result = evaluator_cache_mgr_->GetValue(args);
-  if (eval_result == nullptr) {
-    // In pynative mode (engine == nullptr), it is difficult to set added_attrs to
-    // python object by C++ code, so we disable global eval cache in pynative mode.
-    const bool enable_global_cache = (engine != nullptr);
-    if (enable_global_cache) {
-      // Try to get infer result from global primitive eval cache.
-      eval_result = eval_cache_->Get(prim_py_, args);
-    }
-    if (eval_result != nullptr) {
-      // Apply global cache result.
-      ApplyCacheEvalResult(prim_py_, eval_result);
-    } else {
-      // Cache miss, run infer. We should copy attributes before
-      // running infer, since they may be changed during infer.
-      auto input_attrs = prim_py_->attrs();
-      auto py_args = PreparePyInputs(prim_py_, args);
-      prim_py_->BeginRecordAddAttr();
-      py::dict output = prim_py_->RunInfer(py_args);
-      prim_py_->EndRecordAddAttr();
-      const auto &added_attrs = prim_py_->evaluate_added_attrs();
-      MS_LOG(DEBUG) << "Output type is " << (std::string)py::str(output);
-      auto res_abs = PyInferRes2Abstract(prim_py_, output);
-      MS_LOG(DEBUG) << "Python InferTensor result abstract: " << res_abs->ToString();
-      eval_result = std::make_shared<EvalResult>(res_abs, std::make_shared<AttrValueMap>(added_attrs));
-      // Save result to global primitive eval cache.
-      if (enable_global_cache) {
-        eval_cache_->Put(prim_py_, std::move(input_attrs), args, eval_result);
-      }
-    }
-    // Save result to evaluator cache.
-    evaluator_cache_mgr_->SetValue(args, eval_result);
+  if (eval_result != nullptr) {
+    return std::make_shared<EvalResult>(eval_result->abstract()->Clone(), eval_result->attribute());
   }
+  // In pynative mode (engine == nullptr), it is difficult to set added_attrs to
+  // python object by C++ code, so we disable global eval cache in pynative mode.
+  const bool enable_global_cache = (engine != nullptr);
+  if (enable_global_cache) {
+    // Try to get infer result from global primitive eval cache.
+    eval_result = eval_cache_->Get(prim_py_, args);
+    if (eval_result != nullptr) {
+      // Global cache hit.
+      evaluator_cache_mgr_->SetValue(args, eval_result);
+      return ApplyCacheEvalResult(prim_py_, eval_result);
+    }
+  }
+  // Cache miss, run infer. We should copy attributes before
+  // running infer, since they may be changed during infer.
+  auto input_attrs = prim_py_->attrs();
+  auto py_args = PreparePyInputs(prim_py_, args);
+  prim_py_->BeginRecordAddAttr();
+  py::dict output = prim_py_->RunInfer(py_args);
+  prim_py_->EndRecordAddAttr();
+  const auto &added_attrs = prim_py_->evaluate_added_attrs();
+  MS_LOG(DEBUG) << "Output type is " << (std::string)py::str(output);
+  auto res_abs = PyInferRes2Abstract(prim_py_, output);
+  MS_LOG(DEBUG) << "Python InferTensor result abstract: " << res_abs->ToString();
+  eval_result = std::make_shared<EvalResult>(res_abs, std::make_shared<AttrValueMap>(added_attrs));
+  // Save result to global primitive eval cache.
+  if (enable_global_cache) {
+    eval_cache_->Put(prim_py_, std::move(input_attrs), args, eval_result);
+  }
+  evaluator_cache_mgr_->SetValue(args, eval_result);
   return eval_result;
 }
 
@@ -1016,17 +1187,14 @@ EvalResultPtr StaticGetterInferred(const ValuePtr &value, const ConfigPtr &data_
                                    REQUIRE_TYPE require_type = REQUIRE_TYPE::METHOD) {
   MS_EXCEPTION_IF_NULL(old_conf);
   AbstractBasePtr abstract = ToAbstract(value, AnalysisContext::DummyContext(), old_conf);
-  AbstractFunctionPtr abs_func = dyn_cast<abstract::AbstractFunction>(abstract);
-  MS_EXCEPTION_IF_NULL(abs_func);
-
   // Create new cnode
   std::vector<AnfNodePtr> input = {NewValueNode(prim::kPrimPartial)};
-  auto func_graph_func = dyn_cast<abstract::FuncGraphAbstractClosure>(abs_func);
+  auto func_graph_func = dyn_cast<abstract::FuncGraphAbstractClosure>(abstract);
   if (func_graph_func != nullptr) {
     FuncGraphPtr fg = func_graph_func->func_graph();
     input.push_back(NewValueNode(fg));
   } else {
-    auto prim_func = dyn_cast<abstract::PrimitiveAbstractClosure>(abs_func);
+    auto prim_func = dyn_cast<abstract::PrimitiveAbstractClosure>(abstract);
     MS_EXCEPTION_IF_NULL(prim_func);
     PrimitivePtr prim = prim_func->prim();
     input.push_back(NewValueNode(prim));
@@ -1562,7 +1730,8 @@ class PyInterpretEvaluator : public TransitionPrimEvaluator {
     params[0] = global_params_dict;
 
     // Make the local parameters.
-    auto local_dict = dyn_cast<AbstractDictionary>(args_spec_list[2]);  // Local parameters dict.
+    constexpr size_t local_index = 2;
+    auto local_dict = dyn_cast<AbstractDictionary>(args_spec_list[local_index]);  // Local parameters dict.
     MS_EXCEPTION_IF_NULL(local_dict);
     auto filtered_local_dict = FilterParameters(local_dict);
     MS_LOG(DEBUG) << "arg_2, local_dict: " << local_dict->ToString()
@@ -1747,6 +1916,82 @@ class PartialEvaluator : public Evaluator {
   }
 };
 
+class RaiseEvaluator : public TransitionPrimEvaluator {
+ public:
+  RaiseEvaluator() : TransitionPrimEvaluator("RaiseEvaluator") {}
+  ~RaiseEvaluator() override = default;
+  MS_DECLARE_PARENT(RaiseEvaluator, TransitionPrimEvaluator);
+  EvalResultPtr EvalPrim(const AnalysisEnginePtr &engine, const AbstractBasePtrList &args_spec_list,
+                         const ConfigPtr &in_conf0, const AnfNodeConfigPtr &out_conf) override {
+    auto node = out_conf->node();
+    MS_EXCEPTION_IF_NULL(node);
+    auto cur_graph = node->func_graph();
+    MS_EXCEPTION_IF_NULL(cur_graph);
+    if (cur_graph->is_tensor_condition_branch()) {
+      MS_LOG(EXCEPTION) << "Currently only supports raise in constant scenarios."
+                        << "Tensor type data cannot exist in the conditional statement."
+                        << "Please check your conditions which raise node is located at:"
+                        << trace::GetDebugInfo(node->debug_info()) << ".";
+    }
+    if (args_spec_list.empty()) {
+      // process raise
+      MS_LOG(EXCEPTION) << "No active exception to reraise.";
+    }
+
+    std::string exception_type = GetScalarStringValue(args_spec_list[0]);
+    auto iter = exception_types_map.find(exception_type);
+    if (iter == exception_types_map.end()) {
+      MS_LOG(EXCEPTION) << "Unsupported exception type: " << exception_type << ".";
+    }
+    ExceptionType type = iter->second;
+    if (args_spec_list.size() == 1) {
+      // Process raise ValueError()
+      MS_EXCEPTION(type);
+    }
+    std::string exception_string = "";
+    for (size_t index = 1; index < args_spec_list.size(); ++index) {
+      exception_string += GetExceptionString(args_spec_list[index]);
+    }
+    MS_EXCEPTION(type) << exception_string;
+    return nullptr;
+  }
+
+ private:
+  std::string GetExceptionString(const AbstractBasePtr &arg) {
+    std::string exception_str = "";
+    if (arg->isa<abstract::AbstractTuple>()) {
+      // Process raise ValueError("str")
+      auto arg_tuple = arg->cast<abstract::AbstractTuplePtr>();
+      const auto &arg_tuple_elements = arg_tuple->elements();
+      if (arg_tuple_elements.size() == 0) {
+        MS_LOG(EXCEPTION) << "The arg_tuple_elements can't be empty.";
+      }
+      for (size_t index = 0; index < arg_tuple_elements.size(); ++index) {
+        auto &element = arg_tuple_elements[index];
+        exception_str += GetScalarStringValue(element);
+      }
+    } else {
+      // Process raise ValueError
+      exception_str += GetScalarStringValue(arg);
+    }
+    return exception_str;
+  }
+
+  std::string GetScalarStringValue(const AbstractBasePtr &abs) {
+    std::string str = "";
+    if (abs->isa<abstract::AbstractScalar>()) {
+      auto scalar = abs->cast<abstract::AbstractScalarPtr>();
+      auto scalar_value = scalar->BuildValue();
+      if (scalar_value->isa<Int64Imm>()) {
+        str = std::to_string(GetValue<int64_t>(scalar_value));
+      } else if (scalar_value->isa<StringImm>()) {
+        str = GetValue<std::string>(scalar_value);
+      }
+    }
+    return str;
+  }
+};
+
 struct PrimitiveImplInferValue {
   PrimitiveImpl impl_;        // implement function of primitive
   bool eval_value_;           // whether evaluate value
@@ -1805,6 +2050,7 @@ void InitPrimEvaluatorConstructors() {
   constructor[prim::kPrimPyInterpret] = std::make_shared<PyInterpretEvaluator>();
   constructor[prim::kPrimMakeTuple] = std::make_shared<MakeTupleEvaluator>();
   constructor[prim::kPrimMakeList] = std::make_shared<MakeListEvaluator>();
+  constructor[prim::kPrimRaise] = std::make_shared<RaiseEvaluator>();
 }
 }  // namespace
 

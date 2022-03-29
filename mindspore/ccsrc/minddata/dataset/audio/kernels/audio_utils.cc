@@ -640,7 +640,7 @@ Status Norm(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *outpu
 }
 
 Status ComplexNorm(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, float power) {
-  if (input->type().value() >= DataType::DE_INT8 && input->type().value() <= DataType::DE_FLOAT16) {
+  if (input->type().value() >= DataType::DE_BOOL && input->type().value() <= DataType::DE_FLOAT16) {
     // convert the data type to float
     std::shared_ptr<Tensor> input_tensor;
     RETURN_IF_NOT_OK(TypeCast(input, &input_tensor, DataType(DataType::DE_FLOAT32)));
@@ -682,21 +682,15 @@ Status Decoding(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *o
 
 Status MuLawDecoding(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output,
                      int32_t quantization_channels) {
-  if (input->type().IsInt() || input->type() == DataType(DataType::DE_FLOAT16) ||
-      input->type() == DataType(DataType::DE_FLOAT32)) {
+  if (input->type() != DataType::DE_FLOAT64) {
     float f_mu = static_cast<float>(quantization_channels) - 1;
-
     // convert the data type to float
     std::shared_ptr<Tensor> input_tensor;
     RETURN_IF_NOT_OK(TypeCast(input, &input_tensor, DataType(DataType::DE_FLOAT32)));
-
     RETURN_IF_NOT_OK(Decoding<float>(input_tensor, output, f_mu));
-  } else if (input->type() == DataType(DataType::DE_FLOAT64)) {
-    double f_mu = static_cast<double>(quantization_channels) - 1;
-
-    RETURN_IF_NOT_OK(Decoding<double>(input, output, f_mu));
   } else {
-    RETURN_IF_NOT_OK(ValidateTensorNumeric("MuLawDecoding", input));
+    double f_mu = static_cast<double>(quantization_channels) - 1;
+    RETURN_IF_NOT_OK(Decoding<double>(input, output, f_mu));
   }
   return Status::OK();
 }
@@ -721,24 +715,15 @@ Status Encoding(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *o
 
 Status MuLawEncoding(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output,
                      int32_t quantization_channels) {
-  if (input->type().IsInt() || input->type() == DataType(DataType::DE_FLOAT16)) {
+  if (input->type() != DataType::DE_FLOAT64) {
     float f_mu = static_cast<float>(quantization_channels) - 1;
-
     // convert the data type to float
     std::shared_ptr<Tensor> input_tensor;
     RETURN_IF_NOT_OK(TypeCast(input, &input_tensor, DataType(DataType::DE_FLOAT32)));
-
     RETURN_IF_NOT_OK(Encoding<float>(input_tensor, output, f_mu));
-  } else if (input->type() == DataType(DataType::DE_FLOAT32)) {
-    float f_mu = static_cast<float>(quantization_channels) - 1;
-
-    RETURN_IF_NOT_OK(Encoding<float>(input, output, f_mu));
-  } else if (input->type() == DataType(DataType::DE_FLOAT64)) {
-    double f_mu = static_cast<double>(quantization_channels) - 1;
-
-    RETURN_IF_NOT_OK(Encoding<double>(input, output, f_mu));
   } else {
-    RETURN_IF_NOT_OK(ValidateTensorNumeric("MuLawEncoding", input));
+    double f_mu = static_cast<double>(quantization_channels) - 1;
+    RETURN_IF_NOT_OK(Encoding<double>(input, output, f_mu));
   }
   return Status::OK();
 }
@@ -851,7 +836,7 @@ Status Fade(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *outpu
 
 Status Fade(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, int32_t fade_in_len,
             int32_t fade_out_len, FadeShape fade_shape) {
-  if (DataType::DE_INT8 <= input->type().value() && input->type().value() <= DataType::DE_FLOAT32) {
+  if (DataType::DE_BOOL <= input->type().value() && input->type().value() <= DataType::DE_FLOAT32) {
     std::shared_ptr<Tensor> waveform;
     RETURN_IF_NOT_OK(TypeCast(input, &waveform, DataType(DataType::DE_FLOAT32)));
     RETURN_IF_NOT_OK(Fade<float>(waveform, output, fade_in_len, fade_out_len, fade_shape));
@@ -1615,6 +1600,7 @@ Status SpectrogramImpl(const std::shared_ptr<Tensor> &input, std::shared_ptr<Ten
                                  ", but got n_fft: " + std::to_string(n_fft) + ".");
 
   // calculate the sliding times of the window function
+  CHECK_FAIL_RETURN_UNEXPECTED(hop_length != 0, "Spectrogram: hop_length can not be zero.");
   int n_columns = 0;
   while ((1 + n_columns++) * hop_length + n_fft <= input_data_tensor->shape()[-1]) {
   }

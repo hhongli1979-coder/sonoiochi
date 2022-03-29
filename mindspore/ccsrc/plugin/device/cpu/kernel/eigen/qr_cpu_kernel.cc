@@ -15,12 +15,13 @@
  */
 
 #include "plugin/device/cpu/kernel/eigen/qr_cpu_kernel.h"
+#include <algorithm>
 #include <string>
+#include <utility>
 #include "Eigen/Dense"
 
 namespace mindspore {
 namespace kernel {
-
 namespace {
 constexpr size_t kAMatrixDimNum = 2;
 constexpr size_t kQRInputsNum = 1;
@@ -30,31 +31,29 @@ constexpr size_t kPermutationIndex = 2;
 constexpr size_t kRowIndex = 2;
 constexpr size_t kColIndex = 1;
 }  // namespace
-
-template <typename T>
-void QRCpuKernelMod<T>::InitKernel(const CNodePtr &kernel_node) {
-  kernel_name_ = AnfAlgo::GetCNodeName(kernel_node);
-  size_t input_num = AnfAlgo::GetInputTensorNum(kernel_node);
+void QRCpuKernelMod::InitKernel(const CNodePtr &kernel_node) {
+  kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
+  size_t input_num = common::AnfAlgo::GetInputTensorNum(kernel_node);
   CHECK_KERNEL_INPUTS_NUM(input_num, kQRInputsNum, kernel_name_);
-  size_t output_num = AnfAlgo::GetOutputTensorNum(kernel_node);
+  size_t output_num = common::AnfAlgo::GetOutputTensorNum(kernel_node);
   CHECK_KERNEL_OUTPUTS_NUM(output_num, kQROutputsNum, kernel_name_);
 
-  const auto mode = AnfAlgo::GetNodeAttr<std::string>(kernel_node, MODE);
+  const auto mode = common::AnfAlgo::GetNodeAttr<std::string>(kernel_node, MODE);
   if (mode != "full" && mode != "r" && mode != "economic") {
     MS_LOG(EXCEPTION) << "mode should be in [full, r, economic], but got [" << mode << "].";
   }
 
-  auto a_shape = AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
+  auto a_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
   CHECK_KERNEL_INPUTS_NUM(a_shape.size(), kAMatrixDimNum, kernel_name_);
   a_row_ = a_shape[kDim0];
   a_col_ = a_shape[kDim1];
 
-  auto q_shape = AnfAlgo::GetOutputInferShape(kernel_node, 0);
+  auto q_shape = common::AnfAlgo::GetOutputInferShape(kernel_node, 0);
   CHECK_KERNEL_INPUTS_NUM(q_shape.size(), kAMatrixDimNum, kernel_name_);
   q_row_ = q_shape[kDim0];
   q_col_ = q_shape[kDim1];
 
-  auto r_shape = AnfAlgo::GetOutputInferShape(kernel_node, 1);
+  auto r_shape = common::AnfAlgo::GetOutputInferShape(kernel_node, 1);
   CHECK_KERNEL_INPUTS_NUM(r_shape.size(), kAMatrixDimNum, kernel_name_);
   r_row_ = r_shape[kDim0];
   r_col_ = r_shape[kDim1];
@@ -62,11 +61,19 @@ void QRCpuKernelMod<T>::InitKernel(const CNodePtr &kernel_node) {
   if (mode == "economic") {
     economic_ = true;
   }
+
+  auto kernel_attr = GetKernelAttrFromNode(kernel_node);
+  auto [is_match, index] = MatchKernelAttr(kernel_attr, GetOpSupport());
+  if (!is_match) {
+    MS_LOG(EXCEPTION) << "QR does not support this kernel data type: " << kernel_attr;
+  }
+  kernel_func_ = func_list_[index].second;
 }
 
 template <typename T>
-bool QRCpuKernelMod<T>::Launch(const std::vector<kernel::AddressPtr> &inputs, const std::vector<kernel::AddressPtr> &,
-                               const std::vector<kernel::AddressPtr> &outputs) {
+bool QRCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressPtr> &inputs,
+                                  const std::vector<kernel::AddressPtr> &,
+                                  const std::vector<kernel::AddressPtr> &outputs) {
   T *a_value = reinterpret_cast<T *>(inputs[0]->addr);
   Eigen::Map<Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor>> input_a(a_value, a_row_, a_col_);
   T *q_value = reinterpret_cast<T *>(outputs[0]->addr);
@@ -91,5 +98,20 @@ bool QRCpuKernelMod<T>::Launch(const std::vector<kernel::AddressPtr> &inputs, co
   }
   MS_LOG_EXCEPTION << kernel_name_ << " output lu shape invalid.";
 }
+
+std::vector<std::pair<KernelAttr, QRCpuKernelMod::QRFunc>> QRCpuKernelMod::func_list_ = {
+  {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
+   &QRCpuKernelMod::LaunchKernel<float>},
+  {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64),
+   &QRCpuKernelMod::LaunchKernel<double>}};
+
+std::vector<KernelAttr> QRCpuKernelMod::GetOpSupport() {
+  std::vector<KernelAttr> support_list;
+  (void)std::transform(func_list_.begin(), func_list_.end(), std::back_inserter(support_list),
+                       [](const std::pair<KernelAttr, QRFunc> &pair) { return pair.first; });
+  return support_list;
+}
+
+MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, QR, QRCpuKernelMod);
 }  // namespace kernel
 }  // namespace mindspore

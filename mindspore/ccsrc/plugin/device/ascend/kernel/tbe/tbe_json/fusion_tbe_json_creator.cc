@@ -20,21 +20,22 @@
 #include <vector>
 #include "base/core_ops.h"
 #include "backend/common/session/anf_runtime_algorithm.h"
+#include "include/common/utils/anfalgo.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_adapter.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_convert_utils.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_dynaminc_shape_util.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_utils.h"
 #include "runtime/dev.h"
-#include "utils/json_operation_utils.h"
+#include "include/common/utils/json_operation_utils.h"
 #include "plugin/device/ascend/kernel/tbe/tbe_json/tbe_json_utils.h"
 
 namespace mindspore::kernel {
 using mindspore::kernel::tbe::TbeAdapter;
 bool FusionBuildTbeJsonCreator::GenJson(const FusionScopeInfo &fusion_scope_info, nlohmann::json *fusion_json) {
   MS_EXCEPTION_IF_NULL(fusion_json);
-
   MS_LOG(DEBUG) << "Start Generate Fusion Json, Fusion Node: " << fusion_scope_info.full_name;
   nlohmann::json soc_info_json = kernel::tbe::TbeUtils::GenSocInfo();
+  soc_info_json[kJCoreType] = fusion_scope_info.core_type;
   (*fusion_json)[kJSocInfo] = soc_info_json;
 
   std::vector<nlohmann::json> op_list_json;
@@ -43,7 +44,6 @@ bool FusionBuildTbeJsonCreator::GenJson(const FusionScopeInfo &fusion_scope_info
     return false;
   }
   (*fusion_json)[kJOpList] = op_list_json;
-
   GenFusionOpName(fusion_json, kJFusionKernelNamePrefix);
   AddOpNameForComputeNode(fusion_json);
   (*fusion_json)[kJL1Size] = -1;
@@ -157,7 +157,7 @@ AnfNodePtr FusionBuildTbeJsonCreator::GetInputCNode(const AnfNodePtr &node, cons
   auto cnode = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
   for (size_t i = 1; i < cnode->inputs().size(); i++) {
-    auto kernel_idx = AnfAlgo::VisitKernel(cnode->input(i), 0);
+    auto kernel_idx = common::AnfAlgo::VisitKernel(cnode->input(i), 0);
     auto full_name = kernel_idx.first->fullname_with_scope();
     std::string desc_name = kernel_idx.second > 0 ? (full_name + "_" + std::to_string(kernel_idx.second)) : full_name;
     if (input_name == desc_name) {
@@ -171,10 +171,10 @@ bool FusionBuildTbeJsonCreator::GenInputsJson(const AnfNodePtr &anf_node, nlohma
   MS_EXCEPTION_IF_NULL(anf_node);
   MS_EXCEPTION_IF_NULL(compute_json);
   std::vector<nlohmann::json> input_desc_list_tmp = {};
-  auto op_name = AnfAlgo::GetCNodeName(anf_node);
+  auto op_name = common::AnfAlgo::GetCNodeName(anf_node);
   auto cnode = anf_node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
-  bool is_dynamic_input = AnfAlgo::HasNodeAttr(kAttrDynInputSizes, cnode);
+  bool is_dynamic_input = common::AnfAlgo::HasNodeAttr(kAttrDynInputSizes, cnode);
   if (is_dynamic_input) {
     MS_LOG(INFO) << op_name << " has dynamic input.";
     if (!CheckDynamicInput(cnode)) {
@@ -187,14 +187,14 @@ bool FusionBuildTbeJsonCreator::GenInputsJson(const AnfNodePtr &anf_node, nlohma
     if (HasAbstractMonad(input)) {
       continue;
     }
-    auto kernel_idx = AnfAlgo::VisitKernel(input, 0);
+    auto kernel_idx = common::AnfAlgo::VisitKernel(input, 0);
     nlohmann::json input_desc;
     GenDescJson(kernel_idx.first, kernel_idx.second, kernel_idx.second, &input_desc);
     GenInputConstValue(anf_node, i - 1, &input_desc);
     if (is_dynamic_input) {
       input_desc[kJDynIndex] = (i - 1);
     }
-    input_desc_list_tmp.emplace_back(input_desc);
+    (void)input_desc_list_tmp.emplace_back(input_desc);
     input_index++;
   }
   std::vector<size_t> inputs_tensor_num;
@@ -210,10 +210,9 @@ bool FusionBuildTbeJsonCreator::GenInputsJson(const AnfNodePtr &anf_node, nlohma
     optional_input_desc[kJShape] = kJNull;
     optional_input_desc[kJDataType] = 0;
     optional_index_++;
-    input_desc_list_tmp.emplace_back(optional_input_desc);
+    (void)input_desc_list_tmp.emplace_back(optional_input_desc);
   }
   std::vector<nlohmann::json> input_desc_list;
-  // TODO(jjf): error when reordered op have input not in input_nodes.
   TbeAdapter::InputOrderPass<nlohmann::json>(cnode, input_desc_list_tmp, &input_desc_list);
   (*compute_json)[kJInputDesc] = input_desc_list;
   return true;
@@ -221,12 +220,13 @@ bool FusionBuildTbeJsonCreator::GenInputsJson(const AnfNodePtr &anf_node, nlohma
 
 bool FusionBuildTbeJsonCreator::CheckDynamicInput(const CNodePtr &cnode) {
   MS_EXCEPTION_IF_NULL(cnode);
-  if (!AnfAlgo::HasNodeAttr(kAttrDynInputSizes, cnode)) {
-    MS_LOG(WARNING) << "Fusion Error: cnode [ " << AnfAlgo::GetCNodeName(cnode) << "] has not attr dyn_input_sizes.";
+  if (!common::AnfAlgo::HasNodeAttr(kAttrDynInputSizes, cnode)) {
+    MS_LOG(WARNING) << "Fusion Error: cnode [ " << common::AnfAlgo::GetCNodeName(cnode)
+                    << "] has not attr dyn_input_sizes.";
     return false;
   }
   // for dynamic input number, dyn_input_sizes has the info of dynamic input num for each input.
-  auto dyn_input_sizes = AnfAlgo::GetNodeAttr<std::vector<int64_t>>(cnode, kAttrDynInputSizes);
+  auto dyn_input_sizes = common::AnfAlgo::GetNodeAttr<std::vector<int64_t>>(cnode, kAttrDynInputSizes);
   if (dyn_input_sizes.size() != 1) {
     MS_LOG(WARNING) << "Fusion Error: fusion build not support dynamic input size > 1";
     return false;
@@ -243,14 +243,14 @@ bool FusionBuildTbeJsonCreator::CheckDynamicInput(const CNodePtr &cnode) {
 bool FusionBuildTbeJsonCreator::GenOutputsJson(const AnfNodePtr &anf_node, nlohmann::json *compute_json) {
   MS_EXCEPTION_IF_NULL(anf_node);
   MS_EXCEPTION_IF_NULL(compute_json);
-  auto output_size = AnfAlgo::GetOutputTensorNum(anf_node);
+  auto output_size = common::AnfAlgo::GetOutputTensorNum(anf_node);
   auto cnode = anf_node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
   std::vector<nlohmann::json> output_desc_list;
-  if (AnfAlgo::HasNodeAttr(kAttrOutputUsedNum, cnode)) {
-    auto output_used_nums = AnfAlgo::GetNodeAttr<std::vector<int64_t>>(anf_node, kAttrOutputUsedNum);
+  if (common::AnfAlgo::HasNodeAttr(kAttrOutputUsedNum, cnode)) {
+    auto output_used_nums = common::AnfAlgo::GetNodeAttr<std::vector<int64_t>>(anf_node, kAttrOutputUsedNum);
     if (output_used_nums.size() != output_size) {
-      MS_LOG(WARNING) << "Fusion Error: [" << AnfAlgo::GetCNodeName(anf_node) << " ]'s output tensor num("
+      MS_LOG(WARNING) << "Fusion Error: [" << common::AnfAlgo::GetCNodeName(anf_node) << " ]'s output tensor num("
                       << output_size << ")"
                       << " is not match output used num(" << output_used_nums.size() << ")";
       return false;
@@ -293,18 +293,16 @@ void FusionBuildTbeJsonCreator::GenReusedOutputDesc(const AnfNodePtr &anf_node, 
 std::vector<size_t> FusionBuildTbeJsonCreator::GetDescOutputIndex(const std::vector<int64_t> &output_used_nums) {
   std::vector<size_t> desc_output_index = {};
   for (size_t idx = 0; idx < output_used_nums.size(); ++idx) {
-    desc_output_index.emplace_back(idx);
-    if (output_used_nums[idx] > 1) {
-      desc_output_index.emplace_back(idx);
+    auto index = idx;
+    (void)desc_output_index.emplace_back(index);
+    if (output_used_nums[index] > 1) {
+      (void)desc_output_index.emplace_back(index);
     }
   }
   return desc_output_index;
 }
 
-bool FusionBuildTbeJsonCreator::AttrsJsonPostProcessing(const AnfNodePtr &anf_node, const OpInfoPtr &op_info_ptr,
-                                                        nlohmann::json *attrs_json) {
-  // just keep it
-  // tbe::TbeAdapter::CastAttrJsonPost(anf_node, attrs_json);
+bool FusionBuildTbeJsonCreator::AttrsJsonPostProcessing(const AnfNodePtr &, const OpInfoPtr &, nlohmann::json *) {
   return true;
 }
 
