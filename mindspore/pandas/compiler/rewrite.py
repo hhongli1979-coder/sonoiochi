@@ -225,11 +225,45 @@ class Rewrite:
                     +- [2] Project(project-n) or Project(project-1) with predicate <lhs><op><const>
                     |  +- [3] <node>
 
-                    If [1] Select is the root node of the plan, we need to set the [2] Project as the new root
+                    If [1] Select is the root node of the plan, we need to set the [2] Project as the new root.
                     """
                     # Add the pred to the Project
                     pred_expr = [op, lhs, const]  # stored in post-order
                     project_node, _, _ = self.get_node(project_id)
+                    project_node['args']['prd'] = pred_expr
+                    return 1
+                elif matched == 2:
+                    """
+                    +- [1] Select(select)
+                    |  *- [2] <node>
+                    |  +- [3] ScalarFn(compop)
+                    |  |  +- [4] Project(project-1)
+                    |  |  |  *- [2] <same-node-as-above>
+                    """
+                    select_id = node_id
+                    common_node_id = child_id
+                    self.rwr_graph.remove_edge(select_id, common_node_id)
+                    proj_n_id = self.rwr_plan.add_1op_node(name=fn_op_map[Function.PROJECTN], func=Function.PROJECTN,
+                                                           child=common_node_id)
+                    parents = self.rwr_plan.parents(select_id)
+                    for p in parents:
+                        self.rwr_graph.remove_edge(p, select_id)
+                        self.rwr_graph.add_edge(p, proj_n_id)
+                    if self.rwr_root == select_id:
+                        # Re-position the root to the Project
+                        self.rwr_root = self.rwr_plan.root = proj_n_id
+
+                    """
+                    Output (after rewrite):
+                    +- [5] Project(project-n) or Project(project-1) with predicate <lhs><op><const>
+                    |  +- [3] <node>
+
+                    Note [5] is a new node. If [1] Select is the root node of the plan,
+                    we need to set the [5] Project as the new root.
+                    """
+                    # Add the pred to the Project
+                    pred_expr = [op, lhs, const]  # stored in post-order
+                    project_node, _, _ = self.get_node(proj_n_id)
                     project_node['args']['prd'] = pred_expr
                     return 1
                 else:
@@ -308,11 +342,18 @@ class Rewrite:
                 self.rwr_graph.add_edge(parent_id, node_id)
         return new_node_id
 
-    def inject_projectn_op(self, parent_id, child_id, out_columns, pred):
+    def inject_projectn_op(self, parent_id, child_id=None, out_columns=None, pred=None):
+        if child_id is None:
+            # insert above the only child of the parent
+            children = self.rwr_plan.children(parent_id)
+            assert len(children) == 1
+            child_id = children[0]
         new_projectn_id = self.inject_op(parent_id, child_id, Function.PROJECTN)
         projectn_node, _, _ = self.get_node(new_projectn_id)
-        projectn_node['args']['columns'] = out_columns
-        projectn_node['args']['prd'] = pred
+        if out_columns is not None:
+            projectn_node['args']['columns'] = out_columns
+        if pred is not None:
+            projectn_node['args']['prd'] = pred
         return new_projectn_id
 
     def push_project_under_join(self, node_id):
@@ -383,11 +424,13 @@ class Rewrite:
                     new_node_id = self.inject_projectn_op(join_node_id, left_node_id, left_out_cols, proj_prd)
                     # Just for debugging
                     new_node, _, _ = self.get_node(new_node_id)
+                    # TODO: Mark as optional predicate instead
                     del proj_node['args']['prd']
                     return 1
                 elif proj_prd_in_right and not proj_prd_in_left:
                     # Push down Project to the right operand
                     _ = self.inject_projectn_op(join_node_id, right_node_id, right_out_cols, proj_prd)
+                    # TODO: Mark as optional predicate instead
                     del proj_node['args']['prd']
                     return 2
                 else:
@@ -396,6 +439,7 @@ class Rewrite:
                 if proj_prd_in_left and not proj_prd_in_right:
                     # Push down Project to the left operand
                     _ = self.inject_projectn_op(join_node_id, left_node_id, left_out_cols, proj_prd)
+                    # TODO: Mark as optional predicate instead
                     del proj_node['args']['prd']
                     return 3
                 else:
@@ -404,6 +448,7 @@ class Rewrite:
                 if proj_prd_in_right and not proj_prd_in_left:
                     # Push down Project to the right operand
                     _ = self.inject_projectn_op(join_node_id, right_node_id, right_out_cols, proj_prd)
+                    # TODO: Mark as optional predicate instead
                     del proj_node['args']['prd']
                     return 4
                 else:
@@ -416,15 +461,75 @@ class Rewrite:
             return -8
 
     def push_project_under_groupby(self, node_id):
-        def check_pattern(child):
-            return False
+        proj_node, proj_op, _ = self.get_node(node_id)
+        agg_id = self.rwr_plan.children(node_id)[0]
+        agg_node, agg_op, agg_func = self.get_node(agg_id)
+        if proj_op == Operator.PROJECT and agg_op == Operator.AGGF:
+            try:
+                optional = proj_node['args']['optional']
+            except KeyError:
+                pass
+            else:
+                if 'prd' in optional:
+                    # This is a redundant predicate. The predicate must be already pushed down
+                    return -1
+            # Whitelist the aggregate functions we allow for this rewrite
+            if agg_func not in [Function.COUNT, Function.SUM, Function.MIN, Function.MAX, Function.SIZE]:
+                return -1
+            try:
+                agg_axis = agg_node['args']['axis']
+            except KeyError:
+                # Default axis is 0 or index
+                # We can rewrite when the axis=0
+                pass
+            else:
+                if agg_axis != 0 and agg_axis != 'index':
+                    return -1
+            gb_id = self.rwr_plan.children(agg_id)[0]
+            gb_node, gb_op, gb_func = self.get_node(gb_id)
+            try:
+                proj_prd = proj_node['args']['prd']
+            except KeyError:
+                return -2
+            try:
+                groupby_cols = gb_node['args']['by']
+            except KeyError:
+                return -3
 
-        cur_node, cur_op, _ = self.get_node(node_id)
-        child_id = self.rwr_plan.children(node_id)[0]
-        child_node, child_op, child_func = self.get_node(child_id)
-        if cur_op == Operator.PROJECT and child_op == Operator.GROUPBY:
-            return -2
-        return -1
+            # as_index must be present and set to False. When it's not set, the default is True.
+            try:
+                as_index = gb_node['args']['as_index']
+            except KeyError:
+                return -4
+            if as_index:
+                return -4
+
+            # Collecting the columns in the predicate in PROJECT
+            # The predicate is stored in post-order form.
+            # We assume it's a comparison op in the form of <compop> <left-opnd> <right-opnd>
+            assert len(proj_prd) == 3
+            proj_prd_cols = []
+            if isinstance(proj_prd[1], str):
+                proj_prd_cols.append(proj_prd[1])
+            if isinstance(proj_prd[2], str):
+                proj_prd_cols.append(proj_prd[2])
+
+            # Column(s) in the predicate must be in the group by columns.
+            if any(col not in groupby_cols for col in proj_prd_cols):
+                return -5
+
+            # All conditions are met, start rewriting
+            _ = self.inject_projectn_op(gb_id, pred=proj_prd.copy())
+            # Mark the original PROJECT as an optional node
+            try:
+                exist = proj_node['args']['optional']
+            except KeyError:
+                proj_node['args']['optional'] = ['prd']
+            else:
+                proj_node['args']['optional'].append('prd')
+            return 1
+        else:
+            return -1
 
     def bottom_up_rewrite(self):
         # A collection of rewrite rules that work by traversing post-order

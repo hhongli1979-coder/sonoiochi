@@ -15,7 +15,7 @@
 import copy
 
 from .query_compiler import QueryCompiler as qc
-from .query_plan import Function
+from .query_plan import Function, Operator, fn_op_map
 
 
 class Executor:
@@ -28,6 +28,22 @@ class Executor:
         self.debug = debug
         self.pr_stats = pr_stats
         self.pr_details = pr_details
+
+    def is_optional_prd(self, node_id):
+        node = self.graph.nodes[node_id]
+        if node['name'] != Operator.PROJECT:
+            return False
+        try:
+            node['args']
+        except KeyError:
+            return False
+        else:
+            try:
+                optional = node['args']['optional']
+            except KeyError:
+                return False
+            else:
+                return True if 'prd' in optional else False
 
     def run_read_csv(self, node_id, **kwargs):
         # Input argument 'node_id' is not used.
@@ -96,6 +112,26 @@ class Executor:
         result = self._run_aggfn(node_id, 'count', **kwargs)
         return result
 
+    def run_min(self, node_id, **kwargs):
+        result = self._run_aggfn(node_id, 'min', **kwargs)
+        return result
+
+    def run_max(self, node_id, **kwargs):
+        result = self._run_aggfn(node_id, 'max', **kwargs)
+        return result
+
+    def run_size(self, node_id, **kwargs):
+        result = self._run_aggfn(node_id, 'size', **kwargs)
+        return result
+
+    def run_mean(self, node_id, **kwargs):
+        result = self._run_aggfn(node_id, 'mean', **kwargs)
+        return result
+
+    def run_median(self, node_id, **kwargs):
+        result = self._run_aggfn(node_id, 'median', **kwargs)
+        return result
+
     def _run_groupby_reduce(self, node_id, **kwargs):
         child_ids = self.plan.children(node_id)
         assert len(child_ids) == 1
@@ -158,28 +194,38 @@ class Executor:
         child_ids = self.plan.children(node_id)
         assert len(child_ids) == 1
         source = self.plan.result(child_ids[0])
+
         column = kwargs.pop('column')
         try:
             pred = kwargs.pop('prd')
         except KeyError:
             result = qc.getitem_column(source, column)
         else:
-            # Evaluate the predicate along with the projection
-            result = self.project_with_pred(source, column, pred)
+            if self.is_optional_prd(node_id):
+                result = qc.getitem_column(source, column)
+            else:
+                # Evaluate the predicate along with the projection
+                result = self.project_with_pred(source, column, pred)
         return result
 
     def run_projectn(self, node_id, **kwargs):
         child_ids = self.plan.children(node_id)
         assert len(child_ids) == 1
         source = self.plan.result(child_ids[0])
-        columns = kwargs.pop('columns')
+        try:
+            columns = kwargs.pop('columns')
+        except KeyError:
+            columns = source.columns
         try:
             pred = kwargs.pop('prd')
         except KeyError:
             result = qc.getitem_column_array(source, columns)
         else:
-            # Evaluate the predicate along with the projection
-            result = self.project_with_pred(source, columns, pred)
+            if self.is_optional_prd(node_id):
+                result = qc.getitem_column_array(source, columns)
+            else:
+                # Evaluate the predicate along with the projection
+                result = self.project_with_pred(source, columns, pred)
         return result
 
     def run_select(self, node_id, **kwargs):
@@ -199,6 +245,11 @@ class Executor:
             Function.GROUPBY: self.run_groupby,
             Function.SUM: self.run_sum,
             Function.COUNT: self.run_count,
+            Function.MAX: self.run_max,
+            Function.MIN: self.run_min,
+            Function.SIZE: self.run_size,
+            Function.MEAN: self.run_mean,
+            Function.MEDIAN: self.run_median,
             Function.MERGE: self.run_merge,
             Function.COMPOP: self.run_compop,
             Function.PROJECT1: self.run_project1,

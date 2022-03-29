@@ -76,6 +76,11 @@ class Function(Enum):
     MERGE = 12
     SUM = 20
     COUNT = 21
+    MIN = 22
+    MAX = 23
+    SIZE = 24
+    MEAN = 25
+    MEDIAN = 26
     ISNA = 30
     SUMW = 40
     COUNTW = 41
@@ -94,6 +99,11 @@ class Function(Enum):
             Function.MERGE: 'merge',
             Function.SUM: 'sum',
             Function.COUNT: 'count',
+            Function.MIN: 'min',
+            Function.MAX: 'max',
+            Function.SIZE: 'size',
+            Function.MEAN: 'mean',
+            Function.MEDIAN: 'median',
             Function.ISNA: 'isna',
             Function.SUMW: 'sum',
             Function.COUNTW: 'count',
@@ -121,6 +131,11 @@ fn_op_map: dict = {
     Function.GROUPBY: Operator.GROUPBY,
     Function.SUM: Operator.AGGF,
     Function.COUNT: Operator.AGGF,
+    Function.MIN: Operator.AGGF,
+    Function.MAX: Operator.AGGF,
+    Function.SIZE: Operator.AGGF,
+    Function.MEAN: Operator.AGGF,
+    Function.MEDIAN: Operator.AGGF,
     Function.ISNA: Operator.SCALARF,
     Function.MERGE: Operator.JOIN,
     Function.COMPOP: Operator.SCALARF,
