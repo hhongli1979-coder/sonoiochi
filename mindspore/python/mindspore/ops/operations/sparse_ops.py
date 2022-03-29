@@ -20,7 +20,7 @@
 
 from ..._checkparam import Validator as validator
 from ...common import dtype as mstype
-from ..primitive import PrimitiveWithInfer, prim_attr_register
+from ..primitive import PrimitiveWithInfer, prim_attr_register, Primitive
 
 
 class SparseToDense(PrimitiveWithInfer):
@@ -185,3 +185,48 @@ class SparseTensorDenseMatmul(PrimitiveWithInfer):
                'dtype': values['dtype'],
                'value': None}
         return out
+
+class SparseMatmul(Primitive):
+    """
+    Multiplies sparse matrix `A` by dense matrix `B`.
+    The rank of sparse matrix and dense matrix must equal to `2`.
+
+    Inputs:
+        - **indices** (Tensor) - A 2-D Tensor, represents the position of the element in the sparse tensor.
+            Support int32, int64, each element value should be a non-negative int number. The shape is :math:`(n, 2)`.
+        - **values** (Tensor) - A 1-D Tensor, represents the value corresponding to the position in the `indices`.
+            Support float16, float32, float64, int32, int64. The shape should be :math:`(n,)`.
+        - **sparse_shape** (tuple(int)) - A positive int tuple which specifies the shape of sparse tensor,
+            should have 2 elements, represent sparse tensor shape is :math:`(N, C)`.
+        - **dense** (Tensor) - A 2-D Tensor, the dtype is same as `values`.
+
+    Outputs:
+        Tensor, the dtype is the same as `values`.
+
+    Raises:
+        TypeError: the dtype of `indices`,dtype of `values` and dtype of `dense` don't meet the parameter description.
+        ValueError: If `sparse_shape`, shape of `indices, shape of `values`,
+            and shape of `dense` don't meet the parameter description.
+
+    Supported Platforms:
+        
+
+    Examples:
+        >>> indices = Tensor([[0, 1], [1, 2]], dtype=ms.int32)
+        >>> values = Tensor([1, 2], dtype=ms.float32)
+        >>> sparse_shape = (3, 4)
+        >>> dense = Tensor([[1,1], [2,2], [3,3 ], [4, 4]], dtype=ms.float32)
+        >>> sparse_matmul = ops.SparseMatMul()
+        >>> out = sparse_matmul(indices, values, sparse_shape, dense)
+        >>> print(out)
+        [[2 2]
+         [0 6]
+         [6 0]]
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize SparseMatmul"""
+        self.init_prim_io_names(inputs=['indices', 'values', 'sparse_shape', 'dense'],
+                                outputs=['output'])
+        self.add_prim_attr("cust_aicpu", "SparseMatMul")
