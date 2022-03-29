@@ -277,7 +277,7 @@ class TestUtil:
                 input_df = prep_fn(input_df)
             input_plan = function(input_df)
             lazy_result = ms_pd.run(input_plan)
-        except (RuntimeError, AttributeError, KeyError):
+        except (RuntimeError, AttributeError, KeyError, TypeError):
             lazy_result = None
         finally:
             ms_pd.config.mode = 'eager'

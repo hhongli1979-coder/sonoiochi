@@ -284,6 +284,31 @@ class Min:
                                     **self.kwargs)
 
 
+class Series_Comparison:
+    def __init__(self, func, level, fill_value, axis, *args, **kwargs):
+        if func == 'eq':
+            self.func = np.equal
+        elif func == 'le':
+            self.func = np.less_equal
+        elif func == 'lt':
+            self.func = np.less
+        elif func == 'ge':
+            self.func = np.greater_equal
+        elif func == 'gt':
+            self.func = np.greater
+        elif func == 'ne':
+            self.func = np.not_equal
+
+        self.level = level
+        self.fill_value = fill_value
+        self.axis = axis
+        self.args = args
+        self.kwargs = kwargs
+
+    def __call__(self, series, other):
+        return self.func(series, other)
+
+
 class Combine:
     def __init__(self, func, fill_value=None, overwrite=True, **kwargs):
         self.func = func
