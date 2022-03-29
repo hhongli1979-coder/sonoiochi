@@ -227,7 +227,7 @@ int ThreadPool::CreateThreads(size_t thread_num, const std::vector<int> &core_li
   return THREAD_OK;
 }
 
-int ThreadPool::ParallelLaunch(const Func &func, Content content, int task_num) const {
+int ThreadPool::ParallelLaunch(const Func &func, Content content, int task_num) {
   // if single thread, run master thread
   if (task_num <= 1) {
     for (int i = 0; i < task_num; ++i) {
