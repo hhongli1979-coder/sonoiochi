@@ -82,6 +82,7 @@ class Parallel(PlanOpMixin):
 
     def map(self, fn, *kwargs):
         return mpd.Parallel(backend_frame=self.backend_frame.map(ff.map_fn(fn)))
+
     def flat_map(self, fn, *kwargs):
         return mpd.Parallel(backend_frame=self.backend_frame.map(ff.flat_map_fn(fn)))
 
@@ -94,20 +95,25 @@ class Parallel(PlanOpMixin):
         return mpd.Parallel(bf)
 
     def reduceByKey(self, merge_fn, *kwargs):
-        # first reduce every partition into a dictionary of keys and reduced values
-        key_fn = ff.groupby_reduce_fn(merge_fn)
-        bf = self.backend_frame.map(key_fn)
+        if config.concurrency in ['singlethread', 'multithread'] or config.use_shuffle_actor == False:
+            # first reduce every partition into a dictionary of keys and reduced values
+            key_fn = ff.groupby_reduce_fn(merge_fn)
+            bf = self.backend_frame.map(key_fn)
 
-        # second reduce the dictonaries of different partitions 
-        parallelism = bf.partition_shape
-        if parallelism[0] > 100:
-            parallelism = (10,1)
-            bf = bf.repartition(parallelism)
-            bf = bf.map(ff.reduce_fn(ff.merge_dict_fn(merge_fn)))
+            # second reduce the dictonaries of different partitions
+            parallelism = bf.partition_shape
+            if parallelism[0] > 100:
+                parallelism = (10,1)
+                bf = bf.repartition(parallelism)
+                bf = bf.map(ff.reduce_fn(ff.merge_dict_fn(merge_fn)))
 
-        bf = bf.reduce(ff.reduce_map_fn(ff.merge_dict_fn(merge_fn), ff.dictionary_to_list_fn()))
-        #bf = bf.reduce(ff.reduce_fn(ff.merge_dict_fn(merge_fn)))
-        #bf = bf.map(ff.dictionary_to_list_fn())
+            bf = bf.reduce(ff.reduce_map_fn(ff.merge_dict_fn(merge_fn), ff.dictionary_to_list_fn()))
+            #bf = bf.reduce(ff.reduce_fn(ff.merge_dict_fn(merge_fn)))
+            #bf = bf.map(ff.dictionary_to_list_fn())
+        else:
+            keyby_fn = ff.groupby_reduce_fn(merge_fn)
+            reduce_fn = ff.keyed_reduce_fn(merge_fn)
+            bf = self.backend_frame.reduceByKey(keyby_fn, reduce_fn)
         return mpd.Parallel(bf)
 
     def count(self):

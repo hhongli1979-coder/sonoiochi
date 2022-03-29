@@ -34,8 +34,8 @@ class TestUtil:
         self.ray_init = False
 
     ## This is main function the user should call to test their function
-    def compare(self, function, create_fn=None, prep_fn=None):
-        self.default_compare_fn(function, create_fn, prep_fn)
+    def compare(self, function, create_fn=None, prep_fn=None, ignore_index=False, compare_pd_ms=True):
+        self.default_compare_fn(function, create_fn, prep_fn, ignore_index, compare_pd_ms)
 
     ##high level options to set
     def set_perf_mode(self, materialize=False):
@@ -252,7 +252,7 @@ class TestUtil:
         return ser
 
     ##built in function and performance compare functions
-    def run_compare(self, function, create_fn=None, prep_fn=None):
+    def run_compare(self, function, create_fn=None, prep_fn=None, ignore_index=False, compare_pd_ms=True):
         if create_fn == None:
             create_fn = self.default_create_fn
 
@@ -287,18 +287,27 @@ class TestUtil:
         #print("df pandas ---- ",df)
         #print(df.compare(df_ms.to_pandas()))
         if hasattr(df, 'equals'):
-            if hasattr(df_ms, 'to_pandas'):
-                assert df.equals(df_ms.to_pandas())
-            elif type(df) == type(df_ms):
-                # print(type(df))
-                assert df.equals(df_ms)
-            else:
-                # Need to add logic to handle this case
-                assert False
+            if compare_pd_ms:
+                if hasattr(df_ms, 'to_pandas'):
+                    assert df.equals(df_ms.to_pandas())
+                elif type(df) == type(df_ms):
+                    # print(type(df))
+                    assert df.equals(df_ms)
+                else:
+                    # Need to add logic to handle this case
+                    assert False
 
             if lazy_result is not None:
                 if hasattr(df_ms, 'to_pandas') and hasattr(lazy_result, 'to_pandas'):
-                    assert lazy_result.to_pandas().equals(df_ms.to_pandas())
+                    if not lazy_result.to_pandas().equals(df_ms.to_pandas()):
+                        print("\nThe result from lazy mode is not equal to the one from eager mode:")
+                        print(f"lazy_result=\n{lazy_result.to_pandas()}")
+                        print(f"\neager_result=\n{df_ms.to_pandas()}")
+                    if ignore_index:
+                        assert lazy_result.to_pandas().reset_index(drop=True).equals(
+                            df_ms.to_pandas().reset_index(drop=True))
+                    else:
+                        assert lazy_result.to_pandas().equals(df_ms.to_pandas())
                 elif type(lazy_result) == type(df_ms):
                     # print(type(lazy_result))
                     assert lazy_result.equals(df_ms)
@@ -425,7 +434,7 @@ class TestUtil:
                     have_orig_df = True
                     df_orig = df
 
-    def run_compare_multiple_df(self, function, create_fn=None, prep_fn=None):
+    def run_compare_multiple_df(self, function, create_fn=None, prep_fn=None, ignore_index=False, compare_pd_ms=True):
         if create_fn == None:
             create_fn = self.default_create_fn
 

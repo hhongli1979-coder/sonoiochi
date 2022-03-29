@@ -167,3 +167,11 @@ class FunctionFactory:
     @classmethod
     def to_list(cls):
         return cls.ff_.to_list()
+
+    @classmethod
+    def set_item(cls, columns, value=None):
+        return cls.ff_.SetItem(columns, value)
+
+    @classmethod
+    def get_item(cls, **kwargs):
+        return cls.ff_.GetItem(**kwargs)

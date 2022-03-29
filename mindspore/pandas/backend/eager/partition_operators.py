@@ -17,13 +17,20 @@ def map(partitions, map_func):
 
 def injective_map(partitions, cond_partitions, other, func, is_scalar):
     lrows, lcols = partitions.shape
+    if lcols > 1 and cond_partitions.shape[1] ==1:
+        is_broadcast = True
+    else:
+        is_broadcast = False
     output_partitions = np.ndarray(partitions.shape, dtype=object)
     for i in range(lrows):
         for j in range(lcols):
             if is_scalar:
-                output_partitions[i, j] = partitions[i, j].apply(func, cond_partitions[i,j].get(), other)
+                if is_broadcast:
+                    output_partitions[i, j] = partitions[i, j].apply(func, cond_partitions[i, 0].get(), other)
+                else:
+                    output_partitions[i, j] = partitions[i, j].apply(func, cond_partitions[i, j].get(), other)
             else:
-                output_partitions[i, j] = partitions[i, j].apply(func, cond_partitions[i,j].get(), other[i,j].get())
+                output_partitions[i, j] = partitions[i, j].apply(func, cond_partitions[i, j].get(), other[i, j].get())
     return output_partitions
 
 
@@ -452,5 +459,39 @@ def update(partitions, new_partitions):
     )
     return output_partitions
 
+
 def flush(partitions):
     return partitions
+
+
+def remove_empty_rows(partitions):
+    del_list = []
+    for i, row_part in enumerate(partitions):
+        if len(row_part[0].get().index) == 0:
+            del_list.append(i)
+    output_partitions = np.delete(partitions, del_list, axis=0)
+    reset_coord(output_partitions)
+    return output_partitions
+
+
+def reset_index(partitions):
+    """
+    This function has no relation to the function of the same name in the external API in dataframe.py and
+    the implementation in query_compiler.py.
+
+    The function is used by the `groupby` function with the argument `as_index=False`. It calls the pandas' code
+    to move the grouping column(s) in the `by='<col>'` argument from the dataframe's index to the first column
+    of the dataframe.
+
+    This code works on the following assumptions:
+    1. The object in each partition is of pandas.DataFrame type.
+    2. The first column is stored in the partition (i, 0) where 0 <= i < n and the shape of the partitions is (n, m).
+    """
+    rows, cols = partitions.shape
+    output_partitions = np.ndarray(partitions.shape, dtype=object)
+    kwargs = {'drop': True}
+    for i in range(rows):
+        output_partitions[i, 0] = partitions[i, 0].apply(pandas.DataFrame.reset_index)
+        for j in range(1, cols):
+            output_partitions[i, j] = partitions[i, j].apply(pandas.DataFrame.reset_index, **kwargs)
+    return output_partitions

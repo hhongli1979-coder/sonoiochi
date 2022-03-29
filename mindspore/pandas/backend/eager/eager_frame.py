@@ -51,7 +51,7 @@ class EagerFrame(BaseFrame):
         for first_col in self.partitions.T[0]:
             row_count += first_col.num_rows
         return row_count
-    
+
     @property
     def num_cols(self):
         col_count = 0
@@ -109,23 +109,40 @@ class EagerFrame(BaseFrame):
         df = self.ops.to_pandas(self.partitions)
         return df[key]
 
-    def get_row_with_pred(self, columns, lhs, op, rhs):
-        all_columns_list = self.columns_from_partitions().tolist()
-        columns_ids = []
-        try:
-            if isinstance(columns, (list, np.ndarray, pandas.Index, pandas.Series, mpd.Series)):
-                columns_ids = [all_columns_list.index(c) for c in columns]
-                original_columns_ids = columns_ids.copy()
-                columns_ids.sort()
-            elif hashable(columns):
-                columns_ids = [all_columns_list.index(columns)]
-        except TypeError:
-            print(f'type {type(columns)} is not a supported column type')
+    def get_columns_with_pred_2(self, columns, lhs, op, rhs):
+        """
+        This code is not enable. It implements an alternative of `get_columns_with_pred` by applying
+        the predicate in parallel. We did not see any performance benefit from running in multi-threading
+        environment.
+        """
+        all_columns = self.columns_from_partitions()
+        if all_columns is None:
+            columns_ids = None
+        else:
+            column_ids = []
+            try:
+                if isinstance(columns, (list, np.ndarray, pandas.Index, pandas.Series, mpd.Series)):
+                    columns_ids = all_columns.get_indexer_for(columns)
+                    column_ids.sort()
+                elif hashable(columns):
+                    all_columns_list = all_columns.to_list()
+                    column_ids = [all_columns_list.index(columns)]
+            except TypeError:
+                print(f'type {type(columns)} is not a supported column type')
 
-        row_ids = self.apply_predicate(lhs, op, rhs)
+        # Input: predicate
+        # Output: N partitions of an 1-column DataFrame containing row ids
+        pred_eval_func = PredEval(lhs, op, rhs)
+        row_id_parts: Partition = self.ops.map(self.partitions, pred_eval_func)
+        # Consolidate the row ids from all partitions into a single 1-column DataFrame
+        row_ids = []
+        for row_part in row_id_parts:
+            for part in row_part:
+                # N rows, 1 column (N >= 0)
+                row_ids += list(part.data.values[:, 0])
 
-        output_eagerframe = self.mask(row_ids, columns_ids)
-        return output_eagerframe
+        result = self.mask(row_ids, column_ids)
+        return result
 
     def apply_predicate(self, lhs, op, rhs):
         column_name = lhs
@@ -154,62 +171,40 @@ class EagerFrame(BaseFrame):
                     rows_ids += list(df.index[np_array])
         return rows_ids
 
-    def get_row_with_pred_2(self, columns, lhs, op, rhs):
-        """
-        This code is not enable. It implements an alternative of `get_row_with_pred` by applying
-        the predicate in parallel. We did not see any performance benefit from running in multi-threading
-        environment.
-        """
-        all_columns_list = self.columns_from_partitions().tolist()
-        column_ids = []
-        try:
-            if isinstance(columns, (list, np.ndarray, pandas.Index, pandas.Series, mpd.Series)):
-                column_ids = [all_columns_list.index(c) for c in columns]
-                column_ids.sort()
-            elif hashable(columns):
-                column_ids = [all_columns_list.index(columns)]
-        except TypeError:
-            print(f'type {type(columns)} is not a supported column type')
-
-        # Input: predicate
-        # Output: N partitions of an 1-column DataFrame containing row ids
-        pred_eval_func = PredEval(lhs, op, rhs)
-        row_id_parts: Partition = self.ops.map(self.partitions, pred_eval_func)
-        # Consolidate the row ids from all partitions into a single 1-column DataFrame
-        row_ids = []
-        for row_part in row_id_parts:
-            for part in row_part:
-                # N rows, 1 column (N >= 0)
-                row_ids += list(part.data.values[:, 0])
-
-        result = self.mask(row_ids, column_ids)
-        return result
-
-    def get_columns(self, columns):
-        all_columns_list = self.columns_from_partitions().tolist()
-        columns_ids = []
-        try:
-            if isinstance(columns, (list, np.ndarray, pandas.Index, pandas.Series, mpd.Series)):
-                columns_ids = [all_columns_list.index(c) for c in columns]
-                original_columns_ids = columns_ids.copy()
-                columns_ids.sort()
-            elif hashable(columns):
-                columns_ids = [all_columns_list.index(columns)]
-        except TypeError:
-            print(f'type {type(columns)} is not a supported column type')
-        output_eagerframe = self.mask(None, columns_ids)
+    def get_columns(self, columns, lhs=None, op=None, rhs=None):
+        all_columns = self.columns_from_partitions()
+        if all_columns is None:
+            columns_ids = None
+        else:
+            columns_ids = []
+            try:
+                if isinstance(columns, (list, np.ndarray, pandas.Index, pandas.Series, mpd.Series)):
+                    columns_ids = all_columns.get_indexer_for(columns)
+                    original_columns_ids = columns_ids.copy()
+                    columns_ids.sort()
+                elif hashable(columns):
+                    all_columns_list = all_columns.to_list()
+                    columns_ids = [all_columns_list.index(columns)]
+            except TypeError:
+                print(f'type {type(columns)} is not a supported column type')
+        if lhs is None:
+            row_ids = None
+        else:
+            # Evaluate the predicate
+            row_ids = self.apply_predicate(lhs, op, rhs)
+        output_eagerframe = self.mask(row_ids, columns_ids)
         return output_eagerframe
 
     def get_rows(self, indices):
-        all_indices_list = self.index_from_partitions().tolist()
+        all_indices = self.index_from_partitions()
         index_ids = []
         try:
             if isinstance(indices, (list, np.ndarray, pandas.Index, pandas.Series, mpd.Series)):
-                indices_ids = [all_indices_list.index(i) for i in indices]
+                indices_ids = all_indices.get_indexer_for(indices)
                 original_indices_ids = indices_ids.copy()
                 indices_ids.sort()
             elif hashable(indices):
-                indices_ids = [all_indices_list.index(indices)]
+                indices_ids = all_indices.get_indexer_for(indices)
         except TypeError:
             print(f'type {type(indices)} is not a supported index type')
         output_eagerframe = self.mask(indices_ids, None)
@@ -426,10 +421,14 @@ class EagerFrame(BaseFrame):
         output_partitions = self.ops.mask(self.partitions, rows_index, columns_index, rows_partition_index_dict, columns_partition_index_dict)
         return EagerFrame(output_partitions)
 
-    def groupby_reduce(self, axis, keys, map_func, reduce_func, **kwargs):
+    def groupby_reduce(self, axis, keys, as_index, map_func, reduce_func, **kwargs):
         mapped_partitions = self.ops.groupby_map(self.partitions, axis, keys.partitions, map_func)
-        output_partitions = self.ops.reduce(mapped_partitions, reduce_func, axis)
-        return EagerFrame(output_partitions)
+        reduced_partitions = self.ops.reduce(mapped_partitions, reduce_func, axis)
+        if as_index:
+            return EagerFrame(reduced_partitions)
+        else:
+            output_partitions = self.ops.reset_index(reduced_partitions)
+            return EagerFrame(output_partitions)
 
     def combine_fold(self, other_dataframe, fold_func, df_shapes):
         '''
@@ -584,7 +583,6 @@ class EagerFrame(BaseFrame):
         #     new_columns = self.columns if axis == 0 else None
         return EagerFrame(self.partitions)
 
-
     def to_labels(self, column_list: list):
         extracted_columns = self.get_columns(column_list).to_pandas()
         if len(column_list) == 1:
@@ -660,26 +658,40 @@ class EagerFrame(BaseFrame):
         if not deep:
             output_partitions = copy.copy(self.partitions)
         else:
+            # temporary fix, will remove when yr fixs the error
+            if mpd.config.concurrency == "yr":
+                self.ops.flush(self.partitions)
             output_partitions = copy.deepcopy(self.partitions)
         return EagerFrame(output_partitions)
 
     @property
     def series_like(self):
+        if len(self.columns) <= 1:
+            return True
         if self.partition_shape[1] != 1:
             return False
-        cols_one = True
         rows_one = True
         for i in range(self.partition_shape[0]):
             p = self.partitions[i,0]
             # in future more the container_type check to the pandas factory to suppport different types in future
-            if p.num_cols <= 1:
-                cols_one = False
-            if p.num_rows <= 1:
+            if p.num_rows >= 1:
                 rows_one = False
-        if cols_one or rows_one:
+        if rows_one:
             return True
         else:
             return False
+
+    def axis_frame(self, axis):
+        output_partitions = self.ops.axis_partition(self.partitions, axis)
+        return EagerFrame(output_partitions)
+
+    def reduceByKey(self, keyby_fn, reduce_fn):
+        output_partitions= self.ops.reduceByKey(self.partitions, keyby_fn, reduce_fn)
+        return EagerFrame(output_partitions)
+
+    def remove_empty_rows(self):
+        output_partitions = self.ops.remove_empty_rows(self.partitions)
+        return EagerFrame(output_partitions)
 
 
 class PredEval:

@@ -495,3 +495,27 @@ class Replace:
 
 def to_list():
     return (lambda df: df.values.tolist())
+
+class SetItem:
+    def __init__(self, columns, val=None):
+        self.val = val
+        self.columns = columns
+        if isinstance(columns, list):
+            self.columns = columns[0]
+            print("Warning Setitem expects only one column, not list")
+
+    def __call__(self, df, other=None, const=None):
+        df = df.copy()
+        if other is None:
+            other = self.val
+        if self.columns in df.columns:
+            df[self.columns] = other
+        return df
+
+class GetItem:
+    def __init__(self, **kwargs):
+        self.kwargs = kwargs
+
+    def __call__(self, df, key, other=None):
+        df = df[key]
+        return df
