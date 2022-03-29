@@ -570,14 +570,19 @@ class DataFrame(PlanOpMixin):
 
         Then combine columnwise using func to merge columns
         '''
-        if fill_value is not None or not overwrite:
-            raise NotImplementedError("mindspore.DataFrame.combine() does not support optional args yet")
+        if not isinstance(other, DataFrame):
+            raise TypeError(f"Can only combine two DataFrames, a {type(other)} was passed")
+    
+        orig_df_cols = self.columns
+        orig_other_cols = other.columns
 
         df1, df2 = self.align(other=other)
         df_shapes = (df1.shape, df2.shape)
 
         output_dataframe = self._qc.combine(df1,
                                             df2,
+                                            orig_df_cols,
+                                            orig_other_cols,
                                             df_shapes,
                                             func,
                                             fill_value=fill_value,

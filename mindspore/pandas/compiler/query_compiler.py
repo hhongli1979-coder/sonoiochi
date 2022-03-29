@@ -646,12 +646,12 @@ class QueryCompiler:
         return mpd.DataFrame(result)
 
     @classmethod
-    def combine(cls, input_dataframe, other_dataframe, df_shapes, func, fill_value=None, overwrite=True, **kwargs):
+    def combine(cls, input_dataframe, other_dataframe, orig_df_cols, orig_other_cols, df_shapes, func, fill_value=None, overwrite=True, **kwargs):
         fold_func = ff.combine(func=func,
                                fill_value=fill_value,
                                overwrite=overwrite,
                                **kwargs)
-        frame = input_dataframe.backend_frame.combine_fold(other_dataframe.backend_frame, fold_func, df_shapes)
+        frame = input_dataframe.backend_frame.combine_fold(other_dataframe.backend_frame, orig_df_cols, orig_other_cols, fold_func, df_shapes)
         return mpd.DataFrame(backend_frame=frame)
 
     @classmethod
