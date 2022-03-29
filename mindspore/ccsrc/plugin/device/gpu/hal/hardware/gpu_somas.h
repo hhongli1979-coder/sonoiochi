@@ -35,6 +35,7 @@ class GPUSomas : public Somas {
 
   bool InitDevSpecControlInfo(const KernelGraph *graph) override;
   bool DevSpecNodeProcess(const KernelGraph *graph) override;
+  bool InplaceNodeProcess(const KernelGraph *graph);
 };
 }  // namespace gpu
 }  // namespace device

@@ -124,7 +124,7 @@ bool SomasAllocator::UpdateTensorDevicePtr(KernelGraph *graph) {
     // update workspace device address
     auto workspace_addr_list = kernel_info->workspace_address_list();
     for (size_t i = 0; i < workspace_addr_list.size(); i++) {
-      auto somas_offset_aligned_size = kernel_info->somas_workspace_aligned_size_offset_list()[i];
+      auto somas_offset_aligned_size = kernel_info->somas_workspace_offset_aligned_size_list()[i];
       auto somas_offset = somas_offset_aligned_size.first;
       auto somas_aligned_size = somas_offset_aligned_size.second;
       auto device_addr = workspace_addr_list[i];
@@ -224,7 +224,7 @@ void SomasAllocator::GatherBlocks(std::vector<KernelGraph *> &graphs, std::vecto
 
       auto output_addr_list = kernel_info->output_address_list();
       for (size_t i = 0; i < output_addr_list.size(); i++) {
-        auto somas_offset_aligned_size = kernel_info->somas_output_aligned_size_offset_list()[i];
+        auto somas_offset_aligned_size = kernel_info->somas_output_offset_aligned_size_list()[i];
         auto somas_offset = somas_offset_aligned_size.first;
         auto somas_aligned_size = somas_offset_aligned_size.second;
         if (somas_aligned_size > 0) {
@@ -235,7 +235,7 @@ void SomasAllocator::GatherBlocks(std::vector<KernelGraph *> &graphs, std::vecto
 
       auto workspace_addr_list = kernel_info->workspace_address_list();
       for (size_t i = 0; i < workspace_addr_list.size(); i++) {
-        auto somas_offset_aligned_size = kernel_info->somas_workspace_aligned_size_offset_list()[i];
+        auto somas_offset_aligned_size = kernel_info->somas_workspace_offset_aligned_size_list()[i];
         auto somas_offset = somas_offset_aligned_size.first;
         auto somas_aligned_size = somas_offset_aligned_size.second;
         if (somas_aligned_size > 0) {

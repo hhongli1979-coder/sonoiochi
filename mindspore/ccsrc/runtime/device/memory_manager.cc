@@ -41,7 +41,7 @@ void MemoryManager::MallocSomasDynamicMem(const session::KernelGraph &graph) {
   MS_EXCEPTION_IF_NULL(somas_reuse_util_ptr);
   somas_reuse_util_ptr_ = somas_reuse_util_ptr;
 
-  if (!(somas_reuse_util_ptr->Allocate(&graph))) {
+  if (!(somas_reuse_util_ptr->Allocate(const_cast<session::KernelGraph *>(&graph)))) {
     MS_LOG(EXCEPTION) << "Somas Allocate Failed.";
   }
 

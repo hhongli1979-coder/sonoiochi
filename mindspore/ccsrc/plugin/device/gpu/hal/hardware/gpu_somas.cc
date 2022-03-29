@@ -36,8 +36,48 @@ bool GPUSomas::GetEnableSkipNopNodeFlag(const session::KernelGraph *graph) const
 
 bool GPUSomas::InitDevSpecControlInfo(const session::KernelGraph *graph) { return true; }
 
-bool GPUSomas::DevSpecNodeProcess(const session::KernelGraph *graph) { return true; }
+bool GPUSomas::DevSpecNodeProcess(const session::KernelGraph *graph) {
+  MS_EXCEPTION_IF_NULL(graph);
+  return InplaceNodeProcess(graph);
+}
 
+bool GPUSomas::InplaceNodeProcess(const session::KernelGraph *graph) {
+  auto kernels = graph->execution_order();
+  for (auto &kernel : kernels) {
+    if (!common::AnfAlgo::IsInplaceNode(kernel, "skip")) {
+      continue;
+    }
+    auto iter = nodes_map_.find(kernel.get());
+    if (iter != nodes_map_.end()) {
+      auto &node = iter->second.at(0);
+      MS_EXCEPTION_IF_NULL(node);
+      auto input_tensors = node->input_tensors_;
+      auto output_tensors = node->output_tensors_;
+      std::vector<SomasTensorPtr> union_tensors;
+      union_tensors.insert(union_tensors.end(),input_tensors.begin(),input_tensors.end());
+      union_tensors.insert(union_tensors.end(),output_tensors.begin(),output_tensors.end());
+      // check whether the union tensor already in other union tensors
+      for (auto &tensor: union_tensors) {
+        auto tensor_id = tensor->GetId();
+        for (auto &union_list:ref_node_constraints_) {
+          if(std::count(union_list.begin(), union_list.end(), tensor_id)) {
+            MS_LOG(EXCEPTION) << "Inplace node union Tensor " << tensor_id<< " already in other union tensor list.";
+          }
+        }
+      }
+      std::vector<size_t> inplace_union_tensor_list;
+      for (auto &tensor: union_tensors) {
+        tensor->type_ = somas::kRefNodeInput;
+        inplace_union_tensor_list.push_back(tensor->GetId());
+      }
+
+      ref_node_constraints_.push_back(inplace_union_tensor_list);
+    } else {
+      MS_LOG(EXCEPTION) << "Can't find somas node for inplace node " << kernel->fullname_with_scope();
+    }
+  }
+  return true;
+}
 }  // namespace gpu
 }  // namespace device
 }  // namespace mindspore

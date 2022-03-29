@@ -255,11 +255,11 @@ bool Somas::SaveSomasResultToGraph(session::KernelGraph *graph) {
   for (auto &node : execution_nodes) {
     auto kernel_mod = AnfAlgo::GetKernelMod(node);
     MS_EXCEPTION_IF_NULL(kernel_mod);
-    for (int i = 0; i < kernel_mod->GetOutputSizeList().size(); ++i) {
+    for (size_t i = 0; i < kernel_mod->GetOutputSizeList().size(); ++i) {
       auto offset_aligned_size = GetNodeOutputOffsetAndAlignedSize(node, i);
       AnfAlgo::SetSomasOutputOffsetAndAlignedSize(offset_aligned_size, i, node.get());
     }
-    for (int i = 0; i < kernel_mod->GetWorkspaceSizeList().size(); ++i) {
+    for (size_t i = 0; i < kernel_mod->GetWorkspaceSizeList().size(); ++i) {
       auto offset_aligned_size = GetNodeWorkSpaceOffsetAndAlignedSize(node, i);
       AnfAlgo::SetSomasWorkspaceOffsetAndAlignedSize(offset_aligned_size, i, node.get());
     }

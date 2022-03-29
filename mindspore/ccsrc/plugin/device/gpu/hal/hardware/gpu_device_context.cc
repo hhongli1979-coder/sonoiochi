@@ -448,7 +448,7 @@ void GPUDeviceContext::PreprocessBeforeRunGraph(const KernelGraphPtr &graph) con
   MS_EXCEPTION_IF_NULL(graph);
   MS_LOG(INFO) << "Status record: start preprocess before run graph. graph id: " << graph->graph_id();
   auto somas = std::make_shared<GPUSomas>();
-  bool ret = somas->Allocate(graph);
+  bool ret = somas->Allocate(graph.get());
   if (ret) {
     MS_LOG(INFO) << "Somas allocate success for graph " << graph->graph_id()
                  << " somas size: " << graph->somas_total_mem_size();
