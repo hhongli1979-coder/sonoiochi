@@ -58,7 +58,6 @@ from .validators import check_prob, check_crop, check_center_crop, check_resize_
     check_cut_mix_batch_c, check_posterize, check_gaussian_blur, check_rotate, check_slice_patches, check_adjust_gamma
 from ..transforms.c_transforms import TensorOperation
 
-
 class ImageTensorOperation(TensorOperation):
     """
     Base class of Image Tensor Ops
@@ -132,7 +131,6 @@ def parse_padding(padding):
     if isinstance(padding, list):
         padding = tuple(padding)
     return padding
-
 
 class AdjustGamma(ImageTensorOperation):
     r"""
@@ -1250,12 +1248,17 @@ class RandomCrop(ImageTensorOperation):
         ``CPU``
 
     Examples:
-        >>> from mindspore.dataset.vision import Border
-        >>> decode_op = c_vision.Decode()
-        >>> random_crop_op = c_vision.RandomCrop(512, [200, 200, 200, 200], padding_mode=Border.EDGE)
-        >>> transforms_list = [decode_op, random_crop_op]
-        >>> image_folder_dataset = image_folder_dataset.map(operations=transforms_list,
+        >>> #from mindspore.dataset.vision import Border
+        >>> #decode_op = c_vision.Decode()
+        >>> #random_crop_op = c_vision.RandomCrop(512, [200, 200, 200, 200], padding_mode=Border.EDGE)
+        >>> #transforms_list = [decode_op, random_crop_op]
+        >>> #image_folder_dataset = image_folder_dataset.map(operations=transforms_list,
         ...                                                 input_columns=["image"])
+        >>> # crop videos
+        >>> import mindspore.dataset.vision.c_transforms as c_vision
+        >>> video_frames = np.random.randint(0, 255, size=(32, 64, 64, 3), dtype=np.uint8)
+        >>> random_crop_op = c_vision.RandomCrop(32)
+        >>> video_frames = random_crop_op(video_frames)
     """
 
     @check_random_crop
