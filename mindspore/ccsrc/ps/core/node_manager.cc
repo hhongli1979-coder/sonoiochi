@@ -79,6 +79,7 @@ uint32_t NodeManager::NextRankId(const RegisterMessage &register_message, const 
   }
 
   const std::string &node_id = register_message.node_id();
+  const size_t fl_iteration_num = register_message.fl_iteration_num();
   // create new rank id
   if (register_message.role() == NodeRole::SERVER) {
     const std::string &ip = register_message.ip();
@@ -98,17 +99,18 @@ uint32_t NodeManager::NextRankId(const RegisterMessage &register_message, const 
       next_server_rank_id_ -= 1;
       return rank_id;
     }
-    NodeInfo node_info;
     node_info.node_role_ = NodeRole::SERVER;
+    NodeInfo node_info;
     node_info.node_id_ = node_id;
     node_info.rank_id_ = rank_id;
     node_info.ip_ = ip;
     node_info.port_ = port;
     node_info.is_alive = true;
+    node_info.fl_iteration_num = fl_iteration_num;
     registered_nodes_info_[node_id] = node_info;
     MS_LOG(INFO) << "The server node id:" << node_id << ", node ip: " << node_info.ip_ << ", node port:" << port
-                 << " assign rank id:" << rank_id << ", " << (meta_data_->server_num - next_server_rank_id_)
-                 << " servers still need to be registered.";
+                 << ", fl iteration num:" << fl_iteration_num << " assign rank id:" << rank_id << ", "
+                 << (meta_data_->server_num - next_server_rank_id_) << " servers still need to be registered.";
   } else if (register_message.role() == NodeRole::WORKER) {
     const std::string &ip = register_message.ip();
     uint32_t port = register_message.port();
@@ -134,10 +136,11 @@ uint32_t NodeManager::NextRankId(const RegisterMessage &register_message, const 
     node_info.ip_ = ip;
     node_info.port_ = port;
     node_info.is_alive = true;
+    node_info.fl_iteration_num = fl_iteration_num;
     registered_nodes_info_[node_id] = node_info;
     MS_LOG(INFO) << "The worker node id:" << node_id << ", node ip: " << node_info.ip_ << ", node port:" << port
-                 << " assign rank id:" << rank_id << ", " << (meta_data_->worker_num - next_worker_rank_id_)
-                 << " workers still need to be registered.";
+                 << ", fl iteration num:" << fl_iteration_num << " assign rank id:" << rank_id << ", "
+                 << (meta_data_->worker_num - next_worker_rank_id_) << " workers still need to be registered.";
   }
   return rank_id;
 }
@@ -178,7 +181,7 @@ std::vector<ServersMeta> NodeManager::FetchAllNodesMeta() {
   return servers_meta_list;
 }
 
-void NodeManager::UpdateCluster() {
+void NodeManager::UpdateCluster(bool is_cluster_ready) {
   // 1. update cluster timeout state
   struct timeval current_time {};
   (void)gettimeofday(&current_time, nullptr);
@@ -205,20 +208,26 @@ void NodeManager::UpdateCluster() {
   } else if (SizeToUint(heartbeats_.size()) == total_node_num_) {
     if (cluster_state_ == ClusterState::NODE_TIMEOUT) {
       for (auto it = registered_nodes_info_.begin(); it != registered_nodes_info_.end(); ++it) {
-        if (registered_nodes_info_.count(it->first)) {
-          registered_nodes_info_[it->first].is_alive = true;
+        if (registered_nodes_info_.count(it->first) && !it->second.is_alive) {
+          MS_LOG(WARNING) << it->second.node_id_ << " is alive.";
+          it->second.is_alive = true;
         }
       }
       if (onPersist_) {
         onPersist_();
       }
-      UpdateClusterState(ClusterState::CLUSTER_READY);
+      if (is_cluster_ready) {
+        UpdateClusterState(ClusterState::CLUSTER_READY);
+      } else {
+        UpdateClusterState(ClusterState::CLUSTER_STARTING);
+      }
     }
   }
 
   // 2. update cluster finish state
   if (SizeToUint(finish_nodes_id_.size()) == total_node_num_ &&
-      PSContext::instance()->server_mode() != kServerModeHybrid) {
+      PSContext::instance()->server_mode() != kServerModeHybrid &&
+      PSContext::instance()->server_mode() != kServerModeFL) {
     UpdateClusterState(ClusterState::CLUSTER_EXIT);
   }
 }
@@ -381,6 +390,17 @@ void NodeManager::set_next_server_rank_id(const uint32_t &next_server_rank_id) {
   this->next_server_rank_id_ = next_server_rank_id;
 }
 void NodeManager::setPersistCallback(const OnPersist &onPersist) { this->onPersist_ = onPersist; }
+
+bool NodeManager::VerifyClusterNodesParam() {
+  std::unordered_set<size_t> fl_iteration_num_set;
+  for (auto it = registered_nodes_info_.begin(); it != registered_nodes_info_.end(); ++it) {
+    fl_iteration_num_set.insert(it->second.node_id_);
+  }
+  if (fl_iteration_num_set.size() != 1) {
+    MS_LOG(ERROR) << "The server node fl iteration num is not inconsistent.";
+    return false;
+  }
+  return true;
 }  // namespace core
 }  // namespace ps
 }  // namespace mindspore
