@@ -55,8 +55,8 @@ TypePtr ComplexInferType(const PrimitivePtr &prim, const std::vector<AbstractBas
   std::map<std::string, TypePtr> types;
   auto real_input_type = input_args[kInputIndex0]->BuildType();
   auto imag_input_type = input_args[kInputIndex1]->BuildType();
-  (void)types.emplace("real", real_input_type);
-  (void)types.emplace("imag", imag_input_type);
+  (void)types.emplace("real_input", real_input_type);
+  (void)types.emplace("imag_input", imag_input_type);
   (void)CheckAndConvertUtils::CheckTensorTypeSame(types, std::set<TypePtr>{kFloat32, kFloat64}, prim->name());
   auto real_input_tensor = real_input_type->cast<TensorTypePtr>();
   TypeId real_input_tensor_id = real_input_tensor->element()->type_id();
@@ -120,6 +120,7 @@ ValuePtr ComplexInferValue(const PrimitivePtr &prim, const std::vector<AbstractB
   return result_tensor;
 }
 }  // namespace
+
 AbstractBasePtr ComplexInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                              const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
@@ -128,7 +129,6 @@ AbstractBasePtr ComplexInfer(const abstract::AnalysisEnginePtr &, const Primitiv
 
   return abstract::MakeAbstract(ComplexInferShape(primitive, input_args), ComplexInferType(primitive, input_args));
 }
-
 
 MIND_API_BASE_IMPL(Complex, PrimitiveC, BaseOperator);
 REGISTER_PRIMITIVE_EVAL_IMPL(Complex, prim::kPrimComplex, ComplexInfer, ComplexInferValue, true);
