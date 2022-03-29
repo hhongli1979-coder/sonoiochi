@@ -1,7 +1,7 @@
-mindspore.dataset.sync_wait_dataset
+mindspore.dataset.sync_wait_for_dataset
 ===================================
 
-.. py:function:: mindspore.dataset.sync_wait_dataset(rank_id, rank_size, current_epoch)
+.. py:function:: mindspore.dataset.sync_wait_for_dataset(rank_id, rank_size, current_epoch)
 
     等待所有的卡需要的数据集文件下载完成。
 
