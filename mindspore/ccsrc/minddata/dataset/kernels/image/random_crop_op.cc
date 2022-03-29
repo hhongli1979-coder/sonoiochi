@@ -119,11 +119,11 @@ void RandomCropOp::GenRandomXY(int *x, int *y, const int32_t &padded_image_w, co
 }
 
 Status RandomCropOp::Compute(const TensorRow &input, TensorRow *output) {
-
   IO_CHECK_VECTOR(input, output);
   if (input.size() > 1) {
+    const int least_rank_supported = 2;
     for (size_t i = 0; i < input.size() - 1; i++) {
-      if (input[i]->Rank() < 2) {
+      if (input[i]->Rank() < least_rank_supported) {
         std::string err_msg =
           "RandomCropOp: image shape is not <..., H,W,C> or <H, W>, but got rank:" + std::to_string(input[i]->Rank());
         RETURN_STATUS_UNEXPECTED(err_msg);
@@ -150,7 +150,8 @@ Status RandomCropOp::Compute(const TensorRow &input, TensorRow *output) {
     int32_t padded_image_h = 0;
     bool crop_further = true;  // whether image needs further cropping based on new size & requirements
 
-    if(input[i]->Rank() <= 3) // keep original logic untained
+    const int image_rank = 3;
+    if(input[i]->Rank() <= image_rank) // keep original logic untained
     {
       RETURN_IF_NOT_OK(  // error code sent back directly
         ImagePadding(input[i], &pad_image, &t_pad_top, &t_pad_bottom, &t_pad_left, &t_pad_right, &padded_image_w,
@@ -192,8 +193,8 @@ Status RandomCropOp::Compute(const TensorRow &input, TensorRow *output) {
       std::vector<dsize_t> shape_vec(input_shape_vec.size());
       shape_vec.assign(input_shape_vec.begin(), input_shape_vec.end());
 
-      shape_vec[shape_vec.size()-3] = output_shape[0];
-      shape_vec[shape_vec.size()-2] = output_shape[1];
+      shape_vec[-3] = output_shape[0];
+      shape_vec[-2] = output_shape[1];
       TensorShape output_shape_new{shape_vec};
 
       RETURN_IF_NOT_OK((*output)[i]->Reshape(output_shape_new));
