@@ -1248,6 +1248,12 @@ class RandomCrop(ImageTensorOperation):
         ``CPU``
 
     Examples:
+        >>> #from mindspore.dataset.vision import Border
+        >>> #decode_op = c_vision.Decode()
+        >>> #random_crop_op = c_vision.RandomCrop(512, [200, 200, 200, 200], padding_mode=Border.EDGE)
+        >>> #transforms_list = [decode_op, random_crop_op]
+        >>> #image_folder_dataset = image_folder_dataset.map(operations=transforms_list,
+        ...                                                 input_columns=["image"])
         >>> # crop videos
         >>> import mindspore.dataset.vision.c_transforms as c_vision
         >>> video_frames = np.random.randint(0, 255, size=(32, 64, 64, 3), dtype=np.uint8)
