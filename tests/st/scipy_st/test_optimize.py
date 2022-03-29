@@ -53,6 +53,7 @@ def matyas(np):
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
+@pytest.mark.platform_arm_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('dtype', [onp.float32])
 @pytest.mark.parametrize('func_x0', [(rosenbrock, onp.zeros(2))])
@@ -74,6 +75,7 @@ def test_bfgs1(dtype, func_x0):
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
+@pytest.mark.platform_arm_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('dtype', [onp.float32])
 @pytest.mark.parametrize('func_x0', [(himmelblau, onp.zeros(2))])
@@ -95,6 +97,7 @@ def test_bfgs2(dtype, func_x0):
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
+@pytest.mark.platform_arm_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('dtype', [onp.float32])
 @pytest.mark.parametrize('func_x0', [(matyas, onp.ones(2))])
@@ -116,6 +119,7 @@ def test_bfgs3(dtype, func_x0):
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
+@pytest.mark.platform_arm_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('dtype', [onp.float64])
 @pytest.mark.parametrize('func_x0', [(rosenbrock, onp.zeros(2))])
@@ -137,6 +141,7 @@ def test_bfgs4(dtype, func_x0):
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
+@pytest.mark.platform_arm_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('dtype', [onp.float64])
 @pytest.mark.parametrize('func_x0', [(himmelblau, onp.zeros(2))])
@@ -158,6 +163,7 @@ def test_bfgs5(dtype, func_x0):
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
+@pytest.mark.platform_arm_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('dtype', [onp.float64])
 @pytest.mark.parametrize('func_x0', [(matyas, onp.ones(2))])
@@ -179,6 +185,7 @@ def test_bfgs6(dtype, func_x0):
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
+@pytest.mark.platform_arm_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('dtype', [onp.float32, onp.float64])
 def test_bfgs_fixes4594(dtype):
@@ -201,6 +208,7 @@ def test_bfgs_fixes4594(dtype):
 @pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
+@pytest.mark.platform_arm_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('dtype', [onp.float32, onp.float64])
 @pytest.mark.parametrize('func_x0', [(rosenbrock, onp.zeros(2)), (rosenbrock, onp.zeros(300))])
