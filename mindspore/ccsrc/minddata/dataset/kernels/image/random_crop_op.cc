@@ -119,6 +119,7 @@ void RandomCropOp::GenRandomXY(int *x, int *y, const int32_t &padded_image_w, co
 }
 
 Status RandomCropOp::Compute(const TensorRow &input, TensorRow *output) {
+
   IO_CHECK_VECTOR(input, output);
   if (input.size() > 1) {
     const int least_rank_supported = 2;
