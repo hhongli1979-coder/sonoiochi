@@ -106,8 +106,6 @@ class GeneratorNode : public MappableSourceNode {
   std::vector<std::string> column_names_;
   std::vector<DataType> column_types_;
   std::shared_ptr<SchemaObj> schema_;
-  std::shared_ptr<RepeatNode> reset_ancestor_ =
-    nullptr;  // updated its immediate Repeat/EpochCtrl ancestor in GeneratorNodePass
   std::shared_ptr<SamplerObj> sampler_;
   uint32_t num_parallel_workers_;
   int64_t source_len_;  // Length of the dataset source provided by the user, -1 means it's unknown
@@ -123,6 +121,10 @@ class GeneratorNode : public MappableSourceNode {
   /// \param[out] modified Indicator if the node was modified
   /// \return Status of the node visit
   Status AcceptAfter(IRNodePass *p, bool *const modified) override;
+
+ private:
+  std::shared_ptr<RepeatNode> reset_ancestor_ =
+    nullptr;  // updated its immediate Repeat/EpochCtrl ancestor in GeneratorNodePass
 };
 }  // namespace dataset
 }  // namespace mindspore

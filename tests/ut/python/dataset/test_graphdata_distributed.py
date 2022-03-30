@@ -42,7 +42,7 @@ class RandomBatchedSampler(ds.Sampler):
         self.num_edges_per_sample = num_edges_per_sample
 
     def __iter__(self):
-        indices = [i+1 for i in range(self.index_range)]
+        indices = [i + 1 for i in range(self.index_range)]
         # Reset random seed here if necessary
         # random.seed(0)
         random.shuffle(indices)
@@ -53,9 +53,10 @@ class RandomBatchedSampler(ds.Sampler):
 
 
 class GNNGraphDataset():
-    def __init__(self, g, batch_num):
+    def __init__(self, g, batch_num, sampler):
         self.g = g
         self.batch_num = batch_num
+        self.indices = list(sampler)
 
     def __len__(self):
         # Total sample size of GNN dataset
@@ -63,7 +64,7 @@ class GNNGraphDataset():
         return self.g.graph_info()['edge_num'][0] // self.batch_num
 
     def __getitem__(self, index):
-        # index will be a list of indices yielded from RandomBatchedSampler
+        index = np.array(self.indices[index])
         # Fetch edges/nodes/samples/features based on indices
         nodes = self.g.get_nodes_from_edges(index.astype(np.int32))
         nodes = nodes[:, 0]
@@ -80,7 +81,7 @@ class GNNGraphDataset():
         return nodes_neighbors, neg_nodes_neighbors, nodes_neighbors_features[0], neg_neighbors_features[1]
 
 
-def skip_test_graphdata_distributed():
+def test_graphdata_distributed():
     """
     Test distributed
     """
@@ -128,9 +129,12 @@ def skip_test_graphdata_distributed():
     batch_num = 2
     edge_num = g.graph_info()['edge_num'][0]
     out_column_names = ["neighbors", "neg_neighbors", "neighbors_features", "neg_neighbors_features"]
-    dataset = ds.GeneratorDataset(source=GNNGraphDataset(g, batch_num), column_names=out_column_names,
-                                  sampler=RandomBatchedSampler(edge_num, batch_num), num_parallel_workers=4,
-                                  python_multiprocessing=False)
+    dataset = ds.GeneratorDataset(
+        source=GNNGraphDataset(g, batch_num, sampler=RandomBatchedSampler(edge_num, batch_num)),
+        column_names=out_column_names,
+        num_parallel_workers=4,
+        num_samples=edge_num // batch_num,
+        python_multiprocessing=False)
     dataset = dataset.repeat(2)
     itr = dataset.create_dict_iterator(num_epochs=1, output_numpy=True)
     i = 0
@@ -144,4 +148,4 @@ def skip_test_graphdata_distributed():
 
 
 if __name__ == '__main__':
-    skip_test_graphdata_distributed()
+    test_graphdata_distributed()
