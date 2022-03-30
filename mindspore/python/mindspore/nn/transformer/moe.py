@@ -137,6 +137,7 @@ class MoE(Cell):
                  ffn_hidden_size,
                  dropout_rate,
                  hidden_act='gelu',
+                 weight_init="normal",
                  param_init_type=mstype.float32,
                  moe_config=default_moe_config,
                  parallel_config=default_moeparallel_config):
@@ -155,6 +156,7 @@ class MoE(Cell):
                                ffn_hidden_size=ffn_hidden_size,
                                dropout_rate=dropout_rate,
                                hidden_act=hidden_act,
+                               weight_init=weight_init,
                                expert_num=self.expert_dim,
                                param_init_type=param_init_type,
                                parallel_config=parallel_config)
