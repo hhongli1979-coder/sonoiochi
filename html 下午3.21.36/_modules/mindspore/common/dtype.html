@@ -1,0 +1,547 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" >
+<head>
+  <meta charset="utf-8" />
+  
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  
+  <title>mindspore.common.dtype &mdash; MindSpore master documentation</title>
+  
+
+  
+  <link rel="stylesheet" href="../../../_static/css/theme.css" type="text/css" />
+  <link rel="stylesheet" href="../../../_static/pygments.css" type="text/css" />
+
+  
+  
+
+  
+  
+
+  
+
+  
+  <!--[if lt IE 9]>
+    <script src="../../../_static/js/html5shiv.min.js"></script>
+  <![endif]-->
+  
+    
+      <script type="text/javascript" id="documentation_options" data-url_root="../../../" src="../../../_static/documentation_options.js"></script>
+        <script src="../../../_static/jquery.js"></script>
+        <script src="../../../_static/underscore.js"></script>
+        <script src="../../../_static/doctools.js"></script>
+        <script src="../../../_static/language_data.js"></script>
+        <script async="async" src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.5/latest.js?config=TeX-AMS-MML_HTMLorMML"></script>
+    
+    <script type="text/javascript" src="../../../_static/js/theme.js"></script>
+
+    
+    <link rel="index" title="Index" href="../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../search.html" /> 
+</head>
+
+<body class="wy-body-for-nav">
+
+   
+  <div class="wy-grid-for-nav">
+    
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+          
+
+          
+            <a href="../../../index.html" class="icon icon-home"> MindSpore
+          
+
+          
+          </a>
+
+          
+            
+            
+          
+
+          
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+
+          
+        </div>
+
+        
+        <div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="main navigation">
+          
+            
+            
+              
+            
+            
+              <p class="caption"><span class="caption-text">MindSpore Python API</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.html">mindspore</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.common.initializer.html">mindspore.common.initializer</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.communication.html">mindspore.communication</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.compression.html">mindspore.compression</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.context.html">mindspore.context</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.dataset.html">mindspore.dataset</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.dataset.audio.html">mindspore.dataset.audio</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.dataset.config.html">mindspore.dataset.config</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.dataset.text.html">mindspore.dataset.text</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.dataset.transforms.html">mindspore.dataset.transforms</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.dataset.vision.html">mindspore.dataset.vision</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.mindrecord.html">mindspore.mindrecord</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.nn.html">mindspore.nn</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.nn.probability.html">mindspore.nn.probability</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.nn.transformer.html">mindspore.nn.transformer</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.numpy.html">mindspore.numpy</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.ops.html">mindspore.ops</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.parallel.html">mindspore.parallel</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.parallel.nn.html">mindspore.parallel.nn</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.profiler.html">mindspore.profiler</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.scipy.html">mindspore.scipy</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.train.html">mindspore.train</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api_python/mindspore.boost.html">mindspore.boost (experimental)</a></li>
+</ul>
+<p class="caption"><span class="caption-text">MindSpore C++ API</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference external" href="https://www.mindspore.cn/lite/api/zh-CN/r1.6/api_cpp/mindspore.html">MindSpore Lite↗</a></li>
+</ul>
+
+            
+          
+        </div>
+        
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap">
+
+      
+      <nav class="wy-nav-top" aria-label="top navigation">
+        
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../../index.html">MindSpore</a>
+        
+      </nav>
+
+
+      <div class="wy-nav-content">
+        
+        <div class="rst-content">
+        
+          
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div role="navigation" aria-label="breadcrumbs navigation">
+
+  <ul class="wy-breadcrumbs">
+    
+      <li><a href="../../../index.html" class="icon icon-home"></a> &raquo;</li>
+        
+          <li><a href="../../index.html">Module code</a> &raquo;</li>
+        
+      <li>mindspore.common.dtype</li>
+    
+    
+      <li class="wy-breadcrumbs-aside">
+        
+      </li>
+    
+  </ul>
+
+  
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+            
+  <h1>Source code for mindspore.common.dtype</h1><div class="highlight"><pre>
+<span></span><span class="c1"># This is the Python adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).</span>
+<span class="c1">#</span>
+<span class="c1"># Copyright 2020-2021 Huawei Technologies Co., Ltd</span>
+<span class="c1">#</span>
+<span class="c1"># Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);</span>
+<span class="c1"># you may not use this file except in compliance with the License.</span>
+<span class="c1"># You may obtain a copy of the License at</span>
+<span class="c1">#</span>
+<span class="c1"># http://www.apache.org/licenses/LICENSE-2.0</span>
+<span class="c1">#</span>
+<span class="c1"># Unless required by applicable law or agreed to in writing, software</span>
+<span class="c1"># distributed under the License is distributed on an &quot;AS IS&quot; BASIS,</span>
+<span class="c1"># WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.</span>
+<span class="c1"># See the License for the specific language governing permissions and</span>
+<span class="c1"># limitations under the License.</span>
+<span class="c1"># ============================================================================</span>
+<span class="sd">&quot;&quot;&quot;Data type for MindSpore.&quot;&quot;&quot;</span>
+
+<span class="kn">import</span> <span class="nn">numpy</span> <span class="k">as</span> <span class="nn">np</span>
+<span class="kn">from</span> <span class="nn">mindspore</span> <span class="kn">import</span> <span class="n">log</span> <span class="k">as</span> <span class="n">logger</span>
+<span class="kn">from</span> <span class="nn">.._c_expression</span> <span class="kn">import</span> <span class="n">typing</span>
+<span class="kn">from</span> <span class="nn">.._c_expression.typing</span> <span class="kn">import</span> <span class="n">Type</span>
+
+<span class="n">__dtype__</span> <span class="o">=</span> <span class="p">[</span>
+    <span class="s2">&quot;int8&quot;</span><span class="p">,</span> <span class="s2">&quot;byte&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;int16&quot;</span><span class="p">,</span> <span class="s2">&quot;short&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;int32&quot;</span><span class="p">,</span> <span class="s2">&quot;intc&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;int64&quot;</span><span class="p">,</span> <span class="s2">&quot;intp&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;uint8&quot;</span><span class="p">,</span> <span class="s2">&quot;ubyte&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;uint16&quot;</span><span class="p">,</span> <span class="s2">&quot;ushort&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;uint32&quot;</span><span class="p">,</span> <span class="s2">&quot;uintc&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;uint64&quot;</span><span class="p">,</span> <span class="s2">&quot;uintp&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;float16&quot;</span><span class="p">,</span> <span class="s2">&quot;half&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;float32&quot;</span><span class="p">,</span> <span class="s2">&quot;single&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;float64&quot;</span><span class="p">,</span> <span class="s2">&quot;double&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;bool_&quot;</span><span class="p">,</span> <span class="s2">&quot;float_&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;list_&quot;</span><span class="p">,</span> <span class="s2">&quot;tuple_&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;int_&quot;</span><span class="p">,</span> <span class="s2">&quot;uint&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;number&quot;</span><span class="p">,</span> <span class="s2">&quot;tensor&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;string&quot;</span><span class="p">,</span> <span class="s2">&quot;type_none&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;tensor_type&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;Type&quot;</span><span class="p">,</span> <span class="s2">&quot;Int&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;complex64&quot;</span><span class="p">,</span> <span class="s2">&quot;complex128&quot;</span>
+<span class="p">]</span>
+
+<span class="n">__method__</span> <span class="o">=</span> <span class="p">[</span>
+    <span class="s2">&quot;dtype_to_nptype&quot;</span><span class="p">,</span> <span class="s2">&quot;issubclass_&quot;</span><span class="p">,</span> <span class="s2">&quot;dtype_to_pytype&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;pytype_to_dtype&quot;</span><span class="p">,</span> <span class="s2">&quot;get_py_obj_dtype&quot;</span>
+<span class="p">]</span>
+
+<span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span><span class="s2">&quot;Type&quot;</span><span class="p">]</span>
+<span class="n">__all__</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="n">__dtype__</span><span class="p">)</span>
+<span class="n">__all__</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="n">__method__</span><span class="p">)</span>
+
+<span class="c1"># type definition</span>
+<span class="n">bool_</span> <span class="o">=</span> <span class="n">typing</span><span class="o">.</span><span class="n">Bool</span><span class="p">()</span>
+
+<span class="n">int8</span> <span class="o">=</span> <span class="n">typing</span><span class="o">.</span><span class="n">Int</span><span class="p">(</span><span class="mi">8</span><span class="p">)</span>
+<span class="n">byte</span> <span class="o">=</span> <span class="n">int8</span>
+<span class="n">int16</span> <span class="o">=</span> <span class="n">typing</span><span class="o">.</span><span class="n">Int</span><span class="p">(</span><span class="mi">16</span><span class="p">)</span>
+<span class="n">short</span> <span class="o">=</span> <span class="n">int16</span>
+<span class="n">int32</span> <span class="o">=</span> <span class="n">typing</span><span class="o">.</span><span class="n">Int</span><span class="p">(</span><span class="mi">32</span><span class="p">)</span>
+<span class="n">intc</span> <span class="o">=</span> <span class="n">int32</span>
+<span class="n">int64</span> <span class="o">=</span> <span class="n">typing</span><span class="o">.</span><span class="n">Int</span><span class="p">(</span><span class="mi">64</span><span class="p">)</span>
+<span class="n">intp</span> <span class="o">=</span> <span class="n">int64</span>
+
+<span class="n">uint8</span> <span class="o">=</span> <span class="n">typing</span><span class="o">.</span><span class="n">UInt</span><span class="p">(</span><span class="mi">8</span><span class="p">)</span>
+<span class="n">ubyte</span> <span class="o">=</span> <span class="n">uint8</span>
+<span class="n">uint16</span> <span class="o">=</span> <span class="n">typing</span><span class="o">.</span><span class="n">UInt</span><span class="p">(</span><span class="mi">16</span><span class="p">)</span>
+<span class="n">ushort</span> <span class="o">=</span> <span class="n">uint16</span>
+<span class="n">uint32</span> <span class="o">=</span> <span class="n">typing</span><span class="o">.</span><span class="n">UInt</span><span class="p">(</span><span class="mi">32</span><span class="p">)</span>
+<span class="n">uintc</span> <span class="o">=</span> <span class="n">uint32</span>
+<span class="n">uint64</span> <span class="o">=</span> <span class="n">typing</span><span class="o">.</span><span class="n">UInt</span><span class="p">(</span><span class="mi">64</span><span class="p">)</span>
+<span class="n">uintp</span> <span class="o">=</span> <span class="n">uint64</span>
+
+<span class="n">float16</span> <span class="o">=</span> <span class="n">typing</span><span class="o">.</span><span class="n">Float</span><span class="p">(</span><span class="mi">16</span><span class="p">)</span>
+<span class="n">half</span> <span class="o">=</span> <span class="n">float16</span>
+<span class="n">float32</span> <span class="o">=</span> <span class="n">typing</span><span class="o">.</span><span class="n">Float</span><span class="p">(</span><span class="mi">32</span><span class="p">)</span>
+<span class="n">single</span> <span class="o">=</span> <span class="n">float32</span>
+<span class="n">float64</span> <span class="o">=</span> <span class="n">typing</span><span class="o">.</span><span class="n">Float</span><span class="p">(</span><span class="mi">64</span><span class="p">)</span>
+<span class="n">double</span> <span class="o">=</span> <span class="n">float64</span>
+<span class="n">complex64</span> <span class="o">=</span> <span class="n">typing</span><span class="o">.</span><span class="n">Complex</span><span class="p">(</span><span class="mi">64</span><span class="p">)</span>
+<span class="n">complex128</span> <span class="o">=</span> <span class="n">typing</span><span class="o">.</span><span class="n">Complex</span><span class="p">(</span><span class="mi">128</span><span class="p">)</span>
+
+<span class="n">number</span> <span class="o">=</span> <span class="n">typing</span><span class="o">.</span><span class="n">Number</span><span class="p">()</span>
+<span class="n">int_</span> <span class="o">=</span> <span class="n">typing</span><span class="o">.</span><span class="n">Int</span><span class="p">()</span>
+<span class="n">uint</span> <span class="o">=</span> <span class="n">typing</span><span class="o">.</span><span class="n">UInt</span><span class="p">()</span>
+<span class="n">float_</span> <span class="o">=</span> <span class="n">typing</span><span class="o">.</span><span class="n">Float</span><span class="p">()</span>
+<span class="n">string</span> <span class="o">=</span> <span class="n">typing</span><span class="o">.</span><span class="n">String</span><span class="p">()</span>
+<span class="n">list_</span> <span class="o">=</span> <span class="n">typing</span><span class="o">.</span><span class="n">List</span><span class="p">()</span>
+<span class="n">tuple_</span> <span class="o">=</span> <span class="n">typing</span><span class="o">.</span><span class="n">Tuple</span><span class="p">()</span>
+<span class="n">type_none</span> <span class="o">=</span> <span class="n">typing</span><span class="o">.</span><span class="n">TypeNone</span><span class="p">()</span>
+
+<span class="n">tensor</span> <span class="o">=</span> <span class="n">typing</span><span class="o">.</span><span class="n">TensorType</span><span class="p">()</span>
+<span class="n">index_slices</span> <span class="o">=</span> <span class="n">typing</span><span class="o">.</span><span class="n">RowTensorType</span><span class="p">()</span>
+<span class="n">coo_tensor</span> <span class="o">=</span> <span class="n">typing</span><span class="o">.</span><span class="n">COOTensorType</span><span class="p">()</span>
+<span class="n">csr_tensor</span> <span class="o">=</span> <span class="n">typing</span><span class="o">.</span><span class="n">CSRTensorType</span><span class="p">()</span>
+<span class="n">undetermined</span> <span class="o">=</span> <span class="n">typing</span><span class="o">.</span><span class="n">UndeterminedType</span><span class="p">()</span>
+
+<span class="n">function</span> <span class="o">=</span> <span class="n">typing</span><span class="o">.</span><span class="n">Function</span><span class="p">()</span>
+<span class="n">symbolic_key</span> <span class="o">=</span> <span class="n">typing</span><span class="o">.</span><span class="n">SymbolicKeyType</span><span class="p">()</span>
+<span class="n">env_type</span> <span class="o">=</span> <span class="n">typing</span><span class="o">.</span><span class="n">EnvType</span><span class="p">()</span>
+<span class="n">type_type</span> <span class="o">=</span> <span class="n">typing</span><span class="o">.</span><span class="n">TypeType</span><span class="p">()</span>
+<span class="n">type_refkey</span> <span class="o">=</span> <span class="n">typing</span><span class="o">.</span><span class="n">RefKeyType</span><span class="p">()</span>
+
+<span class="n">Int</span> <span class="o">=</span> <span class="n">typing</span><span class="o">.</span><span class="n">Int</span>
+<span class="n">Float</span> <span class="o">=</span> <span class="n">typing</span><span class="o">.</span><span class="n">Float</span>
+<span class="n">Bool</span> <span class="o">=</span> <span class="n">typing</span><span class="o">.</span><span class="n">Bool</span>
+<span class="n">String</span> <span class="o">=</span> <span class="n">typing</span><span class="o">.</span><span class="n">String</span>
+<span class="n">List</span> <span class="o">=</span> <span class="n">typing</span><span class="o">.</span><span class="n">List</span>
+<span class="n">Tuple</span> <span class="o">=</span> <span class="n">typing</span><span class="o">.</span><span class="n">Tuple</span>
+<span class="n">Dict</span> <span class="o">=</span> <span class="n">typing</span><span class="o">.</span><span class="n">Dict</span>
+<span class="n">Slice</span> <span class="o">=</span> <span class="n">typing</span><span class="o">.</span><span class="n">Slice</span>
+<span class="n">function_type</span> <span class="o">=</span> <span class="n">typing</span><span class="o">.</span><span class="n">Function</span>
+<span class="n">Ellipsis_</span> <span class="o">=</span> <span class="n">typing</span><span class="o">.</span><span class="n">TypeEllipsis</span>
+<span class="n">none_type</span> <span class="o">=</span> <span class="n">typing</span><span class="o">.</span><span class="n">TypeNone</span>
+<span class="n">env_type_type</span> <span class="o">=</span> <span class="n">typing</span><span class="o">.</span><span class="n">EnvType</span>
+<span class="n">tensor_type</span> <span class="o">=</span> <span class="n">typing</span><span class="o">.</span><span class="n">TensorType</span>
+<span class="n">csr_tensor_type</span> <span class="o">=</span> <span class="n">typing</span><span class="o">.</span><span class="n">CSRTensorType</span>
+<span class="n">anything_type</span> <span class="o">=</span> <span class="n">typing</span><span class="o">.</span><span class="n">TypeAnything</span>
+<span class="n">ref_type</span> <span class="o">=</span> <span class="n">typing</span><span class="o">.</span><span class="n">RefType</span>
+
+<span class="n">number_type</span> <span class="o">=</span> <span class="p">(</span><span class="n">int8</span><span class="p">,</span>
+               <span class="n">int16</span><span class="p">,</span>
+               <span class="n">int32</span><span class="p">,</span>
+               <span class="n">int64</span><span class="p">,</span>
+               <span class="n">uint8</span><span class="p">,</span>
+               <span class="n">uint16</span><span class="p">,</span>
+               <span class="n">uint32</span><span class="p">,</span>
+               <span class="n">uint64</span><span class="p">,</span>
+               <span class="n">float16</span><span class="p">,</span>
+               <span class="n">float32</span><span class="p">,</span>
+               <span class="n">float64</span><span class="p">,</span>
+               <span class="n">complex64</span><span class="p">,</span>
+               <span class="n">complex128</span><span class="p">,)</span>
+
+<span class="n">int_type</span> <span class="o">=</span> <span class="p">(</span><span class="n">int8</span><span class="p">,</span> <span class="n">int16</span><span class="p">,</span> <span class="n">int32</span><span class="p">,</span> <span class="n">int64</span><span class="p">,)</span>
+<span class="n">uint_type</span> <span class="o">=</span> <span class="p">(</span><span class="n">uint8</span><span class="p">,</span> <span class="n">uint16</span><span class="p">,</span> <span class="n">uint32</span><span class="p">,</span> <span class="n">uint64</span><span class="p">,)</span>
+<span class="n">float_type</span> <span class="o">=</span> <span class="p">(</span><span class="n">float16</span><span class="p">,</span> <span class="n">float32</span><span class="p">,</span> <span class="n">float64</span><span class="p">,)</span>
+
+<span class="n">implicit_conversion_seq</span> <span class="o">=</span> <span class="p">{</span><span class="n">t</span><span class="p">:</span> <span class="n">idx</span> <span class="k">for</span> <span class="n">idx</span><span class="p">,</span> <span class="n">t</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">((</span>
+    <span class="n">bool_</span><span class="p">,</span> <span class="n">int8</span><span class="p">,</span> <span class="n">uint8</span><span class="p">,</span> <span class="n">int16</span><span class="p">,</span> <span class="n">int32</span><span class="p">,</span> <span class="n">int64</span><span class="p">,</span> <span class="n">float16</span><span class="p">,</span> <span class="n">float32</span><span class="p">,</span> <span class="n">float64</span><span class="p">,</span> <span class="n">complex64</span><span class="p">,</span> <span class="n">complex128</span><span class="p">))}</span>
+
+<span class="n">_simple_types</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="nb">list</span><span class="p">:</span> <span class="n">list_</span><span class="p">,</span>
+    <span class="nb">tuple</span><span class="p">:</span> <span class="n">tuple_</span><span class="p">,</span>
+    <span class="nb">type</span><span class="p">(</span><span class="kc">None</span><span class="p">):</span> <span class="n">type_none</span><span class="p">,</span>
+    <span class="nb">bool</span><span class="p">:</span> <span class="n">bool_</span><span class="p">,</span>
+    <span class="nb">int</span><span class="p">:</span> <span class="n">int64</span><span class="p">,</span>
+    <span class="nb">float</span><span class="p">:</span> <span class="n">float64</span><span class="p">,</span>
+    <span class="nb">complex</span><span class="p">:</span> <span class="n">complex128</span><span class="p">,</span>
+    <span class="nb">str</span><span class="p">:</span> <span class="n">string</span><span class="p">,</span>
+    <span class="n">np</span><span class="o">.</span><span class="n">bool_</span><span class="p">:</span> <span class="n">bool_</span><span class="p">,</span>
+    <span class="n">np</span><span class="o">.</span><span class="n">str</span><span class="p">:</span> <span class="n">string</span><span class="p">,</span>
+    <span class="n">np</span><span class="o">.</span><span class="n">int8</span><span class="p">:</span> <span class="n">int8</span><span class="p">,</span>
+    <span class="n">np</span><span class="o">.</span><span class="n">int16</span><span class="p">:</span> <span class="n">int16</span><span class="p">,</span>
+    <span class="n">np</span><span class="o">.</span><span class="n">int32</span><span class="p">:</span> <span class="n">int32</span><span class="p">,</span>
+    <span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">:</span> <span class="n">int64</span><span class="p">,</span>
+    <span class="n">np</span><span class="o">.</span><span class="n">uint8</span><span class="p">:</span> <span class="n">uint8</span><span class="p">,</span>
+    <span class="n">np</span><span class="o">.</span><span class="n">uint16</span><span class="p">:</span> <span class="n">uint16</span><span class="p">,</span>
+    <span class="n">np</span><span class="o">.</span><span class="n">uint32</span><span class="p">:</span> <span class="n">uint32</span><span class="p">,</span>
+    <span class="n">np</span><span class="o">.</span><span class="n">uint64</span><span class="p">:</span> <span class="n">uint64</span><span class="p">,</span>
+    <span class="n">np</span><span class="o">.</span><span class="n">float16</span><span class="p">:</span> <span class="n">float16</span><span class="p">,</span>
+    <span class="n">np</span><span class="o">.</span><span class="n">float32</span><span class="p">:</span> <span class="n">float32</span><span class="p">,</span>
+    <span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">:</span> <span class="n">float64</span><span class="p">,</span>
+<span class="p">}</span>
+
+
+<div class="viewcode-block" id="pytype_to_dtype"><a class="viewcode-back" href="../../../api_python/mindspore/mindspore.pytype_to_dtype.html#mindspore.pytype_to_dtype">[docs]</a><span class="k">def</span> <span class="nf">pytype_to_dtype</span><span class="p">(</span><span class="n">obj</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Convert python type to MindSpore type.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        obj (type): A python type object.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        Type of MindSpore type.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        NotImplementedError: If the python type cannot be converted to MindSpore type.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">obj</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">dtype</span><span class="p">):</span>
+        <span class="n">obj</span> <span class="o">=</span> <span class="n">obj</span><span class="o">.</span><span class="n">type</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">obj</span><span class="p">,</span> <span class="n">typing</span><span class="o">.</span><span class="n">Type</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">obj</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">obj</span><span class="p">,</span> <span class="nb">type</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="s2">&quot;The argument &#39;obj&#39; must be a python type object, such as int, float, str, etc.&quot;</span>
+               <span class="s2">&quot;But got type </span><span class="si">{}</span><span class="s2">.&quot;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="nb">type</span><span class="p">(</span><span class="n">obj</span><span class="p">)))</span>
+    <span class="k">elif</span> <span class="n">obj</span> <span class="ow">in</span> <span class="n">_simple_types</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">_simple_types</span><span class="p">[</span><span class="n">obj</span><span class="p">]</span>
+    <span class="k">raise</span> <span class="ne">NotImplementedError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;The python type </span><span class="si">{</span><span class="n">obj</span><span class="si">}</span><span class="s2"> cannot be converted to MindSpore type.&quot;</span><span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="get_py_obj_dtype"><a class="viewcode-back" href="../../../api_python/mindspore/mindspore.get_py_obj_dtype.html#mindspore.get_py_obj_dtype">[docs]</a><span class="k">def</span> <span class="nf">get_py_obj_dtype</span><span class="p">(</span><span class="n">obj</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Get the MindSpore data type, which corresponds to python type or variable.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        obj (type): An object of python type, or a variable of python type.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        Type of MindSpore type.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="c1"># Tensor</span>
+    <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">obj</span><span class="p">,</span> <span class="s1">&#39;shape&#39;</span><span class="p">)</span> <span class="ow">and</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">obj</span><span class="p">,</span> <span class="s1">&#39;dtype&#39;</span><span class="p">)</span> <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">obj</span><span class="o">.</span><span class="n">dtype</span><span class="p">,</span> <span class="n">typing</span><span class="o">.</span><span class="n">Type</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">tensor_type</span><span class="p">(</span><span class="n">obj</span><span class="o">.</span><span class="n">dtype</span><span class="p">)</span>
+    <span class="c1"># Primitive or Cell</span>
+    <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">obj</span><span class="p">,</span> <span class="s1">&#39;__primitive_flag__&#39;</span><span class="p">)</span> <span class="ow">or</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">obj</span><span class="p">,</span> <span class="s1">&#39;construct&#39;</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">function</span>
+    <span class="c1"># mindspore type</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">obj</span><span class="p">,</span> <span class="n">typing</span><span class="o">.</span><span class="n">Type</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">type_type</span>
+    <span class="c1"># python type</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">obj</span><span class="p">,</span> <span class="nb">type</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">pytype_to_dtype</span><span class="p">(</span><span class="n">obj</span><span class="p">)</span>
+    <span class="c1"># others</span>
+    <span class="k">return</span> <span class="n">pytype_to_dtype</span><span class="p">(</span><span class="nb">type</span><span class="p">(</span><span class="n">obj</span><span class="p">))</span></div>
+
+
+<div class="viewcode-block" id="dtype_to_nptype"><a class="viewcode-back" href="../../../api_python/mindspore/mindspore.dtype_to_nptype.html#mindspore.dtype_to_nptype">[docs]</a><span class="k">def</span> <span class="nf">dtype_to_nptype</span><span class="p">(</span><span class="n">type_</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Convert MindSpore dtype to numpy data type.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        type_ (:class:`mindspore.dtype`): MindSpore&#39;s dtype.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        The data type of numpy.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="k">return</span> <span class="p">{</span>
+        <span class="n">bool_</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">bool_</span><span class="p">,</span>
+        <span class="n">int8</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">int8</span><span class="p">,</span>
+        <span class="n">int16</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">int16</span><span class="p">,</span>
+        <span class="n">int32</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">int32</span><span class="p">,</span>
+        <span class="n">int64</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">,</span>
+        <span class="n">uint8</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">uint8</span><span class="p">,</span>
+        <span class="n">uint16</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">uint16</span><span class="p">,</span>
+        <span class="n">uint32</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">uint32</span><span class="p">,</span>
+        <span class="n">uint64</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">uint64</span><span class="p">,</span>
+        <span class="n">float16</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">float16</span><span class="p">,</span>
+        <span class="n">float32</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">float32</span><span class="p">,</span>
+        <span class="n">float64</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">,</span>
+        <span class="n">complex64</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">complex64</span><span class="p">,</span>
+        <span class="n">complex128</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">complex128</span><span class="p">,</span>
+    <span class="p">}[</span><span class="n">type_</span><span class="p">]</span></div>
+
+
+<div class="viewcode-block" id="dtype_to_pytype"><a class="viewcode-back" href="../../../api_python/mindspore/mindspore.dtype_to_pytype.html#mindspore.dtype_to_pytype">[docs]</a><span class="k">def</span> <span class="nf">dtype_to_pytype</span><span class="p">(</span><span class="n">type_</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Convert MindSpore dtype to python data type.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        type_ (:class:`mindspore.dtype`): MindSpore&#39;s dtype.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        Type of python.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="k">return</span> <span class="p">{</span>
+        <span class="n">bool_</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span>
+        <span class="n">int_</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+        <span class="n">int8</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+        <span class="n">int16</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+        <span class="n">int32</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+        <span class="n">int64</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+        <span class="n">uint8</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+        <span class="n">uint16</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+        <span class="n">uint32</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+        <span class="n">uint64</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+        <span class="n">float_</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+        <span class="n">float16</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+        <span class="n">float32</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+        <span class="n">float64</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+        <span class="n">list_</span><span class="p">:</span> <span class="nb">list</span><span class="p">,</span>
+        <span class="n">tuple_</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">,</span>
+        <span class="n">string</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+        <span class="n">complex64</span><span class="p">:</span> <span class="nb">complex</span><span class="p">,</span>
+        <span class="n">complex128</span><span class="p">:</span> <span class="nb">complex</span><span class="p">,</span>
+        <span class="n">type_none</span><span class="p">:</span> <span class="nb">type</span><span class="p">(</span><span class="kc">None</span><span class="p">)</span>
+    <span class="p">}[</span><span class="n">type_</span><span class="p">]</span></div>
+
+
+<span class="k">def</span> <span class="nf">_issubclass_</span><span class="p">(</span><span class="n">type_</span><span class="p">,</span> <span class="n">dtype</span><span class="p">):</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">type_</span><span class="p">,</span> <span class="n">typing</span><span class="o">.</span><span class="n">Type</span><span class="p">):</span>
+        <span class="k">return</span> <span class="kc">False</span>
+    <span class="k">return</span> <span class="n">typing</span><span class="o">.</span><span class="n">is_subclass</span><span class="p">(</span><span class="n">type_</span><span class="p">,</span> <span class="n">dtype</span><span class="p">)</span>
+
+
+<div class="viewcode-block" id="issubclass_"><a class="viewcode-back" href="../../../api_python/mindspore/mindspore.issubclass_.html#mindspore.issubclass_">[docs]</a><span class="k">def</span> <span class="nf">issubclass_</span><span class="p">(</span><span class="n">type_</span><span class="p">,</span> <span class="n">dtype</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Determine whether `type_` is a subclass of `dtype`.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        type_ (:class:`mindspore.dtype`): Target MindSpore dtype.</span>
+<span class="sd">        dtype (:class:`mindspore.dtype`): Compare MindSpore dtype.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        bool, True or False.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">&quot;&#39;issubclass_&#39; will be deprecated and removed in a future version.&quot;</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">_issubclass_</span><span class="p">(</span><span class="n">type_</span><span class="p">,</span> <span class="n">dtype</span><span class="p">)</span></div>
+
+
+<span class="k">def</span> <span class="nf">type_size_in_bytes</span><span class="p">(</span><span class="n">dtype</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Return type size in bytes.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        dtype (:class:`mindspore.dtype`): MindSpore dtype.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        Type size in bytes.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">dtype</span><span class="p">,</span> <span class="n">typing</span><span class="o">.</span><span class="n">Type</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="s2">&quot;The argument `dtype` should be instance of &quot;</span><span class="p">,</span> <span class="n">typing</span><span class="o">.</span><span class="n">Type</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">typing</span><span class="o">.</span><span class="n">type_size_in_bytes</span><span class="p">(</span><span class="n">dtype</span><span class="p">)</span>
+
+</pre></div>
+
+           </div>
+           
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>
+        &#169; Copyright 2021, MindSpore.
+
+    </p>
+  </div>
+    
+    
+    
+    Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    
+    provided by <a href="https://readthedocs.org">Read the Docs</a>. 
+
+</footer>
+        </div>
+      </div>
+
+    </section>
+
+  </div>
+  
+
+  <script type="text/javascript">
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script>
+
+  
+  
+    
+   
+
+</body>
+</html>

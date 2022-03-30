@@ -1,0 +1,690 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" >
+<head>
+  <meta charset="utf-8" />
+  
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  
+  <title>mindspore.nn.transformer.moe &mdash; MindSpore master documentation</title>
+  
+
+  
+  <link rel="stylesheet" href="../../../../_static/css/theme.css" type="text/css" />
+  <link rel="stylesheet" href="../../../../_static/pygments.css" type="text/css" />
+
+  
+  
+
+  
+  
+
+  
+
+  
+  <!--[if lt IE 9]>
+    <script src="../../../../_static/js/html5shiv.min.js"></script>
+  <![endif]-->
+  
+    
+      <script type="text/javascript" id="documentation_options" data-url_root="../../../../" src="../../../../_static/documentation_options.js"></script>
+        <script src="../../../../_static/jquery.js"></script>
+        <script src="../../../../_static/underscore.js"></script>
+        <script src="../../../../_static/doctools.js"></script>
+        <script src="../../../../_static/language_data.js"></script>
+        <script async="async" src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.5/latest.js?config=TeX-AMS-MML_HTMLorMML"></script>
+    
+    <script type="text/javascript" src="../../../../_static/js/theme.js"></script>
+
+    
+    <link rel="index" title="Index" href="../../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../../search.html" /> 
+</head>
+
+<body class="wy-body-for-nav">
+
+   
+  <div class="wy-grid-for-nav">
+    
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+          
+
+          
+            <a href="../../../../index.html" class="icon icon-home"> MindSpore
+          
+
+          
+          </a>
+
+          
+            
+            
+          
+
+          
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+
+          
+        </div>
+
+        
+        <div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="main navigation">
+          
+            
+            
+              
+            
+            
+              <p class="caption"><span class="caption-text">MindSpore Python API</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.html">mindspore</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.common.initializer.html">mindspore.common.initializer</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.communication.html">mindspore.communication</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.compression.html">mindspore.compression</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.context.html">mindspore.context</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.html">mindspore.dataset</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.audio.html">mindspore.dataset.audio</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.config.html">mindspore.dataset.config</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.text.html">mindspore.dataset.text</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.transforms.html">mindspore.dataset.transforms</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.dataset.vision.html">mindspore.dataset.vision</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.mindrecord.html">mindspore.mindrecord</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.nn.html">mindspore.nn</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.nn.probability.html">mindspore.nn.probability</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.nn.transformer.html">mindspore.nn.transformer</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.numpy.html">mindspore.numpy</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.ops.html">mindspore.ops</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.parallel.html">mindspore.parallel</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.parallel.nn.html">mindspore.parallel.nn</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.profiler.html">mindspore.profiler</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.scipy.html">mindspore.scipy</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.train.html">mindspore.train</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../api_python/mindspore.boost.html">mindspore.boost (experimental)</a></li>
+</ul>
+<p class="caption"><span class="caption-text">MindSpore C++ API</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference external" href="https://www.mindspore.cn/lite/api/zh-CN/r1.6/api_cpp/mindspore.html">MindSpore Lite↗</a></li>
+</ul>
+
+            
+          
+        </div>
+        
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap">
+
+      
+      <nav class="wy-nav-top" aria-label="top navigation">
+        
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../../../index.html">MindSpore</a>
+        
+      </nav>
+
+
+      <div class="wy-nav-content">
+        
+        <div class="rst-content">
+        
+          
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div role="navigation" aria-label="breadcrumbs navigation">
+
+  <ul class="wy-breadcrumbs">
+    
+      <li><a href="../../../../index.html" class="icon icon-home"></a> &raquo;</li>
+        
+          <li><a href="../../../index.html">Module code</a> &raquo;</li>
+        
+      <li>mindspore.nn.transformer.moe</li>
+    
+    
+      <li class="wy-breadcrumbs-aside">
+        
+      </li>
+    
+  </ul>
+
+  
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+            
+  <h1>Source code for mindspore.nn.transformer.moe</h1><div class="highlight"><pre>
+<span></span><span class="c1"># Copyright 2021 Huawei Technologies Co., Ltd</span>
+<span class="c1">#</span>
+<span class="c1"># Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);</span>
+<span class="c1"># you may not use this file except in compliance with the License.</span>
+<span class="c1"># You may obtain a copy of the License at</span>
+<span class="c1">#</span>
+<span class="c1"># http://www.apache.org/licenses/LICENSE-2.0</span>
+<span class="c1">#</span>
+<span class="c1"># Unless required by applicable law or agreed to in writing, software</span>
+<span class="c1"># distributed under the License is distributed on an &quot;AS IS&quot; BASIS,</span>
+<span class="c1"># WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.</span>
+<span class="c1"># See the License for the specific language governing permissions and</span>
+<span class="c1"># limitations under the License.</span>
+<span class="c1"># ============================================================================</span>
+<span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">Note: Mixture of Expert (MoE) structure. This is an experimental interface that is subject to change or deletion.</span>
+<span class="sd">&quot;&quot;&quot;</span>
+<span class="kn">import</span> <span class="nn">math</span>
+<span class="kn">import</span> <span class="nn">numpy</span> <span class="k">as</span> <span class="nn">np</span>
+<span class="kn">from</span> <span class="nn">mindspore.common.tensor</span> <span class="kn">import</span> <span class="n">Tensor</span>
+<span class="kn">import</span> <span class="nn">mindspore.common.dtype</span> <span class="k">as</span> <span class="nn">mstype</span>
+<span class="kn">import</span> <span class="nn">mindspore.communication.management</span> <span class="k">as</span> <span class="nn">D</span>
+<span class="kn">from</span> <span class="nn">mindspore._checkparam</span> <span class="kn">import</span> <span class="n">Validator</span>
+<span class="kn">from</span> <span class="nn">mindspore.ops</span> <span class="kn">import</span> <span class="n">operations</span> <span class="k">as</span> <span class="n">P</span>
+<span class="kn">from</span> <span class="nn">mindspore.ops</span> <span class="kn">import</span> <span class="n">functional</span> <span class="k">as</span> <span class="n">F</span>
+<span class="kn">from</span> <span class="nn">mindspore.ops.primitive</span> <span class="kn">import</span> <span class="n">constexpr</span>
+<span class="kn">from</span> <span class="nn">mindspore.nn.cell</span> <span class="kn">import</span> <span class="n">Cell</span>
+<span class="kn">from</span> <span class="nn">mindspore.nn.layer</span> <span class="kn">import</span> <span class="n">Dense</span>
+<span class="kn">from</span> <span class="nn">.op_parallel_config</span> <span class="kn">import</span> <span class="n">default_moeparallel_config</span>
+
+<span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span>
+    <span class="s2">&quot;MoEConfig&quot;</span><span class="p">]</span>
+
+
+<div class="viewcode-block" id="MoEConfig"><a class="viewcode-back" href="../../../../api_python/mindspore.nn.transformer.html#mindspore.nn.transformer.MoEConfig">[docs]</a><span class="k">class</span> <span class="nc">MoEConfig</span><span class="p">:</span>
+    <span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        The configuration of MoE (Mixture of Expert).</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            expert_num (int): The number of experts employed. Default: 1</span>
+<span class="sd">            capacity_factor (float): The factor is used to indicate how much to expand expert capacity,</span>
+<span class="sd">                which is &gt;=1.0. Default: 1.1.</span>
+<span class="sd">            aux_loss_factor (float): The factor is used to indicate how much the load balance loss (produced by the</span>
+<span class="sd">                router) to be added to the entire model loss, which is &lt; 1.0. Default: 0.05.</span>
+<span class="sd">            num_experts_chosen (int): The number of experts is chosen by each token and it should not be larger</span>
+<span class="sd">                than expert_num. Default: 1.</span>
+<span class="sd">        Supported Platforms:</span>
+<span class="sd">            ``Ascend`` ``GPU``</span>
+
+<span class="sd">        Examples:</span>
+<span class="sd">            &gt;&gt;&gt; from mindspore.nn.transformer import MoEConfig</span>
+<span class="sd">            &gt;&gt;&gt; moe_config = MoEConfig(expert_num=4, capacity_factor=5.0, aux_loss_factor=0.05, num_experts_chosen=1)</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">expert_num</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">capacity_factor</span><span class="o">=</span><span class="mf">1.1</span><span class="p">,</span> <span class="n">aux_loss_factor</span><span class="o">=</span><span class="mf">0.05</span><span class="p">,</span>
+                 <span class="n">num_experts_chosen</span><span class="o">=</span><span class="mi">1</span><span class="p">):</span>
+        <span class="n">Validator</span><span class="o">.</span><span class="n">check_positive_int</span><span class="p">(</span><span class="n">expert_num</span><span class="p">,</span> <span class="s2">&quot;expert_num&quot;</span><span class="p">)</span>
+        <span class="n">Validator</span><span class="o">.</span><span class="n">check_positive_float</span><span class="p">(</span><span class="n">capacity_factor</span><span class="p">,</span> <span class="s2">&quot;capacity_factor&quot;</span><span class="p">)</span>
+        <span class="n">Validator</span><span class="o">.</span><span class="n">check_positive_float</span><span class="p">(</span><span class="n">aux_loss_factor</span><span class="p">,</span> <span class="s2">&quot;aux_loss_factor&quot;</span><span class="p">)</span>
+        <span class="n">Validator</span><span class="o">.</span><span class="n">check_positive_int</span><span class="p">(</span><span class="n">num_experts_chosen</span><span class="p">,</span> <span class="s2">&quot;num_experts_chosen&quot;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">capacity_factor</span> <span class="o">&lt;</span> <span class="mf">1.0</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;&#39;capacity_factor&#39; should be equal to or greater than 1.0, &quot;</span>
+                             <span class="sa">f</span><span class="s2">&quot;but got </span><span class="si">{</span><span class="n">capacity_factor</span><span class="si">}</span><span class="s2">.&quot;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">aux_loss_factor</span> <span class="o">&gt;=</span> <span class="mf">1.0</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;&#39;aux_loss_factor&#39; should be less than 1.0, &quot;</span>
+                             <span class="sa">f</span><span class="s2">&quot;but got </span><span class="si">{</span><span class="n">aux_loss_factor</span><span class="si">}</span><span class="s2">.&quot;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">num_experts_chosen</span> <span class="o">&gt;</span> <span class="n">expert_num</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;&#39;num_experts_chosen&#39; should not be larger than &#39;expert_num&#39;, &quot;</span>
+                             <span class="sa">f</span><span class="s2">&quot;but got </span><span class="si">{</span><span class="n">num_experts_chosen</span><span class="si">}</span><span class="s2">.&quot;</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">expert_num</span> <span class="o">=</span> <span class="n">expert_num</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">capacity_factor</span> <span class="o">=</span> <span class="n">capacity_factor</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">aux_loss_factor</span> <span class="o">=</span> <span class="n">aux_loss_factor</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">num_experts_chosen</span> <span class="o">=</span> <span class="n">num_experts_chosen</span></div>
+
+
+<span class="n">default_moe_config</span> <span class="o">=</span> <span class="n">MoEConfig</span><span class="p">()</span>
+
+
+<span class="k">def</span> <span class="nf">_check_moe_config</span><span class="p">(</span><span class="n">moe_config</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">parallel_config</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        check if MoE with right configuration.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">moe_config</span><span class="p">,</span> <span class="n">MoEConfig</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;&#39;moe_config&#39; should be an instance of MoEConfig, but got </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">moe_config</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">.&quot;</span><span class="p">)</span>
+    <span class="n">use_moe</span> <span class="o">=</span> <span class="p">(</span><span class="n">moe_config</span><span class="o">.</span><span class="n">expert_num</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">use_moe</span> <span class="ow">is</span> <span class="kc">False</span><span class="p">:</span>
+        <span class="k">return</span>
+    <span class="k">if</span> <span class="n">moe_config</span><span class="o">.</span><span class="n">expert_num</span> <span class="o">%</span> <span class="n">parallel_config</span><span class="o">.</span><span class="n">expert_parallel</span> <span class="o">!=</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;When using MoE, the &#39;expert_num&#39; in </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">moe_config</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2"> must be a multiple &quot;</span>
+                         <span class="sa">f</span><span class="s2">&quot;of &#39;expert_parallel&#39; value in </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">parallel_config</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">, but got &quot;</span>
+                         <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">moe_config</span><span class="o">.</span><span class="n">expert_num</span><span class="si">}</span><span class="s2"> for &#39;expert_num&#39; and </span><span class="si">{</span><span class="n">parallel_config</span><span class="o">.</span><span class="n">expert_parallel</span><span class="si">}</span><span class="s2"> for &quot;</span>
+                         <span class="sa">f</span><span class="s2">&quot;&#39;expert_parallel&#39;.&quot;</span><span class="p">)</span>
+
+    <span class="n">device_num</span> <span class="o">=</span> <span class="n">D</span><span class="o">.</span><span class="n">get_group_size</span><span class="p">()</span>
+    <span class="k">if</span> <span class="n">device_num</span> <span class="o">%</span> <span class="n">parallel_config</span><span class="o">.</span><span class="n">expert_parallel</span> <span class="o">!=</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;device_num: </span><span class="si">{</span><span class="n">device_num</span><span class="si">}</span><span class="s2"> should be a multiple of expert_parallel: &quot;</span>
+                         <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">parallel_config</span><span class="o">.</span><span class="n">expert_parallel</span><span class="si">}</span><span class="s2">.&quot;</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">parallel_config</span><span class="o">.</span><span class="n">data_parallel</span> <span class="o">*</span> <span class="n">parallel_config</span><span class="o">.</span><span class="n">model_parallel</span> <span class="o">*</span> <span class="n">parallel_config</span><span class="o">.</span><span class="n">expert_parallel</span> <span class="o">&gt;</span> <span class="n">device_num</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;The product of the data parallel: </span><span class="si">{</span><span class="n">parallel_config</span><span class="o">.</span><span class="n">data_parallel</span><span class="si">}</span><span class="s2">, &quot;</span>
+                         <span class="sa">f</span><span class="s2">&quot;model parallel: </span><span class="si">{</span><span class="n">parallel_config</span><span class="o">.</span><span class="n">model_parallel</span><span class="si">}</span><span class="s2">, and &quot;</span>
+                         <span class="sa">f</span><span class="s2">&quot;expert parallel: </span><span class="si">{</span><span class="n">parallel_config</span><span class="o">.</span><span class="n">expert_parallel</span><span class="si">}</span><span class="s2"> &quot;</span>
+                         <span class="sa">f</span><span class="s2">&quot;should be less than device_num: </span><span class="si">{</span><span class="n">device_num</span><span class="si">}</span><span class="s2">.&quot;</span><span class="p">)</span>
+
+
+<span class="nd">@constexpr</span>
+<span class="k">def</span> <span class="nf">calculate_expert_capacity</span><span class="p">(</span><span class="n">k</span><span class="p">,</span> <span class="n">tokens_per_group</span><span class="p">,</span> <span class="n">capacity_factor</span><span class="p">,</span> <span class="n">expert_dim</span><span class="p">):</span>
+    <span class="k">return</span> <span class="n">math</span><span class="o">.</span><span class="n">ceil</span><span class="p">(</span><span class="n">k</span> <span class="o">*</span> <span class="n">tokens_per_group</span> <span class="o">*</span> <span class="n">capacity_factor</span> <span class="o">/</span> <span class="n">expert_dim</span><span class="p">)</span>
+
+
+<span class="k">class</span> <span class="nc">MoE</span><span class="p">(</span><span class="n">Cell</span><span class="p">):</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    The mixture of experts (MoE) implementation. The implementation includes a router and a FeedForward layer.</span>
+<span class="sd">    The router dispatches tokens to experts in FeedForward, then FeedForward does computation, and the final output is</span>
+<span class="sd">    obtained by multiplying FeedForward&#39;s output and router&#39;s combine weight.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        hidden_size (int): The dimension of the inputs.</span>
+<span class="sd">        ffn_hidden_size (int): The intermediate hidden size.</span>
+<span class="sd">        dropout_rate (float): The dropout rate for the second linear&#39;s output.</span>
+<span class="sd">        hidden_act (str): The activation of the internal feedforward layer. Supports &#39;relu&#39;,</span>
+<span class="sd">                         &#39;relu6&#39;, &#39;tanh&#39;, &#39;gelu&#39;, &#39;fast_gelu&#39;, &#39;elu&#39;, &#39;sigmoid&#39;, &#39;prelu&#39;, &#39;leakyrelu&#39;, &#39;hswish&#39;,</span>
+<span class="sd">                         &#39;hsigmoid&#39;, &#39;logsigmoid&#39; and so on. Default: gelu.</span>
+<span class="sd">        param_init_type (dtype.Number): The parameter initialization type. Can be dtype.float32 or dtype.float16.</span>
+<span class="sd">        moe_config(MoEConfig): The configuration of MoE (Mixture of Expert). Default is an instance of MoEConfig with</span>
+<span class="sd">            default values. Please see `MoEConfig`.</span>
+<span class="sd">        parallel_config(MoEParallelConfig): The parallel config for MoE, see `MoEParallelConfig`.</span>
+<span class="sd">            Default `default_moeparallel_config`, an instance of `MoEParallelConfig` with default args.</span>
+
+<span class="sd">    Inputs:</span>
+<span class="sd">        - **x** (Tensor) - should be `[batch, seq_length, hidden_size]`. Float tensor.</span>
+
+<span class="sd">    Outputs:</span>
+<span class="sd">        Tensor, the output of this layer after mapping. The shape is `[batch, seq_length, hidden_size]`.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">hidden_size</span><span class="p">,</span>
+                 <span class="n">ffn_hidden_size</span><span class="p">,</span>
+                 <span class="n">dropout_rate</span><span class="p">,</span>
+                 <span class="n">hidden_act</span><span class="o">=</span><span class="s1">&#39;gelu&#39;</span><span class="p">,</span>
+                 <span class="n">param_init_type</span><span class="o">=</span><span class="n">mstype</span><span class="o">.</span><span class="n">float32</span><span class="p">,</span>
+                 <span class="n">moe_config</span><span class="o">=</span><span class="n">default_moe_config</span><span class="p">,</span>
+                 <span class="n">parallel_config</span><span class="o">=</span><span class="n">default_moeparallel_config</span><span class="p">):</span>
+        <span class="nb">super</span><span class="p">(</span><span class="n">MoE</span><span class="p">,</span> <span class="bp">self</span><span class="p">)</span><span class="o">.</span><span class="fm">__init__</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">hidden_size</span> <span class="o">=</span> <span class="n">hidden_size</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">expert_dim</span> <span class="o">=</span> <span class="n">moe_config</span><span class="o">.</span><span class="n">expert_num</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">capacity_factor</span> <span class="o">=</span> <span class="n">moe_config</span><span class="o">.</span><span class="n">capacity_factor</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">aux_loss_factor</span> <span class="o">=</span> <span class="n">moe_config</span><span class="o">.</span><span class="n">aux_loss_factor</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">num_experts_chosen</span> <span class="o">=</span> <span class="n">moe_config</span><span class="o">.</span><span class="n">num_experts_chosen</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">dp_group</span> <span class="o">=</span> <span class="n">parallel_config</span><span class="o">.</span><span class="n">data_parallel</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">dp</span> <span class="o">=</span> <span class="n">parallel_config</span><span class="o">.</span><span class="n">data_parallel</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">ep</span> <span class="o">=</span> <span class="n">parallel_config</span><span class="o">.</span><span class="n">expert_parallel</span>
+        <span class="kn">from</span> <span class="nn">.transformer</span> <span class="kn">import</span> <span class="n">FeedForward</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">ffn</span> <span class="o">=</span> <span class="n">FeedForward</span><span class="p">(</span><span class="n">hidden_size</span><span class="o">=</span><span class="n">hidden_size</span><span class="p">,</span>
+                               <span class="n">ffn_hidden_size</span><span class="o">=</span><span class="n">ffn_hidden_size</span><span class="p">,</span>
+                               <span class="n">dropout_rate</span><span class="o">=</span><span class="n">dropout_rate</span><span class="p">,</span>
+                               <span class="n">hidden_act</span><span class="o">=</span><span class="n">hidden_act</span><span class="p">,</span>
+                               <span class="n">expert_num</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">expert_dim</span><span class="p">,</span>
+                               <span class="n">param_init_type</span><span class="o">=</span><span class="n">param_init_type</span><span class="p">,</span>
+                               <span class="n">parallel_config</span><span class="o">=</span><span class="n">parallel_config</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">reshape</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Reshape</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">shape</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Shape</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">transpose_2dim</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Transpose</span><span class="p">()</span><span class="o">.</span><span class="n">shard</span><span class="p">(((</span><span class="bp">self</span><span class="o">.</span><span class="n">dp</span><span class="p">,</span> <span class="mi">1</span><span class="p">),))</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">transpose_2dim_ep</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Transpose</span><span class="p">()</span><span class="o">.</span><span class="n">shard</span><span class="p">(((</span><span class="bp">self</span><span class="o">.</span><span class="n">ep</span><span class="p">,</span> <span class="mi">1</span><span class="p">),))</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">transpose_3dim</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Transpose</span><span class="p">()</span><span class="o">.</span><span class="n">shard</span><span class="p">(((</span><span class="bp">self</span><span class="o">.</span><span class="n">dp</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">),))</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">transpose_4dim_ep</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Transpose</span><span class="p">()</span><span class="o">.</span><span class="n">shard</span><span class="p">(((</span><span class="bp">self</span><span class="o">.</span><span class="n">ep</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">),))</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">batch_mm</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">BatchMatMul</span><span class="p">()</span><span class="o">.</span><span class="n">shard</span><span class="p">(((</span><span class="bp">self</span><span class="o">.</span><span class="n">dp</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">dp</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">)))</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">batch_mm2</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">BatchMatMul</span><span class="p">()</span><span class="o">.</span><span class="n">shard</span><span class="p">(((</span><span class="bp">self</span><span class="o">.</span><span class="n">dp</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">dp</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">)))</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">mul</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Mul</span><span class="p">()</span><span class="o">.</span><span class="n">shard</span><span class="p">(((),</span> <span class="p">()))</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">router</span> <span class="o">=</span> <span class="n">Router</span><span class="p">(</span><span class="n">d_model</span><span class="o">=</span><span class="n">hidden_size</span><span class="p">,</span> <span class="n">moe_config</span><span class="o">=</span><span class="n">moe_config</span><span class="p">,</span> <span class="n">routing_policy</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+                             <span class="n">training</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">parallel_config</span><span class="o">=</span><span class="n">parallel_config</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">cast</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Cast</span><span class="p">()</span>
+
+
+    <span class="k">def</span> <span class="nf">construct</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">input_tensor</span><span class="p">):</span>
+        <span class="n">input_shape</span> <span class="o">=</span> <span class="n">F</span><span class="o">.</span><span class="n">shape</span><span class="p">(</span><span class="n">input_tensor</span><span class="p">)</span>
+        <span class="n">input_tensor</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">input_tensor</span><span class="p">,</span> <span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">hidden_size</span><span class="p">))</span>
+        <span class="n">bs_and_dmodel</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">shape</span><span class="p">(</span><span class="n">input_tensor</span><span class="p">)</span>
+        <span class="n">tokens_per_group</span> <span class="o">=</span> <span class="n">bs_and_dmodel</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">//</span> <span class="bp">self</span><span class="o">.</span><span class="n">dp_group</span>
+        <span class="n">input_tensor</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">input_tensor</span><span class="p">,</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">dp_group</span><span class="p">,</span> <span class="n">tokens_per_group</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">hidden_size</span><span class="p">))</span>
+
+        <span class="n">expert_capacity</span> <span class="o">=</span> <span class="n">calculate_expert_capacity</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">num_experts_chosen</span><span class="p">,</span> <span class="n">tokens_per_group</span><span class="p">,</span>
+                                                    <span class="bp">self</span><span class="o">.</span><span class="n">capacity_factor</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">expert_dim</span><span class="p">)</span>
+        <span class="c1"># dispatch_tensor&#39;s shape: (self.dp_group, tokens_per_group, self.expert_dim, expert_capacity)</span>
+        <span class="c1"># combine_tensor&#39;s shape: (self.dp_group, tokens_per_group, self.expert_dim, expert_capacity)</span>
+        <span class="n">dispatch_tensor</span><span class="p">,</span> <span class="n">combine_tensor</span><span class="p">,</span> <span class="n">aux_loss</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">router</span><span class="p">(</span><span class="n">input_tensor</span><span class="p">)</span>
+
+        <span class="c1"># after transpose, input_tensor&#39;s shape: (self.dp_group, self.hidden_size, tokens_per_group)</span>
+        <span class="n">input_tensor</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">transpose_3dim</span><span class="p">(</span><span class="n">input_tensor</span><span class="p">,</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">1</span><span class="p">))</span>
+        <span class="n">dispatch_tensor</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">dispatch_tensor</span><span class="p">,</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">dp_group</span><span class="p">,</span> <span class="n">tokens_per_group</span><span class="p">,</span>
+                                                         <span class="bp">self</span><span class="o">.</span><span class="n">expert_dim</span> <span class="o">*</span> <span class="n">expert_capacity</span><span class="p">))</span>
+        <span class="n">dispatch_tensor</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">cast</span><span class="p">(</span><span class="n">dispatch_tensor</span><span class="p">,</span> <span class="n">F</span><span class="o">.</span><span class="n">dtype</span><span class="p">(</span><span class="n">input_tensor</span><span class="p">))</span>
+        <span class="c1"># expert_input&#39;s shape: (self.dp_group, self.hidden_size, self.expert_dim * expert_capacity)</span>
+        <span class="n">expert_input</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">batch_mm</span><span class="p">(</span><span class="n">input_tensor</span><span class="p">,</span> <span class="n">dispatch_tensor</span><span class="p">)</span>
+        <span class="n">expert_input</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">expert_input</span><span class="p">,</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">dp_group</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">hidden_size</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">expert_dim</span><span class="p">,</span>
+                                                   <span class="n">expert_capacity</span><span class="p">))</span>
+        <span class="c1"># The following four ops are to implement transpose(expert_input, (2, 0, 3, 1)), for that a single transpose</span>
+        <span class="c1"># has bad performance</span>
+        <span class="n">expert_input</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">expert_input</span><span class="p">,</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">dp_group</span><span class="o">*</span><span class="bp">self</span><span class="o">.</span><span class="n">hidden_size</span><span class="p">,</span>
+                                                   <span class="bp">self</span><span class="o">.</span><span class="n">expert_dim</span><span class="o">*</span><span class="n">expert_capacity</span><span class="p">))</span>
+        <span class="n">expert_input</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">transpose_2dim</span><span class="p">(</span><span class="n">expert_input</span><span class="p">,</span> <span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">))</span>
+        <span class="n">expert_input</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">expert_input</span><span class="p">,</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">expert_dim</span><span class="p">,</span> <span class="n">expert_capacity</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">dp_group</span><span class="p">,</span>
+                                                   <span class="bp">self</span><span class="o">.</span><span class="n">hidden_size</span><span class="p">))</span>
+        <span class="c1"># expert_input&#39;s shape: (self.expert_dim, self.dp_group, expert_capacity, self.hidden_size)</span>
+        <span class="n">expert_input</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">transpose_4dim_ep</span><span class="p">(</span><span class="n">expert_input</span><span class="p">,</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">3</span><span class="p">))</span>
+        <span class="n">expert_input</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">expert_input</span><span class="p">,</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">expert_dim</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">dp_group</span> <span class="o">*</span> <span class="n">expert_capacity</span><span class="p">,</span>
+                                                   <span class="bp">self</span><span class="o">.</span><span class="n">hidden_size</span><span class="p">))</span>
+
+        <span class="c1"># expert_output&#39;s shape: (self.expert_dim, self.dp_group*expert_capacity, self.hidden_size)</span>
+        <span class="n">expert_output</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">ffn</span><span class="p">(</span><span class="n">expert_input</span><span class="p">)</span>
+        <span class="n">expert_output</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">expert_output</span><span class="p">,</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">expert_dim</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">dp_group</span><span class="p">,</span>
+                                                     <span class="n">expert_capacity</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">hidden_size</span><span class="p">))</span>
+        <span class="c1"># The following five ops are to implement transpose(expert_output, (1, 3, 0, 2)), for that a single transpose</span>
+        <span class="c1"># has bad performance</span>
+        <span class="n">expert_output</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">expert_output</span><span class="p">,</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">expert_dim</span><span class="p">,</span>
+                                                     <span class="bp">self</span><span class="o">.</span><span class="n">dp_group</span><span class="o">*</span><span class="n">expert_capacity</span><span class="o">*</span><span class="bp">self</span><span class="o">.</span><span class="n">hidden_size</span><span class="p">))</span>
+        <span class="n">expert_output</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">transpose_2dim_ep</span><span class="p">(</span><span class="n">expert_output</span><span class="p">,</span> <span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">))</span>
+        <span class="n">expert_output</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">expert_output</span><span class="p">,</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">dp_group</span><span class="p">,</span> <span class="n">expert_capacity</span><span class="p">,</span>
+                                                     <span class="bp">self</span><span class="o">.</span><span class="n">hidden_size</span><span class="o">*</span><span class="bp">self</span><span class="o">.</span><span class="n">expert_dim</span><span class="p">))</span>
+        <span class="n">expert_output</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">transpose_3dim</span><span class="p">(</span><span class="n">expert_output</span><span class="p">,</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">1</span><span class="p">))</span>
+        <span class="c1"># expert_output&#39;s shape: (self.dp_group, self.hidden_size, self.expert_dim, expert_capacity)</span>
+        <span class="n">expert_output</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">expert_output</span><span class="p">,</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">dp_group</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">hidden_size</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">expert_dim</span><span class="p">,</span>
+                                                     <span class="n">expert_capacity</span><span class="p">))</span>
+        <span class="n">expert_output</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">expert_output</span><span class="p">,</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">dp_group</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">hidden_size</span><span class="p">,</span>
+                                                     <span class="bp">self</span><span class="o">.</span><span class="n">expert_dim</span><span class="o">*</span><span class="n">expert_capacity</span><span class="p">))</span>
+        <span class="n">combine_tensor</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">combine_tensor</span><span class="p">,</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">dp_group</span><span class="p">,</span> <span class="n">tokens_per_group</span><span class="p">,</span>
+                                                       <span class="bp">self</span><span class="o">.</span><span class="n">expert_dim</span><span class="o">*</span><span class="n">expert_capacity</span><span class="p">))</span>
+        <span class="c1"># combine_tensor&#39;s shape: (self.dp_group, self.expert_dim*expert_capacity, tokens_per_group)</span>
+        <span class="n">combine_tensor</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">transpose_3dim</span><span class="p">(</span><span class="n">combine_tensor</span><span class="p">,</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">1</span><span class="p">))</span>
+        <span class="n">combine_tensor</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">cast</span><span class="p">(</span><span class="n">combine_tensor</span><span class="p">,</span> <span class="n">F</span><span class="o">.</span><span class="n">dtype</span><span class="p">(</span><span class="n">expert_output</span><span class="p">))</span>
+
+        <span class="c1"># combined_output&#39;s shape: (self.dp_group, self.hidden_size, tokens_per_group)</span>
+        <span class="n">combined_output</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">batch_mm2</span><span class="p">(</span><span class="n">expert_output</span><span class="p">,</span> <span class="n">combine_tensor</span><span class="p">)</span>
+        <span class="c1"># combined_output&#39;s shape: (self.dp_group, tokens_per_group, self.hidden_size)</span>
+        <span class="n">combined_output</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">transpose_3dim</span><span class="p">(</span><span class="n">combined_output</span><span class="p">,</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">1</span><span class="p">))</span>
+        <span class="n">combined_output</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">combined_output</span><span class="p">,</span> <span class="p">(</span><span class="n">bs_and_dmodel</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">bs_and_dmodel</span><span class="p">[</span><span class="mi">1</span><span class="p">]))</span>
+        <span class="n">combined_output</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">combined_output</span><span class="p">,</span> <span class="n">input_shape</span><span class="p">)</span>
+
+        <span class="n">aux_loss</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">mul</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">aux_loss_factor</span><span class="p">,</span> <span class="n">aux_loss</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">combined_output</span><span class="p">,</span> <span class="n">aux_loss</span>
+
+
+<span class="k">class</span> <span class="nc">Router</span><span class="p">(</span><span class="n">Cell</span><span class="p">):</span>
+    <span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        A router backbone used to calculate logits of each token, which should be cascaded by router implementations</span>
+<span class="sd">        mapping tokens to experts.</span>
+<span class="sd">        when moe_config.num_experts_chosen = 1, use top1 routing;</span>
+<span class="sd">        when moe_config.num_experts_chosen &gt; 1, use topk routing</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            d_model (int): The hidden size of each token.</span>
+<span class="sd">            moe_config(MoEConfig): The configuration of MoE (Mixture of Expert).</span>
+<span class="sd">            routing_policy: The policy of mapping tokens to experts. Default: topkRouter</span>
+<span class="sd">            training (bool): The value indicating whether is in training phase.</span>
+<span class="sd">            parallel_config: The parallel-related configuration.</span>
+<span class="sd">        Inputs:</span>
+<span class="sd">            - **input_tensor** (Tensor) - Tensor of shape :math:`(expert\_parallel, tokens\_per\_device,</span>
+<span class="sd">            hidden\_size)`.</span>
+
+<span class="sd">        Outputs:</span>
+<span class="sd">            Tensor of shape :math:`(expert\_parallel, tokens\_per\_device, expert\_dim)`.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span>
+                 <span class="n">d_model</span><span class="p">,</span>
+                 <span class="n">moe_config</span><span class="p">,</span>
+                 <span class="n">routing_policy</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+                 <span class="n">training</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+                 <span class="n">parallel_config</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+        <span class="nb">super</span><span class="p">(</span><span class="n">Router</span><span class="p">,</span> <span class="bp">self</span><span class="p">)</span><span class="o">.</span><span class="fm">__init__</span><span class="p">()</span>
+        <span class="n">dp</span> <span class="o">=</span> <span class="n">parallel_config</span><span class="o">.</span><span class="n">data_parallel</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">d_model</span> <span class="o">=</span> <span class="n">d_model</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">expert_dim</span> <span class="o">=</span> <span class="n">moe_config</span><span class="o">.</span><span class="n">expert_num</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">capacity_factor</span> <span class="o">=</span> <span class="n">moe_config</span><span class="o">.</span><span class="n">capacity_factor</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">num_experts_chosen</span> <span class="o">=</span> <span class="n">moe_config</span><span class="o">.</span><span class="n">num_experts_chosen</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">training</span> <span class="o">=</span> <span class="n">training</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">routing_policy</span> <span class="o">=</span> <span class="n">routing_policy</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">noisy_policy</span> <span class="o">=</span> <span class="kc">None</span>  <span class="c1"># candidate: [&quot;jitter&quot;, &quot;rsample&quot;, &quot;None&quot;]</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">noisy_epsilon</span> <span class="o">=</span> <span class="mf">1e-2</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">noise</span> <span class="o">=</span> <span class="n">Tensor</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">uniform</span><span class="p">(</span><span class="mi">1</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">noisy_epsilon</span><span class="p">,</span> <span class="mi">1</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">noisy_epsilon</span><span class="p">,</span> <span class="p">(</span><span class="n">d_model</span><span class="p">,)))</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">dense</span> <span class="o">=</span> <span class="n">Dense</span><span class="p">(</span><span class="n">in_channels</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">d_model</span><span class="p">,</span> <span class="n">out_channels</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">expert_dim</span><span class="p">,</span> <span class="n">has_bias</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">dense</span><span class="o">.</span><span class="n">matmul</span><span class="o">.</span><span class="n">shard</span><span class="p">(((</span><span class="n">dp</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span> <span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">)))</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">mul</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Mul</span><span class="p">()</span><span class="o">.</span><span class="n">shard</span><span class="p">(((</span><span class="n">dp</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span> <span class="p">(</span><span class="n">dp</span><span class="p">,)))</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">cast</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Cast</span><span class="p">()</span>
+
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">routing_policy</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">router</span> <span class="o">=</span> <span class="n">TopkRouter</span><span class="p">(</span><span class="n">d_model</span><span class="o">=</span><span class="n">d_model</span><span class="p">,</span> <span class="n">moe_config</span><span class="o">=</span><span class="n">moe_config</span><span class="p">,</span> <span class="n">training</span><span class="o">=</span><span class="n">training</span><span class="p">,</span>
+                                     <span class="n">parallel_config</span><span class="o">=</span><span class="n">parallel_config</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">router</span> <span class="o">=</span> <span class="n">routing_policy</span>
+
+    <span class="k">def</span> <span class="nf">construct</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">input_tensor</span><span class="p">):</span>
+        <span class="n">input_tensor</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">cast</span><span class="p">(</span><span class="n">input_tensor</span><span class="p">,</span> <span class="n">mstype</span><span class="o">.</span><span class="n">float32</span><span class="p">)</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">noisy_policy</span> <span class="o">==</span> <span class="s2">&quot;jitter&quot;</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">training</span><span class="p">:</span>
+            <span class="c1"># Here, we temporarily implement the multiplicative jitter this way,</span>
+            <span class="c1"># for the lack of UniforReal parallel operator.</span>
+            <span class="n">input_tensor</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">mul</span><span class="p">(</span><span class="n">input_tensor</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">noise</span><span class="p">)</span>
+
+        <span class="n">router_logits</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">dense</span><span class="p">(</span><span class="n">input_tensor</span><span class="p">)</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">router</span><span class="p">(</span><span class="n">router_logits</span><span class="p">)</span>
+
+
+<span class="k">class</span> <span class="nc">TopkRouter</span><span class="p">(</span><span class="n">Cell</span><span class="p">):</span>
+    <span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        A router implementation which maps each tokens to the topk expert.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            d_model (int): The hidden size of each token.</span>
+<span class="sd">            moe_config(MoEConfig): The configuration of MoE (Mixture of Expert).</span>
+<span class="sd">            training (bool): The value indicating whether is in training phase.</span>
+<span class="sd">            config: The parallel-related configuration.</span>
+<span class="sd">        Inputs:</span>
+<span class="sd">            - **input_tensor** (Tensor) - Tensor of shape :math:`(expert\_parallel, tokens\_per\_device,</span>
+<span class="sd">            hidden\_size)`.</span>
+
+<span class="sd">        Outputs:</span>
+<span class="sd">            Tensor of shape :math:`(expert\_parallel, tokens\_per\_device, expert\_dim, expert\_capacity)`,</span>
+<span class="sd">            Tensor of shape :math:`(expert\_parallel, tokens\_per\_device, expert\_dim, expert\_capacity)`,</span>
+<span class="sd">            Tensor of shape :math:`(1)`.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span>
+                 <span class="n">d_model</span><span class="p">,</span>
+                 <span class="n">moe_config</span><span class="p">,</span>
+                 <span class="n">training</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+                 <span class="n">parallel_config</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+        <span class="nb">super</span><span class="p">(</span><span class="n">TopkRouter</span><span class="p">,</span> <span class="bp">self</span><span class="p">)</span><span class="o">.</span><span class="fm">__init__</span><span class="p">()</span>
+        <span class="n">dp</span> <span class="o">=</span> <span class="n">parallel_config</span><span class="o">.</span><span class="n">data_parallel</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">d_model</span> <span class="o">=</span> <span class="n">d_model</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">expert_dim</span> <span class="o">=</span> <span class="n">moe_config</span><span class="o">.</span><span class="n">expert_num</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">capacity_factor</span> <span class="o">=</span> <span class="n">moe_config</span><span class="o">.</span><span class="n">capacity_factor</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">training</span> <span class="o">=</span> <span class="n">training</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">dp_group</span> <span class="o">=</span> <span class="n">dp</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">noisy_policy</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">cast</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Cast</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">reshape</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Reshape</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">shape</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Shape</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">softmax</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Softmax</span><span class="p">(</span><span class="n">axis</span><span class="o">=-</span><span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">shard</span><span class="p">(((</span><span class="n">dp</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,),))</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">argmax</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">ArgMaxWithValue</span><span class="p">(</span><span class="n">axis</span><span class="o">=-</span><span class="mi">1</span><span class="p">,</span> <span class="n">keep_dims</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span><span class="o">.</span><span class="n">shard</span><span class="p">(((</span><span class="n">dp</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">),))</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">num_experts_chosen</span> <span class="o">=</span> <span class="n">moe_config</span><span class="o">.</span><span class="n">num_experts_chosen</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">onehot</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">OneHot</span><span class="p">()</span><span class="o">.</span><span class="n">shard</span><span class="p">(((</span><span class="n">dp</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span> <span class="p">(),</span> <span class="p">()))</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">onehot2</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">OneHot</span><span class="p">()</span><span class="o">.</span><span class="n">shard</span><span class="p">(((</span><span class="n">dp</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span> <span class="p">(),</span> <span class="p">()))</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">onehot3</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">OneHot</span><span class="p">()</span><span class="o">.</span><span class="n">shard</span><span class="p">(((</span><span class="n">dp</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span> <span class="p">(),</span> <span class="p">()))</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">on_value</span> <span class="o">=</span> <span class="n">Tensor</span><span class="p">(</span><span class="mf">1.0</span><span class="p">,</span> <span class="n">mstype</span><span class="o">.</span><span class="n">float32</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">off_value</span> <span class="o">=</span> <span class="n">Tensor</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">mstype</span><span class="o">.</span><span class="n">float32</span><span class="p">)</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">reduce_mean</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">ReduceMean</span><span class="p">(</span><span class="n">keep_dims</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span><span class="o">.</span><span class="n">shard</span><span class="p">(((</span><span class="n">dp</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">),))</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">reduce_mean2</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">ReduceMean</span><span class="p">(</span><span class="n">keep_dims</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span><span class="o">.</span><span class="n">shard</span><span class="p">(((</span><span class="n">dp</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">),))</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">reduce_mean3</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">ReduceMean</span><span class="p">(</span><span class="n">keep_dims</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span><span class="o">.</span><span class="n">shard</span><span class="p">(((</span><span class="n">dp</span><span class="p">,</span> <span class="mi">1</span><span class="p">),))</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">mul</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Mul</span><span class="p">()</span><span class="o">.</span><span class="n">shard</span><span class="p">(((</span><span class="n">dp</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span> <span class="p">(</span><span class="n">dp</span><span class="p">,</span> <span class="mi">1</span><span class="p">)))</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">mul2</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Mul</span><span class="p">()</span><span class="o">.</span><span class="n">shard</span><span class="p">(((</span><span class="mi">1</span><span class="p">,),</span> <span class="p">()))</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">mul3</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Mul</span><span class="p">()</span><span class="o">.</span><span class="n">shard</span><span class="p">(((</span><span class="mi">1</span><span class="p">,),</span> <span class="p">()))</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">mul4</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Mul</span><span class="p">()</span><span class="o">.</span><span class="n">shard</span><span class="p">(((</span><span class="n">dp</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span> <span class="p">(</span><span class="n">dp</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">)))</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">mul5</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Mul</span><span class="p">()</span><span class="o">.</span><span class="n">shard</span><span class="p">(((</span><span class="n">dp</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span> <span class="p">(</span><span class="n">dp</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">)))</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">mul6</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Mul</span><span class="p">()</span><span class="o">.</span><span class="n">shard</span><span class="p">(((</span><span class="n">dp</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span> <span class="p">(</span><span class="n">dp</span><span class="p">,</span> <span class="mi">1</span><span class="p">)))</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">mul7</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Mul</span><span class="p">()</span><span class="o">.</span><span class="n">shard</span><span class="p">(((</span><span class="n">dp</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span> <span class="p">(</span><span class="n">dp</span><span class="p">,</span> <span class="mi">1</span><span class="p">)))</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">mul8</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Mul</span><span class="p">()</span><span class="o">.</span><span class="n">shard</span><span class="p">(((</span><span class="n">dp</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span> <span class="p">(</span><span class="n">dp</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">)))</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">mul9</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Mul</span><span class="p">()</span><span class="o">.</span><span class="n">shard</span><span class="p">(((</span><span class="n">dp</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span> <span class="p">(</span><span class="n">dp</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">)))</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">not_equal</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">NotEqual</span><span class="p">()</span><span class="o">.</span><span class="n">shard</span><span class="p">(((</span><span class="n">dp</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span> <span class="p">()))</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">div1</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">RealDiv</span><span class="p">()</span><span class="o">.</span><span class="n">shard</span><span class="p">(((</span><span class="n">dp</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span> <span class="p">(</span><span class="n">dp</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">)))</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">div2</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">RealDiv</span><span class="p">()</span><span class="o">.</span><span class="n">shard</span><span class="p">(((</span><span class="n">dp</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span> <span class="p">(</span><span class="n">dp</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">)))</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">add</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Add</span><span class="p">()</span><span class="o">.</span><span class="n">shard</span><span class="p">(((</span><span class="n">dp</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span> <span class="p">(</span><span class="n">dp</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">)))</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">add2</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Add</span><span class="p">()</span><span class="o">.</span><span class="n">shard</span><span class="p">(((</span><span class="n">dp</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span> <span class="p">(</span><span class="n">dp</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">)))</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">add3</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Add</span><span class="p">()</span><span class="o">.</span><span class="n">shard</span><span class="p">(((</span><span class="n">dp</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span> <span class="p">(</span><span class="n">dp</span><span class="p">,</span> <span class="mi">1</span><span class="p">)))</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">add4</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Add</span><span class="p">()</span><span class="o">.</span><span class="n">shard</span><span class="p">(((</span><span class="n">dp</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span> <span class="p">()))</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">sub</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Sub</span><span class="p">()</span><span class="o">.</span><span class="n">shard</span><span class="p">(((),</span> <span class="p">(</span><span class="n">dp</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">)))</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">cumsum</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">CumSum</span><span class="p">(</span><span class="n">exclusive</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span><span class="o">.</span><span class="n">shard</span><span class="p">(((</span><span class="n">dp</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">),))</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">less</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Less</span><span class="p">()</span><span class="o">.</span><span class="n">shard</span><span class="p">(((</span><span class="n">dp</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span> <span class="p">()))</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">reduce_sum</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">ReduceSum</span><span class="p">(</span><span class="n">keep_dims</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span><span class="o">.</span><span class="n">shard</span><span class="p">(((</span><span class="n">dp</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">),))</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">reduce_sum_keep</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">ReduceSum</span><span class="p">(</span><span class="n">keep_dims</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span><span class="o">.</span><span class="n">shard</span><span class="p">(((</span><span class="n">dp</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">),))</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">reduce_sum_keep2</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">ReduceSum</span><span class="p">(</span><span class="n">keep_dims</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span><span class="o">.</span><span class="n">shard</span><span class="p">(((</span><span class="n">dp</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">),))</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">expand</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">ExpandDims</span><span class="p">()</span><span class="o">.</span><span class="n">shard</span><span class="p">(((</span><span class="n">dp</span><span class="p">,</span> <span class="mi">1</span><span class="p">),))</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">expand2</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">ExpandDims</span><span class="p">()</span><span class="o">.</span><span class="n">shard</span><span class="p">(((</span><span class="n">dp</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">),))</span>
+
+    <span class="k">def</span> <span class="nf">_auxiliary_loss</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">expert_mask</span><span class="p">,</span> <span class="n">router_prob</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Computing the load balance loss.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="c1"># density_1&#39;s shape: (dp_group, self.expert_dim)</span>
+        <span class="n">density_1</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">reduce_mean</span><span class="p">(</span><span class="n">expert_mask</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
+        <span class="c1"># density_1_proxy&#39;s shape: (dp_group, self.expert_dim)</span>
+        <span class="n">density_1_proxy</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">reduce_mean2</span><span class="p">(</span><span class="n">router_prob</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
+        <span class="n">loss</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">mul</span><span class="p">(</span><span class="n">density_1</span><span class="p">,</span> <span class="n">density_1_proxy</span><span class="p">)</span>
+        <span class="n">loss</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">reduce_mean3</span><span class="p">(</span><span class="n">loss</span><span class="p">)</span>
+        <span class="n">loss</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">mul3</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">mul2</span><span class="p">(</span><span class="n">loss</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">expert_dim</span><span class="p">),</span> <span class="bp">self</span><span class="o">.</span><span class="n">expert_dim</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">loss</span>
+
+    <span class="k">def</span> <span class="nf">_maskout_overflowed_tokens</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">expert_mask</span><span class="p">,</span> <span class="n">expert_capacity</span><span class="p">,</span> <span class="n">expert_gate</span><span class="p">,</span> <span class="n">last_num</span><span class="p">,</span> <span class="n">expert_chosen_index</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Keeping only the tokens that fit within expert_capacity.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">cumsum</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">cumsum</span><span class="p">(</span><span class="n">expert_mask</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">expert_chosen_index</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="n">cumsum</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">cumsum</span><span class="p">,</span> <span class="n">last_num</span><span class="p">)</span>
+        <span class="c1"># position_in_expert&#39;s shape: (dp_group, tokens_per_group, self.expert_dim)</span>
+        <span class="n">position_in_expert</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">mul4</span><span class="p">(</span><span class="n">cumsum</span><span class="p">,</span> <span class="n">expert_mask</span><span class="p">)</span>
+        <span class="n">less_result</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">less</span><span class="p">(</span><span class="n">position_in_expert</span><span class="p">,</span> <span class="n">expert_capacity</span><span class="p">)</span>
+        <span class="c1"># expert_mask&#39;s shape: (dp_group, tokens_per_group, self.expert_dim)</span>
+        <span class="n">expert_mask</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">mul5</span><span class="p">(</span><span class="n">less_result</span><span class="p">,</span> <span class="n">expert_mask</span><span class="p">)</span>
+        <span class="c1"># expert_mask_flat&#39;s shape: (dp_group, tokens_per_group)</span>
+        <span class="n">expert_mask_flat</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">reduce_sum</span><span class="p">(</span><span class="n">expert_mask</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">)</span>
+
+        <span class="c1"># Mask out the experts that have overflowed the expert_capacity.</span>
+        <span class="c1"># expert_gate&#39;s shape: (dp_group, tokens_per_group)</span>
+        <span class="n">expert_gate</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">mul6</span><span class="p">(</span><span class="n">expert_gate</span><span class="p">,</span> <span class="n">expert_mask_flat</span><span class="p">)</span>
+        <span class="n">output</span> <span class="o">=</span> <span class="p">(</span><span class="n">expert_mask</span><span class="p">,</span> <span class="n">expert_gate</span><span class="p">,</span> <span class="n">expert_mask_flat</span><span class="p">,</span> <span class="n">position_in_expert</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">output</span>
+
+    <span class="k">def</span> <span class="nf">construct</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">router_logits</span><span class="p">):</span>
+        <span class="n">router_logits_shape</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">shape</span><span class="p">(</span><span class="n">router_logits</span><span class="p">)</span>
+        <span class="n">router_logits</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">router_logits</span><span class="p">,</span> <span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="n">router_logits_shape</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]))</span>
+        <span class="n">logits_shape</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">shape</span><span class="p">(</span><span class="n">router_logits</span><span class="p">)</span>
+        <span class="n">tokens_per_group</span> <span class="o">=</span> <span class="n">logits_shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">//</span> <span class="bp">self</span><span class="o">.</span><span class="n">dp_group</span>
+        <span class="n">expert_capacity</span> <span class="o">=</span> <span class="n">calculate_expert_capacity</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">num_experts_chosen</span><span class="p">,</span> <span class="n">tokens_per_group</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">capacity_factor</span><span class="p">,</span>
+                                                    <span class="bp">self</span><span class="o">.</span><span class="n">expert_dim</span><span class="p">)</span>
+        <span class="n">router_logits</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">router_logits</span><span class="p">,</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">dp_group</span><span class="p">,</span> <span class="n">tokens_per_group</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">expert_dim</span><span class="p">))</span>
+
+        <span class="n">accum_expert_mask</span> <span class="o">=</span> <span class="mi">0</span>
+        <span class="n">accum_expert_gate</span> <span class="o">=</span> <span class="mi">0</span>
+        <span class="n">loss</span> <span class="o">=</span> <span class="mi">0</span>
+        <span class="n">mask_count</span> <span class="o">=</span> <span class="mi">0</span>
+        <span class="n">accum_combine_tensor</span> <span class="o">=</span> <span class="mi">0</span>
+        <span class="c1"># Probabilities for each token of what expert is should be sent to</span>
+        <span class="n">router_prob</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">softmax</span><span class="p">(</span><span class="n">router_logits</span><span class="p">)</span>
+
+        <span class="k">for</span> <span class="n">expert_chosen_index</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">num_experts_chosen</span><span class="p">):</span>
+            <span class="c1"># for each token, set the router_prob of the selected experts to zero</span>
+            <span class="n">router_prob</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">mul4</span><span class="p">(</span><span class="n">router_prob</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">on_value</span><span class="p">,</span> <span class="n">accum_expert_mask</span><span class="p">))</span>
+            <span class="c1"># shape is : (dp_group, tokens_per_group)</span>
+            <span class="n">expert_index</span><span class="p">,</span> <span class="n">expert_gate</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">argmax</span><span class="p">(</span><span class="n">router_prob</span><span class="p">)</span>
+            <span class="c1"># expert_mask&#39;s shape: (dp_group, tokens_per_group, self.expert_dim)</span>
+            <span class="n">expert_mask</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">onehot</span><span class="p">(</span><span class="n">expert_index</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">expert_dim</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">on_value</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">off_value</span><span class="p">)</span>
+            <span class="c1">#renormalize the rest prob to be of sum 1</span>
+            <span class="n">router_prob_normal</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">div1</span><span class="p">(</span><span class="n">router_prob</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">reduce_sum_keep</span><span class="p">(</span><span class="n">router_prob</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">),</span> <span class="mf">1e-9</span><span class="p">))</span>
+
+            <span class="c1">#the balance loss is computed at each routing step</span>
+            <span class="n">loss</span> <span class="o">+=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_auxiliary_loss</span><span class="p">(</span><span class="n">expert_mask</span><span class="p">,</span> <span class="n">router_prob_normal</span><span class="p">)</span>
+
+            <span class="n">output</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_maskout_overflowed_tokens</span><span class="p">(</span><span class="n">expert_mask</span><span class="p">,</span> <span class="n">expert_capacity</span><span class="p">,</span> <span class="n">expert_gate</span><span class="p">,</span>
+                                                     <span class="n">mask_count</span><span class="p">,</span> <span class="n">expert_chosen_index</span><span class="p">)</span>
+            <span class="n">expert_mask</span><span class="p">,</span> <span class="n">expert_gate</span><span class="p">,</span> <span class="n">expert_mask_flat</span><span class="p">,</span> <span class="n">position_in_expert</span> <span class="o">=</span> <span class="n">output</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">output</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="n">output</span><span class="p">[</span><span class="mi">2</span><span class="p">],</span> <span class="n">output</span><span class="p">[</span><span class="mi">3</span><span class="p">]</span>
+            <span class="n">accum_expert_mask</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">accum_expert_mask</span><span class="p">,</span> <span class="n">expert_mask</span><span class="p">)</span>
+            <span class="n">accum_expert_gate</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">add3</span><span class="p">(</span><span class="n">accum_expert_gate</span><span class="p">,</span> <span class="n">expert_gate</span><span class="p">)</span>
+            <span class="n">mask_count</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">mask_count</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">reduce_sum_keep</span><span class="p">(</span><span class="n">expert_mask</span><span class="p">,</span> <span class="mi">1</span><span class="p">))</span>
+
+            <span class="c1"># combine_tensor&#39;s shape: (dp_group, tokens_per_group)</span>
+            <span class="n">combine_tensor</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">mul7</span><span class="p">(</span><span class="n">expert_gate</span><span class="p">,</span> <span class="n">expert_mask_flat</span><span class="p">)</span>
+            <span class="c1"># combine_tensor&#39;s shape: (dp_group, tokens_per_group, self.expert_dim)</span>
+            <span class="n">combine_tensor</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">mul8</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">expand</span><span class="p">(</span><span class="n">combine_tensor</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">),</span>
+                                       <span class="bp">self</span><span class="o">.</span><span class="n">onehot2</span><span class="p">(</span><span class="n">expert_index</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">expert_dim</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">on_value</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">off_value</span><span class="p">))</span>
+            <span class="c1"># combine_tensor&#39;s shape: (dp_group, tokens_per_group, self.expert_dim, self.expert_capacity)</span>
+            <span class="n">combine_tensor</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">mul9</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">expand2</span><span class="p">(</span><span class="n">combine_tensor</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">),</span>
+                                       <span class="bp">self</span><span class="o">.</span><span class="n">onehot3</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">cast</span><span class="p">(</span><span class="n">position_in_expert</span><span class="p">,</span> <span class="n">mstype</span><span class="o">.</span><span class="n">int32</span><span class="p">),</span> <span class="n">expert_capacity</span><span class="p">,</span>
+                                                    <span class="bp">self</span><span class="o">.</span><span class="n">on_value</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">off_value</span><span class="p">))</span>
+            <span class="n">accum_combine_tensor</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">add2</span><span class="p">(</span><span class="n">accum_combine_tensor</span><span class="p">,</span> <span class="n">combine_tensor</span><span class="p">)</span>
+
+        <span class="c1">#expert weights normalization</span>
+        <span class="n">combine_tensor_sum</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">reduce_sum_keep2</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">reduce_sum_keep2</span><span class="p">(</span><span class="n">accum_combine_tensor</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">),</span> <span class="o">-</span><span class="mi">2</span><span class="p">)</span>
+        <span class="n">accum_combine_tensor</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">div2</span><span class="p">(</span><span class="n">accum_combine_tensor</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">add4</span><span class="p">(</span><span class="n">combine_tensor_sum</span><span class="p">,</span> <span class="mf">1e-9</span><span class="p">))</span>
+        <span class="c1"># dispatch_tensor is of boolean type. Here, using NotEqual instead of Cast, for that &#39;Cast to bool&#39; has</span>
+        <span class="c1"># bad performance</span>
+        <span class="n">dispatch_tensor</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">not_equal</span><span class="p">(</span><span class="n">accum_combine_tensor</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">dispatch_tensor</span><span class="p">,</span> <span class="n">accum_combine_tensor</span><span class="p">,</span> <span class="n">loss</span>
+</pre></div>
+
+           </div>
+           
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>
+        &#169; Copyright 2021, MindSpore.
+
+    </p>
+  </div>
+    
+    
+    
+    Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    
+    provided by <a href="https://readthedocs.org">Read the Docs</a>. 
+
+</footer>
+        </div>
+      </div>
+
+    </section>
+
+  </div>
+  
+
+  <script type="text/javascript">
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script>
+
+  
+  
+    
+   
+
+</body>
+</html>

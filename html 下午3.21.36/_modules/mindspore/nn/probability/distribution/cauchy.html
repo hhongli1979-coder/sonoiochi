@@ -1,0 +1,622 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" >
+<head>
+  <meta charset="utf-8" />
+  
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  
+  <title>mindspore.nn.probability.distribution.cauchy &mdash; MindSpore master documentation</title>
+  
+
+  
+  <link rel="stylesheet" href="../../../../../_static/css/theme.css" type="text/css" />
+  <link rel="stylesheet" href="../../../../../_static/pygments.css" type="text/css" />
+
+  
+  
+
+  
+  
+
+  
+
+  
+  <!--[if lt IE 9]>
+    <script src="../../../../../_static/js/html5shiv.min.js"></script>
+  <![endif]-->
+  
+    
+      <script type="text/javascript" id="documentation_options" data-url_root="../../../../../" src="../../../../../_static/documentation_options.js"></script>
+        <script src="../../../../../_static/jquery.js"></script>
+        <script src="../../../../../_static/underscore.js"></script>
+        <script src="../../../../../_static/doctools.js"></script>
+        <script src="../../../../../_static/language_data.js"></script>
+        <script async="async" src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.5/latest.js?config=TeX-AMS-MML_HTMLorMML"></script>
+    
+    <script type="text/javascript" src="../../../../../_static/js/theme.js"></script>
+
+    
+    <link rel="index" title="Index" href="../../../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../../../search.html" /> 
+</head>
+
+<body class="wy-body-for-nav">
+
+   
+  <div class="wy-grid-for-nav">
+    
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+          
+
+          
+            <a href="../../../../../index.html" class="icon icon-home"> MindSpore
+          
+
+          
+          </a>
+
+          
+            
+            
+          
+
+          
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../../../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+
+          
+        </div>
+
+        
+        <div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="main navigation">
+          
+            
+            
+              
+            
+            
+              <p class="caption"><span class="caption-text">MindSpore Python API</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../../../api_python/mindspore.html">mindspore</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../../api_python/mindspore.common.initializer.html">mindspore.common.initializer</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../../api_python/mindspore.communication.html">mindspore.communication</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../../api_python/mindspore.compression.html">mindspore.compression</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../../api_python/mindspore.context.html">mindspore.context</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../../api_python/mindspore.dataset.html">mindspore.dataset</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../../api_python/mindspore.dataset.audio.html">mindspore.dataset.audio</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../../api_python/mindspore.dataset.config.html">mindspore.dataset.config</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../../api_python/mindspore.dataset.text.html">mindspore.dataset.text</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../../api_python/mindspore.dataset.transforms.html">mindspore.dataset.transforms</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../../api_python/mindspore.dataset.vision.html">mindspore.dataset.vision</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../../api_python/mindspore.mindrecord.html">mindspore.mindrecord</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../../api_python/mindspore.nn.html">mindspore.nn</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../../api_python/mindspore.nn.probability.html">mindspore.nn.probability</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../../api_python/mindspore.nn.transformer.html">mindspore.nn.transformer</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../../api_python/mindspore.numpy.html">mindspore.numpy</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../../api_python/mindspore.ops.html">mindspore.ops</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../../api_python/mindspore.parallel.html">mindspore.parallel</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../../api_python/mindspore.parallel.nn.html">mindspore.parallel.nn</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../../api_python/mindspore.profiler.html">mindspore.profiler</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../../api_python/mindspore.scipy.html">mindspore.scipy</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../../api_python/mindspore.train.html">mindspore.train</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../../api_python/mindspore.boost.html">mindspore.boost (experimental)</a></li>
+</ul>
+<p class="caption"><span class="caption-text">MindSpore C++ API</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference external" href="https://www.mindspore.cn/lite/api/zh-CN/r1.6/api_cpp/mindspore.html">MindSpore Lite↗</a></li>
+</ul>
+
+            
+          
+        </div>
+        
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap">
+
+      
+      <nav class="wy-nav-top" aria-label="top navigation">
+        
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../../../../index.html">MindSpore</a>
+        
+      </nav>
+
+
+      <div class="wy-nav-content">
+        
+        <div class="rst-content">
+        
+          
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div role="navigation" aria-label="breadcrumbs navigation">
+
+  <ul class="wy-breadcrumbs">
+    
+      <li><a href="../../../../../index.html" class="icon icon-home"></a> &raquo;</li>
+        
+          <li><a href="../../../../index.html">Module code</a> &raquo;</li>
+        
+      <li>mindspore.nn.probability.distribution.cauchy</li>
+    
+    
+      <li class="wy-breadcrumbs-aside">
+        
+      </li>
+    
+  </ul>
+
+  
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+            
+  <h1>Source code for mindspore.nn.probability.distribution.cauchy</h1><div class="highlight"><pre>
+<span></span><span class="c1"># Copyright 2020 Huawei Technologies Co., Ltd</span>
+<span class="c1">#</span>
+<span class="c1"># Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);</span>
+<span class="c1"># you may not use this file except in compliance with the License.</span>
+<span class="c1"># You may obtain a copy of the License at</span>
+<span class="c1">#</span>
+<span class="c1"># http://www.apache.org/licenses/LICENSE-2.0</span>
+<span class="c1">#</span>
+<span class="c1"># Unless required by applicable law or agreed to in writing, software</span>
+<span class="c1"># distributed under the License is distributed on an &quot;AS IS&quot; BASIS,</span>
+<span class="c1"># WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.</span>
+<span class="c1"># See the License for the specific language governing permissions and</span>
+<span class="c1"># limitations under the License.</span>
+<span class="c1"># ============================================================================</span>
+<span class="sd">&quot;&quot;&quot;Cauchy Distribution&quot;&quot;&quot;</span>
+<span class="kn">import</span> <span class="nn">numpy</span> <span class="k">as</span> <span class="nn">np</span>
+<span class="kn">from</span> <span class="nn">mindspore.ops</span> <span class="kn">import</span> <span class="n">operations</span> <span class="k">as</span> <span class="n">P</span>
+<span class="kn">from</span> <span class="nn">mindspore.ops</span> <span class="kn">import</span> <span class="n">composite</span> <span class="k">as</span> <span class="n">C</span>
+<span class="kn">from</span> <span class="nn">mindspore._checkparam</span> <span class="kn">import</span> <span class="n">Validator</span>
+<span class="kn">from</span> <span class="nn">mindspore.common</span> <span class="kn">import</span> <span class="n">dtype</span> <span class="k">as</span> <span class="n">mstype</span>
+<span class="kn">from</span> <span class="nn">.distribution</span> <span class="kn">import</span> <span class="n">Distribution</span>
+<span class="kn">from</span> <span class="nn">._utils.utils</span> <span class="kn">import</span> <span class="n">check_greater_zero</span><span class="p">,</span> <span class="n">check_distribution_name</span><span class="p">,</span> <span class="n">raise_not_defined</span>
+<span class="kn">from</span> <span class="nn">._utils.custom_ops</span> <span class="kn">import</span> <span class="n">exp_generic</span><span class="p">,</span> <span class="n">log_generic</span><span class="p">,</span> <span class="n">log1p_generic</span>
+
+
+<div class="viewcode-block" id="Cauchy"><a class="viewcode-back" href="../../../../../api_python/nn_probability/mindspore.nn.probability.distribution.Cauchy.html#mindspore.nn.probability.distribution.Cauchy">[docs]</a><span class="k">class</span> <span class="nc">Cauchy</span><span class="p">(</span><span class="n">Distribution</span><span class="p">):</span>
+    <span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Cauchy distribution.</span>
+<span class="sd">    A Cauchy distributio is a continuous distribution with the range :math:`[0, 1]`</span>
+<span class="sd">    and the probability density function:</span>
+
+<span class="sd">    .. math::</span>
+<span class="sd">        f(x, a, b) = 1 / \pi b(1 - ((x - a)/b)^2),</span>
+
+<span class="sd">    where a and b are loc and scale parameter respectively.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        loc (int, float, list, numpy.ndarray, Tensor): The location of the Cauchy distribution. Default: None.</span>
+<span class="sd">        scale (int, float, list, numpy.ndarray, Tensor): The scale of the Cauchy distribution. Default: None.</span>
+<span class="sd">        seed (int): The seed used in sampling. The global seed is used if it is None. Default: None.</span>
+<span class="sd">        dtype (mindspore.dtype): The type of the event samples. Default: mstype.float32.</span>
+<span class="sd">        name (str): The name of the distribution. Default: &#39;Cauchy&#39;.</span>
+
+<span class="sd">    Inputs and Outputs of APIs:</span>
+<span class="sd">        The accessible APIs of the Cauchy distribution are defined in the base class, including:</span>
+
+<span class="sd">        - `prob`, `log_prob`, `cdf`, `log_cdf`, `survival_function`, and `log_survival`</span>
+<span class="sd">        - `mode` and `entropy`</span>
+<span class="sd">        - `kl_loss` and `cross_entropy`</span>
+<span class="sd">        - `sample`</span>
+
+<span class="sd">        For more details of all APIs, including the inputs and outputs of the APIs of the Cauchy distribution,</span>
+<span class="sd">        please refer to :class:`mindspore.nn.probability.distribution.Distribution`, and examples below.</span>
+
+<span class="sd">    Supported Platforms:</span>
+<span class="sd">        ``Ascend``</span>
+
+<span class="sd">    Note:</span>
+<span class="sd">        `scale` must be greater than zero.</span>
+<span class="sd">        `dist_spec_args` are `loc` and `scale`.</span>
+<span class="sd">        `dtype` must be a float type because Cauchy distributions are continuous.</span>
+<span class="sd">        Cauchy distribution is not supported on GPU backend.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        ValueError: When scale &lt;= 0.</span>
+<span class="sd">        TypeError: When the input `dtype` is not a subclass of float.</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; import mindspore</span>
+<span class="sd">        &gt;&gt;&gt; import mindspore.nn as nn</span>
+<span class="sd">        &gt;&gt;&gt; import mindspore.nn.probability.distribution as msd</span>
+<span class="sd">        &gt;&gt;&gt; from mindspore import Tensor</span>
+<span class="sd">        &gt;&gt;&gt; # To initialize a Cauchy distribution of loc 3.0 and scale 4.0.</span>
+<span class="sd">        &gt;&gt;&gt; cauchy1 = msd.Cauchy(3.0, 4.0, dtype=mindspore.float32)</span>
+<span class="sd">        &gt;&gt;&gt; # A Cauchy distribution can be initialized without arguments.</span>
+<span class="sd">        &gt;&gt;&gt; # In this case, &#39;loc&#39; and `scale` must be passed in through arguments.</span>
+<span class="sd">        &gt;&gt;&gt; cauchy2 = msd.Cauchy(dtype=mindspore.float32)</span>
+<span class="sd">        &gt;&gt;&gt; # Here are some tensors used below for testing</span>
+<span class="sd">        &gt;&gt;&gt; value = Tensor([1.0, 2.0, 3.0], dtype=mindspore.float32)</span>
+<span class="sd">        &gt;&gt;&gt; loc_a = Tensor([2.0], dtype=mindspore.float32)</span>
+<span class="sd">        &gt;&gt;&gt; scale_a = Tensor([2.0, 2.0, 2.0], dtype=mindspore.float32)</span>
+<span class="sd">        &gt;&gt;&gt; loc_b = Tensor([1.0], dtype=mindspore.float32)</span>
+<span class="sd">        &gt;&gt;&gt; scale_b = Tensor([1.0, 1.5, 2.0], dtype=mindspore.float32)</span>
+<span class="sd">        &gt;&gt;&gt; # Private interfaces of probability functions corresponding to public interfaces, including</span>
+<span class="sd">        &gt;&gt;&gt; # `prob`, `log_prob`, `cdf`, `log_cdf`, `survival_function`, and `log_survival`,</span>
+<span class="sd">        &gt;&gt;&gt; # have the same arguments as follows.</span>
+<span class="sd">        &gt;&gt;&gt; # Args:</span>
+<span class="sd">        &gt;&gt;&gt; #     value (Tensor): the value to be evaluated.</span>
+<span class="sd">        &gt;&gt;&gt; #     loc (Tensor): the location of the distribution. Default: self.loc.</span>
+<span class="sd">        &gt;&gt;&gt; #     scale (Tensor): the scale of the distribution. Default: self.scale.</span>
+<span class="sd">        &gt;&gt;&gt; # Examples of `prob`.</span>
+<span class="sd">        &gt;&gt;&gt; # Similar calls can be made to other probability functions</span>
+<span class="sd">        &gt;&gt;&gt; # by replacing &#39;prob&#39; by the name of the function</span>
+<span class="sd">        &gt;&gt;&gt; ans = cauchy1.prob(value)</span>
+<span class="sd">        &gt;&gt;&gt; print(ans.shape)</span>
+<span class="sd">        (3,)</span>
+<span class="sd">        &gt;&gt;&gt; # Evaluate with respect to distribution b.</span>
+<span class="sd">        &gt;&gt;&gt; ans = cauchy1.prob(value, loc_b, scale_b)</span>
+<span class="sd">        &gt;&gt;&gt; print(ans.shape)</span>
+<span class="sd">        (3,)</span>
+<span class="sd">        &gt;&gt;&gt; # `loc` and `scale` must be passed in during function calls</span>
+<span class="sd">        &gt;&gt;&gt; ans = cauchy2.prob(value, loc_a, scale_a)</span>
+<span class="sd">        &gt;&gt;&gt; print(ans.shape)</span>
+<span class="sd">        (3,)</span>
+<span class="sd">        &gt;&gt;&gt; # Functions `mode` and `entropy` have the same arguments.</span>
+<span class="sd">        &gt;&gt;&gt; # Args:</span>
+<span class="sd">        &gt;&gt;&gt; #     loc (Tensor): the location of the distribution. Default: self.loc.</span>
+<span class="sd">        &gt;&gt;&gt; #     scale (Tensor): the scale of the distribution. Default: self.scale.</span>
+<span class="sd">        &gt;&gt;&gt; # Example of `mode`.</span>
+<span class="sd">        &gt;&gt;&gt; ans = cauchy1.mode() # return 3.0</span>
+<span class="sd">        &gt;&gt;&gt; print(ans.shape)</span>
+<span class="sd">        ()</span>
+<span class="sd">        &gt;&gt;&gt; ans = cauchy1.mode(loc_b, scale_b) # return loc_b</span>
+<span class="sd">        &gt;&gt;&gt; print(ans.shape)</span>
+<span class="sd">        (3,)</span>
+<span class="sd">        &gt;&gt;&gt; # `loc` and `scale` must be passed in during function calls.</span>
+<span class="sd">        &gt;&gt;&gt; ans = cauchy2.mode(loc_a, scale_a)</span>
+<span class="sd">        &gt;&gt;&gt; print(ans.shape)</span>
+<span class="sd">        (3,)</span>
+<span class="sd">        &gt;&gt;&gt; # Interfaces of &#39;kl_loss&#39; and &#39;cross_entropy&#39; are the same:</span>
+<span class="sd">        &gt;&gt;&gt; # Args:</span>
+<span class="sd">        &gt;&gt;&gt; #     dist (str): the type of the distributions. Only &quot;Cauchy&quot; is supported.</span>
+<span class="sd">        &gt;&gt;&gt; #     loc_b (Tensor): the loc of distribution b.</span>
+<span class="sd">        &gt;&gt;&gt; #     scale_b (Tensor): the scale distribution b.</span>
+<span class="sd">        &gt;&gt;&gt; #     loc (Tensor): the loc of distribution a. Default: self.loc.</span>
+<span class="sd">        &gt;&gt;&gt; #     scale (Tensor): the scale distribution a. Default: self.scale.</span>
+<span class="sd">        &gt;&gt;&gt; # Examples of `kl_loss`. `cross_entropy` is similar.</span>
+<span class="sd">        &gt;&gt;&gt; ans = cauchy1.kl_loss(&#39;Cauchy&#39;, loc_b, scale_b)</span>
+<span class="sd">        &gt;&gt;&gt; print(ans.shape)</span>
+<span class="sd">        (3,)</span>
+<span class="sd">        &gt;&gt;&gt; ans = cauchy1.kl_loss(&#39;Cauchy&#39;, loc_b, scale_b, loc_a, scale_a)</span>
+<span class="sd">        &gt;&gt;&gt; print(ans.shape)</span>
+<span class="sd">        (3,)</span>
+<span class="sd">        &gt;&gt;&gt; # Additional `loc` and `scale` must be passed in.</span>
+<span class="sd">        &gt;&gt;&gt; ans = cauchy2.kl_loss(&#39;Cauchy&#39;, loc_b, scale_b, loc_a, scale_a)</span>
+<span class="sd">        &gt;&gt;&gt; print(ans.shape)</span>
+<span class="sd">        (3,)</span>
+<span class="sd">        &gt;&gt;&gt; # Examples of `sample`.</span>
+<span class="sd">        &gt;&gt;&gt; # Args:</span>
+<span class="sd">        &gt;&gt;&gt; #     shape (tuple): the shape of the sample. Default: ()</span>
+<span class="sd">        &gt;&gt;&gt; #     loc (Tensor): the location of the distribution. Default: self.loc.</span>
+<span class="sd">        &gt;&gt;&gt; #     scale (Tensor): the scale of the distribution. Default: self.scale.</span>
+<span class="sd">        &gt;&gt;&gt; ans = cauchy1.sample()</span>
+<span class="sd">        &gt;&gt;&gt; print(ans.shape)</span>
+<span class="sd">        ()</span>
+<span class="sd">        &gt;&gt;&gt; ans = cauchy1.sample((2,3))</span>
+<span class="sd">        &gt;&gt;&gt; print(ans.shape)</span>
+<span class="sd">        (2, 3)</span>
+<span class="sd">        &gt;&gt;&gt; ans = cauchy1.sample((2,3), loc_b, scale_b)</span>
+<span class="sd">        &gt;&gt;&gt; print(ans.shape)</span>
+<span class="sd">        (2, 3, 3)</span>
+<span class="sd">        &gt;&gt;&gt; ans = cauchy2.sample((2,3), loc_a, scale_a)</span>
+<span class="sd">        &gt;&gt;&gt; print(ans.shape)</span>
+<span class="sd">        (2, 3, 3)</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span>
+                 <span class="n">loc</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+                 <span class="n">scale</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+                 <span class="n">seed</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+                 <span class="n">dtype</span><span class="o">=</span><span class="n">mstype</span><span class="o">.</span><span class="n">float32</span><span class="p">,</span>
+                 <span class="n">name</span><span class="o">=</span><span class="s2">&quot;Cauchy&quot;</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Constructor of Cauchy.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">param</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="nb">locals</span><span class="p">())</span>
+        <span class="n">param</span><span class="p">[</span><span class="s1">&#39;param_dict&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="s1">&#39;loc&#39;</span><span class="p">:</span> <span class="n">loc</span><span class="p">,</span> <span class="s1">&#39;scale&#39;</span><span class="p">:</span> <span class="n">scale</span><span class="p">}</span>
+        <span class="n">valid_dtype</span> <span class="o">=</span> <span class="n">mstype</span><span class="o">.</span><span class="n">float_type</span>
+        <span class="n">Validator</span><span class="o">.</span><span class="n">check_type_name</span><span class="p">(</span>
+            <span class="s2">&quot;dtype&quot;</span><span class="p">,</span> <span class="n">dtype</span><span class="p">,</span> <span class="n">valid_dtype</span><span class="p">,</span> <span class="nb">type</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="p">)</span>
+        <span class="nb">super</span><span class="p">(</span><span class="n">Cauchy</span><span class="p">,</span> <span class="bp">self</span><span class="p">)</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">seed</span><span class="p">,</span> <span class="n">dtype</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="n">param</span><span class="p">)</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">_loc</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_add_parameter</span><span class="p">(</span><span class="n">loc</span><span class="p">,</span> <span class="s1">&#39;loc&#39;</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_scale</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_add_parameter</span><span class="p">(</span><span class="n">scale</span><span class="p">,</span> <span class="s1">&#39;scale&#39;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_scale</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">check_greater_zero</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_scale</span><span class="p">,</span> <span class="s2">&quot;scale&quot;</span><span class="p">)</span>
+
+        <span class="c1"># ops needed for the class</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">atan</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Atan</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">cast</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Cast</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">const</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">ScalarToArray</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">dtypeop</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">DType</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">exp</span> <span class="o">=</span> <span class="n">exp_generic</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">fill</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Fill</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">less</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Less</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">log</span> <span class="o">=</span> <span class="n">log_generic</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">log1p</span> <span class="o">=</span> <span class="n">log1p_generic</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">squeeze</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Squeeze</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">shape</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Shape</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">sq</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Square</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">sqrt</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Sqrt</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">tan</span> <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">Tan</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">uniform</span> <span class="o">=</span> <span class="n">C</span><span class="o">.</span><span class="n">uniform</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">entropy_const</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">log</span><span class="p">(</span><span class="mi">4</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">pi</span><span class="p">)</span>
+
+<div class="viewcode-block" id="Cauchy.extend_repr"><a class="viewcode-back" href="../../../../../api_python/nn_probability/mindspore.nn.probability.distribution.Cauchy.html#mindspore.nn.probability.distribution.Cauchy.extend_repr">[docs]</a>    <span class="k">def</span> <span class="nf">extend_repr</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;Display instance object as string.&quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">is_scalar_batch</span><span class="p">:</span>
+            <span class="n">str_info</span> <span class="o">=</span> <span class="s1">&#39;location = </span><span class="si">{}</span><span class="s1">, scale = </span><span class="si">{}</span><span class="s1">&#39;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_loc</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_scale</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">str_info</span> <span class="o">=</span> <span class="s1">&#39;batch_shape = </span><span class="si">{}</span><span class="s1">&#39;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_broadcast_shape</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">str_info</span></div>
+
+    <span class="nd">@property</span>
+    <span class="k">def</span> <span class="nf">loc</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Return the location of the distribution after casting to dtype.</span>
+
+<span class="sd">        Output:</span>
+<span class="sd">            Tensor, the loc parameter of the distribution.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_loc</span>
+
+    <span class="nd">@property</span>
+    <span class="k">def</span> <span class="nf">scale</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Return the scale of the distribution after casting to dtype.</span>
+
+<span class="sd">        Output:</span>
+<span class="sd">            Tensor, the scale parameter of the distribution.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_scale</span>
+
+    <span class="k">def</span> <span class="nf">_get_dist_type</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">return</span> <span class="s2">&quot;Cauchy&quot;</span>
+
+    <span class="k">def</span> <span class="nf">_get_dist_args</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">loc</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">scale</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">scale</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">checktensor</span><span class="p">(</span><span class="n">scale</span><span class="p">,</span> <span class="s1">&#39;scale&#39;</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">scale</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">scale</span>
+        <span class="k">if</span> <span class="n">loc</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">checktensor</span><span class="p">(</span><span class="n">loc</span><span class="p">,</span> <span class="s1">&#39;loc&#39;</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">loc</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">loc</span>
+        <span class="k">return</span> <span class="n">loc</span><span class="p">,</span> <span class="n">scale</span>
+
+    <span class="k">def</span> <span class="nf">_mode</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">loc</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">scale</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        The mode of the distribution.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">loc</span><span class="p">,</span> <span class="n">scale</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_check_param_type</span><span class="p">(</span><span class="n">loc</span><span class="p">,</span> <span class="n">scale</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">loc</span>
+
+    <span class="k">def</span> <span class="nf">_mean</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">raise_not_defined</span><span class="p">(</span><span class="s1">&#39;mean&#39;</span><span class="p">,</span> <span class="s1">&#39;Cauchy&#39;</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">_sd</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">raise_not_defined</span><span class="p">(</span><span class="s1">&#39;standard deviation&#39;</span><span class="p">,</span> <span class="s1">&#39;Cauchy&#39;</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">_var</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">raise_not_defined</span><span class="p">(</span><span class="s1">&#39;variance&#39;</span><span class="p">,</span> <span class="s1">&#39;Cauchy&#39;</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">_entropy</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">loc</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">scale</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+        <span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Evaluate entropy.</span>
+
+<span class="sd">        .. math::</span>
+<span class="sd">            H(X) = \log(4 * \Pi * scale)</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">loc</span><span class="p">,</span> <span class="n">scale</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_check_param_type</span><span class="p">(</span><span class="n">loc</span><span class="p">,</span> <span class="n">scale</span><span class="p">)</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">log</span><span class="p">(</span><span class="n">scale</span><span class="p">)</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">entropy_const</span>
+
+    <span class="k">def</span> <span class="nf">_log_prob</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">value</span><span class="p">,</span> <span class="n">loc</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">scale</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+        <span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Evaluate log probability.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            value (Tensor): The value to be evaluated.</span>
+<span class="sd">            loc (Tensor): The location of the distribution. Default: self.loc.</span>
+<span class="sd">            scale (Tensor): The scale of the distribution. Default: self.scale.</span>
+
+<span class="sd">        .. math::</span>
+<span class="sd">            L(x) = \log(\frac{1}{\pi * scale} * \frac{scale^{2}}{(x - loc)^{2} + scale^{2}})</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">value</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_check_value</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="s1">&#39;value&#39;</span><span class="p">)</span>
+        <span class="n">value</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">cast</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">dtype</span><span class="p">)</span>
+        <span class="n">loc</span><span class="p">,</span> <span class="n">scale</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_check_param_type</span><span class="p">(</span><span class="n">loc</span><span class="p">,</span> <span class="n">scale</span><span class="p">)</span>
+        <span class="n">z</span> <span class="o">=</span> <span class="p">(</span><span class="n">value</span> <span class="o">-</span> <span class="n">loc</span><span class="p">)</span> <span class="o">/</span> <span class="n">scale</span>
+        <span class="n">log_unnormalized_prob</span> <span class="o">=</span> <span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">)</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">log1p</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">sq</span><span class="p">(</span><span class="n">z</span><span class="p">))</span>
+        <span class="n">log_normalization</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">log</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">pi</span> <span class="o">*</span> <span class="n">scale</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">log_unnormalized_prob</span> <span class="o">-</span> <span class="n">log_normalization</span>
+
+    <span class="k">def</span> <span class="nf">_cdf</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">value</span><span class="p">,</span> <span class="n">loc</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">scale</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+        <span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Evaluate the cumulative distribution function on the given value.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            value (Tensor): The value to be evaluated.</span>
+<span class="sd">            loc (Tensor): The location of the distribution. Default: self.loc.</span>
+<span class="sd">            scale (Tensor): The scale the distribution. Default: self.scale.</span>
+
+<span class="sd">        .. math::</span>
+<span class="sd">            cdf(x) = \frac{\arctan{(x - loc) / scale}}{\pi} + 0.5</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">value</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_check_value</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="s1">&#39;value&#39;</span><span class="p">)</span>
+        <span class="n">value</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">cast</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">dtype</span><span class="p">)</span>
+        <span class="n">loc</span><span class="p">,</span> <span class="n">scale</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_check_param_type</span><span class="p">(</span><span class="n">loc</span><span class="p">,</span> <span class="n">scale</span><span class="p">)</span>
+        <span class="n">z</span> <span class="o">=</span> <span class="p">(</span><span class="n">value</span> <span class="o">-</span> <span class="n">loc</span><span class="p">)</span> <span class="o">/</span> <span class="n">scale</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">atan</span><span class="p">(</span><span class="n">z</span><span class="p">)</span> <span class="o">/</span> <span class="n">np</span><span class="o">.</span><span class="n">pi</span> <span class="o">+</span> <span class="mf">0.5</span>
+
+    <span class="k">def</span> <span class="nf">_log_cdf</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">value</span><span class="p">,</span> <span class="n">loc</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">scale</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+        <span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Evaluate the log cumulative distribution function on the given value.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            value (Tensor): The value to be evaluated.</span>
+<span class="sd">            loc (Tensor): The location of the distribution. Default: self.loc.</span>
+<span class="sd">            scale (Tensor): The scale the distribution. Default: self.scale.</span>
+
+<span class="sd">        .. math::</span>
+<span class="sd">            log_cdf(x) = \log(\frac{\arctan(\frac{x-loc}{scale})}{\pi} + 0.5)</span>
+<span class="sd">                       = \log {\arctan(\frac{x-loc}{scale}) + 0.5pi}{pi}</span>
+<span class="sd">                       = \log1p \frac{2 * arctan(\frac{x-loc}{scale})}{pi} - \log2</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">value</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_check_value</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="s1">&#39;value&#39;</span><span class="p">)</span>
+        <span class="n">value</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">cast</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">dtype</span><span class="p">)</span>
+        <span class="n">loc</span><span class="p">,</span> <span class="n">scale</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_check_param_type</span><span class="p">(</span><span class="n">loc</span><span class="p">,</span> <span class="n">scale</span><span class="p">)</span>
+        <span class="n">z</span> <span class="o">=</span> <span class="p">(</span><span class="n">value</span> <span class="o">-</span> <span class="n">loc</span><span class="p">)</span> <span class="o">/</span> <span class="n">scale</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">log1p</span><span class="p">(</span><span class="mf">2.</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">atan</span><span class="p">(</span><span class="n">z</span><span class="p">)</span> <span class="o">/</span> <span class="n">np</span><span class="o">.</span><span class="n">pi</span><span class="p">)</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">log</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">const</span><span class="p">(</span><span class="mf">2.</span><span class="p">))</span>
+
+    <span class="k">def</span> <span class="nf">_quantile</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">p</span><span class="p">,</span> <span class="n">loc</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">scale</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+        <span class="n">loc</span><span class="p">,</span> <span class="n">scale</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_check_param_type</span><span class="p">(</span><span class="n">loc</span><span class="p">,</span> <span class="n">scale</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">loc</span> <span class="o">+</span> <span class="n">scale</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">tan</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">pi</span> <span class="o">*</span> <span class="p">(</span><span class="n">p</span> <span class="o">-</span> <span class="mf">0.5</span><span class="p">))</span>
+
+    <span class="k">def</span> <span class="nf">_kl_loss</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">dist</span><span class="p">,</span> <span class="n">loc_b</span><span class="p">,</span> <span class="n">scale_b</span><span class="p">,</span> <span class="n">loc_a</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">scale_a</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+        <span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Evaluate Cauchy-Cauchy kl divergence, i.e. KL(a||b).</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            dist (str): The type of the distributions. Should be &quot;Cauchy&quot; in this case.</span>
+<span class="sd">            loc_b (Tensor): The loc of distribution b.</span>
+<span class="sd">            scale_b (Tensor): The scale of distribution b.</span>
+<span class="sd">            loc (Tensor): The loc of distribution a. Default: self.loc.</span>
+<span class="sd">            scale (Tensor): The scale of distribution a. Default: self.scale.</span>
+
+<span class="sd">        .. math::</span>
+<span class="sd">            KL(a||b) = \log(\frac{(scale_a + scale_b)^{2} + (loc_a - loc_b)^{2}}</span>
+<span class="sd">                                 {4 * scale_a * scale_b})</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">check_distribution_name</span><span class="p">(</span><span class="n">dist</span><span class="p">,</span> <span class="s1">&#39;Cauchy&#39;</span><span class="p">)</span>
+        <span class="n">loc_a</span><span class="p">,</span> <span class="n">scale_a</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_check_param_type</span><span class="p">(</span><span class="n">loc_a</span><span class="p">,</span> <span class="n">scale_a</span><span class="p">)</span>
+        <span class="n">loc_b</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_check_value</span><span class="p">(</span><span class="n">loc_b</span><span class="p">,</span> <span class="s1">&#39;loc_b&#39;</span><span class="p">)</span>
+        <span class="n">loc_b</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">cast</span><span class="p">(</span><span class="n">loc_b</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">parameter_type</span><span class="p">)</span>
+        <span class="n">scale_b</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_check_value</span><span class="p">(</span><span class="n">scale_b</span><span class="p">,</span> <span class="s1">&#39;scale_b&#39;</span><span class="p">)</span>
+        <span class="n">scale_b</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">cast</span><span class="p">(</span><span class="n">scale_b</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">parameter_type</span><span class="p">)</span>
+        <span class="n">sum_square</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">sq</span><span class="p">(</span><span class="n">scale_a</span> <span class="o">+</span> <span class="n">scale_b</span><span class="p">)</span>
+        <span class="n">square_diff</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">sq</span><span class="p">(</span><span class="n">loc_a</span> <span class="o">-</span> <span class="n">loc_b</span><span class="p">)</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">log</span><span class="p">(</span><span class="n">sum_square</span> <span class="o">+</span> <span class="n">square_diff</span><span class="p">)</span> <span class="o">-</span> \
+            <span class="bp">self</span><span class="o">.</span><span class="n">log</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">const</span><span class="p">(</span><span class="mf">4.0</span><span class="p">))</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">log</span><span class="p">(</span><span class="n">scale_a</span><span class="p">)</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">log</span><span class="p">(</span><span class="n">scale_b</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">_cross_entropy</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">dist</span><span class="p">,</span> <span class="n">loc_b</span><span class="p">,</span> <span class="n">scale_b</span><span class="p">,</span> <span class="n">loc_a</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">scale_a</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+        <span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Evaluate cross entropy between Cauchy distributions.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            dist (str): The type of the distributions. Should be &quot;Cauchy&quot; in this case.</span>
+<span class="sd">            loc_b (Tensor): The loc of distribution b.</span>
+<span class="sd">            scale_b (Tensor): The scale of distribution b.</span>
+<span class="sd">            loc (Tensor): The loc of distribution a. Default: self.loc.</span>
+<span class="sd">            scale (Tensor): The scale of distribution a. Default: self.scale.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">check_distribution_name</span><span class="p">(</span><span class="n">dist</span><span class="p">,</span> <span class="s1">&#39;Cauchy&#39;</span><span class="p">)</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_entropy</span><span class="p">(</span><span class="n">loc_a</span><span class="p">,</span> <span class="n">scale_a</span><span class="p">)</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">_kl_loss</span><span class="p">(</span><span class="n">dist</span><span class="p">,</span> <span class="n">loc_b</span><span class="p">,</span> <span class="n">scale_b</span><span class="p">,</span> <span class="n">loc_a</span><span class="p">,</span> <span class="n">scale_a</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">_sample</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">shape</span><span class="o">=</span><span class="p">(),</span> <span class="n">loc</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">scale</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Sampling.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            shape (tuple): The shape of the sample. Default: ().</span>
+<span class="sd">            loc (Tensor): The location of the samples. Default: self.loc.</span>
+<span class="sd">            scale (Tensor): The scale of the samples. Default: self.scale.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            Tensor, with the shape being shape + batch_shape.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">shape</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">checktuple</span><span class="p">(</span><span class="n">shape</span><span class="p">,</span> <span class="s1">&#39;shape&#39;</span><span class="p">)</span>
+        <span class="n">loc</span><span class="p">,</span> <span class="n">scale</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_check_param_type</span><span class="p">(</span><span class="n">loc</span><span class="p">,</span> <span class="n">scale</span><span class="p">)</span>
+        <span class="n">batch_shape</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">shape</span><span class="p">(</span><span class="n">loc</span> <span class="o">+</span> <span class="n">scale</span><span class="p">)</span>
+        <span class="n">origin_shape</span> <span class="o">=</span> <span class="n">shape</span> <span class="o">+</span> <span class="n">batch_shape</span>
+        <span class="k">if</span> <span class="n">origin_shape</span> <span class="o">==</span> <span class="p">():</span>
+            <span class="n">sample_shape</span> <span class="o">=</span> <span class="p">(</span><span class="mi">1</span><span class="p">,)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">sample_shape</span> <span class="o">=</span> <span class="n">origin_shape</span>
+        <span class="n">l_zero</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">const</span><span class="p">(</span><span class="mf">0.0</span><span class="p">)</span>
+        <span class="n">h_one</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">const</span><span class="p">(</span><span class="mf">1.0</span><span class="p">)</span>
+        <span class="n">sample_uniform</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">uniform</span><span class="p">(</span><span class="n">sample_shape</span><span class="p">,</span> <span class="n">l_zero</span><span class="p">,</span> <span class="n">h_one</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">seed</span><span class="p">)</span>
+        <span class="n">sample</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_quantile</span><span class="p">(</span><span class="n">sample_uniform</span><span class="p">,</span> <span class="n">loc</span><span class="p">,</span> <span class="n">scale</span><span class="p">)</span>
+        <span class="n">value</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">cast</span><span class="p">(</span><span class="n">sample</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">dtype</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">origin_shape</span> <span class="o">==</span> <span class="p">():</span>
+            <span class="n">value</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">squeeze</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">value</span></div>
+</pre></div>
+
+           </div>
+           
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>
+        &#169; Copyright 2021, MindSpore.
+
+    </p>
+  </div>
+    
+    
+    
+    Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    
+    provided by <a href="https://readthedocs.org">Read the Docs</a>. 
+
+</footer>
+        </div>
+      </div>
+
+    </section>
+
+  </div>
+  
+
+  <script type="text/javascript">
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script>
+
+  
+  
+    
+   
+
+</body>
+</html>
