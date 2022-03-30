@@ -1179,7 +1179,9 @@ class DataFrame(PlanOpMixin):
                 numeric_only=numeric_only,
                 **kwargs,
             )
-        if not numeric_only:
+        if numeric_only is None:
+            numeric_only = True
+        if not numeric_only or not isinstance(numeric_only, bool):
             numeric_only = False
 
         data = (
