@@ -31,7 +31,7 @@ from ._landscape import SummaryLandscape
 from ._fl_manager import FederatedLearningManager
 from ._history import History
 from ._lambda_callback import LambdaCallback
-
+from ._basic_logger import BasicLogger
 __all__ = ["Callback", "LossMonitor", "TimeMonitor", "ModelCheckpoint",
            "SummaryCollector", "CheckpointConfig", "RunContext", "LearningRateScheduler", "SummaryLandscape",
-           "FederatedLearningManager", "History", "LambdaCallback"]
+           "FederatedLearningManager", "History", "LambdaCallback", "BasicLogger"]

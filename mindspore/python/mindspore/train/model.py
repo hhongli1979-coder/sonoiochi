@@ -28,6 +28,7 @@ from ..common.tensor import Tensor
 from ..nn.metrics import get_metrics
 from .._checkparam import check_input_data, check_output_data, Validator
 from .callback import _InternalCallbackParam, RunContext, _CallbackManager, Callback
+from .callback._basic_logger import BasicLogger
 from .. import context
 from ..parallel._utils import _get_parallel_mode, _get_device_num, _get_global_rank, \
     _get_parameter_broadcast, _device_number_check, _parameter_broadcast_check, _parallel_predict_check
@@ -205,6 +206,7 @@ class Model:
         self._build_predict_network()
         self._current_epoch_num = 0
         self._current_step_num = 0
+        self.fit_process = False
 
     def _check_for_graph_cell(self, kwargs):
         """Check for graph cell"""
@@ -489,7 +491,8 @@ class Model:
                 break
 
     @_save_final_ckpt
-    def _train(self, epoch, train_dataset, callbacks=None, dataset_sink_mode=True, sink_size=-1):
+    def _train(self, epoch, train_dataset, val_dataset=None, val_frequency=1, callbacks=None,
+               verbose=True, dataset_sink_mode=True, val_dataset_sink_mode=True, sink_size=-1):
         """
         Training.
 
@@ -511,6 +514,12 @@ class Model:
         if self._parameter_broadcast:
             self._train_network.set_broadcast_flag()
 
+        if verbose:
+            if not callbacks:
+                callbacks = [BasicLogger()]
+            else:
+                callbacks = [BasicLogger()] + callbacks
+
         cb_params = _InternalCallbackParam()
         cb_params.train_network = self._train_network
         cb_params.epoch_num = epoch
@@ -524,6 +533,9 @@ class Model:
         cb_params.parallel_mode = self._parallel_mode
         cb_params.device_number = self._device_number
         cb_params.train_dataset = train_dataset
+        cb_params.eval_dataset = val_dataset
+        cb_params.val_frequency = val_frequency
+        cb_params.val_dataset_sink_mode = val_dataset_sink_mode
         cb_params.list_callback = self._transform_callbacks(callbacks)
         if context.get_context("mode") == context.PYNATIVE_MODE:
             cb_params.list_callback.insert(0, _StepSync())
@@ -582,9 +594,10 @@ class Model:
 
         cb_params.cur_step_num = 0
         cb_params.dataset_sink_mode = True
+        cb_params.eval_metric = None
 
         run_context = RunContext(cb_params)
-        list_callback.begin(run_context)
+        list_callback.train_begin(run_context)
         # used to stop training for early stop, such as stopAtTIme or stopATStep
         should_stop = False
         dataset_helper = None
@@ -601,7 +614,7 @@ class Model:
             cb_params.cur_epoch_num = self.epoch_iter + 1
             self._current_epoch_num = cb_params.cur_epoch_num
             self._current_step_num = 0
-            list_callback.epoch_begin(run_context)
+            list_callback.train_epoch_begin(run_context)
             dataset_helper, train_network = self._exec_preprocess(is_train=True,
                                                                   dataset=train_dataset,
                                                                   dataset_sink_mode=True,
@@ -624,22 +637,28 @@ class Model:
                     cb_params.cur_step_num += 1
                 self._current_step_num = int((cb_params.cur_step_num - 1) % cb_params.batch_num + 1)
                 cb_params.train_dataset_element = inputs
-                list_callback.step_begin(run_context)
+                list_callback.train_step_begin(run_context)
                 outputs = train_network(*inputs)
                 cb_params.net_outputs = outputs
                 # In disaster recovery scenarios, need not to execute callbacks if this step executes failed.
                 need_exec_callback_step_end = not (self.enable_recovery and _get_recovery_context("need_reset"))
                 if need_exec_callback_step_end:
-                    list_callback.step_end(run_context)
+                    list_callback.train_step_end(run_context)
 
                 if _is_role_pserver() or _is_role_sched():
                     os._exit(0)
+
+            if cb_params.eval_dataset is not None and cb_params.cur_epoch_num % cb_params.val_frequency == 0:
+                # val_frequency list is not implemented
+                eval_result = self.eval(valid_dataset=cb_params.eval_dataset, callbacks=cb_params.list_callback,
+                                        dataset_sink_mode=cb_params.val_dataset_sink_mode)
+                cb_params.eval_metric = eval_result
 
             dataset_helper.continue_send()
             # In disaster recovery scenarios, need not to execute callbacks if this epoch executes failed.
             need_exec_callback_epoch_end = not (self.enable_recovery and _get_recovery_context("need_reset"))
             if need_exec_callback_epoch_end:
-                list_callback.epoch_end(run_context)
+                list_callback.train_epoch_end(run_context)
 
             should_stop = should_stop or run_context.get_stop_requested()
             if should_stop:
@@ -657,7 +676,7 @@ class Model:
         dataset_helper.stop_send()
         dataset_helper.release()
 
-        list_callback.end(run_context)
+        list_callback.train_end(run_context)
 
     def _check_enable_recovery(self):
         """
@@ -768,8 +787,9 @@ class Model:
                                                   epoch_num=epoch)
         cb_params.cur_step_num = 0
         cb_params.dataset_sink_mode = False
+        cb_params.eval_metric = None
         run_context = RunContext(cb_params)
-        list_callback.begin(run_context)
+        list_callback.train_begin(run_context)
         # used to stop training for early stop, such as stopAtTIme or stopATStep
         should_stop = False
         for i in range(epoch):
@@ -777,7 +797,7 @@ class Model:
             self._current_epoch_num = cb_params.cur_epoch_num
             self._current_step_num = 0
 
-            list_callback.epoch_begin(run_context)
+            list_callback.train_epoch_begin(run_context)
 
             for next_element in dataset_helper:
                 len_element = len(next_element)
@@ -790,7 +810,7 @@ class Model:
                 self._current_step_num = int((cb_params.cur_step_num - 1) % cb_params.batch_num + 1)
 
                 cb_params.train_dataset_element = next_element
-                list_callback.step_begin(run_context)
+                list_callback.train_step_begin(run_context)
                 outputs = self._train_network(*next_element)
                 cb_params.net_outputs = outputs
                 if self._loss_scale_manager and self._loss_scale_manager.get_drop_overflow_update():
@@ -798,7 +818,7 @@ class Model:
                     overflow = np.all(overflow.asnumpy())
                     self._loss_scale_manager.update_loss_scale(overflow)
 
-                list_callback.step_end(run_context)
+                list_callback.train_step_end(run_context)
                 if _is_role_pserver() or _is_role_sched():
                     os._exit(0)
                 should_stop = should_stop or run_context.get_stop_requested()
@@ -807,15 +827,21 @@ class Model:
 
             train_dataset.reset()
 
+            if cb_params.eval_dataset is not None and cb_params.cur_epoch_num % cb_params.val_frequency == 0:
+                # val_frequency list is not implemented
+                eval_result = self.eval(valid_dataset=cb_params.eval_dataset, callbacks=cb_params.list_callback,
+                                        dataset_sink_mode=cb_params.val_dataset_sink_mode)
+                cb_params.eval_metric = eval_result
+
             # if param is cache enable, flush data from cache to host before epoch end
             self._flush_from_cache(cb_params)
 
-            list_callback.epoch_end(run_context)
+            list_callback.train_epoch_end(run_context)
             should_stop = should_stop or run_context.get_stop_requested()
             if should_stop:
                 break
 
-        list_callback.end(run_context)
+        list_callback.train_end(run_context)
 
     def train(self, epoch, train_dataset, callbacks=None, dataset_sink_mode=True, sink_size=-1):
         """
@@ -969,20 +995,21 @@ class Model:
                                                              dataset_sink_mode=True)
         cb_params.eval_network = eval_network
         cb_params.dataset_sink_mode = True
-        list_callback.begin(run_context)
-        list_callback.epoch_begin(run_context)
+        list_callback.eval_begin(run_context)
+        list_callback.eval_epoch_begin(run_context)
         for inputs in dataset_helper:
             cb_params.cur_step_num += 1
-            list_callback.step_begin(run_context)
+            list_callback.eval_step_begin(run_context)
             outputs = eval_network(*inputs)
             cb_params.net_outputs = outputs
-            list_callback.step_end(run_context)
+            list_callback.eval_step_end(run_context)
             self._update_metrics(outputs)
 
-        list_callback.epoch_end(run_context)
+        list_callback.eval_epoch_end(run_context)
         metrics = self._get_metrics()
         cb_params.metrics = metrics
-        list_callback.end(run_context)
+        list_callback.eval_end(run_context)
+
 
         return metrics
 
@@ -1000,25 +1027,25 @@ class Model:
         """
         run_context = RunContext(cb_params)
         cb_params.dataset_sink_mode = False
-        list_callback.begin(run_context)
+        list_callback.eval_begin(run_context)
         dataset_helper, _ = self._exec_preprocess(is_train=False,
                                                   dataset=valid_dataset,
                                                   dataset_sink_mode=False)
-        list_callback.epoch_begin(run_context)
+        list_callback.eval_epoch_begin(run_context)
         for next_element in dataset_helper:
             cb_params.cur_step_num += 1
-            list_callback.step_begin(run_context)
+            list_callback.eval_step_begin(run_context)
             next_element = _transfer_tensor_to_tuple(next_element)
             outputs = self._eval_network(*next_element)
             cb_params.net_outputs = outputs
-            list_callback.step_end(run_context)
+            list_callback.eval_step_end(run_context)
             self._update_metrics(outputs)
 
-        list_callback.epoch_end(run_context)
+        list_callback.eval_epoch_end(run_context)
         valid_dataset.reset()
         metrics = self._get_metrics()
         cb_params.metrics = metrics
-        list_callback.end(run_context)
+        list_callback.eval_end(run_context)
         return metrics
 
     def eval(self, valid_dataset, callbacks=None, dataset_sink_mode=True):
@@ -1087,6 +1114,28 @@ class Model:
             if dataset_sink_mode:
                 return self._eval_dataset_sink_process(valid_dataset, list_callback, cb_params)
             return self._eval_process(valid_dataset, list_callback, cb_params)
+
+    def fit(self, epoch, train_dataset, val_dataset=None, val_frequency=1, callbacks=None,
+            verbose=True, dataset_sink_mode=True, val_dataset_sink_mode=True, sink_size=-1):
+
+        if self._eval_network is None:
+            logger.warning("For fit, if `eval_network` is not set, framework will automatically build an evaluation "
+                           "network with `network` and `loss_fn`, but it is should be noted that this can only be used for"
+                           "simple scenarios with one data, one label and one logits.")
+
+        if self._metrics is None:
+            logger.warning("For fit, metric is not set and evaluation may be meaningless. Please check if you have "
+                           "calculate evaluation metric using callback.")
+
+        self._train(epoch,
+                    train_dataset,
+                    val_dataset,
+                    val_frequency,
+                    callbacks=callbacks,
+                    verbose=verbose,
+                    dataset_sink_mode=dataset_sink_mode,
+                    val_dataset_sink_mode=val_dataset_sink_mode,
+                    sink_size=sink_size)
 
     def predict(self, *predict_data):
         """
