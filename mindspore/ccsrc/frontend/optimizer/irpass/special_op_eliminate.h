@@ -160,6 +160,28 @@ class VirtualAssignAddEliminater : public AnfVisitor {
   AnfNodePtr x_{nullptr};
 };
 
+class LinSpaceValue : public AnfVisitor {
+ public:
+  AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override {
+    if (!IsPrimitiveCNode(node, prim::kPrimLinSpace) || node->func_graph() == nullptr) {
+      return nullptr;
+    }
+
+    auto &inputs = node->cast<CNodePtr>()->inputs();
+    if (inputs.size() != 3) {
+      return nullptr;
+    }
+    auto input_num = GetValue<int64_t>(inputs[3]->cast<ValueNodePtr>()->value());
+    if (input_num != 1) {
+      return nullptr;
+    }
+    return inputs[1];
+  }
+
+ private:
+  AnfNodePtr x_{nullptr};
+};
+
 class VirtualAccuGradEliminater : public AnfVisitor {
  public:
   AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override {
