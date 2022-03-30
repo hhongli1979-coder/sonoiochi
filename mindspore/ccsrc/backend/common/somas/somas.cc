@@ -746,10 +746,19 @@ void Somas::InitBasicInfo(const session::KernelGraph *graph) {
 void Somas::GraphOutputProcess(const session::KernelGraph *graph) {
   size_t count = 0;
   auto outputs = common::AnfAlgo::GetAllOutputWithIndex(graph->output());
+  bool is_all_nop_node = opt::IsAllNopNode(graph);
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  bool is_task_sink = context_ptr->get_param<bool>(MS_CTX_ENABLE_TASK_SINK);
+  bool skip_nop_node = is_task_sink && (!is_all_nop_node);
   for (const auto &output_with_index : outputs) {
     auto output_kernel = output_with_index.first;
     MS_EXCEPTION_IF_NULL(output_kernel);
     if (!AnfUtils::IsRealCNodeKernel(output_kernel)) {
+      continue;
+    }
+
+    if (skip_nop_node && common::AnfAlgo::IsNopNode(output_kernel)) {
       continue;
     }
 
