@@ -119,7 +119,6 @@ void RandomCropOp::GenRandomXY(int *x, int *y, const int32_t &padded_image_w, co
 }
 
 Status RandomCropOp::Compute(const TensorRow &input, TensorRow *output) {
-
   IO_CHECK_VECTOR(input, output);
   if (input.size() > 1) {
     const int least_rank_supported = 2;
@@ -194,8 +193,9 @@ Status RandomCropOp::Compute(const TensorRow &input, TensorRow *output) {
       std::vector<dsize_t> shape_vec(input_shape_vec.size());
       shape_vec.assign(input_shape_vec.begin(), input_shape_vec.end());
 
-      shape_vec[-3] = output_shape[0];
-      shape_vec[-2] = output_shape[1];
+      const int h_index{-3}, w_index{-2};
+      shape_vec[h_index] = output_shape[0];
+      shape_vec[w_index] = output_shape[1];
       TensorShape output_shape_new{shape_vec};
 
       RETURN_IF_NOT_OK((*output)[i]->Reshape(output_shape_new));

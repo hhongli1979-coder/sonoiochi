@@ -436,11 +436,11 @@ TEST_F(MindDataTestPipeline, TestRandomCropHighDimensions){
   EXPECT_NE(ds, nullptr);
 
   // Create random crop object with square crop
-  std::shared_ptr<TensorTransform> centre_out1(new vision::RandomCrop({30}));
+  std::shared_ptr<TensorTransform> random_out1 = std::make_shared<TensorTransform>(vision::RandomCrop({30}));
   // Note: No need to check for output after calling API class constructor
 
   // Create a Map operation on ds
-  ds = ds->Map({centre_out1});
+  ds = ds->Map({random_out1});
   EXPECT_NE(ds, nullptr);
 
   // Create an iterator over the result of the above dataset
