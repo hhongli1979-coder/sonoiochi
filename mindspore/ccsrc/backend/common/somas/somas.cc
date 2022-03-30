@@ -426,24 +426,14 @@ bool Somas::InitSomasModel(const session::KernelGraph *graph) {
   MS_EXCEPTION_IF_CHECK_FAIL(InitBasicInfoFromGraph(graph), "Init SOMAS basic info from graph failed.");
 
   MS_EXCEPTION_IF_CHECK_FAIL(InitDevSpecControlTensors(graph), "Init device special control tensors failed.");
-  if (save_debug_info_) {
-    std::string file_path = GetSaveGraphsPathName(
-      "/" + device_name_ + "_somas_device_control_info_" + std::to_string(graph->graph_id()) + ".ir", debug_info_path_);
-    DumpSomasInfoIR(file_path);
-  }
+  DumpSomasModelInfo("somas_device_control_info", graph->graph_id());
 
   MS_EXCEPTION_IF_CHECK_FAIL(CommonSpecNodeProcess(graph), "Common special node process failed.");
 
   MS_EXCEPTION_IF_CHECK_FAIL(DevSpecNodeProcess(graph), "Device specify special node process failed.");
-  if (save_debug_info_) {
-    std::string file_path = GetSaveGraphsPathName(
-      "/" + device_name_ + "_somas_device_spec_node_process_" + std::to_string(graph->graph_id()) + ".ir",
-      debug_info_path_);
-    DumpSomasInfoIR(file_path);
-  }
+  DumpSomasModelInfo("somas_device_spec_node_process", graph->graph_id());
 
   UnReuseNodeProcess(graph);
-  GraphOutputProcess(graph);
 
   if (tensors_list_.empty()) {
     MS_LOG(INFO) << "No Tensor from graph " << graph->graph_id();
@@ -462,11 +452,8 @@ bool Somas::InitSomasModel(const session::KernelGraph *graph) {
   (void)mindspore::RDR::RecordString(module, name, Offline());
 #endif
 
+  DumpSomasModelInfo("somas_pre_processed_info", graph->graph_id());
   if (save_debug_info_) {
-    std::string file_path = GetSaveGraphsPathName(
-      "/" + device_name_ + "_somas_pre_processed_info_" + std::to_string(graph->graph_id()) + ".ir", debug_info_path_);
-    DumpSomasInfoIR(file_path);
-
     std::string offline_file_path = GetSaveGraphsPathName(
       "/" + device_name_ + "_somas_offline_log_" + std::to_string(graph->graph_id()) + ".ir", debug_info_path_);
     DumpOfflineIR(offline_file_path);
@@ -555,12 +542,7 @@ bool Somas::CommonSpecNodeProcess(const session::KernelGraph *graph) {
 #endif
   RefNodeProcess(graph);
   CommunicationNodeProcess(graph);
-  if (save_debug_info_) {
-    std::string file_path = GetSaveGraphsPathName(
-      "/" + device_name_ + "_somas_common_spec_node_process_" + std::to_string(graph->graph_id()) + ".ir",
-      debug_info_path_);
-    DumpSomasInfoIR(file_path);
-  }
+  DumpSomasModelInfo("somas_common_spec_node_process", graph->graph_id());
   return true;
 }
 
@@ -848,17 +830,14 @@ bool Somas::InitBasicInfoFromGraph(const session::KernelGraph *graph) {
   InitSomasOutputAndWorkspaceTensors(graph);
   InitSomasInputTensors(graph);
   InitControlTensors(graph);
+  GraphOutputProcess(graph);
 
 #ifdef ENABLE_DUMP_IR
   SubModuleId module = SubModuleId::SM_OPTIMIZER;
   std::string name = device_name_ + "_somas_initial_info." + std::to_string(graph->graph_id());
   (void)mindspore::RDR::RecordString(module, name, SomasInfo());
 #endif
-  if (save_debug_info_) {
-    std::string file_path = GetSaveGraphsPathName(
-      "/" + device_name_ + "_somas_initial_info_" + std::to_string(graph->graph_id()) + ".ir", debug_info_path_);
-    DumpSomasInfoIR(file_path);
-  }
+  DumpSomasModelInfo("somas_initial_info", graph->graph_id());
   return true;
 }
 
@@ -914,6 +893,10 @@ void Somas::GraphOutputProcess(const session::KernelGraph *graph) {
     auto output_kernel = output_with_index.first;
     MS_EXCEPTION_IF_NULL(output_kernel);
     if (!AnfUtils::IsRealCNodeKernel(output_kernel)) {
+      continue;
+    }
+
+    if (skip_nop_node_ && common::AnfAlgo::IsNopNode(output_kernel)) {
       continue;
     }
 
@@ -1359,12 +1342,7 @@ bool Somas::Solve(const session::KernelGraph *graph) {
 
   // Set mem_offset_ value by solver result
   mem_offset_ = static_cast<size_t>(somas_solver_->GetMaxOffset());
-
-  if (save_debug_info_) {
-    std::string file_path = GetSaveGraphsPathName(
-      "/" + device_name_ + "_somas_tensor_offset_" + std::to_string(graph->graph_id()) + ".ir", debug_info_path_);
-    DumpSomasInfoIR(file_path);
-  }
+  DumpSomasModelInfo("somas_tensor_offset", graph->graph_id());
 
   MS_LOG(DEBUG) << "Somas Assign end.";
   return true;
@@ -1693,7 +1671,13 @@ void Somas::DumpParameters(std::ostringstream &oss) const {
   }
 }
 
-void Somas::DumpSomasInfoIR(const string filename) const { (void)Common::SaveStringToFile(filename, SomasInfo()); }
+void Somas::DumpSomasModelInfo(const string tag, uint32_t graph_id) const {
+  if (save_debug_info_) {
+    std::string file_path =
+      GetSaveGraphsPathName("/" + device_name_ + "_" + tag + "_" + std::to_string(graph_id) + ".ir", debug_info_path_);
+    (void)Common::SaveStringToFile(file_path, SomasInfo());
+  }
+}
 
 std::string Somas::Offline() const {
   std::ostringstream oss;

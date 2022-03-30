@@ -55,7 +55,7 @@ class Somas {
 
   std::string SomasInfo(bool calc_hash = false) const;
   std::string SomasMemory() const;
-  void DumpSomasInfoIR(const string filename) const;
+  void DumpSomasModelInfo(const string tag, uint32_t graph_id) const;
   void DumpSomasMemoryIR(const string &filename) const;
 
   static bool NodeSort(const SomasNodePtr &node1, const SomasNodePtr &node2);
