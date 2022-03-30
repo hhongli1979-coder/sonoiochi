@@ -49,6 +49,12 @@ ATTR_MAP(ActULQClampMinGrad) = EMPTY_ATTR_MAP;
 OUTPUT_MAP(ActULQClampMinGrad) = {{0, OUTPUT_DESC(clamp_min_grad)}};
 REG_ADPT_DESC(ActULQClampMinGrad, kNameActULQClampMinGrad, ADPT_DESC(ActULQClampMinGrad))
 
+// Cdist
+INPUT_MAP(Cdist) = {{1, INPUT_DESC(x1)}, {2, INPUT_DESC(x2)}};
+ATTR_MAP(Cdist) = {{"p", ATTR_DESC(p, AnyTraits<float>())}};
+OUTPUT_MAP(Cdist) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(Cdist, kNameCdist, ADPT_DESC(Cdist))
+
 // HistogramFixedWidthD
 INPUT_MAP(HistogramFixedWidthD) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(range)}};
 ATTR_MAP(HistogramFixedWidthD) = {{"nbins", ATTR_DESC(nbins, AnyTraits<int64_t>())},
