@@ -125,6 +125,7 @@ constexpr const char kNameReduceProd[] = "ReduceProd";
 constexpr const char kNameCumProd[] = "CumProd";
 constexpr const char kNameDiagpart[] = "Diagpart";
 constexpr const char kNameSplitD[] = "Split";
+constexpr const char kNameCdist[] = "Cdist";
 constexpr const char kNameBatchToSpaceNd[] = "BatchToSpaceND";
 constexpr const char kNameFloor[] = "Floor";
 constexpr const char kNameNPUGetFloatStatus[] = "NPUGetFloatStatus";
