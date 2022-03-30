@@ -29,6 +29,8 @@
 namespace mindspore {
 namespace kernel {
 namespace {
+constexpr size_t kInputsNum = 2;
+constexpr size_t kOutputsNum = 1;
 constexpr size_t kMaxLessSerialSize = 15000;
 constexpr auto kEqual = "Equal";
 constexpr auto kNotEqual = "NotEqual";
@@ -287,7 +289,9 @@ static std::map<std::string, std::vector<std::pair<KernelAttr, ArithLogicCpuFunc
     {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeBool),
      SpecializeArithLogFunc<float>},
     {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeBool),
-     SpecializeArithLogFunc<double>}}},
+     SpecializeArithLogFunc<double>},
+    {KernelAttr().AddInputAttr(kNumberTypeUInt64).AddInputAttr(kNumberTypeUInt64).AddOutputAttr(kNumberTypeBool),
+     SpecializeArithLogFunc<uint64_t>}}},
   {prim::kPrimGreater->name(),
    {{KernelAttr().AddInputAttr(kNumberTypeInt32).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeBool),
      SpecializeArithLogFunc<int>},
@@ -353,6 +357,117 @@ std::vector<KernelAttr> ArithmeticLogicCpuKernelMod::GetOpSupport() {
                        [](const std::pair<KernelAttr, ArithLogicCpuFuncCreator> &pair) { return pair.first; });
 
   return support_list;
+}
+
+template <typename T>
+void ArithmeticLogicComplexCPUKernelMod<T>::NotEqual(const T *input1, const T *input2, T *out) {
+  size_t input1_size = 1;
+  size_t input2_size = 2;
+
+  for (size_t i = 0; i < output_shape_.size(); i++) {
+    input1_size *= input_shape1_[i];
+    input2_size *= input_shape2_[i];
+  }
+
+  if (input_shape1_ == input_shape2_) {
+    auto task = [this, input1, input2, out](size_t start, size_t end) {
+      for (size_t i = start; i < end; i++) {
+        out[i] = NotEqual(input1[i], input2[i]);
+      }
+    };
+    ParallelLaunchAutoSearch(task, output_size_, this, &parallel_search_info_);
+  } else if (input1_size == 1) {
+    auto task = [this, input1, input2, out](size_t start, size_t end) {
+      for (size_t i = start; i < end; i++) {
+        out[i] = NotEqual(input1[0], input2[i]);
+      }
+    };
+    ParallelLaunchAutoSearch(task, output_size_, this, &parallel_search_info_);
+  } else if (input2_size == 1) {
+    auto task = [this, input1, input2, out](size_t start, size_t end) {
+      for (size_t i = start; i < end; i++) {
+        out[i] = NotEqual(input1[i], input2[0]);
+      }
+    };
+    ParallelLaunchAutoSearch(task, output_size_, this, &parallel_search_info_);
+  } else {
+    BroadcastIterator base_iter(input_shape1_, input_shape2_, output_shape_);
+    auto task = [this, input1, input2, out, &base_iter](size_t start, size_t end) {
+      auto iter = base_iter;
+      iter.SetPos(start);
+      for (size_t i = start; i < end; i++) {
+        auto x = input1[iter.GetInputPosA()];
+        auto y = input2[iter.GetInputPosB()];
+        out[i] = NotEqual(x, y);
+        iter.GenNextPos();
+      }
+    };
+    ParallelLaunchAutoSearch(task, output_size_, this, &parallel_search_info_);
+  }
+}
+
+template <typename T>
+void ArithmeticLogicComplexCPUKernelMod<T>::InitKernel(const CNodePtr &kernel_node) {
+  MS_EXCEPTION_IF_NULL(kernel_node);
+  kernel_name_ = common::AnfAlgo::GetCNodeName(kernel_node);
+  input_shape1_ = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
+  input_shape2_ = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 1);
+  output_shape_ = common::AnfAlgo::GetOutputInferShape(kernel_node, 0);
+  if (output_shape_.size() == 0) {
+    (void)output_shape_.insert(output_shape_.begin(), 1);
+  }
+
+  output_size_ = 1;
+  for (size_t i = 0; i < output_shape_.size(); ++i) {
+    output_size_ *= output_shape_[i];
+  }
+
+  op_para_.in_elements_num0_ = 1;
+  for (size_t i = 0; i < input_shape1_.size(); ++i) {
+    op_para_.in_elements_num0_ *= input_shape1_[i];
+  }
+
+  op_para_.in_elements_num1_ = 1;
+  for (size_t i = 0; i < input_shape2_.size(); ++i) {
+    op_para_.in_elements_num1_ *= input_shape2_[i];
+  }
+
+  size_t l = input_shape1_.size();
+  for (size_t i = 0; i < output_shape_.size() - l; ++i) {
+    (void)input_shape1_.insert(input_shape1_.begin(), 1);
+  }
+  l = input_shape2_.size();
+  for (size_t i = 0; i < output_shape_.size() - l; ++i) {
+    (void)input_shape2_.insert(input_shape2_.begin(), 1);
+  }
+  CPUKernelUtils::GetElementNumEveryDim(input_shape1_, &input_element_num1_);
+  CPUKernelUtils::GetElementNumEveryDim(input_shape2_, &input_element_num2_);
+  CPUKernelUtils::GetElementNumEveryDim(output_shape_, &output_element_num_);
+  InitComputeComplexFunc();
+}
+
+template <typename T>
+void ArithmeticLogicComplexCPUKernelMod<T>::InitComputeComplexFunc() {
+  static const std::unordered_map<std::string, TypeComputeFunc> arithmeticMathComplexFuncMap{
+    {prim::kPrimNotEqual->name(), &ArithmeticLogicComplexCPUKernelMod<T>::NotEqual}};
+  if (arithmeticMathComplexFuncMap.find(kernel_name_) == arithmeticMathComplexFuncMap.end()) {
+    MS_LOG(EXCEPTION) << "ArithmeticComplexCPUKernelMod does not support " << kernel_name_;
+  }
+  compute_func_ = arithmeticMathComplexFuncMap.at(kernel_name_);
+}
+
+template <typename T>
+bool ArithmeticLogicComplexCPUKernelMod<T>::Launch(const std::vector<AddressPtr> &inputs,
+                                                   const std::vector<AddressPtr> &,
+                                                   const std::vector<AddressPtr> &outputs) {
+  CHECK_KERNEL_INPUTS_NUM(inputs.size(), kInputsNum, kernel_name_);
+  CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kOutputsNum, kernel_name_);
+  auto *input1 = reinterpret_cast<T *>(inputs[0]->addr);
+  const auto *input2 = reinterpret_cast<T *>(inputs[1]->addr);
+  auto *output = reinterpret_cast<T *>(outputs[0]->addr);
+
+  compute_func_(this, input1, input2, output);
+  return true;
 }
 
 MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeCpuKernelMod, Less, []() {

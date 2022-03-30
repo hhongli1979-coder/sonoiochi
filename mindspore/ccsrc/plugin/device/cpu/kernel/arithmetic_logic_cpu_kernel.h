@@ -21,12 +21,17 @@
 #include <string>
 #include <vector>
 #include <limits>
+#include <complex>
 
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
 #include "plugin/factory/ms_factory.h"
+#include "plugin/device/cpu/kernel/nnacl/arithmetic.h"
 
 namespace mindspore {
 namespace kernel {
+using complex64 = std::complex<float>;
+using complex128 = std::complex<double>;
+
 class ArithmeticLogicCpuKernelMod : public NativeCpuKernelMod {
  public:
   ArithmeticLogicCpuKernelMod() = default;
@@ -50,6 +55,35 @@ class ArithmeticLogicCpuKernelMod : public NativeCpuKernelMod {
  private:
   std::shared_ptr<CpuKernelFunc> func_obj_;
   std::string kernel_type_{"Unknown"};
+};
+
+template <typename T>
+class ArithmeticLogicComplexCPUKernelMod : public NativeCpuKernelMod {
+ public:
+  ArithmeticLogicComplexCPUKernelMod() = default;
+  ~ArithmeticLogicComplexCPUKernelMod() override = default;
+
+  void InitKernel(const CNodePtr &kernel_node) override;
+
+  bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
+              const std::vector<AddressPtr> &outputs) override;
+
+ private:
+  void InitComputeComplexFunc();
+  void NotEqual(const T *input1, const T *input2, T *out);
+
+  using TypeComputeFunc =
+    std::function<void(ArithmeticLogicComplexCPUKernelMod *, const T *in_x, const T *in_y, T *out)>;
+  TypeComputeFunc compute_func_{nullptr};
+  size_t output_size_{1};
+  ArithmeticParameter op_para_{};
+
+  std::vector<size_t> input_shape1_;
+  std::vector<size_t> input_shape2_;
+  std::vector<size_t> input_element_num1_;
+  std::vector<size_t> input_element_num2_;
+  std::vector<size_t> output_shape_;
+  std::vector<size_t> output_element_num_;
 };
 }  // namespace kernel
 }  // namespace mindspore

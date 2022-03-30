@@ -33,7 +33,9 @@ TypePtr InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &
   std::map<std::string, TypePtr> types;
   (void)types.emplace("x", input_args[0]->BuildType());
   (void)types.emplace("y", input_args[1]->BuildType());
-  return CheckAndConvertUtils::CheckTensorTypeSame(types, common_valid_types, op_name);
+  const std::set<TypePtr> valid_types = {kFloat64, kBool,   kString, kFloat,  kFloat16, kInt16,     kInt32,
+                                         kInt8,    kUInt16, kUInt32, kUInt64, kUInt8,   kComplex64, kComplex128};
+  return CheckAndConvertUtils::CheckTensorTypeSame(types, valid_types, op_name);
 }
 }  // namespace
 
