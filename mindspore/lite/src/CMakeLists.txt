@@ -134,6 +134,35 @@ set(LITE_SRC
         ${CMAKE_CURRENT_SOURCE_DIR}/cpu_info.cc
         )
 
+if(MSLITE_ENABLE_RUNTIME_CONVERT)
+    include(${TOP_DIR}/mindspore/lite/cmake/merge.cmake)
+    if(ENABLE_SECURITY)
+        merge_files(${CORE_DIR}/ops/ ${CMAKE_BINARY_DIR}/merge/mindspore/core/ops_merge.cc "_summary.cc$")
+    else()
+        merge_files(${CORE_DIR}/ops/ ${CMAKE_BINARY_DIR}/merge/mindspore/core/ops_merge.cc "")
+    endif()
+
+    set(CORE_OPS_LIST ${CMAKE_BINARY_DIR}/merge/mindspore/core/ops_merge.cc)
+
+    file(GLOB_RECURSE CORE_ABSTRACT_SRC "${CORE_DIR}/abstract/*.cc")
+    list(APPEND CORE_OPS_LIST ${CORE_ABSTRACT_SRC})
+
+    file(GLOB_RECURSE CORE_BASE_SRC "${CORE_DIR}/base/*.cc")
+    list(APPEND CORE_OPS_LIST ${CORE_BASE_SRC})
+
+    file(GLOB_RECURSE CORE_IR_SRC "${CORE_DIR}/ir/*.cc")
+    list(APPEND CORE_OPS_LIST ${CORE_IR_SRC})
+    list(REMOVE_ITEM CORE_OPS_LIST ${CORE_DIR}/ir/cell.cc)
+
+    file(GLOB_RECURSE CORE_UTILS_SRC "${CORE_DIR}/utils/*.cc")
+    list(APPEND CORE_OPS_LIST ${CORE_UTILS_SRC})
+
+    file(GLOB_RECURSE CORE_MIND_API_SRC "${CORE_DIR}/mindapi/src/*.cc")
+    list(APPEND CORE_OPS_LIST ${CORE_MIND_API_SRC})
+
+    list(APPEND LITE_SRC ${CORE_OPS_LIST})
+endif()
+
 if(MSLITE_ENABLE_MODEL_ENCRYPTION)
     set(LITE_SRC
             ${LITE_SRC}
@@ -391,6 +420,11 @@ endif()
 
 target_link_libraries(mindspore-lite cpu_kernel_mid nnacl_mid cpu_ops_mid)
 target_link_libraries(mindspore-lite_static cpu_kernel_mid nnacl_mid cpu_ops_mid)
+
+if(MSLITE_ENABLE_RUNTIME_CONVERT)
+    target_link_libraries(mindspore-lite ${SECUREC_LIBRARY})
+    target_link_libraries(mindspore-lite_static ${SECUREC_LIBRARY})
+endif()
 
 if(MSLITE_ENABLE_MINDRT)
     target_link_libraries(mindspore-lite mindrt_mid)

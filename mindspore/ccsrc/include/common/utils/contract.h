@@ -56,7 +56,9 @@ class Ensures : public EnsuresAccess<T, R> {
     if (!R::Check(value_)) {
       LogStream contract_stream;
       contract_stream << "contract error: " << signatory.extra_info << R::Desc();
+#ifndef BUILD_LITE_INFERENCE
       LogWriter(signatory.location_info, EXCEPTION, SUBMODULE_ID, ArgumentError) ^ contract_stream;
+#endif
     }
   }
   template <class O, typename = std::enable_if_t<std::is_convertible_v<O, T>>>
