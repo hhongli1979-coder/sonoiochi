@@ -37,12 +37,17 @@ class FftsPlusManualMod : public FftsPlusKernelMod {
                                    const std::vector<AddressPtr> &outputs, uint32_t stream_id) override;
 
  protected:
-  void GetPreds(const KernelGraphPtr &ffts_subgraph, std::map<AnfNodePtr, std::set<AnfNodePtr>> &preds_map);
-  mindspore::ge::model_runner::FftsPlusTaskInfo::CtxPtr GenAicAivCtx(const CNodePtr &node, size_t ctx_idx);
+  void DumpFftsGraph(const KernelGraphPtr &ffts_subgraph) const;
+  void GenTstCtxIds(const KernelGraphPtr &ffts_graph, std::vector<CNodePtr> &thread_subtask_nods);
+  void GetPredecessors(const KernelGraphPtr &ffts_subgraph, std::map<AnfNodePtr, std::set<AnfNodePtr>> &preds_map);
+  void GetSuccessors(std::map<AnfNodePtr, std::set<size_t>> &succ_ctxs);
+  void GenTstCtxs(const std::vector<CNodePtr> &thread_subtask_nods,
+                  std::vector<ge::model_runner::FftsPlusTaskInfo::CtxPtr> &ctxs);
+  ge::model_runner::FftsPlusTaskInfo::CtxPtr GenAicAivCtx(const CNodePtr &node, size_t ctx_idx);
 
-  std::map<AnfNodePtr, size_t> node_ctx_id_map_;
+  std::map<AnfNodePtr, size_t> node_ctx_map_;
   std::map<AnfNodePtr, std::set<AnfNodePtr>> pred_nodes_;
-  std::map<AnfNodePtr, std::set<size_t>> succ_ctx_ids_;
+  std::map<AnfNodePtr, std::set<size_t>> succ_ctxs_;
 };
 
 using FftsPlusManualModPtr = std::shared_ptr<FftsPlusManualMod>;

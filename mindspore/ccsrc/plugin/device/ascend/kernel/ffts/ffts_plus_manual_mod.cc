@@ -28,7 +28,7 @@
 
 namespace mindspore {
 namespace kernel {
-using FftsPlusTaskInfo = mindspore::ge::model_runner::FftsPlusTaskInfo;
+using FftsPlusTaskInfo = ge::model_runner::FftsPlusTaskInfo;
 using FftsPlusTaskInfoPtr = std::shared_ptr<FftsPlusTaskInfo>;
 using AddressPtrList = std::vector<mindspore::kernel::AddressPtr>;
 
@@ -39,53 +39,24 @@ std::vector<TaskInfoPtr> FftsPlusManualMod::GenTask(const std::vector<AddressPtr
   MS_LOG(INFO) << "ffts plus node: " << anf_node->fullname_with_scope() << " ("
                << AnfAlgo::GetCNodePrimitive(anf_node)->name() << ")";
 
-  KernelGraphPtr ffts_subgraph = AnfAlgo::GetNodeAttr<KernelGraphPtr>(anf_node, kAttrFftsGraph);
-  MS_EXCEPTION_IF_NULL(ffts_subgraph);
+  KernelGraphPtr ffts_graph = AnfAlgo::GetNodeAttr<KernelGraphPtr>(anf_node, kAttrFftsGraph);
+  MS_EXCEPTION_IF_NULL(ffts_graph);
+  DumpFftsGraph(ffts_graph);
 
-#ifdef ENABLE_DUMP_IR
-  MS_LOG(DEBUG) << "ffts plus graph: " << ffts_subgraph->ToString();
+  std::vector<CNodePtr> thread_subtask_nods;
+  GenTstCtxIds(ffts_graph, thread_subtask_nods);
 
-  auto context_ptr = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context_ptr);
-  bool save_graphs = context_ptr->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG);
-  if (save_graphs) {
-    std::string file_name = "ffts_plus_graph_" + std::to_string(ffts_subgraph->graph_id());
-    DumpIR(file_name + ".ir", ffts_subgraph);
-    DumpIRProto(ffts_subgraph, file_name);
-  }
-#endif
-
-  auto exec_nodes = ffts_subgraph->execution_order();
-  for (size_t node_idx = 0; node_idx < exec_nodes.size(); ++node_idx) {
-    auto &node = exec_nodes[node_idx];
-    MS_EXCEPTION_IF_NULL(node);
-    node_ctx_id_map_[node] = node_idx;
-    MS_LOG(DEBUG) << "ffts plus thread subtask " << node_idx << ": " << node->fullname_with_scope();
-  }
-
-  GetPreds(ffts_subgraph, pred_nodes_);
-
-  // successor
-  size_t ready_ctx_num = 0;
-  for (const auto &[node, pred_nodes] : pred_nodes_) {
-    if (node_ctx_id_map_.find(node) == node_ctx_id_map_.end()) {
-      continue;
-    }
-
-    for (const auto &pred_node : pred_nodes) {
-      succ_ctx_ids_[pred_node].emplace(node_ctx_id_map_.at(node));
-    }
-
-    if (pred_nodes.empty()) {
-      ++ready_ctx_num;
-    }
-  }
+  GetPredecessors(ffts_graph, pred_nodes_);
+  GetSuccessors(succ_ctxs_);
 
   std::vector<FftsPlusTaskInfo::CtxPtr> ctxs;
-  for (size_t node_idx = 0; node_idx < exec_nodes.size(); ++node_idx) {
-    auto &node = exec_nodes[node_idx];
-    auto aic_aiv_ctx = GenAicAivCtx(node, node_idx);
-    ctxs.emplace_back(aic_aiv_ctx);
+  GenTstCtxs(thread_subtask_nods, ctxs);
+
+  size_t ready_ctx_num = 0;
+  for (const auto &pred : pred_nodes_) {
+    if (pred.second.empty()) {
+      ++ready_ctx_num;
+    }
   }
 
   rtFftsPlusSqe_t sqe;
@@ -96,16 +67,44 @@ std::vector<TaskInfoPtr> FftsPlusManualMod::GenTask(const std::vector<AddressPtr
   sqe.fftsType = RT_FFTS_PLUS_TYPE;
 
   FftsPlusTaskInfoPtr task_info_ptr =
-    std::make_shared<ge::model_runner::FftsPlusTaskInfo>(unique_name_, stream_id, sqe, ctxs, NeedDump());
+    std::make_shared<FftsPlusTaskInfo>(unique_name_, stream_id, sqe, ctxs, NeedDump());
   MS_EXCEPTION_IF_NULL(task_info_ptr);
   DumpFftsPlusTaskInfo(*task_info_ptr);
 
   return {task_info_ptr};
 }
 
-void FftsPlusManualMod::GetPreds(const KernelGraphPtr &ffts_subgraph,
-                                 std::map<AnfNodePtr, std::set<AnfNodePtr>> &preds_map) {
-  auto all_nodes = TopoSort(ffts_subgraph->get_return());
+void FftsPlusManualMod::DumpFftsGraph(const KernelGraphPtr &ffts_graph) const {
+#ifdef ENABLE_DUMP_IR
+  MS_LOG(DEBUG) << "ffts plus graph: " << ffts_graph->ToString();
+
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  bool save_graphs = context_ptr->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG);
+  if (save_graphs) {
+    std::string file_name = "ffts_plus_graph_" + std::to_string(ffts_graph->graph_id());
+    DumpIR(file_name + ".ir", ffts_graph);
+    DumpIRProto(ffts_graph, file_name);
+  }
+#endif
+}
+
+void FftsPlusManualMod::GenTstCtxIds(const KernelGraphPtr &ffts_graph, vector<CNodePtr> &thread_subtask_nods) {
+  auto &exec_nodes = ffts_graph->execution_order();
+  for (size_t node_idx = 0; node_idx < exec_nodes.size(); ++node_idx) {
+    auto &node = exec_nodes[node_idx];
+    MS_EXCEPTION_IF_NULL(node);
+    if (!AnfAlgo::IsNonTaskOp(node)) {
+      thread_subtask_nods.emplace_back(node);
+      node_ctx_map_[node] = node_idx;
+      MS_LOG(DEBUG) << "ffts plus thread subtask " << node_idx << ": " << node->fullname_with_scope();
+    }
+  }
+}
+
+void FftsPlusManualMod::GetPredecessors(const KernelGraphPtr &ffts_graph,
+                                        std::map<AnfNodePtr, std::set<AnfNodePtr>> &preds_map) {
+  auto all_nodes = TopoSort(ffts_graph->get_return());
   for (auto &node : all_nodes) {
     if (!node->isa<CNode>()) {
       continue;
@@ -129,7 +128,7 @@ void FftsPlusManualMod::GetPreds(const KernelGraphPtr &ffts_subgraph,
       AnfNodePtr pred_node = AnfAlgo::GetInputNode(cnode, input_idx);
       MS_EXCEPTION_IF_NULL(pred_node);
 
-      if (node_ctx_id_map_.find(pred_node) != node_ctx_id_map_.end()) {
+      if (node_ctx_map_.find(pred_node) != node_ctx_map_.end()) {
         pred_nodes.emplace(pred_node);
       } else {
         pred_nodes.insert(preds_map[pred_node].begin(), preds_map[pred_node].end());
@@ -157,6 +156,27 @@ void FftsPlusManualMod::GetPreds(const KernelGraphPtr &ffts_subgraph,
     MS_LOG(DEBUG) << "new preds of " << node_name << ":" << new_pred_str;
 
     preds_map[node] = new_preds;
+  }
+}
+
+void FftsPlusManualMod::GetSuccessors(std::map<AnfNodePtr, std::set<size_t>> &succ_ctxs) {
+  for (const auto &[node, pred_nodes] : pred_nodes_) {
+    if (node_ctx_map_.find(node) == node_ctx_map_.end()) {
+      continue;
+    }
+
+    for (const auto &pred_node : pred_nodes) {
+      succ_ctxs[pred_node].emplace(node_ctx_map_.at(node));
+    }
+  }
+}
+
+void FftsPlusManualMod::GenTstCtxs(const vector<CNodePtr> &thread_subtask_nods,
+                                   vector<FftsPlusTaskInfo::CtxPtr> &ctxs) {
+  for (size_t node_idx = 0; node_idx < thread_subtask_nods.size(); ++node_idx) {
+    auto &node = thread_subtask_nods[node_idx];
+    auto aic_aiv_ctx = GenAicAivCtx(node, node_idx);
+    ctxs.emplace_back(aic_aiv_ctx);
   }
 }
 
@@ -204,7 +224,7 @@ FftsPlusTaskInfo::CtxPtr FftsPlusManualMod::GenAicAivCtx(const CNodePtr &node, s
   rt_ctx.predCntInit = pred_nodes_[node].size();
   rt_ctx.predCnt = rt_ctx.predCntInit;
 
-  const auto &succ_ctx_ids = succ_ctx_ids_[node];
+  const auto &succ_ctx_ids = succ_ctxs_[node];
   rt_ctx.successorNum = succ_ctx_ids.size();
   if (rt_ctx.successorNum > RT_CTX_SUCCESSOR_NUM) {
     MS_LOG(EXCEPTION) << "The number of successor nodes of node " << node->fullname_with_scope()
