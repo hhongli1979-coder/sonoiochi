@@ -110,12 +110,12 @@ bool KernelInfo::SetWorkspaceAddr(const DeviceAddressPtr &output_address, size_t
 
 bool KernelInfo::SetSomasOutputOffsetAndAlignedSize(const std::pair<size_t, size_t> &offset, size_t index) {
   if (somas_output_offset_aligned_size_list_.empty()) {
-    // parameter and valuenode
+    // parameter and value node
     if (kernel_mod_ == nullptr) {
       somas_output_offset_aligned_size_list_.emplace_back(std::make_pair(0, 0));
     } else {
       // set cnode
-      for (size_t i = 0; i < kernel_mod_->GetWorkspaceSizeList().size(); i++) {
+      for (size_t i = 0; i < kernel_mod_->GetOutputSizeList().size(); i++) {
         somas_output_offset_aligned_size_list_.emplace_back(std::make_pair(0, 0));
       }
     }

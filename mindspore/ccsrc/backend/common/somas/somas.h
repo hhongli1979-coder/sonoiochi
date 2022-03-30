@@ -140,6 +140,7 @@ class Somas {
   void CommunicationNodeProcess(const session::KernelGraph *graph);
 
   void ComputeConflictMatrix();
+  void ComputeBasicMatrix();
 
   bool Solve(const session::KernelGraph *graph);
 
@@ -161,14 +162,14 @@ class Somas {
                                    const vector<DynamicBitSet> &nodes_dependency,
                                    std::vector<DynamicBitSet> *tensor_relation) const;
   void UpdateTensorDestinations();
-  void UpdateRefTensorsConflict();
+  void UpdateUnionTensorsConflict();
   void UpdateRefOverlapTensorsConflicts();
-  void UpdateRefTensorsOffset();
+  void UpdateUnionTensorsOffset();
   void UpdateContiguousTensorsOffset(const std::map<size_t, size_t> &contiguous_ref_list_map);
   void DumpParameters(std::ostringstream &oss) const;
   void DumpTensors(std::ostringstream &oss) const;
   void DumpNodes(std::ostringstream &oss) const;
-  std::map<size_t, size_t> GetContiguousListContainRefTensor();
+  void GetContiguousListContainUnionTensor();
   std::map<size_t, size_t> GetRefTensorsInContiguousList();
   bool SaveSomasResult(const session::KernelGraph *graph);
   bool VerifySomasResult(const session::KernelGraph *graph, const nlohmann::json &somas_json) const;
@@ -183,7 +184,7 @@ class Somas {
   bool CommonSpecNodeProcess(const KernelGraph *graph);
   std::pair<size_t, size_t> GetNodeOutputOffsetAndAlignedSize(const AnfNodePtr &node, size_t index) const;
   std::pair<size_t, size_t> GetNodeWorkSpaceOffsetAndAlignedSize(const AnfNodePtr &node, size_t index) const;
-  bool SaveSomasResultToGraph(session::KernelGraph *graph);
+  bool UpdateSomasResultToGraph(session::KernelGraph *graph);
 
  protected:
   std::vector<SomasParameterPtr> parameters_list_;
@@ -198,9 +199,13 @@ class Somas {
 
   std::vector<vector<size_t>> union_tensors_list_;
   std::vector<vector<size_t>> contiguous_tensors_list_;
+  std::vector<vector<size_t>> processed_contiguous_tensors_list_;
+  // key: contiguous list index with first union tensor; value: contiguous list index with other union tensor
+  std::map<size_t, size_t> contiguous_list_with_ref_index_map_;
   void AddControlTensor(SomasNodePtr from, SomasNodePtr to);
   void AddControlTensorFromExecOrder(const KernelGraph *graph);
   void GraphOutputProcess(const session::KernelGraph *graph);
+  void UpdateContiguousTensorList();
 };
 }  // namespace somas
 }  // namespace mindspore

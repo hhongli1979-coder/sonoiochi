@@ -454,8 +454,8 @@ class BACKEND_EXPORT KernelGraph : public FuncGraph {
   void set_front_outputs(const AnfNodePtrList &outputs) { front_outputs_ = outputs; }
 
   // somas total memory size
-  uint64_t somas_total_mem_size() const { return somas_total_mem_size_; }
-  void SetSomasTotalMemSize(uint64_t size) { somas_total_mem_size_ = size; }
+  size_t somas_total_mem_size() const { return somas_total_mem_size_; }
+  void SetSomasTotalMemSize(size_t size) { somas_total_mem_size_ = size; }
   // somas tensor address list operation
   device::DeviceAddressPtrList GetSomasDeviceMemoryList() const { return somas_device_address_list_; }
   void ReleaseSomasDeviceMemory() { somas_device_address_list_.clear(); }
@@ -488,7 +488,7 @@ class BACKEND_EXPORT KernelGraph : public FuncGraph {
   std::shared_ptr<std::vector<AnfNodePtr>> inputs_;
   std::vector<AnfNodePtr> child_graph_result_;
   std::vector<CNodePtr> execution_order_;
-  uint64_t somas_total_mem_size_;
+  size_t somas_total_mem_size_{0};
   std::vector<CNodePtr> mem_reuse_exec_order_;
   device::DeviceAddressPtrList somas_device_address_list_;
   uint32_t graph_id_;

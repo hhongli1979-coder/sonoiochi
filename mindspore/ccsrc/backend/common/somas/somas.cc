@@ -108,8 +108,8 @@ bool Somas::Assign(session::KernelGraph *graph) {
   if (enable_cache_) {
     ret = LoadSomasCache(graph);
     if (ret) {
-      SaveSomasResultToGraph(graph);
       GenGraphStatisticInfo();
+      UpdateSomasResultToGraph(graph);
       return ret;
     }
   }
@@ -123,12 +123,13 @@ bool Somas::Assign(session::KernelGraph *graph) {
   if (!ret) {
     MS_LOG(EXCEPTION) << "Somas Assign Failed.";
   }
-  GenGraphStatisticInfo();
-  SaveSomasResultToGraph(graph);
 
+  GenGraphStatisticInfo();
   if (enable_cache_) {
     SaveSomasResult(graph);
   }
+
+  UpdateSomasResultToGraph(graph);
 
   MS_LOG(INFO) << "Somas Allocate end.";
   return ret;
@@ -256,7 +257,7 @@ bool Somas::SaveSomasResult(const session::KernelGraph *graph) {
   return true;
 }
 
-bool Somas::SaveSomasResultToGraph(session::KernelGraph *graph) {
+bool Somas::UpdateSomasResultToGraph(session::KernelGraph *graph) {
   auto &execution_nodes = graph->execution_order();
   for (auto &node : execution_nodes) {
     auto kernel_mod = AnfAlgo::GetKernelMod(node);
@@ -265,6 +266,7 @@ bool Somas::SaveSomasResultToGraph(session::KernelGraph *graph) {
       auto offset_aligned_size = GetNodeOutputOffsetAndAlignedSize(node, i);
       AnfAlgo::SetSomasOutputOffsetAndAlignedSize(offset_aligned_size, i, node.get());
     }
+
     for (size_t i = 0; i < kernel_mod->GetWorkspaceSizeList().size(); ++i) {
       auto offset_aligned_size = GetNodeWorkSpaceOffsetAndAlignedSize(node, i);
       AnfAlgo::SetSomasWorkspaceOffsetAndAlignedSize(offset_aligned_size, i, node.get());
@@ -434,7 +436,7 @@ bool Somas::InitSomasModel(const session::KernelGraph *graph) {
   DumpSomasModelInfo("somas_device_spec_node_process", graph->graph_id());
 
   UnReuseNodeProcess(graph);
-
+  UpdateContiguousTensorList();
   if (tensors_list_.empty()) {
     MS_LOG(INFO) << "No Tensor from graph " << graph->graph_id();
     return true;
@@ -1099,12 +1101,9 @@ void Somas::CommunicationNodeProcess(const session::KernelGraph *graph) {
   }
 }
 
-void Somas::ComputeConflictMatrix() {
-  if (tensors_list_.empty()) {
-    MS_LOG(INFO) << "No Tensor for Conflict computing";
-    return;
-  }
+bool Somas::NodeSort(const SomasNodePtr &node1, const SomasNodePtr &node2) { return node1->GetId() < node2->GetId(); }
 
+void Somas::ComputeBasicMatrix() {
   MS_LOG(INFO) << "Start Conflict Computing (Bitset Model)";
   auto start_conflict = std::chrono::system_clock::now();
   std::sort(nodes_list_.begin(), nodes_list_.end(), NodeSort);
@@ -1162,10 +1161,60 @@ void Somas::ComputeConflictMatrix() {
 
     common::ThreadPool::GetInstance().SyncRun(tasks);
   }
-  MS_LOG(INFO) << "End Tensor Relation Computing";
+
   auto end_conflict = std::chrono::system_clock::now();
-  MS_LOG(INFO) << "End Conflict Computing (Bitset Model)(time taken "
+  MS_LOG(INFO) << "End Basic Conflict Computing (Bitset Model)(time taken "
                << std::chrono::duration_cast<std::chrono::milliseconds>(end_conflict - start_conflict).count() << "ms)";
+}
+
+void Somas::ComputeConflictMatrix() {
+  if (tensors_list_.empty()) {
+    MS_LOG(INFO) << "No Tensor for Conflict computing";
+    return;
+  }
+  ComputeBasicMatrix();
+  UpdateUnionTensorsConflict();
+  // @todo update semi-lifelong
+  UpdateRefOverlapTensorsConflicts();
+}
+
+void Somas::UpdateContiguousTensorList() {
+  processed_contiguous_tensors_list_.clear();
+  processed_contiguous_tensors_list_.insert(processed_contiguous_tensors_list_.end(), contiguous_tensors_list_.begin(),
+                                            contiguous_tensors_list_.end());
+  std::set<std::vector<size_t>> contiguous_tensors_list_to_remove;
+
+  GetContiguousListContainUnionTensor();
+  for (auto ref_list_pair : contiguous_list_with_ref_index_map_) {
+    contiguous_tensors_list_to_remove.insert(contiguous_tensors_list_[ref_list_pair.second]);
+  }
+
+  // remove the contiguous list which all tensors' align size is 0
+  for (auto contiguous_list : contiguous_tensors_list_) {
+    bool all_outputs = true;
+    for (auto tensor_id : contiguous_list) {
+      auto tensor = tensors_list_[tensor_id];
+      MS_EXCEPTION_IF_NULL(tensor);
+      if (tensor->aligned_size_ != 0) {
+        all_outputs = false;
+        break;
+      }
+    }
+
+    if (all_outputs) {
+      contiguous_tensors_list_to_remove.insert(contiguous_list);
+    }
+  }
+
+  for (auto contiguous_list : contiguous_tensors_list_to_remove) {
+    auto iterator =
+      std::find(processed_contiguous_tensors_list_.begin(), processed_contiguous_tensors_list_.end(), contiguous_list);
+    if (iterator != processed_contiguous_tensors_list_.end()) {
+      processed_contiguous_tensors_list_.erase(iterator);
+    } else {
+      MS_LOG(WARNING) << "Could not find contiguous list to remove for ref";
+    }
+  }
 }
 
 void Somas::UpdateTensorDestinations() {
@@ -1249,64 +1298,21 @@ void Somas::ComputeOneTensorConflicts(const std::shared_ptr<SomasTensor> &calc_t
   }
 }
 
-bool Somas::NodeSort(const SomasNodePtr &node1, const SomasNodePtr &node2) { return node1->GetId() < node2->GetId(); }
-
 bool Somas::Solve(const session::KernelGraph *graph) {
-  MS_LOG(DEBUG) << "Somas Assign start...";
+  MS_LOG(INFO) << "Somas Assign start...";
   if (tensors_list_.empty()) {
     MS_LOG(INFO) << "No Tensor for Assigner";
     return true;
   }
 
-  // Ref Node Preprocessing
-  UpdateRefTensorsConflict();
-  std::map<size_t, size_t> contiguous_list_with_ref_index_map = GetContiguousListContainRefTensor();
-  vector<vector<size_t>> contiguous_tensors_list_removed = contiguous_tensors_list_;
-  std::set<vector<size_t>> contiguous_tensors_list_to_remove;
-  for (auto ref_list_pair : contiguous_list_with_ref_index_map) {
-    contiguous_tensors_list_to_remove.insert(contiguous_tensors_list_[ref_list_pair.second]);
-  }
-
-  // remove the contiguous list which all tensors' align size is 0
-  for (auto contiguous_list : contiguous_tensors_list_) {
-    bool all_outputs = true;
-    for (auto tensor_id : contiguous_list) {
-      auto tensor = tensors_list_[tensor_id];
-      MS_EXCEPTION_IF_NULL(tensor);
-      if (tensor->aligned_size_ != 0) {
-        all_outputs = false;
-        break;
-      }
-    }
-
-    if (all_outputs) {
-      contiguous_tensors_list_to_remove.insert(contiguous_list);
-    }
-  }
-
-  for (auto contiguous_list : contiguous_tensors_list_to_remove) {
-    auto iterator =
-      std::find(contiguous_tensors_list_removed.begin(), contiguous_tensors_list_removed.end(), contiguous_list);
-    if (iterator != contiguous_tensors_list_removed.end()) {
-      contiguous_tensors_list_removed.erase(iterator);
-    } else {
-      MS_LOG(WARNING) << "Could not find contiguous list to remove for ref";
-    }
-  }
-  MS_LOG(INFO) << "End Solving Preprocessing for Ref Node";
-  UpdateRefOverlapTensorsConflicts();
-
-#ifdef SOMAS_DEBUG
-  // Compute number of constraints for each tensor
+  // Compute number of constraints for each tensor which will used in solver
   auto tensors_num = tensors_list_.size();
   for (auto tensor1 : tensors_list_) {
     auto ones_num = reuse_matrix_[tensor1->GetId()].CountOnesNum();
     tensor1->num_constraints_ = tensors_num - ones_num;
   }
-#endif
 
   // Prepare solver info
-  MS_LOG(INFO) << "Start Loop to create solver info";
   for (auto tensor : tensors_list_) {
     MS_EXCEPTION_IF_NULL(tensor);
     if (tensor->GetSolverTensorDesc() != nullptr) {
@@ -1314,7 +1320,6 @@ bool Somas::Solve(const session::KernelGraph *graph) {
       (void)solver_tensor_desc_map_.emplace(pSolverTensor->index_, pSolverTensor);
     }
   }
-  MS_LOG(INFO) << "End Loop to create solver info";
 
   MS_LOG(INFO) << "Start Solving";
   if (solver_tensor_desc_map_.empty()) {
@@ -1324,7 +1329,7 @@ bool Somas::Solve(const session::KernelGraph *graph) {
 
   somas_solver_ = std::make_shared<SomasSolverPre>();
   auto status =
-    somas_solver_->Solving(graph, &solver_tensor_desc_map_, &reuse_matrix_, contiguous_tensors_list_removed, false);
+    somas_solver_->Solving(graph, &solver_tensor_desc_map_, &reuse_matrix_, processed_contiguous_tensors_list_, false);
   MS_LOG(INFO) << "End Solving";
   if (status != SUCCESS) {
     GenGraphStatisticInfo();
@@ -1337,20 +1342,19 @@ bool Somas::Solve(const session::KernelGraph *graph) {
     tensor->SetOffset();
   }
 
-  UpdateRefTensorsOffset();
-  UpdateContiguousTensorsOffset(contiguous_list_with_ref_index_map);
+  UpdateUnionTensorsOffset();
+  UpdateContiguousTensorsOffset(contiguous_list_with_ref_index_map_);
 
-  // Set mem_offset_ value by solver result
   mem_offset_ = static_cast<size_t>(somas_solver_->GetMaxOffset());
   DumpSomasModelInfo("somas_tensor_offset", graph->graph_id());
 
-  MS_LOG(DEBUG) << "Somas Assign end.";
+  MS_LOG(INFO) << "Somas Assign end.";
   return true;
 }
 
-std::map<size_t, size_t> Somas::GetContiguousListContainRefTensor() {
-  // key: contiguous list index with ref node input; value: contiguous list index with ref node output
-  std::map<size_t, size_t> contiguous_list_with_ref_index_map;
+void Somas::GetContiguousListContainUnionTensor() {
+  // key: contiguous list index with first union tensor; value: contiguous list index with other union tensor
+  contiguous_list_with_ref_index_map_.clear();
   std::map<size_t, size_t> ref_tensors_in_contiguous_map = GetRefTensorsInContiguousList();
   std::map<size_t, std::map<size_t, std::set<size_t>>> contiguous_ref_list_error_check_map;
   for (auto ref_pair : ref_tensors_in_contiguous_map) {
@@ -1389,9 +1393,9 @@ std::map<size_t, size_t> Somas::GetContiguousListContainRefTensor() {
     if (!found_second) {
       MS_LOG(WARNING) << "Contiguous ref tensor " << ref_second << " not found in any contiguous list";
     }
-    if (contiguous_list_with_ref_index_map.find(index_first) == contiguous_list_with_ref_index_map.end() ||
-        contiguous_list_with_ref_index_map[index_first] == index_second) {
-      contiguous_list_with_ref_index_map[index_first] = index_second;
+    if (contiguous_list_with_ref_index_map_.find(index_first) == contiguous_list_with_ref_index_map_.end() ||
+        contiguous_list_with_ref_index_map_[index_first] == index_second) {
+      contiguous_list_with_ref_index_map_[index_first] = index_second;
       // Checking for error cases
       if (index_in_list_first != index_in_list_second) {
         MS_LOG(WARNING) << "Inconsistency in contiguous ref: tensor " << ref_first << " in position "
@@ -1401,7 +1405,7 @@ std::map<size_t, size_t> Somas::GetContiguousListContainRefTensor() {
       contiguous_ref_list_error_check_map[index_first][index_second].insert(index_in_list_first);
     } else {
       MS_LOG(WARNING) << "Contiguous list " << index_first << " associated (ref node) with two other contiguous lists: "
-                      << contiguous_list_with_ref_index_map[index_first] << " and " << index_second;
+                      << contiguous_list_with_ref_index_map_[index_first] << " and " << index_second;
     }
   }
 
@@ -1422,7 +1426,6 @@ std::map<size_t, size_t> Somas::GetContiguousListContainRefTensor() {
       }
     }
   }
-  return contiguous_list_with_ref_index_map;
 }
 
 std::map<size_t, size_t> Somas::GetRefTensorsInContiguousList() {
@@ -1465,9 +1468,7 @@ void Somas::UpdateContiguousTensorsOffset(const std::map<size_t, size_t> &contig
   }
 }
 
-void Somas::UpdateRefTensorsOffset() {
-  // Ref Node Postprocessing
-  MS_LOG(INFO) << "\nStart Solving Postprocessing for Ref Node";
+void Somas::UpdateUnionTensorsOffset() {
   // Set offset for rest of ref node list (ignored by solver due to ref node preprocessing)
   for (auto ref_node_list : union_tensors_list_) {
     for (size_t i = 1; i < ref_node_list.size(); ++i) {
@@ -1492,15 +1493,12 @@ void Somas::UpdateRefOverlapTensorsConflicts() {
   MS_LOG(INFO) << "End Solving Preprocessing for Ref Overlap";
 }
 
-void Somas::UpdateRefTensorsConflict() {
+void Somas::UpdateUnionTensorsConflict() {
   // Keep all constraints for first tensor in list
-  for (auto ref_node_list : union_tensors_list_) {
-    size_t tid_0 = ref_node_list[0];
+  for (auto union_node_list : union_tensors_list_) {
+    size_t tid_0 = union_node_list[0];
     for (SomasTensorPtr tensor : tensors_list_) {
-      if (reuse_matrix_[tid_0].IsBitTrue(tensor->GetId()) == false) {
-        continue;
-      }
-      for (size_t tid : ref_node_list) {
+      for (size_t tid : union_node_list) {
         if (reuse_matrix_[tid].IsBitTrue(tensor->GetId()) == false) {
           reuse_matrix_[tid_0].SetBitFalse(tensor->GetId());
           reuse_matrix_[tensor->GetId()].SetBitFalse(tid_0);
@@ -1509,9 +1507,9 @@ void Somas::UpdateRefTensorsConflict() {
       }
     }
     // Set rest to size 0, so that solver ignores them (if not contiguous)
-    for (size_t i = 1; i < ref_node_list.size(); ++i) {
-      if (!tensors_map_[ref_node_list[i]]->contiguous_) {
-        tensors_map_[ref_node_list[i]]->aligned_size_ = 0;
+    for (size_t i = 1; i < union_node_list.size(); ++i) {
+      if (!tensors_map_[union_node_list[i]]->contiguous_) {
+        tensors_map_[union_node_list[i]]->aligned_size_ = 0;
       }
     }
   }
@@ -1918,7 +1916,7 @@ std::pair<size_t, size_t> Somas::GetNodeOutputOffsetAndAlignedSize(const AnfNode
     MS_EXCEPTION_IF_NULL(somas_node);
     if (index >= somas_node->output_tensors_.size()) {
       MS_LOG(EXCEPTION) << "index:[" << index << "] is larger than it's output size:["
-                        << somas_node->output_tensors_.size() << "]";
+                        << somas_node->output_tensors_.size() << "] for node " << node->fullname_with_scope();
     }
     auto output_tensor = somas_node->output_tensors_[index];
     offset_aligned_size.first = output_tensor->offset_;
@@ -1939,7 +1937,7 @@ std::pair<size_t, size_t> Somas::GetNodeWorkSpaceOffsetAndAlignedSize(const AnfN
     MS_EXCEPTION_IF_NULL(somas_node);
     if (index >= somas_node->workspace_tensors_.size()) {
       MS_LOG(EXCEPTION) << "index:[" << index << "] is larger than it's workspace size:["
-                        << somas_node->workspace_tensors_.size() << "]";
+                        << somas_node->workspace_tensors_.size() << "] for node " << node->fullname_with_scope();
     }
     auto workspace_tensor = somas_node->workspace_tensors_[index];
     offset_aligned_size.first = workspace_tensor->offset_;
