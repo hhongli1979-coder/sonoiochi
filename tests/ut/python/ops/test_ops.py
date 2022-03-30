@@ -1122,6 +1122,18 @@ test_case_math_ops = [
         'desc_inputs': [Tensor(np.array([0, 0, 1, -1, 1, 1, 1]), mstype.int16),
                         Tensor(np.array([0, 1, 1, -1, -1, 2, 3]), mstype.int16)],
         'skip': ['backward']}),
+    ('Real', {
+        'block': P.Real(),
+        'desc_inputs': [[1, 2, 3, 4]],
+        'desc_bprop': [[1, 2, 3, 4]]}),
+    ('Imag', {
+        'block': P.Imag(),
+        'desc_inputs': [[1, 2, 3, 4]],
+        'desc_bprop': [[1, 2, 3, 4]]}),
+    ('Complex', {
+        'block': P.Complex(),
+        'desc_inputs': [[1, 3, 4, 4], [1, 2, 3, 4]],
+        'desc_bprop': [[1, 3, 4, 4]]}),
     ('BitwiseXor_1', {
         'block': P.BitwiseXor(),
         'desc_inputs': [Tensor(np.array([[1, 2, 3], [-1, -2, -3]]), mstype.int16),

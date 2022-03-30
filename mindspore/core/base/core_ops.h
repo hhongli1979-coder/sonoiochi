@@ -88,6 +88,7 @@ constexpr auto kSquare = "Square";
 constexpr auto kRealInner = "RealInner";
 constexpr auto kReal = "Real";
 constexpr auto kImag = "Imag";
+constexpr auto kComplex = "Complex";
 constexpr auto kConj = "Conj";
 constexpr auto kGer = "Ger";
 

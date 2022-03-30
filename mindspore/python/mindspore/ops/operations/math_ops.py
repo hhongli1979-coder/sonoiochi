@@ -5793,7 +5793,7 @@ class Conj(PrimitiveWithInfer):
         self.init_prim_io_names(inputs=['input'], outputs=['output'])
 
 
-class Real(PrimitiveWithInfer):
+class Real(Primitive):
     """
     Returns a Tensor that is the real part of the input.
     If input is real, it is returned unchanged.
@@ -5822,6 +5822,7 @@ class Real(PrimitiveWithInfer):
     def __init__(self):
         """Initialize Real"""
         self.init_prim_io_names(inputs=['input'], outputs=['output'])
+        self.add_prim_attr("cust_aicpu", self.name)
 
 
 class Complex(Primitive):
@@ -5854,10 +5855,11 @@ class Complex(Primitive):
     @prim_attr_register
     def __init__(self):
         """Initialize Complex"""
-        self.init_prim_io_names(inputs=['input_real', 'input_imag'], outputs=['output'])
+        self.init_prim_io_names(inputs=['real', 'imag'], outputs=['output'])
+        self.add_prim_attr("cust_aicpu", self.name)
 
 
-class Imag(PrimitiveWithInfer):
+class Imag(Primitive):
     """
     Returns a new tensor containing imaginary value of the input.
     If input is real, it is returned zeros.
@@ -5886,6 +5888,7 @@ class Imag(PrimitiveWithInfer):
     def __init__(self):
         """Initialize Imag"""
         self.init_prim_io_names(inputs=['input'], outputs=['output'])
+        self.add_prim_attr("cust_aicpu", self.name)
 
 
 class Trunc(Primitive):
