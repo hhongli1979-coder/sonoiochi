@@ -5103,22 +5103,75 @@ class KLDivLoss(PrimitiveWithInfer):
     @prim_attr_register
     def __init__(self, reduction='mean'):
         """Initialize KLDivLoss."""
+        self.add_prim_attr("cust_aicpu", "KLDiv")
         self.reduction = validator.check_string(reduction, ['none', 'mean', 'sum'], 'reduction', self.name)
 
-    def infer_shape(self, x_shape, y_shape):
-        validator.check('x_shape', x_shape, 'y_shape', y_shape, Rel.EQ, self.name)
-        if self.reduction in ('mean', 'sum'):
-            shape = []
-        else:
-            shape = x_shape
-        return shape
 
-    def infer_dtype(self, x_type, y_type):
-        args = {'x': x_type, 'y': y_type}
-        valid_dtypes = (mstype.float16, mstype.float32)
-        validator.check_tensors_dtypes_same_and_valid(args, valid_dtypes, self.name)
-        return x_type
+class KlDivLossGrad(PrimitiveWithInfer):
+    r"""
+    Computes the Kullback-Leibler divergence between the logits and the labels.
 
+    The updating formulas of KLDivLoss algorithm are as follows,
+
+    .. math::
+        L = \{l_1,\dots,l_N\}^\top, \quad
+        l_n = y_n \cdot (\log y_n - x_n)
+
+    Then,
+
+    .. math::
+        \ell(x, y) = \begin{cases}
+        L, & \text{if reduction} = \text{'none';}\\
+        \operatorname{mean}(L), & \text{if reduction} = \text{'mean';}\\
+        \operatorname{sum}(L),  & \text{if reduction} = \text{'sum'.}
+        \end{cases}
+
+    where :math:`x` represents `logits`.
+    :math:`y` represents `labels`.
+    :math:`\ell(x, y)` represents `output`.
+
+    Args:
+        reduction (str): Specifies the reduction to be applied to the output.
+            Its value must be one of 'none', 'mean' or 'sum'. Default: 'mean'.
+
+    Inputs:
+        - **logits** (Tensor) - The input Tensor. The data type must be float32.
+        - **labels** (Tensor) - The label Tensor which has the same shape and data type as `logits`.
+
+    Outputs:
+        Tensor or Scalar, if `reduction` is 'none', then output is a tensor and has the same shape as `logits`.
+        Otherwise it is a scalar.
+
+    Raises:
+        TypeError: If `reduction` is not a str.
+        TypeError: If neither `logits` nor `labels` is a Tensor.
+        TypeError: If dtype of `logits` or `labels` is not float32.
+
+    Supported Platforms:
+        ``GPU``
+
+    Examples:
+        >>> class Net(nn.Cell):
+        ...     def __init__(self):
+        ...         super(Net, self).__init__()
+        ...         self.kldiv_loss = ops.KLDivLoss()
+        ...     def construct(self, logits, labels):
+        ...         result = self.kldiv_loss(logits, labels)
+        ...         return result
+        ...
+        >>> net = Net()
+        >>> logits = Tensor(np.array([0.2, 0.7, 0.1]), mindspore.float32)
+        >>> labels = Tensor(np.array([0., 1., 0.]), mindspore.float32)
+        >>> output = net(logits, labels)
+        >>> print(output)
+        -0.23333333
+    """
+
+    @prim_attr_register
+    def __init__(self, reduction='mean'):
+        """Initialize KlDivLossGrad."""
+        self.add_prim_attr("cust_aicpu", "KlDivLossGrad")
+        self.reduction = validator.check_string(reduction, ['none', 'mean', 'sum'], 'reduction', self.name)
 
 class BinaryCrossEntropy(Primitive):
     r"""
