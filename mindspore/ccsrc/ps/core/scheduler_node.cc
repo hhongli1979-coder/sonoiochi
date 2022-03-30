@@ -300,9 +300,16 @@ void SchedulerNode::ProcessRegister(const std::shared_ptr<TcpServer> &server,
 
   if (node_manager_.IsAllNodesRegistered()) {
     if (!node_manager_.IsAllNodesAlive()) {
-      MS_LOG(ERROR) << "Do not broadcast nodes info because some server nodes are not alive.";
+      MS_LOG(ERROR)
+        << "Do not broadcast nodes info because some server nodes are not alive, and cluster will exit later.";
       return;
     }
+    if (!node_manager_.VerifyClusterNodesParam()) {
+      MS_LOG(ERROR) << "Do not broadcast nodes info because some server nodes info are not inconsistent, and cluster "
+                       "will exit later.";
+      return;
+    }
+
     is_ready_ = true;
     MS_LOG(INFO) << "There are " << node_manager_.worker_num() << " workers and " << node_manager_.server_num()
                  << " servers registered to scheduer, so the scheduler send meta data to worker/server.";
@@ -609,7 +616,7 @@ void SchedulerNode::StartUpdateClusterStateTimer() {
         node_manager_.UpdateClusterState(ClusterState::CLUSTER_EXIT);
       }
       std::this_thread::sleep_for(std::chrono::seconds(PSContext::instance()->cluster_config().heartbeat_interval));
-      node_manager_.UpdateCluster();
+      node_manager_.UpdateCluster(is_ready_);
 
       if (node_manager_.GetClusterState() == ClusterState::CLUSTER_EXIT) {
         std::this_thread::sleep_for(
@@ -1207,8 +1214,16 @@ void SchedulerNode::ProcessDisableFLS(const std::shared_ptr<HttpMessageHandler> 
 
 RequestProcessResult SchedulerNode::CheckIfClusterReady() {
   RequestProcessResult result(RequestProcessResultCode::kSuccess);
-  if (node_manager_.GetClusterState() != ClusterState::CLUSTER_READY || CheckIfNodeDisconnected()) {
+  if (node_manager_.GetClusterState() != ClusterState::CLUSTER_READY) {
     std::string message = "The cluster is not ready.";
+    ERROR_STATUS(result, RequestProcessResultCode::kSystemError, message);
+    return result;
+  }
+
+  if (CheckIfNodeDisconnected()) {
+    std::string message =
+      "The Scheduler's connections are not equal with total node num, Maybe this is because some server nodes are drop "
+      "out or scale in nodes has not been recycled.";
     ERROR_STATUS(result, RequestProcessResultCode::kSystemError, message);
     return result;
   }
