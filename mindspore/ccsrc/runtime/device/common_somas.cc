@@ -85,7 +85,6 @@ void CommonSomas::InitSomasEventInfos() {
     event_map_[event_id] = std::make_pair(send_recv.first, send_recv.second);
   }
 
-  auto tensor_index = tensors_list_.size();
   for (auto &event : event_map_) {
     std::pair<CNodePtr, CNodePtr> send_recv_pair = event.second;
     auto send_iter = nodes_map_.find(send_recv_pair.first.get());

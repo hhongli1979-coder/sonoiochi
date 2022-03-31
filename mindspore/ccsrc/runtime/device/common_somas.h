@@ -25,8 +25,6 @@ using namespace somas;
 using namespace session;
 // @todo will delete when old runtime remove
 class CommonSomas : public Somas {
-  ~CommonSomas() { mem_base_addr_ = nullptr; }
-
  public:
   const size_t GetTotalMemSize() const { return reused_memory_size_; }
   void set_mem_base_addr(uint8_t *mem_base_addr) { mem_base_addr_ = mem_base_addr; }
