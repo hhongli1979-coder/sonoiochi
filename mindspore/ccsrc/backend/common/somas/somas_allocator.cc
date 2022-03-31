@@ -76,10 +76,10 @@ bool SomasAllocator::MallocDeviceMemory(DeviceContext &device_context) {
     ret = device_context.AllocateMemory(device_addr.get(), block->size_);
     if (!ret) {
       MS_LOG(ERROR) << "Failed to malloc device memory, block start offset: " << block->start_offset_
-                    << " size: " << block->size_;
+                    << ", size: " << block->size_;
       return false;
     } else {
-      MS_LOG(INFO) << "Allocate " << block->size_ << "Bytes device memory from "
+      MS_LOG(INFO) << "Allocate " << block->size_ << " Bytes device memory from "
                    << device_context.device_context_key().device_name_
                    << " success, start address: " << device_addr->GetPtr();
     }
@@ -200,12 +200,17 @@ bool SomasAllocator::AllocateMultiBlock(DeviceContext &device_context, std::vect
 void SomasAllocator::PrintMemBlockInfo() {
   MS_LOG(INFO) << "Memory block info:";
   for (auto &mem_block : this->memory_block_list_) {
-    MS_LOG(INFO) << "start: " << mem_block->start_offset_ << " end: " << mem_block->end_offset_
-                 << " size: " << mem_block->size_ << " device ptr: " << mem_block->device_address_->GetPtr();
+    MS_LOG(INFO) << "start: " << mem_block->start_offset_ << ", end: " << mem_block->end_offset_
+                 << ", size: " << mem_block->size_ << ", device start: " << mem_block->device_address_->GetPtr() << ", device end: " << static_cast<void *>(static_cast<uint8_t *>(const_cast<void *>(mem_block->device_address_->GetPtr())) + mem_block->size_);
   }
 }
 
 void SomasAllocator::MergeBlocks(std::vector<BlockPtr> &block_list, std::stack<BlockPtr> &merged_blocks) const {
+  if(block_list.empty()) {
+    MS_LOG(INFO) << "No block to merge.";
+    return;
+  }
+
   std::sort(block_list.begin(), block_list.end(), [](BlockPtr &block1, BlockPtr &block2) {
     return (block1->start_offset_ < block2->start_offset_) ||
            ((block1->start_offset_ == block2->start_offset_) && (block1->end_offset_ < block2->end_offset_));
