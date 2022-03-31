@@ -107,7 +107,6 @@ void PrimitiveEvalCache::Clear() {
 
 AnalysisResult AnalysisEngine::Run(const FuncGraphPtr &func_graph, const AbstractBasePtrList &args_spec_list) {
   AnalysisResult result;
-  ClearBeforeRun();
   try {
     MS_EXCEPTION_IF_NULL(func_graph);
     ConfigPtrList args_conf_list;
@@ -135,9 +134,6 @@ AnalysisResult AnalysisEngine::Run(const FuncGraphPtr &func_graph, const Abstrac
     SetSequenceElementsUseFlagsRecursively(eval_result->abstract(), true);
     result.eval_result = eval_result;
     result.context = root_context;
-    // Check while header inputs type, if variable's initial type is not equal to assigned type in while body, a join
-    // failed exception will be raised.
-    IgnoreValuesGraphInputsCheck();
   } catch (const std::exception &ex) {
     MS_LOG(INFO) << "Eval " << func_graph->ToString() << " threw exception.";
     AnalysisSchedule::GetInstance().HandleException(ex);
@@ -399,11 +395,6 @@ void AnalysisEngine::Clear() {
   root_context_ = nullptr;
 }
 
-void AnalysisEngine::ClearBeforeRun() {
-  AnalysisContext::ClearContext();
-  StaticAnalysisException::Instance().ClearException();
-}
-
 EvaluatorPtr GetPrimEvaluator(const PrimitivePtr &prim, const AnalysisEnginePtr &engine) {
   // Custom Primitive with python infer_shape, infer_type
   MS_EXCEPTION_IF_NULL(prim);
@@ -483,13 +474,17 @@ EvaluatorPtr AnalysisEngine::_GetEvaluatorFor(const std::shared_ptr<PrimitiveAbs
 }
 
 EvaluatorPtr AnalysisEngine::_GetEvaluatorFor(const std::shared_ptr<FuncGraphAbstractClosure> &func) {
+  MS_LOG(INFO) << "try get evaluator";
   MS_EXCEPTION_IF_NULL(func);
   auto inf_pair = evaluators_.find(func);
   if (inf_pair != evaluators_.end()) {
+    MS_LOG(INFO) << "cached";
     return inf_pair->second;
   }
+
   std::shared_ptr<FuncGraphEvaluator> func_graph_evaluator =
     std::make_shared<FuncGraphEvaluator>(func->func_graph(), func->context());
+  MS_LOG(INFO) << "new evaluator:" << func_graph_evaluator->ToString();
   evaluators_[func] = func_graph_evaluator;
   return func_graph_evaluator;
 }
@@ -599,6 +594,14 @@ EvaluatorPtr AnalysisEngine::_GetEvaluatorFor(const AbstractFunctionPtr &func) {
   }
 }
 
+EvaluatorPtr AnalysisEngine::GetEvaluatorFromCache(const AbstractFunctionPtr &func) {
+  auto inf_pair = evaluators_.find(func);
+  if (inf_pair != evaluators_.end()) {
+    return inf_pair->second;
+  }
+  return nullptr;
+}
+
 EvaluatorPtr AnalysisEngine::GetEvaluatorFor(const AbstractFunctionPtr &func) {
   MS_EXCEPTION_IF_NULL(func);
   MS_LOG(DEBUG) << "The func value: " << func->ToString();
@@ -608,12 +611,13 @@ EvaluatorPtr AnalysisEngine::GetEvaluatorFor(const AbstractFunctionPtr &func) {
 
   if (func->tracking_id() == nullptr || func->isa<abstract::MetaFuncGraphAbstractClosure>() ||
       func->isa<abstract::FuncGraphAbstractClosure>()) {
+    MS_LOG(INFO) << "Try _GetEvaluatorFor";
     EvaluatorPtr evaluator = _GetEvaluatorFor(func);
     return evaluator;
   }
-  auto inf_pair = evaluators_.find(func);
-  if (inf_pair != evaluators_.end()) {
-    return inf_pair->second;
+  auto cached_evaluator = GetEvaluatorFromCache(func);
+  if (cached_evaluator != nullptr) {
+    return cached_evaluator;
   }
 
   AbstractFunctionPtr func_generic = func->Copy();
@@ -813,44 +817,43 @@ AbstractBasePtr JoinAbstract(const AbstractBasePtr &spec1, const AbstractBasePtr
   return joined_spec;
 }
 
-void AnalysisEngine::IgnoreValuesGraphInputsCheck() {
+void AnalysisEngine::IgnoreValuesGraphInputsCheck(const FuncGraphPtr &fg,
+                                                  std::vector<AnalysisContextPtr> &fg_contexts) {
   AnalysisResultCacheMgr &cache_mgr = AnalysisResultCacheMgr::GetInstance();
-  for (const auto &[fg, fg_contexts] : AnalysisContext::GetAllContext()) {
-    if (fg == nullptr || !fg->has_flag(FUNC_GRAPH_FLAG_IGNORE_VALUE)) {
-      continue;
+  if (fg == nullptr || !fg->has_flag(FUNC_GRAPH_FLAG_IGNORE_VALUE)) {
+    return;
+  }
+  MS_LOG(DEBUG) << "Check join result of ignore value graph:" << fg->ToString()
+                << ",contexts size:" << fg_contexts.size();
+  if (fg_contexts.size() <= 1) {
+    return;
+  }
+  if (IS_OUTPUT_ON(DEBUG)) {
+    size_t i = 0;
+    for (const auto &context : fg_contexts) {
+      MS_LOG(DEBUG) << "Context[" << i++ << "]" << context->ToString();
     }
-    MS_LOG(DEBUG) << "Check join result of ignore value graph:" << fg->ToString()
-                  << ",contexts size:" << fg_contexts.size();
-    if (fg_contexts.size() <= 1) {
-      continue;
-    }
-    if (IS_OUTPUT_ON(DEBUG)) {
-      size_t i = 0;
-      for (const auto &context : fg_contexts) {
-        MS_LOG(DEBUG) << "Context[" << i++ << "]" << context->ToString();
+  }
+  size_t parameter_index = 0;
+  for (const auto &parameter : fg->parameters()) {
+    EvalResultPtr first_choice = nullptr;
+    for (auto &context : fg_contexts) {
+      auto parameter_config = MakeConfig(parameter, context, fg);
+      auto result = cache_mgr.GetValue(parameter_config);
+      if (result == nullptr) {
+        // A func graph may create context but not set it's parameter eval result, for example, in program specialize.
+        MS_LOG(EXCEPTION) << "Parameter:" << parameter->DebugString()
+                          << " can't find it's eval result.Please check whether it has been saved in function "
+                             "EvalParameters.";
       }
-    }
-    size_t parameter_index = 0;
-    for (const auto &parameter : fg->parameters()) {
-      EvalResultPtr first_choice = nullptr;
-      for (auto &context : fg_contexts) {
-        auto parameter_config = MakeConfig(parameter, context, fg);
-        auto result = cache_mgr.GetValue(parameter_config);
-        if (result == nullptr) {
-          // A func graph may create context but not set it's parameter eval result, for example, in program specialize.
-          MS_LOG(EXCEPTION) << "Parameter:" << parameter->DebugString()
-                            << " can't find it's eval result.Please check whether it has been saved in function "
-                               "EvalParameters.";
-        }
-        if (first_choice == nullptr) {
-          first_choice = result;
-          continue;
-        }
-        // Check whether other choice is same with the first one.
-        (void)JoinAbstract(first_choice->abstract(), result->abstract(), parameter, kJoinInput);
+      if (first_choice == nullptr) {
+        first_choice = result;
+        continue;
       }
-      ++parameter_index;
+      // Check whether other choice is same with the first one.
+      (void)JoinAbstract(first_choice->abstract(), result->abstract(), parameter, kJoinInput);
     }
+    ++parameter_index;
   }
 }
 

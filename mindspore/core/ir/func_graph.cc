@@ -50,7 +50,9 @@ FuncGraph::FuncGraph(GraphDebugInfoPtr &&debug_info)
       stub_(false),
       switch_input_(std::make_shared<bool>(false)),
       switch_layer_input_(std::make_shared<bool>(false)),
-      stage_(-1) {}
+      stage_(-1) {
+    MS_LOG(INFO) << "new func graph:" << this;
+}
 
 void FuncGraph::DoBreakLoop() {
   if (attached_mng_cnt() > 0) {

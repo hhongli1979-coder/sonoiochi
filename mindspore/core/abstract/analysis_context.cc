@@ -25,10 +25,10 @@
 
 namespace mindspore {
 namespace abstract {
-HashMap<FuncGraphPtr, std::vector<AnalysisContextPtr>> AnalysisContext::all_context_;
+std::forward_list<AnalysisContextPtr> AnalysisContext::all_context_;
 
-AnalysisContextPtr AnalysisContext::NewContext(const FuncGraphPtr &func_graph,
-                                               const AbstractBasePtrList &args_spec_list) {
+AnalysisContextPtr AnalysisContext::GetCachedParentGraphContext(const FuncGraphPtr &func_graph) {
+  MS_LOG(INFO) << "Enter,func graph:" << func_graph.get();
   // Find func graph's parent and its parent context firstly.
   MS_EXCEPTION_IF_NULL(func_graph);
   FuncGraphPtr parent_graph = func_graph->parent();
@@ -48,22 +48,49 @@ AnalysisContextPtr AnalysisContext::NewContext(const FuncGraphPtr &func_graph,
     }
     MS_LOG(EXCEPTION) << oss.str() << " NodeInfo: " << trace::GetDebugInfo(func_graph->debug_info());
   }
+  return parent_context;
+}
 
+ArgsSpecToAnalysisContextMap AnalysisContext::GetChildGraphCachedContext(const FuncGraphPtr &child_graph) {
+  auto children_context_map_iter = children_cache_.find(child_graph);
+  if (children_context_map_iter != children_cache_.end()) {
+    auto &children_context_map = children_context_map_iter->second;
+    return children_context_map;
+  }
+  return ArgsSpecToAnalysisContextMap();
+}
+
+AnalysisContextPtr AnalysisContext::GetCachedContext(const FuncGraphPtr &func_graph,
+                                                     const AbstractBasePtrList &args_spec_list) {
+  auto parent_context = GetCachedParentGraphContext(func_graph);
   // Check if we created a context for func graph with the same arguments before.
-  auto children_context_map_iter = parent_context->children_cache_.find(func_graph);
-  if (children_context_map_iter != parent_context->children_cache_.end()) {
-    auto children_context_map = children_context_map_iter->second;
-    auto children_context_iter = children_context_map.find(args_spec_list);
-    if (children_context_iter != children_context_map.end()) {
-      return children_context_iter->second.lock();
-    }
+  auto children_context_map = parent_context->GetChildGraphCachedContext(func_graph);
+  MS_LOG(INFO) << "child context map size:" << children_context_map.size() << ",fg:" << func_graph.get() << ","
+               << func_graph->ToString();
+  auto children_context_iter = children_context_map.find(args_spec_list);
+  if (children_context_iter != children_context_map.end()) {
+    return children_context_iter->second.lock();
+  }
+  return nullptr;
+}
+
+AnalysisContextPtr AnalysisContext::NewContext(const FuncGraphPtr &func_graph,
+                                               const AbstractBasePtrList &args_spec_list) {
+  auto cached_context = GetCachedContext(func_graph, args_spec_list);
+  if (GetCachedContext(func_graph, args_spec_list) != nullptr) {
+    return cached_context;
   }
 
+  auto parent_context = GetCachedParentGraphContext(func_graph);
   // Create a new context for the func graph and its specific arguments.
   AnalysisContextPtr new_context = CreateContext(parent_context, func_graph, args_spec_list);
+  MS_LOG(INFO) << "Create new context:" << new_context->ToString() << "fg:" << func_graph.get() << ","
+               << func_graph->ToString();
   // To avoid cycle-reference, use weak_ptr here.
   auto weak_new_context = std::weak_ptr<AnalysisContext>(new_context);
   new_context->extant_context_cache_[func_graph] = weak_new_context;
+  MS_LOG(INFO) << "Cached new context of fg:" << func_graph.get() << ", " << func_graph->ToString()
+               << ", args:" << mindspore::ToString(args_spec_list);
   parent_context->children_cache_[func_graph][args_spec_list] = weak_new_context;
   return new_context;
 }
@@ -213,15 +240,11 @@ std::string AnalysisContext::ToString() const {
 
 void AnalysisContext::ClearContext() {
   for (auto &item : all_context_) {
-    auto &contexts = item.second;
-    for (const auto &context : contexts) {
-      context->parent_ = nullptr;
-      context->func_graph_ = nullptr;
-      context->args_spec_list_.clear();
-      context->extant_context_cache_.clear();
-      context->children_cache_.clear();
-    }
-    contexts.clear();
+    item->parent_ = nullptr;
+    item->func_graph_ = nullptr;
+    item->args_spec_list_.clear();
+    item->extant_context_cache_.clear();
+    item->children_cache_.clear();
   }
   all_context_.clear();
 }
@@ -229,10 +252,8 @@ void AnalysisContext::ClearContext() {
 AnalysisContextPtr AnalysisContext::CreateContext(const AnalysisContextPtr &parent, const FuncGraphPtr &fg,
                                                   const AbstractBasePtrList &args_spec_list) {
   auto context = std::make_shared<AnalysisContext>(parent, fg, args_spec_list);
-  all_context_[fg].emplace_back(context);
+  all_context_.emplace_front(context);
   return context;
 }
-
-const HashMap<FuncGraphPtr, std::vector<AnalysisContextPtr>> &AnalysisContext::GetAllContext() { return all_context_; }
 }  // namespace abstract
 }  // namespace mindspore

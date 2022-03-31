@@ -14,7 +14,7 @@
 # ============================================================================
 import pytest
 from mindspore.nn import Cell
-from mindspore import Tensor, dtype
+from mindspore import Tensor, dtype, context
 
 
 def test_shape_join_fail():
@@ -65,6 +65,7 @@ def test_shape_join_success():
                 finish_flg = self.false_flg
             return x, y
 
+    context.set_context(save_graphs=True, save_graphs_path="./graph_ir")
     x = Tensor([0], dtype.int32)
     y = Tensor([10], dtype.int32)
     net = Net()

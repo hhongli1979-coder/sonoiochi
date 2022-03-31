@@ -36,7 +36,12 @@ namespace {
 inline AbstractBasePtr GetEvaluatedValue(const AnfNodeConfigPtr &conf) {
   MS_EXCEPTION_IF_NULL(conf);
   MS_EXCEPTION_IF_NULL(conf->ObtainEvalResult());
-  return conf->ObtainEvalResult()->abstract();
+  static AnalysisResultCacheMgr &cache_mgr = AnalysisResultCacheMgr::GetInstance();
+  auto result = cache_mgr.GetValue(conf);
+  if (result == nullptr) {
+    return nullptr;
+  }
+  return result->abstract();
 }
 
 AnfNodePtr BuildValueNode(const ValuePtr &v, const AbstractBasePtr &abs_base) {
@@ -743,11 +748,11 @@ void FuncGraphSpecializer::ProcessNode(const AnfNodePtr &node) {
                       << (new_node->func_graph() ? new_node->func_graph()->ToString() : "FG(Null)")
                       << ", specialized_func_graph_: " << specialized_func_graph_->ToString();
   }
-  try {
-    new_node->set_abstract(GetEvaluatedValue(conf));
-  } catch (const std::exception &) {
-    MS_LOG(EXCEPTION) << "Fail to get abstract value with " << conf->ToString() << ", for " << new_node->DebugString();
+  auto evaluated_value = GetEvaluatedValue(conf);
+  if (evaluated_value == nullptr) {
+    MS_LOG(EXCEPTION) << "Fail to get abstract value with " << conf->ToString() << ", for " << node->DebugString();
   }
+  new_node->set_abstract(evaluated_value);
   if (new_node->isa<CNode>() && new_node->abstract()->isa<PartialAbstractClosure>()) {
     auto partial_abstract = dyn_cast<PartialAbstractClosure>(new_node->abstract());
     if (partial_abstract->node() == node) {
@@ -800,7 +805,7 @@ void FuncGraphSpecializer::ProcessNode(const AnfNodePtr &node) {
     }
   }
   c_new->set_inputs(new_inputs);
-}
+}  // namespace abstract
 
 AnfNodePtr FuncGraphSpecializer::BuildReplacedNode(const AnfNodeConfigPtr &conf) {
   MS_EXCEPTION_IF_NULL(conf);
@@ -897,6 +902,51 @@ AnfNodePtr FuncGraphSpecializer::BuildSpecializedNode(const CNodePtr &cnode, con
   return repl;
 }
 
+void FailedGetEvaluatedValueLogging(const ParameterPtr &param, const AnfNodeConfigPtr &conf) {
+  auto func_graph = param->func_graph();
+  MS_EXCEPTION_IF_NULL(func_graph);
+  std::ostringstream buffer;
+  if (func_graph->has_flag(FUNC_GRAPH_FLAG_IGNORE_VALUE)) {
+    buffer << "The func graph:" << func_graph->ToString()
+           << " is a recursive graph, please make sure that only one type data was assigned to the variable: "
+           << param->name() << ".";
+  }
+  buffer << "\n";
+  buffer << "Fail to get abstract value with data type:" << param->abstract()->ToString() << ", for "
+         << param->DebugString();
+
+  MS_LOG(EXCEPTION) << buffer.str();
+}
+
+inline AnalysisContextPtr GetFuncGraphContext(const AnalysisEnginePtr &engine,
+                                              const BaseFuncGraphEvaluatorPtr &evaluator,
+                                              const AbstractBasePtrList &args_spec_list) {
+  AbstractBasePtrList normalized_args_spec_list = evaluator->NormalizeArgs(args_spec_list);
+  MS_LOG(INFO) << "Try GetFuncGraph";
+  FuncGraphPtr fg = evaluator->GetFuncGraph(engine, normalized_args_spec_list);
+  MS_LOG(INFO) << "fg:" << fg->ToString();
+  MS_EXCEPTION_IF_NULL(evaluator->parent_context());
+  MS_LOG(INFO) << "Try new context";
+  auto parent_context = evaluator->parent_context();
+  MS_EXCEPTION_IF_NULL(parent_context);
+  // return parent_context->NewContext(fg, normalized_args_spec_list);
+  AnalysisContextPtr cached_context = parent_context->GetCachedContext(fg, normalized_args_spec_list);
+  if (cached_context == nullptr) {
+    auto fg_contexts_map = parent_context->GetChildGraphCachedContext(fg);
+    if (fg->has_flag(FUNC_GRAPH_FLAG_IGNORE_VALUE)) {
+      std::vector<AnalysisContextPtr> fg_contexts;
+      for (const auto &it : fg_contexts_map) {
+        fg_contexts.emplace_back(it.second);
+      }
+      MS_LOG(DEBUG) << "fg_contexts size:" << fg_contexts.size();
+      engine->IgnoreValuesGraphInputsCheck(fg, fg_contexts);
+    }
+    // If the fg has never been evaluated, the ValueNode<FuncGraph>(fg) is a DeadNode.
+    return nullptr;
+  }
+  return cached_context;
+}
+
 AnfNodePtr FuncGraphSpecializer::BuildSpecializedNodeInner(const CNodePtr &cnode, const AnfNodePtr &func,
                                                            const AbstractBasePtr &abs,
                                                            const AbstractFunctionPtr &func_abs,
@@ -913,20 +963,29 @@ AnfNodePtr FuncGraphSpecializer::BuildSpecializedNodeInner(const CNodePtr &cnode
   }
 
   EvaluatorPtr eval = engine_->GetEvaluatorFor(func_abs);
-  MS_EXCEPTION_IF_NULL(eval);
+  if (eval == nullptr) {
+    MS_LOG(EXCEPTION) << "can't find evaluator for:" << func_abs->ToString();
+  }
   AbstractBasePtrList argvals = eval->NormalizeArgs(args);
 
-  std::pair<AbstractBasePtrList, AbstractBasePtr> result;
-  SpecializeStatusCode status = AcquireUniqueEvalVal(func_abs, eval, argvals, &result);
-  if (status != kSpecializeSuccess) {
-    *errcode = status;
-    return nullptr;
-  }
-  argvals = result.first;
-  AbstractBasePtr unique_output = result.second;
+  std::pair<AbstractBasePtrList, AbstractBasePtr> result1;
+  //  auto status = AcquireUniqueEvalVal(func_abs, eval, argvals, &result1);
+  //  // Dead node no need to evaluate, so return here.
+  //  if (status != kSpecializeSuccess) {
+  //    *errcode = status;
+  //    return nullptr;
+  //  }
 
   auto prim_func = dyn_cast<PrimitiveAbstractClosure>(func_abs);
   if (prim_func != nullptr) {
+    auto eval_result = eval->evaluator_cache_mgr()->GetValue(argvals);
+    if (eval_result == nullptr) {
+      MS_LOG(EXCEPTION) << "Sepcilize fail, node:" << cnode->DebugString() << ",func abs:" << func_abs->ToString()
+                        << "args:" << mindspore::ToString(argvals);
+    }
+    std::pair<AbstractBasePtrList, AbstractBasePtr> result(argvals, eval_result->abstract());
+    argvals = result.first;
+    AbstractBasePtr unique_output = result.second;
     auto type_func = std::make_shared<TypedPrimitiveAbstractClosure>(prim_func->prim(), argvals, unique_output);
     return BuildValueNode(prim_func->prim(), type_func);
   }
@@ -940,7 +999,14 @@ AnfNodePtr FuncGraphSpecializer::BuildSpecializedNodeInner(const CNodePtr &cnode
   if (func_abs->context() == nullptr) {
     MS_LOG(EXCEPTION) << "Func context is nullptr NodeInfo: " << trace::GetDebugInfo(func_graph_->debug_info());
   }
-  AnalysisContextPtr context = MakeContext(engine_, real_eval, argvals);
+  MS_LOG(INFO) << "Try to make context";
+  AnalysisContextPtr context = GetFuncGraphContext(engine_, real_eval, argvals);
+  // Return nullptr if it is a dead node.
+  if (context == nullptr) {
+    *errcode = kSpecializeDead;
+    return nullptr;
+  }
+
   constexpr auto recursive_level = 2;
   MS_LOG(DEBUG) << "Specialize function graph: " << context->func_graph()->ToString() << ", args: " << argvals
                 << ", func: " << func->DebugString(recursive_level);
@@ -1218,6 +1284,7 @@ SpecializeStatusCode FuncGraphSpecializer::AcquireUniqueEvalVal(const AbstractFu
 
   EvaluatorCacheMgrPtr evaluator_cache_mgr = eval->evaluator_cache_mgr();
   MS_EXCEPTION_IF_NULL(evaluator_cache_mgr);
+  MS_LOG(INFO) << "evaluator :" << eval->ToString();
   auto data = evaluator_cache_mgr->GetValue(argvals);
   if (data != nullptr) {
     *res = std::make_pair(argvals, data->abstract());
@@ -1228,13 +1295,18 @@ SpecializeStatusCode FuncGraphSpecializer::AcquireUniqueEvalVal(const AbstractFu
   auto cache = GetEvalCache(eval);
   MS_EXCEPTION_IF_NULL(cache);
   const EvalResultCache &choices = cache->GetCache();
+  MS_LOG(INFO) << "choices size:" << choices.size();
   if (choices.get(argvals) != nullptr) {
     MS_EXCEPTION_IF_NULL(cache->GetValue(argvals));
     *res = std::make_pair(argvals, cache->GetValue(argvals)->abstract());
+    MS_LOG(INFO) << "Get resulf from argval:" << mindspore::ToString(argvals);
     return kSpecializeSuccess;
   } else if (choices.size() == 1) {
+    MS_LOG(INFO) << "Get resulf from argval:" << mindspore::ToString(argvals);
     MS_LOG(DEBUG) << "Evaluator cache has a single item, just use it.";
     MS_EXCEPTION_IF_NULL(choices.begin()->second);
+    MS_LOG(INFO) << "choice args:" << mindspore::ToString(choices.begin()->first)
+                 << ",result:" << choices.begin()->second->abstract()->ToString();
     *res = std::make_pair(choices.begin()->first, choices.begin()->second->abstract());
     return kSpecializeSuccess;
   } else if (choices.empty()) {

@@ -1549,6 +1549,8 @@ bool AbstractBasePtrListDeepEqual(const AbstractBasePtrList &lhs, const Abstract
     return false;
   }
   for (std::size_t i = 0; i < size; ++i) {
+    MS_LOG(INFO) << "lhs[" << i << "]:" << lhs[i].get() << lhs[i]->ToString();
+    MS_LOG(INFO) << "rhs[" << i << "]:" << rhs[i].get() << rhs[i]->ToString();
     if (!IsEqual(lhs[i], rhs[i])) {
       return false;
     }
