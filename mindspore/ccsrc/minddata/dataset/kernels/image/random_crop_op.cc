@@ -131,7 +131,6 @@ Status RandomCropOp::ComputeOneItem(const TensorRow &input, TensorRow *output, c
   bool crop_further = true;  // whether image needs further cropping based on new size & requirements
 
   bool reshape = input[i]->shape().Rank() > 3;
-
   if (reshape) {
     // reshape
     TensorShape input_shape = input->shape();
@@ -143,10 +142,10 @@ Status RandomCropOp::ComputeOneItem(const TensorRow &input, TensorRow *output, c
       ImagePadding(input[i], &pad_image, &t_pad_top, &t_pad_bottom, &t_pad_left, &t_pad_right, &padded_image_w,
                    &padded_image_h, &crop_further));
     if (!crop_further) {
-      *output = pad_image;
+      (*output)[i] = pad_image;
     }
 
-    RETURN_IF_NOT_OK(Crop(pad_image, output, x, y, crop_width_, crop_height_));
+    RETURN_IF_NOT_OK(Crop(pad_image, &(*output)[i], x, y, crop_width_, crop_height_));
 
     // reshpae back
     TensorShape output_shape = (*output)->shape();
@@ -164,10 +163,10 @@ Status RandomCropOp::ComputeOneItem(const TensorRow &input, TensorRow *output, c
       ImagePadding(input[i], &pad_image, &t_pad_top, &t_pad_bottom, &t_pad_left, &t_pad_right, &padded_image_w,
                    &padded_image_h, &crop_further));
     if (crop_further) {
-      RETURN_IF_NOT_OK(Crop(pad_image, output, x, y, crop_width_, crop_height_));
+      RETURN_IF_NOT_OK(Crop(pad_image, &(*output)[i], x, y, crop_width_, crop_height_));
     }
 
-    *output = pad_image;
+    (*output)[i] = pad_image;
   }
 
   return Status::OK();
