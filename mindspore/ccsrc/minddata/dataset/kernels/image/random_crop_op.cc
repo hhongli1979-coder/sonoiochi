@@ -118,7 +118,7 @@ void RandomCropOp::GenRandomXY(int *x, int *y, const int32_t &padded_image_w, co
   *y = std::uniform_int_distribution<int>(0, padded_image_h - crop_height_)(rnd_);
 }
 
-Status RandomCropOp::ComputeOneItem(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output) {
+Status RandomCropOp::ComputeOneItem(const TensorRow &input, TensorRow *output, const int i) {
   int x = 0;
   int y = 0;
   std::shared_ptr<Tensor> pad_image = nullptr;
@@ -130,17 +130,17 @@ Status RandomCropOp::ComputeOneItem(const std::shared_ptr<Tensor> &input, std::s
   int32_t padded_image_h = 0;
   bool crop_further = true;  // whether image needs further cropping based on new size & requirements
 
-  bool reshape = input->shape().Rank() > 3;
+  bool reshape = input[i]->shape().Rank() > 3;
 
   if (reshape) {
     // reshape
     TensorShape input_shape = input->shape();
-    TensorShape toShape{input_shape[-3], input_shape[-2], input->Size() / (input_shape[-3] * input_shape[-2])};
-    RETURN_IF_NOT_OK(input->Reshape(toShape));
+    TensorShape toShape{input_shape[-3], input_shape[-2], input[i]->Size() / (input_shape[-3] * input_shape[-2])};
+    RETURN_IF_NOT_OK(input[i]->Reshape(toShape));
 
     GenRandomXY(&x, &y, padded_image_w, padded_image_h);
     RETURN_IF_NOT_OK(  // error code sent back directly
-      ImagePadding(input, &pad_image, &t_pad_top, &t_pad_bottom, &t_pad_left, &t_pad_right, &padded_image_w,
+      ImagePadding(input[i], &pad_image, &t_pad_top, &t_pad_bottom, &t_pad_left, &t_pad_right, &padded_image_w,
                    &padded_image_h, &crop_further));
     if (!crop_further) {
       *output = pad_image;
@@ -161,7 +161,7 @@ Status RandomCropOp::ComputeOneItem(const std::shared_ptr<Tensor> &input, std::s
   } else {
     GenRandomXY(&x, &y, padded_image_w, padded_image_h);
     RETURN_IF_NOT_OK(  // error code sent back directly
-      ImagePadding(input, &pad_image, &t_pad_top, &t_pad_bottom, &t_pad_left, &t_pad_right, &padded_image_w,
+      ImagePadding(input[i], &pad_image, &t_pad_top, &t_pad_bottom, &t_pad_left, &t_pad_right, &padded_image_w,
                    &padded_image_h, &crop_further));
     if (crop_further) {
       RETURN_IF_NOT_OK(Crop(pad_image, output, x, y, crop_width_, crop_height_));
@@ -194,7 +194,7 @@ Status RandomCropOp::Compute(const TensorRow &input, TensorRow *output) {
   const auto output_count = input.size();
   output->resize(output_count);
   for (size_t i = 0; i < input.size(); i++) {
-    RETURN_IF_NOT_OK(ComputeOneItem(input[i], &((*output)[i])));
+    RETURN_IF_NOT_OK(ComputeOneItem(input, output, i);
   }
 
   return Status::OK();
