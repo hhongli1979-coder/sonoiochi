@@ -194,7 +194,7 @@ Status RandomCropOp::Compute(const TensorRow &input, TensorRow *output) {
   const auto output_count = input.size();
   output->resize(output_count);
   for (size_t i = 0; i < input.size(); i++) {
-    RETURN_IF_NOT_OK( ComputeOneItem(input[i], &((*output)[i]));
+    RETURN_IF_NOT_OK(ComputeOneItem(input[i], &((*output)[i])));
   }
 
   return Status::OK();
