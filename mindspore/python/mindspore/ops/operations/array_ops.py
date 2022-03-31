@@ -3849,7 +3849,7 @@ class DiagPart(Primitive):
     @prim_attr_register
     def __init__(self):
         """Initialize DiagPart"""
-        self.add_prim_attr("cust_aicpu", self.name)
+        # self.add_prim_attr("cust_aicpu", self.name)
 
     def infer_value(self, x):
         if x is None:

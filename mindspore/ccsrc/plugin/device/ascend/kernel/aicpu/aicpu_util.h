@@ -26,8 +26,10 @@
 #include "kernel/kernel.h"
 namespace mindspore {
 namespace kernel {
-constexpr auto kLibAicpuKernelSoName = "libaicpu_kernels.so";
-constexpr auto kLibCpuKernelSoName = "libcpu_kernels.so";
+// constexpr auto kLibAicpuKernelSoName = "libaicpu_kernels.so";
+// constexpr auto kLibCpuKernelSoName = "libcpu_kernels.so";
+constexpr auto kLibAicpuKernelSoName = "libaicpu_kernels_Diag.so";
+constexpr auto kLibCpuKernelSoName = "libcpu_kernels_Diag.so";
 constexpr auto kInitDataSetQueue = "InitDataSetQueue";
 constexpr auto kInitData = "InitData";
 constexpr auto kGetNext = "GetNext";
