@@ -152,7 +152,7 @@ Status RandomCropOp::ComputeOneItem(const TensorRow &input, TensorRow *output, c
       ImagePadding(input[i], &pad_image, &t_pad_top, &t_pad_bottom, &t_pad_left, &t_pad_right, &padded_image_w,
                    &padded_image_h, &crop_further));
 
-    GenRandomXY(&x, &y, &padded_image_w, &padded_image_h);
+    GenRandomXY(&x, &y, padded_image_w, padded_image_h);
 
     if (!crop_further) {
       (*output)[i] = pad_image;
@@ -183,7 +183,7 @@ Status RandomCropOp::ComputeOneItem(const TensorRow &input, TensorRow *output, c
       ImagePadding(input[i], &pad_image, &t_pad_top, &t_pad_bottom, &t_pad_left, &t_pad_right, &padded_image_w,
                    &padded_image_h, &crop_further));
 
-    GenRandomXY(&x, &y, &padded_image_w, &padded_image_h);
+    GenRandomXY(&x, &y, padded_image_w, padded_image_h);
 
     if (crop_further) {
       RETURN_IF_NOT_OK(Crop(pad_image, &(*output)[i], x, y, crop_width_, crop_height_));
