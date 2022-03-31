@@ -98,6 +98,8 @@ class RandomCropOp : public TensorOp {
   uint8_t fill_g_ = 0;
   uint8_t fill_b_ = 0;
   std::mt19937 rnd_;
+
+  Status ComputeOneItem(const TensorRow &input, TensorRow *output, const int i);
 };
 }  // namespace dataset
 }  // namespace mindspore

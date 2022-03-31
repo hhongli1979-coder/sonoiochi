@@ -419,6 +419,40 @@ TEST_F(MindDataTestPipeline, TestRGB2BGR) {
   iter2->Stop();
 }
 
+TEST_F(MindDataTestPipeline, TestRandomCropHighDimensions) {
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestRandomCropHighDimensions.";
+
+  std::string MindDataPath = "data/dataset";
+  std::string folder_path = MindDataPath + "/testImageNetData/train/";
+  std::shared_ptr<Dataset> ds = ImageFolder(folder_path, true, std::make_shared<RandomSampler>(false, 2));
+  EXPECT_NE(ds, nullptr);
+
+  const std::vector<int> crop_size{32};
+  auto random_crop_op = vision::RandomCrop(crop_size);
+
+  const int batch_size = 1;
+  ds = ds->Batch(batch_size);
+  EXPECT_NE(ds, nullptr);
+
+  ds = ds->Map({random_crop_op});
+  EXPECT_NE(ds, nullptr);
+
+  std::shared_ptr<Iterator> iter = ds->CreateIterator();
+  EXPECT_NE(iter, nullptr);
+  std::unordered_map<std::string, mindspore::MSTensor> row;
+  iter->GetNextRow(&row);
+
+  uint64_t i = 0;
+  while (row.size() != 0) {
+    i++;
+    auto image = row["image"];
+    iter->GetNextRow(&row);
+  }
+  EXPECT_EQ(i, 2);
+
+  iter->Stop();
+}
+
 TEST_F(MindDataTestPipeline, TestRandomEqualize) {
   MS_LOG(INFO) << "Doing MindDataTestPipeline-TestRandomEqualize.";
 
