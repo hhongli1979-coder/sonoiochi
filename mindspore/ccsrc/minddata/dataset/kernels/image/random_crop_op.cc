@@ -118,6 +118,52 @@ void RandomCropOp::GenRandomXY(int *x, int *y, const int32_t &padded_image_w, co
   *y = std::uniform_int_distribution<int>(0, padded_image_h - crop_height_)(rnd_);
 }
 
+status RandomCropOp::ComputeOneItem(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output) {
+  int x = 0;
+  int y = 0;
+  std::shared_ptr<Tensor> pad_image = nullptr;
+  int32_t t_pad_top = 0;
+  int32_t t_pad_bottom = 0;
+  int32_t t_pad_left = 0;
+  int32_t t_pad_right = 0;
+  int32_t padded_image_w = 0;
+  int32_t padded_image_h = 0;
+  bool crop_further = true;  // whether image needs further cropping based on new size & requirements
+
+  // reshape
+  bool reshape = input.shape().Rank() > 3;
+  if (reshpae) {
+    TensorShape input_shape = input.shape();
+    TensorShape to_shape{input_shape[-3], input_shape[-2], input.size() / input_shape[-3] * input_shape[-2]};
+    RETURN_IF_NOT_OK(input.Reshape(to_shape));
+  }
+
+  RETURN_IF_NOT_OK(  // error code sent back directly
+    ImagePadding(input, &pad_image, &t_pad_top, &t_pad_bottom, &t_pad_left, &t_pad_right, &padded_image_w,
+                 &padded_image_h, &crop_further));
+  if (!crop_further) {
+    *output = pad_image;
+    continue;
+  }
+  if (i == 0) {
+    GenRandomXY(&x, &y, padded_image_w, padded_image_h);
+  }
+  RETURN_IF_NOT_OK(Crop(pad_image, output, x, y, crop_width_, crop_height_));
+
+  // reshape back
+  if (reshape) {
+    TensorShape output_shape = (*output)->shape();
+    std::vector<size_t> shape_vec = input_shape.As_vector();
+    shape_vec[-3] = output_shape[0];
+    shape_vec[-2] = output_shape[1];
+
+    TensorShape output_shape_new{shape_vec};
+    RETURN_IF_NOT_OK((*output)->Reshape(output_shape_new));
+  }
+
+  return Status::OK();
+}
+
 Status RandomCropOp::Compute(const TensorRow &input, TensorRow *output) {
   IO_CHECK_VECTOR(input, output);
   if (input.size() > 1) {
@@ -136,55 +182,12 @@ Status RandomCropOp::Compute(const TensorRow &input, TensorRow *output) {
     }
   }
 
-  int x = 0;
-  int y = 0;
   const auto output_count = input.size();
   output->resize(output_count);
-  TensorShape ToShape({0});
-  TensorShape output_shape_new({0});
-  std::vector<dsize_t> shpae_vecc();
-  TensorShape inputShape({0});
+
   for (size_t i = 0; i < input.size(); i++) {
-    std::shared_ptr<Tensor> pad_image = nullptr;
-    int32_t t_pad_top = 0;
-    int32_t t_pad_bottom = 0;
-    int32_t t_pad_left = 0;
-    int32_t t_pad_right = 0;
-    int32_t padded_image_w = 0;
-    int32_t padded_image_h = 0;
-    bool crop_further = true;  // whether image needs further cropping based on new size & requirements
-
-    // reshape
-    const int image_rank = 3;
-    bool reshpae = input[i]->Rank() > image_rank;
-    if (reshpae) {
-      inputShape = input[i]->shape();
-      shpae_vecc = inputShape.AsVector();
-      toShape = TensorShape({shpae_vecc[-3], shpae_vecc[-2], input[i]->Size() / (shpae_vecc[-3] * shpae_vecc[-2])});
-      RETURN_IF_NOT_OK(input[i]->Reshape(ToShape));
-    }
-
-    RETURN_IF_NOT_OK(  // error code sent back directly
-      ImagePadding(input[i], &pad_image, &t_pad_top, &t_pad_bottom, &t_pad_left, &t_pad_right, &padded_image_w,
-                   &padded_image_h, &crop_further));
-    if (!crop_further) {
-      (*output)[i] = pad_image;
-      continue;
-    }
-    if (i == 0) {
-      GenRandomXY(&x, &y, padded_image_w, padded_image_h);
-    }
-    RETURN_IF_NOT_OK(Crop(pad_image, &(*output)[i], x, y, crop_width_, crop_height_));
-
-    // reshape back
-    if (reshpae) {
-      shpae_vecc[-3] = ((*output)[i])->shape()[0];
-      shpae_vecc[-2] = ((*output)[i])->shape()[1];
-      output_shape_new = TensorShape(shpae_vecc);
-      RETURN_IF_NOT_OK((*output)[i]->Reshape(output_shape_new));
-    }
+    RETURN_IF_NOT_OK(ComputeOneItem(input[i], output[i]));
   }
-
   return Status::OK();
 }
 
