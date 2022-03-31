@@ -29,8 +29,9 @@ bool SomasAllocator::Allocate(DeviceContext &device_context, std::vector<KernelG
     MS_LOG(INFO) << "Allocate device memory from " << memory_block_list_.size() << " block success.";
   } else {
     MS_LOG(INFO) << "Allocate device memory failed, graph memory size info:";
-    for(auto &graph: graphs) {
-      MS_LOG(INFO) << "Graph id: "<< graph->graph_id() << " total somas memory size: " << graph->somas_total_mem_size();
+    for (auto &graph : graphs) {
+      MS_LOG(INFO) << "Graph id: " << graph->graph_id()
+                   << " total somas memory size: " << graph->somas_total_mem_size();
     }
     return false;
   }
@@ -71,11 +72,16 @@ bool SomasAllocator::MallocDeviceMemory(DeviceContext &device_context) {
   for (auto &block : memory_block_list_) {
     auto device_addr = device_context.CreateDeviceAddress(nullptr, block->size_, kOpFormat_DEFAULT, kNumberTypeInt8,
                                                           {static_cast<long>(block->size_)});
-    ret = device_context.AllocateMemory(reinterpret_cast<DeviceAddress *const>(&device_addr), block->size_);
+    MS_EXCEPTION_IF_NULL(device_addr);
+    ret = device_context.AllocateMemory(device_addr.get(), block->size_);
     if (!ret) {
       MS_LOG(ERROR) << "Failed to malloc device memory, block start offset: " << block->start_offset_
                     << " size: " << block->size_;
       return false;
+    } else {
+      MS_LOG(INFO) << "Allocate " << block->size_ << "Bytes device memory from "
+                   << device_context.device_context_key().device_name_
+                   << " success, start address: " << device_addr->GetPtr();
     }
     device_addr->set_original_ref_count(SIZE_MAX);
     device_addr->set_is_ptr_persisted(true);
