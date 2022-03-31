@@ -174,7 +174,10 @@ SET(DE_UT_SRCS
         tree_modifying_function_test.cc
         trucate_pair_test.cc
         type_cast_op_test.cc
+        random_clip_sampler_test.cc
+        video_clips_test.cc
         weighted_random_sampler_test.cc
+        test_video_clips.cc
         )
 
 if(ENABLE_PYTHON)
