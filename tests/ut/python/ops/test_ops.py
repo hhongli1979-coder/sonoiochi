@@ -2306,6 +2306,13 @@ test_case_nn_ops = [
         'block': P.BinaryCrossEntropy(),
         'desc_inputs': [[1, 2, 3], [1, 2, 3], [1, 2, 3]],
         'desc_bprop': []}),
+    ('SparseTensorToCSRSparseMatrix', {
+        'block': P.SparseTensorToCSRSparseMatrix(),
+        'desc_inputs': [Tensor(np.array([[0, 0, 1], [0, 1, 2], [0, 1, 3], [1, 0, 1], [1, 1, 2],
+                                         [1, 1, 3]]).astype(np.int64)),
+                        Tensor(np.array([1, 4, 3, 1, 4, 3]).astype(np.float32)),
+                        Tensor(np.array([2, 2, 4]).astype(np.int64))],
+        'skip': ['backward']}),
     ('SparseApplyAdagrad', {
         'block': SparseApplyAdagradNet(),
         'desc_inputs': [[3, 3], Tensor(np.ones((3,), np.int32))],

@@ -72,6 +72,7 @@ std::set<int64_t> GetDependsFormMap(const std::string &prim_name, size_t input_n
   static const auto &kConv2DBackpropFilter = prim::kPrimConv2DBackpropFilter->name();
   static const auto &kConv2DBackpropInput = prim::kPrimConv2DBackpropInput->name();
   static const auto &kTile = prim::kPrimTile->name();
+  static const auto &kSparseTensorToCSRSparseMatrix = prim::kPrimSparseTensorToCSRSparseMatrix->name();
   static const auto &kSlice = prim::kPrimSlice->name();
   static const auto &kNonDeterministicInts = prim::kPrimNonDeterministicInts->name();
   static const auto &kSliceGrad = prim::kPrimSliceGrad->name();
@@ -94,6 +95,7 @@ std::set<int64_t> GetDependsFormMap(const std::string &prim_name, size_t input_n
                                                         {kConv2DBackpropInput, ShapeSet{2}},
                                                         {kOneHot, ShapeSet{1, 3}},
                                                         {kDropoutGenMask, ShapeSet{0}},
+                                                        {kSparseTensorToCSRSparseMatrix, ShapeSet{2}},
                                                         {kStridedSlice, ShapeSet{1, 2, 3}},
                                                         {kStridedSliceGrad, ShapeSet{1, 2, 3, 4}},
                                                         {kTile, ShapeSet{1}},
