@@ -151,11 +151,11 @@ Status RandomCropOp::Compute(const TensorRow &input, TensorRow *output) {
     bool crop_further = true;  // whether image needs further cropping based on new size & requirements
 
     const int image_rank = 3;
-    if(input[i]->Rank() <= image_rank) // keep original logic untained
+    if (input[i]->Rank() <= image_rank)  // keep original logic untained
     {
       RETURN_IF_NOT_OK(  // error code sent back directly
         ImagePadding(input[i], &pad_image, &t_pad_top, &t_pad_bottom, &t_pad_left, &t_pad_right, &padded_image_w,
-                    &padded_image_h, &crop_further));
+                     &padded_image_h, &crop_further));
       if (!crop_further) {
         (*output)[i] = pad_image;
         continue;
@@ -164,20 +164,24 @@ Status RandomCropOp::Compute(const TensorRow &input, TensorRow *output) {
         GenRandomXY(&x, &y, padded_image_w, padded_image_h);
       }
       RETURN_IF_NOT_OK(Crop(pad_image, &(*output)[i], x, y, crop_width_, crop_height_));
-    }
-    else // deal with videos
+    } else  // deal with videos
     {
-       // reshape input to hwc
+      // reshape input to hwc
       TensorPtr temp_input;
       Tensor::CreateFromTensor(input[i], &temp_input);
       TensorShape input_shape = input[i]->shape();
-      TensorShape toShape{input_shape[-3], input_shape[-2], temp_input->Size()/(input_shape[-3]*input_shape[-2])};
+
+      MS_LOG(WARNING) << "input shape: " << input_shape << std::endl;
+
+      TensorShape toShape{input_shape[-3], input_shape[-2], temp_input->Size() / (input_shape[-3] * input_shape[-2])};
+      MS_LOG(WARNING) << "reshaped shape: " << toShape << std::endl;
+
       RETURN_IF_NOT_OK(temp_input->Reshape(toShape));
 
       // perform randomCrop
       RETURN_IF_NOT_OK(  // error code sent back directly
-      ImagePadding(temp_input, &pad_image, &t_pad_top, &t_pad_bottom, &t_pad_left, &t_pad_right, &padded_image_w,
-                    &padded_image_h, &crop_further));
+        ImagePadding(temp_input, &pad_image, &t_pad_top, &t_pad_bottom, &t_pad_left, &t_pad_right, &padded_image_w,
+                     &padded_image_h, &crop_further));
       if (!crop_further) {
         (*output)[i] = pad_image;
         continue;
@@ -187,8 +191,11 @@ Status RandomCropOp::Compute(const TensorRow &input, TensorRow *output) {
       }
       RETURN_IF_NOT_OK(Crop(pad_image, &(*output)[i], x, y, crop_width_, crop_height_));
 
-      // reshape output back, only height and width are changed 
+      // reshape output back, only height and width are changed
       auto output_shape{((*output)[i])->shape()};
+
+      MS_LOG(WARNING) << "output shape: " << output_shape << std::endl;
+
       auto input_shape_vec = input_shape.AsVector();
       std::vector<dsize_t> shape_vec(input_shape_vec.size());
       shape_vec.assign(input_shape_vec.begin(), input_shape_vec.end());
@@ -198,10 +205,12 @@ Status RandomCropOp::Compute(const TensorRow &input, TensorRow *output) {
       shape_vec[w_index] = output_shape[1];
       TensorShape output_shape_new{shape_vec};
 
+      MS_LOG(WARNING) << "output reshaped shape: " << output_shape_new << std::endl;
+
       RETURN_IF_NOT_OK((*output)[i]->Reshape(output_shape_new));
     }
   }
-  
+
   return Status::OK();
 }
 
