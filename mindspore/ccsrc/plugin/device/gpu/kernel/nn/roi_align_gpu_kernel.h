@@ -54,7 +54,9 @@ class ROIAlignFwdGpuKernelMod : public NativeGpuKernelMod {
     const T *rois = GetDeviceAddress<T>(inputs, 1);
 
     T *out_data = GetDeviceAddress<T>(outputs, 0);
-
+    CHECK_CUDA_RET_WITH_EXCEPT(kernel_node_,
+                               cudaMemsetAsync(out_data, 0, output_size_, reinterpret_cast<cudaStream_t>(stream_ptr)),
+                               "ROIAlign cudaMemsetAsync out_data failed");
     ROIAlign(x, rois, roi_rows_, roi_cols_, out_data, spatial_scale_, sample_num_, roi_end_mode_, channels_, height_,
              width_, pooled_height_, pooled_width_, reinterpret_cast<cudaStream_t>(stream_ptr));
     return true;
@@ -76,8 +78,8 @@ class ROIAlignFwdGpuKernelMod : public NativeGpuKernelMod {
     }
 
     // Get the input shapes
-    auto x_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
-    auto rois_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 1);
+    std::vector<size_t> x_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 0);
+    std::vector<size_t> rois_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel_node, 1);
     is_null_input_ =
       CHECK_SHAPE_NULL(x_shape, kernel_name, "features") || CHECK_SHAPE_NULL(rois_shape, kernel_name, "rois");
     if (is_null_input_) {
@@ -92,37 +94,40 @@ class ROIAlignFwdGpuKernelMod : public NativeGpuKernelMod {
     }
 
     // Get channels, height & width
-    batch_N_ = x_shape[0];
-    channels_ = x_shape[1];
-    height_ = x_shape[2];
-    width_ = x_shape[3];
-    x_shape_ = {batch_N_, channels_, height_, width_};
-    x_size_ = batch_N_ * channels_ * height_ * width_ * sizeof(T);
+    batch_N_ = SizeToInt(x_shape[0]);
+    channels_ = SizeToInt(x_shape[1]);
+    height_ = SizeToInt(x_shape[2]);
+    width_ = SizeToInt(x_shape[3]);
+    x_size_ = sizeof(T);
+    for (auto x : x_shape) {
+      x_size_ *= x;
+    }
 
     if (rois_shape.size() < 2) {
       MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the dimension of rois cannot be less than 2, but got "
                         << rois_shape.size();
     }
     // Get rois rows and cols
-    roi_rows_ = rois_shape[0];
-    roi_cols_ = rois_shape[1];
-    rois_size_ = roi_rows_ * roi_cols_ * sizeof(T);
-    rois_shape_ = {roi_rows_, roi_cols_};
+    roi_rows_ = SizeToInt(rois_shape[0]);
+    roi_cols_ = SizeToInt(rois_shape[1]);
+    rois_size_ = sizeof(T);
+    for (auto x : rois_shape) {
+      rois_size_ *= x;
+    }
 
     // Get primitive args
-    pooled_height_ = static_cast<int>(GetAttr<int64_t>(kernel_node, "pooled_height"));
-    pooled_width_ = static_cast<int>(GetAttr<int64_t>(kernel_node, "pooled_width"));
-    spatial_scale_ = static_cast<T>(GetAttr<float>(kernel_node, "spatial_scale"));
-    sample_num_ = static_cast<int>(GetAttr<int64_t>(kernel_node, "sample_num"));
-    roi_end_mode_ = static_cast<int>(GetAttr<int64_t>(kernel_node, "roi_end_mode"));
+    pooled_height_ = LongToInt(GetAttr<int64_t>(kernel_node, "pooled_height"));
+    pooled_width_ = LongToInt(GetAttr<int64_t>(kernel_node, "pooled_width"));
+    spatial_scale_ = FloatToInt(GetAttr<float>(kernel_node, "spatial_scale"));
+    sample_num_ = LongToInt(GetAttr<int64_t>(kernel_node, "sample_num"));
+    roi_end_mode_ = LongToInt(GetAttr<int64_t>(kernel_node, "roi_end_mode"));
 
     // Get output_shape
-    output_shape_ = {roi_rows_, channels_, pooled_height_, pooled_width_};
-    output_size_ = 1;
-    for (size_t i = 0; i < 4; i++) {
-      output_size_ *= output_shape_[i];
+    std::vector<size_t> output_shape = common::AnfAlgo::GetOutputInferShape(kernel_node, 0);
+    output_size_ = sizeof(T);
+    for (auto x : output_shape) {
+      output_size_ *= x;
     }
-    output_size_ *= sizeof(T);
 
     InitSizeLists();
     return true;
@@ -149,10 +154,6 @@ class ROIAlignFwdGpuKernelMod : public NativeGpuKernelMod {
   int height_;
   int width_;
   bool is_null_input_;
-
-  std::vector<int> x_shape_;
-  std::vector<int> rois_shape_;
-  std::vector<int> output_shape_;
 
   size_t x_size_;
   size_t rois_size_;

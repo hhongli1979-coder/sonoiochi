@@ -53,7 +53,9 @@ class ROIAlignGradFwdGpuKernelMod : public NativeGpuKernelMod {
     const T *rois = GetDeviceAddress<T>(inputs, 1);
 
     T *dx = GetDeviceAddress<T>(outputs, 0);
-
+    CHECK_CUDA_RET_WITH_EXCEPT(kernel_node_,
+                               cudaMemsetAsync(dx, 0, output_size_, reinterpret_cast<cudaStream_t>(stream_ptr)),
+                               "ROIAlignGrad cudaMemsetAsync out_data failed");
     ROIAlignGrad(dy, rois, batch_size_, roi_rows_, roi_cols_, dx, spatial_scale_, sample_num_, roi_end_mode_, channels_,
                  height_, width_, pooled_height_, pooled_width_, reinterpret_cast<cudaStream_t>(stream_ptr));
 
@@ -91,9 +93,10 @@ class ROIAlignGradFwdGpuKernelMod : public NativeGpuKernelMod {
     }
 
     // Parse y diff
-    dy_shape_ = {static_cast<int>(dy_shape[0]), static_cast<int>(dy_shape[1]), static_cast<int>(dy_shape[2]),
-                 static_cast<int>(dy_shape[3])};
-    dy_size_ = dy_shape_[0] * dy_shape_[1] * dy_shape_[2] * dy_shape_[3] * sizeof(T);
+    dy_size_ = sizeof(T);
+    for (auto x : dy_shape) {
+      dy_size_ *= x;
+    }
 
     if (rois_shape.size() < 2) {
       MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the dimension of rois cannot be less than 2, but got "
@@ -102,32 +105,31 @@ class ROIAlignGradFwdGpuKernelMod : public NativeGpuKernelMod {
     // Get rois rows and cols
     roi_rows_ = rois_shape[0];
     roi_cols_ = rois_shape[1];
-    rois_shape_ = {roi_rows_, roi_cols_};
-    rois_size_ = roi_rows_ * roi_cols_ * sizeof(T);
+    rois_size_ = sizeof(T);
+    for (auto x : rois_shape) {
+      rois_size_ *= x;
+    }
 
     // Get primitive args
-    std::vector<int64_t> xdiff_shape_me = GetAttr<std::vector<int64_t>>(kernel_node, "xdiff_shape");
-    (void)std::transform(xdiff_shape_me.begin(), xdiff_shape_me.end(), std::back_inserter(xdiff_shape_),
-                         [](const int64_t &value) { return static_cast<int>(value); });
-    pooled_height_ = static_cast<int>(GetAttr<int64_t>(kernel_node, "pooled_height"));
-    pooled_width_ = static_cast<int>(GetAttr<int64_t>(kernel_node, "pooled_width"));
-    spatial_scale_ = static_cast<T>(GetAttr<float>(kernel_node, "spatial_scale"));
-    sample_num_ = static_cast<int>(GetAttr<int64_t>(kernel_node, "sample_num"));
-    roi_end_mode_ = 1;
-
-    if (xdiff_shape_.size() < 4) {
+    std::vector<size_t> output_shape = common::AnfAlgo::GetOutputInferShape(kernel_node, 0);
+    if (output_shape.size() < 4) {
       MS_LOG(EXCEPTION) << "For '" << kernel_name << "', the length of xdiff_shape cannot be less than 4, but got "
-                        << xdiff_shape_.size();
+                        << output_shape.size();
     }
+    output_size_ = sizeof(T);
+    for (auto x : output_shape) {
+      output_size_ *= x;
+    }
+    pooled_height_ = LongToInt(GetAttr<int64_t>(kernel_node, "pooled_height"));
+    pooled_width_ = LongToInt(GetAttr<int64_t>(kernel_node, "pooled_width"));
+    spatial_scale_ = FloatToInt(GetAttr<float>(kernel_node, "spatial_scale"));
+    sample_num_ = LongToInt(GetAttr<int64_t>(kernel_node, "sample_num"));
+    roi_end_mode_ = 1;
     // Get channels, height & width
-    batch_size_ = xdiff_shape_[0];
-    channels_ = xdiff_shape_[1];
-    height_ = xdiff_shape_[2];
-    width_ = xdiff_shape_[3];
-
-    // Get output_shape
-    output_shape_ = {batch_size_, channels_, height_, width_};
-    output_size_ = batch_size_ * channels_ * height_ * width_ * sizeof(T);
+    batch_size_ = SizeToInt(output_shape[0]);
+    channels_ = SizeToInt(output_shape[1]);
+    height_ = SizeToInt(output_shape[2]);
+    width_ = SizeToInt(output_shape[3]);
 
     InitSizeLists();
     return true;
