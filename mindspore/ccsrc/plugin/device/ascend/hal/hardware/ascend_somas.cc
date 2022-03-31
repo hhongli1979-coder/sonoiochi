@@ -155,7 +155,7 @@ void AscendSomas::NonTaskSplitProcess(const session::KernelGraph *graph) {
         output_tensor->type_ = kUnion;
         refnode_input_output.push_back(output_tensor->GetId());
       }
-      ref_node_constraints_.push_back(refnode_input_output);
+      union_tensors_list_.push_back(refnode_input_output);
     }
   }
 }

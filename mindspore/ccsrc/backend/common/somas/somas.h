@@ -48,6 +48,7 @@ class Somas {
   ~Somas() { mem_base_addr_ = nullptr; }
 
   bool Assign(KernelGraph *graph);
+  // move to subclass
   const size_t GetTotalMemSize() const { return mem_offset_; }
   void set_mem_base_addr(uint8_t *mem_base_addr) { mem_base_addr_ = mem_base_addr; }
   uint8_t *GetNodeOutputPtr(const AnfNodePtr &node, size_t index) const;
@@ -57,8 +58,6 @@ class Somas {
   std::string SomasMemory() const;
   void DumpSomasModelInfo(const string tag, uint32_t graph_id) const;
   void DumpSomasMemoryIR(const string &filename) const;
-
-  static bool NodeSort(const SomasNodePtr &node1, const SomasNodePtr &node2);
 #ifndef ENABLE_SECURITY
   void ConvertToProfilingNode(uint32_t graph_id) const;
 #endif
@@ -126,33 +125,39 @@ class Somas {
   size_t lifelong_start_total_size_{0};
   size_t lifelong_end_total_size_{0};
 
+  std::vector<vector<size_t>> processed_contiguous_tensors_list_;
+  // key: contiguous list index with first union tensor; value: contiguous list index with other union tensor
+  std::map<size_t, size_t> contiguous_list_with_ref_index_map_;
+
+  bool ConfigSomas(const KernelGraph *graph);
+
+  // somas model
   bool InitSomasModel(const session::KernelGraph *graph);
   bool InitBasicInfoFromGraph(const session::KernelGraph *graph);
   void InitSomasStreamAndNode(const session::KernelGraph *graph);
   void InitSomasOutputAndWorkspaceTensors(const session::KernelGraph *graph);
   void InitSomasInputTensors(const session::KernelGraph *graph);
-
+  void InitCommonNodeInputs(const CNodePtr &kernel);
+  void InitAtomicCleanInputs(bool enable_fusion_clear, const CNodePtr &kernel);
+  SomasParameterPtr GetSomasParameter(const AnfNodePtr &node, size_t index);
+  SomasParameterPtr CreateSomasParameter(const AnfNodePtr &node, size_t index);
+  void InitControlTensors(const KernelGraph *graph);
+  bool CommonSpecNodeProcess(const KernelGraph *graph);
+  SomasStreamPtr GetSomasStream(size_t stream_id) const;
+  SomasNodePtr GetSomasNode(size_t node_id) const;
 #ifndef ENABLE_SECURITY
   void SummaryInputProcess(const session::KernelGraph *graph);
 #endif
   void RefNodeProcess(const session::KernelGraph *graph);
   void UnReuseNodeProcess(const session::KernelGraph *graph);
   void CommunicationNodeProcess(const session::KernelGraph *graph);
+  void GetContiguousListContainUnionTensor();
+  std::map<size_t, size_t> GetRefTensorsInContiguousList();
 
+  // conflict matrix
+  static bool NodeSort(const SomasNodePtr &node1, const SomasNodePtr &node2);
   void ComputeConflictMatrix();
   void ComputeBasicMatrix();
-
-  bool Solve(const session::KernelGraph *graph);
-
-  std::string Offline() const;
-  void DumpOfflineIR(const string filename) const;
-  std::string GetSplitName(const string &scope_name) const;
-  size_t CalcLowerBound() const;
-  void GenGraphStatisticInfo();
-  SomasParameterPtr GetSomasParameter(const AnfNodePtr &node, size_t index);
-  SomasParameterPtr CreateSomasParameter(const AnfNodePtr &node, size_t index);
-  void InitCommonNodeInputs(const CNodePtr &kernel);
-  void InitAtomicCleanInputs(bool enable_fusion_clear, const CNodePtr &kernel);
   void ComputeOneTensorConflicts(const std::shared_ptr<SomasTensor> &calc_tensor,
                                  const std::vector<SomasTensorPtr> &all_tensors_list,
                                  const vector<DynamicBitSet> &nodes_dependency,
@@ -164,24 +169,31 @@ class Somas {
   void UpdateTensorDestinations();
   void UpdateUnionTensorsConflict();
   void UpdateRefOverlapTensorsConflicts();
+
+  // solver
+  bool Solve(const session::KernelGraph *graph);
   void UpdateUnionTensorsOffset();
   void UpdateContiguousTensorsOffset(const std::map<size_t, size_t> &contiguous_ref_list_map);
-  void DumpParameters(std::ostringstream &oss) const;
-  void DumpTensors(std::ostringstream &oss) const;
-  void DumpNodes(std::ostringstream &oss) const;
-  void GetContiguousListContainUnionTensor();
-  std::map<size_t, size_t> GetRefTensorsInContiguousList();
+
+  // cache
   bool SaveSomasResult(const session::KernelGraph *graph);
   bool VerifySomasResult(const session::KernelGraph *graph, const nlohmann::json &somas_json) const;
   bool LoadSomasResult(const session::KernelGraph *graph, const string &filename);
   bool UpdateTensorsOffset(const std::vector<nlohmann::json> &tensors_json);
   bool CalcSomasModelHash(const session::KernelGraph *graph);
   bool LoadSomasCache(const session::KernelGraph *graph);
-  SomasStreamPtr GetSomasStream(size_t stream_id) const;
-  SomasNodePtr GetSomasNode(size_t node_id) const;
-  bool ConfigSomas(const KernelGraph *graph);
-  void InitControlTensors(const KernelGraph *graph);
-  bool CommonSpecNodeProcess(const KernelGraph *graph);
+
+  // log
+  std::string Offline() const;
+  void DumpOfflineIR(const string filename) const;
+  std::string GetSplitName(const string &scope_name) const;
+  size_t CalcLowerBound() const;
+  void GenGraphStatisticInfo();
+  void DumpParameters(std::ostringstream &oss) const;
+  void DumpTensors(std::ostringstream &oss) const;
+  void DumpNodes(std::ostringstream &oss) const;
+
+  // update graph
   std::pair<size_t, size_t> GetNodeOutputOffsetAndAlignedSize(const AnfNodePtr &node, size_t index) const;
   std::pair<size_t, size_t> GetNodeWorkSpaceOffsetAndAlignedSize(const AnfNodePtr &node, size_t index) const;
   bool UpdateSomasResultToGraph(session::KernelGraph *graph);
@@ -199,9 +211,7 @@ class Somas {
 
   std::vector<vector<size_t>> union_tensors_list_;
   std::vector<vector<size_t>> contiguous_tensors_list_;
-  std::vector<vector<size_t>> processed_contiguous_tensors_list_;
-  // key: contiguous list index with first union tensor; value: contiguous list index with other union tensor
-  std::map<size_t, size_t> contiguous_list_with_ref_index_map_;
+
   void AddControlTensor(SomasNodePtr from, SomasNodePtr to);
   void AddControlTensorFromExecOrder(const KernelGraph *graph);
   void GraphOutputProcess(const session::KernelGraph *graph);
