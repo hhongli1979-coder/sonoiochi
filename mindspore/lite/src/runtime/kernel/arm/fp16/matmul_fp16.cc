@@ -168,7 +168,7 @@ int MatmulFP16CPUKernel::Run() {
 }
 
 int MatmulFP16CPUKernel::Eval() {
-  LiteKernel::Eval();
+  InnerKernel::Eval();
   if (IsTrainable()) {
     is_repack_ = true;
   }

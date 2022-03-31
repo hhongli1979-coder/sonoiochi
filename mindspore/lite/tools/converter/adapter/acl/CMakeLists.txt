@@ -9,6 +9,10 @@ include_directories(${TOP_DIR}/graphengine/third_party/fwkacllib/inc/aicpu)
 include_directories(${TOP_DIR}/graphengine/third_party/fwkacllib/inc/toolchain)
 include_directories(${CMAKE_CURRENT_SOURCE_DIR})
 
+if(MSLITE_ENABLE_RUNTIME_CONVERT)
+    add_compile_definitions(ENABLE_ONLINE_MODEL_INFER)
+endif()
+
 file(GLOB ACL_SRC
         ${CMAKE_CURRENT_SOURCE_DIR}/src/*.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/common/*.cc
@@ -18,15 +22,13 @@ file(GLOB ACL_SRC
 
 set(ENABLE_ACL on)
 set(MODE_ASCEND_ACL off)
-if(NOT ENABLE_CLOUD_AND_LITE)
-    add_subdirectory(${TOP_DIR}/mindspore/ccsrc/transform/graph_ir _mindspore_transform_graph_ir_obj)
-    add_subdirectory(${TOP_DIR}/mindspore/ccsrc/cxx_api mindspore_shared_lib)
-endif()
+
+add_subdirectory(${TOP_DIR}/mindspore/ccsrc/transform/graph_ir _mindspore_transform_graph_ir_obj)
+add_subdirectory(${TOP_DIR}/mindspore/ccsrc/cxx_api mindspore_shared_lib)
 
 set_property(SOURCE ${ACL_SRC} PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_LITE)
 add_library(lite_acl_mid OBJECT ${ACL_SRC})
 target_link_libraries(lite_acl_mid mindspore_shared_lib)
-add_dependencies(lite_acl_mid mindspore_shared_lib)
 add_dependencies(lite_acl_mid fbs_inner_src)
 
 if(MSLITE_MINDDATA_IMPLEMENT STREQUAL "cloud")

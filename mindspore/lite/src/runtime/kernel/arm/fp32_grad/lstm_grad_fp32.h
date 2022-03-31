@@ -18,16 +18,16 @@
 #define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP32_GRAD_LSTM_GRAD_H_
 
 #include <vector>
-#include "src/lite_kernel.h"
+#include "src/inner_kernel.h"
 #include "nnacl/fp32_grad/lstm_grad_fp32.h"
 
 namespace mindspore {
 namespace kernel {
-class LSTMGradCPUKernel : public LiteKernel {
+class LSTMGradCPUKernel : public InnerKernel {
  public:
   explicit LSTMGradCPUKernel(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
                              const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx)
-      : LiteKernel(parameter, inputs, outputs, ctx) {  // }, thread_count_(ctx->thread_num_) {
+      : InnerKernel(parameter, inputs, outputs, ctx) {  // }, thread_count_(ctx->thread_num_) {
     lstm_param_ = reinterpret_cast<LstmGradParameter *>(op_parameter_);
   }
   ~LSTMGradCPUKernel() {}

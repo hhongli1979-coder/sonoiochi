@@ -55,10 +55,10 @@ inline bool AIsInB(const T0 *a, const T1 *b) {
   return std::find(b->begin(), b->end(), a) != b->end();
 }
 
-inline bool PredIs(const KernelExec *node, PrimitiveType type, std::vector<KernelExec *> *nodes) {
+inline bool PredIs(const LiteKernel *node, PrimitiveType type, std::vector<LiteKernel *> *nodes) {
   MS_ASSERT(node);
   if (node->in_kernels().size() == 1) {
-    KernelExec *pred = node->in_kernels().front();
+    LiteKernel *pred = node->in_kernels().front();
     MS_ASSERT(pred);
     if (AIsInB(pred, nodes) && pred->type() == type && pred->out_kernels().size() == 1 && pred->IsBuiltin()) {
       MS_ASSERT(pred->out_kernels().front() == node);
@@ -68,7 +68,7 @@ inline bool PredIs(const KernelExec *node, PrimitiveType type, std::vector<Kerne
   return false;
 }
 
-inline std::string GetTypeName(const KernelExec *node) {
+inline std::string GetTypeName(const LiteKernel *node) {
   MS_ASSERT(node);
   if (node->type() == PrimitiveType_FusionEltwise) {
     return "FusionEltwise";
@@ -77,7 +77,7 @@ inline std::string GetTypeName(const KernelExec *node) {
   }
 }
 
-inline bool NC_N11C(const KernelExec *node) {
+inline bool NC_N11C(const LiteKernel *node) {
   MS_ASSERT(node);
   if (node->in_tensors().empty() || node->out_tensors().empty()) {
     return false;
@@ -91,7 +91,7 @@ inline bool NC_N11C(const KernelExec *node) {
   }
 }
 
-inline bool N11C_NC(const KernelExec *node) {
+inline bool N11C_NC(const LiteKernel *node) {
   MS_ASSERT(node);
   if (node->in_tensors().empty() || node->out_tensors().empty()) {
     return false;
@@ -105,7 +105,7 @@ inline bool N11C_NC(const KernelExec *node) {
   }
 }
 
-inline bool NC11_NC(const KernelExec *node) {
+inline bool NC11_NC(const LiteKernel *node) {
   if (node->in_tensors().empty() || node->out_tensors().empty()) {
     return false;
   } else {
@@ -131,7 +131,7 @@ std::vector<T *> RemoveDuplicationsButKeepOrder(const std::vector<T *> &vec) {
   return ret;
 }
 
-void Merge(KernelExec *a, KernelExec *b, bool remove_a) {
+void Merge(LiteKernel *a, LiteKernel *b, bool remove_a) {
   MS_ASSERT(a);
   MS_ASSERT(b);
   if (remove_a) {  // pred->tensor0->a->tensor1->b: remove a tensor1
@@ -140,7 +140,7 @@ void Merge(KernelExec *a, KernelExec *b, bool remove_a) {
       MS_ASSERT(pred);
       auto pred_out_kernels = pred->out_kernels();
       std::replace_if(
-        pred_out_kernels.begin(), pred_out_kernels.end(), [&](KernelExec *x) { return x == a; }, b);
+        pred_out_kernels.begin(), pred_out_kernels.end(), [&](LiteKernel *x) { return x == a; }, b);
       pred->set_out_kernels(RemoveDuplicationsButKeepOrder(pred_out_kernels));
     }
 
@@ -183,13 +183,13 @@ void Merge(KernelExec *a, KernelExec *b, bool remove_a) {
       MS_ASSERT(succ);
       auto succ_in_kernels = succ->in_kernels();
       std::replace_if(
-        succ_in_kernels.begin(), succ_in_kernels.end(), [&](KernelExec *x) { return x == b; }, a);
+        succ_in_kernels.begin(), succ_in_kernels.end(), [&](LiteKernel *x) { return x == b; }, a);
       succ->set_in_kernels(RemoveDuplicationsButKeepOrder(succ_in_kernels));
     }
   }
 }
 
-inline void MergeRemoveA(KernelExec *a, KernelExec *b, std::set<KernelExec *> *removed_set,
+inline void MergeRemoveA(LiteKernel *a, LiteKernel *b, std::set<LiteKernel *> *removed_set,
                          bool do_check_specs = true) {
   MS_ASSERT(a);
   MS_ASSERT(b);
@@ -201,7 +201,7 @@ inline void MergeRemoveA(KernelExec *a, KernelExec *b, std::set<KernelExec *> *r
   }
 }
 
-inline void MergeRemoveB(KernelExec *a, KernelExec *b, std::set<KernelExec *> *removed_set) {
+inline void MergeRemoveB(LiteKernel *a, LiteKernel *b, std::set<LiteKernel *> *removed_set) {
   MS_ASSERT(a);
   MS_ASSERT(b);
   MS_ASSERT(removed_set);
@@ -217,13 +217,13 @@ inline void MergeRemoveB(KernelExec *a, KernelExec *b, std::set<KernelExec *> *r
 // Pad + DeConv2D
 // Pad + Pooling
 template <typename ParamType>
-void TryMergePadXxx(KernelExec *node, std::set<KernelExec *> *removed_set, std::vector<KernelExec *> *nodes) {
+void TryMergePadXxx(LiteKernel *node, std::set<LiteKernel *> *removed_set, std::vector<LiteKernel *> *nodes) {
   MS_ASSERT(node);
   MS_ASSERT(removed_set);
   if (!PredIs(node, schema::PrimitiveType_PadFusion, nodes)) {
     return;
   }
-  KernelExec *pad = node->in_kernels().front();
+  LiteKernel *pad = node->in_kernels().front();
   MS_ASSERT(pad);
   if (!pad->InferShapeDone()) {
     return;
@@ -251,7 +251,7 @@ void TryMergePadXxx(KernelExec *node, std::set<KernelExec *> *removed_set, std::
 }
 
 // Conv2D + Reshape(N11C->NC)
-void TryMergeConvReshape(KernelExec *reshape, std::set<KernelExec *> *removed_set, std::vector<KernelExec *> *nodes) {
+void TryMergeConvReshape(LiteKernel *reshape, std::set<LiteKernel *> *removed_set, std::vector<LiteKernel *> *nodes) {
   MS_ASSERT(reshape);
   MS_ASSERT(removed_set);
   if (!PredIs(reshape, schema::PrimitiveType_Conv2DFusion, nodes)) {
@@ -259,7 +259,7 @@ void TryMergeConvReshape(KernelExec *reshape, std::set<KernelExec *> *removed_se
   }
 
   // group must be 1
-  KernelExec *conv = reshape->in_kernels().front();
+  LiteKernel *conv = reshape->in_kernels().front();
   MS_ASSERT(conv);
   if (!conv->InferShapeDone()) {
     return;
@@ -277,7 +277,7 @@ void TryMergeConvReshape(KernelExec *reshape, std::set<KernelExec *> *removed_se
 }
 
 // FullConnection + Reshape(NC->N11C or N11C->NC)
-void TryMergeFcReshape(KernelExec *reshape, std::set<KernelExec *> *removed_set, std::vector<KernelExec *> *nodes) {
+void TryMergeFcReshape(LiteKernel *reshape, std::set<LiteKernel *> *removed_set, std::vector<LiteKernel *> *nodes) {
   MS_ASSERT(reshape);
   MS_ASSERT(removed_set);
   if (!PredIs(reshape, schema::PrimitiveType_FullConnection, nodes)) {
@@ -285,7 +285,7 @@ void TryMergeFcReshape(KernelExec *reshape, std::set<KernelExec *> *removed_set,
   }
   bool NC_N11C_flag = NC_N11C(reshape);
   if (NC_N11C_flag || N11C_NC(reshape)) {
-    KernelExec *fc = reshape->in_kernels().front();
+    LiteKernel *fc = reshape->in_kernels().front();
     MS_ASSERT(fc);
     if (!fc->InferShapeDone()) {
       return;
@@ -298,13 +298,13 @@ void TryMergeFcReshape(KernelExec *reshape, std::set<KernelExec *> *removed_set,
 
 // Reshape(NC11->NC) + FullConnection
 // Reshape(NC->N11C) + FullConnection
-void TryMergeReshapeFc(KernelExec *fc, std::set<KernelExec *> *removed_set, std::vector<KernelExec *> *nodes) {
+void TryMergeReshapeFc(LiteKernel *fc, std::set<LiteKernel *> *removed_set, std::vector<LiteKernel *> *nodes) {
   MS_ASSERT(fc);
   MS_ASSERT(removed_set);
   if (!PredIs(fc, schema::PrimitiveType_Reshape, nodes)) {
     return;
   }
-  KernelExec *reshape = fc->in_kernels().front();
+  LiteKernel *reshape = fc->in_kernels().front();
   MS_ASSERT(reshape);
   if (!reshape->InferShapeDone()) {
     return;
@@ -318,10 +318,10 @@ void TryMergeReshapeFc(KernelExec *fc, std::set<KernelExec *> *removed_set, std:
 }
 
 // Arithmetic(NO_ACTIVATION) + Activation(RELU/RELU6)
-void TryMergeArithmeticAct(KernelExec *act, std::set<KernelExec *> *removed_set) {
+void TryMergeArithmeticAct(LiteKernel *act, std::set<LiteKernel *> *removed_set) {
   MS_ASSERT(act);
   MS_ASSERT(removed_set);
-  KernelExec *arithmetic = act->in_kernels().front();
+  LiteKernel *arithmetic = act->in_kernels().front();
   MS_ASSERT(arithmetic);
   if (!arithmetic->InferShapeDone()) {
     return;
@@ -344,12 +344,12 @@ void TryMergeArithmeticAct(KernelExec *act, std::set<KernelExec *> *removed_set)
 // Conv2D(NO_ACTIVATION)         + Activation(RELU/RELU6/TANH)
 // FullConnection(NO_ACTIVATION) + Activation(RELU/RELU6/TANH)
 template <typename ParamType>
-void TryMergeXxxActivation(KernelExec *act, std::set<KernelExec *> *removed_set) {
+void TryMergeXxxActivation(LiteKernel *act, std::set<LiteKernel *> *removed_set) {
   MS_ASSERT(act);
   MS_ASSERT(removed_set);
   auto *act_param =
     reinterpret_cast<ActivationParameter *>(reinterpret_cast<OpenCLKernel *>(act->kernel())->GetParameter());
-  KernelExec *node = act->in_kernels().front();
+  LiteKernel *node = act->in_kernels().front();
   MS_ASSERT(node);
   if (!node->InferShapeDone()) {
     return;
@@ -386,13 +386,13 @@ void TryMergeXxxActivation(KernelExec *act, std::set<KernelExec *> *removed_set)
 }
 
 // Conv2D(NO_ACTIVATION/no_winograd) + PReLU(weight is scalar)
-void TryMergeConvPReLU(KernelExec *prelu, std::set<KernelExec *> *removed_set, std::vector<KernelExec *> *nodes) {
+void TryMergeConvPReLU(LiteKernel *prelu, std::set<LiteKernel *> *removed_set, std::vector<LiteKernel *> *nodes) {
   MS_ASSERT(prelu);
   MS_ASSERT(removed_set);
   if (!PredIs(prelu, schema::PrimitiveType_Conv2DFusion, nodes)) {
     return;
   }
-  KernelExec *conv = prelu->in_kernels().front();
+  LiteKernel *conv = prelu->in_kernels().front();
   MS_ASSERT(conv);
   if (!conv->InferShapeDone()) {
     return;
@@ -425,7 +425,7 @@ void TryMergeConvPReLU(KernelExec *prelu, std::set<KernelExec *> *removed_set, s
   }
 }
 
-int TryFusionConvScaleWeight(KernelExec *conv_kernel, KernelExec *scale_kernel) {
+int TryFusionConvScaleWeight(LiteKernel *conv_kernel, LiteKernel *scale_kernel) {
   MS_ASSERT(conv_kernel);
   MS_ASSERT(scale_kernel);
   auto *scale_param =
@@ -485,13 +485,13 @@ int TryFusionConvScaleWeight(KernelExec *conv_kernel, KernelExec *scale_kernel) 
 }
 
 // DeConv2D + Scale (can't both has activation)
-void TryMergeDeconvScale(KernelExec *scale, std::set<KernelExec *> *removed_set, std::vector<KernelExec *> *nodes) {
+void TryMergeDeconvScale(LiteKernel *scale, std::set<LiteKernel *> *removed_set, std::vector<LiteKernel *> *nodes) {
   MS_ASSERT(scale);
   MS_ASSERT(removed_set);
   if (!PredIs(scale, schema::PrimitiveType_Conv2dTransposeFusion, nodes)) {
     return;
   }
-  KernelExec *deconv = scale->in_kernels().front();
+  LiteKernel *deconv = scale->in_kernels().front();
   MS_ASSERT(deconv);
   if (!deconv->InferShapeDone()) {
     return;
@@ -532,20 +532,20 @@ void TryMergeDeconvScale(KernelExec *scale, std::set<KernelExec *> *removed_set,
   MS_LOG(DEBUG) << "Merge DeConv2D and Scale success";
 }
 
-void CreateEltwiseKernelReplaceOld(FusionEltwiseParameter *param, KernelExec *old, std::vector<KernelExec *> *nodes,
-                                   std::set<KernelExec *> *removed_set) {
+void CreateEltwiseKernelReplaceOld(FusionEltwiseParameter *param, LiteKernel *old, std::vector<LiteKernel *> *nodes,
+                                   std::set<LiteKernel *> *removed_set) {
   MS_ASSERT(param);
   MS_ASSERT(old);
   MS_ASSERT(nodes);
   MS_ASSERT(removed_set);
-  auto lite_kernel = std::make_shared<FusionEltwiseOpenCLKernel>(reinterpret_cast<OpParameter *>(param),
-                                                                 old->in_tensors(), old->out_tensors(), nullptr);
-  if (lite_kernel == nullptr) {
+  auto inner_kernel = std::make_shared<FusionEltwiseOpenCLKernel>(reinterpret_cast<OpParameter *>(param),
+                                                                  old->in_tensors(), old->out_tensors(), nullptr);
+  if (inner_kernel == nullptr) {
     MS_LOG(ERROR) << "create FusionEltwiseOpenCLKernel error.";
     return;
   }
-  lite_kernel->set_registry_data_type(old->desc().data_type);
-  auto *eltwise = new (std::nothrow) kernel::KernelExec(lite_kernel);
+  inner_kernel->set_registry_data_type(old->desc().data_type);
+  auto *eltwise = new (std::nothrow) kernel::LiteKernel(inner_kernel);
   if (eltwise == nullptr) {
     MS_LOG(ERROR) << "create FusionEltwiseOpenCLKernel error.";
     return;
@@ -556,13 +556,13 @@ void CreateEltwiseKernelReplaceOld(FusionEltwiseParameter *param, KernelExec *ol
   eltwise->set_out_kernels(old->out_kernels());
   eltwise->set_desc(old->desc());
 
-  lite_kernel->in_kernels_ = &eltwise->in_kernels();
+  inner_kernel->in_kernels_ = &eltwise->in_kernels();
 
   for (auto *pred : old->in_kernels()) {
     MS_ASSERT(pred);
     auto tmp = pred->out_kernels();
     std::replace_if(
-      tmp.begin(), tmp.end(), [&](KernelExec *x) { return x == old; }, eltwise);
+      tmp.begin(), tmp.end(), [&](LiteKernel *x) { return x == old; }, eltwise);
     pred->set_out_kernels(tmp);
   }
 
@@ -570,7 +570,7 @@ void CreateEltwiseKernelReplaceOld(FusionEltwiseParameter *param, KernelExec *ol
     MS_ASSERT(succ);
     auto tmp = succ->in_kernels();
     std::replace_if(
-      tmp.begin(), tmp.end(), [&](KernelExec *x) { return x == old; }, eltwise);
+      tmp.begin(), tmp.end(), [&](LiteKernel *x) { return x == old; }, eltwise);
     succ->set_in_kernels(tmp);
   }
   std::replace(nodes->begin(), nodes->end(), old, eltwise);
@@ -578,7 +578,7 @@ void CreateEltwiseKernelReplaceOld(FusionEltwiseParameter *param, KernelExec *ol
 }
 
 // Eltwise + Eltwise
-int TryMergeEltwiseEltwise(KernelExec *node, std::set<KernelExec *> *removed_set, std::vector<KernelExec *> *nodes) {
+int TryMergeEltwiseEltwise(LiteKernel *node, std::set<LiteKernel *> *removed_set, std::vector<LiteKernel *> *nodes) {
   if (!node->InferShapeDone() || !node->IsBuiltin()) {
     return RET_ERROR;
   }
@@ -591,10 +591,10 @@ int TryMergeEltwiseEltwise(KernelExec *node, std::set<KernelExec *> *removed_set
   }
 
   // preds must contain eltwise-like op
-  const std::vector<KernelExec *> preds = node->in_kernels();
-  std::set<KernelExec *> pred_eltwises;
+  const std::vector<LiteKernel *> preds = node->in_kernels();
+  std::set<LiteKernel *> pred_eltwises;
   std::map<lite::Tensor *, FusionEltwiseParameter *> pred_params;
-  for (KernelExec *pred : preds) {
+  for (LiteKernel *pred : preds) {
     MS_ASSERT(pred);
     if (!pred->InferShapeDone()) {
       continue;
@@ -620,7 +620,7 @@ int TryMergeEltwiseEltwise(KernelExec *node, std::set<KernelExec *> *removed_set
   FusionEltwiseParameter *param = CreateFusionEltwiseParameter(node, pred_params);
   MS_ASSERT(param);
   // 2. merge pred eltwise op
-  for (KernelExec *pred_eltwise : pred_eltwises) {
+  for (LiteKernel *pred_eltwise : pred_eltwises) {
     MergeRemoveA(pred_eltwise, node, removed_set, false);
   }
   // 3. create FusionFusionEltwiseOpenCLKernel and replace old kernel by new
@@ -630,7 +630,7 @@ int TryMergeEltwiseEltwise(KernelExec *node, std::set<KernelExec *> *removed_set
   return RET_OK;
 }
 
-void DoSpecificFusion(KernelExec *node, std::set<KernelExec *> *removed_set, std::vector<KernelExec *> *nodes) {
+void DoSpecificFusion(LiteKernel *node, std::set<LiteKernel *> *removed_set, std::vector<LiteKernel *> *nodes) {
   if (!node->InferShapeDone() || !node->IsBuiltin()) {
     return;
   }
@@ -684,7 +684,7 @@ void DoSpecificFusion(KernelExec *node, std::set<KernelExec *> *removed_set, std
 int OpenCLSubGraph::FusionPass() {
   MS_LOG(DEBUG) << "start Fusion";
   auto sub_in_tensors = this->in_tensors();
-  std::vector<KernelExec *> input_nodes;
+  std::vector<LiteKernel *> input_nodes;
   for (auto *node : nodes_) {
     auto in_tensors = node->in_tensors();
     if (std::any_of(in_tensors.begin(), in_tensors.end(),
@@ -693,14 +693,14 @@ int OpenCLSubGraph::FusionPass() {
     }
   }
 
-  auto cmp = [&](KernelExec *a, KernelExec *b) {
+  auto cmp = [&](LiteKernel *a, LiteKernel *b) {
     return std::find(nodes_.begin(), nodes_.end(), a) > std::find(nodes_.begin(), nodes_.end(), b);
   };
-  std::priority_queue<KernelExec *, std::vector<KernelExec *>, decltype(cmp)> q(cmp, input_nodes);
-  std::set<KernelExec *> qset(input_nodes.begin(), input_nodes.end());
-  std::set<KernelExec *> removed_set;
+  std::priority_queue<LiteKernel *, std::vector<LiteKernel *>, decltype(cmp)> q(cmp, input_nodes);
+  std::set<LiteKernel *> qset(input_nodes.begin(), input_nodes.end());
+  std::set<LiteKernel *> removed_set;
   while (!q.empty()) {
-    KernelExec *node = q.top();
+    LiteKernel *node = q.top();
     MS_ASSERT(node);
     q.pop();
     qset.erase(node);
@@ -733,7 +733,7 @@ int OpenCLSubGraph::FusionPass() {
   }
   MS_LOG(DEBUG) << "number of kernels(before fusion): " << nodes_.size();
   nodes_.erase(
-    std::remove_if(nodes_.begin(), nodes_.end(), [&](KernelExec *node) { return AIsInB(node, &removed_set); }),
+    std::remove_if(nodes_.begin(), nodes_.end(), [&](LiteKernel *node) { return AIsInB(node, &removed_set); }),
     nodes_.end());
   MS_LOG(DEBUG) << "number of kernels(after fusion) : " << nodes_.size();
   return RET_OK;

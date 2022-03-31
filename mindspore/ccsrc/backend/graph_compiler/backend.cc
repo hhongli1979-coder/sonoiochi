@@ -48,9 +48,6 @@
 #ifndef ENABLE_SECURITY
 #include "debug/data_dump/dump_json_parser.h"
 #endif
-#if ((defined ENABLE_CPU) && (!defined _WIN32) && !defined(__APPLE__))
-#include "ps/ps_context.h"
-#endif
 
 namespace mindspore {
 namespace compile {
@@ -237,7 +234,6 @@ TensorPtr CreateOutputTensor(const AnfNodePtr &output_node, size_t output_index)
   // Put device tensor into host tensor.
   const auto &device_tensor = AnfAlgo::GetMutableOutputAddr(output_node, output_index, false);
   MS_EXCEPTION_IF_NULL(device_tensor);
-  device_tensor->SetNodeIndex(output_node, output_index);
   tensor->set_device_address(device_tensor);
   tensor->set_sync_status(kNeedSyncDeviceToHost);
 
@@ -264,8 +260,6 @@ device::DeviceAddressPtr CloneEmptyDeviceAddress(const device::DeviceAddressPtr 
   MS_EXCEPTION_IF_NULL(new_device_address);
   new_device_address->set_original_ref_count(old_device_address->original_ref_count());
   new_device_address->ResetRefCount();
-  auto node = old_device_address->GetNodeIndex();
-  new_device_address->SetNodeIndex(node.first, node.second);
   return new_device_address;
 }
 
@@ -350,15 +344,6 @@ VectorRef MsBackend::MsRunGraph(const GraphId &g, const VectorRef &args, const s
   // Call ms RunGraphAsync or RunOpsInGraph (graphId, input ,output)
   const session::SessionPtr &exe_session = ((target != target_device_ && !target.empty()) ? other_sess_ : target_sess_);
   MS_EXCEPTION_IF_NULL(exe_session);
-
-#if ((defined ENABLE_CPU) && (!defined _WIN32) && !defined(__APPLE__))
-  // If in PS mode, must use sync mode to run graph in case that the weights on server are not updated in the last step.
-  if (ps::PSContext::instance()->is_ps_mode()) {
-    exe_session->RunGraph(g, inputs, &outputs);
-    return outputs;
-  }
-#endif
-
   auto ms_context = MsContext::GetInstance();
   const bool pynative_mode = (ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode);
   if (pynative_mode) {

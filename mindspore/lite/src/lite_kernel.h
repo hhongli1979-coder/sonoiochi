@@ -1,5 +1,5 @@
 /**
- * Copyright 2021-2022 Huawei Technologies Co., Ltd
+ * Copyright 2020-2021 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_INNER_KERNEL_H_
-#define MINDSPORE_LITE_SRC_INNER_KERNEL_H_
+#ifndef MINDSPORE_LITE_SRC_LITE_KERNEL_H_
+#define MINDSPORE_LITE_SRC_LITE_KERNEL_H_
 #include <string>
 #include <vector>
 #include <memory>
@@ -23,194 +23,368 @@
 #include <algorithm>
 #include "src/common/utils.h"
 #include "src/common/log_util.h"
+#ifdef ENABLE_ARM
+#include <arm_neon.h>
+#endif
 #include "nnacl/op_base.h"
 #include "src/inner_context.h"
 #include "src/tensor.h"
 #include "include/errorcode.h"
 #include "schema/model_generated.h"
-#include "src/cxx_api/tensor/tensor_impl.h"
-#include "include/api/context.h"
+#include "include/context.h"
 #include "include/api/kernel.h"
-
-#ifdef DYNAMIC_THREAD_DISTRIBUTE
-#include "src/thread_cost_model.h"
+#include "src/cxx_api/tensor/tensor_impl.h"
+#include "src/inner_kernel.h"
+#ifndef DELEGATE_CLIP
+#include "include/api/delegate.h"
 #endif
 
 namespace mindspore::kernel {
-class LiteKernel : public Kernel {
+enum KERNEL_ARCH { kCPU, kGPU, kAPU, kNPU, kCustom, kDelegate, kKernelArch_MIN = kCPU, kKernelArch_MAX = kAPU };
+static const char *const kBuiltin = "Builtin";
+
+struct KernelKey {
+  KERNEL_ARCH arch = kCPU;
+  TypeId data_type = kTypeUnknown;
+  int type = 0;
+  std::string kernel_arch;
+  std::string provider{kBuiltin};
+
+  bool operator<(const KernelKey &dst) const {
+    if (provider != dst.provider) {
+      return provider < dst.provider;
+    } else if (kernel_arch != dst.kernel_arch) {
+      return kernel_arch < dst.kernel_arch;
+    } else if (arch != dst.arch) {
+      return arch < dst.arch;
+    } else if (data_type != dst.data_type) {
+      return data_type < dst.data_type;
+    } else {
+      return type < dst.type;
+    }
+  }
+};
+
+enum SubGraphType {
+  kNotSubGraph = 0,
+  kCpuFP32SubGraph,
+  kCpuFP16SubGraph,
+  kGpuFp32SubGraph,
+  kGpuFp16SubGraph,
+  kNpuSubGraph,
+  kApuSubGraph,
+  kCustomSubGraph,
+  kEntranceSubGraph,
+  kExitSubGraph,
+  kStackSubGraph
+};
+
+class LiteKernel {
  public:
-  LiteKernel() = default;
+  LiteKernel() {
+    this->in_kernels_.clear();
+    this->out_kernels_.clear();
+  }
 
-  LiteKernel(OpParameter *parameter, std::vector<lite::Tensor *> in_tensors, std::vector<lite::Tensor *> out_tensors,
-             const lite::Context *ctx)
-      : op_parameter_(parameter),
-        in_tensors_(std::move(in_tensors)),
-        out_tensors_(std::move(out_tensors)),
-        ms_context_(ctx) {
-    if (parameter != nullptr) {
-      thread_num_ = parameter->thread_num_;
+  explicit LiteKernel(std::shared_ptr<Kernel> kernel) : kernel_(kernel) {
+    this->in_kernels_.clear();
+    this->out_kernels_.clear();
+  }
+
+  virtual ~LiteKernel() = default;
+
+  virtual int Execute() { return DoExecute(); }
+
+  virtual int Execute(const KernelCallBack &before, const KernelCallBack &after) {
+    if (before != nullptr) {
+      if (!before(TensorVectorCast(this->in_tensors()), TensorVectorCast(this->out_tensors()),
+                  {this->name(), schema::EnumNamePrimitiveType(this->type())})) {
+        MS_LOG(WARNING) << "run kernel before_callback failed, name: " << this->name();
+      }
+    }
+
+    auto ret = DoExecute();
+
+    if (after != nullptr) {
+      if (!after(TensorVectorCast(this->in_tensors()), TensorVectorCast(this->out_tensors()),
+                 {this->name(), schema::EnumNamePrimitiveType(this->type())})) {
+        MS_LOG(WARNING) << "run kernel after_callback failed, name: " << this->name();
+      }
+    }
+    return ret;
+  }
+
+  // called while compiling graph
+  virtual int Prepare() {
+    MS_ASSERT(kernel_ != nullptr);
+    return kernel_->Prepare();
+  }
+
+  bool IsBuiltin() { return desc_.provider == kBuiltin; }
+
+  virtual int ReSize() {
+    MS_ASSERT(kernel_ != nullptr);
+    return kernel_->ReSize();
+  }
+
+  OpParameter *op_parameter() const {
+    MS_ASSERT(kernel_ != nullptr);
+    if (desc_.provider == kBuiltin) {
+      return std::static_pointer_cast<InnerKernel>(kernel_)->op_parameter();
+    }
+    return nullptr;
+  }
+
+  std::string name() const {
+    MS_ASSERT(kernel_ != nullptr);
+    return kernel_->name();
+  }
+
+  void set_name(const std::string &name) {
+    MS_ASSERT(kernel_ != nullptr);
+    kernel_->set_name(name);
+  }
+
+  virtual int Train() {
+    MS_ASSERT(kernel_ != nullptr);
+    if (desc_.provider == kBuiltin) {
+      return std::static_pointer_cast<InnerKernel>(kernel_)->Train();
+    }
+    return mindspore::lite::RET_OK;
+  }
+
+  virtual bool IsTrain() const {
+    MS_ASSERT(kernel_ != nullptr);
+    if (desc_.provider == kBuiltin) {
+      return std::static_pointer_cast<InnerKernel>(kernel_)->IsTrain();
+    }
+    return false;
+  }
+
+  virtual int Eval() {
+    MS_ASSERT(kernel_ != nullptr);
+    if (desc_.provider == kBuiltin) {
+      return std::static_pointer_cast<InnerKernel>(kernel_)->Eval();
+    }
+    return mindspore::lite::RET_OK;
+  }
+
+  virtual bool IsEval() const {
+    MS_ASSERT(kernel_ != nullptr);
+    if (desc_.provider == kBuiltin) {
+      return std::static_pointer_cast<InnerKernel>(kernel_)->IsEval();
+    }
+    return false;
+  }
+
+  virtual void SetTrainable(bool trainable = true) {
+    MS_ASSERT(kernel_ != nullptr);
+    if (desc_.provider == kBuiltin) {
+      std::static_pointer_cast<InnerKernel>(kernel_)->SetTrainable(trainable);
     }
   }
 
-  virtual ~LiteKernel() {
-    if (op_parameter_ != nullptr) {
-      free(op_parameter_);
-      op_parameter_ = nullptr;
-      FreeWorkspace();
+  virtual bool IsTrainable() const {
+    MS_ASSERT(kernel_ != nullptr);
+    if (desc_.provider == kBuiltin) {
+      return std::static_pointer_cast<InnerKernel>(kernel_)->IsTrainable();
     }
-
-#ifdef DYNAMIC_THREAD_DISTRIBUTE
-    if (thread_cost_context_ != nullptr) {
-      free(thread_cost_context_);
-      thread_cost_context_ = nullptr;
-    }
-#endif
+    return false;
   }
 
-  int Execute() override;
+  int DoExecute();
 
-  virtual int Run() { return mindspore::lite::RET_ERROR; }
-  int ReSize() override { return mindspore::lite::RET_ERROR; }
+  void set_is_model_output(bool is_model_output) { this->is_model_output_ = is_model_output; }
 
-  // called before Run
-  virtual int PreProcess();
-  // called after Run
-  virtual int PostProcess() { return FreeInWorkTensor(); }
-
-  virtual bool CheckInputsValid() const { return true; }
-
-  virtual bool CheckParamsValid() const { return true; }
-
-  virtual int FreeInWorkTensor() const {
-    for (auto &in_tensor : this->in_tensors()) {
-      MS_ASSERT(in_tensor != nullptr);
-      in_tensor->DecRefCount();
-    }
-    return lite::RET_OK;
-  }
-
-  int Prepare() override { return mindspore::lite::RET_OK; }
-
-  OpParameter *op_parameter() const { return op_parameter_; }
+  bool is_model_output() const { return this->is_model_output_; }
 
   bool InferShapeDone() const {
-    if (std::any_of(in_tensors_.begin(), in_tensors_.end(),
-                    [](const lite::Tensor *input) { return input->data_type() == kObjectTypeTensorType; })) {
-      return false;
-    }
-    auto shape = out_tensors_.front()->shape();
+    auto shape = out_tensors().front()->shape();
     if (std::find(shape.begin(), shape.end(), -1) != shape.end()) {
       return false;
     }
     return true;
   }
 
-  schema::PrimitiveType type() const override {
-    return (this->op_parameter_ != nullptr) ? schema::PrimitiveType(this->op_parameter_->type_)
-                                            : schema::PrimitiveType_NONE;
+  schema::PrimitiveType type() const {
+    MS_ASSERT(kernel_ != nullptr);
+    return kernel_->type();
   }
 
-  schema::QuantType quant_type() const override {
-    return (this->op_parameter_ != nullptr) ? schema::QuantType(this->op_parameter_->quant_type_)
-                                            : schema::QuantType_QUANT_NONE;
-  }
+  std::string type_str() const { return schema::EnumNamePrimitiveType(this->type()); }
 
-  const std::vector<mindspore::MSTensor> &inputs() override {
-    if (inputs_.empty()) {
-      std::transform(in_tensors_.begin(), in_tensors_.end(), std::back_inserter(inputs_), [](lite::Tensor *tensor) {
-        return mindspore::MSTensor(std::make_shared<LiteTensorImpl>(tensor));
+  void set_in_tensors(const std::vector<lite::Tensor *> &in_tensors) {
+    MS_ASSERT(kernel_ != nullptr);
+    if (desc_.provider == kBuiltin) {
+      std::static_pointer_cast<InnerKernel>(kernel_)->set_in_tensors(in_tensors);
+    } else {
+      std::vector<MSTensor> tensors_in;
+      std::transform(in_tensors.begin(), in_tensors.end(), std::back_inserter(tensors_in), [](lite::Tensor *tensor) {
+        auto impl = std::make_shared<mindspore::LiteTensorImpl>(tensor);
+        return mindspore::MSTensor(impl);
       });
+      kernel_->set_inputs(tensors_in);
     }
-    return inputs_;
   }
 
-  const std::vector<mindspore::MSTensor> &outputs() override {
-    if (outputs_.empty()) {
-      std::transform(out_tensors_.begin(), out_tensors_.end(), std::back_inserter(outputs_), [](lite::Tensor *tensor) {
-        return mindspore::MSTensor(std::make_shared<LiteTensorImpl>(tensor));
+  void set_in_tensor(lite::Tensor *in_tensor, size_t index) {
+    MS_ASSERT(kernel_ != nullptr);
+    if (desc_.provider == kBuiltin) {
+      std::static_pointer_cast<InnerKernel>(kernel_)->set_in_tensor(in_tensor, index);
+    } else {
+      MS_ASSERT(index < kernel_->inputs().size());
+      auto impl = std::make_shared<mindspore::LiteTensorImpl>(in_tensor);
+      auto tensor_in = mindspore::MSTensor(impl);
+      kernel_->set_input(tensor_in, index);
+    }
+  }
+
+  void set_out_tensors(const std::vector<lite::Tensor *> &out_tensors) {
+    MS_ASSERT(kernel_ != nullptr);
+    if (desc_.provider == kBuiltin) {
+      std::static_pointer_cast<InnerKernel>(kernel_)->set_out_tensors(out_tensors);
+    } else {
+      std::vector<MSTensor> tensors_out;
+      std::transform(out_tensors.begin(), out_tensors.end(), std::back_inserter(tensors_out), [](lite::Tensor *tensor) {
+        auto impl = std::make_shared<mindspore::LiteTensorImpl>(tensor);
+        return mindspore::MSTensor(impl);
       });
+      kernel_->set_outputs(tensors_out);
     }
-    return outputs_;
   }
-
-  void set_in_tensors(const std::vector<lite::Tensor *> &in_tensors) { this->in_tensors_ = in_tensors; }
-
-  virtual void set_in_tensor(lite::Tensor *in_tensor, size_t index) {
-    if (index >= in_tensors_.size()) {
-      MS_LOG(ERROR) << "index: " << index << " larger than in_tensors size: " << in_tensors_.size();
-      return;
-    }
-    this->in_tensors_[index] = in_tensor;
-  }
-
-  void set_out_tensors(const std::vector<lite::Tensor *> &out_tensors) { this->out_tensors_ = out_tensors; }
 
   virtual void set_out_tensor(lite::Tensor *out_tensor, size_t index) {
-    if (index >= out_tensors_.size()) {
-      MS_LOG(ERROR) << "index: " << index << " larger than out_tensors size: " << out_tensors_.size();
-      return;
-    }
-    this->out_tensors_[index] = out_tensor;
-  }
-
-  const std::vector<lite::Tensor *> &in_tensors() const { return in_tensors_; }
-
-  const std::vector<lite::Tensor *> &out_tensors() const { return out_tensors_; }
-
-  virtual int Train() {
-    this->train_mode_ = true;
-    return mindspore::lite::RET_OK;
-  }
-
-  virtual bool IsTrain() const { return this->train_mode_; }
-
-  virtual int Eval() {
-    this->train_mode_ = false;
-    return mindspore::lite::RET_OK;
-  }
-
-  virtual int SetupVirtualBatch(int virtual_batch_multiplier, int param) { return mindspore::lite::RET_OK; }
-
-  virtual bool IsEval() const { return !this->train_mode_; }
-
-  virtual void SetTrainable(bool trainable = true) { this->trainable_ = trainable; }
-
-  virtual bool IsTrainable() const { return this->trainable_; }
-
-  TypeId registry_data_type(void) const { return registry_data_type_; }
-
-  void set_registry_data_type(TypeId data_type) { registry_data_type_ = data_type; }
-
-  void set_workspace_size(size_t value) { workspace_size_ = value; }
-  virtual size_t workspace_size() { return workspace_size_; }
-  void AllocWorkspace();
-  void FreeWorkspace();
-  void *workspace() const { return workspace_; }
-  void set_workspace(void *ws) {
-    if (ws_allocated_ == false) {
-      workspace_ = ws;
+    MS_ASSERT(kernel_ != nullptr);
+    if (desc_.provider == kBuiltin) {
+      std::static_pointer_cast<InnerKernel>(kernel_)->set_out_tensor(out_tensor, index);
+    } else {
+      MS_ASSERT(index < kernel_->outputs().size());
+      auto impl = std::make_shared<mindspore::LiteTensorImpl>(out_tensor);
+      auto tensor_out = mindspore::MSTensor(impl);
+      kernel_->set_output(tensor_out, index);
     }
   }
-  const lite::Context *context() const { return this->ms_context_; }
-  bool ws_allocated_ = false;
+
+  const std::vector<lite::Tensor *> &in_tensors() const {
+    MS_ASSERT(kernel_ != nullptr);
+    if (desc_.provider == kBuiltin) {
+      return std::static_pointer_cast<InnerKernel>(kernel_)->in_tensors();
+    } else {
+      auto &ms_tensors = kernel_->inputs();
+      mutable_in_tensors_.resize(ms_tensors.size());
+      (void)std::transform(ms_tensors.begin(), ms_tensors.end(), mutable_in_tensors_.begin(),
+                           [](const mindspore::MSTensor &tensor) {
+                             if (tensor.impl() == nullptr) {
+                               MS_LOG(ERROR) << "Tensor " << tensor.Name() << " is nullptr.";
+                               return static_cast<lite::Tensor *>(nullptr);
+                             }
+                             auto lite_impl = std::static_pointer_cast<LiteTensorImpl>(tensor.impl());
+                             return static_cast<lite::Tensor *>(lite_impl->lite_tensor());
+                           });
+      return mutable_in_tensors_;
+    }
+  }
+
+  const std::vector<lite::Tensor *> &out_tensors() const {
+    MS_ASSERT(kernel_ != nullptr);
+    if (desc_.provider == kBuiltin) {
+      return std::static_pointer_cast<InnerKernel>(kernel_)->out_tensors();
+    } else {
+      auto &ms_tensors = kernel_->outputs();
+      mutable_out_tensors_.resize(ms_tensors.size());
+      (void)std::transform(ms_tensors.begin(), ms_tensors.end(), mutable_out_tensors_.begin(),
+                           [](const mindspore::MSTensor &tensor) {
+                             if (tensor.impl() == nullptr) {
+                               MS_LOG(ERROR) << "Tensor " << tensor.Name() << " is nullptr.";
+                               return static_cast<lite::Tensor *>(nullptr);
+                             }
+                             auto lite_impl = std::static_pointer_cast<LiteTensorImpl>(tensor.impl());
+                             return static_cast<lite::Tensor *>(lite_impl->lite_tensor());
+                           });
+      return mutable_out_tensors_;
+    }
+  }
+
+  void AddInKernel(LiteKernel *kernel) {
+    if (!lite::IsContain(this->in_kernels_, kernel)) {
+      this->in_kernels_.emplace_back(kernel);
+    }
+  }
+
+  void AddOutKernel(LiteKernel *kernel) {
+    if (!lite::IsContain(this->out_kernels_, kernel)) {
+      this->out_kernels_.emplace_back(kernel);
+    }
+  }
+
+  void set_in_kernels(const std::vector<LiteKernel *> &kernel) { this->in_kernels_ = kernel; }
+
+  void set_out_kernels(const std::vector<LiteKernel *> &kernel) { this->out_kernels_ = kernel; }
+
+  const std::vector<LiteKernel *> &in_kernels() const { return this->in_kernels_; }
+
+  const std::vector<LiteKernel *> &out_kernels() const { return this->out_kernels_; }
+
+  virtual bool IsReady(const std::vector<lite::Tensor *> &in_tensor);
+
+  virtual void InitOutTensorInitRefCount(const std::vector<LiteKernel *> *mask_kernels = nullptr);
+
+  KernelKey desc() const { return desc_; }
+
+  void set_desc(const KernelKey kernel_key) { desc_ = kernel_key; }
+
+  SubGraphType subgraph_type() const { return this->subgraph_type_; }
+
+  void set_context(const lite::InnerContext *context) { context_ = context; }
+
+  const lite::InnerContext *Context() const { return context_; }
+
+  virtual std::string ToString() const;
+
+  Kernel *kernel() { return kernel_.get(); }
+
+#ifdef ENABLE_OPENGL_TEXTURE
+  void SetOpenGLTextureEnable(bool enable) { enable_gl_texture_ = enable; }
+
+  bool GetOpenGLTextureEnable() { return enable_gl_texture_; }
+#endif
 
  protected:
-  OpParameter *op_parameter_ = nullptr;
+  std::shared_ptr<Kernel> kernel_ = nullptr;
+  KernelKey desc_;
   // tensor will free in ~lite_session()
-  std::vector<lite::Tensor *> in_tensors_;
-  std::vector<lite::Tensor *> out_tensors_;
-  bool train_mode_ = false;
-  bool trainable_ = false;  // parameters of this Kernel are trained in Train Session
-  TypeId registry_data_type_ = kTypeUnknown;
-  size_t workspace_size_ = 0;
-  void *workspace_ = nullptr;
-  const lite::Context *ms_context_ = nullptr;
-
-  int thread_num_ = 1;
-#ifdef DYNAMIC_THREAD_DISTRIBUTE
-  lite::ThreadCostContext *thread_cost_context_ = nullptr;
+  std::vector<LiteKernel *> in_kernels_;
+  std::vector<LiteKernel *> out_kernels_;
+  mutable std::vector<lite::Tensor *> mutable_in_tensors_;
+  mutable std::vector<lite::Tensor *> mutable_out_tensors_;
+  bool is_model_output_ = false;
+  SubGraphType subgraph_type_ = kNotSubGraph;
+  const lite::InnerContext *context_ = nullptr;
+#ifdef ENABLE_OPENGL_TEXTURE
+  bool enable_gl_texture_ = false;
 #endif
 };
+
+typedef InnerKernel *(*KernelCreator)(const std::vector<lite::Tensor *> &inputs,
+                                      const std::vector<lite::Tensor *> &outputs, OpParameter *parameter,
+                                      const lite::Context *ctx, const KernelKey &desc);
+
+template <class T>
+kernel::InnerKernel *LiteKernelCreator(const std::vector<lite::Tensor *> &inputs,
+                                       const std::vector<lite::Tensor *> &outputs, OpParameter *parameter,
+                                       const lite::Context *ctx, const kernel::KernelKey &desc) {
+  if (parameter == nullptr) {
+    MS_LOG(ERROR) << "parameter is nullptr.";
+    return nullptr;
+  }
+  auto *kernel = new (std::nothrow) T(parameter, inputs, outputs, static_cast<const lite::InnerContext *>(ctx));
+  if (kernel == nullptr) {
+    MS_LOG(ERROR) << "kernel: " << parameter->name_ << "is nullptr.";
+    free(parameter);
+    return nullptr;
+  }
+  return kernel;
+}
 }  // namespace mindspore::kernel
 
-#endif  // MINDSPORE_LITE_SRC_INNER_KERNEL_H_
+#endif  // MINDSPORE_LITE_SRC_LITE_KERNEL_H_

@@ -27,7 +27,7 @@
 #include "include/api/context.h"
 
 namespace mindspore {
-class MS_API AclModelOptions {
+class AclModelOptions {
  public:
   explicit AclModelOptions(const std::shared_ptr<Context> &context);
   ~AclModelOptions() = default;

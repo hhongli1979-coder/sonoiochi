@@ -18,15 +18,15 @@
 #define MINDSPORE_LITE_SRC_RUNTIME_KERNEL_ARM_FP16_GRAD_BIAS_FP16_GRAD_H_
 
 #include <vector>
-#include "src/kernel_exec.h"
+#include "src/lite_kernel.h"
 #include "nnacl/fp16/arithmetic_fp16.h"
 
 namespace mindspore::kernel {
-class BiasGradCPUKernelFp16 : public LiteKernel {
+class BiasGradCPUKernelFp16 : public InnerKernel {
  public:
   explicit BiasGradCPUKernelFp16(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
                                  const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx)
-      : LiteKernel(parameter, inputs, outputs, ctx) {
+      : InnerKernel(parameter, inputs, outputs, ctx) {
     bias_param = reinterpret_cast<ArithmeticParameter *>(parameter);
   }
   ~BiasGradCPUKernelFp16() override = default;

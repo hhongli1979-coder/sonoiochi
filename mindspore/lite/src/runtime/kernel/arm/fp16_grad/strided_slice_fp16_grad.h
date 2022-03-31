@@ -19,14 +19,14 @@
 
 #include <vector>
 #include "nnacl/fp16_grad/strided_slice_grad.h"
-#include "src/kernel_exec.h"
+#include "src/lite_kernel.h"
 
 namespace mindspore::kernel {
-class StridedSliceGradCPUKernelFp16 : public LiteKernel {
+class StridedSliceGradCPUKernelFp16 : public InnerKernel {
  public:
   StridedSliceGradCPUKernelFp16(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
                                 const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx)
-      : LiteKernel(parameter, inputs, outputs, ctx) {
+      : InnerKernel(parameter, inputs, outputs, ctx) {
     param_ = reinterpret_cast<StridedSliceParameter *>(parameter);
   }
   ~StridedSliceGradCPUKernelFp16() override = default;

@@ -1031,20 +1031,17 @@ EvalResultPtr PythonPrimEvaluator::EvalPrim(const AnalysisEnginePtr &engine, con
     MS_LOG(DEBUG) << "PythonPrimEvaluator eval Undetermined";
     return ret_abstract;
   }
-  auto forbid_reuse = prim_py_->HasAttr(GRAPH_FLAG_FORBID_REUSE_RESULT);
-  if (!forbid_reuse) {
-    // Try to get infer result from evaluator cache.
-    EvalResultPtr eval_result = evaluator_cache_mgr_->GetValue(args);
-    if (eval_result != nullptr) {
-      return std::make_shared<EvalResult>(eval_result->abstract()->Clone(), eval_result->attribute());
-    }
+  // Try to get infer result from evaluator cache.
+  auto eval_result = evaluator_cache_mgr_->GetValue(args);
+  if (eval_result != nullptr) {
+    return std::make_shared<EvalResult>(eval_result->abstract()->Clone(), eval_result->attribute());
   }
   // In pynative mode (engine == nullptr), it is difficult to set added_attrs to
   // python object by C++ code, so we disable global eval cache in pynative mode.
-  const bool enable_global_cache = (engine != nullptr && !forbid_reuse);
+  const bool enable_global_cache = (engine != nullptr);
   if (enable_global_cache) {
     // Try to get infer result from global primitive eval cache.
-    EvalResultPtr eval_result = eval_cache_->Get(prim_py_, args);
+    eval_result = eval_cache_->Get(prim_py_, args);
     if (eval_result != nullptr) {
       // Global cache hit.
       evaluator_cache_mgr_->SetValue(args, eval_result);
@@ -1062,7 +1059,7 @@ EvalResultPtr PythonPrimEvaluator::EvalPrim(const AnalysisEnginePtr &engine, con
   MS_LOG(DEBUG) << "Output type is " << (std::string)py::str(output);
   auto res_abs = PyInferRes2Abstract(prim_py_, output);
   MS_LOG(DEBUG) << "Python InferTensor result abstract: " << res_abs->ToString();
-  EvalResultPtr eval_result = std::make_shared<EvalResult>(res_abs, std::make_shared<AttrValueMap>(added_attrs));
+  eval_result = std::make_shared<EvalResult>(res_abs, std::make_shared<AttrValueMap>(added_attrs));
   // Save result to global primitive eval cache.
   if (enable_global_cache) {
     eval_cache_->Put(prim_py_, std::move(input_attrs), args, eval_result);
@@ -1190,14 +1187,17 @@ EvalResultPtr StaticGetterInferred(const ValuePtr &value, const ConfigPtr &data_
                                    REQUIRE_TYPE require_type = REQUIRE_TYPE::METHOD) {
   MS_EXCEPTION_IF_NULL(old_conf);
   AbstractBasePtr abstract = ToAbstract(value, AnalysisContext::DummyContext(), old_conf);
+  AbstractFunctionPtr abs_func = dyn_cast<abstract::AbstractFunction>(abstract);
+  MS_EXCEPTION_IF_NULL(abs_func);
+
   // Create new cnode
   std::vector<AnfNodePtr> input = {NewValueNode(prim::kPrimPartial)};
-  auto func_graph_func = dyn_cast<abstract::FuncGraphAbstractClosure>(abstract);
+  auto func_graph_func = dyn_cast<abstract::FuncGraphAbstractClosure>(abs_func);
   if (func_graph_func != nullptr) {
     FuncGraphPtr fg = func_graph_func->func_graph();
     input.push_back(NewValueNode(fg));
   } else {
-    auto prim_func = dyn_cast<abstract::PrimitiveAbstractClosure>(abstract);
+    auto prim_func = dyn_cast<abstract::PrimitiveAbstractClosure>(abs_func);
     MS_EXCEPTION_IF_NULL(prim_func);
     PrimitivePtr prim = prim_func->prim();
     input.push_back(NewValueNode(prim));
@@ -1698,53 +1698,17 @@ class PyInterpretEvaluator : public TransitionPrimEvaluator {
       return infer_result;
     }
 
-    auto cur_node = out_conf->node();
-    MS_EXCEPTION_IF_NULL(cur_node);
-    bool has_switch_cond_user = CheckSwitchCondUser(cur_node);
     ValuePtr converted_val = nullptr;
-    if (has_switch_cond_user) {
-      // If the cond input in switch is InterpretedObject, need convert InterpretedObject to a ValuePtr object.
-      std::string obj_eval_res = obj.cast<py::str>();
-      if (obj_eval_res.find("True") != std::string::npos) {
-        converted_val = MakeValue<bool>(true);
-      } else {
-        converted_val = MakeValue<bool>(false);
-      }
-    } else {
-      // converted_val could be a InterpretedObject.
-      bool converted = parse::ConvertData(obj, &converted_val, true);
-      if (!converted) {
-        MS_LOG(EXCEPTION) << "Convert the python object failed";
-      }
+    bool converted = parse::ConvertData(obj, &converted_val, true);
+    if (!converted) {
+      MS_LOG(EXCEPTION) << "Convert the python object failed";
     }
     MS_EXCEPTION_IF_NULL(converted_val);
+
     AbstractBasePtr res = ToAbstract(converted_val, AnalysisContext::DummyContext(), out_conf);
     auto infer_result = std::make_shared<EvalResult>(res, std::make_shared<AttrValueMap>());
     evaluator_cache_mgr_->SetValue(args_spec_list, infer_result);
     return infer_result;
-  }
-
-  bool CheckSwitchCondUser(const AnfNodePtr &node) {
-    auto fg = node->func_graph();
-    MS_EXCEPTION_IF_NULL(fg);
-    auto manager = fg->manager();
-    MS_EXCEPTION_IF_NULL(manager);
-    auto &node_users = manager->node_users();
-    auto iter = node_users.find(node);
-    if (iter == node_users.end()) {
-      return false;
-    }
-    auto &users = iter->second;
-    for (auto &user : users) {
-      auto &user_node = user.first;
-      auto user_cnode = user_node->cast<CNodePtr>();
-      MS_EXCEPTION_IF_NULL(user_cnode);
-      // The cond input in switch is current Interpret node.
-      if (IsPrimitiveCNode(user_node, prim::kPrimSwitch) && user_cnode->input(1) == node) {
-        return true;
-      }
-    }
-    return false;
   }
 
   py::tuple MakeParameters(const AbstractBasePtrList &args_spec_list) const {

@@ -88,7 +88,7 @@ struct BACKEND_EXPORT GraphCompilerInfo {
   size_t outputs_num_;
   std::string name_;
   bool need_erase_;
-  mutable GraphExecutionStrategy strategy_;
+  GraphExecutionStrategy strategy_;
 };
 
 class GraphCompiler {
