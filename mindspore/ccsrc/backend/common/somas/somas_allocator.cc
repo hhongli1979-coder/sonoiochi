@@ -24,14 +24,14 @@ bool SomasAllocator::Allocate(DeviceContext &device_context, std::vector<KernelG
   }
 
   if (AllocateSingleBlock(device_context, graphs)) {
-    MS_LOG(INFO) << "Allocate device memory from single block success, block start address:" << graphs[0]->graph_id()
-                 << ", size:" << graphs[0]->graph_id();
+    MS_LOG(INFO) << "Allocate device memory from single block success.";
   } else if (AllocateMultiBlock(device_context, graphs)) {
-    MS_LOG(INFO) << "Allocate device memory from multi block success, block info:" << graphs[0]->graph_id()
-                 << ", size:" << graphs[0]->graph_id();
+    MS_LOG(INFO) << "Allocate device memory from " << memory_block_list_.size() << " block success.";
   } else {
-    MS_LOG(INFO) << "Allocate device memory failed, block info:" << graphs[0]->graph_id()
-                 << ", size:" << graphs[0]->graph_id();
+    MS_LOG(INFO) << "Allocate device memory failed, graph memory size info:";
+    for(auto &graph: graphs) {
+      MS_LOG(INFO) << "Graph id: "<< graph->graph_id() << " total somas memory size: " << graph->somas_total_mem_size();
+    }
     return false;
   }
   return true;
@@ -57,6 +57,7 @@ bool SomasAllocator::AllocateSingleBlock(DeviceContext &device_context, std::vec
     offset_block_map_.clear();
     return false;
   }
+  PrintMemBlockInfo();
   return UpdateTensorDevicePtr(graphs);
 }
 

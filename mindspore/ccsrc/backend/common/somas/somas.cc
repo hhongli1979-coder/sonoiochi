@@ -1520,20 +1520,42 @@ std::string Somas::SomasInfo(bool calc_hash) const {
   DumpTensors(oss);
   DumpNodes(oss);
 
-  oss << "\n\nAll Stream Groups:\n\n";
-  for (const auto &stream_group : streams_groups_) {
-    for (const auto &stream : stream_group) {
-      oss << "stm" << stream << " ";
-    }
-    oss << "\n";
-  }
-
   if (!union_tensors_list_.empty()) {
-    oss << "\n\nAll Ref Node Info:\n\n";
+    oss << "\n\nAll Union Tensors Info:";
     for (const auto &ref_in_out : union_tensors_list_) {
-      oss << "refnode input-output:";
+      oss << "union tensors: [";
       for (const auto &item : ref_in_out) {
         oss << "%" << item << "T ";
+      }
+      oss << "]\n";
+    }
+  }
+
+  if (!contiguous_tensors_list_.empty()) {
+    oss << "\n\nAll Original Contiguous Tensors Info:";
+    for (const auto &contiguous : contiguous_tensors_list_) {
+      oss << "contiguous tensors: [";
+      for (const auto &item : contiguous) {
+        oss << "%" << item << "T ";
+      }
+      oss << "]\n";
+    }
+
+    oss << "\n\nAll Processed Contiguous Tensors Info:\n\n";
+    for (const auto &contiguous : processed_contiguous_tensors_list_) {
+      oss << "contiguous tensors: [";
+      for (const auto &item : contiguous) {
+        oss << "%" << item << "T ";
+      }
+      oss << "]\n";
+    }
+  }
+
+  if (!streams_groups_.empty()) {
+    oss << "\n\nAll Stream Groups:";
+    for (const auto &stream_group : streams_groups_) {
+      for (const auto &stream : stream_group) {
+        oss << "stm" << stream << " ";
       }
       oss << "\n";
     }
@@ -1605,8 +1627,8 @@ void Somas::DumpNodes(std::ostringstream &oss) const {
 void Somas::DumpTensors(std::ostringstream &oss) const {
   oss << "\n\nAll Tensors:\n\n";
   oss << "index:"
-      << "\tsize:"
-      << "\treal_size:"
+      << "\taligned_size:"
+      << "\toriginal_size:"
       << "\toffset:"
       << "\ttype:"
       << "\tlifelong:"
