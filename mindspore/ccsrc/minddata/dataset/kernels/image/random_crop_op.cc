@@ -135,6 +135,7 @@ Status RandomCropOp::ComputeOneItem(const TensorRow &input, TensorRow *output, c
   MS_LOG(WARNING) << "reshape: " << reshape << std::endl;
 
   GenRandomXY(&x, &y, padded_image_w, padded_image_h);
+
   if (reshape) {
     // reshape
     TensorShape input_shape = input[i]->shape();

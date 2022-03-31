@@ -72,9 +72,6 @@ class RandomCropOp : public TensorOp {
                       int32_t *t_pad_bottom, int32_t *t_pad_left, int32_t *t_pad_right, int32_t *padded_image_w,
                       int32_t *padded_image_h, bool *crop_further);
 
-  // Function breaks X,Y generation functionality out of original compute function and makes available to other Ops
-  void GenRandomXY(int *x, int *y, const int32_t &padded_image_w, const int32_t &padded_image_h);
-
   Status OutputShape(const std::vector<TensorShape> &inputs, std::vector<TensorShape> &outputs) override;
 
   std::string Name() const override { return kRandomCropOp; }
@@ -99,6 +96,7 @@ class RandomCropOp : public TensorOp {
   uint8_t fill_b_ = 0;
   std::mt19937 rnd_;
 
+  void GenRandomXY(int *x, int *y, const int32_t &padded_image_w, const int32_t &padded_image_h);
   Status ComputeOneItem(const TensorRow &input, TensorRow *output, const int i);
 };
 }  // namespace dataset
