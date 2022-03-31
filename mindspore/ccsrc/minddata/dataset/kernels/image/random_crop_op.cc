@@ -133,8 +133,6 @@ Status RandomCropOp::ComputeOneItem(const TensorRow &input, TensorRow *output, c
   bool reshape = input[i]->shape().Rank() > 3;
 
   MS_LOG(WARNING) << "reshape: " << reshape << std::endl;
-  x = std::uniform_int_distribution<int>(0, padded_image_w - crop_width_)(rnd_);
-  y = std::uniform_int_distribution<int>(0, padded_image_h - crop_height_)(rnd_);
 
   MS_LOG(WARNING) << "after reshape" << std::endl;
 
@@ -150,7 +148,8 @@ Status RandomCropOp::ComputeOneItem(const TensorRow &input, TensorRow *output, c
     MS_LOG(WARNING) << "to shape: " << toShape << std::endl;
 
     RETURN_IF_NOT_OK(input[i]->Reshape(toShape));
-
+    x = std::uniform_int_distribution<int>(0, padded_image_w - crop_width_)(rnd_);
+    y = std::uniform_int_distribution<int>(0, padded_image_h - crop_height_)(rnd_);
     RETURN_IF_NOT_OK(  // error code sent back directly
       ImagePadding(input[i], &pad_image, &t_pad_top, &t_pad_bottom, &t_pad_left, &t_pad_right, &padded_image_w,
                    &padded_image_h, &crop_further));
