@@ -168,8 +168,16 @@ class TestProfiler:
     @pytest.mark.env_onecard
     @security_off_wrap
     def test_ascend_profiler(self):
+        bash_result = os.system('export zangqx_path=100')
+        bash_result = os.system('source /usr/local/Ascend/CANN-1.81/bin/setenv.bash')
+
         self._train_with_profiler(device_target="Ascend", profile_memory=True)
         self._check_d_profiling_file()
+
+        print("bash_result:{}".format(bash_result))
+        zangqx_path = os.environ['zangqx_path']
+        print("zangqx_path:{}".format(zangqx_path))
+        bash_result = os.system('unset zangqx_path')
 
     def _train_with_profiler(self, device_target, profile_memory):
         context.set_context(mode=context.GRAPH_MODE, device_target=device_target)
@@ -208,6 +216,7 @@ class TestProfiler:
         aicpu_file = self.profiler_path + f'aicpu_intermediate_{self.rank_id}.csv'
         minddata_pipeline_file = self.profiler_path + f'minddata_pipeline_raw_{self.rank_id}.csv'
         queue_profiling_file = self.profiler_path + f'device_queue_profiling_{self.rank_id}.txt'
+
         memory_file = self.profiler_path + f'memory_usage_{self.rank_id}.pb'
 
         d_profiler_files = (aicore_file, step_trace_file, timeline_file, aicpu_file,
