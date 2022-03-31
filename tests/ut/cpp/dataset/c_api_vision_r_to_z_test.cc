@@ -427,7 +427,7 @@ TEST_F(MindDataTestPipeline, TestRandomCropHighDimensions) {
   std::shared_ptr<Dataset> ds = ImageFolder(folder_path, true, std::make_shared<RandomSampler>(false, 2));
   EXPECT_NE(ds, nullptr);
 
-  const vector<int> crop_size{32};
+  const std::vector<int> crop_size{32};
   auto random_crop_op = vision::RandomCrop(crop_size);
 
   const int batch_size = 1;
