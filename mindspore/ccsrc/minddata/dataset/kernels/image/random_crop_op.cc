@@ -143,6 +143,7 @@ Status RandomCropOp::Compute(const TensorRow &input, TensorRow *output) {
   TensorShape ToShape({0});
   TensorShape output_shape_new({0});
   std::vector<dsize_t> shpae_vecc();
+  TensorShape inputShape({0});
   for (size_t i = 0; i < input.size(); i++) {
     std::shared_ptr<Tensor> pad_image = nullptr;
     int32_t t_pad_top = 0;
@@ -157,7 +158,8 @@ Status RandomCropOp::Compute(const TensorRow &input, TensorRow *output) {
     const int image_rank = 3;
     bool reshpae = input[i]->Rank() > image_rank;
     if (reshpae) {
-      shpae_vecc = input[i]->shape().AsVector();
+      inputShape = input[i]->shape();
+      shpae_vecc = inputShape.AsVector();
       toShape = TensorShape({shpae_vecc[-3], shpae_vecc[-2], input[i]->Size() / (shpae_vecc[-3] * shpae_vecc[-2])});
       RETURN_IF_NOT_OK(input[i]->Reshape(ToShape));
     }
