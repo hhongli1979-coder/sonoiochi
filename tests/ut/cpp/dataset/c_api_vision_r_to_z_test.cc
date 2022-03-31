@@ -420,49 +420,36 @@ TEST_F(MindDataTestPipeline, TestRGB2BGR) {
 }
 
 TEST_F(MindDataTestPipeline, TestRandomCropHighDimensions) {
-  // Create an ImageFolder Dataset
-  std::string folder_path = datasets_root_path_ + "/testPK/data/";
-  std::shared_ptr<Dataset> ds = ImageFolder(folder_path, true, std::make_shared<RandomSampler>(false, 5));
+  MS_LOG(INFO) << "Doing MindDataTestPipeline-TestRandomCropHighDimensions.";
+
+  std::string MindDataPath = "data/dataset";
+  std::string folder_path = MindDataPath + "/testImageNetData/train/";
+  std::shared_ptr<Dataset> ds = ImageFolder(folder_path, true, std::make_shared<RandomSampler>(false, 2));
   EXPECT_NE(ds, nullptr);
 
-  // Create a Repeat operation on ds
-  int32_t repeat_num = 3;
-  ds = ds->Repeat(repeat_num);
-  EXPECT_NE(ds, nullptr);
-  // Create a Batch operation on ds, choose batch size 5 to test high dimension input
-  int32_t batch_size = 5;
-  ds = ds->Batch(batch_size);
-  EXPECT_NE(ds, nullptr);
-
-  // Create random crop object with square crop
-  const std::vector<int> crop_size{30};
+  const vector<int> crop_size{32};
   auto random_crop_op = vision::RandomCrop(crop_size);
-  // Note: No need to check for output after calling API class constructor
 
-  // Create a Map operation on ds
-  ds = ds->Map(random_crop_op);
+  const int batch_size = 1;
+  ds = ds.Batch(batch_size);
   EXPECT_NE(ds, nullptr);
 
-  // Create an iterator over the result of the above dataset
-  // This will trigger the creation of the Execution Tree and launch it.
+  ds = ds->Map({random_crop_op});
+  EXPECT_NE(ds, nullptr);
+
   std::shared_ptr<Iterator> iter = ds->CreateIterator();
   EXPECT_NE(iter, nullptr);
-
-  // Iterate the dataset and get each row
   std::unordered_map<std::string, mindspore::MSTensor> row;
-  ASSERT_OK(iter->GetNextRow(&row));
+  iter->GetNextRow(&row);
 
   uint64_t i = 0;
   while (row.size() != 0) {
     i++;
     auto image = row["image"];
-    MS_LOG(INFO) << "Tensor image shape: " << image.Shape();
-    ASSERT_OK(iter->GetNextRow(&row));
+    iter->GetNextRow(&row);
   }
+  EXPECT_EQ(i, 2);
 
-  EXPECT_EQ(i, 3);
-
-  // Manually terminate the pipeline
   iter->Stop();
 }
 
