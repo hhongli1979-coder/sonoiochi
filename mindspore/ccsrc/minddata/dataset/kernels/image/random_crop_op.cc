@@ -150,7 +150,7 @@ Status RandomCropOp::ComputeOneItem(const std::shared_ptr<Tensor> &input, std::s
 
     // reshpae back
     TensorShape output_shape = (*output)->shape();
-    std::vector<size_t> shape_vec = input_shape.AsVector();
+    std::vector<size_t> shape_vec{input_shape.AsVector()};
     shape_vec[-3] = output_shape[0];
     shape_vec[-2] = output_shape[1];
 
