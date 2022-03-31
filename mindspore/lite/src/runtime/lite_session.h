@@ -36,6 +36,7 @@
 #include "src/runtime/kernel/gpu/opencl/opencl_runtime.h"
 #endif
 #include "src/runtime/scheduler_cb.h"
+#include "src/common/config_file.h"
 
 namespace mindspore {
 namespace lite {
@@ -74,7 +75,7 @@ class LiteSession {
   virtual int BindGLTexture2DMemory(const std::map<std::string, unsigned int> &inputGLTexture,
                                     std::map<std::string, unsigned int> *outputGLTexture);
   virtual int Resize(const std::vector<mindspore::lite::Tensor *> &inputs, const std::vector<std::vector<int>> &dims);
-  void InitExecutionConfig(std::map<std::string, TypeId> *config) { execution_plan_ = config; }
+  void InitExecutionConfig(std::map<std::string, ExecutionPlanContext> *config) { execution_plan_ = config; }
   void set_model(Model *model) { this->model_ = model; }
   const std::vector<kernel::KernelExec *> &get_kernels() const { return this->kernels_; }
   const Delegate *get_delegate() const { return this->delegate_.get(); }
@@ -205,7 +206,7 @@ class LiteSession {
   std::unique_ptr<SchedulerCb> sched_cb_;
   std::shared_ptr<Delegate> delegate_ = nullptr;
   int delegate_device_type_ = -1;  // -1: not specified; 0: CPU; 1: GPU; 2: NPU
-  std::map<std::string, TypeId> *execution_plan_ = nullptr;
+  std::map<std::string, ExecutionPlanContext> *execution_plan_ = nullptr;
   const std::map<std::string, std::map<std::string, std::string>> *config_info_ = nullptr;
   std::vector<kernel::KernelExec *> non_tail_call_kernels_;
 };

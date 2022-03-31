@@ -81,7 +81,7 @@ std::string MindirModel::GetModelPath() const { return this->model_path_; }
 mindspore::kernel::KernelExec *MindirModel::FindBackendKernel(const std::vector<mindspore::lite::Tensor *> &in_tensors,
                                                               const std::vector<mindspore::lite::Tensor *> &out_tensors,
                                                               const LiteGraph::Node *node, lite::Context *context,
-                                                              TypeId prefer_data_type) {
+                                                              const lite::ExecutionPlanContext *prefer_exec_plan) {
   std::shared_ptr<kernel::InnerKernel> inner_kernel =
     mindspore::kernel::KernelModUtil::GetInnerKernel(in_tensors, out_tensors, node, context);
   kernel::KernelExec *kernel_exec = new kernel::KernelExec(inner_kernel);

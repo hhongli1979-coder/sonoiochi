@@ -52,7 +52,7 @@ class MindirModel : public AbstractBaseModel {
   virtual mindspore::kernel::KernelExec *FindBackendKernel(const std::vector<mindspore::lite::Tensor *> &in_tensors,
                                                            const std::vector<mindspore::lite::Tensor *> &out_tensors,
                                                            const LiteGraph::Node *node, lite::Context *context,
-                                                           TypeId prefer_data_type);
+                                                           const lite::ExecutionPlanContext *prefer_exec_plan);
 
   void Free() override;
   void Destroy() override;
