@@ -431,7 +431,7 @@ TEST_F(MindDataTestPipeline, TestRandomCropHighDimensions) {
   auto random_crop_op = vision::RandomCrop(crop_size);
 
   const int batch_size = 1;
-  ds = ds.Batch(batch_size);
+  ds = ds->Batch(batch_size);
   EXPECT_NE(ds, nullptr);
 
   ds = ds->Map({random_crop_op});
