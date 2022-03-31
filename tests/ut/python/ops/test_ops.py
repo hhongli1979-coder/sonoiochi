@@ -1358,6 +1358,12 @@ test_case_math_ops = [
         'desc_inputs': [Tensor(np.random.rand(24000, 4).astype(np.bool_))],
         'desc_bprop': [[256, 4], [256, 4]],
         'skip': ['backward']}),
+    ('FixedUnigramCandidateSampler', {
+        'block': P.FixedUnigramCandidateSampler(unigrams=[0.1, 0.2, 0.3, 0.1, 0.3], num_sampled=2, unique=False,
+                                                range_max=5, vocab_file='', distortion=1.0, num_reserved_ids=0,
+                                                num_shards=1, shard=0, num_true=5, seed=0, seed2=0),
+        'desc_inputs': [Tensor([[1, 2, 3, 4, 6]], mstype.int64)],
+        'skip': ['backward']}),
     ('Lerp', {
         'block': P.Lerp(),
         'desc_inputs': [Tensor(np.array([1., 2., 3., 4.]).astype(np.float32)),

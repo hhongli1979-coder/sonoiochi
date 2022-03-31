@@ -14,6 +14,7 @@
 # ============================================================================
 """Operators for random."""
 
+import os
 from ..._checkparam import Validator, Rel
 from ...common import dtype as mstype
 from ..primitive import PrimitiveWithInfer, prim_attr_register, Primitive
@@ -652,6 +653,136 @@ class Multinomial(PrimitiveWithInfer):
             "dtype": mstype.int32,
             "value": None}
         return out
+
+
+class FixedUnigramCandidateSampler(Primitive):
+    r"""
+    Samples a set of classes using the provided (fixed) base distribution.
+
+    Randomly samples a tensor of sampled classes (sampled_candidates) from the range of integers [0, range_max).
+
+    Args:
+        num_true (int): The number of target classes per training example. Default: 0.
+        num_sampled (int): The number of classes to randomly sample. Default: 0.
+        unique (bool): Determines whether sample with rejection. If `unique` is True,
+            all sampled classes in a batch are unique. Default: False.
+        range_max (int): The number of possible classes. When `unique` is True,
+            `range_max` must be greater than or equal to `num_sampled`. Default: 0.
+        vocab_file (string): Each valid line in this file (which should have a CSV-like format)
+            corresponds to a valid word ID. IDs are in sequential order, starting from num_reserved_ids.
+            The last entry in each line is expected to be a value corresponding to the count or relative probability.
+            Exactly one of vocab_file and unigrams needs to be passed to this operation. Default: ''.
+        distortion (float): The distortion is used to skew the unigram probability distribution.
+            Each weight is first raised to the distortion's power before adding to the internal unigram distribution.
+            As a result, distortion = 1.0 gives regular unigram sampling (as defined by the vocab file),
+            and distortion = 0.0 gives a uniform distribution. Default: 1.0.
+        num_reserved_ids (int): Optionally some reserved IDs can be added in the range
+            [0, num_reserved_ids) by the users.
+            One use case is that a special unknown word token is used as ID 0.
+            These IDs will have a sampling probability of 0. Default: 0.
+        num_shards (int): A sampler can be used to sample from a subset of the original range
+            in order to speed up the whole computation through parallelism.
+            This parameter (together with shard) indicates the number of partitions
+            that are being used in the overall computation. Default: 1.
+        shard (int): A sampler can be used to sample from a subset of the original range in order to
+            speed up the whole computation through parallelism.
+            This parameter (together with num_shards) indicates the particular partition number of the operation,
+            when partitioning is being used. Default: 0.
+        unigrams Union[tuple, List[float]]: A list of unigram counts or probabilities, one per ID in sequential order.
+            Exactly one of vocab_file and unigrams should be passed to this operation. If the unigrams is not provided,
+            please input an empty tuple or enpty list, rather than None.
+        seed (int): An operation-specific seed. Default: 0.
+        seed2 (int): Random seed2, must be non-negative. Default: 0.
+
+    Inputs:
+        - **true_classes** (Tensor[int64]) - The target classes.
+                                             With data type of int64 and shape [batch_size, num_true].
+
+    Outputs:
+        Tuple of 3 Tensors.
+
+        - **sampled_candidates** (Tensor[int64]) - A Tensor with shape[num_sampled]
+                                                   and the same type as `true_classes`.
+        - **true_expected_count** (Tensor[float]) - A Tensor with the same shape as `true_classes` and type float.
+        - **sampled_expected_count** (Tensor[float]) - A Tensor with the same shape
+                                                       as `sampled_candidates` and type float.
+
+    Raises:
+        TypeError: If `true_classes` is not a Tensor with type int64.
+        TypeError: If neither `num_true` nor `num_sampled` is an int.
+        TypeError: If `unique` is not a bool.
+        TypeError: If `range_max` is not an int.
+        TypeError: If `vocab_file` is not a string.
+        TypeError: If `distortion` is not a float.
+        TypeError: If `num_reserved_ids` is not an int.
+        TypeError: If neither `num_shards` nor `shard` is an int.
+        TypeError: If `unigrams` is not a tuple or a list.
+        TypeError: If the elements of `unigrams` are not float.
+        TypeError: If neither `seed` nor `seed2` is an int.
+        ValueError: If neither `num_true` nor `num_sampled` is non-negative.
+        ValueError: If `range_max` is not non-negative.
+        ValueError: If `num_reserved_ids` is not non-negative.
+        ValueError: If neither `num_shards` nor `shard` is non-negative.
+        ValueError: If the dimension of `true_classes` is not 2.
+        ValueError: If `num_true` is not equal to the second dimension length of the input tensor `true_classes`.
+        ValueError: If `num_sampled` is not less than or equal to `range_max`, if `unique` is True.
+        ValueError: If not one of the `unigrams` and `vocab_file` is provided.
+        ValueError: If the file path or file name is wrong when `vocab_file` is provided.
+        ValueError: If `range_max` not equal to the sum of `num_reserved_ids` and the size of `unigrams` (if `unigrams`
+                    is provided) or the length of `vocab_file` (if `vocab_file` is provided).
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        >>> sampler = ops.FixedUnigramCandidateSampler(unigrams=[0.1, 0.2, 0.3, 0.1, 0.3], unique=False, num_sampled=2,
+                                                       range_max=5, num_true=5, vocab_file='', distortion=1.0,
+                                                       num_reserved_ids=0, num_shards=1, shard=0, seed=0, seed2=0)
+        >>> output1, output2, output3 = sampler(Tensor(np.array([[1, 2, 3, 4, 6]])))
+        >>> print(output1.shape)
+        (2,)
+        >>> print(output2.shape)
+        (1, 5)
+        >>> print(output3.shape)
+        (2,)
+      """
+
+    @prim_attr_register
+    def __init__(self, unigrams, num_sampled=0, unique=False, range_max=0, vocab_file='', distortion=1.0,
+                 num_reserved_ids=0, num_shards=1, shard=0, num_true=0, seed=0, seed2=1):
+        """Initialize FixedUnigramCandidateSampler """
+        Validator.check_non_negative_int(num_true, "num_true", self.name)
+        Validator.check_non_negative_int(num_sampled, "num_sampled", self.name)
+        Validator.check_bool(unique, "unique", self.name)
+        Validator.check_non_negative_int(range_max, "range_max", self.name)
+        Validator.check_value_type("vocab_file", vocab_file, [str], self.name)
+        Validator.check_is_float(distortion, "distortion", self.name)
+        Validator.check_non_negative_int(num_reserved_ids, "num_reserved_ids", self.name)
+        Validator.check_non_negative_int(num_shards, "num_shards", self.name)
+        Validator.check_non_negative_int(shard, "shard", self.name)
+        Validator.check_value_type("unigrams", unigrams, [tuple, list], self.name)
+        Validator.check_is_int(seed, "seed", self.name)
+        Validator.check_is_int(seed2, "seed2", self.name)
+        if unique:
+            Validator.check('value of num_sampled', num_sampled, "value of range_max", range_max, Rel.LE, self.name)
+        if len(unigrams) != 0 and vocab_file == "":
+            for element_of_unigrams in unigrams:
+                Validator.check_is_float(element_of_unigrams, "elements of unigrams", self.name)
+            if range_max != num_reserved_ids + len(unigrams):
+                raise ValueError(f"For '{self.name}', the value of 'range_max' should equal to the sum of "
+                                 f"'num_reserved_ids' and the size of 'unigrams'.")
+        elif len(unigrams) == 0 and vocab_file != "":
+            if not os.path.isfile(vocab_file):
+                raise ValueError(f"For '{self.name}', the 'vocab_file' can not be found, got path: '{vocab_file}'.")
+            if range_max != num_reserved_ids + len(open(vocab_file).readlines()):
+                raise ValueError(f"For '{self.name}', the value of 'range_max' should equal to the sum of "
+                                 f"'num_reserved_ids' and the length of the provided 'vocab_file'.")
+        elif len(unigrams) != 0 and vocab_file != "":
+            raise ValueError(f"For '{self.name}', only one of 'vocab_file' and 'unigrams' should be provided.")
+        else:
+            raise ValueError(f"For '{self.name}', either 'vocab_file' or 'unigrams' must be provided.")
+        self.init_prim_io_names(inputs=['true_classes'], outputs=['sampled_candidates',
+                                                                  'true_expected_count', 'sampled_expected_count'])
 
 
 class UniformCandidateSampler(PrimitiveWithInfer):
