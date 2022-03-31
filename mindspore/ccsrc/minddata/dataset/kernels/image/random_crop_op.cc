@@ -135,7 +135,7 @@ Status RandomCropOp::ComputeOneItem(const std::shared_ptr<Tensor> &input, std::s
   if (reshape) {
     TensorShape input_shape = input->shape();
     const std::vector<size_t> input_shape_vec{input_shape[-3], input_shape[-2],
-                                              input->size() / input_shape[-3] * input_shape[-2]};
+                                              input->Size() / input_shape[-3] * input_shape[-2]};
     TensorShape to_shape(input_shape_vec);
     RETURN_IF_NOT_OK(input.Reshape(to_shape));
   }
