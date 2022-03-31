@@ -163,11 +163,11 @@ Status RandomCropOp::ComputeOneItem(const std::shared_ptr<Tensor> &input, std::s
     RETURN_IF_NOT_OK(  // error code sent back directly
       ImagePadding(input, &pad_image, &t_pad_top, &t_pad_bottom, &t_pad_left, &t_pad_right, &padded_image_w,
                    &padded_image_h, &crop_further));
-    if (!crop_further) {
-      *output = pad_image;
+    if (crop_further) {
+      RETURN_IF_NOT_OK(Crop(pad_image, output, x, y, crop_width_, crop_height_));
     }
 
-    RETURN_IF_NOT_OK(Crop(pad_image, output, x, y, crop_width_, crop_height_));
+    *output = pad_image;
   }
 
   return Status::OK();
