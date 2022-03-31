@@ -20,6 +20,7 @@
 #include <vector>
 #include <memory>
 #include <string>
+#include <complex>
 
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
 #include "plugin/factory/ms_factory.h"
@@ -27,6 +28,9 @@
 
 namespace mindspore {
 namespace kernel {
+using complex64 = std::complex<float>;
+using complex128 = std::complex<double>;
+
 class ArithmeticCpuKernelMod : public NativeCpuKernelMod {
  public:
   ArithmeticCpuKernelMod() = default;

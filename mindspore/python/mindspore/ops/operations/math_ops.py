@@ -2228,19 +2228,16 @@ class Pow(Primitive):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor
+        >>> import mindspore.ops as ops
         >>> x = Tensor(np.array([1.0, 2.0, 4.0]), mindspore.float32)
         >>> y = 3.0
         >>> pow = ops.Pow()
         >>> output = pow(x, y)
         >>> print(output)
         [ 1.  8. 64.]
-        >>>
-        >>> x = Tensor(np.array([1.0, 2.0, 4.0]), mindspore.float32)
-        >>> y = Tensor(np.array([2.0, 4.0, 3.0]), mindspore.float32)
-        >>> pow = ops.Pow()
-        >>> output = pow(x, y)
-        >>> print(output)
-        [ 1. 16. 64.]
     """
 
     __mindspore_signature__ = (sig.sig_dtype.T, sig.sig_dtype.T)
