@@ -127,7 +127,7 @@ int MatmulFp32BaseCPUKernel::PackMatrixB() {
   } else {
 #ifdef SHARING_MODEL_WEIGHT
     auto b_packed = lite::PackWeightManager::GetInstance()->GetPackedTensor(
-      in_tensors()[SECOND_INPUT], static_cast<size_t>(matrix_b_.pack_size) * sizeof(float));
+      in_tensors()[SECOND_INPUT], static_cast<size_t>(matrix_b_.pack_size) * sizeof(float), ms_context_->allocator);
     matrix_b_.pack_ptr = reinterpret_cast<float *>(b_packed.second);
     if (b_packed.first == lite::PACKED) {
       return RET_OK;
