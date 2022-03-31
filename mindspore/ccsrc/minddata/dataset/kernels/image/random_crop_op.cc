@@ -131,10 +131,12 @@ Status RandomCropOp::ComputeOneItem(const std::shared_ptr<Tensor> &input, std::s
   bool crop_further = true;  // whether image needs further cropping based on new size & requirements
 
   // reshape
-  bool reshape = input.shape().Rank() > 3;
-  if (reshpae) {
-    TensorShape input_shape = input.shape();
-    TensorShape to_shape{input_shape[-3], input_shape[-2], input.size() / input_shape[-3] * input_shape[-2]};
+  bool reshape = input->shape().Rank() > 3;
+  if (reshape) {
+    TensorShape input_shape = input->shape();
+    const std::vector<size_t> input_shape_vec{input_shape[-3], input_shape[-2],
+                                              input->size() / input_shape[-3] * input_shape[-2]};
+    TensorShape to_shape(input_shape_vec);
     RETURN_IF_NOT_OK(input.Reshape(to_shape));
   }
 
