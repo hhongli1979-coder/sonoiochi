@@ -161,8 +161,8 @@ Status RandomCropOp::ComputeOneItem(const TensorRow &input, TensorRow *output, c
     auto input_shape_vec = input_shape.AsVector();
     std::vector<dsize_t> shape_vec(input_shape_vec.size(), 0);
     shape_vec.assign(input_shape_vec.begin(), input_shape_vec.end());
-    shape_vec[-3] = output_shape[0];
-    shape_vec[-2] = output_shape[1];
+    shape_vec[shape_vec.size() - 3] = output_shape[0];
+    shape_vec[shape_vec.size() - 2] = output_shape[1];
 
     MS_LOG(WARNING) << "shape_vec: " << std::endl;
     for (auto iter : shape_vec) {
