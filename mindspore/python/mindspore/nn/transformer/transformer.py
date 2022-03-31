@@ -29,7 +29,7 @@ from mindspore.ops import functional as F
 from mindspore.nn.cell import Cell
 from mindspore._checkparam import Validator
 from mindspore import log as logger
-from mindspore.parallel._utils import _get_parallel_mode
+from mindspore.parallel._utils import _get_parallel_mode, _is_sharding_propagation
 from mindspore.context import ParallelMode
 from .layers import _LayerNorm, _Linear, _Dropout, _check_input_shape, \
     _args_type_validator_check, _valid_type_checks, _valid_value_checks, \
@@ -437,14 +437,6 @@ class FeedForward(Cell):
                                outer_batch=dp,
                                param_init_type=param_init_type)
 
-        if expert_num > 1:
-            self.mapping.shard(strategy_matmul=((dp, ep, 1, 1), (ep, 1, mp)),
-                               strategy_bias=((dp, ep, 1, mp), (mp,)),
-                               strategy_activation=((dp, ep, 1, mp),))
-        else:
-            self.mapping.shard(strategy_matmul=((dp, 1), (1, mp)),
-                               strategy_bias=((dp, mp), (mp,)),
-                               strategy_activation=((dp, mp),))
         # Project back to hidden_size
         self.projection = _Linear(in_channels=output_size,
                                   out_channels=input_size,
@@ -453,18 +445,13 @@ class FeedForward(Cell):
                                   outer_batch=dp,
                                   param_init_type=param_init_type)
         if expert_num > 1:
-            self.projection.shard(strategy_matmul=((dp, ep, 1, mp), (ep, mp, 1)),
-                                  strategy_bias=((dp, ep, 1, 1), (1,)))
+            self.projection.shard(strategy_matmul=((dp, ep, 1, mp), (ep, mp, 1)))
         else:
-            self.projection.shard(strategy_matmul=((dp, mp), (mp, 1)),
-                                  strategy_bias=((dp, 1), (1,)))
+            self.projection.shard(strategy_matmul=((dp, mp), (mp, 1)))
         self.projection.bias.parallel_optimizer = False
         self.dropout = _Dropout(1 - dropout_rate)
-        self.dropout.shard(((dp, 1),))
         self.dropout_3d = _Dropout(1 - dropout_rate)
-        self.dropout_3d.shard(((dp, 1, 1),))
         self.dropout_4d = _Dropout(1 - dropout_rate)
-        self.dropout_4d.shard(((dp, ep, 1, 1),))
         self.cast = P.Cast()
 
     def construct(self, x):
@@ -831,9 +818,8 @@ class MultiHeadAttention(Cell):
                               strategy_matmul=((parallel_config.data_parallel, parallel_config.model_parallel),
                                                (parallel_config.model_parallel, 1)))
         self.projection.bias.parallel_optimizer = False
-        self.transpose = P.Transpose().shard(((parallel_config.data_parallel, 1, parallel_config.model_parallel, 1),))
-        self.merger_head_transpose = P.Transpose().shard(
-            ((parallel_config.data_parallel, parallel_config.model_parallel, 1, 1),))
+        self.transpose = P.Transpose()
+        self.merger_head_transpose = P.Transpose()
         self.reshape = P.Reshape()
         self.n_head = num_heads
         # embedding size per head
@@ -843,51 +829,32 @@ class MultiHeadAttention(Cell):
         self.multiply_data = Tensor([
             -10000.0,
         ], dtype=softmax_compute_type)
-        self.batch_matmul = P.BatchMatMul().shard(
-            ((parallel_config.data_parallel, parallel_config.model_parallel, 1, 1),
-             (parallel_config.data_parallel, parallel_config.model_parallel, 1, 1)))
-        self.real_div = P.RealDiv().shard(((parallel_config.data_parallel, parallel_config.model_parallel, 1, 1), ()))
-        self.sub = P.Sub().shard(
-            ((1,), (parallel_config.data_parallel, 1, 1, 1)))
-        self.mul = P.Mul().shard(
-            ((parallel_config.data_parallel, 1, 1, 1), (1,)))
-        self.add = P.Add().shard(
-            ((parallel_config.data_parallel, 1, 1, 1),
-             (parallel_config.data_parallel, parallel_config.model_parallel, 1, 1)))
+        self.batch_matmul = P.BatchMatMul()
+        self.real_div = P.RealDiv()
+        self.sub = P.Sub()
+        self.mul = P.Mul()
+        self.add = P.Add()
         # Normalize factor for attention, sqrt(dk) as widely used
         self.scale_factor = Tensor(math.sqrt(math.sqrt(self.size_per_head)))
         self.use_past = use_past
         self.dropout = _Dropout(1 - hidden_dropout_rate)
-        self.dropout.shard(((parallel_config.data_parallel, 1),))
         self.prob_dropout = _Dropout(1 - attention_dropout_rate)
-        self.prob_dropout.shard(
-            ((parallel_config.data_parallel, parallel_config.model_parallel, 1, 1),))
         self.softmax = nn.Softmax().to_float(softmax_compute_type)
-        self.softmax.softmax.shard(((parallel_config.data_parallel, parallel_config.model_parallel, 1),))
-        self.expand_dims = P.ExpandDims().shard(((parallel_config.data_parallel, 1, 1),))
+        self.expand_dims = P.ExpandDims()
 
         # Query
         self.dense1 = _Linear(hidden_size,
                               hidden_size,
                               param_init_type=param_init_type).to_float(compute_dtype)
-        self.dense1.shard(strategy_matmul=((parallel_config.data_parallel, 1), (parallel_config.model_parallel, 1)),
-                          strategy_bias=((parallel_config.data_parallel, parallel_config.model_parallel),
-                                         (parallel_config.model_parallel,)))
         # Key
         self.dense2 = _Linear(hidden_size,
                               hidden_size,
                               param_init_type=param_init_type).to_float(compute_dtype)
-        self.dense2.shard(strategy_matmul=((parallel_config.data_parallel, 1), (parallel_config.model_parallel, 1)),
-                          strategy_bias=((parallel_config.data_parallel, parallel_config.model_parallel),
-                                         (parallel_config.model_parallel,)))
-
         # Value
         self.dense3 = _Linear(hidden_size,
                               hidden_size,
                               param_init_type=param_init_type).to_float(compute_dtype)
-        self.dense3.shard(strategy_matmul=((parallel_config.data_parallel, 1), (parallel_config.model_parallel, 1)),
-                          strategy_bias=((parallel_config.data_parallel, parallel_config.model_parallel),
-                                         (parallel_config.model_parallel,)))
+
         self.dtype = compute_dtype
         self.softmax_dtype = softmax_compute_type
         if self.use_past:
@@ -1293,9 +1260,7 @@ class TransformerEncoderLayer(Cell):
         self.hidden_size = hidden_size
         self.batch_size = batch_size
         self.layernorm1 = _LayerNorm((hidden_size,)).to_float(layernorm_compute_type)
-        self.layernorm1.shard(((parallel_config.data_parallel, 1),))
         self.layernorm2 = _LayerNorm((hidden_size,)).to_float(layernorm_compute_type)
-        self.layernorm2.shard(((parallel_config.data_parallel, 1),))
 
         self.attention = MultiHeadAttention(batch_size=batch_size,
                                             src_seq_length=seq_length,
@@ -1602,9 +1567,7 @@ class TransformerDecoderLayer(Cell):
         self.hidden_size = hidden_size
 
         self.layernorm1 = _LayerNorm((hidden_size,)).to_float(layernorm_compute_type)
-        self.layernorm1.shard(((parallel_config.data_parallel, 1),))
         self.layernorm2 = _LayerNorm((hidden_size,)).to_float(layernorm_compute_type)
-        self.layernorm2.shard(((parallel_config.data_parallel, 1),))
         self.attention = MultiHeadAttention(hidden_size=hidden_size,
                                             num_heads=num_heads,
                                             batch_size=batch_size,
@@ -1632,7 +1595,6 @@ class TransformerDecoderLayer(Cell):
                                                   if self.use_moe else parallel_config)
         self.cross_attention_layernorm = _LayerNorm((hidden_size,)).to_float(
             layernorm_compute_type)
-        self.cross_attention_layernorm.shard(((parallel_config.data_parallel, 1),))
 
         if self.use_moe:
             self.output = MoE(hidden_size=hidden_size,
@@ -1651,8 +1613,8 @@ class TransformerDecoderLayer(Cell):
                                       param_init_type=param_init_type,
                                       parallel_config=parallel_config)
         self.post_layernorm_residual = post_layernorm_residual
-        self.add = P.Add().shard(((parallel_config.data_parallel, 1), (parallel_config.data_parallel, 1)))
-        self.add_3d = P.Add().shard(((parallel_config.data_parallel, 1, 1), (parallel_config.data_parallel, 1, 1)))
+        self.add = P.Add()
+        self.add_3d = P.Add()
         self.dtype = mstype.float16
         self.key_past = None
         self.value_past = None
@@ -2015,10 +1977,11 @@ class TransformerEncoder(Cell):
         _check_config(parallel_config)
         _check_moe_config(moe_config, parallel_config)
         self.use_moe = (moe_config.expert_num > 1)
-        self.add = P.Add().shard(((), ()))
+        self.add = P.Add()
         self.aux_loss = Tensor(0.0, mstype.float32)
-        if _get_parallel_mode() in (ParallelMode.AUTO_PARALLEL,):
-            raise RuntimeError(f"The {self.cls_name} does not support auto parallel mode now.")
+        if (_get_parallel_mode() in (ParallelMode.SEMI_AUTO_PARALLEL,)) or (
+                _get_parallel_mode() in (ParallelMode.AUTO_PARALLEL,) and not _is_sharding_propagation):
+            raise RuntimeError(f"The {self.cls_name} only support auto parallel mode with sharding propagation.")
         self.num_layers = num_layers
         self.blocks = nn.CellList()
         for i in range(num_layers):
@@ -2209,10 +2172,11 @@ class TransformerDecoder(Cell):
         super(TransformerDecoder, self).__init__()
         _check_config(parallel_config)
 
-        self.add = P.Add().shard(((), ()))
+        self.add = P.Add()
         self.aux_loss = Tensor(0.0, mstype.float32)
-        if _get_parallel_mode() in (ParallelMode.AUTO_PARALLEL,):
-            raise RuntimeError(f"The {self.cls_name} does not support auto parallel mode now.")
+        if (_get_parallel_mode() in (ParallelMode.SEMI_AUTO_PARALLEL,)) or (
+                _get_parallel_mode() in (ParallelMode.AUTO_PARALLEL,) and not _is_sharding_propagation):
+            raise RuntimeError(f"The {self.cls_name} only support auto parallel mode with sharding propagation.")
         self.num_layers = num_layers
         self.blocks = nn.CellList()
         _check_moe_config(moe_config, parallel_config)
@@ -2440,14 +2404,15 @@ class Transformer(Cell):
                              f"layer {decoder_layers}, please use TransformerDecoder")
         if encoder_layers > 0 and decoder_layers > 0 and use_past:
             raise ValueError(f"The {self.cls_name} with encoder and decoder does not support use_past=True.")
-        if _get_parallel_mode() in (ParallelMode.AUTO_PARALLEL,):
-            raise RuntimeError(f"The {self.cls_name} does not support auto parallel mode now.")
+        if (_get_parallel_mode() in (ParallelMode.SEMI_AUTO_PARALLEL,)) or (
+                _get_parallel_mode() in (ParallelMode.AUTO_PARALLEL,) and not _is_sharding_propagation):
+            raise RuntimeError(f"The {self.cls_name} only support auto parallel mode with sharding propagation.")
         # The shard setting of Transformer is set within the TransformerEncoderLayer
         if not lambda_func:
             lambda_func = _get_lambda_func(total_layer=encoder_layers + decoder_layers)
         _check_moe_config(moe_config, parallel_config)
         self.use_moe = (moe_config.expert_num > 1)
-        self.add = P.Add().shard(((), ()))
+        self.add = P.Add()
         self.aux_loss = Tensor(0.0, mstype.float32)
         if encoder_layers > 0:
             self.encoder = TransformerEncoder(num_layers=encoder_layers,

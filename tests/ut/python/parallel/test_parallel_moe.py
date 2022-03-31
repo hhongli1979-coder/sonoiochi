@@ -22,6 +22,7 @@ from mindspore.context import set_auto_parallel_context, ParallelMode
 from mindspore.ops import composite as C
 from mindspore.ops import functional as F
 from mindspore.parallel.nn import Transformer, TransformerOpParallelConfig, MoEConfig, CrossEntropyLoss
+from mindspore.parallel import set_algo_parameters
 from mindspore.nn.optim import AdamWeightDecay
 from mindspore.nn.wrap.cell_wrapper import TrainOneStepCell, _VirtualDatasetCell
 from mindspore.train import Model
@@ -34,7 +35,7 @@ grad_all = C.GradOperation(get_all=True)
 class Dataset(MindData):
     def __init__(self, *inputs, length=3):
         super(Dataset, self).__init__(size=length)
-        self.inputs = inputs
+        self.input = inputs
         self.index = 0
         self.length = length
 
@@ -45,7 +46,7 @@ class Dataset(MindData):
         if self.index >= self.length:
             raise StopIteration
         self.index += 1
-        return self.inputs
+        return self.input
 
     def reset(self):
         self.index = 0
@@ -74,7 +75,9 @@ def test_transformer_model():
     """
     set_auto_parallel_context(device_num=16, global_rank=0,
                               full_batch=True, enable_alltoall=True,
-                              parallel_mode=ParallelMode.SEMI_AUTO_PARALLEL)
+                              parallel_mode=ParallelMode.AUTO_PARALLEL,
+                              search_mode="sharding_propagation")
+    set_algo_parameters(elementwise_op_strategy_follow=False, fully_use_devices=False)
     net = Transformer(encoder_layers=1,
                       decoder_layers=1,
                       batch_size=2,
@@ -110,7 +113,9 @@ def test_transformer_model_2d():
     """
     set_auto_parallel_context(device_num=16, global_rank=0,
                               full_batch=True, enable_alltoall=True,
-                              parallel_mode=ParallelMode.SEMI_AUTO_PARALLEL)
+                              parallel_mode=ParallelMode.AUTO_PARALLEL,
+                              search_mode="sharding_propagation")
+    set_algo_parameters(elementwise_op_strategy_follow=False, fully_use_devices=False)
     net = Transformer(encoder_layers=1,
                       decoder_layers=1,
                       batch_size=2,
@@ -163,8 +168,10 @@ class TransformerNet(nn.Cell):
 
 def moe_with_loss_plus_mutiparallel(local_parallel_config):
     set_auto_parallel_context(device_num=16, enable_alltoall=True,
-                              full_batch=True, global_rank=0, parallel_mode=ParallelMode.SEMI_AUTO_PARALLEL)
+                              full_batch=True, global_rank=0, parallel_mode=ParallelMode.AUTO_PARALLEL,
+                              search_mode="sharding_propagation")
 
+    set_algo_parameters(elementwise_op_strategy_follow=False, fully_use_devices=False)
     encoder_input_value = Tensor(np.ones((2, 20, 64)), mstype.float32)
     encoder_input_mask = Tensor(np.ones((2, 20, 20)), mstype.float16)
     decoder_input_value = Tensor(np.ones((2, 10, 64)), mstype.float32)
