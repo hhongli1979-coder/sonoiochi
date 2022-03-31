@@ -80,7 +80,8 @@ class SomasTensor {
   bool IsSemiLifelongStart() const { return lifelong_value_ == kLifeLongGraphStart; }
   bool IsSemiLifelongEnd() const { return lifelong_value_ == kLifeLongGraphEnd; }
   bool IsRefOverlap() const { return ref_overlap_; }
-
+  string GetTypeString();
+  string GetLifelongString();
   // Computing functions
   void SetOffset() {
     if (aligned_size_ != 0) {

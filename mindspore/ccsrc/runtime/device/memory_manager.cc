@@ -37,7 +37,7 @@ size_t MemoryManager::GetCommunicationAlignSize(size_t input_size) {
 }
 
 void MemoryManager::MallocSomasDynamicMem(const session::KernelGraph &graph) {
-  SomasPtr somas_reuse_util_ptr = std::make_shared<device::ascend::AscendSomas>();
+  SomasPtr somas_reuse_util_ptr = std::make_shared<device::CommonSomas>();
   MS_EXCEPTION_IF_NULL(somas_reuse_util_ptr);
   somas_reuse_util_ptr_ = somas_reuse_util_ptr;
 
@@ -67,8 +67,6 @@ void MemoryManager::MallocSomasDynamicMem(const session::KernelGraph &graph) {
 #endif
   bool save_graphs = context_ptr->get_param<bool>(MS_CTX_SAVE_GRAPHS_FLAG);
   if (save_graphs) {
-    somas_reuse_util_ptr_->DumpSomasModelInfo("somas_allocate_info", graph.graph_id());
-
     std::string mem_file_path = GetSaveGraphsPathName("somas_mem_info_" + std::to_string(graph.graph_id()) + ".ir");
     somas_reuse_util_ptr_->DumpSomasMemoryIR(mem_file_path);
   }

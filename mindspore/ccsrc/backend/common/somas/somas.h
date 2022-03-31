@@ -45,22 +45,10 @@ class Somas {
   Somas() = default;
   Somas(const Somas &) = delete;
   Somas &operator=(const Somas &) = delete;
-  ~Somas() { mem_base_addr_ = nullptr; }
+  ~Somas() = default;
 
   bool Assign(KernelGraph *graph);
-  // move to subclass
-  const size_t GetTotalMemSize() const { return mem_offset_; }
-  void set_mem_base_addr(uint8_t *mem_base_addr) { mem_base_addr_ = mem_base_addr; }
-  uint8_t *GetNodeOutputPtr(const AnfNodePtr &node, size_t index) const;
-  uint8_t *GetNodeWorkSpacePtr(const AnfNodePtr &node, size_t index) const;
-
   std::string SomasInfo(bool calc_hash = false) const;
-  std::string SomasMemory() const;
-  void DumpSomasModelInfo(const string tag, uint32_t graph_id) const;
-  void DumpSomasMemoryIR(const string &filename) const;
-#ifndef ENABLE_SECURITY
-  void ConvertToProfilingNode(uint32_t graph_id) const;
-#endif
 
  private:
   // device implementation interface
@@ -109,12 +97,6 @@ class Somas {
 
   std::vector<vector<size_t>> ref_overlap_constraints_;
 
-  // total Offset
-  size_t mem_offset_{0};
-
-  // Memory base addr
-  uint8_t *mem_base_addr_{nullptr};
-
   // statistic info
   size_t upper_bound_{0};
   size_t lower_bound_{0};
@@ -144,7 +126,6 @@ class Somas {
   void InitControlTensors(const KernelGraph *graph);
   bool CommonSpecNodeProcess(const KernelGraph *graph);
   SomasStreamPtr GetSomasStream(size_t stream_id) const;
-  SomasNodePtr GetSomasNode(size_t node_id) const;
 #ifndef ENABLE_SECURITY
   void SummaryInputProcess(const session::KernelGraph *graph);
 #endif
@@ -186,12 +167,12 @@ class Somas {
   // log
   std::string Offline() const;
   void DumpOfflineIR(const string filename) const;
-  std::string GetSplitName(const string &scope_name) const;
   size_t CalcLowerBound() const;
   void GenGraphStatisticInfo();
   void DumpParameters(std::ostringstream &oss) const;
   void DumpTensors(std::ostringstream &oss) const;
   void DumpNodes(std::ostringstream &oss) const;
+  void DumpSomasModelInfo(const string tag, uint32_t graph_id) const;
 
   // update graph
   std::pair<size_t, size_t> GetNodeOutputOffsetAndAlignedSize(const AnfNodePtr &node, size_t index) const;
@@ -216,6 +197,10 @@ class Somas {
   void AddControlTensorFromExecOrder(const KernelGraph *graph);
   void GraphOutputProcess(const session::KernelGraph *graph);
   void UpdateContiguousTensorList();
+
+  size_t reused_memory_size_{0};
+  SomasNodePtr GetSomasNode(size_t node_id) const;
+  std::string GetSplitName(const string &scope_name) const;
 };
 }  // namespace somas
 }  // namespace mindspore
